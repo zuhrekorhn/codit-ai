@@ -11,12 +11,14 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - Çalışma kuralları `docs/CONTRIBUTING.md` dosyasında toplandı.
 - Geliştirme araçları kuruldu: Git, Docker Desktop, VS Code, uv 0.13, Python 3.12.16 (uv ile), Node.js 26 LTS, GitHub CLI. Git kimliği ve `init.defaultBranch=main` ayarlandı.
 - `.vscode/extensions.json` (önerilen eklentiler) ve `.vscode/settings.json` (Ruff, mypy, Prettier ayarları) eklendi; `.gitignore` bu iki dosyaya izin verecek şekilde düzenlendi.
+- GitHub girişi yapıldı, VS Code'da önerilen 12 eklenti kuruldu.
+- Git deposu başlatıldı, `.gitattributes` (LF satır sonu) eklendi, özel GitHub reposu açıldı: https://github.com/zuhrekorhn/codit-ai
+- 10 fazın her biri için GitHub milestone'u ve "Codit AI" Projects panosu oluşturuldu: https://github.com/users/zuhrekorhn/projects/2
 
 ## Sıradaki adım
-- `gh auth login` ile GitHub girişi, VS Code'da önerilen eklentilerin kurulumu.
-- `git init`, `.gitattributes` (LF satır sonu), ilk commit ve GitHub reposu.
-- GitHub Projects panosu ve 10 fazın milestone'ları.
-- Veritabanı şemaları ve olay şemaları (Faz 1).
+- Faz 1: veritabanı şemaları, olay listesi ve olay şemaları (`contracts/events/`).
+- Faz 1: servislerin OpenAPI taslakları (`contracts/openapi/`).
+- Faz 1 işlerini panoya issue olarak eklemek.
 
 ## Açık sorular ve engeller
 - Python monorepo düzeni (tek uv workspace mı, servis başına ayrı ortam mı) henüz kararlaştırılmadı; Faz 2'de.
