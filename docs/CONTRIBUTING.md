@@ -1,0 +1,91 @@
+# Çalışma kuralları
+
+Bu belge projede nasıl çalışıldığını anlatır: mimari kurallar, servis yapısı, kod kalitesi ve git düzeni. Koda katkı veren herkes için geçerlidir.
+
+## Proje
+
+Codit Teknoloji için çok modelli bir AI platformu.
+
+- Kullanıcı tek bir arayüzden konuşur. Arkada Claude, GPT, Gemini, DeepSeek (LiteLLM üzerinden) ve fal.ai (görsel/video) bulunur.
+- Router her isteği iyi sonuç veren ve ucuz olan modele yönlendirir. Kullanıcı isterse modeli elle seçer.
+- İlk mesaj ücretsiz, ikincisinde üyelik istenir.
+- Gelir modeli: aylık abonelik (içinde aylık kredi) + ek kredi paketi.
+- Tüm kullanım loglanır. Admin panelde model yönetimi, kullanım ve maliyet analizi vardır.
+
+Ayrıntılar:
+
+- Mimari: [ARCHITECTURE.md](ARCHITECTURE.md)
+- Kararlar ve gerekçeleri: [adr/](adr/)
+- Yol haritası: [ROADMAP.md](ROADMAP.md)
+- Güncel durum: [STATUS.md](STATUS.md)
+
+## Bir işe başlarken
+
+1. `docs/STATUS.md` dosyasını oku.
+2. İş bir servisi ilgilendiriyorsa o servisin `README.md` dosyasını ve ilgili `contracts/` dosyalarını oku.
+
+## Mimari kurallar
+
+Bu kuralları değiştirmek bir ADR gerektirir.
+
+- Mikroservis mimarisi, 6 iş servisi: `account`, `chat`, `model`, `billing`, `usage`, `media-jobs`. Yeni servis açılmaz, servisler birleştirilmez.
+- Monorepo. Backend: Python 3.12 + FastAPI, paket yönetimi `uv`. Arayüzler: Next.js + TypeScript + Tailwind + shadcn/ui.
+- Her servis yalnızca kendi veritabanına erişir. Başka bir servisin tablosu okunmaz, yazılmaz.
+- Senkron iletişim HTTP ile (gateway: Traefik, kimlik: Keycloak JWT). Asenkron iletişim RabbitMQ olaylarıyla.
+- Olay yayınlayan servis outbox desenini kullanır: olay, iş verisiyle aynı transaction'da `outbox` tablosuna yazılır, ayrı bir süreç kuyruğa gönderir.
+- Olay tüketicileri idempotent olur: işlenen `event_id`'ler saklanır, tekrar gelen olay yok sayılır.
+- Sözleşme önce gelir: HTTP uçları `contracts/openapi/`, olaylar `contracts/events/` (JSON Schema) altında. Kod değişmeden önce sözleşme güncellenir.
+- Sağlayıcı API key'leri yalnızca LiteLLM'de durur. Servis kodunda, repoda ve frontend'de key olmaz. Sırlar `.env` dosyasında (repoya girmez), örnekleri `.env.example` içinde.
+- Para ve maliyet tam sayı (integer) tutulur: maliyet USD mikro-cent, fiyat TL kuruş. Float kullanılmaz.
+- Kredi bir bakiye alanı değil, hareket defteridir (ledger): her hareket ayrı satır, satırlar silinmez.
+- Kredi mesajdan önce rezerve edilir, cevap bitince gerçek maliyetle kesinleştirilir.
+- Model silinmez, pasifleştirilir (`is_active=false`). Kullanım kayıtları o anki model fiyatını kopyalar.
+- Mesaj içerikleri `chat` servisinde ayrı tabloda ve şifreli tutulur. `usage` servisi içerik görmez, sadece sayıları alır.
+- Kullanıcıya ait her veri bir çalışma alanına (`workspace_id`) bağlıdır. İlk sürümde her kullanıcının tek, kişisel bir çalışma alanı vardır.
+- Her senkron çağrıda zaman aşımı, en fazla 2 tekrar deneme ve devre kesici (circuit breaker) olur.
+- Her istek ve olay bir `trace_id` taşır (OpenTelemetry).
+
+## Servis içi yapı
+
+Her servis aynı düzende yazılır:
+
+```
+services/<ad>/
+  app/
+    api/            # sadece HTTP: isteği alır, application katmanını çağırır, cevap döner
+    domain/         # iş kuralları ve varlıklar; dış dünyayı (DB, HTTP) bilmez
+    application/    # kullanım senaryoları (ör. SendMessage)
+    ports/          # arayüzler (typing.Protocol)
+    adapters/       # arayüzlerin gerçek halleri: PostgreSQL, HTTP istemcileri, RabbitMQ
+    main.py         # bağımlılıkları birbirine bağlar
+  migrations/       # Alembic
+  tests/
+  Dockerfile
+  README.md
+```
+
+- Ortak altyapı kodu (log, tracing, outbox, kuyruk bağlantısı, config) `libs/platform` içindedir.
+- İş kuralı `libs/platform`'a girmez ve servisler arasında paylaşılmaz.
+
+## Kod kalitesi
+
+- `ruff`, `mypy --strict` ve `pytest` geçmeden bir iş bitmiş sayılmaz.
+- SOLID prensipleri: `application` katmanı somut sınıflara değil `ports` arayüzlerine bağımlıdır.
+- Kod içindeki isimler İngilizce. Dokümanlar Türkçe.
+- Bir değişiklik yaklaşık 300 satırı geçmesin. Geçecekse iş bölünür.
+- Gereksiz bağımlılık eklenmez. Eklenen bağımlılığın nedeni PR'da yazılır.
+- Testler, geçsin diye silinmez ya da zayıflatılmaz.
+
+## Git
+
+- `main` dalına doğrudan commit atılmaz. Dal adları: `feat/...`, `fix/...`, `docs/...`, `chore/...`
+- Commit mesajları Conventional Commits biçiminde: `feat(chat): health ucu eklendi`
+- Commit mesajlarına ve PR açıklamalarına araç imzası ya da `Co-Authored-By` satırı eklenmez.
+- PR açıklaması üç soruya cevap verir: ne değişti, neden, nasıl test edildi.
+- `.env` dosyası ve gerçek anahtarlar commit'lenmez.
+
+## Bir iş bitince
+
+1. Testleri ve lint'i çalıştır.
+2. `docs/STATUS.md` dosyasını güncelle: son yapılanlar, sıradaki adım, açık sorular.
+3. Mimariyi etkileyen bir şey değiştiyse `docs/ARCHITECTURE.md` dosyasını güncelle, gerekiyorsa yeni bir ADR yaz.

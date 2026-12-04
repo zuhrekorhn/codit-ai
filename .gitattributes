@@ -1,0 +1,18 @@
+# Metin dosyaları repoda LF satır sonuyla saklanır (Docker içindeki Linux için).
+* text=auto eol=lf
+
+# Windows'a özel betikler CRLF kalır
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# İkili dosyalar
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.woff binary
+*.woff2 binary

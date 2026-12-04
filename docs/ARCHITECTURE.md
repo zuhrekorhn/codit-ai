@@ -1,0 +1,110 @@
+# Mimari
+
+Son güncelleme: 4 Aralık 2026. Bu dosya mimarinin özetidir (Mikroservis Mimari Planı v2).
+
+## Genel bakış
+
+```
+Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
+              \                  /
+               API gateway (Traefik) ── Keycloak (giriş, roller)
+                        |
+   ┌──────────────── İş servisleri (Python + FastAPI) ────────────────┐
+   │  account     chat      model ───────────► LiteLLM ─► Claude, GPT, │
+   │                                                     Gemini, DeepSeek
+   │  billing     usage     media-jobs ──────► fal.ai (görsel, video)   │
+   └──────────────────────────────────────────────────────────────────┘
+                        |
+   RabbitMQ (olaylar) · PostgreSQL (servis başına DB) · Redis · MinIO
+```
+
+## Servisler
+
+| Servis | Sorumluluk | Sahip olduğu veri | Yayınladığı olaylar |
+| --- | --- | --- | --- |
+| `account` | Profil, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması | profiller, onaylar, deneme oturumları | `user.registered`, `consent.changed` |
+| `chat` | Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE) | sohbetler, mesajlar (şifreli), outbox | `message.completed`, `message.failed` |
+| `model` | Model kataloğu ve fiyatları, router kuralları, LiteLLM ve fal.ai adaptörleri, eval sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | `model.added`, `model.deactivated`, `model.price_changed` |
+| `billing` | Kredi defteri, rezerv ve kesinleştirme, abonelik ve paketler, ödeme, e-Arşiv fatura | defter kayıtları, rezervler, abonelikler, ödemeler, faturalar | `credit.settled`, `payment.succeeded` |
+| `usage` | Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporları | kullanım olayları, günlük özetler | yok, sadece dinler |
+| `media-jobs` | fal.ai görsel ve video işleri, durum takibi, dosya kaydı | işler, dosya kayıtları (MinIO) | `media.completed`, `media.failed` |
+
+Admin paneli ayrı bir servis değildir. Gateway üzerinden servislerin admin yetkisi isteyen uçlarını çağırır.
+
+## İletişim
+
+Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
+
+| Çağrı | Yöntem |
+| --- | --- |
+| Tarayıcı → gateway → servisler | HTTPS + JWT |
+| chat → model | HTTP, SSE ile streaming |
+| chat → billing (rezerv) | HTTP, senkron |
+| model → LiteLLM | HTTP (OpenAI formatı) |
+| `message.completed` → billing, usage | Olay |
+| `model.*` → ilgili servisler | Olay |
+| `payment.succeeded` → billing | Olay |
+| fal.ai görsel/video | İş kuyruğu + durum sorgusu |
+
+Kurallar: veritabanı paylaşılmaz · outbox deseni · idempotent tüketici · sözleşme önce gelir (`contracts/`) · timeout + 2 retry + circuit breaker · her istekte `trace_id`.
+
+## Kritik akışlar
+
+### Mesaj gönderme
+
+1. Tarayıcı mesajı `chat` servisine gönderir.
+2. `chat`, `billing`'den tahmini tutar kadar kredi rezervi ister. Kredi yetmezse model çağrılmaz, kredi yükleme ekranı açılır.
+3. `model` servisindeki router modeli seçer (kural tablosu ya da kullanıcı seçimi).
+4. Cevap LiteLLM → model → chat → tarayıcı yoluyla akarak gelir. Sağlayıcı hata verirse router yedek modele geçer; hepsi başarısız olursa rezerv iptal edilir.
+5. `chat`, outbox üzerinden `message.completed` olayını yayınlar.
+6. `billing` gerçek maliyeti düşer ve farkı iade eder; `usage` kullanımı kaydeder.
+
+Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
+
+### Ücretsiz ilk mesaj
+
+1. Anonim ziyaretçiye geçici oturum kimliği verilir, Cloudflare Turnstile kontrolü yapılır.
+2. `account` deneme hakkını oturum, IP ve cihaz üzerinden kontrol eder.
+3. Mesaj ucuz bir modele gider, kredi yerine deneme hakkı düşülür.
+4. İkinci mesajda kayıt/giriş ekranı açılır, yazılan mesaj taslak olarak bekler.
+5. Kayıttan sonra `user.registered` olayıyla anonim sohbet yeni hesaba bağlanır, taslak gönderilir.
+
+### Model ekleme ve pasifleştirme
+
+1. Admin modeli ekler: sağlayıcı, LiteLLM model adı, giriş/çıkış fiyatı, tür, yetenekler.
+2. Model "test" durumunda başlar, Türkçe eval seti çalışır.
+3. Admin modeli aktif yapar → `model.added`.
+4. Fiyat değişikliği yeni fiyat kaydı olarak eklenir → `model.price_changed`.
+5. Silme = pasifleştirme → `model.deactivated`. Router kuralında kullanılan model pasifleştirilmeden önce yerine yedek seçilir.
+
+## Altyapı
+
+| Bileşen | Seçim |
+| --- | --- |
+| API gateway | Traefik |
+| Kimlik | Keycloak |
+| Model geçidi | LiteLLM Proxy |
+| Veritabanı | PostgreSQL, servis başına ayrı veritabanı |
+| Önbellek, hız sınırı | Redis |
+| Kuyruk | RabbitMQ |
+| Dosya depolama | MinIO (S3 uyumlu) |
+| İzleme | OpenTelemetry + Grafana, Prometheus, Loki, Tempo |
+| CI/CD | GitHub Actions |
+| Çalıştırma | Docker Compose; Kubernetes ancak gerekince |
+
+Ortamlar: geliştirme (yerel `docker compose up`), staging, canlı.
+
+## Güvenlik ve KVKK
+
+- Sağlayıcı key'leri yalnızca LiteLLM'de.
+- Mesaj içerikleri şifreli, ayrı tabloda. Admin panelde "analiz görüntüle" ve "sohbet içeriği görüntüle" ayrı yetkiler; içerik görüntüleme loglanır.
+- Admin işlemleri değiştirilemez bir denetim loguna yazılır.
+- Ücretsiz deneme için Turnstile + IP/cihaz limiti; gateway'de kullanıcı başına hız sınırı.
+- Hukuki kontrol listesi (avukat/KVKK danışmanı ile doğrulanacak): aydınlatma metni, ürün geliştirme için açık rıza, yurt dışına aktarım, saklama ve imha, silme/indirme talepleri, sağlayıcı veri ayarları, kullanıcı ve mesafeli satış sözleşmeleri.
+
+## Ürün kararları
+
+- Önce bireysel kullanıcı. Veri modeli ilk günden `workspace` mantığında; kurumsal müşteride aynı çalışma alanına birden fazla üye eklenir.
+- Planlar: deneme (1 mesaj) · Temel (aylık) · Pro (aylık, daha fazla kredi + görsel/video) · ek kredi paketi · kurumsal (sonra, kullanıcı başı + ortak havuz).
+- Abonelik kredisi ay sonunda sıfırlanır, ek paket kredisi devreder. Defterde her kredinin kaynağı ve son kullanma tarihi tutulur; önce süresi en erken dolan kredi harcanır.
+- Ödeme: Codit'in e-ticaret sitelerinde kullandığı mevcut sanal POS sağlayıcısı (tekrarlayan ödeme desteği teyit edilecek).
