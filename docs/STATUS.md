@@ -19,8 +19,10 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - `billing` servisinin şeması 1. bölüm yazıldı: `services/billing/SCHEMA.md` (kredi girişleri, kredi hareketleri, rezervler).
 - Fiyatlar dolar olarak gösterilip o günün kuruyla TL tahsil edilecek (yasal teyit bekliyor; ADR billing 2. bölümde yazılacak).
 
+- `billing` şemasına plan, paket ve abonelik tabloları eklendi. Kararlar: zam yenilemede uygulanır, iptal dönem sonunda geçerli olur, ek paket yalnızca abonelere satılır.
+
 ## Sıradaki adım
-- Faz 1: `billing` şeması 2. bölüm: plan, abonelik, ödeme, fatura; dolar fiyat / TL tahsilat için ADR 0006.
+- Faz 1: `billing` ödeme ve fatura tabloları (sanal POS ve e-Arşiv bilgileri gelince); dolar fiyat / TL tahsilat için ADR 0006.
 - Faz 1: diğer servislerin veritabanı şemaları (`account`, `model`, `usage`, `media-jobs`).
 - Faz 1: olay listesi ve olay şemaları (`contracts/events/`).
 - Faz 1: servislerin OpenAPI taslakları (`contracts/openapi/`).
@@ -47,3 +49,4 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - Kredi defteri: giriş (tahsis) ve düşüş (hareket) ayrı satırlar. Satır silinmez, süresi dolan kredi yeni bir eksi satırla düşer.
 - Defter bakiyesi ile kullanılabilir bakiye farkı (kartta provizyon gibi); rezerv ve kesinleştirme.
 - Tekrar gelen olay tutarla değil, mesajın kimliğiyle (UNIQUE) tanınır.
+- Plan bir menü, abonelik bir sipariştir. Fiyat satış anında kayda kopyalanır, böylece geçmiş bozulmaz.

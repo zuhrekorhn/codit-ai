@@ -1,8 +1,8 @@
 # billing servisi — veritabanı şeması
 
-Durum: taslak v1, 1. bölüm (Faz 1). Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing_db`).
+Durum: taslak v1 (Faz 1). Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing_db`).
 
-Bu belge `billing` servisinin kredi tablolarını anlatır: kredi girişleri, kredi hareketleri ve rezervler. Abonelik, plan, ödeme ve fatura tabloları 2. bölümde eklenecek. Başka hiçbir servis bu tablolara erişmez.
+Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi hareketleri ve rezervler; planlar, paketler ve abonelikler. Ödeme ve fatura tabloları, sanal POS ve e-Arşiv bilgileri netleşince eklenecek. Başka hiçbir servis bu tablolara erişmez.
 
 ## Temel fikir
 
@@ -199,6 +199,171 @@ Rezerv `cancelled` olur, `closed_at` dolar. Kredi düşülmez.
 - `expires_at` zamanı geçmiş `open` rezervler `expired` olur.
 - `expires_at` zamanı geçmiş ve kalanı sıfırdan büyük tahsisler için kalan miktar kadar bir `expire` satırı yazılır.
 
+## Plan, paket ve abonelik
+
+Plan ve paket, herkese aynı olan **menüdür**. Abonelik, bir çalışma alanının bir planı **almasıdır**. Abonelik her ay yeni bir **dönemle** yenilenir. Her dönem, o ayın fiyatını ve kredisini kopya olarak tutar. Böylece menüdeki fiyat sonradan değişse de geçmiş kayıtlar bozulmaz.
+
+Örnek: Ayşe 1 Aralık'ta Temel plana (20 $, 1000 kredi) abone olur. Aralık dönemi açılır ve hesabına 1000 kredi girer. 1 Ocak'ta Temel planın fiyatı 25 $ olur. Ocak dönemi 25 $ ile açılır, Aralık dönemi 20 $ olarak kalır.
+
+```mermaid
+erDiagram
+    tbl_plans ||--o{ tbl_subscriptions : "satın alınır"
+    tbl_subscriptions ||--o{ tbl_subscription_periods : "her ay"
+    tbl_subscription_periods ||--|| tbl_credit_grants : "source_ref"
+
+    tbl_plans {
+        uuid id PK
+        text code
+        text name
+        bigint price_usd_cents
+        bigint monthly_credits
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    tbl_credit_packs {
+        uuid id PK
+        text code
+        text name
+        bigint price_usd_cents
+        bigint credits
+        int validity_days "NULL: süresiz"
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    tbl_subscriptions {
+        uuid id PK
+        uuid workspace_id
+        uuid plan_id FK
+        text status
+        timestamptz started_at
+        timestamptz canceled_at "NULL: iptal edilmedi"
+        timestamptz ended_at "NULL: bitmedi"
+    }
+    tbl_subscription_periods {
+        uuid id PK
+        uuid subscription_id FK
+        timestamptz period_start
+        timestamptz period_end
+        bigint price_usd_cents "kopya"
+        bigint credits "kopya"
+        timestamptz created_at
+    }
+```
+
+`tbl_credit_packs` şimdilik başka bir tabloya bağlı değildir. Paket satın alma kaydı ödeme tablolarıyla birlikte eklenecek.
+
+### `tbl_plans` — planlar (menü)
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. |
+| `code` | text | hayır | Kodda kullanılan sabit ad, ör. `basic`, `pro`. Değişmez. |
+| `name` | text | hayır | Ekranda görünen ad, ör. "Temel". |
+| `price_usd_cents` | bigint | hayır | Aylık güncel fiyat, dolar cent olarak (20 $ = `2000`). |
+| `monthly_credits` | bigint | hayır | Her dönem verilecek kredi. |
+| `is_active` | boolean | hayır | Satışta mı? Plan silinmez, `false` yapılır. Mevcut abonelikler etkilenmez. |
+| `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
+| `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
+
+Kurallar:
+
+- `code` benzersizdir (UNIQUE).
+- `price_usd_cents > 0`, `monthly_credits > 0` (CHECK).
+
+### `tbl_credit_packs` — ek kredi paketleri (menü)
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. |
+| `code` | text | hayır | Sabit ad, ör. `small`, `large`. |
+| `name` | text | hayır | Ekranda görünen ad. |
+| `price_usd_cents` | bigint | hayır | Güncel fiyat, dolar cent olarak. |
+| `credits` | bigint | hayır | Paketteki kredi. |
+| `validity_days` | integer | evet | Satın alındıktan kaç gün sonra biteceği. Boşsa süresizdir. |
+| `is_active` | boolean | hayır | Satışta mı? Paket silinmez, `false` yapılır. |
+| `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
+| `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
+
+Kurallar:
+
+- `code` benzersizdir (UNIQUE).
+- `price_usd_cents > 0`, `credits > 0`, `validity_days > 0` (CHECK).
+
+### `tbl_subscriptions` — abonelikler
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. |
+| `workspace_id` | uuid | hayır | Abone olan çalışma alanı. FK değildir. |
+| `plan_id` | uuid | hayır | Abone olunan plan. FK → `tbl_plans.id`. |
+| `status` | text | hayır | `active` (aktif), `canceled` (iptal edildi, dönem sonuna kadar sürüyor), `ended` (bitti). |
+| `started_at` | timestamptz | hayır | Aboneliğin başladığı zaman. |
+| `canceled_at` | timestamptz | evet | Kullanıcının iptal düğmesine bastığı zaman. |
+| `ended_at` | timestamptz | evet | Aboneliğin bittiği zaman. |
+
+Kurallar:
+
+- `status` yalnızca yukarıdaki üç değerden biri olabilir (CHECK).
+- `status` `active` değilse `canceled_at` dolu olmalıdır, `status = ended` ise `ended_at` dolu olmalıdır (CHECK).
+- Bir çalışma alanının bitmemiş en fazla bir aboneliği olabilir (koşullu UNIQUE: `workspace_id`, yalnızca `status != ended` olanlar).
+
+Abonelik, rezerv gibi bir takip kaydıdır, durumu değişebilir. Para ve kredi hareketi bu tabloda tutulmaz.
+
+### `tbl_subscription_periods` — abonelik dönemleri
+
+Her ay için bir satır. Ayın fiyatı ve kredisi buraya kopyalanır. O ayın kredi tahsisi bu satırı gösterir (`tbl_credit_grants.source_ref`).
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. |
+| `subscription_id` | uuid | hayır | Ait olduğu abonelik. FK → `tbl_subscriptions.id`. |
+| `period_start` | timestamptz | hayır | Dönemin başlangıcı. |
+| `period_end` | timestamptz | hayır | Dönemin sonu. Abonelik kredisi bu anda biter. |
+| `price_usd_cents` | bigint | hayır | Bu dönem için alınan fiyat, plandan **kopya**. |
+| `credits` | bigint | hayır | Bu dönem verilen kredi, plandan **kopya**. |
+| `created_at` | timestamptz | hayır | Satırın yazıldığı zaman. |
+
+Kurallar:
+
+- `period_end > period_start` (CHECK).
+- `(subscription_id, period_start)` benzersizdir (UNIQUE). Aynı ay iki kez açılamaz.
+- Satırlar değiştirilmez ve silinmez.
+
+## Index'ler (plan ve abonelik)
+
+| Index | Hangi soru için |
+| --- | --- |
+| `tbl_subscriptions (workspace_id)`, yalnızca `status != ended` olanlar (koşullu UNIQUE bunu zaten sağlar) | "Bu çalışma alanının geçerli aboneliği hangisi?" |
+| `tbl_subscription_periods (subscription_id, period_start)` (UNIQUE kuralı bunu zaten sağlar) | "Bu aboneliğin dönemleri" |
+| `tbl_subscription_periods (period_end)` | "Bugün biten dönemler hangileri?" (yenileme işi) |
+
+## Akışlar (plan ve abonelik)
+
+### Abone olma
+
+1. Ödeme alınır (ödeme tabloları sonra eklenecek).
+2. `tbl_subscriptions` tablosuna `status = active` olan bir satır yazılır.
+3. İlk dönem açılır: plandaki fiyat ve kredi `tbl_subscription_periods` tablosuna kopyalanır.
+4. `tbl_credit_grants` tablosuna `source = subscription`, `source_ref = dönemin id'si`, `expires_at = period_end` olan bir tahsis yazılır.
+5. 2–4. adımlar aynı transaction içindedir.
+
+### Aylık yenileme (zamanlanmış iş)
+
+1. Dönemi biten abonelikler bulunur.
+2. Abonelik `active` ise ödeme alınır, yeni dönem plandaki **güncel** fiyat ve krediyle açılır, yeni tahsis yazılır.
+3. Abonelik `canceled` ise para çekilmez, yeni dönem açılmaz, abonelik `ended` olur ve `ended_at` dolar.
+4. İş iki kez çalışsa bile `(subscription_id, period_start)` ve `(source, source_ref)` UNIQUE kuralları aynı ayın iki kez açılmasını ve iki kez kredi verilmesini engeller.
+
+### İptal
+
+Abonelik `canceled` olur, `canceled_at` dolar. Kullanıcı, parasını ödediği dönemin sonuna kadar kredisini kullanmaya devam eder. Dönem bitince abonelik kredisi gece işiyle düşer (bkz. kredi akışları).
+
+### Abonelik bitince ek paket kredisi
+
+Ek paket kredisi abonelikten bağımsızdır. Abonelik bitse de süresi dolana kadar kullanılır. Bakiye hesabı abonelik durumuna bakmaz, yalnızca tahsislerin süresine bakar.
+
 ## Verilen kararlar
 
 - Kredi girişi ve kredi düşüşü ayrı tablolarda tutulur. Girişler her zaman pozitif, düşüşler her zaman negatiftir.
@@ -206,6 +371,13 @@ Rezerv `cancelled` olur, `closed_at` dolar. Kredi düşülmez.
 - Kredi miktarları tam sayıdır (`bigint`). Float kullanılmaz.
 - Mesajın hangi modelle üretildiği ve dolar maliyeti burada tutulmaz. Bunlar `usage` servisinin işidir. `billing` yalnızca kaç kredi düştüğünü bilir.
 - Başka servislerin kimlikleri (`workspace_id`, `message_id`) sütun olarak tutulur ama FK değildir.
+- `source_ref` FK değildir, çünkü kaynağa göre farklı tabloları gösterir (abonelik dönemi, ödeme). Tekrarı UNIQUE kuralı engeller.
+- Fiyat ve kredi, satış anında kayda kopyalanır. Menüdeki fiyat değişince geçmiş kayıtlar değişmez.
+- Fiyat zammı mevcut abonelere bir sonraki yenilemede uygulanır.
+- İptal edilen abonelik, ödenmiş dönemin sonuna kadar sürer, sonra yenilenmez.
+- Ek paket yalnızca geçerli aboneliği (`active` ya da `canceled`) olan çalışma alanlarına satılır. Ücretsiz ilk mesaj dışında abonesiz kullanım yoktur.
+- Plan ve paket silinmez, `is_active = false` yapılır.
+- Fiyatlar dolar cent olarak tutulur, tahsilat o günün kuruyla TL yapılır (yasal teyit ve ADR 0006 bekliyor).
 
 ## Açık sorular
 
@@ -217,3 +389,6 @@ Rezerv `cancelled` olur, `closed_at` dolar. Kredi düşülmez.
 - Ek paket kredisinin bir son kullanma tarihi olacak mı, yoksa süresiz mi?
 - `trial` kaynağı ne için kullanılacak? Anonim ilk mesaj krediye dokunmuyor (deneme hakkı düşüyor). Bu kaynak üyelere hediye kredi için mi olacak?
 - `tbl_processed_events` ve gönderilmiş `tbl_outbox` kayıtları ne kadar süre saklanacak?
+- Fiyat zammı abonelere ne kadar önce ve nasıl bildirilmeli (tüketici mevzuatı, avukat/danışman)?
+- Dönem ortasında plan değişikliği (Temel → Pro ya da tersi) nasıl olacak?
+- Yenilemede ödeme başarısız olursa abonelik hangi duruma geçecek? Ödeme tablolarıyla birlikte karar verilecek.
