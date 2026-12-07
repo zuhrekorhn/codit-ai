@@ -72,6 +72,7 @@ services/<ad>/
 - `ruff`, `mypy --strict` ve `pytest` geçmeden bir iş bitmiş sayılmaz.
 - SOLID prensipleri: `application` katmanı somut sınıflara değil `ports` arayüzlerine bağımlıdır.
 - Kod içindeki isimler İngilizce. Dokümanlar Türkçe.
+- Veritabanı tablo adları `tbl_` önekiyle, çoğul ve `snake_case` yazılır. Aynı konudaki tablolar ortak bir kelimeyle gruplanır: `tbl_credit_grants`, `tbl_credit_transactions`.
 - Bir değişiklik yaklaşık 300 satırı geçmesin. Geçecekse iş bölünür.
 - Gereksiz bağımlılık eklenmez. Eklenen bağımlılığın nedeni PR'da yazılır.
 - Testler, geçsin diye silinmez ya da zayıflatılmaz.
