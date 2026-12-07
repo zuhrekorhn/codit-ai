@@ -1,6 +1,6 @@
 # STATUS
 
-Güncelleme: 2026-12-04
+Güncelleme: 2026-12-07
 Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 
 ## Son yapılanlar
@@ -15,9 +15,13 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - Git deposu başlatıldı, `.gitattributes` (LF satır sonu) eklendi, özel GitHub reposu açıldı: https://github.com/zuhrekorhn/codit-ai
 - 10 fazın her biri için GitHub milestone'u ve "Codit AI" Projects panosu oluşturuldu: https://github.com/users/zuhrekorhn/projects/2
 - `chat` servisinin veritabanı şeması taslak v1 yazıldı: `services/chat/SCHEMA.md` (sohbet başlığı da şifreli; anonim sohbet `trial_session_id` ile).
+- Tablo adlarına `tbl_` öneki kararı verildi, kural `docs/CONTRIBUTING.md`'ye yazıldı ve chat şemasına uygulandı.
+- `billing` servisinin şeması 1. bölüm yazıldı: `services/billing/SCHEMA.md` (kredi girişleri, kredi hareketleri, rezervler).
+- Fiyatlar dolar olarak gösterilip o günün kuruyla TL tahsil edilecek (yasal teyit bekliyor; ADR billing 2. bölümde yazılacak).
 
 ## Sıradaki adım
-- Faz 1: diğer servislerin veritabanı şemaları (sıradaki: `billing`, kredi defteri).
+- Faz 1: `billing` şeması 2. bölüm: plan, abonelik, ödeme, fatura; dolar fiyat / TL tahsilat için ADR 0006.
+- Faz 1: diğer servislerin veritabanı şemaları (`account`, `model`, `usage`, `media-jobs`).
 - Faz 1: olay listesi ve olay şemaları (`contracts/events/`).
 - Faz 1: servislerin OpenAPI taslakları (`contracts/openapi/`).
 - Faz 1 işlerini panoya issue olarak eklemek.
@@ -31,6 +35,8 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - Aylık API bütçesi ve maliyet alarm eşiği (yönetim).
 - Silinen ve anonim sohbetlerin saklama süreleri (öneri 30 / 7 gün; KVKK danışmanı).
 - Mesaj şifreleme anahtarlarının yönetimi (nerede tutulacak, nasıl değiştirilecek); Faz 2.
+- Fiyatı dolar gösterip TL tahsil etmek yasal olarak uygun mu, e-Arşiv faturası nasıl kesilecek (muhasebeci/avukat).
+- 1 kredi neye eşit olacak (kredi birimi) ve gerçek kredi tutarı `message.completed` olayına nereden gelecek. Diğer billing soruları `services/billing/SCHEMA.md` içinde.
 
 ## Bu hafta öğrendiklerim
 - Servis = program, veritabanı = onun dolabı, tablo = çekmece. Her servisin kendi şeması var.
@@ -38,3 +44,6 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - Bire-çok ilişkide FK "çok" tarafına konur (mesaj sohbetini gösterir).
 - Hesaplanabilen veri saklanmaz. Soft delete. Şifreleme ≠ hash.
 - Outbox ve processed_events tablolarının neden gerektiği.
+- Kredi defteri: giriş (tahsis) ve düşüş (hareket) ayrı satırlar. Satır silinmez, süresi dolan kredi yeni bir eksi satırla düşer.
+- Defter bakiyesi ile kullanılabilir bakiye farkı (kartta provizyon gibi); rezerv ve kesinleştirme.
+- Tekrar gelen olay tutarla değil, mesajın kimliğiyle (UNIQUE) tanınır.
