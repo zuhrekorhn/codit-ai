@@ -1,0 +1,237 @@
+# model servisi — veritabanı şeması
+
+Durum: taslak v1 (Faz 1). Veritabanı: PostgreSQL, yalnızca `model` servisine ait (`model_db`).
+
+Bu belge `model` servisinin tablolarını anlatır: model kataloğu, fiyat geçmişi, yönlendirme (router) kuralları ve eval sonuçları. Başka hiçbir servis bu tablolara erişmez. Diğer servisler model bilgisini HTTP ile ya da `model.*` olaylarıyla alır.
+
+## Temel fikir
+
+- **Katalog bir menüdür.** Her model `test` durumunda başlar, Türkçe eval setini geçince `active` olur. Model silinmez, `inactive` yapılır.
+- **Fiyat değişmez, yeni fiyat eklenir.** Her fiyat satırının bir geçerlilik başlangıcı vardır. Bir mesaja, gönderildiği andan önce başlayan en son fiyat satırı uygulanır.
+- **Router bir kural tablosuna bakar.** Görev türüne göre birinci tercih modeli seçer. O model hata verirse yedeğe geçer. Kural tablosu kod değişmeden admin panelden değiştirilebilir.
+
+Örnek: Örnek modelin fiyatı 1 Kasım'dan itibaren giriş 3 $ / çıkış 15 $ (1 milyon token başına), 15 Aralık'tan itibaren 2 $ / 10 $. Ayşe'nin 10 Aralık'taki mesajı eski fiyatla, Mehmet'in 20 Aralık'taki mesajı yeni fiyatla hesaplanır.
+
+## Genel çizim
+
+```mermaid
+erDiagram
+    tbl_models ||--o{ tbl_model_prices : "fiyat geçmişi"
+    tbl_models ||--o{ tbl_routing_rules : "birinci tercih"
+    tbl_models |o--o{ tbl_routing_rules : "yedek"
+    tbl_models ||--o{ tbl_eval_runs : "test edilir"
+
+    tbl_models {
+        uuid id PK
+        text code
+        text display_name
+        text provider
+        text gateway
+        text gateway_model_name
+        text kind
+        text_array capabilities
+        int context_window "NULL: metin modeli değil"
+        text status
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz activated_at "NULL: hiç aktif olmadı"
+        timestamptz deactivated_at "NULL: pasif değil"
+    }
+    tbl_model_prices {
+        uuid id PK
+        uuid model_id FK
+        bigint input_per_mtok "NULL: token fiyatı değil"
+        bigint output_per_mtok "NULL: token fiyatı değil"
+        text unit "NULL: token fiyatı"
+        bigint unit_price "NULL: token fiyatı"
+        timestamptz valid_from
+        uuid created_by
+        timestamptz created_at
+    }
+    tbl_routing_rules {
+        uuid id PK
+        text task_type
+        uuid primary_model_id FK
+        uuid fallback_model_id FK "NULL: yedek yok"
+        uuid updated_by
+        timestamptz updated_at
+    }
+    tbl_eval_runs {
+        uuid id PK
+        uuid model_id FK
+        text eval_set
+        text status
+        numeric score "NULL: henüz bitmedi"
+        int avg_latency_ms "NULL: henüz bitmedi"
+        bigint total_cost "NULL: henüz bitmedi"
+        text results_uri "NULL: henüz bitmedi"
+        uuid created_by
+        timestamptz started_at
+        timestamptz finished_at "NULL: sürüyor"
+    }
+    tbl_outbox {
+        uuid id PK "event_id"
+        text event_type
+        jsonb payload
+        text trace_id
+        timestamptz created_at
+        timestamptz published_at "NULL: henüz gönderilmedi"
+    }
+```
+
+## Tablolar
+
+### `tbl_models` — model kataloğu
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. Diğer servisler modeli bu kimlikle anar (`model_id`). |
+| `code` | text | hayır | Sabit ad, ör. `claude-sonnet`. Değişmez. |
+| `display_name` | text | hayır | Ekranda görünen ad. |
+| `provider` | text | hayır | Sağlayıcı: `anthropic`, `openai`, `google`, `deepseek`, `fal`. |
+| `gateway` | text | hayır | İsteğin hangi geçitten gideceği: `litellm` (metin) ya da `fal` (görsel, video). |
+| `gateway_model_name` | text | hayır | Geçitteki adı. LiteLLM'deki model adı ya da fal.ai uç noktası. |
+| `kind` | text | hayır | Tür: `text`, `image`, `video`. |
+| `capabilities` | text[] | hayır | Yetenekler listesi, ör. `{vision, tools, long_context}`. Boş liste olabilir. |
+| `context_window` | integer | evet | Modelin bir seferde alabileceği en fazla token. Yalnızca metin modellerinde doludur. |
+| `status` | text | hayır | `test`, `active`, `inactive`. |
+| `created_at` | timestamptz | hayır | Kataloğa eklendiği zaman. |
+| `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
+| `activated_at` | timestamptz | evet | İlk kez aktif yapıldığı zaman. |
+| `deactivated_at` | timestamptz | evet | Pasifleştirildiği zaman. |
+
+Kurallar:
+
+- `code` benzersizdir (UNIQUE). `(gateway, gateway_model_name)` benzersizdir (UNIQUE).
+- `provider`, `gateway`, `kind`, `status` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
+- `status = inactive` ise `deactivated_at` dolu olmalıdır (CHECK).
+- Model silinmez.
+
+Sağlayıcı API key'i bu tabloda **yoktur**. Key'ler yalnızca LiteLLM'de ve fal.ai bağlantı ayarında durur.
+
+### `tbl_model_prices` — fiyat geçmişi
+
+Fiyat değişince eski satır değiştirilmez, yeni bir satır eklenir. Tutarlar USD mikro-cent'tir (1 cent = 1.000.000 mikro-cent). Örnek: 1 milyon token için 3 $ = 300 cent = `300000000`.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. |
+| `model_id` | uuid | hayır | Fiyatın ait olduğu model. FK → `tbl_models.id`. |
+| `input_per_mtok` | bigint | evet | 1 milyon giriş token'ının fiyatı. Metin modellerinde doludur. |
+| `output_per_mtok` | bigint | evet | 1 milyon çıkış token'ının fiyatı. Metin modellerinde doludur. |
+| `unit` | text | evet | Token dışı fiyatların birimi: `image` (görsel başına), `video_second` (video saniyesi başına). |
+| `unit_price` | bigint | evet | Bir birimin fiyatı. |
+| `valid_from` | timestamptz | hayır | Bu fiyatın geçerli olmaya başladığı an. İleri bir tarih olabilir (planlanmış zam ya da indirim). |
+| `created_by` | uuid | hayır | Fiyatı giren admin. |
+| `created_at` | timestamptz | hayır | Satırın yazıldığı zaman. |
+
+Kurallar:
+
+- Ya token fiyatları (`input_per_mtok` ve `output_per_mtok`) ya da birim fiyatı (`unit` ve `unit_price`) dolu olmalıdır, ikisi birden değil (CHECK).
+- Fiyatlar 0 ya da pozitiftir (CHECK).
+- `(model_id, valid_from)` benzersizdir (UNIQUE). Aynı anda başlayan iki fiyat olamaz.
+- Satırlar değiştirilmez ve silinmez.
+
+Bir mesajın fiyatı: o modelin `valid_from <= mesaj zamanı` olan satırları içinden `valid_from` değeri en büyük olan.
+
+### `tbl_routing_rules` — yönlendirme kuralları
+
+Kullanıcı model seçmediğinde (`auto`) router bu tabloya bakar. Kullanıcı modeli elle seçtiyse bu tablo kullanılmaz, yalnızca modelin `active` olup olmadığına bakılır.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. |
+| `task_type` | text | hayır | Görev türü, ör. `simple_chat`, `coding`, `long_document`, `image`. |
+| `primary_model_id` | uuid | hayır | Birinci tercih. FK → `tbl_models.id`. |
+| `fallback_model_id` | uuid | evet | Birinci tercih hata verirse kullanılacak model. FK → `tbl_models.id`. |
+| `updated_by` | uuid | hayır | Kuralı son değiştiren admin. |
+| `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
+
+Kurallar:
+
+- `task_type` benzersizdir (UNIQUE). Her görev türünün tek kuralı vardır.
+- `primary_model_id` ile `fallback_model_id` aynı olamaz (CHECK).
+- Kuralda yalnızca `active` modeller kullanılabilir. Bu kural başka bir tabloya baktığı için CHECK ile yazılamaz, uygulama kontrol eder.
+
+### `tbl_eval_runs` — eval çalışmaları
+
+Bir modele hazır bir soru seti sorulur ve cevaplar puanlanır. Her çalıştırma bir satırdır. Soru bazındaki ayrıntılar büyük olduğu için MinIO'da bir dosyada durur, burada yalnızca özet tutulur.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. |
+| `model_id` | uuid | hayır | Test edilen model. FK → `tbl_models.id`. |
+| `eval_set` | text | hayır | Soru setinin adı ve sürümü, ör. `tr-general-v1`. |
+| `status` | text | hayır | `running`, `completed`, `failed`. |
+| `score` | numeric(5,2) | evet | 0–100 arası puan. Bitince dolar. Para olmadığı için ondalıklı olabilir. |
+| `avg_latency_ms` | integer | evet | Ortalama cevap süresi (milisaniye). |
+| `total_cost` | bigint | evet | Eval'in toplam maliyeti, USD mikro-cent. |
+| `results_uri` | text | evet | Ayrıntılı sonuç dosyasının MinIO adresi. |
+| `created_by` | uuid | hayır | Çalıştırmayı başlatan admin. |
+| `started_at` | timestamptz | hayır | Başlangıç zamanı. |
+| `finished_at` | timestamptz | evet | Bitiş zamanı. Sürüyorsa boştur. |
+
+Kurallar:
+
+- `status` yalnızca yukarıdaki üç değerden biri olabilir (CHECK).
+- `status = completed` ise `score` ve `finished_at` dolu olmalıdır (CHECK).
+- `score` 0 ile 100 arasındadır (CHECK).
+
+### `tbl_outbox` — giden olaylar
+
+Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `model` şu olayları yayınlar: `model.added`, `model.deactivated`, `model.price_changed`.
+
+`model` şimdilik hiçbir olay dinlemediği için `tbl_processed_events` tablosu yoktur. İlk dinlenen olayla birlikte eklenecek.
+
+## Index'ler
+
+| Index | Hangi soru için |
+| --- | --- |
+| `tbl_models (status)` | "Aktif modeller hangileri?" (model listesi, router) |
+| `tbl_model_prices (model_id, valid_from DESC)` (UNIQUE kuralı da bunu sağlar) | "Bu modelin şu anki fiyatı ne?" |
+| `tbl_routing_rules (task_type)` (UNIQUE kuralı bunu zaten sağlar) | "Bu görev türü için hangi model?" |
+| `tbl_routing_rules (primary_model_id)` ve `(fallback_model_id)` | "Bu model bir kuralda kullanılıyor mu?" (pasifleştirme kontrolü) |
+| `tbl_eval_runs (model_id, started_at DESC)` | "Bu modelin eval geçmişi" |
+| `tbl_outbox (created_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilmeyi bekleyen olaylar hangileri?" |
+
+## Akışlar
+
+### Model ekleme
+
+1. Admin modeli ekler (sağlayıcı, geçit adı, tür, yetenekler) ve ilk fiyatını girer. Model `test` durumundadır.
+2. Eval çalıştırılır, sonuç `tbl_eval_runs` tablosuna yazılır.
+3. Admin modeli `active` yapar. `activated_at` dolar ve aynı transaction içinde `model.added` olayı `tbl_outbox` tablosuna yazılır.
+
+### Fiyat değişikliği
+
+1. Admin yeni fiyatı ve başlangıç zamanını girer. `tbl_model_prices` tablosuna yeni bir satır eklenir.
+2. Aynı transaction içinde `model.price_changed` olayı `tbl_outbox` tablosuna yazılır.
+
+### Pasifleştirme
+
+1. Model bir kuralda birinci tercih ya da yedek olarak kullanılıyorsa pasifleştirme reddedilir. Admin'e hangi kurallarda kullanıldığı gösterilir ve önce yerine başka bir model seçmesi istenir.
+2. Kullanılmıyorsa model `inactive` olur, `deactivated_at` dolar ve `model.deactivated` olayı `tbl_outbox` tablosuna yazılır.
+3. Pasifleştirme yalnızca yeni seçimleri etkiler. O an akan cevaplar kesilmez.
+
+### Router seçimi
+
+1. Kullanıcı modeli elle seçtiyse ve model `active` ise o model kullanılır.
+2. Seçim `auto` ise mesajın görev türü tahmin edilir ve `tbl_routing_rules` tablosundan birinci tercih alınır.
+3. Birinci tercih hata verirse yedeğe geçilir. Yedek de hata verirse `chat`'e hata döner ve rezerv iptal edilir.
+
+## Verilen kararlar
+
+- Fiyat geçmişi tutulur: fiyatlar değiştirilmez, yeni satır eklenir. İleri tarihli fiyat girilebilir.
+- Fiyatlar tam sayı USD mikro-cent'tir. Eval puanı para olmadığı için ondalıklıdır.
+- Kuralda kullanılan model, yerine başka bir model seçilmeden pasifleştirilemez.
+- Sağlayıcı API key'leri bu serviste tutulmaz.
+
+## Açık sorular
+
+- Mesajın gerçek maliyetini kim hesaplayacak? Öneri: `model` servisi, o anki fiyatla hesaplar ve fiyatın kopyasıyla birlikte `chat`'e döner. `chat` de bu bilgiyi `message.completed` olayına ekler. Olay şemalarında kesinleşecek.
+- Kredi rezervi tahmin edilirken hangi modelin fiyatı esas alınacak? Öneri: o görev türündeki birinci tercih ve yedeğin pahalı olanı. Böylece yedeğe geçilince kredi yeter.
+- Bir kuralda birden fazla yedek model gerekir mi (A → B → C)?
+- Kural değişikliklerinin geçmişi tutulacak mı (kim, ne zaman, neyi neyle değiştirdi)?
+- Görev türlerinin listesi ve türün nasıl tahmin edileceği (basit kurallar mı, ucuz bir model mi). Kod aşamasında karar verilecek.
+- Eval soru setleri nerede tutulacak ve nasıl sürümlenecek?
+- LiteLLM de bir maliyet hesaplıyor. Bizim fiyat tablomuzla farklı çıkarsa hangisi esas alınacak? Öneri: bizim tablo esas, LiteLLM'inki karşılaştırma için.
