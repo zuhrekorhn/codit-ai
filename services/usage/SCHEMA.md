@@ -177,14 +177,14 @@ Deneme mesajı da kaydedilir, çünkü bize maliyeti vardır. `workspace_id` ve 
 - Her ham kayıt o anki model fiyatının kopyasını taşır (mimari kural).
 - Maliyet USD mikro-cent, tam sayıdır.
 - Mesaj içeriği ve düşülen kredi bu serviste tutulmaz.
+- Gün sınırı İstanbul saatine göredir.
+- Ham kayıtlar 2 yıl saklanır, sonra silinir. Günlük özetler süresiz saklanır.
+- Hesap silinince bu servisteki sayılar isimsiz olarak kalır: `user_id` ve `workspace_id` silinir, maliyet ve token sayıları kalır. Hesap silme akışı yazılırken KVKK danışmanıyla teyit edilecek.
 
 ## Açık sorular
 
 - Maliyeti kim hesaplayacak? `usage` olaydaki `cost` ve fiyat kopyasını olduğu gibi mi yazacak (öneri: `model` hesaplar, olayla gelir; bkz. model şeması), yoksa kendisi mi hesaplayacak? Olay şemalarında karar verilecek.
 - Ücretsiz deneme mesajı olaya nasıl yansıyacak (bkz. STATUS, sahipsiz konu 3)? Bu şema öneriyi varsayıyor: olayda `workspace_id` boş, `trial_session_id` dolu.
 - Görsel ve video olaylarının içeriği `media-jobs` şeması yazılınca netleşecek (sahipsiz konu 2).
-- Gün sınırı hangi saat dilimine göre? (Öneri: İstanbul saati.)
 - Admin "kredi geliri ile maliyet" karşılaştırması isterse kredi bilgisi nereden gelecek: `usage` `credit.settled` olayını da mı dinleyecek, yoksa admin paneli iki servisi ayrı ayrı mı çağıracak?
-- Ham kayıtlar ne kadar süre saklanacak? Özetler daha uzun tutulabilir. (Öneri: ham kayıt 2 yıl, özet süresiz.)
-- Hesap silinince (`user.deleted`) bu servisteki `user_id` ve `workspace_id` silinecek mi, yoksa sayılar isimsiz olarak mı kalacak? (Öneri: isimsiz kalır; maliyet raporu bozulmaz.)
 - `tbl_processed_events` kayıtları ne kadar süre saklanacak?
