@@ -3,7 +3,7 @@
 Durum: henüz kod yok (Faz 2–3).
 
 ## Sorumluluk
-fal.ai görsel ve video işleri, durum takibi, dosya kaydı (MinIO).
+Görsel ve video işleri, sağlayıcı adaptörleri (fal.ai; LiteLLM üzerinden görsel modelleri), durum takibi, dosya kaydı (MinIO).
 
 ## Sahip olduğu veri
 işler, dosya kayıtları

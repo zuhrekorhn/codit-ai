@@ -24,12 +24,14 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
 | --- | --- | --- | --- |
 | `account` | Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması | profiller, çalışma alanları, üyelikler, onaylar, deneme oturumları | `user.registered`, `consent.changed` |
 | `chat` | Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE) | sohbetler, mesajlar (şifreli), outbox | `message.completed`, `message.failed` |
-| `model` | Model kataloğu ve fiyatları, router kuralları, LiteLLM ve fal.ai adaptörleri, eval sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | `model.added`, `model.deactivated`, `model.price_changed` |
+| `model` | Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | `model.added`, `model.deactivated`, `model.price_changed` |
 | `billing` | Kredi defteri, rezerv ve kesinleştirme, abonelik ve paketler, ödeme, e-Arşiv fatura | defter kayıtları, rezervler, abonelikler, ödemeler, faturalar | `credit.settled`, `payment.succeeded` |
 | `usage` | Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporları | kullanım olayları, günlük özetler | yok, sadece dinler |
-| `media-jobs` | fal.ai görsel ve video işleri, durum takibi, dosya kaydı | işler, dosya kayıtları (MinIO) | `media.completed`, `media.failed` |
+| `media-jobs` | Görsel ve video işleri, sağlayıcı adaptörleri (fal.ai; LiteLLM üzerinden görsel modelleri), durum takibi, dosya kaydı | işler, dosya kayıtları (MinIO) | `media.completed`, `media.failed` |
 
 `workspace_id` kimliğini `account` üretir. Diğer servisler bu kimliği yalnızca numara olarak saklar. Giriş bilgileri (e-posta, parola, roller) Keycloak'ta durur; `account` e-postanın kopyasını tutmaz.
+
+Görsel ve video sağlayıcılarını (fal.ai ya da LiteLLM üzerinden bir görsel modeli) `media-jobs` çağırır. `model` servisi bu işlerde yalnızca katalog ve fiyat bilgisini verir. Yeni bir sağlayıcı, `media-jobs`'a yeni bir adapter olarak eklenir.
 
 Admin paneli ayrı bir servis değildir. Gateway üzerinden servislerin admin yetkisi isteyen uçlarını çağırır.
 

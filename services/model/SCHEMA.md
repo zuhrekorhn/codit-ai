@@ -89,7 +89,7 @@ erDiagram
 | `code` | text | hayır | Sabit ad, ör. `claude-sonnet`. Değişmez. |
 | `display_name` | text | hayır | Ekranda görünen ad. |
 | `provider` | text | hayır | Sağlayıcı: `anthropic`, `openai`, `google`, `deepseek`, `fal`. |
-| `gateway` | text | hayır | İsteğin hangi geçitten gideceği: `litellm` (metin) ya da `fal` (görsel, video). |
+| `gateway` | text | hayır | İsteğin hangi geçitten gideceği: `litellm` (metin modelleri; LiteLLM üzerinden çalışan görsel modelleri de) ya da `fal` (görsel, video). Metin isteklerini `model`, görsel ve video isteklerini `media-jobs` gönderir. |
 | `gateway_model_name` | text | hayır | Geçitteki adı. LiteLLM'deki model adı ya da fal.ai uç noktası. |
 | `kind` | text | hayır | Tür: `text`, `image`, `video`. |
 | `capabilities` | text[] | hayır | Yetenekler listesi, ör. `{vision, tools, long_context}`. Boş liste olabilir. |
