@@ -79,7 +79,9 @@ services/<ad>/
 
 ## Git
 
-- `main` dalına doğrudan commit atılmaz. Dal adları: `feat/...`, `fix/...`, `docs/...`, `chore/...`
+- Yalnızca belge içeren değişiklikler (`docs/`, `contracts/`, servislerin `README.md` ve `SCHEMA.md` dosyaları) doğrudan `main`'e commit'lenebilir.
+- Kod, yapılandırma ya da test içeren her değişiklik bir dalda yapılır ve PR ile `main`'e alınır; böylece CI testleri `main`'e girmeden önce çalışır. Dal adları: `feat/...`, `fix/...`, `docs/...`, `chore/...`
+- Ekibe yeni geliştirici katıldığında bu ayrım yeniden değerlendirilir.
 - Commit mesajları Conventional Commits biçiminde: `feat(chat): health ucu eklendi`
 - Commit mesajlarına ve PR açıklamalarına araç imzası ya da `Co-Authored-By` satırı eklenmez.
 - PR açıklaması üç soruya cevap verir: ne değişti, neden, nasıl test edildi.
