@@ -1,0 +1,186 @@
+# chat servisi — veritabanı şeması
+
+Durum: taslak v1 (Faz 1). Veritabanı: PostgreSQL, yalnızca `chat` servisine ait (`chat_db`).
+
+Bu belge `chat` servisinin veritabanında hangi tabloların olduğunu, sütunlarını ve tabloların birbirine nasıl bağlandığını anlatır. Başka hiçbir servis bu tablolara erişmez.
+
+## Genel çizim
+
+```mermaid
+erDiagram
+    tbl_conversations ||--o{ tbl_messages : "içerir"
+    tbl_messages ||--|| tbl_message_contents : "içeriği"
+
+    tbl_conversations {
+        uuid id PK
+        uuid workspace_id "NULL: anonim sohbet"
+        uuid trial_session_id "NULL: üye sohbeti"
+        uuid created_by "NULL: anonim sohbet"
+        bytea title_encrypted "NULL: başlık henüz yok"
+        text title_key_id
+        text selected_model
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "NULL: silinmemiş"
+    }
+    tbl_messages {
+        uuid id PK
+        uuid conversation_id FK
+        int seq
+        text role
+        text status
+        text error_code
+        uuid model_id
+        int input_tokens
+        int output_tokens
+        uuid reservation_id
+        uuid media_job_id
+        timestamptz created_at
+        timestamptz completed_at
+    }
+    tbl_message_contents {
+        uuid message_id PK, FK
+        bytea body_encrypted
+        text key_id
+    }
+    tbl_outbox {
+        uuid id PK "event_id"
+        text event_type
+        jsonb payload
+        text trace_id
+        timestamptz created_at
+        timestamptz published_at "NULL: henüz gönderilmedi"
+    }
+    tbl_processed_events {
+        uuid event_id PK
+        text event_type
+        timestamptz processed_at
+    }
+```
+
+`tbl_outbox` ve `tbl_processed_events` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler.
+
+## Tablolar
+
+### `tbl_conversations` — sohbetler
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. |
+| `workspace_id` | uuid | evet | Sohbetin sahibi olan çalışma alanı. `account` servisinin verisi olduğu için FK değildir. Anonim sohbette boştur. |
+| `trial_session_id` | uuid | evet | Üye olmayan ziyaretçinin geçici oturum kimliği. Üye sohbetinde boştur. |
+| `created_by` | uuid | evet | Sohbeti başlatan kullanıcı. Anonim sohbette boştur. |
+| `title_encrypted` | bytea | evet | Sohbet başlığı, şifreli. İlk cevaptan sonra üretilene kadar boştur. |
+| `title_key_id` | text | evet | Başlığın hangi anahtarla şifrelendiği. Başlık varsa doludur. |
+| `selected_model` | text | hayır | Kullanıcının tercihi: `auto` ya da elle seçilen modelin kimliği. Varsayılan `auto`. |
+| `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
+| `updated_at` | timestamptz | hayır | Son etkinlik zamanı. Sohbet listesi buna göre sıralanır. |
+| `deleted_at` | timestamptz | evet | Kullanıcı sildiğinde dolar (soft delete). Boşsa sohbet silinmemiştir. |
+
+Kurallar:
+
+- `workspace_id` ya da `trial_session_id` sütunlarından en az biri dolu olmalıdır (CHECK). Sahipsiz sohbet olmaz.
+- `title_encrypted` doluysa `title_key_id` de dolu olmalıdır (CHECK).
+
+### `tbl_messages` — mesajlar
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. |
+| `conversation_id` | uuid | hayır | Mesajın ait olduğu sohbet. FK → `tbl_conversations.id`. |
+| `seq` | integer | hayır | Sohbet içindeki sıra numarası (1, 2, 3...). |
+| `role` | text | hayır | Mesajı kim yazdı: `user` (insan) ya da `assistant` (model). |
+| `status` | text | hayır | `pending`, `streaming`, `completed`, `failed`, `cancelled`. |
+| `error_code` | text | evet | `status = failed` ise hatanın kodu. |
+| `model_id` | uuid | evet | Cevabı üreten model. `model` servisinin verisi, FK değildir. Yalnızca `assistant` mesajında doludur. |
+| `input_tokens` | integer | evet | Modele giden token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
+| `output_tokens` | integer | evet | Modelden gelen token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
+| `reservation_id` | uuid | evet | `billing` servisinden alınan kredi rezervinin kimliği. Yalnızca `assistant` mesajında doludur. Anonim deneme mesajında boştur (kredi değil deneme hakkı düşer). Görsel ve video cevabında da boştur; o rezervi `media-jobs` alır. |
+| `media_job_id` | uuid | evet | Cevap bir görsel ya da video ise `media-jobs` servisindeki işin kimliği. Dosyalar bu kimlikle `media-jobs`'tan istenir. FK değildir. Metin cevabında boştur. |
+| `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
+| `completed_at` | timestamptz | evet | Cevabın bittiği ya da hata verdiği zaman. Süre ölçümü için. |
+
+Kurallar:
+
+- `(conversation_id, seq)` benzersizdir (UNIQUE). Aynı sohbette iki mesaj aynı sırada olamaz.
+- `role` yalnızca `user` ya da `assistant` olabilir (CHECK).
+- `status` yalnızca yukarıdaki beş değerden biri olabilir (CHECK).
+- Token sayıları 0 ya da pozitiftir (CHECK).
+
+Bilinçli olarak tutulmayanlar:
+
+- Mesajın maliyeti: para hesabı `billing` ve `usage` servislerinin işidir. `chat` yalnızca token sayılarını tutar ve `message.completed` olayıyla gönderir.
+- Sohbetin toplam token'ı: mesajların toplamından hesaplanabilir. Ayrıca saklanırsa iki değer birbirini tutmayabilir.
+
+### `tbl_message_contents` — mesaj içerikleri (şifreli)
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `message_id` | uuid | hayır | Birincil anahtar ve FK → `tbl_messages.id`. Her mesajın tek içeriği vardır (bire-bir). |
+| `body_encrypted` | bytea | hayır | Mesaj metni, şifreli. |
+| `key_id` | text | hayır | Hangi anahtarla şifrelendiği. Anahtar değiştirilse de (rotasyon) eski mesajlar çözülebilsin diye. |
+
+İçerik ayrı tabloda durur. Böylece mesaj listesi, durum ve token gibi sorgular şifreli büyük veriye dokunmaz. İçerik okuma yetkisi de ayrı tutulabilir.
+
+### `tbl_outbox` — giden olaylar
+
+Mimari kural: olay yayınlayan servis outbox desenini kullanır. `chat`, bir mesajı kaydettiği aynı transaction içinde olayı bu tabloya yazar. Ayrı bir süreç tabloyu okuyup olayı RabbitMQ'ya gönderir ve `published_at` sütununu doldurur.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Olayın kimliği (`event_id`). Tüketiciler tekrarı bununla anlar. |
+| `event_type` | text | hayır | Ör. `message.completed`, `message.failed`. |
+| `payload` | jsonb | hayır | Olayın içeriği. Şeması `contracts/events/` altındadır. Mesaj metni asla buraya yazılmaz. |
+| `trace_id` | text | hayır | İzleme kimliği (OpenTelemetry). |
+| `created_at` | timestamptz | hayır | Olayın yazıldığı zaman. |
+| `published_at` | timestamptz | evet | Kuyruğa gönderildiği zaman. Boşsa henüz gönderilmemiştir. |
+
+### `tbl_processed_events` — işlenmiş olaylar
+
+Mimari kural: olay tüketicileri idempotent olur. `chat`'in dinlediği olaylar (`user.registered`, `media.completed`, `media.failed`) işlendikten sonra buraya yazılır. Aynı olay tekrar gelirse yok sayılır.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `event_id` | uuid | hayır | Birincil anahtar. İşlenen olayın kimliği. |
+| `event_type` | text | hayır | Olayın türü. |
+| `processed_at` | timestamptz | hayır | İşlendiği zaman. |
+
+## Index'ler
+
+Index'ler, ekranın sık sorduğu sorular için açılır:
+
+| Index | Hangi soru için |
+| --- | --- |
+| `tbl_conversations (workspace_id, updated_at DESC)`, yalnızca `deleted_at IS NULL` olanlar | "Bu çalışma alanının sohbetlerini en yeniden eskiye göster" |
+| `tbl_conversations (trial_session_id)`, yalnızca `trial_session_id IS NOT NULL` olanlar | "Bu ziyaretçinin sohbeti hangisi?" ve üyelik sonrası bağlama |
+| `tbl_messages (conversation_id, seq)` (UNIQUE kuralı bunu zaten sağlar) | "Bu sohbetin mesajlarını sırayla getir" |
+| `tbl_outbox (created_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilmeyi bekleyen olaylar hangileri?" |
+
+## Akışlar
+
+### Anonim sohbetin hesaba bağlanması
+
+1. Üye olmayan ziyaretçinin sohbeti `trial_session_id` ile kaydedilir. `workspace_id` ve `created_by` boştur.
+2. Ziyaretçi üye olunca `account` servisi `user.registered` olayını yayınlar (içinde yeni `workspace_id`, kullanıcı kimliği ve eski `trial_session_id`).
+3. `chat` olayı dinler ve `tbl_processed_events` tablosuna bakar. Olay daha önce işlenmişse durur.
+4. `trial_session_id` eşleşen sohbetlere `workspace_id` ve `created_by` yazılır. Olay `tbl_processed_events` tablosuna eklenir. İki işlem aynı transaction içindedir.
+
+### Silme
+
+- Kullanıcı sohbeti silince `deleted_at` doldurulur, sohbet ekranda görünmez.
+- Belirli bir süre sonra bir temizlik görevi sohbeti, mesajlarını ve içeriklerini kalıcı olarak siler (KVKK).
+- Hiç üye olmamış ziyaretçilerin anonim sohbetleri de belirli bir süre sonra kalıcı olarak silinir.
+
+## Verilen kararlar
+
+- İçerik şifrelidir, sayılar ve durumlar şifresizdir. Mesaj metni ve sohbet başlığı şifreli tutulur.
+- Arama, başlangıçta servis içinde çözülerek yapılır (yalnızca o çalışma alanının verisi). Arama yavaşlarsa ayrı bir arama indeksi bir ADR ile değerlendirilir.
+- Başka servislerin kimlikleri (`workspace_id`, `created_by`, `model_id`, `reservation_id`, `media_job_id`) sütun olarak tutulur ama FK değildir. Her servisin veritabanı ayrıdır.
+- Silme önce yumuşak silmedir (`deleted_at`), sonra kalıcı silme gelir.
+
+## Açık sorular
+
+- Silinen sohbetler kaç gün sonra kalıcı olarak silinecek? (Öneri: 30 gün. KVKK danışmanıyla netleşecek.)
+- Hiç üye olmamış ziyaretçinin anonim sohbeti kaç gün tutulacak? (Öneri: 7 gün.)
+- Şifreleme anahtarları nerede tutulacak ve nasıl değiştirilecek (anahtar yönetimi)? Faz 2'de karar verilecek.
+- `tbl_processed_events` ve gönderilmiş `tbl_outbox` kayıtları ne kadar süre saklanacak?

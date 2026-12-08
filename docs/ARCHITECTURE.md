@@ -1,6 +1,6 @@
 # Mimari
 
-Son güncelleme: 4 Aralık 2026. Bu dosya mimarinin özetidir (Mikroservis Mimari Planı v2).
+Son güncelleme: 8 Aralık 2026. Bu dosya mimarinin özetidir (Mikroservis Mimari Planı v2).
 
 ## Genel bakış
 
@@ -22,12 +22,16 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
 
 | Servis | Sorumluluk | Sahip olduğu veri | Yayınladığı olaylar |
 | --- | --- | --- | --- |
-| `account` | Profil, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması | profiller, onaylar, deneme oturumları | `user.registered`, `consent.changed` |
+| `account` | Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması | profiller, çalışma alanları, üyelikler, onaylar, deneme oturumları | `user.registered`, `consent.changed` |
 | `chat` | Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE) | sohbetler, mesajlar (şifreli), outbox | `message.completed`, `message.failed` |
-| `model` | Model kataloğu ve fiyatları, router kuralları, LiteLLM ve fal.ai adaptörleri, eval sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | `model.added`, `model.deactivated`, `model.price_changed` |
+| `model` | Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | `model.added`, `model.deactivated`, `model.price_changed` |
 | `billing` | Kredi defteri, rezerv ve kesinleştirme, abonelik ve paketler, ödeme, e-Arşiv fatura | defter kayıtları, rezervler, abonelikler, ödemeler, faturalar | `credit.settled`, `payment.succeeded` |
 | `usage` | Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporları | kullanım olayları, günlük özetler | yok, sadece dinler |
-| `media-jobs` | fal.ai görsel ve video işleri, durum takibi, dosya kaydı | işler, dosya kayıtları (MinIO) | `media.completed`, `media.failed` |
+| `media-jobs` | Görsel ve video işleri, sağlayıcı adaptörleri (fal.ai; LiteLLM üzerinden görsel modelleri), durum takibi, dosya kaydı | işler, dosya kayıtları (MinIO) | `media.completed`, `media.failed` |
+
+`workspace_id` kimliğini `account` üretir. Diğer servisler bu kimliği yalnızca numara olarak saklar. Giriş bilgileri (e-posta, parola, roller) Keycloak'ta durur; `account` e-postanın kopyasını tutmaz.
+
+Görsel ve video sağlayıcılarını (fal.ai ya da LiteLLM üzerinden bir görsel modeli) `media-jobs` çağırır. `model` servisi bu işlerde yalnızca katalog ve fiyat bilgisini verir. Yeni bir sağlayıcı, `media-jobs`'a yeni bir adapter olarak eklenir.
 
 Admin paneli ayrı bir servis değildir. Gateway üzerinden servislerin admin yetkisi isteyen uçlarını çağırır.
 
@@ -40,11 +44,14 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | Tarayıcı → gateway → servisler | HTTPS + JWT |
 | chat → model | HTTP, SSE ile streaming |
 | chat → billing (rezerv) | HTTP, senkron |
+| media-jobs → billing (rezerv ve plan kontrolü) | HTTP, senkron |
 | model → LiteLLM | HTTP (OpenAI formatı) |
 | `message.completed` → billing, usage | Olay |
+| chat → media-jobs (görsel/video isteği) | HTTP, senkron (iş açılır, sonuç olayla gelir) |
+| `media.completed`, `media.failed` → chat, billing, usage | Olay |
 | `model.*` → ilgili servisler | Olay |
 | `payment.succeeded` → billing | Olay |
-| fal.ai görsel/video | İş kuyruğu + durum sorgusu |
+| media-jobs → fal.ai, LiteLLM (görsel/video) | İş kuyruğu + durum sorgusu |
 
 Kurallar: veritabanı paylaşılmaz · outbox deseni · idempotent tüketici · sözleşme önce gelir (`contracts/`) · timeout + 2 retry + circuit breaker · her istekte `trace_id`.
 
@@ -67,7 +74,7 @@ Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
 2. `account` deneme hakkını oturum, IP ve cihaz üzerinden kontrol eder.
 3. Mesaj ucuz bir modele gider, kredi yerine deneme hakkı düşülür.
 4. İkinci mesajda kayıt/giriş ekranı açılır, yazılan mesaj taslak olarak bekler.
-5. Kayıttan sonra `user.registered` olayıyla anonim sohbet yeni hesaba bağlanır, taslak gönderilir.
+5. Kullanıcı Keycloak'ta kayıt olup ilk kez girince `account` profili ve kişisel çalışma alanını açar. `user.registered` olayıyla anonim sohbet yeni hesaba bağlanır, taslak gönderilir.
 
 ### Model ekleme ve pasifleştirme
 

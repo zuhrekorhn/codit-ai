@@ -1,0 +1,190 @@
+# usage servisi — veritabanı şeması
+
+Durum: taslak v1 (Faz 1). Veritabanı: PostgreSQL, yalnızca `usage` servisine ait (`usage_db`).
+
+Bu belge `usage` servisinin tablolarını anlatır: her isteğin ham kullanım kaydı ve günlük özetler. Başka hiçbir servis bu tablolara erişmez. Admin paneli ve kullanıcı ekranı bu verileri HTTP ile alır.
+
+`usage` mesaj içeriği görmez, yalnızca sayıları alır. Hiç olay yayınlamaz, yalnızca dinler.
+
+## Temel fikir
+
+- **Ham kayıt asıldır.** Tamamlanan ya da hata veren her istek (sohbet cevabı, görsel, video) için bir satır yazılır. Satırlar değiştirilmez.
+- **Fiyat kayda kopyalanır.** Her satır o anki model fiyatının kopyasını taşır. Fiyat sonradan değişse de geçmiş maliyet bozulmaz.
+- **Günlük özet hız içindir.** Her gün, çalışma alanı ve model için tek satır. Admin paneli milyonlarca ham satırı toplamak yerine özete bakar. Özet ham kayıttan üretilir; bozulursa silinip yeniden hesaplanır.
+
+Örnek: Sonnet'in fiyatı 1 Kasım'dan itibaren 3 $ / 15 $, 15 Aralık'tan itibaren 2 $ / 10 $ (1 milyon token başına). Ayşe 8 Aralık'ta 1.000 giriş ve 500 çıkış token'lık bir cevap alır: maliyet 1.050.000 mikro-cent. 20 Aralık'ta aynı büyüklükte bir cevap 700.000 mikro-cent tutar. İki satır da kendi fiyatıyla kalır.
+
+## Genel çizim
+
+```mermaid
+erDiagram
+    tbl_usage_records }o--|| tbl_usage_daily : "toplanır"
+
+    tbl_usage_records {
+        uuid id PK
+        text source
+        uuid ref_id
+        uuid workspace_id "NULL: ücretsiz deneme"
+        uuid user_id "NULL: ücretsiz deneme"
+        uuid trial_session_id "NULL: üye isteği"
+        uuid model_id
+        text status
+        text error_code "NULL: başarılı"
+        int input_tokens "NULL: token'lı değil"
+        int output_tokens "NULL: token'lı değil"
+        text unit "NULL: token'lı"
+        int unit_count "NULL: token'lı"
+        bigint input_per_mtok "kopya, NULL: token'lı değil"
+        bigint output_per_mtok "kopya, NULL: token'lı değil"
+        bigint unit_price "kopya, NULL: token'lı"
+        bigint cost
+        int latency_ms "NULL: ölçülmedi"
+        timestamptz occurred_at
+        timestamptz recorded_at
+    }
+    tbl_usage_daily {
+        uuid id PK
+        date usage_date
+        uuid workspace_id "NULL: ücretsiz deneme"
+        uuid model_id
+        int request_count
+        int failed_count
+        bigint input_tokens
+        bigint output_tokens
+        bigint unit_count
+        bigint total_cost
+        timestamptz updated_at
+    }
+    tbl_processed_events {
+        uuid event_id PK
+        text event_type
+        timestamptz processed_at
+    }
+```
+
+Çizimdeki bağlantı FK değildir: özet satırı, ham satırların toplamıdır. `tbl_processed_events` altyapı tablosudur.
+
+## Tablolar
+
+### `tbl_usage_records` — ham kullanım kayıtları
+
+Her `message.completed`, `message.failed`, `media.completed` ve `media.failed` olayı için bir satır.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. |
+| `source` | text | hayır | Kaydın kaynağı: `chat` (sohbet cevabı) ya da `media` (görsel, video). |
+| `ref_id` | uuid | hayır | Kaynaktaki kimlik: `chat` için `message_id`, `media` için iş kimliği. FK değildir. |
+| `workspace_id` | uuid | evet | İsteğin ait olduğu çalışma alanı. Ücretsiz deneme mesajında boştur. FK değildir. |
+| `user_id` | uuid | evet | İsteği yapan kullanıcı. Ücretsiz deneme mesajında boştur. FK değildir. |
+| `trial_session_id` | uuid | evet | Ücretsiz deneme oturumu. Üye isteğinde boştur. FK değildir. |
+| `model_id` | uuid | hayır | İsteği karşılayan model. FK değildir. |
+| `status` | text | hayır | `completed` ya da `failed`. |
+| `error_code` | text | evet | `status = failed` ise hatanın kodu. |
+| `input_tokens` | integer | evet | Giriş token sayısı. Metin modellerinde doludur. |
+| `output_tokens` | integer | evet | Çıkış token sayısı. Metin modellerinde doludur. |
+| `unit` | text | evet | Token dışı birim: `image` ya da `video_second`. |
+| `unit_count` | integer | evet | Üretilen birim sayısı (ör. 2 görsel, 8 saniye video). |
+| `input_per_mtok` | bigint | evet | O anki giriş fiyatının kopyası (1 milyon token, USD mikro-cent). |
+| `output_per_mtok` | bigint | evet | O anki çıkış fiyatının kopyası (1 milyon token, USD mikro-cent). |
+| `unit_price` | bigint | evet | O anki birim fiyatının kopyası (USD mikro-cent). |
+| `cost` | bigint | hayır | Bu isteğin bize maliyeti, USD mikro-cent. Hata veren istekte sağlayıcı ücret almadıysa 0. |
+| `latency_ms` | integer | evet | İstekten cevabın bitmesine kadar geçen süre, milisaniye. |
+| `occurred_at` | timestamptz | hayır | İsteğin bittiği zaman (olaydaki zaman). Özetin günü buna göre belirlenir. |
+| `recorded_at` | timestamptz | hayır | Satırın bu tabloya yazıldığı zaman. |
+
+Kurallar:
+
+- `(source, ref_id)` benzersizdir (UNIQUE). Aynı mesaj ya da iş iki kez kaydedilemez.
+- `source` ve `status` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
+- `workspace_id` ya da `trial_session_id` sütunlarından en az biri dolu olmalıdır (CHECK).
+- Ya token alanları (`input_tokens`, `output_tokens`, `input_per_mtok`, `output_per_mtok`) ya da birim alanları (`unit`, `unit_count`, `unit_price`) dolu olur (CHECK). Model şemasındaki fiyat kuralıyla aynıdır.
+- Sayılar ve tutarlar 0 ya da pozitiftir (CHECK).
+- Satırlar değiştirilmez.
+
+Bilinçli olarak tutulmayanlar:
+
+- Mesaj içeriği ve sohbet başlığı. `usage` içerik görmez.
+- Düşülen kredi. Kredi `billing`'in işidir; bu tablo yalnızca bize maliyetini (dolar) tutar.
+
+### `tbl_usage_daily` — günlük özet
+
+Her gün, çalışma alanı ve model için tek satır. Admin panelindeki "modele, kullanıcıya ve güne göre kullanım ve maliyet" ekranları bu tabloya bakar.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. |
+| `usage_date` | date | hayır | Gün (İstanbul saatine göre). |
+| `workspace_id` | uuid | evet | Çalışma alanı. Boşsa o günün bütün ücretsiz deneme istekleri bu satırda toplanır. |
+| `model_id` | uuid | hayır | Model. |
+| `request_count` | integer | hayır | O gün yapılan istek sayısı (hata verenler dahil). |
+| `failed_count` | integer | hayır | Hata veren istek sayısı. Hata oranı = `failed_count / request_count`. |
+| `input_tokens` | bigint | hayır | Toplam giriş token'ı. |
+| `output_tokens` | bigint | hayır | Toplam çıkış token'ı. |
+| `unit_count` | bigint | hayır | Toplam birim (görsel, video saniyesi). |
+| `total_cost` | bigint | hayır | Toplam maliyet, USD mikro-cent. |
+| `updated_at` | timestamptz | hayır | Satırın son güncellendiği zaman. |
+
+Kurallar:
+
+- `(usage_date, workspace_id, model_id)` benzersizdir. `workspace_id` boş olan satırlar da birbirinin aynısı sayılır (UNIQUE `NULLS NOT DISTINCT`), böylece bir gün ve model için tek bir deneme satırı olur. Bu üçlü birincil anahtar yapılmaz, çünkü birincil anahtarda boş değer olamaz; bu yüzden ayrı bir `id` vardır.
+- `failed_count <= request_count` (CHECK).
+
+Örnek (8 Aralık, Ayşe'nin alanı):
+
+| usage_date | workspace_id | model | request_count | failed_count | total_cost |
+| --- | --- | --- | --- | --- | --- |
+| 8 Aralık | `w-A` | sonnet | 2 | 0 | 3.150.000 |
+| 8 Aralık | `w-A` | deepseek | 1 | 0 | 50.000 |
+
+### `tbl_processed_events` — işlenmiş olaylar
+
+Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `usage` şu olayları dinler: `message.completed`, `message.failed`, `media.completed`, `media.failed`.
+
+`usage` olay yayınlamadığı için `tbl_outbox` tablosu yoktur.
+
+## Index'ler
+
+| Index | Hangi soru için |
+| --- | --- |
+| `tbl_usage_records (source, ref_id)` (UNIQUE kuralı bunu zaten sağlar) | "Bu mesaj zaten kaydedildi mi?" |
+| `tbl_usage_records (workspace_id, occurred_at DESC)` | "Bu çalışma alanının son kullanımları" (kullanıcı ekranı) |
+| `tbl_usage_records (occurred_at)` | "Şu günün ham kayıtları" (özetin yeniden hesaplanması) |
+| `tbl_usage_daily (usage_date, workspace_id, model_id)` (UNIQUE kuralı bunu zaten sağlar) | "Bu ay modellere göre maliyet" |
+| `tbl_usage_daily (workspace_id, usage_date)` | "Bu kullanıcının günlük kullanımı" |
+
+## Akışlar
+
+### Olay geldiğinde
+
+1. `message.completed` (ya da diğer üç olaydan biri) gelir. `tbl_processed_events` tablosuna bakılır; olay daha önce işlenmişse durur.
+2. Olaydaki sayılar ve fiyat kopyasıyla `tbl_usage_records` tablosuna bir satır eklenir.
+3. `tbl_usage_daily` tablosunda o gün, çalışma alanı ve model satırı yoksa açılır, varsa sayıları artırılır.
+4. Olay `tbl_processed_events` tablosuna yazılır.
+5. 2–4. adımlar aynı transaction içindedir: ya hepsi olur ya hiçbiri. Böylece özet ham kayıtla hep tutarlı kalır.
+
+### Özetin yeniden hesaplanması
+
+Özette bir hata fark edilirse ilgili günün özet satırları silinir ve `tbl_usage_records` tablosundan yeniden toplanır. Ham kayıt asıl olduğu için bilgi kaybolmaz.
+
+### Ücretsiz deneme mesajı
+
+Deneme mesajı da kaydedilir, çünkü bize maliyeti vardır. `workspace_id` ve `user_id` boş, `trial_session_id` doludur. Özette `workspace_id` boş satıra toplanır. Admin panelinde "ücretsiz denemenin bize maliyeti" bu satırlardan okunur.
+
+## Verilen kararlar
+
+- Ham kayıt asıldır, günlük özet ondan üretilir ve aynı transaction içinde güncellenir.
+- Her ham kayıt o anki model fiyatının kopyasını taşır (mimari kural).
+- Maliyet USD mikro-cent, tam sayıdır.
+- Mesaj içeriği ve düşülen kredi bu serviste tutulmaz.
+- Gün sınırı İstanbul saatine göredir.
+- Ham kayıtlar 2 yıl saklanır, sonra silinir. Günlük özetler süresiz saklanır.
+- Hesap silinince bu servisteki sayılar isimsiz olarak kalır: `user_id` ve `workspace_id` silinir, maliyet ve token sayıları kalır. Hesap silme akışı yazılırken KVKK danışmanıyla teyit edilecek.
+
+## Açık sorular
+
+- Maliyeti kim hesaplayacak? `usage` olaydaki `cost` ve fiyat kopyasını olduğu gibi mi yazacak (öneri: `model` hesaplar, olayla gelir; bkz. model şeması), yoksa kendisi mi hesaplayacak? Olay şemalarında karar verilecek.
+- Ücretsiz deneme mesajı olaya nasıl yansıyacak (bkz. STATUS, sahipsiz konu 3)? Bu şema öneriyi varsayıyor: olayda `workspace_id` boş, `trial_session_id` dolu.
+- Görsel ve video olaylarının içeriği `media-jobs` şeması yazılınca netleşecek (sahipsiz konu 2).
+- Admin "kredi geliri ile maliyet" karşılaştırması isterse kredi bilgisi nereden gelecek: `usage` `credit.settled` olayını da mı dinleyecek, yoksa admin paneli iki servisi ayrı ayrı mı çağıracak?
+- `tbl_processed_events` kayıtları ne kadar süre saklanacak?

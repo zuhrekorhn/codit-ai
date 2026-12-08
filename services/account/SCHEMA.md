@@ -1,0 +1,263 @@
+# account servisi — veritabanı şeması
+
+Durum: taslak v1 (Faz 1). Veritabanı: PostgreSQL, yalnızca `account` servisine ait (`account_db`).
+
+Bu belge `account` servisinin tablolarını anlatır: kullanıcı profilleri, çalışma alanları ve üyelikler, KVKK onay kayıtları ve ücretsiz deneme oturumları. Başka hiçbir servis bu tablolara erişmez. Diğer servisler bu bilgileri HTTP ile ya da `user.*` ve `consent.*` olaylarıyla alır.
+
+## Temel fikir
+
+- **Kimlik Keycloak'ta, profil burada.** E-posta, parola ve roller Keycloak'ta durur. Bu servis e-postanın kopyasını tutmaz. İki kayıt `keycloak_sub` ile birbirine bağlanır. Diğer servisler kullanıcıyı Keycloak kimliğiyle değil, bu servisin verdiği `id` ile anar.
+- **Profil ilk girişte açılır.** Kullanıcı Keycloak'ta kayıt olur. Uygulamaya ilk girdiğinde bu servis token'daki `sub` değerini tanımazsa kullanıcıyı, kişisel çalışma alanını ve üyeliği aynı anda açar.
+- **Çalışma alanı ile kullanıcı arasında üyelik tablosu vardır.** İlk sürümde her kullanıcının tek, kişisel bir alanı vardır. Kurumsal sürüme geçmek yalnızca üyelik satırı eklemektir.
+- **Onaylar bir geçmiştir.** Her onay ya da geri alma yeni bir satırdır. Satırlar değiştirilmez ve silinmez. Geçerli durum, her türün en son satırıdır.
+- **Deneme hakkı tarayıcı (deneme oturumu) ve cihazla sınırlanır. IP yalnızca kötüye kullanımı yakalar.** IP ve cihaz bilgisi açık halde tutulmaz, yalnızca gizli bir anahtarla alınmış hash'leri saklanır.
+
+Örnek: Ayşe ilk mesajını üye olmadan atar (`t-1` deneme oturumu). İkinci mesajda kayıt olur ve uygulamaya girer. `account`, Ayşe'yi (`u-11`) ve "Ayşe'nin alanı"nı (`w-A`) açar, `t-1` oturumunu Ayşe'ye bağlar ve `user.registered` olayını yayınlar. `chat` bu olayla anonim sohbeti `w-A` alanına taşır.
+
+## Genel çizim
+
+```mermaid
+erDiagram
+    tbl_users ||--o{ tbl_workspace_members : "üyedir"
+    tbl_workspaces ||--o{ tbl_workspace_members : "üyeleri"
+    tbl_users ||--o{ tbl_workspaces : "açtı"
+    tbl_users ||--o{ tbl_consents : "onay geçmişi"
+    tbl_users |o--o{ tbl_trial_sessions : "deneme oturumu"
+
+    tbl_users {
+        uuid id PK
+        text keycloak_sub
+        text display_name
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "NULL: hesap açık"
+    }
+    tbl_workspaces {
+        uuid id PK
+        text name
+        text kind
+        uuid created_by FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    tbl_workspace_members {
+        uuid workspace_id PK, FK
+        uuid user_id PK, FK
+        text role
+        timestamptz created_at
+    }
+    tbl_consents {
+        uuid id PK
+        uuid user_id FK
+        text consent_type
+        text document_version
+        boolean granted
+        timestamptz created_at
+    }
+    tbl_trial_sessions {
+        uuid id PK
+        text ip_hash
+        text device_hash
+        int messages_used
+        uuid user_id FK "NULL: üye olmadı"
+        timestamptz created_at
+        timestamptz claimed_at "NULL: üye olmadı"
+    }
+    tbl_outbox {
+        uuid id PK "event_id"
+        text event_type
+        jsonb payload
+        text trace_id
+        timestamptz created_at
+        timestamptz published_at "NULL: henüz gönderilmedi"
+    }
+```
+
+## Tablolar
+
+### `tbl_users` — kullanıcı profilleri
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. Diğer servisler kullanıcıyı bu kimlikle anar (`created_by`, `user_id`). |
+| `keycloak_sub` | text | hayır | Keycloak'taki kullanıcı kimliği (token'daki `sub`). Değişmez. |
+| `display_name` | text | hayır | Ekranda görünen ad. İlk girişte token'daki addan doldurulur, kullanıcı değiştirebilir. |
+| `created_at` | timestamptz | hayır | Profilin açıldığı zaman (ilk giriş). |
+| `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
+| `deleted_at` | timestamptz | evet | Hesap silme talebinin alındığı zaman. Boşsa hesap açıktır. |
+
+Kurallar:
+
+- `keycloak_sub` benzersizdir (UNIQUE). Aynı kişi için iki profil açılamaz.
+- E-posta bu tabloda **yoktur**. Gerektiğinde token'dan ya da Keycloak'tan okunur.
+
+### `tbl_workspaces` — çalışma alanları
+
+Kullanıcıya ait her veri (sohbet, kredi, abonelik) bir çalışma alanına bağlıdır. `workspace_id` kimliğini bu tablo üretir.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. Diğer servislerdeki `workspace_id` budur. |
+| `name` | text | hayır | Ekranda görünen ad, ör. "Ayşe'nin alanı". |
+| `kind` | text | hayır | `personal` (kişisel) ya da `team` (kurumsal, sonraki sürüm). |
+| `created_by` | uuid | hayır | Alanı açan kullanıcı. FK → `tbl_users.id`. |
+| `created_at` | timestamptz | hayır | Açıldığı zaman. |
+| `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
+
+Kurallar:
+
+- `kind` yalnızca `personal` ya da `team` olabilir (CHECK).
+- Bir kullanıcının en fazla bir kişisel alanı olur (koşullu UNIQUE: `created_by`, yalnızca `kind = personal` olanlar).
+- İlk sürümde yalnızca `personal` alan açılır.
+
+### `tbl_workspace_members` — üyelikler
+
+Hangi kullanıcının hangi alanda, hangi rolle olduğunu tutar. Her satır bir cümledir: "Ayşe, Ayşe'nin alanının sahibidir."
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `workspace_id` | uuid | hayır | Alan. FK → `tbl_workspaces.id`. |
+| `user_id` | uuid | hayır | Üye. FK → `tbl_users.id`. |
+| `role` | text | hayır | `owner` (sahip) ya da `member` (üye). |
+| `created_at` | timestamptz | hayır | Üyeliğin başladığı zaman. |
+
+Kurallar:
+
+- Birincil anahtar ikilidir: `(workspace_id, user_id)`. Aynı kişi aynı alana iki kez eklenemez.
+- `role` yalnızca `owner` ya da `member` olabilir (CHECK).
+- Uygulama kuralı: her alanın en az bir `owner` üyesi olur.
+
+Bu roller alan içindeki rollerdir. Platform rolleri (kullanıcı, admin, içerik denetçisi) Keycloak'ta durur.
+
+### `tbl_consents` — onay geçmişi
+
+KVKK gereği "kim, hangi metne, ne zaman onay verdi, sonra geri aldı mı?" sorusu kanıtlanabilmelidir. Bu yüzden her onay ve her geri alma yeni bir satırdır.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. |
+| `user_id` | uuid | hayır | Onayı veren kullanıcı. FK → `tbl_users.id`. |
+| `consent_type` | text | hayır | Metin türü: `terms` (kullanıcı sözleşmesi), `privacy_notice` (aydınlatma metni okundu), `product_improvement` (ürün geliştirme için açık rıza), `cross_border_transfer` (yurt dışına aktarım için açık rıza), `marketing` (pazarlama izni). |
+| `document_version` | text | hayır | Onaylanan metnin sürümü, ör. `v1`. |
+| `granted` | boolean | hayır | `true`: onay verildi. `false`: onay geri alındı ya da verilmedi. |
+| `created_at` | timestamptz | hayır | Kaydın zamanı. |
+
+Kurallar:
+
+- `consent_type` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
+- Satırlar değiştirilmez ve silinmez.
+- Bir türün geçerli durumu, o türün `created_at` sırasına göre en son satırıdır.
+- Kullanıcının geçerli onayı metnin son sürümüne ait değilse yeni metin gösterilir ve tekrar onay istenir.
+- Her yeni satır aynı transaction içinde `consent.changed` olayını `tbl_outbox` tablosuna yazar.
+
+Örnek (Ayşe):
+
+| consent_type | document_version | granted | created_at |
+| --- | --- | --- | --- |
+| `terms` | v1 | true | 8 Aralık |
+| `marketing` | v1 | true | 8 Aralık |
+| `marketing` | v1 | false | 20 Ocak |
+| `terms` | v2 | true | 1 Mart |
+
+Ayşe'nin bugünkü durumu: sözleşme v2 onaylı, pazarlama izni yok.
+
+### `tbl_trial_sessions` — ücretsiz deneme oturumları
+
+Üye olmayan ziyaretçiye bir deneme oturumu açılır. `chat` servisindeki `trial_session_id` bu tablonun `id` sütunudur.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. Tarayıcıda çerez olarak durur. |
+| `ip_hash` | text | hayır | Ziyaretçinin IP adresinin gizli anahtarla alınmış hash'i (HMAC). |
+| `device_hash` | text | hayır | Cihaz parmak izinin gizli anahtarla alınmış hash'i (HMAC). |
+| `messages_used` | integer | hayır | Bu oturumda kullanılan ücretsiz mesaj sayısı. |
+| `user_id` | uuid | evet | Ziyaretçi üye olunca bağlandığı kullanıcı. FK → `tbl_users.id`. |
+| `created_at` | timestamptz | hayır | Oturumun açıldığı zaman. |
+| `claimed_at` | timestamptz | evet | Oturumun bir hesaba bağlandığı zaman. |
+
+Kurallar:
+
+- `messages_used` 0 ya da daha büyüktür (CHECK).
+- `user_id` ile `claimed_at` ya birlikte doludur ya birlikte boştur (CHECK).
+- Gerçek IP adresi ve cihaz bilgisi hiçbir tabloya ve loga yazılmaz.
+- Asıl kontrol tarayıcı ve cihazdır: aynı deneme oturumu ya da aynı `device_hash` ikinci kez ücretsiz hak alamaz.
+- IP yalnızca kötüye kullanımı yakalar: son 24 saatte aynı `ip_hash` ile belirli bir sayının üstünde (öneri: 10) deneme oturumu açıldıysa hak verilmez. Böylece aynı ofisi ya da mobil operatörü paylaşan kişiler haksız yere engellenmez, toplu deneme yapan botlar yakalanır.
+
+Neden IP asıl kontrol değil? Ücretsiz mesajın maliyeti çok düşüktür ve engellenen kişi zaten kayıt ekranına yönlenir. Aynı IP'yi paylaşan gerçek kullanıcıları engellemenin zararı, birkaç fazla ücretsiz mesajdan büyüktür.
+
+Neden gizli anahtarla hash (HMAC)? Düz hash'te IP adreslerinin sayısı sınırlı olduğu için biri bütün adresleri tek tek deneyip hash'i geri bulabilir. Gizli anahtar olmadan bu deneme yapılamaz. Anahtar `.env` dosyasında durur.
+
+Örnek:
+
+| id | ip_hash | device_hash | messages_used | user_id |
+| --- | --- | --- | --- | --- |
+| `t-1` | `9c4e…` | `a71b…` | 1 | `u-11` |
+| `t-2` | `9c4e…` | `a71b…` | 0 | NULL |
+| `t-3` | `9c4e…` | `b38d…` | 1 | NULL |
+
+- `t-2` aynı cihazdan (`a71b…`) geldi. Bu cihaz hakkını `t-1` ile kullandığı için `t-2`'ye ücretsiz mesaj verilmez, kayıt ekranı açılır.
+- `t-3` aynı IP'den (`9c4e…`) ama farklı bir cihazdan geldi, örneğin aynı ofisteki bir iş arkadaşı. Bu IP'den son 24 saatte açılan oturum sayısı eşiğin altında olduğu için ücretsiz mesaj verilir.
+
+### `tbl_outbox` — giden olaylar
+
+Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `account` şu olayları yayınlar: `user.registered`, `consent.changed`.
+
+`account` şimdilik hiçbir olay dinlemediği için `tbl_processed_events` tablosu yoktur. İlk dinlenen olayla birlikte eklenecek.
+
+## Index'ler
+
+| Index | Hangi soru için |
+| --- | --- |
+| `tbl_users (keycloak_sub)` (UNIQUE kuralı bunu zaten sağlar) | "Token'daki bu kişi kim?" (her istekte) |
+| `tbl_workspace_members (user_id)` | "Bu kullanıcı hangi alanlarda üye?" |
+| `tbl_consents (user_id, consent_type, created_at DESC)` | "Bu kullanıcının her türdeki geçerli onayı ne?" |
+| `tbl_trial_sessions (device_hash, created_at)` | "Bu cihaz deneme hakkını kullandı mı?" |
+| `tbl_trial_sessions (ip_hash, created_at)` | "Bu IP'den son 24 saatte kaç deneme oturumu açıldı?" |
+| `tbl_outbox (created_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilmeyi bekleyen olaylar hangileri?" |
+
+## Akışlar
+
+### Ücretsiz deneme
+
+1. Ziyaretçi ilk mesajı yazar. Arayüz Cloudflare Turnstile kontrolünü yapar.
+2. `chat`, `account`'a HTTP ile sorar: "Bu oturum ücretsiz mesaj atabilir mi?" Oturum yoksa açılır.
+3. `account` iki şeye bakar:
+   - Bu oturum ya da aynı `device_hash` ile hakkını kullanmış bir oturum var mı?
+   - Son 24 saatte aynı `ip_hash` ile açılan oturum sayısı eşiği (öneri: 10) aştı mı?
+
+   İkisi de "hayır" ise `messages_used` 1 artırılır ve izin verilir. Biri "evet" ise izin verilmez, kayıt ekranı açılır.
+
+### İlk giriş (profil açılması)
+
+1. Kullanıcı Keycloak'ta kayıt olur ve uygulamaya döner.
+2. `account`, token'daki `sub` değerini `tbl_users` tablosunda arar. Bulamazsa tek bir transaction içinde:
+   - `tbl_users` satırını açar.
+   - Kişisel çalışma alanını (`kind = personal`) ve `owner` üyeliğini açar.
+   - Tarayıcıda bir deneme oturumu varsa onu kullanıcıya bağlar (`user_id`, `claimed_at`).
+   - `user.registered` olayını `tbl_outbox` tablosuna yazar. İçinde kullanıcı kimliği, `workspace_id` ve varsa `trial_session_id` bulunur.
+3. Kullanıcıya sözleşme ve aydınlatma metni gösterilir. Onayları `tbl_consents` tablosuna yazılır. Zorunlu onaylar verilmeden uygulama kullanılamaz.
+4. `chat`, `user.registered` olayıyla anonim sohbeti yeni çalışma alanına bağlar (bkz. chat şeması).
+
+Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kuralı ikinci profilin açılmasını engeller.
+
+## Verilen kararlar
+
+- E-posta, parola ve roller Keycloak'ta durur. Bu servis e-postanın kopyasını tutmaz.
+- Profil, Keycloak eklentisiyle değil, kullanıcının ilk girişinde açılır.
+- `workspace_id` kimliğini bu servis üretir. Kullanıcı ile çalışma alanı arasında üyelik tablosu vardır.
+- Onaylar geçmiş olarak tutulur: her değişiklik yeni satırdır, onaylanan metnin sürümü kaydedilir.
+- IP ve cihaz bilgisi açık halde değil, gizli anahtarla alınmış hash olarak tutulur.
+- Deneme hakkının asıl kontrolü tarayıcı ve cihazdır. IP yalnızca kötüye kullanımı yakalar (24 saatte eşik üstü oturum).
+
+## Açık sorular
+
+- IP eşiği kaç olacak? (Öneri: 24 saatte 10 deneme oturumu. Gerçek kullanım verisiyle ayarlanacak.)
+- Cihaz kontrolü ne kadar süreyi kapsayacak? (Öneri: 30 gün.)
+- Deneme oturumları kaç gün saklanacak? (Öneri: anonim sohbetle aynı, 7 gün.)
+- Hesap silme nasıl işleyecek? `deleted_at` dolduktan sonra diğer servislere hangi olayla haber verilecek (ör. `user.deleted`), Keycloak'taki kayıt nasıl silinecek, veriler kaç gün sonra kalıcı silinecek? Bu akışın sahibi henüz yok.
+- Veri indirme talebi (KVKK) hangi servis tarafından toplanacak?
+- Onay metinleri (sözleşme, aydınlatma metni) nerede tutulacak ve sürümleri nasıl yönetilecek?
+- Onaylar Keycloak'ın kayıt sayfasında mı, yoksa ilk girişten sonra bizim ekranımızda mı alınacak? (Öneri: bizim ekranımızda; sürüm takibi bu tabloda kalır.)
+- Hangi onay türleri zorunlu, hangileri isteğe bağlı? Türlerin listesi KVKK danışmanıyla netleşecek.
+- Hash için kullanılan gizli anahtar nasıl değiştirilecek? Faz 2'de anahtar yönetimiyle birlikte karar verilecek.
+- Gönderilmiş `tbl_outbox` kayıtları ne kadar süre saklanacak?

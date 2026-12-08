@@ -1,6 +1,6 @@
 # STATUS
 
-Güncelleme: 2026-12-04
+Güncelleme: 2026-12-08
 Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 
 ## Son yapılanlar
@@ -14,11 +14,49 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - GitHub girişi yapıldı, VS Code'da önerilen 12 eklenti kuruldu.
 - Git deposu başlatıldı, `.gitattributes` (LF satır sonu) eklendi, özel GitHub reposu açıldı: https://github.com/zuhrekorhn/codit-ai
 - 10 fazın her biri için GitHub milestone'u ve "Codit AI" Projects panosu oluşturuldu: https://github.com/users/zuhrekorhn/projects/2
+- `chat` servisinin veritabanı şeması taslak v1 yazıldı: `services/chat/SCHEMA.md` (sohbet başlığı da şifreli; anonim sohbet `trial_session_id` ile).
+- Tablo adlarına `tbl_` öneki kararı verildi, kural `docs/CONTRIBUTING.md`'ye yazıldı ve chat şemasına uygulandı.
+- `billing` servisinin şeması 1. bölüm yazıldı: `services/billing/SCHEMA.md` (kredi girişleri, kredi hareketleri, rezervler).
+- Fiyatlar dolar olarak gösterilip o günün kuruyla TL tahsil edilecek (yasal teyit bekliyor; ADR billing 2. bölümde yazılacak).
+
+- `billing` şemasına plan, paket ve abonelik tabloları eklendi. Kararlar: zam yenilemede uygulanır, iptal dönem sonunda geçerli olur, ek paket yalnızca abonelere satılır.
+- `model` servisinin şeması yazıldı: `services/model/SCHEMA.md` (katalog, fiyat geçmişi, router kuralları, eval).
+- `chat`, `billing`, `model`, `account`, `usage` ve `media-jobs` şemaları örnek veriyle tablo tablo birlikte incelendi.
+- `account` servisinin şeması yazıldı: `services/account/SCHEMA.md` (kullanıcılar, çalışma alanları, üyelikler, onay geçmişi, deneme oturumları). Kararlar: `workspace_id`'yi `account` üretir; e-posta yalnızca Keycloak'ta durur; profil ilk girişte açılır; IP ve cihaz gizli anahtarla hash'lenir. `ARCHITECTURE.md` ve account `README.md` buna göre güncellendi.
+- `usage` servisinin şeması taslak olarak yazıldı: `services/usage/SCHEMA.md` (ham kullanım kayıtları, günlük özet). Ham kayıt asıl, özet aynı transaction içinde güncellenir; her kayıt fiyat kopyası taşır; ücretsiz deneme mesajı da maliyetiyle kaydedilir. Kararlar: gün İstanbul saatine göre, ham kayıt 2 yıl / özet süresiz, hesap silinince sayılar isimsiz kalır.
+- `media-jobs` servisinin şeması taslak olarak yazıldı: `services/media-jobs/SCHEMA.md` (işler, üretilen dosyalar). Kararlar: sağlayıcı adapter'ları (fal.ai, LiteLLM görsel) `media-jobs`'ta; görsel/video sohbetin içinde istenir, istek metni yalnızca `chat`'te durur; plan izni (`features`) ve kredi `billing` rezerviyle kontrol edilir. Buna bağlı olarak `billing` (plan özellikleri, rezervde `source`/`ref_id`), `chat` (`media_job_id`, `media.*` dinleme) ve `model` şemaları ile `ARCHITECTURE.md` güncellendi. İnceleme sonrası kararlar: iş süre sınırı görsel 5 dk / video 20 dk; başlangıçta durum ara ara sorulur, webhook sonra.
+- Altı servisin veritabanı şema taslakları tamamlandı.
 
 ## Sıradaki adım
-- Faz 1: veritabanı şemaları, olay listesi ve olay şemaları (`contracts/events/`).
+- Faz 1: `billing` ödeme ve fatura tabloları (sanal POS ve e-Arşiv bilgileri gelince); dolar fiyat / TL tahsilat için ADR 0006.
+- Faz 1: fal.ai API key'inin yeri: "key'ler yalnızca LiteLLM'de" kuralıyla çelişiyor (bkz. media-jobs şeması açık sorular); Faz 9 öncesi karar ya da ADR.
+- Faz 1: olay listesi ve olay şemaları (`contracts/events/`). Burada hesap silme akışına karar verilecek. Öneri: sahibi `account` olur, `user.deleted` olayını yayınlar, her servis kendi verisini kendi kuralına göre siler ya da isimsiz hale getirir; `billing`'in saklama süresini muhasebeci ve KVKK danışmanı belirler.
 - Faz 1: servislerin OpenAPI taslakları (`contracts/openapi/`).
 - Faz 1 işlerini panoya issue olarak eklemek.
+
+## Sahipsiz konular
+
+Belgelerde geçen ya da ürünün çalışması için gereken, ama hangi servisin yapacağı yazılı olmayan işler (2026-12-08 taraması). Her biri sırası gelince karara bağlanacak; öneriler kesin değildir.
+
+Olay listesinde karar verilecek (servisler arası akış):
+
+1. Hesap silme. Öneri: sahibi `account`, `user.deleted` olayı (bkz. Sıradaki adım).
+2. Görsel/video için kredi. **Karar verildi (2026-12-08):** `media-jobs` işten önce `billing`'den rezerv ister; `billing` plan iznini (`features`) ve krediyi kontrol eder; `media.*` olaylarıyla kesinleştirir ya da iptal eder.
+3. Ücretsiz deneme mesajının maliyeti: `workspace_id` yok; `billing` bu mesajı atlamalı, `usage` maliyetini yine saymalı.
+
+Sahibi hiç olmayan sorumluluklar:
+
+4. E-posta bildirimleri (abonelik bitiyor, ödeme alınamadı, fatura, kampanya). Keycloak yalnızca kendi e-postalarını atar. Öneri: `account` (kullanıcıyı ve pazarlama onayını bilir).
+5. Sohbete dosya yükleme (görsel, PDF). `media-jobs` yalnızca üretilen medyayla ilgilidir. Öneri: `chat`, dosya MinIO'da.
+6. Admin denetim logu ("değiştirilemez"). Karar gerekiyor: her servis kendi tablosunda mı tutar, tek yerde mi toplanır?
+7. İçerik denetimi ve kullanıcı engelleme. "İçerik denetçisi" rolü var, işi yapacak veri yok. Öneri: şikâyetler `chat`'te, engelleme `account`'ta.
+8. KVKK veri indirme talebi. Öneri: `account`, hesap silmeyle aynı mantıkla.
+
+Sonraki fazlarda karar verilecek:
+
+9. Beğeni/beğenmeme verisi (router v2 buna dayanır). Faz 7 öncesi; muhtemelen `chat`.
+10. Maliyet alarmı. Faz 6; muhtemelen `usage` + Grafana.
+11. Günlük döviz kuru (dolar fiyat, TL tahsilat). ADR 0006 ile; muhtemelen `billing`.
 
 ## Açık sorular ve engeller
 - Python monorepo düzeni (tek uv workspace mı, servis başına ayrı ortam mı) henüz kararlaştırılmadı; Faz 2'de.
@@ -27,6 +65,38 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - e-Arşiv entegratörü ve KDV (muhasebe).
 - KVKK metinleri ve yurt dışı aktarım (avukat/danışman).
 - Aylık API bütçesi ve maliyet alarm eşiği (yönetim).
+- Silinen ve anonim sohbetlerin saklama süreleri (öneri 30 / 7 gün; KVKK danışmanı).
+- Mesaj şifreleme anahtarlarının yönetimi (nerede tutulacak, nasıl değiştirilecek); Faz 2.
+- Fiyatı dolar gösterip TL tahsil etmek yasal olarak uygun mu, e-Arşiv faturası nasıl kesilecek (muhasebeci/avukat).
+- Çok üyeli (kurumsal) çalışma alanında alan sahibi üyelerin sohbet içeriğini görebilecek mi? Öneri: hayır; sahip yalnızca sayıları (mesaj, kredi) görür, kullanıcı isterse tek bir sohbeti paylaşır. Kurumsal sürümden önce KVKK danışmanıyla karar verilecek.
+- 1 kredi neye eşit olacak (kredi birimi) ve gerçek kredi tutarı `message.completed` olayına nereden gelecek. Diğer billing soruları `services/billing/SCHEMA.md` içinde.
 
 ## Bu hafta öğrendiklerim
-- ...
+- Servis = program, veritabanı = onun dolabı, tablo = çekmece. Her servisin kendi şeması var.
+- Tablo, sütun türleri, birincil anahtar (PK), yabancı anahtar (FK), NULL, CHECK, index.
+- Bire-çok ilişkide FK "çok" tarafına konur (mesaj sohbetini gösterir).
+- Hesaplanabilen veri saklanmaz. Soft delete. Şifreleme ≠ hash.
+- Outbox ve processed_events tablolarının neden gerektiği.
+- Kredi defteri: giriş (tahsis) ve düşüş (hareket) ayrı satırlar. Satır silinmez, süresi dolan kredi yeni bir eksi satırla düşer.
+- Defter bakiyesi ile kullanılabilir bakiye farkı (kartta provizyon gibi); rezerv ve kesinleştirme.
+- Tekrar gelen olay tutarla değil, mesajın kimliğiyle (UNIQUE) tanınır.
+- Model fiyatı: giriş ve çıkış token'ı ayrı, 1 milyon token başına. Para float değil, küçük birimde tam sayı (mikro-cent).
+- Fiyat geçmişi: yeni fiyat yeni satırdır; mesaja, gönderildiği andan önce başlayan en son fiyat uygulanır.
+- Router kural tablosu ve yedek model; kuralda kullanılan model, yerine başkası seçilmeden pasifleştirilemez.
+- `workspace_id` (sahibi) ile `created_by` (başlatan) farkı; seçilen model (`selected_model`) ile kullanılan model (`model_id`) farkı.
+- Token ve kredi bilgileri cevabın (`assistant`) satırında durur; boş (NULL) ile 0 farklıdır.
+- Başka servisin kimliğini saklamak, onun tablosuna erişmek değildir (FK değil, sadece numara).
+- Şifreleme geri çözülür (mesajlar), hash çözülmez (parolalar).
+- Outbox: olay, iş verisiyle aynı anda giden kutusuna yazılır, ayrı bir program kuyruğa verir; haber kaybolmaz. Processed events: alan servisin "işlendi" listesi, tekrar gelen olay yok sayılır.
+- Para neden tam sayı: float ikilik sistemde bazı ondalıkları tam tutamaz (0,1 + 0,2 ≠ 0,3); JavaScript'te sayılar float olduğu için diller arası aktarımda da en küçük birimde tam sayı güvenlidir. Sütun adı birimi söyler (`price_usd_cents`).
+- `code` (kod için, değişmez) ile `name` (ekran için, değişebilir) farkı. Aynı serviste FK, farklı servislerde sadece numara.
+- Model kataloğu: `provider` (modeli yapan firma) ile `gateway` (bizim isteğin geçtiği yol: LiteLLM ya da fal.ai) farkı; yetenekler (`vision`, `tools`); router kuralında sadece `active` modeller kullanılır. Sağlayıcı key'leri LiteLLM'de, kullanıcı girişi Keycloak'ta.
+- Eval sonuçları (puan, hız, maliyet) router kurallarının dayanağıdır.
+- Senkron (HTTP) mu asenkron (olay) mu: gönderen, devam etmek için cevabı beklemek zorundaysa senkron; sadece haber veriyorsa asenkron.
+- Plan bir menü, abonelik bir sipariştir. Fiyat satış anında kayda kopyalanır, böylece geçmiş bozulmaz.
+- Keycloak "bu kişi gerçekten Ayşe mi?" sorusunu, `account` "Ayşe bizim üründe kim, hangi alanda, neye onay verdi?" sorusunu cevaplar. Diğer servisler `keycloak_sub`'ı değil, `account`'un verdiği `id`'yi kullanır.
+- Çoka-çok ilişki (bir kişi birçok alanda, bir alanda birçok kişi) ara tabloyla kurulur. Aynı ikili iki kez yazılamasın diye iki sütun birlikte birincil anahtar olur (bileşik anahtar).
+- Sohbetin hangi alanda olduğunu `workspace_id`, alan içinde kimin olduğunu `created_by` söyler.
+- KVKK onayları geçmiş olarak tutulur: geri alma da yeni satırdır; onaylanan metnin sürümü saklanır ki metin değişince yeniden onay istenebilsin.
+- Koşullu UNIQUE: benzersizlik yalnızca koşula uyan satırlara uygulanır (bir kullanıcının tek kişisel alanı olur, ekip alanı sınırsız).
+- Hash: aynı girdi hep aynı sonucu verir, sonuçtan geri gidilemez. IP'yi saklamadan "bu ziyaretçi daha önce geldi mi?" sorusu cevaplanır.

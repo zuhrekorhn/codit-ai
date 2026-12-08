@@ -3,7 +3,7 @@
 Durum: henüz kod yok (Faz 2–3).
 
 ## Sorumluluk
-Model kataloğu ve fiyatları, router kuralları, LiteLLM ve fal.ai adaptörleri, eval sonuçları.
+Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları. Görsel ve video sağlayıcılarını `media-jobs` çağırır.
 
 ## Sahip olduğu veri
 modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları
