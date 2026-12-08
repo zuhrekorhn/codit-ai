@@ -23,10 +23,12 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - `model` servisinin şeması yazıldı: `services/model/SCHEMA.md` (katalog, fiyat geçmişi, router kuralları, eval).
 - `chat`, `billing`, `model` ve `account` şemaları örnek veriyle tablo tablo birlikte incelendi.
 - `account` servisinin şeması yazıldı: `services/account/SCHEMA.md` (kullanıcılar, çalışma alanları, üyelikler, onay geçmişi, deneme oturumları). Kararlar: `workspace_id`'yi `account` üretir; e-posta yalnızca Keycloak'ta durur; profil ilk girişte açılır; IP ve cihaz gizli anahtarla hash'lenir. `ARCHITECTURE.md` ve account `README.md` buna göre güncellendi.
+- `usage` servisinin şeması taslak olarak yazıldı: `services/usage/SCHEMA.md` (ham kullanım kayıtları, günlük özet). Ham kayıt asıl, özet aynı transaction içinde güncellenir; her kayıt fiyat kopyası taşır; ücretsiz deneme mesajı da maliyetiyle kaydedilir. Henüz birlikte incelenmedi.
 
 ## Sıradaki adım
+- Faz 1: `usage` şemasını örnek veriyle tablo tablo incelemek ve sondaki önerileri (saat dilimi, saklama süresi, hesap silinince isimsiz bırakma) onaylamak.
 - Faz 1: `billing` ödeme ve fatura tabloları (sanal POS ve e-Arşiv bilgileri gelince); dolar fiyat / TL tahsilat için ADR 0006.
-- Faz 1: kalan şemalar (sıradaki: `usage`, sonra `media-jobs`). Yazarken aşağıdaki "Sahipsiz konular" listesine bakılacak (`usage` için 3, `media-jobs` için 2 numara). Her biri yazıldıktan sonra örnek veriyle dolu satırlar üzerinden tablo tablo incelenecek; olay şemalarına bundan sonra geçilecek.
+- Faz 1: kalan şema `media-jobs`. Yazarken aşağıdaki "Sahipsiz konular" listesindeki 2 numaraya bakılacak. Her biri yazıldıktan sonra örnek veriyle dolu satırlar üzerinden tablo tablo incelenecek; olay şemalarına bundan sonra geçilecek.
 - Faz 1: olay listesi ve olay şemaları (`contracts/events/`). Burada hesap silme akışına karar verilecek. Öneri: sahibi `account` olur, `user.deleted` olayını yayınlar, her servis kendi verisini kendi kuralına göre siler ya da isimsiz hale getirir; `billing`'in saklama süresini muhasebeci ve KVKK danışmanı belirler.
 - Faz 1: servislerin OpenAPI taslakları (`contracts/openapi/`).
 - Faz 1 işlerini panoya issue olarak eklemek.
