@@ -231,7 +231,10 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 - Mesajın gerçek maliyetini kim hesaplayacak? Öneri: `model` servisi, o anki fiyatla hesaplar ve fiyatın kopyasıyla birlikte `chat`'e döner. `chat` de bu bilgiyi `message.completed` olayına ekler. Olay şemalarında kesinleşecek.
 - Kredi rezervi tahmin edilirken hangi modelin fiyatı esas alınacak? Öneri: o görev türündeki birinci tercih ve yedeğin pahalı olanı. Böylece yedeğe geçilince kredi yeter.
 - Bir kuralda birden fazla yedek model gerekir mi (A → B → C)?
+- Hem metin hem görsel üreten tek bir model adı olursa ne yapılacak: kataloğa iki ayrı satır olarak mı girecek, yoksa `kind` bir liste mi olacak?
 - Kural değişikliklerinin geçmişi tutulacak mı (kim, ne zaman, neyi neyle değiştirdi)?
 - Görev türlerinin listesi ve türün nasıl tahmin edileceği (basit kurallar mı, ucuz bir model mi). Kod aşamasında karar verilecek.
+- Görev türü ucuz bir modelle tahmin edilirse bu çağrının maliyeti nerede sayılacak: kullanıcının mesajına mı eklenecek, yoksa platform gideri olarak mı kalacak?
 - Eval soru setleri nerede tutulacak ve nasıl sürümlenecek?
+- Eval puanı nasıl verilecek: otomatik kontrol mü, güçlü bir modelin değerlendirmesi mi, insan incelemesi mi, yoksa bunların karışımı mı?
 - LiteLLM de bir maliyet hesaplıyor. Bizim fiyat tablomuzla farklı çıkarsa hangisi esas alınacak? Öneri: bizim tablo esas, LiteLLM'inki karşılaştırma için.

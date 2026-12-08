@@ -21,11 +21,11 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 
 - `billing` şemasına plan, paket ve abonelik tabloları eklendi. Kararlar: zam yenilemede uygulanır, iptal dönem sonunda geçerli olur, ek paket yalnızca abonelere satılır.
 - `model` servisinin şeması yazıldı: `services/model/SCHEMA.md` (katalog, fiyat geçmişi, router kuralları, eval).
+- `chat`, `billing` ve `model` şemaları örnek veriyle tablo tablo birlikte incelendi.
 
 ## Sıradaki adım
 - Faz 1: `billing` ödeme ve fatura tabloları (sanal POS ve e-Arşiv bilgileri gelince); dolar fiyat / TL tahsilat için ADR 0006.
-- Faz 1: diğer servislerin veritabanı şemaları (sıradaki: `account`; sonra `usage`, `media-jobs`).
-- Faz 1: bütün şemalar bitince genel inceleme: her servisin tabloları ve sütunları baştan sona birlikte gözden geçirilecek, olay şemalarına bundan sonra geçilecek.
+- Faz 1: kalan şemalar (sıradaki: `account`; sonra `usage`, `media-jobs`). Her biri yazıldıktan sonra örnek veriyle dolu satırlar üzerinden tablo tablo incelenecek; olay şemalarına bundan sonra geçilecek.
 - Faz 1: olay listesi ve olay şemaları (`contracts/events/`).
 - Faz 1: servislerin OpenAPI taslakları (`contracts/openapi/`).
 - Faz 1 işlerini panoya issue olarak eklemek.
@@ -54,4 +54,14 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - Model fiyatı: giriş ve çıkış token'ı ayrı, 1 milyon token başına. Para float değil, küçük birimde tam sayı (mikro-cent).
 - Fiyat geçmişi: yeni fiyat yeni satırdır; mesaja, gönderildiği andan önce başlayan en son fiyat uygulanır.
 - Router kural tablosu ve yedek model; kuralda kullanılan model, yerine başkası seçilmeden pasifleştirilemez.
+- `workspace_id` (sahibi) ile `created_by` (başlatan) farkı; seçilen model (`selected_model`) ile kullanılan model (`model_id`) farkı.
+- Token ve kredi bilgileri cevabın (`assistant`) satırında durur; boş (NULL) ile 0 farklıdır.
+- Başka servisin kimliğini saklamak, onun tablosuna erişmek değildir (FK değil, sadece numara).
+- Şifreleme geri çözülür (mesajlar), hash çözülmez (parolalar).
+- Outbox: olay, iş verisiyle aynı anda giden kutusuna yazılır, ayrı bir program kuyruğa verir; haber kaybolmaz. Processed events: alan servisin "işlendi" listesi, tekrar gelen olay yok sayılır.
+- Para neden tam sayı: float ikilik sistemde bazı ondalıkları tam tutamaz (0,1 + 0,2 ≠ 0,3); JavaScript'te sayılar float olduğu için diller arası aktarımda da en küçük birimde tam sayı güvenlidir. Sütun adı birimi söyler (`price_usd_cents`).
+- `code` (kod için, değişmez) ile `name` (ekran için, değişebilir) farkı. Aynı serviste FK, farklı servislerde sadece numara.
+- Model kataloğu: `provider` (modeli yapan firma) ile `gateway` (bizim isteğin geçtiği yol: LiteLLM ya da fal.ai) farkı; yetenekler (`vision`, `tools`); router kuralında sadece `active` modeller kullanılır. Sağlayıcı key'leri LiteLLM'de, kullanıcı girişi Keycloak'ta.
+- Eval sonuçları (puan, hız, maliyet) router kurallarının dayanağıdır.
+- Senkron (HTTP) mu asenkron (olay) mu: gönderen, devam etmek için cevabı beklemek zorundaysa senkron; sadece haber veriyorsa asenkron.
 - Plan bir menü, abonelik bir sipariştir. Fiyat satış anında kayda kopyalanır, böylece geçmiş bozulmaz.

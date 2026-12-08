@@ -18,8 +18,51 @@ Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi ha
 
 ```mermaid
 erDiagram
+    tbl_plans ||--o{ tbl_subscriptions : "satın alınır"
+    tbl_subscriptions ||--o{ tbl_subscription_periods : "her ay"
+    tbl_subscription_periods ||--|| tbl_credit_grants : "source_ref"
     tbl_credit_grants ||--o{ tbl_credit_transactions : "düşülür"
     tbl_credit_reservations ||--o{ tbl_credit_transactions : "kesinleşince"
+
+    tbl_plans {
+        uuid id PK
+        text code
+        text name
+        bigint price_usd_cents
+        bigint monthly_credits
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    tbl_credit_packs {
+        uuid id PK
+        text code
+        text name
+        bigint price_usd_cents
+        bigint credits
+        int validity_days "NULL: süresiz"
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    tbl_subscriptions {
+        uuid id PK
+        uuid workspace_id
+        uuid plan_id FK
+        text status
+        timestamptz started_at
+        timestamptz canceled_at "NULL: iptal edilmedi"
+        timestamptz ended_at "NULL: bitmedi"
+    }
+    tbl_subscription_periods {
+        uuid id PK
+        uuid subscription_id FK
+        timestamptz period_start
+        timestamptz period_end
+        bigint price_usd_cents "kopya"
+        bigint credits "kopya"
+        timestamptz created_at
+    }
 
     tbl_credit_grants {
         uuid id PK
@@ -67,7 +110,7 @@ erDiagram
     }
 ```
 
-`tbl_outbox` ve `tbl_processed_events` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler.
+`tbl_outbox` ve `tbl_processed_events` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler. `tbl_credit_packs` şimdilik başka bir tabloya bağlı değildir; paket satın alma kaydı ödeme tablolarıyla birlikte eklenecek. `source_ref` bağlantısı FK değildir (bkz. verilen kararlar).
 
 ## Tablolar
 
@@ -204,55 +247,6 @@ Rezerv `cancelled` olur, `closed_at` dolar. Kredi düşülmez.
 Plan ve paket, herkese aynı olan **menüdür**. Abonelik, bir çalışma alanının bir planı **almasıdır**. Abonelik her ay yeni bir **dönemle** yenilenir. Her dönem, o ayın fiyatını ve kredisini kopya olarak tutar. Böylece menüdeki fiyat sonradan değişse de geçmiş kayıtlar bozulmaz.
 
 Örnek: Ayşe 1 Aralık'ta Temel plana (20 $, 1000 kredi) abone olur. Aralık dönemi açılır ve hesabına 1000 kredi girer. 1 Ocak'ta Temel planın fiyatı 25 $ olur. Ocak dönemi 25 $ ile açılır, Aralık dönemi 20 $ olarak kalır.
-
-```mermaid
-erDiagram
-    tbl_plans ||--o{ tbl_subscriptions : "satın alınır"
-    tbl_subscriptions ||--o{ tbl_subscription_periods : "her ay"
-    tbl_subscription_periods ||--|| tbl_credit_grants : "source_ref"
-
-    tbl_plans {
-        uuid id PK
-        text code
-        text name
-        bigint price_usd_cents
-        bigint monthly_credits
-        boolean is_active
-        timestamptz created_at
-        timestamptz updated_at
-    }
-    tbl_credit_packs {
-        uuid id PK
-        text code
-        text name
-        bigint price_usd_cents
-        bigint credits
-        int validity_days "NULL: süresiz"
-        boolean is_active
-        timestamptz created_at
-        timestamptz updated_at
-    }
-    tbl_subscriptions {
-        uuid id PK
-        uuid workspace_id
-        uuid plan_id FK
-        text status
-        timestamptz started_at
-        timestamptz canceled_at "NULL: iptal edilmedi"
-        timestamptz ended_at "NULL: bitmedi"
-    }
-    tbl_subscription_periods {
-        uuid id PK
-        uuid subscription_id FK
-        timestamptz period_start
-        timestamptz period_end
-        bigint price_usd_cents "kopya"
-        bigint credits "kopya"
-        timestamptz created_at
-    }
-```
-
-`tbl_credit_packs` şimdilik başka bir tabloya bağlı değildir. Paket satın alma kaydı ödeme tablolarıyla birlikte eklenecek.
 
 ### `tbl_plans` — planlar (menü)
 
