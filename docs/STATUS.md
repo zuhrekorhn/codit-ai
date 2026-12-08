@@ -26,11 +26,34 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 
 ## Sıradaki adım
 - Faz 1: `billing` ödeme ve fatura tabloları (sanal POS ve e-Arşiv bilgileri gelince); dolar fiyat / TL tahsilat için ADR 0006.
-- Faz 1: altı servisi "sahipsiz konu" gözüyle taramak (ör. hesap silme akışının sahibi yok).
-- Faz 1: kalan şemalar (sıradaki: `usage`, sonra `media-jobs`). Her biri yazıldıktan sonra örnek veriyle dolu satırlar üzerinden tablo tablo incelenecek; olay şemalarına bundan sonra geçilecek.
+- Faz 1: kalan şemalar (sıradaki: `usage`, sonra `media-jobs`). Yazarken aşağıdaki "Sahipsiz konular" listesine bakılacak (`usage` için 3, `media-jobs` için 2 numara). Her biri yazıldıktan sonra örnek veriyle dolu satırlar üzerinden tablo tablo incelenecek; olay şemalarına bundan sonra geçilecek.
 - Faz 1: olay listesi ve olay şemaları (`contracts/events/`). Burada hesap silme akışına karar verilecek. Öneri: sahibi `account` olur, `user.deleted` olayını yayınlar, her servis kendi verisini kendi kuralına göre siler ya da isimsiz hale getirir; `billing`'in saklama süresini muhasebeci ve KVKK danışmanı belirler.
 - Faz 1: servislerin OpenAPI taslakları (`contracts/openapi/`).
 - Faz 1 işlerini panoya issue olarak eklemek.
+
+## Sahipsiz konular
+
+Belgelerde geçen ya da ürünün çalışması için gereken, ama hangi servisin yapacağı yazılı olmayan işler (2026-12-08 taraması). Her biri sırası gelince karara bağlanacak; öneriler kesin değildir.
+
+Olay listesinde karar verilecek (servisler arası akış):
+
+1. Hesap silme. Öneri: sahibi `account`, `user.deleted` olayı (bkz. Sıradaki adım).
+2. Görsel/video için kredi: `media-jobs` krediyi nasıl ayırır, "görsel yalnızca Pro'da" kuralını kim kontrol eder, `billing` `media.completed` olayını dinler mi?
+3. Ücretsiz deneme mesajının maliyeti: `workspace_id` yok; `billing` bu mesajı atlamalı, `usage` maliyetini yine saymalı.
+
+Sahibi hiç olmayan sorumluluklar:
+
+4. E-posta bildirimleri (abonelik bitiyor, ödeme alınamadı, fatura, kampanya). Keycloak yalnızca kendi e-postalarını atar. Öneri: `account` (kullanıcıyı ve pazarlama onayını bilir).
+5. Sohbete dosya yükleme (görsel, PDF). `media-jobs` yalnızca üretilen medyayla ilgilidir. Öneri: `chat`, dosya MinIO'da.
+6. Admin denetim logu ("değiştirilemez"). Karar gerekiyor: her servis kendi tablosunda mı tutar, tek yerde mi toplanır?
+7. İçerik denetimi ve kullanıcı engelleme. "İçerik denetçisi" rolü var, işi yapacak veri yok. Öneri: şikâyetler `chat`'te, engelleme `account`'ta.
+8. KVKK veri indirme talebi. Öneri: `account`, hesap silmeyle aynı mantıkla.
+
+Sonraki fazlarda karar verilecek:
+
+9. Beğeni/beğenmeme verisi (router v2 buna dayanır). Faz 7 öncesi; muhtemelen `chat`.
+10. Maliyet alarmı. Faz 6; muhtemelen `usage` + Grafana.
+11. Günlük döviz kuru (dolar fiyat, TL tahsilat). ADR 0006 ile; muhtemelen `billing`.
 
 ## Açık sorular ve engeller
 - Python monorepo düzeni (tek uv workspace mı, servis başına ayrı ortam mı) henüz kararlaştırılmadı; Faz 2'de.
