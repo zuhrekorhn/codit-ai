@@ -181,12 +181,12 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 - Sağlayıcı adapter'ları bu servistedir. Geçit bilgisi ve birim fiyatı iş açılırken kopyalanır.
 - Plan izni ve kredi `billing` rezerviyle kontrol edilir.
 - Dosyalar MinIO'da durur, tarayıcıya yalnızca kısa süreli imzalı bağlantıyla verilir.
+- İşin süre sınırı görselde 5 dakika, videoda 20 dakikadır. Aşan iş `failed` (`timeout`) olur, kredi düşmez.
+- Başlangıçta durum ara ara sorulur (takip görevi). Sağlayıcının haber vermesi (webhook) gerekirse sonra eklenir.
 
 ## Açık sorular
 
 - fal.ai API key'i nerede duracak? Mimari kural "sağlayıcı key'leri yalnızca LiteLLM'de" diyor. fal.ai LiteLLM üzerinden çağrılabiliyorsa key orada kalır; çağrılamıyorsa kurala bir istisna için ADR gerekir. Faz 9 (görsel üretimi) öncesi karar verilecek.
-- Sağlayıcıya ara ara sormak (takip) yerine sağlayıcının bize haber vermesi (webhook) kullanılacak mı? Webhook daha hızlıdır ama dışarıdan gelen isteği doğrulamak gerekir.
-- İşin süre sınırı ne olacak? (Öneri: görsel 5 dakika, video 20 dakika.)
 - Video için hangi süreler sunulacak (ör. 5 ve 10 saniye)?
 - Kullanıcı sohbeti silince bu servisteki dosyalar nasıl silinecek? `chat` şu an bir olay yayınlamıyor. Hesap silmeyle birlikte olay listesinde karar verilecek.
 - Dosyalar ne kadar süre saklanacak? MinIO depolama maliyeti var.

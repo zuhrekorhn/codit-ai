@@ -21,13 +21,13 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 
 - `billing` şemasına plan, paket ve abonelik tabloları eklendi. Kararlar: zam yenilemede uygulanır, iptal dönem sonunda geçerli olur, ek paket yalnızca abonelere satılır.
 - `model` servisinin şeması yazıldı: `services/model/SCHEMA.md` (katalog, fiyat geçmişi, router kuralları, eval).
-- `chat`, `billing`, `model`, `account` ve `usage` şemaları örnek veriyle tablo tablo birlikte incelendi.
+- `chat`, `billing`, `model`, `account`, `usage` ve `media-jobs` şemaları örnek veriyle tablo tablo birlikte incelendi.
 - `account` servisinin şeması yazıldı: `services/account/SCHEMA.md` (kullanıcılar, çalışma alanları, üyelikler, onay geçmişi, deneme oturumları). Kararlar: `workspace_id`'yi `account` üretir; e-posta yalnızca Keycloak'ta durur; profil ilk girişte açılır; IP ve cihaz gizli anahtarla hash'lenir. `ARCHITECTURE.md` ve account `README.md` buna göre güncellendi.
 - `usage` servisinin şeması taslak olarak yazıldı: `services/usage/SCHEMA.md` (ham kullanım kayıtları, günlük özet). Ham kayıt asıl, özet aynı transaction içinde güncellenir; her kayıt fiyat kopyası taşır; ücretsiz deneme mesajı da maliyetiyle kaydedilir. Kararlar: gün İstanbul saatine göre, ham kayıt 2 yıl / özet süresiz, hesap silinince sayılar isimsiz kalır.
-- `media-jobs` servisinin şeması taslak olarak yazıldı: `services/media-jobs/SCHEMA.md` (işler, üretilen dosyalar). Kararlar: sağlayıcı adapter'ları (fal.ai, LiteLLM görsel) `media-jobs`'ta; görsel/video sohbetin içinde istenir, istek metni yalnızca `chat`'te durur; plan izni (`features`) ve kredi `billing` rezerviyle kontrol edilir. Buna bağlı olarak `billing` (plan özellikleri, rezervde `source`/`ref_id`), `chat` (`media_job_id`, `media.*` dinleme) ve `model` şemaları ile `ARCHITECTURE.md` güncellendi. Henüz birlikte incelenmedi.
+- `media-jobs` servisinin şeması taslak olarak yazıldı: `services/media-jobs/SCHEMA.md` (işler, üretilen dosyalar). Kararlar: sağlayıcı adapter'ları (fal.ai, LiteLLM görsel) `media-jobs`'ta; görsel/video sohbetin içinde istenir, istek metni yalnızca `chat`'te durur; plan izni (`features`) ve kredi `billing` rezerviyle kontrol edilir. Buna bağlı olarak `billing` (plan özellikleri, rezervde `source`/`ref_id`), `chat` (`media_job_id`, `media.*` dinleme) ve `model` şemaları ile `ARCHITECTURE.md` güncellendi. İnceleme sonrası kararlar: iş süre sınırı görsel 5 dk / video 20 dk; başlangıçta durum ara ara sorulur, webhook sonra.
+- Altı servisin veritabanı şema taslakları tamamlandı.
 
 ## Sıradaki adım
-- Faz 1: `media-jobs` şemasını örnek veriyle tablo tablo incelemek.
 - Faz 1: `billing` ödeme ve fatura tabloları (sanal POS ve e-Arşiv bilgileri gelince); dolar fiyat / TL tahsilat için ADR 0006.
 - Faz 1: fal.ai API key'inin yeri: "key'ler yalnızca LiteLLM'de" kuralıyla çelişiyor (bkz. media-jobs şeması açık sorular); Faz 9 öncesi karar ya da ADR.
 - Faz 1: olay listesi ve olay şemaları (`contracts/events/`). Burada hesap silme akışına karar verilecek. Öneri: sahibi `account` olur, `user.deleted` olayını yayınlar, her servis kendi verisini kendi kuralına göre siler ya da isimsiz hale getirir; `billing`'in saklama süresini muhasebeci ve KVKK danışmanı belirler.
