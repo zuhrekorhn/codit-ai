@@ -34,6 +34,7 @@ erDiagram
         int input_tokens
         int output_tokens
         uuid reservation_id
+        uuid media_job_id
         timestamptz created_at
         timestamptz completed_at
     }
@@ -94,7 +95,8 @@ Kurallar:
 | `model_id` | uuid | evet | Cevabı üreten model. `model` servisinin verisi, FK değildir. Yalnızca `assistant` mesajında doludur. |
 | `input_tokens` | integer | evet | Modele giden token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
 | `output_tokens` | integer | evet | Modelden gelen token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
-| `reservation_id` | uuid | evet | `billing` servisinden alınan kredi rezervinin kimliği. Yalnızca `assistant` mesajında doludur. Anonim deneme mesajında boştur (kredi değil deneme hakkı düşer). |
+| `reservation_id` | uuid | evet | `billing` servisinden alınan kredi rezervinin kimliği. Yalnızca `assistant` mesajında doludur. Anonim deneme mesajında boştur (kredi değil deneme hakkı düşer). Görsel ve video cevabında da boştur; o rezervi `media-jobs` alır. |
+| `media_job_id` | uuid | evet | Cevap bir görsel ya da video ise `media-jobs` servisindeki işin kimliği. Dosyalar bu kimlikle `media-jobs`'tan istenir. FK değildir. Metin cevabında boştur. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `completed_at` | timestamptz | evet | Cevabın bittiği ya da hata verdiği zaman. Süre ölçümü için. |
 
@@ -135,7 +137,7 @@ Mimari kural: olay yayınlayan servis outbox desenini kullanır. `chat`, bir mes
 
 ### `tbl_processed_events` — işlenmiş olaylar
 
-Mimari kural: olay tüketicileri idempotent olur. `chat`'in dinlediği olaylar (ör. `user.registered`) işlendikten sonra buraya yazılır. Aynı olay tekrar gelirse yok sayılır.
+Mimari kural: olay tüketicileri idempotent olur. `chat`'in dinlediği olaylar (`user.registered`, `media.completed`, `media.failed`) işlendikten sonra buraya yazılır. Aynı olay tekrar gelirse yok sayılır.
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
@@ -173,7 +175,7 @@ Index'ler, ekranın sık sorduğu sorular için açılır:
 
 - İçerik şifrelidir, sayılar ve durumlar şifresizdir. Mesaj metni ve sohbet başlığı şifreli tutulur.
 - Arama, başlangıçta servis içinde çözülerek yapılır (yalnızca o çalışma alanının verisi). Arama yavaşlarsa ayrı bir arama indeksi bir ADR ile değerlendirilir.
-- Başka servislerin kimlikleri (`workspace_id`, `created_by`, `model_id`, `reservation_id`) sütun olarak tutulur ama FK değildir. Her servisin veritabanı ayrıdır.
+- Başka servislerin kimlikleri (`workspace_id`, `created_by`, `model_id`, `reservation_id`, `media_job_id`) sütun olarak tutulur ama FK değildir. Her servisin veritabanı ayrıdır.
 - Silme önce yumuşak silmedir (`deleted_at`), sonra kalıcı silme gelir.
 
 ## Açık sorular

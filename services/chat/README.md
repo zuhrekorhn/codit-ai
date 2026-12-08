@@ -12,6 +12,6 @@ sohbetler, mesajlar, mesaj içerikleri (şifreli), outbox, işlenmiş olaylar. A
 message.completed, message.failed
 
 ## Dinlediği olaylar
-user.registered (anonim sohbeti yeni hesaba bağlamak için)
+user.registered (anonim sohbeti yeni hesaba bağlamak için), media.completed ve media.failed (görsel ve video cevabını mesaja bağlamak için)
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.

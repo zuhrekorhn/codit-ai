@@ -47,7 +47,8 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | media-jobs → billing (rezerv ve plan kontrolü) | HTTP, senkron |
 | model → LiteLLM | HTTP (OpenAI formatı) |
 | `message.completed` → billing, usage | Olay |
-| `media.completed`, `media.failed` → billing, usage | Olay |
+| chat → media-jobs (görsel/video isteği) | HTTP, senkron (iş açılır, sonuç olayla gelir) |
+| `media.completed`, `media.failed` → chat, billing, usage | Olay |
 | `model.*` → ilgili servisler | Olay |
 | `payment.succeeded` → billing | Olay |
 | media-jobs → fal.ai, LiteLLM (görsel/video) | İş kuyruğu + durum sorgusu |
