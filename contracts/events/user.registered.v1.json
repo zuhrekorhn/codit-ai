@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "user.registered.v1.json",
+  "title": "user.registered v1",
+  "description": "Kullanıcı ilk kez giriş yaptı; profili ve kişisel çalışma alanı açıldı. Yayınlayan: account. Dinleyen: chat (anonim sohbeti hesaba bağlar).",
+  "allOf": [{ "$ref": "envelope.schema.json" }],
+  "properties": {
+    "event_type": { "const": "user.registered" },
+    "event_version": { "const": 1 },
+    "producer": { "const": "account" },
+    "payload": {
+      "type": "object",
+      "required": ["user_id", "workspace_id", "trial_session_id"],
+      "properties": {
+        "user_id": { "type": "string", "format": "uuid" },
+        "workspace_id": { "type": "string", "format": "uuid", "description": "Yeni açılan kişisel çalışma alanı." },
+        "trial_session_id": {
+          "type": ["string", "null"],
+          "format": "uuid",
+          "description": "Kayıttan önce kullanılan ücretsiz deneme oturumu. Yoksa null."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

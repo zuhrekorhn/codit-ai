@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "user.deleted.v1.json",
+  "title": "user.deleted v1",
+  "description": "Kullanıcı hesabını sildirdi. Yayınlayan: account. Dinleyenler: chat, billing, usage, media-jobs. Her servis kendi verisini kendi kuralına göre siler ya da isimsiz yapar; olay neyin silineceğini söylemez.",
+  "allOf": [{ "$ref": "envelope.schema.json" }],
+  "properties": {
+    "event_type": { "const": "user.deleted" },
+    "event_version": { "const": 1 },
+    "producer": { "const": "account" },
+    "payload": {
+      "type": "object",
+      "required": ["user_id", "workspace_ids"],
+      "properties": {
+        "user_id": { "type": "string", "format": "uuid" },
+        "workspace_ids": {
+          "type": "array",
+          "items": { "type": "string", "format": "uuid" },
+          "description": "Kullanıcıyla birlikte kapanan çalışma alanları. İlk sürümde yalnızca kişisel alan."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "media.failed.v1.json",
+  "title": "media.failed v1",
+  "description": "Bir görsel ya da video işi hata verdi ya da süre sınırını aştı. Yayınlayan: media-jobs. Dinleyenler: chat (mesajı hatalı yapar), billing (rezervi iptal eder), usage (hatayı kaydeder).",
+  "allOf": [{ "$ref": "envelope.schema.json" }],
+  "properties": {
+    "event_type": { "const": "media.failed" },
+    "event_version": { "const": 1 },
+    "producer": { "const": "media-jobs" },
+    "payload": {
+      "type": "object",
+      "required": [
+        "job_id", "message_id", "workspace_id", "user_id", "reservation_id", "model_id",
+        "kind", "error_code", "cost"
+      ],
+      "properties": {
+        "job_id": { "type": "string", "format": "uuid" },
+        "message_id": { "type": "string", "format": "uuid" },
+        "workspace_id": { "type": "string", "format": "uuid" },
+        "user_id": { "type": "string", "format": "uuid" },
+        "reservation_id": { "type": "string", "format": "uuid" },
+        "model_id": { "type": "string", "format": "uuid" },
+        "kind": { "enum": ["image", "video"] },
+        "error_code": { "type": "string", "description": "Ör. provider_error, timeout." },
+        "cost": { "type": "integer", "minimum": 0, "description": "Sağlayıcı ücret aldıysa USD mikro-cent, almadıysa 0." }
+      },
+      "additionalProperties": false
+    }
+  }
+}

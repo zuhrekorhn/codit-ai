@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "envelope.schema.json",
+  "title": "Olay zarfı",
+  "description": "Her olayın ortak dış kısmı. Olaya özel bilgiler payload içindedir.",
+  "type": "object",
+  "required": ["event_id", "event_type", "event_version", "occurred_at", "producer", "trace_id", "payload"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Olayın tekil kimliği. Yayınlayanın tbl_outbox.id değeri. Dinleyenler tekrarı bununla anlar."
+    },
+    "event_type": {
+      "type": "string",
+      "pattern": "^[a-z]+\\.[a-z_]+$",
+      "description": "Olayın adı, ör. message.completed."
+    },
+    "event_version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Payload şemasının sürümü. Geriye uyumsuz bir değişiklikte artar."
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Olayın gerçekleştiği zaman (UTC)."
+    },
+    "producer": {
+      "type": "string",
+      "enum": ["account", "chat", "model", "billing", "usage", "media-jobs"],
+      "description": "Olayı yayınlayan servis."
+    },
+    "trace_id": {
+      "type": "string",
+      "description": "İzleme kimliği (OpenTelemetry)."
+    },
+    "payload": {
+      "type": "object",
+      "description": "Olaya özel içerik. Her olayın kendi şemasında tanımlıdır."
+    }
+  },
+  "additionalProperties": false
+}

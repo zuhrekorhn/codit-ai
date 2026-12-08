@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "message.failed.v1.json",
+  "title": "message.failed v1",
+  "description": "Bir metin cevabı hata verdi (yedek model dahil). Yayınlayan: chat. Dinleyenler: billing (rezervi iptal eder), usage (hatayı kaydeder).",
+  "allOf": [{ "$ref": "envelope.schema.json" }],
+  "properties": {
+    "event_type": { "const": "message.failed" },
+    "event_version": { "const": 1 },
+    "producer": { "const": "chat" },
+    "payload": {
+      "type": "object",
+      "required": [
+        "message_id", "conversation_id", "workspace_id", "user_id", "trial_session_id",
+        "reservation_id", "model_id", "error_code", "cost"
+      ],
+      "properties": {
+        "message_id": { "type": "string", "format": "uuid" },
+        "conversation_id": { "type": "string", "format": "uuid" },
+        "workspace_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null." },
+        "user_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null." },
+        "trial_session_id": { "type": ["string", "null"], "format": "uuid", "description": "Üye mesajında null." },
+        "reservation_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null." },
+        "model_id": { "type": ["string", "null"], "format": "uuid", "description": "Model seçilmeden hata olduysa null." },
+        "error_code": { "type": "string", "description": "Ör. provider_error, timeout, cancelled." },
+        "cost": { "type": "integer", "minimum": 0, "description": "Sağlayıcı ücret aldıysa USD mikro-cent, almadıysa 0." }
+      },
+      "additionalProperties": false
+    }
+  }
+}

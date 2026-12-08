@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "media.completed.v1.json",
+  "title": "media.completed v1",
+  "description": "Bir görsel ya da video işi tamamlandı. Yayınlayan: media-jobs. Dinleyenler: chat (dosyaları mesaja bağlar), billing (krediyi kesinleştirir), usage (maliyeti kaydeder). İstek metni bu olayda asla yer almaz.",
+  "allOf": [{ "$ref": "envelope.schema.json" }],
+  "properties": {
+    "event_type": { "const": "media.completed" },
+    "event_version": { "const": 1 },
+    "producer": { "const": "media-jobs" },
+    "payload": {
+      "type": "object",
+      "required": [
+        "job_id", "message_id", "workspace_id", "user_id", "reservation_id", "model_id",
+        "kind", "unit", "unit_count", "unit_price", "cost", "file_ids", "latency_ms"
+      ],
+      "properties": {
+        "job_id": { "type": "string", "format": "uuid" },
+        "message_id": { "type": "string", "format": "uuid", "description": "chat'teki cevap mesajı." },
+        "workspace_id": { "type": "string", "format": "uuid" },
+        "user_id": { "type": "string", "format": "uuid" },
+        "reservation_id": { "type": "string", "format": "uuid" },
+        "model_id": { "type": "string", "format": "uuid" },
+        "kind": { "enum": ["image", "video"] },
+        "unit": { "enum": ["image", "video_second"] },
+        "unit_count": { "type": "integer", "minimum": 0, "description": "Gerçekte üretilen miktar." },
+        "unit_price": { "type": "integer", "minimum": 0, "description": "Birim fiyatının kopyası, USD mikro-cent." },
+        "cost": { "type": "integer", "minimum": 0, "description": "unit_price × unit_count, USD mikro-cent." },
+        "file_ids": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+        "latency_ms": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    }
+  }
+}
