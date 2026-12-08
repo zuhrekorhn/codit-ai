@@ -12,6 +12,6 @@ ham kullanım kayıtları, günlük özetler, işlenmiş olaylar. Ayrıntılar: 
 yok, sadece dinler
 
 ## Dinlediği olaylar
-message.completed, message.failed, media.completed, media.failed
+message.completed, message.failed, media.completed, media.failed, user.deleted
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.

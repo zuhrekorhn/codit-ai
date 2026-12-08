@@ -139,7 +139,7 @@ Kurallar:
 
 ### `tbl_processed_events` — işlenmiş olaylar
 
-Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `usage` şu olayları dinler: `message.completed`, `message.failed`, `media.completed`, `media.failed`.
+Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `usage` şu olayları dinler: `message.completed`, `message.failed`, `media.completed`, `media.failed`, `user.deleted`.
 
 `usage` olay yayınlamadığı için `tbl_outbox` tablosu yoktur.
 
@@ -181,10 +181,11 @@ Deneme mesajı da kaydedilir, çünkü bize maliyeti vardır. `workspace_id` ve 
 - Ham kayıtlar 2 yıl saklanır, sonra silinir. Günlük özetler süresiz saklanır.
 - Hesap silinince bu servisteki sayılar isimsiz olarak kalır: `user_id` ve `workspace_id` silinir, maliyet ve token sayıları kalır. Hesap silme akışı yazılırken KVKK danışmanıyla teyit edilecek.
 
+- Maliyet ve fiyat kopyası olaydan olduğu gibi yazılır; `usage` hesaplama yapmaz. Ücretsiz deneme mesajı olayda `workspace_id` boş, `trial_session_id` dolu gelir (karar 2026-12-08).
+- `user.deleted` olayı gelince `user_id` ve `workspace_id` boşaltılır, sayılar kalır.
+
 ## Açık sorular
 
-- Maliyeti kim hesaplayacak? `usage` olaydaki `cost` ve fiyat kopyasını olduğu gibi mi yazacak (öneri: `model` hesaplar, olayla gelir; bkz. model şeması), yoksa kendisi mi hesaplayacak? Olay şemalarında karar verilecek.
-- Ücretsiz deneme mesajı olaya nasıl yansıyacak (bkz. STATUS, sahipsiz konu 3)? Bu şema öneriyi varsayıyor: olayda `workspace_id` boş, `trial_session_id` dolu.
 - Görsel ve video olaylarının içeriği `media-jobs` şeması yazılınca netleşecek (sahipsiz konu 2).
 - Admin "kredi geliri ile maliyet" karşılaştırması isterse kredi bilgisi nereden gelecek: `usage` `credit.settled` olayını da mı dinleyecek, yoksa admin paneli iki servisi ayrı ayrı mı çağıracak?
 - `tbl_processed_events` kayıtları ne kadar süre saklanacak?

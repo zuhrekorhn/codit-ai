@@ -137,7 +137,7 @@ Dosya tarayıcıya doğrudan MinIO adresiyle verilmez. Tarayıcı dosyayı `medi
 
 Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `media-jobs` şu olayları yayınlar: `media.completed`, `media.failed`.
 
-`media-jobs` şimdilik hiçbir olay dinlemediği için `tbl_processed_events` tablosu yoktur. İşler `chat`'ten HTTP ile gelir.
+`media-jobs` `user.deleted` olayını dinler ve işledikten sonra `tbl_processed_events` tablosuna yazar (sütunları `chat`'tekiyle aynı). İşler `chat`'ten HTTP ile gelir.
 
 ## Index'ler
 
@@ -188,6 +188,6 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 - fal.ai API key'i nerede duracak? Mimari kural "sağlayıcı key'leri yalnızca LiteLLM'de" diyor. fal.ai LiteLLM üzerinden çağrılabiliyorsa key orada kalır; çağrılamıyorsa kurala bir istisna için ADR gerekir. Faz 9 (görsel üretimi) öncesi karar verilecek.
 - Video için hangi süreler sunulacak (ör. 5 ve 10 saniye)?
-- Kullanıcı sohbeti silince bu servisteki dosyalar nasıl silinecek? `chat` şu an bir olay yayınlamıyor. Hesap silmeyle birlikte olay listesinde karar verilecek.
+- Kullanıcı tek bir sohbeti silince bu servisteki dosyalar nasıl silinecek? `chat` bunun için bir olay yayınlamıyor. (Hesap silme `user.deleted` olayıyla çözüldü; bu servis olayı dinleyip çalışma alanının dosyalarını siler.)
 - Dosyalar ne kadar süre saklanacak? MinIO depolama maliyeti var.
 - Gönderilmiş `tbl_outbox` kayıtları ne kadar süre saklanacak?

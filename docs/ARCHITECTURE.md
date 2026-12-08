@@ -22,10 +22,10 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
 
 | Servis | Sorumluluk | Sahip olduğu veri | Yayınladığı olaylar |
 | --- | --- | --- | --- |
-| `account` | Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması | profiller, çalışma alanları, üyelikler, onaylar, deneme oturumları | `user.registered`, `consent.changed` |
+| `account` | Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması | profiller, çalışma alanları, üyelikler, onaylar, deneme oturumları | `user.registered`, `user.deleted` |
 | `chat` | Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE) | sohbetler, mesajlar (şifreli), outbox | `message.completed`, `message.failed` |
-| `model` | Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | `model.added`, `model.deactivated`, `model.price_changed` |
-| `billing` | Kredi defteri, rezerv ve kesinleştirme, abonelik ve paketler, ödeme, e-Arşiv fatura | defter kayıtları, rezervler, abonelikler, ödemeler, faturalar | `credit.settled`, `payment.succeeded` |
+| `model` | Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | şimdilik yok |
+| `billing` | Kredi defteri, rezerv ve kesinleştirme, abonelik ve paketler, ödeme, e-Arşiv fatura | defter kayıtları, rezervler, abonelikler, ödemeler, faturalar | şimdilik yok |
 | `usage` | Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporları | kullanım olayları, günlük özetler | yok, sadece dinler |
 | `media-jobs` | Görsel ve video işleri, sağlayıcı adaptörleri (fal.ai; LiteLLM üzerinden görsel modelleri), durum takibi, dosya kaydı | işler, dosya kayıtları (MinIO) | `media.completed`, `media.failed` |
 
@@ -49,8 +49,7 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | `message.completed` → billing, usage | Olay |
 | chat → media-jobs (görsel/video isteği) | HTTP, senkron (iş açılır, sonuç olayla gelir) |
 | `media.completed`, `media.failed` → chat, billing, usage | Olay |
-| `model.*` → ilgili servisler | Olay |
-| `payment.succeeded` → billing | Olay |
+| `user.deleted` → chat, billing, usage, media-jobs | Olay |
 | media-jobs → fal.ai, LiteLLM (görsel/video) | İş kuyruğu + durum sorgusu |
 
 Kurallar: veritabanı paylaşılmaz · outbox deseni · idempotent tüketici · sözleşme önce gelir (`contracts/`) · timeout + 2 retry + circuit breaker · her istekte `trace_id`.
@@ -80,9 +79,9 @@ Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
 
 1. Admin modeli ekler: sağlayıcı, LiteLLM model adı, giriş/çıkış fiyatı, tür, yetenekler.
 2. Model "test" durumunda başlar, Türkçe eval seti çalışır.
-3. Admin modeli aktif yapar → `model.added`.
-4. Fiyat değişikliği yeni fiyat kaydı olarak eklenir → `model.price_changed`.
-5. Silme = pasifleştirme → `model.deactivated`. Router kuralında kullanılan model pasifleştirilmeden önce yerine yedek seçilir.
+3. Admin modeli aktif yapar. (`model.*` olayları planlanmıştır; dinleyeni çıkınca yayınlanır.)
+4. Fiyat değişikliği yeni fiyat kaydı olarak eklenir.
+5. Silme = pasifleştirme. Router kuralında kullanılan model pasifleştirilmeden önce yerine yedek seçilir.
 
 ## Altyapı
 

@@ -148,7 +148,7 @@ Kurallar:
 - Satırlar değiştirilmez ve silinmez.
 - Bir türün geçerli durumu, o türün `created_at` sırasına göre en son satırıdır.
 - Kullanıcının geçerli onayı metnin son sürümüne ait değilse yeni metin gösterilir ve tekrar onay istenir.
-- Her yeni satır aynı transaction içinde `consent.changed` olayını `tbl_outbox` tablosuna yazar.
+- `consent.changed` olayı planlanmıştır ama dinleyeni olmadığı için şimdilik yayınlanmaz (bkz. `contracts/events/README.md`).
 
 Örnek (Ayşe):
 
@@ -200,7 +200,7 @@ Neden gizli anahtarla hash (HMAC)? Düz hash'te IP adreslerinin sayısı sınır
 
 ### `tbl_outbox` — giden olaylar
 
-Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `account` şu olayları yayınlar: `user.registered`, `consent.changed`.
+Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `account` şu olayları yayınlar: `user.registered`, `user.deleted`. Şemaları `contracts/events/` altındadır.
 
 `account` şimdilik hiçbir olay dinlemediği için `tbl_processed_events` tablosu yoktur. İlk dinlenen olayla birlikte eklenecek.
 
@@ -254,7 +254,7 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 - IP eşiği kaç olacak? (Öneri: 24 saatte 10 deneme oturumu. Gerçek kullanım verisiyle ayarlanacak.)
 - Cihaz kontrolü ne kadar süreyi kapsayacak? (Öneri: 30 gün.)
 - Deneme oturumları kaç gün saklanacak? (Öneri: anonim sohbetle aynı, 7 gün.)
-- Hesap silme nasıl işleyecek? `deleted_at` dolduktan sonra diğer servislere hangi olayla haber verilecek (ör. `user.deleted`), Keycloak'taki kayıt nasıl silinecek, veriler kaç gün sonra kalıcı silinecek? Bu akışın sahibi henüz yok.
+- Hesap silmenin sahibi bu servistir: `deleted_at` dolar ve `user.deleted` olayı yayınlanır, her servis kendi verisini kendi kuralına göre siler ya da isimsiz yapar (karar 2026-12-08). Açık kalanlar: Keycloak'taki kayıt nasıl silinecek, bu servisteki veriler (onaylar dahil) kaç gün sonra kalıcı silinecek?
 - Veri indirme talebi (KVKK) hangi servis tarafından toplanacak?
 - Onay metinleri (sözleşme, aydınlatma metni) nerede tutulacak ve sürümleri nasıl yönetilecek?
 - Onaylar Keycloak'ın kayıt sayfasında mı, yoksa ilk girişten sonra bizim ekranımızda mı alınacak? (Öneri: bizim ekranımızda; sürüm takibi bu tabloda kalır.)

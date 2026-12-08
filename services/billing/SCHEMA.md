@@ -197,7 +197,7 @@ Kurallar:
 
 ### `tbl_outbox` ve `tbl_processed_events`
 
-Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `billing`, `tbl_outbox` üzerinden `credit.settled` (ve 2. bölümde ödeme olaylarını) yayınlar. Dinlediği `message.completed`, `message.failed`, `media.completed`, `media.failed` ve `payment.succeeded` olaylarını işledikten sonra `tbl_processed_events` tablosuna yazar.
+Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `billing` şimdilik olay yayınlamaz; `credit.settled` ve `payment.succeeded` planlanmıştır ama dinleyenleri yoktur (bkz. `contracts/events/README.md`). Ödeme geldiğinde kredi aynı transaction içinde verilir, kendine olay göndermez. Dinlediği `message.completed`, `message.failed`, `media.completed`, `media.failed` ve `user.deleted` olaylarını işledikten sonra `tbl_processed_events` tablosuna yazar.
 
 ## Bakiye nasıl hesaplanır
 
@@ -235,7 +235,7 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 2. Rezerv `open` değilse (zaten kesinleşmiş ya da iptal edilmişse) durur.
 3. Gerçek kredi, süresi en erken dolan tahsisten başlanarak düşülür. Gerekirse birden çok `spend` satırı yazılır.
 4. Rezerv `settled` olur, `actual_amount` ve `closed_at` dolar.
-5. `credit.settled` olayı `tbl_outbox` tablosuna, olay da `tbl_processed_events` tablosuna yazılır.
+5. Olay `tbl_processed_events` tablosuna yazılır. (`credit.settled` yayınlanması planlanmıştır, dinleyeni çıkınca bu adıma eklenir.)
 6. 3–5. adımlar aynı transaction içindedir: ya hepsi olur ya hiçbiri.
 
 ### İptal (`message.failed` ya da `media.failed` olayı)
@@ -381,10 +381,11 @@ Ek paket kredisi abonelikten bağımsızdır. Abonelik bitse de süresi dolana k
 - Plan ve paket silinmez, `is_active = false` yapılır.
 - Fiyatlar dolar cent olarak tutulur, tahsilat o günün kuruyla TL yapılır (yasal teyit ve ADR 0006 bekliyor).
 
+- Olayla dolar maliyeti (`cost`, USD mikro-cent) gelir; `billing` bunu krediye kendisi çevirir. Model fiyatlarının kopyası bu serviste tutulmaz. Ücretsiz deneme mesajında `reservation_id` boştur; `billing` bu olayı atlar (karar 2026-12-08).
+
 ## Açık sorular
 
 - 1 kredi neye eşittir (kredi birimi)? Şema bu karardan bağımsızdır.
-- Gerçek kredi tutarı olaya nereden gelecek? `chat` yalnızca token sayılarını gönderiyor. Seçenekler: LiteLLM'in hesapladığı maliyet `model` → `chat` yoluyla olaya eklenir, ya da `billing` model fiyatlarının bir kopyasını tutar. Olay şemaları yazılırken karar verilecek.
 - Gerçek kredi tahmini krediden fazla çıkar ve kullanılabilir kredi yetmezse ne olacak? (Öneri: kalan kadar düşülür, fark kayda geçer, açık kapatılmaz.)
 - Süresi dolmuş bir rezerv için `message.completed` geç gelirse ne olacak? (Öneri: yine kesinleştirilir, çünkü sağlayıcıya ödeme yapılmıştır.)
 - Rezervin geçerlilik süresi ne kadar olacak? (Öneri: en uzun cevap süresinden biraz fazla, ör. 5 dakika.)

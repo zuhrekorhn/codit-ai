@@ -26,12 +26,13 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - `usage` servisinin şeması taslak olarak yazıldı: `services/usage/SCHEMA.md` (ham kullanım kayıtları, günlük özet). Ham kayıt asıl, özet aynı transaction içinde güncellenir; her kayıt fiyat kopyası taşır; ücretsiz deneme mesajı da maliyetiyle kaydedilir. Kararlar: gün İstanbul saatine göre, ham kayıt 2 yıl / özet süresiz, hesap silinince sayılar isimsiz kalır.
 - `media-jobs` servisinin şeması taslak olarak yazıldı: `services/media-jobs/SCHEMA.md` (işler, üretilen dosyalar). Kararlar: sağlayıcı adapter'ları (fal.ai, LiteLLM görsel) `media-jobs`'ta; görsel/video sohbetin içinde istenir, istek metni yalnızca `chat`'te durur; plan izni (`features`) ve kredi `billing` rezerviyle kontrol edilir. Buna bağlı olarak `billing` (plan özellikleri, rezervde `source`/`ref_id`), `chat` (`media_job_id`, `media.*` dinleme) ve `model` şemaları ile `ARCHITECTURE.md` güncellendi. İnceleme sonrası kararlar: iş süre sınırı görsel 5 dk / video 20 dk; başlangıçta durum ara ara sorulur, webhook sonra.
 - Altı servisin veritabanı şema taslakları tamamlandı.
+- İlk altı olayın şemaları yazıldı: `contracts/events/` (`user.registered`, `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed`). Dinleyeni olmayan altı olay "planlanan" listesine alındı. Kararlar: maliyeti `model` hesaplar ve olayla gelir, `billing` dolar maliyetini krediye kendisi çevirir; hesap silmenin sahibi `account`, `user.deleted` olayıyla her servis kendi verisini siler ya da isimsiz yapar. Şemalar, README'ler ve `ARCHITECTURE.md` buna göre güncellendi.
+- Git kuralı: yalnızca belge içeren değişiklikler doğrudan `main`'e girebilir; kod dal + PR ile.
 
 ## Sıradaki adım
+- Faz 1: servislerin OpenAPI taslakları (`contracts/openapi/`). Sahipsiz konular 4–8 (e-posta bildirimleri, dosya yükleme, denetim logu, içerik denetimi, veri indirme) burada ele alınacak.
 - Faz 1: `billing` ödeme ve fatura tabloları (sanal POS ve e-Arşiv bilgileri gelince); dolar fiyat / TL tahsilat için ADR 0006.
 - Faz 1: fal.ai API key'inin yeri: "key'ler yalnızca LiteLLM'de" kuralıyla çelişiyor (bkz. media-jobs şeması açık sorular); Faz 9 öncesi karar ya da ADR.
-- Faz 1: olay listesi ve olay şemaları (`contracts/events/`). Burada hesap silme akışına karar verilecek. Öneri: sahibi `account` olur, `user.deleted` olayını yayınlar, her servis kendi verisini kendi kuralına göre siler ya da isimsiz hale getirir; `billing`'in saklama süresini muhasebeci ve KVKK danışmanı belirler.
-- Faz 1: servislerin OpenAPI taslakları (`contracts/openapi/`).
 - Faz 1 işlerini panoya issue olarak eklemek.
 
 ## Sahipsiz konular
@@ -40,9 +41,9 @@ Belgelerde geçen ya da ürünün çalışması için gereken, ama hangi servisi
 
 Olay listesinde karar verilecek (servisler arası akış):
 
-1. Hesap silme. Öneri: sahibi `account`, `user.deleted` olayı (bkz. Sıradaki adım).
+1. Hesap silme. **Karar verildi (2026-12-08):** sahibi `account`, `user.deleted` olayı; her servis kendi kuralını uygular. `billing`'in saklama süresini muhasebeci ve KVKK danışmanı belirleyecek.
 2. Görsel/video için kredi. **Karar verildi (2026-12-08):** `media-jobs` işten önce `billing`'den rezerv ister; `billing` plan iznini (`features`) ve krediyi kontrol eder; `media.*` olaylarıyla kesinleştirir ya da iptal eder.
-3. Ücretsiz deneme mesajının maliyeti: `workspace_id` yok; `billing` bu mesajı atlamalı, `usage` maliyetini yine saymalı.
+3. Ücretsiz deneme mesajının maliyeti. **Karar verildi (2026-12-08):** olayda `workspace_id` ve `reservation_id` boş, `trial_session_id` dolu; `billing` atlar, `usage` kaydeder.
 
 Sahibi hiç olmayan sorumluluklar:
 
@@ -69,7 +70,7 @@ Sonraki fazlarda karar verilecek:
 - Mesaj şifreleme anahtarlarının yönetimi (nerede tutulacak, nasıl değiştirilecek); Faz 2.
 - Fiyatı dolar gösterip TL tahsil etmek yasal olarak uygun mu, e-Arşiv faturası nasıl kesilecek (muhasebeci/avukat).
 - Çok üyeli (kurumsal) çalışma alanında alan sahibi üyelerin sohbet içeriğini görebilecek mi? Öneri: hayır; sahip yalnızca sayıları (mesaj, kredi) görür, kullanıcı isterse tek bir sohbeti paylaşır. Kurumsal sürümden önce KVKK danışmanıyla karar verilecek.
-- 1 kredi neye eşit olacak (kredi birimi) ve gerçek kredi tutarı `message.completed` olayına nereden gelecek. Diğer billing soruları `services/billing/SCHEMA.md` içinde.
+- 1 kredi neye eşit olacak (kredi birimi; yönetim). Olaya dolar maliyeti gelir, `billing` krediye çevirir; birim bu çevirme oranıdır. Diğer billing soruları `services/billing/SCHEMA.md` içinde.
 
 ## Bu hafta öğrendiklerim
 - Servis = program, veritabanı = onun dolabı, tablo = çekmece. Her servisin kendi şeması var.

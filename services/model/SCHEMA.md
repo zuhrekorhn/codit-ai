@@ -179,7 +179,7 @@ Kurallar:
 
 ### `tbl_outbox` — giden olaylar
 
-Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `model` şu olayları yayınlar: `model.added`, `model.deactivated`, `model.price_changed`.
+Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `model.added`, `model.deactivated` ve `model.price_changed` olayları planlanmıştır ama dinleyenleri yoktur; şimdilik yayınlanmaz (bkz. `contracts/events/README.md`). Diğer servisler model bilgisini HTTP ile alır. Aşağıdaki akışlarda olay yazma adımları, dinleyen çıktığında devreye girer.
 
 `model` şimdilik hiçbir olay dinlemediği için `tbl_processed_events` tablosu yoktur. İlk dinlenen olayla birlikte eklenecek.
 
@@ -226,9 +226,10 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 - Kuralda kullanılan model, yerine başka bir model seçilmeden pasifleştirilemez.
 - Sağlayıcı API key'leri bu serviste tutulmaz.
 
+- Mesajın gerçek maliyetini bu servis, o anki fiyatla hesaplar ve fiyatın kopyasıyla birlikte `chat`'e döner. `chat` bu bilgiyi `message.completed` olayına ekler (karar 2026-12-08).
+
 ## Açık sorular
 
-- Mesajın gerçek maliyetini kim hesaplayacak? Öneri: `model` servisi, o anki fiyatla hesaplar ve fiyatın kopyasıyla birlikte `chat`'e döner. `chat` de bu bilgiyi `message.completed` olayına ekler. Olay şemalarında kesinleşecek.
 - Kredi rezervi tahmin edilirken hangi modelin fiyatı esas alınacak? Öneri: o görev türündeki birinci tercih ve yedeğin pahalı olanı. Böylece yedeğe geçilince kredi yeter.
 - Bir kuralda birden fazla yedek model gerekir mi (A → B → C)?
 - Hem metin hem görsel üreten tek bir model adı olursa ne yapılacak: kataloğa iki ayrı satır olarak mı girecek, yoksa `kind` bir liste mi olacak?

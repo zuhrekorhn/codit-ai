@@ -137,7 +137,7 @@ Mimari kural: olay yayınlayan servis outbox desenini kullanır. `chat`, bir mes
 
 ### `tbl_processed_events` — işlenmiş olaylar
 
-Mimari kural: olay tüketicileri idempotent olur. `chat`'in dinlediği olaylar (`user.registered`, `media.completed`, `media.failed`) işlendikten sonra buraya yazılır. Aynı olay tekrar gelirse yok sayılır.
+Mimari kural: olay tüketicileri idempotent olur. `chat`'in dinlediği olaylar (`user.registered`, `media.completed`, `media.failed`, `user.deleted`) işlendikten sonra buraya yazılır. Aynı olay tekrar gelirse yok sayılır.
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |

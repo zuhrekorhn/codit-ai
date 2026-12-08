@@ -9,6 +9,6 @@ Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM 
 modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları
 
 ## Yayınladığı olaylar
-model.added, model.deactivated, model.price_changed
+şimdilik yok (planlanan: model.added, model.deactivated, model.price_changed)
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.
