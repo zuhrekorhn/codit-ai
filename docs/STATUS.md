@@ -39,7 +39,7 @@ Belgelerde geçen ya da ürünün çalışması için gereken, ama hangi servisi
 Olay listesinde karar verilecek (servisler arası akış):
 
 1. Hesap silme. Öneri: sahibi `account`, `user.deleted` olayı (bkz. Sıradaki adım).
-2. Görsel/video için kredi: `media-jobs` krediyi nasıl ayırır, "görsel yalnızca Pro'da" kuralını kim kontrol eder, `billing` `media.completed` olayını dinler mi?
+2. Görsel/video için kredi. **Karar verildi (2026-12-08):** `media-jobs` işten önce `billing`'den rezerv ister; `billing` plan iznini (`features`) ve krediyi kontrol eder; `media.*` olaylarıyla kesinleştirir ya da iptal eder.
 3. Ücretsiz deneme mesajının maliyeti: `workspace_id` yok; `billing` bu mesajı atlamalı, `usage` maliyetini yine saymalı.
 
 Sahibi hiç olmayan sorumluluklar:

@@ -44,11 +44,13 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | Tarayıcı → gateway → servisler | HTTPS + JWT |
 | chat → model | HTTP, SSE ile streaming |
 | chat → billing (rezerv) | HTTP, senkron |
+| media-jobs → billing (rezerv ve plan kontrolü) | HTTP, senkron |
 | model → LiteLLM | HTTP (OpenAI formatı) |
 | `message.completed` → billing, usage | Olay |
+| `media.completed`, `media.failed` → billing, usage | Olay |
 | `model.*` → ilgili servisler | Olay |
 | `payment.succeeded` → billing | Olay |
-| fal.ai görsel/video | İş kuyruğu + durum sorgusu |
+| media-jobs → fal.ai, LiteLLM (görsel/video) | İş kuyruğu + durum sorgusu |
 
 Kurallar: veritabanı paylaşılmaz · outbox deseni · idempotent tüketici · sözleşme önce gelir (`contracts/`) · timeout + 2 retry + circuit breaker · her istekte `trace_id`.
 

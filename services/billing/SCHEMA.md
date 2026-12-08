@@ -30,6 +30,7 @@ erDiagram
         text name
         bigint price_usd_cents
         bigint monthly_credits
+        text_array features
         boolean is_active
         timestamptz created_at
         timestamptz updated_at
@@ -61,6 +62,7 @@ erDiagram
         timestamptz period_end
         bigint price_usd_cents "kopya"
         bigint credits "kopya"
+        text_array features "kopya"
         timestamptz created_at
     }
 
@@ -87,7 +89,8 @@ erDiagram
     tbl_credit_reservations {
         uuid id PK
         uuid workspace_id
-        uuid message_id
+        text source
+        uuid ref_id
         bigint estimated_amount
         bigint actual_amount "NULL: henüz kesinleşmedi"
         text status
@@ -172,9 +175,10 @@ Mesaj modele gitmeden önce tahmini kredi burada kenara ayrılır. Kartta otel p
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
-| `id` | uuid | hayır | Birincil anahtar. `chat` bu kimliği `tbl_messages.reservation_id` sütununda saklar. |
+| `id` | uuid | hayır | Birincil anahtar. `chat` bu kimliği `tbl_messages.reservation_id` sütununda, `media-jobs` kendi iş kaydında saklar. |
 | `workspace_id` | uuid | hayır | Çalışma alanı. |
-| `message_id` | uuid | hayır | Rezervin ait olduğu `assistant` mesajı. `chat` servisinin verisi, FK değildir. |
+| `source` | text | hayır | Rezervi isteyen: `chat` (sohbet cevabı) ya da `media` (görsel, video işi). |
+| `ref_id` | uuid | hayır | Rezervin ait olduğu şey: `chat` için `assistant` mesajının kimliği, `media` için iş kimliği. Başka servisin verisi, FK değildir. |
 | `estimated_amount` | bigint | hayır | Kenara ayrılan tahmini kredi. |
 | `actual_amount` | bigint | evet | Cevap bitince hesaplanan gerçek kredi. Yalnızca `settled` durumunda doludur. |
 | `status` | text | hayır | `open` (açık), `settled` (kesinleşti), `cancelled` (iptal), `expired` (süresi doldu). |
@@ -184,16 +188,16 @@ Mesaj modele gitmeden önce tahmini kredi burada kenara ayrılır. Kartta otel p
 
 Kurallar:
 
-- `message_id` benzersizdir (UNIQUE). Bir mesaj için tek rezerv olur. Aynı olay iki kez gelse bile ikinci kez kredi düşmez.
+- `(source, ref_id)` benzersizdir (UNIQUE). Bir mesaj ya da iş için tek rezerv olur. Aynı olay iki kez gelse bile ikinci kez kredi düşmez.
 - `estimated_amount > 0`, `actual_amount >= 0` (CHECK).
-- `status` yalnızca yukarıdaki dört değerden biri olabilir (CHECK).
+- `source` yalnızca `chat` ya da `media`, `status` yalnızca yukarıdaki dört değerden biri olabilir (CHECK).
 - `status = settled` ise `actual_amount` dolu, değilse boş olmalıdır (CHECK).
 - `status = open` ise `closed_at` boş, değilse dolu olmalıdır (CHECK).
 - Durum yalnızca `open` iken değişebilir. Kapanmış rezerv tekrar açılmaz.
 
 ### `tbl_outbox` ve `tbl_processed_events`
 
-Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `billing`, `tbl_outbox` üzerinden `credit.settled` (ve 2. bölümde ödeme olaylarını) yayınlar. Dinlediği `message.completed`, `message.failed` ve `payment.succeeded` olaylarını işledikten sonra `tbl_processed_events` tablosuna yazar.
+Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `billing`, `tbl_outbox` üzerinden `credit.settled` (ve 2. bölümde ödeme olaylarını) yayınlar. Dinlediği `message.completed`, `message.failed`, `media.completed`, `media.failed` ve `payment.succeeded` olaylarını işledikten sonra `tbl_processed_events` tablosuna yazar.
 
 ## Bakiye nasıl hesaplanır
 
@@ -217,14 +221,15 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 
 ## Akışlar
 
-### Rezerv açma (chat → billing, HTTP)
+### Rezerv açma (chat ya da media-jobs → billing, HTTP)
 
-1. `chat`, mesaj kimliği ve tahmini krediyle rezerv ister.
+1. `chat` (mesaj kimliğiyle) ya da `media-jobs` (iş kimliği ve iş türüyle: `image`, `video`) tahmini krediyle rezerv ister.
 2. `billing` aynı çalışma alanı için aynı anda tek bir rezerv işlemi yürüsün diye çalışma alanına özel bir kilit alır. Böylece iki mesaj aynı krediyi birlikte ayıramaz.
-3. Kullanılabilir kredi yetmezse rezerv açılmaz, `chat`'e "kredi yetersiz" döner ve model çağrılmaz.
-4. Yetiyorsa `status = open` olan bir satır eklenir, rezerv kimliği `chat`'e döner.
+3. İstek görsel ya da video içinse, çalışma alanının geçerli abonelik döneminin `features` listesinde bu tür yoksa rezerv açılmaz ve "planınız bu özelliği içermiyor" döner.
+4. Kullanılabilir kredi yetmezse rezerv açılmaz, "kredi yetersiz" döner ve model çağrılmaz.
+5. Yetiyorsa `status = open` olan bir satır eklenir, rezerv kimliği isteyen servise döner.
 
-### Kesinleştirme (`message.completed` olayı)
+### Kesinleştirme (`message.completed` ya da `media.completed` olayı)
 
 1. `billing` olayı dinler. `tbl_processed_events` tablosunda varsa durur.
 2. Rezerv `open` değilse (zaten kesinleşmiş ya da iptal edilmişse) durur.
@@ -233,7 +238,7 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 5. `credit.settled` olayı `tbl_outbox` tablosuna, olay da `tbl_processed_events` tablosuna yazılır.
 6. 3–5. adımlar aynı transaction içindedir: ya hepsi olur ya hiçbiri.
 
-### İptal (`message.failed` olayı)
+### İptal (`message.failed` ya da `media.failed` olayı)
 
 Rezerv `cancelled` olur, `closed_at` dolar. Kredi düşülmez.
 
@@ -257,6 +262,7 @@ Plan ve paket, herkese aynı olan **menüdür**. Abonelik, bir çalışma alanı
 | `name` | text | hayır | Ekranda görünen ad, ör. "Temel". |
 | `price_usd_cents` | bigint | hayır | Aylık güncel fiyat, dolar cent olarak (20 $ = `2000`). |
 | `monthly_credits` | bigint | hayır | Her dönem verilecek kredi. |
+| `features` | text[] | hayır | Plana dahil ek özellikler, ör. `{image, video}`. Sohbet her planda vardır, listede yazmaz. Boş liste olabilir. |
 | `is_active` | boolean | hayır | Satışta mı? Plan silinmez, `false` yapılır. Mevcut abonelikler etkilenmez. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
@@ -265,6 +271,7 @@ Kurallar:
 
 - `code` benzersizdir (UNIQUE).
 - `price_usd_cents > 0`, `monthly_credits > 0` (CHECK).
+- `features` yalnızca `image` ve `video` değerlerini içerebilir (CHECK).
 
 ### `tbl_credit_packs` — ek kredi paketleri (menü)
 
@@ -317,6 +324,7 @@ Her ay için bir satır. Ayın fiyatı ve kredisi buraya kopyalanır. O ayın kr
 | `period_end` | timestamptz | hayır | Dönemin sonu. Abonelik kredisi bu anda biter. |
 | `price_usd_cents` | bigint | hayır | Bu dönem için alınan fiyat, plandan **kopya**. |
 | `credits` | bigint | hayır | Bu dönem verilen kredi, plandan **kopya**. |
+| `features` | text[] | hayır | Bu dönem geçerli özellikler, plandan **kopya**. Plana özellik eklenip çıkarılırsa yenilemede uygulanır. |
 | `created_at` | timestamptz | hayır | Satırın yazıldığı zaman. |
 
 Kurallar:
@@ -364,7 +372,7 @@ Ek paket kredisi abonelikten bağımsızdır. Abonelik bitse de süresi dolana k
 - Her düşüş, hangi tahsisten düştüğünü gösterir. Süresi en erken dolan tahsis önce harcanır.
 - Kredi miktarları tam sayıdır (`bigint`). Float kullanılmaz.
 - Mesajın hangi modelle üretildiği ve dolar maliyeti burada tutulmaz. Bunlar `usage` servisinin işidir. `billing` yalnızca kaç kredi düştüğünü bilir.
-- Başka servislerin kimlikleri (`workspace_id`, `message_id`) sütun olarak tutulur ama FK değildir.
+- Başka servislerin kimlikleri (`workspace_id`, `ref_id`) sütun olarak tutulur ama FK değildir.
 - `source_ref` FK değildir, çünkü kaynağa göre farklı tabloları gösterir (abonelik dönemi, ödeme). Tekrarı UNIQUE kuralı engeller.
 - Fiyat ve kredi, satış anında kayda kopyalanır. Menüdeki fiyat değişince geçmiş kayıtlar değişmez.
 - Fiyat zammı mevcut abonelere bir sonraki yenilemede uygulanır.
