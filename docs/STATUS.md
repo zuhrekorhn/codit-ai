@@ -29,7 +29,7 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - Faz 1: `account` şemasını örnek veriyle tablo tablo incelemek (deneme tablosunda hash konusu yeniden anlatılacak).
 - Faz 1: altı servisi "sahipsiz konu" gözüyle taramak (ör. hesap silme akışının sahibi yok).
 - Faz 1: kalan şemalar (sıradaki: `usage`, sonra `media-jobs`). Her biri yazıldıktan sonra örnek veriyle dolu satırlar üzerinden tablo tablo incelenecek; olay şemalarına bundan sonra geçilecek.
-- Faz 1: olay listesi ve olay şemaları (`contracts/events/`).
+- Faz 1: olay listesi ve olay şemaları (`contracts/events/`). Burada hesap silme akışına karar verilecek. Öneri: sahibi `account` olur, `user.deleted` olayını yayınlar, her servis kendi verisini kendi kuralına göre siler ya da isimsiz hale getirir; `billing`'in saklama süresini muhasebeci ve KVKK danışmanı belirler.
 - Faz 1: servislerin OpenAPI taslakları (`contracts/openapi/`).
 - Faz 1 işlerini panoya issue olarak eklemek.
 
