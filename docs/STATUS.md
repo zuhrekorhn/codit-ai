@@ -1,6 +1,6 @@
 # STATUS
 
-Güncelleme: 2026-12-07
+Güncelleme: 2026-12-08
 Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 
 ## Son yapılanlar
@@ -22,10 +22,13 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - `billing` şemasına plan, paket ve abonelik tabloları eklendi. Kararlar: zam yenilemede uygulanır, iptal dönem sonunda geçerli olur, ek paket yalnızca abonelere satılır.
 - `model` servisinin şeması yazıldı: `services/model/SCHEMA.md` (katalog, fiyat geçmişi, router kuralları, eval).
 - `chat`, `billing` ve `model` şemaları örnek veriyle tablo tablo birlikte incelendi.
+- `account` servisinin şeması yazıldı: `services/account/SCHEMA.md` (kullanıcılar, çalışma alanları, üyelikler, onay geçmişi, deneme oturumları). Kararlar: `workspace_id`'yi `account` üretir; e-posta yalnızca Keycloak'ta durur; profil ilk girişte açılır; IP ve cihaz gizli anahtarla hash'lenir. `ARCHITECTURE.md` ve account `README.md` buna göre güncellendi.
 
 ## Sıradaki adım
 - Faz 1: `billing` ödeme ve fatura tabloları (sanal POS ve e-Arşiv bilgileri gelince); dolar fiyat / TL tahsilat için ADR 0006.
-- Faz 1: kalan şemalar (sıradaki: `account`; sonra `usage`, `media-jobs`). Her biri yazıldıktan sonra örnek veriyle dolu satırlar üzerinden tablo tablo incelenecek; olay şemalarına bundan sonra geçilecek.
+- Faz 1: `account` şemasını örnek veriyle tablo tablo incelemek (deneme tablosunda hash konusu yeniden anlatılacak).
+- Faz 1: altı servisi "sahipsiz konu" gözüyle taramak (ör. hesap silme akışının sahibi yok).
+- Faz 1: kalan şemalar (sıradaki: `usage`, sonra `media-jobs`). Her biri yazıldıktan sonra örnek veriyle dolu satırlar üzerinden tablo tablo incelenecek; olay şemalarına bundan sonra geçilecek.
 - Faz 1: olay listesi ve olay şemaları (`contracts/events/`).
 - Faz 1: servislerin OpenAPI taslakları (`contracts/openapi/`).
 - Faz 1 işlerini panoya issue olarak eklemek.
@@ -40,6 +43,7 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - Silinen ve anonim sohbetlerin saklama süreleri (öneri 30 / 7 gün; KVKK danışmanı).
 - Mesaj şifreleme anahtarlarının yönetimi (nerede tutulacak, nasıl değiştirilecek); Faz 2.
 - Fiyatı dolar gösterip TL tahsil etmek yasal olarak uygun mu, e-Arşiv faturası nasıl kesilecek (muhasebeci/avukat).
+- Çok üyeli (kurumsal) çalışma alanında alan sahibi üyelerin sohbet içeriğini görebilecek mi? Öneri: hayır; sahip yalnızca sayıları (mesaj, kredi) görür, kullanıcı isterse tek bir sohbeti paylaşır. Kurumsal sürümden önce KVKK danışmanıyla karar verilecek.
 - 1 kredi neye eşit olacak (kredi birimi) ve gerçek kredi tutarı `message.completed` olayına nereden gelecek. Diğer billing soruları `services/billing/SCHEMA.md` içinde.
 
 ## Bu hafta öğrendiklerim
@@ -65,3 +69,7 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - Eval sonuçları (puan, hız, maliyet) router kurallarının dayanağıdır.
 - Senkron (HTTP) mu asenkron (olay) mu: gönderen, devam etmek için cevabı beklemek zorundaysa senkron; sadece haber veriyorsa asenkron.
 - Plan bir menü, abonelik bir sipariştir. Fiyat satış anında kayda kopyalanır, böylece geçmiş bozulmaz.
+- Keycloak "bu kişi gerçekten Ayşe mi?" sorusunu, `account` "Ayşe bizim üründe kim, hangi alanda, neye onay verdi?" sorusunu cevaplar. Diğer servisler `keycloak_sub`'ı değil, `account`'un verdiği `id`'yi kullanır.
+- Çoka-çok ilişki (bir kişi birçok alanda, bir alanda birçok kişi) ara tabloyla kurulur. Aynı ikili iki kez yazılamasın diye iki sütun birlikte birincil anahtar olur (bileşik anahtar).
+- Sohbetin hangi alanda olduğunu `workspace_id`, alan içinde kimin olduğunu `created_by` söyler.
+- KVKK onayları geçmiş olarak tutulur: geri alma da yeni satırdır; onaylanan metnin sürümü saklanır ki metin değişince yeniden onay istenebilsin.

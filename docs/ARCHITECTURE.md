@@ -1,6 +1,6 @@
 # Mimari
 
-Son güncelleme: 4 Aralık 2026. Bu dosya mimarinin özetidir (Mikroservis Mimari Planı v2).
+Son güncelleme: 8 Aralık 2026. Bu dosya mimarinin özetidir (Mikroservis Mimari Planı v2).
 
 ## Genel bakış
 
@@ -22,12 +22,14 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
 
 | Servis | Sorumluluk | Sahip olduğu veri | Yayınladığı olaylar |
 | --- | --- | --- | --- |
-| `account` | Profil, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması | profiller, onaylar, deneme oturumları | `user.registered`, `consent.changed` |
+| `account` | Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması | profiller, çalışma alanları, üyelikler, onaylar, deneme oturumları | `user.registered`, `consent.changed` |
 | `chat` | Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE) | sohbetler, mesajlar (şifreli), outbox | `message.completed`, `message.failed` |
 | `model` | Model kataloğu ve fiyatları, router kuralları, LiteLLM ve fal.ai adaptörleri, eval sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | `model.added`, `model.deactivated`, `model.price_changed` |
 | `billing` | Kredi defteri, rezerv ve kesinleştirme, abonelik ve paketler, ödeme, e-Arşiv fatura | defter kayıtları, rezervler, abonelikler, ödemeler, faturalar | `credit.settled`, `payment.succeeded` |
 | `usage` | Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporları | kullanım olayları, günlük özetler | yok, sadece dinler |
 | `media-jobs` | fal.ai görsel ve video işleri, durum takibi, dosya kaydı | işler, dosya kayıtları (MinIO) | `media.completed`, `media.failed` |
+
+`workspace_id` kimliğini `account` üretir. Diğer servisler bu kimliği yalnızca numara olarak saklar. Giriş bilgileri (e-posta, parola, roller) Keycloak'ta durur; `account` e-postanın kopyasını tutmaz.
 
 Admin paneli ayrı bir servis değildir. Gateway üzerinden servislerin admin yetkisi isteyen uçlarını çağırır.
 
@@ -67,7 +69,7 @@ Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
 2. `account` deneme hakkını oturum, IP ve cihaz üzerinden kontrol eder.
 3. Mesaj ucuz bir modele gider, kredi yerine deneme hakkı düşülür.
 4. İkinci mesajda kayıt/giriş ekranı açılır, yazılan mesaj taslak olarak bekler.
-5. Kayıttan sonra `user.registered` olayıyla anonim sohbet yeni hesaba bağlanır, taslak gönderilir.
+5. Kullanıcı Keycloak'ta kayıt olup ilk kez girince `account` profili ve kişisel çalışma alanını açar. `user.registered` olayıyla anonim sohbet yeni hesaba bağlanır, taslak gönderilir.
 
 ### Model ekleme ve pasifleştirme
 
