@@ -10,7 +10,7 @@ Bu belge `account` servisinin tablolarını anlatır: kullanıcı profilleri, ç
 - **Profil ilk girişte açılır.** Kullanıcı Keycloak'ta kayıt olur. Uygulamaya ilk girdiğinde bu servis token'daki `sub` değerini tanımazsa kullanıcıyı, kişisel çalışma alanını ve üyeliği aynı anda açar.
 - **Çalışma alanı ile kullanıcı arasında üyelik tablosu vardır.** İlk sürümde her kullanıcının tek, kişisel bir alanı vardır. Kurumsal sürüme geçmek yalnızca üyelik satırı eklemektir.
 - **Onaylar bir geçmiştir.** Her onay ya da geri alma yeni bir satırdır. Satırlar değiştirilmez ve silinmez. Geçerli durum, her türün en son satırıdır.
-- **Deneme hakkı IP ve cihazla sınırlanır, ama bu bilgiler açık halde tutulmaz.** Yalnızca gizli bir anahtarla alınmış hash'leri saklanır.
+- **Deneme hakkı tarayıcı (deneme oturumu) ve cihazla sınırlanır. IP yalnızca kötüye kullanımı yakalar.** IP ve cihaz bilgisi açık halde tutulmaz, yalnızca gizli bir anahtarla alınmış hash'leri saklanır.
 
 Örnek: Ayşe ilk mesajını üye olmadan atar (`t-1` deneme oturumu). İkinci mesajda kayıt olur ve uygulamaya girer. `account`, Ayşe'yi (`u-11`) ve "Ayşe'nin alanı"nı (`w-A`) açar, `t-1` oturumunu Ayşe'ye bağlar ve `user.registered` olayını yayınlar. `chat` bu olayla anonim sohbeti `w-A` alanına taşır.
 
@@ -180,6 +180,10 @@ Kurallar:
 - `messages_used` 0 ya da daha büyüktür (CHECK).
 - `user_id` ile `claimed_at` ya birlikte doludur ya birlikte boştur (CHECK).
 - Gerçek IP adresi ve cihaz bilgisi hiçbir tabloya ve loga yazılmaz.
+- Asıl kontrol tarayıcı ve cihazdır: aynı deneme oturumu ya da aynı `device_hash` ikinci kez ücretsiz hak alamaz.
+- IP yalnızca kötüye kullanımı yakalar: son 24 saatte aynı `ip_hash` ile belirli bir sayının üstünde (öneri: 10) deneme oturumu açıldıysa hak verilmez. Böylece aynı ofisi ya da mobil operatörü paylaşan kişiler haksız yere engellenmez, toplu deneme yapan botlar yakalanır.
+
+Neden IP asıl kontrol değil? Ücretsiz mesajın maliyeti çok düşüktür ve engellenen kişi zaten kayıt ekranına yönlenir. Aynı IP'yi paylaşan gerçek kullanıcıları engellemenin zararı, birkaç fazla ücretsiz mesajdan büyüktür.
 
 Neden gizli anahtarla hash (HMAC)? Düz hash'te IP adreslerinin sayısı sınırlı olduğu için biri bütün adresleri tek tek deneyip hash'i geri bulabilir. Gizli anahtar olmadan bu deneme yapılamaz. Anahtar `.env` dosyasında durur.
 
@@ -189,8 +193,10 @@ Neden gizli anahtarla hash (HMAC)? Düz hash'te IP adreslerinin sayısı sınır
 | --- | --- | --- | --- | --- |
 | `t-1` | `9c4e…` | `a71b…` | 1 | `u-11` |
 | `t-2` | `9c4e…` | `a71b…` | 0 | NULL |
+| `t-3` | `9c4e…` | `b38d…` | 1 | NULL |
 
-`t-2` aynı IP ve cihazdan geldi. Bu IP ve cihaz hakkını `t-1` ile kullandığı için `t-2`'ye ücretsiz mesaj verilmez, kayıt ekranı açılır.
+- `t-2` aynı cihazdan (`a71b…`) geldi. Bu cihaz hakkını `t-1` ile kullandığı için `t-2`'ye ücretsiz mesaj verilmez, kayıt ekranı açılır.
+- `t-3` aynı IP'den (`9c4e…`) ama farklı bir cihazdan geldi, örneğin aynı ofisteki bir iş arkadaşı. Bu IP'den son 24 saatte açılan oturum sayısı eşiğin altında olduğu için ücretsiz mesaj verilir.
 
 ### `tbl_outbox` — giden olaylar
 
@@ -205,7 +211,8 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 | `tbl_users (keycloak_sub)` (UNIQUE kuralı bunu zaten sağlar) | "Token'daki bu kişi kim?" (her istekte) |
 | `tbl_workspace_members (user_id)` | "Bu kullanıcı hangi alanlarda üye?" |
 | `tbl_consents (user_id, consent_type, created_at DESC)` | "Bu kullanıcının her türdeki geçerli onayı ne?" |
-| `tbl_trial_sessions (ip_hash, created_at)` ve `(device_hash, created_at)` | "Bu IP ya da cihaz deneme hakkını kullandı mı?" |
+| `tbl_trial_sessions (device_hash, created_at)` | "Bu cihaz deneme hakkını kullandı mı?" |
+| `tbl_trial_sessions (ip_hash, created_at)` | "Bu IP'den son 24 saatte kaç deneme oturumu açıldı?" |
 | `tbl_outbox (created_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilmeyi bekleyen olaylar hangileri?" |
 
 ## Akışlar
@@ -214,7 +221,11 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 1. Ziyaretçi ilk mesajı yazar. Arayüz Cloudflare Turnstile kontrolünü yapar.
 2. `chat`, `account`'a HTTP ile sorar: "Bu oturum ücretsiz mesaj atabilir mi?" Oturum yoksa açılır.
-3. `account`, aynı `ip_hash` ya da `device_hash` ile hakkını kullanmış bir oturum var mı diye bakar. Yoksa `messages_used` 1 artırılır ve izin verilir. Varsa izin verilmez, kayıt ekranı açılır.
+3. `account` iki şeye bakar:
+   - Bu oturum ya da aynı `device_hash` ile hakkını kullanmış bir oturum var mı?
+   - Son 24 saatte aynı `ip_hash` ile açılan oturum sayısı eşiği (öneri: 10) aştı mı?
+
+   İkisi de "hayır" ise `messages_used` 1 artırılır ve izin verilir. Biri "evet" ise izin verilmez, kayıt ekranı açılır.
 
 ### İlk giriş (profil açılması)
 
@@ -236,10 +247,12 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 - `workspace_id` kimliğini bu servis üretir. Kullanıcı ile çalışma alanı arasında üyelik tablosu vardır.
 - Onaylar geçmiş olarak tutulur: her değişiklik yeni satırdır, onaylanan metnin sürümü kaydedilir.
 - IP ve cihaz bilgisi açık halde değil, gizli anahtarla alınmış hash olarak tutulur.
+- Deneme hakkının asıl kontrolü tarayıcı ve cihazdır. IP yalnızca kötüye kullanımı yakalar (24 saatte eşik üstü oturum).
 
 ## Açık sorular
 
-- IP ve cihaz kontrolü ne kadar süreyi kapsayacak? Aynı IP'yi bir ofis ya da mobil operatör kullanıcıları paylaşabilir; IP sonsuza kadar engellenirse başkaları haksız yere engellenir. (Öneri: IP için 24 saat, cihaz için 30 gün.)
+- IP eşiği kaç olacak? (Öneri: 24 saatte 10 deneme oturumu. Gerçek kullanım verisiyle ayarlanacak.)
+- Cihaz kontrolü ne kadar süreyi kapsayacak? (Öneri: 30 gün.)
 - Deneme oturumları kaç gün saklanacak? (Öneri: anonim sohbetle aynı, 7 gün.)
 - Hesap silme nasıl işleyecek? `deleted_at` dolduktan sonra diğer servislere hangi olayla haber verilecek (ör. `user.deleted`), Keycloak'taki kayıt nasıl silinecek, veriler kaç gün sonra kalıcı silinecek? Bu akışın sahibi henüz yok.
 - Veri indirme talebi (KVKK) hangi servis tarafından toplanacak?
