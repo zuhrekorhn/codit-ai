@@ -28,7 +28,7 @@ jobs:
           fetch-depth: 0 # gitleaks commit geçmişine de bakar
 
       - name: uv kur
-        uses: astral-sh/setup-uv@v10
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
 
