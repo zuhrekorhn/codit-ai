@@ -1,0 +1,109 @@
+openapi: 3.1.0
+info:
+  title: Codit AI — ortak bileşenler
+  version: 0.1.0
+  description: >
+    Bütün servislerin ortak kullandığı şemalar ve cevaplar. Servis dosyaları
+    bunları `$ref: common.yaml#/components/...` ile kullanır. Kurallar için bkz. README.md.
+paths: {}
+components:
+  schemas:
+    Problem:
+      type: object
+      description: Hata cevabı (RFC 9457 Problem Details). İçerik türü application/problem+json.
+      required: [type, title, status, code, trace_id]
+      properties:
+        type:
+          type: string
+          description: Hata türünün sabit adı, ör. /problems/insufficient-credit.
+          examples: [/problems/insufficient-credit]
+        title:
+          type: string
+          description: Hata türünün kısa adı (İngilizce, geliştirici için).
+          examples: [Insufficient credit]
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+          description: HTTP durum kodu.
+        code:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+          description: Makinenin okuyacağı sabit kod. Arayüz kullanıcı metnini buna göre seçer.
+          examples: [insufficient_credit]
+        detail:
+          type: string
+          description: Bu olaya özel açıklama (İngilizce). Kullanıcıya gösterilmez.
+        trace_id:
+          type: string
+          description: İsteğin izleme kimliği.
+        errors:
+          type: array
+          description: Yalnızca 422 doğrulama hatalarında.
+          items:
+            $ref: "#/components/schemas/FieldError"
+    FieldError:
+      type: object
+      required: [field, code]
+      properties:
+        field:
+          type: string
+          description: Geçersiz alanın yolu, ör. content ya da items[2].name.
+        code:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+          examples: [too_long, required, invalid_format]
+        detail:
+          type: string
+
+  responses:
+    BadRequest:
+      description: İstek okunamıyor.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unauthenticated:
+      description: Giriş yapılmamış ya da token geçersiz.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    InsufficientCredit:
+      description: Kredi yetmiyor.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Forbidden:
+      description: Yetki yok.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotFound:
+      description: Kaynak yok ya da kullanıcı görmeye yetkili değil.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Conflict:
+      description: Kaynağın durumu bu işleme izin vermiyor.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ValidationFailed:
+      description: Alanlar kurala uymuyor.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    RateLimited:
+      description: Hız sınırı ya da deneme hakkı doldu.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    InternalError:
+      description: Beklenmeyen hata.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ServiceUnavailable:
+      description: Bağımlı bir servis ya da sağlayıcı geçici olarak yok.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
