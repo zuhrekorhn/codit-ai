@@ -8,13 +8,18 @@ repos:
     rev: v6.0.0
     hooks:
       - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
       - id: end-of-file-fixer
+      # Windows betikleri .gitattributes'a göre CRLF kalır, onlara dokunulmaz.
       - id: mixed-line-ending
         args: [--fix=lf]
+        exclude: \.(ps1|bat|cmd)$
       - id: check-yaml
       - id: check-toml
       - id: check-json
       - id: check-merge-conflict
+      # Windows'ta büyük/küçük harf farkıyla aynı adı taşıyan iki dosya çakışır.
+      - id: check-case-conflict
       - id: check-added-large-files
         args: [--maxkb=500]
 
@@ -33,7 +38,9 @@ repos:
         name: mypy
         entry: uv run mypy
         language: system
-        types: [python]
+        types_or: [python, pyi]
+        # Tek mypy süreci çalışsın; paralel süreçler aynı önbelleğe yazıp tutarsız sonuç verir.
+        require_serial: true
 
   # Repoya anahtar ya da parola girmesin
   - repo: https://github.com/gitleaks/gitleaks

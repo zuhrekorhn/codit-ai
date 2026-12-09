@@ -40,12 +40,17 @@ select = [
     "SIM",   # sadeleştirme
     "ASYNC", # async kod hataları
     "T20",   # unutulmuş print
+    "DTZ",   # saat dilimi olmayan tarih (kredi ve fatura zamanları için önemli)
+    "C4",    # gereksiz list/dict/set yazımı
+    "PT",    # pytest yazım kuralları
+    "FAST",  # FastAPI'ye özgü hatalar
+    "TID",   # yasaklı import'lar (servisler arası import yasağı #30'da buraya yazılacak)
     "RUF",   # ruff'ın kendi kuralları
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# Testlerde assert kullanmak normaldir.
-"**/tests/**" = ["S101"]
+# Testlerde assert ve sahte parola kullanmak normaldir.
+"**/tests/**" = ["S101", "S105", "S106"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -53,4 +58,4 @@ strict = true
 warn_unreachable = true
 
 [tool.pytest.ini_options]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers --strict-config"
