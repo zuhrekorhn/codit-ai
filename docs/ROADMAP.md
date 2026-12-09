@@ -23,10 +23,10 @@ Sprintler birer haftadır. Tarihler tahminidir; ilk iki sprintten sonra gerçek 
 
 | Sprint | Tarih | İş |
 |---|---|---|
-| 1 | 7–13 Ara | 1.1–1.7: sözleşme düzeltmeleri ve kararlar |
-| 2 | 14–20 Ara | 1.8–1.12: OpenAPI ortak kuralları, account / chat / model taslakları |
+| 1 | 7–13 Ara | 1.1–1.6: sözleşme düzeltmeleri ve kararlar; erken bittiği için 1.8 öne alındı |
+| 2 | 14–20 Ara | 1.9–1.12: account / chat / model taslakları |
 | 3 | 21–27 Ara | 1.13–1.21: kalan taslaklar, kararlar → **Faz 1 biter** |
-| 4 | 28 Ara–3 Oca | 2.1–2.5: monorepo, CI, Dependabot, Docker hazırlığı (yılbaşı, hafif) |
+| 4 | 28 Ara–3 Oca | 2.1–2.5: monorepo, CI, Dependabot, Docker hazırlığı (yılbaşı, hafif); 2.2'den sonra 1.7 (örnek olaylar ve testi, Python ortamı gerektirdiği için buraya taşındı) |
 | 5 | 4–10 Oca | 2.6–2.11: PostgreSQL, RabbitMQ, chat iskeleti, `libs/platform` başlangıcı |
 | 6 | 11–17 Oca | 2.12–2.18: LiteLLM, Keycloak, Traefik, izleme |
 | 7 | 18–24 Oca | 2.19–2.24: outbox, tüketici, HTTP istemcisi → **Faz 2 biter** |

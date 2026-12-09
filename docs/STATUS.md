@@ -46,7 +46,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #7 (1.6) bitti, karar: rezervin süresi işe göre (isteyen servisin süre sınırı + 10 dk pay: sohbet ve görsel 15 dk, video 30 dk); süresi dolmuş rezerve geç gelen "tamamlandı" haberi yine kesinleştirilir, geç gelen "hata" bir şey değiştirmez. İlke: rezerv güvencedir, fatura gerçek kullanımdır.
 
 ## Sıradaki adım
-- Sprint 1: #8 (1.7, örnek olaylar ve doğrulama testi; sprintin ilk kod işi, dal + PR).
+- Sprint 1 erken bitti (#2–#7). #9 (1.8, OpenAPI ortak kuralları) bu haftaya alındı.
+- #8 (1.7, örnek olaylar ve testi) Sprint 4'e taşındı: Python ortamı (2.1, 2.2) önce kurulmalı.
 - 1.1 düzeltmelerinin örnek satırlarla sakin bir gözden geçirmesi (Zühre isteyince).
 - Paralel: API anahtarlarının alınması (Faz 2'deki LiteLLM işinden önce) ve e-ticaret sorumlusuna POS sorusu (#19).
 - Sahipsiz konular 4–8 ilgili fazlara dağıtıldı: e-posta → Faz 9, dosya yükleme → Faz 8, denetim logu → #18, içerik denetimi → Faz 10, veri indirme → Faz 3 başı.
