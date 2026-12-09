@@ -224,7 +224,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv için tutar, tutar için model gerekir.
 
-0. **Tahmin (`chat` → `model`, HTTP):** aşağıdaki 1–2. adımlarla birinci tercih ve yedek belirlenir. Tahmini maliyet = (sohbet geçmişinin tahmini token sayısı × giriş fiyatı) + (en fazla çıkış token'ı × çıkış fiyatı), ikisinden pahalı olan model için. Cevap: tahmini maliyet (USD mikro-cent) ve seçim (birinci tercih, yedek, görev türü). `chat` tutarı `billing`'e rezerv için iletir, seçimi cevap isteğinde geri gönderir; `model` görev türünü ikinci kez tahmin etmez. Görsel ve video işlerinde `media-jobs` yalnızca birim fiyatı alır, tutarı (birim fiyat × adet) kendisi hesaplar.
+0. **Tahmin (`chat` → `model`, HTTP):** aşağıdaki 1–2. adımlarla birinci tercih ve yedek belirlenir. Tahmini maliyet = (sohbet geçmişinin tahmini token sayısı × giriş fiyatı) + (en fazla çıkış token'ı × çıkış fiyatı), ikisinden pahalı olan model için. Tahmin en kötü durumu kapsar: giriş token'ları bilinçli olarak yüksek sayılır ve sistem promptu da eklenir, giriş fiyatı olarak da giriş fiyatıyla önbelleğe yazma fiyatının büyüğü kullanılır. Geçmiş modelin bağlam penceresine sığmıyorsa tahmin `context_too_long` hatası verir. Görev türünün kuralı yoksa `default` kuralı kullanılır. Cevap: tahmini maliyet (USD mikro-cent) ve seçim (birinci tercih, yedek, görev türü). `chat` tutarı `billing`'e rezerv için iletir, seçimi cevap isteğinde geri gönderir; `model` görev türünü ikinci kez tahmin etmez. Görsel ve video işlerinde `media-jobs` yalnızca birim fiyatı alır, tutarı (birim fiyat × adet) kendisi hesaplar.
 1. Kullanıcı modeli elle seçtiyse ve model `active` ise o model kullanılır.
 2. Seçim `auto` ise mesajın görev türü tahmin edilir ve `tbl_routing_rules` tablosundan birinci tercih alınır.
 3. Birinci tercih hata verirse yedeğe geçilir. Yedek de hata verirse `chat`'e hata döner ve rezerv iptal edilir.
@@ -239,6 +239,11 @@ Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv i�
 
 - Mesajın gerçek maliyetini bu servis, o anki fiyatla hesaplar ve fiyatın kopyasıyla birlikte `chat`'e döner. `chat` bu bilgiyi `message.completed` olayına ekler (karar 2026-12-08).
 - Rezerv için tahmini maliyeti de bu servis hesaplar, USD mikro-cent olarak; birinci tercih ve yedeğin pahalı olanı esas alınır, böylece yedeğe geçilince rezerv yeter. Krediye çevirmek `billing`'in işidir (karar 2026-12-09).
+- Yedek modele yalnızca cevabın ilk parçası gönderilmeden önce geçilir. Metin akmaya başladıktan sonra gelen hata, mesajı hata olarak bitirir (#12, #13).
+- Cevabı durdurmak için chat, bu servisin durdurma ucunu çağırır. Durdurma isteği cevabı üreten sunucu sürecine düşmeyebileceği için uç yalnızca Redis'e bir işaret koyar. Cevabı üreten süreç işareti görünce durur ve son olayda o ana kadarki maliyeti bildirir (öneri, #13).
+- Aynı mesaj için ikinci kez cevap üretilmez. Kullanılan mesaj kimlikleri bir gün boyunca Redis'te tutulur (öneri, #13).
+- Ücretsiz denemenin modeli, `trial` görev türü için yazılan yönlendirme kuralından gelir (öneri, #13).
+- Model listesinde ilk sürümde fiyat gösterilmez. Kredi birimi netleşince "ucuz, orta, pahalı" gibi bir etiket eklenebilir (öneri, #13).
 
 ## Açık sorular
 

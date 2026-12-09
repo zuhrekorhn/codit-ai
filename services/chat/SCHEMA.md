@@ -16,7 +16,7 @@ erDiagram
         uuid workspace_id "NULL: anonim sohbet"
         uuid trial_session_id "NULL: üye sohbeti"
         uuid created_by "NULL: anonim sohbet"
-        bytea title_encrypted "NULL: başlık henüz yok"
+        bytea title_encrypted
         text title_key_id
         text selection_mode "auto ya da manual"
         uuid selected_model_id "NULL: auto"
@@ -81,8 +81,8 @@ erDiagram
 | `workspace_id` | uuid | evet | Sohbetin sahibi olan çalışma alanı. `account` servisinin verisi olduğu için FK değildir. Anonim sohbette boştur. |
 | `trial_session_id` | uuid | evet | Üye olmayan ziyaretçinin geçici oturum kimliği. Üye sohbetinde boştur. |
 | `created_by` | uuid | evet | Sohbeti başlatan kullanıcı. Anonim sohbette boştur. |
-| `title_encrypted` | bytea | evet | Sohbet başlığı, şifreli. İlk cevaptan sonra üretilene kadar boştur. Otomatik başlık yalnızca bu sütun hâlâ boşsa yazılır; kullanıcının verdiği ad ezilmez. |
-| `title_key_id` | text | evet | Başlığın hangi anahtarla şifrelendiği. Başlık varsa doludur. |
+| `title_encrypted` | bytea | hayır | Sohbet başlığı, şifreli. Sohbet açılırken ilk mesajın ilk 50 karakterinden oluşturulur (kelime ortasında kesilmez, kısaltıldıysa sonuna "…" eklenir). Kullanıcı istediği zaman değiştirebilir. Yapay zekâyla başlık üretmek sonraya kaldı (karar 2026-12-09). |
+| `title_key_id` | text | hayır | Başlığın hangi anahtarla şifrelendiği. |
 | `selection_mode` | text | hayır | Kullanıcının tercihi: `auto` (router seçer) ya da `manual` (kullanıcı seçti). Varsayılan `auto`. |
 | `selected_model_id` | uuid | evet | `manual` ise kullanıcının seçtiği model. `auto` ise boş. `model` servisinin verisi, FK değildir. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
@@ -93,7 +93,6 @@ Kurallar:
 
 - `workspace_id` ya da `trial_session_id` sütunlarından en az biri dolu olmalıdır (CHECK). Sahipsiz sohbet olmaz.
 - `selection_mode` yalnızca `auto` ya da `manual` olabilir; `manual` ise `selected_model_id` dolu, `auto` ise boştur (CHECK). Ücretsiz denemede tercih ne olursa olsun deneme kuralı uygulanır (olayda `selection_mode = trial`).
-- `title_encrypted` doluysa `title_key_id` de dolu olmalıdır (CHECK).
 
 ### `tbl_messages` — mesajlar
 
@@ -114,7 +113,7 @@ Kurallar:
 | `media_job_id` | uuid | evet | Cevap bir görsel ya da video ise `media-jobs` servisindeki işin kimliği. Dosyalar bu kimlikle `media-jobs`'tan istenir. FK değildir. Metin cevabında boştur. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `completed_at` | timestamptz | evet | Cevabın bittiği ya da hata verdiği zaman. Süre ölçümü için. |
-| `cancel_requested_at` | timestamptz | evet | Kullanıcı "Durdur" dediğinde (ya da sohbeti sildiğinde) dolar. Cevabı üreten süreç bunu görüp durur (öneri: her saniye bakar). Yalnızca akan `assistant` mesajında anlamlıdır. |
+| `cancel_requested_at` | timestamptz | evet | Kullanıcı "Durdur" dediğinde (ya da sohbeti sildiğinde) dolar. Durdurma ucu bu alanı doldurduktan sonra model servisinin durdurma ucunu hemen çağırır. Cevabı üreten süreç de alana düzenli aralıklarla bakar (öneri: her saniye); model çağrısı başarısız olursa durdurma bu yoldan yine gerçekleşir. Yalnızca akan `assistant` mesajında anlamlıdır. |
 
 Kurallar:
 
@@ -136,7 +135,7 @@ Kurallar:
   2. Cevabın `message_id`'si üretilir. `model`'den tahmin ve seçim, `billing`'den bu kimlikle rezerv alınır. Buradaki hatalar (402, 422, 503) hiçbir satır bırakmaz.
   3. Tek transaction: sohbet satırı kilitlenir (`FOR UPDATE`, `seq` iki kez verilmesin diye), anahtar, kullanıcı mesajı ve `pending` cevap yazılır.
   4. Transaction çakışırsa (aynı anahtar ya da sohbette akan başka cevap) kaybeden istek rezervini iptal eder ve `409` alır (`request_in_progress` ya da `answer_in_progress`). Aynı anahtarda kaybeden, kazananın anahtar satırını okur: `message_id` oradan gelir; `request_hash` farklıysa cevap `422 idempotency_key_reused` olur.
-  5. Akış başlar.
+  5. Akış başlar. Model servisi cevap isteğine 200 dışında bir cevap verirse (ör. 409, 503) mesaj `failed` olur. Olayda `model_id` tahmindeki birinci tercih, `error_code` da `model_unavailable` olur; token ve fiyat alanları boş, maliyet 0 kalır ve kullanıcıdan ücret alınmaz.
 - Misafirde (ücretsiz deneme) sıra aynıdır, şu farklarla: hakkı düşürmeyen kontroller (doğrulama, sohbetin sahipliği, akan cevap) hak düşmeden önce yapılır; 2. adımda rezerv yerine `account`'un ücretsiz hak ucu (`consume`) kullanıcı mesajının kimliğiyle çağrılır ve `reservation_id` boş kalır. Kullanıcı mesajının kimliği `Idempotency-Key`'den belirlenimli üretilir (ör. UUIDv5(`trial_session_id`, anahtar)); böylece aynı anahtarla eşzamanlı gelen tekrar ikinci hak düşürmez, transaction'da anahtar çakışmasına düşer ve iptal edecek bir şey bırakmadan `409 request_in_progress` alır. Hak yoksa hiçbir satır yazılmaz ve istek `429 trial_exhausted` alır. Misafir yalnızca kendi oturumunun ve `workspace_id IS NULL` olan sohbetlerini görür.
 - Sahiplenme, misafirin cevabı hâlâ üretilirken olabilir. Cevap bitince yayınlanan olayın türü (üye ya da deneme dalı) isteğin başladığı andaki duruma göre seçilir: `reservation_id` boş, `trial_session_id` dolu, `workspace_id` boş. Sonradan yapılan sahiplenme olayı değiştirmez.
 - Yedek model: `model` yedek modele yalnızca ilk metin parçası gönderilmeden önce geçer. Metin akmaya başladıktan sonraki hata mesajı `failed` yapar. `model_id` cevabı gerçekten üreten modeldir.
@@ -270,4 +269,3 @@ Sonuç: `billing` rezervi iptal eder (kredi kesilmez), `usage` başarısız kayd
 - Hiç üye olmamış ziyaretçinin anonim sohbeti kaç gün tutulacak? (Öneri: 7 gün.)
 - Şifreleme anahtarları nerede tutulacak ve nasıl değiştirilecek (anahtar yönetimi)? Faz 2'de karar verilecek.
 - `tbl_processed_events` ve gönderilmiş `tbl_outbox` kayıtları ne kadar süre saklanacak?
-- Otomatik başlık üretiminin maliyetini kim öder (kullanıcının kredisi mi, platform mu) ve hangi model üretir? (Öneri: platform öder, ucuz bir model; #13 ile birlikte.)

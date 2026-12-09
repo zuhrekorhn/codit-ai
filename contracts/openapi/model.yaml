@@ -1,0 +1,331 @@
+openapi: 3.1.0
+info:
+  title: Codit AI — model servisi
+  version: 0.1.0
+  description: >
+    Model kataloğu, model seçimi (router), maliyet tahmini ve cevap üretimi.
+    Veri modeli: services/model/SCHEMA.md. Ortak kurallar: README.md. Admin uçları
+    bu dosyaya ikinci parçada eklenecek.
+
+    chat bir mesaj için model servisine iki kez gelir. Önce tahmin ister: model
+    servisi modeli seçer ve en kötü durumdaki maliyeti hesaplar, chat bu tutarla
+    billing'den rezerv alır. Sonra cevabı ister ve tahminde aldığı seçimi geri
+    gönderir, böylece görev türü ikinci kez tahmin edilmez. Cevap akarak gelir;
+    son olay gerçek maliyeti, fiyatın kopyasını ve seçimin nasıl yapıldığını taşır.
+    chat bunları değiştirmeden message.completed ya da message.failed olayına koyar.
+
+    Mesaj içerikleri bu servisten geçer ama saklanmaz ve log'a yazılmaz.
+
+    Mesaj içerikleri LiteLLM'de de saklanmaz; LiteLLM'in istek ve cevap kaydetme
+    ayarı kapalı tutulur. Hata olaylarında sağlayıcının hata metni gönderilmez,
+    çünkü içinde mesajdan parçalar olabilir. Yalnızca hata kodu gönderilir.
+
+    Bu servise özel hata kodları: model_not_available (422, elle seçilen model yok
+    ya da aktif değil), context_too_long (422, sohbet geçmişi modelin bağlam
+    penceresine sığmıyor), completion_exists (409, aynı mesaj için cevap zaten
+    üretildi ya da üretiliyor). Akış başladıktan sonraki error olayı kodları:
+    provider_error, timeout.
+servers:
+  - url: /
+paths:
+  /v1/models:
+    get:
+      operationId: listModels
+      summary: Elle seçim için aktif modeller
+      description: >
+        Kullanıcının model seçme listesi. Yalnızca aktif metin modelleri döner.
+        İlk sürümde fiyat gösterilmez (öneri); kredi birimi netleşince göreli bir
+        etiket (ucuz, orta, pahalı) eklenebilir. Liste küçük olduğu için sayfalama
+        yoktur.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Modeller.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ModelSummary" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+
+  /internal/completions/estimate:
+    post:
+      operationId: estimateCompletion
+      summary: Model seçimi ve tahmini maliyet (yalnızca chat)
+      description: >
+        Seçim şöyle yapılır. Kullanıcı modeli elle seçtiyse ve model aktifse o model
+        kullanılır, yedek yoktur. Seçim otomatikse mesajın görev türü tahmin edilir
+        ve yönlendirme kuralından birinci tercih ile yedek alınır. Ücretsiz denemede
+        trial görev türünün kuralı kullanılır (öneri). Görev türünün kuralı yoksa
+        default kuralına düşülür; o da yoksa 503 döner.
+
+        Tahmini maliyet en kötü durumu kapsar. Giriş token'ları bilinçli olarak
+        yüksek sayılır (Türkçe metin İngilizceden daha çok token'a bölünür) ve sistem
+        promptu da hesaba katılır. Giriş fiyatı olarak giriş fiyatıyla önbelleğe
+        yazma fiyatının büyüğü kullanılır. Çıkış için en fazla çıkış token sayısı
+        alınır. Hesap birinci tercih ile yedekten pahalı olanın fiyatıyla yapılır,
+        böylece yedeğe geçilse de rezerv yeter. Tutar USD mikro-cent'tir; krediye
+        çevirmek billing'in işidir.
+
+        Sohbet geçmişi birinci tercihin bağlam penceresine sığmıyorsa 422
+        context_too_long döner. Eski mesajların kırpılması Faz 3'te gelecek.
+
+        Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message_id, selection_mode, requested_model_id, messages]
+              properties:
+                message_id: { type: string, format: uuid, description: Üretilecek cevabın kimliği; izleme için. }
+                selection_mode: { type: string, enum: [auto, manual, trial] }
+                requested_model_id:
+                  type: [string, "null"]
+                  format: uuid
+                  description: "Yalnızca manual seçimde dolu."
+                messages: { $ref: "#/components/schemas/History" }
+      responses:
+        "200":
+          description: Seçim ve tahmin.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [estimated_cost, max_output_tokens, selection]
+                properties:
+                  estimated_cost: { type: integer, minimum: 0, description: "En kötü durumdaki maliyet, USD mikro-cent." }
+                  max_output_tokens: { type: integer, minimum: 1, description: Cevabın en fazla uzunluğu; tahmin buna göre yapıldı. }
+                  selection: { $ref: "#/components/schemas/Selection" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422":
+          description: Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available) ya da geçmiş çok uzun (context_too_long).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /internal/completions:
+    post:
+      operationId: createCompletion
+      summary: Cevabı üretir, cevap akar (yalnızca chat)
+      description: >
+        chat, tahminde aldığı seçimi olduğu gibi geri gönderir. Model bu arada
+        pasifleştirildiyse bile cevap üretilir; pasifleştirme yalnızca yeni
+        seçimleri etkiler. Fiyat, bu isteğin geldiği andaki fiyattır.
+
+        Önce istek doğrulanır ve bu mesaj için daha önce cevap üretilip üretilmediğine
+        bakılır. Bu ikisi geçerse 200 hemen döner. Bundan sonraki her sonuç, sağlayıcı
+        hataları dahil, akıştaki bir olayla bildirilir. Olaylar: delta (yeni metin
+        parçası), sonra tek bir done ya da error. Bağlantı ara sunucularda kapanmasın
+        diye 15 saniyede bir ": ping" yorum satırı gönderilir.
+
+        Birinci tercih hata verirse yedeğe yalnızca ilk delta gönderilmeden önce
+        geçilir. Metin akmaya başladıktan sonraki hata error olayıyla biter. İki model
+        de hata verirse error olayındaki model_id son denenen model,
+        fallback_from_model_id birinci tercih olur. Süre sınırı aşılırsa
+        (deadline_at) cevap timeout koduyla biter.
+
+        Durdurma işaretine üç yerde bakılır: akış başlarken, yedeğe geçmeden önce ve
+        akış sırasında düzenli aralıklarla (öneri: yarım saniyede bir). İşaret akış
+        başlamadan konduysa sağlayıcı hiç çağrılmaz ve akış sıfır token'lı bir done
+        olayıyla (finish_reason cancelled) biter.
+
+        Aynı message_id için ikinci bir istek gelirse yeni cevap üretilmez, 409
+        completion_exists döner. Kullanılan message_id'ler bir gün Redis'te tutulur
+        (öneri). Redis'e ulaşılamıyorsa kontrol atlanmaz, 503 döner. chat bu ucu
+        tekrar denemez. 200 dışındaki bir cevapta mesajı failed yapar; token ve fiyat
+        alanları boş, maliyet 0 olur ve kullanıcıdan ücret alınmaz.
+
+        chat'in bağlantısı koparsa (ör. chat çöktü) sağlayıcıya yapılan çağrı da
+        durdurulur ve olay üretilmez; mesajı chat'teki bekçi görev kapatır.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message_id, messages, selection, max_output_tokens, deadline_at]
+              properties:
+                message_id: { type: string, format: uuid }
+                messages: { $ref: "#/components/schemas/History" }
+                selection: { $ref: "#/components/schemas/Selection" }
+                max_output_tokens: { type: integer, minimum: 1, description: Tahmindeki değer. }
+                deadline_at: { type: string, format: date-time, description: Cevabın en geç bitmesi gereken an (bugün istekten 5 dakika sonra). }
+      responses:
+        "200":
+          description: >
+            Akan cevap. Her olayın data alanı JSON'dur: delta için CompletionDelta,
+            done için CompletionDone, error için CompletionError.
+          content:
+            text/event-stream:
+              schema: { type: string }
+              example: |
+                event: delta
+                data: {"text":"Merhaba"}
+
+                event: done
+                data: {"model_id":"…","finish_reason":"stop","input_tokens":350,"output_tokens":820,"cost":1200000,"…":"…"}
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "409":
+          description: Bu mesaj için cevap zaten üretildi ya da üretiliyor (completion_exists).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /internal/completions/{message_id}/cancel:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: cancelCompletion
+      summary: Akan cevabı durdurur (yalnızca chat)
+      description: >
+        Cevap başka bir sunucu sürecinde üretiliyor olabilir. Bu uç cevabı kendisi
+        durdurmaz, Redis'e bir "durdur" işareti koyar (öneri: bir saat geçerli).
+        Cevabı üreten süreç işareti görünce sağlayıcıya yapılan çağrıyı keser ve
+        akışı finish_reason cancelled olan bir done olayıyla bitirir; o ana kadarki
+        token'lar ve maliyet bu olayda gelir. Cevap henüz başlamamışsa ya da çoktan
+        bitmişse yine 202 döner.
+
+        Redis'e ulaşılamıyorsa 503 döner ve chat en fazla iki kez tekrar dener. Yine
+        olmazsa cevap sonuna kadar üretilir ve normal ücretlendirilir. Bu kabul
+        edilebilir, çünkü tutar rezervin içinde kalır. Tek istisna, fiyatın tahminle
+        cevap arasında artmasıdır; bu çok seyrek olduğu için ayrıca önlem alınmaz.
+      security: [{ serviceBearer: [] }]
+      responses:
+        "202": { description: Durdurma istendi. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+components:
+  securitySchemes:
+    userBearer: { $ref: "common.yaml#/components/securitySchemes/userBearer" }
+    serviceBearer: { $ref: "common.yaml#/components/securitySchemes/serviceBearer" }
+
+  schemas:
+    ModelSummary:
+      type: object
+      required: [id, code, display_name, provider, kind, capabilities, context_window]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, examples: [claude-sonnet] }
+        display_name: { type: string }
+        provider: { type: string, enum: [anthropic, openai, google, deepseek, fal] }
+        kind: { type: string, enum: [text, image, video] }
+        capabilities: { type: array, items: { type: string }, examples: [[vision, tools, long_context]] }
+        context_window: { type: [integer, "null"], minimum: 1 }
+
+    History:
+      type: array
+      description: >
+        Modele gidecek sohbet geçmişi, eskiden yeniye. Her sıranın güncel sürümü
+        vardır, son eleman kullanıcının yeni mesajıdır. Geçmiş modelin bağlam
+        penceresine sığmazsa model servisi eski mesajları kırpar (Faz 3).
+      minItems: 1
+      items:
+        type: object
+        required: [role, content]
+        properties:
+          role: { type: string, enum: [user, assistant] }
+          content:
+            type: array
+            items:
+              type: object
+              required: [type, text]
+              properties:
+                type: { const: text }
+                text: { type: string }
+
+    Selection:
+      type: object
+      description: >
+        Tahminde yapılan seçim. chat bunu cevap isteğinde değiştirmeden geri gönderir.
+        requested_model_id yalnızca manual seçimde doludur; auto ve trial'da null'dır.
+        Olaylardaki kural da aynıdır.
+      required: [selection_mode, requested_model_id, primary_model_id, fallback_model_id, task_type, classifier_version]
+      properties:
+        selection_mode: { type: string, enum: [auto, manual, trial] }
+        requested_model_id: { type: [string, "null"], format: uuid }
+        primary_model_id: { type: string, format: uuid }
+        fallback_model_id: { type: [string, "null"], format: uuid, description: Elle seçimde ve yedeği olmayan kuralda null. }
+        task_type: { type: [string, "null"], description: Tahmin edilmediyse null. }
+        classifier_version: { type: string, examples: [none, rules-v0] }
+
+    Usage:
+      type: object
+      description: >
+        Kullanım ve maliyet. Alanlar message.completed olayındaki aynı adlı
+        alanlarla birebir aynıdır. latency_ms de olaya konur. Tutarlar USD mikro-cent'tir.
+      required: [model_id, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens, input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id]
+      properties:
+        model_id: { type: string, format: uuid, description: Cevabı gerçekten üreten (ya da hata veren) model. }
+        input_tokens: { type: integer, minimum: 0 }
+        output_tokens: { type: integer, minimum: 0 }
+        cached_input_tokens: { type: integer, minimum: 0 }
+        cache_write_tokens: { type: integer, minimum: 0 }
+        input_per_mtok: { type: integer, minimum: 0 }
+        output_per_mtok: { type: integer, minimum: 0 }
+        cache_read_per_mtok: { type: [integer, "null"], minimum: 0 }
+        cache_write_per_mtok: { type: [integer, "null"], minimum: 0 }
+        cost: { type: integer, minimum: 0 }
+        usage_estimated: { type: boolean, description: Token sayılarını sağlayıcı vermediyse ve model servisi saydıysa true. }
+        latency_ms: { type: integer, minimum: 0, description: Model servisinin isteği aldığı andan done olayına kadar geçen süre; yedek denemesi dahil. }
+        selection_mode: { type: string, enum: [auto, manual, trial] }
+        requested_model_id: { type: [string, "null"], format: uuid }
+        task_type: { type: [string, "null"] }
+        classifier_version: { type: string }
+        fallback_from_model_id: { type: [string, "null"], format: uuid, description: Yedeğe geçildiyse hata veren ilk model. }
+
+    FailedUsage:
+      type: object
+      description: >
+        Hatayla biten cevabın kullanımı. Alanlar message.failed olayındakilerle aynıdır;
+        yalnızca latency_ms olaya konmaz, izleme (log ve metrik) için kullanılır.
+        Sağlayıcıya hiç ulaşılamadıysa token ve fiyat alanları null, maliyet 0 olur.
+      required: [model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id]
+      properties:
+        model_id: { type: string, format: uuid, description: Hata veren model; iki model de denendiyse son denenen. }
+        input_tokens: { type: [integer, "null"], minimum: 0 }
+        output_tokens: { type: [integer, "null"], minimum: 0 }
+        input_per_mtok: { type: [integer, "null"], minimum: 0 }
+        output_per_mtok: { type: [integer, "null"], minimum: 0 }
+        cost: { type: integer, minimum: 0, description: Sağlayıcının aldığı ücret; kullanıcıdan alınmaz. }
+        usage_estimated: { type: boolean }
+        latency_ms: { type: integer, minimum: 0, description: Model servisinin isteği aldığı andan error olayına kadar geçen süre. }
+        selection_mode: { type: string, enum: [auto, manual, trial] }
+        requested_model_id: { type: [string, "null"], format: uuid }
+        task_type: { type: [string, "null"] }
+        classifier_version: { type: string }
+        fallback_from_model_id: { type: [string, "null"], format: uuid }
+
+    CompletionDelta:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+
+    CompletionDone:
+      description: Cevap bitti ya da durduruldu. Maliyet kullanıcıdan alınır.
+      allOf:
+        - $ref: "#/components/schemas/Usage"
+        - type: object
+          required: [finish_reason]
+          properties:
+            finish_reason: { type: string, enum: [stop, length, cancelled, content_filter] }
+
+    CompletionError:
+      description: >
+        Cevap hatayla bitti. Kullanıcıdan kredi alınmaz; buradaki maliyet sağlayıcıya
+        ödenen ve platformun üstlendiği tutardır.
+      allOf:
+        - $ref: "#/components/schemas/FailedUsage"
+        - type: object
+          required: [code]
+          properties:
+            code: { type: string, examples: [provider_error, timeout] }

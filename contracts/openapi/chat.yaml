@@ -45,7 +45,7 @@ info:
 
     Bu servise özel hata kodları: answer_in_progress (409, sohbette hâlâ akan bir
     cevap var), request_in_progress (409, README §3), cannot_regenerate (409),
-    model_not_available (422), model_required (422), idempotency_key_reused (422),
+    model_not_available (422), context_too_long (422, sohbet modelin bağlam penceresine sığmıyor), model_required (422), idempotency_key_reused (422),
     insufficient_credit (402), trial_exhausted (429, misafir), trial_session_claimed
     (401, misafir oturumu bu arada bir hesaba bağlandı; arayüz girişe yönlendirir).
     Doğrulama hatalarında errors[] içindeki kodlar:
@@ -90,8 +90,9 @@ paths:
       summary: İlk mesajla sohbet açar, cevap akar
       description: >
         Boş sohbet açılmaz: sohbet ilk mesajla birlikte oluşur (karar 2026-12-09).
-        İlk meta olayı yeni sohbetin kimliğini taşır. Başlık ilk cevaptan sonra
-        otomatik üretilir; kullanıcı bu arada ad verdiyse otomatik başlık yazılmaz.
+        İlk meta olayı yeni sohbetin kimliğini taşır. Sohbetin başlığı ilk mesajdan
+        alınır: ilk 50 karakter, kelime ortasında kesilmez ve kısaltıldıysa sonuna
+        "…" eklenir. Kullanıcı başlığı istediği zaman değiştirebilir.
       parameters:
         - $ref: "common.yaml#/components/parameters/IdempotencyKey"
       requestBody:
@@ -246,8 +247,9 @@ paths:
       summary: Akan cevabı durdurur
       description: >
         Cevap başka bir süreçte üretiliyor olabilir. Bu uç cevabı kendisi değiştirmez,
-        yalnızca "durdurma istendi" işaretini koyar ve 202 ile mesajın o anki halini
-        döner. Cevabı üreten süreç işareti görür, o ana kadar üretilen kısmı ve
+        yalnızca "durdurma istendi" işaretini koyar, model servisinin durdurma ucunu da
+        hemen çağırır ve 202 ile mesajın o anki halini döner. Model akışı cancelled
+        olarak bitirince cevabı üreten süreç o ana kadar üretilen kısmı ve
         cancelled durumunu tek transaction'da yazar; kısım ücretlendirilir
         (finish_reason cancelled). Son hal akıştaki done olayından ya da GET ile
         alınır. Cevap zaten bitmiş, durmuş ya da hata vermişse bir şey yapılmaz ve
@@ -551,7 +553,7 @@ components:
       required: [id, title, selection_mode, selected_model_id, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
-        title: { type: [string, "null"], description: İlk cevaptan sonra üretilene kadar null. }
+        title: { type: string, description: Sohbet açılırken ilk mesajdan alınır; kullanıcı değiştirebilir. }
         selection_mode: { type: string, enum: [auto, manual] }
         selected_model_id: { type: [string, "null"], format: uuid }
         created_at: { type: string, format: date-time }
