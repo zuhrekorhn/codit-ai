@@ -41,6 +41,8 @@ erDiagram
         int latency_ms "NULL: ölçülmedi"
         int cached_input_tokens "NULL: token'lı değil"
         int cache_write_tokens "NULL: token'lı değil"
+        bigint cache_read_per_mtok "kopya, NULL: önbellek fiyatı yok"
+        bigint cache_write_per_mtok "kopya, NULL: önbellek fiyatı yok"
         text selection_mode "NULL: medya"
         uuid requested_model_id "NULL: elle seçilmedi"
         text task_type "NULL: tahmin edilmedi"
@@ -100,6 +102,8 @@ Her `message.completed`, `message.failed`, `media.completed` ve `media.failed` o
 | `latency_ms` | integer | evet | İstekten cevabın bitmesine kadar geçen süre, milisaniye. |
 | `cached_input_tokens` | integer | evet | Giriş token'larının önbellekten okunan kısmı. Yalnızca metin modellerinde. |
 | `cache_write_tokens` | integer | evet | Giriş token'larının önbelleğe yazılan kısmı. Yalnızca metin modellerinde. |
+| `cache_read_per_mtok` | bigint | evet | O anki önbellekten okuma fiyatının kopyası. Modelin önbellek fiyatı yoksa boş. |
+| `cache_write_per_mtok` | bigint | evet | O anki önbelleğe yazma fiyatının kopyası. Modelin önbellek fiyatı yoksa boş. |
 | `selection_mode` | text | evet | Modeli kim seçti: `auto` (router), `manual` (kullanıcı), `trial` (ücretsiz deneme). Medya kaydında boş. |
 | `requested_model_id` | uuid | evet | Kullanıcının elle seçtiği model; `auto` ve `trial`'da boş. FK değildir. |
 | `task_type` | text | evet | Mesajın görev türü (ör. `coding`). Tahmin edilmediyse boş. |

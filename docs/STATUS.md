@@ -41,8 +41,10 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 - #5 (1.4) bitti, karar: kullanıcı cevabı durdurursa üretilen kısım ücretlendirilir (`message.completed` + `finish_reason = cancelled`); bizim taraftaki hatada kullanıcıdan kredi alınmaz, sağlayıcının kestiği ücret platform kaybı olarak `usage`'da görünür. `message.failed` artık hataya kadar harcanan token'ları ve fiyat kopyasını taşıyor.
 
+- #6 (1.5) bitti: model fiyatına önbellek fiyatları (`cache_read_per_mtok`, `cache_write_per_mtok`; kopyaları olayda ve `usage`'da); chat mesajlarına yeniden üretme için `variant` (benzersizlik `(conversation_id, seq, variant)`, güncel cevap en büyük sürüm) ve `finish_reason`; sohbette `selected_model` → `selection_mode` + `selected_model_id`.
+
 ## Sıradaki adım
-- Sprint 1: #6–#8 (1.5–1.7).
+- Sprint 1: #7–#8 (1.6–1.7).
 - 1.1 düzeltmelerinin örnek satırlarla sakin bir gözden geçirmesi (Zühre isteyince).
 - Paralel: API anahtarlarının alınması (Faz 2'deki LiteLLM işinden önce) ve e-ticaret sorumlusuna POS sorusu (#19).
 - Sahipsiz konular 4–8 ilgili fazlara dağıtıldı: e-posta → Faz 9, dosya yükleme → Faz 8, denetim logu → #18, içerik denetimi → Faz 10, veri indirme → Faz 3 başı.
@@ -96,7 +98,7 @@ Sonraki fazlarda karar verilecek:
 - Model fiyatı: giriş ve çıkış token'ı ayrı, 1 milyon token başına. Para float değil, küçük birimde tam sayı (mikro-cent).
 - Fiyat geçmişi: yeni fiyat yeni satırdır; mesaja, gönderildiği andan önce başlayan en son fiyat uygulanır.
 - Router kural tablosu ve yedek model; kuralda kullanılan model, yerine başkası seçilmeden pasifleştirilemez.
-- `workspace_id` (sahibi) ile `created_by` (başlatan) farkı; seçilen model (`selected_model`) ile kullanılan model (`model_id`) farkı.
+- `workspace_id` (sahibi) ile `created_by` (başlatan) farkı; seçilen model (`selected_model_id`) ile kullanılan model (`model_id`) farkı.
 - Token ve kredi bilgileri cevabın (`assistant`) satırında durur; boş (NULL) ile 0 farklıdır.
 - Başka servisin kimliğini saklamak, onun tablosuna erişmek değildir (FK değil, sadece numara).
 - Şifreleme geri çözülür (mesajlar), hash çözülmez (parolalar).

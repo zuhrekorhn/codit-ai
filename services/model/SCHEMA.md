@@ -42,6 +42,8 @@ erDiagram
         uuid model_id FK
         bigint input_per_mtok "NULL: token fiyatı değil"
         bigint output_per_mtok "NULL: token fiyatı değil"
+        bigint cache_read_per_mtok "NULL: önbellek fiyatı yok"
+        bigint cache_write_per_mtok "NULL: önbellek fiyatı yok"
         text unit "NULL: token fiyatı"
         bigint unit_price "NULL: token fiyatı"
         timestamptz valid_from
@@ -119,6 +121,8 @@ Fiyat değişince eski satır değiştirilmez, yeni bir satır eklenir. Tutarlar
 | `model_id` | uuid | hayır | Fiyatın ait olduğu model. FK → `tbl_models.id`. |
 | `input_per_mtok` | bigint | evet | 1 milyon giriş token'ının fiyatı. Metin modellerinde doludur. |
 | `output_per_mtok` | bigint | evet | 1 milyon çıkış token'ının fiyatı. Metin modellerinde doludur. |
+| `cache_read_per_mtok` | bigint | evet | Önbellekten okunan 1 milyon giriş token'ının fiyatı (ör. Anthropic'te giriş fiyatının 0,1 katı). Sağlayıcı önbellek fiyatı vermiyorsa boş. |
+| `cache_write_per_mtok` | bigint | evet | Önbelleğe yazılan 1 milyon giriş token'ının fiyatı (ör. Anthropic'te giriş fiyatının 1,25 katı). Sağlayıcı ayrı ücret almıyorsa boş. |
 | `unit` | text | evet | Token dışı fiyatların birimi: `image` (görsel başına), `video_second` (video saniyesi başına). |
 | `unit_price` | bigint | evet | Bir birimin fiyatı. |
 | `valid_from` | timestamptz | hayır | Bu fiyatın geçerli olmaya başladığı an. İleri bir tarih olabilir (planlanmış zam ya da indirim). |
@@ -128,6 +132,8 @@ Fiyat değişince eski satır değiştirilmez, yeni bir satır eklenir. Tutarlar
 Kurallar:
 
 - Ya token fiyatları (`input_per_mtok` ve `output_per_mtok`) ya da birim fiyatı (`unit` ve `unit_price`) dolu olmalıdır, ikisi birden değil (CHECK).
+- Önbellek fiyatları yalnızca token fiyatlarıyla birlikte dolu olabilir (CHECK).
+- Maliyet hesabı: önbellekten okunan ve önbelleğe yazılan token'lar kendi fiyatıyla, giriş token'larının kalanı `input_per_mtok` ile hesaplanır. Önbellek fiyatı boşsa o token'lar `input_per_mtok` ile hesaplanır.
 - Fiyatlar 0 ya da pozitiftir (CHECK).
 - `(model_id, valid_from)` benzersizdir (UNIQUE). Aynı anda başlayan iki fiyat olamaz.
 - Satırlar değiştirilmez ve silinmez.

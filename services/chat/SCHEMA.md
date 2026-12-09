@@ -18,7 +18,8 @@ erDiagram
         uuid created_by "NULL: anonim sohbet"
         bytea title_encrypted "NULL: başlık henüz yok"
         text title_key_id
-        text selected_model
+        text selection_mode "auto ya da manual"
+        uuid selected_model_id "NULL: auto"
         timestamptz created_at
         timestamptz updated_at
         timestamptz deleted_at "NULL: silinmemiş"
@@ -27,9 +28,11 @@ erDiagram
         uuid id PK
         uuid conversation_id FK
         int seq
+        int variant "yeniden üretme sürümü, varsayılan 1"
         text role
         text status
         text error_code
+        text finish_reason "NULL: bitmemiş ya da kullanıcı mesajı"
         uuid model_id
         int input_tokens
         int output_tokens
@@ -72,7 +75,8 @@ erDiagram
 | `created_by` | uuid | evet | Sohbeti başlatan kullanıcı. Anonim sohbette boştur. |
 | `title_encrypted` | bytea | evet | Sohbet başlığı, şifreli. İlk cevaptan sonra üretilene kadar boştur. |
 | `title_key_id` | text | evet | Başlığın hangi anahtarla şifrelendiği. Başlık varsa doludur. |
-| `selected_model` | text | hayır | Kullanıcının tercihi: `auto` ya da elle seçilen modelin kimliği. Varsayılan `auto`. |
+| `selection_mode` | text | hayır | Kullanıcının tercihi: `auto` (router seçer) ya da `manual` (kullanıcı seçti). Varsayılan `auto`. |
+| `selected_model_id` | uuid | evet | `manual` ise kullanıcının seçtiği model. `auto` ise boş. `model` servisinin verisi, FK değildir. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `updated_at` | timestamptz | hayır | Son etkinlik zamanı. Sohbet listesi buna göre sıralanır. |
 | `deleted_at` | timestamptz | evet | Kullanıcı sildiğinde dolar (soft delete). Boşsa sohbet silinmemiştir. |
@@ -80,6 +84,7 @@ erDiagram
 Kurallar:
 
 - `workspace_id` ya da `trial_session_id` sütunlarından en az biri dolu olmalıdır (CHECK). Sahipsiz sohbet olmaz.
+- `selection_mode` yalnızca `auto` ya da `manual` olabilir; `manual` ise `selected_model_id` dolu, `auto` ise boştur (CHECK). Ücretsiz denemede tercih ne olursa olsun deneme kuralı uygulanır (olayda `selection_mode = trial`).
 - `title_encrypted` doluysa `title_key_id` de dolu olmalıdır (CHECK).
 
 ### `tbl_messages` — mesajlar
@@ -89,9 +94,11 @@ Kurallar:
 | `id` | uuid | hayır | Birincil anahtar. |
 | `conversation_id` | uuid | hayır | Mesajın ait olduğu sohbet. FK → `tbl_conversations.id`. |
 | `seq` | integer | hayır | Sohbet içindeki sıra numarası (1, 2, 3...). |
+| `variant` | integer | hayır | Aynı sıradaki cevabın sürümü. İlk cevap `1`; kullanıcı "yeniden üret" dedikçe aynı `seq` ile `2`, `3`… eklenir. Kullanıcı mesajında hep `1`. Varsayılan `1`. |
 | `role` | text | hayır | Mesajı kim yazdı: `user` (insan) ya da `assistant` (model). |
 | `status` | text | hayır | `pending`, `streaming`, `completed`, `failed`, `cancelled`. |
 | `error_code` | text | evet | `status = failed` ise hatanın kodu. |
+| `finish_reason` | text | evet | Cevap neden bitti: `stop` (normal), `length` (uzunluk sınırı, arayüz "devam et" gösterebilir), `cancelled` (kullanıcı durdurdu), `content_filter` (sağlayıcı içerik filtresi). Yalnızca biten `assistant` mesajında doludur. |
 | `model_id` | uuid | evet | Cevabı üreten model. `model` servisinin verisi, FK değildir. Yalnızca `assistant` mesajında doludur. |
 | `input_tokens` | integer | evet | Modele giden token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
 | `output_tokens` | integer | evet | Modelden gelen token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
@@ -102,7 +109,11 @@ Kurallar:
 
 Kurallar:
 
-- `(conversation_id, seq)` benzersizdir (UNIQUE). Aynı sohbette iki mesaj aynı sırada olamaz.
+- `(conversation_id, seq, variant)` benzersizdir (UNIQUE). Aynı sırada birden çok sürüm olabilir, ama aynı sürüm iki kez olamaz.
+- `role = user` ise `variant = 1`'dir (CHECK). Yeniden üretme yalnızca cevaplar içindir.
+- Bir sıradaki güncel cevap, en büyük `variant`'tır. Ayrıca "güncel mi" sütunu tutulmaz (hesaplanabilen veri saklanmaz). Modele gönderilen sohbet geçmişi her sıranın güncel sürümünden oluşur.
+- Her sürüm ayrı bir mesajdır: kendi `id`'si, rezervi ve `message.completed` olayı vardır. Yeniden üretilen her cevap ayrıca ücretlendirilir.
+- `finish_reason` yalnızca yukarıdaki dört değerden biri olabilir (CHECK).
 - `role` yalnızca `user` ya da `assistant` olabilir (CHECK).
 - `status` yalnızca yukarıdaki beş değerden biri olabilir (CHECK).
 - Token sayıları 0 ya da pozitiftir (CHECK).
