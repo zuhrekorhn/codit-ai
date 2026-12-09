@@ -47,6 +47,9 @@ repos:
     hooks:
       - id: check-metaschema
         files: ^contracts/events/.*\.json$
+      # CI ve Dependabot ayar dosyaları da GitHub'ın şemasına uysun
+      - id: check-github-workflows
+      - id: check-dependabot
 
   # Sözleşmeler: OpenAPI dosyaları geçerli olsun
   - repo: https://github.com/python-openapi/openapi-spec-validator
