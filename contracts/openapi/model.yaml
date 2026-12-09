@@ -4,8 +4,7 @@ info:
   version: 0.1.0
   description: >
     Model kataloğu, model seçimi (router), maliyet tahmini ve cevap üretimi.
-    Veri modeli: services/model/SCHEMA.md. Ortak kurallar: README.md. Admin uçları
-    bu dosyaya ikinci parçada eklenecek.
+    Veri modeli: services/model/SCHEMA.md. Ortak kurallar: README.md.
 
     chat bir mesaj için model servisine iki kez gelir. Önce tahmin ister: model
     servisi modeli seçer ve en kötü durumdaki maliyeti hesaplar, chat bu tutarla
@@ -25,6 +24,21 @@ info:
     penceresine sığmıyor), completion_exists (409, aynı mesaj için cevap zaten
     üretildi ya da üretiliyor). Akış başladıktan sonraki error olayı kodları:
     provider_error, timeout.
+
+    Admin uçlarının hata kodları: model_code_taken ve gateway_model_taken (409,
+    aynı code ya da aynı geçit adıyla model var), model_in_use (409, model bir
+    yönlendirme kuralında kullanılıyor), model_not_active (422, kurala aktif
+    olmayan model yazılmak istendi), kind_mismatch (422, kuraldaki modellerin türü
+    farklı ya da fiyat modelin türüne uymuyor), price_exists (409, aynı anda
+    başlayan fiyat var), price_already_effective (409, başlamış fiyat silinemez),
+    valid_from_in_past (422), rule_required (409, default ve trial kuralları silinemez),
+    field_locked (422, alan bu durumda değiştirilemez).
+
+    Admin uçları:
+    - Kullanıcı token'ı ister ve roles içinde admin arar; yoksa 403.
+    - Kimin yaptığı (created_by, updated_by) token'daki uid'den yazılır.
+    - Değişikliklerin denetim kaydı #18'deki karara göre eklenecek.
+    - Listeler küçük olduğu için sayfalama yoktur.
 servers:
   - url: /
 paths:
@@ -49,6 +63,194 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/ModelSummary" } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+
+  /v1/admin/models:
+    get:
+      operationId: adminListModels
+      summary: Bütün modeller (admin)
+      description: Test, aktif ve pasif bütün modeller, şu anki fiyatlarıyla. Sorgu parametreleriyle süzülebilir.
+      security: [{ userBearer: [] }]
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [test, active, inactive] } }
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [text, image, video] } }
+      responses:
+        "200":
+          description: Modeller.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AdminModel" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+    post:
+      operationId: adminCreateModel
+      summary: Kataloğa model ekler (admin)
+      description: >
+        Model test durumunda başlar ve ilk fiyatı aynı istekte, aynı transaction içinde
+        girilir. Fiyat şu andan başlar. Böylece fiyatı olmayan bir model hiç olmaz.
+
+        Idempotency-Key istenmez; code benzersiz olduğu için aynı isteğin ikinci kez
+        gelmesi 409 model_code_taken döner ve ikinci model açılmaz.
+
+        Alanlar birbirine uymalıdır, uymazsa 422 validation_failed:
+        - Metin modeli (kind = text) LiteLLM'den gider (gateway = litellm) ve
+          context_window doludur.
+        - Görsel ve video modelinde context_window null'dır.
+        - provider = fal ise gateway = fal olur.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, display_name, provider, gateway, gateway_model_name, kind, capabilities, context_window, price]
+              properties:
+                code: { type: string, pattern: "^[a-z0-9][a-z0-9-]*$", maxLength: 64, description: Sabit ad; sonradan değişmez. }
+                display_name: { type: string, minLength: 1, maxLength: 100 }
+                provider: { type: string, enum: [anthropic, openai, google, deepseek, fal] }
+                gateway: { type: string, enum: [litellm, fal] }
+                gateway_model_name: { type: string, minLength: 1 }
+                kind: { type: string, enum: [text, image, video] }
+                capabilities: { type: array, items: { type: string }, uniqueItems: true }
+                context_window: { type: [integer, "null"], minimum: 1, description: "Metin modelinde zorunlu, diğerlerinde null." }
+                price: { $ref: "#/components/schemas/PriceAmounts" }
+              allOf:
+                - if: { properties: { kind: { const: text } } }
+                  then: { properties: { gateway: { const: litellm }, context_window: { type: integer } } }
+                  else: { properties: { context_window: { type: "null" } } }
+                - if: { properties: { provider: { const: fal } } }
+                  then: { properties: { gateway: { const: fal } } }
+      responses:
+        "201":
+          description: Model eklendi.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminModel" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "409":
+          description: Aynı code (model_code_taken) ya da aynı geçit adıyla (gateway_model_taken) model var.
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422":
+          description: Alanlar geçersiz ya da fiyat modelin türüne uymuyor (kind_mismatch).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  /v1/admin/models/{model_id}:
+    parameters:
+      - { $ref: "#/components/parameters/ModelId" }
+    get:
+      operationId: adminGetModel
+      summary: Tek model (admin)
+      description: Modelin bilgileri, şu anki fiyatı ve hangi yönlendirme kurallarında kullanıldığı.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Model.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminModel" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+    patch:
+      operationId: adminUpdateModel
+      summary: Model bilgilerini değiştirir (admin)
+      description: >
+        Gönderilen alanlar değişir, gönderilmeyenler aynı kalır. code, provider,
+        gateway ve kind hiç değişmez. gateway_model_name yalnızca model test
+        durumundayken değişebilir, çünkü aktif bir modelin arkasındaki gerçek modeli
+        sessizce değiştirmek geçmiş kayıtları ve fiyatı anlamsız yapar; öyle bir
+        durumda yeni model eklenir (öneri). Aksi halde 422 field_locked döner.
+
+        Değişmeyen alanlardan biri (code, provider, gateway, kind) gönderilirse 422
+        field_locked döner; admin değiştirdiğini sanmasın diye sessizce yok sayılmaz.
+        Metin modelinde context_window null yapılamaz, görsel ve video modelinde
+        sayı verilemez (422 validation_failed).
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                display_name: { type: string, minLength: 1, maxLength: 100 }
+                capabilities: { type: array, items: { type: string }, uniqueItems: true }
+                context_window: { type: [integer, "null"], minimum: 1 }
+                gateway_model_name: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Güncel model.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminModel" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Aynı geçit adıyla başka model var (gateway_model_taken).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422":
+          description: Alanlar geçersiz ya da alan bu durumda değiştirilemez (field_locked).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  /v1/admin/models/{model_id}/activate:
+    parameters:
+      - { $ref: "#/components/parameters/ModelId" }
+    post:
+      operationId: adminActivateModel
+      summary: Modeli kullanıcılara açar (admin)
+      description: >
+        test ya da inactive durumundaki model active olur. İlk kez aktif oluyorsa
+        activated_at dolar; pasiften geri dönüyorsa deactivated_at boşalır. Eval
+        sonucu şart değildir, karar admin'indir (öneri; eval uçları Faz 4'te). Model
+        zaten aktifse hiçbir şey değişmez ve 200 döner.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Güncel model.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminModel" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+
+  /v1/admin/models/{model_id}/deactivate:
+    parameters:
+      - { $ref: "#/components/parameters/ModelId" }
+    post:
+      operationId: adminDeactivateModel
+      summary: Modeli pasifleştirir (admin)
+      description: >
+        Model silinmez, inactive olur ve deactivated_at dolar. test durumundaki model
+        de pasifleştirilebilir. Pasifleştirme yalnızca yeni seçimleri etkiler; o an
+        akan cevaplar kesilmez.
+
+        Model bir yönlendirme kuralında birinci tercih ya da yedek ise 409
+        model_in_use döner ve cevapta o kuralların görev türleri listelenir. Admin
+        önce kurallarda yerine başka bir model seçer.
+
+        Bu kontrol ile kural yazma aynı anda olursa ikisi çakışmasın diye satırlar
+        kilitlenir:
+        - Bu uç modelin satırını SELECT ... FOR UPDATE ile kilitler, sonra kurallara
+          bakar.
+        - Kural yazan uç, kurala yazdığı modellerin satırlarını id sırasıyla
+          SELECT ... FOR SHARE ile kilitler ve aktif olduklarına bakar. Sıra sabit
+          olduğu için iki kural yazımı birbirini beklemeye düşmez (deadlock). Kural
+          satırını yazarken veritabanının kendiliğinden aldığı kilit bu işi görmez,
+          açık kilit şarttır.
+        - Transaction'lar varsayılan seviyede (READ COMMITTED) çalışır.
+
+        Böylece pasif bir model kurala giremez. Model zaten pasifse 200 döner.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Güncel model.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminModel" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Model bir kuralda kullanılıyor (model_in_use).
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ModelInUseProblem" } } }
 
   /internal/completions/estimate:
     post:
@@ -208,7 +410,107 @@ components:
     userBearer: { $ref: "common.yaml#/components/securitySchemes/userBearer" }
     serviceBearer: { $ref: "common.yaml#/components/securitySchemes/serviceBearer" }
 
+  parameters:
+    ModelId:
+      name: model_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
   schemas:
+    AdminModel:
+      type: object
+      description: Admin'in gördüğü model. Kullanıcının listesindeki ModelSummary'den fazlasını taşır.
+      required: [id, code, display_name, provider, gateway, gateway_model_name, kind, capabilities, context_window, status, current_price, used_in_rules, created_at, updated_at, activated_at, deactivated_at]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        display_name: { type: string }
+        provider: { type: string, enum: [anthropic, openai, google, deepseek, fal] }
+        gateway: { type: string, enum: [litellm, fal] }
+        gateway_model_name: { type: string }
+        kind: { type: string, enum: [text, image, video] }
+        capabilities: { type: array, items: { type: string } }
+        context_window: { type: [integer, "null"], minimum: 1 }
+        status: { type: string, enum: [test, active, inactive] }
+        current_price: { $ref: "#/components/schemas/Price" }
+        used_in_rules:
+          type: array
+          items: { type: string }
+          description: Modelin birinci tercih ya da yedek olduğu kuralların görev türleri.
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        activated_at: { type: [string, "null"], format: date-time }
+        deactivated_at: { type: [string, "null"], format: date-time }
+
+    PriceAmounts:
+      type: object
+      description: >
+        Fiyat tutarları, USD mikro-cent (1 milyon token için 3 $ = 300000000). Ya token
+        fiyatları ya birim fiyatı doludur, öbür grup null'dır. Önbellek fiyatları
+        yalnızca token fiyatıyla birlikte olabilir; sağlayıcı vermiyorsa null.
+      required: [input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, unit, unit_price]
+      properties:
+        input_per_mtok: { type: [integer, "null"], minimum: 0 }
+        output_per_mtok: { type: [integer, "null"], minimum: 0 }
+        cache_read_per_mtok: { type: [integer, "null"], minimum: 0 }
+        cache_write_per_mtok: { type: [integer, "null"], minimum: 0 }
+        unit: { type: [string, "null"], enum: [image, video_second, null] }
+        unit_price: { type: [integer, "null"], minimum: 0 }
+      oneOf:
+        - description: Token fiyatı (metin modeli)
+          properties:
+            input_per_mtok: { type: integer }
+            output_per_mtok: { type: integer }
+            unit: { type: "null" }
+            unit_price: { type: "null" }
+        - description: Birim fiyatı (görsel, video)
+          properties:
+            input_per_mtok: { type: "null" }
+            output_per_mtok: { type: "null" }
+            cache_read_per_mtok: { type: "null" }
+            cache_write_per_mtok: { type: "null" }
+            unit: { type: string }
+            unit_price: { type: integer }
+
+    Price:
+      allOf:
+        - $ref: "#/components/schemas/PriceAmounts"
+        - type: object
+          required: [id, model_id, valid_from, state, created_by, created_at]
+          properties:
+            id: { type: string, format: uuid }
+            model_id: { type: string, format: uuid }
+            valid_from: { type: string, format: date-time }
+            state:
+              type: string
+              enum: [past, current, scheduled]
+              description: >
+                Saklanmaz, istek anında hesaplanır. scheduled: valid_from > şimdi.
+                current: valid_from <= şimdi olanların valid_from'u en büyüğü.
+                past: geri kalanlar. Yalnızca scheduled fiyat silinebilir.
+            created_by: { type: string, format: uuid }
+            created_at: { type: string, format: date-time }
+
+    RoutingRule:
+      type: object
+      required: [task_type, primary_model_id, fallback_model_id, updated_by, updated_at]
+      properties:
+        task_type: { type: string }
+        primary_model_id: { type: string, format: uuid }
+        fallback_model_id: { type: [string, "null"], format: uuid }
+        updated_by: { type: string, format: uuid }
+        updated_at: { type: string, format: date-time }
+
+    ModelInUseProblem:
+      description: model_in_use hatası. Problem'e ek olarak modeli kullanan kuralları taşır.
+      allOf:
+        - $ref: "common.yaml#/components/schemas/Problem"
+        - type: object
+          required: [used_in_rules]
+          properties:
+            used_in_rules: { type: array, items: { type: string }, description: Görev türleri. }
+
     ModelSummary:
       type: object
       required: [id, code, display_name, provider, kind, capabilities, context_window]
