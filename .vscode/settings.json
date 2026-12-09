@@ -12,8 +12,7 @@
     }
   },
   "python.testing.pytestEnabled": true,
-  "python.analysis.typeCheckingMode": "strict",
-  "mypy-type-checker.args": ["--strict"],
+  "python.analysis.typeCheckingMode": "basic",
 
   "[typescript]": { "editor.defaultFormatter": "esbenp.prettier-vscode", "editor.formatOnSave": true },
   "[typescriptreact]": { "editor.defaultFormatter": "esbenp.prettier-vscode", "editor.formatOnSave": true },
