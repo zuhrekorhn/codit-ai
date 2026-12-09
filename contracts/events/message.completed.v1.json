@@ -16,10 +16,11 @@
         "input_per_mtok", "output_per_mtok", "cost", "latency_ms",
         "selection_mode", "requested_model_id", "task_type", "classifier_version",
         "fallback_from_model_id", "finish_reason", "cached_input_tokens", "cache_write_tokens",
-        "cache_read_per_mtok", "cache_write_per_mtok"
+        "cache_read_per_mtok", "cache_write_per_mtok", "usage_estimated"
       ],
       "properties": {
         "message_id": { "type": "string", "format": "uuid", "description": "Cevap (assistant) mesajı." },
+        "usage_estimated": { "type": "boolean", "description": "Token sayıları sağlayıcıdan gelmedi (durdurma, kopan bağlantı, çökme); model servisi kendisi saydı ya da bilinmediği için boş/0. Tahmin kullanıcının aleyhine olmaz: emin olunmayan yerde az sayılır." },
         "conversation_id": { "type": "string", "format": "uuid" },
         "workspace_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null." },
         "user_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null." },

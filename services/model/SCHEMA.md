@@ -134,6 +134,7 @@ Kurallar:
 - Ya token fiyatları (`input_per_mtok` ve `output_per_mtok`) ya da birim fiyatı (`unit` ve `unit_price`) dolu olmalıdır, ikisi birden değil (CHECK).
 - Önbellek fiyatları yalnızca token fiyatlarıyla birlikte dolu olabilir (CHECK).
 - Maliyet hesabı: önbellekten okunan ve önbelleğe yazılan token'lar kendi fiyatıyla, giriş token'larının kalanı `input_per_mtok` ile hesaplanır. Önbellek fiyatı boşsa o token'lar `input_per_mtok` ile hesaplanır.
+- Sağlayıcı token sayılarını göndermezse (kullanıcı durdurdu, bağlantı koptu) bu servis sayıları kendisi çıkarır: giriş, modele giden metinden; çıkış, o ana kadar akan metinden. Sayım kullanıcının aleyhine olmaz: emin olunmayan yerde az sayılır. Maliyet bu sayılarla hesaplanır ve `usage_estimated = true` olarak `chat`'e döner (karar 2026-12-09).
 - Fiyatlar 0 ya da pozitiftir (CHECK).
 - `(model_id, valid_from)` benzersizdir (UNIQUE). Aynı anda başlayan iki fiyat olamaz.
 - Satırlar değiştirilmez ve silinmez.

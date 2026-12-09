@@ -49,6 +49,7 @@ erDiagram
         text classifier_version "NULL: medya"
         uuid fallback_from_model_id "NULL: yedeğe geçilmedi"
         text finish_reason "NULL: hata ya da medya"
+        boolean usage_estimated
         timestamptz occurred_at
         timestamptz recorded_at
     }
@@ -111,6 +112,7 @@ Her `message.completed`, `message.failed`, `media.completed` ve `media.failed` o
 | `classifier_version` | text | evet | Görev türünü tahmin eden yöntemin sürümü (`none`, `rules-v0`, `llm-v1`…). |
 | `fallback_from_model_id` | uuid | evet | Yedeğe geçildiyse hata veren ilk model. FK değildir. |
 | `finish_reason` | text | evet | Cevap neden bitti: `stop`, `length`, `cancelled`, `content_filter`. Yalnızca başarılı metin kaydında. |
+| `usage_estimated` | boolean | hayır | Token sayıları sağlayıcıdan gelmedi, tahmindir (durdurma, kopan bağlantı, çökme). Varsayılan `false`. Ay sonu sağlayıcı faturasıyla karşılaştırmada bu kayıtlar ayrı gösterilir. |
 | `occurred_at` | timestamptz | hayır | İsteğin bittiği zaman (olaydaki zaman). Özetin günü buna göre belirlenir. |
 | `recorded_at` | timestamptz | hayır | Satırın bu tabloya yazıldığı zaman. |
 

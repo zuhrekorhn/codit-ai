@@ -189,7 +189,7 @@ Index'ler, ekranın sık sorduğu sorular için açılır:
 
 1. `chat` içinde dakikada bir çalışır (outbox gönderici gibi ayrı bir süreç).
 2. Süre sınırı + 2 dakika (bugün 7 dakika) önce oluşturulmuş ve hâlâ `pending` ya da `streaming` olan `assistant` mesajlarını bulur.
-3. Her biri için tek bir transaction içinde: mesaj `failed` olur, `error_code = interrupted`, `completed_at` dolar; `message.failed` olayı `tbl_outbox`'a yazılır. Token sayıları bilinmediği için boş, `cost` 0'dır; kayıt tahmini olarak işaretlenir (bayrak: #55, durdurma ve kopmada token sayımı). Sağlayıcıya ödenen gerçek tutar LiteLLM kayıtlarında görülür.
+3. Her biri için tek bir transaction içinde: mesaj `failed` olur, `error_code = interrupted`, `completed_at` dolar; `message.failed` olayı `tbl_outbox`'a yazılır. Token sayıları bilinmediği için boş, `cost` 0'dır; `usage_estimated = true`. Sağlayıcıya ödenen gerçek tutar LiteLLM kayıtlarında görülür.
 4. Durum değişikliği koşulludur: yalnızca durum hâlâ `pending` ya da `streaming` ise yapılır. Aynı anda cevap gerçekten biterse ya da bekçinin iki kopyası çalışırsa, ilk davranan kazanır, diğeri hiçbir şey yapmaz. Böylece aynı mesaj için iki olay çıkmaz.
 
 Sonuç: `billing` rezervi iptal eder (kredi kesilmez), `usage` başarısız kaydı yazar, arayüz "Cevap yarıda kaldı" ve "Yeniden dene" gösterir. 2 dakikalık pay, rezervin süresinden (süre sınırı + 10 dakika) kısa olduğu için rezerv kendi kendine dolmadan iptal edilir.
