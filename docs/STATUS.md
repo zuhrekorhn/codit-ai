@@ -1,7 +1,7 @@
 # STATUS
 
 Güncelleme: 2026-12-09
-Faz: 1 (Sözleşmeler ve kararlar) · Sprint 1 (7–13 Aralık)
+Faz: 1 (Sözleşmeler ve kararlar) · Sprint 1 işleri bitti, Sprint 2'nin (14–20 Aralık) işleri öne alındı
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ## Son yapılanlar
@@ -69,11 +69,15 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - model servisinin sözleşmesinin ilk parçasını yazdık (#13, `contracts/openapi/model.yaml`). Burada kullanıcının model seçtiği liste ve chat'in kullandığı üç iç uç var: tahmin, cevap üretme ve durdurma. chat önce "hangi model, en fazla ne kadar tutar?" diye soruyor, bu tutarla kredi ayırıyor, sonra cevabı istiyor. Cevabın son olayında gerçek maliyet geliyor.
   - Sohbet başlığı için yapay zekâ kullanmıyoruz. Başlık, ilk mesajın ilk 50 karakteri oluyor ve kullanıcı istediği zaman değiştirebiliyor. Model listesinde de şimdilik fiyat göstermiyoruz, çünkü kredi birimi henüz belli değil.
   - İnceleme birkaç önemli boşluk buldu. Hata olayında token alanları boş olabilmeliydi, durdurma isteği cevap başlamadan gelirse kaçırılabiliyordu, tahmin de önbellek fiyatını hesaba katmıyordu. Bunları düzelttik. Sohbet modelin kaldıramayacağı kadar uzarsa artık açık bir hata dönüyor; eski mesajları kırpma işi Faz 3'te.
+- model sözleşmesinin ikinci parçası olan admin uçlarını yazdık ve #13'ü bitirdik. Admin buradan model ekliyor, değiştiriyor, aktif ve pasif yapıyor, fiyat giriyor ve yönlendirme kurallarını yazıyor.
+  - Kararlar: yeni fiyat geçmişten başlayamıyor, en erken bir dakika sonra başlıyor. Henüz başlamamış bir fiyat yanlış girildiyse silinebiliyor, başlamış fiyat hiçbir zaman silinmiyor. Modeli aktif yapmak için eval şart değil, eval uçları Faz 4'te. `default` ve `trial` kuralları silinemiyor, yalnızca değiştirilebiliyor; bu iki kurala yalnızca metin modeli yazılabiliyor.
+  - İnceleme on beş bulgu çıkardı, hepsi düzeltildi. En önemlileri: metin modeli yanlış geçide yazılabiliyordu, iki admin aynı anda kural yazınca veritabanı kilitlenebiliyordu, sohbet yedek modele sığmıyorsa boşa bir yedek denemesi yapılıyordu, ileri tarihli bir zam akan cevabın rezervini aşabiliyordu.
+- 1.1'in örnek satırlarla gözden geçirmesine başladık. İlk iki maddeyi konuştuk: hatalı mesajın `usage`'a yazılması ve okuyan servisin tanımadığı alanı atlaması. 3. madde (üye ve misafir ayrımı) yarıda kaldı, 4. maddeye geçmedik.
 
 ## Sıradaki adım
-- Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2'yi öne aldık: #11 ve #12 kapandı, #13'ün ilk parçası yazıldı. Sırada #13'ün ikinci parçası var, yani admin uçları: model ekleme, fiyat girme ve yönlendirme kuralları.
+- Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2'yi öne aldık: #11, #12 ve #13 bitti, yani ilk mesajın üç API'si (account, chat, model) hazır.
+- 1.1 gözden geçirmesine 3. maddeden devam (Zühre isteyince).
 - Sprint 2 (14–20 Ara): #11–#13 (account, chat, model OpenAPI), #19 soru listelerinin gönderilmesi; Faz 2 başlangıcı #23–#26 (uv, kök yapılandırma, CI, Dependabot). Python araçlarının kurulumu Zühre'nin kendi terminalinde yapılır.
-- 1.1 düzeltmelerinin örnek satırlarla sakin bir gözden geçirmesi (Zühre isteyince).
 - Paralel: e-ticaret sorumlusuna POS sorusu (#19). API anahtarları için yönetime tek sayfalık açıklama Ocak ortasında birlikte hazırlanır.
 - Sahipsiz konular 4–8 ilgili fazlara dağıtıldı: e-posta → Faz 9, dosya yükleme → Faz 8, denetim logu → #18, içerik denetimi → Faz 10, veri indirme → Faz 3 başı.
 
@@ -143,3 +147,5 @@ Sonraki fazlarda karar verilecek:
 - Koşullu UNIQUE: benzersizlik yalnızca koşula uyan satırlara uygulanır (bir kullanıcının tek kişisel alanı olur, ekip alanı sınırsız).
 - Hash: aynı girdi hep aynı sonucu verir, sonuçtan geri gidilemez. IP'yi saklamadan "bu ziyaretçi daha önce geldi mi?" sorusu cevaplanır.
 - Mikroservis bağımsızlığı çalışma anıyla ilgilidir (ayrı konteyner, veritabanı, deploy); kodun tek repoda durması bunu bozmaz. uv workspace = servislerin ortak sürüm listesi (`uv.lock`), tek program demek değil.
+- Veritabanındaki zorunlu alan, formdaki yıldızlı alan gibidir: boşsa satır yazılmaz. Model alanı yalnızca başarılı mesajda zorunludur, çünkü model seçilmeden de hata olabilir.
+- Olayı gönderen servis sıkı olur, yalnızca tarif edilen alanları gönderir. Okuyan servis hoşgörülü olur, tanımadığı alanı atlar. Böylece yeni bir alan eklemek sistemi durdurmaz.
