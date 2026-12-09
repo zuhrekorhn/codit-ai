@@ -64,7 +64,8 @@ jobs:
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_VERSION: "8.30.0" # pre-commit'teki sürümle aynı olsun
+          # Elle güncellenir: Dependabot bu satırı göremez. pre-commit'teki gitleaks sürümü (rev) değişince bunu da aynı yap.
+          GITLEAKS_VERSION: "8.30.0"
           GITLEAKS_ENABLE_COMMENTS: "false" # PR'a yorum yazma izni yok; bulgu yine işi düşürür
 
       # Çıkış kodu 5 "hiç test bulunamadı" demektir; testler yazılana kadar hata sayılmaz.
