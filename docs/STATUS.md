@@ -39,8 +39,10 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 - #4 (1.3) bitti: router ve cevap verisi `message.completed` / `message.failed` olaylarına ve `usage` ham kaydına eklendi (`selection_mode`, `requested_model_id`, `task_type`, `classifier_version`, `fallback_from_model_id`; başarılıda `finish_reason`, önbellek token'ları). Değerleri `model` üretir. Kural: bir alan, değerini üreten bir şey olduğunda eklenir; güven puanı ve zorluk Faz 7'de.
 
+- #5 (1.4) bitti, karar: kullanıcı cevabı durdurursa üretilen kısım ücretlendirilir (`message.completed` + `finish_reason = cancelled`); bizim taraftaki hatada kullanıcıdan kredi alınmaz, sağlayıcının kestiği ücret platform kaybı olarak `usage`'da görünür. `message.failed` artık hataya kadar harcanan token'ları ve fiyat kopyasını taşıyor.
+
 ## Sıradaki adım
-- Sprint 1: #5–#8 (1.4–1.7).
+- Sprint 1: #6–#8 (1.5–1.7).
 - 1.1 düzeltmelerinin örnek satırlarla sakin bir gözden geçirmesi (Zühre isteyince).
 - Paralel: API anahtarlarının alınması (Faz 2'deki LiteLLM işinden önce) ve e-ticaret sorumlusuna POS sorusu (#19).
 - Sahipsiz konular 4–8 ilgili fazlara dağıtıldı: e-posta → Faz 9, dosya yükleme → Faz 8, denetim logu → #18, içerik denetimi → Faz 10, veri indirme → Faz 3 başı.

@@ -116,6 +116,7 @@ Kurallar:
 - `workspace_id` ya da `trial_session_id` sütunlarından en az biri dolu olmalıdır (CHECK).
 - `status = completed` ise `model_id` doludur (CHECK).
 - `selection_mode`, `finish_reason` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
+- `status = failed` ve `cost > 0` olan kayıtlar platformun kaybıdır: sağlayıcı ücret kesmiş, kullanıcıdan alınmamıştır. Admin raporunda ayrı gösterilir.
 - Router alanları (`selection_mode` … `finish_reason`) Faz 7'de router'ı ayarlamak için toplanır: "bu görev türünde hangi model seçildi, yedeğe ne sıklıkla geçildi, kullanıcı hangi modeli elle seçiyor?" Değerleri `model` servisi üretir, `chat` olayla iletir.
 - Ya token alanları (`input_tokens`, `output_tokens`, `input_per_mtok`, `output_per_mtok`) ya da birim alanları (`unit`, `unit_count`, `unit_price`) dolu olur (CHECK). Model şemasındaki fiyat kuralıyla aynıdır. İstisna: `status = failed` ise ikisi de boş olabilir (sağlayıcıya hiç ulaşılmadan oluşan hata). Bir grup doluysa grubun bütün alanları doludur.
 - Sayılar ve tutarlar 0 ya da pozitiftir (CHECK).

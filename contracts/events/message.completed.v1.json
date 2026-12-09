@@ -36,7 +36,7 @@
         "task_type": { "type": ["string", "null"], "description": "Mesajın görev türü, ör. coding. Tahmin edilmediyse null." },
         "classifier_version": { "type": "string", "description": "Görev türünü tahmin eden yöntemin sürümü: none, rules-v0, llm-v1…" },
         "fallback_from_model_id": { "type": ["string", "null"], "format": "uuid", "description": "Yedeğe geçildiyse hata veren ilk model; geçilmediyse null." },
-        "finish_reason": { "enum": ["stop", "length", "cancelled", "content_filter"], "description": "Cevap neden bitti. cancelled: kullanıcı durdurdu." },
+        "finish_reason": { "enum": ["stop", "length", "cancelled", "content_filter"], "description": "Cevap neden bitti. cancelled: kullanıcı durdurdu; o ana kadar üretilen kısım ücretlendirilir." },
         "cached_input_tokens": { "type": "integer", "minimum": 0, "description": "input_tokens'ın önbellekten okunan kısmı." },
         "cache_write_tokens": { "type": "integer", "minimum": 0, "description": "input_tokens'ın önbelleğe yazılan kısmı." }
       },

@@ -240,7 +240,9 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 
 ### İptal (`message.failed` ya da `media.failed` olayı)
 
-Rezerv `cancelled` olur, `closed_at` dolar. Kredi düşülmez.
+Rezerv `cancelled` olur, `closed_at` dolar. Kredi düşülmez. Sağlayıcı bize ücret kesmiş olsa bile kullanıcıdan alınmaz; bu maliyet `usage`'da platformun kaybı olarak görünür.
+
+Kullanıcının cevabı durdurması iptal değildir: `message.completed` (`finish_reason = cancelled`) olarak gelir ve o ana kadar üretilen kısım kadar kesinleştirilir (karar 2026-12-09).
 
 ### Gece işi
 

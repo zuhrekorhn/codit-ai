@@ -106,6 +106,8 @@ Kurallar:
 - `role` yalnızca `user` ya da `assistant` olabilir (CHECK).
 - `status` yalnızca yukarıdaki beş değerden biri olabilir (CHECK).
 - Token sayıları 0 ya da pozitiftir (CHECK).
+- Kullanıcı cevabı durdurursa mesaj `cancelled` olur, o ana kadar gelen kısım saklanır ve gösterilir. Durdurma hata değildir: `message.completed` olayı `finish_reason = cancelled` ile yayınlanır, üretilen kısım ücretlendirilir (karar 2026-12-09).
+- Bizim taraftaki hata (sağlayıcı hatası, zaman aşımı, kopan bağlantı) mesajı `failed` yapar ve `message.failed` yayınlanır. Kullanıcıdan kredi alınmaz.
 
 Bilinçli olarak tutulmayanlar:
 
