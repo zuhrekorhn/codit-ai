@@ -40,11 +40,19 @@ erDiagram
         uuid media_job_id
         timestamptz created_at
         timestamptz completed_at
+        timestamptz cancel_requested_at "NULL: durdurma istenmedi"
     }
     tbl_message_contents {
         uuid message_id PK, FK
         bytea body_encrypted
         text key_id
+    }
+    tbl_idempotency_keys {
+        uuid key PK
+        uuid scope_id PK "workspace_id ya da trial_session_id"
+        text request_hash
+        uuid message_id
+        timestamptz created_at
     }
     tbl_outbox {
         uuid id PK "event_id"
@@ -61,7 +69,7 @@ erDiagram
     }
 ```
 
-`tbl_outbox` ve `tbl_processed_events` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler.
+`tbl_idempotency_keys`, `tbl_outbox` ve `tbl_processed_events` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler.
 
 ## Tablolar
 
@@ -73,7 +81,7 @@ erDiagram
 | `workspace_id` | uuid | evet | Sohbetin sahibi olan çalışma alanı. `account` servisinin verisi olduğu için FK değildir. Anonim sohbette boştur. |
 | `trial_session_id` | uuid | evet | Üye olmayan ziyaretçinin geçici oturum kimliği. Üye sohbetinde boştur. |
 | `created_by` | uuid | evet | Sohbeti başlatan kullanıcı. Anonim sohbette boştur. |
-| `title_encrypted` | bytea | evet | Sohbet başlığı, şifreli. İlk cevaptan sonra üretilene kadar boştur. |
+| `title_encrypted` | bytea | evet | Sohbet başlığı, şifreli. İlk cevaptan sonra üretilene kadar boştur. Otomatik başlık yalnızca bu sütun hâlâ boşsa yazılır; kullanıcının verdiği ad ezilmez. |
 | `title_key_id` | text | evet | Başlığın hangi anahtarla şifrelendiği. Başlık varsa doludur. |
 | `selection_mode` | text | hayır | Kullanıcının tercihi: `auto` (router seçer) ya da `manual` (kullanıcı seçti). Varsayılan `auto`. |
 | `selected_model_id` | uuid | evet | `manual` ise kullanıcının seçtiği model. `auto` ise boş. `model` servisinin verisi, FK değildir. |
@@ -106,10 +114,13 @@ Kurallar:
 | `media_job_id` | uuid | evet | Cevap bir görsel ya da video ise `media-jobs` servisindeki işin kimliği. Dosyalar bu kimlikle `media-jobs`'tan istenir. FK değildir. Metin cevabında boştur. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `completed_at` | timestamptz | evet | Cevabın bittiği ya da hata verdiği zaman. Süre ölçümü için. |
+| `cancel_requested_at` | timestamptz | evet | Kullanıcı "Durdur" dediğinde (ya da sohbeti sildiğinde) dolar. Cevabı üreten süreç bunu görüp durur (öneri: her saniye bakar). Yalnızca akan `assistant` mesajında anlamlıdır. |
 
 Kurallar:
 
 - `(conversation_id, seq, variant)` benzersizdir (UNIQUE). Aynı sırada birden çok sürüm olabilir, ama aynı sürüm iki kez olamaz.
+- Bir sohbette aynı anda tek cevap akar: `tbl_messages (conversation_id)` üzerinde, yalnızca `role = 'assistant'` ve `status IN ('pending', 'streaming')` olan satırlara uygulanan koşullu UNIQUE kural. İkinci akış açılmak istenirse kural çakışır ve istek `409 answer_in_progress` alır.
+- Bir cevabın son durumunu (`completed`, `cancelled`, `failed`) yalnızca onu üreten süreç yazar; durdurma ucu yalnızca `cancel_requested_at`'i doldurur. Tek istisna bekçi görevdir; o da durumu koşullu değiştirir (bkz. [Yarıda kalan cevap](#yarıda-kalan-cevap)). Üretici çökmüşse durdurulmak istenen cevap da bekçi görevle `failed` (`interrupted`) olur.
 - `role = user` ise `variant = 1`'dir (CHECK). Yeniden üretme yalnızca cevaplar içindir.
 - Bir sıradaki güncel cevap, en büyük `variant`'tır. Ayrıca "güncel mi" sütunu tutulmaz (hesaplanabilen veri saklanmaz). Modele gönderilen sohbet geçmişi her sıranın güncel sürümünden oluşur.
 - Her sürüm ayrı bir mesajdır: kendi `id`'si, rezervi ve `message.completed` olayı vardır. Yeniden üretilen her cevap ayrıca ücretlendirilir.
@@ -118,8 +129,15 @@ Kurallar:
 - `status` yalnızca yukarıdaki beş değerden biri olabilir (CHECK).
 - Token sayıları 0 ya da pozitiftir (CHECK).
 - Kullanıcı cevabı durdurursa mesaj `cancelled` olur, o ana kadar gelen kısım saklanır ve gösterilir. Durdurma hata değildir: `message.completed` olayı `finish_reason = cancelled` ile yayınlanır, üretilen kısım ücretlendirilir (karar 2026-12-09).
-- Bizim taraftaki hata (sağlayıcı hatası, zaman aşımı, kopan bağlantı) mesajı `failed` yapar ve `message.failed` yayınlanır. Kullanıcıdan kredi alınmaz.
+- Bizim taraftaki hata (sağlayıcı hatası, zaman aşımı, `chat` ile `model` arasındaki bağlantının kopması) mesajı `failed` yapar ve `message.failed` yayınlanır. Kullanıcıdan kredi alınmaz.
 - Cevaptan önce sıra: `model`'den tahmini maliyet ve seçim alınır → bu tutarla `billing`'den rezerv istenir → cevap `model`'den istenir. `chat` tutarı olduğu gibi iletir; kredi birimini ve model fiyatlarını bilmez (karar 2026-12-09).
+- Ayrıntılı sıra (yarışları önlemek için, #12):
+  1. `Idempotency-Key` bakılır; anahtar biliniyorsa yeni iş yapılmaz (bkz. `tbl_idempotency_keys`).
+  2. Cevabın `message_id`'si üretilir. `model`'den tahmin ve seçim, `billing`'den bu kimlikle rezerv alınır. Buradaki hatalar (402, 422, 503) hiçbir satır bırakmaz.
+  3. Tek transaction: sohbet satırı kilitlenir (`FOR UPDATE`, `seq` iki kez verilmesin diye), anahtar, kullanıcı mesajı ve `pending` cevap yazılır.
+  4. Transaction çakışırsa (aynı anahtar ya da sohbette akan başka cevap) kaybeden istek rezervini iptal eder ve `409` alır (`request_in_progress` ya da `answer_in_progress`). Aynı anahtarda kaybeden, kazananın anahtar satırını okur: `message_id` oradan gelir; `request_hash` farklıysa cevap `422 idempotency_key_reused` olur.
+  5. Akış başlar.
+- Yedek model: `model` yedek modele yalnızca ilk metin parçası gönderilmeden önce geçer. Metin akmaya başladıktan sonraki hata mesajı `failed` yapar. `model_id` cevabı gerçekten üreten modeldir.
 - Bir cevabın süre sınırı 5 dakikadır; aşan cevap `failed` (`timeout`) olur. `chat` rezerv isterken bu süre sınırını `billing`'e bildirir.
 - İçerik ne zaman yazılır: kullanıcı mesajının içeriği modele gitmeden önce yazılır. Cevabın içeriği akış sırasında bellekte toplanır ve cevap bittiğinde (`completed` ya da `cancelled`) durumla aynı transaction içinde bir kez yazılır. `chat` akış sırasında çökerse yarım metin kaybolur; kullanıcıdan kredi alınmadığı için kaybı yoktur, "Yeniden dene" ile yeni bir cevap üretir (karar 2026-12-09).
 - Yarıda kalan cevaplar bir bekçi görevle kapatılır, bkz. [Akışlar](#yarıda-kalan-cevap).
@@ -138,6 +156,24 @@ Bilinçli olarak tutulmayanlar:
 | `key_id` | text | hayır | Hangi anahtarla şifrelendiği. Anahtar değiştirilse de (rotasyon) eski mesajlar çözülebilsin diye. |
 
 İçerik ayrı tabloda durur. Böylece mesaj listesi, durum ve token gibi sorgular şifreli büyük veriye dokunmaz. İçerik okuma yetkisi de ayrı tutulabilir.
+
+### `tbl_idempotency_keys` — tekrarlanan istekler
+
+Mesaj gönderme, sohbet açma ve yeniden üretme uçları `Idempotency-Key` başlığını zorunlu ister (bkz. `contracts/openapi/README.md`, 3. bölüm). Aynı anahtarla gelen ikinci istek ikinci bir cevap üretmez.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `key` | uuid | hayır | İstemcinin gönderdiği anahtar. |
+| `scope_id` | uuid | hayır | Anahtarın sahibi: üyede `workspace_id`, misafirde `trial_session_id`. |
+| `request_hash` | text | hayır | İsteğin hash'i: yöntem + adres şablonu + adresteki kimlikler + gövde. Gövdesi olmayan yeniden üretme de böylece ayırt edilir. Aynı anahtar farklı istekle gelirse `422 idempotency_key_reused`. |
+| `message_id` | uuid | hayır | Bu istekle oluşturulan cevabın (`assistant`) kimliği. Akan cevap saklanamadığı için saklanan "cevap" budur. |
+| `created_at` | timestamptz | hayır | Kayıt zamanı. 24 saat sonra silinir. |
+
+Kurallar:
+
+- Birincil anahtar `(scope_id, key)`. Farklı çalışma alanlarının anahtarları çakışmaz.
+- Satır, kullanıcı mesajı ve cevabın `pending` satırıyla aynı transaction içinde yazılır (bkz. `tbl_messages` → ayrıntılı sıra).
+- Aynı anahtar tekrar gelirse `message_id`'deki mesajın durumuna bakılır: `pending` ya da `streaming` ise `409 request_in_progress` (gövdede `message_id`), bitmişse mesajın son hali JSON olarak döner.
 
 ### `tbl_outbox` — giden olaylar
 
@@ -220,6 +256,11 @@ Sonuç: `billing` rezervi iptal eder (kredi kesilmez), `usage` başarısız kayd
 - Başka servislerin kimlikleri (`workspace_id`, `created_by`, `model_id`, `reservation_id`, `media_job_id`) sütun olarak tutulur ama FK değildir. Her servisin veritabanı ayrıdır.
 - Silme önce yumuşak silmedir (`deleted_at`), sonra kalıcı silme gelir.
 - Çökmede yarım kalan cevabın metni saklanmaz; mesaj bekçi görevle `failed` (`interrupted`) olur, maliyet 0 ve tahmini olarak kaydedilir (karar 2026-12-09).
+- Boş sohbet açılmaz: sohbet ilk mesajla birlikte oluşur (karar 2026-12-09, #12).
+- Akış sırasında kullanıcının bağlantısı koparsa cevap arkada üretilmeye devam eder, bitince kaydedilir ve tam olarak ücretlendirilir. Arayüz mesajı kimliğiyle tekrar okur. Yalnızca kullanıcının "Durdur" demesi ya da sohbeti silmesi cevabı durdurur (karar 2026-12-09, #12).
+- Bir sohbette aynı anda tek cevap akar; akan cevap varken yeni mesaj `409 answer_in_progress` alır (öneri).
+- Yalnızca sohbetin son sırasındaki cevap yeniden üretilebilir (öneri).
+- Misafirin uçları ayrı bir yoldadır (`/v1/trial/...`); misafir yalnızca mesaj gönderebilir ve kendi sohbetini okuyabilir (karar 2026-12-09, #12).
 
 ## Açık sorular
 
@@ -227,3 +268,4 @@ Sonuç: `billing` rezervi iptal eder (kredi kesilmez), `usage` başarısız kayd
 - Hiç üye olmamış ziyaretçinin anonim sohbeti kaç gün tutulacak? (Öneri: 7 gün.)
 - Şifreleme anahtarları nerede tutulacak ve nasıl değiştirilecek (anahtar yönetimi)? Faz 2'de karar verilecek.
 - `tbl_processed_events` ve gönderilmiş `tbl_outbox` kayıtları ne kadar süre saklanacak?
+- Otomatik başlık üretiminin maliyetini kim öder (kullanıcının kredisi mi, platform mu) ve hangi model üretir? (Öneri: platform öder, ucuz bir model; #13 ile birlikte.)

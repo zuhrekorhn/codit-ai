@@ -124,11 +124,13 @@ Bir şey oluşturan ya da para harcatan `POST` uçları (mesaj gönderme, yenide
 | Durum | Sunucunun cevabı |
 | --- | --- |
 | Anahtar ilk kez geliyor | İstek işlenir, cevap anahtarla birlikte saklanır. |
-| Aynı anahtar, aynı istek gövdesi, ilk istek bitmiş | İş tekrar yapılmaz, saklanan cevap aynen döner. |
-| Aynı anahtar, aynı gövde, ilk istek hâlâ sürüyor | `409` + `code: request_in_progress`. |
-| Aynı anahtar, farklı gövde | `422` + `code: idempotency_key_reused`. |
+| Aynı anahtar, aynı istek, ilk istek bitmiş | İş tekrar yapılmaz, saklanan cevap aynen döner. |
+| Aynı anahtar, aynı istek, ilk istek hâlâ sürüyor | `409` + `code: request_in_progress`. |
+| Aynı anahtar, farklı istek | `422` + `code: idempotency_key_reused`. |
 
-Anahtarlar servisin kendi veritabanında, iş verisiyle aynı transaction içinde saklanır (`tbl_idempotency_keys`: anahtar, çalışma alanı, istek gövdesinin hash'i, cevap, zaman). 24 saat sonra silinir. Tablo, bu başlığı kullanan servislerin şemasına OpenAPI taslağı yazılırken eklenir.
+"Aynı istek": yöntem, adres şablonu, adresteki kimlikler ve gövde aynı. Gövdesi olmayan istekler (ör. yeniden üretme) adresteki kimlikle ayırt edilir.
+
+Anahtarlar servisin kendi veritabanında, iş verisiyle aynı transaction içinde saklanır (`tbl_idempotency_keys`: anahtar, anahtarın sahibi (`scope_id`: çalışma alanı ya da misafir oturumu), isteğin hash'i, cevap, zaman). 24 saat sonra silinir. Tablo, bu başlığı kullanan servisin şemasında tanımlıdır (ör. `services/chat/SCHEMA.md`).
 
 #### Akan cevaplar (SSE)
 
@@ -161,6 +163,7 @@ Listeler parça parça döner. Sayfa numarası değil **imleç (cursor)** kullan
 - `limit`: varsayılan 20, en fazla 100.
 - `cursor`: önceki cevabın `next_cursor` değeri. İlk sayfada gönderilmez.
 - `next_cursor: null` ise liste bitmiştir.
+- Değişmeyen bir alana göre sıralanan listede (ör. `created_at`) imleç kaymaz. Değişen bir alana göre sıralanan listede (ör. sohbet listesi, `updated_at`) gezinme sırasında güncellenen kayıt ikinci kez görünebilir; imleç `(alan, id)` çiftidir ve istemci tekrarları `id`'ye göre atar.
 - İmleç, istemci için anlamsız bir metindir (içinde son kaydın sıralama değeri vardır). İstemci onu çözmeye ya da kendisi üretmeye çalışmaz.
 - Toplam sayı (`total`) dönmez; gerekiyorsa ayrı bir uçla verilir.
 

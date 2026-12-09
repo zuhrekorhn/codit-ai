@@ -64,7 +64,7 @@ Kurallar: veritabanı paylaşılmaz · outbox deseni · idempotent tüketici · 
 1. Tarayıcı mesajı `chat` servisine gönderir.
 2. `chat`, `billing`'den tahmini tutar kadar kredi rezervi ister. Kredi yetmezse model çağrılmaz, kredi yükleme ekranı açılır.
 3. `model` servisindeki router modeli seçer (kural tablosu ya da kullanıcı seçimi).
-4. Cevap LiteLLM → model → chat → tarayıcı yoluyla akarak gelir. Sağlayıcı hata verirse router yedek modele geçer; hepsi başarısız olursa rezerv iptal edilir.
+4. Cevap LiteLLM → model → chat → tarayıcı yoluyla akarak gelir. Sağlayıcı ilk metin parçasından önce hata verirse router yedek modele geçer; hepsi başarısız olursa rezerv iptal edilir. Metin akmaya başladıktan sonraki hata yedeğe geçmez, mesaj hata olarak biter. Kullanıcının bağlantısı koparsa cevap arkada tamamlanır ve kaydedilir.
 5. `chat`, outbox üzerinden `message.completed` olayını yayınlar.
 6. `billing` gerçek maliyeti düşer ve farkı iade eder; `usage` kullanımı kaydeder.
 

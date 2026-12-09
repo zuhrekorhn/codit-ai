@@ -1,0 +1,406 @@
+openapi: 3.1.0
+info:
+  title: Codit AI — chat servisi
+  version: 0.1.0
+  description: >
+    Sohbetler, mesajlar ve akan cevaplar (SSE). Veri modeli: services/chat/SCHEMA.md.
+    Ortak kurallar: README.md. Misafir uçları ve anonim sohbetin sahiplenilmesi
+    bu dosyaya ikinci parçada eklenir.
+
+    Akan cevap (SSE): mesaj gönderme, sohbet açma ve yeniden üretme uçları
+    text/event-stream döner. Olay türleri: meta (cevap başladı), delta (yeni metin
+    parçası), done (bitti), error (yarıda hata). Bağlantının ara sunucularda
+    kapanmaması için sunucu 15 saniyede bir yorum satırı (": ping") gönderir.
+    Akış başlamadan önceki hatalar (kredi yok, doğrulama, yetki) SSE değil, normal
+    HTTP durum kodu ve application/problem+json olarak döner.
+
+    Bağlantı koparsa (karar 2026-12-09): cevap arkada üretilmeye devam eder ve
+    bitince kaydedilir; ücreti tam cevap üzerinden alınır. Arayüz mesajı
+    GET .../messages/{message_id} ile okur; durum pending ya da streaming iken
+    birkaç saniyede bir (öneri 2 sn) tekrar sorar. Kopan akışa kaldığı yerden
+    bağlanma ilk sürümde yoktur.
+
+    Sahiplik: mesaj uçlarında mesajın sohbeti adresteki workspace_id'ye ait ve
+    silinmemiş olmalıdır; değilse 404 (anonim sohbetler dahil). Silinmiş sohbetin
+    mesajları okunamaz, durdurulamaz, yeniden üretilemez.
+
+    Cevap üreten isteklerde sıra (yarışları önlemek için): Idempotency-Key kontrolü
+    → model'den tahmini maliyet ve seçim → billing'den rezerv → tek transaction'da
+    anahtar, kullanıcı mesajı ve pending cevap yazılır → akış. Rezervden önceki
+    hatalar (402, 422, 503) hiçbir satır bırakmaz. Transaction çakışırsa (aynı
+    anahtar ya da sohbette akan başka cevap) kaybeden istek rezervini iptal eder ve
+    409 alır. Ayrıntı: services/chat/SCHEMA.md.
+
+    Yedek model: router yedek modele yalnızca ilk delta gönderilmeden önce geçer.
+    Metin akmaya başladıktan sonraki hata error olayıyla biter. done olayı cevabı
+    üreten kesin modeli taşır.
+
+    Bu servise özel hata kodları: answer_in_progress (409, sohbette hâlâ akan bir
+    cevap var), request_in_progress (409, README §3), cannot_regenerate (409),
+    model_not_available (422), model_required (422), idempotency_key_reused (422),
+    insufficient_credit (402). Doğrulama hatalarında errors[] içindeki kodlar:
+    empty, too_long, too_many_parts, unsupported_content_type. Akış başladıktan
+    sonraki error olayı kodları: provider_error, timeout, connection_lost (chat ile
+    model arasındaki bağlantı koptu; kullanıcının bağlantısının kopması hata değildir).
+servers:
+  - url: /
+security:
+  - userBearer: []
+paths:
+  /v1/workspaces/{workspace_id}/conversations:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+    get:
+      operationId: listConversations
+      summary: Sohbet listesi (en son etkinlik üstte)
+      description: >
+        Silinmiş sohbetler listelenmez. Liste updated_at'e göre sıralandığı ve bu
+        değer değiştiği için, sayfalar gezilirken yeni mesaj alan bir sohbet ikinci
+        kez görünebilir. İmleç (updated_at, id) çiftidir; arayüz tekrarları id'ye
+        göre atar.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/Limit"
+        - $ref: "common.yaml#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Sayfa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/PageInfo"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/Conversation" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+    post:
+      operationId: startConversation
+      summary: İlk mesajla sohbet açar, cevap akar
+      description: >
+        Boş sohbet açılmaz: sohbet ilk mesajla birlikte oluşur (karar 2026-12-09).
+        İlk meta olayı yeni sohbetin kimliğini taşır. Başlık ilk cevaptan sonra
+        otomatik üretilir; kullanıcı bu arada ad verdiyse otomatik başlık yazılmaz.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { $ref: "#/components/schemas/UserContent" }
+                selection_mode: { type: string, enum: [auto, manual], default: auto }
+                selected_model_id:
+                  type: [string, "null"]
+                  format: uuid
+                  description: "selection_mode manual ise zorunlu, auto ise null; uymazsa 422 model_required."
+      responses:
+        "200": { $ref: "#/components/responses/AnswerStream" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "402": { $ref: "common.yaml#/components/responses/InsufficientCredit" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/InProgress" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/workspaces/{workspace_id}/conversations/{conversation_id}:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ConversationId"
+    get:
+      operationId: getConversation
+      summary: Tek sohbet
+      responses:
+        "200": { description: Sohbet., content: { application/json: { schema: { $ref: "#/components/schemas/Conversation" } } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+    patch:
+      operationId: updateConversation
+      summary: Başlığı ya da model seçimini değiştirir
+      description: >
+        Gönderilen alanlar değişir. Model seçimi sonraki mesajlardan itibaren
+        geçerlidir. manual seçilip model verilmezse ya da auto ile model verilirse
+        422 model_required. Denetim, isteğin uygulanmasından sonraki duruma göre
+        yapılır; auto'ya geçişte selected_model_id boşaltılır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+                selection_mode: { type: string, enum: [auto, manual] }
+                selected_model_id: { type: [string, "null"], format: uuid }
+      responses:
+        "200": { description: Güncel sohbet., content: { application/json: { schema: { $ref: "#/components/schemas/Conversation" } } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteConversation
+      summary: Sohbeti siler (yumuşak silme)
+      description: >
+        deleted_at dolar, sohbet listede görünmez; kalıcı silme temizlik görevinin
+        işidir. Akan bir cevap varsa durdurma ucuyla aynı yoldan durdurulması istenir
+        (cancelled). Tekrar çağrılırsa yine 204 döner.
+      responses:
+        "204": { description: Silindi. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+
+  /v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ConversationId"
+    get:
+      operationId: listMessages
+      summary: Sohbetin mesajları (en yeni sıra üstte)
+      description: >
+        Her sıranın güncel sürümü döner (en büyük variant). seq verilirse yalnızca o
+        sıranın bütün sürümleri döner (arayüzde "2/3" gezinmesi için).
+      parameters:
+        - $ref: "common.yaml#/components/parameters/Limit"
+        - $ref: "common.yaml#/components/parameters/Cursor"
+        - { name: seq, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Sayfa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/PageInfo"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/Message" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+    post:
+      operationId: sendMessage
+      summary: Mesaj gönderir, cevap akar
+      description: >
+        Önce Idempotency-Key bakılır (aynı isteğin tekrarı doğru cevabı alsın diye),
+        sonra sohbette hâlâ akan bir cevap varsa 409 answer_in_progress döner;
+        kullanıcı önce durdurur ya da bitmesini bekler. Modele giden geçmiş her sıranın güncel
+        sürümünden oluşur.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { $ref: "#/components/schemas/UserContent" }
+      responses:
+        "200": { $ref: "#/components/responses/AnswerStream" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "402": { $ref: "common.yaml#/components/responses/InsufficientCredit" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/InProgress" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/workspaces/{workspace_id}/messages/{message_id}:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/MessageId"
+    get:
+      operationId: getMessage
+      summary: Tek mesaj
+      description: >
+        Bağlantı koptuğunda ya da 409 request_in_progress alındığında cevabı okumak
+        için. İçerik yalnızca cevap bitince (completed ya da cancelled) doludur.
+      responses:
+        "200": { description: Mesaj., content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+
+  /v1/workspaces/{workspace_id}/messages/{message_id}/cancel:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/MessageId"
+    post:
+      operationId: cancelMessage
+      summary: Akan cevabı durdurur
+      description: >
+        Cevap başka bir süreçte üretiliyor olabilir. Bu uç cevabı kendisi değiştirmez,
+        yalnızca "durdurma istendi" işaretini koyar ve 202 ile mesajın o anki halini
+        döner. Cevabı üreten süreç işareti görür, o ana kadar üretilen kısmı ve
+        cancelled durumunu tek transaction'da yazar; kısım ücretlendirilir
+        (finish_reason cancelled). Son hal akıştaki done olayından ya da GET ile
+        alınır. Cevap zaten bitmiş, durmuş ya da hata vermişse bir şey yapılmaz ve
+        200 ile son hali döner (durdurma tekrar çağrılabilir).
+      responses:
+        "202": { description: Durdurma istendi., content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
+        "200": { description: Cevap zaten bitmişti; son hali., content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+
+  /v1/workspaces/{workspace_id}/messages/{message_id}/regenerate:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/MessageId"
+    post:
+      operationId: regenerateMessage
+      summary: Cevabı yeniden üretir, yeni cevap akar
+      description: >
+        Yalnızca sohbetin son sırasındaki cevap yeniden üretilebilir (öneri); değilse
+        409 cannot_regenerate. Aynı seq ile yeni bir variant açılır, ayrı rezerv alır
+        ve ayrıca ücretlendirilir. Sohbetin güncel model seçimi kullanılır.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/AnswerStream" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "402": { $ref: "common.yaml#/components/responses/InsufficientCredit" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/InProgress" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+components:
+  securitySchemes:
+    userBearer: { $ref: "common.yaml#/components/securitySchemes/userBearer" }
+
+  parameters:
+    ConversationId: { name: conversation_id, in: path, required: true, schema: { type: string, format: uuid } }
+    MessageId: { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+
+  responses:
+    AnswerStream:
+      description: >
+        Akan cevap. Olaylar sırayla: bir meta, sıfır ya da daha çok delta, sonra
+        tek bir done ya da error. Her olayın data alanı JSON'dur; şemaları
+        StreamMeta, StreamDelta, StreamDone, StreamError. Aynı Idempotency-Key ile
+        gelen istek ilk cevap bitmişse akış yerine mesajın son halini JSON olarak alır
+        (README §3).
+      content:
+        text/event-stream:
+          schema: { type: string }
+          example: |
+            event: meta
+            data: {"conversation_id":"…","user_message_id":"…","message_id":"…","seq":2,"variant":1,"model_id":"…"}
+
+            event: delta
+            data: {"text":"Merhaba"}
+
+            event: done
+            data: {"message_id":"…","status":"completed","finish_reason":"stop","model_id":"…"}
+        application/json:
+          schema: { $ref: "#/components/schemas/Message" }
+    InProgress:
+      description: >
+        Sohbette hâlâ akan bir cevap var (answer_in_progress), aynı Idempotency-Key
+        ile ilk istek sürüyor (request_in_progress) ya da yeniden üretilemez
+        (cannot_regenerate). Gövdede ilgili message_id döner.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: "common.yaml#/components/schemas/Problem"
+              - type: object
+                required: [message_id]
+                properties:
+                  message_id: { type: string, format: uuid, description: Akan ya da istenen cevabın kimliği. }
+
+  schemas:
+    UserContent:
+      type: array
+      description: >
+        Kullanıcının gönderdiği parça listesi. İlk sürümde yalnızca text. En fazla 20
+        parça, metinlerin toplamı en fazla 100.000 karakter; boş ya da yalnızca
+        boşluk olan metin reddedilir.
+      minItems: 1
+      maxItems: 20
+      items:
+        type: object
+        required: [type, text]
+        properties:
+          type: { const: text }
+          text: { type: string, minLength: 1 }
+    MessageContent:
+      type: array
+      description: >
+        Kayıtlı mesajın parça listesi. Kullanıcı sınırları cevaba uygulanmaz. Hiç
+        metin üretilmeden durdurulan ya da filtrelenen cevapta boş liste ([]).
+      items:
+        type: object
+        required: [type, text]
+        properties:
+          type: { const: text }
+          text: { type: string }
+    Conversation:
+      type: object
+      required: [id, title, selection_mode, selected_model_id, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: [string, "null"], description: İlk cevaptan sonra üretilene kadar null. }
+        selection_mode: { type: string, enum: [auto, manual] }
+        selected_model_id: { type: [string, "null"], format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Message:
+      type: object
+      required: [id, conversation_id, seq, variant, variant_count, role, status, finish_reason, error_code, model_id, content, created_at, completed_at]
+      properties:
+        id: { type: string, format: uuid }
+        conversation_id: { type: string, format: uuid }
+        seq: { type: integer, minimum: 1 }
+        variant: { type: integer, minimum: 1 }
+        variant_count: { type: integer, minimum: 1, description: Bu sıradaki sürüm sayısı. }
+        role: { type: string, enum: [user, assistant] }
+        status: { type: string, enum: [pending, streaming, completed, failed, cancelled] }
+        finish_reason: { type: [string, "null"], enum: [stop, length, cancelled, content_filter, null] }
+        error_code: { type: [string, "null"] }
+        model_id: { type: [string, "null"], format: uuid }
+        content:
+          description: Parça listesi. Cevap bitmemişse ya da hata vermişse null.
+          oneOf:
+            - $ref: "#/components/schemas/MessageContent"
+            - type: "null"
+        created_at: { type: string, format: date-time }
+        completed_at: { type: [string, "null"], format: date-time }
+    StreamMeta:
+      type: object
+      required: [conversation_id, user_message_id, message_id, seq, variant, model_id]
+      properties:
+        conversation_id: { type: string, format: uuid }
+        user_message_id: { type: [string, "null"], format: uuid, description: Yeniden üretmede null. }
+        message_id: { type: string, format: uuid, description: Cevabın (assistant) kimliği. }
+        seq: { type: integer }
+        variant: { type: integer }
+        model_id: { type: string, format: uuid, description: Seçilen model. Yedeğe geçilirse done'daki model_id geçerlidir. }
+    StreamDelta:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+    StreamDone:
+      type: object
+      required: [message_id, status, finish_reason, model_id]
+      properties:
+        message_id: { type: string, format: uuid }
+        model_id: { type: string, format: uuid, description: Cevabı gerçekten üreten model. }
+        status: { type: string, enum: [completed, cancelled] }
+        finish_reason: { type: string, enum: [stop, length, cancelled, content_filter] }
+    StreamError:
+      type: object
+      description: Akış başladıktan sonraki hata. Mesaj failed olur, kredi kesilmez.
+      required: [message_id, code, trace_id]
+      properties:
+        message_id: { type: string, format: uuid }
+        code: { type: string, examples: [provider_error, timeout, connection_lost] }
+        trace_id: { type: string }
