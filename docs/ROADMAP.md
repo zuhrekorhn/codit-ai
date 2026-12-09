@@ -23,14 +23,18 @@ Sprintler birer haftadır. Tarihler tahminidir; ilk iki sprintten sonra gerçek 
 
 | Sprint | Tarih | İş |
 |---|---|---|
-| 1 | 7–13 Ara | 1.1–1.6: sözleşme düzeltmeleri ve kararlar; erken bittiği için 1.8 öne alındı |
-| 2 | 14–20 Ara | 1.9–1.12: account / chat / model taslakları |
-| 3 | 21–27 Ara | 1.13–1.21: kalan taslaklar, kararlar → **Faz 1 biter** |
-| 4 | 28 Ara–3 Oca | 2.1–2.5: monorepo, CI, Dependabot, Docker hazırlığı (yılbaşı, hafif); 2.2'den sonra 1.7 (örnek olaylar ve testi, Python ortamı gerektirdiği için buraya taşındı) |
-| 5 | 4–10 Oca | 2.6–2.11: PostgreSQL, RabbitMQ, chat iskeleti, `libs/platform` başlangıcı |
-| 6 | 11–17 Oca | 2.12–2.18: LiteLLM, Keycloak, Traefik, izleme |
-| 7 | 18–24 Oca | 2.19–2.24: outbox, tüketici, HTTP istemcisi → **Faz 2 biter** |
+| 1 | 7–13 Ara | 1.1–1.6, 1.8, 1.9: sözleşme düzeltmeleri ve kararlar; 1.22: dış inceleme düzeltmeleri |
+| 2 | 14–20 Ara | 1.10–1.12: account / chat / model API taslakları; 1.18 soru listeleri; **Faz 2 başlar**: 2.1–2.4 (uv, kök yapılandırma, CI, Dependabot) |
+| 3 | 21–27 Ara | 1.7, 1.16, 1.17, 1.19–1.21 → **Faz 1 biter**; 2.5–2.7 (Docker hazırlığı, PostgreSQL, RabbitMQ) |
+| 4 | 28 Ara–3 Oca | 2.8–2.11: chat iskeleti, `libs/platform` başlangıcı (yılbaşı, hafif) |
+| 5 | 4–10 Oca | 2.12–2.15: sırlar, LiteLLM (önce sahte model), Keycloak, JWT kararı |
+| 6 | 11–17 Oca | 2.16–2.19: Traefik, izleme, outbox |
+| 7 | 18–24 Oca | 2.20–2.24: relay, tüketici, HTTP istemcisi, iskeletler → **Faz 2 biter** |
 | 8+ | 25 Oca → | Faz 3 (başında alt task'lara bölünür) |
+
+Faz 1'de yalnızca ilk mesajın ihtiyaç duyduğu API'ler (account, chat, model) yazılır. billing, usage ve media-jobs API'leri (1.13–1.15) kendi fazlarının başında yazılır: kod başlayınca öğrenilenler onları değiştirebilir (karar 2026-12-09).
+
+İlk gerçek API anahtarı Ocak ortasına kadar gerekmez: LiteLLM önce para harcamayan sahte bir modelle kurulur.
 
 ## Dış kararlar
 
