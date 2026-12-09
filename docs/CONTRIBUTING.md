@@ -77,6 +77,19 @@ services/<ad>/
 - Gereksiz bağımlılık eklenmez. Eklenen bağımlılığın nedeni PR'da yazılır.
 - Testler, geçsin diye silinmez ya da zayıflatılmaz.
 
+## Kişisel veri
+
+- Bir servis kullanıcıya ait veri tutan bir tablo açtığında, o tablo için `user.deleted` işleyicisini de aynı fazda yazar. Hesap silme sona bırakılmaz.
+- Log'a mesaj içeriği ve kişisel veri yazılmaz.
+- KVKK metinleri (aydınlatma, rıza, sözleşmeler) hazır olmadan dışarıdan kullanıcı alınmaz. Metinler hazır olana kadar onay ekranı taslak metinle çalışır.
+
+## İş takibi
+
+- Her iş GitHub'da bir issue'dur ve "Codit AI" panosunda durur: https://github.com/users/zuhrekorhn/projects/2
+- Fazlar milestone'dur. Sprintler bir haftadır, panodaki "Sprint" alanıyla atanır.
+- Yakın fazların işleri ayrı issue'lardır. Uzak fazlar bir üst issue içinde kontrol listesi olarak durur, faza yaklaşınca alt issue'lara bölünür.
+- PR açıklamasına `Closes #<issue>` yazılır; PR birleşince issue kendiliğinden kapanır. Doğrudan `main`'e giren belge commit'lerinde issue elle kapatılır.
+
 ## Git
 
 - Yalnızca belge içeren değişiklikler (`docs/`, `contracts/`, servislerin `README.md` ve `SCHEMA.md` dosyaları) doğrudan `main`'e commit'lenebilir.
@@ -92,3 +105,4 @@ services/<ad>/
 1. Testleri ve lint'i çalıştır.
 2. `docs/STATUS.md` dosyasını güncelle: son yapılanlar, sıradaki adım, açık sorular.
 3. Mimariyi etkileyen bir şey değiştiyse `docs/ARCHITECTURE.md` dosyasını güncelle, gerekiyorsa yeni bir ADR yaz.
+4. İlgili issue'nun kapandığını ve panoda "Done" olduğunu kontrol et.

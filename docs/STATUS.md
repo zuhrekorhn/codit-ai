@@ -1,7 +1,8 @@
 # STATUS
 
-Güncelleme: 2026-12-08
-Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
+Güncelleme: 2026-12-09
+Faz: 1 (Sözleşmeler ve kararlar) · Sprint 1 (7–13 Aralık)
+Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ## Son yapılanlar
 - WrongStack reposu incelendi; temel alınmayacak, provider katmanı fikir kaynağı.
@@ -28,12 +29,14 @@ Faz: 0 bitti → Faz 1 (Sözleşmeler ve kararlar) başlıyor
 - Altı servisin veritabanı şema taslakları tamamlandı.
 - İlk altı olayın şemaları yazıldı: `contracts/events/` (`user.registered`, `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed`). Dinleyeni olmayan altı olay "planlanan" listesine alındı. Kararlar: maliyeti `model` hesaplar ve olayla gelir, `billing` dolar maliyetini krediye kendisi çevirir; hesap silmenin sahibi `account`, `user.deleted` olayıyla her servis kendi verisini siler ya da isimsiz yapar. Şemalar, README'ler ve `ARCHITECTURE.md` buna göre güncellendi.
 - Git kuralı: yalnızca belge içeren değişiklikler doğrudan `main`'e girebilir; kod dal + PR ile.
+- Plan dört alanda (mimari, platform, ödeme/KVKK, AI ürün) gözden geçirildi ve yeniden yazıldı. Bütün işler GitHub'da issue olarak açıldı (#2–#54): Faz 1 ve 2 ayrı task'lar, Faz 3–10 kontrol listeli üst issue'lar. Panoya haftalık "Sprint" alanı eklendi, Sprint 1–7 atandı.
+- Kararlar: Görsel üretimi (Faz 8) ödemeden (Faz 9) önce geliyor; video ve PDF yükleme yayın sonrasına kaldı; router verisi için olaylara eklenecek alanlar belirlendi (#4); kişisel veri ve iş takibi kuralları `CONTRIBUTING.md`'ye eklendi. `ROADMAP.md` sprint takvimiyle güncellendi.
+- İnceleme, şemalarda kodlamadan önce düzeltilmesi gereken çelişkiler buldu; bunlar Sprint 1 işleri oldu (#2–#8).
 
 ## Sıradaki adım
-- Faz 1: servislerin OpenAPI taslakları (`contracts/openapi/`). Sahipsiz konular 4–8 (e-posta bildirimleri, dosya yükleme, denetim logu, içerik denetimi, veri indirme) burada ele alınacak.
-- Faz 1: `billing` ödeme ve fatura tabloları (sanal POS ve e-Arşiv bilgileri gelince); dolar fiyat / TL tahsilat için ADR 0006.
-- Faz 1: fal.ai API key'inin yeri: "key'ler yalnızca LiteLLM'de" kuralıyla çelişiyor (bkz. media-jobs şeması açık sorular); Faz 9 öncesi karar ya da ADR.
-- Faz 1 işlerini panoya issue olarak eklemek.
+- Sprint 1: #2 (1.1 olay sözleşmesi düzeltmeleri) ile başlanıyor, sonra #3–#8.
+- Paralel: API anahtarlarının alınması (Faz 2'deki LiteLLM işinden önce) ve e-ticaret sorumlusuna POS sorusu (#19).
+- Sahipsiz konular 4–8 ilgili fazlara dağıtıldı: e-posta → Faz 9, dosya yükleme → Faz 8, denetim logu → #18, içerik denetimi → Faz 10, veri indirme → Faz 3 başı.
 
 ## Sahipsiz konular
 
