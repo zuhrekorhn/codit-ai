@@ -128,6 +128,17 @@ Bir şey oluşturan ya da para harcatan `POST` uçları (mesaj gönderme, yenide
 
 Anahtarlar servisin kendi veritabanında, iş verisiyle aynı transaction içinde saklanır (`tbl_idempotency_keys`: anahtar, çalışma alanı, istek gövdesinin hash'i, cevap, zaman). 24 saat sonra silinir. Tablo, bu başlığı kullanan servislerin şemasına OpenAPI taslağı yazılırken eklenir.
 
+#### Akan cevaplar (SSE)
+
+Mesaj gönderme ve yeniden üretme cevabı akış (SSE) olarak döner; akan bir cevap saklanıp aynen tekrar verilemez. Bu uçlarda saklanan "cevap", oluşturulan mesajın kimliğidir (`message_id`). Kural: aynı anahtarla gelen istek **hiçbir zaman ikinci bir cevap üretmez** (ikinci model çağrısı, ikinci rezerv olmaz).
+
+| Durum | Sunucunun cevabı |
+| --- | --- |
+| İlk cevap hâlâ akıyor | `409` + `code: request_in_progress`, gövdede `message_id`. Arayüz "Cevap hazırlanıyor" gösterir ve mesajı kimliğiyle okur; bitince tamamı görünür. |
+| İlk cevap bitmiş (`completed`, `cancelled` ya da `failed`) | Akış yeniden başlatılmaz; mesajın son hali normal JSON olarak döner. |
+
+Kopan akışa kaldığı yerden yeniden bağlanma (resumable stream) ilk sürümde yoktur; tasarım sonradan eklenmesine izin verir. Uçların ayrıntısı chat OpenAPI'sindedir (#12) (karar 2026-12-09).
+
 ### Servisler arası çağrılar: doğal anahtar
 
 Servisler arası çağrılarda ayrı başlık gerekmez; isteğin kendi kimliği anahtardır. Örnek: `chat` → `billing` rezerv isteği mesaj kimliğini taşır; `billing`'de `(source, ref_id)` benzersizdir. Aynı mesaj için ikinci istek yeni rezerv açmaz, var olan rezervi döner.
