@@ -39,6 +39,14 @@ erDiagram
         bigint unit_price "kopya, NULL: token'lı"
         bigint cost
         int latency_ms "NULL: ölçülmedi"
+        int cached_input_tokens "NULL: token'lı değil"
+        int cache_write_tokens "NULL: token'lı değil"
+        text selection_mode "NULL: medya"
+        uuid requested_model_id "NULL: elle seçilmedi"
+        text task_type "NULL: tahmin edilmedi"
+        text classifier_version "NULL: medya"
+        uuid fallback_from_model_id "NULL: yedeğe geçilmedi"
+        text finish_reason "NULL: hata ya da medya"
         timestamptz occurred_at
         timestamptz recorded_at
     }
@@ -90,6 +98,14 @@ Her `message.completed`, `message.failed`, `media.completed` ve `media.failed` o
 | `unit_price` | bigint | evet | O anki birim fiyatının kopyası (USD mikro-cent). |
 | `cost` | bigint | hayır | Bu isteğin bize maliyeti, USD mikro-cent. Hata veren istekte sağlayıcı ücret almadıysa 0. |
 | `latency_ms` | integer | evet | İstekten cevabın bitmesine kadar geçen süre, milisaniye. |
+| `cached_input_tokens` | integer | evet | Giriş token'larının önbellekten okunan kısmı. Yalnızca metin modellerinde. |
+| `cache_write_tokens` | integer | evet | Giriş token'larının önbelleğe yazılan kısmı. Yalnızca metin modellerinde. |
+| `selection_mode` | text | evet | Modeli kim seçti: `auto` (router), `manual` (kullanıcı), `trial` (ücretsiz deneme). Medya kaydında boş. |
+| `requested_model_id` | uuid | evet | Kullanıcının elle seçtiği model; `auto` ve `trial`'da boş. FK değildir. |
+| `task_type` | text | evet | Mesajın görev türü (ör. `coding`). Tahmin edilmediyse boş. |
+| `classifier_version` | text | evet | Görev türünü tahmin eden yöntemin sürümü (`none`, `rules-v0`, `llm-v1`…). |
+| `fallback_from_model_id` | uuid | evet | Yedeğe geçildiyse hata veren ilk model. FK değildir. |
+| `finish_reason` | text | evet | Cevap neden bitti: `stop`, `length`, `cancelled`, `content_filter`. Yalnızca başarılı metin kaydında. |
 | `occurred_at` | timestamptz | hayır | İsteğin bittiği zaman (olaydaki zaman). Özetin günü buna göre belirlenir. |
 | `recorded_at` | timestamptz | hayır | Satırın bu tabloya yazıldığı zaman. |
 
@@ -99,6 +115,8 @@ Kurallar:
 - `source` ve `status` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
 - `workspace_id` ya da `trial_session_id` sütunlarından en az biri dolu olmalıdır (CHECK).
 - `status = completed` ise `model_id` doludur (CHECK).
+- `selection_mode`, `finish_reason` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
+- Router alanları (`selection_mode` … `finish_reason`) Faz 7'de router'ı ayarlamak için toplanır: "bu görev türünde hangi model seçildi, yedeğe ne sıklıkla geçildi, kullanıcı hangi modeli elle seçiyor?" Değerleri `model` servisi üretir, `chat` olayla iletir.
 - Ya token alanları (`input_tokens`, `output_tokens`, `input_per_mtok`, `output_per_mtok`) ya da birim alanları (`unit`, `unit_count`, `unit_price`) dolu olur (CHECK). Model şemasındaki fiyat kuralıyla aynıdır. İstisna: `status = failed` ise ikisi de boş olabilir (sağlayıcıya hiç ulaşılmadan oluşan hata). Bir grup doluysa grubun bütün alanları doludur.
 - Sayılar ve tutarlar 0 ya da pozitiftir (CHECK).
 - Satırlar değiştirilmez.

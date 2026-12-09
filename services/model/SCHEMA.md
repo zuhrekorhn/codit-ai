@@ -218,6 +218,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 1. Kullanıcı modeli elle seçtiyse ve model `active` ise o model kullanılır.
 2. Seçim `auto` ise mesajın görev türü tahmin edilir ve `tbl_routing_rules` tablosundan birinci tercih alınır.
 3. Birinci tercih hata verirse yedeğe geçilir. Yedek de hata verirse `chat`'e hata döner ve rezerv iptal edilir.
+4. Cevabın sonunda (ya da hatada) `model`, seçimin nasıl yapıldığını `chat`'e döner: `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`, `fallback_from_model_id`; başarılı cevapta ayrıca `finish_reason` ve önbellek token sayıları. `chat` bunları `message.*` olayına koyar, `usage` saklar. Görev türü tahmini başlayana kadar `task_type` boş, `classifier_version = none` olur.
 
 ## Verilen kararlar
 

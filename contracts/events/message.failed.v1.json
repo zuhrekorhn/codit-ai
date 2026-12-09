@@ -12,7 +12,8 @@
       "type": "object",
       "required": [
         "message_id", "conversation_id", "workspace_id", "user_id", "trial_session_id",
-        "reservation_id", "model_id", "error_code", "cost"
+        "reservation_id", "model_id", "error_code", "cost",
+        "selection_mode", "requested_model_id", "task_type", "classifier_version", "fallback_from_model_id"
       ],
       "properties": {
         "message_id": { "type": "string", "format": "uuid" },
@@ -23,12 +24,18 @@
         "reservation_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null." },
         "model_id": { "type": ["string", "null"], "format": "uuid", "description": "Model seçilmeden hata olduysa null." },
         "error_code": { "type": "string", "description": "Ör. provider_error, timeout, cancelled." },
-        "cost": { "type": "integer", "minimum": 0, "description": "Sağlayıcı ücret aldıysa USD mikro-cent, almadıysa 0." }
+        "cost": { "type": "integer", "minimum": 0, "description": "Sağlayıcı ücret aldıysa USD mikro-cent, almadıysa 0." },
+        "selection_mode": { "enum": ["auto", "manual", "trial"], "description": "Modeli kim seçti: router (auto), kullanıcı (manual) ya da ücretsiz deneme kuralı (trial)." },
+        "requested_model_id": { "type": ["string", "null"], "format": "uuid", "description": "Kullanıcının elle seçtiği model. auto ve trial'da null." },
+        "task_type": { "type": ["string", "null"], "description": "Mesajın görev türü. Tahmin edilmediyse null." },
+        "classifier_version": { "type": "string", "description": "Görev türünü tahmin eden yöntemin sürümü: none, rules-v0, llm-v1…" },
+        "fallback_from_model_id": { "type": ["string", "null"], "format": "uuid", "description": "Yedeğe geçildiyse hata veren ilk model; geçilmediyse null." }
       },
       "oneOf": [
         {
           "description": "Üye mesajı",
           "properties": {
+            "selection_mode": { "enum": ["auto", "manual"] },
             "workspace_id": { "type": "string" },
             "user_id": { "type": "string" },
             "reservation_id": { "type": "string" },
@@ -38,6 +45,7 @@
         {
           "description": "Ücretsiz deneme mesajı",
           "properties": {
+            "selection_mode": { "const": "trial" },
             "workspace_id": { "type": "null" },
             "user_id": { "type": "null" },
             "reservation_id": { "type": "null" },
