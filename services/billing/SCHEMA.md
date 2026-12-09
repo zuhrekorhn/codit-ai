@@ -223,7 +223,7 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 
 ### Rezerv açma (chat ya da media-jobs → billing, HTTP)
 
-1. `chat` (mesaj kimliğiyle) ya da `media-jobs` (iş kimliği ve iş türüyle: `image`, `video`) tahmini krediyle rezerv ister. İstekte işin süre sınırını da bildirir (sohbet cevabı 5 dk, görsel 5 dk, video 20 dk). Süre sınırlarını işi yapan servis bilir; `billing` bu sayıları ayrıca tutmaz.
+1. `chat` (mesaj kimliğiyle) ya da `media-jobs` (iş kimliği ve iş türüyle: `image`, `video`) rezerv ister. İstek tahmini **maliyeti** taşır (USD mikro-cent), krediyi değil: tahmini fiyatı bilen `model` yapar, isteyen servis tutarı olduğu gibi iletir. `billing` bu tutarı kredi birimine kendisi çevirir ve `estimated_amount`'a yazar. Böylece kredi birimi yalnızca bu serviste bilinir; birim değişirse başka servis etkilenmez (karar 2026-12-09). İstekte işin süre sınırını da bildirir (sohbet cevabı 5 dk, görsel 5 dk, video 20 dk). Süre sınırlarını işi yapan servis bilir; `billing` bu sayıları ayrıca tutmaz.
 2. `billing` aynı çalışma alanı için aynı anda tek bir rezerv işlemi yürüsün diye çalışma alanına özel bir kilit alır. Böylece iki mesaj aynı krediyi birlikte ayıramaz.
 3. İstek görsel ya da video içinse, çalışma alanının geçerli abonelik döneminin `features` listesinde bu tür yoksa rezerv açılmaz ve "planınız bu özelliği içermiyor" döner.
 4. Kullanılabilir kredi yetmezse rezerv açılmaz, "kredi yetersiz" döner ve model çağrılmaz.

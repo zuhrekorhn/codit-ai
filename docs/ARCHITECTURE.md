@@ -42,8 +42,8 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | Çağrı | Yöntem |
 | --- | --- |
 | Tarayıcı → gateway → servisler | HTTPS + JWT |
-| chat → model | HTTP, SSE ile streaming |
-| chat → billing (rezerv) | HTTP, senkron |
+| chat → model (tahmini maliyet ve seçim, sonra cevap) | HTTP; cevap SSE ile streaming |
+| chat → billing (rezerv; tutar USD mikro-cent, krediye `billing` çevirir) | HTTP, senkron |
 | chat → account (ücretsiz deneme hakkı) | HTTP, senkron |
 | media-jobs → billing (rezerv ve plan kontrolü) | HTTP, senkron |
 | media-jobs → model (katalog ve birim fiyat) | HTTP, senkron |

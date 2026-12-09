@@ -221,6 +221,9 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 ### Router seçimi
 
+Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv için tutar, tutar için model gerekir.
+
+0. **Tahmin (`chat` → `model`, HTTP):** aşağıdaki 1–2. adımlarla birinci tercih ve yedek belirlenir. Tahmini maliyet = (sohbet geçmişinin tahmini token sayısı × giriş fiyatı) + (en fazla çıkış token'ı × çıkış fiyatı), ikisinden pahalı olan model için. Cevap: tahmini maliyet (USD mikro-cent) ve seçim (birinci tercih, yedek, görev türü). `chat` tutarı `billing`'e rezerv için iletir, seçimi cevap isteğinde geri gönderir; `model` görev türünü ikinci kez tahmin etmez. Görsel ve video işlerinde `media-jobs` yalnızca birim fiyatı alır, tutarı (birim fiyat × adet) kendisi hesaplar.
 1. Kullanıcı modeli elle seçtiyse ve model `active` ise o model kullanılır.
 2. Seçim `auto` ise mesajın görev türü tahmin edilir ve `tbl_routing_rules` tablosundan birinci tercih alınır.
 3. Birinci tercih hata verirse yedeğe geçilir. Yedek de hata verirse `chat`'e hata döner ve rezerv iptal edilir.
@@ -234,10 +237,10 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 - Sağlayıcı API key'leri bu serviste tutulmaz.
 
 - Mesajın gerçek maliyetini bu servis, o anki fiyatla hesaplar ve fiyatın kopyasıyla birlikte `chat`'e döner. `chat` bu bilgiyi `message.completed` olayına ekler (karar 2026-12-08).
+- Rezerv için tahmini maliyeti de bu servis hesaplar, USD mikro-cent olarak; birinci tercih ve yedeğin pahalı olanı esas alınır, böylece yedeğe geçilince rezerv yeter. Krediye çevirmek `billing`'in işidir (karar 2026-12-09).
 
 ## Açık sorular
 
-- Kredi rezervi tahmin edilirken hangi modelin fiyatı esas alınacak? Öneri: o görev türündeki birinci tercih ve yedeğin pahalı olanı. Böylece yedeğe geçilince kredi yeter.
 - Bir kuralda birden fazla yedek model gerekir mi (A → B → C)?
 - Hem metin hem görsel üreten tek bir model adı olursa ne yapılacak: kataloğa iki ayrı satır olarak mı girecek, yoksa `kind` bir liste mi olacak?
 - Kural değişikliklerinin geçmişi tutulacak mı (kim, ne zaman, neyi neyle değiştirdi)?

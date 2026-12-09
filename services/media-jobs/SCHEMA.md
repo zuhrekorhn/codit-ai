@@ -155,7 +155,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 1. `chat`, cevap mesajını `pending` durumunda açar ve `media-jobs`'a mesaj kimliği, model, istek metni ve ayarlarla iş ister.
 2. `media-jobs`, `model` servisinden modelin geçit bilgisini ve güncel birim fiyatını alır. Model `active` ve `kind` uygun değilse reddeder.
-3. `billing`'den rezerv ister (`source = media`, `ref_id` = iş kimliği). `billing` plan iznini ve krediyi kontrol eder. Reddedilirse iş açılmaz, neden `chat`'e döner ("planınız görsel içermiyor" ya da "krediniz yetmiyor").
+3. `billing`'den rezerv ister (`source = media`, `ref_id` = iş kimliği, tahmini maliyet = birim fiyat × `requested_count`, USD mikro-cent; krediye `billing` çevirir). `billing` plan iznini ve krediyi kontrol eder. Reddedilirse iş açılmaz, neden `chat`'e döner ("planınız görsel içermiyor" ya da "krediniz yetmiyor").
 4. İş `pending` olarak kaydedilir, istek sağlayıcıya gönderilir. Sağlayıcı iş numarasını verince `running` olur, `provider_request_id` ve `submitted_at` dolar.
 5. Sağlayıcıya gönderme başarısız olursa iş `failed` olur ve `media.failed` yayınlanır.
 

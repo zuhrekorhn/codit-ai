@@ -119,6 +119,7 @@ Kurallar:
 - Token sayıları 0 ya da pozitiftir (CHECK).
 - Kullanıcı cevabı durdurursa mesaj `cancelled` olur, o ana kadar gelen kısım saklanır ve gösterilir. Durdurma hata değildir: `message.completed` olayı `finish_reason = cancelled` ile yayınlanır, üretilen kısım ücretlendirilir (karar 2026-12-09).
 - Bizim taraftaki hata (sağlayıcı hatası, zaman aşımı, kopan bağlantı) mesajı `failed` yapar ve `message.failed` yayınlanır. Kullanıcıdan kredi alınmaz.
+- Cevaptan önce sıra: `model`'den tahmini maliyet ve seçim alınır → bu tutarla `billing`'den rezerv istenir → cevap `model`'den istenir. `chat` tutarı olduğu gibi iletir; kredi birimini ve model fiyatlarını bilmez (karar 2026-12-09).
 - Bir cevabın süre sınırı 5 dakikadır; aşan cevap `failed` (`timeout`) olur. `chat` rezerv isterken bu süre sınırını `billing`'e bildirir.
 - İçerik ne zaman yazılır: kullanıcı mesajının içeriği modele gitmeden önce yazılır. Cevabın içeriği akış sırasında bellekte toplanır ve cevap bittiğinde (`completed` ya da `cancelled`) durumla aynı transaction içinde bir kez yazılır. `chat` akış sırasında çökerse yarım metin kaybolur; kullanıcıdan kredi alınmadığı için kaybı yoktur, "Yeniden dene" ile yeni bir cevap üretir (karar 2026-12-09).
 - Yarıda kalan cevaplar bir bekçi görevle kapatılır, bkz. [Akışlar](#yarıda-kalan-cevap).
