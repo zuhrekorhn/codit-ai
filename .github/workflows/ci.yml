@@ -7,14 +7,23 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Haftada bir (pazartesi 06:00 UTC) ve elle: gitleaks bütün geçmişi tarar.
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Aynı dala yeni commit gelince eski çalışma iptal edilir.
+# PR'a yeni commit gelince eski çalışma iptal edilir. main'de iptal edilmez:
+# her push yalnızca kendi commit'lerini taradığı için iptal edilen çalışma taranmamış commit bırakır.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # uv run kilit dosyasını hiçbir zaman kendiliğinden güncellemesin.
+  UV_LOCKED: "1"
 
 jobs:
   checks:
@@ -25,7 +34,7 @@ jobs:
       - name: Kodu al
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # gitleaks commit geçmişine de bakar
+          fetch-depth: 0 # gitleaks taranan commit'lerin öncesine de bakar
 
       - name: uv kur
         uses: astral-sh/setup-uv@v10.4.2
@@ -42,18 +51,23 @@ jobs:
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
       # ruff, mypy, dosya biçimi, olay şemaları ve OpenAPI doğrulaması.
-      # gitleaks burada atlanır: pre-commit'te yalnızca commit'e eklenen dosyalara bakar,
-      # CI'da bir sonraki adım bütün geçmişi tarar.
+      # gitleaks burada atlanır, çünkü pre-commit'te yalnızca commit'e eklenen dosyalara bakar.
+      # Onun yerine bir sonraki adım çalışır.
       - name: pre-commit kontrolleri
         run: uv run pre-commit run --all-files --show-diff-on-failure
         env:
           SKIP: gitleaks
 
+      # PR'da PR'ın commit'lerini, push'ta gönderilen commit'leri,
+      # haftalık ve elle çalıştırmada bütün geçmişi tarar.
       - name: Anahtar taraması (gitleaks)
         uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: "8.30.0" # pre-commit'teki sürümle aynı olsun
+          GITLEAKS_ENABLE_COMMENTS: "false" # PR'a yorum yazma izni yok; bulgu yine işi düşürür
 
       # Çıkış kodu 5 "hiç test bulunamadı" demektir; testler yazılana kadar hata sayılmaz.
+      # İlk test yazılınca bu istisna kaldırılır (#30).
       - name: Testler
         run: uv run pytest || test $? -eq 5
