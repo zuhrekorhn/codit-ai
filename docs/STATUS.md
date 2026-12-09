@@ -49,10 +49,18 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 - #10 (1.9) bitti, karar: mesaj içeriği baştan parça listesi (`[{"type": "text", ...}]`), ilk sürümde yalnızca metin; Markdown cevapta gösterilir; kullanıcı mesajı en fazla 100.000 karakter (öneri).
 - Dış inceleme (9 Aralık): bulgular doğrulandı, #55'te toplandı; bir kısmı ilgili issue'lara not olarak düşüldü (#8, #19, #28, #47, #52). Repo herkese açık bulundu, özele alındı.
+- #55 (1.22) bitti. Küçük tutarsızlıklar düzeltildi (media-jobs, `lost_cost`, `trace_id` biçimi, `manual` ⇒ `requested_model_id`, chat mesaj sınırları, anonim sohbet temizliği). Tasarım kararları:
+  - Yarıda kalan cevap: `chat` içinde dakikada bir çalışan bekçi görev, süre sınırı + 2 dk geçmiş mesajı `failed` (`interrupted`) yapar; cevap metni yalnızca bitince yazılır.
+  - Hesap silme: usage'da kimlikler boşaltılmaz, sabit "silinmiş hesap" kimliğine çevrilir; günlük özet "silinmiş hesaplar" satırına eklenir.
+  - Rezerv: tahmini maliyeti `model` hesaplar (USD mikro-cent), `chat` iletir, `billing` krediye çevirir.
+  - ADR 0004 güncellendi: JWT serviste doğrulanır; hız sınırı gateway'de IP'ye, serviste kullanıcıya göre (Redis).
+  - Sağlayıcı token sayısını göndermezse `model` kendisi sayar (az sayarak), `usage_estimated = true`.
+  - Tekrarlanan istek + akan cevap: ikinci cevap üretilmez, aynı `message_id` döner; kaldığı yerden devam ilk sürümde yok.
+  - Anonim sohbet üyelikten hemen sonra senkron sahiplenilir; olay yedek yol olarak kalır.
 - Takvim kararı (9 Aralık): Faz 1'de yalnızca ilk mesajın API'leri (account, chat, model) yazılır; billing, usage, media-jobs API'leri (#14–#16) kendi fazlarına taşındı. Faz 2 (kod) 14 Aralık haftasında başlar. İlk gerçek API anahtarı Ocak ortasına kadar gerekmez (LiteLLM önce sahte modelle). İlk demo yine Faz 4'te.
 
 ## Sıradaki adım
-- Sprint 1: #55 (dış inceleme düzeltmeleri, belge işi).
+- Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2 öne alınabilir.
 - Sprint 2 (14–20 Ara): #11–#13 (account, chat, model OpenAPI), #19 soru listelerinin gönderilmesi; Faz 2 başlangıcı #23–#26 (uv, kök yapılandırma, CI, Dependabot). Python araçlarının kurulumu Zühre'nin kendi terminalinde yapılır.
 - 1.1 düzeltmelerinin örnek satırlarla sakin bir gözden geçirmesi (Zühre isteyince).
 - Paralel: e-ticaret sorumlusuna POS sorusu (#19). API anahtarları için yönetime tek sayfalık açıklama Ocak ortasında birlikte hazırlanır.
