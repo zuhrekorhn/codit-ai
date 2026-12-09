@@ -252,6 +252,91 @@ paths:
           description: Model bir kuralda kullanılıyor (model_in_use).
           content: { application/problem+json: { schema: { $ref: "#/components/schemas/ModelInUseProblem" } } }
 
+  /v1/admin/models/{model_id}/prices:
+    parameters:
+      - { $ref: "#/components/parameters/ModelId" }
+    get:
+      operationId: adminListPrices
+      summary: Fiyat geçmişi (admin)
+      description: Bütün fiyat satırları, en yeni başlangıç önce. Her satırın durumu (geçmiş, şu anki, planlanmış) hesaplanarak döner.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Fiyatlar.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Price" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+    post:
+      operationId: adminAddPrice
+      summary: Yeni fiyat ekler (admin)
+      description: >
+        Eski fiyat değişmez, yeni bir satır eklenir. Fiyat geçmişten başlayamaz
+        (karar 2026-12-09), böylece kaydedilmiş mesajların fiyat kopyasıyla fiyat
+        tablosu çelişmez.
+
+        valid_from gönderilmezse fiyat bir dakika sonra başlar. Gönderilirse en az
+        bir dakika ileride olmalıdır, değilse 422 valid_from_in_past. Bu bir dakikalık
+        pay, satırın kaydedilmesi sürerken ya da sunucuların saatleri biraz farklıyken
+        yeni fiyatın bir mesaja geriye dönük uygulanmasını engeller.
+
+        Fiyat modelin türüne uymalıdır: metin modeline token fiyatı, görsel modeline
+        unit = image, video modeline unit = video_second. Uymazsa 422 kind_mismatch.
+        Aynı anda başlayan bir fiyat varsa 409 price_exists.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/PriceAmounts"
+                - type: object
+                  properties:
+                    valid_from: { type: string, format: date-time, description: Gönderilmezse bir dakika sonrası. }
+      responses:
+        "201":
+          description: Fiyat eklendi.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Price" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Aynı anda başlayan fiyat var (price_exists).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422":
+          description: Alanlar geçersiz, başlangıç geçmişte (valid_from_in_past) ya da fiyat türe uymuyor (kind_mismatch).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  /v1/admin/models/{model_id}/prices/{price_id}:
+    parameters:
+      - { $ref: "#/components/parameters/ModelId" }
+      - { name: price_id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: adminDeletePrice
+      summary: Henüz başlamamış fiyatı siler (admin)
+      description: >
+        Yalnızca valid_from'u ileride olan, yani hiçbir mesajda kullanılmamış fiyat
+        silinebilir. Başlamış fiyat hiçbir zaman silinmez: 409 price_already_effective.
+        Kontrol silme komutunun kendisinde yapılır (model_id ve id eşleşen,
+        valid_from > şimdi olan satır silinir), böylece başlama anıyla yarışmaz
+        (karar 2026-12-09). Fiyat yoksa ya da adresteki modele ait değilse 404.
+      security: [{ userBearer: [] }]
+      responses:
+        "204": { description: Silindi. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Fiyat başlamış (price_already_effective).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
   /internal/completions/estimate:
     post:
       operationId: estimateCompletion
