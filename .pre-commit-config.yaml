@@ -1,0 +1,56 @@
+# Commit'ten önce kendiliğinden çalışan kontroller.
+# Kurulum: uv run pre-commit install
+# Bütün dosyalarda elle çalıştırma: uv run pre-commit run --all-files
+
+repos:
+  # Genel dosya kontrolleri
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=500]
+
+  # Python: lint ve biçim
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  # Python: tür kontrolü. Projenin kendi ortamındaki mypy ile çalışır.
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: uv run mypy
+        language: system
+        types: [python]
+
+  # Repoya anahtar ya da parola girmesin
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+
+  # Sözleşmeler: olay şemaları JSON Schema olarak geçerli olsun
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: 0.40.0
+    hooks:
+      - id: check-metaschema
+        files: ^contracts/events/.*\.json$
+
+  # Sözleşmeler: OpenAPI dosyaları geçerli olsun
+  - repo: https://github.com/python-openapi/openapi-spec-validator
+    rev: 0.9.0
+    hooks:
+      - id: openapi-spec-validator
+        files: ^contracts/openapi/.*\.yaml$

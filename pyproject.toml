@@ -1,0 +1,56 @@
+# Repo kökü: uv workspace ve ortak geliştirme araçları (ADR 0007).
+# Kökün kendisi bir paket değildir; yalnızca araçları ve ortak ayarları taşır.
+
+[project]
+name = "codit-ai"
+version = "0.0.0"
+description = "Codit AI platformu, monorepo kökü"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4",
+    "pre-commit>=4.7",
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+# Servisler ve libs/platform, kendi pyproject.toml dosyaları yazıldıkça buraya eklenir.
+members = []
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",     # pycodestyle hataları
+    "W",     # pycodestyle uyarıları
+    "F",     # pyflakes: kullanılmayan import, tanımsız isim
+    "I",     # import sıralaması
+    "N",     # isimlendirme
+    "UP",    # eski Python yazımını günceller
+    "B",     # sık yapılan hatalar (bugbear)
+    "S",     # güvenlik (bandit)
+    "SIM",   # sadeleştirme
+    "ASYNC", # async kod hataları
+    "T20",   # unutulmuş print
+    "RUF",   # ruff'ın kendi kuralları
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Testlerde assert kullanmak normaldir.
+"**/tests/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers"
