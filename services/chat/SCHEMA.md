@@ -181,7 +181,15 @@ Index'ler, ekranın sık sorduğu sorular için açılır:
 1. Üye olmayan ziyaretçinin sohbeti `trial_session_id` ile kaydedilir. `workspace_id` ve `created_by` boştur.
 2. Ziyaretçi üye olunca `account` servisi `user.registered` olayını yayınlar (içinde yeni `workspace_id`, kullanıcı kimliği ve eski `trial_session_id`).
 3. `chat` olayı dinler ve `tbl_processed_events` tablosuna bakar. Olay daha önce işlenmişse durur.
-4. `trial_session_id` eşleşen sohbetlere `workspace_id` ve `created_by` yazılır. Olay `tbl_processed_events` tablosuna eklenir. İki işlem aynı transaction içindedir.
+4. `trial_session_id` eşleşen ve henüz bağlanmamış (`workspace_id IS NULL`) sohbetlere `workspace_id` ve `created_by` yazılır. Olay `tbl_processed_events` tablosuna eklenir. İki işlem aynı transaction içindedir.
+
+Olay birkaç milisaniye ile birkaç saniye arasında gecikebilir. Kullanıcı üye olur olmaz bekleyen mesajını gönderirse mesaj, sohbet bağlanmadan `chat`'e ulaşabilir ve `404` alır. Bunu önlemek için arayüz üyelik biter bitmez, mesajı göndermeden önce sohbeti senkron olarak **sahiplenir**:
+
+5. Arayüz `chat`'in sahiplenme ucunu çağırır. İstek hem yeni kullanıcı token'ını (`uid`, `wids`) hem misafir token'ını (`trial_session_id`) taşır; ikisi birden doğrulanmadan sahiplenme yapılmaz, böylece kimse başkasının anonim sohbetini alamaz.
+6. `chat` 4. adımdaki yazmayı yapar ve döner. Mesaj ondan sonra gönderilir.
+7. Olay sonra gelirse 4. adım bir şey değiştirmez (yalnızca `workspace_id IS NULL` olan sohbetler güncellenir) ve olay işlenmiş olarak kaydedilir. Kullanıcı sahiplenmeden önce sekmeyi kapatırsa sohbeti olay bağlar.
+
+Uç ayrıntısı chat OpenAPI'sindedir (#12) (karar 2026-12-09).
 
 ### Yarıda kalan cevap
 
