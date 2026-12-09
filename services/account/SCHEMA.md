@@ -168,7 +168,7 @@ Ayşe'nin bugünkü durumu: sözleşme v2 onaylı, pazarlama izni yok.
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
-| `id` | uuid | hayır | Birincil anahtar. Tarayıcıda çerez olarak durur. |
+| `id` | uuid | hayır | Birincil anahtar. Tarayıcıya ayrı bir çerez olarak verilmez; imzalı misafir token'ının içinde taşınır ve istekte `X-Trial-Token` başlığıyla gider. Çerez kullanılmadığı için CSRF koruması gerekmez. Token'ın tarayıcıda nerede saklanacağı Faz 5'te arayüz yazılırken seçilir. |
 | `ip_hash` | text | hayır | Ziyaretçinin IP adresinin gizli anahtarla alınmış hash'i (HMAC). |
 | `device_hash` | text | hayır | Cihaz parmak izinin gizli anahtarla alınmış hash'i (HMAC). |
 | `messages_used` | integer | hayır | Bu oturumda kullanılan ücretsiz mesaj sayısı. |

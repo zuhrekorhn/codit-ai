@@ -77,7 +77,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
   - Düzelttik: daha önce üye olmuş biri misafirken yazıp sonra giriş yaparsa sohbeti kayboluyordu. Artık `POST /me` profil zaten varken de bağlanmamış deneme oturumunu bağlıyor. Ortak bilgisayarda başkasının sohbeti hesaba geçmesin diye arayüz, giriş misafirin ikinci mesajıyla açılmadıysa önce kullanıcıya soruyor.
   - Bu senaryo ve "kayıttan sonra taslak gider" senaryosu Faz 5 issue'suna (#49) uçtan uca test olarak eklendi.
   - Düzelttik: başarısız yeniden üretme artık güncel cevap olmuyor. Güncel cevap en büyük başarılı sürüm (metni boş olmayan `completed` ya da `cancelled`; görsel/video `completed`). Başarılı cevabı olmayan sıranın kullanıcı mesajı, modele giden geçmişte sonraki kullanıcı mesajıyla birleştiriliyor; böylece kullanıcı ve model mesajları hep sırayla gidiyor. Kırpma da çift çift yapılıyor.
-  - Açık kalanlar: kayıttan sonra taslağın 402 alması (karar bekliyor, aşağıda), misafir mesajı ve yurt dışı aktarım (#19'a eklenecek), çerez ile `X-Trial-Token` çelişkisi, #47'deki eskimiş başlık üretimi maddesi.
+  - Kapattık: misafir mesajı ve yurt dışı aktarım soruları ile hoş geldin kredisi kararı #19'a eklendi; account şemasındaki "çerez" ifadesi sözleşmeyle uyumlu hale getirildi (misafir token'ı `X-Trial-Token` başlığıyla gider); #47'deki eski başlık üretimi maddesi düzeltildi.
+  - Açık kalan: kayıttan sonra taslağın 402 alması, yönetim kararı bekliyor (#19).
 
 ## Sıradaki adım
 - Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2'yi öne aldık: #11, #12 ve #13 bitti, yani ilk mesajın üç API'si (account, chat, model) hazır.
