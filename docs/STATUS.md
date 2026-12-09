@@ -74,6 +74,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
   - İnceleme on beş bulgu çıkardı, hepsi düzeltildi. En önemlileri: metin modeli yanlış geçide yazılabiliyordu, iki admin aynı anda kural yazınca veritabanı kilitlenebiliyordu, sohbet yedek modele sığmıyorsa boşa bir yedek denemesi yapılıyordu, ileri tarihli bir zam akan cevabın rezervini aşabiliyordu.
 - 1.1'in örnek satırlarla gözden geçirmesi kapatıldı. İlk iki maddeyi konuştuk; 3. (üye ve misafir ayrımı) ve 4. (iletişim tablosu) maddeler atlandı, Faz 2–3'te kodu yazarken öğrenilecek.
 - Faz 2'nin ilk işi (#24): repo kökünde uv workspace ve geliştirme araçları kuruldu (`pyproject.toml`, `uv.lock`). Kontroller: ruff (lint ve biçim), mypy --strict, pytest. Commit öncesi pre-commit kontrolleri: ruff, mypy, gitleaks, olay şemaları ve OpenAPI doğrulaması. Kontrollerin hatalı dosyayı gerçekten yakaladığı denendi. Kurulum adımları kök `README.md`'de.
+- #25: GitHub Actions CI kuruldu (`.github/workflows/ci.yml`). Her PR'da ve `main`'e her girişte pre-commit kontrolleri, commit geçmişinde gitleaks taraması ve pytest çalışıyor; ilk denemede yeşil. Python sürümü `.python-version` ile 3.12'ye sabitlendi. Karar: `main` için branch koruması şimdilik yok, CI kırmızıyken PR birleştirilmez (CONTRIBUTING, Git).
 - Gece yapılan ikinci dış incelemeyi (9 Aralık) repoyla karşılaştırdık. Bulguların çoğu doğru çıktı.
   - Düzelttik: daha önce üye olmuş biri misafirken yazıp sonra giriş yaparsa sohbeti kayboluyordu. Artık `POST /me` profil zaten varken de bağlanmamış deneme oturumunu bağlıyor. Ortak bilgisayarda başkasının sohbeti hesaba geçmesin diye arayüz, giriş misafirin ikinci mesajıyla açılmadıysa önce kullanıcıya soruyor.
   - Bu senaryo ve "kayıttan sonra taslak gider" senaryosu Faz 5 issue'suna (#49) uçtan uca test olarak eklendi.
@@ -83,7 +84,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ## Sıradaki adım
 - Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2'yi öne aldık: #11, #12 ve #13 bitti, yani ilk mesajın üç API'si (account, chat, model) hazır.
-- Faz 2 başladı: #23 kapandı (karar ADR 0007'de). #24 (kök yapılandırma) PR'da. Sıradaki: #25 (CI), #26 (Dependabot), sonra Docker (#27–#29) ve chat iskeleti (#30).
+- Faz 2 başladı: #23 ve #24 kapandı, #25 (CI) PR'da. Sıradaki: #26 (Dependabot), sonra Docker (#27–#29) ve chat iskeleti (#30).
 - Sprint 2 (14–20 Ara): #11–#13 (account, chat, model OpenAPI), #19 soru listelerinin gönderilmesi; Faz 2 başlangıcı #23–#26 (uv, kök yapılandırma, CI, Dependabot). Python araçlarının kurulumu Zühre'nin kendi terminalinde yapılır.
 - Paralel: e-ticaret sorumlusuna POS sorusu (#19). API anahtarları için yönetime tek sayfalık açıklama Ocak ortasında birlikte hazırlanır.
 - Sahipsiz konular 4–8 ilgili fazlara dağıtıldı: e-posta → Faz 9, dosya yükleme → Faz 8, denetim logu → #18, içerik denetimi → Faz 10, veri indirme → Faz 3 başı.
