@@ -24,8 +24,8 @@ erDiagram
         uuid id PK
         text source
         uuid ref_id
-        uuid workspace_id "NULL: ücretsiz deneme"
-        uuid user_id "NULL: ücretsiz deneme"
+        uuid workspace_id "NULL: ücretsiz deneme; sabit: silinmiş hesap"
+        uuid user_id "NULL: ücretsiz deneme; sabit: silinmiş hesap"
         uuid trial_session_id "NULL: üye isteği"
         uuid model_id "NULL: model seçilmeden hata"
         text status
@@ -55,7 +55,7 @@ erDiagram
     tbl_usage_daily {
         uuid id PK
         date usage_date
-        uuid workspace_id "NULL: ücretsiz deneme"
+        uuid workspace_id "NULL: ücretsiz deneme; sabit: silinmiş hesaplar"
         uuid model_id "NULL: model seçilmeden hata"
         int request_count
         int failed_count
@@ -86,8 +86,8 @@ Her `message.completed`, `message.failed`, `media.completed` ve `media.failed` o
 | `id` | uuid | hayır | Birincil anahtar. |
 | `source` | text | hayır | Kaydın kaynağı: `chat` (sohbet cevabı) ya da `media` (görsel, video). |
 | `ref_id` | uuid | hayır | Kaynaktaki kimlik: `chat` için `message_id`, `media` için iş kimliği. FK değildir. |
-| `workspace_id` | uuid | evet | İsteğin ait olduğu çalışma alanı. Ücretsiz deneme mesajında boştur. FK değildir. |
-| `user_id` | uuid | evet | İsteği yapan kullanıcı. Ücretsiz deneme mesajında boştur. FK değildir. |
+| `workspace_id` | uuid | evet | İsteğin ait olduğu çalışma alanı. Ücretsiz deneme mesajında boştur. Hesap silinince "silinmiş hesap" sabitidir (bkz. [Hesap silme](#hesap-silme)). FK değildir. |
+| `user_id` | uuid | evet | İsteği yapan kullanıcı. Ücretsiz deneme mesajında boştur. Hesap silinince "silinmiş hesap" sabitidir. FK değildir. |
 | `trial_session_id` | uuid | evet | Ücretsiz deneme oturumu. Üye isteğinde boştur. FK değildir. |
 | `model_id` | uuid | evet | İsteği karşılayan model. Yalnızca `status = failed` ise ve model seçilmeden hata olduysa boştur. FK değildir. |
 | `status` | text | hayır | `completed` ya da `failed`. |
@@ -140,7 +140,7 @@ Her gün, çalışma alanı ve model için tek satır. Admin panelindeki "modele
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
 | `usage_date` | date | hayır | Gün (İstanbul saatine göre). |
-| `workspace_id` | uuid | evet | Çalışma alanı. Boşsa o günün bütün ücretsiz deneme istekleri bu satırda toplanır. |
+| `workspace_id` | uuid | evet | Çalışma alanı. Boşsa o günün bütün ücretsiz deneme istekleri bu satırda toplanır. "Silinmiş hesap" sabitiyse o gün için silinmiş bütün hesapların kullanımı bu satırdadır. |
 | `model_id` | uuid | evet | Model. Boşsa o gün model seçilmeden oluşan hatalar bu satırda toplanır. |
 | `request_count` | integer | hayır | O gün yapılan istek sayısı (hata verenler dahil). |
 | `failed_count` | integer | hayır | Hata veren istek sayısı. Hata oranı = `failed_count / request_count`. |
@@ -197,6 +197,18 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 Deneme mesajı da kaydedilir, çünkü bize maliyeti vardır. `workspace_id` ve `user_id` boş, `trial_session_id` doludur. Özette `workspace_id` boş satıra toplanır. Admin panelinde "ücretsiz denemenin bize maliyeti" bu satırlardan okunur.
 
+### Hesap silme
+
+Hesap silinince sayılar kalır, kişiyle bağlantı kopar. Kimlik alanları boşaltılmaz (boş `workspace_id` ücretsiz deneme demektir; boşaltmak hem CHECK kuralını bozar hem de üye harcamasını deneme maliyetine karıştırır). Onun yerine sabit bir "silinmiş hesap" kimliği yazılır: `ffffffff-ffff-ffff-ffff-ffffffffffff`. Bu kimlik gerçek bir hesaba ait değildir, `account` onu hiçbir zaman üretmez; kodda adlı bir sabit olarak durur.
+
+`user.deleted` olayı gelince tek bir transaction içinde:
+
+1. `tbl_usage_records`: `user_id` olaydaki kullanıcıya eşit olan ve `workspace_id` olaydaki alanlardan biri olan kayıtlarda iki alan da sabite çevrilir. Sayılar, maliyet ve fiyat kopyaları değişmez.
+2. `tbl_usage_daily`: o alanların her (gün, model) satırı, aynı gün ve modelin "silinmiş hesaplar" satırına eklenir (yoksa açılır): istek, hata, token, birim, `total_cost`, `lost_cost` toplanır. Sonra alanın kendi satırı silinir.
+3. Olay `tbl_processed_events`'e yazılır.
+
+Admin panelinde silinmiş hesapların harcaması ayrı bir satır olarak görünür; ücretsiz deneme maliyeti temiz kalır. Sayıların da silinmesi gerekirse (KVKK danışmanı, #19) değişiklik yalnızca bu işleyicidedir.
+
 ## Verilen kararlar
 
 - Ham kayıt asıldır, günlük özet ondan üretilir ve aynı transaction içinde güncellenir.
@@ -205,10 +217,9 @@ Deneme mesajı da kaydedilir, çünkü bize maliyeti vardır. `workspace_id` ve 
 - Mesaj içeriği ve düşülen kredi bu serviste tutulmaz.
 - Gün sınırı İstanbul saatine göredir.
 - Ham kayıtlar 2 yıl saklanır, sonra silinir. Günlük özetler süresiz saklanır.
-- Hesap silinince bu servisteki sayılar isimsiz olarak kalır: `user_id` ve `workspace_id` silinir, maliyet ve token sayıları kalır. Hesap silme akışı yazılırken KVKK danışmanıyla teyit edilecek.
+- Hesap silinince bu servisteki sayılar isimsiz olarak kalır: `user_id` ve `workspace_id` boşaltılmaz, sabit "silinmiş hesap" kimliğine çevrilir; günlük özet satırları "silinmiş hesaplar" satırına eklenir (karar 2026-12-09, bkz. [Hesap silme](#hesap-silme)). KVKK danışmanıyla teyit edilecek (#19).
 
 - Maliyet ve fiyat kopyası olaydan olduğu gibi yazılır; `usage` hesaplama yapmaz. Ücretsiz deneme mesajı olayda `workspace_id` boş, `trial_session_id` dolu gelir (karar 2026-12-08).
-- `user.deleted` olayı gelince `user_id` ve `workspace_id` boşaltılır, sayılar kalır.
 
 ## Açık sorular
 
