@@ -18,6 +18,13 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Servisin client credentials ile aldığı token. Yalnızca /internal/ uçlarında.
+    trialToken:
+      type: apiKey
+      in: header
+      name: X-Trial-Token
+      description: >
+        account'un imzaladığı misafir token'ı (deneme oturumu). Servis imzayı account'un
+        açık anahtarlarıyla (/internal/trial-token-keys) kendisi doğrular.
 
   parameters:
     IdempotencyKey:
@@ -31,8 +38,9 @@ components:
       in: header
       required: false
       description: >
-        account'un verdiği imzalı misafir token'ı (deneme oturumu). Misafirin
-        Keycloak token'ı yoktur; ücretsiz mesajda ve üyelik sonrası sahiplenmede gönderilir.
+        account'un verdiği imzalı misafir token'ı, parametre olarak. Yalnızca
+        account'un POST /v1/me ucunda, isteğe bağlı. Misafir uçları ve sahiplenme bu
+        başlığı trialToken güvenlik şemasıyla ister.
       schema: { type: string }
     WorkspaceId:
       name: workspace_id

@@ -137,6 +137,8 @@ Kurallar:
   3. Tek transaction: sohbet satırı kilitlenir (`FOR UPDATE`, `seq` iki kez verilmesin diye), anahtar, kullanıcı mesajı ve `pending` cevap yazılır.
   4. Transaction çakışırsa (aynı anahtar ya da sohbette akan başka cevap) kaybeden istek rezervini iptal eder ve `409` alır (`request_in_progress` ya da `answer_in_progress`). Aynı anahtarda kaybeden, kazananın anahtar satırını okur: `message_id` oradan gelir; `request_hash` farklıysa cevap `422 idempotency_key_reused` olur.
   5. Akış başlar.
+- Misafirde (ücretsiz deneme) sıra aynıdır, şu farklarla: hakkı düşürmeyen kontroller (doğrulama, sohbetin sahipliği, akan cevap) hak düşmeden önce yapılır; 2. adımda rezerv yerine `account`'un ücretsiz hak ucu (`consume`) kullanıcı mesajının kimliğiyle çağrılır ve `reservation_id` boş kalır. Kullanıcı mesajının kimliği `Idempotency-Key`'den belirlenimli üretilir (ör. UUIDv5(`trial_session_id`, anahtar)); böylece aynı anahtarla eşzamanlı gelen tekrar ikinci hak düşürmez, transaction'da anahtar çakışmasına düşer ve iptal edecek bir şey bırakmadan `409 request_in_progress` alır. Hak yoksa hiçbir satır yazılmaz ve istek `429 trial_exhausted` alır. Misafir yalnızca kendi oturumunun ve `workspace_id IS NULL` olan sohbetlerini görür.
+- Sahiplenme, misafirin cevabı hâlâ üretilirken olabilir. Cevap bitince yayınlanan olayın türü (üye ya da deneme dalı) isteğin başladığı andaki duruma göre seçilir: `reservation_id` boş, `trial_session_id` dolu, `workspace_id` boş. Sonradan yapılan sahiplenme olayı değiştirmez.
 - Yedek model: `model` yedek modele yalnızca ilk metin parçası gönderilmeden önce geçer. Metin akmaya başladıktan sonraki hata mesajı `failed` yapar. `model_id` cevabı gerçekten üreten modeldir.
 - Bir cevabın süre sınırı 5 dakikadır; aşan cevap `failed` (`timeout`) olur. `chat` rezerv isterken bu süre sınırını `billing`'e bildirir.
 - İçerik ne zaman yazılır: kullanıcı mesajının içeriği modele gitmeden önce yazılır. Cevabın içeriği akış sırasında bellekte toplanır ve cevap bittiğinde (`completed` ya da `cancelled`) durumla aynı transaction içinde bir kez yazılır. `chat` akış sırasında çökerse yarım metin kaybolur; kullanıcıdan kredi alınmadığı için kaybı yoktur, "Yeniden dene" ile yeni bir cevap üretir (karar 2026-12-09).
@@ -221,11 +223,11 @@ Index'ler, ekranın sık sorduğu sorular için açılır:
 
 Olay birkaç milisaniye ile birkaç saniye arasında gecikebilir. Kullanıcı üye olur olmaz bekleyen mesajını gönderirse mesaj, sohbet bağlanmadan `chat`'e ulaşabilir ve `404` alır. Bunu önlemek için arayüz üyelik biter bitmez, mesajı göndermeden önce sohbeti senkron olarak **sahiplenir**:
 
-5. Arayüz `chat`'in sahiplenme ucunu çağırır. İstek hem yeni kullanıcı token'ını (`uid`, `wids`) hem misafir token'ını (`trial_session_id`) taşır. `chat` iki imzayı da doğrular, sonra `account`'a deneme oturumunun bu kullanıcıya bağlandığını sorar (`GET /internal/trial-sessions/{id}`, `user_id == uid`). Üçü birden tutmadan sahiplenme yapılmaz; böylece başkasının misafir token'ını ele geçiren biri o sohbeti kendi hesabına alamaz.
+5. Arayüz `chat`'in sahiplenme ucunu çağırır. İstek hem yeni kullanıcı token'ını (`uid`, `wids`) hem misafir token'ını (`trial_session_id`) taşır. `chat` iki imzayı da doğrular, sonra `account`'a deneme oturumunun bu kullanıcıya bağlandığını sorar (`GET /internal/trial-sessions/{id}`, `user_id == uid`). Üçü birden tutmadan sahiplenme yapılmaz; böylece başkasının misafir token'ını ele geçiren biri o sohbeti kendi hesabına alamaz. Arayüz bu ucu yalnızca `POST /me` cevabında `claimed_trial_session_id` doluysa çağırır. Oturum bu kullanıcıya bağlı değilse `404`. `account` geçici olarak yoksa `503`; arayüz birkaç kez yeniden dener, olmazsa sohbeti sonra olay bağlar.
 6. `chat` 4. adımdaki yazmayı yapar ve döner. Mesaj ondan sonra gönderilir.
 7. Olay sonra gelirse 4. adım bir şey değiştirmez (yalnızca `workspace_id IS NULL` olan sohbetler güncellenir) ve olay işlenmiş olarak kaydedilir. Kullanıcı sahiplenmeden önce sekmeyi kapatırsa sohbeti olay bağlar.
 
-Uç ayrıntısı chat OpenAPI'sindedir (#12) (karar 2026-12-09).
+Uç: `POST /v1/workspaces/{workspace_id}/conversations/claim`, ayrıntısı `contracts/openapi/chat.yaml` dosyasında (karar 2026-12-09).
 
 ### Yarıda kalan cevap
 

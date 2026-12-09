@@ -4,8 +4,16 @@ info:
   version: 0.1.0
   description: >
     Sohbetler, mesajlar ve akan cevaplar (SSE). Veri modeli: services/chat/SCHEMA.md.
-    Ortak kurallar: README.md. Misafir uçları ve anonim sohbetin sahiplenilmesi
-    bu dosyaya ikinci parçada eklenir.
+    Ortak kurallar: README.md.
+
+    Misafir (ücretsiz deneme) uçları /v1/trial/ altındadır ve X-Trial-Token ister
+    (karar 2026-12-09). Misafir yalnızca sohbet açabilir, mesaj gönderebilir,
+    kendi sohbetini okuyabilir ve cevabı durdurabilir; yeniden üretme, adlandırma,
+    silme ve model seçimi yoktur (model ücretsiz deneme kuralıyla seçilir,
+    olaylarda selection_mode = trial). Misafir yalnızca kendi oturumunun ve henüz hiçbir
+    hesaba bağlanmamış (workspace_id boş) sohbetlerini görür; sohbet sahiplenilince
+    misafir yolundan 404 döner. Kredi yerine ücretsiz hak düşer: rezerv adımının
+    yerine account'un consume ucu çağrılır, hak yoksa 429 trial_exhausted.
 
     Akan cevap (SSE): mesaj gönderme, sohbet açma ve yeniden üretme uçları
     text/event-stream döner. Olay türleri: meta (cevap başladı), delta (yeni metin
@@ -38,7 +46,9 @@ info:
     Bu servise özel hata kodları: answer_in_progress (409, sohbette hâlâ akan bir
     cevap var), request_in_progress (409, README §3), cannot_regenerate (409),
     model_not_available (422), model_required (422), idempotency_key_reused (422),
-    insufficient_credit (402). Doğrulama hatalarında errors[] içindeki kodlar:
+    insufficient_credit (402), trial_exhausted (429, misafir), trial_session_claimed
+    (401, misafir oturumu bu arada bir hesaba bağlandı; arayüz girişe yönlendirir).
+    Doğrulama hatalarında errors[] içindeki kodlar:
     empty, too_long, too_many_parts, unsupported_content_type. Akış başladıktan
     sonraki error olayı kodları: provider_error, timeout, connection_lost (chat ile
     model arasındaki bağlantı koptu; kullanıcının bağlantısının kopması hata değildir).
@@ -271,15 +281,209 @@ paths:
         "429": { $ref: "common.yaml#/components/responses/RateLimited" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /v1/workspaces/{workspace_id}/conversations/claim:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+    post:
+      operationId: claimTrialConversations
+      summary: Anonim sohbeti yeni hesaba bağlar (senkron sahiplenme)
+      description: >
+        Arayüz bunu yalnızca POST /me cevabında claimed_trial_session_id doluysa
+        çağırır, üyelik biter bitmez ve bekleyen mesajı göndermeden önce. İstek hem
+        kullanıcı token'ını hem misafir token'ını taşır. chat ikisinin de imzasını
+        doğrular, sonra account'a deneme oturumunun bu kullanıcıya bağlandığını sorar
+        (GET /internal/trial-sessions/{id}, user_id == uid). Oturum bu kullanıcıya
+        bağlı değilse (hiç bağlanmamış ya da başka hesaba bağlı) 404.
+
+        account geçici olarak yoksa 503. Arayüz taslağı göndermeden önce birkaç kez
+        (öneri: 3 kez, artan aralıkla) yeniden dener; yine olmazsa sohbeti sonra
+        user.registered olayı bağlar.
+
+        Hedef, kullanıcının kişisel çalışma alanı olmalıdır (olay da oraya bağlar);
+        kurumsal sürümde yeniden değerlendirilir. Oturumun workspace_id'si boş
+        sohbetlerine workspace_id ve created_by yazılır. Misafirin cevabı o sırada
+        hâlâ üretiliyor olabilir; bu sorun değildir (bkz. services/chat/SCHEMA.md).
+        Tekrar çağrılabilir: daha önce bağlanmış sohbetler değişmez ve yine listede
+        döner.
+      security:
+        - userBearer: []
+          trialToken: []
+      responses:
+        "200":
+          description: Bu oturumdan gelip bu çalışma alanına bağlı sohbetler (boş olabilir).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [conversation_ids]
+                properties:
+                  conversation_ids: { type: array, items: { type: string, format: uuid } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/trial/conversations:
+    get:
+      operationId: listTrialConversations
+      summary: Misafirin sohbetleri
+      description: Oturumun, henüz hesaba bağlanmamış sohbetleri; en son etkinlik üstte. Sayfalama yok, sayı küçüktür.
+      security: [{ trialToken: [] }]
+      responses:
+        "200":
+          description: Sohbetler.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Conversation" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+    post:
+      operationId: startTrialConversation
+      summary: Misafir ilk mesajla sohbet açar, cevap akar
+      description: >
+        Üye ucuyla aynı sıra, rezerv yerine ücretsiz hak:
+        1) Idempotency-Key kontrolü; 2) hakkı düşürmeyen kontroller: doğrulama (422),
+        mesaj gönderirken sohbetin sahipliği (404) ve akan cevap (409
+        answer_in_progress); 3) kullanıcı mesajının kimliği anahtardan belirlenimli
+        üretilir (aynı anahtar hep aynı kimliği verir, ör. UUIDv5(trial_session_id,
+        anahtar)); 4) account consume (bu kimlikle); 5) tek transaction'da anahtar,
+        sohbet, kullanıcı mesajı ve pending cevap; 6) akış.
+
+        Kimlik anahtardan türediği için aynı anahtarla eşzamanlı gelen tekrar consume'da
+        ikinci hak düşürmez; transaction'da anahtar çakışmasına düşer ve 409
+        request_in_progress alır. Misafirde kaybeden istek iptal edecek bir şey
+        bırakmaz. Hak düştükten sonra sohbette başka bir cevap başlamışsa istek 409
+        answer_in_progress alır; aynı anahtarla yeniden denemek hakkı ikinci kez
+        düşürmez (consume aynı kimliğe ilk cevabını verir).
+
+        Hak yoksa hiçbir satır yazılmaz, 429 trial_exhausted. consume 409
+        trial_session_claimed dönerse (oturum bu arada bir hesaba bağlandı) chat 401
+        trial_session_claimed döner; arayüz girişe yönlendirir. account geçici olarak
+        yoksa 503.
+      security: [{ trialToken: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { $ref: "#/components/schemas/UserContent" }
+      responses:
+        "200": { $ref: "#/components/responses/AnswerStream" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/InProgress" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TrialExhausted" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/trial/conversations/{conversation_id}/messages:
+    parameters:
+      - $ref: "#/components/parameters/ConversationId"
+    get:
+      operationId: listTrialMessages
+      summary: Misafir sohbetinin mesajları
+      security: [{ trialToken: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/Limit"
+        - $ref: "common.yaml#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Sayfa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/PageInfo"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/Message" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+    post:
+      operationId: sendTrialMessage
+      summary: Misafir mesaj gönderir, cevap akar
+      description: >
+        Ücretsiz hak birden fazlaysa sonraki mesajlar için. Bugün hak 1 olduğu için
+        ikinci mesaj 429 trial_exhausted alır ve arayüz kayıt ekranını açar; yazılan
+        mesaj arayüzde taslak olarak bekler. Sıra ve kurallar sohbet açmayla aynı
+        (sahiplik ve akan cevap kontrolü hak düşmeden önce yapılır).
+      security: [{ trialToken: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { $ref: "#/components/schemas/UserContent" }
+      responses:
+        "200": { $ref: "#/components/responses/AnswerStream" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/InProgress" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TrialExhausted" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/trial/messages/{message_id}:
+    parameters:
+      - $ref: "#/components/parameters/MessageId"
+    get:
+      operationId: getTrialMessage
+      summary: Misafirin tek mesajı (bağlantı kopunca cevabı okumak için)
+      security: [{ trialToken: [] }]
+      responses:
+        "200": { description: Mesaj., content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+
+  /v1/trial/messages/{message_id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/MessageId"
+    post:
+      operationId: cancelTrialMessage
+      summary: Misafirin akan cevabını durdurur
+      description: Üye ucuyla aynı davranış (202 işaret, bitmişse 200). Ücretsiz hak geri verilmez.
+      security: [{ trialToken: [] }]
+      responses:
+        "202": { description: Durdurma istendi., content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
+        "200": { description: Cevap zaten bitmişti; son hali., content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+
 components:
   securitySchemes:
     userBearer: { $ref: "common.yaml#/components/securitySchemes/userBearer" }
+    trialToken: { $ref: "common.yaml#/components/securitySchemes/trialToken" }
 
   parameters:
     ConversationId: { name: conversation_id, in: path, required: true, schema: { type: string, format: uuid } }
     MessageId: { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
 
   responses:
+    TrialExhausted:
+      description: >
+        Ücretsiz hak yok (trial_exhausted) ya da hız sınırı (rate_limited). Hak
+        bittiyse arayüz kayıt ekranını açar. chat bu cevabı account'tan aldığında
+        tekrar denemez.
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/components/schemas/Problem" }
     AnswerStream:
       description: >
         Akan cevap. Olaylar sırayla: bir meta, sıfır ya da daha çok delta, sonra
