@@ -24,7 +24,7 @@
         "trial_session_id": { "type": ["string", "null"], "format": "uuid", "description": "Üye mesajında null." },
         "reservation_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null." },
         "model_id": { "type": ["string", "null"], "format": "uuid", "description": "Model seçilmeden hata olduysa null." },
-        "error_code": { "type": "string", "description": "Ör. provider_error, timeout, connection_lost. Kullanıcının durdurması hata değildir: message.completed + finish_reason=cancelled olarak yayınlanır." },
+        "error_code": { "type": "string", "description": "Ör. provider_error, timeout, connection_lost, interrupted (chat cevap akarken çöktü, bekçi görev kapattı; token sayıları boş, cost 0). Kullanıcının durdurması hata değildir: message.completed + finish_reason=cancelled olarak yayınlanır." },
         "cost": { "type": "integer", "minimum": 0, "description": "Sağlayıcı ücret aldıysa USD mikro-cent, almadıysa 0. Kullanıcıdan alınmaz; platformun kaybıdır." },
         "input_tokens": { "type": ["integer", "null"], "minimum": 0, "description": "Hataya kadar harcanan giriş token'ı. Sağlayıcıya ulaşılmadıysa null." },
         "output_tokens": { "type": ["integer", "null"], "minimum": 0, "description": "Hataya kadar üretilen çıkış token'ı. Sağlayıcıya ulaşılmadıysa null." },

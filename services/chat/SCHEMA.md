@@ -120,6 +120,8 @@ Kurallar:
 - Kullanıcı cevabı durdurursa mesaj `cancelled` olur, o ana kadar gelen kısım saklanır ve gösterilir. Durdurma hata değildir: `message.completed` olayı `finish_reason = cancelled` ile yayınlanır, üretilen kısım ücretlendirilir (karar 2026-12-09).
 - Bizim taraftaki hata (sağlayıcı hatası, zaman aşımı, kopan bağlantı) mesajı `failed` yapar ve `message.failed` yayınlanır. Kullanıcıdan kredi alınmaz.
 - Bir cevabın süre sınırı 5 dakikadır; aşan cevap `failed` (`timeout`) olur. `chat` rezerv isterken bu süre sınırını `billing`'e bildirir.
+- İçerik ne zaman yazılır: kullanıcı mesajının içeriği modele gitmeden önce yazılır. Cevabın içeriği akış sırasında bellekte toplanır ve cevap bittiğinde (`completed` ya da `cancelled`) durumla aynı transaction içinde bir kez yazılır. `chat` akış sırasında çökerse yarım metin kaybolur; kullanıcıdan kredi alınmadığı için kaybı yoktur, "Yeniden dene" ile yeni bir cevap üretir (karar 2026-12-09).
+- Yarıda kalan cevaplar bir bekçi görevle kapatılır, bkz. [Akışlar](#yarıda-kalan-cevap).
 
 Bilinçli olarak tutulmayanlar:
 
@@ -130,7 +132,7 @@ Bilinçli olarak tutulmayanlar:
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
-| `message_id` | uuid | hayır | Birincil anahtar ve FK → `tbl_messages.id`. Her mesajın tek içeriği vardır (bire-bir). |
+| `message_id` | uuid | hayır | Birincil anahtar ve FK → `tbl_messages.id`. Her mesajın en fazla bir içeriği vardır (bire-bir). Yarıda kalıp `failed` olan cevabın içerik satırı olmayabilir. |
 | `body_encrypted` | bytea | hayır | Mesajın içeriği, şifreli. Şifresi çözülünce bir parça listesidir (JSON): `[{"type": "text", "text": "…"}]`. İleride görsel parçası (`{"type": "image", "file_id": "…"}`) eklenir; dosyanın kendisi burada değil, ayrı depoda durur. |
 | `key_id` | text | hayır | Hangi anahtarla şifrelendiği. Anahtar değiştirilse de (rotasyon) eski mesajlar çözülebilsin diye. |
 
@@ -168,6 +170,7 @@ Index'ler, ekranın sık sorduğu sorular için açılır:
 | `tbl_conversations (workspace_id, updated_at DESC)`, yalnızca `deleted_at IS NULL` olanlar | "Bu çalışma alanının sohbetlerini en yeniden eskiye göster" |
 | `tbl_conversations (trial_session_id)`, yalnızca `trial_session_id IS NOT NULL` olanlar | "Bu ziyaretçinin sohbeti hangisi?" ve üyelik sonrası bağlama |
 | `tbl_messages (conversation_id, seq)` (UNIQUE kuralı bunu zaten sağlar) | "Bu sohbetin mesajlarını sırayla getir" |
+| `tbl_messages (created_at)`, yalnızca `status IN ('pending', 'streaming')` olanlar | "Süresi geçtiği hâlde hâlâ yazılıyor görünen mesaj var mı?" (bekçi görev). Bu durumdaki mesaj az olduğu için index küçük kalır. |
 | `tbl_outbox (created_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilmeyi bekleyen olaylar hangileri?" |
 
 ## Akışlar
@@ -178,6 +181,17 @@ Index'ler, ekranın sık sorduğu sorular için açılır:
 2. Ziyaretçi üye olunca `account` servisi `user.registered` olayını yayınlar (içinde yeni `workspace_id`, kullanıcı kimliği ve eski `trial_session_id`).
 3. `chat` olayı dinler ve `tbl_processed_events` tablosuna bakar. Olay daha önce işlenmişse durur.
 4. `trial_session_id` eşleşen sohbetlere `workspace_id` ve `created_by` yazılır. Olay `tbl_processed_events` tablosuna eklenir. İki işlem aynı transaction içindedir.
+
+### Yarıda kalan cevap
+
+`chat` cevap akarken çökerse (sunucu yeniden başladı, süreç öldü) mesaj `pending` ya da `streaming` durumunda kalır ve olay yayınlanmaz. Kredi rezervi açık, kullanım kaydı yok, kullanıcı dönen bir simge görür. Bunu bir bekçi görev kapatır:
+
+1. `chat` içinde dakikada bir çalışır (outbox gönderici gibi ayrı bir süreç).
+2. Süre sınırı + 2 dakika (bugün 7 dakika) önce oluşturulmuş ve hâlâ `pending` ya da `streaming` olan `assistant` mesajlarını bulur.
+3. Her biri için tek bir transaction içinde: mesaj `failed` olur, `error_code = interrupted`, `completed_at` dolar; `message.failed` olayı `tbl_outbox`'a yazılır. Token sayıları bilinmediği için boş, `cost` 0'dır; kayıt tahmini olarak işaretlenir (bayrak: #55, durdurma ve kopmada token sayımı). Sağlayıcıya ödenen gerçek tutar LiteLLM kayıtlarında görülür.
+4. Durum değişikliği koşulludur: yalnızca durum hâlâ `pending` ya da `streaming` ise yapılır. Aynı anda cevap gerçekten biterse ya da bekçinin iki kopyası çalışırsa, ilk davranan kazanır, diğeri hiçbir şey yapmaz. Böylece aynı mesaj için iki olay çıkmaz.
+
+Sonuç: `billing` rezervi iptal eder (kredi kesilmez), `usage` başarısız kaydı yazar, arayüz "Cevap yarıda kaldı" ve "Yeniden dene" gösterir. 2 dakikalık pay, rezervin süresinden (süre sınırı + 10 dakika) kısa olduğu için rezerv kendi kendine dolmadan iptal edilir.
 
 ### Silme
 
@@ -196,6 +210,7 @@ Index'ler, ekranın sık sorduğu sorular için açılır:
 - Arama, başlangıçta servis içinde çözülerek yapılır (yalnızca o çalışma alanının verisi). Arama yavaşlarsa ayrı bir arama indeksi bir ADR ile değerlendirilir.
 - Başka servislerin kimlikleri (`workspace_id`, `created_by`, `model_id`, `reservation_id`, `media_job_id`) sütun olarak tutulur ama FK değildir. Her servisin veritabanı ayrıdır.
 - Silme önce yumuşak silmedir (`deleted_at`), sonra kalıcı silme gelir.
+- Çökmede yarım kalan cevabın metni saklanmaz; mesaj bekçi görevle `failed` (`interrupted`) olur, maliyet 0 ve tahmini olarak kaydedilir (karar 2026-12-09).
 
 ## Açık sorular
 
