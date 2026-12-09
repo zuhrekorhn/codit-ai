@@ -7,7 +7,52 @@ info:
     bunları `$ref: common.yaml#/components/...` ile kullanır. Kurallar için bkz. README.md.
 paths: {}
 components:
+  securitySchemes:
+    userBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Kullanıcının Keycloak erişim token'ı. uid, wids ve roles claim'lerini taşır.
+    serviceBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Servisin client credentials ile aldığı token. Yalnızca /internal/ uçlarında.
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Her yeni işlem için istemcinin ürettiği UUID. Tekrar denemelerde aynı değer gönderilir.
+      schema: { type: string, format: uuid }
+    WorkspaceId:
+      name: workspace_id
+      in: path
+      required: true
+      description: Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404.
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez.
+      schema: { type: string }
+
   schemas:
+    PageInfo:
+      type: object
+      description: Sayfalı listelerde items dizisinin yanında döner.
+      required: [next_cursor]
+      properties:
+        next_cursor:
+          type: [string, "null"]
+          description: Sonraki sayfa için imleç. null ise liste bitmiştir.
     Problem:
       type: object
       description: Hata cevabı (RFC 9457 Problem Details). İçerik türü application/problem+json.
@@ -83,7 +128,7 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     Conflict:
-      description: Kaynağın durumu bu işleme izin vermiyor.
+      description: Kaynağın durumu bu işleme izin vermiyor ya da aynı Idempotency-Key ile istek hâlâ sürüyor.
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }

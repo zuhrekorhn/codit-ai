@@ -103,7 +103,7 @@ Kullanıcıya ait veriler adreste çalışma alanıyla istenir: `/workspaces/{wo
 
 ### Kurallar
 
-- Kullanıcı ve çalışma alanı kimliği istek gövdesinden (body) alınmaz; yalnızca token'dan ve adresten gelir. Gövdedeki `user_id`'ye güvenilmez.
+- Kullanıcıya açık uçlarda kullanıcı ve çalışma alanı kimliği istek gövdesinden (body) alınmaz; yalnızca token'dan ve adresten gelir. Gövdedeki `user_id`'ye güvenilmez. (Servisler arası `/internal/` uçlar için bkz. 5. bölüm.)
 - Admin uçları `roles` içinde `admin` arar.
 - Bilinen sınır: `wids` token yenilenene kadar (en fazla token ömrü kadar) eski kalabilir. Tek kişisel alanla sorun değildir. Kurumsal sürümde üye çıkarma anında etkili olmalıysa bu karar yeniden değerlendirilir.
 
@@ -113,16 +113,71 @@ Misafirin Keycloak token'ı yoktur. `account`, deneme oturumu açılınca imzal�
 
 ## 3. Tekrarlanan istek (idempotency)
 
-Sırada (#9).
+Aynı istek iki kez gelebilir: kullanıcı butona iki kez basar, bağlantı koptuğu için arayüz tekrar dener ya da servisler arası çağrıda istemci tekrar dener (her senkron çağrıda en fazla 2 tekrar kuralı). Para harcatan ya da bir şey oluşturan istek ikinci kez işlenmemelidir.
+
+### Kullanıcıdan gelen istekler: `Idempotency-Key` başlığı
+
+Bir şey oluşturan ya da para harcatan `POST` uçları (mesaj gönderme, yeniden üretme, görsel isteme, ödeme başlatma) `Idempotency-Key` başlığını zorunlu ister. Arayüz her yeni işlem için bir UUID üretir ve tekrar denemelerde aynı değeri gönderir.
+
+| Durum | Sunucunun cevabı |
+| --- | --- |
+| Anahtar ilk kez geliyor | İstek işlenir, cevap anahtarla birlikte saklanır. |
+| Aynı anahtar, aynı istek gövdesi, ilk istek bitmiş | İş tekrar yapılmaz, saklanan cevap aynen döner. |
+| Aynı anahtar, aynı gövde, ilk istek hâlâ sürüyor | `409` + `code: request_in_progress`. |
+| Aynı anahtar, farklı gövde | `422` + `code: idempotency_key_reused`. |
+
+Anahtarlar servisin kendi veritabanında, iş verisiyle aynı transaction içinde saklanır (`tbl_idempotency_keys`: anahtar, çalışma alanı, istek gövdesinin hash'i, cevap, zaman). 24 saat sonra silinir. Tablo, bu başlığı kullanan servislerin şemasına OpenAPI taslağı yazılırken eklenir.
+
+### Servisler arası çağrılar: doğal anahtar
+
+Servisler arası çağrılarda ayrı başlık gerekmez; isteğin kendi kimliği anahtardır. Örnek: `chat` → `billing` rezerv isteği mesaj kimliğini taşır; `billing`'de `(source, ref_id)` benzersizdir. Aynı mesaj için ikinci istek yeni rezerv açmaz, var olan rezervi döner.
 
 ## 4. Sayfalama
 
-Sırada (#9).
+Listeler parça parça döner. Sayfa numarası değil **imleç (cursor)** kullanılır: liste okunurken yeni kayıt eklenince sayfa numaraları kayar (aynı sohbet iki kez görünür ya da biri atlanır), imleç kaymaz. Büyük tablolarda da hızlıdır.
+
+İstek: `GET /workspaces/{workspace_id}/conversations?limit=20&cursor=eyJ1cGRhdGVk…`
+
+```json
+{
+  "items": [ { "id": "c-1…", "title": "…" } ],
+  "next_cursor": "eyJ1cGRhdGVk…"
+}
+```
+
+- `limit`: varsayılan 20, en fazla 100.
+- `cursor`: önceki cevabın `next_cursor` değeri. İlk sayfada gönderilmez.
+- `next_cursor: null` ise liste bitmiştir.
+- İmleç, istemci için anlamsız bir metindir (içinde son kaydın sıralama değeri vardır). İstemci onu çözmeye ya da kendisi üretmeye çalışmaz.
+- Toplam sayı (`total`) dönmez; gerekiyorsa ayrı bir uçla verilir.
 
 ## 5. Servisler arası kimlik
 
-Sırada (#9).
+Bir servis başka bir servisi çağırdığında (ör. `chat` → `billing` rezerv) kendi adına bir **servis token'ı** kullanır.
 
-## 6. İzleme ve sürümleme
+- Her servisin Keycloak'ta kendi istemcisi (client) vardır ve token'ı client credentials yöntemiyle alır. Token'da çağıranın adı (`azp`, ör. `chat`) yazar.
+- Servis token'ı süresi dolana kadar saklanır ve tekrar kullanılır; her çağrıda yeniden alınmaz.
+- Servislerin birbirine açtığı uçlar `/internal/` ile başlar. Traefik bu uçları dışarıya açmaz.
+- Çağrılan servis token'ı doğrular ve çağıranın o uca izinli olup olmadığına bakar. Örnek: `billing`'in `/internal/reservations` ucunu yalnızca `chat` ve `media-jobs` çağırabilir.
+- Servis token'ında kullanıcı yoktur. `/internal/` uçlarında çalışma alanı ve kullanıcı kimliği istek gövdesinde gelir; çağıran doğrulanmış bir servis olduğu için buna güvenilir. "Kimlik gövdeden alınmaz" kuralı kullanıcıya açık uçlar içindir.
 
-Sırada (#9).
+## 6. İzleme, sürümleme ve genel biçim
+
+### İzleme
+
+- Her istek W3C `traceparent` başlığını taşır (OpenTelemetry standardı). Gateway ilk isteğe ekler; servisler başka bir servisi çağırırken ve olay yayınlarken aynı izi devam ettirir.
+- Hata cevabındaki `trace_id`, bu izin kimliğidir. Log satırları da aynı `trace_id`'yi yazar.
+
+### Sürümleme
+
+- Adres sürümle başlar: `/v1/workspaces/...`.
+- Alan eklemek geriye uyumludur, aynı sürümde yapılır. İstemciler bilmedikleri alanı yok sayar (olaylardaki kuralın aynısı).
+- Alan silmek, adını ya da türünü değiştirmek, bir ucu kaldırmak geriye uyumsuzdur: `/v2/` açılır, eski sürüm bir süre birlikte çalışır.
+
+### Genel biçim
+
+- JSON alan adları `snake_case`.
+- Kimlikler UUID, metin olarak.
+- Zamanlar ISO 8601, UTC: `2026-12-09T14:05:00Z`.
+- Para tam sayıdır, birim alan adındadır (`cost`, `price_usd_cents`); bkz. `docs/CONTRIBUTING.md`.
+- Boş değer alan atlanarak değil, `null` yazılarak gönderilir.
