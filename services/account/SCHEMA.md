@@ -148,6 +148,7 @@ Kurallar:
 - Satırlar değiştirilmez ve silinmez.
 - Bir türün geçerli durumu, o türün `created_at` sırasına göre en son satırıdır.
 - Kullanıcının geçerli onayı metnin son sürümüne ait değilse yeni metin gösterilir ve tekrar onay istenir.
+- Zorunlu onaylar (şimdilik `terms` ve `privacy_notice`) geri alınamaz; bunları istemeyen kullanıcı hesabını siler. İsteğe bağlı onaylar her zaman geri alınabilir ve geri alma sürüm kontrolüne takılmaz.
 - `consent.changed` olayı planlanmıştır ama dinleyeni olmadığı için şimdilik yayınlanmaz (bkz. `contracts/events/README.md`).
 
 Örnek (Ayşe):
@@ -198,6 +199,21 @@ Neden gizli anahtarla hash (HMAC)? Düz hash'te IP adreslerinin sayısı sınır
 - `t-2` aynı cihazdan (`a71b…`) geldi. Bu cihaz hakkını `t-1` ile kullandığı için `t-2`'ye ücretsiz mesaj verilmez, kayıt ekranı açılır.
 - `t-3` aynı IP'den (`9c4e…`) ama farklı bir cihazdan geldi, örneğin aynı ofisteki bir iş arkadaşı. Bu IP'den son 24 saatte açılan oturum sayısı eşiğin altında olduğu için ücretsiz mesaj verilir.
 
+### Planlanan: `tbl_trial_settings` — deneme ayarları (öneri)
+
+Günlük ücretsiz mesaj tavanı ve IP eşiği işletme kararıdır ve zamanla değişir (ör. bot saldırısında tavan hemen düşürülür). Bu yüzden kodda değil, admin panelden değiştirilebilir bir ayarda durur.
+
+- Şimdi (Faz 2–4): değerler yapılandırmadan (`.env`) gelen varsayılanlardır. Admin panel yoktur.
+- Admin panel yazılınca: bu tablo eklenir, admin panel değerleri `account`'un bir admin ucuyla değiştirir (`roles` içinde `admin` gerekir). Tabloda değer yoksa `.env`'deki varsayılan kullanılır.
+- Her değişiklik "kim, ne zaman, eski değer, yeni değer" bilgisiyle denetim loguna yazılır (#18).
+
+| Ayar | Açıklama | Varsayılan (öneri) |
+| --- | --- | --- |
+| `daily_free_message_cap` | Bir günde bütün ziyaretçilere verilebilecek toplam ücretsiz mesaj | yönetim belirleyecek |
+| `ip_session_threshold_24h` | Aynı IP'den 24 saatte açılabilecek deneme oturumu | 10 |
+
+Ayarlar az ve seyrek değiştiği için `account` bunları kısa süre (öneri: 1 dakika) önbellekte tutar, her mesajda veritabanına sormaz.
+
 ### `tbl_outbox` — giden olaylar
 
 Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `account` şu olayları yayınlar: `user.registered`, `user.deleted`. Şemaları `contracts/events/` altındadır.
@@ -219,13 +235,21 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 ### Ücretsiz deneme
 
-1. Ziyaretçi ilk mesajı yazar. Arayüz Cloudflare Turnstile kontrolünü yapar.
-2. `chat`, `account`'a HTTP ile sorar: "Bu oturum ücretsiz mesaj atabilir mi?" Oturum yoksa açılır.
-3. `account` iki şeye bakar:
+1. Ziyaretçi ilk mesajı yazar. Arayüz Cloudflare Turnstile kontrolünü yapar ve `account`'tan deneme oturumu açtırır (`POST /v1/trial-sessions`). `account` Turnstile cevabını doğrular, oturumu açar ve imzalı bir misafir token'ı verir. Tarayıcıda geçerli bir misafir token'ı zaten varsa bu adım atlanır.
+2. Arayüz mesajı misafir token'ıyla (`X-Trial-Token`) `chat`'e gönderir. `chat` token'ın imzasını `account`'un açık anahtarlarıyla kendisi doğrular, sonra `account`'a sorar: "Bu oturum ücretsiz mesaj atabilir mi?" (`POST /internal/trial-sessions/{id}/consume`, mesaj kimliğiyle).
+3. `account` şunlara bakar:
+   - Bu oturum bir hesaba bağlanmış mı? (Bağlıysa ücretsiz hak yoktur, kullanıcı artık üyedir.)
    - Bu oturum ya da aynı `device_hash` ile hakkını kullanmış bir oturum var mı?
    - Son 24 saatte aynı `ip_hash` ile açılan oturum sayısı eşiği (öneri: 10) aştı mı?
+   - Bugün bütün ziyaretçilere verilen ücretsiz mesaj sayısı günlük tavana ulaştı mı? Tavan, bot saldırısına karşı maliyet sigortasıdır; sayısı yönetimle belirlenir ve admin panelden değiştirilir (bkz. `tbl_trial_settings`).
 
-   İkisi de "hayır" ise `messages_used` 1 artırılır ve izin verilir. Biri "evet" ise izin verilmez, kayıt ekranı açılır.
+   Hepsi "hayır" ise `messages_used` 1 artırılır ve izin verilir. Artırma tek bir koşullu güncellemeyle yapılır (yalnızca sınırın altındaysa artar), böylece iki sekmeden aynı anda gelen iki mesajın ikisi birden geçemez. Biri "evet" ise izin verilmez (`429 trial_exhausted`), kayıt ekranı açılır.
+
+   IP adresi yalnızca güvenilen kaynaktan (Cloudflare ya da Traefik'in güvendiği proxy) okunur. Cihaz parmak izi istemciden geldiği için değiştirilebilir; güvenlik değil kolaylık önlemidir. Asıl korumalar Turnstile, IP eşiği ve günlük tavandır.
+
+   Aynı mesaj için tekrar gelen istek hakkı ikinci kez düşmez. Bunun için kullanılan mesaj kimlikleri saklanır (öneri: `tbl_trial_messages` tablosu, `message_id` birincil anahtar, `trial_session_id`, `outcome` (`granted` ya da `trial_exhausted`), `created_at`; tekrar gelen istek `outcome`'a göre ilk cevabı alır). Satırın eklenmesi ve `messages_used` artırımı aynı transaction içindedir. Tablo kod yazılırken şemaya eklenir.
+
+Misafir token'ı (öneri): `account`'un kendi gizli anahtarıyla imzaladığı kısa bir JWT. İçinde oturum kimliği ve son geçerlilik zamanı vardır (öneri: 7 gün, deneme oturumunun saklama süresiyle aynı). Açık anahtarlar `GET /internal/trial-token-keys` ucundadır; `chat` bunları önbellekte tutar ve her istekte `account`'a sormaz. Uç ayrıntıları `contracts/openapi/account.yaml` dosyasındadır.
 
 ### İlk giriş (profil açılması)
 
@@ -233,13 +257,20 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 2. `account`, token'daki `sub` değerini `tbl_users` tablosunda arar. Bulamazsa tek bir transaction içinde:
    - `tbl_users` satırını açar.
    - Kişisel çalışma alanını (`kind = personal`) ve `owner` üyeliğini açar.
-   - Tarayıcıda bir deneme oturumu varsa onu kullanıcıya bağlar (`user_id`, `claimed_at`).
-   - `user.registered` olayını `tbl_outbox` tablosuna yazar. İçinde kullanıcı kimliği, `workspace_id` ve varsa `trial_session_id` bulunur.
+   - Tarayıcıda bir deneme oturumu varsa ve henüz hiçbir hesaba bağlanmamışsa onu kullanıcıya bağlar (`user_id`, `claimed_at`). Geçersiz ya da başka hesaba bağlanmış oturum kaydı engellemez, yok sayılır.
+   - `user.registered` olayını `tbl_outbox` tablosuna yazar. İçinde kullanıcı kimliği, `workspace_id` ve bu kayıtta kullanıcıya bağlanan `trial_session_id` bulunur (bağlanan olmadıysa boş; yok sayılan oturum olaya yazılmaz).
    - Transaction başarılı olunca `uid` (kullanıcı kimliği) ve `wids` (çalışma alanları) değerlerini Keycloak'ta kullanıcının özelliklerine yazar. Keycloak bunları sonraki token'lara ekler; arayüz token'ı yeniler. Böylece diğer servisler her istekte `account`'a sormaz (bkz. `contracts/openapi/README.md`, Kimlik doğrulama). Keycloak'a yazma başarısız olursa bir sonraki `POST /me` çağrısında tekrar denenir.
-3. Kullanıcıya sözleşme ve aydınlatma metni gösterilir. Onayları `tbl_consents` tablosuna yazılır. Zorunlu onaylar verilmeden uygulama kullanılamaz.
+3. Kullanıcıya sözleşme ve aydınlatma metni gösterilir. Onayları `tbl_consents` tablosuna yazılır. Zorunlu onaylar verilmeden uygulama kullanılamaz (şimdilik yalnızca arayüzde zorlanır; bilinen sınır, bkz. `contracts/openapi/README.md`).
 4. `chat`, `user.registered` olayıyla anonim sohbeti yeni çalışma alanına bağlar (bkz. chat şeması).
 
-Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kuralı ikinci profilin açılmasını engeller.
+Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kuralı ikinci profilin açılmasını engeller; bu hata yakalanır ve ikinci istek var olan profili alır. Keycloak'a yazma başarısız olursa profil açık kalır, istek `503` alır ve arayüz yeniden dener.
+
+### Hesap silme
+
+1. Kullanıcı son 5 dakika içinde parolasını girmiş olmalıdır; değilse arayüz onu Keycloak'ta yeniden giriş yapmaya yollar.
+2. Tek bir transaction içinde `deleted_at` dolar ve `user.deleted` olayı `tbl_outbox` tablosuna yazılır.
+3. `account` kullanıcıyı Keycloak'ta devre dışı bırakır ve bütün oturumlarını kapatır; kullanıcı yeni token alamaz. Başarısız olursa arka planda yeniden denenir.
+4. Silinmiş hesapla gelen istekler `409 account_deleted` alır. Elde kalan erişim token'ı en fazla token ömrü kadar diğer servislerde geçerli kalır (bilinen sınır, bkz. `contracts/openapi/README.md`).
 
 ## Verilen kararlar
 
@@ -263,3 +294,7 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 - Hangi onay türleri zorunlu, hangileri isteğe bağlı? Türlerin listesi KVKK danışmanıyla netleşecek.
 - Hash için kullanılan gizli anahtar nasıl değiştirilecek? Faz 2'de anahtar yönetimiyle birlikte karar verilecek.
 - Gönderilmiş `tbl_outbox` kayıtları ne kadar süre saklanacak?
+- Ücretsiz mesaj düşüldükten sonra cevap bizim taraftaki bir hatayla üretilemezse hak geri verilecek mi? (Öneri: evet, `message.failed` ile; dinleyici eklenince karar verilir.)
+- Cihaz parmak izini arayüz nasıl üretecek? Faz 4'te arayüz yazılırken seçilecek.
+- Günlük toplam ücretsiz mesaj tavanı kaç olacak? (Yönetim; aylık API bütçesiyle birlikte. Değer sonradan admin panelden değiştirilebilir.)
+- Hesap silindikten sonra elde kalan token'la (en fazla token ömrü kadar) yazılan veri, `user.deleted` işleyicisi çoktan çalıştıysa temizlenmeden kalabilir. Nasıl kapatılacak? (Öneri: her servisin kalıcı silme işi `workspace_id`'ye göre token ömründen sonra bir kez daha çalışır. Hesap silme kodu yazılırken karar verilir.)

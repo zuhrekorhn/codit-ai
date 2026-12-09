@@ -106,10 +106,12 @@ Kullanıcıya ait veriler adreste çalışma alanıyla istenir: `/workspaces/{wo
 - Kullanıcıya açık uçlarda kullanıcı ve çalışma alanı kimliği istek gövdesinden (body) alınmaz; yalnızca token'dan ve adresten gelir. Gövdedeki `user_id`'ye güvenilmez. (Servisler arası `/internal/` uçlar için bkz. 5. bölüm.)
 - Admin uçları `roles` içinde `admin` arar.
 - Bilinen sınır: `wids` token yenilenene kadar (en fazla token ömrü kadar) eski kalabilir. Tek kişisel alanla sorun değildir. Kurumsal sürümde üye çıkarma anında etkili olmalıysa bu karar yeniden değerlendirilir.
+- Bilinen sınır: hesap silinince `account` kullanıcıyı Keycloak'ta devre dışı bırakır ve oturumlarını kapatır; yeni token alınamaz. Elde kalan erişim token'ı ise en fazla token ömrü kadar (öneri 5 dakika) diğer servislerde geçerli kalır, çünkü servisler token'ı `account`'a sormadan doğrular. `user.deleted` işleyicisi olayı genellikle birkaç saniyede işler; bu sürede yazılan veri işleyiciden sonra gelirse temizlenmeden kalabilir. Nasıl kapatılacağı açık sorudur (öneri: her servisin kalıcı silme işi `workspace_id`'ye göre token ömründen sonra bir kez daha çalışır; bkz. account şeması).
+- Bilinen sınır: zorunlu KVKK onaylarının verilmiş olması şimdilik yalnızca arayüzde kontrol edilir; API'yi doğrudan çağıran biri onaysız kullanabilir. Sunucu tarafında zorlama (ör. onay durumunun da Keycloak'a yazılıp token'la taşınması) dışarıdan kullanıcı alınmadan önce, Faz 3'te eklenir.
 
 ### Ücretsiz deneme (misafir)
 
-Misafirin Keycloak token'ı yoktur. `account`, deneme oturumu açılınca imzalı bir misafir token'ı verir; misafir istekleri bunu ayrı bir başlıkla taşır. Ayrıntısı account sözleşmesinde (#11).
+Misafirin Keycloak token'ı yoktur. Tarayıcı deneme oturumunu doğrudan `account`'tan açtırır (`POST /v1/trial-sessions`); `account` imzalı bir misafir token'ı verir. Misafir istekleri bunu `X-Trial-Token` başlığıyla taşır. `chat` imzayı `account`'un açık anahtarlarıyla kendisi doğrular; ücretsiz hakkı düşmek için `account`'un `/internal/` ucunu çağırır. Ayrıntısı [account.yaml](account.yaml) dosyasında (karar 2026-12-09).
 
 ## 3. Tekrarlanan istek (idempotency)
 

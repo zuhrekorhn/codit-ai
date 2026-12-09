@@ -44,7 +44,7 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | Tarayıcı → gateway → servisler | HTTPS + JWT |
 | chat → model (tahmini maliyet ve seçim, sonra cevap) | HTTP; cevap SSE ile streaming |
 | chat → billing (rezerv; tutar USD mikro-cent, krediye `billing` çevirir) | HTTP, senkron |
-| chat → account (ücretsiz deneme hakkı) | HTTP, senkron |
+| chat → account (ücretsiz deneme hakkını düşme; deneme oturumunun kime bağlandığı; misafir token'ının açık anahtarları) | HTTP, senkron |
 | media-jobs → billing (rezerv ve plan kontrolü) | HTTP, senkron |
 | media-jobs → model (katalog ve birim fiyat) | HTTP, senkron |
 | model → LiteLLM | HTTP (OpenAI formatı) |
@@ -72,8 +72,8 @@ Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
 
 ### Ücretsiz ilk mesaj
 
-1. Anonim ziyaretçiye geçici oturum kimliği verilir, Cloudflare Turnstile kontrolü yapılır.
-2. `account` deneme hakkını oturum, IP ve cihaz üzerinden kontrol eder.
+1. Tarayıcı Cloudflare Turnstile kontrolünü yapar ve `account`'tan deneme oturumu açtırır; `account` imzalı bir misafir token'ı verir.
+2. Tarayıcı mesajı misafir token'ıyla `chat`'e gönderir. `chat`, `account`'a sorar; `account` deneme hakkını oturum, cihaz ve IP üzerinden kontrol edip düşer.
 3. Mesaj ucuz bir modele gider, kredi yerine deneme hakkı düşülür.
 4. İkinci mesajda kayıt/giriş ekranı açılır, yazılan mesaj taslak olarak bekler.
 5. Kullanıcı Keycloak'ta kayıt olup ilk kez girince `account` profili ve kişisel çalışma alanını açar. `user.registered` olayıyla anonim sohbet yeni hesaba bağlanır, taslak gönderilir.

@@ -185,7 +185,7 @@ Index'ler, ekranın sık sorduğu sorular için açılır:
 
 Olay birkaç milisaniye ile birkaç saniye arasında gecikebilir. Kullanıcı üye olur olmaz bekleyen mesajını gönderirse mesaj, sohbet bağlanmadan `chat`'e ulaşabilir ve `404` alır. Bunu önlemek için arayüz üyelik biter bitmez, mesajı göndermeden önce sohbeti senkron olarak **sahiplenir**:
 
-5. Arayüz `chat`'in sahiplenme ucunu çağırır. İstek hem yeni kullanıcı token'ını (`uid`, `wids`) hem misafir token'ını (`trial_session_id`) taşır; ikisi birden doğrulanmadan sahiplenme yapılmaz, böylece kimse başkasının anonim sohbetini alamaz.
+5. Arayüz `chat`'in sahiplenme ucunu çağırır. İstek hem yeni kullanıcı token'ını (`uid`, `wids`) hem misafir token'ını (`trial_session_id`) taşır. `chat` iki imzayı da doğrular, sonra `account`'a deneme oturumunun bu kullanıcıya bağlandığını sorar (`GET /internal/trial-sessions/{id}`, `user_id == uid`). Üçü birden tutmadan sahiplenme yapılmaz; böylece başkasının misafir token'ını ele geçiren biri o sohbeti kendi hesabına alamaz.
 6. `chat` 4. adımdaki yazmayı yapar ve döner. Mesaj ondan sonra gönderilir.
 7. Olay sonra gelirse 4. adım bir şey değiştirmez (yalnızca `workspace_id IS NULL` olan sohbetler güncellenir) ve olay işlenmiş olarak kaydedilir. Kullanıcı sahiplenmeden önce sekmeyi kapatırsa sohbeti olay bağlar.
 

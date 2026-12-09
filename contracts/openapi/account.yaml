@@ -1,0 +1,382 @@
+openapi: 3.1.0
+info:
+  title: Codit AI — account servisi
+  version: 0.1.0
+  description: >
+    Profil, çalışma alanları, KVKK onayları, hesap silme ve ücretsiz deneme.
+    Veri modeli: services/account/SCHEMA.md. Ortak kurallar: README.md.
+
+    Bu servise özel hata kodları: profile_required (401), reauth_required (401),
+    turnstile_failed (403), account_deleted (409), trial_session_claimed (409),
+    message_id_conflict (409), outdated_document_version (422),
+    required_consent_cannot_be_revoked (422), trial_exhausted (429).
+
+    Silinmiş hesapla gelen istekler, aşağıda ayrıca yazılanlar dışında,
+    409 account_deleted alır.
+
+    Çalışma alanı uçları: ilk sürümde her kullanıcının tek kişisel alanı vardır ve
+    GET /v1/me içinde listelenir. Kurumsal sürümde (üye ekleme, alan adı değiştirme)
+    ayrı uçlar yazılır.
+servers:
+  - url: /
+paths:
+  /v1/me:
+    post:
+      operationId: createProfile
+      summary: İlk giriş, profili açar
+      description: >
+        uid'siz token kabul eden tek uçtur. Token'daki sub tanınmıyorsa tek
+        transaction içinde profil, kişisel çalışma alanı ve owner üyeliği açılır,
+        user.registered outbox'a yazılır. Sonra uid ve wids Keycloak'ta kullanıcıya
+        yazılır; arayüz token'ı yeniler.
+
+        Profil zaten varsa yeni bir şey açılmaz, 200 döner ve Keycloak'a yazma
+        gerekiyorsa yeniden denenir. Aynı anda gelen iki istekte ikinci profil
+        keycloak_sub UNIQUE kuralına takılır; bu hata yakalanır ve 200'e çevrilir.
+
+        Keycloak'a yazma başarısız olursa profil açık kalır ama 503 döner; arayüz
+        biraz bekleyip bu ucu yeniden çağırır (sonraki çağrı 200 alır).
+
+        Deneme oturumu yalnızca profil açılırken (201 yolunda) bağlanır: X-Trial-Token
+        geldiyse ve oturum henüz hiçbir hesaba bağlanmamışsa (claimed_at boş)
+        kullanıcıya bağlanır. Geçersiz, süresi dolmuş ya da başka hesaba bağlanmış
+        token kaydı engellemez, yok sayılır. Profili zaten olan kullanıcı için
+        (200 yolu) yeni bağlama yapılmaz.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/TrialToken"
+      responses:
+        "201": { description: Profil açıldı., content: { application/json: { schema: { $ref: "#/components/schemas/CreateProfileResult" } } } }
+        "200": { description: Profil zaten vardı., content: { application/json: { schema: { $ref: "#/components/schemas/CreateProfileResult" } } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "409":
+          description: Hesap silinmiş (account_deleted).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+    get:
+      operationId: getMe
+      summary: Profil, çalışma alanları ve eksik onaylar
+      security: [{ userBearer: [] }]
+      responses:
+        "200": { description: Profil., content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/AccountDeleted" }
+    patch:
+      operationId: updateMe
+      summary: Görünen adı değiştirir
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [display_name]
+              properties:
+                display_name: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "200": { description: Güncel profil., content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/AccountDeleted" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteMe
+      summary: Hesap silme talebi
+      description: >
+        Geri dönüşü olmayan işlem olduğu için kullanıcı son 5 dakika içinde parolasını
+        girmiş olmalıdır (token'daki auth_time). Değilse 401 reauth_required döner ve
+        arayüz kullanıcıyı Keycloak'ta yeniden giriş yapmaya yollar.
+
+        Tek transaction içinde deleted_at dolar ve user.deleted outbox'a yazılır;
+        her servis kendi verisini kendi kuralına göre siler ya da isimsiz yapar.
+        Ardından Keycloak'ta kullanıcı devre dışı bırakılır (yeni token alamaz) ve
+        bütün oturumları kapatılır. Bu adım başarısız olursa arka planda yeniden
+        denenir. Elde kalan erişim token'ı en fazla token ömrü kadar (öneri 5 dk)
+        geçerli kalır; bilinen sınır, bkz. README.md.
+
+        İş arkada sürdüğü için 202 döner. Talep tekrar gelirse yine 202 döner,
+        ikinci olay yayınlanmaz.
+      security: [{ userBearer: [] }]
+      responses:
+        "202": { description: Talep alındı. }
+        "401":
+          description: Token geçersiz ya da yeniden giriş gerekiyor (reauth_required).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  /v1/me/consents:
+    get:
+      operationId: listConsents
+      summary: Her onay türünün geçerli durumu
+      description: Her türün en son satırı ve metnin güncel sürümü döner.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Geçerli onaylar.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ConsentState" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/AccountDeleted" }
+    post:
+      operationId: recordConsent
+      summary: Onay verir ya da geri alır
+      description: >
+        Her çağrı tbl_consents'e yeni bir satır yazar; satırlar değişmez. Aynı
+        kararın tekrar yazılması zararsız olduğu için Idempotency-Key istenmez.
+
+        Onay (granted=true) yalnızca metnin güncel sürümüne verilebilir. Geri alma
+        (granted=false) sürüm kontrolüne takılmaz; kayda gönderilen değer değil,
+        o türün son onaylanan sürümü yazılır (kanıt kaydına uydurma sürüm girmesin). Zorunlu onaylar (şimdilik terms ve
+        privacy_notice; liste KVKK danışmanıyla netleşecek) geri alınamaz; bunları
+        istemeyen kullanıcı hesabını siler.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [consent_type, document_version, granted]
+              properties:
+                consent_type: { $ref: "#/components/schemas/ConsentType" }
+                document_version: { type: string, examples: [v1] }
+                granted: { type: boolean }
+      responses:
+        "201": { description: Kaydedildi., content: { application/json: { schema: { $ref: "#/components/schemas/ConsentState" } } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/AccountDeleted" }
+        "422":
+          description: >
+            Alanlar geçersiz, metnin eski sürümü (outdated_document_version) ya da
+            zorunlu onay geri alınmak istendi (required_consent_cannot_be_revoked).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  /v1/trial-sessions:
+    post:
+      operationId: createTrialSession
+      summary: Ziyaretçiye deneme oturumu açar
+      description: >
+        Giriş gerektirmez. Tarayıcıda geçerli bir misafir token'ı varsa bu uç
+        çağrılmaz, o token kullanılır.
+
+        Turnstile cevabı Cloudflare'de doğrulanır. Turnstile cevabı tek kullanımlıktır:
+        ağ hatasından sonra aynı cevapla tekrar denenirse 403 gelir; arayüz yeni bir
+        Turnstile kontrolü yapar.
+
+        IP yalnızca güvenilen kaynaktan okunur: Cloudflare arkasında CF-Connecting-IP,
+        değilse Traefik'in güvendiği proxy listesine (trustedIPs) göre X-Forwarded-For.
+        İstemcinin kendi yazdığı başlığa güvenilmez. Cihaz parmak izi istemciden
+        geldiği için değiştirilebilir; güvenlik değil kolaylık önlemidir. Asıl
+        korumalar Turnstile, IP eşiği ve günlük toplam ücretsiz mesaj tavanıdır.
+        IP ve parmak izi yalnızca gizli anahtarla hash'lenmiş olarak saklanır.
+
+        Turnstile geçildiyse oturum her zaman açılır. messages_remaining 0 ise (bu
+        cihaz hakkını kullanmış, IP eşiği aşılmış ya da günlük tavan dolmuş) arayüz
+        mesaj yazdırmadan kayıt ekranını gösterir. Bu uçtaki 429 yalnızca hız
+        sınırıdır (kısa sürede çok fazla istek), deneme hakkıyla ilgili değildir.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [turnstile_token, device_fingerprint]
+              properties:
+                turnstile_token: { type: string, description: Arayüzdeki Turnstile kontrolünün cevabı. }
+                device_fingerprint: { type: string, maxLength: 512, description: Arayüzün ürettiği cihaz parmak izi. Açık halde saklanmaz. }
+      responses:
+        "201":
+          description: Oturum açıldı.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trial_session_id, trial_token, expires_at, messages_remaining]
+                properties:
+                  trial_session_id: { type: string, format: uuid }
+                  trial_token: { type: string, description: İmzalı misafir token'ı. Sonraki isteklerde X-Trial-Token başlığıyla gönderilir. }
+                  expires_at: { type: string, format: date-time }
+                  messages_remaining: { type: integer, minimum: 0 }
+        "403":
+          description: Turnstile doğrulanamadı (turnstile_failed).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+
+  /internal/trial-sessions/{trial_session_id}:
+    get:
+      operationId: getTrialSession
+      summary: Deneme oturumunun kime bağlandığı (yalnızca chat)
+      description: >
+        chat, anonim sohbeti sahiplenmeden önce oturumun isteği yapan kullanıcıya
+        bağlandığını (user_id == token'daki uid) bununla kontrol eder. Böylece
+        başkasının misafir token'ını ele geçiren biri o sohbeti kendi hesabına alamaz.
+      security: [{ serviceBearer: [] }]
+      parameters:
+        - $ref: "#/components/parameters/TrialSessionId"
+      responses:
+        "200":
+          description: Oturum.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trial_session_id, user_id, claimed_at]
+                properties:
+                  trial_session_id: { type: string, format: uuid }
+                  user_id: { type: [string, "null"], format: uuid, description: null ise henüz hiçbir hesaba bağlanmadı. }
+                  claimed_at: { type: [string, "null"], format: date-time }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+
+  /internal/trial-sessions/{trial_session_id}/consume:
+    post:
+      operationId: consumeTrialMessage
+      summary: Ücretsiz mesaj hakkını kullanır (yalnızca chat)
+      description: >
+        chat, misafirin mesajını modele göndermeden önce çağırır. Kontroller:
+        oturum bir hesaba bağlanmış mı (bağlıysa 409 trial_session_claimed); bu
+        oturum ya da aynı device_hash hakkını kullandı mı; son 24 saatte aynı ip_hash
+        ile açılan oturum sayısı eşiği aştı mı; günün toplam ücretsiz mesaj tavanı
+        doldu mu.
+
+        Hak tek bir koşullu güncellemeyle düşülür (messages_used yalnızca sınırın
+        altındaysa artar); böylece iki sekmeden aynı anda gelen iki mesajın ikisi
+        birden geçemez.
+
+        Doğal anahtar message_id'dir. Aynı mesaj için tekrar gelen istek hakkı ikinci
+        kez düşmez ve ilk cevabı (429 dahil) alır. Aynı message_id başka bir oturumla
+        gelirse 409 message_id_conflict döner.
+
+        chat'in HTTP istemcisi 429 trial_exhausted cevabını tekrar denemez; bu kesin
+        bir "hayır"dır, geçici hata değildir.
+      security: [{ serviceBearer: [] }]
+      parameters:
+        - $ref: "#/components/parameters/TrialSessionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message_id]
+              properties:
+                message_id: { type: string, format: uuid, description: chat'teki kullanıcı mesajının kimliği. }
+      responses:
+        "200":
+          description: Hak kullanıldı, mesaj gönderilebilir.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages_used, messages_remaining]
+                properties:
+                  messages_used: { type: integer, minimum: 0 }
+                  messages_remaining: { type: integer, minimum: 0 }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Oturum bir hesaba bağlanmış (trial_session_claimed) ya da message_id başka oturuma ait (message_id_conflict).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429":
+          description: Ücretsiz hak yok (trial_exhausted); arayüz kayıt ekranını açar.
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  /internal/trial-token-keys:
+    get:
+      operationId: getTrialTokenKeys
+      summary: Misafir token'ının açık anahtarları (JWKS)
+      description: >
+        Misafir token'ını account kendi gizli anahtarıyla imzalar. chat imzayı bu
+        açık anahtarlarla kendisi doğrular (Keycloak JWKS'i gibi) ve anahtarları
+        önbellekte tutar.
+      security: [{ serviceBearer: [] }]
+      responses:
+        "200":
+          description: JWKS (RFC 7517).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [keys]
+                properties:
+                  keys: { type: array, items: { type: object } }
+
+components:
+  securitySchemes:
+    userBearer: { $ref: "common.yaml#/components/securitySchemes/userBearer" }
+    serviceBearer: { $ref: "common.yaml#/components/securitySchemes/serviceBearer" }
+
+  parameters:
+    TrialSessionId:
+      name: trial_session_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    AccountDeleted:
+      description: Hesap silinmiş (account_deleted).
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  schemas:
+    Me:
+      type: object
+      required: [user, workspaces, consents_required]
+      properties:
+        user:
+          type: object
+          required: [id, display_name, created_at]
+          properties:
+            id: { type: string, format: uuid, description: Token'daki uid. }
+            display_name: { type: string }
+            created_at: { type: string, format: date-time }
+        workspaces:
+          type: array
+          items:
+            type: object
+            required: [id, name, kind, role]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              kind: { type: string, enum: [personal, team] }
+              role: { type: string, enum: [owner, member] }
+        consents_required:
+          type: array
+          description: >
+            Onayı eksik ya da eski sürüme verilmiş zorunlu türler. Boş değilse arayüz
+            onay ekranını gösterir. Bu kural şimdilik yalnızca arayüzde uygulanır;
+            bilinen sınır, bkz. README.md.
+          items: { $ref: "#/components/schemas/ConsentType" }
+    CreateProfileResult:
+      allOf:
+        - $ref: "#/components/schemas/Me"
+        - type: object
+          required: [claimed_trial_session_id]
+          properties:
+            claimed_trial_session_id:
+              type: [string, "null"]
+              format: uuid
+              description: >
+                Gönderilen X-Trial-Token'daki oturum bu kullanıcıya bağlıysa onun kimliği
+                (bağlama bu çağrıda ya da daha önceki bir POST /me'de yapılmış olabilir).
+                Böylece 503'ten sonra yeniden denenen çağrı da aynı cevabı alır ve arayüz
+                chat'te sahiplenmeyi yapar. Aksi halde null.
+    ConsentType:
+      type: string
+      enum: [terms, privacy_notice, product_improvement, cross_border_transfer, marketing]
+    ConsentState:
+      type: object
+      required: [consent_type, current_version, document_version, granted, updated_at]
+      properties:
+        consent_type: { $ref: "#/components/schemas/ConsentType" }
+        current_version: { type: string, description: Metnin güncel sürümü. }
+        document_version: { type: [string, "null"], description: Kullanıcının son kararını verdiği sürüm. null ise hiç karar vermemiş. }
+        granted: { type: boolean }
+        updated_at: { type: [string, "null"], format: date-time }

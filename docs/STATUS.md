@@ -60,9 +60,11 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Takvim kararı (9 Aralık): Faz 1'de yalnızca ilk mesajın API'leri (account, chat, model) yazılır; billing, usage, media-jobs API'leri (#14–#16) kendi fazlarına taşındı. Faz 2 (kod) 14 Aralık haftasında başlar. İlk gerçek API anahtarı Ocak ortasına kadar gerekmez (LiteLLM önce sahte modelle). İlk demo yine Faz 4'te.
 
 - ADR 0007 yazıldı: Python monorepo düzeni tek uv workspace (tek `uv.lock`). Korkuluklar: servisler birbirini `import` etmez (lint, CI), her imaja yalnızca kendi bağımlılıkları kurulur. Yeniden değerlendirme koşulları ADR'de. (#23'teki 2.1 kararı)
+- #11 (1.10) taslağı yazıldı: `contracts/openapi/account.yaml`. Uçlar: `POST/GET/PATCH/DELETE /v1/me`, `GET/POST /v1/me/consents`, `POST /v1/trial-sessions`, `GET /internal/trial-sessions/{id}` ve `/internal/trial-sessions/{id}/consume` (yalnızca chat), `/internal/trial-token-keys`. Karar: deneme oturumunu tarayıcı doğrudan `account`'tan açtırır, misafir token'ı `X-Trial-Token` başlığıyla taşınır (`common.yaml`'a eklendi). Öneriler: misafir token'ı account'un imzaladığı 7 günlük JWT; hakkın iki kez düşmemesi için `tbl_trial_messages`.
+  - İki tur bağımsız inceleme yapıldı, bulgular düzeltildi. Kararlar: hesap silinince Keycloak'taki kullanıcı da kapatılır ve silmeden önce son 5 dakikada giriş istenir; zorunlu onaylar geri alınamaz ve şimdilik yalnızca arayüzde zorlanır (bilinen sınır, Faz 3'te sunucuda); günlük toplam ücretsiz mesaj tavanı var (sayısı yönetimde); chat anonim sohbeti sahiplenmeden önce oturumun o kullanıcıya bağlı olduğunu account'a sorar. `user.registered` olayında `trial_session_id` artık yalnızca bağlanan oturumdur. Tavan ve IP eşiği admin panelden değiştirilebilir ayar olacak (öneri `tbl_trial_settings`; şimdilik `.env`, değişiklikler denetim loguna).
 
 ## Sıradaki adım
-- Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2 öne alınabilir; önce #11 (account OpenAPI).
+- Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2 öne alındı: #11 incelemeden geçti ve commit'e hazır; commit'lenince kapanır. Sonra #12 (chat OpenAPI).
 - Sprint 2 (14–20 Ara): #11–#13 (account, chat, model OpenAPI), #19 soru listelerinin gönderilmesi; Faz 2 başlangıcı #23–#26 (uv, kök yapılandırma, CI, Dependabot). Python araçlarının kurulumu Zühre'nin kendi terminalinde yapılır.
 - 1.1 düzeltmelerinin örnek satırlarla sakin bir gözden geçirmesi (Zühre isteyince).
 - Paralel: e-ticaret sorumlusuna POS sorusu (#19). API anahtarları için yönetime tek sayfalık açıklama Ocak ortasında birlikte hazırlanır.

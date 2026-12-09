@@ -17,7 +17,7 @@
         "trial_session_id": {
           "type": ["string", "null"],
           "format": "uuid",
-          "description": "Kayıttan önce kullanılan ücretsiz deneme oturumu. Yoksa null."
+          "description": "Bu kayıtta kullanıcıya bağlanan (claimed) ücretsiz deneme oturumu. Bağlanan olmadıysa null."
         }
       }
     }
