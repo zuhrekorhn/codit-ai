@@ -63,6 +63,7 @@ erDiagram
         bigint output_tokens
         bigint unit_count
         bigint total_cost
+        bigint lost_cost
         timestamptz updated_at
     }
     tbl_processed_events {
@@ -147,12 +148,13 @@ Her gün, çalışma alanı ve model için tek satır. Admin panelindeki "modele
 | `output_tokens` | bigint | hayır | Toplam çıkış token'ı. |
 | `unit_count` | bigint | hayır | Toplam birim (görsel, video saniyesi). |
 | `total_cost` | bigint | hayır | Toplam maliyet, USD mikro-cent. |
+| `lost_cost` | bigint | hayır | Platform kaybı: hata veren kayıtların maliyeti (kullanıcıdan alınmadı), USD mikro-cent. `total_cost`'un içindedir. |
 | `updated_at` | timestamptz | hayır | Satırın son güncellendiği zaman. |
 
 Kurallar:
 
 - `(usage_date, workspace_id, model_id)` benzersizdir. `workspace_id` boş olan satırlar da birbirinin aynısı sayılır (UNIQUE `NULLS NOT DISTINCT`), böylece bir gün ve model için tek bir deneme satırı olur. Aynı şekilde boş `model_id` için de günde tek satır olur. Bu üçlü birincil anahtar yapılmaz, çünkü birincil anahtarda boş değer olamaz; bu yüzden ayrı bir `id` vardır.
-- `failed_count <= request_count` (CHECK).
+- `failed_count <= request_count`, `lost_cost <= total_cost` (CHECK).
 
 Örnek (8 Aralık, Ayşe'nin alanı):
 

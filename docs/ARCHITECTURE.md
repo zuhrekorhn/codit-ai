@@ -46,6 +46,7 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | chat → billing (rezerv) | HTTP, senkron |
 | chat → account (ücretsiz deneme hakkı) | HTTP, senkron |
 | media-jobs → billing (rezerv ve plan kontrolü) | HTTP, senkron |
+| media-jobs → model (katalog ve birim fiyat) | HTTP, senkron |
 | model → LiteLLM | HTTP (OpenAI formatı) |
 | `message.completed`, `message.failed` → billing, usage | Olay |
 | `user.registered` → chat (anonim sohbet hesaba bağlanır) | Olay |

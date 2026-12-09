@@ -45,7 +45,7 @@ Doğrulama hatası örneği (422):
   "code": "validation_failed",
   "trace_id": "…",
   "errors": [
-    { "field": "content", "code": "too_long", "detail": "Must be at most 32000 characters." }
+    { "field": "content", "code": "too_long", "detail": "Must be at most 100000 characters." }
   ]
 }
 ```

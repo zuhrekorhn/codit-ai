@@ -33,7 +33,8 @@
     },
     "trace_id": {
       "type": "string",
-      "description": "İzleme kimliği (OpenTelemetry)."
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "İzleme kimliği (OpenTelemetry, W3C Trace Context): 32 küçük hex karakter."
     },
     "payload": {
       "type": "object",

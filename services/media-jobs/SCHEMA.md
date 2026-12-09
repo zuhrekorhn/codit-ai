@@ -92,7 +92,7 @@ Her görsel ya da video isteği için bir satır. Bir işin anlık durumunu tuta
 | `requested_count` | integer | hayır | İstenen miktar: görsel sayısı ya da video saniyesi. Rezerv buna göre tahmin edilir. |
 | `produced_count` | integer | evet | Gerçekte üretilen miktar. İş bitince dolar. |
 | `unit_price` | bigint | hayır | Birim fiyatı, iş açılırken `model` servisinden **kopya** (USD mikro-cent). |
-| `cost` | bigint | evet | Gerçek maliyet = `unit_price × produced_count`. İş bitince dolar; hata veren işte 0. |
+| `cost` | bigint | evet | Gerçek maliyet = `unit_price × produced_count`. İş bitince dolar. Hata veren işte sağlayıcı ücret aldıysa o tutar, almadıysa 0 (`media.failed` olayıyla aynı). |
 | `created_at` | timestamptz | hayır | İşin açıldığı zaman. |
 | `submitted_at` | timestamptz | evet | Sağlayıcıya gönderildiği zaman. |
 | `last_checked_at` | timestamptz | evet | Sağlayıcıya en son "bitti mi?" diye sorulduğu zaman. |
@@ -166,11 +166,11 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 1. Bir arka plan görevi birkaç saniyede bir `running` işlerin durumunu sağlayıcıya sorar ve `last_checked_at` sütununu günceller.
 2. İş bittiyse dosyalar sağlayıcıdan indirilip MinIO'ya yüklenir.
 3. Tek bir transaction içinde: `tbl_media_files` satırları eklenir, iş `completed` olur, `produced_count`, `cost` ve `finished_at` dolar, `media.completed` olayı `tbl_outbox` tablosuna yazılır.
-4. Sağlayıcı hata verdiyse ya da iş süre sınırını aştıysa iş `failed` olur, `cost = 0`, `media.failed` yayınlanır.
+4. Sağlayıcı hata verdiyse ya da iş süre sınırını aştıysa iş `failed` olur, `cost` sağlayıcının kestiği tutardır (kesmediyse 0), `media.failed` yayınlanır.
 
 ### Olaylardan sonra
 
-- `chat`: `media.completed` ile cevap mesajına dosya kimliklerini bağlar ve mesajı `completed` yapar; `media.failed` ile mesajı `failed` yapar.
+- `chat`: `media.completed` ile mesajı `completed` yapar (mesaj işe `media_job_id` ile bağlıdır; dosyalar `media-jobs`'tan iş kimliğiyle okunur); `media.failed` ile mesajı `failed` yapar.
 - `billing`: rezervi kesinleştirir ya da iptal eder.
 - `usage`: ham kullanım kaydını yazar.
 
@@ -186,7 +186,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 ## Açık sorular
 
-- fal.ai API key'i nerede duracak? Mimari kural "sağlayıcı key'leri yalnızca LiteLLM'de" diyor. fal.ai LiteLLM üzerinden çağrılabiliyorsa key orada kalır; çağrılamıyorsa kurala bir istisna için ADR gerekir. Faz 9 (görsel üretimi) öncesi karar verilecek.
+- fal.ai API key'i nerede duracak? Mimari kural "sağlayıcı key'leri yalnızca LiteLLM'de" diyor. fal.ai LiteLLM üzerinden çağrılabiliyorsa key orada kalır; çağrılamıyorsa kurala bir istisna için ADR gerekir. Faz 8 (görsel üretimi) öncesi karar verilecek.
 - Video için hangi süreler sunulacak (ör. 5 ve 10 saniye)?
 - Kullanıcı tek bir sohbeti silince bu servisteki dosyalar nasıl silinecek? `chat` bunun için bir olay yayınlamıyor. (Hesap silme `user.deleted` olayıyla çözüldü; bu servis olayı dinleyip çalışma alanının dosyalarını siler.)
 - Dosyalar ne kadar süre saklanacak? MinIO depolama maliyeti var.

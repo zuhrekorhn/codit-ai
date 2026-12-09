@@ -45,7 +45,10 @@
             "user_id": { "type": "string" },
             "reservation_id": { "type": "string" },
             "trial_session_id": { "type": "null" }
-          }
+          },
+          "if": { "properties": { "selection_mode": { "const": "manual" } } },
+          "then": { "properties": { "requested_model_id": { "type": "string" } } },
+          "else": { "properties": { "requested_model_id": { "type": "null" } } }
         },
         {
           "description": "Ücretsiz deneme mesajı",
@@ -54,7 +57,8 @@
             "workspace_id": { "type": "null" },
             "user_id": { "type": "null" },
             "reservation_id": { "type": "null" },
-            "trial_session_id": { "type": "string" }
+            "trial_session_id": { "type": "string" },
+            "requested_model_id": { "type": "null" }
           }
         }
       ]
