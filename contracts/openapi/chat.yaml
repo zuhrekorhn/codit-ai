@@ -174,7 +174,10 @@ paths:
       operationId: listMessages
       summary: Sohbetin mesajları (en yeni sıra üstte)
       description: >
-        Her sıranın güncel sürümü döner (en büyük variant). seq verilirse yalnızca o
+        Her sıranın gösterilen sürümü döner: akan sürüm (pending ya da streaming)
+        varsa o, yoksa en büyük başarılı sürüm (metin içeriği boş olmayan completed
+        ya da cancelled; görsel/video cevabında completed), hiç başarılı sürüm yoksa
+        en büyük sürüm (bkz. SCHEMA.md). seq verilirse yalnızca o
         sıranın bütün sürümleri döner (arayüzde "2/3" gezinmesi için).
       parameters:
         - $ref: "common.yaml#/components/parameters/Limit"
@@ -200,8 +203,10 @@ paths:
       description: >
         Önce Idempotency-Key bakılır (aynı isteğin tekrarı doğru cevabı alsın diye),
         sonra sohbette hâlâ akan bir cevap varsa 409 answer_in_progress döner;
-        kullanıcı önce durdurur ya da bitmesini bekler. Modele giden geçmiş her sıranın güncel
-        sürümünden oluşur.
+        kullanıcı önce durdurur ya da bitmesini bekler. Modele giden geçmiş her sıranın
+        kullanıcı mesajından ve en büyük başarılı cevabından oluşur. Başarılı cevabı
+        olmayan sıranın kullanıcı mesajı sonraki kullanıcı mesajıyla birleştirilir;
+        böylece geçmişte kullanıcı ve model mesajları sırayla gelir.
       parameters:
         - $ref: "common.yaml#/components/parameters/IdempotencyKey"
       requestBody:

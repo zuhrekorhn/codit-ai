@@ -705,9 +705,15 @@ components:
     History:
       type: array
       description: >
-        Modele gidecek sohbet geçmişi, eskiden yeniye. Her sıranın güncel sürümü
-        vardır, son eleman kullanıcının yeni mesajıdır. Geçmiş modelin bağlam
-        penceresine sığmazsa model servisi eski mesajları kırpar (Faz 3).
+        Modele gidecek sohbet geçmişi, eskiden yeniye. Her sıranın kullanıcı mesajı
+        ve en büyük başarılı cevabı vardır. Son eleman cevaplanacak kullanıcı
+        mesajıdır: yeni mesajda kullanıcının yeni mesajı, yeniden üretmede o sıranın
+        var olan kullanıcı mesajı (aynı sıranın önceki sürümleri gönderilmez).
+        chat, user ve assistant mesajlarının sırayla gelmesini garanti eder: ilk ve
+        son eleman user'dır, aynı rolden iki mesaj art arda gelmez (cevapsız kalan
+        sıranın kullanıcı mesajı sonrakiyle birleştirilir) ve assistant içeriği boş
+        olmaz. Geçmiş modelin bağlam penceresine sığmazsa model servisi en eski
+        mesajları user + assistant çifti olarak kırpar, böylece sıra bozulmaz (Faz 3).
       minItems: 1
       items:
         type: object
