@@ -98,6 +98,7 @@ services/<ad>/
 - Yalnızca belge içeren değişiklikler (`docs/`, `contracts/`, servislerin `README.md` ve `SCHEMA.md` dosyaları) doğrudan `main`'e commit'lenebilir.
 - Kod, yapılandırma ya da test içeren her değişiklik bir dalda yapılır ve PR ile `main`'e alınır; böylece CI testleri `main`'e girmeden önce çalışır. Dal adları: `feat/...`, `fix/...`, `docs/...`, `chore/...`
 - Ekibe yeni geliştirici katıldığında bu ayrım yeniden değerlendirilir.
+- CI (GitHub Actions) her PR'da ve `main`'e her girişte çalışır. CI kırmızıyken PR birleştirilmez. `main` için GitHub'da branch koruması şimdilik yok (karar 2026-12-10): zorunlu kontroller belge commit'lerinin doğrudan `main`'e girmesini de engellerdi, ücretsiz planda özel repoda da çalışmaz. Ekibe yeni geliştirici katıldığında ya da GitHub Pro alındığında yeniden değerlendirilir.
 - Commit mesajları Conventional Commits biçiminde: `feat(chat): health ucu eklendi`
 - Commit mesajlarına ve PR açıklamalarına araç imzası ya da `Co-Authored-By` satırı eklenmez.
 - PR açıklaması üç soruya cevap verir: ne değişti, neden, nasıl test edildi.
