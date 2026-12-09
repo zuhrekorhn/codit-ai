@@ -288,10 +288,10 @@ paths:
       - $ref: "common.yaml#/components/parameters/WorkspaceId"
     post:
       operationId: claimTrialConversations
-      summary: Anonim sohbeti yeni hesaba bağlar (senkron sahiplenme)
+      summary: Anonim sohbeti hesaba bağlar (senkron sahiplenme)
       description: >
         Arayüz bunu yalnızca POST /me cevabında claimed_trial_session_id doluysa
-        çağırır, üyelik biter bitmez ve bekleyen mesajı göndermeden önce. İstek hem
+        çağırır, üyelik ya da giriş biter bitmez ve bekleyen mesajı göndermeden önce. İstek hem
         kullanıcı token'ını hem misafir token'ını taşır. chat ikisinin de imzasını
         doğrular, sonra account'a deneme oturumunun bu kullanıcıya bağlandığını sorar
         (GET /internal/trial-sessions/{id}, user_id == uid). Oturum bu kullanıcıya
@@ -299,7 +299,8 @@ paths:
 
         account geçici olarak yoksa 503. Arayüz taslağı göndermeden önce birkaç kez
         (öneri: 3 kez, artan aralıkla) yeniden dener; yine olmazsa sohbeti sonra
-        user.registered olayı bağlar.
+        user.registered olayı bağlar. Daha önce üye olmuş birinin girişinde bu olay
+        yayınlanmaz; o durumda sohbeti yalnızca bu uç bağlar.
 
         Hedef, kullanıcının kişisel çalışma alanı olmalıdır (olay da oraya bağlar);
         kurumsal sürümde yeniden değerlendirilir. Oturumun workspace_id'si boş

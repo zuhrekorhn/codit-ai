@@ -263,6 +263,10 @@ Misafir token'ı (öneri): `account`'un kendi gizli anahtarıyla imzaladığı k
 3. Kullanıcıya sözleşme ve aydınlatma metni gösterilir. Onayları `tbl_consents` tablosuna yazılır. Zorunlu onaylar verilmeden uygulama kullanılamaz (şimdilik yalnızca arayüzde zorlanır; bilinen sınır, bkz. `contracts/openapi/README.md`).
 4. `chat`, `user.registered` olayıyla anonim sohbeti yeni çalışma alanına bağlar (bkz. chat şeması).
 
+Daha önce üye olmuş biri de misafir olarak yazmış olabilir. Örnek: Mehmet üyedir ama iş bilgisayarında oturumu kapalıdır. Giriş yapmadan bir soru sorar, sonra giriş yapar. Profili zaten olduğu için `POST /me` 200 döner. Bu yolda da tarayıcıdaki deneme oturumu henüz hiçbir hesaba bağlanmamışsa Mehmet'e bağlanır; bağlanmasa sohbeti anonim kalır ve silinirdi. Bağlama ek ücretsiz hak vermez, çünkü mesaj zaten harcanmıştır. Arayüz, elinde misafir token'ı varken her girişten sonra `POST /me` çağırır. Bu yolda `user.registered` yayınlanmaz; sohbeti yalnızca `chat`'in senkron sahiplenme ucu bağlar. Arayüz sahiplenmeyi hiç yapamazsa sohbet anonim kalır (bilinen sınır; gerekirse Faz 5'te ayrı bir olay düşünülür).
+
+Ortak bilgisayarda bir misafirin sohbeti, aynı tarayıcıda sonra giriş yapan başka birine geçmemelidir. Bu yüzden arayüz misafir token'ını kendiliğinden yalnızca giriş ya da kayıt ekranı misafirin ikinci mesajıyla açıldıysa gönderir (aynı kişi devam ediyor). Kullanıcı girişe kendisi geldiyse önce sorar: "Bu tarayıcıda giriş yapmadan yazılmış bir sohbet var, hesabına eklensin mi?" Hayır derse token gönderilmez ve tarayıcıdan silinir.
+
 Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kuralı ikinci profilin açılmasını engeller; bu hata yakalanır ve ikinci istek var olan profili alır. Keycloak'a yazma başarısız olursa profil açık kalır, istek `503` alır ve arayüz yeniden dener.
 
 ### Hesap silme

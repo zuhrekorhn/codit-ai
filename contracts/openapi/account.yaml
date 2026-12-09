@@ -23,25 +23,40 @@ paths:
   /v1/me:
     post:
       operationId: createProfile
-      summary: İlk giriş, profili açar
+      summary: Girişte profili açar, misafir oturumunu bağlar
       description: >
         uid'siz token kabul eden tek uçtur. Token'daki sub tanınmıyorsa tek
         transaction içinde profil, kişisel çalışma alanı ve owner üyeliği açılır,
         user.registered outbox'a yazılır. Sonra uid ve wids Keycloak'ta kullanıcıya
         yazılır; arayüz token'ı yeniler.
 
-        Profil zaten varsa yeni bir şey açılmaz, 200 döner ve Keycloak'a yazma
+        Profil zaten varsa yeni profil açılmaz (deneme oturumu yine bağlanabilir,
+        aşağıya bkz.), 200 döner ve Keycloak'a yazma
         gerekiyorsa yeniden denenir. Aynı anda gelen iki istekte ikinci profil
         keycloak_sub UNIQUE kuralına takılır; bu hata yakalanır ve 200'e çevrilir.
 
         Keycloak'a yazma başarısız olursa profil açık kalır ama 503 döner; arayüz
         biraz bekleyip bu ucu yeniden çağırır (sonraki çağrı 200 alır).
 
-        Deneme oturumu yalnızca profil açılırken (201 yolunda) bağlanır: X-Trial-Token
-        geldiyse ve oturum henüz hiçbir hesaba bağlanmamışsa (claimed_at boş)
-        kullanıcıya bağlanır. Geçersiz, süresi dolmuş ya da başka hesaba bağlanmış
-        token kaydı engellemez, yok sayılır. Profili zaten olan kullanıcı için
-        (200 yolu) yeni bağlama yapılmaz.
+        Deneme oturumu hem 201 hem 200 yolunda bağlanır: X-Trial-Token geldiyse ve
+        oturum henüz hiçbir hesaba bağlanmamışsa (claimed_at boş) kullanıcıya
+        bağlanır. Bağlama tek bir koşullu güncellemedir (yalnızca claimed_at boşsa),
+        böylece aynı anda gelen iki giriş oturumu iki hesaba bağlayamaz. Geçersiz,
+        süresi dolmuş ya da başka hesaba bağlanmış token girişi engellemez, yok sayılır.
+
+        200 yolu, daha önce üye olmuş birinin çıkış yapmışken misafir olarak yazıp
+        sonra giriş yapması içindir; bağlanmasa sohbeti anonim kalır ve silinir.
+        Bağlama ek ücretsiz hak vermez, çünkü misafir mesajı zaten harcanmıştır. Bu
+        yüzden arayüz, elinde misafir token'ı varken her girişten sonra bu ucu çağırır.
+        200 yolunda user.registered yayınlanmaz (kayıt yok); sohbeti yalnızca chat'in
+        senkron sahiplenme ucu bağlar, olayla gelen yedek yol bu durumda yoktur.
+
+        Ortak bilgisayar: misafir sohbeti, aynı tarayıcıda sonra giriş yapan başka
+        birinin hesabına geçmemelidir. Bu yüzden arayüz X-Trial-Token'ı kendiliğinden
+        yalnızca giriş ya da kayıt ekranı misafirin ikinci mesajıyla açıldıysa (aynı
+        kişi devam ediyor) gönderir. Kullanıcı girişe kendisi geldiyse önce sorar
+        ("Bu tarayıcıda giriş yapmadan yazılmış bir sohbet var, hesabına eklensin
+        mi?"); hayır derse token'ı gönderme ve tarayıcıdan siler.
       security: [{ userBearer: [] }]
       parameters:
         - $ref: "common.yaml#/components/parameters/TrialToken"

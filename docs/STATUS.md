@@ -73,6 +73,10 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
   - Kararlar: yeni fiyat geçmişten başlayamıyor, en erken bir dakika sonra başlıyor. Henüz başlamamış bir fiyat yanlış girildiyse silinebiliyor, başlamış fiyat hiçbir zaman silinmiyor. Modeli aktif yapmak için eval şart değil, eval uçları Faz 4'te. `default` ve `trial` kuralları silinemiyor, yalnızca değiştirilebiliyor; bu iki kurala yalnızca metin modeli yazılabiliyor.
   - İnceleme on beş bulgu çıkardı, hepsi düzeltildi. En önemlileri: metin modeli yanlış geçide yazılabiliyordu, iki admin aynı anda kural yazınca veritabanı kilitlenebiliyordu, sohbet yedek modele sığmıyorsa boşa bir yedek denemesi yapılıyordu, ileri tarihli bir zam akan cevabın rezervini aşabiliyordu.
 - 1.1'in örnek satırlarla gözden geçirmesine başladık. İlk iki maddeyi konuştuk: hatalı mesajın `usage`'a yazılması ve okuyan servisin tanımadığı alanı atlaması. 3. madde (üye ve misafir ayrımı) yarıda kaldı, 4. maddeye geçmedik.
+- Gece yapılan ikinci dış incelemeyi (9 Aralık) repoyla karşılaştırdık. Bulguların çoğu doğru çıktı.
+  - Düzelttik: daha önce üye olmuş biri misafirken yazıp sonra giriş yaparsa sohbeti kayboluyordu. Artık `POST /me` profil zaten varken de bağlanmamış deneme oturumunu bağlıyor. Ortak bilgisayarda başkasının sohbeti hesaba geçmesin diye arayüz, giriş misafirin ikinci mesajıyla açılmadıysa önce kullanıcıya soruyor.
+  - Bu senaryo ve "kayıttan sonra taslak gider" senaryosu Faz 5 issue'suna (#49) uçtan uca test olarak eklendi.
+  - Açık kalanlar: kayıttan sonra taslağın 402 alması (karar bekliyor, aşağıda), başarısız yeniden üretmenin güncel cevap sayılması, misafir mesajı ve yurt dışı aktarım (#19'a eklenecek), çerez ile `X-Trial-Token` çelişkisi, #47'deki eskimiş başlık üretimi maddesi.
 
 ## Sıradaki adım
 - Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2'yi öne aldık: #11, #12 ve #13 bitti, yani ilk mesajın üç API'si (account, chat, model) hazır.
@@ -106,7 +110,8 @@ Sonraki fazlarda karar verilecek:
 11. Günlük döviz kuru (dolar fiyat, TL tahsilat). ADR 0006 ile; muhtemelen `billing`.
 
 ## Açık sorular ve engeller
-- Repo şimdilik kişisel GitHub hesabında; Codit organizasyonu açılınca oraya taşınacak.
+- Repo şimdilik kişisel GitHub hesabında; Codit organizasyonu açılınca oraya taşınacak. Dış inceleme için yeniden herkese açıldı; inceleme bitince özele alınacak ve git e-postası GitHub'ın noreply adresine çevrilecek.
+- Kayıttan sonra taslak mesaj kredi olmadığı için 402 alıyor. Seçenekler: küçük, süreli, yalnızca ucuz modelde geçen bir hoş geldin kredisi (`trial` kaynağı; maliyet bizde, bot riski var) ya da kayıttan sonra plan seçme ekranı (Abacus'a yakın). Faz 5'ten önce yönetimle karar verilecek.
 - Sanal POS sağlayıcısının adı, API bilgileri, tekrarlayan ödeme desteği (e-ticaret sitelerini yöneten kişiye sorulacak).
 - e-Arşiv entegratörü ve KDV (muhasebe).
 - KVKK metinleri ve yurt dışı aktarım (avukat/danışman).
