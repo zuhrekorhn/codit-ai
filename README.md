@@ -15,3 +15,24 @@ Tek arayüzden birden fazla AI modeline (Claude, GPT, Gemini, DeepSeek, fal.ai) 
 - `libs/platform/` — servislerin ortak altyapı kodu
 - `infra/` — docker-compose ve altyapı ayarları
 - `docs/` — dokümanlar
+
+## Geliştirme ortamı
+
+Gerekenler: [uv](https://docs.astral.sh/uv/) ve Python 3.12 (uv kurar).
+
+```
+uv sync                     # geliştirme araçlarını kurar (.venv)
+uv run pre-commit install   # commit öncesi kontrolleri açar
+```
+
+Elle kontrol:
+
+```
+uv run pre-commit run --all-files   # bütün kontroller
+uv run ruff check .                 # lint
+uv run ruff format .                # biçim
+uv run mypy .                       # tür kontrolü (Python dosyası olunca)
+uv run pytest                       # testler (test olunca)
+```
+
+Commit öncesi kontroller: dosya biçimi, ruff, mypy, gitleaks (repoya anahtar girmesin), olay şemaları ve OpenAPI dosyalarının geçerliliği.
