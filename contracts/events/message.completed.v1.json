@@ -30,7 +30,6 @@
         "cost": { "type": "integer", "minimum": 0, "description": "Bize maliyeti, USD mikro-cent. billing bunu krediye kendisi çevirir." },
         "latency_ms": { "type": "integer", "minimum": 0 }
       },
-      "additionalProperties": false,
       "oneOf": [
         {
           "description": "Üye mesajı",

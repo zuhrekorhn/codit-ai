@@ -44,9 +44,11 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | Tarayıcı → gateway → servisler | HTTPS + JWT |
 | chat → model | HTTP, SSE ile streaming |
 | chat → billing (rezerv) | HTTP, senkron |
+| chat → account (ücretsiz deneme hakkı) | HTTP, senkron |
 | media-jobs → billing (rezerv ve plan kontrolü) | HTTP, senkron |
 | model → LiteLLM | HTTP (OpenAI formatı) |
-| `message.completed` → billing, usage | Olay |
+| `message.completed`, `message.failed` → billing, usage | Olay |
+| `user.registered` → chat (anonim sohbet hesaba bağlanır) | Olay |
 | chat → media-jobs (görsel/video isteği) | HTTP, senkron (iş açılır, sonuç olayla gelir) |
 | `media.completed`, `media.failed` → chat, billing, usage | Olay |
 | `user.deleted` → chat, billing, usage, media-jobs | Olay |

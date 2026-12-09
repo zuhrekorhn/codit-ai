@@ -24,8 +24,7 @@
         "kind": { "enum": ["image", "video"] },
         "error_code": { "type": "string", "description": "Ör. provider_error, timeout." },
         "cost": { "type": "integer", "minimum": 0, "description": "Sağlayıcı ücret aldıysa USD mikro-cent, almadıysa 0." }
-      },
-      "additionalProperties": false
+      }
     }
   }
 }

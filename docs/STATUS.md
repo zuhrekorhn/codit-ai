@@ -33,8 +33,11 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Kararlar: Görsel üretimi (Faz 8) ödemeden (Faz 9) önce geliyor; video ve PDF yükleme yayın sonrasına kaldı; router verisi için olaylara eklenecek alanlar belirlendi (#4); kişisel veri ve iş takibi kuralları `CONTRIBUTING.md`'ye eklendi. `ROADMAP.md` sprint takvimiyle güncellendi.
 - İnceleme, şemalarda kodlamadan önce düzeltilmesi gereken çelişkiler buldu; bunlar Sprint 1 işleri oldu (#2–#8).
 
+- #2 (1.1) bitti: hata olayları artık `usage` tablosuna yazılabiliyor (`model_id` ve token/birim kuralı yalnızca hatalı kayıtta gevşedi); şemalardan `additionalProperties: false` kalktı, sıkı kontrol yayınlayanın testine geçti (#8'de yazılacak); `message.failed`'e üye/deneme ayrımı eklendi; `ARCHITECTURE.md` iletişim tablosu tamamlandı.
+
 ## Sıradaki adım
-- Sprint 1: #2 (1.1 olay sözleşmesi düzeltmeleri) ile başlanıyor, sonra #3–#8.
+- Sprint 1: #3–#8 (1.2–1.7).
+- 1.1 düzeltmelerinin örnek satırlarla sakin bir gözden geçirmesi (Zühre isteyince).
 - Paralel: API anahtarlarının alınması (Faz 2'deki LiteLLM işinden önce) ve e-ticaret sorumlusuna POS sorusu (#19).
 - Sahipsiz konular 4–8 ilgili fazlara dağıtıldı: e-posta → Faz 9, dosya yükleme → Faz 8, denetim logu → #18, içerik denetimi → Faz 10, veri indirme → Faz 3 başı.
 

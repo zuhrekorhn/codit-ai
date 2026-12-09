@@ -28,8 +28,7 @@
         "cost": { "type": "integer", "minimum": 0, "description": "unit_price × unit_count, USD mikro-cent." },
         "file_ids": { "type": "array", "items": { "type": "string", "format": "uuid" } },
         "latency_ms": { "type": "integer", "minimum": 0 }
-      },
-      "additionalProperties": false
+      }
     }
   }
 }

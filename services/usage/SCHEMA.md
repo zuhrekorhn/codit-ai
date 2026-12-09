@@ -27,7 +27,7 @@ erDiagram
         uuid workspace_id "NULL: ücretsiz deneme"
         uuid user_id "NULL: ücretsiz deneme"
         uuid trial_session_id "NULL: üye isteği"
-        uuid model_id
+        uuid model_id "NULL: model seçilmeden hata"
         text status
         text error_code "NULL: başarılı"
         int input_tokens "NULL: token'lı değil"
@@ -46,7 +46,7 @@ erDiagram
         uuid id PK
         date usage_date
         uuid workspace_id "NULL: ücretsiz deneme"
-        uuid model_id
+        uuid model_id "NULL: model seçilmeden hata"
         int request_count
         int failed_count
         bigint input_tokens
@@ -78,7 +78,7 @@ Her `message.completed`, `message.failed`, `media.completed` ve `media.failed` o
 | `workspace_id` | uuid | evet | İsteğin ait olduğu çalışma alanı. Ücretsiz deneme mesajında boştur. FK değildir. |
 | `user_id` | uuid | evet | İsteği yapan kullanıcı. Ücretsiz deneme mesajında boştur. FK değildir. |
 | `trial_session_id` | uuid | evet | Ücretsiz deneme oturumu. Üye isteğinde boştur. FK değildir. |
-| `model_id` | uuid | hayır | İsteği karşılayan model. FK değildir. |
+| `model_id` | uuid | evet | İsteği karşılayan model. Yalnızca `status = failed` ise ve model seçilmeden hata olduysa boştur. FK değildir. |
 | `status` | text | hayır | `completed` ya da `failed`. |
 | `error_code` | text | evet | `status = failed` ise hatanın kodu. |
 | `input_tokens` | integer | evet | Giriş token sayısı. Metin modellerinde doludur. |
@@ -98,7 +98,8 @@ Kurallar:
 - `(source, ref_id)` benzersizdir (UNIQUE). Aynı mesaj ya da iş iki kez kaydedilemez.
 - `source` ve `status` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
 - `workspace_id` ya da `trial_session_id` sütunlarından en az biri dolu olmalıdır (CHECK).
-- Ya token alanları (`input_tokens`, `output_tokens`, `input_per_mtok`, `output_per_mtok`) ya da birim alanları (`unit`, `unit_count`, `unit_price`) dolu olur (CHECK). Model şemasındaki fiyat kuralıyla aynıdır.
+- `status = completed` ise `model_id` doludur (CHECK).
+- Ya token alanları (`input_tokens`, `output_tokens`, `input_per_mtok`, `output_per_mtok`) ya da birim alanları (`unit`, `unit_count`, `unit_price`) dolu olur (CHECK). Model şemasındaki fiyat kuralıyla aynıdır. İstisna: `status = failed` ise ikisi de boş olabilir (sağlayıcıya hiç ulaşılmadan oluşan hata). Bir grup doluysa grubun bütün alanları doludur.
 - Sayılar ve tutarlar 0 ya da pozitiftir (CHECK).
 - Satırlar değiştirilmez.
 
@@ -116,7 +117,7 @@ Her gün, çalışma alanı ve model için tek satır. Admin panelindeki "modele
 | `id` | uuid | hayır | Birincil anahtar. |
 | `usage_date` | date | hayır | Gün (İstanbul saatine göre). |
 | `workspace_id` | uuid | evet | Çalışma alanı. Boşsa o günün bütün ücretsiz deneme istekleri bu satırda toplanır. |
-| `model_id` | uuid | hayır | Model. |
+| `model_id` | uuid | evet | Model. Boşsa o gün model seçilmeden oluşan hatalar bu satırda toplanır. |
 | `request_count` | integer | hayır | O gün yapılan istek sayısı (hata verenler dahil). |
 | `failed_count` | integer | hayır | Hata veren istek sayısı. Hata oranı = `failed_count / request_count`. |
 | `input_tokens` | bigint | hayır | Toplam giriş token'ı. |
@@ -127,7 +128,7 @@ Her gün, çalışma alanı ve model için tek satır. Admin panelindeki "modele
 
 Kurallar:
 
-- `(usage_date, workspace_id, model_id)` benzersizdir. `workspace_id` boş olan satırlar da birbirinin aynısı sayılır (UNIQUE `NULLS NOT DISTINCT`), böylece bir gün ve model için tek bir deneme satırı olur. Bu üçlü birincil anahtar yapılmaz, çünkü birincil anahtarda boş değer olamaz; bu yüzden ayrı bir `id` vardır.
+- `(usage_date, workspace_id, model_id)` benzersizdir. `workspace_id` boş olan satırlar da birbirinin aynısı sayılır (UNIQUE `NULLS NOT DISTINCT`), böylece bir gün ve model için tek bir deneme satırı olur. Aynı şekilde boş `model_id` için de günde tek satır olur. Bu üçlü birincil anahtar yapılmaz, çünkü birincil anahtarda boş değer olamaz; bu yüzden ayrı bir `id` vardır.
 - `failed_count <= request_count` (CHECK).
 
 Örnek (8 Aralık, Ayşe'nin alanı):

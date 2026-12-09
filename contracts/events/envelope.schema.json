@@ -39,6 +39,5 @@
       "type": "object",
       "description": "Olaya özel içerik. Her olayın kendi şemasında tanımlıdır."
     }
-  },
-  "additionalProperties": false
+  }
 }

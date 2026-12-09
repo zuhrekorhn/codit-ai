@@ -57,4 +57,6 @@ Her olay iki kısımdan oluşur:
 
 - Dosya adı sürümü taşır: `message.completed.v1.json`.
 - Alan **eklemek** geriye uyumludur: aynı sürümde yapılabilir. Dinleyenler bilmedikleri alanı yok sayar.
+- Şemalar dinleyen tarafta esnektir: şemada olmayan bir alan olayı geçersiz yapmaz, dinleyen onu yok sayar. Bu yüzden şemalarda `additionalProperties: false` kullanılmaz.
+- Sıkı kontrol yayınlayan taraftadır: yayınlayan servis, testinde ürettiği olayın şemada tanımlı olmayan bir alan içermediğini ayrıca kontrol eder. Yazım hataları (`modle_id` gibi) böylece yayınlanmadan yakalanır.
 - Alan **silmek, adını ya da türünü değiştirmek** geriye uyumsuzdur: yeni sürüm dosyası açılır (`v2`). Yayınlayan bir süre iki sürümü birlikte gönderir, tüm dinleyenler geçince eski sürüm kaldırılır.
