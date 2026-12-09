@@ -109,7 +109,7 @@ Kurallar:
 
 Bilinçli olarak tutulmayanlar:
 
-- Mesajın maliyeti: para hesabı `billing` ve `usage` servislerinin işidir. `chat` yalnızca token sayılarını tutar ve `message.completed` olayıyla gönderir.
+- Mesajın maliyeti: maliyeti `model` hesaplar ve cevabın sonunda `chat`'e döner. `chat` maliyeti ve fiyatı tabloya yazmaz, yalnızca `message.completed` olayına koyup iletir. Krediye çevirmek `billing`'in, kaydetmek `usage`'ın işidir. `chat` tabloda yalnızca token sayılarını tutar.
 - Sohbetin toplam token'ı: mesajların toplamından hesaplanabilir. Ayrıca saklanırsa iki değer birbirini tutmayabilir.
 
 ### `tbl_message_contents` — mesaj içerikleri (şifreli)

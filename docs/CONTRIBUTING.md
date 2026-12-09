@@ -36,10 +36,13 @@ Bu kuralları değiştirmek bir ADR gerektirir.
 - Olay tüketicileri idempotent olur: işlenen `event_id`'ler saklanır, tekrar gelen olay yok sayılır.
 - Sözleşme önce gelir: HTTP uçları `contracts/openapi/`, olaylar `contracts/events/` (JSON Schema) altında. Kod değişmeden önce sözleşme güncellenir.
 - Sağlayıcı API key'leri yalnızca LiteLLM'de durur. Servis kodunda, repoda ve frontend'de key olmaz. Sırlar `.env` dosyasında (repoya girmez), örnekleri `.env.example` içinde.
-- Para ve maliyet tam sayı (integer) tutulur: maliyet USD mikro-cent, fiyat TL kuruş. Float kullanılmaz.
+- Para ve maliyet tam sayı (integer) tutulur, float kullanılmaz. Sütun adı birimi söyler:
+  - Bize maliyet (sağlayıcıya ödenen): USD mikro-cent (`cost`).
+  - Satış fiyatı (plan, paket): USD cent (`price_usd_cents`). Kullanıcıya dolar gösterilir.
+  - Tahsilat ve fatura: TL kuruş, ödeme anındaki kurla. Ayrıntı ADR 0006'da (yasal teyit bekliyor).
 - Kredi bir bakiye alanı değil, hareket defteridir (ledger): her hareket ayrı satır, satırlar silinmez.
-- Kredi mesajdan önce rezerve edilir, cevap bitince gerçek maliyetle kesinleştirilir.
-- Model silinmez, pasifleştirilir (`is_active=false`). Kullanım kayıtları o anki model fiyatını kopyalar.
+- Kredi mesajdan önce rezerve edilir (HTTP, senkron), cevap bitince gerçek maliyetle kesinleştirilir ya da iptal edilir (olayla).
+- Model silinmez, pasifleştirilir (`status = inactive`). Plan ve paket de silinmez (`is_active = false`). Kullanım kayıtları o anki model fiyatını kopyalar.
 - Mesaj içerikleri `chat` servisinde ayrı tabloda ve şifreli tutulur. `usage` servisi içerik görmez, sadece sayıları alır.
 - Kullanıcıya ait her veri bir çalışma alanına (`workspace_id`) bağlıdır. İlk sürümde her kullanıcının tek, kişisel bir çalışma alanı vardır.
 - Her senkron çağrıda zaman aşımı, en fazla 2 tekrar deneme ve devre kesici (circuit breaker) olur.
