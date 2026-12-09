@@ -48,7 +48,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #9 (1.8) bitti: `contracts/openapi/README.md` ve `common.yaml` yazıldı. Hata biçimi (Problem Details, RFC 9457; kullanıcı metni arayüzde `code`'a göre); kimlik (`uid` ve `wids` Keycloak token'ında, servisler `account`'a sormaz, çalışma alanı adreste); tekrarlanan istek (`Idempotency-Key` başlığı, servisler arası doğal anahtar); imleçli sayfalama; servisler arası kimlik (client credentials, `/internal/` uçlar dışarı açılmaz); W3C `traceparent`, `/v1/` sürümleme, genel JSON biçimi.
 
 ## Sıradaki adım
-- Sprint 1 erken bitti (#2–#7, #9). Sıradaki: #10 (1.9, mesaj içeriğinin biçimi), sonra #11–#13 (account, chat, model OpenAPI).
+- #10 (1.9) bitti, karar: mesaj içeriği baştan parça listesi (`[{"type": "text", ...}]`), ilk sürümde yalnızca metin; Markdown cevapta gösterilir; kullanıcı mesajı en fazla 100.000 karakter (öneri).
+- Sprint 1 erken bitti (#2–#7, #9, #10). Sıradaki: #11–#13 (account, chat, model OpenAPI).
 - #8 (1.7, örnek olaylar ve testi) Sprint 4'e taşındı: Python ortamı (2.1, 2.2) önce kurulmalı.
 - 1.1 düzeltmelerinin örnek satırlarla sakin bir gözden geçirmesi (Zühre isteyince).
 - Paralel: API anahtarlarının alınması (Faz 2'deki LiteLLM işinden önce) ve e-ticaret sorumlusuna POS sorusu (#19).

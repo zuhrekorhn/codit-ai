@@ -131,7 +131,7 @@ Bilinçli olarak tutulmayanlar:
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
 | `message_id` | uuid | hayır | Birincil anahtar ve FK → `tbl_messages.id`. Her mesajın tek içeriği vardır (bire-bir). |
-| `body_encrypted` | bytea | hayır | Mesaj metni, şifreli. |
+| `body_encrypted` | bytea | hayır | Mesajın içeriği, şifreli. Şifresi çözülünce bir parça listesidir (JSON): `[{"type": "text", "text": "…"}]`. İleride görsel parçası (`{"type": "image", "file_id": "…"}`) eklenir; dosyanın kendisi burada değil, ayrı depoda durur. |
 | `key_id` | text | hayır | Hangi anahtarla şifrelendiği. Anahtar değiştirilse de (rotasyon) eski mesajlar çözülebilsin diye. |
 
 İçerik ayrı tabloda durur. Böylece mesaj listesi, durum ve token gibi sorgular şifreli büyük veriye dokunmaz. İçerik okuma yetkisi de ayrı tutulabilir.
@@ -186,6 +186,11 @@ Index'ler, ekranın sık sorduğu sorular için açılır:
 - Hiç üye olmamış ziyaretçilerin anonim sohbetleri de belirli bir süre sonra kalıcı olarak silinir.
 
 ## Verilen kararlar
+
+- Mesaj içeriği baştan bir parça listesidir (Claude, GPT ve Gemini API'lerindeki biçim). İlk sürümde yalnızca `text` parçası kabul edilir; başka tür gelirse `422` + `code: unsupported_content_type`. Görsel girişi (Faz 8) yeni bir parça türü olarak eklenir; API ve kayıtlı mesajlar değişmez (karar 2026-12-09).
+- Metin olduğu gibi saklanır. Arayüz model cevabını Markdown olarak (güvenli biçimde, XSS'e karşı temizlenmiş) gösterir; kullanıcının mesajı düz metin gösterilir.
+- Bir kullanıcı mesajı en fazla 100.000 karakterdir (öneri, değiştirilebilir). Asıl sınır modelin bağlam penceresidir: `model` sohbet geçmişini bu pencereye göre kırpar (Faz 3).
+- Modelin ürettiği görsel ve videolar parça listesine yazılmaz, `media_job_id` ile `media-jobs`'tan alınır. API cevabında arayüze yine bir parça olarak sunulabilir; biçimi chat OpenAPI'sinde (#12) belirlenir.
 
 - İçerik şifrelidir, sayılar ve durumlar şifresizdir. Mesaj metni ve sohbet başlığı şifreli tutulur.
 - Arama, başlangıçta servis içinde çözülerek yapılır (yalnızca o çalışma alanının verisi). Arama yavaşlarsa ayrı bir arama indeksi bir ADR ile değerlendirilir.
