@@ -59,8 +59,10 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
   - Anonim sohbet üyelikten hemen sonra senkron sahiplenilir; olay yedek yol olarak kalır.
 - Takvim kararı (9 Aralık): Faz 1'de yalnızca ilk mesajın API'leri (account, chat, model) yazılır; billing, usage, media-jobs API'leri (#14–#16) kendi fazlarına taşındı. Faz 2 (kod) 14 Aralık haftasında başlar. İlk gerçek API anahtarı Ocak ortasına kadar gerekmez (LiteLLM önce sahte modelle). İlk demo yine Faz 4'te.
 
+- ADR 0007 yazıldı: Python monorepo düzeni tek uv workspace (tek `uv.lock`). Korkuluklar: servisler birbirini `import` etmez (lint, CI), her imaja yalnızca kendi bağımlılıkları kurulur. Yeniden değerlendirme koşulları ADR'de. (#23'teki 2.1 kararı)
+
 ## Sıradaki adım
-- Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2 öne alınabilir.
+- Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2 öne alınabilir; önce #11 (account OpenAPI).
 - Sprint 2 (14–20 Ara): #11–#13 (account, chat, model OpenAPI), #19 soru listelerinin gönderilmesi; Faz 2 başlangıcı #23–#26 (uv, kök yapılandırma, CI, Dependabot). Python araçlarının kurulumu Zühre'nin kendi terminalinde yapılır.
 - 1.1 düzeltmelerinin örnek satırlarla sakin bir gözden geçirmesi (Zühre isteyince).
 - Paralel: e-ticaret sorumlusuna POS sorusu (#19). API anahtarları için yönetime tek sayfalık açıklama Ocak ortasında birlikte hazırlanır.
@@ -91,7 +93,6 @@ Sonraki fazlarda karar verilecek:
 11. Günlük döviz kuru (dolar fiyat, TL tahsilat). ADR 0006 ile; muhtemelen `billing`.
 
 ## Açık sorular ve engeller
-- Python monorepo düzeni (tek uv workspace mı, servis başına ayrı ortam mı) henüz kararlaştırılmadı; Faz 2'de.
 - Repo şimdilik kişisel GitHub hesabında; Codit organizasyonu açılınca oraya taşınacak.
 - Sanal POS sağlayıcısının adı, API bilgileri, tekrarlayan ödeme desteği (e-ticaret sitelerini yöneten kişiye sorulacak).
 - e-Arşiv entegratörü ve KDV (muhasebe).
@@ -132,3 +133,4 @@ Sonraki fazlarda karar verilecek:
 - KVKK onayları geçmiş olarak tutulur: geri alma da yeni satırdır; onaylanan metnin sürümü saklanır ki metin değişince yeniden onay istenebilsin.
 - Koşullu UNIQUE: benzersizlik yalnızca koşula uyan satırlara uygulanır (bir kullanıcının tek kişisel alanı olur, ekip alanı sınırsız).
 - Hash: aynı girdi hep aynı sonucu verir, sonuçtan geri gidilemez. IP'yi saklamadan "bu ziyaretçi daha önce geldi mi?" sorusu cevaplanır.
+- Mikroservis bağımsızlığı çalışma anıyla ilgilidir (ayrı konteyner, veritabanı, deploy); kodun tek repoda durması bunu bozmaz. uv workspace = servislerin ortak sürüm listesi (`uv.lock`), tek program demek değil.

@@ -98,6 +98,7 @@ Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
 | Kuyruk | RabbitMQ |
 | Dosya depolama | MinIO (S3 uyumlu) |
 | İzleme | OpenTelemetry + Grafana, Prometheus, Loki, Tempo |
+| Kod düzeni | Monorepo; Python tarafı tek uv workspace, tek `uv.lock` (ADR 0007) |
 | CI/CD | GitHub Actions |
 | Çalıştırma | Docker Compose; Kubernetes ancak gerekince |
 
