@@ -208,7 +208,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 | Index | Hangi soru için |
 | --- | --- |
-| `tbl_users (keycloak_sub)` (UNIQUE kuralı bunu zaten sağlar) | "Token'daki bu kişi kim?" (her istekte) |
+| `tbl_users (keycloak_sub)` (UNIQUE kuralı bunu zaten sağlar) | "Token'daki bu kişi kim?" (ilk girişte ve `account`'un kendi uçlarında; diğer servisler token'daki `uid`'yi kullanır) |
 | `tbl_workspace_members (user_id)` | "Bu kullanıcı hangi alanlarda üye?" |
 | `tbl_consents (user_id, consent_type, created_at DESC)` | "Bu kullanıcının her türdeki geçerli onayı ne?" |
 | `tbl_trial_sessions (device_hash, created_at)` | "Bu cihaz deneme hakkını kullandı mı?" |
@@ -235,6 +235,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
    - Kişisel çalışma alanını (`kind = personal`) ve `owner` üyeliğini açar.
    - Tarayıcıda bir deneme oturumu varsa onu kullanıcıya bağlar (`user_id`, `claimed_at`).
    - `user.registered` olayını `tbl_outbox` tablosuna yazar. İçinde kullanıcı kimliği, `workspace_id` ve varsa `trial_session_id` bulunur.
+   - Transaction başarılı olunca `uid` (kullanıcı kimliği) ve `wids` (çalışma alanları) değerlerini Keycloak'ta kullanıcının özelliklerine yazar. Keycloak bunları sonraki token'lara ekler; arayüz token'ı yeniler. Böylece diğer servisler her istekte `account`'a sormaz (bkz. `contracts/openapi/README.md`, Kimlik doğrulama). Keycloak'a yazma başarısız olursa bir sonraki `POST /me` çağrısında tekrar denenir.
 3. Kullanıcıya sözleşme ve aydınlatma metni gösterilir. Onayları `tbl_consents` tablosuna yazılır. Zorunlu onaylar verilmeden uygulama kullanılamaz.
 4. `chat`, `user.registered` olayıyla anonim sohbeti yeni çalışma alanına bağlar (bkz. chat şeması).
 
@@ -244,6 +245,7 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 
 - E-posta, parola ve roller Keycloak'ta durur. Bu servis e-postanın kopyasını tutmaz.
 - Profil, Keycloak eklentisiyle değil, kullanıcının ilk girişinde açılır.
+- Kullanıcı ve çalışma alanı kimlikleri (`uid`, `wids`) Keycloak'ta kullanıcıya yazılır ve token'la taşınır; diğer servisler kimlik için `account`'a sormaz (karar 2026-12-09).
 - `workspace_id` kimliğini bu servis üretir. Kullanıcı ile çalışma alanı arasında üyelik tablosu vardır.
 - Onaylar geçmiş olarak tutulur: her değişiklik yeni satırdır, onaylanan metnin sürümü kaydedilir.
 - IP ve cihaz bilgisi açık halde değil, gizli anahtarla alınmış hash olarak tutulur.

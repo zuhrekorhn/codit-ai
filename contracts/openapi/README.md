@@ -71,7 +71,45 @@ Hata kodlarının tam listesi her servisin kendi dosyasında, o servisin döndü
 
 ## 2. Kimlik doğrulama
 
-Sırada (#9).
+Kullanıcı Keycloak'tan bir erişim token'ı (JWT) alır ve her istekte `Authorization: Bearer <token>` başlığıyla gönderir. Token imzalıdır; servisler imzayı Keycloak'ın yayınladığı açık anahtarlarla (JWKS) kendileri doğrular, bunun için kimseye istek atmaz.
+
+### Token'daki bilgiler
+
+| Claim | Kaynağı | Açıklama |
+| --- | --- | --- |
+| `sub` | Keycloak | Keycloak'taki kullanıcı kimliği. Yalnızca `account` kullanır. |
+| `uid` | `account` | Kullanıcının bizdeki kimliği (`tbl_users.id`). Bütün servisler kullanıcıyı bununla anar. |
+| `wids` | `account` | Kullanıcının üye olduğu çalışma alanlarının listesi. İlk sürümde tek eleman: kişisel alan. |
+| `roles` | Keycloak | `user`, `admin`, `moderator`. |
+| `exp`, `iss`, `aud` | Keycloak | Son geçerlilik zamanı, yayınlayan, hedef. Hepsi doğrulanır. |
+
+`uid` ve `wids`, `account`'un Keycloak'ta kullanıcıya yazdığı özelliklerdir; Keycloak bunları token'a ekler (protocol mapper). Böylece servisler her istekte `account`'a sormaz ve `account` geçici olarak çökse bile giriş yapmış kullanıcılar çalışmaya devam eder (karar 2026-12-09).
+
+Erişim token'ının ömrü kısadır (öneri: 5 dakika); arayüz süresi dolmadan yeniler.
+
+### İlk giriş
+
+Yeni kayıt olan kullanıcının ilk token'ında `uid` ve `wids` yoktur.
+
+1. Arayüz `account`'un `POST /me` ucunu çağırır. Bu, `uid`'siz token kabul eden tek uçtur.
+2. `account` profili ve kişisel çalışma alanını açar (bkz. account şeması, İlk giriş), `uid` ve `wids` değerlerini Keycloak'ta kullanıcıya yazar.
+3. Arayüz token'ı yeniler; yeni token'da `uid` ve `wids` vardır.
+
+Diğer uçlar `uid`'siz token'ı `401` + `code: profile_required` ile reddeder; arayüz bu durumda 1. adıma gider.
+
+### Çalışma alanı adreste
+
+Kullanıcıya ait veriler adreste çalışma alanıyla istenir: `/workspaces/{workspace_id}/conversations`. Servis `workspace_id`'nin token'daki `wids` listesinde olup olmadığına bakar; yoksa `404` döner.
+
+### Kurallar
+
+- Kullanıcı ve çalışma alanı kimliği istek gövdesinden (body) alınmaz; yalnızca token'dan ve adresten gelir. Gövdedeki `user_id`'ye güvenilmez.
+- Admin uçları `roles` içinde `admin` arar.
+- Bilinen sınır: `wids` token yenilenene kadar (en fazla token ömrü kadar) eski kalabilir. Tek kişisel alanla sorun değildir. Kurumsal sürümde üye çıkarma anında etkili olmalıysa bu karar yeniden değerlendirilir.
+
+### Ücretsiz deneme (misafir)
+
+Misafirin Keycloak token'ı yoktur. `account`, deneme oturumu açılınca imzalı bir misafir token'ı verir; misafir istekleri bunu ayrı bir başlıkla taşır. Ayrıntısı account sözleşmesinde (#11).
 
 ## 3. Tekrarlanan istek (idempotency)
 

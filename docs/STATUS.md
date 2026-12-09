@@ -45,6 +45,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 - #7 (1.6) bitti, karar: rezervin süresi işe göre (isteyen servisin süre sınırı + 10 dk pay: sohbet ve görsel 15 dk, video 30 dk); süresi dolmuş rezerve geç gelen "tamamlandı" haberi yine kesinleştirilir, geç gelen "hata" bir şey değiştirmez. İlke: rezerv güvencedir, fatura gerçek kullanımdır.
 
+- #9 (1.8) sürüyor: `contracts/openapi/` açıldı. Hata biçimi (Problem Details, RFC 9457; kullanıcı metni arayüzde `code`'a göre) ve kimlik kararı yazıldı. Karar: `uid` ve `wids` Keycloak token'ında taşınır, servisler `account`'a sormaz; çalışma alanı adreste. Kalan: tekrarlanan istek, sayfalama, servisler arası kimlik, izleme ve sürümleme.
+
 ## Sıradaki adım
 - Sprint 1 erken bitti (#2–#7). #9 (1.8, OpenAPI ortak kuralları) bu haftaya alındı.
 - #8 (1.7, örnek olaylar ve testi) Sprint 4'e taşındı: Python ortamı (2.1, 2.2) önce kurulmalı.
