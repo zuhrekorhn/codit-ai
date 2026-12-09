@@ -6,8 +6,8 @@ Bu belge `model` servisinin tablolarını anlatır: model kataloğu, fiyat geçm
 
 ## Temel fikir
 
-- **Katalog bir menüdür.** Her model `test` durumunda başlar, Türkçe eval setini geçince `active` olur. Model silinmez, `inactive` yapılır.
-- **Fiyat değişmez, yeni fiyat eklenir.** Her fiyat satırının bir geçerlilik başlangıcı vardır. Bir mesaja, gönderildiği andan önce başlayan en son fiyat satırı uygulanır.
+- **Katalog bir menüdür.** Her model `test` durumunda başlar, admin onu `active` yapınca kullanıcılara açılır (Türkçe eval sonucu yol gösterir ama şart değildir). Model silinmez, `inactive` yapılır.
+- **Fiyat değişmez, yeni fiyat eklenir.** Her fiyat satırının bir geçerlilik başlangıcı vardır. Bir mesaja, gönderildiği anda ya da ondan önce başlamış en son fiyat satırı uygulanır.
 - **Router bir kural tablosuna bakar.** Görev türüne göre birinci tercih modeli seçer. O model hata verirse yedeğe geçer. Kural tablosu kod değişmeden admin panelden değiştirilebilir.
 
 Örnek: Örnek modelin fiyatı 1 Kasım'dan itibaren giriş 3 $ / çıkış 15 $ (1 milyon token başına), 15 Aralık'tan itibaren 2 $ / 10 $. Ayşe'nin 10 Aralık'taki mesajı eski fiyatla, Mehmet'in 20 Aralık'taki mesajı yeni fiyatla hesaplanır.
@@ -137,7 +137,7 @@ Kurallar:
 - Sağlayıcı token sayılarını göndermezse (kullanıcı durdurdu, bağlantı koptu) bu servis sayıları kendisi çıkarır: giriş, modele giden metinden; çıkış, o ana kadar akan metinden. Sayım kullanıcının aleyhine olmaz: emin olunmayan yerde az sayılır. Maliyet bu sayılarla hesaplanır ve `usage_estimated = true` olarak `chat`'e döner (karar 2026-12-09).
 - Fiyatlar 0 ya da pozitiftir (CHECK).
 - `(model_id, valid_from)` benzersizdir (UNIQUE). Aynı anda başlayan iki fiyat olamaz.
-- Satırlar değiştirilmez ve silinmez.
+- Satırlar değiştirilmez. Başlamış fiyat silinmez; henüz başlamamış (ileri tarihli) fiyat, hiçbir mesajda kullanılmadığı için silinebilir (karar 2026-12-09).
 
 Bir mesajın fiyatı: o modelin `valid_from <= mesaj zamanı` olan satırları içinden `valid_from` değeri en büyük olan.
 
@@ -206,7 +206,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 ### Model ekleme
 
 1. Admin modeli ekler (sağlayıcı, geçit adı, tür, yetenekler) ve ilk fiyatını girer. Model `test` durumundadır.
-2. Eval çalıştırılır, sonuç `tbl_eval_runs` tablosuna yazılır.
+2. Eval çalıştırılır, sonuç `tbl_eval_runs` tablosuna yazılır (Faz 4'ten itibaren; şart değildir).
 3. Admin modeli `active` yapar. `activated_at` dolar ve aynı transaction içinde `model.added` olayı `tbl_outbox` tablosuna yazılır.
 
 ### Fiyat değişikliği
@@ -232,9 +232,11 @@ Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv i�
 
 ## Verilen kararlar
 
-- Fiyat geçmişi tutulur: fiyatlar değiştirilmez, yeni satır eklenir. İleri tarihli fiyat girilebilir.
+- Fiyat geçmişi tutulur: fiyatlar değiştirilmez, yeni satır eklenir. Yeni fiyat geçmişten başlayamaz, en erken bir dakika sonra başlar; ileri tarihli fiyat girilebilir ve başlamadan silinebilir (karar 2026-12-09).
 - Fiyatlar tam sayı USD mikro-cent'tir. Eval puanı para olmadığı için ondalıklıdır.
 - Kuralda kullanılan model, yerine başka bir model seçilmeden pasifleştirilemez.
+- `default` ve `trial` yönlendirme kuralları silinemez, yalnızca değiştirilebilir; bu iki kurala yalnızca metin modeli yazılabilir (karar 2026-12-09).
+- Modeli aktif yapmak için eval şartı yoktur, karar admin'indir; eval uçları Faz 4'te (karar 2026-12-09).
 - Sağlayıcı API key'leri bu serviste tutulmaz.
 
 - Mesajın gerçek maliyetini bu servis, o anki fiyatla hesaplar ve fiyatın kopyasıyla birlikte `chat`'e döner. `chat` bu bilgiyi `message.completed` olayına ekler (karar 2026-12-08).
