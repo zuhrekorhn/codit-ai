@@ -181,7 +181,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 - Sağlayıcı adapter'ları bu servistedir. Geçit bilgisi ve birim fiyatı iş açılırken kopyalanır.
 - Plan izni ve kredi `billing` rezerviyle kontrol edilir.
 - Dosyalar MinIO'da durur, tarayıcıya yalnızca kısa süreli imzalı bağlantıyla verilir.
-- İşin süre sınırı görselde 5 dakika, videoda 20 dakikadır. Aşan iş `failed` (`timeout`) olur, kredi düşmez.
+- İşin süre sınırı görselde 5 dakika, videoda 20 dakikadır. Aşan iş `failed` (`timeout`) olur, kredi düşmez. `media-jobs` rezerv isterken bu süre sınırını `billing`'e bildirir; rezervin süresi buna göre belirlenir.
 - Başlangıçta durum ara ara sorulur (takip görevi). Sağlayıcının haber vermesi (webhook) gerekirse sonra eklenir.
 
 ## Açık sorular

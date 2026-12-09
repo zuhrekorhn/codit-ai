@@ -43,8 +43,10 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 - #6 (1.5) bitti: model fiyatına önbellek fiyatları (`cache_read_per_mtok`, `cache_write_per_mtok`; kopyaları olayda ve `usage`'da); chat mesajlarına yeniden üretme için `variant` (benzersizlik `(conversation_id, seq, variant)`, güncel cevap en büyük sürüm) ve `finish_reason`; sohbette `selected_model` → `selection_mode` + `selected_model_id`.
 
+- #7 (1.6) bitti, karar: rezervin süresi işe göre (isteyen servisin süre sınırı + 10 dk pay: sohbet ve görsel 15 dk, video 30 dk); süresi dolmuş rezerve geç gelen "tamamlandı" haberi yine kesinleştirilir, geç gelen "hata" bir şey değiştirmez. İlke: rezerv güvencedir, fatura gerçek kullanımdır.
+
 ## Sıradaki adım
-- Sprint 1: #7–#8 (1.6–1.7).
+- Sprint 1: #8 (1.7, örnek olaylar ve doğrulama testi; sprintin ilk kod işi, dal + PR).
 - 1.1 düzeltmelerinin örnek satırlarla sakin bir gözden geçirmesi (Zühre isteyince).
 - Paralel: API anahtarlarının alınması (Faz 2'deki LiteLLM işinden önce) ve e-ticaret sorumlusuna POS sorusu (#19).
 - Sahipsiz konular 4–8 ilgili fazlara dağıtıldı: e-posta → Faz 9, dosya yükleme → Faz 8, denetim logu → #18, içerik denetimi → Faz 10, veri indirme → Faz 3 başı.

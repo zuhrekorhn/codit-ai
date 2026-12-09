@@ -183,7 +183,7 @@ Mesaj modele gitmeden önce tahmini kredi burada kenara ayrılır. Kartta otel p
 | `actual_amount` | bigint | evet | Cevap bitince hesaplanan gerçek kredi. Yalnızca `settled` durumunda doludur. |
 | `status` | text | hayır | `open` (açık), `settled` (kesinleşti), `cancelled` (iptal), `expired` (süresi doldu). |
 | `created_at` | timestamptz | hayır | Rezervin açıldığı zaman. |
-| `expires_at` | timestamptz | hayır | Bu zamana kadar haber gelmezse rezerv kendiliğinden düşer. |
+| `expires_at` | timestamptz | hayır | Bu zamana kadar haber gelmezse rezerv kendiliğinden düşer. Rezervi isteyen servisin bildirdiği süre sınırı + 10 dakika güvenlik payı (ör. sohbet 5 + 10 = 15 dk, video 20 + 10 = 30 dk). |
 | `closed_at` | timestamptz | evet | Rezervin kapandığı (kesinleştiği, iptal edildiği ya da süresinin dolduğu) zaman. Açıkken boştur. |
 
 Kurallar:
@@ -193,7 +193,7 @@ Kurallar:
 - `source` yalnızca `chat` ya da `media`, `status` yalnızca yukarıdaki dört değerden biri olabilir (CHECK).
 - `status = settled` ise `actual_amount` dolu, değilse boş olmalıdır (CHECK).
 - `status = open` ise `closed_at` boş, değilse dolu olmalıdır (CHECK).
-- Durum yalnızca `open` iken değişebilir. Kapanmış rezerv tekrar açılmaz.
+- Durum yalnızca `open` iken değişebilir. Tek istisna: süresi dolmuş (`expired`) bir rezerv için geç gelen "tamamlandı" haberi rezervi `settled` yapar (bkz. Kesinleştirme). Kapanmış rezerv tekrar `open` olmaz.
 
 ### `tbl_outbox` ve `tbl_processed_events`
 
@@ -223,16 +223,16 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 
 ### Rezerv açma (chat ya da media-jobs → billing, HTTP)
 
-1. `chat` (mesaj kimliğiyle) ya da `media-jobs` (iş kimliği ve iş türüyle: `image`, `video`) tahmini krediyle rezerv ister.
+1. `chat` (mesaj kimliğiyle) ya da `media-jobs` (iş kimliği ve iş türüyle: `image`, `video`) tahmini krediyle rezerv ister. İstekte işin süre sınırını da bildirir (sohbet cevabı 5 dk, görsel 5 dk, video 20 dk). Süre sınırlarını işi yapan servis bilir; `billing` bu sayıları ayrıca tutmaz.
 2. `billing` aynı çalışma alanı için aynı anda tek bir rezerv işlemi yürüsün diye çalışma alanına özel bir kilit alır. Böylece iki mesaj aynı krediyi birlikte ayıramaz.
 3. İstek görsel ya da video içinse, çalışma alanının geçerli abonelik döneminin `features` listesinde bu tür yoksa rezerv açılmaz ve "planınız bu özelliği içermiyor" döner.
 4. Kullanılabilir kredi yetmezse rezerv açılmaz, "kredi yetersiz" döner ve model çağrılmaz.
-5. Yetiyorsa `status = open` olan bir satır eklenir, rezerv kimliği isteyen servise döner.
+5. Yetiyorsa `status = open` olan bir satır eklenir (`expires_at` = şimdi + süre sınırı + 10 dk), rezerv kimliği isteyen servise döner.
 
 ### Kesinleştirme (`message.completed` ya da `media.completed` olayı)
 
 1. `billing` olayı dinler. `tbl_processed_events` tablosunda varsa durur.
-2. Rezerv `open` değilse (zaten kesinleşmiş ya da iptal edilmişse) durur.
+2. Rezerv `settled` ya da `cancelled` ise durur. `open` ya da `expired` ise devam eder: süresi dolduktan sonra gelen haber de kesinleştirilir, çünkü kullanıcı hizmeti almış, sağlayıcıya ödeme yapılmıştır (karar 2026-12-09).
 3. Gerçek kredi, süresi en erken dolan tahsisten başlanarak düşülür. Gerekirse birden çok `spend` satırı yazılır.
 4. Rezerv `settled` olur, `actual_amount` ve `closed_at` dolar.
 5. Olay `tbl_processed_events` tablosuna yazılır. (`credit.settled` yayınlanması planlanmıştır, dinleyeni çıkınca bu adıma eklenir.)
@@ -240,7 +240,7 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 
 ### İptal (`message.failed` ya da `media.failed` olayı)
 
-Rezerv `cancelled` olur, `closed_at` dolar. Kredi düşülmez. Sağlayıcı bize ücret kesmiş olsa bile kullanıcıdan alınmaz; bu maliyet `usage`'da platformun kaybı olarak görünür.
+Rezerv `open` ise `cancelled` olur, `closed_at` dolar. Rezerv zaten `expired` ise değişmez (kredi süre dolunca serbest kalmıştı). Kredi düşülmez. Sağlayıcı bize ücret kesmiş olsa bile kullanıcıdan alınmaz; bu maliyet `usage`'da platformun kaybı olarak görünür.
 
 Kullanıcının cevabı durdurması iptal değildir: `message.completed` (`finish_reason = cancelled`) olarak gelir ve o ana kadar üretilen kısım kadar kesinleştirilir (karar 2026-12-09).
 
@@ -384,13 +384,12 @@ Ek paket kredisi abonelikten bağımsızdır. Abonelik bitse de süresi dolana k
 - Fiyatlar dolar cent olarak tutulur, tahsilat o günün kuruyla TL yapılır (yasal teyit ve ADR 0006 bekliyor).
 
 - Olayla dolar maliyeti (`cost`, USD mikro-cent) gelir; `billing` bunu krediye kendisi çevirir. Model fiyatlarının kopyası bu serviste tutulmaz. Ücretsiz deneme mesajında `reservation_id` boştur; `billing` bu olayı atlar (karar 2026-12-08).
+- Rezervin süresi işe göre değişir: isteyen servisin bildirdiği süre sınırı + 10 dakika pay. Süresi dolmuş rezerve geç gelen "tamamlandı" haberi yine kesinleştirilir; geç gelen "hata" haberi bir şey değiştirmez. İlke: rezerv bir güvencedir, fatura gerçek kullanımdır (karar 2026-12-09).
 
 ## Açık sorular
 
 - 1 kredi neye eşittir (kredi birimi)? Şema bu karardan bağımsızdır.
-- Gerçek kredi tahmini krediden fazla çıkar ve kullanılabilir kredi yetmezse ne olacak? (Öneri: kalan kadar düşülür, fark kayda geçer, açık kapatılmaz.)
-- Süresi dolmuş bir rezerv için `message.completed` geç gelirse ne olacak? (Öneri: yine kesinleştirilir, çünkü sağlayıcıya ödeme yapılmıştır.)
-- Rezervin geçerlilik süresi ne kadar olacak? (Öneri: en uzun cevap süresinden biraz fazla, ör. 5 dakika.)
+- Gerçek kredi tahmini krediden fazla çıkar ve kullanılabilir kredi yetmezse ne olacak? (Öneri: kalan kadar düşülür, fark kayda geçer, açık kapatılmaz.) Geç gelen haberde de aynı durum oluşabilir. Faz 5'te kredi birimiyle birlikte karar verilecek.
 - Ek paket kredisinin bir son kullanma tarihi olacak mı, yoksa süresiz mi?
 - `trial` kaynağı ne için kullanılacak? Anonim ilk mesaj krediye dokunmuyor (deneme hakkı düşüyor). Bu kaynak üyelere hediye kredi için mi olacak?
 - `tbl_processed_events` ve gönderilmiş `tbl_outbox` kayıtları ne kadar süre saklanacak?
