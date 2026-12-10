@@ -44,11 +44,11 @@ Bağlantı bilgileri:
 
 | | Değer |
 |---|---|
-| Adres | `localhost:5432` |
+| Adres | `127.0.0.1:5432` |
 | Yönetici | `postgres`, parolası `POSTGRES_PASSWORD` |
 | Servis kullanıcısı | servisin adı, parolası `<SERVİS>_DB_PASSWORD` |
 
-Tabloları ve satırları görmek için VS Code'daki PostgreSQL eklentisini (`ms-ossdata.vscode-pgsql`) kullanıyorum. Eklenti, projenin önerilen eklentileri arasında. Yeni bağlantı açarken sunucu `localhost`, port `5432`, kullanıcı `postgres` ve parola `.env`'deki `POSTGRES_PASSWORD` olur. Bu bağlantıda altı veritabanının hepsi görünür.
+Tabloları ve satırları görmek için VS Code'daki PostgreSQL eklentisini (`ms-ossdata.vscode-pgsql`) kullanıyorum. Eklenti, projenin önerilen eklentileri arasında. Yeni bağlantı açarken sunucu `127.0.0.1`, port `5432`, kullanıcı `postgres` ve parola `.env`'deki `POSTGRES_PASSWORD` olur. Bu bağlantıda altı veritabanının hepsi görünür.
 
 Veritabanına komut satırından bağlanmak için:
 
@@ -58,13 +58,15 @@ docker compose exec postgres psql -U postgres
 
 ## Redis
 
-Adresi `localhost:6379`, parolası `REDIS_PASSWORD`. Parolasız gelen istekleri reddeder. Komut satırından denemek için:
+Adresi `127.0.0.1:6379`, parolası `REDIS_PASSWORD`. Parolasız gelen istekleri reddeder. Komut satırından denemek için:
 
 ```
 docker compose exec redis redis-cli ping
 ```
 
 İki parça da yalnızca bu bilgisayardan erişilebilir. Aynı ağdaki başka bir cihaz bağlanamaz.
+
+Adres olarak `localhost` değil `127.0.0.1` yazılmalı. Windows `localhost`'u önce IPv6 adresine (`::1`) çeviriyor. Docker ise portları yalnızca IPv4 adresinde (`127.0.0.1`) açıyor. Bu yüzden `localhost` ile bağlanmaya çalışan bir araç cevap alamayıp zaman aşımına düşüyor.
 
 ## Komutlar
 
