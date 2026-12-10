@@ -25,6 +25,7 @@ services:
       BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:?.env dosyasında BILLING_DB_PASSWORD yok}
       USAGE_DB_PASSWORD: ${USAGE_DB_PASSWORD:?.env dosyasında USAGE_DB_PASSWORD yok}
       MEDIA_JOBS_DB_PASSWORD: ${MEDIA_JOBS_DB_PASSWORD:?.env dosyasında MEDIA_JOBS_DB_PASSWORD yok}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?.env dosyasında KEYCLOAK_DB_PASSWORD yok}
     # Yalnızca bu bilgisayardan erişilebilir, ağdaki başka cihazlardan erişilemez.
     ports:
       - "127.0.0.1:5432:5432"
@@ -98,6 +99,51 @@ services:
       # Kuyruklar, bağlantılar ve ölü mektup kuyrukları bu dosyada tanımlı.
       - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
     restart: "no"
+
+  # Kimlik: giriş, kayıt, roller ve token. Kullanım: infra/README.md, "Keycloak" bölümü.
+  # Yerelde geliştirme modunda (start-dev) çalışır. Canlı ortamın ayarları staging'le gelecek.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    profiles: [auth]
+    # --import-realm, import klasöründeki dosyaları yükler. Realm zaten varsa yüklemeyi atlar.
+    command: ["start-dev", "--import-realm"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      # Token'daki yayınlayan adresi (iss) sabit. Keycloak'a hangi adresle bağlanılırsa
+      # bağlanılsın token'da hep bu yazar, servisler de iss'i bununla karşılaştırır.
+      # Servisler açık anahtarları (JWKS) Docker içinden keycloak:8080 ile alabilir.
+      KC_HOSTNAME: http://127.0.0.1:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # master realm'in yönetici hesabı. Yönetim ekranına bununla girilir.
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?.env dosyasında KEYCLOAK_ADMIN_PASSWORD yok}
+      # Realm ve test kullanıcısı dosyalarındaki ${...} yer tutucuları bunlardan okunur.
+      KEYCLOAK_TEST_USER_PASSWORD: ${KEYCLOAK_TEST_USER_PASSWORD:?.env dosyasında KEYCLOAK_TEST_USER_PASSWORD yok}
+      KEYCLOAK_DEV_CLIENT_ENABLED: ${KEYCLOAK_DEV_CLIENT_ENABLED:-false}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      # Realm dosyası her ortamda kullanılır. Test kullanıcıları yalnızca yerel geliştirmeye
+      # aittir, bu yüzden ayrı klasörde durur ve staging'e gitmez.
+      - ./infra/keycloak/realm/codit-realm.json:/opt/keycloak/data/import/codit-realm.json:ro
+      - ./infra/keycloak/dev/codit-users-0.json:/opt/keycloak/data/import/codit-users-0.json:ro
+    healthcheck:
+      # İmajda curl yok. Keycloak belgelerindeki gibi bash ile yönetim portuna (9000) soruyorum.
+      test:
+        - CMD-SHELL
+        - "{ printf 'HEAD /health/ready HTTP/1.0\r\n\r\n' >&0; grep 'HTTP/1.0 200'; } 0<>/dev/tcp/localhost/9000"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
 
   # Model geçidi. Ayarları infra/litellm/config.yaml'da, kararların gerekçesi ADR 0010'da.
   # Veritabanı kullanmaz, ayarlarını yalnızca dosyadan okur.
