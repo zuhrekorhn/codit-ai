@@ -383,7 +383,7 @@ Ek paket kredisi abonelikten bağımsızdır. Abonelik bitse de süresi dolana k
 - Plan ve paket silinmez, `is_active = false` yapılır.
 - Fiyatlar dolar cent olarak tutulur, tahsilat o günün kuruyla TL yapılır (yasal teyit ve ADR 0006 bekliyor).
 
-- Olayla dolar maliyeti (`cost`, USD mikro-cent) gelir; `billing` bunu krediye kendisi çevirir. Model fiyatlarının kopyası bu serviste tutulmaz. Ücretsiz deneme mesajında `reservation_id` boştur; `billing` bu olayı atlar (karar 2026-12-08).
+- Olayla dolar maliyeti (`cost`, USD mikro-cent) gelir; `billing` bunu krediye kendisi çevirir. Model fiyatlarının kopyası bu serviste tutulmaz. Ücretsiz deneme mesajında `reservation_id` boştur; `billing` bu olayı atlar (karar 2026-12-08). Kredi sistemi Faz 5'te gelene kadar üye mesajlarında da `reservation_id` boştur. Bu olaylar `billing`'in kuyruğunda birikir, `billing` ilk açıldığında onları da aynı kuralla atlar (karar 2026-12-10).
 - Rezervin süresi işe göre değişir: isteyen servisin bildirdiği süre sınırı + 10 dakika pay. Süresi dolmuş rezerve geç gelen "tamamlandı" haberi yine kesinleştirilir; geç gelen "hata" haberi bir şey değiştirmez. İlke: rezerv bir güvencedir, fatura gerçek kullanımdır (karar 2026-12-09).
 
 ## Açık sorular

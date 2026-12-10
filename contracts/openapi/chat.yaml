@@ -51,7 +51,8 @@ info:
     Doğrulama hatalarında errors[] içindeki kodlar:
     empty, too_long, too_many_parts, unsupported_content_type. Akış başladıktan
     sonraki error olayı kodları: provider_error, timeout, connection_lost (chat ile
-    model arasındaki bağlantı koptu; kullanıcının bağlantısının kopması hata değildir).
+    model arasındaki bağlantı koptu; kullanıcının bağlantısının kopması hata değildir),
+    model_unavailable (model servisi cevap isteğini kabul etmedi). Bütün hata kodlarının tek listesi contracts/events/README.md içindedir.
 servers:
   - url: /
 security:
@@ -174,7 +175,8 @@ paths:
       operationId: listMessages
       summary: Sohbetin mesajları (en yeni sıra üstte)
       description: >
-        Her sıranın gösterilen sürümü döner: akan sürüm (pending ya da streaming)
+        Her sıranın kullanıcı mesajı ve cevabının gösterilen sürümü döner. Kullanıcı
+        mesajı ile cevabı aynı seq'i taşır. Cevabın gösterilen sürümü: akan sürüm (pending ya da streaming)
         varsa o, yoksa en büyük başarılı sürüm (metin içeriği boş olmayan completed
         ya da cancelled; görsel/video cevabında completed), hiç başarılı sürüm yoksa
         en büyük sürüm (bkz. SCHEMA.md). seq verilirse yalnızca o
@@ -358,8 +360,10 @@ paths:
         mesaj gönderirken sohbetin sahipliği (404) ve akan cevap (409
         answer_in_progress); 3) kullanıcı mesajının kimliği anahtardan belirlenimli
         üretilir (aynı anahtar hep aynı kimliği verir, ör. UUIDv5(trial_session_id,
-        anahtar)); 4) account consume (bu kimlikle); 5) tek transaction'da anahtar,
-        sohbet, kullanıcı mesajı ve pending cevap; 6) akış.
+        anahtar)); 4) model'den tahmin ve seçim (trial kuralı; context_too_long ya da
+        503 burada döner ve hak düşmez); 5) account consume (bu kimlikle); 6) tek
+        transaction'da anahtar, sohbet, kullanıcı mesajı ve seçimi taşıyan pending
+        cevap; 7) akış.
 
         Kimlik anahtardan türediği için aynı anahtarla eşzamanlı gelen tekrar consume'da
         ikinci hak düşürmez; transaction'da anahtar çakışmasına düşer ve 409
@@ -576,7 +580,7 @@ components:
         role: { type: string, enum: [user, assistant] }
         status: { type: string, enum: [pending, streaming, completed, failed, cancelled] }
         finish_reason: { type: [string, "null"], enum: [stop, length, cancelled, content_filter, null] }
-        error_code: { type: [string, "null"] }
+        error_code: { type: [string, "null"], description: "status failed ise dolu. Değerler contracts/events/README.md, Hata kodları tablosunda.", examples: [provider_error, timeout, connection_lost, model_unavailable, interrupted] }
         model_id: { type: [string, "null"], format: uuid }
         content:
           description: Parça listesi. Cevap bitmemişse ya da hata vermişse null.
@@ -614,5 +618,5 @@ components:
       required: [message_id, code, trace_id]
       properties:
         message_id: { type: string, format: uuid }
-        code: { type: string, examples: [provider_error, timeout, connection_lost] }
+        code: { type: string, description: "Değerler contracts/events/README.md, Hata kodları tablosunda.", examples: [provider_error, timeout, connection_lost, model_unavailable] }
         trace_id: { type: string }

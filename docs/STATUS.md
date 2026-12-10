@@ -1,7 +1,7 @@
 # STATUS
 
 Güncelleme: 2026-12-10
-Faz: 1 (Sözleşmeler ve kararlar) · Sprint 1 işleri bitti, Sprint 2'nin (14–20 Aralık) işleri öne alındı
+Faz: 1 bitti (#19 dış cevap bekliyor), sırada Faz 2 (Platform iskeleti) · Sprint 1 işleri bitti, Sprint 2'nin (14–20 Aralık) işleri öne alındı
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ## Son yapılanlar
@@ -91,10 +91,16 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
   - Kapattık: misafir mesajı ve yurt dışı aktarım soruları ile hoş geldin kredisi kararı #19'a eklendi; account şemasındaki "çerez" ifadesi sözleşmeyle uyumlu hale getirildi (misafir token'ı `X-Trial-Token` başlığıyla gider); #47'deki eski başlık üretimi maddesi düzeltildi.
   - Açık kalan: kayıttan sonra taslağın 402 alması, yönetim kararı bekliyor (#19).
 - #20: ADR 0006'nın iskeletini yazdım (`docs/adr/0006-dolar-fiyat-tl-tahsilat.md`). Belge henüz karar vermiyor. Üç seçeneği (TL fiyat, dolar fiyat ile TL tahsilat, dolar tahsilat), şu anki varsayımı ve karardan sonra netleşecek teknik konuları topluyor. Kurun sahibi ve kaynağı, kurun saklanması, yuvarlama, iade ve ters ibraz bu konular arasında. Avukata, muhasebeciye ve e-ticaret sorumlusuna gidecek soruları da içine yazdım. Taslağı bağımsız bir incelemeden geçirdim. İnceleme sonrası iade ve ters ibrazı, kurun elle düzeltilmesini ve POS'un her ay değişen tutarı destekleyip desteklemediği sorusunu ekledim. ROADMAP'te Faz 6'daki "TL fiyat tablosu" ifadesini seçenekten bağımsız yazdım.
+- #22: Faz 1'i kapatmadan önce `contracts/` klasörünü baştan sona gözden geçirdim. Dosyaların birbirini tutup tutmadığına baktım ve misafir mesajından hesap silmeye kadar sekiz senaryoyu adım adım yürüttüm. Bulduğum sorunları düzelttim:
+  - chat'te kullanıcı mesajı ile ilk cevap aynı sıra numarasını taşıdığı için veritabanı kuralına takılıyordu. Kurala `role`'ü de ekledim.
+  - Bekçi görev, çöken cevabın olayını dolduracak seçim bilgisine ulaşamıyordu. Seçimi artık `pending` cevap satırına da yazıyorum.
+  - "Durdur" iki belgede farklı anlatılıyordu, ikisini aynı davranışa getirdim. Hata kodlarını tek bir tabloda topladım (`contracts/events/README.md`).
+  - ARCHITECTURE'daki mesaj akışında tahmin ile rezervin sırası tersti. Anonim sohbetin bağlanması da birkaç yerde eski haliyle anlatılıyordu. İkisini de düzelttim.
+  - Kararlar: Kredi sistemi Faz 5'te geldiği için o zamana kadar üye mesajının olayında rezerv alanı boş kalabiliyor, Faz 5'te yeniden zorunlu olacak. Hesap silinince chat sohbetleri hemen gizliyor, akan cevabı durduruyor ve 10 dakika sonra kalıcı olarak siliyor. Tek sohbet silmede ise saklama süresi bekleniyor.
 
 ## Sıradaki adım
 - Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2'yi öne aldık: #11, #12 ve #13 bitti, yani ilk mesajın üç API'si (account, chat, model) hazır.
-- Faz 2: #23–#26 kapandı. Kök yapılandırma ayrıca bağımsız incelemeden geçti (#60), ilk servise kalan notlar #30'da. Dependabot ilk PR'ını açtı (#59, gitleaks 8.30.1); CI'daki sürüm #61 ile eşitleniyor. Docker hazırlığını (#27), PostgreSQL ile Redis'i (#28) ve RabbitMQ'yu (#17, #29) bitirdim. chat iskeletinden (#30) önce Faz 1'in açık kalan işlerini bitiriyorum. Yol haritasında bunlar Docker işleriyle aynı sprintte duruyor. #8, #21 ve #18'i bitirdim. #20'yi (ADR 0006 iskeleti) de bitirdim. Sırada #22 (Faz 1 kapanışı) var. #19'daki soru listelerini kişilere ben göndereceğim.
+- Faz 2: #23–#26 kapandı. Kök yapılandırma ayrıca bağımsız incelemeden geçti (#60), ilk servise kalan notlar #30'da. Dependabot ilk PR'ını açtı (#59, gitleaks 8.30.1); CI'daki sürüm #61 ile eşitleniyor. Docker hazırlığını (#27), PostgreSQL ile Redis'i (#28) ve RabbitMQ'yu (#17, #29) bitirdim. chat iskeletinden (#30) önce Faz 1'in açık kalan işlerini bitiriyorum. Yol haritasında bunlar Docker işleriyle aynı sprintte duruyor. #8, #21 ve #18'i bitirdim. #20'yi (ADR 0006 iskeleti) de bitirdim. #22 ile Faz 1'i kapattım. Yalnızca dış cevap bekleyen #19 açık kalıyor, Faz 2'nin önünde engel değil. Sırada chat iskeleti (#30) var. #19'daki soru listelerini kişilere ben göndereceğim.
 - Sprint 2 (14–20 Ara): #11–#13 (account, chat, model OpenAPI), #19 soru listelerinin gönderilmesi; Faz 2 başlangıcı #23–#26 (uv, kök yapılandırma, CI, Dependabot). Python araçlarının kurulumu Zühre'nin kendi terminalinde yapılır.
 - Paralel: e-ticaret sorumlusuna POS sorusu (#19). API anahtarları için yönetime tek sayfalık açıklama Ocak ortasında birlikte hazırlanır.
 - Sahipsiz konular 4–8 ilgili fazlara dağıtıldı: e-posta → Faz 9, dosya yükleme → Faz 8, denetim logu → #18, içerik denetimi → Faz 10, veri indirme → Faz 3 başı.
@@ -119,7 +125,7 @@ Sahibi hiç olmayan sorumluluklar:
 
 Sonraki fazlarda karar verilecek:
 
-9. Beğeni/beğenmeme verisi (router v2 buna dayanır). Faz 7 öncesi; muhtemelen `chat`.
+9. Beğeni/beğenmeme verisi (router v2 buna dayanır). ROADMAP'e göre butonlar Faz 3'te geliyor. Sahibi büyük ihtimalle `chat`, ucu ve tablosu Faz 3 başında yazılacak.
 10. Maliyet alarmı. Faz 6; muhtemelen `usage` + Grafana.
 11. Günlük döviz kuru (dolar fiyat, TL tahsilat). ADR 0006 taslağında öneri `billing`, karar Faz 6'dan önce.
 

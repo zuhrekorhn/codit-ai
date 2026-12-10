@@ -23,6 +23,7 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
         timestamptz deleted_at "NULL: silinmemiş"
+        timestamptz purge_after "NULL: silinmemiş"
     }
     tbl_messages {
         uuid id PK
@@ -88,10 +89,12 @@ erDiagram
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `updated_at` | timestamptz | hayır | Son etkinlik zamanı. Sohbet listesi buna göre sıralanır. |
 | `deleted_at` | timestamptz | evet | Kullanıcı sildiğinde dolar (soft delete). Boşsa sohbet silinmemiştir. |
+| `purge_after` | timestamptz | evet | Temizlik görevinin sohbeti kalıcı olarak sileceği zaman. `deleted_at` ile birlikte dolar. Kullanıcı tek bir sohbeti sildiğinde `deleted_at` + saklama süresi, hesabını sildiğinde `deleted_at` + 10 dakika olur (bkz. [Silme](#silme)). |
 
 Kurallar:
 
 - `workspace_id` ya da `trial_session_id` sütunlarından en az biri dolu olmalıdır (CHECK). Sahipsiz sohbet olmaz.
+- `deleted_at` ile `purge_after` ya ikisi birden boş ya da ikisi birden doludur (CHECK).
 - `selection_mode` yalnızca `auto` ya da `manual` olabilir; `manual` ise `selected_model_id` dolu, `auto` ise boştur (CHECK). Ücretsiz denemede tercih ne olursa olsun deneme kuralı uygulanır (olayda `selection_mode = trial`).
 
 ### `tbl_messages` — mesajlar
@@ -100,24 +103,31 @@ Kurallar:
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
 | `conversation_id` | uuid | hayır | Mesajın ait olduğu sohbet. FK → `tbl_conversations.id`. |
-| `seq` | integer | hayır | Sohbet içindeki sıra numarası (1, 2, 3...). |
+| `seq` | integer | hayır | Sohbet içindeki sıra numarası (1, 2, 3...). Bir sıra, bir kullanıcı mesajı ile ona verilen cevap sürümlerinden oluşur. Kullanıcı mesajı ve cevapları aynı `seq`'i taşır. |
 | `variant` | integer | hayır | Aynı sıradaki cevabın sürümü. İlk cevap `1`; kullanıcı "yeniden üret" dedikçe aynı `seq` ile `2`, `3`… eklenir. Kullanıcı mesajında hep `1`. Varsayılan `1`. |
 | `role` | text | hayır | Mesajı kim yazdı: `user` (insan) ya da `assistant` (model). |
 | `status` | text | hayır | `pending`, `streaming`, `completed`, `failed`, `cancelled`. |
 | `error_code` | text | evet | `status = failed` ise hatanın kodu. |
 | `finish_reason` | text | evet | Cevap neden bitti: `stop` (normal), `length` (uzunluk sınırı, arayüz "devam et" gösterebilir), `cancelled` (kullanıcı durdurdu), `content_filter` (sağlayıcı içerik filtresi). Yalnızca biten `assistant` mesajında doludur. |
-| `model_id` | uuid | evet | Cevabı üreten model. `model` servisinin verisi, FK değildir. Yalnızca `assistant` mesajında doludur. |
+| `model_id` | uuid | evet | Cevabı üreten model. `model` servisinin verisi, FK değildir. Yalnızca `assistant` mesajında doludur. `pending` satır yazılırken tahmindeki birinci tercih yazılır, cevap bitince cevabı gerçekten üreten modelle güncellenir. |
+| `selection_mode` | text | evet | Modeli kim seçti: `auto`, `manual` ya da `trial`. Tahminden gelir, `pending` satırla birlikte yazılır. Yalnızca `assistant` mesajında doludur. |
+| `requested_model_id` | uuid | evet | Kullanıcının elle seçtiği model. Yalnızca `manual` seçimde doludur. |
+| `task_type` | text | evet | Mesajın görev türü. Tahminden gelir, tahmin edilmediyse boştur. |
+| `classifier_version` | text | evet | Görev türünü tahmin eden yöntemin sürümü (`none`, `rules-v0`…). Tahminden gelir. Yalnızca `assistant` mesajında doludur. |
+| `fallback_from_model_id` | uuid | evet | Yedeğe geçildiyse hata veren ilk model. Cevap bitince yazılır. |
 | `input_tokens` | integer | evet | Modele giden token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
 | `output_tokens` | integer | evet | Modelden gelen token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
-| `reservation_id` | uuid | evet | `billing` servisinden alınan kredi rezervinin kimliği. Yalnızca `assistant` mesajında doludur. Anonim deneme mesajında boştur (kredi değil deneme hakkı düşer). Görsel ve video cevabında da boştur; o rezervi `media-jobs` alır. |
+| `reservation_id` | uuid | evet | `billing` servisinden alınan kredi rezervinin kimliği. Yalnızca `assistant` mesajında doludur. Anonim deneme mesajında boştur (kredi değil deneme hakkı düşer). Görsel ve video cevabında da boştur; o rezervi `media-jobs` alır. Kredi sistemi Faz 5'te geldiği için o zamana kadar üye mesajında da boştur, `chat` rezerv adımını atlar. |
 | `media_job_id` | uuid | evet | Cevap bir görsel ya da video ise `media-jobs` servisindeki işin kimliği. Dosyalar bu kimlikle `media-jobs`'tan istenir. FK değildir. Metin cevabında boştur. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `completed_at` | timestamptz | evet | Cevabın bittiği ya da hata verdiği zaman. Süre ölçümü için. |
-| `cancel_requested_at` | timestamptz | evet | Kullanıcı "Durdur" dediğinde (ya da sohbeti sildiğinde) dolar. Durdurma ucu bu alanı doldurduktan sonra model servisinin durdurma ucunu hemen çağırır. Cevabı üreten süreç de alana düzenli aralıklarla bakar (öneri: her saniye); model çağrısı başarısız olursa durdurma bu yoldan yine gerçekleşir. Yalnızca akan `assistant` mesajında anlamlıdır. |
+| `cancel_requested_at` | timestamptz | evet | Kullanıcı "Durdur" dediğinde (ya da sohbeti sildiğinde) dolar. Durdurma ucu bu alanı doldurduktan sonra model servisinin durdurma ucunu hemen çağırır. Cevabı üreten süreç de alana düzenli aralıklarla bakar (öneri: her saniye). İşareti görünce `model`'le bağlantıyı kesmez, durdurma ucunu kendisi bir kez daha çağırır. Bağlantıyı kesmek cevabı `cancelled` değil `interrupted` yapardı (bkz. `contracts/openapi/model.yaml`). `model`'e hiç ulaşılamazsa cevap sonuna kadar üretilir ve normal ücretlendirilir. Tutar rezervin içinde kaldığı için bu kabul edilebilir. Yalnızca akan `assistant` mesajında anlamlıdır. |
 
 Kurallar:
 
-- `(conversation_id, seq, variant)` benzersizdir (UNIQUE). Aynı sırada birden çok sürüm olabilir, ama aynı sürüm iki kez olamaz.
+- `(conversation_id, seq, role, variant)` benzersizdir (UNIQUE). Kullanıcı mesajı ve ilk cevap aynı sırada `variant = 1` taşır, bu yüzden kurala `role` da girer. Aynı sırada birden çok cevap sürümü olabilir, ama aynı sürüm iki kez olamaz.
+- Kullanıcı mesajı `completed` durumuyla yazılır: `role = user` ise `status = completed`'dir (CHECK). Diğer durumlar yalnızca cevaplar içindir.
+- `selection_mode` ve `classifier_version` `assistant` mesajında dolu, `user` mesajında boştur (CHECK). Bekçi görev olayın seçim alanlarını bu sütunlardan okur.
 - Bir sohbette aynı anda tek cevap akar: `tbl_messages (conversation_id)` üzerinde, yalnızca `role = 'assistant'` ve `status IN ('pending', 'streaming')` olan satırlara uygulanan koşullu UNIQUE kural. İkinci akış açılmak istenirse kural çakışır ve istek `409 answer_in_progress` alır.
 - Bir cevabın son durumunu (`completed`, `cancelled`, `failed`) yalnızca onu üreten süreç yazar; durdurma ucu yalnızca `cancel_requested_at`'i doldurur. Tek istisna bekçi görevdir; o da durumu koşullu değiştirir (bkz. [Yarıda kalan cevap](#yarıda-kalan-cevap)). Üretici çökmüşse durdurulmak istenen cevap da bekçi görevle `failed` (`interrupted`) olur.
 - `role = user` ise `variant = 1`'dir (CHECK). Yeniden üretme yalnızca cevaplar içindir.
@@ -135,11 +145,12 @@ Kurallar:
 - Ayrıntılı sıra (yarışları önlemek için, #12):
   1. `Idempotency-Key` bakılır; anahtar biliniyorsa yeni iş yapılmaz (bkz. `tbl_idempotency_keys`).
   2. Cevabın `message_id`'si üretilir. `model`'den tahmin ve seçim, `billing`'den bu kimlikle rezerv alınır. Buradaki hatalar (402, 422, 503) hiçbir satır bırakmaz.
-  3. Tek transaction: sohbet satırı kilitlenir (`FOR UPDATE`, `seq` iki kez verilmesin diye), anahtar, kullanıcı mesajı ve `pending` cevap yazılır.
+  3. Tek transaction: sohbet satırı kilitlenir (`FOR UPDATE`, `seq` iki kez verilmesin diye), anahtar, kullanıcı mesajı ve `pending` cevap yazılır. `pending` cevap tahminden gelen seçimi taşır (`model_id`, `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`).
   4. Transaction çakışırsa (aynı anahtar ya da sohbette akan başka cevap) kaybeden istek rezervini iptal eder ve `409` alır (`request_in_progress` ya da `answer_in_progress`). Aynı anahtarda kaybeden, kazananın anahtar satırını okur: `message_id` oradan gelir; `request_hash` farklıysa cevap `422 idempotency_key_reused` olur.
   5. Akış başlar. Model servisi cevap isteğine 200 dışında bir cevap verirse (ör. 409, 503) mesaj `failed` olur. Olayda `model_id` tahmindeki birinci tercih, `error_code` da `model_unavailable` olur; token ve fiyat alanları boş, maliyet 0 kalır ve kullanıcıdan ücret alınmaz.
-- Misafirde (ücretsiz deneme) sıra aynıdır, şu farklarla: hakkı düşürmeyen kontroller (doğrulama, sohbetin sahipliği, akan cevap) hak düşmeden önce yapılır; 2. adımda rezerv yerine `account`'un ücretsiz hak ucu (`consume`) kullanıcı mesajının kimliğiyle çağrılır ve `reservation_id` boş kalır. Kullanıcı mesajının kimliği `Idempotency-Key`'den belirlenimli üretilir (ör. UUIDv5(`trial_session_id`, anahtar)); böylece aynı anahtarla eşzamanlı gelen tekrar ikinci hak düşürmez, transaction'da anahtar çakışmasına düşer ve iptal edecek bir şey bırakmadan `409 request_in_progress` alır. Hak yoksa hiçbir satır yazılmaz ve istek `429 trial_exhausted` alır. Misafir yalnızca kendi oturumunun ve `workspace_id IS NULL` olan sohbetlerini görür.
-- Sahiplenme, misafirin cevabı hâlâ üretilirken olabilir. Cevap bitince yayınlanan olayın türü (üye ya da deneme dalı) isteğin başladığı andaki duruma göre seçilir: `reservation_id` boş, `trial_session_id` dolu, `workspace_id` boş. Sonradan yapılan sahiplenme olayı değiştirmez.
+- Misafirde (ücretsiz deneme) sıra aynıdır, şu farklarla: hakkı düşürmeyen kontroller (doğrulama, sohbetin sahipliği, akan cevap) hak düşmeden önce yapılır; 2. adımda `model`'den tahmin ve seçim yine hak düşmeden önce alınır, ama rezerv yerine `account`'un ücretsiz hak ucu (`consume`) kullanıcı mesajının kimliğiyle çağrılır ve `reservation_id` boş kalır. Kullanıcı mesajının kimliği `Idempotency-Key`'den belirlenimli üretilir (ör. UUIDv5(`trial_session_id`, anahtar)); böylece aynı anahtarla eşzamanlı gelen tekrar ikinci hak düşürmez, transaction'da anahtar çakışmasına düşer ve iptal edecek bir şey bırakmadan `409 request_in_progress` alır. Hak yoksa hiçbir satır yazılmaz ve istek `429 trial_exhausted` alır. Misafir yalnızca kendi oturumunun ve `workspace_id IS NULL` olan sohbetlerini görür.
+- Sahiplenme, misafirin cevabı hâlâ üretilirken olabilir. Cevap bitince yayınlanan olayın türü (üye ya da deneme dalı) isteğin başladığı andaki duruma göre seçilir. İstek misafir yolundan geldiyse (`selection_mode = trial`) olay deneme dalındadır: `trial_session_id` dolu, `workspace_id`, `user_id` ve `reservation_id` boş. Sonradan yapılan sahiplenme olayı değiştirmez.
+- Olaydaki `user_id`, sohbetin `created_by` alanından alınır. İlk sürümde her çalışma alanının tek üyesi olduğu için bu, mesajı gönderen kişidir. Kurumsal sürümde mesajı gönderen ayrıca tutulmalı.
 - Yedek model: `model` yedek modele yalnızca ilk metin parçası gönderilmeden önce geçer. Metin akmaya başladıktan sonraki hata mesajı `failed` yapar. `model_id` cevabı gerçekten üreten modeldir.
 - Bir cevabın süre sınırı 5 dakikadır; aşan cevap `failed` (`timeout`) olur. `chat` rezerv isterken bu süre sınırını `billing`'e bildirir.
 - İçerik ne zaman yazılır: kullanıcı mesajının içeriği modele gitmeden önce yazılır. Cevabın içeriği akış sırasında bellekte toplanır ve cevap bittiğinde (`completed` ya da `cancelled`) durumla aynı transaction içinde bir kez yazılır. `chat` akış sırasında çökerse yarım metin kaybolur; kullanıcıdan kredi alınmadığı için kaybı yoktur, "Yeniden dene" ile yeni bir cevap üretir (karar 2026-12-09).
@@ -208,6 +219,7 @@ Index'ler, ekranın sık sorduğu sorular için açılır:
 | Index | Hangi soru için |
 | --- | --- |
 | `tbl_conversations (workspace_id, updated_at DESC)`, yalnızca `deleted_at IS NULL` olanlar | "Bu çalışma alanının sohbetlerini en yeniden eskiye göster" |
+| `tbl_conversations (purge_after)`, yalnızca `purge_after IS NOT NULL` olanlar | "Kalıcı olarak silinme zamanı gelen sohbetler hangileri?" (temizlik görevi) |
 | `tbl_conversations (trial_session_id)`, yalnızca `trial_session_id IS NOT NULL` olanlar | "Bu ziyaretçinin sohbeti hangisi?" ve üyelik sonrası bağlama |
 | `tbl_messages (conversation_id, seq)` (UNIQUE kuralı bunu zaten sağlar) | "Bu sohbetin mesajlarını sırayla getir" |
 | `tbl_messages (created_at)`, yalnızca `status IN ('pending', 'streaming')` olanlar | "Süresi geçtiği hâlde hâlâ yazılıyor görünen mesaj var mı?" (bekçi görev). Bu durumdaki mesaj az olduğu için index küçük kalır. |
@@ -236,15 +248,29 @@ Uç: `POST /v1/workspaces/{workspace_id}/conversations/claim`, ayrıntısı `con
 
 1. `chat` içinde dakikada bir çalışır (outbox gönderici gibi ayrı bir süreç).
 2. Süre sınırı + 2 dakika (bugün 7 dakika) önce oluşturulmuş ve hâlâ `pending` ya da `streaming` olan `assistant` mesajlarını bulur.
-3. Her biri için tek bir transaction içinde: mesaj `failed` olur, `error_code = interrupted`, `completed_at` dolar; `message.failed` olayı `tbl_outbox`'a yazılır. Token sayıları bilinmediği için boş, `cost` 0'dır; `usage_estimated = true`. Sağlayıcıya ödenen gerçek tutar LiteLLM kayıtlarında görülür.
+3. Her biri için tek bir transaction içinde: mesaj `failed` olur, `error_code = interrupted`, `completed_at` dolar; `message.failed` olayı `tbl_outbox`'a yazılır. Token sayıları bilinmediği için boş, `cost` 0'dır; `usage_estimated = true`. Seçim alanları (`model_id`, `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`) mesaj satırından okunur. Yedeğe geçilip geçilmediği bilinmediği için `fallback_from_model_id` boştur. Sağlayıcıya ödenen gerçek tutar LiteLLM kayıtlarında görülür.
 4. Durum değişikliği koşulludur: yalnızca durum hâlâ `pending` ya da `streaming` ise yapılır. Aynı anda cevap gerçekten biterse ya da bekçinin iki kopyası çalışırsa, ilk davranan kazanır, diğeri hiçbir şey yapmaz. Böylece aynı mesaj için iki olay çıkmaz.
 
 Sonuç: `billing` rezervi iptal eder (kredi kesilmez), `usage` başarısız kaydı yazar, arayüz "Cevap yarıda kaldı" ve "Yeniden dene" gösterir. 2 dakikalık pay, rezervin süresinden (süre sınırı + 10 dakika) kısa olduğu için rezerv kendi kendine dolmadan iptal edilir.
 
 ### Silme
 
-- Kullanıcı sohbeti silince `deleted_at` doldurulur, sohbet ekranda görünmez.
-- Belirli bir süre sonra bir temizlik görevi sohbeti, mesajlarını ve içeriklerini kalıcı olarak siler (KVKK).
+- Kullanıcı sohbeti silince `deleted_at` doldurulur, sohbet ekranda görünmez. `purge_after` da `deleted_at` + saklama süresi olur (öneri 30 gün, KVKK danışmanıyla netleşecek). Bu süre yanlışlıkla silinen sohbeti geri getirebilmek içindir.
+- Bir temizlik görevi `purge_after` zamanı geçmiş sohbetleri, mesajlarını ve içeriklerini kalıcı olarak siler (KVKK).
+
+### Hesap silme
+
+Hesap silmede geri alma yoktur, bu yüzden veri beklemeden gider (karar 2026-12-10). `user.deleted` olayı gelince tek bir transaction içinde:
+
+1. Olaydaki `workspace_ids` alanlarına ait, henüz silinmemiş bütün sohbetlerde `deleted_at` doldurulur. `purge_after` ise `deleted_at` + 10 dakika olur. Sohbetler ekrandan hemen kalkar.
+2. Bu sohbetlerde akan bir cevap varsa `cancel_requested_at` doldurulur. Cevabı üreten süreç işareti görür ve cevabı durdurur.
+3. Olay `tbl_processed_events`'e yazılır.
+
+10 dakikalık bekleme, akan cevabın bitip son halini yazabilmesi içindir. Bu süre cevap süre sınırından ve bekçi görevin payından (bugün 7 dakika) uzundur. Bekleme bitince temizlik görevi sohbetleri, mesajları, içerikleri ve tekrar istek anahtarlarını (`tbl_idempotency_keys`) kalıcı olarak siler.
+
+Durdurulan cevaplar normal yoldan biter ve `message.completed` (`finish_reason = cancelled`) yayınlanır. Bu olaylar `usage`'a `user.deleted`'den sonra ulaşabilir. `usage` onları ikinci temizlik geçişinde isimsiz yapar (bkz. account şeması, Açık sorular).
+
+Hesap silindikten sonra elde kalan token'la yeni bir sohbet açılabilir. Bu boşluk her serviste aynıdır, ikinci bir temizlik geçişiyle kapatılacak (bkz. account şeması, Açık sorular).
 - Hiç üye olmamış ziyaretçilerin anonim sohbetleri de belirli bir süre sonra kalıcı olarak silinir. Temizlik görevi bunları `workspace_id IS NULL` ile seçer: hesaba bağlanmış sohbette `trial_session_id` dolu kaldığı için o sütuna bakmak, bağlanmış sohbeti de silerdi.
 
 ## Verilen kararlar

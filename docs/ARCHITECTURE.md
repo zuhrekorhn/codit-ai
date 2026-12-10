@@ -62,8 +62,8 @@ Kurallar: veritabanı paylaşılmaz · outbox deseni · idempotent tüketici · 
 ### Mesaj gönderme
 
 1. Tarayıcı mesajı `chat` servisine gönderir.
-2. `chat`, `billing`'den tahmini tutar kadar kredi rezervi ister. Kredi yetmezse model çağrılmaz, kredi yükleme ekranı açılır.
-3. `model` servisindeki router modeli seçer (kural tablosu ya da kullanıcı seçimi).
+2. `chat`, `model` servisinden tahmin ister. Router modeli seçer (kural tablosu ya da kullanıcı seçimi), `model` de en kötü durumdaki maliyeti hesaplar.
+3. `chat`, `billing`'den bu tutar kadar kredi rezervi ister. Kredi yetmezse cevap istenmez, kredi yükleme ekranı açılır.
 4. Cevap LiteLLM → model → chat → tarayıcı yoluyla akarak gelir. Sağlayıcı ilk metin parçasından önce hata verirse router yedek modele geçer; hepsi başarısız olursa rezerv iptal edilir. Metin akmaya başladıktan sonraki hata yedeğe geçmez, mesaj hata olarak biter. Kullanıcının bağlantısı koparsa cevap arkada tamamlanır ve kaydedilir.
 5. `chat`, outbox üzerinden `message.completed` olayını yayınlar.
 6. `billing` gerçek maliyeti düşer ve farkı iade eder; `usage` kullanımı kaydeder.
@@ -76,7 +76,7 @@ Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
 2. Tarayıcı mesajı misafir token'ıyla `chat`'e gönderir. `chat`, `account`'a sorar; `account` deneme hakkını oturum, cihaz ve IP üzerinden kontrol edip düşer.
 3. Mesaj ucuz bir modele gider, kredi yerine deneme hakkı düşülür.
 4. İkinci mesajda kayıt/giriş ekranı açılır, yazılan mesaj taslak olarak bekler.
-5. Kullanıcı Keycloak'ta kayıt olup ilk kez girince `account` profili ve kişisel çalışma alanını açar. `user.registered` olayıyla anonim sohbet yeni hesaba bağlanır, taslak gönderilir.
+5. Kullanıcı Keycloak'ta kayıt olup ilk kez girince `account` profili ve kişisel çalışma alanını açar. Arayüz anonim sohbeti `chat`'in sahiplenme ucuyla hemen yeni hesaba bağlar, sonra taslağı gönderir. `user.registered` olayı da sohbeti bağlar, ama bu yalnızca yedek yoldur.
 
 ### Model ekleme ve pasifleştirme
 
