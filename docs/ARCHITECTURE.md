@@ -109,10 +109,13 @@ Ortamlar: geliştirme (yerel `docker compose up`), staging, canlı.
 - Kimlik: Keycloak token'ı (JWT) her istekte gelir, servisler imzayı kendileri doğrular. `account` ilk girişte kullanıcının bizdeki kimliğini (`uid`) ve çalışma alanlarını (`wids`) Keycloak'a yazar, bunlar token'la taşınır; servisler kimlik için `account`'a sormaz. Çalışma alanı adreste yer alır ve token'daki listeyle karşılaştırılır. Bilinen sınır: liste token yenilenene kadar eski kalabilir; kurumsal sürümden önce yeniden değerlendirilecek. Ayrıntı: `contracts/openapi/README.md`.
 - Sağlayıcı key'leri yalnızca LiteLLM'de.
 - Mesaj içerikleri şifreli, ayrı tabloda. Admin panelde "analiz görüntüle" ve "sohbet içeriği görüntüle" ayrı yetkiler; içerik görüntüleme loglanır.
+- Şifreleme zarf şifrelemedir. Veri anahtarları `chat` veritabanında ana anahtarla şifrelenmiş durur. Ana anahtar bugün `chat`'in `.env` dosyasında durur, canlı ortamın sunucusu seçilince bir anahtar kasasına (KMS) taşınır (ADR 0009).
+- Sırlar her ortamda ayrıdır: geliştirmede `.env`, CI'da GitHub Secrets, staging ve canlıda sunucudaki `.env`. Asıl kopyalar bir parola yöneticisinde durur. Canlıdaki gerçek veriler staging'e kopyalanmaz (ADR 0009).
+- Mesajlar ileride model eğitiminde kullanılabilir. Yalnızca `product_improvement` izni açık olan üyelerin mesajları, kişisel bilgileri temizlenerek alınır. Ücretsiz deneme mesajları alınmaz (ADR 0009).
 - Admin işlemleri değiştirilemez bir denetim kaydına yazılır. Her servis kendi işlemlerinin kaydını kendi veritabanında, değişiklikle aynı transaction'da tutar (ADR 0008).
 - Ücretsiz deneme için Turnstile + IP/cihaz limiti.
 - Hız sınırı iki katmandır: gateway IP adresine göre sınırlar (bot ve aşırı istek dalgası), servis kullanıcıya göre sınırlar (`libs/platform` + Redis, token doğrulandıktan sonra). Gateway JWT doğrulamaz; ayrıntı ve gerekçe ADR 0004 güncellemesinde.
-- Hukuki kontrol listesi (avukat/KVKK danışmanı ile doğrulanacak): aydınlatma metni, ürün geliştirme için açık rıza, yurt dışına aktarım, saklama ve imha, silme/indirme talepleri, sağlayıcı veri ayarları, kullanıcı ve mesafeli satış sözleşmeleri.
+- Hukuki kontrol listesi (avukat/KVKK danışmanı ile doğrulanacak): aydınlatma metni, ürün geliştirme için açık rıza, yurt dışına aktarım, saklama ve imha, silme/indirme talepleri, sağlayıcı veri ayarları, kullanıcı ve mesafeli satış sözleşmeleri, mesajların model eğitiminde kullanılması (rıza metni, iznin geri alınması, sağlayıcıların çıktı kullanım şartları; ADR 0009).
 
 ## Ürün kararları
 

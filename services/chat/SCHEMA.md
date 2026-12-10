@@ -68,9 +68,17 @@ erDiagram
         text event_type
         timestamptz processed_at
     }
+    tbl_data_keys {
+        text id PK
+        bytea wrapped_key
+        text master_key_id
+        text status
+        timestamptz created_at
+        timestamptz retired_at "NULL: emekli değil"
+    }
 ```
 
-`tbl_idempotency_keys`, `tbl_outbox` ve `tbl_processed_events` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler.
+`tbl_idempotency_keys`, `tbl_outbox`, `tbl_processed_events` ve `tbl_data_keys` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler.
 
 ## Tablolar
 
@@ -167,9 +175,27 @@ Bilinçli olarak tutulmayanlar:
 | --- | --- | --- | --- |
 | `message_id` | uuid | hayır | Birincil anahtar ve FK → `tbl_messages.id`. Her mesajın en fazla bir içeriği vardır (bire-bir). Yarıda kalıp `failed` olan cevabın içerik satırı olmayabilir. |
 | `body_encrypted` | bytea | hayır | Mesajın içeriği, şifreli. Şifresi çözülünce bir parça listesidir (JSON): `[{"type": "text", "text": "…"}]`. İleride görsel parçası (`{"type": "image", "file_id": "…"}`) eklenir; dosyanın kendisi burada değil, ayrı depoda durur. |
-| `key_id` | text | hayır | Hangi anahtarla şifrelendiği. Anahtar değiştirilse de (rotasyon) eski mesajlar çözülebilsin diye. |
+| `key_id` | text | hayır | Hangi veri anahtarıyla şifrelendiği, `tbl_data_keys.id`. Anahtar değiştirilse de (rotasyon) eski mesajlar çözülebilsin diye. |
 
 İçerik ayrı tabloda durur. Böylece mesaj listesi, durum ve token gibi sorgular şifreli büyük veriye dokunmaz. İçerik okuma yetkisi de ayrı tutulabilir.
+
+### `tbl_data_keys` — veri anahtarları
+
+Mesaj içeriklerini ve sohbet başlıklarını şifreleyen anahtarlar burada durur (ADR 0009). Her anahtar, ana anahtarla şifrelenmiş haliyle saklanır. Ana anahtar bu veritabanında durmaz, bu yüzden tablonun bir kopyası tek başına işe yaramaz.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | text | hayır | Birincil anahtar. Mesajlardaki ve sohbetlerdeki `key_id` bu değeri gösterir. |
+| `wrapped_key` | bytea | hayır | Veri anahtarı, ana anahtarla şifrelenmiş. |
+| `master_key_id` | text | hayır | Veri anahtarını hangi ana anahtarın şifrelediği. Ana anahtar değişince satırlar yeni ana anahtarla yeniden şifrelenir. |
+| `status` | text | hayır | `active` (yeni değerler bununla şifrelenir) ya da `retired` (yalnızca eski değerleri açmak için durur). |
+| `created_at` | timestamptz | hayır | Anahtarın oluşturulduğu zaman. |
+| `retired_at` | timestamptz | evet | Emekliye ayrıldığı zaman. |
+
+- `status` yalnızca `active` ya da `retired` olabilir (CHECK).
+- Aynı anda yalnızca bir anahtar `active` olabilir. Bunu `status = 'active'` koşullu benzersiz bir index sağlar.
+- Bir anahtarla şifrelenmiş değer kaldıkça o anahtarın satırı silinmez.
+- Tabloda kullanıcıya ait veri yok, bu yüzden `user.deleted` olayında bu tabloya dokunulmaz.
 
 ### `tbl_idempotency_keys` — tekrarlanan istekler
 
@@ -281,6 +307,7 @@ Hesap silindikten sonra elde kalan token'la yeni bir sohbet açılabilir. Bu bo�
 - Modelin ürettiği görsel ve videolar parça listesine yazılmaz, `media_job_id` ile `media-jobs`'tan alınır. API cevabında arayüze yine bir parça olarak sunulabilir; biçimi chat OpenAPI'sinde (#12) belirlenir.
 
 - İçerik şifrelidir, sayılar ve durumlar şifresizdir. Mesaj metni ve sohbet başlığı şifreli tutulur.
+- Şifrelemede zarf şifreleme kullanılır. Veri anahtarları `tbl_data_keys`'te ana anahtarla şifrelenmiş durur, ana anahtar veritabanının dışında durur. Anahtarların nerede durduğu ve nasıl değiştirildiği ADR 0009'da (karar 2026-12-10, #34).
 - Arama, başlangıçta servis içinde çözülerek yapılır (yalnızca o çalışma alanının verisi). Arama yavaşlarsa ayrı bir arama indeksi bir ADR ile değerlendirilir.
 - Başka servislerin kimlikleri (`workspace_id`, `created_by`, `model_id`, `reservation_id`, `media_job_id`) sütun olarak tutulur ama FK değildir. Her servisin veritabanı ayrıdır.
 - Silme önce yumuşak silmedir (`deleted_at`), sonra kalıcı silme gelir.
@@ -295,5 +322,4 @@ Hesap silindikten sonra elde kalan token'la yeni bir sohbet açılabilir. Bu bo�
 
 - Silinen sohbetler kaç gün sonra kalıcı olarak silinecek? (Öneri: 30 gün. KVKK danışmanıyla netleşecek.)
 - Hiç üye olmamış ziyaretçinin anonim sohbeti kaç gün tutulacak? (Öneri: 7 gün.)
-- Şifreleme anahtarları nerede tutulacak ve nasıl değiştirilecek (anahtar yönetimi)? Faz 2'de karar verilecek.
 - `tbl_processed_events` ve gönderilmiş `tbl_outbox` kayıtları ne kadar süre saklanacak?
