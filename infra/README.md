@@ -30,7 +30,15 @@ Her iş servisinin kendi veritabanı ve o veritabanının sahibi olan kendi kull
 
 Bir servisin kullanıcısı başka bir servisin veritabanına bağlanamaz. Bu, "her servis yalnızca kendi veritabanına erişir" kuralını veritabanının kendisi de denetlesin diye böyle. Örneğin `chat` kullanıcısı `billing` veritabanına bağlanmak isterse PostgreSQL bağlantıyı reddeder.
 
-Veritabanlarını ve kullanıcıları `infra/postgres/init/01-service-databases.sh` betiği açar. PostgreSQL bu betiği yalnızca ilk açılışta, verileri henüz boşken çalıştırır. `.env`'deki bir parolayı sonradan değiştirirsen bu değişiklik kendiliğinden geçmez. Yeni parolanın geçmesi için `docker compose down -v` ile verileri silip yeniden açman gerekir.
+Veritabanlarını ve kullanıcıları `infra/postgres/init/01-service-databases.sh` betiği açar. PostgreSQL bu betiği yalnızca ilk açılışta, verileri henüz boşken çalıştırır. Bu yüzden `.env`'deki bir parolayı sonradan değiştirmek tek başına yetmez, parolayı PostgreSQL'in içinde de değiştirmek gerekir. Veriler silinmez. Örneğin `chat` kullanıcısının parolasını değiştirmek için:
+
+```
+docker compose exec postgres psql -U postgres -c "ALTER ROLE chat PASSWORD 'yeni-parola'"
+```
+
+Sonra `.env`'deki `CHAT_DB_PASSWORD` değerini de aynı parolayla güncelle. Yönetici parolası için kullanıcı adı `postgres`, `.env`'deki satır `POSTGRES_PASSWORD` olur. Verilerin silinmesinde sakınca yoksa `docker compose down -v` ile her şeyi silip baştan açmak da olur. O zaman betik yeniden çalışır ve `.env`'deki yeni parolaları kullanır.
+
+Redis parolasını `.env`'de değiştirip `docker compose up -d` çalıştırmak yeterli. Redis parolayı her açılışta yeniden okur.
 
 Bağlantı bilgileri:
 
@@ -39,6 +47,8 @@ Bağlantı bilgileri:
 | Adres | `localhost:5432` |
 | Yönetici | `postgres`, parolası `POSTGRES_PASSWORD` |
 | Servis kullanıcısı | servisin adı, parolası `<SERVİS>_DB_PASSWORD` |
+
+Tabloları ve satırları görmek için VS Code'daki PostgreSQL eklentisini (`ms-ossdata.vscode-pgsql`) kullanıyorum. Eklenti, projenin önerilen eklentileri arasında. Yeni bağlantı açarken sunucu `localhost`, port `5432`, kullanıcı `postgres` ve parola `.env`'deki `POSTGRES_PASSWORD` olur. Bu bağlantıda altı veritabanının hepsi görünür.
 
 Veritabanına komut satırından bağlanmak için:
 
