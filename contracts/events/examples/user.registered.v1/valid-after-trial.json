@@ -1,0 +1,13 @@
+{
+  "event_id": "0193f2a1-7c4e-7b20-9a51-3e8d2c1f0a01",
+  "event_type": "user.registered",
+  "event_version": 1,
+  "occurred_at": "2026-12-10T09:30:00Z",
+  "producer": "account",
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "payload": {
+    "user_id": "6f1c2a9e-3b7d-4e21-8c5a-1d2e3f4a5b61",
+    "workspace_id": "8a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c81",
+    "trial_session_id": "b7c8d9e0-f1a2-4b3c-8d4e-5f6a7b8c9d01"
+  }
+}

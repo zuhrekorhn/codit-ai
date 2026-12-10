@@ -53,6 +53,25 @@ Her olay iki kısımdan oluşur:
 - Yayınlayan servis olayı outbox deseniyle gönderir. Dinleyen servis `event_id`'yi `tbl_processed_events` tablosuna yazar; tekrar gelen olayı yok sayar.
 - İşlenemeyen olay ölü mektup kuyruğuna düşer (ADR 0003). Ayrıntısı aşağıda, "RabbitMQ düzeni" bölümünde.
 
+## Örnekler ve test
+
+Her olayın en az bir örneği `examples/<olay>.v<sürüm>/` klasöründe durur. Örneğin `message.completed` için üye, elle seçilmiş model ve ücretsiz deneme örnekleri var. Örnekler bir olayın gerçekte neye benzediğini göstermek için yazıldı. Testlerde de kullanılıyorlar.
+
+`tests/contracts/test_event_examples.py` şunları kontrol ediyor:
+
+- Her örnek kendi şemasına uyuyor.
+- Örneklerde şemada tanımlı olmayan bir alan yok. Şemalar tanımadıkları alana izin verdiği için yanlış yazılmış bir alan adını ancak bu kontrol yakalıyor.
+- Her şemanın en az bir örneği var. Yeni bir olay şeması yazınca örneğini de yazmak gerekiyor, yoksa test düşüyor.
+- Bozuk olaylar şemaya takılıyor. Bozuk olayları ayrı dosya olarak tutmuyorum. Test, geçerli bir örnekten tek bir alanı değiştirerek üretiyor. Böylece her bozuk olay yalnızca tek bir nedenle geçersiz oluyor.
+
+Şemada bir kuralı değiştirdiğinde testleri çalıştır:
+
+```
+uv run pytest
+```
+
+Testler her PR'da CI'da da çalışıyor. Şemaların kendilerinin geçerli JSON Schema olup olmadığını commit öncesi kontroller deniyor.
+
 ## RabbitMQ düzeni
 
 Bu bölüm olayların RabbitMQ'da nasıl taşındığını anlatır. Düzenin kendisi `infra/rabbitmq/definitions.json` dosyasında yazılı. Bir servis bir olayı dinlemeye başlayacaksa önce bu bölümü ve o dosyayı güncelliyorum, sonra kodu yazıyorum.
