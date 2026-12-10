@@ -10,6 +10,8 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.1", # FastAPI'nin test istemcisi (TestClient) bunu kullanır
+    # FastAPI'nin test istemcisi (TestClient) bunu kullanır
     "jsonschema>=4.26.0",
     "mypy>=2.4",
     "pre-commit>=4.7",
@@ -23,8 +25,9 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-# Servisler ve libs/platform, kendi pyproject.toml dosyaları yazıldıkça buraya eklenir.
-members = []
+# Servisler, kendi pyproject.toml dosyaları yazıldıkça buraya tek tek eklenir.
+# services/* yazılamaz: pyproject.toml'u olmayan servis klasöründe uv hata verir.
+members = ["libs/platform", "services/chat"]
 
 [tool.ruff]
 target-version = "py312"
@@ -47,11 +50,17 @@ select = [
     "C4",    # gereksiz list/dict/set yazımı
     "PT",    # pytest yazım kuralları
     "FAST",  # FastAPI'ye özgü hatalar
-    "TID",   # yasaklı import'lar (servisler arası import yasağı #30'da buraya yazılacak)
+    "TID",   # yasaklı import'lar: servisler arası ve katmanlar arası (ayrıntı aşağıda)
     "RUF",   # ruff'ın kendi kuralları
 ]
 # Yorumlar ve test açıklamaları Türkçe. Ruff "ı" harfini "i" ile karıştırılabilir sayıyor.
 allowed-confusables = ["ı"]
+
+# Göreli import (from ..adapters import x) yasak. Böylece servis ve katman yasakları
+# yalnızca mutlak import'a bakarak denetlenebilir. Yasak listeleri her servisin ve
+# katmanın kendi ruff.toml dosyasında (ör. services/chat/ruff.toml).
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
 
 [tool.ruff.lint.per-file-ignores]
 # Testlerde assert ve sahte parola kullanmak normaldir.
@@ -61,9 +70,11 @@ allowed-confusables = ["ı"]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
+plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
-addopts = "-ra --strict-markers --strict-config"
-testpaths = ["tests"]
+# importlib: farklı servislerde aynı adlı test dosyaları (test_health.py) çakışmasın.
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib"
+testpaths = ["tests", "libs", "services"]
 # Test adları Türkçe. Bu ayar olmadan pytest hata çıktısında Türkçe harfleri okunmaz kodlarla yazıyor.
 disable_test_id_escaping_and_forfeit_all_rights_to_community_support = true
