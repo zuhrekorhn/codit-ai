@@ -1,0 +1,45 @@
+import pytest
+from codit_platform.db import NAMING_CONVENTION, create_engine
+from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, UniqueConstraint
+from sqlalchemy.schema import CreateTable
+
+URL = "postgresql+psycopg://chat:parola@127.0.0.1:5432/chat"
+
+
+def test_psycopg_adresi_async_baglanti_havuzu_acar() -> None:
+    engine = create_engine(URL)
+
+    assert engine.dialect.driver == "psycopg"
+    assert engine.dialect.is_async
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgresql://chat:parola@127.0.0.1:5432/chat",
+        "postgresql+asyncpg://chat:parola@127.0.0.1:5432/chat",
+        "sqlite+aiosqlite:///chat.db",
+    ],
+)
+def test_baska_surucu_verilirse_hata_verir(url: str) -> None:
+    with pytest.raises(ValueError, match="postgresql\\+psycopg"):
+        create_engine(url)
+
+
+def test_kisitlar_adlandirma_kuralina_gore_ad_alir() -> None:
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
+    Table("tbl_users", metadata, Column("id", Integer, primary_key=True))
+    conversations = Table(
+        "tbl_conversations",
+        metadata,
+        Column("id", Integer, primary_key=True),
+        Column("user_id", Integer, ForeignKey("tbl_users.id")),
+        Column("slug", String),
+        UniqueConstraint("slug"),
+    )
+
+    ddl = str(CreateTable(conversations).compile(dialect=create_engine(URL).dialect))
+
+    assert "CONSTRAINT pk_tbl_conversations PRIMARY KEY" in ddl
+    assert "CONSTRAINT uq_tbl_conversations_slug UNIQUE" in ddl
+    assert "CONSTRAINT fk_tbl_conversations_user_id_tbl_users FOREIGN KEY" in ddl
