@@ -1,0 +1,16 @@
+# Docker bağlamı repo köküdür. Önce her şey dışarıda bırakılır, sonra yalnızca
+# imajın ihtiyaç duyduğu dosyalara izin verilir. Böylece .env ve .git imaja girmez.
+*
+!pyproject.toml
+!uv.lock
+!libs/
+!services/
+
+**/__pycache__
+**/.venv
+**/.mypy_cache
+**/.pytest_cache
+**/.ruff_cache
+**/tests
+**/.env
+**/.env.*
