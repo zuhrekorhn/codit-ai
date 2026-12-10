@@ -97,6 +97,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
   - "Durdur" iki belgede farklı anlatılıyordu, ikisini aynı davranışa getirdim. Hata kodlarını tek bir tabloda topladım (`contracts/events/README.md`).
   - ARCHITECTURE'daki mesaj akışında tahmin ile rezervin sırası tersti. Anonim sohbetin bağlanması da birkaç yerde eski haliyle anlatılıyordu. İkisini de düzelttim.
   - Kararlar: Kredi sistemi Faz 5'te geldiği için o zamana kadar üye mesajının olayında rezerv alanı boş kalabiliyor, Faz 5'te yeniden zorunlu olacak. Hesap silinince chat sohbetleri hemen gizliyor, akan cevabı durduruyor ve 10 dakika sonra kalıcı olarak siliyor. Tek sohbet silmede ise saklama süresi bekleniyor.
+- Servislerin Python paket adına karar verdim. Her servisin paketi kendi adını taşıyor: `chat_service`, `account_service`, `media_jobs_service`. Bütün servisleri tek uv workspace'te ve tek mypy çalıştırmasında kontrol ediyorum, hepsinin adı `app` olsaydı orada çakışırlardı. `CONTRIBUTING.md`'deki servis yapısını buna göre değiştirdim.
 
 ## Sıradaki adım
 - Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2'yi öne aldık: #11, #12 ve #13 bitti, yani ilk mesajın üç API'si (account, chat, model) hazır.
@@ -130,7 +131,7 @@ Sonraki fazlarda karar verilecek:
 11. Günlük döviz kuru (dolar fiyat, TL tahsilat). ADR 0006 taslağında öneri `billing`, karar Faz 6'dan önce.
 
 ## Açık sorular ve engeller
-- Her servisin kodu `services/<ad>/app/` altında, yani hepsinin paket adı `app`. Tek uv workspace'te (tek .venv) ve tek mypy çalıştırmasında aynı adlı paketler çakışır. #30'da (chat iskeleti) karar verilecek: paket adını servise göre vermek (ör. `chat_service`) ya da servisleri ayrı ayrı kontrol etmek.
+- `libs/platform` için Python paket adı henüz belli değil. Adı `platform` olamaz, çünkü Python'un kendi standart kütüphanesinde aynı adlı bir modül var ve import'lar karışır. #30'da ortak kod gerekince karar vereceğim (öneri: `codit_platform`).
 - Repo şimdilik kişisel GitHub hesabında; Codit organizasyonu açılınca oraya taşınacak. Dış inceleme için yeniden herkese açıldı; inceleme bitince özele alınacak ve git e-postası GitHub'ın noreply adresine çevrilecek.
 - Kayıttan sonra taslak mesaj kredi olmadığı için 402 alıyor. Seçenekler: küçük, süreli, yalnızca ucuz modelde geçen bir hoş geldin kredisi (`trial` kaynağı; maliyet bizde, bot riski var) ya da kayıttan sonra plan seçme ekranı (Abacus'a yakın). Faz 5'ten önce yönetimle karar verilecek.
 - Sanal POS sağlayıcısının adı, API bilgileri, tekrarlayan ödeme desteği (e-ticaret sitelerini yöneten kişiye sorulacak).

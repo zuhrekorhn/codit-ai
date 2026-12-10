@@ -54,7 +54,7 @@ Her servis aynı düzende yazılır:
 
 ```
 services/<ad>/
-  app/
+  <ad>_service/     # Python paketi, ör. chat_service, media_jobs_service
     api/            # sadece HTTP: isteği alır, application katmanını çağırır, cevap döner
     domain/         # iş kuralları ve varlıklar; dış dünyayı (DB, HTTP) bilmez
     application/    # kullanım senaryoları (ör. SendMessage)
@@ -67,6 +67,7 @@ services/<ad>/
   README.md
 ```
 
+- Her servisin Python paketi servisin adını taşır (`chat_service`, `account_service`). Bütün servisler tek uv workspace'te ve tek mypy çalıştırmasında kontrol edilir, aynı adlı iki paket orada çakışırdı. Servis adındaki tire paket adında alt çizgi olur (`media-jobs` için `media_jobs_service`), çünkü Python paket adında tire kullanılamaz.
 - Ortak altyapı kodu (log, tracing, outbox, kuyruk bağlantısı, config) `libs/platform` içindedir.
 - İş kuralı `libs/platform`'a girmez ve servisler arasında paylaşılmaz.
 
