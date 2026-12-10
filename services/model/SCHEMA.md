@@ -247,6 +247,10 @@ Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv i�
 - Ücretsiz denemenin modeli, `trial` görev türü için yazılan yönlendirme kuralından gelir (öneri, #13).
 - Model listesinde ilk sürümde fiyat gösterilmez. Kredi birimi netleşince "ucuz, orta, pahalı" gibi bir etiket eklenebilir (öneri, #13).
 
+- Maliyetin esası bizim fiyat tablomuzdur. LiteLLM'in hesapladığı maliyet kullanılmaz (karar 2026-12-10, ADR 0010).
+- Bu servis LiteLLM'e her istekte `max_tokens` gönderir, çünkü LiteLLM istek başına sınır koyamıyor. Değer model kataloğundan gelir. Katalogdaki sütun servis yazılırken eklenecek (karar 2026-12-10, ADR 0010).
+- Tekrar denemeye ve yedek modele geçmeye yalnızca bu servis karar verir. LiteLLM'de ikisi de kapalıdır (karar 2026-12-10, ADR 0010).
+
 ## Açık sorular
 
 - Bir kuralda birden fazla yedek model gerekir mi (A → B → C)?
@@ -256,4 +260,3 @@ Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv i�
 - Görev türü ucuz bir modelle tahmin edilirse bu çağrının maliyeti nerede sayılacak: kullanıcının mesajına mı eklenecek, yoksa platform gideri olarak mı kalacak?
 - Eval soru setleri nerede tutulacak ve nasıl sürümlenecek?
 - Eval puanı nasıl verilecek: otomatik kontrol mü, güçlü bir modelin değerlendirmesi mi, insan incelemesi mi, yoksa bunların karışımı mı?
-- LiteLLM de bir maliyet hesaplıyor. Bizim fiyat tablomuzla farklı çıkarsa hangisi esas alınacak? Öneri: bizim tablo esas, LiteLLM'inki karşılaştırma için.

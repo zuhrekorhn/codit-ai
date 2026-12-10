@@ -1,0 +1,24 @@
+# LiteLLM ayarları. Kararların gerekçesi: docs/adr/0010-litellm-gecidi.md
+#
+# LiteLLM yalnızca isteği iletir. Hangi modelin seçileceğine, tekrar denemeye ve
+# yedek modele geçmeye model servisinin router'ı karar verir.
+# Sağlayıcı anahtarları burada yazılmaz, os.environ/... ile .env'den okunur.
+
+model_list:
+  # Sahte model: sağlayıcıya gitmez, para harcamaz, API anahtarı istemez.
+  # Her isteğe aşağıdaki sabit cevabı döner. İlk gerçek model Ocak'ta eklenecek.
+  - model_name: fake-chat
+    litellm_params:
+      model: openai/fake-chat
+      mock_response: "Merhaba, ben sahte modelim. Bu cevap bir sağlayıcıdan gelmedi."
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  # Tekrar denemenin tek sahibi model servisi. LiteLLM de tekrar denerse bir hata
+  # birkaç isteğe dönüşür, akan cevapta kullanıcıdan iki kez ücret alınabilir.
+  # Yedek model (fallbacks) da bu yüzden tanımlanmaz.
+  num_retries: 0
+  # Mesaj içerikleri log'a yazılmaz.
+  turn_off_message_logging: true

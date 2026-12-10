@@ -9,10 +9,11 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | Profil | Parçalar | Ne zaman gerekir |
 |---|---|---|
 | (profilsiz) | PostgreSQL, Redis, RabbitMQ | Her zaman. Profili olmayan parça her `up` komutunda açılır. |
+| `llm` | LiteLLM | Model isteği gereken işlerde (Faz 3'ten itibaren). İmajı yaklaşık 4 GB. |
 | `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
 | `obs` | Grafana, Prometheus, Loki, Tempo | Log, metrik ve iz bakarken (Faz 6'dan itibaren) |
 
-Şu an dosyada PostgreSQL, Redis ve RabbitMQ var.
+Şu an dosyada PostgreSQL, Redis, RabbitMQ ve LiteLLM var.
 
 ## İlk kurulum
 
@@ -90,6 +91,37 @@ docker compose logs rabbitmq-setup
 
 Düzeni RabbitMQ'nun kendisine açılırken yükletmedim. O yolu seçince RabbitMQ giriş kullanıcısını açmıyor, kullanıcı da parolasıyla birlikte düzen dosyasına yazılmak zorunda kalıyor. Parolanın repoya girmemesi için düzeni ayrı bir adımla yüklüyorum.
 
+## LiteLLM
+
+LiteLLM model geçididir. `model` servisi metin isteklerini ona gönderir, o da isteği doğru sağlayıcıya iletir. Sağlayıcı anahtarları yalnızca LiteLLM'de durur. Ayarları `infra/litellm/config.yaml` dosyasında. Neden veritabanı kullanmadığı, tekrar denemeyi neden yapmadığı ve harcama tavanının nerede durduğu ADR 0010'da anlatılıyor.
+
+Şimdilik içinde yalnızca `fake-chat` adlı sahte bir model var. Bu model sağlayıcıya gitmez, para harcamaz ve her isteğe aynı cevabı verir.
+
+Açmak için:
+
+```
+docker compose --profile llm up -d
+```
+
+İlk açılış yarım dakika kadar sürer. `docker compose ps` çıktısında `healthy` yazınca hazırdır.
+
+Adresi `127.0.0.1:4000`. Her istek `.env`'deki `LITELLM_MASTER_KEY` ile gelir, anahtarsız istek `401` alır. Sahte modeli PowerShell'den denemek için:
+
+```powershell
+$key = (Select-String -Path .env -Pattern '^LITELLM_MASTER_KEY=(.*)$').Matches[0].Groups[1].Value
+$body = '{"model": "fake-chat", "max_tokens": 100, "messages": [{"role": "user", "content": "Merhaba"}]}'
+$r = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:4000/v1/chat/completions -Method Post -Headers @{ Authorization = "Bearer $key" } -ContentType 'application/json' -Body $body
+([Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json).choices[0].message.content
+```
+
+Ekranda sahte modelin cümlesi görünür. Son satır cevabı UTF-8 olarak okuyor. Windows PowerShell 5.1'in `Invoke-RestMethod` komutu bu cevaptaki Türkçe harfleri bozuk gösteriyor, bu yüzden onu kullanmadım. İstek gövdesine `"stream": true` eklenirse cevap parça parça (SSE) gelir. Bunu görmek için `curl.exe -N` kullanılabilir.
+
+`config.yaml`'ı değiştirdikten sonra LiteLLM'i yeniden başlatmak gerekir:
+
+```
+docker compose --profile llm restart litellm
+```
+
 ## Erişim
 
 Bütün parçalar yalnızca bu bilgisayardan erişilebilir. Aynı ağdaki başka bir cihaz bağlanamaz.
@@ -102,6 +134,7 @@ Repo kökünde çalıştırılır.
 
 ```
 docker compose up -d                          # profilsiz parçaları arka planda açar
+docker compose --profile llm up -d            # LiteLLM'i de açar
 docker compose --profile auth up -d           # Keycloak'ı da açar
 docker compose --profile auth --profile obs up -d
 docker compose ps                             # çalışanları ve sağlık durumlarını gösterir
