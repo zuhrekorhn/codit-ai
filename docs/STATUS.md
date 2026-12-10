@@ -130,7 +130,6 @@ Sonraki fazlarda karar verilecek:
 - 1 kredi neye eşit olacak (kredi birimi; yönetim). Olaya dolar maliyeti gelir, `billing` krediye çevirir; birim bu çevirme oranıdır. Diğer billing soruları `services/billing/SCHEMA.md` içinde.
 
 ## Bu hafta öğrendiklerim
-- Servis = program, veritabanı = onun dolabı, tablo = çekmece. Her servisin kendi şeması var.
 - Tablo, sütun türleri, birincil anahtar (PK), yabancı anahtar (FK), NULL, CHECK, index.
 - Bire-çok ilişkide FK "çok" tarafına konur (mesaj sohbetini gösterir).
 - Hesaplanabilen veri saklanmaz. Soft delete. Şifreleme ≠ hash.

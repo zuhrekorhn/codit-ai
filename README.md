@@ -18,7 +18,7 @@ Tek arayüzden birden fazla AI modeline (Claude, GPT, Gemini, DeepSeek, fal.ai) 
 
 ## Geliştirme ortamı
 
-Gerekenler: [uv](https://docs.astral.sh/uv/) ve Python 3.12 (uv kurar).
+Gerekenler: [uv](https://docs.astral.sh/uv/), Python 3.12 (uv kurar) ve Docker Desktop. Docker'ın bellek ayarı ve altyapının nasıl açıldığı: [infra/README.md](infra/README.md).
 
 ```
 uv sync                     # geliştirme araçlarını kurar (.venv)

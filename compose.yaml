@@ -1,0 +1,14 @@
+# Yerel geliştirme ortamı: altyapı parçaları (veritabanı, kuyruk, giriş, izleme).
+# Kullanım ve profiller: infra/README.md
+#
+# Profiller:
+#   (profilsiz)  her zaman açılır: PostgreSQL, Redis, RabbitMQ
+#   auth         Keycloak
+#   obs          Grafana, Prometheus, Loki, Tempo
+#
+# Parçaların ayar dosyaları (başlangıç betikleri, kuyruk tanımları) infra/ altında durur.
+# İmajlar sabit sürümle yazılır, "latest" kullanılmaz.
+
+name: codit-ai
+
+services: {}
