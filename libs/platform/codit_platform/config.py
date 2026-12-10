@@ -1,0 +1,21 @@
+"""Servislerin ortak ayarları.
+
+Ayarlar ortam değişkenlerinden okunur. Yerelde kökteki .env dosyası da okunur,
+Docker'da ise değerler konteynere ortam değişkeni olarak verilir.
+Eksik ya da yanlış bir ayar, servis açılırken hata verir.
+
+Her servis bu sınıftan türeyen kendi ayar sınıfını yazar ve kendi ayarlarını ekler.
+"""
+
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
+
+
+class PlatformSettings(BaseSettings):
+    # .env dosyasında başka servislerin ayarları da durur, bunlar yok sayılır.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    log_level: LogLevel = "INFO"
