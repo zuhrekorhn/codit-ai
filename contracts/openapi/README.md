@@ -80,12 +80,12 @@ Kullanıcı Keycloak'tan bir erişim token'ı (JWT) alır ve her istekte `Author
 | `sub` | Keycloak | Keycloak'taki kullanıcı kimliği. Yalnızca `account` kullanır. |
 | `uid` | `account` | Kullanıcının bizdeki kimliği (`tbl_users.id`). Bütün servisler kullanıcıyı bununla anar. |
 | `wids` | `account` | Kullanıcının üye olduğu çalışma alanlarının listesi. İlk sürümde tek eleman: kişisel alan. |
-| `roles` | Keycloak | `user`, `admin`, `moderator`. |
-| `exp`, `iss`, `aud` | Keycloak | Son geçerlilik zamanı, yayınlayan, hedef. Hepsi doğrulanır. |
+| `roles` | Keycloak | `user`, `admin`, `moderator`. Listede Keycloak'ın kendi rolleri de bulunabilir, servisler onları yok sayar. |
+| `exp`, `iss`, `aud` | Keycloak | Son geçerlilik zamanı, yayınlayan, hedef. Hepsi doğrulanır. `aud` değeri `codit-api`'dir. |
 
 `uid` ve `wids`, `account`'un Keycloak'ta kullanıcıya yazdığı özelliklerdir; Keycloak bunları token'a ekler (protocol mapper). Böylece servisler her istekte `account`'a sormaz ve `account` geçici olarak çökse bile giriş yapmış kullanıcılar çalışmaya devam eder (karar 2026-12-09).
 
-Erişim token'ının ömrü kısadır (öneri: 5 dakika); arayüz süresi dolmadan yeniler.
+Erişim token'ının ömrü 5 dakikadır; arayüz süresi dolmadan yeniler. Keycloak'ın ayarları ve test kullanıcıları `infra/README.md` dosyasının "Keycloak" bölümünde.
 
 ### İlk giriş
 

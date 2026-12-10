@@ -13,7 +13,7 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
 | `obs` | Grafana, Prometheus, Loki, Tempo | Log, metrik ve iz bakarken (Faz 6'dan itibaren) |
 
-Şu an dosyada PostgreSQL, Redis, RabbitMQ ve LiteLLM var.
+Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak ve LiteLLM var.
 
 ## İlk kurulum
 
@@ -27,7 +27,7 @@ uv run python -c "import secrets; print(secrets.token_urlsafe(24))"
 
 ## PostgreSQL
 
-Her iş servisinin kendi veritabanı ve o veritabanının sahibi olan kendi kullanıcısı var. Veritabanı ile kullanıcının adı aynıdır: `account`, `chat`, `model`, `billing`, `usage` ve `media_jobs`. Veritabanı adında tire kullanılamadığı için `media-jobs` servisinin veritabanı `media_jobs` adını taşır.
+Her iş servisinin kendi veritabanı ve o veritabanının sahibi olan kendi kullanıcısı var. Veritabanı ile kullanıcının adı aynıdır: `account`, `chat`, `model`, `billing`, `usage` ve `media_jobs`. Veritabanı adında tire kullanılamadığı için `media-jobs` servisinin veritabanı `media_jobs` adını taşır. Keycloak da verisini aynı kuralla kendi `keycloak` veritabanında tutar.
 
 Bir servisin kullanıcısı başka bir servisin veritabanına bağlanamaz. Bu, "her servis yalnızca kendi veritabanına erişir" kuralını veritabanının kendisi de denetlesin diye böyle. Örneğin `chat` kullanıcısı `billing` veritabanına bağlanmak isterse PostgreSQL bağlantıyı reddeder.
 
@@ -49,7 +49,7 @@ Bağlantı bilgileri:
 | Yönetici | `postgres`, parolası `POSTGRES_PASSWORD` |
 | Servis kullanıcısı | servisin adı, parolası `<SERVİS>_DB_PASSWORD` |
 
-Tabloları ve satırları görmek için VS Code'daki PostgreSQL eklentisini (`ms-ossdata.vscode-pgsql`) kullanıyorum. Eklenti, projenin önerilen eklentileri arasında. Yeni bağlantı açarken sunucu `127.0.0.1`, port `5432`, kullanıcı `postgres` ve parola `.env`'deki `POSTGRES_PASSWORD` olur. Bu bağlantıda altı veritabanının hepsi görünür.
+Tabloları ve satırları görmek için VS Code'daki PostgreSQL eklentisini (`ms-ossdata.vscode-pgsql`) kullanıyorum. Eklenti, projenin önerilen eklentileri arasında. Yeni bağlantı açarken sunucu `127.0.0.1`, port `5432`, kullanıcı `postgres` ve parola `.env`'deki `POSTGRES_PASSWORD` olur. Bu bağlantıda bütün veritabanları görünür.
 
 Veritabanına komut satırından bağlanmak için:
 
@@ -90,6 +90,72 @@ docker compose logs rabbitmq-setup
 ```
 
 Düzeni RabbitMQ'nun kendisine açılırken yükletmedim. O yolu seçince RabbitMQ giriş kullanıcısını açmıyor, kullanıcı da parolasıyla birlikte düzen dosyasına yazılmak zorunda kalıyor. Parolanın repoya girmemesi için düzeni ayrı bir adımla yüklüyorum.
+
+## Keycloak
+
+Keycloak giriş, kayıt ve rollerle ilgilenir. Kullanıcıya bir erişim token'ı (JWT) verir, servisler de her istekte bu token'ı doğrular. Token'da hangi bilgilerin olduğu `contracts/openapi/README.md` dosyasının 2. bölümünde yazılı.
+
+Açmak için:
+
+```
+docker compose --profile auth up -d
+```
+
+İlk açılış bir dakika kadar sürer. `docker compose ps` çıktısında `healthy` yazınca hazırdır. Adresi `127.0.0.1:8080`. Yönetim ekranı http://127.0.0.1:8080/admin adresindedir. Kullanıcı adı `admin`, parolası `.env`'deki `KEYCLOAK_ADMIN_PASSWORD`.
+
+### Dosyalar
+
+| Dosya | İçinde ne var | Nerede kullanılır |
+|---|---|---|
+| `infra/keycloak/realm/codit-realm.json` | `codit` realm'i: roller, istemciler (client), token'a eklenen alanlar, parola kuralı, kullanıcı alanları | Her ortamda |
+| `infra/keycloak/dev/codit-users-0.json` | İki test kullanıcısı | Yalnızca yerel geliştirmede |
+
+Test kullanıcıları ayrı dosyada duruyor. Böylece realm dosyası staging'e olduğu gibi gidebilir, içinde parolası bilinen bir hesap olmaz.
+
+Dosyalardaki `${...}` yer tutucuları Keycloak yüklerken `.env`'den gelen değerlerle doldurur. Parolalar bu yüzden dosyada yazmaz.
+
+### Test kullanıcıları
+
+| Kullanıcı | Rolleri | `uid` | `wids` |
+|---|---|---|---|
+| `kullanici@codit.test` | `user` | `00000000-0000-4000-8000-000000000001` | `00000000-0000-4000-8000-000000000101` |
+| `admin@codit.test` | `user`, `admin` | `00000000-0000-4000-8000-000000000002` | `00000000-0000-4000-8000-000000000102` |
+
+Parolaları `.env`'deki `KEYCLOAK_TEST_USER_PASSWORD`. Gerçek kullanıcıların `uid` ve `wids` değerlerini `account` servisi yazacak. Test kullanıcılarına bu değerleri baştan verdim, böylece `account` yazılmadan da diğer servisler gerçek bir token'la denenebilir.
+
+### Kurallar
+
+- Kullanıcı kendi `uid` ve `wids` alanlarını göremez ve değiştiremez. Bunları yalnızca yönetici, yani ileride `account` servisi yazar. Kullanıcı kendi `wids` listesine başka bir çalışma alanını ekleyebilseydi o alanın verisine erişebilirdi. Bunu deneyerek doğruladım, Keycloak değişikliği reddediyor.
+- Yeni kayıt olan herkese `user` rolü kendiliğinden verilir.
+- Parola en az 12 karakterdir. Art arda 5 yanlış parola girilince hesap bir süre kilitlenir.
+- Token'daki `roles` listesinde Keycloak'ın kendi rolleri de (`default-roles-codit`, `offline_access`, `uma_authorization`) görünür. Servisler yalnızca `user`, `admin` ve `moderator` rollerine bakar.
+- Token'daki yayınlayan adresi (`iss`) her zaman `http://127.0.0.1:8080/realms/codit` olur. Docker içindeki servisler Keycloak'a `keycloak:8080` ile bağlansa da `iss` değişmez. Açık anahtarları (JWKS) `http://keycloak:8080/realms/codit/protocol/openid-connect/certs` adresinden alırlar.
+
+### İstemciler
+
+- `codit-web`: arayüzün kullanacağı istemci. Kullanıcı Keycloak'ın giriş sayfasında giriş yapar (PKCE ile). Parolayla doğrudan token almak bu istemcide kapalı.
+- `codit-dev`: parolayla doğrudan token veren istemci. Yalnızca yerel geliştirme içindir. `.env`'de `KEYCLOAK_DEV_CLIENT_ENABLED=true` değilse kapalıdır. Staging'de ve canlıda hiçbir zaman açılmaz.
+
+Servislerin birbirini çağırırken kullanacağı istemciler, ilk servisler arası çağrı yazılırken eklenecek.
+
+### Realm dosyasını değiştirince
+
+Keycloak realm dosyasını yalnızca realm henüz yokken yükler. Realm varsa dosyadaki değişikliği görmez. Değişikliği yüklemek için realm'i silip Keycloak'ı yeniden başlatmak gerekir. Bu, ekranda yapılmış değişiklikleri ve kayıt olmuş kullanıcıları da siler. Yerelde bunun bir sakıncası yok.
+
+Realm'i yönetim ekranından silmek için sol üstteki realm listesinden `codit`'i seç, "Realm settings" sayfasında sağ üstteki "Action" menüsünden "Delete" de. Sonra:
+
+```
+docker compose --profile auth restart keycloak
+```
+
+### Önceden açılmış bir PostgreSQL'de
+
+`keycloak` veritabanını PostgreSQL'in başlangıç betiği açar. Betik yalnızca ilk açılışta çalışır. PostgreSQL'in verileri Keycloak eklenmeden önce oluştuysa veritabanını bir kez elle açmak gerekir. Önce `.env`'e `KEYCLOAK_DB_PASSWORD` satırını ekle, sonra PowerShell'de:
+
+```powershell
+$pw = (Select-String -Path .env -Pattern '^KEYCLOAK_DB_PASSWORD=(.*)$').Matches[0].Groups[1].Value
+"CREATE ROLE keycloak LOGIN PASSWORD '$pw'; CREATE DATABASE keycloak OWNER keycloak; REVOKE ALL ON DATABASE keycloak FROM PUBLIC;" | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres
+```
 
 ## LiteLLM
 

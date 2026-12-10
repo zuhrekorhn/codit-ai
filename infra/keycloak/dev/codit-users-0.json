@@ -1,0 +1,58 @@
+{
+  "realm": "codit",
+  "users": [
+    {
+      "username": "kullanici@codit.test",
+      "email": "kullanici@codit.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Test",
+      "lastName": "Kullanıcı",
+      "attributes": {
+        "uid": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "wids": [
+          "00000000-0000-4000-8000-000000000101"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KEYCLOAK_TEST_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-codit"
+      ]
+    },
+    {
+      "username": "admin@codit.test",
+      "email": "admin@codit.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Test",
+      "lastName": "Admin",
+      "attributes": {
+        "uid": [
+          "00000000-0000-4000-8000-000000000002"
+        ],
+        "wids": [
+          "00000000-0000-4000-8000-000000000102"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KEYCLOAK_TEST_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-codit",
+        "admin"
+      ]
+    }
+  ]
+}

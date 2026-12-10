@@ -25,3 +25,6 @@ create_service_database billing "$BILLING_DB_PASSWORD"
 create_service_database usage "$USAGE_DB_PASSWORD"
 # Veritabanı adlarında tire kullanılmaz, media-jobs servisinin veritabanı media_jobs.
 create_service_database media_jobs "$MEDIA_JOBS_DB_PASSWORD"
+
+# Keycloak bir iş servisi değil, ama verisini aynı kuralla kendi veritabanında tutar.
+create_service_database keycloak "$KEYCLOAK_DB_PASSWORD"
