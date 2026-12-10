@@ -10,6 +10,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.config`: ortak ayarlar (`PlatformSettings`). Ayarları ortam değişkenlerinden, yerelde kökteki `.env` dosyasından da okur. Eksik ya da yanlış bir ayar varsa servis açılırken hata verir. Her servis bu sınıftan türeyen kendi ayar sınıfını yazar.
 - `codit_platform.log`: JSON log. Servis açılışta `configure_logging` fonksiyonunu bir kez çağırır, bundan sonra her log satırı tek bir JSON nesnesi olur. uvicorn'un satırları da aynı biçime girer.
 - `codit_platform.db`: veritabanı bağlantısı. `create_engine` servisin veritabanına bağlanan async bağlantı havuzunu kurar. `NAMING_CONVENTION` kısıtların (primary key, unique, foreign key) ad kuralıdır. Ayrıntısı aşağıda.
+- `codit_platform.migrations`: her servisin `migrations/env.py` dosyasının çağırdığı `run_migrations` fonksiyonu.
 
 ## Veritabanı
 
@@ -28,7 +29,11 @@ metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 Ad kuralı olunca kısıtlara elle ad vermem gerekmiyor. Örneğin `tbl_conversations` tablosundaki `slug` sütununun UNIQUE kısıtı kendiliğinden `uq_tbl_conversations_slug` adını alır. Alembic bir kısıtı sonradan değiştirmek ya da silmek istediğinde onu bu adla bulur.
 
-Tabloları Alembic kurar. Migration uygulama açılırken değil, ayrı bir komutla çalışır. Alembic yardımcısı ve ilk servisin `migrations/` klasörü bir sonraki adımda gelecek.
+Tabloları Alembic kurar. Migration uygulama açılırken değil, ayrı bir komutla çalışır. Her servisin `migrations/env.py` dosyası yalnızca `codit_platform.migrations.run_migrations` fonksiyonunu çağırır. Bu fonksiyon veritabanına normal (async olmayan) bağlanır ve henüz uygulanmamış migration'ları sırayla uygular. Her migration kendi transaction'ında çalışır. Biri hata verirse öncekiler kalır. Hata düzeltilip komut tekrar çalıştırılınca kaldığı yerden devam eder. Örnek kurulum `services/chat` klasöründe, komutlar `services/chat/README.md` dosyasında.
+
+## Veritabanı testleri
+
+Veritabanına bağlanan testler Docker'daki PostgreSQL'i kullanır (`docker compose up -d`). Kökteki `conftest.py` dosyasındaki `empty_database_url` fixture'ı her test için ayrı, boş bir veritabanı açar ve test bitince siler. Bunun için `.env`'deki `POSTGRES_PASSWORD` ile yönetici kullanıcısına bağlanır. Yerelde PostgreSQL kapalıysa bu testler atlanır ve pytest'in özetinde nedeni yazar. CI'da atlanmazlar, hata verirler. CI'da PostgreSQL ayrı bir konteynerde açılır.
 
 ## Log kuralı
 

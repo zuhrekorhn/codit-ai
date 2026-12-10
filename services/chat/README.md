@@ -1,6 +1,6 @@
 # chat servisi
 
-Durum: kod iskeleti kuruldu (#30). Şimdilik yalnızca `GET /health` ucu var, sohbet ve mesaj uçları Faz 3'te gelecek.
+Durum: kod iskeleti kuruldu (#30), Alembic hazır (#32). Şimdilik yalnızca `GET /health` ucu var, tablolar ile sohbet ve mesaj uçları Faz 3'te gelecek.
 
 ## Sorumluluk
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
@@ -25,6 +25,21 @@ uv run uvicorn chat_service.main:app --reload
 ```
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler kökte `uv run pytest` ile çalışır.
+
+## Veritabanı ve migration
+
+chat kendi `chat` veritabanına `CHAT_DATABASE_URL` adresiyle bağlanır. Örneği kökteki `.env.example` dosyasında. Ayar `chat_service/config.py` içindeki `ChatSettings` sınıfında.
+
+Tablolar `chat_service/adapters/tables.py` dosyasında tanımlanır. Veritabanındaki tabloları Alembic migration'larla kurar. Migration dosyaları `migrations/versions/` klasöründe durur. Migration servis açılırken çalışmaz, ayrı bir komutla çalışır. Komutlar repo kökünden verilir:
+
+```
+uv run alembic -c services/chat/pyproject.toml upgrade head
+uv run alembic -c services/chat/pyproject.toml revision --autogenerate -m "tbl_conversations tablosunu ekle"
+```
+
+İlk komut henüz uygulanmamış migration'ları uygular. İkincisi `tables.py` ile veritabanını karşılaştırır ve aradaki farkı yeni bir migration dosyası olarak yazar. Alembic'in yazdığı dosyayı commit'lemeden önce okurum, çünkü Alembic her değişikliği doğru tahmin edemez. Yeni dosya ruff'tan kendiliğinden geçer.
+
+`tests/test_migrations.py` boş bir veritabanına bütün migration'ları uygular ve sonucu `tables.py` ile karşılaştırır. Bir tabloyu `tables.py`'ye ekleyip migration'ını yazmazsam bu test kırmızı olur.
 
 ## Docker
 
