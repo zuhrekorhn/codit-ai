@@ -78,6 +78,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #26: Dependabot kuruldu (`.github/dependabot.yml`). Her pazartesi 09:00'da Python paketleri, GitHub Actions eklentileri ve pre-commit kancaları için ekosistem başına tek PR açar; Yeni sürüm yayımlandıktan sonra 3 gün beklenir. Ayrıca repo ayarlarında Dependabot güvenlik uyarıları ve güvenlik güncellemeleri açıldı: kullanılan bir pakette açık çıkınca uyarı gelir ve açığı kapatan PR haftayı beklemeden açılır. CI'daki eklentiler commit SHA'sıyla sabitlendi, Dependabot bunları da günceller. Docker (#30) ve Node paketleri ilk dosyaları yazılınca eklenecek.
 - Birleşen dallar artık GitHub'da kendiliğinden siliniyor (repo ayarı açıldı); birikmiş eski dallar temizlendi.
 - #27: Docker hazırlığı yapıldı. Kökte `compose.yaml` açıldı (şimdilik boş), profiller ve komutlar `infra/README.md`'de. Profiller: temel parçalar (PostgreSQL, Redis, RabbitMQ) profilsiz, her zaman açılır; `auth` Keycloak, `obs` izleme araçları. Docker'ın bellek sınırı (`.wslconfig`) 4 GB'tan 6 GB'a çıkarıldı.
+- #28: PostgreSQL 18 ve Redis 8'i Docker'da çalıştırdım. Her servisin kendi veritabanı ve kendi kullanıcısı var. Bir servisin kullanıcısı başka bir servisin veritabanına bağlanamıyor, bunu denedim. Parolalar `.env` dosyasında duruyor, örneği `.env.example`'da. Dependabot artık bu imajların yeni sürümlerini de takip ediyor.
 - Gece yapılan ikinci dış incelemeyi (9 Aralık) repoyla karşılaştırdık. Bulguların çoğu doğru çıktı.
   - Düzelttik: daha önce üye olmuş biri misafirken yazıp sonra giriş yaparsa sohbeti kayboluyordu. Artık `POST /me` profil zaten varken de bağlanmamış deneme oturumunu bağlıyor. Ortak bilgisayarda başkasının sohbeti hesaba geçmesin diye arayüz, giriş misafirin ikinci mesajıyla açılmadıysa önce kullanıcıya soruyor.
   - Bu senaryo ve "kayıttan sonra taslak gider" senaryosu Faz 5 issue'suna (#49) uçtan uca test olarak eklendi.
@@ -87,7 +88,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ## Sıradaki adım
 - Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2'yi öne aldık: #11, #12 ve #13 bitti, yani ilk mesajın üç API'si (account, chat, model) hazır.
-- Faz 2: #23–#26 kapandı. Kök yapılandırma ayrıca bağımsız incelemeden geçti (#60), ilk servise kalan notlar #30'da. Dependabot ilk PR'ını açtı (#59, gitleaks 8.30.1); CI'daki sürüm #61 ile eşitleniyor. Docker hazırlığı (#27) bitti. Sıradaki: PostgreSQL ve Redis (#28), RabbitMQ (#29), sonra chat iskeleti (#30). #28'de imajlar gelince Dependabot'a Docker da eklenecek.
+- Faz 2: #23–#26 kapandı. Kök yapılandırma ayrıca bağımsız incelemeden geçti (#60), ilk servise kalan notlar #30'da. Dependabot ilk PR'ını açtı (#59, gitleaks 8.30.1); CI'daki sürüm #61 ile eşitleniyor. Docker hazırlığını (#27) ve PostgreSQL ile Redis'i (#28) bitirdim. Sırada RabbitMQ (#29), ardından chat iskeleti (#30) var.
 - Sprint 2 (14–20 Ara): #11–#13 (account, chat, model OpenAPI), #19 soru listelerinin gönderilmesi; Faz 2 başlangıcı #23–#26 (uv, kök yapılandırma, CI, Dependabot). Python araçlarının kurulumu Zühre'nin kendi terminalinde yapılır.
 - Paralel: e-ticaret sorumlusuna POS sorusu (#19). API anahtarları için yönetime tek sayfalık açıklama Ocak ortasında birlikte hazırlanır.
 - Sahipsiz konular 4–8 ilgili fazlara dağıtıldı: e-posta → Faz 9, dosya yükleme → Faz 8, denetim logu → #18, içerik denetimi → Faz 10, veri indirme → Faz 3 başı.

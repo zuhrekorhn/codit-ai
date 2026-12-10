@@ -12,7 +12,61 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
 | `obs` | Grafana, Prometheus, Loki, Tempo | Log, metrik ve iz bakarken (Faz 6'dan itibaren) |
 
-Parçalar kendi işlerinde eklenir: PostgreSQL ve Redis #28, RabbitMQ #29.
+Şu an dosyada PostgreSQL ve Redis var. RabbitMQ #29'da eklenecek.
+
+## İlk kurulum
+
+Parolalar repo kökündeki `.env` dosyasında durur. Bu dosya repoya girmez, her geliştirici kendisi oluşturur. Örneği `.env.example` dosyasındadır. Dosyayı `.env` adıyla kopyala ve her `degistir` değerinin yerine rastgele bir parola yaz. Parola üretmek için:
+
+```
+uv run python -c "import secrets; print(secrets.token_urlsafe(24))"
+```
+
+`.env` eksikse ya da içinde bir parola yoksa `docker compose` hangi değerin eksik olduğunu yazıp durur.
+
+## PostgreSQL
+
+Her iş servisinin kendi veritabanı ve o veritabanının sahibi olan kendi kullanıcısı var. Veritabanı ile kullanıcının adı aynıdır: `account`, `chat`, `model`, `billing`, `usage` ve `media_jobs`. Veritabanı adında tire kullanılamadığı için `media-jobs` servisinin veritabanı `media_jobs` adını taşır.
+
+Bir servisin kullanıcısı başka bir servisin veritabanına bağlanamaz. Bu, "her servis yalnızca kendi veritabanına erişir" kuralını veritabanının kendisi de denetlesin diye böyle. Örneğin `chat` kullanıcısı `billing` veritabanına bağlanmak isterse PostgreSQL bağlantıyı reddeder.
+
+Veritabanlarını ve kullanıcıları `infra/postgres/init/01-service-databases.sh` betiği açar. PostgreSQL bu betiği yalnızca ilk açılışta, verileri henüz boşken çalıştırır. Bu yüzden `.env`'deki bir parolayı sonradan değiştirmek tek başına yetmez, parolayı PostgreSQL'in içinde de değiştirmek gerekir. Veriler silinmez. Örneğin `chat` kullanıcısının parolasını değiştirmek için:
+
+```
+docker compose exec postgres psql -U postgres -c "ALTER ROLE chat PASSWORD 'yeni-parola'"
+```
+
+Sonra `.env`'deki `CHAT_DB_PASSWORD` değerini de aynı parolayla güncelle. Yönetici parolası için kullanıcı adı `postgres`, `.env`'deki satır `POSTGRES_PASSWORD` olur. Verilerin silinmesinde sakınca yoksa `docker compose down -v` ile her şeyi silip baştan açmak da olur. O zaman betik yeniden çalışır ve `.env`'deki yeni parolaları kullanır.
+
+Redis parolasını `.env`'de değiştirip `docker compose up -d` çalıştırmak yeterli. Redis parolayı her açılışta yeniden okur.
+
+Bağlantı bilgileri:
+
+| | Değer |
+|---|---|
+| Adres | `127.0.0.1:5432` |
+| Yönetici | `postgres`, parolası `POSTGRES_PASSWORD` |
+| Servis kullanıcısı | servisin adı, parolası `<SERVİS>_DB_PASSWORD` |
+
+Tabloları ve satırları görmek için VS Code'daki PostgreSQL eklentisini (`ms-ossdata.vscode-pgsql`) kullanıyorum. Eklenti, projenin önerilen eklentileri arasında. Yeni bağlantı açarken sunucu `127.0.0.1`, port `5432`, kullanıcı `postgres` ve parola `.env`'deki `POSTGRES_PASSWORD` olur. Bu bağlantıda altı veritabanının hepsi görünür.
+
+Veritabanına komut satırından bağlanmak için:
+
+```
+docker compose exec postgres psql -U postgres
+```
+
+## Redis
+
+Adresi `127.0.0.1:6379`, parolası `REDIS_PASSWORD`. Parolasız gelen istekleri reddeder. Komut satırından denemek için:
+
+```
+docker compose exec redis redis-cli ping
+```
+
+İki parça da yalnızca bu bilgisayardan erişilebilir. Aynı ağdaki başka bir cihaz bağlanamaz.
+
+Adres olarak `localhost` değil `127.0.0.1` yazılmalı. Windows `localhost`'u önce IPv6 adresine (`::1`) çeviriyor. Docker ise portları yalnızca IPv4 adresinde (`127.0.0.1`) açıyor. Bu yüzden `localhost` ile bağlanmaya çalışan bir araç cevap alamayıp zaman aşımına düşüyor.
 
 ## Komutlar
 

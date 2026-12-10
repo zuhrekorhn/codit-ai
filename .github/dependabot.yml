@@ -1,6 +1,6 @@
 # Dependabot: bağımlılıkların yeni sürümleri için haftada bir PR açar.
 # Her ekosistemin güncellemeleri tek PR'da toplanır; CI bu PR'larda da çalışır.
-# Docker imajları ilk Dockerfile yazılınca (#30), Node paketleri ilk arayüz kurulunca eklenecek.
+# Servislerin Dockerfile'ları ilk servis yazılınca (#30), Node paketleri ilk arayüz kurulunca eklenecek.
 
 version: 2
 
@@ -51,6 +51,23 @@ updates:
       timezone: Europe/Istanbul
     groups:
       pre-commit:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(deps)"
+    labels: [dependencies]
+    cooldown:
+      default-days: 3
+
+  # Altyapı imajları (compose.yaml: PostgreSQL, Redis ...)
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Europe/Istanbul
+    groups:
+      docker-compose:
         patterns: ["*"]
     commit-message:
       prefix: "chore(deps)"
