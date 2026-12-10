@@ -1,0 +1,29 @@
+{
+  "event_id": "0193f2a1-7c4e-7b20-9a51-3e8d2c1f0a07",
+  "event_type": "message.failed",
+  "event_version": 1,
+  "occurred_at": "2026-12-10T09:40:00Z",
+  "producer": "chat",
+  "trace_id": "a1458f9bdd09a30c09245853646408c2",
+  "payload": {
+    "message_id": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e04",
+    "conversation_id": "d2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f01",
+    "workspace_id": "8a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c81",
+    "user_id": "6f1c2a9e-3b7d-4e21-8c5a-1d2e3f4a5b61",
+    "trial_session_id": null,
+    "reservation_id": "e3f4a5b6-c7d8-4e9f-8a1b-2c3d4e5f6a03",
+    "model_id": "f4a5b6c7-d8e9-4f0a-9b2c-3d4e5f6a7b01",
+    "error_code": "provider_error",
+    "cost": 0,
+    "selection_mode": "auto",
+    "requested_model_id": null,
+    "task_type": "general",
+    "classifier_version": "rules-v0",
+    "fallback_from_model_id": "f4a5b6c7-d8e9-4f0a-9b2c-3d4e5f6a7b02",
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "input_per_mtok": 300000000,
+    "output_per_mtok": 1500000000,
+    "usage_estimated": false
+  }
+}

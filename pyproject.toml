@@ -10,10 +10,13 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "jsonschema>=4.26.0",
     "mypy>=2.4",
     "pre-commit>=4.7",
     "pytest>=9.2",
+    "rfc3339-validator>=0.1.4",
     "ruff>=0.17",
+    "types-jsonschema>=4.26.0.20261006",
 ]
 
 [tool.uv]
@@ -47,6 +50,8 @@ select = [
     "TID",   # yasaklı import'lar (servisler arası import yasağı #30'da buraya yazılacak)
     "RUF",   # ruff'ın kendi kuralları
 ]
+# Yorumlar ve test açıklamaları Türkçe. Ruff "ı" harfini "i" ile karıştırılabilir sayıyor.
+allowed-confusables = ["ı"]
 
 [tool.ruff.lint.per-file-ignores]
 # Testlerde assert ve sahte parola kullanmak normaldir.
@@ -59,3 +64,6 @@ warn_unreachable = true
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers --strict-config"
+testpaths = ["tests"]
+# Test adları Türkçe. Bu ayar olmadan pytest hata çıktısında Türkçe harfleri okunmaz kodlarla yazıyor.
+disable_test_id_escaping_and_forfeit_all_rights_to_community_support = true

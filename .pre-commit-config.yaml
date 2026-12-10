@@ -53,7 +53,8 @@ repos:
     rev: 0.40.0
     hooks:
       - id: check-metaschema
-        files: ^contracts/events/.*\.json$
+        # Yalnızca şemalar. examples/ altındaki örnek olaylar şema değil, onları pytest dener.
+        files: ^contracts/events/[^/]+\.json$
       # CI ve Dependabot ayar dosyaları da GitHub'ın şemasına uysun
       - id: check-github-workflows
       - id: check-dependabot

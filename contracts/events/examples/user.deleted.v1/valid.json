@@ -1,0 +1,12 @@
+{
+  "event_id": "0193f2a1-7c4e-7b20-9a51-3e8d2c1f0a03",
+  "event_type": "user.deleted",
+  "event_version": 1,
+  "occurred_at": "2026-12-10T10:00:00Z",
+  "producer": "account",
+  "trace_id": "6d014b5799d56fc8c5e0141f20206958",
+  "payload": {
+    "user_id": "6f1c2a9e-3b7d-4e21-8c5a-1d2e3f4a5b61",
+    "workspace_ids": ["8a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c81"]
+  }
+}
