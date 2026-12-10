@@ -1,6 +1,6 @@
 # Dependabot: bağımlılıkların yeni sürümleri için haftada bir PR açar.
 # Her ekosistemin güncellemeleri tek PR'da toplanır; CI bu PR'larda da çalışır.
-# Servislerin Dockerfile'ları ilk servis yazılınca (#30), Node paketleri ilk arayüz kurulunca eklenecek.
+# Node paketleri ilk arayüz kurulunca eklenecek.
 
 version: 2
 
@@ -68,6 +68,29 @@ updates:
       timezone: Europe/Istanbul
     groups:
       docker-compose:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(deps)"
+    labels: [dependencies]
+    cooldown:
+      default-days: 3
+
+  # Servislerin Dockerfile'larındaki imajlar (python, uv). Her yeni servisin
+  # Dockerfile klasörü directories listesine eklenir.
+  - package-ecosystem: docker
+    directories:
+      - /services/chat
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Europe/Istanbul
+    # Proje Python 3.12'ye sabit (.python-version). Python imajında yalnızca yama sürümü alınır.
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    groups:
+      docker:
         patterns: ["*"]
     commit-message:
       prefix: "chore(deps)"

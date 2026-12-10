@@ -72,3 +72,25 @@ jobs:
       # Olay örneklerinin şemalara karşı denenmesi de burada çalışır (tests/contracts).
       - name: Testler
         run: uv run pytest
+
+  # Servis imajları derlenebiliyor mu? Dependabot'un imaj güncellemeleri de burada denenir.
+  images:
+    name: Docker imajları
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: chat imajını derle
+        run: docker build -f services/chat/Dockerfile -t codit-chat:ci .
+
+      - name: chat konteynerini aç ve /health'i dene
+        run: |
+          docker run -d --name chat -p 8000:8000 codit-chat:ci
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:8000/health && exit 0
+            sleep 1
+          done
+          docker logs chat
+          exit 1
