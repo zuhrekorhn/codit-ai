@@ -123,6 +123,27 @@ Dosyalardaki `${...}` yer tutucuları Keycloak yüklerken `.env`'den gelen değe
 
 Parolaları `.env`'deki `KEYCLOAK_TEST_USER_PASSWORD`. Gerçek kullanıcıların `uid` ve `wids` değerlerini `account` servisi yazacak. Test kullanıcılarına bu değerleri baştan verdim, böylece `account` yazılmadan da diğer servisler gerçek bir token'la denenebilir.
 
+### Token almak
+
+Test kullanıcısının token'ını almak için repo kökünde:
+
+```
+uv run python scripts/keycloak_token.py              # kullanici@codit.test
+uv run python scripts/keycloak_token.py --user admin # admin@codit.test
+uv run python scripts/keycloak_token.py --claims     # token'ın içindeki bilgiler
+```
+
+Betik parolayı `.env`'den okur ve ekrana yazmaz. `--claims` token'ın içinde ne yazdığını gösterir, ama imzayı doğrulamaz. Servisler token'ı imzasını doğrulayarak okur.
+
+Token'ı bir istekte kullanmak için PowerShell'de:
+
+```powershell
+$token = uv run python scripts/keycloak_token.py
+curl.exe -H "Authorization: Bearer $token" http://127.0.0.1:8000/...
+```
+
+Token 5 dakika geçerlidir. Süresi dolunca betiği yeniden çalıştır.
+
 ### Kurallar
 
 - Kullanıcı kendi `uid` ve `wids` alanlarını göremez ve değiştiremez. Bunları yalnızca yönetici, yani ileride `account` servisi yazar. Kullanıcı kendi `wids` listesine başka bir çalışma alanını ekleyebilseydi o alanın verisine erişebilirdi. Bunu deneyerek doğruladım, Keycloak değişikliği reddediyor.
