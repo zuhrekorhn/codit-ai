@@ -18,7 +18,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - `chat` servisinin veritabanı şeması taslak v1 yazıldı: `services/chat/SCHEMA.md` (sohbet başlığı da şifreli; anonim sohbet `trial_session_id` ile).
 - Tablo adlarına `tbl_` öneki kararı verildi, kural `docs/CONTRIBUTING.md`'ye yazıldı ve chat şemasına uygulandı.
 - `billing` servisinin şeması 1. bölüm yazıldı: `services/billing/SCHEMA.md` (kredi girişleri, kredi hareketleri, rezervler).
-- Fiyatlar dolar olarak gösterilip o günün kuruyla TL tahsil edilecek (yasal teyit bekliyor; ADR billing 2. bölümde yazılacak).
+- Fiyatlar dolar olarak gösterilip o günün kuruyla TL tahsil edilecek (yasal teyit bekliyor). Seçenekleri ve soruları ADR 0006 taslağına yazdım, karar Faz 6'dan önce verilecek.
 
 - `billing` şemasına plan, paket ve abonelik tabloları eklendi. Kararlar: zam yenilemede uygulanır, iptal dönem sonunda geçerli olur, ek paket yalnızca abonelere satılır.
 - `model` servisinin şeması yazıldı: `services/model/SCHEMA.md` (katalog, fiyat geçmişi, router kuralları, eval).
@@ -90,10 +90,11 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
   - Düzelttik: başarısız yeniden üretme artık güncel cevap olmuyor. Güncel cevap en büyük başarılı sürüm (metni boş olmayan `completed` ya da `cancelled`; görsel/video `completed`). Başarılı cevabı olmayan sıranın kullanıcı mesajı, modele giden geçmişte sonraki kullanıcı mesajıyla birleştiriliyor; böylece kullanıcı ve model mesajları hep sırayla gidiyor. Kırpma da çift çift yapılıyor.
   - Kapattık: misafir mesajı ve yurt dışı aktarım soruları ile hoş geldin kredisi kararı #19'a eklendi; account şemasındaki "çerez" ifadesi sözleşmeyle uyumlu hale getirildi (misafir token'ı `X-Trial-Token` başlığıyla gider); #47'deki eski başlık üretimi maddesi düzeltildi.
   - Açık kalan: kayıttan sonra taslağın 402 alması, yönetim kararı bekliyor (#19).
+- #20: ADR 0006'nın iskeletini yazdım (`docs/adr/0006-dolar-fiyat-tl-tahsilat.md`). Belge henüz karar vermiyor. Üç seçeneği (TL fiyat, dolar fiyat ile TL tahsilat, dolar tahsilat), şu anki varsayımı ve karardan sonra netleşecek teknik konuları topluyor. Kurun sahibi ve kaynağı, kurun saklanması, yuvarlama, iade ve ters ibraz bu konular arasında. Avukata, muhasebeciye ve e-ticaret sorumlusuna gidecek soruları da içine yazdım. Taslağı bağımsız bir incelemeden geçirdim. İnceleme sonrası iade ve ters ibrazı, kurun elle düzeltilmesini ve POS'un her ay değişen tutarı destekleyip desteklemediği sorusunu ekledim. ROADMAP'te Faz 6'daki "TL fiyat tablosu" ifadesini seçenekten bağımsız yazdım.
 
 ## Sıradaki adım
 - Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2'yi öne aldık: #11, #12 ve #13 bitti, yani ilk mesajın üç API'si (account, chat, model) hazır.
-- Faz 2: #23–#26 kapandı. Kök yapılandırma ayrıca bağımsız incelemeden geçti (#60), ilk servise kalan notlar #30'da. Dependabot ilk PR'ını açtı (#59, gitleaks 8.30.1); CI'daki sürüm #61 ile eşitleniyor. Docker hazırlığını (#27), PostgreSQL ile Redis'i (#28) ve RabbitMQ'yu (#17, #29) bitirdim. chat iskeletinden (#30) önce Faz 1'in açık kalan işlerini bitiriyorum. Yol haritasında bunlar Docker işleriyle aynı sprintte duruyor. #8, #21 ve #18'i bitirdim. Sırada #20 (ADR 0006 iskeleti) ve son olarak #22 (Faz 1 kapanışı) var. #19'daki soru listelerini kişilere ben göndereceğim.
+- Faz 2: #23–#26 kapandı. Kök yapılandırma ayrıca bağımsız incelemeden geçti (#60), ilk servise kalan notlar #30'da. Dependabot ilk PR'ını açtı (#59, gitleaks 8.30.1); CI'daki sürüm #61 ile eşitleniyor. Docker hazırlığını (#27), PostgreSQL ile Redis'i (#28) ve RabbitMQ'yu (#17, #29) bitirdim. chat iskeletinden (#30) önce Faz 1'in açık kalan işlerini bitiriyorum. Yol haritasında bunlar Docker işleriyle aynı sprintte duruyor. #8, #21 ve #18'i bitirdim. #20'yi (ADR 0006 iskeleti) de bitirdim. Sırada #22 (Faz 1 kapanışı) var. #19'daki soru listelerini kişilere ben göndereceğim.
 - Sprint 2 (14–20 Ara): #11–#13 (account, chat, model OpenAPI), #19 soru listelerinin gönderilmesi; Faz 2 başlangıcı #23–#26 (uv, kök yapılandırma, CI, Dependabot). Python araçlarının kurulumu Zühre'nin kendi terminalinde yapılır.
 - Paralel: e-ticaret sorumlusuna POS sorusu (#19). API anahtarları için yönetime tek sayfalık açıklama Ocak ortasında birlikte hazırlanır.
 - Sahipsiz konular 4–8 ilgili fazlara dağıtıldı: e-posta → Faz 9, dosya yükleme → Faz 8, denetim logu → #18, içerik denetimi → Faz 10, veri indirme → Faz 3 başı.
@@ -120,7 +121,7 @@ Sonraki fazlarda karar verilecek:
 
 9. Beğeni/beğenmeme verisi (router v2 buna dayanır). Faz 7 öncesi; muhtemelen `chat`.
 10. Maliyet alarmı. Faz 6; muhtemelen `usage` + Grafana.
-11. Günlük döviz kuru (dolar fiyat, TL tahsilat). ADR 0006 ile; muhtemelen `billing`.
+11. Günlük döviz kuru (dolar fiyat, TL tahsilat). ADR 0006 taslağında öneri `billing`, karar Faz 6'dan önce.
 
 ## Açık sorular ve engeller
 - Her servisin kodu `services/<ad>/app/` altında, yani hepsinin paket adı `app`. Tek uv workspace'te (tek .venv) ve tek mypy çalıştırmasında aynı adlı paketler çakışır. #30'da (chat iskeleti) karar verilecek: paket adını servise göre vermek (ör. `chat_service`) ya da servisleri ayrı ayrı kontrol etmek.
