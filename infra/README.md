@@ -12,7 +12,49 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
 | `obs` | Grafana, Prometheus, Loki, Tempo | Log, metrik ve iz bakarken (Faz 6'dan itibaren) |
 
-Parçalar kendi işlerinde eklenir: PostgreSQL ve Redis #28, RabbitMQ #29.
+Şu an dosyada PostgreSQL ve Redis var. RabbitMQ #29'da eklenecek.
+
+## İlk kurulum
+
+Parolalar repo kökündeki `.env` dosyasında durur. Bu dosya repoya girmez, her geliştirici kendisi oluşturur. Örneği `.env.example` dosyasındadır. Dosyayı `.env` adıyla kopyala ve her `degistir` değerinin yerine rastgele bir parola yaz. Parola üretmek için:
+
+```
+uv run python -c "import secrets; print(secrets.token_urlsafe(24))"
+```
+
+`.env` eksikse ya da içinde bir parola yoksa `docker compose` hangi değerin eksik olduğunu yazıp durur.
+
+## PostgreSQL
+
+Her iş servisinin kendi veritabanı ve o veritabanının sahibi olan kendi kullanıcısı var. Veritabanı ile kullanıcının adı aynıdır: `account`, `chat`, `model`, `billing`, `usage` ve `media_jobs`. Veritabanı adında tire kullanılamadığı için `media-jobs` servisinin veritabanı `media_jobs` adını taşır.
+
+Bir servisin kullanıcısı başka bir servisin veritabanına bağlanamaz. Bu, "her servis yalnızca kendi veritabanına erişir" kuralını veritabanının kendisi de denetlesin diye böyle. Örneğin `chat` kullanıcısı `billing` veritabanına bağlanmak isterse PostgreSQL bağlantıyı reddeder.
+
+Veritabanlarını ve kullanıcıları `infra/postgres/init/01-service-databases.sh` betiği açar. PostgreSQL bu betiği yalnızca ilk açılışta, verileri henüz boşken çalıştırır. `.env`'deki bir parolayı sonradan değiştirirsen bu değişiklik kendiliğinden geçmez. Yeni parolanın geçmesi için `docker compose down -v` ile verileri silip yeniden açman gerekir.
+
+Bağlantı bilgileri:
+
+| | Değer |
+|---|---|
+| Adres | `localhost:5432` |
+| Yönetici | `postgres`, parolası `POSTGRES_PASSWORD` |
+| Servis kullanıcısı | servisin adı, parolası `<SERVİS>_DB_PASSWORD` |
+
+Veritabanına komut satırından bağlanmak için:
+
+```
+docker compose exec postgres psql -U postgres
+```
+
+## Redis
+
+Adresi `localhost:6379`, parolası `REDIS_PASSWORD`. Parolasız gelen istekleri reddeder. Komut satırından denemek için:
+
+```
+docker compose exec redis redis-cli ping
+```
+
+İki parça da yalnızca bu bilgisayardan erişilebilir. Aynı ağdaki başka bir cihaz bağlanamaz.
 
 ## Komutlar
 

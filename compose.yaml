@@ -8,7 +8,54 @@
 #
 # Parçaların ayar dosyaları (başlangıç betikleri, kuyruk tanımları) infra/ altında durur.
 # İmajlar sabit sürümle yazılır, "latest" kullanılmaz.
+# Parolalar repo kökündeki .env dosyasından gelir, örneği .env.example'da.
 
 name: codit-ai
 
-services: {}
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env dosyasında POSTGRES_PASSWORD yok}
+      # Başlangıç betiği her servis için ayrı bir kullanıcı açarken bu parolaları kullanır.
+      ACCOUNT_DB_PASSWORD: ${ACCOUNT_DB_PASSWORD:?.env dosyasında ACCOUNT_DB_PASSWORD yok}
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD:?.env dosyasında CHAT_DB_PASSWORD yok}
+      MODEL_DB_PASSWORD: ${MODEL_DB_PASSWORD:?.env dosyasında MODEL_DB_PASSWORD yok}
+      BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:?.env dosyasında BILLING_DB_PASSWORD yok}
+      USAGE_DB_PASSWORD: ${USAGE_DB_PASSWORD:?.env dosyasında USAGE_DB_PASSWORD yok}
+      MEDIA_JOBS_DB_PASSWORD: ${MEDIA_JOBS_DB_PASSWORD:?.env dosyasında MEDIA_JOBS_DB_PASSWORD yok}
+    # Yalnızca bu bilgisayardan erişilebilir, ağdaki başka cihazlardan erişilemez.
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      # Bu klasördeki betikler yalnızca veri klasörü boşken, yani ilk açılışta çalışır.
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:8.12.2
+    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD"']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?.env dosyasında REDIS_PASSWORD yok}
+      # redis-cli parolayı buradan okur, sağlık kontrolü bunu kullanır.
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
