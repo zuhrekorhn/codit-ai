@@ -30,6 +30,20 @@ jobs:
     name: Kontroller
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Veritabanı testleri için PostgreSQL. Testler her biri için ayrı, geçici bir veritabanı açar.
+    # Sürüm elle güncellenir: Dependabot bu satırı göremez. compose.yaml'daki sürüm değişince bunu da aynı yap.
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_PASSWORD: ci-test
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
       - name: Kodu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,6 +86,8 @@ jobs:
       # Olay örneklerinin şemalara karşı denenmesi de burada çalışır (tests/contracts).
       - name: Testler
         run: uv run pytest
+        env:
+          POSTGRES_PASSWORD: ci-test
 
   # Servis imajları derlenebiliyor mu? Dependabot'un imaj güncellemeleri de burada denenir.
   images:

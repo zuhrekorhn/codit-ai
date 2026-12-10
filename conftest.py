@@ -1,0 +1,67 @@
+"""Bütün testlerin ortak fixture'ları.
+
+Veritabanı testleri Docker'daki PostgreSQL'e bağlanır (docker compose up -d).
+Her test kendine ait boş bir veritabanı alır, test bitince bu veritabanı silinir.
+Yerelde PostgreSQL kapalıysa bu testler atlanır. CI'da atlanmaz, hata verir.
+"""
+
+import os
+import secrets
+from collections.abc import Iterator
+from typing import NoReturn
+
+import pytest
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL, create_engine, text
+from sqlalchemy.exc import OperationalError
+
+
+class _AdminSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    postgres_password: SecretStr | None = None
+
+
+def _admin_url(database: str) -> URL:
+    password = _AdminSettings().postgres_password
+    if password is None:
+        _skip_or_fail("POSTGRES_PASSWORD yok")
+    return URL.create(
+        "postgresql+psycopg",
+        username="postgres",
+        password=password.get_secret_value(),
+        host="127.0.0.1",
+        port=5432,
+        database=database,
+    )
+
+
+def _skip_or_fail(reason: str) -> NoReturn:
+    if os.environ.get("CI"):
+        pytest.fail(f"{reason}, CI'da veritabanı testleri atlanamaz")
+    pytest.skip(f"{reason}, veritabanı testleri atlandı (docker compose up -d)")
+
+
+@pytest.fixture
+def empty_database_url() -> Iterator[str]:
+    """Bu test için açılan boş bir veritabanının adresi."""
+    name = f"test_{secrets.token_hex(4)}"
+    admin = create_engine(
+        _admin_url("postgres"),
+        isolation_level="AUTOCOMMIT",
+        connect_args={"connect_timeout": 5},
+    )
+    try:
+        with admin.connect() as connection:
+            connection.execute(text(f'CREATE DATABASE "{name}"'))
+    except OperationalError:
+        admin.dispose()
+        _skip_or_fail("PostgreSQL'e bağlanılamadı")
+
+    try:
+        yield _admin_url(name).render_as_string(hide_password=False)
+    finally:
+        with admin.connect() as connection:
+            connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
+        admin.dispose()
