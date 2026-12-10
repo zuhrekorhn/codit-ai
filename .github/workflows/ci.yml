@@ -42,7 +42,8 @@ jobs:
           enable-cache: true
 
       - name: Bağımlılıkları kur
-        run: uv sync --locked
+        # --all-packages: servislerin ve libs/platform'un bağımlılıkları da kurulur.
+        run: uv sync --all-packages --locked
 
       - name: pre-commit ortamlarını önbellekten al
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
