@@ -32,7 +32,9 @@ services:
       # Bu klasördeki betikler yalnızca veri klasörü boşken, yani ilk açılışta çalışır.
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      # -h ile ağ üzerinden soruyorum. İlk açılışta betik çalışırken PostgreSQL yalnızca
+      # içeriden bağlantı kabul eder, -h olmadan sağlık kontrolü erken geçebilir.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -56,6 +58,47 @@ services:
       retries: 10
     restart: unless-stopped
 
+  rabbitmq:
+    # "management" sürümü tarayıcıdan açılan yönetim ekranını da içerir.
+    image: rabbitmq:4.4.1-management
+    environment:
+      RABBITMQ_DEFAULT_USER: codit
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?.env dosyasında RABBITMQ_PASSWORD yok}
+    ports:
+      - "127.0.0.1:5672:5672" # servislerin bağlandığı port
+      - "127.0.0.1:15672:15672" # yönetim ekranı: http://127.0.0.1:15672
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+
+  # RabbitMQ açıldıktan sonra bir kez çalışır ve kuyrukları dosyadan kurar, sonra kapanır.
+  # Düzeni RabbitMQ'nun kendisine açılışta yükletmiyorum, çünkü o zaman RabbitMQ
+  # giriş kullanıcısını açmıyor. Yükleme her seferinde tekrar yapılabilir, var olanı bozmaz.
+  rabbitmq-setup:
+    image: rabbitmq:4.4.1-management
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQADMIN_PASSWORD: ${RABBITMQ_PASSWORD}
+    command:
+      - sh
+      - -c
+      - >-
+        rabbitmqadmin --non-interactive --host rabbitmq --username codit
+        --password "$$RABBITMQADMIN_PASSWORD"
+        definitions import --file /etc/rabbitmq/definitions.json
+    volumes:
+      # Kuyruklar, bağlantılar ve ölü mektup kuyrukları bu dosyada tanımlı.
+      - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+    restart: "no"
+
 volumes:
   postgres-data:
   redis-data:
+  rabbitmq-data:

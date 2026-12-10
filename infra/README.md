@@ -12,7 +12,7 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
 | `obs` | Grafana, Prometheus, Loki, Tempo | Log, metrik ve iz bakarken (Faz 6'dan itibaren) |
 
-Şu an dosyada PostgreSQL ve Redis var. RabbitMQ #29'da eklenecek.
+Şu an dosyada PostgreSQL, Redis ve RabbitMQ var.
 
 ## İlk kurulum
 
@@ -64,7 +64,35 @@ Adresi `127.0.0.1:6379`, parolası `REDIS_PASSWORD`. Parolasız gelen istekleri 
 docker compose exec redis redis-cli ping
 ```
 
-İki parça da yalnızca bu bilgisayardan erişilebilir. Aynı ağdaki başka bir cihaz bağlanamaz.
+## RabbitMQ
+
+Servisler birbirine haberlerini (olayları) RabbitMQ üzerinden gönderir. Kuyrukların düzeni `infra/rabbitmq/definitions.json` dosyasında yazılı. Düzenin neden böyle olduğu `contracts/events/README.md` içindeki "RabbitMQ düzeni" bölümünde anlatılıyor.
+
+Servislerin bağlandığı adres `127.0.0.1:5672`. Kullanıcı adı `codit`, parolası `.env`'deki `RABBITMQ_PASSWORD`.
+
+RabbitMQ'nun tarayıcıdan açılan bir yönetim ekranı var: http://127.0.0.1:15672. Aynı kullanıcı adı ve parolayla girilir. Kuyrukları, içlerindeki olay sayısını ve ölü mektup kuyruklarını buradan görebilirsin.
+
+Düzeni RabbitMQ'ya `rabbitmq-setup` adlı küçük bir adım yüklüyor. Bu adım RabbitMQ açıldıktan sonra bir kez çalışıyor ve kapanıyor. Bu yüzden `docker compose ps -a` çıktısında onu "Exited (0)" olarak görmen normal. Düzen dosyasını değiştirdikten sonra yeni düzeni yüklemek için:
+
+```
+docker compose up -d rabbitmq-setup
+```
+
+Yükleme var olan kuyrukları ve içlerindeki olayları silmez. Dosyaya yeni eklenen kuyrukları ve bağlantıları açar, policy'leri de dosyadaki haline getirir. Tekrar deneme sayısı ve ölü mektup kuralları policy'de durduğu için onları değiştirmek güvenli.
+
+Dosyadan bir kuyruğu ya da bağlantıyı silmek onu RabbitMQ'dan silmez, yönetim ekranından elle silmek gerekir. Var olan bir kuyruğun türünü değiştirmek de yüklemeyi bozar. Bu durumda o kuyruğu önce yönetim ekranından silmek gerekir.
+
+Yükleme adımı arka planda çalıştığı için hata verirse bunu kendiliğinden görmezsin. Düzeni değiştirdikten sonra sonucuna bak:
+
+```
+docker compose logs rabbitmq-setup
+```
+
+Düzeni RabbitMQ'nun kendisine açılırken yükletmedim. O yolu seçince RabbitMQ giriş kullanıcısını açmıyor, kullanıcı da parolasıyla birlikte düzen dosyasına yazılmak zorunda kalıyor. Parolanın repoya girmemesi için düzeni ayrı bir adımla yüklüyorum.
+
+## Erişim
+
+Bütün parçalar yalnızca bu bilgisayardan erişilebilir. Aynı ağdaki başka bir cihaz bağlanamaz.
 
 Adres olarak `localhost` değil `127.0.0.1` yazılmalı. Windows `localhost`'u önce IPv6 adresine (`::1`) çeviriyor. Docker ise portları yalnızca IPv4 adresinde (`127.0.0.1`) açıyor. Bu yüzden `localhost` ile bağlanmaya çalışan bir araç cevap alamayıp zaman aşımına düşüyor.
 

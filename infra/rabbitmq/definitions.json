@@ -1,0 +1,305 @@
+{
+  "vhosts": [
+    {
+      "name": "/"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "codit.events",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "codit.events.dlx",
+      "vhost": "/",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "chat.events",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "chat.events.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "billing.events",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "billing.events.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "usage.events",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "usage.events.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "media-jobs.events",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "media-jobs.events.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "chat.events",
+      "destination_type": "queue",
+      "routing_key": "user.registered",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "chat.events",
+      "destination_type": "queue",
+      "routing_key": "user.deleted",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "chat.events",
+      "destination_type": "queue",
+      "routing_key": "media.completed",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "chat.events",
+      "destination_type": "queue",
+      "routing_key": "media.failed",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events.dlx",
+      "vhost": "/",
+      "destination": "chat.events.dlq",
+      "destination_type": "queue",
+      "routing_key": "chat.events",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "billing.events",
+      "destination_type": "queue",
+      "routing_key": "user.deleted",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "billing.events",
+      "destination_type": "queue",
+      "routing_key": "message.completed",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "billing.events",
+      "destination_type": "queue",
+      "routing_key": "message.failed",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "billing.events",
+      "destination_type": "queue",
+      "routing_key": "media.completed",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "billing.events",
+      "destination_type": "queue",
+      "routing_key": "media.failed",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events.dlx",
+      "vhost": "/",
+      "destination": "billing.events.dlq",
+      "destination_type": "queue",
+      "routing_key": "billing.events",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "usage.events",
+      "destination_type": "queue",
+      "routing_key": "user.deleted",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "usage.events",
+      "destination_type": "queue",
+      "routing_key": "message.completed",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "usage.events",
+      "destination_type": "queue",
+      "routing_key": "message.failed",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "usage.events",
+      "destination_type": "queue",
+      "routing_key": "media.completed",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "usage.events",
+      "destination_type": "queue",
+      "routing_key": "media.failed",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events.dlx",
+      "vhost": "/",
+      "destination": "usage.events.dlq",
+      "destination_type": "queue",
+      "routing_key": "usage.events",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "media-jobs.events",
+      "destination_type": "queue",
+      "routing_key": "user.deleted",
+      "arguments": {}
+    },
+    {
+      "source": "codit.events.dlx",
+      "vhost": "/",
+      "destination": "media-jobs.events.dlq",
+      "destination_type": "queue",
+      "routing_key": "media-jobs.events",
+      "arguments": {}
+    }
+  ],
+  "policies": [
+    {
+      "vhost": "/",
+      "name": "chat.events-dead-letter",
+      "pattern": "^chat\\.events$",
+      "apply-to": "queues",
+      "priority": 0,
+      "definition": {
+        "dead-letter-exchange": "codit.events.dlx",
+        "dead-letter-routing-key": "chat.events",
+        "delivery-limit": 4
+      }
+    },
+    {
+      "vhost": "/",
+      "name": "billing.events-dead-letter",
+      "pattern": "^billing\\.events$",
+      "apply-to": "queues",
+      "priority": 0,
+      "definition": {
+        "dead-letter-exchange": "codit.events.dlx",
+        "dead-letter-routing-key": "billing.events",
+        "delivery-limit": 4
+      }
+    },
+    {
+      "vhost": "/",
+      "name": "usage.events-dead-letter",
+      "pattern": "^usage\\.events$",
+      "apply-to": "queues",
+      "priority": 0,
+      "definition": {
+        "dead-letter-exchange": "codit.events.dlx",
+        "dead-letter-routing-key": "usage.events",
+        "delivery-limit": 4
+      }
+    },
+    {
+      "vhost": "/",
+      "name": "media-jobs.events-dead-letter",
+      "pattern": "^media-jobs\\.events$",
+      "apply-to": "queues",
+      "priority": 0,
+      "definition": {
+        "dead-letter-exchange": "codit.events.dlx",
+        "dead-letter-routing-key": "media-jobs.events",
+        "delivery-limit": 4
+      }
+    }
+  ]
+}

@@ -51,7 +51,52 @@ Her olay iki kısımdan oluşur:
 - Mesaj içeriği, sohbet başlığı ve istek metni hiçbir olaya yazılmaz.
 - Para tam sayıdır: USD mikro-cent.
 - Yayınlayan servis olayı outbox deseniyle gönderir. Dinleyen servis `event_id`'yi `tbl_processed_events` tablosuna yazar; tekrar gelen olayı yok sayar.
-- İşlenemeyen olay ölü mektup kuyruğuna düşer (ADR 0003).
+- İşlenemeyen olay ölü mektup kuyruğuna düşer (ADR 0003). Ayrıntısı aşağıda, "RabbitMQ düzeni" bölümünde.
+
+## RabbitMQ düzeni
+
+Bu bölüm olayların RabbitMQ'da nasıl taşındığını anlatır. Düzenin kendisi `infra/rabbitmq/definitions.json` dosyasında yazılı. Bir servis bir olayı dinlemeye başlayacaksa önce bu bölümü ve o dosyayı güncelliyorum, sonra kodu yazıyorum.
+
+### Olayların bırakıldığı yer
+
+Bütün olaylar tek bir exchange'e gider: `codit.events`. Exchange, RabbitMQ'da haberleri alıp kuyruklara dağıtan noktadır. Türü `topic`.
+
+Yayınlayan servis olayı gönderirken routing key olarak olayın adını yazar, örneğin `message.completed`. RabbitMQ bu ada bakarak olayı hangi kuyruklara koyacağına karar verir. Yayınlayan servis olayın kimlere gideceğini bilmez.
+
+Olay kalıcı (persistent) olarak gönderilir. Yayınlayan servis, RabbitMQ olayı aldığını onaylamadan (publisher confirm) outbox satırını gönderildi olarak işaretlemez.
+
+### Her servise bir kuyruk
+
+Olay dinleyen her servisin tek bir kuyruğu var. Kuyruğun adı `<servis>.events`. Servis kendi kuyruğundan okur, başka bir servisin kuyruğuna dokunmaz.
+
+| Kuyruk | Gelen olaylar |
+| --- | --- |
+| `chat.events` | `user.registered`, `user.deleted`, `media.completed`, `media.failed` |
+| `billing.events` | `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed` |
+| `usage.events` | `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed` |
+| `media-jobs.events` | `user.deleted` |
+
+`account` hiçbir olayı dinlemediği için onun kuyruğu yok. Bir olayı iki servis dinliyorsa RabbitMQ olayın birer kopyasını iki kuyruğa da koyar.
+
+Kuyruklar quorum türündedir. Bu tür kuyruklar diske yazılır, RabbitMQ yeniden başlasa da içlerindeki olaylar kaybolmaz.
+
+Kuyrukları ve bağlantıları servisler kendileri açmaz, düzen dosyası açar. Bu yüzden servisin bir olayı dinlemeye başlaması için bağlantının dosyaya eklenmesi gerekir.
+
+### İşlenemeyen olaylar
+
+Dinleyen servis olayı işleyip veritabanına yazdıktan sonra RabbitMQ'ya onay (ack) verir. İşleyemezse olayı reddeder ve kuyruğa geri koyar. RabbitMQ olayı tekrar verir.
+
+Bir olay 5 kez işlenemezse RabbitMQ onu kuyruktan çıkarır ve o servisin ölü mektup kuyruğuna taşır. Ayar dosyasında bu sınır `delivery-limit: 4` olarak yazılı, çünkü RabbitMQ ilk teslimi saymıyor, yalnızca geri koyulan teslimleri sayıyor. Bu kural kuyruğa değil, bir policy'ye yazılı. Policy, RabbitMQ'da kuyrukları silmeden değiştirilebilen bir ayar. Bu kuyruğun adı `<servis>.events.dlq`. Olaylar oraya `codit.events.dlx` exchange'i üzerinden gider. Ölü mektup kuyruğundaki olay silinmez, neden işlenemediğine bakılana kadar orada bekler. Hatalı tek bir olay, arkasındaki olayların işlenmesini durdurmaz.
+
+Bir servisin işleyemediği olay yalnızca o servisin ölü mektup kuyruğuna gider. Aynı olayın diğer servislerdeki kopyaları etkilenmez.
+
+RabbitMQ olayı ölü mektup kuyruğuna taşırken bir garanti vermiyor. Taşıma anında ölü mektup kuyruğu çalışmıyorsa olay kaybolur. Yerel geliştirmede bunu kabul ediyorum, yayından önce yeniden bakacağım.
+
+İlk sürümde tekrar denemeler arasında bekleme yok, olay hemen tekrar verilir. Ölü mektup kuyruğundaki olayı yeniden işlemek için şimdilik RabbitMQ'nun yönetim ekranını kullanıyorum. Bunun için ayrı bir araç gerekirse Faz 6'da (izleme) yazacağım.
+
+### Kullanıcılar
+
+Şimdilik bütün servisler RabbitMQ'ya aynı kullanıcıyla bağlanıyor. Yayına çıkmadan önce her servise ayrı bir kullanıcı açacağım. O kullanıcı yalnızca `codit.events`'e yazabilecek ve yalnızca kendi kuyruğunu okuyabilecek.
 
 ## Sürümler
 
