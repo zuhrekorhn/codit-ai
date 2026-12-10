@@ -12,7 +12,7 @@ Bu belge `account` servisinin tablolarını anlatır: kullanıcı profilleri, ç
 - **Onaylar bir geçmiştir.** Her onay ya da geri alma yeni bir satırdır. Satırlar değiştirilmez ve silinmez. Geçerli durum, her türün en son satırıdır.
 - **Deneme hakkı tarayıcı (deneme oturumu) ve cihazla sınırlanır. IP yalnızca kötüye kullanımı yakalar.** IP ve cihaz bilgisi açık halde tutulmaz, yalnızca gizli bir anahtarla alınmış hash'leri saklanır.
 
-Örnek: Ayşe ilk mesajını üye olmadan atar (`t-1` deneme oturumu). İkinci mesajda kayıt olur ve uygulamaya girer. `account`, Ayşe'yi (`u-11`) ve "Ayşe'nin alanı"nı (`w-A`) açar, `t-1` oturumunu Ayşe'ye bağlar ve `user.registered` olayını yayınlar. `chat` bu olayla anonim sohbeti `w-A` alanına taşır.
+Örnek: Ayşe ilk mesajını üye olmadan atar (`t-1` deneme oturumu). İkinci mesajda kayıt olur ve uygulamaya girer. `account`, Ayşe'yi (`u-11`) ve "Ayşe'nin alanı"nı (`w-A`) açar, `t-1` oturumunu Ayşe'ye bağlar ve `user.registered` olayını yayınlar. Arayüz anonim sohbeti `chat`'in sahiplenme ucuyla hemen `w-A` alanına taşır. Olay da aynı işi yapar, ama yalnızca yedek yoldur.
 
 ## Genel çizim
 
@@ -261,7 +261,7 @@ Misafir token'ı (öneri): `account`'un kendi gizli anahtarıyla imzaladığı k
    - `user.registered` olayını `tbl_outbox` tablosuna yazar. İçinde kullanıcı kimliği, `workspace_id` ve bu kayıtta kullanıcıya bağlanan `trial_session_id` bulunur (bağlanan olmadıysa boş; yok sayılan oturum olaya yazılmaz).
    - Transaction başarılı olunca `uid` (kullanıcı kimliği) ve `wids` (çalışma alanları) değerlerini Keycloak'ta kullanıcının özelliklerine yazar. Keycloak bunları sonraki token'lara ekler; arayüz token'ı yeniler. Böylece diğer servisler her istekte `account`'a sormaz (bkz. `contracts/openapi/README.md`, Kimlik doğrulama). Keycloak'a yazma başarısız olursa bir sonraki `POST /me` çağrısında tekrar denenir.
 3. Kullanıcıya sözleşme ve aydınlatma metni gösterilir. Onayları `tbl_consents` tablosuna yazılır. Zorunlu onaylar verilmeden uygulama kullanılamaz (şimdilik yalnızca arayüzde zorlanır; bilinen sınır, bkz. `contracts/openapi/README.md`).
-4. `chat`, `user.registered` olayıyla anonim sohbeti yeni çalışma alanına bağlar (bkz. chat şeması).
+4. Arayüz anonim sohbeti `chat`'in sahiplenme ucuyla yeni çalışma alanına bağlar. `user.registered` olayı aynı işi yedek yol olarak yapar (bkz. chat şeması).
 
 Daha önce üye olmuş biri de misafir olarak yazmış olabilir. Örnek: Mehmet üyedir ama iş bilgisayarında oturumu kapalıdır. Giriş yapmadan bir soru sorar, sonra giriş yapar. Profili zaten olduğu için `POST /me` 200 döner. Bu yolda da tarayıcıdaki deneme oturumu henüz hiçbir hesaba bağlanmamışsa Mehmet'e bağlanır; bağlanmasa sohbeti anonim kalır ve silinirdi. Bağlama ek ücretsiz hak vermez, çünkü mesaj zaten harcanmıştır. Arayüz, elinde misafir token'ı varken her girişten sonra `POST /me` çağırır. Bu yolda `user.registered` yayınlanmaz; sohbeti yalnızca `chat`'in senkron sahiplenme ucu bağlar. Arayüz sahiplenmeyi hiç yapamazsa sohbet anonim kalır (bilinen sınır; gerekirse Faz 5'te ayrı bir olay düşünülür).
 
@@ -301,4 +301,4 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 - Ücretsiz mesaj düşüldükten sonra cevap bizim taraftaki bir hatayla üretilemezse hak geri verilecek mi? (Öneri: evet, `message.failed` ile; dinleyici eklenince karar verilir.)
 - Cihaz parmak izini arayüz nasıl üretecek? Faz 4'te arayüz yazılırken seçilecek.
 - Günlük toplam ücretsiz mesaj tavanı kaç olacak? (Yönetim; aylık API bütçesiyle birlikte. Değer sonradan admin panelden değiştirilebilir.)
-- Hesap silindikten sonra elde kalan token'la (en fazla token ömrü kadar) yazılan veri, `user.deleted` işleyicisi çoktan çalıştıysa temizlenmeden kalabilir. Nasıl kapatılacak? (Öneri: her servisin kalıcı silme işi `workspace_id`'ye göre token ömründen sonra bir kez daha çalışır. Hesap silme kodu yazılırken karar verilir.)
+- Hesap silindikten sonra elde kalan token'la (en fazla token ömrü kadar) yazılan veri, `user.deleted` işleyicisi çoktan çalıştıysa temizlenmeden kalabilir. Nasıl kapatılacak? (Öneri: her servisin kalıcı silme işi `workspace_id`'ye göre bir kez daha çalışır. Bekleme süresi yalnızca token ömrü olmamalı, arkada üretilen bir cevabın olayı da geç gelebilir. Süre "token ömrü + cevap süre sınırı + bekçi payı" olmalı, bugün token ömrü + 7 dakika. `usage` da bu ikinci geçişte geç gelen kayıtları isimsiz yapar. Hesap silme kodu yazılırken karar verilir.)

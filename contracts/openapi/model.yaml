@@ -13,6 +13,9 @@ info:
     son olay gerçek maliyeti, fiyatın kopyasını ve seçimin nasıl yapıldığını taşır.
     chat bunları değiştirmeden message.completed ya da message.failed olayına koyar.
 
+    media-jobs'un geçit ve birim fiyatı aldığı iç uç bu dosyada henüz yok. Görsel
+    üretimiyle birlikte Faz 8'de eklenecek.
+
     Mesaj içerikleri bu servisten geçer ama saklanmaz ve log'a yazılmaz.
 
     Mesaj içerikleri LiteLLM'de de saklanmaz; LiteLLM'in istek ve cevap kaydetme
@@ -382,7 +385,8 @@ paths:
 
         İlk kurulumda hiç kural yoktur. default kuralı yazılana kadar otomatik seçim
         ve ücretsiz deneme 503 döner; kurulumda ilk modelle birlikte default ve trial
-        kuralları yazılır (kurulum adımı, Faz 4).
+        kuralları yazılır. Faz 3'te bunu başlangıç verisi (seed) yapar: tek model,
+        fiyatı, default ve trial kuralları. Faz 4'ten sonra admin panelden yapılır.
 
         Değişiklik yalnızca yeni seçimleri etkiler. Kural geçmişi Faz 7'de tutulacak.
       security: [{ userBearer: [] }]
@@ -479,7 +483,7 @@ paths:
                 type: object
                 required: [estimated_cost, max_output_tokens, selection]
                 properties:
-                  estimated_cost: { type: integer, minimum: 0, description: "En kötü durumdaki maliyet, USD mikro-cent." }
+                  estimated_cost: { type: integer, format: int64, minimum: 0, description: "En kötü durumdaki maliyet, USD mikro-cent." }
                   max_output_tokens: { type: integer, minimum: 1, description: Cevabın en fazla uzunluğu; tahmin buna göre yapıldı. }
                   selection: { $ref: "#/components/schemas/Selection" }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
@@ -631,17 +635,17 @@ components:
         yalnızca token fiyatıyla birlikte olabilir; sağlayıcı vermiyorsa null.
       required: [input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, unit, unit_price]
       properties:
-        input_per_mtok: { type: [integer, "null"], minimum: 0 }
-        output_per_mtok: { type: [integer, "null"], minimum: 0 }
-        cache_read_per_mtok: { type: [integer, "null"], minimum: 0 }
-        cache_write_per_mtok: { type: [integer, "null"], minimum: 0 }
+        input_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        output_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        cache_read_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        cache_write_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         unit: { type: [string, "null"], enum: [image, video_second, null] }
-        unit_price: { type: [integer, "null"], minimum: 0 }
+        unit_price: { type: [integer, "null"], format: int64, minimum: 0 }
       oneOf:
         - description: Token fiyatı (metin modeli)
           properties:
-            input_per_mtok: { type: integer }
-            output_per_mtok: { type: integer }
+            input_per_mtok: { type: integer, format: int64 }
+            output_per_mtok: { type: integer, format: int64 }
             unit: { type: "null" }
             unit_price: { type: "null" }
         - description: Birim fiyatı (görsel, video)
@@ -651,7 +655,7 @@ components:
             cache_read_per_mtok: { type: "null" }
             cache_write_per_mtok: { type: "null" }
             unit: { type: string }
-            unit_price: { type: integer }
+            unit_price: { type: integer, format: int64 }
 
     Price:
       allOf:
@@ -757,11 +761,11 @@ components:
         output_tokens: { type: integer, minimum: 0 }
         cached_input_tokens: { type: integer, minimum: 0 }
         cache_write_tokens: { type: integer, minimum: 0 }
-        input_per_mtok: { type: integer, minimum: 0 }
-        output_per_mtok: { type: integer, minimum: 0 }
-        cache_read_per_mtok: { type: [integer, "null"], minimum: 0 }
-        cache_write_per_mtok: { type: [integer, "null"], minimum: 0 }
-        cost: { type: integer, minimum: 0 }
+        input_per_mtok: { type: integer, format: int64, minimum: 0 }
+        output_per_mtok: { type: integer, format: int64, minimum: 0 }
+        cache_read_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        cache_write_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        cost: { type: integer, format: int64, minimum: 0 }
         usage_estimated: { type: boolean, description: Token sayılarını sağlayıcı vermediyse ve model servisi saydıysa true. }
         latency_ms: { type: integer, minimum: 0, description: Model servisinin isteği aldığı andan done olayına kadar geçen süre; yedek denemesi dahil. }
         selection_mode: { type: string, enum: [auto, manual, trial] }
@@ -781,9 +785,9 @@ components:
         model_id: { type: string, format: uuid, description: Hata veren model; iki model de denendiyse son denenen. }
         input_tokens: { type: [integer, "null"], minimum: 0 }
         output_tokens: { type: [integer, "null"], minimum: 0 }
-        input_per_mtok: { type: [integer, "null"], minimum: 0 }
-        output_per_mtok: { type: [integer, "null"], minimum: 0 }
-        cost: { type: integer, minimum: 0, description: Sağlayıcının aldığı ücret; kullanıcıdan alınmaz. }
+        input_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        output_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        cost: { type: integer, format: int64, minimum: 0, description: Sağlayıcının aldığı ücret; kullanıcıdan alınmaz. }
         usage_estimated: { type: boolean }
         latency_ms: { type: integer, minimum: 0, description: Model servisinin isteği aldığı andan error olayına kadar geçen süre. }
         selection_mode: { type: string, enum: [auto, manual, trial] }

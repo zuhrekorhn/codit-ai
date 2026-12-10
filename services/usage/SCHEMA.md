@@ -225,6 +225,5 @@ Admin panelinde silinmiş hesapların harcaması ayrı bir satır olarak görün
 
 ## Açık sorular
 
-- Görsel ve video olaylarının içeriği `media-jobs` şeması yazılınca netleşecek (sahipsiz konu 2).
 - Admin "kredi geliri ile maliyet" karşılaştırması isterse kredi bilgisi nereden gelecek: `usage` `credit.settled` olayını da mı dinleyecek, yoksa admin paneli iki servisi ayrı ayrı mı çağıracak?
 - `tbl_processed_events` kayıtları ne kadar süre saklanacak?

@@ -11,4 +11,7 @@ işler, dosya kayıtları (dosyaların kendisi MinIO'da). Ayrıntılar: [SCHEMA.
 ## Yayınladığı olaylar
 media.completed, media.failed
 
+## Dinlediği olaylar
+user.deleted
+
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.

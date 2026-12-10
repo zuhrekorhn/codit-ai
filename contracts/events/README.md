@@ -53,6 +53,20 @@ Her olay iki kısımdan oluşur:
 - Yayınlayan servis olayı outbox deseniyle gönderir. Dinleyen servis `event_id`'yi `tbl_processed_events` tablosuna yazar; tekrar gelen olayı yok sayar.
 - İşlenemeyen olay ölü mektup kuyruğuna düşer (ADR 0003). Ayrıntısı aşağıda, "RabbitMQ düzeni" bölümünde.
 
+## Hata kodları
+
+`message.failed` ve `media.failed` olaylarındaki `error_code` alanının değerleri bu tablodadır. chat'in akış hata olayı (`error`) ve mesajın `error_code` alanı da aynı kodları kullanır. Yeni bir kod önce bu tabloya eklenir.
+
+| Kod | Ne oldu | Hangi olayda |
+| --- | --- | --- |
+| `provider_error` | Sağlayıcı hata verdi (yedek model dahil). | `message.failed`, `media.failed` |
+| `timeout` | Cevap ya da iş süre sınırını aştı. | `message.failed`, `media.failed` |
+| `model_unavailable` | `model` servisi cevap isteğini kabul etmedi (ör. 409, 503). `model_id` tahmindeki birinci tercihtir. | `message.failed` |
+| `connection_lost` | `chat` ile `model` arasındaki bağlantı koptu. Kullanıcının tarayıcısının kopması hata değildir. | `message.failed` |
+| `interrupted` | `chat` cevap akarken çöktü, bekçi görev mesajı kapattı. Token sayıları boş, maliyet 0. | `message.failed` |
+
+Bu kodlar HTTP hata kodlarından ayrıdır. Örneğin `model_not_available` (422), elle seçilen model aktif olmadığında istek daha başlamadan dönen HTTP kodudur ve hiçbir olay üretmez.
+
 ## Örnekler ve test
 
 Her olayın en az bir örneği `examples/<olay>.v<sürüm>/` klasöründe durur. Örneğin `message.completed` için üye, elle seçilmiş model ve ücretsiz deneme örnekleri var. Örnekler bir olayın gerçekte neye benzediğini göstermek için yazıldı. Testlerde de kullanılıyorlar.

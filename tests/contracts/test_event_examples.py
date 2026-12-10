@@ -133,7 +133,13 @@ MANUAL = "message.completed.v1/valid-member-manual-cancelled.json"
 TRIAL = "message.completed.v1/valid-trial.json"
 
 INVALID_CASES = {
-    "üye mesajında rezerv boş olamaz": changed(MEMBER, set_payload("reservation_id", None)),
+    # Üye mesajında rezerv Faz 5'e kadar boş olabilir (kredi yok); geçerli örnek:
+    # valid-member-before-credit.json. Faz 5'te "üye mesajında rezerv boş olamaz"
+    # durumu buraya geri eklenecek.
+    "üye mesajında çalışma alanı boş olamaz": changed(MEMBER, set_payload("workspace_id", None)),
+    "deneme mesajında rezerv olamaz": changed(
+        TRIAL, set_payload("reservation_id", "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c99")
+    ),
     "deneme mesajında çalışma alanı olamaz": changed(
         TRIAL, set_payload("workspace_id", "8a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c81")
     ),
