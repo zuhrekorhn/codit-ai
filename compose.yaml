@@ -15,7 +15,7 @@ name: codit-ai
 
 services:
   postgres:
-    image: postgres:18.7
+    image: postgres:19.0
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env dosyasında POSTGRES_PASSWORD yok}
       # Başlangıç betiği her servis için ayrı bir kullanıcı açarken bu parolaları kullanır.
