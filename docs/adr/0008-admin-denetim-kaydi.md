@@ -1,0 +1,72 @@
+# 0008 — Admin denetim kaydı: her servis kendi tablosunda
+
+Durum: Kabul edildi · Tarih: 2026-12-10
+
+## Bağlam
+Admin panelden yapılan işlemlerin değiştirilemez bir kaydı tutulacak (`docs/ARCHITECTURE.md`, "Güvenlik ve KVKK"). Örneğin bir model fiyatı değiştiğinde "kim, ne zaman, önceki değer neydi, yeni değer ne oldu" sorusunun cevabı bu kayıttan okunacak.
+
+Yetkili işlemler birkaç servise dağılıyor:
+
+- `model`: model kataloğu, fiyatlar ve yönlendirme kuralları (`contracts/openapi/model.yaml`).
+- `account`: ücretsiz deneme ayarları, ileride kullanıcı engelleme.
+- `billing`: plan ve paket tanımları, elle kredi verme.
+- `chat`: bir sohbetin içeriğinin görüntülenmesi. Bunun için ayrı bir yetki var ve bu yetki içerik denetçisi rolünde de bulunabilir (`docs/ARCHITECTURE.md`, ADR 0004).
+
+İki seçeneği karşılaştırdım:
+
+- **Her servis kendi kaydını kendi veritabanında tutar.** İşlemi yapan servis, kaydı da yazar.
+- **Kayıtlar tek bir yerde toplanır.** Servisler işlemi bir olayla bildirir, bir servis bütün kayıtları toplar.
+
+İkinci seçenekte kayıtlar tek listede durur. Ama çalışma kurallarına göre yeni servis açılmıyor (`docs/CONTRIBUTING.md`). Bu işin mevcut bir servise yüklenmesi gerekir ve iş hiçbir servisin asıl görevine uymuyor. Ayrıca değişiklik ile kayıt ayrı ayrı yazılır, arada kısa bir gecikme olur.
+
+## Karar
+Her servis, yetkili işlemlerin kaydını kendi veritabanındaki `tbl_audit_logs` tablosunda tutar.
+
+### Neler kaydedilir
+- Admin uçlarından (`/v1/admin/...`) yapılan her değişiklik.
+- Değişmeyen bir şeyin kaydı tutulmaz. Örneğin aynı istek tekrar gönderildiğinde ve önceki değer ile yeni değer aynı olduğunda yeni satır yazılmaz.
+- Okumalar kaydedilmez. Tek istisna sohbet içeriğinin görüntülenmesidir.
+- Admin verisini değiştiren zamanlanmış bir iş yazılırsa o da kaydeder, işlemi yapan olarak sistemi yazar.
+- Veritabanına elle ya da migration ile yapılan değişiklikler bu kaydın kapsamında değildir. Onların izi migration dosyalarında ve git geçmişinde durur.
+
+### Nasıl yazılır
+- Kayıt, değişiklikle aynı veritabanı transaction'ında yazılır. Kayıt yazılamazsa değişiklik de geri alınır.
+- Sohbet içeriği görüntülemede kayıt, içerik gönderilmeden önce yazılır. Kayıt yazılamazsa içerik gösterilmez.
+- Tabloya yalnızca yeni satır eklenir. Satırı değiştirme ve silme denemesini veritabanı bir tetikleyiciyle (trigger) reddeder. Tabloyu tümden boşaltma (`TRUNCATE`) satır tetikleyicisine takılmadığı için onu da ayrı bir tetikleyici reddeder. İki tetikleyiciyi de `libs/platform`'daki ortak migration yardımcısı açar, böylece hiçbir servis birini unutmaz.
+- Kaydı yazan ortak kod `libs/platform` içindedir. Neyin kaydedileceği ise her servisin kendi kararıdır.
+
+### Bir satırda ne var
+
+| Alan | Anlamı |
+| --- | --- |
+| `id` | Kaydın kimliği. Zamana göre sıralanabilen bir UUID (UUIDv7). |
+| `occurred_at` | İşlemin zamanı. Saat dilimli (`timestamptz`), değerini veritabanı verir. |
+| `actor_type` | İşlemi kimin yaptığı: `user` (bir kişi) ya da `system` (zamanlanmış iş). |
+| `actor_user_id` | İşlemi yapan kişinin bizdeki kimliği, token'daki `uid`. `system` işlemlerinde boş. |
+| `actor_roles` | İşlem anında kişinin token'daki rolleri, ör. `admin`, `moderator` (`contracts/openapi/README.md`). |
+| `action` | Ne yapıldığı, ör. `model.price_created`, `model.deactivated`, `conversation.content_viewed`. |
+| `target_type`, `target_id` | İşlemin neye yapıldığı, ör. `model` ve modelin kimliği. |
+| `before`, `after` | Değişen alanların önceki ve sonraki değerleri (JSON). Yeni kayıtta `before`, silmede `after` boştur. |
+| `trace_id` | İsteğin izleme kimliği. |
+
+`before` ve `after` alanlarına her servis yalnızca kendi seçtiği alanları yazar, satırın tamamını kopyalamaz. Serbest metin alanlarının (ör. elle verilen kredinin notu, engelleme nedeni) değeri yazılmaz, yalnızca değiştiği yazılır. Kayda mesaj içeriği, sohbet başlığı, e-posta, parola, token ya da anahtar hiçbir zaman yazılmaz.
+
+### Nasıl okunur
+Her servis kendi kayıtlarını `GET /v1/admin/audit-logs` ucundan verir. Uç kayıtları `(occurred_at, id)` sırasıyla, imleçli sayfalamayla döner. Admin panel servislerden gelen listeleri zamana göre birleştirerek gösterir. Veritabanları arasındaki küçük saat farkları bu birleştirmede kabul edilebilir. Bu uçlar admin panel yazılırken (Faz 4) sözleşmelere eklenecek.
+
+Keycloak'ın kendi içinde yapılan işlemler (ör. bir kullanıcıya admin rolü vermek) bu kararın dışındadır. Onları Keycloak'ın kendi olay kaydı tutar.
+
+## Sonuçlar
+- Artı: hiçbir değişiklik kayıtsız kalmaz, çünkü kayıt ile değişiklik birlikte yazılır.
+- Artı: "her servis yalnızca kendi veritabanına erişir" kuralı bozulmaz, yeni servis gerekmez.
+- Eksi: kayıtlar servislere dağılır. Bütün kayıtları tek listede görmek için admin panelin birkaç servise sorması gerekir.
+- Eksi: servisin veritabanı kullanıcısı tablonun sahibi olduğu için tetikleyicileri kapatabilir. Tetikleyiciler yanlışlıkla yapılan değişikliğe karşı korur, kasıtlı bir müdahaleye karşı korumaz. Yayından önce kayıt tablosuna yalnızca ekleme izni olan ayrı bir veritabanı kullanıcısıyla yazmayı yeniden değerlendireceğim.
+
+## Kişisel veri ve açık soru
+Kayıtlarda kişiler yalnızca kimlikleriyle geçiyor. Ama `account` bu kimlikleri bir kişiyle eşleştirebildiği için bu kimlikler de kişisel veri sayılıyor. Çalışma kurallarına göre kişisel veri tutan her tablonun `user.deleted` işleyicisi olmalı.
+
+Denetim kaydı bu kurala bilinçli ve geçici bir istisnadır. Kayıtlar kaç yıl saklanacak ve hesap silinince o kişinin kimliği kayıtta kalabilir mi, KVKK danışmanına soracağım (#19). Cevap gelene kadar kayıtlar silinmez ve `user.deleted` olayında kayıt tablosuna dokunulmaz. Cevaba göre bu bölümü güncelleyeceğim.
+
+## Ne zaman yeniden değerlendirilir
+- Admin panelde bütün servislerin kayıtlarını birleştirmek yavaşlar ya da zorlaşır.
+- Yasal bir zorunluluk, kayıtların merkezi ve ayrı korunan bir yerde tutulmasını ister.

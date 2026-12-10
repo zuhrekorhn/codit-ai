@@ -109,7 +109,7 @@ Ortamlar: geliştirme (yerel `docker compose up`), staging, canlı.
 - Kimlik: Keycloak token'ı (JWT) her istekte gelir, servisler imzayı kendileri doğrular. `account` ilk girişte kullanıcının bizdeki kimliğini (`uid`) ve çalışma alanlarını (`wids`) Keycloak'a yazar, bunlar token'la taşınır; servisler kimlik için `account`'a sormaz. Çalışma alanı adreste yer alır ve token'daki listeyle karşılaştırılır. Bilinen sınır: liste token yenilenene kadar eski kalabilir; kurumsal sürümden önce yeniden değerlendirilecek. Ayrıntı: `contracts/openapi/README.md`.
 - Sağlayıcı key'leri yalnızca LiteLLM'de.
 - Mesaj içerikleri şifreli, ayrı tabloda. Admin panelde "analiz görüntüle" ve "sohbet içeriği görüntüle" ayrı yetkiler; içerik görüntüleme loglanır.
-- Admin işlemleri değiştirilemez bir denetim loguna yazılır.
+- Admin işlemleri değiştirilemez bir denetim kaydına yazılır. Her servis kendi işlemlerinin kaydını kendi veritabanında, değişiklikle aynı transaction'da tutar (ADR 0008).
 - Ücretsiz deneme için Turnstile + IP/cihaz limiti.
 - Hız sınırı iki katmandır: gateway IP adresine göre sınırlar (bot ve aşırı istek dalgası), servis kullanıcıya göre sınırlar (`libs/platform` + Redis, token doğrulandıktan sonra). Gateway JWT doğrulamaz; ayrıntı ve gerekçe ADR 0004 güncellemesinde.
 - Hukuki kontrol listesi (avukat/KVKK danışmanı ile doğrulanacak): aydınlatma metni, ürün geliştirme için açık rıza, yurt dışına aktarım, saklama ve imha, silme/indirme talepleri, sağlayıcı veri ayarları, kullanıcı ve mesafeli satış sözleşmeleri.

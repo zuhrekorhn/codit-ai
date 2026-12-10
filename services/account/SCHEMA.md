@@ -205,7 +205,7 @@ Günlük ücretsiz mesaj tavanı ve IP eşiği işletme kararıdır ve zamanla d
 
 - Şimdi (Faz 2–4): değerler yapılandırmadan (`.env`) gelen varsayılanlardır. Admin panel yoktur.
 - Admin panel yazılınca: bu tablo eklenir, admin panel değerleri `account`'un bir admin ucuyla değiştirir (`roles` içinde `admin` gerekir). Tabloda değer yoksa `.env`'deki varsayılan kullanılır.
-- Her değişiklik "kim, ne zaman, eski değer, yeni değer" bilgisiyle denetim loguna yazılır (#18).
+- Her değişiklik "kim, ne zaman, eski değer, yeni değer" bilgisiyle `tbl_audit_logs` tablosuna yazılır (ADR 0008).
 
 | Ayar | Açıklama | Varsayılan (öneri) |
 | --- | --- | --- |

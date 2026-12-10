@@ -37,7 +37,8 @@ info:
     Admin uçları:
     - Kullanıcı token'ı ister ve roles içinde admin arar; yoksa 403.
     - Kimin yaptığı (created_by, updated_by) token'daki uid'den yazılır.
-    - Değişikliklerin denetim kaydı #18'deki karara göre eklenecek.
+    - Her değişiklik, değişiklikle aynı transaction'da tbl_audit_logs tablosuna yazılır (ADR 0008).
+      Kayıtları okuyan uç admin panel yazılırken (Faz 4) eklenecek.
     - Listeler küçük olduğu için sayfalama yoktur.
 servers:
   - url: /
