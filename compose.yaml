@@ -3,6 +3,7 @@
 #
 # Profiller:
 #   (profilsiz)  her zaman açılır: PostgreSQL, Redis, RabbitMQ
+#   llm          LiteLLM (model geçidi)
 #   auth         Keycloak
 #   obs          Grafana, Prometheus, Loki, Tempo
 #
@@ -97,6 +98,31 @@ services:
       # Kuyruklar, bağlantılar ve ölü mektup kuyrukları bu dosyada tanımlı.
       - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
     restart: "no"
+
+  # Model geçidi. Ayarları infra/litellm/config.yaml'da, kararların gerekçesi ADR 0010'da.
+  # Veritabanı kullanmaz, ayarlarını yalnızca dosyadan okur.
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.113.1
+    profiles: [llm]
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?.env dosyasında LITELLM_MASTER_KEY yok}
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ./infra/litellm/config.yaml:/app/config.yaml:ro
+    healthcheck:
+      # İmajda curl yok, Python ile soruyorum. Bu uç anahtar istemez.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
 
 volumes:
   postgres-data:
