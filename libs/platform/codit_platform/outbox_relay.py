@@ -11,6 +11,7 @@ Olayların sırası garanti değildir (contracts/events/README.md).
 """
 
 import asyncio
+import contextlib
 import json
 import logging
 from datetime import UTC, datetime
@@ -34,6 +35,14 @@ EXCHANGE = "codit.events"
 BATCH_SIZE = 100
 # RabbitMQ'nun onayı en fazla bu kadar beklenir. Süre dolarsa olay kutuda kalır.
 CONFIRM_TIMEOUT_SECONDS = 10.0
+# Bir tur bu süreyi aşarsa relay takılmış sayılır ve süreç kendini kapatır.
+TURN_TIMEOUT_SECONDS = 30.0
+# Kutu boşken ya da bir olay gidemediğinde sonraki tura kadar beklenir.
+IDLE_SECONDS = 0.5
+
+
+class RelayStuckError(RuntimeError):
+    """Bir tur süre sınırını aştı. Süreç kapanır, Docker onu yeniden başlatır."""
 
 
 def _envelope(row: Row[Any], producer: Producer) -> dict[str, Any]:
@@ -138,3 +147,45 @@ async def relay_once(
                 update(table).where(table.c.id.in_(sent)).values(published_at=datetime.now(UTC))
             )
     return len(sent)
+
+
+async def run_relay(
+    engine: AsyncEngine,
+    table: Table,
+    *,
+    producer: Producer,
+    url: str,
+    stop: asyncio.Event,
+    exchange: str = EXCHANGE,
+    turn_timeout: float = TURN_TIMEOUT_SECONDS,
+) -> None:
+    """stop işaretlenene kadar turları sürdürür. Servisin worker süreci bunu çalıştırır.
+
+    Veritabanı ya da RabbitMQ geçici olarak erişilemezse hata log'a yazılır ve bir sonraki
+    turda yeniden denenir. RabbitMQ bağlantısı koparsa aio-pika kendisi yeniden bağlanır.
+    Bir tur turn_timeout'u aşarsa RelayStuckError fırlatılır ve süreç kapanır.
+    """
+    connection = await aio_pika.connect_robust(url, timeout=CONFIRM_TIMEOUT_SECONDS)
+    async with connection:
+        # on_return_raises: hiçbir kuyruğa gitmeyen olay hata olur, sessizce kaybolmaz.
+        channel = await connection.channel(on_return_raises=True)
+        target = await channel.get_exchange(exchange, ensure=True)
+        logger.info("outbox.relay_started", extra={"producer": producer})
+
+        while not stop.is_set():
+            try:
+                sent = await asyncio.wait_for(
+                    relay_once(engine, table, target, producer=producer), turn_timeout
+                )
+            except TimeoutError as error:
+                logger.critical("outbox.relay_stuck", extra={"timeout_seconds": turn_timeout})
+                raise RelayStuckError(f"Tur {turn_timeout} saniyeyi aştı") from error
+            except Exception as error:
+                logger.error("outbox.relay_failed", extra={"error": type(error).__name__})
+                sent = 0
+
+            # Tur doluysa kutuda bekleyen başka olay olabilir, beklemeden devam edilir.
+            if sent < BATCH_SIZE:
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(stop.wait(), IDLE_SECONDS)
+        logger.info("outbox.relay_stopped", extra={"producer": producer})

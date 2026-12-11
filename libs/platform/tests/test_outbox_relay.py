@@ -17,7 +17,7 @@ import pytest
 from aio_pika.abc import AbstractExchange, AbstractIncomingMessage, AbstractQueue
 from codit_platform.db import NAMING_CONVENTION, create_engine
 from codit_platform.outbox import outbox_table, write_event
-from codit_platform.outbox_relay import relay_once
+from codit_platform.outbox_relay import RelayStuckError, relay_once, run_relay
 from jsonschema import Draft202012Validator
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
@@ -225,3 +225,52 @@ async def test_iki_relay_ayni_anda_calisinca_her_olay_bir_kez_gider(
     messages = await _received(queue)
     assert first + second == 20
     assert len({m.message_id for m in messages}) == len(messages) == 20
+
+
+async def test_run_relay_olaylari_gonderir_ve_istenince_durur(
+    engine: AsyncEngine, broker: tuple[AbstractExchange, AbstractQueue], rabbitmq_url: str
+) -> None:
+    exchange, queue = broker
+    event_id = await _write(engine)
+    stop = asyncio.Event()
+
+    task = asyncio.create_task(
+        run_relay(
+            engine, outbox, producer="chat", url=rabbitmq_url, exchange=exchange.name, stop=stop
+        )
+    )
+    message = await _first_message(queue)
+    stop.set()
+    await asyncio.wait_for(task, timeout=10)
+
+    assert message.message_id == event_id
+
+
+async def test_takilan_tur_sureci_durdurur(
+    engine: AsyncEngine,
+    broker: tuple[AbstractExchange, AbstractQueue],
+    rabbitmq_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Takılan relay kendini kapatır, Docker onu yeniden başlatır (restart: unless-stopped).
+    exchange, _ = broker
+
+    async def stuck(*args: Any, **kwargs: Any) -> int:
+        await asyncio.sleep(60)
+        return 0
+
+    monkeypatch.setattr("codit_platform.outbox_relay.relay_once", stuck)
+
+    relay = run_relay(
+        engine,
+        outbox,
+        producer="chat",
+        url=rabbitmq_url,
+        exchange=exchange.name,
+        stop=asyncio.Event(),
+        turn_timeout=0.2,
+    )
+
+    # Dış sınır: relay kendini kapatmazsa test asılı kalmasın, TimeoutError ile düşsün.
+    with pytest.raises(RelayStuckError):
+        await asyncio.wait_for(relay, timeout=5)

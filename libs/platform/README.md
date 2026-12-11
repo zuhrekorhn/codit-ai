@@ -12,7 +12,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.db`: veritabanı bağlantısı. `create_engine` servisin veritabanına bağlanan async bağlantı havuzunu kurar. `NAMING_CONVENTION` kısıtların (primary key, unique, foreign key) ad kuralıdır. Ayrıntısı aşağıda.
 - `codit_platform.migrations`: her servisin `migrations/env.py` dosyasının çağırdığı `run_migrations` fonksiyonu.
 - `codit_platform.outbox`: outbox yazıcı. `outbox_table` her servisin `tbl_outbox` tablosunu tanımlar, `write_event` olayı iş verisiyle aynı transaction'a yazar. Ayrıntısı aşağıda.
-- `codit_platform.outbox_relay`: giden kutusundaki olayları RabbitMQ'ya taşıyan relay. Ayrıntısı aşağıda.
+- `codit_platform.outbox_relay`: giden kutusundaki olayları RabbitMQ'ya taşıyan relay. Servisin worker süreci `run_relay`'i çalıştırır. Ayrıntısı aşağıda.
 - `codit_platform.telemetry`: izleme (OpenTelemetry). `configure_telemetry` her isteğe bir iz açar, `current_trace_id` o anki isteğin izinin kimliğini verir. Ayrıntısı aşağıda.
 
 ## İzleme
@@ -101,7 +101,14 @@ Teslim **en az bir kez**dir. Relay gönderdikten sonra ama commit'ten önce çö
 - Her gönderim bir "publish" adımı (span) açar. Adımın atası olayı yazan isteğin izidir. Mesajın `traceparent` başlığı bu adımı gösterir, dinleyen servis izi oradan sürdürür.
 - `relay_once`'a verilen exchange'in kanalı `on_return_raises=True` ile açılmış olmalı. Yoksa RabbitMQ'nun geri çevirdiği olay hata sayılmaz ve gönderilmiş gibi işaretlenir.
 
-Turları sürekli tekrarlayan döngüyü ve servisin worker sürecini #42'nin sonraki parçalarında ekleyeceğim.
+`run_relay` turları `stop` işaretlenene kadar tekrarlar. Servisin worker süreci onu çalıştırır.
+
+- Kutu boşsa ya da bir olay gidemediyse sonraki tura kadar yarım saniye bekler. Tur 100 satırla doluysa beklemeden devam eder.
+- Kanalı `on_return_raises=True` ile kendisi açar. Exchange yoksa açılışta hata verir.
+- Veritabanı ya da RabbitMQ geçici olarak erişilemezse hatayı log'a yazar ve sonraki turda yeniden dener. RabbitMQ bağlantısı koparsa aio-pika kendisi yeniden bağlanır.
+- Bir tur 30 saniyeyi aşarsa relay takılmış sayılır, `RelayStuckError` fırlatılır ve süreç kapanır. Docker Compose sağlıksız bir konteyneri yeniden başlatmaz, ama kapanan bir süreci `restart: unless-stopped` ile yeniden başlatır.
+
+RabbitMQ kapalıyken relay çalışmaya devam eder ama hiçbir şey gönderemez, yalnızca hata yazar. Bu durumu ancak "kutuda bekleyen olay sayısı" gibi bir ölçüm gösterebilir. Bu ölçüm Faz 6'da (izleme) eklenecek.
 
 ## Veritabanı testleri
 
