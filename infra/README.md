@@ -9,12 +9,12 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | Profil | Parçalar | Ne zaman gerekir |
 |---|---|---|
 | (profilsiz) | PostgreSQL, Redis, RabbitMQ | Her zaman. Profili olmayan parça her `up` komutunda açılır. |
-| `apps` | Traefik, chat | Servisleri gateway üzerinden denerken |
+| `apps` | Traefik, chat, chat-worker | Servisleri gateway üzerinden denerken |
 | `llm` | LiteLLM | Model isteği gereken işlerde (Faz 3'ten itibaren). İmajı yaklaşık 4 GB. |
 | `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
 | `obs` | otel-lgtm (Grafana, Loki, Tempo, Prometheus) | Log, ölçüm ve iz bakarken |
 
-Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, Traefik ve chat var.
+Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, Traefik, chat ve chat-worker var.
 
 ## İlk kurulum
 
@@ -104,6 +104,8 @@ docker compose --profile apps up -d --build
 
 Bu komut Traefik'i ve chat'i açar. `--build` chat'in imajını koddaki son haliyle yeniden derler. Gateway'in adresi `127.0.0.1:8000`. chat'in portu bilgisayara açık değil, ona yalnızca Traefik'ten ulaşılır.
 
+Aynı komut chat'in worker sürecini (`chat-worker`) de açar. Worker giden kutusundaki olayları RabbitMQ'ya taşır, HTTP portu yoktur. Worker migration çalıştırmaz. chat'in veritabanı boşsa önce `uv run alembic -c services/chat/pyproject.toml upgrade head` çalıştırılır.
+
 Traefik'in yönetim ekranı http://127.0.0.1:8081/dashboard/ adresinde. Hangi yönlendiricinin hangi servise gittiğini ve servislerin çalışıp çalışmadığını orada görebilirsin.
 
 ### Yönlendirme tablosu
@@ -174,7 +176,7 @@ Traefik her dış isteğe bir iz açar ve servise giden isteğe `traceparent` ba
 docker compose --profile apps --profile obs up -d --build
 ```
 
-İzleme kapalıyken Traefik ve chat izleri gönderemez ve log'larına bununla ilgili bir uyarı yazar. İkisi de çalışmaya devam eder.
+İzleme kapalıyken Traefik, chat ve chat-worker izleri gönderemez ve log'larına bununla ilgili bir uyarı yazar. Üçü de çalışmaya devam eder.
 
 Staging'de yapacaklarım. Geliştirmede bunları denedim ve sorun olmadığını gördüm, staging'de ise değişmeleri gerekiyor:
 
@@ -318,7 +320,7 @@ Repo kökünde çalıştırılır.
 
 ```
 docker compose up -d                          # profilsiz parçaları arka planda açar
-docker compose --profile apps up -d --build   # Traefik'i ve chat'i de açar
+docker compose --profile apps up -d --build   # Traefik'i, chat'i ve chat-worker'ı da açar
 docker compose --profile llm up -d            # LiteLLM'i de açar
 docker compose --profile auth up -d           # Keycloak'ı da açar
 docker compose --profile obs up -d            # izlemeyi (Grafana) de açar

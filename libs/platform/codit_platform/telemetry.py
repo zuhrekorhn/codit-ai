@@ -79,8 +79,12 @@ def otlp_log_handler(provider: LoggerProvider) -> logging.Handler:
     return handler
 
 
-def configure_telemetry(app: FastAPI, service: str, settings: PlatformSettings) -> TracerProvider:
+def configure_telemetry(
+    app: FastAPI | None, service: str, settings: PlatformSettings
+) -> TracerProvider:
     """İzlemeyi kurar, FastAPI uygulamasını ona bağlar ve log'ları OTLP'ye de yönlendirir.
+
+    Worker gibi HTTP'si olmayan bir süreç app yerine None verir.
 
     İzler ve log'lar toplu halde, arka planda gönderilir, isteği bekletmez. Servis
     kapanırken bekleyenler gönderilir (sağlayıcılar bunu kendiliğinden yapar).
@@ -98,12 +102,13 @@ def configure_telemetry(app: FastAPI, service: str, settings: PlatformSettings) 
 
     # exclude_spans: akan cevabın her parçası (send) ve isteğin her okuması (receive)
     # için ayrı bir adım açılmaz. Uzun bir cevapta bunlar binlerce olurdu.
-    FastAPIInstrumentor.instrument_app(
-        app,
-        tracer_provider=provider,
-        excluded_urls=_EXCLUDED_URLS,
-        exclude_spans=["receive", "send"],
-    )
+    if app is not None:
+        FastAPIInstrumentor.instrument_app(
+            app,
+            tracer_provider=provider,
+            excluded_urls=_EXCLUDED_URLS,
+            exclude_spans=["receive", "send"],
+        )
 
     logs = log_exporter(settings)
     if logs is not None:

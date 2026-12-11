@@ -28,6 +28,7 @@ configure_telemetry(app, service="chat", settings=settings)
 - İstek `traceparent` başlığıyla gelirse servis o izi sürdürür. Başlık yoksa yeni bir iz başlatır.
 - İstek içinde yazılan her log satırına `trace_id` ve `span_id` alanları eklenir. İstek dışında yazılan satırlarda bu alanlar yoktur.
 - `/health` izlenmez, çünkü Docker ve Traefik bu uca sık sık bakar.
+- HTTP'si olmayan bir süreç (worker) `app` yerine `None` verir. İzleme ve log gönderimi aynı şekilde kurulur, yalnızca FastAPI bağlanmaz.
 - Akan cevabın her parçası için ayrı bir adım açılmaz. Uzun bir cevapta bu adımlar binlerce olurdu.
 - İzler `OTEL_EXPORTER_OTLP_ENDPOINT` adresine gönderilir (Docker içinde `http://otel-lgtm:4318`). Adres boşsa izler hiçbir yere gönderilmez, ama `trace_id` yine üretilir ve log'a yazılır. Testler ve izleme kapalıyken yerelde çalışan servis bu yüzden hata satırı basmaz.
 - İzler arka planda, toplu halde gönderilir ve isteği bekletmez. Servis kapanırken bekleyen izler gönderilir.
