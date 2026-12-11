@@ -127,6 +127,9 @@ services:
     profiles: [apps]
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # İzler otel-lgtm'e gider (obs profili). obs kapalıysa chat izleri gönderemez ve
+      # log'a bununla ilgili uyarı yazar, ama çalışmaya devam eder.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
     restart: unless-stopped
 
   # Kimlik: giriş, kayıt, roller ve token. Kullanım: infra/README.md, "Keycloak" bölümü.

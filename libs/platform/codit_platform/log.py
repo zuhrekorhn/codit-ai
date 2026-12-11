@@ -16,6 +16,8 @@ import sys
 from datetime import UTC, datetime
 from typing import Any
 
+from opentelemetry import trace
+
 from codit_platform.config import LogLevel
 
 HIDDEN = "[gizlendi]"
@@ -66,6 +68,12 @@ class JsonFormatter(logging.Formatter):
         for key, value in vars(record).items():
             if key not in _RECORD_FIELDS:
                 entry[key] = HIDDEN if key.lower() in SENSITIVE_KEYS else value
+        # İstek içinde yazılan satır, isteğin izinin kimliğini taşır. Grafana'da bir
+        # izden o isteğin log satırlarına bu alanla geçilir.
+        span = trace.get_current_span().get_span_context()
+        if span.is_valid:
+            entry["trace_id"] = format(span.trace_id, "032x")
+            entry["span_id"] = format(span.span_id, "016x")
         if record.exc_info:
             entry["exception"] = self.formatException(record.exc_info)
         # default=str: UUID ve tarih gibi JSON'un tanımadığı değerler yazıya çevrilir.

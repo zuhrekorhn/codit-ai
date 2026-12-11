@@ -95,6 +95,13 @@ def test_configure_logging_uvicorn_erisim_logunu_kapatir() -> None:
     assert logging.getLogger("uvicorn.access").disabled
 
 
+def test_istek_disindaki_satirda_iz_alani_yoktur() -> None:
+    entry = _format()
+
+    assert "trace_id" not in entry
+    assert "span_id" not in entry
+
+
 def test_uvicorn_un_renk_alani_yazilmaz() -> None:
     entry = _format(color_message="\x1b[36mrenkli\x1b[0m")
 

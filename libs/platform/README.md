@@ -11,6 +11,26 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.log`: JSON log. Servis açılışta `configure_logging` fonksiyonunu bir kez çağırır, bundan sonra her log satırı tek bir JSON nesnesi olur. uvicorn'un satırları da aynı biçime girer.
 - `codit_platform.db`: veritabanı bağlantısı. `create_engine` servisin veritabanına bağlanan async bağlantı havuzunu kurar. `NAMING_CONVENTION` kısıtların (primary key, unique, foreign key) ad kuralıdır. Ayrıntısı aşağıda.
 - `codit_platform.migrations`: her servisin `migrations/env.py` dosyasının çağırdığı `run_migrations` fonksiyonu.
+- `codit_platform.telemetry`: izleme (OpenTelemetry). `configure_telemetry` her isteğe bir iz açar, `current_trace_id` o anki isteğin izinin kimliğini verir. Ayrıntısı aşağıda.
+
+## İzleme
+
+İz (trace), bir isteğin servisler arasındaki yolculuğudur. Kargo takip numarasına benzer. İsteğe ilk girişte bir numara verilir, numara W3C `traceparent` başlığıyla duraktan durağa taşınır ve her durak kendi adımını (span) bu numarayla kaydeder. Grafana'da numarayı aratınca isteğin bütün yolu görünür.
+
+Servis açılırken uygulama kurulduktan sonra bir kez şunu çağırır:
+
+```python
+configure_telemetry(app, service="chat", settings=settings)
+```
+
+- İstek `traceparent` başlığıyla gelirse servis o izi sürdürür. Başlık yoksa yeni bir iz başlatır.
+- İstek içinde yazılan her log satırına `trace_id` ve `span_id` alanları eklenir. İstek dışında yazılan satırlarda bu alanlar yoktur.
+- `/health` izlenmez, çünkü Docker ve Traefik bu uca sık sık bakar.
+- Akan cevabın her parçası için ayrı bir adım açılmaz. Uzun bir cevapta bu adımlar binlerce olurdu.
+- İzler `OTEL_EXPORTER_OTLP_ENDPOINT` adresine gönderilir (Docker içinde `http://otel-lgtm:4318`). Adres boşsa izler hiçbir yere gönderilmez, ama `trace_id` yine üretilir ve log'a yazılır. Testler ve izleme kapalıyken yerelde çalışan servis bu yüzden hata satırı basmaz.
+- İzler arka planda, toplu halde gönderilir ve isteği bekletmez. Servis kapanırken bekleyen izler gönderilir.
+
+Hata cevabının (Problem Details) ve olay zarfının `trace_id` alanı `current_trace_id()` ile doldurulacak.
 
 ## Veritabanı
 
@@ -50,7 +70,7 @@ uvicorn'un erişim satırı istemcinin IP adresini taşıdığı için kapalı. 
 
 ## İzleme verisi kuralı
 
-Log kuralı izlere (trace) ve ölçümlere (metric) de geçerlidir. Bir ize ya da ölçüme eklenen alanlarda mesaj içeriği, sohbet başlığı, e-posta, IP adresi, parola, token ya da anahtar olmaz. Yalnızca kimlikler, sayılar ve durumlar olur. Ölçümün etiketlerine kullanıcı ya da çalışma alanı kimliği de konmaz, çünkü her farklı değer ayrı bir sayaç açar ve ölçüm deposunu şişirir. Bu kuralı OpenTelemetry kodu (#40) uygulayacak.
+Log kuralı izlere (trace) ve ölçümlere (metric) de geçerlidir. Bir ize ya da ölçüme eklenen alanlarda mesaj içeriği, sohbet başlığı, e-posta, IP adresi, parola, token ya da anahtar olmaz. Yalnızca kimlikler, sayılar ve durumlar olur. Ölçümün etiketlerine kullanıcı ya da çalışma alanı kimliği de konmaz, çünkü her farklı değer ayrı bir sayaç açar ve ölçüm deposunu şişirir. FastAPI'nin otomatik açtığı adımlara baktım. İstemci adresi olarak Traefik konteynerinin iç adresi yazılıyor, kullanıcının IP'si yazılmıyor. Tarayıcı bilgisi (`http.user_agent`) ise yazılıyor. Bunu Traefik'in izleriyle birlikte ele alacağım.
 
 Bir servis bu paketi kendi `pyproject.toml` dosyasında şöyle alır:
 
