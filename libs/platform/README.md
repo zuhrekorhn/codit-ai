@@ -12,6 +12,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.db`: veritabanı bağlantısı. `create_engine` servisin veritabanına bağlanan async bağlantı havuzunu kurar. `NAMING_CONVENTION` kısıtların (primary key, unique, foreign key) ad kuralıdır. Ayrıntısı aşağıda.
 - `codit_platform.migrations`: her servisin `migrations/env.py` dosyasının çağırdığı `run_migrations` fonksiyonu.
 - `codit_platform.outbox`: outbox yazıcı. `outbox_table` her servisin `tbl_outbox` tablosunu tanımlar, `write_event` olayı iş verisiyle aynı transaction'a yazar. Ayrıntısı aşağıda.
+- `codit_platform.outbox_relay`: giden kutusundaki olayları RabbitMQ'ya taşıyan relay. Ayrıntısı aşağıda.
 - `codit_platform.telemetry`: izleme (OpenTelemetry). `configure_telemetry` her isteğe bir iz açar, `current_trace_id` o anki isteğin izinin kimliğini verir. Ayrıntısı aşağıda.
 
 ## İzleme
@@ -83,6 +84,24 @@ async with session.begin():
 - Payload JSON'a hazır olmalı. UUID ve tarih gibi değerler önce yazıya çevrilir, çevrilmemişse `write_event` hata verir. Olay adı zarftaki biçime uymuyorsa ya da sürüm 1'den küçükse de hata verir.
 - Olay, isteğin izini (`traceparent`) taşır. İz yoksa (örneğin arka plandaki bir iş yazıyorsa) olay için kısa bir `outbox.write` adımı açılır. Böylece bu iz de Grafana'da kökü olan bir iz olarak görünür.
 - Payload'ın şemaya uyduğunu çalışırken denetlemiyorum. Sözleşme bu kontrolü yayınlayan servisin testine veriyor (`contracts/events/README.md`, Sürümler). Kişisel veri taşıyan alan adları da çalışırken değil, şemalar yazılırken bir testle yakalanıyor. Bu kontrol canlıda tetiklenseydi kullanıcının işlemi de geri alınırdı.
+
+## Outbox relay
+
+Relay, giden kutusunu düzenli aralıklarla boşaltan postacıdır. `relay_once` tek bir tur yapar:
+
+1. Gönderilmemiş en fazla 100 satırı seçer ve kilitler (`FOR UPDATE SKIP LOCKED`). Başka bir relay'in kilitlediği satırları atlar, bu yüzden iki relay aynı olayı birlikte göndermez.
+2. Her satırdan olay zarfını kurar ve olayı `codit.events` exchange'ine gönderir. Routing key olayın adıdır. Mesaj kalıcıdır, `message_id` alanında `event_id`'yi taşır.
+3. RabbitMQ'nun onayını (publisher confirm) bekler. Onay "mesajı aldım ve diske yazdım" demektir. En fazla 10 saniye beklenir.
+4. Yalnızca onaylanan satırlara `published_at` yazar ve commit eder.
+
+Teslim **en az bir kez**dir. Relay gönderdikten sonra ama commit'ten önce çökerse olay ikinci kez gider. Dinleyen servis tekrar gelen olayı `event_id` ile tanır ve yok sayar.
+
+- Bir olayı dinleyen kuyruk yoksa RabbitMQ onu normalde sessizce siler. Relay olayı `mandatory` bayrağıyla gönderir. RabbitMQ böyle bir olayı geri çevirir, olay kutuda kalır ve log'a `outbox.publish_failed` yazılır. Düzen dosyasındaki bağlantı düzeltilince olay kendiliğinden gider.
+- Gidemeyen bir olay diğerlerini durdurmaz. Olaylar tek tek onaylanır.
+- Her gönderim bir "publish" adımı (span) açar. Adımın atası olayı yazan isteğin izidir. Mesajın `traceparent` başlığı bu adımı gösterir, dinleyen servis izi oradan sürdürür.
+- `relay_once`'a verilen exchange'in kanalı `on_return_raises=True` ile açılmış olmalı. Yoksa RabbitMQ'nun geri çevirdiği olay hata sayılmaz ve gönderilmiş gibi işaretlenir.
+
+Turları sürekli tekrarlayan döngüyü ve servisin worker sürecini #42'nin sonraki parçalarında ekleyeceğim.
 
 ## Veritabanı testleri
 

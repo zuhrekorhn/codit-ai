@@ -8,6 +8,7 @@ version = "0.0.0"
 description = "Codit AI servislerinin ortak altyapı kodu"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "aio-pika>=10.2.3",
     "alembic>=1.16",
     "fastapi>=0.120",
     "opentelemetry-api>=1.46.1",
