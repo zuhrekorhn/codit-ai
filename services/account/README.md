@@ -1,12 +1,12 @@
 # account servisi
 
-Durum: henüz kod yok (Faz 2–3).
+Durum: kod iskeleti kuruldu (#45). Şimdilik yalnızca `GET /health` ucu var. Tablolar ve uçlar Faz 3'te gelecek.
 
 ## Sorumluluk
 Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması.
 
 ## Sahip olduğu veri
-profiller, çalışma alanları, üyelikler, onaylar, deneme oturumları
+profiller, çalışma alanları, üyelikler, onaylar, deneme oturumları. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
 
 E-posta, parola ve roller Keycloak'ta durur. Bu servis e-postanın kopyasını tutmaz; gerektiğinde token'dan ya da Keycloak'tan okur.
 
@@ -14,3 +14,39 @@ E-posta, parola ve roller Keycloak'ta durur. Bu servis e-postanın kopyasını t
 user.registered, user.deleted (planlanan: consent.changed)
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.
+
+## Çalıştırma
+
+Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla açılır:
+
+```
+uv run uvicorn account_service.main:app --reload
+```
+
+Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler kökte `uv run pytest` ile çalışır.
+
+## Veritabanı ve migration
+
+account kendi `account` veritabanına `ACCOUNT_DATABASE_URL` adresiyle bağlanır. Örneği kökteki `.env.example` dosyasında. Ayar `account_service/config.py` içindeki `AccountSettings` sınıfında.
+
+Tablolar `account_service/adapters/tables.py` dosyasında tanımlanır, migration dosyaları `migrations/versions/` klasöründe durur. Henüz tablo ve migration yok. Komutlar ve kurallar chat'tekiyle aynı ([services/chat/README.md](../chat/README.md), "Veritabanı ve migration"), yalnızca yol değişir:
+
+```
+uv run alembic -c services/account/pyproject.toml upgrade head
+```
+
+`tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır.
+
+## Docker
+
+İmaj repo kökünden derlenir:
+
+```
+docker build -f services/account/Dockerfile -t codit-account .
+```
+
+İmaja yalnızca account'un ve `codit_platform`'un bağımlılıkları girer. Servis `app` kullanıcısıyla çalışır, Docker sağlığı `/health`'ten kontrol eder. CI her PR'da imajı derleyip `/health`'i dener. Compose'da `apps` profiliyle açılır. Traefik `/v1/me` ve `/v1/trial-sessions` isteklerini bu servise gönderir.
+
+## Import kuralları
+
+Bu klasördeki `ruff.toml` dosyası diğer servislerin paketlerini yasaklar. Katmanların kuralları `account_service/<katman>/ruff.toml` dosyalarındadır. Alt klasördeki `ruff.toml` üstteki yasak listesini devralmadığı için diğer servislerin yasağı her katman dosyasında tekrar yazılıdır.

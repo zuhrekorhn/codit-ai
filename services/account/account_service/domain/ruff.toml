@@ -1,0 +1,17 @@
+# domain iş kurallarıdır. Başka katmanı, HTTP'yi ve veritabanını bilmez.
+# Alt klasördeki ruff.toml, üstteki yasak listesini devralmaz, onun yerine geçer.
+# Bu yüzden diğer servislerin yasağı her katman dosyasında tekrar yazılır.
+extend = "../../ruff.toml"
+
+[lint.flake8-tidy-imports.banned-api]
+"chat_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"billing_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"model_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"usage_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"media_jobs_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"account_service.api".msg = "domain başka katmanı import etmez."
+"account_service.application".msg = "domain başka katmanı import etmez."
+"account_service.ports".msg = "domain başka katmanı import etmez."
+"account_service.adapters".msg = "domain başka katmanı import etmez."
+"account_service.main".msg = "domain başka katmanı import etmez."
+"fastapi".msg = "domain HTTP'yi bilmez."

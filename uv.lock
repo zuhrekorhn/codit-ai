@@ -4,9 +4,27 @@ requires-python = "==3.12.*"
 
 [manifest]
 members = [
+    "account-service",
     "chat-service",
     "codit-ai",
     "codit-platform",
+]
+
+[[package]]
+name = "account-service"
+version = "0.0.0"
+source = { editable = "services/account" }
+dependencies = [
+    { name = "codit-platform" },
+    { name = "fastapi" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "codit-platform", editable = "libs/platform" },
+    { name = "fastapi", specifier = ">=0.120" },
+    { name = "uvicorn", specifier = ">=0.38" },
 ]
 
 [[package]]

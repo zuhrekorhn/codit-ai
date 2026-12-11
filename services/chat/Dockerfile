@@ -18,6 +18,9 @@ ENV UV_PYTHON_DOWNLOADS=0 \
 
 WORKDIR /app
 
+# --frozen: uv.lock'a olduğu gibi uyulur, güncel olup olmadığına bakılmaz. İmaja yalnızca
+# bu servisin pyproject.toml'u girer, diğer servislerinkiler olmadan uv bu kontrolü yapamaz.
+# uv.lock'un güncel olduğunu CI'daki "Kontroller" işi bütün repoyla denetler (--locked).
 # Önce yalnızca dış bağımlılıklar kurulur. Kod değişip bağımlılıklar
 # değişmediğinde Docker bu katmanı önbellekten alır.
 RUN --mount=type=cache,target=/root/.cache/uv \
@@ -25,7 +28,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     --mount=type=bind,source=libs/platform/pyproject.toml,target=libs/platform/pyproject.toml \
     --mount=type=bind,source=services/chat/pyproject.toml,target=services/chat/pyproject.toml \
-    uv sync --locked --package chat-service --no-dev --no-install-workspace --no-editable
+    uv sync --frozen --package chat-service --no-dev --no-install-workspace --no-editable
 
 # Sonra servisin ve codit_platform'un kendisi. --package chat-service yalnızca
 # chat'in bağımlılıklarını kurar, başka servislerin paketleri imaja girmez.
@@ -33,7 +36,7 @@ COPY pyproject.toml uv.lock ./
 COPY libs/platform libs/platform
 COPY services/chat services/chat
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --package chat-service --no-dev --no-editable
+    uv sync --frozen --package chat-service --no-dev --no-editable
 
 
 FROM python:3.12.16-slim
