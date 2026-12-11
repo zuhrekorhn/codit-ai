@@ -1,0 +1,216 @@
+"""Servisler arası HTTP istemcisi: zaman aşımı, en fazla 2 tekrar, akan cevap, izleme.
+
+Testlerin çoğu ağı httpx2.MockTransport ile taklit eder: istemcinin gönderdiği her istek
+bir fonksiyona gelir ve fonksiyon cevabı ya da ağ hatasını seçer. Zaman aşımı testi ise
+gerçek bir TCP sunucusuna gider. Bu sunucu bağlantıyı kabul eder ama hiç cevap vermez.
+"""
+
+import asyncio
+from collections.abc import AsyncIterator, Callable
+
+import httpx2
+import pytest
+from codit_platform.http_client import ServiceClient, ServiceUnavailableError
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+pytestmark = pytest.mark.anyio
+
+Handler = Callable[[httpx2.Request], httpx2.Response]
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+class Billing:
+    """Sahte billing servisi. Sırayla verilecek cevapları alır, gelen istekleri saklar.
+
+    Cevap bir sayıysa o durum koduyla cevap döner, bir istisnaysa ağ hatası olur.
+    """
+
+    def __init__(self, *answers: int | Exception) -> None:
+        self.answers = list(answers)
+        self.requests: list[httpx2.Request] = []
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return httpx2.Response(answer, json={"status": answer})
+
+
+def _client(handler: Handler, **options: object) -> ServiceClient:
+    return ServiceClient(
+        "billing",
+        "http://billing:8000",
+        transport=httpx2.MockTransport(handler),
+        retry_base_delay=0,
+        **options,  # type: ignore[arg-type]
+    )
+
+
+async def test_basarili_cevap_oldugu_gibi_doner() -> None:
+    billing = Billing(201)
+    async with _client(billing) as client:
+        response = await client.post("/internal/reservations", json={"ref_id": "m-1"})
+
+    assert response.status_code == 201
+    assert billing.requests[0].url == "http://billing:8000/internal/reservations"
+    assert billing.requests[0].content == b'{"ref_id":"m-1"}'
+
+
+@pytest.mark.parametrize("status", [502, 503, 504])
+async def test_gecici_hata_en_fazla_iki_kez_tekrar_denenir(status: int) -> None:
+    billing = Billing(status, status, 200)
+    async with _client(billing) as client:
+        response = await client.get("/internal/reservations/r-1")
+
+    assert response.status_code == 200
+    assert len(billing.requests) == 3
+
+
+async def test_uc_denemede_de_gecici_hata_gelirse_servis_yok_sayilir() -> None:
+    billing = Billing(503, 503, 503, 200)
+    async with _client(billing) as client:
+        with pytest.raises(ServiceUnavailableError) as error:
+            await client.get("/internal/reservations/r-1")
+
+    assert len(billing.requests) == 3
+    assert error.value.service == "billing"
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        httpx2.ConnectError("bağlantı reddedildi"),
+        httpx2.ConnectTimeout("bağlanamadı"),
+        httpx2.ReadTimeout("cevap gelmedi"),
+        httpx2.RemoteProtocolError("bağlantı yarıda kapandı"),
+    ],
+)
+async def test_ag_hatasi_tekrar_denenir(failure: Exception) -> None:
+    billing = Billing(failure, 200)
+    async with _client(billing) as client:
+        response = await client.get("/internal/reservations/r-1")
+
+    assert response.status_code == 200
+    assert len(billing.requests) == 2
+
+
+async def test_ag_hatasi_surerse_servis_yok_sayilir() -> None:
+    failure = httpx2.ConnectError("bağlantı reddedildi")
+    billing = Billing(failure, failure, failure)
+    async with _client(billing) as client:
+        with pytest.raises(ServiceUnavailableError):
+            await client.get("/internal/reservations/r-1")
+
+    assert len(billing.requests) == 3
+
+
+@pytest.mark.parametrize("status", [400, 404, 409, 422, 429, 500])
+async def test_kesin_cevap_tekrar_denenmez(status: int) -> None:
+    # account'un 429 trial_exhausted cevabı kesin bir "hayır"dır (account.yaml). 500 bir
+    # kod hatasıdır, tekrar denemek aynı sonucu verir.
+    billing = Billing(status, 200)
+    async with _client(billing) as client:
+        response = await client.post("/internal/reservations", json={})
+
+    assert response.status_code == status
+    assert len(billing.requests) == 1
+
+
+async def test_tekrar_kapatilan_istek_bir_kez_gider() -> None:
+    # model'in /internal/completions ucu tekrar denenmez (model.yaml).
+    billing = Billing(503, 200)
+    async with _client(billing) as client:
+        with pytest.raises(ServiceUnavailableError):
+            await client.post("/internal/completions", json={}, retry=False)
+
+    assert len(billing.requests) == 1
+
+
+async def test_cevap_vermeyen_sunucuda_istek_sure_sinirinda_kesilir() -> None:
+    # Gerçek bir sunucu: bağlantıyı kabul eder, isteği okur ama hiç cevap vermez.
+    async def silent(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        await reader.read(1024)
+        await asyncio.sleep(10)
+        writer.close()
+
+    server = await asyncio.start_server(silent, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    loop = asyncio.get_running_loop()
+    try:
+        async with ServiceClient(
+            "billing", f"http://127.0.0.1:{port}", read_timeout=0.2, retry_base_delay=0
+        ) as client:
+            started = loop.time()
+            with pytest.raises(ServiceUnavailableError):
+                await client.get("/internal/reservations/r-1")
+            elapsed = loop.time() - started
+    finally:
+        server.close()
+
+    # Üç deneme, her biri 0,2 saniye. Süre sınırı olmasaydı istek 10 saniye beklerdi.
+    assert 0.6 <= elapsed < 2
+
+
+async def _collect(response: httpx2.Response) -> bytes:
+    return b"".join([chunk async for chunk in response.aiter_bytes()])
+
+
+async def test_akan_cevap_parca_parca_okunur() -> None:
+    async def body() -> AsyncIterator[bytes]:
+        yield b"event: delta\n\n"
+        yield b"event: done\n\n"
+
+    def model(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, content=body())
+
+    async with (
+        _client(model) as client,
+        client.stream("POST", "/internal/completions", json={}) as response,
+    ):
+        content = await _collect(response)
+
+    assert response.status_code == 200
+    assert content == b"event: delta\n\nevent: done\n\n"
+
+
+async def test_akan_cevap_tekrar_denenmez() -> None:
+    # Akış ikinci kez açılsaydı model ikinci bir cevap üretirdi.
+    model = Billing(503, 200)
+    async with _client(model) as client:
+        with pytest.raises(ServiceUnavailableError):
+            async with client.stream("POST", "/internal/completions", json={}):
+                pass
+
+    assert len(model.requests) == 1
+
+
+async def test_her_deneme_izi_surdurur_ve_kendi_adimini_acar() -> None:
+    provider = TracerProvider()
+    spans = InMemorySpanExporter()
+    provider.add_span_processor(SimpleSpanProcessor(spans))
+    tracer = provider.get_tracer("test")
+    billing = Billing(503, 200)
+
+    async with _client(billing, tracer=tracer) as client:
+        with tracer.start_as_current_span("chat send_message") as parent:
+            await client.get("/internal/reservations/r-1")
+
+    attempts = [s for s in spans.get_finished_spans() if s.kind == trace.SpanKind.CLIENT]
+    trace_id = f"{parent.get_span_context().trace_id:032x}"
+    assert [s.name for s in attempts] == ["billing GET", "billing GET"]
+    assert [s.attributes.get("http.request.resend_count") for s in attempts] == [None, 1]
+    assert [s.attributes["http.response.status_code"] for s in attempts] == [503, 200]
+    for request, span in zip(billing.requests, attempts, strict=True):
+        # traceparent: sürüm-iz kimliği-adım kimliği-bayraklar. Çağrılan servis bu
+        # denemenin adımının altına yerleşir.
+        _, sent_trace_id, sent_span_id, _ = request.headers["traceparent"].split("-")
+        assert sent_trace_id == trace_id
+        assert sent_span_id == f"{span.context.span_id:016x}"
