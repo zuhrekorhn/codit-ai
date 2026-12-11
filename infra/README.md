@@ -9,12 +9,12 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | Profil | Parçalar | Ne zaman gerekir |
 |---|---|---|
 | (profilsiz) | PostgreSQL, Redis, RabbitMQ | Her zaman. Profili olmayan parça her `up` komutunda açılır. |
-| `apps` | Traefik, account, chat, chat-worker, model | Servisleri gateway üzerinden denerken |
+| `apps` | Traefik, account, chat, chat-worker, model, usage | Servisleri gateway üzerinden denerken |
 | `llm` | LiteLLM | Model isteği gereken işlerde (Faz 3'ten itibaren). İmajı yaklaşık 4 GB. |
 | `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
 | `obs` | otel-lgtm (Grafana, Loki, Tempo, Prometheus) | Log, ölçüm ve iz bakarken |
 
-Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, Traefik, account, chat, chat-worker ve model var.
+Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, Traefik, account, chat, chat-worker, model ve usage var.
 
 ## İlk kurulum
 
@@ -102,7 +102,7 @@ Açmak için:
 docker compose --profile apps up -d --build
 ```
 
-Bu komut Traefik'i, account'u, chat'i ve model'i açar. `--build` servislerin imajlarını koddaki son haliyle yeniden derler. Gateway'in adresi `127.0.0.1:8000`. Servislerin portları bilgisayara açık değil, onlara yalnızca Traefik'ten ulaşılır.
+Bu komut Traefik'i, account'u, chat'i, model'i ve usage'ı açar. usage'ın Traefik'te yolu yok, çünkü henüz dışarıdan çağrılan bir ucu yok. `--build` servislerin imajlarını koddaki son haliyle yeniden derler. Gateway'in adresi `127.0.0.1:8000`. Servislerin portları bilgisayara açık değil, onlara yalnızca Traefik'ten ulaşılır.
 
 Aynı komut chat'in worker sürecini (`chat-worker`) de açar. Worker giden kutusundaki olayları RabbitMQ'ya taşır, HTTP portu yoktur. Worker migration çalıştırmaz. chat'in veritabanı boşsa önce `uv run alembic -c services/chat/pyproject.toml upgrade head` çalıştırılır.
 

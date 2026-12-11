@@ -115,7 +115,7 @@ jobs:
       # Bir servisin imajı kırılsa da diğerleri denensin.
       fail-fast: false
       matrix:
-        service: [account, chat, model]
+        service: [account, chat, model, usage]
     steps:
       - name: Kodu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

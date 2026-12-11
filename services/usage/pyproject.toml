@@ -1,0 +1,43 @@
+[project]
+name = "usage-service"
+version = "0.0.0"
+description = "Codit AI usage servisi: kullanım kayıtları, maliyet özetleri ve admin raporları"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "codit-platform",
+    "fastapi>=0.120",
+    "uvicorn>=0.38",
+]
+
+[tool.uv.sources]
+codit-platform = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "usage_service"
+module-root = ""
+
+# Migration'lar ayrı bir komutla çalışır, uygulama açılırken çalışmaz. Repo kökünden:
+#   uv run alembic -c services/usage/pyproject.toml upgrade head
+# Veritabanı adresi USAGE_DATABASE_URL ayarından okunur (migrations/env.py).
+[tool.alembic]
+script_location = "%(here)s/migrations"
+# Dosya adı tarihle başlar, böylece migration'lar klasörde sırayla görünür.
+file_template = "%%(year)d_%%(month).2d_%%(day).2d_%%(hour).2d%%(minute).2d-%%(rev)s_%%(slug)s"
+timezone = "UTC"
+
+# Alembic'in yazdığı yeni migration dosyası ruff'tan geçer.
+[[tool.alembic.post_write_hooks]]
+name = "ruff_check"
+type = "module"
+module = "ruff"
+options = "check --fix REVISION_SCRIPT_FILENAME"
+
+[[tool.alembic.post_write_hooks]]
+name = "ruff_format"
+type = "module"
+module = "ruff"
+options = "format REVISION_SCRIPT_FILENAME"
