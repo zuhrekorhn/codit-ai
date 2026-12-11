@@ -48,7 +48,7 @@ Her olay iki kısımdan oluşur:
 
 - Olay adı `<konu>.<geçmiş zaman fiili>` biçimindedir: `message.completed`, `user.deleted`.
 - Olay bir **haberdir**, emir değildir. "Bu oldu" der; dinleyenin ne yapacağını söylemez. Örneğin `user.deleted` neyin silineceğini söylemez, her servis kendi kuralını uygular.
-- Mesaj içeriği, sohbet başlığı ve istek metni hiçbir olaya yazılmaz. Hiçbir şema `content`, `email`, `ip`, `token` gibi kişisel veri taşıyan bir alan adı tanımlamaz. Liste log'un gizleme listesiyle aynıdır (`codit_platform.log.SENSITIVE_KEYS`), kuralı `tests/contracts/` altındaki bir test denetleyecek (#41).
+- Mesaj içeriği, sohbet başlığı ve istek metni hiçbir olaya yazılmaz. Hiçbir şema `content`, `email`, `ip`, `token` gibi kişisel veri taşıyan bir alan adı tanımlamaz. Liste log'un gizleme listesiyle aynıdır (`codit_platform.log.SENSITIVE_KEYS`), kuralı `tests/contracts/test_event_privacy.py` denetler.
 - Olayların sırası garanti değildir. Dinleyen servis, bir olayın kendisinden önce yazılmış başka bir olaydan önce gelebileceğini hesaba katar.
 - Para tam sayıdır: USD mikro-cent.
 - Yayınlayan servis olayı outbox deseniyle gönderir. Dinleyen servis `event_id`'yi `tbl_processed_events` tablosuna yazar; tekrar gelen olayı yok sayar.
