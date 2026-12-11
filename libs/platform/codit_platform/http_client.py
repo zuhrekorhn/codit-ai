@@ -16,15 +16,22 @@ Kurallar (CONTRIBUTING, Mimari kurallar; contracts/openapi/README.md):
   /internal/completions ucu). Akan cevap (stream) hiç tekrar denenmez.
 - Servis cevap veremezse ServiceUnavailableError fırlatılır. API katmanı bunu
   503 service_unavailable olarak döner.
+- Devre kesici: üst üste 5 çağrı başarısız olursa devre açılır ve 30 saniye boyunca o
+  servise istek gönderilmez, çağıran hemen ServiceUnavailableError alır. Süre dolunca tek
+  bir deneme isteği gider. Başarılıysa devre kapanır, değilse 30 saniye daha açık kalır.
+  Tekrarları olan bir çağrı tek bir sonuç sayılır. 4xx ve 500 başarısızlık sayılmaz,
+  çünkü servis ayakta ve cevap veriyor.
 - Her deneme kendi CLIENT adımını (span) açar ve traceparent başlığıyla izi sürdürür.
   Log'a ve ize istek ya da cevap gövdesi yazılmaz.
 """
 
 import asyncio
+import enum
 import logging
 import random
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+import time
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from types import TracebackType
 from typing import Any, Self
 
@@ -45,6 +52,9 @@ READ_TIMEOUT_SECONDS = 5.0
 STREAM_READ_TIMEOUT_SECONDS = 30.0
 # Tekrardan önceki bekleme: n. tekrarda 0 ile base * 2^(n-1) arasında rastgele bir süre.
 RETRY_BASE_DELAY_SECONDS = 0.2
+# Devre üst üste bu kadar başarısız çağrıdan sonra açılır ve bu kadar saniye açık kalır.
+FAILURE_THRESHOLD = 5
+RESET_TIMEOUT_SECONDS = 30.0
 
 # Servisin şu an cevap veremediğini söyleyen durum kodları.
 _TRANSIENT_STATUSES = frozenset({502, 503, 504})
@@ -60,6 +70,69 @@ class ServiceUnavailableError(Exception):
 
 class _TransientStatusError(Exception):
     """Denemenin geçici bir durum koduyla bittiğini bildirir. Dışarı çıkmaz."""
+
+
+class _State(enum.Enum):
+    CLOSED = "closed"  # istekler gider
+    OPEN = "open"  # istek gönderilmez, süre dolunca bir deneme yapılır
+    HALF_OPEN = "half_open"  # deneme isteği sürüyor, diğer istekler gönderilmez
+
+
+class _CircuitBreaker:
+    """Bir servisin devre kesicisi. Süreç içinde tutulur, her kopyanın kendi devresi olur."""
+
+    def __init__(
+        self, service: str, failure_threshold: int, reset_timeout: float, clock: Callable[[], float]
+    ) -> None:
+        self._service = service
+        self._failure_threshold = failure_threshold
+        self._reset_timeout = reset_timeout
+        self._clock = clock
+        self._state = _State.CLOSED
+        self._failures = 0
+        self._opened_at = 0.0
+
+    @contextmanager
+    def guard(self) -> Iterator[None]:
+        """Çağrıyı devreden geçirir. Devre açıksa çağrı hiç yapılmaz."""
+        if not self._allow():
+            raise ServiceUnavailableError(self._service)
+        try:
+            yield
+        except ServiceUnavailableError:
+            self._record_failure()
+            raise
+        except BaseException:
+            # Sonuç belli olmadı (ör. görev iptal edildi). Deneme isteğiyse sıradaki çağrı
+            # yeni deneme olur, yoksa devre sonsuza kadar yarı açık kalırdı.
+            if self._state is _State.HALF_OPEN:
+                self._state = _State.OPEN
+                self._opened_at = self._clock() - self._reset_timeout
+            raise
+        self._record_success()
+
+    def _allow(self) -> bool:
+        if self._state is _State.CLOSED:
+            return True
+        if self._state is _State.OPEN and self._clock() - self._opened_at >= self._reset_timeout:
+            self._state = _State.HALF_OPEN
+            return True
+        return False
+
+    def _record_success(self) -> None:
+        if self._state is not _State.CLOSED:
+            logger.warning("http_client.circuit_closed", extra={"service": self._service})
+        self._state = _State.CLOSED
+        self._failures = 0
+
+    def _record_failure(self) -> None:
+        self._failures += 1
+        if self._state is _State.HALF_OPEN or self._failures >= self._failure_threshold:
+            if self._state is _State.CLOSED:
+                logger.error("http_client.circuit_opened", extra={"service": self._service})
+            self._state = _State.OPEN
+            self._opened_at = self._clock()
+            self._failures = 0
 
 
 class ServiceClient:
@@ -80,10 +153,14 @@ class ServiceClient:
         read_timeout: float = READ_TIMEOUT_SECONDS,
         stream_read_timeout: float = STREAM_READ_TIMEOUT_SECONDS,
         retry_base_delay: float = RETRY_BASE_DELAY_SECONDS,
+        failure_threshold: int = FAILURE_THRESHOLD,
+        reset_timeout: float = RESET_TIMEOUT_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
         transport: httpx2.AsyncBaseTransport | None = None,
         tracer: trace.Tracer | None = None,
     ) -> None:
         self.service = service
+        self._breaker = _CircuitBreaker(service, failure_threshold, reset_timeout, clock)
         self._timeout = httpx2.Timeout(read_timeout, connect=connect_timeout)
         self._stream_timeout = httpx2.Timeout(stream_read_timeout, connect=connect_timeout)
         self._retry_base_delay = retry_base_delay
@@ -116,6 +193,12 @@ class ServiceClient:
         self, method: str, path: str, *, json: Any = None, retry: bool = True
     ) -> httpx2.Response:
         """İsteği gönderir, geçici hatada tekrar dener. 4xx ve 500 cevapları çağırana döner."""
+        with self._breaker.guard():
+            return await self._request_with_retries(method, path, json=json, retry=retry)
+
+    async def _request_with_retries(
+        self, method: str, path: str, *, json: Any, retry: bool
+    ) -> httpx2.Response:
         attempts = 1 + MAX_RETRIES if retry else 1
         for attempt in range(attempts):
             if attempt > 0:
@@ -151,7 +234,8 @@ class ServiceClient:
         with self._tracer.start_as_current_span(
             f"{self.service} {method}", kind=trace.SpanKind.CLIENT
         ) as span:
-            response = await self._send_in_span(span, request, attempt=0, stream=True)
+            with self._breaker.guard():
+                response = await self._send_in_span(span, request, attempt=0, stream=True)
             try:
                 yield response
             finally:
