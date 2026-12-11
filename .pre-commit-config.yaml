@@ -32,13 +32,17 @@ repos:
       - id: ruff-format
 
   # Python: tür kontrolü. Projenin kendi ortamındaki mypy ile çalışır.
+  # Betik mypy'yi her workspace üyesi için ayrı çalıştırır (nedeni betiğin başında).
+  # Dosya adı verilmez, her seferinde bütün kod kontrol edilir: bir dosyadaki
+  # değişiklik başka bir dosyadaki türü bozabilir.
   - repo: local
     hooks:
       - id: mypy
         name: mypy
-        entry: uv run mypy
+        entry: uv run python scripts/mypy_all.py
         language: system
         types_or: [python, pyi]
+        pass_filenames: false
         # Tek mypy süreci çalışsın; paralel süreçler aynı önbelleğe yazıp tutarsız sonuç verir.
         require_serial: true
 
