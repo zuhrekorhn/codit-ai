@@ -13,7 +13,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.migrations`: her servisin `migrations/env.py` dosyasının çağırdığı `run_migrations` fonksiyonu.
 - `codit_platform.outbox`: outbox yazıcı. `outbox_table` her servisin `tbl_outbox` tablosunu tanımlar, `write_event` olayı iş verisiyle aynı transaction'a yazar. Ayrıntısı aşağıda.
 - `codit_platform.outbox_relay`: giden kutusundaki olayları RabbitMQ'ya taşıyan relay. Servisin worker süreci `run_relay`'i çalıştırır. Ayrıntısı aşağıda.
-- `codit_platform.consumer`: olay tüketicisi. `processed_events_table` her servisin `tbl_processed_events` tablosunu tanımlar, `process_event` gelen olayı bir kez işler. Ayrıntısı aşağıda.
+- `codit_platform.consumer`: olay tüketicisi. `processed_events_table` her servisin `tbl_processed_events` tablosunu tanımlar, `process_event` gelen olayı bir kez işler, `run_consumer` kuyruğu dinler. Ayrıntısı aşağıda.
 - `codit_platform.telemetry`: izleme (OpenTelemetry). `configure_telemetry` her isteğe bir iz açar, `current_trace_id` o anki isteğin izinin kimliğini verir. Ayrıntısı aşağıda.
 
 ## İzleme
@@ -141,12 +141,22 @@ Aynı olay iki tüketiciye aynı anda düşebilir. Kimlik işleyiciden önce yaz
 Cevaplar ve ne zaman döndükleri:
 
 - `ACK`: Olay işlendi ya da daha önce işlenmişti. Servis olayın bu sürümünü desteklemiyorsa da `ACK` döner. Yayınlayan iki sürümü birlikte gönderirken öbür kopya işlenir.
-- `REQUEUE`: İşleyici hata verdi ya da 30 saniyeyi aştı. Transaction geri alınır ve RabbitMQ olayı tekrar verir. Beşinci denemeden sonra olay ölü mektup kuyruğuna gider.
-- `REJECT`: Olay hiç işlenemez. Gövdesi JSON değildir, zarfı sözleşmeye uymuyordur ya da servisin bu olay türü için işleyicisi yoktur. İşleyici de `PermanentEventError` fırlatarak bunu bildirebilir. Olay beklemeden ölü mektup kuyruğuna gider.
+- `RETRY`: İşleyici hata verdi ya da 30 saniyeyi aştı. Transaction geri alınır, olay `basic.reject` ile geri konur ve bir deneme hakkı gider. Beşinci denemeden sonra olay ölü mektup kuyruğuna gider.
+- `RELEASE`: Olay işlenmeden bırakıldı, çünkü servis kapanıyor. Olay `basic.nack` ile geri konur ve deneme hakkı yemez.
+- `DEAD_LETTER`: Olay hiç işlenemez. Gövdesi JSON değildir, zarfı sözleşmeye uymuyordur ya da servisin bu olay türü için işleyicisi yoktur. İşleyici de `PermanentEventError` fırlatarak bunu bildirebilir. Olay beklemeden ölü mektup kuyruğuna gider.
 
-Veritabanına ulaşılamıyorsa ya da bağlantı havuzu doluysa sorun olayda değildir. `process_event` bu durumda cevap dönmez. 1 saniyeden başlayıp her seferinde iki katına çıkan aralıklarla yeniden dener, aralık en fazla 30 saniye olur. Böylece kısa bir kesinti olayların deneme hakkını bitirmez. `stop` işaretlenirse `REQUEUE` döner. Sorgu iptali gibi sorgudan gelen veritabanı hataları bu kapsama girmez, onlar işleyici hatası sayılır.
+Veritabanına ulaşılamıyorsa ya da bağlantı havuzu doluysa sorun olayda değildir. `process_event` bu durumda cevap dönmez. 1 saniyeden başlayıp her seferinde iki katına çıkan aralıklarla yeniden dener, aralık en fazla 30 saniye olur. Böylece kısa bir kesinti olayların deneme hakkını bitirmez. `stop` işaretlenirse `RELEASE` döner. Sorgu iptali gibi sorgudan gelen veritabanı hataları bu kapsama girmez, onlar işleyici hatası sayılır.
 
 Her olay bir "process" adımı (span) açar. Adımın atası mesajın `traceparent` başlığındaki gönderim adımıdır. İşleyici outbox'a yeni bir olay yazarsa o olay da aynı izde kalır. Log'a olayın içeriği yazılmaz, yalnızca kimliği, türü ve sürümü yazılır.
+
+`run_consumer` kuyruğu `stop` işaretlenene kadar dinler ve her olayın cevabını RabbitMQ'ya iletir. Servisin worker süreci onu çalıştırır.
+
+- Aynı anda en fazla 10 olay işlenir (prefetch). Her olay veritabanı havuzundan bir bağlantı tutar. Havuz 15 bağlantı verdiği için prefetch ondan küçük kalmalı.
+- Olaylar aynı anda işlendiği için sıraları garanti değildir. Aynı kaydı değiştiren iki olay birlikte gelebilir. İşleyici bunu hesaba katar.
+- Cevap RabbitMQ'ya gidemezse (kanal kapandı) yalnızca log'a yazılır. RabbitMQ olayı tekrar verir, olay işlendiyse `tbl_processed_events` onu yakalar.
+- `stop` işaretlenince yeni olay alınmaz. İşlenmekte olan olaylar en fazla 8 saniye beklenir, çünkü Docker SIGTERM'den sonra 10 saniye bekliyor. Bitmeyen olaylar kesilir ve deneme hakkı yemeden kuyruğa bırakılır.
+
+RabbitMQ 4.3'ten beri `basic.nack` deneme sayısını artırmıyor, yalnızca `basic.reject` artırıyor. İlk yazdığım hâlde işleyici hatasında `nack` kullanıyordum. DLQ testi olayın 5 kez değil, durmadan geri geldiğini gösterdi. Hatalı olay hiç ölü mektup kuyruğuna düşmeyecekti. Testler kuyruk ayarlarını kendi geçici kuyruklarında argümanla veriyor. Bu yüzden `infra/rabbitmq/definitions.json`'ı değil, RabbitMQ'nun sayma davranışını doğruluyorlar.
 
 ## Veritabanı testleri
 
