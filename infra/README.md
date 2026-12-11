@@ -319,6 +319,28 @@ Ekranda sahte modelin cümlesi görünür. Son satır cevabı UTF-8 olarak okuyo
 docker compose --profile llm restart litellm
 ```
 
+## Her şeyin çalıştığını görmek
+
+Bütün profilleri birden açıp parçaların birbirini gördüğünü şu iki komutla denetliyorum:
+
+```
+docker compose --profile "*" up -d --build --wait
+uv run python scripts/smoke_check.py
+```
+
+`--profile "*"` bütün profilleri açar. `--wait` komutun bütün parçalar hazır olana kadar beklemesini sağlar. Betik altı kontrol yapar ve her biri için bir satır yazar:
+
+| Kontrol | Neye bakar |
+|---|---|
+| Konteynerler | Her parça açık ve sağlıklı mı? Tek seferlik adımlar (`rabbitmq-setup`, `*-migrate`) hatasız kapanmış mı? |
+| Traefik | Traefik account, chat ve model'i `UP` görüyor mu? |
+| Gateway | `127.0.0.1:8000`'e gelen istek doğru servise ulaşıyor mu? Uç henüz yazılmamış olabilir. Betik yalnızca cevabın Traefik'ten değil servisten geldiğine bakar. |
+| Docker ağı | chat konteynerinin içinden account, model, usage, LiteLLM ve Keycloak'a ulaşılıyor mu? |
+| Keycloak | chat kendi istemci sırrıyla servis token'ı alabiliyor mu? |
+| RabbitMQ | `codit.events` exchange'i kurulu mu, `chat-worker` bağlı mı? |
+
+Bir kontrol bile düşerse betik 1 koduyla kapanır. Hangi parçanın neden düştüğünü satırın kendisi söyler. Ayrıntı için `docker compose logs <parça>` kullanılır. Parçaları açtıktan hemen sonra çalıştırınca `chat-worker` RabbitMQ'ya henüz bağlanmamış olabilir. O zaman birkaç saniye sonra tekrar çalıştırmak yeter.
+
 ## Erişim
 
 Bütün parçalar yalnızca bu bilgisayardan erişilebilir. Aynı ağdaki başka bir cihaz bağlanamaz.

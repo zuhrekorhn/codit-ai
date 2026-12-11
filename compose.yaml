@@ -189,7 +189,8 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
       # Parolalar token_urlsafe ile üretildiği için adrese olduğu gibi yazılabilir.
       CHAT_DATABASE_URL: postgresql+psycopg://chat:${CHAT_DB_PASSWORD:?.env dosyasında CHAT_DB_PASSWORD yok}@postgres:5432/chat
-      RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+      # ?name= bağlantının adıdır. RabbitMQ yönetim ekranında ve smoke_check.py'de bu adla görünür.
+      RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=chat-worker
     # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
     healthcheck:
       disable: true
