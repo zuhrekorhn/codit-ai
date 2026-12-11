@@ -159,3 +159,17 @@ def test_adres_varsa_iz_otlp_ile_gonderilir() -> None:
     exporter = span_exporter(_settings("http://otel-lgtm:4318"))
 
     assert isinstance(exporter, OTLPSpanExporter)
+
+
+def test_uygulamasi_olmayan_surec_de_izlemeyi_kurabilir() -> None:
+    # Worker gibi HTTP'si olmayan bir süreç de adımlarını servisin adıyla izler.
+    provider = configure_telemetry(None, service="chat-worker", settings=_settings())
+    exporter = InMemorySpanExporter()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+
+    with provider.get_tracer("test").start_as_current_span("outbox.publish"):
+        pass
+
+    (span,) = exporter.get_finished_spans()
+    assert span.resource.attributes["service.name"] == "chat-worker"
+    provider.shutdown()

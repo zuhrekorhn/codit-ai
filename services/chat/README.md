@@ -41,6 +41,18 @@ uv run alembic -c services/chat/pyproject.toml revision --autogenerate -m "tbl_c
 
 `tests/test_migrations.py` boş bir veritabanına bütün migration'ları uygular ve sonucu `tables.py` ile karşılaştırır. Bir tabloyu `tables.py`'ye ekleyip migration'ını yazmazsam bu test kırmızı olur.
 
+## Worker
+
+chat'in bir de arka plan süreci var: `chat-worker`. Şimdilik yalnızca giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde. Kod `chat_service/worker.py` dosyasında, ayarları `config.py` içindeki `ChatWorkerSettings` sınıfında.
+
+Worker'ın `CHAT_DATABASE_URL` ve `RABBITMQ_URL` ayarlarına ihtiyacı var. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Yerelde şu komutla açılır:
+
+```
+uv run python -m chat_service.worker
+```
+
+Docker konteyneri durdururken SIGTERM gönderir. Worker o anki turu bitirir ve kapanır. Relay takılırsa ya da RabbitMQ'ya ilk açılışta bağlanamazsa süreç hatayla kapanır ve Docker onu yeniden başlatır. Worker migration çalıştırmaz, `tbl_outbox` tablosunun önceden kurulmuş olması gerekir.
+
 ## Docker
 
 İmaj repo kökünden derlenir, çünkü `uv.lock` ve `libs/platform` kökte duruyor:

@@ -28,6 +28,7 @@ configure_telemetry(app, service="chat", settings=settings)
 - İstek `traceparent` başlığıyla gelirse servis o izi sürdürür. Başlık yoksa yeni bir iz başlatır.
 - İstek içinde yazılan her log satırına `trace_id` ve `span_id` alanları eklenir. İstek dışında yazılan satırlarda bu alanlar yoktur.
 - `/health` izlenmez, çünkü Docker ve Traefik bu uca sık sık bakar.
+- HTTP'si olmayan bir süreç (worker) `app` yerine `None` verir. İzleme ve log gönderimi aynı şekilde kurulur, yalnızca FastAPI bağlanmaz.
 - Akan cevabın her parçası için ayrı bir adım açılmaz. Uzun bir cevapta bu adımlar binlerce olurdu.
 - İzler `OTEL_EXPORTER_OTLP_ENDPOINT` adresine gönderilir (Docker içinde `http://otel-lgtm:4318`). Adres boşsa izler hiçbir yere gönderilmez, ama `trace_id` yine üretilir ve log'a yazılır. Testler ve izleme kapalıyken yerelde çalışan servis bu yüzden hata satırı basmaz.
 - İzler arka planda, toplu halde gönderilir ve isteği bekletmez. Servis kapanırken bekleyen izler gönderilir.
@@ -108,7 +109,7 @@ Teslim **en az bir kez**dir. Relay gönderdikten sonra ama commit'ten önce çö
 - Veritabanı ya da RabbitMQ geçici olarak erişilemezse hatayı log'a yazar ve sonraki turda yeniden dener. RabbitMQ bağlantısı koparsa aio-pika kendisi yeniden bağlanır.
 - Bir tur 30 saniyeyi aşarsa relay takılmış sayılır, `RelayStuckError` fırlatılır ve süreç kapanır. Docker Compose sağlıksız bir konteyneri yeniden başlatmaz, ama kapanan bir süreci `restart: unless-stopped` ile yeniden başlatır.
 
-RabbitMQ kapalıyken relay çalışmaya devam eder ama hiçbir şey gönderemez, yalnızca hata yazar. Bu durumu ancak "kutuda bekleyen olay sayısı" gibi bir ölçüm gösterebilir. Bu ölçüm Faz 6'da (izleme) eklenecek.
+RabbitMQ kapalıyken relay çalışmaya devam eder ama hiçbir şey gönderemez, yalnızca hata yazar. Bu durumu ancak "kutuda bekleyen olay sayısı" gibi bir ölçüm gösterebilir. Bu ölçümü ve alarmını Faz 6'da diğer alarmlarla birlikte ekleyeceğim (#50).
 
 ## Veritabanı testleri
 

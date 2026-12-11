@@ -132,6 +132,33 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
     restart: unless-stopped
 
+  # chat'in arka plan süreci. Şimdilik giden kutusundaki olayları RabbitMQ'ya taşır.
+  # API'yle aynı imajı kullanır, yalnızca komutu farklıdır.
+  # Takılırsa ya da RabbitMQ'ya bağlanamazsa kapanır, restart onu yeniden başlatır.
+  # Migration'ları çalıştırmaz. Önce: uv run alembic -c services/chat/pyproject.toml upgrade head
+  chat-worker:
+    build:
+      context: .
+      dockerfile: services/chat/Dockerfile
+    profiles: [apps]
+    command: ["python", "-m", "chat_service.worker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # codit.events exchange'ini rabbitmq-setup açar. Exchange yoksa worker açılmaz.
+      rabbitmq-setup:
+        condition: service_completed_successfully
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      # Parolalar token_urlsafe ile üretildiği için adrese olduğu gibi yazılabilir.
+      CHAT_DATABASE_URL: postgresql+psycopg://chat:${CHAT_DB_PASSWORD:?.env dosyasında CHAT_DB_PASSWORD yok}@postgres:5432/chat
+      RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+    # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
   # Kimlik: giriş, kayıt, roller ve token. Kullanım: infra/README.md, "Keycloak" bölümü.
   # Yerelde geliştirme modunda (start-dev) çalışır. Canlı ortamın ayarları staging'le gelecek.
   keycloak:
