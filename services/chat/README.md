@@ -37,6 +37,8 @@ uv run alembic -c services/chat/pyproject.toml upgrade head
 uv run alembic -c services/chat/pyproject.toml revision --autogenerate -m "tbl_conversations tablosunu ekle"
 ```
 
+Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. Compose'daki `chat-migrate` adımı aynı komutu servisin imajıyla çalıştırır ve servis bu adım bitince açılır (`infra/README.md`, "Traefik" bölümü).
+
 İlk komut henüz uygulanmamış migration'ları uygular. İkincisi `tables.py` ile veritabanını karşılaştırır ve aradaki farkı yeni bir migration dosyası olarak yazar. Alembic'in yazdığı dosyayı commit'lemeden önce okurum, çünkü Alembic her değişikliği doğru tahmin edemez. Yeni dosya ruff'tan kendiliğinden geçer.
 
 `tests/test_migrations.py` boş bir veritabanına bütün migration'ları uygular ve sonucu `tables.py` ile karşılaştırır. Bir tabloyu `tables.py`'ye ekleyip migration'ını yazmazsam bu test kırmızı olur.

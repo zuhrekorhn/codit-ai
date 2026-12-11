@@ -46,6 +46,13 @@ RUN groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --no-create-home app
 
 COPY --from=builder /app/.venv /app/.venv
+
+# Migration'lar ve alembic ayarı. model-migrate adımı (compose.yaml) bunları bu imajla çalıştırır:
+#   alembic -c /app/services/model/pyproject.toml upgrade head
+# pyproject.toml'daki script_location dosyanın yanındaki migrations/ klasörünü gösterir.
+COPY services/model/pyproject.toml /app/services/model/pyproject.toml
+COPY services/model/migrations /app/services/model/migrations
+
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
 

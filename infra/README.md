@@ -9,7 +9,7 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | Profil | Parçalar | Ne zaman gerekir |
 |---|---|---|
 | (profilsiz) | PostgreSQL, Redis, RabbitMQ | Her zaman. Profili olmayan parça her `up` komutunda açılır. |
-| `apps` | Traefik, account, chat, chat-worker, model, usage | Servisleri gateway üzerinden denerken |
+| `apps` | Traefik, account, chat, chat-worker, model, usage ve migration adımları | Servisleri gateway üzerinden denerken |
 | `llm` | LiteLLM | Model isteği gereken işlerde (Faz 3'ten itibaren). İmajı yaklaşık 4 GB. |
 | `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
 | `obs` | otel-lgtm (Grafana, Loki, Tempo, Prometheus) | Log, ölçüm ve iz bakarken |
@@ -104,7 +104,9 @@ docker compose --profile apps up -d --build
 
 Bu komut Traefik'i, account'u, chat'i, model'i ve usage'ı açar. usage'ın Traefik'te yolu yok, çünkü henüz dışarıdan çağrılan bir ucu yok. `--build` servislerin imajlarını koddaki son haliyle yeniden derler. Gateway'in adresi `127.0.0.1:8000`. Servislerin portları bilgisayara açık değil, onlara yalnızca Traefik'ten ulaşılır.
 
-Aynı komut chat'in worker sürecini (`chat-worker`) de açar. Worker giden kutusundaki olayları RabbitMQ'ya taşır, HTTP portu yoktur. Worker migration çalıştırmaz. chat'in veritabanı boşsa önce `uv run alembic -c services/chat/pyproject.toml upgrade head` çalıştırılır.
+Aynı komut chat'in worker sürecini (`chat-worker`) de açar. Worker giden kutusundaki olayları RabbitMQ'ya taşır, HTTP portu yoktur.
+
+Her servisin bir de migration adımı var: `account-migrate`, `chat-migrate`, `model-migrate` ve `usage-migrate`. Bu adımlar servisin kendi imajıyla açılır, veritabanına henüz uygulanmamış migration'ları uygular ve kapanır. Servis ve worker'ı bu adım bitmeden açılmaz. Bu yüzden `docker compose ps -a` çıktısında onları "Exited (0)" olarak görmen normal. Bir migration hata verirse adım "Exited (1)" ile kapanır ve servis açılmaz. Nedenini `docker compose logs chat-migrate` gösterir.
 
 Traefik'in yönetim ekranı http://127.0.0.1:8081/dashboard/ adresinde. Hangi yönlendiricinin hangi servise gittiğini ve servislerin çalışıp çalışmadığını orada görebilirsin.
 
@@ -331,7 +333,8 @@ Repo kökünde çalıştırılır.
 
 ```
 docker compose up -d                          # profilsiz parçaları arka planda açar
-docker compose --profile apps up -d --build   # Traefik'i, chat'i ve chat-worker'ı da açar
+docker compose --profile "*" up -d --build --wait  # her şeyi açar, hepsi hazır olunca döner
+docker compose --profile apps up -d --build   # Traefik'i, servisleri ve migration adımlarını da açar
 docker compose --profile llm up -d            # LiteLLM'i de açar
 docker compose --profile auth up -d           # Keycloak'ı da açar
 docker compose --profile obs up -d            # izlemeyi (Grafana) de açar

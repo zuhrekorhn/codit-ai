@@ -33,6 +33,8 @@ Tablolar `model_service/adapters/tables.py` dosyasında tanımlanır, migration 
 uv run alembic -c services/model/pyproject.toml upgrade head
 ```
 
+Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. Compose'daki `model-migrate` adımı aynı komutu servisin imajıyla çalıştırır ve servis bu adım bitince açılır (`infra/README.md`, "Traefik" bölümü).
+
 `tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır.
 
 ## Docker
