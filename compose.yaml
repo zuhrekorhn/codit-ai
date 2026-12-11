@@ -143,6 +143,18 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
     restart: unless-stopped
 
+  # Kullanım servisi: kullanım kayıtları, maliyet özetleri ve admin raporları.
+  # Traefik'te yolu yok, dışarıdan çağrılmıyor. Olayları RabbitMQ'dan dinleyecek.
+  usage:
+    build:
+      context: .
+      dockerfile: services/usage/Dockerfile
+    profiles: [apps]
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+    restart: unless-stopped
+
   # Sohbet servisi. Portu bilgisayara açık değil, ona yalnızca Traefik'ten ulaşılır.
   chat:
     build:
