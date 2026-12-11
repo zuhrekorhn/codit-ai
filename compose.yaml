@@ -131,6 +131,18 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
     restart: unless-stopped
 
+  # Model servisi: model kataloğu, fiyatlar, yönlendirme ve LiteLLM adaptörü.
+  # Portu bilgisayara açık değil, ona yalnızca Traefik'ten ulaşılır.
+  model:
+    build:
+      context: .
+      dockerfile: services/model/Dockerfile
+    profiles: [apps]
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+    restart: unless-stopped
+
   # Sohbet servisi. Portu bilgisayara açık değil, ona yalnızca Traefik'ten ulaşılır.
   chat:
     build:
