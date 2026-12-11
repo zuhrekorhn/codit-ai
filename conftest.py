@@ -2,13 +2,16 @@
 
 Veritabanı testleri Docker'daki PostgreSQL'e bağlanır (docker compose up -d).
 Her test kendine ait boş bir veritabanı alır, test bitince bu veritabanı silinir.
-Yerelde PostgreSQL kapalıysa bu testler atlanır. CI'da atlanmaz, hata verir.
+RabbitMQ testleri de aynı şekilde Docker'daki RabbitMQ'ya bağlanır.
+Yerelde PostgreSQL ya da RabbitMQ kapalıysa bu testler atlanır. CI'da atlanmaz, hata verir.
 """
 
 import os
 import secrets
+import socket
 from collections.abc import Iterator
 from typing import NoReturn
+from urllib.parse import quote
 
 import pytest
 from pydantic import SecretStr
@@ -21,6 +24,7 @@ class _AdminSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     postgres_password: SecretStr | None = None
+    rabbitmq_password: SecretStr | None = None
 
 
 def _admin_url(database: str) -> URL:
@@ -65,3 +69,20 @@ def empty_database_url() -> Iterator[str]:
         with admin.connect() as connection:
             connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
         admin.dispose()
+
+
+@pytest.fixture
+def rabbitmq_url() -> str:
+    """Docker'daki RabbitMQ'nun adresi (docker compose up -d).
+
+    Testler gerçek codit.events exchange'ine dokunmaz, kendi geçici exchange'lerini açar.
+    Yerelde RabbitMQ kapalıysa bu testler atlanır. CI'da atlanmaz, hata verir.
+    """
+    password = _AdminSettings().rabbitmq_password
+    if password is None:
+        _skip_or_fail("RABBITMQ_PASSWORD yok")
+    try:
+        socket.create_connection(("127.0.0.1", 5672), timeout=2).close()
+    except OSError:
+        _skip_or_fail("RabbitMQ'ya bağlanılamadı")
+    return f"amqp://codit:{quote(password.get_secret_value(), safe='')}@127.0.0.1:5672/"
