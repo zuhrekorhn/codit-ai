@@ -67,7 +67,8 @@ services/<ad>/
   README.md
 ```
 
-- Her servisin Python paketi servisin adını taşır (`chat_service`, `account_service`). Bütün servisler tek uv workspace'te ve tek mypy çalıştırmasında kontrol edilir, aynı adlı iki paket orada çakışırdı. Servis adındaki tire paket adında alt çizgi olur (`media-jobs` için `media_jobs_service`), çünkü Python paket adında tire kullanılamaz.
+- Her servisin Python paketi servisin adını taşır (`chat_service`, `account_service`). Bütün servisler tek uv workspace'te, yani tek sanal ortamda kurulu. Aynı adlı iki paket orada çakışırdı.
+- mypy her workspace üyesi için ayrı çalışır (`uv run python scripts/mypy_all.py`). Her servisin aynı adlı dosyaları var (`tests/test_health.py`, `migrations/env.py`, `conftest.py`) ve tek çalıştırmada mypy bunları çakışma sayar. Betik üyeleri kökteki `pyproject.toml`'dan okur. Yeni bir servis workspace'e eklenince kendiliğinden kontrol edilir. Servis adındaki tire paket adında alt çizgi olur (`media-jobs` için `media_jobs_service`), çünkü Python paket adında tire kullanılamaz.
 - Ortak altyapı kodu (log, tracing, outbox, kuyruk bağlantısı, config) `libs/platform` içindedir. Python paketinin adı `codit_platform`'dur. `platform` adı kullanılamaz, çünkü standart kütüphanedeki aynı adlı modülü gölgeler.
 - Bir servis başka bir servisin paketini import edemez. Katmanlar arasında da yasak var: `domain` başka katmanı ve HTTP'yi bilmez, `application` ve `ports` `adapters`'ı import etmez, `api` `adapters`'ı doğrudan kullanmaz. Göreli import (`from ..adapters import x`) hiç yazılmaz. Bu kuralları ruff denetler (`TID251`, `TID252`). Yasak listeleri her servisin kendi klasöründeki `ruff.toml` dosyalarındadır.
 - İş kuralı `libs/platform`'a girmez ve servisler arasında paylaşılmaz.

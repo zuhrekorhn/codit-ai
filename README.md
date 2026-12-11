@@ -31,7 +31,7 @@ Elle kontrol:
 uv run pre-commit run --all-files   # bütün kontroller
 uv run ruff check .                 # lint
 uv run ruff format .                # biçim
-uv run mypy .                       # tür kontrolü (Python dosyası olunca)
+uv run python scripts/mypy_all.py   # tür kontrolü, her servis ayrı
 uv run pytest                       # testler (test olunca)
 ```
 
