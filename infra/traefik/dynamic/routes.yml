@@ -1,0 +1,71 @@
+# Yönlendirme tablosu: hangi yol hangi servise gider.
+#
+# Kurallar sözleşmelerdeki (contracts/openapi/*.yaml) yollarla birebir eşleşir.
+# tests/infra/test_traefik_routes.py bunu denetler. Sözleşmeye yeni bir dış uç
+# eklenince buraya da eklenmesi gerekir, yoksa test kırmızı olur.
+#
+# Tabloda olmayan her yol 404 alır. /internal/ uçları ve /health bilerek tabloda yok,
+# dışarıya açılmazlar.
+#
+# PathPrefix yolun başına bakar: PathPrefix(`/v1/me`) /v1/messages'a da uyardı.
+# Bu yüzden önekler / ile biter, tam yol ayrıca Path ile yazılır.
+
+http:
+  routers:
+    account:
+      entryPoints: [web]
+      rule: >-
+        Path(`/v1/me`) || PathPrefix(`/v1/me/`) ||
+        Path(`/v1/trial-sessions`) || PathPrefix(`/v1/trial-sessions/`)
+      service: account
+      middlewares: [ip-rate-limit]
+
+    chat:
+      entryPoints: [web]
+      rule: >-
+        PathRegexp(`^/v1/workspaces/[^/]+/(conversations|messages)(/|$)`) ||
+        PathPrefix(`/v1/trial/`)
+      service: chat
+      middlewares: [ip-rate-limit]
+
+    model:
+      entryPoints: [web]
+      rule: >-
+        Path(`/v1/models`) || PathPrefix(`/v1/models/`) ||
+        Path(`/v1/admin/models`) || PathPrefix(`/v1/admin/models/`) ||
+        Path(`/v1/admin/routing-rules`) || PathPrefix(`/v1/admin/routing-rules/`)
+      service: model
+      middlewares: [ip-rate-limit]
+
+  middlewares:
+    # IP adresi başına sınır. Yalnızca bot ve aşırı istek dalgalarını durdurmak için.
+    # Bir ofisteki herkes ya da aynı mobil operatördeki birçok kişi tek IP'den görünebilir,
+    # bu yüzden sınır cömert. Kullanıcı başına asıl sınırı servisler koyar (ADR 0004).
+    # Sınır aşılınca Traefik 429 döner.
+    ip-rate-limit:
+      rateLimit:
+        average: 50
+        period: 1s
+        burst: 100
+
+  services:
+    # healthCheck: Traefik servisin /health ucuna bakar, çalışmayan servise istek göndermez.
+    # account ve model henüz yazılmadı. Onlara giden istekler servisler açılana kadar 502 alır.
+    # healthCheck'leri servisler yazılınca eklenecek. Şimdi eklenseydi Traefik her 10 saniyede
+    # bir log'a uyarı yazardı.
+    account:
+      loadBalancer:
+        servers:
+          - url: http://account:8000
+    chat:
+      loadBalancer:
+        servers:
+          - url: http://chat:8000
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+    model:
+      loadBalancer:
+        servers:
+          - url: http://model:8000

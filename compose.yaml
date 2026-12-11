@@ -4,6 +4,7 @@
 # Profiller:
 #   (profilsiz)  her zaman açılır: PostgreSQL, Redis, RabbitMQ
 #   llm          LiteLLM (model geçidi)
+#   apps         Traefik (gateway) ve iş servisleri
 #   auth         Keycloak
 #   obs          Grafana, Prometheus, Loki, Tempo
 #
@@ -99,6 +100,34 @@ services:
       # Kuyruklar, bağlantılar ve ölü mektup kuyrukları bu dosyada tanımlı.
       - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
     restart: "no"
+
+  # Gateway: dış istekleri yönlendirme tablosuna göre servislere iletir.
+  # Ayarları infra/traefik/ altında. JWT'yi Traefik değil, servisler doğrular (ADR 0004).
+  traefik:
+    image: traefik:v3.8.2
+    profiles: [apps]
+    ports:
+      - "127.0.0.1:8000:80" # dış istekler: http://127.0.0.1:8000
+      - "127.0.0.1:8081:8080" # yönetim ekranı: http://127.0.0.1:8081/dashboard/
+    volumes:
+      - ./infra/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./infra/traefik/dynamic:/etc/traefik/dynamic:ro
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Sohbet servisi. Portu bilgisayara açık değil, ona yalnızca Traefik'ten ulaşılır.
+  chat:
+    build:
+      context: .
+      dockerfile: services/chat/Dockerfile
+    profiles: [apps]
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    restart: unless-stopped
 
   # Kimlik: giriş, kayıt, roller ve token. Kullanım: infra/README.md, "Keycloak" bölümü.
   # Yerelde geliştirme modunda (start-dev) çalışır. Canlı ortamın ayarları staging'le gelecek.
