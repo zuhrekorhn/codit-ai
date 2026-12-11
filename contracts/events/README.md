@@ -120,7 +120,7 @@ Kuyrukları ve bağlantıları servisler kendileri açmaz, düzen dosyası açar
 
 Dinleyen servis olayı işleyip veritabanına yazdıktan sonra RabbitMQ'ya onay (ack) verir. İşleyemezse olayı reddeder ve kuyruğa geri koyar. RabbitMQ olayı tekrar verir.
 
-Bir olay 5 kez işlenemezse RabbitMQ onu kuyruktan çıkarır ve o servisin ölü mektup kuyruğuna taşır. Ayar dosyasında bu sınır `delivery-limit: 4` olarak yazılı, çünkü RabbitMQ ilk teslimi saymıyor, yalnızca geri koyulan teslimleri sayıyor. Bu kural kuyruğa değil, bir policy'ye yazılı. Policy, RabbitMQ'da kuyrukları silmeden değiştirilebilen bir ayar. Bu kuyruğun adı `<servis>.events.dlq`. Olaylar oraya `codit.events.dlx` exchange'i üzerinden gider. Ölü mektup kuyruğundaki olay silinmez, neden işlenemediğine bakılana kadar orada bekler. Hatalı tek bir olay, arkasındaki olayların işlenmesini durdurmaz.
+Bir olay 5 kez işlenemezse RabbitMQ onu kuyruktan çıkarır ve o servisin ölü mektup kuyruğuna taşır. Ayar dosyasında bu sınır `delivery-limit: 4` olarak yazılı, çünkü RabbitMQ ilk teslimi saymıyor, yalnızca başarısız denemeleri sayıyor. Servis işleyemediği olayı `basic.reject` ile geri koyuyor. RabbitMQ 4.3'ten beri `basic.nack` deneme sayısını artırmıyor. `nack` ile geri konan hatalı bir olay sonsuza kadar dönerdi. Bu kural kuyruğa değil, bir policy'ye yazılı. Policy, RabbitMQ'da kuyrukları silmeden değiştirilebilen bir ayar. Bu kuyruğun adı `<servis>.events.dlq`. Olaylar oraya `codit.events.dlx` exchange'i üzerinden gider. Ölü mektup kuyruğundaki olay silinmez, neden işlenemediğine bakılana kadar orada bekler. Hatalı tek bir olay, arkasındaki olayların işlenmesini durdurmaz.
 
 Bir servisin işleyemediği olay yalnızca o servisin ölü mektup kuyruğuna gider. Aynı olayın diğer servislerdeki kopyaları etkilenmez.
 
@@ -128,7 +128,9 @@ RabbitMQ olayı ölü mektup kuyruğuna taşırken bir garanti vermiyor. Taşım
 
 Bazı olaylar hiç işlenemez. Gövdesi JSON değilse, zarfı sözleşmeye uymuyorsa ya da servisin o olay türü için işleyicisi yoksa olayı tekrar denemenin anlamı yok. Servis böyle bir olayı kuyruğa geri koymaz, doğrudan ölü mektup kuyruğuna gönderir. İşleyici de bir olayın hiç işlenemeyeceğini bildirebilir. O olay da beklemeden ölü mektup kuyruğuna gider.
 
-İlk sürümde tekrar denemeler arasında bekleme yok, olay hemen tekrar verilir. Bu kuralın tek istisnası altyapı hatalarıdır. Servis veritabanına bağlanamıyorsa ya da bağlantı havuzu doluysa sorun olayda değildir. Olayı geri koysaydım kısa bir kesintide kuyruktaki bütün olaylar beş haklarını saniyeler içinde bitirir ve ölü mektup kuyruğuna düşerdi. Bu yüzden servis olayı geri koymaz. Aynı teslim içinde artan aralıklarla (1, 2, 4 saniye, en fazla 30 saniye) yeniden dener. Olay bu sürede deneme hakkı yemez. Servis kapanırsa olay kuyruğa geri döner.
+İlk sürümde tekrar denemeler arasında bekleme yok, olay hemen tekrar verilir. Bu kuralın tek istisnası altyapı hatalarıdır. Servis veritabanına bağlanamıyorsa ya da bağlantı havuzu doluysa sorun olayda değildir. Olayı geri koysaydım kısa bir kesintide kuyruktaki bütün olaylar beş haklarını saniyeler içinde bitirir ve ölü mektup kuyruğuna düşerdi. Bu yüzden servis olayı geri koymaz. Aynı teslim içinde artan aralıklarla (1, 2, 4 saniye, en fazla 30 saniye) yeniden dener. Olay bu sürede deneme hakkı yemez.
+
+Servis kapanırken yeni olay almaz ve işlenmekte olan olayları en fazla 8 saniye bekler. Bitmeyen olaylar `basic.nack` ile kuyruğa bırakılır ve deneme hakkı yemez. Kanal onaylanmamış bir olayla kapansaydı RabbitMQ bunu başarısız deneme sayardı. Bu yüzden her deploy olaylardan bir hak yerdi.
 
 Bir işleyici en fazla 30 saniye çalışır. Süre dolarsa olay işlenemedi sayılır ve kuyruğa geri koyulur.
 

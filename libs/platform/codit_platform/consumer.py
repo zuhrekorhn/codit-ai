@@ -12,9 +12,11 @@ process_event RabbitMQ'yu bilmez. Mesajın gövdesini ve başlıklarını alır,
 cevap verileceğini döner. Kurallar contracts/events/README.md, "İşlenemeyen olaylar":
 
 - ACK: olay işlendi, daha önce işlenmişti ya da servis bu sürümü desteklemiyor.
-- REQUEUE: işleyici hata verdi ya da süreyi aştı. RabbitMQ olayı tekrar verir, beşinci
-  denemeden sonra ölü mektup kuyruğuna (DLQ) taşır.
-- REJECT: olay hiç işlenemez (bozuk zarf, işleyici yok, PermanentEventError). Beklemeden
+- RETRY: işleyici hata verdi ya da süreyi aştı. Olay basic.reject ile geri konur, bu bir
+  deneme hakkı yer. RabbitMQ beşinci denemeden sonra olayı ölü mektup kuyruğuna (DLQ) taşır.
+- RELEASE: olay işlenmeden bırakıldı (servis kapanıyor). Olay basic.nack ile geri konur,
+  deneme hakkı yemez. RabbitMQ 4.3'ten beri nack deneme sayısını artırmıyor.
+- DEAD_LETTER: olay hiç işlenemez (bozuk zarf, işleyici yok, PermanentEventError). Beklemeden
   DLQ'ya gider.
 
 Veritabanına ulaşılamıyorsa sorun olayda değildir. Olay geri konmaz, deneme hakkı yemesin
@@ -30,7 +32,9 @@ from collections.abc import Awaitable, Callable, Mapping
 from datetime import datetime
 from typing import Annotated, Any
 
+import aio_pika
 import psycopg
+from aio_pika.abc import AbstractIncomingMessage
 from opentelemetry import trace
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -48,6 +52,11 @@ HANDLER_TIMEOUT_SECONDS = 30.0
 # Veritabanına ulaşılamazken yeniden denemeden önce beklenen ilk ve en uzun süre.
 INFRA_RETRY_FIRST_SECONDS = 1.0
 INFRA_RETRY_MAX_SECONDS = 30.0
+# Aynı anda en fazla bu kadar olay işlenir (RabbitMQ prefetch).
+PREFETCH = 10
+# Kapanışta işlenmekte olan olaylar en fazla bu kadar beklenir. Docker kapatırken
+# SIGTERM'den sonra 10 saniye bekler, bu süre onun altında kalır.
+SHUTDOWN_TIMEOUT_SECONDS = 8.0
 
 # Bağlantının kendisinden kaynaklanan PostgreSQL hata kodları. 08: bağlantı hatası,
 # 57P01-03: sunucu kapanıyor ya da henüz açılmadı, 53300: bağlantı sayısı doldu.
@@ -58,8 +67,9 @@ class Outcome(enum.Enum):
     """RabbitMQ'ya verilecek cevap."""
 
     ACK = "ack"
-    REQUEUE = "requeue"
-    REJECT = "reject"
+    RETRY = "retry"
+    RELEASE = "release"
+    DEAD_LETTER = "dead_letter"
 
 
 class PermanentEventError(Exception):
@@ -157,14 +167,14 @@ async def process_event(
     """Tek bir olayı işler ve RabbitMQ'ya verilecek cevabı döner.
 
     Veritabanına ulaşılamazsa stop işaretlenene kadar bekleyip yeniden dener. stop
-    işaretlenirse olay geri konur. stop verilmezse veritabanı gelene kadar bekler.
+    işaretlenirse olay bırakılır (RELEASE). stop verilmezse veritabanı gelene kadar bekler.
     Log'a olayın içeriği (payload) yazılmaz, yalnızca kimliği ve türü yazılır.
     """
     try:
         event = Event.model_validate_json(body)
     except ValidationError as error:
         logger.error("consumer.invalid_event", extra={"errors": error.error_count()})
-        return Outcome.REJECT
+        return Outcome.DEAD_LETTER
 
     log = {
         "event_id": str(event.event_id),
@@ -178,11 +188,14 @@ async def process_event(
             logger.warning("consumer.unsupported_version", extra=log)
             return Outcome.ACK
         logger.error("consumer.no_handler", extra=log)
-        return Outcome.REJECT
+        return Outcome.DEAD_LETTER
 
     # İşleme adımı, yayınlayanın gönderim adımının altında açılır. İşleyicinin outbox'a
     # yazdığı yeni olay da bu adımın izini taşır.
-    carrier = {key: str(value) for key, value in headers.items()}
+    carrier = {
+        key: value.decode() if isinstance(value, bytes) else str(value)
+        for key, value in headers.items()
+    }
     stop = stop or asyncio.Event()
     delay = INFRA_RETRY_FIRST_SECONDS
     with tracer.start_as_current_span(
@@ -201,16 +214,16 @@ async def process_event(
                     await _handle(engine, table, event, handler, int(handler_timeout * 1000))
             except PermanentEventError:
                 logger.error("consumer.permanent_failure", extra=log)
-                return Outcome.REJECT
+                return Outcome.DEAD_LETTER
             except TimeoutError:
                 logger.error("consumer.handler_timeout", extra=log)
-                return Outcome.REQUEUE
+                return Outcome.RETRY
             except Exception as error:
                 if not _is_infrastructure(error):
                     logger.error(
                         "consumer.handler_failed", extra={**log, "error": type(error).__name__}
                     )
-                    return Outcome.REQUEUE
+                    return Outcome.RETRY
                 logger.warning(
                     "consumer.database_unavailable",
                     extra={**log, "error": type(error).__name__, "retry_in_seconds": delay},
@@ -218,7 +231,90 @@ async def process_event(
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(stop.wait(), delay)
                 if stop.is_set():
-                    return Outcome.REQUEUE
+                    return Outcome.RELEASE
                 delay = min(delay * 2, INFRA_RETRY_MAX_SECONDS)
             else:
                 return Outcome.ACK
+
+
+async def _answer(message: AbstractIncomingMessage, outcome: Outcome) -> None:
+    """process_event'in cevabını RabbitMQ'ya iletir.
+
+    Cevap gidemezse (kanal kapandı, bağlantı koptu) yalnızca log'a yazılır. RabbitMQ
+    onaylanmamış olayı tekrar verir. Olay işlendiyse tbl_processed_events onu yakalar.
+    """
+    try:
+        if outcome is Outcome.ACK:
+            await message.ack()
+        elif outcome is Outcome.RETRY:
+            # reject deneme sayısını artırır, nack artırmaz (RabbitMQ 4.3+).
+            await message.reject(requeue=True)
+        elif outcome is Outcome.RELEASE:
+            await message.nack(requeue=True)
+        else:
+            await message.reject(requeue=False)
+    except Exception as error:
+        logger.warning(
+            "consumer.answer_failed",
+            extra={"outcome": outcome.value, "error": type(error).__name__},
+        )
+
+
+async def run_consumer(
+    engine: AsyncEngine,
+    table: Table,
+    *,
+    queue: str,
+    url: str,
+    handlers: Handlers,
+    stop: asyncio.Event,
+    prefetch: int = PREFETCH,
+    shutdown_timeout: float = SHUTDOWN_TIMEOUT_SECONDS,
+) -> None:
+    """stop işaretlenene kadar kuyruğu dinler. Servisin worker süreci bunu çalıştırır.
+
+    Aynı anda en fazla prefetch kadar olay işlenir. Her olay veritabanı havuzundan bir
+    bağlantı tutar. Havuz varsayılan olarak 15 bağlantı verir (db.create_engine), bu yüzden
+    prefetch ondan küçük kalmalıdır. Olayların sırası garanti değildir.
+
+    stop işaretlenince yeni olay alınmaz, işlenmekte olanlar shutdown_timeout kadar
+    beklenir. Bitmeyenler kesilir ve deneme hakkı yemeden kuyruğa bırakılır.
+    """
+    in_flight: set[asyncio.Task[Any]] = set()
+
+    async def on_message(message: AbstractIncomingMessage) -> None:
+        current = asyncio.current_task()
+        if current is not None:
+            in_flight.add(current)
+        try:
+            outcome = await process_event(
+                engine, table, message.body, message.headers, handlers, stop=stop
+            )
+        except asyncio.CancelledError:
+            # Kapanış süresi doldu. Olay bırakılır, deneme hakkı yemez. Kanal onaylanmamış
+            # olayla kapansaydı RabbitMQ bunu başarısız deneme sayardı.
+            await _answer(message, Outcome.RELEASE)
+            raise
+        else:
+            await _answer(message, outcome)
+        finally:
+            in_flight.discard(current)
+
+    connection = await aio_pika.connect_robust(url)
+    async with connection:
+        channel = await connection.channel()
+        await channel.set_qos(prefetch_count=prefetch)
+        source = await channel.get_queue(queue, ensure=True)
+        tag = await source.consume(on_message)
+        logger.info("consumer.started", extra={"queue": queue})
+
+        await stop.wait()
+        await source.cancel(tag)
+        if in_flight:
+            _, pending = await asyncio.wait(set(in_flight), timeout=shutdown_timeout)
+            for task in pending:
+                task.cancel()
+            if pending:
+                logger.warning("consumer.shutdown_cancelled", extra={"count": len(pending)})
+                await asyncio.wait(pending)
+    logger.info("consumer.stopped", extra={"queue": queue})

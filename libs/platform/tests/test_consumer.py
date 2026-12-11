@@ -125,7 +125,7 @@ async def test_isleyici_hata_verirse_her_sey_geri_alinir_ve_olay_geri_konur(
 
     outcome = await process_event(engine, processed, body, {}, {("user.deleted", 1): failing})
 
-    assert outcome is Outcome.REQUEUE
+    assert outcome is Outcome.RETRY
     assert await _count(engine, things) == 0
     assert await _count(engine, processed) == 0
     # Olay tekrar gelince bu kez işlenir.
@@ -139,7 +139,7 @@ async def test_hic_islenemeyecek_olay_dlqya_gider(engine: AsyncEngine) -> None:
 
     outcome = await process_event(engine, processed, _body(), {}, {("user.deleted", 1): permanent})
 
-    assert outcome is Outcome.REJECT
+    assert outcome is Outcome.DEAD_LETTER
     assert await _count(engine, processed) == 0
 
 
@@ -159,7 +159,7 @@ async def test_bozuk_ya_da_bilinmeyen_olay_dlqya_gider(engine: AsyncEngine, body
 
     outcome = await process_event(engine, processed, body, {}, {("user.deleted", 1): handler})
 
-    assert outcome is Outcome.REJECT
+    assert outcome is Outcome.DEAD_LETTER
     assert handler.events == []
 
 
@@ -185,14 +185,15 @@ async def test_sureyi_asan_isleyici_geri_alinir_ve_olay_geri_konur(engine: Async
         engine, processed, _body(), {}, {("user.deleted", 1): slow}, handler_timeout=0.2
     )
 
-    assert outcome is Outcome.REQUEUE
+    assert outcome is Outcome.RETRY
     assert await _count(engine, things) == 0
     assert await _count(engine, processed) == 0
 
 
 async def test_veritabani_yokken_olay_geri_konmaz_beklenir(engine: AsyncEngine) -> None:
     # Kapalı bir porta bağlanan engine: veritabanı çökmüş gibi davranır. Olay deneme hakkı
-    # yemesin diye geri konmaz, süreç içinde beklenip yeniden denenir. Durdurulunca geri konur.
+    # yemesin diye geri konmaz, süreç içinde beklenip yeniden denenir. Durdurulunca
+    # deneme hakkı yemeden bırakılır.
     down = create_engine("postgresql+psycopg://codit:parola@127.0.0.1:1/yok")
     handler = Recorder()
     stop = asyncio.Event()
@@ -207,7 +208,7 @@ async def test_veritabani_yokken_olay_geri_konmaz_beklenir(engine: AsyncEngine) 
     await down.dispose()
 
     assert still_waiting
-    assert outcome is Outcome.REQUEUE
+    assert outcome is Outcome.RELEASE
     assert handler.events == []
 
 

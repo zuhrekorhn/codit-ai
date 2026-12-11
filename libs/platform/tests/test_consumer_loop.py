@@ -1,0 +1,241 @@
+"""Olay tüketicisinin döngüsü: kuyruğu dinler, cevabı RabbitMQ'ya verir, düzgün kapanır.
+
+Testler gerçek PostgreSQL ve RabbitMQ'da çalışır. Gerçek kuyruklara dokunmamak için her
+test kendi geçici quorum kuyruğunu, ölü mektup exchange'ini ve kuyruğunu açar. Deneme
+sınırı ve DLX burada kuyruğun argümanlarıyla verilir. Gerçek düzende aynı ayar bir
+policy'de durur (infra/rabbitmq/definitions.json). Bu testler o dosyayı doğrulamaz,
+RabbitMQ'nun sayma ve taşıma davranışını doğrular.
+"""
+
+import asyncio
+import json
+import secrets
+import uuid
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import aio_pika
+import pytest
+from aio_pika.abc import AbstractChannel, AbstractIncomingMessage, AbstractQueue
+from codit_platform.consumer import Event, processed_events_table, run_consumer
+from codit_platform.db import NAMING_CONVENTION, create_engine
+from sqlalchemy import MetaData, func, select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+pytestmark = pytest.mark.anyio
+
+EXAMPLE = json.loads(
+    (
+        Path(__file__).resolve().parents[3]
+        / "contracts"
+        / "events"
+        / "examples"
+        / "user.deleted.v1"
+        / "valid.json"
+    ).read_text(encoding="utf-8")
+)
+
+metadata = MetaData(naming_convention=NAMING_CONVENTION)
+processed = processed_events_table(metadata)
+
+
+@pytest.fixture
+def anyio_backend() -> tuple[str, dict[str, Any]]:
+    # psycopg'nin async hali Windows'un varsayılan olay döngüsüyle çalışmaz.
+    return "asyncio", {"loop_factory": asyncio.SelectorEventLoop}
+
+
+@pytest.fixture
+async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
+    engine = create_engine(empty_database_url)
+    async with engine.begin() as connection:
+        await connection.run_sync(metadata.create_all)
+    yield engine
+    await engine.dispose()
+
+
+@dataclass
+class Broker:
+    channel: AbstractChannel
+    queue: AbstractQueue
+    dead: AbstractQueue
+
+
+@pytest.fixture
+async def broker(rabbitmq_url: str) -> AsyncIterator[Broker]:
+    """Geçici bir quorum kuyruğu. 5. başarısız teslimden sonra olay dead kuyruğuna gider."""
+    suffix = secrets.token_hex(4)
+    connection = await aio_pika.connect_robust(rabbitmq_url)
+    async with connection:
+        channel = await connection.channel()
+        dlx = await channel.declare_exchange(f"test.dlx.{suffix}", aio_pika.ExchangeType.DIRECT)
+        dead = await channel.declare_queue(f"test.events.{suffix}.dlq", exclusive=True)
+        await dead.bind(dlx, routing_key="dead")
+        queue = await channel.declare_queue(
+            f"test.events.{suffix}",
+            durable=True,
+            arguments={
+                "x-queue-type": "quorum",
+                "x-dead-letter-exchange": dlx.name,
+                "x-dead-letter-routing-key": "dead",
+                "x-delivery-limit": 4,
+            },
+        )
+        yield Broker(channel, queue, dead)
+        await queue.delete(if_unused=False, if_empty=False)
+        await dlx.delete()
+
+
+async def _publish(broker: Broker, body: bytes) -> None:
+    await broker.channel.default_exchange.publish(
+        aio_pika.Message(body, delivery_mode=aio_pika.DeliveryMode.PERSISTENT),
+        routing_key=broker.queue.name,
+    )
+
+
+def _body() -> bytes:
+    return json.dumps({**EXAMPLE, "event_id": str(uuid.uuid4())}).encode()
+
+
+async def _get(queue: AbstractQueue, seconds: float = 10) -> AbstractIncomingMessage:
+    """Kuyruğu dinler ve ilk gelen mesajı alır."""
+    arrived: asyncio.Queue[AbstractIncomingMessage] = asyncio.Queue()
+    tag = await queue.consume(arrived.put, no_ack=True)
+    try:
+        return await asyncio.wait_for(arrived.get(), seconds)
+    finally:
+        await queue.cancel(tag)
+
+
+async def _count(engine: AsyncEngine) -> int:
+    async with AsyncSession(engine) as session:
+        return int(
+            (await session.execute(select(func.count()).select_from(processed))).scalar_one()
+        )
+
+
+def _start(
+    engine: AsyncEngine, broker: Broker, url: str, handler: Any, stop: asyncio.Event, **kw: Any
+) -> asyncio.Task[None]:
+    return asyncio.create_task(
+        run_consumer(
+            engine,
+            processed,
+            queue=broker.queue.name,
+            url=url,
+            handlers={("user.deleted", 1): handler},
+            stop=stop,
+            **kw,
+        )
+    )
+
+
+async def test_olay_islenir_ve_onaylanir(
+    engine: AsyncEngine, broker: Broker, rabbitmq_url: str
+) -> None:
+    done = asyncio.Event()
+
+    async def handler(session: AsyncSession, event: Event) -> None:
+        done.set()
+
+    stop = asyncio.Event()
+    task = _start(engine, broker, rabbitmq_url, handler, stop)
+    await _publish(broker, _body())
+    await asyncio.wait_for(done.wait(), 10)
+    stop.set()
+    await asyncio.wait_for(task, 10)
+
+    assert await _count(engine) == 1
+    assert await broker.queue.get(fail=False) is None
+
+
+async def test_bes_kez_islenemeyen_olay_dlqya_duser(
+    engine: AsyncEngine, broker: Broker, rabbitmq_url: str
+) -> None:
+    # delivery-limit 4: RabbitMQ ilk teslimi saymaz, her reject'i sayar. İşleyici tam
+    # 5 kez çağrılır. nack sayılmasaydı olay sonsuza kadar dönerdi (RabbitMQ 4.3+).
+    calls = 0
+
+    async def failing(session: AsyncSession, event: Event) -> None:
+        nonlocal calls
+        calls += 1
+        raise RuntimeError("işleyici düştü")
+
+    stop = asyncio.Event()
+    task = _start(engine, broker, rabbitmq_url, failing, stop)
+    body = _body()
+    await _publish(broker, body)
+    dead = await _get(broker.dead)
+    stop.set()
+    await asyncio.wait_for(task, 10)
+
+    assert dead.body == body
+    assert calls == 5
+
+
+async def test_bozuk_olay_beklemeden_dlqya_duser(
+    engine: AsyncEngine, broker: Broker, rabbitmq_url: str
+) -> None:
+    calls = 0
+
+    async def handler(session: AsyncSession, event: Event) -> None:
+        nonlocal calls
+        calls += 1
+
+    stop = asyncio.Event()
+    task = _start(engine, broker, rabbitmq_url, handler, stop)
+    await _publish(broker, b"{bozuk")
+    dead = await _get(broker.dead)
+    stop.set()
+    await asyncio.wait_for(task, 10)
+
+    assert dead.body == b"{bozuk"
+    assert dead.headers["x-first-death-reason"] == "rejected"
+    assert calls == 0
+
+
+async def test_kapanista_islenen_olay_bitirilir(
+    engine: AsyncEngine, broker: Broker, rabbitmq_url: str
+) -> None:
+    started = asyncio.Event()
+
+    async def slow(session: AsyncSession, event: Event) -> None:
+        started.set()
+        await asyncio.sleep(0.5)
+
+    stop = asyncio.Event()
+    task = _start(engine, broker, rabbitmq_url, slow, stop)
+    await _publish(broker, _body())
+    await asyncio.wait_for(started.wait(), 10)
+    stop.set()
+    await asyncio.wait_for(task, 10)
+
+    assert await _count(engine) == 1
+    assert await broker.queue.get(fail=False) is None
+
+
+async def test_kapanis_suresi_dolarsa_olay_kuyruga_doner(
+    engine: AsyncEngine, broker: Broker, rabbitmq_url: str
+) -> None:
+    started = asyncio.Event()
+
+    async def stuck(session: AsyncSession, event: Event) -> None:
+        started.set()
+        await asyncio.sleep(60)
+
+    stop = asyncio.Event()
+    task = _start(engine, broker, rabbitmq_url, stuck, stop, shutdown_timeout=0.3)
+    body = _body()
+    await _publish(broker, body)
+    await asyncio.wait_for(started.wait(), 10)
+    stop.set()
+    await asyncio.wait_for(task, 10)
+
+    # Olay deneme hakkı yemeden geri döner. Kanal onaylanmamış olayla kapansaydı
+    # RabbitMQ bunu başarısız deneme sayar ve x-delivery-count 1 olurdu.
+    returned = await _get(broker.queue)
+    assert returned.body == body
+    assert returned.headers.get("x-delivery-count", 0) == 0
+    assert await _count(engine) == 0
