@@ -29,6 +29,10 @@ configure_telemetry(app, service="chat", settings=settings)
 - Akan cevabın her parçası için ayrı bir adım açılmaz. Uzun bir cevapta bu adımlar binlerce olurdu.
 - İzler `OTEL_EXPORTER_OTLP_ENDPOINT` adresine gönderilir (Docker içinde `http://otel-lgtm:4318`). Adres boşsa izler hiçbir yere gönderilmez, ama `trace_id` yine üretilir ve log'a yazılır. Testler ve izleme kapalıyken yerelde çalışan servis bu yüzden hata satırı basmaz.
 - İzler arka planda, toplu halde gönderilir ve isteği bekletmez. Servis kapanırken bekleyen izler gönderilir.
+- Log satırları terminale JSON olarak yazılmaya devam eder. Adres verilmişse aynı satırlar OTLP ile Loki'ye de gider. Satırın `extra` alanları Loki'deki kaydın alanları olur. İstek içinde yazılan satır izin kimliğini taşır ve Grafana'da izden o isteğin log'larına geçilebilir. `configure_telemetry` log handler'ını kök logger'a eklediği için `configure_logging`'den sonra çağrılır.
+- Göndericinin kendi uyarıları (`opentelemetry`, `urllib3`) Loki'ye gönderilmez, yalnızca terminale yazılır. İzleme kapalıyken gönderici "gönderemedim" diye uyarı yazar. Bu uyarı da gönderilmeye çalışılsaydı her denemede yeni bir uyarı doğardı.
+
+Log'ları Docker'dan toplamak yerine servisin içinden gönderiyorum. Docker'ın log'larını okuyan bir toplayıcıya Docker'ın yönetim bağlantısını (`docker.sock`) vermem gerekirdi, onu Traefik'e de vermedim. Python'un OpenTelemetry log desteği henüz beta. Terminaldeki JSON satırları da `trace_id` taşıdığı için gerekirse log'ları Docker'dan toplamaya geçmek yalnızca bir ayar değişikliği olur.
 
 Hata cevabının (Problem Details) ve olay zarfının `trace_id` alanı `current_trace_id()` ile doldurulacak.
 
@@ -64,13 +68,13 @@ logger = logging.getLogger(__name__)
 logger.info("message.received", extra={"conversation_id": conversation_id, "seq": 3})
 ```
 
-Olay adının içine değişken koymuyorum (`f"{email} giriş yaptı"` gibi), çünkü olay adı gizlenmez. `content`, `email`, `ip`, `password`, `token` gibi adları taşıyan alanların değeri yazılmadan önce `[gizlendi]` olur. Bu liste yanlışlıkla yazılanı yakalamak içindir, kuralın yerine geçmez. Tam liste `log.py` içindeki `SENSITIVE_KEYS`'te.
+Olay adının içine değişken koymuyorum (`f"{email} giriş yaptı"` gibi), çünkü olay adı gizlenmez. `content`, `email`, `ip`, `password`, `token` gibi adları taşıyan alanların değeri yazılmadan önce `[gizlendi]` olur. Gizlemeyi `RedactSensitiveFields` filtresi yapar. Filtre her handler'a takılı, bu yüzden hem terminale hem Loki'ye giden satır gizlenir. Bu liste yanlışlıkla yazılanı yakalamak içindir, kuralın yerine geçmez. Tam liste `log.py` içindeki `SENSITIVE_KEYS`'te.
 
 uvicorn'un erişim satırı istemcinin IP adresini taşıdığı için kapalı. Traefik'in istek kaydı da aynı nedenle kapalı. Hangi isteğin ne kadar sürdüğü izlerden (trace) görülecek.
 
 ## İzleme verisi kuralı
 
-Log kuralı izlere (trace) ve ölçümlere (metric) de geçerlidir. Bir ize ya da ölçüme eklenen alanlarda mesaj içeriği, sohbet başlığı, e-posta, IP adresi, parola, token ya da anahtar olmaz. Yalnızca kimlikler, sayılar ve durumlar olur. Ölçümün etiketlerine kullanıcı ya da çalışma alanı kimliği de konmaz, çünkü her farklı değer ayrı bir sayaç açar ve ölçüm deposunu şişirir. FastAPI'nin otomatik açtığı adımlara baktım. İstemci adresi olarak Traefik konteynerinin iç adresi yazılıyor, kullanıcının IP'si yazılmıyor. Tarayıcı bilgisi (`http.user_agent`) ise yazılıyor. Bunu Traefik'in izleriyle birlikte ele alacağım.
+Log kuralı izlere (trace) ve ölçümlere (metric) de geçerlidir. Bir ize ya da ölçüme eklenen alanlarda mesaj içeriği, sohbet başlığı, e-posta, IP adresi, parola, token ya da anahtar olmaz. Yalnızca kimlikler, sayılar ve durumlar olur. Ölçümün etiketlerine kullanıcı ya da çalışma alanı kimliği de konmaz, çünkü her farklı değer ayrı bir sayaç açar ve ölçüm deposunu şişirir. Otomatik açılan adımlara baktım. Servisin izinde istemci adresi olarak Traefik konteynerinin iç adresi yazılıyor. Traefik'in izinde ise istemcinin adresi (`client.address`) ve tarayıcı bilgisi (`user_agent.original`) var. Geliştirmede bu adres Docker'ın kendi ağ adresi, kişisel veri değil. Staging'de gerçek IP olacağı için bu alanları toplayıcıda (collector) sileceğim (`infra/README.md`, İzleme).
 
 Bir servis bu paketi kendi `pyproject.toml` dosyasında şöyle alır:
 
