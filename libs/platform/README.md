@@ -67,6 +67,8 @@ metadata = MetaData(naming_convention=NAMING_CONVENTION)
 outbox = outbox_table(metadata)
 ```
 
+Tabloyu veritabanında servisin kendi migration'ı kurar. `outbox_table` sonradan değişirse her servis için yeni bir migration gerekir. Servisin migration testi bunu unutmamı engelliyor: tanım değişip migration yazılmazsa test kırmızı olur. Örneği chat'in ilk migration'ı.
+
 Olayı yazmak için:
 
 ```python
