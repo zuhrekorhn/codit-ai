@@ -109,7 +109,7 @@ Teslim **en az bir kez**dir. Relay gönderdikten sonra ama commit'ten önce çö
 - Veritabanı ya da RabbitMQ geçici olarak erişilemezse hatayı log'a yazar ve sonraki turda yeniden dener. RabbitMQ bağlantısı koparsa aio-pika kendisi yeniden bağlanır.
 - Bir tur 30 saniyeyi aşarsa relay takılmış sayılır, `RelayStuckError` fırlatılır ve süreç kapanır. Docker Compose sağlıksız bir konteyneri yeniden başlatmaz, ama kapanan bir süreci `restart: unless-stopped` ile yeniden başlatır.
 
-RabbitMQ kapalıyken relay çalışmaya devam eder ama hiçbir şey gönderemez, yalnızca hata yazar. Bu durumu ancak "kutuda bekleyen olay sayısı" gibi bir ölçüm gösterebilir. Bu ölçüm Faz 6'da (izleme) eklenecek.
+RabbitMQ kapalıyken relay çalışmaya devam eder ama hiçbir şey gönderemez, yalnızca hata yazar. Bu durumu ancak "kutuda bekleyen olay sayısı" gibi bir ölçüm gösterebilir. Bu ölçümü ve alarmını Faz 6'da diğer alarmlarla birlikte ekleyeceğim (#50).
 
 ## Veritabanı testleri
 
