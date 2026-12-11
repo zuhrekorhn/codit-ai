@@ -48,7 +48,8 @@ Her olay iki kısımdan oluşur:
 
 - Olay adı `<konu>.<geçmiş zaman fiili>` biçimindedir: `message.completed`, `user.deleted`.
 - Olay bir **haberdir**, emir değildir. "Bu oldu" der; dinleyenin ne yapacağını söylemez. Örneğin `user.deleted` neyin silineceğini söylemez, her servis kendi kuralını uygular.
-- Mesaj içeriği, sohbet başlığı ve istek metni hiçbir olaya yazılmaz.
+- Mesaj içeriği, sohbet başlığı ve istek metni hiçbir olaya yazılmaz. Hiçbir şema `content`, `email`, `ip`, `token` gibi kişisel veri taşıyan bir alan adı tanımlamaz. Liste log'un gizleme listesiyle aynıdır (`codit_platform.log.SENSITIVE_KEYS`), kuralı `tests/contracts/` altındaki bir test denetleyecek (#41).
+- Olayların sırası garanti değildir. Dinleyen servis, bir olayın kendisinden önce yazılmış başka bir olaydan önce gelebileceğini hesaba katar.
 - Para tam sayıdır: USD mikro-cent.
 - Yayınlayan servis olayı outbox deseniyle gönderir. Dinleyen servis `event_id`'yi `tbl_processed_events` tablosuna yazar; tekrar gelen olayı yok sayar.
 - İşlenemeyen olay ölü mektup kuyruğuna düşer (ADR 0003). Ayrıntısı aşağıda, "RabbitMQ düzeni" bölümünde.
@@ -96,7 +97,7 @@ Bütün olaylar tek bir exchange'e gider: `codit.events`. Exchange, RabbitMQ'da 
 
 Yayınlayan servis olayı gönderirken routing key olarak olayın adını yazar, örneğin `message.completed`. RabbitMQ bu ada bakarak olayı hangi kuyruklara koyacağına karar verir. Yayınlayan servis olayın kimlere gideceğini bilmez.
 
-Olay kalıcı (persistent) olarak gönderilir. Yayınlayan servis, RabbitMQ olayı aldığını onaylamadan (publisher confirm) outbox satırını gönderildi olarak işaretlemez.
+Olay kalıcı (persistent) olarak gönderilir. Mesajın `traceparent` başlığı, olayı yazan isteğin izini taşır (W3C Trace Context). Dinleyen servis izi bu başlıktan sürdürür. HTTP isteğinde olduğu gibi iz bilgisi gövdede değil başlıkta gider. OpenTelemetry'nin kuyruklar için önerdiği yol budur. Zarftaki `trace_id` insanlar içindir. Destek isteyen kullanıcının numarasıyla olay da bulunabilir. Ölü mektup kuyruğundaki bir olay elle yeniden gönderilirken başlıklar kaybolsa bile bu numara kalır. Yayınlayan servis, RabbitMQ olayı aldığını onaylamadan (publisher confirm) outbox satırını gönderildi olarak işaretlemez.
 
 ### Her servise bir kuyruk
 

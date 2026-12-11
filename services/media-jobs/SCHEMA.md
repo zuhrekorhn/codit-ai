@@ -61,7 +61,8 @@ erDiagram
         uuid id PK "event_id"
         text event_type
         jsonb payload
-        text trace_id
+        integer event_version
+        text traceparent
         timestamptz created_at
         timestamptz published_at "NULL: henüz gönderilmedi"
     }

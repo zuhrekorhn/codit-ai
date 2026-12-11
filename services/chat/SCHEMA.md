@@ -59,7 +59,8 @@ erDiagram
         uuid id PK "event_id"
         text event_type
         jsonb payload
-        text trace_id
+        integer event_version
+        text traceparent
         timestamptz created_at
         timestamptz published_at "NULL: henüz gönderilmedi"
     }
@@ -217,15 +218,16 @@ Kurallar:
 
 ### `tbl_outbox` — giden olaylar
 
-Mimari kural: olay yayınlayan servis outbox desenini kullanır. `chat`, bir mesajı kaydettiği aynı transaction içinde olayı bu tabloya yazar. Ayrı bir süreç tabloyu okuyup olayı RabbitMQ'ya gönderir ve `published_at` sütununu doldurur.
+Mimari kural: olay yayınlayan servis outbox desenini kullanır. `chat`, bir mesajı kaydettiği aynı transaction içinde olayı bu tabloya yazar. Ayrı bir süreç tabloyu okuyup olayı RabbitMQ'ya gönderir ve `published_at` sütununu doldurur. Tablonun tanımı bütün servislerde aynıdır ve `libs/platform`'daki `outbox_table` fonksiyonundan gelecek (#41). Zarfın `producer` alanı tabloda yoktur, gönderen süreç kendi servisinin adını yazar.
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Olayın kimliği (`event_id`). Tüketiciler tekrarı bununla anlar. |
 | `event_type` | text | hayır | Ör. `message.completed`, `message.failed`. |
 | `payload` | jsonb | hayır | Olayın içeriği. Şeması `contracts/events/` altındadır. Mesaj metni asla buraya yazılmaz. |
-| `trace_id` | text | hayır | İzleme kimliği (OpenTelemetry). |
-| `created_at` | timestamptz | hayır | Olayın yazıldığı zaman. |
+| `event_version` | integer | hayır | Payload şemasının sürümü (zarftaki `event_version`). Bir olayın iki sürümü bir süre birlikte gönderildiğinde satırları bu ayırır. |
+| `traceparent` | text | hayır | Olayı yazan isteğin W3C `traceparent` değeri. Gönderen süreç bunu RabbitMQ mesajının başlığına koyar. Zarftaki `trace_id` bu değerin içinden çıkarılır, ayrıca saklanmaz. |
+| `created_at` | timestamptz | hayır | Olayın yazıldığı zaman (zarftaki `occurred_at`). PostgreSQL'de transaction'ın başladığı andır, commit anı değildir. |
 | `published_at` | timestamptz | evet | Kuyruğa gönderildiği zaman. Boşsa henüz gönderilmemiştir. |
 
 ### `tbl_processed_events` — işlenmiş olaylar
