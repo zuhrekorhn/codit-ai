@@ -119,6 +119,29 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # Migration adımları: her servis için bir tane. Servisin kendi imajıyla açılır,
+  # veritabanına uygulanmamış migration'ları uygular ve kapanır. Servis ve worker'ı
+  # bitmeden açılmaz. Bu yüzden "docker compose ps -a" çıktısında "Exited (0)" görünmeleri
+  # normaldir. Tekrar çalışmaları zararsızdır, Alembic yalnızca yenileri uygular.
+  # tests/infra/test_compose_migrations.py her servisin bir adımı olduğunu denetler.
+  account-migrate:
+    build:
+      context: .
+      dockerfile: services/account/Dockerfile
+    profiles: [apps]
+    command: [alembic, -c, /app/services/account/pyproject.toml, upgrade, head]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Parolalar token_urlsafe ile üretildiği için adrese olduğu gibi yazılabilir.
+      ACCOUNT_DATABASE_URL: postgresql+psycopg://account:${ACCOUNT_DB_PASSWORD}@postgres:5432/account
+    # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Bu adımda HTTP yok.
+    healthcheck:
+      disable: true
+    restart: "no"
+
   # Hesap servisi: profil, çalışma alanları, onaylar ve ücretsiz deneme.
   # Portu bilgisayara açık değil, ona yalnızca Traefik'ten ulaşılır.
   account:
@@ -126,10 +149,29 @@ services:
       context: .
       dockerfile: services/account/Dockerfile
     profiles: [apps]
+    depends_on:
+      account-migrate:
+        condition: service_completed_successfully
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
     restart: unless-stopped
+
+  model-migrate:
+    build:
+      context: .
+      dockerfile: services/model/Dockerfile
+    profiles: [apps]
+    command: [alembic, -c, /app/services/model/pyproject.toml, upgrade, head]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MODEL_DATABASE_URL: postgresql+psycopg://model:${MODEL_DB_PASSWORD}@postgres:5432/model
+    healthcheck:
+      disable: true
+    restart: "no"
 
   # Model servisi: model kataloğu, fiyatlar, yönlendirme ve LiteLLM adaptörü.
   # Portu bilgisayara açık değil, ona yalnızca Traefik'ten ulaşılır.
@@ -138,10 +180,29 @@ services:
       context: .
       dockerfile: services/model/Dockerfile
     profiles: [apps]
+    depends_on:
+      model-migrate:
+        condition: service_completed_successfully
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
     restart: unless-stopped
+
+  usage-migrate:
+    build:
+      context: .
+      dockerfile: services/usage/Dockerfile
+    profiles: [apps]
+    command: [alembic, -c, /app/services/usage/pyproject.toml, upgrade, head]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      USAGE_DATABASE_URL: postgresql+psycopg://usage:${USAGE_DB_PASSWORD}@postgres:5432/usage
+    healthcheck:
+      disable: true
+    restart: "no"
 
   # Kullanım servisi: kullanım kayıtları, maliyet özetleri ve admin raporları.
   # Traefik'te yolu yok, dışarıdan çağrılmıyor. Olayları RabbitMQ'dan dinleyecek.
@@ -150,10 +211,29 @@ services:
       context: .
       dockerfile: services/usage/Dockerfile
     profiles: [apps]
+    depends_on:
+      usage-migrate:
+        condition: service_completed_successfully
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
     restart: unless-stopped
+
+  chat-migrate:
+    build:
+      context: .
+      dockerfile: services/chat/Dockerfile
+    profiles: [apps]
+    command: [alembic, -c, /app/services/chat/pyproject.toml, upgrade, head]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      CHAT_DATABASE_URL: postgresql+psycopg://chat:${CHAT_DB_PASSWORD}@postgres:5432/chat
+    healthcheck:
+      disable: true
+    restart: "no"
 
   # Sohbet servisi. Portu bilgisayara açık değil, ona yalnızca Traefik'ten ulaşılır.
   chat:
@@ -161,6 +241,9 @@ services:
       context: .
       dockerfile: services/chat/Dockerfile
     profiles: [apps]
+    depends_on:
+      chat-migrate:
+        condition: service_completed_successfully
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # İzler otel-lgtm'e gider (obs profili). obs kapalıysa chat izleri gönderemez ve
@@ -171,7 +254,7 @@ services:
   # chat'in arka plan süreci. Şimdilik giden kutusundaki olayları RabbitMQ'ya taşır.
   # API'yle aynı imajı kullanır, yalnızca komutu farklıdır.
   # Takılırsa ya da RabbitMQ'ya bağlanamazsa kapanır, restart onu yeniden başlatır.
-  # Migration'ları çalıştırmaz. Önce: uv run alembic -c services/chat/pyproject.toml upgrade head
+  # Migration'ları kendisi çalıştırmaz, chat-migrate bitince açılır.
   chat-worker:
     build:
       context: .
@@ -179,8 +262,8 @@ services:
     profiles: [apps]
     command: ["python", "-m", "chat_service.worker"]
     depends_on:
-      postgres:
-        condition: service_healthy
+      chat-migrate:
+        condition: service_completed_successfully
       # codit.events exchange'ini rabbitmq-setup açar. Exchange yoksa worker açılmaz.
       rabbitmq-setup:
         condition: service_completed_successfully
