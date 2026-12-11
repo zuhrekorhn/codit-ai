@@ -11,6 +11,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.log`: JSON log. Servis açılışta `configure_logging` fonksiyonunu bir kez çağırır, bundan sonra her log satırı tek bir JSON nesnesi olur. uvicorn'un satırları da aynı biçime girer.
 - `codit_platform.db`: veritabanı bağlantısı. `create_engine` servisin veritabanına bağlanan async bağlantı havuzunu kurar. `NAMING_CONVENTION` kısıtların (primary key, unique, foreign key) ad kuralıdır. Ayrıntısı aşağıda.
 - `codit_platform.migrations`: her servisin `migrations/env.py` dosyasının çağırdığı `run_migrations` fonksiyonu.
+- `codit_platform.outbox`: outbox yazıcı. `outbox_table` her servisin `tbl_outbox` tablosunu tanımlar, `write_event` olayı iş verisiyle aynı transaction'a yazar. Ayrıntısı aşağıda.
 - `codit_platform.telemetry`: izleme (OpenTelemetry). `configure_telemetry` her isteğe bir iz açar, `current_trace_id` o anki isteğin izinin kimliğini verir. Ayrıntısı aşağıda.
 
 ## İzleme
@@ -54,6 +55,32 @@ metadata = MetaData(naming_convention=NAMING_CONVENTION)
 Ad kuralı olunca kısıtlara elle ad vermem gerekmiyor. Örneğin `tbl_conversations` tablosundaki `slug` sütununun UNIQUE kısıtı kendiliğinden `uq_tbl_conversations_slug` adını alır. Alembic bir kısıtı sonradan değiştirmek ya da silmek istediğinde onu bu adla bulur.
 
 Tabloları Alembic kurar. Migration uygulama açılırken değil, ayrı bir komutla çalışır. Her servisin `migrations/env.py` dosyası yalnızca `codit_platform.migrations.run_migrations` fonksiyonunu çağırır. Bu fonksiyon veritabanına normal (async olmayan) bağlanır ve henüz uygulanmamış migration'ları sırayla uygular. Her migration kendi transaction'ında çalışır. Biri hata verirse öncekiler kalır. Hata düzeltilip komut tekrar çalıştırılınca kaldığı yerden devam eder. Örnek kurulum `services/chat` klasöründe, komutlar `services/chat/README.md` dosyasında.
+
+## Outbox
+
+Outbox bir "giden kutusu" tablosudur. Servis bir işi kaydederken o işin haberini (olayı) aynı transaction'da `tbl_outbox` tablosuna yazar. Ya ikisi birden kaydedilir ya da hiçbiri. Böylece "mesaj kaydedildi ama haber kayboldu" durumu yaşanmaz. Olayı tablodan alıp RabbitMQ'ya taşıyan süreç ayrı bir iştir (#42).
+
+Tablo her servisin kendi veritabanında durur, tanımı ise burada, tek yerdedir. Servis tabloyu kendi `tables.py` dosyasında açar:
+
+```python
+metadata = MetaData(naming_convention=NAMING_CONVENTION)
+outbox = outbox_table(metadata)
+```
+
+Olayı yazmak için:
+
+```python
+async with session.begin():
+    ...  # iş verisini yaz
+    await write_event(
+        session, outbox, event_type="message.completed", event_version=1, payload={...}
+    )
+```
+
+- `write_event` commit etmez. Commit'i iş verisini yazan kod yapar.
+- Payload JSON'a hazır olmalı. UUID ve tarih gibi değerler önce yazıya çevrilir, çevrilmemişse `write_event` hata verir. Olay adı zarftaki biçime uymuyorsa ya da sürüm 1'den küçükse de hata verir.
+- Olay, isteğin izini (`traceparent`) taşır. İz yoksa (örneğin arka plandaki bir iş yazıyorsa) olay için kısa bir `outbox.write` adımı açılır. Böylece bu iz de Grafana'da kökü olan bir iz olarak görünür.
+- Payload'ın şemaya uyduğunu çalışırken denetlemiyorum. Sözleşme bu kontrolü yayınlayan servisin testine veriyor (`contracts/events/README.md`, Sürümler). Kişisel veri taşıyan alan adları da çalışırken değil, şemalar yazılırken bir testle yakalanıyor. Bu kontrol canlıda tetiklenseydi kullanıcının işlemi de geri alınırdı.
 
 ## Veritabanı testleri
 

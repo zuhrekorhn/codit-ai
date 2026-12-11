@@ -218,7 +218,7 @@ Kurallar:
 
 ### `tbl_outbox` — giden olaylar
 
-Mimari kural: olay yayınlayan servis outbox desenini kullanır. `chat`, bir mesajı kaydettiği aynı transaction içinde olayı bu tabloya yazar. Ayrı bir süreç tabloyu okuyup olayı RabbitMQ'ya gönderir ve `published_at` sütununu doldurur. Tablonun tanımı bütün servislerde aynıdır ve `libs/platform`'daki `outbox_table` fonksiyonundan gelecek (#41). Zarfın `producer` alanı tabloda yoktur, gönderen süreç kendi servisinin adını yazar.
+Mimari kural: olay yayınlayan servis outbox desenini kullanır. `chat`, bir mesajı kaydettiği aynı transaction içinde olayı bu tabloya yazar. Ayrı bir süreç tabloyu okuyup olayı RabbitMQ'ya gönderir ve `published_at` sütununu doldurur. Tablonun tanımı bütün servislerde aynıdır ve `libs/platform`'daki `outbox_table` fonksiyonundan gelir. Zarfın `producer` alanı tabloda yoktur, gönderen süreç kendi servisinin adını yazar.
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
