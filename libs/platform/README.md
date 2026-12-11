@@ -14,6 +14,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.outbox`: outbox yazıcı. `outbox_table` her servisin `tbl_outbox` tablosunu tanımlar, `write_event` olayı iş verisiyle aynı transaction'a yazar. Ayrıntısı aşağıda.
 - `codit_platform.outbox_relay`: giden kutusundaki olayları RabbitMQ'ya taşıyan relay. Servisin worker süreci `run_relay`'i çalıştırır. Ayrıntısı aşağıda.
 - `codit_platform.consumer`: olay tüketicisi. `processed_events_table` her servisin `tbl_processed_events` tablosunu tanımlar, `process_event` gelen olayı bir kez işler, `run_consumer` kuyruğu dinler. Ayrıntısı aşağıda.
+- `codit_platform.http_client`: servisler arası HTTP istemcisi. `ServiceClient` zaman aşımı, tekrar deneme ve izlemeyi kendisi yapar. Ayrıntısı aşağıda.
 - `codit_platform.telemetry`: izleme (OpenTelemetry). `configure_telemetry` her isteğe bir iz açar, `current_trace_id` o anki isteğin izinin kimliğini verir. Ayrıntısı aşağıda.
 
 ## İzleme
@@ -157,6 +158,26 @@ Her olay bir "process" adımı (span) açar. Adımın atası mesajın `tracepare
 - `stop` işaretlenince yeni olay alınmaz. İşlenmekte olan olaylar en fazla 8 saniye beklenir, çünkü Docker SIGTERM'den sonra 10 saniye bekliyor. Bitmeyen olaylar kesilir ve deneme hakkı yemeden kuyruğa bırakılır.
 
 RabbitMQ 4.3'ten beri `basic.nack` deneme sayısını artırmıyor, yalnızca `basic.reject` artırıyor. İlk yazdığım hâlde işleyici hatasında `nack` kullanıyordum. DLQ testi olayın 5 kez değil, durmadan geri geldiğini gösterdi. Hatalı olay hiç ölü mektup kuyruğuna düşmeyecekti. Testler kuyruk ayarlarını kendi geçici kuyruklarında argümanla veriyor. Bu yüzden `infra/rabbitmq/definitions.json`'ı değil, RabbitMQ'nun sayma davranışını doğruluyorlar.
+
+## HTTP istemcisi
+
+Bir servis başka bir servisi `ServiceClient` ile çağırır. Hedef servis başına bir istemci açılır ve servis kapanırken kapatılır. Servisin `adapters/` katmanı istemciyi sarar, `application` katmanı onu `ports/` arayüzü üzerinden görür.
+
+```python
+async with ServiceClient("billing", settings.billing_url) as billing:
+    response = await billing.post("/internal/reservations", json=body)
+```
+
+- Her denemede bağlanma için 2 saniye, okuma için 5 saniye sınır var. Çağıran ikisini de değiştirebilir.
+- Yalnızca geçici hatalar tekrar denenir: ağ hatası, zaman aşımı, `502`, `503` ve `504`. En fazla 2 tekrar yapılır. Tekrardan önce rastgele bir süre beklenir ve bu süre her tekrarda büyür. Böylece çöken bir servise bütün istemciler aynı anda yüklenmez. Servisler arası istekler doğal anahtar taşıdığı için tekrar güvenlidir (`contracts/openapi/README.md`, 3. bölüm).
+- `4xx` cevaplar kesindir ve tekrar denenmez. `account`'un `429 trial_exhausted` cevabı buna bir örnek. `500` de tekrar denenmez, çünkü kod hatası tekrar edince düzelmez. Bu cevaplar çağırana olduğu gibi döner.
+- Tekrar denenmemesi gereken uçlar `retry=False` ile çağrılır. `model`'in `/internal/completions` ucu buna bir örnek, çünkü ikinci deneme ikinci bir model çağrısı olur.
+- Servis cevap veremezse `ServiceUnavailableError` fırlatılır. API katmanı bunu `503 service_unavailable` olarak döner.
+- Akan cevap `stream()` ile açılır ve hiç tekrar denenmez. İki parça arasında en fazla 30 saniye beklenir, çünkü `model` 15 saniyede bir ping gönderir. Akış başladıktan sonraki ağ hatası olduğu gibi çıkar, çağıran onu yakalar.
+- Her deneme kendi CLIENT adımını (span) açar ve `traceparent` başlığıyla izi sürdürür. Çağrılan servisin adımı bu denemenin altında görünür. Tekrar denemelerde adımın `http.request.resend_count` alanı kaçıncı tekrar olduğunu söyler.
+- Başarısız her deneme log'a `http_client.attempt_failed` olarak yazılır: hedef servis, yöntem, yol, deneme numarası ve hata türü. İstek ve cevap gövdesi yazılmaz.
+
+Testlerin çoğu ağı `httpx2.MockTransport` ile taklit ediyor. Zaman aşımı testi ise bağlantıyı kabul edip hiç cevap vermeyen gerçek bir TCP sunucusuna gidiyor.
 
 ## Veritabanı testleri
 
