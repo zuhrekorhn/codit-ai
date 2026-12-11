@@ -12,7 +12,7 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | `apps` | Traefik, chat | Servisleri gateway üzerinden denerken |
 | `llm` | LiteLLM | Model isteği gereken işlerde (Faz 3'ten itibaren). İmajı yaklaşık 4 GB. |
 | `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
-| `obs` | Grafana, Prometheus, Loki, Tempo | Log, metrik ve iz bakarken (Faz 6'dan itibaren) |
+| `obs` | otel-lgtm (Grafana, Loki, Tempo, Prometheus) | Log, ölçüm ve iz bakarken |
 
 Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, Traefik ve chat var.
 
@@ -140,6 +140,41 @@ IP adresi başına saniyede ortalama 50 istek, kısa süreli 100 isteğe kadar i
 - Traefik'e Docker'ın yönetim bağlantısını (`docker.sock`) vermedim. Traefik servisleri bu bağlantıdan kendisi bulabilirdi. Ama bağlantıyı ele geçiren biri bilgisayarda her şeyi yapabilir. Tabloyu dosyada tutuyorum.
 - İstek kaydı (access log) kapalı. Her satırda istemcinin IP adresi olurdu, IP adresi de kişisel veri.
 - HTTPS ve Keycloak'ın Traefik arkasına alınması staging'le gelecek. `traceparent` başlığını izleme işleri (#39, #40) ekleyecek.
+
+## İzleme (otel-lgtm)
+
+Servislerin ne yaptığını görmek için üç tür veri toplanır:
+
+| Veri | Ne gösterir | Nerede durur |
+|---|---|---|
+| İz (trace) | Bir isteğin servisler arasındaki yolculuğu ve her adımın ne kadar sürdüğü | Tempo |
+| Log | Servislerin yazdığı satırlar | Loki |
+| Ölçüm (metric) | Sayılar, örneğin saniyedeki istek ve hata sayısı | Prometheus |
+
+Geliştirmede bunların hepsi ve onları gösteren Grafana `grafana/otel-lgtm` adlı tek bir konteynerde çalışır. Bu imaj yalnızca geliştirme içindir. Staging'de parçalar ayrı ayrı kurulacak.
+
+Açmak için:
+
+```
+docker compose --profile obs up -d
+```
+
+Grafana http://127.0.0.1:3001 adresinde. Giriş istemez. Sol menüdeki "Explore" sayfasında üstten veri kaynağını seçersin: izler için Tempo, log'lar için Loki, ölçümler için Prometheus. Grafana'nın varsayılan portu 3000, ama 3000'i ileride arayüz kullanacak. Bu yüzden 3001'e aldım.
+
+Servisler veriyi OpenTelemetry'nin standart yoluyla (OTLP) gönderir:
+
+| Gönderen | Adres |
+|---|---|
+| Docker içindeki bir servis | `http://otel-lgtm:4318` |
+| Bilgisayarda çalışan bir süreç | `http://127.0.0.1:4318` |
+
+Servislerin veri göndermesini #40 ekleyecek. O zamana kadar Grafana boş görünür.
+
+Veri kalıcı değil. Konteyner silinince izleme verisi de silinir. Geliştirmede bu veriye sonradan ihtiyaç olmaz, disk de dolmaz.
+
+Grafana'ya şifresiz ve yönetici yetkisiyle girilir. Bu ancak portlar yalnızca bu bilgisayara açık olduğu için kabul edilebilir.
+
+İzlere, log'lara ve ölçümlere de mesaj içeriği ve kişisel veri girmez. Kural `libs/platform/README.md`'de.
 
 ## Keycloak
 
@@ -274,6 +309,7 @@ docker compose up -d                          # profilsiz parçaları arka pland
 docker compose --profile apps up -d --build   # Traefik'i ve chat'i de açar
 docker compose --profile llm up -d            # LiteLLM'i de açar
 docker compose --profile auth up -d           # Keycloak'ı da açar
+docker compose --profile obs up -d            # izlemeyi (Grafana) de açar
 docker compose --profile auth --profile obs up -d
 docker compose ps                             # çalışanları ve sağlık durumlarını gösterir
 docker compose logs -f <parça>                # bir parçanın logunu izler
@@ -302,4 +338,4 @@ Dosyayı değiştirdikten sonra Docker Desktop kapatılır, PowerShell'de `wsl -
 docker info --format "{{.MemTotal}}"
 ```
 
-Bütün profiller birden açıkken 6 GB yetmezse önce `obs` kapatılır.
+Bütün profiller birden açıkken 6 GB yetmezse önce `obs` kapatılır. İzleme konteyneri açıkken yaklaşık 550 MB bellek kullanıyor.

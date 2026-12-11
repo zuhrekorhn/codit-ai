@@ -6,7 +6,7 @@
 #   llm          LiteLLM (model geçidi)
 #   apps         Traefik (gateway) ve iş servisleri
 #   auth         Keycloak
-#   obs          Grafana, Prometheus, Loki, Tempo
+#   obs          izleme: Grafana, Loki, Tempo, Prometheus (otel-lgtm, tek konteyner)
 #
 # Parçaların ayar dosyaları (başlangıç betikleri, kuyruk tanımları) infra/ altında durur.
 # İmajlar sabit sürümle yazılır, "latest" kullanılmaz.
@@ -172,6 +172,28 @@ services:
       timeout: 5s
       retries: 12
       start_period: 60s
+    restart: unless-stopped
+
+  # İzleme: log'lar (Loki), istek izleri (Tempo), ölçümler (Prometheus) ve hepsini gösteren
+  # Grafana tek konteynerde. Yalnızca geliştirme içindir, staging'de parçalar ayrı kurulur.
+  # Servisler veriyi OpenTelemetry (OTLP) ile otel-lgtm:4318'e gönderir.
+  # Veri kalıcı değil: konteyner silinince izleme verisi de silinir.
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.42.0
+    profiles: [obs]
+    ports:
+      # Grafana. 3000'i arayüz (Next.js) kullanacak, bu yüzden 3001.
+      # Grafana'ya şifresiz ve yönetici yetkisiyle girilir. Bu ancak port yalnızca
+      # bu bilgisayara açık olduğu için kabul edilebilir.
+      - "127.0.0.1:3001:3000"
+      - "127.0.0.1:4317:4317" # OTLP gRPC: bilgisayarda çalışan bir süreç için
+      - "127.0.0.1:4318:4318" # OTLP HTTP: bilgisayarda çalışan bir süreç için
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
     restart: unless-stopped
 
   # Model geçidi. Ayarları infra/litellm/config.yaml'da, kararların gerekçesi ADR 0010'da.

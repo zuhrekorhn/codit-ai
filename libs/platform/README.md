@@ -46,7 +46,11 @@ logger.info("message.received", extra={"conversation_id": conversation_id, "seq"
 
 Olay adının içine değişken koymuyorum (`f"{email} giriş yaptı"` gibi), çünkü olay adı gizlenmez. `content`, `email`, `ip`, `password`, `token` gibi adları taşıyan alanların değeri yazılmadan önce `[gizlendi]` olur. Bu liste yanlışlıkla yazılanı yakalamak içindir, kuralın yerine geçmez. Tam liste `log.py` içindeki `SENSITIVE_KEYS`'te.
 
-uvicorn'un erişim satırı istemcinin IP adresini taşıdığı için kapalı. İstek kayıtları gateway'de (Traefik) tutulur.
+uvicorn'un erişim satırı istemcinin IP adresini taşıdığı için kapalı. Traefik'in istek kaydı da aynı nedenle kapalı. Hangi isteğin ne kadar sürdüğü izlerden (trace) görülecek.
+
+## İzleme verisi kuralı
+
+Log kuralı izlere (trace) ve ölçümlere (metric) de geçerlidir. Bir ize ya da ölçüme eklenen alanlarda mesaj içeriği, sohbet başlığı, e-posta, IP adresi, parola, token ya da anahtar olmaz. Yalnızca kimlikler, sayılar ve durumlar olur. Ölçümün etiketlerine kullanıcı ya da çalışma alanı kimliği de konmaz, çünkü her farklı değer ayrı bir sayaç açar ve ölçüm deposunu şişirir. Bu kuralı OpenTelemetry kodu (#40) uygulayacak.
 
 Bir servis bu paketi kendi `pyproject.toml` dosyasında şöyle alır:
 
