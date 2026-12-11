@@ -1,14 +1,50 @@
 # model servisi
 
-Durum: henüz kod yok (Faz 2–3).
+Durum: kod iskeleti kuruldu (#45). Şimdilik yalnızca `GET /health` ucu var. Tablolar ve uçlar Faz 3'te gelecek.
 
 ## Sorumluluk
 Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları. Görsel ve video sağlayıcılarını `media-jobs` çağırır.
 
 ## Sahip olduğu veri
-modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları
+modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
 
 ## Yayınladığı olaylar
 şimdilik yok (planlanan: model.added, model.deactivated, model.price_changed)
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.
+
+## Çalıştırma
+
+Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla açılır:
+
+```
+uv run uvicorn model_service.main:app --reload
+```
+
+Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler kökte `uv run pytest` ile çalışır.
+
+## Veritabanı ve migration
+
+model kendi `model` veritabanına `MODEL_DATABASE_URL` adresiyle bağlanır. Örneği kökteki `.env.example` dosyasında. Ayar `model_service/config.py` içindeki `ModelSettings` sınıfında.
+
+Tablolar `model_service/adapters/tables.py` dosyasında tanımlanır, migration dosyaları `migrations/versions/` klasöründe durur. Henüz tablo ve migration yok. Komutlar ve kurallar chat'tekiyle aynı ([services/chat/README.md](../chat/README.md), "Veritabanı ve migration"), yalnızca yol değişir:
+
+```
+uv run alembic -c services/model/pyproject.toml upgrade head
+```
+
+`tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır.
+
+## Docker
+
+İmaj repo kökünden derlenir:
+
+```
+docker build -f services/model/Dockerfile -t codit-model .
+```
+
+İmaja yalnızca model'in ve `codit_platform`'un bağımlılıkları girer. Servis `app` kullanıcısıyla çalışır, Docker sağlığı `/health`'ten kontrol eder. CI her PR'da imajı derleyip `/health`'i dener. Compose'da `apps` profiliyle açılır. Traefik `/v1/models` ve admin uçlarını (`/v1/admin/models`, `/v1/admin/routing-rules`) bu servise gönderir. `/internal/` uçları dışarıya açılmaz.
+
+## Import kuralları
+
+Bu klasördeki `ruff.toml` dosyası diğer servislerin paketlerini yasaklar. Katmanların kuralları `model_service/<katman>/ruff.toml` dosyalarındadır. Alt klasördeki `ruff.toml` üstteki yasak listesini devralmadığı için diğer servislerin yasağı her katman dosyasında tekrar yazılıdır.

@@ -9,12 +9,12 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | Profil | Parçalar | Ne zaman gerekir |
 |---|---|---|
 | (profilsiz) | PostgreSQL, Redis, RabbitMQ | Her zaman. Profili olmayan parça her `up` komutunda açılır. |
-| `apps` | Traefik, account, chat, chat-worker | Servisleri gateway üzerinden denerken |
+| `apps` | Traefik, account, chat, chat-worker, model | Servisleri gateway üzerinden denerken |
 | `llm` | LiteLLM | Model isteği gereken işlerde (Faz 3'ten itibaren). İmajı yaklaşık 4 GB. |
 | `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
 | `obs` | otel-lgtm (Grafana, Loki, Tempo, Prometheus) | Log, ölçüm ve iz bakarken |
 
-Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, Traefik, account, chat ve chat-worker var.
+Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, Traefik, account, chat, chat-worker ve model var.
 
 ## İlk kurulum
 
@@ -102,7 +102,7 @@ Açmak için:
 docker compose --profile apps up -d --build
 ```
 
-Bu komut Traefik'i, account'u ve chat'i açar. `--build` servislerin imajlarını koddaki son haliyle yeniden derler. Gateway'in adresi `127.0.0.1:8000`. Servislerin portları bilgisayara açık değil, onlara yalnızca Traefik'ten ulaşılır.
+Bu komut Traefik'i, account'u, chat'i ve model'i açar. `--build` servislerin imajlarını koddaki son haliyle yeniden derler. Gateway'in adresi `127.0.0.1:8000`. Servislerin portları bilgisayara açık değil, onlara yalnızca Traefik'ten ulaşılır.
 
 Aynı komut chat'in worker sürecini (`chat-worker`) de açar. Worker giden kutusundaki olayları RabbitMQ'ya taşır, HTTP portu yoktur. Worker migration çalıştırmaz. chat'in veritabanı boşsa önce `uv run alembic -c services/chat/pyproject.toml upgrade head` çalıştırılır.
 
@@ -125,7 +125,7 @@ docker compose --profile apps restart traefik
 - Tabloda olmayan her yol `404` alır.
 - `/internal/` uçları ve `/health` dışarıya hiç açılmaz.
 - `account` ve `model` henüz yazılmadı. Onlara giden istekler şimdilik `502` alır.
-- Traefik account'un ve chat'in `/health` ucuna bakar. Servis çalışmıyorsa ona istek göndermez, istek `503` alır. Bu kontrolü `model` yazılınca ona da ekleyeceğim.
+- Traefik account'un, chat'in ve model'in `/health` ucuna bakar. Servis çalışmıyorsa ona istek göndermez, istek `503` alır.
 
 Tablo sözleşmelerdeki yollarla birebir eşleşmeli. `tests/infra/test_traefik_routes.py` her dış ucun kendi servisine gittiğini, iç uçların ve `/health`'in hiçbir yere gitmediğini denetler. Sözleşmeye yeni bir dış uç eklersen bu dosyaya da eklemen gerekir, yoksa test kırmızı olur.
 

@@ -81,6 +81,7 @@ updates:
     directories:
       - /services/account
       - /services/chat
+      - /services/model
     schedule:
       interval: weekly
       day: monday

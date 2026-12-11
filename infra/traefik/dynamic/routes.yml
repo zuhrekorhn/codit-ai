@@ -50,8 +50,6 @@ http:
 
   services:
     # healthCheck: Traefik servisin /health ucuna bakar, çalışmayan servise istek göndermez.
-    # model henüz yazılmadı. Ona giden istekler servis açılana kadar 502 alır. healthCheck'i
-    # servis yazılınca eklenecek. Şimdi eklenseydi Traefik her 10 saniyede bir log'a uyarı yazardı.
     account:
       loadBalancer:
         servers:
@@ -72,3 +70,7 @@ http:
       loadBalancer:
         servers:
           - url: http://model:8000
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
