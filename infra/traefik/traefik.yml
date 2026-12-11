@@ -1,0 +1,38 @@
+# Traefik'in sabit ayarları. Değişince Traefik'i yeniden başlatmak gerekir.
+# Yönlendirme tablosu dynamic/ klasöründe. Linux'ta Traefik o dosyalar değişince kendiliğinden
+# okur. Windows'ta Docker Desktop dosya değişikliğini konteynere iletmediği için Traefik'i
+# yeniden başlatmak gerekir.
+
+entryPoints:
+  # Dış istekler. Bilgisayarda 127.0.0.1:8000'e bağlı.
+  web:
+    address: ":80"
+  # Yönetim ekranı ve sağlık kontrolü. Bilgisayarda yalnızca 127.0.0.1:8081'e bağlı.
+  traefik:
+    address: ":8080"
+
+providers:
+  # Yönlendirme tablosu dosyadan okunur. Traefik'e Docker'ın yönetim bağlantısı
+  # (docker.sock) verilmez. O bağlantıyı ele geçiren biri bilgisayarda her şeyi yapabilir.
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+api:
+  dashboard: true
+  # Yönetim ekranı traefik giriş noktasında, şifresiz açılır. Bu yüzden o port
+  # yalnızca 127.0.0.1'e bağlı. Canlıda yönetim ekranı açılmaz.
+  insecure: true
+
+ping:
+  entryPoint: traefik
+
+log:
+  level: INFO
+
+# İstek kaydı (access log) kapalı. Açılsaydı her satırda istemcinin IP adresi olurdu,
+# IP adresi de kişisel veri.
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false

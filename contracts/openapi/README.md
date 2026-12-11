@@ -173,7 +173,7 @@ Bir servis başka bir servisi çağırdığında (ör. `chat` → `billing` reze
 
 - Her servisin Keycloak'ta kendi istemcisi (client) vardır ve token'ı client credentials yöntemiyle alır. Token'da çağıranın adı (`azp`, ör. `chat`) yazar.
 - Servis token'ı süresi dolana kadar saklanır ve tekrar kullanılır; her çağrıda yeniden alınmaz.
-- Servislerin birbirine açtığı uçlar `/internal/` ile başlar. Traefik bu uçları dışarıya açmaz.
+- Servislerin birbirine açtığı uçlar `/internal/` ile başlar. Traefik bu uçları dışarıya açmaz. `tests/infra/test_traefik_routes.py` bunu denetler.
 - Çağrılan servis token'ı doğrular ve çağıranın o uca izinli olup olmadığına bakar. Örnek: `billing`'in `/internal/reservations` ucunu yalnızca `chat` ve `media-jobs` çağırabilir.
 - Servis token'ında kullanıcı yoktur. `/internal/` uçlarında çalışma alanı ve kullanıcı kimliği istek gövdesinde gelir; çağıran doğrulanmış bir servis olduğu için buna güvenilir. "Kimlik gövdeden alınmaz" kuralı kullanıcıya açık uçlar içindir.
 

@@ -9,11 +9,12 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | Profil | Parçalar | Ne zaman gerekir |
 |---|---|---|
 | (profilsiz) | PostgreSQL, Redis, RabbitMQ | Her zaman. Profili olmayan parça her `up` komutunda açılır. |
+| `apps` | Traefik, chat | Servisleri gateway üzerinden denerken |
 | `llm` | LiteLLM | Model isteği gereken işlerde (Faz 3'ten itibaren). İmajı yaklaşık 4 GB. |
 | `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
 | `obs` | Grafana, Prometheus, Loki, Tempo | Log, metrik ve iz bakarken (Faz 6'dan itibaren) |
 
-Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak ve LiteLLM var.
+Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, Traefik ve chat var.
 
 ## İlk kurulum
 
@@ -90,6 +91,55 @@ docker compose logs rabbitmq-setup
 ```
 
 Düzeni RabbitMQ'nun kendisine açılırken yükletmedim. O yolu seçince RabbitMQ giriş kullanıcısını açmıyor, kullanıcı da parolasıyla birlikte düzen dosyasına yazılmak zorunda kalıyor. Parolanın repoya girmemesi için düzeni ayrı bir adımla yüklüyorum.
+
+## Traefik
+
+Traefik gateway'dir. Dışarıdan gelen her istek önce ona gelir, o da isteği yoluna göre doğru servise iletir. JWT'yi Traefik doğrulamaz, her servis kendisi doğrular (ADR 0004).
+
+Açmak için:
+
+```
+docker compose --profile apps up -d --build
+```
+
+Bu komut Traefik'i ve chat'i açar. `--build` chat'in imajını koddaki son haliyle yeniden derler. Gateway'in adresi `127.0.0.1:8000`. chat'in portu bilgisayara açık değil, ona yalnızca Traefik'ten ulaşılır.
+
+Traefik'in yönetim ekranı http://127.0.0.1:8081/dashboard/ adresinde. Hangi yönlendiricinin hangi servise gittiğini ve servislerin çalışıp çalışmadığını orada görebilirsin.
+
+### Yönlendirme tablosu
+
+Tablo `infra/traefik/dynamic/routes.yml` dosyasında. Windows'ta Docker Desktop dosya değişikliğini konteynere iletmiyor, bu yüzden dosyayı değiştirdikten sonra Traefik'i yeniden başlatmak gerekir:
+
+```
+docker compose --profile apps restart traefik
+```
+
+| Yol | Servis |
+|---|---|
+| `/v1/me`, `/v1/trial-sessions` | `account` |
+| `/v1/workspaces/{id}/conversations`, `/v1/workspaces/{id}/messages`, `/v1/trial/` | `chat` |
+| `/v1/models`, `/v1/admin/models`, `/v1/admin/routing-rules` | `model` |
+
+- Tabloda olmayan her yol `404` alır.
+- `/internal/` uçları ve `/health` dışarıya hiç açılmaz.
+- `account` ve `model` henüz yazılmadı. Onlara giden istekler şimdilik `502` alır.
+- Traefik chat'in `/health` ucuna bakar ve chat çalışmıyorsa ona istek göndermez, istek `503` alır. Bu kontrolü `account` ve `model` yazılınca onlara da ekleyeceğim.
+
+Tablo sözleşmelerdeki yollarla birebir eşleşmeli. `tests/infra/test_traefik_routes.py` her dış ucun kendi servisine gittiğini, iç uçların ve `/health`'in hiçbir yere gitmediğini denetler. Sözleşmeye yeni bir dış uç eklersen bu dosyaya da eklemen gerekir, yoksa test kırmızı olur.
+
+### Akan cevaplar
+
+Sohbet cevapları parça parça akarak gelecek (SSE) ve dakikalarca sürebilecek. Traefik'te akışı kesen bir zaman aşımı ya da cevabı biriktiren bir ayar yok. Bunu geçici bir deneme sunucusuyla denedim. Parçalar saniye saniye geldi, 70 saniyelik bir beklemeden sonra gelen parça da ulaştı. Traefik'e yeni bir ara katman (middleware) eklerken akışı bozmadığına bakmak gerekir. Örneğin `buffering` ara katmanı cevabı biriktirir.
+
+### Hız sınırı
+
+IP adresi başına saniyede ortalama 50 istek, kısa süreli 100 isteğe kadar izin var. Aşılınca Traefik `429` döner. Bu sınır yalnızca bot ve aşırı istek dalgaları için. Bir ofisteki herkes tek IP'den görünebildiği için cömert tuttum. Kullanıcı başına asıl sınırı servisler koyacak.
+
+### Bilerek yapmadıklarım
+
+- Traefik'e Docker'ın yönetim bağlantısını (`docker.sock`) vermedim. Traefik servisleri bu bağlantıdan kendisi bulabilirdi. Ama bağlantıyı ele geçiren biri bilgisayarda her şeyi yapabilir. Tabloyu dosyada tutuyorum.
+- İstek kaydı (access log) kapalı. Her satırda istemcinin IP adresi olurdu, IP adresi de kişisel veri.
+- HTTPS ve Keycloak'ın Traefik arkasına alınması staging'le gelecek. `traceparent` başlığını izleme işleri (#39, #40) ekleyecek.
 
 ## Keycloak
 
@@ -221,6 +271,7 @@ Repo kökünde çalıştırılır.
 
 ```
 docker compose up -d                          # profilsiz parçaları arka planda açar
+docker compose --profile apps up -d --build   # Traefik'i ve chat'i de açar
 docker compose --profile llm up -d            # LiteLLM'i de açar
 docker compose --profile auth up -d           # Keycloak'ı da açar
 docker compose --profile auth --profile obs up -d
