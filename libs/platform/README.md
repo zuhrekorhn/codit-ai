@@ -173,11 +173,15 @@ async with ServiceClient("billing", settings.billing_url) as billing:
 - `4xx` cevaplar kesindir ve tekrar denenmez. `account`'un `429 trial_exhausted` cevabı buna bir örnek. `500` de tekrar denenmez, çünkü kod hatası tekrar edince düzelmez. Bu cevaplar çağırana olduğu gibi döner.
 - Tekrar denenmemesi gereken uçlar `retry=False` ile çağrılır. `model`'in `/internal/completions` ucu buna bir örnek, çünkü ikinci deneme ikinci bir model çağrısı olur.
 - Servis cevap veremezse `ServiceUnavailableError` fırlatılır. API katmanı bunu `503 service_unavailable` olarak döner.
+- Her istemcinin bir devre kesicisi var. Üst üste 5 çağrı başarısız olursa devre açılır. 30 saniye boyunca o servise istek gitmez ve çağıran zaman aşımını beklemeden hemen `ServiceUnavailableError` alır. Süre dolunca tek bir deneme isteği gider, bu sırada diğer istekler yine gönderilmez. Deneme başarılıysa devre kapanır, değilse 30 saniye daha açık kalır. Devre açılınca log'a `http_client.circuit_opened`, kapanınca `http_client.circuit_closed` yazılır.
+- Tekrarları olan bir çağrı devre için tek bir sonuç sayılır. Yoksa tek bir kötü çağrı (üç deneme) devreyi neredeyse açardı. `4xx` ve `500` başarısızlık sayılmaz, çünkü servis ayakta ve cevap veriyor. Akan cevabın açılamaması da başarısızlık sayılır.
+- Deneme isteğini gönderen görev iptal edilirse sıradaki çağrı yeni deneme olur. Yoksa devre hep yarı açık kalırdı.
+- Devrenin durumu süreç içinde tutulur. Bir servisin birden çok kopyası varsa her kopyanın kendi devresi olur. Kopyalar aynı servisin çöktüğünü ayrı ayrı fark eder, bu bir sorun değil.
 - Akan cevap `stream()` ile açılır ve hiç tekrar denenmez. İki parça arasında en fazla 30 saniye beklenir, çünkü `model` 15 saniyede bir ping gönderir. Akış başladıktan sonraki ağ hatası olduğu gibi çıkar, çağıran onu yakalar.
 - Her deneme kendi CLIENT adımını (span) açar ve `traceparent` başlığıyla izi sürdürür. Çağrılan servisin adımı bu denemenin altında görünür. Tekrar denemelerde adımın `http.request.resend_count` alanı kaçıncı tekrar olduğunu söyler.
 - Başarısız her deneme log'a `http_client.attempt_failed` olarak yazılır: hedef servis, yöntem, yol, deneme numarası ve hata türü. İstek ve cevap gövdesi yazılmaz.
 
-Testlerin çoğu ağı `httpx2.MockTransport` ile taklit ediyor. Zaman aşımı testi ise bağlantıyı kabul edip hiç cevap vermeyen gerçek bir TCP sunucusuna gidiyor.
+Testlerin çoğu ağı `httpx2.MockTransport` ile taklit ediyor. Devre kesici testleri saati dışarıdan veriyor (`clock`), bu yüzden 30 saniye beklemiyorlar. Zaman aşımı testi ise bağlantıyı kabul edip hiç cevap vermeyen gerçek bir TCP sunucusuna gidiyor.
 
 ## Veritabanı testleri
 

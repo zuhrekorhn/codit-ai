@@ -6,7 +6,7 @@ gerçek bir TCP sunucusuna gider. Bu sunucu bağlantıyı kabul eder ama hiç ce
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Coroutine
 
 import httpx2
 import pytest
@@ -18,7 +18,11 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 pytestmark = pytest.mark.anyio
 
-Handler = Callable[[httpx2.Request], httpx2.Response]
+# MockTransport hem normal hem async fonksiyon kabul eder.
+Handler = (
+    Callable[[httpx2.Request], httpx2.Response]
+    | Callable[[httpx2.Request], Coroutine[None, None, httpx2.Response]]
+)
 
 
 @pytest.fixture
@@ -214,3 +218,173 @@ async def test_her_deneme_izi_surdurur_ve_kendi_adimini_acar() -> None:
         _, sent_trace_id, sent_span_id, _ = request.headers["traceparent"].split("-")
         assert sent_trace_id == trace_id
         assert sent_span_id == f"{span.context.span_id:016x}"
+
+
+# Devre kesici. Saat dışarıdan verilir, testler 30 saniye beklemez.
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class Service:
+    """Sahte servis. Her isteğe o anki durum koduyla cevap verir, gelen istekleri sayar."""
+
+    def __init__(self, status: int) -> None:
+        self.status = status
+        self.requests = 0
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests += 1
+        return httpx2.Response(self.status)
+
+
+async def _fail(client: ServiceClient, times: int) -> None:
+    for _ in range(times):
+        with pytest.raises(ServiceUnavailableError):
+            await client.get("/internal/reservations/r-1")
+
+
+async def test_ust_uste_bes_basarisiz_cagridan_sonra_istek_gonderilmez() -> None:
+    billing = Service(503)
+    async with _client(billing, clock=Clock()) as client:
+        await _fail(client, 5)
+        # Her çağrı üç deneme yaptı. Tekrarları olan bir çağrı tek bir hata sayılır.
+        assert billing.requests == 15
+
+        await _fail(client, 1)
+
+    assert billing.requests == 15
+
+
+async def test_kesin_cevaplar_devreyi_acmaz() -> None:
+    # 4xx ve 500 servisin ayakta olduğunu gösterir.
+    billing = Service(500)
+    async with _client(billing, clock=Clock()) as client:
+        for _ in range(6):
+            await client.get("/internal/reservations/r-1")
+
+    assert billing.requests == 6
+
+
+async def test_basarili_cagri_hata_sayacini_sifirlar() -> None:
+    billing = Service(503)
+    async with _client(billing, clock=Clock()) as client:
+        await _fail(client, 4)
+        billing.status = 200
+        await client.get("/internal/reservations/r-1")
+        billing.status = 503
+        await _fail(client, 4)
+        sent = billing.requests
+
+        await _fail(client, 1)
+
+    assert billing.requests == sent + 3
+
+
+async def test_bekleme_bitince_deneme_istegi_basariliysa_devre_kapanir() -> None:
+    billing = Service(503)
+    clock = Clock()
+    async with _client(billing, clock=clock) as client:
+        await _fail(client, 5)
+        billing.status = 200
+        clock.now += 29.9
+        await _fail(client, 1)
+
+        clock.now += 0.1
+        first = await client.get("/internal/reservations/r-1")
+        second = await client.get("/internal/reservations/r-1")
+
+    assert first.status_code == second.status_code == 200
+    assert billing.requests == 15 + 2
+
+
+async def test_deneme_istegi_basarisizsa_devre_otuz_saniye_daha_acik_kalir() -> None:
+    billing = Service(503)
+    clock = Clock()
+    async with _client(billing, clock=clock) as client:
+        await _fail(client, 5)
+        clock.now += 30
+        await _fail(client, 1)
+        assert billing.requests == 15 + 3
+
+        clock.now += 29.9
+        await _fail(client, 1)
+        assert billing.requests == 15 + 3
+
+        clock.now += 0.1
+        billing.status = 200
+        await client.get("/internal/reservations/r-1")
+
+    assert billing.requests == 15 + 3 + 1
+
+
+async def test_deneme_istegi_surerken_diger_istekler_gonderilmez() -> None:
+    clock = Clock()
+    release = asyncio.Event()
+    statuses = iter([503] * 15)
+    requests = 0
+
+    async def billing(request: httpx2.Request) -> httpx2.Response:
+        nonlocal requests
+        requests += 1
+        status = next(statuses, None)
+        if status is None:
+            await release.wait()
+            return httpx2.Response(200)
+        return httpx2.Response(status)
+
+    async with _client(billing, clock=clock) as client:
+        await _fail(client, 5)
+        clock.now += 30
+        trial = asyncio.create_task(client.get("/internal/reservations/r-1"))
+        await asyncio.sleep(0)
+        await _fail(client, 1)
+        release.set()
+        response = await trial
+
+    assert response.status_code == 200
+    assert requests == 15 + 1
+
+
+async def test_yarida_kesilen_deneme_istegi_devreyi_kilitlemez() -> None:
+    # Deneme isteğini gönderen görev iptal edilirse sonraki çağrı yeni deneme olur.
+    clock = Clock()
+    mode = "down"
+
+    async def billing(request: httpx2.Request) -> httpx2.Response:
+        if mode == "hang":
+            await asyncio.sleep(10)
+        return httpx2.Response(503 if mode == "down" else 200)
+
+    async with _client(billing, clock=clock) as client:
+        await _fail(client, 5)
+        clock.now += 30
+        mode = "hang"
+        trial = asyncio.create_task(client.get("/internal/reservations/r-1"))
+        await asyncio.sleep(0)
+        trial.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await trial
+
+        mode = "up"
+        response = await client.get("/internal/reservations/r-1")
+
+    assert response.status_code == 200
+
+
+async def test_akan_cevabin_acilamamasi_da_hata_sayilir() -> None:
+    model = Service(503)
+    async with _client(model, clock=Clock()) as client:
+        for _ in range(5):
+            with pytest.raises(ServiceUnavailableError):
+                async with client.stream("POST", "/internal/completions", json={}):
+                    pass
+
+        await _fail(client, 1)
+
+    assert model.requests == 5
