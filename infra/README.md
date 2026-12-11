@@ -168,7 +168,13 @@ Servisler veriyi OpenTelemetry'nin standart yoluyla (OTLP) gönderir:
 | Docker içindeki bir servis | `http://otel-lgtm:4318` |
 | Bilgisayarda çalışan bir süreç | `http://127.0.0.1:4318` |
 
-Servislerin veri göndermesini #40 ekleyecek. O zamana kadar Grafana boş görünür.
+chat izlerini gönderiyor. Traefik'in izleri ve servislerin log'ları henüz gelmiyor, onları #40'ın ikinci parçası ekleyecek. İzleri görmek için servislerle birlikte izlemeyi de aç:
+
+```
+docker compose --profile apps --profile obs up -d --build
+```
+
+İzleme kapalıyken chat izleri gönderemez ve log'una bununla ilgili bir uyarı yazar. Servis çalışmaya devam eder.
 
 Veri kalıcı değil. Konteyner silinince izleme verisi de silinir. Geliştirmede bu veriye sonradan ihtiyaç olmaz, disk de dolmaz.
 
