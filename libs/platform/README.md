@@ -13,6 +13,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.migrations`: her servisin `migrations/env.py` dosyasının çağırdığı `run_migrations` fonksiyonu.
 - `codit_platform.outbox`: outbox yazıcı. `outbox_table` her servisin `tbl_outbox` tablosunu tanımlar, `write_event` olayı iş verisiyle aynı transaction'a yazar. Ayrıntısı aşağıda.
 - `codit_platform.outbox_relay`: giden kutusundaki olayları RabbitMQ'ya taşıyan relay. Servisin worker süreci `run_relay`'i çalıştırır. Ayrıntısı aşağıda.
+- `codit_platform.consumer`: olay tüketicisi. `processed_events_table` her servisin `tbl_processed_events` tablosunu tanımlar, `process_event` gelen olayı bir kez işler. Ayrıntısı aşağıda.
 - `codit_platform.telemetry`: izleme (OpenTelemetry). `configure_telemetry` her isteğe bir iz açar, `current_trace_id` o anki isteğin izinin kimliğini verir. Ayrıntısı aşağıda.
 
 ## İzleme
@@ -110,6 +111,42 @@ Teslim **en az bir kez**dir. Relay gönderdikten sonra ama commit'ten önce çö
 - Bir tur 30 saniyeyi aşarsa relay takılmış sayılır, `RelayStuckError` fırlatılır ve süreç kapanır. Docker Compose sağlıksız bir konteyneri yeniden başlatmaz, ama kapanan bir süreci `restart: unless-stopped` ile yeniden başlatır.
 
 RabbitMQ kapalıyken relay çalışmaya devam eder ama hiçbir şey gönderemez, yalnızca hata yazar. Bu durumu ancak "kutuda bekleyen olay sayısı" gibi bir ölçüm gösterebilir. Bu ölçümü ve alarmını Faz 6'da diğer alarmlarla birlikte ekleyeceğim (#50).
+
+## Olay tüketicisi
+
+Tüketici, kuyruktan gelen olayı servisin işleyicisine verir ve her olayın yalnızca bir kez işlenmesini sağlar. Servis `tbl_processed_events` tablosunu kendi `tables.py` dosyasında açar:
+
+```python
+processed_events = processed_events_table(metadata)
+```
+
+İşleyici olayı ve bir session alır. Commit etmez. İşleyiciler olay türü ve sürümüyle eşleşir:
+
+```python
+async def on_user_deleted(session: AsyncSession, event: Event) -> None: ...  # iş verisini yaz
+
+
+handlers = {("user.deleted", 1): on_user_deleted}
+outcome = await process_event(engine, processed_events, body, headers, handlers)
+```
+
+`process_event` RabbitMQ'yu bilmez. Olayı işler ve RabbitMQ'ya verilecek cevabı döner. Bir transaction içinde şunları yapar:
+
+1. Olayın kimliğini `tbl_processed_events` tablosuna yazar. Kimlik zaten varsa olay daha önce işlenmiştir. Bu durumda işleyiciyi çağırmadan `ACK` döner.
+2. İşleyiciyi aynı session ile çağırır. İş verisi ve "işlendi" kaydı birlikte kaydedilir ya da birlikte geri alınır.
+3. Commit eder ve `ACK` döner.
+
+Aynı olay iki tüketiciye aynı anda düşebilir. Kimlik işleyiciden önce yazıldığı için ikinci tüketicinin kaydı birincinin transaction'ını bekler. Birinci commit ederse ikinci olayı atlar. Birinci geri alınırsa ikinci olayı işler.
+
+Cevaplar ve ne zaman döndükleri:
+
+- `ACK`: Olay işlendi ya da daha önce işlenmişti. Servis olayın bu sürümünü desteklemiyorsa da `ACK` döner. Yayınlayan iki sürümü birlikte gönderirken öbür kopya işlenir.
+- `REQUEUE`: İşleyici hata verdi ya da 30 saniyeyi aştı. Transaction geri alınır ve RabbitMQ olayı tekrar verir. Beşinci denemeden sonra olay ölü mektup kuyruğuna gider.
+- `REJECT`: Olay hiç işlenemez. Gövdesi JSON değildir, zarfı sözleşmeye uymuyordur ya da servisin bu olay türü için işleyicisi yoktur. İşleyici de `PermanentEventError` fırlatarak bunu bildirebilir. Olay beklemeden ölü mektup kuyruğuna gider.
+
+Veritabanına ulaşılamıyorsa ya da bağlantı havuzu doluysa sorun olayda değildir. `process_event` bu durumda cevap dönmez. 1 saniyeden başlayıp her seferinde iki katına çıkan aralıklarla yeniden dener, aralık en fazla 30 saniye olur. Böylece kısa bir kesinti olayların deneme hakkını bitirmez. `stop` işaretlenirse `REQUEUE` döner. Sorgu iptali gibi sorgudan gelen veritabanı hataları bu kapsama girmez, onlar işleyici hatası sayılır.
+
+Her olay bir "process" adımı (span) açar. Adımın atası mesajın `traceparent` başlığındaki gönderim adımıdır. İşleyici outbox'a yeni bir olay yazarsa o olay da aynı izde kalır. Log'a olayın içeriği yazılmaz, yalnızca kimliği, türü ve sürümü yazılır.
 
 ## Veritabanı testleri
 

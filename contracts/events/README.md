@@ -126,7 +126,13 @@ Bir servisin işleyemediği olay yalnızca o servisin ölü mektup kuyruğuna gi
 
 RabbitMQ olayı ölü mektup kuyruğuna taşırken bir garanti vermiyor. Taşıma anında ölü mektup kuyruğu çalışmıyorsa olay kaybolur. Yerel geliştirmede bunu kabul ediyorum, yayından önce yeniden bakacağım.
 
-İlk sürümde tekrar denemeler arasında bekleme yok, olay hemen tekrar verilir. Ölü mektup kuyruğundaki olayı yeniden işlemek için şimdilik RabbitMQ'nun yönetim ekranını kullanıyorum. Bunun için ayrı bir araç gerekirse Faz 6'da (izleme) yazacağım.
+Bazı olaylar hiç işlenemez. Gövdesi JSON değilse, zarfı sözleşmeye uymuyorsa ya da servisin o olay türü için işleyicisi yoksa olayı tekrar denemenin anlamı yok. Servis böyle bir olayı kuyruğa geri koymaz, doğrudan ölü mektup kuyruğuna gönderir. İşleyici de bir olayın hiç işlenemeyeceğini bildirebilir. O olay da beklemeden ölü mektup kuyruğuna gider.
+
+İlk sürümde tekrar denemeler arasında bekleme yok, olay hemen tekrar verilir. Bu kuralın tek istisnası altyapı hatalarıdır. Servis veritabanına bağlanamıyorsa ya da bağlantı havuzu doluysa sorun olayda değildir. Olayı geri koysaydım kısa bir kesintide kuyruktaki bütün olaylar beş haklarını saniyeler içinde bitirir ve ölü mektup kuyruğuna düşerdi. Bu yüzden servis olayı geri koymaz. Aynı teslim içinde artan aralıklarla (1, 2, 4 saniye, en fazla 30 saniye) yeniden dener. Olay bu sürede deneme hakkı yemez. Servis kapanırsa olay kuyruğa geri döner.
+
+Bir işleyici en fazla 30 saniye çalışır. Süre dolarsa olay işlenemedi sayılır ve kuyruğa geri koyulur.
+
+Ölü mektup kuyruğundaki olayı yeniden işlemek için şimdilik RabbitMQ'nun yönetim ekranını kullanıyorum. Bunun için ayrı bir araç gerekirse Faz 6'da (izleme) yazacağım.
 
 ### Kullanıcılar
 
@@ -139,3 +145,4 @@ RabbitMQ olayı ölü mektup kuyruğuna taşırken bir garanti vermiyor. Taşım
 - Şemalar dinleyen tarafta esnektir: şemada olmayan bir alan olayı geçersiz yapmaz, dinleyen onu yok sayar. Bu yüzden şemalarda `additionalProperties: false` kullanılmaz.
 - Sıkı kontrol yayınlayan taraftadır: yayınlayan servis, testinde ürettiği olayın şemada tanımlı olmayan bir alan içermediğini ayrıca kontrol eder. Yazım hataları (`modle_id` gibi) böylece yayınlanmadan yakalanır.
 - Alan **silmek, adını ya da türünü değiştirmek** geriye uyumsuzdur: yeni sürüm dosyası açılır (`v2`). Yayınlayan bir süre iki sürümü birlikte gönderir, tüm dinleyenler geçince eski sürüm kaldırılır.
+- İki sürüm birlikte gönderilirken her kopyanın kendi `event_id`'si olur. Dinleyen servis bir olay türünün yalnızca bir sürümünü işler. Desteklemediği sürümü log'a yazar ve onaylar (ack), ölü mektup kuyruğuna göndermez. Böylece aynı olay iki sürümüyle iki kez işlenmez. Servis yeni sürüme geçerken eski sürümün işleyicisini aynı değişiklikte kaldırır.
