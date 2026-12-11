@@ -21,6 +21,10 @@ Kurallar (CONTRIBUTING, Mimari kurallar; contracts/openapi/README.md):
   bir deneme isteği gider. Başarılıysa devre kapanır, değilse 30 saniye daha açık kalır.
   Tekrarları olan bir çağrı tek bir sonuç sayılır. 4xx ve 500 başarısızlık sayılmaz,
   çünkü servis ayakta ve cevap veriyor.
+- auth verilirse her istek servis token'ını taşır (README, 5. bölüm). Token Keycloak'tan
+  client credentials ile alınır ve süresi dolmadan 30 saniye öncesine kadar saklanır. Çağrı
+  401 alırsa token yenilenir ve istek bir kez daha gönderilir. 401'de karşı servis işi hiç
+  başlatmamıştır, bu yüzden bu tekrar akan cevapta ve retry=False ile de yapılır.
 - Her deneme kendi CLIENT adımını (span) açar ve traceparent başlığıyla izi sürdürür.
   Log'a ve ize istek ya da cevap gövdesi yazılmaz.
 """
@@ -30,10 +34,10 @@ import enum
 import logging
 import random
 import time
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from contextlib import asynccontextmanager, contextmanager
 from types import TracebackType
-from typing import Any, Self
+from typing import Any, Protocol, Self
 
 import httpx2
 from opentelemetry import trace
@@ -55,6 +59,9 @@ RETRY_BASE_DELAY_SECONDS = 0.2
 # Devre üst üste bu kadar başarısız çağrıdan sonra açılır ve bu kadar saniye açık kalır.
 FAILURE_THRESHOLD = 5
 RESET_TIMEOUT_SECONDS = 30.0
+# Keycloak'ın token ucu ve token'ın süresi dolmadan ne kadar önce yenileneceği.
+TOKEN_PATH = "/realms/codit/protocol/openid-connect/token"  # noqa: S105 (adres, sır değil)
+TOKEN_REFRESH_MARGIN_SECONDS = 30.0
 
 # Servisin şu an cevap veremediğini söyleyen durum kodları.
 _TRANSIENT_STATUSES = frozenset({502, 503, 504})
@@ -70,6 +77,18 @@ class ServiceUnavailableError(Exception):
 
 class _TransientStatusError(Exception):
     """Denemenin geçici bir durum koduyla bittiğini bildirir. Dışarı çıkmaz."""
+
+
+class ServiceTokenError(Exception):
+    """Keycloak servis token'ı vermedi (ör. istemcinin sırrı yanlış). Ayar hatasıdır."""
+
+
+class TokenSource(Protocol):
+    """İsteklere eklenecek token'ı verir. ServiceTokenProvider bunun gerçek halidir."""
+
+    async def token(self) -> str: ...
+
+    def invalidate(self, token: str) -> None: ...
 
 
 class _State(enum.Enum):
@@ -156,11 +175,13 @@ class ServiceClient:
         failure_threshold: int = FAILURE_THRESHOLD,
         reset_timeout: float = RESET_TIMEOUT_SECONDS,
         clock: Callable[[], float] = time.monotonic,
+        auth: TokenSource | None = None,
         transport: httpx2.AsyncBaseTransport | None = None,
         tracer: trace.Tracer | None = None,
     ) -> None:
         self.service = service
         self._breaker = _CircuitBreaker(service, failure_threshold, reset_timeout, clock)
+        self._auth = auth
         self._timeout = httpx2.Timeout(read_timeout, connect=connect_timeout)
         self._stream_timeout = httpx2.Timeout(stream_read_timeout, connect=connect_timeout)
         self._retry_base_delay = retry_base_delay
@@ -186,18 +207,72 @@ class ServiceClient:
     async def get(self, path: str, *, retry: bool = True) -> httpx2.Response:
         return await self.request("GET", path, retry=retry)
 
-    async def post(self, path: str, *, json: Any = None, retry: bool = True) -> httpx2.Response:
-        return await self.request("POST", path, json=json, retry=retry)
+    async def post(
+        self,
+        path: str,
+        *,
+        json: Any = None,
+        data: Mapping[str, str] | None = None,
+        retry: bool = True,
+    ) -> httpx2.Response:
+        return await self.request("POST", path, json=json, data=data, retry=retry)
 
     async def request(
-        self, method: str, path: str, *, json: Any = None, retry: bool = True
+        self,
+        method: str,
+        path: str,
+        *,
+        json: Any = None,
+        data: Mapping[str, str] | None = None,
+        retry: bool = True,
     ) -> httpx2.Response:
-        """İsteği gönderir, geçici hatada tekrar dener. 4xx ve 500 cevapları çağırana döner."""
+        """İsteği gönderir, geçici hatada tekrar dener. 4xx ve 500 cevapları çağırana döner.
+
+        data, form olarak gönderilecek alanlardır (ör. Keycloak'ın token ucu).
+        """
+        # Token devrenin dışında alınır. Keycloak çökerse hedef servisin devresi açılmaz.
+        token = await self._token()
         with self._breaker.guard():
-            return await self._request_with_retries(method, path, json=json, retry=retry)
+            response = await self._request_with_retries(method, path, json, data, retry, token)
+        if not self._rejected(response, token):
+            return response
+        token = await self._token()
+        with self._breaker.guard():
+            return await self._request_with_retries(method, path, json, data, retry, token)
+
+    async def _token(self) -> str | None:
+        return None if self._auth is None else await self._auth.token()
+
+    def _rejected(self, response: httpx2.Response, token: str | None) -> bool:
+        """Token reddedildiyse onu atar ve True döner. Çağıran bir kez daha dener."""
+        if response.status_code != 401 or token is None or self._auth is None:
+            return False
+        logger.warning("http_client.token_rejected", extra={"service": self.service})
+        self._auth.invalidate(token)
+        return True
+
+    def _build(
+        self,
+        method: str,
+        path: str,
+        json: Any,
+        data: Mapping[str, str] | None,
+        token: str | None,
+        timeout: httpx2.Timeout | None = None,
+    ) -> httpx2.Request:
+        headers = {} if token is None else {"Authorization": f"Bearer {token}"}
+        return self._http.build_request(
+            method, path, json=json, data=data, headers=headers, timeout=timeout or self._timeout
+        )
 
     async def _request_with_retries(
-        self, method: str, path: str, *, json: Any, retry: bool
+        self,
+        method: str,
+        path: str,
+        json: Any,
+        data: Mapping[str, str] | None,
+        retry: bool,
+        token: str | None,
     ) -> httpx2.Response:
         attempts = 1 + MAX_RETRIES if retry else 1
         for attempt in range(attempts):
@@ -205,7 +280,7 @@ class ServiceClient:
                 # Rastgelelik yalnızca istemcileri zamana yaymak için, güvenlikle ilgisi yok.
                 delay = random.uniform(0, self._retry_base_delay * 2 ** (attempt - 1))  # noqa: S311
                 await asyncio.sleep(delay)
-            request = self._http.build_request(method, path, json=json)
+            request = self._build(method, path, json, data, token)
             try:
                 return await self._send(request, attempt, stream=False)
             except (httpx2.TransportError, _TransientStatusError) as error:
@@ -229,8 +304,22 @@ class ServiceClient:
         """Akan cevabı açar, hiç tekrar denemez. Akış ortasındaki ağ hatası olduğu gibi çıkar.
 
         Akış ikinci kez açılırsa karşı servis işi iki kez yapabilir (ör. ikinci model çağrısı).
+        Tek istisna 401'dir: token yenilenir ve akış bir kez daha açılır.
         """
-        request = self._http.build_request(method, path, json=json, timeout=self._stream_timeout)
+        token = await self._token()
+        async with self._stream_once(method, path, json, token) as response:
+            if not self._rejected(response, token):
+                yield response
+                return
+        token = await self._token()
+        async with self._stream_once(method, path, json, token) as response:
+            yield response
+
+    @asynccontextmanager
+    async def _stream_once(
+        self, method: str, path: str, json: Any, token: str | None
+    ) -> AsyncIterator[httpx2.Response]:
+        request = self._build(method, path, json, None, token, timeout=self._stream_timeout)
         with self._tracer.start_as_current_span(
             f"{self.service} {method}", kind=trace.SpanKind.CLIENT
         ) as span:
@@ -286,3 +375,79 @@ def _error_type(error: Exception) -> str:
 def _mark_failed(span: trace.Span, error_type: str) -> None:
     span.set_attribute("error.type", error_type)
     span.set_status(trace.StatusCode.ERROR)
+
+
+class ServiceTokenProvider:
+    """Servis token'ını Keycloak'tan client credentials ile alır ve saklar.
+
+    Kullanım (servisin main.py dosyasında):
+
+        keycloak = ServiceClient("keycloak", settings.keycloak_url)
+        token = ServiceTokenProvider(
+            keycloak, client_id="chat", client_secret=settings.keycloak_client_secret
+        )
+        billing = ServiceClient("billing", settings.billing_url, auth=token)
+
+    Keycloak'a da ServiceClient ile gidilir. Token isteği de zaman aşımı, tekrar deneme ve
+    devre kesici kurallarına uyar. Keycloak cevap veremezse ServiceUnavailableError çıkar.
+    """
+
+    def __init__(
+        self,
+        keycloak: ServiceClient,
+        *,
+        client_id: str,
+        client_secret: str,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._keycloak = keycloak
+        self._client_id = client_id
+        self._client_secret = client_secret
+        self._clock = clock
+        self._token: str | None = None
+        self._expires_at = 0.0
+        # Token aynı anda birçok istek için bittiyse Keycloak'a tek istek gitsin.
+        self._lock = asyncio.Lock()
+
+    async def token(self) -> str:
+        token = self._current()
+        if token is not None:
+            return token
+        async with self._lock:
+            token = self._current()
+            if token is None:
+                token = await self._fetch()
+            return token
+
+    def invalidate(self, token: str) -> None:
+        """Reddedilen token'ı atar. Bu arada yenisi alındıysa ona dokunmaz."""
+        if self._token == token:
+            self._token = None
+
+    def _current(self) -> str | None:
+        if self._token is not None and self._clock() < self._expires_at:
+            return self._token
+        return None
+
+    async def _fetch(self) -> str:
+        response = await self._keycloak.post(
+            TOKEN_PATH,
+            data={
+                "grant_type": "client_credentials",
+                "client_id": self._client_id,
+                "client_secret": self._client_secret,
+            },
+        )
+        if response.status_code != 200:
+            # Sır yanlış ya da istemci kapalı. Mesaja sır ve cevap gövdesi yazılmaz.
+            raise ServiceTokenError(
+                f"keycloak refused a token for {self._client_id}: {response.status_code}"
+            )
+        body = response.json()
+        token = str(body["access_token"])
+        expires_in = float(body["expires_in"])
+        # Kısa ömürlü bir token'da pay, ömrünün yarısını geçmez.
+        lifetime = max(expires_in - TOKEN_REFRESH_MARGIN_SECONDS, expires_in / 2)
+        self._token = token
+        self._expires_at = self._clock() + lifetime
+        return token

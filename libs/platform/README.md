@@ -177,6 +177,21 @@ async with ServiceClient("billing", settings.billing_url) as billing:
 - Tekrarları olan bir çağrı devre için tek bir sonuç sayılır. Yoksa tek bir kötü çağrı (üç deneme) devreyi neredeyse açardı. `4xx` ve `500` başarısızlık sayılmaz, çünkü servis ayakta ve cevap veriyor. Akan cevabın açılamaması da başarısızlık sayılır.
 - Deneme isteğini gönderen görev iptal edilirse sıradaki çağrı yeni deneme olur. Yoksa devre hep yarı açık kalırdı.
 - Devrenin durumu süreç içinde tutulur. Bir servisin birden çok kopyası varsa her kopyanın kendi devresi olur. Kopyalar aynı servisin çöktüğünü ayrı ayrı fark eder, bu bir sorun değil.
+- `/internal/` uçlarını çağıran istemci servis token'ını taşır (`contracts/openapi/README.md`, 5. bölüm). Token'ı `ServiceTokenProvider` Keycloak'tan client credentials ile alır ve `auth=` ile istemciye verilir:
+
+  ```python
+  keycloak = ServiceClient("keycloak", settings.keycloak_url)
+  token = ServiceTokenProvider(
+      keycloak, client_id="chat", client_secret=settings.keycloak_client_secret
+  )
+  billing = ServiceClient("billing", settings.billing_url, auth=token)
+  ```
+
+  - Token süresi dolmadan 30 saniye öncesine kadar saklanır. Aynı anda gelen istekler için Keycloak'a tek istek gider.
+  - Keycloak'a da `ServiceClient` ile gidilir. Token isteği de zaman aşımı, tekrar deneme ve devre kesici kurallarına uyar. Keycloak cevap veremezse `ServiceUnavailableError` çıkar, hatanın `service` alanında `keycloak` yazar.
+  - Token, hedef servisin devre kesicisinin dışında alınır. Keycloak çökerse `billing`'in devresi açılmaz, çünkü sorun `billing`'de değil.
+  - Çağrı `401` alırsa token atılır, yenisi alınır ve istek bir kez daha gönderilir. Bu durum, örneğin Keycloak yeniden kurulup eski token geçersiz kaldığında olur. `401`'de karşı servis işi hiç başlatmamıştır. Bu yüzden bu tekrar akan cevapta ve `retry=False` ile çağrılan uçlarda da yapılır. Yeni token da reddedilirse `401` çağırana döner.
+  - Keycloak sırrı reddederse `ServiceTokenError` fırlatılır. Bu bir ayar hatasıdır. Hata mesajına sır ve cevap gövdesi yazılmaz.
 - Akan cevap `stream()` ile açılır ve hiç tekrar denenmez. İki parça arasında en fazla 30 saniye beklenir, çünkü `model` 15 saniyede bir ping gönderir. Akış başladıktan sonraki ağ hatası olduğu gibi çıkar, çağıran onu yakalar.
 - Her deneme kendi CLIENT adımını (span) açar ve `traceparent` başlığıyla izi sürdürür. Çağrılan servisin adımı bu denemenin altında görünür. Tekrar denemelerde adımın `http.request.resend_count` alanı kaçıncı tekrar olduğunu söyler.
 - Başarısız her deneme log'a `http_client.attempt_failed` olarak yazılır: hedef servis, yöntem, yol, deneme numarası ve hata türü. İstek ve cevap gövdesi yazılmaz.
