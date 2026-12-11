@@ -105,23 +105,30 @@ jobs:
           RABBITMQ_PASSWORD: ci-test
 
   # Servis imajları derlenebiliyor mu? Dependabot'un imaj güncellemeleri de burada denenir.
+  # Her servis için aynı adımlar ayrı bir iş olarak, aynı anda çalışır.
+  # Yeni bir servisin Dockerfile'ı yazılınca adı aşağıdaki listeye eklenir.
   images:
-    name: Docker imajları
+    name: Docker imajları (${{ matrix.service }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      # Bir servisin imajı kırılsa da diğerleri denensin.
+      fail-fast: false
+      matrix:
+        service: [account, chat]
     steps:
       - name: Kodu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: chat imajını derle
-        run: docker build -f services/chat/Dockerfile -t codit-chat:ci .
+      - name: İmajı derle
+        run: docker build -f services/${{ matrix.service }}/Dockerfile -t codit-${{ matrix.service }}:ci .
 
-      - name: chat konteynerini aç ve /health'i dene
+      - name: Konteyneri aç ve /health'i dene
         run: |
-          docker run -d --name chat -p 8000:8000 codit-chat:ci
+          docker run -d --name app -p 8000:8000 codit-${{ matrix.service }}:ci
           for i in $(seq 1 20); do
             curl -fsS http://127.0.0.1:8000/health && exit 0
             sleep 1
           done
-          docker logs chat
+          docker logs app
           exit 1

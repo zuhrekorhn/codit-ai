@@ -119,6 +119,18 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # Hesap servisi: profil, çalışma alanları, onaylar ve ücretsiz deneme.
+  # Portu bilgisayara açık değil, ona yalnızca Traefik'ten ulaşılır.
+  account:
+    build:
+      context: .
+      dockerfile: services/account/Dockerfile
+    profiles: [apps]
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+    restart: unless-stopped
+
   # Sohbet servisi. Portu bilgisayara açık değil, ona yalnızca Traefik'ten ulaşılır.
   chat:
     build:

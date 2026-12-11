@@ -79,6 +79,7 @@ updates:
   # Dockerfile klasörü directories listesine eklenir.
   - package-ecosystem: docker
     directories:
+      - /services/account
       - /services/chat
     schedule:
       interval: weekly
