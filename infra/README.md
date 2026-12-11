@@ -255,8 +255,11 @@ Token 5 dakika geçerlidir. Süresi dolunca betiği yeniden çalıştır.
 
 - `codit-web`: arayüzün kullanacağı istemci. Kullanıcı Keycloak'ın giriş sayfasında giriş yapar (PKCE ile). Parolayla doğrudan token almak bu istemcide kapalı.
 - `codit-dev`: parolayla doğrudan token veren istemci. Yalnızca yerel geliştirme içindir. `.env`'de `KEYCLOAK_DEV_CLIENT_ENABLED=true` değilse kapalıdır. Staging'de ve canlıda hiçbir zaman açılmaz.
+- `chat`: chat servisinin diğer servisleri çağırırken kullandığı istemci. Yalnızca client credentials ile token alır, parolayla giriş ve tarayıcı akışı kapalıdır. Sırrı `.env`'deki `KEYCLOAK_CHAT_CLIENT_SECRET`. Token'da `azp: chat` ve `aud: codit-api` yazar. Kullanıcı bilgisi (`uid`, `wids`, `roles`) yoktur. Token'ı `codit_platform.http_client.ServiceTokenProvider` alır (`libs/platform/README.md`).
 
-Servislerin birbirini çağırırken kullanacağı istemciler, ilk servisler arası çağrı yazılırken eklenecek.
+Diğer servislerin istemcileri, o servis ilk kez başka bir servisi çağırdığında eklenecek. Servis istemcisinin adı servisin adıdır, çünkü çağrılan servis `azp`'ye bakarak izin verir (`contracts/openapi/README.md`, 5. bölüm). `tests/infra/test_keycloak_realm.py` servis istemcilerinin bu kurala uyduğunu denetler. Yeni bir servis istemcisi eklenince adı bu testteki listeye de yazılır.
+
+Keycloak, servis istemcisi için `service-account-chat` adlı bir kullanıcı açar. Bu kullanıcıya da varsayılan `user` rolü verilir. Servis istemcisinin token'ına roller yazılmadığı için bunun bir etkisi yok.
 
 ### Realm dosyasını değiştirince
 
@@ -267,6 +270,14 @@ Realm'i yönetim ekranından silmek için sol üstteki realm listesinden `codit`
 ```
 docker compose --profile auth restart keycloak
 ```
+
+Yeni bir servis istemcisi eklendiyse (ör. `chat`) önce `.env`'e istemcinin sırrını yaz. Sırrı yazmadan `docker compose` komutları çalışmaz, çünkü compose eksik sırrı açılışta yakalıyor. Sonra realm'i yukarıdaki gibi sil ve Keycloak'ı `restart` ile değil, şu komutla aç:
+
+```
+docker compose --profile auth up -d keycloak
+```
+
+`restart` konteyneri eski ayarlarıyla başlatır ve `.env`'e yeni yazılan sırrı görmez. `up -d` ayar değiştiyse konteyneri yeniden kurar.
 
 ### Önceden açılmış bir PostgreSQL'de
 
