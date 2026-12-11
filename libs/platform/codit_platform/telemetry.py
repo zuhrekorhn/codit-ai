@@ -1,28 +1,49 @@
-"""İzleme (OpenTelemetry): her isteğe bir iz açar ve izin kimliğini (trace_id) taşır.
+"""İzleme (OpenTelemetry): her isteğe bir iz açar, izleri ve log'ları dışarı gönderir.
 
 Bir iz (trace), bir isteğin servisler arasındaki yolculuğudur. Her adım bir span'dir.
 İstek W3C traceparent başlığıyla gelirse servis o izi sürdürür, gelmezse yeni bir iz
-başlatır. Başlığı ilk isteğe gateway (Traefik) ekler (contracts/openapi/README.md, §6).
+başlatır. Başlığı ilk isteğe gateway (Traefik) ekler (contracts/openapi/README.md).
 
-Kullanım (servisin main.py dosyasında, uygulama kurulduktan sonra bir kez):
+Kullanım (servisin main.py dosyasında, configure_logging'den ve uygulama kurulduktan
+sonra bir kez):
 
     configure_telemetry(app, service="chat", settings=settings)
 
-İzlere mesaj içeriği ve kişisel veri girmez (libs/platform/README.md, İzleme verisi kuralı).
+İzlere ve log'lara mesaj içeriği ve kişisel veri girmez (libs/platform/README.md,
+İzleme verisi kuralı).
 """
+
+import logging
 
 from fastapi import FastAPI
 from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.instrumentation.logging.handler import LoggingHandler
+from opentelemetry.sdk.logs import LoggerProvider
+from opentelemetry.sdk.logs.export import BatchLogRecordProcessor, LogRecordExporter
 from opentelemetry.sdk.resources import SERVICE_NAME, Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
 
 from codit_platform.config import PlatformSettings
+from codit_platform.log import RedactSensitiveFields
 
 # Docker ve Traefik /health'e sık sık bakar. Bu kontroller izlenseydi izler dolardı.
 _EXCLUDED_URLS = "/health"
+
+# Göndericinin kendi kullandığı logger'lar. İzleme kapalıyken gönderici "gönderemedim"
+# diye uyarı yazar. Bu uyarılar OTLP ile gönderilmeye çalışılsaydı her başarısız
+# denemede yeni bir uyarı doğardı. Bu satırlar yalnızca terminale yazılır.
+_OWN_LOGGERS = ("opentelemetry", "urllib3")
+
+
+def _otlp_url(settings: PlatformSettings, path: str) -> str | None:
+    endpoint = settings.otel_exporter_otlp_endpoint
+    if endpoint is None:
+        return None
+    return f"{str(endpoint).rstrip('/')}{path}"
 
 
 def span_exporter(settings: PlatformSettings) -> SpanExporter | None:
@@ -31,19 +52,42 @@ def span_exporter(settings: PlatformSettings) -> SpanExporter | None:
     Adres yokken de izin kimliği üretilir ve log'a yazılır, yalnızca dışarı gönderilmez.
     Böylece testler ve izleme kapalıyken çalışan servis hata satırı basmaz.
     """
-    endpoint = settings.otel_exporter_otlp_endpoint
-    if endpoint is None:
-        return None
-    return OTLPSpanExporter(endpoint=f"{str(endpoint).rstrip('/')}/v1/traces")
+    url = _otlp_url(settings, "/v1/traces")
+    return None if url is None else OTLPSpanExporter(endpoint=url)
+
+
+def log_exporter(settings: PlatformSettings) -> LogRecordExporter | None:
+    """Log satırlarını Loki'ye gönderecek nesneyi kurar. Adres yoksa None döner."""
+    url = _otlp_url(settings, "/v1/logs")
+    return None if url is None else OTLPLogExporter(endpoint=url)
+
+
+class _SkipOwnLoggers(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not record.name.startswith(_OWN_LOGGERS)
+
+
+def otlp_log_handler(provider: LoggerProvider) -> logging.Handler:
+    """Log satırlarını OTLP ile gönderen handler.
+
+    Satırın extra alanları OTLP kaydının alanları olur. Gizleme filtresi bu yüzden bu
+    handler'a da takılır. İstek içinde yazılan satır izin kimliğini kendiliğinden taşır.
+    """
+    handler = LoggingHandler(logger_provider=provider)
+    handler.addFilter(_SkipOwnLoggers())
+    handler.addFilter(RedactSensitiveFields())
+    return handler
 
 
 def configure_telemetry(app: FastAPI, service: str, settings: PlatformSettings) -> TracerProvider:
-    """İzlemeyi kurar ve FastAPI uygulamasını ona bağlar.
+    """İzlemeyi kurar, FastAPI uygulamasını ona bağlar ve log'ları OTLP'ye de yönlendirir.
 
-    İzler toplu halde, arka planda gönderilir, isteği bekletmez. Servis kapanırken
-    bekleyen izler gönderilir (TracerProvider bunu kendiliğinden yapar).
+    İzler ve log'lar toplu halde, arka planda gönderilir, isteği bekletmez. Servis
+    kapanırken bekleyenler gönderilir (sağlayıcılar bunu kendiliğinden yapar).
+    Log satırları terminale (JSON) yazılmaya devam eder.
     """
-    provider = TracerProvider(resource=Resource.create({SERVICE_NAME: service}))
+    resource = Resource.create({SERVICE_NAME: service})
+    provider = TracerProvider(resource=resource)
     exporter = span_exporter(settings)
     if exporter is not None:
         provider.add_span_processor(BatchSpanProcessor(exporter))
@@ -60,6 +104,12 @@ def configure_telemetry(app: FastAPI, service: str, settings: PlatformSettings) 
         excluded_urls=_EXCLUDED_URLS,
         exclude_spans=["receive", "send"],
     )
+
+    logs = log_exporter(settings)
+    if logs is not None:
+        logger_provider = LoggerProvider(resource=resource)
+        logger_provider.add_log_record_processor(BatchLogRecordProcessor(logs))
+        logging.getLogger().addHandler(otlp_log_handler(logger_provider))
     return provider
 
 

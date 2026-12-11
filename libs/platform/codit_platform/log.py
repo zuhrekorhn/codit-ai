@@ -50,6 +50,22 @@ _RECORD_FIELDS = frozenset(vars(logging.makeLogRecord({}))) | {
 }
 
 
+class RedactSensitiveFields(logging.Filter):
+    """Kişisel veri taşıyabilecek alanları, satır hiçbir yere yazılmadan önce gizler.
+
+    Her handler'a takılır. Log satırı hem terminale (JSON) hem Loki'ye (OTLP) gider.
+    Gizleme formatter'da olsaydı OTLP yolu onu atlardı, çünkü o yol formatter kullanmaz.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        for key in list(vars(record)):
+            if key not in _RECORD_FIELDS and key.lower() in SENSITIVE_KEYS:
+                setattr(record, key, HIDDEN)
+        # uvicorn'un renkli terminal için eklediği alan hiçbir yerde işe yaramaz.
+        record.__dict__.pop("color_message", None)
+        return True
+
+
 class JsonFormatter(logging.Formatter):
     def __init__(self, service: str) -> None:
         super().__init__()
@@ -67,7 +83,7 @@ class JsonFormatter(logging.Formatter):
         }
         for key, value in vars(record).items():
             if key not in _RECORD_FIELDS:
-                entry[key] = HIDDEN if key.lower() in SENSITIVE_KEYS else value
+                entry[key] = value
         # İstek içinde yazılan satır, isteğin izinin kimliğini taşır. Grafana'da bir
         # izden o isteğin log satırlarına bu alanla geçilir.
         span = trace.get_current_span().get_span_context()
@@ -87,6 +103,7 @@ def configure_logging(service: str, level: LogLevel) -> None:
     """
     handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(JsonFormatter(service=service))
+    handler.addFilter(RedactSensitiveFields())
 
     root = logging.getLogger()
     root.handlers = [handler]

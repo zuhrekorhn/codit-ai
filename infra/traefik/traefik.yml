@@ -30,6 +30,18 @@ ping:
 log:
   level: INFO
 
+# İzleme: Traefik her dış isteğe bir iz açar ve servise giden isteğe traceparent
+# başlığını ekler (contracts/openapi/README.md). İzler otel-lgtm'e gider (obs profili).
+# obs kapalıysa Traefik izleri gönderemez ve log'una hata yazar, yönlendirme etkilenmez.
+# Traefik'in kendi uçları (yönetim ekranı, ping) izlenmez.
+tracing:
+  serviceName: traefik
+  # Geliştirmede her istek izlenir. Staging'de bu oran düşürülecek.
+  sampleRate: 1.0
+  otlp:
+    http:
+      endpoint: http://otel-lgtm:4318/v1/traces
+
 # İstek kaydı (access log) kapalı. Açılsaydı her satırda istemcinin IP adresi olurdu,
 # IP adresi de kişisel veri.
 

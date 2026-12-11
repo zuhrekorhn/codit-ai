@@ -139,7 +139,7 @@ IP adresi başına saniyede ortalama 50 istek, kısa süreli 100 isteğe kadar i
 
 - Traefik'e Docker'ın yönetim bağlantısını (`docker.sock`) vermedim. Traefik servisleri bu bağlantıdan kendisi bulabilirdi. Ama bağlantıyı ele geçiren biri bilgisayarda her şeyi yapabilir. Tabloyu dosyada tutuyorum.
 - İstek kaydı (access log) kapalı. Her satırda istemcinin IP adresi olurdu, IP adresi de kişisel veri.
-- HTTPS ve Keycloak'ın Traefik arkasına alınması staging'le gelecek. `traceparent` başlığını izleme işleri (#39, #40) ekleyecek.
+- HTTPS ve Keycloak'ın Traefik arkasına alınması staging'le gelecek.
 
 ## İzleme (otel-lgtm)
 
@@ -168,13 +168,19 @@ Servisler veriyi OpenTelemetry'nin standart yoluyla (OTLP) gönderir:
 | Docker içindeki bir servis | `http://otel-lgtm:4318` |
 | Bilgisayarda çalışan bir süreç | `http://127.0.0.1:4318` |
 
-chat izlerini gönderiyor. Traefik'in izleri ve servislerin log'ları henüz gelmiyor, onları #40'ın ikinci parçası ekleyecek. İzleri görmek için servislerle birlikte izlemeyi de aç:
+Traefik her dış isteğe bir iz açar ve servise giden isteğe `traceparent` başlığını ekler. Servis aynı izi sürdürür. Servislerin log satırları da OTLP ile Loki'ye gider ve isteğin `trace_id`'sini taşır. Grafana'da bir izi açınca o isteğin log'larına geçebilirsin. Ayrıntı `libs/platform/README.md`'de. İzleri görmek için servislerle birlikte izlemeyi de aç:
 
 ```
 docker compose --profile apps --profile obs up -d --build
 ```
 
-İzleme kapalıyken chat izleri gönderemez ve log'una bununla ilgili bir uyarı yazar. Servis çalışmaya devam eder.
+İzleme kapalıyken Traefik ve chat izleri gönderemez ve log'larına bununla ilgili bir uyarı yazar. İkisi de çalışmaya devam eder.
+
+Staging'de yapacaklarım. Geliştirmede bunları denedim ve sorun olmadığını gördüm, staging'de ise değişmeleri gerekiyor:
+
+- Traefik'in izinde istemcinin adresi (`client.address`, `network.peer.address`) ve tarayıcı bilgisi (`user_agent.original`) var. Geliştirmede bu adres Docker'ın kendi adresi. Staging'de gerçek IP olacağı için bu alanları toplayıcıda silmem gerekiyor.
+- İstemci kendi `traceparent` başlığını gönderirse Traefik o izi sürdürüyor. Bunu sahte bir başlıkla denedim. İstemci böylece `trace_id`'yi kendisi seçebiliyor ve izin kaydedilip kaydedilmeyeceğine o karar verebiliyor. Staging'de dışarıdan gelen bu başlığı silmeyi ya da bu davranışı kabul etmeyi değerlendireceğim. Arayüzün izi tarayıcıdan başlatmasını istersem bu davranış işe de yarayabilir.
+- Geliştirmede her istek izleniyor (`sampleRate: 1.0`). Staging'de bu oranı düşüreceğim.
 
 Veri kalıcı değil. Konteyner silinince izleme verisi de silinir. Geliştirmede bu veriye sonradan ihtiyaç olmaz, disk de dolmaz.
 

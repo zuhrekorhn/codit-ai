@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from codit_platform.log import HIDDEN, JsonFormatter, configure_logging
+from codit_platform.log import HIDDEN, JsonFormatter, RedactSensitiveFields, configure_logging
 
 
 @pytest.fixture(autouse=True)
@@ -32,6 +32,8 @@ def _format(**extra: Any) -> dict[str, Any]:
     record.msg = "message.received"
     for key, value in extra.items():
         setattr(record, key, value)
+    # configure_logging'deki sırayla: önce gizleme filtresi, sonra JSON biçimi.
+    RedactSensitiveFields().filter(record)
     line = JsonFormatter(service="chat").format(record)
     result: dict[str, Any] = json.loads(line)
     return result
@@ -87,6 +89,15 @@ def test_configure_logging_kok_logger_a_json_yazdirir(capsys: pytest.CaptureFixt
     entry = json.loads(capsys.readouterr().err.strip().splitlines()[-1])
     assert entry["event"] == "message.received"
     assert entry["seq"] == 1
+
+
+def test_configure_logging_kisisel_veriyi_gizler(capsys: pytest.CaptureFixture[str]) -> None:
+    configure_logging(service="chat", level="INFO")
+
+    logging.getLogger("chat_service.test").info("user.seen", extra={"email": "a@b.c"})
+
+    entry = json.loads(capsys.readouterr().err.strip().splitlines()[-1])
+    assert entry["email"] == HIDDEN
 
 
 def test_configure_logging_uvicorn_erisim_logunu_kapatir() -> None:
