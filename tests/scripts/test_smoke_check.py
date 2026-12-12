@@ -89,4 +89,5 @@ def test_traefik_down_ve_eksik_servisi_bildirir() -> None:
 
 def test_json_cevap_servisten_duz_metin_traefikten_gelir() -> None:
     assert smoke_check.answered_by_service("application/json")
+    assert smoke_check.answered_by_service("application/problem+json")
     assert not smoke_check.answered_by_service("text/plain")
