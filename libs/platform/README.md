@@ -11,6 +11,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.log`: JSON log. Servis açılışta `configure_logging` fonksiyonunu bir kez çağırır, bundan sonra her log satırı tek bir JSON nesnesi olur. uvicorn'un satırları da aynı biçime girer.
 - `codit_platform.db`: veritabanı bağlantısı. `create_engine` servisin veritabanına bağlanan async bağlantı havuzunu kurar. `NAMING_CONVENTION` kısıtların (primary key, unique, foreign key) ad kuralıdır. Ayrıntısı aşağıda.
 - `codit_platform.migrations`: her servisin `migrations/env.py` dosyasının çağırdığı `run_migrations` fonksiyonu.
+- `codit_platform.problems`: bütün hata cevaplarını ortak biçime (Problem Details) çevirir. Ayrıntısı aşağıda.
 - `codit_platform.outbox`: outbox yazıcı. `outbox_table` her servisin `tbl_outbox` tablosunu tanımlar, `write_event` olayı iş verisiyle aynı transaction'a yazar. Ayrıntısı aşağıda.
 - `codit_platform.outbox_relay`: giden kutusundaki olayları RabbitMQ'ya taşıyan relay. Servisin worker süreci `run_relay`'i çalıştırır. Ayrıntısı aşağıda.
 - `codit_platform.consumer`: olay tüketicisi. `processed_events_table` her servisin `tbl_processed_events` tablosunu tanımlar, `process_event` gelen olayı bir kez işler, `run_consumer` kuyruğu dinler. Ayrıntısı aşağıda.
@@ -61,6 +62,20 @@ metadata = MetaData(naming_convention=NAMING_CONVENTION)
 Ad kuralı olunca kısıtlara elle ad vermem gerekmiyor. Örneğin `tbl_conversations` tablosundaki `slug` sütununun UNIQUE kısıtı kendiliğinden `uq_tbl_conversations_slug` adını alır. Alembic bir kısıtı sonradan değiştirmek ya da silmek istediğinde onu bu adla bulur.
 
 Tabloları Alembic kurar. Migration uygulama açılırken değil, ayrı bir komutla çalışır. Her servisin `migrations/env.py` dosyası yalnızca `codit_platform.migrations.run_migrations` fonksiyonunu çağırır. Bu fonksiyon veritabanına normal (async olmayan) bağlanır ve henüz uygulanmamış migration'ları sırayla uygular. Her migration kendi transaction'ında çalışır. Biri hata verirse öncekiler kalır. Hata düzeltilip komut tekrar çalıştırılınca kaldığı yerden devam eder. Örnek kurulum `services/chat` klasöründe, komutlar `services/chat/README.md` dosyasında.
+
+## Hata cevapları
+
+Bütün servisler hatayı aynı biçimde döner. Biçim `contracts/openapi/README.md` dosyasının 1. bölümünde yazılı. Servis `main.py` dosyasında bir kez `add_problem_handlers(app)` çağırır, sonra `api/` katmanında hatayı şöyle döner:
+
+```python
+raise ProblemError(404, "not_found")
+raise ProblemError(409, "answer_in_progress", extra={"message_id": str(message_id)})
+```
+
+- `type` ve `title`, `code`'dan türetilir. Aynı hata her serviste aynı adı taşır.
+- FastAPI'nin kendi hataları da (olmayan adres, geçersiz alan, bozuk JSON) bu biçime çevrilir. FastAPI normalde geçersiz alanın değerini cevaba yazar. Ben yalnızca alanın yolunu ve hata kodunu yazıyorum, çünkü değer kişisel veri olabilir.
+- Başka bir servise ulaşılamazsa (`ServiceUnavailableError`) cevap `503 service_unavailable` olur. Hangi servisin cevap vermediği yalnızca log'da yazar.
+- Beklenmeyen bir hata `500 internal_error` döner. Ayrıntısı `request.unhandled_error` satırında, izin kimliğiyle birlikte durur. Kullanıcı `trace_id`'yi verince hata Grafana'da bulunur. uvicorn aynı hatayı bir kez daha yazar, o satırda izin kimliği olmaz.
 
 ## Outbox
 

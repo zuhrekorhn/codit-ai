@@ -21,7 +21,7 @@ Bütün servisler hatayı aynı biçimde döner: **Problem Details** standardı 
 
 | Alan | Zorunlu | Açıklama |
 | --- | --- | --- |
-| `type` | evet | Hata türünün sabit adı, göreli adres biçiminde (`/problems/insufficient-credit`). Bir hata türü için hep aynıdır. |
+| `type` | evet | Hata türünün sabit adı, göreli adres biçiminde (`/problems/insufficient-credit`). `code`'dan türetilir, alt çizgiler tire olur. Bir hata türü için hep aynıdır. |
 | `title` | evet | Hata türünün kısa adı, İngilizce. Geliştirici içindir. |
 | `status` | evet | HTTP durum kodu (cevabın kendi durum koduyla aynı). |
 | `code` | evet | Makinenin okuyacağı sabit kod, `snake_case`. Arayüz kullanıcıya göstereceği Türkçe metni bu koda göre seçer. Bir kod yayınlandıktan sonra anlamı değişmez. |
@@ -39,7 +39,7 @@ Doğrulama hatası örneği (422):
 
 ```json
 {
-  "type": "/problems/validation",
+  "type": "/problems/validation-failed",
   "title": "Validation failed",
   "status": 422,
   "code": "validation_failed",
@@ -50,6 +50,8 @@ Doğrulama hatası örneği (422):
 }
 ```
 
+`errors[].code` ortak kodları: `required` (alan yok), `too_long`, `too_short`, `invalid_format` (tür ya da biçim yanlış, ör. UUID değil) ve `invalid` (diğerleri). Bir servis kendi kodlarını da ekleyebilir (ör. `chat`'te `too_many_parts`). Kullanıcının gönderdiği değer hata cevabına yazılmaz.
+
 ### HTTP durum kodları
 
 | Durum | Ne zaman | Örnek `code` |
@@ -59,6 +61,7 @@ Doğrulama hatası örneği (422):
 | 402 | Kredi yetmiyor | `insufficient_credit` |
 | 403 | Giriş yapılmış ama yetki yok (ör. başkasının sohbeti, planda olmayan özellik) | `forbidden`, `feature_not_in_plan` |
 | 404 | Kaynak yok ya da kullanıcı onu görmeye yetkili değil | `not_found` |
+| 405 | Adres var ama bu yöntemi (ör. `DELETE`) desteklemiyor | `method_not_allowed` |
 | 409 | Kaynağın durumu buna izin vermiyor (ör. bitmiş cevabı durdurmak) | `conflict` |
 | 422 | Alanlar kurala uymuyor | `validation_failed` |
 | 429 | Hız sınırı ya da deneme hakkı doldu | `rate_limited`, `trial_exhausted` |

@@ -96,9 +96,9 @@ def answered_by_service(content_type: str) -> bool:
     """Cevabın servisten mi geldiğini söyler.
 
     Traefik'in kendi hata cevapları (404, 502, 503) düz metindir.
-    FastAPI hata cevabını bile JSON döner.
+    Servisler hata cevabını bile JSON döner (application/problem+json).
     """
-    return content_type.startswith("application/json")
+    return content_type.startswith(("application/json", "application/problem+json"))
 
 
 def _parse_ps(output: str) -> list[dict[str, Any]]:
