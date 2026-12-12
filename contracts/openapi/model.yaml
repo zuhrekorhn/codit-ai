@@ -456,10 +456,14 @@ paths:
         cevabın rezervini aşmaz. Tutar USD mikro-cent'tir; krediye çevirmek
         billing'in işidir.
 
-        Sohbet geçmişi birinci tercihin bağlam penceresine sığmıyorsa 422
-        context_too_long döner. Yalnızca yedeğin penceresine sığmıyorsa yedek
-        seçimden çıkarılır (fallback_model_id null olur); boşa bir yedek denemesi
-        yapılmaz. Eski mesajların kırpılması Faz 3'te gelecek.
+        Sohbet geçmişi ile en uzun cevabın toplamı birinci tercihin bağlam penceresine
+        sığmıyorsa 422 context_too_long döner. Yalnızca yedeğin penceresine sığmıyorsa,
+        yedek aktif değilse ya da fiyatı yoksa yedek seçimden çıkarılır
+        (fallback_model_id null olur); boşa bir yedek denemesi yapılmaz. Birinci tercih
+        aktif değilse ya da seçilen modelin fiyatı yoksa 503 döner.
+
+        max_output_tokens birinci tercihin sınırıdır. Yedeğin sınırı daha küçükse yedek
+        kendi sınırıyla hesaplanır ve cevap üretilirken de o sınırla çağrılır. Eski mesajların kırpılması Faz 3'te gelecek.
 
         Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
       security: [{ serviceBearer: [] }]
