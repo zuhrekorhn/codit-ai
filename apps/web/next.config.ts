@@ -1,4 +1,11 @@
+import { existsSync } from "node:fs";
+import { loadEnvFile } from "node:process";
+
 import type { NextConfig } from "next";
+
+// Ayarlar repo kökündeki .env'den okunur. CI'da ve canlıda bu dosya yoktur, değerler ortamdan gelir.
+const envFile = "../../.env";
+if (existsSync(envFile)) loadEnvFile(envFile);
 
 const config: NextConfig = {
   // packages/ altındakiler derlenmeden, TypeScript olarak gelir. Next onları kendi koduyla birlikte derler.

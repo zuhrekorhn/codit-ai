@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file-if-exists=../../.env ../../node_modules/next/dist/bin/next dev --hostname localhost --port 3000",
+    "dev": "next dev --hostname localhost --port 3000",
     "build": "next build",
-    "start": "node --env-file-if-exists=../../.env ../../node_modules/next/dist/bin/next start --hostname localhost --port 3000",
+    "start": "next start --hostname localhost --port 3000",
     "typecheck": "next typegen && tsc",
     "test": "vitest run"
   },
