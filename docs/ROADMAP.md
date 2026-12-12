@@ -23,20 +23,21 @@ Sprintler birer haftadır. Tarihler tahminidir. 12 Aralık'ta gerçek hıza gör
 
 | Sprint | Tarih | İş |
 |---|---|---|
-| 1 | 7–13 Ara | Faz 1 ve Faz 2 bitti. İlk plana göre Faz 2 24 Ocak'ta bitecekti. |
-| 2 | 14–20 Ara | Faz 3, dilim A: 3.1–3.3 (token doğrulama, account, web iskeleti ve giriş) → **1. durak** |
-| 3 | 21–27 Ara | 3.4–3.6 (model kataloğu, akan cevap, chat tabloları ve şifreleme) |
-| 4 | 28 Ara–3 Oca | 3.7 (mesaj gönderme ve akan cevap; yılbaşı, hafif) |
-| 5 | 4–10 Oca | 3.8–3.11 (sohbet ekranı, tüketici, usage) → **2. ve 3. durak, dilim A biter**, dilim B alt issue'lara bölünür |
-| 6–7 | 11–24 Oca | Faz 3, dilim B. Sonunda dilim C alt issue'lara bölünür |
-| 8–9 | 25 Oca–7 Şub | Faz 3, dilim C → **Faz 3 biter** |
-| 10+ | 8 Şub → | Faz 4 (başında alt issue'lara bölünür) |
+| 1 | 7–13 Ara | Faz 1, Faz 2 ve Faz 3'ün 3.1–3.3 işleri (token doğrulama, account, web iskeleti ve giriş) → **1. durak**. İlk plana göre Faz 2 24 Ocak'ta bitecekti. |
+| 2 | 14–20 Ara | 3.4–3.6 (model kataloğu, akan cevap, chat tabloları ve şifreleme) |
+| 3 | 21–27 Ara | 3.7–3.8 (mesaj gönderme ve akan cevap, sohbet ekranı) → **2. durak** |
+| 4 | 28 Ara–3 Oca | 3.9–3.11 (tüketici, usage ve kapanış; yılbaşı, hafif) → **3. durak, dilim A biter**, dilim B alt issue'lara bölünür |
+| 5–6 | 4–17 Oca | Faz 3, dilim B. Sonunda dilim C alt issue'lara bölünür |
+| 7–8 | 18–31 Oca | Faz 3, dilim C → **Faz 3 biter** |
+| 9+ | 1 Şub → | Faz 4 (başında alt issue'lara bölünür) |
+
+1. durağa planladığımdan bir hafta önce vardım, bu yüzden sonraki tarihleri bir hafta öne aldım. Hızım bundan yüksek görünüyor, ama daha fazla öne almadım. Akan cevap ve mesaj şifreleme gibi işler şimdiye kadarkilerden zor. 2. durakta tarihlere yeniden bakacağım.
 
 ### Faz 3'ün dilimleri
 
 Faz 3'ü katman katman değil, uçtan uca dilimlerle yazıyorum. Böylece parçaların uyuşmadığı yerler fazın sonunda değil, ilk haftalarda ortaya çıkar. Ayrıntılı liste #47'de.
 
-- **Dilim A:** Kullanıcı giriş yapar, yazar ve cevap akar. Üç durağı var: ekranda giriş yapan kullanıcının adı, ekranda akan ilk mesaj, Grafana'da mesajın uçtan uca izi. Gerçek hıza ilk durakta bakıp tarihleri güncelleyeceğim.
+- **Dilim A:** Kullanıcı giriş yapar, yazar ve cevap akar. Üç durağı var: ekranda giriş yapan kullanıcının adı, ekranda akan ilk mesaj, Grafana'da mesajın uçtan uca izi. Gerçek hıza ilk durakta baktım ve tarihleri güncelledim.
 - **Dilim B:** Günlük kullanılabilir sohbet. Durdurma, yeniden üretme, sohbet listesi, silme, uzun sohbeti kırpma, hız sınırı.
 - **Dilim C:** Kişisel veri ve kapanış. Onay ekranı, hesap silme, beğeni butonları, güvenlik kontrolleri.
 

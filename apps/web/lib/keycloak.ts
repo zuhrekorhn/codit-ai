@@ -68,6 +68,16 @@ export async function finishLogin(
   return toSession(tokens);
 }
 
+export async function refreshLogin(refreshToken: string): Promise<Session> {
+  return toSession(await client.refreshTokenGrant(await keycloak(), refreshToken));
+}
+
+// Keycloak "bu yenileme token'ı artık geçersiz" mi dedi? Süresi dolmuş, kullanıcı başka
+// yerden çıkmış ya da hesabı kapatılmış olabilir.
+export function isLoginOver(error: unknown) {
+  return error instanceof client.ResponseBodyError && error.error === "invalid_grant";
+}
+
 // Kullanıcının Keycloak'taki oturumunu kapatır. Yenileme token'ı da geçersiz olur.
 export async function endLogin(refreshToken: string) {
   const endpoint = (await keycloak()).serverMetadata().end_session_endpoint;

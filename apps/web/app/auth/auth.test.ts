@@ -1,69 +1,26 @@
 // @vitest-environment node
 import { beforeEach, expect, test, vi } from "vitest";
 
+import {
+  cookiesOf,
+  ISSUER,
+  problem,
+  readSession,
+  servers,
+  startFakeServers,
+  WEB,
+} from "@/test/fake-servers";
+
 import { GET as callback } from "./callback/route";
 import { GET as login } from "./login/route";
 import { POST as logout } from "./logout/route";
 
-const ISSUER = "http://127.0.0.1:8080/realms/codit";
-const WEB = "http://localhost:3000";
-
-// Sahte Keycloak. Son girişin nonce'unu kimlik token'ına yazar, gelen istekleri saklar.
-const keycloak = { nonce: "", down: false, calls: [] as { path: string; body: URLSearchParams }[] };
-
-function idToken() {
-  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const now = Math.floor(Date.now() / 1000);
-  const claims = { iss: ISSUER, aud: "codit-web", sub: "s1", iat: now, exp: now + 300 };
-  return `${part({ alg: "RS256" })}.${part({ ...claims, nonce: keycloak.nonce })}.aW16YQ`;
-}
-
-async function fakeFetch(input: string | URL | Request, init?: RequestInit) {
-  if (keycloak.down) throw new TypeError("fetch failed");
-  const path = new URL(input instanceof Request ? input.url : input).pathname;
-  keycloak.calls.push({ path, body: new URLSearchParams(init?.body?.toString()) });
-  if (path.endsWith("/logout")) return new Response(null, { status: 204 });
-  if (path.endsWith("/token")) {
-    return Response.json({
-      access_token: "erisim-token",
-      refresh_token: "yenileme-token",
-      id_token: idToken(),
-      token_type: "Bearer",
-      expires_in: 300,
-      refresh_expires_in: 604800,
-    });
-  }
-  return Response.json({
-    issuer: ISSUER,
-    authorization_endpoint: `${ISSUER}/protocol/openid-connect/auth`,
-    token_endpoint: `${ISSUER}/protocol/openid-connect/token`,
-    end_session_endpoint: `${ISSUER}/protocol/openid-connect/logout`,
-    code_challenge_methods_supported: ["S256"],
-  });
-}
-
-beforeEach(() => {
-  Object.assign(keycloak, { nonce: "", down: false, calls: [] });
-  vi.stubGlobal("fetch", fakeFetch);
-  vi.stubEnv("WEB_URL", WEB);
-  vi.stubEnv("WEB_SESSION_SECRET", "test-icin-en-az-otuz-iki-karakter-uzun");
-  vi.stubEnv("KEYCLOAK_ISSUER", ISSUER);
-  vi.stubEnv("KEYCLOAK_WEB_CLIENT_SECRET", "test-sirri");
-});
-
-// Cevabın yazdığı çerezleri tarayıcı gibi "ad=değer" olarak toplar. Silinen çerez listede olmaz.
-function cookiesOf(response: Response) {
-  return response.headers
-    .getSetCookie()
-    .filter((cookie) => !/max-age=0/i.test(cookie))
-    .map((cookie) => cookie.split(";")[0])
-    .join("; ");
-}
+beforeEach(startFakeServers);
 
 async function startLogin() {
   const response = await login(new Request(`${WEB}/auth/login`));
   const url = new URL(response.headers.get("location")!);
-  keycloak.nonce = url.searchParams.get("nonce")!;
+  servers.nonce = url.searchParams.get("nonce")!;
   return { response, url, cookie: cookiesOf(response), state: url.searchParams.get("state")! };
 }
 
@@ -107,7 +64,9 @@ test("dönüşte kod token'a çevrilir, oturum çerezi token'ı açıkta taşım
   const session = cookiesOf(response);
   expect(session).toMatch(/^codit_session=/);
   expect(session).not.toContain("token");
-  const exchange = keycloak.calls.at(-1)!;
+  const exchange = servers.calls.find(
+    (call) => call.body.get("grant_type") === "authorization_code",
+  )!;
   expect(exchange.body.get("code")).toBe("kod");
   expect(exchange.body.get("client_secret")).toBe("test-sirri");
   expect(exchange.body.get("code_verifier")).not.toBeNull();
@@ -123,12 +82,12 @@ test.each([
 
   expect(response.headers.get("location")).toBe(`${WEB}/?giris=hata`);
   expect(cookiesOf(response)).toBe("");
-  expect(keycloak.calls.some((call) => call.path.endsWith("/token"))).toBe(false);
+  expect(servers.calls.some((call) => call.path.endsWith("/token"))).toBe(false);
 });
 
 test("başka bir girişin kimlik token'ı (nonce) kabul edilmez", async () => {
   const { cookie, state } = await startLogin();
-  keycloak.nonce = "baska";
+  servers.nonce = "baska";
   const response = await comeBack(`code=kod&state=${state}`, cookie);
 
   expectLoginCookieDeleted(response);
@@ -136,12 +95,38 @@ test("başka bir girişin kimlik token'ı (nonce) kabul edilmez", async () => {
   expect(cookiesOf(response)).toBe("");
 });
 
+test("girişte profil açılır ve token, yeni kimlikleri taşısın diye yenilenir", async () => {
+  const session = await readSession(await signedInCookie());
+
+  const steps = servers.calls.map((call) => call.body.get("grant_type") ?? call.path);
+  expect(steps.slice(-3)).toEqual(["authorization_code", "/v1/me", "refresh_token"]);
+  expect(servers.calls.at(-2)).toMatchObject({ method: "POST", authorization: "Bearer erisim-1" });
+  expect(session).toMatchObject({ accessToken: "erisim-2", refreshToken: "yenileme-2" });
+});
+
+test("account kısa süre cevap veremezse profil açma tekrar denenir", async () => {
+  servers.me = [problem(503, "service_unavailable"), problem(503, "service_unavailable")];
+  const session = await readSession(await signedInCookie());
+
+  expect(servers.calls.filter((call) => call.path === "/v1/me")).toHaveLength(3);
+  expect(session.accessToken).toBe("erisim-2");
+});
+
+test("profil açılamasa da kullanıcı girişini kaybetmez", async () => {
+  servers.me = Array.from({ length: 9 }, () => problem(503, "service_unavailable"));
+  const session = await readSession(await signedInCookie());
+
+  // En fazla 2 tekrar: toplam 3 istek.
+  expect(servers.calls.filter((call) => call.path === "/v1/me")).toHaveLength(3);
+  expect(session.accessToken).toBe("erisim-1");
+});
+
 test("çıkış Keycloak'taki oturumu kapatır ve çerezi siler", async () => {
   const response = await clickLogout(await signedInCookie(), WEB);
 
-  const call = keycloak.calls.at(-1)!;
+  const call = servers.calls.at(-1)!;
   expect(call.path).toMatch(/\/logout$/);
-  expect(call.body.get("refresh_token")).toBe("yenileme-token");
+  expect(call.body.get("refresh_token")).toBe("yenileme-2");
   expect(call.body.get("client_secret")).toBe("test-sirri");
   expect(response.status).toBe(303);
   expect(response.headers.getSetCookie()[0]).toMatch(/^codit_session=;.*Max-Age=0/i);
@@ -156,7 +141,7 @@ test("başka bir sitenin yolladığı çıkış isteği reddedilir", async () =>
 
 test("Keycloak kapalıyken de çıkış yapılır", async () => {
   const cookie = await signedInCookie();
-  keycloak.down = true;
+  servers.keycloakDown = true;
 
   expect((await clickLogout(cookie, WEB)).headers.getSetCookie()[0]).toMatch(/Max-Age=0/i);
 });
@@ -165,7 +150,7 @@ test("Keycloak kapalıyken giriş hata ekranına döner", async () => {
   // Keycloak'ın adresleri bir kez okunup saklanır. Baştan okunsun diye modül yeniden yüklenir.
   vi.resetModules();
   const { GET } = await import("./login/route");
-  keycloak.down = true;
+  servers.keycloakDown = true;
   const response = await GET(new Request(`${WEB}/auth/login`));
 
   expect(response.headers.get("location")).toBe(`${WEB}/?giris=hata`);

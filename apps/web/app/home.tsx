@@ -1,25 +1,63 @@
 import { Button } from "@codit/ui/components/button";
 
-export function Home({ signedIn, loginFailed }: { signedIn: boolean; loginFailed: boolean }) {
+import type { Visitor } from "@/lib/profile";
+
+export function Home({ visitor, loginFailed }: { visitor: Visitor; loginFailed: boolean }) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6 text-center">
-      <h1 className="text-4xl font-semibold tracking-tight">Codit AI</h1>
+      <h1 className="text-4xl font-semibold tracking-tight">
+        {visitor.status === "ready" ? `Merhaba ${visitor.name}` : "Codit AI"}
+      </h1>
       <p className="text-muted-foreground">Bütün yapay zekâ modelleri tek bir yerde.</p>
-      {loginFailed && !signedIn && (
-        <p role="alert" className="text-destructive">
-          Giriş tamamlanamadı. Tekrar dener misin?
-        </p>
-      )}
-      {signedIn ? <LogoutButton /> : <LoginButton />}
+      <Actions visitor={visitor} loginFailed={loginFailed} />
     </main>
   );
 }
 
-function LoginButton() {
+function Actions({ visitor, loginFailed }: { visitor: Visitor; loginFailed: boolean }) {
+  switch (visitor.status) {
+    case "anonymous":
+      return (
+        <>
+          {loginFailed && <Alert>Giriş tamamlanamadı. Tekrar dener misin?</Alert>}
+          <LinkButton href="/auth/login">Giriş yap</LinkButton>
+        </>
+      );
+    case "ready":
+      return <LogoutButton />;
+    case "preparing":
+      // Keycloak oturumu açık olduğu için parola sormadan geri döner ve profil yeniden denenir.
+      return (
+        <>
+          <Alert>Hesabın henüz hazır değil. Biraz sonra tekrar dener misin?</Alert>
+          <LinkButton href="/auth/login">Tekrar dene</LinkButton>
+          <LogoutButton />
+        </>
+      );
+    case "unavailable":
+      return (
+        <>
+          <Alert>Şu an bilgilerine ulaşamıyoruz. Biraz sonra tekrar dener misin?</Alert>
+          <LinkButton href="/">Tekrar dene</LinkButton>
+          <LogoutButton />
+        </>
+      );
+  }
+}
+
+function Alert({ children }: { children: string }) {
+  return (
+    <p role="alert" className="text-destructive">
+      {children}
+    </p>
+  );
+}
+
+// Next'in Link'i değil: Link adresi önceden yükler, o da boşuna giriş başlatırdı.
+function LinkButton({ href, children }: { href: string; children: string }) {
   return (
     <Button asChild size="lg">
-      {/* Next'in Link'i değil: Link adresi önceden yükler, o da boşuna giriş başlatırdı. */}
-      <a href="/auth/login">Giriş yap</a>
+      <a href={href}>{children}</a>
     </Button>
   );
 }

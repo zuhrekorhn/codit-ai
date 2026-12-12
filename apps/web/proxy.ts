@@ -1,0 +1,31 @@
+// Next bunu her sayfadan önce çalıştırır. Erişim token'ı 5 dakika yaşar, bitmek üzereyse
+// burada yenilenir ve sayfa aynı istekte yeni token'ı görür (ADR 0012).
+// Burası yetki kontrolü değildir. Her sayfa oturuma kendisi bakar, servisler de token'ı doğrular.
+import { nextProxyCookies } from "iron-session";
+import { type NextRequest, NextResponse } from "next/server";
+
+import { isLoginOver, refreshLogin } from "@/lib/keycloak";
+import { logError } from "@/lib/log";
+import { getSession } from "@/lib/session";
+
+const REFRESH_BEFORE_MS = 60_000;
+
+export const config = { matcher: "/((?!_next/|auth/|favicon.ico).*)" };
+
+export async function proxy(request: NextRequest) {
+  const response = NextResponse.next();
+  const session = await getSession(nextProxyCookies(request, response));
+  if (!session.refreshToken || !session.expiresAt) return response;
+  if (session.expiresAt - Date.now() > REFRESH_BEFORE_MS) return response;
+
+  try {
+    Object.assign(session, await refreshLogin(session.refreshToken));
+    await session.save();
+  } catch (error) {
+    // Oturum yalnızca Keycloak bittiğini söylerse silinir. Keycloak'a ulaşılamıyorsa
+    // kullanıcı girişini kaybetmez, sonraki sayfada yeniden denenir.
+    if (isLoginOver(error)) session.destroy();
+    else logError("token_refresh_failed", error);
+  }
+  return response;
+}
