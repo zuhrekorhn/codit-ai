@@ -4,7 +4,119 @@ Tablolar services/model/SCHEMA.md dosyasına göre buraya eklenir.
 Alembic yeni bir migration yazarken bu tanımlarla veritabanını karşılaştırır.
 """
 
+from datetime import datetime
+
 from codit_platform.db import NAMING_CONVENTION
-from sqlalchemy import MetaData
+from sqlalchemy import (
+    ARRAY,
+    UUID,
+    BigInteger,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+    UniqueConstraint,
+    func,
+)
 
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+def _timestamp(name: str) -> Column[datetime]:
+    return Column(name, DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+# Model kataloğu. Model silinmez, status = inactive yapılır.
+models = Table(
+    "tbl_models",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("code", Text, nullable=False, unique=True),
+    Column("display_name", Text, nullable=False),
+    Column("provider", Text, nullable=False),
+    Column("gateway", Text, nullable=False),
+    Column("gateway_model_name", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("capabilities", ARRAY(Text), nullable=False),
+    Column("context_window", Integer),
+    Column("max_output_tokens", Integer),
+    Column("status", Text, nullable=False, index=True),
+    _timestamp("created_at"),
+    _timestamp("updated_at"),
+    Column("activated_at", DateTime(timezone=True)),
+    Column("deactivated_at", DateTime(timezone=True)),
+    UniqueConstraint("gateway", "gateway_model_name"),
+    CheckConstraint(
+        "provider IN ('anthropic', 'openai', 'google', 'deepseek', 'fal')", name="provider"
+    ),
+    CheckConstraint("gateway IN ('litellm', 'fal')", name="gateway"),
+    CheckConstraint("kind IN ('text', 'image', 'video')", name="kind"),
+    CheckConstraint("status IN ('test', 'active', 'inactive')", name="status"),
+    CheckConstraint("status <> 'inactive' OR deactivated_at IS NOT NULL", name="deactivated_at"),
+    # IS NOT NULL gerekli: PostgreSQL, sonucu NULL olan bir CHECK'i geçmiş sayar.
+    CheckConstraint(
+        "(kind = 'text' AND context_window IS NOT NULL AND max_output_tokens IS NOT NULL"
+        " AND max_output_tokens > 0 AND max_output_tokens < context_window)"
+        " OR (kind <> 'text' AND context_window IS NULL AND max_output_tokens IS NULL)",
+        name="token_limits",
+    ),
+)
+
+# Fiyat geçmişi, USD mikro-cent. Satır değiştirilmez, yeni fiyat yeni satırdır.
+# "Bu modelin şu anki fiyatı ne?" sorusuna UNIQUE kuralının index'i yeter.
+model_prices = Table(
+    "tbl_model_prices",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("model_id", UUID(as_uuid=True), ForeignKey("tbl_models.id"), nullable=False),
+    Column("input_per_mtok", BigInteger),
+    Column("output_per_mtok", BigInteger),
+    Column("cache_read_per_mtok", BigInteger),
+    Column("cache_write_per_mtok", BigInteger),
+    Column("unit", Text),
+    Column("unit_price", BigInteger),
+    Column("valid_from", DateTime(timezone=True), nullable=False),
+    Column("created_by", UUID(as_uuid=True), nullable=False),
+    _timestamp("created_at"),
+    UniqueConstraint("model_id", "valid_from"),
+    CheckConstraint("unit IN ('image', 'video_second')", name="unit"),
+    # Ya token fiyatı ya birim fiyatı. Önbellek fiyatı yalnızca token fiyatıyla olur.
+    CheckConstraint(
+        "(input_per_mtok IS NOT NULL AND output_per_mtok IS NOT NULL"
+        " AND unit IS NULL AND unit_price IS NULL)"
+        " OR (input_per_mtok IS NULL AND output_per_mtok IS NULL"
+        " AND cache_read_per_mtok IS NULL AND cache_write_per_mtok IS NULL"
+        " AND unit IS NOT NULL AND unit_price IS NOT NULL)",
+        name="token_or_unit",
+    ),
+    # Boş fiyatlar bu kuralı geçer, hangisinin boş olabileceğine üstteki kural bakar.
+    CheckConstraint(
+        "input_per_mtok >= 0 AND output_per_mtok >= 0 AND cache_read_per_mtok >= 0"
+        " AND cache_write_per_mtok >= 0 AND unit_price >= 0",
+        name="not_negative",
+    ),
+)
+
+# Yönlendirme kuralları: her görev türünün birinci tercihi ve varsa yedeği.
+# Modellerin aktif olmasını veritabanı değil uygulama kontrol eder (SCHEMA.md).
+routing_rules = Table(
+    "tbl_routing_rules",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("task_type", Text, nullable=False, unique=True),
+    Column(
+        "primary_model_id",
+        UUID(as_uuid=True),
+        ForeignKey("tbl_models.id"),
+        nullable=False,
+        index=True,
+    ),
+    Column("fallback_model_id", UUID(as_uuid=True), ForeignKey("tbl_models.id"), index=True),
+    Column("updated_by", UUID(as_uuid=True), nullable=False),
+    _timestamp("updated_at"),
+    CheckConstraint("primary_model_id <> fallback_model_id", name="fallback"),
+)

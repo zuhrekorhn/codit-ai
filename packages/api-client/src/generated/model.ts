@@ -42,8 +42,9 @@ export interface paths {
          * @description Model test durumunda başlar ve ilk fiyatı aynı istekte, aynı transaction içinde girilir. Fiyat şu andan başlar. Böylece fiyatı olmayan bir model hiç olmaz.
          *     Idempotency-Key istenmez; code benzersiz olduğu için aynı isteğin ikinci kez gelmesi 409 model_code_taken döner ve ikinci model açılmaz.
          *     Alanlar birbirine uymalıdır, uymazsa 422 validation_failed: - Metin modeli (kind = text) LiteLLM'den gider (gateway = litellm) ve
-         *       context_window doludur.
-         *     - Görsel ve video modelinde context_window null'dır. - provider = fal ise gateway = fal olur.
+         *       context_window ile max_output_tokens doludur. max_output_tokens
+         *       context_window'dan küçüktür.
+         *     - Görsel ve video modelinde ikisi de null'dır. - provider = fal ise gateway = fal olur.
          */
         post: operations["adminCreateModel"];
         delete?: never;
@@ -74,7 +75,7 @@ export interface paths {
         /**
          * Model bilgilerini değiştirir (admin)
          * @description Gönderilen alanlar değişir, gönderilmeyenler aynı kalır. code, provider, gateway ve kind hiç değişmez. gateway_model_name yalnızca model test durumundayken değişebilir, çünkü aktif bir modelin arkasındaki gerçek modeli sessizce değiştirmek geçmiş kayıtları ve fiyatı anlamsız yapar; öyle bir durumda yeni model eklenir (öneri). Aksi halde 422 field_locked döner.
-         *     Değişmeyen alanlardan biri (code, provider, gateway, kind) gönderilirse 422 field_locked döner; admin değiştirdiğini sanmasın diye sessizce yok sayılmaz. Metin modelinde context_window null yapılamaz, görsel ve video modelinde sayı verilemez (422 validation_failed).
+         *     Değişmeyen alanlardan biri (code, provider, gateway, kind) gönderilirse 422 field_locked döner; admin değiştirdiğini sanmasın diye sessizce yok sayılmaz. Metin modelinde context_window ve max_output_tokens null yapılamaz, görsel ve video modelinde sayı verilemez. max_output_tokens context_window'dan küçük kalmalıdır (422 validation_failed).
          */
         patch: operations["adminUpdateModel"];
         trace?: never;
@@ -321,6 +322,7 @@ export interface components {
             kind: "text" | "image" | "video";
             capabilities: string[];
             context_window: number | null;
+            max_output_tokens: number | null;
             /** @enum {string} */
             status: "test" | "active" | "inactive";
             current_price: components["schemas"]["Price"];
@@ -699,6 +701,8 @@ export interface operations {
                     capabilities: string[];
                     /** @description Metin modelinde zorunlu, diğerlerinde null. */
                     context_window: number | null;
+                    /** @description Bir cevabın en fazla uzunluğu. Metin modelinde zorunlu, diğerlerinde null. */
+                    max_output_tokens: number | null;
                     price: components["schemas"]["PriceAmounts"];
                 } & (unknown & unknown);
             };
@@ -775,6 +779,7 @@ export interface operations {
                     display_name?: string;
                     capabilities?: string[];
                     context_window?: number | null;
+                    max_output_tokens?: number | null;
                     gateway_model_name?: string;
                 };
             };
