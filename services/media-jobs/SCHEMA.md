@@ -65,6 +65,8 @@ erDiagram
         text traceparent
         timestamptz created_at
         timestamptz published_at "NULL: henüz gönderilmedi"
+        integer attempts
+        timestamptz next_attempt_at
     }
 ```
 
@@ -148,7 +150,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 | `tbl_media_jobs (status, last_checked_at)`, yalnızca `status = running` olanlar | "Durumu sorulacak işler hangileri?" (takip görevi) |
 | `tbl_media_jobs (workspace_id, created_at DESC)` | "Bu çalışma alanının ürettikleri" |
 | `tbl_media_files (job_id)` | "Bu işin dosyaları" |
-| `tbl_outbox (created_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilmeyi bekleyen olaylar hangileri?" |
+| `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
 
 ## Akışlar
 

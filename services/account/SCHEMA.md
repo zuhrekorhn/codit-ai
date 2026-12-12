@@ -71,6 +71,8 @@ erDiagram
         text traceparent
         timestamptz created_at
         timestamptz published_at "NULL: henüz gönderilmedi"
+        integer attempts
+        timestamptz next_attempt_at
     }
 ```
 
@@ -230,7 +232,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 | `tbl_consents (user_id, consent_type, created_at DESC)` | "Bu kullanıcının her türdeki geçerli onayı ne?" |
 | `tbl_trial_sessions (device_hash, created_at)` | "Bu cihaz deneme hakkını kullandı mı?" |
 | `tbl_trial_sessions (ip_hash, created_at)` | "Bu IP'den son 24 saatte kaç deneme oturumu açıldı?" |
-| `tbl_outbox (created_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilmeyi bekleyen olaylar hangileri?" |
+| `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
 
 ## Akışlar
 

@@ -17,13 +17,13 @@ import pytest
 from aio_pika.abc import AbstractExchange, AbstractIncomingMessage, AbstractQueue
 from codit_platform.db import NAMING_CONVENTION, create_engine
 from codit_platform.outbox import outbox_table, write_event
-from codit_platform.outbox_relay import RelayStuckError, relay_once, run_relay
+from codit_platform.outbox_relay import BATCH_SIZE, RelayStuckError, relay_once, run_relay
 from jsonschema import Draft202012Validator
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from sqlalchemy import MetaData, select
+from sqlalchemy import MetaData, func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 pytestmark = pytest.mark.anyio
@@ -102,6 +102,22 @@ async def _published(engine: AsyncEngine, event_id: str) -> bool:
     async with AsyncSession(engine) as session:
         row = (await session.execute(select(outbox).where(outbox.c.id == event_id))).one()
     return row.published_at is not None
+
+
+async def _make_due(engine: AsyncEngine, event_id: str) -> None:
+    """Bekleme süresi dolmuş gibi yapar, test gerçekten beklemez."""
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(outbox).where(outbox.c.id == event_id).values(next_attempt_at=func.now())
+        )
+
+
+async def _seconds_until_next_attempt(engine: AsyncEngine, event_id: str) -> float:
+    async with engine.connect() as connection:
+        remaining = await connection.execute(
+            select(outbox.c.next_attempt_at - func.now()).where(outbox.c.id == event_id)
+        )
+        return float(remaining.scalar_one().total_seconds())
 
 
 async def test_olay_kuyruga_ulasir_ve_gonderildi_olarak_isaretlenir(
@@ -207,6 +223,55 @@ async def test_hicbir_kuyruga_gitmeyen_olay_kutuda_kalir_digerleri_gider(
     assert await _published(engine, delivered)
     (message,) = await _received(queue)
     assert message.message_id == delivered
+
+
+async def test_gidemeyen_olaylar_bir_turu_doldursa_da_yeni_olay_gider(
+    engine: AsyncEngine, broker: tuple[AbstractExchange, AbstractQueue]
+) -> None:
+    # Relay her turda en eski olayları alır. Gidemeyenler hep en önde kalsaydı turu
+    # doldurur ve arkalarındaki olaya sıra hiç gelmezdi.
+    exchange, _ = broker
+    for _ in range(BATCH_SIZE):
+        await _write(engine, event_type="user.deleted")
+    waiting = await _write(engine)
+
+    await relay_once(engine, outbox, exchange, producer="chat")
+    await relay_once(engine, outbox, exchange, producer="chat")
+
+    assert await _published(engine, waiting)
+
+
+async def test_gidemeyen_olay_bekler_ve_duzen_duzelince_gider(
+    engine: AsyncEngine, broker: tuple[AbstractExchange, AbstractQueue]
+) -> None:
+    exchange, queue = broker
+    event_id = await _write(engine, event_type="user.deleted")
+    await relay_once(engine, outbox, exchange, producer="chat")
+    await queue.bind(exchange, routing_key="user.deleted")
+
+    too_early = await relay_once(engine, outbox, exchange, producer="chat")
+    await _make_due(engine, event_id)
+    on_time = await relay_once(engine, outbox, exchange, producer="chat")
+
+    assert (too_early, on_time) == (0, 1)
+    (message,) = await _received(queue)
+    assert message.message_id == event_id
+
+
+async def test_bekleme_her_denemede_uzar_ama_bir_dakikayi_asmaz(
+    engine: AsyncEngine, broker: tuple[AbstractExchange, AbstractQueue]
+) -> None:
+    # RabbitMQ uzun süre kapalı kalabilir. Relay hiçbir olaydan vazgeçmez, yalnızca seyrek dener.
+    exchange, _ = broker
+    event_id = await _write(engine, event_type="user.deleted")
+
+    waits = []
+    for _ in range(8):
+        await _make_due(engine, event_id)
+        await relay_once(engine, outbox, exchange, producer="chat")
+        waits.append(await _seconds_until_next_attempt(engine, event_id))
+
+    assert waits == pytest.approx([1, 2, 4, 8, 16, 32, 60, 60], abs=0.9)
 
 
 async def test_iki_relay_ayni_anda_calisinca_her_olay_bir_kez_gider(

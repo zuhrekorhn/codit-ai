@@ -44,5 +44,7 @@ def create_engine(url: str) -> AsyncEngine:
         # Havuzdaki bir bağlantıyı vermeden önce hâlâ açık mı diye kontrol eder.
         # Veritabanı yeniden başlarsa ilk istek kopuk bağlantıya düşmez.
         pool_pre_ping=True,
+        # Sorgunun değerleri kişisel veri olabilir. Hata metnine, oradan da log'a girmesin.
+        hide_parameters=True,
         connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
     )
