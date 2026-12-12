@@ -10,6 +10,7 @@ export const config = {
   // Tarayıcının gördüğü adres. Dönüş adresi istekten değil buradan üretilir, çünkü
   // istekteki Host başlığını gönderen taraf değiştirebilir.
   webUrl: () => new URL(required("WEB_URL")).origin,
+  gatewayUrl: () => required("GATEWAY_URL"),
   sessionSecret: () => required("WEB_SESSION_SECRET"),
   issuer: () => new URL(required("KEYCLOAK_ISSUER")),
   clientSecret: () => required("KEYCLOAK_WEB_CLIENT_SECRET"),

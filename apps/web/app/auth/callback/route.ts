@@ -3,6 +3,7 @@ import { webCookies } from "iron-session";
 import { config } from "@/lib/config";
 import { finishLogin } from "@/lib/keycloak";
 import { logError } from "@/lib/log";
+import { openProfile } from "@/lib/profile";
 import { getLoginAttempt, getSession } from "@/lib/session";
 
 // Keycloak kullanıcıyı buraya geri yollar. Adresteki kod token'a çevrilip oturuma yazılır.
@@ -17,9 +18,14 @@ export async function GET(request: Request) {
   try {
     // Bu tarayıcıda başlamamış bir giriş kabul edilmez.
     if (!state || !nonce || !codeVerifier) throw new Error("login attempt is missing");
-    const tokens = await finishLogin(new URL(request.url).search, { state, nonce, codeVerifier });
+    const login = await finishLogin(new URL(request.url).search, { state, nonce, codeVerifier });
     const session = await getSession(cookies);
-    Object.assign(session, tokens);
+    // Profil açılamazsa giriş yine geçerlidir. Ana sayfa durumu söyler, tekrar denetir.
+    const withProfile = await openProfile(login).catch((error) => {
+      logError("profile_open_failed", error);
+      return login;
+    });
+    Object.assign(session, withProfile);
     await session.save();
     headers.set("location", `${config.webUrl()}/`);
   } catch (error) {

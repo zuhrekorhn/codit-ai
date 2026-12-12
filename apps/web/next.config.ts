@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
-  // packages/ui derlenmeden, TypeScript olarak gelir. Next onu kendi koduyla birlikte derler.
-  transpilePackages: ["@codit/ui"],
+  // packages/ altındakiler derlenmeden, TypeScript olarak gelir. Next onları kendi koduyla birlikte derler.
+  transpilePackages: ["@codit/api-client", "@codit/ui"],
   // Cevaplarda "x-powered-by: Next.js" başlığı olmasın.
   poweredByHeader: false,
   // next dev, sormadan bu klasöre AGENTS.md dosyası yazmasın.
