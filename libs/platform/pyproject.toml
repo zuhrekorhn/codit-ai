@@ -19,6 +19,7 @@ dependencies = [
     "opentelemetry-sdk>=1.46.1",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.12",
+    "pyjwt[crypto]>=2.15",
     "sqlalchemy[asyncio]>=2.1",
 ]
 

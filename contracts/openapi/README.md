@@ -178,6 +178,7 @@ Bir servis başka bir servisi çağırdığında (ör. `chat` → `billing` reze
 - Servis token'ı süresi dolana kadar saklanır ve tekrar kullanılır; her çağrıda yeniden alınmaz.
 - Servislerin birbirine açtığı uçlar `/internal/` ile başlar. Traefik bu uçları dışarıya açmaz. `tests/infra/test_traefik_routes.py` bunu denetler.
 - Çağrılan servis token'ı doğrular ve çağıranın o uca izinli olup olmadığına bakar. Örnek: `billing`'in `/internal/reservations` ucunu yalnızca `chat` ve `media-jobs` çağırabilir.
+- İmza, `iss` ve `aud` iki token türünde de aynıdır. Servisler onları `roles` ile ayırır: kullanıcı token'ında her zaman bulunur, servis token'ında hiç bulunmaz. Servis token'ı kullanıcı uçlarında `401`, kullanıcı token'ı `/internal/` uçlarında `403` alır. Yeni bir servis istemcisine Keycloak'ta `roles` eklenmez, bunu `tests/infra/test_keycloak_realm.py` denetler.
 - Servis token'ında kullanıcı yoktur. `/internal/` uçlarında çalışma alanı ve kullanıcı kimliği istek gövdesinde gelir; çağıran doğrulanmış bir servis olduğu için buna güvenilir. "Kimlik gövdeden alınmaz" kuralı kullanıcıya açık uçlar içindir.
 
 ## 6. İzleme, sürümleme ve genel biçim

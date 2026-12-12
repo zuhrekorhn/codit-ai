@@ -12,6 +12,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.db`: veritabanı bağlantısı. `create_engine` servisin veritabanına bağlanan async bağlantı havuzunu kurar. `NAMING_CONVENTION` kısıtların (primary key, unique, foreign key) ad kuralıdır. Ayrıntısı aşağıda.
 - `codit_platform.migrations`: her servisin `migrations/env.py` dosyasının çağırdığı `run_migrations` fonksiyonu.
 - `codit_platform.problems`: bütün hata cevaplarını ortak biçime (Problem Details) çevirir. Ayrıntısı aşağıda.
+- `codit_platform.auth`: gelen token'ı doğrular, kullanıcıyı ya da çağıran servisi verir. Ayrıntısı aşağıda.
 - `codit_platform.outbox`: outbox yazıcı. `outbox_table` her servisin `tbl_outbox` tablosunu tanımlar, `write_event` olayı iş verisiyle aynı transaction'a yazar. Ayrıntısı aşağıda.
 - `codit_platform.outbox_relay`: giden kutusundaki olayları RabbitMQ'ya taşıyan relay. Servisin worker süreci `run_relay`'i çalıştırır. Ayrıntısı aşağıda.
 - `codit_platform.consumer`: olay tüketicisi. `processed_events_table` her servisin `tbl_processed_events` tablosunu tanımlar, `process_event` gelen olayı bir kez işler, `run_consumer` kuyruğu dinler. Ayrıntısı aşağıda.
@@ -76,6 +77,25 @@ raise ProblemError(409, "answer_in_progress", extra={"message_id": str(message_i
 - FastAPI'nin kendi hataları da (olmayan adres, geçersiz alan, bozuk JSON) bu biçime çevrilir. FastAPI normalde geçersiz alanın değerini cevaba yazar. Ben yalnızca alanın yolunu ve hata kodunu yazıyorum, çünkü değer kişisel veri olabilir.
 - Başka bir servise ulaşılamazsa (`ServiceUnavailableError`) cevap `503 service_unavailable` olur. Hangi servisin cevap vermediği yalnızca log'da yazar.
 - Beklenmeyen bir hata `500 internal_error` döner. Ayrıntısı `request.unhandled_error` satırında, izin kimliğiyle birlikte durur. Kullanıcı `trace_id`'yi verince hata Grafana'da bulunur. uvicorn aynı hatayı bir kez daha yazar, o satırda izin kimliği olmaz.
+
+## Token doğrulama
+
+Token imzalı bir kimlik kartına benzer. Keycloak kartı imzalar, servis de imzanın gerçek olup olmadığına Keycloak'ın herkese açık anahtarıyla bakar. Kurallar `contracts/openapi/README.md` dosyasının 2. ve 5. bölümlerinde.
+
+Servis `main.py` dosyasında bir kez `add_auth(app, TokenVerifier(keycloak, issuer=...))` çağırır. Sonra her uç istediği kimliği bağımlılık olarak yazar:
+
+| Bağımlılık | Kim geçer | Geçemeyen |
+| --- | --- | --- |
+| `current_user` | Profili olan kullanıcı | `401 unauthenticated`, profili yoksa `401 profile_required` |
+| `current_identity` | Giriş yapmış herkes, profili olmasa da. Yalnızca `POST /v1/me` kullanır | `401 unauthenticated` |
+| `calling_service("chat")` | Adı verilen servisler | Token geçersizse `401`, başka servis ya da kullanıcıysa `403 forbidden` |
+
+- Yalnızca `RS256` imzası kabul edilir. Token'ın kendi başlığında yazan algoritmaya güvenilmez. İmza, süre, `iss`, `aud` ve `typ` birlikte kontrol edilir.
+- Anahtarlar bellekte tutulur ve saatte bir yenilenir. Keycloak o sırada cevap vermezse eldeki anahtarlarla devam edilir. Hiç anahtar yokken Keycloak'a ulaşılamazsa cevap `503` olur.
+- Tanınmayan bir anahtar kimliği gelirse anahtarlar yeniden sorulur, ama en sık 30 saniyede bir. Keycloak anahtarını değiştirince yeni token'lar en fazla 30 saniye `401` alabilir.
+- Reddedilen token'ın nedeni `auth.token_rejected` satırında yazar. Token'ın kendisi log'a yazılmaz.
+
+PyJWT'yi ekledim, çünkü imza doğrulamayı kendim yazmak güvenli olmazdı. Anahtarları onun hazır istemcisiyle değil `ServiceClient` ile alıyorum. Hazır istemci async değil, bu yüzden Keycloak yavaşlayınca bütün istekleri bekletirdi.
 
 ## Outbox
 

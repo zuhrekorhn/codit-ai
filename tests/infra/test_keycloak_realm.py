@@ -48,3 +48,16 @@ def test_servis_tokeninin_hedefi_codit_api(client_id: str) -> None:
     ]
 
     assert audiences == ["codit-api"]
+
+
+def _claims(client_id: str) -> set[str]:
+    mappers = _client(client_id).get("protocolMappers", [])
+    return {m["config"]["claim.name"] for m in mappers if "claim.name" in m["config"]}
+
+
+def test_roles_yalnizca_kullanici_tokeninda_bulunur() -> None:
+    """Servisler kullanıcı token'ını servis token'ından roles ile ayırır (codit_platform.auth)."""
+    for client_id in ("codit-web", "codit-dev"):
+        assert {"uid", "wids", "roles"} <= _claims(client_id)
+    for client_id in SERVICE_CLIENTS:
+        assert _claims(client_id).isdisjoint({"uid", "wids", "roles"})
