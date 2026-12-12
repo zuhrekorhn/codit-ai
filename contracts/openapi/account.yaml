@@ -33,7 +33,7 @@ paths:
         Profil zaten varsa yeni profil açılmaz (deneme oturumu yine bağlanabilir,
         aşağıya bkz.), 200 döner ve Keycloak'a yazma
         gerekiyorsa yeniden denenir. Aynı anda gelen iki istekte ikinci profil
-        keycloak_sub UNIQUE kuralına takılır; bu hata yakalanır ve 200'e çevrilir.
+        keycloak_sub UNIQUE kuralı yüzünden açılmaz, istek var olan profille 200 alır.
 
         Keycloak'a yazma başarısız olursa profil açık kalır ama 503 döner; arayüz
         biraz bekleyip bu ucu yeniden çağırır (sonraki çağrı 200 alır).
