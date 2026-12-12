@@ -200,6 +200,10 @@ Bir servis başka bir servisi çağırdığında (ör. `chat` → `billing` reze
 - Alan eklemek geriye uyumludur, aynı sürümde yapılır. İstemciler bilmedikleri alanı yok sayar (olaylardaki kuralın aynısı).
 - Alan silmek, adını ya da türünü değiştirmek, bir ucu kaldırmak geriye uyumsuzdur: `/v2/` açılır, eski sürüm bir süre birlikte çalışır.
 
+### Koda uygunluk
+
+Bu dosyalar elle yazılır ve koddan önce güncellenir. `tests/contracts/test_openapi_matches_code.py` her servisin yazılmış uçlarını sözleşmesiyle karşılaştırır. Adres, `operationId`, başarılı durum kodları, parametreler ve gövdedeki alanlar aynı olmalıdır. Henüz yazılmamış uçlar hata sayılmaz. Hata kodlarını ve alan sınırlarını (ör. `maxLength`) bu test karşılaştırmaz, onları servisin kendi testleri dener.
+
 ### Genel biçim
 
 - JSON alan adları `snake_case`.
