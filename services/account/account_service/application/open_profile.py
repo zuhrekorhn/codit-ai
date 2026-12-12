@@ -4,10 +4,12 @@ from dataclasses import dataclass
 
 from account_service.domain.profile import (
     AccountDeletedError,
+    AssignedIds,
     Profile,
     UserRegistered,
     new_profile,
 )
+from account_service.ports.identities import IdentityProvider
 from account_service.ports.profiles import ProfileRepository
 
 
@@ -18,10 +20,14 @@ class OpenedProfile:
 
 
 class OpenProfile:
-    def __init__(self, profiles: ProfileRepository) -> None:
+    def __init__(self, profiles: ProfileRepository, identities: IdentityProvider) -> None:
         self._profiles = profiles
+        self._identities = identities
 
-    async def __call__(self, subject: str, name: str | None) -> OpenedProfile:
+    async def __call__(
+        self, subject: str, name: str | None, token_ids: AssignedIds | None = None
+    ) -> OpenedProfile:
+        """token_ids: kişinin token'ında şu an yazan kimlikler, ilk girişte yoktur."""
         created = False
         profile = await self._profiles.by_subject(subject)
         if profile is None:
@@ -34,4 +40,8 @@ class OpenProfile:
             raise RuntimeError("profile is missing right after it was added")
         if profile.deleted_at is not None:
             raise AccountDeletedError
+        # Profil kaydedildikten sonra yazılır. Yazılamazsa hata çağırana çıkar, profil açık
+        # kalır ve sonraki girişte yeniden denenir.
+        if token_ids != profile.ids:
+            await self._identities.save_ids(subject, profile.ids)
         return OpenedProfile(profile, created)

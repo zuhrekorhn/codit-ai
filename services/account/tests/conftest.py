@@ -11,4 +11,5 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> AccountApiSettings:
     monkeypatch.setenv("ACCOUNT_DATABASE_URL", "postgresql+psycopg://yok@127.0.0.1:1/yok")
     monkeypatch.setenv("KEYCLOAK_URL", "http://127.0.0.1:1")
     monkeypatch.setenv("KEYCLOAK_ISSUER", "http://127.0.0.1:1/realms/codit")
+    monkeypatch.setenv("KEYCLOAK_ACCOUNT_CLIENT_SECRET", "yok")
     return AccountApiSettings(_env_file=None)

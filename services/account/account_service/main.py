@@ -3,37 +3,58 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx2
 from codit_platform.auth import TokenVerifier, add_auth
 from codit_platform.db import create_engine
 from codit_platform.health import health_router
-from codit_platform.http_client import ServiceClient
+from codit_platform.http_client import ServiceClient, ServiceTokenProvider
 from codit_platform.log import configure_logging
 from codit_platform.problems import add_problem_handlers
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from account_service.adapters.keycloak import KeycloakIdentityProvider
 from account_service.adapters.profiles import SqlProfileRepository
 from account_service.api.me import me_router
 from account_service.application.get_profile import GetProfile
 from account_service.application.open_profile import OpenProfile
 from account_service.config import AccountApiSettings
 
+# Servis adından farklı, çünkü Keycloak her realm'de "account" adlı bir istemciyi kendisi açar.
+KEYCLOAK_CLIENT_ID = "account-service"
 
-def create_app(settings: AccountApiSettings) -> FastAPI:
-    """Uygulamayı verilen ayarlarla kurar. Veritabanına ve Keycloak'a ilk istekte bağlanır."""
+
+def create_app(
+    settings: AccountApiSettings, *, keycloak_transport: httpx2.AsyncBaseTransport | None = None
+) -> FastAPI:
+    """Uygulamayı verilen ayarlarla kurar. Veritabanına ve Keycloak'a ilk istekte bağlanır.
+
+    keycloak_transport yalnızca testler içindir, Keycloak'ı taklit etmeyi sağlar.
+    """
     engine = create_engine(settings.database_url.get_secret_value())
-    keycloak = ServiceClient("keycloak", str(settings.keycloak_url))
+    keycloak_url = str(settings.keycloak_url)
+    keycloak = ServiceClient("keycloak", keycloak_url, transport=keycloak_transport)
+    token = ServiceTokenProvider(
+        keycloak,
+        client_id=KEYCLOAK_CLIENT_ID,
+        client_secret=settings.keycloak_client_secret.get_secret_value(),
+    )
+    keycloak_admin = ServiceClient(
+        "keycloak", keycloak_url, auth=token, transport=keycloak_transport
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        await keycloak_admin.aclose()
         await keycloak.aclose()
         await engine.dispose()
 
     app = FastAPI(title="account", lifespan=lifespan)
     profiles = SqlProfileRepository(engine)
     app.include_router(health_router)
-    app.include_router(me_router(OpenProfile(profiles), GetProfile(profiles)))
+    open_profile = OpenProfile(profiles, KeycloakIdentityProvider(keycloak_admin))
+    app.include_router(me_router(open_profile, GetProfile(profiles)))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app

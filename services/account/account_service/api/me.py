@@ -13,6 +13,7 @@ from account_service.application.get_profile import GetProfile
 from account_service.application.open_profile import OpenProfile
 from account_service.domain.profile import (
     AccountDeletedError,
+    AssignedIds,
     Profile,
     WorkspaceKind,
     WorkspaceRole,
@@ -56,6 +57,12 @@ def _body(profile: Profile) -> Me:
     )
 
 
+def _token_ids(person: Identity) -> AssignedIds | None:
+    if person.user_id is None:
+        return None
+    return AssignedIds(person.user_id, person.workspace_ids)
+
+
 def me_router(open_profile: OpenProfile, get_profile: GetProfile) -> APIRouter:
     router = APIRouter(prefix="/v1/me", tags=["me"])
     SignedIn = Annotated[Identity, Depends(current_identity)]  # noqa: N806 (tür takma adı)
@@ -63,7 +70,7 @@ def me_router(open_profile: OpenProfile, get_profile: GetProfile) -> APIRouter:
     @router.post("", operation_id="createProfile", status_code=status.HTTP_201_CREATED)
     async def create_profile(person: SignedIn, response: Response) -> CreateProfileResult:
         try:
-            opened = await open_profile(person.subject, person.name)
+            opened = await open_profile(person.subject, person.name, _token_ids(person))
         except AccountDeletedError:
             raise ProblemError(409, "account_deleted") from None
         if not opened.created:

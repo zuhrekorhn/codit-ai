@@ -87,7 +87,7 @@ Servis `main.py` dosyasında bir kez `add_auth(app, TokenVerifier(keycloak, issu
 | Bağımlılık | Kim geçer | Geçemeyen |
 | --- | --- | --- |
 | `current_user` | Profili olan kullanıcı | `401 unauthenticated`, profili yoksa `401 profile_required` |
-| `current_identity` | Giriş yapmış herkes, profili olmasa da. Yalnızca `POST /v1/me` kullanır | `401 unauthenticated` |
+| `current_identity` | Giriş yapmış herkes, profili olmasa da. `/v1/me` uçları kullanır | `401 unauthenticated` |
 | `calling_service("chat")` | Adı verilen servisler | Token geçersizse `401`, başka servis ya da kullanıcıysa `403 forbidden` |
 
 - Yalnızca `RS256` imzası kabul edilir. Token'ın kendi başlığında yazan algoritmaya güvenilmez. İmza, süre, `iss`, `aud` ve `typ` birlikte kontrol edilir.

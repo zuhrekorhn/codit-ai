@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from account_service.adapters.profiles import SqlProfileRepository
 from account_service.adapters.tables import metadata, outbox, users, workspace_members, workspaces
 from account_service.application.open_profile import OpenProfile
-from account_service.domain.profile import UserRegistered, new_profile
+from account_service.domain.profile import AssignedIds, UserRegistered, new_profile
 
 pytestmark = pytest.mark.anyio
 EVENTS = Path(__file__).resolve().parents[3] / "contracts" / "events"
@@ -37,13 +37,17 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
     await engine.dispose()
 
 
+class NoIdentities:
+    async def save_ids(self, subject: str, ids: AssignedIds) -> None: ...
+
+
 async def _count(engine: AsyncEngine, table: Table) -> int:
     async with engine.connect() as connection:
         return (await connection.execute(select(func.count()).select_from(table))).scalar_one()
 
 
 async def test_acilan_profil_alani_ve_uyeligiyle_okunur(engine: AsyncEngine) -> None:
-    opened = await OpenProfile(SqlProfileRepository(engine))("kc-1", "Ayşe Yılmaz")
+    opened = await OpenProfile(SqlProfileRepository(engine), NoIdentities())("kc-1", "Ayşe Yılmaz")
 
     profile = await SqlProfileRepository(engine).by_subject("kc-1")
     assert profile == opened.profile
@@ -59,7 +63,7 @@ async def test_taninmayan_kisi_bulunamaz(engine: AsyncEngine) -> None:
 
 
 async def test_olay_sozlesmeye_uygun_yazilir(engine: AsyncEngine) -> None:
-    opened = await OpenProfile(SqlProfileRepository(engine))("kc-1", "Ayşe Yılmaz")
+    opened = await OpenProfile(SqlProfileRepository(engine), NoIdentities())("kc-1", "Ayşe Yılmaz")
 
     async with engine.connect() as connection:
         event = (await connection.execute(select(outbox))).one()
@@ -73,7 +77,7 @@ async def test_olay_sozlesmeye_uygun_yazilir(engine: AsyncEngine) -> None:
 
 
 async def test_ayni_anda_gelen_istekler_tek_profil_acar(engine: AsyncEngine) -> None:
-    open_profile = OpenProfile(SqlProfileRepository(engine))
+    open_profile = OpenProfile(SqlProfileRepository(engine), NoIdentities())
 
     results = await asyncio.gather(*(open_profile("kc-1", "Ayşe Yılmaz") for _ in range(5)))
 

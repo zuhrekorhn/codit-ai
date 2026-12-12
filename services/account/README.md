@@ -1,6 +1,6 @@
 # account servisi
 
-Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil ve kişisel çalışma alanı açılıyor. `uid` ve `wids` henüz Keycloak'a yazılmıyor, sıradaki adımda gelecek. `consents_required` şimdilik hep boş, `claimed_trial_session_id` hep `null` döner, çünkü onaylar ve misafir oturumu kendi fazlarında eklenecek.
+Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil ve kişisel çalışma alanı açılıyor. Kullanıcının `uid` ve `wids` kimlikleri Keycloak'a yazılıyor, kullanıcı token'ını yenileyince diğer servisler onu bu kimliklerle tanıyor. Keycloak'a yazılamazsa profil açık kalır, uç `503` döner ve sonraki çağrı yeniden dener. `consents_required` şimdilik hep boş, `claimed_trial_session_id` hep `null` döner, çünkü onaylar ve misafir oturumu kendi fazlarında eklenecek.
 
 ## Sorumluluk
 Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması.
@@ -23,7 +23,7 @@ Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla a
 uv run uvicorn --factory account_service.main:app_from_env --reload
 ```
 
-`.env`'de `ACCOUNT_DATABASE_URL`, `KEYCLOAK_URL` ve `KEYCLOAK_ISSUER` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
+`.env`'de `ACCOUNT_DATABASE_URL`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER` ve `KEYCLOAK_ACCOUNT_CLIENT_SECRET` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler kökte `uv run pytest` ile çalışır.
 

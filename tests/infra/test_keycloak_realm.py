@@ -11,7 +11,10 @@ from typing import Any
 import pytest
 
 REALM = Path(__file__).resolve().parents[2] / "infra" / "keycloak" / "realm" / "codit-realm.json"
+# Diğer servisleri çağıran istemciler. Adı servisin adıdır, token'ı bizim servislerde geçer.
 SERVICE_CLIENTS = ["chat"]
+# Yalnızca Keycloak'ın yönetim API'sini çağıran istemci ve sırrının ortam değişkeni.
+ADMIN_CLIENTS = {"account-service": "KEYCLOAK_ACCOUNT_CLIENT_SECRET"}
 
 
 def _client(client_id: str) -> dict[str, Any]:
@@ -20,7 +23,7 @@ def _client(client_id: str) -> dict[str, Any]:
     return dict(client)
 
 
-@pytest.mark.parametrize("client_id", SERVICE_CLIENTS)
+@pytest.mark.parametrize("client_id", [*SERVICE_CLIENTS, *ADMIN_CLIENTS])
 def test_servis_istemcisi_yalnizca_client_credentials_ile_token_alir(client_id: str) -> None:
     client = _client(client_id)
 
@@ -61,3 +64,25 @@ def test_roles_yalnizca_kullanici_tokeninda_bulunur() -> None:
         assert {"uid", "wids", "roles"} <= _claims(client_id)
     for client_id in SERVICE_CLIENTS:
         assert _claims(client_id).isdisjoint({"uid", "wids", "roles"})
+
+
+@pytest.mark.parametrize(("client_id", "secret"), ADMIN_CLIENTS.items())
+def test_yonetim_istemcisi_yalnizca_kullanicilari_yonetir(client_id: str, secret: str) -> None:
+    realm = json.loads(REALM.read_text(encoding="utf-8"))
+    client = _client(client_id)
+    (account,) = [u for u in realm["users"] if u.get("serviceAccountClientId") == client_id]
+
+    assert client["secret"] == f"${{{secret}}}"
+    assert client["fullScopeAllowed"] is False
+    assert account["clientRoles"] == {"realm-management": ["manage-users"]}
+    assert "realmRoles" not in account
+    # Hedefi codit-api değil, bu yüzden token'ı bizim servislerde geçmez.
+    assert _claims(client_id) == set()
+    assert "protocolMappers" not in client
+    assert "kc-admin-api" in client["defaultClientScopes"]
+
+
+def test_realm_dosyasinda_gercek_kullanici_yok() -> None:
+    realm = json.loads(REALM.read_text(encoding="utf-8"))
+
+    assert all("serviceAccountClientId" in user for user in realm["users"])

@@ -27,12 +27,24 @@ class Membership:
 
 
 @dataclass(frozen=True)
+class AssignedIds:
+    """Diğer servislerin kullanıcıyı tanıdığı kimlikler. Token'da uid ve wids olarak taşınır."""
+
+    user_id: uuid.UUID
+    workspace_ids: frozenset[uuid.UUID]
+
+
+@dataclass(frozen=True)
 class Profile:
     user_id: uuid.UUID
     display_name: str
     created_at: datetime
     memberships: tuple[Membership, ...]
     deleted_at: datetime | None = None
+
+    @property
+    def ids(self) -> AssignedIds:
+        return AssignedIds(self.user_id, frozenset(m.workspace_id for m in self.memberships))
 
 
 @dataclass(frozen=True)

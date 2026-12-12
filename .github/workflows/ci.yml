@@ -132,6 +132,7 @@ jobs:
             -e ACCOUNT_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e KEYCLOAK_URL=http://127.0.0.1:1 \
             -e KEYCLOAK_ISSUER=http://127.0.0.1:1/realms/codit \
+            -e KEYCLOAK_ACCOUNT_CLIENT_SECRET=yok \
             codit-${{ matrix.service }}:ci
           for i in $(seq 1 20); do
             curl -fsS http://127.0.0.1:8000/health && exit 0
