@@ -107,6 +107,42 @@ jobs:
           RABBITMQ_PASSWORD: ci-test
 
   # Servis imajları derlenebiliyor mu? Dependabot'un imaj güncellemeleri de burada denenir.
+  # Arayüz (apps/web ve packages/). Yerelde aynısı: aşağıdaki npm komutları.
+  web:
+    name: Arayüz
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Node.js kur
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Paketleri kur
+        # ci: package-lock.json'daki sürümleri birebir kurar, dosyayı değiştirmez.
+        run: npm ci
+
+      - name: Biçim
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tür kontrolü
+        run: npm run typecheck
+
+      - name: Testler
+        run: npm test
+
+      - name: Derleme
+        run: npm run build
+
   # Her servis için aynı adımlar ayrı bir iş olarak, aynı anda çalışır.
   # Yeni bir servisin Dockerfile'ı yazılınca adı aşağıdaki listeye eklenir.
   images:

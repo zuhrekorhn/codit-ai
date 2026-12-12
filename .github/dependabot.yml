@@ -1,6 +1,5 @@
 # Dependabot: bağımlılıkların yeni sürümleri için haftada bir PR açar.
 # Her ekosistemin güncellemeleri tek PR'da toplanır; CI bu PR'larda da çalışır.
-# Node paketleri ilk arayüz kurulunca eklenecek.
 
 version: 2
 
@@ -19,6 +18,30 @@ updates:
       default-days: 3
     groups:
       python:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(deps)"
+    labels: [dependencies]
+
+  # Arayüzün Node paketleri (package-lock.json). Kökteki dosya bütün workspace'leri kapsar.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Europe/Istanbul
+    # Bu ikisinin yeni ana sürümünü araçlar henüz desteklemiyor: openapi-typescript
+    # TypeScript 5 istiyor, eslint-config-next'in eklentileri de ESLint 9.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+    cooldown:
+      default-days: 3
+    groups:
+      node:
         patterns: ["*"]
     commit-message:
       prefix: "chore(deps)"
