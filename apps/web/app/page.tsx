@@ -1,14 +1,12 @@
-import { Button } from "@codit/ui/components/button";
+import { cookies } from "next/headers";
 
-export default function Home() {
-  return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6 text-center">
-      <h1 className="text-4xl font-semibold tracking-tight">Codit AI</h1>
-      <p className="text-muted-foreground">Bütün yapay zekâ modelleri tek bir yerde.</p>
-      {/* Keycloak girişi bağlanana kadar düğme kapalı. */}
-      <Button size="lg" disabled>
-        Giriş yap
-      </Button>
-    </main>
-  );
+import { getSession } from "@/lib/session";
+
+import { Home } from "./home";
+
+export default async function Page({ searchParams }: PageProps<"/">) {
+  const session = await getSession(await cookies());
+  const { giris } = await searchParams;
+
+  return <Home signedIn={Boolean(session.accessToken)} loginFailed={giris === "hata"} />;
 }
