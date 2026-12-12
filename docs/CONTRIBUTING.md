@@ -70,13 +70,14 @@ services/<ad>/
 - Her servisin Python paketi servisin adını taşır (`chat_service`, `account_service`). Bütün servisler tek uv workspace'te, yani tek sanal ortamda kurulu. Aynı adlı iki paket orada çakışırdı.
 - mypy her workspace üyesi için ayrı çalışır (`uv run python scripts/mypy_all.py`). Her servisin aynı adlı dosyaları var (`tests/test_health.py`, `migrations/env.py`, `conftest.py`) ve tek çalıştırmada mypy bunları çakışma sayar. Betik üyeleri kökteki `pyproject.toml`'dan okur. Yeni bir servis workspace'e eklenince kendiliğinden kontrol edilir. Servis adındaki tire paket adında alt çizgi olur (`media-jobs` için `media_jobs_service`), çünkü Python paket adında tire kullanılamaz.
 - Ortak altyapı kodu (log, tracing, outbox, kuyruk bağlantısı, config) `libs/platform` içindedir. Python paketinin adı `codit_platform`'dur. `platform` adı kullanılamaz, çünkü standart kütüphanedeki aynı adlı modülü gölgeler.
-- Bir servis başka bir servisin paketini import edemez. Katmanlar arasında da yasak var: `domain` başka katmanı ve HTTP'yi bilmez, `application` ve `ports` `adapters`'ı import etmez, `api` `adapters`'ı doğrudan kullanmaz. Göreli import (`from ..adapters import x`) hiç yazılmaz. Bu kuralları ruff denetler (`TID251`, `TID252`). Yasak listeleri her servisin kendi klasöründeki `ruff.toml` dosyalarındadır.
+- Bir servis başka bir servisin paketini import edemez. Katmanlar arasında da yasak var: `domain` başka katmanı ve HTTP'yi bilmez, `application` ve `ports` `adapters`'ı import etmez, `api` `adapters`'ı doğrudan kullanmaz. `domain`, `application` ve `ports` altyapı paketlerini de (`sqlalchemy`, `httpx2`, `aio_pika`, `codit_platform` vb.) import etmez. `api` HTTP'yi bilir, ama veritabanına, kuyruğa ve başka servislere kendisi gitmez. Göreli import (`from ..adapters import x`) hiç yazılmaz. Bu kuralları ruff denetler (`TID251`, `TID252`). Yasak listeleri her servisin kendi klasöründeki `ruff.toml` dosyalarındadır. `tests/architecture/test_layer_imports.py` listeleri dener. Yeni bir bağımlılık yasak listelerine de yazılmazsa bu test kırmızı olur.
 - İş kuralı `libs/platform`'a girmez ve servisler arasında paylaşılmaz.
 
 ## Kod kalitesi
 
 - `ruff`, `mypy --strict` ve `pytest` geçmeden bir iş bitmiş sayılmaz.
 - SOLID prensipleri: `application` katmanı somut sınıflara değil `ports` arayüzlerine bağımlıdır.
+- Bir fonksiyonun karmaşıklığı 10'u geçmez, ruff denetler (`C901`). Geçerse fonksiyon bölünür.
 - Kod içindeki isimler İngilizce. Dokümanlar Türkçe.
 - Veritabanı tablo adları `tbl_` önekiyle, çoğul ve `snake_case` yazılır. Aynı konudaki tablolar ortak bir kelimeyle gruplanır: `tbl_credit_grants`, `tbl_credit_transactions`.
 - Bir değişiklik yaklaşık 300 satırı geçmesin. Geçecekse iş bölünür.
