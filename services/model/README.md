@@ -1,6 +1,6 @@
 # model servisi
 
-Durum: model kataloğu, fiyat ve yönlendirme kuralı tabloları açıldı ve başlangıç verisi eklendi (#104). Şimdilik yalnızca `GET /health` ucu var. Model seçimini ve tahmin ucunu sıradaki PR'larda ekleyeceğim.
+Durum: model kataloğu, fiyat ve yönlendirme kuralı tabloları açıldı ve başlangıç verisi eklendi, model seçimi ile maliyet hesabı yazıldı (#104). Şimdilik yalnızca `GET /health` ucu var. Tahmin ucunu sıradaki PR'da ekleyeceğim.
 
 ## Sorumluluk
 Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları. Görsel ve video sağlayıcılarını `media-jobs` çağırır.
@@ -46,6 +46,10 @@ uv run python -m model_service.seed
 ```
 
 Komut LiteLLM'deki sahte modeli (`fake-chat`), fiyatını, `default` ve `trial` kurallarını ekler. Var olan kayda dokunmaz, yani tekrar çalıştırmak zararsızdır. `docker compose` ile açınca `model-seed` adımı onu kendisi çalıştırır. Komutu migration'a koymadım, çünkü migration canlıda da çalışacak ve sahte model canlıya gitmemeli. Sahte modelin fiyatı gerçek değil, maliyet hesabını deneyebilmek için yazdım.
+
+## Model seçimi ve maliyet hesabı
+
+Kurallar `domain/selection.py` dosyasında, para hesabı `domain/pricing.py` dosyasında durur. İkisi de veritabanını ve HTTP'yi bilmez. `application/estimate_completion.py` kuralı katalogdan alır ve tahmini hesaplatır. Testlerdeki beklenen tutarları elle hesapladım.
 
 ## Docker
 
