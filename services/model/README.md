@@ -1,6 +1,6 @@
 # model servisi
 
-Durum: model kataloğu, fiyat ve yönlendirme kuralı tabloları açıldı ve başlangıç verisi eklendi, model seçimi ile maliyet hesabı yazıldı (#104). Şimdilik yalnızca `GET /health` ucu var. Tahmin ucunu sıradaki PR'da ekleyeceğim.
+Durum: `POST /internal/completions/estimate` çalışıyor (#104). Model seçiyor ve en kötü durumdaki maliyeti dönüyor, yalnızca `chat` çağırabiliyor. Katalogda şimdilik yalnızca sahte model var. Cevap üretme ucunu #105'te ekleyeceğim.
 
 ## Sorumluluk
 Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları. Görsel ve video sağlayıcılarını `media-jobs` çağırır.
@@ -18,8 +18,10 @@ Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs
 Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla açılır:
 
 ```
-uv run uvicorn model_service.main:app --reload
+uv run uvicorn --factory model_service.main:app_from_env --reload
 ```
+
+`.env`'de `MODEL_DATABASE_URL`, `KEYCLOAK_URL` ve `KEYCLOAK_ISSUER` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler kökte `uv run pytest` ile çalışır.
 
@@ -50,6 +52,8 @@ Komut LiteLLM'deki sahte modeli (`fake-chat`), fiyatını, `default` ve `trial` 
 ## Model seçimi ve maliyet hesabı
 
 Kurallar `domain/selection.py` dosyasında, para hesabı `domain/pricing.py` dosyasında durur. İkisi de veritabanını ve HTTP'yi bilmez. `application/estimate_completion.py` kuralı katalogdan alır ve tahmini hesaplatır. Testlerdeki beklenen tutarları elle hesapladım.
+
+Kuraldaki ana model kullanılamıyorsa ya da hiç kural yoksa uç `503` döner ve log'a `routing.unavailable` yazılır. Bu hata görülürse önce katalogdaki kurallara ve fiyatlara bakmak gerekir.
 
 ## Docker
 

@@ -18,7 +18,8 @@ from account_service.config import AccountApiSettings
 from account_service.main import create_app as create_account_app
 from chat_service.main import app as chat_app
 from fastapi import FastAPI, Header
-from model_service.main import app as model_app
+from model_service.config import ModelApiSettings
+from model_service.main import create_app as create_model_app
 from pydantic import BaseModel
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts" / "openapi"
@@ -40,10 +41,22 @@ def _account_app() -> FastAPI:
     )
 
 
+def _model_app() -> FastAPI:
+    return create_model_app(
+        ModelApiSettings.model_validate(
+            {
+                "MODEL_DATABASE_URL": "postgresql+psycopg://yok@127.0.0.1/yok",
+                "KEYCLOAK_URL": "http://127.0.0.1:1",
+                "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
+            }
+        )
+    )
+
+
 APPS: dict[str, Callable[[], FastAPI]] = {
     "account": _account_app,
     "chat": lambda: chat_app,
-    "model": lambda: model_app,
+    "model": _model_app,
 }
 
 
