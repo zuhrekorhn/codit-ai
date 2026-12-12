@@ -155,6 +155,10 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      ACCOUNT_DATABASE_URL: postgresql+psycopg://account:${ACCOUNT_DB_PASSWORD}@postgres:5432/account
+      # Anahtarlar Docker içinden alınır, token'daki iss ise KC_HOSTNAME ile aynıdır.
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
     restart: unless-stopped
 
   model-migrate:

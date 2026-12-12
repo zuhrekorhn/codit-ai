@@ -26,3 +26,13 @@ class PlatformSettings(BaseSettings):
     # İzlerin gönderileceği OpenTelemetry adresi (OTLP HTTP), ör. http://otel-lgtm:4318.
     # Ad OpenTelemetry'nin standart ortam değişkeni. Boşsa izler dışarı gönderilmez.
     otel_exporter_otlp_endpoint: AnyHttpUrl | None = None
+
+
+class KeycloakSettings(PlatformSettings):
+    """Token doğrulayan servislerin ek ayarları (codit_platform.auth)."""
+
+    # Açık anahtarların alınacağı adres. Docker'da http://keycloak:8080.
+    keycloak_url: AnyHttpUrl
+    # Token'daki iss ile harfi harfine karşılaştırılır, bu yüzden düz metin.
+    # Docker'da da http://127.0.0.1:8080/realms/codit olur (infra/README.md, Keycloak).
+    keycloak_issuer: str

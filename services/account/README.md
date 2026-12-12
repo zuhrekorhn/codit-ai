@@ -1,6 +1,6 @@
 # account servisi
 
-Durum: kullanıcı, çalışma alanı, üyelik ve outbox tabloları kuruldu (#102). Profil açma kuralı `application/open_profile.py` dosyasında, ama henüz bir uca bağlı değil. Uç olarak şimdilik yalnızca `GET /health` var, `/v1/me` sıradaki adımda gelecek. Onay ve deneme oturumu tabloları kendi fazlarında eklenecek.
+Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil ve kişisel çalışma alanı açılıyor. `uid` ve `wids` henüz Keycloak'a yazılmıyor, sıradaki adımda gelecek. `consents_required` şimdilik hep boş, `claimed_trial_session_id` hep `null` döner, çünkü onaylar ve misafir oturumu kendi fazlarında eklenecek.
 
 ## Sorumluluk
 Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması.
@@ -20,8 +20,10 @@ Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs
 Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla açılır:
 
 ```
-uv run uvicorn account_service.main:app --reload
+uv run uvicorn --factory account_service.main:app_from_env --reload
 ```
+
+`.env`'de `ACCOUNT_DATABASE_URL`, `KEYCLOAK_URL` ve `KEYCLOAK_ISSUER` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler kökte `uv run pytest` ile çalışır.
 
