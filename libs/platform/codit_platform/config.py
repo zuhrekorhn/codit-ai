@@ -17,7 +17,9 @@ LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
 class PlatformSettings(BaseSettings):
     # .env dosyasında başka servislerin ayarları da durur, bunlar yok sayılır.
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # hide_input_in_errors: eksik bir ayarın hatası, .env'den okunan değerleri (parolaları)
+    # hata metnine yazmasın. Servis açılamazsa bu metin log'a düşer.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     log_level: LogLevel = "INFO"
 

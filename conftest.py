@@ -21,7 +21,7 @@ from sqlalchemy.exc import OperationalError
 
 
 class _AdminSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     postgres_password: SecretStr | None = None
     rabbitmq_password: SecretStr | None = None

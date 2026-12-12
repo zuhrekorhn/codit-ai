@@ -1,6 +1,6 @@
 # account servisi
 
-Durum: kod iskeleti kuruldu (#45). Şimdilik yalnızca `GET /health` ucu var. Tablolar ve uçlar Faz 3'te gelecek.
+Durum: kullanıcı, çalışma alanı, üyelik ve outbox tabloları kuruldu (#102). Uç olarak şimdilik yalnızca `GET /health` var, `/v1/me` sıradaki adımda gelecek. Onay ve deneme oturumu tabloları kendi fazlarında eklenecek.
 
 ## Sorumluluk
 Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması.
@@ -29,7 +29,7 @@ Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler k
 
 account kendi `account` veritabanına `ACCOUNT_DATABASE_URL` adresiyle bağlanır. Örneği kökteki `.env.example` dosyasında. Ayar `account_service/config.py` içindeki `AccountSettings` sınıfında.
 
-Tablolar `account_service/adapters/tables.py` dosyasında tanımlanır, migration dosyaları `migrations/versions/` klasöründe durur. Henüz tablo ve migration yok. Komutlar ve kurallar chat'tekiyle aynı ([services/chat/README.md](../chat/README.md), "Veritabanı ve migration"), yalnızca yol değişir:
+Tablolar `account_service/adapters/tables.py` dosyasında tanımlanır, migration dosyaları `migrations/versions/` klasöründe durur. Komutlar ve kurallar chat'tekiyle aynı ([services/chat/README.md](../chat/README.md), "Veritabanı ve migration"), yalnızca yol değişir:
 
 ```
 uv run alembic -c services/account/pyproject.toml upgrade head
@@ -37,7 +37,7 @@ uv run alembic -c services/account/pyproject.toml upgrade head
 
 Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. Compose'daki `account-migrate` adımı aynı komutu servisin imajıyla çalıştırır ve servis bu adım bitince açılır (`infra/README.md`, "Traefik" bölümü).
 
-`tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır.
+`tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır. `tests/test_tables.py` veritabanının bozuk kaydı reddettiğini dener, ör. aynı kişiye ikinci profil ya da ikinci kişisel alan.
 
 ## Docker
 
