@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from codit_platform.auth import Identity, current_identity, current_user
 from codit_platform.problems import ProblemError
@@ -18,6 +18,10 @@ from account_service.domain.profile import (
     WorkspaceKind,
     WorkspaceRole,
 )
+
+ConsentType = Literal[
+    "terms", "privacy_notice", "product_improvement", "cross_border_transfer", "marketing"
+]
 
 
 class MeUser(BaseModel):
@@ -36,13 +40,11 @@ class MeWorkspace(BaseModel):
 class Me(BaseModel):
     user: MeUser
     workspaces: list[MeWorkspace]
-    # Onaylar Faz 3'ün C diliminde geliyor. O zamana kadar hiçbir onay istenmez.
-    consents_required: list[str] = []
+    consents_required: list[ConsentType]
 
 
 class CreateProfileResult(Me):
-    # Misafir oturumu Faz 5'te geliyor. O zamana kadar bağlanan oturum yoktur.
-    claimed_trial_session_id: uuid.UUID | None = None
+    claimed_trial_session_id: uuid.UUID | None
 
 
 def _body(profile: Profile) -> Me:
@@ -54,6 +56,8 @@ def _body(profile: Profile) -> Me:
             MeWorkspace(id=m.workspace_id, name=m.name, kind=m.kind, role=m.role)
             for m in profile.memberships
         ],
+        # Onaylar Faz 3'ün C diliminde geliyor. O zamana kadar hiçbir onay istenmez.
+        consents_required=[],
     )
 
 
@@ -67,7 +71,12 @@ def me_router(open_profile: OpenProfile, get_profile: GetProfile) -> APIRouter:
     router = APIRouter(prefix="/v1/me", tags=["me"])
     SignedIn = Annotated[Identity, Depends(current_identity)]  # noqa: N806 (tür takma adı)
 
-    @router.post("", operation_id="createProfile", status_code=status.HTTP_201_CREATED)
+    @router.post(
+        "",
+        operation_id="createProfile",
+        status_code=status.HTTP_201_CREATED,
+        responses={200: {"model": CreateProfileResult}},
+    )
     async def create_profile(person: SignedIn, response: Response) -> CreateProfileResult:
         try:
             opened = await open_profile(person.subject, person.name, _token_ids(person))
@@ -75,7 +84,10 @@ def me_router(open_profile: OpenProfile, get_profile: GetProfile) -> APIRouter:
             raise ProblemError(409, "account_deleted") from None
         if not opened.created:
             response.status_code = status.HTTP_200_OK
-        return CreateProfileResult(**_body(opened.profile).model_dump())
+        # Misafir oturumu Faz 5'te geliyor. O zamana kadar bağlanan oturum yoktur.
+        return CreateProfileResult(
+            **_body(opened.profile).model_dump(), claimed_trial_session_id=None
+        )
 
     # current_user: uid'si olmayan token'ı 401 profile_required ile geri çevirir. Profil yine de
     # Keycloak kimliğiyle aranır, çünkü account'ta kişinin asıl anahtarı odur (SCHEMA.md).
