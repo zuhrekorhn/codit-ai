@@ -643,12 +643,14 @@ components:
         unit_price: { type: [integer, "null"], format: int64, minimum: 0 }
       oneOf:
         - description: Token fiyatı (metin modeli)
+          required: [input_per_mtok, output_per_mtok, unit, unit_price]
           properties:
             input_per_mtok: { type: integer, format: int64 }
             output_per_mtok: { type: integer, format: int64 }
             unit: { type: "null" }
             unit_price: { type: "null" }
         - description: Birim fiyatı (görsel, video)
+          required: [input_per_mtok, output_per_mtok, unit, unit_price]
           properties:
             input_per_mtok: { type: "null" }
             output_per_mtok: { type: "null" }

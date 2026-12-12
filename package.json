@@ -16,11 +16,15 @@
     "format": "prettier --write apps packages",
     "format:check": "prettier --check apps packages",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "lint:openapi": "redocly lint",
+    "generate:api": "openapi-typescript"
   },
   "devDependencies": {
+    "@redocly/cli": "2.89.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.1",
+    "openapi-typescript": "7.13.0",
     "prettier": "3.10.2",
     "prettier-plugin-tailwindcss": "0.8.1",
     "typescript": "5.9.3"

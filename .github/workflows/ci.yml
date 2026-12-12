@@ -107,7 +107,7 @@ jobs:
           RABBITMQ_PASSWORD: ci-test
 
   # Servis imajları derlenebiliyor mu? Dependabot'un imaj güncellemeleri de burada denenir.
-  # Arayüz (apps/web ve packages/). Yerelde aynısı: aşağıdaki npm komutları.
+  # Arayüz (apps/web ve packages/) ve OpenAPI sözleşmelerinin lint'i. Yerelde aynısı: aşağıdaki npm komutları.
   web:
     name: Arayüz
     runs-on: ubuntu-latest
@@ -127,6 +127,17 @@ jobs:
       - name: Paketleri kur
         # ci: package-lock.json'daki sürümleri birebir kurar, dosyayı değiştirmez.
         run: npm ci
+
+      - name: OpenAPI lint
+        run: npm run lint:openapi
+
+      # Sözleşme değişip türler yeniden üretilmediyse burada kırmızı olur.
+      # openapi-typescript'in kendi --check seçeneği birden çok dosyada yalnızca ilkine bakıyor.
+      - name: Üretilen türler güncel mi
+        run: |
+          npm run generate:api
+          git add --intent-to-add packages/api-client/src/generated
+          git diff --exit-code -- packages/api-client/src/generated
 
       - name: Biçim
         run: npm run format:check

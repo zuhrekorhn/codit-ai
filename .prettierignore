@@ -2,3 +2,5 @@
 next-env.d.ts
 # Belgeler elle biçimlenir, tablolar Prettier ile genişlemesin.
 *.md
+# openapi-typescript üretir.
+packages/api-client/src/generated/

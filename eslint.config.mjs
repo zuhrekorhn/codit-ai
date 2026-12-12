@@ -6,5 +6,5 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   { settings: { next: { rootDir: "apps/web" } } },
-  globalIgnores(["**/.next/**", "**/next-env.d.ts", ".venv/**"]),
+  globalIgnores(["**/.next/**", "**/next-env.d.ts", "**/generated/**", ".venv/**"]),
 ]);

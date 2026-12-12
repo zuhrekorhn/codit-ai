@@ -78,6 +78,7 @@ services/<ad>/
 - Arayüzler `apps/` altında, ortak parçaları `packages/` altındadır. Hepsi tek npm workspace'tedir ve tek `package-lock.json` kullanır.
 - Paket sürümleri `package.json`'da tam yazılır (`^` kullanılmaz). Yeni çıkan sürüm üç gün beklenir, bunu `.npmrc` uygular.
 - `apps/` altındaki bir uygulama diğerinin kodunu import etmez. İkisine de gereken parça `packages/`'a taşınır.
+- Arayüz servisleri `packages/api-client` ile çağırır. Türleri sözleşmeden üretilir, elle yazılmaz. Sözleşme değişince `npm run lint:openapi` ve `npm run generate:api` çalıştırılır, üretilen dosyalar aynı commit'e girer.
 
 ## Kod kalitesi
 
