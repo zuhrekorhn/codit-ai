@@ -43,6 +43,8 @@ class CatalogModel:
     id: uuid.UUID
     kind: ModelKind
     status: ModelStatus
+    # LiteLLM'deki adı. Model oradan bu adla çağrılır.
+    gateway_model_name: str
     context_window: int | None
     max_output_tokens: int | None
     prices: tuple[TokenPrice, ...]

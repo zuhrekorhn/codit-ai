@@ -21,6 +21,7 @@ class TokenPrice:
 
     input_per_mtok: int
     output_per_mtok: int
+    cache_read_per_mtok: int | None
     cache_write_per_mtok: int | None
     valid_from: datetime
 
@@ -49,15 +50,21 @@ def worst_case_cost(input_tokens: int, output_tokens: int, prices: Iterable[Toke
     )
 
 
+def price_at(prices: Iterable[TokenPrice], moment: datetime) -> TokenPrice | None:
+    """O an geçerli olan fiyat: başlamış olanların en yenisi. Hiçbiri başlamadıysa None."""
+    started = (price for price in prices if price.valid_from <= moment)
+    return max(started, key=lambda price: price.valid_from, default=None)
+
+
 def prices_until(
     prices: Iterable[TokenPrice], now: datetime, until: datetime
 ) -> tuple[TokenPrice, ...]:
     """Şu anki fiyat ve until anına kadar başlayacak olanlar. Şu anki fiyat yoksa boş döner."""
     ordered = sorted(prices, key=lambda price: price.valid_from)
-    started = [price for price in ordered if price.valid_from <= now]
-    if not started:
+    current = price_at(ordered, now)
+    if current is None:
         return ()
-    return (started[-1], *(price for price in ordered if now < price.valid_from <= until))
+    return (current, *(price for price in ordered if now < price.valid_from <= until))
 
 
 def estimate_input_tokens(texts: Iterable[str]) -> int:

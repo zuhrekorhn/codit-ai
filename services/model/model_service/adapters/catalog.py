@@ -45,6 +45,7 @@ async def _load(session: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UU
             model_prices.c.model_id,
             model_prices.c.input_per_mtok,
             model_prices.c.output_per_mtok,
+            model_prices.c.cache_read_per_mtok,
             model_prices.c.cache_write_per_mtok,
             model_prices.c.valid_from,
         ).where(model_prices.c.model_id.in_(ids), model_prices.c.unit.is_(None))
@@ -57,6 +58,7 @@ async def _load(session: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UU
             id=row.id,
             kind=row.kind,
             status=row.status,
+            gateway_model_name=row.gateway_model_name,
             context_window=row.context_window,
             max_output_tokens=row.max_output_tokens,
             prices=tuple(prices[row.id]),

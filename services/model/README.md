@@ -51,7 +51,7 @@ Komut LiteLLM'deki sahte modeli (`fake-chat`), fiyatını, `default` ve `trial` 
 
 ## Model seçimi ve maliyet hesabı
 
-Kurallar `domain/selection.py` dosyasında, para hesabı `domain/pricing.py` dosyasında durur. İkisi de veritabanını ve HTTP'yi bilmez. `application/estimate_completion.py` kuralı katalogdan alır ve tahmini hesaplatır. Testlerdeki beklenen tutarları elle hesapladım.
+Kurallar `domain/selection.py` dosyasında, para hesabı `domain/pricing.py` dosyasında durur. Bu katman veritabanını ve HTTP'yi bilmez. Biten cevabın gerçek maliyeti ve yarıda kesilen cevabın token sayısı `domain/usage.py` dosyasında hesaplanır. Bunu henüz hiçbir uç kullanmıyor, cevap üretme ucu kullanacak. `application/estimate_completion.py` kuralı katalogdan alır ve tahmini hesaplatır. Testlerdeki beklenen tutarları elle hesapladım.
 
 Kuraldaki ana model kullanılamıyorsa ya da hiç kural yoksa uç `503` döner ve log'a `routing.unavailable` yazılır. Bu hata görülürse önce katalogdaki kurallara ve fiyatlara bakmak gerekir.
 
