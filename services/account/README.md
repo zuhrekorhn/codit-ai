@@ -1,6 +1,6 @@
 # account servisi
 
-Durum: kullanıcı, çalışma alanı, üyelik ve outbox tabloları kuruldu (#102). Uç olarak şimdilik yalnızca `GET /health` var, `/v1/me` sıradaki adımda gelecek. Onay ve deneme oturumu tabloları kendi fazlarında eklenecek.
+Durum: kullanıcı, çalışma alanı, üyelik ve outbox tabloları kuruldu (#102). Profil açma kuralı `application/open_profile.py` dosyasında, ama henüz bir uca bağlı değil. Uç olarak şimdilik yalnızca `GET /health` var, `/v1/me` sıradaki adımda gelecek. Onay ve deneme oturumu tabloları kendi fazlarında eklenecek.
 
 ## Sorumluluk
 Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması.

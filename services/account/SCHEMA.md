@@ -12,7 +12,7 @@ Bu belge `account` servisinin tablolarını anlatır: kullanıcı profilleri, ç
 - **Onaylar bir geçmiştir.** Her onay ya da geri alma yeni bir satırdır. Satırlar değiştirilmez ve silinmez. Geçerli durum, her türün en son satırıdır.
 - **Deneme hakkı tarayıcı (deneme oturumu) ve cihazla sınırlanır. IP yalnızca kötüye kullanımı yakalar.** IP ve cihaz bilgisi açık halde tutulmaz, yalnızca gizli bir anahtarla alınmış hash'leri saklanır.
 
-Örnek: Ayşe ilk mesajını üye olmadan atar (`t-1` deneme oturumu). İkinci mesajda kayıt olur ve uygulamaya girer. `account`, Ayşe'yi (`u-11`) ve "Ayşe'nin alanı"nı (`w-A`) açar, `t-1` oturumunu Ayşe'ye bağlar ve `user.registered` olayını yayınlar. Arayüz anonim sohbeti `chat`'in sahiplenme ucuyla hemen `w-A` alanına taşır. Olay da aynı işi yapar, ama yalnızca yedek yoldur.
+Örnek: Ayşe ilk mesajını üye olmadan atar (`t-1` deneme oturumu). İkinci mesajda kayıt olur ve uygulamaya girer. `account`, Ayşe'yi (`u-11`) ve kişisel alanını (`w-A`) açar, `t-1` oturumunu Ayşe'ye bağlar ve `user.registered` olayını yayınlar. Arayüz anonim sohbeti `chat`'in sahiplenme ucuyla hemen `w-A` alanına taşır. Olay da aynı işi yapar, ama yalnızca yedek yoldur.
 
 ## Genel çizim
 
@@ -101,7 +101,7 @@ Kullanıcıya ait her veri (sohbet, kredi, abonelik) bir çalışma alanına ba�
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. Diğer servislerdeki `workspace_id` budur. |
-| `name` | text | hayır | Ekranda görünen ad, ör. "Ayşe'nin alanı". |
+| `name` | text | hayır | Ekranda görünen ad. Kişisel alanın adı "Kişisel alan" olur. Kullanıcının adı yazılmaz, çünkü kullanıcı adını değiştirince eski ad kalırdı. |
 | `kind` | text | hayır | `personal` (kişisel) ya da `team` (kurumsal, sonraki sürüm). |
 | `created_by` | uuid | hayır | Alanı açan kullanıcı. FK → `tbl_users.id`. |
 | `created_at` | timestamptz | hayır | Açıldığı zaman. |
@@ -270,7 +270,7 @@ Daha önce üye olmuş biri de misafir olarak yazmış olabilir. Örnek: Mehmet 
 
 Ortak bilgisayarda bir misafirin sohbeti, aynı tarayıcıda sonra giriş yapan başka birine geçmemelidir. Bu yüzden arayüz misafir token'ını kendiliğinden yalnızca giriş ya da kayıt ekranı misafirin ikinci mesajıyla açıldıysa gönderir (aynı kişi devam ediyor). Kullanıcı girişe kendisi geldiyse önce sorar: "Bu tarayıcıda giriş yapmadan yazılmış bir sohbet var, hesabına eklensin mi?" Hayır derse token gönderilmez ve tarayıcıdan silinir.
 
-Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kuralı ikinci profilin açılmasını engeller; bu hata yakalanır ve ikinci istek var olan profili alır. Keycloak'a yazma başarısız olursa profil açık kalır, istek `503` alır ve arayüz yeniden dener.
+Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kuralı ikinci profilin açılmasını engeller. Ekleme `ON CONFLICT DO NOTHING` ile yapılır, bu yüzden çakışma hata vermez ve ikinci istek var olan profili alır. Hata verseydi PostgreSQL `keycloak_sub` değerini hata metnine yazardı. Keycloak'a yazma başarısız olursa profil açık kalır, istek `503` alır ve arayüz yeniden dener.
 
 ### Hesap silme
 
