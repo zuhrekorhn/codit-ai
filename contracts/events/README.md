@@ -64,7 +64,7 @@ Her olay iki kısımdan oluşur:
 | `timeout` | Cevap ya da iş süre sınırını aştı. | `message.failed`, `media.failed` |
 | `model_unavailable` | `model` servisi cevap isteğini kabul etmedi (ör. 409, 503). `model_id` tahmindeki birinci tercihtir. | `message.failed` |
 | `connection_lost` | `chat` ile `model` arasındaki bağlantı koptu. Kullanıcının tarayıcısının kopması hata değildir. | `message.failed` |
-| `interrupted` | `chat` cevap akarken çöktü, bekçi görev mesajı kapattı. Token sayıları boş, maliyet 0. | `message.failed` |
+| `interrupted` | Cevap `chat` tarafında yarıda kaldı: `chat` çöktü ve mesajı bekçi görev kapattı, `chat` kapanırken cevap yetişmedi ya da cevabı üreten görev beklenmeyen bir hata aldı (ADR 0011). Token sayıları boş, maliyet 0. | `message.failed` |
 
 Bu kodlar HTTP hata kodlarından ayrıdır. Örneğin `model_not_available` (422), elle seçilen model aktif olmadığında istek daha başlamadan dönen HTTP kodudur ve hiçbir olay üretmez.
 

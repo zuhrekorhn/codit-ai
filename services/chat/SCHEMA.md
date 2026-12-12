@@ -140,7 +140,7 @@ Kurallar:
 - Kullanıcı mesajı `completed` durumuyla yazılır: `role = user` ise `status = completed`'dir (CHECK). Diğer durumlar yalnızca cevaplar içindir.
 - `selection_mode` ve `classifier_version` `assistant` mesajında dolu, `user` mesajında boştur (CHECK). Bekçi görev olayın seçim alanlarını bu sütunlardan okur.
 - Bir sohbette aynı anda tek cevap akar: `tbl_messages (conversation_id)` üzerinde, yalnızca `role = 'assistant'` ve `status IN ('pending', 'streaming')` olan satırlara uygulanan koşullu UNIQUE kural. İkinci akış açılmak istenirse kural çakışır ve istek `409 answer_in_progress` alır.
-- Bir cevabın son durumunu (`completed`, `cancelled`, `failed`) yalnızca onu üreten süreç yazar; durdurma ucu yalnızca `cancel_requested_at`'i doldurur. Tek istisna bekçi görevdir; o da durumu koşullu değiştirir (bkz. [Yarıda kalan cevap](#yarıda-kalan-cevap)). Üretici çökmüşse durdurulmak istenen cevap da bekçi görevle `failed` (`interrupted`) olur.
+- Bir cevabın son durumunu (`completed`, `cancelled`, `failed`) yalnızca onu üreten süreç yazar; durdurma ucu yalnızca `cancel_requested_at`'i doldurur. Tek istisna bekçi görevdir; o da durumu koşullu değiştirir (bkz. [Yarıda kalan cevap](#yarıda-kalan-cevap)). Üreten süreç çökmüşse durdurulmak istenen cevap da bekçi görevle `failed` (`interrupted`) olur.
 - `role = user` ise `variant = 1`'dir (CHECK). Yeniden üretme yalnızca cevaplar içindir.
 - Bir sıradaki güncel cevap, en büyük **başarılı** `variant`'tır. Başarılı sürüm: `status` değeri `completed` ya da `cancelled` olan ve metin içeriği boş olmayan sürüm. `failed` sürüm ve hiç metin içermeyen sürüm (ör. hiç metin üretilmeden durdurulan ya da içerik filtresine takılan cevap) güncel cevap olamaz. Görsel ve video cevabı (`media_job_id` dolu) `completed` ise başarılı sayılır; geçmişe kısa bir metinle girer (öneri: "[Görsel üretildi]"), çünkü geçmiş şimdilik yalnızca metin taşır. Örnek: Ayşe'nin 2. sıradaki cevabı iyi gelir (`variant = 1`), yeniden üretir ve yeni sürüm hata verir (`variant = 2`, `failed`); güncel cevap yine 1. sürümdür. Ayrıca "güncel mi" sütunu tutulmaz (hesaplanabilen veri saklanmaz).
 - Ekranda her sıranın gösterilen sürümü: akan bir sürüm (`pending` ya da `streaming`) varsa o, yoksa güncel cevap. Sırada hiç başarılı sürüm yoksa en büyük sürüm gösterilir; arayüz hatayı ve "Yeniden dene"yi gösterir. Bilerek: başarısız bir yeniden üretmenin hatası akış sırasında görünür, sayfa yenilenince ekranda yine iyi cevap durur; hatalı sürüm yalnızca sürümler arasında gezinirken ("2/2") görünür.
@@ -275,6 +275,8 @@ Olay birkaç milisaniye ile birkaç saniye arasında gecikebilir. Kullanıcı ü
 Uç: `POST /v1/workspaces/{workspace_id}/conversations/claim`, ayrıntısı `contracts/openapi/chat.yaml` dosyasında (karar 2026-12-09).
 
 ### Yarıda kalan cevap
+
+Cevabı istekten bağımsız bir arka plan görevi (üretici) üretir (ADR 0011). `chat` kapanırken yetişmeyen cevabı ve beklenmeyen bir hata alan cevabı üretici kendisi kapatır: aşağıdaki 3. adımdaki gibi mesaj `failed` (`interrupted`) olur ve olay yayınlanır. Bekçi görev yalnızca üreticinin bunu yapamadığı durumlar içindir.
 
 `chat` cevap akarken çökerse (sunucu yeniden başladı, süreç öldü) mesaj `pending` ya da `streaming` durumunda kalır ve olay yayınlanmaz. Kredi rezervi açık, kullanım kaydı yok, kullanıcı dönen bir simge görür. Bunu bir bekçi görev kapatır:
 
