@@ -98,6 +98,7 @@ class TokenVerifier:
         self._keys: dict[str, jwt.PyJWK] | None = None
         self._fetched_at = 0.0
         self._tried_at = 0.0
+        self._failures = 0
         # Anahtarlar aynı anda birçok istek için gerekliyse Keycloak'a tek istek gitsin.
         self._lock = asyncio.Lock()
 
@@ -126,7 +127,12 @@ class TokenVerifier:
         # istekler eldeki anahtarla devam eder.
         known = self._keys is not None and kid in self._keys
         if self._needs_refresh(kid) and not (known and self._lock.locked()):
+            failures = self._failures
             async with self._lock:
+                # Beklerken başka bir istek Keycloak'a ulaşamadıysa sonucu paylaşılır. Herkes
+                # sırayla kendisi denese son istek dakikalarca bekleyebilirdi.
+                if self._keys is None and self._failures != failures:
+                    raise ServiceUnavailableError(self._keycloak.service)
                 if self._needs_refresh(kid):
                     await self._refresh()
         key = (self._keys or {}).get(kid or "")
@@ -147,6 +153,7 @@ class TokenVerifier:
         try:
             keys = await self._fetch()
         except ServiceUnavailableError:
+            self._failures += 1
             if self._keys is None:
                 raise
             logger.warning("auth.keys_not_refreshed")

@@ -4,6 +4,7 @@ Yalnızca Keycloak taklit edilir (httpx2.MockTransport). Token'lar gerçek RSA a
 imzalanır ve codit realm'inin verdiği token'larla aynı alanları taşır.
 """
 
+import asyncio
 import json
 import logging
 import time
@@ -22,7 +23,7 @@ from codit_platform.auth import (
     current_identity,
     current_user,
 )
-from codit_platform.http_client import ServiceClient
+from codit_platform.http_client import ServiceClient, ServiceUnavailableError
 from codit_platform.problems import add_problem_handlers
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import Depends, FastAPI
@@ -271,6 +272,34 @@ def test_anahtar_hic_alinamadiysa_503(client: TestClient, keycloak: Keycloak) ->
 
     keycloak.status = 200
     assert _call(client, "/me", _token(_user_claims())).status_code == 200
+
+
+def test_bekleyen_istekler_coken_keycloaki_sirayla_denemez() -> None:
+    calls = 0
+
+    async def broken(request: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0.01)
+        return httpx2.Response(503)
+
+    async def verify_together() -> list[Any]:
+        transport = httpx2.MockTransport(broken)
+        async with ServiceClient(
+            "keycloak", "http://keycloak:8080", retry_base_delay=0, transport=transport
+        ) as http:
+            verifier = TokenVerifier(http, issuer=ISSUER)
+            token = _token(_user_claims())
+            results: list[Any] = await asyncio.gather(
+                *(verifier.verify(token) for _ in range(10)), return_exceptions=True
+            )
+            return results
+
+    results = asyncio.run(verify_together())
+
+    assert {type(result) for result in results} == {ServiceUnavailableError}
+    # Tek bir çağrı: ilk deneme ve iki tekrar. Diğer dokuz istek onun sonucunu paylaşır.
+    assert calls == 3
 
 
 def test_imza_icin_olmayan_anahtar_kullanilmaz(client: TestClient, keycloak: Keycloak) -> None:
