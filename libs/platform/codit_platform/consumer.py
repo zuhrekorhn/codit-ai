@@ -153,6 +153,16 @@ async def _handle(
         await handler(session, event)
 
 
+def _without_handler(event: Event, handlers: Handlers, log: Mapping[str, Any]) -> Outcome:
+    """İşleyicisi olmayan olaya verilecek cevap."""
+    if any(event_type == event.event_type for event_type, _ in handlers):
+        # İki sürüm birlikte gönderilirken öbür sürümün kopyası işlenir.
+        logger.warning("consumer.unsupported_version", extra=log)
+        return Outcome.ACK
+    logger.error("consumer.no_handler", extra=log)
+    return Outcome.DEAD_LETTER
+
+
 async def process_event(
     engine: AsyncEngine,
     table: Table,
@@ -183,12 +193,7 @@ async def process_event(
     }
     handler = handlers.get((event.event_type, event.event_version))
     if handler is None:
-        if any(event_type == event.event_type for event_type, _ in handlers):
-            # İki sürüm birlikte gönderilirken öbür sürümün kopyası işlenir.
-            logger.warning("consumer.unsupported_version", extra=log)
-            return Outcome.ACK
-        logger.error("consumer.no_handler", extra=log)
-        return Outcome.DEAD_LETTER
+        return _without_handler(event, handlers, log)
 
     # İşleme adımı, yayınlayanın gönderim adımının altında açılır. İşleyicinin outbox'a
     # yazdığı yeni olay da bu adımın izini taşır.

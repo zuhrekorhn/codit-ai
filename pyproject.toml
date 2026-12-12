@@ -54,6 +54,7 @@ select = [
     "FAST",  # FastAPI'ye özgü hatalar
     "TID",   # yasaklı import'lar: servisler arası ve katmanlar arası (ayrıntı aşağıda)
     "RUF",   # ruff'ın kendi kuralları
+    "C90",   # çok dallanan fonksiyon (sınır aşağıda)
 ]
 # Yorumlar ve test açıklamaları Türkçe. Ruff "ı" harfini "i" ile karıştırılabilir sayıyor.
 allowed-confusables = ["ı"]
@@ -63,6 +64,10 @@ allowed-confusables = ["ı"]
 # katmanın kendi ruff.toml dosyasında (ör. services/chat/ruff.toml).
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
+
+# Bir fonksiyondaki farklı yolların (if, for, except) sayısı bunu geçerse fonksiyon bölünür.
+[tool.ruff.lint.mccabe]
+max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
 # Testlerde assert ve sahte parola kullanmak normaldir.
