@@ -108,6 +108,8 @@ Aynı komut chat'in worker sürecini (`chat-worker`) de açar. Worker giden kutu
 
 Her servisin bir de migration adımı var: `account-migrate`, `chat-migrate`, `model-migrate` ve `usage-migrate`. Bu adımlar servisin kendi imajıyla açılır, veritabanına henüz uygulanmamış migration'ları uygular ve kapanır. Servis ve worker'ı bu adım bitmeden açılmaz. Bu yüzden `docker compose ps -a` çıktısında onları "Exited (0)" olarak görmen normal. Bir migration hata verirse adım "Exited (1)" ile kapanır ve servis açılmaz. Nedenini `docker compose logs chat-migrate` gösterir.
 
+model'in bir de `model-seed` adımı var. Boş kataloğa sahte modeli, fiyatını ve yönlendirme kurallarını ekler ve kapanır. Var olan kayda dokunmaz, yani her açılışta çalışması zararsızdır.
+
 Traefik'in yönetim ekranı http://127.0.0.1:8081/dashboard/ adresinde. Hangi yönlendiricinin hangi servise gittiğini ve servislerin çalışıp çalışmadığını orada görebilirsin.
 
 ### Yönlendirme tablosu
@@ -337,7 +339,7 @@ uv run python scripts/smoke_check.py
 
 | Kontrol | Neye bakar |
 |---|---|
-| Konteynerler | Her parça açık ve sağlıklı mı? Tek seferlik adımlar (`rabbitmq-setup`, `*-migrate`) hatasız kapanmış mı? |
+| Konteynerler | Her parça açık ve sağlıklı mı? Tek seferlik adımlar (`rabbitmq-setup`, `*-migrate`, `model-seed`) hatasız kapanmış mı? |
 | Traefik | Traefik account, chat ve model'i `UP` görüyor mu? |
 | Gateway | `127.0.0.1:8000`'e gelen istek doğru servise ulaşıyor mu? Uç henüz yazılmamış olabilir. Betik yalnızca cevabın Traefik'ten değil servisten geldiğine bakar. |
 | Docker ağı | chat konteynerinin içinden account, model, usage, LiteLLM ve Keycloak'a ulaşılıyor mu? |

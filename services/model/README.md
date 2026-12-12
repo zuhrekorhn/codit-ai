@@ -1,6 +1,6 @@
 # model servisi
 
-Durum: model kataloğu, fiyat ve yönlendirme kuralı tabloları açıldı (#104). Şimdilik yalnızca `GET /health` ucu var. Başlangıç verisini ve tahmin ucunu sıradaki PR'larda ekleyeceğim.
+Durum: model kataloğu, fiyat ve yönlendirme kuralı tabloları açıldı ve başlangıç verisi eklendi (#104). Şimdilik yalnızca `GET /health` ucu var. Model seçimini ve tahmin ucunu sıradaki PR'larda ekleyeceğim.
 
 ## Sorumluluk
 Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları. Görsel ve video sağlayıcılarını `media-jobs` çağırır.
@@ -36,6 +36,16 @@ uv run alembic -c services/model/pyproject.toml upgrade head
 Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. Compose'daki `model-migrate` adımı aynı komutu servisin imajıyla çalıştırır ve servis bu adım bitince açılır (`infra/README.md`, "Traefik" bölümü).
 
 `tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır. `tests/test_tables.py` veritabanının bozuk kaydı reddettiğini dener, ör. fiyatı eksi olan ya da cevap sınırı yazılmamış bir model.
+
+### Başlangıç verisi
+
+Admin paneli Faz 4'te geliyor. O zamana kadar kataloğu şu komut doldurur:
+
+```
+uv run python -m model_service.seed
+```
+
+Komut LiteLLM'deki sahte modeli (`fake-chat`), fiyatını, `default` ve `trial` kurallarını ekler. Var olan kayda dokunmaz, yani tekrar çalıştırmak zararsızdır. `docker compose` ile açınca `model-seed` adımı onu kendisi çalıştırır. Komutu migration'a koymadım, çünkü migration canlıda da çalışacak ve sahte model canlıya gitmemeli. Sahte modelin fiyatı gerçek değil, maliyet hesabını deneyebilmek için yazdım.
 
 ## Docker
 
