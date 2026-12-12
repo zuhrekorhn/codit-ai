@@ -31,6 +31,7 @@ erDiagram
         text kind
         text_array capabilities
         int context_window "NULL: metin modeli değil"
+        int max_output_tokens "NULL: metin modeli değil"
         text status
         timestamptz created_at
         timestamptz updated_at
@@ -99,6 +100,7 @@ erDiagram
 | `kind` | text | hayır | Tür: `text`, `image`, `video`. |
 | `capabilities` | text[] | hayır | Yetenekler listesi, ör. `{vision, tools, long_context}`. Boş liste olabilir. |
 | `context_window` | integer | evet | Modelin bir seferde alabileceği en fazla token. Yalnızca metin modellerinde doludur. |
+| `max_output_tokens` | integer | evet | Modelin tek bir cevapta üretebileceği en fazla token. Tahmini maliyet bu değerle hesaplanır ve LiteLLM'e `max_tokens` olarak gönderilir. Yalnızca metin modellerinde doludur. |
 | `status` | text | hayır | `test`, `active`, `inactive`. |
 | `created_at` | timestamptz | hayır | Kataloğa eklendiği zaman. |
 | `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
@@ -110,6 +112,7 @@ Kurallar:
 - `code` benzersizdir (UNIQUE). `(gateway, gateway_model_name)` benzersizdir (UNIQUE).
 - `provider`, `gateway`, `kind`, `status` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
 - `status = inactive` ise `deactivated_at` dolu olmalıdır (CHECK).
+- Metin modelinde `context_window` ve `max_output_tokens` doludur, ikisi de pozitiftir ve `max_output_tokens` daha küçüktür. Diğer türlerde ikisi de boştur (CHECK).
 - Model silinmez.
 
 Sağlayıcı API key'i bu tabloda **yoktur**. Key'ler yalnızca LiteLLM'de ve fal.ai bağlantı ayarında durur.
@@ -251,7 +254,7 @@ Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv i�
 - Model listesinde ilk sürümde fiyat gösterilmez. Kredi birimi netleşince "ucuz, orta, pahalı" gibi bir etiket eklenebilir (öneri, #13).
 
 - Maliyetin esası bizim fiyat tablomuzdur. LiteLLM'in hesapladığı maliyet kullanılmaz (karar 2026-12-10, ADR 0010).
-- Bu servis LiteLLM'e her istekte `max_tokens` gönderir, çünkü LiteLLM istek başına sınır koyamıyor. Değer model kataloğundan gelir. Katalogdaki sütun servis yazılırken eklenecek (karar 2026-12-10, ADR 0010).
+- Bu servis LiteLLM'e her istekte `max_tokens` gönderir, çünkü LiteLLM istek başına sınır koyamıyor. Değer model kataloğundaki `max_output_tokens` sütunundan gelir (karar 2026-12-10, ADR 0010).
 - Tekrar denemeye ve yedek modele geçmeye yalnızca bu servis karar verir. LiteLLM'de ikisi de kapalıdır (karar 2026-12-10, ADR 0010).
 
 ## Açık sorular

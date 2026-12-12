@@ -1,6 +1,6 @@
 # model servisi
 
-Durum: kod iskeleti kuruldu (#45). Şimdilik yalnızca `GET /health` ucu var. Tablolar ve uçlar Faz 3'te gelecek.
+Durum: model kataloğu, fiyat ve yönlendirme kuralı tabloları açıldı (#104). Şimdilik yalnızca `GET /health` ucu var. Başlangıç verisini ve tahmin ucunu sıradaki PR'larda ekleyeceğim.
 
 ## Sorumluluk
 Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları. Görsel ve video sağlayıcılarını `media-jobs` çağırır.
@@ -27,7 +27,7 @@ Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler k
 
 model kendi `model` veritabanına `MODEL_DATABASE_URL` adresiyle bağlanır. Örneği kökteki `.env.example` dosyasında. Ayar `model_service/config.py` içindeki `ModelSettings` sınıfında.
 
-Tablolar `model_service/adapters/tables.py` dosyasında tanımlanır, migration dosyaları `migrations/versions/` klasöründe durur. Henüz tablo ve migration yok. Komutlar ve kurallar chat'tekiyle aynı ([services/chat/README.md](../chat/README.md), "Veritabanı ve migration"), yalnızca yol değişir:
+Tablolar `model_service/adapters/tables.py` dosyasında tanımlanır, migration dosyaları `migrations/versions/` klasöründe durur. `tbl_eval_runs` ve `tbl_outbox` henüz açılmadı. Eval Faz 4'te gelecek, bu servis de şimdilik olay yayınlamıyor. Komutlar ve kurallar chat'tekiyle aynı ([services/chat/README.md](../chat/README.md), "Veritabanı ve migration"), yalnızca yol değişir:
 
 ```
 uv run alembic -c services/model/pyproject.toml upgrade head
@@ -35,7 +35,7 @@ uv run alembic -c services/model/pyproject.toml upgrade head
 
 Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. Compose'daki `model-migrate` adımı aynı komutu servisin imajıyla çalıştırır ve servis bu adım bitince açılır (`infra/README.md`, "Traefik" bölümü).
 
-`tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır.
+`tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır. `tests/test_tables.py` veritabanının bozuk kaydı reddettiğini dener, ör. fiyatı eksi olan ya da cevap sınırı yazılmamış bir model.
 
 ## Docker
 
