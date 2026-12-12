@@ -91,7 +91,7 @@ Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
 | Bileşen | Seçim |
 | --- | --- |
 | API gateway | Traefik |
-| Kimlik | Keycloak |
+| Kimlik | Keycloak. Token'lar tarayıcıda değil, arayüzün sunucusunun yazdığı şifreli çerezde durur (ADR 0012) |
 | Model geçidi | LiteLLM Proxy |
 | Veritabanı | PostgreSQL, servis başına ayrı veritabanı |
 | Önbellek, hız sınırı | Redis |

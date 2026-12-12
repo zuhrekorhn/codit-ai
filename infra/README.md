@@ -249,13 +249,15 @@ Token 5 dakika geçerlidir. Süresi dolunca betiği yeniden çalıştır.
 
 - Kullanıcı kendi `uid` ve `wids` alanlarını göremez ve değiştiremez. Bunları yalnızca yönetici ve `account` servisi yazar. Kullanıcı kendi `wids` listesine başka bir çalışma alanını ekleyebilseydi o alanın verisine erişebilirdi. Bunu deneyerek doğruladım, Keycloak değişikliği reddediyor.
 - Yeni kayıt olan herkese `user` rolü kendiliğinden verilir.
+- Kullanıcı 7 gün hiç gelmezse ya da girişinin üzerinden 30 gün geçerse yeniden giriş yapar.
+- Giriş sayfası yalnızca Türkçe.
 - Parola en az 12 karakterdir. Art arda 5 yanlış parola girilince hesap bir süre kilitlenir.
 - Token'daki `roles` listesinde Keycloak'ın kendi rolleri de (`default-roles-codit`, `offline_access`, `uma_authorization`) görünür. Servisler yalnızca `user`, `admin` ve `moderator` rollerine bakar.
 - Token'daki yayınlayan adresi (`iss`) her zaman `http://127.0.0.1:8080/realms/codit` olur. Docker içindeki servisler Keycloak'a `keycloak:8080` ile bağlansa da `iss` değişmez. Açık anahtarları (JWKS) `http://keycloak:8080/realms/codit/protocol/openid-connect/certs` adresinden alırlar.
 
 ### İstemciler
 
-- `codit-web`: arayüzün kullanacağı istemci. Kullanıcı Keycloak'ın giriş sayfasında giriş yapar (PKCE ile). Parolayla doğrudan token almak bu istemcide kapalı.
+- `codit-web`: arayüzün istemcisi. Kullanıcı Keycloak'ın giriş sayfasında giriş yapar (PKCE ile) ve yalnızca `http://localhost:3000/auth/callback` adresine döner. Token'ı arayüzün sunucusu alır, bunun için `.env`'deki `KEYCLOAK_WEB_CLIENT_SECRET` sırrını kullanır. Parolayla doğrudan token almak bu istemcide kapalı. Nedenleri ADR 0012'de.
 - `codit-dev`: parolayla doğrudan token veren istemci. Yalnızca yerel geliştirme içindir. `.env`'de `KEYCLOAK_DEV_CLIENT_ENABLED=true` değilse kapalıdır. Staging'de ve canlıda hiçbir zaman açılmaz.
 - `chat`: chat servisinin diğer servisleri çağırırken kullandığı istemci. Yalnızca client credentials ile token alır, parolayla giriş ve tarayıcı akışı kapalıdır. Sırrı `.env`'deki `KEYCLOAK_CHAT_CLIENT_SECRET`. Token'da `azp: chat` ve `aud: codit-api` yazar. Kullanıcı bilgisi (`uid`, `wids`, `roles`) yoktur. Token'ı `codit_platform.http_client.ServiceTokenProvider` alır (`libs/platform/README.md`).
 - `account-service`: account'un Keycloak'a `uid` ve `wids` yazarken kullandığı istemci. Yalnızca client credentials ile token alır. Sırrı `.env`'deki `KEYCLOAK_ACCOUNT_CLIENT_SECRET`. Tek yetkisi `manage-users`. Bu yetki bütün kullanıcıları değiştirebilir, bu yüzden sır yalnızca account'a verilir. Token'ının hedefi Keycloak'ın yönetim API'sidir (`kc-admin-api` kapsamı), bizim servislerde geçmez. Adı `account` değil, çünkü Keycloak bu adla bir istemciyi kendisi açar.
