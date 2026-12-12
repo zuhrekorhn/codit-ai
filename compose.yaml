@@ -16,7 +16,7 @@ name: codit-ai
 
 services:
   postgres:
-    image: postgres:18.7
+    image: postgres:19.0
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env dosyasında POSTGRES_PASSWORD yok}
       # Başlangıç betiği her servis için ayrı bir kullanıcı açarken bu parolaları kullanır.
@@ -381,7 +381,7 @@ services:
   # Model geçidi. Ayarları infra/litellm/config.yaml'da, kararların gerekçesi ADR 0010'da.
   # Veritabanı kullanmaz, ayarlarını yalnızca dosyadan okur.
   litellm:
-    image: ghcr.io/berriai/litellm:v1.113.1
+    image: ghcr.io/berriai/litellm:1.113.3
     profiles: [llm]
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     environment:
