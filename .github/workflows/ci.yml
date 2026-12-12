@@ -14,6 +14,8 @@ on:
 
 permissions:
   contents: read
+  # Özel repoda gitleaks, PR'ın commit listesini okumak için bu izni ister.
+  pull-requests: read
 
 # PR'a yeni commit gelince eski çalışma iptal edilir. main'de iptal edilmez:
 # her push yalnızca kendi commit'lerini taradığı için iptal edilen çalışma taranmamış commit bırakır.
