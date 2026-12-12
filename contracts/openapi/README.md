@@ -4,6 +4,8 @@ Servislerin HTTP uçlarının sözleşmeleri. Her servis kendi dosyasında tanı
 
 Biçim: OpenAPI 3.1. Kod içindeki isimler İngilizce, açıklamalar Türkçe.
 
+Arayüzün TypeScript türleri bu dosyalardan üretilir. Bir dosyayı değiştirince repo kökünde `npm run lint:openapi` ve `npm run generate:api` çalıştırılır. Ayrıntısı [packages/api-client/README.md](../../packages/api-client/README.md) dosyasında.
+
 ## 1. Hata biçimi
 
 Bütün servisler hatayı aynı biçimde döner: **Problem Details** standardı (RFC 9457), içerik türü `application/problem+json`.

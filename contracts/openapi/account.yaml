@@ -322,6 +322,7 @@ paths:
                 required: [keys]
                 properties:
                   keys: { type: array, items: { type: object } }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
 
 components:
   securitySchemes:

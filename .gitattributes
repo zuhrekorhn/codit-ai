@@ -16,3 +16,6 @@
 *.pdf binary
 *.woff binary
 *.woff2 binary
+
+# Üretilen kod, GitHub PR ekranında kapalı gösterilir
+packages/api-client/src/generated/** linguist-generated=true

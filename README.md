@@ -10,7 +10,7 @@ Tek arayüzden birden fazla AI modeline (Claude, GPT, Gemini, DeepSeek, fal.ai) 
 
 ## Klasörler
 - `apps/` — kullanıcı arayüzü (`web`) ve admin paneli (`admin`), Next.js
-- `packages/` — arayüzlerin ortak parçaları (`ui`)
+- `packages/` — arayüzlerin ortak parçaları (`ui`) ve servisleri çağıran istemci (`api-client`)
 - `services/` — iş servisleri, Python + FastAPI
 - `contracts/` — HTTP (OpenAPI) ve olay (JSON Schema) sözleşmeleri
 - `libs/platform/` — servislerin ortak altyapı kodu

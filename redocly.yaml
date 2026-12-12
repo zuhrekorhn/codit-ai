@@ -1,0 +1,28 @@
+# OpenAPI sözleşmelerini iki araç bu dosyadan okur:
+# - Redocly sözleşmeleri denetler (npm run lint:openapi).
+# - openapi-typescript onlardan TypeScript türlerini üretir (npm run generate:api).
+# Yeni bir servisin sözleşmesi yazılınca buraya da eklenir.
+
+extends:
+  # Önerilen kurallar. "strict" uyarıları da hata sayar.
+  - recommended-strict
+
+rules:
+  # Kapalı bir ürün, lisans alanı gerekmiyor.
+  info-license: off
+  # Akan cevabın olayları (ör. StreamDelta) metinde anlatılıyor, hiçbir uç onlara $ref vermiyor.
+  no-unused-components: off
+
+apis:
+  account:
+    root: contracts/openapi/account.yaml
+    x-openapi-ts:
+      output: packages/api-client/src/generated/account.ts
+  chat:
+    root: contracts/openapi/chat.yaml
+    x-openapi-ts:
+      output: packages/api-client/src/generated/chat.ts
+  model:
+    root: contracts/openapi/model.yaml
+    x-openapi-ts:
+      output: packages/api-client/src/generated/model.ts
