@@ -1,4 +1,4 @@
-"""Model kataloğu ve yönlendirme kuralları. Gerçek hali PostgreSQL'de olacak."""
+"""Model kataloğu ve yönlendirme kuralları. Gerçek hali adapters/catalog.py'de (PostgreSQL)."""
 
 import uuid
 from typing import Protocol

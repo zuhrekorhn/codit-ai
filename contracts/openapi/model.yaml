@@ -742,7 +742,7 @@ components:
               type: object
               required: [type, text]
               properties:
-                type: { const: text }
+                type: { type: string, const: text }
                 text: { type: string }
 
     Selection:
