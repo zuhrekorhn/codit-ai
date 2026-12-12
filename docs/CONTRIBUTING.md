@@ -73,8 +73,15 @@ services/<ad>/
 - Bir servis başka bir servisin paketini import edemez. Katmanlar arasında da yasak var: `domain` başka katmanı ve HTTP'yi bilmez, `application` ve `ports` `adapters`'ı import etmez, `api` `adapters`'ı doğrudan kullanmaz. `domain`, `application` ve `ports` altyapı paketlerini de (`sqlalchemy`, `httpx2`, `aio_pika`, `codit_platform` vb.) import etmez. `api` HTTP'yi bilir, ama veritabanına, kuyruğa ve başka servislere kendisi gitmez. Göreli import (`from ..adapters import x`) hiç yazılmaz. Bu kuralları ruff denetler (`TID251`, `TID252`). Yasak listeleri her servisin kendi klasöründeki `ruff.toml` dosyalarındadır. `tests/architecture/test_layer_imports.py` listeleri dener. Yeni bir bağımlılık yasak listelerine de yazılmazsa bu test kırmızı olur.
 - İş kuralı `libs/platform`'a girmez ve servisler arasında paylaşılmaz.
 
+## Arayüz yapısı
+
+- Arayüzler `apps/` altında, ortak parçaları `packages/` altındadır. Hepsi tek npm workspace'tedir ve tek `package-lock.json` kullanır.
+- Paket sürümleri `package.json`'da tam yazılır (`^` kullanılmaz). Yeni çıkan sürüm üç gün beklenir, bunu `.npmrc` uygular.
+- `apps/` altındaki bir uygulama diğerinin kodunu import etmez. İkisine de gereken parça `packages/`'a taşınır.
+
 ## Kod kalitesi
 
+- Arayüzde bir iş `npm run lint`, `format:check`, `typecheck`, `test` ve `build` geçmeden bitmiş sayılmaz.
 - `ruff`, `mypy --strict` ve `pytest` geçmeden bir iş bitmiş sayılmaz.
 - SOLID prensipleri: `application` katmanı somut sınıflara değil `ports` arayüzlerine bağımlıdır.
 - Bir fonksiyonun karmaşıklığı 10'u geçmez, ruff denetler (`C901`). Geçerse fonksiyon bölünür.

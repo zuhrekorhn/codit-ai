@@ -10,6 +10,7 @@ Tek arayüzden birden fazla AI modeline (Claude, GPT, Gemini, DeepSeek, fal.ai) 
 
 ## Klasörler
 - `apps/` — kullanıcı arayüzü (`web`) ve admin paneli (`admin`), Next.js
+- `packages/` — arayüzlerin ortak parçaları (`ui`)
 - `services/` — iş servisleri, Python + FastAPI
 - `contracts/` — HTTP (OpenAPI) ve olay (JSON Schema) sözleşmeleri
 - `libs/platform/` — servislerin ortak altyapı kodu
@@ -18,12 +19,14 @@ Tek arayüzden birden fazla AI modeline (Claude, GPT, Gemini, DeepSeek, fal.ai) 
 
 ## Geliştirme ortamı
 
-Gerekenler: [uv](https://docs.astral.sh/uv/), Python 3.12 (uv kurar) ve Docker Desktop. Docker'ın bellek ayarı ve altyapının nasıl açıldığı: [infra/README.md](infra/README.md).
+Gerekenler: [uv](https://docs.astral.sh/uv/), Python 3.12 (uv kurar), Node.js 26 ve Docker Desktop. Docker'ın bellek ayarı ve altyapının nasıl açıldığı: [infra/README.md](infra/README.md).
 
 ```
 uv sync --all-packages      # geliştirme araçlarını ve servislerin bağımlılıklarını kurar (.venv)
 uv run pre-commit install   # commit öncesi kontrolleri açar
 ```
+
+Arayüzü çalıştırmak ve kontrol etmek için: [apps/web/README.md](apps/web/README.md).
 
 Elle kontrol:
 
