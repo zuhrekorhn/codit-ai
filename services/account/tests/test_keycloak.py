@@ -1,0 +1,104 @@
+"""Kimliklerin Keycloak'a yazılması. Keycloak httpx2.MockTransport ile taklit edilir."""
+
+import json
+import uuid
+from typing import Any
+
+import httpx2
+import pytest
+from codit_platform.http_client import (
+    ServiceClient,
+    ServiceTokenProvider,
+    ServiceUnavailableError,
+)
+
+from account_service.adapters.keycloak import KeycloakIdentityProvider
+from account_service.domain.profile import AssignedIds
+
+pytestmark = pytest.mark.anyio
+IDS = AssignedIds(uuid.uuid4(), frozenset({uuid.uuid4(), uuid.uuid4()}))
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+class Keycloak:
+    """Tek kullanıcısı olan sahte Keycloak (26.8'in gerçek davranışına göre)."""
+
+    def __init__(self) -> None:
+        self.user: dict[str, Any] = {
+            "id": "kc-1",
+            "username": "ayse@codit.test",
+            "email": "ayse@codit.test",
+            "firstName": "Ayşe",
+            "lastName": "Yılmaz",
+            "enabled": True,
+            "attributes": {"locale": ["tr"]},
+        }
+        self.token_status = 200
+        self.put_status = 204
+        self.updates: list[dict[str, Any]] = []
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        if request.url.path.endswith("/token"):
+            return httpx2.Response(
+                self.token_status, json={"access_token": "t-1", "expires_in": 300}
+            )
+        assert request.url.path == "/admin/realms/codit/users/kc-1"
+        assert request.headers["authorization"] == "Bearer t-1"
+        if request.method == "GET":
+            return httpx2.Response(200, json=self.user)
+        self.updates.append(json.loads(request.content))
+        return httpx2.Response(self.put_status)
+
+
+def _provider(keycloak: Keycloak) -> KeycloakIdentityProvider:
+    transport = httpx2.MockTransport(keycloak)
+    plain = ServiceClient("keycloak", "http://keycloak", transport=transport, retry_base_delay=0)
+    token = ServiceTokenProvider(plain, client_id="account-service", client_secret="gizli")
+    return KeycloakIdentityProvider(
+        ServiceClient(
+            "keycloak", "http://keycloak", transport=transport, retry_base_delay=0, auth=token
+        )
+    )
+
+
+async def test_kimlikler_yazilir_diger_bilgiler_korunur() -> None:
+    keycloak = Keycloak()
+
+    await _provider(keycloak).save_ids("kc-1", IDS)
+
+    assert keycloak.updates == [
+        {
+            "username": "ayse@codit.test",
+            "email": "ayse@codit.test",
+            "firstName": "Ayşe",
+            "lastName": "Yılmaz",
+            "attributes": {
+                "locale": ["tr"],
+                "uid": [str(IDS.user_id)],
+                "wids": sorted(str(item) for item in IDS.workspace_ids),
+            },
+        }
+    ]
+
+
+async def test_hesabin_acik_kapali_durumuna_dokunulmaz() -> None:
+    keycloak = Keycloak()
+
+    await _provider(keycloak).save_ids("kc-1", IDS)
+
+    assert "enabled" not in keycloak.updates[0]
+
+
+@pytest.mark.parametrize(
+    ("field", "status"), [("put_status", 403), ("put_status", 503), ("token_status", 401)]
+)
+async def test_yazilamazsa_servis_yok_hatasi_verir(field: str, status: int) -> None:
+    keycloak = Keycloak()
+    setattr(keycloak, field, status)
+
+    with pytest.raises(ServiceUnavailableError):
+        await _provider(keycloak).save_ids("kc-1", IDS)

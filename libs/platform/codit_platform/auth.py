@@ -71,6 +71,9 @@ class Identity:
 
     subject: str
     name: str | None
+    # Token'a daha önce yazılmış kimlikler. İlk girişte boştur.
+    user_id: uuid.UUID | None = None
+    workspace_ids: frozenset[uuid.UUID] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -222,7 +225,7 @@ async def _user_claims(
 
 async def current_identity(claims: Annotated[_UserClaims, Depends(_user_claims)]) -> Identity:
     """Yalnızca account'un POST /v1/me ucu içindir: uid'si olmayan token'ı da kabul eder."""
-    return Identity(subject=claims.sub, name=claims.name)
+    return Identity(claims.sub, claims.name, claims.uid, frozenset(claims.wids))
 
 
 async def current_user(claims: Annotated[_UserClaims, Depends(_user_claims)]) -> User:

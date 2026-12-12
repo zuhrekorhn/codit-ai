@@ -4,11 +4,13 @@ Cevaplar contracts/openapi/account.yaml'daki şemalara göre denetlenir.
 """
 
 import asyncio
+import json
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import pytest
 import yaml
 from codit_platform.auth import Identity, User, current_identity, current_user
@@ -34,9 +36,33 @@ def database_url(empty_database_url: str) -> str:
     return empty_database_url
 
 
+class Keycloak:
+    """Sahte Keycloak. status 503 olursa kullanıcı kaydı güncellenemez."""
+
+    def __init__(self) -> None:
+        self.status = 204
+        self.updates: list[dict[str, Any]] = []
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        if request.url.path.endswith("/token"):
+            return httpx2.Response(200, json={"access_token": "t-1", "expires_in": 300})
+        if request.method == "GET":
+            return httpx2.Response(200, json={"email": "ayse@codit.test"})
+        self.updates.append(json.loads(request.content)["attributes"])
+        return httpx2.Response(self.status)
+
+
 @pytest.fixture
-def app(settings: AccountApiSettings, database_url: str) -> FastAPI:
-    app = create_app(settings.model_copy(update={"database_url": SecretStr(database_url)}))
+def keycloak() -> Keycloak:
+    return Keycloak()
+
+
+@pytest.fixture
+def app(settings: AccountApiSettings, database_url: str, keycloak: Keycloak) -> FastAPI:
+    app = create_app(
+        settings.model_copy(update={"database_url": SecretStr(database_url)}),
+        keycloak_transport=httpx2.MockTransport(keycloak),
+    )
     app.dependency_overrides[current_identity] = lambda: Identity("kc-1", "Ayşe Yılmaz")
     app.dependency_overrides[current_user] = lambda: User(uuid.uuid4(), frozenset(), frozenset())
     return app
@@ -123,3 +149,22 @@ def test_token_olmadan_girilmez(settings: AccountApiSettings, method: str) -> No
     response = TestClient(create_app(settings)).request(method, "/v1/me")
 
     assert (response.status_code, response.json()["code"]) == (401, "unauthenticated")
+
+
+def test_kimlikler_keycloaka_yazilir(client: TestClient, keycloak: Keycloak) -> None:
+    body = client.post("/v1/me").json()
+
+    assert keycloak.updates == [
+        {"uid": [body["user"]["id"]], "wids": [body["workspaces"][0]["id"]]}
+    ]
+
+
+def test_keycloaka_yazilamazsa_503_sonraki_deneme_200(
+    client: TestClient, keycloak: Keycloak
+) -> None:
+    keycloak.status = 503
+    response = client.post("/v1/me")
+    assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
+
+    keycloak.status = 204
+    assert client.post("/v1/me").status_code == 200

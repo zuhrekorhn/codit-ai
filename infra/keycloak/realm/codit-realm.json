@@ -246,8 +246,49 @@
         "basic"
       ],
       "optionalClientScopes": []
+    },
+    {
+      "clientId": "account-service",
+      "name": "account servisi",
+      "description": "account'un Keycloak'a uid ve wids yazarken kullandığı istemci. Yalnızca client credentials ile token alır.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_ACCOUNT_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "kc-admin-api"
+      ],
+      "optionalClientScopes": [],
+      "fullScopeAllowed": false
     }
   ],
+  "users": [
+    {
+      "username": "service-account-account-service",
+      "enabled": true,
+      "serviceAccountClientId": "account-service",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users"
+        ]
+      }
+    }
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "account-service",
+        "roles": [
+          "manage-users"
+        ]
+      }
+    ]
+  },
   "components": {
     "org.keycloak.userprofile.UserProfileProvider": [
       {
