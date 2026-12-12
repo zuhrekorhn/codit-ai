@@ -1,0 +1,29 @@
+import { webCookies } from "iron-session";
+
+import { config } from "@/lib/config";
+import { finishLogin } from "@/lib/keycloak";
+import { logError } from "@/lib/log";
+import { getLoginAttempt, getSession } from "@/lib/session";
+
+// Keycloak kullanıcıyı buraya geri yollar. Adresteki kod token'a çevrilip oturuma yazılır.
+export async function GET(request: Request) {
+  const headers = new Headers({ location: `${config.webUrl()}/?giris=hata` });
+  const cookies = webCookies(request, headers);
+
+  const saved = await getLoginAttempt(cookies);
+  const { state, nonce, codeVerifier } = saved;
+  saved.destroy(); // Her giriş denemesi bir kez kullanılır, başarısız olsa da.
+
+  try {
+    // Bu tarayıcıda başlamamış bir giriş kabul edilmez.
+    if (!state || !nonce || !codeVerifier) throw new Error("login attempt is missing");
+    const tokens = await finishLogin(new URL(request.url).search, { state, nonce, codeVerifier });
+    const session = await getSession(cookies);
+    Object.assign(session, tokens);
+    await session.save();
+    headers.set("location", `${config.webUrl()}/`);
+  } catch (error) {
+    logError("login_failed", error);
+  }
+  return new Response(null, { status: 302, headers });
+}
