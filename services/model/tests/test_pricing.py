@@ -22,6 +22,7 @@ def _price(
     return TokenPrice(
         input_per_mtok=input_usd * 100_000_000,
         output_per_mtok=output_usd * 100_000_000,
+        cache_read_per_mtok=None,
         cache_write_per_mtok=cache_write,
         valid_from=start,
     )

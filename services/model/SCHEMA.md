@@ -140,7 +140,8 @@ Kurallar:
 - Ya token fiyatları (`input_per_mtok` ve `output_per_mtok`) ya da birim fiyatı (`unit` ve `unit_price`) dolu olmalıdır, ikisi birden değil (CHECK).
 - Önbellek fiyatları yalnızca token fiyatlarıyla birlikte dolu olabilir (CHECK).
 - Maliyet hesabı: önbellekten okunan ve önbelleğe yazılan token'lar kendi fiyatıyla, giriş token'larının kalanı `input_per_mtok` ile hesaplanır. Önbellek fiyatı boşsa o token'lar `input_per_mtok` ile hesaplanır.
-- Sağlayıcı token sayılarını göndermezse (kullanıcı durdurdu, bağlantı koptu) bu servis sayıları kendisi çıkarır: giriş, modele giden metinden; çıkış, o ana kadar akan metinden. Sayım kullanıcının aleyhine olmaz: emin olunmayan yerde az sayılır. Maliyet bu sayılarla hesaplanır ve `usage_estimated = true` olarak `chat`'e döner (karar 2026-12-09).
+- Cevap yarıda kesilirse (kullanıcı durdurdu, bağlantı koptu) token sayıları gelmez. O zaman bu servis sayıları kendisi çıkarır: giriş, modele giden metinden; çıkış, o ana kadar akan metinden. Her 4 bayt 1 token sayılır ve kusur atılır. Sayım kullanıcının aleyhine olmaz: emin olunmayan yerde az sayılır. Maliyet bu sayılarla hesaplanır ve `usage_estimated = true` olarak `chat`'e döner (karar 2026-12-09).
+- Tamamlanan cevapta LiteLLM'in bildirdiği sayılar kullanılır. Sağlayıcı sayı göndermediyse LiteLLM kendisi sayıyor ve bunu belirtmiyor (13 Aralık 2026'da v1.113.1 ile denedim). Bu durumu ayırt edemediğim için `usage_estimated` yalnızca yarıda kesilen cevapta `true` olur.
 - Fiyatlar 0 ya da pozitiftir (CHECK).
 - `(model_id, valid_from)` benzersizdir (UNIQUE). Aynı anda başlayan iki fiyat olamaz.
 - Satırlar değiştirilmez. Başlamış fiyat silinmez; henüz başlamamış (ileri tarihli) fiyat, hiçbir mesajda kullanılmadığı için silinebilir (karar 2026-12-09).

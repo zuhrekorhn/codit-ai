@@ -32,7 +32,7 @@ def anyio_backend() -> str:
 
 
 def _price(input_usd: int, output_usd: int, start: datetime = NOW) -> TokenPrice:
-    return TokenPrice(input_usd * 100_000_000, output_usd * 100_000_000, None, start)
+    return TokenPrice(input_usd * 100_000_000, output_usd * 100_000_000, None, None, start)
 
 
 def _model(*prices: TokenPrice, window: int = 100_000, max_output: int = 1_000) -> CatalogModel:
@@ -40,6 +40,7 @@ def _model(*prices: TokenPrice, window: int = 100_000, max_output: int = 1_000) 
         id=uuid.uuid4(),
         kind="text",
         status="active",
+        gateway_model_name="m",
         context_window=window,
         max_output_tokens=max_output,
         prices=prices,

@@ -52,7 +52,8 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
                 model_id=FAKE_MODEL_ID,
                 input_per_mtok=1,
                 output_per_mtok=2,
-                cache_write_per_mtok=3,
+                cache_read_per_mtok=3,
+                cache_write_per_mtok=4,
             )
         )
         await connection.execute(insert(models).values(image))
@@ -70,10 +71,11 @@ async def test_model_butun_token_fiyatlariyla_okunur(engine: AsyncEngine) -> Non
 
     assert model is not None
     assert (model.kind, model.status) == ("text", "active")
+    assert model.gateway_model_name == "fake-chat"
     assert (model.context_window, model.max_output_tokens) == (128_000, 4_096)
     assert set(model.prices) == {
-        TokenPrice(300_000_000, 1_500_000_000, None, STARTED_AT),
-        TokenPrice(1, 2, 3, LATER),
+        TokenPrice(300_000_000, 1_500_000_000, None, None, STARTED_AT),
+        TokenPrice(1, 2, 3, 4, LATER),
     }
 
 
