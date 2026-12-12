@@ -1,7 +1,8 @@
-"""Keycloak realm dosyası: servis istemcileri yalnızca client credentials ile token alır.
+"""Keycloak realm dosyası: istemcilerin yetkileri, arayüzün girişi ve oturum süreleri.
 
-Servislerin birbirini çağırırken kullandığı istemciler contracts/openapi/README.md'deki
-5. bölüme uymalı. Token'da çağıranın adı (azp) yazar ve hedef (aud) codit-api olur.
+Arayüzün istemcisi ve oturum süreleri ADR 0012'de anlatılıyor. Servislerin birbirini
+çağırırken kullandığı istemciler contracts/openapi/README.md'deki 5. bölüme uymalı.
+Token'da çağıranın adı (azp) yazar ve hedef (aud) codit-api olur.
 """
 
 import json
@@ -17,9 +18,12 @@ SERVICE_CLIENTS = ["chat"]
 ADMIN_CLIENTS = {"account-service": "KEYCLOAK_ACCOUNT_CLIENT_SECRET"}
 
 
+def _realm() -> dict[str, Any]:
+    return dict(json.loads(REALM.read_text(encoding="utf-8")))
+
+
 def _client(client_id: str) -> dict[str, Any]:
-    realm = json.loads(REALM.read_text(encoding="utf-8"))
-    (client,) = [c for c in realm["clients"] if c["clientId"] == client_id]
+    (client,) = [c for c in _realm()["clients"] if c["clientId"] == client_id]
     return dict(client)
 
 
@@ -68,7 +72,7 @@ def test_roles_yalnizca_kullanici_tokeninda_bulunur() -> None:
 
 @pytest.mark.parametrize(("client_id", "secret"), ADMIN_CLIENTS.items())
 def test_yonetim_istemcisi_yalnizca_kullanicilari_yonetir(client_id: str, secret: str) -> None:
-    realm = json.loads(REALM.read_text(encoding="utf-8"))
+    realm = _realm()
     client = _client(client_id)
     (account,) = [u for u in realm["users"] if u.get("serviceAccountClientId") == client_id]
 
@@ -83,6 +87,44 @@ def test_yonetim_istemcisi_yalnizca_kullanicilari_yonetir(client_id: str, secret
 
 
 def test_realm_dosyasinda_gercek_kullanici_yok() -> None:
-    realm = json.loads(REALM.read_text(encoding="utf-8"))
+    realm = _realm()
 
     assert all("serviceAccountClientId" in user for user in realm["users"])
+
+
+def test_arayuz_istemcisi_sirla_ve_pkce_ile_giris_yapar() -> None:
+    client = _client("codit-web")
+
+    assert client["publicClient"] is False
+    assert client["secret"] == "${KEYCLOAK_WEB_CLIENT_SECRET}"
+    assert client["attributes"]["pkce.code.challenge.method"] == "S256"
+    # Parolayla doğrudan token almak ve kullanıcısız servis token'ı bu istemcide kapalı.
+    assert client["directAccessGrantsEnabled"] is False
+    assert client["implicitFlowEnabled"] is False
+    assert client["serviceAccountsEnabled"] is False
+
+
+def test_giris_yalnizca_tek_bir_adrese_doner() -> None:
+    """Yıldızlı bir adres, giriş kodunun sitedeki başka bir sayfaya gitmesine izin verirdi."""
+    client = _client("codit-web")
+
+    assert client["redirectUris"] == ["http://localhost:3000/auth/callback"]
+    # Keycloak'a tarayıcı değil arayüzün sunucusu istek atar, CORS izni gerekmez.
+    assert client["webOrigins"] == []
+
+
+def test_oturum_7_gun_bos_kalinca_ya_da_30_gunde_biter() -> None:
+    realm = _realm()
+
+    assert realm["ssoSessionIdleTimeout"] == 604_800
+    assert realm["ssoSessionMaxLifespan"] == 2_592_000
+    # Açılırsa iki sekme aynı anda yenileyince kullanıcı dışarı atılabilir (ADR 0012).
+    assert realm["revokeRefreshToken"] is False
+
+
+def test_giris_sayfasi_turkce() -> None:
+    realm = _realm()
+
+    assert realm["internationalizationEnabled"] is True
+    assert realm["supportedLocales"] == ["tr"]
+    assert realm["defaultLocale"] == "tr"

@@ -1,0 +1,69 @@
+# 0012 — Arayüzde giriş: token'lar arayüzün sunucusunda kalır
+
+Durum: Kabul edildi · Tarih: 2026-12-12
+
+## Bağlam
+Kullanıcının kimliği Keycloak'ta (ADR 0004) ve servisler her istekte bir erişim token'ı istiyor (`contracts/openapi/README.md`, 2. bölüm). Kullanıcının nerede giriş yapacağı, token'ın nerede duracağı ve kimin yenileyeceği hiçbir belgede yazmıyordu.
+
+Token'ı tarayıcıdaki JavaScript tutarsa, sayfaya sızan kötü bir kod onu okuyup başka bir yerden kullanabilir. Sohbet ekranı modelden gelen metni göstereceği için bu tehlikeyi ciddiye alıyorum.
+
+## Karar
+
+### Kullanıcı Keycloak'ın sayfasında giriş yapar
+Arayüz kullanıcıyı Keycloak'a yollar, kullanıcı girişten sonra geri döner. Parola bizim kodumuza hiç uğramaz. Kayıt, parola sıfırlama ve yanlış parolada kilitleme hazır gelir. Sayfa Türkçe. Logomuzu ve renklerimizi taşıyan temayı dışarıdan ilk kullanıcıyı almadan önce yazacağım.
+
+### Token'ları Next.js'in sunucusu tutar
+Bu düzenin adı BFF (backend for frontend). Tarayıcı servislere doğrudan değil, arayüzün sunucusu üzerinden ulaşır.
+
+1. Kullanıcı Keycloak'tan tek kullanımlık bir kodla `/auth/callback` adresine döner.
+2. Sunucu bu kodu token'a çevirir ve `POST /v1/me`'yi çağırır.
+3. Sunucu token'ı yeniler, çünkü `uid` ve `wids` ilk token'da yoktur.
+4. Erişim ve yenileme token'ları şifrelenip `httpOnly` bir çereze yazılır. Tarayıcıdaki JavaScript bu çerezi okuyamaz, okusa da içini açamaz.
+
+Kimlik token'ını (ID token) saklamıyorum. Üçü birlikte bir çerezin sınırı olan 4 KB'ı aşıyor, ikisi yaklaşık 3 KB tutuyor.
+
+### Güvenlik kuralları
+- `codit-web` istemcisinin bir sırrı var ve yalnızca arayüzün sunucusu biliyor. Çalınan bir yenileme token'ı bu sır olmadan işe yaramaz. PKCE de açık kalıyor.
+- Keycloak kullanıcıyı yalnızca `/auth/callback` adresine geri yollar.
+- Giriş sırasında üretilen `state`, `nonce` ve PKCE değeri ayrı, kısa ömürlü ve şifreli bir çerezde durur, dönüşte silinir.
+- Çerezler `SameSite=Lax` olur. Canlıda `Secure` ve `__Host-` öneki de eklenir.
+- Çıkış yalnızca `POST` ile yapılır ve isteğin bizim sayfamızdan geldiğine bakılır.
+- Girişten sonra gidilecek adres yalnızca site içinden olabilir.
+- Yerelde arayüzün adresi hep `http://localhost:3000`. Keycloak `127.0.0.1`'de ve tarayıcı çerezleri porta göre ayırmıyor. Aynı adı kullansalardı çerezleri ortak olurdu.
+
+### Oturum süresi
+Kullanıcı 7 gün hiç gelmezse ya da girişinin üzerinden 30 gün geçerse yeniden giriş yapar. Keycloak'ın varsayılanı 30 dakikaydı, sohbet ürünü için çok kısa. Erişim token'ının ömrü 5 dakika olarak kalıyor.
+
+### Token yenileme
+Süresi dolmak üzere olan token'ı Next.js'in `proxy.ts` dosyası sayfa açılmadan önce yeniler. Oturumu yalnızca Keycloak `invalid_grant` derse silerim. Keycloak'a ulaşılamazsa oturum durur, kullanıcı dışarı atılmaz.
+
+Keycloak yenileme token'ını her kullanımda geçersiz kılabiliyor (`revokeRefreshToken`). Bunu kapalı tutuyorum. Açık olsaydı iki sekme aynı anda yenilediğinde biri geçersiz token'la kalırdı ve kullanıcı dışarı atılabilirdi.
+
+### Devre kesici istisnası
+Kurallarımız her senkron çağrıda zaman aşımı, en fazla 2 tekrar ve devre kesici istiyor. Arayüzün sunucusunda devre kesici olmayacak. Traefik çalışmayan servise zaten istek göndermiyor. Tekrar yalnızca `GET` istekleri ve `POST /v1/me` için geçerli. Giriş kodunun token'a çevrilmesi tekrarlanmaz, çünkü kod tek kullanımlıktır.
+
+## Değerlendirdiğim diğer yollar
+- **Kendi giriş formumuz.** Parolayı bizim almamız gerekirdi. Google ile giriş ve iki adımlı doğrulama da zorlaşırdı.
+- **Token'ı tarayıcıda tutmak.** Daha az kod olurdu, ama sızan bir JavaScript token'ı okuyabilirdi. Traefik'te CORS ayarı da gerekirdi.
+- **Oturumu Redis'te tutmak.** Çerez boyutu sorun olmazdı ve çıkış anında etkili olurdu. Şimdilik ikisine de ihtiyacım yok, arayüzü Redis'e bağlamak istemedim.
+- **Auth.js ve Better Auth.** Auth.js'in yeni sürümü hâlâ beta ve token yenilemeyi hazır sunmuyor. Better Auth kendi kullanıcı sistemini getiriyor. Onların yerine yalnızca OpenID Connect konuşan `openid-client`'ı ve çerezi şifreleyen `iron-session`'ı kullanacağım.
+
+## Sonuçlar
+- Artı: Token tarayıcıdaki koda hiç çıkmıyor, CORS ayarı gerekmiyor.
+- Artı: Yeni bir altyapı parçası gelmiyor.
+- Eksi: Her istek arayüzün sunucusundan geçiyor. Akan cevabı da biriktirmeden iletmesi gerekecek.
+- Eksi: Traefik bütün kullanıcıları arayüzün IP'sinden görecek. IP başına hız sınırı ve misafirin deneme hakkı IP'ye bakıyor. Gerçek IP'nin nasıl taşınacağını en geç Faz 5'teki misafir denemesinden önce çözeceğim.
+- Eksi: Çıkıştan önce çalınmış bir erişim token'ı en fazla 5 dakika daha geçerli kalır. Yenileme token'ı çıkışta hemen geçersiz olur.
+
+## Denediklerim
+Geçici bir Keycloak'ta bu realm dosyasıyla giriş akışını baştan sona denedim.
+
+- Giriş sayfası Türkçe açıldı ve giriş `/auth/callback` adresine döndü.
+- Sır olmadan kod token'a çevrilmedi, token da yenilenmedi (`401`).
+- Başka bir dönüş adresi ve PKCE'siz istek reddedildi.
+- Yenileme token'ının ömrü 7 gün geldi. Aynı token'la art arda iki yenileme de çalıştı.
+- Çıkıştan sonra yenileme `invalid_grant` aldı.
+
+## Ne zaman yeniden değerlendirilir
+- Kurumsal sürümde. Kullanıcı çok sayıda çalışma alanına üye olursa `wids` listesi uzar ve çerez sınıra yaklaşır. O zaman oturumu Redis'e taşımayı düşüneceğim.
+- Çıkışın bütün cihazlarda anında etkili olması istendiğinde.
