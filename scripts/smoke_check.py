@@ -29,7 +29,7 @@ COMPOSE = ["docker", "compose", "--profile", "*"]
 
 # Bir kez çalışıp kapanan parçalar. Bunlar için "Exited (0)" başarı demek.
 ONE_SHOT_SUFFIX = "-migrate"
-ONE_SHOT = {"rabbitmq-setup"}
+ONE_SHOT = {"rabbitmq-setup", "model-seed"}
 
 TRAEFIK_API = "http://127.0.0.1:8081/api/http/services"
 GATEWAY = "http://127.0.0.1:8000"

@@ -178,6 +178,24 @@ services:
       disable: true
     restart: "no"
 
+  # Sahte modeli, fiyatını ve yönlendirme kurallarını ekleyip kapanır. Var olan kayda
+  # dokunmaz. Canlıda çalıştırılmaz, orada kataloğu admin doldurur.
+  model-seed:
+    build:
+      context: .
+      dockerfile: services/model/Dockerfile
+    profiles: [apps]
+    command: [python, -m, model_service.seed]
+    depends_on:
+      model-migrate:
+        condition: service_completed_successfully
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MODEL_DATABASE_URL: postgresql+psycopg://model:${MODEL_DB_PASSWORD}@postgres:5432/model
+    healthcheck:
+      disable: true
+    restart: "no"
+
   # Model servisi: model kataloğu, fiyatlar, yönlendirme ve LiteLLM adaptörü.
   # Portu bilgisayara açık değil, ona yalnızca Traefik'ten ulaşılır.
   model:
@@ -187,6 +205,8 @@ services:
     profiles: [apps]
     depends_on:
       model-migrate:
+        condition: service_completed_successfully
+      model-seed:
         condition: service_completed_successfully
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
