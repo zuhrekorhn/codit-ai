@@ -79,6 +79,8 @@ erDiagram
         text traceparent
         timestamptz created_at
         timestamptz published_at "NULL: henüz gönderilmedi"
+        integer attempts
+        timestamptz next_attempt_at
     }
 ```
 
@@ -200,7 +202,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 | `tbl_routing_rules (task_type)` (UNIQUE kuralı bunu zaten sağlar) | "Bu görev türü için hangi model?" |
 | `tbl_routing_rules (primary_model_id)` ve `(fallback_model_id)` | "Bu model bir kuralda kullanılıyor mu?" (pasifleştirme kontrolü) |
 | `tbl_eval_runs (model_id, started_at DESC)` | "Bu modelin eval geçmişi" |
-| `tbl_outbox (created_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilmeyi bekleyen olaylar hangileri?" |
+| `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
 
 ## Akışlar
 

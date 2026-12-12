@@ -1,6 +1,9 @@
+import asyncio
+
 import pytest
 from codit_platform.db import NAMING_CONVENTION, create_engine
-from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, UniqueConstraint
+from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, UniqueConstraint, text
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.schema import CreateTable
 
 URL = "postgresql+psycopg://chat:parola@127.0.0.1:5432/chat"
@@ -24,6 +27,25 @@ def test_psycopg_adresi_async_baglanti_havuzu_acar() -> None:
 def test_baska_surucu_verilirse_hata_verir(url: str) -> None:
     with pytest.raises(ValueError, match="postgresql\\+psycopg"):
         create_engine(url)
+
+
+def test_hata_metni_sorgunun_degerlerini_tasimaz(empty_database_url: str) -> None:
+    # Yakalanmayan hata log'a metniyle yazılır. Sorgunun değerleri kişisel veri olabilir.
+    async def query() -> None:
+        engine = create_engine(empty_database_url)
+        try:
+            async with engine.connect() as connection:
+                await connection.execute(
+                    text("SELECT 1 FROM tbl_yok WHERE email = :email"), {"email": "ayse@ornek.com"}
+                )
+        finally:
+            await engine.dispose()
+
+    with pytest.raises(ProgrammingError) as error:
+        asyncio.run(query(), loop_factory=asyncio.SelectorEventLoop)
+
+    assert "tbl_yok" in str(error.value)
+    assert "ayse@ornek.com" not in str(error.value)
 
 
 def test_kisitlar_adlandirma_kuralina_gore_ad_alir() -> None:

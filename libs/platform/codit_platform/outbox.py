@@ -28,7 +28,7 @@ from typing import Any
 from opentelemetry import trace
 from opentelemetry.sdk.trace.id_generator import RandomIdGenerator
 from opentelemetry.trace import SpanContext, TraceFlags
-from sqlalchemy import Column, DateTime, Index, Integer, MetaData, Table, Text, func, insert
+from sqlalchemy import Column, DateTime, Index, Integer, MetaData, Table, Text, func, insert, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -55,11 +55,16 @@ def outbox_table(metadata: MetaData) -> Table:
         # now(): transaction'ın başladığı an. İş verisinin zamanıyla aynıdır.
         Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
         Column("published_at", DateTime(timezone=True), nullable=True),
+        # Gidemeyen olay bir süre bekletilir, bu sürede turda yer tutmaz (outbox_relay.py).
+        Column("attempts", Integer, nullable=False, server_default=text("0")),
+        Column(
+            "next_attempt_at", DateTime(timezone=True), nullable=False, server_default=func.now()
+        ),
         # Gönderen süreç yalnızca henüz gönderilmemiş satırlara bakar. Gönderilmiş satırlar
         # biriktikçe index büyümesin diye yalnızca onları kapsar.
         Index(
             "ix_tbl_outbox_unpublished",
-            "created_at",
+            "next_attempt_at",
             postgresql_where=Column("published_at").is_(None),
         ),
     )

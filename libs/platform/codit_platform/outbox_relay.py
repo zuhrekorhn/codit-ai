@@ -14,14 +14,15 @@ import asyncio
 import contextlib
 import json
 import logging
-from datetime import UTC, datetime
+import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 import aio_pika
 from aio_pika.abc import AbstractExchange
 from opentelemetry import trace
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
-from sqlalchemy import Row, Table, select, update
+from sqlalchemy import Row, Table, func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -37,12 +38,21 @@ BATCH_SIZE = 100
 CONFIRM_TIMEOUT_SECONDS = 10.0
 # Bir tur bu süreyi aşarsa relay takılmış sayılır ve süreç kendini kapatır.
 TURN_TIMEOUT_SECONDS = 30.0
-# Kutu boşken ya da bir olay gidemediğinde sonraki tura kadar beklenir.
+# Kutuda sırası gelmiş olay azken ya da bir olay gidemediğinde sonraki tura kadar beklenir.
 IDLE_SECONDS = 0.5
+# Gidemeyen olay ilk seferde bu kadar bekletilir, her denemede süre ikiye katlanır.
+RETRY_FIRST_SECONDS = 1.0
+RETRY_MAX_SECONDS = 60.0
 
 
 class RelayStuckError(RuntimeError):
     """Bir tur süre sınırını aştı. Süreç kapanır, Docker onu yeniden başlatır."""
+
+
+def _retry_wait(attempts: int) -> float:
+    """Bu kadar başarısız denemeden sonra olayın kaç saniye bekletileceğini döner."""
+    # Üs sınırlanır, yoksa çok denenmiş bir olayda sayı float'a sığmaz.
+    return min(RETRY_FIRST_SECONDS * 2.0 ** min(attempts - 1, 10), RETRY_MAX_SECONDS)
 
 
 def _envelope(row: Row[Any], producer: Producer) -> dict[str, Any]:
@@ -105,8 +115,10 @@ async def relay_once(
 ) -> int:
     """Tek bir tur: bekleyen olayları gönderir ve gönderilen olay sayısını döner.
 
-    Gidemeyen bir olay (RabbitMQ geri çevirdi, onay gelmedi) kutuda kalır ve sonraki
-    turda yeniden denenir. Diğer olayları durdurmaz.
+    Gidemeyen bir olay (RabbitMQ geri çevirdi, onay gelmedi) kutuda kalır ve artan
+    aralıklarla, en geç dakikada bir yeniden denenir. Beklerken turda yer tutmaz, bu yüzden
+    arkasındaki olayları durdurmaz. Relay hiçbir olaydan vazgeçmez: RabbitMQ uzun süre
+    kapalı kaldığında da olaylar gidemez, ama sorun olaylarda değildir.
 
     Exchange'in kanalı on_return_raises=True ile açılmış olmalı. Yoksa RabbitMQ'nun
     geri çevirdiği (hiçbir kuyruğa gitmeyen) olay hata sayılmaz ve kaybolur.
@@ -115,8 +127,8 @@ async def relay_once(
         rows = (
             await session.execute(
                 select(table)
-                .where(table.c.published_at.is_(None))
-                .order_by(table.c.created_at)
+                .where(table.c.published_at.is_(None), table.c.next_attempt_at <= func.now())
+                .order_by(table.c.next_attempt_at)
                 .limit(BATCH_SIZE)
                 .with_for_update(skip_locked=True)
             )
@@ -129,14 +141,20 @@ async def relay_once(
             return_exceptions=True,
         )
         sent = []
+        failed: list[tuple[uuid.UUID, int, float]] = []
         for row, result in zip(rows, results, strict=True):
             if isinstance(result, BaseException):
+                attempts = row.attempts + 1
+                wait = _retry_wait(attempts)
+                failed.append((row.id, attempts, wait))
                 logger.error(
                     "outbox.publish_failed",
                     extra={
                         "event_id": str(row.id),
                         "event_type": row.event_type,
                         "error": type(result).__name__,
+                        "attempts": attempts,
+                        "retry_in_seconds": wait,
                     },
                 )
             else:
@@ -145,6 +163,16 @@ async def relay_once(
         if sent:
             await session.execute(
                 update(table).where(table.c.id.in_(sent)).values(published_at=datetime.now(UTC))
+            )
+        for event_id, attempts, wait in failed:
+            await session.execute(
+                update(table)
+                .where(table.c.id == event_id)
+                .values(
+                    attempts=attempts,
+                    # now() turun başladığı andır. Bekleme denemenin bittiği andan sayılır.
+                    next_attempt_at=func.clock_timestamp() + timedelta(seconds=wait),
+                )
             )
     return len(sent)
 

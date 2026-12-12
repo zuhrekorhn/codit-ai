@@ -47,6 +47,8 @@ Servisler PostgreSQL'e SQLAlchemy ve psycopg 3 sürücüsüyle bağlanır. Adres
 
 Engine servis açılırken bir kez kurulur ve kurulurken veritabanına bağlanmaz. Bağlanmak en fazla 5 saniye beklenir. Havuz, bir bağlantıyı vermeden önce bağlantının hâlâ açık olup olmadığına bakar.
 
+Engine `hide_parameters=True` ile kurulur. SQLAlchemy normalde hata metnine sorgunun değerlerini de yazar. Yakalanmayan bir hata log'a metniyle gittiği için bu değerler log'a düşerdi. PostgreSQL'in kendi ayrıntı satırı ise gizlenmez: benzersizlik hatası `Key (email)=(...) already exists` diye değeri yazar. Bu yüzden kişisel veri taşıyan bir UNIQUE sütuna yazan kod bu hatayı yakalamalıdır.
+
 Her servis kendi `MetaData` nesnesini bu ad kuralıyla açar:
 
 ```python
@@ -92,7 +94,7 @@ async with session.begin():
 
 Relay, giden kutusunu düzenli aralıklarla boşaltan postacıdır. `relay_once` tek bir tur yapar:
 
-1. Gönderilmemiş en fazla 100 satırı seçer ve kilitler (`FOR UPDATE SKIP LOCKED`). Başka bir relay'in kilitlediği satırları atlar, bu yüzden iki relay aynı olayı birlikte göndermez.
+1. Gönderilmemiş ve sırası gelmiş (`next_attempt_at` geçmiş) en fazla 100 satırı seçer ve kilitler (`FOR UPDATE SKIP LOCKED`). Başka bir relay'in kilitlediği satırları atlar, bu yüzden iki relay aynı olayı birlikte göndermez.
 2. Her satırdan olay zarfını kurar ve olayı `codit.events` exchange'ine gönderir. Routing key olayın adıdır. Mesaj kalıcıdır, `message_id` alanında `event_id`'yi taşır.
 3. RabbitMQ'nun onayını (publisher confirm) bekler. Onay "mesajı aldım ve diske yazdım" demektir. En fazla 10 saniye beklenir.
 4. Yalnızca onaylanan satırlara `published_at` yazar ve commit eder.
@@ -100,13 +102,14 @@ Relay, giden kutusunu düzenli aralıklarla boşaltan postacıdır. `relay_once`
 Teslim **en az bir kez**dir. Relay gönderdikten sonra ama commit'ten önce çökerse olay ikinci kez gider. Dinleyen servis tekrar gelen olayı `event_id` ile tanır ve yok sayar.
 
 - Bir olayı dinleyen kuyruk yoksa RabbitMQ onu normalde sessizce siler. Relay olayı `mandatory` bayrağıyla gönderir. RabbitMQ böyle bir olayı geri çevirir, olay kutuda kalır ve log'a `outbox.publish_failed` yazılır. Düzen dosyasındaki bağlantı düzeltilince olay kendiliğinden gider.
-- Gidemeyen bir olay diğerlerini durdurmaz. Olaylar tek tek onaylanır.
+- Gidemeyen bir olay diğerlerini durdurmaz. Olaylar tek tek onaylanır. Gidemeyen olay 1 saniye bekletilir ve süre her denemede ikiye katlanır, en fazla bir dakika olur. Bekleyen olay turda yer tutmaz. Bekleme olmasaydı gidemeyen 100 olay her turu doldurur, arkalarındaki olaylara sıra gelmezdi.
+- Relay hiçbir olaydan vazgeçmez, belli bir denemeden sonra olayı "başarısız" saymaz. RabbitMQ uzun süre kapalı kalırsa sağlam olaylar da gidemez ve vazgeçmek onları kaybettirirdi. RabbitMQ geri gelince bekleyen olaylar en geç bir dakika içinde yeniden denenir. Kaç kez denendiği `attempts` sütununda ve `outbox.publish_failed` satırında görünür.
 - Her gönderim bir "publish" adımı (span) açar. Adımın atası olayı yazan isteğin izidir. Mesajın `traceparent` başlığı bu adımı gösterir, dinleyen servis izi oradan sürdürür.
 - `relay_once`'a verilen exchange'in kanalı `on_return_raises=True` ile açılmış olmalı. Yoksa RabbitMQ'nun geri çevirdiği olay hata sayılmaz ve gönderilmiş gibi işaretlenir.
 
 `run_relay` turları `stop` işaretlenene kadar tekrarlar. Servisin worker süreci onu çalıştırır.
 
-- Kutu boşsa ya da bir olay gidemediyse sonraki tura kadar yarım saniye bekler. Tur 100 satırla doluysa beklemeden devam eder.
+- Sırası gelmiş olay azsa ya da bir olay gidemediyse sonraki tura kadar yarım saniye bekler. 100 olayın hepsi gittiyse beklemeden devam eder.
 - Kanalı `on_return_raises=True` ile kendisi açar. Exchange yoksa açılışta hata verir.
 - Veritabanı ya da RabbitMQ geçici olarak erişilemezse hatayı log'a yazar ve sonraki turda yeniden dener. RabbitMQ bağlantısı koparsa aio-pika kendisi yeniden bağlanır.
 - Bir tur 30 saniyeyi aşarsa relay takılmış sayılır, `RelayStuckError` fırlatılır ve süreç kapanır. Docker Compose sağlıksız bir konteyneri yeniden başlatmaz, ama kapanan bir süreci `restart: unless-stopped` ile yeniden başlatır.

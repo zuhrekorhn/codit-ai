@@ -106,6 +106,8 @@ erDiagram
         text traceparent
         timestamptz created_at
         timestamptz published_at "NULL: henüz gönderilmedi"
+        integer attempts
+        timestamptz next_attempt_at
     }
     tbl_processed_events {
         uuid event_id PK
@@ -218,7 +220,7 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 | `tbl_credit_transactions (workspace_id, created_at DESC)` | "Kredi hareketlerimi en yeniden eskiye göster" |
 | `tbl_credit_reservations (workspace_id)`, yalnızca `status = open` olanlar | "Bu çalışma alanının açık rezervleri ne kadar?" |
 | `tbl_credit_reservations (expires_at)`, yalnızca `status = open` olanlar | "Süresi dolan rezervler hangileri?" (gece işi) |
-| `tbl_outbox (created_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilmeyi bekleyen olaylar hangileri?" |
+| `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
 
 ## Akışlar
 

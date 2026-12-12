@@ -63,6 +63,8 @@ erDiagram
         text traceparent
         timestamptz created_at
         timestamptz published_at "NULL: henüz gönderilmedi"
+        integer attempts
+        timestamptz next_attempt_at
     }
     tbl_processed_events {
         uuid event_id PK
@@ -229,6 +231,8 @@ Mimari kural: olay yayınlayan servis outbox desenini kullanır. `chat`, bir mes
 | `traceparent` | text | hayır | Olayı yazan isteğin W3C `traceparent` değeri. Gönderen süreç bunu RabbitMQ mesajının başlığına koyar. Zarftaki `trace_id` bu değerin içinden çıkarılır, ayrıca saklanmaz. |
 | `created_at` | timestamptz | hayır | Olayın yazıldığı zaman (zarftaki `occurred_at`). PostgreSQL'de transaction'ın başladığı andır, commit anı değildir. |
 | `published_at` | timestamptz | evet | Kuyruğa gönderildiği zaman. Boşsa henüz gönderilmemiştir. |
+| `attempts` | integer | hayır | Olayın kaç kez gönderilemediği. Yeni olayda 0'dır. |
+| `next_attempt_at` | timestamptz | hayır | Olayın en erken ne zaman gönderileceği. Yeni olayda yazıldığı andır, yani hemen gönderilir. Gidemeyen olayda her denemede ileri alınır, bekleme en fazla bir dakikadır. |
 
 ### `tbl_processed_events` — işlenmiş olaylar
 
@@ -251,7 +255,7 @@ Index'ler, ekranın sık sorduğu sorular için açılır:
 | `tbl_conversations (trial_session_id)`, yalnızca `trial_session_id IS NOT NULL` olanlar | "Bu ziyaretçinin sohbeti hangisi?" ve üyelik sonrası bağlama |
 | `tbl_messages (conversation_id, seq)` (UNIQUE kuralı bunu zaten sağlar) | "Bu sohbetin mesajlarını sırayla getir" |
 | `tbl_messages (created_at)`, yalnızca `status IN ('pending', 'streaming')` olanlar | "Süresi geçtiği hâlde hâlâ yazılıyor görünen mesaj var mı?" (bekçi görev). Bu durumdaki mesaj az olduğu için index küçük kalır. |
-| `tbl_outbox (created_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilmeyi bekleyen olaylar hangileri?" |
+| `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
 
 ## Akışlar
 
