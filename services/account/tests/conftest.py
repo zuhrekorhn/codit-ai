@@ -1,0 +1,14 @@
+"""account testlerinin ortak fixture'ları."""
+
+import pytest
+
+from account_service.config import AccountApiSettings
+
+
+@pytest.fixture
+def settings(monkeypatch: pytest.MonkeyPatch) -> AccountApiSettings:
+    """Hiçbir yere bağlanmayan ayarlar. .env okunmaz, test CI'dakiyle aynı koşulda çalışır."""
+    monkeypatch.setenv("ACCOUNT_DATABASE_URL", "postgresql+psycopg://yok@127.0.0.1:1/yok")
+    monkeypatch.setenv("KEYCLOAK_URL", "http://127.0.0.1:1")
+    monkeypatch.setenv("KEYCLOAK_ISSUER", "http://127.0.0.1:1/realms/codit")
+    return AccountApiSettings(_env_file=None)
