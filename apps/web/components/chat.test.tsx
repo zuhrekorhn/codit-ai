@@ -410,3 +410,28 @@ test("eski mesajlar eklenince okunan satır yerinden kaymaz", async () => {
   await vi.waitFor(() => expect(questions()).toHaveLength(2));
   expect(box.scrollTop).toBe(160);
 });
+
+test("cevap bir anda uzayınca takip sürer, kullanıcı yukarı kaydırınca durur", () => {
+  openLongChat();
+  const box = screen.getAllByRole("article")[0]!.parentElement!.parentElement!;
+  let height = 1000;
+  Object.defineProperty(box, "scrollHeight", { get: () => height });
+  Object.defineProperty(box, "clientHeight", { get: () => 400 });
+  const scrollTo = (top: number) => {
+    box.scrollTop = top;
+    fireEvent.scroll(box);
+  };
+  const toBottomButton = () => screen.queryByRole("button", { name: "En alta in" });
+
+  // Tarayıcı kaydırmayı bildirmeden önce cevaba 300 piksellik bir kod bloğu eklendi.
+  height = 1300;
+  scrollTo(600);
+  expect(toBottomButton()).toBeNull();
+
+  scrollTo(580);
+  expect(toBottomButton()).not.toBeNull();
+  scrollTo(700);
+  expect(toBottomButton()).not.toBeNull();
+  scrollTo(880);
+  expect(toBottomButton()).toBeNull();
+});

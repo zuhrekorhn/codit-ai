@@ -2,7 +2,7 @@
 
 Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden geliyor.
 
-Şu an kullanıcı giriş yapıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor ya da yeniden üretiyor ve eski sohbetlerine kenar çubuğundan dönüyor. Markdown dilim B'de gelecek.
+Şu an kullanıcı giriş yapıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor ya da yeniden üretiyor ve eski sohbetlerine kenar çubuğundan dönüyor.
 
 ## Çalıştırmak
 
@@ -47,6 +47,16 @@ Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa i
 3. Sohbet her zaman son başarılı cevapla devam eder. Kullanıcı başka bir cevaba bakıyorsa ekran bunu söyler.
 4. Yeni cevap hata verirse ya da boş gelirse önceki cevap ekrana geri döner. `chat` de sayfa yenilenince onu gösterir, iki durumda da aynı cevap görünür.
 5. İstek kabul edilmezse sonraki deneme aynı `Idempotency-Key` ile gider.
+
+## Cevabın görünümü
+
+Model cevabı markdown ile yazıyor. `react-markdown` bunu başlığa, listeye ve tabloya çeviriyor, `remark-gfm` tabloları, `rehype-highlight` da kod renklerini ekliyor.
+
+1. Cevaba güvenmiyorum. İçindeki HTML çalışmaz, yazı olarak görünür. Bağlantılar yalnızca `http`, `https` ve `mailto` adreslerine gider.
+2. Cevaptaki görsel kendiliğinden yüklenmez, yerine bağlantısı çıkar. Yüklenseydi kullanıcının IP adresi o siteye giderdi.
+3. Yarım gelen satır, ne olduğu belli olana kadar bekletilir. Yoksa tablo önce düz yazı gibi görünür, sonra ekran zıplardı.
+4. Metin bloklara bölünür ve yalnızca değişen blok yeniden işlenir. Uzun cevapta yazı kutusu bu yüzden takılmaz.
+5. Kullanıcının kendi sorusu yazdığı gibi, düz metin olarak kalır.
 
 ## Sohbetler arasında gezinme
 
@@ -98,6 +108,9 @@ npm run build         # canlıya çıkacak hali derler
 | `components/older-messages.tsx` | Uzun sohbette eski mesajları yükleyen düğme |
 | `components/composer.tsx`              | Yazı kutusu                                                                           |
 | `components/turn.tsx`                  | Bir soru ve cevabı                                                                    |
+| `components/markdown.tsx` | Cevabın markdown görünümü ve güvenlik kuralları |
+| `components/code-block.tsx` | Kod bloğu ve kopyalama düğmesi |
+| `lib/markdown-text.ts` | Yarım satırı bekletir, metni bloklara böler |
 | `components/answer-actions.tsx` | Cevabın altındaki düğmeler: oklar ve yeniden üretme |
 | `lib/use-versions.ts` | Bir sorunun cevapları arasında gezme |
 | `lib/use-chat.ts`                      | Ekrandaki sohbetin durumu                                                             |
