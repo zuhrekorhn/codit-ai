@@ -68,6 +68,12 @@ Akış `application/create_completion.py` dosyasında. Henüz hiçbir uç kullan
 
 Aynı modeli ikinci kez denemiyorum. Yedek model cevap verirse ana modelin hatası son olayda görünmez, yalnızca log'daki `completion.attempt_failed` satırında kalır. Ana model o denemede ücret aldıysa bu tutar raporlara girmez.
 
+### Aynı mesaja ikinci cevap yok
+
+Cevap başlamadan önce mesajın kimliğini Redis'e yazıyorum (`adapters/claims.py`, anahtar `model:completion:<message_id>`). Kimlik zaten yazılıysa istek reddediliyor. Kayıt bir gün duruyor ve cevap hatayla bitse de silinmiyor. "Yeniden dene" yeni bir mesaj kimliğiyle gelir.
+
+Redis'e ulaşamazsam istek yine reddediliyor, çünkü mesajın daha önce cevaplanıp cevaplanmadığını bilemem. Redis isteğini kendiliğinden tekrar denemiyorum. İlk isteğin cevabı yolda kaybolsaydı ikincisi "zaten var" derdi.
+
 ## LiteLLM'den cevap okuma
 
 `adapters/litellm.py` LiteLLM'in akan cevabını okur ve metin parçalarına çevirir. Uygulama katmanı onu `ports/model_gateway.py` arayüzüyle görür.

@@ -15,6 +15,7 @@ import pytest
 
 from model_service.application.create_completion import (
     CompletionEvent,
+    CompletionExistsError,
     CompletionRequest,
     CreateCompletion,
     UnknownModelError,
@@ -62,6 +63,17 @@ class InMemoryCatalog:
         raise NotImplementedError
 
 
+class InMemoryClaims:
+    def __init__(self) -> None:
+        self.claimed: set[uuid.UUID] = set()
+
+    async def claim(self, message_id: uuid.UUID) -> bool:
+        if message_id in self.claimed:
+            return False
+        self.claimed.add(message_id)
+        return True
+
+
 class FakeGateway:
     """Model adına göre parçaları akıtır. Sayı o kadar saniye susar, istisna orada fırlatılır."""
 
@@ -104,8 +116,10 @@ async def _run(
     gateway: FakeGateway,
     request: CompletionRequest | None = None,
     models: Sequence[CatalogModel] = (PRIMARY, FALLBACK),
+    claims: InMemoryClaims | None = None,
 ) -> list[CompletionEvent]:
-    create = CreateCompletion(InMemoryCatalog(*models), gateway, clock=lambda: NOW)
+    claims = claims or InMemoryClaims()
+    create = CreateCompletion(InMemoryCatalog(*models), claims, gateway, clock=lambda: NOW)
     completion = await create(request or _request())
     async with aclosing(completion.events()) as events:
         return [event async for event in events]
@@ -265,7 +279,9 @@ async def test_kullanilamayan_yedek_denenmez() -> None:
 
 async def test_izleyici_giderse_modele_giden_akis_hemen_kapanir() -> None:
     gateway = FakeGateway(ana=[TextChunk("Mer"), 5.0, DONE])
-    create = CreateCompletion(InMemoryCatalog(PRIMARY), gateway, clock=lambda: NOW)
+    create = CreateCompletion(
+        InMemoryCatalog(PRIMARY), InMemoryClaims(), gateway, clock=lambda: NOW
+    )
     completion = await create(_request())
 
     async with aclosing(completion.events()) as events:
@@ -302,3 +318,24 @@ async def test_gorsel_modeli_cevap_uretemez() -> None:
 
     with pytest.raises(UnknownModelError):
         await _run(FakeGateway(), models=[image])
+
+
+@pytest.mark.parametrize("first", [DONE, ProviderError("503")])
+async def test_ayni_mesaj_ikinci_kez_cevap_uretmez(first: Finished | ProviderError) -> None:
+    # İlk cevap hatayla bitse de kural aynıdır.
+    gateway, claims, request = FakeGateway(ana=[first]), InMemoryClaims(), _request(fallback=None)
+    await _run(gateway, request, claims=claims)
+
+    with pytest.raises(CompletionExistsError):
+        await _run(gateway, request, claims=claims)
+
+    assert len(gateway.calls) == 1
+
+
+async def test_reddedilen_istek_mesaji_harcamaz() -> None:
+    claims = InMemoryClaims()
+
+    with pytest.raises(UnknownModelError):
+        await _run(FakeGateway(), models=[], claims=claims)
+
+    assert claims.claimed == set()

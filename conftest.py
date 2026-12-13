@@ -2,8 +2,8 @@
 
 Veritabanı testleri Docker'daki PostgreSQL'e bağlanır (docker compose up -d).
 Her test kendine ait boş bir veritabanı alır, test bitince bu veritabanı silinir.
-RabbitMQ testleri de aynı şekilde Docker'daki RabbitMQ'ya bağlanır.
-Yerelde PostgreSQL ya da RabbitMQ kapalıysa bu testler atlanır. CI'da atlanmaz, hata verir.
+RabbitMQ ve Redis testleri de aynı şekilde Docker'dakilere bağlanır.
+Yerelde PostgreSQL, RabbitMQ ya da Redis kapalıysa bu testler atlanır. CI'da atlanmaz, hata verir.
 """
 
 import os
@@ -25,6 +25,7 @@ class _AdminSettings(BaseSettings):
 
     postgres_password: SecretStr | None = None
     rabbitmq_password: SecretStr | None = None
+    redis_password: SecretStr | None = None
 
 
 def _admin_url(database: str) -> URL:
@@ -86,3 +87,22 @@ def rabbitmq_url() -> str:
     except OSError:
         _skip_or_fail("RabbitMQ'ya bağlanılamadı")
     return f"amqp://codit:{quote(password.get_secret_value(), safe='')}@127.0.0.1:5672/"
+
+
+@pytest.fixture
+def redis_url() -> str:
+    """Docker'daki Redis'in adresi. Servislerin kullandığı 0 yerine 15 numaralı veritabanı.
+
+    Yerelde Redis kapalıysa bu testler atlanır. CI'da atlanmaz, hata verir. CI'daki Redis'in
+    parolası yoktur, orada REDIS_PASSWORD boş verilir.
+    """
+    password = _AdminSettings().redis_password
+    if password is None:
+        _skip_or_fail("REDIS_PASSWORD yok")
+    try:
+        socket.create_connection(("127.0.0.1", 6379), timeout=2).close()
+    except OSError:
+        _skip_or_fail("Redis'e bağlanılamadı")
+    secret = password.get_secret_value()
+    auth = f":{quote(secret, safe='')}@" if secret else ""
+    return f"redis://{auth}127.0.0.1:6379/15"
