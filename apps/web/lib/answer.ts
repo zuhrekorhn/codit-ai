@@ -1,4 +1,4 @@
-// Tarayıcıda çalışır: soruyu gönderir, akan cevabı okur, bağlantı koparsa cevabı bekler.
+// Tarayıcıda çalışır: soruyu gönderir, akan cevabı okur ve durdurur, bağlantı koparsa cevabı bekler.
 // Kuralları contracts/openapi/chat.yaml'ın başında ve contracts/openapi/README.md'nin 3. bölümünde.
 import type {
   FinishReason,
@@ -27,7 +27,7 @@ export type AnswerEvent =
   // Cevabın yeni parçası.
   | { type: "text"; text: string }
   // Bağlantı koptu. Cevap sunucuda hazırlanmaya devam ediyor.
-  | { type: "waiting" }
+  | { type: "waiting"; messageId: string }
   // text doluysa cevabın tamamıdır, o ana kadar gelen parçaların yerine geçer.
   | { type: "finished"; finishReason: FinishReason; text?: string }
   // Soru kaydedildi ama cevap üretilemedi.
@@ -42,6 +42,7 @@ const REPLY_TIMEOUT_MS = 40_000;
 const SILENCE_MS = 45_000;
 const POLL_MS = 2000;
 const POLL_TIMEOUT_MS = 10_000;
+const CANCEL_TIMEOUT_MS = 10_000;
 // Yarıda kalan cevabı chat'in bekçi görevi en geç 8 dakikada kapatıyor.
 const GIVE_UP_MS = 10 * 60_000;
 
@@ -54,10 +55,10 @@ export async function* ask(question: Question): AsyncGenerator<AnswerEvent> {
       const left = yield* readStream(reply);
       if (left === "nothing") continue;
       if (left === "finished") return;
-      yield { type: "waiting" };
+      yield { type: "waiting", messageId: left.messageId };
       yield* follow(question.workspaceId, left.messageId);
     } else if ("messageId" in reply) {
-      yield { type: "waiting" };
+      yield { type: "waiting", messageId: reply.messageId };
       yield* follow(question.workspaceId, reply.messageId);
     } else if ("status" in reply) {
       yield* outcome(reply);
@@ -86,6 +87,22 @@ export async function* follow(workspaceId: string, messageId: string): AsyncGene
     await sleep(POLL_MS);
   }
   yield { type: "failed", code: "answer_unreachable" };
+}
+
+// Cevabın durdurulmasını ister. Cevap bu çağrıyla değil, kendi akışında biter.
+export async function cancel(workspaceId: string, messageId: string): Promise<boolean> {
+  try {
+    const { response } = await browserClient().POST(
+      "/v1/workspaces/{workspace_id}/messages/{message_id}/cancel",
+      {
+        params: { path: { workspace_id: workspaceId, message_id: messageId } },
+        signal: AbortSignal.timeout(CANCEL_TIMEOUT_MS),
+      },
+    );
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 type Reply =

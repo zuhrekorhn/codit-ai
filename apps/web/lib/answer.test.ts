@@ -146,7 +146,7 @@ test("akış yarıda koparsa cevap mesajdan okunur", async () => {
   expect(await collect(ask(QUESTION))).toEqual([
     STARTED,
     { type: "text", text: "Se" },
-    { type: "waiting" },
+    { type: "waiting", messageId: "m1" },
     STARTED,
     { type: "finished", finishReason: "stop", text: "Selam!" },
   ]);
@@ -168,7 +168,7 @@ test("istek ulaşmazsa aynı anahtarla yeniden denenir", async () => {
   ];
 
   expect(await collect(ask(QUESTION))).toEqual([
-    { type: "waiting" },
+    { type: "waiting", messageId: "m1" },
     STARTED,
     { type: "finished", finishReason: "stop", text: "Selam!" },
   ]);

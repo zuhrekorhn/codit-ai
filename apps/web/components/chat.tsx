@@ -94,11 +94,18 @@ export function Chat({ name, workspaceId, saved, ...events }: Props) {
             )}
           </p>
         )}
+        {chat.stop === "failed" && (
+          <p role="alert" className="mb-2 px-2 text-sm text-destructive">
+            Cevap durdurulamadı. Yeniden deneyebilirsin.
+          </p>
+        )}
         <Composer
           inputRef={inputRef}
           value={draft}
           onChange={setDraft}
           isBusy={isBusy}
+          isStopping={chat.stop === "asked"}
+          onStop={chat.requestStop}
           onSend={() => {
             toBottom();
             void send();
@@ -143,10 +150,11 @@ function Starters({ onPick }: { onPick: (text: string) => void }) {
 
 // Ekran okuyucu için. Akan her parça okunsaydı anlaşılmazdı, bu yüzden cevap bitince okunur.
 function Announcer({ turn }: { turn: Turn | undefined }) {
-  const { status, text } = turn?.answer ?? {};
+  const { status, text, finishReason } = turn?.answer ?? {};
   return (
     <p role="status" className="sr-only">
       {status === "finished" && text}
+      {finishReason === "cancelled" && " Cevap durduruldu."}
       {(status === "thinking" || status === "streaming") && "Cevap hazırlanıyor."}
       {status === "waiting" && "Bağlantı koptu, cevap hazırlanmaya devam ediyor."}
     </p>

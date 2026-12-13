@@ -1,6 +1,6 @@
-// Yazı kutusu. Enter gönderir, Shift+Enter alt satıra geçer.
-import { ArrowUp } from "lucide-react";
-import { type KeyboardEvent, type RefObject, useEffect } from "react";
+// Yazı kutusu. Enter gönderir, Shift+Enter alt satıra geçer. Cevap sürerken durdurma düğmesi çıkar.
+import { ArrowUp, Square } from "lucide-react";
+import { type KeyboardEvent, type MouseEvent, type RefObject, useEffect } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
@@ -9,10 +9,14 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   onSend: () => void;
+  onStop: () => void;
+  // Cevap hazırlanıyor.
   isBusy: boolean;
+  isStopping: boolean;
 };
 
-export function Composer({ inputRef, value, onChange, onSend, isBusy }: Props) {
+export function Composer(props: Props) {
+  const { inputRef, value, onChange, onSend, onStop, isBusy, isStopping } = props;
   const canSend = !isBusy && value.trim() !== "";
 
   // Telefonda kutu kendiliğinden seçilseydi her sohbet açılışında klavye ekranı kaplardı.
@@ -26,6 +30,14 @@ export function Composer({ inputRef, value, onChange, onSend, isBusy }: Props) {
     // Telefonda klavye kapanır ki cevap görünsün. Bilgisayarda kullanıcı yazmaya devam edebilir.
     if (isTouchScreen()) inputRef.current?.blur();
     else inputRef.current?.focus();
+  }
+
+  function stop(event: MouseEvent) {
+    // Gönder'e çift tıklanınca ikinci tıklama aynı yerde çıkan bu düğmeye denk gelir.
+    if (event.detail > 1) return;
+    onStop();
+    // Düğme birazdan kalkacak, klavyeyle gezen kullanıcı yerini kaybetmesin.
+    if (!isTouchScreen()) inputRef.current?.focus();
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -55,15 +67,31 @@ export function Composer({ inputRef, value, onChange, onSend, isBusy }: Props) {
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
       />
-      <Button
-        type="submit"
-        size="icon"
-        className="rounded-xl"
-        aria-label="Gönder"
-        disabled={!canSend}
-      >
-        <ArrowUp />
-      </Button>
+      {isBusy ? (
+        <Button
+          key="stop"
+          type="button"
+          size="icon"
+          className="rounded-xl"
+          aria-label="Durdur"
+          title="Durdur"
+          disabled={isStopping}
+          onClick={stop}
+        >
+          <Square className="fill-current" />
+        </Button>
+      ) : (
+        <Button
+          key="send"
+          type="submit"
+          size="icon"
+          className="rounded-xl"
+          aria-label="Gönder"
+          disabled={!canSend}
+        >
+          <ArrowUp />
+        </Button>
+      )}
     </form>
   );
 }
