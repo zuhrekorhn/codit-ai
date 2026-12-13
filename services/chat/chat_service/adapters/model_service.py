@@ -1,0 +1,221 @@
+"""model servisinin istemcisi (ports/model_service.py arayüzünün gerçek hali).
+
+Cevap SSE ile akar: "event: delta" satırını "data: {...}" satırı izler, olaylar boş satırla ayrılır.
+İki nokta ile başlayan satır (": ping") yalnızca bağlantıyı açık tutar.
+"""
+
+import dataclasses
+import logging
+import uuid
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
+from typing import Any, Literal
+
+import httpx2
+from codit_platform.http_client import ServiceClient, ServiceTokenError, ServiceUnavailableError
+from pydantic import BaseModel, ValidationError
+
+from chat_service.domain.completion import (
+    AnswerDone,
+    AnswerFailed,
+    CompletionRequest,
+    ContextTooLongError,
+    Estimate,
+    FinishReason,
+    ModelNotAvailableError,
+    TextChunk,
+)
+from chat_service.domain.conversation import ModelPreference, Selection
+from chat_service.domain.history import HistoryMessage
+
+logger = logging.getLogger(__name__)
+
+_ESTIMATE_ERRORS: dict[str, type[Exception]] = {
+    "model_not_available": ModelNotAvailableError,
+    "context_too_long": ContextTooLongError,
+}
+
+
+class _Selection(BaseModel):
+    selection_mode: Literal["auto", "manual", "trial"]
+    requested_model_id: uuid.UUID | None
+    primary_model_id: uuid.UUID
+    fallback_model_id: uuid.UUID | None
+    task_type: str | None
+    classifier_version: str
+
+
+class _Estimate(BaseModel):
+    estimated_cost: int
+    max_output_tokens: int
+    selection: _Selection
+
+
+class _Delta(BaseModel):
+    text: str
+
+
+class _Result(BaseModel):
+    """done ve error olaylarının ortak alanları. chat'in zaten bildiği seçim alanları okunmaz."""
+
+    model_id: uuid.UUID
+    fallback_from_model_id: uuid.UUID | None
+    cost: int
+    usage_estimated: bool
+
+
+class _Done(_Result):
+    finish_reason: FinishReason
+    input_tokens: int
+    output_tokens: int
+    cached_input_tokens: int
+    cache_write_tokens: int
+    input_per_mtok: int
+    output_per_mtok: int
+    cache_read_per_mtok: int | None
+    cache_write_per_mtok: int | None
+    latency_ms: int
+
+
+class _Error(_Result):
+    code: Literal["provider_error", "timeout"]
+    input_tokens: int | None
+    output_tokens: int | None
+    input_per_mtok: int | None
+    output_per_mtok: int | None
+
+
+class HttpModelService:
+    """client, chat'in servis token'ını taşıyan ServiceClient olmalıdır."""
+
+    def __init__(self, client: ServiceClient) -> None:
+        self._client = client
+
+    async def estimate(
+        self, answer_id: uuid.UUID, preference: ModelPreference, messages: Sequence[HistoryMessage]
+    ) -> Estimate:
+        body = {
+            "message_id": str(answer_id),
+            "selection_mode": preference.mode,
+            "requested_model_id": _text(preference.model_id),
+            "messages": _messages_json(messages),
+        }
+        try:
+            response = await self._client.post("/internal/completions/estimate", json=body)
+        except ServiceTokenError as error:
+            logger.error("model.token_refused")
+            raise ServiceUnavailableError(self._client.service) from error
+        if response.status_code != 200:
+            raise self._estimate_error(response)
+        result = _Estimate.model_validate_json(response.content)
+        selection = result.selection
+        return Estimate(
+            cost=result.estimated_cost,
+            max_output_tokens=result.max_output_tokens,
+            selection=Selection(
+                mode=selection.selection_mode,
+                **selection.model_dump(exclude={"selection_mode"}),
+            ),
+        )
+
+    def _estimate_error(self, response: httpx2.Response) -> Exception:
+        code = response.json().get("code") if response.status_code == 422 else None
+        if code in _ESTIMATE_ERRORS:
+            return _ESTIMATE_ERRORS[code]()
+        # Yetki ya da kod hatası. Kullanıcı bunu düzeltemez, ona 503 döner.
+        logger.error("model.estimate_refused", extra={"status": response.status_code, "code": code})
+        return ServiceUnavailableError(self._client.service)
+
+    async def complete(
+        self, request: CompletionRequest
+    ) -> AsyncGenerator[TextChunk | AnswerDone | AnswerFailed]:
+        primary = request.selection.primary_model_id
+        try:
+            async with self._client.stream(
+                "POST", "/internal/completions", json=_completion_json(request)
+            ) as response:
+                if response.status_code != 200:
+                    logger.error(
+                        "model.completion_refused",
+                        extra={
+                            "message_id": str(request.answer_id),
+                            "status": response.status_code,
+                        },
+                    )
+                    yield AnswerFailed.without_usage(primary, "model_unavailable")
+                    return
+                async for event in _events(response):
+                    yield event
+                    if not isinstance(event, TextChunk):
+                        return
+        except (ServiceUnavailableError, ServiceTokenError):
+            yield AnswerFailed.without_usage(primary, "model_unavailable")
+            return
+        except httpx2.TransportError:
+            # Aşağıdaki connection_lost ile bitecek.
+            pass
+        logger.warning("model.connection_lost", extra={"message_id": str(request.answer_id)})
+        yield AnswerFailed.without_usage(primary, "connection_lost")
+
+
+def _text(value: uuid.UUID | None) -> str | None:
+    return None if value is None else str(value)
+
+
+def _messages_json(messages: Sequence[HistoryMessage]) -> list[dict[str, Any]]:
+    return [
+        {
+            "role": message.role,
+            "content": [{"type": "text", "text": part.text} for part in message.content],
+        }
+        for message in messages
+    ]
+
+
+def _completion_json(request: CompletionRequest) -> dict[str, Any]:
+    fields = dataclasses.asdict(request.selection)
+    selection = _Selection(selection_mode=fields.pop("mode"), **fields)
+    return {
+        "message_id": str(request.answer_id),
+        "messages": _messages_json(request.messages),
+        "selection": selection.model_dump(mode="json"),
+        "max_output_tokens": request.max_output_tokens,
+        "deadline_at": request.deadline_at.isoformat(),
+    }
+
+
+async def _events(
+    response: httpx2.Response,
+) -> AsyncIterator[TextChunk | AnswerDone | AnswerFailed]:
+    name = b""
+    async for line in _lines(response):
+        if line.startswith(b"event:"):
+            name = line.removeprefix(b"event:").strip()
+        elif line.startswith(b"data:"):
+            event = _parse(name, line.removeprefix(b"data:"))
+            if event is None:
+                # Doğrulama hatası cevabın metnini taşırdı ve log'a düşerdi, onu atıyorum.
+                raise ValueError(f"model okunamayan bir olay gönderdi: {name.decode()[:20]}")
+            yield event
+
+
+def _parse(name: bytes, data: bytes) -> TextChunk | AnswerDone | AnswerFailed | None:
+    try:
+        match name:
+            case b"delta":
+                return TextChunk(_Delta.model_validate_json(data).text)
+            case b"done":
+                return AnswerDone(**_Done.model_validate_json(data).model_dump())
+            case b"error":
+                return AnswerFailed(**_Error.model_validate_json(data).model_dump())
+    except ValidationError:
+        pass
+    return None
+
+
+async def _lines(response: httpx2.Response) -> AsyncIterator[bytes]:
+    """Cevabı yalnızca \\n ile böler. aiter_lines metindeki U+2028'de de bölerdi."""
+    buffer = b""
+    async for part in response.aiter_bytes():
+        *lines, buffer = (buffer + part).split(b"\n")
+        for line in lines:
+            yield line
