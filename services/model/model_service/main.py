@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx2
 from codit_platform.auth import TokenVerifier, add_auth
 from codit_platform.db import create_engine
 from codit_platform.health import health_router
@@ -13,25 +14,44 @@ from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
 from model_service.adapters.catalog import SqlCatalog
-from model_service.api.completions import completions_router
+from model_service.adapters.claims import RedisClaims
+from model_service.adapters.litellm import LiteLLMGateway
+from model_service.api.completions import completion_router, estimate_router
+from model_service.application.create_completion import CreateCompletion
 from model_service.application.estimate_completion import EstimateCompletion
 from model_service.config import ModelApiSettings
 
 
-def create_app(settings: ModelApiSettings) -> FastAPI:
-    """Uygulamayı verilen ayarlarla kurar. Veritabanına ve Keycloak'a ilk istekte bağlanır."""
+def create_app(
+    settings: ModelApiSettings, *, litellm_transport: httpx2.AsyncBaseTransport | None = None
+) -> FastAPI:
+    """Uygulamayı verilen ayarlarla kurar. Dışarıdaki servislere ilk istekte bağlanır.
+
+    litellm_transport yalnızca testlerde verilir, LiteLLM'in yerine geçer.
+    """
     engine = create_engine(settings.database_url.get_secret_value())
     keycloak = ServiceClient("keycloak", str(settings.keycloak_url))
+    claims = RedisClaims(settings.redis_url.get_secret_value())
+    litellm = LiteLLMGateway(
+        str(settings.litellm_url),
+        settings.litellm_master_key.get_secret_value(),
+        silence_timeout=settings.silence_timeout_seconds,
+        transport=litellm_transport,
+    )
+    catalog = SqlCatalog(engine)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        await litellm.aclose()
+        await claims.aclose()
         await keycloak.aclose()
         await engine.dispose()
 
     app = FastAPI(title="model", lifespan=lifespan)
     app.include_router(health_router)
-    app.include_router(completions_router(EstimateCompletion(SqlCatalog(engine))))
+    app.include_router(estimate_router(EstimateCompletion(catalog)))
+    app.include_router(completion_router(CreateCompletion(catalog, claims, litellm)))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app

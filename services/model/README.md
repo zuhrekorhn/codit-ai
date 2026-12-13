@@ -1,6 +1,6 @@
 # model servisi
 
-Durum: `POST /internal/completions/estimate` çalışıyor (#104). Model seçiyor ve en kötü durumdaki maliyeti dönüyor, yalnızca `chat` çağırabiliyor. Katalogda şimdilik yalnızca sahte modeller var. Cevap üretme ucunu #105'te ekleyeceğim.
+Durum: `POST /internal/completions/estimate` (#104) ve `POST /internal/completions` (#105) çalışıyor. İlki model seçip en kötü durumdaki maliyeti dönüyor, ikincisi cevabı akıtıp gerçek maliyeti bildiriyor. İkisini de yalnızca `chat` çağırabiliyor. Durdurma ucunu dilim B'de yazacağım. Katalogda şimdilik yalnızca sahte modeller var.
 
 ## Sorumluluk
 Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları. Görsel ve video sağlayıcılarını `media-jobs` çağırır.
@@ -21,7 +21,7 @@ Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla a
 uv run uvicorn --factory model_service.main:app_from_env --reload
 ```
 
-`.env`'de `MODEL_DATABASE_URL`, `KEYCLOAK_URL` ve `KEYCLOAK_ISSUER` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
+`.env`'de `MODEL_DATABASE_URL`, `MODEL_REDIS_URL`, `LITELLM_URL`, `LITELLM_MASTER_KEY`, `KEYCLOAK_URL` ve `KEYCLOAK_ISSUER` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler kökte `uv run pytest` ile çalışır.
 
@@ -57,7 +57,7 @@ Kuraldaki ana model kullanılamıyorsa ya da hiç kural yoksa uç `503` döner v
 
 ## Cevap üretme
 
-Akış `application/create_completion.py` dosyasında. Henüz hiçbir uç kullanmıyor. İki adımı var. Önce istek katalogla hazırlanır, buradaki hata HTTP durum koduyla dönecek. Sonra cevap akar ve her sonuç son olayla bildirilir.
+Akış `application/create_completion.py` dosyasında, ucu `api/completions.py` dosyasında. İki adımı var. Önce istek katalogla ve Redis'le hazırlanır, buradaki hata HTTP durum koduyla döner (`409`, `422`, `503`). Sonra cevap akar ve her sonuç son olayla bildirilir.
 
 | Ne oldu | Sonuç |
 |---|---|
@@ -67,6 +67,14 @@ Akış `application/create_completion.py` dosyasında. Henüz hiçbir uç kullan
 | Süre doldu (en fazla 5 dakika) | Cevap `timeout` ile biter, yedeğe geçilmez. |
 
 Aynı modeli ikinci kez denemiyorum. Yedek model cevap verirse ana modelin hatası son olayda görünmez, yalnızca log'daki `completion.attempt_failed` satırında kalır. Ana model o denemede ücret aldıysa bu tutar raporlara girmez.
+
+Model 60 saniye hiçbir şey göndermezse cevap vermiyor sayılır. Süre `MODEL_SILENCE_TIMEOUT_SECONDS` ayarından değişir.
+
+`chat` bağlantıyı keserse sağlayıcıya giden çağrı da hemen kesilir. Bunu `fake-slow` ile denedim.
+
+### Kapanış
+
+Servis kapanırken yeni istek almaz ve akan cevapları en fazla 30 saniye bekler. Süre Dockerfile'daki `--timeout-graceful-shutdown` ile verilir. Docker süreci 40. saniyede öldürür (`stop_grace_period`). 30 saniyede bitmeyen cevap `done` ya da `error` gelmeden kapanır, `chat` bunu kopan bağlantı sayar. O sırada log'a uvicorn'un "timeout graceful shutdown exceeded" hatası düşer, beklenen bir durumdur. Akan cevap yoksa servis hemen kapanır.
 
 ### Aynı mesaja ikinci cevap yok
 

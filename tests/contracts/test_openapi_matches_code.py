@@ -46,6 +46,9 @@ def _model_app() -> FastAPI:
         ModelApiSettings.model_validate(
             {
                 "MODEL_DATABASE_URL": "postgresql+psycopg://yok@127.0.0.1/yok",
+                "MODEL_REDIS_URL": "redis://127.0.0.1:1",
+                "LITELLM_URL": "http://127.0.0.1:1",
+                "LITELLM_MASTER_KEY": "yok",
                 "KEYCLOAK_URL": "http://127.0.0.1:1",
                 "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
             }

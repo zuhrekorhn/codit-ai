@@ -1,21 +1,43 @@
 """/internal/completions uçları, yalnızca chat çağırır. Sözleşmesi contracts/openapi/model.yaml."""
 
+import dataclasses
 import logging
 import uuid
-from typing import Annotated, Literal
+from collections.abc import AsyncIterator
+from contextlib import aclosing
+from typing import Annotated, Literal, Self
 
 from codit_platform.auth import calling_service
 from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+from fastapi.sse import EventSourceResponse, ServerSentEvent
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
+from model_service.application.create_completion import (
+    Completion,
+    CompletionEvent,
+    CompletionExistsError,
+    CompletionRequest,
+    CreateCompletion,
+    UnknownModelError,
+)
 from model_service.application.estimate_completion import EstimateCompletion
+from model_service.domain.completion import (
+    ChatMessage,
+    CompletionDone,
+    CompletionFailed,
+    FailureCode,
+    FinishReason,
+    Role,
+    TextChunk,
+)
 from model_service.domain.selection import (
     ContextTooLongError,
     ModelNotAvailableError,
     RoutingUnavailableError,
     SelectionMode,
 )
+from model_service.ports.claims import ClaimsUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -26,8 +48,11 @@ class TextPart(BaseModel):
 
 
 class HistoryMessage(BaseModel):
-    role: Literal["user", "assistant"]
+    role: Role
     content: list[TextPart]
+
+    def text(self) -> str:
+        return "".join(part.text for part in self.content)
 
 
 class EstimateRequest(BaseModel):
@@ -65,16 +90,124 @@ class EstimateResult(BaseModel):
     selection: SelectionBody
 
 
-def completions_router(estimate_completion: EstimateCompletion) -> APIRouter:
-    router = APIRouter(
+class CompletionBody(BaseModel):
+    message_id: uuid.UUID
+    messages: Annotated[list[HistoryMessage], Field(min_length=1)]
+    selection: SelectionBody
+    max_output_tokens: Annotated[int, Field(ge=1)]
+    deadline_at: AwareDatetime
+
+    def to_request(self) -> CompletionRequest:
+        return CompletionRequest(
+            message_id=self.message_id,
+            messages=[ChatMessage(message.role, message.text()) for message in self.messages],
+            primary_model_id=self.selection.primary_model_id,
+            fallback_model_id=self.selection.fallback_model_id,
+            max_output_tokens=self.max_output_tokens,
+            deadline_at=self.deadline_at,
+        )
+
+
+class DeltaData(BaseModel):
+    text: str
+
+
+class _ResultData(BaseModel):
+    """done ve error olaylarının ortak alanları. Seçim bilgisi istekten aynen geri döner."""
+
+    model_id: uuid.UUID
+    fallback_from_model_id: uuid.UUID | None
+    cost: int
+    usage_estimated: bool
+    latency_ms: int
+    selection_mode: SelectionMode
+    requested_model_id: uuid.UUID | None
+    task_type: str | None
+    classifier_version: str
+
+
+def _result_fields(
+    result: CompletionDone | CompletionFailed, selection: SelectionBody
+) -> dict[str, object]:
+    return {
+        "model_id": result.model_id,
+        "fallback_from_model_id": result.fallback_from_model_id,
+        "cost": result.cost,
+        "usage_estimated": result.usage_estimated,
+        "latency_ms": result.latency_ms,
+        **selection.model_dump(
+            include={"selection_mode", "requested_model_id", "task_type", "classifier_version"}
+        ),
+    }
+
+
+class DoneData(_ResultData):
+    finish_reason: FinishReason
+    input_tokens: int
+    output_tokens: int
+    cached_input_tokens: int
+    cache_write_tokens: int
+    input_per_mtok: int
+    output_per_mtok: int
+    cache_read_per_mtok: int | None
+    cache_write_per_mtok: int | None
+
+    @classmethod
+    def of(cls, done: CompletionDone, selection: SelectionBody) -> Self:
+        return cls.model_validate(
+            _result_fields(done, selection)
+            | dataclasses.asdict(done.usage)
+            | dataclasses.asdict(done.price)
+            | {"finish_reason": done.finish_reason}
+        )
+
+
+class ErrorData(_ResultData):
+    code: FailureCode
+    input_tokens: int | None
+    output_tokens: int | None
+    input_per_mtok: int | None
+    output_per_mtok: int | None
+
+    @classmethod
+    def of(cls, failed: CompletionFailed, selection: SelectionBody) -> Self:
+        usage, price = failed.usage, failed.price
+        return cls.model_validate(
+            _result_fields(failed, selection)
+            | {
+                "code": failed.code,
+                "input_tokens": usage and usage.input_tokens,
+                "output_tokens": usage and usage.output_tokens,
+                "input_per_mtok": price and price.input_per_mtok,
+                "output_per_mtok": price and price.output_per_mtok,
+            }
+        )
+
+
+def _to_sse(event: CompletionEvent, selection: SelectionBody) -> ServerSentEvent:
+    match event:
+        case TextChunk():
+            return ServerSentEvent(event="delta", data=DeltaData(text=event.text))
+        case CompletionDone():
+            return ServerSentEvent(event="done", data=DoneData.of(event, selection))
+        case CompletionFailed():
+            return ServerSentEvent(event="error", data=ErrorData.of(event, selection))
+
+
+def _router() -> APIRouter:
+    return APIRouter(
         prefix="/internal/completions",
         tags=["completions"],
         dependencies=[Depends(calling_service("chat"))],
     )
 
+
+def estimate_router(estimate_completion: EstimateCompletion) -> APIRouter:
+    router = _router()
+
     @router.post("/estimate", operation_id="estimateCompletion")
     async def estimate(body: EstimateRequest) -> EstimateResult:
-        texts = ["".join(part.text for part in message.content) for message in body.messages]
+        texts = [message.text() for message in body.messages]
         try:
             result = await estimate_completion(body.selection_mode, body.requested_model_id, texts)
         except ModelNotAvailableError:
@@ -86,5 +219,44 @@ def completions_router(estimate_completion: EstimateCompletion) -> APIRouter:
             logger.error("routing.unavailable", extra={"selection_mode": body.selection_mode})
             raise ProblemError(503, "service_unavailable") from None
         return EstimateResult.model_validate(result)
+
+    return router
+
+
+async def _prepare(create_completion: CreateCompletion, body: CompletionBody) -> Completion:
+    """Cevabı hazırlar, hataları sözleşmedeki durum kodlarına çevirir."""
+    try:
+        return await create_completion(body.to_request())
+    except CompletionExistsError:
+        raise ProblemError(409, "completion_exists") from None
+    except UnknownModelError:
+        raise ProblemError(422, "validation_failed", detail="Unknown model.") from None
+    except RoutingUnavailableError:
+        logger.error("routing.unavailable", extra={"message_id": str(body.message_id)})
+        raise ProblemError(503, "service_unavailable") from None
+    except ClaimsUnavailableError as error:
+        logger.error("claims.unavailable", extra={"error": str(error)})
+        raise ProblemError(503, "service_unavailable") from None
+
+
+def completion_router(create_completion: CreateCompletion) -> APIRouter:
+    router = _router()
+
+    async def started(body: CompletionBody) -> AsyncIterator[AsyncIterator[ServerSentEvent]]:
+        """Bağımlılık olduğu için buradaki hata 200'den önce döner.
+
+        Bağlantı nasıl biterse bitsin akış burada kapanır, sağlayıcıya giden çağrı açık kalmaz.
+        """
+        completion = await _prepare(create_completion, body)
+        async with aclosing(completion.events()) as events:
+            yield (_to_sse(event, body.selection) async for event in events)
+
+    # 15 saniyede bir giden ": ping" satırını EventSourceResponse kendisi ekler.
+    @router.post("", operation_id="createCompletion", response_class=EventSourceResponse)
+    async def create(
+        events: Annotated[AsyncIterator[ServerSentEvent], Depends(started)],
+    ) -> AsyncIterator[ServerSentEvent]:
+        async for event in events:
+            yield event
 
     return router
