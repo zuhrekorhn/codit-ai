@@ -2,7 +2,7 @@
 
 Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden geliyor.
 
-Şu an kullanıcı giriş yapıyor, mesaj yazıyor ve cevabı akarken görüyor. Sohbet listesi, markdown ve durdurma düğmesi dilim B'de gelecek.
+Şu an kullanıcı giriş yapıyor, mesaj yazıyor, cevabı akarken görüyor ve eski sohbetlerine kenar çubuğundan dönüyor. Markdown ve durdurma düğmesi dilim B'de gelecek.
 
 ## Çalıştırmak
 
@@ -39,6 +39,14 @@ Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa i
 5. İlk parçayla birlikte adres `/sohbet/<kimlik>` olur. Sayfa yenilenirse eski mesajlar okunur ve hazırlanan cevap aynı şekilde beklenir.
 6. Soru sunucuya hiç ulaşmazsa en fazla iki kez daha gönderilir. Her denemede aynı `Idempotency-Key` gittiği için ikinci bir cevap üretilmez.
 
+## Sohbetler arasında gezinme
+
+1. Sayfa açılırken sunucu listenin ilk 30 sohbetini okur. Adres bir sohbete aitse onun mesajlarını da okur.
+2. Kullanıcı listede aşağı inince tarayıcı devamını ister.
+3. Sohbet değişince sayfa baştan açılmaz, yalnızca adres değişir. Liste bu yüzden yerinde kalır. Hangi sohbetin açık olduğunu her zaman adres söyler, geri ve ileri tuşları da böyle çalışır.
+4. Açılan sohbetin mesajları her seferinde yeniden okunur. Saklasaydım geri tuşu, sonradan gelen mesajları göstermezdi.
+5. Cevap akarken başka sohbete geçen kullanıcı cevabını kaybetmez. Geri dönünce cevap beklenir ve tamamı görünür.
+
 ## Ekranın tasarımı
 
 Tasarıma başlamadan önce ChatGPT, Claude, Gemini ve Abacus ChatLLM'in arayüzlerini, kullanıcı yorumlarıyla birlikte karşılaştırdım. Aldığım kararlar şunlar:
@@ -71,13 +79,17 @@ npm run build         # canlıya çıkacak hali derler
 | `app/page.tsx`                         | Ana sayfa. Giriş yapan kullanıcıya sohbeti, diğerlerine `app/home.tsx`'i gösterir     |
 | `app/sohbet/[id]/page.tsx` | Kayıtlı bir sohbet. Sayfa yenilenince konuşma buradan devam eder |
 | `app/not-found.tsx` | Olmayan adreslerde çıkan sayfa |
-| `components/chat.tsx`                  | Sohbet ekranı. Aşağıdaki parçaları bir araya getirir                                  |
+| `components/chat-app.tsx` | Giriş yapan kullanıcının ekranı. Adrese bakıp doğru sohbeti gösterir |
+| `components/sidebar.tsx` | Kenar çubuğu: sohbet listesi, yeni sohbet ve çıkış. Telefonda menü olarak açılır |
+| `components/saved-conversation.tsx` | Listeden seçilen sohbetin mesajlarını okur, sonra sohbet ekranını açar |
+| `components/chat.tsx`                  | Tek bir sohbetin ekranı: mesajlar ve yazı kutusu |
 | `components/composer.tsx`              | Yazı kutusu                                                                           |
 | `components/turn.tsx`                  | Bir soru ve cevabı                                                                    |
-| `components/rail.tsx`                  | Kenar çubuğu. Telefonda üstte bir satır olur                                          |
 | `lib/use-chat.ts`                      | Ekrandaki sohbetin durumu                                                             |
 | `lib/turns.ts` | Kayıtlı mesajları soru-cevap çiftlerine çevirir |
-| `lib/conversation.ts` | Kayıtlı sohbetin mesajlarını sunucuda okur |
+| `lib/use-conversations.ts` | Kenar çubuğundaki listenin durumu |
+| `lib/conversation.ts` | Sohbet listesini ve kayıtlı sohbetin mesajlarını okur |
+| `lib/browser-client.ts` | Tarayıcıdan servislere giden istekler |
 | `lib/use-follow-bottom.ts`             | Cevap akarken kaydırma                                                                |
 | `app/auth/login`, `callback`, `logout` | Giriş, Keycloak'tan dönüş ve çıkış adresleri                                          |
 | `app/auth/auth.test.ts`                | Giriş ve çıkış kurallarının testleri                                                  |

@@ -1,0 +1,340 @@
+// Kenar çubuğunun ve sohbetler arasında gezinmenin testleri. Yalnızca ağı ve adres çubuğunu taklit eder.
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { stubPage } from "@/test/page";
+import { META, sse } from "@/test/sse";
+
+import { ChatApp } from "./chat-app";
+
+vi.mock("next/navigation", () => import("@/test/navigation"));
+
+type Call = { path: string; method: string; query: URLSearchParams };
+let calls: Call[];
+// Adrese göre verilecek cevap. Her test kendi cevaplarını yazar.
+let replies: Record<string, (call: Call) => Response | Promise<Response>>;
+// Listenin sonu ekrana girmiş gibi yapar.
+let reachEnd: () => void;
+
+// Ekran okuyucu için yazılan ikinci kopya sayılmaz.
+const VISIBLE = { ignore: "[role=status]" };
+const LIST = "GET /api/v1/workspaces/w1/conversations";
+const messagesOf = (id: string) => `${LIST}/${id}/messages`;
+
+const conversation = (id: string, title: string) => ({
+  id,
+  title,
+  selection_mode: "auto" as const,
+  selected_model_id: null,
+  created_at: "2026-12-13T10:00:00Z",
+  updated_at: "2026-12-13T10:00:00Z",
+});
+const first = {
+  items: [conversation("c1", "Gezi planı"), conversation("c2", "Kod sorusu")],
+  nextCursor: null as string | null,
+};
+
+const turn = (question: string, answer: string) => {
+  const common = { conversation_id: "c", seq: 1, variant: 1, status: "completed" };
+  const content = (text: string) => [{ type: "text", text }];
+  return Response.json({
+    items: [
+      { ...common, id: `s-${question}`, role: "user", content: content(question) },
+      { ...common, id: `m-${question}`, role: "assistant", content: content(answer) },
+    ],
+    next_cursor: null,
+  });
+};
+
+beforeEach(() => {
+  calls = [];
+  replies = {
+    [messagesOf("c1")]: () => turn("Roma'da ne yapayım?", "Kolezyum'a git."),
+    [messagesOf("c2")]: () => turn("Bu hata ne?", "Virgül eksik."),
+  };
+  window.history.replaceState(null, "", "/");
+  vi.stubGlobal("fetch", async (request: Request) => {
+    const { pathname: path, searchParams: query } = new URL(request.url);
+    const call = { path, method: request.method, query };
+    calls.push(call);
+    const reply = replies[`${call.method} ${path}`];
+    return reply ? reply(call) : Response.json({ code: "not_found" }, { status: 404 });
+  });
+  reachEnd = stubPage().reachEnd;
+});
+afterEach(cleanup);
+
+const open = (props: Partial<Parameters<typeof ChatApp>[0]> = {}) =>
+  render(<ChatApp name="Ayşe" workspaceId="w1" conversations={first} {...props} />);
+
+// Bilgisayardaki kenar çubuğu. Telefondaki menü kapalıyken sayfada yoktur.
+const sidebar = () => within(screen.getByRole("complementary"));
+const titles = () =>
+  within(sidebar().getByRole("navigation", { name: "Sohbetler" }))
+    .queryAllByRole("link")
+    .map((link) => link.textContent);
+const go = (name: string) => fireEvent.click(sidebar().getByRole("link", { name }));
+const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Mesajın" });
+
+// Soruyu gönderir ve sunucunun parça yollayabileceği akışı açar.
+async function ask(text: string, path = LIST.replace("GET", "POST")) {
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const body = new ReadableStream<Uint8Array>({ start: (c) => void (controller = c) });
+  let answer!: () => void;
+  const ready = new Promise<void>((resolve) => (answer = resolve));
+  replies[path] = async () => {
+    await ready;
+    return new Response(body, { headers: { "content-type": "text/event-stream" } });
+  };
+  fireEvent.change(box(), { target: { value: text } });
+  fireEvent.keyDown(box(), { key: "Enter" });
+  return (chunk: string) =>
+    act(async () => {
+      answer();
+      controller.enqueue(new TextEncoder().encode(chunk));
+    });
+}
+
+test("sohbetler listelenir, açık olan işaretlenir", async () => {
+  open();
+  expect(titles()).toEqual(["Gezi planı", "Kod sorusu"]);
+
+  go("Kod sorusu");
+
+  expect(await screen.findByText("Virgül eksik.", VISIBLE)).toBeDefined();
+  expect(location.pathname).toBe("/sohbet/c2");
+  const current = sidebar().getByRole("link", { current: "page" });
+  expect(current.textContent).toBe("Kod sorusu");
+});
+
+test("Ctrl ile tıklanan sohbet bu sekmede açılmaz, tarayıcıya bırakılır", () => {
+  open();
+  const link = sidebar().getByRole("link", { name: "Kod sorusu" });
+
+  expect(link.getAttribute("href")).toBe("/sohbet/c2");
+  let isLeftToBrowser = false;
+  const onClick = (event: Event) => {
+    isLeftToBrowser = !event.defaultPrevented;
+    event.preventDefault(); // jsdom yeni sekme açamaz.
+  };
+  window.addEventListener("click", onClick, { once: true });
+  fireEvent.click(link, { ctrlKey: true });
+
+  expect(isLeftToBrowser).toBe(true);
+  expect(location.pathname).toBe("/");
+  expect(calls).toEqual([]);
+});
+
+test("başka sohbete geçince önceki sohbetin mesajları kalmaz", async () => {
+  open();
+  go("Gezi planı");
+  await screen.findByText("Kolezyum'a git.", VISIBLE);
+
+  go("Kod sorusu");
+
+  await screen.findByText("Virgül eksik.", VISIBLE);
+  expect(screen.queryByText("Kolezyum'a git.", VISIBLE)).toBeNull();
+});
+
+test("geri tuşu önceki sohbeti açar ve mesajları yeniden okur", async () => {
+  open();
+  go("Gezi planı");
+  await screen.findByText("Kolezyum'a git.", VISIBLE);
+  go("Kod sorusu");
+  await screen.findByText("Virgül eksik.", VISIBLE);
+  replies[messagesOf("c1")] = () => turn("Roma'da ne yapayım?", "Bu arada gelen yeni cevap.");
+
+  act(() => window.history.back());
+
+  expect(await screen.findByText("Bu arada gelen yeni cevap.", VISIBLE)).toBeDefined();
+  expect(location.pathname).toBe("/sohbet/c1");
+});
+
+test("yeni sohbet boş ekranı açar", async () => {
+  open();
+  go("Gezi planı");
+  await screen.findByText("Kolezyum'a git.", VISIBLE);
+
+  go("Yeni sohbet");
+
+  expect(await screen.findByText("Merhaba Ayşe, nereden başlayalım?")).toBeDefined();
+  expect(location.pathname).toBe("/");
+});
+
+test("ilk mesajla sohbet adresini alır, listenin başına gelir ve cevap kesilmez", async () => {
+  open();
+  const send = await ask("Naber?");
+  expect(location.pathname).toBe("/");
+  const items = [conversation("yeni", "Naber?"), ...first.items];
+  replies[LIST] = () => Response.json({ items, next_cursor: null });
+
+  await send(sse("meta", { ...META, conversation_id: "yeni" }) + sse("delta", { text: "İyi" }));
+
+  await vi.waitFor(() => expect(location.pathname).toBe("/sohbet/yeni"));
+  await vi.waitFor(() => expect(titles()).toEqual(["Naber?", "Gezi planı", "Kod sorusu"]));
+  await send(sse("delta", { text: "yim." }));
+  expect(await screen.findByText("İyiyim.", VISIBLE)).toBeDefined();
+  // Ekrandaki sohbet sunucudan yeniden okunmadı.
+  expect(calls.some(({ path }) => path.endsWith("/yeni/messages"))).toBe(false);
+});
+
+test("cevap beklenirken başka sohbete geçen kullanıcı orada kalır", async () => {
+  open();
+  const send = await ask("Naber?");
+  go("Kod sorusu");
+  await screen.findByText("Virgül eksik.", VISIBLE);
+  const items = [conversation("yeni", "Naber?"), ...first.items];
+  replies[LIST] = () => Response.json({ items, next_cursor: null });
+
+  await send(sse("meta", { ...META, conversation_id: "yeni" }));
+
+  await vi.waitFor(() => expect(titles()[0]).toBe("Naber?"));
+  expect(location.pathname).toBe("/sohbet/c2");
+  expect(screen.getByText("Virgül eksik.", VISIBLE)).toBeDefined();
+});
+
+test("ilk sorunun cevabı beklenirken yeni sohbet açılabilir", async () => {
+  open();
+  const send = await ask("Naber?");
+  expect(screen.getByText("Naber?")).toBeDefined();
+
+  go("Yeni sohbet");
+  await send(sse("meta", META));
+
+  // Önceki soru kaydedildi, ama kullanıcı boş ekranda kalıyor.
+  await vi.waitFor(() => expect(calls).toHaveLength(2));
+  expect(screen.getByText("Merhaba Ayşe, nereden başlayalım?")).toBeDefined();
+  expect(location.pathname).toBe("/");
+});
+
+test("sayfayla gelen sohbetten yeni sohbete ve geri geçilebilir", async () => {
+  window.history.replaceState(null, "", "/sohbet/c1");
+  const answer = { status: "finished" as const, text: "Sunucudan gelen." };
+  const turns = [{ key: "s1", question: "Bir", answer }];
+  open({ saved: { id: "c1", turns, open: null, hasOlder: false } });
+  expect(screen.getByText("Sunucudan gelen.", VISIBLE)).toBeDefined();
+  expect(calls).toEqual([]);
+
+  go("Yeni sohbet");
+  expect(await screen.findByText("Merhaba Ayşe, nereden başlayalım?")).toBeDefined();
+
+  go("Gezi planı");
+  expect(await screen.findByText("Kolezyum'a git.", VISIBLE)).toBeDefined();
+  expect(screen.queryByText("Sunucudan gelen.", VISIBLE)).toBeNull();
+});
+
+test("eski sohbette soru sorunca önceki mesajlar yerinde kalır", async () => {
+  open();
+  go("Gezi planı");
+  await screen.findByText("Kolezyum'a git.", VISIBLE);
+
+  const send = await ask("Peki sonra?", messagesOf("c1").replace("GET", "POST"));
+  await send(sse("meta", META) + sse("delta", { text: "Vatikan." }));
+
+  expect(await screen.findByText("Vatikan.", VISIBLE)).toBeDefined();
+  expect(screen.getByText("Kolezyum'a git.", VISIBLE)).toBeDefined();
+});
+
+test("boş ekrandayken yeni sohbete basmak yazılanı silmez", () => {
+  open();
+  fireEvent.change(box(), { target: { value: "Yarım kalan soru" } });
+
+  go("Yeni sohbet");
+
+  expect(box().value).toBe("Yarım kalan soru");
+});
+
+test("listenin sonuna gelince devamı yüklenir, tekrar eden sohbet bir kez görünür", async () => {
+  open({ conversations: { ...first, nextCursor: "devam" } });
+  replies[LIST] = () =>
+    Response.json({ items: [first.items[1], conversation("c3", "Eski")], next_cursor: null });
+
+  await act(async () => reachEnd());
+
+  await vi.waitFor(() => expect(titles()).toEqual(["Gezi planı", "Kod sorusu", "Eski"]));
+  expect(calls[0]?.query.get("cursor")).toBe("devam");
+});
+
+test("yeni mesajla yenilenen liste, devamını kaldığı yerden yükler", async () => {
+  open({ conversations: { ...first, nextCursor: "devam" } });
+  const send = await ask("Naber?");
+  replies[LIST] = () => Response.json({ items: first.items, next_cursor: "baştan" });
+  await send(sse("meta", META));
+  await vi.waitFor(() => expect(calls).toHaveLength(2));
+
+  await act(async () => reachEnd());
+
+  expect(calls[2]?.query.get("cursor")).toBe("devam");
+});
+
+test("okunamamış liste, ilk mesajdan sonra kendiliğinden gelir", async () => {
+  open({ conversations: null });
+  const send = await ask("Naber?");
+  replies[LIST] = () => Response.json({ items: first.items, next_cursor: null });
+
+  await send(sse("meta", META));
+
+  await vi.waitFor(() => expect(titles()).toEqual(["Gezi planı", "Kod sorusu"]));
+  expect(sidebar().queryByRole("alert")).toBeNull();
+});
+
+test("liste okunamazsa söylenir ve yeniden denenebilir", async () => {
+  open({ conversations: null });
+  expect(sidebar().getByRole("alert").textContent).toBe("Sohbetlerin yüklenemedi.");
+  replies[LIST] = () => Response.json({ items: first.items, next_cursor: null });
+
+  fireEvent.click(sidebar().getByRole("button", { name: "Tekrar dene" }));
+
+  await vi.waitFor(() => expect(titles()).toEqual(["Gezi planı", "Kod sorusu"]));
+  expect(sidebar().queryByRole("alert")).toBeNull();
+});
+
+test("hiç sohbeti olmayana bu söylenir", () => {
+  open({ conversations: { items: [], nextCursor: null } });
+
+  expect(sidebar().getByText("Henüz sohbetin yok.")).toBeDefined();
+});
+
+test("açılamayan sohbet yeniden denenebilir", async () => {
+  open();
+  replies[messagesOf("c1")] = () => Response.json({ code: "internal_error" }, { status: 500 });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  go("Gezi planı");
+  await screen.findByText("Bu sohbet şu an açılamadı.");
+  replies[messagesOf("c1")] = () => turn("Roma'da ne yapayım?", "Kolezyum'a git.");
+
+  fireEvent.click(screen.getByRole("button", { name: "Tekrar dene" }));
+
+  expect(await screen.findByText("Kolezyum'a git.", VISIBLE)).toBeDefined();
+});
+
+test.each([
+  [404, "not_found", "Bu sohbet bulunamadı. Silinmiş olabilir."],
+  [401, "unauthenticated", "Oturumun sona ermiş. Yeniden giriş yapman gerekiyor."],
+])("%d: sohbetin neden açılamadığı söylenir", async (status, code, text) => {
+  open();
+  replies[messagesOf("c1")] = () => Response.json({ code }, { status });
+
+  go("Gezi planı");
+
+  expect((await screen.findByRole("alert")).textContent).toContain(text);
+});
+
+test("telefonda menüden sohbet seçilince menü kapanır", async () => {
+  open();
+  fireEvent.click(screen.getByRole("button", { name: "Sohbetleri aç" }));
+  const menu = within(await screen.findByRole("dialog", { name: "Sohbetler" }));
+
+  fireEvent.click(menu.getByRole("link", { name: "Kod sorusu" }));
+
+  expect(await screen.findByText("Virgül eksik.", VISIBLE)).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("çıkış POST ile yapılır", () => {
+  open();
+  const form = sidebar().getByRole<HTMLButtonElement>("button", { name: "Çıkış yap" }).form;
+
+  expect(form?.getAttribute("action")).toBe("/auth/logout");
+  expect(form?.method).toBe("post");
+});

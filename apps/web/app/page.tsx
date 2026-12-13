@@ -1,19 +1,25 @@
 import { cookies } from "next/headers";
 
-import { Chat } from "@/components/chat";
+import { ChatApp } from "@/components/chat-app";
+import { loadConversations } from "@/lib/conversation";
+import { gatewayClient } from "@/lib/gateway";
 import { loadVisitor } from "@/lib/profile";
 import { getSession } from "@/lib/session";
 
 import { Home } from "./home";
 
 export default async function Page({ searchParams }: PageProps<"/">) {
-  const session = await getSession(await cookies());
+  const { accessToken } = await getSession(await cookies());
   const { giris } = await searchParams;
 
-  const visitor = await loadVisitor(session.accessToken);
+  const visitor = await loadVisitor(accessToken);
 
   if (visitor.status !== "ready") {
     return <Home visitor={visitor} loginFailed={giris === "hata"} />;
   }
-  return <Chat name={visitor.name} workspaceId={visitor.workspaceId} />;
+  const { name, workspaceId } = visitor;
+  // Token'ı olmayan ziyaretçi yukarıda "anonymous" olarak ayrıldı.
+  const client = gatewayClient(accessToken!);
+  const conversations = await loadConversations(client, workspaceId);
+  return <ChatApp name={name} workspaceId={workspaceId} conversations={conversations} />;
 }

@@ -21,6 +21,7 @@ export function createApiClient(options: ClientOptions) {
 
 // Arayüzün adıyla kullandığı chat türleri.
 type ChatSchemas = ChatComponents["schemas"];
+export type Conversation = ChatSchemas["Conversation"];
 export type Message = ChatSchemas["Message"];
 export type FinishReason = ChatSchemas["StreamDone"]["finish_reason"];
 export type StreamMeta = ChatSchemas["StreamMeta"];

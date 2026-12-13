@@ -1,6 +1,6 @@
 // Yazı kutusu. Enter gönderir, Shift+Enter alt satıra geçer.
 import { ArrowUp } from "lucide-react";
-import type { KeyboardEvent, RefObject } from "react";
+import { type KeyboardEvent, type RefObject, useEffect } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
@@ -14,6 +14,11 @@ type Props = {
 
 export function Composer({ inputRef, value, onChange, onSend, isBusy }: Props) {
   const canSend = !isBusy && value.trim() !== "";
+
+  // Telefonda kutu kendiliğinden seçilseydi her sohbet açılışında klavye ekranı kaplardı.
+  useEffect(() => {
+    if (!isTouchScreen()) inputRef.current?.focus();
+  }, [inputRef]);
 
   function send() {
     if (!canSend) return;
@@ -42,7 +47,6 @@ export function Composer({ inputRef, value, onChange, onSend, isBusy }: Props) {
     >
       <textarea
         ref={inputRef}
-        autoFocus
         rows={1}
         aria-label="Mesajın"
         placeholder="Bir şey sor"

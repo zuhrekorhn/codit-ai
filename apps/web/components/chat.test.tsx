@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { stubPage } from "@/test/page";
 import { META, sse } from "@/test/sse";
 
 import { Chat } from "./chat";
@@ -13,6 +14,9 @@ type Server = {
   reply: (response: Response) => void;
 };
 let requests: Server[];
+let started: (conversationId: string) => void;
+
+const props = () => ({ name: "Ayşe", workspaceId: "w1", onAsked: () => {}, onStarted: started });
 
 beforeEach(() => {
   requests = [];
@@ -27,17 +31,9 @@ beforeEach(() => {
       }),
     );
   });
-  // jsdom sayfayı çizmediği için bunlar onda yok.
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-  Element.prototype.scrollTo = () => {};
-  render(<Chat name="Ayşe" workspaceId="w1" />);
+  stubPage();
+  started = vi.fn();
+  render(<Chat {...props()} />);
 });
 afterEach(cleanup);
 
@@ -208,21 +204,13 @@ test("örnek soru kutuya yazılır, gönderilmez", () => {
   expect(requests).toEqual([]);
 });
 
-test("çıkış POST ile yapılır", () => {
-  const form = screen.getByRole<HTMLButtonElement>("button", { name: "Çıkış yap" }).form;
-
-  expect(form?.getAttribute("action")).toBe("/auth/logout");
-  expect(form?.method).toBe("post");
-});
-
-test("ilk mesajdan sonra adres sohbetin adresi olur", async () => {
-  window.history.replaceState(null, "", "/");
+test("soru kaydedilince sohbetin kimliği bildirilir", async () => {
   const { send } = await askAndStream("Naber?");
-  expect(location.pathname).toBe("/");
+  expect(started).not.toHaveBeenCalled();
 
   await send(sse("meta", META));
 
-  await vi.waitFor(() => expect(location.pathname).toBe("/sohbet/c1"));
+  await vi.waitFor(() => expect(started).toHaveBeenCalledWith("c1"));
 });
 
 test("yenilenen sayfada eski mesajlar durur, hazırlanan cevap beklenir", async () => {
@@ -232,7 +220,7 @@ test("yenilenen sayfada eski mesajlar durur, hazırlanan cevap beklenir", async 
     { key: "s2", question: "İki", answer: { status: "thinking" as const, text: "" } },
   ];
   const saved = { id: "c1", hasOlder: false, turns, open: { key: "s2", messageId: "m2" } };
-  render(<Chat name="Ayşe" workspaceId="w1" saved={saved} />);
+  render(<Chat {...props()} saved={saved} />);
 
   expect(screen.getByText("Cevap bir")).toBeDefined();
   write("Üç");

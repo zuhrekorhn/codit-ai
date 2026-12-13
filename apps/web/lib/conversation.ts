@@ -1,40 +1,72 @@
-// Kayıtlı bir sohbetin mesajlarını sunucuda okur.
-import type { Message } from "@codit/api-client";
+// Sohbet listesini ve kayıtlı bir sohbetin mesajlarını okur. Sayfa açılırken sunucuda, sohbetler
+// arasında gezerken tarayıcıda çalışır. İsteği yollayan istemciyi çağıran verir.
+import type { Conversation, createApiClient } from "@codit/api-client";
 
-import { gatewayClient } from "./gateway";
 import { logError } from "./log";
+import { toTurns } from "./turns";
+import type { SavedChat } from "./use-chat";
 
-// chat'in bir sayfada verdiği en fazla sıra. Daha eskisi dilim B'de yüklenecek.
-const LIMIT = 100;
+type Client = ReturnType<typeof createApiClient>;
 
-export type Conversation =
-  | { status: "ready"; messages: Message[]; hasOlder: boolean }
+// chat'in bir sayfada verdiği en fazla sıra.
+const TURN_LIMIT = 100;
+// Uzun bir ekranı doldurmaya yeter, devamı kaydırdıkça gelir.
+const LIST_LIMIT = 30;
+const TIMEOUT_MS = 20_000;
+
+export type LoadedConversation =
+  | { status: "ready"; saved: SavedChat }
   | { status: "missing" }
+  | { status: "signed-out" }
   | { status: "unavailable" };
 
 export async function loadConversation(
-  accessToken: string,
+  client: Client,
   workspaceId: string,
   id: string,
-): Promise<Conversation> {
+): Promise<LoadedConversation> {
   try {
-    const { data, response } = await gatewayClient(accessToken).GET(
+    const { data, response } = await client.GET(
       "/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages",
       {
         params: {
           path: { workspace_id: workspaceId, conversation_id: id },
-          query: { limit: LIMIT },
+          query: { limit: TURN_LIMIT },
         },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       },
     );
     if (data) {
-      return { status: "ready", messages: data.items, hasOlder: data.next_cursor !== null };
+      const hasOlder = data.next_cursor !== null;
+      return { status: "ready", saved: { id, hasOlder, ...toTurns(data.items) } };
     }
     // 422: adresteki kimlik bir UUID değil.
     if ([404, 422].includes(response.status)) return { status: "missing" };
+    if (response.status === 401) return { status: "signed-out" };
     throw new Error(`messages: ${response.status}`);
   } catch (error) {
     logError("conversation_load_failed", error);
     return { status: "unavailable" };
+  }
+}
+
+// Listenin bir bölümü. En son konuşulan üsttedir, nextCursor boşsa liste bitmiştir.
+export type ConversationPage = { items: Conversation[]; nextCursor: string | null };
+
+export async function loadConversations(
+  client: Client,
+  workspaceId: string,
+  cursor?: string,
+): Promise<ConversationPage | null> {
+  try {
+    const { data, response } = await client.GET("/v1/workspaces/{workspace_id}/conversations", {
+      params: { path: { workspace_id: workspaceId }, query: { limit: LIST_LIMIT, cursor } },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (data) return { items: data.items, nextCursor: data.next_cursor };
+    throw new Error(`conversations: ${response.status}`);
+  } catch (error) {
+    logError("conversation_list_failed", error);
+    return null;
   }
 }

@@ -3,11 +3,11 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import { Home } from "@/app/home";
-import { Chat } from "@/components/chat";
-import { loadConversation } from "@/lib/conversation";
+import { ChatApp } from "@/components/chat-app";
+import { loadConversation, loadConversations } from "@/lib/conversation";
+import { gatewayClient } from "@/lib/gateway";
 import { loadVisitor } from "@/lib/profile";
 import { getSession } from "@/lib/session";
-import { toTurns } from "@/lib/turns";
 
 export default async function Page({ params }: PageProps<"/sohbet/[id]">) {
   const { id } = await params;
@@ -16,9 +16,13 @@ export default async function Page({ params }: PageProps<"/sohbet/[id]">) {
   if (visitor.status !== "ready" || !accessToken) redirect("/");
 
   const { name, workspaceId } = visitor;
-  const conversation = await loadConversation(accessToken, workspaceId, id);
+  const client = gatewayClient(accessToken);
+  const [conversation, conversations] = await Promise.all([
+    loadConversation(client, workspaceId, id),
+    loadConversations(client, workspaceId),
+  ]);
   if (conversation.status === "missing") notFound();
-  if (conversation.status === "unavailable") {
+  if (conversation.status !== "ready") {
     return (
       <Home
         visitor={{ status: "unavailable" }}
@@ -27,6 +31,12 @@ export default async function Page({ params }: PageProps<"/sohbet/[id]">) {
       />
     );
   }
-  const saved = { id, hasOlder: conversation.hasOlder, ...toTurns(conversation.messages) };
-  return <Chat name={name} workspaceId={workspaceId} saved={saved} />;
+  return (
+    <ChatApp
+      name={name}
+      workspaceId={workspaceId}
+      conversations={conversations}
+      saved={conversation.saved}
+    />
+  );
 }

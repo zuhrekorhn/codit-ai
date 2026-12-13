@@ -1,0 +1,190 @@
+// Sohbet listesi, yeni sohbet ve hesap. Bilgisayarda solda durur, telefonda üstteki düğmeyle açılır.
+import { LogOut, Menu, SquarePen, X } from "lucide-react";
+import {
+  type ComponentProps,
+  type MouseEvent,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
+
+import { Button } from "@codit/ui/components/button";
+import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@codit/ui/components/sheet";
+
+import type { ConversationList } from "@/lib/use-conversations";
+
+type Props = {
+  name: string;
+  list: ConversationList;
+  // Açık olan sohbet. null: yeni sohbet.
+  activeId: string | null;
+  onOpen: (id: string | null) => void;
+};
+
+export function pathOf(id: string | null) {
+  return id ? `/sohbet/${id}` : "/";
+}
+
+export function Sidebar(props: Props) {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  function openFromMenu(id: string | null) {
+    setIsMenuOpen(false);
+    props.onOpen(id);
+  }
+
+  return (
+    <>
+      <header className="flex shrink-0 items-center gap-2 bg-sidebar px-3 py-2 text-sidebar-foreground md:hidden">
+        <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Sohbetleri aç">
+              <Menu />
+            </Button>
+          </SheetTrigger>
+          <SheetContent title="Sohbetler" className="bg-sidebar text-sidebar-foreground">
+            <SheetClose asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="absolute top-3 right-3"
+                aria-label="Kapat"
+              >
+                <X />
+              </Button>
+            </SheetClose>
+            <Panel {...props} onOpen={openFromMenu} />
+          </SheetContent>
+        </Sheet>
+        <span className="font-semibold">Codit AI</span>
+        <Button asChild variant="ghost" size="icon" className="ml-auto">
+          <ChatLink id={null} onOpen={props.onOpen} aria-label="Yeni sohbet">
+            <SquarePen />
+          </ChatLink>
+        </Button>
+      </header>
+      <aside className="hidden w-64 shrink-0 border-r bg-sidebar text-sidebar-foreground md:block">
+        <Panel {...props} />
+      </aside>
+    </>
+  );
+}
+
+function Panel({ name, list, activeId, onOpen }: Props) {
+  return (
+    <div className="flex h-full flex-col gap-3 py-4">
+      <div className="flex items-center gap-2 px-4">
+        <span
+          aria-hidden
+          className="flex size-9 items-center justify-center rounded-lg bg-primary font-semibold text-primary-foreground"
+        >
+          C
+        </span>
+        <span className="font-semibold">Codit AI</span>
+      </div>
+      <div className="px-2">
+        <Button asChild variant="ghost" className="w-full justify-start px-2 has-[>svg]:px-2">
+          <ChatLink id={null} onOpen={onOpen}>
+            <SquarePen />
+            Yeni sohbet
+          </ChatLink>
+        </Button>
+      </div>
+      <nav
+        aria-label="Sohbetler"
+        className="min-h-0 flex-1 [scrollbar-width:thin] overflow-y-auto px-2"
+      >
+        <ul className="flex flex-col gap-0.5">
+          {list.items.map(({ id, title }) => (
+            <li key={id}>
+              <ChatLink
+                id={id}
+                onOpen={onOpen}
+                title={title}
+                aria-current={id === activeId ? "page" : undefined}
+                className="block truncate rounded-md px-2 py-2 text-sm outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:bg-accent aria-[current]:text-accent-foreground"
+              >
+                {title}
+              </ChatLink>
+            </li>
+          ))}
+        </ul>
+        <ListEnd list={list} />
+      </nav>
+      <div className="flex items-center gap-2 px-4">
+        <span
+          aria-hidden
+          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-medium text-accent-foreground"
+        >
+          {name.trim().charAt(0).toLocaleUpperCase("tr")}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-sm" title={name}>
+          <span className="sr-only">Hesap: </span>
+          {name}
+        </span>
+        <form action="/auth/logout" method="post">
+          <Button
+            type="submit"
+            variant="ghost"
+            size="icon"
+            aria-label="Çıkış yap"
+            title="Çıkış yap"
+          >
+            <LogOut />
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+type ChatLinkProps = { id: string | null; onOpen: Props["onOpen"] };
+
+// Gerçek bir bağlantı, yeni sekmede de açılabilir. Aynı sekmede sayfa baştan yüklenmez.
+function ChatLink({ id, onOpen, ...props }: ChatLinkProps & Omit<ComponentProps<"a">, "id">) {
+  function onClick(event: MouseEvent) {
+    // Ctrl, Shift ya da Cmd ile tıklayan yeni sekme ya da pencere istiyor.
+    if (event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    onOpen(id);
+  }
+
+  return <a href={pathOf(id)} onClick={onClick} {...props} />;
+}
+
+function ListEnd({ list }: { list: ConversationList }) {
+  if (list.status === "failed") {
+    return (
+      <div className="flex flex-col items-start gap-2 p-2 text-sm">
+        <p role="alert">Sohbetlerin yüklenemedi.</p>
+        <Button variant="outline" size="sm" onClick={() => void list.loadMore()}>
+          Tekrar dene
+        </Button>
+      </div>
+    );
+  }
+  if (list.status === "loading") {
+    return <p className="animate-pulse p-2 text-sm text-muted-foreground">Yükleniyor</p>;
+  }
+  if (list.isEmpty) {
+    return <p className="p-2 text-sm text-muted-foreground">Henüz sohbetin yok.</p>;
+  }
+  return list.hasMore && <EndMarker onSeen={() => void list.loadMore()} />;
+}
+
+// Listenin sonundaki görünmez çizgi. Ekrana girince devamı yüklenir.
+function EndMarker({ onSeen }: { onSeen: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useEffectEvent(onSeen);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) seen();
+    });
+    if (ref.current) observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return <div ref={ref} aria-hidden className="h-4" />;
+}
