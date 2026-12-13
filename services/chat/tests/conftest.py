@@ -13,6 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.env_master_key import EnvMasterKey
 from chat_service.adapters.tables import metadata
+from chat_service.config import ChatApiSettings
+
+MASTER_KEYS = "mk1=" + base64.b64encode(b"a" * 32).decode()
 
 
 @pytest.fixture
@@ -33,7 +36,16 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
 
 @pytest.fixture
 async def cipher(engine: AsyncEngine) -> DataKeyCipher:
-    setting = SecretStr("mk1=" + base64.b64encode(b"a" * 32).decode())
-    cipher = DataKeyCipher(engine, EnvMasterKey(setting))
+    cipher = DataKeyCipher(engine, EnvMasterKey(SecretStr(MASTER_KEYS)))
     await cipher.load()
     return cipher
+
+
+@pytest.fixture
+def settings(empty_database_url: str, monkeypatch: pytest.MonkeyPatch) -> ChatApiSettings:
+    """Bu testin veritabanına bağlanan ayarlar. .env okunmaz, diğer adresler sahtedir."""
+    monkeypatch.setenv("CHAT_DATABASE_URL", empty_database_url)
+    monkeypatch.setenv("CHAT_MASTER_KEYS", MASTER_KEYS)
+    monkeypatch.setenv("KEYCLOAK_URL", "http://127.0.0.1:1")
+    monkeypatch.setenv("KEYCLOAK_ISSUER", "http://127.0.0.1:1/realms/codit")
+    return ChatApiSettings(_env_file=None)

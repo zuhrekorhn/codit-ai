@@ -1,6 +1,6 @@
 """chat servisinin ayarları."""
 
-from codit_platform.config import PlatformSettings
+from codit_platform.config import KeycloakSettings, PlatformSettings
 from pydantic import Field, SecretStr
 
 
@@ -17,6 +17,10 @@ class ChatKeySettings(ChatSettings):
 
     # Biçimi adapters/env_master_key.py'de.
     master_keys: SecretStr = Field(validation_alias="CHAT_MASTER_KEYS")
+
+
+class ChatApiSettings(ChatKeySettings, KeycloakSettings):
+    """API'nin ayarları. Kullanıcının token'ı Keycloak'ın anahtarlarıyla doğrulanır."""
 
 
 class ChatWorkerSettings(ChatSettings):

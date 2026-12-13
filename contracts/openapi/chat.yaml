@@ -546,7 +546,7 @@ components:
         type: object
         required: [type, text]
         properties:
-          type: { const: text }
+          type: { type: string, const: text }
           text: { type: string, minLength: 1 }
     MessageContent:
       type: array
@@ -557,7 +557,7 @@ components:
         type: object
         required: [type, text]
         properties:
-          type: { const: text }
+          type: { type: string, const: text }
           text: { type: string }
     Conversation:
       type: object
@@ -619,5 +619,5 @@ components:
       required: [message_id, code, trace_id]
       properties:
         message_id: { type: string, format: uuid }
-        code: { type: string, description: "Değerler contracts/events/README.md, Hata kodları tablosunda.", examples: [provider_error, timeout, connection_lost, model_unavailable] }
+        code: { type: string, description: "Değerler contracts/events/README.md, Hata kodları tablosunda.", examples: [provider_error, timeout, connection_lost, model_unavailable, interrupted] }
         trace_id: { type: string }

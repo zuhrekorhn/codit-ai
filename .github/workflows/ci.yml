@@ -183,10 +183,24 @@ jobs:
       - name: İmajı derle
         run: docker build -f services/${{ matrix.service }}/Dockerfile -t codit-${{ matrix.service }}:ci .
 
+      # chat açılırken şifreleme anahtarlarını veritabanından okur (ADR 0009), tablosuz açılmaz.
+      - name: chat için geçici veritabanı
+        if: matrix.service == 'chat'
+        run: |
+          docker run -d --name db --network host -e POSTGRES_PASSWORD=ci-test postgres:18.7
+          # -h: ilk kurulum sırasında açılan ve yalnızca soketi dinleyen süreç hazır sayılmasın.
+          timeout 60 sh -c 'until docker exec db pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+          docker run --rm --network host \
+            -e CHAT_DATABASE_URL=postgresql+psycopg://postgres:ci-test@127.0.0.1/postgres \
+            codit-chat:ci alembic -c /app/services/chat/pyproject.toml upgrade head
+
       - name: Konteyneri aç ve /health'i dene
         run: |
-          # Zorunlu ayarlar. Servis açılırken hiçbirine bağlanmaz, bu yüzden adresler sahte.
-          docker run -d --name app -p 8000:8000 \
+          # Zorunlu ayarlar. Servisler açılırken bu adreslere bağlanmaz, bu yüzden adresler sahte.
+          # Yalnızca chat'in veritabanı gerçek. Anahtarı her çalışmada yeniden üretilir.
+          docker run -d --name app --network host \
+            -e CHAT_DATABASE_URL=postgresql+psycopg://postgres:ci-test@127.0.0.1/postgres \
+            -e CHAT_MASTER_KEYS="mk1=$(openssl rand -base64 32)" \
             -e ACCOUNT_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e MODEL_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e MODEL_REDIS_URL=redis://127.0.0.1:1 \

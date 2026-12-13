@@ -283,6 +283,12 @@ services:
       # İzler otel-lgtm'e gider (obs profili). obs kapalıysa chat izleri gönderemez ve
       # log'a bununla ilgili uyarı yazar, ama çalışmaya devam eder.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      CHAT_DATABASE_URL: postgresql+psycopg://chat:${CHAT_DB_PASSWORD}@postgres:5432/chat
+      # Mesajların ana anahtarı (ADR 0009). Yalnızca API'ye verilir, worker ve migration görmez.
+      CHAT_MASTER_KEYS: ${CHAT_MASTER_KEYS:?.env dosyasında CHAT_MASTER_KEYS yok}
+      # Anahtarlar Docker içinden alınır, token'daki iss ise KC_HOSTNAME ile aynıdır.
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
     restart: unless-stopped
 
   # chat'in arka plan süreci. Şimdilik giden kutusundaki olayları RabbitMQ'ya taşır.

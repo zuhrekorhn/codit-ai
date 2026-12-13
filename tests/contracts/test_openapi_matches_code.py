@@ -16,7 +16,8 @@ import pytest
 import yaml
 from account_service.config import AccountApiSettings
 from account_service.main import create_app as create_account_app
-from chat_service.main import app as chat_app
+from chat_service.config import ChatApiSettings
+from chat_service.main import create_app as create_chat_app
 from fastapi import FastAPI, Header
 from model_service.config import ModelApiSettings
 from model_service.main import create_app as create_model_app
@@ -41,6 +42,20 @@ def _account_app() -> FastAPI:
     )
 
 
+def _chat_app() -> FastAPI:
+    return create_chat_app(
+        ChatApiSettings.model_validate(
+            {
+                "CHAT_DATABASE_URL": "postgresql+psycopg://yok@127.0.0.1/yok",
+                # Hiçbir veriyi korumayan, sıfırlardan oluşan bir anahtar.
+                "CHAT_MASTER_KEYS": "mk1=" + "A" * 43 + "=",
+                "KEYCLOAK_URL": "http://127.0.0.1:1",
+                "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
+            }
+        )
+    )
+
+
 def _model_app() -> FastAPI:
     return create_model_app(
         ModelApiSettings.model_validate(
@@ -58,7 +73,7 @@ def _model_app() -> FastAPI:
 
 APPS: dict[str, Callable[[], FastAPI]] = {
     "account": _account_app,
-    "chat": lambda: chat_app,
+    "chat": _chat_app,
     "model": _model_app,
 }
 
@@ -104,7 +119,10 @@ class Document:
         shape: dict[str, Any] = {
             "types": {types} if isinstance(types, str) else set(types),
             "format": schema.get("format"),
-            "enum": set(schema.get("enum", [schema["const"]] if "const" in schema else [])),
+            # Sözleşme boş olabilen enum'a null da yazar, Pydantic yazmaz. Boş olabildiğini zaten
+            # türlerdeki null söylüyor.
+            "enum": set(schema.get("enum", [schema["const"]] if "const" in schema else []))
+            - {None},
             "required": set(schema.get("required", [])),
             "properties": {
                 name: document.shape(value) for name, value in schema.get("properties", {}).items()
