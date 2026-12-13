@@ -1,4 +1,5 @@
-"""usage'ın arka plan süreci (usage-worker): mesaj olaylarını dinler ve kaydeder.
+"""usage'ın arka plan süreci (usage-worker): mesaj olaylarını dinler, kaydeder ve
+eski olay kayıtlarını siler.
 
 API'yle aynı imajda, ayrı bir konteynerde çalışır:
     python -m usage_service.worker
@@ -6,6 +7,8 @@ API'yle aynı imajda, ayrı bir konteynerde çalışır:
 
 import asyncio
 
+from codit_platform.cleanup import processed_events as old_processed_events
+from codit_platform.cleanup import run_cleanup
 from codit_platform.consumer import Event, Handlers, run_consumer
 from codit_platform.db import create_engine
 from codit_platform.worker import run_worker
@@ -33,17 +36,22 @@ HANDLERS: Handlers = {
 
 
 async def run(settings: UsageWorkerSettings, stop: asyncio.Event, *, queue: str = QUEUE) -> None:
-    """stop işaretlenene kadar kuyruğu dinler."""
+    """stop işaretlenene kadar kuyruğu dinler ve temizlik yapar."""
     engine = create_engine(settings.database_url.get_secret_value())
     try:
-        await run_consumer(
-            engine,
-            processed_events,
-            queue=queue,
-            url=settings.rabbitmq_url.get_secret_value(),
-            handlers=HANDLERS,
-            stop=stop,
-        )
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(
+                run_consumer(
+                    engine,
+                    processed_events,
+                    queue=queue,
+                    url=settings.rabbitmq_url.get_secret_value(),
+                    handlers=HANDLERS,
+                    stop=stop,
+                )
+            )
+            steps = {"tbl_processed_events": old_processed_events(engine, processed_events)}
+            tasks.create_task(run_cleanup(steps, stop))
     finally:
         await engine.dispose()
 

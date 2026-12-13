@@ -171,7 +171,7 @@ Kurallar:
 
 ### `tbl_processed_events` — işlenmiş olaylar
 
-Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `usage` şu olayları dinler: `message.completed`, `message.failed`, `media.completed`, `media.failed`, `user.deleted`.
+Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). Satırlar 90 gün sonra silinir. `usage` şu olayları dinler: `message.completed`, `message.failed`, `media.completed`, `media.failed`, `user.deleted`.
 
 `usage` olay yayınlamadığı için `tbl_outbox` tablosu yoktur.
 
@@ -230,4 +230,3 @@ Admin panelinde silinmiş hesapların harcaması ayrı bir satır olarak görün
 ## Açık sorular
 
 - Admin "kredi geliri ile maliyet" karşılaştırması isterse kredi bilgisi nereden gelecek: `usage` `credit.settled` olayını da mı dinleyecek, yoksa admin paneli iki servisi ayrı ayrı mı çağıracak?
-- `tbl_processed_events` kayıtları ne kadar süre saklanacak?

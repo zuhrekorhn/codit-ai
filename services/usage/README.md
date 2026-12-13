@@ -70,6 +70,8 @@ Worker'ın `USAGE_DATABASE_URL` ve `RABBITMQ_URL` ayarlarına ihtiyacı var. Yer
 uv run python -m usage_service.worker
 ```
 
+Worker saatte bir 90 günden eski `tbl_processed_events` kayıtlarını da siler. Kullanım kayıtlarına dokunmaz.
+
 Açılış ve kapanış düzeni bütün worker'larda aynı, `libs/platform` içindeki `run_worker` kurar.
 
 ## Docker
