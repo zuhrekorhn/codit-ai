@@ -47,7 +47,9 @@ export function useFollowBottom(firstKey: string | undefined) {
       const gap = box.scrollHeight - box.scrollTop - box.clientHeight;
       const isGoingUp = box.scrollTop < lastTop;
       lastTop = box.scrollTop;
-      follow(gap < 1 || (gap < NEAR_PX && !isGoingUp));
+      // Takibi yalnızca yukarı kaydırmak durdurur. Uzaklığa bakılsaydı, bir anda eklenen uzun bir
+      // kod bloğu da kullanıcı yukarı çıkmış gibi görünürdü.
+      follow(isGoingUp ? gap < 1 : followingRef.current || gap < NEAR_PX);
     };
     // Cevap uzayınca ve yazı kutusu büyüyüp mesajlara kalan yeri daraltınca çalışır.
     const observer = new ResizeObserver(() => {

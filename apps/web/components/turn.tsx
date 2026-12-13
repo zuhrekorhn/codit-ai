@@ -1,4 +1,4 @@
-// Bir soru ve cevabı. Cevap şimdilik düz metin, markdown dilim B'de gelecek.
+// Bir soru ve cevabı. Soru kullanıcının yazdığı gibi düz metin, cevap markdown olarak görünür.
 import { memo, type ReactNode } from "react";
 
 import { failedText, regenerateFailedText } from "@/lib/problem-text";
@@ -6,6 +6,7 @@ import type { Answer, Turn } from "@/lib/turns";
 import { useVersions } from "@/lib/use-versions";
 
 import { AnswerActions } from "./answer-actions";
+import { Markdown } from "./markdown";
 
 type Props = {
   workspaceId: string;
@@ -34,9 +35,9 @@ export const TurnView = memo(function TurnView(props: Props) {
       </div>
       <div className="flex flex-col gap-3 leading-7">
         {answer.text && (
-          <div className="wrap-anywhere whitespace-pre-wrap">
+          <div>
             <span className="sr-only">Codit AI: </span>
-            {answer.text}
+            <Markdown text={answer.text} isStreaming={!isDone} />
           </div>
         )}
         <AnswerState answer={answer} />
