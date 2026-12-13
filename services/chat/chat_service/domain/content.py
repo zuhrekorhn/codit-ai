@@ -1,0 +1,57 @@
+"""Mesaj içeriği, kullanıcının gönderdiği içeriğin sınırları ve sohbet başlığı."""
+
+from dataclasses import dataclass
+from typing import Literal
+
+MAX_PARTS = 20
+MAX_CHARACTERS = 100_000
+TITLE_CHARACTERS = 50
+
+ContentErrorCode = Literal["empty", "too_long", "too_many_parts"]
+
+
+@dataclass(frozen=True)
+class TextPart:
+    text: str
+
+
+Content = tuple[TextPart, ...]
+
+
+class InvalidContentError(Exception):
+    """Kullanıcının içeriği sınırlara uymuyor. part, hatalı parçanın sırasıdır (0'dan başlar)."""
+
+    def __init__(self, code: ContentErrorCode, part: int | None = None) -> None:
+        super().__init__(code)
+        self.code = code
+        self.part = part
+
+
+def is_blank(content: Content) -> bool:
+    """İçerikte boşluktan başka bir şey yok."""
+    return all(not part.text.strip() for part in content)
+
+
+def check_user_content(content: Content) -> None:
+    """Sınırlar yalnızca kullanıcının gönderdiği tek mesaja uygulanır, modelin cevabına değil."""
+    if not content:
+        raise InvalidContentError("empty")
+    if len(content) > MAX_PARTS:
+        raise InvalidContentError("too_many_parts")
+    for position, part in enumerate(content):
+        if not part.text.strip():
+            raise InvalidContentError("empty", position)
+    if sum(len(part.text) for part in content) > MAX_CHARACTERS:
+        raise InvalidContentError("too_long")
+
+
+def title_from(content: Content) -> str:
+    """Sohbetin başlığı: ilk mesajın ilk 50 karakteri. Kısaltıldıysa sonunda "…" olur."""
+    # split() satır sonlarını ve art arda gelen boşlukları da ayırır, başlık tek satır olur.
+    text = " ".join(" ".join(part.text for part in content).split())
+    if len(text) <= TITLE_CHARACTERS:
+        return text
+    # Bir karakter fazlasına bakılır: 51. karakter boşluksa 50. karakterde kelime bitmiştir.
+    whole_words, space, _ = text[: TITLE_CHARACTERS + 1].rpartition(" ")
+    # Hiç boşluk yoksa metin tek uzun kelimedir (ör. bir adres), ortasından kesilir.
+    return (whole_words if space else text[:TITLE_CHARACTERS]) + "…"
