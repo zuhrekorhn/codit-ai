@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
 
+from model_service.domain.history import messages_to_drop
 from model_service.domain.pricing import (
     TokenPrice,
     estimate_input_tokens,
@@ -26,10 +27,6 @@ NO_CLASSIFIER = "none"
 
 class ModelNotAvailableError(Exception):
     """Elle seçilen model katalogda yok ya da aktif bir metin modeli değil."""
-
-
-class ContextTooLongError(Exception):
-    """Sohbet geçmişi ve en uzun cevap, modelin bağlam penceresine birlikte sığmıyor."""
 
 
 class RoutingUnavailableError(Exception):
@@ -113,10 +110,10 @@ def estimate(
     primary = _candidate(rule.primary, now)
     if primary is None:
         raise RoutingUnavailableError
-    input_tokens = estimate_input_tokens(texts)
     max_output = primary.max_output_tokens
-    if not primary.fits(input_tokens, max_output):
-        raise ContextTooLongError
+    # Cevap üretilirken de aynı kırpma yapılır (application/create_completion.py).
+    dropped = messages_to_drop(texts, primary.context_window - max_output)
+    input_tokens = estimate_input_tokens(texts[dropped:])
     cost = worst_case_cost(input_tokens, max_output, primary.prices)
 
     # Kullanılamayan yedek hata değildir, seçimden çıkar. Yoksa boşa denenirdi.

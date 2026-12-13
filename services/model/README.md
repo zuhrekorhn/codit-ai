@@ -53,6 +53,14 @@ Komut LiteLLM'deki dört sahte modeli, fiyatlarını, `default` ve `trial` kural
 
 Kurallar `domain/selection.py` dosyasında, para hesabı `domain/pricing.py` dosyasında durur. Bu katman veritabanını ve HTTP'yi bilmez. Biten cevabın gerçek maliyeti ve yarıda kesilen cevabın token sayısı `domain/usage.py` dosyasında hesaplanır. `application/estimate_completion.py` kuralı katalogdan alır ve tahmini hesaplatır. Testlerdeki beklenen tutarları elle hesapladım.
 
+### Uzun sohbetin kırpılması
+
+`chat` her istekte sohbetin tamamını gönderir. Sohbet modele sığmıyorsa en eski sorular cevaplarıyla birlikte çıkarılır. Son soru her zaman kalır. Kural `domain/history.py` dosyasındadır. Tahmin de cevap üretme de aynı fonksiyonu kullanır, bu yüzden rezerv modele gerçekten giden mesajlara göre hesaplanır.
+
+Çıkan mesajlar silinmez, kullanıcı onları ekranda görmeye devam eder. Kaç mesajın çıktığı log'a `history.trimmed` adıyla yazılır. `context_too_long` hatası yalnızca son soru tek başına da sığmadığında döner.
+
+Geçmiş ana modele göre kırpılır. Yedeğin penceresi daha küçükse ve kırpılmış geçmiş ona sığmıyorsa yedek o istekte kullanılmaz. Yedek için ayrıca kırpmayı Faz 4'te yazacağım (#48).
+
 Kuraldaki ana model kullanılamıyorsa ya da hiç kural yoksa uç `503` döner ve log'a `routing.unavailable` yazılır. Bu hata görülürse önce katalogdaki kurallara ve fiyatlara bakmak gerekir.
 
 ## Cevap üretme

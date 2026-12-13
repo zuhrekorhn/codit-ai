@@ -6,6 +6,7 @@ Kurallar contracts/openapi/model.yaml'daki createCompletion ucundadır. İş iki
 2. Completion.events cevabı akıtır. Buradaki her sonuç akıştaki son olayla bildirilir.
 """
 
+import dataclasses
 import logging
 import time
 import uuid
@@ -27,6 +28,7 @@ from model_service.domain.completion import (
     ProviderError,
     TextChunk,
 )
+from model_service.domain.history import messages_to_drop
 from model_service.domain.pricing import TokenPrice, price_at
 from model_service.domain.selection import (
     COMPLETION_DEADLINE,
@@ -71,6 +73,7 @@ class _Candidate:
 
     id: uuid.UUID
     gateway_model_name: str
+    context_window: int
     max_output_tokens: int
     price: TokenPrice
 
@@ -102,6 +105,7 @@ class CreateCompletion:
         primary = _candidate(model, request, now)
         if primary is None:
             raise RoutingUnavailableError
+        request = _trimmed(request, primary)
         candidates = [primary]
         if request.fallback_model_id is not None:
             model = await self._catalog.model(request.fallback_model_id)
@@ -121,10 +125,27 @@ class CreateCompletion:
 def _candidate(model: CatalogModel, request: CompletionRequest, now: datetime) -> _Candidate | None:
     """Modelin durumuna bakılmaz: seçimden sonra pasifleşen model de cevap verir."""
     price = price_at(model.prices, now)
-    if price is None or model.max_output_tokens is None:
+    if price is None or model.context_window is None or model.max_output_tokens is None:
         return None
     limit = min(request.max_output_tokens, model.max_output_tokens)
-    return _Candidate(model.id, model.gateway_model_name, limit, price)
+    return _Candidate(model.id, model.gateway_model_name, model.context_window, limit, price)
+
+
+def _trimmed(request: CompletionRequest, primary: _Candidate) -> CompletionRequest:
+    """Geçmişi ana modele sığdırır. Tahmin de aynı kırpmayı yaptı, rezerv bu mesajlara göredir.
+
+    Yedek için yeniden kırpılmaz. Kırpılmış geçmişe sığmayan yedeği tahmin seçimden çıkarmıştır.
+    """
+    dropped = messages_to_drop(
+        [message.text for message in request.messages],
+        primary.context_window - primary.max_output_tokens,
+    )
+    if dropped:
+        logger.info(
+            "history.trimmed",
+            extra={"message_id": str(request.message_id), "dropped_messages": dropped},
+        )
+    return dataclasses.replace(request, messages=request.messages[dropped:])
 
 
 class Completion:

@@ -245,8 +245,8 @@ export interface paths {
          * Model seçimi ve tahmini maliyet (yalnızca chat)
          * @description Seçim şöyle yapılır. Kullanıcı modeli elle seçtiyse ve model aktif bir metin modeliyse o model kullanılır, yedek yoktur; değilse 422 model_not_available. Seçim otomatikse mesajın görev türü tahmin edilir ve yönlendirme kuralından birinci tercih ile yedek alınır. Ücretsiz denemede trial görev türünün kuralı kullanılır (öneri). Görev türünün kuralı yoksa default kuralına düşülür; o da yoksa 503 döner.
          *     Tahmini maliyet en kötü durumu kapsar. Giriş token'ları bilinçli olarak yüksek sayılır (Türkçe metin İngilizceden daha çok token'a bölünür) ve sistem promptu da hesaba katılır. Giriş fiyatı olarak giriş fiyatıyla önbelleğe yazma fiyatının büyüğü kullanılır. Çıkış için en fazla çıkış token sayısı alınır. Hesap birinci tercih ile yedekten pahalı olanın fiyatıyla yapılır, böylece yedeğe geçilse de rezerv yeter. Admin ileri tarihli fiyat girebildiği için, cevabın süre sınırına kadar başlayacak bir fiyat varsa şu anki fiyatla onun büyüğü kullanılır; böylece planlanmış bir zam akan cevabın rezervini aşmaz. Tutar USD mikro-cent'tir; krediye çevirmek billing'in işidir.
-         *     Sohbet geçmişi ile en uzun cevabın toplamı birinci tercihin bağlam penceresine sığmıyorsa 422 context_too_long döner. Yalnızca yedeğin penceresine sığmıyorsa, yedek aktif değilse ya da fiyatı yoksa yedek seçimden çıkarılır (fallback_model_id null olur); boşa bir yedek denemesi yapılmaz. Birinci tercih aktif değilse ya da seçilen modelin fiyatı yoksa 503 döner.
-         *     max_output_tokens birinci tercihin sınırıdır. Yedeğin sınırı daha küçükse yedek kendi sınırıyla hesaplanır ve cevap üretilirken de o sınırla çağrılır. Eski mesajların kırpılması Faz 3'te gelecek.
+         *     Sohbet geçmişi ile en uzun cevabın toplamı birinci tercihin bağlam penceresine sığmıyorsa geçmiş kırpılır (History şemasındaki kural) ve tutar kalan mesajlarla hesaplanır. Son soru tek başına da sığmıyorsa 422 context_too_long döner. Kırpılan geçmiş yedeğin penceresine sığmıyorsa, yedek aktif değilse ya da fiyatı yoksa yedek seçimden çıkarılır (fallback_model_id null olur); boşa bir yedek denemesi yapılmaz. Birinci tercih aktif değilse ya da seçilen modelin fiyatı yoksa 503 döner.
+         *     max_output_tokens birinci tercihin sınırıdır. Yedeğin sınırı daha küçükse yedek kendi sınırıyla hesaplanır ve cevap üretilirken de o sınırla çağrılır.
          *     Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
          */
         post: operations["estimateCompletion"];
@@ -268,7 +268,7 @@ export interface paths {
         /**
          * Cevabı üretir, cevap akar (yalnızca chat)
          * @description chat, tahminde aldığı seçimi olduğu gibi geri gönderir. Model bu arada pasifleştirildiyse bile cevap üretilir; pasifleştirme yalnızca yeni seçimleri etkiler. Fiyat, bu isteğin geldiği andaki fiyattır.
-         *     Önce istek doğrulanır ve bu mesaj için daha önce cevap üretilip üretilmediğine bakılır. Bu ikisi geçerse 200 hemen döner. Bundan sonraki her sonuç, sağlayıcı hataları dahil, akıştaki bir olayla bildirilir. Olaylar: delta (yeni metin parçası), sonra tek bir done ya da error. Bağlantı ara sunucularda kapanmasın diye 15 saniyede bir ": ping" yorum satırı gönderilir.
+         *     Önce istek doğrulanır ve bu mesaj için daha önce cevap üretilip üretilmediğine bakılır. Geçmiş, tahminde birinci tercih için yapılan kırpmanın aynısıyla kısaltılır. Son soru yine de sığmıyorsa 422 context_too_long döner; tahminden geçen istekte bu, ancak model o arada değiştiyse olur. Bunlar geçerse 200 hemen döner. Bundan sonraki her sonuç, sağlayıcı hataları dahil, akıştaki bir olayla bildirilir. Olaylar: delta (yeni metin parçası), sonra tek bir done ya da error. Bağlantı ara sunucularda kapanmasın diye 15 saniyede bir ": ping" yorum satırı gönderilir.
          *     Birinci tercih hata verirse yedeğe yalnızca ilk delta gönderilmeden önce geçilir. Metin akmaya başladıktan sonraki hata error olayıyla biter. İki model de hata verirse error olayındaki model_id son denenen model, fallback_from_model_id birinci tercih olur. 60 saniye boyunca hiçbir şey göndermeyen model hata vermiş sayılır (öneri, ayardan değişir). Süre sınırı aşılırsa (deadline_at) cevap timeout koduyla biter.
          *     Durdurma işaretine üç yerde bakılır: akış başlarken, yedeğe geçmeden önce ve akış sırasında düzenli aralıklarla (öneri: yarım saniyede bir). İşaret akış başlamadan konduysa sağlayıcı hiç çağrılmaz ve akış sıfır token'lı bir done olayıyla (finish_reason cancelled) biter.
          *     Aynı message_id için ikinci bir istek gelirse yeni cevap üretilmez, 409 completion_exists döner. Kullanılan message_id'ler bir gün Redis'te tutulur (öneri). Redis'e ulaşılamıyorsa kontrol atlanmaz, 503 döner. chat bu ucu tekrar denemez. 200 dışındaki bir cevapta mesajı failed yapar; token ve fiyat alanları boş, maliyet 0 olur ve kullanıcıdan ücret alınmaz.
@@ -421,7 +421,7 @@ export interface components {
             capabilities: string[];
             context_window: number | null;
         };
-        /** @description Modele gidecek sohbet geçmişi, eskiden yeniye. Her sıranın kullanıcı mesajı ve en büyük başarılı cevabı vardır. Son eleman cevaplanacak kullanıcı mesajıdır: yeni mesajda kullanıcının yeni mesajı, yeniden üretmede o sıranın var olan kullanıcı mesajı (aynı sıranın önceki sürümleri gönderilmez). chat, user ve assistant mesajlarının sırayla gelmesini garanti eder: ilk ve son eleman user'dır, aynı rolden iki mesaj art arda gelmez (cevapsız kalan sıranın kullanıcı mesajı sonrakiyle birleştirilir) ve assistant içeriği boş olmaz. Geçmiş modelin bağlam penceresine sığmazsa model servisi en eski mesajları user + assistant çifti olarak kırpar, böylece sıra bozulmaz (Faz 3). */
+        /** @description Modele gidecek sohbet geçmişi, eskiden yeniye. Her sıranın kullanıcı mesajı ve en büyük başarılı cevabı vardır. Son eleman cevaplanacak kullanıcı mesajıdır: yeni mesajda kullanıcının yeni mesajı, yeniden üretmede o sıranın var olan kullanıcı mesajı (aynı sıranın önceki sürümleri gönderilmez). chat, user ve assistant mesajlarının sırayla gelmesini garanti eder: ilk ve son eleman user'dır, aynı rolden iki mesaj art arda gelmez (cevapsız kalan sıranın kullanıcı mesajı sonrakiyle birleştirilir) ve assistant içeriği boş olmaz. chat geçmişin tamamını gönderir. Geçmiş modelin bağlam penceresine sığmazsa model servisi en eski mesajları user + assistant çifti olarak çıkarır, böylece sıra bozulmaz. Son soru her zaman kalır. Çıkan mesajlar silinmez, yalnızca modele gitmez. */
         History: {
             /** @enum {string} */
             role: "user" | "assistant";
@@ -1149,7 +1149,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available) ya da geçmiş çok uzun (context_too_long). */
+            /** @description Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available) ya da son soru tek başına da modele sığmıyor (context_too_long). */
             422: {
                 headers: {
                     [name: string]: unknown;

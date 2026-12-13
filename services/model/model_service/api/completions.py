@@ -32,8 +32,8 @@ from model_service.domain.completion import (
     Role,
     TextChunk,
 )
+from model_service.domain.history import ContextTooLongError
 from model_service.domain.selection import (
-    ContextTooLongError,
     ModelNotAvailableError,
     RoutingUnavailableError,
     SelectionMode,
@@ -233,6 +233,8 @@ async def _prepare(create_completion: CreateCompletion, body: CompletionBody) ->
         raise ProblemError(409, "completion_exists") from None
     except UnknownModelError:
         raise ProblemError(422, "validation_failed", detail="Unknown model.") from None
+    except ContextTooLongError:
+        raise ProblemError(422, "context_too_long") from None
     except RoutingUnavailableError:
         logger.error("routing.unavailable", extra={"message_id": str(body.message_id)})
         raise ProblemError(503, "service_unavailable") from None

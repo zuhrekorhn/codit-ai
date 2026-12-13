@@ -6,15 +6,16 @@ Tutarlar elle hesaplandı, birimi USD mikro-cent. "abcd" mesajı 512 giriş toke
 
 import dataclasses
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from model_service.application.estimate_completion import EstimateCompletion
+from model_service.domain.history import ContextTooLongError
 from model_service.domain.pricing import TokenPrice
 from model_service.domain.selection import (
     CatalogModel,
-    ContextTooLongError,
     Estimate,
     ModelNotAvailableError,
     RoutingRule,
@@ -69,9 +70,11 @@ class InMemoryCatalog:
         return self._rules.get(task_type)
 
 
-async def _auto(primary: CatalogModel, fallback: CatalogModel | None = None) -> Estimate:
+async def _auto(
+    primary: CatalogModel, fallback: CatalogModel | None = None, texts: Sequence[str] = TEXTS
+) -> Estimate:
     catalog = InMemoryCatalog(default=RoutingRule(primary, fallback))
-    return await EstimateCompletion(catalog, clock=lambda: NOW)("auto", None, TEXTS)
+    return await EstimateCompletion(catalog, clock=lambda: NOW)("auto", None, texts)
 
 
 async def _manual(model: CatalogModel) -> Estimate:
@@ -177,7 +180,24 @@ async def test_gecmis_ile_en_uzun_cevap_pencereye_tam_sigabilir() -> None:
     assert (await _auto(_model(_price(1, 2), window=1_512))).estimated_cost == 251_200
 
 
-async def test_pencereye_sigmayan_gecmis_reddedilir() -> None:
+async def test_uzun_gecmis_kirpilir_ve_tutar_kalan_mesajlarla_hesaplanir() -> None:
+    texts = ["a" * 2_000, "b" * 2_000, "abcd"]
+
+    # Yalnızca son soru kalır, tutar CHEAP'in tek mesajlık tutarıyla aynıdır.
+    assert (await _auto(_model(_price(1, 2), window=1_512), texts=texts)).estimated_cost == 251_200
+
+
+async def test_kirpilan_gecmise_gore_yedek_secimde_kalir() -> None:
+    # Geçmişin tamamı yedeğe sığmazdı. Ana model için kırpılınca ona da sığıyor.
+    texts = ["a" * 2_000, "b" * 2_000, "abcd"]
+    fallback = _model(_price(1, 2), window=1_512)
+
+    result = await _auto(_model(_price(1, 2), window=1_600), fallback, texts)
+
+    assert result.selection.fallback_model_id == fallback.id
+
+
+async def test_tek_basina_sigmayan_soru_reddedilir() -> None:
     with pytest.raises(ContextTooLongError):
         await _auto(_model(_price(1, 2), window=1_511), CHEAP)
 

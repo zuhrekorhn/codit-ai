@@ -23,8 +23,8 @@ info:
     çünkü içinde mesajdan parçalar olabilir. Yalnızca hata kodu gönderilir.
 
     Bu servise özel hata kodları: model_not_available (422, elle seçilen model yok
-    ya da aktif değil), context_too_long (422, sohbet geçmişi modelin bağlam
-    penceresine sığmıyor), completion_exists (409, aynı mesaj için cevap zaten
+    ya da aktif değil), context_too_long (422, son soru tek başına da
+    modelin bağlam penceresine sığmıyor), completion_exists (409, aynı mesaj için cevap zaten
     üretildi ya da üretiliyor). Akış başladıktan sonraki error olayı kodları:
     provider_error, timeout.
 
@@ -457,13 +457,15 @@ paths:
         billing'in işidir.
 
         Sohbet geçmişi ile en uzun cevabın toplamı birinci tercihin bağlam penceresine
-        sığmıyorsa 422 context_too_long döner. Yalnızca yedeğin penceresine sığmıyorsa,
+        sığmıyorsa geçmiş kırpılır (History şemasındaki kural) ve tutar kalan mesajlarla
+        hesaplanır. Son soru tek başına da sığmıyorsa 422 context_too_long döner.
+        Kırpılan geçmiş yedeğin penceresine sığmıyorsa,
         yedek aktif değilse ya da fiyatı yoksa yedek seçimden çıkarılır
         (fallback_model_id null olur); boşa bir yedek denemesi yapılmaz. Birinci tercih
         aktif değilse ya da seçilen modelin fiyatı yoksa 503 döner.
 
         max_output_tokens birinci tercihin sınırıdır. Yedeğin sınırı daha küçükse yedek
-        kendi sınırıyla hesaplanır ve cevap üretilirken de o sınırla çağrılır. Eski mesajların kırpılması Faz 3'te gelecek.
+        kendi sınırıyla hesaplanır ve cevap üretilirken de o sınırla çağrılır.
 
         Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
       security: [{ serviceBearer: [] }]
@@ -497,7 +499,7 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422":
-          description: Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available) ya da geçmiş çok uzun (context_too_long).
+          description: Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available) ya da son soru tek başına da modele sığmıyor (context_too_long).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
@@ -511,7 +513,9 @@ paths:
         seçimleri etkiler. Fiyat, bu isteğin geldiği andaki fiyattır.
 
         Önce istek doğrulanır ve bu mesaj için daha önce cevap üretilip üretilmediğine
-        bakılır. Bu ikisi geçerse 200 hemen döner. Bundan sonraki her sonuç, sağlayıcı
+        bakılır. Geçmiş, tahminde birinci tercih için yapılan kırpmanın aynısıyla kısaltılır.
+        Son soru yine de sığmıyorsa 422 context_too_long döner; tahminden geçen istekte bu,
+        ancak model o arada değiştiyse olur. Bunlar geçerse 200 hemen döner. Bundan sonraki her sonuç, sağlayıcı
         hataları dahil, akıştaki bir olayla bildirilir. Olaylar: delta (yeni metin
         parçası), sonra tek bir done ya da error. Bağlantı ara sunucularda kapanmasın
         diye 15 saniyede bir ": ping" yorum satırı gönderilir.
@@ -729,8 +733,10 @@ components:
         chat, user ve assistant mesajlarının sırayla gelmesini garanti eder: ilk ve
         son eleman user'dır, aynı rolden iki mesaj art arda gelmez (cevapsız kalan
         sıranın kullanıcı mesajı sonrakiyle birleştirilir) ve assistant içeriği boş
-        olmaz. Geçmiş modelin bağlam penceresine sığmazsa model servisi en eski
-        mesajları user + assistant çifti olarak kırpar, böylece sıra bozulmaz (Faz 3).
+        olmaz. chat geçmişin tamamını gönderir. Geçmiş modelin bağlam penceresine
+        sığmazsa model servisi en eski mesajları user + assistant çifti olarak çıkarır,
+        böylece sıra bozulmaz. Son soru her zaman kalır. Çıkan mesajlar silinmez,
+        yalnızca modele gitmez.
       minItems: 1
       items:
         type: object

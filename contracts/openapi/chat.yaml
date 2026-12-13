@@ -45,7 +45,7 @@ info:
 
     Bu servise özel hata kodları: answer_in_progress (409, sohbette hâlâ akan bir
     cevap var), request_in_progress (409, README §3), cannot_regenerate (409),
-    model_not_available (422), context_too_long (422, sohbet modelin bağlam penceresine sığmıyor), model_required (422), idempotency_key_reused (422),
+    model_not_available (422), context_too_long (422, mesaj tek başına modelin bağlam penceresine sığmıyor), model_required (422), idempotency_key_reused (422),
     insufficient_credit (402), trial_exhausted (429, misafir), trial_session_claimed
     (401, misafir oturumu bu arada bir hesaba bağlandı; arayüz girişe yönlendirir).
     Doğrulama hatalarında errors[] içindeki kodlar:
