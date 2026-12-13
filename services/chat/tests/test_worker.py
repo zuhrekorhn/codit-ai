@@ -1,4 +1,5 @@
-"""chat-worker: chat'in olaylarını RabbitMQ'ya taşır ve yarıda kalan cevapları kapatır.
+"""chat-worker: chat'in olaylarını RabbitMQ'ya taşır, yarıda kalan cevapları kapatır ve
+silinme zamanı gelen kayıtları siler.
 
 Relay'in kendisi libs/platform'da test ediliyor. Burada worker'ın doğru parçaları
 birbirine bağladığına bakıyorum: chat'in tablosu, chat'in adı ve ayarlardaki adresler.
@@ -16,12 +17,12 @@ import pytest
 from aio_pika.abc import AbstractIncomingMessage, AbstractQueue
 from codit_platform.db import create_engine
 from codit_platform.outbox import write_event
-from sqlalchemy import func, text, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
-from chat_service.adapters.tables import messages, metadata, outbox
+from chat_service.adapters.tables import conversations, messages, metadata, outbox
 from chat_service.config import ChatWorkerSettings
 from chat_service.domain.content import TextPart
 from chat_service.domain.conversation import (
@@ -130,3 +131,64 @@ async def test_worker_yarida_kalan_cevabi_kapatir(
 
     assert message.routing_key == "message.failed"
     assert json.loads(message.body)["payload"]["message_id"] == str(answer_id)
+
+
+async def test_worker_silinme_zamani_gelen_kayitlari_siler(
+    empty_database_url: str,
+    engine: AsyncEngine,
+    cipher: DataKeyCipher,
+    rabbitmq_url: str,
+    broker: tuple[str, AbstractQueue],
+) -> None:
+    exchange, _ = broker
+    settings = ChatWorkerSettings.model_validate(
+        {"CHAT_DATABASE_URL": empty_database_url, "RABBITMQ_URL": rabbitmq_url}
+    )
+    auto = ModelPreference("auto", None)
+    await SqlConversationRepository(engine, cipher).start(
+        NewConversation(uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), "Başlık", auto),
+        NewTurn(
+            1,
+            uuid.uuid4(),
+            (TextPart("Soru"),),
+            uuid.uuid4(),
+            Selection("auto", None, uuid.uuid4(), None, None, "none"),
+        ),
+        RequestKey(uuid.uuid4(), "hash"),
+    )
+    ago = func.now() - text("interval '1 hour'")
+    async with AsyncSession(engine) as session, session.begin():
+        await session.execute(
+            update(messages)
+            .where(messages.c.role == "assistant")
+            .values(status="completed", finish_reason="stop", completed_at=ago)
+        )
+        await session.execute(update(conversations).values(deleted_at=ago, purge_after=ago))
+        await write_event(
+            session, outbox, event_type="message.completed", event_version=1, payload={}
+        )
+        await session.execute(update(outbox).values(published_at=ago - text("interval '8 days'")))
+    stop = asyncio.Event()
+
+    task = asyncio.create_task(run(settings, stop, exchange=exchange))
+    left = await _rows_left(engine)
+    stop.set()
+    await asyncio.wait_for(task, timeout=10)
+
+    assert left == 0
+
+
+async def _rows_left(engine: AsyncEngine) -> int:
+    """Sohbetler ve giden olaylar silinene kadar bekler, kalan satır sayısını döner."""
+    left = -1
+    for _ in range(200):
+        async with engine.connect() as connection:
+            left = 0
+            for table in (conversations, outbox):
+                left += (
+                    await connection.execute(select(func.count()).select_from(table))
+                ).scalar_one()
+        if left == 0:
+            break
+        await asyncio.sleep(0.05)
+    return left

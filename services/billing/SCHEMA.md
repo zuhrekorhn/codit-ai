@@ -200,7 +200,7 @@ Kurallar:
 
 ### `tbl_outbox` ve `tbl_processed_events`
 
-Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `billing` şimdilik olay yayınlamaz; `credit.settled` ve `payment.succeeded` planlanmıştır ama dinleyenleri yoktur (bkz. `contracts/events/README.md`). Ödeme geldiğinde kredi aynı transaction içinde verilir, kendine olay göndermez. Dinlediği `message.completed`, `message.failed`, `media.completed`, `media.failed` ve `user.deleted` olaylarını işledikten sonra `tbl_processed_events` tablosuna yazar.
+Sütunları ve saklama süreleri `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `billing` şimdilik olay yayınlamaz; `credit.settled` ve `payment.succeeded` planlanmıştır ama dinleyenleri yoktur (bkz. `contracts/events/README.md`). Ödeme geldiğinde kredi aynı transaction içinde verilir, kendine olay göndermez. Dinlediği `message.completed`, `message.failed`, `media.completed`, `media.failed` ve `user.deleted` olaylarını işledikten sonra `tbl_processed_events` tablosuna yazar.
 
 ## Bakiye nasıl hesaplanır
 
@@ -395,7 +395,6 @@ Ek paket kredisi abonelikten bağımsızdır. Abonelik bitse de süresi dolana k
 - Gerçek kredi tahmini krediden fazla çıkar ve kullanılabilir kredi yetmezse ne olacak? (Öneri: kalan kadar düşülür, fark kayda geçer, açık kapatılmaz.) Geç gelen haberde de aynı durum oluşabilir. Faz 5'te kredi birimiyle birlikte karar verilecek.
 - Ek paket kredisinin bir son kullanma tarihi olacak mı, yoksa süresiz mi?
 - `trial` kaynağı ne için kullanılacak? Anonim ilk mesaj krediye dokunmuyor (deneme hakkı düşüyor). Bu kaynak üyelere hediye kredi için mi olacak?
-- `tbl_processed_events` ve gönderilmiş `tbl_outbox` kayıtları ne kadar süre saklanacak?
 - Fiyat zammı abonelere ne kadar önce ve nasıl bildirilmeli (tüketici mevzuatı, avukat/danışman)?
 - Dönem ortasında plan değişikliği (Temel → Pro ya da tersi) nasıl olacak?
 - Yenilemede ödeme başarısız olursa abonelik hangi duruma geçecek? Ödeme tablolarıyla birlikte karar verilecek.

@@ -241,7 +241,7 @@ Mimari kural: olay yayınlayan servis outbox desenini kullanır. `chat`, bir mes
 | `event_version` | integer | hayır | Payload şemasının sürümü (zarftaki `event_version`). Bir olayın iki sürümü bir süre birlikte gönderildiğinde satırları bu ayırır. |
 | `traceparent` | text | hayır | Olayı yazan isteğin W3C `traceparent` değeri. Gönderen süreç bunu RabbitMQ mesajının başlığına koyar. Zarftaki `trace_id` bu değerin içinden çıkarılır, ayrıca saklanmaz. |
 | `created_at` | timestamptz | hayır | Olayın yazıldığı zaman (zarftaki `occurred_at`). PostgreSQL'de transaction'ın başladığı andır, commit anı değildir. |
-| `published_at` | timestamptz | evet | Kuyruğa gönderildiği zaman. Boşsa henüz gönderilmemiştir. |
+| `published_at` | timestamptz | evet | Kuyruğa gönderildiği zaman. Boşsa henüz gönderilmemiştir. Gönderilen satır 7 gün sonra silinir. |
 | `attempts` | integer | hayır | Olayın kaç kez gönderilemediği. Yeni olayda 0'dır. |
 | `next_attempt_at` | timestamptz | hayır | Olayın en erken ne zaman gönderileceği. Yeni olayda yazıldığı andır, yani hemen gönderilir. Gidemeyen olayda her denemede ileri alınır, bekleme en fazla bir dakikadır. |
 
@@ -253,7 +253,7 @@ Mimari kural: olay tüketicileri idempotent olur. `chat`'in dinlediği olaylar (
 | --- | --- | --- | --- |
 | `event_id` | uuid | hayır | Birincil anahtar. İşlenen olayın kimliği. |
 | `event_type` | text | hayır | Olayın türü. |
-| `processed_at` | timestamptz | hayır | İşlendiği zaman. |
+| `processed_at` | timestamptz | hayır | İşlendiği zaman. Satır 90 gün sonra silinir. |
 
 ## Index'ler
 
@@ -267,6 +267,21 @@ Index'ler, ekranın sık sorduğu sorular için açılır:
 | `tbl_messages (conversation_id, seq)` (UNIQUE kuralı bunu zaten sağlar) | "Bu sohbetin mesajlarını sırayla getir" |
 | `tbl_messages (created_at)`, yalnızca `status IN ('pending', 'streaming')` olanlar | "Süresi geçtiği hâlde hâlâ yazılıyor görünen mesaj var mı?" (bekçi görev). Bu durumdaki mesaj az olduğu için index küçük kalır. |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
+
+## Temizlik
+
+Temizlik görevi worker'ın içinde saatte bir çalışır ve satırları küçük gruplar halinde siler (karar 2026-12-14).
+
+| Kayıt | Ne zaman silinir | Neden bu süre |
+| --- | --- | --- |
+| Silinmiş sohbet, mesajları, içerikleri ve istek anahtarları | `purge_after` geçince | Bkz. [Silme](#silme) ve [Hesap silme](#hesap-silme). |
+| `tbl_idempotency_keys` | `created_at` + 24 saat | Aynı istek en fazla bu süre içinde tekrarlanabilir. |
+| Gönderilmiş `tbl_outbox` | `published_at` + 7 gün | Gönderilen olay yalnızca sorun ararken işe yarar. İçinde kullanıcının kimliği olduğu için kısa tutuyorum. |
+| `tbl_processed_events` | `processed_at` + 90 gün | Kaydı silinen olay yeniden gelirse ikinci kez işlenir. Ölü mektup kuyruğundan elle geri koyacağım olaylar da tanınsın diye uzun tuttum. Kayıtta kişisel veri yok. |
+
+Son iki süre bütün servislerde aynıdır ve `libs/platform`'daki `codit_platform.cleanup` dosyasında durur. `chat` henüz olay dinlemediği için bugün yalnızca ilk üçünü siler.
+
+Gönderilmemiş olaya dokunulmaz. Cevabı hâlâ akan sohbet, zamanı gelse de cevap bitene kadar bekler. Beklemeseydi cevabın olayı hiç yayınlanmaz, `usage` ve `billing` onu öğrenemezdi.
 
 ## Akışlar
 
@@ -341,4 +356,3 @@ Hesap silindikten sonra elde kalan token'la yeni bir sohbet açılabilir. Bu bo�
 
 - Silinen sohbetler kaç gün sonra kalıcı olarak silinecek? (Öneri: 30 gün. KVKK danışmanıyla netleşecek.)
 - Hiç üye olmamış ziyaretçinin anonim sohbeti kaç gün tutulacak? (Öneri: 7 gün.)
-- `tbl_processed_events` ve gönderilmiş `tbl_outbox` kayıtları ne kadar süre saklanacak?

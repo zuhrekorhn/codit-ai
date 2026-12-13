@@ -47,7 +47,7 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 
 ## Worker
 
-chat'in bir de arka plan süreci var: `chat-worker`. İki iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor ve üreticisi çökmüş cevapları kapatıyor. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde. Kod `chat_service/worker.py` dosyasında, ayarları `config.py` içindeki `ChatWorkerSettings` sınıfında.
+chat'in bir de arka plan süreci var: `chat-worker`. Üç iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor, üreticisi çökmüş cevapları kapatıyor ve süresi dolan kayıtları siliyor. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde. Kod `chat_service/worker.py` dosyasında, ayarları `config.py` içindeki `ChatWorkerSettings` sınıfında.
 
 Worker'ın `CHAT_DATABASE_URL` ve `RABBITMQ_URL` ayarlarına ihtiyacı var. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Yerelde şu komutla açılır:
 
@@ -58,6 +58,8 @@ uv run python -m chat_service.worker
 Docker konteyneri durdururken SIGTERM gönderir. Worker o anki turu bitirir ve kapanır. Relay takılırsa ya da RabbitMQ'ya ilk açılışta bağlanamazsa süreç hatayla kapanır ve Docker onu yeniden başlatır. Worker migration çalıştırmaz, `tbl_outbox` tablosunun önceden kurulmuş olması gerekir.
 
 Yarıda kalan cevaplara bekçi görev bakar (`application/close_stale_answers.py`). Dakikada bir, 7 dakikadan eski olup hâlâ açık duran cevapları bulur, onları `failed` (`interrupted`) yapar ve `message.failed` olayını yazar. Ana anahtara ihtiyacı yok, çünkü mesajın metnine dokunmuyor. Üretici aynı anda yazarsa yalnızca ilk davranan kazanır.
+
+Temizlik görevi saatte bir çalışır, ilki worker açılınca başlar (`adapters/cleanup.py`). Zamanı gelen sohbetleri mesajlarıyla birlikte, 24 saati dolan istek anahtarlarını ve gönderileli 7 gün olan olayları siler. Süreler ve nedenleri [SCHEMA.md](SCHEMA.md#temizlik) dosyasında. Sildiği satır sayısını log'a `cleanup.deleted` olarak yazar.
 
 ## Mesaj gönderme
 
@@ -108,7 +110,7 @@ Kullanıcı sohbetin başlığını ve model seçimini değiştirebilir. İstekt
 
 ### Silme
 
-Silinen sohbet hemen görünmez olur. Satırları tabloda kalır, `purge_after` alanına 30 gün sonrası yazılır. Süre `application/manage_conversations.py` içindeki `DELETED_KEPT_FOR` değerindedir. O zaman gelince satırları temizlik görevi silecek, görev henüz yok (#172).
+Silinen sohbet hemen görünmez olur. Satırları tabloda kalır, `purge_after` alanına 30 gün sonrası yazılır. Süre `application/manage_conversations.py` içindeki `DELETED_KEPT_FOR` değerindedir. O zaman gelince satırları `chat-worker`'ın temizlik görevi kalıcı olarak siler.
 
 Silinen sohbette akan bir cevap varsa durdurulur. Yol durdurma ucundakiyle aynıdır, üretilen kısım ücretlendirilir. Aynı sohbeti ikinci kez silmek yine `204` döner ve temizlik zamanını ertelemez.
 
