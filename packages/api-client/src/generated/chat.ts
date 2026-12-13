@@ -385,6 +385,7 @@ export interface components {
              * @example timeout
              * @example connection_lost
              * @example model_unavailable
+             * @example interrupted
              */
             code: string;
             trace_id: string;

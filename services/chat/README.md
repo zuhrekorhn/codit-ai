@@ -21,7 +21,7 @@ Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs
 Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla açılır:
 
 ```
-uv run uvicorn chat_service.main:app --reload
+uv run uvicorn --factory chat_service.main:app_from_env --reload
 ```
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler kökte `uv run pytest` ile çalışır.

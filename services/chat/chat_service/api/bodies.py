@@ -1,0 +1,53 @@
+"""Uçların ortak gövdeleri (contracts/openapi/chat.yaml)."""
+
+import uuid
+from datetime import datetime
+from typing import Literal, Self
+
+from pydantic import BaseModel
+
+from chat_service.domain.completion import FinishReason
+from chat_service.domain.history import MessageStatus, Role
+from chat_service.domain.message import StoredMessage
+
+
+class TextPartBody(BaseModel):
+    type: Literal["text"]
+    text: str
+
+
+class MessageBody(BaseModel):
+    id: uuid.UUID
+    conversation_id: uuid.UUID
+    seq: int
+    variant: int
+    variant_count: int
+    role: Role
+    status: MessageStatus
+    finish_reason: FinishReason | None
+    error_code: str | None
+    model_id: uuid.UUID | None
+    content: list[TextPartBody] | None
+    created_at: datetime
+    completed_at: datetime | None
+
+    @classmethod
+    def of(cls, message: StoredMessage) -> Self:
+        finished = message.status in ("completed", "cancelled")
+        return cls(
+            id=message.id,
+            conversation_id=message.conversation_id,
+            seq=message.seq,
+            variant=message.variant,
+            variant_count=message.variant_count,
+            role=message.role,
+            status=message.status,
+            finish_reason=message.finish_reason,
+            error_code=message.error_code,
+            model_id=message.model_id,
+            content=[TextPartBody(type="text", text=part.text) for part in message.content]
+            if finished
+            else None,
+            created_at=message.created_at,
+            completed_at=message.completed_at,
+        )
