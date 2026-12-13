@@ -193,4 +193,4 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 - Video için hangi süreler sunulacak (ör. 5 ve 10 saniye)?
 - Kullanıcı tek bir sohbeti silince bu servisteki dosyalar nasıl silinecek? `chat` bunun için bir olay yayınlamıyor. (Hesap silme `user.deleted` olayıyla çözüldü; bu servis olayı dinleyip çalışma alanının dosyalarını siler.)
 - Dosyalar ne kadar süre saklanacak? MinIO depolama maliyeti var.
-- Gönderilmiş `tbl_outbox` kayıtları ne kadar süre saklanacak?
+- Gönderilmiş `tbl_outbox` kayıtları 7 gün sonra silinecek (bkz. [chat şeması](../chat/SCHEMA.md#temizlik)). Bu servisin worker'ı henüz yok, yazılınca temizlik adımını da ekleyeceğim.

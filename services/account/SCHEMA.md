@@ -300,7 +300,7 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 - Onaylar Keycloak'ın kayıt sayfasında mı, yoksa ilk girişten sonra bizim ekranımızda mı alınacak? (Öneri: bizim ekranımızda; sürüm takibi bu tabloda kalır.)
 - Hangi onay türleri zorunlu, hangileri isteğe bağlı? Türlerin listesi KVKK danışmanıyla netleşecek.
 - Hash için kullanılan gizli anahtar nasıl değiştirilecek? Faz 2'de anahtar yönetimiyle birlikte karar verilecek.
-- Gönderilmiş `tbl_outbox` kayıtları ne kadar süre saklanacak?
+- Gönderilmiş `tbl_outbox` kayıtları 7 gün sonra silinecek (bkz. [chat şeması](../chat/SCHEMA.md#temizlik)). Bu servisin worker'ı henüz yok, yazılınca temizlik adımını da ekleyeceğim.
 - Ücretsiz mesaj düşüldükten sonra cevap bizim taraftaki bir hatayla üretilemezse hak geri verilecek mi? (Öneri: evet, `message.failed` ile; dinleyici eklenince karar verilir.)
 - Cihaz parmak izini arayüz nasıl üretecek? Faz 4'te arayüz yazılırken seçilecek.
 - Günlük toplam ücretsiz mesaj tavanı kaç olacak? (Yönetim; aylık API bütçesiyle birlikte. Değer sonradan admin panelden değiştirilebilir.)
