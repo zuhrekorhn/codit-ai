@@ -165,9 +165,10 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #104'ün son parçası: `POST /internal/completions/estimate` ucunu açtım. Kataloğu veritabanından okuyor ve yalnızca `chat`'in token'ını kabul ediyor. Çalışan sistemde gerçek token'larla denedim: `chat` tahmini aldı, kullanıcı token'ı `403` aldı, gateway ucu dışarıya açmadı. Katalog eksikse uç `503` dönüyor ve nedeni log'a yazılıyor. #104 bitti.
 - #105'in ilk parçası: biten cevabın gerçek maliyetini hesaplayan kuralı yazdım. Önbellek token'ları kendi fiyatıyla hesaplanıyor. Yarıda kesilen cevapta token sayısı gelmediği için onu metinden bilerek az sayıyorum. Koda başlamadan önce LiteLLM'in hata, kopma ve sessizlik durumlarında ne yaptığını geçici bir kurulumda denedim.
 - #105'in ikinci parçası: LiteLLM'in akan cevabını okuyan adaptörü yazdım. Yarıda kopan cevabı tamamlanmış saymıyor ve her modelin devre kesicisini ayrı tutuyor.
+- #105'in üçüncü parçası: yavaş akan, hata veren ve yarıda kesilen üç sahte model ekledim. Cevabı yarıda bıraktığımda sağlayıcıya giden çağrının da kesildiğini çalışan sistemde gördüm. Yeni modellerin gelmesi için `docker compose --profile "*" up -d --build` çalıştırmak gerekiyor.
 
 ## Sıradaki adım
-- #105'i altı PR'a böldüm: maliyet hesabı (bitti), LiteLLM adaptörü (bitti), yavaş sahte model, cevap üretme akışı, Redis ile tekrar kontrolü ve son olarak `POST /internal/completions` ucu. Sırada yavaş sahte model var.
+- #105'i altı PR'a böldüm: maliyet hesabı (bitti), LiteLLM adaptörü (bitti), yavaş sahte model (bitti), cevap üretme akışı, Redis ile tekrar kontrolü ve son olarak `POST /internal/completions` ucu. Sırada cevap üretme akışı var.
 - #105'te dikkat edeceklerim: Yedek modeli çağırırken onun kendi cevap sınırını kullanacağım. CI'a Redis eklemem gerekiyor.
 - Faz 3'ü üç dilime böldüm (`docs/ROADMAP.md`, "Faz 3'ün dilimleri"). Dilim A'nın alt issue'ları #101–#111. Dilim B ve C #47'de kontrol listesi olarak duruyor. **Dilim A bitince dilim B'yi (#111), dilim B bitince dilim C'yi alt issue'lara böleceğim.**
 - Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2'yi öne aldık: #11, #12 ve #13 bitti, yani ilk mesajın üç API'si (account, chat, model) hazır.

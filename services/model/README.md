@@ -1,6 +1,6 @@
 # model servisi
 
-Durum: `POST /internal/completions/estimate` çalışıyor (#104). Model seçiyor ve en kötü durumdaki maliyeti dönüyor, yalnızca `chat` çağırabiliyor. Katalogda şimdilik yalnızca sahte model var. Cevap üretme ucunu #105'te ekleyeceğim.
+Durum: `POST /internal/completions/estimate` çalışıyor (#104). Model seçiyor ve en kötü durumdaki maliyeti dönüyor, yalnızca `chat` çağırabiliyor. Katalogda şimdilik yalnızca sahte modeller var. Cevap üretme ucunu #105'te ekleyeceğim.
 
 ## Sorumluluk
 Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları. Görsel ve video sağlayıcılarını `media-jobs` çağırır.
@@ -47,7 +47,7 @@ Admin paneli Faz 4'te geliyor. O zamana kadar kataloğu şu komut doldurur:
 uv run python -m model_service.seed
 ```
 
-Komut LiteLLM'deki sahte modeli (`fake-chat`), fiyatını, `default` ve `trial` kurallarını ekler. Var olan kayda dokunmaz, yani tekrar çalıştırmak zararsızdır. `docker compose` ile açınca `model-seed` adımı onu kendisi çalıştırır. Komutu migration'a koymadım, çünkü migration canlıda da çalışacak ve sahte model canlıya gitmemeli. Sahte modelin fiyatı gerçek değil, maliyet hesabını deneyebilmek için yazdım.
+Komut LiteLLM'deki dört sahte modeli, fiyatlarını, `default` ve `trial` kurallarını ekler. İki kural da `fake-chat`'i gösterir. `fake-slow`, `fake-error` ve `fake-cut` elle seçilir, ne yaptıkları `infra/README.md`'de yazıyor. Var olan kayda dokunmaz, yani tekrar çalıştırmak zararsızdır. `docker compose` ile açınca `model-seed` adımı onu kendisi çalıştırır. Komutu migration'a koymadım, çünkü migration canlıda da çalışacak ve sahte modeller canlıya gitmemeli. Fiyatları gerçek değil, maliyet hesabını deneyebilmek için yazdım.
 
 ## Model seçimi ve maliyet hesabı
 

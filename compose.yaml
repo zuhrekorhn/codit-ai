@@ -403,6 +403,23 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  # Yavaş akan ya da hata veren sahte modelleri üretir. LiteLLM'in arkasında durur.
+  fake-provider:
+    image: python:3.12.16-slim
+    profiles: [llm]
+    command: ["python", "/app/server.py"]
+    volumes:
+      - ./infra/fake-provider/server.py:/app/server.py:ro
+    user: nobody
+    # Betik SIGTERM'i dinlemez, Docker'ın init'i süreci hemen kapatır.
+    init: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
 volumes:
   postgres-data:
   redis-data:
