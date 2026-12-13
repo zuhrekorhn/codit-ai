@@ -1,0 +1,214 @@
+"""Kullanım senaryosu: seçilen modelden cevabı akıtır ve sonunda gerçek maliyeti bildirir.
+
+Kurallar contracts/openapi/model.yaml'daki createCompletion ucundadır. İş iki adımdır:
+
+1. CreateCompletion isteği katalogla hazırlar. Buradaki hata HTTP durum koduyla döner.
+2. Completion.events cevabı akıtır. Buradaki her sonuç akıştaki son olayla bildirilir.
+"""
+
+import asyncio
+import logging
+import time
+import uuid
+from collections.abc import AsyncGenerator, Callable, Sequence
+from contextlib import aclosing
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from model_service.domain.completion import (
+    ChatMessage,
+    CompletionDone,
+    CompletionFailed,
+    FailureCode,
+    Finished,
+    ProviderError,
+    TextChunk,
+)
+from model_service.domain.pricing import TokenPrice, price_at
+from model_service.domain.selection import (
+    COMPLETION_DEADLINE,
+    CatalogModel,
+    RoutingUnavailableError,
+)
+from model_service.domain.usage import TokenUsage, count_interrupted, usage_cost
+from model_service.ports.catalog import Catalog
+from model_service.ports.model_gateway import ModelGateway
+
+logger = logging.getLogger(__name__)
+
+CompletionEvent = TextChunk | CompletionDone | CompletionFailed
+
+
+@dataclass(frozen=True)
+class CompletionRequest:
+    message_id: uuid.UUID
+    messages: Sequence[ChatMessage]
+    primary_model_id: uuid.UUID
+    fallback_model_id: uuid.UUID | None
+    max_output_tokens: int
+    deadline_at: datetime
+
+
+class UnknownModelError(Exception):
+    """Seçimdeki ana model katalogda yok ya da metin modeli değil."""
+
+
+@dataclass(frozen=True)
+class _Candidate:
+    """Çağrılacak model, isteğin geldiği andaki fiyatı ve bu istekteki cevap sınırıyla."""
+
+    id: uuid.UUID
+    gateway_model_name: str
+    max_output_tokens: int
+    price: TokenPrice
+
+
+class CreateCompletion:
+    def __init__(
+        self,
+        catalog: Catalog,
+        gateway: ModelGateway,
+        *,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._catalog = catalog
+        self._gateway = gateway
+        self._clock = clock
+
+    async def __call__(self, request: CompletionRequest) -> "Completion":
+        """Modelleri katalogdan alır. Sağlayıcı henüz çağrılmaz."""
+        started, now = time.monotonic(), self._clock()
+        model = await self._catalog.model(request.primary_model_id)
+        if model is None or model.kind != "text":
+            raise UnknownModelError
+        primary = _candidate(model, request, now)
+        if primary is None:
+            raise RoutingUnavailableError
+        candidates = [primary]
+        if request.fallback_model_id is not None:
+            model = await self._catalog.model(request.fallback_model_id)
+            fallback = None if model is None else _candidate(model, request, now)
+            if fallback is not None:
+                candidates.append(fallback)
+        allowed = min(request.deadline_at - now, COMPLETION_DEADLINE).total_seconds()
+        return Completion(self._gateway, request, candidates, started, started + allowed)
+
+
+def _candidate(model: CatalogModel, request: CompletionRequest, now: datetime) -> _Candidate | None:
+    """Modelin durumuna bakılmaz: seçimden sonra pasifleşen model de cevap verir."""
+    price = price_at(model.prices, now)
+    if price is None or model.max_output_tokens is None:
+        return None
+    limit = min(request.max_output_tokens, model.max_output_tokens)
+    return _Candidate(model.id, model.gateway_model_name, limit, price)
+
+
+class Completion:
+    """Hazırlanmış tek bir cevap. started ve deadline, time.monotonic ile ölçülür."""
+
+    def __init__(
+        self,
+        gateway: ModelGateway,
+        request: CompletionRequest,
+        candidates: Sequence[_Candidate],
+        started: float,
+        deadline: float,
+    ) -> None:
+        self._gateway = gateway
+        self._request = request
+        self._candidates = candidates
+        self._started = started
+        self._deadline = deadline
+        self._text = ""
+
+    async def events(self) -> AsyncGenerator[CompletionEvent]:
+        """Metin parçaları, sonra tek bir CompletionDone ya da CompletionFailed.
+
+        Bir kez okunur. Çağıran contextlib.aclosing ile açar, yarıda bırakırsa sağlayıcıya
+        giden çağrı da hemen kapanır.
+        """
+        for candidate in self._candidates:
+            try:
+                async with aclosing(self._attempt(candidate)) as events:
+                    async for event in events:
+                        yield event
+                return
+            except TimeoutError:
+                yield self._failed(candidate, "timeout")
+                return
+            except ProviderError as error:
+                self._log_failure(candidate, error)
+                # Kullanıcı metni görmeye başladıysa başka bir model baştan yazamaz.
+                if self._text or candidate is self._candidates[-1]:
+                    yield self._failed(candidate, "provider_error")
+                    return
+
+    async def _attempt(self, candidate: _Candidate) -> AsyncGenerator[TextChunk | CompletionDone]:
+        if self._remaining() <= 0:
+            raise TimeoutError
+        stream = self._gateway.stream(
+            candidate.gateway_model_name, self._request.messages, candidate.max_output_tokens
+        )
+        async with aclosing(stream):
+            while True:
+                # Süre her parça için ayrı kurulur. yield sırasında açık kalsaydı izleyicinin
+                # gittiği an ile sayaç birbirine karışırdı.
+                async with asyncio.timeout(self._remaining()):
+                    part = await anext(stream)
+                if isinstance(part, Finished):
+                    yield self._done(candidate, part)
+                    return
+                self._text += part.text
+                yield part
+
+    def _done(self, candidate: _Candidate, finished: Finished) -> CompletionDone:
+        usage = finished.usage or self._counted()
+        return CompletionDone(
+            model_id=candidate.id,
+            fallback_from_model_id=self._fallback_from(candidate),
+            finish_reason=finished.reason,
+            usage=usage,
+            price=candidate.price,
+            cost=usage_cost(usage, candidate.price),
+            usage_estimated=finished.usage is None,
+            latency_ms=self._latency_ms(),
+        )
+
+    def _failed(self, candidate: _Candidate, code: FailureCode) -> CompletionFailed:
+        # Hiç metin gelmediyse sağlayıcının ne saydığı bilinmez, sayılar boş kalır.
+        usage = self._counted() if self._text else None
+        return CompletionFailed(
+            model_id=candidate.id,
+            fallback_from_model_id=self._fallback_from(candidate),
+            code=code,
+            usage=usage,
+            price=None if usage is None else candidate.price,
+            cost=0 if usage is None else usage_cost(usage, candidate.price),
+            usage_estimated=usage is not None,
+            latency_ms=self._latency_ms(),
+        )
+
+    def _counted(self) -> TokenUsage:
+        return count_interrupted((message.text for message in self._request.messages), self._text)
+
+    def _fallback_from(self, candidate: _Candidate) -> uuid.UUID | None:
+        primary = self._candidates[0]
+        return None if candidate is primary else primary.id
+
+    def _remaining(self) -> float:
+        return self._deadline - time.monotonic()
+
+    def _latency_ms(self) -> int:
+        return int((time.monotonic() - self._started) * 1000)
+
+    def _log_failure(self, candidate: _Candidate, error: ProviderError) -> None:
+        # Yedek cevap verirse bu hata son olayda görünmez, yalnızca burada kalır.
+        logger.warning(
+            "completion.attempt_failed",
+            extra={
+                "message_id": str(self._request.message_id),
+                "model_id": str(candidate.id),
+                "reason": error.reason,
+                "text_started": bool(self._text),
+            },
+        )

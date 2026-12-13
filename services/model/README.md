@@ -51,13 +51,26 @@ Komut LiteLLM'deki dört sahte modeli, fiyatlarını, `default` ve `trial` kural
 
 ## Model seçimi ve maliyet hesabı
 
-Kurallar `domain/selection.py` dosyasında, para hesabı `domain/pricing.py` dosyasında durur. Bu katman veritabanını ve HTTP'yi bilmez. Biten cevabın gerçek maliyeti ve yarıda kesilen cevabın token sayısı `domain/usage.py` dosyasında hesaplanır. Bunu henüz hiçbir uç kullanmıyor, cevap üretme ucu kullanacak. `application/estimate_completion.py` kuralı katalogdan alır ve tahmini hesaplatır. Testlerdeki beklenen tutarları elle hesapladım.
+Kurallar `domain/selection.py` dosyasında, para hesabı `domain/pricing.py` dosyasında durur. Bu katman veritabanını ve HTTP'yi bilmez. Biten cevabın gerçek maliyeti ve yarıda kesilen cevabın token sayısı `domain/usage.py` dosyasında hesaplanır. `application/estimate_completion.py` kuralı katalogdan alır ve tahmini hesaplatır. Testlerdeki beklenen tutarları elle hesapladım.
 
 Kuraldaki ana model kullanılamıyorsa ya da hiç kural yoksa uç `503` döner ve log'a `routing.unavailable` yazılır. Bu hata görülürse önce katalogdaki kurallara ve fiyatlara bakmak gerekir.
 
+## Cevap üretme
+
+Akış `application/create_completion.py` dosyasında. Henüz hiçbir uç kullanmıyor. İki adımı var. Önce istek katalogla hazırlanır, buradaki hata HTTP durum koduyla dönecek. Sonra cevap akar ve her sonuç son olayla bildirilir.
+
+| Ne oldu | Sonuç |
+|---|---|
+| Ana model metinden önce hata verdi | Yedek model kendi cevap sınırıyla çağrılır. |
+| Metin başladıktan sonra hata geldi | Cevap `provider_error` ile biter, yedeğe geçilmez. |
+| Yedek de hata verdi ya da yedek yok | Cevap `provider_error` ile biter. |
+| Süre doldu (en fazla 5 dakika) | Cevap `timeout` ile biter, yedeğe geçilmez. |
+
+Aynı modeli ikinci kez denemiyorum. Yedek model cevap verirse ana modelin hatası son olayda görünmez, yalnızca log'daki `completion.attempt_failed` satırında kalır. Ana model o denemede ücret aldıysa bu tutar raporlara girmez.
+
 ## LiteLLM'den cevap okuma
 
-`adapters/litellm.py` LiteLLM'in akan cevabını okur ve metin parçalarına çevirir. Uygulama katmanı onu `ports/model_gateway.py` arayüzüyle görür. Henüz hiçbir uç kullanmıyor.
+`adapters/litellm.py` LiteLLM'in akan cevabını okur ve metin parçalarına çevirir. Uygulama katmanı onu `ports/model_gateway.py` arayüzüyle görür.
 
 - LiteLLM yarıda kopan cevaptan sonra da `[DONE]` gönderiyor. Cevabı yalnızca bitiş nedeni geldiyse ve hata satırı yoksa tamamlanmış sayıyorum.
 - Her modelin kendi devre kesicisi var. Bozuk bir model diğerlerini kapatmıyor.

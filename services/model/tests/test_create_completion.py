@@ -1,0 +1,304 @@
+"""Cevap üretme senaryosu, bellek içi sahte bir katalog ve sahte modeller ile.
+
+Tutarlar elle hesaplandı, birimi USD mikro-cent. Ana model 1 milyon token için 3 $ ve 15 $,
+yedek model 1 $ ve 2 $.
+"""
+
+import asyncio
+import dataclasses
+import uuid
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import aclosing
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from model_service.application.create_completion import (
+    CompletionEvent,
+    CompletionRequest,
+    CreateCompletion,
+    UnknownModelError,
+)
+from model_service.domain.completion import (
+    ChatMessage,
+    CompletionDone,
+    CompletionFailed,
+    Finished,
+    ProviderError,
+    TextChunk,
+)
+from model_service.domain.pricing import TokenPrice
+from model_service.domain.selection import CatalogModel, RoutingRule, RoutingUnavailableError
+from model_service.domain.usage import TokenUsage
+
+pytestmark = pytest.mark.anyio
+NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
+PRICE = TokenPrice(300_000_000, 1_500_000_000, None, None, NOW)
+CHEAP = TokenPrice(100_000_000, 200_000_000, None, None, NOW)
+
+
+def _model(name: str, price: TokenPrice, max_output: int) -> CatalogModel:
+    return CatalogModel(uuid.uuid4(), "text", "active", name, 100_000, max_output, (price,))
+
+
+PRIMARY = _model("ana", PRICE, 1_000)
+FALLBACK = _model("yedek", CHEAP, 400)
+DONE = Finished("stop", TokenUsage(9, 22))
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+class InMemoryCatalog:
+    def __init__(self, *models: CatalogModel) -> None:
+        self._models = {model.id: model for model in models}
+
+    async def model(self, model_id: uuid.UUID) -> CatalogModel | None:
+        return self._models.get(model_id)
+
+    async def rule(self, task_type: str) -> RoutingRule | None:
+        raise NotImplementedError
+
+
+class FakeGateway:
+    """Model adına göre parçaları akıtır. Sayı o kadar saniye susar, istisna orada fırlatılır."""
+
+    def __init__(self, **scripts: list[TextChunk | Finished | ProviderError | float]) -> None:
+        self._scripts = scripts
+        self.calls: list[tuple[str, int]] = []
+        self.closed: list[str] = []
+
+    async def stream(
+        self, model: str, messages: Sequence[ChatMessage], max_output_tokens: int
+    ) -> AsyncGenerator[TextChunk | Finished]:
+        self.calls.append((model, max_output_tokens))
+        try:
+            for step in self._scripts[model]:
+                if isinstance(step, ProviderError):
+                    raise step
+                if isinstance(step, float):
+                    await asyncio.sleep(step)
+                else:
+                    yield step
+        finally:
+            self.closed.append(model)
+
+
+def _request(
+    primary: CatalogModel = PRIMARY, fallback: CatalogModel | None = FALLBACK, seconds: float = 60
+) -> CompletionRequest:
+    return CompletionRequest(
+        message_id=uuid.uuid4(),
+        # 40 bayt, yarıda kesilirse 10 token sayılır.
+        messages=[ChatMessage("user", "a" * 40)],
+        primary_model_id=primary.id,
+        fallback_model_id=None if fallback is None else fallback.id,
+        max_output_tokens=1_000,
+        deadline_at=NOW + timedelta(seconds=seconds),
+    )
+
+
+async def _run(
+    gateway: FakeGateway,
+    request: CompletionRequest | None = None,
+    models: Sequence[CatalogModel] = (PRIMARY, FALLBACK),
+) -> list[CompletionEvent]:
+    create = CreateCompletion(InMemoryCatalog(*models), gateway, clock=lambda: NOW)
+    completion = await create(request or _request())
+    async with aclosing(completion.events()) as events:
+        return [event async for event in events]
+
+
+def _without_latency(event: CompletionEvent) -> CompletionEvent:
+    assert isinstance(event, CompletionDone | CompletionFailed)
+    assert event.latency_ms >= 0
+    return dataclasses.replace(event, latency_ms=0)
+
+
+async def test_cevap_akar_ve_gercek_maliyetle_biter() -> None:
+    gateway = FakeGateway(ana=[TextChunk("Mer"), TextChunk("haba"), DONE])
+
+    *chunks, last = await _run(gateway)
+
+    assert chunks == [TextChunk("Mer"), TextChunk("haba")]
+    # 9 x 300 + 22 x 1.500 = 2.700 + 33.000.
+    assert _without_latency(last) == CompletionDone(
+        PRIMARY.id, None, "stop", TokenUsage(9, 22), PRICE, 35_700, False, 0
+    )
+    assert gateway.calls == [("ana", 1_000)]
+
+
+async def test_ana_model_baslamadan_hata_verirse_yedek_kendi_siniriyla_cagrilir() -> None:
+    gateway = FakeGateway(ana=[ProviderError("503")], yedek=[TextChunk("Selam"), DONE])
+
+    *chunks, last = await _run(gateway)
+
+    assert chunks == [TextChunk("Selam")]
+    # 9 x 100 + 22 x 200 = 900 + 4.400.
+    assert _without_latency(last) == CompletionDone(
+        FALLBACK.id, PRIMARY.id, "stop", TokenUsage(9, 22), CHEAP, 5_300, False, 0
+    )
+    assert gateway.calls == [("ana", 1_000), ("yedek", 400)]
+
+
+async def test_metin_basladiktan_sonraki_hata_yedege_gecmez() -> None:
+    # 10 giriş x 300 = 3.000 ve "Merhaba!" 8 bayt, yani 2 çıkış x 1.500 = 3.000.
+    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), ProviderError("stream_error")])
+
+    *chunks, last = await _run(gateway)
+
+    assert chunks == [TextChunk("Merhaba!")]
+    assert _without_latency(last) == CompletionFailed(
+        PRIMARY.id, None, "provider_error", TokenUsage(10, 2), PRICE, 6_000, True, 0
+    )
+    assert gateway.calls == [("ana", 1_000)]
+
+
+async def test_iki_model_de_hata_verirse_son_denenen_bildirilir() -> None:
+    gateway = FakeGateway(ana=[ProviderError("503")], yedek=[ProviderError("429")])
+
+    (last,) = await _run(gateway)
+
+    assert _without_latency(last) == CompletionFailed(
+        FALLBACK.id, PRIMARY.id, "provider_error", None, None, 0, False, 0
+    )
+
+
+async def test_yedegi_olmayan_secimde_hata_cevabi_bitirir() -> None:
+    (last,) = await _run(FakeGateway(ana=[ProviderError("503")]), _request(fallback=None))
+
+    assert _without_latency(last) == CompletionFailed(
+        PRIMARY.id, None, "provider_error", None, None, 0, False, 0
+    )
+
+
+async def test_sure_akarken_dolarsa_cevap_timeout_ile_biter() -> None:
+    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), 5.0, DONE])
+
+    async with asyncio.timeout(2):
+        *chunks, last = await _run(gateway, _request(seconds=0.05))
+
+    assert chunks == [TextChunk("Merhaba!")]
+    assert _without_latency(last) == CompletionFailed(
+        PRIMARY.id, None, "timeout", TokenUsage(10, 2), PRICE, 6_000, True, 0
+    )
+    assert gateway.closed == ["ana"]
+
+
+async def test_sure_metinden_once_dolarsa_yedege_gecilmez() -> None:
+    gateway = FakeGateway(ana=[5.0, DONE], yedek=[DONE])
+
+    async with asyncio.timeout(2):
+        (last,) = await _run(gateway, _request(seconds=0.05))
+
+    assert _without_latency(last) == CompletionFailed(
+        PRIMARY.id, None, "timeout", None, None, 0, False, 0
+    )
+    assert gateway.calls == [("ana", 1_000)]
+
+
+async def test_suresi_gecmis_istekte_model_hic_cagrilmaz() -> None:
+    gateway = FakeGateway(ana=[DONE])
+
+    (last,) = await _run(gateway, _request(seconds=0))
+
+    assert isinstance(last, CompletionFailed)
+    assert last.code == "timeout"
+    assert gateway.calls == []
+
+
+async def test_sayilar_gelmeden_tamamlanan_cevap_tahminle_hesaplanir() -> None:
+    *_, last = await _run(FakeGateway(ana=[TextChunk("Merhaba!"), Finished("length", None)]))
+
+    assert _without_latency(last) == CompletionDone(
+        PRIMARY.id, None, "length", TokenUsage(10, 2), PRICE, 6_000, True, 0
+    )
+
+
+async def test_secimden_sonra_pasiflesen_model_yine_cevap_verir() -> None:
+    inactive = dataclasses.replace(PRIMARY, status="inactive")
+
+    *_, last = await _run(FakeGateway(ana=[DONE]), models=[inactive])
+
+    assert isinstance(last, CompletionDone)
+
+
+async def test_fiyat_istegin_geldigi_andaki_fiyattir() -> None:
+    planned = TokenPrice(1, 1, None, None, NOW + timedelta(seconds=1))
+    model = dataclasses.replace(PRIMARY, prices=(planned, PRICE))
+
+    *_, last = await _run(FakeGateway(ana=[DONE]), models=[model])
+
+    assert isinstance(last, CompletionDone)
+    assert last.price == PRICE
+
+
+async def test_istenen_sinir_modelin_sinirini_asamaz() -> None:
+    gateway = FakeGateway(ana=[DONE])
+
+    await _run(gateway, models=[dataclasses.replace(PRIMARY, max_output_tokens=50)])
+
+    assert gateway.calls == [("ana", 50)]
+
+
+async def test_katalogda_olmayan_ana_model_akis_baslamadan_reddedilir() -> None:
+    with pytest.raises(UnknownModelError):
+        await _run(FakeGateway(), models=[FALLBACK])
+
+
+async def test_fiyati_olmayan_ana_model_akis_baslamadan_reddedilir() -> None:
+    with pytest.raises(RoutingUnavailableError):
+        await _run(FakeGateway(), models=[dataclasses.replace(PRIMARY, prices=())])
+
+
+async def test_kullanilamayan_yedek_denenmez() -> None:
+    unpriced = dataclasses.replace(FALLBACK, prices=())
+    gateway = FakeGateway(ana=[ProviderError("503")])
+
+    (last,) = await _run(gateway, models=[PRIMARY, unpriced])
+
+    assert isinstance(last, CompletionFailed)
+    assert (last.model_id, last.fallback_from_model_id) == (PRIMARY.id, None)
+
+
+async def test_izleyici_giderse_modele_giden_akis_hemen_kapanir() -> None:
+    gateway = FakeGateway(ana=[TextChunk("Mer"), 5.0, DONE])
+    create = CreateCompletion(InMemoryCatalog(PRIMARY), gateway, clock=lambda: NOW)
+    completion = await create(_request())
+
+    async with aclosing(completion.events()) as events:
+        assert await anext(events) == TextChunk("Mer")
+
+    assert gateway.closed == ["ana"]
+
+
+async def test_yedegin_kurtardigi_hata_loga_yazilir(caplog: pytest.LogCaptureFixture) -> None:
+    gateway = FakeGateway(ana=[ProviderError("503")], yedek=[DONE])
+
+    await _run(gateway)
+
+    (record,) = [r for r in caplog.records if r.message == "completion.attempt_failed"]
+    assert (record.__dict__["model_id"], record.__dict__["reason"]) == (str(PRIMARY.id), "503")
+
+
+async def test_istek_ne_derse_desin_cevap_ust_sinirda_biter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Gerçek sınır 5 dakika, testte kısaltıldı.
+    limit = timedelta(seconds=0.05)
+    monkeypatch.setattr("model_service.application.create_completion.COMPLETION_DEADLINE", limit)
+
+    async with asyncio.timeout(2):
+        (last,) = await _run(FakeGateway(ana=[5.0, DONE]), _request(seconds=3_600))
+
+    assert isinstance(last, CompletionFailed)
+    assert last.code == "timeout"
+
+
+async def test_gorsel_modeli_cevap_uretemez() -> None:
+    image = dataclasses.replace(PRIMARY, kind="image", max_output_tokens=None, prices=())
+
+    with pytest.raises(UnknownModelError):
+        await _run(FakeGateway(), models=[image])
