@@ -47,6 +47,7 @@ function AnswerState({ answer }: { answer: Answer }) {
       if (answer.finishReason === "length") {
         return <Note>Cevap uzunluk sınırına ulaştığı için burada bitti.</Note>;
       }
+      if (answer.finishReason === "cancelled") return <Note>Cevabı durdurdun.</Note>;
       if (answer.finishReason === "content_filter") {
         return <Note>Cevap, modelin içerik kuralları nedeniyle tamamlanmadı.</Note>;
       }

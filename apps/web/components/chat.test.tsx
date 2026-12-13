@@ -22,13 +22,13 @@ const props = () => ({ name: "Ayşe", workspaceId: "w1", onAsked: () => {}, onSt
 beforeEach(() => {
   requests = [];
   vi.stubGlobal("fetch", async (request: Request) => {
-    const text = request.method === "GET" ? "{}" : await request.text();
+    const text = request.method === "GET" ? "" : await request.text();
     return new Promise<Response>((reply) =>
       requests.push({
         path: new URL(request.url).pathname,
         cursor: new URL(request.url).searchParams.get("cursor"),
         key: request.headers.get("idempotency-key"),
-        body: JSON.parse(text),
+        body: JSON.parse(text || "{}"),
         reply,
       }),
     );
@@ -41,6 +41,7 @@ afterEach(cleanup);
 
 const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Mesajın" });
 const sendButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Gönder" });
+const stopButton = () => screen.queryByRole<HTMLButtonElement>("button", { name: "Durdur" });
 const write = (text: string) => fireEvent.change(box(), { target: { value: text } });
 const pressEnter = (init = {}) => fireEvent.keyDown(box(), { key: "Enter", ...init });
 
@@ -104,12 +105,86 @@ test("cevap sürerken yazılabilir ama gönderilemez", async () => {
   write("İki");
   pressEnter();
 
-  expect(sendButton().disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: "Gönder" })).toBeNull();
   expect(box().value).toBe("İki");
   expect(requests).toHaveLength(1);
 
   await send(sse("meta", META) + sse("delta", { text: "Tamam" }) + done());
   await vi.waitFor(() => expect(sendButton().disabled).toBe(false));
+  expect(stopButton()).toBeNull();
+});
+
+const cancelPath = "/api/v1/workspaces/w1/messages/m1/cancel";
+const accepted = () => Response.json({ id: "m1", status: "streaming" }, { status: 202 });
+
+test("durdurulan cevabın o ana kadarki metni ekranda kalır", async () => {
+  const { send } = await askAndStream("Anlat");
+  await send(sse("meta", META) + sse("delta", { text: "Bir varmış" }));
+  await screen.findByText("Bir varmış");
+
+  fireEvent.click(stopButton()!);
+  const cancel = await request(2);
+  expect(cancel.path).toBe(cancelPath);
+  expect(stopButton()?.disabled).toBe(true);
+  expect(document.activeElement).toBe(box());
+  await act(async () => cancel.reply(accepted()));
+  await send(done("cancelled"));
+
+  expect(await screen.findByText("Cevabı durdurdun.")).toBeDefined();
+  expect(screen.getByText("Bir varmış")).toBeDefined();
+  write("Devam et");
+  expect(sendButton().disabled).toBe(false);
+  expect(requests).toHaveLength(2);
+});
+
+test("cevap daha başlamadan durdurulursa istek, cevabın kimliği gelince gider", async () => {
+  const { send } = await askAndStream("Anlat");
+  fireEvent.click(stopButton()!);
+  expect(requests).toHaveLength(1);
+
+  await send(sse("meta", META));
+
+  expect((await request(2)).path).toBe(cancelPath);
+});
+
+test("ilk isteği yolda kaybolan cevap da durdurulabilir", async () => {
+  write("Anlat");
+  pressEnter();
+  const server = await request(1);
+  const problem = { code: "request_in_progress", message_id: "m1" };
+  await act(async () => server.reply(Response.json(problem, { status: 409 })));
+  await request(2);
+
+  fireEvent.click(stopButton()!);
+
+  expect((await request(3)).path).toBe(cancelPath);
+});
+
+test("durdurulamayan cevap akmaya devam eder, yeniden durdurulabilir", async () => {
+  const { send } = await askAndStream("Anlat");
+  await send(sse("meta", META) + sse("delta", { text: "Bir" }));
+  await screen.findByText("Bir");
+  fireEvent.click(stopButton()!);
+  await reject(2, 503, "service_unavailable");
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Cevap durdurulamadı. Yeniden deneyebilirsin.",
+  );
+  await send(sse("delta", { text: " varmış" }));
+  await screen.findByText("Bir varmış");
+  fireEvent.click(stopButton()!);
+  expect((await request(3)).path).toBe(cancelPath);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("Gönder'e çift tıklamak cevabı durdurmaz", async () => {
+  const { send } = await askAndStream("Anlat");
+  await send(sse("meta", META));
+
+  fireEvent.click(stopButton()!, { detail: 2 });
+
+  expect(stopButton()?.disabled).toBe(false);
+  expect(requests).toHaveLength(1);
 });
 
 test("ikinci soru aynı sohbete gider", async () => {
@@ -226,7 +301,8 @@ test("yenilenen sayfada eski mesajlar durur, hazırlanan cevap beklenir", async 
 
   expect(screen.getByText("Cevap bir")).toBeDefined();
   write("Üç");
-  expect(sendButton().disabled).toBe(true);
+  pressEnter();
+  expect(stopButton()).not.toBeNull();
 
   const server = await request(1);
   expect(server.path).toBe("/api/v1/workspaces/w1/messages/m2");

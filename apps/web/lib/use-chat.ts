@@ -1,7 +1,7 @@
 // Ekrandaki sohbetin durumu: sorular, akan cevap ve hatalar. Ağ işleri lib/answer.ts'tedir.
 import { useEffect, useReducer, useState } from "react";
 
-import { type AnswerEvent, ask, follow } from "./answer";
+import { type AnswerEvent, ask, cancel, follow } from "./answer";
 import type { Answer, OpenAnswer, Turn } from "./turns";
 
 // Daha önce kaydedilmiş sohbet.
@@ -25,11 +25,17 @@ type State = {
   olderCursor: string | null;
   // Kaydedilmeden geri dönen soru.
   rejected: { key: string; text: string; code: string } | null;
+  // Hazırlanan cevabın kimliği. Sunucudan gelen ilk bilgiyle belli olur.
+  openId: string | null;
+  stop: "idle" | "asked" | "failed";
 };
+
+const NOT_ANSWERING = { openId: null, stop: "idle" } as const;
 
 type Action =
   | { type: "older"; older: SavedChat }
   | { type: "asked"; key: string; text: string }
+  | { type: "stop"; stop: "asked" | "failed"; openId?: string }
   | { type: "answer"; key: string; event: AnswerEvent };
 
 export function useChat(
@@ -42,6 +48,8 @@ export function useChat(
     turns: saved?.turns ?? [],
     olderCursor: saved?.olderCursor ?? null,
     rejected: null,
+    openId: saved?.open?.messageId ?? null,
+    stop: "idle",
   });
   const [draft, setDraft] = useState("");
   const isBusy = state.turns.some(({ answer }) => !["finished", "failed"].includes(answer.status));
@@ -59,6 +67,19 @@ export function useChat(
     })();
     return () => void (isLeft = true);
   }, [workspaceId, openKey, openId]);
+
+  // Durdurma, cevabın kimliği belli olmadan da istenebilir. O zaman istek kimlikle birlikte gider.
+  const stoppingId = state.stop === "asked" ? state.openId : null;
+  useEffect(() => {
+    if (!stoppingId) return;
+    void cancel(workspaceId, stoppingId).then((isAccepted) => {
+      if (!isAccepted) dispatch({ type: "stop", stop: "failed", openId: stoppingId });
+    });
+  }, [workspaceId, stoppingId]);
+
+  function requestStop() {
+    if (isBusy) dispatch({ type: "stop", stop: "asked" });
+  }
 
   async function send() {
     const text = draft.trim();
@@ -86,7 +107,7 @@ export function useChat(
     dispatch({ type: "older", older });
   }
 
-  return { ...state, draft, setDraft, isBusy, send, addOlder };
+  return { ...state, draft, setDraft, isBusy, send, requestStop, addOlder };
 }
 
 function reduce(state: State, action: Action): State {
@@ -97,16 +118,22 @@ function reduce(state: State, action: Action): State {
   if (action.type === "asked") {
     const answer: Answer = { status: "thinking", text: "" };
     const turn = { key: action.key, question: action.text, answer };
-    return { ...state, turns: [...state.turns, turn], rejected: null };
+    return { ...state, ...NOT_ANSWERING, turns: [...state.turns, turn], rejected: null };
+  }
+  if (action.type === "stop") {
+    // İstek sonuçlanana kadar cevap bitmiş olabilir.
+    if (action.openId && action.openId !== state.openId) return state;
+    return { ...state, stop: action.stop };
   }
   const { key, event } = action;
   switch (event.type) {
     case "started":
-      return { ...state, conversationId: event.conversationId };
+      return { ...state, conversationId: event.conversationId, openId: event.messageId };
     case "rejected": {
       const text = state.turns.find((turn) => turn.key === key)?.question ?? "";
       return {
         ...state,
+        ...NOT_ANSWERING,
         turns: state.turns.filter((turn) => turn.key !== key),
         rejected: { key, text, code: event.code },
       };
@@ -114,6 +141,8 @@ function reduce(state: State, action: Action): State {
     default:
       return {
         ...state,
+        ...(event.type === "waiting" ? { openId: event.messageId } : {}),
+        ...(event.type === "finished" || event.type === "failed" ? NOT_ANSWERING : {}),
         turns: state.turns.map((turn) =>
           turn.key === key ? { ...turn, answer: next(turn.answer, event) } : turn,
         ),

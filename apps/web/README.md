@@ -2,7 +2,7 @@
 
 Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden geliyor.
 
-Şu an kullanıcı giriş yapıyor, mesaj yazıyor, cevabı akarken görüyor ve eski sohbetlerine kenar çubuğundan dönüyor. Markdown ve durdurma düğmesi dilim B'de gelecek.
+Şu an kullanıcı giriş yapıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor ve eski sohbetlerine kenar çubuğundan dönüyor. Markdown dilim B'de gelecek.
 
 ## Çalıştırmak
 
@@ -38,6 +38,7 @@ Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa i
 4. Sunucu 45 saniye boyunca hiçbir şey göndermezse bağlantıyı kopmuş sayarım. Wi-Fi değişince tarayıcı kopmayı kendisi fark etmeyebiliyor.
 5. İlk parçayla birlikte adres `/sohbet/<kimlik>` olur. Sayfa yenilenirse eski mesajlar okunur ve hazırlanan cevap aynı şekilde beklenir.
 6. Soru sunucuya hiç ulaşmazsa en fazla iki kez daha gönderilir. Her denemede aynı `Idempotency-Key` gittiği için ikinci bir cevap üretilmez.
+7. "Durdur" düğmesi `chat`'ten cevabı kesmesini ister. Akış `chat` cevabı kapatınca biter, o ana kadar gelen metin ekranda kalır ve kaydedilir. İstek ulaşmazsa cevap akmaya devam eder ve düğmeye yeniden basılabilir.
 
 ## Sohbetler arasında gezinme
 
