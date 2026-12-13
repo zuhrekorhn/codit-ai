@@ -4,7 +4,141 @@ Tablolar services/usage/SCHEMA.md dosyasına göre buraya eklenir.
 Alembic yeni bir migration yazarken bu tanımlarla veritabanını karşılaştırır.
 """
 
+from datetime import datetime
+
+from codit_platform.consumer import processed_events_table
 from codit_platform.db import NAMING_CONVENTION
-from sqlalchemy import MetaData
+from sqlalchemy import (
+    UUID,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Column,
+    Date,
+    DateTime,
+    Index,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+    UniqueConstraint,
+    false,
+    func,
+)
 
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+def _now(name: str) -> Column[datetime]:
+    return Column(name, DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+_TEXT_FIELDS = "num_nonnulls(input_tokens, output_tokens, input_per_mtok, output_per_mtok)"
+_UNIT_FIELDS = "num_nonnulls(unit, unit_count, unit_price)"
+
+# Ham kullanım kayıtları: biten her istek için bir satır. Satırlar değiştirilmez.
+# Tutarlar USD mikro-cent. Kimlikler başka servislerindir, bu yüzden FK değiller.
+usage_records = Table(
+    "tbl_usage_records",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("source", Text, nullable=False),
+    Column("ref_id", UUID(as_uuid=True), nullable=False),
+    Column("workspace_id", UUID(as_uuid=True)),
+    Column("user_id", UUID(as_uuid=True)),
+    Column("trial_session_id", UUID(as_uuid=True)),
+    Column("model_id", UUID(as_uuid=True)),
+    Column("status", Text, nullable=False),
+    Column("error_code", Text),
+    Column("input_tokens", Integer),
+    Column("output_tokens", Integer),
+    Column("unit", Text),
+    Column("unit_count", Integer),
+    Column("input_per_mtok", BigInteger),
+    Column("output_per_mtok", BigInteger),
+    Column("unit_price", BigInteger),
+    Column("cost", BigInteger, nullable=False),
+    Column("latency_ms", Integer),
+    Column("cached_input_tokens", Integer),
+    Column("cache_write_tokens", Integer),
+    Column("cache_read_per_mtok", BigInteger),
+    Column("cache_write_per_mtok", BigInteger),
+    Column("selection_mode", Text),
+    Column("requested_model_id", UUID(as_uuid=True)),
+    Column("task_type", Text),
+    Column("classifier_version", Text),
+    Column("fallback_from_model_id", UUID(as_uuid=True)),
+    Column("finish_reason", Text),
+    Column("usage_estimated", Boolean, nullable=False, server_default=false()),
+    Column("occurred_at", DateTime(timezone=True), nullable=False),
+    _now("recorded_at"),
+    UniqueConstraint("source", "ref_id"),
+    CheckConstraint("source IN ('chat', 'media')", name="source"),
+    CheckConstraint("status IN ('completed', 'failed')", name="status"),
+    CheckConstraint("workspace_id IS NOT NULL OR trial_session_id IS NOT NULL", name="owner"),
+    CheckConstraint("status = 'failed' OR model_id IS NOT NULL", name="model"),
+    CheckConstraint("(status = 'failed') = (error_code IS NOT NULL)", name="error_code"),
+    CheckConstraint("selection_mode IN ('auto', 'manual', 'trial')", name="selection_mode"),
+    CheckConstraint(
+        "finish_reason IN ('stop', 'length', 'cancelled', 'content_filter')", name="finish_reason"
+    ),
+    CheckConstraint("unit IN ('image', 'video_second')", name="unit"),
+    # Kayıt ya token'la ya birimle ölçülür ve o grubun bütün alanları doludur.
+    # Yalnızca hata kaydında ikisi de boş olabilir (sağlayıcıya hiç ulaşılmadı).
+    CheckConstraint(
+        f"({_TEXT_FIELDS} = 4 AND {_UNIT_FIELDS} = 0)"
+        f" OR ({_TEXT_FIELDS} = 0 AND {_UNIT_FIELDS} = 3)"
+        f" OR (status = 'failed' AND {_TEXT_FIELDS} = 0 AND {_UNIT_FIELDS} = 0)",
+        name="quantity",
+    ),
+    # LEAST boş değerleri atlar, yalnızca dolu sayılara bakar.
+    CheckConstraint(
+        "LEAST(input_tokens, output_tokens, unit_count, input_per_mtok, output_per_mtok,"
+        " unit_price, cost, latency_ms, cached_input_tokens, cache_write_tokens,"
+        " cache_read_per_mtok, cache_write_per_mtok) >= 0",
+        name="not_negative",
+    ),
+)
+# Kullanıcı ekranı: bu çalışma alanının son kullanımları.
+Index(
+    "ix_tbl_usage_records_workspace",
+    usage_records.c.workspace_id,
+    usage_records.c.occurred_at.desc(),
+)
+# Bir günün ham kayıtları: özet yeniden hesaplanırken okunur.
+Index("ix_tbl_usage_records_occurred_at", usage_records.c.occurred_at)
+
+# Günlük özet: her gün, çalışma alanı ve model için tek satır. Ham kayıttan üretilir.
+# workspace_id boşsa satır o günün bütün ücretsiz denemeleridir, model_id boşsa model
+# seçilmeden oluşan hatalar. Birincil anahtarda boş değer olamaz, bu yüzden ayrı bir id var.
+usage_daily = Table(
+    "tbl_usage_daily",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("usage_date", Date, nullable=False),
+    Column("workspace_id", UUID(as_uuid=True)),
+    Column("model_id", UUID(as_uuid=True)),
+    Column("request_count", Integer, nullable=False),
+    Column("failed_count", Integer, nullable=False),
+    Column("input_tokens", BigInteger, nullable=False),
+    Column("output_tokens", BigInteger, nullable=False),
+    Column("unit_count", BigInteger, nullable=False),
+    Column("total_cost", BigInteger, nullable=False),
+    Column("lost_cost", BigInteger, nullable=False),
+    _now("updated_at"),
+    # NULLS NOT DISTINCT: boş kimlikler de birbirinin aynısı sayılır, yoksa her deneme
+    # isteği kendi özet satırını açardı.
+    UniqueConstraint("usage_date", "workspace_id", "model_id", postgresql_nulls_not_distinct=True),
+    CheckConstraint("failed_count <= request_count", name="failed_count"),
+    CheckConstraint("lost_cost <= total_cost", name="lost_cost"),
+    CheckConstraint(
+        "LEAST(request_count, failed_count, input_tokens, output_tokens, unit_count,"
+        " total_cost, lost_cost) >= 0",
+        name="not_negative",
+    ),
+)
+# Bir çalışma alanının günlük kullanımı.
+Index("ix_tbl_usage_daily_workspace", usage_daily.c.workspace_id, usage_daily.c.usage_date)
+
+# İşlenmiş olayların kimlikleri. Tanımı libs/platform'da, bütün servislerde aynı.
+processed_events = processed_events_table(metadata)

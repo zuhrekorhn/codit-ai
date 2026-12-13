@@ -1,6 +1,6 @@
 # usage servisi
 
-Durum: kod iskeleti kuruldu (#45). Şimdilik yalnızca `GET /health` ucu var. Tablolar, olay tüketicileri ve uçlar sonraki fazlarda gelecek.
+Durum: tablolar kuruldu (#110). Olayları dinleyen worker aynı issue'nun ikinci parçasında gelecek. Şimdilik yalnızca `GET /health` ucu var, rapor uçları sonraki fazlarda yazılacak.
 
 ## Sorumluluk
 Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporlarını sunar. Mesaj içeriği görmez.
@@ -30,7 +30,7 @@ Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler k
 
 usage kendi `usage` veritabanına `USAGE_DATABASE_URL` adresiyle bağlanır. Örneği kökteki `.env.example` dosyasında. Ayar `usage_service/config.py` içindeki `UsageSettings` sınıfında.
 
-Tablolar `usage_service/adapters/tables.py` dosyasında tanımlanır, migration dosyaları `migrations/versions/` klasöründe durur. Henüz tablo ve migration yok. Komutlar ve kurallar chat'tekiyle aynı ([services/chat/README.md](../chat/README.md), "Veritabanı ve migration"), yalnızca yol değişir:
+Tablolar `usage_service/adapters/tables.py` dosyasında tanımlanır, migration dosyaları `migrations/versions/` klasöründe durur. Üç tablo var: ham kayıtlar, günlük özet ve işlenmiş olaylar. Kuralları [SCHEMA.md](SCHEMA.md)'de yazıyor, `tests/test_tables.py` onları gerçek PostgreSQL'de deniyor. Komutlar ve kurallar chat'tekiyle aynı ([services/chat/README.md](../chat/README.md), "Veritabanı ve migration"), yalnızca yol değişir:
 
 ```
 uv run alembic -c services/usage/pyproject.toml upgrade head

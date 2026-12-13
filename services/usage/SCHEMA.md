@@ -122,6 +122,7 @@ Kurallar:
 - `source` ve `status` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
 - `workspace_id` ya da `trial_session_id` sütunlarından en az biri dolu olmalıdır (CHECK).
 - `status = completed` ise `model_id` doludur (CHECK).
+- `error_code` yalnızca `status = failed` ise doludur ve o zaman boş olamaz (CHECK).
 - `selection_mode`, `finish_reason` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
 - `status = failed` ve `cost > 0` olan kayıtlar platformun kaybıdır: sağlayıcı ücret kesmiş, kullanıcıdan alınmamıştır. Admin raporunda ayrı gösterilir.
 - Router alanları (`selection_mode` … `finish_reason`) Faz 7'de router'ı ayarlamak için toplanır: "bu görev türünde hangi model seçildi, yedeğe ne sıklıkla geçildi, kullanıcı hangi modeli elle seçiyor?" Değerleri `model` servisi üretir, `chat` olayla iletir.
@@ -157,6 +158,7 @@ Kurallar:
 
 - `(usage_date, workspace_id, model_id)` benzersizdir. `workspace_id` boş olan satırlar da birbirinin aynısı sayılır (UNIQUE `NULLS NOT DISTINCT`), böylece bir gün ve model için tek bir deneme satırı olur. Aynı şekilde boş `model_id` için de günde tek satır olur. Bu üçlü birincil anahtar yapılmaz, çünkü birincil anahtarda boş değer olamaz; bu yüzden ayrı bir `id` vardır.
 - `failed_count <= request_count`, `lost_cost <= total_cost` (CHECK).
+- Sayılar ve tutarlar 0 ya da pozitiftir (CHECK).
 
 Örnek (8 Aralık, Ayşe'nin alanı):
 
