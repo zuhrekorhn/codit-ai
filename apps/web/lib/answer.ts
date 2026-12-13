@@ -1,0 +1,226 @@
+// Tarayıcıda çalışır: soruyu gönderir, akan cevabı okur, bağlantı koparsa cevabı bekler.
+// Kuralları contracts/openapi/chat.yaml'ın başında ve contracts/openapi/README.md'nin 3. bölümünde.
+import {
+  createApiClient,
+  type FinishReason,
+  type Message,
+  type StreamDelta,
+  type StreamDone,
+  type StreamError,
+  type StreamMeta,
+} from "@codit/api-client";
+import { EventSourceParserStream } from "eventsource-parser/stream";
+
+export type Question = {
+  workspaceId: string;
+  // null: bu ilk mesaj, sohbet onunla açılır.
+  conversationId: string | null;
+  text: string;
+  // Her sorunun kendi anahtarı. Aynı anahtarla tekrar gönderilen soru ikinci bir cevap üretmez.
+  key: string;
+};
+
+export type AnswerEvent =
+  | { type: "started"; conversationId: string; messageId: string }
+  // Cevabın yeni parçası.
+  | { type: "text"; text: string }
+  // Bağlantı koptu. Cevap sunucuda hazırlanmaya devam ediyor.
+  | { type: "waiting" }
+  // text doluysa cevabın tamamıdır, o ana kadar gelen parçaların yerine geçer.
+  | { type: "finished"; finishReason: FinishReason; text?: string }
+  // Soru kaydedildi ama cevap üretilemedi.
+  | { type: "failed"; code: string }
+  // Soru kaydedilmedi, kullanıcı yeniden gönderebilir.
+  | { type: "rejected"; code: string };
+
+const ATTEMPT_WAITS_MS = [0, 1000, 3000];
+// Arayüzün sunucusu 30 saniyede vazgeçiyor, tarayıcı ondan biraz uzun bekler.
+const REPLY_TIMEOUT_MS = 40_000;
+// Sunucu 15 saniyede bir boş satır yolluyor. Üç tanesi gelmediyse bağlantı kopmuştur.
+const SILENCE_MS = 45_000;
+const POLL_MS = 2000;
+const POLL_TIMEOUT_MS = 10_000;
+// Yarıda kalan cevabı chat'in bekçi görevi en geç 8 dakikada kapatıyor.
+const GIVE_UP_MS = 10 * 60_000;
+
+export async function* ask(question: Question): AsyncGenerator<AnswerEvent> {
+  for (const wait of ATTEMPT_WAITS_MS) {
+    await sleep(wait);
+    const reply = await send(question);
+    if (reply === "unreachable") continue;
+    if (reply instanceof ReadableStream) {
+      const left = yield* readStream(reply);
+      if (left === "nothing") continue;
+      if (left === "finished") return;
+      yield { type: "waiting" };
+      yield* follow(question.workspaceId, left.messageId);
+    } else if ("messageId" in reply) {
+      yield { type: "waiting" };
+      yield* follow(question.workspaceId, reply.messageId);
+    } else if ("status" in reply) {
+      yield* outcome(reply);
+    } else {
+      yield { type: "rejected", code: reply.code };
+    }
+    return;
+  }
+  yield { type: "rejected", code: "unreachable" };
+}
+
+// Arkada hazırlanan cevabı bitene kadar sorar.
+export async function* follow(workspaceId: string, messageId: string): AsyncGenerator<AnswerEvent> {
+  const deadline = Date.now() + GIVE_UP_MS;
+  while (Date.now() < deadline) {
+    const reply = await api()
+      .GET("/v1/workspaces/{workspace_id}/messages/{message_id}", {
+        params: { path: { workspace_id: workspaceId, message_id: messageId } },
+        signal: AbortSignal.timeout(POLL_TIMEOUT_MS),
+      })
+      .catch(() => null);
+    if (reply?.data && !isOpen(reply.data)) return yield* outcome(reply.data);
+    if (reply && [401, 403, 404].includes(reply.response.status)) {
+      return yield { type: "failed", code: codeOf(reply.error) };
+    }
+    await sleep(POLL_MS);
+  }
+  yield { type: "failed", code: "answer_unreachable" };
+}
+
+export function isOpen(message: Message) {
+  return message.status === "pending" || message.status === "streaming";
+}
+
+export function textOf(message: Message) {
+  return (message.content ?? []).map((part) => part.text).join("\n\n");
+}
+
+type Reply =
+  | "unreachable"
+  | ReadableStream<Uint8Array<ArrayBuffer>>
+  // Aynı anahtarlı ilk istek ulaşmış, cevabı hâlâ hazırlanıyor.
+  | { messageId: string }
+  // Aynı anahtarlı ilk isteğin cevabı bitmiş.
+  | Message
+  | { code: string };
+
+async function send({ workspaceId, conversationId, text, key }: Question): Promise<Reply> {
+  const waiting = new AbortController();
+  const timer = setTimeout(() => waiting.abort(), REPLY_TIMEOUT_MS);
+  const options = {
+    body: { content: [{ type: "text" as const, text }] },
+    parseAs: "stream" as const,
+    signal: waiting.signal,
+  };
+  const header = { "Idempotency-Key": key };
+  try {
+    const { data, error, response } = conversationId
+      ? await api().POST("/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages", {
+          ...options,
+          params: {
+            path: { workspace_id: workspaceId, conversation_id: conversationId },
+            header,
+          },
+        })
+      : await api().POST("/v1/workspaces/{workspace_id}/conversations", {
+          ...options,
+          params: { path: { workspace_id: workspaceId }, header },
+        });
+    // 502 ve 504: istek servise ulaşmadı ya da cevabı yolda kayboldu.
+    if ([502, 504].includes(response.status)) return "unreachable";
+    if (!data) return inProgress(error) ?? { code: codeOf(error) };
+    const isJson = response.headers.get("content-type")?.startsWith("application/json");
+    return isJson ? ((await new Response(data).json()) as Message) : data;
+  } catch {
+    return "unreachable";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Akışı okur ve geriye ne kaldığını söyler. "nothing": akış daha başlamadan koptu.
+async function* readStream(
+  body: ReadableStream<Uint8Array<ArrayBuffer>>,
+): AsyncGenerator<AnswerEvent, "nothing" | "finished" | { messageId: string }> {
+  const events = body
+    .pipeThrough(failWhenSilent())
+    .pipeThrough(new TextDecoderStream())
+    .pipeThrough(new EventSourceParserStream())
+    .getReader();
+  let messageId: string | undefined;
+  try {
+    for (let next = await events.read(); !next.done; next = await events.read()) {
+      const data: unknown = JSON.parse(next.value.data);
+      switch (next.value.event) {
+        case "meta": {
+          const meta = data as StreamMeta;
+          messageId = meta.message_id;
+          yield { type: "started", conversationId: meta.conversation_id, messageId };
+          break;
+        }
+        case "delta":
+          yield { type: "text", text: (data as StreamDelta).text };
+          break;
+        case "done":
+          yield { type: "finished", finishReason: (data as StreamDone).finish_reason };
+          return "finished";
+        case "error":
+          yield { type: "failed", code: (data as StreamError).code };
+          return "finished";
+      }
+    }
+  } catch {
+    // Bağlantı koptu ya da sustu. Akışın done gelmeden kapanmasıyla aynı durum.
+  } finally {
+    void events.cancel().catch(() => {});
+  }
+  return messageId ? { messageId } : "nothing";
+}
+
+// Wi-Fi değişince bağlantı açık görünüp susabiliyor. O zaman tarayıcı kendiliğinden hata vermez.
+function failWhenSilent() {
+  let timer: ReturnType<typeof setTimeout>;
+  const restart = (controller: TransformStreamDefaultController) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.error(new Error("silent")), SILENCE_MS);
+  };
+  return new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+    start: restart,
+    transform(chunk, controller) {
+      restart(controller);
+      controller.enqueue(chunk);
+    },
+    flush: () => clearTimeout(timer),
+  });
+}
+
+function* outcome(message: Message): Generator<AnswerEvent> {
+  yield { type: "started", conversationId: message.conversation_id, messageId: message.id };
+  if (message.status === "failed") {
+    yield { type: "failed", code: message.error_code ?? "unknown" };
+  } else {
+    const finishReason = message.finish_reason ?? "stop";
+    yield { type: "finished", finishReason, text: textOf(message) };
+  }
+}
+
+type Problem = { code?: string; message_id?: string; errors?: { code: string }[] } | undefined;
+
+function inProgress(error: unknown) {
+  const problem = error as Problem;
+  const isSameRequest = problem?.code === "request_in_progress" && problem.message_id;
+  return isSameRequest ? { messageId: isSameRequest } : null;
+}
+
+// Doğrulama hatasında asıl neden errors içindedir (ör. too_long).
+function codeOf(error: unknown) {
+  const problem = error as Problem;
+  return problem?.errors?.[0]?.code ?? problem?.code ?? "unknown";
+}
+
+function api() {
+  return createApiClient({ baseUrl: `${location.origin}/api` });
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

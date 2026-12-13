@@ -1,0 +1,31 @@
+// Hata kodlarının kullanıcıya gösterilen Türkçe karşılığı. Sunucu metin değil kod gönderir
+// (contracts/openapi/README.md, 1. bölüm). Bilinmeyen kod genel bir metin alır.
+
+// Soru kaydedilmedi. Yazılan metin kutuda durduğu için kullanıcı yeniden gönderebilir.
+const REJECTED: Record<string, string> = {
+  unreachable: "Sunucuya ulaşılamadı. Bağlantını kontrol edip yeniden gönder.",
+  service_unavailable: "Şu an yoğunluk var. Biraz sonra yeniden gönder.",
+  rate_limited: "Çok hızlı mesaj gönderdin. Biraz bekleyip yeniden dene.",
+  answer_in_progress: "Bu sohbette başka bir cevap hazırlanıyor. O bitince yeniden gönder.",
+  insufficient_credit: "Kredin bu mesaja yetmiyor.",
+  too_long: "Mesajın çok uzun. En fazla 100.000 karakter yazabilirsin.",
+  context_too_long: "Bu sohbet çok uzadı. Yeni bir sohbet açıp devam edebilirsin.",
+  model_not_available: "Seçtiğin model şu an kullanılamıyor.",
+  not_found: "Bu sohbet bulunamadı. Silinmiş olabilir.",
+  unauthenticated: "Oturumun sona ermiş. Yeniden giriş yapman gerekiyor.",
+};
+
+// Soru kaydedildi ama cevap tamamlanamadı.
+const FAILED: Record<string, string> = {
+  timeout: "Cevap çok uzun sürdüğü için yarıda kaldı.",
+  answer_unreachable: "Cevaba ulaşılamadı. Bağlantını kontrol edip sayfayı yenile.",
+  unauthenticated: "Oturumun sona ermiş. Yeniden giriş yapınca cevabı görebilirsin.",
+};
+
+export function rejectedText(code: string) {
+  return REJECTED[code] ?? "Mesajın gönderilemedi. Biraz sonra yeniden dene.";
+}
+
+export function failedText(code: string) {
+  return FAILED[code] ?? "Cevap tamamlanamadı. Sorunu biraz sonra yeniden sorabilirsin.";
+}

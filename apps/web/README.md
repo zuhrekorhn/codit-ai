@@ -30,6 +30,14 @@ Adres olarak her zaman `localhost` kullan. Keycloak `127.0.0.1` adresinde çalı
 
 Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa istek en fazla iki kez tekrarlanır, yine olmazsa ekranda "Tekrar dene" düğmesi çıkar. Oturum yalnızca Keycloak bittiğini söylediğinde silinir.
 
+## Cevap nasıl akıyor
+
+1. Tarayıcı soruyu `/api/v1/...` adresine gönderir. Arayüzün sunucusu isteğe token'ı ekler ve gateway'e iletir.
+2. Cevap parça parça gelir, sunucu parçaları biriktirmez.
+3. Bağlantı koparsa cevap `chat`'te hazırlanmaya devam eder. Tarayıcı iki saniyede bir mesajı sorar, bitince tamamını alır.
+4. Sunucu 45 saniye boyunca hiçbir şey göndermezse bağlantıyı kopmuş sayarım. Wi-Fi değişince tarayıcı kopmayı kendisi fark etmeyebiliyor.
+5. Soru sunucuya hiç ulaşmazsa en fazla iki kez daha gönderilir. Her denemede aynı `Idempotency-Key` gittiği için ikinci bir cevap üretilmez.
+
 ## Kontroller
 
 CI'da çalışanların aynısı, repo kökünden:
@@ -53,6 +61,8 @@ npm run build         # canlıya çıkacak hali derler
 | `app/api/v1/[...path]` | Tarayıcının servislere ulaştığı kapı. İsteğe token'ı ekleyip iletir |
 | `proxy.ts` | Her sayfadan önce çalışır, süresi bitmek üzere olan token'ı yeniler |
 | `lib/profile.ts` | Profili açar ve okur |
+| `lib/answer.ts` | Tarayıcıda çalışır. Soruyu gönderir, akan cevabı okur, bağlantı koparsa cevabı bekler |
+| `lib/problem-text.ts` | Hata kodlarının Türkçe karşılığı |
 | `lib/gateway.ts` | Servislere giden istekler: zaman aşımı ve tekrar deneme |
 | `lib/keycloak.ts` | Keycloak ile konuşan tek dosya |
 | `lib/session.ts` | Şifreli oturum çerezi |

@@ -1,7 +1,7 @@
 import createClient, { type ClientOptions } from "openapi-fetch";
 
 import type { paths as AccountPaths } from "./generated/account";
-import type { paths as ChatPaths } from "./generated/chat";
+import type { components as ChatComponents, paths as ChatPaths } from "./generated/chat";
 import type { paths as ModelPaths } from "./generated/model";
 
 // /internal/ uçlarını çıkarır. Onları yalnızca servisler birbirine karşı kullanır,
@@ -18,3 +18,12 @@ type PublicPaths = Public<AccountPaths> & Public<ChatPaths> & Public<ModelPaths>
 export function createApiClient(options: ClientOptions) {
   return createClient<PublicPaths>(options);
 }
+
+// Arayüzün adıyla kullandığı chat türleri.
+type ChatSchemas = ChatComponents["schemas"];
+export type Message = ChatSchemas["Message"];
+export type FinishReason = ChatSchemas["StreamDone"]["finish_reason"];
+export type StreamMeta = ChatSchemas["StreamMeta"];
+export type StreamDelta = ChatSchemas["StreamDelta"];
+export type StreamDone = ChatSchemas["StreamDone"];
+export type StreamError = ChatSchemas["StreamError"];
