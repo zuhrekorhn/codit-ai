@@ -6,8 +6,10 @@ göre denetlenir.
 
 import asyncio
 import json
+import threading
 import uuid
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -38,17 +40,36 @@ class FakeVerifier:
         return {"azp": "chat"}
 
 
+class SilentAfterStart(httpx2.AsyncByteStream):
+    """Bir parça metin gönderir, sonra bağlantı kapatılana kadar susar."""
+
+    def __init__(self) -> None:
+        self.silent = threading.Event()
+        self.closed = threading.Event()
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield b'data: {"choices": [{"delta": {"content": "Merhaba!"}}]}\n\n'
+        self.silent.set()
+        await asyncio.sleep(30)
+
+    async def aclose(self) -> None:
+        self.closed.set()
+
+
 class FakeLiteLLM:
-    """fake-chat cevap verir, fake-cut yarıda kalır, fake-error 503 döner."""
+    """fake-chat cevap verir, fake-cut yarıda kalır, fake-error 503 döner, fake-slow susar."""
 
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
+        self.slow = SilentAfterStart()
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         body = json.loads(request.content)
         self.calls.append(body)
         if body["model"] == "fake-error":
             return httpx2.Response(503)
+        if body["model"] == "fake-slow":
+            return httpx2.Response(200, stream=self.slow)
         chunks: list[dict[str, Any]] = [
             {"choices": [{"delta": {"content": "Mer"}}]},
             {"choices": [{"delta": {"content": "haba\n"}}]},
@@ -253,5 +274,55 @@ def test_redise_ulasilamazsa_503_doner_ve_model_cagrilmaz(
 
 def test_token_olmadan_girilmez(settings: ModelApiSettings) -> None:
     response = TestClient(create_app(settings)).post(URL, json=_body())
+
+    assert (response.status_code, response.json()["code"]) == (401, "unauthenticated")
+
+
+def test_akan_cevap_durdurulur(client: TestClient, litellm: FakeLiteLLM) -> None:
+    body = _body("fake-slow", "fake-chat")
+    with ThreadPoolExecutor() as pool:
+        completion = pool.submit(client.post, URL, json=body)
+        assert litellm.slow.silent.wait(10)
+
+        response = client.post(f"{URL}/{body['message_id']}/cancel")
+
+        (_, delta), (last, done) = _events(completion.result(10).text)
+    assert (response.status_code, response.content) == (202, b"")
+    assert delta == {"text": "Merhaba!"}
+    assert (last, done["finish_reason"]) == ("done", "cancelled")
+    _check(done, "CompletionDone")
+    # "selam" 5, "Merhaba!" 8 bayt: 1 x 300 + 2 x 1.500.
+    assert (done["input_tokens"], done["output_tokens"], done["cost"]) == (1, 2, 3_300)
+    assert done["usage_estimated"] is True
+    assert litellm.slow.closed.is_set()
+    assert len(litellm.calls) == 1
+
+
+def test_baslamadan_durdurulan_cevap_sifir_tokenla_biter(
+    client: TestClient, litellm: FakeLiteLLM
+) -> None:
+    body = _body()
+    assert client.post(f"{URL}/{body['message_id']}/cancel").status_code == 202
+
+    ((last, done),) = _events(client.post(URL, json=body).text)
+
+    assert (last, done["finish_reason"]) == ("done", "cancelled")
+    _check(done, "CompletionDone")
+    assert (done["input_tokens"], done["output_tokens"], done["cost"]) == (0, 0, 0)
+    assert litellm.calls == []
+
+
+def test_durdurma_isareti_konamazsa_503_doner(
+    live_settings: ModelApiSettings, litellm: FakeLiteLLM
+) -> None:
+    closed = live_settings.model_copy(update={"redis_url": SecretStr("redis://127.0.0.1:1")})
+    with _client(closed, litellm) as client:
+        response = client.post(f"{URL}/{uuid.uuid4()}/cancel")
+
+    assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
+
+
+def test_durdurma_ucuna_token_olmadan_girilmez(settings: ModelApiSettings) -> None:
+    response = TestClient(create_app(settings)).post(f"{URL}/{uuid.uuid4()}/cancel")
 
     assert (response.status_code, response.json()["code"]) == (401, "unauthenticated")

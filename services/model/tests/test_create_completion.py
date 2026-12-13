@@ -31,6 +31,7 @@ from model_service.domain.completion import (
 from model_service.domain.pricing import TokenPrice
 from model_service.domain.selection import CatalogModel, RoutingRule, RoutingUnavailableError
 from model_service.domain.usage import TokenUsage
+from model_service.ports.cancellations import CancellationsUnavailableError
 
 pytestmark = pytest.mark.anyio
 NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
@@ -72,6 +73,25 @@ class InMemoryClaims:
             return False
         self.claimed.add(message_id)
         return True
+
+
+class InMemoryCancellations:
+    """after verilirse işaret ilk bakıştan o kadar saniye sonra konmuş olur."""
+
+    def __init__(self, after: float | None = None, *, available: bool = True) -> None:
+        self._after = after
+        self._available = available
+        self._first_look: float | None = None
+
+    async def request(self, message_id: uuid.UUID) -> None:
+        raise NotImplementedError
+
+    async def requested(self, message_id: uuid.UUID) -> bool:
+        if not self._available:
+            raise CancellationsUnavailableError("ConnectionError")
+        now = asyncio.get_running_loop().time()
+        self._first_look = now if self._first_look is None else self._first_look
+        return self._after is not None and now - self._first_look >= self._after
 
 
 class FakeGateway:
@@ -117,9 +137,16 @@ async def _run(
     request: CompletionRequest | None = None,
     models: Sequence[CatalogModel] = (PRIMARY, FALLBACK),
     claims: InMemoryClaims | None = None,
+    cancellations: InMemoryCancellations | None = None,
 ) -> list[CompletionEvent]:
-    claims = claims or InMemoryClaims()
-    create = CreateCompletion(InMemoryCatalog(*models), claims, gateway, clock=lambda: NOW)
+    create = CreateCompletion(
+        InMemoryCatalog(*models),
+        claims or InMemoryClaims(),
+        cancellations or InMemoryCancellations(),
+        gateway,
+        clock=lambda: NOW,
+        cancel_poll_seconds=0.01,
+    )
     completion = await create(request or _request())
     async with aclosing(completion.events()) as events:
         return [event async for event in events]
@@ -280,7 +307,11 @@ async def test_kullanilamayan_yedek_denenmez() -> None:
 async def test_izleyici_giderse_modele_giden_akis_hemen_kapanir() -> None:
     gateway = FakeGateway(ana=[TextChunk("Mer"), 5.0, DONE])
     create = CreateCompletion(
-        InMemoryCatalog(PRIMARY), InMemoryClaims(), gateway, clock=lambda: NOW
+        InMemoryCatalog(PRIMARY),
+        InMemoryClaims(),
+        InMemoryCancellations(),
+        gateway,
+        clock=lambda: NOW,
     )
     completion = await create(_request())
 
@@ -339,3 +370,81 @@ async def test_reddedilen_istek_mesaji_harcamaz() -> None:
         await _run(FakeGateway(), models=[], claims=claims)
 
     assert claims.claimed == set()
+
+
+async def test_durdurulan_cevap_o_ana_kadarki_maliyetle_biter() -> None:
+    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), 5.0, DONE], yedek=[DONE])
+
+    async with asyncio.timeout(2):
+        *chunks, last = await _run(gateway, cancellations=InMemoryCancellations(after=0.05))
+
+    assert chunks == [TextChunk("Merhaba!")]
+    # 10 giriş x 300 = 3.000 ve "Merhaba!" 8 bayt, yani 2 çıkış x 1.500 = 3.000.
+    assert _without_latency(last) == CompletionDone(
+        PRIMARY.id, None, "cancelled", TokenUsage(10, 2), PRICE, 6_000, True, 0
+    )
+    assert gateway.calls == [("ana", 1_000)]
+    assert gateway.closed == ["ana"]
+
+
+async def test_hic_susmayan_model_de_durur() -> None:
+    gateway = FakeGateway(ana=[step for _ in range(500) for step in (TextChunk("a"), 0.02)])
+
+    async with asyncio.timeout(2):
+        *chunks, last = await _run(gateway, cancellations=InMemoryCancellations(after=0.05))
+
+    assert 0 < len(chunks) < 100
+    assert isinstance(last, CompletionDone)
+    assert last.finish_reason == "cancelled"
+    assert gateway.closed == ["ana"]
+
+
+async def test_metin_gelmeden_durdurulan_cevapta_yalnizca_giris_sayilir() -> None:
+    gateway = FakeGateway(ana=[5.0, DONE])
+
+    async with asyncio.timeout(2):
+        (last,) = await _run(gateway, cancellations=InMemoryCancellations(after=0.05))
+
+    assert _without_latency(last) == CompletionDone(
+        PRIMARY.id, None, "cancelled", TokenUsage(10, 0), PRICE, 3_000, True, 0
+    )
+
+
+async def test_baslamadan_durdurulan_cevapta_model_hic_cagrilmaz() -> None:
+    gateway = FakeGateway(ana=[DONE])
+
+    (last,) = await _run(gateway, cancellations=InMemoryCancellations(after=0))
+
+    assert _without_latency(last) == CompletionDone(
+        PRIMARY.id, None, "cancelled", TokenUsage(0, 0), PRICE, 0, False, 0
+    )
+    assert gateway.calls == []
+
+
+async def test_durdurulan_cevap_yedege_gecmez() -> None:
+    class StopWhenPrimaryFails(InMemoryCancellations):
+        async def requested(self, message_id: uuid.UUID) -> bool:
+            return gateway.closed == ["ana"]
+
+    gateway = FakeGateway(ana=[ProviderError("503")], yedek=[DONE])
+
+    (last,) = await _run(gateway, cancellations=StopWhenPrimaryFails())
+
+    # Denenen tek model ana modeldi. Metin vermeden hata verdiği için ücreti sayılmaz.
+    assert _without_latency(last) == CompletionDone(
+        PRIMARY.id, None, "cancelled", TokenUsage(0, 0), PRICE, 0, False, 0
+    )
+    assert gateway.calls == [("ana", 1_000)]
+
+
+async def test_isarete_bakilamazsa_cevap_sonuna_kadar_uretilir(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    gateway = FakeGateway(ana=[TextChunk("Merhaba"), 0.1, DONE])
+
+    *_, last = await _run(gateway, cancellations=InMemoryCancellations(available=False))
+
+    assert isinstance(last, CompletionDone)
+    assert last.finish_reason == "stop"
+    # İşarete tekrar tekrar bakılır, hata yine de her cevapta bir kez yazılır.
+    assert [r.message for r in caplog.records].count("cancellations.unavailable") == 1
