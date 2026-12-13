@@ -37,6 +37,8 @@ GATEWAY = "http://127.0.0.1:8000"
 # önemli olan cevabın Traefik'ten değil servisten gelmesi.
 GATEWAY_PATHS = {"account": "/v1/me", "chat": "/v1/trial/conversations", "model": "/v1/models"}
 RABBITMQ_API = "http://127.0.0.1:15672/api"
+# RabbitMQ'ya sürekli bağlı duran süreçler. Bağlantı adları compose.yaml'daki ?name= değeri.
+WORKERS = ("chat-worker", "usage-worker")
 
 # chat konteynerinin içinden, yani Docker ağından ulaşılması gereken adresler.
 IN_NETWORK_TARGETS = [
@@ -185,9 +187,10 @@ def check_rabbitmq() -> str:
         raise CheckError("codit.events exchange'i yok, rabbitmq-setup çalışmamış")
     _, _, body = _get(f"{RABBITMQ_API}/connections", headers)
     names = [item.get("client_properties", {}).get("connection_name") for item in json.loads(body)]
-    if "chat-worker" not in names:
-        raise CheckError("chat-worker RabbitMQ'ya bağlı değil")
-    return "codit.events kurulu, chat-worker bağlı"
+    missing = [worker for worker in WORKERS if worker not in names]
+    if missing:
+        raise CheckError(f"RabbitMQ'ya bağlı değil: {', '.join(missing)}")
+    return f"codit.events kurulu, {' ve '.join(WORKERS)} bağlı"
 
 
 CHECKS: list[tuple[str, Callable[[], str]]] = [

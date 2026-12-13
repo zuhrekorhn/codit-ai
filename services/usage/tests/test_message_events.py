@@ -1,0 +1,88 @@
+"""message.completed ve message.failed olaylarının kullanım kaydına çevrilmesi."""
+
+import json
+import uuid
+from collections.abc import Callable
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+from codit_platform.consumer import Event, PermanentEventError
+
+from usage_service.adapters.message_events import to_usage_record
+
+EXAMPLES = Path(__file__).resolve().parents[3] / "contracts" / "events" / "examples"
+MESSAGE_EXAMPLES = [
+    pytest.param(path, id=f"{path.parent.name}-{path.stem}")
+    for path in sorted(EXAMPLES.glob("message.*/*.json"))
+]
+
+
+def test_basarili_cevabin_sayilari_olaydan_gelir() -> None:
+    body = (EXAMPLES / "message.completed.v1" / "valid-member-manual-cancelled.json").read_bytes()
+
+    record = to_usage_record(Event.model_validate_json(body))
+
+    assert record.source == "chat"
+    assert record.ref_id == uuid.UUID("c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e02")
+    assert (record.status, record.error_code) == ("completed", None)
+    assert (record.input_tokens, record.output_tokens) == (800, 120)
+    assert (record.input_per_mtok, record.output_per_mtok) == (250_000_000, 1_000_000_000)
+    assert record.cost == 320_000
+    assert (record.finish_reason, record.usage_estimated) == ("cancelled", True)
+    assert record.occurred_at == datetime(2026, 12, 10, 9, 35, tzinfo=UTC)
+
+
+def test_hatali_cevabin_kodu_olaydan_gelir() -> None:
+    body = (EXAMPLES / "message.failed.v1" / "valid-trial-model-unavailable.json").read_bytes()
+
+    record = to_usage_record(Event.model_validate_json(body))
+
+    assert (record.status, record.error_code) == ("failed", "model_unavailable")
+    assert record.workspace_id is None
+    assert record.trial_session_id == uuid.UUID("b7c8d9e0-f1a2-4b3c-8d4e-5f6a7b8c9d02")
+    assert (record.input_tokens, record.cost, record.latency_ms) == (None, 0, None)
+
+
+@pytest.mark.parametrize(
+    ("occurred_at", "day"),
+    [
+        # İstanbul UTC'den 3 saat ileride, gün orada 21:00 UTC'de değişir.
+        ("2026-12-10T20:59:59Z", date(2026, 12, 10)),
+        ("2026-12-10T21:00:00Z", date(2026, 12, 11)),
+    ],
+)
+def test_gun_istanbul_saatine_gore_belirlenir(
+    make_event: Callable[..., bytes], occurred_at: str, day: date
+) -> None:
+    body = make_event("message.completed.v1/valid-trial", occurred_at=occurred_at)
+
+    assert to_usage_record(Event.model_validate_json(body)).usage_date == day
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        pytest.param({"cost": None}, id="maliyet_yok"),
+        pytest.param({"cost": 0.5}, id="maliyet_tam_sayi_degil"),
+        pytest.param({"selection_mode": "router"}, id="secim_bilinmiyor"),
+        pytest.param({"model_id": "sonnet"}, id="kimlik_degil"),
+    ],
+)
+def test_sozlesmeye_uymayan_icerik_hic_islenemez(
+    make_event: Callable[..., bytes], changes: dict[str, Any]
+) -> None:
+    body = make_event("message.completed.v1/valid-member-auto", **changes)
+
+    with pytest.raises(PermanentEventError):
+        to_usage_record(Event.model_validate_json(body))
+
+
+@pytest.mark.parametrize("path", MESSAGE_EXAMPLES)
+def test_sozlesmedeki_her_ornek_cevrilir(path: Path) -> None:
+    event = json.loads(path.read_text(encoding="utf-8"))
+
+    record = to_usage_record(Event.model_validate(event))
+
+    assert str(record.ref_id) == event["payload"]["message_id"]

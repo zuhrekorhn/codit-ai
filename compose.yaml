@@ -239,7 +239,7 @@ services:
     restart: "no"
 
   # Kullanım servisi: kullanım kayıtları, maliyet özetleri ve admin raporları.
-  # Traefik'te yolu yok, dışarıdan çağrılmıyor. Olayları RabbitMQ'dan dinleyecek.
+  # Traefik'te yolu yok, dışarıdan çağrılmıyor. Olayları usage-worker dinler.
   usage:
     build:
       context: .
@@ -251,6 +251,29 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+    restart: unless-stopped
+
+  # usage'ın arka plan süreci. usage.events kuyruğunu dinler, biten her cevabın token sayısını
+  # ve maliyetini kaydeder. Kuyruğu rabbitmq-setup açar, kuyruk yoksa worker açılmaz.
+  usage-worker:
+    build:
+      context: .
+      dockerfile: services/usage/Dockerfile
+    profiles: [apps]
+    command: ["python", "-m", "usage_service.worker"]
+    depends_on:
+      usage-migrate:
+        condition: service_completed_successfully
+      rabbitmq-setup:
+        condition: service_completed_successfully
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      USAGE_DATABASE_URL: postgresql+psycopg://usage:${USAGE_DB_PASSWORD}@postgres:5432/usage
+      RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=usage-worker
+    # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
+    healthcheck:
+      disable: true
     restart: unless-stopped
 
   chat-migrate:

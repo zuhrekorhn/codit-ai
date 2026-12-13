@@ -3,20 +3,17 @@
 API'yle aynı imajda, ayrı bir konteynerde çalışır:
     python -m chat_service.worker
 
-Docker konteyneri durdururken SIGTERM gönderir. Worker o anki turu bitirir ve kapanır.
-Relay takılırsa (RelayStuckError) süreç hatayla kapanır, Docker onu yeniden başlatır.
+Durdurulunca o anki turu bitirir ve kapanır (codit_platform.worker). Relay takılırsa
+(RelayStuckError) süreç hatayla kapanır, Docker onu yeniden başlatır.
 """
 
 import asyncio
 import contextlib
 import logging
-import signal
-import sys
 
 from codit_platform.db import create_engine
-from codit_platform.log import configure_logging
 from codit_platform.outbox_relay import EXCHANGE, run_relay
-from codit_platform.telemetry import configure_telemetry
+from codit_platform.worker import run_worker
 
 from chat_service.adapters.answers import SqlOpenAnswers
 from chat_service.adapters.tables import outbox
@@ -65,25 +62,9 @@ async def _watch(close_stale: CloseStaleAnswers, stop: asyncio.Event) -> None:
             await asyncio.wait_for(stop.wait(), WATCHDOG_INTERVAL_SECONDS)
 
 
-async def _main() -> None:
-    settings = ChatWorkerSettings()
-    configure_logging(service=SERVICE, level=settings.log_level)
-    # Bekleyen izler ve log'lar süreç kapanırken gönderilir (sağlayıcılar bunu kendisi yapar).
-    configure_telemetry(None, service=SERVICE, settings=settings)
-
-    stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for signum in (signal.SIGTERM, signal.SIGINT):
-        # Windows'ta sinyal dinlenemez. Orada Ctrl+C süreci doğrudan keser.
-        with contextlib.suppress(NotImplementedError):
-            loop.add_signal_handler(signum, stop.set)
-    await run(settings, stop)
-
-
 def main() -> None:
-    # psycopg'nin async hali Windows'un varsayılan olay döngüsüyle çalışmaz.
-    factory = asyncio.SelectorEventLoop if sys.platform == "win32" else None
-    asyncio.run(_main(), loop_factory=factory)
+    settings = ChatWorkerSettings()
+    run_worker(SERVICE, settings, lambda stop: run(settings, stop))
 
 
 if __name__ == "__main__":

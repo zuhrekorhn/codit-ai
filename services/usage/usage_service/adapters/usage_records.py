@@ -1,0 +1,64 @@
+"""Kullanım kaydının PostgreSQL'e yazılması (ports/usage_records.py'nin gerçek hali)."""
+
+import dataclasses
+import uuid
+
+from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from usage_service.adapters.tables import usage_daily, usage_records
+from usage_service.domain.usage_record import UsageRecord
+
+# Özet satırında her yeni kayıtla artan sütunlar.
+_TOTALS = (
+    "request_count",
+    "failed_count",
+    "input_tokens",
+    "output_tokens",
+    "unit_count",
+    "total_cost",
+    "lost_cost",
+)
+
+
+class SqlUsageRecords:
+    """Çağıranın session'ıyla yazar, commit etmez."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, record: UsageRecord) -> bool:
+        # Kaydın alanları tablonun sütunlarıyla aynı adı taşır.
+        statement = (
+            insert(usage_records)
+            .values(id=uuid.uuid4(), **dataclasses.asdict(record))
+            .on_conflict_do_nothing(index_elements=["source", "ref_id"])
+            .returning(usage_records.c.id)
+        )
+        return (await self._session.execute(statement)).first() is not None
+
+    async def add_to_day(self, record: UsageRecord) -> None:
+        statement = insert(usage_daily).values(
+            id=uuid.uuid4(),
+            usage_date=record.usage_date,
+            workspace_id=record.workspace_id,
+            model_id=record.model_id,
+            request_count=1,
+            failed_count=1 if record.status == "failed" else 0,
+            input_tokens=record.input_tokens or 0,
+            output_tokens=record.output_tokens or 0,
+            # Medya kayıtları Faz 8'de gelecek.
+            unit_count=0,
+            total_cost=record.cost,
+            lost_cost=record.lost_cost,
+        )
+        # Satır varsa sayılar üstüne eklenir. Toplamayı PostgreSQL yapar, bu yüzden aynı
+        # anda gelen iki kayıt birbirinin sayısını ezmez.
+        await self._session.execute(
+            statement.on_conflict_do_update(
+                index_elements=["usage_date", "workspace_id", "model_id"],
+                set_={name: usage_daily.c[name] + statement.excluded[name] for name in _TOTALS}
+                | {"updated_at": func.now()},
+            )
+        )
