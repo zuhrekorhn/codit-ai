@@ -55,6 +55,15 @@ Kurallar `domain/selection.py` dosyasında, para hesabı `domain/pricing.py` dos
 
 Kuraldaki ana model kullanılamıyorsa ya da hiç kural yoksa uç `503` döner ve log'a `routing.unavailable` yazılır. Bu hata görülürse önce katalogdaki kurallara ve fiyatlara bakmak gerekir.
 
+## LiteLLM'den cevap okuma
+
+`adapters/litellm.py` LiteLLM'in akan cevabını okur ve metin parçalarına çevirir. Uygulama katmanı onu `ports/model_gateway.py` arayüzüyle görür. Henüz hiçbir uç kullanmıyor.
+
+- LiteLLM yarıda kopan cevaptan sonra da `[DONE]` gönderiyor. Cevabı yalnızca bitiş nedeni geldiyse ve hata satırı yoksa tamamlanmış sayıyorum.
+- Her modelin kendi devre kesicisi var. Bozuk bir model diğerlerini kapatmıyor.
+- 60 saniye hiçbir şey göndermeyen model hata vermiş sayılıyor.
+- Hata metnini log'a taşımıyorum, çünkü içinde kullanıcının mesajı geçebilir. Yalnızca durum kodu ya da hatanın türü kalıyor.
+
 ## Docker
 
 İmaj repo kökünden derlenir:

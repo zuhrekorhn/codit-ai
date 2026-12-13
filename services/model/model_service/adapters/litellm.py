@@ -1,0 +1,179 @@
+"""LiteLLM'in akan cevabının okunması (ports/model_gateway.py arayüzünün gerçek hali).
+
+Cevap OpenAI biçiminde gelir: her satır "data: {...}" ile başlar, sonuncusu "data: [DONE]" olur.
+LiteLLM yarıda kopan cevaptan sonra da [DONE] gönderir. Bu yüzden cevap yalnızca bitiş nedeni
+geldiyse ve hata satırı yoksa tamamlanmış sayılır.
+"""
+
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
+from typing import Any
+
+import httpx2
+from codit_platform.http_client import ServiceClient, ServiceUnavailableError
+from pydantic import BaseModel, ValidationError
+
+from model_service.domain.completion import (
+    ChatMessage,
+    Finished,
+    FinishReason,
+    ProviderError,
+    TextChunk,
+)
+from model_service.domain.usage import TokenUsage
+
+# Model bu kadar süre hiçbir şey göndermezse cevap vermiyor sayılır (contracts/openapi/model.yaml).
+SILENCE_TIMEOUT_SECONDS = 60.0
+
+_FINISH_REASONS: dict[str, FinishReason] = {"length": "length", "content_filter": "content_filter"}
+
+
+class _Delta(BaseModel):
+    content: str | None = None
+
+
+class _Choice(BaseModel):
+    delta: _Delta = _Delta()
+    finish_reason: str | None = None
+
+
+class _PromptDetails(BaseModel):
+    cached_tokens: int | None = None
+    cache_creation_tokens: int | None = None
+
+
+class _Usage(BaseModel):
+    prompt_tokens: int
+    completion_tokens: int
+    prompt_tokens_details: _PromptDetails | None = None
+
+    def to_domain(self) -> TokenUsage:
+        details = self.prompt_tokens_details or _PromptDetails()
+        return TokenUsage(
+            input_tokens=self.prompt_tokens,
+            output_tokens=self.completion_tokens,
+            cached_input_tokens=details.cached_tokens or 0,
+            cache_write_tokens=details.cache_creation_tokens or 0,
+        )
+
+
+class _Chunk(BaseModel):
+    """Akıştaki bir satır. Kullanmadığımız alanlar yok sayılır."""
+
+    choices: list[_Choice] = []
+    usage: _Usage | None = None
+    error: Any = None
+
+
+class _MasterKey:
+    """LiteLLM'in anahtarını her isteğe ekler (http_client.TokenSource). Süresi dolmaz."""
+
+    def __init__(self, key: str) -> None:
+        self._key = key
+
+    async def token(self) -> str:
+        return self._key
+
+    def invalidate(self, token: str) -> None:
+        """Anahtar reddedildiyse ayar yanlıştır, yenisi alınamaz."""
+
+
+class LiteLLMGateway:
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        *,
+        silence_timeout: float = SILENCE_TIMEOUT_SECONDS,
+        transport: httpx2.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._base_url = base_url
+        self._key = _MasterKey(api_key)
+        self._silence_timeout = silence_timeout
+        self._transport = transport
+        self._clients: dict[str, ServiceClient] = {}
+
+    async def aclose(self) -> None:
+        for client in self._clients.values():
+            await client.aclose()
+
+    async def stream(
+        self, model: str, messages: Sequence[ChatMessage], max_output_tokens: int
+    ) -> AsyncGenerator[TextChunk | Finished]:
+        body = {
+            "model": model,
+            "messages": [{"role": message.role, "content": message.text} for message in messages],
+            "max_tokens": max_output_tokens,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+        }
+        finish_reason: str | None = None
+        usage: TokenUsage | None = None
+        try:
+            async with self._client(model).stream(
+                "POST", "/v1/chat/completions", json=body
+            ) as response:
+                if response.status_code != 200:
+                    raise ProviderError(str(response.status_code))
+                async for chunk in _chunks(response):
+                    if chunk.usage is not None:
+                        usage = chunk.usage.to_domain()
+                    for choice in chunk.choices:
+                        finish_reason = choice.finish_reason or finish_reason
+                        if choice.delta.content:
+                            yield TextChunk(choice.delta.content)
+        except ServiceUnavailableError as error:
+            raise ProviderError("unavailable") from error
+        except httpx2.TransportError as error:
+            raise ProviderError(type(error).__name__) from error
+        if finish_reason is None:
+            raise ProviderError("unfinished")
+        yield Finished(_FINISH_REASONS.get(finish_reason, "stop"), usage)
+
+    def _client(self, model: str) -> ServiceClient:
+        """Her modelin ayrı istemcisi, yani ayrı devre kesicisi vardır.
+
+        Sağlayıcının 503'ü LiteLLM'den aynen gelir. Devre ortak olsaydı bozuk bir model
+        bütün modelleri kapatırdı. Adlar katalogdan geldiği için istemci sayısı sınırlıdır.
+        """
+        client = self._clients.get(model)
+        if client is None:
+            client = self._clients[model] = ServiceClient(
+                f"litellm/{model}",
+                self._base_url,
+                stream_read_timeout=self._silence_timeout,
+                auth=self._key,
+                transport=self._transport,
+            )
+        return client
+
+
+async def _chunks(response: httpx2.Response) -> AsyncIterator[_Chunk]:
+    async for line in _lines(response):
+        if not line.startswith(b"data:"):
+            continue
+        data = line.removeprefix(b"data:").strip()
+        if data == b"[DONE]":
+            return
+        try:
+            chunk = _Chunk.model_validate_json(data)
+        except ValidationError:
+            # Doğrulama hatası satırın kendisini, yani cevabın metnini taşır. Zincire eklenmez.
+            raise ProviderError("invalid_chunk") from None
+        if chunk.error is not None:
+            raise ProviderError("stream_error")
+        yield chunk
+
+
+async def _lines(response: httpx2.Response) -> AsyncIterator[bytes]:
+    """Cevabı yalnızca \\n ile böler.
+
+    httpx2'nin aiter_lines'ı U+2028 gibi karakterlerde de böler. Bu karakterler cevabın
+    metninde olduğu gibi geçebilir ve JSON ortadan kesilirdi.
+    """
+    buffer = b""
+    async for part in response.aiter_bytes():
+        *lines, buffer = (buffer + part).split(b"\n")
+        for line in lines:
+            yield line
+    if buffer:
+        yield buffer

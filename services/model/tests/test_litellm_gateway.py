@@ -1,0 +1,251 @@
+"""LiteLLM'in akan cevabının okunması.
+
+Satırlar 13 Aralık 2026'da LiteLLM v1.113.1'den alındı, kimlik gibi kullanılmayan alanlar
+çıkarıldı. Ağ httpx2.MockTransport ile taklit edilir.
+"""
+
+import asyncio
+import json
+from collections.abc import AsyncIterator, Sequence
+from contextlib import aclosing
+
+import httpx2
+import pytest
+
+from model_service.adapters.litellm import LiteLLMGateway
+from model_service.domain.completion import ChatMessage, Finished, ProviderError, TextChunk
+from model_service.domain.usage import TokenUsage
+
+pytestmark = pytest.mark.anyio
+MESSAGES = [ChatMessage("user", "Selam"), ChatMessage("assistant", "Merhaba")]
+MER = '{"choices":[{"index":0,"delta":{"content":"Mer","role":"assistant"},"finish_reason":null}]}'
+HABA = '{"choices":[{"index":0,"delta":{"content":"haba"},"finish_reason":null}]}'
+STOP = '{"choices":[{"finish_reason":"stop","index":0,"delta":{}}]}'
+USAGE = '{"choices":[],"usage":{"completion_tokens":22,"prompt_tokens":9,"total_tokens":31}}'
+BROKEN = '{"error":{"message":"Stream ended before a finish_reason","code":"500"}}'
+DONE = "[DONE]"
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+class Body(httpx2.AsyncByteStream):
+    """Verilen parçaları sırayla akıtır. Parça bir istisnaysa bağlantı orada kopar."""
+
+    def __init__(self, *parts: bytes | Exception) -> None:
+        self._parts = parts
+        self.closed = False
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        for part in self._parts:
+            if isinstance(part, Exception):
+                raise part
+            yield part
+
+    async def aclose(self) -> None:
+        self.closed = True
+
+
+def _sse(*lines: str) -> bytes:
+    return "".join(f"data: {line}\n\n" for line in lines).encode()
+
+
+class FakeLiteLLM:
+    """Model adına göre cevap verir: sayı durum kodudur, Body akan cevaptır."""
+
+    def __init__(self, **answers: int | Body | Exception) -> None:
+        self._answers = answers
+        self.requests: list[httpx2.Request] = []
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        answer = self._answers[json.loads(request.content)["model"]]
+        if isinstance(answer, Exception):
+            raise answer
+        if isinstance(answer, int):
+            return httpx2.Response(answer, json={"error": {"message": "gizli metin"}})
+        return httpx2.Response(200, stream=answer)
+
+    def gateway(self) -> LiteLLMGateway:
+        transport = httpx2.MockTransport(self)
+        return LiteLLMGateway("http://litellm:4000", "sk-test", transport=transport)
+
+
+async def _read(gateway: LiteLLMGateway, model: str = "m") -> Sequence[TextChunk | Finished]:
+    async with aclosing(gateway.stream(model, MESSAGES, 100)) as stream:
+        return [part async for part in stream]
+
+
+async def _answer(*parts: bytes | Exception) -> Sequence[TextChunk | Finished]:
+    return await _read(FakeLiteLLM(m=Body(*parts)).gateway())
+
+
+async def test_cevap_parca_parca_gelir_ve_token_sayilariyla_biter() -> None:
+    assert await _answer(_sse(MER, HABA, STOP, USAGE, DONE)) == [
+        TextChunk("Mer"),
+        TextChunk("haba"),
+        Finished("stop", TokenUsage(9, 22)),
+    ]
+
+
+async def test_istek_modeli_gecmisi_ve_cevap_sinirini_tasir() -> None:
+    litellm = FakeLiteLLM(m=Body(_sse(STOP, USAGE, DONE)))
+
+    await _read(litellm.gateway())
+
+    (request,) = litellm.requests
+    assert request.url == "http://litellm:4000/v1/chat/completions"
+    assert request.headers["Authorization"] == "Bearer sk-test"
+    assert json.loads(request.content) == {
+        "model": "m",
+        "messages": [
+            {"role": "user", "content": "Selam"},
+            {"role": "assistant", "content": "Merhaba"},
+        ],
+        "max_tokens": 100,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+
+
+async def test_onbellek_tokenlari_okunur() -> None:
+    usage = (
+        '{"choices":[],"usage":{"prompt_tokens":100,"completion_tokens":5,'
+        '"prompt_tokens_details":{"cached_tokens":40,"cache_creation_tokens":30}}}'
+    )
+
+    parts = await _answer(_sse(STOP, usage, DONE))
+
+    assert parts == [Finished("stop", TokenUsage(100, 5, 40, 30))]
+
+
+@pytest.mark.parametrize("details", ["null", '{"cached_tokens":null}'])
+async def test_bos_onbellek_bilgisi_sifir_sayilir(details: str) -> None:
+    usage = (
+        '{"choices":[],"usage":{"prompt_tokens":100,"completion_tokens":5,'
+        f'"prompt_tokens_details":{details}}}}}'
+    )
+
+    assert await _answer(_sse(STOP, usage, DONE)) == [Finished("stop", TokenUsage(100, 5))]
+
+
+async def test_token_sayisi_gelmezse_bos_kalir() -> None:
+    assert await _answer(_sse(MER, STOP, DONE)) == [TextChunk("Mer"), Finished("stop", None)]
+
+
+@pytest.mark.parametrize(
+    ("sent", "expected"),
+    [("length", "length"), ("content_filter", "content_filter"), ("tool_calls", "stop")],
+)
+async def test_bitis_nedeni_sozlesmedeki_degerlere_cevrilir(sent: str, expected: str) -> None:
+    (finished,) = await _answer(_sse(STOP.replace("stop", sent), DONE))
+
+    assert isinstance(finished, Finished)
+    assert finished.reason == expected
+
+
+async def test_parcalarin_bolundugu_yer_sonucu_degistirmez() -> None:
+    # Ağ, satırları ve çok baytlı harfleri herhangi bir yerden bölebilir.
+    body = b": ping\r\n\r\n" + _sse(MER.replace("Mer", "ğü"), STOP, USAGE, DONE)
+
+    parts = await _answer(*[body[i : i + 1] for i in range(len(body))])
+
+    assert parts == [TextChunk("ğü"), Finished("stop", TokenUsage(9, 22))]
+
+
+async def test_metindeki_ozel_satir_ayraci_satiri_bolmez() -> None:
+    # U+2028 ve U+0085 JSON içinde olduğu gibi geçebilir, SSE'de satır sonu sayılmaz.
+    text = f"a{chr(0x2028)}b{chr(0x85)}c"
+
+    parts = await _answer(_sse(MER.replace("Mer", text), STOP, DONE))
+
+    assert parts[0] == TextChunk(text)
+
+
+@pytest.mark.parametrize(
+    ("parts", "reason"),
+    [
+        # LiteLLM yarıda kopan cevaptan sonra da [DONE] gönderir.
+        ([_sse(MER, BROKEN, DONE)], "stream_error"),
+        ([_sse(MER, STOP, BROKEN, DONE)], "stream_error"),
+        ([_sse(MER, DONE)], "unfinished"),
+        ([_sse(MER)], "unfinished"),
+        ([_sse(MER, "{bozuk")], "invalid_chunk"),
+        ([_sse(MER), httpx2.ReadError("gizli metin")], "ReadError"),
+        ([_sse(MER), httpx2.ReadTimeout("gizli metin")], "ReadTimeout"),
+    ],
+)
+async def test_yarida_kalan_cevap_tamamlanmis_sayilmaz(
+    parts: list[bytes | Exception], reason: str
+) -> None:
+    received: list[TextChunk | Finished] = []
+
+    async def _collect() -> None:
+        async with aclosing(FakeLiteLLM(m=Body(*parts)).gateway().stream("m", [], 1)) as stream:
+            async for part in stream:
+                received.append(part)
+
+    with pytest.raises(ProviderError) as error:
+        await _collect()
+
+    assert received == [TextChunk("Mer")]
+    assert error.value.reason == reason
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        (400, "400"),
+        (401, "401"),
+        (429, "429"),
+        (500, "500"),
+        (503, "unavailable"),
+        (httpx2.ConnectError("gizli metin"), "unavailable"),
+    ],
+)
+async def test_hic_baslamayan_cevap_hatadir_ve_metni_tasinmaz(
+    answer: int | Exception, reason: str
+) -> None:
+    with pytest.raises(ProviderError) as error:
+        await _read(FakeLiteLLM(m=answer).gateway())
+
+    assert error.value.reason == reason
+    assert "gizli" not in str(error.value)
+
+
+async def test_bozuk_model_digerlerinin_devresini_acmaz() -> None:
+    litellm = FakeLiteLLM(bozuk=503, saglam=Body(_sse(STOP, DONE)))
+    gateway = litellm.gateway()
+    for _ in range(6):
+        with pytest.raises(ProviderError):
+            await _read(gateway, "bozuk")
+
+    assert await _read(gateway, "saglam") == [Finished("stop", None)]
+    # Beşinci hatadan sonra devre açıldı, altıncı istek LiteLLM'e gitmedi.
+    assert len(litellm.requests) == 5 + 1
+
+
+async def test_yarida_birakilan_akisin_baglantisi_kapanir() -> None:
+    body = Body(_sse(MER), _sse(HABA))
+    async with aclosing(FakeLiteLLM(m=body).gateway().stream("m", [], 1)) as stream:
+        assert await anext(stream) == TextChunk("Mer")
+
+    assert body.closed
+
+
+async def test_susan_model_sure_sinirinda_birakilir() -> None:
+    async def _never_answer(_: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        await asyncio.sleep(5)
+        writer.close()
+
+    server = await asyncio.start_server(_never_answer, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    gateway = LiteLLMGateway(f"http://127.0.0.1:{port}", "sk-test", silence_timeout=0.1)
+
+    with pytest.raises(ProviderError):
+        async with asyncio.timeout(2):
+            await _read(gateway)
+    await gateway.aclose()
+    server.close()
