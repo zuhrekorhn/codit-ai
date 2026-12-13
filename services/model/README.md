@@ -53,6 +53,14 @@ Komut LiteLLM'deki dört sahte modeli, fiyatlarını, `default` ve `trial` kural
 
 Kurallar `domain/selection.py` dosyasında, para hesabı `domain/pricing.py` dosyasında durur. Bu katman veritabanını ve HTTP'yi bilmez. Biten cevabın gerçek maliyeti ve yarıda kesilen cevabın token sayısı `domain/usage.py` dosyasında hesaplanır. `application/estimate_completion.py` kuralı katalogdan alır ve tahmini hesaplatır. Testlerdeki beklenen tutarları elle hesapladım.
 
+### Sistem promptu
+
+Her isteğin başına modele nasıl davranacağını söyleyen bir metin eklenir. Metin ve sürümü `domain/system_prompt.py` dosyasındadır, `chat` bu metni bilmez.
+
+Metni değiştirirken sürümü de artırıyorum (`v1`, `v2`). Unutursam `tests/test_system_prompt.py` kırmızı olur. Kullanılan sürüm cevabın son olayında döner, `chat` onu `message.*` olayına koyar ve `usage` kaydeder. Bir metin değişikliğinin maliyete ve hatalara etkisini sürümlere göre karşılaştırabilirim.
+
+Tahminde metin için 500 token ayrılır. Metin bu payı aşarsa yine aynı test dosyası kırmızı olur.
+
 ### Uzun sohbetin kırpılması
 
 `chat` her istekte sohbetin tamamını gönderir. Sohbet modele sığmıyorsa en eski sorular cevaplarıyla birlikte çıkarılır. Son soru her zaman kalır. Kural `domain/history.py` dosyasındadır. Tahmin de cevap üretme de aynı fonksiyonu kullanır, bu yüzden rezerv modele gerçekten giden mesajlara göre hesaplanır.

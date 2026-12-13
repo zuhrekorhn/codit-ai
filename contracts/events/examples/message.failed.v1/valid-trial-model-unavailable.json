@@ -19,6 +19,7 @@
     "requested_model_id": null,
     "task_type": null,
     "classifier_version": "none",
+    "system_prompt_version": null,
     "fallback_from_model_id": null,
     "input_tokens": null,
     "output_tokens": null,

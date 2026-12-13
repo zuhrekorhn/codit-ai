@@ -25,6 +25,7 @@ from sqlalchemy import create_engine
 
 from model_service.adapters.tables import metadata
 from model_service.config import ModelApiSettings
+from model_service.domain.system_prompt import SYSTEM_PROMPT
 from model_service.main import create_app
 from model_service.seed import FAKE_MODELS, seed
 
@@ -155,6 +156,13 @@ def _check(data: dict[str, Any], schema: str) -> None:
     Draft202012Validator(root, format_checker=checker).validate(data)
 
 
+def _check_interrupted(data: dict[str, Any]) -> None:
+    """Yarıda kalan 8 baytlık cevabın sayıları. Giriş, sistem promptu ve "selam"dır."""
+    input_tokens = (len(SYSTEM_PROMPT.text.encode()) + 5) // 4
+    assert (data["input_tokens"], data["output_tokens"]) == (input_tokens, 2)
+    assert data["cost"] == input_tokens * 300 + 2 * 1_500
+
+
 def test_cevap_akar_ve_done_ile_biter(client: TestClient, litellm: FakeLiteLLM) -> None:
     response = client.post(URL, json=_body())
 
@@ -185,9 +193,13 @@ def test_cevap_akar_ve_done_ile_biter(client: TestClient, litellm: FakeLiteLLM) 
         "requested_model_id": None,
         "task_type": "general",
         "classifier_version": "rules-v0",
+        "system_prompt_version": SYSTEM_PROMPT.version,
     }
     (call,) = litellm.calls
-    assert call["messages"] == [{"role": "user", "content": "selam"}]
+    assert call["messages"] == [
+        {"role": "system", "content": SYSTEM_PROMPT.text},
+        {"role": "user", "content": "selam"},
+    ]
     assert call["max_tokens"] == 100
 
 
@@ -208,8 +220,8 @@ def test_yarida_kalan_cevap_error_ile_biter(client: TestClient) -> None:
     assert last == "error"
     _check(error, "CompletionError")
     assert error["code"] == "provider_error"
-    # "selam" 5, "Merhaba\n" 8 bayt: 1 x 300 + 2 x 1.500.
-    assert (error["input_tokens"], error["output_tokens"], error["cost"]) == (1, 2, 3_300)
+    assert error["system_prompt_version"] == SYSTEM_PROMPT.version
+    _check_interrupted(error)
 
 
 def test_hic_baslamayan_cevapta_sayilar_bostur(client: TestClient) -> None:
@@ -301,8 +313,7 @@ def test_akan_cevap_durdurulur(client: TestClient, litellm: FakeLiteLLM) -> None
     assert delta == {"text": "Merhaba!"}
     assert (last, done["finish_reason"]) == ("done", "cancelled")
     _check(done, "CompletionDone")
-    # "selam" 5, "Merhaba!" 8 bayt: 1 x 300 + 2 x 1.500.
-    assert (done["input_tokens"], done["output_tokens"], done["cost"]) == (1, 2, 3_300)
+    _check_interrupted(done)
     assert done["usage_estimated"] is True
     assert litellm.slow.closed.is_set()
     assert len(litellm.calls) == 1

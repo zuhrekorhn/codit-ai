@@ -268,6 +268,7 @@ export interface paths {
         /**
          * Cevabı üretir, cevap akar (yalnızca chat)
          * @description chat, tahminde aldığı seçimi olduğu gibi geri gönderir. Model bu arada pasifleştirildiyse bile cevap üretilir; pasifleştirme yalnızca yeni seçimleri etkiler. Fiyat, bu isteğin geldiği andaki fiyattır.
+         *     Sistem promptunu chat göndermez. Metni ve sürümü bu serviste durur, her isteğin başına eklenir. Kullanılan sürüm son olayda system_prompt_version alanında döner.
          *     Önce istek doğrulanır ve bu mesaj için daha önce cevap üretilip üretilmediğine bakılır. Geçmiş, tahminde birinci tercih için yapılan kırpmanın aynısıyla kısaltılır. Son soru yine de sığmıyorsa 422 context_too_long döner; tahminden geçen istekte bu, ancak model o arada değiştiyse olur. Bunlar geçerse 200 hemen döner. Bundan sonraki her sonuç, sağlayıcı hataları dahil, akıştaki bir olayla bildirilir. Olaylar: delta (yeni metin parçası), sonra tek bir done ya da error. Bağlantı ara sunucularda kapanmasın diye 15 saniyede bir ": ping" yorum satırı gönderilir.
          *     Birinci tercih hata verirse yedeğe yalnızca ilk delta gönderilmeden önce geçilir. Metin akmaya başladıktan sonraki hata error olayıyla biter. İki model de hata verirse error olayındaki model_id son denenen model, fallback_from_model_id birinci tercih olur. 60 saniye boyunca hiçbir şey göndermeyen model hata vermiş sayılır (öneri, ayardan değişir). Süre sınırı aşılırsa (deadline_at) cevap timeout koduyla biter.
          *     Durdurma işaretine üç yerde bakılır: akış başlarken, yedeğe geçmeden önce ve akış sırasında düzenli aralıklarla (öneri: yarım saniyede bir). İşaret akış başlamadan konduysa sağlayıcı hiç çağrılmaz ve akış sıfır token'lı bir done olayıyla (finish_reason cancelled) biter.
@@ -484,6 +485,11 @@ export interface components {
             task_type: string | null;
             classifier_version: string;
             /**
+             * @description Cevap üretilirken kullanılan sistem promptunun sürümü.
+             * @example v1
+             */
+            system_prompt_version: string;
+            /**
              * Format: uuid
              * @description Yedeğe geçildiyse hata veren ilk model.
              */
@@ -516,6 +522,11 @@ export interface components {
             requested_model_id: string | null;
             task_type: string | null;
             classifier_version: string;
+            /**
+             * @description Cevap üretilirken kullanılan sistem promptunun sürümü.
+             * @example v1
+             */
+            system_prompt_version: string;
             /** Format: uuid */
             fallback_from_model_id: string | null;
         };

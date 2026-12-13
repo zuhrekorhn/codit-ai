@@ -512,6 +512,9 @@ paths:
         pasifleştirildiyse bile cevap üretilir; pasifleştirme yalnızca yeni
         seçimleri etkiler. Fiyat, bu isteğin geldiği andaki fiyattır.
 
+        Sistem promptunu chat göndermez. Metni ve sürümü bu serviste durur, her isteğin
+        başına eklenir. Kullanılan sürüm son olayda system_prompt_version alanında döner.
+
         Önce istek doğrulanır ve bu mesaj için daha önce cevap üretilip üretilmediğine
         bakılır. Geçmiş, tahminde birinci tercih için yapılan kırpmanın aynısıyla kısaltılır.
         Son soru yine de sığmıyorsa 422 context_too_long döner; tahminden geçen istekte bu,
@@ -772,7 +775,7 @@ components:
       description: >
         Kullanım ve maliyet. Alanlar message.completed olayındaki aynı adlı
         alanlarla birebir aynıdır. latency_ms de olaya konur. Tutarlar USD mikro-cent'tir.
-      required: [model_id, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens, input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id]
+      required: [model_id, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens, input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version]
       properties:
         model_id: { type: string, format: uuid, description: Cevabı gerçekten üreten (ya da hata veren) model. }
         input_tokens: { type: integer, minimum: 0 }
@@ -790,6 +793,7 @@ components:
         requested_model_id: { type: [string, "null"], format: uuid }
         task_type: { type: [string, "null"] }
         classifier_version: { type: string }
+        system_prompt_version: { type: string, examples: [v1], description: Cevap üretilirken kullanılan sistem promptunun sürümü. }
         fallback_from_model_id: { type: [string, "null"], format: uuid, description: Yedeğe geçildiyse hata veren ilk model. }
 
     FailedUsage:
@@ -798,7 +802,7 @@ components:
         Hatayla biten cevabın kullanımı. Alanlar message.failed olayındakilerle aynıdır;
         yalnızca latency_ms olaya konmaz, izleme (log ve metrik) için kullanılır.
         Sağlayıcıya hiç ulaşılamadıysa token ve fiyat alanları null, maliyet 0 olur.
-      required: [model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id]
+      required: [model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version]
       properties:
         model_id: { type: string, format: uuid, description: Hata veren model; iki model de denendiyse son denenen. }
         input_tokens: { type: [integer, "null"], minimum: 0 }
@@ -812,6 +816,7 @@ components:
         requested_model_id: { type: [string, "null"], format: uuid }
         task_type: { type: [string, "null"] }
         classifier_version: { type: string }
+        system_prompt_version: { type: string, examples: [v1], description: Cevap üretilirken kullanılan sistem promptunun sürümü. }
         fallback_from_model_id: { type: [string, "null"], format: uuid }
 
     CompletionDelta:

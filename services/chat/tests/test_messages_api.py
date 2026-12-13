@@ -32,7 +32,7 @@ pytestmark = pytest.mark.anyio
 CONTRACT = Path(__file__).resolve().parents[3] / "contracts" / "openapi" / "chat.yaml"
 WORKSPACE, CONVERSATION, MODEL = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 MESSAGES = f"/v1/workspaces/{WORKSPACE}/conversations/{CONVERSATION}/messages"
-DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840)
+DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
 
 
 @pytest.fixture

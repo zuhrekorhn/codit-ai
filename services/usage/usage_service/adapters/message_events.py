@@ -29,6 +29,8 @@ class _Message(BaseModel):
     requested_model_id: uuid.UUID | None
     task_type: str | None
     classifier_version: str
+    # Alan sonradan eklendi. Ondan önce yazılmış olaylar kuyrukta bekliyor olabilir.
+    system_prompt_version: str | None = None
     fallback_from_model_id: uuid.UUID | None
     usage_estimated: bool
 

@@ -36,7 +36,7 @@ def usage_cost(usage: TokenUsage, price: TokenPrice) -> int:
 
 
 def count_interrupted(texts: Iterable[str], output: str) -> TokenUsage:
-    """Yarıda kesilen cevabın tahmini sayıları. texts modele giden mesajlar, output akan metin."""
+    """Yarıda kesilen cevabın tahmini sayıları. texts modele giden bütün metinlerdir."""
     return TokenUsage(
         input_tokens=sum(len(text.encode()) for text in texts) // BYTES_PER_TOKEN_LOW,
         output_tokens=len(output.encode()) // BYTES_PER_TOKEN_LOW,

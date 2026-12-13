@@ -31,7 +31,15 @@ def test_basarili_cevabin_sayilari_olaydan_gelir() -> None:
     assert (record.input_per_mtok, record.output_per_mtok) == (250_000_000, 1_000_000_000)
     assert record.cost == 320_000
     assert (record.finish_reason, record.usage_estimated) == ("cancelled", True)
+    assert record.system_prompt_version == "v1"
     assert record.occurred_at == datetime(2026, 12, 10, 9, 35, tzinfo=UTC)
+
+
+def test_surum_eklenmeden_once_yazilmis_olay_da_islenir(make_event: Callable[..., bytes]) -> None:
+    event = json.loads(make_event("message.completed.v1/valid-member-auto"))
+    del event["payload"]["system_prompt_version"]
+
+    assert to_usage_record(Event.model_validate(event)).system_prompt_version is None
 
 
 def test_hatali_cevabin_kodu_olaydan_gelir() -> None:

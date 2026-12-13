@@ -74,7 +74,7 @@ class FakeLiteLLM:
 
 
 async def _read(gateway: LiteLLMGateway, model: str = "m") -> Sequence[TextChunk | Finished]:
-    async with aclosing(gateway.stream(model, MESSAGES, 100)) as stream:
+    async with aclosing(gateway.stream(model, "Kısa yaz.", MESSAGES, 100)) as stream:
         return [part async for part in stream]
 
 
@@ -101,6 +101,7 @@ async def test_istek_modeli_gecmisi_ve_cevap_sinirini_tasir() -> None:
     assert json.loads(request.content) == {
         "model": "m",
         "messages": [
+            {"role": "system", "content": "Kısa yaz."},
             {"role": "user", "content": "Selam"},
             {"role": "assistant", "content": "Merhaba"},
         ],
@@ -183,7 +184,7 @@ async def test_yarida_kalan_cevap_tamamlanmis_sayilmaz(
     received: list[TextChunk | Finished] = []
 
     async def _collect() -> None:
-        async with aclosing(FakeLiteLLM(m=Body(*parts)).gateway().stream("m", [], 1)) as stream:
+        async with aclosing(FakeLiteLLM(m=Body(*parts)).gateway().stream("m", "", [], 1)) as stream:
             async for part in stream:
                 received.append(part)
 
@@ -229,7 +230,7 @@ async def test_bozuk_model_digerlerinin_devresini_acmaz() -> None:
 
 async def test_yarida_birakilan_akisin_baglantisi_kapanir() -> None:
     body = Body(_sse(MER), _sse(HABA))
-    async with aclosing(FakeLiteLLM(m=body).gateway().stream("m", [], 1)) as stream:
+    async with aclosing(FakeLiteLLM(m=body).gateway().stream("m", "", [], 1)) as stream:
         assert await anext(stream) == TextChunk("Mer")
 
     assert body.closed

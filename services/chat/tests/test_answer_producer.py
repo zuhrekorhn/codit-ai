@@ -36,7 +36,7 @@ REQUEST = CompletionRequest(
     4096,
     datetime(2026, 12, 14, 9, 5, tzinfo=UTC),
 )
-DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840)
+DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
 INTERRUPTED = AnswerFailed.without_usage(MODEL, "interrupted")
 TIMED_OUT = AnswerFailed.without_usage(MODEL, "timeout")
 FAST = ProducerLimits(save_retry_delay=0, shutdown_grace=0.05, shutdown_save=1, cancel_poll=0.01)

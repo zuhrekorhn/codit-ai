@@ -23,6 +23,7 @@
     "requested_model_id": "f4a5b6c7-d8e9-4f0a-9b2c-3d4e5f6a7b02",
     "task_type": null,
     "classifier_version": "none",
+    "system_prompt_version": "v1",
     "fallback_from_model_id": null,
     "finish_reason": "cancelled",
     "cached_input_tokens": 0,

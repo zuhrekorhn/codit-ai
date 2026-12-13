@@ -32,8 +32,10 @@ pytestmark = pytest.mark.anyio
 EVENTS = Path(__file__).parents[3] / "contracts" / "events"
 WORKSPACE, USER, CONVERSATION, ANSWER = (uuid.uuid4() for _ in range(4))
 MODEL, BACKUP = uuid.uuid4(), uuid.uuid4()
-DONE = AnswerDone(BACKUP, MODEL, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840)
-STOPPED = AnswerDone(MODEL, None, "cancelled", 12, 0, 0, 0, 300, 1500, None, None, 1, True, 90)
+DONE = AnswerDone(BACKUP, MODEL, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
+STOPPED = AnswerDone(
+    MODEL, None, "cancelled", 12, 0, 0, 0, 300, 1500, None, None, 1, True, 90, "v1"
+)
 INTERRUPTED = AnswerFailed.without_usage(MODEL, "interrupted")
 
 
@@ -94,6 +96,7 @@ async def test_biten_cevap_metni_ve_olayiyla_kaydedilir(
     assert event_type == "message.completed"
     assert (payload["message_id"], payload["workspace_id"]) == (str(ANSWER), str(WORKSPACE))
     assert (payload["user_id"], payload["cost"], payload["latency_ms"]) == (str(USER), 2, 840)
+    assert payload["system_prompt_version"] == "v1"
     assert "Gizli" not in json.dumps(payload, ensure_ascii=False)
 
 
@@ -117,6 +120,8 @@ async def test_hatali_cevap_kodu_ve_olayiyla_kaydedilir(
     event_type, payload = await _event(engine)
     assert (event_type, payload["error_code"]) == ("message.failed", "interrupted")
     assert (payload["input_tokens"], payload["cost"]) == (None, 0)
+    # Sonuç model'den gelmedi, hangi sürümün kullanıldığı bilinmiyor.
+    assert payload["system_prompt_version"] is None
 
 
 async def test_ayni_anda_kapatilan_cevapta_yalnizca_biri_kazanir(

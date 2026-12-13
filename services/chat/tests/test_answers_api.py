@@ -40,6 +40,7 @@ RESULT = {
     "fallback_from_model_id": None,
     "cost": 2,
     "usage_estimated": False,
+    "system_prompt_version": "v1",
     "input_per_mtok": 300,
     "output_per_mtok": 1500,
 }

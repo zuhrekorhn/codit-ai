@@ -50,7 +50,7 @@ WORKSPACE, USER, MODEL = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
 AUTO = ModelPreference("auto", None)
 SELECTION = Selection("auto", None, MODEL, None, None, "none")
-DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840)
+DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
 
 
 @dataclass

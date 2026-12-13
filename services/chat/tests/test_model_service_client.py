@@ -50,6 +50,7 @@ USAGE = {
     "cost": 2,
     "usage_estimated": False,
     "latency_ms": 840,
+    "system_prompt_version": "v1",
     # Seçim alanları istekten aynen döner, chat onları zaten biliyor.
     "selection_mode": "auto",
     "requested_model_id": None,
@@ -176,7 +177,7 @@ async def test_parcalar_ve_sonuc_sirayla_gelir() -> None:
     assert events == [
         TextChunk("Mer" + LINE_SEPARATOR),
         TextChunk("haba"),
-        AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, 375, 2, False, 840),
+        AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, 375, 2, False, 840, "v1"),
     ]
 
 
@@ -185,7 +186,9 @@ async def test_modelin_hatasi_kullanimiyla_gelir() -> None:
 
     events = await _read(_stream(_event("error", failed)))
 
-    assert events == [AnswerFailed("provider_error", MODEL, BACKUP, 12, 7, 300, 1500, 2, False)]
+    assert events == [
+        AnswerFailed("provider_error", MODEL, BACKUP, 12, 7, 300, 1500, 2, False, "v1")
+    ]
 
 
 @pytest.mark.parametrize(
@@ -196,7 +199,7 @@ async def test_sonuc_gelmeden_biten_akis_kopmus_sayilir(ending: tuple[Exception,
 
     assert events == [
         TextChunk("Mer"),
-        AnswerFailed("connection_lost", MODEL, None, None, None, None, None, 0, True),
+        AnswerFailed("connection_lost", MODEL, None, None, None, None, None, 0, True, None),
     ]
 
 
@@ -209,7 +212,7 @@ async def test_kabul_edilmeyen_istek_model_unavailable_olur(
     answer: httpx2.Response | Exception,
 ) -> None:
     assert await _read(answer) == [
-        AnswerFailed("model_unavailable", MODEL, None, None, None, None, None, 0, False)
+        AnswerFailed("model_unavailable", MODEL, None, None, None, None, None, 0, False, None)
     ]
 
 
