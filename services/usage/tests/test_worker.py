@@ -6,15 +6,16 @@ birbirine bağladığına bakıyorum: kuyruk, usage'ın tabloları ve ayarlardak
 
 import asyncio
 import secrets
+import uuid
 from collections.abc import AsyncIterator, Callable
 
 import aio_pika
 import pytest
 from aio_pika.abc import AbstractQueue
-from sqlalchemy import func, select
+from sqlalchemy import func, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from usage_service.adapters.tables import usage_records
+from usage_service.adapters.tables import processed_events, usage_records
 from usage_service.config import UsageWorkerSettings
 from usage_service.worker import run
 
@@ -63,3 +64,34 @@ async def test_worker_olayi_kaydeder_ve_istenince_durur(
     await asyncio.wait_for(task, timeout=10)
 
     assert recorded == 1
+
+
+async def test_worker_eski_olay_kayitlarini_siler(
+    engine: AsyncEngine, empty_database_url: str, rabbitmq_url: str, queue: AbstractQueue
+) -> None:
+    settings = UsageWorkerSettings.model_validate(
+        {"USAGE_DATABASE_URL": empty_database_url, "RABBITMQ_URL": rabbitmq_url}
+    )
+    async with engine.begin() as connection:
+        await connection.execute(
+            insert(processed_events).values(
+                event_id=uuid.uuid4(),
+                event_type="message.completed",
+                processed_at=func.now() - text("interval '91 days'"),
+            )
+        )
+    stop = asyncio.Event()
+
+    task = asyncio.create_task(run(settings, stop, queue=queue.name))
+    left = 1
+    for _ in range(200):
+        async with engine.connect() as connection:
+            query = select(func.count()).select_from(processed_events)
+            left = (await connection.execute(query)).scalar_one()
+        if left == 0:
+            break
+        await asyncio.sleep(0.05)
+    stop.set()
+    await asyncio.wait_for(task, timeout=10)
+
+    assert left == 0

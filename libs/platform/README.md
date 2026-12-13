@@ -17,6 +17,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.outbox`: outbox yazıcı. `outbox_table` her servisin `tbl_outbox` tablosunu tanımlar, `write_event` olayı iş verisiyle aynı transaction'a yazar. Ayrıntısı aşağıda.
 - `codit_platform.outbox_relay`: giden kutusundaki olayları RabbitMQ'ya taşıyan relay. Servisin worker süreci `run_relay`'i çalıştırır. Ayrıntısı aşağıda.
 - `codit_platform.consumer`: olay tüketicisi. `processed_events_table` her servisin `tbl_processed_events` tablosunu tanımlar, `process_event` gelen olayı bir kez işler, `run_consumer` kuyruğu dinler. Ayrıntısı aşağıda.
+- `codit_platform.cleanup`: süresi dolan kayıtları silen görev. Ayrıntısı aşağıda.
 - `codit_platform.worker`: arka plan süreçlerinin ortak açılışı ve kapanışı. `run_worker` log'u ve izlemeyi kurar, Docker SIGTERM gönderince worker'a durmasını söyler. `chat-worker` ve `usage-worker` bunu kullanır.
 - `codit_platform.http_client`: servisler arası HTTP istemcisi. `ServiceClient` zaman aşımı, tekrar deneme ve izlemeyi kendisi yapar. Ayrıntısı aşağıda.
 - `codit_platform.rate_limit`: hız sınırı. `RedisRateLimiter` bir isteği Redis'te sayar ve sınır dolduysa kaç saniye bekleneceğini döner. Ayrıntısı aşağıda.
@@ -199,6 +200,21 @@ Her olay bir "process" adımı (span) açar. Adımın atası mesajın `tracepare
 - `stop` işaretlenince yeni olay alınmaz. İşlenmekte olan olaylar en fazla 8 saniye beklenir, çünkü Docker SIGTERM'den sonra 10 saniye bekliyor. Bitmeyen olaylar kesilir ve deneme hakkı yemeden kuyruğa bırakılır.
 
 RabbitMQ 4.3'ten beri `basic.nack` deneme sayısını artırmıyor, yalnızca `basic.reject` artırıyor. İlk yazdığım hâlde işleyici hatasında `nack` kullanıyordum. DLQ testi olayın 5 kez değil, durmadan geri geldiğini gösterdi. Hatalı olay hiç ölü mektup kuyruğuna düşmeyecekti. Testler kendi geçici kuyruklarını açıyor. Deneme sınırını ve bekleme ayarlarını `infra/rabbitmq/definitions.json`'dan okuyorlar, yalnızca beklemeleri 100 kat kısaltıyorlar. Dosyadaki bütün kuyrukların aynı kuralı taşıdığını `tests/infra/test_rabbitmq_definitions.py` deniyor.
+
+## Temizlik görevi
+
+Servisin worker'ı `run_cleanup`'ı diğer işleriyle birlikte çalıştırır ve ona adımlarını verir:
+
+```python
+await run_cleanup({"tbl_outbox": sent_events(engine, outbox)}, stop)
+```
+
+- Görev saatte bir çalışır, ilki worker açılınca başlar.
+- Her adım bir grup satır siler ve kaç satır sildiğini döner. Görev adımı, silinecek satır kalmayana kadar yeniden çağırır.
+- Her grup kendi transaction'ında silinir, tablo uzun süre kilitli kalmaz. 30 saniyede bitmeyen grup kesilir.
+- Bir adımın hatası diğerlerini durdurmaz. Hata log'a `cleanup.failed` olarak yazılır, bir saat sonra yeniden denenir.
+
+Hazır üç adım var. `sent_events` gönderilmiş olayları 7 gün, `processed_events` işlenmiş olay kayıtlarını 90 gün sonra siler. `delete_old_rows` başka bir tablonun eski satırları için. Servis kendi adımını da yazabilir.
 
 ## HTTP istemcisi
 

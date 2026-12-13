@@ -6,6 +6,7 @@ işi bitirip döner. run hata verirse süreç hatayla kapanır ve Docker onu yen
 
 import asyncio
 import contextlib
+import logging
 import signal
 import sys
 from collections.abc import Awaitable, Callable
@@ -13,6 +14,30 @@ from collections.abc import Awaitable, Callable
 from codit_platform.config import PlatformSettings
 from codit_platform.log import configure_logging
 from codit_platform.telemetry import configure_telemetry
+
+logger = logging.getLogger(__name__)
+
+
+async def run_every(
+    seconds: float,
+    job: Callable[[], Awaitable[object]],
+    stop: asyncio.Event,
+    *,
+    name: str,
+    turn_timeout: float | None = None,
+) -> None:
+    """stop işaretlenene kadar job'ı düzenli çalıştırır. İlki hemen başlar.
+
+    Hata veren ya da turn_timeout saniyeyi aşan tur log'a yazılır, sıradaki tur yine çalışır.
+    """
+    while not stop.is_set():
+        try:
+            async with asyncio.timeout(turn_timeout):
+                await job()
+        except Exception as error:
+            logger.error("periodic.turn_failed", extra={"job": name, "error": type(error).__name__})
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), seconds)
 
 
 def run_worker(

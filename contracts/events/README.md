@@ -124,6 +124,8 @@ Bir olay 5 kez işlenemezse RabbitMQ onu kuyruktan çıkarır ve o servisin öl�
 
 Bir servisin işleyemediği olay yalnızca o servisin ölü mektup kuyruğuna gider. Aynı olayın diğer servislerdeki kopyaları etkilenmez.
 
+Düzelttiğim bir hatadan sonra oradaki olayı kuyruğa elle geri koyabilirim. Servisler işledikleri olayların kimliğini 90 gün saklar. Bu yüzden 90 günden eski bir olayı geri koymam, servis onu daha önce işlediğini artık bilemez.
+
 RabbitMQ olayı ölü mektup kuyruğuna taşırken bir garanti vermiyor. Taşıma anında ölü mektup kuyruğu çalışmıyorsa olay kaybolur. Yerel geliştirmede bunu kabul ediyorum, yayından önce yeniden bakacağım.
 
 Bazı olaylar hiç işlenemez. Gövdesi JSON değilse, zarfı sözleşmeye uymuyorsa ya da servisin o olay türü için işleyicisi yoksa olayı tekrar denemenin anlamı yok. Servis böyle bir olayı kuyruğa geri koymaz, doğrudan ölü mektup kuyruğuna gönderir. İşleyici de bir olayın hiç işlenemeyeceğini bildirebilir. O olay da beklemeden ölü mektup kuyruğuna gider.
