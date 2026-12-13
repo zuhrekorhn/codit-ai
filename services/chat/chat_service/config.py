@@ -1,7 +1,7 @@
 """chat servisinin ayarları."""
 
 from codit_platform.config import KeycloakSettings, PlatformSettings
-from pydantic import Field, SecretStr
+from pydantic import AnyHttpUrl, Field, SecretStr
 
 
 class ChatSettings(PlatformSettings):
@@ -21,6 +21,10 @@ class ChatKeySettings(ChatSettings):
 
 class ChatApiSettings(ChatKeySettings, KeycloakSettings):
     """API'nin ayarları. Kullanıcının token'ı Keycloak'ın anahtarlarıyla doğrulanır."""
+
+    # chat'in model'i çağırırken kullandığı servis token'ının sırrı.
+    keycloak_client_secret: SecretStr = Field(validation_alias="KEYCLOAK_CHAT_CLIENT_SECRET")
+    model_url: AnyHttpUrl
 
 
 class ChatWorkerSettings(ChatSettings):

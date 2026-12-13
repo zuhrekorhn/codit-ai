@@ -182,6 +182,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #107'nin sekizinci parçası: mesajları okuyan kodu yazdım. Sohbet yeniden eskiye sayfa sayfa okunuyor ve her sıranın tek bir cevap sürümü gösteriliyor. Akan sürüm varsa o, yoksa en yeni başarılı sürüm geliyor. Başka çalışma alanının mesajı bulunamıyor.
 - #107'nin dokuzuncu parçası: mesaj göndermenin akışını yazdım. Sırasıyla istek anahtarına, açık cevaba ve boş yere bakıyor, sonra tahmini ve rezervi alıp mesajı kaydediyor ve üreticiyi başlatıyor. Tekrarlanan istek yeni cevap üretmiyor, kaybeden istek rezervini geri veriyor. Sırada HTTP uçları var.
 - #107'nin onuncu parçası: mesajları okuma uçlarını ekledim. `chat` artık ayarlarını okuyor, token doğruluyor ve açılırken şifreleme anahtarlarını veritabanından alıyor. Anahtarlar açılamazsa servis de açılmıyor. Bu yüzden CI'da `chat` imajını geçici bir veritabanıyla deniyorum.
+- #107'nin on birinci parçası: sohbet açma ve mesaj gönderme uçlarını ekledim, cevap artık akıyor. Docker'da denedim. Bağlantıyı yarıda kestiğimde cevap tamamlanıp kaydedildi. Konteyneri durdurduğumda yetişmeyen cevap `interrupted` oldu ve süreç temiz kapandı. Sırada bekçi görev var.
 - Ortak HTTP istemcisinde bir sınır buldum ve düzelttim. İstemci aynı anda en fazla 100 bağlantı açabiliyordu, oysa `chat` 200 cevap üretecek. Sınır dolunca sağlam bir servis de çökmüş sayılıyordu. Sınırı 1000'e çıkardım.
 
 ## Sıradaki adım

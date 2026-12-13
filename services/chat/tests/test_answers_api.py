@@ -1,0 +1,335 @@
+"""Sohbet açma ve mesaj gönderme uçları. Veritabanı gerçek, Keycloak ve model sahte."""
+
+import asyncio
+import json
+import socket
+import uuid
+from collections.abc import AsyncIterator
+from pathlib import Path
+from typing import Any
+
+import httpx2
+import pytest
+import uvicorn
+import yaml
+from codit_platform.auth import User, current_user
+from fastapi import FastAPI
+from httpx2 import ASGITransport, AsyncClient, Response
+from jsonschema import Draft202012Validator
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from chat_service.application.answer_producer import ProducerLimits
+from chat_service.config import ChatApiSettings
+from chat_service.main import create_app
+
+pytestmark = pytest.mark.anyio
+CONTRACT = Path(__file__).resolve().parents[3] / "contracts" / "openapi" / "chat.yaml"
+WORKSPACE, MODEL = uuid.uuid4(), uuid.uuid4()
+CONVERSATIONS = f"/v1/workspaces/{WORKSPACE}/conversations"
+HELLO = {"content": [{"type": "text", "text": "Merhaba"}]}
+SELECTION = {
+    "selection_mode": "auto",
+    "requested_model_id": None,
+    "primary_model_id": str(MODEL),
+    "fallback_model_id": None,
+    "task_type": None,
+    "classifier_version": "none",
+}
+RESULT = {
+    "model_id": str(MODEL),
+    "fallback_from_model_id": None,
+    "cost": 2,
+    "usage_estimated": False,
+    "input_per_mtok": 300,
+    "output_per_mtok": 1500,
+}
+DONE = RESULT | {
+    "finish_reason": "stop",
+    "input_tokens": 12,
+    "output_tokens": 7,
+    "cached_input_tokens": 0,
+    "cache_write_tokens": 0,
+    "cache_read_per_mtok": None,
+    "cache_write_per_mtok": None,
+    "latency_ms": 840,
+}
+FAILED = RESULT | {"code": "provider_error", "input_tokens": None, "output_tokens": None}
+
+
+class Upstream:
+    """Keycloak ile model'in yerine geçer. gate verilirse cevap ilk parçadan sonra onu bekler."""
+
+    def __init__(self) -> None:
+        self.gate: asyncio.Event | None = None
+        self.estimate = Response(
+            200, json={"estimated_cost": 900, "max_output_tokens": 4096, "selection": SELECTION}
+        )
+        self.result: tuple[str, dict[str, Any]] = ("done", DONE)
+        self.paths: list[str] = []
+        self.authorization: str | None = None
+
+    async def __call__(self, request: httpx2.Request) -> Response:
+        if request.url.host != "model":
+            return Response(200, json={"access_token": "servis-token", "expires_in": 300})
+        self.paths.append(request.url.path)
+        self.authorization = request.headers.get("authorization")
+        if request.url.path.endswith("/estimate"):
+            # Aynı cevap nesnesi iki istekte kullanılamaz.
+            return Response(self.estimate.status_code, content=self.estimate.content)
+        return Response(200, content=self._stream())
+
+    async def _stream(self) -> AsyncIterator[bytes]:
+        yield _sse("delta", {"text": "Mer"})
+        if self.gate is not None:
+            await self.gate.wait()
+        yield _sse("delta", {"text": "haba"})
+        yield _sse(*self.result)
+
+    @property
+    def completions(self) -> int:
+        return self.paths.count("/internal/completions")
+
+
+def _sse(name: str, data: dict[str, Any]) -> bytes:
+    return f"event: {name}\ndata: {json.dumps(data)}\n\n".encode()
+
+
+@pytest.fixture
+def upstream() -> Upstream:
+    return Upstream()
+
+
+@pytest.fixture
+def app(settings: ChatApiSettings, upstream: Upstream) -> FastAPI:
+    limits = ProducerLimits(max_answers=2, shutdown_grace=0.05)
+    app = create_app(settings, transport=httpx2.MockTransport(upstream), limits=limits)
+    app.dependency_overrides[current_user] = lambda: User(
+        uuid.uuid4(), frozenset({WORKSPACE}), frozenset()
+    )
+    return app
+
+
+@pytest.fixture
+async def client(app: FastAPI, engine: AsyncEngine) -> AsyncIterator[AsyncClient]:
+    """Akışı bitene kadar bekleyen istemci. engine tabloları açar."""
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app), base_url="http://chat") as client,
+    ):
+        yield client
+
+
+@pytest.fixture
+async def server(app: FastAPI, engine: AsyncEngine) -> AsyncIterator[AsyncClient]:
+    """Gerçek bir uvicorn sunucusuna giden istemci. Bağlantıyı yarıda kesmek için gerekir."""
+    with socket.create_server(("127.0.0.1", 0)) as listening:
+        server = uvicorn.Server(uvicorn.Config(app, log_config=None, timeout_graceful_shutdown=1))
+        serving = asyncio.create_task(server.serve([listening]))
+        url = f"http://127.0.0.1:{listening.getsockname()[1]}"
+        async with AsyncClient(base_url=url) as client:
+            yield client
+        server.should_exit = True
+        await serving
+
+
+def _key(value: uuid.UUID | None = None) -> dict[str, str]:
+    return {"Idempotency-Key": str(value or uuid.uuid4())}
+
+
+def _events(text: str) -> list[tuple[str, dict[str, Any]]]:
+    events = []
+    for block in text.strip().split("\n\n"):
+        name, data = block.split("\n")
+        events.append((name.removeprefix("event: "), json.loads(data.removeprefix("data: "))))
+    return events
+
+
+def _assert_matches(schema: str, body: Any) -> None:
+    schemas = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["components"]["schemas"]
+    root = {"$ref": f"#/components/schemas/{schema}", "components": {"schemas": schemas}}
+    checker = Draft202012Validator.FORMAT_CHECKER
+    assert list(Draft202012Validator(root, format_checker=checker).iter_errors(body)) == []
+
+
+async def _first_delta(lines: AsyncIterator[str]) -> dict[str, Any]:
+    """İlk metin parçasına kadar okur, meta olayının içeriğini döner."""
+    meta: dict[str, Any] = {}
+    async for line in lines:
+        if line.startswith("data: ") and not meta:
+            meta = json.loads(line.removeprefix("data: "))
+        elif line == "event: delta":
+            return meta
+    raise AssertionError("akış metin gelmeden bitti")
+
+
+async def test_sohbet_acilir_ve_cevap_akar(client: AsyncClient, upstream: Upstream) -> None:
+    response = await client.post(CONVERSATIONS, json=HELLO, headers=_key())
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    events = _events(response.text)
+    assert [name for name, _ in events] == ["meta", "delta", "delta", "done"]
+    for (_, data), schema in zip(
+        events, ["StreamMeta", "StreamDelta", "StreamDelta", "StreamDone"], strict=True
+    ):
+        _assert_matches(schema, data)
+    assert upstream.authorization == "Bearer servis-token"
+
+    meta = events[0][1]
+    messages = (await client.get(f"{CONVERSATIONS}/{meta['conversation_id']}/messages")).json()[
+        "items"
+    ]
+    assert [(m["id"], m["content"][0]["text"]) for m in messages] == [
+        (meta["message_id"], "Merhaba"),
+        (meta["user_message_id"], "Merhaba"),
+    ]
+
+
+async def test_var_olan_sohbete_mesaj_eklenir(client: AsyncClient) -> None:
+    first = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)[0][1]
+
+    path = f"{CONVERSATIONS}/{first['conversation_id']}/messages"
+    response = await client.post(path, json=HELLO, headers=_key())
+
+    meta = _events(response.text)[0][1]
+    assert (meta["conversation_id"], meta["seq"]) == (first["conversation_id"], 2)
+
+
+async def test_yaridaki_hata_error_olayidir(client: AsyncClient, upstream: Upstream) -> None:
+    upstream.result = ("error", FAILED)
+
+    events = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)
+
+    name, data = events[-1]
+    _assert_matches("StreamError", data)
+    assert (name, data["code"]) == ("error", "provider_error")
+
+
+async def test_tekrarlanan_istek_biten_mesaji_json_alir(
+    client: AsyncClient, upstream: Upstream
+) -> None:
+    key = _key()
+    first = _events((await client.post(CONVERSATIONS, json=HELLO, headers=key)).text)
+
+    again = await client.post(CONVERSATIONS, json=HELLO, headers=key)
+
+    assert (again.status_code, again.headers["content-type"]) == (200, "application/json")
+    _assert_matches("Message", again.json())
+    assert again.json()["id"] == first[0][1]["message_id"]
+    assert upstream.completions == 1
+
+
+async def test_ayni_anahtar_baska_istekle_kullanilamaz(client: AsyncClient) -> None:
+    key = _key()
+    await client.post(CONVERSATIONS, json=HELLO, headers=key)
+
+    other = {"content": [{"type": "text", "text": "Başka"}]}
+    response = await client.post(CONVERSATIONS, json=other, headers=key)
+
+    assert (response.status_code, response.json()["code"]) == (422, "idempotency_key_reused")
+
+
+@pytest.mark.parametrize(
+    ("content", "field", "code"),
+    [
+        ([], "content", "empty"),
+        ([{"type": "text", "text": "  "}], "content[0].text", "empty"),
+        ([{"type": "text", "text": "a"}] * 21, "content", "too_many_parts"),
+        ([{"type": "text", "text": "a" * 100_001}], "content", "too_long"),
+        (
+            [{"type": "text", "text": "a"}, {"type": "image", "file_id": "f-1"}],
+            "content[1].type",
+            "unsupported_content_type",
+        ),
+        ([{"type": "text"}], "content[0].text", "required"),
+    ],
+)
+async def test_gecersiz_icerik_hangi_alanin_bozuk_oldugunu_soyler(
+    client: AsyncClient, upstream: Upstream, content: Any, field: str, code: str
+) -> None:
+    response = await client.post(CONVERSATIONS, json={"content": content}, headers=_key())
+
+    assert response.status_code == 422
+    assert response.json()["errors"] == [{"field": field, "code": code}]
+    assert upstream.paths == []
+
+
+@pytest.mark.parametrize(
+    "selection",
+    [{"selection_mode": "manual"}, {"selected_model_id": str(MODEL)}],
+    ids=["elle-ama-modelsiz", "otomatik-ama-modelli"],
+)
+async def test_secim_ile_model_uyusmali(client: AsyncClient, selection: dict[str, str]) -> None:
+    response = await client.post(CONVERSATIONS, json=HELLO | selection, headers=_key())
+
+    assert (response.status_code, response.json()["code"]) == (422, "model_required")
+
+
+@pytest.mark.parametrize("code", ["model_not_available", "context_too_long"])
+async def test_modelin_reddi_akistan_once_doner(
+    client: AsyncClient, upstream: Upstream, code: str
+) -> None:
+    upstream.estimate = Response(422, json={"code": code})
+
+    response = await client.post(CONVERSATIONS, json=HELLO, headers=_key())
+
+    assert (response.status_code, response.json()["code"]) == (422, code)
+
+
+async def test_anahtarsiz_istek_ve_olmayan_sohbet_reddedilir(client: AsyncClient) -> None:
+    without_key = await client.post(CONVERSATIONS, json=HELLO)
+    missing = f"{CONVERSATIONS}/{uuid.uuid4()}/messages"
+    other = f"/v1/workspaces/{uuid.uuid4()}/conversations"
+
+    assert without_key.status_code == 422
+    for path in (missing, other):
+        response = await client.post(path, json=HELLO, headers=_key())
+        assert (response.status_code, response.json()["code"]) == (404, "not_found")
+
+
+async def test_tarayici_kopsa_da_cevap_kaydedilir(server: AsyncClient, upstream: Upstream) -> None:
+    upstream.gate = asyncio.Event()
+    async with server.stream("POST", CONVERSATIONS, json=HELLO, headers=_key()) as response:
+        meta = await _first_delta(response.aiter_lines())
+    path = f"/v1/workspaces/{WORKSPACE}/messages/{meta['message_id']}"
+    assert (await server.get(path)).json()["status"] == "streaming"
+
+    upstream.gate.set()
+
+    for _ in range(500):
+        message = (await server.get(path)).json()
+        if message["completed_at"] is not None:
+            break
+        await asyncio.sleep(0.02)
+    assert (message["status"], message["content"][0]["text"]) == ("completed", "Merhaba")
+
+
+async def test_cevap_akarken_gelen_istekler_409_alir(
+    server: AsyncClient, upstream: Upstream
+) -> None:
+    upstream.gate = asyncio.Event()
+    key = _key()
+    async with server.stream("POST", CONVERSATIONS, json=HELLO, headers=key) as response:
+        meta = await _first_delta(response.aiter_lines())
+        again = await server.post(CONVERSATIONS, json=HELLO, headers=key)
+        path = f"{CONVERSATIONS}/{meta['conversation_id']}/messages"
+        next_message = await server.post(path, json=HELLO, headers=_key())
+        upstream.gate.set()
+
+    for refused, code in ((again, "request_in_progress"), (next_message, "answer_in_progress")):
+        assert (refused.status_code, refused.json()["code"]) == (409, code)
+        assert refused.json()["message_id"] == meta["message_id"]
+
+
+async def test_sinir_doluysa_503_doner(server: AsyncClient, upstream: Upstream) -> None:
+    upstream.gate = asyncio.Event()
+    async with (
+        server.stream("POST", CONVERSATIONS, json=HELLO, headers=_key()) as first,
+        server.stream("POST", CONVERSATIONS, json=HELLO, headers=_key()) as second,
+    ):
+        await _first_delta(first.aiter_lines())
+        await _first_delta(second.aiter_lines())
+        response = await server.post(CONVERSATIONS, json=HELLO, headers=_key())
+        upstream.gate.set()
+
+    assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")

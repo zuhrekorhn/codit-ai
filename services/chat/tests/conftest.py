@@ -48,4 +48,6 @@ def settings(empty_database_url: str, monkeypatch: pytest.MonkeyPatch) -> ChatAp
     monkeypatch.setenv("CHAT_MASTER_KEYS", MASTER_KEYS)
     monkeypatch.setenv("KEYCLOAK_URL", "http://127.0.0.1:1")
     monkeypatch.setenv("KEYCLOAK_ISSUER", "http://127.0.0.1:1/realms/codit")
+    monkeypatch.setenv("KEYCLOAK_CHAT_CLIENT_SECRET", "yok")
+    monkeypatch.setenv("MODEL_URL", "http://model")
     return ChatApiSettings(_env_file=None)
