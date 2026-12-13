@@ -4,11 +4,170 @@ Tablolar services/chat/SCHEMA.md dosyasına göre buraya eklenir.
 Alembic yeni bir migration yazarken bu tanımlarla veritabanını karşılaştırır.
 """
 
+from datetime import datetime
+
 from codit_platform.db import NAMING_CONVENTION
 from codit_platform.outbox import outbox_table
-from sqlalchemy import MetaData
+from sqlalchemy import (
+    UUID,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    MetaData,
+    Table,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
 
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+def _timestamp(name: str) -> Column[datetime]:
+    return Column(name, DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+# Sohbetler. Başlık şifreli durur. workspace_id, created_by ve selected_model_id
+# başka servislerin kimlikleridir, bu yüzden FK değiller.
+conversations = Table(
+    "tbl_conversations",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("workspace_id", UUID(as_uuid=True)),
+    Column("trial_session_id", UUID(as_uuid=True)),
+    Column("created_by", UUID(as_uuid=True)),
+    Column("title_encrypted", LargeBinary, nullable=False),
+    Column("title_key_id", Text, nullable=False),
+    Column("selection_mode", Text, nullable=False, server_default="auto"),
+    Column("selected_model_id", UUID(as_uuid=True)),
+    _timestamp("created_at"),
+    _timestamp("updated_at"),
+    # İkisi birlikte dolar: kullanıcı ne zaman sildi, kalıcı silme ne zaman yapılacak.
+    Column("deleted_at", DateTime(timezone=True)),
+    Column("purge_after", DateTime(timezone=True)),
+    CheckConstraint("workspace_id IS NOT NULL OR trial_session_id IS NOT NULL", name="owner"),
+    CheckConstraint("(workspace_id IS NULL) = (created_by IS NULL)", name="created_by"),
+    CheckConstraint("(deleted_at IS NULL) = (purge_after IS NULL)", name="purge_after"),
+    CheckConstraint("selection_mode IN ('auto', 'manual')", name="selection_mode"),
+    CheckConstraint(
+        "(selection_mode = 'manual') = (selected_model_id IS NOT NULL)", name="selected_model"
+    ),
+)
+# Sohbet listesi: bu alanın silinmemiş sohbetleri, en yeniden eskiye.
+Index(
+    "ix_tbl_conversations_list",
+    conversations.c.workspace_id,
+    conversations.c.updated_at.desc(),
+    postgresql_where=text("deleted_at IS NULL"),
+)
+# Temizlik görevi: kalıcı silinme zamanı gelenler.
+Index(
+    "ix_tbl_conversations_purge_after",
+    conversations.c.purge_after,
+    postgresql_where=text("purge_after IS NOT NULL"),
+)
+# Misafirin sohbeti ve üyelikten sonra hesaba bağlama.
+Index(
+    "ix_tbl_conversations_trial_session_id",
+    conversations.c.trial_session_id,
+    postgresql_where=text("trial_session_id IS NOT NULL"),
+)
+
+# Mesajlar. Kullanıcı mesajı ve ona verilen cevaplar aynı seq'i taşır.
+# Yeniden üretilen cevap aynı seq'te yeni bir variant'tır.
+# Metin burada değil, tbl_message_contents tablosundadır.
+messages = Table(
+    "tbl_messages",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "conversation_id", UUID(as_uuid=True), ForeignKey("tbl_conversations.id"), nullable=False
+    ),
+    Column("seq", Integer, nullable=False),
+    Column("variant", Integer, nullable=False, server_default="1"),
+    Column("role", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("error_code", Text),
+    Column("finish_reason", Text),
+    Column("model_id", UUID(as_uuid=True)),
+    Column("selection_mode", Text),
+    Column("requested_model_id", UUID(as_uuid=True)),
+    Column("task_type", Text),
+    Column("classifier_version", Text),
+    Column("fallback_from_model_id", UUID(as_uuid=True)),
+    Column("input_tokens", Integer),
+    Column("output_tokens", Integer),
+    Column("reservation_id", UUID(as_uuid=True)),
+    Column("media_job_id", UUID(as_uuid=True)),
+    _timestamp("created_at"),
+    Column("completed_at", DateTime(timezone=True)),
+    Column("cancel_requested_at", DateTime(timezone=True)),
+    UniqueConstraint("conversation_id", "seq", "role", "variant"),
+    CheckConstraint("role IN ('user', 'assistant')", name="role"),
+    CheckConstraint(
+        "status IN ('pending', 'streaming', 'completed', 'failed', 'cancelled')", name="status"
+    ),
+    CheckConstraint(
+        "finish_reason IN ('stop', 'length', 'cancelled', 'content_filter')", name="finish_reason"
+    ),
+    CheckConstraint("selection_mode IN ('auto', 'manual', 'trial')", name="selection_mode"),
+    CheckConstraint("role <> 'user' OR status = 'completed'", name="user_status"),
+    CheckConstraint("role <> 'user' OR variant = 1", name="user_variant"),
+    CheckConstraint(
+        "(role = 'assistant') = (selection_mode IS NOT NULL)"
+        " AND (role = 'assistant') = (classifier_version IS NOT NULL)",
+        name="assistant_selection",
+    ),
+    # IS NOT DISTINCT FROM: selection_mode boşken de "manual değil" desin.
+    # Düz = NULL verirdi, PostgreSQL de sonucu NULL olan bir CHECK'i geçmiş sayar.
+    CheckConstraint(
+        "(selection_mode IS NOT DISTINCT FROM 'manual') = (requested_model_id IS NOT NULL)",
+        name="requested_model",
+    ),
+    CheckConstraint("(status = 'failed') = (error_code IS NOT NULL)", name="error_code"),
+    # Boş sayılar bu kuralı geçer, cevap bitmeden token sayısı bilinmez.
+    CheckConstraint("input_tokens >= 0 AND output_tokens >= 0", name="tokens_not_negative"),
+)
+# Bir sohbette aynı anda tek cevap akar.
+Index(
+    "uq_tbl_messages_open_answer",
+    messages.c.conversation_id,
+    unique=True,
+    postgresql_where=text("role = 'assistant' AND status IN ('pending', 'streaming')"),
+)
+# Bekçi görev: süresi geçtiği hâlde bitmemiş cevaplar.
+Index(
+    "ix_tbl_messages_open",
+    messages.c.created_at,
+    postgresql_where=text("status IN ('pending', 'streaming')"),
+)
+
+# Mesaj içerikleri, şifreli. key_id hangi veri anahtarıyla şifrelendiğini söyler.
+message_contents = Table(
+    "tbl_message_contents",
+    metadata,
+    Column("message_id", UUID(as_uuid=True), ForeignKey("tbl_messages.id"), primary_key=True),
+    Column("body_encrypted", LargeBinary, nullable=False),
+    Column("key_id", Text, nullable=False),
+)
+
+# İstemcinin gönderdiği Idempotency-Key'ler. Aynı istek tekrar gelirse yeni cevap
+# üretilmez, message_id'deki cevap döner. scope_id üyede workspace_id, misafirde
+# trial_session_id'dir.
+idempotency_keys = Table(
+    "tbl_idempotency_keys",
+    metadata,
+    Column("scope_id", UUID(as_uuid=True), primary_key=True),
+    Column("key", UUID(as_uuid=True), primary_key=True),
+    Column("request_hash", Text, nullable=False),
+    Column("message_id", UUID(as_uuid=True), nullable=False),
+    _timestamp("created_at"),
+)
 
 # Giden olaylar (message.completed, message.failed). Tanımı libs/platform'da,
 # bütün servislerde aynı. Olayı iş verisiyle aynı transaction'da write_event yazar.

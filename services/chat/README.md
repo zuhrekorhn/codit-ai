@@ -1,6 +1,6 @@
 # chat servisi
 
-Durum: kod iskeleti kuruldu (#30), Alembic hazır (#32). Şimdilik yalnızca `GET /health` ucu var, tablolar ile sohbet ve mesaj uçları Faz 3'te gelecek.
+Durum: sohbet, mesaj, mesaj içeriği ve tekrar istek tabloları hazır (#106). Şimdilik yalnızca `GET /health` ucu var. Mesaj şifreleme #106'nın ikinci parçasında, sohbet ve mesaj uçları #107'de gelecek.
 
 ## Sorumluluk
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
