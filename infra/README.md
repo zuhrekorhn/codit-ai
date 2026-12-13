@@ -10,11 +10,11 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 |---|---|---|
 | (profilsiz) | PostgreSQL, Redis, RabbitMQ | Her zaman. Profili olmayan parça her `up` komutunda açılır. |
 | `apps` | Traefik, account, chat, chat-worker, model, usage ve migration adımları | Servisleri gateway üzerinden denerken |
-| `llm` | LiteLLM | Model isteği gereken işlerde (Faz 3'ten itibaren). İmajı yaklaşık 4 GB. |
+| `llm` | LiteLLM ve fake-provider | Model isteği gereken işlerde (Faz 3'ten itibaren). İmajı yaklaşık 4 GB. |
 | `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
 | `obs` | otel-lgtm (Grafana, Loki, Tempo, Prometheus) | Log, ölçüm ve iz bakarken |
 
-Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, Traefik, account, chat, chat-worker, model ve usage var.
+Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, fake-provider, Traefik, account, chat, chat-worker, model ve usage var.
 
 ## İlk kurulum
 
@@ -319,6 +319,17 @@ $r = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:4000/v1/chat/compl
 ```
 
 Ekranda sahte modelin cümlesi görünür. Son satır cevabı UTF-8 olarak okuyor. Windows PowerShell 5.1'in `Invoke-RestMethod` komutu bu cevaptaki Türkçe harfleri bozuk gösteriyor, bu yüzden onu kullanmadım. İstek gövdesine `"stream": true` eklenirse cevap parça parça (SSE) gelir. Bunu görmek için `curl.exe -N` kullanılabilir.
+
+Dört sahte model var. Hiçbiri para harcamaz.
+
+| Model | Ne yapar |
+|---|---|
+| `fake-chat` | Cevabı bir anda döner. Cevabı LiteLLM kendisi üretir. |
+| `fake-slow` | 40 saniye boyunca yarım saniyede bir kelime gönderir. Kopan bağlantıyı ve kapanışı bununla deniyorum. |
+| `fake-error` | Hiç başlamadan `503` döner. |
+| `fake-cut` | Beş kelimeden sonra bağlantıyı kapatır. |
+
+Son üçünün cevabını `fake-provider` üretir (`infra/fake-provider/server.py`). LiteLLM ona gerçek bir sağlayıcıya gider gibi gider. Dışarıya port açmaz. `docker compose logs fake-provider` her isteğin nasıl bittiğini gösterir. `fake-slow disconnected` satırı, cevap durdurulunca sağlayıcıya giden çağrının da kesildiğini söyler.
 
 `config.yaml`'ı değiştirdikten sonra LiteLLM'i yeniden başlatmak gerekir:
 

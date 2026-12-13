@@ -11,6 +11,22 @@ model_list:
     litellm_params:
       model: openai/fake-chat
       mock_response: "Merhaba, ben sahte modelim. Bu cevap bir sağlayıcıdan gelmedi."
+  # Yavaş akan, hata veren ve yarıda kesilen modeller. Cevabı infra/fake-provider üretir.
+  - model_name: fake-slow
+    litellm_params:
+      model: openai/fake-slow
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
+  - model_name: fake-error
+    litellm_params:
+      model: openai/fake-error
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
+  - model_name: fake-cut
+    litellm_params:
+      model: openai/fake-cut
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
