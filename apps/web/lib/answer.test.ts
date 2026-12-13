@@ -1,15 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { META, sse } from "@/test/sse";
+
 import { type AnswerEvent, ask, follow } from "./answer";
 
-const META = {
-  conversation_id: "c1",
-  user_message_id: "s1",
-  message_id: "m1",
-  seq: 1,
-  variant: 1,
-  model_id: "model",
-};
 const STARTED = { type: "started", conversationId: "c1", messageId: "m1" };
 const QUESTION = { workspaceId: "w1", conversationId: null, text: "Merhaba", key: "k1" };
 
@@ -33,10 +27,6 @@ beforeEach(() => {
   });
   return () => vi.useRealTimers();
 });
-
-function sse(name: string, data: object) {
-  return `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
-}
 
 // Parçaları yollar. "açık" kalırsa bağlantı kapanmaz ama hiçbir şey de gelmez.
 function stream(chunks: (string | Uint8Array<ArrayBuffer>)[], end: "kapan" | "açık" = "kapan") {

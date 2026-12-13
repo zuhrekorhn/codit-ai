@@ -19,10 +19,9 @@ test("giriş başarısız olunca kullanıcıya söylenir", () => {
   expect(screen.getByRole("alert").textContent).toBe("Giriş tamamlanamadı. Tekrar dener misin?");
 });
 
-test("giriş yapmış kullanıcı adıyla karşılanır ve POST ile çıkış yapar", () => {
-  render(<Home visitor={{ status: "ready", name: "Ayşe" }} loginFailed={false} />);
+test("profili açılamayan kullanıcı POST ile çıkış yapabilir", () => {
+  render(<Home visitor={{ status: "preparing" }} loginFailed={false} />);
 
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Merhaba Ayşe");
   const form = screen.getByRole<HTMLButtonElement>("button", { name: "Çıkış yap" }).form;
   expect(form?.getAttribute("action")).toBe("/auth/logout");
   expect(form?.method).toBe("post");

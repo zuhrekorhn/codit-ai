@@ -4,49 +4,76 @@
 @source "..";
 @source "../../../../apps";
 
-/* Koyu tema, sayfanın en dışındaki "dark" sınıfıyla açılır. Henüz açan bir düğme yok. */
-@custom-variant dark (&:is(.dark *));
+/* Koyu tema şimdilik bilgisayarın ayarını izler. Elle seçen bir düğme gelince burası değişecek. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
-/* Renkler shadcn'in varsayılanı. Marka renkleri gelince yalnızca bu dosya değişir. */
+/* Arayüzün bütün görünümü bu dosyadaki değerlerden gelir. Marka renkleri, yazı tipi ya da köşe
+   yuvarlaklığı değişince yalnızca aşağıdaki iki blok değişir. Adlar shadcn'in adlarıdır, hazır bir
+   shadcn teması olduğu gibi yapıştırılabilir. Bileşenlere elle renk yazılmasını ESLint engeller. */
 :root {
+  color-scheme: light;
+  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  /* Sayfa */
+  --background: oklch(0.995 0.002 230);
+  --foreground: oklch(0.23 0.015 240);
+  /* Yazı kutusu gibi öne çıkan yüzeyler */
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.23 0.015 240);
+  /* Kenar çubuğu */
+  --sidebar: oklch(0.97 0.006 230);
+  --sidebar-foreground: oklch(0.38 0.02 240);
+  /* Ana renk: gönder düğmesi, logo */
+  --primary: oklch(0.46 0.085 225);
+  --primary-foreground: oklch(0.99 0.003 230);
+  /* Kullanıcının mesaj balonu */
+  --secondary: oklch(0.95 0.013 225);
+  --secondary-foreground: oklch(0.25 0.02 240);
+  /* Yardımcı yazılar */
+  --muted: oklch(0.965 0.006 230);
+  --muted-foreground: oklch(0.5 0.018 240);
+  /* Üzerine gelinen öğe */
+  --accent: oklch(0.93 0.015 225);
+  --accent-foreground: oklch(0.25 0.02 240);
+  --destructive: oklch(0.52 0.19 27);
+  --border: oklch(0.9 0.008 230);
+  --input: oklch(0.86 0.01 230);
+  --ring: oklch(0.6 0.08 225);
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: oklch(0.2 0.008 240);
+    --foreground: oklch(0.93 0.005 230);
+    --card: oklch(0.25 0.01 240);
+    --card-foreground: oklch(0.93 0.005 230);
+    --sidebar: oklch(0.17 0.008 240);
+    --sidebar-foreground: oklch(0.78 0.012 230);
+    --primary: oklch(0.76 0.09 215);
+    --primary-foreground: oklch(0.2 0.02 230);
+    --secondary: oklch(0.3 0.018 235);
+    --secondary-foreground: oklch(0.94 0.005 230);
+    --muted: oklch(0.27 0.01 240);
+    --muted-foreground: oklch(0.72 0.015 235);
+    --accent: oklch(0.32 0.018 235);
+    --accent-foreground: oklch(0.95 0.005 230);
+    --destructive: oklch(0.74 0.15 25);
+    --border: oklch(0.32 0.012 240);
+    --input: oklch(0.4 0.015 240);
+    --ring: oklch(0.6 0.07 220);
+  }
 }
 
 /* Yukarıdaki değerleri Tailwind sınıflarına bağlar: --primary, bg-primary olur. */
 @theme inline {
+  --font-sans: var(--font-body);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -63,6 +90,7 @@
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 2);
 }
 
 @layer base {
@@ -71,6 +99,6 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground;
   }
 }

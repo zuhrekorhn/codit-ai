@@ -6,7 +6,7 @@ import type { Session } from "./session";
 
 export type Visitor =
   | { status: "anonymous" }
-  | { status: "ready"; name: string }
+  | { status: "ready"; name: string; workspaceId: string }
   // Giriş tamam, ama account profili açamadı ya da token'da kimlikler henüz yok.
   | { status: "preparing" }
   | { status: "unavailable" };
@@ -23,7 +23,12 @@ export async function loadVisitor(accessToken: string | undefined): Promise<Visi
   if (!accessToken) return { status: "anonymous" };
   try {
     const { data, error } = await gatewayClient(accessToken).GET("/v1/me");
-    if (data) return { status: "ready", name: data.user.display_name };
+    if (data) {
+      // İlk sürümde herkesin tek, kişisel bir çalışma alanı var.
+      const workspaceId = data.workspaces[0]?.id;
+      if (!workspaceId) throw new ProblemError("workspace_missing");
+      return { status: "ready", name: data.user.display_name, workspaceId };
+    }
     if (error.code === "profile_required") return { status: "preparing" };
     throw new ProblemError(error.code);
   } catch (error) {

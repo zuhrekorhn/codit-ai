@@ -12,8 +12,12 @@ test("oturum yoksa servise gidilmez", async () => {
   expect(servers.calls).toEqual([]);
 });
 
-test("ad account'tan gelir", async () => {
-  expect(await loadVisitor("erisim")).toEqual({ status: "ready", name: "Ayşe" });
+test("ad ve çalışma alanı account'tan gelir", async () => {
+  expect(await loadVisitor("erisim")).toEqual({
+    status: "ready",
+    name: "Ayşe",
+    workspaceId: "w1",
+  });
   expect(servers.calls[0]).toMatchObject({ path: "/v1/me", authorization: "Bearer erisim" });
 });
 

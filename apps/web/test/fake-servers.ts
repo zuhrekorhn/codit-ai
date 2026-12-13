@@ -29,7 +29,7 @@ export const servers = { ...initial };
 
 export const me = {
   user: { id: "u1", display_name: "Ayşe", created_at: "2026-12-12T10:00:00Z" },
-  workspaces: [],
+  workspaces: [{ id: "w1", name: "Kişisel", kind: "personal", role: "owner" }],
   consents_required: [],
 };
 
