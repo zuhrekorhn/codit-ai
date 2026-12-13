@@ -21,10 +21,13 @@ from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.env_master_key import EnvMasterKey
 from chat_service.adapters.messages import SqlMessageReader
 from chat_service.adapters.model_service import HttpModelService
+from chat_service.adapters.saved_conversations import SqlSavedConversations
 from chat_service.api.answers import add_answer_handlers, answers_router
+from chat_service.api.conversations import conversations_router
 from chat_service.api.messages import messages_router
 from chat_service.application.answer_producer import AnswerProducers, ProducerLimits
 from chat_service.application.cancel_answer import CancelAnswer
+from chat_service.application.manage_conversations import ManageConversations
 from chat_service.application.read_messages import ReadMessages
 from chat_service.application.send_message import SendMessage
 from chat_service.config import ChatApiSettings
@@ -77,6 +80,9 @@ def create_app(
 
     app = FastAPI(title="chat", lifespan=lifespan)
     app.include_router(health_router)
+    app.include_router(
+        conversations_router(ManageConversations(SqlSavedConversations(engine, cipher)))
+    )
     app.include_router(messages_router(read, CancelAnswer(answers, model_service, read)))
     app.include_router(answers_router(send, read))
     add_problem_handlers(app)

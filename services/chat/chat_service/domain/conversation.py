@@ -2,6 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 
 from chat_service.domain.content import Content
@@ -89,6 +90,30 @@ class ConversationState:
     latest_answer_id: uuid.UUID
     # Hâlâ üretilen cevap varsa kimliği.
     open_answer_id: uuid.UUID | None
+
+
+@dataclass(frozen=True)
+class ListPosition:
+    """Sohbetin listedeki yeri. Liste en son konuşulandan başlar."""
+
+    updated_at: datetime
+    id: uuid.UUID
+
+
+@dataclass(frozen=True)
+class Conversation:
+    """Kayıtlı sohbetin kullanıcıya gösterilen bilgileri."""
+
+    id: uuid.UUID
+    title: str
+    preference: ModelPreference
+    created_at: datetime
+    # Son mesajın ya da yeniden üretmenin zamanı.
+    updated_at: datetime
+
+    @property
+    def position(self) -> ListPosition:
+        return ListPosition(self.updated_at, self.id)
 
 
 class ConversationNotFoundError(Exception):
