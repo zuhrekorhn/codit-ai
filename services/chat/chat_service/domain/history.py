@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from chat_service.domain.content import Content, is_blank
+from chat_service.domain.content import Content, TextPart, is_blank
 
 Role = Literal["user", "assistant"]
 MessageStatus = Literal["pending", "streaming", "completed", "failed", "cancelled"]
@@ -52,11 +52,23 @@ def build_history(previous: Sequence[Turn], question: Content) -> list[HistoryMe
     history: list[HistoryMessage] = []
     waiting: Content = ()
     for turn in previous:
-        waiting += turn.question
+        waiting = _join(waiting, turn.question)
         answer = current_answer(turn.answers)
         if answer is not None:
             history.append(HistoryMessage("user", waiting))
             history.append(HistoryMessage("assistant", answer.content))
             waiting = ()
-    history.append(HistoryMessage("user", waiting + question))
+    history.append(HistoryMessage("user", _join(waiting, question)))
     return history
+
+
+def _join(waiting: Content, question: Content) -> Content:
+    """Cevapsız sorunun ardına sonraki soruyu ekler.
+
+    model bir mesajın parçalarını bitişik birleştirir. Araya boş satır konmazsa iki soru
+    tek kelime gibi okunurdu.
+    """
+    if not waiting:
+        return question
+    first, *rest = question
+    return (*waiting, TextPart("\n\n" + first.text), *rest)

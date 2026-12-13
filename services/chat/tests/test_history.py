@@ -80,11 +80,13 @@ def test_cevapsiz_soru_sonraki_soruyla_birlesir(answers: tuple[Answer, ...]) -> 
     assert build_history(previous, _text("Soru 3")) == [
         _user("Soru 1"),
         _assistant("Cevap 1"),
-        _user("Soru 2", "Soru 3"),
+        _user("Soru 2", "\n\nSoru 3"),
     ]
 
 
 def test_art_arda_cevapsiz_sorularin_hepsi_birlesir() -> None:
     previous = [Turn(_text("Soru 1"), ()), Turn(_text("Soru 2", "Ek"), ())]
 
-    assert build_history(previous, _text("Soru 3")) == [_user("Soru 1", "Soru 2", "Ek", "Soru 3")]
+    assert build_history(previous, _text("Soru 3")) == [
+        _user("Soru 1", "\n\nSoru 2", "Ek", "\n\nSoru 3")
+    ]

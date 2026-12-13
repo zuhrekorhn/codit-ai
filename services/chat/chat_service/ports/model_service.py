@@ -1,0 +1,32 @@
+"""model servisine giden çağrılar. Gerçek hali adapters/model_service.py dosyasında."""
+
+import uuid
+from collections.abc import AsyncGenerator, Sequence
+from typing import Protocol
+
+from chat_service.domain.completion import (
+    AnswerDone,
+    AnswerFailed,
+    CompletionRequest,
+    Estimate,
+    TextChunk,
+)
+from chat_service.domain.conversation import ModelPreference
+from chat_service.domain.history import HistoryMessage
+
+
+class ModelService(Protocol):
+    async def estimate(
+        self, answer_id: uuid.UUID, preference: ModelPreference, messages: Sequence[HistoryMessage]
+    ) -> Estimate:
+        """Modeli seçtirir ve en yüksek maliyeti öğrenir.
+
+        ModelNotAvailableError ya da ContextTooLongError verebilir.
+        """
+        ...
+
+    def complete(
+        self, request: CompletionRequest
+    ) -> AsyncGenerator[TextChunk | AnswerDone | AnswerFailed]:
+        """Cevabı akıtır. Son eleman her zaman AnswerDone ya da AnswerFailed'dir."""
+        ...
