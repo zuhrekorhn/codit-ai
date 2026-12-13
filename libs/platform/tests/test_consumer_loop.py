@@ -2,14 +2,16 @@
 
 Testler gerçek PostgreSQL ve RabbitMQ'da çalışır. Gerçek kuyruklara dokunmamak için her
 test kendi geçici quorum kuyruğunu, ölü mektup exchange'ini ve kuyruğunu açar. Deneme
-sınırı ve DLX burada kuyruğun argümanlarıyla verilir. Gerçek düzende aynı ayar bir
-policy'de durur (infra/rabbitmq/definitions.json). Bu testler o dosyayı doğrulamaz,
-RabbitMQ'nun sayma ve taşıma davranışını doğrular.
+sınırı ve denemeler arasındaki bekleme gerçek düzenden okunur
+(infra/rabbitmq/definitions.json) ve kuyruğa argüman olarak verilir. Testler uzun sürmesin
+diye beklemeler 100 kat kısaltılır.
 """
 
 import asyncio
+import itertools
 import json
 import secrets
+import time
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -26,16 +28,16 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 pytestmark = pytest.mark.anyio
 
+ROOT = Path(__file__).resolve().parents[3]
 EXAMPLE = json.loads(
-    (
-        Path(__file__).resolve().parents[3]
-        / "contracts"
-        / "events"
-        / "examples"
-        / "user.deleted.v1"
-        / "valid.json"
-    ).read_text(encoding="utf-8")
+    (ROOT / "contracts" / "events" / "examples" / "user.deleted.v1" / "valid.json").read_text(
+        encoding="utf-8"
+    )
 )
+
+# Gerçek düzende ilk bekleme 15 saniye, testte 0,15 saniye.
+DELAY_DIVISOR = 100
+FIRST_DELAY_SECONDS = 0.15
 
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
 processed = processed_events_table(metadata)
@@ -63,6 +65,19 @@ class Broker:
     dead: AbstractQueue
 
 
+def _retry_arguments() -> dict[str, Any]:
+    """usage.events kuyruğunun policy'si, kuyruk argümanı olarak ve kısa beklemelerle."""
+    definitions = json.loads(
+        (ROOT / "infra" / "rabbitmq" / "definitions.json").read_text(encoding="utf-8")
+    )
+    (policy,) = (p for p in definitions["policies"] if p["name"] == "usage.events-dead-letter")
+    delays = ("delayed-retry-min", "delayed-retry-max")
+    return {
+        f"x-{key}": value // DELAY_DIVISOR if key in delays else value
+        for key, value in policy["definition"].items()
+    }
+
+
 @pytest.fixture
 async def broker(rabbitmq_url: str) -> AsyncIterator[Broker]:
     """Geçici bir quorum kuyruğu. 5. başarısız teslimden sonra olay dead kuyruğuna gider."""
@@ -77,10 +92,10 @@ async def broker(rabbitmq_url: str) -> AsyncIterator[Broker]:
             f"test.events.{suffix}",
             durable=True,
             arguments={
+                **_retry_arguments(),
                 "x-queue-type": "quorum",
                 "x-dead-letter-exchange": dlx.name,
                 "x-dead-letter-routing-key": "dead",
-                "x-delivery-limit": 4,
             },
         )
         yield Broker(channel, queue, dead)
@@ -173,6 +188,80 @@ async def test_bes_kez_islenemeyen_olay_dlqya_duser(
 
     assert dead.body == body
     assert calls == 5
+
+
+async def test_denemeler_arasindaki_bekleme_artar(
+    engine: AsyncEngine, broker: Broker, rabbitmq_url: str
+) -> None:
+    attempts: list[float] = []
+
+    async def failing(session: AsyncSession, event: Event) -> None:
+        attempts.append(time.monotonic())
+        raise RuntimeError("işleyici düştü")
+
+    stop = asyncio.Event()
+    task = _start(engine, broker, rabbitmq_url, failing, stop)
+    await _publish(broker, _body())
+    await _get(broker.dead)
+    stop.set()
+    await asyncio.wait_for(task, 10)
+
+    waits = [later - earlier for earlier, later in itertools.pairwise(attempts)]
+    # Bekleme her denemede ilk bekleme kadar uzar. Ölçüm payı olarak yüzde 10 bırakıyorum.
+    expected = [FIRST_DELAY_SECONDS * n * 0.9 for n in (1, 2, 3, 4)]
+    assert len(waits) == len(expected)
+    assert all(wait >= least for wait, least in zip(waits, expected, strict=True)), waits
+
+
+async def test_bekleyen_olay_digerlerini_durdurmaz(
+    engine: AsyncEngine, broker: Broker, rabbitmq_url: str
+) -> None:
+    # Tüketici aynı anda tek olay alıyor. Hatalı olay servisin elinde bekleseydi sağlam
+    # olay ancak o bitince gelirdi.
+    bad, good = _body(), _body()
+    bad_id, good_id = (json.loads(body)["event_id"] for body in (bad, good))
+    seen: list[str] = []
+    retried = asyncio.Event()
+
+    async def handler(session: AsyncSession, event: Event) -> None:
+        seen.append(str(event.event_id))
+        if seen.count(bad_id) == 2:
+            retried.set()
+        elif seen[-1] == bad_id:
+            raise RuntimeError("ilk denemede düştü")
+
+    await _publish(broker, bad)
+    await _publish(broker, good)
+    stop = asyncio.Event()
+    task = _start(engine, broker, rabbitmq_url, handler, stop, prefetch=1)
+    await asyncio.wait_for(retried.wait(), 10)
+    stop.set()
+    await asyncio.wait_for(task, 10)
+
+    assert seen == [bad_id, good_id, bad_id]
+
+
+async def test_kapanis_bekleyen_olayin_hakkini_yemez(
+    engine: AsyncEngine, broker: Broker, rabbitmq_url: str
+) -> None:
+    failed = asyncio.Event()
+
+    async def failing(session: AsyncSession, event: Event) -> None:
+        failed.set()
+        raise RuntimeError("işleyici düştü")
+
+    stop = asyncio.Event()
+    task = _start(engine, broker, rabbitmq_url, failing, stop)
+    body = _body()
+    await _publish(broker, body)
+    await asyncio.wait_for(failed.wait(), 10)
+    # Olay geri konur ve RabbitMQ'da ikinci denemesini beklerken servis kapanır.
+    stop.set()
+    await asyncio.wait_for(task, 10)
+
+    returned = await _get(broker.queue)
+    assert returned.body == body
+    assert returned.headers["x-delivery-count"] == 1
 
 
 async def test_bozuk_olay_beklemeden_dlqya_duser(
