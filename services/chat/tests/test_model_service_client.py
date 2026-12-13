@@ -219,3 +219,40 @@ async def test_bozuk_olayin_hatasi_metni_tasimaz() -> None:
 
     assert "gizli" not in str(caught.value)
     assert caught.value.__context__ is None
+
+
+async def test_durdurma_istegi_modele_gider() -> None:
+    requests: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return httpx2.Response(202)
+
+    await _service(handler).cancel(ANSWER)
+
+    assert [(request.method, request.url.path) for request in requests] == [
+        ("POST", f"/internal/completions/{ANSWER}/cancel")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("answer", "attempts"),
+    [(httpx2.Response(503), 3), (httpx2.ConnectError("yok"), 3), (httpx2.Response(403), 1)],
+    ids=["redis-kapali", "ulasilamiyor", "yetki-yok"],
+)
+async def test_iletilemeyen_durdurma_hata_vermez(
+    answer: httpx2.Response | Exception, attempts: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    calls = 0
+
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    await _service(handler).cancel(ANSWER)
+
+    assert calls == attempts
+    assert "model.cancel_not_delivered" in caplog.messages

@@ -6,11 +6,12 @@ import uuid
 from typing import Annotated, Any
 
 from codit_platform.problems import ProblemError
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel
 
 from chat_service.api.access import WorkspaceAccess
 from chat_service.api.bodies import MessageBody
+from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
 from chat_service.domain.conversation import ConversationNotFoundError
 
@@ -22,7 +23,7 @@ class MessageListBody(BaseModel):
     next_cursor: str | None
 
 
-def messages_router(read: ReadMessages) -> APIRouter:
+def messages_router(read: ReadMessages, cancel: CancelAnswer) -> APIRouter:
     router = APIRouter(prefix="/v1/workspaces/{workspace_id}", tags=["messages"])
 
     @router.get(
@@ -58,6 +59,24 @@ def messages_router(read: ReadMessages) -> APIRouter:
             return MessageBody.of(await read.one(access.workspace_id, message_id))
         except MessageNotFoundError:
             raise ProblemError(404, "not_found") from None
+
+    @router.post(
+        "/messages/{message_id}/cancel",
+        operation_id="cancelMessage",
+        status_code=202,
+        responses=NOT_FOUND
+        | {200: {"model": MessageBody, "description": "Cevap zaten bitmişti, son hali."}},
+    )
+    async def cancel_message(
+        access: WorkspaceAccess, message_id: uuid.UUID, response: Response
+    ) -> MessageBody:
+        try:
+            message = await cancel(access.workspace_id, message_id)
+        except MessageNotFoundError:
+            raise ProblemError(404, "not_found") from None
+        if not message.is_open:
+            response.status_code = 200
+        return MessageBody.of(message)
 
     return router
 

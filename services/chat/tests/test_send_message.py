@@ -66,6 +66,9 @@ class FakeModel:
             raise self.estimate_error
         return Estimate(900, 4096, SELECTION)
 
+    async def cancel(self, answer_id: uuid.UUID) -> None:
+        raise NotImplementedError
+
     async def complete(self, request: CompletionRequest) -> AsyncGenerator[AnswerEvent]:
         self.requests.append(request)
         yield TextChunk("Merhaba")

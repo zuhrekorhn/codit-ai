@@ -30,3 +30,10 @@ class ModelService(Protocol):
     ) -> AsyncGenerator[TextChunk | AnswerDone | AnswerFailed]:
         """Cevabı akıtır. Son eleman her zaman AnswerDone ya da AnswerFailed'dir."""
         ...
+
+    async def cancel(self, answer_id: uuid.UUID) -> None:
+        """Akan cevabı durdurmasını ister. Cevabı complete'teki akış cancelled olarak bitirir.
+
+        İletilemezse hata vermez, log'a yazar. Cevap o zaman sonuna kadar üretilir.
+        """
+        ...

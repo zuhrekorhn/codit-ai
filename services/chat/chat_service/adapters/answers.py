@@ -2,7 +2,7 @@
 
 import dataclasses
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Any
@@ -73,6 +73,32 @@ class SqlAnswerRepository(SqlOpenAnswers):
     def __init__(self, engine: AsyncEngine, cipher: ContentCipher) -> None:
         super().__init__(engine)
         self._cipher = cipher
+
+    async def request_cancel(self, workspace_id: uuid.UUID, answer_id: uuid.UUID) -> bool:
+        visible = select(conversations.c.id).where(
+            conversations.c.workspace_id == workspace_id, conversations.c.deleted_at.is_(None)
+        )
+        query = (
+            update(messages)
+            .where(
+                messages.c.id == answer_id,
+                messages.c.role == "assistant",
+                messages.c.status.in_(OPEN),
+                messages.c.conversation_id.in_(visible),
+            )
+            # İkinci istek ilkinin zamanını değiştirmez.
+            .values(cancel_requested_at=func.coalesce(messages.c.cancel_requested_at, func.now()))
+            .returning(messages.c.id)
+        )
+        async with self._transaction() as session:
+            return (await session.execute(query)).one_or_none() is not None
+
+    async def find_cancelled(self, answer_ids: Collection[uuid.UUID]) -> list[uuid.UUID]:
+        query = select(messages.c.id).where(
+            messages.c.id.in_(answer_ids), messages.c.cancel_requested_at.is_not(None)
+        )
+        async with self._transaction() as session:
+            return list((await session.execute(query)).scalars())
 
     async def complete(self, answer_id: uuid.UUID, result: AnswerDone, text: str) -> bool:
         # Hiç metin gelmeden biten cevabın içeriği boş listedir (contracts/openapi/chat.yaml).

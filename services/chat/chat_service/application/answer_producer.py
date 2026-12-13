@@ -7,6 +7,7 @@ from contextlib import aclosing
 from dataclasses import dataclass
 
 from chat_service.application.answer_stream import AnswerStream
+from chat_service.application.cancel_answer import CancellationWatch
 from chat_service.domain.completion import (
     AnswerDone,
     AnswerFailed,
@@ -38,6 +39,8 @@ class ProducerLimits:
     write_timeout: float = 5.0
     save_timeout: float = 30.0
     save_retry_delay: float = 1.0
+    # Durdurulması istenen cevaplara bu aralıkla bakılır.
+    cancel_poll: float = 1.0
     # Kapanış: önce cevapların bitmesi beklenir, sonra yarıda kalanların kaydedilmesi.
     shutdown_grace: float = 30.0
     shutdown_save: float = 5.0
@@ -194,6 +197,12 @@ class AnswerProducers:
         self._limits = limits
         self._slots = 0
         self._running: dict[asyncio.Task[None], _Producer] = {}
+        self._cancellations = CancellationWatch(
+            model,
+            answers,
+            poll_seconds=limits.cancel_poll,
+            query_timeout=limits.write_timeout,
+        )
 
     def acquire(self) -> Slot:
         """Krediye dokunmadan önce çağrılır. Yer yoksa TooManyAnswersError verir."""
@@ -211,9 +220,11 @@ class AnswerProducers:
         task = asyncio.create_task(producer.run(), name=f"answer-{request.answer_id}")
         # Sözlük görevi canlı da tutar. asyncio göreve yalnızca zayıf referans tutar.
         self._running[task] = producer
+        self._cancellations.add(request.answer_id)
 
         def finished(task: asyncio.Task[None]) -> None:
             del self._running[task]
+            self._cancellations.remove(request.answer_id)
             slot.release()
 
         task.add_done_callback(finished)
@@ -221,8 +232,11 @@ class AnswerProducers:
 
     async def shutdown(self) -> None:
         """Akan cevapları bekler. Yetişmeyenler interrupted olarak kaydedilir."""
-        if not self._running:
-            return
+        if self._running:
+            await self._finish_running()
+        await self._cancellations.close(self._limits.shutdown_cancel)
+
+    async def _finish_running(self) -> None:
         _, late = await asyncio.wait(self._running, timeout=self._limits.shutdown_grace)
         for task in late:
             if producer := self._running.get(task):
