@@ -178,6 +178,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #107'nin dördüncü parçası: `model` ve `billing` çağrılarının arayüzlerini ve her isteği onaylayan sahte krediyi yazdım. Geçmişte bir hata da buldum: `model` bir mesajın parçalarını bitişik birleştiriyor, bu yüzden cevapsız kalan soru sonrakine yapışırdı. Araya boş satır koydum.
 - #107'nin beşinci parçası: `chat`'ten `model`'e giden istemciyi yazdım. Tahmini alıyor ve akan cevabı okuyor. `done` ya da `error` gelmeden kapanan akışı `connection_lost`, kabul edilmeyen isteği `model_unavailable` sayıyor. Okunamayan bir olayın hatası cevabın metnini log'a yazmıyor. Sırada cevabı üreten arka plan görevi var.
 - #107'nin altıncı parçası: cevabın son durumunu, metnini ve olayını tek transaction'da yazan kodu ekledim. Yazma yalnızca cevap hâlâ açıkken geçerli. İki taraf aynı anda kapatmaya çalışırsa biri kazanıyor ve tek olay çıkıyor. Olayların sözleşmeye uyduğunu testte denetledim.
+- Ortak HTTP istemcisinde bir sınır buldum ve düzelttim. İstemci aynı anda en fazla 100 bağlantı açabiliyordu, oysa `chat` 200 cevap üretecek. Sınır dolunca sağlam bir servis de çökmüş sayılıyordu. Sınırı 1000'e çıkardım.
 
 ## Sıradaki adım
 - #106'yı üç PR'da bitirdim. Sırada #107 var: mesaj gönderme ve akan cevap. #107'de `chat` açılırken `CHAT_MASTER_KEYS`'i isteyecek, ayarı compose'a ve CI'daki imaj denemesine de ekleyeceğim. `chat`, `model`'in akışını okurken `done` ya da `error` gelmeden kapanan akışı `connection_lost` saymalı (#107).

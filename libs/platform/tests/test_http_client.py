@@ -185,6 +185,36 @@ async def test_akan_cevap_parca_parca_okunur() -> None:
     assert content == b"event: delta\n\nevent: done\n\n"
 
 
+async def test_yuzden_fazla_akan_cevap_ayni_anda_acik_kalabilir() -> None:
+    """httpx2 kendi haline bırakılırsa 100 bağlantıdan sonrasını bekletir ve hata verir."""
+
+    async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        await reader.readuntil(b"\r\n\r\n")
+        writer.write(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n")
+        await writer.drain()
+        # Akış açık kalır, istemci kapatınca biter.
+        await reader.read()
+        writer.close()
+
+    server = await asyncio.start_server(serve, "127.0.0.1", 0, backlog=200)
+    port = server.sockets[0].getsockname()[1]
+    opened, all_open = 0, asyncio.Event()
+
+    async def hold(client: ServiceClient) -> None:
+        nonlocal opened
+        async with client.stream("POST", "/internal/completions"):
+            opened += 1
+            if opened == 120:
+                all_open.set()
+            await all_open.wait()
+
+    async with server, ServiceClient("model", f"http://127.0.0.1:{port}") as client:
+        async with asyncio.timeout(20):
+            await asyncio.gather(*(hold(client) for _ in range(120)))
+
+    assert opened == 120
+
+
 async def test_akan_cevap_tekrar_denenmez() -> None:
     # Akış ikinci kez açılsaydı model ikinci bir cevap üretirdi.
     model = Billing(503, 200)
