@@ -1,7 +1,5 @@
 """Mesajları okuma uçları. Sözleşmesi contracts/openapi/chat.yaml."""
 
-import base64
-import binascii
 import uuid
 from typing import Annotated, Any
 
@@ -11,6 +9,7 @@ from pydantic import BaseModel
 
 from chat_service.api.access import WorkspaceAccess
 from chat_service.api.bodies import MessageBody
+from chat_service.api.cursors import from_cursor, to_cursor
 from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
 from chat_service.domain.conversation import ConversationNotFoundError
@@ -42,7 +41,7 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer) -> APIRouter:
             if seq is not None:
                 page = await read.versions(access.workspace_id, conversation_id, seq)
             else:
-                before_seq = None if cursor is None else _from_cursor(cursor)
+                before_seq = None if cursor is None else from_cursor("seq", cursor, _seq)
                 page = await read.page(
                     access.workspace_id, conversation_id, before_seq=before_seq, limit=limit
                 )
@@ -50,7 +49,9 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer) -> APIRouter:
             raise ProblemError(404, "not_found") from None
         return MessageListBody(
             items=[MessageBody.of(message) for message in page.items],
-            next_cursor=None if page.next_before_seq is None else _to_cursor(page.next_before_seq),
+            next_cursor=None
+            if page.next_before_seq is None
+            else to_cursor("seq", str(page.next_before_seq)),
         )
 
     @router.get("/messages/{message_id}", operation_id="getMessage", responses=NOT_FOUND)
@@ -81,18 +82,8 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer) -> APIRouter:
     return router
 
 
-# İmleç istemci için anlamsız bir metindir (contracts/openapi/README.md, 4. bölüm).
-def _to_cursor(before_seq: int) -> str:
-    return base64.urlsafe_b64encode(f"seq:{before_seq}".encode()).decode()
-
-
-def _from_cursor(cursor: str) -> int:
-    try:
-        name, _, value = base64.urlsafe_b64decode(cursor.encode()).decode().partition(":")
-        # Sütun int4. Daha büyük bir sayı veritabanında hata verirdi.
-        if name == "seq" and value.isascii() and value.isdigit() and 0 < int(value) < 2**31:
-            return int(value)
-    except (binascii.Error, ValueError):
-        pass
-    errors = [{"field": "cursor", "code": "invalid"}]
-    raise ProblemError(422, "validation_failed", extra={"errors": errors})
+def _seq(value: str) -> int:
+    # Sütun int4. Daha büyük bir sayı veritabanında hata verirdi.
+    if value.isascii() and value.isdigit() and 0 < int(value) < 2**31:
+        return int(value)
+    raise ValueError

@@ -1,6 +1,6 @@
 # chat servisi
 
-Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durdurma (#163) ve cevabı yeniden üretme (#164) uçları çalışıyor. Sohbet listesi, adlandırma ve silme henüz yok.
+Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durdurma (#163), cevabı yeniden üretme (#164), sohbet listesi ve tek sohbet okuma (#165) uçları çalışıyor. Adlandırma ve silme henüz yok.
 
 ## Sorumluluk
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
@@ -88,6 +88,14 @@ Modele sıranın sorusu ve ondan önceki sıralar gider. Sıranın önceki cevap
 Yalnızca son sıranın cevabı yeniden üretilir. Eski bir sıranın cevabı ya da bir kullanıcı mesajı `409 cannot_regenerate` alır. O sıranın hangi sürümünün kimliği gönderilirse gönderilsin sonuç aynıdır.
 
 Geçmiş okunduktan sonra cevap kaydedilene kadar sohbete başka bir cevap eklenmiş olabilir. Bu yüzden kayıt anında son cevabın hâlâ aynı cevap olup olmadığına bakılır, değilse istek `409 answer_in_progress` alır. Sıra numarasına bakmak yetmez, çünkü yeniden üretme sırayı değiştirmez.
+
+## Sohbet listesi
+
+Liste ve tek sohbet uçları `api/conversations.py` dosyasında, sorguları `adapters/saved_conversations.py` dosyasında. Liste en son konuşulan sohbetten başlar. Mesaj göndermek ve cevabı yeniden üretmek sohbeti üste taşır.
+
+Sayfa imleci son sohbetin zamanını ve kimliğini taşır. Yalnızca zamana baksaydım, aynı anda güncellenen iki sohbetten biri sayfa arasında atlanabilirdi. Sayfalar gezilirken yeni mesaj alan bir sohbet ikinci kez gelebilir, arayüz tekrarları kimliğe göre atar.
+
+İmleçleri yazan ve okuyan kod `api/cursors.py` dosyasında, mesaj listesi de onu kullanır.
 
 ## Mesaj şifreleme
 
