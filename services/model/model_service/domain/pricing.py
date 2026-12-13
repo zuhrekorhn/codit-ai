@@ -67,8 +67,11 @@ def prices_until(
     return (current, *(price for price in ordered if now < price.valid_from <= until))
 
 
+def estimate_message_tokens(text: str) -> int:
+    """Tek bir mesajın tahmini token sayısı, bilerek yüksek."""
+    return TOKENS_PER_MESSAGE + _divide_up(len(text.encode()), BYTES_PER_TOKEN)
+
+
 def estimate_input_tokens(texts: Iterable[str]) -> int:
-    """Modele gidecek mesajların tahmini token sayısı, bilerek yüksek."""
-    return SYSTEM_PROMPT_TOKENS + sum(
-        TOKENS_PER_MESSAGE + _divide_up(len(text.encode()), BYTES_PER_TOKEN) for text in texts
-    )
+    """Mesajların ve sistem promptunun tahmini token sayısı."""
+    return SYSTEM_PROMPT_TOKENS + sum(estimate_message_tokens(text) for text in texts)

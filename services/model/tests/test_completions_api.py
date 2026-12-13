@@ -239,6 +239,16 @@ def test_katalogda_olmayan_model_422_alir(client: TestClient) -> None:
     assert (response.status_code, response.json()["code"]) == (422, "validation_failed")
 
 
+def test_tek_basina_sigmayan_soru_422_alir(client: TestClient, litellm: FakeLiteLLM) -> None:
+    body = _body()
+    body["messages"][0]["content"] = _text("a" * 256_000)
+
+    response = client.post(URL, json=body)
+
+    assert (response.status_code, response.json()["code"]) == (422, "context_too_long")
+    assert litellm.calls == []
+
+
 @pytest.mark.parametrize(
     ("changes", "field"),
     [

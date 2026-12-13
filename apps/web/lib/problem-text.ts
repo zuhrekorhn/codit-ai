@@ -9,7 +9,7 @@ const REJECTED: Record<string, string> = {
   answer_in_progress: "Bu sohbette başka bir cevap hazırlanıyor. O bitince yeniden gönder.",
   insufficient_credit: "Kredin bu mesaja yetmiyor.",
   too_long: "Mesajın çok uzun. En fazla 100.000 karakter yazabilirsin.",
-  context_too_long: "Bu sohbet çok uzadı. Yeni bir sohbet açıp devam edebilirsin.",
+  context_too_long: "Mesajın bu model için çok uzun. Kısaltıp yeniden dene.",
   model_not_available: "Seçtiğin model şu an kullanılamıyor.",
   not_found: "Bu sohbet bulunamadı. Silinmiş olabilir.",
   unauthenticated: "Oturumun sona ermiş. Yeniden giriş yapman gerekiyor.",

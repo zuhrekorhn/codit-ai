@@ -28,6 +28,7 @@ from model_service.domain.completion import (
     ProviderError,
     TextChunk,
 )
+from model_service.domain.history import ContextTooLongError
 from model_service.domain.pricing import TokenPrice
 from model_service.domain.selection import CatalogModel, RoutingRule, RoutingUnavailableError
 from model_service.domain.usage import TokenUsage
@@ -100,12 +101,14 @@ class FakeGateway:
     def __init__(self, **scripts: list[TextChunk | Finished | ProviderError | float]) -> None:
         self._scripts = scripts
         self.calls: list[tuple[str, int]] = []
+        self.messages: list[Sequence[ChatMessage]] = []
         self.closed: list[str] = []
 
     async def stream(
         self, model: str, messages: Sequence[ChatMessage], max_output_tokens: int
     ) -> AsyncGenerator[TextChunk | Finished]:
         self.calls.append((model, max_output_tokens))
+        self.messages.append(messages)
         try:
             for step in self._scripts[model]:
                 if isinstance(step, ProviderError):
@@ -342,6 +345,61 @@ async def test_istek_ne_derse_desin_cevap_ust_sinirda_biter(
 
     assert isinstance(last, CompletionFailed)
     assert last.code == "timeout"
+
+
+def _long_request() -> CompletionRequest:
+    """Önünde eski bir çift olan istek.
+
+    Son soru tek başına 530 token'dır (500 + 10 + 40 / 2). 1.000 token'lık cevapla birlikte
+    1.530'luk pencereye tam sığar, eski çift sığmaz.
+    """
+    old = [ChatMessage("user", "a" * 2_000), ChatMessage("assistant", "b" * 2_000)]
+    request = _request()
+    return dataclasses.replace(request, messages=[*old, *request.messages])
+
+
+async def test_uzun_gecmis_iki_modele_de_kirpilmis_gider() -> None:
+    gateway = FakeGateway(ana=[ProviderError("503")], yedek=[DONE])
+    request = _long_request()
+
+    await _run(
+        gateway, request, models=[dataclasses.replace(PRIMARY, context_window=1_530), FALLBACK]
+    )
+
+    assert gateway.messages == [request.messages[2:], request.messages[2:]]
+
+
+async def test_sigan_gecmis_oldugu_gibi_gider() -> None:
+    gateway = FakeGateway(ana=[DONE])
+    request = _long_request()
+
+    await _run(gateway, request)
+
+    assert gateway.messages == [request.messages]
+
+
+async def test_yarida_kalan_cevapta_yalnizca_giden_mesajlar_sayilir() -> None:
+    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), ProviderError("stream_error")])
+
+    *_, last = await _run(
+        gateway, _long_request(), models=[dataclasses.replace(PRIMARY, context_window=1_530)]
+    )
+
+    assert isinstance(last, CompletionFailed)
+    assert last.usage == TokenUsage(10, 2)
+
+
+async def test_sigmayan_soru_mesaji_harcamadan_reddedilir() -> None:
+    claims = InMemoryClaims()
+
+    with pytest.raises(ContextTooLongError):
+        await _run(
+            FakeGateway(),
+            models=[dataclasses.replace(PRIMARY, context_window=1_529)],
+            claims=claims,
+        )
+
+    assert claims.claimed == set()
 
 
 async def test_gorsel_modeli_cevap_uretemez() -> None:
