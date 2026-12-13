@@ -5,6 +5,7 @@ description = "Codit AI chat servisi: sohbetler, mesajlar ve akan cevap"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "codit-platform",
+    "cryptography>=51",
     "fastapi>=0.120",
     "uvicorn>=0.38",
 ]

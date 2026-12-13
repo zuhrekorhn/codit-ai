@@ -1,6 +1,6 @@
 # chat servisi
 
-Durum: sohbet, mesaj, mesaj içeriği ve tekrar istek tabloları hazır (#106). Şimdilik yalnızca `GET /health` ucu var. Mesaj şifreleme #106'nın ikinci parçasında, sohbet ve mesaj uçları #107'de gelecek.
+Durum: sohbet, mesaj, mesaj içeriği ve tekrar istek tabloları hazır (#106). Şimdilik yalnızca `GET /health` ucu var. Mesaj şifreleme kodu da hazır, ama onu kullanan sohbet ve mesaj uçları #107'de gelecek.
 
 ## Sorumluluk
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
@@ -54,6 +54,19 @@ uv run python -m chat_service.worker
 ```
 
 Docker konteyneri durdururken SIGTERM gönderir. Worker o anki turu bitirir ve kapanır. Relay takılırsa ya da RabbitMQ'ya ilk açılışta bağlanamazsa süreç hatayla kapanır ve Docker onu yeniden başlatır. Worker migration çalıştırmaz, `tbl_outbox` tablosunun önceden kurulmuş olması gerekir.
+
+## Mesaj şifreleme
+
+Mesaj içeriği ve sohbet başlığı veritabanına AES-256-GCM ile şifreli yazılır (ADR 0009). İki tür anahtar var:
+
+- Veri anahtarı metni şifreler. `tbl_data_keys` tablosunda kilitli durur.
+- Ana anahtar veri anahtarını kilitler. `CHAT_MASTER_KEYS` ayarında durur, veritabanına hiç yazılmaz.
+
+Kod `adapters/data_keys.py` (`DataKeyCipher`), `adapters/env_master_key.py` ve `adapters/aes_gcm.py` dosyalarında. `DataKeyCipher` açılırken bütün veri anahtarlarını açar. Ana anahtar eksikse ya da yanlışsa `MasterKeyError` verir.
+
+Her şifreli değer kendi satırına bağlıdır. Bir mesajın içeriği başka bir mesajın satırına taşınırsa açılmaz.
+
+`CHAT_MASTER_KEYS` ayarının biçimi `.env.example` dosyasında. Ana anahtar kaybolursa hiçbir mesaj okunamaz. Canlıdaki anahtarın yedeği parola yöneticisinde durmalı, veritabanı yedeklerinin yanında durmamalı.
 
 ## Docker
 

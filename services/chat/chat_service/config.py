@@ -11,6 +11,14 @@ class ChatSettings(PlatformSettings):
     database_url: SecretStr = Field(validation_alias="CHAT_DATABASE_URL")
 
 
+class ChatKeySettings(ChatSettings):
+    """Mesajları şifreleyen ya da açan süreçlerin ayarları. Worker ve migration'lar ana anahtarı
+    görmez, çünkü ona ihtiyaçları yok."""
+
+    # Biçimi adapters/env_master_key.py'de.
+    master_keys: SecretStr = Field(validation_alias="CHAT_MASTER_KEYS")
+
+
 class ChatWorkerSettings(ChatSettings):
     """chat-worker'ın ayarları. API'nin ve migration'ların RabbitMQ'ya ihtiyacı yok."""
 
