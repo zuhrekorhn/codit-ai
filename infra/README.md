@@ -80,7 +80,7 @@ Düzeni RabbitMQ'ya `rabbitmq-setup` adlı küçük bir adım yüklüyor. Bu ad�
 docker compose up -d rabbitmq-setup
 ```
 
-Yükleme var olan kuyrukları ve içlerindeki olayları silmez. Dosyaya yeni eklenen kuyrukları ve bağlantıları açar, policy'leri de dosyadaki haline getirir. Tekrar deneme sayısı ve ölü mektup kuralları policy'de durduğu için onları değiştirmek güvenli.
+Yükleme var olan kuyrukları ve içlerindeki olayları silmez. Dosyaya yeni eklenen kuyrukları ve bağlantıları açar, policy'leri de dosyadaki haline getirir. Tekrar deneme sayısı, denemeler arasındaki bekleme ve ölü mektup kuralları policy'de durduğu için onları değiştirmek güvenli.
 
 Dosyadan bir kuyruğu ya da bağlantıyı silmek onu RabbitMQ'dan silmez, yönetim ekranından elle silmek gerekir. Var olan bir kuyruğun türünü değiştirmek de yüklemeyi bozar. Bu durumda o kuyruğu önce yönetim ekranından silmek gerekir.
 

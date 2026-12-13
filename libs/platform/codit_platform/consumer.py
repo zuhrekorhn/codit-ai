@@ -13,7 +13,8 @@ cevap verileceğini döner. Kurallar contracts/events/README.md, "İşlenemeyen 
 
 - ACK: olay işlendi, daha önce işlenmişti ya da servis bu sürümü desteklemiyor.
 - RETRY: işleyici hata verdi ya da süreyi aştı. Olay basic.reject ile geri konur, bu bir
-  deneme hakkı yer. RabbitMQ beşinci denemeden sonra olayı ölü mektup kuyruğuna (DLQ) taşır.
+  deneme hakkı yer. RabbitMQ olayı 15, 30, 45 ve 60 saniye bekletip tekrar verir, beşinci
+  denemeden sonra ölü mektup kuyruğuna (DLQ) taşır. Bekleyen olay serviste yer tutmaz.
 - RELEASE: olay işlenmeden bırakıldı (servis kapanıyor). Olay basic.nack ile geri konur,
   deneme hakkı yemez. RabbitMQ 4.3'ten beri nack deneme sayısını artırmıyor.
 - DEAD_LETTER: olay hiç işlenemez (bozuk zarf, işleyici yok, PermanentEventError). Beklemeden

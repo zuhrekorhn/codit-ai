@@ -180,7 +180,7 @@ Aynı olay iki tüketiciye aynı anda düşebilir. Kimlik işleyiciden önce yaz
 Cevaplar ve ne zaman döndükleri:
 
 - `ACK`: Olay işlendi ya da daha önce işlenmişti. Servis olayın bu sürümünü desteklemiyorsa da `ACK` döner. Yayınlayan iki sürümü birlikte gönderirken öbür kopya işlenir.
-- `RETRY`: İşleyici hata verdi ya da 30 saniyeyi aştı. Transaction geri alınır, olay `basic.reject` ile geri konur ve bir deneme hakkı gider. Beşinci denemeden sonra olay ölü mektup kuyruğuna gider.
+- `RETRY`: İşleyici hata verdi ya da 30 saniyeyi aştı. Transaction geri alınır, olay `basic.reject` ile geri konur ve bir deneme hakkı gider. RabbitMQ olayı tekrar vermeden önce bekletir, bekleme 15 saniyeden başlar ve her denemede 15 saniye uzar. Beşinci denemeden sonra olay ölü mektup kuyruğuna gider.
 - `RELEASE`: Olay işlenmeden bırakıldı, çünkü servis kapanıyor. Olay `basic.nack` ile geri konur ve deneme hakkı yemez.
 - `DEAD_LETTER`: Olay hiç işlenemez. Gövdesi JSON değildir, zarfı sözleşmeye uymuyordur ya da servisin bu olay türü için işleyicisi yoktur. İşleyici de `PermanentEventError` fırlatarak bunu bildirebilir. Olay beklemeden ölü mektup kuyruğuna gider.
 
@@ -195,7 +195,7 @@ Her olay bir "process" adımı (span) açar. Adımın atası mesajın `tracepare
 - Cevap RabbitMQ'ya gidemezse (kanal kapandı) yalnızca log'a yazılır. RabbitMQ olayı tekrar verir, olay işlendiyse `tbl_processed_events` onu yakalar.
 - `stop` işaretlenince yeni olay alınmaz. İşlenmekte olan olaylar en fazla 8 saniye beklenir, çünkü Docker SIGTERM'den sonra 10 saniye bekliyor. Bitmeyen olaylar kesilir ve deneme hakkı yemeden kuyruğa bırakılır.
 
-RabbitMQ 4.3'ten beri `basic.nack` deneme sayısını artırmıyor, yalnızca `basic.reject` artırıyor. İlk yazdığım hâlde işleyici hatasında `nack` kullanıyordum. DLQ testi olayın 5 kez değil, durmadan geri geldiğini gösterdi. Hatalı olay hiç ölü mektup kuyruğuna düşmeyecekti. Testler kuyruk ayarlarını kendi geçici kuyruklarında argümanla veriyor. Bu yüzden `infra/rabbitmq/definitions.json`'ı değil, RabbitMQ'nun sayma davranışını doğruluyorlar.
+RabbitMQ 4.3'ten beri `basic.nack` deneme sayısını artırmıyor, yalnızca `basic.reject` artırıyor. İlk yazdığım hâlde işleyici hatasında `nack` kullanıyordum. DLQ testi olayın 5 kez değil, durmadan geri geldiğini gösterdi. Hatalı olay hiç ölü mektup kuyruğuna düşmeyecekti. Testler kendi geçici kuyruklarını açıyor. Deneme sınırını ve bekleme ayarlarını `infra/rabbitmq/definitions.json`'dan okuyorlar, yalnızca beklemeleri 100 kat kısaltıyorlar. Dosyadaki bütün kuyrukların aynı kuralı taşıdığını `tests/infra/test_rabbitmq_definitions.py` deniyor.
 
 ## HTTP istemcisi
 
