@@ -44,6 +44,7 @@ from chat_service.domain.conversation import (
     Selection,
 )
 from chat_service.domain.history import Answer, HistoryMessage
+from chat_service.ports.answer_limit import AnswerLimitError
 
 pytestmark = pytest.mark.anyio
 WORKSPACE, USER, MODEL = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
@@ -99,16 +100,36 @@ class FakeCredits:
         self.cancelled.append(reservation_id)
 
 
+@dataclass
+class FakeAnswerLimit:
+    """Kullanıcı başına allowed cevaba izin verir."""
+
+    allowed: int = 100
+    asked: list[uuid.UUID] = field(default_factory=list)
+
+    async def check(self, user_id: uuid.UUID) -> None:
+        self.asked.append(user_id)
+        if self.asked.count(user_id) > self.allowed:
+            raise AnswerLimitError(retry_after=42)
+
+
 class App:
     def __init__(self, engine: AsyncEngine, cipher: DataKeyCipher) -> None:
         self.model = FakeModel()
         self.credits = FakeCredits()
+        self.limit = FakeAnswerLimit()
         self.conversations = SqlConversationRepository(engine, cipher)
         answers = SqlAnswerRepository(engine, cipher)
         self.producers = AnswerProducers(self.model, answers, ProducerLimits(max_answers=2))
         read = ReadMessages(SqlMessageReader(engine, cipher))
         self.send = SendMessage(
-            self.conversations, read, self.model, self.credits, self.producers, lambda: NOW
+            self.conversations,
+            read,
+            self.model,
+            self.credits,
+            self.limit,
+            self.producers,
+            lambda: NOW,
         )
 
     async def start(
@@ -124,12 +145,14 @@ class App:
     async def add(
         self, conversation_id: uuid.UUID, text: str = "Soru 2", key: RequestKey | None = None
     ) -> StartedAnswer:
-        return await self.send.add_message(WORKSPACE, conversation_id, _text(text), key or _key())
+        return await self.send.add_message(
+            WORKSPACE, USER, conversation_id, _text(text), key or _key()
+        )
 
     async def regenerate(
         self, answer_id: uuid.UUID, key: RequestKey | None = None
     ) -> StartedAnswer:
-        return await self.send.regenerate(WORKSPACE, answer_id, key or _key())
+        return await self.send.regenerate(WORKSPACE, USER, answer_id, key or _key())
 
 
 @pytest.fixture
@@ -243,7 +266,9 @@ async def test_baska_alanin_sohbetine_mesaj_yazilamaz(app: App) -> None:
     await _read(started)
 
     with pytest.raises(ConversationNotFoundError):
-        await app.send.add_message(uuid.uuid4(), started.conversation_id, _text("Soru"), _key())
+        await app.send.add_message(
+            uuid.uuid4(), USER, started.conversation_id, _text("Soru"), _key()
+        )
 
 
 async def test_sinir_doluysa_tahmin_de_rezerv_de_istenmez(app: App) -> None:
@@ -359,7 +384,7 @@ async def test_baska_alanin_cevabi_yeniden_uretilemez(app: App) -> None:
     await _read(first)
 
     with pytest.raises(MessageNotFoundError):
-        await app.send.regenerate(uuid.uuid4(), first.answer_id, _key())
+        await app.send.regenerate(uuid.uuid4(), USER, first.answer_id, _key())
 
 
 async def test_tekrarlanan_yeniden_uretme_ikinci_cevap_uretmez(app: App) -> None:
@@ -393,3 +418,48 @@ async def test_ayni_anda_gelen_iki_yeniden_uretmeden_biri_kabul_edilir(app: App)
     assert len(app.credits.reserved) - len(app.credits.cancelled) == 2
     app.model.gate.set()
     await _read(started)
+
+
+async def test_uc_istek_turu_de_ayni_sinirdan_duser(app: App) -> None:
+    first = await app.start()
+    await _read(first)
+    second = await app.add(first.conversation_id)
+    await _read(second)
+    await _read(await app.regenerate(second.answer_id))
+
+    assert app.limit.asked == [USER, USER, USER]
+
+
+async def test_sinir_asilinca_modele_gidilmez_ve_yer_bos_kalir(app: App) -> None:
+    app.limit.allowed = 0
+
+    # Üretici en fazla iki cevaba yer verir. Yer geri verilmeseydi üçüncüsü başka hata alırdı.
+    for _ in range(3):
+        with pytest.raises(AnswerLimitError) as caught:
+            await app.start()
+
+    assert caught.value.retry_after == 42
+    assert (app.model.estimates, app.credits.reserved) == ([], {})
+
+
+async def test_tekrarlanan_istek_sayilmaz(app: App) -> None:
+    key = _key()
+    await _read(await app.start(key=key))
+
+    with pytest.raises(RequestReplayedError):
+        await app.start(key=key)
+
+    assert app.limit.asked == [USER]
+
+
+async def test_hic_yer_yoksa_kullanicinin_hakki_dusmez(app: App) -> None:
+    app.model.gate = asyncio.Event()
+    running = [await app.start(), await app.start()]
+
+    with pytest.raises(TooManyAnswersError):
+        await app.start()
+
+    assert app.limit.asked == [USER, USER]
+    app.model.gate.set()
+    for started in running:
+        await _read(started)

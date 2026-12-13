@@ -47,6 +47,7 @@ API_FORBIDDEN = {
     "codit_platform.migrations",
     "codit_platform.outbox",
     "codit_platform.outbox_relay",
+    "codit_platform.rate_limit",
 }
 
 

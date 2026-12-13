@@ -14,6 +14,7 @@ from codit_platform.problems import add_problem_handlers
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from chat_service.adapters.answer_limit import RedisAnswerLimit
 from chat_service.adapters.answers import SqlAnswerRepository
 from chat_service.adapters.approving_credits import ApprovingCredits
 from chat_service.adapters.conversations import SqlConversationRepository
@@ -56,12 +57,16 @@ def create_app(
     model_service = HttpModelService(model)
     answers = SqlAnswerRepository(engine, cipher)
     producers = AnswerProducers(model_service, answers, limits or ProducerLimits())
+    answer_limit = RedisAnswerLimit(
+        settings.redis_url.get_secret_value(), answers_per_minute=settings.answers_per_minute
+    )
     read = ReadMessages(SqlMessageReader(engine, cipher))
     send = SendMessage(
         SqlConversationRepository(engine, cipher),
         read,
         model_service,
         ApprovingCredits(),
+        answer_limit,
         producers,
         clock=lambda: datetime.now(UTC),
     )
@@ -74,6 +79,7 @@ def create_app(
         finally:
             # Akan cevaplar model'e ve veritabanına ihtiyaç duyar, önce onlar biter (ADR 0011).
             await producers.shutdown()
+            await answer_limit.aclose()
             await model.aclose()
             await keycloak.aclose()
             await engine.dispose()

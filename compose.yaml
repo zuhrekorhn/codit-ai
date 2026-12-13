@@ -314,6 +314,9 @@ services:
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
       KEYCLOAK_CHAT_CLIENT_SECRET: ${KEYCLOAK_CHAT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_CHAT_CLIENT_SECRET yok}
       MODEL_URL: http://model:8000
+      # Kullanıcı başına hız sınırının sayacı burada durur.
+      CHAT_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      CHAT_ANSWERS_PER_MINUTE: ${CHAT_ANSWERS_PER_MINUTE:-20}
     # Kapanış en çok 66 saniye sürer (ADR 0011). Docker o bitmeden süreci öldürmesin.
     stop_grace_period: 70s
     restart: unless-stopped

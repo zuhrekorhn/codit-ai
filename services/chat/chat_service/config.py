@@ -25,6 +25,10 @@ class ChatApiSettings(ChatKeySettings, KeycloakSettings):
     # chat'in model'i çağırırken kullandığı servis token'ının sırrı.
     keycloak_client_secret: SecretStr = Field(validation_alias="KEYCLOAK_CHAT_CLIENT_SECRET")
     model_url: AnyHttpUrl
+    # Kullanıcı başına hız sınırının sayacı. Adreste parola var.
+    redis_url: SecretStr = Field(validation_alias="CHAT_REDIS_URL")
+    # Bir kullanıcının dakikada isteyebileceği cevap. Yeni mesaj ve yeniden üretme birlikte sayılır.
+    answers_per_minute: int = Field(default=20, gt=0, validation_alias="CHAT_ANSWERS_PER_MINUTE")
 
 
 class ChatWorkerSettings(ChatSettings):

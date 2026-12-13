@@ -201,6 +201,7 @@ jobs:
           docker run -d --name app --network host \
             -e CHAT_DATABASE_URL=postgresql+psycopg://postgres:ci-test@127.0.0.1/postgres \
             -e CHAT_MASTER_KEYS="mk1=$(openssl rand -base64 32)" \
+            -e CHAT_REDIS_URL=redis://127.0.0.1:1 \
             -e ACCOUNT_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e MODEL_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e MODEL_REDIS_URL=redis://127.0.0.1:1 \

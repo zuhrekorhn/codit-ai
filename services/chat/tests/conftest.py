@@ -42,12 +42,15 @@ async def cipher(engine: AsyncEngine) -> DataKeyCipher:
 
 
 @pytest.fixture
-def settings(empty_database_url: str, monkeypatch: pytest.MonkeyPatch) -> ChatApiSettings:
-    """Bu testin veritabanına bağlanan ayarlar. .env okunmaz, diğer adresler sahtedir."""
+def settings(
+    empty_database_url: str, redis_url: str, monkeypatch: pytest.MonkeyPatch
+) -> ChatApiSettings:
+    """Bu testin veritabanına ve Redis'e bağlanan ayarlar. .env okunmaz, diğer adresler sahte."""
     monkeypatch.setenv("CHAT_DATABASE_URL", empty_database_url)
     monkeypatch.setenv("CHAT_MASTER_KEYS", MASTER_KEYS)
     monkeypatch.setenv("KEYCLOAK_URL", "http://127.0.0.1:1")
     monkeypatch.setenv("KEYCLOAK_ISSUER", "http://127.0.0.1:1/realms/codit")
     monkeypatch.setenv("KEYCLOAK_CHAT_CLIENT_SECRET", "yok")
+    monkeypatch.setenv("CHAT_REDIS_URL", redis_url)
     monkeypatch.setenv("MODEL_URL", "http://model")
     return ChatApiSettings(_env_file=None)

@@ -26,6 +26,7 @@ from chat_service.domain.conversation import (
     Selection,
 )
 from chat_service.domain.history import HistoryMessage, build_history
+from chat_service.ports.answer_limit import AnswerLimit
 from chat_service.ports.conversations import ConversationRepository
 from chat_service.ports.credits import Credits
 from chat_service.ports.model_service import ModelService
@@ -73,6 +74,7 @@ class SendMessage:
         read: ReadMessages,
         model: ModelService,
         credits_: Credits,
+        limit: AnswerLimit,
         producers: AnswerProducers,
         clock: Callable[[], datetime],
     ) -> None:
@@ -80,6 +82,7 @@ class SendMessage:
         self._read = read
         self._model = model
         self._credits = credits_
+        self._limit = limit
         self._producers = producers
         self._clock = clock
 
@@ -100,6 +103,7 @@ class SendMessage:
         question_id = uuid.uuid4()
         return await self._answer(
             workspace_id,
+            user_id,
             _Place(conversation.id, question_id, seq=1, variant=1),
             build_history((), content),
             preference,
@@ -112,7 +116,12 @@ class SendMessage:
         )
 
     async def add_message(
-        self, workspace_id: uuid.UUID, conversation_id: uuid.UUID, content: Content, key: RequestKey
+        self,
+        workspace_id: uuid.UUID,
+        user_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+        content: Content,
+        key: RequestKey,
     ) -> StartedAnswer:
         """Var olan sohbete mesaj ekler. Sohbetin model tercihi kullanılır."""
         check_user_content(content)
@@ -124,6 +133,7 @@ class SendMessage:
         question_id, seq = uuid.uuid4(), state.next_seq
         return await self._answer(
             workspace_id,
+            user_id,
             _Place(conversation_id, question_id, seq, variant=1),
             build_history(state.turns, content),
             state.preference,
@@ -138,7 +148,7 @@ class SendMessage:
         )
 
     async def regenerate(
-        self, workspace_id: uuid.UUID, message_id: uuid.UUID, key: RequestKey
+        self, workspace_id: uuid.UUID, user_id: uuid.UUID, message_id: uuid.UUID, key: RequestKey
     ) -> StartedAnswer:
         """Son sıranın cevabını yeniden üretir. message_id o sıranın herhangi bir sürümü olabilir.
 
@@ -156,6 +166,7 @@ class SendMessage:
         variant = max(answer.variant for answer in turn.answers) + 1
         return await self._answer(
             workspace_id,
+            user_id,
             _Place(conversation_id, None, seq, variant),
             # Sıranın önceki sürümleri modele gitmez, yalnızca sorusu gider.
             build_history(previous, turn.question),
@@ -178,6 +189,7 @@ class SendMessage:
     async def _answer(
         self,
         workspace_id: uuid.UUID,
+        user_id: uuid.UUID,
         place: _Place,
         history: Sequence[HistoryMessage],
         preference: ModelPreference,
@@ -189,6 +201,8 @@ class SendMessage:
         # Yer, krediye ve model'e dokunmadan önce ayrılır (ADR 0011).
         slot = self._producers.acquire()
         try:
+            # Yalnızca yeni cevap üretecek istek sayılır. Tekrarlanan istek buraya gelmez.
+            await self._limit.check(user_id)
             answer_id = uuid.uuid4()
             estimate = await self._model.estimate(answer_id, preference, history)
             reservation_id = await self._credits.reserve(workspace_id, answer_id, estimate.cost)

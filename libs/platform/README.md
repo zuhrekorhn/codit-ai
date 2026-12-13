@@ -18,6 +18,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.consumer`: olay tüketicisi. `processed_events_table` her servisin `tbl_processed_events` tablosunu tanımlar, `process_event` gelen olayı bir kez işler, `run_consumer` kuyruğu dinler. Ayrıntısı aşağıda.
 - `codit_platform.worker`: arka plan süreçlerinin ortak açılışı ve kapanışı. `run_worker` log'u ve izlemeyi kurar, Docker SIGTERM gönderince worker'a durmasını söyler. `chat-worker` ve `usage-worker` bunu kullanır.
 - `codit_platform.http_client`: servisler arası HTTP istemcisi. `ServiceClient` zaman aşımı, tekrar deneme ve izlemeyi kendisi yapar. Ayrıntısı aşağıda.
+- `codit_platform.rate_limit`: hız sınırı. `RedisRateLimiter` bir isteği Redis'te sayar ve sınır dolduysa kaç saniye bekleneceğini döner. Ayrıntısı aşağıda.
 - `codit_platform.telemetry`: izleme (OpenTelemetry). `configure_telemetry` her isteğe bir iz açar, `current_trace_id` o anki isteğin izinin kimliğini verir. Ayrıntısı aşağıda.
 
 ## İzleme
@@ -236,6 +237,16 @@ async with ServiceClient("billing", settings.billing_url) as billing:
 - Başarısız her deneme log'a `http_client.attempt_failed` olarak yazılır: hedef servis, yöntem, yol, deneme numarası ve hata türü. İstek ve cevap gövdesi yazılmaz.
 
 Testlerin çoğu ağı `httpx2.MockTransport` ile taklit ediyor. Devre kesici testleri saati dışarıdan veriyor (`clock`), bu yüzden 30 saniye beklemiyorlar. Zaman aşımı testi ise bağlantıyı kabul edip hiç cevap vermeyen gerçek bir TCP sunucusuna gidiyor.
+
+## Hız sınırı
+
+`RedisRateLimiter.hit(anahtar)` isteği sayar. İzin varsa 0, sınır dolduysa kaç saniye bekleneceğini döner. Sınırın kaç istek olduğunu ve neyin sayılacağını servis seçer.
+
+- Sayaç Redis'te durur, bu yüzden servisin bütün kopyaları aynı sayıyı görür.
+- İlk istek sayacı açar. Süre dolunca Redis sayacı siler ve sayım baştan başlar. Geri çevrilen istekler süreyi uzatmaz.
+- Süre sabit olduğu için bir kullanıcı eski sayacın sonunda ve yenisinin başında art arda istek gönderebilir. O kısa anda sınırın iki katına kadar çıkabilir. Amacım aşırı kullanımı durdurmak olduğu için bunu kabul ettim.
+- Redis'e ulaşılamazsa `ServiceUnavailableError` verir. Servis bunu yakalamazsa kullanıcı `503` alır.
+- Anahtarda kullanıcının kimliği olabilir, o yüzden log'a yazılmaz.
 
 ## Veritabanı testleri
 
