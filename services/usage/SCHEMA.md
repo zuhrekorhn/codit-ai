@@ -188,7 +188,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 ### Olay geldiğinde
 
 1. `message.completed` (ya da diğer üç olaydan biri) gelir. `tbl_processed_events` tablosuna bakılır; olay daha önce işlenmişse durur.
-2. Olaydaki sayılar ve fiyat kopyasıyla `tbl_usage_records` tablosuna bir satır eklenir.
+2. Olaydaki sayılar ve fiyat kopyasıyla `tbl_usage_records` tablosuna bir satır eklenir. Aynı mesaj için farklı kimlikli ikinci bir olay gelirse ilk kayıt geçerlidir. İkinci olay sayılmaz ve log'a hata olarak yazılır.
 3. `tbl_usage_daily` tablosunda o gün, çalışma alanı ve model satırı yoksa açılır, varsa sayıları artırılır.
 4. Olay `tbl_processed_events` tablosuna yazılır.
 5. 2–4. adımlar aynı transaction içindedir: ya hepsi olur ya hiçbiri. Böylece özet ham kayıtla hep tutarlı kalır.

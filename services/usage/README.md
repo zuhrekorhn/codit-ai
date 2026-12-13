@@ -1,6 +1,6 @@
 # usage servisi
 
-Durum: tablolar kuruldu (#110). Olayları dinleyen worker aynı issue'nun ikinci parçasında gelecek. Şimdilik yalnızca `GET /health` ucu var, rapor uçları sonraki fazlarda yazılacak.
+Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). API'de şimdilik yalnızca `GET /health` ucu var, rapor uçları sonraki fazlarda yazılacak.
 
 ## Sorumluluk
 Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporlarını sunar. Mesaj içeriği görmez.
@@ -13,6 +13,8 @@ yok, sadece dinler
 
 ## Dinlediği olaylar
 message.completed, message.failed, media.completed, media.failed, user.deleted
+
+Şu an yalnızca ilk ikisinin işleyicisi var. Diğer üçünü henüz hiçbir servis yayınlamıyor. `user.deleted` işleyicisini dilim C'de (#47), medya işleyicilerini Faz 8'de yazacağım.
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.
 
@@ -39,6 +41,34 @@ uv run alembic -c services/usage/pyproject.toml upgrade head
 Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. Compose'daki `usage-migrate` adımı aynı komutu servisin imajıyla çalıştırır ve servis bu adım bitince açılır (`infra/README.md`, "Traefik" bölümü).
 
 `tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır.
+
+## Worker
+
+Kullanımı `usage-worker` adlı arka plan süreci kaydeder. `usage.events` kuyruğunu dinler. Bir mesaj olayı gelince şu adımlar tek bir transaction içinde olur:
+
+1. Olayın kimliği `tbl_processed_events` tablosuna yazılır. Kimlik zaten varsa olay atlanır.
+2. Olaydaki sayılar `tbl_usage_records` tablosuna bir satır olarak eklenir.
+3. O günün özet satırı (`tbl_usage_daily`) yoksa açılır, varsa sayıları artırılır.
+
+Bir adım hata verirse üçü de geri alınır. Bu yüzden özet ham kayıtlarla hep aynı toplamı gösterir.
+
+| Dosya | Görevi |
+| --- | --- |
+| `worker.py` | Hangi olayı hangi kodun işlediğini söyler ve kuyruğu dinler. |
+| `adapters/message_events.py` | Olayın içeriğini kontrol eder ve kullanım kaydına çevirir. |
+| `domain/usage_record.py` | Kullanım kaydı. Günü İstanbul saatine göre bulur, hata veren kaydın maliyetini kayıp sayar. |
+| `application/record_usage.py` | Önce ham kaydı, sonra günlük özeti yazdırır. |
+| `adapters/usage_records.py` | İki yazmanın SQL'i. |
+
+İçeriği sözleşmeye uymayan bir olay tekrar denenmez, doğrudan ölü mektup kuyruğuna gider. Log'a yalnızca uymayan alanların adı yazılır.
+
+Worker'ın `USAGE_DATABASE_URL` ve `RABBITMQ_URL` ayarlarına ihtiyacı var. Yerelde şu komutla açılır:
+
+```
+uv run python -m usage_service.worker
+```
+
+Açılış ve kapanış düzeni bütün worker'larda aynı, `libs/platform` içindeki `run_worker` kurar.
 
 ## Docker
 
