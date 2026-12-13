@@ -6,7 +6,6 @@ Kurallar contracts/openapi/model.yaml'daki createCompletion ucundadır. İş iki
 2. Completion.events cevabı akıtır. Buradaki her sonuç akıştaki son olayla bildirilir.
 """
 
-import asyncio
 import logging
 import time
 import uuid
@@ -15,6 +14,10 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from model_service.application.cancel_completion import (
+    CancellationWatch,
+    CompletionCancelledError,
+)
 from model_service.domain.completion import (
     ChatMessage,
     CompletionDone,
@@ -31,11 +34,15 @@ from model_service.domain.selection import (
     RoutingUnavailableError,
 )
 from model_service.domain.usage import TokenUsage, count_interrupted, usage_cost
+from model_service.ports.cancellations import CompletionCancellations
 from model_service.ports.catalog import Catalog
 from model_service.ports.claims import CompletionClaims
 from model_service.ports.model_gateway import ModelGateway
 
 logger = logging.getLogger(__name__)
+
+# Durdurma işaretine bu aralıkla bakılır (contracts/openapi/model.yaml).
+CANCEL_POLL_SECONDS = 0.5
 
 CompletionEvent = TextChunk | CompletionDone | CompletionFailed
 
@@ -73,14 +80,18 @@ class CreateCompletion:
         self,
         catalog: Catalog,
         claims: CompletionClaims,
+        cancellations: CompletionCancellations,
         gateway: ModelGateway,
         *,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        cancel_poll_seconds: float = CANCEL_POLL_SECONDS,
     ) -> None:
         self._catalog = catalog
         self._claims = claims
+        self._cancellations = cancellations
         self._gateway = gateway
         self._clock = clock
+        self._cancel_poll_seconds = cancel_poll_seconds
 
     async def __call__(self, request: CompletionRequest) -> "Completion":
         """Modelleri katalogdan alır ve mesajı bu isteğe ayırır. Sağlayıcı henüz çağrılmaz."""
@@ -101,7 +112,10 @@ class CreateCompletion:
         if not await self._claims.claim(request.message_id):
             raise CompletionExistsError
         allowed = min(request.deadline_at - now, COMPLETION_DEADLINE).total_seconds()
-        return Completion(self._gateway, request, candidates, started, started + allowed)
+        watch = CancellationWatch(
+            self._cancellations, request.message_id, self._cancel_poll_seconds
+        )
+        return Completion(self._gateway, watch, request, candidates, started, started + allowed)
 
 
 def _candidate(model: CatalogModel, request: CompletionRequest, now: datetime) -> _Candidate | None:
@@ -119,12 +133,14 @@ class Completion:
     def __init__(
         self,
         gateway: ModelGateway,
+        watch: CancellationWatch,
         request: CompletionRequest,
         candidates: Sequence[_Candidate],
         started: float,
         deadline: float,
     ) -> None:
         self._gateway = gateway
+        self._watch = watch
         self._request = request
         self._candidates = candidates
         self._started = started
@@ -137,11 +153,27 @@ class Completion:
         Bir kez okunur. Çağıran contextlib.aclosing ile açar, yarıda bırakırsa sağlayıcıya
         giden çağrı da hemen kapanır.
         """
+        async with self._watch.running(), aclosing(self._attempts()) as events:
+            async for event in events:
+                yield event
+
+    async def _attempts(self) -> AsyncGenerator[CompletionEvent]:
+        tried = self._candidates[0]
         for candidate in self._candidates:
+            try:
+                await self._watch.check()
+            except CompletionCancelledError:
+                # Bu model çağrılmadı. Önceki varsa metin vermeden hata vermişti, ücreti sayılmaz.
+                yield self._done(tried, Finished("cancelled", TokenUsage(0, 0)))
+                return
+            tried = candidate
             try:
                 async with aclosing(self._attempt(candidate)) as events:
                     async for event in events:
                         yield event
+                return
+            except CompletionCancelledError:
+                yield self._done(candidate, Finished("cancelled", None))
                 return
             except TimeoutError:
                 yield self._failed(candidate, "timeout")
@@ -163,7 +195,7 @@ class Completion:
             while True:
                 # Süre her parça için ayrı kurulur. yield sırasında açık kalsaydı izleyicinin
                 # gittiği an ile sayaç birbirine karışırdı.
-                async with asyncio.timeout(self._remaining()):
+                async with self._watch.limit(self._remaining()):
                     part = await anext(stream)
                 if isinstance(part, Finished):
                     yield self._done(candidate, part)

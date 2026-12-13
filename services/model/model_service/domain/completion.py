@@ -8,7 +8,8 @@ from model_service.domain.pricing import TokenPrice
 from model_service.domain.usage import TokenUsage
 
 Role = Literal["user", "assistant"]
-FinishReason = Literal["stop", "length", "content_filter"]
+# cancelled'ı sağlayıcı söylemez, kullanıcı cevabı durdurunca biz yazarız.
+FinishReason = Literal["stop", "length", "content_filter", "cancelled"]
 # contracts/events/README.md, Hata kodları tablosu.
 FailureCode = Literal["provider_error", "timeout"]
 
@@ -36,7 +37,7 @@ class Finished:
 
 @dataclass(frozen=True)
 class CompletionDone:
-    """Cevap tamamlandı. price, isteğin geldiği andaki fiyattır."""
+    """Cevap tamamlandı ya da durduruldu. price, isteğin geldiği andaki fiyattır."""
 
     model_id: uuid.UUID
     fallback_from_model_id: uuid.UUID | None

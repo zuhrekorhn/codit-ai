@@ -13,10 +13,12 @@ from codit_platform.problems import add_problem_handlers
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from model_service.adapters.cancellations import RedisCancellations
 from model_service.adapters.catalog import SqlCatalog
 from model_service.adapters.claims import RedisClaims
 from model_service.adapters.litellm import LiteLLMGateway
-from model_service.api.completions import completion_router, estimate_router
+from model_service.api.completions import cancel_router, completion_router, estimate_router
+from model_service.application.cancel_completion import CancelCompletion
 from model_service.application.create_completion import CreateCompletion
 from model_service.application.estimate_completion import EstimateCompletion
 from model_service.config import ModelApiSettings
@@ -32,6 +34,7 @@ def create_app(
     engine = create_engine(settings.database_url.get_secret_value())
     keycloak = ServiceClient("keycloak", str(settings.keycloak_url))
     claims = RedisClaims(settings.redis_url.get_secret_value())
+    cancellations = RedisCancellations(settings.redis_url.get_secret_value())
     litellm = LiteLLMGateway(
         str(settings.litellm_url),
         settings.litellm_master_key.get_secret_value(),
@@ -45,13 +48,16 @@ def create_app(
         yield
         await litellm.aclose()
         await claims.aclose()
+        await cancellations.aclose()
         await keycloak.aclose()
         await engine.dispose()
 
     app = FastAPI(title="model", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(estimate_router(EstimateCompletion(catalog)))
-    app.include_router(completion_router(CreateCompletion(catalog, claims, litellm)))
+    create_completion = CreateCompletion(catalog, claims, cancellations, litellm)
+    app.include_router(completion_router(create_completion))
+    app.include_router(cancel_router(CancelCompletion(cancellations)))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app

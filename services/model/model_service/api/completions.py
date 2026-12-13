@@ -9,10 +9,11 @@ from typing import Annotated, Literal, Self
 
 from codit_platform.auth import calling_service
 from codit_platform.problems import ProblemError
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
+from model_service.application.cancel_completion import CancelCompletion
 from model_service.application.create_completion import (
     Completion,
     CompletionEvent,
@@ -37,6 +38,7 @@ from model_service.domain.selection import (
     RoutingUnavailableError,
     SelectionMode,
 )
+from model_service.ports.cancellations import CancellationsUnavailableError
 from model_service.ports.claims import ClaimsUnavailableError
 
 logger = logging.getLogger(__name__)
@@ -258,5 +260,24 @@ def completion_router(create_completion: CreateCompletion) -> APIRouter:
     ) -> AsyncIterator[ServerSentEvent]:
         async for event in events:
             yield event
+
+    return router
+
+
+def cancel_router(cancel_completion: CancelCompletion) -> APIRouter:
+    router = _router()
+
+    # Cevap başlamamış ya da çoktan bitmiş olsa da 202 döner, uç bunu bilmez.
+    @router.post("/{message_id}/cancel", operation_id="cancelCompletion", status_code=202)
+    async def cancel(message_id: uuid.UUID) -> Response:
+        try:
+            await cancel_completion(message_id)
+        except CancellationsUnavailableError as error:
+            logger.error(
+                "cancellations.unavailable",
+                extra={"message_id": str(message_id), "error": str(error)},
+            )
+            raise ProblemError(503, "service_unavailable") from None
+        return Response(status_code=202)
 
     return router
