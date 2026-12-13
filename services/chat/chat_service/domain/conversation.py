@@ -62,6 +62,8 @@ class NewTurn:
     question: Content
     answer_id: uuid.UUID
     selection: Selection
+    # billing'in ayırdığı kredi. Faz 5'e kadar boştur.
+    reservation_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
