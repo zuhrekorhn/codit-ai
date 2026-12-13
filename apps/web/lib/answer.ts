@@ -11,6 +11,8 @@ import {
 } from "@codit/api-client";
 import { EventSourceParserStream } from "eventsource-parser/stream";
 
+import { isOpen, textOf } from "./turns";
+
 export type Question = {
   workspaceId: string;
   // null: bu ilk mesaj, sohbet onunla açılır.
@@ -84,14 +86,6 @@ export async function* follow(workspaceId: string, messageId: string): AsyncGene
     await sleep(POLL_MS);
   }
   yield { type: "failed", code: "answer_unreachable" };
-}
-
-export function isOpen(message: Message) {
-  return message.status === "pending" || message.status === "streaming";
-}
-
-export function textOf(message: Message) {
-  return (message.content ?? []).map((part) => part.text).join("\n\n");
 }
 
 type Reply =

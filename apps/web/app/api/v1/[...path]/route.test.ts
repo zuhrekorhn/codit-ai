@@ -1,4 +1,5 @@
 // @vitest-environment node
+// Tarayıcı ile servisler arasındaki kapının testleri.
 import { sealData } from "iron-session";
 import { beforeEach, expect, test, vi } from "vitest";
 

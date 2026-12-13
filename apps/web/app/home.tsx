@@ -5,17 +5,24 @@ import type { Visitor } from "@/lib/profile";
 // Sohbete geçemeyen ziyaretçi: giriş yapmamış ya da bilgileri henüz alınamamış.
 type Outsider = Exclude<Visitor, { status: "ready" }>;
 
-export function Home({ visitor, loginFailed }: { visitor: Outsider; loginFailed: boolean }) {
+type Props = {
+  visitor: Outsider;
+  loginFailed: boolean;
+  // "Tekrar dene"nin açacağı adres.
+  retryHref?: string;
+};
+
+export function Home(props: Props) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6 text-center">
       <h1 className="text-4xl font-semibold tracking-tight">Codit AI</h1>
       <p className="text-muted-foreground">Bütün yapay zekâ modelleri tek bir yerde.</p>
-      <Actions visitor={visitor} loginFailed={loginFailed} />
+      <Actions {...props} />
     </main>
   );
 }
 
-function Actions({ visitor, loginFailed }: { visitor: Outsider; loginFailed: boolean }) {
+function Actions({ visitor, loginFailed, retryHref = "/" }: Props) {
   switch (visitor.status) {
     case "anonymous":
       return (
@@ -37,7 +44,7 @@ function Actions({ visitor, loginFailed }: { visitor: Outsider; loginFailed: boo
       return (
         <>
           <Alert>Şu an bilgilerine ulaşamıyoruz. Biraz sonra tekrar dener misin?</Alert>
-          <LinkButton href="/">Tekrar dene</LinkButton>
+          <LinkButton href={retryHref}>Tekrar dene</LinkButton>
           <LogoutButton />
         </>
       );

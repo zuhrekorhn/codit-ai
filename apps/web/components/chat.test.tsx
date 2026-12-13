@@ -1,3 +1,4 @@
+// Sohbet ekranının testleri. Ekrana kullanıcı gibi yazar, yalnızca ağı taklit eder.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -212,4 +213,38 @@ test("çıkış POST ile yapılır", () => {
 
   expect(form?.getAttribute("action")).toBe("/auth/logout");
   expect(form?.method).toBe("post");
+});
+
+test("ilk mesajdan sonra adres sohbetin adresi olur", async () => {
+  window.history.replaceState(null, "", "/");
+  const { send } = await askAndStream("Naber?");
+  expect(location.pathname).toBe("/");
+
+  await send(sse("meta", META));
+
+  await vi.waitFor(() => expect(location.pathname).toBe("/sohbet/c1"));
+});
+
+test("yenilenen sayfada eski mesajlar durur, hazırlanan cevap beklenir", async () => {
+  cleanup();
+  const turns = [
+    { key: "s1", question: "Bir", answer: { status: "finished" as const, text: "Cevap bir" } },
+    { key: "s2", question: "İki", answer: { status: "thinking" as const, text: "" } },
+  ];
+  const saved = { id: "c1", hasOlder: false, turns, open: { key: "s2", messageId: "m2" } };
+  render(<Chat name="Ayşe" workspaceId="w1" saved={saved} />);
+
+  expect(screen.getByText("Cevap bir")).toBeDefined();
+  write("Üç");
+  expect(sendButton().disabled).toBe(true);
+
+  const server = await request(1);
+  expect(server.path).toBe("/api/v1/workspaces/w1/messages/m2");
+  const content = [{ type: "text", text: "Cevap iki" }];
+  const message = { id: "m2", conversation_id: "c1", status: "completed", content };
+  await act(async () => server.reply(Response.json({ ...message, finish_reason: "stop" })));
+
+  await screen.findAllByText("Cevap iki");
+  fireEvent.click(sendButton());
+  expect((await request(2)).path).toBe("/api/v1/workspaces/w1/conversations/c1/messages");
 });
