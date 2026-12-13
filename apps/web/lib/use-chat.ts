@@ -5,7 +5,19 @@ import { type AnswerEvent, ask, follow } from "./answer";
 import type { Answer, OpenAnswer, Turn } from "./turns";
 
 // Daha önce kaydedilmiş sohbet.
-export type SavedChat = { id: string; turns: Turn[]; open: OpenAnswer | null };
+export type SavedChat = {
+  id: string;
+  turns: Turn[];
+  open: OpenAnswer | null;
+  // Ekrandakilerden daha eski sorular da var.
+  hasOlder: boolean;
+};
+
+export type ChatEvents = {
+  onAsked: () => void;
+  // Soru kaydedildi. Yeni sohbetin kimliği bu anda belli olur.
+  onStarted: (conversationId: string) => void;
+};
 
 type State = {
   conversationId: string | null;
@@ -18,7 +30,11 @@ type Action =
   | { type: "asked"; key: string; text: string }
   | { type: "answer"; key: string; event: AnswerEvent };
 
-export function useChat(workspaceId: string, saved?: SavedChat) {
+export function useChat(
+  workspaceId: string,
+  saved: SavedChat | undefined,
+  { onAsked, onStarted }: ChatEvents,
+) {
   const [state, dispatch] = useReducer(reduce, {
     conversationId: saved?.id ?? null,
     turns: saved?.turns ?? [],
@@ -49,6 +65,7 @@ export function useChat(workspaceId: string, saved?: SavedChat) {
     const key = state.rejected?.text === text ? state.rejected.key : crypto.randomUUID();
     setDraft("");
     dispatch({ type: "asked", key, text });
+    onAsked();
     for await (const event of ask({
       workspaceId,
       conversationId: state.conversationId,
@@ -56,10 +73,7 @@ export function useChat(workspaceId: string, saved?: SavedChat) {
       key,
     })) {
       dispatch({ type: "answer", key, event });
-      // Sohbet artık kayıtlı. Adresi değişir ki sayfa yenilenince kaybolmasın.
-      if (event.type === "started" && !state.conversationId) {
-        window.history.replaceState(null, "", `/sohbet/${event.conversationId}`);
-      }
+      if (event.type === "started") onStarted(event.conversationId);
       // Kullanıcı bu arada yeni bir şey yazdıysa o da kaybolmaz.
       if (event.type === "rejected") setDraft((later) => (later ? `${text}\n\n${later}` : text));
     }

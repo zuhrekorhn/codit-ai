@@ -1,0 +1,86 @@
+// Giriş yapan kullanıcının ekranı: kenar çubuğu ve seçili sohbet. Hangi sohbetin açık olduğunu
+// adres söyler. Sohbet değişince sayfa baştan açılmaz, bu yüzden liste yerinde kalır.
+"use client";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import type { ConversationPage } from "@/lib/conversation";
+import type { SavedChat } from "@/lib/use-chat";
+import { useConversations } from "@/lib/use-conversations";
+
+import { Chat } from "./chat";
+import { SavedConversation } from "./saved-conversation";
+import { pathOf, Sidebar } from "./sidebar";
+
+type Props = {
+  name: string;
+  workspaceId: string;
+  // Listenin ilk bölümü. null ise okunamamıştır.
+  conversations: ConversationPage | null;
+  // Sayfa bir sohbetin adresiyle açıldıysa o sohbet. Sonradan açılanları tarayıcı okur.
+  saved?: SavedChat;
+};
+
+type View = {
+  // Değişince sohbet ekranı sıfırdan kurulur.
+  key: number;
+  // Adresteki sohbet. null: yeni sohbet.
+  id: string | null;
+  // Yeni sohbette ilk soru gönderildi.
+  isAsked: boolean;
+  // Yeni sohbetin ilk soruyla aldığı kimlik. Adres buna dönünce ekran yerinde kalır.
+  startedId: string | null;
+};
+
+export function ChatApp({ name, workspaceId, conversations, saved }: Props) {
+  const list = useConversations(workspaceId, conversations);
+  const id = usePathname().match(/^\/sohbet\/([^/]+)$/)?.[1] ?? null;
+  const [view, setView] = useState<View>({ key: 0, id, isAsked: false, startedId: null });
+
+  if (id !== view.id) {
+    const isSameChat = id !== null && id === view.startedId;
+    setView(isSameChat ? { ...view, id } : freshView(view, id));
+  }
+
+  // Sohbet artık kayıtlı. Adresi değişir ki sayfa yenilenince kaybolmasın. Kullanıcı bu arada
+  // başka bir sohbete geçtiyse adres artık "/" değildir ve ona dokunulmaz.
+  useEffect(() => {
+    if (view.startedId && location.pathname === "/") {
+      window.history.replaceState(null, "", pathOf(view.startedId));
+    }
+  }, [view.startedId]);
+
+  function open(next: string | null) {
+    if (next !== id) window.history.pushState(null, "", pathOf(next));
+    // Adres zaten "/" ama ekranda cevabı beklenen bir soru var.
+    else if (next === null && view.isAsked) setView(freshView(view, null));
+  }
+
+  const chat = {
+    name,
+    workspaceId,
+    onAsked: () => setView((now) => (now.key === view.key ? { ...now, isAsked: true } : now)),
+    onStarted: (startedId: string) => {
+      void list.refresh();
+      setView((now) => (now.key === view.key && !now.id ? { ...now, startedId } : now));
+    },
+  };
+  const isFromServer = view.key === 0 && saved;
+
+  return (
+    <div className="flex h-dvh flex-col md:flex-row">
+      <Sidebar name={name} list={list} activeId={id} onOpen={open} />
+      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        {view.id === null || view.startedId || isFromServer ? (
+          <Chat key={view.key} saved={isFromServer || undefined} {...chat} />
+        ) : (
+          <SavedConversation key={view.key} id={view.id} {...chat} />
+        )}
+      </main>
+    </div>
+  );
+}
+
+function freshView(view: View, id: string | null): View {
+  return { key: view.key + 1, id, isAsked: false, startedId: null };
+}

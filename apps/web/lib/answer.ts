@@ -1,16 +1,16 @@
 // Tarayıcıda çalışır: soruyu gönderir, akan cevabı okur, bağlantı koparsa cevabı bekler.
 // Kuralları contracts/openapi/chat.yaml'ın başında ve contracts/openapi/README.md'nin 3. bölümünde.
-import {
-  createApiClient,
-  type FinishReason,
-  type Message,
-  type StreamDelta,
-  type StreamDone,
-  type StreamError,
-  type StreamMeta,
+import type {
+  FinishReason,
+  Message,
+  StreamDelta,
+  StreamDone,
+  StreamError,
+  StreamMeta,
 } from "@codit/api-client";
 import { EventSourceParserStream } from "eventsource-parser/stream";
 
+import { browserClient } from "./browser-client";
 import { isOpen, textOf } from "./turns";
 
 export type Question = {
@@ -73,7 +73,7 @@ export async function* ask(question: Question): AsyncGenerator<AnswerEvent> {
 export async function* follow(workspaceId: string, messageId: string): AsyncGenerator<AnswerEvent> {
   const deadline = Date.now() + GIVE_UP_MS;
   while (Date.now() < deadline) {
-    const reply = await api()
+    const reply = await browserClient()
       .GET("/v1/workspaces/{workspace_id}/messages/{message_id}", {
         params: { path: { workspace_id: workspaceId, message_id: messageId } },
         signal: AbortSignal.timeout(POLL_TIMEOUT_MS),
@@ -108,14 +108,17 @@ async function send({ workspaceId, conversationId, text, key }: Question): Promi
   const header = { "Idempotency-Key": key };
   try {
     const { data, error, response } = conversationId
-      ? await api().POST("/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages", {
-          ...options,
-          params: {
-            path: { workspace_id: workspaceId, conversation_id: conversationId },
-            header,
+      ? await browserClient().POST(
+          "/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages",
+          {
+            ...options,
+            params: {
+              path: { workspace_id: workspaceId, conversation_id: conversationId },
+              header,
+            },
           },
-        })
-      : await api().POST("/v1/workspaces/{workspace_id}/conversations", {
+        )
+      : await browserClient().POST("/v1/workspaces/{workspace_id}/conversations", {
           ...options,
           params: { path: { workspace_id: workspaceId }, header },
         });
@@ -209,10 +212,6 @@ function inProgress(error: unknown) {
 function codeOf(error: unknown) {
   const problem = error as Problem;
   return problem?.errors?.[0]?.code ?? problem?.code ?? "unknown";
-}
-
-function api() {
-  return createApiClient({ baseUrl: `${location.origin}/api` });
 }
 
 function sleep(ms: number) {

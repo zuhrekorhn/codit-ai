@@ -1,0 +1,23 @@
+// Testlerde next/navigation'ın yerine geçer. Next gibi pushState ve replaceState'i de izler.
+import { useSyncExternalStore } from "react";
+
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((listener) => listener());
+
+for (const name of ["pushState", "replaceState"] as const) {
+  const original = window.history[name].bind(window.history);
+  window.history[name] = (...args) => {
+    original(...args);
+    notify();
+  };
+}
+window.addEventListener("popstate", notify);
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+export function usePathname() {
+  return useSyncExternalStore(subscribe, () => location.pathname);
+}
