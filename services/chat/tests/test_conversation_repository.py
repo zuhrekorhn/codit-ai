@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from codit_platform.db import create_engine
 from pydantic import SecretStr
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.adapters.conversations import SqlConversationRepository
@@ -18,6 +18,8 @@ from chat_service.adapters.env_master_key import EnvMasterKey
 from chat_service.adapters.tables import conversations, message_contents, messages, metadata
 from chat_service.domain.content import TextPart
 from chat_service.domain.conversation import (
+    AnswerInProgressError,
+    ConversationNotFoundError,
     ModelPreference,
     NewConversation,
     NewTurn,
@@ -26,6 +28,7 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
+from chat_service.domain.history import Answer, Turn
 
 pytestmark = pytest.mark.anyio
 WORKSPACE = uuid.uuid4()
@@ -70,6 +73,16 @@ def _key(request_hash: str = "hash") -> RequestKey:
     return RequestKey(uuid.uuid4(), request_hash)
 
 
+async def _fail(engine: AsyncEngine, turn: NewTurn) -> None:
+    """Cevabı kapatır. Sonucu yazan gerçek kod üreticiyle birlikte gelecek."""
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(messages)
+            .where(messages.c.id == turn.answer_id)
+            .values(status="failed", error_code="timeout")
+        )
+
+
 async def _count(engine: AsyncEngine) -> tuple[int, int]:
     async with engine.connect() as connection:
         rows = [
@@ -77,6 +90,18 @@ async def _count(engine: AsyncEngine) -> tuple[int, int]:
             for table in (conversations, messages)
         ]
     return rows[0], rows[1]
+
+
+async def test_ilk_mesaj_sohbeti_acar(repository: SqlConversationRepository) -> None:
+    preference = ModelPreference("manual", MODEL)
+    conversation, turn = _conversation(preference), _turn()
+
+    await repository.start(conversation, turn, _key())
+
+    state = await repository.load(WORKSPACE, conversation.id)
+    assert (state.created_by, state.preference) == (USER, preference)
+    assert state.turns == (Turn(turn.question, (Answer(1, "pending", ()),)),)
+    assert (state.next_seq, state.open_answer_id) == (2, turn.answer_id)
 
 
 async def test_bekleyen_cevap_secimi_tasir(
@@ -104,6 +129,45 @@ async def test_metin_ve_baslik_veritabaninda_okunamaz(
     assert b"Gizli" not in title + body
 
 
+async def test_yeni_mesaj_sonraki_siraya_yazilir(
+    engine: AsyncEngine, repository: SqlConversationRepository
+) -> None:
+    conversation, first, second = _conversation(), _turn(1, "Soru 1"), _turn(2, "Soru 2")
+    await repository.start(conversation, first, _key())
+    await _fail(engine, first)
+
+    await repository.add_turn(WORKSPACE, conversation.id, second, _key())
+
+    state = await repository.load(WORKSPACE, conversation.id)
+    assert state.turns == (
+        Turn(first.question, (Answer(1, "failed", ()),)),
+        Turn(second.question, (Answer(1, "pending", ()),)),
+    )
+    assert (state.next_seq, state.open_answer_id) == (3, second.answer_id)
+
+
+async def test_baska_alanin_ve_silinmis_sohbet_bulunamaz(
+    engine: AsyncEngine, repository: SqlConversationRepository
+) -> None:
+    conversation, turn = _conversation(), _turn()
+    await repository.start(conversation, turn, _key())
+    await _fail(engine, turn)
+
+    async def assert_not_found(workspace_id: uuid.UUID) -> None:
+        with pytest.raises(ConversationNotFoundError):
+            await repository.load(workspace_id, conversation.id)
+        with pytest.raises(ConversationNotFoundError):
+            await repository.add_turn(workspace_id, conversation.id, _turn(2), _key())
+
+    await assert_not_found(uuid.uuid4())
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(conversations).values(deleted_at=func.now(), purge_after=func.now())
+        )
+    await assert_not_found(WORKSPACE)
+    assert await _count(engine) == (1, 2)
+
+
 async def test_istek_anahtariyla_bulunur(repository: SqlConversationRepository) -> None:
     turn, key = _turn(), _key()
     assert await repository.find_request(WORKSPACE, key.key) is None
@@ -129,3 +193,40 @@ async def test_ayni_istek_ayni_anda_iki_kez_gelirse_tek_sohbet_acilir(
     assert isinstance(error, RequestAlreadyRecordedError)
     assert error.recorded == RecordedRequest("hash", winner.answer_id)
     assert await _count(engine) == (1, 2)
+
+
+async def test_ayni_anda_gelen_iki_mesajdan_biri_kaydedilir(
+    engine: AsyncEngine, repository: SqlConversationRepository
+) -> None:
+    conversation, first, turns = _conversation(), _turn(), [_turn(2), _turn(2)]
+    await repository.start(conversation, first, _key())
+    await _fail(engine, first)
+
+    results = await asyncio.gather(
+        *(repository.add_turn(WORKSPACE, conversation.id, turn, _key()) for turn in turns),
+        return_exceptions=True,
+    )
+
+    winner = turns[results.index(None)]
+    (error,) = [result for result in results if result is not None]
+    assert isinstance(error, AnswerInProgressError)
+    assert error.answer_id == winner.answer_id
+    assert await _count(engine) == (1, 4)
+
+
+async def test_gecmis_okunduktan_sonra_sohbet_ilerlediyse_mesaj_yazilmaz(
+    engine: AsyncEngine, repository: SqlConversationRepository
+) -> None:
+    conversation, first, second, stale_key = _conversation(), _turn(), _turn(2), _key()
+    await repository.start(conversation, first, _key())
+    await _fail(engine, first)
+    await repository.add_turn(WORKSPACE, conversation.id, second, _key())
+    await _fail(engine, second)
+
+    # Bu istek geçmişi ikinci sıra eklenmeden önce okumuştu.
+    with pytest.raises(AnswerInProgressError) as caught:
+        await repository.add_turn(WORKSPACE, conversation.id, _turn(2), stale_key)
+
+    assert caught.value.answer_id == second.answer_id
+    # Anahtar da geri alındı, aynı istek yeniden denenebilir.
+    assert await repository.find_request(WORKSPACE, stale_key.key) is None

@@ -2,8 +2,11 @@
 
 import json
 import uuid
+from collections.abc import Sequence
+from itertools import groupby
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Row, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -13,15 +16,22 @@ from chat_service.adapters.tables import (
     message_contents,
     messages,
 )
-from chat_service.domain.content import Content
+from chat_service.domain.content import Content, TextPart
 from chat_service.domain.conversation import (
+    AnswerInProgressError,
+    ConversationNotFoundError,
+    ConversationState,
+    ModelPreference,
     NewConversation,
     NewTurn,
     RecordedRequest,
     RequestAlreadyRecordedError,
     RequestKey,
 )
-from chat_service.ports.content_cipher import ContentCipher, Purpose
+from chat_service.domain.history import Answer, Turn
+from chat_service.ports.content_cipher import ContentCipher, EncryptedValue, Purpose
+
+_OPEN = ("pending", "streaming")
 
 
 class SqlConversationRepository:
@@ -32,6 +42,33 @@ class SqlConversationRepository:
     async def find_request(self, workspace_id: uuid.UUID, key: uuid.UUID) -> RecordedRequest | None:
         async with self._engine.connect() as connection:
             return await _recorded_request(connection, workspace_id, key)
+
+    async def load(self, workspace_id: uuid.UUID, conversation_id: uuid.UUID) -> ConversationState:
+        async with self._engine.connect() as connection:
+            conversation = (
+                await connection.execute(
+                    select(conversations).where(*_owned(workspace_id, conversation_id))
+                )
+            ).one_or_none()
+            if conversation is None:
+                raise ConversationNotFoundError
+            rows = (
+                await connection.execute(
+                    select(messages, message_contents.c.body_encrypted, message_contents.c.key_id)
+                    .outerjoin(message_contents, message_contents.c.message_id == messages.c.id)
+                    .where(messages.c.conversation_id == conversation_id)
+                    .order_by(messages.c.seq, messages.c.variant)
+                )
+            ).all()
+        # Şifre, bağlantı havuza döndükten sonra çözülür. Yeni bir veri anahtarı gerekirse
+        # decrypt kendi bağlantısını açar.
+        return ConversationState(
+            created_by=conversation.created_by,
+            preference=ModelPreference(conversation.selection_mode, conversation.selected_model_id),
+            turns=await self._turns(rows),
+            next_seq=rows[-1].seq + 1,
+            open_answer_id=next((row.id for row in rows if row.status in _OPEN), None),
+        )
 
     async def start(self, conversation: NewConversation, turn: NewTurn, key: RequestKey) -> None:
         title = self._cipher.encrypt(Purpose.TITLE, conversation.id, conversation.title.encode())
@@ -49,6 +86,27 @@ class SqlConversationRepository:
                 )
             )
             await self._insert_turn(connection, conversation.id, turn)
+
+    async def add_turn(
+        self, workspace_id: uuid.UUID, conversation_id: uuid.UUID, turn: NewTurn, key: RequestKey
+    ) -> None:
+        async with self._engine.begin() as connection:
+            # Sohbet satırı kilitlenir, aynı sohbete yazan diğer istek burada bekler.
+            locked = await connection.execute(
+                select(conversations.c.id)
+                .where(*_owned(workspace_id, conversation_id))
+                .with_for_update()
+            )
+            if locked.one_or_none() is None:
+                raise ConversationNotFoundError
+            await _record_request(connection, workspace_id, key, turn.answer_id)
+            await _check_not_moved_on(connection, conversation_id, turn.seq)
+            await self._insert_turn(connection, conversation_id, turn)
+            await connection.execute(
+                update(conversations)
+                .where(conversations.c.id == conversation_id)
+                .values(updated_at=func.now())
+            )
 
     async def _insert_turn(
         self, connection: AsyncConnection, conversation_id: uuid.UUID, turn: NewTurn
@@ -79,6 +137,35 @@ class SqlConversationRepository:
                 message_id=turn.question_id, body_encrypted=body.ciphertext, key_id=body.key_id
             )
         )
+
+    async def _turns(self, rows: Sequence[Row[Any]]) -> tuple[Turn, ...]:
+        turns = []
+        for _, group in groupby(rows, key=lambda row: row.seq):
+            question: Content = ()
+            answers = []
+            for row in group:
+                content = await self._content(row)
+                if row.role == "user":
+                    question = content
+                else:
+                    answers.append(Answer(row.variant, row.status, content))
+            turns.append(Turn(question, tuple(answers)))
+        return tuple(turns)
+
+    async def _content(self, row: Row[Any]) -> Content:
+        # Üretilen ve hata alan cevabın içerik satırı yoktur.
+        if row.body_encrypted is None:
+            return ()
+        value = EncryptedValue(row.key_id, row.body_encrypted)
+        return _from_json(await self._cipher.decrypt(Purpose.BODY, row.id, value))
+
+
+def _owned(workspace_id: uuid.UUID, conversation_id: uuid.UUID) -> tuple[Any, ...]:
+    return (
+        conversations.c.id == conversation_id,
+        conversations.c.workspace_id == workspace_id,
+        conversations.c.deleted_at.is_(None),
+    )
 
 
 async def _recorded_request(
@@ -112,6 +199,26 @@ async def _record_request(
     raise RequestAlreadyRecordedError(recorded)
 
 
+async def _check_not_moved_on(
+    connection: AsyncConnection, conversation_id: uuid.UUID, seq: int
+) -> None:
+    """Açık cevap yoksa ve sıra hâlâ geçmişin okunduğu andaki sıraysa geçer."""
+    latest = (
+        await connection.execute(
+            select(messages.c.id, messages.c.seq, messages.c.status)
+            .where(messages.c.conversation_id == conversation_id, messages.c.role == "assistant")
+            .order_by(messages.c.seq.desc(), messages.c.variant.desc())
+            .limit(1)
+        )
+    ).one()
+    if latest.status in _OPEN or latest.seq + 1 != seq:
+        raise AnswerInProgressError(latest.id)
+
+
 def _to_json(content: Content) -> bytes:
     parts = [{"type": "text", "text": part.text} for part in content]
     return json.dumps(parts, ensure_ascii=False).encode()
+
+
+def _from_json(body: bytes) -> Content:
+    return tuple(TextPart(part["text"]) for part in json.loads(body))

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from chat_service.domain.content import Content
+from chat_service.domain.history import Turn
 
 
 @dataclass(frozen=True)
@@ -63,9 +64,33 @@ class NewTurn:
     selection: Selection
 
 
+@dataclass(frozen=True)
+class ConversationState:
+    """Yeni mesaj yazılmadan önce sohbetin o anki hali. Sıralar eskiden yeniyedir."""
+
+    created_by: uuid.UUID
+    preference: ModelPreference
+    turns: tuple[Turn, ...]
+    next_seq: int
+    # Hâlâ üretilen cevap varsa kimliği.
+    open_answer_id: uuid.UUID | None
+
+
+class ConversationNotFoundError(Exception):
+    """Sohbet yok, silinmiş ya da başka bir çalışma alanının."""
+
+
 class RequestAlreadyRecordedError(Exception):
     """Aynı anahtarla gelen başka bir istek önce davrandı."""
 
     def __init__(self, recorded: RecordedRequest) -> None:
         super().__init__()
         self.recorded = recorded
+
+
+class AnswerInProgressError(Exception):
+    """Sohbette başka bir cevap üretiliyor ya da geçmiş okunduktan sonra yeni bir sıra eklendi."""
+
+    def __init__(self, answer_id: uuid.UUID) -> None:
+        super().__init__()
+        self.answer_id = answer_id
