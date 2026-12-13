@@ -189,6 +189,9 @@ jobs:
           docker run -d --name app -p 8000:8000 \
             -e ACCOUNT_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e MODEL_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
+            -e MODEL_REDIS_URL=redis://127.0.0.1:1 \
+            -e LITELLM_URL=http://127.0.0.1:1 \
+            -e LITELLM_MASTER_KEY=yok \
             -e KEYCLOAK_URL=http://127.0.0.1:1 \
             -e KEYCLOAK_ISSUER=http://127.0.0.1:1/realms/codit \
             -e KEYCLOAK_ACCOUNT_CLIENT_SECRET=yok \

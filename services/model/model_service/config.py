@@ -1,7 +1,7 @@
 """model servisinin ayarları."""
 
 from codit_platform.config import KeycloakSettings, PlatformSettings
-from pydantic import Field, SecretStr
+from pydantic import AnyHttpUrl, Field, SecretStr
 
 
 class ModelSettings(PlatformSettings):
@@ -15,3 +15,13 @@ class ModelSettings(PlatformSettings):
 
 class ModelApiSettings(ModelSettings, KeycloakSettings):
     """API'nin ayarları. Çağıran servisin token'ı Keycloak'ın anahtarlarıyla doğrulanır."""
+
+    # Metin modellerine giden yol ve anahtarı (ADR 0010).
+    litellm_url: AnyHttpUrl
+    litellm_master_key: SecretStr
+    # Cevabı üretilen mesajların kaydı. Adreste parola var.
+    redis_url: SecretStr = Field(validation_alias="MODEL_REDIS_URL")
+    # Model bu kadar saniye hiçbir şey göndermezse cevap vermiyor sayılır.
+    silence_timeout_seconds: float = Field(
+        default=60.0, gt=0, validation_alias="MODEL_SILENCE_TIMEOUT_SECONDS"
+    )

@@ -1,0 +1,257 @@
+"""POST /internal/completions: gerçek uygulama, PostgreSQL, Redis ve başlangıç verisi ile.
+
+Yalnızca LiteLLM ve token'ın imza kontrolü taklit edilir. Olaylar contracts/openapi/model.yaml'a
+göre denetlenir.
+"""
+
+import asyncio
+import json
+import uuid
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import httpx2
+import pytest
+import yaml
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
+from pydantic import SecretStr
+from sqlalchemy import create_engine
+
+from model_service.adapters.tables import metadata
+from model_service.config import ModelApiSettings
+from model_service.main import create_app
+from model_service.seed import FAKE_MODELS, seed
+
+CONTRACT = Path(__file__).resolve().parents[3] / "contracts" / "openapi" / "model.yaml"
+URL = "/internal/completions"
+IDS = {name: str(model_id) for model_id, _, name, _ in FAKE_MODELS}
+
+
+class FakeVerifier:
+    """İmzayı geçerli sayar ve token'ın chat servisine ait olduğunu söyler."""
+
+    async def verify(self, token: str) -> dict[str, Any]:
+        return {"azp": "chat"}
+
+
+class FakeLiteLLM:
+    """fake-chat cevap verir, fake-cut yarıda kalır, fake-error 503 döner."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, Any]] = []
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        self.calls.append(body)
+        if body["model"] == "fake-error":
+            return httpx2.Response(503)
+        chunks: list[dict[str, Any]] = [
+            {"choices": [{"delta": {"content": "Mer"}}]},
+            {"choices": [{"delta": {"content": "haba\n"}}]},
+        ]
+        if body["model"] == "fake-chat":
+            chunks += [
+                {"choices": [{"delta": {}, "finish_reason": "stop"}]},
+                {"choices": [], "usage": {"prompt_tokens": 9, "completion_tokens": 22}},
+            ]
+        lines = [f"data: {json.dumps(chunk)}\n\n" for chunk in chunks]
+        return httpx2.Response(200, content="".join([*lines, "data: [DONE]\n\n"]).encode())
+
+
+@pytest.fixture
+def litellm() -> FakeLiteLLM:
+    return FakeLiteLLM()
+
+
+@pytest.fixture
+def live_settings(
+    settings: ModelApiSettings, empty_database_url: str, redis_url: str
+) -> ModelApiSettings:
+    engine = create_engine(empty_database_url)
+    with engine.begin() as connection:
+        metadata.create_all(connection)
+        seed(connection)
+    engine.dispose()
+    return settings.model_copy(
+        update={"database_url": SecretStr(empty_database_url), "redis_url": SecretStr(redis_url)}
+    )
+
+
+def _client(settings: ModelApiSettings, litellm: FakeLiteLLM) -> TestClient:
+    app: FastAPI = create_app(settings, litellm_transport=httpx2.MockTransport(litellm))
+    app.state.token_verifier = FakeVerifier()
+    # psycopg'nin async hali Windows'un varsayılan olay döngüsüyle çalışmaz.
+    options = {"loop_factory": asyncio.SelectorEventLoop}
+    return TestClient(app, backend_options=options, headers={"Authorization": "Bearer t-1"})
+
+
+@pytest.fixture
+def client(live_settings: ModelApiSettings, litellm: FakeLiteLLM) -> Iterator[TestClient]:
+    with _client(live_settings, litellm) as client:
+        yield client
+
+
+def _body(primary: str = "fake-chat", fallback: str | None = None, **changes: Any) -> Any:
+    selection = {
+        "selection_mode": "auto",
+        "requested_model_id": None,
+        "primary_model_id": IDS[primary],
+        "fallback_model_id": None if fallback is None else IDS[fallback],
+        "task_type": "general",
+        "classifier_version": "rules-v0",
+    }
+    message = {"role": "user", "content": [{"type": "text", "text": "se"}, *_text("lam")]}
+    return {
+        "message_id": str(uuid.uuid4()),
+        "messages": [message],
+        "selection": selection,
+        "max_output_tokens": 100,
+        "deadline_at": (datetime.now(UTC) + timedelta(minutes=5)).isoformat(),
+    } | changes
+
+
+def _text(text: str) -> list[dict[str, str]]:
+    return [{"type": "text", "text": text}]
+
+
+def _events(body: str) -> list[tuple[str, dict[str, Any]]]:
+    """SSE metnini (olay, veri) çiftlerine ayırır."""
+    events = []
+    for block in body.strip().split("\n\n"):
+        fields = dict(line.split(": ", 1) for line in block.splitlines())
+        events.append((fields["event"], json.loads(fields["data"])))
+    return events
+
+
+def _check(data: dict[str, Any], schema: str) -> None:
+    contract = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
+    root = {"$ref": f"#/components/schemas/{schema}", "components": contract["components"]}
+    checker = Draft202012Validator.FORMAT_CHECKER
+    Draft202012Validator(root, format_checker=checker).validate(data)
+
+
+def test_cevap_akar_ve_done_ile_biter(client: TestClient, litellm: FakeLiteLLM) -> None:
+    response = client.post(URL, json=_body())
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    *deltas, (last, done) = _events(response.text)
+    assert deltas == [("delta", {"text": "Mer"}), ("delta", {"text": "haba\n"})]
+    assert last == "done"
+    _check(deltas[0][1], "CompletionDelta")
+    _check(done, "CompletionDone")
+    assert done.pop("latency_ms") >= 0
+    assert done == {
+        "model_id": IDS["fake-chat"],
+        "fallback_from_model_id": None,
+        "finish_reason": "stop",
+        "input_tokens": 9,
+        "output_tokens": 22,
+        "cached_input_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_per_mtok": 300_000_000,
+        "output_per_mtok": 1_500_000_000,
+        "cache_read_per_mtok": None,
+        "cache_write_per_mtok": None,
+        # 9 x 300 + 22 x 1.500 = 2.700 + 33.000.
+        "cost": 35_700,
+        "usage_estimated": False,
+        "selection_mode": "auto",
+        "requested_model_id": None,
+        "task_type": "general",
+        "classifier_version": "rules-v0",
+    }
+    (call,) = litellm.calls
+    assert call["messages"] == [{"role": "user", "content": "selam"}]
+    assert call["max_tokens"] == 100
+
+
+def test_yedegin_cevabi_ilk_modeli_de_soyler(client: TestClient) -> None:
+    response = client.post(URL, json=_body("fake-error", "fake-chat"))
+
+    last, done = _events(response.text)[-1]
+    assert last == "done"
+    assert done["model_id"] == IDS["fake-chat"]
+    assert done["fallback_from_model_id"] == IDS["fake-error"]
+
+
+def test_yarida_kalan_cevap_error_ile_biter(client: TestClient) -> None:
+    response = client.post(URL, json=_body("fake-cut", "fake-chat"))
+
+    *deltas, (last, error) = _events(response.text)
+    assert [name for name, _ in deltas] == ["delta", "delta"]
+    assert last == "error"
+    _check(error, "CompletionError")
+    assert error["code"] == "provider_error"
+    # "selam" 5, "Merhaba\n" 8 bayt: 1 x 300 + 2 x 1.500.
+    assert (error["input_tokens"], error["output_tokens"], error["cost"]) == (1, 2, 3_300)
+
+
+def test_hic_baslamayan_cevapta_sayilar_bostur(client: TestClient) -> None:
+    ((last, error),) = _events(client.post(URL, json=_body("fake-error")).text)
+
+    assert last == "error"
+    _check(error, "CompletionError")
+    assert (error["input_tokens"], error["input_per_mtok"], error["cost"]) == (None, None, 0)
+
+
+def test_ayni_mesaj_ikinci_kez_409_alir(client: TestClient, litellm: FakeLiteLLM) -> None:
+    body = _body()
+    client.post(URL, json=body)
+
+    response = client.post(URL, json=body)
+
+    assert (response.status_code, response.json()["code"]) == (409, "completion_exists")
+    assert len(litellm.calls) == 1
+
+
+def test_katalogda_olmayan_model_422_alir(client: TestClient) -> None:
+    body = _body()
+    body["selection"]["primary_model_id"] = str(uuid.uuid4())
+
+    response = client.post(URL, json=body)
+
+    assert (response.status_code, response.json()["code"]) == (422, "validation_failed")
+
+
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        ({"messages": []}, "messages"),
+        ({"max_output_tokens": 0}, "max_output_tokens"),
+        # Saat dilimi olmayan zaman hangi an olduğunu söylemez.
+        ({"deadline_at": "2026-12-14T09:00:00"}, "deadline_at"),
+    ],
+)
+def test_gecersiz_istek_mesaji_harcamaz(
+    client: TestClient, changes: dict[str, Any], field: str
+) -> None:
+    body = _body()
+
+    response = client.post(URL, json=body | changes)
+
+    assert response.status_code == 422
+    assert [error["field"] for error in response.json()["errors"]] == [field]
+    assert client.post(URL, json=body).status_code == 200
+
+
+def test_redise_ulasilamazsa_503_doner_ve_model_cagrilmaz(
+    live_settings: ModelApiSettings, litellm: FakeLiteLLM, caplog: pytest.LogCaptureFixture
+) -> None:
+    closed = live_settings.model_copy(update={"redis_url": SecretStr("redis://127.0.0.1:1")})
+    with _client(closed, litellm) as client:
+        response = client.post(URL, json=_body())
+
+    assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
+    assert "claims.unavailable" in [record.message for record in caplog.records]
+    assert litellm.calls == []
+
+
+def test_token_olmadan_girilmez(settings: ModelApiSettings) -> None:
+    response = TestClient(create_app(settings)).post(URL, json=_body())
+
+    assert (response.status_code, response.json()["code"]) == (401, "unauthenticated")

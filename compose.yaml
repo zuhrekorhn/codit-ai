@@ -215,6 +215,11 @@ services:
       # Anahtarlar Docker içinden alınır, token'daki iss ise KC_HOSTNAME ile aynıdır.
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
+      LITELLM_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?.env dosyasında LITELLM_MASTER_KEY yok}
+      MODEL_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    # Servis akan cevapları 30 saniye bekler (Dockerfile). Docker o bitmeden süreci öldürmesin.
+    stop_grace_period: 40s
     restart: unless-stopped
 
   usage-migrate:

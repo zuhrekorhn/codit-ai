@@ -53,7 +53,7 @@ Akan cevap yoksa kapanış beklemez. `model` servisi de akan cevapları aynı ay
 ## Güncellenen belgeler ve kalan iş
 - `contracts/events/README.md`: `interrupted` kodunu artık kapanan `chat` ve beklenmeyen hata alan üretici de yazabiliyor.
 - `services/chat/SCHEMA.md`: "Yarıda kalan cevap" bölümüne kapanış davranışını ekledim.
-- `compose.yaml` ve Dockerfile'lardaki süreler, ilk akan uçla aynı PR'da gelecek.
+- `compose.yaml` ve Dockerfile'lardaki süreleri servis servis ekliyorum. `model`'inki #105'te geldi: 30 saniye bekliyor, Docker 40. saniyede öldürüyor. `chat`'inki ilk akan ucuyla gelecek.
 
 ## Denediklerim
 Kod yazmadan önce küçük bir örneği `chat`'in imajında denedim.
