@@ -27,5 +27,13 @@ export async function proxy(request: NextRequest) {
     if (isLoginOver(error)) session.destroy();
     else logError("token_refresh_failed", error);
   }
-  return response;
+  return withRequest(request, response);
+}
+
+// Çerezi değişen isteği, sayfaya ya da /api adresine yeni haliyle iletir. Next cevaba yazılan
+// çerezi yalnızca sayfalara gösteriyor, /api adresleri isteğin kendi başlığını okuyor.
+function withRequest(request: NextRequest, response: NextResponse) {
+  const next = NextResponse.next({ request: { headers: request.headers } });
+  for (const cookie of response.cookies.getAll()) next.cookies.set(cookie);
+  return next;
 }
