@@ -10,6 +10,7 @@ export const SESSION_SECRET = "test-icin-en-az-otuz-iki-karakter-uzun";
 const GATEWAY = "http://127.0.0.1:8000";
 
 type Call = { path: string; method: string; authorization: string | null; body: URLSearchParams };
+type Service = (request: Request) => Response | Promise<Response>;
 
 const initial = {
   // Son girişin nonce'u, kimlik token'ına yazılır.
@@ -19,6 +20,8 @@ const initial = {
   refreshError: null as Response | null,
   // /v1/me'nin sırayla vereceği cevaplar. Liste bitince profil döner.
   me: [] as Response[],
+  // /v1/me dışındaki adreslere cevap veren sahte servis.
+  service: (() => problem(404, "not_found")) as Service,
   tokens: 0,
   calls: [] as Call[],
 };
@@ -61,10 +64,11 @@ export function readSession(cookie: string) {
 async function fakeFetch(input: string | URL | Request, init?: RequestInit) {
   const request = new Request(input, init);
   const { origin, pathname: path } = new URL(request.url);
-  const body = new URLSearchParams(await request.text());
+  const body = new URLSearchParams(await request.clone().text());
   const authorization = request.headers.get("authorization");
   servers.calls.push({ path, method: request.method, authorization, body });
 
+  if (origin === GATEWAY && path !== "/v1/me") return servers.service(request);
   if (origin === GATEWAY) return servers.me.shift() ?? Response.json(me);
   if (servers.keycloakDown) throw new TypeError("fetch failed");
   if (path.endsWith("/logout")) return new Response(null, { status: 204 });

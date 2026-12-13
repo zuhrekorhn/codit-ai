@@ -50,6 +50,7 @@ npm run build         # canlıya çıkacak hali derler
 | `app/page.tsx` | Ana sayfa. Oturuma bakar, görünümü `app/home.tsx`'e bırakır |
 | `app/auth/login`, `callback`, `logout` | Giriş, Keycloak'tan dönüş ve çıkış adresleri |
 | `app/auth/auth.test.ts` | Giriş ve çıkış kurallarının testleri |
+| `app/api/v1/[...path]` | Tarayıcının servislere ulaştığı kapı. İsteğe token'ı ekleyip iletir |
 | `proxy.ts` | Her sayfadan önce çalışır, süresi bitmek üzere olan token'ı yeniler |
 | `lib/profile.ts` | Profili açar ve okur |
 | `lib/gateway.ts` | Servislere giden istekler: zaman aşımı ve tekrar deneme |
