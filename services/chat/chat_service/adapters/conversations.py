@@ -128,6 +128,7 @@ class SqlConversationRepository:
                 requested_model_id=selection.requested_model_id,
                 task_type=selection.task_type,
                 classifier_version=selection.classifier_version,
+                reservation_id=turn.reservation_id,
                 **position,
             )
         )

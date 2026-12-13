@@ -180,6 +180,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #107'nin altıncı parçası: cevabın son durumunu, metnini ve olayını tek transaction'da yazan kodu ekledim. Yazma yalnızca cevap hâlâ açıkken geçerli. İki taraf aynı anda kapatmaya çalışırsa biri kazanıyor ve tek olay çıkıyor. Olayların sözleşmeye uyduğunu testte denetledim.
 - #107'nin yedinci parçası: cevabı istekten bağımsız üreten arka plan görevini yazdım. Tarayıcı kapansa da cevap tamamlanıp kaydediliyor, yavaş bir izleyici üretimi durdurmuyor. Aynı anda en fazla 200 cevap üretiliyor. Kapanışta yetişmeyen cevap `interrupted` oluyor. Kodu ikinci bir gözle inceletince donan bir veritabanının süre sınırlarını aştığını ve biten bir cevabın kapanışta kaybolabildiğini gördüm, ikisini de düzelttim.
 - #107'nin sekizinci parçası: mesajları okuyan kodu yazdım. Sohbet yeniden eskiye sayfa sayfa okunuyor ve her sıranın tek bir cevap sürümü gösteriliyor. Akan sürüm varsa o, yoksa en yeni başarılı sürüm geliyor. Başka çalışma alanının mesajı bulunamıyor.
+- #107'nin dokuzuncu parçası: mesaj göndermenin akışını yazdım. Sırasıyla istek anahtarına, açık cevaba ve boş yere bakıyor, sonra tahmini ve rezervi alıp mesajı kaydediyor ve üreticiyi başlatıyor. Tekrarlanan istek yeni cevap üretmiyor, kaybeden istek rezervini geri veriyor. Sırada HTTP uçları var.
 - Ortak HTTP istemcisinde bir sınır buldum ve düzelttim. İstemci aynı anda en fazla 100 bağlantı açabiliyordu, oysa `chat` 200 cevap üretecek. Sınır dolunca sağlam bir servis de çökmüş sayılıyordu. Sınırı 1000'e çıkardım.
 
 ## Sıradaki adım
