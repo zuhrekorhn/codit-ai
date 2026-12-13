@@ -6,16 +6,32 @@ import { servers, SESSION_SECRET, startFakeServers, WEB } from "@/test/fake-serv
 
 import { GET, POST } from "./route";
 
+// Next'in çerez deposu. proxy.ts token'ı yenilediyse yeni çerez yalnızca burada görünür,
+// isteğin kendi başlığında hâlâ eskisi durur.
+const store = vi.hoisted(() => ({ session: undefined as string | undefined }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === "codit_session" && store.session ? { name, value: store.session } : undefined,
+    set: () => {},
+  }),
+}));
+
 const CONVERSATIONS = "/v1/workspaces/w1/conversations";
 
-beforeEach(() => {
+function seal(accessToken: string) {
+  const session = { accessToken, refreshToken: "yenileme", expiresAt: 0 };
+  return sealData(session, { password: SESSION_SECRET });
+}
+
+beforeEach(async () => {
   startFakeServers();
+  store.session = await seal("erisim");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 async function browserRequest(path: string, init: RequestInit = {}) {
-  const session = { accessToken: "erisim", refreshToken: "yenileme", expiresAt: 0 };
-  const cookie = `codit_session=${await sealData(session, { password: SESSION_SECRET })}`;
+  const cookie = `codit_session=${await seal("eski-erisim")}`;
   return new Request(`${WEB}/api${path}`, {
     ...init,
     headers: { cookie, origin: WEB, ...init.headers },
@@ -31,7 +47,7 @@ function ask(headers: HeadersInit = {}) {
   });
 }
 
-test("istek token eklenerek iletilir, çerez servise gitmez", async () => {
+test("istek yenilenmiş token'la iletilir, çerez servise gitmez", async () => {
   let received: Request | undefined;
   servers.service = (request) => {
     received = request.clone();
@@ -89,7 +105,9 @@ test("servisin hatası olduğu gibi döner", async () => {
 });
 
 test("oturum yoksa servise gidilmez", async () => {
-  const response = await GET(await browserRequest(CONVERSATIONS, { headers: { cookie: "" } }));
+  store.session = undefined;
+
+  const response = await GET(await browserRequest(CONVERSATIONS));
 
   expect(response.status).toBe(401);
   expect(await response.json()).toMatchObject({ code: "unauthenticated" });
