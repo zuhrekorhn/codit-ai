@@ -230,12 +230,30 @@ def test_icerik_olmayan_mesaja_yazilamaz(connection: Connection) -> None:
 
 def test_istek_anahtari_yalnizca_kendi_alaninda_tektir(connection: Connection) -> None:
     key, workspace_id = uuid.uuid4(), uuid.uuid4()
-    values = {"key": key, "request_hash": "h", "message_id": uuid.uuid4()}
+    values = {
+        "key": key,
+        "request_hash_encrypted": b"x",
+        "key_id": "k1",
+        "message_id": uuid.uuid4(),
+    }
     connection.execute(insert(idempotency_keys).values(**values, scope_id=workspace_id))
     connection.execute(insert(idempotency_keys).values(**values, scope_id=uuid.uuid4()))
 
     with pytest.raises(IntegrityError, match="pk_tbl_idempotency_keys"):
         connection.execute(insert(idempotency_keys).values(**values, scope_id=workspace_id))
+
+
+def test_istek_hashi_olmayan_veri_anahtarini_gosteremez(connection: Connection) -> None:
+    with pytest.raises(IntegrityError, match="fk_tbl_idempotency_keys_key_id"):
+        connection.execute(
+            insert(idempotency_keys).values(
+                scope_id=uuid.uuid4(),
+                key=uuid.uuid4(),
+                request_hash_encrypted=b"x",
+                key_id="yok",
+                message_id=uuid.uuid4(),
+            )
+        )
 
 
 @pytest.mark.parametrize(

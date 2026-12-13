@@ -12,6 +12,7 @@ erDiagram
     tbl_messages ||--|| tbl_message_contents : "içeriği"
     tbl_data_keys ||--o{ tbl_conversations : "başlığı şifreler"
     tbl_data_keys ||--o{ tbl_message_contents : "içeriği şifreler"
+    tbl_data_keys ||--o{ tbl_idempotency_keys : "isteğin hash'ini şifreler"
 
     tbl_conversations {
         uuid id PK
@@ -53,7 +54,8 @@ erDiagram
     tbl_idempotency_keys {
         uuid key PK
         uuid scope_id PK "workspace_id ya da trial_session_id"
-        text request_hash
+        bytea request_hash_encrypted
+        text key_id FK
         uuid message_id
         timestamptz created_at
     }
@@ -83,7 +85,7 @@ erDiagram
     }
 ```
 
-`tbl_idempotency_keys`, `tbl_outbox`, `tbl_processed_events` ve `tbl_data_keys` iş tablosu değil, altyapı tablosudur. İlk üçü diğer tablolara bağlı değildir. `tbl_data_keys`'i ise şifreli sütunların anahtar kimlikleri gösterir.
+`tbl_idempotency_keys`, `tbl_outbox`, `tbl_processed_events` ve `tbl_data_keys` iş tablosu değil, altyapı tablosudur. Hiçbiri iş tablolarını yabancı anahtarla göstermez. `tbl_data_keys`'i ise şifreli sütunların anahtar kimlikleri gösterir.
 
 ## Tablolar
 
@@ -162,7 +164,7 @@ Kurallar:
   1. `Idempotency-Key` bakılır; anahtar biliniyorsa yeni iş yapılmaz (bkz. `tbl_idempotency_keys`).
   2. Cevabın `message_id`'si üretilir. `model`'den tahmin ve seçim, `billing`'den bu kimlikle rezerv alınır. Buradaki hatalar (402, 422, 503) hiçbir satır bırakmaz.
   3. Tek transaction: sohbet satırı kilitlenir (`FOR UPDATE`, `seq` iki kez verilmesin diye), anahtar, kullanıcı mesajı ve `pending` cevap yazılır. `pending` cevap tahminden gelen seçimi taşır (`model_id`, `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`).
-  4. Transaction çakışırsa (aynı anahtar ya da sohbette akan başka cevap) kaybeden istek rezervini iptal eder ve `409` alır (`request_in_progress` ya da `answer_in_progress`). Aynı anahtarda kaybeden, kazananın anahtar satırını okur: `message_id` oradan gelir; `request_hash` farklıysa cevap `422 idempotency_key_reused` olur.
+  4. Transaction çakışırsa (aynı anahtar ya da sohbette akan başka cevap) kaybeden istek rezervini iptal eder ve `409` alır (`request_in_progress` ya da `answer_in_progress`). Aynı anahtarda kaybeden, kazananın anahtar satırını okur: `message_id` oradan gelir; isteğin hash'i farklıysa cevap `422 idempotency_key_reused` olur.
   5. Akış başlar. Model servisi cevap isteğine 200 dışında bir cevap verirse (ör. 409, 503) mesaj `failed` olur. Olayda `model_id` tahmindeki birinci tercih, `error_code` da `model_unavailable` olur; token ve fiyat alanları boş, maliyet 0 kalır ve kullanıcıdan ücret alınmaz.
 - Misafirde (ücretsiz deneme) sıra aynıdır, şu farklarla: hakkı düşürmeyen kontroller (doğrulama, sohbetin sahipliği, akan cevap) hak düşmeden önce yapılır; 2. adımda `model`'den tahmin ve seçim yine hak düşmeden önce alınır, ama rezerv yerine `account`'un ücretsiz hak ucu (`consume`) kullanıcı mesajının kimliğiyle çağrılır ve `reservation_id` boş kalır. Kullanıcı mesajının kimliği `Idempotency-Key`'den belirlenimli üretilir (ör. UUIDv5(`trial_session_id`, anahtar)); böylece aynı anahtarla eşzamanlı gelen tekrar ikinci hak düşürmez, transaction'da anahtar çakışmasına düşer ve iptal edecek bir şey bırakmadan `409 request_in_progress` alır. Hak yoksa hiçbir satır yazılmaz ve istek `429 trial_exhausted` alır. Misafir yalnızca kendi oturumunun ve `workspace_id IS NULL` olan sohbetlerini görür.
 - Sahiplenme, misafirin cevabı hâlâ üretilirken olabilir. Cevap bitince yayınlanan olayın türü (üye ya da deneme dalı) isteğin başladığı andaki duruma göre seçilir. İstek misafir yolundan geldiyse (`selection_mode = trial`) olay deneme dalındadır: `trial_session_id` dolu, `workspace_id`, `user_id` ve `reservation_id` boş. Sonradan yapılan sahiplenme olayı değiştirmez.
@@ -189,7 +191,7 @@ Bilinçli olarak tutulmayanlar:
 
 ### `tbl_data_keys` — veri anahtarları
 
-Mesaj içeriklerini ve sohbet başlıklarını şifreleyen anahtarlar burada durur (ADR 0009). Her anahtar, ana anahtarla şifrelenmiş haliyle saklanır. Ana anahtar bu veritabanında durmaz, bu yüzden tablonun bir kopyası tek başına işe yaramaz.
+Mesaj içeriklerini, sohbet başlıklarını ve isteklerin hash'lerini şifreleyen anahtarlar burada durur (ADR 0009). Her anahtar, ana anahtarla şifrelenmiş haliyle saklanır. Ana anahtar bu veritabanında durmaz, bu yüzden tablonun bir kopyası tek başına işe yaramaz.
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
@@ -203,7 +205,7 @@ Mesaj içeriklerini ve sohbet başlıklarını şifreleyen anahtarlar burada dur
 - `status` yalnızca `active` ya da `retired` olabilir (CHECK).
 - Aynı anda yalnızca bir anahtar `active` olabilir. Bunu `status = 'active'` koşullu benzersiz bir index sağlar.
 - `retired_at` emekli anahtarda dolu, etkin anahtarda boştur (CHECK).
-- Bir anahtarla şifrelenmiş değer kaldıkça o anahtarın satırı silinemez. Bunu başlıktaki ve içerikteki yabancı anahtarlar sağlar, çünkü anahtar kaybolursa o değerler bir daha okunamaz (karar 2026-12-13).
+- Bir anahtarla şifrelenmiş değer kaldıkça o anahtarın satırı silinemez. Bunu başlıktaki, içerikteki ve istek anahtarındaki yabancı anahtarlar sağlar, çünkü anahtar kaybolursa o değerler bir daha okunamaz (karar 2026-12-13).
 - İlk anahtarı `chat` açılırken kendisi oluşturur. İki kopya aynı anda açılırsa tek etkin anahtar kuralı ikincisini durdurur, o da birincinin anahtarını kullanır.
 - Tabloda kullanıcıya ait veri yok, bu yüzden `user.deleted` olayında bu tabloya dokunulmaz.
 
@@ -215,7 +217,8 @@ Mesaj gönderme, sohbet açma ve yeniden üretme uçları `Idempotency-Key` baş
 | --- | --- | --- | --- |
 | `key` | uuid | hayır | İstemcinin gönderdiği anahtar. |
 | `scope_id` | uuid | hayır | Anahtarın sahibi: üyede `workspace_id`, misafirde `trial_session_id`. |
-| `request_hash` | text | hayır | İsteğin hash'i: yöntem + adres şablonu + adresteki kimlikler + gövde. Gövdesi olmayan yeniden üretme de böylece ayırt edilir. Aynı anahtar farklı istekle gelirse `422 idempotency_key_reused`. |
+| `request_hash_encrypted` | bytea | hayır | İsteğin hash'i, şifreli. Hash şunlardan üretilir: yöntem + adres şablonu + adresteki kimlikler + gövde. Gövdesi olmayan yeniden üretme de böylece ayırt edilir. Aynı anahtar farklı istekle gelirse `422 idempotency_key_reused`. Mesajın metni de hash'e girdiği için düz hash'ten kısa bir mesaj tahmin edilebilirdi. Şifreli değer `message_id`'ye bağlıdır (karar 2026-12-13). |
+| `key_id` | text | hayır | Hash'in hangi veri anahtarıyla şifrelendiği. FK → `tbl_data_keys.id`. |
 | `message_id` | uuid | hayır | Bu istekle oluşturulan cevabın (`assistant`) kimliği. Akan cevap saklanamadığı için saklanan "cevap" budur. |
 | `created_at` | timestamptz | hayır | Kayıt zamanı. 24 saat sonra silinir. |
 
@@ -321,7 +324,7 @@ Hesap silindikten sonra elde kalan token'la yeni bir sohbet açılabilir. Bu bo�
 - Bir kullanıcı mesajı en fazla 100.000 karakterdir: bütün metin parçalarının toplamı (öneri, değiştirilebilir). Bir mesajda en fazla 20 parça olur (öneri). Boş ya da yalnızca boşluktan oluşan metin reddedilir (`422`, `code: empty`). Aşan sınırlar da `422` ile döner (`code: too_long`, `too_many_parts`). Asıl sınır modelin bağlam penceresidir: `model` sohbet geçmişini bu pencereye göre kırpar (Faz 3).
 - Modelin ürettiği görsel ve videolar parça listesine yazılmaz, `media_job_id` ile `media-jobs`'tan alınır. API cevabında arayüze yine bir parça olarak sunulabilir; biçimi chat OpenAPI'sinde (#12) belirlenir.
 
-- İçerik şifrelidir, sayılar ve durumlar şifresizdir. Mesaj metni ve sohbet başlığı şifreli tutulur.
+- İçerik şifrelidir, sayılar ve durumlar şifresizdir. Mesaj metni, sohbet başlığı ve isteğin hash'i şifreli tutulur.
 - Şifrelemede zarf şifreleme kullanılır. Veri anahtarları `tbl_data_keys`'te ana anahtarla şifrelenmiş durur, ana anahtar veritabanının dışında durur. Anahtarların nerede durduğu ve nasıl değiştirildiği ADR 0009'da (karar 2026-12-10, #34).
 - Arama, başlangıçta servis içinde çözülerek yapılır (yalnızca o çalışma alanının verisi). Arama yavaşlarsa ayrı bir arama indeksi bir ADR ile değerlendirilir.
 - Başka servislerin kimlikleri (`workspace_id`, `created_by`, `model_id`, `reservation_id`, `media_job_id`) sütun olarak tutulur ama FK değildir. Her servisin veritabanı ayrıdır.

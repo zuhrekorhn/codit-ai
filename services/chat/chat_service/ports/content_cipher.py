@@ -1,4 +1,7 @@
-"""Mesaj içeriğini ve sohbet başlığını şifreler (ADR 0009). Gerçek hali adapters/data_keys.py'de."""
+"""Mesaj içeriğini, sohbet başlığını ve isteğin hash'ini şifreler (ADR 0009).
+
+Gerçek hali adapters/data_keys.py'de.
+"""
 
 import uuid
 from dataclasses import dataclass, field
@@ -15,6 +18,7 @@ class Purpose(StrEnum):
 
     TITLE = "title"
     BODY = "body"
+    REQUEST_HASH = "request_hash"
 
 
 @dataclass(frozen=True)
@@ -30,7 +34,7 @@ class ContentCipher(Protocol):
     def encrypt(self, purpose: Purpose, row_id: uuid.UUID, plaintext: bytes) -> EncryptedValue:
         """Değeri kendi satırına bağlayarak şifreler.
 
-        row_id başlıkta sohbetin, içerikte mesajın kimliğidir.
+        row_id başlıkta sohbetin, içerikte mesajın, istek hash'inde cevabın kimliğidir.
         """
         ...
 
