@@ -1,5 +1,5 @@
 // Tarayıcının servislere ulaştığı tek kapı. İsteğe kullanıcının token'ını ekleyip gateway'e iletir.
-import { webCookies } from "iron-session";
+import { cookies } from "next/headers";
 
 import { config } from "@/lib/config";
 import { relay } from "@/lib/gateway";
@@ -13,8 +13,9 @@ async function handle(request: Request) {
   if (request.method !== "GET" && request.headers.get("origin") !== config.webUrl()) {
     return problem(403, "forbidden");
   }
-  // Bitmek üzere olan token'ı proxy.ts bu koddan önce yeniledi.
-  const { accessToken } = await getSession(webCookies(request, new Headers()));
+  // Bitmek üzere olan token'ı proxy.ts bu koddan önce yeniledi. Yeni token cookies()'te görünür,
+  // isteğin kendi Cookie başlığında hâlâ eskisi durur.
+  const { accessToken } = await getSession(await cookies());
   if (!accessToken) return problem(401, "unauthenticated");
   try {
     return await relay(request, accessToken);
