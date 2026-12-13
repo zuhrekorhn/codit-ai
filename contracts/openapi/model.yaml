@@ -519,7 +519,8 @@ paths:
         Birinci tercih hata verirse yedeğe yalnızca ilk delta gönderilmeden önce
         geçilir. Metin akmaya başladıktan sonraki hata error olayıyla biter. İki model
         de hata verirse error olayındaki model_id son denenen model,
-        fallback_from_model_id birinci tercih olur. Süre sınırı aşılırsa
+        fallback_from_model_id birinci tercih olur. 60 saniye boyunca hiçbir şey
+        göndermeyen model hata vermiş sayılır (öneri, ayardan değişir). Süre sınırı aşılırsa
         (deadline_at) cevap timeout koduyla biter.
 
         Durdurma işaretine üç yerde bakılır: akış başlarken, yedeğe geçmeden önce ve

@@ -1,0 +1,18 @@
+"""Metin modellerine giden yol. Gerçek hali adapters/litellm.py'de."""
+
+from collections.abc import AsyncGenerator, Sequence
+from typing import Protocol
+
+from model_service.domain.completion import ChatMessage, Finished, TextChunk
+
+
+class ModelGateway(Protocol):
+    def stream(
+        self, model: str, messages: Sequence[ChatMessage], max_output_tokens: int
+    ) -> AsyncGenerator[TextChunk | Finished]:
+        """Cevabı parça parça verir. Son parça her zaman Finished olur.
+
+        Başka türlü biten cevap ProviderError fırlatır. Çağıran akışı contextlib.aclosing ile
+        açar. Yarıda bırakılan akış o zaman hemen kapanır ve sağlayıcı boşuna yazmaz.
+        """
+        ...
