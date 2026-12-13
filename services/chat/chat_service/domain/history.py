@@ -33,13 +33,14 @@ class HistoryMessage:
     content: Content
 
 
+def is_successful(status: MessageStatus, content: Content) -> bool:
+    """Durdurulan cevap da başarılı sayılır, yeter ki metni olsun."""
+    return status in ("completed", "cancelled") and not is_blank(content)
+
+
 def current_answer(answers: Sequence[Answer]) -> Answer | None:
-    """Sıranın güncel cevabı: en büyük başarılı sürüm. Durdurulan cevap da başarılı sayılır."""
-    successful = (
-        answer
-        for answer in answers
-        if answer.status in ("completed", "cancelled") and not is_blank(answer.content)
-    )
+    """Sıranın güncel cevabı: en büyük başarılı sürüm."""
+    successful = (answer for answer in answers if is_successful(answer.status, answer.content))
     return max(successful, key=lambda answer: answer.variant, default=None)
 
 
