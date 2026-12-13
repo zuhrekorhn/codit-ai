@@ -54,6 +54,9 @@ READ_TIMEOUT_SECONDS = 5.0
 # Akan cevapta iki parça arasında beklenen en uzun süre. model 15 saniyede bir ping
 # gönderir (model.yaml), sınır bunun iki katıdır.
 STREAM_READ_TIMEOUT_SECONDS = 30.0
+# Akan her cevap bir bağlantıyı dakikalarca tutabilir. httpx2'nin varsayılanı olan 100 bağlantı
+# dolunca sağlam servis de çökmüş sayılırdı. İş sınırını çağıran servis koyar (chat: 200 cevap).
+MAX_CONNECTIONS = 1000
 # Tekrardan önceki bekleme: n. tekrarda 0 ile base * 2^(n-1) arasında rastgele bir süre.
 RETRY_BASE_DELAY_SECONDS = 0.2
 # Devre üst üste bu kadar başarısız çağrıdan sonra açılır ve bu kadar saniye açık kalır.
@@ -187,7 +190,10 @@ class ServiceClient:
         self._retry_base_delay = retry_base_delay
         self._tracer = tracer or trace.get_tracer(__name__)
         self._http = httpx2.AsyncClient(
-            base_url=base_url, transport=transport, timeout=self._timeout
+            base_url=base_url,
+            transport=transport,
+            timeout=self._timeout,
+            limits=httpx2.Limits(max_connections=MAX_CONNECTIONS, max_keepalive_connections=20),
         )
 
     async def __aenter__(self) -> Self:
