@@ -3,7 +3,7 @@
 import type { Conversation, createApiClient } from "@codit/api-client";
 
 import { logError } from "./log";
-import { toTurns } from "./turns";
+import { type Answer, toAnswer, toTurns } from "./turns";
 import type { SavedChat } from "./use-chat";
 
 type Client = ReturnType<typeof createApiClient>;
@@ -49,6 +49,29 @@ export async function loadConversation(
   } catch (error) {
     logError("conversation_load_failed", error);
     return { status: "unavailable" };
+  }
+}
+
+// Bir sorunun bütün cevapları. null ise okunamamıştır.
+export async function loadVersions(
+  client: Client,
+  workspaceId: string,
+  id: string,
+  seq: number,
+): Promise<Answer[] | null> {
+  try {
+    const { data, response } = await client.GET(
+      "/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages",
+      {
+        params: { path: { workspace_id: workspaceId, conversation_id: id }, query: { seq } },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      },
+    );
+    if (data) return data.items.filter((item) => item.role === "assistant").map(toAnswer);
+    throw new Error(`versions: ${response.status}`);
+  } catch (error) {
+    logError("versions_load_failed", error);
+    return null;
   }
 }
 

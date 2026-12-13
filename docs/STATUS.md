@@ -203,9 +203,10 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #166'nın ikinci parçası: sohbetin adını değiştirmeyi ve silmeyi kenar çubuğuna ekledim. Silmeden önce onay soruluyor, açık olan sohbet silinince boş ekran geliyor. Tarayıcı ile servisler arasındaki kapı yalnızca `GET` ve `POST` isteklerini geçiriyordu, `PATCH` ve `DELETE`'i de açtım. Başka bir siteden gelen silme isteğini yine reddediyor. Klavyeyle ve telefon boyutunda denedim. Pencere kapanınca klavyenin yeri kayboluyordu, onu da düzelttim. Sırada uzun sohbetlerde eski soruları yüklemek var.
 - #166'nın üçüncü parçası: 100'den fazla sorusu olan sohbetin en üstüne eskileri yükleyen bir düğme koydum. Yüklenince kullanıcının okuduğu satır yerinden kaymıyor, 130 soruluk bir sohbette tarayıcıda ölçtüm. Uzun sohbetlerde sağda ikinci bir kaydırma çubuğu çıkıyordu, onu da düzelttim. #166 bitti. Üç parçayı da sahte gateway'le denedim, gerçek servislerle denemem #111'in son maddesiyle birlikte olacak.
 - #167'nin ilk parçası: cevap akarken "Gönder"in yerinde "Durdur" düğmesi çıkıyor. Basınca o ana kadar gelen metin ekranda kalıyor. İstek sunucuya ulaşmazsa bu söyleniyor ve düğmeye yeniden basılabiliyor.
+- #167'nin ikinci parçası: son cevabın altına "Yeniden üret", hata veren cevaba "Yeniden dene" düğmesi koydum. Önceki cevaplar silinmiyor, oklarla aralarında geziliyor. Yeni cevap hata verirse önceki ekrana geri dönüyor. Durdurmayı, yeniden üretmeyi ve okları yerel Docker'daki gerçek servislerle tarayıcıda denedim. #167 bitti.
 
 ## Sıradaki adım
-- Arayüzde yeniden üret ve tekrar dene düğmeleri (#167). Yeniden üretilen cevabın eski sürümleri arasında da gezilecek.
+- Arayüzde markdown ve kod gösterimi (#168).
 - #111'in tek maddesi kaldı: arayüzden bir mesaj gönderip izini Grafana'da ve kaydını `usage` tablosunda göreceğim (3. durak).
 - Faz 3'ü üç dilime böldüm (`docs/ROADMAP.md`, "Faz 3'ün dilimleri"). Dilim A'nın alt issue'ları #101–#111, dilim B'ninkiler #163–#173. Dilim C #47'de kontrol listesi olarak duruyor. **Dilim B bitince dilim C'yi alt issue'lara böleceğim (#173).**
 - Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2'yi öne aldık: #11, #12 ve #13 bitti, yani ilk mesajın üç API'si (account, chat, model) hazır.

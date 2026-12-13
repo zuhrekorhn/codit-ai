@@ -41,12 +41,16 @@ test("yeniden eskiye gelen mesajlar soru-cevap olarak sıralanır", () => {
     {
       key: "s1",
       question: "Soru 1",
-      answer: { status: "finished", text: "Cevap 1", finishReason: "length" },
+      seq: 1,
+      variants: 1,
+      answer: { id: "c1", variant: 1, status: "finished", text: "Cevap 1", finishReason: "length" },
     },
     {
       key: "s2",
       question: "Soru 2",
-      answer: { status: "failed", text: "", errorCode: "timeout" },
+      seq: 2,
+      variants: 1,
+      answer: { id: "c2", variant: 1, status: "failed", text: "", errorCode: "timeout" },
     },
   ]);
   expect(open).toBeNull();

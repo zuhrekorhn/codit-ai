@@ -293,8 +293,18 @@ test("soru kaydedilince sohbetin kimliği bildirilir", async () => {
 test("yenilenen sayfada eski mesajlar durur, hazırlanan cevap beklenir", async () => {
   cleanup();
   const turns = [
-    { key: "s1", question: "Bir", answer: { status: "finished" as const, text: "Cevap bir" } },
-    { key: "s2", question: "İki", answer: { status: "thinking" as const, text: "" } },
+    {
+      key: "s1",
+      question: "Bir",
+      variants: 1,
+      answer: { variant: 1, status: "finished" as const, text: "Cevap bir" },
+    },
+    {
+      key: "s2",
+      question: "İki",
+      variants: 1,
+      answer: { variant: 1, status: "thinking" as const, text: "" },
+    },
   ];
   const saved = { id: "c1", olderCursor: null, turns, open: { key: "s2", messageId: "m2" } };
   render(<Chat {...props()} saved={saved} />);
@@ -318,8 +328,8 @@ test("yenilenen sayfada eski mesajlar durur, hazırlanan cevap beklenir", async 
 // 3. sorudan önceki iki sayfası henüz yüklenmemiş bir sohbet açar.
 function openLongChat() {
   cleanup();
-  const answer = { status: "finished" as const, text: "Cevap üç" };
-  const turns = [{ key: "s3", question: "Üç", answer }];
+  const answer = { variant: 1, status: "finished" as const, text: "Cevap üç" };
+  const turns = [{ key: "s3", question: "Üç", variants: 1, answer }];
   render(<Chat {...props()} saved={{ id: "c1", olderCursor: "üçten önce", turns, open: null }} />);
 }
 const olderButton = () => screen.queryByRole("button", { name: "Daha eski mesajları göster" });

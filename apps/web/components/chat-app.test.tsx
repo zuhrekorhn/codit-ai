@@ -210,8 +210,8 @@ test("ilk sorunun cevabı beklenirken yeni sohbet açılabilir", async () => {
 
 test("sayfayla gelen sohbetten yeni sohbete ve geri geçilebilir", async () => {
   window.history.replaceState(null, "", "/sohbet/c1");
-  const answer = { status: "finished" as const, text: "Sunucudan gelen." };
-  const turns = [{ key: "s1", question: "Bir", answer }];
+  const answer = { variant: 1, status: "finished" as const, text: "Sunucudan gelen." };
+  const turns = [{ key: "s1", question: "Bir", variants: 1, answer }];
   open({ saved: { id: "c1", turns, open: null, olderCursor: null } });
   expect(screen.getByText("Sunucudan gelen.", VISIBLE)).toBeDefined();
   expect(calls).toEqual([]);

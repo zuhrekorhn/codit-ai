@@ -10,7 +10,7 @@ import type { Turn } from "@/lib/turns";
 import { type ChatEvents, type SavedChat, useChat } from "@/lib/use-chat";
 import { useFollowBottom } from "@/lib/use-follow-bottom";
 
-import { Composer } from "./composer";
+import { Composer, isTouchScreen } from "./composer";
 import { OlderMessages } from "./older-messages";
 import { TurnView } from "./turn";
 
@@ -59,7 +59,22 @@ export function Chat({ name, workspaceId, saved, ...events }: Props) {
             />
           )}
           {turns.map((turn) => (
-            <TurnView key={turn.key} turn={turn} />
+            <TurnView
+              key={turn.key}
+              turn={turn}
+              workspaceId={workspaceId}
+              conversationId={conversationId}
+              onRegenerate={
+                turn === turns.at(-1) && !isBusy
+                  ? () => {
+                      toBottom();
+                      void chat.regenerateLast();
+                      // Basılan düğme kalkıyor, klavyeyle gezen kullanıcı yerini kaybetmesin.
+                      if (!isTouchScreen()) inputRef.current?.focus();
+                    }
+                  : undefined
+              }
+            />
           ))}
         </div>
       </div>

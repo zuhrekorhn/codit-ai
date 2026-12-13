@@ -1,4 +1,4 @@
-// Tarayıcıda çalışır: soruyu gönderir, akan cevabı okur ve durdurur, bağlantı koparsa cevabı bekler.
+// Tarayıcıda çalışır: soruyu gönderir, akan cevabı okur, durdurur ve yeniden ister, bağlantı koparsa cevabı bekler.
 // Kuralları contracts/openapi/chat.yaml'ın başında ve contracts/openapi/README.md'nin 3. bölümünde.
 import type {
   FinishReason,
@@ -23,7 +23,7 @@ export type Question = {
 };
 
 export type AnswerEvent =
-  | { type: "started"; conversationId: string; messageId: string }
+  | { type: "started"; conversationId: string; messageId: string; seq: number; variant: number }
   // Cevabın yeni parçası.
   | { type: "text"; text: string }
   // Bağlantı koptu. Cevap sunucuda hazırlanmaya devam ediyor.
@@ -46,20 +46,42 @@ const CANCEL_TIMEOUT_MS = 10_000;
 // Yarıda kalan cevabı chat'in bekçi görevi en geç 8 dakikada kapatıyor.
 const GIVE_UP_MS = 10 * 60_000;
 
-export async function* ask(question: Question): AsyncGenerator<AnswerEvent> {
+export function ask(question: Question) {
+  return answerTo(question.workspaceId, () => send(question));
+}
+
+// messageId: son sorunun cevabı. Yeni cevap onun yanına yeni bir sürüm olarak yazılır.
+export function regenerate(workspaceId: string, messageId: string, key: string) {
+  return answerTo(workspaceId, () =>
+    reach((options) =>
+      browserClient().POST("/v1/workspaces/{workspace_id}/messages/{message_id}/regenerate", {
+        ...options,
+        params: {
+          path: { workspace_id: workspaceId, message_id: messageId },
+          header: { "Idempotency-Key": key },
+        },
+      }),
+    ),
+  );
+}
+
+async function* answerTo(
+  workspaceId: string,
+  request: () => Promise<Reply>,
+): AsyncGenerator<AnswerEvent> {
   for (const wait of ATTEMPT_WAITS_MS) {
     await sleep(wait);
-    const reply = await send(question);
+    const reply = await request();
     if (reply === "unreachable") continue;
     if (reply instanceof ReadableStream) {
       const left = yield* readStream(reply);
       if (left === "nothing") continue;
       if (left === "finished") return;
       yield { type: "waiting", messageId: left.messageId };
-      yield* follow(question.workspaceId, left.messageId);
+      yield* follow(workspaceId, left.messageId);
     } else if ("messageId" in reply) {
       yield { type: "waiting", messageId: reply.messageId };
-      yield* follow(question.workspaceId, reply.messageId);
+      yield* follow(workspaceId, reply.messageId);
     } else if ("status" in reply) {
       yield* outcome(reply);
     } else {
@@ -114,31 +136,42 @@ type Reply =
   | Message
   | { code: string };
 
-async function send({ workspaceId, conversationId, text, key }: Question): Promise<Reply> {
-  const waiting = new AbortController();
-  const timer = setTimeout(() => waiting.abort(), REPLY_TIMEOUT_MS);
-  const options = {
-    body: { content: [{ type: "text" as const, text }] },
-    parseAs: "stream" as const,
-    signal: waiting.signal,
-  };
+type Options = { parseAs: "stream"; signal: AbortSignal };
+type Result = {
+  data?: ReadableStream<Uint8Array<ArrayBuffer>> | null;
+  error?: unknown;
+  response: Response;
+};
+
+function send({ workspaceId, conversationId, text, key }: Question) {
+  const body = { content: [{ type: "text" as const, text }] };
   const header = { "Idempotency-Key": key };
-  try {
-    const { data, error, response } = conversationId
-      ? await browserClient().POST(
+  return reach((options) =>
+    conversationId
+      ? browserClient().POST(
           "/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages",
           {
             ...options,
+            body,
             params: {
               path: { workspace_id: workspaceId, conversation_id: conversationId },
               header,
             },
           },
         )
-      : await browserClient().POST("/v1/workspaces/{workspace_id}/conversations", {
+      : browserClient().POST("/v1/workspaces/{workspace_id}/conversations", {
           ...options,
+          body,
           params: { path: { workspace_id: workspaceId }, header },
-        });
+        }),
+  );
+}
+
+async function reach(request: (options: Options) => Promise<Result>): Promise<Reply> {
+  const waiting = new AbortController();
+  const timer = setTimeout(() => waiting.abort(), REPLY_TIMEOUT_MS);
+  try {
+    const { data, error, response } = await request({ parseAs: "stream", signal: waiting.signal });
     // 502 ve 504: istek servise ulaşmadı ya da cevabı yolda kayboldu.
     if ([502, 504].includes(response.status)) return "unreachable";
     if (!data) return inProgress(error) ?? { code: codeOf(error) };
@@ -168,7 +201,13 @@ async function* readStream(
         case "meta": {
           const meta = data as StreamMeta;
           messageId = meta.message_id;
-          yield { type: "started", conversationId: meta.conversation_id, messageId };
+          yield {
+            type: "started",
+            conversationId: meta.conversation_id,
+            messageId,
+            seq: meta.seq,
+            variant: meta.variant,
+          };
           break;
         }
         case "delta":
@@ -208,7 +247,13 @@ function failWhenSilent() {
 }
 
 function* outcome(message: Message): Generator<AnswerEvent> {
-  yield { type: "started", conversationId: message.conversation_id, messageId: message.id };
+  yield {
+    type: "started",
+    conversationId: message.conversation_id,
+    messageId: message.id,
+    seq: message.seq,
+    variant: message.variant,
+  };
   if (message.status === "failed") {
     yield { type: "failed", code: message.error_code ?? "unknown" };
   } else {
