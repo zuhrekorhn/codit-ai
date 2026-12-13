@@ -1,6 +1,5 @@
 """Sohbetlerin PostgreSQL'de şifreli saklanması (ports/conversations.py arayüzünün gerçek hali)."""
 
-import json
 import uuid
 from collections.abc import Sequence
 from itertools import groupby
@@ -10,13 +9,14 @@ from sqlalchemy import Row, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from chat_service.adapters.content_json import from_json, to_json
 from chat_service.adapters.tables import (
     conversations,
     idempotency_keys,
     message_contents,
     messages,
 )
-from chat_service.domain.content import Content, TextPart
+from chat_service.domain.content import Content
 from chat_service.domain.conversation import (
     AnswerInProgressError,
     ConversationNotFoundError,
@@ -131,7 +131,7 @@ class SqlConversationRepository:
                 **position,
             )
         )
-        body = self._cipher.encrypt(Purpose.BODY, turn.question_id, _to_json(turn.question))
+        body = self._cipher.encrypt(Purpose.BODY, turn.question_id, to_json(turn.question))
         await connection.execute(
             insert(message_contents).values(
                 message_id=turn.question_id, body_encrypted=body.ciphertext, key_id=body.key_id
@@ -157,7 +157,7 @@ class SqlConversationRepository:
         if row.body_encrypted is None:
             return ()
         value = EncryptedValue(row.key_id, row.body_encrypted)
-        return _from_json(await self._cipher.decrypt(Purpose.BODY, row.id, value))
+        return from_json(await self._cipher.decrypt(Purpose.BODY, row.id, value))
 
 
 def _owned(workspace_id: uuid.UUID, conversation_id: uuid.UUID) -> tuple[Any, ...]:
@@ -213,12 +213,3 @@ async def _check_not_moved_on(
     ).one()
     if latest.status in _OPEN or latest.seq + 1 != seq:
         raise AnswerInProgressError(latest.id)
-
-
-def _to_json(content: Content) -> bytes:
-    parts = [{"type": "text", "text": part.text} for part in content]
-    return json.dumps(parts, ensure_ascii=False).encode()
-
-
-def _from_json(body: bytes) -> Content:
-    return tuple(TextPart(part["text"]) for part in json.loads(body))
