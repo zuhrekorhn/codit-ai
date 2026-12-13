@@ -1,4 +1,7 @@
-"""Sohbet açma ve mesaj gönderme uçları (contracts/openapi/chat.yaml). Cevap SSE ile akar."""
+"""Sohbet açma, mesaj gönderme ve yeniden üretme uçları (contracts/openapi/chat.yaml).
+
+Cevap SSE ile akar.
+"""
 
 import hashlib
 import json
@@ -37,6 +40,7 @@ from chat_service.domain.completion import (
 from chat_service.domain.content import Content, InvalidContentError, TextPart
 from chat_service.domain.conversation import (
     AnswerInProgressError,
+    CannotRegenerateError,
     ConversationNotFoundError,
     ModelPreference,
     RequestKey,
@@ -46,6 +50,7 @@ logger = logging.getLogger(__name__)
 
 CONVERSATIONS = "/v1/workspaces/{workspace_id}/conversations"
 MESSAGES = CONVERSATIONS + "/{conversation_id}/messages"
+REGENERATE = "/v1/workspaces/{workspace_id}/messages/{message_id}/regenerate"
 
 
 class UserTextPart(BaseModel):
@@ -139,13 +144,6 @@ Events = AsyncIterator[ServerSentEvent]
 def answers_router(send: SendMessage, read: ReadMessages) -> APIRouter:
     router = APIRouter(tags=["messages"])
 
-    async def prepare(workspace_id: uuid.UUID, starting: Awaitable[StartedAnswer]) -> StartedAnswer:
-        try:
-            with _problems():
-                return await starting
-        except RequestReplayedError as error:
-            raise await _replay(read, workspace_id, error.answer_id) from None
-
     # Hazırlık bir bağımlılıkta yapılır, çünkü buradaki hata 200'den önce dönmelidir.
     async def started_conversation(
         access: WorkspaceAccess, body: StartConversationBody, idempotency_key: IdempotencyKey
@@ -154,7 +152,7 @@ def answers_router(send: SendMessage, read: ReadMessages) -> APIRouter:
         starting = send.start_conversation(
             access.workspace_id, access.user_id, body.to_content(), body.preference(), key
         )
-        async with _viewing(await prepare(access.workspace_id, starting)) as events:
+        async with _viewing(await _prepared(read, access.workspace_id, starting)) as events:
             yield events
 
     async def sent_message(
@@ -166,7 +164,7 @@ def answers_router(send: SendMessage, read: ReadMessages) -> APIRouter:
         ids = [access.workspace_id, conversation_id]
         key = _request_key(idempotency_key, MESSAGES, ids, body)
         starting = send.add_message(access.workspace_id, conversation_id, body.to_content(), key)
-        async with _viewing(await prepare(access.workspace_id, starting)) as events:
+        async with _viewing(await _prepared(read, access.workspace_id, starting)) as events:
             yield events
 
     # 15 saniyede bir giden ": ping" satırını EventSourceResponse kendisi ekler.
@@ -192,14 +190,48 @@ def answers_router(send: SendMessage, read: ReadMessages) -> APIRouter:
         async for event in events:
             yield event
 
+    _add_regenerate(router, send, read)
     return router
 
 
+def _add_regenerate(router: APIRouter, send: SendMessage, read: ReadMessages) -> None:
+    async def regenerated_message(
+        access: WorkspaceAccess, message_id: uuid.UUID, idempotency_key: IdempotencyKey
+    ) -> AsyncIterator[Events]:
+        key = _request_key(idempotency_key, REGENERATE, [access.workspace_id, message_id], None)
+        starting = send.regenerate(access.workspace_id, message_id, key)
+        async with _viewing(await _prepared(read, access.workspace_id, starting)) as events:
+            yield events
+
+    @router.post(
+        REGENERATE,
+        operation_id="regenerateMessage",
+        response_class=EventSourceResponse,
+        responses=_RESPONSES,
+    )
+    async def regenerate_message(
+        events: Annotated[Events, Depends(regenerated_message)],
+    ) -> Events:
+        async for event in events:
+            yield event
+
+
+async def _prepared(
+    read: ReadMessages, workspace_id: uuid.UUID, starting: Awaitable[StartedAnswer]
+) -> StartedAnswer:
+    try:
+        with _problems():
+            return await starting
+    except RequestReplayedError as error:
+        raise await _replay(read, workspace_id, error.answer_id) from None
+
+
 def _request_key(
-    key: uuid.UUID, path: str, ids: Sequence[uuid.UUID], body: SendMessageBody
+    key: uuid.UUID, path: str, ids: Sequence[uuid.UUID], body: SendMessageBody | None
 ) -> RequestKey:
     """Aynı anahtarın aynı istekle gelip gelmediği bu hash'le anlaşılır (README, 3. bölüm)."""
-    request = ["POST", path, [str(id_) for id_ in ids], body.model_dump(mode="json")]
+    content = None if body is None else body.model_dump(mode="json")
+    request = ["POST", path, [str(id_) for id_ in ids], content]
     return RequestKey(key, hashlib.sha256(json.dumps(request).encode()).hexdigest())
 
 
@@ -210,7 +242,7 @@ async def _replay(read: ReadMessages, workspace_id: uuid.UUID, answer_id: uuid.U
         # İlk istekten sonra sohbet silinmiş.
         return ProblemError(404, "not_found")
     if message.is_open:
-        return _in_progress("request_in_progress", answer_id)
+        return _conflict("request_in_progress", answer_id)
     return _AnswerReadyError(MessageBody.of(message))
 
 
@@ -222,10 +254,12 @@ def _problems() -> Iterator[None]:
     except InvalidContentError as error:
         field = "content" if error.part is None else f"content[{error.part}].text"
         raise _invalid(field, error.code) from None
-    except ConversationNotFoundError:
+    except (ConversationNotFoundError, MessageNotFoundError):
         raise ProblemError(404, "not_found") from None
     except AnswerInProgressError as error:
-        raise _in_progress("answer_in_progress", error.answer_id) from None
+        raise _conflict("answer_in_progress", error.answer_id) from None
+    except CannotRegenerateError as error:
+        raise _conflict("cannot_regenerate", error.message_id) from None
     except RequestKeyReusedError:
         raise ProblemError(422, "idempotency_key_reused") from None
     except ModelNotAvailableError:
@@ -242,8 +276,8 @@ def _invalid(field: str, code: str) -> ProblemError:
     return ProblemError(422, "validation_failed", extra={"errors": errors})
 
 
-def _in_progress(code: str, answer_id: uuid.UUID) -> ProblemError:
-    return ProblemError(409, code, extra={"message_id": str(answer_id)})
+def _conflict(code: str, message_id: uuid.UUID) -> ProblemError:
+    return ProblemError(409, code, extra={"message_id": str(message_id)})
 
 
 @asynccontextmanager
@@ -267,7 +301,7 @@ def _meta(started: StartedAnswer) -> MetaData:
         user_message_id=started.question_id,
         message_id=started.answer_id,
         seq=started.seq,
-        variant=1,
+        variant=started.variant,
         model_id=started.model_id,
     )
 

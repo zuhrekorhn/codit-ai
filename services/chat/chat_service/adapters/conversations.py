@@ -25,6 +25,7 @@ from chat_service.domain.conversation import (
     ModelPreference,
     NewConversation,
     NewTurn,
+    NewVersion,
     RecordedRequest,
     RequestAlreadyRecordedError,
     RequestKey,
@@ -83,6 +84,7 @@ class SqlConversationRepository:
             preference=ModelPreference(conversation.selection_mode, conversation.selected_model_id),
             turns=await self._turns(rows),
             next_seq=rows[-1].seq + 1,
+            latest_answer_id=next(row.id for row in reversed(rows) if row.role == "assistant"),
             open_answer_id=next((row.id for row in rows if row.status in _OPEN), None),
         )
 
@@ -107,9 +109,44 @@ class SqlConversationRepository:
             await self._insert_turn(connection, conversation.id, turn)
 
     async def add_turn(
-        self, workspace_id: uuid.UUID, conversation_id: uuid.UUID, turn: NewTurn, key: RequestKey
+        self,
+        workspace_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+        turn: NewTurn,
+        key: RequestKey,
+        *,
+        after: uuid.UUID,
     ) -> None:
-        request_hash = self._encrypt_hash(key, turn.answer_id)
+        async with self._appending(
+            workspace_id, conversation_id, turn.answer_id, key, after
+        ) as connection:
+            await self._insert_turn(connection, conversation_id, turn)
+
+    async def add_version(
+        self,
+        workspace_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+        version: NewVersion,
+        key: RequestKey,
+        *,
+        after: uuid.UUID,
+    ) -> None:
+        async with self._appending(
+            workspace_id, conversation_id, version.answer_id, key, after
+        ) as connection:
+            await _insert_answer(connection, conversation_id, version, version.variant)
+
+    @asynccontextmanager
+    async def _appending(
+        self,
+        workspace_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+        answer_id: uuid.UUID,
+        key: RequestKey,
+        after: uuid.UUID,
+    ) -> AsyncIterator[AsyncConnection]:
+        """Var olan sohbete cevap ekleyen transaction. Sohbet ilerlediyse hiçbir şey yazılmaz."""
+        request_hash = self._encrypt_hash(key, answer_id)
         async with self._transaction(workspace_id, key) as connection:
             # Sohbet satırı kilitlenir, aynı sohbete yazan diğer istek burada bekler.
             locked = await connection.execute(
@@ -119,9 +156,9 @@ class SqlConversationRepository:
             )
             if locked.one_or_none() is None:
                 raise ConversationNotFoundError
-            await _record_request(connection, workspace_id, key, turn.answer_id, request_hash)
-            await _check_not_moved_on(connection, conversation_id, turn.seq)
-            await self._insert_turn(connection, conversation_id, turn)
+            await _record_request(connection, workspace_id, key, answer_id, request_hash)
+            await _check_not_moved_on(connection, conversation_id, after)
+            yield connection
             await connection.execute(
                 update(conversations)
                 .where(conversations.c.id == conversation_id)
@@ -149,27 +186,16 @@ class SqlConversationRepository:
     async def _insert_turn(
         self, connection: AsyncConnection, conversation_id: uuid.UUID, turn: NewTurn
     ) -> None:
-        position = {"conversation_id": conversation_id, "seq": turn.seq}
-        selection = turn.selection
         await connection.execute(
             insert(messages).values(
-                id=turn.question_id, role="user", status="completed", **position
+                id=turn.question_id,
+                conversation_id=conversation_id,
+                seq=turn.seq,
+                role="user",
+                status="completed",
             )
         )
-        await connection.execute(
-            insert(messages).values(
-                id=turn.answer_id,
-                role="assistant",
-                status="pending",
-                model_id=selection.primary_model_id,
-                selection_mode=selection.mode,
-                requested_model_id=selection.requested_model_id,
-                task_type=selection.task_type,
-                classifier_version=selection.classifier_version,
-                reservation_id=turn.reservation_id,
-                **position,
-            )
-        )
+        await _insert_answer(connection, conversation_id, turn, variant=1)
         body = self._cipher.encrypt(Purpose.BODY, turn.question_id, to_json(turn.question))
         await connection.execute(
             insert(message_contents).values(
@@ -231,17 +257,45 @@ async def _record_request(
         raise _KeyTakenError
 
 
-async def _check_not_moved_on(
-    connection: AsyncConnection, conversation_id: uuid.UUID, seq: int
+async def _insert_answer(
+    connection: AsyncConnection,
+    conversation_id: uuid.UUID,
+    answer: NewTurn | NewVersion,
+    variant: int,
 ) -> None:
-    """Açık cevap yoksa ve sıra hâlâ geçmişin okunduğu andaki sıraysa geçer."""
+    selection = answer.selection
+    await connection.execute(
+        insert(messages).values(
+            id=answer.answer_id,
+            conversation_id=conversation_id,
+            seq=answer.seq,
+            variant=variant,
+            role="assistant",
+            status="pending",
+            model_id=selection.primary_model_id,
+            selection_mode=selection.mode,
+            requested_model_id=selection.requested_model_id,
+            task_type=selection.task_type,
+            classifier_version=selection.classifier_version,
+            reservation_id=answer.reservation_id,
+        )
+    )
+
+
+async def _check_not_moved_on(
+    connection: AsyncConnection, conversation_id: uuid.UUID, after: uuid.UUID
+) -> None:
+    """Açık cevap yoksa ve son cevap hâlâ geçmişin okunduğu andaki cevapsa geçer.
+
+    Sıra numarasına bakmak yetmez. Yeniden üretilen cevap sırayı değil, geçmişi değiştirir.
+    """
     latest = (
         await connection.execute(
-            select(messages.c.id, messages.c.seq, messages.c.status)
+            select(messages.c.id, messages.c.status)
             .where(messages.c.conversation_id == conversation_id, messages.c.role == "assistant")
             .order_by(messages.c.seq.desc(), messages.c.variant.desc())
             .limit(1)
         )
     ).one()
-    if latest.status in _OPEN or latest.seq + 1 != seq:
+    if latest.status in _OPEN or latest.id != after:
         raise AnswerInProgressError(latest.id)

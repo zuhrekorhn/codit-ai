@@ -53,14 +53,15 @@ def create_app(
     model_service = HttpModelService(model)
     answers = SqlAnswerRepository(engine, cipher)
     producers = AnswerProducers(model_service, answers, limits or ProducerLimits())
+    read = ReadMessages(SqlMessageReader(engine, cipher))
     send = SendMessage(
         SqlConversationRepository(engine, cipher),
+        read,
         model_service,
         ApprovingCredits(),
         producers,
         clock=lambda: datetime.now(UTC),
     )
-    read = ReadMessages(SqlMessageReader(engine, cipher))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

@@ -164,8 +164,9 @@ Kurallar:
   1. `Idempotency-Key` bakılır; anahtar biliniyorsa yeni iş yapılmaz (bkz. `tbl_idempotency_keys`).
   2. Cevabın `message_id`'si üretilir. `model`'den tahmin ve seçim, `billing`'den bu kimlikle rezerv alınır. Buradaki hatalar (402, 422, 503) hiçbir satır bırakmaz.
   3. Tek transaction: sohbet satırı kilitlenir (`FOR UPDATE`, `seq` iki kez verilmesin diye), anahtar, kullanıcı mesajı ve `pending` cevap yazılır. `pending` cevap tahminden gelen seçimi taşır (`model_id`, `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`).
-  4. Transaction çakışırsa (aynı anahtar ya da sohbette akan başka cevap) kaybeden istek rezervini iptal eder ve `409` alır (`request_in_progress` ya da `answer_in_progress`). Aynı anahtarda kaybeden, kazananın anahtar satırını okur: `message_id` oradan gelir; isteğin hash'i farklıysa cevap `422 idempotency_key_reused` olur.
+  4. Transaction çakışırsa (aynı anahtar, sohbette akan başka cevap ya da geçmiş okunduktan sonra eklenen yeni bir cevap) kaybeden istek rezervini iptal eder ve `409` alır (`request_in_progress` ya da `answer_in_progress`). Aynı anahtarda kaybeden, kazananın anahtar satırını okur: `message_id` oradan gelir; isteğin hash'i farklıysa cevap `422 idempotency_key_reused` olur.
   5. Akış başlar. Model servisi cevap isteğine 200 dışında bir cevap verirse (ör. 409, 503) mesaj `failed` olur. Olayda `model_id` tahmindeki birinci tercih, `error_code` da `model_unavailable` olur; token ve fiyat alanları boş, maliyet 0 kalır ve kullanıcıdan ücret alınmaz.
+- Yeniden üretmede sıra aynıdır. Tek fark 3. adımdadır: kullanıcı mesajı yazılmaz, `pending` cevap aynı `seq`'e bir sonraki `variant` ile eklenir.
 - Misafirde (ücretsiz deneme) sıra aynıdır, şu farklarla: hakkı düşürmeyen kontroller (doğrulama, sohbetin sahipliği, akan cevap) hak düşmeden önce yapılır; 2. adımda `model`'den tahmin ve seçim yine hak düşmeden önce alınır, ama rezerv yerine `account`'un ücretsiz hak ucu (`consume`) kullanıcı mesajının kimliğiyle çağrılır ve `reservation_id` boş kalır. Kullanıcı mesajının kimliği `Idempotency-Key`'den belirlenimli üretilir (ör. UUIDv5(`trial_session_id`, anahtar)); böylece aynı anahtarla eşzamanlı gelen tekrar ikinci hak düşürmez, transaction'da anahtar çakışmasına düşer ve iptal edecek bir şey bırakmadan `409 request_in_progress` alır. Hak yoksa hiçbir satır yazılmaz ve istek `429 trial_exhausted` alır. Misafir yalnızca kendi oturumunun ve `workspace_id IS NULL` olan sohbetlerini görür.
 - Sahiplenme, misafirin cevabı hâlâ üretilirken olabilir. Cevap bitince yayınlanan olayın türü (üye ya da deneme dalı) isteğin başladığı andaki duruma göre seçilir. İstek misafir yolundan geldiyse (`selection_mode = trial`) olay deneme dalındadır: `trial_session_id` dolu, `workspace_id`, `user_id` ve `reservation_id` boş. Sonradan yapılan sahiplenme olayı değiştirmez.
 - Olaydaki `user_id`, sohbetin `created_by` alanından alınır. İlk sürümde her çalışma alanının tek üyesi olduğu için bu, mesajı gönderen kişidir. Kurumsal sürümde mesajı gönderen ayrıca tutulmalı.
@@ -333,7 +334,7 @@ Hesap silindikten sonra elde kalan token'la yeni bir sohbet açılabilir. Bu bo�
 - Boş sohbet açılmaz: sohbet ilk mesajla birlikte oluşur (karar 2026-12-09, #12).
 - Akış sırasında kullanıcının bağlantısı koparsa cevap arkada üretilmeye devam eder, bitince kaydedilir ve tam olarak ücretlendirilir. Arayüz mesajı kimliğiyle tekrar okur. Yalnızca kullanıcının "Durdur" demesi ya da sohbeti silmesi cevabı durdurur (karar 2026-12-09, #12).
 - Bir sohbette aynı anda tek cevap akar; akan cevap varken yeni mesaj `409 answer_in_progress` alır (öneri).
-- Yalnızca sohbetin son sırasındaki cevap yeniden üretilebilir (öneri).
+- Yalnızca sohbetin son sırasındaki cevap yeniden üretilebilir (karar 2026-12-13, #164).
 - Misafirin uçları ayrı bir yoldadır (`/v1/trial/...`); misafir yalnızca mesaj gönderebilir ve kendi sohbetini okuyabilir (karar 2026-12-09, #12).
 
 ## Açık sorular

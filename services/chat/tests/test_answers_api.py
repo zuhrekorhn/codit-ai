@@ -401,3 +401,54 @@ async def test_olmayan_mesaj_durdurulamaz(client: AsyncClient) -> None:
     for workspace, message in ((WORKSPACE, uuid.uuid4()), (uuid.uuid4(), message_id)):
         response = await client.post(f"/v1/workspaces/{workspace}/messages/{message}/cancel")
         assert (response.status_code, response.json()["code"]) == (404, "not_found")
+
+
+async def test_cevap_yeniden_uretilir(client: AsyncClient, upstream: Upstream) -> None:
+    first = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)[0][1]
+    key = _key()
+
+    response = await client.post(_regenerate(first["message_id"]), headers=key)
+
+    assert response.headers["content-type"].startswith("text/event-stream")
+    events = _events(response.text)
+    assert [name for name, _ in events] == ["meta", "delta", "delta", "done"]
+    meta = events[0][1]
+    _assert_matches("StreamMeta", meta)
+    assert (meta["user_message_id"], meta["seq"], meta["variant"]) == (None, 1, 2)
+    path = f"{CONVERSATIONS}/{first['conversation_id']}/messages"
+    answer = (await client.get(path)).json()["items"][0]
+    assert (answer["id"], answer["variant_count"]) == (meta["message_id"], 2)
+
+    again = await client.post(_regenerate(first["message_id"]), headers=key)
+    assert (again.status_code, again.json()["id"]) == (200, meta["message_id"])
+    assert upstream.completions == 2
+
+
+async def test_yeniden_uretme_anahtari_baska_mesajla_kullanilamaz(client: AsyncClient) -> None:
+    first = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)[0][1]
+    second = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)[0][1]
+    key = _key()
+    await client.post(_regenerate(first["message_id"]), headers=key)
+
+    response = await client.post(_regenerate(second["message_id"]), headers=key)
+
+    assert (response.status_code, response.json()["code"]) == (422, "idempotency_key_reused")
+
+
+async def test_eski_siranin_cevabi_ve_olmayan_mesaj_yeniden_uretilemez(
+    client: AsyncClient,
+) -> None:
+    first = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)[0][1]
+    path = f"{CONVERSATIONS}/{first['conversation_id']}/messages"
+    await client.post(path, json=HELLO, headers=_key())
+
+    old = await client.post(_regenerate(first["message_id"]), headers=_key())
+    missing = await client.post(_regenerate(str(uuid.uuid4())), headers=_key())
+
+    assert (old.status_code, old.json()["code"]) == (409, "cannot_regenerate")
+    assert old.json()["message_id"] == first["message_id"]
+    assert (missing.status_code, missing.json()["code"]) == (404, "not_found")
+
+
+def _regenerate(message_id: str) -> str:
+    return f"/v1/workspaces/{WORKSPACE}/messages/{message_id}/regenerate"

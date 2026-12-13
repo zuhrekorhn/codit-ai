@@ -3,14 +3,14 @@
 import uuid
 
 import pytest
-from sqlalchemy import func, insert, update
+from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.adapters.answers import SqlAnswerRepository
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.messages import SqlMessageReader
-from chat_service.adapters.tables import conversations, messages
+from chat_service.adapters.tables import conversations
 from chat_service.application.read_messages import MessageNotFoundError, MessagePage, ReadMessages
 from chat_service.domain.completion import AnswerDone, AnswerFailed
 from chat_service.domain.content import TextPart
@@ -19,6 +19,7 @@ from chat_service.domain.conversation import (
     ModelPreference,
     NewConversation,
     NewTurn,
+    NewVersion,
     RequestKey,
     Selection,
 )
@@ -49,30 +50,26 @@ class Chat:
             new = NewConversation(CONVERSATION, WORKSPACE, uuid.uuid4(), "Başlık", preference)
             await self._conversations.start(new, turn, key)
         else:
-            await self._conversations.add_turn(WORKSPACE, CONVERSATION, turn, key)
+            await self._conversations.add_turn(
+                WORKSPACE, CONVERSATION, turn, key, after=await self._latest()
+            )
         await self._finish(turn.answer_id, result, f"Cevap {seq}")
         return turn.answer_id
 
     async def regenerate(
         self, seq: int, variant: int, result: AnswerDone | AnswerFailed | None
     ) -> None:
-        """Yeniden üretme ucu dilim B'de. O zamana kadar sürümü test doğrudan yazar."""
-        answer_id = uuid.uuid4()
-        async with self._engine.begin() as connection:
-            await connection.execute(
-                insert(messages).values(
-                    id=answer_id,
-                    conversation_id=CONVERSATION,
-                    seq=seq,
-                    variant=variant,
-                    role="assistant",
-                    status="pending",
-                    model_id=MODEL,
-                    selection_mode="auto",
-                    classifier_version="none",
-                )
-            )
-        await self._finish(answer_id, result, f"Cevap {seq}, sürüm {variant}")
+        """Son sıraya yeni bir sürüm ekler ve verilen sonuçla kapatır."""
+        selection = Selection("auto", None, MODEL, None, None, "none")
+        version = NewVersion(seq, variant, uuid.uuid4(), selection)
+        key = RequestKey(uuid.uuid4(), "hash")
+        await self._conversations.add_version(
+            WORKSPACE, CONVERSATION, version, key, after=await self._latest()
+        )
+        await self._finish(version.answer_id, result, f"Cevap {seq}, sürüm {variant}")
+
+    async def _latest(self) -> uuid.UUID:
+        return (await self._conversations.load(WORKSPACE, CONVERSATION)).latest_answer_id
 
     async def _finish(
         self, answer_id: uuid.UUID, result: AnswerDone | AnswerFailed | None, text: str

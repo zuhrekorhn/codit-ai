@@ -67,13 +67,26 @@ class NewTurn:
 
 
 @dataclass(frozen=True)
+class NewVersion:
+    """Var olan bir sıranın yeniden üretilecek cevabı."""
+
+    seq: int
+    variant: int
+    answer_id: uuid.UUID
+    selection: Selection
+    reservation_id: uuid.UUID | None = None
+
+
+@dataclass(frozen=True)
 class ConversationState:
-    """Yeni mesaj yazılmadan önce sohbetin o anki hali. Sıralar eskiden yeniyedir."""
+    """Yeni cevap yazılmadan önce sohbetin o anki hali. Sıralar eskiden yeniyedir."""
 
     created_by: uuid.UUID
     preference: ModelPreference
     turns: tuple[Turn, ...]
     next_seq: int
+    # Son sıranın en yeni sürümü. Geçmişin hâlâ güncel olduğu bununla anlaşılır.
+    latest_answer_id: uuid.UUID
     # Hâlâ üretilen cevap varsa kimliği.
     open_answer_id: uuid.UUID | None
 
@@ -91,8 +104,16 @@ class RequestAlreadyRecordedError(Exception):
 
 
 class AnswerInProgressError(Exception):
-    """Sohbette başka bir cevap üretiliyor ya da geçmiş okunduktan sonra yeni bir sıra eklendi."""
+    """Sohbette başka bir cevap üretiliyor ya da geçmiş okunduktan sonra yeni bir cevap eklendi."""
 
     def __init__(self, answer_id: uuid.UUID) -> None:
         super().__init__()
         self.answer_id = answer_id
+
+
+class CannotRegenerateError(Exception):
+    """İstenen mesaj son sıranın cevabı değil."""
+
+    def __init__(self, message_id: uuid.UUID) -> None:
+        super().__init__()
+        self.message_id = message_id

@@ -67,7 +67,11 @@ async def answers(engine: AsyncEngine, cipher: DataKeyCipher) -> list[uuid.UUID]
     await conversations.start(new, turns[0], RequestKey(uuid.uuid4(), "hash"))
     await SqlAnswerRepository(engine, cipher).complete(turns[0].answer_id, DONE, "Cevap 1")
     await conversations.add_turn(
-        WORKSPACE, CONVERSATION, turns[1], RequestKey(uuid.uuid4(), "hash")
+        WORKSPACE,
+        CONVERSATION,
+        turns[1],
+        RequestKey(uuid.uuid4(), "hash"),
+        after=turns[0].answer_id,
     )
     return [turn.answer_id for turn in turns]
 

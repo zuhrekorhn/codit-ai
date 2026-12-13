@@ -7,6 +7,7 @@ from chat_service.domain.conversation import (
     ConversationState,
     NewConversation,
     NewTurn,
+    NewVersion,
     RecordedRequest,
     RequestKey,
 )
@@ -29,11 +30,30 @@ class ConversationRepository(Protocol):
         ...
 
     async def add_turn(
-        self, workspace_id: uuid.UUID, conversation_id: uuid.UUID, turn: NewTurn, key: RequestKey
+        self,
+        workspace_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+        turn: NewTurn,
+        key: RequestKey,
+        *,
+        after: uuid.UUID,
     ) -> None:
         """Var olan sohbete yeni sırayı ekler.
 
-        Sohbet yoksa ConversationNotFoundError, anahtar kullanıldıysa RequestAlreadyRecordedError,
-        sohbet bu arada ilerlediyse AnswerInProgressError verir. Hatada hiçbir şey yazılmaz.
+        after, geçmiş okunduğunda sohbetin son cevabıdır. Son cevap artık o değilse
+        AnswerInProgressError verir. Sohbet yoksa ConversationNotFoundError, anahtar kullanıldıysa
+        RequestAlreadyRecordedError verir. Hatada hiçbir şey yazılmaz.
         """
+        ...
+
+    async def add_version(
+        self,
+        workspace_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+        version: NewVersion,
+        key: RequestKey,
+        *,
+        after: uuid.UUID,
+    ) -> None:
+        """Son sıraya cevabın yeni sürümünü ekler. after ve hatalar add_turn'dekiyle aynıdır."""
         ...
