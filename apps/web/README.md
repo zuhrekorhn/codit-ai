@@ -36,7 +36,8 @@ Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa i
 2. Cevap parça parça gelir, sunucu parçaları biriktirmez.
 3. Bağlantı koparsa cevap `chat`'te hazırlanmaya devam eder. Tarayıcı iki saniyede bir mesajı sorar, bitince tamamını alır.
 4. Sunucu 45 saniye boyunca hiçbir şey göndermezse bağlantıyı kopmuş sayarım. Wi-Fi değişince tarayıcı kopmayı kendisi fark etmeyebiliyor.
-5. Soru sunucuya hiç ulaşmazsa en fazla iki kez daha gönderilir. Her denemede aynı `Idempotency-Key` gittiği için ikinci bir cevap üretilmez.
+5. İlk parçayla birlikte adres `/sohbet/<kimlik>` olur. Sayfa yenilenirse eski mesajlar okunur ve hazırlanan cevap aynı şekilde beklenir.
+6. Soru sunucuya hiç ulaşmazsa en fazla iki kez daha gönderilir. Her denemede aynı `Idempotency-Key` gittiği için ikinci bir cevap üretilmez.
 
 ## Ekranın tasarımı
 
@@ -64,29 +65,33 @@ npm run build         # canlıya çıkacak hali derler
 
 ## Dosyalar
 
-| Dosya | Görevi |
-|---|---|
-| `app/layout.tsx` | Bütün sayfaların dış çerçevesi |
-| `app/page.tsx` | Ana sayfa. Giriş yapan kullanıcıya sohbeti, diğerlerine `app/home.tsx`'i gösterir |
-| `components/chat.tsx` | Sohbet ekranı. Aşağıdaki parçaları bir araya getirir |
-| `components/composer.tsx` | Yazı kutusu |
-| `components/turn.tsx` | Bir soru ve cevabı |
-| `components/rail.tsx` | Kenar çubuğu. Telefonda üstte bir satır olur |
-| `lib/use-chat.ts` | Ekrandaki sohbetin durumu |
-| `lib/use-follow-bottom.ts` | Cevap akarken kaydırma |
-| `app/auth/login`, `callback`, `logout` | Giriş, Keycloak'tan dönüş ve çıkış adresleri |
-| `app/auth/auth.test.ts` | Giriş ve çıkış kurallarının testleri |
-| `app/api/v1/[...path]` | Tarayıcının servislere ulaştığı kapı. İsteğe token'ı ekleyip iletir |
-| `proxy.ts` | Her sayfadan önce çalışır, süresi bitmek üzere olan token'ı yeniler |
-| `lib/profile.ts` | Profili açar ve okur |
-| `lib/answer.ts` | Tarayıcıda çalışır. Soruyu gönderir, akan cevabı okur, bağlantı koparsa cevabı bekler |
-| `lib/problem-text.ts` | Hata kodlarının Türkçe karşılığı |
-| `lib/gateway.ts` | Servislere giden istekler: zaman aşımı ve tekrar deneme |
-| `lib/keycloak.ts` | Keycloak ile konuşan tek dosya |
-| `lib/session.ts` | Şifreli oturum çerezi |
-| `lib/config.ts` | Ortam değişkenleri |
-| `lib/log.ts` | Hata kaydı. Yalnızca hatanın adını yazar |
-| `test/fake-servers.ts` | Testlerin sahte Keycloak'ı ve gateway'i |
-| `next.config.ts` | Next.js ayarları |
+| Dosya                                  | Görevi                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------- |
+| `app/layout.tsx`                       | Bütün sayfaların dış çerçevesi                                                        |
+| `app/page.tsx`                         | Ana sayfa. Giriş yapan kullanıcıya sohbeti, diğerlerine `app/home.tsx`'i gösterir     |
+| `app/sohbet/[id]/page.tsx` | Kayıtlı bir sohbet. Sayfa yenilenince konuşma buradan devam eder |
+| `app/not-found.tsx` | Olmayan adreslerde çıkan sayfa |
+| `components/chat.tsx`                  | Sohbet ekranı. Aşağıdaki parçaları bir araya getirir                                  |
+| `components/composer.tsx`              | Yazı kutusu                                                                           |
+| `components/turn.tsx`                  | Bir soru ve cevabı                                                                    |
+| `components/rail.tsx`                  | Kenar çubuğu. Telefonda üstte bir satır olur                                          |
+| `lib/use-chat.ts`                      | Ekrandaki sohbetin durumu                                                             |
+| `lib/turns.ts` | Kayıtlı mesajları soru-cevap çiftlerine çevirir |
+| `lib/conversation.ts` | Kayıtlı sohbetin mesajlarını sunucuda okur |
+| `lib/use-follow-bottom.ts`             | Cevap akarken kaydırma                                                                |
+| `app/auth/login`, `callback`, `logout` | Giriş, Keycloak'tan dönüş ve çıkış adresleri                                          |
+| `app/auth/auth.test.ts`                | Giriş ve çıkış kurallarının testleri                                                  |
+| `app/api/v1/[...path]`                 | Tarayıcının servislere ulaştığı kapı. İsteğe token'ı ekleyip iletir                   |
+| `proxy.ts`                             | Her sayfadan önce çalışır, süresi bitmek üzere olan token'ı yeniler                   |
+| `lib/profile.ts`                       | Profili açar ve okur                                                                  |
+| `lib/answer.ts`                        | Tarayıcıda çalışır. Soruyu gönderir, akan cevabı okur, bağlantı koparsa cevabı bekler |
+| `lib/problem-text.ts`                  | Hata kodlarının Türkçe karşılığı                                                      |
+| `lib/gateway.ts`                       | Servislere giden istekler: zaman aşımı ve tekrar deneme                               |
+| `lib/keycloak.ts`                      | Keycloak ile konuşan tek dosya                                                        |
+| `lib/session.ts`                       | Şifreli oturum çerezi                                                                 |
+| `lib/config.ts`                        | Ortam değişkenleri                                                                    |
+| `lib/log.ts`                           | Hata kaydı. Yalnızca hatanın adını yazar                                              |
+| `test/fake-servers.ts`                 | Testlerin sahte Keycloak'ı ve gateway'i                                               |
+| `next.config.ts`                       | Next.js ayarları                                                                      |
 
-`app/` altındaki her klasör bir adrestir. Örneğin `app/sohbet/page.tsx` dosyası `/sohbet` adresinde açılır. `route.ts` ise sayfa göstermez, isteğe cevap döner.
+`app/` altındaki her klasör bir adrestir. Örneğin `app/sohbet/[id]/page.tsx` dosyası `/sohbet/...` adreslerinde açılır, köşeli parantez değişen kısmı gösterir. `route.ts` ise sayfa göstermez, isteğe cevap döner.

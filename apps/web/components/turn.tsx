@@ -2,7 +2,7 @@
 import { memo, type ReactNode } from "react";
 
 import { failedText } from "@/lib/problem-text";
-import type { Answer, Turn } from "@/lib/use-chat";
+import type { Answer, Turn } from "@/lib/turns";
 
 // memo: cevap akarken yalnızca o cevap yeniden çizilir, önceki mesajlar değil.
 export const TurnView = memo(function TurnView({ turn }: { turn: Turn }) {

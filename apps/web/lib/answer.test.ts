@@ -1,3 +1,4 @@
+// Akan cevabı okuyan kodun testleri: normal akış, kopma, tekrar deneme ve hatalar.
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { META, sse } from "@/test/sse";

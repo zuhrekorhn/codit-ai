@@ -1,20 +1,11 @@
 // Ekrandaki sohbetin durumu: sorular, akan cevap ve hatalar. Ağ işleri lib/answer.ts'tedir.
-import { useReducer, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 
-import type { FinishReason } from "@codit/api-client";
+import { type AnswerEvent, ask, follow } from "./answer";
+import type { Answer, OpenAnswer, Turn } from "./turns";
 
-import { type AnswerEvent, ask } from "./answer";
-
-export type Answer = {
-  // thinking: ilk parça bekleniyor. waiting: bağlantı koptu, cevap arkada hazırlanıyor.
-  status: "thinking" | "streaming" | "waiting" | "finished" | "failed";
-  text: string;
-  finishReason?: FinishReason;
-  errorCode?: string;
-};
-
-// Bir soru ve cevabı.
-export type Turn = { key: string; question: string; answer: Answer };
+// Daha önce kaydedilmiş sohbet.
+export type SavedChat = { id: string; turns: Turn[]; open: OpenAnswer | null };
 
 type State = {
   conversationId: string | null;
@@ -27,10 +18,28 @@ type Action =
   | { type: "asked"; key: string; text: string }
   | { type: "answer"; key: string; event: AnswerEvent };
 
-export function useChat(workspaceId: string) {
-  const [state, dispatch] = useReducer(reduce, { conversationId: null, turns: [], rejected: null });
+export function useChat(workspaceId: string, saved?: SavedChat) {
+  const [state, dispatch] = useReducer(reduce, {
+    conversationId: saved?.id ?? null,
+    turns: saved?.turns ?? [],
+    rejected: null,
+  });
   const [draft, setDraft] = useState("");
   const isBusy = state.turns.some(({ answer }) => !["finished", "failed"].includes(answer.status));
+
+  // Sayfa cevap hazırlanırken yenilendiyse o cevap beklenir.
+  const { key: openKey, messageId: openId } = saved?.open ?? {};
+  useEffect(() => {
+    if (!openKey || !openId) return;
+    let isLeft = false;
+    void (async () => {
+      for await (const event of follow(workspaceId, openId)) {
+        if (isLeft) return;
+        dispatch({ type: "answer", key: openKey, event });
+      }
+    })();
+    return () => void (isLeft = true);
+  }, [workspaceId, openKey, openId]);
 
   async function send() {
     const text = draft.trim();
@@ -47,6 +56,10 @@ export function useChat(workspaceId: string) {
       key,
     })) {
       dispatch({ type: "answer", key, event });
+      // Sohbet artık kayıtlı. Adresi değişir ki sayfa yenilenince kaybolmasın.
+      if (event.type === "started" && !state.conversationId) {
+        window.history.replaceState(null, "", `/sohbet/${event.conversationId}`);
+      }
       // Kullanıcı bu arada yeni bir şey yazdıysa o da kaybolmaz.
       if (event.type === "rejected") setDraft((later) => (later ? `${text}\n\n${later}` : text));
     }

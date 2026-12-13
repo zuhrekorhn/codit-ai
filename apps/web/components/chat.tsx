@@ -1,13 +1,13 @@
-"use client";
-
 // Sohbet ekranı. Parçaları bir araya getirir, durum lib/use-chat.ts'tedir.
+"use client";
 import { ArrowDown } from "lucide-react";
 import { useRef } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
 import { rejectedText } from "@/lib/problem-text";
-import { type Turn, useChat } from "@/lib/use-chat";
+import type { Turn } from "@/lib/turns";
+import { type SavedChat, useChat } from "@/lib/use-chat";
 import { useFollowBottom } from "@/lib/use-follow-bottom";
 
 import { Composer } from "./composer";
@@ -20,8 +20,15 @@ const STARTERS = [
   "Şu e-postaya kibar bir cevap hazırla: ",
 ];
 
-export function Chat({ name, workspaceId }: { name: string; workspaceId: string }) {
-  const { turns, rejected, draft, setDraft, isBusy, send } = useChat(workspaceId);
+type Props = {
+  name: string;
+  workspaceId: string;
+  // Boşsa yeni bir sohbet açılır.
+  saved?: SavedChat & { hasOlder: boolean };
+};
+
+export function Chat({ name, workspaceId, saved }: Props) {
+  const { turns, rejected, draft, setDraft, isBusy, send } = useChat(workspaceId, saved);
   const { boxRef, contentRef, isFollowing, toBottom } = useFollowBottom();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const isEmpty = turns.length === 0;
@@ -36,6 +43,11 @@ export function Chat({ name, workspaceId }: { name: string; workspaceId: string 
           className={isEmpty ? "flex-1" : "min-h-0 flex-1 overflow-y-auto overscroll-contain"}
         >
           <div ref={contentRef} className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-8">
+            {saved?.hasOlder && (
+              <p className="text-center text-sm text-muted-foreground">
+                Bu sohbet çok uzun, burada yalnızca son mesajlar görünüyor.
+              </p>
+            )}
             {turns.map((turn) => (
               <TurnView key={turn.key} turn={turn} />
             ))}
