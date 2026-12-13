@@ -1,12 +1,16 @@
 """Cevap üretirken modele giden ve modelden gelen parçalar."""
 
+import uuid
 from dataclasses import dataclass
 from typing import Literal
 
+from model_service.domain.pricing import TokenPrice
 from model_service.domain.usage import TokenUsage
 
 Role = Literal["user", "assistant"]
 FinishReason = Literal["stop", "length", "content_filter"]
+# contracts/events/README.md, Hata kodları tablosu.
+FailureCode = Literal["provider_error", "timeout"]
 
 
 @dataclass(frozen=True)
@@ -28,6 +32,34 @@ class Finished:
 
     reason: FinishReason
     usage: TokenUsage | None
+
+
+@dataclass(frozen=True)
+class CompletionDone:
+    """Cevap tamamlandı. price, isteğin geldiği andaki fiyattır."""
+
+    model_id: uuid.UUID
+    fallback_from_model_id: uuid.UUID | None
+    finish_reason: FinishReason
+    usage: TokenUsage
+    price: TokenPrice
+    cost: int
+    usage_estimated: bool
+    latency_ms: int
+
+
+@dataclass(frozen=True)
+class CompletionFailed:
+    """Cevap hatayla bitti. Hiç metin gelmediyse usage ve price None, maliyet 0 olur."""
+
+    model_id: uuid.UUID
+    fallback_from_model_id: uuid.UUID | None
+    code: FailureCode
+    usage: TokenUsage | None
+    price: TokenPrice | None
+    cost: int
+    usage_estimated: bool
+    latency_ms: int
 
 
 class ProviderError(Exception):

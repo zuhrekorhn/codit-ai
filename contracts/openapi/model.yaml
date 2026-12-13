@@ -549,7 +549,7 @@ paths:
                 messages: { $ref: "#/components/schemas/History" }
                 selection: { $ref: "#/components/schemas/Selection" }
                 max_output_tokens: { type: integer, minimum: 1, description: Tahmindeki değer. }
-                deadline_at: { type: string, format: date-time, description: Cevabın en geç bitmesi gereken an (bugün istekten 5 dakika sonra). }
+                deadline_at: { type: string, format: date-time, description: "Cevabın en geç bitmesi gereken an (bugün istekten 5 dakika sonra). Daha ileri bir an gelse de cevap 5 dakikada kesilir." }
       responses:
         "200":
           description: >

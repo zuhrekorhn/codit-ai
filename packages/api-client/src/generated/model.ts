@@ -1179,7 +1179,7 @@ export interface operations {
                     max_output_tokens: number;
                     /**
                      * Format: date-time
-                     * @description Cevabın en geç bitmesi gereken an (bugün istekten 5 dakika sonra).
+                     * @description Cevabın en geç bitmesi gereken an (bugün istekten 5 dakika sonra). Daha ileri bir an gelse de cevap 5 dakikada kesilir.
                      */
                     deadline_at: string;
                 };
