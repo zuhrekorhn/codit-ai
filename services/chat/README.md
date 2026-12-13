@@ -68,6 +68,32 @@ Her şifreli değer kendi satırına bağlıdır. Bir mesajın içeriği başka 
 
 `CHAT_MASTER_KEYS` ayarının biçimi `.env.example` dosyasında. Ana anahtar kaybolursa hiçbir mesaj okunamaz. Canlıdaki anahtarın yedeği parola yöneticisinde durmalı, veritabanı yedeklerinin yanında durmamalı.
 
+### Anahtar değiştirme
+
+Anahtarları `chat_service/rotate_keys.py` komutu değiştirir. Komut repo kökünden çalışır, `CHAT_DATABASE_URL` ve `CHAT_MASTER_KEYS` ayarlarını okur. Bir anahtar açılmazsa hata verir ve hiçbir şeyi değiştirmez.
+
+Veri anahtarını yılda bir kez ve sızıntı şüphesinde değiştiriyorum:
+
+1. Komutu çalıştırırım:
+   ```
+   uv run python -m chat_service.rotate_keys data-key
+   ```
+2. `chat`'in bütün kopyalarını yeniden başlatırım. Yeniden başlamayan kopya eski anahtarla şifrelemeye devam eder.
+
+Eski mesajlar eski anahtarla açılmaya devam eder. Onları yeni anahtarla yeniden şifreleyen bir görev henüz yok. Bu yüzden bir veri anahtarı sızarsa bu komut yalnızca yeni mesajları korur. O görevi yazarken, şifrelenirken değişen bir başlığın üzerine yazmamaya dikkat edeceğim.
+
+Ana anahtarı sızıntı şüphesinde ve KMS'e geçerken değiştiriyorum:
+
+1. Yeni bir ana anahtar üretirim ve parola yöneticisine kaydederim. Kimliği eskisinden farklı olur, örneğin `mk2`.
+2. `CHAT_MASTER_KEYS`'e yeni anahtarı başa, eskisini sona yazarım (`mk2=...,mk1=...`). `chat`'in bütün kopyalarını yeniden başlatırım.
+3. Komutu çalıştırırım. Yalnızca veri anahtarları yeniden kilitlenir, mesajlara dokunulmaz:
+   ```
+   uv run python -m chat_service.rotate_keys master-key
+   ```
+4. Eski anahtarı `CHAT_MASTER_KEYS`'ten silerim ve `chat`'i yeniden başlatırım.
+
+Eski ana anahtarı parola yöneticisinden hemen silmem. Eski veritabanı yedekleri yalnızca onunla açılır, bu yüzden o yedeklerin saklama süresi dolana kadar durur.
+
 ## Docker
 
 İmaj repo kökünden derlenir, çünkü `uv.lock` ve `libs/platform` kökte duruyor:
