@@ -2,19 +2,20 @@ import { Button } from "@codit/ui/components/button";
 
 import type { Visitor } from "@/lib/profile";
 
-export function Home({ visitor, loginFailed }: { visitor: Visitor; loginFailed: boolean }) {
+// Sohbete geçemeyen ziyaretçi: giriş yapmamış ya da bilgileri henüz alınamamış.
+type Outsider = Exclude<Visitor, { status: "ready" }>;
+
+export function Home({ visitor, loginFailed }: { visitor: Outsider; loginFailed: boolean }) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6 text-center">
-      <h1 className="text-4xl font-semibold tracking-tight">
-        {visitor.status === "ready" ? `Merhaba ${visitor.name}` : "Codit AI"}
-      </h1>
+      <h1 className="text-4xl font-semibold tracking-tight">Codit AI</h1>
       <p className="text-muted-foreground">Bütün yapay zekâ modelleri tek bir yerde.</p>
       <Actions visitor={visitor} loginFailed={loginFailed} />
     </main>
   );
 }
 
-function Actions({ visitor, loginFailed }: { visitor: Visitor; loginFailed: boolean }) {
+function Actions({ visitor, loginFailed }: { visitor: Outsider; loginFailed: boolean }) {
   switch (visitor.status) {
     case "anonymous":
       return (
@@ -23,8 +24,6 @@ function Actions({ visitor, loginFailed }: { visitor: Visitor; loginFailed: bool
           <LinkButton href="/auth/login">Giriş yap</LinkButton>
         </>
       );
-    case "ready":
-      return <LogoutButton />;
     case "preparing":
       // Keycloak oturumu açık olduğu için parola sormadan geri döner ve profil yeniden denenir.
       return (

@@ -1,0 +1,50 @@
+// Cevap uzadıkça sayfayı en altta tutar. Kullanıcı yukarı kaydırırsa onu geri çekmez,
+// yeniden en alta inince takip kendiliğinden başlar.
+import { useCallback, useEffect, useRef, useState } from "react";
+
+// Kullanıcı en alta bu kadar yaklaşınca takip başlar.
+const NEAR_PX = 60;
+
+export function useFollowBottom() {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const followingRef = useRef(true);
+  const [isFollowing, setIsFollowing] = useState(true);
+
+  const follow = useCallback((value: boolean) => {
+    followingRef.current = value;
+    setIsFollowing(value);
+  }, []);
+
+  const toBottom = useCallback(() => {
+    follow(true);
+    boxRef.current?.scrollTo({ top: boxRef.current.scrollHeight });
+  }, [follow]);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    const content = contentRef.current;
+    if (!box || !content) return;
+
+    let lastTop = box.scrollTop;
+    const onScroll = () => {
+      const gap = box.scrollHeight - box.scrollTop - box.clientHeight;
+      const isGoingUp = box.scrollTop < lastTop;
+      lastTop = box.scrollTop;
+      follow(gap < 1 || (gap < NEAR_PX && !isGoingUp));
+    };
+    // Cevap uzayınca ve yazı kutusu büyüyüp mesajlara kalan yeri daraltınca çalışır.
+    const observer = new ResizeObserver(() => {
+      if (followingRef.current) box.scrollTop = box.scrollHeight;
+    });
+    box.addEventListener("scroll", onScroll, { passive: true });
+    observer.observe(box);
+    observer.observe(content);
+    return () => {
+      box.removeEventListener("scroll", onScroll);
+      observer.disconnect();
+    };
+  }, [follow]);
+
+  return { boxRef, contentRef, isFollowing, toBottom };
+}

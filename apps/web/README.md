@@ -2,7 +2,7 @@
 
 Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden geliyor.
 
-Şu an kullanıcı giriş yapıyor ve ekranda adıyla karşılanıyor. Sohbet ekranı #108'de gelecek.
+Şu an kullanıcı giriş yapıyor, mesaj yazıyor ve cevabı akarken görüyor. Sohbet listesi, markdown ve durdurma düğmesi dilim B'de gelecek.
 
 ## Çalıştırmak
 
@@ -38,6 +38,18 @@ Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa i
 4. Sunucu 45 saniye boyunca hiçbir şey göndermezse bağlantıyı kopmuş sayarım. Wi-Fi değişince tarayıcı kopmayı kendisi fark etmeyebiliyor.
 5. Soru sunucuya hiç ulaşmazsa en fazla iki kez daha gönderilir. Her denemede aynı `Idempotency-Key` gittiği için ikinci bir cevap üretilmez.
 
+## Ekranın tasarımı
+
+Tasarıma başlamadan önce ChatGPT, Claude, Gemini ve Abacus ChatLLM'in arayüzlerini, kullanıcı yorumlarıyla birlikte karşılaştırdım. Aldığım kararlar şunlar:
+
+- **Sakin bir başlangıç.** Boş ekranda yalnızca yazı kutusu ve üç örnek soru var. ChatGPT ve Claude da böyle açılıyor. Abacus'un çok özellikli ekranı için yorumlarda "öğrenmesi zor" deniyor.
+- **Tek sütun.** Soru sağda bir balonda, cevap çerçevesiz düz metin olarak duruyor. Uzun cevap böyle daha rahat okunuyor.
+- **Sayfa kullanıcıyı çekmiyor.** Cevap akarken sayfanın kendi kendine aşağı kayması ChatGPT kullanıcılarının sık yazdığı bir şikâyet. Burada kullanıcı yukarı kaydırınca takip duruyor, en alta inince yeniden başlıyor.
+- **Yazılan metin kaybolmuyor.** Soru gönderilemezse kutuya geri dönüyor.
+- **Ekran okuyucu cevabı bitince okuyor.** Her parçayı okusaydı cevap anlaşılmazdı.
+
+Renkler, yazı tipi ve köşe yuvarlaklığı `packages/ui/src/styles/globals.css` dosyasında. Tema değişince yalnızca o dosya değişir. Bir bileşene elle renk yazarsam ESLint hata verir.
+
 ## Kontroller
 
 CI'da çalışanların aynısı, repo kökünden:
@@ -55,7 +67,13 @@ npm run build         # canlıya çıkacak hali derler
 | Dosya | Görevi |
 |---|---|
 | `app/layout.tsx` | Bütün sayfaların dış çerçevesi |
-| `app/page.tsx` | Ana sayfa. Oturuma bakar, görünümü `app/home.tsx`'e bırakır |
+| `app/page.tsx` | Ana sayfa. Giriş yapan kullanıcıya sohbeti, diğerlerine `app/home.tsx`'i gösterir |
+| `components/chat.tsx` | Sohbet ekranı. Aşağıdaki parçaları bir araya getirir |
+| `components/composer.tsx` | Yazı kutusu |
+| `components/turn.tsx` | Bir soru ve cevabı |
+| `components/rail.tsx` | Kenar çubuğu. Telefonda üstte bir satır olur |
+| `lib/use-chat.ts` | Ekrandaki sohbetin durumu |
+| `lib/use-follow-bottom.ts` | Cevap akarken kaydırma |
 | `app/auth/login`, `callback`, `logout` | Giriş, Keycloak'tan dönüş ve çıkış adresleri |
 | `app/auth/auth.test.ts` | Giriş ve çıkış kurallarının testleri |
 | `app/api/v1/[...path]` | Tarayıcının servislere ulaştığı kapı. İsteğe token'ı ekleyip iletir |
