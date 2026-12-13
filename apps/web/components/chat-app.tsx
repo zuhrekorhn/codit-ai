@@ -56,6 +56,15 @@ export function ChatApp({ name, workspaceId, conversations, saved }: Props) {
     else if (next === null && view.isAsked) setView(freshView(view, null));
   }
 
+  async function remove(deleted: string) {
+    const code = await list.remove(deleted);
+    // Açık olan sohbet silindiyse adresi geçmişte de kalmaz.
+    if (!code && location.pathname === pathOf(deleted)) {
+      window.history.replaceState(null, "", pathOf(null));
+    }
+    return code;
+  }
+
   const chat = {
     name,
     workspaceId,
@@ -69,7 +78,7 @@ export function ChatApp({ name, workspaceId, conversations, saved }: Props) {
 
   return (
     <div className="flex h-dvh flex-col md:flex-row">
-      <Sidebar name={name} list={list} activeId={id} onOpen={open} />
+      <Sidebar name={name} list={list} activeId={id} onOpen={open} onDelete={remove} />
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {view.id === null || view.startedId || isFromServer ? (
           <Chat key={view.key} saved={isFromServer || undefined} {...chat} />

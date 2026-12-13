@@ -14,12 +14,16 @@ import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@codit/ui/compone
 
 import type { ConversationList } from "@/lib/use-conversations";
 
+import { type Action, ConversationDialog, ConversationMenu } from "./conversation-actions";
+
 type Props = {
   name: string;
   list: ConversationList;
   // Açık olan sohbet. null: yeni sohbet.
   activeId: string | null;
   onOpen: (id: string | null) => void;
+  // Başarılıysa null, değilse hata kodu döner.
+  onDelete: (id: string) => Promise<string | null>;
 };
 
 export function pathOf(id: string | null) {
@@ -71,7 +75,10 @@ export function Sidebar(props: Props) {
   );
 }
 
-function Panel({ name, list, activeId, onOpen }: Props) {
+function Panel({ name, list, activeId, onOpen, onDelete }: Props) {
+  const [action, setAction] = useState<Action | null>(null);
+  const listRef = useRef<HTMLElement>(null);
+
   return (
     <div className="flex h-full flex-col gap-3 py-4">
       <div className="flex items-center gap-2 px-4">
@@ -92,26 +99,39 @@ function Panel({ name, list, activeId, onOpen }: Props) {
         </Button>
       </div>
       <nav
+        ref={listRef}
+        tabIndex={-1}
         aria-label="Sohbetler"
-        className="min-h-0 flex-1 [scrollbar-width:thin] overflow-y-auto px-2"
+        className="min-h-0 flex-1 [scrollbar-width:thin] overflow-y-auto px-2 outline-none"
       >
         <ul className="flex flex-col gap-0.5">
-          {list.items.map(({ id, title }) => (
-            <li key={id}>
+          {list.items.map((conversation) => (
+            <li key={conversation.id} className="group relative">
               <ChatLink
-                id={id}
+                id={conversation.id}
                 onOpen={onOpen}
-                title={title}
-                aria-current={id === activeId ? "page" : undefined}
-                className="block truncate rounded-md px-2 py-2 text-sm outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:bg-accent aria-[current]:text-accent-foreground"
+                title={conversation.title}
+                aria-current={conversation.id === activeId ? "page" : undefined}
+                className="block truncate rounded-md py-2 pr-10 pl-2 text-sm outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:bg-accent aria-[current]:text-accent-foreground"
               >
-                {title}
+                {conversation.title}
               </ChatLink>
+              <ConversationMenu conversation={conversation} onPick={setAction} />
             </li>
           ))}
         </ul>
         <ListEnd list={list} />
       </nav>
+      {action && (
+        <ConversationDialog
+          action={action}
+          onRename={list.rename}
+          onDelete={onDelete}
+          listRef={listRef}
+          // Kayıt sürerken başka bir pencere açıldıysa o kapanmaz.
+          onClose={() => setAction((now) => (now === action ? null : now))}
+        />
+      )}
       <div className="flex items-center gap-2 px-4">
         <span
           aria-hidden

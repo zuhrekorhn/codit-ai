@@ -6,10 +6,10 @@ import { relay } from "@/lib/gateway";
 import { logError } from "@/lib/log";
 import { getSession } from "@/lib/session";
 
-export { handle as GET, handle as POST };
+export { handle as DELETE, handle as GET, handle as PATCH, handle as POST };
 
 async function handle(request: Request) {
-  // Başka bir site kullanıcının çereziyle onun adına mesaj gönderemesin.
+  // Başka bir site kullanıcının çereziyle onun adına mesaj gönderemesin, sohbetini silemesin.
   if (request.method !== "GET" && request.headers.get("origin") !== config.webUrl()) {
     return problem(403, "forbidden");
   }

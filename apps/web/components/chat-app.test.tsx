@@ -9,7 +9,7 @@ import { ChatApp } from "./chat-app";
 
 vi.mock("next/navigation", () => import("@/test/navigation"));
 
-type Call = { path: string; method: string; query: URLSearchParams };
+type Call = { path: string; method: string; query: URLSearchParams; body: string };
 let calls: Call[];
 // Adrese göre verilecek cevap. Her test kendi cevaplarını yazar.
 let replies: Record<string, (call: Call) => Response | Promise<Response>>;
@@ -55,7 +55,8 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", async (request: Request) => {
     const { pathname: path, searchParams: query } = new URL(request.url);
-    const call = { path, method: request.method, query };
+    const body = request.method === "GET" ? "" : await request.text();
+    const call = { path, method: request.method, query, body };
     calls.push(call);
     const reply = replies[`${call.method} ${path}`];
     return reply ? reply(call) : Response.json({ code: "not_found" }, { status: 404 });
@@ -337,4 +338,131 @@ test("çıkış POST ile yapılır", () => {
 
   expect(form?.getAttribute("action")).toBe("/auth/logout");
   expect(form?.method).toBe("post");
+});
+
+// Sohbetin menüsünü klavyeyle açar ve seçeneğe basar.
+async function pick(title: string, option: string) {
+  fireEvent.keyDown(sidebar().getByRole("button", { name: `${title}: seçenekler` }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: option }));
+}
+const nameBox = () => screen.findByRole<HTMLInputElement>("textbox", { name: "Sohbetin adı" });
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const ONE = "/api/v1/workspaces/w1/conversations/c2";
+
+test("sohbetin adı değişir, listedeki yeri değişmez", async () => {
+  open();
+  let sent: unknown;
+  replies[`PATCH ${ONE}`] = async ({ body }) => {
+    sent = JSON.parse(body);
+    return Response.json(conversation("c2", "Python hatası"));
+  };
+
+  await pick("Kod sorusu", "Adını değiştir");
+  const input = await nameBox();
+  expect(input.value).toBe("Kod sorusu");
+  fireEvent.change(input, { target: { value: "  Python hatası " } });
+  press("Kaydet");
+
+  await vi.waitFor(() => expect(titles()).toEqual(["Gezi planı", "Python hatası"]));
+  expect(sent).toEqual({ title: "Python hatası" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  // Klavye, menünün açıldığı düğmeye döner.
+  const opener = sidebar().getByRole("button", { name: "Python hatası: seçenekler" });
+  await vi.waitFor(() => expect(document.activeElement).toBe(opener));
+});
+
+test("boş ad kaydedilemez, aynı ad sunucuya gitmez", async () => {
+  open();
+  await pick("Kod sorusu", "Adını değiştir");
+  fireEvent.change(await nameBox(), { target: { value: "   " } });
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Kaydet" }).disabled).toBe(true);
+
+  fireEvent.change(await nameBox(), { target: { value: "Kod sorusu" } });
+  press("Kaydet");
+
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(calls).toEqual([]);
+});
+
+test("ad kaydedilemezse pencere yazılanla birlikte açık kalır", async () => {
+  open();
+  replies[`PATCH ${ONE}`] = () => Response.json({ code: "internal_error" }, { status: 500 });
+  await pick("Kod sorusu", "Adını değiştir");
+  fireEvent.change(await nameBox(), { target: { value: "Yeni ad" } });
+  press("Kaydet");
+
+  expect((await screen.findByRole("alert")).textContent).toContain("İşlem tamamlanamadı.");
+  expect((await nameBox()).value).toBe("Yeni ad");
+  // Pencere açıkken arkadaki liste ekran okuyucudan gizlidir.
+  press("Vazgeç");
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(titles()).toEqual(["Gezi planı", "Kod sorusu"]);
+});
+
+test("silmeden önce sorulur, vazgeçen kullanıcının sohbeti durur", async () => {
+  open();
+  await pick("Kod sorusu", "Sil");
+  const question = await screen.findByRole("alertdialog", { name: "Sohbet silinsin mi?" });
+  expect(question.textContent).toContain("Kod sorusu");
+
+  press("Vazgeç");
+
+  await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(titles()).toEqual(["Gezi planı", "Kod sorusu"]);
+  expect(calls).toEqual([]);
+});
+
+test.each([
+  [204, "silinen"],
+  [404, "başka yerde zaten silinmiş"],
+])("%d: %s sohbet listeden çıkar, ekranda açıksa boş ekran gelir", async (status) => {
+  open();
+  go("Kod sorusu");
+  await screen.findByText("Virgül eksik.", VISIBLE);
+  replies[`DELETE ${ONE}`] = () =>
+    status === 204
+      ? new Response(null, { status })
+      : Response.json({ code: "not_found" }, { status });
+
+  await pick("Kod sorusu", "Sil");
+  press("Sil");
+
+  await vi.waitFor(() => expect(titles()).toEqual(["Gezi planı"]));
+  expect(await screen.findByText("Merhaba Ayşe, nereden başlayalım?")).toBeDefined();
+  expect(location.pathname).toBe("/");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("başka bir sohbet silinince açık olan yerinde kalır", async () => {
+  open();
+  go("Gezi planı");
+  await screen.findByText("Kolezyum'a git.", VISIBLE);
+  replies[`DELETE ${ONE}`] = () => new Response(null, { status: 204 });
+
+  await pick("Kod sorusu", "Sil");
+  press("Sil");
+
+  await vi.waitFor(() => expect(titles()).toEqual(["Gezi planı"]));
+  expect(location.pathname).toBe("/sohbet/c1");
+  expect(screen.getByText("Kolezyum'a git.", VISIBLE)).toBeDefined();
+  const list = sidebar().getByRole("navigation");
+  await vi.waitFor(() => expect(document.activeElement).toBe(list));
+});
+
+test("silinemeyen sohbet listede ve ekranda kalır, nedeni yazar", async () => {
+  open();
+  go("Kod sorusu");
+  await screen.findByText("Virgül eksik.", VISIBLE);
+  replies[`DELETE ${ONE}`] = () => Response.json({ code: "unauthenticated" }, { status: 401 });
+
+  await pick("Kod sorusu", "Sil");
+  press("Sil");
+
+  expect((await screen.findByRole("alert")).textContent).toContain("Oturumun sona ermiş.");
+  press("Vazgeç");
+  await vi.waitFor(() => expect(titles()).toEqual(["Gezi planı", "Kod sorusu"]));
+  expect(location.pathname).toBe("/sohbet/c2");
+  expect(screen.getByText("Virgül eksik.", VISIBLE)).toBeDefined();
 });
