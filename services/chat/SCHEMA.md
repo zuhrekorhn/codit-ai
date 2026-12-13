@@ -10,6 +10,8 @@ Bu belge `chat` servisinin veritabanında hangi tabloların olduğunu, sütunlar
 erDiagram
     tbl_conversations ||--o{ tbl_messages : "içerir"
     tbl_messages ||--|| tbl_message_contents : "içeriği"
+    tbl_data_keys ||--o{ tbl_conversations : "başlığı şifreler"
+    tbl_data_keys ||--o{ tbl_message_contents : "içeriği şifreler"
 
     tbl_conversations {
         uuid id PK
@@ -81,7 +83,7 @@ erDiagram
     }
 ```
 
-`tbl_idempotency_keys`, `tbl_outbox`, `tbl_processed_events` ve `tbl_data_keys` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler.
+`tbl_idempotency_keys`, `tbl_outbox`, `tbl_processed_events` ve `tbl_data_keys` iş tablosu değil, altyapı tablosudur. İlk üçü diğer tablolara bağlı değildir. `tbl_data_keys`'i ise şifreli sütunların anahtar kimlikleri gösterir.
 
 ## Tablolar
 
@@ -94,7 +96,7 @@ erDiagram
 | `trial_session_id` | uuid | evet | Üye olmayan ziyaretçinin geçici oturum kimliği. Üye sohbetinde boştur. |
 | `created_by` | uuid | evet | Sohbeti başlatan kullanıcı. Anonim sohbette boştur. |
 | `title_encrypted` | bytea | hayır | Sohbet başlığı, şifreli. Sohbet açılırken ilk mesajın ilk 50 karakterinden oluşturulur (kelime ortasında kesilmez, kısaltıldıysa sonuna "…" eklenir). Kullanıcı istediği zaman değiştirebilir. Yapay zekâyla başlık üretmek sonraya kaldı (karar 2026-12-09). |
-| `title_key_id` | text | hayır | Başlığın hangi anahtarla şifrelendiği. |
+| `title_key_id` | text | hayır | Başlığın hangi anahtarla şifrelendiği. FK → `tbl_data_keys.id`. |
 | `selection_mode` | text | hayır | Kullanıcının tercihi: `auto` (router seçer) ya da `manual` (kullanıcı seçti). Varsayılan `auto`. |
 | `selected_model_id` | uuid | evet | `manual` ise kullanıcının seçtiği model. `auto` ise boş. `model` servisinin verisi, FK değildir. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
@@ -181,7 +183,7 @@ Bilinçli olarak tutulmayanlar:
 | --- | --- | --- | --- |
 | `message_id` | uuid | hayır | Birincil anahtar ve FK → `tbl_messages.id`. Her mesajın en fazla bir içeriği vardır (bire-bir). Yarıda kalıp `failed` olan cevabın içerik satırı olmayabilir. |
 | `body_encrypted` | bytea | hayır | Mesajın içeriği, şifreli. Şifresi çözülünce bir parça listesidir (JSON): `[{"type": "text", "text": "…"}]`. İleride görsel parçası (`{"type": "image", "file_id": "…"}`) eklenir; dosyanın kendisi burada değil, ayrı depoda durur. |
-| `key_id` | text | hayır | Hangi veri anahtarıyla şifrelendiği, `tbl_data_keys.id`. Anahtar değiştirilse de (rotasyon) eski mesajlar çözülebilsin diye. |
+| `key_id` | text | hayır | Hangi veri anahtarıyla şifrelendiği. FK → `tbl_data_keys.id`. Anahtar değiştirilse de (rotasyon) eski mesajlar çözülebilsin diye. |
 
 İçerik ayrı tabloda durur. Böylece mesaj listesi, durum ve token gibi sorgular şifreli büyük veriye dokunmaz. İçerik okuma yetkisi de ayrı tutulabilir.
 
@@ -200,7 +202,9 @@ Mesaj içeriklerini ve sohbet başlıklarını şifreleyen anahtarlar burada dur
 
 - `status` yalnızca `active` ya da `retired` olabilir (CHECK).
 - Aynı anda yalnızca bir anahtar `active` olabilir. Bunu `status = 'active'` koşullu benzersiz bir index sağlar.
-- Bir anahtarla şifrelenmiş değer kaldıkça o anahtarın satırı silinmez.
+- `retired_at` emekli anahtarda dolu, etkin anahtarda boştur (CHECK).
+- Bir anahtarla şifrelenmiş değer kaldıkça o anahtarın satırı silinemez. Bunu başlıktaki ve içerikteki yabancı anahtarlar sağlar, çünkü anahtar kaybolursa o değerler bir daha okunamaz (karar 2026-12-13).
+- İlk anahtarı `chat` açılırken kendisi oluşturur. İki kopya aynı anda açılırsa tek etkin anahtar kuralı ikincisini durdurur, o da birincinin anahtarını kullanır.
 - Tabloda kullanıcıya ait veri yok, bu yüzden `user.deleted` olayında bu tabloya dokunulmaz.
 
 ### `tbl_idempotency_keys` — tekrarlanan istekler

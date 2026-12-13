@@ -250,6 +250,7 @@ version = "0.0.0"
 source = { editable = "services/chat" }
 dependencies = [
     { name = "codit-platform" },
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "uvicorn" },
 ]
@@ -257,6 +258,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "codit-platform", editable = "libs/platform" },
+    { name = "cryptography", specifier = ">=51" },
     { name = "fastapi", specifier = ">=0.120" },
     { name = "uvicorn", specifier = ">=0.38" },
 ]

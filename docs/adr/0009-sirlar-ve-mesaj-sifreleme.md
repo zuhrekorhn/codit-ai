@@ -29,12 +29,12 @@ Zarf şifreleme (envelope encryption) kullanacağım. İki tür anahtar var:
 - **Veri anahtarları** mesajları ve başlıkları şifreler. `chat` veritabanındaki `tbl_data_keys` tablosunda dururlar. Tabloda her anahtar, ana anahtarla şifrelenmiş haliyle durur. Mesajdaki `key_id` bu tablonun satırını gösterir.
 - **Ana anahtar** yalnızca veri anahtarlarını şifreler. Bugün `chat`'in `.env` dosyasında durur. Canlı ortamın sunucusu seçilince bir anahtar kasasına (KMS) taşınacak.
 
-Ana anahtarı veren kısım `ports/` altında bir arayüzdür. Bugün ana anahtarı `.env`'den okuyan bir adapter yazacağım. KMS'e geçince yeni bir adapter ekleyeceğim. Mesaj okuyan ve yazan kod bu geçişten etkilenmez.
+Ana anahtarı kullanan kısım `ports/` altında bir arayüzdür. Arayüz ana anahtarın kendisini vermez, yalnızca veri anahtarını kilitler ve açar, çünkü KMS de anahtarını dışarı vermez. Bugün ana anahtarı `.env`'den okuyan bir adapter yazacağım. KMS'e geçince yeni bir adapter ekleyeceğim. Mesaj okuyan ve yazan kod bu geçişten etkilenmez.
 
 Ayrıntılar:
 
 - Yöntem AES-256-GCM. Bu yöntem metni gizler ve metnin değiştirilip değiştirilmediğini de denetler. Python'da `cryptography` kütüphanesini kullanacağım. Kütüphaneyi şifreleme kodunu yazdığım PR'da ekleyeceğim.
-- Her şifreli değer kendi satırına bağlanır. Mesaj içeriği `message_id`'ye, sohbet başlığı sohbetin kimliğine bağlanır. Biri veritabanında iki satırın şifreli değerini yer değiştirirse `chat` değeri açmaz ve hata verir.
+- Her şifreli değer kendi satırına bağlanır. Mesaj içeriği `message_id`'ye, sohbet başlığı sohbetin kimliğine bağlanır. Değerin başlık mı içerik mi olduğu da bağa girer. Biri veritabanında iki satırın şifreli değerini yer değiştirirse `chat` değeri açmaz ve hata verir.
 - Şifreleme ve çözme yalnızca `chat`'te yapılır. Anahtarlar, açılmış içerik ve şifreli değerler log'a yazılmaz.
 - Her kullanıcıya ya da çalışma alanına ayrı anahtar verilmez. Silinen bir kullanıcının yedeklerdeki verisi, yedeklerin saklama süresi dolunca yedekle birlikte imha edilir. İleride kullanıcı başına anahtar gerekirse anahtar değiştirme görevi bu geçişi de yapabilir.
 

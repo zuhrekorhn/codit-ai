@@ -32,6 +32,28 @@ def _timestamp(name: str) -> Column[datetime]:
     return Column(name, DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+# Mesajları ve başlıkları şifreleyen anahtarlar (ADR 0009). Her biri ana anahtarla kilitli
+# durur, ana anahtar bu veritabanında değildir. Kullanılan bir anahtar silinemez.
+data_keys = Table(
+    "tbl_data_keys",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("wrapped_key", LargeBinary, nullable=False),
+    Column("master_key_id", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    _timestamp("created_at"),
+    Column("retired_at", DateTime(timezone=True)),
+    CheckConstraint("status IN ('active', 'retired')", name="status"),
+    CheckConstraint("(status = 'retired') = (retired_at IS NOT NULL)", name="retired_at"),
+)
+# Aynı anda tek etkin anahtar olur, yeni değerler onunla şifrelenir.
+Index(
+    "uq_tbl_data_keys_active",
+    data_keys.c.status,
+    unique=True,
+    postgresql_where=text("status = 'active'"),
+)
+
 # Sohbetler. Başlık şifreli durur. workspace_id, created_by ve selected_model_id
 # başka servislerin kimlikleridir, bu yüzden FK değiller.
 conversations = Table(
@@ -42,7 +64,7 @@ conversations = Table(
     Column("trial_session_id", UUID(as_uuid=True)),
     Column("created_by", UUID(as_uuid=True)),
     Column("title_encrypted", LargeBinary, nullable=False),
-    Column("title_key_id", Text, nullable=False),
+    Column("title_key_id", Text, ForeignKey("tbl_data_keys.id"), nullable=False),
     Column("selection_mode", Text, nullable=False, server_default="auto"),
     Column("selected_model_id", UUID(as_uuid=True)),
     _timestamp("created_at"),
@@ -153,7 +175,7 @@ message_contents = Table(
     metadata,
     Column("message_id", UUID(as_uuid=True), ForeignKey("tbl_messages.id"), primary_key=True),
     Column("body_encrypted", LargeBinary, nullable=False),
-    Column("key_id", Text, nullable=False),
+    Column("key_id", Text, ForeignKey("tbl_data_keys.id"), nullable=False),
 )
 
 # İstemcinin gönderdiği Idempotency-Key'ler. Aynı istek tekrar gelirse yeni cevap

@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 
 from chat_service.adapters.tables import (
     conversations,
+    data_keys,
     idempotency_keys,
     message_contents,
     messages,
@@ -40,8 +41,14 @@ def connection(monkeypatch: pytest.MonkeyPatch, empty_database_url: str) -> Iter
     command.upgrade(Config(toml_file=PYPROJECT), "head")
     engine = create_engine(empty_database_url)
     with engine.connect() as connection:
+        _add_data_key(connection, "k1")
         yield connection
     engine.dispose()
+
+
+def _add_data_key(connection: Connection, key_id: str, **changes: Any) -> None:
+    values = {"id": key_id, "wrapped_key": b"x", "master_key_id": "mk1", "status": "active"}
+    connection.execute(insert(data_keys).values(values | changes))
 
 
 def _add_conversation(connection: Connection, **changes: Any) -> uuid.UUID:
@@ -229,3 +236,34 @@ def test_istek_anahtari_yalnizca_kendi_alaninda_tektir(connection: Connection) -
 
     with pytest.raises(IntegrityError, match="pk_tbl_idempotency_keys"):
         connection.execute(insert(idempotency_keys).values(**values, scope_id=workspace_id))
+
+
+@pytest.mark.parametrize(
+    ("changes", "rule"),
+    [
+        ({}, "uq_tbl_data_keys_active"),
+        ({"status": "silindi"}, "ck_tbl_data_keys_status"),
+        ({"status": "retired"}, "ck_tbl_data_keys_retired_at"),
+        ({"retired_at": NOW}, "ck_tbl_data_keys_retired_at"),
+    ],
+)
+def test_bozuk_veri_anahtari_reddedilir(
+    connection: Connection, changes: dict[str, Any], rule: str
+) -> None:
+    with pytest.raises(IntegrityError, match=rule):
+        _add_data_key(connection, "k2", **changes)
+
+
+def test_emekli_anahtar_sayisinda_sinir_yok(connection: Connection) -> None:
+    for key_id in ("k2", "k3"):
+        _add_data_key(connection, key_id, status="retired", retired_at=NOW)
+
+
+def test_olmayan_anahtarla_sifrelenmis_kayit_yazilamaz(connection: Connection) -> None:
+    message_id = _add_message(connection, _add_conversation(connection))
+    content = insert(message_contents).values(
+        message_id=message_id, body_encrypted=b"x", key_id="yok"
+    )
+
+    with pytest.raises(IntegrityError, match="fk_tbl_message_contents_key_id"):
+        connection.execute(content)
