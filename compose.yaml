@@ -295,7 +295,8 @@ services:
     stop_grace_period: 70s
     restart: unless-stopped
 
-  # chat'in arka plan süreci. Şimdilik giden kutusundaki olayları RabbitMQ'ya taşır.
+  # chat'in arka plan süreci. Giden kutusundaki olayları RabbitMQ'ya taşır ve üreticisi çökmüş
+  # cevapları kapatır.
   # API'yle aynı imajı kullanır, yalnızca komutu farklıdır.
   # Takılırsa ya da RabbitMQ'ya bağlanamazsa kapanır, restart onu yeniden başlatır.
   # Migration'ları kendisi çalıştırmaz, chat-migrate bitince açılır.

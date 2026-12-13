@@ -1,6 +1,6 @@
 # chat servisi
 
-Durum: sohbet, mesaj, mesaj içeriği ve tekrar istek tabloları hazır (#106). Şimdilik yalnızca `GET /health` ucu var. Mesaj şifreleme kodu da hazır, ama onu kullanan sohbet ve mesaj uçları #107'de gelecek.
+Durum: sohbet açma, mesaj gönderme ve mesajları okuma uçları çalışıyor (#107). Cevabı durdurma, yeniden üretme, sohbet listesi, adlandırma ve silme henüz yok.
 
 ## Sorumluluk
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
@@ -47,7 +47,7 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 
 ## Worker
 
-chat'in bir de arka plan süreci var: `chat-worker`. Şimdilik yalnızca giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde. Kod `chat_service/worker.py` dosyasında, ayarları `config.py` içindeki `ChatWorkerSettings` sınıfında.
+chat'in bir de arka plan süreci var: `chat-worker`. İki iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor ve üreticisi çökmüş cevapları kapatıyor. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde. Kod `chat_service/worker.py` dosyasında, ayarları `config.py` içindeki `ChatWorkerSettings` sınıfında.
 
 Worker'ın `CHAT_DATABASE_URL` ve `RABBITMQ_URL` ayarlarına ihtiyacı var. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Yerelde şu komutla açılır:
 
@@ -56,6 +56,8 @@ uv run python -m chat_service.worker
 ```
 
 Docker konteyneri durdururken SIGTERM gönderir. Worker o anki turu bitirir ve kapanır. Relay takılırsa ya da RabbitMQ'ya ilk açılışta bağlanamazsa süreç hatayla kapanır ve Docker onu yeniden başlatır. Worker migration çalıştırmaz, `tbl_outbox` tablosunun önceden kurulmuş olması gerekir.
+
+Yarıda kalan cevaplara bekçi görev bakar (`application/close_stale_answers.py`). Dakikada bir, 7 dakikadan eski olup hâlâ açık duran cevapları bulur, onları `failed` (`interrupted`) yapar ve `message.failed` olayını yazar. Ana anahtara ihtiyacı yok, çünkü mesajın metnine dokunmuyor. Üretici aynı anda yazarsa yalnızca ilk davranan kazanır.
 
 ## Mesaj gönderme
 

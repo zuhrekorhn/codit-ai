@@ -4,6 +4,7 @@ import dataclasses
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from typing import Any
 
 from codit_platform.outbox import write_event
@@ -17,8 +18,12 @@ from chat_service.adapters.content_json import to_json
 from chat_service.adapters.tables import conversations, message_contents, messages, outbox
 from chat_service.domain.completion import AnswerDone, AnswerFailed
 from chat_service.domain.content import Content, TextPart
-from chat_service.ports.answers import StorageUnavailableError
+from chat_service.ports.answers import StaleAnswer, StorageUnavailableError
 from chat_service.ports.content_cipher import ContentCipher, Purpose
+
+OPEN = ("pending", "streaming")
+# Bekçi görevin bir turda kapatacağı en çok cevap.
+STALE_BATCH = 100
 
 
 class SqlOpenAnswers:
@@ -34,6 +39,22 @@ class SqlOpenAnswers:
                 .where(messages.c.id == answer_id, messages.c.status == "pending")
                 .values(status="streaming")
             )
+
+    async def find_stale(self, older_than: timedelta) -> list[StaleAnswer]:
+        query = (
+            select(messages.c.id, messages.c.model_id)
+            .where(
+                messages.c.role == "assistant",
+                messages.c.status.in_(OPEN),
+                # created_at'i veritabanı yazar, süre de onun saatiyle ölçülür.
+                messages.c.created_at < func.now() - older_than,
+            )
+            .order_by(messages.c.created_at)
+            .limit(STALE_BATCH)
+        )
+        async with self._transaction() as session:
+            rows = (await session.execute(query)).all()
+        return [StaleAnswer(row.id, row.model_id) for row in rows]
 
     async def fail(self, answer_id: uuid.UUID, result: AnswerFailed) -> bool:
         async with self._transaction() as session:
@@ -81,7 +102,7 @@ async def _close(
     row = (
         await session.execute(
             update(messages)
-            .where(messages.c.id == answer_id, messages.c.status.in_(("pending", "streaming")))
+            .where(messages.c.id == answer_id, messages.c.status.in_(OPEN))
             .values(
                 model_id=result.model_id,
                 fallback_from_model_id=result.fallback_from_model_id,

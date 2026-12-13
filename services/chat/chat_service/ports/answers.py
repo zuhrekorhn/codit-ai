@@ -1,6 +1,9 @@
 """Üretilen cevabın durumunun saklanması. Gerçek hali adapters/answers.py dosyasında."""
 
 import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import timedelta
 from typing import Protocol
 
 from chat_service.domain.completion import AnswerDone, AnswerFailed
@@ -8,6 +11,24 @@ from chat_service.domain.completion import AnswerDone, AnswerFailed
 
 class StorageUnavailableError(Exception):
     """Veritabanına ulaşılamadı. Aynı yazma biraz sonra yeniden denenebilir."""
+
+
+@dataclass(frozen=True)
+class StaleAnswer:
+    """Süresi geçtiği hâlde hâlâ açık duran cevap."""
+
+    id: uuid.UUID
+    model_id: uuid.UUID
+
+
+class StaleAnswers(Protocol):
+    """Bekçi görevin gördüğü kısım. Cevabın metnine ulaşmaz."""
+
+    async def find_stale(self, older_than: timedelta) -> Sequence[StaleAnswer]:
+        """En eskiden başlayarak bir turluk cevap. Kalanlar sonraki turda gelir."""
+        ...
+
+    async def fail(self, answer_id: uuid.UUID, result: AnswerFailed) -> bool: ...
 
 
 class AnswerRepository(Protocol):
