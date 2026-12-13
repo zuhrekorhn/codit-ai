@@ -22,6 +22,22 @@ async def test_health_ayakta_oldugunu_soyler(settings: ChatApiSettings) -> None:
     assert response.json() == {"status": "ok"}
 
 
+@pytest.mark.parametrize("broken", [None, "database_url", "redis_url"])
+async def test_ready_veritabanina_ve_redise_bakar(
+    settings: ChatApiSettings, broken: str | None
+) -> None:
+    closed = {
+        "database_url": SecretStr("postgresql+psycopg://yok@127.0.0.1:1/yok"),
+        "redis_url": SecretStr("redis://127.0.0.1:1"),
+    }
+    update = {} if broken is None else {broken: closed[broken]}
+    app = create_app(settings.model_copy(update=update))
+    async with AsyncClient(transport=ASGITransport(app), base_url="http://chat") as client:
+        response = await client.get("/ready")
+
+    assert response.status_code == (200 if broken is None else 503)
+
+
 async def test_olmayan_adres_ortak_hata_bicimiyle_doner(settings: ChatApiSettings) -> None:
     async with AsyncClient(
         transport=ASGITransport(create_app(settings)), base_url="http://chat"

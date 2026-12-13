@@ -127,11 +127,11 @@ docker compose --profile apps restart traefik
 | `/v1/models`, `/v1/admin/models`, `/v1/admin/routing-rules` | `model` |
 
 - Tabloda olmayan her yol `404` alır.
-- `/internal/` uçları ve `/health` dışarıya hiç açılmaz.
+- `/internal/` uçları, `/health` ve `/ready` dışarıya hiç açılmaz.
 - `account` ve `model` henüz yazılmadı. Onlara giden istekler şimdilik `502` alır.
-- Traefik account'un, chat'in ve model'in `/health` ucuna bakar. Servis çalışmıyorsa ona istek göndermez, istek `503` alır.
+- Traefik account'un, chat'in ve model'in `/health` ucuna bakar. Servis çalışmıyorsa ona istek göndermez, istek `503` alır. `/ready`'ye bilerek bakmaz. Baksaydı veritabanı kısa süre kapanınca istekler servise hiç ulaşmazdı ve arayüz ortak hata biçimi yerine Traefik'in düz metnini alırdı.
 
-Tablo sözleşmelerdeki yollarla birebir eşleşmeli. `tests/infra/test_traefik_routes.py` her dış ucun kendi servisine gittiğini, iç uçların ve `/health`'in hiçbir yere gitmediğini denetler. Sözleşmeye yeni bir dış uç eklersen bu dosyaya da eklemen gerekir, yoksa test kırmızı olur.
+Tablo sözleşmelerdeki yollarla birebir eşleşmeli. `tests/infra/test_traefik_routes.py` her dış ucun kendi servisine gittiğini, iç uçların, `/health`'in ve `/ready`'nin hiçbir yere gitmediğini denetler. Sözleşmeye yeni bir dış uç eklersen bu dosyaya da eklemen gerekir, yoksa test kırmızı olur.
 
 ### Akan cevaplar
 
@@ -353,7 +353,7 @@ uv run python scripts/smoke_check.py
 | Konteynerler | Her parça açık ve sağlıklı mı? Tek seferlik adımlar (`rabbitmq-setup`, `*-migrate`, `model-seed`) hatasız kapanmış mı? |
 | Traefik | Traefik account, chat ve model'i `UP` görüyor mu? |
 | Gateway | `127.0.0.1:8000`'e gelen istek doğru servise ulaşıyor mu? Uç henüz yazılmamış olabilir. Betik yalnızca cevabın Traefik'ten değil servisten geldiğine bakar. |
-| Docker ağı | chat konteynerinin içinden account, model, usage, LiteLLM ve Keycloak'a ulaşılıyor mu? |
+| Docker ağı | chat konteynerinin içinden LiteLLM'e, Keycloak'a ve dört servisin `/ready` ucuna ulaşılıyor mu? `/ready` her servisin kendi veritabanına ve Redis'e ulaştığını da gösterir. |
 | Keycloak | chat kendi istemci sırrıyla servis token'ı alabiliyor mu? |
 | RabbitMQ | `codit.events` exchange'i kurulu mu, `chat-worker` ve `usage-worker` bağlı mı? |
 

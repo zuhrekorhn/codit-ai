@@ -251,6 +251,7 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      USAGE_DATABASE_URL: postgresql+psycopg://usage:${USAGE_DB_PASSWORD}@postgres:5432/usage
     restart: unless-stopped
 
   # usage'ın arka plan süreci. usage.events kuyruğunu dinler, biten her cevabın token sayısını

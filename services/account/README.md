@@ -25,7 +25,7 @@ uv run uvicorn --factory account_service.main:app_from_env --reload
 
 `.env`'de `ACCOUNT_DATABASE_URL`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER` ve `KEYCLOAK_ACCOUNT_CLIENT_SECRET` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
 
-Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler kökte `uv run pytest` ile çalışır.
+Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` adresi veritabanına ulaşılıp ulaşılmadığını söyler, ulaşılamıyorsa `503` döner. Testler kökte `uv run pytest` ile çalışır.
 
 ## Veritabanı ve migration
 

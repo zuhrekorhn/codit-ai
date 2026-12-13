@@ -204,6 +204,7 @@ jobs:
             -e CHAT_REDIS_URL=redis://127.0.0.1:1 \
             -e ACCOUNT_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e MODEL_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
+            -e USAGE_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e MODEL_REDIS_URL=redis://127.0.0.1:1 \
             -e LITELLM_URL=http://127.0.0.1:1 \
             -e LITELLM_MASTER_KEY=yok \

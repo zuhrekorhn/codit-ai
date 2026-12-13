@@ -7,6 +7,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 ## İçindekiler
 
 - `codit_platform.health`: her servisin açtığı `GET /health` ucu. Kuralı `contracts/openapi/README.md` dosyasında.
+- `codit_platform.ready`: her servisin açtığı `GET /ready` ucu. Servisin veritabanına ve kullanıyorsa Redis'e en fazla 3 saniyede ulaşıp ulaşmadığına bakar. Ulaşamadığı parçayı log'a `ready.dependency_unavailable` olarak yazar.
 - `codit_platform.config`: ortak ayarlar (`PlatformSettings`). Ayarları ortam değişkenlerinden, yerelde kökteki `.env` dosyasından da okur. Eksik ya da yanlış bir ayar varsa servis açılırken hata verir. Her servis bu sınıftan türeyen kendi ayar sınıfını yazar.
 - `codit_platform.log`: JSON log. Servis açılışta `configure_logging` fonksiyonunu bir kez çağırır, bundan sonra her log satırı tek bir JSON nesnesi olur. uvicorn'un satırları da aynı biçime girer.
 - `codit_platform.db`: veritabanı bağlantısı. `create_engine` servisin veritabanına bağlanan async bağlantı havuzunu kurar. `NAMING_CONVENTION` kısıtların (primary key, unique, foreign key) ad kuralıdır. Ayrıntısı aşağıda.
@@ -33,7 +34,7 @@ configure_telemetry(app, service="chat", settings=settings)
 
 - İstek `traceparent` başlığıyla gelirse servis o izi sürdürür. Başlık yoksa yeni bir iz başlatır.
 - İstek içinde yazılan her log satırına `trace_id` ve `span_id` alanları eklenir. İstek dışında yazılan satırlarda bu alanlar yoktur.
-- `/health` izlenmez, çünkü Docker ve Traefik bu uca sık sık bakar.
+- `/health` ve `/ready` izlenmez. Docker ve Traefik `/health`'e sık sık bakar, izler bu kontrollerle dolardı.
 - HTTP'si olmayan bir süreç (worker) `app` yerine `None` verir. İzleme ve log gönderimi aynı şekilde kurulur, yalnızca FastAPI bağlanmaz.
 - Akan cevabın her parçası için ayrı bir adım açılmaz. Uzun bir cevapta bu adımlar binlerce olurdu.
 - İzler `OTEL_EXPORTER_OTLP_ENDPOINT` adresine gönderilir (Docker içinde `http://otel-lgtm:4318`). Adres boşsa izler hiçbir yere gönderilmez, ama `trace_id` yine üretilir ve log'a yazılır. Testler ve izleme kapalıyken yerelde çalışan servis bu yüzden hata satırı basmaz.

@@ -4,7 +4,7 @@
 # tests/infra/test_traefik_routes.py bunu denetler. Sözleşmeye yeni bir dış uç
 # eklenince buraya da eklenmesi gerekir, yoksa test kırmızı olur.
 #
-# Tabloda olmayan her yol 404 alır. /internal/ uçları ve /health bilerek tabloda yok,
+# Tabloda olmayan her yol 404 alır. /internal/ uçları, /health ve /ready bilerek tabloda yok,
 # dışarıya açılmazlar.
 #
 # PathPrefix yolun başına bakar: PathPrefix(`/v1/me`) /v1/messages'a da uyardı.

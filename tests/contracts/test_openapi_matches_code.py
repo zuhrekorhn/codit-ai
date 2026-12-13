@@ -24,8 +24,8 @@ from model_service.main import create_app as create_model_app
 from pydantic import BaseModel
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts" / "openapi"
-# Altyapı ucu, sözleşmelerde yer almaz.
-NOT_IN_CONTRACT = {"/health"}
+# Altyapı uçları, sözleşmelerde yer almaz.
+NOT_IN_CONTRACT = {"/health", "/ready"}
 METHODS = {"get", "post", "put", "patch", "delete"}
 
 

@@ -190,11 +190,13 @@ Bir servis başka bir servisi çağırdığında (ör. `chat` → `billing` reze
 - Her istek W3C `traceparent` başlığını taşır (OpenTelemetry standardı). Gateway ilk isteğe ekler; servisler başka bir servisi çağırırken ve olay yayınlarken aynı izi devam ettirir.
 - Hata cevabındaki `trace_id`, bu izin kimliğidir. Log satırları da aynı `trace_id`'yi yazar.
 
-### Sağlık ucu
+### Sağlık uçları
 
 - Her servis `GET /health` ucunu açar. Uç `200` ve `{"status": "ok"}` döner. Docker ve Traefik servisin ayakta olup olmadığını bu uçtan anlar.
-- Uç işletme içindir, iş API'sinin parçası değildir. Bu yüzden servislerin yaml dosyalarına yazılmaz ve sürüm öneki (`/v1/`) almaz. Traefik bu ucu dışarıya açmaz.
-- Ucun kodu bütün servislerde aynıdır ve `libs/platform` içindedir (`codit_platform.health`).
+- Her servis `GET /ready` ucunu da açar. Bu uç servisin kendi veritabanına ve kullanıyorsa Redis'e ulaşıp ulaşmadığına bakar. Hepsine ulaşırsa `200` ve `{"status": "ok"}`, birine ulaşamazsa `503` ve `service_unavailable` döner. Hangisine ulaşamadığını cevaba değil log'a yazar.
+- `/ready` başka servislere bakmaz. Baksaydı tek bir servisin kapanması hepsini hazır değil gösterirdi.
+- Bu uçlar işletme içindir, iş API'sinin parçası değildir. Bu yüzden servislerin yaml dosyalarına yazılmaz ve sürüm öneki (`/v1/`) almaz. Traefik onları dışarıya açmaz.
+- Uçların kodu bütün servislerde aynıdır ve `libs/platform` içindedir (`codit_platform.health` ve `codit_platform.ready`).
 
 ### Sürümleme
 

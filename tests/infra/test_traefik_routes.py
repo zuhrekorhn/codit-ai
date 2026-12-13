@@ -1,7 +1,7 @@
 """Traefik'in yönlendirme tablosunu sözleşmelerle karşılaştırır.
 
 Sözleşmedeki (contracts/openapi/*.yaml) her dış uç tam olarak bir yönlendiriciye
-uymalı ve o yönlendirici uçun kendi servisine gitmeli. /internal/ uçları ve /health
+uymalı ve o yönlendirici uçun kendi servisine gitmeli. /internal/ uçları, /health ve /ready
 hiçbir yönlendiriciye uymamalı, çünkü dışarıya açılmazlar.
 
 Traefik kurallarının yalnızca Path, PathPrefix ve PathRegexp ile || bağlacı
@@ -73,7 +73,7 @@ def test_dis_uc_kendi_servisine_gider(path: str, service: str) -> None:
     assert _matching_services(path) == [service]
 
 
-@pytest.mark.parametrize("path", [*INTERNAL, "/health", "/internal/yeni-uc"])
+@pytest.mark.parametrize("path", [*INTERNAL, "/health", "/ready", "/internal/yeni-uc"])
 def test_ic_uclar_disariya_acilmaz(path: str) -> None:
     assert _matching_services(path) == []
 
