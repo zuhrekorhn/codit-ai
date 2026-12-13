@@ -272,6 +272,8 @@ export interface components {
         /** @description Hız sınırı ya da deneme hakkı doldu. */
         RateLimited: {
             headers: {
+                /** @description Kaç saniye sonra yeniden denenebileceği. Yalnızca rate_limited ile gelir, biten deneme hakkı beklemekle geri gelmez. */
+                "Retry-After"?: number;
                 [name: string]: unknown;
             };
             content: {

@@ -139,7 +139,7 @@ Sohbet cevapları parça parça akarak gelecek (SSE) ve dakikalarca sürebilecek
 
 ### Hız sınırı
 
-IP adresi başına saniyede ortalama 50 istek, kısa süreli 100 isteğe kadar izin var. Aşılınca Traefik `429` döner. Bu sınır yalnızca bot ve aşırı istek dalgaları için. Bir ofisteki herkes tek IP'den görünebildiği için cömert tuttum. Kullanıcı başına asıl sınırı servisler koyacak.
+IP adresi başına saniyede ortalama 50 istek, kısa süreli 100 isteğe kadar izin var. Aşılınca Traefik `429` döner. Bu sınır yalnızca bot ve aşırı istek dalgaları için. Bir ofisteki herkes tek IP'den görünebildiği için cömert tuttum. Kullanıcı başına asıl sınırı servisler koyar. `chat`'teki sınır `services/chat/README.md` dosyasının "Hız sınırı" bölümünde.
 
 ### Bilerek yapmadıklarım
 

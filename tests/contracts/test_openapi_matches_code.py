@@ -49,6 +49,7 @@ def _chat_app() -> FastAPI:
                 "CHAT_DATABASE_URL": "postgresql+psycopg://yok@127.0.0.1/yok",
                 # Hiçbir veriyi korumayan, sıfırlardan oluşan bir anahtar.
                 "CHAT_MASTER_KEYS": "mk1=" + "A" * 43 + "=",
+                "CHAT_REDIS_URL": "redis://127.0.0.1:1",
                 "KEYCLOAK_CHAT_CLIENT_SECRET": "yok",
                 "MODEL_URL": "http://127.0.0.1:1",
                 "KEYCLOAK_URL": "http://127.0.0.1:1",

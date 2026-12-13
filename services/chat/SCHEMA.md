@@ -162,7 +162,7 @@ Kurallar:
 - Cevaptan önce sıra: `model`'den tahmini maliyet ve seçim alınır → bu tutarla `billing`'den rezerv istenir → cevap `model`'den istenir. `chat` tutarı olduğu gibi iletir; kredi birimini ve model fiyatlarını bilmez (karar 2026-12-09).
 - Ayrıntılı sıra (yarışları önlemek için, #12):
   1. `Idempotency-Key` bakılır; anahtar biliniyorsa yeni iş yapılmaz (bkz. `tbl_idempotency_keys`).
-  2. Cevabın `message_id`'si üretilir. `model`'den tahmin ve seçim, `billing`'den bu kimlikle rezerv alınır. Buradaki hatalar (402, 422, 503) hiçbir satır bırakmaz.
+  2. Kullanıcının hız sınırına bakılır, doluysa `429` döner. Sonra cevabın `message_id`'si üretilir. `model`'den tahmin ve seçim, `billing`'den bu kimlikle rezerv alınır. Buradaki hatalar (402, 422, 503) hiçbir satır bırakmaz.
   3. Tek transaction: sohbet satırı kilitlenir (`FOR UPDATE`, `seq` iki kez verilmesin diye), anahtar, kullanıcı mesajı ve `pending` cevap yazılır. `pending` cevap tahminden gelen seçimi taşır (`model_id`, `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`).
   4. Transaction çakışırsa (aynı anahtar, sohbette akan başka cevap ya da geçmiş okunduktan sonra eklenen yeni bir cevap) kaybeden istek rezervini iptal eder ve `409` alır (`request_in_progress` ya da `answer_in_progress`). Aynı anahtarda kaybeden, kazananın anahtar satırını okur: `message_id` oradan gelir; isteğin hash'i farklıysa cevap `422 idempotency_key_reused` olur.
   5. Akış başlar. Model servisi cevap isteğine 200 dışında bir cevap verirse (ör. 409, 503) mesaj `failed` olur. Olayda `model_id` tahmindeki birinci tercih, `error_code` da `model_unavailable` olur; token ve fiyat alanları boş, maliyet 0 kalır ve kullanıcıdan ücret alınmaz.

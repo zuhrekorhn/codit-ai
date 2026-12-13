@@ -24,7 +24,7 @@ Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla a
 uv run uvicorn --factory chat_service.main:app_from_env --reload
 ```
 
-`.env`'de `CHAT_DATABASE_URL`, `CHAT_MASTER_KEYS`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_CHAT_CLIENT_SECRET` ve `MODEL_URL` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor. Servis açılırken veritabanına bağlanır, bu yüzden migration'ların önceden uygulanmış olması gerekir.
+`.env`'de `CHAT_DATABASE_URL`, `CHAT_MASTER_KEYS`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_CHAT_CLIENT_SECRET`, `MODEL_URL` ve `CHAT_REDIS_URL` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor. Servis açılırken veritabanına bağlanır, bu yüzden migration'ların önceden uygulanmış olması gerekir.
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler kökte `uv run pytest` ile çalışır.
 
@@ -68,6 +68,13 @@ Cevabı istek değil, arka plandaki üretici üretir (`application/answer_produc
 Kredi şimdilik gerçek değil. `adapters/approving_credits.py` her rezervi onaylıyor. Faz 5'te yerine `billing` istemcisi gelecek.
 
 Servis kapanırken önce açık akışlar en fazla 30 saniye beklenir (Dockerfile'daki `--timeout-graceful-shutdown`). Sonra tarayıcısı gitmiş cevaplar 30 saniye daha beklenir. Yetişmeyen cevap `failed` (`interrupted`) olarak kaydedilir. Docker süreci 70. saniyede öldürür (`stop_grace_period`).
+
+### Hız sınırı
+
+Bir kullanıcı dakikada en fazla 20 cevap isteyebilir. Sayıyı `CHAT_ANSWERS_PER_MINUTE` ayarıyla değiştiririm. Sohbet açma, mesaj gönderme ve yeniden üretme aynı sayaçtan düşer. Sınır dolunca `429 rate_limited` döner, `Retry-After` başlığı kaç saniye bekleneceğini söyler.
+
+- Sayma `model` çağrılmadan hemen önce yapılır (`application/send_message.py`). Aynı `Idempotency-Key` ile tekrarlanan istek, olmayan sohbete gelen istek ve `chat` doluyken gelen istek sayılmaz.
+- Sayaç Redis'te durur (`adapters/answer_limit.py`). Redis kapalıysa istek `503` alır ve soru kaydedilmez. `model` de Redis olmadan cevap üretmediği için isteği kabul etmenin faydası olmazdı, kullanıcı yalnızca yarım kalmış bir soru görürdü.
 
 ### Cevabı durdurma
 

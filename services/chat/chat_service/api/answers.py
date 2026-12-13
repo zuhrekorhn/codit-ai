@@ -45,6 +45,7 @@ from chat_service.domain.conversation import (
     ModelPreference,
     RequestKey,
 )
+from chat_service.ports.answer_limit import AnswerLimitError
 
 logger = logging.getLogger(__name__)
 
@@ -163,7 +164,9 @@ def answers_router(send: SendMessage, read: ReadMessages) -> APIRouter:
     ) -> AsyncIterator[Events]:
         ids = [access.workspace_id, conversation_id]
         key = _request_key(idempotency_key, MESSAGES, ids, body)
-        starting = send.add_message(access.workspace_id, conversation_id, body.to_content(), key)
+        starting = send.add_message(
+            access.workspace_id, access.user_id, conversation_id, body.to_content(), key
+        )
         async with _viewing(await _prepared(read, access.workspace_id, starting)) as events:
             yield events
 
@@ -199,7 +202,7 @@ def _add_regenerate(router: APIRouter, send: SendMessage, read: ReadMessages) ->
         access: WorkspaceAccess, message_id: uuid.UUID, idempotency_key: IdempotencyKey
     ) -> AsyncIterator[Events]:
         key = _request_key(idempotency_key, REGENERATE, [access.workspace_id, message_id], None)
-        starting = send.regenerate(access.workspace_id, message_id, key)
+        starting = send.regenerate(access.workspace_id, access.user_id, message_id, key)
         async with _viewing(await _prepared(read, access.workspace_id, starting)) as events:
             yield events
 
@@ -266,6 +269,9 @@ def _problems() -> Iterator[None]:
         raise ProblemError(422, "model_not_available") from None
     except ContextTooLongError:
         raise ProblemError(422, "context_too_long") from None
+    except AnswerLimitError as error:
+        headers = {"Retry-After": str(error.retry_after)}
+        raise ProblemError(429, "rate_limited", headers=headers) from None
     except TooManyAnswersError:
         logger.warning("answer.limit_reached")
         raise ProblemError(503, "service_unavailable") from None

@@ -16,6 +16,7 @@ from codit_platform.auth import User, current_user
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient, Response
 from jsonschema import Draft202012Validator
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.application.answer_producer import ProducerLimits
@@ -480,3 +481,48 @@ async def test_eski_siranin_cevabi_ve_olmayan_mesaj_yeniden_uretilemez(
 
 def _regenerate(message_id: str) -> str:
     return f"/v1/workspaces/{WORKSPACE}/messages/{message_id}/regenerate"
+
+
+async def test_hiz_siniri_asilinca_429_ve_bekleme_suresi_doner(
+    settings: ChatApiSettings, upstream: Upstream, engine: AsyncEngine
+) -> None:
+    app = create_app(
+        settings.model_copy(update={"answers_per_minute": 2}),
+        transport=httpx2.MockTransport(upstream),
+    )
+    user = User(uuid.uuid4(), frozenset({WORKSPACE}), frozenset())
+    app.dependency_overrides[current_user] = lambda: user
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app), base_url="http://chat") as client,
+    ):
+        meta = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)[0][1]
+        regenerate = f"/v1/workspaces/{WORKSPACE}/messages/{meta['message_id']}/regenerate"
+        assert (await client.post(regenerate, headers=_key())).status_code == 200
+
+        messages = f"{CONVERSATIONS}/{meta['conversation_id']}/messages"
+        refused = await client.post(messages, json=HELLO, headers=_key())
+
+    assert (refused.status_code, refused.json()["code"]) == (429, "rate_limited")
+    assert 50 <= int(refused.headers["retry-after"]) <= 60
+    assert upstream.completions == 2
+
+
+async def test_sayaca_ulasilamazsa_soru_kaydedilmez(
+    settings: ChatApiSettings, upstream: Upstream, engine: AsyncEngine
+) -> None:
+    app = create_app(
+        settings.model_copy(update={"redis_url": SecretStr("redis://127.0.0.1:1")}),
+        transport=httpx2.MockTransport(upstream),
+    )
+    user = User(uuid.uuid4(), frozenset({WORKSPACE}), frozenset())
+    app.dependency_overrides[current_user] = lambda: user
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app), base_url="http://chat") as client,
+    ):
+        refused = await client.post(CONVERSATIONS, json=HELLO, headers=_key())
+        saved = (await client.get(CONVERSATIONS)).json()["items"]
+
+    assert (refused.status_code, refused.json()["code"]) == (503, "service_unavailable")
+    assert (saved, upstream.paths) == ([], [])

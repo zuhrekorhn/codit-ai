@@ -140,6 +140,7 @@ test.each([
     problem(422, "validation_failed", { errors: [{ field: "content", code: "too_long" }] }),
     "too_long",
   ],
+  ["hız sınırı doldu", problem(429, "rate_limited"), "rate_limited"],
   ["sağlayıcı yok", problem(503, "service_unavailable"), "service_unavailable"],
   ["JSON olmayan hata", new Response("<h1>hata</h1>", { status: 500 }), "unknown"],
 ])("%s: soru kaydedilmedi, tekrar denenmez", async (_, reply, code) => {
