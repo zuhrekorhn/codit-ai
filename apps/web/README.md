@@ -23,7 +23,7 @@ Adres olarak her zaman `localhost` kullan. Keycloak `127.0.0.1` adresinde çalı
 2. Kullanıcı Keycloak'ın sayfasında giriş yapar. Keycloak onu tek kullanımlık bir kodla `/auth/callback` adresine geri yollar.
 3. `/auth/callback` dönen değerleri çerezdekilerle karşılaştırır. Tutuyorsa kodu token'a çevirir ve token'ları şifreli oturum çerezine yazar.
 4. Aynı yerde `account`'a `POST /v1/me` isteği gider. İlk girişte profil bu çağrıyla açılır ve kullanıcının kimlikleri Keycloak'a yazılır. Eldeki token'da bu kimlikler olmadığı için hemen yeni bir token alınır.
-5. Token 5 dakika yaşar. Bitmesine 1 dakikadan az kalmışsa `proxy.ts`, sayfa açılmadan onu yeniler.
+5. Token 5 dakika yaşar. Bitmesine 1 dakikadan az kalmışsa `proxy.ts`, sayfa açılmadan ya da `/api/` isteği iletilmeden onu yeniler.
 6. "Çıkış yap" `/auth/logout` adresine gider. Keycloak'taki oturum kapanır, çerez silinir.
 
 Üç değerin işi şöyle: `state` dönüşün bu tarayıcıda başlayan girişe ait olduğunu, `nonce` kimlik token'ının bu giriş için üretildiğini, PKCE de kodu ancak girişi başlatanın kullanabileceğini gösterir. Kararların gerekçesi ADR 0012'de.
