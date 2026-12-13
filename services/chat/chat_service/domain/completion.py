@@ -1,0 +1,99 @@
+"""Cevap üretirken model servisine giden ve ondan gelen bilgiler (contracts/openapi/model.yaml)."""
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal, Self
+
+from chat_service.domain.conversation import Selection
+from chat_service.domain.history import HistoryMessage
+
+FinishReason = Literal["stop", "length", "cancelled", "content_filter"]
+# contracts/events/README.md, Hata kodları tablosu.
+FailureCode = Literal[
+    "provider_error", "timeout", "model_unavailable", "connection_lost", "interrupted"
+]
+
+
+class ModelNotAvailableError(Exception):
+    """Elle seçilen model kullanılamıyor."""
+
+
+class ContextTooLongError(Exception):
+    """Sohbet modelin bağlam penceresine sığmıyor."""
+
+
+@dataclass(frozen=True)
+class Estimate:
+    """Cevaptan önce yapılan tahmin. Maliyet en kötü durumdur, USD mikro-cent."""
+
+    cost: int
+    max_output_tokens: int
+    selection: Selection
+
+
+@dataclass(frozen=True)
+class CompletionRequest:
+    answer_id: uuid.UUID
+    messages: tuple[HistoryMessage, ...]
+    selection: Selection
+    max_output_tokens: int
+    deadline_at: datetime
+
+
+@dataclass(frozen=True)
+class TextChunk:
+    """Cevabın yeni gelen metin parçası."""
+
+    text: str
+
+
+@dataclass(frozen=True)
+class AnswerDone:
+    """Cevap tamamlandı ya da durduruldu. Tutarlar USD mikro-cent."""
+
+    model_id: uuid.UUID
+    fallback_from_model_id: uuid.UUID | None
+    finish_reason: FinishReason
+    input_tokens: int
+    output_tokens: int
+    cached_input_tokens: int
+    cache_write_tokens: int
+    input_per_mtok: int
+    output_per_mtok: int
+    cache_read_per_mtok: int | None
+    cache_write_per_mtok: int | None
+    cost: int
+    usage_estimated: bool
+    latency_ms: int
+
+
+@dataclass(frozen=True)
+class AnswerFailed:
+    """Cevap hatayla bitti. Kullanım bilinmiyorsa token ve fiyat alanları None, maliyet 0 olur."""
+
+    code: FailureCode
+    model_id: uuid.UUID
+    fallback_from_model_id: uuid.UUID | None
+    input_tokens: int | None
+    output_tokens: int | None
+    input_per_mtok: int | None
+    output_per_mtok: int | None
+    cost: int
+    usage_estimated: bool
+
+    @classmethod
+    def without_usage(cls, model_id: uuid.UUID, code: FailureCode) -> Self:
+        """Kullanımı model'den öğrenilemeyen hata. model_id tahmindeki birinci tercihtir."""
+        return cls(
+            code=code,
+            model_id=model_id,
+            fallback_from_model_id=None,
+            input_tokens=None,
+            output_tokens=None,
+            input_per_mtok=None,
+            output_per_mtok=None,
+            cost=0,
+            # model isteği hiç kabul etmediyse kullanım kesin olarak sıfırdır, tahmin değildir.
+            usage_estimated=code != "model_unavailable",
+        )
