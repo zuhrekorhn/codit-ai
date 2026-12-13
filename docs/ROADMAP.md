@@ -19,17 +19,16 @@ Yayın sonrası: video üretimi, PDF/doküman yükleme, router v2 (beğeni veris
 
 ## Sprint takvimi
 
-Sprintler birer haftadır. Tarihler tahminidir. 13 Aralık'ta gerçek hıza göre yeniden güncelledim.
+Sprintler birer haftadır. Tarihler tahminidir. 14 Aralık'ta gerçek hıza göre yeniden güncelledim.
 
 | Sprint | Tarih | İş |
 |---|---|---|
 | 1 | 7–13 Ara | Faz 1, Faz 2 ve Faz 3'ün dilim A'sı (3.1–3.10). Son plana göre dilim A 3 Ocak'ta bitecekti. |
-| 2 | 14–20 Ara | Dilim A'nın kapanışı (3.11) ve 3.12–3.15 (durdurma, yeniden üretme, sohbet listesi ve ekranı) |
-| 3 | 21–27 Ara | 3.16–3.22 (düğmeler, markdown, uzun sohbet, hız sınırı, `/ready`, temizlik görevi) → **dilim B biter**, dilim C alt issue'lara bölünür |
-| 4–5 | 28 Ara–10 Oca | Faz 3, dilim C (yılbaşı haftası hafif) → **Faz 3 biter** |
-| 6+ | 11 Oca → | Faz 4 (başında alt issue'lara bölünür) |
+| 2 | 14–20 Ara | Dilim B'nin kapanışı (3.22) ve dilim C'nin ilk yarısı (3.23–3.30): kararlar, onay ekranı, `account-worker` ve hesap silme olayını dinleyen servisler |
+| 3 | 21–27 Ara | Dilim C'nin ikinci yarısı (3.31–3.37): hesap silme, beğeni, giriş sayfası teması, güvenlik kontrolleri → **Faz 3 biter** |
+| 4+ | 28 Ara → | Faz 4 (alt issue'lara 3.37'de bölünür, yılbaşı haftası hafif) |
 
-Dilim A'yı planladığımdan üç hafta önce yazdım, bu yüzden sonraki tarihleri de üç hafta öne aldım. Daha fazla öne almadım, çünkü dilim C'de benim dışımdaki kişilere bağlı kararlar var. Faz 4 gerçek modellerle başlıyor. API anahtarları Ocak ortasında gelmezse Faz 4'ün model işleri bekler, hızlı çalışmam bunu değiştirmez.
+Dilim A ve B'nin kodu 14 Aralık'ta bitti. Önceki planda dilim B 27 Aralık'ta, Faz 3 ise 10 Ocak'ta bitiyordu. Faz 3'ü iki hafta öne aldım. KVKK danışmanının cevapları gelene kadar saklama sürelerini ve onay listesini geçici tutacağım, bu yüzden dilim C onları beklemiyor. Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekler. Anahtarlar Ocak ortasında gelmezse o işler gecikir, hızlı çalışmam bunu değiştirmez.
 
 ### Faz 3'ün dilimleri
 
@@ -39,7 +38,7 @@ Faz 3'ü katman katman değil, uçtan uca dilimlerle yazıyorum. Böylece parça
 - **Dilim B:** Günlük kullanılabilir sohbet. Durdurma, yeniden üretme, sohbet listesi, silme, uzun sohbeti kırpma, hız sınırı.
 - **Dilim C:** Kişisel veri ve kapanış. Onay ekranı, hesap silme, beğeni butonları, güvenlik kontrolleri.
 
-Dilim B'nin alt issue'ları #163–#173. Dilim C'ninkiler henüz açık değil, onları dilim B'nin kapanışında (#173) açacağım. #173 bitmeden dilim C'ye başlamayacağım. Dilim C bitene kadar dışarıdan kullanıcı almayacağım.
+Dilim B'nin alt issue'ları #163–#173, dilim C'ninkiler #191–#205. Dilim C bitene kadar dışarıdan kullanıcı almayacağım.
 
 Faz 1'de yalnızca ilk mesajın ihtiyaç duyduğu API'ler (account, chat, model) yazılır. billing, usage ve media-jobs API'leri (1.13–1.15) kendi fazlarının başında yazılır: kod başlayınca öğrenilenler onları değiştirebilir (karar 2026-12-09).
 
