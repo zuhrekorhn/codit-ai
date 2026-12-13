@@ -33,6 +33,7 @@ def _app() -> FastAPI:
         logger.info("ping.received")
         return {"trace_id": current_trace_id()}
 
+    @app.get("/ready")
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -111,10 +112,11 @@ def test_traceparent_yoksa_yeni_iz_baslar(
     assert len(trace_id) == 32
 
 
-def test_health_izlenmez(traced: tuple[TestClient, InMemorySpanExporter]) -> None:
+@pytest.mark.parametrize("path", ["/health", "/ready"])
+def test_saglik_uclari_izlenmez(traced: tuple[TestClient, InMemorySpanExporter], path: str) -> None:
     client, exporter = traced
 
-    client.get("/health")
+    assert client.get(path).status_code == 200
 
     assert exporter.get_finished_spans() == ()
 

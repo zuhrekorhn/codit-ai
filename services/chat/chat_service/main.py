@@ -11,6 +11,7 @@ from codit_platform.health import health_router
 from codit_platform.http_client import ServiceClient, ServiceTokenProvider
 from codit_platform.log import configure_logging
 from codit_platform.problems import add_problem_handlers
+from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
@@ -86,6 +87,7 @@ def create_app(
 
     app = FastAPI(title="chat", lifespan=lifespan)
     app.include_router(health_router)
+    app.include_router(ready_router(engine, redis_url=settings.redis_url.get_secret_value()))
     saved = SqlSavedConversations(engine, cipher)
     app.include_router(conversations_router(ManageConversations(saved, model_service)))
     app.include_router(messages_router(read, CancelAnswer(answers, model_service, read)))

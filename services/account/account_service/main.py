@@ -10,6 +10,7 @@ from codit_platform.health import health_router
 from codit_platform.http_client import ServiceClient, ServiceTokenProvider
 from codit_platform.log import configure_logging
 from codit_platform.problems import add_problem_handlers
+from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
@@ -53,6 +54,7 @@ def create_app(
     app = FastAPI(title="account", lifespan=lifespan)
     profiles = SqlProfileRepository(engine)
     app.include_router(health_router)
+    app.include_router(ready_router(engine))
     open_profile = OpenProfile(profiles, KeycloakIdentityProvider(keycloak_admin))
     app.include_router(me_router(open_profile, GetProfile(profiles)))
     add_problem_handlers(app)

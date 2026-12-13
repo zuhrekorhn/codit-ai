@@ -26,7 +26,7 @@ uv run uvicorn --factory chat_service.main:app_from_env --reload
 
 `.env`'de `CHAT_DATABASE_URL`, `CHAT_MASTER_KEYS`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_CHAT_CLIENT_SECRET`, `MODEL_URL` ve `CHAT_REDIS_URL` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor. Servis açılırken veritabanına bağlanır, bu yüzden migration'ların önceden uygulanmış olması gerekir.
 
-Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler kökte `uv run pytest` ile çalışır.
+Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` adresi veritabanına ve Redis'e ulaşılıp ulaşılmadığını söyler, ulaşılamıyorsa `503` döner. Testler kökte `uv run pytest` ile çalışır.
 
 ## Veritabanı ve migration
 

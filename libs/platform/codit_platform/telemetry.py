@@ -30,8 +30,9 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
 from codit_platform.config import PlatformSettings
 from codit_platform.log import RedactSensitiveFields
 
-# Docker ve Traefik /health'e sık sık bakar. Bu kontroller izlenseydi izler dolardı.
-_EXCLUDED_URLS = "/health"
+# Docker ve Traefik /health'e sık sık bakar, /ready de bir kontrol ucudur. Bunlar izlenseydi
+# izler dolardı.
+_EXCLUDED_URLS = "/health,/ready"
 
 # Göndericinin kendi kullandığı logger'lar. İzleme kapalıyken gönderici "gönderemedim"
 # diye uyarı yazar. Bu uyarılar OTLP ile gönderilmeye çalışılsaydı her başarısız

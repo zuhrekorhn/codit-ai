@@ -40,11 +40,13 @@ RABBITMQ_API = "http://127.0.0.1:15672/api"
 # RabbitMQ'ya sürekli bağlı duran süreçler. Bağlantı adları compose.yaml'daki ?name= değeri.
 WORKERS = ("chat-worker", "usage-worker")
 
-# chat konteynerinin içinden, yani Docker ağından ulaşılması gereken adresler.
+# chat konteynerinin içinden, yani Docker ağından ulaşılması gereken adresler. Servislerin /ready
+# ucu veritabanlarına ve Redis'e de ulaştıklarını gösterir.
 IN_NETWORK_TARGETS = [
-    "http://account:8000/health",
-    "http://model:8000/health",
-    "http://usage:8000/health",
+    "http://account:8000/ready",
+    "http://chat:8000/ready",
+    "http://model:8000/ready",
+    "http://usage:8000/ready",
     "http://litellm:4000/health/liveliness",
     "http://keycloak:8080/realms/codit/protocol/openid-connect/certs",
 ]
@@ -162,7 +164,7 @@ def check_in_network() -> str:
     failed = [f"{url} ({status})" for url, status in result.items() if status != 200]
     if failed:
         raise CheckError("ulaşılamadı: " + ", ".join(failed))
-    return "chat; account, model, usage, LiteLLM ve Keycloak'a ulaştı"
+    return "dört servis hazır, chat LiteLLM'e ve Keycloak'a da ulaştı"
 
 
 def check_service_token() -> str:

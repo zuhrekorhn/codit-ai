@@ -1,6 +1,6 @@
 # usage servisi
 
-Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). API'de şimdilik yalnızca `GET /health` ucu var, rapor uçları sonraki fazlarda yazılacak.
+Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). API'de şimdilik yalnızca `GET /health` ve `GET /ready` uçları var, rapor uçları sonraki fazlarda yazılacak.
 
 ## Sorumluluk
 Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporlarını sunar. Mesaj içeriği görmez.
@@ -23,10 +23,12 @@ Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs
 Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla açılır:
 
 ```
-uv run uvicorn usage_service.main:app --reload
+uv run uvicorn --factory usage_service.main:app_from_env --reload
 ```
 
-Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler kökte `uv run pytest` ile çalışır.
+`.env`'de `USAGE_DATABASE_URL` olmalı, örneği `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor.
+
+Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` adresi veritabanına ulaşılıp ulaşılmadığını söyler, ulaşılamıyorsa `503` döner. Testler kökte `uv run pytest` ile çalışır.
 
 ## Veritabanı ve migration
 
