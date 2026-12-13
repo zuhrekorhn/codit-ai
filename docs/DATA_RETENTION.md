@@ -1,0 +1,83 @@
+# Saklama süreleri ve hesap silme
+
+Bu belge hangi verinin ne kadar saklandığını, hesap silinince ne olduğunu ve bir süre değişirse nereye dokunacağımı anlatır (#191).
+
+## Durum: geçici
+
+Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve muhasebecinin cevabını (#19) beklemeden kodu yazabilmek için benzer ürünlerin yaptığını ve yönetmeliğin sınırlarını temel aldım. Cevap gelince yalnızca aşağıdaki tabloyu ve yanında yazan yeri değiştireceğim. Dışarıdan kullanıcı almadan önce tabloda "teyit bekliyor" yazan satır kalmayacak.
+
+## Süreler
+
+| Veri | Süre | Durum | Değişirse nereye dokunacağım |
+| --- | --- | --- | --- |
+| Kullanıcının sildiği sohbet | 30 gün sonra kalıcı silinir | Danışman teyidi bekliyor | `DELETED_KEPT_FOR`, `services/chat/chat_service/application/manage_conversations.py` |
+| Hesabını silen kullanıcının sohbetleri | 10 dakika sonra kalıcı silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | #198'de yazılacak, `chat` |
+| Hesabını silen kullanıcının Keycloak kaydı ve adı | 25 gün sonra kalıcı silinir | Danışman teyidi bekliyor | #199'da yazılacak, `account` |
+| Onay geçmişi ve silme kaydı | Hesap silindikten 3 yıl sonra silinir | Danışman teyidi bekliyor | #199'da yazılacak, `account` |
+| Silinmiş hesapların listesi (`tbl_deleted_accounts`) | 3 yıl | Danışman teyidi bekliyor | #197 ve #198'de yazılacak, ortak süre `libs/platform` içinde |
+| Kullanım kayıtları | 2 yıl, hesap silinince hemen isimsizleşir | Danışman teyidi bekliyor | `services/usage/SCHEMA.md`. 2 yıllık silmenin kodu henüz yok |
+| Fatura ve ödeme kayıtları | Cevap gelene kadar silinmez | Muhasebeci ve danışman cevabı bekliyor | Faz 5 ve Faz 9, `billing` |
+| Tekrar istek anahtarı | 24 saat | Kesin, teknik karar | `REQUEST_KEYS_KEPT_FOR`, `services/chat/chat_service/adapters/cleanup.py` |
+| Gönderilmiş olay | 7 gün | Kesin, teknik karar | `SENT_EVENTS_KEPT_FOR`, `libs/platform/codit_platform/cleanup.py` |
+| İşlenmiş olay kaydı | 90 gün | Kesin, teknik karar | `PROCESSED_EVENTS_KEPT_FOR`, `libs/platform/codit_platform/cleanup.py` |
+
+Misafirin sohbeti ve deneme oturumu (öneri 7 gün), yüklenen dosyalar, yedekler ve admin denetim kaydı bu tabloda yok. Her birine kendi fazında karar vereceğim.
+
+Süreler kodda adı olan birer sabittir, ortam ayarı değildir. Bir saklama süresinin geliştirme ortamında başka, canlıda başka olması için bir neden yok. Sabiti değiştirmek tek satırlık bir iştir ve değişiklik git geçmişinde görünür.
+
+Silinen sohbetin 30 günü, silme anında satıra yazılır (`purge_after`). Süreyi değiştirirsem daha önce silinmiş sohbetler eski süreyle devam eder. Süre kısalırsa onları ayrıca güncellemem gerekir.
+
+## Neden bu süreler
+
+- **Benzer ürünler.** ChatGPT ve Claude, silinen sohbeti 30 gün içinde kalıcı siliyor. İkisinde de hesap silme geri alınamıyor. ChatGPT'de silinen hesabın e-postasıyla ancak 30 gün sonra yeniden üye olunabiliyor. Perplexity de hesabı 30 gün içinde siliyor, ama bu sürede yeniden giriş yapan kullanıcı silmeyi durdurabiliyor.
+- **Yönetmelik.** Kişisel Verilerin Silinmesi Yönetmeliği, kullanıcının silme talebinin en geç 30 gün içinde sonuçlandırılmasını istiyor. Silme işlemlerinin kaydı da en az 3 yıl saklanıyor.
+- **25 gün.** Keycloak kaydını 30. günde silmeye kalkarsam tek bir hata yasal süreyi aşmama yeter. 5 günü yeniden deneme payı olarak bıraktım.
+- **Geri alma yok.** Perplexity'nin yaptığı gibi bir bekleme koymadım. Hesap silme zaten parolayı yeniden soruyor ve ne silineceğini söylüyor. Bekleme koysaydım sohbetleri 10 dakikada silemezdim.
+
+Kaynaklar (14 Aralık 2026'da baktım): [ChatGPT hesap silme](https://help.openai.com/en/articles/6378407-how-to-delete-your-account), [Claude saklama süreleri](https://privacy.claude.com/en/articles/10023548-how-long-do-you-store-my-data), [Claude hesap silme](https://support.claude.com/en/articles/9028421-delete-your-claude-account), [Perplexity hesap silme](https://www.perplexity.ai/help-center/en/articles/10354879-account-deletion.md), [KVKK yönetmeliği](https://www.kvkk.gov.tr/Icerik/5441/KISISEL-VERILERIN-SILINMESI-YOK-EDILMESI-VEYA-ANONIM-HALE-GETIRILMESI-HAKKINDA-YONETMELIK).
+
+## Hesap silinince ne olur
+
+Örnek: Ayşe 1 Mart'ta hesabını siler.
+
+| Ne zaman | Ne olur |
+| --- | --- |
+| Hemen | Ayşe'nin oturumları kapanır, yeniden giriş yapamaz. `user.deleted` olayı yayınlanır. |
+| Birkaç saniye sonra | Sohbetleri ekrandan kalkar. Kullanım kayıtları isimsizleşir, sayılar kalır. |
+| 10 dakika sonra | Sohbetleri kalıcı silinmeye hazır olur. Saatte bir çalışan temizlik görevi ilk turunda siler. |
+| 26 Mart | Keycloak'taki kaydı silinir. E-postasını Keycloak dışında tutan servis olmadığı için o da gitmiş olur (yedekler hariç). Aynı e-postayla yeni hesap açılabilir. `account`'taki adı silinir. |
+| 3 yıl sonra | `account`'ta kalan satır ve onay geçmişi silinir. |
+
+26 Mart ile 3 yıl arasında `account`'ta yalnızca bir numara, hesabın açılış ve silinme zamanı ve onay geçmişi kalır. Bunlar silmenin yapıldığını gösteren kayıttır. Numaranın kime ait olduğu artık bulunamaz. Bunun karşılığında, 25 günden sonra "bu onayı şu kişi vermişti" de diyemem. Danışmana bunun yeterli olup olmadığını soracağım.
+
+## Silmeden sonra gelen veri
+
+Ayşe hesabını sildiğinde elindeki token birkaç dakika daha geçerlidir. Akan bir cevabın olayı da `user.deleted`'den sonra gelebilir. Olayı bir kez işleyip geçsem bu veri silinmeden kalırdı.
+
+Bunu bir listeyle çözeceğim. `user.deleted` olayını dinleyen her servis, silinen çalışma alanını kendi `tbl_deleted_accounts` tablosuna yazar.
+
+| Sütun | Tür | Açıklama |
+| --- | --- | --- |
+| `workspace_id` | uuid | Birincil anahtar. Silinen hesabın çalışma alanı. |
+| `user_id` | uuid | Silinen kullanıcı. |
+| `deleted_at` | timestamptz | Olayın bu serviste işlendiği zaman. |
+
+Temizlik görevi her turunda bu listedeki alanlara ait yeni veri var mı diye bakar ve aynı silme kuralını yeniden uygular. `chat` sohbetleri siler, `usage` kayıtları isimsiz yapar. Kural iki kez çalışınca sonuç değişmez.
+
+Görev yalnızca son 90 günde silinen hesaplara bakar. Ölü mektup kuyruğundan elle geri koyacağım bir olay en fazla 90 günlük olabilir, daha geç veri gelmez. Satır 3 yıl kalır, çünkü servisin silmeyi yaptığının kaydı da budur.
+
+Yalnızca bir süre sonra ikinci kez çalışan bir görev de düşündüm. O görevin de hangi alanların silindiğini bir yerde tutması gerekirdi ve süreyi yanlış seçersem geç gelen veri yine kalırdı.
+
+## Veri indirme
+
+ChatGPT ve Claude'da kullanıcı ayarlardan verisini istiyor, dosya hazır olunca indirme bağlantısı geliyor ve bağlantı 24 saat geçerli. Ben de böyle yapacağım.
+
+Bunun için e-posta gönderebilmem gerekiyor, e-posta ayarı ise Faz 5'te geliyor (#49). Bu yüzden veri indirmeyi Faz 5'e koydum. Veri indirme hazır olmadan dışarıdan kullanıcı almayacağım. Hangi servisin dosyayı toplayacağına Faz 5'te karar vereceğim.
+
+## Danışmana sorulacaklar
+
+- Tabloda "teyit bekliyor" yazan süreler uygun mu?
+- Onay geçmişini kimliği belli olmadan 3 yıl saklamak yeterli mi, yoksa kime ait olduğunu da saklamam mı gerekiyor?
+- Kullanım kayıtlarında kimliği sabit bir numarayla değiştirmem anonim hale getirme sayılır mı?
+- Kullanıcının tek bir sohbeti silmesi de 30 günlük süreye giriyor mu?
+- Faturalar kaç yıl saklanacak ve hesap silinince üzerindeki hangi bilgiler kalacak? (muhasebeci)

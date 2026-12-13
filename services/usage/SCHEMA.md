@@ -211,7 +211,9 @@ Hesap silinince sayılar kalır, kişiyle bağlantı kopar. Kimlik alanları bo�
 
 1. `tbl_usage_records`: `user_id` olaydaki kullanıcıya eşit olan ve `workspace_id` olaydaki alanlardan biri olan kayıtlarda iki alan da sabite çevrilir. Sayılar, maliyet ve fiyat kopyaları değişmez.
 2. `tbl_usage_daily`: o alanların her (gün, model) satırı, aynı gün ve modelin "silinmiş hesaplar" satırına eklenir (yoksa açılır): istek, hata, token, birim, `total_cost`, `lost_cost` toplanır. Sonra alanın kendi satırı silinir.
-3. Olay `tbl_processed_events`'e yazılır.
+3. Silinen çalışma alanı `tbl_deleted_accounts`'a, olay `tbl_processed_events`'e yazılır.
+
+Kullanım olayı `user.deleted`'den sonra da gelebilir. Temizlik görevi her turunda `tbl_deleted_accounts`'taki alanlara bakar ve kimliği duran kayıt bulursa aynı kuralı ona da uygular. Tablo ve nedeni [saklama süreleri](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri) belgesinde. Tabloyu #197'de ekleyeceğim.
 
 Admin panelinde silinmiş hesapların harcaması ayrı bir satır olarak görünür; ücretsiz deneme maliyeti temiz kalır. Sayıların da silinmesi gerekirse (KVKK danışmanı, #19) değişiklik yalnızca bu işleyicidedir.
 

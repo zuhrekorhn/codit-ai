@@ -315,22 +315,22 @@ Sonuç: `billing` rezervi iptal eder (kredi kesilmez), `usage` başarısız kayd
 
 ### Silme
 
-- Kullanıcı sohbeti silince `deleted_at` doldurulur, sohbet ekranda görünmez. `purge_after` da `deleted_at` + saklama süresi olur (öneri 30 gün, KVKK danışmanıyla netleşecek). Bu süre yanlışlıkla silinen sohbeti geri getirebilmek içindir.
+- Kullanıcı sohbeti silince `deleted_at` doldurulur, sohbet ekranda görünmez. `purge_after` da `deleted_at` + saklama süresi olur (30 gün, danışman teyidine kadar geçici, bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)). Bu süre yanlışlıkla silinen sohbeti geri getirebilmek içindir.
 - Bir temizlik görevi `purge_after` zamanı geçmiş sohbetleri, mesajlarını ve içeriklerini kalıcı olarak siler (KVKK).
 
 ### Hesap silme
 
 Hesap silmede geri alma yoktur, bu yüzden veri beklemeden gider (karar 2026-12-10). `user.deleted` olayı gelince tek bir transaction içinde:
 
-1. Olaydaki `workspace_ids` alanlarına ait, henüz silinmemiş bütün sohbetlerde `deleted_at` doldurulur. `purge_after` ise `deleted_at` + 10 dakika olur. Sohbetler ekrandan hemen kalkar.
+1. Olaydaki `workspace_ids` alanlarına ait bütün sohbetlerde `purge_after` şimdiki zaman + 10 dakika olur. Silinmemiş olanlarda `deleted_at` de doldurulur ve sohbetler ekrandan hemen kalkar. Kullanıcının daha önce sildiği sohbetler de 30 günü beklemez. 10 dakikadan önce silinecek bir sohbet varsa onun zamanı uzatılmaz.
 2. Bu sohbetlerde akan bir cevap varsa `cancel_requested_at` doldurulur. Cevabı üreten süreç işareti görür ve cevabı durdurur.
-3. Olay `tbl_processed_events`'e yazılır.
+3. Silinen çalışma alanı `tbl_deleted_accounts`'a, olay `tbl_processed_events`'e yazılır.
 
 10 dakikalık bekleme, akan cevabın bitip son halini yazabilmesi içindir. Bu süre cevap süre sınırından ve bekçi görevin payından (bugün 7 dakika) uzundur. Bekleme bitince temizlik görevi sohbetleri, mesajları, içerikleri ve tekrar istek anahtarlarını (`tbl_idempotency_keys`) kalıcı olarak siler.
 
-Durdurulan cevaplar normal yoldan biter ve `message.completed` (`finish_reason = cancelled`) yayınlanır. Bu olaylar `usage`'a `user.deleted`'den sonra ulaşabilir. `usage` onları ikinci temizlik geçişinde isimsiz yapar (bkz. account şeması, Açık sorular).
+Durdurulan cevaplar normal yoldan biter ve `message.completed` (`finish_reason = cancelled`) yayınlanır. Bu olaylar `usage`'a `user.deleted`'den sonra ulaşabilir. `usage` onları temizlik görevinde isimsiz yapar.
 
-Hesap silindikten sonra elde kalan token'la yeni bir sohbet açılabilir. Bu boşluk her serviste aynıdır, ikinci bir temizlik geçişiyle kapatılacak (bkz. account şeması, Açık sorular).
+Hesap silindikten sonra elde kalan token'la yeni bir sohbet açılabilir. Temizlik görevi her turunda `tbl_deleted_accounts`'taki alanlara bakar ve böyle bir sohbet bulursa aynı kuralı ona da uygular. Tablo ve nedeni [saklama süreleri](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri) belgesinde. Tabloyu #198'de ekleyeceğim.
 - Hiç üye olmamış ziyaretçilerin anonim sohbetleri de belirli bir süre sonra kalıcı olarak silinir. Temizlik görevi bunları `workspace_id IS NULL` ile seçer: hesaba bağlanmış sohbette `trial_session_id` dolu kaldığı için o sütuna bakmak, bağlanmış sohbeti de silerdi.
 
 ## Verilen kararlar
@@ -354,5 +354,4 @@ Hesap silindikten sonra elde kalan token'la yeni bir sohbet açılabilir. Bu bo�
 
 ## Açık sorular
 
-- Silinen sohbetler kaç gün sonra kalıcı olarak silinecek? (Öneri: 30 gün. KVKK danışmanıyla netleşecek.)
 - Hiç üye olmamış ziyaretçinin anonim sohbeti kaç gün tutulacak? (Öneri: 7 gün.)

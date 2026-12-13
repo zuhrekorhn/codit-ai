@@ -95,6 +95,7 @@ services/<ad>/
 ## Kişisel veri
 
 - Bir servis kullanıcıya ait veri tutan bir tablo açtığında, o tablo için `user.deleted` işleyicisini de aynı fazda yazar. Hesap silme sona bırakılmaz.
+- Saklama süreleri [DATA_RETENTION.md](DATA_RETENTION.md) belgesindedir. Bir süre eklenince ya da değişince belgedeki tablo da aynı PR'da güncellenir.
 - Log'a mesaj içeriği ve kişisel veri yazılmaz.
 - KVKK metinleri (aydınlatma, rıza, sözleşmeler) hazır olmadan dışarıdan kullanıcı alınmaz. Metinler hazır olana kadar onay ekranı taslak metinle çalışır.
 

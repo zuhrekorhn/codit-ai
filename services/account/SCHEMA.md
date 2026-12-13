@@ -148,7 +148,7 @@ KVKK gereği "kim, hangi metne, ne zaman onay verdi, sonra geri aldı mı?" soru
 Kurallar:
 
 - `consent_type` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
-- Satırlar değiştirilmez ve silinmez.
+- Hesap açıkken satırlar değiştirilmez ve silinmez. Hesap silinince 3 yıl daha kalır, sonra silinir (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)).
 - Bir türün geçerli durumu, o türün `created_at` sırasına göre en son satırıdır.
 - Kullanıcının geçerli onayı metnin son sürümüne ait değilse yeni metin gösterilir ve tekrar onay istenir.
 - Zorunlu onaylar (şimdilik `terms` ve `privacy_notice`) geri alınamaz; bunları istemeyen kullanıcı hesabını siler. İsteğe bağlı onaylar her zaman geri alınabilir ve geri alma sürüm kontrolüne takılmaz.
@@ -277,7 +277,9 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 1. Kullanıcı son 5 dakika içinde parolasını girmiş olmalıdır; değilse arayüz onu Keycloak'ta yeniden giriş yapmaya yollar.
 2. Tek bir transaction içinde `deleted_at` dolar ve `user.deleted` olayı `tbl_outbox` tablosuna yazılır.
 3. `account` kullanıcıyı Keycloak'ta devre dışı bırakır ve bütün oturumlarını kapatır; kullanıcı yeni token alamaz. Başarısız olursa arka planda yeniden denenir.
-4. Silinmiş hesapla gelen istekler `409 account_deleted` alır. Elde kalan erişim token'ı en fazla token ömrü kadar diğer servislerde geçerli kalır (bilinen sınır, bkz. `contracts/openapi/README.md`).
+4. 25 gün sonra `account-worker` Keycloak'taki kaydı siler, başarılı olunca `tbl_users` satırındaki `display_name` ve `keycloak_sub` değerlerinin yerine kişiyi göstermeyen değerler yazar. Keycloak cevap vermezse bir sonraki turda yeniden dener. Satırın kendisi onay geçmişiyle birlikte kalır.
+5. Hesap silindikten 3 yıl sonra satır, çalışma alanı, üyelik ve onaylar silinir.
+6. Silinmiş hesapla gelen istekler `409 account_deleted` alır. Elde kalan erişim token'ı en fazla token ömrü kadar diğer servislerde geçerli kalır (bilinen sınır, bkz. `contracts/openapi/README.md`).
 
 ## Verilen kararlar
 
@@ -287,6 +289,8 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 - `workspace_id` kimliğini bu servis üretir. Kullanıcı ile çalışma alanı arasında üyelik tablosu vardır.
 - Onaylar geçmiş olarak tutulur: her değişiklik yeni satırdır, onaylanan metnin sürümü kaydedilir.
 - IP ve cihaz bilgisi açık halde değil, gizli anahtarla alınmış hash olarak tutulur.
+- Hesap silinince Keycloak kaydı ve ad 25 gün, onay geçmişi 3 yıl sonra silinir. Süreler danışman teyidine kadar geçicidir (karar 2026-12-14, #191, bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)).
+- Veri indirme Faz 5'te, ChatGPT ve Claude'daki gibi ayarlardan istenen bir dosya olacak (karar 2026-12-14, #191).
 - Deneme hakkının asıl kontrolü tarayıcı ve cihazdır. IP yalnızca kötüye kullanımı yakalar (24 saatte eşik üstü oturum).
 
 ## Açık sorular
@@ -294,8 +298,7 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 - IP eşiği kaç olacak? (Öneri: 24 saatte 10 deneme oturumu. Gerçek kullanım verisiyle ayarlanacak.)
 - Cihaz kontrolü ne kadar süreyi kapsayacak? (Öneri: 30 gün.)
 - Deneme oturumları kaç gün saklanacak? (Öneri: anonim sohbetle aynı, 7 gün.)
-- Hesap silmenin sahibi bu servistir: `deleted_at` dolar ve `user.deleted` olayı yayınlanır, her servis kendi verisini kendi kuralına göre siler ya da isimsiz yapar (karar 2026-12-08). Açık kalanlar: Keycloak'taki kayıt nasıl silinecek, bu servisteki veriler (onaylar dahil) kaç gün sonra kalıcı silinecek?
-- Veri indirme talebi (KVKK) hangi servis tarafından toplanacak?
+- Veri indirme dosyasını hangi servis toplayacak? Faz 5'te karar verilecek (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md#veri-indirme)).
 - Onay metinleri (sözleşme, aydınlatma metni) nerede tutulacak ve sürümleri nasıl yönetilecek?
 - Onaylar Keycloak'ın kayıt sayfasında mı, yoksa ilk girişten sonra bizim ekranımızda mı alınacak? (Öneri: bizim ekranımızda; sürüm takibi bu tabloda kalır.)
 - Hangi onay türleri zorunlu, hangileri isteğe bağlı? Türlerin listesi KVKK danışmanıyla netleşecek.
@@ -304,4 +307,3 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 - Ücretsiz mesaj düşüldükten sonra cevap bizim taraftaki bir hatayla üretilemezse hak geri verilecek mi? (Öneri: evet, `message.failed` ile; dinleyici eklenince karar verilir.)
 - Cihaz parmak izini arayüz nasıl üretecek? Faz 4'te arayüz yazılırken seçilecek.
 - Günlük toplam ücretsiz mesaj tavanı kaç olacak? (Yönetim; aylık API bütçesiyle birlikte. Değer sonradan admin panelden değiştirilebilir.)
-- Hesap silindikten sonra elde kalan token'la (en fazla token ömrü kadar) yazılan veri, `user.deleted` işleyicisi çoktan çalıştıysa temizlenmeden kalabilir. Nasıl kapatılacak? (Öneri: her servisin kalıcı silme işi `workspace_id`'ye göre bir kez daha çalışır. Bekleme süresi yalnızca token ömrü olmamalı, arkada üretilen bir cevabın olayı da geç gelebilir. Süre "token ömrü + cevap süre sınırı + bekçi payı" olmalı, bugün token ömrü + 7 dakika. `usage` da bu ikinci geçişte geç gelen kayıtları isimsiz yapar. Hesap silme kodu yazılırken karar verilir.)

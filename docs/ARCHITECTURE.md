@@ -113,6 +113,7 @@ Ortamlar: geliştirme (yerel `docker compose up`), staging, canlı.
 - Sırlar her ortamda ayrıdır: geliştirmede `.env`, CI'da GitHub Secrets, staging ve canlıda sunucudaki `.env`. Asıl kopyalar bir parola yöneticisinde durur. Canlıdaki gerçek veriler staging'e kopyalanmaz (ADR 0009).
 - Mesajlar ileride model eğitiminde kullanılabilir. Yalnızca `product_improvement` izni açık olan üyelerin mesajları, kişisel bilgileri temizlenerek alınır. Ücretsiz deneme mesajları alınmaz (ADR 0009).
 - Admin işlemleri değiştirilemez bir denetim kaydına yazılır. Her servis kendi işlemlerinin kaydını kendi veritabanında, değişiklikle aynı transaction'da tutar (ADR 0008).
+- Saklama süreleri ve hesap silme [DATA_RETENTION.md](DATA_RETENTION.md) belgesinde. Süreler danışman teyidine kadar geçicidir.
 - Ücretsiz deneme için Turnstile + IP/cihaz limiti.
 - Hız sınırı iki katmandır: gateway IP adresine göre sınırlar (bot ve aşırı istek dalgası), servis kullanıcıya göre sınırlar (`libs/platform` + Redis, token doğrulandıktan sonra). Gateway JWT doğrulamaz; ayrıntı ve gerekçe ADR 0004 güncellemesinde.
 - Hukuki kontrol listesi (avukat/KVKK danışmanı ile doğrulanacak): aydınlatma metni, ürün geliştirme için açık rıza, yurt dışına aktarım, saklama ve imha, silme/indirme talepleri, sağlayıcı veri ayarları, kullanıcı ve mesafeli satış sözleşmeleri, mesajların model eğitiminde kullanılması (rıza metni, iznin geri alınması, sağlayıcıların çıktı kullanım şartları; ADR 0009).
