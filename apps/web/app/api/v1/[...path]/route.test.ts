@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { servers, SESSION_SECRET, startFakeServers, WEB } from "@/test/fake-servers";
 
-import { GET, POST } from "./route";
+import { DELETE, GET, PATCH, POST } from "./route";
 
 const CONVERSATIONS = "/v1/workspaces/w1/conversations";
 
@@ -59,6 +59,43 @@ test("adresteki sorgu da iletilir", async () => {
   await GET(await browserRequest(`${CONVERSATIONS}?limit=5`));
 
   expect(url).toBe(`http://127.0.0.1:8000${CONVERSATIONS}?limit=5`);
+});
+
+test("ad değiştirme gövdesiyle iletilir", async () => {
+  let received: Request | undefined;
+  servers.service = (request) => {
+    received = request.clone();
+    return Response.json({ id: "c1", title: "Yeni ad" });
+  };
+  const body = JSON.stringify({ title: "Yeni ad" });
+
+  const response = await PATCH(
+    await browserRequest(`${CONVERSATIONS}/c1`, { method: "PATCH", body }),
+  );
+
+  expect(response.status).toBe(200);
+  expect(received?.method).toBe("PATCH");
+  expect(await received?.json()).toEqual({ title: "Yeni ad" });
+});
+
+test("silmenin gövdesiz 204 cevabı olduğu gibi döner", async () => {
+  servers.service = () => new Response(null, { status: 204 });
+
+  const response = await DELETE(await browserRequest(`${CONVERSATIONS}/c1`, { method: "DELETE" }));
+
+  expect(response.status).toBe(204);
+  expect(servers.calls[0]).toMatchObject({ method: "DELETE", path: `${CONVERSATIONS}/c1` });
+});
+
+test("başka bir siteden gelen istek sohbet silemez", async () => {
+  const headers = { origin: "https://kotu.example" };
+
+  const response = await DELETE(
+    await browserRequest(`${CONVERSATIONS}/c1`, { method: "DELETE", headers }),
+  );
+
+  expect(response.status).toBe(403);
+  expect(servers.calls).toEqual([]);
 });
 
 test("cevap bitmesi beklenmeden parça parça iletilir", async () => {

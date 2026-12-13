@@ -45,7 +45,8 @@ Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa i
 2. Kullanıcı listede aşağı inince tarayıcı devamını ister.
 3. Sohbet değişince sayfa baştan açılmaz, yalnızca adres değişir. Liste bu yüzden yerinde kalır. Hangi sohbetin açık olduğunu her zaman adres söyler, geri ve ileri tuşları da böyle çalışır.
 4. Açılan sohbetin mesajları her seferinde yeniden okunur. Saklasaydım geri tuşu, sonradan gelen mesajları göstermezdi.
-5. Cevap akarken başka sohbete geçen kullanıcı cevabını kaybetmez. Geri dönünce cevap beklenir ve tamamı görünür.
+5. Sohbetin yanındaki üç noktalı düğme adını değiştirmeyi ve silmeyi açar. Silmeden önce onay sorulur. Adı değişen sohbet listede yerinde kalır. İşlem başarısız olursa pencere açık kalır ve nedeni yazar.
+6. Cevap akarken başka sohbete geçen kullanıcı cevabını kaybetmez. Geri dönünce cevap beklenir ve tamamı görünür.
 
 ## Ekranın tasarımı
 
@@ -81,6 +82,7 @@ npm run build         # canlıya çıkacak hali derler
 | `app/not-found.tsx` | Olmayan adreslerde çıkan sayfa |
 | `components/chat-app.tsx` | Giriş yapan kullanıcının ekranı. Adrese bakıp doğru sohbeti gösterir |
 | `components/sidebar.tsx` | Kenar çubuğu: sohbet listesi, yeni sohbet ve çıkış. Telefonda menü olarak açılır |
+| `components/conversation-actions.tsx` | Sohbetin menüsü, ad değiştirme penceresi ve silme onayı |
 | `components/saved-conversation.tsx` | Listeden seçilen sohbetin mesajlarını okur, sonra sohbet ekranını açar |
 | `components/chat.tsx`                  | Tek bir sohbetin ekranı: mesajlar ve yazı kutusu |
 | `components/composer.tsx`              | Yazı kutusu                                                                           |
@@ -88,7 +90,7 @@ npm run build         # canlıya çıkacak hali derler
 | `lib/use-chat.ts`                      | Ekrandaki sohbetin durumu                                                             |
 | `lib/turns.ts` | Kayıtlı mesajları soru-cevap çiftlerine çevirir |
 | `lib/use-conversations.ts` | Kenar çubuğundaki listenin durumu |
-| `lib/conversation.ts` | Sohbet listesini ve kayıtlı sohbetin mesajlarını okur |
+| `lib/conversation.ts` | Sohbet listesini ve mesajları okur, sohbetin adını değiştirir ve siler |
 | `lib/browser-client.ts` | Tarayıcıdan servislere giden istekler |
 | `lib/use-follow-bottom.ts`             | Cevap akarken kaydırma                                                                |
 | `app/auth/login`, `callback`, `logout` | Giriş, Keycloak'tan dönüş ve çıkış adresleri                                          |

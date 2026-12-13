@@ -70,3 +70,41 @@ export async function loadConversations(
     return null;
   }
 }
+
+const ONE = "/v1/workspaces/{workspace_id}/conversations/{conversation_id}";
+
+// İkisi de başarılıysa null, değilse hata kodunu döner.
+export async function renameConversation(
+  client: Client,
+  workspaceId: string,
+  id: string,
+  title: string,
+) {
+  try {
+    const { error } = await client.PATCH(ONE, {
+      params: { path: { workspace_id: workspaceId, conversation_id: id } },
+      body: { title },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    return error ? codeOf(error) : null;
+  } catch {
+    return "unreachable";
+  }
+}
+
+export async function deleteConversation(client: Client, workspaceId: string, id: string) {
+  try {
+    const { error, response } = await client.DELETE(ONE, {
+      params: { path: { workspace_id: workspaceId, conversation_id: id } },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    // 404: sohbet zaten yok, kullanıcının istediği olmuş.
+    return error && response.status !== 404 ? codeOf(error) : null;
+  } catch {
+    return "unreachable";
+  }
+}
+
+function codeOf(error: unknown) {
+  return (error as { code?: string }).code ?? "unknown";
+}

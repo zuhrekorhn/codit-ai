@@ -2,7 +2,12 @@
 import { useState } from "react";
 
 import { browserClient } from "./browser-client";
-import { type ConversationPage, loadConversations } from "./conversation";
+import {
+  type ConversationPage,
+  deleteConversation,
+  loadConversations,
+  renameConversation,
+} from "./conversation";
 
 export type ConversationList = ReturnType<typeof useConversations>;
 
@@ -27,13 +32,34 @@ export function useConversations(workspaceId: string, first: ConversationPage | 
     setPage((page) => (page ? { ...append(newest, page), nextCursor: page.nextCursor } : newest));
   }
 
+  // Adı değişen sohbet listede yerinde kalır, çünkü liste en son konuşulana göre sıralı.
+  async function rename(id: string, title: string) {
+    const code = await renameConversation(browserClient(), workspaceId, id, title);
+    if (!code) {
+      changeItems((items) => items.map((item) => (item.id === id ? { ...item, title } : item)));
+    }
+    return code;
+  }
+
+  async function remove(id: string) {
+    const code = await deleteConversation(browserClient(), workspaceId, id);
+    if (!code) changeItems((items) => items.filter((item) => item.id !== id));
+    return code;
+  }
+
+  function changeItems(change: (items: ConversationPage["items"]) => ConversationPage["items"]) {
+    setPage((page) => page && { ...page, items: change(page.items) });
+  }
+
   return {
     items: page?.items ?? [],
-    isEmpty: page?.items.length === 0,
+    isEmpty: page?.items.length === 0 && page.nextCursor === null,
     hasMore: page !== null && page.nextCursor !== null,
     status,
     loadMore,
     refresh,
+    rename,
+    remove,
   };
 }
 

@@ -8,6 +8,7 @@ export function stubPage() {
     "ResizeObserver",
     class {
       observe() {}
+      unobserve() {}
       disconnect() {}
     },
   );
@@ -27,6 +28,7 @@ export function stubPage() {
     },
   );
   Element.prototype.scrollTo = () => {};
+  Element.prototype.scrollIntoView = () => {};
   // İzlenen her şey ekrana girmiş gibi yapar.
   return { reachEnd: () => [...seen].forEach((report) => report()) };
 }

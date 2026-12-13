@@ -26,6 +26,12 @@ export function rejectedText(code: string) {
   return REJECTED[code] ?? "Mesajın gönderilemedi. Biraz sonra yeniden dene.";
 }
 
+// Sohbetin adı değiştirilemedi ya da sohbet silinemedi.
+export function changeFailedText(code: string) {
+  const isKnown = code === "not_found" || code === "unauthenticated";
+  return isKnown ? rejectedText(code) : "İşlem tamamlanamadı. Biraz sonra yeniden dene.";
+}
+
 export function failedText(code: string) {
   return FAILED[code] ?? "Cevap tamamlanamadı. Sorunu biraz sonra yeniden sorabilirsin.";
 }
