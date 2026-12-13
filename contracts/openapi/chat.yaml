@@ -568,7 +568,7 @@ components:
         selection_mode: { type: string, enum: [auto, manual] }
         selected_model_id: { type: [string, "null"], format: uuid }
         created_at: { type: string, format: date-time }
-        updated_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time, description: Son mesajın ya da yeniden üretmenin zamanı. Başlık ya da model seçimi değişince değişmez. }
     Message:
       type: object
       required: [id, conversation_id, seq, variant, variant_count, role, status, finish_reason, error_code, model_id, content, created_at, completed_at]

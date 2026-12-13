@@ -1,4 +1,4 @@
-"""Sohbet listesi ve tek sohbet uçları: HTTP'den gerçek PostgreSQL'e kadar."""
+"""Sohbet listesi, okuma, değiştirme ve silme uçları: HTTP'den gerçek PostgreSQL'e kadar."""
 
 import base64
 import uuid
@@ -7,17 +7,18 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import pytest
 import yaml
 from codit_platform.auth import User, current_user
-from httpx2 import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient, Response
 from jsonschema import Draft202012Validator
-from sqlalchemy import func, insert, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
-from chat_service.adapters.tables import conversations
+from chat_service.adapters.tables import conversations, messages
 from chat_service.config import ChatApiSettings
 from chat_service.domain.content import TextPart
 from chat_service.domain.conversation import (
@@ -91,14 +92,34 @@ class Chats:
         await self.set(conversation_id, deleted_at=func.now(), purge_after=func.now())
 
 
+class Upstream:
+    """Keycloak ile model'in yerine geçer. Durdurulması istenen cevapları tutar."""
+
+    def __init__(self) -> None:
+        self.cancelled: list[str] = []
+
+    async def __call__(self, request: httpx2.Request) -> Response:
+        if request.url.host != "model":
+            return Response(200, json={"access_token": "servis-token", "expires_in": 300})
+        self.cancelled.append(request.url.path)
+        return Response(202)
+
+
+@pytest.fixture
+def upstream() -> Upstream:
+    return Upstream()
+
+
 @pytest.fixture
 def chats(engine: AsyncEngine, cipher: DataKeyCipher) -> Chats:
     return Chats(engine, cipher)
 
 
 @pytest.fixture
-async def client(settings: ChatApiSettings, engine: AsyncEngine) -> AsyncIterator[AsyncClient]:
-    app = create_app(settings)
+async def client(
+    settings: ChatApiSettings, engine: AsyncEngine, upstream: Upstream
+) -> AsyncIterator[AsyncClient]:
+    app = create_app(settings, transport=httpx2.MockTransport(upstream))
     app.dependency_overrides[current_user] = lambda: User(
         uuid.uuid4(), frozenset({WORKSPACE}), frozenset()
     )
@@ -210,3 +231,164 @@ async def test_bozuk_imlec_dogrulama_hatasidir(client: AsyncClient, position: st
 
     assert response.status_code == 422
     assert response.json()["errors"] == [{"field": "cursor", "code": "invalid"}]
+
+
+async def test_baslik_degisir_ama_listedeki_yeri_degismez(
+    client: AsyncClient, engine: AsyncEngine, chats: Chats
+) -> None:
+    old = await chats.add("Eski", minutes=1)
+    await chats.add("Yeni", minutes=2)
+
+    response = await client.patch(f"{CONVERSATIONS}/{old}", json={"title": "  Gizli gezi  "})
+
+    assert response.status_code == 200
+    _assert_conversation(response.json())
+    assert response.json()["title"] == "Gizli gezi"
+    items = (await client.get(CONVERSATIONS)).json()["items"]
+    assert [item["title"] for item in items] == ["Yeni", "Gizli gezi"]
+    async with engine.connect() as connection:
+        titles = (await connection.execute(select(conversations.c.title_encrypted))).scalars()
+        assert all(b"Gizli" not in title for title in titles)
+
+
+AUTO, MANUAL = ModelPreference("auto", None), ModelPreference("manual", MODEL)
+OTHER_MODEL = uuid.uuid4()
+
+
+@pytest.mark.parametrize(
+    ("before", "change", "after"),
+    [
+        (AUTO, {"selection_mode": "manual", "selected_model_id": str(MODEL)}, MANUAL),
+        (MANUAL, {"selection_mode": "auto"}, AUTO),
+        (MANUAL, {"selection_mode": "manual"}, MANUAL),
+        (
+            MANUAL,
+            {"selected_model_id": str(OTHER_MODEL)},
+            ModelPreference("manual", OTHER_MODEL),
+        ),
+        (MANUAL, {"title": "Başka"}, MANUAL),
+        (AUTO, {"selected_model_id": None}, AUTO),
+    ],
+)
+async def test_model_secimi_degisir(
+    client: AsyncClient,
+    chats: Chats,
+    before: ModelPreference,
+    change: dict[str, Any],
+    after: ModelPreference,
+) -> None:
+    id_ = await chats.add("Sohbet", preference=before)
+
+    response = await client.patch(f"{CONVERSATIONS}/{id_}", json=change)
+
+    body = (await client.get(f"{CONVERSATIONS}/{id_}")).json()
+    assert (response.status_code, response.json()) == (200, body)
+    model_id = None if after.model_id is None else str(after.model_id)
+    assert (body["selection_mode"], body["selected_model_id"]) == (after.mode, model_id)
+
+
+@pytest.mark.parametrize(
+    ("before", "change"),
+    [
+        (AUTO, {"selection_mode": "manual"}),
+        (AUTO, {"selected_model_id": str(MODEL)}),
+        (MANUAL, {"selected_model_id": None}),
+        (MANUAL, {"selection_mode": "auto", "selected_model_id": str(MODEL)}),
+    ],
+)
+async def test_secim_ile_model_uyusmazsa_hicbir_sey_degismez(
+    client: AsyncClient, chats: Chats, before: ModelPreference, change: dict[str, Any]
+) -> None:
+    path = f"{CONVERSATIONS}/{await chats.add('Sohbet', preference=before)}"
+    original = (await client.get(path)).json()
+
+    response = await client.patch(path, json=change | {"title": "Yeni başlık"})
+
+    assert (response.status_code, response.json()["code"]) == (422, "model_required")
+    assert (await client.get(path)).json() == original
+
+
+@pytest.mark.parametrize(
+    ("change", "field", "code"),
+    [
+        ({}, "body", "invalid"),
+        ({"title": "   "}, "title", "too_short"),
+        ({"title": "a" * 201}, "title", "too_long"),
+        ({"title": None}, "title", "invalid_format"),
+        ({"selection_mode": None}, "selection_mode", "invalid"),
+    ],
+)
+async def test_gecersiz_degisiklik_reddedilir(
+    client: AsyncClient, chats: Chats, change: dict[str, Any], field: str, code: str
+) -> None:
+    response = await client.patch(f"{CONVERSATIONS}/{await chats.add('Sohbet')}", json=change)
+
+    assert response.status_code == 422
+    assert response.json()["errors"] == [{"field": field, "code": code}]
+
+
+async def test_silinen_sohbet_kaybolur_ve_30_gun_sonra_temizlenir(
+    client: AsyncClient, engine: AsyncEngine, chats: Chats
+) -> None:
+    id_ = await chats.add("Silinecek")
+    await chats.add("Kalacak")
+
+    responses = [await client.delete(f"{CONVERSATIONS}/{id_}") for _ in range(2)]
+
+    assert [(response.status_code, response.content) for response in responses] == [(204, b"")] * 2
+    assert (await client.get(f"{CONVERSATIONS}/{id_}")).status_code == 404
+    assert (await client.get(f"{CONVERSATIONS}/{id_}/messages")).status_code == 404
+    items = (await client.get(CONVERSATIONS)).json()["items"]
+    assert [item["title"] for item in items] == ["Kalacak"]
+    async with engine.connect() as connection:
+        kept = conversations.c.purge_after - conversations.c.deleted_at
+        query = select(kept).where(conversations.c.id == id_)
+        assert (await connection.execute(query)).scalar_one() == timedelta(days=30)
+
+
+async def test_tekrar_silmek_temizlik_zamanini_ertelemez(
+    client: AsyncClient, engine: AsyncEngine, chats: Chats
+) -> None:
+    id_ = await chats.add("Silinecek")
+    await chats.set(id_, deleted_at=NOON, purge_after=NOON + timedelta(days=30))
+
+    assert (await client.delete(f"{CONVERSATIONS}/{id_}")).status_code == 204
+
+    async with engine.connect() as connection:
+        query = select(conversations.c.deleted_at).where(conversations.c.id == id_)
+        assert (await connection.execute(query)).scalar_one() == NOON
+
+
+async def test_silinen_sohbetin_yalnizca_acik_cevabi_durdurulur(
+    client: AsyncClient, engine: AsyncEngine, chats: Chats, upstream: Upstream
+) -> None:
+    open_, other = await chats.add("Cevabı akan"), await chats.add("Başka")
+    query = select(messages.c.id).where(
+        messages.c.conversation_id == open_, messages.c.role == "assistant"
+    )
+    async with engine.connect() as connection:
+        answer_id = (await connection.execute(query)).scalar_one()
+
+    await client.delete(f"{CONVERSATIONS}/{open_}")
+
+    assert upstream.cancelled == [f"/internal/completions/{answer_id}/cancel"]
+    # Başka bir kopyanın üretici süreci durdurma isteğini bu alandan öğrenir.
+    query = select(messages.c.id).where(messages.c.cancel_requested_at.is_not(None))
+    async with engine.connect() as connection:
+        assert (await connection.execute(query)).scalars().all() == [answer_id]
+    assert (await client.get(f"{CONVERSATIONS}/{other}")).status_code == 200
+
+
+async def test_silinen_ve_baskasinin_sohbeti_degistirilemez(
+    client: AsyncClient, chats: Chats
+) -> None:
+    deleted = await chats.add("Silinen")
+    await chats.delete(deleted)
+    other = await chats.add("Başkasının", workspace_id=OTHER_WORKSPACE)
+
+    for id_ in (deleted, other, uuid.uuid4()):
+        response = await client.patch(f"{CONVERSATIONS}/{id_}", json={"title": "Yeni"})
+        assert (response.status_code, response.json()["code"]) == (404, "not_found")
+    for id_ in (other, uuid.uuid4()):
+        response = await client.delete(f"{CONVERSATIONS}/{id_}")
+        assert (response.status_code, response.json()["code"]) == (404, "not_found")

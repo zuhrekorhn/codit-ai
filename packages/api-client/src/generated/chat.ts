@@ -302,7 +302,10 @@ export interface components {
             selected_model_id: string | null;
             /** Format: date-time */
             created_at: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Son mesajın ya da yeniden üretmenin zamanı. Başlık ya da model seçimi değişince değişmez.
+             */
             updated_at: string;
         };
         Message: {

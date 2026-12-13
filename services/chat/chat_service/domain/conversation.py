@@ -116,6 +116,33 @@ class Conversation:
         return ListPosition(self.updated_at, self.id)
 
 
+@dataclass(frozen=True)
+class ConversationChange:
+    """Kullanıcının sohbette değiştirdikleri. None olan alan olduğu gibi kalır."""
+
+    title: str | None = None
+    mode: Literal["auto", "manual"] | None = None
+    model_id: uuid.UUID | None = None
+    # İstekte model_id None olarak geldi, yani kullanıcı model seçimini kaldırdı.
+    clears_model: bool = False
+
+    def preference(self, current: ModelPreference) -> ModelPreference:
+        """Değişiklikten sonraki tercih. Seçimle model uyuşmazsa ModelRequiredError verir."""
+        mode = self.mode or current.mode
+        if mode == "auto":
+            if self.model_id is not None:
+                raise ModelRequiredError
+            return ModelPreference("auto", None)
+        model_id = self.model_id if self.model_id or self.clears_model else current.model_id
+        if model_id is None:
+            raise ModelRequiredError
+        return ModelPreference("manual", model_id)
+
+
+class ModelRequiredError(Exception):
+    """Elle seçimde model yok ya da otomatik seçimde model verilmiş."""
+
+
 class ConversationNotFoundError(Exception):
     """Sohbet yok, silinmiş ya da başka bir çalışma alanının."""
 
