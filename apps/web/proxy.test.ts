@@ -28,8 +28,15 @@ test("süresi dolmak üzere olan token sayfa açılmadan yenilenir", async () =>
 
   expect(servers.calls.at(-1)!.body.get("refresh_token")).toBe("eski-yenileme");
   expect((await readSession(cookiesOf(response))).accessToken).toBe("erisim-1");
-  // Sayfa aynı istekte yeni çerezi görür. Next bunu bu başlıkla taşır.
-  expect(response.headers.get("x-middleware-set-cookie")).toContain("codit_session=");
+});
+
+// Next, isteğin değişen başlıklarını sayfaya ve /api adreslerine bu önekle taşır. Yalnızca cevaba
+// yazılan çerezi /api adresleri görmüyor, o zaman istek eski token'la gidip 401 alıyordu.
+test("yenilenen token aynı isteğin içine de yazılır", async () => {
+  const response = await openPage(30);
+  const forwarded = response.headers.get("x-middleware-request-cookie") ?? "";
+
+  expect((await readSession(decodeURIComponent(forwarded))).accessToken).toBe("erisim-1");
 });
 
 test("süresi dolmamış token'a dokunulmaz", async () => {
