@@ -8,7 +8,11 @@ from model_service.domain.completion import ChatMessage, Finished, TextChunk
 
 class ModelGateway(Protocol):
     def stream(
-        self, model: str, messages: Sequence[ChatMessage], max_output_tokens: int
+        self,
+        model: str,
+        system_prompt: str,
+        messages: Sequence[ChatMessage],
+        max_output_tokens: int,
     ) -> AsyncGenerator[TextChunk | Finished]:
         """Cevabı parça parça verir. Son parça her zaman Finished olur.
 

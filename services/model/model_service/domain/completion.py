@@ -47,6 +47,7 @@ class CompletionDone:
     cost: int
     usage_estimated: bool
     latency_ms: int
+    system_prompt_version: str
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,7 @@ class CompletionFailed:
     cost: int
     usage_estimated: bool
     latency_ms: int
+    system_prompt_version: str
 
 
 class ProviderError(Exception):

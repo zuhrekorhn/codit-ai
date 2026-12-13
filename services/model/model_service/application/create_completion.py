@@ -35,6 +35,7 @@ from model_service.domain.selection import (
     CatalogModel,
     RoutingUnavailableError,
 )
+from model_service.domain.system_prompt import SYSTEM_PROMPT, SystemPrompt
 from model_service.domain.usage import TokenUsage, count_interrupted, usage_cost
 from model_service.ports.cancellations import CompletionCancellations
 from model_service.ports.catalog import Catalog
@@ -86,6 +87,7 @@ class CreateCompletion:
         cancellations: CompletionCancellations,
         gateway: ModelGateway,
         *,
+        system_prompt: SystemPrompt = SYSTEM_PROMPT,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         cancel_poll_seconds: float = CANCEL_POLL_SECONDS,
     ) -> None:
@@ -93,6 +95,7 @@ class CreateCompletion:
         self._claims = claims
         self._cancellations = cancellations
         self._gateway = gateway
+        self._system_prompt = system_prompt
         self._clock = clock
         self._cancel_poll_seconds = cancel_poll_seconds
 
@@ -119,7 +122,15 @@ class CreateCompletion:
         watch = CancellationWatch(
             self._cancellations, request.message_id, self._cancel_poll_seconds
         )
-        return Completion(self._gateway, watch, request, candidates, started, started + allowed)
+        return Completion(
+            self._gateway,
+            watch,
+            self._system_prompt,
+            request,
+            candidates,
+            started,
+            started + allowed,
+        )
 
 
 def _candidate(model: CatalogModel, request: CompletionRequest, now: datetime) -> _Candidate | None:
@@ -155,6 +166,7 @@ class Completion:
         self,
         gateway: ModelGateway,
         watch: CancellationWatch,
+        system_prompt: SystemPrompt,
         request: CompletionRequest,
         candidates: Sequence[_Candidate],
         started: float,
@@ -162,6 +174,7 @@ class Completion:
     ) -> None:
         self._gateway = gateway
         self._watch = watch
+        self._system_prompt = system_prompt
         self._request = request
         self._candidates = candidates
         self._started = started
@@ -210,7 +223,10 @@ class Completion:
         if self._remaining() <= 0:
             raise TimeoutError
         stream = self._gateway.stream(
-            candidate.gateway_model_name, self._request.messages, candidate.max_output_tokens
+            candidate.gateway_model_name,
+            self._system_prompt.text,
+            self._request.messages,
+            candidate.max_output_tokens,
         )
         async with aclosing(stream):
             while True:
@@ -235,6 +251,7 @@ class Completion:
             cost=usage_cost(usage, candidate.price),
             usage_estimated=finished.usage is None,
             latency_ms=self._latency_ms(),
+            system_prompt_version=self._system_prompt.version,
         )
 
     def _failed(self, candidate: _Candidate, code: FailureCode) -> CompletionFailed:
@@ -249,10 +266,12 @@ class Completion:
             cost=0 if usage is None else usage_cost(usage, candidate.price),
             usage_estimated=usage is not None,
             latency_ms=self._latency_ms(),
+            system_prompt_version=self._system_prompt.version,
         )
 
     def _counted(self) -> TokenUsage:
-        return count_interrupted((message.text for message in self._request.messages), self._text)
+        sent = (self._system_prompt.text, *(message.text for message in self._request.messages))
+        return count_interrupted(sent, self._text)
 
     def _fallback_from(self, candidate: _Candidate) -> uuid.UUID | None:
         primary = self._candidates[0]

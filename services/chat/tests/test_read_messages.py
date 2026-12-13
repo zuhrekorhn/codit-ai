@@ -26,7 +26,7 @@ from chat_service.domain.conversation import (
 
 pytestmark = pytest.mark.anyio
 WORKSPACE, CONVERSATION, MODEL = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
-DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840)
+DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
 FAILED = AnswerFailed.without_usage(MODEL, "connection_lost")
 
 

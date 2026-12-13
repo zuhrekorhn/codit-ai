@@ -97,11 +97,18 @@ class LiteLLMGateway:
             await client.aclose()
 
     async def stream(
-        self, model: str, messages: Sequence[ChatMessage], max_output_tokens: int
+        self,
+        model: str,
+        system_prompt: str,
+        messages: Sequence[ChatMessage],
+        max_output_tokens: int,
     ) -> AsyncGenerator[TextChunk | Finished]:
         body = {
             "model": model,
-            "messages": [{"role": message.role, "content": message.text} for message in messages],
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                *({"role": message.role, "content": message.text} for message in messages),
+            ],
             "max_tokens": max_output_tokens,
             "stream": True,
             "stream_options": {"include_usage": True},

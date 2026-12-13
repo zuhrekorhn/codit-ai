@@ -359,6 +359,18 @@ uv run python scripts/smoke_check.py
 
 Bir kontrol bile düşerse betik 1 koduyla kapanır. Hangi parçanın neden düştüğünü satırın kendisi söyler. Ayrıntı için `docker compose logs <parça>` kullanılır. Parçaları açtıktan hemen sonra çalıştırınca worker'lar RabbitMQ'ya henüz bağlanmamış olabilir. O zaman birkaç saniye sonra tekrar çalıştırmak yeter.
 
+## Yayına alma sırası
+
+Yerelde bütün servisler birlikte güncellenir, sıra önemli değildir. Canlıda servisler tek tek güncellenir ve bir süre eski sürümle yeni sürüm yan yana çalışır. Bir servis, diğerinin henüz göndermediği bir alanı zorunlu tutuyorsa o arada hata çıkar.
+
+Kuralım şu: yeni bir alanı önce gönderen servisi güncellerim, sonra okuyan servisi. Geri alırken sıra tersine döner.
+
+| Değişiklik | Önce | Sonra | Sıra bozulursa |
+|---|---|---|---|
+| `system_prompt_version` (#169) | `model` | `chat`, `chat-worker` | Yeni `chat`, eski `model`'in son olayını okuyamaz. Cevaplar `interrupted` hatasıyla biter. |
+
+`usage` bu alan olmadan gelen olayı da kabul eder, onun sırası önemli değildir. Yalnızca migration'ı servisten önce çalışmalıdır. Canlıya ilk çıkıştan sonra böyle bir değişiklik yaparsam bu tabloya bir satır eklerim.
+
 ## Erişim
 
 Bütün parçalar yalnızca bu bilgisayardan erişilebilir. Aynı ağdaki başka bir cihaz bağlanamaz.

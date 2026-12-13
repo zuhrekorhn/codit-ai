@@ -31,6 +31,7 @@ from model_service.domain.completion import (
 from model_service.domain.history import ContextTooLongError
 from model_service.domain.pricing import TokenPrice
 from model_service.domain.selection import CatalogModel, RoutingRule, RoutingUnavailableError
+from model_service.domain.system_prompt import SystemPrompt
 from model_service.domain.usage import TokenUsage
 from model_service.ports.cancellations import CancellationsUnavailableError
 
@@ -46,6 +47,8 @@ def _model(name: str, price: TokenPrice, max_output: int) -> CatalogModel:
 
 PRIMARY = _model("ana", PRICE, 1_000)
 FALLBACK = _model("yedek", CHEAP, 400)
+# Metni boş, yarıda kesilen cevabın sayılarına karışmaz.
+PROMPT = SystemPrompt("v-test", "")
 DONE = Finished("stop", TokenUsage(9, 22))
 
 
@@ -102,11 +105,17 @@ class FakeGateway:
         self._scripts = scripts
         self.calls: list[tuple[str, int]] = []
         self.messages: list[Sequence[ChatMessage]] = []
+        self.system_prompts: list[str] = []
         self.closed: list[str] = []
 
     async def stream(
-        self, model: str, messages: Sequence[ChatMessage], max_output_tokens: int
+        self,
+        model: str,
+        system_prompt: str,
+        messages: Sequence[ChatMessage],
+        max_output_tokens: int,
     ) -> AsyncGenerator[TextChunk | Finished]:
+        self.system_prompts.append(system_prompt)
         self.calls.append((model, max_output_tokens))
         self.messages.append(messages)
         try:
@@ -141,12 +150,14 @@ async def _run(
     models: Sequence[CatalogModel] = (PRIMARY, FALLBACK),
     claims: InMemoryClaims | None = None,
     cancellations: InMemoryCancellations | None = None,
+    system_prompt: SystemPrompt = PROMPT,
 ) -> list[CompletionEvent]:
     create = CreateCompletion(
         InMemoryCatalog(*models),
         claims or InMemoryClaims(),
         cancellations or InMemoryCancellations(),
         gateway,
+        system_prompt=system_prompt,
         clock=lambda: NOW,
         cancel_poll_seconds=0.01,
     )
@@ -169,7 +180,7 @@ async def test_cevap_akar_ve_gercek_maliyetle_biter() -> None:
     assert chunks == [TextChunk("Mer"), TextChunk("haba")]
     # 9 x 300 + 22 x 1.500 = 2.700 + 33.000.
     assert _without_latency(last) == CompletionDone(
-        PRIMARY.id, None, "stop", TokenUsage(9, 22), PRICE, 35_700, False, 0
+        PRIMARY.id, None, "stop", TokenUsage(9, 22), PRICE, 35_700, False, 0, "v-test"
     )
     assert gateway.calls == [("ana", 1_000)]
 
@@ -182,7 +193,7 @@ async def test_ana_model_baslamadan_hata_verirse_yedek_kendi_siniriyla_cagrilir(
     assert chunks == [TextChunk("Selam")]
     # 9 x 100 + 22 x 200 = 900 + 4.400.
     assert _without_latency(last) == CompletionDone(
-        FALLBACK.id, PRIMARY.id, "stop", TokenUsage(9, 22), CHEAP, 5_300, False, 0
+        FALLBACK.id, PRIMARY.id, "stop", TokenUsage(9, 22), CHEAP, 5_300, False, 0, "v-test"
     )
     assert gateway.calls == [("ana", 1_000), ("yedek", 400)]
 
@@ -195,7 +206,7 @@ async def test_metin_basladiktan_sonraki_hata_yedege_gecmez() -> None:
 
     assert chunks == [TextChunk("Merhaba!")]
     assert _without_latency(last) == CompletionFailed(
-        PRIMARY.id, None, "provider_error", TokenUsage(10, 2), PRICE, 6_000, True, 0
+        PRIMARY.id, None, "provider_error", TokenUsage(10, 2), PRICE, 6_000, True, 0, "v-test"
     )
     assert gateway.calls == [("ana", 1_000)]
 
@@ -206,7 +217,7 @@ async def test_iki_model_de_hata_verirse_son_denenen_bildirilir() -> None:
     (last,) = await _run(gateway)
 
     assert _without_latency(last) == CompletionFailed(
-        FALLBACK.id, PRIMARY.id, "provider_error", None, None, 0, False, 0
+        FALLBACK.id, PRIMARY.id, "provider_error", None, None, 0, False, 0, "v-test"
     )
 
 
@@ -214,7 +225,7 @@ async def test_yedegi_olmayan_secimde_hata_cevabi_bitirir() -> None:
     (last,) = await _run(FakeGateway(ana=[ProviderError("503")]), _request(fallback=None))
 
     assert _without_latency(last) == CompletionFailed(
-        PRIMARY.id, None, "provider_error", None, None, 0, False, 0
+        PRIMARY.id, None, "provider_error", None, None, 0, False, 0, "v-test"
     )
 
 
@@ -226,7 +237,7 @@ async def test_sure_akarken_dolarsa_cevap_timeout_ile_biter() -> None:
 
     assert chunks == [TextChunk("Merhaba!")]
     assert _without_latency(last) == CompletionFailed(
-        PRIMARY.id, None, "timeout", TokenUsage(10, 2), PRICE, 6_000, True, 0
+        PRIMARY.id, None, "timeout", TokenUsage(10, 2), PRICE, 6_000, True, 0, "v-test"
     )
     assert gateway.closed == ["ana"]
 
@@ -238,7 +249,7 @@ async def test_sure_metinden_once_dolarsa_yedege_gecilmez() -> None:
         (last,) = await _run(gateway, _request(seconds=0.05))
 
     assert _without_latency(last) == CompletionFailed(
-        PRIMARY.id, None, "timeout", None, None, 0, False, 0
+        PRIMARY.id, None, "timeout", None, None, 0, False, 0, "v-test"
     )
     assert gateway.calls == [("ana", 1_000)]
 
@@ -257,7 +268,7 @@ async def test_sayilar_gelmeden_tamamlanan_cevap_tahminle_hesaplanir() -> None:
     *_, last = await _run(FakeGateway(ana=[TextChunk("Merhaba!"), Finished("length", None)]))
 
     assert _without_latency(last) == CompletionDone(
-        PRIMARY.id, None, "length", TokenUsage(10, 2), PRICE, 6_000, True, 0
+        PRIMARY.id, None, "length", TokenUsage(10, 2), PRICE, 6_000, True, 0, "v-test"
     )
 
 
@@ -345,6 +356,27 @@ async def test_istek_ne_derse_desin_cevap_ust_sinirda_biter(
 
     assert isinstance(last, CompletionFailed)
     assert last.code == "timeout"
+
+
+async def test_sistem_promptu_iki_modele_de_gider_ve_surumu_sonucta_yazar() -> None:
+    gateway = FakeGateway(ana=[ProviderError("503")], yedek=[DONE])
+
+    (last,) = await _run(gateway, system_prompt=SystemPrompt("v-7", "Kısa yaz."))
+
+    assert gateway.system_prompts == ["Kısa yaz.", "Kısa yaz."]
+    assert isinstance(last, CompletionDone)
+    assert last.system_prompt_version == "v-7"
+
+
+async def test_yarida_kalan_cevapta_sistem_promptu_da_sayilir() -> None:
+    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), ProviderError("stream_error")])
+
+    *_, last = await _run(gateway, system_prompt=SystemPrompt("v-7", "p" * 20))
+
+    assert isinstance(last, CompletionFailed)
+    # 20 + 40 bayt, yani 15 giriş x 300 = 4.500 ve 2 çıkış x 1.500 = 3.000.
+    assert (last.usage, last.cost) == (TokenUsage(15, 2), 7_500)
+    assert last.system_prompt_version == "v-7"
 
 
 def _long_request() -> CompletionRequest:
@@ -439,7 +471,7 @@ async def test_durdurulan_cevap_o_ana_kadarki_maliyetle_biter() -> None:
     assert chunks == [TextChunk("Merhaba!")]
     # 10 giriş x 300 = 3.000 ve "Merhaba!" 8 bayt, yani 2 çıkış x 1.500 = 3.000.
     assert _without_latency(last) == CompletionDone(
-        PRIMARY.id, None, "cancelled", TokenUsage(10, 2), PRICE, 6_000, True, 0
+        PRIMARY.id, None, "cancelled", TokenUsage(10, 2), PRICE, 6_000, True, 0, "v-test"
     )
     assert gateway.calls == [("ana", 1_000)]
     assert gateway.closed == ["ana"]
@@ -464,7 +496,7 @@ async def test_metin_gelmeden_durdurulan_cevapta_yalnizca_giris_sayilir() -> Non
         (last,) = await _run(gateway, cancellations=InMemoryCancellations(after=0.05))
 
     assert _without_latency(last) == CompletionDone(
-        PRIMARY.id, None, "cancelled", TokenUsage(10, 0), PRICE, 3_000, True, 0
+        PRIMARY.id, None, "cancelled", TokenUsage(10, 0), PRICE, 3_000, True, 0, "v-test"
     )
 
 
@@ -474,7 +506,7 @@ async def test_baslamadan_durdurulan_cevapta_model_hic_cagrilmaz() -> None:
     (last,) = await _run(gateway, cancellations=InMemoryCancellations(after=0))
 
     assert _without_latency(last) == CompletionDone(
-        PRIMARY.id, None, "cancelled", TokenUsage(0, 0), PRICE, 0, False, 0
+        PRIMARY.id, None, "cancelled", TokenUsage(0, 0), PRICE, 0, False, 0, "v-test"
     )
     assert gateway.calls == []
 
@@ -490,7 +522,7 @@ async def test_durdurulan_cevap_yedege_gecmez() -> None:
 
     # Denenen tek model ana modeldi. Metin vermeden hata verdiği için ücreti sayılmaz.
     assert _without_latency(last) == CompletionDone(
-        PRIMARY.id, None, "cancelled", TokenUsage(0, 0), PRICE, 0, False, 0
+        PRIMARY.id, None, "cancelled", TokenUsage(0, 0), PRICE, 0, False, 0, "v-test"
     )
     assert gateway.calls == [("ana", 1_000)]
 

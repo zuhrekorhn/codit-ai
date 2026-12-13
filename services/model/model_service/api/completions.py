@@ -126,6 +126,7 @@ class _ResultData(BaseModel):
     requested_model_id: uuid.UUID | None
     task_type: str | None
     classifier_version: str
+    system_prompt_version: str
 
 
 def _result_fields(
@@ -137,6 +138,7 @@ def _result_fields(
         "cost": result.cost,
         "usage_estimated": result.usage_estimated,
         "latency_ms": result.latency_ms,
+        "system_prompt_version": result.system_prompt_version,
         **selection.model_dump(
             include={"selection_mode", "requested_model_id", "task_type", "classifier_version"}
         ),

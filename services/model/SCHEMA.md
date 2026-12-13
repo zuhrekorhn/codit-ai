@@ -235,7 +235,7 @@ Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv i�
 1. Kullanıcı modeli elle seçtiyse ve model `active` ise o model kullanılır.
 2. Seçim `auto` ise mesajın görev türü tahmin edilir ve `tbl_routing_rules` tablosundan birinci tercih alınır.
 3. Birinci tercih hata verirse yedeğe geçilir. Yedek de hata verirse `chat`'e hata döner ve rezerv iptal edilir.
-4. Cevabın sonunda (ya da hatada) `model`, seçimin nasıl yapıldığını `chat`'e döner: `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`, `fallback_from_model_id`; başarılı cevapta ayrıca `finish_reason` ve önbellek token sayıları. `chat` bunları `message.*` olayına koyar, `usage` saklar. Görev türü tahmini başlayana kadar `task_type` boş, `classifier_version = none` olur.
+4. Cevabın sonunda (ya da hatada) `model`, seçimin nasıl yapıldığını `chat`'e döner: `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`, `fallback_from_model_id`, `system_prompt_version`; başarılı cevapta ayrıca `finish_reason` ve önbellek token sayıları. `chat` bunları `message.*` olayına koyar, `usage` saklar. Görev türü tahmini başlayana kadar `task_type` boş, `classifier_version = none` olur.
 
 ## Verilen kararlar
 
@@ -250,6 +250,7 @@ Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv i�
 - Rezerv için tahmini maliyeti de bu servis hesaplar, USD mikro-cent olarak; birinci tercih ve yedeğin pahalı olanı esas alınır, böylece yedeğe geçilince rezerv yeter. Krediye çevirmek `billing`'in işidir (karar 2026-12-09).
 - Yedek modele yalnızca cevabın ilk parçası gönderilmeden önce geçilir. Metin akmaya başladıktan sonra gelen hata, mesajı hata olarak bitirir (#12, #13).
 - Cevabı durdurmak için chat, bu servisin durdurma ucunu çağırır. Durdurma isteği cevabı üreten sunucu sürecine düşmeyebileceği için uç yalnızca Redis'e bir işaret koyar. Cevabı üreten süreç işareti görünce durur ve son olayda o ana kadarki maliyeti bildirir (öneri, #13).
+- Sistem promptu bu serviste, kodun içinde durur ve bir sürüm numarası taşır. Veritabanına koymadım, çünkü metin değişikliği de kod gibi incelenip testten geçsin istiyorum (#169).
 - Aynı mesaj için ikinci kez cevap üretilmez. Kullanılan mesaj kimlikleri bir gün boyunca Redis'te tutulur (#13, #105).
 - Ücretsiz denemenin modeli, `trial` görev türü için yazılan yönlendirme kuralından gelir (öneri, #13).
 - Model listesinde ilk sürümde fiyat gösterilmez. Kredi birimi netleşince "ucuz, orta, pahalı" gibi bir etiket eklenebilir (öneri, #13).

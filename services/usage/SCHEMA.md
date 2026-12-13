@@ -47,6 +47,7 @@ erDiagram
         uuid requested_model_id "NULL: elle seçilmedi"
         text task_type "NULL: tahmin edilmedi"
         text classifier_version "NULL: medya"
+        text system_prompt_version "NULL: medya ya da bilinmiyor"
         uuid fallback_from_model_id "NULL: yedeğe geçilmedi"
         text finish_reason "NULL: hata ya da medya"
         boolean usage_estimated
@@ -110,6 +111,7 @@ Her `message.completed`, `message.failed`, `media.completed` ve `media.failed` o
 | `requested_model_id` | uuid | evet | Kullanıcının elle seçtiği model; `auto` ve `trial`'da boş. FK değildir. |
 | `task_type` | text | evet | Mesajın görev türü (ör. `coding`). Tahmin edilmediyse boş. |
 | `classifier_version` | text | evet | Görev türünü tahmin eden yöntemin sürümü (`none`, `rules-v0`, `llm-v1`…). |
+| `system_prompt_version` | text | evet | Cevap üretilirken kullanılan sistem promptunun sürümü (ör. `v1`). Metni `model` servisindedir. Medya kaydında, sonucu `model`'den gelmeyen hatada ve bu sütun eklenmeden önceki kayıtlarda boştur. |
 | `fallback_from_model_id` | uuid | evet | Yedeğe geçildiyse hata veren ilk model. FK değildir. |
 | `finish_reason` | text | evet | Cevap neden bitti: `stop`, `length`, `cancelled`, `content_filter`. Yalnızca başarılı metin kaydında. |
 | `usage_estimated` | boolean | hayır | Token sayıları sağlayıcıdan gelmedi, tahmindir (durdurma, kopan bağlantı, çökme). Varsayılan `false`. Ay sonu sağlayıcı faturasıyla karşılaştırmada bu kayıtlar ayrı gösterilir. |

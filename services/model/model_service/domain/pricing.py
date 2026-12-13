@@ -6,7 +6,7 @@ from datetime import datetime
 
 TOKENS_PER_PRICE = 1_000_000
 
-# Sistem promptu henüz yazılmadı. O zamana kadar onun için ayrılan pay.
+# Sistem promptunun tahmindeki payı. Sabittir, metin biraz değişince tutarlar oynamaz.
 SYSTEM_PROMPT_TOKENS = 500
 # Her mesajın rolü ve ayraçları da modele token olarak gider.
 TOKENS_PER_MESSAGE = 10

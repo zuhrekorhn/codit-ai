@@ -49,6 +49,7 @@ async def test_cevap_ham_kayda_ve_gunluk_ozete_yazilir(
     assert str(record.ref_id) == payload["message_id"]
     assert (record.input_tokens, record.output_tokens, record.cost) == (1200, 350, 885_000)
     assert (record.task_type, record.cache_read_per_mtok) == ("coding", 30_000_000)
+    assert record.system_prompt_version == "v1"
     (day,) = await _days(engine)
     assert str(day.workspace_id) == payload["workspace_id"]
     assert (day.request_count, day.failed_count) == (1, 0)

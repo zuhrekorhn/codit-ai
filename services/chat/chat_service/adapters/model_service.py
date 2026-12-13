@@ -61,6 +61,7 @@ class _Result(BaseModel):
     fallback_from_model_id: uuid.UUID | None
     cost: int
     usage_estimated: bool
+    system_prompt_version: str
 
 
 class _Done(_Result):

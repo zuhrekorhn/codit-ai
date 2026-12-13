@@ -72,6 +72,7 @@ usage_records = Table(
     Column("usage_estimated", Boolean, nullable=False, server_default=false()),
     Column("occurred_at", DateTime(timezone=True), nullable=False),
     _now("recorded_at"),
+    Column("system_prompt_version", Text),
     UniqueConstraint("source", "ref_id"),
     CheckConstraint("source IN ('chat', 'media')", name="source"),
     CheckConstraint("status IN ('completed', 'failed')", name="status"),

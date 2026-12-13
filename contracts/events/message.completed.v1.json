@@ -16,7 +16,7 @@
         "input_per_mtok", "output_per_mtok", "cost", "latency_ms",
         "selection_mode", "requested_model_id", "task_type", "classifier_version",
         "fallback_from_model_id", "finish_reason", "cached_input_tokens", "cache_write_tokens",
-        "cache_read_per_mtok", "cache_write_per_mtok", "usage_estimated"
+        "cache_read_per_mtok", "cache_write_per_mtok", "usage_estimated", "system_prompt_version"
       ],
       "properties": {
         "message_id": { "type": "string", "format": "uuid", "description": "Cevap (assistant) mesajı." },
@@ -38,6 +38,7 @@
         "task_type": { "type": ["string", "null"], "description": "Mesajın görev türü, ör. coding. Tahmin edilmediyse null." },
         "classifier_version": { "type": "string", "description": "Görev türünü tahmin eden yöntemin sürümü: none, rules-v0, llm-v1…" },
         "fallback_from_model_id": { "type": ["string", "null"], "format": "uuid", "description": "Yedeğe geçildiyse hata veren ilk model; geçilmediyse null." },
+        "system_prompt_version": { "type": "string", "description": "Cevap üretilirken kullanılan sistem promptunun sürümü, ör. v1. Metni model servisinde durur, olaya yazılmaz." },
         "finish_reason": { "enum": ["stop", "length", "cancelled", "content_filter"], "description": "Cevap neden bitti. cancelled: kullanıcı durdurdu; o ana kadar üretilen kısım ücretlendirilir." },
         "cached_input_tokens": { "type": "integer", "minimum": 0, "description": "input_tokens'ın önbellekten okunan kısmı." },
         "cache_write_tokens": { "type": "integer", "minimum": 0, "description": "input_tokens'ın önbelleğe yazılan kısmı." },

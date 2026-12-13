@@ -66,6 +66,7 @@ class AnswerDone:
     cost: int
     usage_estimated: bool
     latency_ms: int
+    system_prompt_version: str
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,8 @@ class AnswerFailed:
     output_per_mtok: int | None
     cost: int
     usage_estimated: bool
+    # Sonuç model servisinden gelmediyse None.
+    system_prompt_version: str | None
 
     @classmethod
     def without_usage(cls, model_id: uuid.UUID, code: FailureCode) -> Self:
@@ -96,4 +99,5 @@ class AnswerFailed:
             cost=0,
             # model isteği hiç kabul etmediyse kullanım kesin olarak sıfırdır, tahmin değildir.
             usage_estimated=code != "model_unavailable",
+            system_prompt_version=None,
         )

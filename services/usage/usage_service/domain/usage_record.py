@@ -45,6 +45,7 @@ class UsageRecord:
     requested_model_id: uuid.UUID | None
     task_type: str | None
     classifier_version: str | None
+    system_prompt_version: str | None = None
     fallback_from_model_id: uuid.UUID | None
     finish_reason: FinishReason | None = None
     usage_estimated: bool
