@@ -34,7 +34,7 @@ Ana anahtarı kullanan kısım `ports/` altında bir arayüzdür. Arayüz ana an
 Ayrıntılar:
 
 - Yöntem AES-256-GCM. Bu yöntem metni gizler ve metnin değiştirilip değiştirilmediğini de denetler. Python'da `cryptography` kütüphanesini kullanacağım. Kütüphaneyi şifreleme kodunu yazdığım PR'da ekleyeceğim.
-- Her şifreli değer kendi satırına bağlanır. Mesaj içeriği `message_id`'ye, sohbet başlığı sohbetin kimliğine bağlanır. Değerin başlık mı içerik mi olduğu da bağa girer. Biri veritabanında iki satırın şifreli değerini yer değiştirirse `chat` değeri açmaz ve hata verir.
+- Her şifreli değer kendi satırına bağlanır. Mesaj içeriği `message_id`'ye, sohbet başlığı sohbetin kimliğine bağlanır. Değerin başlık mı içerik mi olduğu da bağa girer. Tekrarlanan istekleri tanıyan hash de aynı yolla şifrelenir ve cevabın kimliğine bağlanır (13 Aralık 2026'da ekledim). Biri veritabanında iki satırın şifreli değerini yer değiştirirse `chat` değeri açmaz ve hata verir.
 - Şifreleme ve çözme yalnızca `chat`'te yapılır. Anahtarlar, açılmış içerik ve şifreli değerler log'a yazılmaz.
 - Her kullanıcıya ya da çalışma alanına ayrı anahtar verilmez. Silinen bir kullanıcının yedeklerdeki verisi, yedeklerin saklama süresi dolunca yedekle birlikte imha edilir. İleride kullanıcı başına anahtar gerekirse anahtar değiştirme görevi bu geçişi de yapabilir.
 

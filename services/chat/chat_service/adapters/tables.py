@@ -186,7 +186,9 @@ idempotency_keys = Table(
     metadata,
     Column("scope_id", UUID(as_uuid=True), primary_key=True),
     Column("key", UUID(as_uuid=True), primary_key=True),
-    Column("request_hash", Text, nullable=False),
+    # Hash mesajın metninden de üretilir, bu yüzden metin gibi şifrelidir.
+    Column("request_hash_encrypted", LargeBinary, nullable=False),
+    Column("key_id", Text, ForeignKey("tbl_data_keys.id"), nullable=False),
     Column("message_id", UUID(as_uuid=True), nullable=False),
     _timestamp("created_at"),
 )

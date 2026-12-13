@@ -184,6 +184,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #107'nin onuncu parçası: mesajları okuma uçlarını ekledim. `chat` artık ayarlarını okuyor, token doğruluyor ve açılırken şifreleme anahtarlarını veritabanından alıyor. Anahtarlar açılamazsa servis de açılmıyor. Bu yüzden CI'da `chat` imajını geçici bir veritabanıyla deniyorum.
 - #107'nin on birinci parçası: sohbet açma ve mesaj gönderme uçlarını ekledim, cevap artık akıyor. Docker'da denedim. Bağlantıyı yarıda kestiğimde cevap tamamlanıp kaydedildi. Konteyneri durdurduğumda yetişmeyen cevap `interrupted` oldu ve süreç temiz kapandı. Sırada bekçi görev var.
 - #107'nin son parçası: yarıda kalan cevapları kapatan bekçi görevi yazdım. `chat-worker` içinde dakikada bir çalışıyor ve 7 dakikadan eski açık cevapları `interrupted` yapıyor. Docker'da cevap akarken `chat` sürecini öldürdüm. Bekçi cevabı kapattı ve olayı kuyruğa gitti. Bununla #107'yi bitirdim.
+- `chat`'te tekrarlanan istekleri tanıyan hash'i artık şifreli saklıyorum. Mesajın metni de bu hash'e giriyor, düz haliyle dururken kısa bir mesaj ondan tahmin edilebilirdi. Hash'i mesajlarla aynı veri anahtarı şifreliyor.
 - Ortak HTTP istemcisinde bir sınır buldum ve düzelttim. İstemci aynı anda en fazla 100 bağlantı açabiliyordu, oysa `chat` 200 cevap üretecek. Sınır dolunca sağlam bir servis de çökmüş sayılıyordu. Sınırı 1000'e çıkardım.
 
 ## Sıradaki adım
@@ -220,7 +221,7 @@ Sonraki fazlarda karar verilecek:
 11. Günlük döviz kuru (dolar fiyat, TL tahsilat). ADR 0006 taslağında öneri `billing`, karar Faz 6'dan önce.
 
 ## Açık sorular ve engeller
-- `tbl_idempotency_keys` tablosu isteğin hash'ini düz SHA-256 olarak tutuyor ve mesajın metni de bu hash'e giriyor. Veritabanının kopyasını alan biri kısa bir mesajı tahmin edip doğrulayabilir. Öneri, hash'i mesajlar gibi veri anahtarıyla şifreleyip saklamak. Dışarıdan ilk kullanıcıyı almadan önce buna karar vereceğim. Bu satırları 24 saat sonra silen görev de henüz yok.
+- `tbl_idempotency_keys` satırlarını 24 saat sonra silen görev henüz yok. Dilim B'deki temizlik görevinde yazacağım (#47). Dışarıdan ilk kullanıcıyı almadan önce bitmiş olacak.
 - Hesabını silen kullanıcının daha önce sildiği sohbetler, şemadaki kurala göre 30 günlük süresini beklemeye devam ediyor. `user.deleted` işleyicisini yazarken (dilim C) bu sohbetlerin süresini de kısaltacağım.
 - Tahmindeki token sayısı bir yaklaşım olacak, kesin üst sınır değil. Gerçek maliyet rezervi aşarsa `billing`'in aradaki farkı nasıl düşeceği şemada yazmıyor. Buna Faz 5'te rezerv kodunu yazmadan önce karar vereceğim.
 - Keycloak'ın giriş sayfası henüz kendi standart görünümünde. Logomuzu ve renklerimizi taşıyan temayı dışarıdan ilk kullanıcıyı almadan önce yazmam gerekiyor.

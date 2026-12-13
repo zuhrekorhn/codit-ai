@@ -71,7 +71,7 @@ Servis kapanırken önce açık akışlar en fazla 30 saniye beklenir (Dockerfil
 
 ## Mesaj şifreleme
 
-Mesaj içeriği ve sohbet başlığı veritabanına AES-256-GCM ile şifreli yazılır (ADR 0009). İki tür anahtar var:
+Mesaj içeriği, sohbet başlığı ve isteğin hash'i veritabanına AES-256-GCM ile şifreli yazılır (ADR 0009). İki tür anahtar var:
 
 - Veri anahtarı metni şifreler. `tbl_data_keys` tablosunda kilitli durur.
 - Ana anahtar veri anahtarını kilitler. `CHAT_MASTER_KEYS` ayarında durur, veritabanına hiç yazılmaz.

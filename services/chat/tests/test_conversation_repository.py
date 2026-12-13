@@ -9,7 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
-from chat_service.adapters.tables import conversations, message_contents, messages
+from chat_service.adapters.tables import (
+    conversations,
+    idempotency_keys,
+    message_contents,
+    messages,
+)
 from chat_service.domain.content import TextPart
 from chat_service.domain.conversation import (
     AnswerInProgressError,
@@ -23,6 +28,7 @@ from chat_service.domain.conversation import (
     Selection,
 )
 from chat_service.domain.history import Answer, Turn
+from chat_service.ports.content_cipher import DecryptionError
 
 pytestmark = pytest.mark.anyio
 WORKSPACE = uuid.uuid4()
@@ -153,6 +159,28 @@ async def test_istek_anahtariyla_bulunur(repository: SqlConversationRepository) 
     recorded = await repository.find_request(WORKSPACE, key.key)
     assert recorded == RecordedRequest("hash", turn.answer_id)
     assert await repository.find_request(uuid.uuid4(), key.key) is None
+
+
+async def test_istegin_hashi_veritabaninda_okunamaz(
+    engine: AsyncEngine, repository: SqlConversationRepository
+) -> None:
+    await repository.start(_conversation(), _turn(), _key("gizli-hash"))
+
+    async with engine.connect() as connection:
+        row = (await connection.execute(select(idempotency_keys))).one()
+    assert b"gizli-hash" not in row.request_hash_encrypted
+
+
+async def test_baska_cevaba_tasinan_hash_acilmaz(
+    engine: AsyncEngine, repository: SqlConversationRepository
+) -> None:
+    key = _key()
+    await repository.start(_conversation(), _turn(), key)
+    async with engine.begin() as connection:
+        await connection.execute(update(idempotency_keys).values(message_id=uuid.uuid4()))
+
+    with pytest.raises(DecryptionError):
+        await repository.find_request(WORKSPACE, key.key)
 
 
 async def test_ayni_istek_ayni_anda_iki_kez_gelirse_tek_sohbet_acilir(

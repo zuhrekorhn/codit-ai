@@ -1,7 +1,8 @@
 """Sohbetlerin PostgreSQL'de şifreli saklanması (ports/conversations.py arayüzünün gerçek hali)."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from itertools import groupby
 from typing import Any
 
@@ -34,6 +35,10 @@ from chat_service.ports.content_cipher import ContentCipher, EncryptedValue, Pur
 _OPEN = ("pending", "streaming")
 
 
+class _KeyTakenError(Exception):
+    """Aynı anahtarı başka bir istek önce yazdı."""
+
+
 class SqlConversationRepository:
     def __init__(self, engine: AsyncEngine, cipher: ContentCipher) -> None:
         self._engine = engine
@@ -41,7 +46,18 @@ class SqlConversationRepository:
 
     async def find_request(self, workspace_id: uuid.UUID, key: uuid.UUID) -> RecordedRequest | None:
         async with self._engine.connect() as connection:
-            return await _recorded_request(connection, workspace_id, key)
+            row = (
+                await connection.execute(
+                    select(idempotency_keys).where(
+                        idempotency_keys.c.scope_id == workspace_id, idempotency_keys.c.key == key
+                    )
+                )
+            ).one_or_none()
+        if row is None:
+            return None
+        value = EncryptedValue(row.key_id, row.request_hash_encrypted)
+        request_hash = await self._cipher.decrypt(Purpose.REQUEST_HASH, row.message_id, value)
+        return RecordedRequest(request_hash.decode(), row.message_id)
 
     async def load(self, workspace_id: uuid.UUID, conversation_id: uuid.UUID) -> ConversationState:
         async with self._engine.connect() as connection:
@@ -72,8 +88,11 @@ class SqlConversationRepository:
 
     async def start(self, conversation: NewConversation, turn: NewTurn, key: RequestKey) -> None:
         title = self._cipher.encrypt(Purpose.TITLE, conversation.id, conversation.title.encode())
-        async with self._engine.begin() as connection:
-            await _record_request(connection, conversation.workspace_id, key, turn.answer_id)
+        request_hash = self._encrypt_hash(key, turn.answer_id)
+        async with self._transaction(conversation.workspace_id, key) as connection:
+            await _record_request(
+                connection, conversation.workspace_id, key, turn.answer_id, request_hash
+            )
             await connection.execute(
                 insert(conversations).values(
                     id=conversation.id,
@@ -90,7 +109,8 @@ class SqlConversationRepository:
     async def add_turn(
         self, workspace_id: uuid.UUID, conversation_id: uuid.UUID, turn: NewTurn, key: RequestKey
     ) -> None:
-        async with self._engine.begin() as connection:
+        request_hash = self._encrypt_hash(key, turn.answer_id)
+        async with self._transaction(workspace_id, key) as connection:
             # Sohbet satırı kilitlenir, aynı sohbete yazan diğer istek burada bekler.
             locked = await connection.execute(
                 select(conversations.c.id)
@@ -99,7 +119,7 @@ class SqlConversationRepository:
             )
             if locked.one_or_none() is None:
                 raise ConversationNotFoundError
-            await _record_request(connection, workspace_id, key, turn.answer_id)
+            await _record_request(connection, workspace_id, key, turn.answer_id, request_hash)
             await _check_not_moved_on(connection, conversation_id, turn.seq)
             await self._insert_turn(connection, conversation_id, turn)
             await connection.execute(
@@ -107,6 +127,24 @@ class SqlConversationRepository:
                 .where(conversations.c.id == conversation_id)
                 .values(updated_at=func.now())
             )
+
+    def _encrypt_hash(self, key: RequestKey, answer_id: uuid.UUID) -> EncryptedValue:
+        return self._cipher.encrypt(Purpose.REQUEST_HASH, answer_id, key.request_hash.encode())
+
+    @asynccontextmanager
+    async def _transaction(
+        self, scope_id: uuid.UUID, key: RequestKey
+    ) -> AsyncIterator[AsyncConnection]:
+        """Anahtarı başka bir istek yazdıysa geri alır ve o isteğin kaydını hatayla bildirir."""
+        try:
+            async with self._engine.begin() as connection:
+                yield connection
+        except _KeyTakenError as error:
+            # Kayıt, transaction kapandıktan sonra okunur. decrypt kendi bağlantısını açabilir.
+            recorded = await self.find_request(scope_id, key.key)
+            if recorded is None:
+                raise RuntimeError("Çakışan istek anahtarı okunamadı") from error
+            raise RequestAlreadyRecordedError(recorded) from error
 
     async def _insert_turn(
         self, connection: AsyncConnection, conversation_id: uuid.UUID, turn: NewTurn
@@ -169,35 +207,28 @@ def _owned(workspace_id: uuid.UUID, conversation_id: uuid.UUID) -> tuple[Any, ..
     )
 
 
-async def _recorded_request(
-    connection: AsyncConnection, scope_id: uuid.UUID, key: uuid.UUID
-) -> RecordedRequest | None:
-    row = (
-        await connection.execute(
-            select(idempotency_keys.c.request_hash, idempotency_keys.c.message_id).where(
-                idempotency_keys.c.scope_id == scope_id, idempotency_keys.c.key == key
-            )
-        )
-    ).one_or_none()
-    return None if row is None else RecordedRequest(row.request_hash, row.message_id)
-
-
 async def _record_request(
-    connection: AsyncConnection, scope_id: uuid.UUID, key: RequestKey, answer_id: uuid.UUID
+    connection: AsyncConnection,
+    scope_id: uuid.UUID,
+    key: RequestKey,
+    answer_id: uuid.UUID,
+    request_hash: EncryptedValue,
 ) -> None:
     """Anahtarı yazar. Aynı anahtarı yazan başka bir istek sürüyorsa onun bitmesini bekler."""
     inserted = await connection.execute(
         insert(idempotency_keys)
-        .values(scope_id=scope_id, key=key.key, request_hash=key.request_hash, message_id=answer_id)
+        .values(
+            scope_id=scope_id,
+            key=key.key,
+            request_hash_encrypted=request_hash.ciphertext,
+            key_id=request_hash.key_id,
+            message_id=answer_id,
+        )
         .on_conflict_do_nothing()
         .returning(idempotency_keys.c.key)
     )
-    if inserted.one_or_none() is not None:
-        return
-    recorded = await _recorded_request(connection, scope_id, key.key)
-    if recorded is None:
-        raise RuntimeError("Çakışan istek anahtarı okunamadı")
-    raise RequestAlreadyRecordedError(recorded)
+    if inserted.one_or_none() is None:
+        raise _KeyTakenError
 
 
 async def _check_not_moved_on(
