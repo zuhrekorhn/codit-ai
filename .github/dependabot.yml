@@ -89,6 +89,13 @@ updates:
       day: monday
       time: "09:00"
       timezone: Europe/Istanbul
+    # Ana sürümü elle yükseltirim. Ör. PostgreSQL'in yeni ana sürümü eski veriyi okumaz, önce
+    # veriyi taşımak gerekir. Python projede 3.12'ye sabit, yalnızca yama sürümü alınır.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: python
+        update-types: ["version-update:semver-minor"]
     groups:
       docker-compose:
         patterns: ["*"]
