@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "codit-platform",
     "fastapi>=0.120",
+    "redis>=8.2",
     "uvicorn>=0.38",
 ]
 

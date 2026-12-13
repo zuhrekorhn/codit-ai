@@ -32,6 +32,7 @@ from model_service.domain.selection import (
 )
 from model_service.domain.usage import TokenUsage, count_interrupted, usage_cost
 from model_service.ports.catalog import Catalog
+from model_service.ports.claims import CompletionClaims
 from model_service.ports.model_gateway import ModelGateway
 
 logger = logging.getLogger(__name__)
@@ -53,6 +54,10 @@ class UnknownModelError(Exception):
     """Seçimdeki ana model katalogda yok ya da metin modeli değil."""
 
 
+class CompletionExistsError(Exception):
+    """Bu mesaj için cevap zaten üretildi ya da üretiliyor."""
+
+
 @dataclass(frozen=True)
 class _Candidate:
     """Çağrılacak model, isteğin geldiği andaki fiyatı ve bu istekteki cevap sınırıyla."""
@@ -67,16 +72,18 @@ class CreateCompletion:
     def __init__(
         self,
         catalog: Catalog,
+        claims: CompletionClaims,
         gateway: ModelGateway,
         *,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._catalog = catalog
+        self._claims = claims
         self._gateway = gateway
         self._clock = clock
 
     async def __call__(self, request: CompletionRequest) -> "Completion":
-        """Modelleri katalogdan alır. Sağlayıcı henüz çağrılmaz."""
+        """Modelleri katalogdan alır ve mesajı bu isteğe ayırır. Sağlayıcı henüz çağrılmaz."""
         started, now = time.monotonic(), self._clock()
         model = await self._catalog.model(request.primary_model_id)
         if model is None or model.kind != "text":
@@ -90,6 +97,9 @@ class CreateCompletion:
             fallback = None if model is None else _candidate(model, request, now)
             if fallback is not None:
                 candidates.append(fallback)
+        # En sona kalır: reddedilen istek mesajı harcamaz.
+        if not await self._claims.claim(request.message_id):
+            raise CompletionExistsError
         allowed = min(request.deadline_at - now, COMPLETION_DEADLINE).total_seconds()
         return Completion(self._gateway, request, candidates, started, started + allowed)
 

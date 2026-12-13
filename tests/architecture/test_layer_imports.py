@@ -39,6 +39,7 @@ API_FORBIDDEN = {
     "alembic",
     "httpx2",
     "psycopg",
+    "redis",
     "sqlalchemy",
     "codit_platform.consumer",
     "codit_platform.db",
