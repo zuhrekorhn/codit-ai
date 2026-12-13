@@ -394,6 +394,33 @@ async def test_bitmis_cevabi_durdurmak_son_halini_doner(
     assert not any(path.endswith("/cancel") for path in upstream.paths)
 
 
+async def test_sohbet_silinince_akan_cevap_durur(server: AsyncClient, upstream: Upstream) -> None:
+    upstream.gate = asyncio.Event()
+    async with server.stream("POST", CONVERSATIONS, json=HELLO, headers=_key()) as response:
+        lines = response.aiter_lines()
+        meta = await _first_delta(lines)
+        deleted = await server.delete(f"{CONVERSATIONS}/{meta['conversation_id']}")
+        rest = [line async for line in lines]
+
+    assert deleted.status_code == 204
+    done = json.loads(next(line for line in reversed(rest) if line).removeprefix("data: "))
+    assert done["status"] == "cancelled"
+    message = await server.get(f"/v1/workspaces/{WORKSPACE}/messages/{meta['message_id']}")
+    assert message.status_code == 404
+
+
+async def test_cevaplari_bitmis_sohbet_silinince_durdurma_istenmez(
+    client: AsyncClient, upstream: Upstream
+) -> None:
+    first = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)[0][1]
+    path = f"{CONVERSATIONS}/{first['conversation_id']}"
+    await client.post(f"{path}/messages", json=HELLO, headers=_key())
+
+    assert (await client.delete(path)).status_code == 204
+
+    assert not any(path.endswith("/cancel") for path in upstream.paths)
+
+
 async def test_olmayan_mesaj_durdurulamaz(client: AsyncClient) -> None:
     events = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)
     message_id = events[0][1]["message_id"]

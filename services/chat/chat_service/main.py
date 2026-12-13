@@ -80,9 +80,8 @@ def create_app(
 
     app = FastAPI(title="chat", lifespan=lifespan)
     app.include_router(health_router)
-    app.include_router(
-        conversations_router(ManageConversations(SqlSavedConversations(engine, cipher)))
-    )
+    saved = SqlSavedConversations(engine, cipher)
+    app.include_router(conversations_router(ManageConversations(saved, model_service)))
     app.include_router(messages_router(read, CancelAnswer(answers, model_service, read)))
     app.include_router(answers_router(send, read))
     add_problem_handlers(app)

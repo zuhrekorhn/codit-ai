@@ -1,6 +1,6 @@
 # chat servisi
 
-Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durdurma (#163), cevabı yeniden üretme (#164), sohbet listesi ve tek sohbet okuma (#165) uçları çalışıyor. Adlandırma ve silme henüz yok.
+Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durdurma (#163), cevabı yeniden üretme (#164), sohbetleri listeleme, okuma, değiştirme ve silme (#165) uçları çalışıyor. Misafirin uçları henüz yok.
 
 ## Sorumluluk
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
@@ -89,13 +89,21 @@ Yalnızca son sıranın cevabı yeniden üretilir. Eski bir sıranın cevabı ya
 
 Geçmiş okunduktan sonra cevap kaydedilene kadar sohbete başka bir cevap eklenmiş olabilir. Bu yüzden kayıt anında son cevabın hâlâ aynı cevap olup olmadığına bakılır, değilse istek `409 answer_in_progress` alır. Sıra numarasına bakmak yetmez, çünkü yeniden üretme sırayı değiştirmez.
 
-## Sohbet listesi
+## Sohbetler
 
-Liste ve tek sohbet uçları `api/conversations.py` dosyasında, sorguları `adapters/saved_conversations.py` dosyasında. Liste en son konuşulan sohbetten başlar. Mesaj göndermek ve cevabı yeniden üretmek sohbeti üste taşır.
+Sohbetleri listeleme, okuma, değiştirme ve silme uçları `api/conversations.py` dosyasında, sorguları `adapters/saved_conversations.py` dosyasında. Liste en son konuşulan sohbetten başlar. Mesaj göndermek ve cevabı yeniden üretmek sohbeti üste taşır.
 
 Sayfa imleci son sohbetin zamanını ve kimliğini taşır. Yalnızca zamana baksaydım, aynı anda güncellenen iki sohbetten biri sayfa arasında atlanabilirdi. Sayfalar gezilirken yeni mesaj alan bir sohbet ikinci kez gelebilir, arayüz tekrarları kimliğe göre atar.
 
 İmleçleri yazan ve okuyan kod `api/cursors.py` dosyasında, mesaj listesi de onu kullanır.
+
+Kullanıcı sohbetin başlığını ve model seçimini değiştirebilir. İstekte yalnızca gönderilen alanlar değişir. Elle seçimde model yoksa ya da otomatik seçimle birlikte model gönderilirse uç `422 model_required` döner ve hiçbir şeyi değiştirmez. Adı değişen sohbet listede yer değiştirmez.
+
+### Silme
+
+Silinen sohbet hemen görünmez olur. Satırları tabloda kalır, `purge_after` alanına 30 gün sonrası yazılır. Süre `application/manage_conversations.py` içindeki `DELETED_KEPT_FOR` değerindedir. O zaman gelince satırları temizlik görevi silecek, görev henüz yok (#172).
+
+Silinen sohbette akan bir cevap varsa durdurulur. Yol durdurma ucundakiyle aynıdır, üretilen kısım ücretlendirilir. Aynı sohbeti ikinci kez silmek yine `204` döner ve temizlik zamanını ertelemez.
 
 ## Mesaj şifreleme
 

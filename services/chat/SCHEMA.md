@@ -102,7 +102,7 @@ erDiagram
 | `selection_mode` | text | hayır | Kullanıcının tercihi: `auto` (router seçer) ya da `manual` (kullanıcı seçti). Varsayılan `auto`. |
 | `selected_model_id` | uuid | evet | `manual` ise kullanıcının seçtiği model. `auto` ise boş. `model` servisinin verisi, FK değildir. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
-| `updated_at` | timestamptz | hayır | Son etkinlik zamanı. Sohbet listesi buna göre sıralanır. |
+| `updated_at` | timestamptz | hayır | Son mesajın ya da yeniden üretmenin zamanı. Sohbet listesi buna göre sıralanır. Başlık ya da model seçimi değişince değişmez, yani adı değişen sohbet listede yer değiştirmez (karar 2026-12-13, #165). |
 | `deleted_at` | timestamptz | evet | Kullanıcı sildiğinde dolar (soft delete). Boşsa sohbet silinmemiştir. |
 | `purge_after` | timestamptz | evet | Temizlik görevinin sohbeti kalıcı olarak sileceği zaman. `deleted_at` ile birlikte dolar. Kullanıcı tek bir sohbeti sildiğinde `deleted_at` + saklama süresi, hesabını sildiğinde `deleted_at` + 10 dakika olur (bkz. [Silme](#silme)). |
 

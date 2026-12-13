@@ -1,20 +1,24 @@
-"""Sohbet listesi ve tek sohbet uçları. Sözleşmesi contracts/openapi/chat.yaml."""
+"""Sohbetleri listeleme, okuma, değiştirme ve silme uçları (contracts/openapi/chat.yaml)."""
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Annotated, Any, Literal, Self
 
 from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints, model_validator
 
 from chat_service.api.access import WorkspaceAccess
 from chat_service.api.cursors import from_cursor, to_cursor
 from chat_service.application.manage_conversations import ManageConversations
 from chat_service.domain.conversation import (
     Conversation,
+    ConversationChange,
     ConversationNotFoundError,
     ListPosition,
+    ModelRequiredError,
 )
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Sohbet yok."}}
@@ -45,6 +49,31 @@ class ConversationListBody(BaseModel):
     next_cursor: str | None
 
 
+class UpdateConversationBody(BaseModel):
+    """Yalnızca gönderilen alanlar değişir. Varsayılan değerler kullanılmaz."""
+
+    title: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ] = ""
+    selection_mode: Literal["auto", "manual"] = "auto"
+    selected_model_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> Self:
+        if not self.model_fields_set:
+            raise ValueError
+        return self
+
+    def to_change(self) -> ConversationChange:
+        sent = self.model_fields_set
+        return ConversationChange(
+            title=self.title if "title" in sent else None,
+            mode=self.selection_mode if "selection_mode" in sent else None,
+            model_id=self.selected_model_id,
+            clears_model="selected_model_id" in sent and self.selected_model_id is None,
+        )
+
+
 def conversations_router(conversations: ManageConversations) -> APIRouter:
     router = APIRouter(prefix="/v1/workspaces/{workspace_id}/conversations", tags=["conversations"])
 
@@ -65,14 +94,41 @@ def conversations_router(conversations: ManageConversations) -> APIRouter:
     async def get_conversation(
         access: WorkspaceAccess, conversation_id: uuid.UUID
     ) -> ConversationBody:
-        try:
-            return ConversationBody.of(
-                await conversations.one(access.workspace_id, conversation_id)
+        with _problems():
+            conversation = await conversations.one(access.workspace_id, conversation_id)
+        return ConversationBody.of(conversation)
+
+    @router.patch("/{conversation_id}", operation_id="updateConversation", responses=NOT_FOUND)
+    async def update_conversation(
+        access: WorkspaceAccess, conversation_id: uuid.UUID, body: UpdateConversationBody
+    ) -> ConversationBody:
+        with _problems():
+            conversation = await conversations.change(
+                access.workspace_id, conversation_id, body.to_change()
             )
-        except ConversationNotFoundError:
-            raise ProblemError(404, "not_found") from None
+        return ConversationBody.of(conversation)
+
+    @router.delete(
+        "/{conversation_id}",
+        operation_id="deleteConversation",
+        status_code=204,
+        responses=NOT_FOUND,
+    )
+    async def delete_conversation(access: WorkspaceAccess, conversation_id: uuid.UUID) -> None:
+        with _problems():
+            await conversations.delete(access.workspace_id, conversation_id)
 
     return router
+
+
+@contextmanager
+def _problems() -> Iterator[None]:
+    try:
+        yield
+    except ConversationNotFoundError:
+        raise ProblemError(404, "not_found") from None
+    except ModelRequiredError:
+        raise ProblemError(422, "model_required") from None
 
 
 def _to_cursor(position: ListPosition) -> str:
