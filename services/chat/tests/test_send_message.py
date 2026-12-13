@@ -12,12 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from chat_service.adapters.answers import SqlAnswerRepository
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
+from chat_service.adapters.messages import SqlMessageReader
 from chat_service.application.answer_producer import (
     AnswerProducers,
     ProducerLimits,
     TooManyAnswersError,
 )
 from chat_service.application.answer_stream import AnswerEvent
+from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
 from chat_service.application.send_message import (
     RequestKeyReusedError,
     RequestReplayedError,
@@ -26,6 +28,7 @@ from chat_service.application.send_message import (
 )
 from chat_service.domain.completion import (
     AnswerDone,
+    AnswerFailed,
     CompletionRequest,
     ContextTooLongError,
     Estimate,
@@ -34,6 +37,7 @@ from chat_service.domain.completion import (
 from chat_service.domain.content import Content, InvalidContentError, TextPart
 from chat_service.domain.conversation import (
     AnswerInProgressError,
+    CannotRegenerateError,
     ConversationNotFoundError,
     ModelPreference,
     RequestKey,
@@ -51,8 +55,10 @@ DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, Fa
 
 @dataclass
 class FakeModel:
-    """Her soruya "Merhaba" der. gate verilirse cevap o işaretlenene kadar bitmez."""
+    """Her soruya text'i söyler. gate verilirse cevap o işaretlenene kadar bitmez."""
 
+    text: str = "Merhaba"
+    result: AnswerDone | AnswerFailed = DONE
     gate: asyncio.Event | None = None
     estimate_error: Exception | None = None
     estimates: list[ModelPreference] = field(default_factory=list)
@@ -71,10 +77,10 @@ class FakeModel:
 
     async def complete(self, request: CompletionRequest) -> AsyncGenerator[AnswerEvent]:
         self.requests.append(request)
-        yield TextChunk("Merhaba")
+        yield TextChunk(self.text)
         if self.gate is not None:
             await self.gate.wait()
-        yield DONE
+        yield self.result
 
 
 @dataclass
@@ -100,8 +106,9 @@ class App:
         self.conversations = SqlConversationRepository(engine, cipher)
         answers = SqlAnswerRepository(engine, cipher)
         self.producers = AnswerProducers(self.model, answers, ProducerLimits(max_answers=2))
+        read = ReadMessages(SqlMessageReader(engine, cipher))
         self.send = SendMessage(
-            self.conversations, self.model, self.credits, self.producers, lambda: NOW
+            self.conversations, read, self.model, self.credits, self.producers, lambda: NOW
         )
 
     async def start(
@@ -118,6 +125,11 @@ class App:
         self, conversation_id: uuid.UUID, text: str = "Soru 2", key: RequestKey | None = None
     ) -> StartedAnswer:
         return await self.send.add_message(WORKSPACE, conversation_id, _text(text), key or _key())
+
+    async def regenerate(
+        self, answer_id: uuid.UUID, key: RequestKey | None = None
+    ) -> StartedAnswer:
+        return await self.send.regenerate(WORKSPACE, answer_id, key or _key())
 
 
 @pytest.fixture
@@ -257,3 +269,127 @@ async def test_baslamayan_cevap_yerini_geri_verir(app: App) -> None:
     # Hata hiçbir satır bırakmadı, aynı anahtarla yeniden denenebilir.
     app.model.estimate_error = None
     await _read(await app.start(key=key))
+
+
+async def test_yeniden_uretilen_cevap_ayni_siranin_yeni_surumudur(app: App) -> None:
+    preference = ModelPreference("manual", MODEL)
+    first = await app.start(preference=preference)
+    await _read(first)
+    second = await app.add(first.conversation_id)
+    await _read(second)
+    app.model.text = "Selam"
+
+    again = await app.regenerate(second.answer_id)
+
+    assert await _read(again) == [TextChunk("Selam"), DONE]
+    assert (again.conversation_id, again.question_id) == (first.conversation_id, None)
+    assert (again.seq, again.variant) == (2, 2)
+    state = await app.conversations.load(WORKSPACE, first.conversation_id)
+    assert state.turns[1].answers == (
+        Answer(1, "completed", _text("Merhaba")),
+        Answer(2, "completed", _text("Selam")),
+    )
+    # Model ikinci sorunun önceki cevabını görmez.
+    assert app.model.requests[2].messages == (
+        HistoryMessage("user", _text("Soru 1")),
+        HistoryMessage("assistant", _text("Merhaba")),
+        HistoryMessage("user", _text("Soru 2")),
+    )
+    assert app.model.estimates[2] == preference
+    assert len(app.credits.reserved) == 3
+
+
+async def test_eski_surumden_de_yeniden_uretilebilir(app: App) -> None:
+    first = await app.start()
+    await _read(first)
+    await _read(await app.regenerate(first.answer_id))
+
+    third = await app.regenerate(first.answer_id)
+
+    await _read(third)
+    assert (third.seq, third.variant) == (1, 3)
+
+
+async def test_hata_veren_surum_guncel_cevabi_degistirmez(app: App) -> None:
+    first = await app.start()
+    await _read(first)
+    app.model.result = AnswerFailed.without_usage(MODEL, "provider_error")
+    await _read(await app.regenerate(first.answer_id))
+    app.model.result = DONE
+
+    await _read(await app.add(first.conversation_id))
+
+    assert app.model.requests[2].messages == (
+        HistoryMessage("user", _text("Soru 1")),
+        HistoryMessage("assistant", _text("Merhaba")),
+        HistoryMessage("user", _text("Soru 2")),
+    )
+
+
+async def test_yalnizca_son_siranin_cevabi_yeniden_uretilir(app: App) -> None:
+    first = await app.start()
+    await _read(first)
+    second = await app.add(first.conversation_id)
+    await _read(second)
+    assert second.question_id is not None
+
+    for message_id in (first.answer_id, second.question_id):
+        with pytest.raises(CannotRegenerateError) as caught:
+            await app.regenerate(message_id)
+        assert caught.value.message_id == message_id
+
+    assert (len(app.model.estimates), len(app.credits.reserved)) == (2, 2)
+
+
+async def test_cevap_akarken_yeniden_uretilemez(app: App) -> None:
+    app.model.gate = asyncio.Event()
+    first = await app.start()
+
+    with pytest.raises(AnswerInProgressError) as caught:
+        await app.regenerate(first.answer_id)
+
+    assert caught.value.answer_id == first.answer_id
+    assert (len(app.model.estimates), len(app.credits.reserved)) == (1, 1)
+    app.model.gate.set()
+    await _read(first)
+
+
+async def test_baska_alanin_cevabi_yeniden_uretilemez(app: App) -> None:
+    first = await app.start()
+    await _read(first)
+
+    with pytest.raises(MessageNotFoundError):
+        await app.send.regenerate(uuid.uuid4(), first.answer_id, _key())
+
+
+async def test_tekrarlanan_yeniden_uretme_ikinci_cevap_uretmez(app: App) -> None:
+    first, key = await app.start(), _key()
+    await _read(first)
+    again = await app.regenerate(first.answer_id, key)
+    await _read(again)
+    # Sohbet ilerlese de tekrarlanan istek ilk sonucunu alır.
+    await _read(await app.add(first.conversation_id))
+
+    with pytest.raises(RequestReplayedError) as caught:
+        await app.regenerate(first.answer_id, key)
+
+    assert caught.value.answer_id == again.answer_id
+    assert len(app.model.requests) == 3
+
+
+async def test_ayni_anda_gelen_iki_yeniden_uretmeden_biri_kabul_edilir(app: App) -> None:
+    first = await app.start()
+    await _read(first)
+    app.model.gate = asyncio.Event()
+
+    results = await asyncio.gather(
+        app.regenerate(first.answer_id), app.regenerate(first.answer_id), return_exceptions=True
+    )
+
+    (started,) = [result for result in results if isinstance(result, StartedAnswer)]
+    (error,) = [result for result in results if isinstance(result, BaseException)]
+    assert isinstance(error, AnswerInProgressError)
+    assert error.answer_id == started.answer_id
+    assert len(app.credits.reserved) - len(app.credits.cancelled) == 2
+    app.model.gate.set()
+    await _read(started)

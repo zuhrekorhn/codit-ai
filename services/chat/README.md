@@ -1,6 +1,6 @@
 # chat servisi
 
-Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107) ve akan cevabı durdurma (#163) uçları çalışıyor. Yeniden üretme, sohbet listesi, adlandırma ve silme henüz yok.
+Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durdurma (#163) ve cevabı yeniden üretme (#164) uçları çalışıyor. Sohbet listesi, adlandırma ve silme henüz yok.
 
 ## Sorumluluk
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
@@ -78,6 +78,16 @@ Cevabın son durumunu yalnızca üretici yazar. `model` akışı `cancelled` ola
 Her süreç saniyede bir, kendi akan cevaplarının hepsini tek sorguyla kontrol eder. Durdurulması istenen bir cevap görürse `model`'i bir kez daha çağırır. İsteği alan kopya `model`'e ulaşamadan çökmüş olsa bile cevap böylece durur. Akan cevap yokken sorgu atılmaz.
 
 `model` ya da Redis durdurmayı alamazsa cevap sonuna kadar üretilir. Kullanıcı hata görmez, log'a `model.cancel_not_delivered` yazılır. Redis cevap vermiyorsa durdurma ucunun dönmesi birkaç saniye sürebilir, çünkü `model` üç kez denenir.
+
+### Cevabı yeniden üretme
+
+Yeniden üretme ucu da `api/answers.py` dosyasında, kodu `application/send_message.py`'deki `regenerate`. Mesaj gönderme akışının aynısını kullanır. Farkı, yeni bir soru yazmaması ve cevabı aynı sıraya yeni bir sürüm (`variant`) olarak eklemesidir. Her sürümün kendi rezervi ve kendi `message.completed` olayı vardır, yani ayrıca ücretlendirilir.
+
+Modele sıranın sorusu ve ondan önceki sıralar gider. Sıranın önceki cevapları gitmez. Yeni sürüm hata verirse sıranın güncel cevabı eski sürüm olarak kalır.
+
+Yalnızca son sıranın cevabı yeniden üretilir. Eski bir sıranın cevabı ya da bir kullanıcı mesajı `409 cannot_regenerate` alır. O sıranın hangi sürümünün kimliği gönderilirse gönderilsin sonuç aynıdır.
+
+Geçmiş okunduktan sonra cevap kaydedilene kadar sohbete başka bir cevap eklenmiş olabilir. Bu yüzden kayıt anında son cevabın hâlâ aynı cevap olup olmadığına bakılır, değilse istek `409 answer_in_progress` alır. Sıra numarasına bakmak yetmez, çünkü yeniden üretme sırayı değiştirmez.
 
 ## Mesaj şifreleme
 

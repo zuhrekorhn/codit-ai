@@ -22,6 +22,7 @@ from chat_service.domain.conversation import (
     ModelPreference,
     NewConversation,
     NewTurn,
+    NewVersion,
     RecordedRequest,
     RequestAlreadyRecordedError,
     RequestKey,
@@ -51,11 +52,16 @@ def _turn(seq: int = 1, text: str = "Gizli soru") -> NewTurn:
     return NewTurn(seq, uuid.uuid4(), (TextPart(text),), uuid.uuid4(), selection)
 
 
+def _version(variant: int = 2) -> NewVersion:
+    selection = Selection("auto", None, MODEL, None, None, "none")
+    return NewVersion(1, variant, uuid.uuid4(), selection)
+
+
 def _key(request_hash: str = "hash") -> RequestKey:
     return RequestKey(uuid.uuid4(), request_hash)
 
 
-async def _fail(engine: AsyncEngine, turn: NewTurn) -> None:
+async def _fail(engine: AsyncEngine, turn: NewTurn | NewVersion) -> None:
     """Cevabı kapatır. Sonucu yazan gerçek kod üreticiyle birlikte gelecek."""
     async with engine.begin() as connection:
         await connection.execute(
@@ -84,6 +90,7 @@ async def test_ilk_mesaj_sohbeti_acar(repository: SqlConversationRepository) -> 
     assert (state.created_by, state.preference) == (USER, preference)
     assert state.turns == (Turn(turn.question, (Answer(1, "pending", ()),)),)
     assert (state.next_seq, state.open_answer_id) == (2, turn.answer_id)
+    assert state.latest_answer_id == turn.answer_id
 
 
 async def test_bekleyen_cevap_secimi_tasir(
@@ -118,7 +125,7 @@ async def test_yeni_mesaj_sonraki_siraya_yazilir(
     await repository.start(conversation, first, _key())
     await _fail(engine, first)
 
-    await repository.add_turn(WORKSPACE, conversation.id, second, _key())
+    await repository.add_turn(WORKSPACE, conversation.id, second, _key(), after=first.answer_id)
 
     state = await repository.load(WORKSPACE, conversation.id)
     assert state.turns == (
@@ -139,7 +146,13 @@ async def test_baska_alanin_ve_silinmis_sohbet_bulunamaz(
         with pytest.raises(ConversationNotFoundError):
             await repository.load(workspace_id, conversation.id)
         with pytest.raises(ConversationNotFoundError):
-            await repository.add_turn(workspace_id, conversation.id, _turn(2), _key())
+            await repository.add_turn(
+                workspace_id, conversation.id, _turn(2), _key(), after=turn.answer_id
+            )
+        with pytest.raises(ConversationNotFoundError):
+            await repository.add_version(
+                workspace_id, conversation.id, _version(), _key(), after=turn.answer_id
+            )
 
     await assert_not_found(uuid.uuid4())
     async with engine.begin() as connection:
@@ -207,7 +220,10 @@ async def test_ayni_anda_gelen_iki_mesajdan_biri_kaydedilir(
     await _fail(engine, first)
 
     results = await asyncio.gather(
-        *(repository.add_turn(WORKSPACE, conversation.id, turn, _key()) for turn in turns),
+        *(
+            repository.add_turn(WORKSPACE, conversation.id, turn, _key(), after=first.answer_id)
+            for turn in turns
+        ),
         return_exceptions=True,
     )
 
@@ -224,13 +240,66 @@ async def test_gecmis_okunduktan_sonra_sohbet_ilerlediyse_mesaj_yazilmaz(
     conversation, first, second, stale_key = _conversation(), _turn(), _turn(2), _key()
     await repository.start(conversation, first, _key())
     await _fail(engine, first)
-    await repository.add_turn(WORKSPACE, conversation.id, second, _key())
+    await repository.add_turn(WORKSPACE, conversation.id, second, _key(), after=first.answer_id)
     await _fail(engine, second)
 
     # Bu istek geçmişi ikinci sıra eklenmeden önce okumuştu.
     with pytest.raises(AnswerInProgressError) as caught:
-        await repository.add_turn(WORKSPACE, conversation.id, _turn(2), stale_key)
+        await repository.add_turn(
+            WORKSPACE, conversation.id, _turn(2), stale_key, after=first.answer_id
+        )
 
     assert caught.value.answer_id == second.answer_id
     # Anahtar da geri alındı, aynı istek yeniden denenebilir.
     assert await repository.find_request(WORKSPACE, stale_key.key) is None
+
+
+async def test_yeni_surum_ayni_siraya_yazilir(
+    engine: AsyncEngine, repository: SqlConversationRepository
+) -> None:
+    conversation, turn, version = _conversation(), _turn(), _version()
+    await repository.start(conversation, turn, _key())
+    await _fail(engine, turn)
+
+    await repository.add_version(WORKSPACE, conversation.id, version, _key(), after=turn.answer_id)
+
+    state = await repository.load(WORKSPACE, conversation.id)
+    assert state.turns == (
+        Turn(turn.question, (Answer(1, "failed", ()), Answer(2, "pending", ()))),
+    )
+    assert (state.next_seq, state.latest_answer_id) == (2, version.answer_id)
+    assert state.open_answer_id == version.answer_id
+
+
+async def test_gecmis_okunduktan_sonra_yeniden_uretildiyse_mesaj_yazilmaz(
+    engine: AsyncEngine, repository: SqlConversationRepository
+) -> None:
+    conversation, turn, version = _conversation(), _turn(), _version()
+    await repository.start(conversation, turn, _key())
+    await _fail(engine, turn)
+    await repository.add_version(WORKSPACE, conversation.id, version, _key(), after=turn.answer_id)
+    await _fail(engine, version)
+
+    # Sıra numarası doğru, ama bu istek geçmişi yeni sürümden önce okumuştu.
+    with pytest.raises(AnswerInProgressError) as caught:
+        await repository.add_turn(
+            WORKSPACE, conversation.id, _turn(2), _key(), after=turn.answer_id
+        )
+
+    assert caught.value.answer_id == version.answer_id
+    assert await _count(engine) == (1, 3)
+
+
+async def test_acik_cevap_varken_sohbete_yazilmaz(
+    engine: AsyncEngine, repository: SqlConversationRepository
+) -> None:
+    conversation, turn = _conversation(), _turn()
+    await repository.start(conversation, turn, _key())
+    place = (WORKSPACE, conversation.id)
+
+    with pytest.raises(AnswerInProgressError):
+        await repository.add_turn(*place, _turn(2), _key(), after=turn.answer_id)
+    with pytest.raises(AnswerInProgressError):
+        await repository.add_version(*place, _version(), _key(), after=turn.answer_id)
+
+    assert await _count(engine) == (1, 2)
