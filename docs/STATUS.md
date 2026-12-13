@@ -186,6 +186,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #107'nin son parçası: yarıda kalan cevapları kapatan bekçi görevi yazdım. `chat-worker` içinde dakikada bir çalışıyor ve 7 dakikadan eski açık cevapları `interrupted` yapıyor. Docker'da cevap akarken `chat` sürecini öldürdüm. Bekçi cevabı kapattı ve olayı kuyruğa gitti. Bununla #107'yi bitirdim.
 - `chat`'te tekrarlanan istekleri tanıyan hash'i artık şifreli saklıyorum. Mesajın metni de bu hash'e giriyor, düz haliyle dururken kısa bir mesaj ondan tahmin edilebilirdi. Hash'i mesajlarla aynı veri anahtarı şifreliyor.
 - Ortak HTTP istemcisinde bir sınır buldum ve düzelttim. İstemci aynı anda en fazla 100 bağlantı açabiliyordu, oysa `chat` 200 cevap üretecek. Sınır dolunca sağlam bir servis de çökmüş sayılıyordu. Sınırı 1000'e çıkardım.
+- #108'in ilk parçası: tarayıcının servislere ulaştığı kapıyı yazdım (`/api/v1/...`). Arayüzün sunucusu isteğe kullanıcının token'ını ekleyip gateway'e iletiyor, token tarayıcıya çıkmıyor. Canlı derlemede yavaş modelle denedim. Cevabın ilk parçası 200 milisaniyede geldi ve 40 saniyelik cevap birikmeden aktı. #108'i dört PR'a böldüm, sırada akan cevabı tarayıcıda okuyan kod var.
 
 ## Sıradaki adım
 - #107'yi bitirdim. Sırada #108 var: tek sohbet ekranı. Arayüz mesajı gönderecek, cevabı akarken gösterecek ve bağlantı koparsa mesajı kimliğiyle yeniden okuyacak.
