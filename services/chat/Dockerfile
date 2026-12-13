@@ -64,4 +64,7 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
 
 # --factory: uvicorn uygulamayı app_from_env fonksiyonunu çağırarak alır.
-CMD ["uvicorn", "--factory", "chat_service.main:app_from_env", "--host", "0.0.0.0", "--port", "8000"]
+# --timeout-graceful-shutdown: kapanırken açık akışlar en fazla 30 saniye beklenir. Sonra süreç
+# tarayıcısı gitmiş cevapları da bekler (ADR 0011). Toplam süre compose.yaml'daki
+# stop_grace_period'dan kısa olmalı.
+CMD ["uvicorn", "--factory", "chat_service.main:app_from_env", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "30"]

@@ -289,6 +289,10 @@ services:
       # Anahtarlar Docker içinden alınır, token'daki iss ise KC_HOSTNAME ile aynıdır.
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
+      KEYCLOAK_CHAT_CLIENT_SECRET: ${KEYCLOAK_CHAT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_CHAT_CLIENT_SECRET yok}
+      MODEL_URL: http://model:8000
+    # Kapanış en çok 66 saniye sürer (ADR 0011). Docker o bitmeden süreci öldürmesin.
+    stop_grace_period: 70s
     restart: unless-stopped
 
   # chat'in arka plan süreci. Şimdilik giden kutusundaki olayları RabbitMQ'ya taşır.

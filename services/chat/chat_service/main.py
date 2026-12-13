@@ -2,36 +2,65 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 import httpx2
 from codit_platform.auth import TokenVerifier, add_auth
 from codit_platform.db import create_engine
 from codit_platform.health import health_router
-from codit_platform.http_client import ServiceClient
+from codit_platform.http_client import ServiceClient, ServiceTokenProvider
 from codit_platform.log import configure_logging
 from codit_platform.problems import add_problem_handlers
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from chat_service.adapters.answers import SqlAnswerRepository
+from chat_service.adapters.approving_credits import ApprovingCredits
+from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.env_master_key import EnvMasterKey
 from chat_service.adapters.messages import SqlMessageReader
+from chat_service.adapters.model_service import HttpModelService
+from chat_service.api.answers import add_answer_handlers, answers_router
 from chat_service.api.messages import messages_router
+from chat_service.application.answer_producer import AnswerProducers, ProducerLimits
 from chat_service.application.read_messages import ReadMessages
+from chat_service.application.send_message import SendMessage
 from chat_service.config import ChatApiSettings
 
 
 def create_app(
-    settings: ChatApiSettings, *, transport: httpx2.AsyncBaseTransport | None = None
+    settings: ChatApiSettings,
+    *,
+    transport: httpx2.AsyncBaseTransport | None = None,
+    limits: ProducerLimits | None = None,
 ) -> FastAPI:
     """Uygulamayı verilen ayarlarla kurar.
 
     Açılırken veritabanına bağlanır: şifreleme anahtarları açılamazsa servis de açılmaz.
-    transport yalnızca testlerde verilir, Keycloak'ın yerine geçer.
+    transport ve limits yalnızca testlerde verilir. transport, Keycloak ile model'in yerine geçer.
     """
     engine = create_engine(settings.database_url.get_secret_value())
     cipher = DataKeyCipher(engine, EnvMasterKey(settings.master_keys))
     keycloak = ServiceClient("keycloak", str(settings.keycloak_url), transport=transport)
+    token = ServiceTokenProvider(
+        keycloak,
+        client_id="chat",
+        client_secret=settings.keycloak_client_secret.get_secret_value(),
+    )
+    model = ServiceClient("model", str(settings.model_url), auth=token, transport=transport)
+    model_service = HttpModelService(model)
+    producers = AnswerProducers(
+        model_service, SqlAnswerRepository(engine, cipher), limits or ProducerLimits()
+    )
+    send = SendMessage(
+        SqlConversationRepository(engine, cipher),
+        model_service,
+        ApprovingCredits(),
+        producers,
+        clock=lambda: datetime.now(UTC),
+    )
+    read = ReadMessages(SqlMessageReader(engine, cipher))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -39,13 +68,18 @@ def create_app(
             await cipher.load()
             yield
         finally:
+            # Akan cevaplar model'e ve veritabanına ihtiyaç duyar, önce onlar biter (ADR 0011).
+            await producers.shutdown()
+            await model.aclose()
             await keycloak.aclose()
             await engine.dispose()
 
     app = FastAPI(title="chat", lifespan=lifespan)
     app.include_router(health_router)
-    app.include_router(messages_router(ReadMessages(SqlMessageReader(engine, cipher))))
+    app.include_router(messages_router(read))
+    app.include_router(answers_router(send, read))
     add_problem_handlers(app)
+    add_answer_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app
 

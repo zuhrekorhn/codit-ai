@@ -24,6 +24,8 @@ Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla a
 uv run uvicorn --factory chat_service.main:app_from_env --reload
 ```
 
+`.env`'de `CHAT_DATABASE_URL`, `CHAT_MASTER_KEYS`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_CHAT_CLIENT_SECRET` ve `MODEL_URL` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor. Servis açılırken veritabanına bağlanır, bu yüzden migration'ların önceden uygulanmış olması gerekir.
+
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. Testler kökte `uv run pytest` ile çalışır.
 
 ## Veritabanı ve migration
@@ -54,6 +56,16 @@ uv run python -m chat_service.worker
 ```
 
 Docker konteyneri durdururken SIGTERM gönderir. Worker o anki turu bitirir ve kapanır. Relay takılırsa ya da RabbitMQ'ya ilk açılışta bağlanamazsa süreç hatayla kapanır ve Docker onu yeniden başlatır. Worker migration çalıştırmaz, `tbl_outbox` tablosunun önceden kurulmuş olması gerekir.
+
+## Mesaj gönderme
+
+Sohbet açma ve mesaj gönderme uçları `api/answers.py` dosyasında. İkisi de `application/send_message.py`'deki akışı çağırır. Adımların sırası [SCHEMA.md](SCHEMA.md)'de, "Ayrıntılı sıra" maddesinde yazıyor.
+
+Cevabı istek değil, arka plandaki üretici üretir (`application/answer_producer.py`, ADR 0011). İstek yalnızca izler. Tarayıcı kapanırsa izleyen gider, üretici cevabı bitirir ve kaydeder. Kullanıcı mesajı sonra `GET /v1/workspaces/{id}/messages/{id}` ile okur. Bir süreç aynı anda en fazla 200 cevap üretir, fazlası `503` alır.
+
+Kredi şimdilik gerçek değil. `adapters/approving_credits.py` her rezervi onaylıyor. Faz 5'te yerine `billing` istemcisi gelecek.
+
+Servis kapanırken önce açık akışlar en fazla 30 saniye beklenir (Dockerfile'daki `--timeout-graceful-shutdown`). Sonra tarayıcısı gitmiş cevaplar 30 saniye daha beklenir. Yetişmeyen cevap `failed` (`interrupted`) olarak kaydedilir. Docker süreci 70. saniyede öldürür (`stop_grace_period`).
 
 ## Mesaj şifreleme
 
