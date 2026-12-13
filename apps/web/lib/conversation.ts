@@ -24,6 +24,8 @@ export async function loadConversation(
   client: Client,
   workspaceId: string,
   id: string,
+  // Doluysa en yeni mesajlar değil, ondan öncekiler gelir.
+  cursor?: string,
 ): Promise<LoadedConversation> {
   try {
     const { data, response } = await client.GET(
@@ -31,14 +33,14 @@ export async function loadConversation(
       {
         params: {
           path: { workspace_id: workspaceId, conversation_id: id },
-          query: { limit: TURN_LIMIT },
+          query: { limit: TURN_LIMIT, cursor },
         },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       },
     );
     if (data) {
-      const hasOlder = data.next_cursor !== null;
-      return { status: "ready", saved: { id, hasOlder, ...toTurns(data.items) } };
+      const saved = { id, olderCursor: data.next_cursor, ...toTurns(data.items) };
+      return { status: "ready", saved };
     }
     // 422: adresteki kimlik bir UUID değil.
     if ([404, 422].includes(response.status)) return { status: "missing" };

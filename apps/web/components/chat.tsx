@@ -11,6 +11,7 @@ import { type ChatEvents, type SavedChat, useChat } from "@/lib/use-chat";
 import { useFollowBottom } from "@/lib/use-follow-bottom";
 
 import { Composer } from "./composer";
+import { OlderMessages } from "./older-messages";
 import { TurnView } from "./turn";
 
 const STARTERS = [
@@ -27,23 +28,35 @@ type Props = {
 } & ChatEvents;
 
 export function Chat({ name, workspaceId, saved, ...events }: Props) {
-  const { turns, rejected, draft, setDraft, isBusy, send } = useChat(workspaceId, saved, events);
-  const { boxRef, contentRef, isFollowing, toBottom } = useFollowBottom();
+  const chat = useChat(workspaceId, saved, events);
+  const { turns, conversationId, olderCursor, rejected, draft, setDraft, isBusy, send } = chat;
+  const { boxRef, contentRef, isFollowing, toBottom, holdPlace } = useFollowBottom(turns[0]?.key);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const isEmpty = turns.length === 0;
 
   return (
     <>
-      {/* Boşken yer kaplamaz, kutu sayfanın ortasında durur. İlk mesajla kutu aşağı iner. */}
+      {/* Boşken yer kaplamaz, kutu sayfanın ortasında durur. İlk mesajla kutu aşağı iner.
+          relative: ekran okuyucu için gizlenen yazılar kutudan taşıp sayfayı uzatmasın. */}
       <div
         ref={boxRef}
-        className={isEmpty ? "flex-1" : "min-h-0 flex-1 overflow-y-auto overscroll-contain"}
+        className={
+          isEmpty
+            ? "flex-1"
+            : "relative min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
+        }
       >
         <div ref={contentRef} className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-8">
-          {saved?.hasOlder && (
-            <p className="text-center text-sm text-muted-foreground">
-              Bu sohbet çok uzun, burada yalnızca son mesajlar görünüyor.
-            </p>
+          {conversationId && olderCursor && (
+            <OlderMessages
+              workspaceId={workspaceId}
+              conversationId={conversationId}
+              cursor={olderCursor}
+              onLoaded={(older) => {
+                holdPlace();
+                chat.addOlder(older);
+              }}
+            />
           )}
           {turns.map((turn) => (
             <TurnView key={turn.key} turn={turn} />

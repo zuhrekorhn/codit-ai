@@ -9,8 +9,8 @@ export type SavedChat = {
   id: string;
   turns: Turn[];
   open: OpenAnswer | null;
-  // Ekrandakilerden daha eski sorular da var.
-  hasOlder: boolean;
+  // Daha eski soruların imleci. null ise sohbetin başı ekrandadır.
+  olderCursor: string | null;
 };
 
 export type ChatEvents = {
@@ -22,11 +22,13 @@ export type ChatEvents = {
 type State = {
   conversationId: string | null;
   turns: Turn[];
+  olderCursor: string | null;
   // Kaydedilmeden geri dönen soru.
   rejected: { key: string; text: string; code: string } | null;
 };
 
 type Action =
+  | { type: "older"; older: SavedChat }
   | { type: "asked"; key: string; text: string }
   | { type: "answer"; key: string; event: AnswerEvent };
 
@@ -38,6 +40,7 @@ export function useChat(
   const [state, dispatch] = useReducer(reduce, {
     conversationId: saved?.id ?? null,
     turns: saved?.turns ?? [],
+    olderCursor: saved?.olderCursor ?? null,
     rejected: null,
   });
   const [draft, setDraft] = useState("");
@@ -79,10 +82,18 @@ export function useChat(
     }
   }
 
-  return { ...state, draft, setDraft, isBusy, send };
+  function addOlder(older: SavedChat) {
+    dispatch({ type: "older", older });
+  }
+
+  return { ...state, draft, setDraft, isBusy, send, addOlder };
 }
 
 function reduce(state: State, action: Action): State {
+  if (action.type === "older") {
+    const { turns, olderCursor } = action.older;
+    return { ...state, turns: [...turns, ...state.turns], olderCursor };
+  }
   if (action.type === "asked") {
     const answer: Answer = { status: "thinking", text: "" };
     const turn = { key: action.key, question: action.text, answer };

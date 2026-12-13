@@ -46,7 +46,8 @@ Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa i
 3. Sohbet değişince sayfa baştan açılmaz, yalnızca adres değişir. Liste bu yüzden yerinde kalır. Hangi sohbetin açık olduğunu her zaman adres söyler, geri ve ileri tuşları da böyle çalışır.
 4. Açılan sohbetin mesajları her seferinde yeniden okunur. Saklasaydım geri tuşu, sonradan gelen mesajları göstermezdi.
 5. Sohbetin yanındaki üç noktalı düğme adını değiştirmeyi ve silmeyi açar. Silmeden önce onay sorulur. Adı değişen sohbet listede yerinde kalır. İşlem başarısız olursa pencere açık kalır ve nedeni yazar.
-6. Cevap akarken başka sohbete geçen kullanıcı cevabını kaybetmez. Geri dönünce cevap beklenir ve tamamı görünür.
+6. Uzun sohbetin önce son 100 sorusu açılır. En üstteki düğme öncekileri yükler, okunan satır yerinden kaymaz.
+7. Cevap akarken başka sohbete geçen kullanıcı cevabını kaybetmez. Geri dönünce cevap beklenir ve tamamı görünür.
 
 ## Ekranın tasarımı
 
@@ -85,6 +86,7 @@ npm run build         # canlıya çıkacak hali derler
 | `components/conversation-actions.tsx` | Sohbetin menüsü, ad değiştirme penceresi ve silme onayı |
 | `components/saved-conversation.tsx` | Listeden seçilen sohbetin mesajlarını okur, sonra sohbet ekranını açar |
 | `components/chat.tsx`                  | Tek bir sohbetin ekranı: mesajlar ve yazı kutusu |
+| `components/older-messages.tsx` | Uzun sohbette eski mesajları yükleyen düğme |
 | `components/composer.tsx`              | Yazı kutusu                                                                           |
 | `components/turn.tsx`                  | Bir soru ve cevabı                                                                    |
 | `lib/use-chat.ts`                      | Ekrandaki sohbetin durumu                                                             |

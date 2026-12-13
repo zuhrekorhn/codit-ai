@@ -9,6 +9,7 @@ import { Chat } from "./chat";
 
 type Server = {
   path: string;
+  cursor: string | null;
   key: string | null;
   body: { content: { text: string }[] };
   reply: (response: Response) => void;
@@ -25,6 +26,7 @@ beforeEach(() => {
     return new Promise<Response>((reply) =>
       requests.push({
         path: new URL(request.url).pathname,
+        cursor: new URL(request.url).searchParams.get("cursor"),
         key: request.headers.get("idempotency-key"),
         body: JSON.parse(text),
         reply,
@@ -219,7 +221,7 @@ test("yenilenen sayfada eski mesajlar durur, hazırlanan cevap beklenir", async 
     { key: "s1", question: "Bir", answer: { status: "finished" as const, text: "Cevap bir" } },
     { key: "s2", question: "İki", answer: { status: "thinking" as const, text: "" } },
   ];
-  const saved = { id: "c1", hasOlder: false, turns, open: { key: "s2", messageId: "m2" } };
+  const saved = { id: "c1", olderCursor: null, turns, open: { key: "s2", messageId: "m2" } };
   render(<Chat {...props()} saved={saved} />);
 
   expect(screen.getByText("Cevap bir")).toBeDefined();
@@ -235,4 +237,90 @@ test("yenilenen sayfada eski mesajlar durur, hazırlanan cevap beklenir", async 
   await screen.findAllByText("Cevap iki");
   fireEvent.click(sendButton());
   expect((await request(2)).path).toBe("/api/v1/workspaces/w1/conversations/c1/messages");
+});
+
+// 3. sorudan önceki iki sayfası henüz yüklenmemiş bir sohbet açar.
+function openLongChat() {
+  cleanup();
+  const answer = { status: "finished" as const, text: "Cevap üç" };
+  const turns = [{ key: "s3", question: "Üç", answer }];
+  render(<Chat {...props()} saved={{ id: "c1", olderCursor: "üçten önce", turns, open: null }} />);
+}
+const olderButton = () => screen.queryByRole("button", { name: "Daha eski mesajları göster" });
+const questions = () => screen.getAllByRole("article").map((turn) => turn.textContent);
+
+function page(seq: number, question: string, next: string | null) {
+  const common = { conversation_id: "c1", seq, variant: 1, status: "completed" };
+  const content = (text: string) => [{ type: "text", text }];
+  const items = [
+    { ...common, id: `s${seq}`, role: "user", content: content(question) },
+    { ...common, id: `m${seq}`, role: "assistant", content: content(`Cevap ${question}`) },
+  ];
+  return Response.json({ items, next_cursor: next });
+}
+
+test("eski mesajlar üste eklenir, sohbetin başına gelince düğme kalkar", async () => {
+  openLongChat();
+
+  fireEvent.click(olderButton()!);
+  const first = await request(1);
+  expect(first.path).toBe("/api/v1/workspaces/w1/conversations/c1/messages");
+  expect(first.cursor).toBe("üçten önce");
+  await act(async () => first.reply(page(2, "İki", "ikiden önce")));
+
+  await vi.waitFor(() => expect(questions()).toHaveLength(2));
+  fireEvent.click(olderButton()!);
+  const second = await request(2);
+  expect(second.cursor).toBe("ikiden önce");
+  await act(async () => second.reply(page(1, "Bir", null)));
+
+  await vi.waitFor(() => expect(questions()).toHaveLength(3));
+  expect(questions().map((text) => text?.match(/Sen: (Bir|İki|Üç)/)?.[1])).toEqual([
+    "Bir",
+    "İki",
+    "Üç",
+  ]);
+  expect(olderButton()).toBeNull();
+});
+
+test("eski mesajlar yüklenirken düğmeye ikinci kez basmak yeni istek göndermez", async () => {
+  openLongChat();
+  const button = olderButton()!;
+
+  fireEvent.click(button);
+  await request(1);
+  fireEvent.click(button);
+
+  expect(button.textContent).toBe("Yükleniyor");
+  expect(requests).toHaveLength(1);
+});
+
+test("eski mesajlar yüklenemezse söylenir ve yeniden denenebilir", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  openLongChat();
+
+  fireEvent.click(olderButton()!);
+  await reject(1, 500, "internal_error");
+
+  expect((await screen.findByRole("alert")).textContent).toContain("Eski mesajlar yüklenemedi.");
+  fireEvent.click(olderButton()!);
+  const again = await request(2);
+  await act(async () => again.reply(page(2, "İki", "ikiden önce")));
+  await vi.waitFor(() => expect(questions()).toHaveLength(2));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("eski mesajlar eklenince okunan satır yerinden kaymaz", async () => {
+  openLongChat();
+  // jsdom sayfayı ölçmez. Her soru 100 piksel sayılır, kutu 60. pikselden görünür.
+  const box = screen.getAllByRole("article")[0]!.parentElement!.parentElement!;
+  const height = () => 100 * screen.getAllByRole("article").length;
+  Object.defineProperty(box, "scrollHeight", { get: height });
+  box.scrollTop = 60;
+
+  fireEvent.click(olderButton()!);
+  await act(async () => (await request(1)).reply(page(2, "İki", null)));
+
+  await vi.waitFor(() => expect(questions()).toHaveLength(2));
+  expect(box.scrollTop).toBe(160);
 });
