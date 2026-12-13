@@ -1,8 +1,8 @@
 // Ekrandaki sohbetin durumu: sorular, akan cevap ve hatalar. Ağ işleri lib/answer.ts'tedir.
 import { useEffect, useReducer, useState } from "react";
 
-import { type AnswerEvent, ask, cancel, follow } from "./answer";
-import type { Answer, OpenAnswer, Turn } from "./turns";
+import { type AnswerEvent, ask, cancel, follow, regenerate } from "./answer";
+import { type Answer, isSuccessful, type OpenAnswer, type Turn } from "./turns";
 
 // Daha önce kaydedilmiş sohbet.
 export type SavedChat = {
@@ -30,11 +30,14 @@ type State = {
   stop: "idle" | "asked" | "failed";
 };
 
+const THINKING: Answer = { status: "thinking", text: "", variant: 1 };
 const NOT_ANSWERING = { openId: null, stop: "idle" } as const;
 
 type Action =
   | { type: "older"; older: SavedChat }
   | { type: "asked"; key: string; text: string }
+  // key: hangi soru. requestKey: isteğin Idempotency-Key'i.
+  | { type: "regenerating"; key: string; requestKey: string }
   | { type: "stop"; stop: "asked" | "failed"; openId?: string }
   | { type: "answer"; key: string; event: AnswerEvent };
 
@@ -52,7 +55,7 @@ export function useChat(
     stop: "idle",
   });
   const [draft, setDraft] = useState("");
-  const isBusy = state.turns.some(({ answer }) => !["finished", "failed"].includes(answer.status));
+  const isBusy = state.turns.some(({ answer }) => !isSettled(answer));
 
   // Sayfa cevap hazırlanırken yenilendiyse o cevap beklenir.
   const { key: openKey, messageId: openId } = saved?.open ?? {};
@@ -103,11 +106,28 @@ export function useChat(
     }
   }
 
+  // Son sorunun cevabını yeniden ister.
+  async function regenerateLast() {
+    const turn = state.turns.at(-1);
+    if (!turn?.answer.id || isBusy) return;
+    const { key } = turn;
+    const requestKey = turn.regenerateFailed?.key ?? crypto.randomUUID();
+    dispatch({ type: "regenerating", key, requestKey });
+    for await (const event of regenerate(workspaceId, turn.answer.id, requestKey)) {
+      dispatch({ type: "answer", key, event });
+      if (event.type === "started") onStarted(event.conversationId);
+    }
+  }
+
   function addOlder(older: SavedChat) {
     dispatch({ type: "older", older });
   }
 
-  return { ...state, draft, setDraft, isBusy, send, requestStop, addOlder };
+  return { ...state, draft, setDraft, isBusy, send, requestStop, regenerateLast, addOlder };
+}
+
+function isSettled({ status }: Answer) {
+  return status === "finished" || status === "failed";
 }
 
 function reduce(state: State, action: Action): State {
@@ -116,9 +136,18 @@ function reduce(state: State, action: Action): State {
     return { ...state, turns: [...turns, ...state.turns], olderCursor };
   }
   if (action.type === "asked") {
-    const answer: Answer = { status: "thinking", text: "" };
-    const turn = { key: action.key, question: action.text, answer };
+    const turn = { key: action.key, question: action.text, answer: THINKING, variants: 1 };
     return { ...state, ...NOT_ANSWERING, turns: [...state.turns, turn], rejected: null };
+  }
+  if (action.type === "regenerating") {
+    const { key, requestKey } = action;
+    const turns = updated(state.turns, key, (turn) => ({
+      ...turn,
+      answer: THINKING,
+      regenerating: { key: requestKey, previous: turn.answer },
+      regenerateFailed: undefined,
+    }));
+    return { ...state, ...NOT_ANSWERING, turns, rejected: null };
   }
   if (action.type === "stop") {
     // İstek sonuçlanana kadar cevap bitmiş olabilir.
@@ -128,9 +157,24 @@ function reduce(state: State, action: Action): State {
   const { key, event } = action;
   switch (event.type) {
     case "started":
-      return { ...state, conversationId: event.conversationId, openId: event.messageId };
+      return {
+        ...state,
+        conversationId: event.conversationId,
+        openId: event.messageId,
+        turns: updated(state.turns, key, (turn) => ({
+          ...turn,
+          seq: event.seq,
+          answer: { ...turn.answer, id: event.messageId, variant: event.variant },
+          variants: Math.max(turn.variants, event.variant),
+        })),
+      };
     case "rejected": {
-      const text = state.turns.find((turn) => turn.key === key)?.question ?? "";
+      const rejected = state.turns.find((turn) => turn.key === key);
+      if (rejected?.regenerating) {
+        const turns = updated(state.turns, key, (turn) => restored(turn, event.code, true));
+        return { ...state, ...NOT_ANSWERING, turns };
+      }
+      const text = rejected?.question ?? "";
       return {
         ...state,
         ...NOT_ANSWERING,
@@ -143,11 +187,38 @@ function reduce(state: State, action: Action): State {
         ...state,
         ...(event.type === "waiting" ? { openId: event.messageId } : {}),
         ...(event.type === "finished" || event.type === "failed" ? NOT_ANSWERING : {}),
-        turns: state.turns.map((turn) =>
-          turn.key === key ? { ...turn, answer: next(turn.answer, event) } : turn,
+        turns: updated(state.turns, key, (turn) =>
+          settled({ ...turn, answer: next(turn.answer, event) }),
         ),
       };
   }
+}
+
+function updated(turns: Turn[], key: string, change: (turn: Turn) => Turn) {
+  return turns.map((turn) => (turn.key === key ? change(turn) : turn));
+}
+
+// Yeniden üretme bittiyse hangi cevabın ekranda kalacağına karar verir.
+function settled(turn: Turn): Turn {
+  const { answer, regenerating } = turn;
+  if (!regenerating || !isSettled(answer)) return turn;
+  if (isSuccessful(answer) || !isSuccessful(regenerating.previous)) {
+    return { ...turn, regenerating: undefined };
+  }
+  // Kullanıcının kendisi durdurduysa ona hata gösterilmez.
+  const code = answer.finishReason === "cancelled" ? null : (answer.errorCode ?? "empty");
+  return restored(turn, code, false);
+}
+
+function restored(turn: Turn, code: string | null, isRejected: boolean): Turn {
+  const { regenerating, ...rest } = turn;
+  if (!regenerating) return turn;
+  const key = isRejected ? regenerating.key : undefined;
+  return {
+    ...rest,
+    answer: regenerating.previous,
+    regenerateFailed: code === null ? undefined : { code, key },
+  };
 }
 
 function next(
@@ -156,11 +227,12 @@ function next(
 ): Answer {
   switch (event.type) {
     case "text":
-      return { status: "streaming", text: answer.text + event.text };
+      return { ...answer, status: "streaming", text: answer.text + event.text };
     case "waiting":
       return { ...answer, status: "waiting" };
     case "finished":
       return {
+        ...answer,
         status: "finished",
         text: event.text ?? answer.text,
         finishReason: event.finishReason,

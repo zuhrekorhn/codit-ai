@@ -1,12 +1,31 @@
 // Bir soru ve cevabı. Cevap şimdilik düz metin, markdown dilim B'de gelecek.
 import { memo, type ReactNode } from "react";
 
-import { failedText } from "@/lib/problem-text";
+import { failedText, regenerateFailedText } from "@/lib/problem-text";
 import type { Answer, Turn } from "@/lib/turns";
+import { useVersions } from "@/lib/use-versions";
+
+import { AnswerActions } from "./answer-actions";
+
+type Props = {
+  workspaceId: string;
+  conversationId: string | null;
+  turn: Turn;
+  // Yalnızca son soruda ve cevap beklenmezken vardır.
+  onRegenerate?: () => void;
+};
+
+// Cevabın bitip bitmediği bilinmiyorsa yeniden denemek yerine sayfayı yenilemek gerekir.
+const UNKNOWN_END = ["answer_unreachable", "unauthenticated"];
 
 // memo: cevap akarken yalnızca o cevap yeniden çizilir, önceki mesajlar değil.
-export const TurnView = memo(function TurnView({ turn }: { turn: Turn }) {
-  const { question, answer } = turn;
+export const TurnView = memo(function TurnView(props: Props) {
+  const { workspaceId, conversationId, turn, onRegenerate } = props;
+  const { question, regenerateFailed } = turn;
+  const { answer, isFailed, show, showCurrent } = useVersions(workspaceId, conversationId, turn);
+  const isDone = answer.status === "finished" || answer.status === "failed";
+  const canRegenerate =
+    onRegenerate && turn.answer.id && !UNKNOWN_END.includes(turn.answer.errorCode ?? "");
   return (
     <article className="flex flex-col gap-6">
       <div className="max-w-[85%] self-end rounded-2xl bg-secondary px-4 py-2.5 wrap-anywhere whitespace-pre-wrap text-secondary-foreground">
@@ -21,6 +40,32 @@ export const TurnView = memo(function TurnView({ turn }: { turn: Turn }) {
           </div>
         )}
         <AnswerState answer={answer} />
+        {answer !== turn.answer && (
+          <Note>{`Sohbet bu cevapla değil, ${turn.answer.variant}. cevapla devam ediyor.`}</Note>
+        )}
+        {(isFailed || regenerateFailed) && (
+          <p role="alert" className="text-sm text-destructive">
+            {isFailed
+              ? "Bu cevap yüklenemedi. Biraz sonra yeniden dene."
+              : regenerateFailedText(regenerateFailed?.code ?? "unknown")}
+          </p>
+        )}
+        {isDone && (turn.variants > 1 || canRegenerate) && (
+          <AnswerActions
+            variant={answer.variant}
+            variants={turn.variants}
+            onShow={(variant) => void show(variant)}
+            isFailed={answer.status === "failed"}
+            onRegenerate={
+              canRegenerate
+                ? () => {
+                    showCurrent();
+                    onRegenerate();
+                  }
+                : undefined
+            }
+          />
+        )}
       </div>
     </article>
   );

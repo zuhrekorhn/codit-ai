@@ -5,7 +5,13 @@ import { META, sse } from "@/test/sse";
 
 import { type AnswerEvent, ask, follow } from "./answer";
 
-const STARTED = { type: "started", conversationId: "c1", messageId: "m1" };
+const STARTED = {
+  type: "started",
+  conversationId: "c1",
+  messageId: "m1",
+  seq: 1,
+  variant: 1,
+};
 const QUESTION = { workspaceId: "w1", conversationId: null, text: "Merhaba", key: "k1" };
 
 type Reply = Response | Error;
@@ -43,7 +49,15 @@ function stream(chunks: (string | Uint8Array<ArrayBuffer>)[], end: "kapan" | "aÃ
 }
 
 function message(status: string, fields: object = {}) {
-  return Response.json({ id: "m1", conversation_id: "c1", status, content: null, ...fields });
+  return Response.json({
+    id: "m1",
+    conversation_id: "c1",
+    seq: 1,
+    variant: 1,
+    status,
+    content: null,
+    ...fields,
+  });
 }
 
 const completed = () =>

@@ -96,6 +96,6 @@ export function Composer(props: Props) {
   );
 }
 
-function isTouchScreen() {
+export function isTouchScreen() {
   return window.matchMedia("(pointer: coarse)").matches;
 }

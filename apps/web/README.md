@@ -2,7 +2,7 @@
 
 Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden geliyor.
 
-Şu an kullanıcı giriş yapıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor ve eski sohbetlerine kenar çubuğundan dönüyor. Markdown dilim B'de gelecek.
+Şu an kullanıcı giriş yapıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor ya da yeniden üretiyor ve eski sohbetlerine kenar çubuğundan dönüyor. Markdown dilim B'de gelecek.
 
 ## Çalıştırmak
 
@@ -39,6 +39,14 @@ Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa i
 5. İlk parçayla birlikte adres `/sohbet/<kimlik>` olur. Sayfa yenilenirse eski mesajlar okunur ve hazırlanan cevap aynı şekilde beklenir.
 6. Soru sunucuya hiç ulaşmazsa en fazla iki kez daha gönderilir. Her denemede aynı `Idempotency-Key` gittiği için ikinci bir cevap üretilmez.
 7. "Durdur" düğmesi `chat`'ten cevabı kesmesini ister. Akış `chat` cevabı kapatınca biter, o ana kadar gelen metin ekranda kalır ve kaydedilir. İstek ulaşmazsa cevap akmaya devam eder ve düğmeye yeniden basılabilir.
+
+## Cevabı yeniden üretmek
+
+1. Son cevabın altında "Yeniden üret" düğmesi var. Cevap hata verdiyse aynı düğmede "Yeniden dene" yazar. İkisi de aynı isteği gönderir.
+2. Yeni cevap eskisinin yerine akar. Eskisi silinmez, oklarla cevaplar arasında gezilir. Diğer cevaplar ancak oka basılınca okunur.
+3. Sohbet her zaman son başarılı cevapla devam eder. Kullanıcı başka bir cevaba bakıyorsa ekran bunu söyler.
+4. Yeni cevap hata verirse ya da boş gelirse önceki cevap ekrana geri döner. `chat` de sayfa yenilenince onu gösterir, iki durumda da aynı cevap görünür.
+5. İstek kabul edilmezse sonraki deneme aynı `Idempotency-Key` ile gider.
 
 ## Sohbetler arasında gezinme
 
@@ -90,6 +98,8 @@ npm run build         # canlıya çıkacak hali derler
 | `components/older-messages.tsx` | Uzun sohbette eski mesajları yükleyen düğme |
 | `components/composer.tsx`              | Yazı kutusu                                                                           |
 | `components/turn.tsx`                  | Bir soru ve cevabı                                                                    |
+| `components/answer-actions.tsx` | Cevabın altındaki düğmeler: oklar ve yeniden üretme |
+| `lib/use-versions.ts` | Bir sorunun cevapları arasında gezme |
 | `lib/use-chat.ts`                      | Ekrandaki sohbetin durumu                                                             |
 | `lib/turns.ts` | Kayıtlı mesajları soru-cevap çiftlerine çevirir |
 | `lib/use-conversations.ts` | Kenar çubuğundaki listenin durumu |

@@ -32,6 +32,24 @@ export function changeFailedText(code: string) {
   return isKnown ? rejectedText(code) : "İşlem tamamlanamadı. Biraz sonra yeniden dene.";
 }
 
+// Yeniden üretme başarısız oldu ve önceki cevap ekranda kaldı.
+export function regenerateFailedText(code: string) {
+  const isSameText = [
+    "unauthenticated",
+    "insufficient_credit",
+    "context_too_long",
+    "model_not_available",
+    "rate_limited",
+    "not_found",
+  ].includes(code);
+  if (isSameText) return rejectedText(code);
+  if (code === "answer_unreachable") return failedText(code);
+  if (code === "cannot_regenerate" || code === "answer_in_progress") {
+    return "Bu sohbet başka bir yerde devam etmiş. Sayfayı yenileyip yeniden dene.";
+  }
+  return "Yeni cevap tamamlanamadı, önceki cevabın duruyor.";
+}
+
 export function failedText(code: string) {
   return FAILED[code] ?? "Cevap tamamlanamadı. Sorunu biraz sonra yeniden sorabilirsin.";
 }
