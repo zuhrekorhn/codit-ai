@@ -105,6 +105,7 @@ erDiagram
 Kurallar:
 
 - `workspace_id` ya da `trial_session_id` sütunlarından en az biri dolu olmalıdır (CHECK). Sahipsiz sohbet olmaz.
+- `workspace_id` ile `created_by` ya ikisi birden boş ya da ikisi birden doludur (CHECK). Üye mesajının olayı ikisini de taşımak zorunda.
 - `deleted_at` ile `purge_after` ya ikisi birden boş ya da ikisi birden doludur (CHECK).
 - `selection_mode` yalnızca `auto` ya da `manual` olabilir; `manual` ise `selected_model_id` dolu, `auto` ise boştur (CHECK). Ücretsiz denemede tercih ne olursa olsun deneme kuralı uygulanır (olayda `selection_mode = trial`).
 
@@ -139,6 +140,8 @@ Kurallar:
 - `(conversation_id, seq, role, variant)` benzersizdir (UNIQUE). Kullanıcı mesajı ve ilk cevap aynı sırada `variant = 1` taşır, bu yüzden kurala `role` da girer. Aynı sırada birden çok cevap sürümü olabilir, ama aynı sürüm iki kez olamaz.
 - Kullanıcı mesajı `completed` durumuyla yazılır: `role = user` ise `status = completed`'dir (CHECK). Diğer durumlar yalnızca cevaplar içindir.
 - `selection_mode` ve `classifier_version` `assistant` mesajında dolu, `user` mesajında boştur (CHECK). Bekçi görev olayın seçim alanlarını bu sütunlardan okur.
+- `selection_mode` yalnızca `auto`, `manual` ya da `trial` olabilir (CHECK). `requested_model_id` `manual` seçimde dolu, diğer bütün mesajlarda boştur (CHECK). Olay sözleşmesi de aynısını istiyor.
+- `error_code` `failed` mesajda dolu, diğer durumlarda boştur (CHECK).
 - Bir sohbette aynı anda tek cevap akar: `tbl_messages (conversation_id)` üzerinde, yalnızca `role = 'assistant'` ve `status IN ('pending', 'streaming')` olan satırlara uygulanan koşullu UNIQUE kural. İkinci akış açılmak istenirse kural çakışır ve istek `409 answer_in_progress` alır.
 - Bir cevabın son durumunu (`completed`, `cancelled`, `failed`) yalnızca onu üreten süreç yazar; durdurma ucu yalnızca `cancel_requested_at`'i doldurur. Tek istisna bekçi görevdir; o da durumu koşullu değiştirir (bkz. [Yarıda kalan cevap](#yarıda-kalan-cevap)). Üreten süreç çökmüşse durdurulmak istenen cevap da bekçi görevle `failed` (`interrupted`) olur.
 - `role = user` ise `variant = 1`'dir (CHECK). Yeniden üretme yalnızca cevaplar içindir.
