@@ -53,6 +53,7 @@ DONE = RESULT | {
     "cache_write_per_mtok": None,
     "latency_ms": 840,
 }
+STOPPED = DONE | {"finish_reason": "cancelled", "usage_estimated": True}
 FAILED = RESULT | {"code": "provider_error", "input_tokens": None, "output_tokens": None}
 
 
@@ -67,6 +68,7 @@ class Upstream:
         self.result: tuple[str, dict[str, Any]] = ("done", DONE)
         self.paths: list[str] = []
         self.authorization: str | None = None
+        self.cancel_status = 202
 
     async def __call__(self, request: httpx2.Request) -> Response:
         if request.url.host != "model":
@@ -76,13 +78,19 @@ class Upstream:
         if request.url.path.endswith("/estimate"):
             # Aynı cevap nesnesi iki istekte kullanılamaz.
             return Response(self.estimate.status_code, content=self.estimate.content)
+        if request.url.path.endswith("/cancel"):
+            if self.cancel_status == 202 and self.gate is not None:
+                self.result = ("done", STOPPED)
+                self.gate.set()
+            return Response(self.cancel_status)
         return Response(200, content=self._stream())
 
     async def _stream(self) -> AsyncIterator[bytes]:
         yield _sse("delta", {"text": "Mer"})
         if self.gate is not None:
             await self.gate.wait()
-        yield _sse("delta", {"text": "haba"})
+        if self.result[1] is not STOPPED:
+            yield _sse("delta", {"text": "haba"})
         yield _sse(*self.result)
 
     @property
@@ -333,3 +341,63 @@ async def test_sinir_doluysa_503_doner(server: AsyncClient, upstream: Upstream) 
         upstream.gate.set()
 
     assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
+
+
+async def test_akan_cevap_durdurulur(server: AsyncClient, upstream: Upstream) -> None:
+    upstream.gate = asyncio.Event()
+    async with server.stream("POST", CONVERSATIONS, json=HELLO, headers=_key()) as response:
+        lines = response.aiter_lines()
+        meta = await _first_delta(lines)
+        path = f"/v1/workspaces/{WORKSPACE}/messages/{meta['message_id']}"
+        stopped = await server.post(f"{path}/cancel")
+        rest = [line async for line in lines]
+
+    # Sonucu cevabı üreten görev yazar. İstek o sırada bitmişse uç 200 döner.
+    assert stopped.status_code == (202 if stopped.json()["completed_at"] is None else 200)
+    _assert_matches("Message", stopped.json())
+    done = json.loads(next(line for line in reversed(rest) if line).removeprefix("data: "))
+    _assert_matches("StreamDone", done)
+    assert (done["status"], done["finish_reason"]) == ("cancelled", "cancelled")
+    message = (await server.get(path)).json()
+    assert (message["status"], message["content"][0]["text"]) == ("cancelled", "Mer")
+    assert upstream.paths[-1] == f"/internal/completions/{meta['message_id']}/cancel"
+
+
+async def test_model_durduramazsa_cevap_sonuna_kadar_gelir(
+    server: AsyncClient, upstream: Upstream
+) -> None:
+    upstream.gate, upstream.cancel_status = asyncio.Event(), 503
+    async with server.stream("POST", CONVERSATIONS, json=HELLO, headers=_key()) as response:
+        lines = response.aiter_lines()
+        meta = await _first_delta(lines)
+        path = f"/v1/workspaces/{WORKSPACE}/messages/{meta['message_id']}"
+        stopped = await server.post(f"{path}/cancel")
+        upstream.gate.set()
+        _ = [line async for line in lines]
+
+    assert (stopped.status_code, stopped.json()["status"]) == (202, "streaming")
+    assert stopped.json()["content"] is None
+    message = (await server.get(path)).json()
+    assert (message["status"], message["content"][0]["text"]) == ("completed", "Merhaba")
+
+
+async def test_bitmis_cevabi_durdurmak_son_halini_doner(
+    client: AsyncClient, upstream: Upstream
+) -> None:
+    events = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)
+    message_id = events[0][1]["message_id"]
+
+    response = await client.post(f"/v1/workspaces/{WORKSPACE}/messages/{message_id}/cancel")
+
+    assert (response.status_code, response.json()["status"]) == (200, "completed")
+    _assert_matches("Message", response.json())
+    assert not any(path.endswith("/cancel") for path in upstream.paths)
+
+
+async def test_olmayan_mesaj_durdurulamaz(client: AsyncClient) -> None:
+    events = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)
+    message_id = events[0][1]["message_id"]
+
+    for workspace, message in ((WORKSPACE, uuid.uuid4()), (uuid.uuid4(), message_id)):
+        response = await client.post(f"/v1/workspaces/{workspace}/messages/{message}/cancel")
+        assert (response.status_code, response.json()["code"]) == (404, "not_found")

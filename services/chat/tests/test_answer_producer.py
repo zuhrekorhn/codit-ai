@@ -3,7 +3,7 @@
 import asyncio
 import contextlib
 import uuid
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Collection, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
@@ -39,7 +39,7 @@ REQUEST = CompletionRequest(
 DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840)
 INTERRUPTED = AnswerFailed.without_usage(MODEL, "interrupted")
 TIMED_OUT = AnswerFailed.without_usage(MODEL, "timeout")
-FAST = ProducerLimits(save_retry_delay=0, shutdown_grace=0.05, shutdown_save=1)
+FAST = ProducerLimits(save_retry_delay=0, shutdown_grace=0.05, shutdown_save=1, cancel_poll=0.01)
 
 
 class FakeModel:
@@ -54,11 +54,18 @@ class FakeModel:
         # Bağlantının kapanması: bekler ya da hata verir.
         self._close = close
         self.closing = asyncio.Event()
+        # Durdurma ucuna gelen istekler. Gerçek model bundan sonra akışı kendisi bitirir.
+        self.cancelled: list[uuid.UUID] = []
+        self.cancel_received = asyncio.Event()
 
     async def estimate(
         self, answer_id: uuid.UUID, preference: ModelPreference, messages: Sequence[HistoryMessage]
     ) -> Estimate:
         raise NotImplementedError
+
+    async def cancel(self, answer_id: uuid.UUID) -> None:
+        self.cancelled.append(answer_id)
+        self.cancel_received.set()
 
     async def complete(self, request: CompletionRequest) -> AsyncGenerator[AnswerEvent]:
         try:
@@ -90,6 +97,16 @@ class InMemoryAnswers:
     streaming_error: Exception | None = None
     # Bu kadar yazma hiç cevap vermeyen bir veritabanına denk gelir.
     hanging: int = 0
+    cancel_requested: bool = False
+    # Bu kadar durdurma sorgusu hata verir.
+    cancel_errors: list[Exception] = field(default_factory=list)
+    cancel_polls: int = 0
+
+    async def find_cancelled(self, answer_ids: Collection[uuid.UUID]) -> Collection[uuid.UUID]:
+        self.cancel_polls += 1
+        if self.cancel_errors:
+            raise self.cancel_errors.pop()
+        return list(answer_ids) if self.cancel_requested else []
 
     async def start_streaming(self, answer_id: uuid.UUID) -> None:
         await self._hang()
@@ -355,3 +372,64 @@ async def test_kapanis_iptal_edilemeyen_yazmayi_beklemez() -> None:
 
     released.set()
     assert await _read(stream) == []
+
+
+async def test_baska_kopyada_istenen_durdurma_modele_bir_kez_iletilir() -> None:
+    """Durdurma isteği servisin başka bir kopyasına düştü, bu kopya onu yalnızca tabloda görür."""
+    stopped = replace(DONE, finish_reason="cancelled")
+    gate, answers = asyncio.Event(), InMemoryAnswers()
+    model = FakeModel(TextChunk("Mer"), gate, stopped)
+    stream = _start(_producers(model, answers))
+
+    answers.cancel_requested = True
+    async with asyncio.timeout(5):
+        await model.cancel_received.wait()
+        polls = answers.cancel_polls
+        await asyncio.sleep(0.1)
+    # Bağlantıyı üretici kesmez, model'in akışı bitirmesini bekler.
+    assert answers.status == "streaming"
+    gate.set()
+
+    assert await _read(stream) == [TextChunk("Mer"), stopped]
+    assert (answers.result, answers.text) == (stopped, "Mer")
+    assert model.cancelled == [ANSWER]
+    # Durdurulması iletilen cevap için tabloya artık bakılmaz.
+    assert answers.cancel_polls == polls
+
+
+async def test_durdurulmasi_istenmeyen_cevap_modele_iletilmez() -> None:
+    gate, answers = asyncio.Event(), InMemoryAnswers()
+    model = FakeModel(gate, DONE)
+    stream = _start(_producers(model, answers))
+
+    await asyncio.sleep(0.1)
+    assert answers.cancel_polls > 0
+    gate.set()
+
+    assert await _read(stream) == [DONE]
+    assert model.cancelled == []
+
+
+async def test_akan_cevap_yokken_tabloya_bakilmaz() -> None:
+    answers = InMemoryAnswers()
+    producers = _producers(FakeModel(DONE), answers)
+    await _read(_start(producers))
+    await asyncio.sleep(0.05)
+    polls = answers.cancel_polls
+
+    await asyncio.sleep(0.1)
+
+    assert answers.cancel_polls == polls
+
+
+@pytest.mark.parametrize("error", [StorageUnavailableError("yok"), RuntimeError("kod hatası")])
+async def test_durdurma_sorgusunun_hatasi_bakmayi_bitirmez(error: Exception) -> None:
+    answers = InMemoryAnswers(cancel_requested=True, cancel_errors=[error])
+    model = FakeModel(asyncio.Event())
+    producers = _producers(model, answers)
+    _start(producers)
+
+    async with asyncio.timeout(5):
+        await model.cancel_received.wait()
+
+    await producers.shutdown()

@@ -156,6 +156,20 @@ class HttpModelService:
         logger.warning("model.connection_lost", extra={"message_id": str(request.answer_id)})
         yield AnswerFailed.without_usage(primary, "connection_lost")
 
+    async def cancel(self, answer_id: uuid.UUID) -> None:
+        reason: int | str
+        try:
+            response = await self._client.post(f"/internal/completions/{answer_id}/cancel")
+            if response.status_code == 202:
+                return
+            reason = response.status_code
+        except (ServiceUnavailableError, ServiceTokenError) as error:
+            reason = type(error).__name__
+        logger.warning(
+            "model.cancel_not_delivered",
+            extra={"message_id": str(answer_id), "reason": reason},
+        )
+
 
 def _text(value: uuid.UUID | None) -> str | None:
     return None if value is None else str(value)

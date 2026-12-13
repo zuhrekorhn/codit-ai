@@ -24,6 +24,7 @@ from chat_service.adapters.model_service import HttpModelService
 from chat_service.api.answers import add_answer_handlers, answers_router
 from chat_service.api.messages import messages_router
 from chat_service.application.answer_producer import AnswerProducers, ProducerLimits
+from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.read_messages import ReadMessages
 from chat_service.application.send_message import SendMessage
 from chat_service.config import ChatApiSettings
@@ -50,9 +51,8 @@ def create_app(
     )
     model = ServiceClient("model", str(settings.model_url), auth=token, transport=transport)
     model_service = HttpModelService(model)
-    producers = AnswerProducers(
-        model_service, SqlAnswerRepository(engine, cipher), limits or ProducerLimits()
-    )
+    answers = SqlAnswerRepository(engine, cipher)
+    producers = AnswerProducers(model_service, answers, limits or ProducerLimits())
     send = SendMessage(
         SqlConversationRepository(engine, cipher),
         model_service,
@@ -76,7 +76,7 @@ def create_app(
 
     app = FastAPI(title="chat", lifespan=lifespan)
     app.include_router(health_router)
-    app.include_router(messages_router(read))
+    app.include_router(messages_router(read, CancelAnswer(answers, model_service, read)))
     app.include_router(answers_router(send, read))
     add_problem_handlers(app)
     add_answer_handlers(app)

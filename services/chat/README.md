@@ -1,6 +1,6 @@
 # chat servisi
 
-Durum: sohbet açma, mesaj gönderme ve mesajları okuma uçları çalışıyor (#107). Cevabı durdurma, yeniden üretme, sohbet listesi, adlandırma ve silme henüz yok.
+Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107) ve akan cevabı durdurma (#163) uçları çalışıyor. Yeniden üretme, sohbet listesi, adlandırma ve silme henüz yok.
 
 ## Sorumluluk
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
@@ -68,6 +68,16 @@ Cevabı istek değil, arka plandaki üretici üretir (`application/answer_produc
 Kredi şimdilik gerçek değil. `adapters/approving_credits.py` her rezervi onaylıyor. Faz 5'te yerine `billing` istemcisi gelecek.
 
 Servis kapanırken önce açık akışlar en fazla 30 saniye beklenir (Dockerfile'daki `--timeout-graceful-shutdown`). Sonra tarayıcısı gitmiş cevaplar 30 saniye daha beklenir. Yetişmeyen cevap `failed` (`interrupted`) olarak kaydedilir. Docker süreci 70. saniyede öldürür (`stop_grace_period`).
+
+### Cevabı durdurma
+
+Durdurma ucu `api/messages.py` dosyasında, kodu `application/cancel_answer.py` dosyasında. Uç mesajın `cancel_requested_at` alanını doldurur, `model`'in durdurma ucunu çağırır ve `202` döner. Cevap zaten bitmişse hiçbir şey yapmaz, `200` ile son halini döner.
+
+Cevabın son durumunu yalnızca üretici yazar. `model` akışı `cancelled` olarak bitirince üretici o ana kadar gelen metni kaydeder, mesaj `cancelled` olur ve `message.completed` olayı yazılır. Kullanıcı durdurulan kısmın ücretini öder.
+
+Her süreç saniyede bir, kendi akan cevaplarının hepsini tek sorguyla kontrol eder. Durdurulması istenen bir cevap görürse `model`'i bir kez daha çağırır. İsteği alan kopya `model`'e ulaşamadan çökmüş olsa bile cevap böylece durur. Akan cevap yokken sorgu atılmaz.
+
+`model` ya da Redis durdurmayı alamazsa cevap sonuna kadar üretilir. Kullanıcı hata görmez, log'a `model.cancel_not_delivered` yazılır. Redis cevap vermiyorsa durdurma ucunun dönmesi birkaç saniye sürebilir, çünkü `model` üç kez denenir.
 
 ## Mesaj şifreleme
 

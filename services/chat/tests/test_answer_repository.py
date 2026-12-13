@@ -150,3 +150,29 @@ async def test_veritabanina_ulasilamazsa_yeniden_denenebilir_hata_gelir(
 
     with pytest.raises(StorageUnavailableError):
         await SqlAnswerRepository(unreachable, cipher).fail(ANSWER, INTERRUPTED)
+
+
+async def test_durdurma_istegi_cevabin_durumunu_degistirmez(
+    engine: AsyncEngine, answers: SqlAnswerRepository
+) -> None:
+    assert await answers.find_cancelled([ANSWER]) == []
+
+    assert await answers.request_cancel(WORKSPACE, ANSWER)
+    first = await _message(engine)
+    assert await answers.request_cancel(WORKSPACE, ANSWER)
+
+    assert (first.status, first.cancel_requested_at is not None) == ("pending", True)
+    # Düğmeye ikinci kez basmak ilk isteğin zamanını değiştirmez.
+    assert (await _message(engine)).cancel_requested_at == first.cancel_requested_at
+    assert await answers.find_cancelled([ANSWER, uuid.uuid4()]) == [ANSWER]
+
+
+async def test_baskasinin_bitmis_ya_da_olmayan_cevabi_durdurulamaz(
+    engine: AsyncEngine, answers: SqlAnswerRepository
+) -> None:
+    assert not await answers.request_cancel(uuid.uuid4(), ANSWER)
+    assert not await answers.request_cancel(WORKSPACE, uuid.uuid4())
+    await answers.complete(ANSWER, DONE, "Cevap")
+    assert not await answers.request_cancel(WORKSPACE, ANSWER)
+
+    assert (await _message(engine)).cancel_requested_at is None

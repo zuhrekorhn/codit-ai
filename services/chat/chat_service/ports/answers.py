@@ -1,7 +1,7 @@
 """Üretilen cevabın durumunun saklanması. Gerçek hali adapters/answers.py dosyasında."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Protocol
@@ -51,4 +51,17 @@ class AnswerRepository(Protocol):
 
     async def fail(self, answer_id: uuid.UUID, result: AnswerFailed) -> bool:
         """Cevabı failed yapar ve message.failed olayını yazar. Dönüşü complete gibidir."""
+        ...
+
+    async def find_cancelled(self, answer_ids: Collection[uuid.UUID]) -> Collection[uuid.UUID]:
+        """Verilen cevaplardan durdurulması istenenler."""
+        ...
+
+
+class AnswerCancellations(Protocol):
+    async def request_cancel(self, workspace_id: uuid.UUID, answer_id: uuid.UUID) -> bool:
+        """Durdurma isteğini kaydeder. Cevabın durumuna dokunmaz.
+
+        Cevap açık değilse, yoksa ya da başka bir çalışma alanınınsa False döner.
+        """
         ...
