@@ -52,7 +52,8 @@ info:
     empty, too_long, too_many_parts, unsupported_content_type. Akış başladıktan
     sonraki error olayı kodları: provider_error, timeout, connection_lost (chat ile
     model arasındaki bağlantı koptu; kullanıcının bağlantısının kopması hata değildir),
-    model_unavailable (model servisi cevap isteğini kabul etmedi). Bütün hata kodlarının tek listesi contracts/events/README.md içindedir.
+    model_unavailable (model servisi cevap isteğini kabul etmedi), interrupted (cevap
+    chat tarafında yarıda kaldı: chat kapanıyor ya da beklenmeyen bir hata oldu). Bütün hata kodlarının tek listesi contracts/events/README.md içindedir.
 servers:
   - url: /
 security:
