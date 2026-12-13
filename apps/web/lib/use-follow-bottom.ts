@@ -1,14 +1,18 @@
 // Cevap uzadıkça sayfayı en altta tutar. Kullanıcı yukarı kaydırırsa onu geri çekmez,
-// yeniden en alta inince takip kendiliğinden başlar.
-import { useCallback, useEffect, useRef, useState } from "react";
+// yeniden en alta inince takip kendiliğinden başlar. Üste eski mesajlar eklenince de kullanıcının
+// okuduğu satır yerinde kalır.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 // Kullanıcı en alta bu kadar yaklaşınca takip başlar.
 const NEAR_PX = 60;
 
-export function useFollowBottom() {
+// firstKey: en üstteki mesajın anahtarı.
+export function useFollowBottom(firstKey: string | undefined) {
   const boxRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const followingRef = useRef(true);
+  // Üste ekleme yapılmadan hemen önce, görünen yerin sayfanın sonuna uzaklığı.
+  const fromEndRef = useRef<number | null>(null);
   const [isFollowing, setIsFollowing] = useState(true);
 
   const follow = useCallback((value: boolean) => {
@@ -20,6 +24,18 @@ export function useFollowBottom() {
     follow(true);
     boxRef.current?.scrollTo({ top: boxRef.current.scrollHeight });
   }, [follow]);
+
+  const holdPlace = useCallback(() => {
+    const box = boxRef.current;
+    if (box) fromEndRef.current = box.scrollHeight - box.scrollTop;
+  }, []);
+
+  // Ekran çizilmeden önce çalışır, kullanıcı kaymayı görmez.
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box || fromEndRef.current === null) return;
+    box.scrollTop = box.scrollHeight - fromEndRef.current;
+  }, [firstKey]);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -46,5 +62,5 @@ export function useFollowBottom() {
     };
   }, [follow]);
 
-  return { boxRef, contentRef, isFollowing, toBottom };
+  return { boxRef, contentRef, isFollowing, toBottom, holdPlace };
 }

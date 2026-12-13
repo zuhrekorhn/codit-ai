@@ -17,7 +17,7 @@ test("sohbetin mesajları okunur", async () => {
 
   expect(await loadConversation(gatewayClient("erisim"), "w1", "c1")).toEqual({
     status: "ready",
-    saved: { id: "c1", hasOlder: true, turns: [], open: null },
+    saved: { id: "c1", olderCursor: "devam", turns: [], open: null },
   });
   expect(servers.calls[0]?.path).toBe("/v1/workspaces/w1/conversations/c1/messages");
 });
