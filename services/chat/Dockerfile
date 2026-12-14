@@ -6,7 +6,7 @@
 # Son imaja yalnızca bu .venv kopyalanır. uv, derleme araçları ve testler girmez.
 # İmajlar sürümle sabit, yeni sürümleri Dependabot takip eder.
 
-FROM ghcr.io/astral-sh/uv:0.13.12 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.15 AS uv
 
 FROM python:3.12.16-slim AS builder
 COPY --from=uv /uv /usr/local/bin/uv
