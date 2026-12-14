@@ -34,5 +34,6 @@ export type StreamError = ChatSchemas["StreamError"];
 // Yönetim panelinin kullandığı model türleri.
 type ModelSchemas = ModelComponents["schemas"];
 export type AdminModel = ModelSchemas["AdminModel"];
+export type Problem = ModelSchemas["Problem"];
 export type PriceAmounts = ModelSchemas["PriceAmounts"];
 export type TryResult = ModelSchemas["TryResult"];
