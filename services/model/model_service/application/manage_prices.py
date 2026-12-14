@@ -29,3 +29,6 @@ class ManagePrices:
         valid_from: datetime | None,
     ) -> Price:
         return await self._prices.add(actor, model_id, amounts, start_of(valid_from, self._clock()))
+
+    async def delete(self, actor: Actor, model_id: uuid.UUID, price_id: uuid.UUID) -> None:
+        await self._prices.delete(actor, model_id, price_id)

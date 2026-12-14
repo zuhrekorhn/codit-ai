@@ -23,6 +23,14 @@ class PriceExistsError(Exception):
     """Modelin aynı anda başlayan bir fiyatı var."""
 
 
+class PriceNotFoundError(Exception):
+    """Modelin bu kimlikle fiyatı yok."""
+
+
+class PriceAlreadyEffectiveError(Exception):
+    """Fiyat başlamış, bir mesajda kullanılmış olabilir. Silinemez."""
+
+
 def start_of(requested: datetime | None, now: datetime) -> datetime:
     """Yeni fiyatın başlayacağı an. Admin zaman vermediyse olabilecek en erken an."""
     earliest = now + MIN_LEAD
