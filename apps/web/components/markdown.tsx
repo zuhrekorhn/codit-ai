@@ -1,5 +1,6 @@
 // Modelin markdown ile yazdığı cevabı gösterir. Cevaba güvenilmez: içindeki HTML çalışmaz,
 // bağlantılar yalnızca web ve e-posta adresine gider, görseller kendiliğinden yüklenmez.
+"use client";
 import { type ComponentProps, createContext, memo, useContext } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
