@@ -1,0 +1,22 @@
+// Fiyatı ekranda dolar olarak yazar. Servis USD mikro-cent gönderir, 1 dolar 100.000.000 eder.
+import type { PriceAmounts } from "@codit/api-client";
+
+const MICRO_CENTS_PER_USD = BigInt(100_000_000);
+
+// Tutar ile $ arasındaki bölünmez boşluk (\u00a0) ikisini aynı satırda tutar.
+// Bölme tam sayıyla yapılır ve sonuç yuvarlanmaz. Çok küçük fiyatlar da olduğu gibi görünür.
+export function usdText(microCents: number) {
+  const amount = BigInt(microCents);
+  const whole = (amount / MICRO_CENTS_PER_USD).toLocaleString("tr-TR");
+  const digits = (amount % MICRO_CENTS_PER_USD).toString().padStart(8, "0");
+  return `${whole},${digits.replace(/0{1,6}$/, "")}\u00a0$`;
+}
+
+export function priceText(price: PriceAmounts) {
+  if (price.unit !== null) {
+    const unit = price.unit === "image" ? "görsel başına" : "saniye başına";
+    return `${usdText(price.unit_price)} (${unit})`;
+  }
+  const { input_per_mtok: input, output_per_mtok: output } = price;
+  return `Giriş ${usdText(input)}, çıkış ${usdText(output)} (1 milyon token)`;
+}

@@ -28,6 +28,7 @@ const keycloak = createKeycloak(config, "codit-admin", { alwaysAskPassword: true
 export const { refreshLogin } = keycloak;
 
 const gateway = createGateway(config);
+export const { gatewayClient } = gateway;
 const openProfile = createOpenProfile({ ...gateway, refreshLogin });
 
 export const { login, callback, logout } = createAuthRoutes({

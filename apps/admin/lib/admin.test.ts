@@ -1,33 +1,48 @@
 // @vitest-environment node
+// Sayfaların çağırdığı yetki kontrolünü gerçek oturum çereziyle dener.
 import { sealData } from "iron-session";
 import { cookies } from "next/headers";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { jwt, SESSION_SECRET, startFakeServers } from "@/test/fake-servers";
+import { jwt, servers, SESSION_SECRET, startFakeServers } from "@/test/fake-servers";
 
-import { loadAccess } from "./admin";
+import { loadAdmin } from "./admin";
 
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 
 beforeEach(startFakeServers);
 
-async function withCookie(name: string, value: string) {
+const PROFILE = { uid: "u1", wids: ["w1"] };
+const ADMIN_TOKEN = jwt({ roles: ["admin"], ...PROFILE });
+
+async function withCookie(name: string, accessToken: string, password = SESSION_SECRET) {
+  const value = await sealData({ accessToken }, { password });
   const get = (asked: string) => (asked === name ? { name, value } : undefined);
   vi.mocked(cookies).mockResolvedValue({ get, set: vi.fn() } as never);
-  return loadAccess();
+  return loadAdmin();
 }
 
-const session = { accessToken: jwt({ roles: ["admin"], uid: "u1", wids: ["w1"] }) };
+test("admin kendi token'ıyla servislere ulaşır", async () => {
+  const admin = await withCookie("codit_admin_session", ADMIN_TOKEN);
+  if (admin.access !== "ready") throw new Error("admin girebilmeliydi");
+  await admin.client.GET("/v1/admin/models");
 
-test("yetki panelin oturum çerezindeki token'dan okunur", async () => {
-  const sealed = await sealData(session, { password: SESSION_SECRET });
-
-  expect(await withCookie("codit_admin_session", sealed)).toBe("ready");
-  expect(await withCookie("codit_session", sealed)).toBe("anonymous");
+  expect(servers.calls[0]!.authorization).toBe(`Bearer ${ADMIN_TOKEN}`);
 });
 
-test("başka bir sırla yazılmış çerez kabul edilmez", async () => {
-  const forged = await sealData(session, { password: "baska-bir-sir-en-az-otuz-iki-karakter" });
+// client yoksa sayfa servise istek yollayamaz.
+test.each([
+  ["forbidden", jwt({ roles: ["user"], ...PROFILE })],
+  ["preparing", jwt({ roles: ["admin"] })],
+])("%s durumunda sayfaya servis istemcisi verilmez", async (access, token) => {
+  expect(await withCookie("codit_admin_session", token)).toEqual({ access });
+});
 
-  expect(await withCookie("codit_admin_session", forged)).toBe("anonymous");
+test("sitenin çerezi ve başka bir sırla yazılmış çerez kabul edilmez", async () => {
+  const otherSecret = "baska-bir-sir-en-az-otuz-iki-karakter";
+
+  expect(await withCookie("codit_session", ADMIN_TOKEN)).toEqual({ access: "anonymous" });
+  expect(await withCookie("codit_admin_session", ADMIN_TOKEN, otherSecret)).toEqual({
+    access: "anonymous",
+  });
 });
