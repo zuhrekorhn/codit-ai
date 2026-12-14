@@ -2,7 +2,7 @@
 
 Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden geliyor.
 
-Şu an kullanıcı giriş yapıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor ya da yeniden üretiyor ve eski sohbetlerine kenar çubuğundan dönüyor.
+Şu an kullanıcı giriş yapıyor, ilk girişte sözleşmeyi ve aydınlatma metnini onaylıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor ya da yeniden üretiyor ve eski sohbetlerine kenar çubuğundan dönüyor.
 
 ## Çalıştırmak
 
@@ -29,6 +29,15 @@ Adres olarak her zaman `localhost` kullan. Keycloak `127.0.0.1` adresinde çalı
 Üç değerin işi şöyle: `state` dönüşün bu tarayıcıda başlayan girişe ait olduğunu, `nonce` kimlik token'ının bu giriş için üretildiğini, PKCE de kodu ancak girişi başlatanın kullanabileceğini gösterir. Kararların gerekçesi ADR 0012'de.
 
 Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa istek en fazla iki kez tekrarlanır, yine olmazsa ekranda "Tekrar dene" düğmesi çıkar. Oturum yalnızca Keycloak bittiğini söylediğinde silinir.
+
+## Onay ekranı
+
+1. Sayfa açılırken `account`'un `consents_required` cevabına bakılır. Doluysa kullanıcı sohbet yerine onay ekranını görür.
+2. Her metnin kendi kutusu var ve hiçbiri işaretli gelmez. Daha önce karar verilmiş isteğe bağlı izin yeniden sorulmaz, boş bırakılan izin "hayır" olarak kaydedilir.
+3. Ekran düz bir HTML formu. Zorunlu kutu boşsa uyarıyı tarayıcı verir. Form `/auth/consents` adresine gider.
+4. Orada kararların hepsi tek istekte `account`'a kaydedilir, sonra token yenilenir. Kayıt başarısız olursa ekran hatayla yeniden açılır.
+
+Metinler `legal/<tür>/<sürüm>.md` dosyalarında, kullanıcı onları `/yasal/...` adreslerinde giriş yapmadan da okuyabilir. Yayımlanmış dosyayı değiştirmem. Metin değişince yeni sürüm dosyasını ekler ve `compose.yaml`'daki `REQUIRED_CONSENTS` ya da `OPTIONAL_CONSENTS` ayarında sürümü artırırım. Dosyası olmayan bir sürüm sorulursa kullanıcı okuyamadığı metni onaylamasın diye ekran açılmaz. Şimdiki `v1` metinleri taslak (ADR 0013).
 
 ## Cevap nasıl akıyor
 
@@ -121,9 +130,14 @@ npm run build         # canlıya çıkacak hali derler
 | `lib/use-follow-bottom.ts`             | Cevap akarken kaydırma                                                                |
 | `app/auth/login`, `callback`, `logout` | Giriş, Keycloak'tan dönüş ve çıkış adresleri                                          |
 | `app/auth/auth.test.ts`                | Giriş ve çıkış kurallarının testleri                                                  |
+| `app/consent.tsx` | Onay ekranı ve kutuların yanındaki cümleler |
+| `app/auth/consents` | Onay formunu kaydeder |
+| `app/yasal/[slug]/[version]` | Sözleşme ve aydınlatma metinlerinin sayfası |
+| `legal/` | Metinlerin sürümlü dosyaları |
+| `lib/legal.ts` | Metinleri dosyadan okur, adreslerini verir |
 | `app/api/v1/[...path]`                 | Tarayıcının servislere ulaştığı kapı. İsteğe token'ı ekleyip iletir                   |
 | `proxy.ts`                             | Her sayfadan önce çalışır, süresi bitmek üzere olan token'ı yeniler                   |
-| `lib/profile.ts`                       | Profili açar ve okur                                                                  |
+| `lib/profile.ts`                       | Profili açar ve okur, eksik onayları bulur                                                                  |
 | `lib/answer.ts`                        | Tarayıcıda çalışır. Soruyu gönderir, akan cevabı okur, bağlantı koparsa cevabı bekler |
 | `lib/problem-text.ts`                  | Hata kodlarının Türkçe karşılığı                                                      |
 | `lib/gateway.ts`                       | Servislere giden istekler: zaman aşımı ve tekrar deneme                               |

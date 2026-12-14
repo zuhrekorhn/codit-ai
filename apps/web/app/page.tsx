@@ -6,14 +6,18 @@ import { gatewayClient } from "@/lib/gateway";
 import { loadVisitor } from "@/lib/profile";
 import { getSession } from "@/lib/session";
 
+import { Consent } from "./consent";
 import { Home } from "./home";
 
 export default async function Page({ searchParams }: PageProps<"/">) {
   const { accessToken } = await getSession(await cookies());
-  const { giris } = await searchParams;
+  const { giris, onay } = await searchParams;
 
   const visitor = await loadVisitor(accessToken);
 
+  if (visitor.status === "consent") {
+    return <Consent asked={visitor.asked} saveFailed={onay === "hata"} />;
+  }
   if (visitor.status !== "ready") {
     return <Home visitor={visitor} loginFailed={giris === "hata"} />;
   }

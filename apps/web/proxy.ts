@@ -6,9 +6,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { isLoginOver, refreshLogin } from "@/lib/keycloak";
 import { logError } from "@/lib/log";
-import { getSession } from "@/lib/session";
-
-const REFRESH_BEFORE_MS = 60_000;
+import { getSession, isExpiring } from "@/lib/session";
 
 export const config = { matcher: "/((?!_next/|auth/|favicon.ico).*)" };
 
@@ -16,7 +14,7 @@ export async function proxy(request: NextRequest) {
   const response = NextResponse.next();
   const session = await getSession(nextProxyCookies(request, response));
   if (!session.refreshToken || !session.expiresAt) return response;
-  if (session.expiresAt - Date.now() > REFRESH_BEFORE_MS) return response;
+  if (!isExpiring(session)) return response;
 
   try {
     Object.assign(session, await refreshLogin(session.refreshToken));
