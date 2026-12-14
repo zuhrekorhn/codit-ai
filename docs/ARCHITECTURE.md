@@ -2,7 +2,7 @@
 
 Son güncelleme: 14 Aralık 2026. Bu dosya mimarinin özetidir (Mikroservis Mimari Planı v2).
 
-Belge bitmiş ürünü anlatır. Faz 3'ün sonunda `account`, `chat`, `model`, `usage` ve kullanıcı arayüzü çalışıyor. `billing`, `media-jobs`, admin paneli ve MinIO henüz yok. `billing` gelene kadar `chat` her rezerv isteğini kendi içinde onaylıyor.
+Belge bitmiş ürünü anlatır. Faz 3'ün sonunda `account`, `chat`, `model`, `usage` ve kullanıcı arayüzü çalışıyordu. Faz 4'te admin panelini yazıyorum, girişi hazır ama ekranları henüz yok. `billing`, `media-jobs` ve MinIO da henüz yok. `billing` gelene kadar `chat` her rezerv isteğini kendi içinde onaylıyor.
 
 ## Genel bakış
 
@@ -35,7 +35,7 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
 
 Görsel ve video sağlayıcılarını (fal.ai ya da LiteLLM üzerinden bir görsel modeli) `media-jobs` çağırır. `model` servisi bu işlerde yalnızca katalog ve fiyat bilgisini verir. Yeni bir sağlayıcı, `media-jobs`'a yeni bir adapter olarak eklenir.
 
-Admin paneli ayrı bir servis değildir. Gateway üzerinden servislerin admin yetkisi isteyen uçlarını çağırır.
+Admin paneli ayrı bir servis değildir. Gateway üzerinden servislerin admin yetkisi isteyen uçlarını çağırır. Kullanıcı arayüzünden ayrı bir uygulamadır ve kendi adresinde açılır. Keycloak'ta da kendi istemcisi vardır, admin rolü arayüzlerden yalnızca onun token'ında yazar (ADR 0012). İki arayüzün ortak sunucu kodu `packages/bff`'te, ortak düğmeleri `packages/ui`'dedir.
 
 ## İletişim
 
@@ -118,7 +118,7 @@ Ortamlar: geliştirme (yerel `docker compose up`), staging, canlı.
 - Admin işlemleri değiştirilemez bir denetim kaydına yazılır. Her servis kendi işlemlerinin kaydını kendi veritabanında, değişiklikle aynı transaction'da tutar (ADR 0008).
 - Zorunlu onaylar token'da taşınır, cevap üreten servis kendisi denetler. Onay vermeyen kullanıcı verisini görebilir ve hesabını silebilir (ADR 0013).
 - Saklama süreleri ve hesap silme [DATA_RETENTION.md](DATA_RETENTION.md) belgesinde. Süreler danışman teyidine kadar geçicidir.
-- Arayüz her sayfayı Content-Security-Policy başlığıyla gönderir. Yalnızca o isteğin nonce'unu taşıyan betik çalışır ve sayfa başka bir sitenin içine alınamaz. Dışarıdan betik ya da görsel getiren her özellik (ör. Turnstile) bu kurallara kendi adresini ekler. Ayrıntı: `apps/web/README.md`.
+- İki arayüz de her sayfayı Content-Security-Policy başlığıyla gönderir. Yalnızca o isteğin nonce'unu taşıyan betik çalışır ve sayfa başka bir sitenin içine alınamaz. Dışarıdan betik ya da görsel getiren her özellik (ör. Turnstile) bu kurallara kendi adresini ekler. Ayrıntı: `apps/web/README.md`.
 - Ücretsiz deneme için Turnstile + IP/cihaz limiti.
 - Hız sınırı iki katmandır: gateway IP adresine göre sınırlar (bot ve aşırı istek dalgası), servis kullanıcıya göre sınırlar (`libs/platform` + Redis, token doğrulandıktan sonra). Gateway JWT doğrulamaz; ayrıntı ve gerekçe ADR 0004 güncellemesinde.
 - Hukuki kontrol listesi (avukat/KVKK danışmanı ile doğrulanacak): aydınlatma metni, ürün geliştirme için açık rıza, yurt dışına aktarım, saklama ve imha, silme/indirme talepleri, sağlayıcı veri ayarları, kullanıcı ve mesafeli satış sözleşmeleri, mesajların model eğitiminde kullanılması (rıza metni, iznin geri alınması, sağlayıcıların çıktı kullanım şartları; ADR 0009).

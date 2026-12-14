@@ -137,3 +137,22 @@ Kullanım sayıları `usage`'da kalır, çünkü içinde mesaj yoktur.
 Silinen hesap geri alınamaz. Perplexity ve Spotify gibi bir geri dönüş süresi koymayı düşündüm, şimdilik koymadım (14 Aralık 2026).
 
 **Bakılacak dosyalar:** [delete-account.tsx](../apps/web/app/hesap/sil/delete-account.tsx), [delete-account/route.ts](../apps/web/app/auth/delete-account/route.ts), [delete_account.py (account)](../services/account/account_service/application/delete_account.py), [deleted_accounts.py (chat)](../services/chat/chat_service/adapters/deleted_accounts.py), [DATA_RETENTION.md](DATA_RETENTION.md)
+
+## 6. Yönetim paneline giriş
+
+Bu akışta Ayşe bir admin. Panel siteden ayrı bir adreste açılır.
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | Panelin adresini açar ve "Giriş yap" düğmesine basar. | Panel onu Keycloak'ın sayfasına yollar. |
+| 2 | Parolasını yazar. Sitede oturumu açık olsa da parola sorulur. | Panel, parolanın bu giriş sırasında yazıldığına bakar. |
+| 3 | Panelin içini görür. Model ekranları **planlanan**. | Panel, token'ında admin rolü olup olmadığına bakar. Siteye hiç girmemişse `account` profilini açar. |
+| 4 | "Çıkış yap" düğmesine basar. | Keycloak'taki oturumu kapanır. Sitedeki oturumu da en geç 5 dakika içinde kapanır. Siteden çıkınca panel de aynı şekilde kapanır. |
+
+Panel 1 saat boş kalınca ya da girişten 12 saat sonra kendiliğinden kapanır.
+
+**Admin olmayan biri girerse:** Giriş tamamlanır, ama yalnızca "Bu hesabın yönetim paneline yetkisi yok." yazısını ve çıkış düğmesini görür. Servisler de onun token'ıyla gelen admin isteklerini reddeder.
+
+**Başka bir hesapla girmek isterse:** Keycloak'ın sayfasında "Başka bir hesapla giriş yap" düğmesine basar. Sitede açık olan önceki hesabın oturumu en geç 5 dakika içinde kapanır.
+
+**Bakılacak dosyalar:** [access.ts](../apps/admin/lib/access.ts), [entrance.tsx](../apps/admin/app/entrance.tsx), [keycloak.ts](../packages/bff/src/keycloak.ts), [ADR 0012](adr/0012-web-giris-ve-oturum.md)
