@@ -66,6 +66,11 @@ Mesajları ileride kendi modelimi eğitmek için kullanmayı planlıyorum. Dış
 - Bir model bir kez eğitildikten sonra o veriyi modelin içinden çıkarmak mümkün değil. Bu durumun hukuki karşılığını avukata soracağım.
 - Dışa aktarma işinin hangi serviste çalışacağına ve nasıl çalışacağına eğitim zamanı gelince ayrı bir ADR ile karar vereceğim.
 
+> [!CAUTION]
+> **🔴 Silinen sohbet eğitim için de kaybolur ve geri gelmez.** Mesajları eğitim verisi olarak dışa aktaran işi henüz yazmadım. O iş yazılana kadar silinen her sohbet, sahibinin izni açık olsa bile kalıcı olarak gidiyor. **Bu veri benim için çok değerli, izinli veriyi kaybetmek istemiyorum.**
+>
+> Kaybı azaltmak için silmeyi ertelemeyeceğim. Bunun yerine dışa aktarma işini geç bırakmayacağım. İzinli mesajları kişisel bilgilerini temizleyip düzenli olarak ayrı bir veri setine almayı planlıyorum. Avukatın cevabı gelene kadar silme kuralları olduğu gibi kalıyor (14 Aralık 2026).
+
 ## Sonuçlar
 - Artı: Çalınan bir veritabanı kopyası ya da yedek okunamaz, çünkü ana anahtar onlarla birlikte durmuyor.
 - Artı: Şemada `key_id` dışında bir değişiklik gerekmiyor. Yalnızca `chat`'e `tbl_data_keys` tablosu ekleniyor.
@@ -78,6 +83,10 @@ Mesajları ileride kendi modelimi eğitmek için kullanmayı planlıyorum. Dış
 - Mesajları model eğitiminde kullanmak için açık rıza yeterli mi? Rıza metni neyi söylemeli?
 - Kullanıcı iznini geri alırsa ya da hesabını silerse daha önce eğitilmiş modeller için ne yapmam gerekiyor?
 - Sohbetlerin yarısı Claude, GPT ve Gemini'nin cevapları. Sağlayıcıların kullanım şartlarının çoğunda, çıktılarını rakip bir model geliştirmek için kullanmayı kısıtlayan maddeler var. Model cevaplarını eğitimde kullanabilir miyim, yoksa yalnızca kullanıcının kendi mesajlarını mı kullanmalıyım?
+- Hesabını silen kullanıcının mesajlarını eğitim için saklayabilir miyim? Saklayabilirsem sözleşmede ve rıza metninde ne yazmalı? Mesajın içinde ad, telefon ya da sağlık bilgisi olabilir, bu yüzden yalnızca hesabın adını silmek metni anonim yapmıyor.
+- Kişisel bilgileri temizlenmiş ve gerçekten anonim hale gelmiş mesajlar, kullanıcı hesabını sildikten sonra eğitim veri setinde kalabilir mi? Bir metnin anonim sayılması için ne yapmam gerekiyor?
+
+Kullanıcı sözleşmesini ve rıza metnini avukatın cevaplarına göre hazırlatacağım.
 
 ## Ne zaman yeniden değerlendirilir
 - Canlı ortamın sunucusu ya da bulut sağlayıcısı seçildiğinde (KMS'e geçiş).

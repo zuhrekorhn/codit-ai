@@ -4,6 +4,10 @@ Güncelleme: 2026-12-14
 Faz: 1 ve 2 bitti (Faz 1'in dış cevapları #19'da, Faz 4'e taşındı), Faz 3'ün dilim A'sının kodu bitti (#101–#110) · Sprint 2 (14–20 Aralık): #111, #163–#166
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
+> [!CAUTION]
+> **🔴 Silinen sohbet eğitim için de kaybolur ve geri gelmez.** Mesajları eğitim verisi olarak dışa aktaran işi henüz yazmadım. O iş yazılana kadar silinen her sohbet, sahibinin izni açık olsa bile kalıcı olarak gidiyor. **Bu veri benim için çok değerli, izinli veriyi kaybetmek istemiyorum.**
+> Ayrıntısı ve avukata soracaklarım [ADR 0009](adr/0009-sirlar-ve-mesaj-sifreleme.md)'da.
+
 ## Son yapılanlar
 - WrongStack reposu incelendi; temel alınmayacak, provider katmanı fikir kaynağı.
 - Mimari plan v2 hazırlandı: mikroservis, 6 iş servisi (bkz. `docs/ARCHITECTURE.md`).
@@ -268,7 +272,7 @@ Sonraki fazlarda karar verilecek:
 - KVKK metinleri ve yurt dışı aktarım (avukat/danışman).
 - Aylık API bütçesi ve maliyet alarm eşiği (yönetim).
 - `docs/DATA_RETENTION.md`'deki geçici sürelerin teyidi (KVKK danışmanı ve muhasebeci, #19). Anonim sohbet için önerim 7 gün.
-- Mesajları model eğitiminde kullanmak için avukata soracaklarım (ADR 0009): Açık rıza yeterli mi ve rıza metni neyi söylemeli? Kullanıcı iznini geri alırsa daha önce eğitilmiş modeller için ne yapmam gerekiyor? Claude, GPT ve Gemini'nin cevaplarını eğitimde kullanabilir miyim, yoksa yalnızca kullanıcının kendi mesajlarını mı kullanmalıyım?
+- Mesajları model eğitiminde kullanmak için avukata soracaklarım (ADR 0009): Açık rıza yeterli mi ve rıza metni neyi söylemeli? Kullanıcı iznini geri alırsa daha önce eğitilmiş modeller için ne yapmam gerekiyor? Claude, GPT ve Gemini'nin cevaplarını eğitimde kullanabilir miyim, yoksa yalnızca kullanıcının kendi mesajlarını mı kullanmalıyım? Hesabını silen kullanıcının mesajlarını saklayabilir miyim? Anonim hale gelmiş mesajlar hesap silindikten sonra veri setinde kalabilir mi? Sözleşmeyi avukatın cevabına göre hazırlatacağım.
 - Fiyatı dolar gösterip TL tahsil etmek yasal olarak uygun mu, e-Arşiv faturası nasıl kesilecek (muhasebeci/avukat).
 - Çok üyeli (kurumsal) çalışma alanında alan sahibi üyelerin sohbet içeriğini görebilecek mi? Öneri: hayır; sahip yalnızca sayıları (mesaj, kredi) görür, kullanıcı isterse tek bir sohbeti paylaşır. Kurumsal sürümden önce KVKK danışmanıyla karar verilecek.
 - 1 kredi neye eşit olacak (kredi birimi; yönetim). Olaya dolar maliyeti gelir, `billing` krediye çevirir; birim bu çevirme oranıdır. Diğer billing soruları `services/billing/SCHEMA.md` içinde.

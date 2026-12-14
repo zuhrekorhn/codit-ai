@@ -68,6 +68,13 @@ Görev yalnızca son 90 günde silinen hesaplara bakar (`LATE_DATA_EXPECTED_FOR`
 
 Yalnızca bir süre sonra ikinci kez çalışan bir görev de düşündüm. O görevin de hangi alanların silindiğini bir yerde tutması gerekirdi ve süreyi yanlış seçersem geç gelen veri yine kalırdı.
 
+## Silinen sohbet ve eğitim verisi
+
+> [!CAUTION]
+> **🔴 Silinen sohbet eğitim için de kaybolur ve geri gelmez.** Mesajları eğitim verisi olarak dışa aktaran işi henüz yazmadım. O iş yazılana kadar silinen her sohbet, sahibinin izni açık olsa bile kalıcı olarak gidiyor. **Bu veri benim için çok değerli, izinli veriyi kaybetmek istemiyorum.**
+
+Hangi modelin kullanıldığı, token sayısı ve maliyet `usage`'da isimsiz olarak kalıyor. Kaybolan şey mesajların metni. Nasıl ilerleyeceğimi [ADR 0009](adr/0009-sirlar-ve-mesaj-sifreleme.md)'da yazdım.
+
 ## Veri indirme
 
 ChatGPT ve Claude'da kullanıcı ayarlardan verisini istiyor, dosya hazır olunca indirme bağlantısı geliyor ve bağlantı 24 saat geçerli. Ben de böyle yapacağım.
@@ -80,4 +87,6 @@ Bunun için e-posta gönderebilmem gerekiyor, e-posta ayarı ise Faz 5'te geliyo
 - Onay geçmişini kimliği belli olmadan 3 yıl saklamak yeterli mi, yoksa kime ait olduğunu da saklamam mı gerekiyor?
 - Kullanım kayıtlarında kimliği sabit bir numarayla değiştirmem anonim hale getirme sayılır mı?
 - Kullanıcının tek bir sohbeti silmesi de 30 günlük süreye giriyor mu?
+- Hesabını silen kullanıcının mesajlarını eğitim için saklayabilir miyim? Saklayabilirsem sözleşmede ve rıza metninde ne yazmalı? Mesajın içinde ad, telefon ya da sağlık bilgisi olabilir, bu yüzden yalnızca hesabın adını silmek metni anonim yapmıyor. (avukat)
+- Kişisel bilgileri temizlenmiş ve gerçekten anonim hale gelmiş mesajlar, kullanıcı hesabını sildikten sonra eğitim veri setinde kalabilir mi? Bir metnin anonim sayılması için ne yapmam gerekiyor? (avukat)
 - Faturalar kaç yıl saklanacak ve hesap silinince üzerindeki hangi bilgiler kalacak? (muhasebeci)
