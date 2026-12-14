@@ -13,18 +13,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, insert, update
 
 from model_service.adapters.tables import model_prices, models, routing_rules
-from model_service.seed import FAKE_MODEL_ID, FAKE_PRICE_ID, SYSTEM_USER_ID, seed
+from model_service.seed import FAKE_MODEL_ID, FAKE_PRICE_ID, SYSTEM_USER_ID
 
 URL = "/v1/admin/models"
-
-
-@pytest.fixture
-def seeded(empty_database_url: str, admin_client: TestClient) -> None:
-    """Dört sahte model. default ve trial kuralları fake-chat'i gösterir."""
-    engine = create_engine(empty_database_url)
-    with engine.begin() as connection:
-        seed(connection)
-    engine.dispose()
 
 
 def _execute(url: str, *statements: Any) -> None:
@@ -153,7 +144,15 @@ def test_olmayan_model_404_alir(admin_client: TestClient) -> None:
 
 
 @pytest.mark.parametrize(
-    ("method", "path"), [("GET", URL), ("POST", URL), ("GET", f"{URL}/{FAKE_MODEL_ID}")]
+    ("method", "path"),
+    [
+        ("GET", URL),
+        ("POST", URL),
+        ("GET", f"{URL}/{FAKE_MODEL_ID}"),
+        ("PATCH", f"{URL}/{FAKE_MODEL_ID}"),
+        ("POST", f"{URL}/{FAKE_MODEL_ID}/activate"),
+        ("POST", f"{URL}/{FAKE_MODEL_ID}/deactivate"),
+    ],
 )
 def test_yalnizca_admin_girebilir(
     admin_client: TestClient, sign_in: Callable[[list[str]], None], method: str, path: str

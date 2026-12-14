@@ -14,6 +14,7 @@ from sqlalchemy import create_engine
 from model_service.adapters.tables import metadata
 from model_service.config import ModelApiSettings
 from model_service.main import create_app
+from model_service.seed import seed
 
 
 @pytest.fixture
@@ -71,3 +72,12 @@ def admin_client(admin_app: FastAPI, sign_in: Callable[[list[str]], None]) -> It
     headers = {"Authorization": "Bearer t-1"}
     with TestClient(admin_app, backend_options=options, headers=headers) as client:
         yield client
+
+
+@pytest.fixture
+def seeded(empty_database_url: str, admin_client: TestClient) -> None:
+    """Dört sahte model. default ve trial kuralları fake-chat'i gösterir."""
+    engine = create_engine(empty_database_url)
+    with engine.begin() as connection:
+        seed(connection)
+    engine.dispose()

@@ -1,15 +1,23 @@
 """Admin'in model kataloğunu yönetmesi."""
 
 import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
 
 from model_service.domain.managed_model import Actor, ManagedModel, NewModel
+from model_service.domain.model_change import ModelChanges, activated, changed, deactivated
 from model_service.domain.selection import ModelKind, ModelStatus
 from model_service.ports.managed_models import ManagedModels
 
 
 class ManageModels:
-    def __init__(self, models: ManagedModels) -> None:
+    def __init__(
+        self,
+        models: ManagedModels,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
         self._models = models
+        self._clock = clock
 
     async def all(
         self, *, status: ModelStatus | None, kind: ModelKind | None
@@ -21,3 +29,20 @@ class ManageModels:
 
     async def create(self, actor: Actor, model: NewModel) -> ManagedModel:
         return await self._models.add(actor, model)
+
+    async def update(
+        self, actor: Actor, model_id: uuid.UUID, changes: ModelChanges
+    ) -> ManagedModel:
+        return await self._models.change(
+            actor, model_id, "model.updated", lambda model: changed(model, changes)
+        )
+
+    async def activate(self, actor: Actor, model_id: uuid.UUID) -> ManagedModel:
+        return await self._models.change(
+            actor, model_id, "model.activated", lambda model: activated(model, self._clock())
+        )
+
+    async def deactivate(self, actor: Actor, model_id: uuid.UUID) -> ManagedModel:
+        return await self._models.change(
+            actor, model_id, "model.deactivated", lambda model: deactivated(model, self._clock())
+        )
