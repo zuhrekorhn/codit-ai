@@ -2,18 +2,19 @@
 // burada yenilenir ve sayfa aynı istekte yeni token'ı görür (ADR 0012).
 // Her cevaba Content-Security-Policy başlığını da burası ekler.
 // Burası yetki kontrolü değildir. Her sayfa oturuma kendisi bakar, servisler de token'ı doğrular.
+import { contentSecurityPolicy } from "@codit/bff/content-security-policy";
+import { logError } from "@codit/bff/log";
+import { isExpiring } from "@codit/bff/session";
 import { nextProxyCookies } from "iron-session";
 import { type NextRequest, NextResponse } from "next/server";
 
-import { contentSecurityPolicy } from "@/lib/content-security-policy";
+import { config as settings, getSession } from "@/lib/bff";
 import { isLoginOver, refreshLogin } from "@/lib/keycloak";
-import { logError } from "@/lib/log";
-import { getSession, isExpiring } from "@/lib/session";
 
 export const config = { matcher: "/((?!_next/|auth/|favicon.ico).*)" };
 
 export async function proxy(request: NextRequest) {
-  const policy = contentSecurityPolicy();
+  const policy = contentSecurityPolicy(settings);
   // Next nonce'u isteğin başlığından okur, tarayıcı da kuralı cevabınkinden.
   request.headers.set("content-security-policy", policy);
   const response = await withFreshToken(request);

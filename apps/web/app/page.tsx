@@ -1,10 +1,10 @@
 import { cookies } from "next/headers";
 
 import { ChatApp } from "@/components/chat-app";
+import { getSession } from "@/lib/bff";
 import { loadConversations } from "@/lib/conversation";
 import { gatewayClient } from "@/lib/gateway";
 import { loadVisitor } from "@/lib/profile";
-import { getSession } from "@/lib/session";
 
 import { Consent } from "./consent";
 import { Home } from "./home";

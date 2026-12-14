@@ -1,17 +1,16 @@
 // Tarayıcının servislere ulaştığı tek kapı. İsteğe kullanıcının token'ını ekleyip gateway'e iletir.
+import { logError } from "@codit/bff/log";
+import { problem } from "@codit/bff/problem";
 import { webCookies } from "iron-session";
 
-import { config } from "@/lib/config";
+import { config, getSession } from "@/lib/bff";
 import { relay } from "@/lib/gateway";
-import { logError } from "@/lib/log";
-import { problem } from "@/lib/problem";
-import { getSession } from "@/lib/session";
 
 export { handle as DELETE, handle as GET, handle as PATCH, handle as POST, handle as PUT };
 
 async function handle(request: Request) {
   // Başka bir site kullanıcının çereziyle onun adına mesaj gönderemesin, sohbetini silemesin.
-  if (request.method !== "GET" && request.headers.get("origin") !== config.webUrl()) {
+  if (request.method !== "GET" && request.headers.get("origin") !== config.appUrl()) {
     return problem(403, "forbidden");
   }
   // Bitmek üzere olan token'ı proxy.ts bu koddan önce yeniledi ve isteğin çerezine yazdı.

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 // Bütün sayfaların dış çerçevesi.
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // Bütün sayfalar istek gelince üretilir. Derlenirken üretilen sayfada o isteğin nonce'u
-  // olmaz ve tarayıcı sayfanın betiklerini engeller (lib/content-security-policy.ts).
+  // olmaz ve tarayıcı sayfanın betiklerini engeller (packages/bff).
   await connection();
   return (
     <html lang="tr">

@@ -3,8 +3,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { Home } from "@/app/home";
+import { getSession } from "@/lib/bff";
 import { loadConsents } from "@/lib/profile";
-import { getSession } from "@/lib/session";
 
 import { Permissions } from "./permissions";
 

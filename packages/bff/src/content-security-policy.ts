@@ -1,8 +1,8 @@
 // Tarayıcıya sayfanın neyi yükleyip çalıştırabileceğini söyler (Content-Security-Policy).
 // Sayfaya yabancı bir JavaScript sızsa bile o isteğin nonce'unu bilmediği için çalışmaz.
-import { config } from "./config";
+import type { Config } from "./config";
 
-export function contentSecurityPolicy() {
+export function contentSecurityPolicy(config: Config) {
   // Nonce her istekte yeniden üretilen rastgele bir değerdir, Next onu kendi betiklerine yazar.
   const nonce = btoa(crypto.randomUUID());
   // React geliştirme modunda hataları gösterirken eval kullanıyor, canlıda kullanmıyor.

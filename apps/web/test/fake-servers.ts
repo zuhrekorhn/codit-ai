@@ -1,8 +1,7 @@
 // Testlerin sahte Keycloak'ı ve gateway'i. Ağa çıkmaz, gelen istekleri saklar.
+import type { Session } from "@codit/bff/session";
 import { unsealData } from "iron-session";
 import { vi } from "vitest";
-
-import type { Session } from "@/lib/session";
 
 export const ISSUER = "http://127.0.0.1:8080/realms/codit";
 export const WEB = "http://localhost:3000";

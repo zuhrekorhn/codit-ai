@@ -1,11 +1,11 @@
 // Giriş yapan kişinin account'taki profili.
 import type { ConsentType } from "@codit/api-client";
+import { logError } from "@codit/bff/log";
+import type { Session } from "@codit/bff/session";
 
 import { gatewayClient } from "./gateway";
 import { refreshLogin } from "./keycloak";
 import { isPublished, legalTitle } from "./legal";
-import { logError } from "./log";
-import type { Session } from "./session";
 
 export type AskedConsent = {
   type: ConsentType;

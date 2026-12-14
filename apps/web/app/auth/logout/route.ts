@@ -1,17 +1,16 @@
+import { logError } from "@codit/bff/log";
 import { webCookies } from "iron-session";
 
-import { config } from "@/lib/config";
+import { config, getSession } from "@/lib/bff";
 import { endLogin } from "@/lib/keycloak";
-import { logError } from "@/lib/log";
-import { getSession } from "@/lib/session";
 
 // Çıkış yalnızca POST ile ve yalnızca bizim sayfamızdan yapılır. Yoksa başka bir site
 // kullanıcıyı haberi olmadan çıkarabilirdi.
 export async function POST(request: Request) {
-  if (request.headers.get("origin") !== config.webUrl()) {
+  if (request.headers.get("origin") !== config.appUrl()) {
     return new Response(null, { status: 403 });
   }
-  const headers = new Headers({ location: `${config.webUrl()}/` });
+  const headers = new Headers({ location: `${config.appUrl()}/` });
   const session = await getSession(webCookies(request, headers));
   try {
     if (session.refreshToken) await endLogin(session.refreshToken);

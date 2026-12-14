@@ -1,6 +1,6 @@
 # web
 
-Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden geliyor.
+Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden, oturum ve güvenlik başlığı gibi ortak sunucu kodu `packages/bff` paketinden geliyor.
 
 Şu an kullanıcı giriş yapıyor, ilk girişte sözleşmeyi ve aydınlatma metnini onaylıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor, yeniden üretiyor ya da beğeniyor ve eski sohbetlerine kenar çubuğundan dönüyor. İsteğe bağlı izinlerini sonradan değiştirebiliyor, hesabını da kendisi silebiliyor.
 
@@ -100,7 +100,7 @@ Model cevabı markdown ile yazıyor. `react-markdown` bunu başlığa, listeye v
 
 ## Güvenlik başlığı
 
-Her sayfa Content-Security-Policy (CSP) başlığıyla gider. Bu başlık tarayıcıya sayfanın neyi yükleyip çalıştırabileceğini söyler. Kurallar `lib/content-security-policy.ts` dosyasında, başlığı `proxy.ts` ekliyor.
+Her sayfa Content-Security-Policy (CSP) başlığıyla gider. Bu başlık tarayıcıya sayfanın neyi yükleyip çalıştırabileceğini söyler. Kurallar `packages/bff/src/content-security-policy.ts` dosyasında, başlığı `proxy.ts` ekliyor.
 
 1. Her istekte rastgele bir değer (nonce) üretilir ve Next.js onu kendi betiklerine yazar. Bu değeri taşımayan betik çalışmaz, yani sayfaya sızan yabancı bir JavaScript engellenir.
 2. Nonce her istekte değiştiği için hiçbir sayfa derlenirken üretilmez. Sayfaların çoğu oturuma baktığı için zaten böyleydi, yalnızca `/yasal/...` ve 404 sayfaları değişti. İleride sayfaları CDN'de saklamak istersem bu kararı yeniden düşünmem gerekecek.
@@ -186,15 +186,12 @@ npm run build         # canlıya çıkacak hali derler
 | `lib/legal.ts` | Metinleri dosyadan okur, adreslerini verir |
 | `app/api/v1/[...path]`                 | Tarayıcının servislere ulaştığı kapı. İsteğe token'ı ekleyip iletir                   |
 | `proxy.ts`                             | Her sayfadan önce çalışır, süresi bitmek üzere olan token'ı yeniler, güvenlik başlığını ekler |
-| `lib/content-security-policy.ts` | Sayfanın neyi yükleyip çalıştırabileceğini söyleyen kurallar |
 | `lib/profile.ts`                       | Profili açar ve okur, eksik onayları ve verilmiş kararları bulur                                                                  |
 | `lib/answer.ts`                        | Tarayıcıda çalışır. Soruyu gönderir, akan cevabı okur, bağlantı koparsa cevabı bekler |
 | `lib/problem-text.ts`                  | Hata kodlarının Türkçe karşılığı                                                      |
 | `lib/gateway.ts`                       | Servislere giden istekler: zaman aşımı ve tekrar deneme                               |
 | `lib/keycloak.ts`                      | Keycloak ile konuşan tek dosya                                                        |
-| `lib/session.ts`                       | Şifreli oturum çerezi                                                                 |
-| `lib/config.ts`                        | Ortam değişkenleri                                                                    |
-| `lib/log.ts`                           | Hata kaydı. Yalnızca hatanın adını yazar                                              |
+| `lib/bff.ts` | Sitenin giriş ayarları: ortam değişkenlerinin ve çerezlerin adı, oturum süresi |
 | `test/fake-servers.ts`                 | Testlerin sahte Keycloak'ı ve gateway'i                                               |
 | `next.config.ts`                       | Next.js ayarları                                                                      |
 
