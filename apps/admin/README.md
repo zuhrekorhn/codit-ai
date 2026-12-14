@@ -39,6 +39,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 - Keycloak'ta kendi istemcisi var, adı `codit-admin`. Admin rolü arayüzlerden yalnızca bu istemcinin token'ında bulunur.
 - Çerezinin adı `codit_admin_session`. Yerelde iki uygulama da `localhost`'ta çalışıyor ve tarayıcı çerezleri porta göre ayırmıyor. Adlar aynı olsaydı biri diğerinin oturumunu ezerdi.
 - Her girişte parola sorar, sitede oturumu açık olan admin de parolasını girer. Panel, parolanın o giriş başladıktan sonra girildiğine de bakar.
+- `/api/v1/` kapısı yalnızca `/v1/admin/` altındaki uçlara gider, başka her adrese `404` döner. Panelin sohbetlere ya da hesap silmeye ihtiyacı yok.
 - Panelden çıkınca sitedeki oturum da en geç 5 dakika içinde kapanır. Tersi de aynı.
 - Oturum çerezi en fazla 12 saat yaşar, sitede bu süre 7 gün.
 
@@ -49,6 +50,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `app/page.tsx` | İlk sayfa |
 | `app/entrance.tsx` | İçeri giremeyen ziyaretçinin gördüğü ekran |
 | `app/auth/` | Giriş, Keycloak'tan dönüş ve çıkış adresleri. İşi `packages/bff` yapar |
+| `app/api/v1/` | Panelin ekranlarının admin uçlarına ulaştığı kapı. İşi `packages/bff` yapar |
 | `lib/access.ts` | Token'a bakıp kullanıcının ne görebileceğini söyler |
 | `lib/admin.ts` | Sayfaların çağırdığı yetki kontrolü, `loadAccess()` |
 | `lib/bff.ts` | Panelin giriş ayarları: ortam değişkenlerinin, çerezlerin ve Keycloak istemcisinin adı, oturum süresi |

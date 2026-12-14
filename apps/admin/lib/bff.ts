@@ -1,4 +1,5 @@
 // Panelin giriş ayarları. Ortak kod packages/bff'te, panele özel her değer burada.
+import { createApiRoute } from "@codit/bff/api-route";
 import { createAuthRoutes } from "@codit/bff/auth-routes";
 import { createConfig } from "@codit/bff/config";
 import { createGateway } from "@codit/bff/gateway";
@@ -26,7 +27,8 @@ export const { getSession } = sessions;
 const keycloak = createKeycloak(config, "codit-admin", { alwaysAskPassword: true });
 export const { refreshLogin } = keycloak;
 
-const openProfile = createOpenProfile({ ...createGateway(config), refreshLogin });
+const gateway = createGateway(config);
+const openProfile = createOpenProfile({ ...gateway, refreshLogin });
 
 export const { login, callback, logout } = createAuthRoutes({
   config,
@@ -35,4 +37,12 @@ export const { login, callback, logout } = createAuthRoutes({
   // Siteye hiç girmemiş bir admin'in profili burada açılır. Admin olmayana profil açılmaz.
   prepareSession: async (tokens) =>
     accessOf(tokens.accessToken) === "preparing" ? (await openProfile(tokens)).session : tokens,
+});
+
+export const apiRoute = createApiRoute({
+  config,
+  ...sessions,
+  ...gateway,
+  // Panel yalnızca admin uçlarını kullanır.
+  onlyUnder: "/v1/admin/",
 });

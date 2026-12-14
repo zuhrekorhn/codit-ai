@@ -26,6 +26,8 @@ Dosyanın devamında bunlardan giriş adreslerini ve API kapısını kuruyor. Ne
 
 `createKeycloak`'a `alwaysAskPassword: true` verilirse her girişte parola sorulur ve parolanın o giriş başladıktan sonra girildiğine bakılır. Yönetim paneli bunu kullanıyor.
 
+`createApiRoute`'a `onlyUnder` verilirse kapı yalnızca o adresin altındaki uçlara gider. Panel bunu `/v1/admin/` olarak veriyor.
+
 `prepareSession` token alındıktan sonra, oturum yazılmadan önce çalışır. Site burada `account`'ta profili açıyor. Hata verirse giriş yine geçerli sayılır.
 
 `createConfig` değerlerin kendisini değil, ortam değişkenlerinin adını alır. Değerler ilk istekte okunur, bu yüzden derleme sırasında gerekmezler.
