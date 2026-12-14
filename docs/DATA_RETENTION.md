@@ -11,7 +11,7 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Veri | Süre | Durum | Değişirse nereye dokunacağım |
 | --- | --- | --- | --- |
 | Kullanıcının sildiği sohbet | 30 gün sonra kalıcı silinir | Danışman teyidi bekliyor | `DELETED_KEPT_FOR`, `services/chat/chat_service/application/manage_conversations.py` |
-| Hesabını silen kullanıcının sohbetleri | 10 dakika sonra kalıcı silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | #198'de yazılacak, `chat` |
+| Hesabını silen kullanıcının sohbetleri | 10 dakika sonra kalıcı silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | `DELETED_ACCOUNT_KEPT_FOR`, `services/chat/chat_service/domain/deleted_account.py` |
 | Hesabını silen kullanıcının Keycloak kaydı ve adı | 25 gün sonra kalıcı silinir | Danışman teyidi bekliyor | #199'da yazılacak, `account` |
 | Onay geçmişi ve silme kaydı | Hesap silindikten 3 yıl sonra silinir | Danışman teyidi bekliyor | #199'da yazılacak, `account` |
 | Silinmiş hesapların listesi (`tbl_deleted_accounts`) | 3 yıl | Danışman teyidi bekliyor | `DELETED_ACCOUNTS_KEPT_FOR`, `libs/platform/codit_platform/deleted_accounts.py` |
@@ -54,7 +54,7 @@ Kaynaklar (14 Aralık 2026'da baktım): [ChatGPT hesap silme](https://help.opena
 
 Ayşe hesabını sildiğinde elindeki token birkaç dakika daha geçerlidir. Akan bir cevabın olayı da `user.deleted`'den sonra gelebilir. Olayı bir kez işleyip geçsem bu veri silinmeden kalırdı.
 
-Bunu bir listeyle çözdüm. `usage` listeyi kullanıyor, `chat`'e #198'de ekleyeceğim. `user.deleted` olayını dinleyen her servis, silinen çalışma alanını kendi `tbl_deleted_accounts` tablosuna yazar.
+Bunu bir listeyle çözdüm. `user.deleted` olayını dinleyen her servis, silinen çalışma alanını kendi `tbl_deleted_accounts` tablosuna yazar.
 
 | Sütun | Tür | Açıklama |
 | --- | --- | --- |

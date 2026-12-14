@@ -70,6 +70,11 @@ erDiagram
         integer attempts
         timestamptz next_attempt_at
     }
+    tbl_deleted_accounts {
+        uuid workspace_id PK
+        uuid user_id
+        timestamptz deleted_at
+    }
     tbl_processed_events {
         uuid event_id PK
         text event_type
@@ -85,7 +90,7 @@ erDiagram
     }
 ```
 
-`tbl_idempotency_keys`, `tbl_outbox`, `tbl_processed_events` ve `tbl_data_keys` iş tablosu değil, altyapı tablosudur. Hiçbiri iş tablolarını yabancı anahtarla göstermez. `tbl_data_keys`'i ise şifreli sütunların anahtar kimlikleri gösterir.
+`tbl_idempotency_keys`, `tbl_outbox`, `tbl_processed_events`, `tbl_deleted_accounts` ve `tbl_data_keys` iş tablosu değil, altyapı tablosudur. Hiçbiri iş tablolarını yabancı anahtarla göstermez. `tbl_data_keys`'i ise şifreli sütunların anahtar kimlikleri gösterir.
 
 ## Tablolar
 
@@ -245,6 +250,16 @@ Mimari kural: olay yayınlayan servis outbox desenini kullanır. `chat`, bir mes
 | `attempts` | integer | hayır | Olayın kaç kez gönderilemediği. Yeni olayda 0'dır. |
 | `next_attempt_at` | timestamptz | hayır | Olayın en erken ne zaman gönderileceği. Yeni olayda yazıldığı andır, yani hemen gönderilir. Gidemeyen olayda her denemede ileri alınır, bekleme en fazla bir dakikadır. |
 
+### `tbl_deleted_accounts` — silinmiş hesaplar
+
+`user.deleted` olayındaki her çalışma alanı için bir satır. Hesap silindikten sonra açılan sohbetler bu listeyle bulunur. Satır aynı zamanda silmenin bu serviste yapıldığının kaydıdır. Sütunları bütün servislerde aynıdır, tanımı `libs/platform` içindedir.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `workspace_id` | uuid | hayır | Birincil anahtar. Silinen hesabın çalışma alanı. |
+| `user_id` | uuid | hayır | Silinen kullanıcı. |
+| `deleted_at` | timestamptz | hayır | Olayın bu serviste işlendiği zaman. Satır 3 yıl sonra silinir. |
+
 ### `tbl_processed_events` — işlenmiş olaylar
 
 Mimari kural: olay tüketicileri idempotent olur. `chat`'in dinlediği olaylar (`user.registered`, `media.completed`, `media.failed`, `user.deleted`) işlendikten sonra buraya yazılır. Aynı olay tekrar gelirse yok sayılır.
@@ -278,8 +293,9 @@ Temizlik görevi worker'ın içinde saatte bir çalışır ve satırları küç�
 | `tbl_idempotency_keys` | `created_at` + 24 saat | Aynı istek en fazla bu süre içinde tekrarlanabilir. |
 | Gönderilmiş `tbl_outbox` | `published_at` + 7 gün | Gönderilen olay yalnızca sorun ararken işe yarar. İçinde kullanıcının kimliği olduğu için kısa tutuyorum. |
 | `tbl_processed_events` | `processed_at` + 90 gün | Kaydı silinen olay yeniden gelirse ikinci kez işlenir. Ölü mektup kuyruğundan elle geri koyacağım olaylar da tanınsın diye uzun tuttum. Kayıtta kişisel veri yok. |
+| `tbl_deleted_accounts` | `deleted_at` + 3 yıl | Silmenin yapıldığının kaydı (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)). |
 
-Son iki süre bütün servislerde aynıdır ve `libs/platform`'daki `codit_platform.cleanup` dosyasında durur.
+Son üç süre bütün servislerde aynıdır ve `libs/platform`'daki `codit_platform.cleanup` ve `codit_platform.deleted_accounts` dosyalarında durur.
 
 Gönderilmemiş olaya dokunulmaz. Cevabı hâlâ akan sohbet, zamanı gelse de cevap bitene kadar bekler. Beklemeseydi cevabın olayı hiç yayınlanmaz, `usage` ve `billing` onu öğrenemezdi.
 
@@ -330,8 +346,9 @@ Hesap silmede geri alma yoktur, bu yüzden veri beklemeden gider (karar 2026-12-
 
 Durdurulan cevaplar normal yoldan biter ve `message.completed` (`finish_reason = cancelled`) yayınlanır. Bu olaylar `usage`'a `user.deleted`'den sonra ulaşabilir. `usage` onları temizlik görevinde isimsiz yapar.
 
-Hesap silindikten sonra elde kalan token'la yeni bir sohbet açılabilir. Temizlik görevi her turunda `tbl_deleted_accounts`'taki alanlara bakar ve böyle bir sohbet bulursa aynı kuralı ona da uygular. Tablo ve nedeni [saklama süreleri](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri) belgesinde. Tabloyu #198'de ekleyeceğim.
-- Hiç üye olmamış ziyaretçilerin anonim sohbetleri de belirli bir süre sonra kalıcı olarak silinir. Temizlik görevi bunları `workspace_id IS NULL` ile seçer: hesaba bağlanmış sohbette `trial_session_id` dolu kaldığı için o sütuna bakmak, bağlanmış sohbeti de silerdi.
+Hesap silindikten sonra elde kalan token'la yeni bir sohbet açılabilir. Temizlik görevi her turunda `tbl_deleted_accounts`'taki alanlara bakar ve böyle bir sohbet bulursa aynı kuralı ona da uygular. Tablo ve nedeni [saklama süreleri](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri) belgesinde. Görev saatte bir çalışır. Geç açılan sohbeti ilk turunda gizler, bir sonraki turunda kalıcı siler.
+
+Hiç üye olmamış ziyaretçilerin anonim sohbetleri de belirli bir süre sonra kalıcı olarak silinir. Temizlik görevi bunları `workspace_id IS NULL` ile seçer: hesaba bağlanmış sohbette `trial_session_id` dolu kaldığı için o sütuna bakmak, bağlanmış sohbeti de silerdi.
 
 ## Verilen kararlar
 
