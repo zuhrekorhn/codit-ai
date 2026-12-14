@@ -9,12 +9,12 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | Profil | Parçalar | Ne zaman gerekir |
 |---|---|---|
 | (profilsiz) | PostgreSQL, Redis, RabbitMQ | Her zaman. Profili olmayan parça her `up` komutunda açılır. |
-| `apps` | Traefik, account, chat, chat-worker, model, usage, usage-worker ve migration adımları | Servisleri gateway üzerinden denerken |
+| `apps` | Traefik, account, account-worker, chat, chat-worker, model, usage, usage-worker ve migration adımları | Servisleri gateway üzerinden denerken |
 | `llm` | LiteLLM ve fake-provider | Model isteği gereken işlerde (Faz 3'ten itibaren). İmajı yaklaşık 4 GB. |
 | `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
 | `obs` | otel-lgtm (Grafana, Loki, Tempo, Prometheus) | Log, ölçüm ve iz bakarken |
 
-Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, fake-provider, Traefik, account, chat, chat-worker, model, usage ve usage-worker var.
+Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, fake-provider, Traefik, account, account-worker, chat, chat-worker, model, usage ve usage-worker var.
 
 ## İlk kurulum
 
@@ -104,7 +104,7 @@ docker compose --profile apps up -d --build
 
 Bu komut Traefik'i, account'u, chat'i, model'i ve usage'ı açar. usage'ın Traefik'te yolu yok, çünkü henüz dışarıdan çağrılan bir ucu yok. `--build` servislerin imajlarını koddaki son haliyle yeniden derler. Gateway'in adresi `127.0.0.1:8000`. Servislerin portları bilgisayara açık değil, onlara yalnızca Traefik'ten ulaşılır.
 
-Aynı komut chat'in worker sürecini (`chat-worker`) de açar. Worker giden kutusundaki olayları RabbitMQ'ya taşır, HTTP portu yoktur. usage'ın worker'ı (`usage-worker`) da bu komutla açılır. O, kuyruktaki mesaj olaylarını dinler ve kullanım kaydını yazar.
+Aynı komut chat'in ve account'un worker süreçlerini (`chat-worker`, `account-worker`) de açar. Bunlar kendi servislerinin giden kutusundaki olayları RabbitMQ'ya taşır, HTTP portları yoktur. usage'ın worker'ı (`usage-worker`) da bu komutla açılır. O, kuyruktaki mesaj olaylarını dinler ve kullanım kaydını yazar.
 
 Her servisin bir de migration adımı var: `account-migrate`, `chat-migrate`, `model-migrate` ve `usage-migrate`. Bu adımlar servisin kendi imajıyla açılır, veritabanına henüz uygulanmamış migration'ları uygular ve kapanır. Servis ve worker'ı bu adım bitmeden açılmaz. Bu yüzden `docker compose ps -a` çıktısında onları "Exited (0)" olarak görmen normal. Bir migration hata verirse adım "Exited (1)" ile kapanır ve servis açılmaz. Nedenini `docker compose logs chat-migrate` gösterir.
 
@@ -274,7 +274,7 @@ Realm'i #195'ten önce yüklediysen aşağıdaki gibi yeniden yükle. Yoksa onay
 
 Keycloak realm dosyasını yalnızca realm henüz yokken yükler. Realm varsa dosyadaki değişikliği görmez. Değişikliği yüklemek için realm'i silip Keycloak'ı yeniden başlatmak gerekir. Bu, ekranda yapılmış değişiklikleri ve kayıt olmuş kullanıcıları da siler. Yerelde bunun bir sakıncası yok.
 
-Realm'i yönetim ekranından silmek için sol üstteki realm listesinden `codit`'i seç, "Realm settings" sayfasında sağ üstteki "Action" menüsünden "Delete" de. Sonra:
+Realm'i yönetim ekranından silmek için soldaki menüden "Manage realms" sayfasını aç ve listeden `codit`'e tıkla. Sonra "Realm settings" sayfasında sağ üstteki "Action" menüsünden "Delete" de. Silme bitince Keycloak'ı yeniden başlat:
 
 ```
 docker compose --profile auth restart keycloak
@@ -357,7 +357,7 @@ uv run python scripts/smoke_check.py
 | Gateway | `127.0.0.1:8000`'e gelen istek doğru servise ulaşıyor mu? Uç henüz yazılmamış olabilir. Betik yalnızca cevabın Traefik'ten değil servisten geldiğine bakar. |
 | Docker ağı | chat konteynerinin içinden LiteLLM'e, Keycloak'a ve dört servisin `/ready` ucuna ulaşılıyor mu? `/ready` her servisin kendi veritabanına ve Redis'e ulaştığını da gösterir. |
 | Keycloak | chat kendi istemci sırrıyla servis token'ı alabiliyor mu? |
-| RabbitMQ | `codit.events` exchange'i kurulu mu, `chat-worker` ve `usage-worker` bağlı mı? |
+| RabbitMQ | `codit.events` exchange'i kurulu mu, `account-worker`, `chat-worker` ve `usage-worker` bağlı mı? |
 
 Bir kontrol bile düşerse betik 1 koduyla kapanır. Hangi parçanın neden düştüğünü satırın kendisi söyler. Ayrıntı için `docker compose logs <parça>` kullanılır. Parçaları açtıktan hemen sonra çalıştırınca worker'lar RabbitMQ'ya henüz bağlanmamış olabilir. O zaman birkaç saniye sonra tekrar çalıştırmak yeter.
 

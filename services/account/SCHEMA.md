@@ -223,6 +223,8 @@ Ayarlar az ve seyrek değiştiği için `account` bunları kısa süre (öneri: 
 
 Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `account` şu olayları yayınlar: `user.registered`, `user.deleted`. Şemaları `contracts/events/` altındadır.
 
+Olayları `account-worker` RabbitMQ'ya taşır. Gönderilmiş satırları 7 gün sonra yine o siler (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)).
+
 `account` şimdilik hiçbir olay dinlemediği için `tbl_processed_events` tablosu yoktur. İlk dinlenen olayla birlikte eklenecek.
 
 ## Index'ler
@@ -304,7 +306,6 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 - Veri indirme dosyasını hangi servis toplayacak? Faz 5'te karar verilecek (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md#veri-indirme)).
 - Onay listesi ve metinler doğru mu? Geçici liste ADR 0013'te, KVKK danışmanı teyit edecek (#19).
 - Hash için kullanılan gizli anahtar nasıl değiştirilecek? Faz 2'de anahtar yönetimiyle birlikte karar verilecek.
-- Gönderilmiş `tbl_outbox` kayıtları 7 gün sonra silinecek (bkz. [chat şeması](../chat/SCHEMA.md#temizlik)). Bu servisin worker'ı henüz yok, yazılınca temizlik adımını da ekleyeceğim.
 - Ücretsiz mesaj düşüldükten sonra cevap bizim taraftaki bir hatayla üretilemezse hak geri verilecek mi? (Öneri: evet, `message.failed` ile; dinleyici eklenince karar verilir.)
 - Cihaz parmak izini arayüz nasıl üretecek? Faz 4'te arayüz yazılırken seçilecek.
 - Günlük toplam ücretsiz mesaj tavanı kaç olacak? (Yönetim; aylık API bütçesiyle birlikte. Değer sonradan admin panelden değiştirilebilir.)

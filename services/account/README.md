@@ -43,6 +43,18 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 
 `tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır. `tests/test_tables.py` veritabanının bozuk kaydı reddettiğini dener, ör. aynı kişiye ikinci profil ya da ikinci kişisel alan, ya da bilinmeyen bir onay türü.
 
+## Worker
+
+account'un bir de arka plan süreci var: `account-worker`. İki iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor ve gönderileli 7 gün olan olayları saatte bir siliyor. Gönderilmemiş olay ne kadar eski olursa olsun silinmez. Kod `account_service/worker.py` dosyasında, ayarları `config.py` içindeki `AccountWorkerSettings` sınıfında. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde.
+
+Worker'ın yalnızca `ACCOUNT_DATABASE_URL` ve `RABBITMQ_URL` ayarlarına ihtiyacı var. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Yerelde şu komutla açılır:
+
+```
+uv run python -m account_service.worker
+```
+
+Açılışı, kapanışı ve hata alınca yeniden başlaması chat'in worker'ıyla aynı ([services/chat/README.md](../chat/README.md), "Worker").
+
 ## Docker
 
 İmaj repo kökünden derlenir:

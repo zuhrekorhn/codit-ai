@@ -47,3 +47,10 @@ class AccountApiSettings(AccountSettings, KeycloakSettings):
     # Varsayılan değer yok: unutulursa onay sessizce sorulmamış olmasın, servis açılmasın.
     required_consents: ConsentDocuments = Field(min_length=1, validation_alias="REQUIRED_CONSENTS")
     optional_consents: ConsentDocuments = Field(validation_alias="OPTIONAL_CONSENTS")
+
+
+class AccountWorkerSettings(AccountSettings):
+    """account-worker'ın ayarları. API'nin ve migration'ların RabbitMQ'ya ihtiyacı yok."""
+
+    # Adresteki parola URL'e uygun yazılmalı (özel karakterler %xx olarak).
+    rabbitmq_url: SecretStr = Field(validation_alias="RABBITMQ_URL")
