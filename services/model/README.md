@@ -51,6 +51,12 @@ uv run python -m model_service.seed
 
 Komut LiteLLM'deki dört sahte modeli, fiyatlarını, `default` ve `trial` kurallarını ekler. İki kural da `fake-chat`'i gösterir. `fake-slow`, `fake-error` ve `fake-cut` elle seçilir, ne yaptıkları `infra/README.md`'de yazıyor. Var olan kayda dokunmaz, yani tekrar çalıştırmak zararsızdır. `docker compose` ile açınca `model-seed` adımı onu kendisi çalıştırır. Komutu migration'a koymadım, çünkü migration canlıda da çalışacak ve sahte modeller canlıya gitmemeli. Fiyatları gerçek değil, maliyet hesabını deneyebilmek için yazdım.
 
+## Kullanıcının gördüğü modeller
+
+`GET /v1/models` sohbette seçilebilen modelleri adına göre sıralı döner. Listede yalnızca aktif metin modelleri olur. `GET /v1/models/{model_id}` tek bir modeli döner ve sonradan kapatılmış modeli de bulur. Site eski bir cevabın hangi modelle yazıldığını bu uçtan öğrenir. Hiç açılmamış model `404` alır, çünkü onunla yazılmış bir cevap olamaz.
+
+İki uç da yalnızca kullanıcıya gösterilecek alanları döner. Fiyat, geçit adı ve durum cevapta yoktur. Uçlar `api/models.py` dosyasında, kurallar `application/browse_models.py` dosyasında.
+
 ## Katalog uçları
 
 Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{model_id}` ile tek tek okur. Uçlar `api/admin_models.py` dosyasında, sorgular `adapters/managed_models.py` dosyasında. Test, aktif ve pasif bütün modeller döner. Cevapta modelin şu anki fiyatı ve kullanıldığı kurallar da bulunur.

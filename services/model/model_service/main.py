@@ -27,6 +27,8 @@ from model_service.api.admin_models import admin_models_router
 from model_service.api.admin_prices import admin_prices_router
 from model_service.api.admin_rules import admin_rules_router
 from model_service.api.completions import cancel_router, completion_router, estimate_router
+from model_service.api.models import models_router
+from model_service.application.browse_models import BrowseModels
 from model_service.application.cancel_completion import CancelCompletion
 from model_service.application.create_completion import CreateCompletion
 from model_service.application.estimate_completion import EstimateCompletion
@@ -81,6 +83,7 @@ def create_app(
     app.include_router(completion_router(create_completion))
     app.include_router(cancel_router(CancelCompletion(cancellations)))
     managed_models = SqlManagedModels(engine)
+    app.include_router(models_router(BrowseModels(managed_models)))
     try_model = TryModel(managed_models, admin_litellm, admin_litellm)
     app.include_router(admin_models_router(ManageModels(managed_models), try_model))
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
