@@ -2,7 +2,7 @@
 
 Yönetim paneli. Modelleri, fiyatları ve yönlendirme kurallarını buradan yöneteceğim. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden, oturum ve Keycloak ile konuşan ortak sunucu kodu `packages/bff` paketinden geliyor.
 
-Şu an admin giriş yapıyor, katalogdaki modelleri görüyor, bir modeli deneyebiliyor, açabiliyor ve kapatabiliyor. Düzenleme ve ekleme ekranlarını #237 ile yazıyorum.
+Şu an admin giriş yapıyor, katalogdaki modelleri görüyor, bir modeli deneyebiliyor, açıp kapatabiliyor ve bilgilerini düzenleyebiliyor. Ekleme ekranını #237 ile yazıyorum.
 
 ## Çalıştırmak
 
@@ -42,6 +42,14 @@ Açmadan önce her seferinde bir onay penceresi çıkar. Pencerede fiyat ve o sa
 
 Bir yönlendirme kuralında kullanılan model kapatılamaz. Sayfa hangi kurallarda olduğunu baştan yazar ve kapatma düğmesini göstermez. Sayfa açıldıktan sonra model bir kurala girerse servis `409 model_in_use` döner, kurallar o zaman pencerede yazar.
 
+## Modeli düzenlemek
+
+Form yalnızca değişen alanları gönderir. Kod, sağlayıcı, geçit ve tür hiç değişmez. Geçit adı yalnızca model test durumundayken değişir. Fiyatın kendi ekranı olacak, onu #247'de yazacağım.
+
+Yazılanları önce form, sonra servis denetler. Formdaki alanların adı sözleşmedekiyle aynı, bu yüzden servisin hatası kendi alanının altında çıkar. Hata olunca yazılanlar silinmez. Oturum bittiyse giriş bağlantısı da yeni sekmede açılır.
+
+Panelin bilmediği bir yetenek formda seçilemez ama kaydederken kaybolmaz. Bilinen yeteneklerin listesi `lib/model-form.ts` içinde.
+
 ## Siteden farkı
 
 Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 0012'de.
@@ -60,15 +68,20 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `app/page.tsx` | İlk adres. Admin'i model listesine yollar, diğerlerine giriş ekranını gösterir |
 | `app/modeller/page.tsx` | Model listesi |
 | `app/modeller/[id]/page.tsx` | Tek bir modelin sayfası |
+| `app/modeller/[id]/duzenle/page.tsx` | Modelin bilgilerini düzenleme sayfası |
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi, üst menü ve çıkış |
 | `components/model-list.tsx` | Listenin görünümü |
 | `components/model-details.tsx` | Modelin bütün bilgileri |
 | `components/model-actions.tsx` | Model sayfasındaki işler: deneme, açma ve kapama |
 | `components/model-status.tsx` | Açma ve kapama düğmeleri, onay penceresi |
+| `components/edit-model.tsx` | Düzenleme formu |
+| `components/text-field.tsx` | Başlığı, açıklaması ve hatası olan yazı alanı |
 | `components/failure.tsx` | Yapılamayan işlemin nedeni ve gerekirse giriş bağlantısı |
 | `components/try-model.tsx` | "Dene" düğmesi ve sonucu |
 | `components/load-failed.tsx` | Modeller servisten okunamayınca çıkan ekran |
 | `lib/try-model.ts` | Deneme isteğini gönderir, sonucu cümleye çevirir |
+| `lib/model-form.ts` | Formda yazılanları denetler, değişen alanları bulur |
+| `lib/save-model.ts` | Değişiklikleri kaydeder, servisin hatasını alanına yazar |
 | `lib/change-status.ts` | Modeli açar ya da kapatır |
 | `lib/models.ts` | Modelleri servisten okur |
 | `lib/price-text.ts` | Fiyatı dolar olarak yazar, yuvarlamaz |

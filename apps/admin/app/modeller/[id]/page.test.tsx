@@ -56,6 +56,9 @@ test("modelin bütün bilgileri görünür", async () => {
   // Zaman Türkiye saatiyle yazılır, kayıtta 10:00 UTC.
   expect(valueOf("İlk açılış")).toMatch(/14 Aralık 2026.*13:00/);
   expect(screen.getByRole("button", { name: "Dene" })).toBeDefined();
+  expect(screen.getByRole("link", { name: "Düzenle" }).getAttribute("href")).toBe(
+    `/modeller/${shown.id}/duzenle`,
+  );
 });
 
 test("görsel modeli denenemez ve token bilgisi gösterilmez", async () => {

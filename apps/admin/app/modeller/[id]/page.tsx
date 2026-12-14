@@ -1,5 +1,8 @@
 // Tek bir modelin sayfası.
+import Link from "next/link";
 import { notFound } from "next/navigation";
+
+import { Button } from "@codit/ui/components/button";
 
 import { Entrance } from "@/app/entrance";
 import { LoadFailed } from "@/components/load-failed";
@@ -23,6 +26,9 @@ export default async function Page({ params }: PageProps<"/modeller/[id]">) {
   return (
     <Panel current="/modeller" title={model.display_name}>
       <ModelDetails model={model} />
+      <Button asChild variant="outline" className="self-start">
+        <Link href={`/modeller/${model.id}/duzenle`}>Düzenle</Link>
+      </Button>
       <ModelActions model={model} />
     </Panel>
   );
