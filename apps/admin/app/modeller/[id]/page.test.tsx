@@ -1,0 +1,97 @@
+// Model sayfasının testleri. "Dene" düğmesininkiler components/try-model.test.tsx'te.
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { loadAdmin } from "@/lib/admin";
+import { loadModel } from "@/lib/models";
+import { model } from "@/test/models";
+
+import Page from "./page";
+
+vi.mock("@/lib/admin", () => ({ loadAdmin: vi.fn() }));
+vi.mock("@/lib/models", () => ({ loadModel: vi.fn() }));
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+const props = { params: Promise.resolve({ id: "m1" }), searchParams: Promise.resolve({}) };
+
+async function open(loaded: Awaited<ReturnType<typeof loadModel>>) {
+  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never });
+  vi.mocked(loadModel).mockResolvedValue(loaded);
+  render(await Page(props));
+  expect(vi.mocked(loadModel).mock.calls[0]![1]).toBe("m1");
+}
+
+// Başlığı verilen satırın değeri.
+const valueOf = (name: string) => screen.getByText(name).nextElementSibling?.textContent;
+
+test("modelin bütün bilgileri görünür", async () => {
+  const price = { ...model().current_price, cache_read_per_mtok: 30_000_000 };
+  const shown = model({
+    gateway_model_name: "gecit-adi",
+    capabilities: ["vision", "tools"],
+    used_in_rules: ["default", "trial"],
+    current_price: price as ReturnType<typeof model>["current_price"],
+  });
+  await open({ status: "ready", model: shown });
+
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sahte model");
+  expect(valueOf("Durum")).toBe("Aktif");
+  expect(valueOf("Tür")).toBe("Metin");
+  expect(valueOf("Geçit adı")).toBe("gecit-adi");
+  expect(valueOf("Bağlam penceresi")).toBe("128.000 token");
+  expect(valueOf("En uzun cevap")).toBe("4.096 token");
+  expect(valueOf("Yetenekler")).toBe("vision, tools");
+  expect(valueOf("Kurallar")).toBe("default, trial");
+  expect(valueOf("Fiyat")).toMatch(/Giriş 3,00/);
+  expect(valueOf("Önbellekten okuma")).toMatch(/^0,30/);
+  expect(valueOf("Önbelleğe yazma")).toBe("Yok");
+  // Zaman Türkiye saatiyle yazılır, kayıtta 10:00 UTC.
+  expect(valueOf("İlk açılış")).toMatch(/14 Aralık 2026.*13:00/);
+  expect(screen.getByRole("button", { name: "Dene" })).toBeDefined();
+});
+
+test("görsel modeli denenemez ve token bilgisi gösterilmez", async () => {
+  const shown = model({ kind: "image", context_window: null, max_output_tokens: null });
+  await open({ status: "ready", model: shown });
+
+  expect(screen.queryByRole("button", { name: "Dene" })).toBeNull();
+  expect(screen.queryByText("Bağlam penceresi")).toBeNull();
+  expect(screen.queryByText("Önbellekten okuma")).toBeNull();
+});
+
+test("okunamayan model yeniden denenebilir", async () => {
+  await open({ status: "unavailable" });
+
+  expect(screen.getByRole("alert").textContent).toMatch(/ulaşılamıyor/);
+  expect(screen.getByRole("link", { name: "Tekrar dene" }).getAttribute("href")).toBe(
+    "/modeller/m1",
+  );
+});
+
+test("olmayan modelde 404 sayfası açılır", async () => {
+  await expect(open({ status: "missing" })).rejects.toMatchObject({
+    digest: expect.stringContaining("404"),
+  });
+});
+
+test("yetkisi olmayan kullanıcı için model okunmaz", async () => {
+  vi.mocked(loadAdmin).mockResolvedValue({ access: "forbidden" });
+  render(await Page(props));
+
+  expect(screen.getByRole("alert").textContent).toMatch(/yetkisi yok/);
+  expect(loadModel).not.toHaveBeenCalled();
+});
+
+test("kapanış zamanı yalnızca kapatılmış modelde görünür", async () => {
+  await open({ status: "ready", model: model() });
+  expect(screen.queryByText("Kapanış")).toBeNull();
+  cleanup();
+
+  const closed = model({ status: "inactive", deactivated_at: "2026-12-15T10:00:00Z" });
+  await open({ status: "ready", model: closed });
+  expect(valueOf("Kapanış")).toMatch(/15 Aralık 2026/);
+});

@@ -2,7 +2,7 @@
 import type { Rating } from "@codit/api-client";
 import { useRef, useState } from "react";
 
-import { browserClient } from "./browser-client";
+import { browserClient } from "@codit/api-client/browser";
 import { rateAnswer } from "./conversation";
 import type { Answer } from "./turns";
 

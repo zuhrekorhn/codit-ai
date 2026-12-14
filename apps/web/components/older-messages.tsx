@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
-import { browserClient } from "@/lib/browser-client";
+import { browserClient } from "@codit/api-client/browser";
 import { loadConversation } from "@/lib/conversation";
 import { rejectedText } from "@/lib/problem-text";
 import type { SavedChat } from "@/lib/use-chat";

@@ -33,3 +33,5 @@ npm run generate:api   # türleri yeniden üretir
 Üretilen dosyalar sözleşmeyle aynı commit'e girer. Unutursam CI kırmızı olur.
 
 Yeni bir servisin sözleşmesini eklemek için onu kökteki `redocly.yaml` dosyasına ve `src/index.ts` içindeki `PublicPaths` türüne yaz.
+
+Tarayıcıda çalışan kod `@codit/api-client/browser` içindeki `browserClient()` ile istek gönderir. İstek uygulamanın kendi `/api/v1/` adresine gider, token'ı orada sunucu ekler. Token tarayıcıya hiç inmez.

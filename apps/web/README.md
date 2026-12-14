@@ -171,7 +171,6 @@ npm run build         # canlıya çıkacak hali derler
 | `lib/turns.ts` | Kayıtlı mesajları soru-cevap çiftlerine çevirir |
 | `lib/use-conversations.ts` | Kenar çubuğundaki listenin durumu |
 | `lib/conversation.ts` | Sohbet listesini ve mesajları okur, sohbetin adını değiştirir ve siler |
-| `lib/browser-client.ts` | Tarayıcıdan servislere giden istekler |
 | `lib/use-follow-bottom.ts`             | Cevap akarken kaydırma                                                                |
 | `app/auth/login`, `callback`, `logout` | Giriş, Keycloak'tan dönüş ve çıkış adresleri                                          |
 | `app/auth/auth.test.ts`                | Giriş ve çıkış kurallarının testleri                                                  |

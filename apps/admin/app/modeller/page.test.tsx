@@ -28,7 +28,8 @@ test("her modelin durumu, fiyatı ve kuralları görünür", async () => {
   await open({ status: "ready", models: [model({ used_in_rules: ["default", "trial"] }), fast] });
 
   const [first, second] = screen.getAllByRole("listitem");
-  expect(within(first!).getByRole("heading").textContent).toBe("Sahte model");
+  const link = within(first!).getByRole("link", { name: "Sahte model" });
+  expect(link.getAttribute("href")).toBe(`/modeller/${model().id}`);
   for (const text of ["fake-chat", "OpenAI", "Aktif", "default, trial"]) {
     expect(within(first!).getByText(text)).toBeDefined();
   }

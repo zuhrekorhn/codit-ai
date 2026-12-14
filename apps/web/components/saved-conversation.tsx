@@ -3,7 +3,7 @@ import { type ComponentProps, type ReactNode, useEffect, useState } from "react"
 
 import { Button } from "@codit/ui/components/button";
 
-import { browserClient } from "@/lib/browser-client";
+import { browserClient } from "@codit/api-client/browser";
 import { type LoadedConversation, loadConversation } from "@/lib/conversation";
 import { rejectedText } from "@/lib/problem-text";
 

@@ -2,7 +2,7 @@
 
 Yönetim paneli. Modelleri, fiyatları ve yönlendirme kurallarını buradan yöneteceğim. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden, oturum ve Keycloak ile konuşan ortak sunucu kodu `packages/bff` paketinden geliyor.
 
-Şu an admin giriş yapıyor ve katalogdaki modelleri görüyor. Modeli deneme, açma, kapama, düzenleme ve ekleme ekranlarını #237 ile yazıyorum.
+Şu an admin giriş yapıyor, katalogdaki modelleri görüyor ve bir modele deneme isteği gönderebiliyor. Modeli açma, kapama, düzenleme ve ekleme ekranlarını #237 ile yazıyorum.
 
 ## Çalıştırmak
 
@@ -32,6 +32,10 @@ Yeni yazılan her sayfa, veri okumadan önce `loadAdmin()` çağırmalı ve sonu
 
 Siteye hiç girmemiş bir admin'in token'ında `uid` ve `wids` bulunmaz. Giriş sırasında `account`'ta profili açılır ve token yenilenir. Admin olmayan kullanıcı için profil açılmaz.
 
+## Modeli denemek
+
+Modelin sayfasındaki "Dene" düğmesi modele kısa, sabit bir mesaj gönderir ve cevabı süresiyle gösterir. Gerçek modelde her deneme ücretlidir. Bu yüzden istek kendiliğinden tekrarlanmaz, deneme sürerken ikinci istek de gitmez. Servis modeli 20 saniye bekler. Tarayıcı 40 saniye bekler, çünkü servisten önce vazgeçseydi asıl sonuç kaybolurdu. Cevap yolda kaybolursa ekran, denemenin modele gitmiş olabileceğini söyler. Servis şimdilik yalnızca metin modellerini deniyor, diğerlerinde düğme çıkmaz.
+
 ## Siteden farkı
 
 Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 0012'de.
@@ -49,11 +53,16 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 |---|---|
 | `app/page.tsx` | İlk adres. Admin'i model listesine yollar, diğerlerine giriş ekranını gösterir |
 | `app/modeller/page.tsx` | Model listesi |
+| `app/modeller/[id]/page.tsx` | Tek bir modelin sayfası |
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi, üst menü ve çıkış |
 | `components/model-list.tsx` | Listenin görünümü |
+| `components/model-details.tsx` | Modelin bütün bilgileri |
+| `components/try-model.tsx` | "Dene" düğmesi ve sonucu |
+| `components/load-failed.tsx` | Modeller servisten okunamayınca çıkan ekran |
+| `lib/try-model.ts` | Deneme isteğini gönderir, sonucu cümleye çevirir |
 | `lib/models.ts` | Modelleri servisten okur |
 | `lib/price-text.ts` | Fiyatı dolar olarak yazar, yuvarlamaz |
-| `lib/model-text.ts` | Durum ve sağlayıcı adlarının ekrandaki karşılığı |
+| `lib/model-text.ts` | Durum, tür ve sağlayıcı adlarının ekrandaki karşılığı |
 | `app/entrance.tsx` | İçeri giremeyen ziyaretçinin gördüğü ekran |
 | `app/auth/` | Giriş, Keycloak'tan dönüş ve çıkış adresleri. İşi `packages/bff` yapar |
 | `app/api/v1/` | Panelin ekranlarının admin uçlarına ulaştığı kapı. İşi `packages/bff` yapar |

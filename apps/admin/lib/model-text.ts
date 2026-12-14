@@ -14,3 +14,9 @@ export const PROVIDER_TEXT: Record<AdminModel["provider"], string> = {
   deepseek: "DeepSeek",
   fal: "fal.ai",
 };
+
+export const KIND_TEXT: Record<AdminModel["kind"], string> = {
+  text: "Metin",
+  image: "Görsel",
+  video: "Video",
+};
