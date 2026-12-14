@@ -166,7 +166,7 @@ services:
     restart: unless-stopped
 
   # account'un arka plan süreci. Giden kutusundaki olayları RabbitMQ'ya taşır, silinen hesabın
-  # Keycloak'taki girişini kapatır ve gönderileli 7 gün olan olayları siler. Düzeni chat-worker
+  # Keycloak'taki girişini kapatır ve saklama süresi dolan kayıtları siler. Düzeni chat-worker
   # ile aynı.
   account-worker:
     build:

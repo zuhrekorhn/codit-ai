@@ -1,4 +1,4 @@
-"""Kullanıcının Keycloak'taki kaydı: kimliklerin yazılması ve girişin kapatılması.
+"""Kullanıcının Keycloak'taki kaydı: kimliklerin yazılması girişin kapatılması ve silme.
 
 ports/identities.py arayüzünün gerçek hali.
 """
@@ -58,6 +58,12 @@ class KeycloakIdentityProvider:
             # Önce giriş kapatılır. Yoksa kişi iki adımın arasında yeni bir oturum açabilirdi.
             await self._request("PUT", path, _kept(user) | closed, missing_ok=True)
             await self._request("POST", f"{path}/logout", missing_ok=True)
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+
+    async def erase(self, subject: str) -> None:
+        try:
+            await self._request("DELETE", _user_path(subject), missing_ok=True)
         except ServiceUnavailableError as error:
             raise IdentityProviderUnavailableError from error
 
