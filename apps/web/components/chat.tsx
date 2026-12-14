@@ -5,12 +5,13 @@ import { useRef } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
-import { rejectedText } from "@/lib/problem-text";
+import { modelFailedText, rejectedText } from "@/lib/problem-text";
 import type { Turn } from "@/lib/turns";
 import { type ChatEvents, type SavedChat, useChat } from "@/lib/use-chat";
 import { useFollowBottom } from "@/lib/use-follow-bottom";
 
 import { Composer, isTouchScreen } from "./composer";
+import { ClosedModelNote, ModelPicker } from "./model-picker";
 import { OlderMessages } from "./older-messages";
 import { TurnView } from "./turn";
 
@@ -114,12 +115,26 @@ export function Chat({ name, workspaceId, saved, ...events }: Props) {
             Cevap durdurulamadı. Yeniden deneyebilirsin.
           </p>
         )}
+        {chat.model.failedCode && (
+          <p role="alert" className="mb-2 px-2 text-sm text-destructive">
+            {modelFailedText(chat.model.failedCode)}
+          </p>
+        )}
+        {!rejected && <ClosedModelNote modelId={chat.model.modelId} />}
         <Composer
           inputRef={inputRef}
           value={draft}
           onChange={setDraft}
           isBusy={isBusy}
           isStopping={chat.stop === "asked"}
+          modelPicker={
+            <ModelPicker
+              modelId={chat.model.modelId}
+              onChoose={(modelId) => void chat.model.choose(modelId)}
+              // Yeni sohbetin kimliği gelene kadar seçimi kaydedecek yer yok.
+              isDisabled={isBusy && !conversationId}
+            />
+          }
           onStop={chat.requestStop}
           onSend={() => {
             toBottom();

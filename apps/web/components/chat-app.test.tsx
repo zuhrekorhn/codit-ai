@@ -51,6 +51,8 @@ beforeEach(() => {
   refresh.mockClear();
   calls = [];
   replies = {
+    [`${LIST}/c1`]: () => Response.json(first.items[0]),
+    [`${LIST}/c2`]: () => Response.json(first.items[1]),
     [messagesOf("c1")]: () => turn("Roma'da ne yapayım?", "Kolezyum'a git."),
     [messagesOf("c2")]: () => turn("Bu hata ne?", "Virgül eksik."),
   };
@@ -68,7 +70,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const open = (props: Partial<Parameters<typeof ChatApp>[0]> = {}) =>
-  render(<ChatApp name="Ayşe" workspaceId="w1" conversations={first} {...props} />);
+  render(<ChatApp name="Ayşe" workspaceId="w1" conversations={first} models={[]} {...props} />);
 
 // Bilgisayardaki kenar çubuğu. Telefondaki menü kapalıyken sayfada yoktur.
 const sidebar = () => within(screen.getByRole("complementary"));
@@ -214,7 +216,7 @@ test("sayfayla gelen sohbetten yeni sohbete ve geri geçilebilir", async () => {
   window.history.replaceState(null, "", "/sohbet/c1");
   const answer = { variant: 1, status: "finished" as const, text: "Sunucudan gelen." };
   const turns = [{ key: "s1", question: "Bir", variants: 1, answer }];
-  open({ saved: { id: "c1", turns, open: null, olderCursor: null } });
+  open({ saved: { id: "c1", modelId: null, turns, open: null, olderCursor: null } });
   expect(screen.getByText("Sunucudan gelen.", VISIBLE)).toBeDefined();
   expect(calls).toEqual([]);
 

@@ -4,7 +4,7 @@ import type { Conversation, createApiClient, Rating } from "@codit/api-client";
 import { logError } from "@codit/bff/log";
 
 import { type Answer, toAnswer, toTurns } from "./turns";
-import type { SavedChat } from "./use-chat";
+import type { SavedChat, SavedMessages } from "./use-chat";
 
 type Client = ReturnType<typeof createApiClient>;
 
@@ -14,38 +14,64 @@ const TURN_LIMIT = 100;
 const LIST_LIMIT = 30;
 const TIMEOUT_MS = 20_000;
 
-export type LoadedConversation =
-  | { status: "ready"; saved: SavedChat }
-  | { status: "missing" }
-  | { status: "signed-out" }
-  | { status: "unavailable" };
+const ONE = "/v1/workspaces/{workspace_id}/conversations/{conversation_id}";
+const MESSAGES = `${ONE}/messages` as const;
+
+// Okunan veri ya da neden okunamadığı.
+export type Loaded<Data> =
+  { status: "ready"; data: Data } | { status: "missing" | "signed-out" | "unavailable" };
 
 export async function loadConversation(
   client: Client,
   workspaceId: string,
   id: string,
-  // Doluysa en yeni mesajlar değil, ondan öncekiler gelir.
-  cursor?: string,
-): Promise<LoadedConversation> {
-  try {
-    const { data, response } = await client.GET(
-      "/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages",
-      {
-        params: {
-          path: { workspace_id: workspaceId, conversation_id: id },
-          query: { limit: TURN_LIMIT, cursor },
-        },
+): Promise<Loaded<SavedChat>> {
+  const [messages, conversation] = await Promise.all([
+    loadMessages(client, workspaceId, id),
+    load(
+      client.GET(ONE, {
+        params: { path: { workspace_id: workspaceId, conversation_id: id } },
         signal: AbortSignal.timeout(TIMEOUT_MS),
+      }),
+    ),
+  ]);
+  if (messages.status !== "ready") return messages;
+  if (conversation.status !== "ready") return conversation;
+  const modelId = conversation.data.selected_model_id;
+  return { status: "ready", data: { id, modelId, ...messages.data } };
+}
+
+// cursor doluysa en yeni mesajlar değil, ondan öncekiler gelir.
+export async function loadMessages(
+  client: Client,
+  workspaceId: string,
+  id: string,
+  cursor?: string,
+): Promise<Loaded<SavedMessages>> {
+  const messages = await load(
+    client.GET(MESSAGES, {
+      params: {
+        path: { workspace_id: workspaceId, conversation_id: id },
+        query: { limit: TURN_LIMIT, cursor },
       },
-    );
-    if (data) {
-      const saved = { id, olderCursor: data.next_cursor, ...toTurns(data.items) };
-      return { status: "ready", saved };
-    }
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }),
+  );
+  if (messages.status !== "ready") return messages;
+  const { items, next_cursor } = messages.data;
+  return { status: "ready", data: { olderCursor: next_cursor, ...toTurns(items) } };
+}
+
+async function load<Data>(
+  request: Promise<{ data?: Data; response: Response }>,
+): Promise<Loaded<Data>> {
+  try {
+    const { data, response } = await request;
+    if (data) return { status: "ready", data };
     // 422: adresteki kimlik bir UUID değil.
     if ([404, 422].includes(response.status)) return { status: "missing" };
     if (response.status === 401) return { status: "signed-out" };
-    throw new Error(`messages: ${response.status}`);
+    throw new Error(`conversation: ${response.status}`);
   } catch (error) {
     logError("conversation_load_failed", error);
     return { status: "unavailable" };
@@ -60,13 +86,10 @@ export async function loadVersions(
   seq: number,
 ): Promise<Answer[] | null> {
   try {
-    const { data, response } = await client.GET(
-      "/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages",
-      {
-        params: { path: { workspace_id: workspaceId, conversation_id: id }, query: { seq } },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      },
-    );
+    const { data, response } = await client.GET(MESSAGES, {
+      params: { path: { workspace_id: workspaceId, conversation_id: id }, query: { seq } },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
     if (data) return data.items.filter((item) => item.role === "assistant").map(toAnswer);
     throw new Error(`versions: ${response.status}`);
   } catch (error) {
@@ -96,19 +119,36 @@ export async function loadConversations(
   }
 }
 
-const ONE = "/v1/workspaces/{workspace_id}/conversations/{conversation_id}";
-
 // Aşağıdakiler başarılıysa null, değilse hata kodunu döner.
-export async function renameConversation(
+export function renameConversation(client: Client, workspaceId: string, id: string, title: string) {
+  return change(client, workspaceId, id, { title });
+}
+
+// modelId null ise modeli sunucu seçer.
+export function changeModel(
   client: Client,
   workspaceId: string,
   id: string,
-  title: string,
+  modelId: string | null,
+) {
+  return change(client, workspaceId, id, selectionOf(modelId));
+}
+
+export function selectionOf(modelId: string | null) {
+  const selection_mode = modelId ? ("manual" as const) : ("auto" as const);
+  return { selection_mode, selected_model_id: modelId };
+}
+
+async function change(
+  client: Client,
+  workspaceId: string,
+  id: string,
+  body: Partial<Pick<Conversation, "title" | "selection_mode" | "selected_model_id">>,
 ) {
   try {
     const { error } = await client.PATCH(ONE, {
       params: { path: { workspace_id: workspaceId, conversation_id: id } },
-      body: { title },
+      body,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     return error ? codeOf(error) : null;

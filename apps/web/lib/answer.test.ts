@@ -12,7 +12,13 @@ const STARTED = {
   seq: 1,
   variant: 1,
 };
-const QUESTION = { workspaceId: "w1", conversationId: null, text: "Merhaba", key: "k1" };
+const QUESTION = {
+  workspaceId: "w1",
+  conversationId: null,
+  modelId: null,
+  text: "Merhaba",
+  key: "k1",
+};
 
 type Reply = Response | Error;
 // Sunucunun sırayla vereceği cevaplar. Error, ağın koptuğunu gösterir.
@@ -99,7 +105,11 @@ test("ilk mesaj sohbeti açar, cevap parça parça gelir", async () => {
       method: "POST",
       path: "/api/v1/workspaces/w1/conversations",
       key: "k1",
-      body: JSON.stringify({ content: [{ type: "text", text: "Merhaba" }] }),
+      body: JSON.stringify({
+        content: [{ type: "text", text: "Merhaba" }],
+        selection_mode: "auto",
+        selected_model_id: null,
+      }),
     },
   ]);
 });

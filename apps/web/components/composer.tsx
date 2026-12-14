@@ -1,6 +1,12 @@
 // Yazı kutusu. Enter gönderir, Shift+Enter alt satıra geçer. Cevap sürerken durdurma düğmesi çıkar.
 import { ArrowUp, Square } from "lucide-react";
-import { type KeyboardEvent, type MouseEvent, type RefObject, useEffect } from "react";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+} from "react";
 
 import { Button } from "@codit/ui/components/button";
 
@@ -13,10 +19,11 @@ type Props = {
   // Cevap hazırlanıyor.
   isBusy: boolean;
   isStopping: boolean;
+  modelPicker: ReactNode;
 };
 
 export function Composer(props: Props) {
-  const { inputRef, value, onChange, onSend, onStop, isBusy, isStopping } = props;
+  const { inputRef, value, onChange, onSend, onStop, isBusy, isStopping, modelPicker } = props;
   const canSend = !isBusy && value.trim() !== "";
 
   // Telefonda kutu kendiliğinden seçilseydi her sohbet açılışında klavye ekranı kaplardı.
@@ -51,7 +58,7 @@ export function Composer(props: Props) {
 
   return (
     <form
-      className="flex items-end gap-2 rounded-2xl border border-input bg-card p-2 text-card-foreground shadow-sm transition-shadow focus-within:border-ring focus-within:shadow-md"
+      className="flex flex-col gap-1 rounded-2xl border border-input bg-card p-2 text-card-foreground shadow-sm transition-shadow focus-within:border-ring focus-within:shadow-md"
       onSubmit={(event) => {
         event.preventDefault();
         send();
@@ -62,36 +69,39 @@ export function Composer(props: Props) {
         rows={1}
         aria-label="Mesajın"
         placeholder="Bir şey sor"
-        className="field-sizing-content max-h-52 min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 outline-none placeholder:text-muted-foreground"
+        className="field-sizing-content max-h-52 min-h-9 resize-none bg-transparent px-2 py-1.5 outline-none placeholder:text-muted-foreground"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
       />
-      {isBusy ? (
-        <Button
-          key="stop"
-          type="button"
-          size="icon"
-          className="rounded-xl"
-          aria-label="Durdur"
-          title="Durdur"
-          disabled={isStopping}
-          onClick={stop}
-        >
-          <Square className="fill-current" />
-        </Button>
-      ) : (
-        <Button
-          key="send"
-          type="submit"
-          size="icon"
-          className="rounded-xl"
-          aria-label="Gönder"
-          disabled={!canSend}
-        >
-          <ArrowUp />
-        </Button>
-      )}
+      <div className="flex items-center justify-end gap-1">
+        {modelPicker}
+        {isBusy ? (
+          <Button
+            key="stop"
+            type="button"
+            size="icon"
+            className="rounded-xl"
+            aria-label="Durdur"
+            title="Durdur"
+            disabled={isStopping}
+            onClick={stop}
+          >
+            <Square className="fill-current" />
+          </Button>
+        ) : (
+          <Button
+            key="send"
+            type="submit"
+            size="icon"
+            className="rounded-xl"
+            aria-label="Gönder"
+            disabled={!canSend}
+          >
+            <ArrowUp />
+          </Button>
+        )}
+      </div>
     </form>
   );
 }

@@ -31,8 +31,9 @@ export type StreamDelta = ChatSchemas["StreamDelta"];
 export type StreamDone = ChatSchemas["StreamDone"];
 export type StreamError = ChatSchemas["StreamError"];
 
-// Yönetim panelinin kullandığı model türleri.
+// Sitenin ve yönetim panelinin kullandığı model türleri.
 type ModelSchemas = ModelComponents["schemas"];
+export type ModelSummary = ModelSchemas["ModelSummary"];
 export type AdminModel = ModelSchemas["AdminModel"];
 export type Problem = ModelSchemas["Problem"];
 export type PriceAmounts = ModelSchemas["PriceAmounts"];

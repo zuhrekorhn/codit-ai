@@ -4,15 +4,15 @@ import { useState } from "react";
 import { Button } from "@codit/ui/components/button";
 
 import { browserClient } from "@codit/api-client/browser";
-import { loadConversation } from "@/lib/conversation";
+import { loadMessages } from "@/lib/conversation";
 import { rejectedText } from "@/lib/problem-text";
-import type { SavedChat } from "@/lib/use-chat";
+import type { SavedMessages } from "@/lib/use-chat";
 
 type Props = {
   workspaceId: string;
   conversationId: string;
   cursor: string;
-  onLoaded: (older: SavedChat) => void;
+  onLoaded: (older: SavedMessages) => void;
 };
 
 export function OlderMessages({ workspaceId, conversationId, cursor, onLoaded }: Props) {
@@ -24,9 +24,9 @@ export function OlderMessages({ workspaceId, conversationId, cursor, onLoaded }:
     if (isLoading) return;
     setIsLoading(true);
     setError(null);
-    const result = await loadConversation(browserClient(), workspaceId, conversationId, cursor);
+    const result = await loadMessages(browserClient(), workspaceId, conversationId, cursor);
     setIsLoading(false);
-    if (result.status === "ready") onLoaded(result.saved);
+    if (result.status === "ready") onLoaded(result.data);
     else if (result.status === "signed-out") setError(rejectedText("unauthenticated"));
     else setError("Eski mesajlar yüklenemedi. Biraz sonra yeniden dene.");
   }

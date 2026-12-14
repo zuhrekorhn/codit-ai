@@ -1,10 +1,15 @@
 // Bir düğmeden açılan küçük menü. Ok tuşlarıyla gezilir, Esc ile kapanır.
 import * as React from "react";
 import { cn } from "cn";
+import { Check } from "lucide-react";
 import { DropdownMenu as Menu } from "radix-ui";
 
 const DropdownMenu = Menu.Root;
 const DropdownMenuTrigger = Menu.Trigger;
+const DropdownMenuRadioGroup = Menu.RadioGroup;
+
+const ITEM =
+  "flex cursor-default items-center gap-2 rounded-sm px-2 py-2 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0";
 
 function DropdownMenuContent({ className, ...props }: React.ComponentProps<typeof Menu.Content>) {
   return (
@@ -22,15 +27,30 @@ function DropdownMenuContent({ className, ...props }: React.ComponentProps<typeo
 }
 
 function DropdownMenuItem({ className, ...props }: React.ComponentProps<typeof Menu.Item>) {
+  return <Menu.Item className={cn(ITEM, className)} {...props} />;
+}
+
+// Bir seçeneği işaretli olan menü. İşaret satırın sonunda görünür.
+function DropdownMenuRadioItem({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof Menu.RadioItem>) {
   return (
-    <Menu.Item
-      className={cn(
-        "flex cursor-default items-center gap-2 rounded-sm px-2 py-2 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0",
-        className,
-      )}
-      {...props}
-    />
+    <Menu.RadioItem className={cn(ITEM, "justify-between", className)} {...props}>
+      {children}
+      <Menu.ItemIndicator>
+        <Check />
+      </Menu.ItemIndicator>
+    </Menu.RadioItem>
   );
 }
 
-export { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger };
+export {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+};

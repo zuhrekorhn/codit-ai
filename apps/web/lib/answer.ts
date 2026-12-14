@@ -13,12 +13,15 @@ import { EventSourceParserStream } from "eventsource-parser/stream";
 import type { Renewed } from "@/app/auth/renew/route";
 
 import { browserClient } from "@codit/api-client/browser";
+import { selectionOf } from "./conversation";
 import { isOpen, textOf } from "./turns";
 
 export type Question = {
   workspaceId: string;
   // null: bu ilk mesaj, sohbet onunla açılır.
   conversationId: string | null;
+  // Yeni sohbet bu modelle açılır, null ise model otomatik seçilir. Açılmış sohbet kendi seçimini bilir.
+  modelId: string | null;
   text: string;
   // Her sorunun kendi anahtarı. Aynı anahtarla tekrar gönderilen soru ikinci bir cevap üretmez.
   key: string;
@@ -173,7 +176,7 @@ type Result = {
   response: Response;
 };
 
-function send({ workspaceId, conversationId, text, key }: Question) {
+function send({ workspaceId, conversationId, modelId, text, key }: Question) {
   const body = { content: [{ type: "text" as const, text }] };
   const header = { "Idempotency-Key": key };
   return reach((options) =>
@@ -191,7 +194,7 @@ function send({ workspaceId, conversationId, text, key }: Question) {
         )
       : browserClient().POST("/v1/workspaces/{workspace_id}/conversations", {
           ...options,
-          body,
+          body: { ...body, ...selectionOf(modelId) },
           params: { path: { workspace_id: workspaceId }, header },
         }),
   );
