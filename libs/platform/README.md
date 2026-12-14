@@ -18,6 +18,8 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.outbox_relay`: giden kutusundaki olayları RabbitMQ'ya taşıyan relay. Servisin worker süreci `run_relay`'i çalıştırır. Ayrıntısı aşağıda.
 - `codit_platform.consumer`: olay tüketicisi. `processed_events_table` her servisin `tbl_processed_events` tablosunu tanımlar, `process_event` gelen olayı bir kez işler, `run_consumer` kuyruğu dinler. Ayrıntısı aşağıda.
 - `codit_platform.audit`: admin denetim kaydı. `audit_logs_table` her servisin `tbl_audit_logs` tablosunu tanımlar, `write_audit_log` kaydı değişiklikle aynı transaction'a yazar. Ayrıntısı aşağıda.
+- `codit_platform.audit_router`: denetim kaydını okuyan uç. Ayrıntısı aşağıda.
+- `codit_platform.cursors`: sayfalı listelerdeki imleç. `to_cursor` son kaydın yerini istemciye verilecek metne çevirir, `from_cursor` geri okur ve bozuksa `422` döner.
 - `codit_platform.cleanup`: süresi dolan kayıtları silen görev. Ayrıntısı aşağıda.
 - `codit_platform.deleted_accounts`: silinmiş hesapların listesi. `deleted_accounts_table` her servisin `tbl_deleted_accounts` tablosunu tanımlar, `old_deleted_accounts` 3 yılı dolan satırları siler. Listenin nedeni [docs/DATA_RETENTION.md](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri) belgesinde.
 - `codit_platform.worker`: arka plan süreçlerinin ortak açılışı ve kapanışı. `run_worker` log'u ve izlemeyi kurar, Docker SIGTERM gönderince worker'a durmasını söyler. `account-worker`, `chat-worker` ve `usage-worker` bunu kullanır.
@@ -93,6 +95,7 @@ Servis `main.py` dosyasında bir kez `add_auth(app, TokenVerifier(keycloak, issu
 | Bağımlılık | Kim geçer | Geçemeyen |
 | --- | --- | --- |
 | `current_user` | Profili olan kullanıcı | `401 unauthenticated`, profili yoksa `401 profile_required` |
+| `current_admin` | `admin` rolü olan kullanıcı. `/v1/admin/` uçları kullanır | `current_user`'ın verdikleri, rolü yoksa `403 forbidden` |
 | `current_identity` | Giriş yapmış herkes, profili olmasa da. `/v1/me` uçları kullanır | `401 unauthenticated` |
 | `calling_service("chat")` | Adı verilen servisler | Token geçersizse `401`, başka servis ya da kullanıcıysa `403 forbidden` |
 
@@ -159,6 +162,8 @@ async with session.begin():
 - Hangi alanların yazılacağını çağıran kod seçer. Mesaj içeriği, e-posta, parola ve anahtar hiç yazılmaz.
 
 Tabloyu servisin migration'ında `create_audit_logs_table` açar. Bu fonksiyon satırı değiştirmeyi, silmeyi ve tabloyu boşaltmayı reddeden iki tetikleyiciyi de kurar. Uygulanmış migration'ların parçası olduğu için onu sonradan değiştirmeyeceğim. Yeni bir sütun gerekirse `audit_logs_table`'ı değiştirip her servise yeni bir migration yazacağım.
+
+Kayıtları `audit_logs_router` okutur. Servis onu `main.py` dosyasında kendi adresiyle açar, ör. `/v1/admin/model/audit-logs`. Uç yalnızca admin'e açık, en yeni kayıttan başlıyor ve sayfa sayfa dönüyor. Bütün servislerde aynı olduğu için katmanlara bölmeden burada, tek yerde duruyor.
 
 ## Outbox relay
 

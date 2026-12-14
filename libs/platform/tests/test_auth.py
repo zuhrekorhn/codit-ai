@@ -21,6 +21,7 @@ from codit_platform.auth import (
     User,
     add_auth,
     calling_service,
+    current_admin,
     current_identity,
     current_user,
 )
@@ -121,6 +122,10 @@ def client(keycloak: Keycloak, clock: Clock) -> Iterator[TestClient]:
             "admin": "admin" in user.roles,
             "consents": sorted(user.consents),
         }
+
+    @app.get("/admin")
+    def admin(user: Annotated[User, Depends(current_admin)]) -> str:
+        return str(user.user_id)
 
     @app.post("/first-login")
     def first_login(identity: Annotated[Identity, Depends(current_identity)]) -> dict[str, Any]:
@@ -343,3 +348,21 @@ def test_reddedilen_tokenin_nedeni_loga_yazilir_kendisi_yazilmaz(
     assert record.getMessage() == "auth.token_rejected"
     assert vars(record)["reason"] == "ExpiredSignatureError"
     assert token not in str(vars(record))
+
+
+@pytest.mark.parametrize(
+    ("claims", "expected"),
+    [
+        (_user_claims(roles=["user", "admin"]), (200, None)),
+        (_user_claims(roles=["user", "moderator"]), (403, "forbidden")),
+        # Kullanıcı ucu servis token'ını hiç kabul etmez.
+        (_service_claims(), (401, "unauthenticated")),
+    ],
+)
+def test_admin_ucuna_yalnizca_admin_girer(
+    client: TestClient, claims: dict[str, Any], expected: tuple[int, str | None]
+) -> None:
+    response = client.get("/admin", headers={"Authorization": f"Bearer {_token(claims)}"})
+
+    code = None if response.status_code == 200 else response.json()["code"]
+    assert (response.status_code, code) == expected

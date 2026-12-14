@@ -6,12 +6,12 @@ from contextlib import contextmanager
 from datetime import datetime
 from typing import Annotated, Any, Literal, Self
 
+from codit_platform.cursors import from_cursor, to_cursor
 from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, StringConstraints, model_validator
 
 from chat_service.api.access import WorkspaceAccess
-from chat_service.api.cursors import from_cursor, to_cursor
 from chat_service.application.manage_conversations import ManageConversations
 from chat_service.domain.conversation import (
     Conversation,

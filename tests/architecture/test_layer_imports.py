@@ -42,6 +42,7 @@ API_FORBIDDEN = {
     "redis",
     "sqlalchemy",
     "codit_platform.audit",
+    "codit_platform.audit_router",
     "codit_platform.cleanup",
     "codit_platform.consumer",
     "codit_platform.db",

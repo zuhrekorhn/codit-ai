@@ -232,6 +232,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/model/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bu servisteki admin işlemlerinin kaydı (admin)
+         * @description En yeni işlem üstte. Adreste servisin adı vardır, çünkü her servis kendi kayıtlarını ayrı bir adresten verir (ADR 0008). Bu uç yalnızca okur, kaydı değiştiren ya da silen bir uç yoktur.
+         */
+        get: operations["adminListAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/completions/estimate": {
         parameters: {
             query?: never;
@@ -583,6 +603,42 @@ export interface components {
             /** @description Yalnızca 422 doğrulama hatalarında. */
             errors?: components["schemas"]["FieldError"][];
         };
+        /** @description Sayfalı listelerde items dizisinin yanında döner. */
+        PageInfo: {
+            /** @description Sonraki sayfa için imleç. null ise liste bitmiştir. */
+            next_cursor: string | null;
+        };
+        /** @description Admin denetim kaydının bir satırı (ADR 0008). Her servis kendi kayıtlarını bu biçimde döner. Satır yazıldıktan sonra değişmez. */
+        AuditLog: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            /**
+             * @description system, zamanlanmış bir iştir.
+             * @enum {string}
+             */
+            actor_type: "user" | "system";
+            /**
+             * Format: uuid
+             * @description İşlemi yapan kişi. system işleminde null.
+             */
+            actor_user_id: string | null;
+            /** @description Kişinin işlem anındaki rolleri. */
+            actor_roles: string[];
+            /** @example model.price_created */
+            action: string;
+            /** @example model */
+            target_type: string;
+            /** @description Her zaman UUID değildir. Yönlendirme kuralında görev türünün adıdır. */
+            target_id: string;
+            /** @description Değişen alanların önceki değerleri. Yeni kayıtta null. */
+            before: Record<string, never> | null;
+            /** @description Değişen alanların yeni değerleri. Silmede null. */
+            after: Record<string, never> | null;
+            /** @description İsteğin izleme kimliği. */
+            trace_id: string | null;
+        };
     };
     responses: {
         /** @description Giriş yapılmamış ya da token geçersiz. */
@@ -612,8 +668,8 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Bağımlı bir servis ya da sağlayıcı geçici olarak yok. */
-        ServiceUnavailable: {
+        /** @description Alanlar kurala uymuyor. */
+        ValidationFailed: {
             headers: {
                 [name: string]: unknown;
             };
@@ -621,8 +677,8 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Alanlar kurala uymuyor. */
-        ValidationFailed: {
+        /** @description Bağımlı bir servis ya da sağlayıcı geçici olarak yok. */
+        ServiceUnavailable: {
             headers: {
                 [name: string]: unknown;
             };
@@ -633,6 +689,9 @@ export interface components {
     };
     parameters: {
         ModelId: string;
+        Limit: number;
+        /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
+        Cursor: string;
     };
     requestBodies: never;
     headers: never;
@@ -1111,6 +1170,35 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    adminListAuditLogs: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sayfa. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageInfo"] & {
+                        items: components["schemas"]["AuditLog"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     estimateCompletion: {

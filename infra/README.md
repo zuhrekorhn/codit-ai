@@ -124,7 +124,7 @@ docker compose --profile apps restart traefik
 |---|---|
 | `/v1/me`, `/v1/trial-sessions` | `account` |
 | `/v1/workspaces/{id}/conversations`, `/v1/workspaces/{id}/messages`, `/v1/trial/` | `chat` |
-| `/v1/models`, `/v1/admin/models`, `/v1/admin/routing-rules` | `model` |
+| `/v1/models`, `/v1/admin/models`, `/v1/admin/routing-rules`, `/v1/admin/model/` | `model` |
 
 - Tabloda olmayan her yol `404` alır.
 - `/internal/` uçları, `/health` ve `/ready` dışarıya hiç açılmaz.

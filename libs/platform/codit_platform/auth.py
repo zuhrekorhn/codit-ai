@@ -254,6 +254,13 @@ async def current_user(claims: Annotated[_UserClaims, Depends(_user_claims)]) ->
     )
 
 
+async def current_admin(user: Annotated[User, Depends(current_user)]) -> User:
+    """/v1/admin/ uçları içindir: admin rolü olmayan kullanıcı 403 alır."""
+    if "admin" not in user.roles:
+        raise ProblemError(403, "forbidden")
+    return user
+
+
 def calling_service(*allowed: str) -> Callable[..., Awaitable[str]]:
     """/internal/ uçları içindir: yalnızca adı verilen servisleri kabul eder, adını döner."""
 
