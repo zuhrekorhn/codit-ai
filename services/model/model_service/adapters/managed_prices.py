@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 
 from codit_platform.audit import write_audit_log
-from sqlalchemy import func, insert, select
+from sqlalchemy import delete, func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -18,7 +18,12 @@ from model_service.domain.managed_model import (
     PriceAmounts,
     check_price_fits,
 )
-from model_service.domain.price_history import PriceState, with_states
+from model_service.domain.price_history import (
+    PriceAlreadyEffectiveError,
+    PriceNotFoundError,
+    PriceState,
+    with_states,
+)
 from model_service.domain.selection import ModelKind
 
 
@@ -68,6 +73,32 @@ class SqlManagedPrices:
                 after=_audited(price),
             )
             return price
+
+    async def delete(self, actor: Actor, model_id: uuid.UUID, price_id: uuid.UUID) -> None:
+        this = (model_prices.c.id == price_id, model_prices.c.model_id == model_id)
+        async with AsyncSession(self._engine) as session, session.begin():
+            # Başlayıp başlamadığına silme komutunun kendisi bakar. Önce okunup sonra
+            # silinseydi fiyat arada başlayabilirdi.
+            row = (
+                await session.execute(
+                    delete(model_prices)
+                    .where(*this, model_prices.c.valid_from > func.now())
+                    .returning(model_prices)
+                )
+            ).one_or_none()
+            if row is None:
+                exists = await session.scalar(select(model_prices.c.id).where(*this))
+                raise PriceNotFoundError if exists is None else PriceAlreadyEffectiveError
+            await write_audit_log(
+                session,
+                audit_logs,
+                actor_user_id=actor.user_id,
+                actor_roles=actor.roles,
+                action="model.price_deleted",
+                target_type="model",
+                target_id=str(model_id),
+                before=_audited(price_from_row(row)),
+            )
 
 
 def _audited(price: Price) -> dict[str, str | int | None]:

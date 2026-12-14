@@ -16,6 +16,8 @@ from model_service.domain.managed_model import Price, PriceAmounts, PriceUnit
 from model_service.domain.price_history import LATEST_START, PriceState
 
 EXISTS: dict[int | str, dict[str, Any]] = {409: {"description": "Aynı anda başlayan fiyat var."}}
+NO_PRICE: dict[int | str, dict[str, Any]] = {404: {"description": "Modelin böyle bir fiyatı yok."}}
+EFFECTIVE: dict[int | str, dict[str, Any]] = {409: {"description": "Fiyat başlamış."}}
 
 # Üst sınır sütunun sınırıdır (bigint). strict: 1.0 ya da "1" sayı sayılmaz.
 Amount = Annotated[
@@ -112,5 +114,15 @@ def admin_prices_router(prices: ManagePrices) -> APIRouter:
             price = await prices.add(actor, model_id, body.amounts(), body.valid_from)
         # Fiyat en erken bir dakika sonra başlar, yani henüz başlamamıştır.
         return PriceBody.of(price, "scheduled")
+
+    @router.delete(
+        "/{price_id}",
+        operation_id="adminDeletePrice",
+        status_code=204,
+        responses=NO_PRICE | EFFECTIVE,
+    )
+    async def delete_price(actor: CurrentActor, model_id: uuid.UUID, price_id: uuid.UUID) -> None:
+        with problems():
+            await prices.delete(actor, model_id, price_id)
 
     return router

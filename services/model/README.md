@@ -69,6 +69,8 @@ Bu üç uç önce modelin satırını kilitler, sonra modeli ve kurallarını ok
 
 2100 yılı ve sonrası reddedilir. PostgreSQL 10000 yılını saklayabiliyor ama Python okuyamıyor. Böyle bir fiyat kaydedilseydi o modelin cevap istekleri de hata verirdi.
 
+`DELETE /v1/admin/models/{model_id}/prices/{price_id}` yalnızca henüz başlamamış fiyatı siler. Başlamış fiyat bir mesajda kullanılmış olabilir, bu yüzden uç `409 price_already_effective` döner. Fiyatın başlayıp başlamadığına silme komutunun kendisi bakar. Önce okuyup sonra silseydim fiyat tam arada başlayabilirdi.
+
 Denetim kaydında fiyatın kimliği, başlangıcı ve tutarları bulunur. Kaydın hedefi modeldir, böylece bir modelin bütün geçmişi tek kimlikle aranır.
 
 ### Deneme isteği

@@ -25,3 +25,11 @@ class ManagedPrices(Protocol):
         aynı anda başlayan fiyat varsa PriceExistsError fırlatır.
         """
         ...
+
+    async def delete(self, actor: Actor, model_id: uuid.UUID, price_id: uuid.UUID) -> None:
+        """Henüz başlamamış fiyatı siler ve denetim kaydını aynı transaction'da yazar.
+
+        Modelin böyle bir fiyatı yoksa PriceNotFoundError, fiyat başlamışsa
+        PriceAlreadyEffectiveError fırlatır.
+        """
+        ...

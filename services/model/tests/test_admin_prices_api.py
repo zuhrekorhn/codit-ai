@@ -1,4 +1,4 @@
-"""Fiyat geçmişi ve yeni fiyat uçları: gerçek uygulama ve PostgreSQL ile."""
+"""Fiyat geçmişi, yeni fiyat ve fiyat silme uçları: gerçek uygulama ve PostgreSQL ile."""
 
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -208,3 +208,84 @@ def test_denetim_kaydi_yazilamazsa_fiyat_da_eklenmez(
         admin_client.post(URL, json=TOKEN_PRICE)
 
     assert len(_prices(admin_client)) == 1
+
+
+# Silme
+
+
+@pytest.fixture
+def scheduled(admin_client: TestClient) -> dict[str, Any]:
+    """Henüz başlamamış fiyat."""
+    sent = TOKEN_PRICE | {"valid_from": "2099-12-31T23:00:00+03:00"}
+    price: dict[str, Any] = admin_client.post(URL, json=sent).json()
+    return price
+
+
+def test_baslamamis_fiyat_silinir_ve_kayda_yazilir(
+    admin_client: TestClient, admin_id: uuid.UUID, scheduled: dict[str, Any]
+) -> None:
+    response = admin_client.delete(f"{URL}/{scheduled['id']}")
+
+    assert (response.status_code, response.content) == (204, b"")
+    assert [price["id"] for price in _prices(admin_client)] == [str(FAKE_PRICE_ID)]
+    log, _ = _audit_logs(admin_client)
+    assert (log["action"], log["target_type"]) == ("model.price_deleted", "model")
+    assert (log["target_id"], log["actor_user_id"]) == (str(FAKE_MODEL_ID), str(admin_id))
+    assert log["before"] == TOKEN_PRICE | {
+        "price_id": scheduled["id"],
+        "valid_from": "2099-12-31T20:00:00+00:00",
+    }
+    assert log["after"] is None
+
+
+def test_baslamis_fiyat_silinemez(admin_client: TestClient) -> None:
+    response = admin_client.delete(f"{URL}/{FAKE_PRICE_ID}")
+
+    assert _code(response) == (409, "price_already_effective")
+    assert len(_prices(admin_client)) == 1
+    assert _audit_logs(admin_client) == []
+
+
+def test_olmayan_ya_da_baska_modelin_fiyati_404_alir(
+    admin_client: TestClient, scheduled: dict[str, Any]
+) -> None:
+    items = admin_client.get(MODELS).json()["items"]
+    other = next(model["id"] for model in items if model["code"] == "fake-slow")
+
+    for path in (
+        f"{URL}/{uuid.uuid4()}",
+        f"{MODELS}/{uuid.uuid4()}/prices/{scheduled['id']}",
+        f"{MODELS}/{other}/prices/{scheduled['id']}",
+        # Başlamış olsa da başka modelin fiyatı hakkında bilgi verilmez.
+        f"{MODELS}/{other}/prices/{FAKE_PRICE_ID}",
+    ):
+        assert _code(admin_client.delete(path)) == (404, "not_found")
+    assert len(_prices(admin_client)) == 2
+
+
+def test_iki_silme_isteginden_biri_siler(
+    admin_client: TestClient, scheduled: dict[str, Any]
+) -> None:
+    path = f"{URL}/{scheduled['id']}"
+    with ThreadPoolExecutor(2) as pool:
+        answers = list(pool.map(lambda _: admin_client.delete(path), range(2)))
+
+    assert sorted(answer.status_code for answer in answers) == [204, 404]
+    assert [log["action"] for log in _audit_logs(admin_client)] == [
+        "model.price_deleted",
+        "model.price_created",
+    ]
+
+
+def test_denetim_kaydi_yazilamazsa_fiyat_silinmez(
+    admin_client: TestClient, empty_database_url: str, scheduled: dict[str, Any]
+) -> None:
+    engine = create_engine(empty_database_url)
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE tbl_audit_logs"))
+    engine.dispose()
+
+    with pytest.raises(ProgrammingError):
+        admin_client.delete(f"{URL}/{scheduled['id']}")
+
+    assert len(_prices(admin_client)) == 2
