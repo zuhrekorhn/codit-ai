@@ -53,13 +53,21 @@ Komut LiteLLM'deki dört sahte modeli, fiyatlarını, `default` ve `trial` kural
 
 ## Katalog uçları
 
-Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{model_id}` ile tek tek okur. Uçlar `api/admin_models.py` dosyasında, sorgular `adapters/managed_models.py` dosyasında. Test, aktif ve pasif bütün modeller döner. Cevapta modelin şu anki fiyatı ve kullanıldığı kurallar da bulunur. Deneme ucunu #234'te yazıyorum.
+Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{model_id}` ile tek tek okur. Uçlar `api/admin_models.py` dosyasında, sorgular `adapters/managed_models.py` dosyasında. Test, aktif ve pasif bütün modeller döner. Cevapta modelin şu anki fiyatı ve kullanıldığı kurallar da bulunur.
 
 `POST /v1/admin/models` yeni model ekler. Model `test` durumunda başlar ve kullanıcılara görünmez. Model, ilk fiyatı ve denetim kaydı tek transaction'da yazılır. Aynı `code` ya da aynı geçit adı varsa uç `409` döner. Buna önceden bakmıyorum, benzersizlik kuralını veritabanı uyguluyor. Böylece aynı anda gelen iki istekten yalnızca biri modeli ekleyebiliyor.
 
 `PATCH /v1/admin/models/{model_id}` gönderilen alanları değiştirir. `/activate` ve `/deactivate` uçları modeli açar ve kapatır. Neyin değişebileceğini söyleyen kurallar `domain/model_change.py` dosyasında. Kuralda kullanılan model kapatılamaz, uç `409 model_in_use` döner.
 
 Bu üç uç önce modelin satırını kilitler, sonra modeli ve kurallarını okur. Kilitlemeden okusaydım, kontrolden hemen sonra yazılan bir kural pasif modeli gösterebilirdi. Kural yazan uç da (#235) aynı satırı kilitleyecek. Hiçbir şey değişmediyse denetim kaydı da yazılmaz.
+
+### Deneme isteği
+
+`POST /v1/admin/models/{model_id}/try` modele sabit, kısa bir mesaj gönderir ve sonucu döner. Kodu `application/try_model.py` dosyasında. Cevap en fazla 64 token olur, 20 saniye beklenir ve istek tekrar denenmez, çünkü gerçek modelde her deneme ücretlidir. Bu ücret kullanım kayıtlarına girmez.
+
+Modelin hatası `error` alanında türüyle döner, uç yine `200` verir. LiteLLM'in kendisine ulaşılamazsa uç `503` döner.
+
+Denemeler kullanıcıların isteklerinden ayrı bir bağlantıdan gider. Devre kesici ortak olsaydı, admin'in beş başarısız denemesi modeli kullanıcılara da 30 saniye kapatırdı. Aynı nedenle admin de beş hatadan sonra 30 saniye boyunca `provider_error` görür.
 
 ## Model seçimi ve maliyet hesabı
 

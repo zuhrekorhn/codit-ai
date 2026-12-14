@@ -32,7 +32,7 @@ info:
     aynı code ya da aynı geçit adıyla model var), model_in_use (409, model bir
     yönlendirme kuralında kullanılıyor), model_not_active (422, kurala aktif
     olmayan model yazılmak istendi), kind_mismatch (422, kuraldaki modellerin türü
-    farklı ya da fiyat modelin türüne uymuyor), price_exists (409, aynı anda
+    farklı, fiyat modelin türüne uymuyor ya da denenmek istenen model metin modeli değil), price_exists (409, aynı anda
     başlayan fiyat var), price_already_effective (409, başlamış fiyat silinemez),
     valid_from_in_past (422), rule_required (409, default ve trial kuralları silinemez),
     field_locked (422, alan bu durumda değiştirilemez).
@@ -264,6 +264,41 @@ paths:
         "409":
           description: Model bir kuralda kullanılıyor (model_in_use).
           content: { application/problem+json: { schema: { $ref: "#/components/schemas/ModelInUseProblem" } } }
+
+  /v1/admin/models/{model_id}/try:
+    parameters:
+      - { $ref: "#/components/parameters/ModelId" }
+    post:
+      operationId: adminTryModel
+      summary: Modele kısa bir deneme isteği gönderir (admin)
+      description: >
+        Admin modeli açmadan önce çalıştığını görür. Modelin durumu fark etmez ve değişmez.
+        Yalnızca metin modelleri denenir.
+
+        Servis önce modelin geçit adını LiteLLM'in model listesinde arar. LiteLLM olmayan
+        ad için 400 döner, sağlayıcı isteği reddedince de 400 gelebilir. İkisi yalnızca
+        listeye bakınca ayırt edilir. Ad listede varsa modele sabit, kısa bir mesaj gider.
+        Cevap en fazla 64 token olur ve 20 saniye beklenir. İstek tekrar denenmez.
+
+        Modelin hatası bu ucun hatası değildir. O durumda da 200 döner, hata error
+        alanında yazar. Sağlayıcının hata metni gönderilmez.
+
+        Deneme bir değişiklik olmadığı için denetim kaydına yazılmaz. Gerçek modelde küçük
+        bir ücreti vardır, bu ücret kullanım kayıtlarına girmez.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Denemenin sonucu.
+          content: { application/json: { schema: { $ref: "#/components/schemas/TryResult" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "422":
+          description: Model metin modeli değil (kind_mismatch).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "503":
+          description: LiteLLM'e ulaşılamıyor, model denenemedi (service_unavailable).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/models/{model_id}/prices:
     parameters:
@@ -740,6 +775,25 @@ components:
         fallback_model_id: { type: [string, "null"], format: uuid }
         updated_by: { type: string, format: uuid }
         updated_at: { type: string, format: date-time }
+
+    TryResult:
+      type: object
+      required: [error, answer, latency_ms]
+      properties:
+        error:
+          type: [string, "null"]
+          enum: [unknown_model, auth_failed, rate_limited, rejected, timeout, provider_error, null]
+          description: >
+            null ise model cevap verdi. unknown_model: geçit adı LiteLLM'de ya da
+            sağlayıcıda yok. auth_failed: sağlayıcı anahtarı kabul etmedi. rate_limited:
+            sağlayıcının hız sınırı doldu. rejected: sağlayıcı isteği reddetti. timeout:
+            cevap zamanında bitmedi. provider_error: sağlayıcı çöktü ya da cevap yarıda kaldı.
+        answer:
+          type: [string, "null"]
+          description: >
+            Modelin cevabı. Hata varsa null. Bazı modeller kısa sınırı düşünmeye harcar,
+            o zaman hata olmadan da boş yazı dönebilir.
+        latency_ms: { type: integer, minimum: 0, description: Cevabın ya da hatanın gelme süresi. }
 
     ModelInUseProblem:
       description: model_in_use hatası. Problem'e ek olarak modeli kullanan kuralları taşır.

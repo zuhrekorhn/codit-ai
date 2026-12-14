@@ -256,6 +256,8 @@ Bu kuralları #232'de seçtim (karar 2026-12-14), kodunu #239'da yazacağım. Ye
 | Anahtar ya da model adı yanlış (`401`, `403`, `404`) | evet, log'a `ERROR` yazılır | Hata benim ayarımda. Kullanıcı etkilenmesin ama ben göreyim. |
 | Sağlayıcı isteği reddetti (`400`, `422` ve diğer `4xx`) | hayır | Bir sağlayıcının reddettiği içeriği başka birine göndermek istemiyorum. |
 
+LiteLLM kendi ayarında olmayan bir model adı için `404` değil `400` dönüyor (14 Aralık 2026'da v1.113.1 ile denedim). Bu haliyle yanlış yazılmış ad, sağlayıcının reddettiği istekle karışır ve yedeğe geçilmez. #239'u yazarken ikisini ayırmam gerekiyor. Admin'in deneme ucu bunu LiteLLM'in model listesine bakarak yapıyor.
+
 Ana model hata verdiği denemede ücret aldıysa bu tutar kaydedilmez. Token sayısı gelmediği için yazılacak tutar tahmin olurdu, kullanıcıdan da alınmıyor. Yedeğe ne sıklıkta geçildiği `usage` kaydındaki `fallback_from_model_id` alanından görünür. Gerçek modellerde hesabımı sağlayıcının faturasıyla karşılaştıracağım, fark büyükse bu karara yeniden bakacağım.
 
 ## Verilen kararlar
