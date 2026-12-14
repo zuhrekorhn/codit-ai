@@ -1,4 +1,5 @@
-"""chat'in temizlik adımları: silinen sohbetler, eski istek anahtarları, gönderilmiş olaylar.
+"""chat'in temizlik adımları: silinen sohbetler, eski istek anahtarları, gönderilmiş ve
+işlenmiş olaylar.
 
 Süreler services/chat/SCHEMA.md'de. Satırlar şifresi açılmadan silinir, ana anahtar gerekmez.
 """
@@ -7,6 +8,7 @@ from collections.abc import Mapping
 from datetime import timedelta
 
 from codit_platform.cleanup import DeleteBatch, delete_old_rows, sent_events
+from codit_platform.cleanup import processed_events as old_processed_events
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -16,6 +18,7 @@ from chat_service.adapters.tables import (
     message_contents,
     messages,
     outbox,
+    processed_events,
 )
 
 # Bir sohbette yüzlerce mesaj olabilir, bu yüzden grup küçüktür.
@@ -30,6 +33,7 @@ def cleanup_steps(engine: AsyncEngine) -> Mapping[str, DeleteBatch]:
             engine, idempotency_keys, idempotency_keys.c.created_at, REQUEST_KEYS_KEPT_FOR
         ),
         "tbl_outbox": sent_events(engine, outbox),
+        "tbl_processed_events": old_processed_events(engine, processed_events),
     }
 
 

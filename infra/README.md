@@ -104,7 +104,7 @@ docker compose --profile apps up -d --build
 
 Bu komut Traefik'i, account'u, chat'i, model'i ve usage'ı açar. usage'ın Traefik'te yolu yok, çünkü henüz dışarıdan çağrılan bir ucu yok. `--build` servislerin imajlarını koddaki son haliyle yeniden derler. Gateway'in adresi `127.0.0.1:8000`. Servislerin portları bilgisayara açık değil, onlara yalnızca Traefik'ten ulaşılır.
 
-Aynı komut chat'in ve account'un worker süreçlerini (`chat-worker`, `account-worker`) de açar. Bunlar kendi servislerinin giden kutusundaki olayları RabbitMQ'ya taşır, HTTP portları yoktur. usage'ın worker'ı (`usage-worker`) da bu komutla açılır. O, kuyruktaki mesaj olaylarını dinler ve kullanım kaydını yazar.
+Aynı komut chat'in ve account'un worker süreçlerini (`chat-worker`, `account-worker`) de açar. Bunlar kendi servislerinin giden kutusundaki olayları RabbitMQ'ya taşır, HTTP portları yoktur. `chat-worker` ayrıca `chat.events` kuyruğunu dinler. usage'ın worker'ı (`usage-worker`) da bu komutla açılır. O, kuyruktaki mesaj olaylarını dinler ve kullanım kaydını yazar.
 
 Her servisin bir de migration adımı var: `account-migrate`, `chat-migrate`, `model-migrate` ve `usage-migrate`. Bu adımlar servisin kendi imajıyla açılır, veritabanına henüz uygulanmamış migration'ları uygular ve kapanır. Servis ve worker'ı bu adım bitmeden açılmaz. Bu yüzden `docker compose ps -a` çıktısında onları "Exited (0)" olarak görmen normal. Bir migration hata verirse adım "Exited (1)" ile kapanır ve servis açılmaz. Nedenini `docker compose logs chat-migrate` gösterir.
 

@@ -351,8 +351,8 @@ services:
     stop_grace_period: 70s
     restart: unless-stopped
 
-  # chat'in arka plan süreci. Giden kutusundaki olayları RabbitMQ'ya taşır ve üreticisi çökmüş
-  # cevapları kapatır.
+  # chat'in arka plan süreci. Giden kutusundaki olayları RabbitMQ'ya taşır, chat.events kuyruğunu
+  # dinler ve üreticisi çökmüş cevapları kapatır.
   # API'yle aynı imajı kullanır, yalnızca komutu farklıdır.
   # Takılırsa ya da RabbitMQ'ya bağlanamazsa kapanır, restart onu yeniden başlatır.
   # Migration'ları kendisi çalıştırmaz, chat-migrate bitince açılır.
@@ -365,7 +365,7 @@ services:
     depends_on:
       chat-migrate:
         condition: service_completed_successfully
-      # codit.events exchange'ini rabbitmq-setup açar. Exchange yoksa worker açılmaz.
+      # codit.events exchange'ini ve kuyruğu rabbitmq-setup açar. Biri yoksa worker açılmaz.
       rabbitmq-setup:
         condition: service_completed_successfully
     environment:
