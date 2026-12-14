@@ -2,5 +2,5 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  test: { unstubEnvs: true, restoreMocks: true },
+  test: { unstubEnvs: true, unstubGlobals: true, mockReset: true },
 });

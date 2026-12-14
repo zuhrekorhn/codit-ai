@@ -1,6 +1,6 @@
 # web
 
-Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden, oturum ve güvenlik başlığı gibi ortak sunucu kodu `packages/bff` paketinden geliyor.
+Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden, oturum, Keycloak ve gateway ile konuşan ortak sunucu kodu `packages/bff` paketinden geliyor.
 
 Şu an kullanıcı giriş yapıyor, ilk girişte sözleşmeyi ve aydınlatma metnini onaylıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor, yeniden üretiyor ya da beğeniyor ve eski sohbetlerine kenar çubuğundan dönüyor. İsteğe bağlı izinlerini sonradan değiştirebiliyor, hesabını da kendisi silebiliyor.
 
@@ -186,12 +186,10 @@ npm run build         # canlıya çıkacak hali derler
 | `lib/legal.ts` | Metinleri dosyadan okur, adreslerini verir |
 | `app/api/v1/[...path]`                 | Tarayıcının servislere ulaştığı kapı. İsteğe token'ı ekleyip iletir                   |
 | `proxy.ts`                             | Her sayfadan önce çalışır, süresi bitmek üzere olan token'ı yeniler, güvenlik başlığını ekler |
-| `lib/profile.ts`                       | Profili açar ve okur, eksik onayları ve verilmiş kararları bulur                                                                  |
+| `lib/profile.ts`                       | Profili okur, eksik onayları ve verilmiş kararları bulur                                                                  |
 | `lib/answer.ts`                        | Tarayıcıda çalışır. Soruyu gönderir, akan cevabı okur, bağlantı koparsa cevabı bekler |
 | `lib/problem-text.ts`                  | Hata kodlarının Türkçe karşılığı                                                      |
-| `lib/gateway.ts`                       | Servislere giden istekler: zaman aşımı ve tekrar deneme                               |
-| `lib/keycloak.ts`                      | Keycloak ile konuşan tek dosya                                                        |
-| `lib/bff.ts` | Sitenin giriş ayarları: ortam değişkenlerinin ve çerezlerin adı, oturum süresi |
+| `lib/bff.ts` | Sitenin giriş ayarları: ortam değişkenlerinin, çerezlerin ve Keycloak istemcisinin adı, oturum süresi |
 | `test/fake-servers.ts`                 | Testlerin sahte Keycloak'ı ve gateway'i                                               |
 | `next.config.ts`                       | Next.js ayarları                                                                      |
 

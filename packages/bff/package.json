@@ -11,7 +11,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "iron-session": "9.1.1"
+    "@codit/api-client": "0.0.0",
+    "iron-session": "9.1.1",
+    "openid-client": "6.9.1"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

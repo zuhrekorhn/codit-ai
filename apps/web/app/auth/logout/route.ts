@@ -1,8 +1,7 @@
 import { logError } from "@codit/bff/log";
 import { webCookies } from "iron-session";
 
-import { config, getSession } from "@/lib/bff";
-import { endLogin } from "@/lib/keycloak";
+import { config, endLogin, getSession } from "@/lib/bff";
 
 // Çıkış yalnızca POST ile ve yalnızca bizim sayfamızdan yapılır. Yoksa başka bir site
 // kullanıcıyı haberi olmadan çıkarabilirdi.

@@ -4,8 +4,8 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { problem, servers, startFakeServers } from "@/test/fake-servers";
 
+import { gatewayClient } from "./bff";
 import { loadConversation, loadConversations } from "./conversation";
-import { gatewayClient } from "./gateway";
 
 beforeEach(() => {
   startFakeServers();

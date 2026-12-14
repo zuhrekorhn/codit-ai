@@ -1,13 +1,18 @@
 // Hesap silme ekranındaki düğmenin gittiği adres. Parolanın yakında girilip girilmediğini account
 // denetler. Girilmemişse kullanıcı Keycloak'a gider ve silme ekranına geri döner.
 import { logError } from "@codit/bff/log";
+import { ProblemError } from "@codit/bff/problem";
 import { isExpiring } from "@codit/bff/session";
 import { webCookies } from "iron-session";
 
-import { config, getLoginAttempt, getSession } from "@/lib/bff";
-import { gatewayClient } from "@/lib/gateway";
-import { refreshLogin, startLogin } from "@/lib/keycloak";
-import { ProblemError } from "@/lib/profile";
+import {
+  config,
+  gatewayClient,
+  getLoginAttempt,
+  getSession,
+  refreshLogin,
+  startLogin,
+} from "@/lib/bff";
 
 const SCREEN = "/hesap/sil";
 
