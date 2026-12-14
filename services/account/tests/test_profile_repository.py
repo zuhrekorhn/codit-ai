@@ -13,10 +13,13 @@ from sqlalchemy import Table, func, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from account_service.adapters.consents import SqlConsentRepository
 from account_service.adapters.profiles import SqlProfileRepository
 from account_service.adapters.tables import metadata, outbox, users, workspace_members, workspaces
+from account_service.application.consents import ListConsents
 from account_service.application.open_profile import OpenProfile
-from account_service.domain.profile import AssignedIds, UserRegistered, new_profile
+from account_service.domain.consent import ConsentDocument, ConsentPolicy
+from account_service.domain.profile import TokenClaims, UserRegistered, new_profile
 
 pytestmark = pytest.mark.anyio
 EVENTS = Path(__file__).resolve().parents[3] / "contracts" / "events"
@@ -38,7 +41,13 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
 
 
 class NoIdentities:
-    async def save_ids(self, subject: str, ids: AssignedIds) -> None: ...
+    async def save_claims(self, subject: str, claims: TokenClaims) -> None: ...
+
+
+def _open(engine: AsyncEngine) -> OpenProfile:
+    policy = ConsentPolicy(required=(ConsentDocument("terms", "v1"),))
+    list_consents = ListConsents(SqlConsentRepository(engine), policy)
+    return OpenProfile(SqlProfileRepository(engine), NoIdentities(), list_consents)
 
 
 async def _count(engine: AsyncEngine, table: Table) -> int:
@@ -47,7 +56,7 @@ async def _count(engine: AsyncEngine, table: Table) -> int:
 
 
 async def test_acilan_profil_alani_ve_uyeligiyle_okunur(engine: AsyncEngine) -> None:
-    opened = await OpenProfile(SqlProfileRepository(engine), NoIdentities())("kc-1", "Ayşe Yılmaz")
+    opened = await _open(engine)("kc-1", "Ayşe Yılmaz")
 
     profile = await SqlProfileRepository(engine).by_subject("kc-1")
     assert profile == opened.profile
@@ -63,7 +72,7 @@ async def test_taninmayan_kisi_bulunamaz(engine: AsyncEngine) -> None:
 
 
 async def test_olay_sozlesmeye_uygun_yazilir(engine: AsyncEngine) -> None:
-    opened = await OpenProfile(SqlProfileRepository(engine), NoIdentities())("kc-1", "Ayşe Yılmaz")
+    opened = await _open(engine)("kc-1", "Ayşe Yılmaz")
 
     async with engine.connect() as connection:
         event = (await connection.execute(select(outbox))).one()
@@ -77,7 +86,7 @@ async def test_olay_sozlesmeye_uygun_yazilir(engine: AsyncEngine) -> None:
 
 
 async def test_ayni_anda_gelen_istekler_tek_profil_acar(engine: AsyncEngine) -> None:
-    open_profile = OpenProfile(SqlProfileRepository(engine), NoIdentities())
+    open_profile = _open(engine)
 
     results = await asyncio.gather(*(open_profile("kc-1", "Ayşe Yılmaz") for _ in range(5)))
 

@@ -12,7 +12,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Kullanıcının Keycloak erişim token'ı. uid, wids ve roles claim'lerini taşır.
+      description: Kullanıcının Keycloak erişim token'ı. uid, wids, roles ve consents claim'lerini taşır.
     serviceBearer:
       type: http
       scheme: bearer

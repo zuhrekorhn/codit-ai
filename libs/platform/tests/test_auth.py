@@ -118,6 +118,7 @@ def client(keycloak: Keycloak, clock: Clock) -> Iterator[TestClient]:
             "user_id": str(user.user_id),
             "workspace_ids": [str(item) for item in user.workspace_ids],
             "admin": "admin" in user.roles,
+            "consents": sorted(user.consents),
         }
 
     @app.post("/first-login")
@@ -146,7 +147,18 @@ def _assert_rejected(response: httpx2.Response, code: str = "unauthenticated") -
 def test_gecerli_tokendan_kullanici_okunur(client: TestClient) -> None:
     response = _call(client, "/me", _token(_user_claims()))
 
-    assert response.json() == {"user_id": UID, "workspace_ids": [WID], "admin": False}
+    assert response.json() == {
+        "user_id": UID,
+        "workspace_ids": [WID],
+        "admin": False,
+        "consents": [],
+    }
+
+
+def test_onaylar_tokendan_okunur(client: TestClient) -> None:
+    token = _token(_user_claims(consents=["terms:v1", "privacy_notice:v1"]))
+
+    assert _call(client, "/me", token).json()["consents"] == ["privacy_notice:v1", "terms:v1"]
 
 
 def test_admin_rolu_okunur(client: TestClient) -> None:

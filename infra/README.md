@@ -249,7 +249,7 @@ Token 5 dakika geçerlidir. Süresi dolunca betiği yeniden çalıştır.
 
 ### Kurallar
 
-- Kullanıcı kendi `uid` ve `wids` alanlarını göremez ve değiştiremez. Bunları yalnızca yönetici ve `account` servisi yazar. Kullanıcı kendi `wids` listesine başka bir çalışma alanını ekleyebilseydi o alanın verisine erişebilirdi. Bunu deneyerek doğruladım, Keycloak değişikliği reddediyor.
+- Kullanıcı kendi `uid`, `wids` ve `consents` alanlarını göremez ve değiştiremez. Bunları yalnızca yönetici ve `account` servisi yazar. Kullanıcı kendi `wids` listesine başka bir çalışma alanını ekleyebilseydi o alanın verisine erişebilirdi. Bunu deneyerek doğruladım, Keycloak değişikliği reddediyor.
 - Yeni kayıt olan herkese `user` rolü kendiliğinden verilir.
 - Kullanıcı 7 gün hiç gelmezse ya da girişinin üzerinden 30 gün geçerse yeniden giriş yapar.
 - Giriş sayfası yalnızca Türkçe.
@@ -262,13 +262,15 @@ Token 5 dakika geçerlidir. Süresi dolunca betiği yeniden çalıştır.
 - `codit-web`: arayüzün istemcisi. Kullanıcı Keycloak'ın giriş sayfasında giriş yapar (PKCE ile) ve yalnızca `http://localhost:3000/auth/callback` adresine döner. Token'ı arayüzün sunucusu alır, bunun için `.env`'deki `KEYCLOAK_WEB_CLIENT_SECRET` sırrını kullanır. Parolayla doğrudan token almak bu istemcide kapalı. Nedenleri ADR 0012'de.
 - `codit-dev`: parolayla doğrudan token veren istemci. Yalnızca yerel geliştirme içindir. `.env`'de `KEYCLOAK_DEV_CLIENT_ENABLED=true` değilse kapalıdır. Staging'de ve canlıda hiçbir zaman açılmaz.
 - `chat`: chat servisinin diğer servisleri çağırırken kullandığı istemci. Yalnızca client credentials ile token alır, parolayla giriş ve tarayıcı akışı kapalıdır. Sırrı `.env`'deki `KEYCLOAK_CHAT_CLIENT_SECRET`. Token'da `azp: chat` ve `aud: codit-api` yazar. Kullanıcı bilgisi (`uid`, `wids`, `roles`) yoktur. Token'ı `codit_platform.http_client.ServiceTokenProvider` alır (`libs/platform/README.md`).
-- `account-service`: account'un Keycloak'a `uid` ve `wids` yazarken kullandığı istemci. Yalnızca client credentials ile token alır. Sırrı `.env`'deki `KEYCLOAK_ACCOUNT_CLIENT_SECRET`. Tek yetkisi `manage-users`. Bu yetki bütün kullanıcıları değiştirebilir, bu yüzden sır yalnızca account'a verilir. Token'ının hedefi Keycloak'ın yönetim API'sidir (`kc-admin-api` kapsamı), bizim servislerde geçmez. Adı `account` değil, çünkü Keycloak bu adla bir istemciyi kendisi açar.
+- `account-service`: account'un Keycloak'a `uid`, `wids` ve `consents` yazarken kullandığı istemci. Yalnızca client credentials ile token alır. Sırrı `.env`'deki `KEYCLOAK_ACCOUNT_CLIENT_SECRET`. Tek yetkisi `manage-users`. Bu yetki bütün kullanıcıları değiştirebilir, bu yüzden sır yalnızca account'a verilir. Token'ının hedefi Keycloak'ın yönetim API'sidir (`kc-admin-api` kapsamı), bizim servislerde geçmez. Adı `account` değil, çünkü Keycloak bu adla bir istemciyi kendisi açar.
 
 Diğer servislerin istemcileri, o servis ilk kez başka bir servisi çağırdığında eklenecek. Servis istemcisinin adı servisin adıdır, çünkü çağrılan servis `azp`'ye bakarak izin verir (`contracts/openapi/README.md`, 5. bölüm). `tests/infra/test_keycloak_realm.py` servis istemcilerinin bu kurala uyduğunu denetler. Yeni bir servis istemcisi eklenince adı bu testteki listeye de yazılır.
 
 Keycloak, servis istemcisi için `service-account-chat` adlı bir kullanıcı açar. Bu kullanıcıya da varsayılan `user` rolü verilir. Servis istemcisinin token'ına roller yazılmadığı için bunun bir etkisi yok.
 
 ### Realm dosyasını değiştirince
+
+Realm'i #195'ten önce yüklediysen aşağıdaki gibi yeniden yükle. Yoksa onaylar token'a girmez ve `chat` her mesajı `403 consent_required` ile reddeder.
 
 Keycloak realm dosyasını yalnızca realm henüz yokken yükler. Realm varsa dosyadaki değişikliği görmez. Değişikliği yüklemek için realm'i silip Keycloak'ı yeniden başlatmak gerekir. Bu, ekranda yapılmış değişiklikleri ve kayıt olmuş kullanıcıları da siler. Yerelde bunun bir sakıncası yok.
 

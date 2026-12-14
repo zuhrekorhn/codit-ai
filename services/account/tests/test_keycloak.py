@@ -13,10 +13,11 @@ from codit_platform.http_client import (
 )
 
 from account_service.adapters.keycloak import KeycloakIdentityProvider
-from account_service.domain.profile import AssignedIds
+from account_service.domain.profile import AssignedIds, TokenClaims
 
 pytestmark = pytest.mark.anyio
 IDS = AssignedIds(uuid.uuid4(), frozenset({uuid.uuid4(), uuid.uuid4()}))
+CLAIMS = TokenClaims(IDS, frozenset({"terms:v1", "privacy_notice:v1"}))
 
 
 @pytest.fixture
@@ -68,7 +69,7 @@ def _provider(keycloak: Keycloak) -> KeycloakIdentityProvider:
 async def test_kimlikler_yazilir_diger_bilgiler_korunur() -> None:
     keycloak = Keycloak()
 
-    await _provider(keycloak).save_ids("kc-1", IDS)
+    await _provider(keycloak).save_claims("kc-1", CLAIMS)
 
     assert keycloak.updates == [
         {
@@ -80,6 +81,7 @@ async def test_kimlikler_yazilir_diger_bilgiler_korunur() -> None:
                 "locale": ["tr"],
                 "uid": [str(IDS.user_id)],
                 "wids": sorted(str(item) for item in IDS.workspace_ids),
+                "consents": ["privacy_notice:v1", "terms:v1"],
             },
         }
     ]
@@ -88,7 +90,7 @@ async def test_kimlikler_yazilir_diger_bilgiler_korunur() -> None:
 async def test_hesabin_acik_kapali_durumuna_dokunulmaz() -> None:
     keycloak = Keycloak()
 
-    await _provider(keycloak).save_ids("kc-1", IDS)
+    await _provider(keycloak).save_claims("kc-1", CLAIMS)
 
     assert "enabled" not in keycloak.updates[0]
 
@@ -101,4 +103,4 @@ async def test_yazilamazsa_servis_yok_hatasi_verir(field: str, status: int) -> N
     setattr(keycloak, field, status)
 
     with pytest.raises(ServiceUnavailableError):
-        await _provider(keycloak).save_ids("kc-1", IDS)
+        await _provider(keycloak).save_claims("kc-1", CLAIMS)

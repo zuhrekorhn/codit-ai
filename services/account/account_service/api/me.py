@@ -10,14 +10,13 @@ from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel
 
-from account_service.api.current_profile import profile_of_caller
+from account_service.api.current_profile import profile_of_caller, token_claims
 from account_service.application.consents import ListConsents
 from account_service.application.get_profile import GetProfile
 from account_service.application.open_profile import OpenProfile
 from account_service.domain.consent import ConsentState, ConsentType
 from account_service.domain.profile import (
     AccountDeletedError,
-    AssignedIds,
     Profile,
     WorkspaceKind,
     WorkspaceRole,
@@ -60,12 +59,6 @@ def _body(profile: Profile, consents: Iterable[ConsentState]) -> Me:
     )
 
 
-def _token_ids(person: Identity) -> AssignedIds | None:
-    if person.user_id is None:
-        return None
-    return AssignedIds(person.user_id, person.workspace_ids)
-
-
 def me_router(
     open_profile: OpenProfile, get_profile: GetProfile, list_consents: ListConsents
 ) -> APIRouter:
@@ -81,12 +74,12 @@ def me_router(
     )
     async def create_profile(person: SignedIn, response: Response) -> CreateProfileResult:
         try:
-            opened = await open_profile(person.subject, person.name, _token_ids(person))
+            opened = await open_profile(person.subject, person.name, token_claims(person))
         except AccountDeletedError:
             raise ProblemError(409, "account_deleted") from None
         if not opened.created:
             response.status_code = status.HTTP_200_OK
-        me = _body(opened.profile, await list_consents(opened.profile.user_id))
+        me = _body(opened.profile, opened.consents)
         # Misafir oturumu Faz 5'te geliyor. O zamana kadar bağlanan oturum yoktur.
         return CreateProfileResult(**me.model_dump(), claimed_trial_session_id=None)
 

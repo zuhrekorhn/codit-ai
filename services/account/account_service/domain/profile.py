@@ -35,6 +35,15 @@ class AssignedIds:
 
 
 @dataclass(frozen=True)
+class TokenClaims:
+    """account'un Keycloak'a yazdığı, Keycloak'ın da token'a eklediği bilgiler."""
+
+    ids: AssignedIds
+    # Verilmiş zorunlu onaylar, metnin sürümüyle, ör. terms:v1 (ADR 0013).
+    consents: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
 class Profile:
     user_id: uuid.UUID
     display_name: str

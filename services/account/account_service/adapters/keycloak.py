@@ -1,4 +1,4 @@
-"""uid ve wids'in Keycloak'a yazılması (ports/identities.py arayüzünün gerçek hali)."""
+"""uid, wids ve consents'in Keycloak'a yazılması (ports/identities.py arayüzünün gerçek hali)."""
 
 import logging
 from urllib.parse import quote
@@ -6,7 +6,7 @@ from urllib.parse import quote
 import httpx2
 from codit_platform.http_client import ServiceClient, ServiceTokenError, ServiceUnavailableError
 
-from account_service.domain.profile import AssignedIds
+from account_service.domain.profile import TokenClaims
 
 logger = logging.getLogger(__name__)
 
@@ -21,13 +21,14 @@ class KeycloakIdentityProvider:
     def __init__(self, keycloak: ServiceClient) -> None:
         self._keycloak = keycloak
 
-    async def save_ids(self, subject: str, ids: AssignedIds) -> None:
+    async def save_claims(self, subject: str, claims: TokenClaims) -> None:
         path = f"/admin/realms/codit/users/{quote(subject, safe='')}"
         user = (await self._request("GET", path)).json()
         # Gönderilen özellikler eskilerin yerine geçer, bu yüzden diğerleri de korunur.
         attributes = user.get("attributes", {}) | {
-            "uid": [str(ids.user_id)],
-            "wids": sorted(str(item) for item in ids.workspace_ids),
+            "uid": [str(claims.ids.user_id)],
+            "wids": sorted(str(item) for item in claims.ids.workspace_ids),
+            "consents": sorted(claims.consents),
         }
         body = {name: user[name] for name in _KEPT_FIELDS if name in user}
         await self._request("PUT", path, body | {"attributes": attributes})
