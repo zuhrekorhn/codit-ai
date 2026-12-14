@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
+  <style>
+    rect { fill: oklch(0.46 0.085 225); }
+    path { stroke: oklch(0.99 0.003 230); }
+    @media (prefers-color-scheme: dark) {
+      rect { fill: oklch(0.76 0.09 215); }
+      path { stroke: oklch(0.2 0.02 230); }
+    }
+  </style>
+  <rect width="36" height="36" rx="10" />
+  <path d="M23.3 13.2a7.2 7.2 0 1 0 0 9.6" fill="none" stroke-width="3" />
+</svg>

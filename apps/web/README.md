@@ -106,7 +106,7 @@ Tasarıma başlamadan önce ChatGPT, Claude, Gemini ve Abacus ChatLLM'in arayüz
 - **Yazılan metin kaybolmuyor.** Soru gönderilemezse kutuya geri dönüyor.
 - **Ekran okuyucu cevabı bitince okuyor.** Her parçayı okusaydı cevap anlaşılmazdı.
 
-Renkler, yazı tipi ve köşe yuvarlaklığı `packages/ui/src/styles/globals.css` dosyasında. Tema değişince yalnızca o dosya değişir. Bir bileşene elle renk yazarsam ESLint hata verir.
+Renkler, yazı tipi ve köşe yuvarlaklığı `packages/ui/src/styles/globals.css` dosyasında. Tema değişince o dosya ve giriş sayfasının renkleri (`infra/keycloak/themes/codit/login/resources/css/codit.css`) birlikte değişir. Keycloak bizim dosyamıza ulaşamadığı için renklerin orada bir kopyası var, ikisi farklı olursa test hata verir. Bir bileşene elle renk yazarsam ESLint hata verir.
 
 ## Kontroller
 
