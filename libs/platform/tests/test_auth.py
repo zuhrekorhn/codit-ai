@@ -9,6 +9,7 @@ import json
 import logging
 import time
 from collections.abc import Iterator
+from datetime import datetime
 from typing import Annotated, Any
 
 import httpx2
@@ -125,6 +126,10 @@ def client(keycloak: Keycloak, clock: Clock) -> Iterator[TestClient]:
     def first_login(identity: Annotated[Identity, Depends(current_identity)]) -> dict[str, Any]:
         return {"subject": identity.subject, "name": identity.name}
 
+    @app.post("/signed-in-at")
+    def signed_in_at(identity: Annotated[Identity, Depends(current_identity)]) -> datetime | None:
+        return identity.authenticated_at
+
     @app.post("/internal/reservations")
     def reserve(caller: Annotated[str, Depends(calling_service("chat", "media-jobs"))]) -> str:
         return caller
@@ -159,6 +164,13 @@ def test_onaylar_tokendan_okunur(client: TestClient) -> None:
     token = _token(_user_claims(consents=["terms:v1", "privacy_notice:v1"]))
 
     assert _call(client, "/me", token).json()["consents"] == ["privacy_notice:v1", "terms:v1"]
+
+
+def test_parolanin_girildigi_zaman_okunur(client: TestClient) -> None:
+    token = _token(_user_claims(auth_time=1765700000))
+
+    assert _call(client, "/signed-in-at", token).json() == "2025-12-14T08:13:20Z"
+    assert _call(client, "/signed-in-at", _token(_user_claims())).json() is None
 
 
 def test_admin_rolu_okunur(client: TestClient) -> None:

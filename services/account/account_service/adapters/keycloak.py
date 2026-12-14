@@ -1,14 +1,29 @@
-"""uid, wids ve consents'in Keycloak'a yazılması (ports/identities.py arayüzünün gerçek hali)."""
+"""Kullanıcının Keycloak'taki kaydı: kimliklerin yazılması ve girişin kapatılması.
+
+ports/identities.py arayüzünün gerçek hali.
+"""
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
 from urllib.parse import quote
 
 import httpx2
-from codit_platform.http_client import ServiceClient, ServiceTokenError, ServiceUnavailableError
+from codit_platform.http_client import (
+    ServiceClient,
+    ServiceTokenError,
+    ServiceTokenProvider,
+    ServiceUnavailableError,
+)
 
 from account_service.domain.profile import TokenClaims
+from account_service.ports.identities import IdentityProviderUnavailableError
 
 logger = logging.getLogger(__name__)
+
+# Servis adından farklı, çünkü Keycloak her realm'de "account" adlı bir istemciyi kendisi açar.
+CLIENT_ID = "account-service"
 
 # Keycloak güncellemede bu alanları da ister, yoksa isteği reddeder. "enabled" bilerek yok:
 # gönderilseydi yanlış paroladan geçici olarak kilitlenmiş hesabın kilidi açılırdı.
@@ -22,7 +37,7 @@ class KeycloakIdentityProvider:
         self._keycloak = keycloak
 
     async def save_claims(self, subject: str, claims: TokenClaims) -> None:
-        path = f"/admin/realms/codit/users/{quote(subject, safe='')}"
+        path = _user_path(subject)
         user = (await self._request("GET", path)).json()
         # Gönderilen özellikler eskilerin yerine geçer, bu yüzden diğerleri de korunur.
         attributes = user.get("attributes", {}) | {
@@ -30,21 +45,60 @@ class KeycloakIdentityProvider:
             "wids": sorted(str(item) for item in claims.ids.workspace_ids),
             "consents": sorted(claims.consents),
         }
-        body = {name: user[name] for name in _KEPT_FIELDS if name in user}
-        await self._request("PUT", path, body | {"attributes": attributes})
+        await self._request("PUT", path, _kept(user) | {"attributes": attributes})
+
+    async def close(self, subject: str) -> None:
+        path = _user_path(subject)
+        try:
+            found = await self._request("GET", path, missing_ok=True)
+            if found.status_code == 404:
+                return
+            user = found.json()
+            closed = {"enabled": False, "attributes": user.get("attributes", {})}
+            # Önce giriş kapatılır. Yoksa kişi iki adımın arasında yeni bir oturum açabilirdi.
+            await self._request("PUT", path, _kept(user) | closed, missing_ok=True)
+            await self._request("POST", f"{path}/logout", missing_ok=True)
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
 
     async def _request(
-        self, method: str, path: str, body: dict[str, object] | None = None
+        self,
+        method: str,
+        path: str,
+        body: dict[str, object] | None = None,
+        *,
+        missing_ok: bool = False,
     ) -> httpx2.Response:
         try:
             response = await self._keycloak.request(method, path, json=body)
         except ServiceTokenError as error:
             logger.error("keycloak.token_refused")
             raise ServiceUnavailableError(self._keycloak.service) from error
-        if response.is_success:
+        if response.is_success or (missing_ok and response.status_code == 404):
             return response
-        # Yetki ya da ayar hatası. Kullanıcı tekrar deneyebilsin diye uç 503 döner.
+        # Yetki ya da ayar hatası. Çağıran sonra yeniden deneyebilsin diye geçici sayılır.
         logger.error(
             "keycloak.user_not_updated", extra={"method": method, "status": response.status_code}
         )
         raise ServiceUnavailableError(self._keycloak.service)
+
+
+def _user_path(subject: str) -> str:
+    return f"/admin/realms/codit/users/{quote(subject, safe='')}"
+
+
+def _kept(user: dict[str, Any]) -> dict[str, object]:
+    return {name: user[name] for name in _KEPT_FIELDS if name in user}
+
+
+@asynccontextmanager
+async def open_identity_provider(
+    keycloak_url: str, client_secret: str, transport: httpx2.AsyncBaseTransport | None = None
+) -> AsyncIterator[KeycloakIdentityProvider]:
+    """Keycloak'a account-service istemcisiyle bağlanır. transport yalnızca testler içindir."""
+    async with ServiceClient("keycloak", keycloak_url, transport=transport) as keycloak:
+        token = ServiceTokenProvider(keycloak, client_id=CLIENT_ID, client_secret=client_secret)
+        async with ServiceClient(
+            "keycloak", keycloak_url, auth=token, transport=transport
+        ) as admin:
+            yield KeycloakIdentityProvider(admin)
