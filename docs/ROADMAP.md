@@ -24,8 +24,13 @@ Sprintler birer haftadır. Tarihler tahminidir. 14 Aralık'ta gerçek hıza gör
 | Sprint | Tarih | İş |
 |---|---|---|
 | 1 | 7–13 Ara | Faz 1, Faz 2 ve Faz 3'ün dilim A'sı (3.1–3.10). Son plana göre dilim A 3 Ocak'ta bitecekti. |
-| 2 | 14–20 Ara | Dilim B'nin kapanışı (3.22) ve dilim C'nin tamamı (3.23–3.38). **Faz 3 bitti.** Haftanın kalanında Faz 4'e başlıyorum. |
-| 3+ | 21 Ara → | Faz 4 (yılbaşı haftası hafif) |
+| 2 | 14–20 Ara | Dilim B'nin kapanışı (3.22) ve dilim C'nin tamamı (3.23–3.38). **Faz 3 bitti.** Haftanın kalanında Faz 4'ün dilim A'sına başlıyorum (4.1–4.2). |
+| 3 | 21–27 Ara | Modelin admin uçları (4.3–4.4) |
+| 4 | 28 Ara – 3 Oca | Admin panelinin iskeleti (4.5), yılbaşı haftası hafif |
+| 5 | 4–10 Oca | Admin ekranları ve model seçici (4.6–4.7) |
+| 6 | 11–17 Oca | Yedeğe geçiş, sohbet araması, önbellek düzeni (4.8–4.10) |
+| 7 | 18–24 Oca | Görev türü tahmini ve Türkçe soru seti (4.11–4.12) |
+| 8 | 25–31 Oca | Gerçek modeller ve **ilk demo** (4.13–4.15), API anahtarlarına bağlı |
 
 Faz 3'ün üç dilimi de 14 Aralık'ta bitti. İlk planda 10 Ocak'ta bitecekti. KVKK danışmanının cevapları gelene kadar saklama süreleri ve onay listesi geçici. Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekler. Anahtarlar Ocak ortasında gelmezse o işler gecikir, hızlı çalışmam bunu değiştirmez.
 
@@ -38,6 +43,16 @@ Faz 3'ü katman katman değil, uçtan uca dilimlerle yazıyorum. Böylece parça
 - **Dilim C:** Kişisel veri ve kapanış. Onay ekranı, hesap silme, beğeni butonları, güvenlik kontrolleri.
 
 Dilim B'nin alt issue'ları #163–#173, dilim C'ninkiler #191–#205 ve #213. Dışarıdan kullanıcı almadan önce danışman teyidi, nihai metinler, veri indirme ve Keycloak'ın e-posta ayarı da bitmiş olacak (Faz 5).
+
+### Faz 4'ün dilimleri
+
+Ayrıntılı liste #48'de, alt issue'lar #232–#246.
+
+- **Dilim A:** Admin modeli yönetir. Denetim kaydı, katalog, fiyat ve kural uçları, admin paneli.
+- **Dilim B:** Kullanıcı modeli seçer. Model seçici, yedeğe geçiş, sohbet başlıklarında arama.
+- **Dilim C:** Gerçek modeller ve demo. Önbellek düzeni, görev türü tahmini, Türkçe soru seti, dört gerçek model.
+
+Dilim A ve B sahte modellerle yapılabiliyor, bu yüzden API anahtarlarını beklemiyor.
 
 Faz 1'de yalnızca ilk mesajın ihtiyaç duyduğu API'ler (account, chat, model) yazılır. billing, usage ve media-jobs API'leri (1.13–1.15) kendi fazlarının başında yazılır: kod başlayınca öğrenilenler onları değiştirebilir (karar 2026-12-09).
 
