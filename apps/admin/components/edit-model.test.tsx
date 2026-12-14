@@ -194,10 +194,13 @@ test("kaydederken ikinci istek gitmez", async () => {
 
 test("yalnızca kaldırılan yetenek de değişiklik sayılır, sıra sayılmaz", async () => {
   send.mockResolvedValue(Response.json(model()));
-  render(<EditModel model={model({ capabilities: ["ozel", "tools", "vision"] })} />);
+  const mixed = model({ capabilities: ["ozel", "tools", "vision"] });
+  render(<EditModel model={mixed} />);
   save();
   expect(send).not.toHaveBeenCalled();
+  cleanup();
 
+  render(<EditModel model={mixed} />);
   fireEvent.click(screen.getByRole("checkbox", { name: "Araç kullanma (tools)" }));
   save();
   expect(await sentChanges()).toEqual({ capabilities: ["vision", "ozel"] });

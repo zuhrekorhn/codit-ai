@@ -1,6 +1,8 @@
-// Düzenleme formunda yazılanları denetler ve değişen alanları bulur. Asıl denetimi yine servis
-// yapar, buradaki denetim admin hatayı beklemeden görsün diye var.
-import type { AdminModel } from "@codit/api-client";
+// Ekleme ve düzenleme formlarında yazılanları denetler. Asıl denetimi yine servis yapar, buradaki
+// denetim admin hatayı beklemeden görsün diye var.
+import type { AdminModel, PriceAmounts } from "@codit/api-client";
+
+import { type PriceFieldName, readTokenPrice } from "./price-form";
 
 // Panelin bildiği yetenekler. Modelde başka bir yetenek varsa olduğu gibi korunur.
 export const CAPABILITIES = {
@@ -11,9 +13,18 @@ export const CAPABILITIES = {
 
 export const isKnownCapability = (name: string) => Object.hasOwn(CAPABILITIES, name);
 
+// Metin modeli sunan sağlayıcılar. fal yalnızca görsel ve video modeli sunuyor.
+export const PROVIDERS = ["anthropic", "openai", "google", "deepseek"] as const;
+
 // Formdaki alanların adı sözleşmedekiyle aynıdır, servisin hatası böylece kendi alanını bulur.
 export type FieldName =
-  "display_name" | "gateway_model_name" | "context_window" | "max_output_tokens";
+  | "code"
+  | "display_name"
+  | "provider"
+  | "gateway_model_name"
+  | "context_window"
+  | "max_output_tokens"
+  | PriceFieldName;
 export type FieldErrors = Partial<Record<FieldName, string>>;
 
 export type ModelChanges = {
@@ -24,49 +35,86 @@ export type ModelChanges = {
   capabilities?: string[];
 };
 
+export type NewModel = Required<ModelChanges> & {
+  code: string;
+  provider: (typeof PROVIDERS)[number];
+  gateway: "litellm";
+  kind: "text";
+  price: PriceAmounts;
+};
+
 const MAX_TOKENS = 2 ** 31 - 1; // sözleşmedeki alanın veritabanı sınırı
 const EMPTY = "Bu alanı boş bırakma.";
 const NOT_A_NUMBER = "Tam sayı yaz, örneğin 128.000.";
 
+// Düzenleme: value yalnızca değişen alanları taşır.
 export function readForm(form: FormData, model: AdminModel) {
-  const changes: ModelChanges = {};
   const errors: FieldErrors = {};
-
-  for (const field of ["display_name", "gateway_model_name"] as const) {
-    // Geçit adı kilitliyse formda alanı yoktur.
-    if (!form.has(field)) continue;
-    const value = String(form.get(field)).trim();
-    if (!value) errors[field] = EMPTY;
-    else if (value !== model[field]) changes[field] = value;
+  const written: ModelChanges = { display_name: textOf(form, "display_name", errors) };
+  // Geçit adı kilitliyse formda alanı yoktur.
+  if (form.has("gateway_model_name")) {
+    written.gateway_model_name = textOf(form, "gateway_model_name", errors);
   }
+  if (model.kind === "text") Object.assign(written, tokensOf(form, errors));
 
-  if (model.kind === "text") {
-    const window = tokenCount(form.get("context_window"));
-    const output = tokenCount(form.get("max_output_tokens"));
-    if (window === null) errors.context_window = NOT_A_NUMBER;
-    else if (window !== model.context_window) changes.context_window = window;
-    if (output === null) errors.max_output_tokens = NOT_A_NUMBER;
-    else if (window !== null && output >= window) {
-      errors.max_output_tokens = "Bağlam penceresinden küçük olmalı.";
-    } else if (output !== model.max_output_tokens) changes.max_output_tokens = output;
-  }
-
-  const chosen = form.getAll("capabilities").map(String);
+  const value: ModelChanges = Object.fromEntries(
+    Object.entries(written).filter(([name, now]) => now !== model[name as keyof ModelChanges]),
+  );
   const capabilities = [
-    ...chosen,
+    ...capabilitiesOf(form),
     ...model.capabilities.filter((name) => !isKnownCapability(name)),
   ];
-  if (!hasSameItems(capabilities, model.capabilities)) changes.capabilities = capabilities;
+  if (!hasSameItems(capabilities, model.capabilities)) value.capabilities = capabilities;
+  return { value, errors };
+}
 
-  return { changes, errors };
+// Ekleme: errors doluysa value eksiktir ve gönderilmez.
+export function readNewModel(form: FormData) {
+  const errors: FieldErrors = {};
+  const code = textOf(form, "code", errors);
+  if (code && !/^[a-z0-9][a-z0-9-]*$/.test(code)) {
+    errors.code = "Yalnızca küçük harf, rakam ve tire kullan, tireyle başlama. Türkçe harf olmaz.";
+  }
+  const { price, errors: priceErrors } = readTokenPrice(form);
+  const value = {
+    code,
+    display_name: textOf(form, "display_name", errors),
+    provider: textOf(form, "provider", errors),
+    gateway: "litellm",
+    gateway_model_name: textOf(form, "gateway_model_name", errors),
+    kind: "text",
+    capabilities: capabilitiesOf(form),
+    ...tokensOf(form, errors),
+    price,
+  } as NewModel;
+  return { value, errors: { ...errors, ...priceErrors } };
+}
+
+function textOf(form: FormData, name: FieldName, errors: FieldErrors) {
+  const value = String(form.get(name) ?? "").trim();
+  if (!value) errors[name] = EMPTY;
+  return value;
+}
+
+const capabilitiesOf = (form: FormData) => form.getAll("capabilities").map(String);
+
+function tokensOf(form: FormData, errors: FieldErrors) {
+  const window = tokenCount(form.get("context_window"));
+  const output = tokenCount(form.get("max_output_tokens"));
+  if (window === undefined) errors.context_window = NOT_A_NUMBER;
+  if (output === undefined) errors.max_output_tokens = NOT_A_NUMBER;
+  else if (window !== undefined && output >= window) {
+    errors.max_output_tokens = "Bağlam penceresinden küçük olmalı.";
+  }
+  return { context_window: window, max_output_tokens: output };
 }
 
 // "128000" ve "128.000" kabul edilir. Nokta yalnızca binlikleri ayırabilir.
 function tokenCount(value: FormDataEntryValue | null) {
   const text = String(value ?? "").trim();
-  if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(text)) return null;
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(text)) return undefined;
   const count = Number(text.replaceAll(".", ""));
-  return count >= 1 && count <= MAX_TOKENS ? count : null;
+  return count >= 1 && count <= MAX_TOKENS ? count : undefined;
 }
 
 function hasSameItems(first: string[], second: string[]) {

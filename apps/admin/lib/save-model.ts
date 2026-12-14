@@ -1,29 +1,44 @@
-// Modelin değişen bilgilerini kaydeder. Tarayıcıda çalışır.
+// Yeni modeli ekler ya da modelin değişen bilgilerini kaydeder. Tarayıcıda çalışır.
 import type { Problem } from "@codit/api-client";
 import { browserClient } from "@codit/api-client/browser";
 
 import type { Failure } from "./failure";
-import type { FieldErrors, FieldName, ModelChanges } from "./model-form";
+import type { FieldErrors, ModelChanges, NewModel } from "./model-form";
 
 // Panelin sunucusu servisin cevabını en fazla 30 saniye bekler, tarayıcı ondan önce vazgeçmez.
 const TIMEOUT_MS = 35_000;
 
 const FAILED: Record<number, string> = {
-  401: "Oturumun bitmiş. Yazdıkların duruyor. Yeni sekmede giriş yap, sonra burada yeniden kaydet.",
+  401: "Oturumun bitmiş. Yazdıkların duruyor. Yeni sekmede giriş yap, sonra burada yeniden dene.",
   403: "Bu hesabın yönetim paneline yetkisi yok.",
   404: "Model bulunamadı.",
   422: "Servis bu değerleri kabul etmedi.",
 };
 
 // Aynı değişikliği iki kez kaydetmek zarar vermez.
-const UNKNOWN = "Sonuç alınamadı, değişiklik kaydedilmiş olabilir. Yeniden kaydetmeyi dene.";
+const MAYBE_SAVED = "Sonuç alınamadı, değişiklik kaydedilmiş olabilir. Yeniden kaydetmeyi dene.";
+const MAYBE_ADDED =
+  "Sonuç alınamadı, model eklenmiş olabilir. Yeniden eklemeden önce model listesine bak.";
 
-const FIELDS: FieldName[] = [
+const TAKEN: Record<string, FieldErrors> = {
+  model_code_taken: {
+    code: "Bu kodu başka bir model kullanıyor. Bu modeli az önce eklemeyi denediysen önce model listesine bak, eklenmiş olabilir.",
+  },
+  gateway_model_taken: { gateway_model_name: "Bu geçit adını başka bir model kullanıyor." },
+};
+
+const FIELDS = [
+  "code",
   "display_name",
+  "provider",
   "gateway_model_name",
   "context_window",
   "max_output_tokens",
-];
+  "input_per_mtok",
+  "output_per_mtok",
+  "cache_read_per_mtok",
+  "cache_write_per_mtok",
+] as const;
 
 // fields: hata formdaki bir alana ait. failure: hiçbir alana ait değil.
 export type NotSaved = { fields: FieldErrors } | { failure: Failure };
@@ -36,23 +51,40 @@ export async function saveModel(id: string, changes: ModelChanges): Promise<NotS
       body: changes,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (response.ok) return null;
-    const fields = fieldErrors(error);
-    if (Object.keys(fields).length > 0) return { fields };
-    if (error?.code === "field_locked") {
-      return failed("Model bu arada açılmış, geçit adı artık değişmez. Sayfayı yenile.");
-    }
-    return failed(FAILED[response.status] ?? UNKNOWN, response.status === 401);
+    return response.ok ? null : notSaved(response.status, error, MAYBE_SAVED);
   } catch {
-    return failed(UNKNOWN);
+    return failed(MAYBE_SAVED);
   }
 }
 
-function fieldErrors(problem: Problem | undefined): FieldErrors {
-  if (problem?.code === "gateway_model_taken") {
-    return { gateway_model_name: "Bu geçit adını başka bir model kullanıyor." };
+// Başarılıysa yeni modelin kimliği döner.
+export async function addModel(model: NewModel): Promise<NotSaved | { id: string }> {
+  try {
+    const { data, error, response } = await browserClient().POST("/v1/admin/models", {
+      // Sözleşme unit alanını null ister, openapi-fetch'in türü ise null'ı kabul etmiyor.
+      body: { ...model, price: model.price as never },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    return data ? { id: data.id } : notSaved(response.status, error, MAYBE_ADDED);
+  } catch {
+    return failed(MAYBE_ADDED);
   }
-  const invalid = problem?.errors?.map(({ field }) => field) ?? [];
+}
+
+function notSaved(status: number, problem: Problem | undefined, unknown: string): NotSaved {
+  const fields = fieldErrors(problem);
+  if (Object.keys(fields).length > 0) return { fields };
+  if (problem?.code === "field_locked") {
+    return failed("Model bu arada açılmış, geçit adı artık değişmez. Sayfayı yenile.");
+  }
+  return failed(FAILED[status] ?? unknown, status === 401);
+}
+
+function fieldErrors(problem: Problem | undefined): FieldErrors {
+  const taken = problem && TAKEN[problem.code];
+  if (taken) return taken;
+  // Fiyat alanları "price.input_per_mtok" diye gelir.
+  const invalid = problem?.errors?.map(({ field }) => field.replace(/^price\./, "")) ?? [];
   return Object.fromEntries(
     FIELDS.filter((name) => invalid.includes(name)).map((name) => [
       name,

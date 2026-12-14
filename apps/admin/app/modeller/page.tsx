@@ -1,4 +1,8 @@
 // Model listesi.
+import Link from "next/link";
+
+import { Button } from "@codit/ui/components/button";
+
 import { Entrance } from "@/app/entrance";
 import { LoadFailed } from "@/components/load-failed";
 import { ModelList } from "@/components/model-list";
@@ -16,6 +20,9 @@ export default async function Page() {
   }
   return (
     <Panel current="/modeller" title="Modeller">
+      <Button asChild className="self-start">
+        <Link href="/modeller/yeni">Model ekle</Link>
+      </Button>
       <ModelList models={loaded.models} />
     </Panel>
   );
