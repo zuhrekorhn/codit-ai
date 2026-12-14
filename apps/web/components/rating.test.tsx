@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { toTurns } from "@/lib/turns";
 import { ModelsProvider } from "@/lib/use-models";
+import { ANSWERING } from "@/test/models";
 import { stubPage } from "@/test/page";
 import { META, sse } from "@/test/sse";
 
@@ -53,7 +54,7 @@ afterEach(cleanup);
 
 function open(...messages: Message[]) {
   render(
-    <ModelsProvider first={[]}>
+    <ModelsProvider first={[ANSWERING]}>
       <Chat
         name="Ayşe"
         workspaceId="w1"
@@ -182,7 +183,7 @@ test("yeni gelen cevap bitince işaretlenebilir", async () => {
   await send(sse("meta", { ...META, user_message_id: null, message_id: "m2", variant: 2 }));
   await send(sse("delta", { text: "Yeni cevap" }));
   expect(button(LIKE)).toBeNull();
-  await send(sse("done", { message_id: "m2", finish_reason: "stop" }));
+  await send(sse("done", { message_id: "m2", finish_reason: "stop", model_id: META.model_id }));
 
   await vi.waitFor(() => expect(button(LIKE)).not.toBeNull());
   expect(choice()).toBe("");

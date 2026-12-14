@@ -80,6 +80,7 @@ Dönülecek sayfa, giriş denemesinin şifreli çerezinde durur. Adresten okumuy
 3. Seçim kaydedilemezse ekran son kaydedilen modele döner ve nedenini yazar.
 4. Model listesi sayfayla birlikte gelir. Menü açılınca yeniden okunur, bu yüzden admin'in yeni açtığı model sayfa yenilenmeden görünür.
 5. Seçili model sonradan kapatıldıysa kullanıcı bunu modelin adıyla görür ve başka bir model seçer. Kapatılmış modelin adı listede olmadığı için `GET /v1/models/{model_id}` ucundan okunur.
+6. Biten her cevabın altında onu yazan modelin adı görünür. Seçilen model hata verip yerine yedek model cevapladıysa yedeğin adı yazar.
 
 Model adlarını `lib/use-models.tsx` tutar. Seçimin nasıl kaydedildiği `lib/use-model-choice.ts` dosyasında.
 
@@ -174,7 +175,7 @@ npm run build         # canlıya çıkacak hali derler
 | `components/markdown.tsx` | Cevabın markdown görünümü ve güvenlik kuralları |
 | `components/code-block.tsx` | Kod bloğu ve kopyalama düğmesi |
 | `lib/markdown-text.ts` | Yarım satırı bekletir, metni bloklara böler |
-| `components/answer-actions.tsx` | Cevabın altındaki düğmeler: oklar, beğenme ve yeniden üretme |
+| `components/answer-actions.tsx` | Cevabın altındaki satır: oklar, beğenme, yeniden üretme ve modelin adı |
 | `lib/use-rating.ts` | Cevabı beğenme ve seçimin kaydedilmesi |
 | `lib/use-versions.ts` | Bir sorunun cevapları arasında gezme |
 | `lib/use-chat.ts`                      | Ekrandaki sohbetin durumu                                                             |

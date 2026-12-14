@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { toTurns } from "@/lib/turns";
 import { ModelsProvider } from "@/lib/use-models";
+import { ANSWERING } from "@/test/models";
 import { stubPage } from "@/test/page";
 import { META, sse } from "@/test/sse";
 
@@ -57,7 +58,7 @@ afterEach(cleanup);
 function open(...messages: ReturnType<typeof message>[]) {
   const saved = { id: "c1", modelId: null, olderCursor: null, ...toTurns(messages) };
   render(
-    <ModelsProvider first={[]}>
+    <ModelsProvider first={[ANSWERING]}>
       <Chat
         name="Ayşe"
         workspaceId="w1"
@@ -83,7 +84,8 @@ function nextStream() {
   return (chunk: string) => act(async () => controller.enqueue(new TextEncoder().encode(chunk)));
 }
 const meta = sse("meta", { ...META, user_message_id: null, message_id: "m2", variant: 2 });
-const done = (reason = "stop") => sse("done", { message_id: "m2", finish_reason: reason });
+const done = (reason = "stop") =>
+  sse("done", { message_id: "m2", finish_reason: reason, model_id: META.model_id });
 const failed = sse("error", { message_id: "m2", code: "provider_error", trace_id: "t" });
 
 test("yeniden üretilen cevap eskisinin yerine akar ve ikinci sürüm olur", async () => {

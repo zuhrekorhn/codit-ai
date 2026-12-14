@@ -3,6 +3,7 @@ import { memo, type ReactNode } from "react";
 
 import { failedText, ratingFailedText, regenerateFailedText } from "@/lib/problem-text";
 import { type Answer, isSuccessful, type Turn } from "@/lib/turns";
+import { useModelName } from "@/lib/use-models";
 import { useRating } from "@/lib/use-rating";
 import { useVersions } from "@/lib/use-versions";
 
@@ -26,6 +27,7 @@ export const TurnView = memo(function TurnView(props: Props) {
   const { question, regenerateFailed } = turn;
   const { answer, isFailed, show, showCurrent } = useVersions(workspaceId, conversationId, turn);
   const { rating, rate, failedCode } = useRating(workspaceId, answer);
+  const modelName = useModelName(answer.modelId);
   const canRate = isSuccessful(answer) && answer.id !== undefined;
   const isDone = answer.status === "finished" || answer.status === "failed";
   const canRegenerate =
@@ -54,13 +56,14 @@ export const TurnView = memo(function TurnView(props: Props) {
               : regenerateFailedText(regenerateFailed?.code ?? "unknown")}
           </p>
         )}
-        {isDone && (turn.variants > 1 || canRate || canRegenerate) && (
+        {isDone && (turn.variants > 1 || canRate || canRegenerate || modelName) && (
           <AnswerActions
             variant={answer.variant}
             variants={turn.variants}
             onShow={(variant) => void show(variant)}
             isFailed={answer.status === "failed"}
             rating={rating}
+            modelName={modelName}
             onRate={canRate ? (next) => void rate(next) : undefined}
             onRegenerate={
               canRegenerate

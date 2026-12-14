@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { SavedChat } from "@/lib/use-chat";
 import { ModelsProvider } from "@/lib/use-models";
+import { ANSWERING } from "@/test/models";
 import { stubPage } from "@/test/page";
 import { META, sse } from "@/test/sse";
 
@@ -49,7 +50,7 @@ afterEach(cleanup);
 
 function open(saved?: SavedChat) {
   render(
-    <ModelsProvider first={[]}>
+    <ModelsProvider first={[ANSWERING]}>
       <Chat {...props()} saved={saved} />
     </ModelsProvider>,
   );
@@ -82,7 +83,8 @@ async function askAndStream(text: string, number = 1) {
   };
 }
 
-const done = (reason = "stop") => sse("done", { message_id: "m1", finish_reason: reason });
+const done = (reason = "stop") =>
+  sse("done", { message_id: "m1", finish_reason: reason, model_id: META.model_id });
 
 async function reject(number: number, status: number, code: string) {
   const server = await request(number);

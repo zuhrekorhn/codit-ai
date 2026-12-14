@@ -11,6 +11,7 @@ const STARTED = {
   messageId: "m1",
   seq: 1,
   variant: 1,
+  modelId: "model",
 };
 const QUESTION = {
   workspaceId: "w1",
@@ -62,6 +63,7 @@ function message(status: string, fields: object = {}) {
     variant: 1,
     status,
     content: null,
+    model_id: "model",
     ...fields,
   });
 }
@@ -98,7 +100,7 @@ test("ilk mesaj sohbeti açar, cevap parça parça gelir", async () => {
     STARTED,
     { type: "text", text: "Mer" },
     { type: "text", text: "haba" },
-    { type: "finished", finishReason: "stop" },
+    { type: "finished", finishReason: "stop", modelId: "model" },
   ]);
   expect(requests).toEqual([
     {
@@ -173,7 +175,7 @@ test("akış yarıda koparsa cevap mesajdan okunur", async () => {
     { type: "text", text: "Se" },
     { type: "waiting", messageId: "m1" },
     STARTED,
-    { type: "finished", finishReason: "stop", text: "Selam!" },
+    { type: "finished", finishReason: "stop", modelId: "model", text: "Selam!" },
   ]);
   expect(requests[1]).toMatchObject({ method: "GET", path: "/api/v1/workspaces/w1/messages/m1" });
 });
@@ -195,7 +197,7 @@ test("istek ulaşmazsa aynı anahtarla yeniden denenir", async () => {
   expect(await collect(ask(QUESTION))).toEqual([
     { type: "waiting", messageId: "m1" },
     STARTED,
-    { type: "finished", finishReason: "stop", text: "Selam!" },
+    { type: "finished", finishReason: "stop", modelId: "model", text: "Selam!" },
   ]);
   expect(requests.slice(0, 3).map(({ key }) => key)).toEqual(["k1", "k1", "k1"]);
 });
@@ -215,7 +217,7 @@ test("tekrarlanan isteğin cevabı hazırsa akış beklenmez", async () => {
 
   expect(await collect(ask(QUESTION))).toEqual([
     STARTED,
-    { type: "finished", finishReason: "stop", text: "Selam!" },
+    { type: "finished", finishReason: "stop", modelId: "model", text: "Selam!" },
   ]);
 });
 

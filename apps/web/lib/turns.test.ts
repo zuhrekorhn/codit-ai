@@ -34,6 +34,7 @@ test("yeniden eskiye gelen mesajlar soru-cevap olarak sıralanır", () => {
       seq: 1,
       role: "assistant",
       finish_reason: "length",
+      model_id: "a",
       rating: "like",
       content: text("Cevap 1"),
     }),
@@ -51,6 +52,7 @@ test("yeniden eskiye gelen mesajlar soru-cevap olarak sıralanır", () => {
         status: "finished",
         text: "Cevap 1",
         finishReason: "length",
+        modelId: "a",
         rating: "like",
       },
     },
@@ -59,7 +61,14 @@ test("yeniden eskiye gelen mesajlar soru-cevap olarak sıralanır", () => {
       question: "Soru 2",
       seq: 2,
       variants: 1,
-      answer: { id: "c2", variant: 1, status: "failed", text: "", errorCode: "timeout" },
+      answer: {
+        id: "c2",
+        variant: 1,
+        status: "failed",
+        text: "",
+        errorCode: "timeout",
+        modelId: null,
+      },
     },
   ]);
   expect(open).toBeNull();

@@ -52,7 +52,7 @@ Tablolarda adı geçen parçalar:
 | 3 | Cevap kelime kelime gelir. | `model` modelin cevabını geldikçe `chat`'e, `chat` de tarayıcıya iletir. |
 | 4 | Cevap biter. Sohbet soldaki listede en üsttedir. | Cevap şifreli olarak kaydedilir. `usage` modelin adını, token sayısını ve maliyeti yazar. |
 
-**Model hiç başlayamazsa:** Yedek model denenir, Ayşe bunu fark etmez. Cevap yazılmaya başladıktan sonra hata çıkarsa gelen kısım ekranda kalır ve hata mesajı görünür.
+**Model hiç başlayamazsa:** Yedek model denenir. Ayşe beklemeye devam eder, cevabın altında yedek modelin adı yazar. Cevap yazılmaya başladıktan sonra hata çıkarsa gelen kısım ekranda kalır ve hata mesajı görünür.
 
 **Planlanan:** Kredi kontrolü ve üye olmadan ücretsiz ilk mesaj Faz 5'te gelecek. Şu an kredi istenmiyor.
 
@@ -64,7 +64,8 @@ Tablolarda adı geçen parçalar:
 | --- | --- | --- |
 | 1 | Mesaj kutusunun sağ altında "Otomatik" yazar. Dokunmazsa modeli Codit AI seçer. | `model` kuraldaki modeli kullanır. |
 | 2 | "Otomatik"e basar ve listeden bir model seçer. | Liste `model`'den gelir, içinde yalnızca aktif modeller vardır. `chat` seçimi sohbete kaydeder. Sohbet yeniyse seçim ilk soruyla gider. |
-| 3 | Sohbeti sonra yeniden açar, seçtiği model yerinde durur. | `chat` sohbetle birlikte seçimi de gönderir. |
+| 3 | Cevabın altında onu yazan modelin adını görür. Model sonradan kapatılsa da ad yerinde kalır. | `chat` her cevabın modelini saklar. Kapatılmış modelin adı `model`'den ayrıca okunur. |
+| 4 | Sohbeti sonra yeniden açar, seçtiği model yerinde durur. | `chat` sohbetle birlikte seçimi de gönderir. |
 
 **Seçtiği model sonradan kapatılırsa:** Mesaj kutusunun üstünde modelin adıyla birlikte artık kullanılamadığını okur ve başka bir model seçer. Seçmeden soru gönderirse soru kutuya geri döner.
 
