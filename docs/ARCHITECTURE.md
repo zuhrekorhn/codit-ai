@@ -2,7 +2,7 @@
 
 Son güncelleme: 14 Aralık 2026. Bu dosya mimarinin özetidir (Mikroservis Mimari Planı v2).
 
-Belge bitmiş ürünü anlatır. Faz 3'ün sonunda `account`, `chat`, `model`, `usage` ve kullanıcı arayüzü çalışıyordu. Faz 4'te admin panelini yazıyorum, girişi, model listesi ve model sayfası hazır, diğer ekranları henüz yok. `billing`, `media-jobs` ve MinIO da henüz yok. `billing` gelene kadar `chat` her rezerv isteğini kendi içinde onaylıyor.
+Belge bitmiş ürünü anlatır. Faz 3'ün sonunda `account`, `chat`, `model`, `usage` ve kullanıcı arayüzü çalışıyordu. Faz 4'te admin panelini yazıyorum, girişi ve model ekranları hazır, diğer ekranları henüz yok. `billing`, `media-jobs` ve MinIO da henüz yok. `billing` gelene kadar `chat` her rezerv isteğini kendi içinde onaylıyor.
 
 ## Genel bakış
 

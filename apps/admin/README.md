@@ -2,7 +2,7 @@
 
 Yönetim paneli. Modelleri, fiyatları ve yönlendirme kurallarını buradan yöneteceğim. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden, oturum ve Keycloak ile konuşan ortak sunucu kodu `packages/bff` paketinden geliyor.
 
-Şu an admin giriş yapıyor, katalogdaki modelleri görüyor, bir modeli deneyebiliyor, açıp kapatabiliyor ve bilgilerini düzenleyebiliyor. Ekleme ekranını #237 ile yazıyorum.
+Şu an admin giriş yapıyor, katalogdaki modelleri görüyor, yeni model ekleyebiliyor, bir modeli deneyebiliyor, açıp kapatabiliyor ve bilgilerini düzenleyebiliyor. Fiyat, kural ve denetim ekranlarını #247 ile yazacağım.
 
 ## Çalıştırmak
 
@@ -32,6 +32,14 @@ Yeni yazılan her sayfa, veri okumadan önce `loadAdmin()` çağırmalı ve sonu
 
 Siteye hiç girmemiş bir admin'in token'ında `uid` ve `wids` bulunmaz. Giriş sırasında `account`'ta profili açılır ve token yenilenir. Admin olmayan kullanıcı için profil açılmaz.
 
+## Model eklemek
+
+Yeni model test durumunda eklenir, admin açana kadar kullanıcılar onu kullanamaz. Eklendikten sonra modelin sayfası açılır. Geçit adı yanlış yazıldıysa "Dene" bunu söyler, ad model açılmadan önce düzenleme formundan düzeltilebilir. Katalogdan model silinmez, yalnızca kapatılır.
+
+Form şimdilik yalnızca metin modeli ekliyor. Görsel ve video modelleri fal.ai ile gelecek.
+
+İstek kendiliğinden tekrarlanmaz. Cevap yolda kaybolursa ekran önce model listesine bakmayı söyler, çünkü model eklenmiş olabilir. Aynı istek ikinci kez gönderilse bile ikinci model açılmaz, servis kodun kullanıldığını söyler.
+
 ## Modeli denemek
 
 Modelin sayfasındaki "Dene" düğmesi modele kısa, sabit bir mesaj gönderir ve cevabı süresiyle gösterir. Gerçek modelde her deneme ücretlidir. Bu yüzden istek kendiliğinden tekrarlanmaz, deneme sürerken ikinci istek de gitmez. Servis modeli 20 saniye bekler. Tarayıcı 40 saniye bekler, çünkü servisten önce vazgeçseydi asıl sonuç kaybolurdu. Cevap yolda kaybolursa ekran, denemenin modele gitmiş olabileceğini söyler. Servis şimdilik yalnızca metin modellerini deniyor, diğerlerinde düğme çıkmaz.
@@ -54,7 +62,7 @@ Panelin bilmediği bir yetenek formda seçilemez ama kaydederken kaybolmaz. Bili
 
 Admin fiyatı dolar olarak yazar, servis USD mikro-cent ister. Çevirmeyi tam sayıyla yapıyorum, çünkü ondalık sayı (float) tutarı kaydırabilir. Ondalık yalnızca virgülle ayrılır. Nokta kabul edilmez, çünkü `1.500` yazan kişinin bin beş yüzü mü bir buçuğu mu kastettiği belli olmaz. Önbellek fiyatı boşsa `null` gider, `0` ise ücretsiz demektir. Alanların altındaki özet, fiyatın nasıl kaydedileceğini gösterir.
 
-Bu alanları henüz bir sayfa kullanmıyor. Önce model ekleme formu, sonra fiyat ekranı (#247) kullanacak.
+Alanları model ekleme formu kullanıyor, fiyat ekranı da (#247) kullanacak.
 
 ## Siteden farkı
 
@@ -73,6 +81,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 |---|---|
 | `app/page.tsx` | İlk adres. Admin'i model listesine yollar, diğerlerine giriş ekranını gösterir |
 | `app/modeller/page.tsx` | Model listesi |
+| `app/modeller/yeni/page.tsx` | Yeni model ekleme sayfası |
 | `app/modeller/[id]/page.tsx` | Tek bir modelin sayfası |
 | `app/modeller/[id]/duzenle/page.tsx` | Modelin bilgilerini düzenleme sayfası |
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi, üst menü ve çıkış |
@@ -80,15 +89,17 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/model-details.tsx` | Modelin bütün bilgileri |
 | `components/model-actions.tsx` | Model sayfasındaki işler: deneme, açma ve kapama |
 | `components/model-status.tsx` | Açma ve kapama düğmeleri, onay penceresi |
+| `components/add-model.tsx` | Ekleme formu |
+| `components/model-form.tsx` | Ekleme ve düzenleme formlarının ortak parçaları |
 | `components/edit-model.tsx` | Düzenleme formu |
-| `components/text-field.tsx` | Başlığı, açıklaması ve hatası olan yazı alanı |
+| `components/text-field.tsx` | Başlığı, açıklaması ve hatası olan yazı ve seçim alanları |
 | `components/price-fields.tsx` | Fiyat alanları ve altındaki özet |
 | `components/failure.tsx` | Yapılamayan işlemin nedeni ve gerekirse giriş bağlantısı |
 | `components/try-model.tsx` | "Dene" düğmesi ve sonucu |
 | `components/load-failed.tsx` | Modeller servisten okunamayınca çıkan ekran |
 | `lib/try-model.ts` | Deneme isteğini gönderir, sonucu cümleye çevirir |
-| `lib/model-form.ts` | Formda yazılanları denetler, değişen alanları bulur |
-| `lib/save-model.ts` | Değişiklikleri kaydeder, servisin hatasını alanına yazar |
+| `lib/model-form.ts` | İki formda yazılanları denetler, düzenlemede değişen alanları bulur |
+| `lib/save-model.ts` | Modeli ekler ya da değişiklikleri kaydeder, servisin hatasını alanına yazar |
 | `lib/price-form.ts` | Yazılan doları servisin istediği tam sayıya çevirir |
 | `lib/change-status.ts` | Modeli açar ya da kapatır |
 | `lib/models.ts` | Modelleri servisten okur |

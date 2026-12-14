@@ -45,6 +45,9 @@ test("menüde açık olan sayfa işaretlidir ve çıkış düğmesi vardır", as
   expect(link.getAttribute("aria-current")).toBe("page");
   expect(screen.getByRole("button", { name: "Çıkış yap" })).toBeDefined();
   expect(screen.getByText("Katalogda henüz model yok.")).toBeDefined();
+  expect(screen.getByRole("link", { name: "Model ekle" }).getAttribute("href")).toBe(
+    "/modeller/yeni",
+  );
 });
 
 test("modeller okunamazsa yeniden denenebilir", async () => {
