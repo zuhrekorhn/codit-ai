@@ -1,28 +1,30 @@
 // Modelin bütün bilgileri, konularına göre kartlarda.
+import Link from "next/link";
 import type { ReactNode } from "react";
 
-import type { AdminModel } from "@codit/api-client";
+import type { AdminModel, Price } from "@codit/api-client";
+import { Button } from "@codit/ui/components/button";
 
 import { CHANGE_RULES_FIRST } from "@/lib/change-status";
 import { CAPABILITIES, isKnownCapability } from "@/lib/model-form";
 import { KIND_TEXT, PROVIDER_TEXT } from "@/lib/model-text";
 import { shortPriceText, usdText } from "@/lib/price-text";
+import { timeText } from "@/lib/time-text";
 
 import { Card } from "./card";
+import { PriceHistory } from "./price-history";
 import { Tags } from "./tags";
 
 const NUMBER = new Intl.NumberFormat("tr");
-const TIME = new Intl.DateTimeFormat("tr", {
-  dateStyle: "long",
-  timeStyle: "short",
-  timeZone: "Europe/Istanbul",
-});
 
-export function ModelDetails({ model }: { model: AdminModel }) {
+type Props = { model: AdminModel; prices: Price[] | null };
+
+export function ModelDetails({ model, prices }: Props) {
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[1fr_22rem]">
       <div className="grid gap-4">
-        <PriceCard price={model.current_price} />
+        <PriceCard model={model} />
+        <PriceHistory prices={prices} />
         <Card title={model.kind === "text" ? "Sınırlar ve yetenekler" : "Yetenekler"}>
           {model.kind === "text" && (
             <Figures>
@@ -69,7 +71,8 @@ export function ModelDetails({ model }: { model: AdminModel }) {
   );
 }
 
-function PriceCard({ price }: { price: AdminModel["current_price"] }) {
+function PriceCard({ model }: { model: AdminModel }) {
+  const price = model.current_price;
   if (price.unit !== null) {
     return (
       <Card title="Fiyat">
@@ -80,7 +83,15 @@ function PriceCard({ price }: { price: AdminModel["current_price"] }) {
     );
   }
   return (
-    <Card title="Fiyat" note="1 milyon token için">
+    <Card
+      title="Fiyat"
+      note="1 milyon token için"
+      action={
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/modeller/${model.id}/yeni-fiyat`}>Yeni fiyat</Link>
+        </Button>
+      }
+    >
       <Figures>
         <Figure name="Giriş">{usdText(price.input_per_mtok)}</Figure>
         <Figure name="Çıkış">{usdText(price.output_per_mtok)}</Figure>
@@ -127,5 +138,5 @@ function tokens(count: number | null) {
 }
 
 function time(value: string | null) {
-  return value ? TIME.format(new Date(value)) : "Henüz açılmadı";
+  return value ? timeText(value) : "Henüz açılmadı";
 }

@@ -35,6 +35,24 @@ export function readTokenPrice(form: FormData): Read {
   return { price: { ...amounts, unit: null, unit_price: null } as PriceAmounts };
 }
 
+export type NewPrice = PriceAmounts & { valid_from?: string };
+
+// Yeni fiyat formu. errors doluysa value eksiktir ve gönderilmez.
+// valid_from yoksa fiyatı servis bir dakika sonra başlatır.
+export function readNewPrice(form: FormData) {
+  const { price, errors: priceErrors } = readTokenPrice(form);
+  const value = { ...price } as NewPrice;
+  const errors: PriceErrors & { valid_from?: string } = { ...priceErrors };
+  if (form.get("start") !== "later") return { value, errors };
+
+  // Tarih yarım yazılırsa tarayıcı alanı boş gönderir.
+  const start = String(form.get("valid_from") ?? "");
+  if (!start) errors.valid_from = "Tarihi ve saati seç.";
+  // Türkiye saati yaz kış UTC+3.
+  else value.valid_from = `${start}:00+03:00`;
+  return { value, errors };
+}
+
 // Yazı geçersizse hatayı döner. Hesap tam sayıyla yapılır, ondalık sayı (float) tutarı kaydırırdı.
 function microCents(text: string): number | string {
   if (!text) return "Bu alanı boş bırakma.";

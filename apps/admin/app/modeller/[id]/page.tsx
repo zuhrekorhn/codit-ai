@@ -7,13 +7,17 @@ import { ModelDetails } from "@/components/model-details";
 import { ModelScreen } from "@/components/model-screen";
 import { loadAdmin } from "@/lib/admin";
 import { loadModel } from "@/lib/models";
+import { loadPrices } from "@/lib/prices";
 
 export default async function Page({ params }: PageProps<"/modeller/[id]">) {
   const admin = await loadAdmin();
   if (admin.access !== "ready") return <Entrance access={admin.access} />;
 
   const { id } = await params;
-  const loaded = await loadModel(admin.client, id);
+  const [loaded, prices] = await Promise.all([
+    loadModel(admin.client, id),
+    loadPrices(admin.client, id),
+  ]);
   if (loaded.status === "missing") notFound();
   if (loaded.status !== "ready") {
     return <LoadFailed status={loaded.status} title="Model" retryHref={`/modeller/${id}`} />;
@@ -21,7 +25,7 @@ export default async function Page({ params }: PageProps<"/modeller/[id]">) {
   const { model } = loaded;
   return (
     <ModelScreen model={model}>
-      <ModelDetails model={model} />
+      <ModelDetails model={model} prices={prices} />
     </ModelScreen>
   );
 }
