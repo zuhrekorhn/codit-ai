@@ -8,6 +8,7 @@ from datetime import datetime
 
 from codit_platform.consumer import processed_events_table
 from codit_platform.db import NAMING_CONVENTION
+from codit_platform.deleted_accounts import deleted_accounts_table
 from sqlalchemy import (
     UUID,
     BigInteger,
@@ -36,7 +37,8 @@ def _now(name: str) -> Column[datetime]:
 _TEXT_FIELDS = "num_nonnulls(input_tokens, output_tokens, input_per_mtok, output_per_mtok)"
 _UNIT_FIELDS = "num_nonnulls(unit, unit_count, unit_price)"
 
-# Ham kullanım kayıtları: biten her istek için bir satır. Satırlar değiştirilmez.
+# Ham kullanım kayıtları: biten her istek için bir satır. Satırlar değiştirilmez,
+# yalnızca hesap silinince kimlikleri sabit bir değere çevrilir (adapters/deleted_accounts.py).
 # Tutarlar USD mikro-cent. Kimlikler başka servislerindir, bu yüzden FK değiller.
 usage_records = Table(
     "tbl_usage_records",
@@ -143,3 +145,6 @@ Index("ix_tbl_usage_daily_workspace", usage_daily.c.workspace_id, usage_daily.c.
 
 # İşlenmiş olayların kimlikleri. Tanımı libs/platform'da, bütün servislerde aynı.
 processed_events = processed_events_table(metadata)
+
+# Silinmiş hesapların çalışma alanları. Tanımı libs/platform'da.
+deleted_accounts = deleted_accounts_table(metadata)

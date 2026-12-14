@@ -1,5 +1,5 @@
-"""usage'ın arka plan süreci (usage-worker): mesaj olaylarını dinler, kaydeder ve
-eski olay kayıtlarını siler.
+"""usage'ın arka plan süreci (usage-worker): mesaj olaylarını kaydeder, silinen hesapların
+kayıtlarını isimsiz yapar ve eski olay kayıtlarını siler.
 
 API'yle aynı imajda, ayrı bir konteynerde çalışır:
     python -m usage_service.worker
@@ -7,16 +7,19 @@ API'yle aynı imajda, ayrı bir konteynerde çalışır:
 
 import asyncio
 
-from codit_platform.cleanup import processed_events as old_processed_events
 from codit_platform.cleanup import run_cleanup
 from codit_platform.consumer import Event, Handlers, run_consumer
 from codit_platform.db import create_engine
 from codit_platform.worker import run_worker
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from usage_service.adapters.account_events import to_deleted_account
+from usage_service.adapters.cleanup import cleanup_steps
+from usage_service.adapters.deleted_accounts import SqlDeletedAccounts
 from usage_service.adapters.message_events import to_usage_record
 from usage_service.adapters.tables import processed_events
 from usage_service.adapters.usage_records import SqlUsageRecords
+from usage_service.application.delete_account import DeleteAccount
 from usage_service.application.record_usage import RecordUsage
 from usage_service.config import UsageWorkerSettings
 
@@ -27,11 +30,16 @@ async def _record_message(session: AsyncSession, event: Event) -> None:
     await RecordUsage(SqlUsageRecords(session))(to_usage_record(event))
 
 
-# Kuyruğa user.deleted ve medya olayları da bağlı, ama onları henüz kimse yayınlamıyor.
+async def _delete_account(session: AsyncSession, event: Event) -> None:
+    await DeleteAccount(SqlDeletedAccounts(session))(to_deleted_account(event))
+
+
+# Kuyruğa medya olayları da bağlı, ama onları henüz kimse yayınlamıyor.
 # İşleyicisi yazılmadan yayınlanan olay ölü mektup kuyruğuna gider ve orada bekler.
 HANDLERS: Handlers = {
     ("message.completed", 1): _record_message,
     ("message.failed", 1): _record_message,
+    ("user.deleted", 1): _delete_account,
 }
 
 
@@ -50,8 +58,7 @@ async def run(settings: UsageWorkerSettings, stop: asyncio.Event, *, queue: str 
                     stop=stop,
                 )
             )
-            steps = {"tbl_processed_events": old_processed_events(engine, processed_events)}
-            tasks.create_task(run_cleanup(steps, stop))
+            tasks.create_task(run_cleanup(cleanup_steps(engine), stop))
     finally:
         await engine.dispose()
 

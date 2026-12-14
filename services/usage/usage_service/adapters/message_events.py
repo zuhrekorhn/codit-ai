@@ -4,16 +4,14 @@ Sözleşme: contracts/events/message.completed.v1.json ve message.failed.v1.json
 Tanınmayan alanlar yok sayılır, şemalar dinleyen tarafta esnektir.
 """
 
-import logging
 import uuid
 from typing import Annotated
 
-from codit_platform.consumer import Event, PermanentEventError
-from pydantic import BaseModel, Field, ValidationError
+from codit_platform.consumer import Event
+from pydantic import BaseModel, Field
 
+from usage_service.adapters.payload import parse_payload
 from usage_service.domain.usage_record import FinishReason, SelectionMode, UsageRecord
-
-logger = logging.getLogger(__name__)
 
 # strict: 12.0 ya da "12" sayı sayılmaz. Tutarlar sözleşmede tam sayıdır.
 Amount = Annotated[int, Field(ge=0, strict=True)]
@@ -59,17 +57,8 @@ class _Failed(_Message):
 
 
 def to_usage_record(event: Event) -> UsageRecord:
-    """Sözleşmeye uymayan içerik tekrar denenince düzelmez, olay DLQ'ya gider."""
     failed = event.event_type == "message.failed"
-    try:
-        message = (_Failed if failed else _Completed).model_validate(event.payload)
-    except ValidationError as error:
-        # Yalnızca alan adları yazılır, değerleri değil.
-        fields = [".".join(str(part) for part in item["loc"]) for item in error.errors()]
-        logger.error(
-            "usage.invalid_payload", extra={"event_id": str(event.event_id), "fields": fields}
-        )
-        raise PermanentEventError("payload does not match the contract") from None
+    message = parse_payload(_Failed if failed else _Completed, event)
     return UsageRecord(
         source="chat",
         ref_id=message.message_id,
