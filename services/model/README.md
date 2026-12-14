@@ -73,6 +73,14 @@ Bu üç uç önce modelin satırını kilitler, sonra modeli ve kurallarını ok
 
 Denetim kaydında fiyatın kimliği, başlangıcı ve tutarları bulunur. Kaydın hedefi modeldir, böylece bir modelin bütün geçmişi tek kimlikle aranır.
 
+### Yönlendirme kuralları
+
+`GET /v1/admin/routing-rules` bütün kuralları görev türüne göre sıralı döner. `DELETE /v1/admin/routing-rules/{task_type}` kuralı siler. Uçlar `api/admin_rules.py` dosyasında, sorgular `adapters/managed_rules.py` dosyasında.
+
+`default` ve `trial` kuralları silinemez, uç `409 rule_required` döner. Kuralı olmayan görev türleri `default`'a düşer, o silinseydi otomatik seçim çalışmazdı. `trial` silinseydi misafirlerin mesajları daha pahalı bir modele gidebilirdi.
+
+Denetim kaydında kuralın hedefi görev türünün adıdır, kayıtta kuralın gösterdiği modeller bulunur.
+
 ### Deneme isteği
 
 `POST /v1/admin/models/{model_id}/try` modele sabit, kısa bir mesaj gönderir ve sonucu döner. Kodu `application/try_model.py` dosyasında. Cevap en fazla 64 token olur, 20 saniye beklenir ve istek tekrar denenmez, çünkü gerçek modelde her deneme ücretlidir. Bu ücret kullanım kayıtlarına girmez.
