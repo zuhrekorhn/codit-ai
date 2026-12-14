@@ -11,6 +11,9 @@ info:
     message_id_conflict (409), outdated_document_version (422),
     required_consent_cannot_be_revoked (422), trial_exhausted (429).
 
+    Buradaki hiçbir uç zorunlu onay istemez. Onay vermeyen kullanıcı da profilini
+    görebilir, onay verebilir ve hesabını silebilir (README.md, "Zorunlu onaylar").
+
     Silinmiş hesapla gelen istekler, aşağıda ayrıca yazılanlar dışında,
     409 account_deleted alır.
 
@@ -32,7 +35,8 @@ paths:
 
         Profil zaten varsa yeni profil açılmaz (deneme oturumu yine bağlanabilir,
         aşağıya bkz.), 200 döner ve Keycloak'a yazma
-        gerekiyorsa yeniden denenir. Aynı anda gelen iki istekte ikinci profil
+        gerekiyorsa yeniden denenir. uid, wids ya da consents token'da farklıysa yazma
+        gerekir. Aynı anda gelen iki istekte ikinci profil
         keycloak_sub UNIQUE kuralı yüzünden açılmaz, istek var olan profille 200 alır.
 
         Keycloak'a yazma başarısız olursa profil açık kalır ama 503 döner; arayüz
@@ -121,8 +125,10 @@ paths:
   /v1/me/consents:
     get:
       operationId: listConsents
-      summary: Her onay türünün geçerli durumu
-      description: Her türün en son satırı ve metnin güncel sürümü döner.
+      summary: Kullanıcıya sorulan onayların geçerli durumu
+      description: >
+        Sorulan her tür için kullanıcının son kararı ve metnin güncel sürümü döner.
+        Hangi türlerin sorulacağı servisin ayarıdır. Sorulmayan tür listede yer almaz.
       security: [{ userBearer: [] }]
       responses:
         "200":
@@ -137,17 +143,24 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "409": { $ref: "#/components/responses/AccountDeleted" }
     post:
-      operationId: recordConsent
-      summary: Onay verir ya da geri alır
+      operationId: recordConsents
+      summary: Bir ya da birkaç onay verir ya da geri alır
       description: >
-        Her çağrı tbl_consents'e yeni bir satır yazar; satırlar değişmez. Aynı
+        Her karar tbl_consents'e yeni bir satır yazar; satırlar değişmez. Onay ekranındaki
+        kararların hepsi tek istekle gönderilir ve tek transaction'da yazılır: biri
+        geçersizse hiçbiri yazılmaz. Aynı tür bir istekte iki kez bulunamaz. Aynı
         kararın tekrar yazılması zararsız olduğu için Idempotency-Key istenmez.
 
         Onay (granted=true) yalnızca metnin güncel sürümüne verilebilir. Geri alma
         (granted=false) sürüm kontrolüne takılmaz; kayda gönderilen değer değil,
-        o türün son onaylanan sürümü yazılır (kanıt kaydına uydurma sürüm girmesin). Zorunlu onaylar (şimdilik terms ve
-        privacy_notice; liste KVKK danışmanıyla netleşecek) geri alınamaz; bunları
-        istemeyen kullanıcı hesabını siler.
+        o türün son onaylanan sürümü yazılır (kanıt kaydına uydurma sürüm girmesin). O türü hiç onaylamamışsa metnin güncel
+        sürümü yazılır, yani ilk seferde "hayır" demek de kaydedilir. Zorunlu onaylar
+        (şimdilik terms ve privacy_notice; liste KVKK danışmanıyla netleşecek) geri alınamaz; bunları
+        istemeyen kullanıcı hesabını siler. Sorulmayan tür 422 alır.
+
+        Satırlar yazıldıktan sonra zorunlu onaylar Keycloak'ta kullanıcıya yazılır;
+        arayüz token'ı yeniler. Keycloak'a yazma başarısız olursa onaylar kayıtlı kalır
+        ama 503 döner; arayüz POST /v1/me'yi çağırır ve yazma orada yeniden denenir.
       security: [{ userBearer: [] }]
       requestBody:
         required: true
@@ -155,13 +168,23 @@ paths:
           application/json:
             schema:
               type: object
-              required: [consent_type, document_version, granted]
+              required: [consents]
               properties:
-                consent_type: { $ref: "#/components/schemas/ConsentType" }
-                document_version: { type: string, examples: [v1] }
-                granted: { type: boolean }
+                consents:
+                  type: array
+                  minItems: 1
+                  maxItems: 5
+                  items: { $ref: "#/components/schemas/ConsentDecision" }
       responses:
-        "201": { description: Kaydedildi., content: { application/json: { schema: { $ref: "#/components/schemas/ConsentState" } } } }
+        "201":
+          description: Kaydedildi. Sorulan bütün onayların yeni durumu.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ConsentState" } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "409": { $ref: "#/components/responses/AccountDeleted" }
         "422":
@@ -169,6 +192,7 @@ paths:
             Alanlar geçersiz, metnin eski sürümü (outdated_document_version) ya da
             zorunlu onay geri alınmak istendi (required_consent_cannot_be_revoked).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
   /v1/trial-sessions:
     post:
@@ -367,8 +391,8 @@ components:
           type: array
           description: >
             Onayı eksik ya da eski sürüme verilmiş zorunlu türler. Boş değilse arayüz
-            onay ekranını gösterir. Bu kural şimdilik yalnızca arayüzde uygulanır;
-            bilinen sınır, bkz. README.md.
+            onay ekranını gösterir. Cevap üreten uçlar aynı kuralı token'dan kendileri
+            denetler (403 consent_required), bkz. README.md.
           items: { $ref: "#/components/schemas/ConsentType" }
     CreateProfileResult:
       allOf:
@@ -387,11 +411,19 @@ components:
     ConsentType:
       type: string
       enum: [terms, privacy_notice, product_improvement, cross_border_transfer, marketing]
-    ConsentState:
+    ConsentDecision:
       type: object
-      required: [consent_type, current_version, document_version, granted, updated_at]
+      required: [consent_type, document_version, granted]
       properties:
         consent_type: { $ref: "#/components/schemas/ConsentType" }
+        document_version: { type: string, examples: [v1] }
+        granted: { type: boolean }
+    ConsentState:
+      type: object
+      required: [consent_type, required, current_version, document_version, granted, updated_at]
+      properties:
+        consent_type: { $ref: "#/components/schemas/ConsentType" }
+        required: { type: boolean, description: Bu onay olmadan sohbet edilemez. }
         current_version: { type: string, description: Metnin güncel sürümü. }
         document_version: { type: [string, "null"], description: Kullanıcının son kararını verdiği sürüm. null ise hiç karar vermemiş. }
         granted: { type: boolean }

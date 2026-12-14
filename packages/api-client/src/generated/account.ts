@@ -17,7 +17,7 @@ export interface paths {
         /**
          * Girişte profili açar, misafir oturumunu bağlar
          * @description uid'siz token kabul eden tek uçtur. Token'daki sub tanınmıyorsa tek transaction içinde profil, kişisel çalışma alanı ve owner üyeliği açılır, user.registered outbox'a yazılır. Sonra uid ve wids Keycloak'ta kullanıcıya yazılır; arayüz token'ı yeniler.
-         *     Profil zaten varsa yeni profil açılmaz (deneme oturumu yine bağlanabilir, aşağıya bkz.), 200 döner ve Keycloak'a yazma gerekiyorsa yeniden denenir. Aynı anda gelen iki istekte ikinci profil keycloak_sub UNIQUE kuralı yüzünden açılmaz, istek var olan profille 200 alır.
+         *     Profil zaten varsa yeni profil açılmaz (deneme oturumu yine bağlanabilir, aşağıya bkz.), 200 döner ve Keycloak'a yazma gerekiyorsa yeniden denenir. uid, wids ya da consents token'da farklıysa yazma gerekir. Aynı anda gelen iki istekte ikinci profil keycloak_sub UNIQUE kuralı yüzünden açılmaz, istek var olan profille 200 alır.
          *     Keycloak'a yazma başarısız olursa profil açık kalır ama 503 döner; arayüz biraz bekleyip bu ucu yeniden çağırır (sonraki çağrı 200 alır).
          *     Deneme oturumu hem 201 hem 200 yolunda bağlanır: X-Trial-Token geldiyse ve oturum henüz hiçbir hesaba bağlanmamışsa (claimed_at boş) kullanıcıya bağlanır. Bağlama tek bir koşullu güncellemedir (yalnızca claimed_at boşsa), böylece aynı anda gelen iki giriş oturumu iki hesaba bağlayamaz. Geçersiz, süresi dolmuş ya da başka hesaba bağlanmış token girişi engellemez, yok sayılır.
          *     200 yolu, daha önce üye olmuş birinin çıkış yapmışken misafir olarak yazıp sonra giriş yapması içindir; bağlanmasa sohbeti anonim kalır ve silinir. Bağlama ek ücretsiz hak vermez, çünkü misafir mesajı zaten harcanmıştır. Bu yüzden arayüz, elinde misafir token'ı varken her girişten sonra bu ucu çağırır. 200 yolunda user.registered yayınlanmaz (kayıt yok); sohbeti yalnızca chat'in senkron sahiplenme ucu bağlar, olayla gelen yedek yol bu durumda yoktur.
@@ -45,17 +45,18 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Her onay türünün geçerli durumu
-         * @description Her türün en son satırı ve metnin güncel sürümü döner.
+         * Kullanıcıya sorulan onayların geçerli durumu
+         * @description Sorulan her tür için kullanıcının son kararı ve metnin güncel sürümü döner. Hangi türlerin sorulacağı servisin ayarıdır. Sorulmayan tür listede yer almaz.
          */
         get: operations["listConsents"];
         put?: never;
         /**
-         * Onay verir ya da geri alır
-         * @description Her çağrı tbl_consents'e yeni bir satır yazar; satırlar değişmez. Aynı kararın tekrar yazılması zararsız olduğu için Idempotency-Key istenmez.
-         *     Onay (granted=true) yalnızca metnin güncel sürümüne verilebilir. Geri alma (granted=false) sürüm kontrolüne takılmaz; kayda gönderilen değer değil, o türün son onaylanan sürümü yazılır (kanıt kaydına uydurma sürüm girmesin). Zorunlu onaylar (şimdilik terms ve privacy_notice; liste KVKK danışmanıyla netleşecek) geri alınamaz; bunları istemeyen kullanıcı hesabını siler.
+         * Bir ya da birkaç onay verir ya da geri alır
+         * @description Her karar tbl_consents'e yeni bir satır yazar; satırlar değişmez. Onay ekranındaki kararların hepsi tek istekle gönderilir ve tek transaction'da yazılır: biri geçersizse hiçbiri yazılmaz. Aynı tür bir istekte iki kez bulunamaz. Aynı kararın tekrar yazılması zararsız olduğu için Idempotency-Key istenmez.
+         *     Onay (granted=true) yalnızca metnin güncel sürümüne verilebilir. Geri alma (granted=false) sürüm kontrolüne takılmaz; kayda gönderilen değer değil, o türün son onaylanan sürümü yazılır (kanıt kaydına uydurma sürüm girmesin). O türü hiç onaylamamışsa metnin güncel sürümü yazılır, yani ilk seferde "hayır" demek de kaydedilir. Zorunlu onaylar (şimdilik terms ve privacy_notice; liste KVKK danışmanıyla netleşecek) geri alınamaz; bunları istemeyen kullanıcı hesabını siler. Sorulmayan tür 422 alır.
+         *     Satırlar yazıldıktan sonra zorunlu onaylar Keycloak'ta kullanıcıya yazılır; arayüz token'ı yeniler. Keycloak'a yazma başarısız olursa onaylar kayıtlı kalır ama 503 döner; arayüz POST /v1/me'yi çağırır ve yazma orada yeniden denenir.
          */
-        post: operations["recordConsent"];
+        post: operations["recordConsents"];
         delete?: never;
         options?: never;
         head?: never;
@@ -172,7 +173,7 @@ export interface components {
                 /** @enum {string} */
                 role: "owner" | "member";
             }[];
-            /** @description Onayı eksik ya da eski sürüme verilmiş zorunlu türler. Boş değilse arayüz onay ekranını gösterir. Bu kural şimdilik yalnızca arayüzde uygulanır; bilinen sınır, bkz. README.md. */
+            /** @description Onayı eksik ya da eski sürüme verilmiş zorunlu türler. Boş değilse arayüz onay ekranını gösterir. Cevap üreten uçlar aynı kuralı token'dan kendileri denetler (403 consent_required), bkz. README.md. */
             consents_required: components["schemas"]["ConsentType"][];
         };
         CreateProfileResult: components["schemas"]["Me"] & {
@@ -184,8 +185,16 @@ export interface components {
         };
         /** @enum {string} */
         ConsentType: "terms" | "privacy_notice" | "product_improvement" | "cross_border_transfer" | "marketing";
+        ConsentDecision: {
+            consent_type: components["schemas"]["ConsentType"];
+            /** @example v1 */
+            document_version: string;
+            granted: boolean;
+        };
         ConsentState: {
             consent_type: components["schemas"]["ConsentType"];
+            /** @description Bu onay olmadan sohbet edilemez. */
+            required: boolean;
             /** @description Metnin güncel sürümü. */
             current_version: string;
             /** @description Kullanıcının son kararını verdiği sürüm. null ise hiç karar vermemiş. */
@@ -455,7 +464,7 @@ export interface operations {
             409: components["responses"]["AccountDeleted"];
         };
     };
-    recordConsent: {
+    recordConsents: {
         parameters: {
             query?: never;
             header?: never;
@@ -465,21 +474,20 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    consent_type: components["schemas"]["ConsentType"];
-                    /** @example v1 */
-                    document_version: string;
-                    granted: boolean;
+                    consents: components["schemas"]["ConsentDecision"][];
                 };
             };
         };
         responses: {
-            /** @description Kaydedildi. */
+            /** @description Kaydedildi. Sorulan bütün onayların yeni durumu. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConsentState"];
+                    "application/json": {
+                        items: components["schemas"]["ConsentState"][];
+                    };
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -493,6 +501,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     createTrialSession: {

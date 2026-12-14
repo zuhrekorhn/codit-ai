@@ -508,6 +508,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Zorunlu onaylardan biri eksik ya da metnin eski sürümüne verilmiş (consent_required). Arayüz onay ekranını açar, bkz. README.md. */
+        ConsentRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Alanlar kurala uymuyor. */
         ValidationFailed: {
             headers: {
@@ -620,6 +629,7 @@ export interface operations {
             200: components["responses"]["AnswerStream"];
             401: components["responses"]["Unauthenticated"];
             402: components["responses"]["InsufficientCredit"];
+            403: components["responses"]["ConsentRequired"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["InProgress"];
             422: components["responses"]["ValidationFailed"];
@@ -772,6 +782,7 @@ export interface operations {
             200: components["responses"]["AnswerStream"];
             401: components["responses"]["Unauthenticated"];
             402: components["responses"]["InsufficientCredit"];
+            403: components["responses"]["ConsentRequired"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["InProgress"];
             422: components["responses"]["ValidationFailed"];
@@ -859,6 +870,7 @@ export interface operations {
             200: components["responses"]["AnswerStream"];
             401: components["responses"]["Unauthenticated"];
             402: components["responses"]["InsufficientCredit"];
+            403: components["responses"]["ConsentRequired"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["InProgress"];
             422: components["responses"]["ValidationFailed"];

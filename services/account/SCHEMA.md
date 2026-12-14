@@ -151,7 +151,9 @@ Kurallar:
 - Hesap açıkken satırlar değiştirilmez ve silinmez. Hesap silinince 3 yıl daha kalır, sonra silinir (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)).
 - Bir türün geçerli durumu, o türün `created_at` sırasına göre en son satırıdır.
 - Kullanıcının geçerli onayı metnin son sürümüne ait değilse yeni metin gösterilir ve tekrar onay istenir.
-- Zorunlu onaylar (şimdilik `terms` ve `privacy_notice`) geri alınamaz; bunları istemeyen kullanıcı hesabını siler. İsteğe bağlı onaylar her zaman geri alınabilir ve geri alma sürüm kontrolüne takılmaz.
+- Kullanıcıya şimdilik dört tür sorulur: zorunlu olan `terms` ve `privacy_notice`, isteğe bağlı olan `product_improvement` ve `marketing`. `cross_border_transfer` sorulmaz. Liste danışman teyidine kadar geçicidir (ADR 0013).
+- `privacy_notice` satırı bir izin değil, kullanıcının bilgilendirildiğinin kaydıdır.
+- Zorunlu onaylar geri alınamaz; bunları istemeyen kullanıcı hesabını siler. İsteğe bağlı onaylar her zaman geri alınabilir ve geri alma sürüm kontrolüne takılmaz.
 - `consent.changed` olayı planlanmıştır ama dinleyeni olmadığı için şimdilik yayınlanmaz (bkz. `contracts/events/README.md`).
 
 Örnek (Ayşe):
@@ -263,7 +265,7 @@ Misafir token'ı (öneri): `account`'un kendi gizli anahtarıyla imzaladığı k
    - Tarayıcıda bir deneme oturumu varsa ve henüz hiçbir hesaba bağlanmamışsa onu kullanıcıya bağlar (`user_id`, `claimed_at`). Geçersiz ya da başka hesaba bağlanmış oturum kaydı engellemez, yok sayılır.
    - `user.registered` olayını `tbl_outbox` tablosuna yazar. İçinde kullanıcı kimliği, `workspace_id` ve bu kayıtta kullanıcıya bağlanan `trial_session_id` bulunur (bağlanan olmadıysa boş; yok sayılan oturum olaya yazılmaz).
    - Transaction başarılı olunca `uid` (kullanıcı kimliği) ve `wids` (çalışma alanları) değerlerini Keycloak'ta kullanıcının özelliklerine yazar. Keycloak bunları sonraki token'lara ekler; arayüz token'ı yeniler. Böylece diğer servisler her istekte `account`'a sormaz (bkz. `contracts/openapi/README.md`, Kimlik doğrulama). Keycloak'a yazma başarısız olursa bir sonraki `POST /me` çağrısında tekrar denenir.
-3. Kullanıcıya sözleşme ve aydınlatma metni gösterilir. Onayları `tbl_consents` tablosuna yazılır. Zorunlu onaylar verilmeden uygulama kullanılamaz (şimdilik yalnızca arayüzde zorlanır; bilinen sınır, bkz. `contracts/openapi/README.md`).
+3. Kullanıcıya sözleşme ve aydınlatma metni gösterilir. Onayları `tbl_consents` tablosuna yazılır. Zorunlu onaylar Keycloak'ta kullanıcının `consents` özelliğine de yazılır ve token'la taşınır. Onlar verilmeden yeni mesaj gönderilemez (ADR 0013).
 4. Arayüz anonim sohbeti `chat`'in sahiplenme ucuyla yeni çalışma alanına bağlar. `user.registered` olayı aynı işi yedek yol olarak yapar (bkz. chat şeması).
 
 Daha önce üye olmuş biri de misafir olarak yazmış olabilir. Örnek: Mehmet üyedir ama iş bilgisayarında oturumu kapalıdır. Giriş yapmadan bir soru sorar, sonra giriş yapar. Profili zaten olduğu için `POST /me` 200 döner. Bu yolda da tarayıcıdaki deneme oturumu henüz hiçbir hesaba bağlanmamışsa Mehmet'e bağlanır; bağlanmasa sohbeti anonim kalır ve silinirdi. Bağlama ek ücretsiz hak vermez, çünkü mesaj zaten harcanmıştır. Arayüz, elinde misafir token'ı varken her girişten sonra `POST /me` çağırır. Bu yolda `user.registered` yayınlanmaz; sohbeti yalnızca `chat`'in senkron sahiplenme ucu bağlar. Arayüz sahiplenmeyi hiç yapamazsa sohbet anonim kalır (bilinen sınır; gerekirse Faz 5'te ayrı bir olay düşünülür).
@@ -287,6 +289,7 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 - Profil, Keycloak eklentisiyle değil, kullanıcının ilk girişinde açılır.
 - Kullanıcı ve çalışma alanı kimlikleri (`uid`, `wids`) Keycloak'ta kullanıcıya yazılır ve token'la taşınır; diğer servisler kimlik için `account`'a sormaz (karar 2026-12-09).
 - `workspace_id` kimliğini bu servis üretir. Kullanıcı ile çalışma alanı arasında üyelik tablosu vardır.
+- Zorunlu onaylar token'da taşınır, cevap üreten servis denetler. Metinler `apps/web/legal/` altında sürümlü dosyalardır. Onaylar Keycloak'ın kayıt sayfasında değil, ilk girişten sonra bizim ekranımızda alınır (karar 2026-12-14, ADR 0013).
 - Onaylar geçmiş olarak tutulur: her değişiklik yeni satırdır, onaylanan metnin sürümü kaydedilir.
 - IP ve cihaz bilgisi açık halde değil, gizli anahtarla alınmış hash olarak tutulur.
 - Hesap silinince Keycloak kaydı ve ad 25 gün, onay geçmişi 3 yıl sonra silinir. Süreler danışman teyidine kadar geçicidir (karar 2026-12-14, #191, bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)).
@@ -299,9 +302,7 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 - Cihaz kontrolü ne kadar süreyi kapsayacak? (Öneri: 30 gün.)
 - Deneme oturumları kaç gün saklanacak? (Öneri: anonim sohbetle aynı, 7 gün.)
 - Veri indirme dosyasını hangi servis toplayacak? Faz 5'te karar verilecek (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md#veri-indirme)).
-- Onay metinleri (sözleşme, aydınlatma metni) nerede tutulacak ve sürümleri nasıl yönetilecek?
-- Onaylar Keycloak'ın kayıt sayfasında mı, yoksa ilk girişten sonra bizim ekranımızda mı alınacak? (Öneri: bizim ekranımızda; sürüm takibi bu tabloda kalır.)
-- Hangi onay türleri zorunlu, hangileri isteğe bağlı? Türlerin listesi KVKK danışmanıyla netleşecek.
+- Onay listesi ve metinler doğru mu? Geçici liste ADR 0013'te, KVKK danışmanı teyit edecek (#19).
 - Hash için kullanılan gizli anahtar nasıl değiştirilecek? Faz 2'de anahtar yönetimiyle birlikte karar verilecek.
 - Gönderilmiş `tbl_outbox` kayıtları 7 gün sonra silinecek (bkz. [chat şeması](../chat/SCHEMA.md#temizlik)). Bu servisin worker'ı henüz yok, yazılınca temizlik adımını da ekleyeceğim.
 - Ücretsiz mesaj düşüldükten sonra cevap bizim taraftaki bir hatayla üretilemezse hak geri verilecek mi? (Öneri: evet, `message.failed` ile; dinleyici eklenince karar verilir.)
