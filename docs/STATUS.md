@@ -13,7 +13,6 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Geliştirme araçları kuruldu: Git, Docker Desktop, VS Code, uv 0.13, Python 3.12.16 (uv ile), Node.js 26 LTS, GitHub CLI. Git kimliği ve `init.defaultBranch=main` ayarlandı.
 - `.vscode/extensions.json` (önerilen eklentiler) ve `.vscode/settings.json` (Ruff, mypy, Prettier ayarları) eklendi; `.gitignore` bu iki dosyaya izin verecek şekilde düzenlendi.
 - GitHub girişi yapıldı, VS Code'da önerilen 12 eklenti kuruldu.
-- Git deposu başlatıldı, `.gitattributes` (LF satır sonu) eklendi, GitHub reposu açıldı (9 Aralık'ta herkese açık bulundu, özele alındı): https://github.com/zuhrekorhn/codit-ai
 - 10 fazın her biri için GitHub milestone'u ve "Codit AI" Projects panosu oluşturuldu: https://github.com/users/zuhrekorhn/projects/2
 - `chat` servisinin veritabanı şeması taslak v1 yazıldı: `services/chat/SCHEMA.md` (sohbet başlığı da şifreli; anonim sohbet `trial_session_id` ile).
 - Tablo adlarına `tbl_` öneki kararı verildi, kural `docs/CONTRIBUTING.md`'ye yazıldı ve chat şemasına uygulandı.
@@ -256,9 +255,10 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #237'nin ikinci parçası: her modelin kendi sayfası ve "Dene" düğmesi var. Düğme modele kısa bir mesaj gönderiyor, cevabı ve süresini ya da hatanın nedenini yazıyor. Gerçek modelde her deneme ücretli olduğu için isteği hiçbir durumda kendiliğinden tekrarlamıyorum. Tarayıcıdan istek gönderen küçük yardımcıyı siteden `packages/api-client`'a taşıdım, artık iki uygulama da onu kullanıyor.
 - #237'nin üçüncü parçası: admin modeli açıp kapatabiliyor. Açarken çıkan pencerede fiyat ve son denemenin sonucu yazıyor. Bir kuralda kullanılan modelin sayfasında o kurallar baştan yazıyor, kapatma düğmesi çıkmıyor.
 - #237'nin dördüncü parçası: admin modelin adını, yeteneklerini ve token sınırlarını düzenleyebiliyor. Geçit adı yalnızca test durumundaki modelde değişiyor. Form yalnızca değişen alanları gönderiyor, yanlış yazılan alanın altında nedeni yazıyor.
+- #237'nin beşinci parçası: model ekleme formunda ve fiyat ekranında kullanacağım fiyat alanlarını yazdım. Yazılan dolar yuvarlanmadan tam sayıya çevriliyor, altındaki özet kaydedilecek fiyatı gösteriyor. LiteLLM'e `fake-new` ve `fake-demo` adlı iki sahte model ekledim. Birini ekleme formunu denerken, diğerini yönetime yapacağım gösterimde kullanacağım.
 
 ## Sıradaki adım
-- Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranlarını altı küçük parçada yazıyorum (#237). Liste, model sayfası, deneme, açma, kapama ve düzenleme hazır. Sırada fiyat alanı, ardından yeni model ekleme formu var. Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
+- Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranlarını altı küçük parçada yazıyorum (#237). Liste, model sayfası, deneme, açma, kapama ve düzenleme hazır. Sırada son parça olan yeni model ekleme formu var. Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
 - Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekliyor. Anahtarları yönetime yapacağım gösterimden sonra isteyeceğim ve gösterime tek sayfalık bir açıklama hazırlayacağım (#248). Anahtarlar gelince her sağlayıcıda aylık harcama limitini ve veri ayarlarını kontrol edeceğim (ADR 0010).
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini gösterimden sonra soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.

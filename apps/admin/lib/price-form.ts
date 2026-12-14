@@ -1,0 +1,49 @@
+// Forma dolar olarak yazılan token fiyatını servisin istediği USD mikro-cent'e çevirir.
+import type { PriceAmounts } from "@codit/api-client";
+
+import { MICRO_CENTS_PER_USD } from "./price-text";
+
+// Alanların adı sözleşmedekiyle aynı.
+const FIELDS = [
+  { name: "input_per_mtok", isRequired: true },
+  { name: "output_per_mtok", isRequired: true },
+  { name: "cache_read_per_mtok", isRequired: false },
+  { name: "cache_write_per_mtok", isRequired: false },
+] as const;
+
+export type PriceFieldName = (typeof FIELDS)[number]["name"];
+export type PriceErrors = Partial<Record<PriceFieldName, string>>;
+
+type Read =
+  { price: PriceAmounts; errors?: undefined } | { price?: undefined; errors: PriceErrors };
+
+export function readTokenPrice(form: FormData): Read {
+  const amounts: Partial<Record<PriceFieldName, number | null>> = {};
+  const errors: PriceErrors = {};
+  for (const { name, isRequired } of FIELDS) {
+    const text = String(form.get(name) ?? "").trim();
+    // Sağlayıcı önbellek fiyatı vermiyorsa alan boş kalır. 0 ise "ücretsiz" demektir.
+    if (!text && !isRequired) {
+      amounts[name] = null;
+      continue;
+    }
+    const amount = microCents(text);
+    if (typeof amount === "string") errors[name] = amount;
+    else amounts[name] = amount;
+  }
+  if (Object.keys(errors).length > 0) return { errors };
+  return { price: { ...amounts, unit: null, unit_price: null } as PriceAmounts };
+}
+
+// Yazı geçersizse hatayı döner. Hesap tam sayıyla yapılır, ondalık sayı (float) tutarı kaydırırdı.
+function microCents(text: string): number | string {
+  if (!text) return "Bu alanı boş bırakma.";
+  if (text.includes(".")) return "Nokta kullanma, ondalığı virgülle ayır. Örneğin 3,50.";
+  const [, whole, decimals = ""] = /^(\d+)(?:,(\d+))?$/.exec(text) ?? [];
+  if (whole === undefined) return "Dolar tutarı yaz, örneğin 3,50.";
+  if (decimals.length > 8) return "Virgülden sonra en fazla 8 basamak yaz.";
+  const amount = BigInt(whole) * MICRO_CENTS_PER_USD + BigInt(decimals.padEnd(8, "0"));
+  // JavaScript bundan büyük tam sayıları JSON'a doğru yazamaz.
+  if (amount > BigInt(Number.MAX_SAFE_INTEGER)) return "Bu tutar çok yüksek.";
+  return Number(amount);
+}

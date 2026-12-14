@@ -1,0 +1,67 @@
+"use client";
+// Metin modelinin fiyat alanları. Altındaki özet, yazılanın nasıl kaydedileceğini gösterir.
+import { useRef, useState } from "react";
+
+import type { PriceAmounts } from "@codit/api-client";
+
+import { type PriceErrors, readTokenPrice } from "@/lib/price-form";
+import { priceText, usdText } from "@/lib/price-text";
+
+import { TextField } from "./text-field";
+
+const CACHE_HINT = "Sağlayıcı bu fiyatı vermiyorsa boş bırak.";
+
+export function PriceFields({ errors }: { errors: PriceErrors }) {
+  const fieldsRef = useRef<HTMLFieldSetElement>(null);
+  const [price, setPrice] = useState<PriceAmounts>();
+
+  function summarize() {
+    const form = new FormData();
+    for (const input of fieldsRef.current!.querySelectorAll("input")) {
+      form.set(input.name, input.value);
+    }
+    setPrice(readTokenPrice(form).price);
+  }
+
+  return (
+    <fieldset ref={fieldsRef} onChange={summarize} className="flex flex-col gap-4">
+      <legend className="mb-3 text-sm font-medium">Fiyat (1 milyon token için dolar)</legend>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField
+          name="input_per_mtok"
+          label="Giriş"
+          inputMode="decimal"
+          error={errors.input_per_mtok}
+        />
+        <TextField
+          name="output_per_mtok"
+          label="Çıkış"
+          inputMode="decimal"
+          error={errors.output_per_mtok}
+        />
+        <TextField
+          name="cache_read_per_mtok"
+          label="Önbellekten okuma"
+          hint={CACHE_HINT}
+          inputMode="decimal"
+          error={errors.cache_read_per_mtok}
+        />
+        <TextField
+          name="cache_write_per_mtok"
+          label="Önbelleğe yazma"
+          hint={CACHE_HINT}
+          inputMode="decimal"
+          error={errors.cache_write_per_mtok}
+        />
+      </div>
+      <p role="status" className="text-sm text-muted-foreground">
+        {price ? summaryText(price) : "Giriş ve çıkış fiyatını yazınca özeti burada görünür."}
+      </p>
+    </fieldset>
+  );
+}
+
+function summaryText(price: PriceAmounts) {
+  const cache = (amount: number | null) => (amount === null ? "yok" : usdText(amount));
+  return `${priceText(price)}. Önbellekten okuma: ${cache(price.cache_read_per_mtok)}. Önbelleğe yazma: ${cache(price.cache_write_per_mtok)}.`;
+}
