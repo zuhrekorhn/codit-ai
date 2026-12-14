@@ -24,6 +24,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/models/{model_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Tek modelin kullanıcıya görünen bilgisi
+         * @description Eski cevapları ve eski model seçimlerini adıyla göstermek içindir. Liste yalnızca aktif modelleri döner, bu uç sonradan kapatılmış modeli de döner. Arayüz listede bulamadığı model_id'yi buradan okur. Hiç açılmamış model 404 alır, çünkü hiçbir cevap onunla yazılmış olamaz.
+         */
+        get: operations["getModel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/models": {
         parameters: {
             query?: never;
@@ -689,8 +711,8 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Yetki yok. */
-        Forbidden: {
+        /** @description Kaynak yok ya da kullanıcı görmeye yetkili değil. */
+        NotFound: {
             headers: {
                 [name: string]: unknown;
             };
@@ -698,8 +720,8 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Kaynak yok ya da kullanıcı görmeye yetkili değil. */
-        NotFound: {
+        /** @description Yetki yok. */
+        Forbidden: {
             headers: {
                 [name: string]: unknown;
             };
@@ -759,6 +781,30 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+        };
+    };
+    getModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Model. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSummary"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
         };
     };
     adminListModels: {

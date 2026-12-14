@@ -260,6 +260,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #274'ün ilk parçası: panelin düzenini yeniden kurmaya başladım, çünkü düğmeler dağınık duruyordu. Önce LiteLLM, Langfuse ve Shopify'ın panellerine baktım. Menü artık solda, sayfanın düğmeleri başlığın sağında duruyor. Model listesi tablo oldu, admin ada ya da koda göre arıyor ve duruma göre süzüyor. Sırada model sayfası ve formlar var.
 - #274'ün ikinci parçası: model sayfasını yeni düzene geçirdim. Bilgiler konularına göre kartlara ayrıldı. Dene, düzenle ve aç düğmeleri başlığın sağında, kapatma "⋯" menüsünde. Denemenin ya da işlemin sonucu başlığın hemen altında yazıyor. Sırada ekleme ve düzenleme formları var.
 - #274 tamam: ekleme ve düzenleme formlarını bölümlere ayırdım. Alanlar geniş ekranda iki sütun oluyor. Kaydet düğmesi ve hata mesajı ekranın altında hep görünüyor. #247'nin ekranlarını da bu düzenle yazacağım.
+- #238'in servis tarafını yazdım. `GET /v1/models` sohbette seçilebilen modelleri döner. `GET /v1/models/{model_id}` sonradan kapatılmış modelin de adını verir, böylece eski cevabın hangi modelle yazıldığı görünebilecek.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları da hazır (#237). Admin model ekliyor, deniyor, açıp kapatıyor ve düzenliyor. Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.

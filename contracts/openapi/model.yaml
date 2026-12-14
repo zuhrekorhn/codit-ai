@@ -68,6 +68,27 @@ paths:
                   items: { type: array, items: { $ref: "#/components/schemas/ModelSummary" } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
 
+  /v1/models/{model_id}:
+    parameters:
+      - $ref: "#/components/parameters/ModelId"
+    get:
+      operationId: getModel
+      summary: Tek modelin kullanıcıya görünen bilgisi
+      description: >
+        Eski cevapları ve eski model seçimlerini adıyla göstermek içindir. Liste
+        yalnızca aktif modelleri döner, bu uç sonradan kapatılmış modeli de döner.
+        Arayüz listede bulamadığı model_id'yi buradan okur. Hiç açılmamış model 404
+        alır, çünkü hiçbir cevap onunla yazılmış olamaz.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Model.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelSummary" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+
   /v1/admin/models:
     get:
       operationId: adminListModels
