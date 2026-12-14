@@ -1,5 +1,5 @@
-"""chat'in temizlik adımları: silinen sohbetler, eski istek anahtarları, gönderilmiş ve
-işlenmiş olaylar.
+"""chat'in temizlik adımları: silinen sohbetler, hesap silindikten sonra açılan sohbetler,
+eski istek anahtarları, gönderilmiş ve işlenmiş olaylar.
 
 Süreler services/chat/SCHEMA.md'de. Satırlar şifresi açılmadan silinir, ana anahtar gerekmez.
 """
@@ -9,17 +9,21 @@ from datetime import timedelta
 
 from codit_platform.cleanup import DeleteBatch, delete_old_rows, sent_events
 from codit_platform.cleanup import processed_events as old_processed_events
+from codit_platform.deleted_accounts import may_get_late_data, old_deleted_accounts
 from sqlalchemy import delete, func, select
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from chat_service.adapters.deleted_accounts import delete_conversations_of
 from chat_service.adapters.tables import (
     conversations,
+    deleted_accounts,
     idempotency_keys,
     message_contents,
     messages,
     outbox,
     processed_events,
 )
+from chat_service.domain.deleted_account import DELETED_ACCOUNT_KEPT_FOR
 
 # Bir sohbette yüzlerce mesaj olabilir, bu yüzden grup küçüktür.
 CONVERSATION_BATCH = 20
@@ -28,13 +32,28 @@ REQUEST_KEYS_KEPT_FOR = timedelta(hours=24)
 
 def cleanup_steps(engine: AsyncEngine) -> Mapping[str, DeleteBatch]:
     return {
+        "late_conversations": _delete_late_conversations(engine),
         "tbl_conversations": _purge_conversations(engine),
         "tbl_idempotency_keys": delete_old_rows(
             engine, idempotency_keys, idempotency_keys.c.created_at, REQUEST_KEYS_KEPT_FOR
         ),
         "tbl_outbox": sent_events(engine, outbox),
         "tbl_processed_events": old_processed_events(engine, processed_events),
+        "tbl_deleted_accounts": old_deleted_accounts(engine, deleted_accounts),
     }
+
+
+def _delete_late_conversations(engine: AsyncEngine) -> DeleteBatch:
+    """Hesap silindikten sonra, elde kalan token'la açılmış sohbetleri de siler."""
+    workspace_ids = select(deleted_accounts.c.workspace_id).where(
+        may_get_late_data(deleted_accounts)
+    )
+
+    async def delete_late() -> int:
+        async with AsyncSession(engine) as session, session.begin():
+            return await delete_conversations_of(session, workspace_ids, DELETED_ACCOUNT_KEPT_FOR)
+
+    return delete_late
 
 
 def _purge_conversations(engine: AsyncEngine) -> DeleteBatch:

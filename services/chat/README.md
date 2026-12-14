@@ -6,7 +6,7 @@ Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durd
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
 
 ## Sahip olduğu veri
-sohbetler, mesajlar, mesaj içerikleri (şifreli), outbox, işlenmiş olaylar. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
+sohbetler, mesajlar, mesaj içerikleri (şifreli), outbox, işlenmiş olaylar, silinmiş hesapların listesi. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
 
 ## Yayınladığı olaylar
 message.completed, message.failed
@@ -14,7 +14,7 @@ message.completed, message.failed
 ## Dinlediği olaylar
 user.registered (anonim sohbeti yeni hesaba bağlamak için), media.completed ve media.failed (görsel ve video cevabını mesaja bağlamak için), user.deleted (sohbetleri silmek için)
 
-Şu an yalnızca `user.registered` dinleniyor ve olay gelince bir şey yapılmıyor, çünkü misafirin sohbeti Faz 5'te gelecek. `user.deleted` işleyicisini #198'in ikinci parçasında, medya olaylarınınkini Faz 8'de yazacağım.
+`user.registered` gelince şimdilik bir şey yapılmıyor, çünkü misafirin sohbeti Faz 5'te gelecek. Medya olaylarının işleyicisini Faz 8'de yazacağım. `user.deleted` olayını `account` #199'da yayınlamaya başlayacak.
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.
 
@@ -63,7 +63,7 @@ Hangi olayı hangi kodun işlediği `worker.py` içindeki `HANDLERS` tablosunda 
 
 Yarıda kalan cevaplara bekçi görev bakar (`application/close_stale_answers.py`). Dakikada bir, 7 dakikadan eski olup hâlâ açık duran cevapları bulur, onları `failed` (`interrupted`) yapar ve `message.failed` olayını yazar. Ana anahtara ihtiyacı yok, çünkü mesajın metnine dokunmuyor. Üretici aynı anda yazarsa yalnızca ilk davranan kazanır.
 
-Temizlik görevi saatte bir çalışır, ilki worker açılınca başlar (`adapters/cleanup.py`). Zamanı gelen sohbetleri mesajlarıyla birlikte, 24 saati dolan istek anahtarlarını, gönderileli 7 gün olan olayları ve işleneli 90 gün olan olay kayıtlarını siler. Süreler ve nedenleri [SCHEMA.md](SCHEMA.md#temizlik) dosyasında. Sildiği satır sayısını log'a `cleanup.deleted` olarak yazar.
+Temizlik görevi saatte bir çalışır, ilki worker açılınca başlar (`adapters/cleanup.py`). Zamanı gelen sohbetleri mesajlarıyla birlikte, 24 saati dolan istek anahtarlarını, gönderileli 7 gün olan olayları ve işleneli 90 gün olan olay kayıtlarını siler. Hesap silindikten sonra açılmış sohbetleri de bulup siler. Süreler ve nedenleri [SCHEMA.md](SCHEMA.md#temizlik) dosyasında. Sildiği satır sayısını log'a `cleanup.deleted` olarak yazar.
 
 ## Mesaj gönderme
 
@@ -123,6 +123,10 @@ Kullanıcı sohbetin başlığını ve model seçimini değiştirebilir. İstekt
 Silinen sohbet hemen görünmez olur. Satırları tabloda kalır, `purge_after` alanına 30 gün sonrası yazılır. Süre `application/manage_conversations.py` içindeki `DELETED_KEPT_FOR` değerindedir. O zaman gelince satırları `chat-worker`'ın temizlik görevi kalıcı olarak siler.
 
 Silinen sohbette akan bir cevap varsa durdurulur. Yol durdurma ucundakiyle aynıdır, üretilen kısım ücretlendirilir. Aynı sohbeti ikinci kez silmek yine `204` döner ve temizlik zamanını ertelemez.
+
+### Hesap silme
+
+`user.deleted` gelince worker o hesabın bütün sohbetlerini gizler ve 10 dakika sonrası için silinmeye ayırır. Daha önce silinmiş sohbetler de 30 günü beklemez. Akan cevaba durdurma işareti koyar, cevabı üreten API süreci işareti en geç bir saniyede görür. Kod `application/delete_account.py` ve `adapters/deleted_accounts.py` dosyalarında, süre `domain/deleted_account.py` içindeki `DELETED_ACCOUNT_KEPT_FOR` değerinde. Kuralın tamamı [SCHEMA.md](SCHEMA.md#hesap-silme)'de.
 
 ## Mesaj şifreleme
 
