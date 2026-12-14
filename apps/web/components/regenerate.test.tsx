@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { toTurns } from "@/lib/turns";
+import { ModelsProvider } from "@/lib/use-models";
 import { stubPage } from "@/test/page";
 import { META, sse } from "@/test/sse";
 
@@ -54,16 +55,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function open(...messages: ReturnType<typeof message>[]) {
-  const saved = { id: "c1", olderCursor: null, ...toTurns(messages) };
+  const saved = { id: "c1", modelId: null, olderCursor: null, ...toTurns(messages) };
   render(
-    <Chat
-      name="Ayşe"
-      workspaceId="w1"
-      saved={saved}
-      onAsked={() => {}}
-      onStarted={() => {}}
-      onConsentRequired={() => {}}
-    />,
+    <ModelsProvider first={[]}>
+      <Chat
+        name="Ayşe"
+        workspaceId="w1"
+        saved={saved}
+        onAsked={() => {}}
+        onStarted={() => {}}
+        onConsentRequired={() => {}}
+      />
+    </ModelsProvider>,
   );
 }
 

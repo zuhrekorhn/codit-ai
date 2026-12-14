@@ -6,6 +6,7 @@ import { Home } from "@/app/home";
 import { ChatApp } from "@/components/chat-app";
 import { gatewayClient, getSession } from "@/lib/bff";
 import { loadConversation, loadConversations } from "@/lib/conversation";
+import { loadModels } from "@/lib/models";
 import { loadVisitor } from "@/lib/profile";
 
 export default async function Page({ params }: PageProps<"/sohbet/[id]">) {
@@ -16,9 +17,10 @@ export default async function Page({ params }: PageProps<"/sohbet/[id]">) {
 
   const { name, workspaceId } = visitor;
   const client = gatewayClient(accessToken);
-  const [conversation, conversations] = await Promise.all([
+  const [conversation, conversations, models] = await Promise.all([
     loadConversation(client, workspaceId, id),
     loadConversations(client, workspaceId),
+    loadModels(client),
   ]);
   if (conversation.status === "missing") notFound();
   if (conversation.status !== "ready") {
@@ -35,7 +37,8 @@ export default async function Page({ params }: PageProps<"/sohbet/[id]">) {
       name={name}
       workspaceId={workspaceId}
       conversations={conversations}
-      saved={conversation.saved}
+      models={models}
+      saved={conversation.data}
     />
   );
 }

@@ -1,12 +1,14 @@
 // Giriş yapan kullanıcının ekranı: kenar çubuğu ve seçili sohbet. Hangi sohbetin açık olduğunu
 // adres söyler. Sohbet değişince sayfa baştan açılmaz, bu yüzden liste yerinde kalır.
 "use client";
+import type { ModelSummary } from "@codit/api-client";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import type { ConversationPage } from "@/lib/conversation";
 import type { SavedChat } from "@/lib/use-chat";
 import { useConversations } from "@/lib/use-conversations";
+import { ModelsProvider } from "@/lib/use-models";
 
 import { Chat } from "./chat";
 import { SavedConversation } from "./saved-conversation";
@@ -17,6 +19,8 @@ type Props = {
   workspaceId: string;
   // Listenin ilk bölümü. null ise okunamamıştır.
   conversations: ConversationPage | null;
+  // Seçilebilen modeller. null ise okunamamıştır.
+  models: ModelSummary[] | null;
   // Sayfa bir sohbetin adresiyle açıldıysa o sohbet. Sonradan açılanları tarayıcı okur.
   saved?: SavedChat;
 };
@@ -32,7 +36,7 @@ type View = {
   startedId: string | null;
 };
 
-export function ChatApp({ name, workspaceId, conversations, saved }: Props) {
+export function ChatApp({ name, workspaceId, conversations, models, saved }: Props) {
   const list = useConversations(workspaceId, conversations);
   const router = useRouter();
   const id = usePathname().match(/^\/sohbet\/([^/]+)$/)?.[1] ?? null;
@@ -83,11 +87,13 @@ export function ChatApp({ name, workspaceId, conversations, saved }: Props) {
     <div className="flex h-dvh flex-col md:flex-row">
       <Sidebar name={name} list={list} activeId={id} onOpen={open} onDelete={remove} />
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        {view.id === null || view.startedId || isFromServer ? (
-          <Chat key={view.key} saved={isFromServer || undefined} {...chat} />
-        ) : (
-          <SavedConversation key={view.key} id={view.id} {...chat} />
-        )}
+        <ModelsProvider first={models}>
+          {view.id === null || view.startedId || isFromServer ? (
+            <Chat key={view.key} saved={isFromServer || undefined} {...chat} />
+          ) : (
+            <SavedConversation key={view.key} id={view.id} {...chat} />
+          )}
+        </ModelsProvider>
       </main>
     </div>
   );

@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { ChatApp } from "@/components/chat-app";
 import { gatewayClient, getSession } from "@/lib/bff";
 import { loadConversations } from "@/lib/conversation";
+import { loadModels } from "@/lib/models";
 import { loadVisitor } from "@/lib/profile";
 
 import { Consent } from "./consent";
@@ -25,6 +26,11 @@ export default async function Page({ searchParams }: PageProps<"/">) {
   const { name, workspaceId } = visitor;
   // Token'ı olmayan ziyaretçi yukarıda "anonymous" olarak ayrıldı.
   const client = gatewayClient(accessToken!);
-  const conversations = await loadConversations(client, workspaceId);
-  return <ChatApp name={name} workspaceId={workspaceId} conversations={conversations} />;
+  const [conversations, models] = await Promise.all([
+    loadConversations(client, workspaceId),
+    loadModels(client),
+  ]);
+  return (
+    <ChatApp name={name} workspaceId={workspaceId} conversations={conversations} models={models} />
+  );
 }

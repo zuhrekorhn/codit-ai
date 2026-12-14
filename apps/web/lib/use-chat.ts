@@ -3,15 +3,18 @@ import { useEffect, useReducer, useState } from "react";
 
 import { type AnswerEvent, ask, cancel, follow, regenerate } from "./answer";
 import { type Answer, isSuccessful, type OpenAnswer, type Turn } from "./turns";
+import { useModelChoice } from "./use-model-choice";
 
-// Daha önce kaydedilmiş sohbet.
-export type SavedChat = {
-  id: string;
+// Kayıtlı mesajların bir bölümü.
+export type SavedMessages = {
   turns: Turn[];
   open: OpenAnswer | null;
   // Daha eski soruların imleci. null ise sohbetin başı ekrandadır.
   olderCursor: string | null;
 };
+
+// Daha önce kaydedilmiş sohbet. modelId null ise model otomatik seçilir.
+export type SavedChat = { id: string; modelId: string | null } & SavedMessages;
 
 export type ChatEvents = {
   onAsked: () => void;
@@ -36,7 +39,7 @@ const THINKING: Answer = { status: "thinking", text: "", variant: 1 };
 const NOT_ANSWERING = { openId: null, stop: "idle" } as const;
 
 type Action =
-  | { type: "older"; older: SavedChat }
+  | { type: "older"; older: SavedMessages }
   | { type: "asked"; key: string; text: string }
   // key: hangi soru. requestKey: isteğin Idempotency-Key'i.
   | { type: "regenerating"; key: string; requestKey: string }
@@ -57,6 +60,7 @@ export function useChat(
     stop: "idle",
   });
   const [draft, setDraft] = useState("");
+  const model = useModelChoice(workspaceId, state.conversationId, saved?.modelId ?? null);
   const isBusy = state.turns.some(({ answer }) => !isSettled(answer));
 
   // Sayfa cevap hazırlanırken yenilendiyse o cevap beklenir.
@@ -95,9 +99,11 @@ export function useChat(
     setDraft("");
     dispatch({ type: "asked", key, text });
     onAsked();
+    await model.whenSaved();
     for await (const event of ask({
       workspaceId,
       conversationId: state.conversationId,
+      modelId: model.modelId,
       text,
       key,
     })) {
@@ -116,6 +122,7 @@ export function useChat(
     const { key } = turn;
     const requestKey = turn.regenerateFailed?.key ?? crypto.randomUUID();
     dispatch({ type: "regenerating", key, requestKey });
+    await model.whenSaved();
     for await (const event of regenerate(workspaceId, turn.answer.id, requestKey)) {
       dispatch({ type: "answer", key, event });
       if (event.type === "started") onStarted(event.conversationId);
@@ -123,11 +130,11 @@ export function useChat(
     }
   }
 
-  function addOlder(older: SavedChat) {
+  function addOlder(older: SavedMessages) {
     dispatch({ type: "older", older });
   }
 
-  return { ...state, draft, setDraft, isBusy, send, requestStop, regenerateLast, addOlder };
+  return { ...state, model, draft, setDraft, isBusy, send, requestStop, regenerateLast, addOlder };
 }
 
 function isConsentRequired(event: AnswerEvent) {

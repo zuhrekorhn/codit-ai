@@ -4,8 +4,9 @@ import { type ComponentProps, type ReactNode, useEffect, useState } from "react"
 import { Button } from "@codit/ui/components/button";
 
 import { browserClient } from "@codit/api-client/browser";
-import { type LoadedConversation, loadConversation } from "@/lib/conversation";
+import { type Loaded, loadConversation } from "@/lib/conversation";
 import { rejectedText } from "@/lib/problem-text";
+import type { SavedChat } from "@/lib/use-chat";
 
 import { Chat } from "./chat";
 
@@ -13,7 +14,7 @@ type Props = { id: string } & Omit<ComponentProps<typeof Chat>, "saved">;
 
 export function SavedConversation({ id, ...chat }: Props) {
   const { workspaceId } = chat;
-  const [loaded, setLoaded] = useState<LoadedConversation | null>(null);
+  const [loaded, setLoaded] = useState<Loaded<SavedChat> | null>(null);
   const [attempt, setAttempt] = useState(1);
 
   useEffect(() => {
@@ -22,7 +23,7 @@ export function SavedConversation({ id, ...chat }: Props) {
 
   switch (loaded?.status) {
     case "ready":
-      return <Chat saved={loaded.saved} {...chat} />;
+      return <Chat saved={loaded.data} {...chat} />;
     case "missing":
       return <Problem text={rejectedText("not_found")} />;
     case "signed-out":

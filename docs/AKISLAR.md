@@ -58,6 +58,18 @@ Tablolarda adı geçen parçalar:
 
 **Bakılacak dosyalar:** [use-chat.ts](../apps/web/lib/use-chat.ts), [send_message.py](../services/chat/chat_service/application/send_message.py), [create_completion.py](../services/model/model_service/application/create_completion.py)
 
+### Model seçme
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | Mesaj kutusunun sağ altında "Otomatik" yazar. Dokunmazsa modeli Codit AI seçer. | `model` kuraldaki modeli kullanır. |
+| 2 | "Otomatik"e basar ve listeden bir model seçer. | Liste `model`'den gelir, içinde yalnızca aktif modeller vardır. `chat` seçimi sohbete kaydeder. Sohbet yeniyse seçim ilk soruyla gider. |
+| 3 | Sohbeti sonra yeniden açar, seçtiği model yerinde durur. | `chat` sohbetle birlikte seçimi de gönderir. |
+
+**Seçtiği model sonradan kapatılırsa:** Mesaj kutusunun üstünde modelin adıyla birlikte artık kullanılamadığını okur ve başka bir model seçer. Seçmeden soru gönderirse soru kutuya geri döner.
+
+**Bakılacak dosyalar:** [model-picker.tsx](../apps/web/components/model-picker.tsx), [use-model-choice.ts](../apps/web/lib/use-model-choice.ts), [browse_models.py](../services/model/model_service/application/browse_models.py)
+
 ### Cevabı durdurma
 
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |

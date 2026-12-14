@@ -10,7 +10,7 @@ const REJECTED: Record<string, string> = {
   insufficient_credit: "Kredin bu mesaja yetmiyor.",
   too_long: "Mesajın çok uzun. En fazla 100.000 karakter yazabilirsin.",
   context_too_long: "Mesajın bu model için çok uzun. Kısaltıp yeniden dene.",
-  model_not_available: "Seçtiğin model şu an kullanılamıyor.",
+  model_not_available: "Seçtiğin model artık kullanılamıyor. Mesaj kutusundan başka bir model seç.",
   not_found: "Bu sohbet bulunamadı. Silinmiş olabilir.",
   unauthenticated: "Oturumun sona ermiş. Yeniden giriş yapman gerekiyor.",
   consent_required: "Devam etmeden önce metinleri onaylaman gerekiyor.",
@@ -32,6 +32,11 @@ export function rejectedText(code: string) {
 export function changeFailedText(code: string) {
   const isKnown = code === "not_found" || code === "unauthenticated";
   return isKnown ? rejectedText(code) : "İşlem tamamlanamadı. Biraz sonra yeniden dene.";
+}
+
+export function modelFailedText(code: string) {
+  const isKnown = code === "not_found" || code === "unauthenticated";
+  return isKnown ? rejectedText(code) : "Model değiştirilemedi. Biraz sonra yeniden dene.";
 }
 
 export function ratingFailedText(code: string) {

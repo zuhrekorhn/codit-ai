@@ -2,6 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { SavedChat } from "@/lib/use-chat";
+import { ModelsProvider } from "@/lib/use-models";
 import { stubPage } from "@/test/page";
 import { META, sse } from "@/test/sse";
 
@@ -41,9 +43,17 @@ beforeEach(() => {
   });
   stubPage();
   started = vi.fn();
-  render(<Chat {...props()} />);
+  open();
 });
 afterEach(cleanup);
+
+function open(saved?: SavedChat) {
+  render(
+    <ModelsProvider first={[]}>
+      <Chat {...props()} saved={saved} />
+    </ModelsProvider>,
+  );
+}
 
 const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Mesajın" });
 const sendButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Gönder" });
@@ -312,8 +322,14 @@ test("yenilenen sayfada eski mesajlar durur, hazırlanan cevap beklenir", async 
       answer: { variant: 1, status: "thinking" as const, text: "" },
     },
   ];
-  const saved = { id: "c1", olderCursor: null, turns, open: { key: "s2", messageId: "m2" } };
-  render(<Chat {...props()} saved={saved} />);
+  const saved = {
+    id: "c1",
+    modelId: null,
+    olderCursor: null,
+    turns,
+    open: { key: "s2", messageId: "m2" },
+  };
+  open(saved);
 
   expect(screen.getByText("Cevap bir")).toBeDefined();
   write("Üç");
@@ -336,7 +352,7 @@ function openLongChat() {
   cleanup();
   const answer = { variant: 1, status: "finished" as const, text: "Cevap üç" };
   const turns = [{ key: "s3", question: "Üç", variants: 1, answer }];
-  render(<Chat {...props()} saved={{ id: "c1", olderCursor: "üçten önce", turns, open: null }} />);
+  open({ id: "c1", modelId: null, olderCursor: "üçten önce", turns, open: null });
 }
 const olderButton = () => screen.queryByRole("button", { name: "Daha eski mesajları göster" });
 const questions = () => screen.getAllByRole("article").map((turn) => turn.textContent);

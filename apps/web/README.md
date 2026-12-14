@@ -2,7 +2,7 @@
 
 Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden, oturum, Keycloak ve gateway ile konuşan ortak sunucu kodu `packages/bff` paketinden geliyor.
 
-Şu an kullanıcı giriş yapıyor, ilk girişte sözleşmeyi ve aydınlatma metnini onaylıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor, yeniden üretiyor ya da beğeniyor ve eski sohbetlerine kenar çubuğundan dönüyor. İsteğe bağlı izinlerini sonradan değiştirebiliyor, hesabını da kendisi silebiliyor.
+Şu an kullanıcı giriş yapıyor, ilk girişte sözleşmeyi ve aydınlatma metnini onaylıyor, mesaj yazıyor, isterse modeli kendisi seçiyor, cevabı akarken görüyor, isterse durduruyor, yeniden üretiyor ya da beğeniyor ve eski sohbetlerine kenar çubuğundan dönüyor. İsteğe bağlı izinlerini sonradan değiştirebiliyor, hesabını da kendisi silebiliyor.
 
 ## Çalıştırmak
 
@@ -72,6 +72,16 @@ Dönülecek sayfa, giriş denemesinin şifreli çerezinde durur. Adresten okumuy
 5. İlk parçayla birlikte adres `/sohbet/<kimlik>` olur. Sayfa yenilenirse eski mesajlar okunur ve hazırlanan cevap aynı şekilde beklenir.
 6. Soru sunucuya hiç ulaşmazsa en fazla iki kez daha gönderilir. Her denemede aynı `Idempotency-Key` gittiği için ikinci bir cevap üretilmez.
 7. "Durdur" düğmesi `chat`'ten cevabı kesmesini ister. Akış `chat` cevabı kapatınca biter, o ana kadar gelen metin ekranda kalır ve kaydedilir. İstek ulaşmazsa cevap akmaya devam eder ve düğmeye yeniden basılabilir.
+
+## Model seçimi
+
+1. Seçici mesaj kutusunun sağ altında, "Gönder"in yanında durur. "Otomatik" seçiliyse modeli `model` servisi seçer. Yeni sohbet her zaman "Otomatik" ile başlar.
+2. Yeni sohbette seçim ilk soruyla birlikte gider. Açılmış sohbette seçim hemen `chat`'e kaydedilir ve sayfa yenilenince yerinde durur. Soru, yeni seçim kaydedilmeden gönderilmez.
+3. Seçim kaydedilemezse ekran son kaydedilen modele döner ve nedenini yazar.
+4. Model listesi sayfayla birlikte gelir. Menü açılınca yeniden okunur, bu yüzden admin'in yeni açtığı model sayfa yenilenmeden görünür.
+5. Seçili model sonradan kapatıldıysa kullanıcı bunu modelin adıyla görür ve başka bir model seçer. Kapatılmış modelin adı listede olmadığı için `GET /v1/models/{model_id}` ucundan okunur.
+
+Model adlarını `lib/use-models.tsx` tutar. Seçimin nasıl kaydedildiği `lib/use-model-choice.ts` dosyasında.
 
 ## Cevabı yeniden üretmek
 
@@ -169,6 +179,10 @@ npm run build         # canlıya çıkacak hali derler
 | `lib/use-versions.ts` | Bir sorunun cevapları arasında gezme |
 | `lib/use-chat.ts`                      | Ekrandaki sohbetin durumu                                                             |
 | `lib/turns.ts` | Kayıtlı mesajları soru-cevap çiftlerine çevirir |
+| `components/model-picker.tsx` | Yazı kutusundaki model seçici |
+| `lib/models.ts` | Modelleri `model` servisinden okur |
+| `lib/use-models.tsx` | Model adları ve seçilebilen modellerin listesi |
+| `lib/use-model-choice.ts` | Sohbetin model seçimi ve kaydedilmesi |
 | `lib/use-conversations.ts` | Kenar çubuğundaki listenin durumu |
 | `lib/conversation.ts` | Sohbet listesini ve mesajları okur, sohbetin adını değiştirir ve siler |
 | `lib/use-follow-bottom.ts`             | Cevap akarken kaydırma                                                                |
