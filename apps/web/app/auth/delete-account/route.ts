@@ -1,25 +1,25 @@
 // Hesap silme ekranındaki düğmenin gittiği adres. Parolanın yakında girilip girilmediğini account
 // denetler. Girilmemişse kullanıcı Keycloak'a gider ve silme ekranına geri döner.
+import { logError } from "@codit/bff/log";
+import { isExpiring } from "@codit/bff/session";
 import { webCookies } from "iron-session";
 
-import { config } from "@/lib/config";
+import { config, getLoginAttempt, getSession } from "@/lib/bff";
 import { gatewayClient } from "@/lib/gateway";
 import { refreshLogin, startLogin } from "@/lib/keycloak";
-import { logError } from "@/lib/log";
 import { ProblemError } from "@/lib/profile";
-import { getLoginAttempt, getSession, isExpiring } from "@/lib/session";
 
 const SCREEN = "/hesap/sil";
 
 export async function POST(request: Request) {
   // Başka bir site kullanıcının hesabını silemesin.
-  if (request.headers.get("origin") !== config.webUrl()) {
+  if (request.headers.get("origin") !== config.appUrl()) {
     return new Response(null, { status: 403 });
   }
   const headers = new Headers();
   const cookies = webCookies(request, headers);
   const session = await getSession(cookies);
-  if (!session.accessToken || !session.refreshToken) return goTo(config.webUrl(), headers);
+  if (!session.accessToken || !session.refreshToken) return goTo(config.appUrl(), headers);
 
   try {
     // proxy.ts /auth/ adreslerinde çalışmaz. Ekranı okuyan kullanıcının token'ı bitmiş olabilir.
@@ -38,12 +38,12 @@ export async function POST(request: Request) {
     if (error) throw new ProblemError(error.code);
   } catch (error) {
     logError("account_delete_failed", error);
-    return goTo(`${config.webUrl()}${SCREEN}?silme=hata`, headers);
+    return goTo(`${config.appUrl()}${SCREEN}?silme=hata`, headers);
   }
 
   // Keycloak'taki oturumları account kapattı, burada yalnızca çerez kalır.
   session.destroy();
-  return goTo(`${config.webUrl()}/?hesap=silindi`, headers);
+  return goTo(`${config.appUrl()}/?hesap=silindi`, headers);
 }
 
 function goTo(url: string | URL, headers: Headers) {

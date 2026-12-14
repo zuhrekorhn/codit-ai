@@ -1,18 +1,18 @@
 // chat, token'da onay göremeyince tarayıcı buraya gelir. account'un kaydı token'dan yeniyse token
 // güncellenir, onay gerçekten eksikse bu söylenir (contracts/openapi/README.md, "Zorunlu onaylar").
+import { logError } from "@codit/bff/log";
+import { problem } from "@codit/bff/problem";
+import { isExpiring } from "@codit/bff/session";
 import { webCookies } from "iron-session";
 
-import { config } from "@/lib/config";
+import { config, getSession } from "@/lib/bff";
 import { refreshLogin } from "@/lib/keycloak";
-import { logError } from "@/lib/log";
-import { problem } from "@/lib/problem";
 import { openProfile } from "@/lib/profile";
-import { getSession, isExpiring } from "@/lib/session";
 
 export type Renewed = { is_consent_missing: boolean };
 
 export async function POST(request: Request) {
-  if (request.headers.get("origin") !== config.webUrl()) return problem(403, "forbidden");
+  if (request.headers.get("origin") !== config.appUrl()) return problem(403, "forbidden");
   const headers = new Headers();
   const session = await getSession(webCookies(request, headers));
   if (!session.accessToken || !session.refreshToken) return problem(401, "unauthenticated");

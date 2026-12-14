@@ -2,8 +2,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { getSession } from "@/lib/bff";
 import { loadVisitor } from "@/lib/profile";
-import { getSession } from "@/lib/session";
 
 import { DeleteAccount, type Notice } from "./delete-account";
 

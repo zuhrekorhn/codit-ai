@@ -1,8 +1,8 @@
 // Keycloak ile konuşan tek dosya. Kuralları ADR 0012'de.
+import type { Session } from "@codit/bff/session";
 import * as client from "openid-client";
 
-import { config } from "./config";
-import type { Session } from "./session";
+import { config } from "./bff";
 
 const CLIENT_ID = "codit-web";
 const TIMEOUT_SECONDS = 5;
@@ -33,7 +33,7 @@ function discover() {
 }
 
 function redirectUri() {
-  return `${config.webUrl()}/auth/callback`;
+  return `${config.appUrl()}/auth/callback`;
 }
 
 // returnTo verilirse oturumu açık olan kullanıcıya da parola sorulur, girişten sonra oraya dönülür.

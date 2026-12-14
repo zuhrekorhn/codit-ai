@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@codit/api-client": "0.0.0",
+    "@codit/bff": "0.0.0",
     "@codit/ui": "0.0.0",
     "eventsource-parser": "4.1.3",
     "iron-session": "9.1.1",

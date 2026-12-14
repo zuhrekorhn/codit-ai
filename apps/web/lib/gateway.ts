@@ -1,7 +1,7 @@
 // Servislere giden istekler. Hepsi gateway'den (Traefik) geçer.
 import { createApiClient } from "@codit/api-client";
 
-import { config } from "./config";
+import { config } from "./bff";
 
 const TIMEOUT_MS = 5000;
 // İlk denemeden sonra en fazla 2 tekrar, aralarında bu kadar beklenir.

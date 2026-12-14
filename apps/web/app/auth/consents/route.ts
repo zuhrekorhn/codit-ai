@@ -1,17 +1,17 @@
 // Onay ekranındaki ve izinler ekranındaki formları kaydeder. Kararların geçerli olup olmadığını account denetler.
 import type { ConsentType } from "@codit/api-client";
+import { logError } from "@codit/bff/log";
+import { isExpiring } from "@codit/bff/session";
 import { webCookies } from "iron-session";
 
-import { config } from "@/lib/config";
+import { config, getSession } from "@/lib/bff";
 import { gatewayClient } from "@/lib/gateway";
 import { refreshLogin } from "@/lib/keycloak";
-import { logError } from "@/lib/log";
 import { ProblemError } from "@/lib/profile";
-import { getSession, isExpiring } from "@/lib/session";
 
 export async function POST(request: Request) {
   // Başka bir site kullanıcının adına onay veremesin.
-  if (request.headers.get("origin") !== config.webUrl()) {
+  if (request.headers.get("origin") !== config.appUrl()) {
     return new Response(null, { status: 403 });
   }
   const headers = new Headers();
@@ -64,7 +64,7 @@ function decisionsOf(form: FormData) {
 }
 
 function backTo(path: string, headers: Headers) {
-  headers.set("location", config.webUrl() + path);
+  headers.set("location", config.appUrl() + path);
   // 303: tarayıcı sayfayı POST ile değil GET ile açar.
   return new Response(null, { status: 303, headers });
 }

@@ -1,8 +1,8 @@
 // Sohbet listesini ve kayıtlı bir sohbetin mesajlarını okur. Sayfa açılırken sunucuda, sohbetler
 // arasında gezerken tarayıcıda çalışır. İsteği yollayan istemciyi çağıran verir.
 import type { Conversation, createApiClient, Rating } from "@codit/api-client";
+import { logError } from "@codit/bff/log";
 
-import { logError } from "./log";
 import { type Answer, toAnswer, toTurns } from "./turns";
 import type { SavedChat } from "./use-chat";
 
