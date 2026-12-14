@@ -3,8 +3,7 @@ import { logError } from "@codit/bff/log";
 import { problem } from "@codit/bff/problem";
 import { webCookies } from "iron-session";
 
-import { config, getSession } from "@/lib/bff";
-import { relay } from "@/lib/gateway";
+import { config, getSession, relay } from "@/lib/bff";
 
 export { handle as DELETE, handle as GET, handle as PATCH, handle as POST, handle as PUT };
 

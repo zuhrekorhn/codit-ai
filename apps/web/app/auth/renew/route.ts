@@ -5,9 +5,7 @@ import { problem } from "@codit/bff/problem";
 import { isExpiring } from "@codit/bff/session";
 import { webCookies } from "iron-session";
 
-import { config, getSession } from "@/lib/bff";
-import { refreshLogin } from "@/lib/keycloak";
-import { openProfile } from "@/lib/profile";
+import { config, getSession, openProfile, refreshLogin } from "@/lib/bff";
 
 export type Renewed = { is_consent_missing: boolean };
 

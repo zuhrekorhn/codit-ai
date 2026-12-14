@@ -1,10 +1,9 @@
 // Giriş yapan kişinin account'taki profili.
 import type { ConsentType } from "@codit/api-client";
 import { logError } from "@codit/bff/log";
-import type { Session } from "@codit/bff/session";
+import { ProblemError } from "@codit/bff/problem";
 
-import { gatewayClient } from "./gateway";
-import { refreshLogin } from "./keycloak";
+import { gatewayClient } from "./bff";
 import { isPublished, legalTitle } from "./legal";
 
 export type AskedConsent = {
@@ -35,18 +34,6 @@ export type Visitor =
   // Giriş tamam, ama account profili açamadı ya da token'da kimlikler henüz yok.
   | { status: "preparing" }
   | { status: "unavailable" };
-
-// İlk girişte profili açar. Kullanıcının kimlikleri ve zorunlu onayları (uid, wids, consents)
-// Keycloak'a bu çağrıda yazılır, bu yüzden onları taşıyan yeni bir token alınır. Profil zaten
-// varsa çağrının zararı yok.
-export async function openProfile(login: Pick<Session, "accessToken" | "refreshToken">) {
-  const { data, error } = await gatewayClient(login.accessToken).POST("/v1/me");
-  if (error) throw new ProblemError(error.code);
-  return {
-    session: await refreshLogin(login.refreshToken),
-    isConsentMissing: data.consents_required.length > 0,
-  };
-}
 
 export async function loadVisitor(accessToken: string | undefined): Promise<Visitor> {
   if (!accessToken) return { status: "anonymous" };
@@ -110,11 +97,5 @@ export async function loadConsents(accessToken: string): Promise<ConsentRecord[]
   } catch (error) {
     logError("consents_load_failed", error);
     return null;
-  }
-}
-
-export class ProblemError extends Error {
-  constructor(readonly code: string) {
-    super(code);
   }
 }

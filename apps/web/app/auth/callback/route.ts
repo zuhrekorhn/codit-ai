@@ -1,9 +1,7 @@
 import { logError } from "@codit/bff/log";
 import { webCookies } from "iron-session";
 
-import { config, getLoginAttempt, getSession } from "@/lib/bff";
-import { finishLogin } from "@/lib/keycloak";
-import { openProfile } from "@/lib/profile";
+import { config, finishLogin, getLoginAttempt, getSession, openProfile } from "@/lib/bff";
 
 // Keycloak kullanıcıyı buraya geri yollar. Adresteki kod token'a çevrilip oturuma yazılır.
 export async function GET(request: Request) {

@@ -1,13 +1,11 @@
 // Onay ekranındaki ve izinler ekranındaki formları kaydeder. Kararların geçerli olup olmadığını account denetler.
 import type { ConsentType } from "@codit/api-client";
 import { logError } from "@codit/bff/log";
+import { ProblemError } from "@codit/bff/problem";
 import { isExpiring } from "@codit/bff/session";
 import { webCookies } from "iron-session";
 
-import { config, getSession } from "@/lib/bff";
-import { gatewayClient } from "@/lib/gateway";
-import { refreshLogin } from "@/lib/keycloak";
-import { ProblemError } from "@/lib/profile";
+import { config, gatewayClient, getSession, refreshLogin } from "@/lib/bff";
 
 export async function POST(request: Request) {
   // Başka bir site kullanıcının adına onay veremesin.

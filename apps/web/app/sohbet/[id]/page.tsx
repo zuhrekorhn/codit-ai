@@ -4,9 +4,8 @@ import { notFound, redirect } from "next/navigation";
 
 import { Home } from "@/app/home";
 import { ChatApp } from "@/components/chat-app";
-import { getSession } from "@/lib/bff";
+import { gatewayClient, getSession } from "@/lib/bff";
 import { loadConversation, loadConversations } from "@/lib/conversation";
-import { gatewayClient } from "@/lib/gateway";
 import { loadVisitor } from "@/lib/profile";
 
 export default async function Page({ params }: PageProps<"/sohbet/[id]">) {

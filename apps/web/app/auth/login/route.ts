@@ -1,8 +1,7 @@
 import { logError } from "@codit/bff/log";
 import { webCookies } from "iron-session";
 
-import { config, getLoginAttempt } from "@/lib/bff";
-import { startLogin } from "@/lib/keycloak";
+import { config, getLoginAttempt, startLogin } from "@/lib/bff";
 
 // Kullanıcıyı Keycloak'ın giriş sayfasına yollar.
 export async function GET(request: Request) {
