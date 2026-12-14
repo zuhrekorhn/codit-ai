@@ -8,6 +8,8 @@ type Outsider = Exclude<Visitor, { status: "ready" | "consent" }>;
 type Props = {
   visitor: Outsider;
   loginFailed: boolean;
+  // Kullanıcı hesabını az önce sildi.
+  accountDeleted?: boolean;
   // "Tekrar dene"nin açacağı adres.
   retryHref?: string;
 };
@@ -22,11 +24,12 @@ export function Home(props: Props) {
   );
 }
 
-function Actions({ visitor, loginFailed, retryHref = "/" }: Props) {
+function Actions({ visitor, loginFailed, accountDeleted, retryHref = "/" }: Props) {
   switch (visitor.status) {
     case "anonymous":
       return (
         <>
+          {accountDeleted && <p role="status">Hesabın silindi ve oturumun kapandı.</p>}
           {loginFailed && <Alert>Giriş tamamlanamadı. Tekrar dener misin?</Alert>}
           <LinkButton href="/auth/login">Giriş yap</LinkButton>
         </>

@@ -58,8 +58,12 @@ export function Consent({ asked, saveFailed }: Props) {
           Devam et
         </Button>
       </form>
-      <div className="self-center">
+      <div className="flex flex-wrap justify-center gap-3">
         <LogoutButton />
+        {/* Onay vermek istemeyen kullanıcı da hesabını silebilir. */}
+        <Button asChild size="lg" variant="ghost">
+          <a href="/hesap/sil">Hesabımı sil</a>
+        </Button>
       </div>
     </main>
   );

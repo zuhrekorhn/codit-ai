@@ -35,7 +35,7 @@ Tablolarda adı geçen parçalar:
 | 2 | Kutuları işaretleyip "Devam et" düğmesine basar. | Her karar, metnin sürümüyle birlikte yeni bir satır olarak yazılır. "Hayır" da kaydedilir. |
 | 3 | Sohbet ekranına geçer. | Zorunlu onaylar Keycloak'a da yazılır. `chat` her soruda onlara bakar. |
 
-**Onaylamazsa:** Soru soramaz. İsterse çıkış yapabilir. Onay vermeden hesabını silebilmesi **planlanan** silme ekranıyla gelecek (#200).
+**Onaylamazsa:** Soru soramaz. İsterse çıkış yapabilir ya da aynı ekrandaki "Hesabımı sil" ile hesabını silebilir (5. akış).
 
 **Metin değişirse:** Yeni sürüm yayımlanınca aynı ekranı bir kez daha görür.
 
@@ -89,11 +89,20 @@ Kullanım sayıları `usage`'da kalır, çünkü içinde mesaj yoktur.
 
 ## 5. Hesap silme
 
-Silme ekranı **planlanan** iştir (#200). Arkadaki adımların hepsi hazır.
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | Sol altta adına basıp "Hesabımı sil"i seçer. Onay vermediyse aynı seçenek onay ekranındadır. | Henüz bir şey olmaz. |
+| 2 | Ne silineceğini okur. Ekran bunu geri alamayacağını ve aynı e-postayla ancak 25 gün sonra üye olabileceğini söyler. "Vazgeç" onu sohbete götürür. | Henüz bir şey olmaz. |
+| 3 | "Hesabımı kalıcı olarak sil" düğmesine basar. | `account` parolasını son 5 dakikada girip girmediğine bakar. Girdiyse hesap hemen silinir ve 5. adıma geçilir. |
+| 4 | Girmediyse Keycloak'ın sayfasında parolasını yeniden yazar ve silme ekranına döner. Ekran hesabın henüz silinmediğini söyler, düğmeye bir kez daha basar. | Açık kalmış bir bilgisayarda başkası hesabı silemesin diye parola istenir. |
+| 5 | Açılış sayfasında "Hesabın silindi ve oturumun kapandı." yazısını görür. | Aşağıdaki tablo başlar. |
+
+**Bir şey ters giderse:** Parolası doğrulanmazsa ya da silme başarısız olursa ekran nedenini söyler. Hesap durur, Ayşe yeniden deneyebilir.
+
+### Sildikten sonra
 
 | Ne zaman | Ayşe ne yaşar | Arkada ne olur |
 | --- | --- | --- |
-| Silmeden önce | Son 5 dakikada parolasını girmediyse yeniden girer. | Açık kalmış bir bilgisayarda başkası hesabı silemesin diye istenir. |
 | Hemen | Oturumları kapanır. Açık kalan bir sayfa en geç 5 dakika içinde geçersiz olur. | `account` hesabı silinmiş sayar, Keycloak'taki girişi kapatır ve diğer servislere haber verir. |
 | Birkaç saniye sonra | Sohbetleri kaybolur. | `chat` sohbetleri gizler ve akan cevabı durdurur. `usage` kayıtlardan kimliğini çıkarır, sayılar kalır. |
 | 10 dakika sonra | Bir şey görmez. | Sohbetleri kalıcı silinmeye hazır olur. Saatte bir çalışan temizlik görevi siler. |
@@ -111,4 +120,4 @@ Silme ekranı **planlanan** iştir (#200). Arkadaki adımların hepsi hazır.
 
 Silinen hesap geri alınamaz. Perplexity ve Spotify gibi bir geri dönüş süresi koymayı düşündüm, şimdilik koymadım (14 Aralık 2026).
 
-**Bakılacak dosyalar:** [delete_account.py (account)](../services/account/account_service/application/delete_account.py), [deleted_accounts.py (chat)](../services/chat/chat_service/adapters/deleted_accounts.py), [DATA_RETENTION.md](DATA_RETENTION.md)
+**Bakılacak dosyalar:** [delete-account.tsx](../apps/web/app/hesap/sil/delete-account.tsx), [delete-account/route.ts](../apps/web/app/auth/delete-account/route.ts), [delete_account.py (account)](../services/account/account_service/application/delete_account.py), [deleted_accounts.py (chat)](../services/chat/chat_service/adapters/deleted_accounts.py), [DATA_RETENTION.md](DATA_RETENTION.md)

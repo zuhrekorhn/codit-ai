@@ -19,7 +19,7 @@ export type Visitor =
   | { status: "anonymous" }
   | { status: "ready"; name: string; workspaceId: string }
   // Zorunlu bir onayı eksik. Sohbetten önce onay ekranını görür.
-  | { status: "consent"; asked: AskedConsent[] }
+  | { status: "consent"; name: string; asked: AskedConsent[] }
   // Giriş tamam, ama account profili açamadı ya da token'da kimlikler henüz yok.
   | { status: "preparing" }
   | { status: "unavailable" };
@@ -41,7 +41,8 @@ export async function loadVisitor(accessToken: string | undefined): Promise<Visi
   try {
     const { data, error } = await gatewayClient(accessToken).GET("/v1/me");
     if (data?.consents_required.length) {
-      return { status: "consent", asked: await askedConsents(accessToken, data.consents_required) };
+      const asked = await askedConsents(accessToken, data.consents_required);
+      return { status: "consent", name: data.user.display_name, asked };
     }
     if (data) {
       // İlk sürümde herkesin tek, kişisel bir çalışma alanı var.
