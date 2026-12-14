@@ -10,6 +10,7 @@ from codit_platform.db import NAMING_CONVENTION
 from codit_platform.outbox import outbox_table
 from sqlalchemy import (
     UUID,
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -70,6 +71,30 @@ workspace_members = Table(
     Column("role", Text, nullable=False),
     _timestamp("created_at"),
     CheckConstraint("role IN ('owner', 'member')", name="role"),
+)
+
+# Onay geçmişi. Her karar yeni bir satırdır, satırlar değiştirilmez.
+consents = Table(
+    "tbl_consents",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("user_id", UUID(as_uuid=True), ForeignKey("tbl_users.id"), nullable=False),
+    Column("consent_type", Text, nullable=False),
+    Column("document_version", Text, nullable=False),
+    Column("granted", Boolean, nullable=False),
+    _timestamp("created_at"),
+    CheckConstraint(
+        "consent_type IN ('terms', 'privacy_notice', 'product_improvement', "
+        "'cross_border_transfer', 'marketing')",
+        name="consent_type",
+    ),
+)
+# "Bu kullanıcının her türdeki son kararı ne?"
+Index(
+    "ix_tbl_consents_latest",
+    consents.c.user_id,
+    consents.c.consent_type,
+    consents.c.created_at.desc(),
 )
 
 # Giden olaylar (user.registered, user.deleted). Tanımı libs/platform'da,
