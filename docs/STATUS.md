@@ -263,6 +263,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #238'in servis tarafını yazdım. `GET /v1/models` sohbette seçilebilen modelleri döner. `GET /v1/models/{model_id}` sonradan kapatılmış modelin de adını verir, böylece eski cevabın hangi modelle yazıldığı görünebilecek.
 - #238'in ikinci parçası: kullanıcı mesaj kutusundan model seçebiliyor. Seçim sohbete kaydediliyor. Seçilen model sonradan kapatılırsa kullanıcı bunu görüyor ve başka bir model seçiyor. Sırada cevabın hangi modelle yazıldığını göstermek var.
 - #238 tamam: cevabın altında onu yazan modelin adı görünüyor. Model sonradan kapatılsa da eski cevapta adı duruyor.
+- #248'in ilk parçası: gösterimde kullanacağım iki örnek modeli hazırladım. Cevapları örnek olduklarını söylüyor. Hata veren, yavaş akan ve yarıda kesilen modeller artık kapalı geliyor, kullanıcının listesinde görünmüyor. Model listesi de Türkçe alfabeye göre sıralanıyor.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları da hazır (#237). Admin model ekliyor, deniyor, açıp kapatıyor ve düzenliyor. Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.

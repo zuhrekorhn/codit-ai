@@ -35,11 +35,12 @@ def _names(client: TestClient) -> list[str]:
     return [item["display_name"] for item in client.get(URL).json()["items"]]
 
 
-def test_aktif_metin_modelleri_adina_gore_siralanir(client: TestClient) -> None:
+def test_aktif_metin_modelleri_listelenir(client: TestClient) -> None:
     assert _names(client) == [
-        "Hata veren sahte model",
-        "Sahte model",
+        "Örnek model",
         "Yarıda kesilen sahte model",
+        "Ayrıntılı örnek model",
+        "Hata veren sahte model",
         "Yavaş sahte model",
     ]
 
@@ -48,7 +49,7 @@ def test_model_yalnizca_kullanicinin_gorecegi_alanlari_tasir(client: TestClient)
     expected = {
         "id": str(FAKE_MODEL_ID),
         "code": "fake-chat",
-        "display_name": "Sahte model",
+        "display_name": "Örnek model",
         "provider": "openai",
         "kind": "text",
         "capabilities": [],
@@ -65,7 +66,7 @@ def test_aktif_olmayan_model_listede_yoktur(
 ) -> None:
     _change(engine, FAKE_MODEL_ID, **values)
 
-    assert "Sahte model" not in _names(client)
+    assert "Örnek model" not in _names(client)
 
 
 def test_gorsel_modeli_listede_yoktur(client: TestClient, engine: Engine) -> None:
@@ -92,7 +93,7 @@ def test_kapatilan_modelin_adi_okunabilir(client: TestClient, engine: Engine) ->
 
     response = client.get(f"{URL}/{FAKE_MODEL_ID}")
 
-    assert (response.status_code, response.json()["display_name"]) == (200, "Sahte model")
+    assert (response.status_code, response.json()["display_name"]) == (200, "Örnek model")
 
 
 @pytest.mark.parametrize("values", [{"status": "test"}, CLOSED], ids=["test", "inactive"])

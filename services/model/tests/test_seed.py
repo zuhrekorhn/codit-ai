@@ -27,7 +27,7 @@ def _count(connection: Connection, table: Table) -> int:
     return connection.execute(select(func.count()).select_from(table)).scalar_one()
 
 
-def test_aktif_modeller_gecerli_fiyatiyla_eklenir(connection: Connection) -> None:
+def test_modeller_gecerli_fiyatiyla_eklenir(connection: Connection) -> None:
     seed(connection)
 
     rows = connection.execute(
@@ -35,13 +35,27 @@ def test_aktif_modeller_gecerli_fiyatiyla_eklenir(connection: Connection) -> Non
         .join(model_prices, model_prices.c.model_id == models.c.id)
         .where(model_prices.c.valid_from <= func.now())
     ).all()
-    assert sorted(row.code for row in rows) == ["fake-chat", "fake-cut", "fake-error", "fake-slow"]
+    assert sorted(row.code for row in rows) == [
+        "fake-chat",
+        "fake-cut",
+        "fake-detailed",
+        "fake-error",
+        "fake-slow",
+    ]
     for row in rows:
-        assert (row.kind, row.status) == ("text", "active")
+        assert row.kind == "text"
         assert (row.context_window, row.max_output_tokens) == (128_000, 4_096)
         assert row.activated_at is not None
         # 1 milyon token için giriş 3 $, çıkış 15 $.
         assert (row.input_per_mtok, row.output_per_mtok) == (300_000_000, 1_500_000_000)
+
+
+def test_yalnizca_duzgun_cevap_veren_modeller_aciktir(connection: Connection) -> None:
+    """Hata veren ya da yavaş akan model kullanıcının listesinde görünmemeli."""
+    seed(connection)
+
+    active = select(models.c.code).where(models.c.status == "active").order_by(models.c.code)
+    assert list(connection.execute(active).scalars()) == ["fake-chat", "fake-detailed"]
 
 
 def test_default_ve_trial_kurallari_hizli_modeli_gosterir(connection: Connection) -> None:
@@ -83,7 +97,7 @@ def test_tekrar_calisinca_elle_yapilan_degisiklik_kalir(connection: Connection) 
 
     seed(connection)
 
-    assert [_count(connection, t) for t in (models, model_prices, routing_rules)] == [5, 4, 2]
+    assert [_count(connection, t) for t in (models, model_prices, routing_rules)] == [6, 5, 2]
     status = select(models.c.status).where(models.c.id == fake_id)
     assert connection.execute(status).scalar_one() == "inactive"
     primaries = connection.execute(select(routing_rules.c.primary_model_id)).scalars().all()

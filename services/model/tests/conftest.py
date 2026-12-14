@@ -13,9 +13,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import Connection, Engine, create_engine, text
+from sqlalchemy import Connection, Engine, create_engine, text, update
 
-from model_service.adapters.tables import metadata
+from model_service.adapters.tables import metadata, models
 from model_service.config import ModelApiSettings
 from model_service.main import create_app
 from model_service.seed import seed
@@ -95,10 +95,11 @@ def admin_client(admin_app: FastAPI, sign_in: Callable[[list[str]], None]) -> It
 
 @pytest.fixture
 def seeded(empty_database_url: str, admin_client: TestClient) -> None:
-    """Dört sahte model. default ve trial kuralları fake-chat'i gösterir."""
+    """Beş sahte model, hepsi açık. default ve trial kuralları fake-chat'i gösterir."""
     engine = create_engine(empty_database_url)
     with engine.begin() as connection:
         seed(connection)
+        connection.execute(update(models).values(status="active", deactivated_at=None))
     engine.dispose()
 
 

@@ -43,17 +43,17 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 
 ### Başlangıç verisi
 
-Admin paneli Faz 4'te geliyor. O zamana kadar kataloğu şu komut doldurur:
+Boş bir kataloğu şu komut doldurur:
 
 ```
 uv run python -m model_service.seed
 ```
 
-Komut LiteLLM'deki dört sahte modeli, fiyatlarını, `default` ve `trial` kurallarını ekler. İki kural da `fake-chat`'i gösterir. `fake-slow`, `fake-error` ve `fake-cut` elle seçilir, ne yaptıkları `infra/README.md`'de yazıyor. Var olan kayda dokunmaz, yani tekrar çalıştırmak zararsızdır. `docker compose` ile açınca `model-seed` adımı onu kendisi çalıştırır. Komutu migration'a koymadım, çünkü migration canlıda da çalışacak ve sahte modeller canlıya gitmemeli. Fiyatları gerçek değil, maliyet hesabını deneyebilmek için yazdım.
+Komut LiteLLM'deki beş sahte modeli, fiyatlarını, `default` ve `trial` kurallarını ekler. İki kural da `fake-chat`'i gösterir. `fake-chat` ve `fake-detailed` açık gelir. `fake-slow`, `fake-error` ve `fake-cut` kapalı gelir, yoksa kullanıcının model listesinde görünürlerdi. Modellerin ne yaptıkları `infra/README.md`'de yazıyor. Var olan kayda dokunmaz, yani tekrar çalıştırmak zararsızdır. `docker compose` ile açınca `model-seed` adımı onu kendisi çalıştırır. Komutu migration'a koymadım, çünkü migration canlıda da çalışacak ve sahte modeller canlıya gitmemeli. Fiyatları gerçek değil, maliyet hesabını deneyebilmek için yazdım.
 
 ## Kullanıcının gördüğü modeller
 
-`GET /v1/models` sohbette seçilebilen modelleri adına göre sıralı döner. Listede yalnızca aktif metin modelleri olur. `GET /v1/models/{model_id}` tek bir modeli döner ve sonradan kapatılmış modeli de bulur. Site eski bir cevabın hangi modelle yazıldığını bu uçtan öğrenir. Hiç açılmamış model `404` alır, çünkü onunla yazılmış bir cevap olamaz.
+`GET /v1/models` sohbette seçilebilen modelleri döner. Listeyi ada göre site sıralar, çünkü tarayıcı Türkçe alfabeyi biliyor. Listede yalnızca aktif metin modelleri olur. `GET /v1/models/{model_id}` tek bir modeli döner ve sonradan kapatılmış modeli de bulur. Site eski bir cevabın hangi modelle yazıldığını bu uçtan öğrenir. Hiç açılmamış model `404` alır, çünkü onunla yazılmış bir cevap olamaz.
 
 İki uç da yalnızca kullanıcıya gösterilecek alanları döner. Fiyat, geçit adı ve durum cevapta yoktur. Uçlar `api/models.py` dosyasında, kurallar `application/browse_models.py` dosyasında.
 

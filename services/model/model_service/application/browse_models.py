@@ -11,9 +11,8 @@ class BrowseModels:
         self._models = models
 
     async def selectable(self) -> list[ManagedModel]:
-        """Sohbette seçilebilen modeller, ekranda görünen ada göre sıralı."""
-        found = await self._models.all(status="active", kind="text")
-        return sorted(found, key=lambda model: model.display_name.casefold())
+        """Sohbette seçilebilen modeller."""
+        return await self._models.all(status="active", kind="text")
 
     async def once_active(self, model_id: uuid.UUID) -> ManagedModel:
         """Kapatılmış modeli de verir. Hiç açılmamış model kullanıcı için yoktur."""
