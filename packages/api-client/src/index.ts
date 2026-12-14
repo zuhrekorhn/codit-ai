@@ -2,7 +2,7 @@ import createClient, { type ClientOptions } from "openapi-fetch";
 
 import type { components as AccountComponents, paths as AccountPaths } from "./generated/account";
 import type { components as ChatComponents, paths as ChatPaths } from "./generated/chat";
-import type { paths as ModelPaths } from "./generated/model";
+import type { components as ModelComponents, paths as ModelPaths } from "./generated/model";
 
 // /internal/ uçlarını çıkarır. Onları yalnızca servisler birbirine karşı kullanır,
 // gateway de dışarıya açmaz.
@@ -30,3 +30,8 @@ export type StreamMeta = ChatSchemas["StreamMeta"];
 export type StreamDelta = ChatSchemas["StreamDelta"];
 export type StreamDone = ChatSchemas["StreamDone"];
 export type StreamError = ChatSchemas["StreamError"];
+
+// Yönetim panelinin kullandığı model türleri.
+type ModelSchemas = ModelComponents["schemas"];
+export type AdminModel = ModelSchemas["AdminModel"];
+export type PriceAmounts = ModelSchemas["PriceAmounts"];

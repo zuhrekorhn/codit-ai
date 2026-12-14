@@ -1,18 +1,20 @@
+// Panelin ilk sayfasının testleri.
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { loadAccess } from "@/lib/admin";
+import type { Access } from "@/lib/access";
+import { loadAdmin } from "@/lib/admin";
 
 import Page from "./page";
 
 // Oturumu okuyan kısım Next'in isteğine bağlı. Kararı veren accessOf lib/access.test.ts'te deneniyor.
-vi.mock("@/lib/admin", () => ({ loadAccess: vi.fn() }));
+vi.mock("@/lib/admin", () => ({ loadAdmin: vi.fn() }));
 
-beforeEach(() => vi.mocked(loadAccess).mockReset());
+beforeEach(() => vi.mocked(loadAdmin).mockReset());
 afterEach(cleanup);
 
-async function open(access: Awaited<ReturnType<typeof loadAccess>>, query = {}) {
-  vi.mocked(loadAccess).mockResolvedValue(access);
+async function open(access: Exclude<Access, "ready">, query = {}) {
+  vi.mocked(loadAdmin).mockResolvedValue({ access });
   const props = { params: Promise.resolve({}), searchParams: Promise.resolve(query) };
   render(await Page(props));
 }
@@ -31,13 +33,12 @@ test("giriş başarısız olunca söylenir", async () => {
   expect(screen.getByRole("alert").textContent).toBe("Giriş tamamlanamadı. Tekrar dener misin?");
 });
 
-test("yetkisi olmayan kullanıcı panelin içini görmez, çıkış yapabilir", async () => {
+test("yetkisi olmayan kullanıcıya söylenir, çıkış yapabilir", async () => {
   await open("forbidden");
 
   expect(screen.getByRole("alert").textContent).toBe("Bu hesabın yönetim paneline yetkisi yok.");
   expect(screen.getByText(/siteden de çıkmış olursun/)).toBeDefined();
   expect(screen.getByRole("button", { name: "Çıkış yap" })).toBeDefined();
-  expect(screen.queryByText(/Model ekranları/)).toBeNull();
 });
 
 test("profili açılamayan admin yeniden deneyebilir", async () => {
@@ -47,13 +48,12 @@ test("profili açılamayan admin yeniden deneyebilir", async () => {
   expect(screen.getByRole("link", { name: "Tekrar dene" }).getAttribute("href")).toBe(
     "/auth/login",
   );
-  expect(screen.queryByText(/Model ekranları/)).toBeNull();
 });
 
-test("admin panelin içini görür", async () => {
-  await open("ready");
+test("admin model listesine gider", async () => {
+  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never });
+  const props = { params: Promise.resolve({}), searchParams: Promise.resolve({}) };
 
-  expect(screen.getByText(/Model ekranları/)).toBeDefined();
-  expect(screen.getByRole("button", { name: "Çıkış yap" })).toBeDefined();
-  expect(screen.queryByRole("alert")).toBeNull();
+  // Next yönlendirmeyi bir hata fırlatarak yapar, gidilecek adres hatanın içindedir.
+  await expect(Page(props)).rejects.toMatchObject({ digest: expect.stringContaining("/modeller") });
 });

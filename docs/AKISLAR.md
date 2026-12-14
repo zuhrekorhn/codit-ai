@@ -146,7 +146,7 @@ Bu akışta Ayşe bir admin. Panel siteden ayrı bir adreste açılır.
 | --- | --- | --- |
 | 1 | Panelin adresini açar ve "Giriş yap" düğmesine basar. | Panel onu Keycloak'ın sayfasına yollar. |
 | 2 | Parolasını yazar. Sitede oturumu açık olsa da parola sorulur. | Panel, parolanın bu giriş sırasında yazıldığına bakar. |
-| 3 | Panelin içini görür. Model ekranları **planlanan**. | Panel, token'ında admin rolü olup olmadığına bakar. Siteye hiç girmemişse `account` profilini açar. |
+| 3 | Katalogdaki modelleri durumları, fiyatları ve kurallarıyla görür. Modeli değiştirmek ve yeni model eklemek **planlanan**. | Panel, token'ında admin rolü olup olmadığına bakar. Siteye hiç girmemişse `account` profilini açar. |
 | 4 | "Çıkış yap" düğmesine basar. | Keycloak'taki oturumu kapanır. Sitedeki oturumu da en geç 5 dakika içinde kapanır. Siteden çıkınca panel de aynı şekilde kapanır. |
 
 Panel 1 saat boş kalınca ya da girişten 12 saat sonra kendiliğinden kapanır.

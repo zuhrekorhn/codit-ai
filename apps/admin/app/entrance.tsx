@@ -5,7 +5,7 @@ import { LogoutButton } from "@codit/ui/components/logout-button";
 
 import type { Access } from "@/lib/access";
 
-type Props = { access: Exclude<Access, "ready">; loginFailed: boolean };
+type Props = { access: Exclude<Access, "ready">; loginFailed?: boolean };
 
 export function Entrance(props: Props) {
   return (

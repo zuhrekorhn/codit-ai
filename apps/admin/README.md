@@ -2,7 +2,7 @@
 
 Yönetim paneli. Modelleri, fiyatları ve yönlendirme kurallarını buradan yöneteceğim. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden, oturum ve Keycloak ile konuşan ortak sunucu kodu `packages/bff` paketinden geliyor.
 
-Şu an admin giriş yapabiliyor, panelin içi henüz boş. Model ekranları #237 ile gelecek.
+Şu an admin giriş yapıyor ve katalogdaki modelleri görüyor. Modeli deneme, açma, kapama, düzenleme ve ekleme ekranlarını #237 ile yazıyorum.
 
 ## Çalıştırmak
 
@@ -28,7 +28,7 @@ Giriş sitedekiyle aynı adımlardan geçer, onları [apps/web/README.md](../web
 | Admin, ama profili açılamamış | "Tekrar dene" ve çıkış düğmeleri |
 | Admin | Panelin içi |
 
-Yeni yazılan her sayfa, veri okumadan önce `loadAccess()` çağırmalı ve sonuç `ready` değilse `Entrance` ekranını göstermeli. Bu kontrolü ortak çerçeveye (`layout.tsx`) koymadım, çünkü Next.js sayfalar arasında gezerken çerçeveyi yeniden çalıştırmıyor. Asıl kontrolü yine servisler yapar, admin olmayan bir token'a `403` dönerler.
+Yeni yazılan her sayfa, veri okumadan önce `loadAdmin()` çağırmalı ve sonuç `ready` değilse `Entrance` ekranını göstermeli. Servislere ulaşan istemciyi yalnızca `loadAdmin()` veriyor ve onu yalnızca admin için veriyor. Kontrolü unutan bir sayfa bu yüzden veri de okuyamaz. Bu kontrolü ortak çerçeveye (`layout.tsx`) koymadım, çünkü Next.js sayfalar arasında gezerken çerçeveyi yeniden çalıştırmıyor. Asıl kontrolü yine servisler yapar, admin olmayan bir token'a `403` dönerler.
 
 Siteye hiç girmemiş bir admin'in token'ında `uid` ve `wids` bulunmaz. Giriş sırasında `account`'ta profili açılır ve token yenilenir. Admin olmayan kullanıcı için profil açılmaz.
 
@@ -47,12 +47,18 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 
 | Dosya | Görevi |
 |---|---|
-| `app/page.tsx` | İlk sayfa |
+| `app/page.tsx` | İlk adres. Admin'i model listesine yollar, diğerlerine giriş ekranını gösterir |
+| `app/modeller/page.tsx` | Model listesi |
+| `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi, üst menü ve çıkış |
+| `components/model-list.tsx` | Listenin görünümü |
+| `lib/models.ts` | Modelleri servisten okur |
+| `lib/price-text.ts` | Fiyatı dolar olarak yazar, yuvarlamaz |
+| `lib/model-text.ts` | Durum ve sağlayıcı adlarının ekrandaki karşılığı |
 | `app/entrance.tsx` | İçeri giremeyen ziyaretçinin gördüğü ekran |
 | `app/auth/` | Giriş, Keycloak'tan dönüş ve çıkış adresleri. İşi `packages/bff` yapar |
 | `app/api/v1/` | Panelin ekranlarının admin uçlarına ulaştığı kapı. İşi `packages/bff` yapar |
 | `lib/access.ts` | Token'a bakıp kullanıcının ne görebileceğini söyler |
-| `lib/admin.ts` | Sayfaların çağırdığı yetki kontrolü, `loadAccess()` |
+| `lib/admin.ts` | Sayfaların çağırdığı yetki kontrolü, `loadAdmin()` |
 | `lib/bff.ts` | Panelin giriş ayarları: ortam değişkenlerinin, çerezlerin ve Keycloak istemcisinin adı, oturum süresi |
 | `proxy.ts` | Her sayfadan önce çalışır, token'ı yeniler ve güvenlik başlığını ekler |
 | `test/fake-servers.ts` | Testlerin panelin ayarlarıyla açtığı sahte Keycloak ve gateway. Kendileri `packages/bff`'te |

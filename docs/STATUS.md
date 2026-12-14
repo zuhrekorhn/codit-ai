@@ -252,9 +252,10 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #236'nın beşinci parçası: yönetim panelinin iskeletini `apps/admin`'e kurdum. Panel yerelde `http://localhost:3002` adresinde açılıyor, şimdilik boş bir ilk sayfası var. Çerezleri ve Keycloak istemcisi siteninkinden ayrı. CI artık iki uygulamayı da denetliyor ve derliyor.
 - #236'nın altıncı parçası: admin panele giriş yapabiliyor. Panel her girişte parolayı soruyor ve parolanın o giriş sırasında girildiğine bakıyor. Admin olmayan kullanıcı yalnızca yetkisi olmadığını söyleyen ekranı görüyor. Yerelde gerçek Keycloak ile iki test kullanıcısını da denedim, site ile panelin oturumları birbirine karışmadı.
 - #236'nın son parçası: panelin ekranları artık admin uçlarına ulaşabiliyor. Kapı yalnızca `/v1/admin/` adreslerine gidiyor. Yerelde gerçek Keycloak ve gateway ile profili olmayan bir admin'i, hesap değiştirmeyi ve çıkışın diğer uygulamayı da kapattığını denedim.
+- #237'nin ilk parçası: admin panele girince model listesini görüyor. Listede her modelin durumu, sağlayıcısı, fiyatı ve kullanıldığı kurallar var. Fiyatı yuvarlamadan yazıyorum, çünkü çok ucuz modellerde yuvarlanan fiyat yanlış görünürdü.
 
 ## Sıradaki adım
-- Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Sırada panelin model ekranları var (#237). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
+- Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranlarını altı küçük parçada yazıyorum (#237). Liste hazır, sırada model sayfası ve deneme düğmesi var. Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
 - Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekliyor. Anahtarları yönetime yapacağım gösterimden sonra isteyeceğim ve gösterime tek sayfalık bir açıklama hazırlayacağım (#248). Anahtarlar gelince her sağlayıcıda aylık harcama limitini ve veri ayarlarını kontrol edeceğim (ADR 0010).
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini gösterimden sonra soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.
