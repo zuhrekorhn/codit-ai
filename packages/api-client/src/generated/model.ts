@@ -180,6 +180,7 @@ export interface paths {
          * Yeni fiyat ekler (admin)
          * @description Eski fiyat değişmez, yeni bir satır eklenir. Fiyat geçmişten başlayamaz (karar 2026-12-09), böylece kaydedilmiş mesajların fiyat kopyasıyla fiyat tablosu çelişmez.
          *     valid_from gönderilmezse fiyat bir dakika sonra başlar. Gönderilirse en az bir dakika ileride olmalıdır, değilse 422 valid_from_in_past. Bu bir dakikalık pay, satırın kaydedilmesi sürerken ya da sunucuların saatleri biraz farklıyken yeni fiyatın bir mesaja geriye dönük uygulanmasını engeller.
+         *     valid_from 2100 yılından önce olmalı ve saat dilimi taşımalıdır, değilse 422 validation_failed. Sınır, yanlış yazılmış uç bir tarihin kaydedilmesini engeller.
          *     Fiyat modelin türüne uymalıdır: metin modeline token fiyatı, görsel modeline unit = image, video modeline unit = video_second. Uymazsa 422 kind_mismatch. Aynı anda başlayan bir fiyat varsa 409 price_exists.
          */
         post: operations["adminAddPrice"];

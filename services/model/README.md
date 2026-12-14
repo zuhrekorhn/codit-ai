@@ -61,6 +61,16 @@ Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{mode
 
 Bu üç uç önce modelin satırını kilitler, sonra modeli ve kurallarını okur. Kilitlemeden okusaydım, kontrolden hemen sonra yazılan bir kural pasif modeli gösterebilirdi. Kural yazan uç da (#235) aynı satırı kilitleyecek. Hiçbir şey değişmediyse denetim kaydı da yazılmaz.
 
+### Fiyatlar
+
+`GET /v1/admin/models/{model_id}/prices` modelin bütün fiyatlarını en yeniden eskiye döner. Her fiyatın yanında durumu yazar: geçmiş, şu anki ya da planlanmış. Durum saklanmaz, istek geldiğinde hesaplanır.
+
+`POST` aynı adrese yeni bir fiyat ekler, eski fiyat değişmez. Yeni fiyat en erken bir dakika sonra başlar. Başlangıç gönderilmezse de bir dakika sonrası yazılır. Kurallar `domain/price_history.py` dosyasında, sorgular `adapters/managed_prices.py` dosyasında.
+
+2100 yılı ve sonrası reddedilir. PostgreSQL 10000 yılını saklayabiliyor ama Python okuyamıyor. Böyle bir fiyat kaydedilseydi o modelin cevap istekleri de hata verirdi.
+
+Denetim kaydında fiyatın kimliği, başlangıcı ve tutarları bulunur. Kaydın hedefi modeldir, böylece bir modelin bütün geçmişi tek kimlikle aranır.
+
 ### Deneme isteği
 
 `POST /v1/admin/models/{model_id}/try` modele sabit, kısa bir mesaj gönderir ve sonucu döner. Kodu `application/try_model.py` dosyasında. Cevap en fazla 64 token olur, 20 saniye beklenir ve istek tekrar denenmez, çünkü gerçek modelde her deneme ücretlidir. Bu ücret kullanım kayıtlarına girmez.

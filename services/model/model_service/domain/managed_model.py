@@ -56,6 +56,12 @@ class PriceAmounts:
     unit_price: int | None
 
 
+def check_price_fits(kind: ModelKind, amounts: PriceAmounts) -> None:
+    """Metin modelinin token fiyatı, görsel ve video modelinin kendi birim fiyatı olur."""
+    if amounts.unit != _PRICE_UNITS[kind]:
+        raise KindMismatchError
+
+
 @dataclass(frozen=True)
 class NewModel:
     """Admin'in eklemek istediği model ve ilk fiyatı."""
@@ -72,8 +78,7 @@ class NewModel:
     price: PriceAmounts
 
     def __post_init__(self) -> None:
-        if self.price.unit != _PRICE_UNITS[self.kind]:
-            raise KindMismatchError
+        check_price_fits(self.kind, self.price)
 
 
 @dataclass(frozen=True)

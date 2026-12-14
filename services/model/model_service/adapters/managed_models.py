@@ -23,12 +23,14 @@ from model_service.domain.managed_model import (
     Price,
     PriceAmounts,
 )
+from model_service.domain.price_history import PriceExistsError
 from model_service.domain.selection import ModelKind, ModelStatus
 
 # Benzersizlik kuralının adı ve karşılığı olan hata (tables.py).
-_TAKEN: dict[str | None, type[Exception]] = {
+_CONSTRAINTS: dict[str | None, type[Exception]] = {
     "uq_tbl_models_code": ModelCodeTakenError,
     "uq_tbl_models_gateway_gateway_model_name": GatewayModelTakenError,
+    "uq_tbl_model_prices_model_id_valid_from": PriceExistsError,
 }
 
 # Denetim kaydına yazılan alanlar. Açılma ve kapanma zamanını kaydın kendi zamanı zaten söyler.
@@ -72,7 +74,7 @@ class SqlManagedModels:
             try:
                 await session.execute(insert(models).values(id=model_id, **fields))
             except IntegrityError as error:
-                raise _taken(error) from None
+                raise constraint_error(error) from None
             await session.execute(
                 insert(model_prices).values(
                     id=uuid.uuid4(),
@@ -118,7 +120,7 @@ class SqlManagedModels:
                     .values(updated_at=func.now(), **_fields(after, _CHANGEABLE))
                 )
             except IntegrityError as error:
-                raise _taken(error) from None
+                raise constraint_error(error) from None
             await write_audit_log(
                 session,
                 audit_logs,
@@ -137,10 +139,10 @@ def _fields(model: ManagedModel, names: tuple[str, ...]) -> dict[str, Any]:
     return {name: getattr(model, name) for name in names}
 
 
-def _taken(error: IntegrityError) -> Exception:
+def constraint_error(error: IntegrityError) -> Exception:
     """Hangi benzersizlik kuralına takıldı? Başka bir kuralsa hatayı olduğu gibi döner."""
     diagnostic = getattr(error.orig, "diag", None)
-    taken = _TAKEN.get(getattr(diagnostic, "constraint_name", None))
+    taken = _CONSTRAINTS.get(getattr(diagnostic, "constraint_name", None))
     return error if taken is None else taken()
 
 
@@ -168,7 +170,7 @@ async def _current_prices(session: AsyncSession, ids: list[uuid.UUID]) -> dict[u
         .where(model_prices.c.model_id.in_(ids), model_prices.c.valid_from <= func.now())
         .order_by(model_prices.c.model_id, model_prices.c.valid_from.desc())
     )
-    return {row.model_id: _price(row) for row in await session.execute(query)}
+    return {row.model_id: price_from_row(row) for row in await session.execute(query)}
 
 
 async def _rules(session: AsyncSession) -> dict[uuid.UUID, list[str]]:
@@ -181,7 +183,7 @@ async def _rules(session: AsyncSession) -> dict[uuid.UUID, list[str]]:
     return used
 
 
-def _price(row: Row[Any]) -> Price:
+def price_from_row(row: Row[Any]) -> Price:
     return Price(
         id=row.id,
         model_id=row.model_id,
