@@ -244,9 +244,10 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #235'in ilk parçası: admin modelin fiyat geçmişini görebiliyor ve yeni fiyat ekleyebiliyor. Yeni fiyat en erken bir dakika sonra başlıyor, ileri bir tarih de verilebiliyor. Bağımsız inceleme, çok uzak bir tarihin modeli bozabileceğini buldu. Bu yüzden 2100 ve sonrasını reddediyorum. Yerelde gerçek token'la denedim.
 - #235'in ikinci parçası: admin henüz başlamamış fiyatı silebiliyor. Başlamış fiyat silinemiyor, çünkü bir mesajda kullanılmış olabilir. Silinen fiyatın tutarları ve başlangıcı denetim kaydında kalıyor.
 - #235'in üçüncü parçası: admin yönlendirme kurallarını listeleyebiliyor ve silebiliyor. `default` ve `trial` kuralları silinemiyor, çünkü otomatik seçim ve misafir denemesi onlara bağlı.
+- #235'in son parçası: admin yönlendirme kuralı açabiliyor ve değiştirebiliyor. Kurala yalnızca aktif model yazılabiliyor. Uç modelleri kilitlediği için o sırada kapatılan bir model kurala giremiyor, bunu iki gerçek ucu aynı anda çalıştırarak denedim. Bununla #235 bitti.
 
 ## Sıradaki adım
-- Faz 4'te `model`'in fiyat ve yönlendirme kuralı uçlarını yazıyorum (#235). Geriye son parça olan kural yazma kaldı. Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
+- Faz 4'te sıradaki iş admin panelinin iskeleti ve admin girişi (#236). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
 - Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekliyor. Anahtarları yönetime yapacağım gösterimden sonra isteyeceğim ve gösterime tek sayfalık bir açıklama hazırlayacağım (#248). Anahtarlar gelince her sağlayıcıda aylık harcama limitini ve veri ayarlarını kontrol edeceğim (ADR 0010).
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini gösterimden sonra soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.

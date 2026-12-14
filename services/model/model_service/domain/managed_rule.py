@@ -1,8 +1,12 @@
 """Admin'in yönettiği yönlendirme kuralı (services/model/SCHEMA.md, tbl_routing_rules)."""
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+
+from model_service.domain.managed_model import KindMismatchError
+from model_service.domain.selection import ModelKind, ModelStatus
 
 # Kuralı olmayan görev türleri default'a, misafir mesajları trial'a düşer.
 REQUIRED_RULES = frozenset({"default", "trial"})
@@ -14,6 +18,22 @@ class RuleNotFoundError(Exception):
 
 class RuleRequiredError(Exception):
     """default ve trial kuralları silinemez, yalnızca değiştirilebilir."""
+
+
+class ModelNotActiveError(Exception):
+    """Kurala yazılmak istenen model yok ya da aktif değil."""
+
+
+@dataclass(frozen=True)
+class RuleModels:
+    """Kuralın gösterdiği modeller. Ana model ile yedek farklıdır."""
+
+    primary_model_id: uuid.UUID
+    fallback_model_id: uuid.UUID | None
+
+    def ids(self) -> list[uuid.UUID]:
+        primary, fallback = self.primary_model_id, self.fallback_model_id
+        return [primary] if fallback is None else [primary, fallback]
 
 
 @dataclass(frozen=True)
@@ -28,3 +48,15 @@ class ManagedRule:
 def check_deletable(task_type: str) -> None:
     if task_type in REQUIRED_RULES:
         raise RuleRequiredError
+
+
+def check_models(
+    task_type: str, wanted: RuleModels, found: Sequence[tuple[ModelStatus, ModelKind]]
+) -> None:
+    """Kurala yazılacak modellerin katalogdaki halleri (found) kurala uyuyor mu?"""
+    if len(found) < len(wanted.ids()) or any(status != "active" for status, _ in found):
+        raise ModelNotActiveError
+    kinds = {kind for _, kind in found}
+    # Sohbet mesajları bu kurallara düşer, görsel modeli onlara cevap veremez.
+    if len(kinds) > 1 or (task_type in REQUIRED_RULES and kinds != {"text"}):
+        raise KindMismatchError

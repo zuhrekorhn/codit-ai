@@ -59,7 +59,7 @@ Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{mode
 
 `PATCH /v1/admin/models/{model_id}` gönderilen alanları değiştirir. `/activate` ve `/deactivate` uçları modeli açar ve kapatır. Neyin değişebileceğini söyleyen kurallar `domain/model_change.py` dosyasında. Kuralda kullanılan model kapatılamaz, uç `409 model_in_use` döner.
 
-Bu üç uç önce modelin satırını kilitler, sonra modeli ve kurallarını okur. Kilitlemeden okusaydım, kontrolden hemen sonra yazılan bir kural pasif modeli gösterebilirdi. Kural yazan uç da (#235) aynı satırı kilitleyecek. Hiçbir şey değişmediyse denetim kaydı da yazılmaz.
+Bu üç uç önce modelin satırını kilitler, sonra modeli ve kurallarını okur. Kilitlemeden okusaydım, kontrolden hemen sonra yazılan bir kural pasif modeli gösterebilirdi. Kural yazan uç da aynı satırı kilitler. Hiçbir şey değişmediyse denetim kaydı da yazılmaz.
 
 ### Fiyatlar
 
@@ -78,6 +78,12 @@ Denetim kaydında fiyatın kimliği, başlangıcı ve tutarları bulunur. Kaydı
 `GET /v1/admin/routing-rules` bütün kuralları görev türüne göre sıralı döner. `DELETE /v1/admin/routing-rules/{task_type}` kuralı siler. Uçlar `api/admin_rules.py` dosyasında, sorgular `adapters/managed_rules.py` dosyasında.
 
 `default` ve `trial` kuralları silinemez, uç `409 rule_required` döner. Kuralı olmayan görev türleri `default`'a düşer, o silinseydi otomatik seçim çalışmazdı. `trial` silinseydi misafirlerin mesajları daha pahalı bir modele gidebilirdi.
+
+`PUT /v1/admin/routing-rules/{task_type}` kural yoksa açar ve `201` döner, varsa değiştirir ve `200` döner. Aynı değerler tekrar gelirse hiçbir şey yazılmaz. Kurala yalnızca aktif modeller yazılır. Ana model ile yedek aynı türde olmalıdır, `default` ve `trial` yalnızca metin modeli alır. Bu kurallar `domain/managed_rule.py` dosyasında.
+
+Uç önce iki modelin satırını kimlik sırasıyla kilitler, sonra aktif olup olmadıklarına bakar. Modeli kapatan uç aynı satırı beklediği için pasif bir model kurala giremez.
+
+Kuralı yazan komut eski değeri de döner (`RETURNING old`, PostgreSQL 18'de geldi). Eski değeri ayrı bir sorguyla okusaydım, araya giren bir istek yüzünden denetim kaydına yanlış değer yazılabilirdi.
 
 Denetim kaydında kuralın hedefi görev türünün adıdır, kayıtta kuralın gösterdiği modeller bulunur.
 

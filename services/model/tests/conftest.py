@@ -1,8 +1,11 @@
 """model testlerinin ortak fixture'ları."""
 
 import asyncio
+import time
 import uuid
 from collections.abc import Callable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import AbstractContextManager, contextmanager
 from typing import Any
 
 import httpx2
@@ -10,12 +13,14 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import create_engine
+from sqlalchemy import Connection, Engine, create_engine, text
 
 from model_service.adapters.tables import metadata
 from model_service.config import ModelApiSettings
 from model_service.main import create_app
 from model_service.seed import seed
+
+type Blocked = Callable[..., AbstractContextManager[list[Future[httpx2.Response]]]]
 
 
 @pytest.fixture
@@ -95,3 +100,47 @@ def seeded(empty_database_url: str, admin_client: TestClient) -> None:
     with engine.begin() as connection:
         seed(connection)
     engine.dispose()
+
+
+@pytest.fixture
+def engine(empty_database_url: str) -> Iterator[Engine]:
+    """Uygulamanın kullandığı veritabanına testin kendi bağlantısı."""
+    engine = create_engine(empty_database_url)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def blocked(engine: Engine) -> Blocked:
+    """Testin işlemi açıkken istekleri sırayla gönderir ve hepsi kilitte bekleyince bloğa girer.
+
+    Bloktan çıkınca testin işlemi commit edilir, istekler de devam eder.
+    """
+    waiting = text(
+        "SELECT count(*) FROM pg_stat_activity"
+        " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+
+    @contextmanager
+    def blocked(
+        other: Callable[[Connection], None], *requests: Callable[[], httpx2.Response]
+    ) -> Iterator[list[Future[httpx2.Response]]]:
+        answers: list[Future[httpx2.Response]] = []
+        auto = engine.execution_options(isolation_level="AUTOCOMMIT")
+        with (
+            ThreadPoolExecutor(len(requests)) as pool,
+            engine.connect() as connection,
+            auto.connect() as observer,
+        ):
+            other(connection)
+            for request in requests:
+                answers.append(pool.submit(request))
+                deadline = time.monotonic() + 10
+                while observer.scalar(waiting) != len(answers):
+                    assert not answers[-1].done(), f"istek beklemedi: {answers[-1].result()}"
+                    assert time.monotonic() < deadline, "istek kilitte beklemedi"
+                    time.sleep(0.02)
+            yield answers
+            connection.commit()
+
+    return blocked

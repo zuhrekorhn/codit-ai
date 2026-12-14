@@ -15,7 +15,11 @@ from model_service.domain.managed_model import (
     ModelCodeTakenError,
     ModelNotFoundError,
 )
-from model_service.domain.managed_rule import RuleNotFoundError, RuleRequiredError
+from model_service.domain.managed_rule import (
+    ModelNotActiveError,
+    RuleNotFoundError,
+    RuleRequiredError,
+)
 from model_service.domain.model_change import FieldLockedError, InvalidFieldError, ModelInUseError
 from model_service.domain.price_history import (
     PriceAlreadyEffectiveError,
@@ -45,6 +49,7 @@ _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     PriceExistsError: (409, "price_exists"),
     PriceAlreadyEffectiveError: (409, "price_already_effective"),
     ValidFromInPastError: (422, "valid_from_in_past"),
+    ModelNotActiveError: (422, "model_not_active"),
     RuleNotFoundError: (404, "not_found"),
     RuleRequiredError: (409, "rule_required"),
 }
