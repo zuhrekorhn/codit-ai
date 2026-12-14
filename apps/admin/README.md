@@ -38,7 +38,9 @@ Menü geniş ekranda solda, telefonda üstte durur. Her sayfanın başlığını
 
 Model listesi bir tablo. Arama modelin adına ve koduna bakar, büyük ve küçük harf ayırmaz. Dar ekranda sağlayıcı ve kurallar tabloda görünmez, onlar modelin sayfasında yazar.
 
-Model sayfasını ve formları aynı düzene #274 ile geçiriyorum.
+Modelin sayfasında bilgiler konularına göre kartlarda durur. Dene, düzenle ve aç düğmeleri başlığın sağındadır, kapatma "⋯" menüsündedir. Son işlemin sonucu başlığın altında yazar.
+
+Formları aynı düzene #274 ile geçiriyorum.
 
 ## Model eklemek
 
@@ -50,13 +52,13 @@ Form şimdilik yalnızca metin modeli ekliyor. Görsel ve video modelleri fal.ai
 
 ## Modeli denemek
 
-Modelin sayfasındaki "Dene" düğmesi modele kısa, sabit bir mesaj gönderir ve cevabı süresiyle gösterir. Gerçek modelde her deneme ücretlidir. Bu yüzden istek kendiliğinden tekrarlanmaz, deneme sürerken ikinci istek de gitmez. Servis modeli 20 saniye bekler. Tarayıcı 40 saniye bekler, çünkü servisten önce vazgeçseydi asıl sonuç kaybolurdu. Cevap yolda kaybolursa ekran, denemenin modele gitmiş olabileceğini söyler. Servis şimdilik yalnızca metin modellerini deniyor, diğerlerinde düğme çıkmaz.
+Modelin sayfasındaki "Dene" düğmesi modele kısa, sabit bir mesaj gönderir ve cevabı süresiyle gösterir. Gerçek modelde her deneme ücretlidir, düğmenin üstüne gelince bu yazar. Bu yüzden istek kendiliğinden tekrarlanmaz, deneme sürerken ikinci istek de gitmez. Servis modeli 20 saniye bekler. Tarayıcı 40 saniye bekler, çünkü servisten önce vazgeçseydi asıl sonuç kaybolurdu. Cevap yolda kaybolursa ekran, denemenin modele gitmiş olabileceğini söyler. Servis şimdilik yalnızca metin modellerini deniyor, diğerlerinde düğme çıkmaz.
 
 ## Modeli açmak ve kapatmak
 
 Açmadan önce her seferinde bir onay penceresi çıkar. Pencerede fiyat ve o sayfadaki son denemenin sonucu yazar. Denenmemiş bir model de açılabilir, pencere yalnızca denenmediğini söyler.
 
-Bir yönlendirme kuralında kullanılan model kapatılamaz. Sayfa hangi kurallarda olduğunu baştan yazar ve kapatma düğmesini göstermez. Sayfa açıldıktan sonra model bir kurala girerse servis `409 model_in_use` döner, kurallar o zaman pencerede yazar.
+Bir yönlendirme kuralında kullanılan model kapatılamaz. Sayfa hangi kurallarda olduğunu baştan yazar ve kapatma menüsünü göstermez. Sayfa açıldıktan sonra model bir kurala girerse servis `409 model_in_use` döner, kurallar o zaman pencerede yazar.
 
 ## Modeli düzenlemek
 
@@ -95,9 +97,10 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
 | `components/model-list.tsx` | Model tablosu, arama ve durum süzgeci |
 | `components/status-badge.tsx` | Modelin durumunu gösteren renkli etiket |
-| `components/model-details.tsx` | Modelin bütün bilgileri |
-| `components/model-actions.tsx` | Model sayfasındaki işler: deneme, açma ve kapama |
-| `components/model-status.tsx` | Açma ve kapama düğmeleri, onay penceresi |
+| `components/tags.tsx` | Kuralların ve yeteneklerin kısa etiketleri |
+| `components/model-screen.tsx` | Model sayfasının düzeni: başlıktaki düğmeler ve son işlemin sonucu |
+| `components/model-details.tsx` | Modelin bilgilerini gösteren kartlar |
+| `components/model-status.tsx` | Açma düğmesi, kapatma menüsü ve onay penceresi |
 | `components/add-model.tsx` | Ekleme formu |
 | `components/model-form.tsx` | Ekleme ve düzenleme formlarının ortak parçaları |
 | `components/edit-model.tsx` | Düzenleme formu |

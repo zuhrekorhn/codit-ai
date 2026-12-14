@@ -16,8 +16,11 @@ const UNKNOWN = "Sonuç alınamadı. Sayfayı yenileyip modelin durumuna bak.";
 
 export type StatusChange = "activate" | "deactivate";
 
-export function inUseText(rules: string[]) {
-  return `Bu model şu kurallarda kullanılıyor: ${rules.join(", ")}. Kapatmadan önce o kurallarda yerine başka bir model seçilmeli. Kuralları değiştirme ekranı henüz hazır değil.`;
+export const CHANGE_RULES_FIRST =
+  "Kapatmadan önce bu kurallarda yerine başka bir model seçilmeli. Kuralları değiştirme ekranı henüz hazır değil.";
+
+function inUseText(rules: string[]) {
+  return `Bu model şu kurallarda kullanılıyor: ${rules.join(", ")}. ${CHANGE_RULES_FIRST}`;
 }
 
 // Başarılıysa null döner.

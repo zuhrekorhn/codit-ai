@@ -10,6 +10,7 @@ import { PROVIDER_TEXT, STATUS_TEXT } from "@/lib/model-text";
 import { shortPriceText } from "@/lib/price-text";
 
 import { StatusBadge } from "./status-badge";
+import { Tags } from "./tags";
 
 type Status = AdminModel["status"];
 
@@ -126,25 +127,15 @@ function ModelRow({ model }: { model: AdminModel }) {
       <td className="hidden lg:table-cell">{PROVIDER_TEXT[model.provider]}</td>
       <td className="hidden text-right tabular-nums sm:table-cell">{price}</td>
       <td className="hidden lg:table-cell">
-        <Rules names={model.used_in_rules} />
+        {model.used_in_rules.length > 0 ? (
+          <Tags names={model.used_in_rules} />
+        ) : (
+          <span className="text-muted-foreground">Yok</span>
+        )}
       </td>
       <td>
         <StatusBadge status={model.status} />
       </td>
     </tr>
-  );
-}
-
-function Rules({ names }: { names: string[] }) {
-  if (names.length === 0) return <span className="text-muted-foreground">Yok</span>;
-  return (
-    // role: Safari, işareti kaldırılmış listeyi ekran okuyucuya liste olarak söylemiyor.
-    <ul role="list" className="flex flex-wrap gap-1">
-      {names.map((name) => (
-        <li key={name} className="rounded-sm bg-muted px-2 py-0.5 text-xs">
-          {name}
-        </li>
-      ))}
-    </ul>
   );
 }

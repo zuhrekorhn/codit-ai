@@ -1,9 +1,12 @@
 // "Dene" düğmesinin testleri. Panelin sunucusuna giden istek taklit edilir.
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { type Attempt, TryModel } from "./try-model";
+import { model } from "@/test/models";
+
+import { ModelScreen } from "./model-screen";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const send = vi.fn<(request: Request) => Promise<Response>>();
 
@@ -16,11 +19,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// Son denemeyi sayfada ModelActions tutuyor, açma penceresi de onu gösteriyor.
-function Trial() {
-  const [attempt, setAttempt] = useState<Attempt>(null);
-  return <TryModel modelId="m1" attempt={attempt} onAttempt={setAttempt} />;
-}
+const Trial = () => <ModelScreen model={model({ id: "m1" })} />;
 
 const result = (body: object) => Response.json({ error: null, answer: null, ...body });
 
@@ -94,6 +93,7 @@ test("deneme sürerken ikinci istek gitmez, odak düğmede kalır", async () => 
   expect(send).toHaveBeenCalledTimes(1);
   expect(button.getAttribute("aria-disabled")).toBe("true");
   expect(document.activeElement).toBe(button);
+  expect(screen.getByRole("status").textContent).toMatch(/En fazla 20 saniye/);
   await act(async () => answer(result({ answer: "Merhaba", latency_ms: 5 })));
   expect(button.getAttribute("aria-disabled")).toBe("false");
 });
@@ -107,6 +107,12 @@ test("tarayıcı, sunucudan önce vazgeçmez", async () => {
   expect(timeout.mock.calls[0]![0]).toBeGreaterThan(30_000);
 });
 
+test("denemeden önce ücretli olduğu söylenir", () => {
+  render(<Trial />);
+
+  expect(screen.getByRole("button", { name: "Dene" }).title).toMatch(/ücretlidir/);
+});
+
 test("giriş bağlantısı yalnızca oturum bitince çıkar", async () => {
   send.mockResolvedValue(Response.json({}, { status: 401 }));
   await tryOnce();
@@ -117,5 +123,5 @@ test("giriş bağlantısı yalnızca oturum bitince çıkar", async () => {
 
   send.mockResolvedValue(Response.json({}, { status: 403 }));
   await tryOnce();
-  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Yeniden giriş yap" })).toBeNull();
 });

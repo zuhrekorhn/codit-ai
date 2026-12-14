@@ -133,7 +133,7 @@ test.each([
   save();
 
   await waitFor(() => expect(errorOf(label)).toMatch(text));
-  expect(document.activeElement).toBe(input(label));
+  await waitFor(() => expect(document.activeElement).toBe(input(label)));
   expect(input("Sağlayıcı").value).toBe("anthropic");
   expect(router.push).not.toHaveBeenCalled();
 });

@@ -143,7 +143,7 @@ test.each([
   save();
 
   await waitFor(() => expect(errorOf(label)).toMatch(text));
-  expect(document.activeElement).toBe(input(label));
+  await waitFor(() => expect(document.activeElement).toBe(input(label)));
   expect(input(NAME).value).toBe("Yazdığım ad");
 });
 
