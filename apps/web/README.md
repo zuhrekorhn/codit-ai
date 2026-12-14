@@ -2,7 +2,7 @@
 
 Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden geliyor.
 
-Şu an kullanıcı giriş yapıyor, ilk girişte sözleşmeyi ve aydınlatma metnini onaylıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor ya da yeniden üretiyor ve eski sohbetlerine kenar çubuğundan dönüyor. Hesabını da kendisi silebiliyor.
+Şu an kullanıcı giriş yapıyor, ilk girişte sözleşmeyi ve aydınlatma metnini onaylıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor, yeniden üretiyor ya da beğeniyor ve eski sohbetlerine kenar çubuğundan dönüyor. Hesabını da kendisi silebiliyor.
 
 ## Çalıştırmak
 
@@ -69,6 +69,13 @@ Dönülecek sayfa, giriş denemesinin şifreli çerezinde durur. Adresten okumuy
 4. Yeni cevap hata verirse ya da boş gelirse önceki cevap ekrana geri döner. `chat` de sayfa yenilenince onu gösterir, iki durumda da aynı cevap görünür.
 5. İstek kabul edilmezse sonraki deneme aynı `Idempotency-Key` ile gider.
 
+## Cevabı beğenmek
+
+1. Biten her cevabın altında "Beğendim" ve "Beğenmedim" düğmeleri var. İşaretli düğmeye yeniden basmak seçimi geri alır. Metni olmayan cevapta düğmeler görünmez.
+2. Seçim ekranda hemen görünür, `chat`'e arkada kaydedilir. Kaydedilemezse önceki seçim geri gelir ve altında nedeni yazar.
+3. Kullanıcı art arda basarsa istekler sırayla gider ve en son seçim kaydedilir. İkisi birden gitseydi geç varan eski seçim kalabilirdi.
+4. Her cevap sürümünün seçimi ayrıdır. Yeniden üretilen cevap seçimsiz gelir.
+
 ## Cevabın görünümü
 
 Model cevabı markdown ile yazıyor. `react-markdown` bunu başlığa, listeye ve tabloya çeviriyor, `remark-gfm` tabloları, `rehype-highlight` da kod renklerini ekliyor.
@@ -132,7 +139,8 @@ npm run build         # canlıya çıkacak hali derler
 | `components/markdown.tsx` | Cevabın markdown görünümü ve güvenlik kuralları |
 | `components/code-block.tsx` | Kod bloğu ve kopyalama düğmesi |
 | `lib/markdown-text.ts` | Yarım satırı bekletir, metni bloklara böler |
-| `components/answer-actions.tsx` | Cevabın altındaki düğmeler: oklar ve yeniden üretme |
+| `components/answer-actions.tsx` | Cevabın altındaki düğmeler: oklar, beğenme ve yeniden üretme |
+| `lib/use-rating.ts` | Cevabı beğenme ve seçimin kaydedilmesi |
 | `lib/use-versions.ts` | Bir sorunun cevapları arasında gezme |
 | `lib/use-chat.ts`                      | Ekrandaki sohbetin durumu                                                             |
 | `lib/turns.ts` | Kayıtlı mesajları soru-cevap çiftlerine çevirir |

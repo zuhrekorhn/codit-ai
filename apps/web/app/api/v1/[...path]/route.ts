@@ -7,7 +7,7 @@ import { logError } from "@/lib/log";
 import { problem } from "@/lib/problem";
 import { getSession } from "@/lib/session";
 
-export { handle as DELETE, handle as GET, handle as PATCH, handle as POST };
+export { handle as DELETE, handle as GET, handle as PATCH, handle as POST, handle as PUT };
 
 async function handle(request: Request) {
   // Başka bir site kullanıcının çereziyle onun adına mesaj gönderemesin, sohbetini silemesin.

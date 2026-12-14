@@ -1,8 +1,9 @@
 // Bir soru ve cevabı. Soru kullanıcının yazdığı gibi düz metin, cevap markdown olarak görünür.
 import { memo, type ReactNode } from "react";
 
-import { failedText, regenerateFailedText } from "@/lib/problem-text";
-import type { Answer, Turn } from "@/lib/turns";
+import { failedText, ratingFailedText, regenerateFailedText } from "@/lib/problem-text";
+import { type Answer, isSuccessful, type Turn } from "@/lib/turns";
+import { useRating } from "@/lib/use-rating";
 import { useVersions } from "@/lib/use-versions";
 
 import { AnswerActions } from "./answer-actions";
@@ -24,6 +25,8 @@ export const TurnView = memo(function TurnView(props: Props) {
   const { workspaceId, conversationId, turn, onRegenerate } = props;
   const { question, regenerateFailed } = turn;
   const { answer, isFailed, show, showCurrent } = useVersions(workspaceId, conversationId, turn);
+  const { rating, rate, failedCode } = useRating(workspaceId, answer);
+  const canRate = isSuccessful(answer) && answer.id !== undefined;
   const isDone = answer.status === "finished" || answer.status === "failed";
   const canRegenerate =
     onRegenerate && turn.answer.id && !UNKNOWN_END.includes(turn.answer.errorCode ?? "");
@@ -51,12 +54,14 @@ export const TurnView = memo(function TurnView(props: Props) {
               : regenerateFailedText(regenerateFailed?.code ?? "unknown")}
           </p>
         )}
-        {isDone && (turn.variants > 1 || canRegenerate) && (
+        {isDone && (turn.variants > 1 || canRate || canRegenerate) && (
           <AnswerActions
             variant={answer.variant}
             variants={turn.variants}
             onShow={(variant) => void show(variant)}
             isFailed={answer.status === "failed"}
+            rating={rating}
+            onRate={canRate ? (next) => void rate(next) : undefined}
             onRegenerate={
               canRegenerate
                 ? () => {
@@ -66,6 +71,11 @@ export const TurnView = memo(function TurnView(props: Props) {
                 : undefined
             }
           />
+        )}
+        {failedCode && (
+          <p role="alert" className="text-sm text-destructive">
+            {ratingFailedText(failedCode)}
+          </p>
         )}
       </div>
     </article>

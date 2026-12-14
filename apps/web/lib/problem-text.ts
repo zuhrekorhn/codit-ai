@@ -34,6 +34,11 @@ export function changeFailedText(code: string) {
   return isKnown ? rejectedText(code) : "İşlem tamamlanamadı. Biraz sonra yeniden dene.";
 }
 
+export function ratingFailedText(code: string) {
+  const isKnown = code === "not_found" || code === "unauthenticated";
+  return isKnown ? rejectedText(code) : "Seçimin kaydedilemedi. Biraz sonra yeniden dene.";
+}
+
 // Yeniden üretme başarısız oldu ve önceki cevap ekranda kaldı.
 export function regenerateFailedText(code: string) {
   const isSameText = [
