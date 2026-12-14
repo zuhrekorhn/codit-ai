@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { TOKEN_PRICE } from "@/test/models";
 
-import { priceText, usdText } from "./price-text";
+import { priceText, shortPriceText, usdText } from "./price-text";
 
 // Dar ekranda $ işareti tutardan ayrılıp alt satıra düşmez.
 const withFixedSpace = (text: string) => text.replaceAll(" $", "\u00a0$");
@@ -22,6 +22,7 @@ test.each([
 });
 
 test("metin modelinin giriş ve çıkış fiyatı ayrı yazılır", () => {
+  expect(shortPriceText(TOKEN_PRICE)).toBe(withFixedSpace("3,00 $ / 15,00 $"));
   expect(priceText(TOKEN_PRICE)).toBe(
     withFixedSpace("Giriş 3,00 $, çıkış 15,00 $ (1 milyon token)"),
   );
@@ -34,4 +35,5 @@ test.each([
   const price = { ...TOKEN_PRICE, input_per_mtok: null, output_per_mtok: null };
 
   expect(priceText({ ...price, unit, unit_price: 4_000_000 })).toBe(withFixedSpace(text));
+  expect(shortPriceText({ ...price, unit, unit_price: 4_000_000 })).toBe(withFixedSpace(text));
 });

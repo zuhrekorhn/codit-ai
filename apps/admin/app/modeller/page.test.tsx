@@ -27,15 +27,18 @@ test("her modelin durumu, fiyatı ve kuralları görünür", async () => {
   const fast = model({ id: "m2", display_name: "Hızlı", status: "test", current_price: price });
   await open({ status: "ready", models: [model({ used_in_rules: ["default", "trial"] }), fast] });
 
-  const [first, second] = screen.getAllByRole("listitem");
+  // İlk satır sütunların adları.
+  const [, first, second] = screen.getAllByRole("row");
   const link = within(first!).getByRole("link", { name: "Sahte model" });
   expect(link.getAttribute("href")).toBe(`/modeller/${model().id}`);
-  for (const text of ["fake-chat", "OpenAI", "Aktif", "default, trial"]) {
-    expect(within(first!).getByText(text)).toBeDefined();
+  for (const name of ["OpenAI", /^3,00\s\$ \/ 15,00\s\$$/, "default trial", "Aktif"]) {
+    expect(within(first!).getByRole("cell", { name })).toBeDefined();
   }
-  expect(within(second!).getByText("Test")).toBeDefined();
-  expect(within(second!).getByText(/Giriş 0,0375 \$/)).toBeDefined();
-  expect(within(second!).getByText("Yok")).toBeDefined();
+  expect(within(first!).getByText("fake-chat")).toBeDefined();
+  for (const name of [/^0,0375\s\$ \/ 15,00\s\$$/, "Yok", "Test"]) {
+    expect(within(second!).getByRole("cell", { name })).toBeDefined();
+  }
+  expect(screen.getByText("2 model, 1 tanesi aktif")).toBeDefined();
 });
 
 test("menüde açık olan sayfa işaretlidir ve çıkış düğmesi vardır", async () => {
@@ -45,6 +48,7 @@ test("menüde açık olan sayfa işaretlidir ve çıkış düğmesi vardır", as
   expect(link.getAttribute("aria-current")).toBe("page");
   expect(screen.getByRole("button", { name: "Çıkış yap" })).toBeDefined();
   expect(screen.getByText("Katalogda henüz model yok.")).toBeDefined();
+  expect(screen.queryByText(/0 model/)).toBeNull();
   expect(screen.getByRole("link", { name: "Model ekle" }).getAttribute("href")).toBe(
     "/modeller/yeni",
   );
