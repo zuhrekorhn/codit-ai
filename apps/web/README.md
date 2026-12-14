@@ -80,7 +80,7 @@ Dönülecek sayfa, giriş denemesinin şifreli çerezinde durur. Adresten okumuy
 3. Seçim kaydedilemezse ekran son kaydedilen modele döner ve nedenini yazar.
 4. Model listesi sayfayla birlikte gelir. Menü açılınca yeniden okunur, bu yüzden admin'in yeni açtığı model sayfa yenilenmeden görünür.
 5. Seçili model sonradan kapatıldıysa kullanıcı bunu modelin adıyla görür ve başka bir model seçer. Kapatılmış modelin adı listede olmadığı için `GET /v1/models/{model_id}` ucundan okunur.
-6. Biten her cevabın altında onu yazan modelin adı görünür. Seçilen model hata verip yerine yedek model cevapladıysa yedeğin adı yazar.
+6. Biten her cevabın altında onu yazan modelin adı görünür. "Otomatik" seçiliyken yedek model cevapladıysa yedeğin adı yazar.
 
 Model adlarını `lib/use-models.tsx` tutar. Seçimin nasıl kaydedildiği `lib/use-model-choice.ts` dosyasında.
 

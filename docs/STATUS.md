@@ -264,10 +264,11 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #238'in ikinci parçası: kullanıcı mesaj kutusundan model seçebiliyor. Seçim sohbete kaydediliyor. Seçilen model sonradan kapatılırsa kullanıcı bunu görüyor ve başka bir model seçiyor. Sırada cevabın hangi modelle yazıldığını göstermek var.
 - #238 tamam: cevabın altında onu yazan modelin adı görünüyor. Model sonradan kapatılsa da eski cevapta adı duruyor.
 - #248'in ilk parçası: gösterimde kullanacağım iki örnek modeli hazırladım. Cevapları örnek olduklarını söylüyor. Hata veren, yavaş akan ve yarıda kesilen modeller artık kapalı geliyor, kullanıcının listesinde görünmüyor. Model listesi de Türkçe alfabeye göre sıralanıyor.
+- #248'in belgelerini yazdım: gösterim akışı, API anahtarı isteğim ve projenin kısa özeti. Akışı servisler üzerinden baştan sona denedim. Yeni bir kullanıcı üye oldu, onay verdi, iki modelle konuştu. Panelden açılan model listesine geldi, kapatılınca listesinden çıktı. Gösterimin kendisi kaldı.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları da hazır (#237). Admin model ekliyor, deniyor, açıp kapatıyor ve düzenliyor. Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
-- Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekliyor. Anahtarları yönetime yapacağım gösterimden sonra isteyeceğim ve gösterime tek sayfalık bir açıklama hazırlayacağım (#248). Anahtarlar gelince her sağlayıcıda aylık harcama limitini ve veri ayarlarını kontrol edeceğim (ADR 0010).
+- Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekliyor. Anahtarları yönetime yapacağım gösterimden sonra isteyeceğim. Açıklaması `docs/API_ANAHTARLARI.md`'de, gösterimin akışı `docs/GOSTERIM.md`'de (#248). Anahtarlar gelince her sağlayıcıda aylık harcama limitini ve veri ayarlarını kontrol edeceğim (ADR 0010).
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini gösterimden sonra soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.
 

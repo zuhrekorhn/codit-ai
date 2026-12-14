@@ -6,6 +6,8 @@ Tek arayüzden birden fazla AI modeline (Claude, GPT, Gemini, DeepSeek, fal.ai) 
 - Kullanıcının gözünden akışlar: [docs/AKISLAR.md](docs/AKISLAR.md)
 - Yol haritası: [docs/ROADMAP.md](docs/ROADMAP.md)
 - Güncel durum: [docs/STATUS.md](docs/STATUS.md)
+- Projenin kısa özeti: [docs/PROJE_OZETI.md](docs/PROJE_OZETI.md)
+- Yönetime gösterim: [docs/GOSTERIM.md](docs/GOSTERIM.md) ve [docs/API_ANAHTARLARI.md](docs/API_ANAHTARLARI.md)
 - Kararlar: [docs/adr/](docs/adr/)
 - Çalışma kuralları: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
 
