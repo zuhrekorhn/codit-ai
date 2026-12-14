@@ -13,6 +13,8 @@ const REJECTED: Record<string, string> = {
   model_not_available: "Seçtiğin model şu an kullanılamıyor.",
   not_found: "Bu sohbet bulunamadı. Silinmiş olabilir.",
   unauthenticated: "Oturumun sona ermiş. Yeniden giriş yapman gerekiyor.",
+  consent_required: "Devam etmeden önce metinleri onaylaman gerekiyor.",
+  consent_unverified: "Onayların şu an doğrulanamadı. Biraz sonra yeniden gönder.",
 };
 
 // Soru kaydedildi ama cevap tamamlanamadı.
@@ -41,6 +43,8 @@ export function regenerateFailedText(code: string) {
     "model_not_available",
     "rate_limited",
     "not_found",
+    "consent_required",
+    "consent_unverified",
   ].includes(code);
   if (isSameText) return rejectedText(code);
   if (code === "answer_unreachable") return failedText(code);

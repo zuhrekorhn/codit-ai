@@ -53,4 +53,5 @@ def settings(
     monkeypatch.setenv("KEYCLOAK_CHAT_CLIENT_SECRET", "yok")
     monkeypatch.setenv("CHAT_REDIS_URL", redis_url)
     monkeypatch.setenv("MODEL_URL", "http://model")
+    monkeypatch.setenv("REQUIRED_CONSENTS", "terms:v2, privacy_notice:v1")
     return ChatApiSettings(_env_file=None)

@@ -16,7 +16,7 @@ from codit_platform.auth import User, current_user
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient, Response
 from jsonschema import Draft202012Validator
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.application.answer_producer import ProducerLimits
@@ -57,6 +57,9 @@ DONE = RESULT | {
 }
 STOPPED = DONE | {"finish_reason": "cancelled", "usage_estimated": True}
 FAILED = RESULT | {"code": "provider_error", "input_tokens": None, "output_tokens": None}
+
+# Ayardaki zorunlu onaylar (conftest.py).
+CONSENTS = frozenset({"terms:v2", "privacy_notice:v1"})
 
 
 class Upstream:
@@ -114,7 +117,7 @@ def app(settings: ChatApiSettings, upstream: Upstream) -> FastAPI:
     limits = ProducerLimits(max_answers=2, shutdown_grace=0.05)
     app = create_app(settings, transport=httpx2.MockTransport(upstream), limits=limits)
     app.dependency_overrides[current_user] = lambda: User(
-        uuid.uuid4(), frozenset({WORKSPACE}), frozenset()
+        uuid.uuid4(), frozenset({WORKSPACE}), frozenset(), CONSENTS
     )
     return app
 
@@ -490,7 +493,7 @@ async def test_hiz_siniri_asilinca_429_ve_bekleme_suresi_doner(
         settings.model_copy(update={"answers_per_minute": 2}),
         transport=httpx2.MockTransport(upstream),
     )
-    user = User(uuid.uuid4(), frozenset({WORKSPACE}), frozenset())
+    user = User(uuid.uuid4(), frozenset({WORKSPACE}), frozenset(), CONSENTS)
     app.dependency_overrides[current_user] = lambda: user
     async with (
         app.router.lifespan_context(app),
@@ -515,7 +518,7 @@ async def test_sayaca_ulasilamazsa_soru_kaydedilmez(
         settings.model_copy(update={"redis_url": SecretStr("redis://127.0.0.1:1")}),
         transport=httpx2.MockTransport(upstream),
     )
-    user = User(uuid.uuid4(), frozenset({WORKSPACE}), frozenset())
+    user = User(uuid.uuid4(), frozenset({WORKSPACE}), frozenset(), CONSENTS)
     app.dependency_overrides[current_user] = lambda: user
     async with (
         app.router.lifespan_context(app),
@@ -526,3 +529,77 @@ async def test_sayaca_ulasilamazsa_soru_kaydedilmez(
 
     assert (refused.status_code, refused.json()["code"]) == (503, "service_unavailable")
     assert (saved, upstream.paths) == ([], [])
+
+
+@pytest.mark.parametrize(
+    "consents",
+    [
+        frozenset(),
+        frozenset({"terms:v2"}),
+        # Sözleşmenin eski sürümünü onaylamış.
+        frozenset({"terms:v1", "privacy_notice:v1"}),
+    ],
+)
+async def test_zorunlu_onayi_eksik_kullanici_cevap_isteyemez(
+    app: FastAPI, client: AsyncClient, upstream: Upstream, consents: frozenset[str]
+) -> None:
+    meta = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)[0][1]
+    conversation = f"{CONVERSATIONS}/{meta['conversation_id']}"
+    asked = list(upstream.paths)
+    user = User(uuid.uuid4(), frozenset({WORKSPACE}), frozenset(), consents)
+    app.dependency_overrides[current_user] = lambda: user
+
+    refused = [
+        await client.post(CONVERSATIONS, json=HELLO, headers=_key()),
+        await client.post(f"{conversation}/messages", json=HELLO, headers=_key()),
+        await client.post(_regenerate(meta["message_id"]), headers=_key()),
+    ]
+
+    assert [(r.status_code, r.json()["code"]) for r in refused] == [(403, "consent_required")] * 3
+    assert upstream.paths == asked
+    assert len((await client.get(CONVERSATIONS)).json()["items"]) == 1
+    assert len((await client.get(f"{conversation}/messages")).json()["items"]) == 2
+
+
+async def test_onaysiz_kullanici_kendi_verisine_ulasir(app: FastAPI, client: AsyncClient) -> None:
+    meta = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)[0][1]
+    conversation = f"{CONVERSATIONS}/{meta['conversation_id']}"
+    message = f"/v1/workspaces/{WORKSPACE}/messages/{meta['message_id']}"
+    user = User(uuid.uuid4(), frozenset({WORKSPACE}), frozenset())
+    app.dependency_overrides[current_user] = lambda: user
+
+    responses = [
+        await client.get(CONVERSATIONS),
+        await client.get(f"{conversation}/messages"),
+        await client.get(message),
+        await client.post(f"{message}/cancel"),
+        await client.patch(conversation, json={"title": "Yeni ad"}),
+        await client.delete(conversation),
+    ]
+
+    assert all(response.status_code != 403 for response in responses)
+    assert responses[-1].status_code == 204
+
+
+async def test_baskasinin_alani_onaysiz_kullaniciya_da_404(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    user = User(uuid.uuid4(), frozenset({uuid.uuid4()}), frozenset())
+    app.dependency_overrides[current_user] = lambda: user
+
+    response = await client.post(CONVERSATIONS, json=HELLO, headers=_key())
+
+    assert (response.status_code, response.json()["code"]) == (404, "not_found")
+
+
+@pytest.mark.parametrize("value", [None, "", "terms", "terms:", ":v1"])
+def test_onay_ayari_bos_ya_da_yanlissa_servis_acilmaz(
+    settings: ChatApiSettings, monkeypatch: pytest.MonkeyPatch, value: str | None
+) -> None:
+    if value is None:
+        monkeypatch.delenv("REQUIRED_CONSENTS")
+    else:
+        monkeypatch.setenv("REQUIRED_CONSENTS", value)
+
+    with pytest.raises(ValidationError, match="REQUIRED_CONSENTS"):
+        ChatApiSettings(_env_file=None)

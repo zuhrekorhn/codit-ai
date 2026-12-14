@@ -1,7 +1,7 @@
 // Giriş yapan kullanıcının ekranı: kenar çubuğu ve seçili sohbet. Hangi sohbetin açık olduğunu
 // adres söyler. Sohbet değişince sayfa baştan açılmaz, bu yüzden liste yerinde kalır.
 "use client";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import type { ConversationPage } from "@/lib/conversation";
@@ -34,6 +34,7 @@ type View = {
 
 export function ChatApp({ name, workspaceId, conversations, saved }: Props) {
   const list = useConversations(workspaceId, conversations);
+  const router = useRouter();
   const id = usePathname().match(/^\/sohbet\/([^/]+)$/)?.[1] ?? null;
   const [view, setView] = useState<View>({ key: 0, id, isAsked: false, startedId: null });
 
@@ -73,6 +74,8 @@ export function ChatApp({ name, workspaceId, conversations, saved }: Props) {
       void list.refresh();
       setView((now) => (now.key === view.key && !now.id ? { ...now, startedId } : now));
     },
+    // Sayfa sunucudan yeniden okunur, sohbetin yerine onay ekranı gelir.
+    onConsentRequired: () => router.refresh(),
   };
   const isFromServer = view.key === 0 && saved;
 

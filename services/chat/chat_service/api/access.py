@@ -1,6 +1,7 @@
 """İstekteki çalışma alanına kimin ulaşabileceği."""
 
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -27,3 +28,16 @@ async def workspace_access(
 
 
 WorkspaceAccess = Annotated[Access, Depends(workspace_access)]
+
+
+def consented_access(required: frozenset[str]) -> Callable[..., Awaitable[Access]]:
+    """Yeni cevap isteyen uçlar içindir: zorunlu onayların hepsini de arar (ADR 0013)."""
+
+    async def dependency(
+        access: WorkspaceAccess, user: Annotated[User, Depends(current_user)]
+    ) -> Access:
+        if not required <= user.consents:
+            raise ProblemError(403, "consent_required")
+        return access
+
+    return dependency

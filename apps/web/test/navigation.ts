@@ -1,5 +1,6 @@
 // Testlerde next/navigation'ın yerine geçer. Next gibi pushState ve replaceState'i de izler.
 import { useSyncExternalStore } from "react";
+import { vi } from "vitest";
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
@@ -20,4 +21,12 @@ function subscribe(listener: () => void) {
 
 export function usePathname() {
   return useSyncExternalStore(subscribe, () => location.pathname);
+}
+
+// Sayfayı sunucudan yeniden okutan çağrı.
+export const refresh = vi.fn();
+const router = { refresh };
+
+export function useRouter() {
+  return router;
 }

@@ -10,6 +10,8 @@ import type {
 } from "@codit/api-client";
 import { EventSourceParserStream } from "eventsource-parser/stream";
 
+import type { Renewed } from "@/app/auth/renew/route";
+
 import { browserClient } from "./browser-client";
 import { isOpen, textOf } from "./turns";
 
@@ -71,7 +73,7 @@ async function* answerTo(
 ): AsyncGenerator<AnswerEvent> {
   for (const wait of ATTEMPT_WAITS_MS) {
     await sleep(wait);
-    const reply = await request();
+    const reply = await withConsent(request);
     if (reply === "unreachable") continue;
     if (reply instanceof ReadableStream) {
       const left = yield* readStream(reply);
@@ -124,6 +126,34 @@ export async function cancel(workspaceId: string, messageId: string): Promise<bo
     return response.ok;
   } catch {
     return false;
+  }
+}
+
+// chat onay göremediyse token eski kalmış olabilir. Onay verilmişse token yenilenir ve istek bir kez
+// daha gönderilir.
+async function withConsent(request: () => Promise<Reply>): Promise<Reply> {
+  const reply = await request();
+  if (!isConsentRequired(reply)) return reply;
+  const renewed = await renewToken();
+  if (renewed?.is_consent_missing) return reply;
+  const second = renewed && (await request());
+  return !second || isConsentRequired(second) ? { code: "consent_unverified" } : second;
+}
+
+function isConsentRequired(reply: Reply) {
+  return typeof reply === "object" && "code" in reply && reply.code === "consent_required";
+}
+
+async function renewToken(): Promise<Renewed | null> {
+  try {
+    const request = new Request(`${location.origin}/auth/renew`, {
+      method: "POST",
+      signal: AbortSignal.timeout(REPLY_TIMEOUT_MS),
+    });
+    const response = await fetch(request);
+    return response.ok ? ((await response.json()) as Renewed) : null;
+  } catch {
+    return null;
   }
 }
 

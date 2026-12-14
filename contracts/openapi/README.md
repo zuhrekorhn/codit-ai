@@ -85,7 +85,7 @@ Kullanıcı Keycloak'tan bir erişim token'ı (JWT) alır ve her istekte `Author
 | `sub` | Keycloak | Keycloak'taki kullanıcı kimliği. Yalnızca `account` kullanır. |
 | `uid` | `account` | Kullanıcının bizdeki kimliği (`tbl_users.id`). Bütün servisler kullanıcıyı bununla anar. |
 | `wids` | `account` | Kullanıcının üye olduğu çalışma alanlarının listesi. İlk sürümde tek eleman: kişisel alan. |
-| `consents` | `account` | Kullanıcının verdiği zorunlu onaylar, metnin sürümüyle: `["terms:v1", "privacy_notice:v1"]`. Hiç onay vermemişse yoktur (#195'te eklenecek). |
+| `consents` | `account` | Kullanıcının verdiği zorunlu onaylar, metnin sürümüyle: `["terms:v1", "privacy_notice:v1"]`. Hiç onay vermemişse yoktur. |
 | `roles` | Keycloak | `user`, `admin`, `moderator`. Listede Keycloak'ın kendi rolleri de bulunabilir, servisler onları yok sayar. |
 | `exp`, `iss`, `aud` | Keycloak | Son geçerlilik zamanı, yayınlayan, hedef. Hepsi doğrulanır. `aud` değeri `codit-api`'dir. |
 
@@ -125,7 +125,6 @@ Kullanıcıya ait veriler adreste çalışma alanıyla istenir: `/workspaces/{wo
 - Admin uçları `roles` içinde `admin` arar.
 - Bilinen sınır: `wids` token yenilenene kadar (en fazla token ömrü kadar) eski kalabilir. Tek kişisel alanla sorun değildir. Kurumsal sürümde üye çıkarma anında etkili olmalıysa bu karar yeniden değerlendirilir.
 - Bilinen sınır: hesap silinince `account` kullanıcıyı Keycloak'ta devre dışı bırakır ve oturumlarını kapatır; yeni token alınamaz. Elde kalan erişim token'ı ise en fazla token ömrü kadar (öneri 5 dakika) diğer servislerde geçerli kalır, çünkü servisler token'ı `account`'a sormadan doğrular. `user.deleted` işleyicisi olayı genellikle birkaç saniyede işler; bu sürede yazılan veri işleyiciden sonra gelirse onu servisin temizlik görevi siler (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri)).
-- Bilinen sınır: zorunlu onayların denetimi sözleşmede var, kodda henüz yok. #195'te eklenecek. O zamana kadar dışarıdan kullanıcı alınmaz.
 
 ### Ücretsiz deneme (misafir)
 

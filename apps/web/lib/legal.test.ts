@@ -9,7 +9,7 @@ import { legalText, publishedTexts } from "./legal";
 // account'un compose.yaml'daki ayarı: hangi metinlerin hangi sürümü soruluyor.
 function askedInCompose() {
   const compose = readFileSync("../../compose.yaml", "utf8");
-  return [...compose.matchAll(/(?:REQUIRED|OPTIONAL)_CONSENTS: (\S+)/g)]
+  return [...compose.matchAll(/(?:REQUIRED|OPTIONAL)_CONSENTS: (?:&\S+ )?(\w+:\S+)/g)]
     .flatMap((match) => match[1]!.split(","))
     .map((item) => item.split(":") as [string, string]);
 }

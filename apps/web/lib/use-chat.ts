@@ -17,6 +17,8 @@ export type ChatEvents = {
   onAsked: () => void;
   // Soru kaydedildi. Yeni sohbetin kimliği bu anda belli olur.
   onStarted: (conversationId: string) => void;
+  // Kullanıcı zorunlu bir metni henüz onaylamamış.
+  onConsentRequired: () => void;
 };
 
 type State = {
@@ -44,7 +46,7 @@ type Action =
 export function useChat(
   workspaceId: string,
   saved: SavedChat | undefined,
-  { onAsked, onStarted }: ChatEvents,
+  { onAsked, onStarted, onConsentRequired }: ChatEvents,
 ) {
   const [state, dispatch] = useReducer(reduce, {
     conversationId: saved?.id ?? null,
@@ -101,6 +103,7 @@ export function useChat(
     })) {
       dispatch({ type: "answer", key, event });
       if (event.type === "started") onStarted(event.conversationId);
+      if (isConsentRequired(event)) onConsentRequired();
       // Kullanıcı bu arada yeni bir şey yazdıysa o da kaybolmaz.
       if (event.type === "rejected") setDraft((later) => (later ? `${text}\n\n${later}` : text));
     }
@@ -116,6 +119,7 @@ export function useChat(
     for await (const event of regenerate(workspaceId, turn.answer.id, requestKey)) {
       dispatch({ type: "answer", key, event });
       if (event.type === "started") onStarted(event.conversationId);
+      if (isConsentRequired(event)) onConsentRequired();
     }
   }
 
@@ -124,6 +128,10 @@ export function useChat(
   }
 
   return { ...state, draft, setDraft, isBusy, send, requestStop, regenerateLast, addOlder };
+}
+
+function isConsentRequired(event: AnswerEvent) {
+  return event.type === "rejected" && event.code === "consent_required";
 }
 
 function isSettled({ status }: Answer) {
