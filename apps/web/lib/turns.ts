@@ -1,5 +1,5 @@
 // Ekrandaki soru-cevap çiftleri ve kayıtlı mesajlardan nasıl kuruldukları.
-import type { FinishReason, Message } from "@codit/api-client";
+import type { FinishReason, Message, Rating } from "@codit/api-client";
 
 export type Answer = {
   // Cevabın sunucudaki kimliği. Sunucu cevabı kaydedince belli olur.
@@ -11,6 +11,8 @@ export type Answer = {
   text: string;
   finishReason?: FinishReason;
   errorCode?: string;
+  // Kullanıcının kayıtlı seçimi.
+  rating?: Rating;
 };
 
 // Bir soru ve cevabı.
@@ -58,7 +60,13 @@ export function toAnswer(message: Message): Answer {
   if (message.status === "failed") {
     return { ...version, status: "failed", text, errorCode: message.error_code ?? "unknown" };
   }
-  return { ...version, status: "finished", text, finishReason: message.finish_reason ?? "stop" };
+  return {
+    ...version,
+    status: "finished",
+    text,
+    finishReason: message.finish_reason ?? "stop",
+    rating: message.rating,
+  };
 }
 
 // chat sayfa yenilenince son başarılı cevabı gösterir, ekran da aynı kurala uyar.

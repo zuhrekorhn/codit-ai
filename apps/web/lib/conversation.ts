@@ -1,6 +1,6 @@
 // Sohbet listesini ve kayıtlı bir sohbetin mesajlarını okur. Sayfa açılırken sunucuda, sohbetler
 // arasında gezerken tarayıcıda çalışır. İsteği yollayan istemciyi çağıran verir.
-import type { Conversation, createApiClient } from "@codit/api-client";
+import type { Conversation, createApiClient, Rating } from "@codit/api-client";
 
 import { logError } from "./log";
 import { type Answer, toAnswer, toTurns } from "./turns";
@@ -98,7 +98,7 @@ export async function loadConversations(
 
 const ONE = "/v1/workspaces/{workspace_id}/conversations/{conversation_id}";
 
-// İkisi de başarılıysa null, değilse hata kodunu döner.
+// Aşağıdakiler başarılıysa null, değilse hata kodunu döner.
 export async function renameConversation(
   client: Client,
   workspaceId: string,
@@ -125,6 +125,27 @@ export async function deleteConversation(client: Client, workspaceId: string, id
     });
     // 404: sohbet zaten yok, kullanıcının istediği olmuş.
     return error && response.status !== 404 ? codeOf(error) : null;
+  } catch {
+    return "unreachable";
+  }
+}
+
+export async function rateAnswer(
+  client: Client,
+  workspaceId: string,
+  messageId: string,
+  rating: Rating,
+) {
+  try {
+    const { error } = await client.PUT(
+      "/v1/workspaces/{workspace_id}/messages/{message_id}/rating",
+      {
+        params: { path: { workspace_id: workspaceId, message_id: messageId } },
+        body: { rating },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      },
+    );
+    return error ? codeOf(error) : null;
   } catch {
     return "unreachable";
   }

@@ -24,6 +24,7 @@ export type ConsentType = AccountComponents["schemas"]["ConsentType"];
 type ChatSchemas = ChatComponents["schemas"];
 export type Conversation = ChatSchemas["Conversation"];
 export type Message = ChatSchemas["Message"];
+export type Rating = ChatSchemas["Rating"];
 export type FinishReason = ChatSchemas["StreamDone"]["finish_reason"];
 export type StreamMeta = ChatSchemas["StreamMeta"];
 export type StreamDelta = ChatSchemas["StreamDelta"];

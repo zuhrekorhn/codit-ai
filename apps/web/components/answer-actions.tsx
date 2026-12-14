@@ -1,5 +1,6 @@
-// Biten cevabın altındaki düğmeler: sürümler arasında gezme ve yeniden üretme.
-import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
+// Biten cevabın altındaki düğmeler: sürümler arasında gezme, beğenme ve yeniden üretme.
+import type { Rating } from "@codit/api-client";
+import { ChevronLeft, ChevronRight, RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
 
 import { Button } from "@codit/ui/components/button";
 
@@ -8,11 +9,15 @@ type Props = {
   variants: number;
   onShow: (variant: number) => void;
   isFailed: boolean;
+  rating: Rating;
+  // Yalnızca metni olan cevapta vardır.
+  onRate?: (rating: Rating) => void;
   // Yalnızca son cevapta vardır.
   onRegenerate?: () => void;
 };
 
-export function AnswerActions({ variant, variants, onShow, isFailed, onRegenerate }: Props) {
+export function AnswerActions(props: Props) {
+  const { variant, variants, onShow, isFailed, rating, onRate, onRegenerate } = props;
   return (
     <div className="-ml-2 flex items-center gap-1 text-muted-foreground">
       {variants > 1 && (
@@ -30,6 +35,16 @@ export function AnswerActions({ variant, variants, onShow, isFailed, onRegenerat
           </Step>
         </>
       )}
+      {onRate && (
+        <>
+          <Rate label="Beğendim" value="like" rating={rating} onRate={onRate}>
+            <ThumbsUp />
+          </Rate>
+          <Rate label="Beğenmedim" value="dislike" rating={rating} onRate={onRate}>
+            <ThumbsDown />
+          </Rate>
+        </>
+      )}
       {onRegenerate && (
         <Button variant="ghost" size="sm" className="font-normal" onClick={onRegenerate}>
           <RotateCcw />
@@ -37,6 +52,32 @@ export function AnswerActions({ variant, variants, onShow, isFailed, onRegenerat
         </Button>
       )}
     </div>
+  );
+}
+
+type RateProps = {
+  label: string;
+  value: "like" | "dislike";
+  rating: Rating;
+  onRate: (rating: Rating) => void;
+  children: React.ReactNode;
+};
+
+// İşaretli düğmeye yeniden basmak seçimi geri alır.
+function Rate({ label, value, rating, onRate, children }: RateProps) {
+  const isChosen = rating === value;
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      title={label}
+      aria-pressed={isChosen}
+      className="aria-pressed:text-foreground aria-pressed:[&_svg]:fill-current"
+      onClick={() => onRate(isChosen ? null : value)}
+    >
+      {children}
+    </Button>
   );
 }
 

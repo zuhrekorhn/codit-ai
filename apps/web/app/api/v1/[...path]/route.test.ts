@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { servers, SESSION_SECRET, startFakeServers, WEB } from "@/test/fake-servers";
 
-import { DELETE, GET, PATCH, POST } from "./route";
+import { DELETE, GET, PATCH, POST, PUT } from "./route";
 
 const CONVERSATIONS = "/v1/workspaces/w1/conversations";
 
@@ -76,6 +76,23 @@ test("ad değiştirme gövdesiyle iletilir", async () => {
   expect(response.status).toBe(200);
   expect(received?.method).toBe("PATCH");
   expect(await received?.json()).toEqual({ title: "Yeni ad" });
+});
+
+test("beğeni gövdesiyle iletilir", async () => {
+  let received: Request | undefined;
+  servers.service = (request) => {
+    received = request.clone();
+    return Response.json({ id: "m1", rating: null });
+  };
+  const path = "/v1/workspaces/w1/messages/m1/rating";
+
+  const response = await PUT(
+    await browserRequest(path, { method: "PUT", body: JSON.stringify({ rating: null }) }),
+  );
+
+  expect(response.status).toBe(200);
+  expect(received?.method).toBe("PUT");
+  expect(await received?.json()).toEqual({ rating: null });
 });
 
 test("silmenin gövdesiz 204 cevabı olduğu gibi döner", async () => {

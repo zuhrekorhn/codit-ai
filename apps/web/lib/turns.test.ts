@@ -34,6 +34,7 @@ test("yeniden eskiye gelen mesajlar soru-cevap olarak sıralanır", () => {
       seq: 1,
       role: "assistant",
       finish_reason: "length",
+      rating: "like",
       content: text("Cevap 1"),
     }),
   ]);
@@ -44,7 +45,14 @@ test("yeniden eskiye gelen mesajlar soru-cevap olarak sıralanır", () => {
       question: "Soru 1",
       seq: 1,
       variants: 1,
-      answer: { id: "c1", variant: 1, status: "finished", text: "Cevap 1", finishReason: "length" },
+      answer: {
+        id: "c1",
+        variant: 1,
+        status: "finished",
+        text: "Cevap 1",
+        finishReason: "length",
+        rating: "like",
+      },
     },
     {
       key: "s2",

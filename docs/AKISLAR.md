@@ -67,17 +67,17 @@ Tablolarda adı geçen parçalar:
 
 ### Cevabı beğenme
 
-**Planlanan:** Uç hazır, düğmeler henüz yok. Onları #201'in ikinci parçasında ekleyeceğim.
-
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
 | --- | --- | --- |
-| 1 | Biten cevabın altındaki "beğendim" ya da "beğenmedim" düğmesine basar. Düğme işaretli görünür. | `chat` seçimi o cevaba kaydeder. |
+| 1 | Biten cevabın altındaki "Beğendim" ya da "Beğenmedim" düğmesine basar. Düğme işaretli görünür. | `chat` seçimi o cevaba kaydeder. |
 | 2 | Fikrini değiştirirse diğer düğmeye basar. İşaretli düğmeye yeniden basarsa seçimi kalkar. | Yeni seçim eskisinin yerine geçer ya da kayıt silinir. |
 | 3 | Sayfayı yeniler, seçimi yerinde durur. | `chat` mesajlarla birlikte seçimi de gönderir. |
 
 Cevabı yeniden üretirse yeni cevap seçimsiz gelir. Eski cevaba dönünce oradaki seçimini görür.
 
-**Bakılacak dosya:** [rate_answer.py](../services/chat/chat_service/application/rate_answer.py)
+**Bir şey ters giderse:** Seçimi kaydedilemezse önceki seçimi geri gelir ve "Seçimin kaydedilemedi. Biraz sonra yeniden dene." yazısını görür.
+
+**Bakılacak dosyalar:** [use-rating.ts](../apps/web/lib/use-rating.ts), [answer-actions.tsx](../apps/web/components/answer-actions.tsx), [rate_answer.py](../services/chat/chat_service/application/rate_answer.py)
 
 ### Bağlantının kopması
 
