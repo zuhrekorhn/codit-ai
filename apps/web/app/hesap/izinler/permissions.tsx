@@ -3,10 +3,10 @@
 import Link from "next/link";
 
 import type { ConsentType } from "@codit/api-client";
+import { Alert } from "@codit/ui/components/alert";
 import { Button } from "@codit/ui/components/button";
 
 import { CONSENT_TEXTS } from "@/app/consent";
-import { Alert } from "@/app/home";
 import { legalPath } from "@/lib/legal";
 import type { ConsentRecord } from "@/lib/profile";
 

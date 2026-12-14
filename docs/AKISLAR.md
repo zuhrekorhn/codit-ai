@@ -25,7 +25,7 @@ Tablolarda adı geçen parçalar:
 
 **Bir şey ters giderse:** Profil hazırlanamazsa "Hesabın henüz hazır değil" yazısını ve "Tekrar dene" düğmesini görür. Giriş yarıda kalırsa ana sayfada "Giriş tamamlanamadı" yazar. E-postasıyla açılmış bir hesap varsa üye olma sayfası giriş yapmasını söyler.
 
-**Bakılacak dosyalar:** [callback/route.ts](../apps/web/app/auth/callback/route.ts), [messages_tr.properties](../infra/keycloak/themes/codit/login/messages/messages_tr.properties), [open_profile.py](../services/account/account_service/application/open_profile.py)
+**Bakılacak dosyalar:** [auth-routes.ts](../packages/bff/src/auth-routes.ts), [messages_tr.properties](../infra/keycloak/themes/codit/login/messages/messages_tr.properties), [open_profile.py](../services/account/account_service/application/open_profile.py)
 
 ## 2. Onay verme
 

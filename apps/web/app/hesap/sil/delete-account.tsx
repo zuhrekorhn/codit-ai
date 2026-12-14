@@ -2,9 +2,8 @@
 // gider. Süreler docs/DATA_RETENTION.md'den gelir, orada değişirse buradaki metin de değişir.
 import Link from "next/link";
 
+import { Alert } from "@codit/ui/components/alert";
 import { Button } from "@codit/ui/components/button";
-
-import { Alert } from "@/app/home";
 
 export type Notice = "verified" | "login_failed" | "delete_failed" | null;
 

@@ -190,7 +190,7 @@ npm run build         # canlıya çıkacak hali derler
 | `lib/answer.ts`                        | Tarayıcıda çalışır. Soruyu gönderir, akan cevabı okur, bağlantı koparsa cevabı bekler |
 | `lib/problem-text.ts`                  | Hata kodlarının Türkçe karşılığı                                                      |
 | `lib/bff.ts` | Sitenin giriş ayarları: ortam değişkenlerinin, çerezlerin ve Keycloak istemcisinin adı, oturum süresi |
-| `test/fake-servers.ts`                 | Testlerin sahte Keycloak'ı ve gateway'i                                               |
+| `test/fake-servers.ts` | Testlerin sitenin ayarlarıyla açtığı sahte Keycloak ve gateway. Kendileri `packages/bff`'te |
 | `next.config.ts`                       | Next.js ayarları                                                                      |
 
 `app/` altındaki her klasör bir adrestir. Örneğin `app/sohbet/[id]/page.tsx` dosyası `/sohbet/...` adreslerinde açılır, köşeli parantez değişen kısmı gösterir. `route.ts` ise sayfa göstermez, isteğe cevap döner.
