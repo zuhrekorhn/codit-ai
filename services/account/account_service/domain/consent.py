@@ -92,6 +92,18 @@ def consent_states(
     )
 
 
+def granted_required(states: Iterable[ConsentState]) -> frozenset[str]:
+    """Verilmiş zorunlu onaylar, token'daki yazılışıyla. Eski sürüme verilmiş onay da sayılır.
+
+    Sürümün yeterli olup olmadığına token'ı okuyan servis bakar.
+    """
+    return frozenset(
+        f"{state.document.consent_type}:{state.latest.decision.document_version}"
+        for state in states
+        if state.required and state.latest is not None and state.latest.decision.granted
+    )
+
+
 def decisions_to_save(
     policy: ConsentPolicy,
     records: Iterable[ConsentRecord],

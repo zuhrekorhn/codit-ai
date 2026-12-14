@@ -65,9 +65,9 @@ def _claims(client_id: str) -> set[str]:
 def test_roles_yalnizca_kullanici_tokeninda_bulunur() -> None:
     """Servisler kullanıcı token'ını servis token'ından roles ile ayırır (codit_platform.auth)."""
     for client_id in ("codit-web", "codit-dev"):
-        assert {"uid", "wids", "roles"} <= _claims(client_id)
+        assert {"uid", "wids", "roles", "consents"} <= _claims(client_id)
     for client_id in SERVICE_CLIENTS:
-        assert _claims(client_id).isdisjoint({"uid", "wids", "roles"})
+        assert _claims(client_id).isdisjoint({"uid", "wids", "roles", "consents"})
 
 
 @pytest.mark.parametrize(("client_id", "secret"), ADMIN_CLIENTS.items())
@@ -84,6 +84,15 @@ def test_yonetim_istemcisi_yalnizca_kullanicilari_yonetir(client_id: str, secret
     assert _claims(client_id) == set()
     assert "protocolMappers" not in client
     assert "kc-admin-api" in client["defaultClientScopes"]
+
+
+@pytest.mark.parametrize("name", ["uid", "wids", "consents"])
+def test_kullanici_accountun_yazdigi_alanlari_goremez_ve_degistiremez(name: str) -> None:
+    (provider,) = _realm()["components"]["org.keycloak.userprofile.UserProfileProvider"]
+    profile = json.loads(provider["config"]["kc.user.profile.config"][0])
+    (attribute,) = [a for a in profile["attributes"] if a["name"] == name]
+
+    assert attribute["permissions"] == {"view": ["admin"], "edit": ["admin"]}
 
 
 def test_realm_dosyasinda_gercek_kullanici_yok() -> None:

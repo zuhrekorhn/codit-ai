@@ -94,6 +94,7 @@ Servis `main.py` dosyasında bir kez `add_auth(app, TokenVerifier(keycloak, issu
 | `current_identity` | Giriş yapmış herkes, profili olmasa da. `/v1/me` uçları kullanır | `401 unauthenticated` |
 | `calling_service("chat")` | Adı verilen servisler | Token geçersizse `401`, başka servis ya da kullanıcıysa `403 forbidden` |
 
+- `User.consents`, kullanıcının verdiği zorunlu onayları taşır, ör. `terms:v1`. Hangilerinin gerektiğine uç kendisi karar verir.
 - Yalnızca `RS256` imzası kabul edilir. Token'ın kendi başlığında yazan algoritmaya güvenilmez. İmza, süre, `iss`, `aud` ve `typ` birlikte kontrol edilir.
 - Anahtarlar bellekte tutulur ve saatte bir yenilenir. Keycloak o sırada cevap vermezse eldeki anahtarlarla devam edilir. Hiç anahtar yokken Keycloak'a ulaşılamazsa cevap `503` olur.
 - Tanınmayan bir anahtar kimliği gelirse anahtarlar yeniden sorulur, ama en sık 30 saniyede bir. Keycloak anahtarını değiştirince yeni token'lar en fazla 30 saniye `401` alabilir.

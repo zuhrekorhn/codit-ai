@@ -2,10 +2,12 @@
 
 from dataclasses import dataclass
 
+from account_service.application.consents import ListConsents
+from account_service.domain.consent import ConsentState, granted_required
 from account_service.domain.profile import (
     AccountDeletedError,
-    AssignedIds,
     Profile,
+    TokenClaims,
     UserRegistered,
     new_profile,
 )
@@ -16,18 +18,25 @@ from account_service.ports.profiles import ProfileRepository
 @dataclass(frozen=True)
 class OpenedProfile:
     profile: Profile
+    consents: tuple[ConsentState, ...]
     created: bool
 
 
 class OpenProfile:
-    def __init__(self, profiles: ProfileRepository, identities: IdentityProvider) -> None:
+    def __init__(
+        self,
+        profiles: ProfileRepository,
+        identities: IdentityProvider,
+        list_consents: ListConsents,
+    ) -> None:
         self._profiles = profiles
         self._identities = identities
+        self._list_consents = list_consents
 
     async def __call__(
-        self, subject: str, name: str | None, token_ids: AssignedIds | None = None
+        self, subject: str, name: str | None, token: TokenClaims | None = None
     ) -> OpenedProfile:
-        """token_ids: kişinin token'ında şu an yazan kimlikler, ilk girişte yoktur."""
+        """token: kişinin token'ında şu an yazanlar, ilk girişte yoktur."""
         created = False
         profile = await self._profiles.by_subject(subject)
         if profile is None:
@@ -42,6 +51,8 @@ class OpenProfile:
             raise AccountDeletedError
         # Profil kaydedildikten sonra yazılır. Yazılamazsa hata çağırana çıkar, profil açık
         # kalır ve sonraki girişte yeniden denenir.
-        if token_ids != profile.ids:
-            await self._identities.save_ids(subject, profile.ids)
-        return OpenedProfile(profile, created)
+        consents = await self._list_consents(profile.user_id)
+        claims = TokenClaims(profile.ids, granted_required(consents))
+        if token != claims:
+            await self._identities.save_claims(subject, claims)
+        return OpenedProfile(profile, consents, created)

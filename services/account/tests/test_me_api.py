@@ -222,8 +222,31 @@ def test_kimlikler_keycloaka_yazilir(client: TestClient, keycloak: Keycloak) -> 
     body = client.post("/v1/me").json()
 
     assert keycloak.updates == [
-        {"uid": [body["user"]["id"]], "wids": [body["workspaces"][0]["id"]]}
+        {"uid": [body["user"]["id"]], "wids": [body["workspaces"][0]["id"]], "consents": []}
     ]
+
+
+def test_onaylar_keycloaka_yazilir(client: TestClient, keycloak: Keycloak) -> None:
+    client.post("/v1/me")
+
+    client.post("/v1/me/consents", json={"consents": [TERMS, NOTICE]})
+
+    assert keycloak.updates[-1]["consents"] == ["privacy_notice:v1", "terms:v1"]
+
+
+def test_onay_keycloaka_yazilamazsa_503_profil_acilisinda_yazilir(
+    client: TestClient, keycloak: Keycloak
+) -> None:
+    client.post("/v1/me")
+    keycloak.status = 503
+    response = client.post("/v1/me/consents", json={"consents": [TERMS, NOTICE]})
+    assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
+
+    keycloak.status = 204
+    response = client.post("/v1/me")
+
+    assert (response.status_code, response.json()["consents_required"]) == (200, [])
+    assert keycloak.updates[-1]["consents"] == ["privacy_notice:v1", "terms:v1"]
 
 
 def test_keycloaka_yazilamazsa_503_sonraki_deneme_200(

@@ -8,7 +8,14 @@ from codit_platform.problems import ProblemError
 from fastapi import Depends
 
 from account_service.application.get_profile import GetProfile
-from account_service.domain.profile import AccountDeletedError, Profile
+from account_service.domain.profile import AccountDeletedError, AssignedIds, Profile, TokenClaims
+
+
+def token_claims(person: Identity) -> TokenClaims | None:
+    """Token'da şu an yazan bilgiler. İlk girişte kimlik olmadığı için None döner."""
+    if person.user_id is None:
+        return None
+    return TokenClaims(AssignedIds(person.user_id, person.workspace_ids), person.consents)
 
 
 def profile_of_caller(get_profile: GetProfile) -> Callable[..., Awaitable[Profile]]:

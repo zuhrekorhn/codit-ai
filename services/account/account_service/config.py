@@ -40,7 +40,7 @@ class AccountSettings(PlatformSettings):
 class AccountApiSettings(AccountSettings, KeycloakSettings):
     """API'nin ayarları. Migration'ların Keycloak'a ihtiyacı yok."""
 
-    # account-service istemcisinin sırrı. uid ve wids bu istemciyle Keycloak'a yazılır.
+    # account-service istemcisinin sırrı. uid, wids ve consents bu istemciyle Keycloak'a yazılır.
     keycloak_client_secret: SecretStr = Field(validation_alias="KEYCLOAK_ACCOUNT_CLIENT_SECRET")
 
     # Sorulan onaylar ve metinlerin güncel sürümü, ör. terms:v1,privacy_notice:v1 (ADR 0013).

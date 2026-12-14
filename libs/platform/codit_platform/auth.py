@@ -63,6 +63,7 @@ class _UserClaims(BaseModel):
     name: str | None = None
     uid: uuid.UUID | None = None
     wids: list[uuid.UUID] = []
+    consents: list[str] = []
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,7 @@ class Identity:
     # Token'a daha önce yazılmış kimlikler. İlk girişte boştur.
     user_id: uuid.UUID | None = None
     workspace_ids: frozenset[uuid.UUID] = frozenset()
+    consents: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -83,6 +85,8 @@ class User:
     user_id: uuid.UUID
     workspace_ids: frozenset[uuid.UUID]
     roles: frozenset[str]
+    # Verdiği zorunlu onaylar, metnin sürümüyle: terms:v1 (ADR 0013).
+    consents: frozenset[str] = frozenset()
 
 
 class TokenVerifier:
@@ -225,14 +229,18 @@ async def _user_claims(
 
 async def current_identity(claims: Annotated[_UserClaims, Depends(_user_claims)]) -> Identity:
     """Yalnızca account'un POST /v1/me ucu içindir: uid'si olmayan token'ı da kabul eder."""
-    return Identity(claims.sub, claims.name, claims.uid, frozenset(claims.wids))
+    return Identity(
+        claims.sub, claims.name, claims.uid, frozenset(claims.wids), frozenset(claims.consents)
+    )
 
 
 async def current_user(claims: Annotated[_UserClaims, Depends(_user_claims)]) -> User:
     """Giriş yapmış kullanıcı. Profili yoksa 401 profile_required döner."""
     if claims.uid is None or not claims.wids:
         raise _unauthenticated("profile_required")
-    return User(claims.uid, frozenset(claims.wids), frozenset(claims.roles))
+    return User(
+        claims.uid, frozenset(claims.wids), frozenset(claims.roles), frozenset(claims.consents)
+    )
 
 
 def calling_service(*allowed: str) -> Callable[..., Awaitable[str]]:
