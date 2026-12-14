@@ -1,0 +1,210 @@
+"""Fiyat geçmişi ve yeni fiyat uçları: gerçek uygulama ve PostgreSQL ile."""
+
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx2
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, insert, text
+from sqlalchemy.exc import ProgrammingError
+
+from model_service.adapters.tables import model_prices
+from model_service.seed import FAKE_MODEL_ID, FAKE_PRICE_ID, SYSTEM_USER_ID
+
+pytestmark = pytest.mark.usefixtures("seeded")
+MODELS = "/v1/admin/models"
+URL = f"{MODELS}/{FAKE_MODEL_ID}/prices"
+TOKEN_PRICE = {
+    "input_per_mtok": 200_000_000,
+    "output_per_mtok": 1_000_000_000,
+    "cache_read_per_mtok": 20_000_000,
+    "cache_write_per_mtok": None,
+    "unit": None,
+    "unit_price": None,
+}
+IMAGE_PRICE: dict[str, Any] = dict.fromkeys(TOKEN_PRICE) | {"unit": "image", "unit_price": 5}
+
+
+def _in(**delta: int) -> str:
+    return (datetime.now(UTC) + timedelta(**delta)).isoformat()
+
+
+def _code(response: httpx2.Response) -> tuple[int, str]:
+    return response.status_code, response.json()["code"]
+
+
+def _prices(client: TestClient) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = client.get(URL).json()["items"]
+    return items
+
+
+def _audit_logs(client: TestClient) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = client.get("/v1/admin/model/audit-logs").json()["items"]
+    return items
+
+
+# Liste
+
+
+def test_fiyat_gecmisi_en_yeniden_eskiye_durumuyla_doner(
+    admin_client: TestClient, empty_database_url: str
+) -> None:
+    now = datetime.now(UTC)
+    starts = {7: now - timedelta(hours=1), 9: now + timedelta(days=2), 8: now + timedelta(days=1)}
+    engine = create_engine(empty_database_url)
+    with engine.begin() as connection:
+        for amount, valid_from in starts.items():
+            connection.execute(
+                insert(model_prices).values(
+                    id=uuid.uuid4(),
+                    model_id=FAKE_MODEL_ID,
+                    input_per_mtok=amount,
+                    output_per_mtok=amount,
+                    valid_from=valid_from,
+                    created_by=SYSTEM_USER_ID,
+                )
+            )
+    engine.dispose()
+
+    assert [(price["input_per_mtok"], price["state"]) for price in _prices(admin_client)] == [
+        (9, "scheduled"),
+        (8, "scheduled"),
+        (7, "current"),
+        (300_000_000, "past"),
+    ]
+
+
+def test_baska_modelin_fiyati_listeye_girmez(admin_client: TestClient) -> None:
+    assert [price["id"] for price in _prices(admin_client)] == [str(FAKE_PRICE_ID)]
+
+
+def test_olmayan_model_404_alir(admin_client: TestClient) -> None:
+    missing = f"{MODELS}/{uuid.uuid4()}/prices"
+
+    assert _code(admin_client.get(missing)) == (404, "not_found")
+    assert _code(admin_client.post(missing, json=TOKEN_PRICE)) == (404, "not_found")
+
+
+# Ekleme
+
+
+def test_planlanan_fiyat_eklenir_ve_su_anki_fiyat_degismez(
+    admin_client: TestClient, admin_id: uuid.UUID
+) -> None:
+    before = _prices(admin_client)
+    # Aynı an başka bir saat diliminde yazılabilir.
+    sent = TOKEN_PRICE | {"valid_from": "2099-12-31T23:00:00+03:00"}
+
+    response = admin_client.post(URL, json=sent)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert {name: body[name] for name in TOKEN_PRICE} == TOKEN_PRICE
+    assert datetime.fromisoformat(body["valid_from"]) == datetime(2099, 12, 31, 20, tzinfo=UTC)
+    assert (body["model_id"], body["state"]) == (str(FAKE_MODEL_ID), "scheduled")
+    assert body["created_by"] == str(admin_id)
+    assert _prices(admin_client) == [body, *before]
+
+
+def test_baslangic_gonderilmezse_fiyat_bir_dakika_sonra_baslar(admin_client: TestClient) -> None:
+    earliest = datetime.now(UTC) + timedelta(minutes=1)
+    body = admin_client.post(URL, json=TOKEN_PRICE).json()
+    latest = datetime.now(UTC) + timedelta(minutes=1)
+
+    assert earliest <= datetime.fromisoformat(body["valid_from"]) <= latest
+    assert body["state"] == "scheduled"
+
+
+@pytest.mark.parametrize("delta", [{"days": -1}, {"seconds": 0}, {"seconds": 50}])
+def test_fiyat_bir_dakikadan_once_baslayamaz(
+    admin_client: TestClient, delta: dict[str, int]
+) -> None:
+    response = admin_client.post(URL, json=TOKEN_PRICE | {"valid_from": _in(**delta)})
+
+    assert _code(response) == (422, "valid_from_in_past")
+    assert len(_prices(admin_client)) == 1
+
+
+@pytest.mark.parametrize(
+    "valid_from",
+    [
+        None,
+        "yarin",
+        # Saat dilimi yok.
+        "2027-01-01T00:00:00",
+        "2027-01-01",
+        # Pydantic sayıyı 1970'ten beri geçen saniye sayar, sözleşme tarih ister.
+        1_900_000_000,
+        "1900000000",
+        "2100-01-01T00:00:00Z",
+        # UTC'de 10000 yılına düşer. PostgreSQL saklar ama Python okuyamaz.
+        "9999-12-31T23:59:59-14:00",
+    ],
+)
+def test_gecersiz_baslangic_reddedilir(admin_client: TestClient, valid_from: object) -> None:
+    response = admin_client.post(URL, json=TOKEN_PRICE | {"valid_from": valid_from})
+
+    assert _code(response) == (422, "validation_failed")
+    assert [error["field"] for error in response.json()["errors"]] == ["valid_from"]
+
+
+def test_fiyat_modelin_turune_uymali(admin_client: TestClient) -> None:
+    assert _code(admin_client.post(URL, json=IMAGE_PRICE)) == (422, "kind_mismatch")
+    assert len(_prices(admin_client)) == 1
+
+
+def test_yarim_fiyat_reddedilir(admin_client: TestClient) -> None:
+    response = admin_client.post(URL, json=TOKEN_PRICE | {"output_per_mtok": None})
+
+    assert _code(response) == (422, "validation_failed")
+
+
+def test_ayni_anda_baslayan_ikinci_fiyat_eklenemez(admin_client: TestClient) -> None:
+    body = TOKEN_PRICE | {"valid_from": _in(days=1)}
+    with ThreadPoolExecutor(2) as pool:
+        answers = list(pool.map(lambda _: admin_client.post(URL, json=body), range(2)))
+
+    added, refused = sorted(answers, key=lambda answer: answer.status_code)
+    assert added.status_code == 201
+    assert _code(refused) == (409, "price_exists")
+    assert len(_audit_logs(admin_client)) == 1
+
+
+def test_ayni_anda_baska_modelin_fiyati_baslayabilir(admin_client: TestClient) -> None:
+    body = TOKEN_PRICE | {"valid_from": _in(days=1)}
+    ids = [model["id"] for model in admin_client.get(MODELS).json()["items"][:2]]
+
+    answers = [admin_client.post(f"{MODELS}/{id_}/prices", json=body) for id_ in ids]
+
+    assert [answer.status_code for answer in answers] == [201, 201]
+
+
+def test_ekleme_denetim_kaydina_yazilir(admin_client: TestClient, admin_id: uuid.UUID) -> None:
+    sent = TOKEN_PRICE | {"valid_from": "2099-12-31T23:00:00+03:00"}
+    price_id = admin_client.post(URL, json=sent).json()["id"]
+
+    (log,) = _audit_logs(admin_client)
+    assert (log["action"], log["target_type"]) == ("model.price_created", "model")
+    assert (log["target_id"], log["actor_user_id"]) == (str(FAKE_MODEL_ID), str(admin_id))
+    assert log["before"] is None
+    assert log["after"] == TOKEN_PRICE | {
+        "price_id": price_id,
+        "valid_from": "2099-12-31T20:00:00+00:00",
+    }
+
+
+def test_denetim_kaydi_yazilamazsa_fiyat_da_eklenmez(
+    admin_client: TestClient, empty_database_url: str
+) -> None:
+    engine = create_engine(empty_database_url)
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE tbl_audit_logs"))
+    engine.dispose()
+
+    with pytest.raises(ProgrammingError):
+        admin_client.post(URL, json=TOKEN_PRICE)
+
+    assert len(_prices(admin_client)) == 1

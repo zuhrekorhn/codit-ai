@@ -1,0 +1,88 @@
+"""Admin'in yönettiği fiyatların PostgreSQL'deki hali (ports/managed_prices.py)."""
+
+import dataclasses
+import uuid
+from datetime import datetime
+
+from codit_platform.audit import write_audit_log
+from sqlalchemy import func, insert, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from model_service.adapters.managed_models import constraint_error, price_from_row
+from model_service.adapters.tables import audit_logs, model_prices, models
+from model_service.domain.managed_model import (
+    Actor,
+    ModelNotFoundError,
+    Price,
+    PriceAmounts,
+    check_price_fits,
+)
+from model_service.domain.price_history import PriceState, with_states
+from model_service.domain.selection import ModelKind
+
+
+class SqlManagedPrices:
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    async def history(self, model_id: uuid.UUID) -> list[tuple[Price, PriceState]]:
+        query = (
+            select(model_prices)
+            .where(model_prices.c.model_id == model_id)
+            .order_by(model_prices.c.valid_from.desc())
+        )
+        async with AsyncSession(self._engine) as session:
+            await _kind(session, model_id)
+            now = (await session.execute(select(func.now()))).scalar_one()
+            return with_states([price_from_row(row) for row in await session.execute(query)], now)
+
+    async def add(
+        self, actor: Actor, model_id: uuid.UUID, amounts: PriceAmounts, valid_from: datetime
+    ) -> Price:
+        fields = dataclasses.asdict(amounts)
+        async with AsyncSession(self._engine) as session, session.begin():
+            # Modelin türü hiç değişmez, bu yüzden satırı kilitlemek gerekmez.
+            check_price_fits(await _kind(session, model_id), amounts)
+            statement = insert(model_prices).values(
+                id=uuid.uuid4(),
+                model_id=model_id,
+                valid_from=valid_from,
+                created_by=actor.user_id,
+                **fields,
+            )
+            # Aynı anda başlayan fiyat var mı diye önceden bakılmaz, kuralı veritabanı uygular.
+            try:
+                row = (await session.execute(statement.returning(model_prices))).one()
+            except IntegrityError as error:
+                raise constraint_error(error) from None
+            price = price_from_row(row)
+            await write_audit_log(
+                session,
+                audit_logs,
+                actor_user_id=actor.user_id,
+                actor_roles=actor.roles,
+                action="model.price_created",
+                target_type="model",
+                target_id=str(model_id),
+                after=_audited(price),
+            )
+            return price
+
+
+def _audited(price: Price) -> dict[str, str | int | None]:
+    """Hedef model olduğu için kaydın hangi fiyatla ilgili olduğu da yazılır."""
+    return {
+        "price_id": str(price.id),
+        "valid_from": price.valid_from.isoformat(),
+        **dataclasses.asdict(price.amounts),
+    }
+
+
+async def _kind(session: AsyncSession, model_id: uuid.UUID) -> ModelKind:
+    kind: ModelKind | None = await session.scalar(
+        select(models.c.kind).where(models.c.id == model_id)
+    )
+    if kind is None:
+        raise ModelNotFoundError
+    return kind

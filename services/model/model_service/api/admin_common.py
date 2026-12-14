@@ -1,0 +1,54 @@
+"""Admin uçlarının ortak parçaları: işlemi yapan kişi ve hataların HTTP karşılığı."""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Annotated, Any
+
+from codit_platform.auth import User, current_admin
+from codit_platform.problems import ProblemError
+from fastapi import Depends
+
+from model_service.domain.managed_model import (
+    Actor,
+    GatewayModelTakenError,
+    KindMismatchError,
+    ModelCodeTakenError,
+    ModelNotFoundError,
+)
+from model_service.domain.model_change import FieldLockedError, InvalidFieldError, ModelInUseError
+from model_service.domain.price_history import PriceExistsError, ValidFromInPastError
+
+NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Model yok."}}
+
+
+async def _actor(admin: Annotated[User, Depends(current_admin)]) -> Actor:
+    return Actor(admin.user_id, admin.roles)
+
+
+CurrentActor = Annotated[Actor, Depends(_actor)]
+
+
+# Hatanın durum kodu ve adı. Ek alan taşıyan hatalar problems içinde ayrıca yazılır.
+_PROBLEMS: dict[type[Exception], tuple[int, str]] = {
+    ModelNotFoundError: (404, "not_found"),
+    ModelCodeTakenError: (409, "model_code_taken"),
+    GatewayModelTakenError: (409, "gateway_model_taken"),
+    KindMismatchError: (422, "kind_mismatch"),
+    FieldLockedError: (422, "field_locked"),
+    PriceExistsError: (409, "price_exists"),
+    ValidFromInPastError: (422, "valid_from_in_past"),
+}
+
+
+@contextmanager
+def problems() -> Iterator[None]:
+    try:
+        yield
+    except ModelInUseError as error:
+        extra = {"used_in_rules": list(error.task_types)}
+        raise ProblemError(409, "model_in_use", extra=extra) from None
+    except InvalidFieldError as error:
+        errors = [{"field": error.field, "code": "invalid"}]
+        raise ProblemError(422, "validation_failed", extra={"errors": errors}) from None
+    except tuple(_PROBLEMS) as error:
+        raise ProblemError(*_PROBLEMS[type(error)]) from None

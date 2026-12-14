@@ -334,6 +334,9 @@ paths:
         pay, satırın kaydedilmesi sürerken ya da sunucuların saatleri biraz farklıyken
         yeni fiyatın bir mesaja geriye dönük uygulanmasını engeller.
 
+        valid_from 2100 yılından önce olmalı ve saat dilimi taşımalıdır, değilse 422
+        validation_failed. Sınır, yanlış yazılmış uç bir tarihin kaydedilmesini engeller.
+
         Fiyat modelin türüne uymalıdır: metin modeline token fiyatı, görsel modeline
         unit = image, video modeline unit = video_second. Uymazsa 422 kind_mismatch.
         Aynı anda başlayan bir fiyat varsa 409 price_exists.
