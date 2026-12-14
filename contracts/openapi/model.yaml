@@ -435,7 +435,8 @@ paths:
         kuralları yazılır. Faz 3'te bunu başlangıç verisi (seed) yapar: tek model,
         fiyatı, default ve trial kuralları. Faz 4'ten sonra admin panelden yapılır.
 
-        Değişiklik yalnızca yeni seçimleri etkiler. Kural geçmişi Faz 7'de tutulacak.
+        Değişiklik yalnızca yeni seçimleri etkiler. Eski ve yeni değerler denetim kaydında
+        durur (adminListAuditLogs).
       security: [{ userBearer: [] }]
       requestBody:
         required: true

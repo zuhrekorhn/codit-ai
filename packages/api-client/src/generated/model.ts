@@ -246,7 +246,7 @@ export interface paths {
          * @description Görev türünün kuralı yoksa açılır (201), varsa değişir (200). Aynı isteğin tekrar gelmesi zararsızdır.
          *     Kurala yalnızca active modeller yazılabilir (422 model_not_active). Birinci tercih ile yedek aynı olamaz (422 validation_failed). İkisi aynı türde (kind) olmalıdır (422 kind_mismatch). Yazarken iki modelin satırı da kilitlenir, böylece o anda pasifleştirilemezler (bkz. deactivate). default ve trial kurallarına yalnızca metin modeli (kind = text) yazılabilir, çünkü sohbet mesajları bu kurallara düşer (422 kind_mismatch).
          *     İlk kurulumda hiç kural yoktur. default kuralı yazılana kadar otomatik seçim ve ücretsiz deneme 503 döner; kurulumda ilk modelle birlikte default ve trial kuralları yazılır. Faz 3'te bunu başlangıç verisi (seed) yapar: tek model, fiyatı, default ve trial kuralları. Faz 4'ten sonra admin panelden yapılır.
-         *     Değişiklik yalnızca yeni seçimleri etkiler. Kural geçmişi Faz 7'de tutulacak.
+         *     Değişiklik yalnızca yeni seçimleri etkiler. Eski ve yeni değerler denetim kaydında durur (adminListAuditLogs).
          */
         put: operations["adminPutRoutingRule"];
         post?: never;

@@ -1,18 +1,16 @@
 """Modeli değiştirme, aktif ve pasif yapma uçları: gerçek uygulama ve PostgreSQL ile."""
 
-import time
 import uuid
-from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable
 from typing import Any
 
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, Engine, create_engine, insert, select, text, update
+from sqlalchemy import Connection, Engine, update
 
-from model_service.adapters.tables import models, routing_rules
-from model_service.seed import FAKE_MODEL_ID, SYSTEM_USER_ID
+from model_service.adapters.tables import models
+from model_service.seed import FAKE_MODEL_ID
 
 pytestmark = pytest.mark.usefixtures("seeded")
 URL = "/v1/admin/models"
@@ -36,13 +34,6 @@ IMAGE: dict[str, Any] = {
         "unit_price": 1,
     },
 }
-
-
-@pytest.fixture
-def engine(empty_database_url: str) -> Iterator[Engine]:
-    engine = create_engine(empty_database_url)
-    yield engine
-    engine.dispose()
 
 
 @pytest.fixture
@@ -234,56 +225,11 @@ def test_olmayan_model_404_alir(admin_client: TestClient) -> None:
     assert _code(admin_client.post(f"{missing}/deactivate")) == (404, "not_found")
 
 
-# Aynı anda gelen işlemler
-
-
-def _while_open(
-    engine: Engine,
-    other: Callable[[Connection], None],
-    request: Callable[[], httpx2.Response],
-) -> httpx2.Response:
-    """Öteki işlem bitmeden isteği gönderir, istek kilitte bekleyince öteki işlemi bitirir."""
-    waiting = text(
-        "SELECT count(*) FROM pg_stat_activity"
-        " WHERE datname = current_database() AND wait_event_type = 'Lock'"
-    )
-    with ThreadPoolExecutor(1) as pool, engine.connect() as connection:
-        other(connection)
-        answer = pool.submit(request)
-        deadline = time.monotonic() + 10
-        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as observer:
-            while not observer.scalar(waiting) and not answer.done():
-                assert time.monotonic() < deadline, "istek kilitte beklemedi"
-                time.sleep(0.02)
-        connection.commit()
-        return answer.result(timeout=10)
-
-
-def test_kapatirken_yazilan_kural_gorulur(
-    admin_client: TestClient, active: str, engine: Engine
-) -> None:
-    """Kural yazan uç modelin satırını FOR SHARE ile kilitler (sözleşme, deactivate)."""
-
-    def write_rule(connection: Connection) -> None:
-        wanted = select(models.c.id).where(models.c.code == "fake-slow")
-        model_id = connection.scalars(wanted.with_for_update(read=True)).one()
-        connection.execute(
-            insert(routing_rules).values(
-                id=uuid.uuid4(),
-                task_type="coding",
-                primary_model_id=model_id,
-                updated_by=SYSTEM_USER_ID,
-            )
-        )
-
-    response = _while_open(engine, write_rule, lambda: admin_client.post(f"{active}/deactivate"))
-
-    assert _code(response) == (409, "model_in_use")
-    assert response.json()["used_in_rules"] == ["coding"]
+# Aynı anda gelen işlemler. Kapatma ile kural yazmanın yarışı test_put_rule_api.py'de.
 
 
 def test_acilirken_gecit_adi_degistirilemez(
-    admin_client: TestClient, in_test: str, engine: Engine
+    admin_client: TestClient, in_test: str, blocked: Callable[..., Any]
 ) -> None:
     def activate(connection: Connection) -> None:
         connection.execute(
@@ -291,6 +237,7 @@ def test_acilirken_gecit_adi_degistirilemez(
         )
 
     change = {"gateway_model_name": "baska-ad"}
-    response = _while_open(engine, activate, lambda: admin_client.patch(in_test, json=change))
+    with blocked(activate, lambda: admin_client.patch(in_test, json=change)) as answers:
+        pass
 
-    assert _code(response) == (422, "field_locked")
+    assert _code(answers[0].result()) == (422, "field_locked")

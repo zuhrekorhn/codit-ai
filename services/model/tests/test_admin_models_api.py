@@ -158,6 +158,7 @@ def test_olmayan_model_404_alir(admin_client: TestClient) -> None:
         ("DELETE", f"{URL}/{FAKE_MODEL_ID}/prices/{FAKE_PRICE_ID}"),
         ("GET", "/v1/admin/routing-rules"),
         ("DELETE", "/v1/admin/routing-rules/coding"),
+        ("PUT", "/v1/admin/routing-rules/coding"),
     ],
 )
 def test_yalnizca_admin_girebilir(

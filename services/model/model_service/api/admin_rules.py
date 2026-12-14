@@ -5,11 +5,12 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from codit_platform.auth import current_admin
-from fastapi import APIRouter, Depends, Path
-from pydantic import BaseModel, ConfigDict
+from fastapi import APIRouter, Depends, Path, Response
+from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 
 from model_service.api.admin_common import CurrentActor, problems
 from model_service.application.manage_rules import ManageRules
+from model_service.domain.managed_rule import RuleModels
 
 NO_RULE: dict[int | str, dict[str, Any]] = {404: {"description": "Kural yok."}}
 REQUIRED: dict[int | str, dict[str, Any]] = {
@@ -29,6 +30,24 @@ class RoutingRuleBody(BaseModel):
     updated_at: datetime
 
 
+class PutRuleBody(BaseModel):
+    primary_model_id: uuid.UUID
+    # Zorunludur, yedek yoksa açıkça null yazılır.
+    fallback_model_id: uuid.UUID | None
+
+    @field_validator("fallback_model_id")
+    @classmethod
+    def _differs(cls, value: uuid.UUID | None, info: ValidationInfo) -> uuid.UUID | None:
+        if value is not None and value == info.data.get("primary_model_id"):
+            raise ValueError("fallback must differ from primary")
+        return value
+
+
+CREATED: dict[int | str, dict[str, Any]] = {
+    201: {"description": "Kural açıldı.", "model": RoutingRuleBody}
+}
+
+
 class RoutingRuleListBody(BaseModel):
     items: list[RoutingRuleBody]
 
@@ -42,6 +61,17 @@ def admin_rules_router(rules: ManageRules) -> APIRouter:
     async def list_rules() -> RoutingRuleListBody:
         found = await rules.all()
         return RoutingRuleListBody(items=[RoutingRuleBody.model_validate(rule) for rule in found])
+
+    @router.put("/{task_type}", operation_id="adminPutRoutingRule", responses=CREATED)
+    async def put_rule(
+        actor: CurrentActor, task_type: TaskType, body: PutRuleBody, response: Response
+    ) -> RoutingRuleBody:
+        wanted = RuleModels(body.primary_model_id, body.fallback_model_id)
+        with problems():
+            rule, created = await rules.put(actor, task_type, wanted)
+        if created:
+            response.status_code = 201
+        return RoutingRuleBody.model_validate(rule)
 
     @router.delete(
         "/{task_type}",
