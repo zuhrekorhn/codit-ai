@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 
 import { Entrance } from "@/app/entrance";
 import { LoadFailed } from "@/components/load-failed";
+import { ModelActions } from "@/components/model-actions";
 import { ModelDetails } from "@/components/model-details";
 import { Panel } from "@/components/panel";
-import { TryModel } from "@/components/try-model";
 import { loadAdmin } from "@/lib/admin";
 import { loadModel } from "@/lib/models";
 
@@ -23,8 +23,7 @@ export default async function Page({ params }: PageProps<"/modeller/[id]">) {
   return (
     <Panel current="/modeller" title={model.display_name}>
       <ModelDetails model={model} />
-      {/* Servis yalnızca metin modellerini deniyor. */}
-      {model.kind === "text" && <TryModel modelId={model.id} />}
+      <ModelActions model={model} />
     </Panel>
   );
 }

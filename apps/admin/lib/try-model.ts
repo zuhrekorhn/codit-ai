@@ -1,12 +1,13 @@
 // Modele deneme isteği gönderir ve sonucu ekranda yazılacak cümleye çevirir. Tarayıcıda çalışır.
 import { browserClient } from "@codit/api-client/browser";
 
+import type { Failure } from "./failure";
+
 // Servis modeli 20 saniye, panelin sunucusu da cevabı en fazla 30 saniye bekler. Tarayıcı onlardan
 // önce vazgeçseydi asıl sonuç kaybolurdu.
 const TIMEOUT_MS = 40_000;
 
-export type Tried =
-  { ok: true; answer: string; latencyMs: number } | { ok: false; text: string; signedOut: boolean };
+export type Tried = { ok: true; answer: string; latencyMs: number } | ({ ok: false } & Failure);
 
 // Modelin kendi hatası. Adları sözleşmedeki TryResult.error'dan gelir.
 const MODEL_ERRORS: Record<string, string> = {

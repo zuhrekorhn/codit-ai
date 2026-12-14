@@ -1,8 +1,9 @@
 // "Dene" düğmesinin testleri. Panelin sunucusuna giden istek taklit edilir.
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { TryModel } from "./try-model";
+import { type Attempt, TryModel } from "./try-model";
 
 const send = vi.fn<(request: Request) => Promise<Response>>();
 
@@ -15,10 +16,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// Son denemeyi sayfada ModelActions tutuyor, açma penceresi de onu gösteriyor.
+function Trial() {
+  const [attempt, setAttempt] = useState<Attempt>(null);
+  return <TryModel modelId="m1" attempt={attempt} onAttempt={setAttempt} />;
+}
+
 const result = (body: object) => Response.json({ error: null, answer: null, ...body });
 
 async function tryOnce() {
-  render(<TryModel modelId="m1" />);
+  render(<Trial />);
   fireEvent.click(screen.getByRole("button", { name: "Dene" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Deneniyor…" })).toBeNull());
   return screen.getByRole("status").textContent;
@@ -77,7 +84,7 @@ test("bağlantı koparsa denemenin gitmiş olabileceği yazılır", async () => 
 test("deneme sürerken ikinci istek gitmez, odak düğmede kalır", async () => {
   let answer!: (response: Response) => void;
   send.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-  render(<TryModel modelId="m1" />);
+  render(<Trial />);
   const button = screen.getByRole("button", { name: "Dene" });
   button.focus();
 

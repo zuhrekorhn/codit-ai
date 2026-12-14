@@ -1,23 +1,24 @@
-"use client";
 // "Dene" düğmesi ve sonucu. Modele kısa, sabit bir mesaj gider.
-import { useState } from "react";
-
 import { Button } from "@codit/ui/components/button";
 
 import { type Tried, tryModel } from "@/lib/try-model";
 
+import { FailureText } from "./failure";
+
 const SECONDS = new Intl.NumberFormat("tr", { maximumFractionDigits: 1 });
 
-export function TryModel({ modelId }: { modelId: string }) {
-  const [isTrying, setIsTrying] = useState(false);
-  const [tried, setTried] = useState<Tried | null>(null);
+// null: bu sayfada henüz denenmedi.
+export type Attempt = Tried | "running" | null;
+
+type Props = { modelId: string; attempt: Attempt; onAttempt: (attempt: Attempt) => void };
+
+export function TryModel({ modelId, attempt, onAttempt }: Props) {
+  const isTrying = attempt === "running";
 
   async function start() {
     if (isTrying) return;
-    setIsTrying(true);
-    setTried(null);
-    setTried(await tryModel(modelId));
-    setIsTrying(false);
+    onAttempt("running");
+    onAttempt(await tryModel(modelId));
   }
 
   return (
@@ -39,25 +40,14 @@ export function TryModel({ modelId }: { modelId: string }) {
       </Button>
       {/* Ekran okuyucu sonucu kendiliğinden okusun diye kutu baştan sayfada durur. */}
       <div role="status" className="text-sm wrap-anywhere">
-        {tried && <Result tried={tried} />}
+        {attempt && !isTrying && <Result tried={attempt} />}
       </div>
     </section>
   );
 }
 
 function Result({ tried }: { tried: Tried }) {
-  if (!tried.ok) {
-    return (
-      <>
-        <p className="text-destructive">{tried.text}</p>
-        {tried.signedOut && (
-          <a href="/auth/login" className="underline">
-            Yeniden giriş yap
-          </a>
-        )}
-      </>
-    );
-  }
+  if (!tried.ok) return <FailureText failure={tried} />;
   const seconds = SECONDS.format(tried.latencyMs / 1000);
   if (!tried.answer.trim()) return <p>Model {seconds} saniyede bağlandı ama metin yazmadı.</p>;
   return (
