@@ -37,7 +37,7 @@ uv run alembic -c services/model/pyproject.toml upgrade head
 
 Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. Compose'daki `model-migrate` adımı aynı komutu servisin imajıyla çalıştırır ve servis bu adım bitince açılır (`infra/README.md`, "Traefik" bölümü).
 
-`tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır. Admin'in yapacağı değişikliklerin kaydı `tbl_audit_logs` tablosunda duracak (ADR 0008). Tabloyu ve korumalarını `codit_platform.audit` açıyor. Kaydı admin uçları yazacak, onlar gelene kadar tablo boş. Kayıtları `GET /v1/admin/model/audit-logs` ucu döner, yalnızca admin okuyabilir.
+`tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır. Admin'in yapacağı değişikliklerin kaydı `tbl_audit_logs` tablosunda duracak (ADR 0008). Tabloyu ve korumalarını `codit_platform.audit` açıyor. Kaydı admin uçları yazar, ör. model ekleme `model.created` satırını yazar. Kayıtları `GET /v1/admin/model/audit-logs` ucu döner, yalnızca admin okuyabilir.
 
 `tests/test_tables.py` veritabanının bozuk kaydı reddettiğini dener, ör. fiyatı eksi olan ya da cevap sınırı yazılmamış bir model.
 
@@ -53,7 +53,9 @@ Komut LiteLLM'deki dört sahte modeli, fiyatlarını, `default` ve `trial` kural
 
 ## Katalog uçları
 
-Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{model_id}` ile tek tek okur. Uçlar `api/admin_models.py` dosyasında, sorgular `adapters/managed_models.py` dosyasında. Test, aktif ve pasif bütün modeller döner. Cevapta modelin şu anki fiyatı ve kullanıldığı kurallar da bulunur. Ekleme, değiştirme ve deneme uçlarını #234'te yazıyorum.
+Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{model_id}` ile tek tek okur. Uçlar `api/admin_models.py` dosyasında, sorgular `adapters/managed_models.py` dosyasında. Test, aktif ve pasif bütün modeller döner. Cevapta modelin şu anki fiyatı ve kullanıldığı kurallar da bulunur. Değiştirme ve deneme uçlarını #234'te yazıyorum.
+
+`POST /v1/admin/models` yeni model ekler. Model `test` durumunda başlar ve kullanıcılara görünmez. Model, ilk fiyatı ve denetim kaydı tek transaction'da yazılır. Aynı `code` ya da aynı geçit adı varsa uç `409` döner. Buna önceden bakmıyorum, benzersizlik kuralını veritabanı uyguluyor. Böylece aynı anda gelen iki istekten yalnızca biri modeli ekleyebiliyor.
 
 ## Model seçimi ve maliyet hesabı
 

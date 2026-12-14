@@ -3,7 +3,7 @@
 import uuid
 from typing import Protocol
 
-from model_service.domain.managed_model import ManagedModel
+from model_service.domain.managed_model import Actor, ManagedModel, NewModel
 from model_service.domain.selection import ModelKind, ModelStatus
 
 
@@ -16,4 +16,11 @@ class ManagedModels(Protocol):
 
     async def get(self, model_id: uuid.UUID) -> ManagedModel:
         """Model yoksa ModelNotFoundError fırlatır."""
+        ...
+
+    async def add(self, actor: Actor, model: NewModel) -> ManagedModel:
+        """Modeli test durumunda, ilk fiyatı ve denetim kaydıyla tek transaction'da yazar.
+
+        Aynı adla model varsa ModelCodeTakenError ya da GatewayModelTakenError fırlatır.
+        """
         ...

@@ -152,7 +152,9 @@ def test_olmayan_model_404_alir(admin_client: TestClient) -> None:
     assert (response.status_code, response.json()["code"]) == (404, "not_found")
 
 
-@pytest.mark.parametrize(("method", "path"), [("GET", URL), ("GET", f"{URL}/{FAKE_MODEL_ID}")])
+@pytest.mark.parametrize(
+    ("method", "path"), [("GET", URL), ("POST", URL), ("GET", f"{URL}/{FAKE_MODEL_ID}")]
+)
 def test_yalnizca_admin_girebilir(
     admin_client: TestClient, sign_in: Callable[[list[str]], None], method: str, path: str
 ) -> None:
