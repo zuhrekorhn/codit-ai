@@ -2,6 +2,8 @@
 
 import dataclasses
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Annotated, Any, Literal, Self
 
@@ -9,7 +11,9 @@ from codit_platform.auth import User, current_admin
 from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Depends
 from pydantic import (
+    AfterValidator,
     BaseModel,
+    ConfigDict,
     Field,
     StringConstraints,
     ValidationInfo,
@@ -32,10 +36,19 @@ from model_service.domain.managed_model import (
     PriceUnit,
     Provider,
 )
+from model_service.domain.model_change import (
+    FieldLockedError,
+    InvalidFieldError,
+    ModelChanges,
+    ModelInUseError,
+)
 from model_service.domain.selection import ModelKind, ModelStatus
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Model yok."}}
+# Model eklendikten sonra hiç değişmeyen alanlar.
+LOCKED = {"code", "provider", "gateway", "kind"}
 CONFLICT: dict[int | str, dict[str, Any]] = {409: {"description": "Aynı adla model var."}}
+IN_USE: dict[int | str, dict[str, Any]] = {409: {"description": "Model bir kuralda kullanılıyor."}}
 
 # Üst sınırlar sütunların sınırıdır (bigint ve integer). strict: 1.0 ya da "1" sayı sayılmaz.
 Amount = Annotated[
@@ -44,6 +57,16 @@ Amount = Annotated[
 TokenLimit = Annotated[int, Field(strict=True, ge=1, le=2**31 - 1)]
 # PostgreSQL \x00 karakterini yazıda saklayamaz.
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, pattern=r"^[^\x00]*$")]
+
+
+def _unique(values: list[str]) -> list[str]:
+    if len(set(values)) != len(values):
+        raise ValueError("values must be unique")
+    return values
+
+
+DisplayName = Annotated[Name, StringConstraints(max_length=100)]
+Capabilities = Annotated[list[Name], AfterValidator(_unique)]
 
 
 class PriceAmountsBody(BaseModel):
@@ -93,12 +116,12 @@ class NewModelBody(BaseModel):
     """Bir alanın kuralı kendinden önceki alanlara bakabilir, bu yüzden sıra önemlidir."""
 
     code: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=64)]
-    display_name: Annotated[Name, StringConstraints(max_length=100)]
+    display_name: DisplayName
     provider: Provider
     kind: ModelKind
     gateway: Gateway
     gateway_model_name: Name
-    capabilities: list[Name]
+    capabilities: Capabilities
     context_window: TokenLimit | None
     max_output_tokens: TokenLimit | None
     price: NewPriceBody
@@ -110,13 +133,6 @@ class NewModelBody(BaseModel):
             raise ValueError("text models go through litellm")
         if info.data.get("provider") == "fal" and value != "fal":
             raise ValueError("fal models go through fal")
-        return value
-
-    @field_validator("capabilities")
-    @classmethod
-    def _unique(cls, value: list[str]) -> list[str]:
-        if len(set(value)) != len(value):
-            raise ValueError("capabilities must be unique")
         return value
 
     @field_validator("context_window", "max_output_tokens")
@@ -151,6 +167,42 @@ class NewModelBody(BaseModel):
         )
 
 
+class UpdateModelBody(BaseModel):
+    """Yalnızca gönderilen alanlar değişir. Varsayılan değerler kullanılmaz."""
+
+    # Değişmeyen bir alan gönderilirse bunu görüp hata dönebilmek için fazladan alanlar tutulur.
+    model_config = ConfigDict(extra="allow")
+
+    display_name: DisplayName = ""
+    capabilities: Capabilities = []
+    context_window: TokenLimit | None = None
+    max_output_tokens: TokenLimit | None = None
+    gateway_model_name: Name = ""
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> Self:
+        if not self.model_fields_set & (type(self).model_fields.keys() | LOCKED):
+            raise ValueError("at least one field must be sent")
+        return self
+
+    def to_domain(self) -> ModelChanges:
+        sent = self.model_fields_set
+        if sent & LOCKED:
+            raise FieldLockedError
+        changes = ModelChanges()
+        if "display_name" in sent:
+            changes["display_name"] = self.display_name
+        if "capabilities" in sent:
+            changes["capabilities"] = tuple(self.capabilities)
+        if "context_window" in sent:
+            changes["context_window"] = self.context_window
+        if "max_output_tokens" in sent:
+            changes["max_output_tokens"] = self.max_output_tokens
+        if "gateway_model_name" in sent:
+            changes["gateway_model_name"] = self.gateway_model_name
+        return changes
+
+
 class AdminModelBody(BaseModel):
     id: uuid.UUID
     code: str
@@ -182,6 +234,13 @@ class AdminModelListBody(BaseModel):
     items: list[AdminModelBody]
 
 
+async def _actor(admin: Annotated[User, Depends(current_admin)]) -> Actor:
+    return Actor(admin.user_id, admin.roles)
+
+
+CurrentActor = Annotated[Actor, Depends(_actor)]
+
+
 def admin_models_router(models: ManageModels) -> APIRouter:
     router = APIRouter(
         prefix="/v1/admin/models", tags=["admin"], dependencies=[Depends(current_admin)]
@@ -195,24 +254,56 @@ def admin_models_router(models: ManageModels) -> APIRouter:
         return AdminModelListBody(items=[AdminModelBody.of(model) for model in found])
 
     @router.post("", operation_id="adminCreateModel", status_code=201, responses=CONFLICT)
-    async def create_model(
-        admin: Annotated[User, Depends(current_admin)], body: NewModelBody
-    ) -> AdminModelBody:
-        try:
-            model = await models.create(Actor(admin.user_id, admin.roles), body.to_domain())
-        except KindMismatchError:
-            raise ProblemError(422, "kind_mismatch") from None
-        except ModelCodeTakenError:
-            raise ProblemError(409, "model_code_taken") from None
-        except GatewayModelTakenError:
-            raise ProblemError(409, "gateway_model_taken") from None
-        return AdminModelBody.of(model)
+    async def create_model(actor: CurrentActor, body: NewModelBody) -> AdminModelBody:
+        with _problems():
+            return AdminModelBody.of(await models.create(actor, body.to_domain()))
 
     @router.get("/{model_id}", operation_id="adminGetModel", responses=NOT_FOUND)
     async def get_model(model_id: uuid.UUID) -> AdminModelBody:
-        try:
+        with _problems():
             return AdminModelBody.of(await models.one(model_id))
-        except ModelNotFoundError:
-            raise ProblemError(404, "not_found") from None
+
+    @router.patch("/{model_id}", operation_id="adminUpdateModel", responses=NOT_FOUND | CONFLICT)
+    async def update_model(
+        actor: CurrentActor, model_id: uuid.UUID, body: UpdateModelBody
+    ) -> AdminModelBody:
+        with _problems():
+            return AdminModelBody.of(await models.update(actor, model_id, body.to_domain()))
+
+    @router.post("/{model_id}/activate", operation_id="adminActivateModel", responses=NOT_FOUND)
+    async def activate_model(actor: CurrentActor, model_id: uuid.UUID) -> AdminModelBody:
+        with _problems():
+            return AdminModelBody.of(await models.activate(actor, model_id))
+
+    @router.post(
+        "/{model_id}/deactivate", operation_id="adminDeactivateModel", responses=NOT_FOUND | IN_USE
+    )
+    async def deactivate_model(actor: CurrentActor, model_id: uuid.UUID) -> AdminModelBody:
+        with _problems():
+            return AdminModelBody.of(await models.deactivate(actor, model_id))
 
     return router
+
+
+# Hatanın durum kodu ve adı. Ek alan taşıyan hatalar _problems içinde ayrıca yazılır.
+_PROBLEMS: dict[type[Exception], tuple[int, str]] = {
+    ModelNotFoundError: (404, "not_found"),
+    ModelCodeTakenError: (409, "model_code_taken"),
+    GatewayModelTakenError: (409, "gateway_model_taken"),
+    KindMismatchError: (422, "kind_mismatch"),
+    FieldLockedError: (422, "field_locked"),
+}
+
+
+@contextmanager
+def _problems() -> Iterator[None]:
+    try:
+        yield
+    except ModelInUseError as error:
+        extra = {"used_in_rules": list(error.task_types)}
+        raise ProblemError(409, "model_in_use", extra=extra) from None
+    except InvalidFieldError as error:
+        errors = [{"field": error.field, "code": "invalid"}]
+        raise ProblemError(422, "validation_failed", extra={"errors": errors}) from None
+    except tuple(_PROBLEMS) as error:
+        raise ProblemError(*_PROBLEMS[type(error)]) from None

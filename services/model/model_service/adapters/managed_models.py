@@ -3,10 +3,12 @@
 import dataclasses
 import uuid
 from collections import defaultdict
+from collections.abc import Callable
 from typing import Any
 
 from codit_platform.audit import write_audit_log
-from sqlalchemy import ColumnElement, Row, func, insert, select
+from sqlalchemy import ColumnElement, Row, func, insert, select, update
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -28,6 +30,17 @@ _TAKEN: dict[str | None, type[Exception]] = {
     "uq_tbl_models_code": ModelCodeTakenError,
     "uq_tbl_models_gateway_gateway_model_name": GatewayModelTakenError,
 }
+
+# Denetim kaydına yazılan alanlar. Açılma ve kapanma zamanını kaydın kendi zamanı zaten söyler.
+_AUDITED = (
+    "display_name",
+    "gateway_model_name",
+    "capabilities",
+    "context_window",
+    "max_output_tokens",
+    "status",
+)
+_CHANGEABLE = (*_AUDITED, "activated_at", "deactivated_at")
 
 
 class SqlManagedModels:
@@ -81,6 +94,48 @@ class SqlManagedModels:
             )
             return await _load_one(session, model_id)
 
+    async def change(
+        self,
+        actor: Actor,
+        model_id: uuid.UUID,
+        action: str,
+        apply: Callable[[ManagedModel], ManagedModel],
+    ) -> ManagedModel:
+        async with AsyncSession(self._engine) as session, session.begin():
+            # Önce satır kilitlenir, model ve kuralları kilitten sonra ayrı sorguyla okunur.
+            # Aynı sorguda okunsaydı beklerken yazılan kural görülmezdi (READ COMMITTED).
+            await session.execute(
+                select(models.c.id).where(models.c.id == model_id).with_for_update()
+            )
+            before = await _load_one(session, model_id)
+            after = apply(before)
+            if after == before:
+                return before
+            try:
+                await session.execute(
+                    update(models)
+                    .where(models.c.id == model_id)
+                    .values(updated_at=func.now(), **_fields(after, _CHANGEABLE))
+                )
+            except IntegrityError as error:
+                raise _taken(error) from None
+            await write_audit_log(
+                session,
+                audit_logs,
+                actor_user_id=actor.user_id,
+                actor_roles=actor.roles,
+                action=action,
+                target_type="model",
+                target_id=str(model_id),
+                before=_fields(before, _AUDITED),
+                after=_fields(after, _AUDITED),
+            )
+            return await _load_one(session, model_id)
+
+
+def _fields(model: ManagedModel, names: tuple[str, ...]) -> dict[str, Any]:
+    return {name: getattr(model, name) for name in names}
+
 
 def _taken(error: IntegrityError) -> Exception:
     """Hangi benzersizlik kuralına takıldı? Başka bir kuralsa hatayı olduğu gibi döner."""
@@ -109,7 +164,7 @@ async def _current_prices(session: AsyncSession, ids: list[uuid.UUID]) -> dict[u
     """Her modelin başlamış fiyatlarından en yenisi."""
     query = (
         select(model_prices)
-        .distinct(model_prices.c.model_id)
+        .ext(distinct_on(model_prices.c.model_id))
         .where(model_prices.c.model_id.in_(ids), model_prices.c.valid_from <= func.now())
         .order_by(model_prices.c.model_id, model_prices.c.valid_from.desc())
     )
