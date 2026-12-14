@@ -1,12 +1,25 @@
 // Giriş yapan kişinin account'taki profili.
+import type { ConsentType } from "@codit/api-client";
+
 import { gatewayClient } from "./gateway";
 import { refreshLogin } from "./keycloak";
+import { isPublished } from "./legal";
 import { logError } from "./log";
 import type { Session } from "./session";
+
+export type AskedConsent = {
+  type: ConsentType;
+  version: string;
+  isRequired: boolean;
+  // Kullanıcı metnin eski bir sürümüne karar vermiş.
+  isUpdated: boolean;
+};
 
 export type Visitor =
   | { status: "anonymous" }
   | { status: "ready"; name: string; workspaceId: string }
+  // Zorunlu bir onayı eksik. Sohbetten önce onay ekranını görür.
+  | { status: "consent"; asked: AskedConsent[] }
   // Giriş tamam, ama account profili açamadı ya da token'da kimlikler henüz yok.
   | { status: "preparing" }
   | { status: "unavailable" };
@@ -23,6 +36,9 @@ export async function loadVisitor(accessToken: string | undefined): Promise<Visi
   if (!accessToken) return { status: "anonymous" };
   try {
     const { data, error } = await gatewayClient(accessToken).GET("/v1/me");
+    if (data?.consents_required.length) {
+      return { status: "consent", asked: await askedConsents(accessToken, data.consents_required) };
+    }
     if (data) {
       // İlk sürümde herkesin tek, kişisel bir çalışma alanı var.
       const workspaceId = data.workspaces[0]?.id;
@@ -37,7 +53,25 @@ export async function loadVisitor(accessToken: string | undefined): Promise<Visi
   }
 }
 
-class ProblemError extends Error {
+// Eksik zorunlu onaylar ve hiç karar verilmemiş isteğe bağlı onaylar. Kullanıcının "hayır"
+// dediği isteğe bağlı onay yeniden sorulmaz.
+async function askedConsents(accessToken: string, missing: ConsentType[]) {
+  const { data, error } = await gatewayClient(accessToken).GET("/v1/me/consents");
+  if (error) throw new ProblemError(error.code);
+  const asked = data.items
+    .filter((item) => missing.includes(item.consent_type) || item.document_version === null)
+    .map((item) => ({
+      type: item.consent_type,
+      version: item.current_version,
+      isRequired: item.required,
+      isUpdated: item.document_version !== null && item.document_version !== item.current_version,
+    }));
+  // Kullanıcı okuyamayacağı bir metni onaylamasın.
+  if (!asked.every(isPublished)) throw new ProblemError("legal_text_missing");
+  return asked;
+}
+
+export class ProblemError extends Error {
   constructor(readonly code: string) {
     super(code);
   }

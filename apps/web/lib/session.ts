@@ -32,6 +32,13 @@ function options(name: string, ttl: number): SessionOptions {
   };
 }
 
+const REFRESH_BEFORE_MS = 60_000;
+
+// Erişim token'ı bitmiş ya da bitmek üzere mi?
+export function isExpiring({ expiresAt = 0 }: Partial<Session>) {
+  return expiresAt - Date.now() <= REFRESH_BEFORE_MS;
+}
+
 export function getSession(cookies: CookieStore | CookieJar) {
   return getIronSession<Session>(cookies, options("codit_session", SEVEN_DAYS));
 }

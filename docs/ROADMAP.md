@@ -25,7 +25,7 @@ Sprintler birer haftadır. Tarihler tahminidir. 14 Aralık'ta gerçek hıza gör
 |---|---|---|
 | 1 | 7–13 Ara | Faz 1, Faz 2 ve Faz 3'ün dilim A'sı (3.1–3.10). Son plana göre dilim A 3 Ocak'ta bitecekti. |
 | 2 | 14–20 Ara | Dilim B'nin kapanışı (3.22) ve dilim C'nin ilk yarısı (3.23–3.30): kararlar, onay ekranı, `account-worker` ve hesap silme olayını dinleyen servisler |
-| 3 | 21–27 Ara | Dilim C'nin ikinci yarısı (3.31–3.37): hesap silme, beğeni, giriş sayfası teması, güvenlik kontrolleri → **Faz 3 biter** |
+| 3 | 21–27 Ara | Dilim C'nin ikinci yarısı (3.31–3.38): hesap silme, izinleri değiştirme, beğeni, giriş sayfası teması, güvenlik kontrolleri → **Faz 3 biter** |
 | 4+ | 28 Ara → | Faz 4 (alt issue'lara 3.37'de bölünür, yılbaşı haftası hafif) |
 
 Dilim A ve B'nin kodu 14 Aralık'ta bitti. Önceki planda dilim B 27 Aralık'ta, Faz 3 ise 10 Ocak'ta bitiyordu. Faz 3'ü iki hafta öne aldım. KVKK danışmanının cevapları gelene kadar saklama sürelerini ve onay listesini geçici tutacağım, bu yüzden dilim C onları beklemiyor. Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekler. Anahtarlar Ocak ortasında gelmezse o işler gecikir, hızlı çalışmam bunu değiştirmez.

@@ -2,8 +2,8 @@ import { Button } from "@codit/ui/components/button";
 
 import type { Visitor } from "@/lib/profile";
 
-// Sohbete geçemeyen ziyaretçi: giriş yapmamış ya da bilgileri henüz alınamamış.
-type Outsider = Exclude<Visitor, { status: "ready" }>;
+// Giriş yapmamış ya da bilgileri henüz alınamamış ziyaretçi. Onayı eksik olan consent.tsx'i görür.
+type Outsider = Exclude<Visitor, { status: "ready" | "consent" }>;
 
 type Props = {
   visitor: Outsider;
@@ -51,7 +51,7 @@ function Actions({ visitor, loginFailed, retryHref = "/" }: Props) {
   }
 }
 
-function Alert({ children }: { children: string }) {
+export function Alert({ children }: { children: string }) {
   return (
     <p role="alert" className="text-destructive">
       {children}
@@ -68,7 +68,7 @@ function LinkButton({ href, children }: { href: string; children: string }) {
   );
 }
 
-function LogoutButton() {
+export function LogoutButton() {
   return (
     <form action="/auth/logout" method="post">
       <Button type="submit" size="lg" variant="outline">

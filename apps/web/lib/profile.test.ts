@@ -1,7 +1,7 @@
 // @vitest-environment node
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
-import { problem, servers, startFakeServers } from "@/test/fake-servers";
+import { me, problem, servers, startFakeServers } from "@/test/fake-servers";
 
 import { loadVisitor } from "./profile";
 
@@ -19,6 +19,60 @@ test("ad ve çalışma alanı account'tan gelir", async () => {
     workspaceId: "w1",
   });
   expect(servers.calls[0]).toMatchObject({ path: "/v1/me", authorization: "Bearer erisim" });
+});
+
+const terms = {
+  consent_type: "terms",
+  required: true,
+  current_version: "v1",
+  document_version: null,
+  granted: false,
+  updated_at: null,
+};
+const marketing = { ...terms, consent_type: "marketing", required: false };
+
+function missing(...types: string[]) {
+  servers.me = [Response.json({ ...me, consents_required: types })];
+}
+
+test("zorunlu onayı eksik olan kullanıcıya sorulacak metinler gelir", async () => {
+  missing("terms");
+  servers.service = () => Response.json({ items: [terms, marketing] });
+
+  expect(await loadVisitor("erisim")).toEqual({
+    status: "consent",
+    asked: [
+      { type: "terms", version: "v1", isRequired: true, isUpdated: false },
+      { type: "marketing", version: "v1", isRequired: false, isUpdated: false },
+    ],
+  });
+  expect(servers.calls[1]).toMatchObject({ path: "/v1/me/consents", method: "GET" });
+});
+
+test("metin değişince yalnızca o metin yeniden sorulur", async () => {
+  missing("terms");
+  const decided = { document_version: "v0", granted: true };
+  servers.service = () =>
+    Response.json({
+      items: [
+        { ...terms, ...decided },
+        { ...terms, consent_type: "privacy_notice", document_version: "v1", granted: true },
+        { ...marketing, document_version: "v1" },
+      ],
+    });
+
+  expect(await loadVisitor("erisim")).toEqual({
+    status: "consent",
+    asked: [{ type: "terms", version: "v1", isRequired: true, isUpdated: true }],
+  });
+});
+
+test("metni yayımlanmamış bir sürüm onaylatılmaz", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  missing("terms");
+  servers.service = () => Response.json({ items: [{ ...terms, current_version: "v999" }] });
+
+  expect(await loadVisitor("erisim")).toEqual({ status: "unavailable" });
 });
 
 test.each([
