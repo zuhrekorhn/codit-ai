@@ -86,7 +86,7 @@ Kullanıcı Keycloak'tan bir erişim token'ı (JWT) alır ve her istekte `Author
 | `uid` | `account` | Kullanıcının bizdeki kimliği (`tbl_users.id`). Bütün servisler kullanıcıyı bununla anar. |
 | `wids` | `account` | Kullanıcının üye olduğu çalışma alanlarının listesi. İlk sürümde tek eleman: kişisel alan. |
 | `consents` | `account` | Kullanıcının verdiği zorunlu onaylar, metnin sürümüyle: `["terms:v1", "privacy_notice:v1"]`. Hiç onay vermemişse yoktur. |
-| `roles` | Keycloak | `user`, `admin`, `moderator`. Listede Keycloak'ın kendi rolleri de bulunabilir, servisler onları yok sayar. |
+| `roles` | Keycloak | `user`, `admin`, `moderator`. Sitenin token'ında yalnızca `user` yazar, diğerleri yönetim panelinin token'ında bulunur (ADR 0012). Listede Keycloak'ın kendi rolleri de bulunabilir, servisler onları yok sayar. |
 | `exp`, `iss`, `aud` | Keycloak | Son geçerlilik zamanı, yayınlayan, hedef. Hepsi doğrulanır. `aud` değeri `codit-api`'dir. |
 
 `uid`, `wids` ve `consents`, `account`'un Keycloak'ta kullanıcıya yazdığı özelliklerdir; Keycloak bunları token'a ekler (protocol mapper). Böylece servisler her istekte `account`'a sormaz ve `account` geçici olarak çökse bile giriş yapmış kullanıcılar çalışmaya devam eder (karar 2026-12-09).
