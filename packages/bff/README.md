@@ -24,6 +24,8 @@ const keycloak = createKeycloak(config, "codit-web");
 
 Dosyanın devamında bunlardan giriş adreslerini ve API kapısını kuruyor. Next.js'in adres dosyaları (`route.ts`) onları yalnızca dışarı veriyor, örneğin `export { login as GET } from "@/lib/bff"`. `proxy.ts` içindeki `matcher` satırı ise her uygulamada yazılı kalmalı. Next.js o satırı derlerken okuyor ve başka bir dosyadan alınınca derleme hata veriyor.
 
+`createKeycloak`'a `alwaysAskPassword: true` verilirse her girişte parola sorulur ve parolanın o giriş başladıktan sonra girildiğine bakılır. Yönetim paneli bunu kullanıyor.
+
 `prepareSession` token alındıktan sonra, oturum yazılmadan önce çalışır. Site burada `account`'ta profili açıyor. Hata verirse giriş yine geçerli sayılır.
 
 `createConfig` değerlerin kendisini değil, ortam değişkenlerinin adını alır. Değerler ilk istekte okunur, bu yüzden derleme sırasında gerekmezler.

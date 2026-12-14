@@ -21,6 +21,10 @@ const initial = {
   me: [] as Response[],
   // /v1/me dışındaki adreslere cevap veren sahte servis.
   service: (() => problem(404, "not_found")) as Service,
+  // Erişim token'ının içindekiler, ör. { roles: ["admin"] }. Boşsa token "erisim-1" gibi bir addır.
+  claims: null as object | null,
+  // Parola kaç saniye önce girildi? null: Keycloak bunu söylemez.
+  passwordAge: 0 as number | null,
   tokens: 0,
   calls: [] as Call[],
 };
@@ -90,7 +94,7 @@ function token(body: URLSearchParams) {
   if (!isLogin && servers.refreshError) return servers.refreshError;
   servers.tokens += 1;
   return Response.json({
-    access_token: `erisim-${servers.tokens}`,
+    access_token: servers.claims ? jwt(servers.claims) : `erisim-${servers.tokens}`,
     refresh_token: `yenileme-${servers.tokens}`,
     ...(isLogin && { id_token: idToken(body.get("client_id")) }),
     token_type: "Bearer",
@@ -101,8 +105,14 @@ function token(body: URLSearchParams) {
 
 // aud: token'ı isteyen uygulama.
 function idToken(aud: string | null) {
-  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const now = Math.floor(Date.now() / 1000);
-  const claims = { iss: ISSUER, aud, sub: "s1", iat: now, exp: now + 300 };
-  return `${part({ alg: "RS256" })}.${part({ ...claims, nonce: servers.nonce })}.aW16YQ`;
+  const { nonce, passwordAge } = servers;
+  const claims = { iss: ISSUER, aud, sub: "s1", iat: now, exp: now + 300, nonce };
+  return jwt(passwordAge === null ? claims : { ...claims, auth_time: now - passwordAge });
+}
+
+// İmzası sahte bir token.
+export function jwt(claims: object) {
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  return `${part({ alg: "RS256" })}.${part(claims)}.aW16YQ`;
 }

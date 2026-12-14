@@ -1,7 +1,12 @@
 // Panelin giriş ayarları. Ortak kod packages/bff'te, panele özel her değer burada.
+import { createAuthRoutes } from "@codit/bff/auth-routes";
 import { createConfig } from "@codit/bff/config";
+import { createGateway } from "@codit/bff/gateway";
 import { createKeycloak } from "@codit/bff/keycloak";
+import { createOpenProfile } from "@codit/bff/profile";
 import { createSessions } from "@codit/bff/session";
+
+import { accessOf } from "./access";
 
 export const config = createConfig({
   appUrl: "ADMIN_URL",
@@ -11,10 +16,23 @@ export const config = createConfig({
 
 // Çerez adları siteninkinden farklı olmalı. Yerelde iki uygulama da localhost'ta ve tarayıcı
 // çerezleri porta göre ayırmaz.
-export const { getSession } = createSessions(config, {
+const sessions = createSessions(config, {
   sessionCookie: "codit_admin_session",
   loginCookie: "codit_admin_login",
   sessionSeconds: 12 * 60 * 60, // Keycloak'ta codit-admin için yazılı en uzun süre ile aynı
 });
+export const { getSession } = sessions;
 
-export const { refreshLogin } = createKeycloak(config, "codit-admin");
+const keycloak = createKeycloak(config, "codit-admin", { alwaysAskPassword: true });
+export const { refreshLogin } = keycloak;
+
+const openProfile = createOpenProfile({ ...createGateway(config), refreshLogin });
+
+export const { login, callback, logout } = createAuthRoutes({
+  config,
+  ...sessions,
+  ...keycloak,
+  // Siteye hiç girmemiş bir admin'in profili burada açılır. Admin olmayana profil açılmaz.
+  prepareSession: async (tokens) =>
+    accessOf(tokens.accessToken) === "preparing" ? (await openProfile(tokens)).session : tokens,
+});

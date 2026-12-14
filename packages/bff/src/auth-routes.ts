@@ -36,15 +36,16 @@ export function createAuthRoutes(deps: Deps) {
     const cookies = webCookies(request, headers);
 
     const saved = await getLoginAttempt(cookies);
-    const { state, nonce, codeVerifier, returnTo } = saved;
+    const { state, nonce, codeVerifier, startedAt, returnTo } = saved;
     saved.destroy(); // Her giriş denemesi bir kez kullanılır, başarısız olsa da.
     headers.set("location", `${config.appUrl()}${returnTo ?? "/"}?giris=hata`);
 
     try {
       // Bu tarayıcıda başlamamış bir giriş kabul edilmez.
-      if (!state || !nonce || !codeVerifier) throw new Error("login attempt is missing");
+      if (!state || !nonce || !codeVerifier || !startedAt)
+        throw new Error("login attempt is missing");
       const query = new URL(request.url).search;
-      const tokens = await deps.finishLogin(query, { state, nonce, codeVerifier });
+      const tokens = await deps.finishLogin(query, { state, nonce, codeVerifier, startedAt });
       const session = await getSession(cookies);
       // Profil açılamazsa giriş yine geçerlidir. Ana sayfa durumu söyler, tekrar denetir.
       const prepared = await deps.prepareSession(tokens).catch((error) => {
