@@ -4,6 +4,8 @@ Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil 
 
 `GET` ve `POST /v1/me/consents` onayları okuyor ve kaydediyor (#193). Her karar `tbl_consents`'e yeni bir satır yazıyor. Zorunlu onayı eksik olan kullanıcının profilindeki `consents_required` dolu geliyor. Verilen zorunlu onaylar Keycloak'ta kullanıcının `consents` özelliğine de yazılıyor ve token'la taşınıyor (#195). Yazılamazsa onay kayıtlı kalır, uç `503` döner ve `POST /v1/me` yeniden dener.
 
+`DELETE /v1/me` hesabı siliyor (#199). Kullanıcı son 5 dakika içinde parolasını girmemişse `401 reauth_required` alıyor. Silme zamanı ve `user.deleted` olayı aynı transaction'da yazılıyor. Sonra Keycloak'taki kayıt kapatılıyor ve açık oturumlar sonlanıyor. Keycloak cevap vermezse hesap yine silinmiş sayılır, girişi `account-worker` kapatır. Girişin ne zaman yapıldığını token'daki `auth_time` söylüyor. Keycloak onu yalnızca tarayıcıdan girişte yazdığı için `scripts/keycloak_token.py` ile alınan token'la hesap silinemez.
+
 ## Sorumluluk
 Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması.
 
@@ -45,9 +47,9 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 
 ## Worker
 
-account'un bir de arka plan süreci var: `account-worker`. İki iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor ve gönderileli 7 gün olan olayları saatte bir siliyor. Gönderilmemiş olay ne kadar eski olursa olsun silinmez. Kod `account_service/worker.py` dosyasında, ayarları `config.py` içindeki `AccountWorkerSettings` sınıfında. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde.
+account'un bir de arka plan süreci var: `account-worker`. Üç iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor. Silinmiş ama girişi kapatılamamış hesapları dakikada bir Keycloak'ta yeniden kapatmayı deniyor. Gönderileli 7 gün olan olayları da saatte bir siliyor. Gönderilmemiş olay ne kadar eski olursa olsun silinmez. Kod `account_service/worker.py` dosyasında, ayarları `config.py` içindeki `AccountWorkerSettings` sınıfında. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde.
 
-Worker'ın yalnızca `ACCOUNT_DATABASE_URL` ve `RABBITMQ_URL` ayarlarına ihtiyacı var. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Yerelde şu komutla açılır:
+Worker'ın `ACCOUNT_DATABASE_URL`, `RABBITMQ_URL`, `KEYCLOAK_URL` ve `KEYCLOAK_ACCOUNT_CLIENT_SECRET` ayarlarına ihtiyacı var. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Yerelde şu komutla açılır:
 
 ```
 uv run python -m account_service.worker

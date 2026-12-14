@@ -46,7 +46,12 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
 @pytest.fixture
 def worker_settings(empty_database_url: str, rabbitmq_url: str) -> AccountWorkerSettings:
     return AccountWorkerSettings.model_validate(
-        {"ACCOUNT_DATABASE_URL": empty_database_url, "RABBITMQ_URL": rabbitmq_url}
+        {
+            "ACCOUNT_DATABASE_URL": empty_database_url,
+            "RABBITMQ_URL": rabbitmq_url,
+            "KEYCLOAK_URL": "http://127.0.0.1:1",
+            "KEYCLOAK_ACCOUNT_CLIENT_SECRET": "yok",
+        }
     )
 
 

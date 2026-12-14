@@ -3,7 +3,7 @@
 from typing import Annotated, Any
 
 from codit_platform.config import KeycloakSettings, PlatformSettings
-from pydantic import BeforeValidator, Field, SecretStr
+from pydantic import AnyHttpUrl, BeforeValidator, Field, SecretStr
 from pydantic_settings import NoDecode
 
 from account_service.domain.consent import ConsentDocument
@@ -37,11 +37,17 @@ class AccountSettings(PlatformSettings):
     database_url: SecretStr = Field(validation_alias="ACCOUNT_DATABASE_URL")
 
 
-class AccountApiSettings(AccountSettings, KeycloakSettings):
-    """API'nin ayarları. Migration'ların Keycloak'a ihtiyacı yok."""
+class _IdentitySettings(AccountSettings):
+    """Keycloak'taki kullanıcı kayıtlarını değiştiren süreçlerin ortak ayarları."""
 
-    # account-service istemcisinin sırrı. uid, wids ve consents bu istemciyle Keycloak'a yazılır.
+    keycloak_url: AnyHttpUrl
+    # account-service istemcisinin sırrı. uid, wids ve consents bu istemciyle Keycloak'a
+    # yazılır, silinen hesabın girişi de onunla kapatılır.
     keycloak_client_secret: SecretStr = Field(validation_alias="KEYCLOAK_ACCOUNT_CLIENT_SECRET")
+
+
+class AccountApiSettings(_IdentitySettings, KeycloakSettings):
+    """API'nin ayarları. Migration'ların Keycloak'a ihtiyacı yok."""
 
     # Sorulan onaylar ve metinlerin güncel sürümü, ör. terms:v1,privacy_notice:v1 (ADR 0013).
     # Varsayılan değer yok: unutulursa onay sessizce sorulmamış olmasın, servis açılmasın.
@@ -49,7 +55,7 @@ class AccountApiSettings(AccountSettings, KeycloakSettings):
     optional_consents: ConsentDocuments = Field(validation_alias="OPTIONAL_CONSENTS")
 
 
-class AccountWorkerSettings(AccountSettings):
+class AccountWorkerSettings(_IdentitySettings):
     """account-worker'ın ayarları. API'nin ve migration'ların RabbitMQ'ya ihtiyacı yok."""
 
     # Adresteki parola URL'e uygun yazılmalı (özel karakterler %xx olarak).

@@ -1,20 +1,22 @@
-"""/v1/me uçları: profili açar ve okur. Sözleşmesi contracts/openapi/account.yaml'da."""
+"""/v1/me uçları: profili açar, okur, hesabı siler. Sözleşmesi contracts/openapi/account.yaml'da."""
 
 import uuid
 from collections.abc import Iterable
 from datetime import datetime
 from typing import Annotated
 
-from codit_platform.auth import Identity, current_identity
+from codit_platform.auth import Identity, current_identity, current_user
 from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel
 
 from account_service.api.current_profile import profile_of_caller, token_claims
 from account_service.application.consents import ListConsents
+from account_service.application.delete_account import DeleteAccount
 from account_service.application.get_profile import GetProfile
 from account_service.application.open_profile import OpenProfile
 from account_service.domain.consent import ConsentState, ConsentType
+from account_service.domain.deletion import ReauthenticationRequiredError
 from account_service.domain.profile import (
     AccountDeletedError,
     Profile,
@@ -60,7 +62,10 @@ def _body(profile: Profile, consents: Iterable[ConsentState]) -> Me:
 
 
 def me_router(
-    open_profile: OpenProfile, get_profile: GetProfile, list_consents: ListConsents
+    open_profile: OpenProfile,
+    get_profile: GetProfile,
+    list_consents: ListConsents,
+    delete_account: DeleteAccount,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/me", tags=["me"])
     SignedIn = Annotated[Identity, Depends(current_identity)]  # noqa: N806 (tür takma adı)
@@ -86,5 +91,22 @@ def me_router(
     @router.get("", operation_id="getMe")
     async def get_me(caller: Caller) -> Me:
         return _body(caller, await list_consents(caller.user_id))
+
+    # Caller kullanılmaz: silinmiş hesap burada 409 değil, ilk istekteki gibi 202 alır.
+    @router.delete(
+        "",
+        operation_id="deleteMe",
+        status_code=status.HTTP_202_ACCEPTED,
+        response_class=Response,
+        dependencies=[Depends(current_user)],
+    )
+    async def delete_me(person: SignedIn) -> Response:
+        try:
+            found = await delete_account(person.subject, person.authenticated_at)
+        except ReauthenticationRequiredError:
+            raise ProblemError(401, "reauth_required") from None
+        if not found:
+            raise ProblemError(401, "profile_required")
+        return Response(status_code=status.HTTP_202_ACCEPTED)
 
     return router

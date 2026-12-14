@@ -22,6 +22,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 import jwt
@@ -64,6 +65,8 @@ class _UserClaims(BaseModel):
     uid: uuid.UUID | None = None
     wids: list[uuid.UUID] = []
     consents: list[str] = []
+    # Parolanın en son girildiği an, saniye olarak. Token yenilenince değişmez.
+    auth_time: int | None = None
 
 
 @dataclass(frozen=True)
@@ -76,6 +79,8 @@ class Identity:
     user_id: uuid.UUID | None = None
     workspace_ids: frozenset[uuid.UUID] = frozenset()
     consents: frozenset[str] = frozenset()
+    # Parolasını en son ne zaman girdi? Keycloak bunu yalnızca tarayıcıdan girişte yazar.
+    authenticated_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -229,8 +234,14 @@ async def _user_claims(
 
 async def current_identity(claims: Annotated[_UserClaims, Depends(_user_claims)]) -> Identity:
     """Yalnızca account'un POST /v1/me ucu içindir: uid'si olmayan token'ı da kabul eder."""
+    signed_in = claims.auth_time
     return Identity(
-        claims.sub, claims.name, claims.uid, frozenset(claims.wids), frozenset(claims.consents)
+        claims.sub,
+        claims.name,
+        claims.uid,
+        frozenset(claims.wids),
+        frozenset(claims.consents),
+        None if signed_in is None else datetime.fromtimestamp(signed_in, UTC),
     )
 
 

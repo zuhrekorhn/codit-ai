@@ -15,18 +15,17 @@ from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
 from account_service.adapters.consents import SqlConsentRepository
-from account_service.adapters.keycloak import KeycloakIdentityProvider
+from account_service.adapters.deletions import SqlAccountDeletions
+from account_service.adapters.keycloak import CLIENT_ID, KeycloakIdentityProvider
 from account_service.adapters.profiles import SqlProfileRepository
 from account_service.api.consents import consents_router
 from account_service.api.me import me_router
 from account_service.application.consents import ListConsents, RecordConsents
+from account_service.application.delete_account import CloseIdentities, DeleteAccount
 from account_service.application.get_profile import GetProfile
 from account_service.application.open_profile import OpenProfile
 from account_service.config import AccountApiSettings
 from account_service.domain.consent import ConsentPolicy
-
-# Servis adından farklı, çünkü Keycloak her realm'de "account" adlı bir istemciyi kendisi açar.
-KEYCLOAK_CLIENT_ID = "account-service"
 
 
 def create_app(
@@ -41,7 +40,7 @@ def create_app(
     keycloak = ServiceClient("keycloak", keycloak_url, transport=keycloak_transport)
     token = ServiceTokenProvider(
         keycloak,
-        client_id=KEYCLOAK_CLIENT_ID,
+        client_id=CLIENT_ID,
         client_secret=settings.keycloak_client_secret.get_secret_value(),
     )
     keycloak_admin = ServiceClient(
@@ -65,7 +64,9 @@ def create_app(
     policy = ConsentPolicy(settings.required_consents, settings.optional_consents)
     list_consents = ListConsents(consents, policy)
     open_profile = OpenProfile(profiles, identities, list_consents)
-    app.include_router(me_router(open_profile, get_profile, list_consents))
+    deletions = SqlAccountDeletions(engine)
+    delete_account = DeleteAccount(profiles, deletions, CloseIdentities(deletions, identities))
+    app.include_router(me_router(open_profile, get_profile, list_consents, delete_account))
     app.include_router(
         consents_router(get_profile, list_consents, RecordConsents(consents, policy, identities))
     )

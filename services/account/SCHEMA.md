@@ -31,6 +31,7 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
         timestamptz deleted_at "NULL: hesap açık"
+        timestamptz identity_closed_at "NULL: giriş kapatılmadı"
     }
     tbl_workspaces {
         uuid id PK
@@ -88,6 +89,7 @@ erDiagram
 | `created_at` | timestamptz | hayır | Profilin açıldığı zaman (ilk giriş). |
 | `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
 | `deleted_at` | timestamptz | evet | Hesap silme talebinin alındığı zaman. Boşsa hesap açıktır. |
+| `identity_closed_at` | timestamptz | evet | Silinen hesabın Keycloak'taki girişinin kapatıldığı zaman. `deleted_at` doluyken bu boşsa `account-worker` kapatmayı yeniden dener. |
 
 Kurallar:
 
@@ -278,9 +280,9 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 
 ### Hesap silme
 
-1. Kullanıcı son 5 dakika içinde parolasını girmiş olmalıdır; değilse arayüz onu Keycloak'ta yeniden giriş yapmaya yollar.
+1. Kullanıcı son 5 dakika içinde parolasını girmiş olmalıdır (token'daki `auth_time`); değilse arayüz onu Keycloak'ta yeniden giriş yapmaya yollar.
 2. Tek bir transaction içinde `deleted_at` dolar ve `user.deleted` olayı `tbl_outbox` tablosuna yazılır.
-3. `account` kullanıcıyı Keycloak'ta devre dışı bırakır ve bütün oturumlarını kapatır; kullanıcı yeni token alamaz. Başarısız olursa arka planda yeniden denenir.
+3. `account` kullanıcıyı Keycloak'ta devre dışı bırakır ve bütün oturumlarını kapatır; kullanıcı yeni token alamaz. Bitince `identity_closed_at` dolar. Başarısız olursa `account-worker` dakikada bir yeniden dener.
 4. 25 gün sonra `account-worker` Keycloak'taki kaydı siler, başarılı olunca `tbl_users` satırındaki `display_name` ve `keycloak_sub` değerlerinin yerine kişiyi göstermeyen değerler yazar. Keycloak cevap vermezse bir sonraki turda yeniden dener. Satırın kendisi onay geçmişiyle birlikte kalır.
 5. Hesap silindikten 3 yıl sonra satır, çalışma alanı, üyelik ve onaylar silinir.
 6. Silinmiş hesapla gelen istekler `409 account_deleted` alır. Elde kalan erişim token'ı en fazla token ömrü kadar diğer servislerde geçerli kalır (bilinen sınır, bkz. `contracts/openapi/README.md`).
