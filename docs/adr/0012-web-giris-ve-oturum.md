@@ -43,12 +43,12 @@ Keycloak yenileme token'ını her kullanımda geçersiz kılabiliyor (`revokeRef
 Kurallarımız her senkron çağrıda zaman aşımı, en fazla 2 tekrar ve devre kesici istiyor. Arayüzün sunucusunda devre kesici olmayacak. Traefik çalışmayan servise zaten istek göndermiyor. Tekrar yalnızca `GET` istekleri, `POST /v1/me` ve `DELETE /v1/me` için geçerli. Giriş kodunun token'a çevrilmesi tekrarlanmaz, çünkü kod tek kullanımlıktır.
 
 ### Yönetim paneli (2026-12-14)
-Yönetim paneli ayrı bir uygulama ve aynı düzenle giriş yapacak. Keycloak'ta kendi istemcisi (`codit-admin`), kendi sırrı ve kendi çerezleri var. Kullanıcı arayüzünden dört farkı olacak:
+Yönetim paneli ayrı bir uygulama ve aynı düzenle giriş yapıyor. Keycloak'ta kendi istemcisi (`codit-admin`), kendi sırrı ve kendi çerezleri var. Kullanıcı arayüzünden dört farkı var:
 
-- **Her girişte parola sorar.** Keycloak oturumu iki uygulamada ortak. Sormasaydı siteye girmiş bir admin panele parolasız geçerdi. Panel parolayı `prompt=login` ile istiyor. Bu değer adresten silinebildiği için dönüşte `auth_time`'a, yani parolanın o giriş başladıktan sonra girildiğine de bakacak.
+- **Her girişte parola sorar.** Keycloak oturumu iki uygulamada ortak. Sormasaydı siteye girmiş bir admin panele parolasız geçerdi. Panel parolayı `prompt=login` ile istiyor. Bu değer adresten silinebildiği için dönüşte `auth_time`'a, yani parolanın o giriş başladıktan sonra girildiğine de bakıyor. Sunucuların saati biraz farklı olabilir diye 30 saniyelik bir pay var. Parolasını son 30 saniyede siteye girmiş biri `prompt`'u silerse panele yeniden parola girmeden geçebilir.
 - **Oturumu kısa.** Panel 1 saat boş kalınca ya da 12 saat sonra kapanır.
 - **Admin rolü yalnızca panelin token'ında yazar.** Sitenin sunucusu her adresi servislere iletiyor, servisler de yalnızca role bakıyor. Rol sitenin token'ında da dursaydı admin uçlarına 30 günlük site oturumuyla, parola sorulmadan ulaşılırdı. Sohbet sayfasına sızan bir JavaScript de aynı yetkiyi alırdı.
-- **Rolü olmayan kullanıcı girişi tamamlar ama yalnızca yetkisi olmadığını söyleyen ekranı görür.** Her sayfa role sunucuda kendisi bakacak.
+- **Rolü olmayan kullanıcı girişi tamamlar ama yalnızca yetkisi olmadığını söyleyen ekranı görür.** Her sayfa role sunucuda kendisi bakıyor.
 
 Panelden çıkmak Keycloak oturumunu da kapatır, site en geç 5 dakika içinde çıkış yapmış olur. Tersi de aynı. Yalnızca paneli kapatabilirdim, ama ortak kullanılan bir bilgisayarda çıkış yaptığını sanan admin'in site oturumu açık kalırdı.
 

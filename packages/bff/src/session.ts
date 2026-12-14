@@ -16,10 +16,12 @@ export type Session = {
 };
 
 // Giriş başlarken üretilir, kullanıcı Keycloak'tan dönünce karşılaştırılıp silinir.
-type LoginAttempt = {
+export type LoginAttempt = {
   state: string;
   nonce: string;
   codeVerifier: string;
+  // Girişin başladığı an (milisaniye). Parolanın bundan sonra girildiğine bakmak için.
+  startedAt: number;
   // Parolası yeniden sorulan kullanıcının döneceği sayfa.
   returnTo?: string | undefined;
 };

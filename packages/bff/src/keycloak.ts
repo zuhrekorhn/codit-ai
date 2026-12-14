@@ -2,12 +2,17 @@
 import * as client from "openid-client";
 
 import type { Config } from "./config";
-import type { Session } from "./session";
+import type { LoginAttempt, Session } from "./session";
 
 const TIMEOUT_SECONDS = 5;
 
 // clientId: uygulamanın Keycloak'taki adı, ör. "codit-web".
-export function createKeycloak(config: Config, clientId: string) {
+// alwaysAskPassword: oturumu açık olan kullanıcı da her girişte parolasını girer.
+export function createKeycloak(
+  config: Config,
+  clientId: string,
+  { alwaysAskPassword = false } = {},
+) {
   let cached: Promise<client.Configuration> | undefined;
 
   // Keycloak'ın uçlarını kendi yayınladığı belgeden okur. Bir kez okur ve saklar.
@@ -50,16 +55,16 @@ export function createKeycloak(config: Config, clientId: string) {
       nonce,
       code_challenge: await client.calculatePKCECodeChallenge(codeVerifier),
       code_challenge_method: "S256",
-      ...(returnTo && { prompt: "login" }),
+      ...((returnTo || alwaysAskPassword) && { prompt: "login" }),
     });
     // returnTo boşken de yazılır ki yarım kalmış bir denemenin adresi çerezde kalmasın.
-    return { url, attempt: { state, nonce, codeVerifier, returnTo } };
+    return { url, attempt: { state, nonce, codeVerifier, startedAt: Date.now(), returnTo } };
   }
 
   // Dönüş adresindeki kodu token'a çevirir. Kod tek kullanımlıktır, hata olursa tekrarlanmaz.
   async function finishLogin(
     query: string,
-    attempt: { state: string; nonce: string; codeVerifier: string },
+    attempt: Omit<LoginAttempt, "returnTo">,
   ): Promise<Session> {
     const tokens = await client.authorizationCodeGrant(
       await keycloak(),
@@ -68,6 +73,9 @@ export function createKeycloak(config: Config, clientId: string) {
         expectedState: attempt.state,
         expectedNonce: attempt.nonce,
         pkceCodeVerifier: attempt.codeVerifier,
+        // prompt=login adresten silinebilir. Bu yüzden parolanın bu giriş başladıktan sonra
+        // girildiğine de bakılır. Sabit bir süre yetmezdi, biraz önceki parolayı kabul ederdi.
+        ...(alwaysAskPassword && { maxAge: secondsSince(attempt.startedAt) }),
       },
     );
     return toSession(tokens);
@@ -100,6 +108,10 @@ export function createKeycloak(config: Config, clientId: string) {
 // yerden çıkmış ya da hesabı kapatılmış olabilir.
 export function isLoginOver(error: unknown) {
   return error instanceof client.ResponseBodyError && error.error === "invalid_grant";
+}
+
+function secondsSince(time: number) {
+  return Math.ceil((Date.now() - time) / 1000);
 }
 
 function toSession(tokens: client.TokenEndpointResponse): Session {
