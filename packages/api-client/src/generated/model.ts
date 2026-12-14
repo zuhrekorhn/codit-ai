@@ -45,6 +45,8 @@ export interface paths {
          *       context_window ile max_output_tokens doludur. max_output_tokens
          *       context_window'dan küçüktür.
          *     - Görsel ve video modelinde ikisi de null'dır. - provider = fal ise gateway = fal olur.
+         *     Fiyat modelin türüne uymalıdır, uymazsa 422 kind_mismatch: metin modelinin token fiyatı, görsel modelinin image, video modelinin video_second birim fiyatı olur.
+         *     Yazı alanlarının başındaki ve sonundaki boşluklar atılır.
          */
         post: operations["adminCreateModel"];
         delete?: never;

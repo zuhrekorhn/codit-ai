@@ -1,20 +1,33 @@
 """Admin'in yönettiği modellerin PostgreSQL'deki hali (ports/managed_models.py)."""
 
+import dataclasses
 import uuid
 from collections import defaultdict
 from typing import Any
 
-from sqlalchemy import ColumnElement, Row, func, select
+from codit_platform.audit import write_audit_log
+from sqlalchemy import ColumnElement, Row, func, insert, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from model_service.adapters.tables import model_prices, models, routing_rules
+from model_service.adapters.tables import audit_logs, model_prices, models, routing_rules
 from model_service.domain.managed_model import (
+    Actor,
+    GatewayModelTakenError,
     ManagedModel,
+    ModelCodeTakenError,
     ModelNotFoundError,
+    NewModel,
     Price,
     PriceAmounts,
 )
 from model_service.domain.selection import ModelKind, ModelStatus
+
+# Benzersizlik kuralının adı ve karşılığı olan hata (tables.py).
+_TAKEN: dict[str | None, type[Exception]] = {
+    "uq_tbl_models_code": ModelCodeTakenError,
+    "uq_tbl_models_gateway_gateway_model_name": GatewayModelTakenError,
+}
 
 
 class SqlManagedModels:
@@ -35,6 +48,45 @@ class SqlManagedModels:
     async def get(self, model_id: uuid.UUID) -> ManagedModel:
         async with AsyncSession(self._engine) as session:
             return await _load_one(session, model_id)
+
+    async def add(self, actor: Actor, model: NewModel) -> ManagedModel:
+        model_id = uuid.uuid4()
+        fields = dataclasses.asdict(model)
+        price = fields.pop("price")
+        fields["status"] = "test"
+        async with AsyncSession(self._engine) as session, session.begin():
+            # Önce "var mı" diye bakılmaz, iki istek aynı anda gelirse ikisi de yok görürdü.
+            try:
+                await session.execute(insert(models).values(id=model_id, **fields))
+            except IntegrityError as error:
+                raise _taken(error) from None
+            await session.execute(
+                insert(model_prices).values(
+                    id=uuid.uuid4(),
+                    model_id=model_id,
+                    valid_from=func.now(),
+                    created_by=actor.user_id,
+                    **price,
+                )
+            )
+            await write_audit_log(
+                session,
+                audit_logs,
+                actor_user_id=actor.user_id,
+                actor_roles=actor.roles,
+                action="model.created",
+                target_type="model",
+                target_id=str(model_id),
+                after=fields | {"price": price},
+            )
+            return await _load_one(session, model_id)
+
+
+def _taken(error: IntegrityError) -> Exception:
+    """Hangi benzersizlik kuralına takıldı? Başka bir kuralsa hatayı olduğu gibi döner."""
+    diagnostic = getattr(error.orig, "diag", None)
+    taken = _TAKEN.get(getattr(diagnostic, "constraint_name", None))
+    return error if taken is None else taken()
 
 
 async def _load_one(session: AsyncSession, model_id: uuid.UUID) -> ManagedModel:

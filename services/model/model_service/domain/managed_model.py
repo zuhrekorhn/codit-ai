@@ -12,8 +12,36 @@ Gateway = Literal["litellm", "fal"]
 PriceUnit = Literal["image", "video_second"]
 
 
+# Her modelin fiyat birimi. None, token fiyatı demektir.
+_PRICE_UNITS: dict[ModelKind, PriceUnit | None] = {
+    "text": None,
+    "image": "image",
+    "video": "video_second",
+}
+
+
 class ModelNotFoundError(Exception):
     """Katalogda bu kimlikle model yok."""
+
+
+class ModelCodeTakenError(Exception):
+    """Aynı code ile başka model var."""
+
+
+class GatewayModelTakenError(Exception):
+    """Aynı geçitte aynı adla başka model var."""
+
+
+class KindMismatchError(Exception):
+    """Fiyat modelin türüne uymuyor, ör. metin modeline görsel başına fiyat girilmiş."""
+
+
+@dataclass(frozen=True)
+class Actor:
+    """Değişikliği yapan admin. Denetim kaydına yazılır (ADR 0008)."""
+
+    user_id: uuid.UUID
+    roles: frozenset[str]
 
 
 @dataclass(frozen=True)
@@ -26,6 +54,26 @@ class PriceAmounts:
     cache_write_per_mtok: int | None
     unit: PriceUnit | None
     unit_price: int | None
+
+
+@dataclass(frozen=True)
+class NewModel:
+    """Admin'in eklemek istediği model ve ilk fiyatı."""
+
+    code: str
+    display_name: str
+    provider: Provider
+    gateway: Gateway
+    gateway_model_name: str
+    kind: ModelKind
+    capabilities: tuple[str, ...]
+    context_window: int | None
+    max_output_tokens: int | None
+    price: PriceAmounts
+
+    def __post_init__(self) -> None:
+        if self.price.unit != _PRICE_UNITS[self.kind]:
+            raise KindMismatchError
 
 
 @dataclass(frozen=True)
