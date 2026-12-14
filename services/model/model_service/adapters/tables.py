@@ -6,6 +6,7 @@ Alembic yeni bir migration yazarken bu tanımlarla veritabanını karşılaştı
 
 from datetime import datetime
 
+from codit_platform.audit import audit_logs_table
 from codit_platform.db import NAMING_CONVENTION
 from sqlalchemy import (
     ARRAY,
@@ -120,3 +121,7 @@ routing_rules = Table(
     _timestamp("updated_at"),
     CheckConstraint("primary_model_id <> fallback_model_id", name="fallback"),
 )
+
+# Admin'in yaptığı değişikliklerin kaydı (ADR 0008). Satırı değiştirmeyi ve silmeyi veritabanı
+# reddeder, korumaları migration açar.
+audit_logs = audit_logs_table(metadata)

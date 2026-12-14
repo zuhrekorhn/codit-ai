@@ -41,6 +41,7 @@ API_FORBIDDEN = {
     "psycopg",
     "redis",
     "sqlalchemy",
+    "codit_platform.audit",
     "codit_platform.cleanup",
     "codit_platform.consumer",
     "codit_platform.db",
