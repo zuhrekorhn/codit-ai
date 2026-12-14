@@ -23,6 +23,6 @@ export default defineConfig([
       "no-restricted-syntax": ["error", ...rawColors],
     },
   },
-  { settings: { next: { rootDir: "apps/web" } } },
+  { settings: { next: { rootDir: ["apps/web", "apps/admin"] } } },
   globalIgnores(["**/.next/**", "**/next-env.d.ts", "**/generated/**", ".venv/**"]),
 ]);

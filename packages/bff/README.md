@@ -1,6 +1,6 @@
 # bff
 
-`apps/web` ve yazacağım `apps/admin` için ortak sunucu kodu. Kullanıcının token'ı tarayıcıya verilmez, arayüzün kendi sunucusunda kalır. Bu düzenin adı BFF (backend for frontend), gerekçesi ADR 0012'de.
+`apps/web` ve `apps/admin` için ortak sunucu kodu. Kullanıcının token'ı tarayıcıya verilmez, arayüzün kendi sunucusunda kalır. Bu düzenin adı BFF (backend for frontend), gerekçesi ADR 0012'de.
 
 Giriş kodunu iki uygulamada ayrı ayrı yazmak istemedim, çünkü birinde düzelttiğim bir güvenlik hatası diğerinde kalabilirdi.
 

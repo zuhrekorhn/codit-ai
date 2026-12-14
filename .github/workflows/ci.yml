@@ -118,7 +118,7 @@ jobs:
           REDIS_PASSWORD: ""
 
   # Servis imajları derlenebiliyor mu? Dependabot'un imaj güncellemeleri de burada denenir.
-  # Arayüz (apps/web ve packages/) ve OpenAPI sözleşmelerinin lint'i. Yerelde aynısı: aşağıdaki npm komutları.
+  # Arayüzler (apps/ ve packages/) ve OpenAPI sözleşmelerinin lint'i. Yerelde aynısı: aşağıdaki npm komutları.
   web:
     name: Arayüz
     runs-on: ubuntu-latest
