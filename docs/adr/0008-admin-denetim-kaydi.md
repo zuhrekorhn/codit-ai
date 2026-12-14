@@ -52,7 +52,7 @@ Her servis, yetkili işlemlerin kaydını kendi veritabanındaki `tbl_audit_logs
 `before` ve `after` alanlarına her servis yalnızca kendi seçtiği alanları yazar, satırın tamamını kopyalamaz. Serbest metin alanlarının (ör. elle verilen kredinin notu, engelleme nedeni) değeri yazılmaz, yalnızca değiştiği yazılır. Kayda mesaj içeriği, sohbet başlığı, e-posta, parola, token ya da anahtar hiçbir zaman yazılmaz.
 
 ### Nasıl okunur
-Her servis kendi kayıtlarını `GET /v1/admin/audit-logs` ucundan verir. Uç kayıtları `(occurred_at, id)` sırasıyla, imleçli sayfalamayla döner. Admin panel servislerden gelen listeleri zamana göre birleştirerek gösterir. Veritabanları arasındaki küçük saat farkları bu birleştirmede kabul edilebilir. Bu uçlar admin panel yazılırken (Faz 4) sözleşmelere eklenecek.
+Her servis kendi kayıtlarını adında servisin geçtiği bir uçtan verir, ör. `GET /v1/admin/model/audit-logs` (14 Aralık 2026'da düzelttim). Önce bütün servisler için aynı adresi yazmıştım. Traefik isteği adrese bakarak dağıttığı için aynı adres iki servise birden gidemezdi. Uç kayıtları `(occurred_at, id)` sırasıyla, imleçli sayfalamayla döner. Admin panel servislerden gelen listeleri zamana göre birleştirerek gösterir. Veritabanları arasındaki küçük saat farkları bu birleştirmede kabul edilebilir. Bu uçlar admin panel yazılırken (Faz 4) sözleşmelere eklenecek.
 
 Keycloak'ın kendi içinde yapılan işlemler (ör. bir kullanıcıya admin rolü vermek) bu kararın dışındadır. Onları Keycloak'ın kendi olay kaydı tutar.
 

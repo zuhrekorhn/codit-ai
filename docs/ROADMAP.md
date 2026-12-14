@@ -27,10 +27,10 @@ Sprintler birer haftadır. Tarihler tahminidir. 14 Aralık'ta gerçek hıza gör
 | 2 | 14–20 Ara | Dilim B'nin kapanışı (3.22) ve dilim C'nin tamamı (3.23–3.38). **Faz 3 bitti.** Haftanın kalanında Faz 4'ün dilim A'sına başlıyorum (4.1–4.2). |
 | 3 | 21–27 Ara | Modelin admin uçları (4.3–4.4) |
 | 4 | 28 Ara – 3 Oca | Admin panelinin iskeleti (4.5), yılbaşı haftası hafif |
-| 5 | 4–10 Oca | Admin ekranları ve model seçici (4.6–4.7) |
-| 6 | 11–17 Oca | Yedeğe geçiş, sohbet araması, önbellek düzeni (4.8–4.10) |
-| 7 | 18–24 Oca | Görev türü tahmini ve Türkçe soru seti (4.11–4.12) |
-| 8 | 25–31 Oca | Gerçek modeller ve **ilk demo** (4.13–4.15), API anahtarlarına bağlı |
+| 5 | 4–10 Oca | Admin ekranları, model seçici ve **yönetime ara gösterim** (4.6–4.7, 4.16–4.17). API anahtarlarını gösterimden sonra istiyorum. |
+| 6 | 11–17 Oca | Yedeğe geçiş, sohbet araması, Türkçe soru seti (4.8–4.9, 4.12) |
+| 7 | 18–24 Oca | Soru seti çalıştırıcısı, görev türü tahmini, ilk gerçek model ve önbellek düzeni (4.10–4.11, 4.18–4.19) |
+| 8 | 25–31 Oca | Dört gerçek model ve **ilk demo** (4.13–4.15), API anahtarlarına bağlı |
 
 Faz 3'ün üç dilimi de 14 Aralık'ta bitti. İlk planda 10 Ocak'ta bitecekti. KVKK danışmanının cevapları gelene kadar saklama süreleri ve onay listesi geçici. Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekler. Anahtarlar Ocak ortasında gelmezse o işler gecikir, hızlı çalışmam bunu değiştirmez.
 
@@ -46,13 +46,14 @@ Dilim B'nin alt issue'ları #163–#173, dilim C'ninkiler #191–#205 ve #213. D
 
 ### Faz 4'ün dilimleri
 
-Ayrıntılı liste #48'de, alt issue'lar #232–#246.
+Ayrıntılı liste #48'de, alt issue'lar #232–#250.
 
 - **Dilim A:** Admin modeli yönetir. Denetim kaydı, katalog, fiyat ve kural uçları, admin paneli.
-- **Dilim B:** Kullanıcı modeli seçer. Model seçici, yedeğe geçiş, sohbet başlıklarında arama.
-- **Dilim C:** Gerçek modeller ve demo. Önbellek düzeni, görev türü tahmini, Türkçe soru seti, dört gerçek model.
+- **Dilim B:** Kullanıcı modeli seçer, yönetim görür. Model seçici ve örnek modellerle yönetime ara gösterim.
+- **Dilim C:** Anahtar beklerken yaptıklarım. Yedeğe geçiş, sohbet başlıklarında arama, Türkçe soru seti, görev türü tahmini.
+- **Dilim D:** Gerçek modeller ve demo. Önce tek gerçek model, sonra önbellek düzeni, dört model ve soru setinin sonuçları.
 
-Dilim A ve B sahte modellerle yapılabiliyor, bu yüzden API anahtarlarını beklemiyor.
+Dilim A, B ve C sahte modellerle yapılabiliyor, bu yüzden API anahtarlarını beklemiyor. Anahtarları, yönetim çalışan ekranları gördükten sonra isteyeceğim. Dört modeli birden eklemeden önce tek modeli deniyorum, çünkü sahte modeller gerçek bir sağlayıcının nasıl davrandığını göstermiyor.
 
 Faz 1'de yalnızca ilk mesajın ihtiyaç duyduğu API'ler (account, chat, model) yazılır. billing, usage ve media-jobs API'leri (1.13–1.15) kendi fazlarının başında yazılır: kod başlayınca öğrenilenler onları değiştirebilir (karar 2026-12-09).
 
