@@ -14,7 +14,7 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Hesabını silen kullanıcının sohbetleri | 10 dakika sonra kalıcı silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | #198'de yazılacak, `chat` |
 | Hesabını silen kullanıcının Keycloak kaydı ve adı | 25 gün sonra kalıcı silinir | Danışman teyidi bekliyor | #199'da yazılacak, `account` |
 | Onay geçmişi ve silme kaydı | Hesap silindikten 3 yıl sonra silinir | Danışman teyidi bekliyor | #199'da yazılacak, `account` |
-| Silinmiş hesapların listesi (`tbl_deleted_accounts`) | 3 yıl | Danışman teyidi bekliyor | #197 ve #198'de yazılacak, ortak süre `libs/platform` içinde |
+| Silinmiş hesapların listesi (`tbl_deleted_accounts`) | 3 yıl | Danışman teyidi bekliyor | `DELETED_ACCOUNTS_KEPT_FOR`, `libs/platform/codit_platform/deleted_accounts.py` |
 | Kullanım kayıtları | 2 yıl, hesap silinince hemen isimsizleşir | Danışman teyidi bekliyor | `services/usage/SCHEMA.md`. 2 yıllık silmenin kodu henüz yok |
 | Fatura ve ödeme kayıtları | Cevap gelene kadar silinmez | Muhasebeci ve danışman cevabı bekliyor | Faz 5 ve Faz 9, `billing` |
 | Tekrar istek anahtarı | 24 saat | Kesin, teknik karar | `REQUEST_KEYS_KEPT_FOR`, `services/chat/chat_service/adapters/cleanup.py` |
@@ -54,7 +54,7 @@ Kaynaklar (14 Aralık 2026'da baktım): [ChatGPT hesap silme](https://help.opena
 
 Ayşe hesabını sildiğinde elindeki token birkaç dakika daha geçerlidir. Akan bir cevabın olayı da `user.deleted`'den sonra gelebilir. Olayı bir kez işleyip geçsem bu veri silinmeden kalırdı.
 
-Bunu bir listeyle çözeceğim. `user.deleted` olayını dinleyen her servis, silinen çalışma alanını kendi `tbl_deleted_accounts` tablosuna yazar.
+Bunu bir listeyle çözdüm. `usage` listeyi kullanıyor, `chat`'e #198'de ekleyeceğim. `user.deleted` olayını dinleyen her servis, silinen çalışma alanını kendi `tbl_deleted_accounts` tablosuna yazar.
 
 | Sütun | Tür | Açıklama |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ Bunu bir listeyle çözeceğim. `user.deleted` olayını dinleyen her servis, si
 
 Temizlik görevi her turunda bu listedeki alanlara ait yeni veri var mı diye bakar ve aynı silme kuralını yeniden uygular. `chat` sohbetleri siler, `usage` kayıtları isimsiz yapar. Kural iki kez çalışınca sonuç değişmez.
 
-Görev yalnızca son 90 günde silinen hesaplara bakar. Ölü mektup kuyruğundan elle geri koyacağım bir olay en fazla 90 günlük olabilir, daha geç veri gelmez. Satır 3 yıl kalır, çünkü servisin silmeyi yaptığının kaydı da budur.
+Görev yalnızca son 90 günde silinen hesaplara bakar (`LATE_DATA_EXPECTED_FOR`, aynı dosyada). Ölü mektup kuyruğundan elle geri koyacağım bir olay en fazla 90 günlük olabilir, daha geç veri gelmez. Satır 3 yıl kalır, çünkü servisin silmeyi yaptığının kaydı da budur.
 
 Yalnızca bir süre sonra ikinci kez çalışan bir görev de düşündüm. O görevin de hangi alanların silindiğini bir yerde tutması gerekirdi ve süreyi yanlış seçersem geç gelen veri yine kalırdı.
 

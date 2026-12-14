@@ -4,14 +4,14 @@ import dataclasses
 import uuid
 
 from sqlalchemy import func
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from usage_service.adapters.tables import usage_daily, usage_records
 from usage_service.domain.usage_record import UsageRecord
 
-# Özet satırında her yeni kayıtla artan sütunlar.
-_TOTALS = (
+# Özet satırındaki toplamlar.
+DAY_TOTALS = (
     "request_count",
     "failed_count",
     "input_tokens",
@@ -20,6 +20,16 @@ _TOTALS = (
     "total_cost",
     "lost_cost",
 )
+
+
+def add_to_existing_day(statement: Insert) -> Insert:
+    """Özet satırı zaten varsa sayılar üstüne eklenir. Toplamayı PostgreSQL yapar, bu yüzden
+    aynı anda gelen iki kayıt birbirinin sayısını ezmez."""
+    return statement.on_conflict_do_update(
+        index_elements=["usage_date", "workspace_id", "model_id"],
+        set_={name: usage_daily.c[name] + statement.excluded[name] for name in DAY_TOTALS}
+        | {"updated_at": func.now()},
+    )
 
 
 class SqlUsageRecords:
@@ -53,12 +63,4 @@ class SqlUsageRecords:
             total_cost=record.cost,
             lost_cost=record.lost_cost,
         )
-        # Satır varsa sayılar üstüne eklenir. Toplamayı PostgreSQL yapar, bu yüzden aynı
-        # anda gelen iki kayıt birbirinin sayısını ezmez.
-        await self._session.execute(
-            statement.on_conflict_do_update(
-                index_elements=["usage_date", "workspace_id", "model_id"],
-                set_={name: usage_daily.c[name] + statement.excluded[name] for name in _TOTALS}
-                | {"updated_at": func.now()},
-            )
-        )
+        await self._session.execute(add_to_existing_day(statement))

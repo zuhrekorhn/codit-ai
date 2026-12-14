@@ -18,6 +18,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.outbox_relay`: giden kutusundaki olayları RabbitMQ'ya taşıyan relay. Servisin worker süreci `run_relay`'i çalıştırır. Ayrıntısı aşağıda.
 - `codit_platform.consumer`: olay tüketicisi. `processed_events_table` her servisin `tbl_processed_events` tablosunu tanımlar, `process_event` gelen olayı bir kez işler, `run_consumer` kuyruğu dinler. Ayrıntısı aşağıda.
 - `codit_platform.cleanup`: süresi dolan kayıtları silen görev. Ayrıntısı aşağıda.
+- `codit_platform.deleted_accounts`: silinmiş hesapların listesi. `deleted_accounts_table` her servisin `tbl_deleted_accounts` tablosunu tanımlar, `old_deleted_accounts` 3 yılı dolan satırları siler. Listenin nedeni [docs/DATA_RETENTION.md](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri) belgesinde.
 - `codit_platform.worker`: arka plan süreçlerinin ortak açılışı ve kapanışı. `run_worker` log'u ve izlemeyi kurar, Docker SIGTERM gönderince worker'a durmasını söyler. `account-worker`, `chat-worker` ve `usage-worker` bunu kullanır.
 - `codit_platform.http_client`: servisler arası HTTP istemcisi. `ServiceClient` zaman aşımı, tekrar deneme ve izlemeyi kendisi yapar. Ayrıntısı aşağıda.
 - `codit_platform.rate_limit`: hız sınırı. `RedisRateLimiter` bir isteği Redis'te sayar ve sınır dolduysa kaç saniye bekleneceğini döner. Ayrıntısı aşağıda.

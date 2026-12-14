@@ -73,9 +73,14 @@ erDiagram
         text event_type
         timestamptz processed_at
     }
+    tbl_deleted_accounts {
+        uuid workspace_id PK
+        uuid user_id
+        timestamptz deleted_at
+    }
 ```
 
-Çizimdeki bağlantı FK değildir: özet satırı, ham satırların toplamıdır. `tbl_processed_events` altyapı tablosudur.
+Çizimdeki bağlantı FK değildir: özet satırı, ham satırların toplamıdır. `tbl_processed_events` altyapı tablosudur. `tbl_deleted_accounts` silinen hesapların listesidir.
 
 ## Tablolar
 
@@ -130,7 +135,7 @@ Kurallar:
 - Router alanları (`selection_mode` … `finish_reason`) Faz 7'de router'ı ayarlamak için toplanır: "bu görev türünde hangi model seçildi, yedeğe ne sıklıkla geçildi, kullanıcı hangi modeli elle seçiyor?" Değerleri `model` servisi üretir, `chat` olayla iletir.
 - Ya token alanları (`input_tokens`, `output_tokens`, `input_per_mtok`, `output_per_mtok`) ya da birim alanları (`unit`, `unit_count`, `unit_price`) dolu olur (CHECK). Model şemasındaki fiyat kuralıyla aynıdır. İstisna: `status = failed` ise ikisi de boş olabilir (sağlayıcıya hiç ulaşılmadan oluşan hata). Bir grup doluysa grubun bütün alanları doludur.
 - Sayılar ve tutarlar 0 ya da pozitiftir (CHECK).
-- Satırlar değiştirilmez.
+- Satırlar değiştirilmez. Tek istisna hesap silmedir, o zaman yalnızca kimlikler değişir (bkz. [Hesap silme](#hesap-silme)).
 
 Bilinçli olarak tutulmayanlar:
 
@@ -175,6 +180,16 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 `usage` olay yayınlamadığı için `tbl_outbox` tablosu yoktur.
 
+### `tbl_deleted_accounts` — silinmiş hesaplar
+
+`user.deleted` olayındaki her çalışma alanı için bir satır. Silmeden sonra gelen kayıtlar bu listeyle bulunur. Satır aynı zamanda silmenin bu serviste yapıldığının kaydıdır, 3 yıl sonra silinir. Sütunları bütün servislerde aynıdır, tanımı `libs/platform` içindedir.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `workspace_id` | uuid | hayır | Birincil anahtar. Silinen hesabın çalışma alanı. |
+| `user_id` | uuid | hayır | Silinen kullanıcı. |
+| `deleted_at` | timestamptz | hayır | Olayın bu serviste işlendiği zaman. Aynı hesap için ikinci bir olay gelirse değişmez. |
+
 ## Index'ler
 
 | Index | Hangi soru için |
@@ -213,7 +228,7 @@ Hesap silinince sayılar kalır, kişiyle bağlantı kopar. Kimlik alanları bo�
 2. `tbl_usage_daily`: o alanların her (gün, model) satırı, aynı gün ve modelin "silinmiş hesaplar" satırına eklenir (yoksa açılır): istek, hata, token, birim, `total_cost`, `lost_cost` toplanır. Sonra alanın kendi satırı silinir.
 3. Silinen çalışma alanı `tbl_deleted_accounts`'a, olay `tbl_processed_events`'e yazılır.
 
-Kullanım olayı `user.deleted`'den sonra da gelebilir. Temizlik görevi her turunda `tbl_deleted_accounts`'taki alanlara bakar ve kimliği duran kayıt bulursa aynı kuralı ona da uygular. Tablo ve nedeni [saklama süreleri](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri) belgesinde. Tabloyu #197'de ekleyeceğim.
+Kullanım olayı `user.deleted`'den sonra da gelebilir. Temizlik görevi her turunda `tbl_deleted_accounts`'taki alanlara bakar ve kimliği duran kayıt bulursa aynı kuralı ona da uygular. Tablo ve nedeni [saklama süreleri](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri) belgesinde. Görev saatte bir çalışır, yani geç gelen kayıt en fazla bir saat kadar kimliğiyle durur.
 
 Admin panelinde silinmiş hesapların harcaması ayrı bir satır olarak görünür; ücretsiz deneme maliyeti temiz kalır. Sayıların da silinmesi gerekirse (KVKK danışmanı, #19) değişiklik yalnızca bu işleyicidedir.
 
