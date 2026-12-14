@@ -36,21 +36,29 @@ test("modelin bütün bilgileri görünür", async () => {
   const price = { ...model().current_price, cache_read_per_mtok: 30_000_000 };
   const shown = model({
     gateway_model_name: "gecit-adi",
-    capabilities: ["vision", "tools"],
+    capabilities: ["vision", "yeni_yetenek"],
     used_in_rules: ["default", "trial"],
     current_price: price as ReturnType<typeof model>["current_price"],
   });
   await open({ status: "ready", model: shown });
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sahte model");
-  expect(valueOf("Durum")).toBe("Aktif");
+  expect(screen.getByText("Aktif")).toBeDefined();
+  expect(screen.getAllByText("fake-chat")).toHaveLength(1);
+  expect(screen.getByRole("link", { name: "Modellere dön" }).getAttribute("href")).toBe(
+    "/modeller",
+  );
   expect(valueOf("Tür")).toBe("Metin");
   expect(valueOf("Geçit adı")).toBe("gecit-adi");
   expect(valueOf("Bağlam penceresi")).toBe("128.000 token");
   expect(valueOf("En uzun cevap")).toBe("4.096 token");
-  expect(valueOf("Yetenekler")).toBe("vision, tools");
-  expect(valueOf("Kurallar")).toBe("default, trial");
-  expect(valueOf("Fiyat")).toMatch(/Giriş 3,00/);
+  const items = screen.getAllByRole("listitem").map((item) => item.textContent);
+  for (const name of ["Görsel okuma (vision)", "yeni_yetenek", "default", "trial"]) {
+    expect(items).toContain(name);
+  }
+  expect(screen.getByText(/kurallarda yerine başka bir model seçilmeli/)).toBeDefined();
+  expect(valueOf("Giriş")).toMatch(/^3,00/);
+  expect(valueOf("Çıkış")).toMatch(/^15,00/);
   expect(valueOf("Önbellekten okuma")).toMatch(/^0,30/);
   expect(valueOf("Önbelleğe yazma")).toBe("Yok");
   // Zaman Türkiye saatiyle yazılır, kayıtta 10:00 UTC.
@@ -62,12 +70,26 @@ test("modelin bütün bilgileri görünür", async () => {
 });
 
 test("görsel modeli denenemez ve token bilgisi gösterilmez", async () => {
-  const shown = model({ kind: "image", context_window: null, max_output_tokens: null });
+  const price = {
+    ...model().current_price,
+    input_per_mtok: null,
+    output_per_mtok: null,
+    unit: "image",
+    unit_price: 4_000_000,
+  };
+  const shown = model({
+    kind: "image",
+    context_window: null,
+    max_output_tokens: null,
+    current_price: price as ReturnType<typeof model>["current_price"],
+  });
   await open({ status: "ready", model: shown });
 
   expect(screen.queryByRole("button", { name: "Dene" })).toBeNull();
   expect(screen.queryByText("Bağlam penceresi")).toBeNull();
   expect(screen.queryByText("Önbellekten okuma")).toBeNull();
+  expect(valueOf("Birim fiyat")).toMatch(/görsel başına/);
+  expect(screen.getByText("Hiçbir kuralda kullanılmıyor.")).toBeDefined();
 });
 
 test("okunamayan model yeniden denenebilir", async () => {

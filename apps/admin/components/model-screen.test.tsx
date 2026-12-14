@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { model } from "@/test/models";
 
-import { ModelActions } from "./model-actions";
+import { ModelScreen } from "./model-screen";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -21,10 +21,23 @@ afterEach(cleanup);
 const button = (name: string) => screen.getByRole("button", { name });
 const dialog = () => screen.getByRole("alertdialog");
 
+// Kapatma düğmesi "⋯" menüsünün içinde durur.
+const openMenu = () => fireEvent.keyDown(button("Diğer işlemler"), { key: "Enter" });
+
+function ask(name: string) {
+  if (name === "Modeli kapat") {
+    button("Diğer işlemler").focus();
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name }));
+  } else {
+    button(name).focus();
+    fireEvent.click(button(name));
+  }
+}
+
 function open(changes: Parameters<typeof model>[0], name: string) {
-  render(<ModelActions model={model(changes)} />);
-  button(name).focus();
-  fireEvent.click(button(name));
+  render(<ModelScreen model={model(changes)} />);
+  ask(name);
 }
 
 async function confirm(name: string) {
@@ -32,7 +45,7 @@ async function confirm(name: string) {
   await waitFor(() => expect(send).toHaveBeenCalled());
 }
 
-test("açmadan önce fiyat gösterilir ve onay istenir", () => {
+test("açmadan önce fiyat gösterilir ve onay istenir", async () => {
   open({ status: "test" }, "Modeli aç");
 
   expect(dialog().textContent).toMatch(/"Sahte model" kullanıcılara hemen açılır/);
@@ -43,6 +56,32 @@ test("açmadan önce fiyat gösterilir ve onay istenir", () => {
   fireEvent.click(within(dialog()).getByRole("button", { name: "Vazgeç" }));
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(send).not.toHaveBeenCalled();
+  await waitFor(() => expect(document.activeElement).toBe(button("Modeli aç")));
+});
+
+test("kapatmaktan vazgeçince klavye menü düğmesine döner", async () => {
+  open({ status: "test" }, "Modeli kapat");
+  expect(dialog().textContent).toMatch(/artık seçilemez/);
+
+  fireEvent.click(within(dialog()).getByRole("button", { name: "Vazgeç" }));
+  await waitFor(() => expect(document.activeElement).toBe(button("Diğer işlemler")));
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("işlem bitince yazı denemenin sonucunun yerini alır, yeni deneme de onu siler", async () => {
+  send.mockResolvedValueOnce(Response.json({ error: null, answer: "Merhaba", latency_ms: 5 }));
+  render(<ModelScreen model={model({ status: "test" })} />);
+  fireEvent.click(button("Dene"));
+  await screen.findByText("Merhaba");
+
+  send.mockResolvedValueOnce(Response.json(model()));
+  ask("Modeli aç");
+  fireEvent.click(within(dialog()).getByRole("button", { name: "Aç" }));
+  await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Model açıldı."));
+
+  send.mockReturnValueOnce(new Promise(() => {}));
+  fireEvent.click(button("Dene"));
+  expect(screen.getByRole("status").textContent).toMatch(/bekleniyor/);
 });
 
 test.each([
@@ -51,7 +90,7 @@ test.each([
   [{ error: "auth_failed", answer: null }, /Son deneme.*API anahtarını kabul etmedi/],
 ])("açma penceresi son denemenin sonucunu yazar: %o", async (result, text) => {
   send.mockResolvedValue(Response.json({ ...result, latency_ms: 5 }));
-  render(<ModelActions model={model({ status: "inactive" })} />);
+  render(<ModelScreen model={model({ status: "inactive" })} />);
   fireEvent.click(button("Dene"));
   await waitFor(() => expect(button("Dene")).toBeDefined());
 
@@ -61,7 +100,7 @@ test.each([
 
 test("süren deneme 'denemedin' diye yazılmaz", () => {
   send.mockReturnValue(new Promise(() => {}));
-  render(<ModelActions model={model({ status: "test" })} />);
+  render(<ModelScreen model={model({ status: "test" })} />);
   fireEvent.click(button("Dene"));
   fireEvent.click(button("Modeli aç"));
 
@@ -82,25 +121,24 @@ test.each([
   const request = send.mock.calls[0]![0];
   expect(request.method).toBe("POST");
   expect(new URL(request.url).pathname).toBe(`/api/v1/admin/models/${model().id}/${action}`);
-  expect(screen.getByText(done).getAttribute("role")).toBe("status");
+  expect(screen.getByRole("status").textContent).toBe(done);
   expect(refresh).toHaveBeenCalledTimes(1);
-  // İkinci düğme sayfa yenilenince kaybolabilir, ilk düğme her durumda kalır.
-  expect(document.activeElement).toBe(screen.getAllByRole("button", { name: /^Modeli / })[0]);
+  // Basılan düğme sayfa yenilenince kaybolur, klavye sonuca geçer.
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("status")));
 });
 
 test("açık model yeniden açılamaz, kapalı model yeniden kapatılamaz", () => {
-  render(<ModelActions model={model()} />);
+  render(<ModelScreen model={model()} />);
   expect(screen.queryByRole("button", { name: "Modeli aç" })).toBeNull();
   cleanup();
-  render(<ModelActions model={model({ status: "inactive" })} />);
-  expect(screen.queryByRole("button", { name: "Modeli kapat" })).toBeNull();
+  render(<ModelScreen model={model({ status: "inactive" })} />);
+  expect(screen.queryByRole("button", { name: "Diğer işlemler" })).toBeNull();
 });
 
-test("kuralda kullanılan modelin kuralları baştan yazılır, kapatma düğmesi çıkmaz", () => {
-  render(<ModelActions model={model({ used_in_rules: ["default", "trial"] })} />);
+test("kuralda kullanılan modelde kapatma menüsü çıkmaz", () => {
+  render(<ModelScreen model={model({ used_in_rules: ["default", "trial"] })} />);
 
-  expect(screen.getByText(/şu kurallarda kullanılıyor: default, trial/)).toBeDefined();
-  expect(screen.queryByRole("button", { name: "Modeli kapat" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Diğer işlemler" })).toBeNull();
 });
 
 // Sayfa açıldıktan sonra başka bir admin modeli kurala eklemiş olabilir.
@@ -166,7 +204,7 @@ test("pencere yeniden açılınca önceki sonuç silinir", async () => {
   send.mockResolvedValueOnce(Response.json(model()));
   fireEvent.click(within(dialog()).getByRole("button", { name: "Aç" }));
   await screen.findByText("Model açıldı.");
-  fireEvent.click(button("Modeli kapat"));
+  ask("Modeli kapat");
   expect(screen.queryByText("Model açıldı.")).toBeNull();
 });
 
@@ -174,5 +212,5 @@ test("görsel modelinde deneme yoktur, açma penceresi bunu söyler", () => {
   open({ kind: "image", status: "test" }, "Modeli aç");
 
   expect(dialog().textContent).toMatch(/Bu tür denenemiyor/);
-  expect(screen.queryByText("Modeli dene")).toBeNull();
+  expect(screen.queryByText("Dene")).toBeNull();
 });
