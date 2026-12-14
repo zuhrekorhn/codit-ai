@@ -1,0 +1,163 @@
+"""/v1/admin/models uçları: gerçek uygulama ve PostgreSQL ile.
+
+Yalnızca token'ın imza kontrolü taklit edilir.
+"""
+
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, insert, update
+
+from model_service.adapters.tables import model_prices, models, routing_rules
+from model_service.seed import FAKE_MODEL_ID, FAKE_PRICE_ID, SYSTEM_USER_ID, seed
+
+URL = "/v1/admin/models"
+
+
+@pytest.fixture
+def seeded(empty_database_url: str, admin_client: TestClient) -> None:
+    """Dört sahte model. default ve trial kuralları fake-chat'i gösterir."""
+    engine = create_engine(empty_database_url)
+    with engine.begin() as connection:
+        seed(connection)
+    engine.dispose()
+
+
+def _execute(url: str, *statements: Any) -> None:
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        for statement in statements:
+            connection.execute(statement)
+    engine.dispose()
+
+
+def _price(valid_from: datetime, amount: int) -> dict[str, Any]:
+    return {
+        "id": uuid.uuid4(),
+        "model_id": FAKE_MODEL_ID,
+        "input_per_mtok": amount,
+        "output_per_mtok": amount,
+        "valid_from": valid_from,
+        "created_by": SYSTEM_USER_ID,
+    }
+
+
+@pytest.mark.usefixtures("seeded")
+def test_model_fiyati_ve_kurallariyla_okunur(admin_client: TestClient) -> None:
+    response = admin_client.get(f"{URL}/{FAKE_MODEL_ID}")
+
+    assert response.status_code == 200
+    body = response.json()
+    # Bu üç zamanı veritabanı verir, yalnızca dolu olduklarına bakılır.
+    assert body.pop("created_at")
+    assert body.pop("updated_at")
+    assert body["current_price"].pop("created_at")
+    assert body == {
+        "id": str(FAKE_MODEL_ID),
+        "code": "fake-chat",
+        "display_name": "Sahte model",
+        "provider": "openai",
+        "gateway": "litellm",
+        "gateway_model_name": "fake-chat",
+        "kind": "text",
+        "capabilities": [],
+        "context_window": 128000,
+        "max_output_tokens": 4096,
+        "status": "active",
+        "current_price": {
+            "id": str(FAKE_PRICE_ID),
+            "model_id": str(FAKE_MODEL_ID),
+            "input_per_mtok": 300000000,
+            "output_per_mtok": 1500000000,
+            "cache_read_per_mtok": None,
+            "cache_write_per_mtok": None,
+            "unit": None,
+            "unit_price": None,
+            "valid_from": "2026-12-01T00:00:00Z",
+            "state": "current",
+            "created_by": str(SYSTEM_USER_ID),
+        },
+        "used_in_rules": ["default", "trial"],
+        "activated_at": "2026-12-01T00:00:00Z",
+        "deactivated_at": None,
+    }
+
+
+@pytest.mark.usefixtures("seeded")
+def test_baslamis_fiyatlarin_en_yenisi_doner(
+    admin_client: TestClient, empty_database_url: str
+) -> None:
+    now = datetime.now(UTC)
+    prices = [_price(now - timedelta(hours=1), 7), _price(now + timedelta(hours=1), 9)]
+    _execute(empty_database_url, insert(model_prices).values(prices))
+
+    price = admin_client.get(f"{URL}/{FAKE_MODEL_ID}").json()["current_price"]
+
+    assert (price["input_per_mtok"], price["state"]) == (7, "current")
+
+
+@pytest.mark.usefixtures("seeded")
+def test_yedek_oldugu_kural_da_yazilir(admin_client: TestClient, empty_database_url: str) -> None:
+    slow = next(m for m in admin_client.get(URL).json()["items"] if m["code"] == "fake-slow")
+    assert slow["used_in_rules"] == []
+    rule = update(routing_rules).where(routing_rules.c.task_type == "trial")
+    _execute(empty_database_url, rule.values(fallback_model_id=uuid.UUID(slow["id"])))
+
+    assert admin_client.get(f"{URL}/{slow['id']}").json()["used_in_rules"] == ["trial"]
+
+
+@pytest.mark.usefixtures("seeded")
+def test_liste_her_durumdaki_modeli_koda_gore_sirali_doner(
+    admin_client: TestClient, empty_database_url: str
+) -> None:
+    _execute(
+        empty_database_url,
+        update(models).where(models.c.code == "fake-cut").values(status="test"),
+        update(models)
+        .where(models.c.code == "fake-slow")
+        .values(status="inactive", deactivated_at=datetime.now(UTC)),
+    )
+
+    items = admin_client.get(URL).json()["items"]
+
+    assert [(item["code"], item["status"]) for item in items] == [
+        ("fake-chat", "active"),
+        ("fake-cut", "test"),
+        ("fake-error", "active"),
+        ("fake-slow", "inactive"),
+    ]
+
+
+@pytest.mark.usefixtures("seeded")
+def test_liste_suzulur(admin_client: TestClient, empty_database_url: str) -> None:
+    statement = update(models).where(models.c.code == "fake-cut").values(status="test")
+    _execute(empty_database_url, statement)
+
+    def codes(**params: str) -> list[str]:
+        return [item["code"] for item in admin_client.get(URL, params=params).json()["items"]]
+
+    assert codes(status="test") == ["fake-cut"]
+    assert codes(status="test", kind="text") == ["fake-cut"]
+    assert codes(kind="image") == []
+    assert admin_client.get(URL, params={"status": "yok"}).status_code == 422
+
+
+def test_olmayan_model_404_alir(admin_client: TestClient) -> None:
+    response = admin_client.get(f"{URL}/{uuid.uuid4()}")
+
+    assert (response.status_code, response.json()["code"]) == (404, "not_found")
+
+
+@pytest.mark.parametrize(("method", "path"), [("GET", URL), ("GET", f"{URL}/{FAKE_MODEL_ID}")])
+def test_yalnizca_admin_girebilir(
+    admin_client: TestClient, sign_in: Callable[[list[str]], None], method: str, path: str
+) -> None:
+    sign_in(["user", "moderator"])
+    assert admin_client.request(method, path).status_code == 403
+
+    del admin_client.headers["Authorization"]
+    assert admin_client.request(method, path).status_code == 401

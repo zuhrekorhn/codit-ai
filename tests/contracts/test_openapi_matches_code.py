@@ -145,7 +145,12 @@ class Document:
 def _merge(shape: dict[str, Any], part: dict[str, Any]) -> None:
     for key in ("types", "enum", "required"):
         shape[key] = shape[key] | part[key]
-    shape["properties"] = shape["properties"] | part["properties"]
+    for name, value in part["properties"].items():
+        # oneOf'un dalı ana tanımdaki alanı yalnızca daraltır, tanımı yok olmaz.
+        if name in shape["properties"]:
+            _merge(shape["properties"][name], value)
+        else:
+            shape["properties"][name] = value
     shape["format"] = shape["format"] or part["format"]
     shape["items"] = shape["items"] or part["items"]
 
@@ -292,3 +297,18 @@ def test_zorunlu_parametre_farki_yakalanir() -> None:
     contract["paths"]["/v1/pets"]["post"]["parameters"] = []
 
     assert any("x-key" in item for item in differences(_pet_app(), Document(contract)))
+
+
+def test_oneof_dalinin_daralttigi_alan_ana_tanimini_korur() -> None:
+    number = {"type": ["integer", "null"], "format": "int64"}
+    schema = {
+        "properties": {"tokens": number},
+        "oneOf": [
+            {"properties": {"tokens": {"type": "integer"}}},
+            {"properties": {"tokens": {"type": "null"}}},
+        ],
+    }
+
+    shape = Document({}).shape(schema)["properties"]["tokens"]
+
+    assert (shape["types"], shape["format"]) == ({"integer", "null"}, "int64")

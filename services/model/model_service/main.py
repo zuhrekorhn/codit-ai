@@ -19,11 +19,14 @@ from model_service.adapters.cancellations import RedisCancellations
 from model_service.adapters.catalog import SqlCatalog
 from model_service.adapters.claims import RedisClaims
 from model_service.adapters.litellm import LiteLLMGateway
+from model_service.adapters.managed_models import SqlManagedModels
 from model_service.adapters.tables import audit_logs
+from model_service.api.admin_models import admin_models_router
 from model_service.api.completions import cancel_router, completion_router, estimate_router
 from model_service.application.cancel_completion import CancelCompletion
 from model_service.application.create_completion import CreateCompletion
 from model_service.application.estimate_completion import EstimateCompletion
+from model_service.application.manage_models import ManageModels
 from model_service.config import ModelApiSettings
 
 
@@ -62,6 +65,7 @@ def create_app(
     create_completion = CreateCompletion(catalog, claims, cancellations, litellm)
     app.include_router(completion_router(create_completion))
     app.include_router(cancel_router(CancelCompletion(cancellations)))
+    app.include_router(admin_models_router(ManageModels(SqlManagedModels(engine))))
     app.include_router(audit_logs_router(engine, audit_logs, "/v1/admin/model/audit-logs"))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
