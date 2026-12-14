@@ -62,17 +62,27 @@ Bir yönlendirme kuralında kullanılan model kapatılamaz. Sayfa hangi kurallar
 
 ## Modeli düzenlemek
 
-Form yalnızca değişen alanları gönderir. Kod, sağlayıcı, geçit ve tür hiç değişmez. Geçit adı yalnızca model test durumundayken değişir. Fiyatın kendi ekranı olacak, onu #247'de yazacağım.
+Form yalnızca değişen alanları gönderir. Kod, sağlayıcı, geçit ve tür hiç değişmez. Geçit adı yalnızca model test durumundayken değişir. Fiyatın kendi formu var.
 
 Yazılanları önce form, sonra servis denetler. Formdaki alanların adı sözleşmedekiyle aynı, bu yüzden servisin hatası kendi alanının altında çıkar. Hata olunca yazılanlar silinmez. Oturum bittiyse giriş bağlantısı da yeni sekmede açılır.
 
 Panelin bilmediği bir yetenek formda seçilemez ama kaydederken kaybolmaz. Bilinen yeteneklerin listesi `lib/model-form.ts` içinde.
 
+## Fiyatı değiştirmek
+
+Modelin sayfasında bütün fiyatları görünür, en yenisi üsttedir. Fiyat kartındaki "Yeni fiyat" düğmesi formu açar. Alanlar şu anki fiyatla dolu gelir. Eski fiyat değişmez, yenisi ayrı bir satır olarak eklenir. Böylece eski cevapların maliyeti kaymaz.
+
+Fiyat hemen ya da ileri bir tarihte başlar. Hemen seçilirse başlangıcı servis belirler ve bir dakika sonra başlatır. Tarih Türkiye saatiyle yazılır. İleri tarih seçilip alan boş bırakılırsa form gönderilmez, yoksa fiyat fark edilmeden hemen başlardı.
+
+Yalnızca henüz başlamamış fiyat silinebilir. Geçmiş okunamazsa modelin sayfası yine açılır, geçmişin yerinde okunamadığı yazar.
+
+Form şimdilik yalnızca metin modellerinde var, çünkü görsel ve videonun fiyatı görsel ya da saniye başına yazılıyor.
+
 ## Fiyat yazmak
 
 Admin fiyatı dolar olarak yazar, servis USD mikro-cent ister. Çevirmeyi tam sayıyla yapıyorum, çünkü ondalık sayı (float) tutarı kaydırabilir. Ondalık yalnızca virgülle ayrılır. Nokta kabul edilmez, çünkü `1.500` yazan kişinin bin beş yüzü mü bir buçuğu mu kastettiği belli olmaz. Önbellek fiyatı boşsa `null` gider, `0` ise ücretsiz demektir. Alanların altındaki özet, fiyatın nasıl kaydedileceğini gösterir.
 
-Alanları model ekleme formu kullanıyor, fiyat ekranı da (#247) kullanacak.
+Alanları model ekleme formu ve yeni fiyat formu birlikte kullanıyor.
 
 ## Siteden farkı
 
@@ -94,26 +104,33 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `app/modeller/yeni/page.tsx` | Yeni model ekleme sayfası |
 | `app/modeller/[id]/page.tsx` | Tek bir modelin sayfası |
 | `app/modeller/[id]/duzenle/page.tsx` | Modelin bilgilerini düzenleme sayfası |
+| `app/modeller/[id]/yeni-fiyat/page.tsx` | Modele yeni fiyat ekleme sayfası |
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
 | `components/model-list.tsx` | Model tablosu, arama ve durum süzgeci |
-| `components/status-badge.tsx` | Modelin durumunu gösteren renkli etiket |
+| `components/status-badge.tsx` | Modelin ve fiyatın durumunu gösteren renkli etiket |
 | `components/card.tsx` | Aynı konudaki bilgilerin ya da alanların durduğu başlıklı kutu |
 | `components/tags.tsx` | Kuralların ve yeteneklerin kısa etiketleri |
 | `components/model-screen.tsx` | Model sayfasının düzeni: başlıktaki düğmeler ve son işlemin sonucu |
 | `components/model-details.tsx` | Modelin bilgilerini gösteren kartlar |
-| `components/model-status.tsx` | Açma düğmesi, kapatma menüsü ve onay penceresi |
+| `components/model-status.tsx` | Açma düğmesi ve kapatma menüsü |
 | `components/add-model.tsx` | Ekleme formu |
 | `components/model-form.tsx` | Ekleme ve düzenleme formlarının ortak parçaları |
 | `components/edit-model.tsx` | Düzenleme formu |
 | `components/text-field.tsx` | Başlığı, açıklaması ve hatası olan yazı ve seçim alanları |
 | `components/price-fields.tsx` | Fiyat alanları ve altındaki özet |
+| `components/add-price.tsx` | Yeni fiyat formu ve fiyatın başlayacağı zaman |
+| `components/price-history.tsx` | Modelin bütün fiyatları, planlanan fiyatı silme |
+| `components/confirm-dialog.tsx` | Bir işlemden önce çıkan onay penceresi |
 | `components/failure.tsx` | Yapılamayan işlemin nedeni ve gerekirse giriş bağlantısı |
 | `components/try-model.tsx` | "Dene" düğmesi ve sonucu |
 | `components/load-failed.tsx` | Modeller servisten okunamayınca çıkan ekran |
 | `lib/try-model.ts` | Deneme isteğini gönderir, sonucu cümleye çevirir |
 | `lib/model-form.ts` | İki formda yazılanları denetler, düzenlemede değişen alanları bulur |
-| `lib/save-model.ts` | Modeli ekler ya da değişiklikleri kaydeder, servisin hatasını alanına yazar |
-| `lib/price-form.ts` | Yazılan doları servisin istediği tam sayıya çevirir |
+| `lib/save-model.ts` | Modeli, fiyatı ya da değişiklikleri kaydeder, servisin hatasını alanına yazar |
+| `lib/price-form.ts` | Yazılan doları servisin istediği tam sayıya çevirir, başlangıç zamanını okur |
+| `lib/prices.ts` | Modelin fiyat geçmişini okur |
+| `lib/delete-price.ts` | Henüz başlamamış fiyatı siler |
+| `lib/time-text.ts` | Zamanı Türkiye saatiyle yazar |
 | `lib/change-status.ts` | Modeli açar ya da kapatır |
 | `lib/models.ts` | Modelleri servisten okur |
 | `lib/price-text.ts` | Fiyatı dolar olarak yazar, yuvarlamaz |

@@ -3,10 +3,11 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { problem, servers, startFakeServers } from "@/test/fake-servers";
-import { model } from "@/test/models";
+import { model, price } from "@/test/models";
 
 import { gatewayClient } from "./bff";
 import { loadModel, loadModels } from "./models";
+import { loadPrices } from "./prices";
 
 beforeEach(() => {
   startFakeServers();
@@ -63,4 +64,13 @@ test.each([
   servers.service = () => problem(status, "kod");
 
   expect(await loadModel(gatewayClient("erisim"), "m1")).toEqual({ status: expected });
+});
+
+test("fiyat geçmişi okunur, okunamazsa null döner", async () => {
+  servers.service = () => Response.json({ items: [price()] });
+  expect(await loadPrices(gatewayClient("erisim"), "m1")).toEqual([price()]);
+  expect(servers.calls).toMatchObject([{ method: "GET", path: "/v1/admin/models/m1/prices" }]);
+
+  servers.service = () => problem(500, "internal_error");
+  expect(await loadPrices(gatewayClient("erisim"), "m1")).toBeNull();
 });

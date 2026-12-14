@@ -4,7 +4,8 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { loadAdmin } from "@/lib/admin";
 import { loadModel } from "@/lib/models";
-import { model } from "@/test/models";
+import { loadPrices } from "@/lib/prices";
+import { model, price } from "@/test/models";
 
 import Page from "./page";
 
@@ -14,6 +15,7 @@ vi.mock("next/navigation", async (original) => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("@/lib/models", () => ({ loadModel: vi.fn() }));
+vi.mock("@/lib/prices", () => ({ loadPrices: vi.fn(async () => null) }));
 
 afterEach(() => {
   cleanup();
@@ -63,10 +65,25 @@ test("modelin bütün bilgileri görünür", async () => {
   expect(valueOf("Önbelleğe yazma")).toBe("Yok");
   // Zaman Türkiye saatiyle yazılır, kayıtta 10:00 UTC.
   expect(valueOf("İlk açılış")).toMatch(/14 Aralık 2026.*13:00/);
+  expect(screen.getByRole("link", { name: "Yeni fiyat" }).getAttribute("href")).toBe(
+    `/modeller/${shown.id}/yeni-fiyat`,
+  );
   expect(screen.getByRole("button", { name: "Dene" })).toBeDefined();
   expect(screen.getByRole("link", { name: "Düzenle" }).getAttribute("href")).toBe(
     `/modeller/${shown.id}/duzenle`,
   );
+});
+
+test("fiyat geçmişi okunamazsa modelin sayfası yine açılır", async () => {
+  vi.mocked(loadPrices).mockResolvedValue(null);
+  await open({ status: "ready", model: model() });
+  expect(screen.getByText(/Fiyat geçmişi okunamadı/)).toBeDefined();
+  expect(valueOf("Giriş")).toMatch(/^3,00/);
+  cleanup();
+
+  vi.mocked(loadPrices).mockResolvedValue([price()]);
+  await open({ status: "ready", model: model() });
+  expect(screen.getByRole("table").textContent).toMatch(/Geçerli/);
 });
 
 test("görsel modeli denenemez ve token bilgisi gösterilmez", async () => {
@@ -88,6 +105,7 @@ test("görsel modeli denenemez ve token bilgisi gösterilmez", async () => {
   expect(screen.queryByRole("button", { name: "Dene" })).toBeNull();
   expect(screen.queryByText("Bağlam penceresi")).toBeNull();
   expect(screen.queryByText("Önbellekten okuma")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Yeni fiyat" })).toBeNull();
   expect(valueOf("Birim fiyat")).toMatch(/görsel başına/);
   expect(screen.getByText("Hiçbir kuralda kullanılmıyor.")).toBeDefined();
 });

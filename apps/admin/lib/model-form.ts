@@ -24,6 +24,7 @@ export type FieldName =
   | "gateway_model_name"
   | "context_window"
   | "max_output_tokens"
+  | "valid_from"
   | PriceFieldName;
 export type FieldErrors = Partial<Record<FieldName, string>>;
 

@@ -5,7 +5,6 @@ import { type RefObject, useRef, useState } from "react";
 
 import type { AdminModel } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
-import { Dialog, DialogClose, DialogContent } from "@codit/ui/components/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,10 +13,9 @@ import {
 } from "@codit/ui/components/dropdown-menu";
 
 import { changeStatus, type StatusChange } from "@/lib/change-status";
-import type { Failure } from "@/lib/failure";
 import { priceText } from "@/lib/price-text";
 
-import { FailureText } from "./failure";
+import { ConfirmDialog } from "./confirm-dialog";
 import { Field } from "./field";
 
 const TEXT = {
@@ -40,27 +38,18 @@ export function ModelStatus({ model, lastTry, onDone, noticeRef }: Props) {
   // Pencere kapanınca klavyenin gideceği yer.
   const returnTo = useRef<HTMLElement>(null);
   const [asking, setAsking] = useState<StatusChange | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const [failure, setFailure] = useState<Failure | null>(null);
 
   const canActivate = model.status !== "active";
   // Yeni eklenmiş bir model hiç açılmadan da kapatılabilir. Kuralda kullanılan model kapatılamaz.
   const canDeactivate = model.status !== "inactive" && model.used_in_rules.length === 0;
 
   function ask(change: StatusChange) {
-    setFailure(null);
     onDone("");
     returnTo.current = change === "activate" ? activateRef.current : menuRef.current;
     setAsking(change);
   }
 
-  async function confirm(change: StatusChange) {
-    if (isSaving) return;
-    setIsSaving(true);
-    setFailure(null);
-    const failed = await changeStatus(model.id, change);
-    setIsSaving(false);
-    if (failed) return setFailure(failed);
+  function finish(change: StatusChange) {
     setAsking(null);
     // Basılan düğme sayfa yenilenince kaybolur, klavye onun yerine sonuca geçer.
     returnTo.current = noticeRef.current;
@@ -93,48 +82,29 @@ export function ModelStatus({ model, lastTry, onDone, noticeRef }: Props) {
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      <Dialog open={asking !== null} onOpenChange={() => !isSaving && setAsking(null)}>
-        {asking && (
-          <DialogContent
-            role="alertdialog"
-            title={asking === "activate" ? "Model açılsın mı?" : "Model kapatılsın mı?"}
-            description={
-              asking === "activate"
-                ? `"${model.display_name}" kullanıcılara hemen açılır.`
-                : `"${model.display_name}" artık seçilemez. O an yazılan cevaplar yarıda kesilmez. Modeli sonra yeniden açabilirsin.`
-            }
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              returnTo.current?.focus();
-            }}
-          >
-            {asking === "activate" && (
-              <dl className="grid gap-3 text-sm">
-                <Field name="Fiyat">{priceText(model.current_price)}</Field>
-                <Field name="Son deneme">{lastTry}</Field>
-              </dl>
-            )}
-            {failure && (
-              <div role="alert" className="text-sm">
-                <FailureText failure={failure} />
-              </div>
-            )}
-            <div className="flex justify-end gap-2">
-              <DialogClose asChild>
-                <Button variant="outline">Vazgeç</Button>
-              </DialogClose>
-              <Button
-                variant={asking === "deactivate" ? "destructive" : "default"}
-                aria-disabled={isSaving}
-                className="aria-disabled:opacity-50"
-                onClick={() => void confirm(asking)}
-              >
-                {TEXT[asking].button}
-              </Button>
-            </div>
-          </DialogContent>
-        )}
-      </Dialog>
+      {asking && (
+        <ConfirmDialog
+          title={asking === "activate" ? "Model açılsın mı?" : "Model kapatılsın mı?"}
+          description={
+            asking === "activate"
+              ? `"${model.display_name}" kullanıcılara hemen açılır.`
+              : `"${model.display_name}" artık seçilemez. O an yazılan cevaplar yarıda kesilmez. Modeli sonra yeniden açabilirsin.`
+          }
+          confirmText={TEXT[asking].button}
+          isDestructive={asking === "deactivate"}
+          action={() => changeStatus(model.id, asking)}
+          onDone={() => finish(asking)}
+          onClose={() => setAsking(null)}
+          returnFocus={() => returnTo.current}
+        >
+          {asking === "activate" && (
+            <dl className="grid gap-3 text-sm">
+              <Field name="Fiyat">{priceText(model.current_price)}</Field>
+              <Field name="Son deneme">{lastTry}</Field>
+            </dl>
+          )}
+        </ConfirmDialog>
+      )}
     </>
   );
 }

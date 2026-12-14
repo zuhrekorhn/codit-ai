@@ -1,9 +1,10 @@
-// Yeni modeli ekler ya da modelin değişen bilgilerini kaydeder. Tarayıcıda çalışır.
+// Yeni modeli, yeni fiyatı ya da modelin değişen bilgilerini kaydeder. Tarayıcıda çalışır.
 import type { Problem } from "@codit/api-client";
 import { browserClient } from "@codit/api-client/browser";
 
 import type { Failure } from "./failure";
 import type { FieldErrors, ModelChanges, NewModel } from "./model-form";
+import type { NewPrice } from "./price-form";
 
 // Panelin sunucusu servisin cevabını en fazla 30 saniye bekler, tarayıcı ondan önce vazgeçmez.
 const TIMEOUT_MS = 35_000;
@@ -19,11 +20,16 @@ const FAILED: Record<number, string> = {
 const MAYBE_SAVED = "Sonuç alınamadı, değişiklik kaydedilmiş olabilir. Yeniden kaydetmeyi dene.";
 const MAYBE_ADDED =
   "Sonuç alınamadı, model eklenmiş olabilir. Yeniden eklemeden önce model listesine bak.";
+const MAYBE_PRICED =
+  "Sonuç alınamadı, fiyat eklenmiş olabilir. Yeniden eklemeden önce modelin fiyat geçmişine bak.";
 
-const TAKEN: Record<string, FieldErrors> = {
+// Servisin hata kodu hangi alanla ilgili?
+const ERROR_OF_CODE: Record<string, FieldErrors> = {
   model_code_taken: {
     code: "Bu kodu başka bir model kullanıyor. Bu modeli az önce eklemeyi denediysen önce model listesine bak, eklenmiş olabilir.",
   },
+  price_exists: { valid_from: "Aynı anda başlayan bir fiyat zaten var." },
+  valid_from_in_past: { valid_from: "En az bir dakika sonrasını seç." },
   gateway_model_taken: { gateway_model_name: "Bu geçit adını başka bir model kullanıyor." },
 };
 
@@ -38,6 +44,7 @@ const FIELDS = [
   "output_per_mtok",
   "cache_read_per_mtok",
   "cache_write_per_mtok",
+  "valid_from",
 ] as const;
 
 // fields: hata formdaki bir alana ait. failure: hiçbir alana ait değil.
@@ -71,6 +78,20 @@ export async function addModel(model: NewModel): Promise<NotSaved | { id: string
   }
 }
 
+export async function addPrice(id: string, price: NewPrice): Promise<NotSaved | null> {
+  try {
+    const { error, response } = await browserClient().POST("/v1/admin/models/{model_id}/prices", {
+      params: { path: { model_id: id } },
+      // Tür sorunu addModel'dekiyle aynı.
+      body: price as never,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    return response.ok ? null : notSaved(response.status, error, MAYBE_PRICED);
+  } catch {
+    return failed(MAYBE_PRICED);
+  }
+}
+
 function notSaved(status: number, problem: Problem | undefined, unknown: string): NotSaved {
   const fields = fieldErrors(problem);
   if (Object.keys(fields).length > 0) return { fields };
@@ -81,7 +102,7 @@ function notSaved(status: number, problem: Problem | undefined, unknown: string)
 }
 
 function fieldErrors(problem: Problem | undefined): FieldErrors {
-  const taken = problem && TAKEN[problem.code];
+  const taken = problem && ERROR_OF_CODE[problem.code];
   if (taken) return taken;
   // Fiyat alanları "price.input_per_mtok" diye gelir.
   const invalid = problem?.errors?.map(({ field }) => field.replace(/^price\./, "")) ?? [];

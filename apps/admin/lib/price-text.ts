@@ -12,6 +12,9 @@ export function usdText(microCents: number) {
   return `${whole},${digits.replace(/0{1,6}$/, "")}\u00a0$`;
 }
 
+// Forma yazılacak hali. Form binlik noktasını ve $ işaretini kabul etmez.
+export const usdInput = (microCents: number) => usdText(microCents).replace(/[^\d,]/g, "");
+
 export function priceText(price: PriceAmounts) {
   if (price.unit !== null) return shortPriceText(price);
   const { input_per_mtok: input, output_per_mtok: output } = price;

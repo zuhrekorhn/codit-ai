@@ -1,5 +1,5 @@
 // Testlerin kullandığı örnek model.
-import type { AdminModel } from "@codit/api-client";
+import type { AdminModel, Price } from "@codit/api-client";
 
 const TIME = "2026-12-14T10:00:00Z";
 
@@ -12,6 +12,19 @@ export const TOKEN_PRICE = {
   unit: null,
   unit_price: null,
 };
+
+export function price(changes: Partial<Price> = {}): Price {
+  return {
+    ...TOKEN_PRICE,
+    id: "p1",
+    model_id: "5e1d0000-0000-4000-8000-000000000001",
+    valid_from: TIME,
+    state: "current",
+    created_by: "u1",
+    created_at: TIME,
+    ...changes,
+  } as Price;
+}
 
 export function model(changes: Partial<AdminModel> = {}): AdminModel {
   return {
@@ -26,15 +39,7 @@ export function model(changes: Partial<AdminModel> = {}): AdminModel {
     context_window: 128_000,
     max_output_tokens: 4_096,
     status: "active",
-    current_price: {
-      ...TOKEN_PRICE,
-      id: "p1",
-      model_id: "5e1d0000-0000-4000-8000-000000000001",
-      valid_from: TIME,
-      state: "current",
-      created_by: "u1",
-      created_at: TIME,
-    },
+    current_price: price(),
     used_in_rules: [],
     created_at: TIME,
     updated_at: TIME,
