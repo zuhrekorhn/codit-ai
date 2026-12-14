@@ -234,8 +234,24 @@ Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv i�
 0. **Tahmin (`chat` → `model`, HTTP):** aşağıdaki 1–2. adımlarla birinci tercih ve yedek belirlenir. Tahmini maliyet = (sohbet geçmişinin tahmini token sayısı × giriş fiyatı) + (en fazla çıkış token'ı × çıkış fiyatı), ikisinden pahalı olan model için. Tahmin en kötü durumu kapsar: giriş token'ları bilinçli olarak yüksek sayılır ve sistem promptu da eklenir, giriş fiyatı olarak da giriş fiyatıyla önbelleğe yazma fiyatının büyüğü kullanılır. Token sayısı şöyle tahmin edilir: metnin her 2 baytı 1 token, her mesaj için 10 token ve sistem promptu için 500 token pay. Geçmiş ile en uzun cevabın toplamı birinci tercihin bağlam penceresine sığmıyorsa en eski sorular cevaplarıyla birlikte çıkarılır ve tutar kalan mesajlarla hesaplanır. Son soru tek başına da sığmıyorsa tahmin `context_too_long` hatası verir. Kullanılamayan yedek (pasif, fiyatsız ya da penceresi kırpılmış geçmişe küçük) seçimden çıkar. Yedeğin cevap sınırı daha kısaysa yedek kendi sınırıyla hesaplanır. Görev türünün kuralı yoksa `default` kuralı kullanılır. Cevap: tahmini maliyet (USD mikro-cent) ve seçim (birinci tercih, yedek, görev türü). `chat` tutarı `billing`'e rezerv için iletir, seçimi cevap isteğinde geri gönderir; `model` görev türünü ikinci kez tahmin etmez. Görsel ve video işlerinde `media-jobs` yalnızca birim fiyatı alır, tutarı (birim fiyat × adet) kendisi hesaplar.
 1. Kullanıcı modeli elle seçtiyse ve model `active` ise o model kullanılır.
 2. Seçim `auto` ise mesajın görev türü tahmin edilir ve `tbl_routing_rules` tablosundan birinci tercih alınır.
-3. Birinci tercih hata verirse yedeğe geçilir. Yedek de hata verirse `chat`'e hata döner ve rezerv iptal edilir.
+3. Otomatik seçimde birinci tercih hata verirse yedeğe geçilir. Hangi hatalarda geçildiği "Yedek modele geçiş" başlığında. Elle seçimde yedek yoktur. Yedek de hata verirse `chat`'e hata döner ve rezerv iptal edilir.
 4. Cevabın sonunda (ya da hatada) `model`, seçimin nasıl yapıldığını `chat`'e döner: `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`, `fallback_from_model_id`, `system_prompt_version`; başarılı cevapta ayrıca `finish_reason` ve önbellek token sayıları. `chat` bunları `message.*` olayına koyar, `usage` saklar. Görev türü tahmini başlayana kadar `task_type` boş, `classifier_version = none` olur.
+
+### Yedek modele geçiş
+
+Bu kuralları #232'de seçtim (karar 2026-12-14), kodunu #239'da yazacağım. Yedeğe yalnızca ilk metin parçası gönderilmeden önce geçilir.
+
+- **Elle seçim:** Yedeğe geçilmez, cevap hatayla biter. Kullanıcı bilerek bir model seçtiyse sorusunu haber vermeden başka bir sağlayıcıya göndermek istemiyorum. Fiyat da farklı olabilir. Kullanıcı başka bir model seçip cevabı yeniden üretebilir. Bu yüzden modele ayrı bir yedek tanımlamıyorum.
+- **Bekleme süresi:** Otomatik seçimde ve denemede ana model 30 saniye boyunca hiçbir veri göndermezse yedek denenir. Denenecek başka model yoksa süre 60 saniyedir. Süreler ayardan değişir. 30 saniyenin yetip yetmediğini ilk gerçek modelde ölçeceğim (#249).
+
+| Hata | Yedeğe geçilir mi | Neden |
+| --- | --- | --- |
+| Sağlayıcı çöktü (`5xx`), bağlantı koptu, model sustu ya da cevap metin gelmeden bitti | evet | Sorun o sağlayıcıda. |
+| Hız sınırı doldu (`429`) | evet | Her sağlayıcının sınırı ayrıdır. |
+| Anahtar ya da model adı yanlış (`401`, `403`, `404`) | evet, log'a `ERROR` yazılır | Hata benim ayarımda. Kullanıcı etkilenmesin ama ben göreyim. |
+| Sağlayıcı isteği reddetti (`400`, `422` ve diğer `4xx`) | hayır | Bir sağlayıcının reddettiği içeriği başka birine göndermek istemiyorum. |
+
+Ana model hata verdiği denemede ücret aldıysa bu tutar kaydedilmez. Token sayısı gelmediği için yazılacak tutar tahmin olurdu, kullanıcıdan da alınmıyor. Yedeğe ne sıklıkta geçildiği `usage` kaydındaki `fallback_from_model_id` alanından görünür. Gerçek modellerde hesabımı sağlayıcının faturasıyla karşılaştıracağım, fark büyükse bu karara yeniden bakacağım.
 
 ## Verilen kararlar
 
