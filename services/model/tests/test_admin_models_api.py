@@ -50,7 +50,7 @@ def test_model_fiyati_ve_kurallariyla_okunur(admin_client: TestClient) -> None:
     assert body == {
         "id": str(FAKE_MODEL_ID),
         "code": "fake-chat",
-        "display_name": "Sahte model",
+        "display_name": "Örnek model",
         "provider": "openai",
         "gateway": "litellm",
         "gateway_model_name": "fake-chat",
@@ -118,6 +118,7 @@ def test_liste_her_durumdaki_modeli_koda_gore_sirali_doner(
     assert [(item["code"], item["status"]) for item in items] == [
         ("fake-chat", "active"),
         ("fake-cut", "test"),
+        ("fake-detailed", "active"),
         ("fake-error", "active"),
         ("fake-slow", "inactive"),
     ]

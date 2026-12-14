@@ -363,18 +363,21 @@ $r = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:4000/v1/chat/compl
 ([Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json).choices[0].message.content
 ```
 
-Ekranda sahte modelin cümlesi görünür. Son satır cevabı UTF-8 olarak okuyor. Windows PowerShell 5.1'in `Invoke-RestMethod` komutu bu cevaptaki Türkçe harfleri bozuk gösteriyor, bu yüzden onu kullanmadım. İstek gövdesine `"stream": true` eklenirse cevap parça parça (SSE) gelir. Bunu görmek için `curl.exe -N` kullanılabilir.
+Ekranda sahte modelin cevabı görünür. Son satır cevabı UTF-8 olarak okuyor. Windows PowerShell 5.1'in `Invoke-RestMethod` komutu bu cevaptaki Türkçe harfleri bozuk gösteriyor, bu yüzden onu kullanmadım. İstek gövdesine `"stream": true` eklenirse cevap parça parça (SSE) gelir. Bunu görmek için `curl.exe -N` kullanılabilir.
 
-Altı sahte model var:
+Yedi sahte model var:
 
 | Model | Ne yapar |
 |---|---|
-| `fake-chat` | Cevabı bir anda döner. Cevabı LiteLLM kendisi üretir. |
+| `fake-chat` | Kısa bir örnek cevap döner. Cevabı LiteLLM kendisi üretir. |
+| `fake-detailed` | Başlığı, listesi, tablosu ve kodu olan uzun bir örnek cevap döner. |
 | `fake-slow` | 40 saniye boyunca yarım saniyede bir kelime gönderir. Kopan bağlantıyı ve kapanışı bununla deniyorum. |
 | `fake-error` | Hiç başlamadan `503` döner. |
 | `fake-cut` | Beş kelimeden sonra bağlantıyı kapatır. |
 | `fake-new` | Kısa bir cevap döner. Panelden model eklemeyi bununla deniyorum. |
 | `fake-demo` | Kısa bir cevap döner. Yönetime yapacağım gösterimde panelden ekleyeceğim. |
+
+`fake-slow`, `fake-error` ve `fake-cut` kataloğa kapalı eklenir, yoksa kullanıcının model listesinde görünürlerdi. Denemek için panelden açarım.
 
 `fake-new` ve `fake-demo` başlangıçta katalogda yoktur, panelden eklenir. Katalogdan model silinmediği için ikisini ayırdım, denemem gösterimdeki adı harcamasın diye.
 

@@ -31,7 +31,7 @@ from model_service.seed import FAKE_MODELS, seed
 
 CONTRACT = Path(__file__).resolve().parents[3] / "contracts" / "openapi" / "model.yaml"
 URL = "/internal/completions"
-IDS = {name: str(model_id) for model_id, _, name, _ in FAKE_MODELS}
+IDS = {model.name: str(model.id) for model in FAKE_MODELS}
 
 
 class FakeVerifier:

@@ -7,10 +7,38 @@
 model_list:
   # Sahte model: sağlayıcıya gitmez, para harcamaz, API anahtarı istemez.
   # Her isteğe aşağıdaki sabit cevabı döner. İlk gerçek model Ocak'ta eklenecek.
+  # Cevaplar örnek olduklarını söyler, yoksa gören kişi gerçek bir model bağlı sanabilir.
   - model_name: fake-chat
     litellm_params:
       model: openai/fake-chat
-      mock_response: "Merhaba, ben sahte modelim. Bu cevap bir sağlayıcıdan gelmedi."
+      mock_response: >-
+        Merhaba! Ben örnek bir modelim. Bu cevap önceden yazılmış bir metin, gerçek bir yapay
+        zekâdan gelmedi. API anahtarları eklenince burada gerçek modellerin cevapları görünecek.
+  - model_name: fake-detailed
+    litellm_params:
+      model: openai/fake-detailed
+      mock_response: |-
+        ## Bu bir örnek cevap
+
+        Metin önceden yazıldı, gerçek bir yapay zekâdan gelmedi. Cevapların ekranda nasıl göründüğünü gösteriyor.
+
+        **Bir modelden gelen cevapta neler olabilir?**
+
+        1. Başlıklar ve numaralı listeler
+        2. Tablolar
+        3. Kopyalanabilen kod
+
+        | Model türü | Güçlü yanı |
+        | --- | --- |
+        | Hızlı ve ucuz | Kısa sorular |
+        | Güçlü | Uzun ve zor işler |
+
+        ```python
+        def selamla(ad: str) -> str:
+            return f"Merhaba {ad}!"
+        ```
+
+        API anahtarları eklenince bu ekranda gerçek modellerin cevapları görünecek.
   # Yavaş akan, hata veren ve yarıda kesilen modeller. Cevabı infra/fake-provider üretir.
   - model_name: fake-slow
     litellm_params:
@@ -37,7 +65,9 @@ model_list:
   - model_name: fake-demo
     litellm_params:
       model: openai/fake-demo
-      mock_response: "Merhaba, ben gösterim için eklenen sahte modelim."
+      mock_response: >-
+        Merhaba! Ben az önce yönetim panelinden eklenen örnek modelim. Bu cevap önceden yazılmış
+        bir metin, gerçek bir yapay zekâdan gelmedi.
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
