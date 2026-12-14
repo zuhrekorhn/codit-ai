@@ -21,7 +21,11 @@ export default async function Page({ params }: PageProps<"/modeller/[id]/duzenle
     );
   }
   return (
-    <Panel current="/modeller" title={`${loaded.model.display_name}: düzenle`}>
+    <Panel
+      current="/modeller"
+      back={{ href: `/modeller/${loaded.model.id}`, name: "Modele dön" }}
+      title={`${loaded.model.display_name}: düzenle`}
+    >
       <EditModel model={loaded.model} />
     </Panel>
   );

@@ -7,9 +7,10 @@ import type { PriceAmounts } from "@codit/api-client";
 import { type PriceErrors, readTokenPrice } from "@/lib/price-form";
 import { priceText, usdText } from "@/lib/price-text";
 
+import { FieldGrid } from "./model-form";
 import { TextField } from "./text-field";
 
-const CACHE_HINT = "Sağlayıcı bu fiyatı vermiyorsa boş bırak.";
+const CACHE_HINT = "Sağlayıcı vermiyorsa boş bırak.";
 
 export function PriceFields({ errors }: { errors: PriceErrors }) {
   const fieldsRef = useRef<HTMLFieldSetElement>(null);
@@ -25,8 +26,9 @@ export function PriceFields({ errors }: { errors: PriceErrors }) {
 
   return (
     <fieldset ref={fieldsRef} onChange={summarize} className="flex flex-col gap-4">
-      <legend className="mb-3 text-sm font-medium">Fiyat (1 milyon token için dolar)</legend>
-      <div className="grid gap-4 sm:grid-cols-2">
+      {/* Görünen başlığı kart yazar, bu yalnızca ekran okuyucu için. */}
+      <legend className="sr-only">Fiyat (1 milyon token için dolar)</legend>
+      <FieldGrid>
         <TextField
           name="input_per_mtok"
           label="Giriş"
@@ -53,7 +55,7 @@ export function PriceFields({ errors }: { errors: PriceErrors }) {
           inputMode="decimal"
           error={errors.cache_write_per_mtok}
         />
-      </div>
+      </FieldGrid>
       <p role="status" className="text-sm text-muted-foreground">
         {price ? summaryText(price) : "Giriş ve çıkış fiyatını yazınca özeti burada görünür."}
       </p>

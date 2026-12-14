@@ -17,7 +17,10 @@ test("admin ekleme formunu görür", async () => {
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Yeni model");
   expect(screen.getByRole("button", { name: "Ekle" })).toBeDefined();
-  expect(screen.getByRole("link", { name: "Vazgeç" }).getAttribute("href")).toBe("/modeller");
+  for (const name of ["Vazgeç", "Modellere dön"]) {
+    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe("/modeller");
+  }
+  expect(screen.getByText(/sen açana kadar kullanıcılar onu kullanamaz/)).toBeDefined();
 });
 
 test("yetkisi olmayan kullanıcı formu görmez", async () => {

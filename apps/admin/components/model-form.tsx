@@ -51,24 +51,33 @@ export function ModelForm<T>({ read, save, submit, cancelHref, children }: Props
       ref={formRef}
       noValidate
       onSubmit={(event) => void send(event)}
-      className="flex max-w-xl flex-col gap-5"
+      // Klavyeyle gelinen alan alttaki çubuğun arkasında kalmasın diye scroll-mb var.
+      className="flex max-w-3xl flex-col gap-4 [&_input]:scroll-mb-28 [&_select]:scroll-mb-28"
     >
       {children(notSaved && "fields" in notSaved ? notSaved.fields : {})}
-      {notSaved && "failure" in notSaved && (
-        <div role="alert" className="text-sm">
-          <FailureText failure={notSaved.failure} inNewTab />
+      {/* Uzun formda da düğmeler ve kaydedememenin nedeni hep görünür. */}
+      <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t bg-background py-3">
+        {notSaved && "failure" in notSaved && (
+          <div role="alert" className="min-w-0 flex-1 basis-64 text-sm">
+            <FailureText failure={notSaved.failure} inNewTab />
+          </div>
+        )}
+        <div className="flex gap-2">
+          <Button asChild variant="outline">
+            <Link href={cancelHref}>Vazgeç</Link>
+          </Button>
+          <Button type="submit" aria-disabled={isSaving} className="aria-disabled:opacity-50">
+            {isSaving ? submit.busy : submit.text}
+          </Button>
         </div>
-      )}
-      <div className="flex gap-2">
-        <Button type="submit" aria-disabled={isSaving} className="aria-disabled:opacity-50">
-          {isSaving ? submit.busy : submit.text}
-        </Button>
-        <Button asChild variant="outline">
-          <Link href={cancelHref}>Vazgeç</Link>
-        </Button>
       </div>
     </form>
   );
+}
+
+// Alanlar geniş ekranda iki sütun, telefonda alt alta durur.
+export function FieldGrid({ children }: { children: ReactNode }) {
+  return <div className="grid items-start gap-4 sm:grid-cols-2">{children}</div>;
 }
 
 const NUMBER = new Intl.NumberFormat("tr");
@@ -76,7 +85,7 @@ const number = (value?: number | null) => (value ? NUMBER.format(value) : "");
 
 export function TokenFields({ model, errors }: { model?: AdminModel; errors: FieldErrors }) {
   return (
-    <>
+    <FieldGrid>
       <TextField
         name="context_window"
         label="Bağlam penceresi (token)"
@@ -91,7 +100,7 @@ export function TokenFields({ model, errors }: { model?: AdminModel; errors: Fie
         defaultValue={number(model?.max_output_tokens)}
         error={errors.max_output_tokens}
       />
-    </>
+    </FieldGrid>
   );
 }
 
@@ -99,7 +108,7 @@ type CapabilityProps = { selected?: string[]; children?: ReactNode };
 
 export function CapabilityFields({ selected = [], children }: CapabilityProps) {
   return (
-    <fieldset className="flex flex-col gap-2 text-sm">
+    <fieldset className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
       <legend className="mb-2 font-medium">Yetenekler</legend>
       {Object.entries(CAPABILITIES).map(([name, label]) => (
         <label key={name} className="flex items-center gap-2">

@@ -61,7 +61,9 @@ export function Panel({ current, back, title, badge, description, actions, child
                 <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{title}</h1>
                 {badge}
               </div>
-              {description && <p className="text-sm text-muted-foreground">{description}</p>}
+              {description && (
+                <p className="max-w-3xl text-sm text-muted-foreground">{description}</p>
+              )}
             </div>
             {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
           </div>

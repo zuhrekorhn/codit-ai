@@ -33,9 +33,9 @@ test("form modelin bilgileriyle açılır", async () => {
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sahte model: düzenle");
   expect(screen.getByLabelText<HTMLInputElement>("Görünen ad").value).toBe("Sahte model");
-  expect(screen.getByRole("link", { name: "Vazgeç" }).getAttribute("href")).toBe(
-    `/modeller/${model().id}`,
-  );
+  for (const name of ["Vazgeç", "Modele dön"]) {
+    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`/modeller/${model().id}`);
+  }
 });
 
 test("okunamayan model yeniden denenebilir", async () => {

@@ -40,7 +40,7 @@ Model listesi bir tablo. Arama modelin adına ve koduna bakar, büyük ve küç�
 
 Modelin sayfasında bilgiler konularına göre kartlarda durur. Dene, düzenle ve aç düğmeleri başlığın sağındadır, kapatma "⋯" menüsündedir. Son işlemin sonucu başlığın altında yazar.
 
-Formları aynı düzene #274 ile geçiriyorum.
+Formlar konularına göre bölümlere ayrılır, alanlar geniş ekranda iki sütun olur. Düğmeler ve kaydedememenin nedeni ekranın altındaki çubukta durur, uzun formda da hep görünür.
 
 ## Model eklemek
 
@@ -97,6 +97,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
 | `components/model-list.tsx` | Model tablosu, arama ve durum süzgeci |
 | `components/status-badge.tsx` | Modelin durumunu gösteren renkli etiket |
+| `components/card.tsx` | Aynı konudaki bilgilerin ya da alanların durduğu başlıklı kutu |
 | `components/tags.tsx` | Kuralların ve yeteneklerin kısa etiketleri |
 | `components/model-screen.tsx` | Model sayfasının düzeni: başlıktaki düğmeler ve son işlemin sonucu |
 | `components/model-details.tsx` | Modelin bilgilerini gösteren kartlar |

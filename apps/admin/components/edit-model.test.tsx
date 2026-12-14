@@ -47,6 +47,7 @@ test("yalnızca değişen alanlar gönderilir ve model sayfasına dönülür", a
   send.mockResolvedValue(Response.json(model()));
   render(<EditModel model={model()} />);
   expect(input(WINDOW).value).toBe("128.000");
+  expect(screen.getByRole("heading", { name: "Sınırlar ve yetenekler" })).toBeDefined();
   write(NAME, "  Yeni ad ");
   write(OUTPUT, "8.192");
   save();
@@ -121,6 +122,7 @@ test("görsel modelinde token alanları çıkmaz", async () => {
   const image = model({ kind: "image", context_window: null, max_output_tokens: null });
   render(<EditModel model={image} />);
   expect(screen.queryByLabelText(WINDOW)).toBeNull();
+  expect(screen.getByRole("heading", { name: "Yetenekler" })).toBeDefined();
   write(NAME, "Yeni");
   save();
 
