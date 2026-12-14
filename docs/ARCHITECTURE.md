@@ -99,7 +99,7 @@ Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
 | Dosya depolama | MinIO (S3 uyumlu) |
 | İzleme | OpenTelemetry + Grafana, Prometheus, Loki, Tempo |
 | Kod düzeni | Monorepo; Python tarafı tek uv workspace, tek `uv.lock` (ADR 0007). Arayüz tarafı tek npm workspace (`apps/`, `packages/`), tek `package-lock.json` |
-| CI/CD | GitHub Actions |
+| CI/CD | GitHub Actions, imaj taraması için Grype |
 | Çalıştırma | Docker Compose; Kubernetes ancak gerekince |
 
 Ortamlar: geliştirme (yerel `docker compose up`), staging, canlı.
