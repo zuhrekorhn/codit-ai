@@ -68,13 +68,6 @@ Görev yalnızca son 90 günde silinen hesaplara bakar (`LATE_DATA_EXPECTED_FOR`
 
 Yalnızca bir süre sonra ikinci kez çalışan bir görev de düşündüm. O görevin de hangi alanların silindiğini bir yerde tutması gerekirdi ve süreyi yanlış seçersem geç gelen veri yine kalırdı.
 
-## Silinen sohbet ve eğitim verisi
-
-> [!CAUTION]
-> **🔴 Silinen sohbet eğitim için de kaybolur ve geri gelmez.** Mesajları eğitim verisi olarak dışa aktaran işi henüz yazmadım. O iş yazılana kadar silinen her sohbet, sahibinin izni açık olsa bile kalıcı olarak gidiyor. **Bu veri benim için çok değerli, izinli veriyi kaybetmek istemiyorum.**
-
-Hangi modelin kullanıldığı, token sayısı ve maliyet `usage`'da isimsiz olarak kalıyor. Kaybolan şey mesajların metni. Nasıl ilerleyeceğimi [ADR 0009](adr/0009-sirlar-ve-mesaj-sifreleme.md)'da yazdım.
-
 ## Veri indirme
 
 ChatGPT ve Claude'da kullanıcı ayarlardan verisini istiyor, dosya hazır olunca indirme bağlantısı geliyor ve bağlantı 24 saat geçerli. Ben de böyle yapacağım.

@@ -65,11 +65,7 @@ Mesajları ileride kendi modelimi eğitmek için kullanmayı planlıyorum. Dış
 - Eğitim veri seti ayrı ve sürümlü tutulur. Her sürüm hangi mesajları içerdiğini kaydeder. Bir silme talebi gelince bir sonraki sürüm o mesajlar olmadan üretilir.
 - Bir model bir kez eğitildikten sonra o veriyi modelin içinden çıkarmak mümkün değil. Bu durumun hukuki karşılığını avukata soracağım.
 - Dışa aktarma işinin hangi serviste çalışacağına ve nasıl çalışacağına eğitim zamanı gelince ayrı bir ADR ile karar vereceğim.
-
-> [!CAUTION]
-> **🔴 Silinen sohbet eğitim için de kaybolur ve geri gelmez.** Mesajları eğitim verisi olarak dışa aktaran işi henüz yazmadım. O iş yazılana kadar silinen her sohbet, sahibinin izni açık olsa bile kalıcı olarak gidiyor. **Bu veri benim için çok değerli, izinli veriyi kaybetmek istemiyorum.**
->
-> Kaybı azaltmak için silmeyi ertelemeyeceğim. Bunun yerine dışa aktarma işini geç bırakmayacağım. İzinli mesajları kişisel bilgilerini temizleyip düzenli olarak ayrı bir veri setine almayı planlıyorum. Avukatın cevabı gelene kadar silme kuralları olduğu gibi kalıyor (14 Aralık 2026).
+- Dışa aktarma işi yazılana kadar silinen sohbet, izni açık olan kullanıcınınki bile olsa eğitim için de kayboluyor. Bunu sonradan düzelteceğim: izinli mesajları kişisel bilgilerini temizleyip düzenli olarak ayrı bir veri setine almayı planlıyorum. Avukatın cevabı gelene kadar silme kuralları olduğu gibi kalıyor.
 
 ## Sonuçlar
 - Artı: Çalınan bir veritabanı kopyası ya da yedek okunamaz, çünkü ana anahtar onlarla birlikte durmuyor.

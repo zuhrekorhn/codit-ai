@@ -4,10 +4,6 @@ Güncelleme: 2026-12-14
 Faz: 1 ve 2 bitti (Faz 1'in dış cevapları #19'da, Faz 4'e taşındı), Faz 3'ün dilim A'sının kodu bitti (#101–#110) · Sprint 2 (14–20 Aralık): #111, #163–#166
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
-> [!CAUTION]
-> **🔴 Silinen sohbet eğitim için de kaybolur ve geri gelmez.** Mesajları eğitim verisi olarak dışa aktaran işi henüz yazmadım. O iş yazılana kadar silinen her sohbet, sahibinin izni açık olsa bile kalıcı olarak gidiyor. **Bu veri benim için çok değerli, izinli veriyi kaybetmek istemiyorum.**
-> Ayrıntısı ve avukata soracaklarım [ADR 0009](adr/0009-sirlar-ve-mesaj-sifreleme.md)'da.
-
 ## Son yapılanlar
 - WrongStack reposu incelendi; temel alınmayacak, provider katmanı fikir kaynağı.
 - Mimari plan v2 hazırlandı: mikroservis, 6 iş servisi (bkz. `docs/ARCHITECTURE.md`).
@@ -257,6 +253,7 @@ Sonraki fazlarda karar verilecek:
 9. Beğeni/beğenmeme verisi (router v2 buna dayanır). Sahibi `chat`. Ucu, tablosu ve düğmeleri #201'de.
 10. Maliyet alarmı. Faz 6; muhtemelen `usage` + Grafana.
 11. Günlük döviz kuru (dolar fiyat, TL tahsilat). ADR 0006 taslağında öneri `billing`, karar Faz 6'dan önce.
+12. 🔴 **Sonradan düzeltilecek: silinen sohbet eğitim için de kayboluyor.** İzinli mesajları eğitim verisi olarak dışa aktaran işi henüz yazmadım. Bu veri benim için çok değerli, kaybetmek istemiyorum. Planım ve avukata soracaklarım [ADR 0009](adr/0009-sirlar-ve-mesaj-sifreleme.md)'da.
 
 ## Açık sorular ve engeller
 - Hesabını silen kullanıcının daha önce sildiği sohbetler, şemadaki kurala göre 30 günlük süresini beklemeye devam ediyor. `user.deleted` işleyicisini yazarken (#198) bu sohbetlerin süresini de kısaltacağım.
