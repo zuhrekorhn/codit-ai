@@ -191,6 +191,10 @@ Kurallar:
 - `status = completed` ise `score` ve `finished_at` dolu olmalıdır (CHECK).
 - `score` 0 ile 100 arasındadır (CHECK).
 
+### `tbl_audit_logs` — admin denetim kaydı
+
+Admin'in yaptığı her değişiklik, değişiklikle aynı transaction'da buraya yazılır. Tablonun tanımı bütün servislerde aynıdır ve `libs/platform`'da durur, sütunların açıklaması [ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)'de. Satırı değiştirmeyi, silmeyi ve tabloyu boşaltmayı veritabanı reddeder. Kaydın saklama süresi henüz belli değil, o zamana kadar kayıt silinmez.
+
 ### `tbl_outbox` — giden olaylar
 
 Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `model.added`, `model.deactivated` ve `model.price_changed` olayları planlanmıştır ama dinleyenleri yoktur; şimdilik yayınlanmaz (bkz. `contracts/events/README.md`). Diğer servisler model bilgisini HTTP ile alır. Aşağıdaki akışlarda olay yazma adımları, dinleyen çıktığında devreye girer.
@@ -206,6 +210,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 | `tbl_routing_rules (task_type)` (UNIQUE kuralı bunu zaten sağlar) | "Bu görev türü için hangi model?" |
 | `tbl_routing_rules (primary_model_id)` ve `(fallback_model_id)` | "Bu model bir kuralda kullanılıyor mu?" (pasifleştirme kontrolü) |
 | `tbl_eval_runs (model_id, started_at DESC)` | "Bu modelin eval geçmişi" |
+| `tbl_audit_logs (occurred_at, id)` | "Son yapılan işlemler neler?" |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
 
 ## Akışlar
@@ -279,7 +284,6 @@ Ana model hata verdiği denemede ücret aldıysa bu tutar kaydedilmez. Token say
 
 - Bir kuralda birden fazla yedek model gerekir mi (A → B → C)?
 - Hem metin hem görsel üreten tek bir model adı olursa ne yapılacak: kataloğa iki ayrı satır olarak mı girecek, yoksa `kind` bir liste mi olacak?
-- Kural değişikliklerinin geçmişi tutulacak mı (kim, ne zaman, neyi neyle değiştirdi)?
 - Görev türlerinin listesi ve türün nasıl tahmin edileceği (basit kurallar mı, ucuz bir model mi). Kod aşamasında karar verilecek.
 - Görev türü ucuz bir modelle tahmin edilirse bu çağrının maliyeti nerede sayılacak: kullanıcının mesajına mı eklenecek, yoksa platform gideri olarak mı kalacak?
 - Eval soru setleri nerede tutulacak ve nasıl sürümlenecek?

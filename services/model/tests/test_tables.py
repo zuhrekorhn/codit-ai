@@ -13,10 +13,10 @@ from typing import Any
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Connection, create_engine, insert, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import Connection, create_engine, insert, select, text
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
-from model_service.adapters.tables import model_prices, models, routing_rules
+from model_service.adapters.tables import audit_logs, model_prices, models, routing_rules
 
 PYPROJECT = Path(__file__).parents[1] / "pyproject.toml"
 ADMIN = uuid.uuid4()
@@ -170,3 +170,27 @@ def test_model_kendisinin_yedegi_olamaz(connection: Connection) -> None:
 def test_kural_katalogda_olmayan_modeli_gosteremez(connection: Connection) -> None:
     with pytest.raises(IntegrityError, match="fk_tbl_routing_rules_primary_model_id"):
         _add_rule(connection, uuid.uuid4())
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE tbl_audit_logs SET action = 'model.hidden'",
+        "DELETE FROM tbl_audit_logs",
+        "TRUNCATE tbl_audit_logs",
+    ],
+)
+def test_denetim_kaydi_degistirilemez_ve_silinemez(connection: Connection, statement: str) -> None:
+    connection.execute(
+        insert(audit_logs).values(
+            actor_type="user",
+            actor_user_id=ADMIN,
+            actor_roles=["admin"],
+            action="model.created",
+            target_type="model",
+            target_id=str(uuid.uuid4()),
+        )
+    )
+
+    with pytest.raises(DBAPIError, match="append-only"):
+        connection.execute(text(statement))

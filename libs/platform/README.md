@@ -17,6 +17,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.outbox`: outbox yazıcı. `outbox_table` her servisin `tbl_outbox` tablosunu tanımlar, `write_event` olayı iş verisiyle aynı transaction'a yazar. Ayrıntısı aşağıda.
 - `codit_platform.outbox_relay`: giden kutusundaki olayları RabbitMQ'ya taşıyan relay. Servisin worker süreci `run_relay`'i çalıştırır. Ayrıntısı aşağıda.
 - `codit_platform.consumer`: olay tüketicisi. `processed_events_table` her servisin `tbl_processed_events` tablosunu tanımlar, `process_event` gelen olayı bir kez işler, `run_consumer` kuyruğu dinler. Ayrıntısı aşağıda.
+- `codit_platform.audit`: admin denetim kaydı. `audit_logs_table` her servisin `tbl_audit_logs` tablosunu tanımlar, `write_audit_log` kaydı değişiklikle aynı transaction'a yazar. Ayrıntısı aşağıda.
 - `codit_platform.cleanup`: süresi dolan kayıtları silen görev. Ayrıntısı aşağıda.
 - `codit_platform.deleted_accounts`: silinmiş hesapların listesi. `deleted_accounts_table` her servisin `tbl_deleted_accounts` tablosunu tanımlar, `old_deleted_accounts` 3 yılı dolan satırları siler. Listenin nedeni [docs/DATA_RETENTION.md](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri) belgesinde.
 - `codit_platform.worker`: arka plan süreçlerinin ortak açılışı ve kapanışı. `run_worker` log'u ve izlemeyi kurar, Docker SIGTERM gönderince worker'a durmasını söyler. `account-worker`, `chat-worker` ve `usage-worker` bunu kullanır.
@@ -130,6 +131,34 @@ async with session.begin():
 - Payload JSON'a hazır olmalı. UUID ve tarih gibi değerler önce yazıya çevrilir, çevrilmemişse `write_event` hata verir. Olay adı zarftaki biçime uymuyorsa ya da sürüm 1'den küçükse de hata verir.
 - Olay, isteğin izini (`traceparent`) taşır. İz yoksa (örneğin arka plandaki bir iş yazıyorsa) olay için kısa bir `outbox.write` adımı açılır. Böylece bu iz de Grafana'da kökü olan bir iz olarak görünür.
 - Payload'ın şemaya uyduğunu çalışırken denetlemiyorum. Sözleşme bu kontrolü yayınlayan servisin testine veriyor (`contracts/events/README.md`, Sürümler). Kişisel veri taşıyan alan adları da çalışırken değil, şemalar yazılırken bir testle yakalanıyor. Bu kontrol canlıda tetiklenseydi kullanıcının işlemi de geri alınırdı.
+
+## Admin denetim kaydı
+
+Admin'in yaptığı her değişiklik `tbl_audit_logs` tablosuna bir satır olarak yazılır: kim, ne zaman, neyi neyle değiştirdi. Kararın gerekçesi ve sütunlar [ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)'de. Tablo her servisin kendi veritabanında durur.
+
+```python
+async with session.begin():
+    ...  # değişikliği yaz
+    await write_audit_log(
+        session,
+        audit_logs,
+        actor_user_id=user_id,
+        actor_roles=roles,
+        action="model.updated",
+        target_type="model",
+        target_id=str(model_id),
+        before={"display_name": "Eski"},
+        after={"display_name": "Yeni"},
+    )
+```
+
+- `write_audit_log` commit etmez. Kayıt yazılamazsa değişiklik de geri alınır.
+- Yalnızca değişen alanlar yazılır. Hiçbir alan değişmediyse satır yazılmaz ve fonksiyon `False` döner.
+- `before` ile `after` aynı alanları taşımalı, yoksa hata verir. Yeni kayıtta yalnızca `after`, silmede yalnızca `before` verilir.
+- `actor_user_id` yalnızca zamanlanmış bir işte `None` olur. O zaman işlemi sistem yapmış sayılır.
+- Hangi alanların yazılacağını çağıran kod seçer. Mesaj içeriği, e-posta, parola ve anahtar hiç yazılmaz.
+
+Tabloyu servisin migration'ında `create_audit_logs_table` açar. Bu fonksiyon satırı değiştirmeyi, silmeyi ve tabloyu boşaltmayı reddeden iki tetikleyiciyi de kurar. Uygulanmış migration'ların parçası olduğu için onu sonradan değiştirmeyeceğim. Yeni bir sütun gerekirse `audit_logs_table`'ı değiştirip her servise yeni bir migration yazacağım.
 
 ## Outbox relay
 
