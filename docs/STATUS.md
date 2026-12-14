@@ -13,7 +13,6 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Geliştirme araçları kuruldu: Git, Docker Desktop, VS Code, uv 0.13, Python 3.12.16 (uv ile), Node.js 26 LTS, GitHub CLI. Git kimliği ve `init.defaultBranch=main` ayarlandı.
 - `.vscode/extensions.json` (önerilen eklentiler) ve `.vscode/settings.json` (Ruff, mypy, Prettier ayarları) eklendi; `.gitignore` bu iki dosyaya izin verecek şekilde düzenlendi.
 - GitHub girişi yapıldı, VS Code'da önerilen 12 eklenti kuruldu.
-- Git deposu başlatıldı, `.gitattributes` (LF satır sonu) eklendi, GitHub reposu açıldı (9 Aralık'ta herkese açık bulundu, özele alındı): https://github.com/zuhrekorhn/codit-ai
 - 10 fazın her biri için GitHub milestone'u ve "Codit AI" Projects panosu oluşturuldu: https://github.com/users/zuhrekorhn/projects/2
 - `chat` servisinin veritabanı şeması taslak v1 yazıldı: `services/chat/SCHEMA.md` (sohbet başlığı da şifreli; anonim sohbet `trial_session_id` ile).
 - Tablo adlarına `tbl_` öneki kararı verildi, kural `docs/CONTRIBUTING.md`'ye yazıldı ve chat şemasına uygulandı.
