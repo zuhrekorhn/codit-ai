@@ -211,6 +211,8 @@ jobs:
             -e KEYCLOAK_URL=http://127.0.0.1:1 \
             -e KEYCLOAK_ISSUER=http://127.0.0.1:1/realms/codit \
             -e KEYCLOAK_ACCOUNT_CLIENT_SECRET=yok \
+            -e REQUIRED_CONSENTS=terms:v1 \
+            -e OPTIONAL_CONSENTS= \
             -e KEYCLOAK_CHAT_CLIENT_SECRET=yok \
             -e MODEL_URL=http://127.0.0.1:1 \
             codit-${{ matrix.service }}:ci

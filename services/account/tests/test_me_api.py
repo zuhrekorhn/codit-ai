@@ -76,6 +76,10 @@ def client(app: FastAPI) -> Iterator[TestClient]:
         yield client
 
 
+TERMS = {"consent_type": "terms", "document_version": "v1", "granted": True}
+NOTICE = {"consent_type": "privacy_notice", "document_version": "v1", "granted": True}
+
+
 def _assert_matches(schema: str, body: Any) -> None:
     contract = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
     root = {"$ref": f"#/components/schemas/{schema}", "components": contract["components"]}
@@ -115,6 +119,59 @@ def test_profil_okunur(client: TestClient) -> None:
     assert response.json()["workspaces"] == opened["workspaces"]
 
 
+def test_eksik_onaylar_profilde_gorunur(client: TestClient) -> None:
+    opened = client.post("/v1/me").json()
+    assert opened["consents_required"] == ["terms", "privacy_notice"]
+
+    client.post("/v1/me/consents", json={"consents": [TERMS]})
+
+    assert client.get("/v1/me").json()["consents_required"] == ["privacy_notice"]
+    assert client.post("/v1/me").json()["consents_required"] == ["privacy_notice"]
+
+
+def test_onaylar_kaydedilir_ve_okunur(client: TestClient) -> None:
+    client.post("/v1/me")
+
+    response = client.post("/v1/me/consents", json={"consents": [TERMS, NOTICE]})
+
+    assert response.status_code == 201
+    assert response.json() == client.get("/v1/me/consents").json()
+    items = response.json()["items"]
+    for item in items:
+        _assert_matches("ConsentState", item)
+    assert [(i["consent_type"], i["required"], i["document_version"]) for i in items] == [
+        ("terms", True, "v1"),
+        ("privacy_notice", True, "v1"),
+        ("product_improvement", False, None),
+        ("marketing", False, None),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"document_version": "v0"}, "outdated_document_version"),
+        ({"granted": False}, "required_consent_cannot_be_revoked"),
+    ],
+)
+def test_gecersiz_karar_422_alir(client: TestClient, change: dict[str, Any], code: str) -> None:
+    client.post("/v1/me")
+
+    response = client.post("/v1/me/consents", json={"consents": [TERMS | change]})
+
+    assert (response.status_code, response.json()["code"]) == (422, code)
+
+
+def test_sorulmayan_tur_listedeki_yeriyle_reddedilir(client: TestClient) -> None:
+    client.post("/v1/me")
+    not_asked = TERMS | {"consent_type": "cross_border_transfer"}
+
+    response = client.post("/v1/me/consents", json={"consents": [TERMS, not_asked]})
+
+    assert (response.status_code, response.json()["code"]) == (422, "validation_failed")
+    assert response.json()["errors"] == [{"field": "consents[1].consent_type", "code": "invalid"}]
+
+
 def test_profili_olmayan_kisi_once_profilini_acmaya_yonlendirilir(client: TestClient) -> None:
     response = client.get("/v1/me")
 
@@ -131,22 +188,32 @@ def test_uid_olmayan_token_yalnizca_profil_acabilir(app: FastAPI, client: TestCl
     assert client.get("/v1/me").json()["code"] == "profile_required"
 
 
-@pytest.mark.parametrize("method", ["GET", "POST"])
-def test_silinmis_hesap_409_alir(client: TestClient, database_url: str, method: str) -> None:
+ENDPOINTS = [
+    ("GET", "/v1/me"),
+    ("POST", "/v1/me"),
+    ("GET", "/v1/me/consents"),
+    ("POST", "/v1/me/consents"),
+]
+
+
+@pytest.mark.parametrize(("method", "path"), ENDPOINTS)
+def test_silinmis_hesap_409_alir(
+    client: TestClient, database_url: str, method: str, path: str
+) -> None:
     client.post("/v1/me")
     engine = create_engine(database_url)
     with engine.begin() as connection:
         connection.execute(update(users).values(deleted_at=func.now()))
     engine.dispose()
 
-    response = client.request(method, "/v1/me")
+    response = client.request(method, path, json={"consents": [TERMS]})
 
     assert (response.status_code, response.json()["code"]) == (409, "account_deleted")
 
 
-@pytest.mark.parametrize("method", ["GET", "POST"])
-def test_token_olmadan_girilmez(settings: AccountApiSettings, method: str) -> None:
-    response = TestClient(create_app(settings)).request(method, "/v1/me")
+@pytest.mark.parametrize(("method", "path"), ENDPOINTS)
+def test_token_olmadan_girilmez(settings: AccountApiSettings, method: str, path: str) -> None:
+    response = TestClient(create_app(settings)).request(method, path, json={"consents": [TERMS]})
 
     assert (response.status_code, response.json()["code"]) == (401, "unauthenticated")
 

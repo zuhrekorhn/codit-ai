@@ -160,6 +160,9 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
       KEYCLOAK_ACCOUNT_CLIENT_SECRET: ${KEYCLOAK_ACCOUNT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_ACCOUNT_CLIENT_SECRET yok}
+      # Sorulan onaylar ve metinlerin güncel sürümü (ADR 0013). Sır değil, bu yüzden burada duruyor.
+      REQUIRED_CONSENTS: terms:v1,privacy_notice:v1
+      OPTIONAL_CONSENTS: product_improvement:v1,marketing:v1
     restart: unless-stopped
 
   model-migrate:

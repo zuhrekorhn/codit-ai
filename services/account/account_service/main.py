@@ -14,12 +14,16 @@ from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from account_service.adapters.consents import SqlConsentRepository
 from account_service.adapters.keycloak import KeycloakIdentityProvider
 from account_service.adapters.profiles import SqlProfileRepository
+from account_service.api.consents import consents_router
 from account_service.api.me import me_router
+from account_service.application.consents import ListConsents, RecordConsents
 from account_service.application.get_profile import GetProfile
 from account_service.application.open_profile import OpenProfile
 from account_service.config import AccountApiSettings
+from account_service.domain.consent import ConsentPolicy
 
 # Servis adından farklı, çünkü Keycloak her realm'de "account" adlı bir istemciyi kendisi açar.
 KEYCLOAK_CLIENT_ID = "account-service"
@@ -56,7 +60,14 @@ def create_app(
     app.include_router(health_router)
     app.include_router(ready_router(engine))
     open_profile = OpenProfile(profiles, KeycloakIdentityProvider(keycloak_admin))
-    app.include_router(me_router(open_profile, GetProfile(profiles)))
+    get_profile = GetProfile(profiles)
+    consents = SqlConsentRepository(engine)
+    policy = ConsentPolicy(settings.required_consents, settings.optional_consents)
+    list_consents = ListConsents(consents, policy)
+    app.include_router(me_router(open_profile, get_profile, list_consents))
+    app.include_router(
+        consents_router(get_profile, list_consents, RecordConsents(consents, policy))
+    )
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app
