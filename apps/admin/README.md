@@ -2,7 +2,7 @@
 
 Yönetim paneli. Modelleri, fiyatları ve yönlendirme kurallarını buradan yöneteceğim. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden, oturum ve Keycloak ile konuşan ortak sunucu kodu `packages/bff` paketinden geliyor.
 
-Şu an admin giriş yapıyor, katalogdaki modelleri görüyor ve bir modele deneme isteği gönderebiliyor. Modeli açma, kapama, düzenleme ve ekleme ekranlarını #237 ile yazıyorum.
+Şu an admin giriş yapıyor, katalogdaki modelleri görüyor, bir modeli deneyebiliyor, açabiliyor ve kapatabiliyor. Düzenleme ve ekleme ekranlarını #237 ile yazıyorum.
 
 ## Çalıştırmak
 
@@ -36,6 +36,12 @@ Siteye hiç girmemiş bir admin'in token'ında `uid` ve `wids` bulunmaz. Giriş 
 
 Modelin sayfasındaki "Dene" düğmesi modele kısa, sabit bir mesaj gönderir ve cevabı süresiyle gösterir. Gerçek modelde her deneme ücretlidir. Bu yüzden istek kendiliğinden tekrarlanmaz, deneme sürerken ikinci istek de gitmez. Servis modeli 20 saniye bekler. Tarayıcı 40 saniye bekler, çünkü servisten önce vazgeçseydi asıl sonuç kaybolurdu. Cevap yolda kaybolursa ekran, denemenin modele gitmiş olabileceğini söyler. Servis şimdilik yalnızca metin modellerini deniyor, diğerlerinde düğme çıkmaz.
 
+## Modeli açmak ve kapatmak
+
+Açmadan önce her seferinde bir onay penceresi çıkar. Pencerede fiyat ve o sayfadaki son denemenin sonucu yazar. Denenmemiş bir model de açılabilir, pencere yalnızca denenmediğini söyler.
+
+Bir yönlendirme kuralında kullanılan model kapatılamaz. Sayfa hangi kurallarda olduğunu baştan yazar ve kapatma düğmesini göstermez. Sayfa açıldıktan sonra model bir kurala girerse servis `409 model_in_use` döner, kurallar o zaman pencerede yazar.
+
 ## Siteden farkı
 
 Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 0012'de.
@@ -57,9 +63,13 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi, üst menü ve çıkış |
 | `components/model-list.tsx` | Listenin görünümü |
 | `components/model-details.tsx` | Modelin bütün bilgileri |
+| `components/model-actions.tsx` | Model sayfasındaki işler: deneme, açma ve kapama |
+| `components/model-status.tsx` | Açma ve kapama düğmeleri, onay penceresi |
+| `components/failure.tsx` | Yapılamayan işlemin nedeni ve gerekirse giriş bağlantısı |
 | `components/try-model.tsx` | "Dene" düğmesi ve sonucu |
 | `components/load-failed.tsx` | Modeller servisten okunamayınca çıkan ekran |
 | `lib/try-model.ts` | Deneme isteğini gönderir, sonucu cümleye çevirir |
+| `lib/change-status.ts` | Modeli açar ya da kapatır |
 | `lib/models.ts` | Modelleri servisten okur |
 | `lib/price-text.ts` | Fiyatı dolar olarak yazar, yuvarlamaz |
 | `lib/model-text.ts` | Durum, tür ve sağlayıcı adlarının ekrandaki karşılığı |

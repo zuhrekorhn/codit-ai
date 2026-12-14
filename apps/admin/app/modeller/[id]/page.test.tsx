@@ -1,4 +1,4 @@
-// Model sayfasının testleri. "Dene" düğmesininkiler components/try-model.test.tsx'te.
+// Model sayfasının testleri. Düğmelerinkiler components/ altında.
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -9,6 +9,10 @@ import { model } from "@/test/models";
 import Page from "./page";
 
 vi.mock("@/lib/admin", () => ({ loadAdmin: vi.fn() }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 vi.mock("@/lib/models", () => ({ loadModel: vi.fn() }));
 
 afterEach(() => {
