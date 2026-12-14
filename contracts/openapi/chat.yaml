@@ -49,7 +49,11 @@ info:
     bekleneceğini söyler. Aynı Idempotency-Key ile tekrarlanan istek sayılmaz. Sayaca
     ulaşılamazsa istek kabul edilmez ve 503 service_unavailable döner.
 
-    Bu servise özel hata kodları: answer_in_progress (409, sohbette hâlâ akan bir
+    Zorunlu onay: cevap üreten aynı üç uç zorunlu onayları token'dan denetler. Eksikse
+    kimlik doğrulamadan hemen sonra, satır yazılmadan 403 consent_required döner
+    (README.md, "Zorunlu onaylar"). Okuma, durdurma, adlandırma ve silme onay istemez.
+
+    Bu servise özel hata kodları: consent_required (403), answer_in_progress (409, sohbette hâlâ akan bir
     cevap var), request_in_progress (409, README §3), cannot_regenerate (409),
     model_not_available (422), context_too_long (422, mesaj tek başına modelin bağlam penceresine sığmıyor), model_required (422), idempotency_key_reused (422),
     insufficient_credit (402), trial_exhausted (429, misafir), trial_session_claimed
@@ -121,6 +125,7 @@ paths:
         "200": { $ref: "#/components/responses/AnswerStream" }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "402": { $ref: "common.yaml#/components/responses/InsufficientCredit" }
+        "403": { $ref: "common.yaml#/components/responses/ConsentRequired" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/InProgress" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
@@ -231,6 +236,7 @@ paths:
         "200": { $ref: "#/components/responses/AnswerStream" }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "402": { $ref: "common.yaml#/components/responses/InsufficientCredit" }
+        "403": { $ref: "common.yaml#/components/responses/ConsentRequired" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/InProgress" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
@@ -291,6 +297,7 @@ paths:
         "200": { $ref: "#/components/responses/AnswerStream" }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "402": { $ref: "common.yaml#/components/responses/InsufficientCredit" }
+        "403": { $ref: "common.yaml#/components/responses/ConsentRequired" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/InProgress" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }

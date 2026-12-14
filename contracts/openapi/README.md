@@ -61,7 +61,7 @@ Doğrulama hatası örneği (422):
 | 400 | İstek okunamıyor (bozuk JSON) | `bad_request` |
 | 401 | Giriş yapılmamış ya da token geçersiz | `unauthenticated` |
 | 402 | Kredi yetmiyor | `insufficient_credit` |
-| 403 | Giriş yapılmış ama yetki yok (ör. başkasının sohbeti, planda olmayan özellik) | `forbidden`, `feature_not_in_plan` |
+| 403 | Giriş yapılmış ama yetki yok (ör. başkasının sohbeti, planda olmayan özellik) | `forbidden`, `feature_not_in_plan`, `consent_required` |
 | 404 | Kaynak yok ya da kullanıcı onu görmeye yetkili değil | `not_found` |
 | 405 | Adres var ama bu yöntemi (ör. `DELETE`) desteklemiyor | `method_not_allowed` |
 | 409 | Kaynağın durumu buna izin vermiyor (ör. bitmiş cevabı durdurmak) | `conflict` |
@@ -85,10 +85,11 @@ Kullanıcı Keycloak'tan bir erişim token'ı (JWT) alır ve her istekte `Author
 | `sub` | Keycloak | Keycloak'taki kullanıcı kimliği. Yalnızca `account` kullanır. |
 | `uid` | `account` | Kullanıcının bizdeki kimliği (`tbl_users.id`). Bütün servisler kullanıcıyı bununla anar. |
 | `wids` | `account` | Kullanıcının üye olduğu çalışma alanlarının listesi. İlk sürümde tek eleman: kişisel alan. |
+| `consents` | `account` | Kullanıcının verdiği zorunlu onaylar, metnin sürümüyle: `["terms:v1", "privacy_notice:v1"]`. Hiç onay vermemişse yoktur (#195'te eklenecek). |
 | `roles` | Keycloak | `user`, `admin`, `moderator`. Listede Keycloak'ın kendi rolleri de bulunabilir, servisler onları yok sayar. |
 | `exp`, `iss`, `aud` | Keycloak | Son geçerlilik zamanı, yayınlayan, hedef. Hepsi doğrulanır. `aud` değeri `codit-api`'dir. |
 
-`uid` ve `wids`, `account`'un Keycloak'ta kullanıcıya yazdığı özelliklerdir; Keycloak bunları token'a ekler (protocol mapper). Böylece servisler her istekte `account`'a sormaz ve `account` geçici olarak çökse bile giriş yapmış kullanıcılar çalışmaya devam eder (karar 2026-12-09).
+`uid`, `wids` ve `consents`, `account`'un Keycloak'ta kullanıcıya yazdığı özelliklerdir; Keycloak bunları token'a ekler (protocol mapper). Böylece servisler her istekte `account`'a sormaz ve `account` geçici olarak çökse bile giriş yapmış kullanıcılar çalışmaya devam eder (karar 2026-12-09).
 
 Erişim token'ının ömrü 5 dakikadır; arayüz süresi dolmadan yeniler. Keycloak'ın ayarları ve test kullanıcıları `infra/README.md` dosyasının "Keycloak" bölümünde.
 
@@ -102,6 +103,18 @@ Yeni kayıt olan kullanıcının ilk token'ında `uid` ve `wids` yoktur.
 
 Diğer uçlar `uid`'siz token'ı `401` + `code: profile_required` ile reddeder; arayüz bu durumda 1. adıma gider.
 
+### Zorunlu onaylar
+
+Yeni cevap üreten uçlar zorunlu onayları token'daki `consents` listesinden denetler (ADR 0013). Hangi onayların ve sürümlerin gerektiği bütün servislerin okuduğu `REQUIRED_CONSENTS` ayarındadır. Biri eksikse istek `403` + `code: consent_required` alır.
+
+| Onay ister | Onay istemez |
+| --- | --- |
+| Sohbet açma, mesaj gönderme, yeniden üretme, ileride görsel üretme | Profil, onay ve hesap silme uçları. Sohbetleri okuma, adlandırma ve silme, cevabı durdurma |
+
+Arayüz bu hatayı alınca sunucusundan `POST /v1/me`'yi çağırır ve token'ı yeniler. `consents_required` doluysa onay ekranını açar. Boşsa onay zaten verilmiş, yalnızca token eski kalmıştır. O zaman isteği bir kez daha gönderir.
+
+Kullanıcı onay verince `POST /v1/me/consents` cevabından sonra token yine yenilenir, yeniden giriş gerekmez.
+
 ### Çalışma alanı adreste
 
 Kullanıcıya ait veriler adreste çalışma alanıyla istenir: `/workspaces/{workspace_id}/conversations`. Servis `workspace_id`'nin token'daki `wids` listesinde olup olmadığına bakar; yoksa `404` döner.
@@ -112,7 +125,7 @@ Kullanıcıya ait veriler adreste çalışma alanıyla istenir: `/workspaces/{wo
 - Admin uçları `roles` içinde `admin` arar.
 - Bilinen sınır: `wids` token yenilenene kadar (en fazla token ömrü kadar) eski kalabilir. Tek kişisel alanla sorun değildir. Kurumsal sürümde üye çıkarma anında etkili olmalıysa bu karar yeniden değerlendirilir.
 - Bilinen sınır: hesap silinince `account` kullanıcıyı Keycloak'ta devre dışı bırakır ve oturumlarını kapatır; yeni token alınamaz. Elde kalan erişim token'ı ise en fazla token ömrü kadar (öneri 5 dakika) diğer servislerde geçerli kalır, çünkü servisler token'ı `account`'a sormadan doğrular. `user.deleted` işleyicisi olayı genellikle birkaç saniyede işler; bu sürede yazılan veri işleyiciden sonra gelirse onu servisin temizlik görevi siler (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri)).
-- Bilinen sınır: zorunlu KVKK onaylarının verilmiş olması şimdilik yalnızca arayüzde kontrol edilir; API'yi doğrudan çağıran biri onaysız kullanabilir. Sunucu tarafında zorlama (ör. onay durumunun da Keycloak'a yazılıp token'la taşınması) dışarıdan kullanıcı alınmadan önce, Faz 3'te eklenir.
+- Bilinen sınır: zorunlu onayların denetimi sözleşmede var, kodda henüz yok. #195'te eklenecek. O zamana kadar dışarıdan kullanıcı alınmaz.
 
 ### Ücretsiz deneme (misafir)
 
