@@ -37,6 +37,8 @@ def _account_app() -> FastAPI:
                 "KEYCLOAK_URL": "http://127.0.0.1:1",
                 "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
                 "KEYCLOAK_ACCOUNT_CLIENT_SECRET": "yok",
+                "REQUIRED_CONSENTS": "terms:v1,privacy_notice:v1",
+                "OPTIONAL_CONSENTS": "marketing:v1",
             }
         )
     )

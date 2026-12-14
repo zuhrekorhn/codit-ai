@@ -12,4 +12,6 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> AccountApiSettings:
     monkeypatch.setenv("KEYCLOAK_URL", "http://127.0.0.1:1")
     monkeypatch.setenv("KEYCLOAK_ISSUER", "http://127.0.0.1:1/realms/codit")
     monkeypatch.setenv("KEYCLOAK_ACCOUNT_CLIENT_SECRET", "yok")
+    monkeypatch.setenv("REQUIRED_CONSENTS", "terms:v1,privacy_notice:v1")
+    monkeypatch.setenv("OPTIONAL_CONSENTS", "product_improvement:v1,marketing:v1")
     return AccountApiSettings(_env_file=None)

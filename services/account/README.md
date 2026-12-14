@@ -1,6 +1,8 @@
 # account servisi
 
-Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil ve kişisel çalışma alanı açılıyor. Kullanıcının `uid` ve `wids` kimlikleri Keycloak'a yazılıyor, kullanıcı token'ını yenileyince diğer servisler onu bu kimliklerle tanıyor. Keycloak'a yazılamazsa profil açık kalır, uç `503` döner ve sonraki çağrı yeniden dener. `consents_required` şimdilik hep boş, `claimed_trial_session_id` hep `null` döner, çünkü onaylar ve misafir oturumu kendi fazlarında eklenecek.
+Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil ve kişisel çalışma alanı açılıyor. Kullanıcının `uid` ve `wids` kimlikleri Keycloak'a yazılıyor, kullanıcı token'ını yenileyince diğer servisler onu bu kimliklerle tanıyor. Keycloak'a yazılamazsa profil açık kalır, uç `503` döner ve sonraki çağrı yeniden dener. `claimed_trial_session_id` şimdilik hep `null` döner, çünkü misafir oturumu Faz 5'te eklenecek.
+
+`GET` ve `POST /v1/me/consents` onayları okuyor ve kaydediyor (#193). Her karar `tbl_consents`'e yeni bir satır yazıyor. Zorunlu onayı eksik olan kullanıcının profilindeki `consents_required` dolu geliyor. Onaylar henüz token'a girmiyor, bu yüzden onaysız mesaj göndermek hâlâ mümkün. Bunu #195'te kapatacağım.
 
 ## Sorumluluk
 Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması.
@@ -23,7 +25,7 @@ Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla a
 uv run uvicorn --factory account_service.main:app_from_env --reload
 ```
 
-`.env`'de `ACCOUNT_DATABASE_URL`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER` ve `KEYCLOAK_ACCOUNT_CLIENT_SECRET` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
+`.env`'de `ACCOUNT_DATABASE_URL`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_ACCOUNT_CLIENT_SECRET`, `REQUIRED_CONSENTS` ve `OPTIONAL_CONSENTS` olmalı, örnekleri `.env.example`'da. Son ikisi kullanıcıya sorulan metinleri ve güncel sürümlerini söyler, ör. `terms:v1,privacy_notice:v1`. Zorunlu liste boşsa ya da yanlış yazılmışsa servis açılmaz. Docker'da bu iki değer `compose.yaml`'dan gelir. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` adresi veritabanına ulaşılıp ulaşılmadığını söyler, ulaşılamıyorsa `503` döner. Testler kökte `uv run pytest` ile çalışır.
 
@@ -39,7 +41,7 @@ uv run alembic -c services/account/pyproject.toml upgrade head
 
 Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. Compose'daki `account-migrate` adımı aynı komutu servisin imajıyla çalıştırır ve servis bu adım bitince açılır (`infra/README.md`, "Traefik" bölümü).
 
-`tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır. `tests/test_tables.py` veritabanının bozuk kaydı reddettiğini dener, ör. aynı kişiye ikinci profil ya da ikinci kişisel alan.
+`tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır. `tests/test_tables.py` veritabanının bozuk kaydı reddettiğini dener, ör. aynı kişiye ikinci profil ya da ikinci kişisel alan, ya da bilinmeyen bir onay türü.
 
 ## Docker
 
