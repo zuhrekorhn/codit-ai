@@ -223,6 +223,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #198'in ikinci parçası: hesap silinince `chat` o hesabın bütün sohbetlerini hemen gizliyor ve 10 dakika sonra kalıcı siliyor. Akan cevap da duruyor. Hesap silindikten sonra açılan sohbetleri temizlik görevi buluyor. Bununla #198 bitti.
 - #199'un ilk parçası: kullanıcı `DELETE /v1/me` ile hesabını silebiliyor. Son 5 dakikada parolasını girmemişse ondan yeniden giriş isteniyor. Silme, `user.deleted` olayıyla birlikte kaydediliyor. Keycloak'taki giriş kapanıyor ve oturumlar sonlanıyor. Keycloak cevap vermezse `account-worker` dakikada bir yeniden deniyor.
 - #199'un ikinci parçası: `account-worker` silinen hesabın Keycloak kaydını 25 gün sonra siliyor ve `account`'taki adı kişiyi göstermeyen bir değerle değiştiriyor. 3 yıl sonra da kalan satırları ve onay geçmişini siliyor. Aynı e-postayla yeniden üye olmayı denedim, 25 gün dolmadan olmuyor, dolunca oluyor. Bununla #199 bitti.
+- `docs/AKISLAR.md` belgesini yazdım. Üye olma, onay verme, mesaj gönderme, sohbet silme ve hesap silme akışlarını kullanıcının gözünden anlatıyor.
 
 ## Sıradaki adım
 - Hesap silme ekranını yazmak (#200).

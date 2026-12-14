@@ -3,6 +3,7 @@
 Tek arayüzden birden fazla AI modeline (Claude, GPT, Gemini, DeepSeek, fal.ai) erişim sunan, isteği iyi ve ucuz modele yönlendiren, abonelik ve kredi tabanlı AI platformu.
 
 - Mimari: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Kullanıcının gözünden akışlar: [docs/AKISLAR.md](docs/AKISLAR.md)
 - Yol haritası: [docs/ROADMAP.md](docs/ROADMAP.md)
 - Güncel durum: [docs/STATUS.md](docs/STATUS.md)
 - Kararlar: [docs/adr/](docs/adr/)

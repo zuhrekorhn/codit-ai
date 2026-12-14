@@ -1,0 +1,114 @@
+# Akışlar
+
+Bu belge ürünün nasıl işlediğini kullanıcının gözünden anlatır. Her akışta Ayşe adlı bir kullanıcının ne yaptığı, ne gördüğü ve arkada ne olduğu yazar. Kuralların ayrıntısı servislerin `SCHEMA.md` dosyalarında, teknik akışlar [ARCHITECTURE.md](ARCHITECTURE.md) dosyasındadır.
+
+Bir akış değişince bu belgeyi de aynı işte güncellerim. Henüz yazmadığım adımların yanında **planlanan** yazar.
+
+Tablolarda adı geçen parçalar:
+
+| Ad | Ne iş yapar |
+| --- | --- |
+| Keycloak | Giriş programı. E-posta ve parola burada durur. |
+| `account` | Ayşe'nin profilini, çalışma alanını ve onaylarını tutar. |
+| `chat` | Sohbetleri ve mesajları tutar. |
+| `model` | Soruyu yapay zekâ modeline iletir. |
+| `usage` | Hangi modelin ne kadar kullanıldığını sayar, mesajları görmez. |
+
+## 1. Üye olma ve ilk giriş
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | "Giriş yap" düğmesine basar. | Arayüz onu Keycloak'ın sayfasına yollar. |
+| 2 | Adını, e-postasını ve parolasını yazıp üye olur. | Keycloak kaydını açar ve onu bize geri gönderir. |
+| 3 | Bekler, bu bir iki saniye sürer. | `account` profilini ve kişisel çalışma alanını açar, kimliklerini Keycloak'a yazar. Diğer servisler onu bu kimliklerle tanır. |
+| 4 | Onay ekranını görür. | İkinci akış başlar. |
+
+**Bir şey ters giderse:** Profil hazırlanamazsa "Hesabın henüz hazır değil" yazısını ve "Tekrar dene" düğmesini görür. Giriş yarıda kalırsa ana sayfada "Giriş tamamlanamadı" yazar.
+
+**Bakılacak dosyalar:** [callback/route.ts](../apps/web/app/auth/callback/route.ts), [open_profile.py](../services/account/account_service/application/open_profile.py)
+
+## 2. Onay verme
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | İki zorunlu kutu görür: kullanıcı sözleşmesi ve aydınlatma metni. İki de isteğe bağlı kutu görür: ürünü geliştirme izni ve kampanya e-postaları. Hiçbiri önceden işaretli değildir. | `account` hangi onayların eksik olduğunu söyler. |
+| 2 | Kutuları işaretleyip "Devam et" düğmesine basar. | Her karar, metnin sürümüyle birlikte yeni bir satır olarak yazılır. "Hayır" da kaydedilir. |
+| 3 | Sohbet ekranına geçer. | Zorunlu onaylar Keycloak'a da yazılır. `chat` her soruda onlara bakar. |
+
+**Onaylamazsa:** Soru soramaz. İsterse çıkış yapabilir. Onay vermeden hesabını silebilmesi **planlanan** silme ekranıyla gelecek (#200).
+
+**Metin değişirse:** Yeni sürüm yayımlanınca aynı ekranı bir kez daha görür.
+
+**Bakılacak dosyalar:** [consent.tsx](../apps/web/app/consent.tsx), [consent.py](../services/account/account_service/domain/consent.py), [ADR 0013](adr/0013-zorunlu-onaylar.md)
+
+## 3. Mesaj gönderme
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | Sorusunu yazıp Enter'a basar. | `chat` onaylarına ve çok hızlı mesaj gönderip göndermediğine bakar. Sınır dakikada 20 cevaptır. |
+| 2 | Sorusu ekranda kalır, cevap beklenir. | `chat` soruyu şifreleyip kaydeder ve `model`'den cevap ister. İlk soruysa sohbet de bu anda açılır. |
+| 3 | Cevap kelime kelime gelir. | `model` modelin cevabını geldikçe `chat`'e, `chat` de tarayıcıya iletir. |
+| 4 | Cevap biter. Sohbet soldaki listede en üsttedir. | Cevap şifreli olarak kaydedilir. `usage` modelin adını, token sayısını ve maliyeti yazar. |
+
+**Model hiç başlayamazsa:** Yedek model denenir, Ayşe bunu fark etmez. Cevap yazılmaya başladıktan sonra hata çıkarsa gelen kısım ekranda kalır ve hata mesajı görünür.
+
+**Planlanan:** Kredi kontrolü ve üye olmadan ücretsiz ilk mesaj Faz 5'te gelecek. Şu an kredi istenmiyor.
+
+**Bakılacak dosyalar:** [use-chat.ts](../apps/web/lib/use-chat.ts), [send_message.py](../services/chat/chat_service/application/send_message.py), [create_completion.py](../services/model/model_service/application/create_completion.py)
+
+### Cevabı durdurma
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | "Durdur" düğmesine basar. | `chat` cevaba durdurma işareti koyar ve `model`'e haber verir. |
+| 2 | Cevap kesilir, o ana kadar yazılan kısım kalır. | Yarım cevap kaydedilir. Gelen kısmın maliyeti `usage`'a yazılır. |
+
+**Bakılacak dosya:** [cancel_answer.py](../services/chat/chat_service/application/cancel_answer.py)
+
+### Bağlantının kopması
+
+| Durum | Ayşe ne görür | Arkada ne olur |
+| --- | --- | --- |
+| Soru giderken internet kopar | Arayüz soruyu kendisi birkaç kez yeniden gönderir. | Her sorunun bir numarası vardır. Aynı soru iki kez gelse de tek cevap üretilir. |
+| Cevap gelirken internet kopar ya da sekme kapanır | "Bağlantın koptu ama cevabın hazırlanıyor" yazısını görür. Sekmeyi kapatıp sonra açarsa cevabı orada bulur. | Cevabı tarayıcı değil sunucu üretir, bu yüzden arkada tamamlanır ve kaydedilir. |
+| Sunucu cevabın ortasında çöker | Cevabın tamamlanamadığını görür. | Bir bekçi görev, sorudan yaklaşık 8 dakika sonra yarım kalan cevabı kapatır. |
+
+**Bakılacak dosyalar:** [answer.ts](../apps/web/lib/answer.ts), [answer_producer.py](../services/chat/chat_service/application/answer_producer.py), [ADR 0011](adr/0011-akan-cevap.md)
+
+## 4. Sohbet silme
+
+| Ne zaman | Ayşe ne görür | Arkada ne olur |
+| --- | --- | --- |
+| Silmeden önce | "Sohbet silinsin mi? Bunu geri alamazsın." sorusunu görür. | Henüz bir şey olmaz. |
+| Onaylayınca | Sohbet listeden kalkar. | Sohbet silinmiş olarak işaretlenir. Akan bir cevap varsa durur. |
+| 30 gün sonra | Bir şey görmez. | Sohbet ve mesajları kalıcı olarak silinir. |
+
+Kullanım sayıları `usage`'da kalır, çünkü içinde mesaj yoktur.
+
+**Bakılacak dosyalar:** [conversation-actions.tsx](../apps/web/components/conversation-actions.tsx), [manage_conversations.py](../services/chat/chat_service/application/manage_conversations.py), [cleanup.py](../services/chat/chat_service/adapters/cleanup.py)
+
+## 5. Hesap silme
+
+Silme ekranı **planlanan** iştir (#200). Arkadaki adımların hepsi hazır.
+
+| Ne zaman | Ayşe ne yaşar | Arkada ne olur |
+| --- | --- | --- |
+| Silmeden önce | Son 5 dakikada parolasını girmediyse yeniden girer. | Açık kalmış bir bilgisayarda başkası hesabı silemesin diye istenir. |
+| Hemen | Oturumları kapanır. Açık kalan bir sayfa en geç 5 dakika içinde geçersiz olur. | `account` hesabı silinmiş sayar, Keycloak'taki girişi kapatır ve diğer servislere haber verir. |
+| Birkaç saniye sonra | Sohbetleri kaybolur. | `chat` sohbetleri gizler ve akan cevabı durdurur. `usage` kayıtlardan kimliğini çıkarır, sayılar kalır. |
+| 10 dakika sonra | Bir şey görmez. | Sohbetleri kalıcı silinmeye hazır olur. Saatte bir çalışan temizlik görevi siler. |
+| 25 gün sonra | Aynı e-postayla yeniden üye olabilir. | Keycloak'taki kaydı silinir. `account`'taki adının yerine "Silinmiş kullanıcı" yazılır. |
+| 3 yıl sonra | Bir şey görmez. | Kalan satırlar ve onay geçmişi silinir. |
+
+**Keycloak o an çalışmıyorsa:** Hesap yine silinir. Girişi `account-worker` dakikada bir yeniden deneyerek kapatır.
+
+### Geri gelmek isterse
+
+| Ne zaman | Ne olur |
+| --- | --- |
+| İlk 25 gün | Eski hesabına giremez, aynı e-postayla yenisini de açamaz. |
+| 25 günden sonra | Aynı e-postayla üye olur, ama boş bir hesapla başlar. Eski sohbetleri geri gelmez. |
+
+Silinen hesap geri alınamaz. Perplexity ve Spotify gibi bir geri dönüş süresi koymayı düşündüm, şimdilik koymadım (14 Aralık 2026).
+
+**Bakılacak dosyalar:** [delete_account.py (account)](../services/account/account_service/application/delete_account.py), [deleted_accounts.py (chat)](../services/chat/chat_service/adapters/deleted_accounts.py), [DATA_RETENTION.md](DATA_RETENTION.md)

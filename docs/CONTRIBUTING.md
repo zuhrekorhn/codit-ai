@@ -121,5 +121,5 @@ services/<ad>/
 
 1. Testleri ve lint'i çalıştır.
 2. `docs/STATUS.md` dosyasını güncelle: son yapılanlar, sıradaki adım, açık sorular.
-3. Mimariyi etkileyen bir şey değiştiyse `docs/ARCHITECTURE.md` dosyasını güncelle, gerekiyorsa yeni bir ADR yaz.
+3. Mimariyi etkileyen bir şey değiştiyse `docs/ARCHITECTURE.md` dosyasını güncelle, gerekiyorsa yeni bir ADR yaz. Kullanıcının gördüğü bir akış değiştiyse `docs/AKISLAR.md` dosyasını da güncelle.
 4. İlgili issue'nun kapandığını ve panoda "Done" olduğunu kontrol et.
