@@ -251,7 +251,7 @@ Token 5 dakika geçerlidir. Süresi dolunca betiği yeniden çalıştır.
 
 - Kullanıcı kendi `uid`, `wids` ve `consents` alanlarını göremez ve değiştiremez. Bunları yalnızca yönetici ve `account` servisi yazar. Kullanıcı kendi `wids` listesine başka bir çalışma alanını ekleyebilseydi o alanın verisine erişebilirdi. Bunu deneyerek doğruladım, Keycloak değişikliği reddediyor.
 - Yeni kayıt olan herkese `user` rolü kendiliğinden verilir.
-- Kullanıcı 7 gün hiç gelmezse ya da girişinin üzerinden 30 gün geçerse yeniden giriş yapar.
+- Kullanıcı 7 gün hiç gelmezse ya da girişinin üzerinden 30 gün geçerse yeniden giriş yapar. Yönetim panelinde bu süreler 1 saat ve 12 saat.
 - Giriş sayfası yalnızca Türkçe.
 - Parola en az 12 karakterdir. Art arda 5 yanlış parola girilince hesap bir süre kilitlenir.
 - Token'daki `roles` listesinde Keycloak'ın kendi rolleri de (`default-roles-codit`, `offline_access`, `uma_authorization`) görünür. Servisler yalnızca `user`, `admin` ve `moderator` rollerine bakar.
@@ -259,7 +259,8 @@ Token 5 dakika geçerlidir. Süresi dolunca betiği yeniden çalıştır.
 
 ### İstemciler
 
-- `codit-web`: arayüzün istemcisi. Kullanıcı Keycloak'ın giriş sayfasında giriş yapar (PKCE ile) ve yalnızca `http://localhost:3000/auth/callback` adresine döner. Token'ı arayüzün sunucusu alır, bunun için `.env`'deki `KEYCLOAK_WEB_CLIENT_SECRET` sırrını kullanır. Parolayla doğrudan token almak bu istemcide kapalı. Nedenleri ADR 0012'de.
+- `codit-web`: arayüzün istemcisi. Kullanıcı Keycloak'ın giriş sayfasında giriş yapar (PKCE ile) ve yalnızca `http://localhost:3000/auth/callback` adresine döner. Token'ı arayüzün sunucusu alır, bunun için `.env`'deki `KEYCLOAK_WEB_CLIENT_SECRET` sırrını kullanır. Parolayla doğrudan token almak bu istemcide kapalı. Token'ındaki `roles` listesinde yalnızca `user` yazar, siteye giren bir admin de burada admin sayılmaz. Nedenleri ADR 0012'de.
+- `codit-admin`: yönetim panelinin istemcisi. `codit-web` gibi çalışır, yalnızca `http://localhost:3002/auth/callback` adresine döner ve sırrı `.env`'deki `KEYCLOAK_PANEL_CLIENT_SECRET`. Admin rolü arayüzlerden yalnızca bunun token'ına yazılır. Oturumu 1 saat boş kalınca ya da 12 saat sonra biter.
 - `codit-dev`: parolayla doğrudan token veren istemci. Yalnızca yerel geliştirme içindir. `.env`'de `KEYCLOAK_DEV_CLIENT_ENABLED=true` değilse kapalıdır. Staging'de ve canlıda hiçbir zaman açılmaz.
 - `chat`: chat servisinin diğer servisleri çağırırken kullandığı istemci. Yalnızca client credentials ile token alır, parolayla giriş ve tarayıcı akışı kapalıdır. Sırrı `.env`'deki `KEYCLOAK_CHAT_CLIENT_SECRET`. Token'da `azp: chat` ve `aud: codit-api` yazar. Kullanıcı bilgisi (`uid`, `wids`, `roles`) yoktur. Token'ı `codit_platform.http_client.ServiceTokenProvider` alır (`libs/platform/README.md`).
 - `account-service`: account'un Keycloak'a `uid`, `wids` ve `consents` yazarken kullandığı istemci. Yalnızca client credentials ile token alır. Sırrı `.env`'deki `KEYCLOAK_ACCOUNT_CLIENT_SECRET`. Tek yetkisi `manage-users`. Bu yetki bütün kullanıcıları değiştirebilir, bu yüzden sır yalnızca account'a verilir. Token'ının hedefi Keycloak'ın yönetim API'sidir (`kc-admin-api` kapsamı), bizim servislerde geçmez. Adı `account` değil, çünkü Keycloak bu adla bir istemciyi kendisi açar.
@@ -313,6 +314,22 @@ docker compose --profile auth up -d keycloak
 ```
 
 `restart` konteyneri eski ayarlarıyla başlatır ve `.env`'e yeni yazılan sırrı görmez. `up -d` ayar değiştiyse konteyneri yeniden kurar.
+
+### Yönetim panelinin istemcisini eklemek
+
+Realm'i `codit-admin` istemcisinden önce yüklediysen onu realm'i silmeden ekleyebilirsin, kullanıcılar yerinde kalır. Önce `.env`'e `KEYCLOAK_PANEL_CLIENT_SECRET`, `ADMIN_URL` ve `ADMIN_SESSION_SECRET` satırlarını yaz, örnekleri `.env.example`'da. Sonra Keycloak'ı yeni sırla aç:
+
+```powershell
+docker compose --profile auth up -d --wait keycloak
+```
+
+Aşağıdaki komut istemciyi realm dosyasından okuyup ekler ve `codit-web`'in token'ından admin rolünü çıkarır. Sırrı konteynerin içinden alır, ekrana yazmaz:
+
+```powershell
+uv run python -c "import json; c = next(c for c in json.load(open('infra/keycloak/realm/codit-realm.json', encoding='utf-8'))['clients'] if c['clientId'] == 'codit-admin'); del c['secret']; print(json.dumps(c))" | docker compose exec -T keycloak sh -c 'cd /tmp; LC_ALL=C sed s/^[^{]*// > panel.json; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k create clients --config $c -r codit -f panel.json -s secret=$KEYCLOAK_PANEL_CLIENT_SECRET && id=$($k get clients --config $c -r codit -q clientId=codit-web --fields id --format csv --noquotes) && (echo [; $k get roles/user --config $c -r codit; echo ]) | $k create clients/$id/scope-mappings/realm --config $c -r codit -f - && $k update clients/$id --config $c -r codit -s fullScopeAllowed=false; rm -f $c panel.json'
+```
+
+Komutu ikinci kez çalıştırırsan istemci zaten var diye hata verir ve hiçbir şeyi değiştirmez.
 
 ### Önceden açılmış bir PostgreSQL'de
 

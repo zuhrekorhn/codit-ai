@@ -16,6 +16,8 @@ REALM = Path(__file__).resolve().parents[2] / "infra" / "keycloak" / "realm" / "
 SERVICE_CLIENTS = ["chat"]
 # Yalnızca Keycloak'ın yönetim API'sini çağıran istemci ve sırrının ortam değişkeni.
 ADMIN_CLIENTS = {"account-service": "KEYCLOAK_ACCOUNT_CLIENT_SECRET"}
+# Kullanıcının giriş yaptığı iki arayüz: site ve yönetim paneli.
+LOGIN_CLIENTS = ["codit-web", "codit-admin"]
 
 
 def _realm() -> dict[str, Any]:
@@ -64,7 +66,7 @@ def _claims(client_id: str) -> set[str]:
 
 def test_roles_yalnizca_kullanici_tokeninda_bulunur() -> None:
     """Servisler kullanıcı token'ını servis token'ından roles ile ayırır (codit_platform.auth)."""
-    for client_id in ("codit-web", "codit-dev"):
+    for client_id in (*LOGIN_CLIENTS, "codit-dev"):
         assert {"uid", "wids", "roles", "consents"} <= _claims(client_id)
     for client_id in SERVICE_CLIENTS:
         assert _claims(client_id).isdisjoint({"uid", "wids", "roles", "consents"})
@@ -101,11 +103,18 @@ def test_realm_dosyasinda_gercek_kullanici_yok() -> None:
     assert all("serviceAccountClientId" in user for user in realm["users"])
 
 
-def test_arayuz_istemcisi_sirla_ve_pkce_ile_giris_yapar() -> None:
-    client = _client("codit-web")
+@pytest.mark.parametrize(
+    ("client_id", "secret"),
+    [
+        ("codit-web", "${KEYCLOAK_WEB_CLIENT_SECRET}"),
+        ("codit-admin", "${KEYCLOAK_PANEL_CLIENT_SECRET}"),
+    ],
+)
+def test_arayuz_istemcisi_sirla_ve_pkce_ile_giris_yapar(client_id: str, secret: str) -> None:
+    client = _client(client_id)
 
     assert client["publicClient"] is False
-    assert client["secret"] == "${KEYCLOAK_WEB_CLIENT_SECRET}"
+    assert client["secret"] == secret
     assert client["attributes"]["pkce.code.challenge.method"] == "S256"
     # Parolayla doğrudan token almak ve kullanıcısız servis token'ı bu istemcide kapalı.
     assert client["directAccessGrantsEnabled"] is False
@@ -113,13 +122,39 @@ def test_arayuz_istemcisi_sirla_ve_pkce_ile_giris_yapar() -> None:
     assert client["serviceAccountsEnabled"] is False
 
 
-def test_giris_yalnizca_tek_bir_adrese_doner() -> None:
+@pytest.mark.parametrize(
+    ("client_id", "url"),
+    [("codit-web", "http://localhost:3000"), ("codit-admin", "http://localhost:3002")],
+)
+def test_giris_yalnizca_tek_bir_adrese_doner(client_id: str, url: str) -> None:
     """Yıldızlı bir adres, giriş kodunun sitedeki başka bir sayfaya gitmesine izin verirdi."""
-    client = _client("codit-web")
+    client = _client(client_id)
 
-    assert client["redirectUris"] == ["http://localhost:3000/auth/callback"]
+    assert client["redirectUris"] == [f"{url}/auth/callback"]
     # Keycloak'a tarayıcı değil arayüzün sunucusu istek atar, CORS izni gerekmez.
     assert client["webOrigins"] == []
+
+
+def test_sitenin_tokeninda_yalnizca_user_rolu_bulunur() -> None:
+    """Admin siteye girince token'ında admin rolü olsaydı, panelin parolası atlanabilirdi.
+
+    Sitenin kapısı (/api/v1) her adresi servislere iletiyor, servisler de yalnızca role bakıyor.
+    """
+    mappings = [m["roles"] for m in _realm()["scopeMappings"] if m["client"] == "codit-web"]
+
+    assert _client("codit-web")["fullScopeAllowed"] is False
+    assert mappings == [["user"]]
+
+
+def test_panelin_tokeninda_admin_rolu_bulunur() -> None:
+    assert _client("codit-admin").get("fullScopeAllowed", True) is True
+
+
+def test_panel_oturumu_1_saat_bos_kalinca_ya_da_12_saatte_biter() -> None:
+    attributes = _client("codit-admin")["attributes"]
+
+    assert attributes["client.session.idle.timeout"] == "3600"
+    assert attributes["client.session.max.lifespan"] == "43200"
 
 
 def test_oturum_7_gun_bos_kalinca_ya_da_30_gunde_biter() -> None:

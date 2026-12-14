@@ -42,6 +42,16 @@ Keycloak yenileme token'ını her kullanımda geçersiz kılabiliyor (`revokeRef
 ### Devre kesici istisnası
 Kurallarımız her senkron çağrıda zaman aşımı, en fazla 2 tekrar ve devre kesici istiyor. Arayüzün sunucusunda devre kesici olmayacak. Traefik çalışmayan servise zaten istek göndermiyor. Tekrar yalnızca `GET` istekleri, `POST /v1/me` ve `DELETE /v1/me` için geçerli. Giriş kodunun token'a çevrilmesi tekrarlanmaz, çünkü kod tek kullanımlıktır.
 
+### Yönetim paneli (2026-12-14)
+Yönetim paneli ayrı bir uygulama ve aynı düzenle giriş yapacak. Keycloak'ta kendi istemcisi (`codit-admin`), kendi sırrı ve kendi çerezleri var. Kullanıcı arayüzünden dört farkı olacak:
+
+- **Her girişte parola sorar.** Keycloak oturumu iki uygulamada ortak. Sormasaydı siteye girmiş bir admin panele parolasız geçerdi. Panel parolayı `prompt=login` ile istiyor. Bu değer adresten silinebildiği için dönüşte `auth_time`'a, yani parolanın o giriş başladıktan sonra girildiğine de bakacak.
+- **Oturumu kısa.** Panel 1 saat boş kalınca ya da 12 saat sonra kapanır.
+- **Admin rolü yalnızca panelin token'ında yazar.** Sitenin sunucusu her adresi servislere iletiyor, servisler de yalnızca role bakıyor. Rol sitenin token'ında da dursaydı admin uçlarına 30 günlük site oturumuyla, parola sorulmadan ulaşılırdı. Sohbet sayfasına sızan bir JavaScript de aynı yetkiyi alırdı.
+- **Rolü olmayan kullanıcı girişi tamamlar ama yalnızca yetkisi olmadığını söyleyen ekranı görür.** Her sayfa role sunucuda kendisi bakacak.
+
+Panelden çıkmak Keycloak oturumunu da kapatır, site en geç 5 dakika içinde çıkış yapmış olur. Tersi de aynı. Yalnızca paneli kapatabilirdim, ama ortak kullanılan bir bilgisayarda çıkış yaptığını sanan admin'in site oturumu açık kalırdı.
+
 ## Değerlendirdiğim diğer yollar
 - **Kendi giriş formumuz.** Parolayı bizim almamız gerekirdi. Google ile giriş ve iki adımlı doğrulama da zorlaşırdı.
 - **Token'ı tarayıcıda tutmak.** Daha az kod olurdu, ama sızan bir JavaScript token'ı okuyabilirdi. Traefik'te CORS ayarı da gerekirdi.
@@ -63,6 +73,8 @@ Geçici bir Keycloak'ta bu realm dosyasıyla giriş akışını baştan sona den
 - Başka bir dönüş adresi ve PKCE'siz istek reddedildi.
 - Yenileme token'ının ömrü 7 gün geldi. Aynı token'la art arda iki yenileme de çalıştı.
 - Çıkıştan sonra yenileme `invalid_grant` aldı.
+
+Panelin istemcisini yerelde gateway ile denedim. Admin uçları aynı admin'e panelin token'ıyla `200`, sitenin token'ıyla `403` döndü. Normal kullanıcı ikisinde de `403` aldı. Geçici bir Keycloak'ta panelden çıkınca sitenin token'ı yenilenmedi, parola sorulunca ise site oturumu açık kaldı.
 
 ## Ne zaman yeniden değerlendirilir
 - Kurumsal sürümde. Kullanıcı çok sayıda çalışma alanına üye olursa `wids` listesi uzar ve çerez sınıra yaklaşır. O zaman oturumu Redis'e taşımayı düşüneceğim.
