@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 from codit_platform.cleanup import clean_up
-from sqlalchemy import Table, func, select, update
+from sqlalchemy import Table, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.adapters.answers import SqlAnswerRepository
@@ -18,6 +18,7 @@ from chat_service.adapters.tables import (
     idempotency_keys,
     message_contents,
     messages,
+    processed_events,
 )
 from chat_service.domain.completion import AnswerDone
 from chat_service.domain.content import TextPart
@@ -135,3 +136,21 @@ async def test_istek_anahtari_yirmi_dort_saat_sonra_silinir(chats: Chats) -> Non
 
     assert await chats.count(idempotency_keys) == 1
     assert kept in await chats.conversations()
+
+
+async def test_islenmis_olay_kaydi_doksan_gun_sonra_silinir(
+    engine: AsyncEngine, chats: Chats
+) -> None:
+    async with engine.begin() as connection:
+        for days in (91, 89):
+            await connection.execute(
+                insert(processed_events).values(
+                    event_id=uuid.uuid4(),
+                    event_type="user.registered",
+                    processed_at=func.now() - timedelta(days=days),
+                )
+            )
+
+    await chats.clean_up()
+
+    assert await chats.count(processed_events) == 1

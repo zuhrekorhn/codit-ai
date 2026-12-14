@@ -1,7 +1,7 @@
-"""chat-worker: chat'in olaylarını RabbitMQ'ya taşır, yarıda kalan cevapları kapatır ve
-silinme zamanı gelen kayıtları siler.
+"""chat-worker: chat'in olaylarını RabbitMQ'ya taşır, gelen olayları işler, yarıda kalan
+cevapları kapatır ve silinme zamanı gelen kayıtları siler.
 
-Relay'in kendisi libs/platform'da test ediliyor. Burada worker'ın doğru parçaları
+Relay'in ve dinleyicinin kendisi libs/platform'da test ediliyor. Burada worker'ın doğru parçaları
 birbirine bağladığına bakıyorum: chat'in tablosu, chat'in adı ve ayarlardaki adresler.
 """
 
@@ -10,6 +10,7 @@ import json
 import secrets
 import uuid
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 import aio_pika
@@ -22,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
-from chat_service.adapters.tables import conversations, messages, metadata, outbox
+from chat_service.adapters.tables import conversations, messages, metadata, outbox, processed_events
 from chat_service.config import ChatWorkerSettings
 from chat_service.domain.content import TextPart
 from chat_service.domain.conversation import (
@@ -35,6 +36,7 @@ from chat_service.domain.conversation import (
 from chat_service.worker import run
 
 pytestmark = pytest.mark.anyio
+EXAMPLES = Path(__file__).resolve().parents[3] / "contracts" / "events" / "examples"
 
 
 @pytest.fixture
@@ -67,6 +69,17 @@ async def broker(rabbitmq_url: str) -> AsyncIterator[tuple[str, AbstractQueue]]:
         await exchange.delete()
 
 
+@pytest.fixture
+async def inbox(rabbitmq_url: str) -> AsyncIterator[AbstractQueue]:
+    """Worker'ın dinlediği geçici kuyruk. Gerçek chat.events'e dokunulmaz."""
+    connection = await aio_pika.connect_robust(rabbitmq_url)
+    async with connection:
+        channel = await connection.channel()
+        queue = await channel.declare_queue(f"test.chat.{secrets.token_hex(4)}", durable=True)
+        yield queue
+        await queue.delete(if_unused=False, if_empty=False)
+
+
 async def _first_message(queue: AbstractQueue, seconds: float = 10) -> AbstractIncomingMessage:
     arrived: asyncio.Queue[AbstractIncomingMessage] = asyncio.Queue()
     tag = await queue.consume(arrived.put, no_ack=True)
@@ -77,7 +90,10 @@ async def _first_message(queue: AbstractQueue, seconds: float = 10) -> AbstractI
 
 
 async def test_worker_chatin_olaylarini_gonderir_ve_istenince_durur(
-    database_url: str, rabbitmq_url: str, broker: tuple[str, AbstractQueue]
+    database_url: str,
+    rabbitmq_url: str,
+    broker: tuple[str, AbstractQueue],
+    inbox: AbstractQueue,
 ) -> None:
     exchange, queue = broker
     settings = ChatWorkerSettings.model_validate(
@@ -91,7 +107,7 @@ async def test_worker_chatin_olaylarini_gonderir_ve_istenince_durur(
     await engine.dispose()
     stop = asyncio.Event()
 
-    task = asyncio.create_task(run(settings, stop, exchange=exchange))
+    task = asyncio.create_task(run(settings, stop, exchange=exchange, queue=inbox.name))
     message = await _first_message(queue)
     stop.set()
     await asyncio.wait_for(task, timeout=10)
@@ -106,6 +122,7 @@ async def test_worker_yarida_kalan_cevabi_kapatir(
     cipher: DataKeyCipher,
     rabbitmq_url: str,
     broker: tuple[str, AbstractQueue],
+    inbox: AbstractQueue,
 ) -> None:
     exchange, queue = broker
     settings = ChatWorkerSettings.model_validate(
@@ -124,7 +141,7 @@ async def test_worker_yarida_kalan_cevabi_kapatir(
         )
     stop = asyncio.Event()
 
-    task = asyncio.create_task(run(settings, stop, exchange=exchange))
+    task = asyncio.create_task(run(settings, stop, exchange=exchange, queue=inbox.name))
     message = await _first_message(queue)
     stop.set()
     await asyncio.wait_for(task, timeout=10)
@@ -139,6 +156,7 @@ async def test_worker_silinme_zamani_gelen_kayitlari_siler(
     cipher: DataKeyCipher,
     rabbitmq_url: str,
     broker: tuple[str, AbstractQueue],
+    inbox: AbstractQueue,
 ) -> None:
     exchange, _ = broker
     settings = ChatWorkerSettings.model_validate(
@@ -170,12 +188,43 @@ async def test_worker_silinme_zamani_gelen_kayitlari_siler(
         await session.execute(update(outbox).values(published_at=ago - text("interval '8 days'")))
     stop = asyncio.Event()
 
-    task = asyncio.create_task(run(settings, stop, exchange=exchange))
+    task = asyncio.create_task(run(settings, stop, exchange=exchange, queue=inbox.name))
     left = await _rows_left(engine)
     stop.set()
     await asyncio.wait_for(task, timeout=10)
 
     assert left == 0
+
+
+async def test_worker_kendi_kuyrugunu_dinler(
+    database_url: str,
+    rabbitmq_url: str,
+    broker: tuple[str, AbstractQueue],
+    inbox: AbstractQueue,
+) -> None:
+    exchange, _ = broker
+    settings = ChatWorkerSettings.model_validate(
+        {"CHAT_DATABASE_URL": database_url, "RABBITMQ_URL": rabbitmq_url}
+    )
+    body = (EXAMPLES / "user.registered.v1" / "valid-without-trial.json").read_bytes()
+    await inbox.channel.default_exchange.publish(aio_pika.Message(body), routing_key=inbox.name)
+    engine = create_engine(database_url)
+    stop = asyncio.Event()
+
+    task = asyncio.create_task(run(settings, stop, exchange=exchange, queue=inbox.name))
+    processed = []
+    for _ in range(200):
+        async with engine.connect() as connection:
+            query = select(processed_events.c.event_id)
+            processed = [str(row) for row in (await connection.execute(query)).scalars()]
+        if processed:
+            break
+        await asyncio.sleep(0.05)
+    stop.set()
+    await asyncio.wait_for(task, timeout=10)
+    await engine.dispose()
+
+    assert processed == [json.loads(body)["event_id"]]
 
 
 async def _rows_left(engine: AsyncEngine) -> int:

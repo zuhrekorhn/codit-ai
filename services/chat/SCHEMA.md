@@ -279,7 +279,7 @@ Temizlik görevi worker'ın içinde saatte bir çalışır ve satırları küç�
 | Gönderilmiş `tbl_outbox` | `published_at` + 7 gün | Gönderilen olay yalnızca sorun ararken işe yarar. İçinde kullanıcının kimliği olduğu için kısa tutuyorum. |
 | `tbl_processed_events` | `processed_at` + 90 gün | Kaydı silinen olay yeniden gelirse ikinci kez işlenir. Ölü mektup kuyruğundan elle geri koyacağım olaylar da tanınsın diye uzun tuttum. Kayıtta kişisel veri yok. |
 
-Son iki süre bütün servislerde aynıdır ve `libs/platform`'daki `codit_platform.cleanup` dosyasında durur. `chat` henüz olay dinlemediği için bugün yalnızca ilk üçünü siler.
+Son iki süre bütün servislerde aynıdır ve `libs/platform`'daki `codit_platform.cleanup` dosyasında durur.
 
 Gönderilmemiş olaya dokunulmaz. Cevabı hâlâ akan sohbet, zamanı gelse de cevap bitene kadar bekler. Beklemeseydi cevabın olayı hiç yayınlanmaz, `usage` ve `billing` onu öğrenemezdi.
 

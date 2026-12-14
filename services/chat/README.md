@@ -14,6 +14,8 @@ message.completed, message.failed
 ## Dinlediği olaylar
 user.registered (anonim sohbeti yeni hesaba bağlamak için), media.completed ve media.failed (görsel ve video cevabını mesaja bağlamak için), user.deleted (sohbetleri silmek için)
 
+Şu an yalnızca `user.registered` dinleniyor ve olay gelince bir şey yapılmıyor, çünkü misafirin sohbeti Faz 5'te gelecek. `user.deleted` işleyicisini #198'in ikinci parçasında, medya olaylarınınkini Faz 8'de yazacağım.
+
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.
 
 ## Çalıştırma
@@ -47,7 +49,7 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 
 ## Worker
 
-chat'in bir de arka plan süreci var: `chat-worker`. Üç iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor, üreticisi çökmüş cevapları kapatıyor ve süresi dolan kayıtları siliyor. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde. Kod `chat_service/worker.py` dosyasında, ayarları `config.py` içindeki `ChatWorkerSettings` sınıfında.
+chat'in bir de arka plan süreci var: `chat-worker`. Dört iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor, `chat.events` kuyruğuna gelen olayları işliyor, üreticisi çökmüş cevapları kapatıyor ve süresi dolan kayıtları siliyor. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde. Kod `chat_service/worker.py` dosyasında, ayarları `config.py` içindeki `ChatWorkerSettings` sınıfında.
 
 Worker'ın `CHAT_DATABASE_URL` ve `RABBITMQ_URL` ayarlarına ihtiyacı var. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Yerelde şu komutla açılır:
 
@@ -57,9 +59,11 @@ uv run python -m chat_service.worker
 
 Docker konteyneri durdururken SIGTERM gönderir. Worker o anki turu bitirir ve kapanır. Relay takılırsa ya da RabbitMQ'ya ilk açılışta bağlanamazsa süreç hatayla kapanır ve Docker onu yeniden başlatır. Worker migration çalıştırmaz, `tbl_outbox` tablosunun önceden kurulmuş olması gerekir.
 
+Hangi olayı hangi kodun işlediği `worker.py` içindeki `HANDLERS` tablosunda yazıyor. Aynı olay ikinci kez gelirse atlanır. İşleyicisi olmayan olay ölü mektup kuyruğuna gider. Dinleyicinin nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Olay tüketicisi" bölümünde.
+
 Yarıda kalan cevaplara bekçi görev bakar (`application/close_stale_answers.py`). Dakikada bir, 7 dakikadan eski olup hâlâ açık duran cevapları bulur, onları `failed` (`interrupted`) yapar ve `message.failed` olayını yazar. Ana anahtara ihtiyacı yok, çünkü mesajın metnine dokunmuyor. Üretici aynı anda yazarsa yalnızca ilk davranan kazanır.
 
-Temizlik görevi saatte bir çalışır, ilki worker açılınca başlar (`adapters/cleanup.py`). Zamanı gelen sohbetleri mesajlarıyla birlikte, 24 saati dolan istek anahtarlarını ve gönderileli 7 gün olan olayları siler. Süreler ve nedenleri [SCHEMA.md](SCHEMA.md#temizlik) dosyasında. Sildiği satır sayısını log'a `cleanup.deleted` olarak yazar.
+Temizlik görevi saatte bir çalışır, ilki worker açılınca başlar (`adapters/cleanup.py`). Zamanı gelen sohbetleri mesajlarıyla birlikte, 24 saati dolan istek anahtarlarını, gönderileli 7 gün olan olayları ve işleneli 90 gün olan olay kayıtlarını siler. Süreler ve nedenleri [SCHEMA.md](SCHEMA.md#temizlik) dosyasında. Sildiği satır sayısını log'a `cleanup.deleted` olarak yazar.
 
 ## Mesaj gönderme
 
