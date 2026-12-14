@@ -237,9 +237,10 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #232: yedek modele geçişin kurallarını seçtim. Kullanıcı modeli elle seçtiyse yedeğe geçmeyeceğim. Otomatik seçimde ana model 30 saniye susarsa yedeği deneyeceğim. Sağlayıcı isteğin kendisini reddederse yedeğe geçmeyeceğim. Kurallar `services/model/SCHEMA.md`'de, kodunu #239'da yazacağım.
 - #233'ün ilk parçası: admin denetim kaydının ortak kodunu yazdım ve `model`'de `tbl_audit_logs` tablosunu açtım. Kayıt, değişiklikle aynı transaction'da yazılıyor. Yazılan satırı değiştirmeyi, silmeyi ve tabloyu boşaltmayı veritabanı reddediyor. Kodu dokuz yerinden bilerek bozdum, testler hepsini yakaladı.
 - #233'ün ikinci parçası: `model`'e denetim kaydını okuyan `GET /v1/admin/model/audit-logs` ucunu ekledim. Yalnızca admin okuyabiliyor, kayıtlar en yeniden eskiye sayfa sayfa geliyor. Admin kontrolünü `libs/platform`'a yazdım, sonraki admin uçları da onu kullanacak. #233 bitti.
+- #234'ün ilk parçası: admin artık kataloğu `GET /v1/admin/models` ucundan listeleyebiliyor ve tek bir modeli okuyabiliyor. Her modelin yanında şu anki fiyatı ve kullanıldığı kurallar da geliyor. Kodu sözleşmeyle karşılaştıran test, fiyat alanlarının tanımını yanlış birleştiriyordu, onu da düzelttim.
 
 ## Sıradaki adım
-- Faz 4'te sıradaki iş `model`'in katalog uçları (#234). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
+- Faz 4'te `model`'in katalog uçlarını yazıyorum (#234). Sırada model ekleme var. Ardından değiştirme, aktif ve pasif yapma, en son deneme isteği gelecek. Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
 - Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekliyor. Anahtarları yönetime yapacağım gösterimden sonra isteyeceğim ve gösterime tek sayfalık bir açıklama hazırlayacağım (#248). Anahtarlar gelince her sağlayıcıda aylık harcama limitini ve veri ayarlarını kontrol edeceğim (ADR 0010).
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini gösterimden sonra soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.
