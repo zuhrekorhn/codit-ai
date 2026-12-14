@@ -1,4 +1,4 @@
-"""Giriş sayfalarının teması: renkler arayüzle aynı mı, Keycloak onu yüklüyor mu?
+"""Giriş sayfalarının teması: renkler arayüzle aynı mı, metinler doğru mu, Keycloak onu yüklüyor mu?
 
 Keycloak, tema dosyasındaki bir yanlışta hata vermez, standart görünümüne döner. Bu yüzden
 bağlantıları burada denetliyorum.
@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 import yaml
+from account_service.domain.deletion import IDENTITY_KEPT_FOR
 
 ROOT = Path(__file__).resolve().parents[2]
 LOGIN = ROOT / "infra" / "keycloak" / "themes" / "codit" / "login"
@@ -34,6 +35,10 @@ def _properties(path: Path) -> dict[str, str]:
     pairs = [line.split("=", 1) for line in lines if line and not line.startswith("#")]
     assert len(pairs) == len({key for key, _ in pairs}), "Aynı anahtar iki kez yazılmış"
     return dict(pairs)
+
+
+def _messages() -> dict[str, str]:
+    return _properties(LOGIN / "messages" / "messages_tr.properties")
 
 
 @pytest.mark.parametrize("dark", [False, True])
@@ -75,3 +80,25 @@ def test_temanin_gosterdigi_dosyalar_var() -> None:
     assert theme["styles"].split() == ["css/styles.css", "css/codit.css"]
     assert CSS.is_file()
     assert (LOGIN / "resources" / theme["favicons.svg"]).is_file()
+
+
+@pytest.mark.parametrize(
+    "key", ["accountDisabledMessage", "emailExistsMessage", "usernameExistsMessage"]
+)
+def test_silinen_hesabin_bekleme_suresi_dogru(key: str) -> None:
+    assert f"{IDENTITY_KEPT_FOR.days} gün sonra" in _messages()[key]
+
+
+def test_kilitlenen_hesap_yanlis_paroladan_ayirt_edilemez() -> None:
+    """Farklı bir metin, dışarıdan birine o e-postayla bir hesap olduğunu söylerdi."""
+    messages = _messages()
+
+    assert messages["accountTemporarilyDisabledMessage"] == messages["invalidUserMessage"]
+    assert messages["accountPermanentlyDisabledMessage"] == messages["invalidUserMessage"]
+
+
+def test_metinlerde_tek_kesme_isareti_yok() -> None:
+    """Keycloak tek kesme işaretini ekrana basmaz ve ondan sonraki {0}'ı doldurmaz."""
+    single = [key for key, text in _messages().items() if "'" in text.replace("''", "")]
+
+    assert single == []

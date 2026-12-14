@@ -211,7 +211,7 @@ docker compose --profile auth up -d
 | Dosya | İçinde ne var | Nerede kullanılır |
 |---|---|---|
 | `infra/keycloak/realm/codit-realm.json` | `codit` realm'i: roller, istemciler (client), token'a eklenen alanlar, parola kuralı, kullanıcı alanları | Her ortamda |
-| `infra/keycloak/themes/codit` | Giriş, üye olma, parola sıfırlama ve hata sayfalarının renkleri ve logosu | Her ortamda |
+| `infra/keycloak/themes/codit` | Giriş, üye olma, parola sıfırlama ve hata sayfalarının renkleri, logosu ve metinleri | Her ortamda |
 | `infra/keycloak/dev/codit-users-0.json` | İki test kullanıcısı | Yalnızca yerel geliştirmede |
 
 Test kullanıcıları ayrı dosyada duruyor. Böylece realm dosyası staging'e olduğu gibi gidebilir, içinde parolası bilinen bir hesap olmaz.
@@ -271,12 +271,13 @@ Keycloak, servis istemcisi için `service-account-chat` adlı bir kullanıcı a�
 
 ### Giriş sayfasının teması
 
-Tema, Keycloak'ın kendi `keycloak.v2` temasının üstüne kuruludur. Yalnızca görünümü değiştirir. Sayfa şablonlarını (`.ftl`) kopyalamadım, çünkü kopya her Keycloak sürümünde eskirdi. İki dosyası önemli:
+Tema, Keycloak'ın kendi `keycloak.v2` temasının üstüne kuruludur. Yalnızca renkleri ve metinleri değiştirir. Sayfa şablonlarını (`.ftl`) kopyalamadım, çünkü kopya her Keycloak sürümünde eskirdi. Üç dosyası var:
 
 - `login/resources/css/codit.css`: görünüm. Renkler `packages/ui/src/styles/globals.css` ile aynı olmalı.
+- `login/messages/messages_tr.properties`: değiştirdiğim metinler. Burada olmayan bir metin Keycloak'ın kendi Türkçesinden gelir.
 - `login/resources/img/logo.svg`: logo ve sekme simgesi.
 
-Yerelde Keycloak temayı saklamaz, dosyayı değiştirip sayfayı yenilemek yeter. Canlıda kullanılacak `start` komutu temayı saklar, orada Keycloak'ı yeniden başlatmak gerekir. `tests/infra/test_keycloak_theme.py` renklerin arayüzle aynı olduğunu denetler.
+Yerelde Keycloak temayı saklamaz, dosyayı değiştirip sayfayı yenilemek yeter. Canlıda kullanılacak `start` komutu temayı saklar, orada Keycloak'ı yeniden başlatmak gerekir. `tests/infra/test_keycloak_theme.py` renklerin arayüzle aynı olduğunu ve metinlerdeki 25 günün `account`'taki süreyle uyuştuğunu denetler.
 
 Keycloak sürümünü yükseltince giriş, üye olma ve hata sayfalarına tarayıcıda bir kez bak. Keycloak sınıf adlarını değiştirirse renkler sessizce kaybolabilir.
 

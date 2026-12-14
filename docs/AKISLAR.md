@@ -18,14 +18,14 @@ Tablolarda adı geçen parçalar:
 
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
 | --- | --- | --- |
-| 1 | "Giriş yap" düğmesine basar. | Arayüz onu Keycloak'ın sayfasına yollar. |
+| 1 | "Giriş yap" düğmesine basar. | Arayüz onu Keycloak'ın sayfasına yollar. Sayfa bizim logomuzu ve renklerimizi taşır. |
 | 2 | Adını, e-postasını ve parolasını yazıp üye olur. | Keycloak kaydını açar ve onu bize geri gönderir. |
 | 3 | Bekler, bu bir iki saniye sürer. | `account` profilini ve kişisel çalışma alanını açar, kimliklerini Keycloak'a yazar. Diğer servisler onu bu kimliklerle tanır. |
 | 4 | Onay ekranını görür. | İkinci akış başlar. |
 
-**Bir şey ters giderse:** Profil hazırlanamazsa "Hesabın henüz hazır değil" yazısını ve "Tekrar dene" düğmesini görür. Giriş yarıda kalırsa ana sayfada "Giriş tamamlanamadı" yazar.
+**Bir şey ters giderse:** Profil hazırlanamazsa "Hesabın henüz hazır değil" yazısını ve "Tekrar dene" düğmesini görür. Giriş yarıda kalırsa ana sayfada "Giriş tamamlanamadı" yazar. E-postasıyla açılmış bir hesap varsa üye olma sayfası giriş yapmasını söyler.
 
-**Bakılacak dosyalar:** [callback/route.ts](../apps/web/app/auth/callback/route.ts), [open_profile.py](../services/account/account_service/application/open_profile.py)
+**Bakılacak dosyalar:** [callback/route.ts](../apps/web/app/auth/callback/route.ts), [messages_tr.properties](../infra/keycloak/themes/codit/login/messages/messages_tr.properties), [open_profile.py](../services/account/account_service/application/open_profile.py)
 
 ## 2. Onay verme
 
@@ -129,7 +129,7 @@ Kullanım sayıları `usage`'da kalır, çünkü içinde mesaj yoktur.
 
 | Ne zaman | Ne olur |
 | --- | --- |
-| İlk 25 gün | Eski hesabına giremez, aynı e-postayla yenisini de açamaz. |
+| İlk 25 gün | Eski hesabına giremez, aynı e-postayla yenisini de açamaz. Giriş ve üye olma sayfaları ona ne kadar beklemesi gerektiğini söyler. |
 | 25 günden sonra | Aynı e-postayla üye olur, ama boş bir hesapla başlar. Eski sohbetleri geri gelmez. |
 
 Silinen hesap geri alınamaz. Perplexity ve Spotify gibi bir geri dönüş süresi koymayı düşündüm, şimdilik koymadım (14 Aralık 2026).

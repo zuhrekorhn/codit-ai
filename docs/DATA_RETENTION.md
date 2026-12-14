@@ -58,11 +58,11 @@ Bunu yerel Keycloak'ta denedim (14 Aralık 2026).
 
 | Ne zaman | Ayşe ne görür |
 | --- | --- |
-| İlk 25 gün, eski parolasıyla giriş yaparsa | "Hesap devre dışı, yönetici ile iletişime geçin." |
-| İlk 25 gün, aynı e-postayla üye olmaya çalışırsa | "Bu e-posta adresi zaten mevcut bir hesapla ilişkilendirilmiş." |
+| İlk 25 gün, eski parolasıyla giriş yaparsa | Hesabın kapalı olduğunu ve aynı e-postayla, sildiği günden 25 gün sonra yeniden üye olabileceğini okur. Beklemek istemezse başka bir e-posta kullanabilir. |
+| İlk 25 gün, aynı e-postayla üye olmaya çalışırsa | Bu e-postayla açılmış bir hesap olduğunu ve hesabını sildiyse 25 gün beklemesi gerektiğini okur. |
 | 25 günden sonra | Aynı e-postayla üye olur. Yeni ve boş bir hesabı olur, eski hesabıyla bağı yoktur. |
 
-İlk iki metin Keycloak'ın kendi metni ve kullanıcıya ne yapacağını söylemiyor. Onları giriş sayfasının temasını yazarken düzelteceğim (#202).
+İlk iki metin giriş sayfasının temasında duruyor (`infra/keycloak/themes/codit`). Süre değişince onlar da değişmeli, `tests/infra/test_keycloak_theme.py` bunu denetliyor.
 
 ## Silmeden sonra gelen veri
 
