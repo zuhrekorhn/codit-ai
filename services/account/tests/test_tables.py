@@ -14,7 +14,7 @@ from alembic.config import Config
 from sqlalchemy import Connection, create_engine, insert, select
 from sqlalchemy.exc import IntegrityError
 
-from account_service.adapters.tables import users, workspace_members, workspaces
+from account_service.adapters.tables import consents, users, workspace_members, workspaces
 
 PYPROJECT = Path(__file__).parents[1] / "pyproject.toml"
 
@@ -115,3 +115,27 @@ def test_bilinmeyen_uyelik_rolu_reddedilir(connection: Connection) -> None:
 
     with pytest.raises(IntegrityError, match="ck_tbl_workspace_members_role"):
         _add_member(connection, workspace_id, user_id, role="admin")
+
+
+def _add_consent(connection: Connection, user_id: uuid.UUID, consent_type: str = "terms") -> None:
+    connection.execute(
+        insert(consents).values(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            consent_type=consent_type,
+            document_version="v1",
+            granted=True,
+        )
+    )
+
+
+def test_bilinmeyen_onay_turu_reddedilir(connection: Connection) -> None:
+    user_id = _add_user(connection)
+
+    with pytest.raises(IntegrityError, match="ck_tbl_consents_consent_type"):
+        _add_consent(connection, user_id, consent_type="cookies")
+
+
+def test_onay_var_olmayan_kullaniciya_yazilamaz(connection: Connection) -> None:
+    with pytest.raises(IntegrityError, match="fk_tbl_consents_user_id"):
+        _add_consent(connection, uuid.uuid4())
