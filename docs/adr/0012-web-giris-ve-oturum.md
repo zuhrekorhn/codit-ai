@@ -40,7 +40,7 @@ Süresi dolmak üzere olan token'ı Next.js'in `proxy.ts` dosyası sayfa açılm
 Keycloak yenileme token'ını her kullanımda geçersiz kılabiliyor (`revokeRefreshToken`). Bunu kapalı tutuyorum. Açık olsaydı iki sekme aynı anda yenilediğinde biri geçersiz token'la kalırdı ve kullanıcı dışarı atılabilirdi.
 
 ### Devre kesici istisnası
-Kurallarımız her senkron çağrıda zaman aşımı, en fazla 2 tekrar ve devre kesici istiyor. Arayüzün sunucusunda devre kesici olmayacak. Traefik çalışmayan servise zaten istek göndermiyor. Tekrar yalnızca `GET` istekleri ve `POST /v1/me` için geçerli. Giriş kodunun token'a çevrilmesi tekrarlanmaz, çünkü kod tek kullanımlıktır.
+Kurallarımız her senkron çağrıda zaman aşımı, en fazla 2 tekrar ve devre kesici istiyor. Arayüzün sunucusunda devre kesici olmayacak. Traefik çalışmayan servise zaten istek göndermiyor. Tekrar yalnızca `GET` istekleri, `POST /v1/me` ve `DELETE /v1/me` için geçerli. Giriş kodunun token'a çevrilmesi tekrarlanmaz, çünkü kod tek kullanımlıktır.
 
 ## Değerlendirdiğim diğer yollar
 - **Kendi giriş formumuz.** Parolayı bizim almamız gerekirdi. Google ile giriş ve iki adımlı doğrulama da zorlaşırdı.

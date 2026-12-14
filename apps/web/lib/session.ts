@@ -16,7 +16,13 @@ export type Session = {
 };
 
 // Giriş başlarken üretilir, kullanıcı Keycloak'tan dönünce karşılaştırılıp silinir.
-type LoginAttempt = { state: string; nonce: string; codeVerifier: string };
+type LoginAttempt = {
+  state: string;
+  nonce: string;
+  codeVerifier: string;
+  // Parolası yeniden sorulan kullanıcının döneceği sayfa.
+  returnTo?: string | undefined;
+};
 
 const SEVEN_DAYS = 7 * 24 * 60 * 60; // Keycloak'taki ssoSessionIdleTimeout ile aynı
 const TEN_MINUTES = 10 * 60;

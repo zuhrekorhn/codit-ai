@@ -8,12 +8,13 @@ import { getLoginAttempt, getSession } from "@/lib/session";
 
 // Keycloak kullanıcıyı buraya geri yollar. Adresteki kod token'a çevrilip oturuma yazılır.
 export async function GET(request: Request) {
-  const headers = new Headers({ location: `${config.webUrl()}/?giris=hata` });
+  const headers = new Headers();
   const cookies = webCookies(request, headers);
 
   const saved = await getLoginAttempt(cookies);
-  const { state, nonce, codeVerifier } = saved;
+  const { state, nonce, codeVerifier, returnTo } = saved;
   saved.destroy(); // Her giriş denemesi bir kez kullanılır, başarısız olsa da.
+  headers.set("location", `${config.webUrl()}${returnTo ?? "/"}?giris=hata`);
 
   try {
     // Bu tarayıcıda başlamamış bir giriş kabul edilmez.
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
     });
     Object.assign(session, opened.session);
     await session.save();
-    headers.set("location", `${config.webUrl()}/`);
+    headers.set("location", config.webUrl() + (returnTo ? `${returnTo}?giris=tamam` : "/"));
   } catch (error) {
     logError("login_failed", error);
   }

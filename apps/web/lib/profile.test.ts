@@ -41,6 +41,7 @@ test("zorunlu onayı eksik olan kullanıcıya sorulacak metinler gelir", async (
 
   expect(await loadVisitor("erisim")).toEqual({
     status: "consent",
+    name: "Ayşe",
     asked: [
       { type: "terms", version: "v1", isRequired: true, isUpdated: false },
       { type: "marketing", version: "v1", isRequired: false, isUpdated: false },
@@ -63,6 +64,7 @@ test("metin değişince yalnızca o metin yeniden sorulur", async () => {
 
   expect(await loadVisitor("erisim")).toEqual({
     status: "consent",
+    name: "Ayşe",
     asked: [{ type: "terms", version: "v1", isRequired: true, isUpdated: true }],
   });
 });

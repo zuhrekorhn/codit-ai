@@ -2,7 +2,7 @@
 
 Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden geliyor.
 
-Şu an kullanıcı giriş yapıyor, ilk girişte sözleşmeyi ve aydınlatma metnini onaylıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor ya da yeniden üretiyor ve eski sohbetlerine kenar çubuğundan dönüyor.
+Şu an kullanıcı giriş yapıyor, ilk girişte sözleşmeyi ve aydınlatma metnini onaylıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor ya da yeniden üretiyor ve eski sohbetlerine kenar çubuğundan dönüyor. Hesabını da kendisi silebiliyor.
 
 ## Çalıştırmak
 
@@ -40,6 +40,16 @@ Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa i
 Onayı sunucu da denetler. `chat` bir soruyu `403 consent_required` ile geri çevirirse tarayıcı `/auth/renew` adresine gider. Orada profil yeniden okunur ve token yenilenir. Onay verilmiş ama token eski kalmışsa soru aynı anahtarla bir kez daha gönderilir, kullanıcı bir şey fark etmez. Onay gerçekten eksikse sayfa yenilenir ve onay ekranı açılır.
 
 Metinler `legal/<tür>/<sürüm>.md` dosyalarında, kullanıcı onları `/yasal/...` adreslerinde giriş yapmadan da okuyabilir. Yayımlanmış dosyayı değiştirmem. Metin değişince yeni sürüm dosyasını ekler ve `compose.yaml`'daki `REQUIRED_CONSENTS` ya da `OPTIONAL_CONSENTS` ayarında sürümü artırırım. Dosyası olmayan bir sürüm sorulursa kullanıcı okuyamadığı metni onaylamasın diye ekran açılmaz. Şimdiki `v1` metinleri taslak (ADR 0013).
+
+## Hesap silme
+
+1. Kullanıcı kenar çubuğunda adına basıp "Hesabımı sil"i seçer. Onay vermemiş kullanıcı aynı bağlantıyı onay ekranında bulur. İkisi de `/hesap/sil` sayfasını açar.
+2. Ekran ne silineceğini söyler. Düğmesi `/auth/delete-account` adresine gider, orası da `account`'a `DELETE /v1/me` isteği yollar.
+3. `account` parolanın son 5 dakikada girilmediğini görürse `401 reauth_required` döner. O zaman kullanıcı `prompt=login` ile Keycloak'a gider. Bu değer, oturumu açık olan kullanıcıya da parola sordurur.
+4. Dönüşte silme ekranı yeniden açılır ve kullanıcı düğmeye bir kez daha basar. Parola girmek hesabı kendiliğinden silmez, çünkü silmenin her zaman kullanıcının kendi tıklamasıyla olmasını istedim.
+5. Silme bitince oturum çerezi silinir ve açılış sayfası açılır.
+
+Dönülecek sayfa, giriş denemesinin şifreli çerezinde durur. Adresten okumuyorum, yoksa biri kullanıcıyı girişten sonra başka bir siteye yollayabilirdi.
 
 ## Cevap nasıl akıyor
 
@@ -112,7 +122,7 @@ npm run build         # canlıya çıkacak hali derler
 | `app/sohbet/[id]/page.tsx` | Kayıtlı bir sohbet. Sayfa yenilenince konuşma buradan devam eder |
 | `app/not-found.tsx` | Olmayan adreslerde çıkan sayfa |
 | `components/chat-app.tsx` | Giriş yapan kullanıcının ekranı. Adrese bakıp doğru sohbeti gösterir |
-| `components/sidebar.tsx` | Kenar çubuğu: sohbet listesi, yeni sohbet ve çıkış. Telefonda menü olarak açılır |
+| `components/sidebar.tsx` | Kenar çubuğu: sohbet listesi, yeni sohbet, hesap menüsü ve çıkış. Telefonda menü olarak açılır |
 | `components/conversation-actions.tsx` | Sohbetin menüsü, ad değiştirme penceresi ve silme onayı |
 | `components/saved-conversation.tsx` | Listeden seçilen sohbetin mesajlarını okur, sonra sohbet ekranını açar |
 | `components/chat.tsx`                  | Tek bir sohbetin ekranı: mesajlar ve yazı kutusu |
@@ -134,6 +144,8 @@ npm run build         # canlıya çıkacak hali derler
 | `app/auth/auth.test.ts`                | Giriş ve çıkış kurallarının testleri                                                  |
 | `app/consent.tsx` | Onay ekranı ve kutuların yanındaki cümleler |
 | `app/auth/consents` | Onay formunu kaydeder |
+| `app/hesap/sil` | Hesap silme ekranı |
+| `app/auth/delete-account` | Hesabı siler, gerekirse parolayı yeniden sordurur |
 | `app/auth/renew` | Onayı eksik görünen token'ı yeniler |
 | `app/yasal/[slug]/[version]` | Sözleşme ve aydınlatma metinlerinin sayfası |
 | `legal/` | Metinlerin sürümlü dosyaları |

@@ -1,5 +1,5 @@
 // Sohbet listesi, yeni sohbet ve hesap. Bilgisayarda solda durur, telefonda üstteki düğmeyle açılır.
-import { LogOut, Menu, SquarePen, X } from "lucide-react";
+import { ChevronsUpDown, LogOut, Menu, SquarePen, Trash2, X } from "lucide-react";
 import {
   type ComponentProps,
   type MouseEvent,
@@ -10,6 +10,12 @@ import {
 } from "react";
 
 import { Button } from "@codit/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@codit/ui/components/dropdown-menu";
 import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@codit/ui/components/sheet";
 
 import type { ConversationList } from "@/lib/use-conversations";
@@ -132,17 +138,8 @@ function Panel({ name, list, activeId, onOpen, onDelete }: Props) {
           onClose={() => setAction((now) => (now === action ? null : now))}
         />
       )}
-      <div className="flex items-center gap-2 px-4">
-        <span
-          aria-hidden
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-medium text-accent-foreground"
-        >
-          {name.trim().charAt(0).toLocaleUpperCase("tr")}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-sm" title={name}>
-          <span className="sr-only">Hesap: </span>
-          {name}
-        </span>
+      <div className="flex items-center gap-1 px-2">
+        <AccountMenu name={name} />
         <form action="/auth/logout" method="post">
           <Button
             type="submit"
@@ -156,6 +153,38 @@ function Panel({ name, list, activeId, onOpen, onDelete }: Props) {
         </form>
       </div>
     </div>
+  );
+}
+
+function AccountMenu({ name }: { name: string }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          className="h-10 min-w-0 flex-1 justify-start px-2 font-normal has-[>svg]:px-2"
+          aria-label={`${name}: hesap menüsü`}
+          title={name}
+        >
+          <span
+            aria-hidden
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent font-medium text-accent-foreground"
+          >
+            {name.trim().charAt(0).toLocaleUpperCase("tr")}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-left">{name}</span>
+          <ChevronsUpDown className="text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side="top">
+        <DropdownMenuItem asChild className="text-destructive data-[highlighted]:text-destructive">
+          <a href="/hesap/sil">
+            <Trash2 />
+            Hesabımı sil
+          </a>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

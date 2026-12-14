@@ -19,6 +19,13 @@ test("giriş başarısız olunca kullanıcıya söylenir", () => {
   expect(screen.getByRole("alert").textContent).toBe("Giriş tamamlanamadı. Tekrar dener misin?");
 });
 
+test("hesabını silen kullanıcıya silindiği söylenir", () => {
+  render(<Home visitor={{ status: "anonymous" }} loginFailed={false} accountDeleted />);
+
+  expect(screen.getByRole("status").textContent).toMatch(/Hesabın silindi/);
+  expect(screen.getByRole("link", { name: "Giriş yap" })).toBeDefined();
+});
+
 test("profili açılamayan kullanıcı POST ile çıkış yapabilir", () => {
   render(<Home visitor={{ status: "preparing" }} loginFailed={false} />);
 

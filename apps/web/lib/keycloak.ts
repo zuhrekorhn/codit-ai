@@ -36,7 +36,9 @@ function redirectUri() {
   return `${config.webUrl()}/auth/callback`;
 }
 
-export async function startLogin() {
+// returnTo verilirse oturumu açık olan kullanıcıya da parola sorulur, girişten sonra oraya dönülür.
+// Bu adres yalnızca kendi kodumuzdan gelir, istekten okunmaz.
+export async function startLogin({ returnTo }: { returnTo?: string } = {}) {
   const state = client.randomState();
   const nonce = client.randomNonce();
   const codeVerifier = client.randomPKCECodeVerifier();
@@ -47,8 +49,10 @@ export async function startLogin() {
     nonce,
     code_challenge: await client.calculatePKCECodeChallenge(codeVerifier),
     code_challenge_method: "S256",
+    ...(returnTo && { prompt: "login" }),
   });
-  return { url, attempt: { state, nonce, codeVerifier } };
+  // returnTo boşken de yazılır ki yarım kalmış bir denemenin adresi çerezde kalmasın.
+  return { url, attempt: { state, nonce, codeVerifier, returnTo } };
 }
 
 // Dönüş adresindeki kodu token'a çevirir. Kod tek kullanımlıktır, hata olursa tekrarlanmaz.

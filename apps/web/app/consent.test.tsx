@@ -1,5 +1,5 @@
 // Onay ekranının testleri: kutular, taslak notu ve hata mesajı.
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import type { AskedConsent } from "@/lib/profile";
@@ -39,7 +39,10 @@ test("aydınlatma metni için onay değil, okundu bilgisi istenir", () => {
 test("metinlerin bağlantısı ve taslak oldukları yazar", () => {
   render(<Consent asked={asked} saveFailed={false} />);
 
-  const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+  const form = screen.getByRole<HTMLButtonElement>("button", { name: "Devam et" }).form!;
+  const links = within(form)
+    .getAllByRole("link")
+    .map((link) => link.getAttribute("href"));
   expect(links).toEqual([
     "/yasal/kullanici-sozlesmesi/v1",
     "/yasal/aydinlatma-metni/v1",
@@ -66,6 +69,14 @@ test("sorulan sürümler formla birlikte gider, kullanıcı çıkış da yapabil
     "marketing:v1",
   ]);
   expect(screen.getByRole("button", { name: "Çıkış yap" })).toBeDefined();
+});
+
+test("onay vermeyen kullanıcı hesabını silebilir", () => {
+  render(<Consent asked={asked} saveFailed={false} />);
+
+  expect(screen.getByRole("link", { name: "Hesabımı sil" }).getAttribute("href")).toBe(
+    "/hesap/sil",
+  );
 });
 
 test("kaydedilemezse kullanıcıya söylenir", () => {

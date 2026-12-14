@@ -16,7 +16,8 @@ export function gatewayClient(accessToken: string) {
   });
 }
 
-// İki kez çalışması zarar vermeyen istekler. POST /v1/me var olan profili yeniden açmaz.
+// İki kez çalışması zarar vermeyen istekler. POST /v1/me var olan profili yeniden açmaz,
+// DELETE /v1/me silinmiş hesaba yine başarılı cevap verir.
 function isRepeatable(request: Request) {
   return request.method === "GET" || new URL(request.url).pathname === "/v1/me";
 }
