@@ -1,5 +1,5 @@
 // Sohbet listesi, yeni sohbet ve hesap. Bilgisayarda solda durur, telefonda üstteki düğmeyle açılır.
-import { ChevronsUpDown, LogOut, Menu, SquarePen, Trash2, X } from "lucide-react";
+import { ChevronsUpDown, LogOut, Menu, ShieldCheck, SquarePen, Trash2, X } from "lucide-react";
 import {
   type ComponentProps,
   type MouseEvent,
@@ -177,6 +177,12 @@ function AccountMenu({ name }: { name: string }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top">
+        <DropdownMenuItem asChild>
+          <a href="/hesap/izinler">
+            <ShieldCheck />
+            İzinlerim
+          </a>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild className="text-destructive data-[highlighted]:text-destructive">
           <a href="/hesap/sil">
             <Trash2 />

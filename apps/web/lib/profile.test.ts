@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { me, problem, servers, startFakeServers } from "@/test/fake-servers";
 
-import { loadVisitor } from "./profile";
+import { loadConsents, loadVisitor } from "./profile";
 
 beforeEach(startFakeServers);
 
@@ -96,4 +96,50 @@ test("gateway'in HTML hata sayfası da sayfayı düşürmez", async () => {
 
   expect(await loadVisitor("erisim")).toEqual({ status: "unavailable" });
   expect(servers.calls).toHaveLength(3);
+});
+
+test("izinler ekranı kullanıcının kararlarını ve metinlerin adını okur", async () => {
+  const decidedAt = "2026-12-14T10:00:00Z";
+  servers.service = () =>
+    Response.json({
+      items: [
+        { ...terms, document_version: "v1", granted: true, updated_at: decidedAt },
+        marketing,
+      ],
+    });
+
+  expect(await loadConsents("erisim")).toEqual([
+    {
+      type: "terms",
+      title: "Kullanıcı sözleşmesi",
+      version: "v1",
+      currentVersion: "v1",
+      isRequired: true,
+      isGranted: true,
+      decidedAt,
+    },
+    {
+      type: "marketing",
+      title: "Kampanya e-postaları izni",
+      version: null,
+      currentVersion: "v1",
+      isRequired: false,
+      isGranted: false,
+      decidedAt: null,
+    },
+  ]);
+  expect(servers.calls[0]).toMatchObject({ path: "/v1/me/consents", method: "GET" });
+});
+
+test.each([
+  ["account hata verirse", () => problem(409, "account_deleted")],
+  [
+    "metin yayımlanmamışsa",
+    () => Response.json({ items: [{ ...marketing, current_version: "v999" }] }),
+  ],
+])("%s izinler okunamadı sayılır", async (_, service) => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  servers.service = service;
+
+  expect(await loadConsents("erisim")).toBeNull();
 });

@@ -39,7 +39,9 @@ Tablolarda adı geçen parçalar:
 
 **Metin değişirse:** Yeni sürüm yayımlanınca aynı ekranı bir kez daha görür.
 
-**Bakılacak dosyalar:** [consent.tsx](../apps/web/app/consent.tsx), [consent.py](../services/account/account_service/domain/consent.py), [ADR 0013](adr/0013-zorunlu-onaylar.md)
+**Fikrini değiştirirse:** Sol altta adına basıp "İzinlerim"i seçer. İsteğe bağlı izinlerini orada tek düğmeyle verir ya da geri alır. Her değişiklik yeni bir satır olarak yazılır, eski kararı silinmez. Onayladığı metinleri ve onay tarihlerini de aynı ekranda görür. Zorunlu onayı geri almak için hesabını silmesi gerekir.
+
+**Bakılacak dosyalar:** [consent.tsx](../apps/web/app/consent.tsx), [permissions.tsx](../apps/web/app/hesap/izinler/permissions.tsx), [consent.py](../services/account/account_service/domain/consent.py), [ADR 0013](adr/0013-zorunlu-onaylar.md)
 
 ## 3. Mesaj gönderme
 

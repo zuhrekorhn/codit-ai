@@ -42,6 +42,10 @@ export function isPublished({ type, version }: LegalDocument) {
   return publishedTexts().some((text) => text.type === type && text.version === version);
 }
 
+export function legalTitle({ type, version }: LegalDocument) {
+  return legalText(SLUGS[type], version)?.title ?? null;
+}
+
 // Adresten gelen değer dosya yoluna yazılmadan önce yayımlanmış metinler arasında aranır.
 export function legalText(slug: string, version: string) {
   const type = TYPES.find((candidate) => SLUGS[candidate] === slug);

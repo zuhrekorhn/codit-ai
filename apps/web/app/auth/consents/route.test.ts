@@ -30,20 +30,28 @@ beforeEach(() => {
 
 const IN_FIVE_MINUTES = 5 * 60_000;
 
-async function submit({ origin = WEB, expiresIn = IN_FIVE_MINUTES, loggedIn = true } = {}) {
+const CONSENT_SCREEN = [
+  ["document", "terms:v1"],
+  ["document", "marketing:v1"],
+  ["granted", "terms"],
+];
+
+async function submit({
+  origin = WEB,
+  expiresIn = IN_FIVE_MINUTES,
+  loggedIn = true,
+  query = "",
+  fields = CONSENT_SCREEN,
+} = {}) {
   const session = {
     accessToken: "erisim",
     refreshToken: "yenileme",
     expiresAt: Date.now() + expiresIn,
   };
   const cookie = `codit_session=${await sealData(session, { password: SESSION_SECRET })}`;
-  const body = new URLSearchParams([
-    ["document", "terms:v1"],
-    ["document", "marketing:v1"],
-    ["granted", "terms"],
-  ]);
+  const body = new URLSearchParams(fields);
   const headers = { origin, ...(loggedIn && { cookie }) };
-  return POST(new Request(`${WEB}/auth/consents`, { method: "POST", body, headers }));
+  return POST(new Request(`${WEB}/auth/consents${query}`, { method: "POST", body, headers }));
 }
 
 test("işaretli kutu evet, boş kutu hayır olarak tek istekte kaydedilir", async () => {
@@ -104,4 +112,31 @@ test("oturumu bitmiş kullanıcı ana sayfaya döner", async () => {
 
   expect(response.headers.get("location")).toBe(`${WEB}/`);
   expect(servers.calls).toEqual([]);
+});
+
+const REVOKE = { query: "?ekran=izinler", fields: [["document", "marketing:v1"]] };
+
+test("izinler ekranından geri alınan izin kaydedilir ve aynı izne dönülür", async () => {
+  const response = await submit(REVOKE);
+
+  expect(saved[0]?.body).toEqual({
+    consents: [{ consent_type: "marketing", document_version: "v1", granted: false }],
+  });
+  expect(response.headers.get("location")).toBe(
+    `${WEB}/hesap/izinler?kaydedildi=marketing#marketing`,
+  );
+});
+
+test("izinler ekranındaki değişiklik kaydedilemezse o ekrana hatayla dönülür", async () => {
+  servers.service = () => problem(422, "outdated_document_version");
+
+  const response = await submit(REVOKE);
+
+  expect(response.headers.get("location")).toBe(`${WEB}/hesap/izinler?izin=hata`);
+});
+
+test("adreste yazan başka bir ekrana gidilmez", async () => {
+  const response = await submit({ query: "?ekran=https://kotu.example" });
+
+  expect(response.headers.get("location")).toBe(`${WEB}/`);
 });

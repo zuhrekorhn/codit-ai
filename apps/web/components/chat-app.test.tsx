@@ -334,14 +334,17 @@ test("telefonda menüden sohbet seçilince menü kapanır", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("hesap menüsünden silme ekranına gidilir", async () => {
+test.each([
+  ["İzinlerim", "/hesap/izinler"],
+  ["Hesabımı sil", "/hesap/sil"],
+])("hesap menüsündeki %s kendi ekranını açar", async (name, href) => {
   open();
   fireEvent.keyDown(sidebar().getByRole("button", { name: "Ayşe: hesap menüsü" }), {
     key: "Enter",
   });
 
-  const item = await screen.findByRole("menuitem", { name: "Hesabımı sil" });
-  expect(item.getAttribute("href")).toBe("/hesap/sil");
+  const item = await screen.findByRole("menuitem", { name });
+  expect(item.getAttribute("href")).toBe(href);
 });
 
 test("çıkış POST ile yapılır", () => {
