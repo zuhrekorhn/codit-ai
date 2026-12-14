@@ -39,3 +39,4 @@ export type Problem = ModelSchemas["Problem"];
 export type PriceAmounts = ModelSchemas["PriceAmounts"];
 export type TryResult = ModelSchemas["TryResult"];
 export type Price = ModelSchemas["Price"];
+export type RoutingRule = ModelSchemas["RoutingRule"];

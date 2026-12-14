@@ -84,6 +84,14 @@ Admin fiyatı dolar olarak yazar, servis USD mikro-cent ister. Çevirmeyi tam sa
 
 Alanları model ekleme formu ve yeni fiyat formu birlikte kullanıyor.
 
+## Kurallar
+
+Kullanıcı "Otomatik"te kalınca soruyu hangi modelin cevaplayacağına yönlendirme kuralları karar verir. Her kuralın bir modeli ve isteğe bağlı bir yedeği var. Sayfada her kural kendi kartında durur ve ayrı kaydedilir. Seçim değişmeden "Kaydet" istek göndermez.
+
+Listelerde yalnızca aktif modeller çıkar, servis de başkasını kabul etmez. Yedek modeli ana model yaparsam yedek boşalır, çünkü ikisi aynı olamaz.
+
+Servis kurallara `default` ve `trial` gibi adlar veriyor. Ekranda görünen adları `lib/rule-text.ts` tutuyor. Yeni görev türleri için kural ekleme ekranı yok. Görev türlerini henüz seçmedim, onları otomatik seçimi yazarken ekleyeceğim.
+
 ## Siteden farkı
 
 Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 0012'de.
@@ -105,6 +113,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `app/modeller/[id]/page.tsx` | Tek bir modelin sayfası |
 | `app/modeller/[id]/duzenle/page.tsx` | Modelin bilgilerini düzenleme sayfası |
 | `app/modeller/[id]/yeni-fiyat/page.tsx` | Modele yeni fiyat ekleme sayfası |
+| `app/kurallar/page.tsx` | Yönlendirme kuralları sayfası |
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
 | `components/model-list.tsx` | Model tablosu, arama ve durum süzgeci |
 | `components/status-badge.tsx` | Modelin ve fiyatın durumunu gösteren renkli etiket |
@@ -120,6 +129,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/price-fields.tsx` | Fiyat alanları ve altındaki özet |
 | `components/add-price.tsx` | Yeni fiyat formu ve fiyatın başlayacağı zaman |
 | `components/price-history.tsx` | Modelin bütün fiyatları, planlanan fiyatı silme |
+| `components/rule-card.tsx` | Tek bir kural: modeli, yedeği ve kaydetme |
 | `components/confirm-dialog.tsx` | Bir işlemden önce çıkan onay penceresi |
 | `components/failure.tsx` | Yapılamayan işlemin nedeni ve gerekirse giriş bağlantısı |
 | `components/try-model.tsx` | "Dene" düğmesi ve sonucu |
@@ -130,6 +140,9 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `lib/price-form.ts` | Yazılan doları servisin istediği tam sayıya çevirir, başlangıç zamanını okur |
 | `lib/prices.ts` | Modelin fiyat geçmişini okur |
 | `lib/delete-price.ts` | Henüz başlamamış fiyatı siler |
+| `lib/rules.ts` | Kuralları servisten okur |
+| `lib/save-rule.ts` | Kuralın modellerini değiştirir |
+| `lib/rule-text.ts` | Kuralların ekrandaki adı ve açıklaması |
 | `lib/time-text.ts` | Zamanı Türkiye saatiyle yazar |
 | `lib/change-status.ts` | Modeli açar ya da kapatır |
 | `lib/models.ts` | Modelleri servisten okur |

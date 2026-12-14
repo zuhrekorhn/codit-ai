@@ -8,6 +8,7 @@ import type { AdminModel } from "@codit/api-client";
 
 import { PROVIDER_TEXT, STATUS_TEXT } from "@/lib/model-text";
 import { shortPriceText } from "@/lib/price-text";
+import { ruleName } from "@/lib/rule-text";
 
 import { StatusBadge } from "./status-badge";
 import { Tags } from "./tags";
@@ -128,7 +129,7 @@ function ModelRow({ model }: { model: AdminModel }) {
       <td className="hidden text-right tabular-nums sm:table-cell">{price}</td>
       <td className="hidden lg:table-cell">
         {model.used_in_rules.length > 0 ? (
-          <Tags names={model.used_in_rules} />
+          <Tags names={model.used_in_rules.map(ruleName)} />
         ) : (
           <span className="text-muted-foreground">Yok</span>
         )}

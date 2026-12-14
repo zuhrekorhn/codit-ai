@@ -6,10 +6,15 @@ import type { ReactNode } from "react";
 
 import { LogoutButton } from "@codit/ui/components/logout-button";
 
-const PAGES = [{ href: "/modeller", name: "Modeller" }] as const;
+const PAGES = [
+  { href: "/modeller", name: "Modeller" },
+  { href: "/kurallar", name: "Kurallar" },
+] as const;
+
+export type PageHref = (typeof PAGES)[number]["href"];
 
 type Props = {
-  current: (typeof PAGES)[number]["href"];
+  current: PageHref;
   // Bir üst sayfaya dönen bağlantı.
   back?: { href: string; name: string };
   title: string;
@@ -24,13 +29,17 @@ export function Panel({ current, back, title, badge, description, actions, child
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[14rem_1fr]">
       <header className="flex flex-wrap items-center gap-2 border-b bg-sidebar px-3 py-2 text-sidebar-foreground md:sticky md:top-0 md:h-dvh md:flex-col md:items-stretch md:gap-6 md:border-r md:border-b-0 md:py-5">
-        <p className="px-3 font-semibold text-foreground">
+        <p className="flex-1 px-3 font-semibold text-foreground md:flex-none">
           Codit AI
           <span className="hidden text-sm font-normal text-muted-foreground md:block">
             Yönetim paneli
           </span>
         </p>
-        <nav aria-label="Panel" className="flex flex-1 gap-1 md:flex-col">
+        {/* Telefonda menü ikinci satırda, adın ve çıkış düğmesinin altında durur. */}
+        <nav
+          aria-label="Panel"
+          className="order-last flex basis-full flex-wrap gap-1 md:order-none md:flex-1 md:flex-col"
+        >
           {PAGES.map(({ href, name }) => (
             <Link
               key={href}

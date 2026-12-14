@@ -1,5 +1,5 @@
 // Testlerin kullandığı örnek model.
-import type { AdminModel, Price } from "@codit/api-client";
+import type { AdminModel, Price, RoutingRule } from "@codit/api-client";
 
 const TIME = "2026-12-14T10:00:00Z";
 
@@ -45,6 +45,17 @@ export function model(changes: Partial<AdminModel> = {}): AdminModel {
     updated_at: TIME,
     activated_at: TIME,
     deactivated_at: null,
+    ...changes,
+  };
+}
+
+export function rule(changes: Partial<RoutingRule> = {}): RoutingRule {
+  return {
+    task_type: "default",
+    primary_model_id: "5e1d0000-0000-4000-8000-000000000001",
+    fallback_model_id: null,
+    updated_by: "u1",
+    updated_at: TIME,
     ...changes,
   };
 }
