@@ -32,6 +32,14 @@ Yeni yazılan her sayfa, veri okumadan önce `loadAdmin()` çağırmalı ve sonu
 
 Siteye hiç girmemiş bir admin'in token'ında `uid` ve `wids` bulunmaz. Giriş sırasında `account`'ta profili açılır ve token yenilenir. Admin olmayan kullanıcı için profil açılmaz.
 
+## Ekranların düzeni
+
+Menü geniş ekranda solda, telefonda üstte durur. Her sayfanın başlığını ve düğmelerini `Panel` çizer. Düğmeler `actions` ile verilir ve hep başlığın sağında çıkar, yeni bir sayfa onları başka yere koymamalı. Düzeni LiteLLM, Langfuse ve Shopify'ın panellerine bakarak kurdum.
+
+Model listesi bir tablo. Arama modelin adına ve koduna bakar, büyük ve küçük harf ayırmaz. Dar ekranda sağlayıcı ve kurallar tabloda görünmez, onlar modelin sayfasında yazar.
+
+Model sayfasını ve formları aynı düzene #274 ile geçiriyorum.
+
 ## Model eklemek
 
 Yeni model test durumunda eklenir, admin açana kadar kullanıcılar onu kullanamaz. Eklendikten sonra modelin sayfası açılır. Geçit adı yanlış yazıldıysa "Dene" bunu söyler, ad model açılmadan önce düzenleme formundan düzeltilebilir. Katalogdan model silinmez, yalnızca kapatılır.
@@ -84,8 +92,9 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `app/modeller/yeni/page.tsx` | Yeni model ekleme sayfası |
 | `app/modeller/[id]/page.tsx` | Tek bir modelin sayfası |
 | `app/modeller/[id]/duzenle/page.tsx` | Modelin bilgilerini düzenleme sayfası |
-| `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi, üst menü ve çıkış |
-| `components/model-list.tsx` | Listenin görünümü |
+| `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
+| `components/model-list.tsx` | Model tablosu, arama ve durum süzgeci |
+| `components/status-badge.tsx` | Modelin durumunu gösteren renkli etiket |
 | `components/model-details.tsx` | Modelin bütün bilgileri |
 | `components/model-actions.tsx` | Model sayfasındaki işler: deneme, açma ve kapama |
 | `components/model-status.tsx` | Açma ve kapama düğmeleri, onay penceresi |

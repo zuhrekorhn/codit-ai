@@ -13,10 +13,16 @@ export function usdText(microCents: number) {
 }
 
 export function priceText(price: PriceAmounts) {
+  if (price.unit !== null) return shortPriceText(price);
+  const { input_per_mtok: input, output_per_mtok: output } = price;
+  return `Giriş ${usdText(input)}, çıkış ${usdText(output)} (1 milyon token)`;
+}
+
+// Tablodaki hali. Metin modelinde hangi tutarın giriş, hangisinin çıkış olduğunu sütun başlığı yazar.
+export function shortPriceText(price: PriceAmounts) {
   if (price.unit !== null) {
     const unit = price.unit === "image" ? "görsel başına" : "saniye başına";
     return `${usdText(price.unit_price)} (${unit})`;
   }
-  const { input_per_mtok: input, output_per_mtok: output } = price;
-  return `Giriş ${usdText(input)}, çıkış ${usdText(output)} (1 milyon token)`;
+  return `${usdText(price.input_per_mtok)} / ${usdText(price.output_per_mtok)}`;
 }

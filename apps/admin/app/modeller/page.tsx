@@ -1,4 +1,5 @@
 // Model listesi.
+import { Plus } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@codit/ui/components/button";
@@ -18,12 +19,23 @@ export default async function Page() {
   if (loaded.status !== "ready") {
     return <LoadFailed status={loaded.status} title="Modeller" retryHref="/modeller" />;
   }
+  const { models } = loaded;
+  const active = models.filter((model) => model.status === "active").length;
   return (
-    <Panel current="/modeller" title="Modeller">
-      <Button asChild className="self-start">
-        <Link href="/modeller/yeni">Model ekle</Link>
-      </Button>
-      <ModelList models={loaded.models} />
+    <Panel
+      current="/modeller"
+      title="Modeller"
+      description={models.length > 0 ? `${models.length} model, ${active} tanesi aktif` : undefined}
+      actions={
+        <Button asChild>
+          <Link href="/modeller/yeni">
+            <Plus aria-hidden />
+            Model ekle
+          </Link>
+        </Button>
+      }
+    >
+      <ModelList models={models} />
     </Panel>
   );
 }
