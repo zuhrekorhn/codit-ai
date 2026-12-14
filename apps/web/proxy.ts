@@ -1,9 +1,11 @@
 // Next bunu her sayfadan önce çalıştırır. Erişim token'ı 5 dakika yaşar, bitmek üzereyse
 // burada yenilenir ve sayfa aynı istekte yeni token'ı görür (ADR 0012).
+// Her cevaba Content-Security-Policy başlığını da burası ekler.
 // Burası yetki kontrolü değildir. Her sayfa oturuma kendisi bakar, servisler de token'ı doğrular.
 import { nextProxyCookies } from "iron-session";
 import { type NextRequest, NextResponse } from "next/server";
 
+import { contentSecurityPolicy } from "@/lib/content-security-policy";
 import { isLoginOver, refreshLogin } from "@/lib/keycloak";
 import { logError } from "@/lib/log";
 import { getSession, isExpiring } from "@/lib/session";
@@ -11,10 +13,19 @@ import { getSession, isExpiring } from "@/lib/session";
 export const config = { matcher: "/((?!_next/|auth/|favicon.ico).*)" };
 
 export async function proxy(request: NextRequest) {
+  const policy = contentSecurityPolicy();
+  // Next nonce'u isteğin başlığından okur, tarayıcı da kuralı cevabınkinden.
+  request.headers.set("content-security-policy", policy);
+  const response = await withFreshToken(request);
+  response.headers.set("content-security-policy", policy);
+  return response;
+}
+
+async function withFreshToken(request: NextRequest) {
   const response = NextResponse.next();
   const session = await getSession(nextProxyCookies(request, response));
-  if (!session.refreshToken || !session.expiresAt) return response;
-  if (!isExpiring(session)) return response;
+  if (!session.refreshToken || !session.expiresAt) return withRequest(request, response);
+  if (!isExpiring(session)) return withRequest(request, response);
 
   try {
     Object.assign(session, await refreshLogin(session.refreshToken));
@@ -28,7 +39,7 @@ export async function proxy(request: NextRequest) {
   return withRequest(request, response);
 }
 
-// Çerezi değişen isteği, sayfaya ya da /api adresine yeni haliyle iletir. Next cevaba yazılan
+// Başlıkları değişen isteği, sayfaya ya da /api adresine yeni haliyle iletir. Next cevaba yazılan
 // çerezi yalnızca sayfalara gösteriyor, /api adresleri isteğin kendi başlığını okuyor.
 function withRequest(request: NextRequest, response: NextResponse) {
   const next = NextResponse.next({ request: { headers: request.headers } });
