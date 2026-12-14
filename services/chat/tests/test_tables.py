@@ -21,6 +21,7 @@ from chat_service.adapters.tables import (
     data_keys,
     idempotency_keys,
     message_contents,
+    message_ratings,
     messages,
 )
 
@@ -226,6 +227,13 @@ def test_icerik_olmayan_mesaja_yazilamaz(connection: Connection) -> None:
                 message_id=uuid.uuid4(), body_encrypted=b"x", key_id="k1"
             )
         )
+
+
+def test_taninmayan_begeni_reddedilir(connection: Connection) -> None:
+    message_id = _add_message(connection, _add_conversation(connection), **ANSWER)
+
+    with pytest.raises(IntegrityError, match="ck_tbl_message_ratings_rating"):
+        connection.execute(insert(message_ratings).values(message_id=message_id, rating="harika"))
 
 
 def test_istek_anahtari_yalnizca_kendi_alaninda_tektir(connection: Connection) -> None:

@@ -180,6 +180,16 @@ message_contents = Table(
     Column("key_id", Text, ForeignKey("tbl_data_keys.id"), nullable=False),
 )
 
+# Kullanıcının beğendiği ve beğenmediği cevaplar. Seçimini geri alırsa satır silinir.
+message_ratings = Table(
+    "tbl_message_ratings",
+    metadata,
+    Column("message_id", UUID(as_uuid=True), ForeignKey("tbl_messages.id"), primary_key=True),
+    Column("rating", Text, nullable=False),
+    _timestamp("rated_at"),
+    CheckConstraint("rating IN ('like', 'dislike')", name="rating"),
+)
+
 # İstemcinin gönderdiği Idempotency-Key'ler. Aynı istek tekrar gelirse yeni cevap
 # üretilmez, message_id'deki cevap döner. scope_id üyede workspace_id, misafirde
 # trial_session_id'dir.

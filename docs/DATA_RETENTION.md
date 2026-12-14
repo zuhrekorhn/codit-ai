@@ -10,8 +10,8 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 
 | Veri | Süre | Durum | Değişirse nereye dokunacağım |
 | --- | --- | --- | --- |
-| Kullanıcının sildiği sohbet | 30 gün sonra kalıcı silinir | Danışman teyidi bekliyor | `DELETED_KEPT_FOR`, `services/chat/chat_service/application/manage_conversations.py` |
-| Hesabını silen kullanıcının sohbetleri | 10 dakika sonra kalıcı silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | `DELETED_ACCOUNT_KEPT_FOR`, `services/chat/chat_service/domain/deleted_account.py` |
+| Kullanıcının sildiği sohbet, mesajları ve beğenileri | 30 gün sonra kalıcı silinir | Danışman teyidi bekliyor | `DELETED_KEPT_FOR`, `services/chat/chat_service/application/manage_conversations.py` |
+| Hesabını silen kullanıcının sohbetleri, mesajları ve beğenileri | 10 dakika sonra kalıcı silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | `DELETED_ACCOUNT_KEPT_FOR`, `services/chat/chat_service/domain/deleted_account.py` |
 | Hesabını silen kullanıcının Keycloak kaydı ve adı | 25 gün sonra kalıcı silinir | Danışman teyidi bekliyor | `IDENTITY_KEPT_FOR`, `services/account/account_service/domain/deletion.py`. Silme ekranındaki "25 gün" yazısı, `apps/web/app/hesap/sil/delete-account.tsx` |
 | Onay geçmişi ve silme kaydı | Hesap silindikten 3 yıl sonra silinir | Danışman teyidi bekliyor | `DELETED_ACCOUNTS_KEPT_FOR`, `libs/platform/codit_platform/deleted_accounts.py`. Silme ekranındaki "3 yıl" yazısı, üst satırdaki dosyada |
 | Silinmiş hesapların listesi (`tbl_deleted_accounts`) | 3 yıl | Danışman teyidi bekliyor | Üst satırdaki sabitle aynı |
@@ -22,6 +22,8 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | İşlenmiş olay kaydı | 90 gün | Kesin, teknik karar | `PROCESSED_EVENTS_KEPT_FOR`, `libs/platform/codit_platform/cleanup.py` |
 
 Misafirin sohbeti ve deneme oturumu (öneri 7 gün), yüklenen dosyalar, yedekler ve admin denetim kaydı bu tabloda yok. Her birine kendi fazında karar vereceğim.
+
+Beğeninin ayrı bir süresi yok. Cevabın sohbeti ne zaman silinirse beğeni de onunla birlikte silinir. Kullanıcı seçimini geri alırsa beğeni hemen silinir.
 
 Süreler kodda adı olan birer sabittir, ortam ayarı değildir. Bir saklama süresinin geliştirme ortamında başka, canlıda başka olması için bir neden yok. Sabiti değiştirmek tek satırlık bir iştir ve değişiklik git geçmişinde görünür.
 

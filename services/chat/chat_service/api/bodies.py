@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from chat_service.domain.completion import FinishReason
 from chat_service.domain.history import MessageStatus, Role
-from chat_service.domain.message import StoredMessage
+from chat_service.domain.message import Rating, StoredMessage
 
 
 class TextPartBody(BaseModel):
@@ -27,6 +27,7 @@ class MessageBody(BaseModel):
     finish_reason: FinishReason | None
     error_code: str | None
     model_id: uuid.UUID | None
+    rating: Rating | None
     content: list[TextPartBody] | None
     created_at: datetime
     completed_at: datetime | None
@@ -45,6 +46,7 @@ class MessageBody(BaseModel):
             finish_reason=message.finish_reason,
             error_code=message.error_code,
             model_id=message.model_id,
+            rating=message.rating,
             content=[TextPartBody(type="text", text=part.text) for part in message.content]
             if finished
             else None,

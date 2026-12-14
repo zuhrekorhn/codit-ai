@@ -17,12 +17,14 @@ from chat_service.adapters.answers import SqlAnswerRepository
 from chat_service.adapters.cleanup import cleanup_steps
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
+from chat_service.adapters.message_ratings import SqlMessageRatings
 from chat_service.adapters.saved_conversations import SqlSavedConversations
 from chat_service.adapters.tables import (
     conversations,
     deleted_accounts,
     idempotency_keys,
     message_contents,
+    message_ratings,
     messages,
     processed_events,
 )
@@ -55,6 +57,7 @@ class Person:
         self._conversations = SqlConversationRepository(engine, cipher)
         self._saved = SqlSavedConversations(engine, cipher)
         self._answers = SqlAnswerRepository(engine, cipher)
+        self._ratings = SqlMessageRatings(engine)
 
     async def chat(self, *, answered: bool = True) -> tuple[uuid.UUID, uuid.UUID]:
         """Tek sorulu bir sohbet açar, sohbetin ve cevabın kimliğini döner."""
@@ -79,6 +82,9 @@ class Person:
         if answered:
             await self._answers.complete(answer_id, DONE, "Cevap")
         return conversation_id, answer_id
+
+    async def like(self, answer_id: uuid.UUID) -> None:
+        await self._ratings.set(answer_id, "like")
 
     async def delete_chat(self, conversation_id: uuid.UUID, keep_for: timedelta) -> None:
         await self._saved.delete(self.workspace_id, conversation_id, keep_for)
@@ -146,16 +152,19 @@ async def _clean(engine: AsyncEngine) -> None:
 async def test_sohbetler_hemen_kaybolur_on_dakika_sonra_silinir(
     engine: AsyncEngine, ayse: Person
 ) -> None:
-    await ayse.chat()
+    _, answer_id = await ayse.chat()
+    await ayse.like(answer_id)
 
     assert await ayse.delete_account() is Outcome.ACK
 
     assert await ayse.visible_chats() == 0
     await _clean(engine)
     assert len(await _rows(engine, conversations)) == 1
+    assert len(await _rows(engine, message_ratings)) == 1
     await _pass_time(engine, 10 * MINUTE)
     await _clean(engine)
-    for table in (conversations, messages, message_contents, idempotency_keys):
+    tables = (conversations, messages, message_contents, message_ratings, idempotency_keys)
+    for table in tables:
         assert await _rows(engine, table) == []
     (account,) = await _rows(engine, deleted_accounts)
     assert (account.workspace_id, account.user_id) == (ayse.workspace_id, ayse.user_id)

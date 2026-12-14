@@ -1,12 +1,12 @@
 # chat servisi
 
-Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durdurma (#163), cevabı yeniden üretme (#164), sohbetleri listeleme, okuma, değiştirme ve silme (#165) uçları çalışıyor. Misafirin uçları henüz yok.
+Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durdurma (#163), cevabı yeniden üretme (#164), cevabı beğenme (#201), sohbetleri listeleme, okuma, değiştirme ve silme (#165) uçları çalışıyor. Misafirin uçları henüz yok.
 
 ## Sorumluluk
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
 
 ## Sahip olduğu veri
-sohbetler, mesajlar, mesaj içerikleri (şifreli), outbox, işlenmiş olaylar, silinmiş hesapların listesi. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
+sohbetler, mesajlar, mesaj içerikleri (şifreli), beğeniler, outbox, işlenmiş olaylar, silinmiş hesapların listesi. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
 
 ## Yayınladığı olaylar
 message.completed, message.failed
@@ -63,7 +63,7 @@ Hangi olayı hangi kodun işlediği `worker.py` içindeki `HANDLERS` tablosunda 
 
 Yarıda kalan cevaplara bekçi görev bakar (`application/close_stale_answers.py`). Dakikada bir, 7 dakikadan eski olup hâlâ açık duran cevapları bulur, onları `failed` (`interrupted`) yapar ve `message.failed` olayını yazar. Ana anahtara ihtiyacı yok, çünkü mesajın metnine dokunmuyor. Üretici aynı anda yazarsa yalnızca ilk davranan kazanır.
 
-Temizlik görevi saatte bir çalışır, ilki worker açılınca başlar (`adapters/cleanup.py`). Zamanı gelen sohbetleri mesajlarıyla birlikte, 24 saati dolan istek anahtarlarını, gönderileli 7 gün olan olayları ve işleneli 90 gün olan olay kayıtlarını siler. Hesap silindikten sonra açılmış sohbetleri de bulup siler. Süreler ve nedenleri [SCHEMA.md](SCHEMA.md#temizlik) dosyasında. Sildiği satır sayısını log'a `cleanup.deleted` olarak yazar.
+Temizlik görevi saatte bir çalışır, ilki worker açılınca başlar (`adapters/cleanup.py`). Zamanı gelen sohbetleri mesajları ve beğenileriyle birlikte, 24 saati dolan istek anahtarlarını, gönderileli 7 gün olan olayları ve işleneli 90 gün olan olay kayıtlarını siler. Hesap silindikten sonra açılmış sohbetleri de bulup siler. Süreler ve nedenleri [SCHEMA.md](SCHEMA.md#temizlik) dosyasında. Sildiği satır sayısını log'a `cleanup.deleted` olarak yazar.
 
 ## Mesaj gönderme
 
@@ -77,7 +77,7 @@ Servis kapanırken önce açık akışlar en fazla 30 saniye beklenir (Dockerfil
 
 ### Zorunlu onay
 
-Sohbet açma, mesaj gönderme ve yeniden üretme, kullanıcının zorunlu metinleri onaylamış olmasını ister (ADR 0013). `chat` bunu `account`'a sormaz, token'daki `consents` listesine bakar. Gereken metinler ve sürümleri `REQUIRED_CONSENTS` ayarında. Biri eksikse istek `403 consent_required` alır ve hiçbir şey kaydedilmez. Okuma, ad değiştirme, silme ve durdurma onay istemez.
+Sohbet açma, mesaj gönderme ve yeniden üretme, kullanıcının zorunlu metinleri onaylamış olmasını ister (ADR 0013). `chat` bunu `account`'a sormaz, token'daki `consents` listesine bakar. Gereken metinler ve sürümleri `REQUIRED_CONSENTS` ayarında. Biri eksikse istek `403 consent_required` alır ve hiçbir şey kaydedilmez. Okuma, ad değiştirme, silme, durdurma ve beğenme onay istemez.
 
 Ayar `account`'takiyle aynı olmalı. `compose.yaml`'da değer tek yerde yazıyor, `chat` oradan alıyor. Ayar boşsa servis açılmaz.
 
@@ -107,6 +107,14 @@ Modele sıranın sorusu ve ondan önceki sıralar gider. Sıranın önceki cevap
 Yalnızca son sıranın cevabı yeniden üretilir. Eski bir sıranın cevabı ya da bir kullanıcı mesajı `409 cannot_regenerate` alır. O sıranın hangi sürümünün kimliği gönderilirse gönderilsin sonuç aynıdır.
 
 Geçmiş okunduktan sonra cevap kaydedilene kadar sohbete başka bir cevap eklenmiş olabilir. Bu yüzden kayıt anında son cevabın hâlâ aynı cevap olup olmadığına bakılır, değilse istek `409 answer_in_progress` alır. Sıra numarasına bakmak yetmez, çünkü yeniden üretme sırayı değiştirmez.
+
+### Cevabı beğenme
+
+Beğenme ucu `api/messages.py` dosyasında, kodu `application/rate_answer.py` dosyasında. Tek uç üç işi de yapar: `like` beğenir, `dislike` beğenmez, `null` seçimi geri alır. Yeni seçim eskisinin yerine geçer.
+
+Beğeni tek bir cevap sürümüne aittir, yeniden üretilen cevap seçimsiz başlar. Mesajları okuyan uçlar seçimi `rating` alanında döner, bu yüzden sayfa yenilenince seçim kalır.
+
+Yalnızca biten ve metni olan cevap işaretlenebilir. Soru, akan cevap ve hata veren cevap `409 cannot_rate` alır. Başka bir çalışma alanının ya da silinmiş bir sohbetin cevabı `404` alır.
 
 ## Sohbetler
 

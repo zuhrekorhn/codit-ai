@@ -19,6 +19,7 @@ from chat_service.adapters.tables import (
     deleted_accounts,
     idempotency_keys,
     message_contents,
+    message_ratings,
     messages,
     outbox,
     processed_events,
@@ -57,7 +58,7 @@ def _delete_late_conversations(engine: AsyncEngine) -> DeleteBatch:
 
 
 def _purge_conversations(engine: AsyncEngine) -> DeleteBatch:
-    """purge_after zamanı geçen sohbetleri mesajları, içerikleri ve anahtarlarıyla siler."""
+    """purge_after zamanı geçen sohbetleri, onlara bağlı bütün satırlarla birlikte siler."""
     # Cevabı hâlâ açık olan sohbet bekler. Silinseydi cevabın olayı hiç yayınlanmazdı.
     has_open_answer = (
         select(messages.c.id)
@@ -85,6 +86,7 @@ def _purge_conversations(engine: AsyncEngine) -> DeleteBatch:
             # Başka satırların gösterdiği satır en son silinir.
             for statement in (
                 delete(message_contents).where(message_contents.c.message_id.in_(doomed)),
+                delete(message_ratings).where(message_ratings.c.message_id.in_(doomed)),
                 delete(idempotency_keys).where(idempotency_keys.c.message_id.in_(doomed)),
                 delete(messages).where(messages.c.conversation_id.in_(ids)),
                 delete(conversations).where(conversations.c.id.in_(ids)),

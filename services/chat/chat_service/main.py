@@ -21,6 +21,7 @@ from chat_service.adapters.approving_credits import ApprovingCredits
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.env_master_key import EnvMasterKey
+from chat_service.adapters.message_ratings import SqlMessageRatings
 from chat_service.adapters.messages import SqlMessageReader
 from chat_service.adapters.model_service import HttpModelService
 from chat_service.adapters.saved_conversations import SqlSavedConversations
@@ -30,6 +31,7 @@ from chat_service.api.messages import messages_router
 from chat_service.application.answer_producer import AnswerProducers, ProducerLimits
 from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.manage_conversations import ManageConversations
+from chat_service.application.rate_answer import RateAnswer
 from chat_service.application.read_messages import ReadMessages
 from chat_service.application.send_message import SendMessage
 from chat_service.config import ChatApiSettings
@@ -90,7 +92,13 @@ def create_app(
     app.include_router(ready_router(engine, redis_url=settings.redis_url.get_secret_value()))
     saved = SqlSavedConversations(engine, cipher)
     app.include_router(conversations_router(ManageConversations(saved, model_service)))
-    app.include_router(messages_router(read, CancelAnswer(answers, model_service, read)))
+    app.include_router(
+        messages_router(
+            read,
+            CancelAnswer(answers, model_service, read),
+            RateAnswer(read, SqlMessageRatings(engine)),
+        )
+    )
     app.include_router(answers_router(send, read, settings.required_consents))
     add_problem_handlers(app)
     add_answer_handlers(app)

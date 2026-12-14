@@ -4,12 +4,18 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 
 from chat_service.domain.completion import FailureCode, FinishReason
 from chat_service.domain.content import Content
 from chat_service.domain.history import MessageStatus, Role, is_successful
 
 OPEN_STATUSES: tuple[MessageStatus, ...] = ("pending", "streaming")
+Rating = Literal["like", "dislike"]
+
+
+class CannotRateError(Exception):
+    """Mesaj beğenilemez: soru, bitmemiş cevap ya da metni olmayan cevap."""
 
 
 @dataclass(frozen=True)
@@ -28,10 +34,16 @@ class StoredMessage:
     completed_at: datetime | None
     # Bu sıradaki cevap sürümlerinin sayısı.
     variant_count: int = 1
+    # Kullanıcının bu cevap için seçimi. None: seçim yok.
+    rating: Rating | None = None
 
     @property
     def is_open(self) -> bool:
         return self.status in OPEN_STATUSES
+
+    @property
+    def can_be_rated(self) -> bool:
+        return self.role == "assistant" and is_successful(self.status, self.content)
 
 
 def shown_answer(answers: Sequence[StoredMessage]) -> StoredMessage | None:

@@ -1,6 +1,8 @@
-"""Mesajları okuma uçları. Sözleşmesi contracts/openapi/chat.yaml."""
+"""Mesajları okuma, durdurma ve beğenme uçları. Sözleşmesi contracts/openapi/chat.yaml."""
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated, Any
 
 from codit_platform.problems import ProblemError
@@ -11,8 +13,10 @@ from chat_service.api.access import WorkspaceAccess
 from chat_service.api.bodies import MessageBody
 from chat_service.api.cursors import from_cursor, to_cursor
 from chat_service.application.cancel_answer import CancelAnswer
+from chat_service.application.rate_answer import RateAnswer
 from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
 from chat_service.domain.conversation import ConversationNotFoundError
+from chat_service.domain.message import CannotRateError, Rating
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Sohbet ya da mesaj yok."}}
 
@@ -22,7 +26,12 @@ class MessageListBody(BaseModel):
     next_cursor: str | None
 
 
-def messages_router(read: ReadMessages, cancel: CancelAnswer) -> APIRouter:
+class RatingBody(BaseModel):
+    # Varsayılanı yok: boş gövde, seçimi yanlışlıkla geri almasın.
+    rating: Rating | None
+
+
+def messages_router(read: ReadMessages, cancel: CancelAnswer, rate: RateAnswer) -> APIRouter:
     router = APIRouter(prefix="/v1/workspaces/{workspace_id}", tags=["messages"])
 
     @router.get(
@@ -37,7 +46,7 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer) -> APIRouter:
         cursor: str | None = None,
         seq: Annotated[int | None, Query(ge=1)] = None,
     ) -> MessageListBody:
-        try:
+        with _problems():
             if seq is not None:
                 page = await read.versions(access.workspace_id, conversation_id, seq)
             else:
@@ -45,8 +54,6 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer) -> APIRouter:
                 page = await read.page(
                     access.workspace_id, conversation_id, before_seq=before_seq, limit=limit
                 )
-        except ConversationNotFoundError:
-            raise ProblemError(404, "not_found") from None
         return MessageListBody(
             items=[MessageBody.of(message) for message in page.items],
             next_cursor=None
@@ -56,10 +63,8 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer) -> APIRouter:
 
     @router.get("/messages/{message_id}", operation_id="getMessage", responses=NOT_FOUND)
     async def get_message(access: WorkspaceAccess, message_id: uuid.UUID) -> MessageBody:
-        try:
+        with _problems():
             return MessageBody.of(await read.one(access.workspace_id, message_id))
-        except MessageNotFoundError:
-            raise ProblemError(404, "not_found") from None
 
     @router.post(
         "/messages/{message_id}/cancel",
@@ -71,15 +76,34 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer) -> APIRouter:
     async def cancel_message(
         access: WorkspaceAccess, message_id: uuid.UUID, response: Response
     ) -> MessageBody:
-        try:
+        with _problems():
             message = await cancel(access.workspace_id, message_id)
-        except MessageNotFoundError:
-            raise ProblemError(404, "not_found") from None
         if not message.is_open:
             response.status_code = 200
         return MessageBody.of(message)
 
+    @router.put(
+        "/messages/{message_id}/rating",
+        operation_id="rateMessage",
+        responses=NOT_FOUND | {409: {"description": "Bu mesaj işaretlenemez."}},
+    )
+    async def rate_message(
+        access: WorkspaceAccess, message_id: uuid.UUID, body: RatingBody
+    ) -> MessageBody:
+        with _problems():
+            return MessageBody.of(await rate(access.workspace_id, message_id, body.rating))
+
     return router
+
+
+@contextmanager
+def _problems() -> Iterator[None]:
+    try:
+        yield
+    except (ConversationNotFoundError, MessageNotFoundError):
+        raise ProblemError(404, "not_found") from None
+    except CannotRateError:
+        raise ProblemError(409, "cannot_rate") from None
 
 
 def _seq(value: str) -> int:

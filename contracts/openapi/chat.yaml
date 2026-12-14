@@ -8,7 +8,7 @@ info:
 
     Misafir (ücretsiz deneme) uçları /v1/trial/ altındadır ve X-Trial-Token ister
     (karar 2026-12-09). Misafir yalnızca sohbet açabilir, mesaj gönderebilir,
-    kendi sohbetini okuyabilir ve cevabı durdurabilir; yeniden üretme, adlandırma,
+    kendi sohbetini okuyabilir ve cevabı durdurabilir; yeniden üretme, beğenme, adlandırma,
     silme ve model seçimi yoktur (model ücretsiz deneme kuralıyla seçilir,
     olaylarda selection_mode = trial). Misafir yalnızca kendi oturumunun ve henüz hiçbir
     hesaba bağlanmamış (workspace_id boş) sohbetlerini görür; sohbet sahiplenilince
@@ -51,10 +51,10 @@ info:
 
     Zorunlu onay: cevap üreten aynı üç uç zorunlu onayları token'dan denetler. Eksikse
     kimlik doğrulamadan hemen sonra, satır yazılmadan 403 consent_required döner
-    (README.md, "Zorunlu onaylar"). Okuma, durdurma, adlandırma ve silme onay istemez.
+    (README.md, "Zorunlu onaylar"). Okuma, durdurma, beğenme, adlandırma ve silme onay istemez.
 
     Bu servise özel hata kodları: consent_required (403), answer_in_progress (409, sohbette hâlâ akan bir
-    cevap var), request_in_progress (409, README §3), cannot_regenerate (409),
+    cevap var), request_in_progress (409, README §3), cannot_regenerate (409), cannot_rate (409, beğenilecek metni olmayan mesaj),
     model_not_available (422), context_too_long (422, mesaj tek başına modelin bağlam penceresine sığmıyor), model_required (422), idempotency_key_reused (422),
     insufficient_credit (402), trial_exhausted (429, misafir), trial_session_claimed
     (401, misafir oturumu bu arada bir hesaba bağlandı; arayüz girişe yönlendirir).
@@ -303,6 +303,41 @@ paths:
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "429": { $ref: "common.yaml#/components/responses/RateLimited" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/workspaces/{workspace_id}/messages/{message_id}/rating:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/MessageId"
+    put:
+      operationId: rateMessage
+      summary: Cevabı beğenir, beğenmez ya da seçimi geri alır
+      description: >
+        Beğeni tek bir cevap sürümüne aittir. Aynı sorunun yeniden üretilen her cevabı ayrı
+        işaretlenir. Yeni değer eskisinin yerine geçer, null seçimi geri alır. Aynı değeri
+        tekrar göndermek bir şeyi değiştirmez.
+
+        Yalnızca biten ve metni olan cevap işaretlenebilir (completed ya da cancelled).
+        Kullanıcı mesajı, akan cevap, hata veren cevap ve hiç metin içermeyen cevap
+        409 cannot_rate alır. Sohbetin listedeki yeri değişmez.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating: { $ref: "#/components/schemas/Rating" }
+      responses:
+        "200": { description: Mesajın son hali., content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Bu mesaj işaretlenemez (cannot_rate).
+          content:
+            application/problem+json:
+              schema: { $ref: "common.yaml#/components/schemas/Problem" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
   /v1/workspaces/{workspace_id}/conversations/claim:
     parameters:
@@ -582,9 +617,13 @@ components:
         selected_model_id: { type: [string, "null"], format: uuid }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time, description: Son mesajın ya da yeniden üretmenin zamanı. Başlık ya da model seçimi değişince değişmez. }
+    Rating:
+      type: [string, "null"]
+      description: Kullanıcının bu cevap için seçimi. Beğendi (like), beğenmedi (dislike) ya da seçim yok (null).
+      enum: [like, dislike, null]
     Message:
       type: object
-      required: [id, conversation_id, seq, variant, variant_count, role, status, finish_reason, error_code, model_id, content, created_at, completed_at]
+      required: [id, conversation_id, seq, variant, variant_count, role, status, finish_reason, error_code, model_id, rating, content, created_at, completed_at]
       properties:
         id: { type: string, format: uuid }
         conversation_id: { type: string, format: uuid }
@@ -596,6 +635,7 @@ components:
         finish_reason: { type: [string, "null"], enum: [stop, length, cancelled, content_filter, null] }
         error_code: { type: [string, "null"], description: "status failed ise dolu. Değerler contracts/events/README.md, Hata kodları tablosunda.", examples: [provider_error, timeout, connection_lost, model_unavailable, interrupted] }
         model_id: { type: [string, "null"], format: uuid }
+        rating: { $ref: "#/components/schemas/Rating" }
         content:
           description: Parça listesi. Cevap bitmemişse ya da hata vermişse null.
           oneOf:

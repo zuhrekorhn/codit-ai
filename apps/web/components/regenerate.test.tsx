@@ -30,6 +30,7 @@ const message = (id: string, text: string | null, fields: Fields = {}) => ({
   finish_reason: "stop" as const,
   error_code: null,
   model_id: null,
+  rating: null,
   content: text === null ? null : [{ type: "text" as const, text }],
   created_at: "2026-12-13T10:00:00Z",
   completed_at: null,
