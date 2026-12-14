@@ -165,6 +165,30 @@ services:
       OPTIONAL_CONSENTS: product_improvement:v1,marketing:v1
     restart: unless-stopped
 
+  # account'un arka plan süreci. Giden kutusundaki olayları RabbitMQ'ya taşır ve gönderileli
+  # 7 gün olan olayları siler. Düzeni chat-worker ile aynı.
+  account-worker:
+    build:
+      context: .
+      dockerfile: services/account/Dockerfile
+    profiles: [apps]
+    command: ["python", "-m", "account_service.worker"]
+    depends_on:
+      account-migrate:
+        condition: service_completed_successfully
+      # codit.events exchange'ini rabbitmq-setup açar. Exchange yoksa worker açılmaz.
+      rabbitmq-setup:
+        condition: service_completed_successfully
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      ACCOUNT_DATABASE_URL: postgresql+psycopg://account:${ACCOUNT_DB_PASSWORD}@postgres:5432/account
+      RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=account-worker
+    # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
   model-migrate:
     build:
       context: .
