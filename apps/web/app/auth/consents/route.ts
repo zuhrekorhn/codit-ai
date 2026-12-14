@@ -1,4 +1,4 @@
-// Onay ekranındaki formu kaydeder. Kararların geçerli olup olmadığını account denetler.
+// Onay ekranındaki ve izinler ekranındaki formları kaydeder. Kararların geçerli olup olmadığını account denetler.
 import type { ConsentType } from "@codit/api-client";
 import { webCookies } from "iron-session";
 
@@ -18,19 +18,22 @@ export async function POST(request: Request) {
   const session = await getSession(webCookies(request, headers));
   if (!session.accessToken || !session.refreshToken) return backTo("/", headers);
 
+  const isPermissions = new URL(request.url).searchParams.get("ekran") === "izinler";
+  let decisions;
   try {
     // proxy.ts /auth/ adreslerinde çalışmaz. Metinleri okuyan kullanıcının token'ı bitmiş olabilir.
     if (isExpiring(session)) {
       Object.assign(session, await refreshLogin(session.refreshToken));
       await session.save();
     }
+    decisions = decisionsOf(await request.formData());
     const { error } = await gatewayClient(session.accessToken).POST("/v1/me/consents", {
-      body: { consents: decisionsOf(await request.formData()) },
+      body: { consents: decisions },
     });
     if (error) throw new ProblemError(error.code);
   } catch (error) {
     logError("consent_save_failed", error);
-    return backTo("/?onay=hata", headers);
+    return backTo(isPermissions ? "/hesap/izinler?izin=hata" : "/?onay=hata", headers);
   }
 
   try {
@@ -41,7 +44,10 @@ export async function POST(request: Request) {
   } catch (error) {
     logError("token_refresh_failed", error);
   }
-  return backTo("/", headers);
+  if (!isPermissions) return backTo("/", headers);
+  // Bu ekranda her form tek bir izni değiştirir. Sayfa o iznin yanında açılır.
+  const type = decisions[0]?.consent_type;
+  return backTo(`/hesap/izinler?kaydedildi=${type}#${type}`, headers);
 }
 
 // "document" sorulan metinleri, "granted" işaretlenen kutuları taşır.

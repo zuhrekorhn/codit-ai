@@ -10,7 +10,7 @@ import { Alert, LogoutButton } from "./home";
 
 // Danışman başka bir cümle isterse burası değişir. Aydınlatma metni için onay istenmez,
 // yalnızca okunduğu sorulur.
-const TEXTS: Record<ConsentType, { statement: string; link: string }> = {
+export const CONSENT_TEXTS: Record<ConsentType, { statement: string; link: string }> = {
   terms: {
     statement: "Kullanıcı sözleşmesini kabul ediyorum.",
     link: "Kullanıcı sözleşmesini oku",
@@ -81,7 +81,7 @@ function Group({ title, consents }: { title: string; consents: AskedConsent[] })
 }
 
 function Item({ consent }: { consent: AskedConsent }) {
-  const { statement, link } = TEXTS[consent.type];
+  const { statement, link } = CONSENT_TEXTS[consent.type];
   return (
     <div className="flex flex-col gap-1">
       {/* Boş bırakılan kutu formla gitmez. Hangi metinlerin sorulduğu bu yüzden ayrıca gönderilir. */}

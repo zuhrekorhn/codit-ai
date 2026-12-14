@@ -3,7 +3,7 @@ import type { ConsentType } from "@codit/api-client";
 
 import { gatewayClient } from "./gateway";
 import { refreshLogin } from "./keycloak";
-import { isPublished } from "./legal";
+import { isPublished, legalTitle } from "./legal";
 import { logError } from "./log";
 import type { Session } from "./session";
 
@@ -13,6 +13,18 @@ export type AskedConsent = {
   isRequired: boolean;
   // Kullanıcı metnin eski bir sürümüne karar vermiş.
   isUpdated: boolean;
+};
+
+// Sorulan bir metin ve kullanıcının ona verdiği son karar.
+export type ConsentRecord = {
+  type: ConsentType;
+  title: string;
+  // Kararın verildiği sürüm. Hiç karar verilmemişse null.
+  version: string | null;
+  currentVersion: string;
+  isRequired: boolean;
+  isGranted: boolean;
+  decidedAt: string | null;
 };
 
 export type Visitor =
@@ -74,6 +86,31 @@ async function askedConsents(accessToken: string, missing: ConsentType[]) {
   // Kullanıcı okuyamayacağı bir metni onaylamasın.
   if (!asked.every(isPublished)) throw new ProblemError("legal_text_missing");
   return asked;
+}
+
+// İzinler ekranının gösterdiği kararlar. Okunamazsa null.
+export async function loadConsents(accessToken: string): Promise<ConsentRecord[] | null> {
+  try {
+    const { data, error } = await gatewayClient(accessToken).GET("/v1/me/consents");
+    if (error) throw new ProblemError(error.code);
+    return data.items.map((item) => {
+      const title = legalTitle({ type: item.consent_type, version: item.current_version });
+      // Kullanıcı okuyamayacağı bir metne izin vermesin.
+      if (!title) throw new ProblemError("legal_text_missing");
+      return {
+        type: item.consent_type,
+        title,
+        version: item.document_version,
+        currentVersion: item.current_version,
+        isRequired: item.required,
+        isGranted: item.granted,
+        decidedAt: item.updated_at,
+      };
+    });
+  } catch (error) {
+    logError("consents_load_failed", error);
+    return null;
+  }
 }
 
 export class ProblemError extends Error {

@@ -2,7 +2,7 @@
 
 Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden geliyor.
 
-Şu an kullanıcı giriş yapıyor, ilk girişte sözleşmeyi ve aydınlatma metnini onaylıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor, yeniden üretiyor ya da beğeniyor ve eski sohbetlerine kenar çubuğundan dönüyor. Hesabını da kendisi silebiliyor.
+Şu an kullanıcı giriş yapıyor, ilk girişte sözleşmeyi ve aydınlatma metnini onaylıyor, mesaj yazıyor, cevabı akarken görüyor, isterse durduruyor, yeniden üretiyor ya da beğeniyor ve eski sohbetlerine kenar çubuğundan dönüyor. İsteğe bağlı izinlerini sonradan değiştirebiliyor, hesabını da kendisi silebiliyor.
 
 ## Çalıştırmak
 
@@ -40,6 +40,18 @@ Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa i
 Onayı sunucu da denetler. `chat` bir soruyu `403 consent_required` ile geri çevirirse tarayıcı `/auth/renew` adresine gider. Orada profil yeniden okunur ve token yenilenir. Onay verilmiş ama token eski kalmışsa soru aynı anahtarla bir kez daha gönderilir, kullanıcı bir şey fark etmez. Onay gerçekten eksikse sayfa yenilenir ve onay ekranı açılır.
 
 Metinler `legal/<tür>/<sürüm>.md` dosyalarında, kullanıcı onları `/yasal/...` adreslerinde giriş yapmadan da okuyabilir. Yayımlanmış dosyayı değiştirmem. Metin değişince yeni sürüm dosyasını ekler ve `compose.yaml`'daki `REQUIRED_CONSENTS` ya da `OPTIONAL_CONSENTS` ayarında sürümü artırırım. Dosyası olmayan bir sürüm sorulursa kullanıcı okuyamadığı metni onaylamasın diye ekran açılmaz. Şimdiki `v1` metinleri taslak (ADR 0013).
+
+## İzinler ekranı
+
+1. Kullanıcı kenar çubuğunda adına basıp "İzinlerim"i seçer. `/hesap/izinler` sayfası açılır ve kararları `account`'un `GET /v1/me/consents` ucundan okur.
+2. İsteğe bağlı her iznin tek düğmesi var. İzin verilmişse düğmede "İzni geri al", verilmemişse "İzin ver" yazar. Son kararın tarihi de görünür.
+3. Düğme, onay ekranı gibi `/auth/consents` adresine gider. Adresin sonundaki `?ekran=izinler`, kayıttan sonra bu ekrana dönülmesini sağlar. Dönülecek adresi oradan okumuyorum, yalnızca bu tek değeri tanıyorum.
+4. Sayfa değiştirilen iznin yanında açılır. Yoksa klavyeyle gezen kullanıcı her değişiklikten sonra en baştan başlardı.
+5. Zorunlu onayların düğmesi yoktur. Onları geri almak için hesabın silinmesi gerektiği yazar.
+
+Verilmiş bir onayın bağlantısı, kullanıcının onayladığı sürümü açar. Metin sonradan değiştiyse ekranda yazar. Yeni izin her zaman güncel sürüme verilir.
+
+Zorunlu onayı eksik olan kullanıcı da bu adresi açabilir, çünkü izin her zaman geri alınabilmeli.
 
 ## Hesap silme
 
@@ -164,7 +176,8 @@ npm run build         # canlıya çıkacak hali derler
 | `app/auth/login`, `callback`, `logout` | Giriş, Keycloak'tan dönüş ve çıkış adresleri                                          |
 | `app/auth/auth.test.ts`                | Giriş ve çıkış kurallarının testleri                                                  |
 | `app/consent.tsx` | Onay ekranı ve kutuların yanındaki cümleler |
-| `app/auth/consents` | Onay formunu kaydeder |
+| `app/auth/consents` | Onay ekranının ve izinler ekranının formlarını kaydeder |
+| `app/hesap/izinler` | İzinler ekranı: verilen kararlar ve izni değiştiren düğmeler |
 | `app/hesap/sil` | Hesap silme ekranı |
 | `app/auth/delete-account` | Hesabı siler, gerekirse parolayı yeniden sordurur |
 | `app/auth/renew` | Onayı eksik görünen token'ı yeniler |
@@ -174,7 +187,7 @@ npm run build         # canlıya çıkacak hali derler
 | `app/api/v1/[...path]`                 | Tarayıcının servislere ulaştığı kapı. İsteğe token'ı ekleyip iletir                   |
 | `proxy.ts`                             | Her sayfadan önce çalışır, süresi bitmek üzere olan token'ı yeniler, güvenlik başlığını ekler |
 | `lib/content-security-policy.ts` | Sayfanın neyi yükleyip çalıştırabileceğini söyleyen kurallar |
-| `lib/profile.ts`                       | Profili açar ve okur, eksik onayları bulur                                                                  |
+| `lib/profile.ts`                       | Profili açar ve okur, eksik onayları ve verilmiş kararları bulur                                                                  |
 | `lib/answer.ts`                        | Tarayıcıda çalışır. Soruyu gönderir, akan cevabı okur, bağlantı koparsa cevabı bekler |
 | `lib/problem-text.ts`                  | Hata kodlarının Türkçe karşılığı                                                      |
 | `lib/gateway.ts`                       | Servislere giden istekler: zaman aşımı ve tekrar deneme                               |
