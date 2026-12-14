@@ -5,13 +5,13 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Annotated, Any
 
+from codit_platform.cursors import from_cursor, to_cursor
 from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel
 
 from chat_service.api.access import WorkspaceAccess
 from chat_service.api.bodies import MessageBody
-from chat_service.api.cursors import from_cursor, to_cursor
 from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.rate_answer import RateAnswer
 from chat_service.application.read_messages import MessageNotFoundError, ReadMessages

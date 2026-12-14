@@ -122,7 +122,7 @@ Sohbetleri listeleme, okuma, değiştirme ve silme uçları `api/conversations.p
 
 Sayfa imleci son sohbetin zamanını ve kimliğini taşır. Yalnızca zamana baksaydım, aynı anda güncellenen iki sohbetten biri sayfa arasında atlanabilirdi. Sayfalar gezilirken yeni mesaj alan bir sohbet ikinci kez gelebilir, arayüz tekrarları kimliğe göre atar.
 
-İmleçleri yazan ve okuyan kod `api/cursors.py` dosyasında, mesaj listesi de onu kullanır.
+İmleçleri yazan ve okuyan kod `codit_platform.cursors` modülünde, mesaj listesi de onu kullanır.
 
 Kullanıcı sohbetin başlığını ve model seçimini değiştirebilir. İstekte yalnızca gönderilen alanlar değişir. Elle seçimde model yoksa ya da otomatik seçimle birlikte model gönderilirse uç `422 model_required` döner ve hiçbir şeyi değiştirmez. Adı değişen sohbet listede yer değiştirmez.
 

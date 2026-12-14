@@ -41,8 +41,8 @@ info:
     - Kullanıcı token'ı ister ve roles içinde admin arar; yoksa 403.
     - Kimin yaptığı (created_by, updated_by) token'daki uid'den yazılır.
     - Her değişiklik, değişiklikle aynı transaction'da tbl_audit_logs tablosuna yazılır (ADR 0008).
-      Kayıtları okuyan uç admin panel yazılırken (Faz 4) eklenecek.
-    - Listeler küçük olduğu için sayfalama yoktur.
+      Kayıtları adminListAuditLogs ucu döner.
+    - Listeler küçük olduğu için sayfalama yoktur. Denetim kaydı büyüdüğü için sayfalanır.
 servers:
   - url: /
 paths:
@@ -433,6 +433,34 @@ paths:
         "409":
           description: default ve trial kuralları silinemez (rule_required).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  /v1/admin/model/audit-logs:
+    get:
+      operationId: adminListAuditLogs
+      summary: Bu servisteki admin işlemlerinin kaydı (admin)
+      description: >
+        En yeni işlem üstte. Adreste servisin adı vardır, çünkü her servis kendi
+        kayıtlarını ayrı bir adresten verir (ADR 0008). Bu uç yalnızca okur, kaydı
+        değiştiren ya da silen bir uç yoktur.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/Limit"
+        - $ref: "common.yaml#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Sayfa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/PageInfo"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: "common.yaml#/components/schemas/AuditLog" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
   /internal/completions/estimate:
     post:

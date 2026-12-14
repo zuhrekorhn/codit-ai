@@ -69,6 +69,24 @@ components:
         next_cursor:
           type: [string, "null"]
           description: Sonraki sayfa için imleç. null ise liste bitmiştir.
+    AuditLog:
+      type: object
+      description: >
+        Admin denetim kaydının bir satırı (ADR 0008). Her servis kendi kayıtlarını bu
+        biçimde döner. Satır yazıldıktan sonra değişmez.
+      required: [id, occurred_at, actor_type, actor_user_id, actor_roles, action, target_type, target_id, before, after, trace_id]
+      properties:
+        id: { type: string, format: uuid }
+        occurred_at: { type: string, format: date-time }
+        actor_type: { type: string, enum: [user, system], description: "system, zamanlanmış bir iştir." }
+        actor_user_id: { type: [string, "null"], format: uuid, description: İşlemi yapan kişi. system işleminde null. }
+        actor_roles: { type: array, items: { type: string }, description: Kişinin işlem anındaki rolleri. }
+        action: { type: string, examples: [model.price_created] }
+        target_type: { type: string, examples: [model] }
+        target_id: { type: string, description: "Her zaman UUID değildir. Yönlendirme kuralında görev türünün adıdır." }
+        before: { type: [object, "null"], description: Değişen alanların önceki değerleri. Yeni kayıtta null. }
+        after: { type: [object, "null"], description: Değişen alanların yeni değerleri. Silmede null. }
+        trace_id: { type: [string, "null"], description: İsteğin izleme kimliği. }
     Problem:
       type: object
       description: Hata cevabı (RFC 9457 Problem Details). İçerik türü application/problem+json.
