@@ -12,7 +12,7 @@ import { EventSourceParserStream } from "eventsource-parser/stream";
 
 import type { Renewed } from "@/app/auth/renew/route";
 
-import { browserClient } from "./browser-client";
+import { browserClient } from "@codit/api-client/browser";
 import { isOpen, textOf } from "./turns";
 
 export type Question = {

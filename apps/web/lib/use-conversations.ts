@@ -1,7 +1,7 @@
 // Kenar çubuğundaki sohbet listesinin durumu.
 import { useState } from "react";
 
-import { browserClient } from "./browser-client";
+import { browserClient } from "@codit/api-client/browser";
 import {
   type ConversationPage,
   deleteConversation,

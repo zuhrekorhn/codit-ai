@@ -1,7 +1,7 @@
 // Bir sorunun cevapları arasında gezme. Diğer sürümler ancak istenince okunur.
 import { useState } from "react";
 
-import { browserClient } from "./browser-client";
+import { browserClient } from "@codit/api-client/browser";
 import { loadVersions } from "./conversation";
 import type { Answer, Turn } from "./turns";
 

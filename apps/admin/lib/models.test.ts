@@ -1,11 +1,12 @@
 // @vitest-environment node
+// Servisin cevaplarının sayfada neye dönüştüğünü dener.
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { problem, servers, startFakeServers } from "@/test/fake-servers";
 import { model } from "@/test/models";
 
 import { gatewayClient } from "./bff";
-import { loadModels } from "./models";
+import { loadModel, loadModels } from "./models";
 
 beforeEach(() => {
   startFakeServers();
@@ -39,4 +40,27 @@ test("gateway'e ulaşılamazsa sayfa çökmez", async () => {
   };
 
   expect(await load()).toEqual({ status: "unavailable" });
+});
+
+test("tek model kimliğiyle okunur", async () => {
+  servers.service = () => Response.json(model());
+
+  expect(await loadModel(gatewayClient("erisim"), "m1")).toEqual({
+    status: "ready",
+    model: model(),
+  });
+  expect(servers.calls).toMatchObject([{ method: "GET", path: "/v1/admin/models/m1" }]);
+});
+
+test.each([
+  [404, "missing"],
+  // Adresteki kimlik UUID değil.
+  [422, "missing"],
+  [401, "signed-out"],
+  [403, "forbidden"],
+  [500, "unavailable"],
+])("model okunurken %d gelirse: %s", async (status, expected) => {
+  servers.service = () => problem(status, "kod");
+
+  expect(await loadModel(gatewayClient("erisim"), "m1")).toEqual({ status: expected });
 });

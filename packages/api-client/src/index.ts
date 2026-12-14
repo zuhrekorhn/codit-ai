@@ -35,3 +35,4 @@ export type StreamError = ChatSchemas["StreamError"];
 type ModelSchemas = ModelComponents["schemas"];
 export type AdminModel = ModelSchemas["AdminModel"];
 export type PriceAmounts = ModelSchemas["PriceAmounts"];
+export type TryResult = ModelSchemas["TryResult"];
