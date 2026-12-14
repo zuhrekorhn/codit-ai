@@ -1,12 +1,12 @@
 // Onay ekranı. Zorunlu onayı eksik olan kullanıcı sohbet yerine bunu görür (ADR 0013).
 // Düz bir HTML formudur. Boş bırakılan zorunlu kutuyu tarayıcı kendisi gösterir.
 import type { ConsentType } from "@codit/api-client";
+import { Alert } from "@codit/ui/components/alert";
 import { Button } from "@codit/ui/components/button";
+import { LogoutButton } from "@codit/ui/components/logout-button";
 
 import { isDraft, legalPath } from "@/lib/legal";
 import type { AskedConsent } from "@/lib/profile";
-
-import { Alert, LogoutButton } from "./home";
 
 // Danışman başka bir cümle isterse burası değişir. Aydınlatma metni için onay istenmez,
 // yalnızca okunduğu sorulur.

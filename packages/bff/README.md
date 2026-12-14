@@ -2,7 +2,7 @@
 
 `apps/web` ve yazacağım `apps/admin` için ortak sunucu kodu. Kullanıcının token'ı tarayıcıya verilmez, arayüzün kendi sunucusunda kalır. Bu düzenin adı BFF (backend for frontend), gerekçesi ADR 0012'de.
 
-Giriş kodunu iki uygulamada ayrı ayrı yazmak istemedim, çünkü birinde düzelttiğim bir güvenlik hatası diğerinde kalabilirdi. Kodu buraya parça parça taşıyorum. Giriş, dönüş ve çıkış adresleri şimdilik `apps/web`'de.
+Giriş kodunu iki uygulamada ayrı ayrı yazmak istemedim, çünkü birinde düzelttiğim bir güvenlik hatası diğerinde kalabilirdi.
 
 Bu paket uygulamaların ayarlarını bilmez. Her uygulama kendi değerlerini tek bir `lib/bff.ts` dosyasında verir:
 
@@ -13,18 +13,18 @@ export const config = createConfig({
   clientSecret: "KEYCLOAK_WEB_CLIENT_SECRET",
 });
 
-export const { getSession, getLoginAttempt } = createSessions(config, {
+const sessions = createSessions(config, {
   sessionCookie: "codit_session",
   loginCookie: "codit_login",
   sessionSeconds: 7 * 24 * 60 * 60,
 });
 
-export const { gatewayClient, relay } = createGateway(config);
-
-export const { startLogin, finishLogin, refreshLogin, endLogin } = createKeycloak(config, "codit-web");
-
-export const openProfile = createOpenProfile({ gatewayClient, refreshLogin });
+const keycloak = createKeycloak(config, "codit-web");
 ```
+
+Dosyanın devamında bunlardan giriş adreslerini ve API kapısını kuruyor. Next.js'in adres dosyaları (`route.ts`) onları yalnızca dışarı veriyor, örneğin `export { login as GET } from "@/lib/bff"`. `proxy.ts` içindeki `matcher` satırı ise her uygulamada yazılı kalmalı. Next.js o satırı derlerken okuyor ve başka bir dosyadan alınınca derleme hata veriyor.
+
+`prepareSession` token alındıktan sonra, oturum yazılmadan önce çalışır. Site burada `account`'ta profili açıyor. Hata verirse giriş yine geçerli sayılır.
 
 `createConfig` değerlerin kendisini değil, ortam değişkenlerinin adını alır. Değerler ilk istekte okunur, bu yüzden derleme sırasında gerekmezler.
 
@@ -40,3 +40,7 @@ export const openProfile = createOpenProfile({ gatewayClient, refreshLogin });
 | `src/content-security-policy.ts` | Sayfanın neyi yükleyip çalıştırabileceğini söyleyen kurallar |
 | `src/problem.ts` | Arayüzün sunucusunun kendi verdiği hatalar ve servislerden gelen hata |
 | `src/log.ts` | Hata kaydı. Yalnızca hatanın adını yazar |
+| `src/auth-routes.ts` | Giriş, Keycloak'tan dönüş ve çıkış adreslerinin yaptığı iş |
+| `src/api-route.ts` | Tarayıcının servislere ulaştığı kapı. İsteğe token'ı ekleyip iletir |
+| `src/proxy.ts` | Her sayfadan önce çalışır, token'ı yeniler ve güvenlik başlığını ekler |
+| `src/testing/fake-servers.ts` | Testlerin sahte Keycloak'ı ve gateway'i. Yalnızca testler kullanır |

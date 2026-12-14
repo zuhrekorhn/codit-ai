@@ -1,4 +1,6 @@
 // Sitenin giriş ayarları. Ortak kod packages/bff'te, siteye özel her değer burada.
+import { createApiRoute } from "@codit/bff/api-route";
+import { createAuthRoutes } from "@codit/bff/auth-routes";
 import { createConfig } from "@codit/bff/config";
 import { createGateway } from "@codit/bff/gateway";
 import { createKeycloak } from "@codit/bff/keycloak";
@@ -11,17 +13,26 @@ export const config = createConfig({
   clientSecret: "KEYCLOAK_WEB_CLIENT_SECRET",
 });
 
-export const { getSession, getLoginAttempt } = createSessions(config, {
+const sessions = createSessions(config, {
   sessionCookie: "codit_session",
   loginCookie: "codit_login",
   sessionSeconds: 7 * 24 * 60 * 60, // Keycloak'taki ssoSessionIdleTimeout ile aynı
 });
+export const { getSession, getLoginAttempt } = sessions;
 
-export const { gatewayClient, relay } = createGateway(config);
+const gateway = createGateway(config);
+export const { gatewayClient } = gateway;
 
-export const { startLogin, finishLogin, refreshLogin, endLogin } = createKeycloak(
-  config,
-  "codit-web",
-);
+const keycloak = createKeycloak(config, "codit-web");
+export const { startLogin, refreshLogin } = keycloak;
 
 export const openProfile = createOpenProfile({ gatewayClient, refreshLogin });
+
+export const { login, callback, logout } = createAuthRoutes({
+  config,
+  ...sessions,
+  ...keycloak,
+  prepareSession: async (tokens) => (await openProfile(tokens)).session,
+});
+
+export const apiRoute = createApiRoute({ config, ...sessions, ...gateway });

@@ -1,4 +1,6 @@
-import { Button } from "@codit/ui/components/button";
+import { Alert } from "@codit/ui/components/alert";
+import { LinkButton } from "@codit/ui/components/link-button";
+import { LogoutButton } from "@codit/ui/components/logout-button";
 
 import type { Visitor } from "@/lib/profile";
 
@@ -52,31 +54,4 @@ function Actions({ visitor, loginFailed, accountDeleted, retryHref = "/" }: Prop
         </>
       );
   }
-}
-
-export function Alert({ children }: { children: string }) {
-  return (
-    <p role="alert" className="text-destructive">
-      {children}
-    </p>
-  );
-}
-
-// Next'in Link'i değil: Link adresi önceden yükler, o da boşuna giriş başlatırdı.
-function LinkButton({ href, children }: { href: string; children: string }) {
-  return (
-    <Button asChild size="lg">
-      <a href={href}>{children}</a>
-    </Button>
-  );
-}
-
-export function LogoutButton() {
-  return (
-    <form action="/auth/logout" method="post">
-      <Button type="submit" size="lg" variant="outline">
-        Çıkış yap
-      </Button>
-    </form>
-  );
 }

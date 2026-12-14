@@ -76,6 +76,8 @@ test.each([
   ["state başka", "code=kod&state=baska", true],
   ["kullanıcı vazgeçti", "error=access_denied&state=STATE", true],
   ["bu tarayıcıda başlamış bir giriş yok", "code=kod&state=STATE", false],
+  // Saldırgan kendi kodunu taşıyan bir bağlantı yollarsa kullanıcı onun hesabına girmemeli.
+  ["başlamış giriş de state de yok", "code=kod", false],
 ])("dönüş reddedilir: %s", async (_, query, withCookie) => {
   const { cookie, state } = await startLogin();
   const response = await comeBack(query.replace("STATE", state), withCookie ? cookie : "");

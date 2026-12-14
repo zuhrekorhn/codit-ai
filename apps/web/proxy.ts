@@ -1,49 +1,9 @@
-// Next bunu her sayfadan önce çalıştırır. Erişim token'ı 5 dakika yaşar, bitmek üzereyse
-// burada yenilenir ve sayfa aynı istekte yeni token'ı görür (ADR 0012).
-// Her cevaba Content-Security-Policy başlığını da burası ekler.
-// Burası yetki kontrolü değildir. Her sayfa oturuma kendisi bakar, servisler de token'ı doğrular.
-import { contentSecurityPolicy } from "@codit/bff/content-security-policy";
-import { isLoginOver } from "@codit/bff/keycloak";
-import { logError } from "@codit/bff/log";
-import { isExpiring } from "@codit/bff/session";
-import { nextProxyCookies } from "iron-session";
-import { type NextRequest, NextResponse } from "next/server";
+// Next bunu her sayfadan önce çalıştırır: token'ı yeniler ve güvenlik başlığını ekler.
+import { createProxy } from "@codit/bff/proxy";
 
 import { config as settings, getSession, refreshLogin } from "@/lib/bff";
 
+export const proxy = createProxy({ config: settings, getSession, refreshLogin });
+
+// Next bu satırı derlerken okur, bu yüzden packages/bff'ten alınamaz.
 export const config = { matcher: "/((?!_next/|auth/|favicon.ico).*)" };
-
-export async function proxy(request: NextRequest) {
-  const policy = contentSecurityPolicy(settings);
-  // Next nonce'u isteğin başlığından okur, tarayıcı da kuralı cevabınkinden.
-  request.headers.set("content-security-policy", policy);
-  const response = await withFreshToken(request);
-  response.headers.set("content-security-policy", policy);
-  return response;
-}
-
-async function withFreshToken(request: NextRequest) {
-  const response = NextResponse.next();
-  const session = await getSession(nextProxyCookies(request, response));
-  if (!session.refreshToken || !session.expiresAt) return withRequest(request, response);
-  if (!isExpiring(session)) return withRequest(request, response);
-
-  try {
-    Object.assign(session, await refreshLogin(session.refreshToken));
-    await session.save();
-  } catch (error) {
-    // Oturum yalnızca Keycloak bittiğini söylerse silinir. Keycloak'a ulaşılamıyorsa
-    // kullanıcı girişini kaybetmez, sonraki sayfada yeniden denenir.
-    if (isLoginOver(error)) session.destroy();
-    else logError("token_refresh_failed", error);
-  }
-  return withRequest(request, response);
-}
-
-// Başlıkları değişen isteği, sayfaya ya da /api adresine yeni haliyle iletir. Next cevaba yazılan
-// çerezi yalnızca sayfalara gösteriyor, /api adresleri isteğin kendi başlığını okuyor.
-function withRequest(request: NextRequest, response: NextResponse) {
-  const next = NextResponse.next({ request: { headers: request.headers } });
-  for (const cookie of response.cookies.getAll()) next.cookies.set(cookie);
-  return next;
-}
