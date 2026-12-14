@@ -21,11 +21,11 @@ export async function GET(request: Request) {
     const login = await finishLogin(new URL(request.url).search, { state, nonce, codeVerifier });
     const session = await getSession(cookies);
     // Profil açılamazsa giriş yine geçerlidir. Ana sayfa durumu söyler, tekrar denetir.
-    const withProfile = await openProfile(login).catch((error) => {
+    const opened = await openProfile(login).catch((error) => {
       logError("profile_open_failed", error);
-      return login;
+      return { session: login };
     });
-    Object.assign(session, withProfile);
+    Object.assign(session, opened.session);
     await session.save();
     headers.set("location", `${config.webUrl()}/`);
   } catch (error) {

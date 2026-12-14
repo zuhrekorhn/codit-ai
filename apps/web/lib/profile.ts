@@ -24,12 +24,16 @@ export type Visitor =
   | { status: "preparing" }
   | { status: "unavailable" };
 
-// İlk girişte profili açar. Kullanıcının kimlikleri (uid, wids) Keycloak'a bu çağrıda yazılır,
-// bu yüzden onları taşıyan yeni bir token alınır. Profil zaten varsa çağrının zararı yok.
-export async function openProfile(session: Session): Promise<Session> {
-  const { error } = await gatewayClient(session.accessToken).POST("/v1/me");
+// İlk girişte profili açar. Kullanıcının kimlikleri ve zorunlu onayları (uid, wids, consents)
+// Keycloak'a bu çağrıda yazılır, bu yüzden onları taşıyan yeni bir token alınır. Profil zaten
+// varsa çağrının zararı yok.
+export async function openProfile(login: Pick<Session, "accessToken" | "refreshToken">) {
+  const { data, error } = await gatewayClient(login.accessToken).POST("/v1/me");
   if (error) throw new ProblemError(error.code);
-  return refreshLogin(session.refreshToken);
+  return {
+    session: await refreshLogin(login.refreshToken),
+    isConsentMissing: data.consents_required.length > 0,
+  };
 }
 
 export async function loadVisitor(accessToken: string | undefined): Promise<Visitor> {

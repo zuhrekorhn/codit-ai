@@ -235,3 +235,37 @@ test("cevap hiç gelmezse sonsuza kadar sorulmaz", async () => {
     { type: "failed", code: "answer_unreachable" },
   ]);
 });
+
+const paths = () => requests.map(({ path }) => path);
+const CONVERSATIONS = "/api/v1/workspaces/w1/conversations";
+
+test("onay verilmiş ama token eskiyse token yenilenir ve soru aynı anahtarla gider", async () => {
+  const renewed = Response.json({ is_consent_missing: false });
+  replies = [problem(403, "consent_required"), renewed, completed()];
+
+  expect((await collect(ask(QUESTION))).at(-1)).toMatchObject({ type: "finished" });
+  expect(paths()).toEqual([CONVERSATIONS, "/auth/renew", CONVERSATIONS]);
+  expect(requests[2]?.key).toBe("k1");
+});
+
+test("zorunlu onay gerçekten eksikse soru yeniden gönderilmez", async () => {
+  const missing = Response.json({ is_consent_missing: true });
+  replies = [problem(403, "consent_required"), missing];
+
+  expect(await collect(ask(QUESTION))).toEqual([{ type: "rejected", code: "consent_required" }]);
+  expect(paths()).toEqual([CONVERSATIONS, "/auth/renew"]);
+});
+
+test("yenilenen token da kabul edilmezse döngüye girilmez", async () => {
+  const renewed = Response.json({ is_consent_missing: false });
+  replies = [problem(403, "consent_required"), renewed, problem(403, "consent_required")];
+
+  expect(await collect(ask(QUESTION))).toEqual([{ type: "rejected", code: "consent_unverified" }]);
+  expect(requests).toHaveLength(3);
+});
+
+test("token yenilenemezse soru geri döner", async () => {
+  replies = [problem(403, "consent_required"), problem(502, "service_unavailable")];
+
+  expect(await collect(ask(QUESTION))).toEqual([{ type: "rejected", code: "consent_unverified" }]);
+});

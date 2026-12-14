@@ -7,7 +7,7 @@ import hashlib
 import json
 import logging
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Iterator, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequence
 from contextlib import aclosing, asynccontextmanager, contextmanager
 from typing import Annotated, Any, Literal
 
@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, field_validator
 
-from chat_service.api.access import WorkspaceAccess
+from chat_service.api.access import Access, consented_access
 from chat_service.api.bodies import MessageBody
 from chat_service.application.answer_producer import TooManyAnswersError
 from chat_service.application.answer_stream import AnswerEvent
@@ -142,12 +142,16 @@ IdempotencyKey = Annotated[uuid.UUID, Header()]
 Events = AsyncIterator[ServerSentEvent]
 
 
-def answers_router(send: SendMessage, read: ReadMessages) -> APIRouter:
+def answers_router(
+    send: SendMessage, read: ReadMessages, required_consents: frozenset[str]
+) -> APIRouter:
     router = APIRouter(tags=["messages"])
+    consented = consented_access(required_consents)
+    ConsentedAccess = Annotated[Access, Depends(consented)]  # noqa: N806 (tür takma adı)
 
     # Hazırlık bir bağımlılıkta yapılır, çünkü buradaki hata 200'den önce dönmelidir.
     async def started_conversation(
-        access: WorkspaceAccess, body: StartConversationBody, idempotency_key: IdempotencyKey
+        access: ConsentedAccess, body: StartConversationBody, idempotency_key: IdempotencyKey
     ) -> AsyncIterator[Events]:
         key = _request_key(idempotency_key, CONVERSATIONS, [access.workspace_id], body)
         starting = send.start_conversation(
@@ -157,7 +161,7 @@ def answers_router(send: SendMessage, read: ReadMessages) -> APIRouter:
             yield events
 
     async def sent_message(
-        access: WorkspaceAccess,
+        access: ConsentedAccess,
         conversation_id: uuid.UUID,
         body: SendMessageBody,
         idempotency_key: IdempotencyKey,
@@ -193,13 +197,20 @@ def answers_router(send: SendMessage, read: ReadMessages) -> APIRouter:
         async for event in events:
             yield event
 
-    _add_regenerate(router, send, read)
+    _add_regenerate(router, send, read, consented)
     return router
 
 
-def _add_regenerate(router: APIRouter, send: SendMessage, read: ReadMessages) -> None:
+def _add_regenerate(
+    router: APIRouter,
+    send: SendMessage,
+    read: ReadMessages,
+    consented: Callable[..., Awaitable[Access]],
+) -> None:
     async def regenerated_message(
-        access: WorkspaceAccess, message_id: uuid.UUID, idempotency_key: IdempotencyKey
+        access: Annotated[Access, Depends(consented)],
+        message_id: uuid.UUID,
+        idempotency_key: IdempotencyKey,
     ) -> AsyncIterator[Events]:
         key = _request_key(idempotency_key, REGENERATE, [access.workspace_id, message_id], None)
         starting = send.regenerate(access.workspace_id, access.user_id, message_id, key)

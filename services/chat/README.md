@@ -24,7 +24,7 @@ Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla a
 uv run uvicorn --factory chat_service.main:app_from_env --reload
 ```
 
-`.env`'de `CHAT_DATABASE_URL`, `CHAT_MASTER_KEYS`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_CHAT_CLIENT_SECRET`, `MODEL_URL` ve `CHAT_REDIS_URL` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor. Servis açılırken veritabanına bağlanır, bu yüzden migration'ların önceden uygulanmış olması gerekir.
+`.env`'de `CHAT_DATABASE_URL`, `CHAT_MASTER_KEYS`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_CHAT_CLIENT_SECRET`, `MODEL_URL`, `CHAT_REDIS_URL` ve `REQUIRED_CONSENTS` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor. Servis açılırken veritabanına bağlanır, bu yüzden migration'ların önceden uygulanmış olması gerekir.
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` adresi veritabanına ve Redis'e ulaşılıp ulaşılmadığını söyler, ulaşılamıyorsa `503` döner. Testler kökte `uv run pytest` ile çalışır.
 
@@ -70,6 +70,12 @@ Cevabı istek değil, arka plandaki üretici üretir (`application/answer_produc
 Kredi şimdilik gerçek değil. `adapters/approving_credits.py` her rezervi onaylıyor. Faz 5'te yerine `billing` istemcisi gelecek.
 
 Servis kapanırken önce açık akışlar en fazla 30 saniye beklenir (Dockerfile'daki `--timeout-graceful-shutdown`). Sonra tarayıcısı gitmiş cevaplar 30 saniye daha beklenir. Yetişmeyen cevap `failed` (`interrupted`) olarak kaydedilir. Docker süreci 70. saniyede öldürür (`stop_grace_period`).
+
+### Zorunlu onay
+
+Sohbet açma, mesaj gönderme ve yeniden üretme, kullanıcının zorunlu metinleri onaylamış olmasını ister (ADR 0013). `chat` bunu `account`'a sormaz, token'daki `consents` listesine bakar. Gereken metinler ve sürümleri `REQUIRED_CONSENTS` ayarında. Biri eksikse istek `403 consent_required` alır ve hiçbir şey kaydedilmez. Okuma, ad değiştirme, silme ve durdurma onay istemez.
+
+Ayar `account`'takiyle aynı olmalı. `compose.yaml`'da değer tek yerde yazıyor, `chat` oradan alıyor. Ayar boşsa servis açılmaz.
 
 ### Hız sınırı
 

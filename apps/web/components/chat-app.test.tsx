@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { refresh } from "@/test/navigation";
 import { stubPage } from "@/test/page";
 import { META, sse } from "@/test/sse";
 
@@ -47,6 +48,7 @@ const turn = (question: string, answer: string) => {
 };
 
 beforeEach(() => {
+  refresh.mockClear();
   calls = [];
   replies = {
     [messagesOf("c1")]: () => turn("Roma'da ne yapayım?", "Kolezyum'a git."),
@@ -465,4 +467,16 @@ test("silinemeyen sohbet listede ve ekranda kalır, nedeni yazar", async () => {
   await vi.waitFor(() => expect(titles()).toEqual(["Gezi planı", "Kod sorusu"]));
   expect(location.pathname).toBe("/sohbet/c2");
   expect(screen.getByText("Virgül eksik.", VISIBLE)).toBeDefined();
+});
+
+test("zorunlu onay eksikse sayfa yenilenir ve onay ekranı açılır", async () => {
+  replies["POST /api/v1/workspaces/w1/conversations"] = () =>
+    Response.json({ code: "consent_required" }, { status: 403 });
+  replies["POST /auth/renew"] = () => Response.json({ is_consent_missing: true });
+  open();
+
+  fireEvent.change(box(), { target: { value: "Merhaba" } });
+  fireEvent.keyDown(box(), { key: "Enter" });
+
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
 });

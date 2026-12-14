@@ -37,6 +37,8 @@ Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa i
 3. Ekran düz bir HTML formu. Zorunlu kutu boşsa uyarıyı tarayıcı verir. Form `/auth/consents` adresine gider.
 4. Orada kararların hepsi tek istekte `account`'a kaydedilir, sonra token yenilenir. Kayıt başarısız olursa ekran hatayla yeniden açılır.
 
+Onayı sunucu da denetler. `chat` bir soruyu `403 consent_required` ile geri çevirirse tarayıcı `/auth/renew` adresine gider. Orada profil yeniden okunur ve token yenilenir. Onay verilmiş ama token eski kalmışsa soru aynı anahtarla bir kez daha gönderilir, kullanıcı bir şey fark etmez. Onay gerçekten eksikse sayfa yenilenir ve onay ekranı açılır.
+
 Metinler `legal/<tür>/<sürüm>.md` dosyalarında, kullanıcı onları `/yasal/...` adreslerinde giriş yapmadan da okuyabilir. Yayımlanmış dosyayı değiştirmem. Metin değişince yeni sürüm dosyasını ekler ve `compose.yaml`'daki `REQUIRED_CONSENTS` ya da `OPTIONAL_CONSENTS` ayarında sürümü artırırım. Dosyası olmayan bir sürüm sorulursa kullanıcı okuyamadığı metni onaylamasın diye ekran açılmaz. Şimdiki `v1` metinleri taslak (ADR 0013).
 
 ## Cevap nasıl akıyor
@@ -132,6 +134,7 @@ npm run build         # canlıya çıkacak hali derler
 | `app/auth/auth.test.ts`                | Giriş ve çıkış kurallarının testleri                                                  |
 | `app/consent.tsx` | Onay ekranı ve kutuların yanındaki cümleler |
 | `app/auth/consents` | Onay formunu kaydeder |
+| `app/auth/renew` | Onayı eksik görünen token'ı yeniler |
 | `app/yasal/[slug]/[version]` | Sözleşme ve aydınlatma metinlerinin sayfası |
 | `legal/` | Metinlerin sürümlü dosyaları |
 | `lib/legal.ts` | Metinleri dosyadan okur, adreslerini verir |

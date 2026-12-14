@@ -17,7 +17,13 @@ type Server = {
 let requests: Server[];
 let started: (conversationId: string) => void;
 
-const props = () => ({ name: "Ayşe", workspaceId: "w1", onAsked: () => {}, onStarted: started });
+const props = () => ({
+  name: "Ayşe",
+  workspaceId: "w1",
+  onAsked: () => {},
+  onStarted: started,
+  onConsentRequired: () => {},
+});
 
 beforeEach(() => {
   requests = [];

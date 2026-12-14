@@ -91,7 +91,7 @@ def create_app(
     saved = SqlSavedConversations(engine, cipher)
     app.include_router(conversations_router(ManageConversations(saved, model_service)))
     app.include_router(messages_router(read, CancelAnswer(answers, model_service, read)))
-    app.include_router(answers_router(send, read))
+    app.include_router(answers_router(send, read, settings.required_consents))
     add_problem_handlers(app)
     add_answer_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))

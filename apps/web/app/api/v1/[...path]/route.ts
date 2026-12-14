@@ -4,6 +4,7 @@ import { webCookies } from "iron-session";
 import { config } from "@/lib/config";
 import { relay } from "@/lib/gateway";
 import { logError } from "@/lib/log";
+import { problem } from "@/lib/problem";
 import { getSession } from "@/lib/session";
 
 export { handle as DELETE, handle as GET, handle as PATCH, handle as POST };
@@ -23,11 +24,4 @@ async function handle(request: Request) {
     if (!request.signal.aborted) logError("gateway_unreachable", error);
     return problem(502, "service_unavailable");
   }
-}
-
-// Servislerin hata biçimiyle aynı (contracts/openapi/README.md). trace_id yok, çünkü istek
-// gateway'e ulaşmadı ve izi açılmadı.
-function problem(status: number, code: string) {
-  const body = { type: `/problems/${code.replaceAll("_", "-")}`, title: code, status, code };
-  return Response.json(body, { status, headers: { "content-type": "application/problem+json" } });
 }

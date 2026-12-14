@@ -1,7 +1,18 @@
 """chat servisinin ayarları."""
 
+from typing import Annotated, Any
+
 from codit_platform.config import KeycloakSettings, PlatformSettings
-from pydantic import AnyHttpUrl, Field, SecretStr
+from pydantic import AnyHttpUrl, BeforeValidator, Field, SecretStr, StringConstraints
+from pydantic_settings import NoDecode
+
+
+def _split(value: Any) -> Any:
+    return [item.strip() for item in value.split(",")] if isinstance(value, str) else value
+
+
+# Bir onay metni ve sürümü, ör. terms:v1.
+ConsentVersion = Annotated[str, StringConstraints(pattern=r"^[a-z_]+:\w+$")]
 
 
 class ChatSettings(PlatformSettings):
@@ -25,6 +36,12 @@ class ChatApiSettings(ChatKeySettings, KeycloakSettings):
     # chat'in model'i çağırırken kullandığı servis token'ının sırrı.
     keycloak_client_secret: SecretStr = Field(validation_alias="KEYCLOAK_CHAT_CLIENT_SECRET")
     model_url: AnyHttpUrl
+    # Cevap istemek için token'da bulunması gereken onaylar, ör. terms:v1,privacy_notice:v1.
+    # account ile aynı değeri okur (ADR 0013). Varsayılanı yok: unutulursa servis açılmasın.
+    # NoDecode: pydantic-settings listeyi JSON sanıp çözmeye çalışmasın.
+    required_consents: Annotated[frozenset[ConsentVersion], NoDecode, BeforeValidator(_split)] = (
+        Field(min_length=1, validation_alias="REQUIRED_CONSENTS")
+    )
     # Kullanıcı başına hız sınırının sayacı. Adreste parola var.
     redis_url: SecretStr = Field(validation_alias="CHAT_REDIS_URL")
     # Bir kullanıcının dakikada isteyebileceği cevap. Yeni mesaj ve yeniden üretme birlikte sayılır.

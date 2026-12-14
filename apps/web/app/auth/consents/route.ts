@@ -34,7 +34,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    // Onaylar token'da taşınacak (ADR 0013). Yenilenmezse kayıt yine durur.
+    // Onaylar token'da taşınır (ADR 0013). Yenilenmezse kayıt yine durur, ilk soruda
+    // /auth/renew yeniden dener.
     Object.assign(session, await refreshLogin(session.refreshToken));
     await session.save();
   } catch (error) {

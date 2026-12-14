@@ -55,7 +55,14 @@ afterEach(cleanup);
 function open(...messages: ReturnType<typeof message>[]) {
   const saved = { id: "c1", olderCursor: null, ...toTurns(messages) };
   render(
-    <Chat name="Ayşe" workspaceId="w1" saved={saved} onAsked={() => {}} onStarted={() => {}} />,
+    <Chat
+      name="Ayşe"
+      workspaceId="w1"
+      saved={saved}
+      onAsked={() => {}}
+      onStarted={() => {}}
+      onConsentRequired={() => {}}
+    />,
   );
 }
 

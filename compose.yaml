@@ -161,7 +161,7 @@ services:
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
       KEYCLOAK_ACCOUNT_CLIENT_SECRET: ${KEYCLOAK_ACCOUNT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_ACCOUNT_CLIENT_SECRET yok}
       # Sorulan onaylar ve metinlerin güncel sürümü (ADR 0013). Sır değil, bu yüzden burada duruyor.
-      REQUIRED_CONSENTS: terms:v1,privacy_notice:v1
+      REQUIRED_CONSENTS: &required-consents terms:v1,privacy_notice:v1
       OPTIONAL_CONSENTS: product_improvement:v1,marketing:v1
     restart: unless-stopped
 
@@ -318,6 +318,8 @@ services:
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
       KEYCLOAK_CHAT_CLIENT_SECRET: ${KEYCLOAK_CHAT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_CHAT_CLIENT_SECRET yok}
       MODEL_URL: http://model:8000
+      # account'takiyle aynı liste. İkisi farklı olursa onay veren kullanıcı da sohbet edemez.
+      REQUIRED_CONSENTS: *required-consents
       # Kullanıcı başına hız sınırının sayacı burada durur.
       CHAT_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       CHAT_ANSWERS_PER_MINUTE: ${CHAT_ANSWERS_PER_MINUTE:-20}
