@@ -50,6 +50,12 @@ Yazılanları önce form, sonra servis denetler. Formdaki alanların adı sözle
 
 Panelin bilmediği bir yetenek formda seçilemez ama kaydederken kaybolmaz. Bilinen yeteneklerin listesi `lib/model-form.ts` içinde.
 
+## Fiyat yazmak
+
+Admin fiyatı dolar olarak yazar, servis USD mikro-cent ister. Çevirmeyi tam sayıyla yapıyorum, çünkü ondalık sayı (float) tutarı kaydırabilir. Ondalık yalnızca virgülle ayrılır. Nokta kabul edilmez, çünkü `1.500` yazan kişinin bin beş yüzü mü bir buçuğu mu kastettiği belli olmaz. Önbellek fiyatı boşsa `null` gider, `0` ise ücretsiz demektir. Alanların altındaki özet, fiyatın nasıl kaydedileceğini gösterir.
+
+Bu alanları henüz bir sayfa kullanmıyor. Önce model ekleme formu, sonra fiyat ekranı (#247) kullanacak.
+
 ## Siteden farkı
 
 Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 0012'de.
@@ -76,12 +82,14 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/model-status.tsx` | Açma ve kapama düğmeleri, onay penceresi |
 | `components/edit-model.tsx` | Düzenleme formu |
 | `components/text-field.tsx` | Başlığı, açıklaması ve hatası olan yazı alanı |
+| `components/price-fields.tsx` | Fiyat alanları ve altındaki özet |
 | `components/failure.tsx` | Yapılamayan işlemin nedeni ve gerekirse giriş bağlantısı |
 | `components/try-model.tsx` | "Dene" düğmesi ve sonucu |
 | `components/load-failed.tsx` | Modeller servisten okunamayınca çıkan ekran |
 | `lib/try-model.ts` | Deneme isteğini gönderir, sonucu cümleye çevirir |
 | `lib/model-form.ts` | Formda yazılanları denetler, değişen alanları bulur |
 | `lib/save-model.ts` | Değişiklikleri kaydeder, servisin hatasını alanına yazar |
+| `lib/price-form.ts` | Yazılan doları servisin istediği tam sayıya çevirir |
 | `lib/change-status.ts` | Modeli açar ya da kapatır |
 | `lib/models.ts` | Modelleri servisten okur |
 | `lib/price-text.ts` | Fiyatı dolar olarak yazar, yuvarlamaz |

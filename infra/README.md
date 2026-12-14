@@ -344,7 +344,7 @@ $pw = (Select-String -Path .env -Pattern '^KEYCLOAK_DB_PASSWORD=(.*)$').Matches[
 
 LiteLLM model geçididir. `model` servisi metin isteklerini ona gönderir, o da isteği doğru sağlayıcıya iletir. Sağlayıcı anahtarları yalnızca LiteLLM'de durur. Ayarları `infra/litellm/config.yaml` dosyasında. Neden veritabanı kullanmadığı, tekrar denemeyi neden yapmadığı ve harcama tavanının nerede durduğu ADR 0010'da anlatılıyor.
 
-Şimdilik içinde yalnızca `fake-chat` adlı sahte bir model var. Bu model sağlayıcıya gitmez, para harcamaz ve her isteğe aynı cevabı verir.
+Şimdilik içinde yalnızca sahte modeller var. Hiçbiri sağlayıcıya gitmez ve para harcamaz.
 
 Açmak için:
 
@@ -365,7 +365,7 @@ $r = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:4000/v1/chat/compl
 
 Ekranda sahte modelin cümlesi görünür. Son satır cevabı UTF-8 olarak okuyor. Windows PowerShell 5.1'in `Invoke-RestMethod` komutu bu cevaptaki Türkçe harfleri bozuk gösteriyor, bu yüzden onu kullanmadım. İstek gövdesine `"stream": true` eklenirse cevap parça parça (SSE) gelir. Bunu görmek için `curl.exe -N` kullanılabilir.
 
-Dört sahte model var. Hiçbiri para harcamaz.
+Altı sahte model var:
 
 | Model | Ne yapar |
 |---|---|
@@ -373,8 +373,12 @@ Dört sahte model var. Hiçbiri para harcamaz.
 | `fake-slow` | 40 saniye boyunca yarım saniyede bir kelime gönderir. Kopan bağlantıyı ve kapanışı bununla deniyorum. |
 | `fake-error` | Hiç başlamadan `503` döner. |
 | `fake-cut` | Beş kelimeden sonra bağlantıyı kapatır. |
+| `fake-new` | Kısa bir cevap döner. Panelden model eklemeyi bununla deniyorum. |
+| `fake-demo` | Kısa bir cevap döner. Yönetime yapacağım gösterimde panelden ekleyeceğim. |
 
-Son üçünün cevabını `fake-provider` üretir (`infra/fake-provider/server.py`). LiteLLM ona gerçek bir sağlayıcıya gider gibi gider. Dışarıya port açmaz. `docker compose logs fake-provider` her isteğin nasıl bittiğini gösterir. `fake-slow disconnected` satırı, cevap durdurulunca sağlayıcıya giden çağrının da kesildiğini söyler.
+`fake-new` ve `fake-demo` başlangıçta katalogda yoktur, panelden eklenir. Katalogdan model silinmediği için ikisini ayırdım, denemem gösterimdeki adı harcamasın diye.
+
+`fake-slow`, `fake-error` ve `fake-cut` modellerinin cevabını `fake-provider` üretir (`infra/fake-provider/server.py`). LiteLLM ona gerçek bir sağlayıcıya gider gibi gider. Dışarıya port açmaz. `docker compose logs fake-provider` her isteğin nasıl bittiğini gösterir. `fake-slow disconnected` satırı, cevap durdurulunca sağlayıcıya giden çağrının da kesildiğini söyler.
 
 `config.yaml`'ı değiştirdikten sonra LiteLLM'i yeniden başlatmak gerekir:
 

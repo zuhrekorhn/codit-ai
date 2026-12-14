@@ -27,6 +27,17 @@ model_list:
       model: openai/fake-cut
       api_base: http://fake-provider:9000/v1
       api_key: yok
+  # Katalogda olmayan iki model. Panelden yeni model eklemeyi bunlarla deniyorum.
+  # Kataloğa eklenen model silinmez ve geçit adı bir kez kullanılır. Bu yüzden biri
+  # denemeler, diğeri yönetime yapacağım gösterim için ayrıldı.
+  - model_name: fake-new
+    litellm_params:
+      model: openai/fake-new
+      mock_response: "Merhaba, ben panelden eklenen sahte modelim."
+  - model_name: fake-demo
+    litellm_params:
+      model: openai/fake-demo
+      mock_response: "Merhaba, ben gösterim için eklenen sahte modelim."
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

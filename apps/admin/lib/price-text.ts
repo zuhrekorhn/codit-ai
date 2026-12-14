@@ -1,7 +1,7 @@
 // Fiyatı ekranda dolar olarak yazar. Servis USD mikro-cent gönderir, 1 dolar 100.000.000 eder.
 import type { PriceAmounts } from "@codit/api-client";
 
-const MICRO_CENTS_PER_USD = BigInt(100_000_000);
+export const MICRO_CENTS_PER_USD = BigInt(100_000_000);
 
 // Tutar ile $ arasındaki bölünmez boşluk (\u00a0) ikisini aynı satırda tutar.
 // Bölme tam sayıyla yapılır ve sonuç yuvarlanmaz. Çok küçük fiyatlar da olduğu gibi görünür.
