@@ -14,7 +14,7 @@ yok, sadece dinler
 ## Dinlediği olaylar
 message.completed, message.failed, media.completed, media.failed, user.deleted
 
-Medya olaylarının işleyicisi henüz yok, onları Faz 8'de yazacağım. Şu an hiçbir servis medya olayı yayınlamıyor. `user.deleted`'i de `account` #199'da yayınlamaya başlayacak.
+Medya olaylarının işleyicisi henüz yok, onları Faz 8'de yazacağım. Şu an hiçbir servis medya olayı yayınlamıyor.
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.
 

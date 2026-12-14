@@ -50,7 +50,7 @@ Kaynaklar (14 Aralık 2026'da baktım): [ChatGPT hesap silme](https://help.opena
 | 26 Mart | Keycloak'taki kaydı silinir. E-postasını Keycloak dışında tutan servis olmadığı için o da gitmiş olur (yedekler hariç). Aynı e-postayla yeni hesap açılabilir. `account`'taki adı silinir. |
 | 3 yıl sonra | `account`'ta kalan satır ve onay geçmişi silinir. |
 
-26 Mart ile 3 yıl arasında `account`'ta yalnızca bir numara, hesabın açılış ve silinme zamanı ve onay geçmişi kalır. Bunlar silmenin yapıldığını gösteren kayıttır. Numaranın kime ait olduğu artık bulunamaz. Bunun karşılığında, 25 günden sonra "bu onayı şu kişi vermişti" de diyemem. Danışmana bunun yeterli olup olmadığını soracağım.
+26 Mart ile 3 yıl arasında `account`'ta yalnızca kullanıcının ve çalışma alanının numarası, hesabın açılış ve silinme zamanı ve onay geçmişi kalır. Bunlar silmenin yapıldığını gösteren kayıttır. Numaranın kime ait olduğu artık bulunamaz. Bunun karşılığında, 25 günden sonra "bu onayı şu kişi vermişti" de diyemem. Danışmana bunun yeterli olup olmadığını soracağım.
 
 ### Aynı e-postayla yeniden üye olmak
 
@@ -63,6 +63,27 @@ Bunu yerel Keycloak'ta denedim (14 Aralık 2026).
 | 25 günden sonra | Aynı e-postayla üye olur. Yeni ve boş bir hesabı olur, eski hesabıyla bağı yoktur. |
 
 İlk iki metin giriş sayfasının temasında duruyor (`infra/keycloak/themes/codit`). Süre değişince onlar da değişmeli, `tests/infra/test_keycloak_theme.py` bunu denetliyor.
+
+### Denemenin sonucu
+
+14 Aralık 2026'da yerelde geçici bir kullanıcıyla üye oldum, onay verdim, iki sohbet açtım, bir cevabı beğendim ve sohbetlerden birini sildim (#205). Sonra hesabı sildim. Kullanıcının kimliklerini, e-postasını, adını ve mesajlarının numaralarını beş veritabanının bütün tablolarında aradım.
+
+| Veritabanı | Silmeden ve temizlik görevinden sonra ne kaldı | Ne zaman gidecek |
+| --- | --- | --- |
+| `chat` | Sohbet, mesaj, beğeni ve istek anahtarı kalmadı. Silinmiş hesaplar listesinde bir satır ve gönderilmiş iki olay kaldı. | Olaylar 7 gün, liste satırı 3 yıl sonra |
+| `usage` | İki kullanım kaydı kaldı. İçlerinde kullanıcı ve çalışma alanı yok, mesaj numarası var. Silinmiş hesaplar listesinde bir satır kaldı. | Kayıtlar 2 yıl, liste satırı 3 yıl sonra |
+| `account` | Profil, çalışma alanı, üyelik, dört onay kararı ve gönderilmiş iki olay kaldı. | Olaylar 7 gün, ad 25 gün, kalanlar 3 yıl sonra |
+| Keycloak | Kapatılmış kullanıcı kaydı, parolanın hash'i ve e-posta kaldı. Oturumlar silindi. | 25 gün sonra |
+| `model` | Hiçbir şey yok. Bu servis kullanıcıyı tanımıyor. | |
+
+Sonuç yukarıdaki tablolarla uyuşuyor. Önceden sildiğim sohbet de 30 günü beklemeden gitti. Silinen hesapla giriş yapamadım. E-posta, ad ve mesaj metni log'larda da yoktu.
+
+Veritabanlarının dışında bu belgede yazmayan iki yer buldum:
+
+- **Dinleyeni olmayan kuyruklar.** `billing` ve `media-jobs` henüz yazılmadığı için olayları RabbitMQ'da birikiyor. `billing.events` kuyruğundaki olayda kullanıcının ve mesajın numarası birlikte duruyor. Bu kuyruk boşalana kadar, isimsiz kullanım kaydının kime ait olduğu oradan bulunabilir. Kuyrukları servisleri açarken boşaltacağım (#49, #52).
+- **İzler (Tempo).** İsteğin adresinde çalışma alanının, sohbetin ve Keycloak kaydının numarası geçiyor. Yerelde izler konteynerle birlikte siliniyor. Staging'i kurarken izlere ve log'lara bir saklama süresi koyacağım (#49).
+
+`billing.events` kuyruğunu ve izleri dışarıdan kullanıcı almadan önce çözeceğim.
 
 ## Silmeden sonra gelen veri
 

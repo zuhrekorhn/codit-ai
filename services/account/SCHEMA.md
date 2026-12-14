@@ -309,7 +309,7 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 - Deneme oturumları kaç gün saklanacak? (Öneri: anonim sohbetle aynı, 7 gün.)
 - Veri indirme dosyasını hangi servis toplayacak? Faz 5'te karar verilecek (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md#veri-indirme)).
 - Onay listesi ve metinler doğru mu? Geçici liste ADR 0013'te, KVKK danışmanı teyit edecek (#19).
-- Hash için kullanılan gizli anahtar nasıl değiştirilecek? Faz 2'de anahtar yönetimiyle birlikte karar verilecek.
+- Hash için kullanılan gizli anahtar nasıl değiştirilecek? Faz 5'te deneme oturumunu yazarken karar vereceğim.
 - Ücretsiz mesaj düşüldükten sonra cevap bizim taraftaki bir hatayla üretilemezse hak geri verilecek mi? (Öneri: evet, `message.failed` ile; dinleyici eklenince karar verilir.)
-- Cihaz parmak izini arayüz nasıl üretecek? Faz 4'te arayüz yazılırken seçilecek.
+- Cihaz parmak izini arayüz nasıl üretecek? Faz 5'te deneme oturumunu yazarken seçeceğim.
 - Günlük toplam ücretsiz mesaj tavanı kaç olacak? (Yönetim; aylık API bütçesiyle birlikte. Değer sonradan admin panelden değiştirilebilir.)

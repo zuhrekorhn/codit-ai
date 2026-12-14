@@ -1,7 +1,7 @@
 # STATUS
 
 Güncelleme: 2026-12-14
-Faz: 1 ve 2 bitti (Faz 1'in dış cevapları #19'da, Faz 4'e taşındı), Faz 3'ün dilim A'sının kodu bitti (#101–#110) · Sprint 2 (14–20 Aralık): #111, #163–#166
+Faz: 1, 2 ve 3. fazların işleri bitti, Faz 3'ün kapanışı #205'te. Sırada Faz 4 var (#48). Sprint 2 (14–20 Aralık)
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ## Son yapılanlar
@@ -232,15 +232,13 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #203: arayüz artık Content-Security-Policy başlığı gönderiyor. Sayfaya sızan yabancı bir betik çalışmıyor, sayfa da başka bir sitenin içine alınamıyor. Next.js'in kendi betiklerine her istekte değişen bir değer (nonce) yazdırıyorum. Bunun için `/yasal` sayfaları ve 404 sayfası artık derlenirken değil, istek gelince üretiliyor. Kuralları geliştirme modunda ve canlı derlemede tarayıcıda denedim.
 - #213: izinler ekranını yazdım. Kullanıcı hesap menüsünden açıyor, isteğe bağlı izinlerini tek düğmeyle verip geri alıyor. Onayladığı metinleri ve onay tarihlerini de görüyor. Zorunlu onayın yanında, geri almak için hesabın silinmesi gerektiği yazıyor. Ekranı tarayıcıda klavyeyle ve telefon genişliğinde geçici bir kullanıcıyla denedim.
 - #204: CI artık servis imajlarını Grype ile tarıyor. Düzeltmesi çıkmış yüksek ya da kritik bir açık varsa kırmızı oluyor, düzeltmesi çıkmamış açıkları yalnızca listeliyor. İlk taramada dört imajda da OpenSSL ve glibc'den gelen 11 yüksek seviyeli açık çıktı. Dockerfile'lara Debian güncellemesini ekleyip bunları kapattım. Düzeltmesi henüz olmayan 17 yüksek seviyeli açık kaldı, hepsi Debian paketlerinde. Kural ve komutlar `infra/README.md`'de.
+- #205: Faz 3'ü geçici bir kullanıcıyla baştan sona denedim. Üye olma, onay, sohbet, beğeni ve hesap silme çalıştı. Hesap silindikten sonra beş veritabanına tek tek baktım, kalan veri `docs/DATA_RETENTION.md`'deki sürelerle uyuşuyor. Veritabanlarının dışında iki yer buldum: dinleyeni olmayan kuyruklar ve izler. İkisini de o belgeye ve ilgili fazların issue'larına yazdım. Bütün testler, `smoke_check.py` ve CI geçiyor.
 
 ## Sıradaki adım
-- Faz 3'ü kapatmak (#205).
-- Dilim C'nin alt issue'ları #191–#205. Hesap silme olayını dinleyen servisler (#197, #198), olayı gönderen uçtan (#199) önce bitecek. Yoksa olaylar işlenmeden kalır.
-- Sprint 1 bitti (#2–#7, #9, #10, #55). Sprint 2'yi öne aldık: #11, #12 ve #13 bitti, yani ilk mesajın üç API'si (account, chat, model) hazır.
-- Faz 2: #23–#26 kapandı. Kök yapılandırma ayrıca bağımsız incelemeden geçti (#60), ilk servise kalan notlar #30'da. Dependabot ilk PR'ını açtı (#59, gitleaks 8.30.1); CI'daki sürüm #61 ile eşitleniyor. Docker hazırlığını (#27), PostgreSQL ile Redis'i (#28) ve RabbitMQ'yu (#17, #29) bitirdim. chat iskeletinden (#30) önce Faz 1'in açık kalan işlerini bitiriyorum. Yol haritasında bunlar Docker işleriyle aynı sprintte duruyor. #8, #21 ve #18'i bitirdim. #20'yi (ADR 0006 iskeleti) de bitirdim. #22 ile Faz 1'i kapattım, milestone da kapandı. Dış cevap bekleyen #19'u Faz 4 milestone'una taşıdım, çünkü sorularının en erken son tarihi Faz 4'ten önce. Kendi fazlarına taşıdığım billing, usage ve media-jobs sözleşmelerinin (#14, #15, #16) başlıklarındaki "1.x" numarasını kaldırdım ve onları fazlarının ana issue'larına (#49, #50, #52) ekledim. Faz 8 ve Faz 9 milestone'larının açıklamaları yer değiştirmişti, onları da düzelttim. #30'u iki PR'da bitirdim (paket, katmanlar, `/health`, import kuralları, Dockerfile). #31 ile `libs/platform`'a config ve log'u ekledim. #32'yi iki PR'da bitirdim (veritabanı bağlantısı, Alembic ve chat'in migration klasörü). #33 ile migration testine geri alma turunu ekledim. #34 ile sırların ve şifreleme anahtarlarının yönetimine karar verdim (ADR 0009). #35 ile LiteLLM'i sahte modelle kurdum (ADR 0010). #36 ile Keycloak'ı kurdum ve token alma betiğini yazdım. #37'yi ADR 0004'teki karara bağlayarak kapattım. #38 ile Traefik'i, #39 ile izlemeyi (otel-lgtm) kurdum. #40 ile izlemeyi (OpenTelemetry) kurdum. #41 ile outbox yazıcıyı kurdum ve chat'in ilk migration'ını yazdım. #42 ile outbox relay'ini kurdum ve chat'in worker sürecini (`chat-worker`) açtım. #43'ü iki PR'da bitirdim (tek olayı işleyen `process_event` ve kuyruğu dinleyen `run_consumer`). #44'ün ilk parçasını (zaman aşımı, tekrar deneme, akan cevap, izleme) bitirdim. İkinci parçayla devre kesiciyi, üçüncü parçayla servis token'ını ekledim ve #44'ü bitirdim. #45'te mypy'yi servis başına çalıştırdım. account, model ve usage iskeletlerini de kurdum ve #45'i bitirdim. #46 ile Faz 2'yi kapattım. Artık `docker compose --profile "*" up -d --build --wait` her şeyi açıyor ve `scripts/smoke_check.py` parçaların birbirini gördüğünü denetliyor. Sırada Faz 3 var. Faz 3'ün başında ana issue'yu alt issue'lara böleceğim. Çağrılan servisin token'ı doğrulaması ve `azp`'ye göre izin vermesi, ilk `/internal/` ucuyla birlikte gelecek. Staging kurulurken `chat`'i en az iki kopya çalıştıracağım ve kopyaları sırayla yenileyeceğim (ADR 0011). Staging kurulurken otel-lgtm'in yerine Grafana, Loki, Tempo ve Prometheus ayrı ayrı kurulacak. Staging kurulurken realm'in ortamlar arasında aynı kalması için keycloak-config-cli gibi bir aracı değerlendireceğim, çünkü Keycloak realm varsa dosyadaki değişikliği görmüyor. Gerçek API anahtarları Ocak'ta gelince her sağlayıcıda aylık harcama limitini ve veri ayarlarını kontrol edeceğim (ADR 0010). #19'daki soru listelerini kişilere ben göndereceğim.
-- Sprint 2 (14–20 Ara): #11–#13 (account, chat, model OpenAPI), #19 soru listelerinin gönderilmesi; Faz 2 başlangıcı #23–#26 (uv, kök yapılandırma, CI, Dependabot). Python araçlarının kurulumu Zühre'nin kendi terminalinde yapılır.
-- Paralel: e-ticaret sorumlusuna POS sorusu (#19). API anahtarları için yönetime tek sayfalık açıklama Ocak ortasında birlikte hazırlanır.
-- Sahipsiz konular 4–8 ilgili fazlara dağıtıldı: e-posta → Faz 9, dosya yükleme → Faz 8, denetim logu → #18, içerik denetimi → Faz 10, veri indirme → Faz 3 başı.
+- Faz 4'ü (#48) alt issue'lara böleceğim. Sonra #205'i, #47'yi ve Faz 3 milestone'unu kapatacağım.
+- Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekliyor. Anahtarlar için yönetime tek sayfalık bir açıklama hazırlayacağım. Anahtarlar gelince her sağlayıcıda aylık harcama limitini ve veri ayarlarını kontrol edeceğim (ADR 0010).
+- #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini ve denetim kaydının saklama süresini Faz 4'ten önce öğrenmem gerekiyor.
+- Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.
 
 ## Sahipsiz konular
 
@@ -254,23 +252,23 @@ Olay listesinde karar verilecek (servisler arası akış):
 
 Sahibi hiç olmayan sorumluluklar:
 
-4. E-posta bildirimleri (abonelik bitiyor, ödeme alınamadı, fatura, kampanya). Keycloak yalnızca kendi e-postalarını atar. Öneri: `account` (kullanıcıyı ve pazarlama onayını bilir).
-5. Sohbete dosya yükleme (görsel, PDF). `media-jobs` yalnızca üretilen medyayla ilgilidir. Öneri: `chat`, dosya MinIO'da.
+4. E-posta bildirimleri (abonelik bitiyor, ödeme alınamadı, fatura, kampanya). Keycloak yalnızca kendi e-postalarını atar. Öneri: `account` (kullanıcıyı ve pazarlama onayını bilir). Kararı Faz 9'da vereceğim (#53).
+5. Sohbete dosya yükleme (görsel, PDF). `media-jobs` yalnızca üretilen medyayla ilgilidir. Öneri: `chat`, dosya MinIO'da. Görsel için kararı Faz 8'de vereceğim (#52), PDF yayından sonraya kaldı.
 6. Admin denetim logu. **Karar verildi (2026-12-10, ADR 0008):** her servis kendi `tbl_audit_logs` tablosunda, değişiklikle aynı transaction'da tutar.
-7. İçerik denetimi ve kullanıcı engelleme. "İçerik denetçisi" rolü var, işi yapacak veri yok. Öneri: şikâyetler `chat`'te, engelleme `account`'ta.
+7. İçerik denetimi ve kullanıcı engelleme. "İçerik denetçisi" rolü var, işi yapacak veri yok. Öneri: şikâyetler `chat`'te, engelleme `account`'ta. Faz 10'da yapacağım (#54).
 8. KVKK veri indirme talebi. **Karar verildi (2026-12-14):** ayarlardan istenen bir dosya olacak, Faz 5'te yazılacak. Dosyayı hangi servisin toplayacağı o zaman seçilecek (#49).
 
 Sonraki fazlarda karar verilecek:
 
-9. Beğeni/beğenmeme verisi (router v2 buna dayanır). Sahibi `chat`. Ucu, tablosu ve düğmeleri #201'de bitti. Router'ın bu veriyi `chat`'ten nasıl alacağına router v2'den önce karar vereceğim. Silinen sohbetin beğenisi de silindiği için o zamana kadar silinenler veriye girmeyecek.
-10. Maliyet alarmı. Faz 6; muhtemelen `usage` + Grafana.
-11. Günlük döviz kuru (dolar fiyat, TL tahsilat). ADR 0006 taslağında öneri `billing`, karar Faz 6'dan önce.
-12. 🔴 **Sonradan düzeltilecek: silinen sohbet eğitim için de kayboluyor.** İzinli mesajları eğitim verisi olarak dışa aktaran işi henüz yazmadım. Bu veri benim için çok değerli, kaybetmek istemiyorum. Planım ve avukata soracaklarım [ADR 0009](adr/0009-sirlar-ve-mesaj-sifreleme.md)'da.
+9. Beğeni/beğenmeme verisi (router v2 buna dayanır). Sahibi `chat`. Ucu, tablosu ve düğmeleri #201'de bitti. Router'ın bu veriyi `chat`'ten nasıl alacağına router v2'den önce karar vereceğim (#54). Silinen sohbetin beğenisi de silindiği için o zamana kadar silinenler veriye girmeyecek.
+10. Maliyet alarmı. Faz 6 (#50), muhtemelen `usage` ve Grafana ile.
+11. Günlük döviz kuru (dolar fiyat, TL tahsilat). ADR 0006 taslağında öneri `billing`, karar Faz 6'dan önce. Kuru Faz 9'da kullanacağım (#53).
+12. 🔴 **Sonradan düzeltilecek: silinen sohbet eğitim için de kayboluyor.** İzinli mesajları eğitim verisi olarak dışa aktaran işi henüz yazmadım. Bu veri benim için çok değerli, kaybetmek istemiyorum. Planı avukatın cevabından sonra Faz 5'te yapacağım (#49). Planım ve avukata soracaklarım [ADR 0009](adr/0009-sirlar-ve-mesaj-sifreleme.md)'da.
 
 ## Açık sorular ve engeller
-- Tahmindeki token sayısı bir yaklaşım olacak, kesin üst sınır değil. Gerçek maliyet rezervi aşarsa `billing`'in aradaki farkı nasıl düşeceği şemada yazmıyor. Buna Faz 5'te rezerv kodunu yazmadan önce karar vereceğim.
+- Tahmindeki token sayısı bir yaklaşım olacak, kesin üst sınır değil. Gerçek maliyet rezervi aşarsa `billing`'in aradaki farkı nasıl düşeceği şemada yazmıyor. Buna Faz 5'te rezerv kodunu yazmadan önce karar vereceğim (#49).
 - Keycloak'ta e-posta ayarı yok, bu yüzden parola sıfırlama e-postası gidemiyor. Sayfa yine de "birazdan sana bir bağlantı gelecek" diyor. Dışarıdan kullanıcı almadan önce Faz 5'te düzelteceğim (#49).
-- Tarayıcı servislere arayüzün sunucusu üzerinden ulaşacak. O zaman Traefik bütün kullanıcıları tek IP'den görür, IP başına hız sınırı ve misafirin deneme hakkı yanlış çalışır. Gerçek IP'nin nasıl taşınacağını en geç Faz 5'teki misafir denemesinden önce çözeceğim.
+- Tarayıcı servislere arayüzün sunucusu üzerinden ulaşıyor. Bu yüzden Traefik bütün kullanıcıları tek IP'den görüyor, IP başına hız sınırı ve misafirin deneme hakkı bu haliyle yanlış çalışır. Gerçek IP'nin nasıl taşınacağını en geç Faz 5'teki misafir denemesinden önce çözeceğim (#49).
 - PostgreSQL'in benzersizlik hatası, çakışan değeri kendi ayrıntı satırında yazıyor (`Key (email)=(...) already exists`). `hide_parameters` bunu gizlemiyor. account'un `keycloak_sub` alanında bunu `ON CONFLICT DO NOTHING` ile çözdüm, çakışma hata vermiyor. Kişisel veri taşıyan bir alana UNIQUE koyan sonraki tablolarda da aynısını yapacağım.
 - Repo şimdilik kişisel GitHub hesabında; Codit organizasyonu açılınca oraya taşınacak. Dış inceleme bitti ve repoyu yeniden özele aldım. Git e-postasını GitHub'ın noreply adresine çevireceğim.
 - Kayıttan sonra taslak mesaj kredi olmadığı için 402 alıyor. Seçenekler: küçük, süreli, yalnızca ucuz modelde geçen bir hoş geldin kredisi (`trial` kaynağı; maliyet bizde, bot riski var) ya da kayıttan sonra plan seçme ekranı (Abacus'a yakın). Faz 5'ten önce yönetimle karar verilecek.

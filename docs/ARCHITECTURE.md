@@ -1,6 +1,8 @@
 # Mimari
 
-Son güncelleme: 8 Aralık 2026. Bu dosya mimarinin özetidir (Mikroservis Mimari Planı v2).
+Son güncelleme: 14 Aralık 2026. Bu dosya mimarinin özetidir (Mikroservis Mimari Planı v2).
+
+Belge bitmiş ürünü anlatır. Faz 3'ün sonunda `account`, `chat`, `model`, `usage` ve kullanıcı arayüzü çalışıyor. `billing`, `media-jobs`, admin paneli ve MinIO henüz yok. `billing` gelene kadar `chat` her rezerv isteğini kendi içinde onaylıyor.
 
 ## Genel bakış
 
@@ -23,7 +25,7 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
 | Servis | Sorumluluk | Sahip olduğu veri | Yayınladığı olaylar |
 | --- | --- | --- | --- |
 | `account` | Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması | profiller, çalışma alanları, üyelikler, onaylar, deneme oturumları | `user.registered`, `user.deleted` |
-| `chat` | Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE) | sohbetler, mesajlar (şifreli), outbox | `message.completed`, `message.failed` |
+| `chat` | Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE) | sohbetler, mesajlar (şifreli), beğeniler, outbox | `message.completed`, `message.failed` |
 | `model` | Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | şimdilik yok |
 | `billing` | Kredi defteri, rezerv ve kesinleştirme, abonelik ve paketler, ödeme, e-Arşiv fatura | defter kayıtları, rezervler, abonelikler, ödemeler, faturalar | şimdilik yok |
 | `usage` | Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporları | kullanım olayları, günlük özetler | yok, sadece dinler |
@@ -45,6 +47,7 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | chat → model (tahmini maliyet ve seçim, sonra cevap) | HTTP; cevap SSE ile streaming |
 | chat → billing (rezerv; tutar USD mikro-cent, krediye `billing` çevirir) | HTTP, senkron |
 | chat → account (ücretsiz deneme hakkını düşme; deneme oturumunun kime bağlandığı; misafir token'ının açık anahtarları) | HTTP, senkron |
+| account → Keycloak (kullanıcının kimliklerini ve onaylarını yazma, silinen hesabı kapatma ve silme) | HTTP, senkron. Hesap silerken Keycloak cevap vermezse `account-worker` yeniden dener |
 | media-jobs → billing (rezerv ve plan kontrolü) | HTTP, senkron |
 | media-jobs → model (katalog ve birim fiyat) | HTTP, senkron |
 | model → LiteLLM | HTTP (OpenAI formatı) |
