@@ -27,7 +27,7 @@ uv sync --all-packages      # geliştirme araçlarını ve servislerin bağıml�
 uv run pre-commit install   # commit öncesi kontrolleri açar
 ```
 
-Arayüzü çalıştırmak ve kontrol etmek için: [apps/web/README.md](apps/web/README.md).
+Arayüzü çalıştırmak ve kontrol etmek için: [apps/web/README.md](apps/web/README.md). Yönetim paneli için: [apps/admin/README.md](apps/admin/README.md).
 
 Elle kontrol:
 

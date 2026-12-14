@@ -6,12 +6,13 @@
     "node": ">=26"
   },
   "workspaces": [
-    "apps/web",
+    "apps/*",
     "packages/*"
   ],
   "scripts": {
     "dev": "npm run dev -w @codit/web",
-    "build": "npm run build -w @codit/web",
+    "dev:admin": "npm run dev -w @codit/admin",
+    "build": "npm run build --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write apps packages",
     "format:check": "prettier --check apps packages",
