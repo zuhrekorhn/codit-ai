@@ -32,6 +32,7 @@ erDiagram
         timestamptz updated_at
         timestamptz deleted_at "NULL: hesap açık"
         timestamptz identity_closed_at "NULL: giriş kapatılmadı"
+        timestamptz identity_erased_at "NULL: kimlik duruyor"
     }
     tbl_workspaces {
         uuid id PK
@@ -84,12 +85,13 @@ erDiagram
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. Diğer servisler kullanıcıyı bu kimlikle anar (`created_by`, `user_id`). |
-| `keycloak_sub` | text | hayır | Keycloak'taki kullanıcı kimliği (token'daki `sub`). Değişmez. |
-| `display_name` | text | hayır | Ekranda görünen ad. İlk girişte token'daki addan doldurulur, kullanıcı değiştirebilir. |
+| `keycloak_sub` | text | hayır | Keycloak'taki kullanıcı kimliği (token'daki `sub`). Hesap açıkken değişmez. Kimliği silinen hesapta `deleted:` ile başlayan ve kişiyi göstermeyen bir değer yazar. |
+| `display_name` | text | hayır | Ekranda görünen ad. İlk girişte token'daki addan doldurulur, kullanıcı değiştirebilir. Kimliği silinen hesapta "Silinmiş kullanıcı" yazar. |
 | `created_at` | timestamptz | hayır | Profilin açıldığı zaman (ilk giriş). |
 | `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
 | `deleted_at` | timestamptz | evet | Hesap silme talebinin alındığı zaman. Boşsa hesap açıktır. |
 | `identity_closed_at` | timestamptz | evet | Silinen hesabın Keycloak'taki girişinin kapatıldığı zaman. `deleted_at` doluyken bu boşsa `account-worker` kapatmayı yeniden dener. |
+| `identity_erased_at` | timestamptz | evet | Keycloak'taki kaydın silindiği ve buradaki adın değiştirildiği zaman. Bu boşken satır 3 yıl dolsa da silinmez, çünkü Keycloak'taki kaydı bulmanın tek yolu `keycloak_sub` değeridir. |
 
 Kurallar:
 
@@ -225,7 +227,7 @@ Ayarlar az ve seyrek değiştiği için `account` bunları kısa süre (öneri: 
 
 Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `account` şu olayları yayınlar: `user.registered`, `user.deleted`. Şemaları `contracts/events/` altındadır.
 
-Olayları `account-worker` RabbitMQ'ya taşır. Gönderilmiş satırları 7 gün sonra yine o siler (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)).
+Olayları `account-worker` RabbitMQ'ya taşır. Gönderilmiş satırları 7 gün sonra yine o siler (`adapters/cleanup.py`, bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)).
 
 `account` şimdilik hiçbir olay dinlemediği için `tbl_processed_events` tablosu yoktur. İlk dinlenen olayla birlikte eklenecek.
 
@@ -283,7 +285,7 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 1. Kullanıcı son 5 dakika içinde parolasını girmiş olmalıdır (token'daki `auth_time`); değilse arayüz onu Keycloak'ta yeniden giriş yapmaya yollar.
 2. Tek bir transaction içinde `deleted_at` dolar ve `user.deleted` olayı `tbl_outbox` tablosuna yazılır.
 3. `account` kullanıcıyı Keycloak'ta devre dışı bırakır ve bütün oturumlarını kapatır; kullanıcı yeni token alamaz. Bitince `identity_closed_at` dolar. Başarısız olursa `account-worker` dakikada bir yeniden dener.
-4. 25 gün sonra `account-worker` Keycloak'taki kaydı siler, başarılı olunca `tbl_users` satırındaki `display_name` ve `keycloak_sub` değerlerinin yerine kişiyi göstermeyen değerler yazar. Keycloak cevap vermezse bir sonraki turda yeniden dener. Satırın kendisi onay geçmişiyle birlikte kalır.
+4. 25 gün sonra `account-worker` Keycloak'taki kaydı siler, başarılı olunca `tbl_users` satırındaki `display_name` ve `keycloak_sub` değerlerinin yerine kişiyi göstermeyen değerler yazar ve `identity_erased_at` dolar. Keycloak cevap vermezse bir sonraki turda yeniden dener. Satırın kendisi onay geçmişiyle birlikte kalır.
 5. Hesap silindikten 3 yıl sonra satır, çalışma alanı, üyelik ve onaylar silinir.
 6. Silinmiş hesapla gelen istekler `409 account_deleted` alır. Elde kalan erişim token'ı en fazla token ömrü kadar diğer servislerde geçerli kalır (bilinen sınır, bkz. `contracts/openapi/README.md`).
 

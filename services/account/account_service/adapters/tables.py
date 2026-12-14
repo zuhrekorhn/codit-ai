@@ -42,6 +42,8 @@ users = Table(
     Column("deleted_at", DateTime(timezone=True)),
     # Silinen hesabın Keycloak'taki girişi kapatılınca dolar. O zamana kadar worker dener.
     Column("identity_closed_at", DateTime(timezone=True)),
+    # Keycloak'taki kayıt silinip buradaki ad ve kimlik değiştirilince dolar.
+    Column("identity_erased_at", DateTime(timezone=True)),
 )
 
 workspaces = Table(

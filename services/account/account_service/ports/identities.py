@@ -28,3 +28,7 @@ class IdentityRemoval(Protocol):
         IdentityProviderUnavailableError fırlatır.
         """
         ...
+
+    async def erase(self, subject: str) -> None:
+        """Kişinin kaydını kalıcı olarak siler. Kuralları close ile aynıdır."""
+        ...

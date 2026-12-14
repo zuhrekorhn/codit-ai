@@ -14,6 +14,7 @@ from codit_platform.http_client import (
 
 from account_service.adapters.keycloak import KeycloakIdentityProvider
 from account_service.domain.profile import AssignedIds, TokenClaims
+from account_service.ports.identities import IdentityProviderUnavailableError
 
 pytestmark = pytest.mark.anyio
 IDS = AssignedIds(uuid.uuid4(), frozenset({uuid.uuid4(), uuid.uuid4()}))
@@ -40,6 +41,8 @@ class Keycloak:
         }
         self.token_status = 200
         self.put_status = 204
+        self.delete_status = 204
+        self.deleted = False
         self.updates: list[dict[str, Any]] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
@@ -51,6 +54,9 @@ class Keycloak:
         assert request.headers["authorization"] == "Bearer t-1"
         if request.method == "GET":
             return httpx2.Response(200, json=self.user)
+        if request.method == "DELETE":
+            self.deleted = True
+            return httpx2.Response(self.delete_status)
         self.updates.append(json.loads(request.content))
         return httpx2.Response(self.put_status)
 
@@ -104,3 +110,21 @@ async def test_yazilamazsa_servis_yok_hatasi_verir(field: str, status: int) -> N
 
     with pytest.raises(ServiceUnavailableError):
         await _provider(keycloak).save_claims("kc-1", CLAIMS)
+
+
+@pytest.mark.parametrize("status", [204, 404])
+async def test_kayit_silinir_zaten_yoksa_hata_vermez(status: int) -> None:
+    keycloak = Keycloak()
+    keycloak.delete_status = status
+
+    await _provider(keycloak).erase("kc-1")
+
+    assert keycloak.deleted
+
+
+async def test_kayit_silinemezse_sonra_denenecegi_anlasilir() -> None:
+    keycloak = Keycloak()
+    keycloak.delete_status = 403
+
+    with pytest.raises(IdentityProviderUnavailableError):
+        await _provider(keycloak).erase("kc-1")

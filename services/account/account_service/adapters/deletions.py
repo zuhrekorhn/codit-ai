@@ -1,13 +1,18 @@
 """Silinen hesapların PostgreSQL'deki kaydı (ports/deletions.py arayüzünün gerçek hali)."""
 
 import uuid
+from datetime import timedelta
 
 from codit_platform.outbox import write_event
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from account_service.adapters.tables import outbox, users, workspaces
-from account_service.domain.deletion import DeletedAccount
+from account_service.domain.deletion import (
+    ERASED_DISPLAY_NAME,
+    DeletedAccount,
+    erased_subject,
+)
 
 
 class SqlAccountDeletions:
@@ -56,4 +61,35 @@ class SqlAccountDeletions:
         async with AsyncSession(self._engine) as session, session.begin():
             await session.execute(
                 update(users).where(users.c.id == user_id).values(identity_closed_at=func.now())
+            )
+
+    async def waiting_to_erase(
+        self, older_than: timedelta, limit: int
+    ) -> tuple[DeletedAccount, ...]:
+        # Silinme zamanını veritabanı yazar, süre de onun saatiyle ölçülür.
+        waiting = (
+            select(users.c.id, users.c.keycloak_sub)
+            .where(
+                users.c.deleted_at < func.now() - older_than,
+                users.c.identity_erased_at.is_(None),
+            )
+            .order_by(users.c.deleted_at)
+            .limit(limit)
+        )
+        async with AsyncSession(self._engine) as session:
+            return tuple(DeletedAccount(*row) for row in await session.execute(waiting))
+
+    async def mark_erased(self, user_id: uuid.UUID) -> None:
+        async with AsyncSession(self._engine) as session, session.begin():
+            await session.execute(
+                update(users)
+                .where(users.c.id == user_id)
+                .values(
+                    display_name=ERASED_DISPLAY_NAME,
+                    keycloak_sub=erased_subject(user_id),
+                    # Kaydı silinen kişi giriş de yapamaz, kapatılmayı beklemesine gerek kalmaz.
+                    identity_closed_at=func.coalesce(users.c.identity_closed_at, func.now()),
+                    identity_erased_at=func.now(),
+                    updated_at=func.now(),
+                )
             )

@@ -1,9 +1,11 @@
-"""Kullanım senaryoları: hesabı siler ve kişinin girişini kapatır (DELETE /v1/me)."""
+"""Kullanım senaryoları: hesabı siler (DELETE /v1/me), kişinin girişini kapatır ve süresi
+dolunca kimliğini siler."""
 
 import logging
 from datetime import UTC, datetime
 
 from account_service.domain.deletion import (
+    IDENTITY_KEPT_FOR,
     DeletedAccount,
     ReauthenticationRequiredError,
     signed_in_recently,
@@ -14,8 +16,9 @@ from account_service.ports.profiles import ProfileRepository
 
 logger = logging.getLogger(__name__)
 
-# Worker'ın bir turda kapatmayı denediği en fazla hesap.
-BATCH_SIZE = 20
+# Worker'ın bir turda denediği en fazla hesap.
+CLOSE_BATCH = 20
+ERASE_BATCH = 100
 
 
 class CloseIdentities:
@@ -26,7 +29,7 @@ class CloseIdentities:
         self._identities = identities
 
     async def __call__(self) -> None:
-        for account in await self._deletions.waiting_to_close(BATCH_SIZE):
+        for account in await self._deletions.waiting_to_close(CLOSE_BATCH):
             await self.close(account)
 
     async def close(self, account: DeletedAccount) -> None:
@@ -37,6 +40,24 @@ class CloseIdentities:
             logger.warning("account.identity_not_closed", extra={"user_id": str(account.user_id)})
             return
         await self._deletions.mark_closed(account.user_id)
+
+
+class EraseIdentities:
+    """Silineli 25 gün olan hesapların kimliğini siler. account-worker saatte bir çağırır."""
+
+    def __init__(self, deletions: AccountDeletions, identities: IdentityRemoval) -> None:
+        self._deletions = deletions
+        self._identities = identities
+
+    async def __call__(self) -> None:
+        for account in await self._deletions.waiting_to_erase(IDENTITY_KEPT_FOR, ERASE_BATCH):
+            try:
+                await self._identities.erase(account.subject)
+            except IdentityProviderUnavailableError:
+                # Buradaki kimlik değişmez, yoksa Keycloak'taki kayıt bir daha bulunamazdı.
+                logger.error("account.identity_not_erased", extra={"user_id": str(account.user_id)})
+                continue
+            await self._deletions.mark_erased(account.user_id)
 
 
 class DeleteAccount:

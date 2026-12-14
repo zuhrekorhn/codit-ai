@@ -7,6 +7,11 @@ from datetime import datetime, timedelta
 # Silme geri alınamaz. Açık kalmış bir bilgisayarda başkası hesabı silemesin diye kullanıcı
 # parolasını bu süre içinde girmiş olmalıdır.
 SIGN_IN_VALID_FOR = timedelta(minutes=5)
+# Silinen hesabın Keycloak'taki kaydı bu süre sonunda silinir. Yasal sınır 30 gün, aradaki
+# 5 gün hata olursa yeniden denemek için. Süre danışman teyidi bekliyor (docs/DATA_RETENTION.md).
+IDENTITY_KEPT_FOR = timedelta(days=25)
+# Kimliği silinen hesabın adının yerine yazılır.
+ERASED_DISPLAY_NAME = "Silinmiş kullanıcı"
 
 
 class ReauthenticationRequiredError(Exception):
@@ -24,3 +29,8 @@ class DeletedAccount:
 def signed_in_recently(authenticated_at: datetime | None, now: datetime) -> bool:
     """Girişin ne zaman yapıldığı bilinmiyorsa yakın sayılmaz."""
     return authenticated_at is not None and now - authenticated_at <= SIGN_IN_VALID_FOR
+
+
+def erased_subject(user_id: uuid.UUID) -> str:
+    """Keycloak kimliğinin yerine yazılan, kişiyi göstermeyen değer. Her hesapta farklıdır."""
+    return f"deleted:{user_id}"

@@ -47,7 +47,7 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 
 ## Worker
 
-account'un bir de arka plan süreci var: `account-worker`. Üç iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor. Silinmiş ama girişi kapatılamamış hesapları dakikada bir Keycloak'ta yeniden kapatmayı deniyor. Gönderileli 7 gün olan olayları da saatte bir siliyor. Gönderilmemiş olay ne kadar eski olursa olsun silinmez. Kod `account_service/worker.py` dosyasında, ayarları `config.py` içindeki `AccountWorkerSettings` sınıfında. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde.
+account'un bir de arka plan süreci var: `account-worker`. Dört iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor. Silinmiş ama girişi kapatılamamış hesapları dakikada bir Keycloak'ta yeniden kapatmayı deniyor. Silineli 25 gün olan hesabın Keycloak'taki kaydını siliyor ve buradaki adın yerine kişiyi göstermeyen bir değer yazıyor. Son olarak silineli 3 yıl olan hesabın bütün satırlarını ve gönderileli 7 gün olan olayları siliyor. Son iki iş saatte bir çalışıyor. Süreler [docs/DATA_RETENTION.md](../../docs/DATA_RETENTION.md) dosyasında. Gönderilmemiş olay ne kadar eski olursa olsun silinmez. Kod `account_service/worker.py` dosyasında, ayarları `config.py` içindeki `AccountWorkerSettings` sınıfında. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde.
 
 Worker'ın `ACCOUNT_DATABASE_URL`, `RABBITMQ_URL`, `KEYCLOAK_URL` ve `KEYCLOAK_ACCOUNT_CLIENT_SECRET` ayarlarına ihtiyacı var. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Yerelde şu komutla açılır:
 
