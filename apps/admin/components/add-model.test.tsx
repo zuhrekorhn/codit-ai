@@ -48,6 +48,17 @@ function errorOf(label: string) {
 const problem = (status: number, code: string, errors?: object[]) =>
   Response.json({ code, errors }, { status });
 
+test("alanlar konularına göre bölümlere ayrılır", () => {
+  render(<AddModel />);
+
+  const sections = screen.getAllByRole("heading", { level: 2 });
+  expect(sections.map((heading) => heading.textContent)).toEqual([
+    "Kimlik",
+    "Sınırlar ve yetenekler",
+    "Fiyat",
+  ]);
+});
+
 test("model bütün bilgileriyle eklenir ve kendi sayfası açılır", async () => {
   send.mockResolvedValue(Response.json(model({ id: "m9" }), { status: 201 }));
   fill();
@@ -86,7 +97,7 @@ test("boş formda her zorunlu alanın hatası yazar, odak ilk alana gider", () =
 
   for (const label of Object.keys(VALID)) expect(errorOf(label), label).not.toBeNull();
   expect(errorOf("Önbellekten okuma")).toBeNull();
-  expect(document.activeElement).toBe(input("Kod"));
+  expect(document.activeElement).toBe(input("Görünen ad"));
   expect(send).not.toHaveBeenCalled();
 });
 

@@ -8,6 +8,7 @@ import { CAPABILITIES, isKnownCapability } from "@/lib/model-form";
 import { KIND_TEXT, PROVIDER_TEXT } from "@/lib/model-text";
 import { shortPriceText, usdText } from "@/lib/price-text";
 
+import { Card } from "./card";
 import { Tags } from "./tags";
 
 const NUMBER = new Intl.NumberFormat("tr");
@@ -87,20 +88,6 @@ function PriceCard({ price }: { price: AdminModel["current_price"] }) {
         <Figure name="Önbelleğe yazma">{cachePrice(price.cache_write_per_mtok)}</Figure>
       </Figures>
     </Card>
-  );
-}
-
-type CardProps = { title: string; note?: string; children: ReactNode };
-
-function Card({ title, note, children }: CardProps) {
-  return (
-    <section className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-5 text-sm text-card-foreground">
-      <div>
-        <h2 className="text-base font-semibold">{title}</h2>
-        {note && <p className="text-muted-foreground">{note}</p>}
-      </div>
-      {children}
-    </section>
   );
 }
 
