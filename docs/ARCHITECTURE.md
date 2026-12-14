@@ -115,6 +115,7 @@ Ortamlar: geliştirme (yerel `docker compose up`), staging, canlı.
 - Admin işlemleri değiştirilemez bir denetim kaydına yazılır. Her servis kendi işlemlerinin kaydını kendi veritabanında, değişiklikle aynı transaction'da tutar (ADR 0008).
 - Zorunlu onaylar token'da taşınır, cevap üreten servis kendisi denetler. Onay vermeyen kullanıcı verisini görebilir ve hesabını silebilir (ADR 0013).
 - Saklama süreleri ve hesap silme [DATA_RETENTION.md](DATA_RETENTION.md) belgesinde. Süreler danışman teyidine kadar geçicidir.
+- Arayüz her sayfayı Content-Security-Policy başlığıyla gönderir. Yalnızca o isteğin nonce'unu taşıyan betik çalışır ve sayfa başka bir sitenin içine alınamaz. Dışarıdan betik ya da görsel getiren her özellik (ör. Turnstile) bu kurallara kendi adresini ekler. Ayrıntı: `apps/web/README.md`.
 - Ücretsiz deneme için Turnstile + IP/cihaz limiti.
 - Hız sınırı iki katmandır: gateway IP adresine göre sınırlar (bot ve aşırı istek dalgası), servis kullanıcıya göre sınırlar (`libs/platform` + Redis, token doğrulandıktan sonra). Gateway JWT doğrulamaz; ayrıntı ve gerekçe ADR 0004 güncellemesinde.
 - Hukuki kontrol listesi (avukat/KVKK danışmanı ile doğrulanacak): aydınlatma metni, ürün geliştirme için açık rıza, yurt dışına aktarım, saklama ve imha, silme/indirme talepleri, sağlayıcı veri ayarları, kullanıcı ve mesafeli satış sözleşmeleri, mesajların model eğitiminde kullanılması (rıza metni, iznin geri alınması, sağlayıcıların çıktı kullanım şartları; ADR 0009).

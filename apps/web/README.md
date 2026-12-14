@@ -86,6 +86,19 @@ Model cevabı markdown ile yazıyor. `react-markdown` bunu başlığa, listeye v
 4. Metin bloklara bölünür ve yalnızca değişen blok yeniden işlenir. Uzun cevapta yazı kutusu bu yüzden takılmaz.
 5. Kullanıcının kendi sorusu yazdığı gibi, düz metin olarak kalır.
 
+## Güvenlik başlığı
+
+Her sayfa Content-Security-Policy (CSP) başlığıyla gider. Bu başlık tarayıcıya sayfanın neyi yükleyip çalıştırabileceğini söyler. Kurallar `lib/content-security-policy.ts` dosyasında, başlığı `proxy.ts` ekliyor.
+
+1. Her istekte rastgele bir değer (nonce) üretilir ve Next.js onu kendi betiklerine yazar. Bu değeri taşımayan betik çalışmaz, yani sayfaya sızan yabancı bir JavaScript engellenir.
+2. Nonce her istekte değiştiği için hiçbir sayfa derlenirken üretilmez. Sayfaların çoğu oturuma baktığı için zaten böyleydi, yalnızca `/yasal/...` ve 404 sayfaları değişti. İleride sayfaları CDN'de saklamak istersem bu kararı yeniden düşünmem gerekecek.
+3. Sayfa başka bir sitenin içine (iframe) alınamaz. Yoksa biri bizim düğmelerimizi kendi sayfasının altına gizleyip kullanıcıya bastırabilirdi.
+4. Formlar yalnızca bize ve Keycloak'a gider. Keycloak'ın adresi gerekiyor, çünkü hesap silme formu kullanıcıyı parola için oraya yönlendirebiliyor.
+5. Stil için kural daha gevşek. Açılan pencereler sayfaya kendi stilini ekliyor, tablolar da hizayı stille veriyor. Stil kod çalıştıramaz ve başka bir adresten bir şey yükleyemez, bu yüzden bunu kabul ettim.
+6. Geliştirme modunda `eval` açıktır, çünkü React hataları gösterirken onu kullanıyor. Canlıda kapalıdır.
+
+Sayfaya başka bir adresten betik, görsel ya da yazı tipi ekleyeceksem önce o adresi kurallara yazmam gerekir. Yazmazsam tarayıcı onu engeller ve nedenini konsola yazar.
+
 ## Sohbetler arasında gezinme
 
 1. Sayfa açılırken sunucu listenin ilk 30 sohbetini okur. Adres bir sohbete aitse onun mesajlarını da okur.
@@ -159,7 +172,8 @@ npm run build         # canlıya çıkacak hali derler
 | `legal/` | Metinlerin sürümlü dosyaları |
 | `lib/legal.ts` | Metinleri dosyadan okur, adreslerini verir |
 | `app/api/v1/[...path]`                 | Tarayıcının servislere ulaştığı kapı. İsteğe token'ı ekleyip iletir                   |
-| `proxy.ts`                             | Her sayfadan önce çalışır, süresi bitmek üzere olan token'ı yeniler                   |
+| `proxy.ts`                             | Her sayfadan önce çalışır, süresi bitmek üzere olan token'ı yeniler, güvenlik başlığını ekler |
+| `lib/content-security-policy.ts` | Sayfanın neyi yükleyip çalıştırabileceğini söyleyen kurallar |
 | `lib/profile.ts`                       | Profili açar ve okur, eksik onayları bulur                                                                  |
 | `lib/answer.ts`                        | Tarayıcıda çalışır. Soruyu gönderir, akan cevabı okur, bağlantı koparsa cevabı bekler |
 | `lib/problem-text.ts`                  | Hata kodlarının Türkçe karşılığı                                                      |
