@@ -41,6 +41,12 @@ class FakeVerifier:
         return {"azp": "chat"}
 
 
+class FakeAdminVerifier:
+    async def verify(self, token: str) -> dict[str, Any]:
+        ids = {"uid": str(uuid.uuid4()), "wids": [str(uuid.uuid4())]}
+        return {"sub": "kc", "roles": ["admin"], **ids}
+
+
 class SilentAfterStart(httpx2.AsyncByteStream):
     """Bir parça metin gönderir, sonra bağlantı kapatılana kadar susar."""
 
@@ -63,11 +69,14 @@ class FakeLiteLLM:
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
         self.slow = SilentAfterStart()
+        self.down = False
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        if request.method == "GET":
+            return httpx2.Response(200, json={"data": [{"id": name} for name in IDS]})
         body = json.loads(request.content)
         self.calls.append(body)
-        if body["model"] == "fake-error":
+        if body["model"] == "fake-error" or self.down:
             return httpx2.Response(503)
         if body["model"] == "fake-slow":
             return httpx2.Response(200, stream=self.slow)
@@ -347,3 +356,21 @@ def test_durdurma_ucuna_token_olmadan_girilmez(settings: ModelApiSettings) -> No
     response = TestClient(create_app(settings)).post(f"{URL}/{uuid.uuid4()}/cancel")
 
     assert (response.status_code, response.json()["code"]) == (401, "unauthenticated")
+
+
+def test_basarisiz_admin_denemeleri_modeli_kullanicilara_kapatmaz(
+    client: TestClient, litellm: FakeLiteLLM
+) -> None:
+    app = client.app
+    assert isinstance(app, FastAPI)
+    app.state.token_verifier = FakeAdminVerifier()
+    litellm.down = True
+    # Beş hata devreyi açar (http_client.FAILURE_THRESHOLD).
+    for _ in range(5):
+        tried = client.post(f"/v1/admin/models/{IDS['fake-chat']}/try").json()
+        assert tried["error"] == "provider_error"
+
+    litellm.down = False
+    app.state.token_verifier = FakeVerifier()
+
+    assert _events(client.post(URL, json=_body()).text)[-1][0] == "done"

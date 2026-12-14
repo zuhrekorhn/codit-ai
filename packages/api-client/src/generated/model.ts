@@ -136,6 +136,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/models/{model_id}/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Modele kısa bir deneme isteği gönderir (admin)
+         * @description Admin modeli açmadan önce çalıştığını görür. Modelin durumu fark etmez ve değişmez. Yalnızca metin modelleri denenir.
+         *     Servis önce modelin geçit adını LiteLLM'in model listesinde arar. LiteLLM olmayan ad için 400 döner, sağlayıcı isteği reddedince de 400 gelebilir. İkisi yalnızca listeye bakınca ayırt edilir. Ad listede varsa modele sabit, kısa bir mesaj gider. Cevap en fazla 64 token olur ve 20 saniye beklenir. İstek tekrar denenmez.
+         *     Modelin hatası bu ucun hatası değildir. O durumda da 200 döner, hata error alanında yazar. Sağlayıcının hata metni gönderilmez.
+         *     Deneme bir değişiklik olmadığı için denetim kaydına yazılmaz. Gerçek modelde küçük bir ücreti vardır, bu ücret kullanım kayıtlarına girmez.
+         */
+        post: operations["adminTryModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/models/{model_id}/prices": {
         parameters: {
             query?: never;
@@ -418,6 +443,17 @@ export interface components {
             updated_by: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        TryResult: {
+            /**
+             * @description null ise model cevap verdi. unknown_model: geçit adı LiteLLM'de ya da sağlayıcıda yok. auth_failed: sağlayıcı anahtarı kabul etmedi. rate_limited: sağlayıcının hız sınırı doldu. rejected: sağlayıcı isteği reddetti. timeout: cevap zamanında bitmedi. provider_error: sağlayıcı çöktü ya da cevap yarıda kaldı.
+             * @enum {string|null}
+             */
+            error: "unknown_model" | "auth_failed" | "rate_limited" | "rejected" | "timeout" | "provider_error" | null;
+            /** @description Modelin cevabı. Hata varsa null. Bazı modeller kısa sınırı düşünmeye harcar, o zaman hata olmadan da boş yazı dönebilir. */
+            answer: string | null;
+            /** @description Cevabın ya da hatanın gelme süresi. */
+            latency_ms: number;
         };
         /** @description model_in_use hatası. Problem'e ek olarak modeli kullanan kuralları taşır. */
         ModelInUseProblem: components["schemas"]["Problem"] & {
@@ -945,6 +981,49 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ModelInUseProblem"];
+                };
+            };
+        };
+    };
+    adminTryModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Denemenin sonucu. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TryResult"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Model metin modeli değil (kind_mismatch). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description LiteLLM'e ulaşılamıyor, model denenemedi (service_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

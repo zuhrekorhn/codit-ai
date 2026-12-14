@@ -5,6 +5,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from typing import Any
 
+import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -45,12 +46,25 @@ def admin_id() -> uuid.UUID:
 
 
 @pytest.fixture
-def admin_app(settings: ModelApiSettings, empty_database_url: str) -> FastAPI:
+def litellm_transport() -> httpx2.AsyncBaseTransport | None:
+    """LiteLLM'in yerine geçer. Ona istek gönderen testler bunu kendi sahtesiyle değiştirir."""
+    return None
+
+
+@pytest.fixture
+def admin_app(
+    settings: ModelApiSettings,
+    empty_database_url: str,
+    litellm_transport: httpx2.AsyncBaseTransport | None,
+) -> FastAPI:
     """Gerçek uygulama, tabloları açılmış boş bir PostgreSQL ile."""
     engine = create_engine(empty_database_url)
     metadata.create_all(engine)
     engine.dispose()
-    return create_app(settings.model_copy(update={"database_url": SecretStr(empty_database_url)}))
+    return create_app(
+        settings.model_copy(update={"database_url": SecretStr(empty_database_url)}),
+        litellm_transport=litellm_transport,
+    )
 
 
 @pytest.fixture

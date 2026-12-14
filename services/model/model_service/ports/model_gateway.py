@@ -20,3 +20,12 @@ class ModelGateway(Protocol):
         açar. Yarıda bırakılan akış o zaman hemen kapanır ve sağlayıcı boşuna yazmaz.
         """
         ...
+
+
+class ModelDirectory(Protocol):
+    async def knows(self, model: str) -> bool:
+        """Geçitte bu adla tanımlı bir model var mı?
+
+        Geçide ulaşılamazsa hata fırlatır ve istek 503 service_unavailable ile biter.
+        """
+        ...

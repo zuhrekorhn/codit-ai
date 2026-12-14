@@ -22,6 +22,7 @@ from pydantic import (
 )
 
 from model_service.application.manage_models import ManageModels
+from model_service.application.try_model import TryError, TryModel
 from model_service.domain.managed_model import (
     Actor,
     Gateway,
@@ -230,6 +231,14 @@ class AdminModelBody(BaseModel):
         )
 
 
+class TryResultBody(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    error: TryError | None
+    answer: str | None
+    latency_ms: int
+
+
 class AdminModelListBody(BaseModel):
     items: list[AdminModelBody]
 
@@ -241,7 +250,7 @@ async def _actor(admin: Annotated[User, Depends(current_admin)]) -> Actor:
 CurrentActor = Annotated[Actor, Depends(_actor)]
 
 
-def admin_models_router(models: ManageModels) -> APIRouter:
+def admin_models_router(models: ManageModels, try_model: TryModel) -> APIRouter:
     router = APIRouter(
         prefix="/v1/admin/models", tags=["admin"], dependencies=[Depends(current_admin)]
     )
@@ -281,6 +290,11 @@ def admin_models_router(models: ManageModels) -> APIRouter:
     async def deactivate_model(actor: CurrentActor, model_id: uuid.UUID) -> AdminModelBody:
         with _problems():
             return AdminModelBody.of(await models.deactivate(actor, model_id))
+
+    @router.post("/{model_id}/try", operation_id="adminTryModel", responses=NOT_FOUND)
+    async def try_one_model(model_id: uuid.UUID) -> TryResultBody:
+        with _problems():
+            return TryResultBody.model_validate(await try_model(model_id))
 
     return router
 

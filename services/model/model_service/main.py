@@ -27,6 +27,7 @@ from model_service.application.cancel_completion import CancelCompletion
 from model_service.application.create_completion import CreateCompletion
 from model_service.application.estimate_completion import EstimateCompletion
 from model_service.application.manage_models import ManageModels
+from model_service.application.try_model import TryModel
 from model_service.config import ModelApiSettings
 
 
@@ -41,18 +42,26 @@ def create_app(
     keycloak = ServiceClient("keycloak", str(settings.keycloak_url))
     claims = RedisClaims(settings.redis_url.get_secret_value())
     cancellations = RedisCancellations(settings.redis_url.get_secret_value())
-    litellm = LiteLLMGateway(
-        str(settings.litellm_url),
-        settings.litellm_master_key.get_secret_value(),
-        silence_timeout=settings.silence_timeout_seconds,
-        transport=litellm_transport,
-    )
+
+    def litellm_gateway() -> LiteLLMGateway:
+        return LiteLLMGateway(
+            str(settings.litellm_url),
+            settings.litellm_master_key.get_secret_value(),
+            silence_timeout=settings.silence_timeout_seconds,
+            transport=litellm_transport,
+        )
+
+    litellm = litellm_gateway()
+    # Admin'in denemeleri ayrı bağlantıdan gider. Aynı devre kesici kullanılsaydı başarısız
+    # denemeler modeli kullanıcılara da kapatırdı.
+    admin_litellm = litellm_gateway()
     catalog = SqlCatalog(engine)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
         await litellm.aclose()
+        await admin_litellm.aclose()
         await claims.aclose()
         await cancellations.aclose()
         await keycloak.aclose()
@@ -65,7 +74,9 @@ def create_app(
     create_completion = CreateCompletion(catalog, claims, cancellations, litellm)
     app.include_router(completion_router(create_completion))
     app.include_router(cancel_router(CancelCompletion(cancellations)))
-    app.include_router(admin_models_router(ManageModels(SqlManagedModels(engine))))
+    managed_models = SqlManagedModels(engine)
+    try_model = TryModel(managed_models, admin_litellm, admin_litellm)
+    app.include_router(admin_models_router(ManageModels(managed_models), try_model))
     app.include_router(audit_logs_router(engine, audit_logs, "/v1/admin/model/audit-logs"))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))

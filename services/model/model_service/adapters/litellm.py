@@ -5,6 +5,7 @@ LiteLLM yarıda kopan cevaptan sonra da [DONE] gönderir. Bu yüzden cevap yaln�
 geldiyse ve hata satırı yoksa tamamlanmış sayılır.
 """
 
+import logging
 from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from typing import Any
 
@@ -20,6 +21,8 @@ from model_service.domain.completion import (
     TextChunk,
 )
 from model_service.domain.usage import TokenUsage
+
+logger = logging.getLogger(__name__)
 
 # Model bu kadar süre hiçbir şey göndermezse cevap vermiyor sayılır (contracts/openapi/model.yaml).
 SILENCE_TIMEOUT_SECONDS = 60.0
@@ -64,6 +67,14 @@ class _Chunk(BaseModel):
     error: Any = None
 
 
+class _ListedModel(BaseModel):
+    id: str
+
+
+class _ModelList(BaseModel):
+    data: list[_ListedModel]
+
+
 class _MasterKey:
     """LiteLLM'in anahtarını her isteğe ekler (http_client.TokenSource). Süresi dolmaz."""
 
@@ -91,10 +102,21 @@ class LiteLLMGateway:
         self._silence_timeout = silence_timeout
         self._transport = transport
         self._clients: dict[str, ServiceClient] = {}
+        self._directory = ServiceClient("litellm", base_url, auth=self._key, transport=transport)
 
     async def aclose(self) -> None:
         for client in self._clients.values():
             await client.aclose()
+        await self._directory.aclose()
+
+    async def knows(self, model: str) -> bool:
+        response = await self._directory.get("/v1/models")
+        if response.status_code != 200:
+            # Bu istek sağlayıcıya gitmez. Hata modelde değil LiteLLM'de ya da ayarımızdadır.
+            logger.error("litellm.list_refused", extra={"status": response.status_code})
+            raise ServiceUnavailableError(self._directory.service)
+        listed = _ModelList.model_validate_json(response.content)
+        return any(item.id == model for item in listed.data)
 
     async def stream(
         self,
