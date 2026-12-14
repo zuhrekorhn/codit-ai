@@ -211,6 +211,7 @@ docker compose --profile auth up -d
 | Dosya | İçinde ne var | Nerede kullanılır |
 |---|---|---|
 | `infra/keycloak/realm/codit-realm.json` | `codit` realm'i: roller, istemciler (client), token'a eklenen alanlar, parola kuralı, kullanıcı alanları | Her ortamda |
+| `infra/keycloak/themes/codit` | Giriş, üye olma, parola sıfırlama ve hata sayfalarının renkleri ve logosu | Her ortamda |
 | `infra/keycloak/dev/codit-users-0.json` | İki test kullanıcısı | Yalnızca yerel geliştirmede |
 
 Test kullanıcıları ayrı dosyada duruyor. Böylece realm dosyası staging'e olduğu gibi gidebilir, içinde parolası bilinen bir hesap olmaz.
@@ -267,6 +268,31 @@ Token 5 dakika geçerlidir. Süresi dolunca betiği yeniden çalıştır.
 Diğer servislerin istemcileri, o servis ilk kez başka bir servisi çağırdığında eklenecek. Servis istemcisinin adı servisin adıdır, çünkü çağrılan servis `azp`'ye bakarak izin verir (`contracts/openapi/README.md`, 5. bölüm). `tests/infra/test_keycloak_realm.py` servis istemcilerinin bu kurala uyduğunu denetler. Yeni bir servis istemcisi eklenince adı bu testteki listeye de yazılır.
 
 Keycloak, servis istemcisi için `service-account-chat` adlı bir kullanıcı açar. Bu kullanıcıya da varsayılan `user` rolü verilir. Servis istemcisinin token'ına roller yazılmadığı için bunun bir etkisi yok.
+
+### Giriş sayfasının teması
+
+Tema, Keycloak'ın kendi `keycloak.v2` temasının üstüne kuruludur. Yalnızca görünümü değiştirir. Sayfa şablonlarını (`.ftl`) kopyalamadım, çünkü kopya her Keycloak sürümünde eskirdi. İki dosyası önemli:
+
+- `login/resources/css/codit.css`: görünüm. Renkler `packages/ui/src/styles/globals.css` ile aynı olmalı.
+- `login/resources/img/logo.svg`: logo ve sekme simgesi.
+
+Yerelde Keycloak temayı saklamaz, dosyayı değiştirip sayfayı yenilemek yeter. Canlıda kullanılacak `start` komutu temayı saklar, orada Keycloak'ı yeniden başlatmak gerekir. `tests/infra/test_keycloak_theme.py` renklerin arayüzle aynı olduğunu denetler.
+
+Keycloak sürümünü yükseltince giriş, üye olma ve hata sayfalarına tarayıcıda bir kez bak. Keycloak sınıf adlarını değiştirirse renkler sessizce kaybolabilir.
+
+Realm'i #202'den önce yüklediysen tema kendiliğinden açılmaz, çünkü onu seçen ayar realm'in içinde. Realm'i silmeden açmak için önce konteyneri yeni ayarlarıyla kur, `healthy` olmasını bekle:
+
+```powershell
+docker compose --profile auth up -d keycloak
+```
+
+Sonra temayı seç. Parola konteynerin içinden okunur, ekrana yazılmaz. Kullanıcılar silinmez:
+
+```powershell
+docker compose exec keycloak sh -c 'cd /tmp; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k update realms/codit --config $c -s loginTheme=codit && id=$($k get clients --config $c -r codit -q clientId=codit-web --fields id --format csv --noquotes) && $k update clients/$id --config $c -r codit -s baseUrl=http://localhost:3000/; rm -f $c'
+```
+
+İkinci ayar (`baseUrl`) hata sayfasındaki "Codit AI'a dön" bağlantısının adresidir. Staging'de orada arayüzün kendi adresi yazmalı.
 
 ### Realm dosyasını değiştirince
 

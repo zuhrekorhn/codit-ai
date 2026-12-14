@@ -9,7 +9,8 @@
 
 /* Arayüzün bütün görünümü bu dosyadaki değerlerden gelir. Marka renkleri, yazı tipi ya da köşe
    yuvarlaklığı değişince yalnızca aşağıdaki iki blok değişir. Adlar shadcn'in adlarıdır, hazır bir
-   shadcn teması olduğu gibi yapıştırılabilir. Bileşenlere elle renk yazılmasını ESLint engeller. */
+   shadcn teması olduğu gibi yapıştırılabilir. Bileşenlere elle renk yazılmasını ESLint engeller.
+   Giriş sayfasında bu renklerin bir kopyası var (infra/keycloak/themes/codit), o da değişmeli. */
 :root {
   color-scheme: light;
   --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;

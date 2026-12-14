@@ -21,6 +21,7 @@
     "tr"
   ],
   "defaultLocale": "tr",
+  "loginTheme": "codit",
   "roles": {
     "realm": [
       {
@@ -62,6 +63,7 @@
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": false,
+      "baseUrl": "http://localhost:3000/",
       "redirectUris": [
         "http://localhost:3000/auth/callback"
       ],

@@ -420,6 +420,8 @@ services:
       # aittir, bu yüzden ayrı klasörde durur ve staging'e gitmez.
       - ./infra/keycloak/realm/codit-realm.json:/opt/keycloak/data/import/codit-realm.json:ro
       - ./infra/keycloak/dev/codit-users-0.json:/opt/keycloak/data/import/codit-users-0.json:ro
+      # Giriş, kayıt ve hata sayfalarının görünümü. Realm dosyasındaki loginTheme onu seçer.
+      - ./infra/keycloak/themes/codit:/opt/keycloak/themes/codit:ro
     healthcheck:
       # İmajda curl yok. Keycloak belgelerindeki gibi bash ile yönetim portuna (9000) soruyorum.
       test:
