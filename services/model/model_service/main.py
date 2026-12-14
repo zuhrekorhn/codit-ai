@@ -21,15 +21,18 @@ from model_service.adapters.claims import RedisClaims
 from model_service.adapters.litellm import LiteLLMGateway
 from model_service.adapters.managed_models import SqlManagedModels
 from model_service.adapters.managed_prices import SqlManagedPrices
+from model_service.adapters.managed_rules import SqlManagedRules
 from model_service.adapters.tables import audit_logs
 from model_service.api.admin_models import admin_models_router
 from model_service.api.admin_prices import admin_prices_router
+from model_service.api.admin_rules import admin_rules_router
 from model_service.api.completions import cancel_router, completion_router, estimate_router
 from model_service.application.cancel_completion import CancelCompletion
 from model_service.application.create_completion import CreateCompletion
 from model_service.application.estimate_completion import EstimateCompletion
 from model_service.application.manage_models import ManageModels
 from model_service.application.manage_prices import ManagePrices
+from model_service.application.manage_rules import ManageRules
 from model_service.application.try_model import TryModel
 from model_service.config import ModelApiSettings
 
@@ -81,6 +84,7 @@ def create_app(
     try_model = TryModel(managed_models, admin_litellm, admin_litellm)
     app.include_router(admin_models_router(ManageModels(managed_models), try_model))
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
+    app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))
     app.include_router(audit_logs_router(engine, audit_logs, "/v1/admin/model/audit-logs"))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
