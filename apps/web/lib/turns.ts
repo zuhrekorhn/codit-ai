@@ -11,6 +11,8 @@ export type Answer = {
   text: string;
   finishReason?: FinishReason;
   errorCode?: string;
+  // Cevabı yazan model.
+  modelId?: string | null;
   // Kullanıcının kayıtlı seçimi.
   rating?: Rating;
 };
@@ -54,7 +56,7 @@ export function toTurns(messages: Message[]) {
 }
 
 export function toAnswer(message: Message): Answer {
-  const version = { id: message.id, variant: message.variant };
+  const version = { id: message.id, variant: message.variant, modelId: message.model_id };
   if (isOpen(message)) return { ...version, status: "thinking", text: "" };
   const text = textOf(message);
   if (message.status === "failed") {

@@ -179,7 +179,12 @@ function reduce(state: State, action: Action): State {
         turns: updated(state.turns, key, (turn) => ({
           ...turn,
           seq: event.seq,
-          answer: { ...turn.answer, id: event.messageId, variant: event.variant },
+          answer: {
+            ...turn.answer,
+            id: event.messageId,
+            variant: event.variant,
+            modelId: event.modelId,
+          },
           variants: Math.max(turn.variants, event.variant),
         })),
       };
@@ -251,6 +256,7 @@ function next(
         status: "finished",
         text: event.text ?? answer.text,
         finishReason: event.finishReason,
+        modelId: event.modelId,
       };
     case "failed":
       return { ...answer, status: "failed", errorCode: event.code };

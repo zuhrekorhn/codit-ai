@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { refresh } from "@/test/navigation";
+import { ANSWERING } from "@/test/models";
 import { stubPage } from "@/test/page";
 import { META, sse } from "@/test/sse";
 
@@ -70,7 +71,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const open = (props: Partial<Parameters<typeof ChatApp>[0]> = {}) =>
-  render(<ChatApp name="Ayşe" workspaceId="w1" conversations={first} models={[]} {...props} />);
+  render(
+    <ChatApp name="Ayşe" workspaceId="w1" conversations={first} models={[ANSWERING]} {...props} />,
+  );
 
 // Bilgisayardaki kenar çubuğu. Telefondaki menü kapalıyken sayfada yoktur.
 const sidebar = () => within(screen.getByRole("complementary"));

@@ -1,4 +1,4 @@
-// Biten cevabın altındaki düğmeler: sürümler arasında gezme, beğenme ve yeniden üretme.
+// Biten cevabın altındaki satır: sürümler arasında gezme, beğenme, yeniden üretme ve modelin adı.
 import type { Rating } from "@codit/api-client";
 import { ChevronLeft, ChevronRight, RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
 
@@ -14,12 +14,14 @@ type Props = {
   onRate?: (rating: Rating) => void;
   // Yalnızca son cevapta vardır.
   onRegenerate?: () => void;
+  // Cevabı yazan model. Adı bilinmiyorsa yazılmaz.
+  modelName?: string;
 };
 
 export function AnswerActions(props: Props) {
-  const { variant, variants, onShow, isFailed, rating, onRate, onRegenerate } = props;
+  const { variant, variants, onShow, isFailed, rating, onRate, onRegenerate, modelName } = props;
   return (
-    <div className="-ml-2 flex items-center gap-1 text-muted-foreground">
+    <div className="-ml-2 flex flex-wrap items-center gap-1 text-muted-foreground">
       {variants > 1 && (
         <>
           <Step label="Önceki cevap" isEnd={variant === 1} onClick={() => onShow(variant - 1)}>
@@ -50,6 +52,12 @@ export function AnswerActions(props: Props) {
           <RotateCcw />
           {isFailed ? "Yeniden dene" : "Yeniden üret"}
         </Button>
+      )}
+      {modelName && (
+        <span className="px-2 text-xs">
+          <span className="sr-only">Cevaplayan model: </span>
+          {modelName}
+        </span>
       )}
     </div>
   );

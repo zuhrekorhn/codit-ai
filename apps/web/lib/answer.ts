@@ -28,13 +28,21 @@ export type Question = {
 };
 
 export type AnswerEvent =
-  | { type: "started"; conversationId: string; messageId: string; seq: number; variant: number }
+  | {
+      type: "started";
+      conversationId: string;
+      messageId: string;
+      seq: number;
+      variant: number;
+      modelId: string | null;
+    }
   // Cevabın yeni parçası.
   | { type: "text"; text: string }
   // Bağlantı koptu. Cevap sunucuda hazırlanmaya devam ediyor.
   | { type: "waiting"; messageId: string }
   // text doluysa cevabın tamamıdır, o ana kadar gelen parçaların yerine geçer.
-  | { type: "finished"; finishReason: FinishReason; text?: string }
+  // modelId: seçilen model hata verdiyse cevabı yedek model yazmış olabilir.
+  | { type: "finished"; finishReason: FinishReason; modelId: string | null; text?: string }
   // Soru kaydedildi ama cevap üretilemedi.
   | { type: "failed"; code: string }
   // Soru kaydedilmedi, kullanıcı yeniden gönderebilir.
@@ -240,15 +248,18 @@ async function* readStream(
             messageId,
             seq: meta.seq,
             variant: meta.variant,
+            modelId: meta.model_id,
           };
           break;
         }
         case "delta":
           yield { type: "text", text: (data as StreamDelta).text };
           break;
-        case "done":
-          yield { type: "finished", finishReason: (data as StreamDone).finish_reason };
+        case "done": {
+          const done = data as StreamDone;
+          yield { type: "finished", finishReason: done.finish_reason, modelId: done.model_id };
           return "finished";
+        }
         case "error":
           yield { type: "failed", code: (data as StreamError).code };
           return "finished";
@@ -286,12 +297,13 @@ function* outcome(message: Message): Generator<AnswerEvent> {
     messageId: message.id,
     seq: message.seq,
     variant: message.variant,
+    modelId: message.model_id,
   };
   if (message.status === "failed") {
     yield { type: "failed", code: message.error_code ?? "unknown" };
   } else {
     const finishReason = message.finish_reason ?? "stop";
-    yield { type: "finished", finishReason, text: textOf(message) };
+    yield { type: "finished", finishReason, modelId: message.model_id, text: textOf(message) };
   }
 }
 

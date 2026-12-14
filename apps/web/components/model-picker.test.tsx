@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { Turn } from "@/lib/turns";
 import { ModelsProvider } from "@/lib/use-models";
+import { testModel } from "@/test/models";
 import { stubPage } from "@/test/page";
 import { META, sse } from "@/test/sse";
 
@@ -13,23 +14,17 @@ type Call = { request: string; body: unknown };
 let calls: Call[];
 let replies: Record<string, () => Response | Promise<Response>>;
 
-const model = (id: string, display_name: string) => ({
-  id,
-  display_name,
-  code: id,
-  provider: "openai" as const,
-  kind: "text" as const,
-  capabilities: [],
-  context_window: 1000,
-});
-const MODELS = [model("a", "Model A"), model("b", "Model B")];
+const MODELS = [testModel("a", "Model A"), testModel("b", "Model B")];
 
 const ONE = "/api/v1/workspaces/w1/conversations/c1";
 const failed = () => Response.json({ code: "internal_error" }, { status: 500 });
 const answered = () =>
-  new Response(sse("meta", META) + sse("done", { message_id: "m1", finish_reason: "stop" }), {
-    headers: { "content-type": "text/event-stream" },
-  });
+  new Response(
+    sse("meta", META) + sse("done", { message_id: "m1", finish_reason: "stop", model_id: "a" }),
+    {
+      headers: { "content-type": "text/event-stream" },
+    },
+  );
 
 beforeEach(() => {
   calls = [];
@@ -237,7 +232,7 @@ test("okunamayan liste söylenir, otomatik seçim yine yapılabilir", async () =
 });
 
 test("kapatılmış model adıyla söylenir, başka model seçince uyarı kalkar", async () => {
-  replies["GET /api/v1/models/x"] = () => Response.json(model("x", "Eski model"));
+  replies["GET /api/v1/models/x"] = () => Response.json(testModel("x", "Eski model"));
   open({ modelId: "x" });
 
   expect(await screen.findByText(/^Eski model artık kullanılamıyor\./)).toBeDefined();
@@ -252,7 +247,7 @@ test("kapatılmış model adıyla söylenir, başka model seçince uyarı kalkar
 test("okunamayan model adı sonra yeniden denenir", async () => {
   open({ modelId: "x" });
   expect(await screen.findByText(/^Seçili model artık kullanılamıyor\./)).toBeDefined();
-  replies["GET /api/v1/models/x"] = () => Response.json(model("x", "Eski model"));
+  replies["GET /api/v1/models/x"] = () => Response.json(testModel("x", "Eski model"));
   replies[`PATCH ${ONE}`] = failed;
 
   // Kaydedilemeyen seçim eski modele döner, adı bu kez okunur.
@@ -272,7 +267,7 @@ test("liste okunamadıysa model kapatılmış sayılmaz", async () => {
 test("sunucu modeli kabul etmezse soru kutuya döner ve ne yapacağı bir kez yazar", async () => {
   replies[`POST ${ONE}/messages`] = () =>
     Response.json({ code: "model_not_available" }, { status: 422 });
-  replies["GET /api/v1/models/x"] = () => Response.json(model("x", "Eski model"));
+  replies["GET /api/v1/models/x"] = () => Response.json(testModel("x", "Eski model"));
   open({ modelId: "x" });
   await screen.findByText(/^Eski model artık/);
   ask("Naber?");
