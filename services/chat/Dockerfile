@@ -41,6 +41,13 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 FROM python:3.12.16-slim
 
+# Python imajı yayımlandıktan sonra çıkan Debian güvenlik düzeltmeleri. CI'daki imaj taraması
+# bunlar eksikse kırmızı olur. Yereldeki derleme bu katmanı önbellekten alır, yeni düzeltmeler
+# için imajı --no-cache ile derlemek gerekir.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
 # Servis root olarak çalışmaz.
 RUN groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --no-create-home app

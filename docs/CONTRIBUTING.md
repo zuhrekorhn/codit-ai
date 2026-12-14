@@ -91,6 +91,7 @@ services/<ad>/
 - Bir değişiklik yaklaşık 300 satırı geçmesin. Geçecekse iş bölünür.
 - Gereksiz bağımlılık eklenmez. Eklenen bağımlılığın nedeni PR'da yazılır.
 - Testler, geçsin diye silinmez ya da zayıflatılmaz.
+- Servis imajında düzeltmesi çıkmış yüksek ya da kritik bir güvenlik açığı varsa CI kırmızı olur. İstisna, gerekçesi ve yeniden bakılacağı tarihle `.grype.yaml` dosyasına yazılır. Ayrıntısı [infra/README.md](../infra/README.md#imajların-güvenlik-taraması) dosyasında.
 
 ## Kişisel veri
 

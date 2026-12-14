@@ -388,6 +388,44 @@ uv run python scripts/smoke_check.py
 
 Bir kontrol bile düşerse betik 1 koduyla kapanır. Hangi parçanın neden düştüğünü satırın kendisi söyler. Ayrıntı için `docker compose logs <parça>` kullanılır. Parçaları açtıktan hemen sonra çalıştırınca worker'lar RabbitMQ'ya henüz bağlanmamış olabilir. O zaman birkaç saniye sonra tekrar çalıştırmak yeter.
 
+## İmajların güvenlik taraması
+
+Servislerin imajlarında benim kodumun yanında Debian'ın ve Python'un paketleri de var. Bu paketlerde bulunan güvenlik açıkları CVE numarasıyla herkese açık listelerde yayımlanır. [Grype](https://github.com/anchore/grype), imajdaki paketlerin sürümlerini bu listelerle karşılaştırır.
+
+CI her PR'da, `main`'e her girişte ve haftada bir bütün servis imajlarını tarar. Haftalık tarama gerekli, çünkü kod hiç değişmese de yeni açıklar bulunuyor.
+
+| Açık | CI ne yapar |
+|---|---|
+| Yüksek ya da kritik, düzeltmesi çıkmış | Kırmızı olur. |
+| Yüksek ya da kritik, düzeltmesi çıkmamış | Geçer, açık listede görünür. Düzeltme çıkınca CI kendiliğinden kırmızı olur. |
+| Orta ve altı | Geçer, açık listede görünür. |
+
+Düzeltmesi olmayan açıkta CI'ı durdurmuyorum, çünkü o gün yapabileceğim bir şey yok. Sürekli kırmızı duran bir kontrole de bir süre sonra kimse bakmaz.
+
+Araç olarak Grype'ı ve Trivy'yi karşılaştırdım. İkisi de ücretsiz ve aynı işi yapıyor. Trivy'nin GitHub eklentisine ve bir sürümüne Mart 2026'da saldırganlar [anahtar çalan kod koymuştu](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23). Bu yüzden Grype'ı seçtim.
+
+### CI kırmızı olunca
+
+1. CI'daki "Düzeltilebilir yüksek ve kritik açık var mı" adımına bakarım. Paketin adı ve düzeltmenin geldiği sürüm orada yazar.
+2. Türü `deb` olan paketlerin düzeltmesini Dockerfile'daki `apt-get upgrade` alır. CI imajı her seferinde sıfırdan derlediği için işi yeniden çalıştırmak çoğu zaman yeter.
+3. Türü `python` olan paketi `uv lock --upgrade-package <ad>` ile güncellerim.
+4. Türü `binary` olan `python`, Python'un kendisidir. Düzeltme yalnızca 3.13 ve sonrasında çıkmış olabilir. Proje 3.12'ye sabit olduğu için o zaman ya istisna yazarım ya da sürüm yükseltmeyi düşünürüm.
+5. Hemen düzeltemiyorsam istisnayı gerekçesi ve yeniden bakacağım tarihle `.grype.yaml` dosyasına yazarım. İstisna o açığı listeden de gizler.
+
+### Yerelde taramak
+
+İlk tarama açık listesini indirdiği için birkaç dakika sürer. Liste `codit-grype-db` adlı Docker volume'unda kalır. PowerShell'de:
+
+```
+docker build --no-cache -f services/chat/Dockerfile -t codit-chat .
+docker save codit-chat -o "$env:TEMP\codit-chat.tar"
+docker run --rm -v "$env:TEMP\codit-chat.tar:/imaj.tar:ro" -v "${PWD}\.grype.yaml:/.grype.yaml:ro" -v codit-grype-db:/db -e GRYPE_DB_CACHE_DIR=/db anchore/grype:v0.122.1 docker-archive:/imaj.tar --only-fixed --fail-on high
+```
+
+Bütün açıkları görmek için sondaki `--only-fixed --fail-on high` yazılmaz.
+
+Tarama yalnızca servislerin imajlarına bakar. PostgreSQL, Keycloak gibi hazır imajları ben derlemiyorum, onların yeni sürümlerini Dependabot takip ediyor.
+
 ## Yayına alma sırası
 
 Yerelde bütün servisler birlikte güncellenir, sıra önemli değildir. Canlıda servisler tek tek güncellenir ve bir süre eski sürümle yeni sürüm yan yana çalışır. Bir servis, diğerinin henüz göndermediği bir alanı zorunlu tutuyorsa o arada hata çıkar.

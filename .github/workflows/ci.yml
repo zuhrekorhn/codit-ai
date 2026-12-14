@@ -222,3 +222,19 @@ jobs:
           done
           docker logs app
           exit 1
+
+      # İmajın içindeki Debian ve Python paketlerinde bilinen bir açık var mı? Haftalık çalışma
+      # da bu adımları geçer, yani kod değişmese de yeni çıkan açıklar görülür.
+      # Grype'ın sürümü eklentiyle birlikte gelir, ikisini de Dependabot günceller.
+      - name: Grype'ı kur
+        id: grype
+        uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+
+      # Düzeltmesi henüz çıkmamış açıklar da burada görünür. Bu adım işi düşürmez.
+      - name: Bilinen bütün açıkların listesi
+        run: ${{ steps.grype.outputs.cmd }} docker:codit-${{ matrix.service }}:ci
+
+      # Düzeltmesi çıkmış yüksek ya da kritik açık varsa iş kırmızı olur.
+      # İstisnalar gerekçesiyle .grype.yaml dosyasına yazılır.
+      - name: Düzeltilebilir yüksek ve kritik açık var mı
+        run: ${{ steps.grype.outputs.cmd }} docker:codit-${{ matrix.service }}:ci --only-fixed --fail-on high

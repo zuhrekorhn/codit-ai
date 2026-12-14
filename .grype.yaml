@@ -1,0 +1,11 @@
+# Grype'ın ayarları. Grype, imajların içindeki paketlerde bilinen güvenlik açığı (CVE) arar.
+# CI bu dosyayı repo kökünden kendiliğinden okur. Kural ve komutlar: infra/README.md
+#
+# Düzeltmesi çıkmış bir açığı hemen kapatamıyorsam istisnayı buraya yazarım. Her istisnada
+# açığın numarası, paketin adı, gerekçe ve yeniden bakacağım tarih olur. Örnek:
+#
+#   - vulnerability: CVE-2026-12345
+#     package:
+#       name: openssl
+#     reason: "Açık yalnızca sunucu modunu etkiliyor, ben kullanmıyorum. Yeniden bakış: 2027-01-15"
+ignore: []
