@@ -1,6 +1,6 @@
 import createClient, { type ClientOptions } from "openapi-fetch";
 
-import type { paths as AccountPaths } from "./generated/account";
+import type { components as AccountComponents, paths as AccountPaths } from "./generated/account";
 import type { components as ChatComponents, paths as ChatPaths } from "./generated/chat";
 import type { paths as ModelPaths } from "./generated/model";
 
@@ -19,7 +19,8 @@ export function createApiClient(options: ClientOptions) {
   return createClient<PublicPaths>(options);
 }
 
-// Arayüzün adıyla kullandığı chat türleri.
+// Arayüzün adıyla kullandığı account ve chat türleri.
+export type ConsentType = AccountComponents["schemas"]["ConsentType"];
 type ChatSchemas = ChatComponents["schemas"];
 export type Conversation = ChatSchemas["Conversation"];
 export type Message = ChatSchemas["Message"];
