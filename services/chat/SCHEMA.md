@@ -10,6 +10,7 @@ Bu belge `chat` servisinin veritabanında hangi tabloların olduğunu, sütunlar
 erDiagram
     tbl_conversations ||--o{ tbl_messages : "içerir"
     tbl_messages ||--|| tbl_message_contents : "içeriği"
+    tbl_messages ||--o| tbl_message_ratings : "beğenisi"
     tbl_data_keys ||--o{ tbl_conversations : "başlığı şifreler"
     tbl_data_keys ||--o{ tbl_message_contents : "içeriği şifreler"
     tbl_data_keys ||--o{ tbl_idempotency_keys : "isteğin hash'ini şifreler"
@@ -50,6 +51,11 @@ erDiagram
         uuid message_id PK, FK
         bytea body_encrypted
         text key_id
+    }
+    tbl_message_ratings {
+        uuid message_id PK, FK
+        text rating "like ya da dislike"
+        timestamptz rated_at
     }
     tbl_idempotency_keys {
         uuid key PK
@@ -195,6 +201,24 @@ Bilinçli olarak tutulmayanlar:
 
 İçerik ayrı tabloda durur. Böylece mesaj listesi, durum ve token gibi sorgular şifreli büyük veriye dokunmaz. İçerik okuma yetkisi de ayrı tutulabilir.
 
+### `tbl_message_ratings` — beğeniler
+
+Kullanıcının beğendiği ve beğenmediği cevaplar (#201). Router'ın ikinci sürümünde hangi modelin hangi işte beğenildiğine bu tablodan bakacağım.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `message_id` | uuid | hayır | Birincil anahtar ve FK → `tbl_messages.id`. Bir cevabın en fazla bir seçimi olur. |
+| `rating` | text | hayır | `like` (beğendi) ya da `dislike` (beğenmedi). |
+| `rated_at` | timestamptz | hayır | Son seçimin zamanı. Kullanıcı seçimini değiştirince yenilenir. |
+
+- `rating` yalnızca `like` ya da `dislike` olabilir (CHECK).
+- Seçim bir sıraya değil, tek bir cevap sürümüne aittir. Kullanıcı ilk cevabı beğenmeyip yeniden ürettiği cevabı beğenebilir.
+- Kullanıcı seçimini geri alınca satır silinir. Önceki seçimler saklanmaz.
+- Yalnızca biten ve metni olan cevap işaretlenebilir. Bu kuralı tablo değil kod denetler (`can_be_rated`, `chat_service/domain/message.py`).
+- Cevabı hangi modelin ürettiği ve görev türü `tbl_messages`'ta yazdığı için burada tekrar tutulmaz.
+- Seçimi kimin yaptığı yazılmaz, çünkü ilk sürümde çalışma alanının tek üyesi vardır. Kurumsal sürümde bir cevabı birden çok kişi işaretleyebilirse kullanıcının kimliği de anahtara girmeli.
+- Sohbet kalıcı silinirken beğenileri de silinir. Router verisinin sohbet silindikten sonra da kalması gerekirse bunu ayrıca tasarlamam gerekir.
+
 ### `tbl_data_keys` — veri anahtarları
 
 Mesaj içeriklerini, sohbet başlıklarını ve isteklerin hash'lerini şifreleyen anahtarlar burada durur (ADR 0009). Her anahtar, ana anahtarla şifrelenmiş haliyle saklanır. Ana anahtar bu veritabanında durmaz, bu yüzden tablonun bir kopyası tek başına işe yaramaz.
@@ -289,7 +313,7 @@ Temizlik görevi worker'ın içinde saatte bir çalışır ve satırları küç�
 
 | Kayıt | Ne zaman silinir | Neden bu süre |
 | --- | --- | --- |
-| Silinmiş sohbet, mesajları, içerikleri ve istek anahtarları | `purge_after` geçince | Bkz. [Silme](#silme) ve [Hesap silme](#hesap-silme). |
+| Silinmiş sohbet, mesajları, içerikleri, beğenileri ve istek anahtarları | `purge_after` geçince | Bkz. [Silme](#silme) ve [Hesap silme](#hesap-silme). |
 | `tbl_idempotency_keys` | `created_at` + 24 saat | Aynı istek en fazla bu süre içinde tekrarlanabilir. |
 | Gönderilmiş `tbl_outbox` | `published_at` + 7 gün | Gönderilen olay yalnızca sorun ararken işe yarar. İçinde kullanıcının kimliği olduğu için kısa tutuyorum. |
 | `tbl_processed_events` | `processed_at` + 90 gün | Kaydı silinen olay yeniden gelirse ikinci kez işlenir. Ölü mektup kuyruğundan elle geri koyacağım olaylar da tanınsın diye uzun tuttum. Kayıtta kişisel veri yok. |
@@ -332,7 +356,7 @@ Sonuç: `billing` rezervi iptal eder (kredi kesilmez), `usage` başarısız kayd
 ### Silme
 
 - Kullanıcı sohbeti silince `deleted_at` doldurulur, sohbet ekranda görünmez. `purge_after` da `deleted_at` + saklama süresi olur (30 gün, danışman teyidine kadar geçici, bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)). Bu süre yanlışlıkla silinen sohbeti geri getirebilmek içindir.
-- Bir temizlik görevi `purge_after` zamanı geçmiş sohbetleri, mesajlarını ve içeriklerini kalıcı olarak siler (KVKK).
+- Bir temizlik görevi `purge_after` zamanı geçmiş sohbetleri, mesajlarını, içeriklerini ve beğenilerini kalıcı olarak siler (KVKK).
 
 ### Hesap silme
 
@@ -342,7 +366,7 @@ Hesap silmede geri alma yoktur, bu yüzden veri beklemeden gider (karar 2026-12-
 2. Bu sohbetlerde akan bir cevap varsa `cancel_requested_at` doldurulur. Cevabı üreten süreç işareti görür ve cevabı durdurur.
 3. Silinen çalışma alanı `tbl_deleted_accounts`'a, olay `tbl_processed_events`'e yazılır.
 
-10 dakikalık bekleme, akan cevabın bitip son halini yazabilmesi içindir. Bu süre cevap süre sınırından ve bekçi görevin payından (bugün 7 dakika) uzundur. Bekleme bitince temizlik görevi sohbetleri, mesajları, içerikleri ve tekrar istek anahtarlarını (`tbl_idempotency_keys`) kalıcı olarak siler.
+10 dakikalık bekleme, akan cevabın bitip son halini yazabilmesi içindir. Bu süre cevap süre sınırından ve bekçi görevin payından (bugün 7 dakika) uzundur. Bekleme bitince temizlik görevi sohbetleri, mesajları, içerikleri, beğenileri ve tekrar istek anahtarlarını (`tbl_idempotency_keys`) kalıcı olarak siler.
 
 Durdurulan cevaplar normal yoldan biter ve `message.completed` (`finish_reason = cancelled`) yayınlanır. Bu olaylar `usage`'a `user.deleted`'den sonra ulaşabilir. `usage` onları temizlik görevinde isimsiz yapar.
 

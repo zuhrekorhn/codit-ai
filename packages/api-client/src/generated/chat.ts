@@ -160,6 +160,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces/{workspace_id}/messages/{message_id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cevabı beğenir, beğenmez ya da seçimi geri alır
+         * @description Beğeni tek bir cevap sürümüne aittir. Aynı sorunun yeniden üretilen her cevabı ayrı işaretlenir. Yeni değer eskisinin yerine geçer, null seçimi geri alır. Aynı değeri tekrar göndermek bir şeyi değiştirmez.
+         *     Yalnızca biten ve metni olan cevap işaretlenebilir (completed ya da cancelled). Kullanıcı mesajı, akan cevap, hata veren cevap ve hiç metin içermeyen cevap 409 cannot_rate alır. Sohbetin listedeki yeri değişmez.
+         */
+        put: operations["rateMessage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{workspace_id}/conversations/claim": {
         parameters: {
             query?: never;
@@ -308,6 +333,11 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * @description Kullanıcının bu cevap için seçimi. Beğendi (like), beğenmedi (dislike) ya da seçim yok (null).
+         * @enum {string|null}
+         */
+        Rating: "like" | "dislike" | null;
         Message: {
             /** Format: uuid */
             id: string;
@@ -334,6 +364,7 @@ export interface components {
             error_code: string | null;
             /** Format: uuid */
             model_id: string | null;
+            rating: components["schemas"]["Rating"];
             /** @description Parça listesi. Cevap bitmemişse ya da hata vermişse null. */
             content: components["schemas"]["MessageContent"] | null;
             /** Format: date-time */
@@ -876,6 +907,48 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    rateMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rating: components["schemas"]["Rating"];
+                };
+            };
+        };
+        responses: {
+            /** @description Mesajın son hali. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            /** @description Bu mesaj işaretlenemez (cannot_rate). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
         };
     };
     claimTrialConversations: {

@@ -65,6 +65,20 @@ Tablolarda adı geçen parçalar:
 
 **Bakılacak dosya:** [cancel_answer.py](../services/chat/chat_service/application/cancel_answer.py)
 
+### Cevabı beğenme
+
+**Planlanan:** Uç hazır, düğmeler henüz yok. Onları #201'in ikinci parçasında ekleyeceğim.
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | Biten cevabın altındaki "beğendim" ya da "beğenmedim" düğmesine basar. Düğme işaretli görünür. | `chat` seçimi o cevaba kaydeder. |
+| 2 | Fikrini değiştirirse diğer düğmeye basar. İşaretli düğmeye yeniden basarsa seçimi kalkar. | Yeni seçim eskisinin yerine geçer ya da kayıt silinir. |
+| 3 | Sayfayı yeniler, seçimi yerinde durur. | `chat` mesajlarla birlikte seçimi de gönderir. |
+
+Cevabı yeniden üretirse yeni cevap seçimsiz gelir. Eski cevaba dönünce oradaki seçimini görür.
+
+**Bakılacak dosya:** [rate_answer.py](../services/chat/chat_service/application/rate_answer.py)
+
 ### Bağlantının kopması
 
 | Durum | Ayşe ne görür | Arkada ne olur |
@@ -81,7 +95,7 @@ Tablolarda adı geçen parçalar:
 | --- | --- | --- |
 | Silmeden önce | "Sohbet silinsin mi? Bunu geri alamazsın." sorusunu görür. | Henüz bir şey olmaz. |
 | Onaylayınca | Sohbet listeden kalkar. | Sohbet silinmiş olarak işaretlenir. Akan bir cevap varsa durur. |
-| 30 gün sonra | Bir şey görmez. | Sohbet ve mesajları kalıcı olarak silinir. |
+| 30 gün sonra | Bir şey görmez. | Sohbet, mesajları ve beğenileri kalıcı olarak silinir. |
 
 Kullanım sayıları `usage`'da kalır, çünkü içinde mesaj yoktur.
 

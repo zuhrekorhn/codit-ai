@@ -13,10 +13,12 @@ from chat_service.adapters.answers import SqlAnswerRepository
 from chat_service.adapters.cleanup import cleanup_steps
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
+from chat_service.adapters.message_ratings import SqlMessageRatings
 from chat_service.adapters.tables import (
     conversations,
     idempotency_keys,
     message_contents,
+    message_ratings,
     messages,
     processed_events,
 )
@@ -41,6 +43,7 @@ class Chats:
         self._engine = engine
         self._conversations = SqlConversationRepository(engine, cipher)
         self._answers = SqlAnswerRepository(engine, cipher)
+        self._ratings = SqlMessageRatings(engine)
 
     async def add(self, *, purge_in: timedelta | None = None, answered: bool = True) -> uuid.UUID:
         """Tek sorulu bir sohbet. purge_in: kalıcı silinmesine kalan süre, boşsa silinmemiştir."""
@@ -59,6 +62,7 @@ class Chats:
         )
         if answered:
             await self._answers.complete(answer_id, DONE, "Cevap")
+            await self._ratings.set(answer_id, "like")
         if purge_in is not None:
             await self._set(
                 conversations,
@@ -100,9 +104,10 @@ async def test_zamani_gelen_sohbet_her_seyiyle_silinir(chats: Chats) -> None:
     await chats.clean_up()
 
     assert await chats.conversations() == kept
-    # Kalan her sohbetin bir sorusu ve bir cevabı var. İstek anahtarı da sohbet başına birdir.
+    # Kalan her sohbetin bir sorusu ve beğenilmiş bir cevabı var. İstek anahtarı da birer tane.
     assert await chats.count(messages) == 4
     assert await chats.count(message_contents) == 4
+    assert await chats.count(message_ratings) == 2
     assert await chats.count(idempotency_keys) == 2
 
 
