@@ -6,6 +6,8 @@ import type { LoginAttempt, Session } from "./session";
 
 const TIMEOUT_SECONDS = 5;
 
+export type LoginOptions = { returnTo?: string; isNewUser?: boolean; draftId?: string };
+
 // clientId: uygulamanın Keycloak'taki adı, ör. "codit-web".
 // alwaysAskPassword: oturumu açık olan kullanıcı da her girişte parolasını girer.
 export function createKeycloak(
@@ -44,7 +46,8 @@ export function createKeycloak(
 
   // returnTo verilirse oturumu açık olan kullanıcıya da parola sorulur, girişten sonra oraya
   // dönülür. Bu adres yalnızca kendi kodumuzdan gelir, istekten okunmaz.
-  async function startLogin({ returnTo }: { returnTo?: string } = {}) {
+  // isNewUser verilirse giriş yerine kayıt formu açılır. draftId, dönüşte sürecek mesajdır.
+  async function startLogin({ returnTo, isNewUser, draftId }: LoginOptions = {}) {
     const state = client.randomState();
     const nonce = client.randomNonce();
     const codeVerifier = client.randomPKCECodeVerifier();
@@ -55,16 +58,18 @@ export function createKeycloak(
       nonce,
       code_challenge: await client.calculatePKCECodeChallenge(codeVerifier),
       code_challenge_method: "S256",
+      ...(isNewUser && { prompt: "create" }),
       ...((returnTo || alwaysAskPassword) && { prompt: "login" }),
     });
-    // returnTo boşken de yazılır ki yarım kalmış bir denemenin adresi çerezde kalmasın.
-    return { url, attempt: { state, nonce, codeVerifier, startedAt: Date.now(), returnTo } };
+    // returnTo ve draftId boşken de yazılır ki yarım kalmış bir denemeninki çerezde kalmasın.
+    const startedAt = Date.now();
+    return { url, attempt: { state, nonce, codeVerifier, startedAt, returnTo, draftId } };
   }
 
   // Dönüş adresindeki kodu token'a çevirir. Kod tek kullanımlıktır, hata olursa tekrarlanmaz.
   async function finishLogin(
     query: string,
-    attempt: Omit<LoginAttempt, "returnTo">,
+    attempt: Omit<LoginAttempt, "returnTo" | "draftId">,
   ): Promise<Session> {
     const tokens = await client.authorizationCodeGrant(
       await keycloak(),

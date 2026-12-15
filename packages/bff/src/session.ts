@@ -24,6 +24,8 @@ export type LoginAttempt = {
   startedAt: number;
   // Parolası yeniden sorulan kullanıcının döneceği sayfa.
   returnTo?: string | undefined;
+  // Giriş bir misafirin yarım kalan mesajıyla başladıysa o mesajın tarayıcıdaki kimliği.
+  draftId?: string | undefined;
 };
 
 const TEN_MINUTES = 10 * 60;
@@ -42,7 +44,15 @@ export function createSessions(
   config: Config,
   { sessionCookie, loginCookie, sessionSeconds }: Cookies,
 ) {
-  function options(name: string, ttl: number): SessionOptions {
+  return {
+    getSession: sealedCookie<Session>(config, sessionCookie, sessionSeconds),
+    getLoginAttempt: sealedCookie<LoginAttempt>(config, loginCookie, TEN_MINUTES),
+  };
+}
+
+// İçini yalnızca bu sunucunun okuyabildiği, JavaScript'in göremediği çerez.
+export function sealedCookie<T extends object>(config: Config, name: string, ttl: number) {
+  function options(): SessionOptions {
     const secure = config.appUrl().startsWith("https:");
     return {
       // __Host- öneki: tarayıcı çerezi yalnızca HTTPS'te ve yalnızca bu adrese bağlı kabul eder.
@@ -52,11 +62,5 @@ export function createSessions(
       cookieOptions: { httpOnly: true, sameSite: "lax", secure, path: "/" },
     };
   }
-
-  return {
-    getSession: (cookies: CookieStore | CookieJar) =>
-      getIronSession<Session>(cookies, options(sessionCookie, sessionSeconds)),
-    getLoginAttempt: (cookies: CookieStore | CookieJar) =>
-      getIronSession<LoginAttempt>(cookies, options(loginCookie, TEN_MINUTES)),
-  };
+  return (cookies: CookieStore | CookieJar) => getIronSession<T>(cookies, options());
 }

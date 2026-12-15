@@ -8,7 +8,13 @@ export const ISSUER = "http://127.0.0.1:8080/realms/codit";
 export const SESSION_SECRET = "test-icin-en-az-otuz-iki-karakter-uzun";
 const GATEWAY = "http://127.0.0.1:8000";
 
-type Call = { path: string; method: string; authorization: string | null; body: URLSearchParams };
+type Call = {
+  path: string;
+  method: string;
+  authorization: string | null;
+  trialToken: string | null;
+  body: URLSearchParams;
+};
 type Service = (request: Request) => Response | Promise<Response>;
 
 const initial = {
@@ -34,6 +40,7 @@ export const me = {
   user: { id: "u1", display_name: "Ayşe", created_at: "2026-12-12T10:00:00Z" },
   workspaces: [{ id: "w1", name: "Kişisel", kind: "personal", role: "owner" }],
   consents_required: [],
+  claimed_trial_session_id: null,
 };
 
 export function problem(status: number, code: string) {
@@ -72,7 +79,8 @@ async function fakeFetch(input: string | URL | Request, init?: RequestInit) {
   const { origin, pathname: path } = new URL(request.url);
   const body = new URLSearchParams(await request.clone().text());
   const authorization = request.headers.get("authorization");
-  servers.calls.push({ path, method: request.method, authorization, body });
+  const trialToken = request.headers.get("x-trial-token");
+  servers.calls.push({ path, method: request.method, authorization, trialToken, body });
 
   if (origin === GATEWAY && path !== "/v1/me") return servers.service(request);
   if (origin === GATEWAY) return servers.me.shift() ?? Response.json(me);

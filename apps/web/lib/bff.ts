@@ -7,6 +7,8 @@ import { createKeycloak } from "@codit/bff/keycloak";
 import { createOpenProfile } from "@codit/bff/profile";
 import { createSessions } from "@codit/bff/session";
 
+import { createTrial, loginOptions } from "./trial";
+
 export const config = createConfig({
   appUrl: "WEB_URL",
   sessionSecret: "WEB_SESSION_SECRET",
@@ -28,11 +30,23 @@ export const { startLogin, refreshLogin } = keycloak;
 
 export const openProfile = createOpenProfile({ gatewayClient, refreshLogin });
 
+const trial = createTrial(config);
+export const { getTrial, getDevice } = trial;
+
 export const { login, callback, logout } = createAuthRoutes({
   config,
   ...sessions,
   ...keycloak,
-  prepareSession: async (tokens) => (await openProfile(tokens)).session,
+  loginOptions,
+  prepareSession: async (tokens, { cookies, draftId }) => {
+    const trialToken = await trial.continueAfterLogin(cookies, draftId);
+    return (await openProfile(tokens, trialToken)).session;
+  },
 });
 
-export const apiRoute = createApiRoute({ config, ...sessions, ...gateway });
+export const apiRoute = createApiRoute({
+  config,
+  ...sessions,
+  ...gateway,
+  getTrialToken: async (cookies) => (await getTrial(cookies)).token,
+});

@@ -14,10 +14,12 @@ const FIRST_BYTE_TIMEOUT_MS = 30_000;
 const RELAYED_HEADERS = ["accept", "content-type", "idempotency-key"];
 
 export function createGateway(config: Config) {
-  function gatewayClient(accessToken: string) {
+  // accessToken misafirin isteklerinde yoktur, trialToken yalnızca onlarda ve sohbetini hesabına
+  // bağlayan istekte vardır.
+  function gatewayClient(accessToken: string | undefined, trialToken?: string) {
     return createApiClient({
       baseUrl: config.gatewayUrl(),
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: credentials(accessToken, trialToken),
       fetch: send,
     });
   }
@@ -25,9 +27,9 @@ export function createGateway(config: Config) {
   // Tarayıcının isteğini servise iletir. Cevabın gövdesini okumadan geri verir, bu yüzden akan
   // cevap burada birikmez. Tekrar deneme yok, ona tarayıcıdaki kod karar verir
   // (apps/web/lib/answer.ts).
-  async function relay(request: Request, accessToken: string) {
+  async function relay(request: Request, accessToken: string | undefined, trialToken?: string) {
     const { pathname, search } = new URL(request.url);
-    const headers = new Headers({ authorization: `Bearer ${accessToken}` });
+    const headers = new Headers(credentials(accessToken, trialToken));
     for (const name of RELAYED_HEADERS) {
       const value = request.headers.get(name);
       if (value) headers.set(name, value);
@@ -61,10 +63,20 @@ export function createGateway(config: Config) {
   return { gatewayClient, relay };
 }
 
+function credentials(accessToken?: string, trialToken?: string): Record<string, string> {
+  return {
+    ...(accessToken && { authorization: `Bearer ${accessToken}` }),
+    ...(trialToken && { "x-trial-token": trialToken }),
+  };
+}
+
 // İki kez çalışması zarar vermeyen istekler. POST /v1/me var olan profili yeniden açmaz,
-// DELETE /v1/me silinmiş hesaba yine başarılı cevap verir.
+// DELETE /v1/me silinmiş hesaba yine başarılı cevap verir. Bağlanmış sohbet yeniden bağlanmaz.
 function isRepeatable(request: Request) {
-  return request.method === "GET" || new URL(request.url).pathname === "/v1/me";
+  const { pathname } = new URL(request.url);
+  return (
+    request.method === "GET" || pathname === "/v1/me" || pathname.endsWith("/conversations/claim")
+  );
 }
 
 // Tarayıcının gönderdiği X-Forwarded-For hiç iletilmez, değeri hep burada yazılır.
