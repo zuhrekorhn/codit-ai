@@ -211,6 +211,7 @@ docker compose --profile auth up -d
 |---|---|---|
 | `infra/keycloak/realm/codit-realm.json` | `codit` realm'i: roller, istemciler (client), token'a eklenen alanlar, parola kuralı, kullanıcı alanları | Her ortamda |
 | `infra/keycloak/themes/codit` | Giriş, üye olma, parola sıfırlama ve hata sayfalarının renkleri, logosu ve metinleri | Her ortamda |
+| `infra/keycloak/themes/codit-admin` | Yönetim panelinin giriş sayfasında farklı olan başlık ve gizlenen "Üye ol" bölümü | Her ortamda |
 | `infra/keycloak/dev/codit-users-0.json` | İki test kullanıcısı | Yalnızca yerel geliştirmede |
 
 Test kullanıcıları ayrı dosyada duruyor. Böylece realm dosyası staging'e olduğu gibi gidebilir, içinde parolası bilinen bir hesap olmaz.
@@ -294,6 +295,26 @@ docker compose exec keycloak sh -c 'cd /tmp; k=/opt/keycloak/bin/kcadm.sh; c=/tm
 ```
 
 İkinci ayar (`baseUrl`) hata sayfasındaki "Codit AI'a dön" bağlantısının adresidir. Staging'de orada arayüzün kendi adresi yazmalı.
+
+### Panelin giriş teması
+
+Site ve panel aynı realm'i kullandığı için "Üye ol" panelin giriş sayfasında da çıkıyordu. Realm'deki `registrationAllowed` ayarını kapatamam, çünkü siteye üye olunabilmesi gerekiyor. Bu yüzden yalnızca `codit-admin` istemcisine ayrı bir giriş teması verdim. İstemcinin `login_theme` ayarı, realm'in temasının yerine geçer.
+
+`infra/keycloak/themes/codit-admin` teması `codit` temasından türer. Sayfanın başlığını "Yönetim paneline giriş" yapar ve "Üye ol" bölümünü CSS ile gizler. Diğer her şey `codit` temasından gelir. Oradaki `theme.properties` dosyasına yeni bir stil eklersem bu temanın `styles` satırına da yazarım, test ikisini karşılaştırır.
+
+Tema yalnızca bağlantıyı gizler, kaydı kapatmaz. Kayıt adresini panelin istemcisiyle elle açan biri yine üye olabilir. Keycloak belgesinde kaydı tek bir istemci için kapatan hazır bir ayar bulamadım. Böyle üye olan kişi normal bir site üyesi olur ve panele giremez, çünkü paneli admin rolü korur.
+
+Realm'i #304'ten önce yüklediysen temayı realm'i silmeden açabilirsin, kullanıcılar yerinde kalır. Önce konteyneri yeni temayla kur. Bu komut Keycloak'ı yeniden başlatır:
+
+```powershell
+docker compose --profile auth up -d --wait keycloak
+```
+
+Sonra temayı istemciye yaz. Komut istemcinin diğer ayarlarını değiştirmez:
+
+```powershell
+docker compose exec keycloak sh -c 'cd /tmp; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && id=$($k get clients --config $c -r codit -q clientId=codit-admin --fields id --format csv --noquotes) && $k update clients/$id --config $c -r codit -s attributes.login_theme=codit-admin; rm -f $c'
+```
 
 ### Kayıt formundaki onay kutuları
 

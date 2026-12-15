@@ -1,0 +1,7 @@
+/* Panele üye olunmaz, yetkiyi bir yönetici verir. Bu yalnızca bağlantıyı gizler, kayıt adresini
+   kapatmaz. Paneli koruyan admin rolüdür.
+   #kc-info'nun tamamını değil, içinde kayıt bağlantısı olanı gizlerim. Parola sıfırlama sayfasının
+   açıklaması da aynı kutuda durur. */
+#kc-info:has(#kc-registration) {
+  display: none;
+}

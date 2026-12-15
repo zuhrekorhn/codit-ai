@@ -286,12 +286,14 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #290'ın on ikinci parçası: misafirin sohbet ekranını yazdım. Giriş yapmamış ziyaretçi bot denetiminden geçip mesaj yazabiliyor, sayfayı yenileyince sohbeti duruyor. Ekran `GUEST_CHAT_ENABLED` açılınca görünüyor.
 - #290'ın on üçüncü parçası: günlük hakkı biten misafire üyelik penceresi açılıyor. Üye olunca sohbeti hesabına geçiyor ve yazdığı mesaj orada gönderiliyor. Girişe kendisi gelen kişiye sohbetin onun olup olmadığı soruluyor.
 - Misafir akışını gerçek servislerle baştan sona denedim. İlk mesaj, yenileme, üyelik penceresi, üye olunca sohbetin geçmesi ve hesabı olan kişinin girişi çalıştı. #290'ın PR'ları CI çalışınca sırayla birleşecek. GitHub ödeme sorunu yüzünden şu an testleri başlatmıyor.
+- Panelin giriş sayfasından "Üye ol" bölümünü kaldırdım ve başlığını "Yönetim paneline giriş" yaptım (#304). Panelin Keycloak istemcisi artık `codit` temasından türeyen kendi temasını kullanıyor. Sitenin girişi ve üyelik akışı aynı kaldı. Tema yalnızca bağlantıyı gizliyor, paneli yine admin rolü koruyor.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları (#237), fiyat, kural ve işlem geçmişi ekranları da hazır (#247). Sıradaki iş yedeğe geçiş (#239). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
 - Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekliyor. Anahtarları yönetime yapacağım gösterimden sonra isteyeceğim. Gösterimin işi #248'de. Önce tek firmayla başlayacağım, sonra diğer üçünü ekleyeceğim. Geliştirme dönemi için firma başına ayda 20 dolarlık ön ödemeli bakiye önereceğim. Anahtarlar gelince her sağlayıcıda aylık harcama limitini ve veri ayarlarını kontrol edeceğim (ADR 0010).
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini gösterimden sonra soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.
+- Yöneticilerle ilgili iki işi plana ekledim. İki adımlı giriş (#306) Faz 5'te, dışarıdan gerçek kullanıcı almadan önce bitecek. Panelde yönetici ekleyip çıkarabileceğim "Yöneticiler" sayfası (#305) Faz 6'da.
 
 ## Sonra karar vereceğim konular
 

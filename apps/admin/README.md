@@ -106,6 +106,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 
 - Keycloak'ta kendi istemcisi var, adı `codit-admin`. Admin rolü arayüzlerden yalnızca bu istemcinin token'ında bulunur.
 - Çerezinin adı `codit_admin_session`. Yerelde iki uygulama da `localhost`'ta çalışıyor ve tarayıcı çerezleri porta göre ayırmıyor. Adlar aynı olsaydı biri diğerinin oturumunu ezerdi.
+- Giriş sayfasının kendi teması var. Başlığı "Yönetim paneline giriş" ve sayfada "Üye ol" bölümü yok, çünkü panele üye olunmuyor. Tema yalnızca bağlantıyı gizler, paneli admin rolü korur. Ayrıntısı [infra/README.md](../../infra/README.md#panelin-giriş-teması) dosyasında.
 - Her girişte parola sorar, sitede oturumu açık olan admin de parolasını girer. Panel, parolanın o giriş başladıktan sonra girildiğine de bakar.
 - `/api/v1/` kapısı yalnızca `/v1/admin/` altındaki uçlara gider, başka her adrese `404` döner. Panelin sohbetlere ya da hesap silmeye ihtiyacı yok.
 - Panelden çıkınca sitedeki oturum da en geç 5 dakika içinde kapanır. Tersi de aynı.

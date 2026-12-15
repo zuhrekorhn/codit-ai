@@ -16,6 +16,7 @@ from account_service.domain.deletion import IDENTITY_KEPT_FOR
 ROOT = Path(__file__).resolve().parents[2]
 LOGIN = ROOT / "infra" / "keycloak" / "themes" / "codit" / "login"
 CSS = LOGIN / "resources" / "css" / "codit.css"
+PANEL_LOGIN = ROOT / "infra" / "keycloak" / "themes" / "codit-admin" / "login"
 GLOBALS = ROOT / "packages" / "ui" / "src" / "styles" / "globals.css"
 DARK = "@media (prefers-color-scheme: dark)"
 
@@ -37,8 +38,18 @@ def _properties(path: Path) -> dict[str, str]:
     return dict(pairs)
 
 
-def _messages() -> dict[str, str]:
-    return _properties(LOGIN / "messages" / "messages_tr.properties")
+def _messages(login: Path = LOGIN) -> dict[str, str]:
+    return _properties(login / "messages" / "messages_tr.properties")
+
+
+def _realm() -> dict[str, Any]:
+    path = ROOT / "infra/keycloak/realm/codit-realm.json"
+    return dict(json.loads(path.read_text(encoding="utf-8")))
+
+
+def _keycloak_volumes() -> list[str]:
+    compose = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
+    return list(compose["services"]["keycloak"]["volumes"])
 
 
 @pytest.mark.parametrize("dark", [False, True])
@@ -60,16 +71,41 @@ def test_logo_ana_renkte(dark: bool) -> None:
 
 
 def test_realm_temayi_kullanir_ve_compose_onu_baglar() -> None:
-    realm: dict[str, Any] = json.loads(
-        (ROOT / "infra/keycloak/realm/codit-realm.json").read_text(encoding="utf-8")
-    )
-    compose = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
+    assert _realm()["loginTheme"] == "codit"
+    assert "./infra/keycloak/themes/codit:/opt/keycloak/themes/codit:ro" in _keycloak_volumes()
 
-    assert realm["loginTheme"] == "codit"
+
+def test_yalnizca_panel_kendi_temasini_kullanir() -> None:
+    """Sitenin istemcisinde tema yazmaz, o realm'in temasını kullanır ve "Üye ol"u gösterir."""
+    themes = {
+        client["clientId"]: client["attributes"]["login_theme"]
+        for client in _realm()["clients"]
+        if "login_theme" in client.get("attributes", {})
+    }
+
+    assert themes == {"codit-admin": "codit-admin"}
+    assert _realm()["registrationAllowed"] is True
     assert (
-        "./infra/keycloak/themes/codit:/opt/keycloak/themes/codit:ro"
-        in compose["services"]["keycloak"]["volumes"]
+        "./infra/keycloak/themes/codit-admin:/opt/keycloak/themes/codit-admin:ro"
+        in _keycloak_volumes()
     )
+
+
+def test_panelin_temasi_sitenin_temasindan_turer() -> None:
+    """styles üst temadakini eklemez, yerine geçer. Biri eksik kalırsa sayfa renksiz çıkar."""
+    site = _properties(LOGIN / "theme.properties")
+    panel = _properties(PANEL_LOGIN / "theme.properties")
+
+    assert panel["parent"] == "codit"
+    assert panel["styles"].split() == [*site["styles"].split(), "css/panel.css"]
+    assert list(PANEL_LOGIN.rglob("*.ftl")) == []
+
+
+def test_panelin_girisinde_uye_ol_bolumu_gizli() -> None:
+    css = (PANEL_LOGIN / "resources/css/panel.css").read_text(encoding="utf-8")
+
+    assert re.search(r"#kc-info:has\(#kc-registration\) \{\s*display: none;\s*\}", css)
+    assert _messages(PANEL_LOGIN)["loginAccountTitle"] == "Yönetim paneline giriş"
 
 
 def test_temanin_gosterdigi_dosyalar_var() -> None:
@@ -97,8 +133,9 @@ def test_kilitlenen_hesap_yanlis_paroladan_ayirt_edilemez() -> None:
     assert messages["accountPermanentlyDisabledMessage"] == messages["invalidUserMessage"]
 
 
-def test_metinlerde_tek_kesme_isareti_yok() -> None:
+@pytest.mark.parametrize("login", [LOGIN, PANEL_LOGIN])
+def test_metinlerde_tek_kesme_isareti_yok(login: Path) -> None:
     """Keycloak tek kesme işaretini ekrana basmaz ve ondan sonraki {0}'ı doldurmaz."""
-    single = [key for key, text in _messages().items() if "'" in text.replace("''", "")]
+    single = [key for key, text in _messages(login).items() if "'" in text.replace("''", "")]
 
     assert single == []
