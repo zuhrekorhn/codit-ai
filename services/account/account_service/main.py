@@ -31,9 +31,14 @@ from account_service.application.delete_account import CloseIdentities, DeleteAc
 from account_service.application.get_profile import GetProfile
 from account_service.application.open_profile import OpenProfile
 from account_service.application.open_trial import OpenTrial
+from account_service.application.use_trial import UseTrialMessage
 from account_service.config import AccountApiSettings
 from account_service.domain.consent import ConsentPolicy
 from account_service.domain.trial import TrialLimits
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
 
 
 def create_app(
@@ -86,20 +91,26 @@ def create_app(
         consents_router(get_profile, list_consents, RecordConsents(consents, policy, identities))
     )
     trial_tokens = SignedTrialTokens(settings.trial_signing_keys)
+    trial_sessions = SqlTrialSessions(engine)
+    limits = TrialLimits(
+        per_device=settings.trial_messages_per_device,
+        per_ip=settings.trial_messages_per_ip,
+        total=settings.trial_daily_cap,
+    )
+    is_open = settings.guest_chat_enabled
     open_trial = OpenTrial(
-        SqlTrialSessions(engine),
+        trial_sessions,
         trial_tokens,
         HmacVisitorHasher(settings.trial_hash_key),
         TurnstileBotCheck(cloudflare, settings.turnstile_secret_key),
-        limits=TrialLimits(
-            per_device=settings.trial_messages_per_device,
-            per_ip=settings.trial_messages_per_ip,
-            total=settings.trial_daily_cap,
-        ),
-        is_open=settings.guest_chat_enabled,
-        clock=lambda: datetime.now(UTC),
+        limits=limits,
+        is_open=is_open,
+        clock=_now,
     )
-    app.include_router(trials_router(open_trial, trial_tokens.public_keys()))
+    use_message = UseTrialMessage(trial_sessions, limits=limits, is_open=is_open, clock=_now)
+    app.include_router(
+        trials_router(open_trial, use_message, trial_sessions, trial_tokens.public_keys())
+    )
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app

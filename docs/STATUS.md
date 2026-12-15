@@ -276,6 +276,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #290'ın ikinci parçası: servisler artık ziyaretçinin gerçek IP'sini görebiliyor. Arayüzün sunucusu IP'yi Traefik'e iletiyor, Traefik de bunu yalnızca güvendiği adreslerden kabul ediyor. Önceden bütün ziyaretçiler tek IP'den görünüyordu ve aynı hız sınırını paylaşıyordu.
 - #290'ın üçüncü parçası: `account`'ta misafirin deneme oturumunu ve kullandığı ücretsiz mesajları tutan iki tablo açtım. Kayıtlar 7 gün sonra, hesap silinirse hemen siliniyor.
 - #290'ın dördüncü parçası: `account` artık ziyaretçiye deneme oturumu açıyor ve imzalı bir misafir token'ı veriyor. Önce Cloudflare Turnstile ile bot olup olmadığına bakıyor. IP'yi ve cihaz kimliğini yalnızca hash'leyerek saklıyorum. Deneme `GUEST_CHAT_ENABLED` ayarıyla açılıyor ve şimdilik kapalı.
+- #290'ın beşinci parçası: `account` artık ücretsiz hakkı sayıyor. Bir tarayıcı günde 1 mesaj atabiliyor, hak İstanbul saatiyle gece yarısı yenileniyor. IP sınırı ve günlük toplam tavan da burada. Hata veren cevap en fazla 2 kez hak düşmeden yeniden denenebiliyor.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları (#237), fiyat, kural ve işlem geçmişi ekranları da hazır (#247). Sıradaki iş yedeğe geçiş (#239). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.

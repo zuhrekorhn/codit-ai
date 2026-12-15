@@ -3,6 +3,8 @@
 import asyncio
 import uuid
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qs
 
@@ -13,9 +15,9 @@ from codit_platform.auth import add_auth
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import Engine, create_engine, insert, select
+from sqlalchemy import Engine, create_engine, insert, select, update
 
-from account_service.adapters.tables import metadata, trial_messages, trial_sessions
+from account_service.adapters.tables import metadata, trial_messages, trial_sessions, users
 from account_service.config import AccountApiSettings
 from account_service.main import create_app
 
@@ -204,3 +206,137 @@ def test_bir_ipv6_abonesinin_adresleri_tek_sayilir(client: TestClient, database:
 def test_imza_anahtari_bozuksa_servis_acilmaz(build: Build, value: str) -> None:
     with pytest.raises(Exception, match="TRIAL_SIGNING_KEYS"):
         build(trial_signing_keys=SecretStr(value))
+
+
+def _consume(
+    client: TestClient,
+    session_id: str,
+    message_id: uuid.UUID | None = None,
+    *,
+    retry_of: uuid.UUID | None = None,
+) -> httpx2.Response:
+    body = {"message_id": str(message_id or uuid.uuid4())}
+    if retry_of is not None:
+        body["retry_of"] = str(retry_of)
+    return client.post(
+        f"/internal/trial-sessions/{session_id}/consume",
+        json=body,
+        headers={"authorization": "Bearer chat"},
+    )
+
+
+def _code(response: httpx2.Response) -> tuple[int, str]:
+    return response.status_code, response.json()["code"]
+
+
+@pytest.fixture
+def session_id(client: TestClient) -> str:
+    return str(_open(client).json()["trial_session_id"])
+
+
+def test_gunluk_hak_kullanilir_ve_biter(client: TestClient, session_id: str) -> None:
+    first = _consume(client, session_id)
+
+    assert (first.status_code, first.json()) == (200, {"messages_remaining": 0})
+    assert _code(_consume(client, session_id)) == (429, "trial_exhausted")
+
+
+def test_tekrarlanan_istek_ikinci_hak_dusurmez(build: Build) -> None:
+    with _client(build(trial_messages_per_device=2)) as client:
+        session_id, message_id = _open(client).json()["trial_session_id"], uuid.uuid4()
+
+        answers = [_consume(client, session_id, message_id).json() for _ in range(3)]
+
+    assert answers == [{"messages_remaining": 1}] * 3
+
+
+def test_ayni_anda_gelen_iki_mesajdan_biri_gecer(client: TestClient, session_id: str) -> None:
+    with ThreadPoolExecutor(8) as pool:
+        statuses = list(pool.map(lambda _: _consume(client, session_id).status_code, range(8)))
+
+    assert sorted(statuses) == [200] + [429] * 7
+
+
+def test_ertesi_gun_hak_yenilenir(client: TestClient, database: Engine, session_id: str) -> None:
+    _consume(client, session_id)
+    with database.begin() as connection:
+        day_before = trial_messages.c.created_at - timedelta(days=1)
+        connection.execute(update(trial_messages).values(created_at=day_before))
+
+    assert _consume(client, session_id).status_code == 200
+
+
+def test_hata_veren_cevap_iki_kez_hak_dusmeden_yeniden_denenir(
+    client: TestClient, session_id: str
+) -> None:
+    question = uuid.uuid4()
+    _consume(client, session_id, question)
+
+    retries = [_consume(client, session_id, retry_of=question).status_code for _ in range(3)]
+
+    assert retries == [200, 200, 429]
+
+
+def test_hak_kullanmamis_mesaj_yeniden_denenemez(client: TestClient, session_id: str) -> None:
+    other = _open(client, device=LAPTOP).json()["trial_session_id"]
+    question = uuid.uuid4()
+    _consume(client, other, question)
+
+    assert _code(_consume(client, session_id, retry_of=uuid.uuid4())) == (404, "not_found")
+    assert _code(_consume(client, session_id, retry_of=question)) == (404, "not_found")
+
+
+def test_mesaj_kimligi_baska_oturumda_kullanilamaz(client: TestClient, session_id: str) -> None:
+    message_id = uuid.uuid4()
+    _consume(client, session_id, message_id)
+    other = _open(client, device=LAPTOP).json()["trial_session_id"]
+
+    assert _code(_consume(client, other, message_id)) == (409, "message_id_conflict")
+
+
+def test_hesaba_baglanan_oturum_ucretsiz_mesaj_atamaz(
+    client: TestClient, database: Engine, session_id: str
+) -> None:
+    user_id = uuid.uuid4()
+    with database.begin() as connection:
+        connection.execute(
+            insert(users).values(id=user_id, keycloak_sub="kc-1", display_name="Ayşe")
+        )
+        connection.execute(
+            update(trial_sessions).values(user_id=user_id, claimed_at=datetime.now(UTC))
+        )
+
+    assert _code(_consume(client, session_id)) == (409, "trial_session_claimed")
+    found = client.get(
+        f"/internal/trial-sessions/{session_id}", headers={"authorization": "Bearer chat"}
+    ).json()
+    assert (found["trial_session_id"], found["user_id"]) == (session_id, str(user_id))
+
+
+def test_baglanmamis_oturumun_sahibi_bostur(client: TestClient, session_id: str) -> None:
+    response = client.get(
+        f"/internal/trial-sessions/{session_id}", headers={"authorization": "Bearer chat"}
+    )
+
+    assert response.json() == {
+        "trial_session_id": session_id,
+        "user_id": None,
+        "claimed_at": None,
+    }
+
+
+def test_taninmayan_oturum_404_alir(client: TestClient) -> None:
+    unknown = uuid.uuid4()
+
+    assert _code(_consume(client, str(unknown))) == (404, "not_found")
+    response = client.get(
+        f"/internal/trial-sessions/{unknown}", headers={"authorization": "Bearer chat"}
+    )
+    assert _code(response) == (404, "not_found")
+
+
+def test_deneme_kapatilinca_hak_kullanilamaz(
+    build: Build, client: TestClient, session_id: str
+) -> None:
+    with _client(build(guest_chat_enabled=False)) as closed:
+        assert _consume(closed, session_id).status_code == 503
