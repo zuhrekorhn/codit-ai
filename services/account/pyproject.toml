@@ -5,7 +5,9 @@ description = "Codit AI account servisi: profil, çalışma alanları, onaylar v
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "codit-platform",
+    "cryptography>=51",
     "fastapi>=0.120",
+    "pyjwt>=2.15",
     "uvicorn>=0.38",
 ]
 

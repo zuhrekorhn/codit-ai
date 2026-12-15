@@ -163,6 +163,14 @@ services:
       # Sorulan onaylar ve metinlerin güncel sürümü (ADR 0013). Sır değil, bu yüzden burada duruyor.
       REQUIRED_CONSENTS: &required-consents terms:v1,privacy_notice:v1
       OPTIONAL_CONSENTS: product_improvement:v1,marketing:v1
+      # Üye olmadan ücretsiz mesaj (ADR 0014). Sayılar bir günlük ücretsiz mesaj sınırıdır.
+      GUEST_CHAT_ENABLED: ${GUEST_CHAT_ENABLED:-false}
+      TRIAL_SIGNING_KEYS: ${TRIAL_SIGNING_KEYS:?.env dosyasında TRIAL_SIGNING_KEYS yok}
+      TRIAL_HASH_KEY: ${TRIAL_HASH_KEY:?.env dosyasında TRIAL_HASH_KEY yok}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:?.env dosyasında TURNSTILE_SECRET_KEY yok}
+      TRIAL_MESSAGES_PER_DEVICE: ${TRIAL_MESSAGES_PER_DEVICE:-1}
+      TRIAL_MESSAGES_PER_IP: ${TRIAL_MESSAGES_PER_IP:-10}
+      TRIAL_DAILY_CAP: ${TRIAL_DAILY_CAP:-200}
     restart: unless-stopped
 
   # account'un arka plan süreci. Giden kutusundaki olayları RabbitMQ'ya taşır, silinen hesabın

@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 import httpx2
 from codit_platform.auth import TokenVerifier, add_auth
@@ -18,22 +19,32 @@ from account_service.adapters.consents import SqlConsentRepository
 from account_service.adapters.deletions import SqlAccountDeletions
 from account_service.adapters.keycloak import CLIENT_ID, KeycloakIdentityProvider
 from account_service.adapters.profiles import SqlProfileRepository
+from account_service.adapters.trial_tokens import SignedTrialTokens
+from account_service.adapters.trials import SqlTrialSessions
+from account_service.adapters.turnstile import TURNSTILE_URL, TurnstileBotCheck
+from account_service.adapters.visitor_hash import HmacVisitorHasher
 from account_service.api.consents import consents_router
 from account_service.api.me import me_router
+from account_service.api.trials import trials_router
 from account_service.application.consents import ImportSignupConsents, ListConsents, RecordConsents
 from account_service.application.delete_account import CloseIdentities, DeleteAccount
 from account_service.application.get_profile import GetProfile
 from account_service.application.open_profile import OpenProfile
+from account_service.application.open_trial import OpenTrial
 from account_service.config import AccountApiSettings
 from account_service.domain.consent import ConsentPolicy
+from account_service.domain.trial import TrialLimits
 
 
 def create_app(
-    settings: AccountApiSettings, *, keycloak_transport: httpx2.AsyncBaseTransport | None = None
+    settings: AccountApiSettings,
+    *,
+    keycloak_transport: httpx2.AsyncBaseTransport | None = None,
+    turnstile_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     """Uygulamayı verilen ayarlarla kurar. Veritabanına ve Keycloak'a ilk istekte bağlanır.
 
-    keycloak_transport yalnızca testler içindir, Keycloak'ı taklit etmeyi sağlar.
+    *_transport yalnızca testler içindir, Keycloak'ı ve Cloudflare'i taklit etmeyi sağlar.
     """
     engine = create_engine(settings.database_url.get_secret_value())
     keycloak_url = str(settings.keycloak_url)
@@ -47,9 +58,12 @@ def create_app(
         "keycloak", keycloak_url, auth=token, transport=keycloak_transport
     )
 
+    cloudflare = ServiceClient("turnstile", TURNSTILE_URL, transport=turnstile_transport)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        await cloudflare.aclose()
         await keycloak_admin.aclose()
         await keycloak.aclose()
         await engine.dispose()
@@ -71,6 +85,21 @@ def create_app(
     app.include_router(
         consents_router(get_profile, list_consents, RecordConsents(consents, policy, identities))
     )
+    trial_tokens = SignedTrialTokens(settings.trial_signing_keys)
+    open_trial = OpenTrial(
+        SqlTrialSessions(engine),
+        trial_tokens,
+        HmacVisitorHasher(settings.trial_hash_key),
+        TurnstileBotCheck(cloudflare, settings.turnstile_secret_key),
+        limits=TrialLimits(
+            per_device=settings.trial_messages_per_device,
+            per_ip=settings.trial_messages_per_ip,
+            total=settings.trial_daily_cap,
+        ),
+        is_open=settings.guest_chat_enabled,
+        clock=lambda: datetime.now(UTC),
+    )
+    app.include_router(trials_router(open_trial, trial_tokens.public_keys()))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app
