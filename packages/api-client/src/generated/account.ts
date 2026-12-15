@@ -77,8 +77,10 @@ export interface paths {
          * Ziyaretçiye deneme oturumu açar
          * @description Giriş gerektirmez. Tarayıcıda geçerli bir misafir token'ı varsa bu uç çağrılmaz, o token kullanılır.
          *     Turnstile cevabı Cloudflare'de doğrulanır. Turnstile cevabı tek kullanımlıktır: ağ hatasından sonra aynı cevapla tekrar denenirse 403 gelir; arayüz yeni bir Turnstile kontrolü yapar.
-         *     IP yalnızca güvenilen kaynaktan okunur: Cloudflare arkasında CF-Connecting-IP, değilse Traefik'in güvendiği proxy listesine (trustedIPs) göre X-Forwarded-For. İstemcinin kendi yazdığı başlığa güvenilmez. Cihaz parmak izi istemciden geldiği için değiştirilebilir; güvenlik değil kolaylık önlemidir. Asıl korumalar Turnstile, IP eşiği ve günlük toplam ücretsiz mesaj tavanıdır. IP ve parmak izi yalnızca gizli anahtarla hash'lenmiş olarak saklanır.
-         *     Turnstile geçildiyse oturum her zaman açılır. messages_remaining 0 ise (bu cihaz hakkını kullanmış, IP eşiği aşılmış ya da günlük tavan dolmuş) arayüz mesaj yazdırmadan kayıt ekranını gösterir. Bu uçtaki 429 yalnızca hız sınırıdır (kısa sürede çok fazla istek), deneme hakkıyla ilgili değildir.
+         *     Bu ucu tarayıcı değil arayüzün sunucusu çağırır ve token'ı HttpOnly çerezde tutar (ADR 0014).
+         *     IP, Traefik'in güvendiği proxy listesine (trustedIPs) göre X-Forwarded-For'dan okunur. İstemcinin kendi yazdığı başlığa güvenilmez. Cihaz kimliği, arayüz sunucusunun verdiği rastgele bir çerezdir. Çerezini silen yeni bir kimlik alır, bu yüzden güvenlik değil kolaylık önlemidir. Asıl korumalar Turnstile, IP başına sınır ve günlük toplam ücretsiz mesaj tavanıdır. IP ve cihaz kimliği yalnızca gizli anahtarla hash'lenmiş olarak saklanır.
+         *     Turnstile geçildiyse oturum her zaman açılır. messages_remaining 0 ise (bu cihaz bugünkü hakkını kullanmış, IP sınırı ya da günlük tavan dolmuş) arayüz kayıt ekranını gösterir. Bu uçtaki 429 yalnızca hız sınırıdır (kısa sürede çok fazla istek), deneme hakkıyla ilgili değildir.
+         *     Ücretsiz deneme ayardan kapatılabilir. Kapalıyken bu uç ve consume 503 döner.
          */
         post: operations["createTrialSession"];
         delete?: never;
@@ -118,9 +120,10 @@ export interface paths {
         put?: never;
         /**
          * Ücretsiz mesaj hakkını kullanır (yalnızca chat)
-         * @description chat, misafirin mesajını modele göndermeden önce çağırır. Kontroller: oturum bir hesaba bağlanmış mı (bağlıysa 409 trial_session_claimed); bu oturum ya da aynı device_hash hakkını kullandı mı; son 24 saatte aynı ip_hash ile açılan oturum sayısı eşiği aştı mı; günün toplam ücretsiz mesaj tavanı doldu mu.
-         *     Hak tek bir koşullu güncellemeyle düşülür (messages_used yalnızca sınırın altındaysa artar); böylece iki sekmeden aynı anda gelen iki mesajın ikisi birden geçemez.
-         *     Doğal anahtar message_id'dir. Aynı mesaj için tekrar gelen istek hakkı ikinci kez düşmez ve ilk cevabı (429 dahil) alır. Aynı message_id başka bir oturumla gelirse 409 message_id_conflict döner.
+         * @description chat, misafirin mesajını modele göndermeden önce çağırır. Kontroller: oturum bir hesaba bağlanmış mı (bağlıysa 409 trial_session_claimed); bu cihaz bugünkü hakkını kullandı mı; aynı ip_hash bugünkü sınırına ulaştı mı; günün toplam ücretsiz mesaj tavanı doldu mu. Gün İstanbul saatine göre değişir.
+         *     Saymak ve yazmak aynı kilidin altında yapılır. Böylece iki sekmeden aynı anda gelen iki mesajın ikisi birden geçemez ve tavan aşılamaz.
+         *     Doğal anahtar message_id'dir. Aynı kimlikle tekrar gelen istek hakkı ikinci kez düşmez ve yine 200 alır. Reddedilen istek saklanmaz, aynı kimlikle ertesi gün gelirse o günün hakkını kullanır. Aynı message_id başka bir oturumla gelirse 409 message_id_conflict döner.
+         *     retry_of doluysa istek, cevabı bizim tarafımızda başarısız olan bir mesajı yeniden dener. O mesaj bu oturumda hak kullanmışsa yeni hak düşmez. Bir mesaj en fazla 2 kez yeniden denenir, sonrası 429 trial_exhausted alır. Cevabın gerçekten başarısız olduğuna chat bakar.
          *     chat'in HTTP istemcisi 429 trial_exhausted cevabını tekrar denemez; bu kesin bir "hayır"dır, geçici hata değildir.
          */
         post: operations["consumeTrialMessage"];
@@ -517,8 +520,11 @@ export interface operations {
                 "application/json": {
                     /** @description Arayüzdeki Turnstile kontrolünün cevabı. */
                     turnstile_token: string;
-                    /** @description Arayüzün ürettiği cihaz parmak izi. Açık halde saklanmaz. */
-                    device_fingerprint: string;
+                    /**
+                     * Format: uuid
+                     * @description Arayüz sunucusunun tarayıcıya verdiği rastgele kimlik. Açık halde saklanmaz.
+                     */
+                    device_id: string;
                 };
             };
         };
@@ -536,6 +542,7 @@ export interface operations {
                         trial_token: string;
                         /** Format: date-time */
                         expires_at: string;
+                        /** @description Bu cihazın bugün kalan ücretsiz mesajı. */
                         messages_remaining: number;
                     };
                 };
@@ -551,6 +558,7 @@ export interface operations {
             };
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getTrialSession: {
@@ -601,9 +609,14 @@ export interface operations {
                 "application/json": {
                     /**
                      * Format: uuid
-                     * @description chat'teki kullanıcı mesajının kimliği.
+                     * @description İsteğin kimliği. Yeni mesajda chat'teki kullanıcı mesajının kimliğidir.
                      */
                     message_id: string;
+                    /**
+                     * Format: uuid
+                     * @description Yeniden denenen kullanıcı mesajının kimliği. Yeni mesajda null ya da yok.
+                     */
+                    retry_of?: string | null;
                 };
             };
         };
@@ -615,7 +628,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        messages_used: number;
                         messages_remaining: number;
                     };
                 };
@@ -641,6 +653,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getTrialTokenKeys: {

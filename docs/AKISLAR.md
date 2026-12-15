@@ -54,7 +54,7 @@ Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı e
 
 **Model hiç başlayamazsa:** Yedek model denenir. Ayşe beklemeye devam eder, cevabın altında yedek modelin adı yazar. Cevap yazılmaya başladıktan sonra hata çıkarsa gelen kısım ekranda kalır ve hata mesajı görünür.
 
-**Planlanan:** Kredi kontrolü ve üye olmadan ücretsiz ilk mesaj Faz 5'te gelecek. Şu an kredi istenmiyor.
+**Planlanan:** Kredi kontrolü Faz 5'te gelecek, şu an kredi istenmiyor. Üye olmadan günde 1 ücretsiz mesajı ise şimdi yazıyorum ([ADR 0014](adr/0014-misafir-denemesi.md)).
 
 **Bakılacak dosyalar:** [use-chat.ts](../apps/web/lib/use-chat.ts), [send_message.py](../services/chat/chat_service/application/send_message.py), [create_completion.py](../services/model/model_service/application/create_completion.py)
 

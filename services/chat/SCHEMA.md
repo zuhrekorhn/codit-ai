@@ -178,7 +178,8 @@ Kurallar:
   4. Transaction çakışırsa (aynı anahtar, sohbette akan başka cevap ya da geçmiş okunduktan sonra eklenen yeni bir cevap) kaybeden istek rezervini iptal eder ve `409` alır (`request_in_progress` ya da `answer_in_progress`). Aynı anahtarda kaybeden, kazananın anahtar satırını okur: `message_id` oradan gelir; isteğin hash'i farklıysa cevap `422 idempotency_key_reused` olur.
   5. Akış başlar. Model servisi cevap isteğine 200 dışında bir cevap verirse (ör. 409, 503) mesaj `failed` olur. Olayda `model_id` tahmindeki birinci tercih, `error_code` da `model_unavailable` olur; token ve fiyat alanları boş, maliyet 0 kalır ve kullanıcıdan ücret alınmaz.
 - Yeniden üretmede sıra aynıdır. Tek fark 3. adımdadır: kullanıcı mesajı yazılmaz, `pending` cevap aynı `seq`'e bir sonraki `variant` ile eklenir.
-- Misafirde (ücretsiz deneme) sıra aynıdır, şu farklarla: hakkı düşürmeyen kontroller (doğrulama, sohbetin sahipliği, akan cevap) hak düşmeden önce yapılır; 2. adımda `model`'den tahmin ve seçim yine hak düşmeden önce alınır, ama rezerv yerine `account`'un ücretsiz hak ucu (`consume`) kullanıcı mesajının kimliğiyle çağrılır ve `reservation_id` boş kalır. Kullanıcı mesajının kimliği `Idempotency-Key`'den belirlenimli üretilir (ör. UUIDv5(`trial_session_id`, anahtar)); böylece aynı anahtarla eşzamanlı gelen tekrar ikinci hak düşürmez, transaction'da anahtar çakışmasına düşer ve iptal edecek bir şey bırakmadan `409 request_in_progress` alır. Hak yoksa hiçbir satır yazılmaz ve istek `429 trial_exhausted` alır. Misafir yalnızca kendi oturumunun ve `workspace_id IS NULL` olan sohbetlerini görür.
+- Misafirde (ücretsiz deneme) sıra aynıdır, şu farklarla: hakkı düşürmeyen kontroller (doğrulama, sohbetin sahipliği, akan cevap) hak düşmeden önce yapılır; 2. adımda `model`'den tahmin ve seçim yine hak düşmeden önce alınır, ama rezerv yerine `account`'un ücretsiz hak ucu (`consume`) kullanıcı mesajının kimliğiyle çağrılır ve `reservation_id` boş kalır. Kullanıcı mesajının kimliği `Idempotency-Key`'den belirlenimli üretilir (ör. UUIDv5(`trial_session_id`, anahtar)); aynı anahtarla eşzamanlı gelen tekrar bu yüzden ikinci hak düşürmez, transaction'da anahtar çakışmasına düşer ve iptal edecek bir şey bırakmadan `409 request_in_progress` alır. Hak yoksa hiçbir satır yazılmaz ve istek `429 trial_exhausted` alır. Misafir yalnızca kendi oturumunun ve `workspace_id IS NULL` olan sohbetlerini görür.
+- Misafirin hata veren cevabı yeniden denenirken `consume` ilk sorunun kimliğiyle (`retry_of`) çağrılır, yeni hak düşmez. Bu yol yalnızca son cevap `failed` ise açıktır (ADR 0014).
 - Sahiplenme, misafirin cevabı hâlâ üretilirken olabilir. Cevap bitince yayınlanan olayın türü (üye ya da deneme dalı) isteğin başladığı andaki duruma göre seçilir. İstek misafir yolundan geldiyse (`selection_mode = trial`) olay deneme dalındadır: `trial_session_id` dolu, `workspace_id`, `user_id` ve `reservation_id` boş. Sonradan yapılan sahiplenme olayı değiştirmez.
 - Olaydaki `user_id`, sohbetin `created_by` alanından alınır. İlk sürümde her çalışma alanının tek üyesi olduğu için bu, mesajı gönderen kişidir. Kurumsal sürümde mesajı gönderen ayrıca tutulmalı.
 - Yedek model: `model` yedek modele yalnızca ilk metin parçası gönderilmeden önce geçer. Metin akmaya başladıktan sonraki hata mesajı `failed` yapar. `model_id` cevabı gerçekten üreten modeldir.
@@ -372,7 +373,7 @@ Durdurulan cevaplar normal yoldan biter ve `message.completed` (`finish_reason =
 
 Hesap silindikten sonra elde kalan token'la yeni bir sohbet açılabilir. Temizlik görevi her turunda `tbl_deleted_accounts`'taki alanlara bakar ve böyle bir sohbet bulursa aynı kuralı ona da uygular. Tablo ve nedeni [saklama süreleri](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri) belgesinde. Görev saatte bir çalışır. Geç açılan sohbeti ilk turunda gizler, bir sonraki turunda kalıcı siler.
 
-Hiç üye olmamış ziyaretçilerin anonim sohbetleri de belirli bir süre sonra kalıcı olarak silinir. Temizlik görevi bunları `workspace_id IS NULL` ile seçer: hesaba bağlanmış sohbette `trial_session_id` dolu kaldığı için o sütuna bakmak, bağlanmış sohbeti de silerdi.
+Hiç üye olmamış ziyaretçilerin anonim sohbetleri açıldıktan 7 gün sonra kalıcı olarak silinir (ADR 0014). Temizlik görevi bunları `workspace_id IS NULL` ile seçer: hesaba bağlanmış sohbette `trial_session_id` dolu kaldığı için o sütuna bakmak, bağlanmış sohbeti de silerdi.
 
 ## Verilen kararlar
 
@@ -391,8 +392,4 @@ Hiç üye olmamış ziyaretçilerin anonim sohbetleri de belirli bir süre sonra
 - Akış sırasında kullanıcının bağlantısı koparsa cevap arkada üretilmeye devam eder, bitince kaydedilir ve tam olarak ücretlendirilir. Arayüz mesajı kimliğiyle tekrar okur. Yalnızca kullanıcının "Durdur" demesi ya da sohbeti silmesi cevabı durdurur (karar 2026-12-09, #12).
 - Bir sohbette aynı anda tek cevap akar; akan cevap varken yeni mesaj `409 answer_in_progress` alır (öneri).
 - Yalnızca sohbetin son sırasındaki cevap yeniden üretilebilir (karar 2026-12-13, #164).
-- Misafirin uçları ayrı bir yoldadır (`/v1/trial/...`); misafir yalnızca mesaj gönderebilir ve kendi sohbetini okuyabilir (karar 2026-12-09, #12).
-
-## Açık sorular
-
-- Hiç üye olmamış ziyaretçinin anonim sohbeti kaç gün tutulacak? (Öneri: 7 gün.)
+- Misafirin uçları ayrı bir yoldadır (`/v1/trial/...`); misafir mesaj gönderebilir, kendi sohbetini okuyabilir, cevabı durdurabilir ve hata veren cevabı yeniden deneyebilir (karar 2026-12-09, #12; 2026-12-15, ADR 0014).

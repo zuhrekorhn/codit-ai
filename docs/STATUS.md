@@ -272,6 +272,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Yol haritasının takvimini gerçek hızıma göre yeniden yazdım. Kalan fazları Şubat sonuna kadar haftalara yerleştirdim ve hangi işin dışarıdan gelecek hangi bilgiyi beklediğini ekledim.
 - Belgeleri baştan sona gözden geçirdim ve kodun gerisinde kalan yerleri güncelledim. Kök `README.md`'ye bütün sistemi açan komutları ekledim.
 - Panelden çıkan admin'in sitede gördüğü yanlış hata mesajını düzelttim. Panelle site aynı Keycloak oturumunu paylaşıyor, birinden çıkınca diğeri de kapanıyor. Site bu durumda "onayların doğrulanamadı" diyordu. Artık oturumun bittiğini söylüyor ve giriş bağlantısını gösteriyor.
+- #290'in ilk parçası: üye olmadan günde 1 ücretsiz mesaj yazılabilmesi için kararlarımı verdim (ADR 0014). Bu işi Faz 5'ten öne aldım. Deneme oturumunun sözleşmesini, `account` ile `chat` şemalarını ve saklama sürelerini buna göre güncelledim. Parmak izi yerine rastgele bir kimlik kullanacağım, misafir verileri 7 gün sonra silinecek.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları (#237), fiyat, kural ve işlem geçmişi ekranları da hazır (#247). Sıradaki iş yedeğe geçiş (#239). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.

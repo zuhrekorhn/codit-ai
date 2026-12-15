@@ -8,12 +8,15 @@ info:
 
     Misafir (ücretsiz deneme) uçları /v1/trial/ altındadır ve X-Trial-Token ister
     (karar 2026-12-09). Misafir yalnızca sohbet açabilir, mesaj gönderebilir,
-    kendi sohbetini okuyabilir ve cevabı durdurabilir; yeniden üretme, beğenme, adlandırma,
+    kendi sohbetini okuyabilir, cevabı durdurabilir ve hata veren cevabı yeniden
+    isteyebilir; biten cevabı yeniden üretme, beğenme, adlandırma,
     silme ve model seçimi yoktur (model ücretsiz deneme kuralıyla seçilir,
     olaylarda selection_mode = trial). Misafir yalnızca kendi oturumunun ve henüz hiçbir
     hesaba bağlanmamış (workspace_id boş) sohbetlerini görür; sohbet sahiplenilince
     misafir yolundan 404 döner. Kredi yerine ücretsiz hak düşer: rezerv adımının
-    yerine account'un consume ucu çağrılır, hak yoksa 429 trial_exhausted.
+    yerine account'un consume ucu çağrılır, hak yoksa 429 trial_exhausted. Misafirin
+    mesajı en fazla 4.000 karakterdir (422 too_long), cevabı da kısa tutulur. İki sınır da
+    ayardır.
 
     Akan cevap (SSE): mesaj gönderme, sohbet açma ve yeniden üretme uçları
     text/event-stream döner. Olay türleri: meta (cevap başladı), delta (yeni metin
@@ -474,9 +477,9 @@ paths:
       operationId: sendTrialMessage
       summary: Misafir mesaj gönderir, cevap akar
       description: >
-        Ücretsiz hak birden fazlaysa sonraki mesajlar için. Bugün hak 1 olduğu için
-        ikinci mesaj 429 trial_exhausted alır ve arayüz kayıt ekranını açar; yazılan
-        mesaj arayüzde taslak olarak bekler. Sıra ve kurallar sohbet açmayla aynı
+        Hak her gün yenilenir, misafir ertesi gün aynı sohbete bir mesaj daha yazabilir.
+        Aynı gün ikinci mesaj 429 trial_exhausted alır ve arayüz kayıt ekranını açar;
+        yazılan mesaj arayüzde taslak olarak bekler. Sıra ve kurallar sohbet açmayla aynı
         (sahiplik ve akan cevap kontrolü hak düşmeden önce yapılır).
       security: [{ trialToken: [] }]
       parameters:
@@ -511,6 +514,29 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+
+  /v1/trial/messages/{message_id}/regenerate:
+    parameters:
+      - $ref: "#/components/parameters/MessageId"
+    post:
+      operationId: retryTrialAnswer
+      summary: Misafir hata veren cevabı yeniden ister
+      description: >
+        Yalnızca sohbetin son cevabı failed ise. Biten ya da durdurulan cevapta 409
+        cannot_regenerate döner. Yeni ücretsiz hak düşmez. Bir mesaj en fazla 2 kez
+        yeniden denenir, sonrası 429 trial_exhausted alır. Cevap yeni bir sürüm olarak
+        yazılır ve üye ucundaki gibi akar.
+      security: [{ trialToken: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/AnswerStream" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/InProgress" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TrialExhausted" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
   /v1/trial/messages/{message_id}/cancel:
     parameters:

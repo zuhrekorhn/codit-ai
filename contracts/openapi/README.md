@@ -128,7 +128,7 @@ Kullanıcıya ait veriler adreste çalışma alanıyla istenir: `/workspaces/{wo
 
 ### Ücretsiz deneme (misafir)
 
-Misafirin Keycloak token'ı yoktur. Tarayıcı deneme oturumunu doğrudan `account`'tan açtırır (`POST /v1/trial-sessions`); `account` imzalı bir misafir token'ı verir. Misafir istekleri bunu `X-Trial-Token` başlığıyla taşır. `chat` imzayı `account`'un açık anahtarlarıyla kendisi doğrular; ücretsiz hakkı düşmek için `account`'un `/internal/` ucunu çağırır. Ayrıntısı [account.yaml](account.yaml) dosyasında (karar 2026-12-09).
+Misafirin Keycloak token'ı yoktur. Deneme oturumunu arayüzün sunucusu `account`'tan açtırır (`POST /v1/trial-sessions`), `account` imzalı bir misafir token'ı verir. Token tarayıcıda `HttpOnly` bir çerezde durur, JavaScript onu görmez. Arayüzün sunucusu misafirin isteklerini `X-Trial-Token` başlığıyla iletir ([ADR 0014](../../docs/adr/0014-misafir-denemesi.md)). `chat` imzayı `account`'un açık anahtarlarıyla kendisi doğrular; ücretsiz hakkı düşmek için `account`'un `/internal/` ucunu çağırır. Ayrıntısı [account.yaml](account.yaml) dosyasında (karar 2026-12-09).
 
 ## 3. Tekrarlanan istek (idempotency)
 

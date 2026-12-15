@@ -24,10 +24,10 @@ Sprintler birer haftadır, tarihler tahminidir. 15 Aralık'ta takvimi gerçek h�
 | Sprint | Tarih | İş |
 |---|---|---|
 | 1 | 7–13 Ara | Faz 1, Faz 2 ve Faz 3'ün ilk dilimi. **Bitti.** |
-| 2 | 14–20 Ara | Faz 3'ün kalanı, admin paneli ve model seçici **bitti**. Haftanın kalanında yedeğe geçiş, sohbet araması, Türkçe soru seti, soru seti çalıştırıcısı ve görev türü tahmini var (4.8, 4.9, 4.12, 4.19, 4.11). |
+| 2 | 14–20 Ara | Faz 3'ün kalanı, admin paneli ve model seçici **bitti**. Üye olmadan ücretsiz mesajı Faz 5'ten bu haftaya aldım. Haftanın kalanında yedeğe geçiş, sohbet araması, Türkçe soru seti, soru seti çalıştırıcısı ve görev türü tahmini var (4.8, 4.9, 4.12, 4.19, 4.11). |
 | 3 | 21–27 Ara | **Yönetime ara gösterim** (4.17). Faz 5'in başı: `billing` sözleşmesi, kredi defteri ve rezerv. |
 | 4 | 28 Ara – 3 Oca | Faz 5: `chat`'in kredi istemesi, planlar ve aylık kredi. Yılbaşı haftası olduğu için işi az tuttum. |
-| 5 | 4–10 Oca | Faz 5'in kalanı: ücretsiz deneme, staging, yedekleme, e-posta ayarı ve veri indirme |
+| 5 | 4–10 Oca | Faz 5'in kalanı: staging, yedekleme, e-posta ayarı ve veri indirme |
 | 6 | 11–17 Oca | Faz 6: kullanım ve maliyet raporları, alarmlar |
 | 7 | 18–24 Oca | Faz 7: otomatik model seçimi |
 | 8 | 25–31 Oca | Faz 8: görsel üretimi |
