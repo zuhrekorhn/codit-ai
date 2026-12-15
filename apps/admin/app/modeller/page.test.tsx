@@ -31,7 +31,12 @@ test("her modelin durumu, fiyatı ve kuralları görünür", async () => {
   const [, first, second] = screen.getAllByRole("row");
   const link = within(first!).getByRole("link", { name: "Sahte model" });
   expect(link.getAttribute("href")).toBe(`/modeller/${model().id}`);
-  for (const name of ["OpenAI", /^3,00\s\$ \/ 15,00\s\$$/, "default trial", "Aktif"]) {
+  for (const name of [
+    "OpenAI",
+    /^3,00\s\$ \/ 15,00\s\$$/,
+    "Otomatik seçim Ücretsiz deneme",
+    "Aktif",
+  ]) {
     expect(within(first!).getByRole("cell", { name })).toBeDefined();
   }
   expect(within(first!).getByText("fake-chat")).toBeDefined();

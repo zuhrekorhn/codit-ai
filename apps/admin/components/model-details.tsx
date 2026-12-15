@@ -9,6 +9,7 @@ import { CHANGE_RULES_FIRST } from "@/lib/change-status";
 import { CAPABILITIES, isKnownCapability } from "@/lib/model-form";
 import { KIND_TEXT, PROVIDER_TEXT } from "@/lib/model-text";
 import { shortPriceText, usdText } from "@/lib/price-text";
+import { ruleName } from "@/lib/rule-text";
 import { timeText } from "@/lib/time-text";
 
 import { Card } from "./card";
@@ -43,8 +44,11 @@ export function ModelDetails({ model, prices }: Props) {
         <Card title="Yönlendirme kuralları">
           {model.used_in_rules.length > 0 ? (
             <>
-              <Tags names={model.used_in_rules} />
+              <Tags names={model.used_in_rules.map(ruleName)} />
               <p className="text-muted-foreground">{CHANGE_RULES_FIRST}</p>
+              <Link href="/kurallar" className="underline">
+                Kurallara git
+              </Link>
             </>
           ) : (
             <p className="text-muted-foreground">Hiçbir kuralda kullanılmıyor.</p>

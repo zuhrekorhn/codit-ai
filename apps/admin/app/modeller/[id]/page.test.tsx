@@ -55,10 +55,18 @@ test("modelin bütün bilgileri görünür", async () => {
   expect(valueOf("Bağlam penceresi")).toBe("128.000 token");
   expect(valueOf("En uzun cevap")).toBe("4.096 token");
   const items = screen.getAllByRole("listitem").map((item) => item.textContent);
-  for (const name of ["Görsel okuma (vision)", "yeni_yetenek", "default", "trial"]) {
+  for (const name of [
+    "Görsel okuma (vision)",
+    "yeni_yetenek",
+    "Otomatik seçim",
+    "Ücretsiz deneme",
+  ]) {
     expect(items).toContain(name);
   }
-  expect(screen.getByText(/kurallarda yerine başka bir model seçilmeli/)).toBeDefined();
+  expect(screen.getByText(/yerine başka bir model seç/)).toBeDefined();
+  expect(screen.getByRole("link", { name: "Kurallara git" }).getAttribute("href")).toBe(
+    "/kurallar",
+  );
   expect(valueOf("Giriş")).toMatch(/^3,00/);
   expect(valueOf("Çıkış")).toMatch(/^15,00/);
   expect(valueOf("Önbellekten okuma")).toMatch(/^0,30/);

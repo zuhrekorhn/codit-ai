@@ -266,6 +266,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #248'in ilk parçası: gösterimde kullanacağım iki örnek modeli hazırladım. Cevapları örnek olduklarını söylüyor. Hata veren, yavaş akan ve yarıda kesilen modeller artık kapalı geliyor, kullanıcının listesinde görünmüyor. Model listesi de Türkçe alfabeye göre sıralanıyor.
 - #248'in belgelerini yazdım: gösterim akışı, API anahtarı isteğim ve projenin kısa özeti. Akışı servisler üzerinden baştan sona denedim. Yeni bir kullanıcı üye oldu, onay verdi, iki modelle konuştu. Panelden açılan model listesine geldi, kapatılınca listesinden çıktı. Gösterimin kendisi kaldı.
 - #247'nin ilk parçası: modelin fiyat geçmişini ve yeni fiyat formunu yazdım. Fiyat hemen ya da ileri bir tarihte başlıyor. Henüz başlamamış fiyat silinebiliyor. Onay penceresini model açıp kapatmayla ortak bir bileşene çıkardım.
+- #247'nin ikinci parçası: kurallar sayfasını yazdım. Otomatik seçimin ve ücretsiz denemenin modeli ile yedeği buradan değişiyor. Kurallar panelde artık `default` ve `trial` yerine Türkçe adlarıyla görünüyor.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları da hazır (#237). Admin model ekliyor, deniyor, açıp kapatıyor ve düzenliyor. Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.

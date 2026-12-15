@@ -149,7 +149,7 @@ test("servis kapatmaya izin vermezse kurallar pencerede yazar", async () => {
   await confirm("Kapat");
 
   const alert = await within(dialog()).findByRole("alert");
-  expect(alert.textContent).toMatch(/şu kurallarda kullanılıyor: default\./);
+  expect(alert.textContent).toMatch(/şu kurallarda kullanılıyor: Otomatik seçim\./);
   expect(refresh).not.toHaveBeenCalled();
 });
 

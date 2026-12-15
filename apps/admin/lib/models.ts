@@ -41,7 +41,7 @@ export async function loadModel(client: Client, id: string): Promise<LoadedModel
   }
 }
 
-function failureOf({ status }: Response): LoadFailure {
+export function failureOf({ status }: Response): LoadFailure {
   if (status === 401) return "signed-out";
   if (status === 403) return "forbidden";
   throw new Error(`status: ${status}`);

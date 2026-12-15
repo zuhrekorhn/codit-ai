@@ -2,6 +2,7 @@
 import { browserClient } from "@codit/api-client/browser";
 
 import type { Failure } from "./failure";
+import { ruleName } from "./rule-text";
 
 // Panelin sunucusu servisin cevabını en fazla 30 saniye bekler, tarayıcı ondan önce vazgeçmez.
 const TIMEOUT_MS = 35_000;
@@ -16,11 +17,10 @@ const UNKNOWN = "Sonuç alınamadı. Sayfayı yenileyip modelin durumuna bak.";
 
 export type StatusChange = "activate" | "deactivate";
 
-export const CHANGE_RULES_FIRST =
-  "Kapatmadan önce bu kurallarda yerine başka bir model seçilmeli. Kuralları değiştirme ekranı henüz hazır değil.";
+export const CHANGE_RULES_FIRST = "Kapatmadan önce Kurallar sayfasında yerine başka bir model seç.";
 
 function inUseText(rules: string[]) {
-  return `Bu model şu kurallarda kullanılıyor: ${rules.join(", ")}. ${CHANGE_RULES_FIRST}`;
+  return `Bu model şu kurallarda kullanılıyor: ${rules.map(ruleName).join(", ")}. ${CHANGE_RULES_FIRST}`;
 }
 
 // Başarılıysa null döner.
