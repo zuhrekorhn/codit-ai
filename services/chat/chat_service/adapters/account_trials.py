@@ -54,6 +54,28 @@ class SignedTrialTokens:
             return None
 
 
+class AccountTrialOwners:
+    """client, chat'in servis token'ını taşıyan ServiceClient olmalıdır."""
+
+    def __init__(self, account: ServiceClient) -> None:
+        self._account = account
+
+    async def owner_of(self, guest: Guest) -> uuid.UUID | None:
+        path = f"/internal/trial-sessions/{guest.trial_session_id}"
+        try:
+            response = await self._account.get(path)
+        except ServiceTokenError as error:
+            logger.error("account.token_refused")
+            raise ServiceUnavailableError(self._account.service) from error
+        if response.status_code == 404:
+            return None
+        if response.status_code != 200:
+            logger.error("account.session_refused", extra={"status": response.status_code})
+            raise ServiceUnavailableError(self._account.service)
+        owner = response.json()["user_id"]
+        return None if owner is None else uuid.UUID(owner)
+
+
 class AccountTrialAllowance:
     """client, chat'in servis token'ını taşıyan ServiceClient olmalıdır."""
 

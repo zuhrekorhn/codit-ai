@@ -9,19 +9,20 @@ from typing import Any
 import httpx2
 import jwt
 import pytest
+from codit_platform.auth import User, current_user
 from cryptography.hazmat.primitives.asymmetric import ec
 from httpx2 import ASGITransport, AsyncClient, Response
 from jwt.algorithms import ECAlgorithm
-from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from chat_service.adapters.tables import conversations
 from chat_service.config import ChatApiSettings
 from chat_service.main import create_app
 
 pytestmark = pytest.mark.anyio
 KEY = ec.generate_private_key(ec.SECP256R1())
 MODEL, GUEST, OTHER = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+WORKSPACE, USER = uuid.uuid4(), uuid.uuid4()
+CLAIM = f"/v1/workspaces/{WORKSPACE}/conversations/claim"
 HELLO = {"content": [{"type": "text", "text": "Merhaba"}]}
 CONVERSATIONS = "/v1/trial/conversations"
 SELECTION = {
@@ -61,6 +62,9 @@ class Upstream:
         self.consume: tuple[int, dict[str, Any]] = (200, {"messages_remaining": 0})
         self.result: tuple[str, dict[str, Any]] = ("done", DONE)
         self.estimates: list[dict[str, Any]] = []
+        # Deneme oturumunun account'taki sahibi. None ise oturum bağlanmamıştır.
+        self.owner: uuid.UUID | None = None
+        self.session_status = 200
 
     def __call__(self, request: httpx2.Request) -> Response:
         path = request.url.path
@@ -72,6 +76,9 @@ class Upstream:
         if path.endswith("/consume"):
             status_code, body = self.consume
             return Response(status_code, json=body)
+        if path == f"/internal/trial-sessions/{GUEST}":
+            owner = None if self.owner is None else str(self.owner)
+            return Response(self.session_status, json={"user_id": owner})
         if path.endswith("/estimate"):
             self.estimates.append(json.loads(request.content))
             return Response(
@@ -96,6 +103,7 @@ async def client(
     settings: ChatApiSettings, upstream: Upstream, engine: AsyncEngine
 ) -> AsyncIterator[AsyncClient]:
     app = create_app(settings, transport=httpx2.MockTransport(upstream))
+    app.dependency_overrides[current_user] = lambda: User(USER, frozenset({WORKSPACE}), frozenset())
     async with (
         app.router.lifespan_context(app),
         AsyncClient(
@@ -208,14 +216,39 @@ async def test_hata_veren_cevap_yeniden_istenir(client: AsyncClient, upstream: U
     assert _code(again) == (409, "cannot_regenerate")
 
 
-async def test_hesaba_baglanan_sohbete_misafir_giremez(
-    client: AsyncClient, engine: AsyncEngine
+async def test_uye_olan_misafirin_sohbeti_hesabina_gecer(
+    client: AsyncClient, upstream: Upstream
 ) -> None:
     meta = _meta(await client.post(CONVERSATIONS, json=HELLO, headers=_key()))
-    async with engine.begin() as connection:
-        owner = {"workspace_id": uuid.uuid4(), "created_by": uuid.uuid4()}
-        await connection.execute(update(conversations).values(**owner))
+    upstream.owner = USER
 
-    response = await client.get(f"/v1/trial/messages/{meta['message_id']}")
+    # Cevabı kaybolan istek yeniden gönderilebilir.
+    claims = [await client.post(CLAIM) for _ in range(2)]
 
-    assert _code(response) == (404, "not_found")
+    expected = {"conversation_ids": [meta["conversation_id"]]}
+    assert [(c.status_code, c.json()) for c in claims] == [(200, expected)] * 2
+    listed = (await client.get(f"/v1/workspaces/{WORKSPACE}/conversations")).json()["items"]
+    assert [item["id"] for item in listed] == [meta["conversation_id"]]
+    guest_view = await client.get(f"/v1/trial/messages/{meta['message_id']}")
+    assert _code(guest_view) == (404, "not_found")
+
+
+@pytest.mark.parametrize("owner", [None, OTHER])
+async def test_oturum_kullanicinin_degilse_sohbet_alinamaz(
+    client: AsyncClient, upstream: Upstream, owner: uuid.UUID | None
+) -> None:
+    await client.post(CONVERSATIONS, json=HELLO, headers=_key())
+    upstream.owner = owner
+
+    assert _code(await client.post(CLAIM)) == (404, "not_found")
+    assert len((await client.get(CONVERSATIONS)).json()["items"]) == 1
+
+
+async def test_baglama_iki_tokeni_de_ister(client: AsyncClient, upstream: Upstream) -> None:
+    upstream.owner = USER
+    other_workspace = CLAIM.replace(str(WORKSPACE), str(uuid.uuid4()))
+
+    assert _code(await client.post(other_workspace)) == (404, "not_found")
+    assert _code(await client.post(CLAIM, headers={"X-Trial-Token": "bozuk"}))[0] == 401
+    upstream.session_status = 503
+    assert _code(await client.post(CLAIM)) == (503, "service_unavailable")

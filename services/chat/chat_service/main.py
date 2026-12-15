@@ -15,10 +15,15 @@ from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
-from chat_service.adapters.account_trials import AccountTrialAllowance, SignedTrialTokens
+from chat_service.adapters.account_trials import (
+    AccountTrialAllowance,
+    AccountTrialOwners,
+    SignedTrialTokens,
+)
 from chat_service.adapters.answer_limit import RedisAnswerLimit
 from chat_service.adapters.answers import SqlAnswerRepository
 from chat_service.adapters.approving_credits import ApprovingCredits
+from chat_service.adapters.conversation_claims import SqlConversationClaims
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.env_master_key import EnvMasterKey
@@ -30,9 +35,15 @@ from chat_service.api.answer_streams import add_answer_handlers
 from chat_service.api.answers import answers_router
 from chat_service.api.conversations import conversations_router
 from chat_service.api.messages import messages_router
-from chat_service.api.trial import GuestAccess, trial_answers_router, trial_messages_router
+from chat_service.api.trial import (
+    GuestAccess,
+    claim_router,
+    trial_answers_router,
+    trial_messages_router,
+)
 from chat_service.application.answer_producer import AnswerProducers, ProducerLimits
 from chat_service.application.cancel_answer import CancelAnswer
+from chat_service.application.claim_conversations import ClaimConversations
 from chat_service.application.manage_conversations import ManageConversations
 from chat_service.application.rate_answer import RateAnswer
 from chat_service.application.read_messages import ReadMessages
@@ -104,6 +115,8 @@ def create_app(
     guest = GuestAccess(SignedTrialTokens(account))
     app.include_router(trial_answers_router(send, read, guest))
     app.include_router(trial_messages_router(read, cancel, manage, guest))
+    claim = ClaimConversations(AccountTrialOwners(account), SqlConversationClaims(engine))
+    app.include_router(claim_router(claim, guest))
     add_problem_handlers(app)
     add_answer_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))

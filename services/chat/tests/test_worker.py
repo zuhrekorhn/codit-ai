@@ -33,7 +33,7 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
-from chat_service.domain.owner import Member
+from chat_service.domain.owner import Guest, Member
 from chat_service.worker import run
 
 pytestmark = pytest.mark.anyio
@@ -226,6 +226,52 @@ async def test_worker_kendi_kuyrugunu_dinler(
     await engine.dispose()
 
     assert processed == [json.loads(body)["event_id"]]
+
+
+async def test_uye_olan_misafirin_sohbeti_olayla_hesabina_gecer(
+    empty_database_url: str,
+    engine: AsyncEngine,
+    cipher: DataKeyCipher,
+    rabbitmq_url: str,
+    broker: tuple[str, AbstractQueue],
+    inbox: AbstractQueue,
+) -> None:
+    exchange, _ = broker
+    settings = ChatWorkerSettings.model_validate(
+        {"CHAT_DATABASE_URL": empty_database_url, "RABBITMQ_URL": rabbitmq_url}
+    )
+    body = (EXAMPLES / "user.registered.v1" / "valid-after-trial.json").read_bytes()
+    registered = json.loads(body)["payload"]
+    selection = Selection("trial", None, uuid.uuid4(), None, None, "none")
+    for session_id in (uuid.UUID(registered["trial_session_id"]), uuid.uuid4()):
+        await SqlConversationRepository(engine, cipher).start(
+            NewConversation(
+                uuid.uuid4(), Guest(session_id), "Başlık", ModelPreference("auto", None)
+            ),
+            NewTurn(1, uuid.uuid4(), (TextPart("Soru"),), uuid.uuid4(), selection),
+            RequestKey(uuid.uuid4(), "hash"),
+        )
+    await inbox.channel.default_exchange.publish(aio_pika.Message(body), routing_key=inbox.name)
+    stop = asyncio.Event()
+
+    task = asyncio.create_task(run(settings, stop, exchange=exchange, queue=inbox.name))
+    claimed: list[tuple[uuid.UUID, ...]] = []
+    query = select(
+        conversations.c.trial_session_id, conversations.c.workspace_id, conversations.c.created_by
+    ).where(conversations.c.workspace_id.is_not(None))
+    for _ in range(200):
+        async with engine.connect() as connection:
+            claimed = [tuple(row) for row in (await connection.execute(query)).all()]
+        if claimed:
+            break
+        await asyncio.sleep(0.05)
+    stop.set()
+    await asyncio.wait_for(task, timeout=10)
+
+    # Başka bir misafirin sohbeti yerinde kalır.
+    assert [tuple(str(value) for value in row) for row in claimed] == [
+        (registered["trial_session_id"], registered["workspace_id"], registered["user_id"])
+    ]
 
 
 async def _rows_left(engine: AsyncEngine) -> int:
