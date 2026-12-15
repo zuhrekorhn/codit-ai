@@ -201,3 +201,18 @@ test("tarayıcı vazgeçince servise giden istek de kesilir", async () => {
 
   expect(received.signal.aborted).toBe(true);
 });
+
+test("IP servise iletilir, tarayıcının uydurduğu adres iletilmez", async () => {
+  const received: (string | null)[] = [];
+  servers.service = (request) => {
+    received.push(request.headers.get("x-forwarded-for"));
+    return Response.json({});
+  };
+  const headers = { "x-forwarded-for": "198.51.100.1", "cf-connecting-ip": "203.0.113.7" };
+
+  await GET(await browserRequest(CONVERSATIONS, { headers }));
+  vi.stubEnv("CLIENT_IP_HEADER", "cf-connecting-ip");
+  await GET(await browserRequest(CONVERSATIONS, { headers }));
+
+  expect(received).toEqual([null, "203.0.113.7"]);
+});

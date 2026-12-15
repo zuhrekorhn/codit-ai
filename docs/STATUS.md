@@ -273,6 +273,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Belgeleri baştan sona gözden geçirdim ve kodun gerisinde kalan yerleri güncelledim. Kök `README.md`'ye bütün sistemi açan komutları ekledim.
 - Panelden çıkan admin'in sitede gördüğü yanlış hata mesajını düzelttim. Panelle site aynı Keycloak oturumunu paylaşıyor, birinden çıkınca diğeri de kapanıyor. Site bu durumda "onayların doğrulanamadı" diyordu. Artık oturumun bittiğini söylüyor ve giriş bağlantısını gösteriyor.
 - #290'in ilk parçası: üye olmadan günde 1 ücretsiz mesaj yazılabilmesi için kararlarımı verdim (ADR 0014). Bu işi Faz 5'ten öne aldım. Deneme oturumunun sözleşmesini, `account` ile `chat` şemalarını ve saklama sürelerini buna göre güncelledim. Parmak izi yerine rastgele bir kimlik kullanacağım, misafir verileri 7 gün sonra silinecek.
+- #290'ın ikinci parçası: servisler artık ziyaretçinin gerçek IP'sini görebiliyor. Arayüzün sunucusu IP'yi Traefik'e iletiyor, Traefik de bunu yalnızca güvendiği adreslerden kabul ediyor. Önceden bütün ziyaretçiler tek IP'den görünüyordu ve aynı hız sınırını paylaşıyordu.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları (#237), fiyat, kural ve işlem geçmişi ekranları da hazır (#247). Sıradaki iş yedeğe geçiş (#239). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
@@ -305,7 +306,6 @@ Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
 ## Açık sorular ve engeller
 - Tahmindeki token sayısı bir yaklaşım olacak, kesin üst sınır değil. Gerçek maliyet rezervi aşarsa `billing`'in aradaki farkı nasıl düşeceği şemada yazmıyor. Buna Faz 5'te rezerv kodunu yazmadan önce karar vereceğim (#49).
 - Keycloak'ta e-posta ayarı yok, bu yüzden parola sıfırlama e-postası gidemiyor. Sayfa yine de "birazdan sana bir bağlantı gelecek" diyor. Dışarıdan kullanıcı almadan önce Faz 5'te düzelteceğim (#49).
-- Tarayıcı servislere arayüzün sunucusu üzerinden ulaşıyor. Bu yüzden Traefik bütün kullanıcıları tek IP'den görüyor, IP başına hız sınırı ve misafirin deneme hakkı bu haliyle yanlış çalışır. Gerçek IP'nin nasıl taşınacağını en geç Faz 5'teki misafir denemesinden önce çözeceğim (#49).
 - PostgreSQL'in benzersizlik hatası, çakışan değeri kendi ayrıntı satırında yazıyor (`Key (email)=(...) already exists`). `hide_parameters` bunu gizlemiyor. account'un `keycloak_sub` alanında bunu `ON CONFLICT DO NOTHING` ile çözdüm, çakışma hata vermiyor. Kişisel veri taşıyan bir alana UNIQUE koyan sonraki tablolarda da aynısını yapacağım.
 - Repo şimdilik kişisel GitHub hesabında; Codit organizasyonu açılınca oraya taşıyacağım. Dış inceleme bitti ve repoyu yeniden özele aldım. Git e-postasını GitHub'ın noreply adresine çevireceğim.
 - Kayıttan sonra taslak mesaj kredi olmadığı için 402 alıyor. Seçenekler: küçük, süreli, yalnızca ucuz modelde geçen bir hoş geldin kredisi (`trial` kaynağı; maliyet bizde, bot riski var) ya da kayıttan sonra plan seçme ekranı (Abacus'a yakın). Buna Faz 5'ten önce yönetimle karar vereceğim.

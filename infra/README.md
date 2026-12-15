@@ -138,7 +138,7 @@ Sohbet cevapları parça parça akarak gelecek (SSE) ve dakikalarca sürebilecek
 
 ### Hız sınırı
 
-IP adresi başına saniyede ortalama 50 istek, kısa süreli 100 isteğe kadar izin var. Aşılınca Traefik `429` döner. Bu sınır yalnızca bot ve aşırı istek dalgaları için. Bir ofisteki herkes tek IP'den görünebildiği için cömert tuttum. Kullanıcı başına asıl sınırı servisler koyar. `chat`'teki sınır `services/chat/README.md` dosyasının "Hız sınırı" bölümünde.
+IP adresi başına saniyede ortalama 50 istek, kısa süreli 100 isteğe kadar izin var. İstekler arayüzün sunucusundan geldiği için ziyaretçinin IP'sini o sunucu `X-Forwarded-For` başlığıyla iletir (`packages/bff/src/visitor-ip.ts`). Traefik bu başlığı yalnızca güvendiği adreslerden kabul eder. IP bilinmiyorsa bütün istekler tek bir sınırı paylaşır, yerelde durum budur. Aşılınca Traefik `429` döner. Bu sınır yalnızca bot ve aşırı istek dalgaları için. Bir ofisteki herkes tek IP'den görünebildiği için cömert tuttum. Kullanıcı başına asıl sınırı servisler koyar. `chat`'teki sınır `services/chat/README.md` dosyasının "Hız sınırı" bölümünde.
 
 ### Bilerek yapmadıklarım
 
@@ -183,7 +183,7 @@ docker compose --profile apps --profile obs up -d --build
 
 Staging'de yapacaklarım. Geliştirmede bunları denedim ve sorun olmadığını gördüm, staging'de ise değişmeleri gerekiyor:
 
-- Traefik'in izinde istemcinin adresi (`client.address`, `network.peer.address`) ve tarayıcı bilgisi (`user_agent.original`) var. Geliştirmede bu adres Docker'ın kendi adresi. Staging'de gerçek IP olacağı için bu alanları toplayıcıda silmem gerekiyor.
+- Traefik'in izinde istemcinin adresi (`client.address`, `network.peer.address`) ve tarayıcı bilgisi (`user_agent.original`) var. İkisi de Traefik'e bağlanan tarafın, yani arayüz sunucusunun adresi. Ziyaretçinin `X-Forwarded-For` ile gelen IP'si ize yazılmıyor, 15 Aralık'ta bir istekle denedim. Staging'de Traefik'e doğrudan bağlanan biri olursa onun IP'si görünür, bu yüzden bu alanları toplayıcıda sileceğim.
 - İstemci kendi `traceparent` başlığını gönderirse Traefik o izi sürdürüyor. Bunu sahte bir başlıkla denedim. İstemci böylece `trace_id`'yi kendisi seçebiliyor ve izin kaydedilip kaydedilmeyeceğine o karar verebiliyor. Staging'de dışarıdan gelen bu başlığı silmeyi ya da bu davranışı kabul etmeyi değerlendireceğim. Arayüzün izi tarayıcıdan başlatmasını istersem bu davranış işe de yarayabilir.
 - Geliştirmede her istek izleniyor (`sampleRate: 1.0`). Staging'de bu oranı düşüreceğim.
 
