@@ -24,6 +24,25 @@ class TrialLedger(Protocol):
     async def add(self, message: TrialMessage, now: datetime) -> None: ...
 
 
+class TrialClaims(Protocol):
+    """Oturumun hesaba bağlanması. Gerçek hali adapters/trials.py'de."""
+
+    async def claim(self, session_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+        """Oturumu hesaba bağlar. Zaten bu hesaba bağlıysa da True döner.
+
+        Oturum başka bir hesaba bağlıysa ya da yoksa hiçbir şey yazmaz ve False döner.
+        """
+        ...
+
+
+class TrialTokenReader(Protocol):
+    """Gerçek hali adapters/trial_tokens.py'de."""
+
+    def read(self, token: str) -> uuid.UUID | None:
+        """Token'daki oturumun kimliği. İmza tutmuyorsa ya da süre dolmuşsa None döner."""
+        ...
+
+
 class TrialSessions(Protocol):
     """Deneme oturumları. Gerçek hali adapters/trials.py'de (PostgreSQL)."""
 

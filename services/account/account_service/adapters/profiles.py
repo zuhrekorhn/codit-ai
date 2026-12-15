@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from account_service.adapters.tables import outbox, users, workspace_members, workspaces
+from account_service.adapters.trials import claim_trial
 from account_service.domain.profile import Membership, NewProfile, Profile, UserRegistered
 
 
@@ -68,6 +69,9 @@ class SqlProfileRepository:
                 )
             )
             trial = event.trial_session_id
+            # Oturum bu arada başka bir hesaba bağlandıysa olayda da yer almaz.
+            if trial is not None and not await claim_trial(session, trial, profile.user_id):
+                trial = None
             await write_event(
                 session,
                 outbox,

@@ -83,15 +83,15 @@ def create_app(
     policy = ConsentPolicy(settings.required_consents, settings.optional_consents)
     list_consents = ListConsents(consents, policy)
     import_consents = ImportSignupConsents(consents, policy, identities)
-    open_profile = OpenProfile(profiles, identities, import_consents)
+    trial_sessions = SqlTrialSessions(engine)
+    trial_tokens = SignedTrialTokens(settings.trial_signing_keys)
+    open_profile = OpenProfile(profiles, identities, import_consents, trial_sessions, trial_tokens)
     deletions = SqlAccountDeletions(engine)
     delete_account = DeleteAccount(profiles, deletions, CloseIdentities(deletions, identities))
     app.include_router(me_router(open_profile, get_profile, list_consents, delete_account))
     app.include_router(
         consents_router(get_profile, list_consents, RecordConsents(consents, policy, identities))
     )
-    trial_tokens = SignedTrialTokens(settings.trial_signing_keys)
-    trial_sessions = SqlTrialSessions(engine)
     limits = TrialLimits(
         per_device=settings.trial_messages_per_device,
         per_ip=settings.trial_messages_per_ip,

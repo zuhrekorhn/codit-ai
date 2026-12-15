@@ -7,6 +7,7 @@ import asyncio
 import json
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -19,9 +20,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from pydantic import SecretStr
-from sqlalchemy import create_engine, func, update
+from sqlalchemy import create_engine, func, insert, select, update
 
-from account_service.adapters.tables import metadata, users
+from account_service.adapters.tables import metadata, outbox, trial_sessions, users
+from account_service.adapters.trial_tokens import SignedTrialTokens
 from account_service.config import AccountApiSettings
 from account_service.main import create_app
 
@@ -274,3 +276,85 @@ def test_keycloaka_yazilamazsa_503_sonraki_deneme_200(
 
     keycloak.status = 204
     assert client.post("/v1/me").status_code == 200
+
+
+class Guest:
+    """Üye olmadan yazmış bir ziyaretçi: deneme oturumu ve misafir token'ı."""
+
+    def __init__(self, settings: AccountApiSettings, database_url: str, age: timedelta) -> None:
+        self.session_id = uuid.uuid4()
+        opened = datetime.now(UTC) - age
+        tokens = SignedTrialTokens(settings.trial_signing_keys)
+        token = tokens.issue(self.session_id, opened, opened + timedelta(days=7))
+        self.headers = {"X-Trial-Token": token}
+        engine = create_engine(database_url)
+        with engine.begin() as connection:
+            row = {"id": self.session_id, "ip_hash": "ip", "device_hash": "cihaz"}
+            connection.execute(insert(trial_sessions).values(**row))
+        engine.dispose()
+
+
+@pytest.fixture
+def guest(settings: AccountApiSettings, database_url: str) -> Guest:
+    return Guest(settings, database_url, timedelta())
+
+
+def _scalar(database_url: str, query: Any) -> Any:
+    engine = create_engine(database_url)
+    with engine.connect() as connection:
+        value = connection.execute(query).scalar_one()
+    engine.dispose()
+    return value
+
+
+def test_misafir_uye_olunca_oturumu_hesabina_baglanir(
+    client: TestClient, guest: Guest, database_url: str
+) -> None:
+    response = client.post("/v1/me", headers=guest.headers)
+
+    assert response.status_code == 201
+    assert response.json()["claimed_trial_session_id"] == str(guest.session_id)
+    _assert_matches("CreateProfileResult", response.json())
+    owner = _scalar(database_url, select(trial_sessions.c.user_id))
+    assert str(owner) == response.json()["user"]["id"]
+    # chat, sayfa kapanırsa sohbeti bu olayla bağlar.
+    event = _scalar(database_url, select(outbox.c.payload))
+    assert event["trial_session_id"] == str(guest.session_id)
+
+
+def test_uye_misafirken_yazip_giris_yaparsa_oturumu_baglanir(
+    client: TestClient, guest: Guest
+) -> None:
+    client.post("/v1/me")
+
+    # 503'ten sonra yeniden denenen giriş de aynı cevabı almalı.
+    answers = [client.post("/v1/me", headers=guest.headers) for _ in range(2)]
+
+    assert [a.status_code for a in answers] == [200, 200]
+    assert {a.json()["claimed_trial_session_id"] for a in answers} == {str(guest.session_id)}
+
+
+def test_baskasina_baglanmis_oturum_alinamaz(
+    app: FastAPI, client: TestClient, guest: Guest
+) -> None:
+    client.post("/v1/me", headers=guest.headers)
+    app.dependency_overrides[current_identity] = lambda: Identity("kc-2", "Mehmet")
+
+    for status_code in (201, 200):
+        response = client.post("/v1/me", headers=guest.headers)
+        assert response.status_code == status_code
+        assert response.json()["claimed_trial_session_id"] is None
+
+
+def test_gecersiz_misafir_tokeni_girisi_engellemez(
+    client: TestClient, settings: AccountApiSettings, database_url: str
+) -> None:
+    expired = Guest(settings, database_url, timedelta(days=8)).headers["X-Trial-Token"]
+    forged = SignedTrialTokens(SecretStr("tk1=" + "B" * 42 + "E=")).issue(
+        uuid.uuid4(), datetime.now(UTC), datetime.now(UTC) + timedelta(days=1)
+    )
+
+    for token in (expired, forged, "bozuk", client.headers["user-agent"]):
+        response = client.post("/v1/me", headers={"X-Trial-Token": token})
+        assert response.status_code in (200, 201)
+        assert response.json()["claimed_trial_session_id"] is None

@@ -90,6 +90,16 @@ class StoredConsents:
         self.decisions += decisions
 
 
+class Trials:
+    """Misafir oturumu olmayan girişler. Oturumlu girişi test_me_api.py dener."""
+
+    def read(self, token: str) -> uuid.UUID | None:
+        return None
+
+    async def claim(self, session_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+        return False
+
+
 POLICY = ConsentPolicy(
     required=(ConsentDocument("terms", "v2"), ConsentDocument("privacy_notice", "v1")),
     optional=(ConsentDocument("marketing", "v1"),),
@@ -108,7 +118,13 @@ def _open_after_signup(
     consents: StoredConsents,
     form: SignupForm,
 ) -> OpenProfile:
-    return OpenProfile(profiles, identities, ImportSignupConsents(consents, POLICY, form))
+    return OpenProfile(
+        profiles,
+        identities,
+        ImportSignupConsents(consents, POLICY, form),
+        Trials(),
+        Trials(),
+    )
 
 
 async def test_ilk_giris_profili_acar_ve_haber_verir() -> None:

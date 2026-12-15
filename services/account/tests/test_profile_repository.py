@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from codit_platform.db import create_engine
 from jsonschema import Draft202012Validator
+from pydantic import SecretStr
 from sqlalchemy import Table, func, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -16,6 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from account_service.adapters.consents import SqlConsentRepository
 from account_service.adapters.profiles import SqlProfileRepository
 from account_service.adapters.tables import metadata, outbox, users, workspace_members, workspaces
+from account_service.adapters.trial_tokens import SignedTrialTokens
+from account_service.adapters.trials import SqlTrialSessions
 from account_service.application.consents import ImportSignupConsents
 from account_service.application.open_profile import OpenProfile
 from account_service.domain.consent import ConsentDocument, ConsentPolicy
@@ -51,7 +54,9 @@ def _open(engine: AsyncEngine) -> OpenProfile:
     policy = ConsentPolicy(required=(ConsentDocument("terms", "v1"),))
     identities = NoIdentities()
     import_consents = ImportSignupConsents(SqlConsentRepository(engine), policy, identities)
-    return OpenProfile(SqlProfileRepository(engine), identities, import_consents)
+    trials = SqlTrialSessions(engine)
+    tokens = SignedTrialTokens(SecretStr("tk1=" + "A" * 42 + "E="))
+    return OpenProfile(SqlProfileRepository(engine), identities, import_consents, trials, tokens)
 
 
 async def _count(engine: AsyncEngine, table: Table) -> int:
