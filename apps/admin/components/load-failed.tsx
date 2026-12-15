@@ -10,7 +10,8 @@ import { type PageHref, Panel } from "./panel";
 type Props = { status: LoadFailure; title: string; retryHref: string; current?: PageHref };
 
 export function LoadFailed({ status, title, retryHref, current = "/modeller" }: Props) {
-  if (status === "signed-out") return <Entrance access="anonymous" />;
+  // Oturum açık ama servis onu kabul etmedi. Yeniden girmek de yetmeyebilir, o yüzden düğme çıkar.
+  if (status === "signed-out") return <Entrance access="anonymous" loginFailed />;
   if (status === "forbidden") return <Entrance access="forbidden" />;
   return (
     <Panel current={current} title={title}>

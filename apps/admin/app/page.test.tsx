@@ -19,18 +19,19 @@ async function open(access: Exclude<Access, "ready">, query = {}) {
   render(await Page(props));
 }
 
-test("giriş yapmamış ziyaretçi yalnızca giriş düğmesini görür", async () => {
-  await open("anonymous");
-
-  expect(screen.getByRole("link", { name: "Giriş yap" }).getAttribute("href")).toBe("/auth/login");
-  expect(screen.queryByRole("alert")).toBeNull();
-  expect(screen.queryByRole("button", { name: "Çıkış yap" })).toBeNull();
+test("giriş yapmamış ziyaretçi doğrudan parola sayfasına gider", async () => {
+  // Next yönlendirmeyi bir hata fırlatarak yapar, gidilecek adres hatanın içindedir.
+  await expect(open("anonymous")).rejects.toMatchObject({
+    digest: expect.stringContaining(";/auth/login;"),
+  });
 });
 
-test("giriş başarısız olunca söylenir", async () => {
+test("giriş başarısız olunca söylenir, kendiliğinden yeniden denenmez", async () => {
   await open("anonymous", { giris: "hata" });
 
   expect(screen.getByRole("alert").textContent).toBe("Giriş tamamlanamadı. Tekrar dener misin?");
+  expect(screen.getByRole("link", { name: "Giriş yap" }).getAttribute("href")).toBe("/auth/login");
+  expect(screen.queryByRole("button", { name: "Çıkış yap" })).toBeNull();
 });
 
 test("yetkisi olmayan kullanıcıya söylenir, çıkış yapabilir", async () => {
@@ -54,6 +55,5 @@ test("admin model listesine gider", async () => {
   vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never, userId: "u1" });
   const props = { params: Promise.resolve({}), searchParams: Promise.resolve({}) };
 
-  // Next yönlendirmeyi bir hata fırlatarak yapar, gidilecek adres hatanın içindedir.
   await expect(Page(props)).rejects.toMatchObject({ digest: expect.stringContaining("/modeller") });
 });

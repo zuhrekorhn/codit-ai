@@ -287,6 +287,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #290'ın on üçüncü parçası: günlük hakkı biten misafire üyelik penceresi açılıyor. Üye olunca sohbeti hesabına geçiyor ve yazdığı mesaj orada gönderiliyor. Girişe kendisi gelen kişiye sohbetin onun olup olmadığı soruluyor.
 - Misafir akışını gerçek servislerle baştan sona denedim. İlk mesaj, yenileme, üyelik penceresi, üye olunca sohbetin geçmesi ve hesabı olan kişinin girişi çalıştı. #290'ın PR'ları CI çalışınca sırayla birleşecek. GitHub ödeme sorunu yüzünden şu an testleri başlatmıyor.
 - Panelin giriş sayfasından "Üye ol" bölümünü kaldırdım ve başlığını "Yönetim paneline giriş" yaptım (#304). Panelin Keycloak istemcisi artık `codit` temasından türeyen kendi temasını kullanıyor. Sitenin girişi ve üyelik akışı aynı kaldı. Tema yalnızca bağlantıyı gizliyor, paneli yine admin rolü koruyor.
+- Panelin adresini açan kişi artık doğrudan parola sayfasını görüyor (#308). Önceden arada yalnızca "Giriş yap" düğmesi olan bir ekran çıkıyordu. O ekran yalnızca giriş tamamlanamazsa görünüyor.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları (#237), fiyat, kural ve işlem geçmişi ekranları da hazır (#247). Sıradaki iş yedeğe geçiş (#239). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
