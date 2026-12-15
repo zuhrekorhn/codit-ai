@@ -3,7 +3,7 @@ import { Alert } from "@codit/ui/components/alert";
 import { LinkButton } from "@codit/ui/components/link-button";
 
 import { Entrance } from "@/app/entrance";
-import type { LoadFailure } from "@/lib/models";
+import type { LoadFailure } from "@/lib/load-failure";
 
 import { type PageHref, Panel } from "./panel";
 

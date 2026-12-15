@@ -1,19 +1,15 @@
 // Modeli açar ya da kapatır. Tarayıcıda çalışır.
 import { browserClient } from "@codit/api-client/browser";
 
-import type { Failure } from "./failure";
+import { type Failure, failureOf, TIMEOUT_MS } from "./failure";
 import { ruleName } from "./rule-text";
 
-// Panelin sunucusu servisin cevabını en fazla 30 saniye bekler, tarayıcı ondan önce vazgeçmez.
-const TIMEOUT_MS = 35_000;
-
-const FAILED: Record<number, string> = {
+const FAILED = {
   401: "Oturumun bitmiş, model değişmedi.",
   403: "Bu hesabın yönetim paneline yetkisi yok.",
   404: "Model bulunamadı.",
+  unknown: "Sonuç alınamadı. Sayfayı yenileyip modelin durumuna bak.",
 };
-
-const UNKNOWN = "Sonuç alınamadı. Sayfayı yenileyip modelin durumuna bak.";
 
 export type StatusChange = "activate" | "deactivate";
 
@@ -37,8 +33,8 @@ export async function changeStatus(id: string, change: StatusChange): Promise<Fa
     if (response.ok) return null;
     const rules = error && "used_in_rules" in error ? error.used_in_rules : null;
     if (Array.isArray(rules)) return { text: inUseText(rules), signedOut: false };
-    return { text: FAILED[response.status] ?? UNKNOWN, signedOut: response.status === 401 };
+    return failureOf(response.status, FAILED);
   } catch {
-    return { text: UNKNOWN, signedOut: false };
+    return { text: FAILED.unknown, signedOut: false };
   }
 }

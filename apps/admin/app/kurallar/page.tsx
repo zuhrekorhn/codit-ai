@@ -6,7 +6,8 @@ import { LoadFailed } from "@/components/load-failed";
 import { Panel } from "@/components/panel";
 import { RuleCard } from "@/components/rule-card";
 import { loadAdmin } from "@/lib/admin";
-import { type LoadFailure, loadModels } from "@/lib/models";
+import type { LoadFailure } from "@/lib/load-failure";
+import { loadModels } from "@/lib/models";
 import { loadRules } from "@/lib/rules";
 
 const TITLE = "Kurallar";
