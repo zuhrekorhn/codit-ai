@@ -84,7 +84,7 @@ def conversations_router(conversations: ManageConversations) -> APIRouter:
         cursor: str | None = None,
     ) -> ConversationListBody:
         after = None if cursor is None else from_cursor("updated", cursor, _position)
-        page = await conversations.page(access.workspace_id, after=after, limit=limit)
+        page = await conversations.page(access, after=after, limit=limit)
         return ConversationListBody(
             items=[ConversationBody.of(conversation) for conversation in page.items],
             next_cursor=None if page.next_after is None else _to_cursor(page.next_after),
@@ -95,7 +95,7 @@ def conversations_router(conversations: ManageConversations) -> APIRouter:
         access: WorkspaceAccess, conversation_id: uuid.UUID
     ) -> ConversationBody:
         with _problems():
-            conversation = await conversations.one(access.workspace_id, conversation_id)
+            conversation = await conversations.one(access, conversation_id)
         return ConversationBody.of(conversation)
 
     @router.patch("/{conversation_id}", operation_id="updateConversation", responses=NOT_FOUND)
@@ -103,9 +103,7 @@ def conversations_router(conversations: ManageConversations) -> APIRouter:
         access: WorkspaceAccess, conversation_id: uuid.UUID, body: UpdateConversationBody
     ) -> ConversationBody:
         with _problems():
-            conversation = await conversations.change(
-                access.workspace_id, conversation_id, body.to_change()
-            )
+            conversation = await conversations.change(access, conversation_id, body.to_change())
         return ConversationBody.of(conversation)
 
     @router.delete(
@@ -116,7 +114,7 @@ def conversations_router(conversations: ManageConversations) -> APIRouter:
     )
     async def delete_conversation(access: WorkspaceAccess, conversation_id: uuid.UUID) -> None:
         with _problems():
-            await conversations.delete(access.workspace_id, conversation_id)
+            await conversations.delete(access, conversation_id)
 
     return router
 

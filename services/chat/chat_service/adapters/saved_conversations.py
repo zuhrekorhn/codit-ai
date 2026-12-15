@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import Row, func, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from chat_service.adapters.owned import owned_by, visible_to
 from chat_service.adapters.tables import conversations, messages
 from chat_service.domain.conversation import (
     Conversation,
@@ -16,6 +17,7 @@ from chat_service.domain.conversation import (
     ModelPreference,
 )
 from chat_service.domain.message import OPEN_STATUSES
+from chat_service.domain.owner import Owner
 from chat_service.ports.content_cipher import ContentCipher, EncryptedValue, Purpose
 
 
@@ -25,14 +27,14 @@ class SqlSavedConversations:
         self._cipher = cipher
 
     async def latest(
-        self, workspace_id: uuid.UUID, *, after: ListPosition | None, limit: int
+        self, owner: Owner, *, after: ListPosition | None, limit: int
     ) -> list[Conversation]:
         # Aynı anda güncellenen iki sohbetin sırasını id belirler, yoksa sayfa arasında
         # biri atlanabilirdi.
         place = tuple_(conversations.c.updated_at, conversations.c.id)
         query = (
             select(conversations)
-            .where(*_visible(workspace_id))
+            .where(*visible_to(owner))
             .order_by(conversations.c.updated_at.desc(), conversations.c.id.desc())
             .limit(limit)
         )
@@ -42,9 +44,9 @@ class SqlSavedConversations:
             rows = (await connection.execute(query)).all()
         return [await self._conversation(row) for row in rows]
 
-    async def get(self, workspace_id: uuid.UUID, conversation_id: uuid.UUID) -> Conversation:
+    async def get(self, owner: Owner, conversation_id: uuid.UUID) -> Conversation:
         query = select(conversations).where(
-            conversations.c.id == conversation_id, *_visible(workspace_id)
+            conversations.c.id == conversation_id, *visible_to(owner)
         )
         async with self._engine.connect() as connection:
             row = (await connection.execute(query)).one_or_none()
@@ -53,13 +55,13 @@ class SqlSavedConversations:
         return await self._conversation(row)
 
     async def update(
-        self, workspace_id: uuid.UUID, conversation_id: uuid.UUID, change: ConversationChange
+        self, owner: Owner, conversation_id: uuid.UUID, change: ConversationChange
     ) -> Conversation:
         values: dict[str, Any] = {}
         if change.title is not None:
             title = self._cipher.encrypt(Purpose.TITLE, conversation_id, change.title.encode())
             values = {"title_encrypted": title.ciphertext, "title_key_id": title.key_id}
-        visible = (conversations.c.id == conversation_id, *_visible(workspace_id))
+        visible = (conversations.c.id == conversation_id, *visible_to(owner))
         async with self._engine.begin() as connection:
             # Yeni tercih eskisine bağlı, bu yüzden satır okunurken kilitlenir.
             row = (
@@ -85,11 +87,11 @@ class SqlSavedConversations:
         return await self._conversation(updated)
 
     async def delete(
-        self, workspace_id: uuid.UUID, conversation_id: uuid.UUID, keep_for: timedelta
+        self, owner: Owner, conversation_id: uuid.UUID, keep_for: timedelta
     ) -> uuid.UUID | None:
         owned = (
             conversations.c.id == conversation_id,
-            conversations.c.workspace_id == workspace_id,
+            *owned_by(owner),
         )
         async with self._engine.begin() as connection:
             # Sohbet satırı kilitlenir. Aynı anda yazılan mesaj ya bundan önce biter ve cevabı
@@ -130,7 +132,3 @@ class SqlSavedConversations:
             created_at=row.created_at,
             updated_at=row.updated_at,
         )
-
-
-def _visible(workspace_id: uuid.UUID) -> tuple[Any, ...]:
-    return conversations.c.workspace_id == workspace_id, conversations.c.deleted_at.is_(None)

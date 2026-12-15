@@ -33,6 +33,7 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
+from chat_service.domain.owner import Member
 from chat_service.worker import run
 
 pytestmark = pytest.mark.anyio
@@ -131,7 +132,7 @@ async def test_worker_yarida_kalan_cevabi_kapatir(
     answer_id, auto = uuid.uuid4(), ModelPreference("auto", None)
     selection = Selection("auto", None, uuid.uuid4(), None, None, "none")
     await SqlConversationRepository(engine, cipher).start(
-        NewConversation(uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), "Başlık", auto),
+        NewConversation(uuid.uuid4(), Member(uuid.uuid4(), uuid.uuid4()), "Başlık", auto),
         NewTurn(1, uuid.uuid4(), (TextPart("Soru"),), answer_id, selection),
         RequestKey(uuid.uuid4(), "hash"),
     )
@@ -164,7 +165,7 @@ async def test_worker_silinme_zamani_gelen_kayitlari_siler(
     )
     auto = ModelPreference("auto", None)
     await SqlConversationRepository(engine, cipher).start(
-        NewConversation(uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), "Başlık", auto),
+        NewConversation(uuid.uuid4(), Member(uuid.uuid4(), uuid.uuid4()), "Başlık", auto),
         NewTurn(
             1,
             uuid.uuid4(),

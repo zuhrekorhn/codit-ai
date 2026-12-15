@@ -2,10 +2,12 @@
 
 import uuid
 
+from chat_service.domain.owner import Owner
+
 
 class ApprovingCredits:
     async def reserve(
-        self, workspace_id: uuid.UUID, answer_id: uuid.UUID, estimated_cost: int
+        self, owner: Owner, answer_id: uuid.UUID, estimated_cost: int
     ) -> uuid.UUID | None:
         # Rezerv gerçekten açılmadığı için kimliği de yok. SCHEMA ve olaylar bunu kabul ediyor.
         return None

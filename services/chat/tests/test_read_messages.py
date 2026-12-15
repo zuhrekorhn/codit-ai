@@ -23,9 +23,11 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
+from chat_service.domain.owner import Member
 
 pytestmark = pytest.mark.anyio
 WORKSPACE, CONVERSATION, MODEL = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+OWNER = Member(WORKSPACE, uuid.uuid4())
 DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
 FAILED = AnswerFailed.without_usage(MODEL, "connection_lost")
 
@@ -47,11 +49,13 @@ class Chat:
         key = RequestKey(uuid.uuid4(), "hash")
         if seq == 1:
             preference = ModelPreference("auto", None)
-            new = NewConversation(CONVERSATION, WORKSPACE, uuid.uuid4(), "Başlık", preference)
+            new = NewConversation(
+                CONVERSATION, Member(WORKSPACE, uuid.uuid4()), "Başlık", preference
+            )
             await self._conversations.start(new, turn, key)
         else:
             await self._conversations.add_turn(
-                WORKSPACE, CONVERSATION, turn, key, after=await self._latest()
+                OWNER, CONVERSATION, turn, key, after=await self._latest()
             )
         await self._finish(turn.answer_id, result, f"Cevap {seq}")
         return turn.answer_id
@@ -64,12 +68,12 @@ class Chat:
         version = NewVersion(seq, variant, uuid.uuid4(), selection)
         key = RequestKey(uuid.uuid4(), "hash")
         await self._conversations.add_version(
-            WORKSPACE, CONVERSATION, version, key, after=await self._latest()
+            OWNER, CONVERSATION, version, key, after=await self._latest()
         )
         await self._finish(version.answer_id, result, f"Cevap {seq}, sürüm {variant}")
 
     async def _latest(self) -> uuid.UUID:
-        return (await self._conversations.load(WORKSPACE, CONVERSATION)).latest_answer_id
+        return (await self._conversations.load(OWNER, CONVERSATION)).latest_answer_id
 
     async def _finish(
         self, answer_id: uuid.UUID, result: AnswerDone | AnswerFailed | None, text: str
@@ -80,7 +84,7 @@ class Chat:
             await self._answers.fail(answer_id, result)
 
     async def page(self, before_seq: int | None = None, limit: int = 20) -> MessagePage:
-        return await self.read.page(WORKSPACE, CONVERSATION, before_seq=before_seq, limit=limit)
+        return await self.read.page(OWNER, CONVERSATION, before_seq=before_seq, limit=limit)
 
 
 @pytest.fixture
@@ -135,20 +139,20 @@ async def test_bir_siranin_butun_surumleri_istenebilir(chat: Chat) -> None:
     await chat.regenerate(1, 2, FAILED)
     await chat.ask(2)
 
-    page = await chat.read.versions(WORKSPACE, CONVERSATION, 1)
+    page = await chat.read.versions(OWNER, CONVERSATION, 1)
 
     assert [(m.role, m.variant) for m in page.items] == [
         ("assistant", 2),
         ("assistant", 1),
         ("user", 1),
     ]
-    assert (await chat.read.versions(WORKSPACE, CONVERSATION, 9)).items == []
+    assert (await chat.read.versions(OWNER, CONVERSATION, 9)).items == []
 
 
 async def test_tek_mesaj_okunur(chat: Chat) -> None:
     answer_id = await chat.ask(1)
 
-    message = await chat.read.one(WORKSPACE, answer_id)
+    message = await chat.read.one(OWNER, answer_id)
 
     assert message.content == (TextPart("Cevap 1"),)
     assert (message.status, message.finish_reason, message.model_id) == ("completed", "stop", MODEL)
@@ -160,15 +164,15 @@ async def test_baska_alanin_ve_silinmis_sohbetin_mesaji_bulunamaz(
 ) -> None:
     answer_id = await chat.ask(1)
 
-    async def assert_not_found(workspace_id: uuid.UUID) -> None:
+    async def assert_not_found(owner: Member) -> None:
         with pytest.raises(MessageNotFoundError):
-            await chat.read.one(workspace_id, answer_id)
+            await chat.read.one(owner, answer_id)
         with pytest.raises(ConversationNotFoundError):
-            await chat.read.page(workspace_id, CONVERSATION, before_seq=None, limit=20)
+            await chat.read.page(owner, CONVERSATION, before_seq=None, limit=20)
 
-    await assert_not_found(uuid.uuid4())
+    await assert_not_found(Member(uuid.uuid4(), uuid.uuid4()))
     async with engine.begin() as connection:
         await connection.execute(
             update(conversations).values(deleted_at=func.now(), purge_after=func.now())
         )
-    await assert_not_found(WORKSPACE)
+    await assert_not_found(OWNER)

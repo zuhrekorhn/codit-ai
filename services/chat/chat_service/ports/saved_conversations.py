@@ -7,13 +7,14 @@ from datetime import timedelta
 from typing import Protocol
 
 from chat_service.domain.conversation import Conversation, ConversationChange, ListPosition
+from chat_service.domain.owner import Owner
 
 
 class SavedConversations(Protocol):
     """Sohbet yoksa, silinmişse ya da başka bir alanınsa ConversationNotFoundError verir."""
 
     async def latest(
-        self, workspace_id: uuid.UUID, *, after: ListPosition | None, limit: int
+        self, owner: Owner, *, after: ListPosition | None, limit: int
     ) -> list[Conversation]:
         """En son konuşulandan başlayarak en çok limit sohbet.
 
@@ -21,10 +22,10 @@ class SavedConversations(Protocol):
         """
         ...
 
-    async def get(self, workspace_id: uuid.UUID, conversation_id: uuid.UUID) -> Conversation: ...
+    async def get(self, owner: Owner, conversation_id: uuid.UUID) -> Conversation: ...
 
     async def update(
-        self, workspace_id: uuid.UUID, conversation_id: uuid.UUID, change: ConversationChange
+        self, owner: Owner, conversation_id: uuid.UUID, change: ConversationChange
     ) -> Conversation:
         """Değişikliği yazar ve yeni hali döner. Sohbetin listedeki yeri değişmez.
 
@@ -33,7 +34,7 @@ class SavedConversations(Protocol):
         ...
 
     async def delete(
-        self, workspace_id: uuid.UUID, conversation_id: uuid.UUID, keep_for: timedelta
+        self, owner: Owner, conversation_id: uuid.UUID, keep_for: timedelta
     ) -> uuid.UUID | None:
         """Sohbeti gizler, kalıcı silme zamanını yazar ve akan cevabın durdurulmasını ister.
 

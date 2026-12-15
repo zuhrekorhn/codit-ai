@@ -9,6 +9,7 @@ from chat_service.domain.conversation import (
     ConversationChange,
     ListPosition,
 )
+from chat_service.domain.owner import Owner
 from chat_service.ports.model_service import ModelService
 from chat_service.ports.saved_conversations import SavedConversations
 
@@ -32,25 +33,25 @@ class ManageConversations:
         self._model = model
 
     async def page(
-        self, workspace_id: uuid.UUID, *, after: ListPosition | None, limit: int
+        self, owner: Owner, *, after: ListPosition | None, limit: int
     ) -> ConversationPage:
         """Çalışma alanının sohbetleri, en son konuşulan üstte."""
         # Bir sohbet fazla istenir, böylece başka sayfa olup olmadığı anlaşılır.
-        found = await self._saved.latest(workspace_id, after=after, limit=limit + 1)
+        found = await self._saved.latest(owner, after=after, limit=limit + 1)
         shown = found[:limit]
         return ConversationPage(shown, shown[-1].position if len(found) > limit else None)
 
-    async def one(self, workspace_id: uuid.UUID, conversation_id: uuid.UUID) -> Conversation:
-        return await self._saved.get(workspace_id, conversation_id)
+    async def one(self, owner: Owner, conversation_id: uuid.UUID) -> Conversation:
+        return await self._saved.get(owner, conversation_id)
 
     async def change(
-        self, workspace_id: uuid.UUID, conversation_id: uuid.UUID, change: ConversationChange
+        self, owner: Owner, conversation_id: uuid.UUID, change: ConversationChange
     ) -> Conversation:
         """Başlığı ya da model seçimini değiştirir. Seçim sonraki mesajdan itibaren geçerlidir."""
-        return await self._saved.update(workspace_id, conversation_id, change)
+        return await self._saved.update(owner, conversation_id, change)
 
-    async def delete(self, workspace_id: uuid.UUID, conversation_id: uuid.UUID) -> None:
+    async def delete(self, owner: Owner, conversation_id: uuid.UUID) -> None:
         """Sohbeti siler ve akan cevabını durdurur. Tekrar çağrılırsa bir şey yapmaz."""
-        answer_id = await self._saved.delete(workspace_id, conversation_id, DELETED_KEPT_FOR)
+        answer_id = await self._saved.delete(owner, conversation_id, DELETED_KEPT_FOR)
         if answer_id is not None:
             await self._model.cancel(answer_id)

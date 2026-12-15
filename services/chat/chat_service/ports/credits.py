@@ -3,10 +3,12 @@
 import uuid
 from typing import Protocol
 
+from chat_service.domain.owner import Owner
+
 
 class Credits(Protocol):
     async def reserve(
-        self, workspace_id: uuid.UUID, answer_id: uuid.UUID, estimated_cost: int
+        self, owner: Owner, answer_id: uuid.UUID, estimated_cost: int
     ) -> uuid.UUID | None:
         """Tahmini maliyet (USD mikro-cent) kadar yer ayırır ve rezervin kimliğini döner."""
         ...

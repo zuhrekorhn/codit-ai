@@ -30,11 +30,13 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
+from chat_service.domain.owner import Member
 from chat_service.main import create_app
 
 pytestmark = pytest.mark.anyio
 CONTRACT = Path(__file__).resolve().parents[3] / "contracts" / "openapi" / "chat.yaml"
 WORKSPACE, CONVERSATION, MODEL = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+OWNER = Member(WORKSPACE, uuid.uuid4())
 QUESTION, FIRST, SECOND = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 MESSAGES = f"/v1/workspaces/{WORKSPACE}/messages"
 CONVERSATION_PATH = f"/v1/workspaces/{WORKSPACE}/conversations/{CONVERSATION}"
@@ -73,7 +75,7 @@ class Chat:
     async def start(self) -> None:
         auto = ModelPreference("auto", None)
         await self._conversations.start(
-            NewConversation(CONVERSATION, WORKSPACE, uuid.uuid4(), "Başlık", auto),
+            NewConversation(CONVERSATION, Member(WORKSPACE, uuid.uuid4()), "Başlık", auto),
             NewTurn(1, QUESTION, (TextPart("Soru"),), FIRST, SELECTION),
             RequestKey(uuid.uuid4(), "hash"),
         )
@@ -88,7 +90,7 @@ class Chat:
 
     async def regenerate(self) -> None:
         await self._conversations.add_version(
-            WORKSPACE,
+            OWNER,
             CONVERSATION,
             NewVersion(1, 2, SECOND, SELECTION),
             RequestKey(uuid.uuid4(), "hash"),

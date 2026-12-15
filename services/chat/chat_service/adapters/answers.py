@@ -15,9 +15,11 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from chat_service.adapters.content_json import to_json
+from chat_service.adapters.owned import visible_to
 from chat_service.adapters.tables import conversations, message_contents, messages, outbox
 from chat_service.domain.completion import AnswerDone, AnswerFailed
 from chat_service.domain.content import Content, TextPart
+from chat_service.domain.owner import Owner
 from chat_service.ports.answers import StaleAnswer, StorageUnavailableError
 from chat_service.ports.content_cipher import ContentCipher, Purpose
 
@@ -74,10 +76,8 @@ class SqlAnswerRepository(SqlOpenAnswers):
         super().__init__(engine)
         self._cipher = cipher
 
-    async def request_cancel(self, workspace_id: uuid.UUID, answer_id: uuid.UUID) -> bool:
-        visible = select(conversations.c.id).where(
-            conversations.c.workspace_id == workspace_id, conversations.c.deleted_at.is_(None)
-        )
+    async def request_cancel(self, owner: Owner, answer_id: uuid.UUID) -> bool:
+        visible = select(conversations.c.id).where(*visible_to(owner))
         query = (
             update(messages)
             .where(
@@ -144,18 +144,22 @@ async def _close(
         return False
     owner = (
         await session.execute(
-            select(conversations.c.workspace_id, conversations.c.created_by).where(
-                conversations.c.id == row.conversation_id
-            )
+            select(
+                conversations.c.workspace_id,
+                conversations.c.created_by,
+                conversations.c.trial_session_id,
+            ).where(conversations.c.id == row.conversation_id)
         )
     ).one()
+    # İsteğin nereden geldiğine bakılır, sohbetin şu anki sahibine değil. Misafirin cevabı
+    # akarken sohbet bir hesaba bağlanabilir, o cevap yine ücretsiz denemenindir.
+    is_trial = row.selection_mode == "trial"
     payload: dict[str, Any] = {
         "message_id": str(row.id),
         "conversation_id": str(row.conversation_id),
-        "workspace_id": str(owner.workspace_id),
-        "user_id": str(owner.created_by),
-        # Misafirin cevabı Faz 5'te gelecek, o zaman bu alan dolacak.
-        "trial_session_id": None,
+        "workspace_id": None if is_trial else str(owner.workspace_id),
+        "user_id": None if is_trial else str(owner.created_by),
+        "trial_session_id": str(owner.trial_session_id) if is_trial else None,
         "reservation_id": _text(row.reservation_id),
         "selection_mode": row.selection_mode,
         "requested_model_id": _text(row.requested_model_id),

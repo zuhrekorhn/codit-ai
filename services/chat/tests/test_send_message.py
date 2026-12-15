@@ -44,10 +44,12 @@ from chat_service.domain.conversation import (
     Selection,
 )
 from chat_service.domain.history import Answer, HistoryMessage
+from chat_service.domain.owner import Member, Owner
 from chat_service.ports.answer_limit import AnswerLimitError
 
 pytestmark = pytest.mark.anyio
 WORKSPACE, USER, MODEL = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+OWNER = Member(WORKSPACE, USER)
 NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
 AUTO = ModelPreference("auto", None)
 SELECTION = Selection("auto", None, MODEL, None, None, "none")
@@ -89,9 +91,7 @@ class FakeCredits:
     reserved: dict[uuid.UUID, int] = field(default_factory=dict)
     cancelled: list[uuid.UUID | None] = field(default_factory=list)
 
-    async def reserve(
-        self, workspace_id: uuid.UUID, answer_id: uuid.UUID, estimated_cost: int
-    ) -> uuid.UUID:
+    async def reserve(self, owner: Owner, answer_id: uuid.UUID, estimated_cost: int) -> uuid.UUID:
         reservation_id = uuid.uuid4()
         self.reserved[reservation_id] = estimated_cost
         return reservation_id
@@ -138,21 +138,17 @@ class App:
         key: RequestKey | None = None,
         preference: ModelPreference = AUTO,
     ) -> StartedAnswer:
-        return await self.send.start_conversation(
-            WORKSPACE, USER, _text(text), preference, key or _key()
-        )
+        return await self.send.start_conversation(OWNER, _text(text), preference, key or _key())
 
     async def add(
         self, conversation_id: uuid.UUID, text: str = "Soru 2", key: RequestKey | None = None
     ) -> StartedAnswer:
-        return await self.send.add_message(
-            WORKSPACE, USER, conversation_id, _text(text), key or _key()
-        )
+        return await self.send.add_message(OWNER, conversation_id, _text(text), key or _key())
 
     async def regenerate(
         self, answer_id: uuid.UUID, key: RequestKey | None = None
     ) -> StartedAnswer:
-        return await self.send.regenerate(WORKSPACE, USER, answer_id, key or _key())
+        return await self.send.regenerate(OWNER, answer_id, key or _key())
 
 
 @pytest.fixture
@@ -180,8 +176,8 @@ async def test_ilk_mesaj_sohbeti_acar_ve_cevap_akar(app: App) -> None:
 
     assert await _read(started) == [TextChunk("Merhaba"), DONE]
     assert (started.seq, started.model_id) == (1, MODEL)
-    state = await app.conversations.load(WORKSPACE, started.conversation_id)
-    assert (state.created_by, state.preference) == (USER, preference)
+    state = await app.conversations.load(OWNER, started.conversation_id)
+    assert state.preference == preference
     assert state.turns[0].answers == (Answer(1, "completed", _text("Merhaba")),)
     request = app.model.requests[0]
     assert request.answer_id == started.answer_id
@@ -265,10 +261,9 @@ async def test_baska_alanin_sohbetine_mesaj_yazilamaz(app: App) -> None:
     started = await app.start()
     await _read(started)
 
+    other = Member(uuid.uuid4(), USER)
     with pytest.raises(ConversationNotFoundError):
-        await app.send.add_message(
-            uuid.uuid4(), USER, started.conversation_id, _text("Soru"), _key()
-        )
+        await app.send.add_message(other, started.conversation_id, _text("Soru"), _key())
 
 
 async def test_sinir_doluysa_tahmin_de_rezerv_de_istenmez(app: App) -> None:
@@ -309,7 +304,7 @@ async def test_yeniden_uretilen_cevap_ayni_siranin_yeni_surumudur(app: App) -> N
     assert await _read(again) == [TextChunk("Selam"), DONE]
     assert (again.conversation_id, again.question_id) == (first.conversation_id, None)
     assert (again.seq, again.variant) == (2, 2)
-    state = await app.conversations.load(WORKSPACE, first.conversation_id)
+    state = await app.conversations.load(OWNER, first.conversation_id)
     assert state.turns[1].answers == (
         Answer(1, "completed", _text("Merhaba")),
         Answer(2, "completed", _text("Selam")),
@@ -384,7 +379,7 @@ async def test_baska_alanin_cevabi_yeniden_uretilemez(app: App) -> None:
     await _read(first)
 
     with pytest.raises(MessageNotFoundError):
-        await app.send.regenerate(uuid.uuid4(), USER, first.answer_id, _key())
+        await app.send.regenerate(Member(uuid.uuid4(), uuid.uuid4()), first.answer_id, _key())
 
 
 async def test_tekrarlanan_yeniden_uretme_ikinci_cevap_uretmez(app: App) -> None:

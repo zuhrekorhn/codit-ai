@@ -13,6 +13,6 @@ class AnswerLimitError(Exception):
 
 
 class AnswerLimit(Protocol):
-    async def check(self, user_id: uuid.UUID) -> None:
+    async def check(self, person_id: uuid.UUID) -> None:
         """Bir cevap isteğini sayar. Sınır dolduysa AnswerLimitError verir."""
         ...

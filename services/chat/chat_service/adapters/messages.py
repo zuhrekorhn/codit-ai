@@ -7,6 +7,7 @@ from sqlalchemy import Row, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.adapters.content_json import from_json
+from chat_service.adapters.owned import visible_to
 from chat_service.adapters.tables import (
     conversations,
     message_contents,
@@ -14,6 +15,7 @@ from chat_service.adapters.tables import (
     messages,
 )
 from chat_service.domain.message import StoredMessage
+from chat_service.domain.owner import Owner
 from chat_service.ports.content_cipher import ContentCipher, EncryptedValue, Purpose
 
 _versions = messages.alias("versions")
@@ -38,11 +40,11 @@ class SqlMessageReader:
         self._engine = engine
         self._cipher = cipher
 
-    async def get(self, workspace_id: uuid.UUID, message_id: uuid.UUID) -> StoredMessage | None:
+    async def get(self, owner: Owner, message_id: uuid.UUID) -> StoredMessage | None:
         query = (
             _messages()
             .join(conversations, conversations.c.id == messages.c.conversation_id)
-            .where(messages.c.id == message_id, *_visible(workspace_id))
+            .where(messages.c.id == message_id, *visible_to(owner))
         )
         async with self._engine.connect() as connection:
             row = (await connection.execute(query)).one_or_none()
@@ -50,7 +52,7 @@ class SqlMessageReader:
 
     async def turns(
         self,
-        workspace_id: uuid.UUID,
+        owner: Owner,
         conversation_id: uuid.UUID,
         *,
         before_seq: int | None,
@@ -74,7 +76,7 @@ class SqlMessageReader:
             .order_by(messages.c.seq.desc(), messages.c.role, messages.c.variant.desc())
         )
         owned = select(conversations.c.id).where(
-            conversations.c.id == conversation_id, *_visible(workspace_id)
+            conversations.c.id == conversation_id, *visible_to(owner)
         )
         async with self._engine.connect() as connection:
             if (await connection.execute(owned)).one_or_none() is None:
@@ -111,7 +113,3 @@ def _messages() -> Select[Any]:
         .outerjoin(message_contents, message_contents.c.message_id == messages.c.id)
         .outerjoin(message_ratings, message_ratings.c.message_id == messages.c.id)
     )
-
-
-def _visible(workspace_id: uuid.UUID) -> tuple[Any, ...]:
-    return conversations.c.workspace_id == workspace_id, conversations.c.deleted_at.is_(None)

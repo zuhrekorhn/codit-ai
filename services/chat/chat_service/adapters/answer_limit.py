@@ -18,7 +18,7 @@ class RedisAnswerLimit:
     async def aclose(self) -> None:
         await self._limiter.aclose()
 
-    async def check(self, user_id: uuid.UUID) -> None:
-        wait = await self._limiter.hit(f"chat:answers:{user_id}")
+    async def check(self, person_id: uuid.UUID) -> None:
+        wait = await self._limiter.hit(f"chat:answers:{person_id}")
         if wait:
             raise AnswerLimitError(retry_after=wait)

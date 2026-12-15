@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from chat_service.adapters.content_json import from_json, to_json
+from chat_service.adapters.owned import visible_to
 from chat_service.adapters.tables import (
     conversations,
     idempotency_keys,
@@ -31,6 +32,7 @@ from chat_service.domain.conversation import (
     RequestKey,
 )
 from chat_service.domain.history import Answer, Turn
+from chat_service.domain.owner import Guest, Owner
 from chat_service.ports.content_cipher import ContentCipher, EncryptedValue, Purpose
 
 _OPEN = ("pending", "streaming")
@@ -45,12 +47,12 @@ class SqlConversationRepository:
         self._engine = engine
         self._cipher = cipher
 
-    async def find_request(self, workspace_id: uuid.UUID, key: uuid.UUID) -> RecordedRequest | None:
+    async def find_request(self, owner: Owner, key: uuid.UUID) -> RecordedRequest | None:
         async with self._engine.connect() as connection:
             row = (
                 await connection.execute(
                     select(idempotency_keys).where(
-                        idempotency_keys.c.scope_id == workspace_id, idempotency_keys.c.key == key
+                        idempotency_keys.c.scope_id == owner.scope_id, idempotency_keys.c.key == key
                     )
                 )
             ).one_or_none()
@@ -60,11 +62,11 @@ class SqlConversationRepository:
         request_hash = await self._cipher.decrypt(Purpose.REQUEST_HASH, row.message_id, value)
         return RecordedRequest(request_hash.decode(), row.message_id)
 
-    async def load(self, workspace_id: uuid.UUID, conversation_id: uuid.UUID) -> ConversationState:
+    async def load(self, owner: Owner, conversation_id: uuid.UUID) -> ConversationState:
         async with self._engine.connect() as connection:
             conversation = (
                 await connection.execute(
-                    select(conversations).where(*_owned(workspace_id, conversation_id))
+                    select(conversations).where(*_owned(owner, conversation_id))
                 )
             ).one_or_none()
             if conversation is None:
@@ -80,7 +82,6 @@ class SqlConversationRepository:
         # Şifre, bağlantı havuza döndükten sonra çözülür. Yeni bir veri anahtarı gerekirse
         # decrypt kendi bağlantısını açar.
         return ConversationState(
-            created_by=conversation.created_by,
             preference=ModelPreference(conversation.selection_mode, conversation.selected_model_id),
             turns=await self._turns(rows),
             next_seq=rows[-1].seq + 1,
@@ -89,17 +90,20 @@ class SqlConversationRepository:
         )
 
     async def start(self, conversation: NewConversation, turn: NewTurn, key: RequestKey) -> None:
+        owner = conversation.owner
+        owner_columns = (
+            {"trial_session_id": owner.trial_session_id}
+            if isinstance(owner, Guest)
+            else {"workspace_id": owner.workspace_id, "created_by": owner.user_id}
+        )
         title = self._cipher.encrypt(Purpose.TITLE, conversation.id, conversation.title.encode())
         request_hash = self._encrypt_hash(key, turn.answer_id)
-        async with self._transaction(conversation.workspace_id, key) as connection:
-            await _record_request(
-                connection, conversation.workspace_id, key, turn.answer_id, request_hash
-            )
+        async with self._transaction(owner, key) as connection:
+            await _record_request(connection, owner, key, turn.answer_id, request_hash)
             await connection.execute(
                 insert(conversations).values(
                     id=conversation.id,
-                    workspace_id=conversation.workspace_id,
-                    created_by=conversation.created_by,
+                    **owner_columns,
                     title_encrypted=title.ciphertext,
                     title_key_id=title.key_id,
                     selection_mode=conversation.preference.mode,
@@ -110,7 +114,7 @@ class SqlConversationRepository:
 
     async def add_turn(
         self,
-        workspace_id: uuid.UUID,
+        owner: Owner,
         conversation_id: uuid.UUID,
         turn: NewTurn,
         key: RequestKey,
@@ -118,13 +122,13 @@ class SqlConversationRepository:
         after: uuid.UUID,
     ) -> None:
         async with self._appending(
-            workspace_id, conversation_id, turn.answer_id, key, after
+            owner, conversation_id, turn.answer_id, key, after
         ) as connection:
             await self._insert_turn(connection, conversation_id, turn)
 
     async def add_version(
         self,
-        workspace_id: uuid.UUID,
+        owner: Owner,
         conversation_id: uuid.UUID,
         version: NewVersion,
         key: RequestKey,
@@ -132,14 +136,14 @@ class SqlConversationRepository:
         after: uuid.UUID,
     ) -> None:
         async with self._appending(
-            workspace_id, conversation_id, version.answer_id, key, after
+            owner, conversation_id, version.answer_id, key, after
         ) as connection:
             await _insert_answer(connection, conversation_id, version, version.variant)
 
     @asynccontextmanager
     async def _appending(
         self,
-        workspace_id: uuid.UUID,
+        owner: Owner,
         conversation_id: uuid.UUID,
         answer_id: uuid.UUID,
         key: RequestKey,
@@ -147,16 +151,14 @@ class SqlConversationRepository:
     ) -> AsyncIterator[AsyncConnection]:
         """Var olan sohbete cevap ekleyen transaction. Sohbet ilerlediyse hiçbir şey yazılmaz."""
         request_hash = self._encrypt_hash(key, answer_id)
-        async with self._transaction(workspace_id, key) as connection:
+        async with self._transaction(owner, key) as connection:
             # Sohbet satırı kilitlenir, aynı sohbete yazan diğer istek burada bekler.
             locked = await connection.execute(
-                select(conversations.c.id)
-                .where(*_owned(workspace_id, conversation_id))
-                .with_for_update()
+                select(conversations.c.id).where(*_owned(owner, conversation_id)).with_for_update()
             )
             if locked.one_or_none() is None:
                 raise ConversationNotFoundError
-            await _record_request(connection, workspace_id, key, answer_id, request_hash)
+            await _record_request(connection, owner, key, answer_id, request_hash)
             await _check_not_moved_on(connection, conversation_id, after)
             yield connection
             await connection.execute(
@@ -169,16 +171,14 @@ class SqlConversationRepository:
         return self._cipher.encrypt(Purpose.REQUEST_HASH, answer_id, key.request_hash.encode())
 
     @asynccontextmanager
-    async def _transaction(
-        self, scope_id: uuid.UUID, key: RequestKey
-    ) -> AsyncIterator[AsyncConnection]:
+    async def _transaction(self, owner: Owner, key: RequestKey) -> AsyncIterator[AsyncConnection]:
         """Anahtarı başka bir istek yazdıysa geri alır ve o isteğin kaydını hatayla bildirir."""
         try:
             async with self._engine.begin() as connection:
                 yield connection
         except _KeyTakenError as error:
             # Kayıt, transaction kapandıktan sonra okunur. decrypt kendi bağlantısını açabilir.
-            recorded = await self.find_request(scope_id, key.key)
+            recorded = await self.find_request(owner, key.key)
             if recorded is None:
                 raise RuntimeError("Çakışan istek anahtarı okunamadı") from error
             raise RequestAlreadyRecordedError(recorded) from error
@@ -225,17 +225,16 @@ class SqlConversationRepository:
         return from_json(await self._cipher.decrypt(Purpose.BODY, row.id, value))
 
 
-def _owned(workspace_id: uuid.UUID, conversation_id: uuid.UUID) -> tuple[Any, ...]:
+def _owned(owner: Owner, conversation_id: uuid.UUID) -> tuple[Any, ...]:
     return (
         conversations.c.id == conversation_id,
-        conversations.c.workspace_id == workspace_id,
-        conversations.c.deleted_at.is_(None),
+        *visible_to(owner),
     )
 
 
 async def _record_request(
     connection: AsyncConnection,
-    scope_id: uuid.UUID,
+    owner: Owner,
     key: RequestKey,
     answer_id: uuid.UUID,
     request_hash: EncryptedValue,
@@ -244,7 +243,7 @@ async def _record_request(
     inserted = await connection.execute(
         insert(idempotency_keys)
         .values(
-            scope_id=scope_id,
+            scope_id=owner.scope_id,
             key=key.key,
             request_hash_encrypted=request_hash.ciphertext,
             key_id=request_hash.key_id,

@@ -6,6 +6,7 @@ from itertools import groupby
 
 from chat_service.domain.conversation import ConversationNotFoundError
 from chat_service.domain.message import StoredMessage, shown_answer
+from chat_service.domain.owner import Owner
 from chat_service.ports.messages import MessageReader
 
 
@@ -24,15 +25,15 @@ class ReadMessages:
     def __init__(self, messages: MessageReader) -> None:
         self._messages = messages
 
-    async def one(self, workspace_id: uuid.UUID, message_id: uuid.UUID) -> StoredMessage:
-        message = await self._messages.get(workspace_id, message_id)
+    async def one(self, owner: Owner, message_id: uuid.UUID) -> StoredMessage:
+        message = await self._messages.get(owner, message_id)
         if message is None:
             raise MessageNotFoundError
         return message
 
     async def page(
         self,
-        workspace_id: uuid.UUID,
+        owner: Owner,
         conversation_id: uuid.UUID,
         *,
         before_seq: int | None,
@@ -40,7 +41,7 @@ class ReadMessages:
     ) -> MessagePage:
         """Her sıranın gösterilen cevabı ve sorusu, yeniden eskiye."""
         # Bir sıra fazla istenir, böylece başka sayfa olup olmadığı anlaşılır.
-        messages = await self._turns(workspace_id, conversation_id, before_seq, limit + 1)
+        messages = await self._turns(owner, conversation_id, before_seq, limit + 1)
         turns = [list(group) for _, group in groupby(messages, key=lambda item: item.seq)]
         shown = turns[:limit]
         return MessagePage(
@@ -48,22 +49,20 @@ class ReadMessages:
             next_before_seq=shown[-1][0].seq if len(turns) > limit else None,
         )
 
-    async def versions(
-        self, workspace_id: uuid.UUID, conversation_id: uuid.UUID, seq: int
-    ) -> MessagePage:
+    async def versions(self, owner: Owner, conversation_id: uuid.UUID, seq: int) -> MessagePage:
         """Tek bir sıranın bütün cevap sürümleri ve sorusu. Böyle bir sıra yoksa liste boştur."""
-        messages = await self._turns(workspace_id, conversation_id, seq + 1, 1)
+        messages = await self._turns(owner, conversation_id, seq + 1, 1)
         return MessagePage([item for item in messages if item.seq == seq], None)
 
     async def _turns(
         self,
-        workspace_id: uuid.UUID,
+        owner: Owner,
         conversation_id: uuid.UUID,
         before_seq: int | None,
         limit: int,
     ) -> list[StoredMessage]:
         messages = await self._messages.turns(
-            workspace_id, conversation_id, before_seq=before_seq, limit=limit
+            owner, conversation_id, before_seq=before_seq, limit=limit
         )
         if messages is None:
             raise ConversationNotFoundError
