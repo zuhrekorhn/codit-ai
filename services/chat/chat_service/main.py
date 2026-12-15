@@ -15,6 +15,7 @@ from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from chat_service.adapters.account_trials import AccountTrialAllowance
 from chat_service.adapters.answer_limit import RedisAnswerLimit
 from chat_service.adapters.answers import SqlAnswerRepository
 from chat_service.adapters.approving_credits import ApprovingCredits
@@ -57,6 +58,7 @@ def create_app(
         client_secret=settings.keycloak_client_secret.get_secret_value(),
     )
     model = ServiceClient("model", str(settings.model_url), auth=token, transport=transport)
+    account = ServiceClient("account", str(settings.account_url), auth=token, transport=transport)
     model_service = HttpModelService(model)
     answers = SqlAnswerRepository(engine, cipher)
     producers = AnswerProducers(model_service, answers, limits or ProducerLimits())
@@ -69,6 +71,7 @@ def create_app(
         read,
         model_service,
         ApprovingCredits(),
+        AccountTrialAllowance(account),
         answer_limit,
         producers,
         clock=lambda: datetime.now(UTC),
@@ -84,6 +87,7 @@ def create_app(
             await producers.shutdown()
             await answer_limit.aclose()
             await model.aclose()
+            await account.aclose()
             await keycloak.aclose()
             await engine.dispose()
 

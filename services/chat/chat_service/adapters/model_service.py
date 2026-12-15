@@ -92,12 +92,15 @@ class HttpModelService:
         self._client = client
 
     async def estimate(
-        self, answer_id: uuid.UUID, preference: ModelPreference, messages: Sequence[HistoryMessage]
+        self,
+        answer_id: uuid.UUID,
+        preference: ModelPreference | None,
+        messages: Sequence[HistoryMessage],
     ) -> Estimate:
         body = {
             "message_id": str(answer_id),
-            "selection_mode": preference.mode,
-            "requested_model_id": _text(preference.model_id),
+            "selection_mode": "trial" if preference is None else preference.mode,
+            "requested_model_id": None if preference is None else _text(preference.model_id),
             "messages": _messages_json(messages),
         }
         try:

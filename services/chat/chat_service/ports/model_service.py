@@ -17,9 +17,13 @@ from chat_service.domain.history import HistoryMessage
 
 class ModelService(Protocol):
     async def estimate(
-        self, answer_id: uuid.UUID, preference: ModelPreference, messages: Sequence[HistoryMessage]
+        self,
+        answer_id: uuid.UUID,
+        preference: ModelPreference | None,
+        messages: Sequence[HistoryMessage],
     ) -> Estimate:
-        """Modeli seçtirir ve en yüksek maliyeti öğrenir.
+        """Modeli seçtirir ve en yüksek maliyeti öğrenir. preference None ise misafirin cevabıdır,
+        modeli ücretsiz denemenin kuralı seçer.
 
         ModelNotAvailableError ya da ContextTooLongError verebilir.
         """

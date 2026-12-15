@@ -353,6 +353,7 @@ services:
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
       KEYCLOAK_CHAT_CLIENT_SECRET: ${KEYCLOAK_CHAT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_CHAT_CLIENT_SECRET yok}
       MODEL_URL: http://model:8000
+      ACCOUNT_URL: http://account:8000
       # account'takiyle aynı liste. İkisi farklı olursa onay veren kullanıcı da sohbet edemez.
       REQUIRED_CONSENTS: *required-consents
       # Kullanıcı başına hız sınırının sayacı burada durur.

@@ -16,7 +16,6 @@ Sonra api/ katmanında uç hangi token'ı istiyorsa onun bağımlılığını ya
 Log'a token ve içindeki bilgiler yazılmaz, yalnızca reddedilme nedeni yazılır.
 """
 
-import asyncio
 import logging
 import time
 import uuid
@@ -30,8 +29,9 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ValidationError
 
-from codit_platform.http_client import ServiceClient, ServiceUnavailableError
+from codit_platform.http_client import ServiceClient
 from codit_platform.problems import ProblemError
+from codit_platform.signing_keys import InvalidTokenError, SigningKeys
 
 logger = logging.getLogger(__name__)
 
@@ -41,19 +41,6 @@ ALGORITHM = "RS256"
 KEYS_PATH = "/realms/codit/protocol/openid-connect/certs"
 # Sunucuların saatleri arasında hoş görülen fark.
 LEEWAY_SECONDS = 10
-# Anahtarlar saatte bir yenilenir. Keycloak'tan kaldırılan anahtar en geç o zaman geçersiz olur.
-KEYS_MAX_AGE_SECONDS = 3600.0
-# Tanınmayan anahtar kimliği gelince anahtarlar yeniden sorulur, ama en sık bu aralıkla.
-# Yoksa uydurma kimlikli token'lar gönderen biri her istekte Keycloak'ı yorardı.
-KEYS_MIN_INTERVAL_SECONDS = 30.0
-
-
-class InvalidTokenError(Exception):
-    """Token kabul edilmedi. reason log içindir, istemciye söylenmez."""
-
-    def __init__(self, reason: str) -> None:
-        super().__init__(reason)
-        self.reason = reason
 
 
 class _UserClaims(BaseModel):
@@ -104,20 +91,13 @@ class TokenVerifier:
         issuer: str,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._keycloak = keycloak
+        self._keys = SigningKeys(keycloak, KEYS_PATH, ALGORITHM, clock=clock)
         self._issuer = issuer
-        self._clock = clock
-        self._keys: dict[str, jwt.PyJWK] | None = None
-        self._fetched_at = 0.0
-        self._tried_at = 0.0
-        self._failures = 0
-        # Anahtarlar aynı anda birçok istek için gerekliyse Keycloak'a tek istek gitsin.
-        self._lock = asyncio.Lock()
 
     async def verify(self, token: str) -> dict[str, Any]:
         """Geçerli token'ın içindeki bilgileri döner, değilse InvalidTokenError fırlatır."""
         try:
-            key = await self._key(jwt.get_unverified_header(token).get("kid"))
+            key = await self._keys.key(jwt.get_unverified_header(token).get("kid"))
             claims = jwt.decode(
                 token,
                 key,
@@ -133,58 +113,6 @@ class TokenVerifier:
         if claims.get("typ") != "Bearer":
             raise InvalidTokenError("not_an_access_token")
         return claims
-
-    async def _key(self, kid: str | None) -> jwt.PyJWK:
-        # Anahtar biliniyorsa ve yenileme zaten sürüyorsa beklenmez. Keycloak yavaşken bile
-        # istekler eldeki anahtarla devam eder.
-        known = self._keys is not None and kid in self._keys
-        if self._needs_refresh(kid) and not (known and self._lock.locked()):
-            failures = self._failures
-            async with self._lock:
-                # Beklerken başka bir istek Keycloak'a ulaşamadıysa sonucu paylaşılır. Herkes
-                # sırayla kendisi denese son istek dakikalarca bekleyebilirdi.
-                if self._keys is None and self._failures != failures:
-                    raise ServiceUnavailableError(self._keycloak.service)
-                if self._needs_refresh(kid):
-                    await self._refresh()
-        key = (self._keys or {}).get(kid or "")
-        if key is None:
-            raise InvalidTokenError("unknown_key")
-        return key
-
-    def _needs_refresh(self, kid: str | None) -> bool:
-        if self._keys is None:
-            return True
-        now = self._clock()
-        expired = now - self._fetched_at >= KEYS_MAX_AGE_SECONDS
-        may_ask = now - self._tried_at >= KEYS_MIN_INTERVAL_SECONDS
-        return may_ask and (expired or kid not in self._keys)
-
-    async def _refresh(self) -> None:
-        self._tried_at = self._clock()
-        try:
-            keys = await self._fetch()
-        except ServiceUnavailableError:
-            self._failures += 1
-            if self._keys is None:
-                raise
-            logger.warning("auth.keys_not_refreshed")
-            return
-        self._keys = keys
-        self._fetched_at = self._tried_at
-
-    async def _fetch(self) -> dict[str, jwt.PyJWK]:
-        # Eldeki anahtarlar varken tekrar denenmez, istek boşuna bekletilmez.
-        response = await self._keycloak.get(KEYS_PATH, retry=self._keys is None)
-        if response.status_code != 200:
-            logger.error("auth.keys_refused", extra={"status": response.status_code})
-            raise ServiceUnavailableError(self._keycloak.service)
-        # Keycloak aynı listede şifreleme anahtarlarını da yayınlar (use: enc).
-        return {
-            item["kid"]: jwt.PyJWK(item)
-            for item in response.json()["keys"]
-            if item.get("use") == "sig" and item.get("alg") == ALGORITHM
-        }
 
 
 def add_auth(app: FastAPI, verifier: TokenVerifier) -> None:

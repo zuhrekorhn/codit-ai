@@ -7,6 +7,7 @@ dependencies = [
     "codit-platform",
     "cryptography>=51",
     "fastapi>=0.120",
+    "pyjwt>=2.15",
     "uvicorn>=0.38",
 ]
 

@@ -36,6 +36,8 @@ class ChatApiSettings(ChatKeySettings, KeycloakSettings):
     # chat'in model'i çağırırken kullandığı servis token'ının sırrı.
     keycloak_client_secret: SecretStr = Field(validation_alias="KEYCLOAK_CHAT_CLIENT_SECRET")
     model_url: AnyHttpUrl
+    # Misafirin ücretsiz hakkı ve token'ının açık anahtarları account'tadır (ADR 0014).
+    account_url: AnyHttpUrl
     # Cevap istemek için token'da bulunması gereken onaylar, ör. terms:v1,privacy_notice:v1.
     # account ile aynı değeri okur (ADR 0013). Varsayılanı yok: unutulursa servis açılmasın.
     # NoDecode: pydantic-settings listeyi JSON sanıp çözmeye çalışmasın.

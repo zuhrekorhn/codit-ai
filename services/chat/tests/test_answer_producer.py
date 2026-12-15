@@ -59,7 +59,10 @@ class FakeModel:
         self.cancel_received = asyncio.Event()
 
     async def estimate(
-        self, answer_id: uuid.UUID, preference: ModelPreference, messages: Sequence[HistoryMessage]
+        self,
+        answer_id: uuid.UUID,
+        preference: ModelPreference | None,
+        messages: Sequence[HistoryMessage],
     ) -> Estimate:
         raise NotImplementedError
 

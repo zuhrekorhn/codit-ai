@@ -44,8 +44,9 @@ from chat_service.domain.conversation import (
     Selection,
 )
 from chat_service.domain.history import Answer, HistoryMessage
-from chat_service.domain.owner import Member, Owner
+from chat_service.domain.owner import Guest, Member, Owner
 from chat_service.ports.answer_limit import AnswerLimitError
+from chat_service.ports.trial_allowance import TrialExhaustedError
 
 pytestmark = pytest.mark.anyio
 WORKSPACE, USER, MODEL = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
@@ -53,6 +54,8 @@ OWNER = Member(WORKSPACE, USER)
 NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
 AUTO = ModelPreference("auto", None)
 SELECTION = Selection("auto", None, MODEL, None, None, "none")
+TRIAL = Selection("trial", None, MODEL, None, None, "none")
+GUEST = Guest(uuid.uuid4())
 DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
 
 
@@ -64,16 +67,19 @@ class FakeModel:
     result: AnswerDone | AnswerFailed = DONE
     gate: asyncio.Event | None = None
     estimate_error: Exception | None = None
-    estimates: list[ModelPreference] = field(default_factory=list)
+    estimates: list[ModelPreference | None] = field(default_factory=list)
     requests: list[CompletionRequest] = field(default_factory=list)
 
     async def estimate(
-        self, answer_id: uuid.UUID, preference: ModelPreference, messages: Sequence[HistoryMessage]
+        self,
+        answer_id: uuid.UUID,
+        preference: ModelPreference | None,
+        messages: Sequence[HistoryMessage],
     ) -> Estimate:
         self.estimates.append(preference)
         if self.estimate_error is not None:
             raise self.estimate_error
-        return Estimate(900, 4096, SELECTION)
+        return Estimate(900, 4096, TRIAL if preference is None else SELECTION)
 
     async def cancel(self, answer_id: uuid.UUID) -> None:
         raise NotImplementedError
@@ -113,10 +119,24 @@ class FakeAnswerLimit:
             raise AnswerLimitError(retry_after=42)
 
 
+@dataclass
+class FakeAllowance:
+    """account'un ücretsiz hak ucu. error verilirse hak yoktur."""
+
+    error: Exception | None = None
+    used: list[tuple[uuid.UUID, uuid.UUID, uuid.UUID | None]] = field(default_factory=list)
+
+    async def use(self, guest: Guest, request_id: uuid.UUID, *, retry_of: uuid.UUID | None) -> None:
+        if self.error is not None:
+            raise self.error
+        self.used.append((guest.trial_session_id, request_id, retry_of))
+
+
 class App:
     def __init__(self, engine: AsyncEngine, cipher: DataKeyCipher) -> None:
         self.model = FakeModel()
         self.credits = FakeCredits()
+        self.allowance = FakeAllowance()
         self.limit = FakeAnswerLimit()
         self.conversations = SqlConversationRepository(engine, cipher)
         answers = SqlAnswerRepository(engine, cipher)
@@ -127,6 +147,7 @@ class App:
             read,
             self.model,
             self.credits,
+            self.allowance,
             self.limit,
             self.producers,
             lambda: NOW,
@@ -137,18 +158,23 @@ class App:
         text: str = "Soru 1",
         key: RequestKey | None = None,
         preference: ModelPreference = AUTO,
+        owner: Owner = OWNER,
     ) -> StartedAnswer:
-        return await self.send.start_conversation(OWNER, _text(text), preference, key or _key())
+        return await self.send.start_conversation(owner, _text(text), preference, key or _key())
 
     async def add(
-        self, conversation_id: uuid.UUID, text: str = "Soru 2", key: RequestKey | None = None
+        self,
+        conversation_id: uuid.UUID,
+        text: str = "Soru 2",
+        key: RequestKey | None = None,
+        owner: Owner = OWNER,
     ) -> StartedAnswer:
-        return await self.send.add_message(OWNER, conversation_id, _text(text), key or _key())
+        return await self.send.add_message(owner, conversation_id, _text(text), key or _key())
 
     async def regenerate(
-        self, answer_id: uuid.UUID, key: RequestKey | None = None
+        self, answer_id: uuid.UUID, key: RequestKey | None = None, owner: Owner = OWNER
     ) -> StartedAnswer:
-        return await self.send.regenerate(OWNER, answer_id, key or _key())
+        return await self.send.regenerate(owner, answer_id, key or _key())
 
 
 @pytest.fixture
@@ -458,3 +484,83 @@ async def test_hic_yer_yoksa_kullanicinin_hakki_dusmez(app: App) -> None:
     app.model.gate.set()
     for started in running:
         await _read(started)
+
+
+async def test_misafirin_modelini_deneme_kurali_secer_ve_hakki_duser(app: App) -> None:
+    started = await app.start(owner=GUEST)
+    await _read(started)
+
+    assert app.model.estimates == [None]
+    # Misafirin cevabı en fazla 1.000 token'dır, model 4.096 dese de.
+    assert app.model.requests[0].max_output_tokens == 1_000
+    assert app.allowance.used == [(GUEST.trial_session_id, started.question_id, None)]
+    assert app.credits.reserved == {}
+    state = await app.conversations.load(GUEST, started.conversation_id)
+    assert state.preference == AUTO
+
+
+async def test_hakki_biten_misafirin_mesaji_kaydedilmez(app: App) -> None:
+    app.allowance.error = TrialExhaustedError()
+    key = _key()
+
+    with pytest.raises(TrialExhaustedError):
+        await app.start(owner=GUEST, key=key)
+
+    assert await app.conversations.find_request(GUEST, key.key) is None
+    assert app.model.requests == []
+    # Cevabın yeri geri verildi, sıradaki istekler bekletilmez.
+    app.allowance.error = None
+    await _read(await app.start(owner=GUEST))
+    await _read(await app.start(owner=GUEST))
+
+
+async def test_misafirin_tekrarlanan_istegi_ayni_kimligi_tasir(app: App) -> None:
+    """Hak düştükten sonra kopan istek yeniden gelince account onu tanımalı."""
+    key = _key()
+    results = await asyncio.gather(
+        app.start(owner=GUEST, key=key), app.start(owner=GUEST, key=key), return_exceptions=True
+    )
+
+    started = [result for result in results if isinstance(result, StartedAnswer)]
+    assert len(started) == 1
+    assert {request_id for _, request_id, _ in app.allowance.used} == {started[0].question_id}
+    await _read(started[0])
+
+
+async def test_misafirin_uzun_mesaji_hak_dusurmeden_reddedilir(app: App) -> None:
+    with pytest.raises(InvalidContentError):
+        await app.start("a" * 4_001, owner=GUEST)
+
+    assert app.allowance.used == []
+    await _read(await app.start("a" * 4_001))
+
+
+async def test_misafir_hata_veren_cevabi_ilk_sorusuyla_yeniden_ister(app: App) -> None:
+    app.model.result = AnswerFailed.without_usage(MODEL, "provider_error")
+    first = await app.start(owner=GUEST)
+    await _read(first)
+    second = await app.regenerate(first.answer_id, owner=GUEST)
+    await _read(second)
+    app.model.result = DONE
+    third = await app.regenerate(second.answer_id, owner=GUEST)
+    await _read(third)
+
+    retries = [retry_of for _, _, retry_of in app.allowance.used]
+    assert retries == [None, first.question_id, first.question_id]
+    assert len({request_id for _, request_id, _ in app.allowance.used}) == 3
+    # Son cevap geldi, artık yeniden istenemez.
+    with pytest.raises(CannotRegenerateError):
+        await app.regenerate(third.answer_id, owner=GUEST)
+
+
+async def test_misafir_ertesi_gun_ayni_sohbete_yazabilir(app: App) -> None:
+    first = await app.start(owner=GUEST)
+    await _read(first)
+    second = await app.add(first.conversation_id, owner=GUEST)
+    await _read(second)
+
+    assert [message.role for message in app.model.requests[1].messages] == [
+        "user",
+        "assistant",
+        "user",
+    ]
