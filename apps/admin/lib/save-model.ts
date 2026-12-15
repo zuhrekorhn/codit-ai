@@ -2,12 +2,9 @@
 import type { Problem } from "@codit/api-client";
 import { browserClient } from "@codit/api-client/browser";
 
-import type { Failure } from "./failure";
+import { type Failure, TIMEOUT_MS } from "./failure";
 import type { FieldErrors, ModelChanges, NewModel } from "./model-form";
 import type { NewPrice } from "./price-form";
-
-// Panelin sunucusu servisin cevabını en fazla 30 saniye bekler, tarayıcı ondan önce vazgeçmez.
-const TIMEOUT_MS = 35_000;
 
 const FAILED: Record<number, string> = {
   401: "Oturumun bitmiş. Yazdıkların duruyor. Yeni sekmede giriş yap, sonra burada yeniden dene.",

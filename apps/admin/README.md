@@ -157,6 +157,8 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `lib/audit-text.ts` | Kayıttaki işlemi, alanları ve değerleri okunacak yazıya çevirir |
 | `lib/time-text.ts` | Zamanı Türkiye saatiyle yazar |
 | `lib/change-status.ts` | Modeli açar ya da kapatır |
+| `lib/failure.ts` | Tarayıcıdan giden isteklerin bekleme süresi ve hata yazısı |
+| `lib/load-failure.ts` | Servisten okunamayan verinin nedeni |
 | `lib/models.ts` | Modelleri servisten okur |
 | `lib/price-text.ts` | Fiyatı dolar olarak yazar, yuvarlamaz |
 | `lib/model-text.ts` | Durum, tür ve sağlayıcı adlarının ekrandaki karşılığı |

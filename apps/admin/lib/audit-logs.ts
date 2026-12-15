@@ -3,7 +3,7 @@ import type { AuditLog } from "@codit/api-client";
 import { logError } from "@codit/bff/log";
 
 import type { gatewayClient } from "./bff";
-import { failureOf, type LoadFailure } from "./models";
+import { type LoadFailure, loadFailureOf } from "./load-failure";
 
 const PAGE_SIZE = 50;
 
@@ -21,7 +21,7 @@ export async function loadAuditLogs(
     });
     if (data) return { status: "ready", logs: data.items, nextCursor: data.next_cursor };
     if (response.status === 422) return { status: "bad-cursor" };
-    return { status: failureOf(response) };
+    return { status: loadFailureOf(response) };
   } catch (error) {
     logError("audit_logs_load_failed", error);
     return { status: "unavailable" };
