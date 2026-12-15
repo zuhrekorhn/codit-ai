@@ -1,0 +1,247 @@
+"""Cevap akıtan uçların ortak parçaları: gövdeler, SSE olayları, hataların karşılıkları.
+
+Üyenin uçları answers.py'de, misafirinkiler trial.py'de.
+"""
+
+import hashlib
+import json
+import logging
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Iterator, Sequence
+from contextlib import aclosing, asynccontextmanager, contextmanager
+from typing import Annotated, Any, Literal
+
+from codit_platform.problems import ProblemError
+from codit_platform.telemetry import current_trace_id
+from fastapi import FastAPI, Header, Request
+from fastapi.responses import JSONResponse
+from fastapi.sse import ServerSentEvent
+from pydantic import BaseModel, field_validator
+
+from chat_service.api.bodies import MessageBody
+from chat_service.application.answer_producer import TooManyAnswersError
+from chat_service.application.answer_stream import AnswerEvent
+from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
+from chat_service.application.send_message import (
+    RequestKeyReusedError,
+    RequestReplayedError,
+    StartedAnswer,
+)
+from chat_service.domain.completion import (
+    AnswerDone,
+    AnswerFailed,
+    ContextTooLongError,
+    FinishReason,
+    ModelNotAvailableError,
+    TextChunk,
+)
+from chat_service.domain.content import Content, InvalidContentError, TextPart
+from chat_service.domain.conversation import (
+    AnswerInProgressError,
+    CannotRegenerateError,
+    ConversationNotFoundError,
+    RequestKey,
+)
+from chat_service.domain.owner import Owner
+from chat_service.ports.answer_limit import AnswerLimitError
+from chat_service.ports.trial_allowance import (
+    TrialExhaustedError,
+    TrialSessionClaimedError,
+    TrialSessionNotFoundError,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class UserTextPart(BaseModel):
+    type: Literal["text"]
+    text: str
+
+
+class SendMessageBody(BaseModel):
+    content: list[UserTextPart]
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def _only_text(cls, value: Any) -> Any:
+        """Metin olmayan parçanın kendi hata kodu var, Pydantic'in genel hatasından önce bakılır."""
+        for position, part in enumerate(value if isinstance(value, list) else []):
+            kind = part.get("type") if isinstance(part, dict) else None
+            if isinstance(kind, str) and kind != "text":
+                raise _invalid(f"content[{position}].type", "unsupported_content_type")
+        return value
+
+    def to_content(self) -> Content:
+        return tuple(TextPart(part.text) for part in self.content)
+
+
+class MetaData(BaseModel):
+    conversation_id: uuid.UUID
+    user_message_id: uuid.UUID | None
+    message_id: uuid.UUID
+    seq: int
+    variant: int
+    model_id: uuid.UUID
+
+
+class DeltaData(BaseModel):
+    text: str
+
+
+class DoneData(BaseModel):
+    message_id: uuid.UUID
+    status: Literal["completed", "cancelled"]
+    finish_reason: FinishReason
+    model_id: uuid.UUID
+
+
+class ErrorData(BaseModel):
+    message_id: uuid.UUID
+    code: str
+    trace_id: str
+
+
+class _AnswerReadyError(Exception):
+    """Tekrarlanan isteğin cevabı zaten bitmiş. Akış açılmaz, mesaj JSON olarak döner.
+
+    SSE ucu normal bir cevap dönemez. Bu yüzden hazır cevap, akış başlamadan istisnayla çıkar.
+    """
+
+    def __init__(self, message: MessageBody) -> None:
+        super().__init__()
+        self.message = message
+
+
+async def _on_answer_ready(_: Request, error: Exception) -> JSONResponse:
+    assert isinstance(error, _AnswerReadyError)  # noqa: S101 (FastAPI yalnızca bu türü yollar)
+    return JSONResponse(error.message.model_dump(mode="json"))
+
+
+def add_answer_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(_AnswerReadyError, _on_answer_ready)
+
+
+RESPONSES: dict[int | str, dict[str, Any]] = {
+    200: {
+        "description": "Akan cevap ya da tekrarlanan istekte mesajın son hali.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MessageBody"}}},
+    }
+}
+IdempotencyKey = Annotated[uuid.UUID, Header()]
+Events = AsyncIterator[ServerSentEvent]
+
+
+async def prepared(
+    read: ReadMessages, owner: Owner, starting: Awaitable[StartedAnswer]
+) -> StartedAnswer:
+    try:
+        with _problems():
+            return await starting
+    except RequestReplayedError as error:
+        raise await _replay(read, owner, error.answer_id) from None
+
+
+def request_key(
+    key: uuid.UUID, path: str, ids: Sequence[uuid.UUID], body: SendMessageBody | None
+) -> RequestKey:
+    """Aynı anahtarın aynı istekle gelip gelmediği bu hash'le anlaşılır (README, 3. bölüm)."""
+    content = None if body is None else body.model_dump(mode="json")
+    request = ["POST", path, [str(id_) for id_ in ids], content]
+    return RequestKey(key, hashlib.sha256(json.dumps(request).encode()).hexdigest())
+
+
+async def _replay(read: ReadMessages, owner: Owner, answer_id: uuid.UUID) -> Exception:
+    try:
+        message = await read.one(owner, answer_id)
+    except MessageNotFoundError:
+        # İlk istekten sonra sohbet silinmiş.
+        return ProblemError(404, "not_found")
+    if message.is_open:
+        return _conflict("request_in_progress", answer_id)
+    return _AnswerReadyError(MessageBody.of(message))
+
+
+# Akıştan önceki hataların sözleşmedeki karşılıkları. Cevapta ek bilgi taşıyanlar _problems'ta.
+_PLAIN_PROBLEMS: dict[type[Exception], tuple[int, str]] = {
+    ConversationNotFoundError: (404, "not_found"),
+    MessageNotFoundError: (404, "not_found"),
+    RequestKeyReusedError: (422, "idempotency_key_reused"),
+    ModelNotAvailableError: (422, "model_not_available"),
+    ContextTooLongError: (422, "context_too_long"),
+    TrialExhaustedError: (429, "trial_exhausted"),
+    TrialSessionClaimedError: (401, "trial_session_claimed"),
+    TrialSessionNotFoundError: (401, "unauthenticated"),
+}
+
+
+@contextmanager
+def _problems() -> Iterator[None]:
+    try:
+        yield
+    except tuple(_PLAIN_PROBLEMS) as error:
+        raise ProblemError(*_PLAIN_PROBLEMS[type(error)]) from None
+    except InvalidContentError as error:
+        field = "content" if error.part is None else f"content[{error.part}].text"
+        raise _invalid(field, error.code) from None
+    except AnswerInProgressError as error:
+        raise _conflict("answer_in_progress", error.answer_id) from None
+    except CannotRegenerateError as error:
+        raise _conflict("cannot_regenerate", error.message_id) from None
+    except AnswerLimitError as error:
+        headers = {"Retry-After": str(error.retry_after)}
+        raise ProblemError(429, "rate_limited", headers=headers) from None
+    except TooManyAnswersError:
+        logger.warning("answer.limit_reached")
+        raise ProblemError(503, "service_unavailable") from None
+
+
+def _invalid(field: str, code: str) -> ProblemError:
+    errors = [{"field": field, "code": code}]
+    return ProblemError(422, "validation_failed", extra={"errors": errors})
+
+
+def _conflict(code: str, message_id: uuid.UUID) -> ProblemError:
+    return ProblemError(409, code, extra={"message_id": str(message_id)})
+
+
+@asynccontextmanager
+async def viewing(started: StartedAnswer) -> AsyncIterator[Events]:
+    """İsteğin izlediği akış. Bağlantı kopunca yalnızca izleme biter, cevabın üretimi sürer."""
+    # İz, akış sürerken değil burada okunur. Burada isteğin izi kesin açıktır.
+    trace_id = current_trace_id() or "0" * 32
+    async with aclosing(started.stream.events()) as events:
+
+        async def to_sse() -> Events:
+            yield ServerSentEvent(event="meta", data=_meta(started))
+            async for event in events:
+                yield _to_sse(event, started.answer_id, trace_id)
+
+        yield to_sse()
+
+
+def _meta(started: StartedAnswer) -> MetaData:
+    return MetaData(
+        conversation_id=started.conversation_id,
+        user_message_id=started.question_id,
+        message_id=started.answer_id,
+        seq=started.seq,
+        variant=started.variant,
+        model_id=started.model_id,
+    )
+
+
+def _to_sse(event: AnswerEvent, answer_id: uuid.UUID, trace_id: str) -> ServerSentEvent:
+    match event:
+        case TextChunk():
+            return ServerSentEvent(event="delta", data=DeltaData(text=event.text))
+        case AnswerDone():
+            done = DoneData(
+                message_id=answer_id,
+                status="cancelled" if event.finish_reason == "cancelled" else "completed",
+                finish_reason=event.finish_reason,
+                model_id=event.model_id,
+            )
+            return ServerSentEvent(event="done", data=done)
+        case AnswerFailed():
+            error = ErrorData(message_id=answer_id, code=event.code, trace_id=trace_id)
+            return ServerSentEvent(event="error", data=error)

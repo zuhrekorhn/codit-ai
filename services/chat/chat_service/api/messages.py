@@ -14,9 +14,10 @@ from chat_service.api.access import WorkspaceAccess
 from chat_service.api.bodies import MessageBody
 from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.rate_answer import RateAnswer
-from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
+from chat_service.application.read_messages import MessageNotFoundError, MessagePage, ReadMessages
 from chat_service.domain.conversation import ConversationNotFoundError
 from chat_service.domain.message import CannotRateError, Rating
+from chat_service.domain.owner import Owner
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Sohbet ya da mesaj yok."}}
 
@@ -46,22 +47,15 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer, rate: RateAnswer) 
         cursor: str | None = None,
         seq: Annotated[int | None, Query(ge=1)] = None,
     ) -> MessageListBody:
-        with _problems():
-            if seq is not None:
-                page = await read.versions(access, conversation_id, seq)
-            else:
-                before_seq = None if cursor is None else from_cursor("seq", cursor, _seq)
-                page = await read.page(access, conversation_id, before_seq=before_seq, limit=limit)
-        return MessageListBody(
-            items=[MessageBody.of(message) for message in page.items],
-            next_cursor=None
-            if page.next_before_seq is None
-            else to_cursor("seq", str(page.next_before_seq)),
-        )
+        if seq is None:
+            return await message_page(read, access, conversation_id, limit=limit, cursor=cursor)
+        with message_problems():
+            versions = await read.versions(access, conversation_id, seq)
+        return _page_body(versions)
 
     @router.get("/messages/{message_id}", operation_id="getMessage", responses=NOT_FOUND)
     async def get_message(access: WorkspaceAccess, message_id: uuid.UUID) -> MessageBody:
-        with _problems():
+        with message_problems():
             return MessageBody.of(await read.one(access, message_id))
 
     @router.post(
@@ -74,11 +68,7 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer, rate: RateAnswer) 
     async def cancel_message(
         access: WorkspaceAccess, message_id: uuid.UUID, response: Response
     ) -> MessageBody:
-        with _problems():
-            message = await cancel(access, message_id)
-        if not message.is_open:
-            response.status_code = 200
-        return MessageBody.of(message)
+        return await cancelled_message(cancel, access, message_id, response)
 
     @router.put(
         "/messages/{message_id}/rating",
@@ -88,14 +78,43 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer, rate: RateAnswer) 
     async def rate_message(
         access: WorkspaceAccess, message_id: uuid.UUID, body: RatingBody
     ) -> MessageBody:
-        with _problems():
+        with message_problems():
             return MessageBody.of(await rate(access, message_id, body.rating))
 
     return router
 
 
+async def message_page(
+    read: ReadMessages, owner: Owner, conversation_id: uuid.UUID, *, limit: int, cursor: str | None
+) -> MessageListBody:
+    with message_problems():
+        before_seq = None if cursor is None else from_cursor("seq", cursor, _seq)
+        page = await read.page(owner, conversation_id, before_seq=before_seq, limit=limit)
+    return _page_body(page)
+
+
+def _page_body(page: MessagePage) -> MessageListBody:
+    return MessageListBody(
+        items=[MessageBody.of(message) for message in page.items],
+        next_cursor=None
+        if page.next_before_seq is None
+        else to_cursor("seq", str(page.next_before_seq)),
+    )
+
+
+async def cancelled_message(
+    cancel: CancelAnswer, owner: Owner, message_id: uuid.UUID, response: Response
+) -> MessageBody:
+    """Durdurma istendiyse 202, cevap zaten bitmişse 200."""
+    with message_problems():
+        message = await cancel(owner, message_id)
+    if not message.is_open:
+        response.status_code = 200
+    return MessageBody.of(message)
+
+
 @contextmanager
-def _problems() -> Iterator[None]:
+def message_problems() -> Iterator[None]:
     try:
         yield
     except (ConversationNotFoundError, MessageNotFoundError):

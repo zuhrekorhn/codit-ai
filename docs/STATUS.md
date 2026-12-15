@@ -280,6 +280,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #290'ın altıncı parçası: ziyaretçi üye olunca ya da giriş yapınca deneme oturumu hesabına bağlanıyor. Oturum başka birine bağlıysa ya da token'ın süresi dolmuşsa giriş yine çalışıyor, yalnızca sohbet bağlanmıyor.
 - #290'ın yedinci parçası: `chat`'te bir sohbetin sahibi artık üye ya da misafir olabiliyor. Üyeler için hiçbir şey değişmedi. Misafir yalnızca kendi sohbetini görüyor, sohbet bir hesaba bağlanınca onu yalnızca üye görüyor.
 - #290'ın sekizinci parçası: `chat` misafir token'ını doğruluyor ve misafirin mesajını modele göndermeden önce `account`'tan ücretsiz hak istiyor. Hak yoksa hiçbir şey kaydedilmiyor. Misafirin mesajı en fazla 4.000 karakter, cevabı en fazla 1.000 token. Uçları sıradaki PR'da açacağım.
+- #290'ın dokuzuncu parçası: misafirin uçlarını `/v1/trial/` altında açtım. Misafir yazabiliyor, sohbetini okuyabiliyor, cevabı durdurabiliyor ve hata veren cevabı yeniden isteyebiliyor. Cevap akıtan ortak kodu üye ucundan ayrı bir dosyaya taşıdım.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları (#237), fiyat, kural ve işlem geçmişi ekranları da hazır (#247). Sıradaki iş yedeğe geçiş (#239). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.

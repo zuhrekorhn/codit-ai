@@ -1,6 +1,6 @@
 # chat servisi
 
-Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durdurma (#163), cevabı yeniden üretme (#164), cevabı beğenme (#201), sohbetleri listeleme, okuma, değiştirme ve silme (#165) uçları çalışıyor. Misafirin uçları henüz yok.
+Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durdurma (#163), cevabı yeniden üretme (#164), cevabı beğenme (#201), sohbetleri listeleme, okuma, değiştirme ve silme (#165) uçları çalışıyor. Misafir de `/v1/trial/` altındaki uçlarla yazabiliyor, okuyabiliyor, cevabı durdurabiliyor ve hata veren cevabı yeniden isteyebiliyor (#290).
 
 ## Sorumluluk
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
