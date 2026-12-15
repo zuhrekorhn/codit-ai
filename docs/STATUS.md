@@ -1,7 +1,7 @@
 # STATUS
 
 Güncelleme: 2026-12-15
-Faz: 1, 2 ve 3. fazlar bitti. Sırada Faz 4 var (#48). Sprint 2 (14–20 Aralık)
+Faz: 1, 2 ve 3. fazlar bitti. Faz 4 sürüyor (#48). Sprint 2 (14–20 Aralık)
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ## Son yapılanlar
@@ -269,10 +269,11 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #247'nin son parçası: işlem geçmişi sayfasını yazdım. Modellerde, fiyatlarda ve kurallarda kimin ne zaman neyi değiştirdiği eski ve yeni değeriyle görünüyor. Kendi işlemlerimde "Sen" yazıyor. Diğer yöneticilerin adı henüz görünmüyor, çünkü adları okuyan bir admin ucu yok.
 - #286: onay kutularını kayıt formuna taşıdım. Yeni üye artık ayrı onay sayfası görmüyor, doğrudan sohbete geçiyor. `account` ilk girişte formda işaretlenen onayları kendi kaydına yazıyor. Onay sayfası, metnin yeni sürümü çıkınca eski kullanıcılar için duruyor. Realm'i önceden yükleyen, `infra/README.md`'deki komutu bir kez çalıştırmalı.
 - Proje özetini biten işleri öne alacak şekilde yeniden düzenledim. Fazların durumunu ve altyapıdaki araçların ne işe yaradığını tabloyla anlattım. Maliyet raporunun verisinin hazır olduğunu, yalnızca ekranının kaldığını yazdım. Gelebilecek sorular bölümünü sildim.
+- Yol haritasının takvimini gerçek hızıma göre yeniden yazdım. Kalan fazları Şubat sonuna kadar haftalara yerleştirdim ve hangi işin dışarıdan gelecek hangi bilgiyi beklediğini ekledim.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları (#237), fiyat, kural ve işlem geçmişi ekranları da hazır (#247). Sıradaki iş yedeğe geçiş (#239). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
-- Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekliyor. Anahtarları yönetime yapacağım gösterimden sonra isteyeceğim. Açıklaması `docs/API_ANAHTARLARI.md`'de, gösterimin akışı `docs/GOSTERIM.md`'de (#248). Anahtarlar gelince her sağlayıcıda aylık harcama limitini ve veri ayarlarını kontrol edeceğim (ADR 0010).
+- Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekliyor. Anahtarları yönetime yapacağım gösterimden sonra isteyeceğim. Gösterimin işi #248'de. Önce tek firmayla başlayacağım, sonra diğer üçünü ekleyeceğim. Geliştirme dönemi için firma başına ayda 20 dolarlık ön ödemeli bakiye önereceğim. Anahtarlar gelince her sağlayıcıda aylık harcama limitini ve veri ayarlarını kontrol edeceğim (ADR 0010).
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini gösterimden sonra soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.
 

@@ -19,45 +19,40 @@ Yayın sonrası: video üretimi, PDF/doküman yükleme, router v2 (beğeni veris
 
 ## Sprint takvimi
 
-Sprintler birer haftadır. Tarihler tahminidir. 14 Aralık'ta gerçek hıza göre yeniden güncelledim.
+Sprintler birer haftadır, tarihler tahminidir. 15 Aralık'ta takvimi gerçek hızıma göre yeniden yazdım. İlk planda 10 Ocak'ta olmayı beklediğim yere 14 Aralık'ta geldim. Yine de sonraki fazlara pay bıraktım, çünkü kredi, sunucu ve ödeme işlerini ilk kez yapacağım.
 
 | Sprint | Tarih | İş |
 |---|---|---|
-| 1 | 7–13 Ara | Faz 1, Faz 2 ve Faz 3'ün dilim A'sı (3.1–3.10). Son plana göre dilim A 3 Ocak'ta bitecekti. |
-| 2 | 14–20 Ara | Dilim B'nin kapanışı (3.22) ve dilim C'nin tamamı (3.23–3.38). **Faz 3 bitti.** Haftanın kalanında Faz 4'ün dilim A'sına başlıyorum (4.1–4.2). |
-| 3 | 21–27 Ara | Modelin admin uçları (4.3–4.4) |
-| 4 | 28 Ara – 3 Oca | Admin panelinin iskeleti (4.5), yılbaşı haftası hafif |
-| 5 | 4–10 Oca | Admin ekranları, model seçici ve **yönetime ara gösterim** (4.6–4.7, 4.16–4.17). API anahtarlarını gösterimden sonra istiyorum. |
-| 6 | 11–17 Oca | Yedeğe geçiş, sohbet araması, Türkçe soru seti (4.8–4.9, 4.12) |
-| 7 | 18–24 Oca | Soru seti çalıştırıcısı, görev türü tahmini, ilk gerçek model ve önbellek düzeni (4.10–4.11, 4.18–4.19) |
-| 8 | 25–31 Oca | Dört gerçek model ve **ilk demo** (4.13–4.15), API anahtarlarına bağlı |
+| 1 | 7–13 Ara | Faz 1, Faz 2 ve Faz 3'ün ilk dilimi. **Bitti.** |
+| 2 | 14–20 Ara | Faz 3'ün kalanı, admin paneli ve model seçici **bitti**. Haftanın kalanında yedeğe geçiş, sohbet araması, Türkçe soru seti, soru seti çalıştırıcısı ve görev türü tahmini var (4.8, 4.9, 4.12, 4.19, 4.11). |
+| 3 | 21–27 Ara | **Yönetime ara gösterim** (4.17). Faz 5'in başı: `billing` sözleşmesi, kredi defteri ve rezerv. |
+| 4 | 28 Ara – 3 Oca | Faz 5: `chat`'in kredi istemesi, planlar ve aylık kredi. Yılbaşı haftası olduğu için işi az tuttum. |
+| 5 | 4–10 Oca | Faz 5'in kalanı: ücretsiz deneme, staging, yedekleme, e-posta ayarı ve veri indirme |
+| 6 | 11–17 Oca | Faz 6: kullanım ve maliyet raporları, alarmlar |
+| 7 | 18–24 Oca | Faz 7: otomatik model seçimi |
+| 8 | 25–31 Oca | Faz 8: görsel üretimi |
+| 9–10 | 1–14 Şub | Faz 9: ödeme ve fatura |
+| 11–12 | 15–28 Şub | Faz 10: yayın hazırlığı |
 
-Faz 3'ün üç dilimi de 14 Aralık'ta bitti. İlk planda 10 Ocak'ta bitecekti. KVKK danışmanının cevapları gelene kadar saklama süreleri ve onay listesi geçici. Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekler. Anahtarlar Ocak ortasında gelmezse o işler gecikir, hızlı çalışmam bunu değiştirmez.
+Takvimin dışarıdan gelecek bilgilere bağlı kısımları var. Bu bilgiler gecikirse o işler de gecikir, hızlı çalışmam bunu değiştirmez.
 
-### Faz 3'ün dilimleri
-
-Faz 3'ü katman katman değil, uçtan uca dilimlerle yazıyorum. Böylece parçaların uyuşmadığı yerler fazın sonunda değil, ilk haftalarda ortaya çıkar. Ayrıntılı liste #47'de.
-
-- **Dilim A:** Kullanıcı giriş yapar, yazar ve cevap akar. Üç durağı var: ekranda giriş yapan kullanıcının adı, ekranda akan ilk mesaj, Grafana'da mesajın uçtan uca izi. Gerçek hıza ilk durakta ve dilimin sonunda baktım, tarihleri güncelledim.
-- **Dilim B:** Günlük kullanılabilir sohbet. Durdurma, yeniden üretme, sohbet listesi, silme, uzun sohbeti kırpma, hız sınırı.
-- **Dilim C:** Kişisel veri ve kapanış. Onay ekranı, hesap silme, beğeni butonları, güvenlik kontrolleri.
-
-Dilim B'nin alt issue'ları #163–#173, dilim C'ninkiler #191–#205 ve #213. Dışarıdan kullanıcı almadan önce danışman teyidi, nihai metinler, veri indirme ve Keycloak'ın e-posta ayarı da bitmiş olacak (Faz 5).
+- **API anahtarları:** İlk gerçek modeli (4.18, 4.10) ilk anahtar gelince, dört modeli ve **ilk demoyu** (4.13–4.15) dört anahtar da gelince birer hafta içinde yapmayı planlıyorum. Sahte modellerle yapabildiğim işleri 20 Aralık'ta bitirmeyi hedefliyorum, bu yüzden anahtarları gösterimden hemen sonra isteyeceğim. Faz 7 gerçek modellerin sonuçlarına dayanıyor, anahtarlar gelmeden bitmez.
+- **Kredi birimi ve plan fiyatları:** Faz 5'in planlar kısmı bunları bekliyor.
+- **Sanal POS ve e-Arşiv bilgileri:** Faz 9 bunları bekliyor.
+- **Hukuki metinler ve saklama süreleri:** Danışmanın cevapları gelene kadar süreler ve onay listesi geçici. Dışarıdan kullanıcı almadan önce nihai halleri hazır olacak.
 
 ### Faz 4'ün dilimleri
 
 Ayrıntılı liste #48'de, alt issue'lar #232–#250.
 
-- **Dilim A:** Admin modeli yönetir. Denetim kaydı, katalog, fiyat ve kural uçları, admin paneli.
-- **Dilim B:** Kullanıcı modeli seçer, yönetim görür. Model seçici ve örnek modellerle yönetime ara gösterim.
-- **Dilim C:** Anahtar beklerken yaptıklarım. Yedeğe geçiş, sohbet başlıklarında arama, Türkçe soru seti, görev türü tahmini.
+- **Dilim A (bitti):** Admin modeli yönetir. Denetim kaydı, katalog, fiyat ve kural uçları, admin paneli.
+- **Dilim B:** Kullanıcı modeli seçer, yönetim görür. Model seçici bitti, örnek modellerle yapacağım ara gösterim kaldı.
+- **Dilim C (sırada):** Anahtar beklerken yapacaklarım. Yedeğe geçiş, sohbet başlıklarında arama, Türkçe soru seti, görev türü tahmini.
 - **Dilim D:** Gerçek modeller ve demo. Önce tek gerçek model, sonra önbellek düzeni, dört model ve soru setinin sonuçları.
 
 Dilim A, B ve C sahte modellerle yapılabiliyor, bu yüzden API anahtarlarını beklemiyor. Anahtarları, yönetim çalışan ekranları gördükten sonra isteyeceğim. Dört modeli birden eklemeden önce tek modeli deniyorum, çünkü sahte modeller gerçek bir sağlayıcının nasıl davrandığını göstermiyor.
 
-Faz 1'de yalnızca ilk mesajın ihtiyaç duyduğu API'ler (account, chat, model) yazılır. billing, usage ve media-jobs API'leri (1.13–1.15) kendi fazlarının başında yazılır: kod başlayınca öğrenilenler onları değiştirebilir (karar 2026-12-09).
-
-İlk gerçek API anahtarı Ocak ortasına kadar gerekmez: LiteLLM önce para harcamayan sahte bir modelle kurulur.
+`billing`, `usage` ve `media-jobs` API'lerini (1.13–1.15) kendi fazlarının başında yazacağım. Kod yazarken öğrendiklerim onları değiştirebilir (9 Aralık kararı).
 
 ## Dış kararlar
 
