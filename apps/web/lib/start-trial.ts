@@ -1,8 +1,12 @@
-// Ziyaretçinin deneme oturumunu açar. Başarılıysa null, değilse hata kodunu döner.
+// Misafirin oturumunu açan, hesaba bağlayan ve bırakan istekler.
+import type { TrialClaimed } from "@/app/auth/trial/claim/route";
 import type { TrialStarted } from "@/app/auth/trial/start/route";
 
 const TIMEOUT_MS = 20_000;
+// Sunucu account'u ve chat'i tekrar denemeleriyle çağırır.
+const CLAIM_TIMEOUT_MS = 60_000;
 
+// Başarılıysa null, değilse hata kodunu döner.
 export async function startTrial(prove: () => Promise<string>): Promise<string | null> {
   let turnstileToken;
   try {
@@ -35,5 +39,17 @@ export async function forgetTrial(): Promise<boolean> {
     return (await fetch(request)).ok;
   } catch {
     return false;
+  }
+}
+
+// Sohbeti giriş yapan kişinin hesabına geçirir. Olmazsa null döner, yeniden istenebilir.
+export async function claimTrial(): Promise<TrialClaimed | null> {
+  try {
+    const signal = AbortSignal.timeout(CLAIM_TIMEOUT_MS);
+    const request = new Request(`${location.origin}/auth/trial/claim`, { method: "POST", signal });
+    const response = await fetch(request);
+    return response.ok ? ((await response.json()) as TrialClaimed) : null;
+  } catch {
+    return null;
   }
 }

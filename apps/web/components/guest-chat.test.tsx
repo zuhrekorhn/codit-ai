@@ -1,7 +1,8 @@
 // Misafirin ekranı: ilk mesaj, biten hak, hata veren cevap ve sohbeti temizleme.
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { confirmDraft, saveDraft, takeDraft } from "@/lib/draft";
 import { proveHuman } from "@/lib/human-check";
 import type { SavedChat } from "@/lib/use-chat";
 import { stubPage } from "@/test/page";
@@ -19,6 +20,7 @@ let sent: Sent[];
 let replies: Record<string, Response[]>;
 
 beforeEach(() => {
+  sessionStorage.clear();
   sent = [];
   replies = {};
   stubPage();
@@ -112,16 +114,37 @@ test("oturumu olan misafirden yeniden bot denetimi istenmez, sohbeti sürer", as
   expect(proveHuman).not.toHaveBeenCalled();
 });
 
-test("hak bitince mesaj kutuda kalır ve üyelik önerilir", async () => {
+test("hak bitince üyelik önerilir, yazılan mesaj kaybolmaz", async () => {
   replies = { [`${CONVERSATIONS}/c1/messages`]: [refusal(429, "trial_exhausted")] };
   open(chatWith({}));
 
   await ask("İkinci soru");
 
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "Bugünkü ücretsiz mesajını kullandın. Devam etmek için Üye ol ya da Giriş yap",
-  );
+  const dialog = within(await screen.findByRole("dialog"));
+  const key = sent[0]!.key;
+  const href = (name: string) => dialog.getByRole("link", { name }).getAttribute("href");
+  expect(href("Üye ol")).toBe(`/auth/login?yeni=1&taslak=${key}`);
+  expect(href("Hesabım var, giriş yap")).toBe(`/auth/login?taslak=${key}`);
+  expect(document.activeElement?.textContent).toBe("Üye ol");
+
+  // Pencereyi kapatan misafirin mesajı kutuda durur, isterse yeniden açar.
+  fireEvent.click(dialog.getByRole("button", { name: "Şimdi değil" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(box().value).toBe("İkinci soru");
+  fireEvent.change(box(), { target: { value: "İkinci soru, düzeltilmiş" } });
+  fireEvent.click(screen.getByRole("button", { name: "Üye ol ya da giriş yap" }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("link", { name: "Üye ol" }));
+
+  confirmDraft(key!, "c1");
+  expect(takeDraft("c1")).toMatchObject({ id: key, text: "İkinci soru, düzeltilmiş" });
+});
+
+test("girişten vazgeçip dönen misafirin mesajı kutuda durur", async () => {
+  saveDraft("k1", "Yarım kalan");
+  open(chatWith({}));
+
+  expect(box().value).toBe("Yarım kalan");
+  expect(sent).toEqual([]);
 });
 
 test("oturum açılırken hak bitmişse soru boşuna gönderilmez", async () => {
@@ -130,7 +153,7 @@ test("oturum açılırken hak bitmişse soru boşuna gönderilmez", async () => 
 
   await ask("Soru");
 
-  expect((await screen.findByRole("alert")).textContent).toContain("ücretsiz mesajını kullandın");
+  expect((await screen.findByRole("dialog")).textContent).toContain("ücretsiz mesajını kullandın");
   expect(sent).toHaveLength(2);
 });
 

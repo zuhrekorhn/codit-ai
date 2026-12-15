@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 
 import { ChatApp } from "@/components/chat-app";
 import { GuestChat } from "@/components/guest-chat";
+import { TrialHandover } from "@/components/trial-handover";
 import { gatewayClient, getSession, getTrial } from "@/lib/bff";
 import { loadConversations } from "@/lib/conversation";
 import { latestLegalPath } from "@/lib/legal";
@@ -48,7 +49,12 @@ export default async function Page({ searchParams }: PageProps<"/">) {
     loadConversations(client, workspaceId),
     loadModels(client),
   ]);
-  return (
+  const chatApp = (
     <ChatApp name={name} workspaceId={workspaceId} conversations={conversations} models={models} />
   );
+  // Misafirken yazdığı sohbet henüz hesabına bağlanmamışsa.
+  const trial = await getTrial(cookieStore);
+  const isWaiting = trial.draftId || (await loadTrialConversation(trial.token));
+  if (!isWaiting) return chatApp;
+  return <TrialHandover draftId={trial.draftId}>{chatApp}</TrialHandover>;
 }

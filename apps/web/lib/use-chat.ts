@@ -1,7 +1,8 @@
 // Ekrandaki sohbetin durumu: sorular, akan cevap ve hatalar. Ağ işleri lib/answer.ts'tedir.
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
 
 import { type AnswerEvent, ask, cancel, follow, regenerate, type StartTrial } from "./answer";
+import { clearDraft, takeDraft } from "./draft";
 import { type Answer, isSuccessful, type OpenAnswer, type Turn } from "./turns";
 import { useModelChoice } from "./use-model-choice";
 
@@ -100,6 +101,10 @@ export function useChat(
     // ulaşmışsa sunucu bunu anlar ve ikinci bir cevap üretmez.
     const key = state.rejected?.text === text ? state.rejected.key : crypto.randomUUID();
     setDraft("");
+    await submit(text, key);
+  }
+
+  async function submit(text: string, key: string) {
     dispatch({ type: "asked", key, text });
     onAsked();
     await model.whenSaved();
@@ -107,12 +112,32 @@ export function useChat(
     const question = { workspaceId, conversationId, modelId: model.modelId, text, key };
     for await (const event of ask(question, startTrial)) {
       dispatch({ type: "answer", key, event });
-      if (event.type === "started") onStarted(event.conversationId);
+      if (event.type === "started") {
+        clearDraft();
+        onStarted(event.conversationId);
+      }
+      // Onay ekranından dönünce yarım kalan mesaj yeniden gönderilir, bu yüzden silinmez.
       if (isConsentRequired(event)) onConsentRequired();
+      else if (event.type === "rejected") clearDraft();
       // Kullanıcı bu arada yeni bir şey yazdıysa o da kaybolmaz.
       if (event.type === "rejected") setDraft((later) => (later ? `${text}\n\n${later}` : text));
     }
   }
+
+  // Girişten önce yarım kalan mesaj. Sürmekte olan bir cevap varsa onun bitmesi beklenir.
+  const isDraftTaken = useRef(false);
+  const resume = useEffectEvent(() => {
+    if (isDraftTaken.current) return;
+    isDraftTaken.current = true;
+    const kept = takeDraft(state.conversationId);
+    if (kept?.shouldSend) void submit(kept.text, kept.id);
+    else if (kept) setDraft((now) => now || kept.text);
+  });
+  useEffect(() => {
+    // Saklanan mesaj sunucuda okunamaz, bu yüzden ilk çizimde kutuda olamaz.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!isBusy) resume();
+  }, [isBusy]);
 
   // Son sorunun cevabını yeniden ister.
   async function regenerateLast() {
