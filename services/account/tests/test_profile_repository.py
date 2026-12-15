@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from account_service.adapters.consents import SqlConsentRepository
 from account_service.adapters.profiles import SqlProfileRepository
 from account_service.adapters.tables import metadata, outbox, users, workspace_members, workspaces
-from account_service.application.consents import ListConsents
+from account_service.application.consents import ImportSignupConsents
 from account_service.application.open_profile import OpenProfile
 from account_service.domain.consent import ConsentDocument, ConsentPolicy
 from account_service.domain.profile import TokenClaims, UserRegistered, new_profile
@@ -43,11 +43,15 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
 class NoIdentities:
     async def save_claims(self, subject: str, claims: TokenClaims) -> None: ...
 
+    async def approved_documents(self, subject: str) -> tuple[ConsentDocument, ...]:
+        return ()
+
 
 def _open(engine: AsyncEngine) -> OpenProfile:
     policy = ConsentPolicy(required=(ConsentDocument("terms", "v1"),))
-    list_consents = ListConsents(SqlConsentRepository(engine), policy)
-    return OpenProfile(SqlProfileRepository(engine), NoIdentities(), list_consents)
+    identities = NoIdentities()
+    import_consents = ImportSignupConsents(SqlConsentRepository(engine), policy, identities)
+    return OpenProfile(SqlProfileRepository(engine), identities, import_consents)
 
 
 async def _count(engine: AsyncEngine, table: Table) -> int:

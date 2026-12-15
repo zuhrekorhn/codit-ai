@@ -8,7 +8,7 @@ Para kazanma yolumuz aylık abonelik ve ek kredi paketi olacak. Yönetim panelin
 
 ## Şu an ne çalışıyor
 
-- Üye olma, giriş, onay ekranı ve hesap silme çalışıyor.
+- Üye olma, giriş, onaylar ve hesap silme çalışıyor.
 - Kullanıcı sohbet edebiliyor. Cevabı durdurabiliyor, yeniden üretebiliyor ve beğenebiliyor. Eski sohbetlerine dönebiliyor.
 - Kullanıcı modeli kendisi seçebiliyor ve her cevabın hangi modelden geldiğini görüyor.
 - Yönetim panelinde model eklenebiliyor, denenebiliyor, düzenlenebiliyor, açılıp kapatılabiliyor.

@@ -20,7 +20,7 @@ from account_service.adapters.keycloak import CLIENT_ID, KeycloakIdentityProvide
 from account_service.adapters.profiles import SqlProfileRepository
 from account_service.api.consents import consents_router
 from account_service.api.me import me_router
-from account_service.application.consents import ListConsents, RecordConsents
+from account_service.application.consents import ImportSignupConsents, ListConsents, RecordConsents
 from account_service.application.delete_account import CloseIdentities, DeleteAccount
 from account_service.application.get_profile import GetProfile
 from account_service.application.open_profile import OpenProfile
@@ -63,7 +63,8 @@ def create_app(
     consents = SqlConsentRepository(engine)
     policy = ConsentPolicy(settings.required_consents, settings.optional_consents)
     list_consents = ListConsents(consents, policy)
-    open_profile = OpenProfile(profiles, identities, list_consents)
+    import_consents = ImportSignupConsents(consents, policy, identities)
+    open_profile = OpenProfile(profiles, identities, import_consents)
     deletions = SqlAccountDeletions(engine)
     delete_account = DeleteAccount(profiles, deletions, CloseIdentities(deletions, identities))
     app.include_router(me_router(open_profile, get_profile, list_consents, delete_account))

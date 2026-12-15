@@ -22,6 +22,18 @@ Servis kendi ayarındaki listeye (`REQUIRED_CONSENTS`) bakar. Listedekilerden bi
 
 Ayarın varsayılan değeri yoktur. Unutulursa servis açılmaz, denetim sessizce kapanmaz. Bütün servisler aynı değeri okur.
 
+### Onaylar kayıt formunda sorulur
+15 Aralık 2026'da ekledim (#286). Önce her yeni üye, kayıttan sonra ayrı bir onay sayfası görüyordu. Alışılmış olan, kutuların kayıt formunda düğmenin hemen üstünde durmasıdır.
+
+Kullanıcı sözleşmesi, aydınlatma metni ve ürünü geliştirme izni artık kayıt formundadır. Form Keycloak'ta olduğu için seçimler önce Keycloak'ta durur (`signup_terms`, `signup_privacy_notice`, `signup_product_improvement`). Her değer, gösterilen metnin sürümüdür. Kullanıcı ilk kez girince `account` bunları okur ve `tbl_consents`'e yazar. Kanıt kaydı yine yalnızca `account`'tadır.
+
+- `account` forma yalnızca kullanıcının hiç kararı yokken bakar. Yoksa sonradan geri alınan bir izin her girişte geri gelirdi.
+- Formdaki sürüm güncel değilse o onay sayılmaz ve kullanıcı onay ekranını görür.
+- İşaretlenmeyen isteğe bağlı kutu kaydedilmez. Kampanya izni formda sorulmaz, "İzinlerim" ekranından verilir.
+- Onay ekranı yedek olarak kalır. Metnin yeni sürümü çıkınca eski kullanıcılar onu görür.
+
+Keycloak'ın kendi "zorunlu alan" ayarını kullanamadım, çünkü işaretlenmiş kutuyu da boş sayıyor. Onun yerine alanın en az bir değer taşımasını istiyorum. Keycloak'ın her girişte profili denetleyen adımını da (`VERIFY_PROFILE`) kapattım. Açık kalsaydı kutuları hiç görmemiş eski kullanıcılar girişte durdurulurdu.
+
 ### Yalnızca yeni cevap üreten uçlar onay ister
 Sohbet açma, mesaj gönderme ve yeniden üretme onay ister. Görsel üretme ucu gelince o da isteyecek.
 
@@ -63,8 +75,8 @@ Nihai metinler gelene kadar `v1` taslaktır ve ekranda öyle yazar. Nihai metin 
 | --- | --- |
 | Bir onay zorunlu ya da isteğe bağlı olur | `REQUIRED_CONSENTS` ve `OPTIONAL_CONSENTS` ayarları |
 | Yurt dışı aktarım için onay gerekir | Aynı ayarlara `cross_border_transfer` eklerim, metnini yazarım |
-| Metin değişir | Yeni sürüm dosyası eklerim, ayardaki sürümü artırırım |
-| Kutunun yanındaki cümle değişir | Onay ekranı (#194) |
+| Metin değişir | Yeni sürüm dosyası eklerim, ayardaki ve kayıt formundaki sürümü artırırım (`infra/README.md`) |
+| Kutunun yanındaki cümle değişir | Onay ekranı (#194) ve Keycloak temasının metinleri |
 | Onaysız kullanılabilen uçlar değişir | Ucun onay denetimi (#195) ve `contracts/openapi/README.md` |
 
 `OPTIONAL_CONSENTS` ayarını yalnızca `account` okur.

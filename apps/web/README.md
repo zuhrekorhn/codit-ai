@@ -32,6 +32,8 @@ Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa i
 
 ## Onay ekranı
 
+Yeni üye onaylarını kayıt formunda verir (ADR 0013), bu ekranı görmez. Ekran, zorunlu bir onayı eksik olan kullanıcı içindir. Örneğin metnin yeni sürümü yayımlanmıştır.
+
 1. Sayfa açılırken `account`'un `consents_required` cevabına bakılır. Doluysa kullanıcı sohbet yerine onay ekranını görür.
 2. Her metnin kendi kutusu var ve hiçbiri işaretli gelmez. Daha önce karar verilmiş isteğe bağlı izin yeniden sorulmaz, boş bırakılan izin "hayır" olarak kaydedilir.
 3. Ekran düz bir HTML formu. Zorunlu kutu boşsa uyarıyı tarayıcı verir. Form `/auth/consents` adresine gider.
@@ -39,7 +41,7 @@ Bir parça çalışmazsa kullanıcı girişini kaybetmez. `account` kapalıysa i
 
 Onayı sunucu da denetler. `chat` bir soruyu `403 consent_required` ile geri çevirirse tarayıcı `/auth/renew` adresine gider. Orada profil yeniden okunur ve token yenilenir. Onay verilmiş ama token eski kalmışsa soru aynı anahtarla bir kez daha gönderilir, kullanıcı bir şey fark etmez. Onay gerçekten eksikse sayfa yenilenir ve onay ekranı açılır.
 
-Metinler `legal/<tür>/<sürüm>.md` dosyalarında, kullanıcı onları `/yasal/...` adreslerinde giriş yapmadan da okuyabilir. Yayımlanmış dosyayı değiştirmem. Metin değişince yeni sürüm dosyasını ekler ve `compose.yaml`'daki `REQUIRED_CONSENTS` ya da `OPTIONAL_CONSENTS` ayarında sürümü artırırım. Dosyası olmayan bir sürüm sorulursa kullanıcı okuyamadığı metni onaylamasın diye ekran açılmaz. Şimdiki `v1` metinleri taslak (ADR 0013).
+Metinler `legal/<tür>/<sürüm>.md` dosyalarında, kullanıcı onları `/yasal/...` adreslerinde giriş yapmadan da okuyabilir. Yayımlanmış dosyayı değiştirmem. Metin değişince yeni sürüm dosyasını ekler ve `compose.yaml`'daki `REQUIRED_CONSENTS` ya da `OPTIONAL_CONSENTS` ayarında sürümü artırırım. Kayıt formunu da güncellerim (`infra/README.md`, "Kayıt formundaki onay kutuları"). Dosyası olmayan bir sürüm sorulursa kullanıcı okuyamadığı metni onaylamasın diye ekran açılmaz. Şimdiki `v1` metinleri taslak (ADR 0013).
 
 ## İzinler ekranı
 

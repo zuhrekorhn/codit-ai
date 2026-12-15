@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from account_service.application.consents import ListConsents
+from account_service.application.consents import ImportSignupConsents
 from account_service.application.open_profile import OpenProfile
 from account_service.domain.consent import (
     ConsentDecision,
@@ -68,17 +68,26 @@ class InMemoryIdentities:
         self.saved[subject] = claims
 
 
-class StoredConsents:
-    """Kullanıcının daha önce verdiği kararlar. Bu senaryoda yeni karar yazılmaz."""
+class SignupForm:
+    """Üye olurken işaretlenen metinler."""
 
+    def __init__(self, *approved: ConsentDocument) -> None:
+        self._approved = approved
+
+    async def approved_documents(self, subject: str) -> tuple[ConsentDocument, ...]:
+        assert subject == "kc-1"
+        return self._approved
+
+
+class StoredConsents:
     def __init__(self, *decisions: ConsentDecision) -> None:
-        self._decisions = decisions
+        self.decisions = decisions
 
     async def latest(self, user_id: uuid.UUID) -> tuple[ConsentRecord, ...]:
-        return tuple(ConsentRecord(decision, NOW) for decision in self._decisions)
+        return tuple(ConsentRecord(decision, NOW) for decision in self.decisions)
 
     async def add(self, user_id: uuid.UUID, decisions: tuple[ConsentDecision, ...]) -> None:
-        raise AssertionError("profil açarken onay yazılmaz")
+        self.decisions += decisions
 
 
 POLICY = ConsentPolicy(
@@ -90,7 +99,16 @@ POLICY = ConsentPolicy(
 def _open(
     profiles: InMemoryProfiles, identities: InMemoryIdentities, *decisions: ConsentDecision
 ) -> OpenProfile:
-    return OpenProfile(profiles, identities, ListConsents(StoredConsents(*decisions), POLICY))
+    return _open_after_signup(profiles, identities, StoredConsents(*decisions), SignupForm())
+
+
+def _open_after_signup(
+    profiles: InMemoryProfiles,
+    identities: InMemoryIdentities,
+    consents: StoredConsents,
+    form: SignupForm,
+) -> OpenProfile:
+    return OpenProfile(profiles, identities, ImportSignupConsents(consents, POLICY, form))
 
 
 async def test_ilk_giris_profili_acar_ve_haber_verir() -> None:
@@ -207,3 +225,51 @@ async def test_tokendaki_onaylar_eskiyse_yeniden_yazilir() -> None:
 
     await open_profile("kc-1", "Ayşe", TokenClaims(opened.profile.ids))
     assert identities.saved == {"kc-1": current}
+
+
+TERMS = ConsentDocument("terms", "v2")
+NOTICE = ConsentDocument("privacy_notice", "v1")
+MARKETING = ConsentDocument("marketing", "v1")
+
+
+async def test_kayit_formundaki_onaylar_ilk_giriste_kaydedilir() -> None:
+    identities, consents = InMemoryIdentities(), StoredConsents()
+    form = SignupForm(TERMS, NOTICE, MARKETING)
+
+    opened = await _open_after_signup(InMemoryProfiles(), identities, consents, form)(
+        "kc-1", "Ayşe"
+    )
+
+    assert consents.decisions == (
+        ConsentDecision("terms", "v2", granted=True),
+        ConsentDecision("privacy_notice", "v1", granted=True),
+        ConsentDecision("marketing", "v1", granted=True),
+    )
+    assert [state.missing for state in opened.consents] == [False, False, False]
+    required = frozenset({"terms:v2", "privacy_notice:v1"})
+    assert identities.saved == {"kc-1": TokenClaims(opened.profile.ids, required)}
+
+
+async def test_formdaki_eski_surum_ve_sorulmayan_metin_kaydedilmez() -> None:
+    consents = StoredConsents()
+    old_terms = ConsentDocument("terms", "v1")
+    not_asked = ConsentDocument("cross_border_transfer", "v1")
+    form = SignupForm(old_terms, NOTICE, not_asked)
+
+    opened = await _open_after_signup(InMemoryProfiles(), InMemoryIdentities(), consents, form)(
+        "kc-1", "Ayşe"
+    )
+
+    assert consents.decisions == (ConsentDecision("privacy_notice", "v1", granted=True),)
+    assert [state.missing for state in opened.consents] == [True, False, False]
+
+
+async def test_geri_alinan_izin_sonraki_giriste_geri_gelmez() -> None:
+    revoked = ConsentDecision("marketing", "v1", granted=False)
+    consents = StoredConsents(revoked)
+
+    await _open_after_signup(
+        InMemoryProfiles(), InMemoryIdentities(), consents, SignupForm(TERMS, NOTICE, MARKETING)
+    )("kc-1", "Ayşe")
+
+    assert consents.decisions == (revoked,)
