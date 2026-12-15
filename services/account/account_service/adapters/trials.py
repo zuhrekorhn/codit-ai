@@ -1,13 +1,19 @@
 """Deneme oturumlarının PostgreSQL'deki kaydı (ports/trials.py'deki TrialSessions)."""
 
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime
 
-from sqlalchemy import func, insert, select
+from sqlalchemy import func, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from account_service.adapters.tables import trial_messages, trial_sessions
-from account_service.domain.trial import TrialUsage, Visitor
+from account_service.domain.trial import TrialMessage, TrialSession, TrialUsage, Visitor
+
+# Ücretsiz mesajları sayan transaction'ların ortak kilidi. Değerin bir anlamı yok, yalnızca
+# account veritabanındaki başka bir advisory kilitle aynı olmamalı.
+LEDGER_LOCK = 290_001
 
 
 class SqlTrialSessions:
@@ -25,21 +31,70 @@ class SqlTrialSessions:
                 )
             )
 
+    async def find(self, session_id: uuid.UUID) -> TrialSession | None:
+        async with AsyncSession(self._engine) as session:
+            return await _SqlLedger(session).session(session_id)
+
     async def usage(self, visitor: Visitor, since: datetime) -> TrialUsage:
         async with AsyncSession(self._engine) as session:
-            return await _usage(session, visitor, since)
+            return await _SqlLedger(session).usage(visitor, since)
+
+    @asynccontextmanager
+    async def ledger(self) -> AsyncIterator["_SqlLedger"]:
+        async with AsyncSession(self._engine) as session, session.begin():
+            # Günlük tavan bütün oturumların toplamıdır, bu yüzden tek bir oturumu kilitlemek
+            # yetmez. Kilit transaction bitince kendiliğinden açılır.
+            await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": LEDGER_LOCK})
+            yield _SqlLedger(session)
 
 
-async def _usage(session: AsyncSession, visitor: Visitor, since: datetime) -> TrialUsage:
-    count = func.count()
-    query = (
-        select(
-            count.filter(trial_sessions.c.device_hash == visitor.device_hash),
-            count.filter(trial_sessions.c.ip_hash == visitor.ip_hash),
-            count,
+class _SqlLedger:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def session(self, session_id: uuid.UUID) -> TrialSession | None:
+        table = trial_sessions.c
+        query = select(
+            table.id, table.ip_hash, table.device_hash, table.user_id, table.claimed_at
+        ).where(table.id == session_id)
+        row = (await self._session.execute(query)).one_or_none()
+        if row is None:
+            return None
+        visitor = Visitor(row.ip_hash, row.device_hash)
+        return TrialSession(row.id, visitor, row.user_id, row.claimed_at)
+
+    async def message(self, message_id: uuid.UUID) -> TrialMessage | None:
+        table = trial_messages.c
+        query = select(table.message_id, table.trial_session_id, table.retry_of)
+        row = (
+            await self._session.execute(query.where(table.message_id == message_id))
+        ).one_or_none()
+        return None if row is None else TrialMessage(*row)
+
+    async def retries(self, message_id: uuid.UUID) -> int:
+        query = select(func.count()).where(trial_messages.c.retry_of == message_id)
+        return (await self._session.execute(query)).scalar_one()
+
+    async def add(self, message: TrialMessage, now: datetime) -> None:
+        await self._session.execute(
+            insert(trial_messages).values(
+                message_id=message.message_id,
+                trial_session_id=message.session_id,
+                retry_of=message.retry_of,
+                created_at=now,
+            )
         )
-        .select_from(trial_messages.join(trial_sessions))
-        .where(trial_messages.c.created_at >= since, trial_messages.c.retry_of.is_(None))
-    )
-    device, ip, total = (await session.execute(query)).one()
-    return TrialUsage(device, ip, total)
+
+    async def usage(self, visitor: Visitor, since: datetime) -> TrialUsage:
+        count = func.count()
+        query = (
+            select(
+                count.filter(trial_sessions.c.device_hash == visitor.device_hash),
+                count.filter(trial_sessions.c.ip_hash == visitor.ip_hash),
+                count,
+            )
+            .select_from(trial_messages.join(trial_sessions))
+            .where(trial_messages.c.created_at >= since, trial_messages.c.retry_of.is_(None))
+        )
+        device, ip, total = (await self._session.execute(query)).one()
+        return TrialUsage(device, ip, total)

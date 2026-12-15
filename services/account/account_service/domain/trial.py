@@ -9,10 +9,28 @@ from zoneinfo import ZoneInfo
 TRIAL_SESSIONS_KEPT_FOR = timedelta(days=7)
 # Ücretsiz hak bu saate göre gece yarısı yenilenir.
 TRIAL_TIMEZONE = ZoneInfo("Europe/Istanbul")
+# Bizim hatamızla yarım kalan bir cevap en fazla bu kadar yeniden denenir.
+MAX_RETRIES = 2
 
 
 class TrialClosedError(Exception):
     """Ücretsiz deneme ayardan kapatılmış."""
+
+
+class TrialExhaustedError(Exception):
+    """Bugünlük ücretsiz hak kalmadı."""
+
+
+class TrialSessionNotFoundError(Exception):
+    """Böyle bir deneme oturumu ya da yeniden denenecek bir mesaj yok."""
+
+
+class TrialSessionClaimedError(Exception):
+    """Oturum bir hesaba bağlanmış. Ziyaretçi artık üye olarak yazar."""
+
+
+class MessageIdConflictError(Exception):
+    """Aynı mesaj kimliği başka bir oturumda kullanılmış."""
 
 
 class BotCheckFailedError(Exception):
@@ -44,6 +62,24 @@ class Visitor:
 
     ip_hash: str
     device_hash: str
+
+
+@dataclass(frozen=True)
+class TrialSession:
+    session_id: uuid.UUID
+    visitor: Visitor
+    # Ziyaretçi üye olunca ya da giriş yapınca ikisi birlikte dolar.
+    user_id: uuid.UUID | None
+    claimed_at: datetime | None
+
+
+@dataclass(frozen=True)
+class TrialMessage:
+    """Kullanılmış bir ücretsiz mesaj ya da onun yeniden denenmesi."""
+
+    message_id: uuid.UUID
+    session_id: uuid.UUID
+    retry_of: uuid.UUID | None = None
 
 
 def messages_remaining(limits: TrialLimits, usage: TrialUsage) -> int:
