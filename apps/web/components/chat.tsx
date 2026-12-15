@@ -1,7 +1,7 @@
 // Sohbet ekranı. Parçaları bir araya getirir, durum lib/use-chat.ts'tedir.
 "use client";
 import { ArrowDown } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
@@ -13,6 +13,7 @@ import { useFollowBottom } from "@/lib/use-follow-bottom";
 import { Composer, isTouchScreen } from "./composer";
 import { ClosedModelNote, ModelPicker } from "./model-picker";
 import { OlderMessages } from "./older-messages";
+import { SignupDialog } from "./signup-dialog";
 import { TurnView } from "./turn";
 
 const STARTERS = [
@@ -38,6 +39,8 @@ export function Chat({ name, workspaceId, saved, notice, ...events }: Props) {
   const { boxRef, contentRef, isFollowing, toBottom, holdPlace } = useFollowBottom(turns[0]?.key);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const isEmpty = turns.length === 0;
+  const isExhausted = isGuest && rejected?.code === "trial_exhausted";
+  const [isSignupClosed, setIsSignupClosed] = useState(false);
 
   return (
     <>
@@ -104,7 +107,19 @@ export function Chat({ name, workspaceId, saved, notice, ...events }: Props) {
             </Button>
           </div>
         )}
-        {rejected && <Rejected code={rejected.code} isGuest={isGuest} />}
+        {rejected && !isExhausted && <Rejected code={rejected.code} isGuest={isGuest} />}
+        {isExhausted && (
+          <p role="status" className="mb-2 px-2 text-sm">
+            {rejectedText(rejected.code, isGuest)}{" "}
+            <button
+              type="button"
+              className="font-medium underline underline-offset-4"
+              onClick={() => setIsSignupClosed(false)}
+            >
+              Üye ol ya da giriş yap
+            </button>
+          </p>
+        )}
         {chat.stop === "failed" && (
           <p role="alert" className="mb-2 px-2 text-sm text-destructive">
             Cevap durdurulamadı. Yeniden deneyebilirsin.
@@ -135,6 +150,7 @@ export function Chat({ name, workspaceId, saved, notice, ...events }: Props) {
           onStop={chat.requestStop}
           onSend={() => {
             toBottom();
+            setIsSignupClosed(false);
             void send();
           }}
         />
@@ -152,35 +168,28 @@ export function Chat({ name, workspaceId, saved, notice, ...events }: Props) {
       </div>
       {isEmpty && <div className="flex-[1.4]" />}
       <Announcer turn={turns.at(-1)} />
+      {isExhausted && (
+        <SignupDialog
+          isOpen={!isSignupClosed}
+          onClose={() => setIsSignupClosed(true)}
+          draftId={rejected.key}
+          text={draft}
+        />
+      )}
     </>
   );
 }
 
 function Rejected({ code, isGuest }: { code: string; isGuest: boolean }) {
-  // Ücretsiz hakkın bitmesi bir hata değil.
-  const isExhausted = code === "trial_exhausted";
-  const needsLogin = ["unauthenticated", "trial_session_claimed", "trial_exhausted"].includes(code);
   return (
-    <p
-      role="alert"
-      className={`mb-2 px-2 text-sm ${isExhausted ? "text-foreground" : "text-destructive"}`}
-    >
+    <p role="alert" className="mb-2 px-2 text-sm text-destructive">
       {rejectedText(code, isGuest)}{" "}
-      {isExhausted && (
-        <>
-          <LoginLink href="/auth/login?yeni=1">Üye ol</LoginLink> ya da{" "}
-        </>
+      {["unauthenticated", "trial_session_claimed"].includes(code) && (
+        <a href="/auth/login" className="font-medium underline underline-offset-4">
+          Giriş yap
+        </a>
       )}
-      {needsLogin && <LoginLink href="/auth/login">Giriş yap</LoginLink>}
     </p>
-  );
-}
-
-function LoginLink({ href, children }: { href: string; children: string }) {
-  return (
-    <a href={href} className="font-medium underline underline-offset-4">
-      {children}
-    </a>
   );
 }
 

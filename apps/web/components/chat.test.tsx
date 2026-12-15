@@ -1,7 +1,8 @@
 // Sohbet ekranının testleri. Ekrana kullanıcı gibi yazar, yalnızca ağı taklit eder.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { confirmDraft, saveDraft } from "@/lib/draft";
 import type { SavedChat } from "@/lib/use-chat";
 import { ModelsProvider } from "@/lib/use-models";
 import { ANSWERING } from "@/test/models";
@@ -458,4 +459,78 @@ test("cevap bir anda uzayınca takip sürer, kullanıcı yukarı kaydırınca du
   expect(toBottomButton()).not.toBeNull();
   scrollTo(880);
   expect(toBottomButton()).toBeNull();
+});
+
+// Bu dosyadaki diğer testler boş bir sohbetle başlar. Bunlar ekranı kendileri açar.
+describe("girişten önce yarım kalan mesaj", () => {
+  beforeEach(() => {
+    cleanup();
+    sessionStorage.clear();
+    saveDraft("k1", "Yarım kalan soru");
+  });
+
+  const left = () => sessionStorage.length;
+
+  test("sohbet hesaba bağlandıysa aynı anahtarla gönderilir, cevap başlayınca silinir", async () => {
+    confirmDraft("k1", null);
+    open();
+
+    const server = await request(1);
+    expect(server.key).toBe("k1");
+    expect(server.body.content[0]?.text).toBe("Yarım kalan soru");
+    expect(left()).toBe(1);
+    const type = { "content-type": "text/event-stream; charset=utf-8" };
+    await act(async () =>
+      server.reply(new Response(sse("meta", META) + done(), { headers: type })),
+    );
+    await vi.waitFor(() => expect(left()).toBe(0));
+  });
+
+  test("bağlanmadıysa gönderilmez, kutuya yazılır", async () => {
+    // Başka bir girişin kimliği bu mesajı gönderemez.
+    confirmDraft("baska", null);
+    open();
+
+    expect(box().value).toBe("Yarım kalan soru");
+    expect(requests).toEqual([]);
+    expect(left()).toBe(0);
+  });
+
+  test("başka bir sohbette gönderilmez, yerinde durur", () => {
+    confirmDraft("k1", "c9");
+    open();
+
+    expect(box().value).toBe("");
+    expect(requests).toEqual([]);
+    expect(left()).toBe(1);
+  });
+
+  test("bir saatten eskiyse geri gelmez", () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 61 * 60_000);
+    open();
+    vi.mocked(Date.now).mockRestore();
+
+    expect(box().value).toBe("");
+  });
+
+  test("önceki cevap bitmeden gönderilmez", async () => {
+    confirmDraft("k1", "c1");
+    const turn = {
+      key: "u1",
+      question: "İlk soru",
+      seq: 1,
+      variants: 1,
+      answer: { id: "m1", variant: 1, status: "thinking" as const, text: "" },
+    };
+    const waited = { key: "u1", messageId: "m1" };
+    open({ id: "c1", modelId: null, turns: [turn], open: waited, olderCursor: null });
+
+    const polling = await request(1);
+    expect(polling.path).toMatch(/messages\/m1$/);
+    const message = { id: "m1", conversation_id: "c1", seq: 1, variant: 1, status: "completed" };
+    const content = [{ type: "text", text: "İlk cevap" }];
+    await act(async () => polling.reply(Response.json({ ...message, content })));
+
+    expect((await request(2)).key).toBe("k1");
+  });
 });

@@ -27,6 +27,13 @@ Adres olarak her zaman `localhost` kullan. Keycloak `127.0.0.1` adresinde çalı
 4. Sayfa yenilenince sunucu misafirin son sohbetini okur ve ekrana geri getirir.
 5. "Sohbeti temizle" yalnızca misafir çerezini siler. Cihaz kimliği ayrı bir çerezde kalır, günlük hak bu yüzden yenilenmez.
 
+### Üye olunca sohbetin hesaba geçmesi
+
+1. Aynı gün ikinci mesaj geri döner ve üyelik penceresi açılır. Kullanıcı "Üye ol"a basınca mesajı `sessionStorage`'a yazılır, mesajın kimliği girişle birlikte gider (`lib/draft.ts`).
+2. Girişten dönünce ana sayfa `/auth/trial/claim` adresine istek yollar. Sohbet hesaba geçer, misafir çerezi silinir.
+3. Sohbetin sayfası açılır ve bekleyen mesaj kendiliğinden gönderilir. Sohbet bağlanamazsa mesaj gönderilmez, kullanıcı yeniden deneyebilir.
+4. Kullanıcı girişe yarım kalan bir mesajla gelmediyse sohbeti yazan kişi o olmayabilir. Ona "Bu tarayıcıdaki sohbet senin mi?" diye sorulur. "Benim değil" derse sohbet bu tarayıcıdan kaldırılır.
+
 ## Giriş nasıl çalışıyor
 
 1. Kullanıcı "Giriş yap"a basar. `/auth/login` rastgele üç değer üretir, onları şifreli ve kısa ömürlü bir çereze yazar ve kullanıcıyı Keycloak'a yollar.
