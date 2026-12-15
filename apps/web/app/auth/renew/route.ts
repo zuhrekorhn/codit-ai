@@ -1,5 +1,6 @@
 // chat, token'da onay göremeyince tarayıcı buraya gelir. account'un kaydı token'dan yeniyse token
 // güncellenir, onay gerçekten eksikse bu söylenir (contracts/openapi/README.md, "Zorunlu onaylar").
+import { isLoginOver } from "@codit/bff/keycloak";
 import { logError } from "@codit/bff/log";
 import { problem } from "@codit/bff/problem";
 import { isExpiring } from "@codit/bff/session";
@@ -25,6 +26,13 @@ export async function POST(request: Request) {
     const body: Renewed = { is_consent_missing: opened.isConsentMissing };
     return Response.json(body, { headers });
   } catch (error) {
+    // Keycloak oturumu kapanmış, ör. kullanıcı panelden çıkmış. Beklemek işe yaramaz.
+    if (isLoginOver(error)) {
+      session.destroy();
+      const response = problem(401, "unauthenticated");
+      for (const cookie of headers.getSetCookie()) response.headers.append("set-cookie", cookie);
+      return response;
+    }
     logError("token_renew_failed", error);
     return problem(502, "service_unavailable");
   }

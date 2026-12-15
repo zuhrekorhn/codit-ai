@@ -39,7 +39,7 @@ Yeni üye onaylarını kayıt formunda verir (ADR 0013), bu ekranı görmez. Ekr
 3. Ekran düz bir HTML formu. Zorunlu kutu boşsa uyarıyı tarayıcı verir. Form `/auth/consents` adresine gider.
 4. Orada kararların hepsi tek istekte `account`'a kaydedilir, sonra token yenilenir. Kayıt başarısız olursa ekran hatayla yeniden açılır.
 
-Onayı sunucu da denetler. `chat` bir soruyu `403 consent_required` ile geri çevirirse tarayıcı `/auth/renew` adresine gider. Orada profil yeniden okunur ve token yenilenir. Onay verilmiş ama token eski kalmışsa soru aynı anahtarla bir kez daha gönderilir, kullanıcı bir şey fark etmez. Onay gerçekten eksikse sayfa yenilenir ve onay ekranı açılır.
+Onayı sunucu da denetler. `chat` bir soruyu `403 consent_required` ile geri çevirirse tarayıcı `/auth/renew` adresine gider. Orada profil yeniden okunur ve token yenilenir. Onay verilmiş ama token eski kalmışsa soru aynı anahtarla bir kez daha gönderilir, kullanıcı bir şey fark etmez. Onay gerçekten eksikse sayfa yenilenir ve onay ekranı açılır. Keycloak oturumu kapanmışsa, örneğin kullanıcı panelden çıkmışsa, site oturumu da silinir ve kullanıcıdan yeniden giriş yapması istenir.
 
 Metinler `legal/<tür>/<sürüm>.md` dosyalarında, kullanıcı onları `/yasal/...` adreslerinde giriş yapmadan da okuyabilir. Yayımlanmış dosyayı değiştirmem. Metin değişince yeni sürüm dosyasını ekler ve `compose.yaml`'daki `REQUIRED_CONSENTS` ya da `OPTIONAL_CONSENTS` ayarında sürümü artırırım. Kayıt formunu da güncellerim (`infra/README.md`, "Kayıt formundaki onay kutuları"). Dosyası olmayan bir sürüm sorulursa kullanıcı okuyamadığı metni onaylamasın diye ekran açılmaz. Şimdiki `v1` metinleri taslak (ADR 0013).
 

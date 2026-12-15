@@ -276,6 +276,13 @@ test("yenilenen token da kabul edilmezse döngüye girilmez", async () => {
   expect(requests).toHaveLength(3);
 });
 
+test("token yenilenirken oturumun kapandığı anlaşılırsa bu söylenir", async () => {
+  replies = [problem(403, "consent_required"), problem(401, "unauthenticated")];
+
+  expect(await collect(ask(QUESTION))).toEqual([{ type: "rejected", code: "unauthenticated" }]);
+  expect(paths()).toEqual([CONVERSATIONS, "/auth/renew"]);
+});
+
 test("token yenilenemezse soru geri döner", async () => {
   replies = [problem(403, "consent_required"), problem(502, "service_unavailable")];
 

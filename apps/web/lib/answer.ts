@@ -146,6 +146,7 @@ async function withConsent(request: () => Promise<Reply>): Promise<Reply> {
   const reply = await request();
   if (!isConsentRequired(reply)) return reply;
   const renewed = await renewToken();
+  if (renewed === "signed-out") return { code: "unauthenticated" };
   if (renewed?.is_consent_missing) return reply;
   const second = renewed && (await request());
   return !second || isConsentRequired(second) ? { code: "consent_unverified" } : second;
@@ -155,13 +156,14 @@ function isConsentRequired(reply: Reply) {
   return typeof reply === "object" && "code" in reply && reply.code === "consent_required";
 }
 
-async function renewToken(): Promise<Renewed | null> {
+async function renewToken(): Promise<Renewed | "signed-out" | null> {
   try {
     const request = new Request(`${location.origin}/auth/renew`, {
       method: "POST",
       signal: AbortSignal.timeout(REPLY_TIMEOUT_MS),
     });
     const response = await fetch(request);
+    if (response.status === 401) return "signed-out";
     return response.ok ? ((await response.json()) as Renewed) : null;
   } catch {
     return null;

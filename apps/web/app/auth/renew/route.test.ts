@@ -63,6 +63,29 @@ test("account hata verirse 502 döner, oturum değişmez", async () => {
   expect(cookiesOf(response)).toBe("");
 });
 
+// Keycloak oturumu kapanmış, ör. admin panelden çıkmış. Erişim token'ının süresi henüz dolmamış olabilir.
+test.each([
+  ["geçerli", 5 * 60_000],
+  ["süresi dolmuş", -1],
+])("Keycloak oturumu kapanmışsa 401 döner, oturum silinir (token %s)", async (_, expiresIn) => {
+  servers.refreshError = Response.json({ error: "invalid_grant" }, { status: 400 });
+
+  const response = await renew({ expiresIn });
+
+  expect(response.status).toBe(401);
+  expect(await response.json()).toMatchObject({ code: "unauthenticated" });
+  expect(response.headers.get("set-cookie")).toMatch(/^codit_session=;.*max-age=0/i);
+});
+
+test("Keycloak'a ulaşılamazsa 502 döner, oturum silinmez", async () => {
+  servers.keycloakDown = true;
+
+  const response = await renew();
+
+  expect(response.status).toBe(502);
+  expect(response.headers.get("set-cookie")).toBeNull();
+});
+
 test("oturumu olmayan 401 alır, başka bir sitenin isteği 403 alır", async () => {
   expect((await renew({ loggedIn: false })).status).toBe(401);
   expect((await renew({ origin: "https://kotu.example" })).status).toBe(403);

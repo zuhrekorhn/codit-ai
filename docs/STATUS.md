@@ -271,6 +271,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Proje özetini biten işleri öne alacak şekilde yeniden düzenledim. Fazların durumunu ve altyapıdaki araçların ne işe yaradığını tabloyla anlattım. Maliyet raporunun verisinin hazır olduğunu, yalnızca ekranının kaldığını yazdım. Gelebilecek sorular bölümünü sildim.
 - Yol haritasının takvimini gerçek hızıma göre yeniden yazdım. Kalan fazları Şubat sonuna kadar haftalara yerleştirdim ve hangi işin dışarıdan gelecek hangi bilgiyi beklediğini ekledim.
 - Belgeleri baştan sona gözden geçirdim ve kodun gerisinde kalan yerleri güncelledim. Kök `README.md`'ye bütün sistemi açan komutları ekledim.
+- Panelden çıkan admin'in sitede gördüğü yanlış hata mesajını düzelttim. Panelle site aynı Keycloak oturumunu paylaşıyor, birinden çıkınca diğeri de kapanıyor. Site bu durumda "onayların doğrulanamadı" diyordu. Artık oturumun bittiğini söylüyor ve giriş bağlantısını gösteriyor.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları (#237), fiyat, kural ve işlem geçmişi ekranları da hazır (#247). Sıradaki iş yedeğe geçiş (#239). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
