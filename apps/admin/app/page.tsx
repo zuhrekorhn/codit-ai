@@ -1,4 +1,4 @@
-// Panelin ilk adresi. Admin model listesine gider, yetkisi olmayan ziyaretçi giriş ekranında kalır.
+// Panelin ilk adresi. Admin model listesine, giriş yapmamış kişi parola sayfasına gider.
 import { redirect } from "next/navigation";
 
 import { loadAdmin } from "@/lib/admin";

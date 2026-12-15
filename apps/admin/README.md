@@ -23,7 +23,8 @@ Giriş sitedekiyle aynı adımlardan geçer, onları [apps/web/README.md](../web
 
 | Durum | Ne görür |
 |---|---|
-| Giriş yapmamış | "Giriş yap" düğmesi |
+| Giriş yapmamış | Doğrudan Keycloak'ın parola sayfası |
+| Girişi tamamlanamamış | Hata yazısı ve "Giriş yap" düğmesi. Parola sayfasına kendiliğinden dönmez, çünkü hata sürerse tarayıcı iki sayfa arasında dönüp dururdu |
 | Admin değil | Yetkisi olmadığını söyleyen yazı ve çıkış düğmesi |
 | Admin, ama profili açılamamış | "Tekrar dene" ve çıkış düğmeleri |
 | Admin | Panelin içi |
@@ -116,7 +117,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 
 | Dosya | Görevi |
 |---|---|
-| `app/page.tsx` | İlk adres. Admin'i model listesine yollar, diğerlerine giriş ekranını gösterir |
+| `app/page.tsx` | İlk adres. Admin'i model listesine, giriş yapmamış kişiyi parola sayfasına yollar |
 | `app/modeller/page.tsx` | Model listesi |
 | `app/modeller/yeni/page.tsx` | Yeni model ekleme sayfası |
 | `app/modeller/[id]/page.tsx` | Tek bir modelin sayfası |
