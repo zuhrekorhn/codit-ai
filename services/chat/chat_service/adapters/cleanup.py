@@ -1,4 +1,5 @@
 """chat'in temizlik adımları: silinen sohbetler, hesap silindikten sonra açılan sohbetler,
+hesaba bağlanmamış misafir sohbetleri,
 eski istek anahtarları, gönderilmiş ve işlenmiş olaylar.
 
 Süreler services/chat/SCHEMA.md'de. Satırlar şifresi açılmadan silinir, ana anahtar gerekmez.
@@ -10,7 +11,7 @@ from datetime import timedelta
 from codit_platform.cleanup import DeleteBatch, delete_old_rows, sent_events
 from codit_platform.cleanup import processed_events as old_processed_events
 from codit_platform.deleted_accounts import may_get_late_data, old_deleted_accounts
-from sqlalchemy import delete, func, select
+from sqlalchemy import ColumnElement, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from chat_service.adapters.deleted_accounts import delete_conversations_of
@@ -29,12 +30,20 @@ from chat_service.domain.deleted_account import DELETED_ACCOUNT_KEPT_FOR
 # Bir sohbette yüzlerce mesaj olabilir, bu yüzden grup küçüktür.
 CONVERSATION_BATCH = 20
 REQUEST_KEYS_KEPT_FOR = timedelta(hours=24)
+# Misafir üye olmazsa sohbeti bu kadar durur. Deneme oturumu account'ta da 7 gün yaşar.
+GUEST_CONVERSATIONS_KEPT_FOR = timedelta(days=7)
 
 
 def cleanup_steps(engine: AsyncEngine) -> Mapping[str, DeleteBatch]:
     return {
         "late_conversations": _delete_late_conversations(engine),
-        "tbl_conversations": _purge_conversations(engine),
+        "tbl_conversations": _purge_conversations(engine, conversations.c.purge_after < func.now()),
+        # trial_session_id'ye bakılmaz, hesaba bağlanmış sohbette de doludur.
+        "guest_conversations": _purge_conversations(
+            engine,
+            conversations.c.workspace_id.is_(None)
+            & (conversations.c.created_at < func.now() - GUEST_CONVERSATIONS_KEPT_FOR),
+        ),
         "tbl_idempotency_keys": delete_old_rows(
             engine, idempotency_keys, idempotency_keys.c.created_at, REQUEST_KEYS_KEPT_FOR
         ),
@@ -57,8 +66,8 @@ def _delete_late_conversations(engine: AsyncEngine) -> DeleteBatch:
     return delete_late
 
 
-def _purge_conversations(engine: AsyncEngine) -> DeleteBatch:
-    """purge_after zamanı geçen sohbetleri, onlara bağlı bütün satırlarla birlikte siler."""
+def _purge_conversations(engine: AsyncEngine, is_due: ColumnElement[bool]) -> DeleteBatch:
+    """Zamanı gelen sohbetleri, onlara bağlı bütün satırlarla birlikte siler."""
     # Cevabı hâlâ açık olan sohbet bekler. Silinseydi cevabın olayı hiç yayınlanmazdı.
     has_open_answer = (
         select(messages.c.id)
@@ -72,8 +81,8 @@ def _purge_conversations(engine: AsyncEngine) -> DeleteBatch:
     async def purge_batch() -> int:
         due = (
             select(conversations.c.id)
-            .where(conversations.c.purge_after < func.now(), ~has_open_answer)
-            .order_by(conversations.c.purge_after)
+            .where(is_due, ~has_open_answer)
+            .order_by(conversations.c.created_at)
             .limit(CONVERSATION_BATCH)
             # Worker'ın başka bir kopyası aynı sohbetleri siliyorsa onlar atlanır.
             .with_for_update(skip_locked=True)

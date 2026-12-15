@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.adapters.answers import SqlAnswerRepository
 from chat_service.adapters.cleanup import cleanup_steps
+from chat_service.adapters.conversation_claims import SqlConversationClaims
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.message_ratings import SqlMessageRatings
@@ -31,7 +32,7 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
-from chat_service.domain.owner import Member
+from chat_service.domain.owner import Guest, Member, Owner
 
 pytestmark = pytest.mark.anyio
 MODEL = uuid.uuid4()
@@ -46,12 +47,21 @@ class Chats:
         self._answers = SqlAnswerRepository(engine, cipher)
         self._ratings = SqlMessageRatings(engine)
 
-    async def add(self, *, purge_in: timedelta | None = None, answered: bool = True) -> uuid.UUID:
+    async def add(
+        self,
+        *,
+        purge_in: timedelta | None = None,
+        answered: bool = True,
+        owner: Owner | None = None,
+        age: timedelta = timedelta(),
+    ) -> uuid.UUID:
         """Tek sorulu bir sohbet. purge_in: kalıcı silinmesine kalan süre, boşsa silinmemiştir."""
         conversation_id, answer_id = uuid.uuid4(), uuid.uuid4()
         auto = ModelPreference("auto", None)
         await self._conversations.start(
-            NewConversation(conversation_id, Member(uuid.uuid4(), uuid.uuid4()), "Başlık", auto),
+            NewConversation(
+                conversation_id, owner or Member(uuid.uuid4(), uuid.uuid4()), "Başlık", auto
+            ),
             NewTurn(
                 1,
                 uuid.uuid4(),
@@ -64,6 +74,11 @@ class Chats:
         if answered:
             await self._answers.complete(answer_id, DONE, "Cevap")
             await self._ratings.set(answer_id, "like")
+        await self._set(
+            conversations,
+            conversations.c.id == conversation_id,
+            created_at=func.now() - age,
+        )
         if purge_in is not None:
             await self._set(
                 conversations,
@@ -110,6 +125,24 @@ async def test_zamani_gelen_sohbet_her_seyiyle_silinir(chats: Chats) -> None:
     assert await chats.count(message_contents) == 4
     assert await chats.count(message_ratings) == 2
     assert await chats.count(idempotency_keys) == 2
+
+
+async def test_uye_olmayan_misafirin_sohbeti_yedi_gun_sonra_silinir(
+    engine: AsyncEngine, chats: Chats
+) -> None:
+    claimed_by = Member(uuid.uuid4(), uuid.uuid4())
+    claimed = Guest(uuid.uuid4())
+    kept = {
+        await chats.add(owner=Guest(uuid.uuid4()), age=timedelta(days=6, hours=23)),
+        await chats.add(age=timedelta(days=400)),
+        await chats.add(owner=claimed, age=timedelta(days=8)),
+    }
+    await SqlConversationClaims(engine).claim(claimed, claimed_by)
+    await chats.add(owner=Guest(uuid.uuid4()), age=timedelta(days=7, minutes=1))
+
+    await chats.clean_up()
+
+    assert await chats.conversations() == kept
 
 
 async def test_bir_gruptan_cok_sohbet_de_silinir(

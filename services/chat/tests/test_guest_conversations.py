@@ -7,15 +7,16 @@ from typing import Any
 
 import pytest
 from jsonschema import Draft202012Validator
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.adapters.answers import SqlAnswerRepository
+from chat_service.adapters.conversation_claims import SqlConversationClaims
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.messages import SqlMessageReader
 from chat_service.adapters.saved_conversations import SqlSavedConversations
-from chat_service.adapters.tables import conversations, outbox
+from chat_service.adapters.tables import outbox
 from chat_service.domain.completion import AnswerDone
 from chat_service.domain.content import TextPart
 from chat_service.domain.conversation import (
@@ -54,10 +55,7 @@ class Chat:
         )
 
     async def claim(self) -> None:
-        """Sohbeti üyenin hesabına geçirir."""
-        owner = {"workspace_id": MEMBER.workspace_id, "created_by": MEMBER.user_id}
-        async with self._engine.begin() as connection:
-            await connection.execute(update(conversations).values(**owner))
+        await SqlConversationClaims(self._engine).claim(GUEST, MEMBER)
 
     async def sees(self, owner: Owner) -> bool:
         """Sohbete ulaşan bütün yollar aynı cevabı vermeli."""
@@ -107,6 +105,14 @@ async def test_hesaba_baglanan_sohbeti_artik_yalnizca_uye_gorur(chat: Chat) -> N
 
     assert await chat.sees(MEMBER)
     assert not await chat.sees(GUEST)
+
+
+async def test_baglanmis_sohbeti_ikinci_bir_hesap_alamaz(engine: AsyncEngine, chat: Chat) -> None:
+    await chat.claim()
+    second = Member(uuid.uuid4(), uuid.uuid4())
+
+    assert await SqlConversationClaims(engine).claim(GUEST, second) == []
+    assert await chat.sees(MEMBER)
 
 
 async def test_misafir_kimligi_calisma_alani_yerine_gecmez(chat: Chat) -> None:

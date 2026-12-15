@@ -17,9 +17,10 @@ from codit_platform.outbox_relay import EXCHANGE, run_relay
 from codit_platform.worker import run_every, run_worker
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from chat_service.adapters.account_events import to_deleted_account
+from chat_service.adapters.account_events import to_claim, to_deleted_account
 from chat_service.adapters.answers import SqlOpenAnswers
 from chat_service.adapters.cleanup import cleanup_steps
+from chat_service.adapters.conversation_claims import claim_conversations
 from chat_service.adapters.deleted_accounts import SqlDeletedAccounts
 from chat_service.adapters.tables import outbox, processed_events
 from chat_service.application.close_stale_answers import CloseStaleAnswers
@@ -33,19 +34,23 @@ WATCHDOG_INTERVAL_SECONDS = 60.0
 WATCHDOG_TURN_SECONDS = 30.0
 
 
-async def _do_nothing(session: AsyncSession, event: Event) -> None:
-    """Olay işlenmiş sayılır, başka bir şey yapılmaz."""
+async def _claim_conversations(session: AsyncSession, event: Event) -> None:
+    """Yeni üyenin misafirken yazdığı sohbeti hesabına geçirir.
+
+    Bunu normalde arayüz üyelik biter bitmez ister. Olay, sayfa o arada kapanırsa diyedir.
+    """
+    claim = to_claim(event)
+    if claim is not None:
+        await claim_conversations(session, *claim)
 
 
 async def _delete_account(session: AsyncSession, event: Event) -> None:
     await DeleteAccount(SqlDeletedAccounts(session))(to_deleted_account(event))
 
 
-# user.registered misafirin sohbetini yeni hesaba bağlayacak, misafir Faz 5'te gelecek. O zamana
-# kadar işleyicisi olmasaydı her yeni kullanıcının olayı ölü mektup kuyruğuna düşerdi.
 # Medya olaylarını henüz kimse yayınlamıyor.
 HANDLERS: Handlers = {
-    ("user.registered", 1): _do_nothing,
+    ("user.registered", 1): _claim_conversations,
     ("user.deleted", 1): _delete_account,
 }
 

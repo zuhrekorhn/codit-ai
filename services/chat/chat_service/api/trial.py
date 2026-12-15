@@ -14,6 +14,7 @@ from fastapi.security import APIKeyHeader
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel
 
+from chat_service.api.access import WorkspaceAccess
 from chat_service.api.answer_streams import (
     RESPONSES,
     Events,
@@ -33,6 +34,7 @@ from chat_service.api.messages import (
     message_problems,
 )
 from chat_service.application.cancel_answer import CancelAnswer
+from chat_service.application.claim_conversations import ClaimConversations, NotYourTrialError
 from chat_service.application.manage_conversations import ManageConversations
 from chat_service.application.read_messages import ReadMessages
 from chat_service.application.send_message import SendMessage
@@ -54,6 +56,10 @@ _trial_token = APIKeyHeader(name="X-Trial-Token", scheme_name="trialToken", auto
 
 class TrialConversationsBody(BaseModel):
     items: list[ConversationBody]
+
+
+class ClaimedConversationsBody(BaseModel):
+    conversation_ids: list[uuid.UUID]
 
 
 class GuestAccess:
@@ -174,5 +180,24 @@ def trial_messages_router(
         guest: CurrentGuest, message_id: uuid.UUID, response: Response
     ) -> MessageBody:
         return await cancelled_message(cancel, guest, message_id, response)
+
+    return router
+
+
+def claim_router(claim: ClaimConversations, access: GuestAccess) -> APIRouter:
+    router = APIRouter(tags=["trial"])
+
+    @router.post(
+        "/v1/workspaces/{workspace_id}/conversations/claim",
+        operation_id="claimTrialConversations",
+        responses=NOT_FOUND,
+    )
+    async def claim_conversations(
+        member: WorkspaceAccess, guest: Annotated[Guest, Depends(access)]
+    ) -> ClaimedConversationsBody:
+        try:
+            return ClaimedConversationsBody(conversation_ids=await claim(guest, member))
+        except NotYourTrialError:
+            raise ProblemError(404, "not_found") from None
 
     return router
