@@ -432,6 +432,8 @@ services:
       - ./infra/keycloak/dev/codit-users-0.json:/opt/keycloak/data/import/codit-users-0.json:ro
       # Giriş, kayıt ve hata sayfalarının görünümü. Realm dosyasındaki loginTheme onu seçer.
       - ./infra/keycloak/themes/codit:/opt/keycloak/themes/codit:ro
+      # Panelin giriş sayfası. codit-admin istemcisinin login_theme ayarı onu seçer.
+      - ./infra/keycloak/themes/codit-admin:/opt/keycloak/themes/codit-admin:ro
     healthcheck:
       # İmajda curl yok. Keycloak belgelerindeki gibi bash ile yönetim portuna (9000) soruyorum.
       test:

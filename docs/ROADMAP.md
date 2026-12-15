@@ -6,8 +6,8 @@ Fazlar sırayla ilerler. Her fazın sonunda gösterilebilir bir çıktı olur. �
 2. **Platform iskeleti.** CI ve pre-commit, docker-compose (PostgreSQL, Redis, RabbitMQ, Keycloak, Traefik, LiteLLM, izleme), `libs/platform` (log, izleme, veritabanı, outbox, tüketici, HTTP istemcisi), servis iskeletleri. Çıktı: tek komutla ayağa kalkan, birbirini görebilen boş servisler.
 3. **Uçtan uca ilk mesaj.** Giriş ve onay ekranı, chat ve model servisleri, tek model, streaming, durdurma, kullanım olayı, hesap silme işleyicileri, beğeni butonları. Çıktı: giriş yapan kullanıcının sohbet edebildiği ekran, mesajın izi Grafana'da.
 4. **Çoklu model ve katalog.** Admin'den model ekleme ve pasifleştirme, 4 metin modeli, model seçici, yedek modele geçiş, Türkçe eval seti v0. Çıktı: **ilk demo**.
-5. **Kredi ve ücretsiz deneme.** Kredi defteri, rezerv/kesinleştir akışı, ücretsiz ilk mesaj ve kötüye kullanım korumaları, kayıt sonrası sohbetin hesaba bağlanması, staging ve yedekleme.
-6. **Admin analiz paneli.** Model, kullanıcı ve güne göre kullanım, maliyet, hata oranı, alarmlar. Fiyat tablosu taslağı (para birimi ADR 0006'daki karara göre).
+5. **Kredi ve ücretsiz deneme.** Kredi defteri, rezerv/kesinleştir akışı, ücretsiz ilk mesaj ve kötüye kullanım korumaları, kayıt sonrası sohbetin hesaba bağlanması, staging ve yedekleme. Yöneticiler için iki adımlı giriş de bu fazda (#306): paroladan sonra telefondaki uygulamanın kodu istenecek. Dışarıdan gerçek kullanıcı almadan önce bitmiş olacak.
+6. **Admin analiz paneli.** Model, kullanıcı ve güne göre kullanım, maliyet, hata oranı, alarmlar. Panelde "Yöneticiler" sayfası (#305): yönetici e-postasıyla yeni yönetici ekleyecek ve yetki kaldırabilecek. Son yönetici kendini kaldıramayacak, her değişiklik işlem geçmişine yazılacak. Fiyat tablosu taslağı (para birimi ADR 0006'daki karara göre).
 7. **Router v1 ve değerlendirme seti.** "Otomatik" seçeneği, iş türü × zorluk tablosu, genişletilmiş Türkçe eval seti.
 8. **Görsel üretimi.** fal.ai ile asenkron iş akışı, medya depolama, görsel girişi.
 9. **Ödeme ve fatura.** Sanal POS test ortamı, sonra canlı. e-Arşiv entegrasyonu, mutabakat.
@@ -27,8 +27,8 @@ Sprintler birer haftadır, tarihler tahminidir. 15 Aralık'ta takvimi gerçek h�
 | 2 | 14–20 Ara | Faz 3'ün kalanı, admin paneli ve model seçici **bitti**. Üye olmadan ücretsiz mesajı Faz 5'ten bu haftaya aldım. Haftanın kalanında yedeğe geçiş, sohbet araması, Türkçe soru seti, soru seti çalıştırıcısı ve görev türü tahmini var (4.8, 4.9, 4.12, 4.19, 4.11). |
 | 3 | 21–27 Ara | **Yönetime ara gösterim** (4.17). Faz 5'in başı: `billing` sözleşmesi, kredi defteri ve rezerv. |
 | 4 | 28 Ara – 3 Oca | Faz 5: `chat`'in kredi istemesi, planlar ve aylık kredi. Yılbaşı haftası olduğu için işi az tuttum. |
-| 5 | 4–10 Oca | Faz 5'in kalanı: staging, yedekleme, e-posta ayarı ve veri indirme |
-| 6 | 11–17 Oca | Faz 6: kullanım ve maliyet raporları, alarmlar |
+| 5 | 4–10 Oca | Faz 5'in kalanı: staging, yedekleme, e-posta ayarı, yöneticiler için iki adımlı giriş ve veri indirme |
+| 6 | 11–17 Oca | Faz 6: kullanım ve maliyet raporları, alarmlar, panelde "Yöneticiler" sayfası |
 | 7 | 18–24 Oca | Faz 7: otomatik model seçimi |
 | 8 | 25–31 Oca | Faz 8: görsel üretimi |
 | 9–10 | 1–14 Şub | Faz 9: ödeme ve fatura |

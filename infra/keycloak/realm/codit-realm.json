@@ -184,7 +184,8 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "client.session.idle.timeout": "3600",
-        "client.session.max.lifespan": "43200"
+        "client.session.max.lifespan": "43200",
+        "login_theme": "codit-admin"
       },
       "protocolMappers": [
         {
