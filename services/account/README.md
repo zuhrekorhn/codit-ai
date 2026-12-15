@@ -27,7 +27,7 @@ Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla a
 uv run uvicorn --factory account_service.main:app_from_env --reload
 ```
 
-`.env`'de `ACCOUNT_DATABASE_URL`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_ACCOUNT_CLIENT_SECRET`, `REQUIRED_CONSENTS` ve `OPTIONAL_CONSENTS` olmalı, örnekleri `.env.example`'da. Son ikisi kullanıcıya sorulan metinleri ve güncel sürümlerini söyler, ör. `terms:v1,privacy_notice:v1`. Zorunlu liste boşsa ya da yanlış yazılmışsa servis açılmaz. Docker'da bu iki değer `compose.yaml`'dan gelir. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
+`.env`'de `ACCOUNT_DATABASE_URL`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_ACCOUNT_CLIENT_SECRET`, `REQUIRED_CONSENTS`, `OPTIONAL_CONSENTS`, `TRIAL_SIGNING_KEYS`, `TRIAL_HASH_KEY` ve `TURNSTILE_SECRET_KEY` olmalı, örnekleri `.env.example`'da. Son üçü ücretsiz deneme içindir, aşağıda anlattım. Onay ayarları kullanıcıya sorulan metinleri ve güncel sürümlerini söyler, ör. `terms:v1,privacy_notice:v1`. Zorunlu liste boşsa ya da yanlış yazılmışsa servis açılmaz. Docker'da bu iki değer `compose.yaml`'dan gelir. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` adresi veritabanına ulaşılıp ulaşılmadığını söyler, ulaşılamıyorsa `503` döner. Testler kökte `uv run pytest` ile çalışır.
 
@@ -44,6 +44,20 @@ uv run alembic -c services/account/pyproject.toml upgrade head
 Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. Compose'daki `account-migrate` adımı aynı komutu servisin imajıyla çalıştırır ve servis bu adım bitince açılır (`infra/README.md`, "Traefik" bölümü).
 
 `tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır. `tests/test_tables.py` veritabanının bozuk kaydı reddettiğini dener, ör. aynı kişiye ikinci profil ya da ikinci kişisel alan, ya da bilinmeyen bir onay türü.
+
+## Üye olmadan ücretsiz mesaj
+
+Ziyaretçi `POST /v1/trial-sessions` ile bir deneme oturumu açar ve imzalı bir misafir token'ı alır. Kararların gerekçesi [ADR 0014](../../docs/adr/0014-misafir-denemesi.md)'te.
+
+| Ayar | Ne işe yarar |
+| --- | --- |
+| `GUEST_CHAT_ENABLED` | `true` olursa deneme açılır. Varsayılanı kapalıdır, saldırı olursa da buradan kapatırım. |
+| `TRIAL_SIGNING_KEYS` | Misafir token'ını imzalayan anahtar. Değiştirirken yenisini başa yazarım, eskisini 7 gün sonda bırakırım. Yoksa açık misafir sohbetleri okunamaz. |
+| `TRIAL_HASH_KEY` | IP'yi ve cihaz kimliğini hash'leyen anahtar. Değişirse o günkü sayaçlar sıfırlanır. |
+| `TURNSTILE_SECRET_KEY` | Cloudflare'in bot kontrolünün gizli anahtarı. `.env.example`'daki test anahtarı herkesi geçirir. |
+| `TRIAL_MESSAGES_PER_DEVICE`, `TRIAL_MESSAGES_PER_IP`, `TRIAL_DAILY_CAP` | Bir günde bir tarayıcının, bir IP'nin ve bütün ziyaretçilerin atabileceği ücretsiz mesaj |
+
+Cloudflare'e ulaşılamazsa ya da anahtarımız yanlışsa uç `503` döner. Bu durumda ziyaretçiyi bot saymıyorum.
 
 ## Worker
 

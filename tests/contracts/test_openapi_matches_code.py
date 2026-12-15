@@ -39,6 +39,10 @@ def _account_app() -> FastAPI:
                 "KEYCLOAK_ACCOUNT_CLIENT_SECRET": "yok",
                 "REQUIRED_CONSENTS": "terms:v1,privacy_notice:v1",
                 "OPTIONAL_CONSENTS": "marketing:v1",
+                # Hiçbir şeyi korumayan, herkesin bildiği anahtarlar.
+                "TRIAL_SIGNING_KEYS": "tk1=" + "A" * 42 + "E=",
+                "TRIAL_HASH_KEY": "test-" * 8,
+                "TURNSTILE_SECRET_KEY": "yok",
             }
         )
     )

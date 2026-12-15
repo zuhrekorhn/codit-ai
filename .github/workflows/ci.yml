@@ -213,6 +213,9 @@ jobs:
             -e KEYCLOAK_ACCOUNT_CLIENT_SECRET=yok \
             -e REQUIRED_CONSENTS=terms:v1 \
             -e OPTIONAL_CONSENTS= \
+            -e TRIAL_SIGNING_KEYS="tk1=$(openssl rand -base64 32)" \
+            -e TRIAL_HASH_KEY="$(openssl rand -hex 32)" \
+            -e TURNSTILE_SECRET_KEY=yok \
             -e KEYCLOAK_CHAT_CLIENT_SECRET=yok \
             -e MODEL_URL=http://127.0.0.1:1 \
             codit-${{ matrix.service }}:ci

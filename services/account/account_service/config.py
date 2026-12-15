@@ -54,6 +54,20 @@ class AccountApiSettings(_IdentitySettings, KeycloakSettings):
     required_consents: ConsentDocuments = Field(min_length=1, validation_alias="REQUIRED_CONSENTS")
     optional_consents: ConsentDocuments = Field(validation_alias="OPTIONAL_CONSENTS")
 
+    # Üye olmadan ücretsiz mesaj (ADR 0014). Kapalıyken yeni oturum açılmaz ve hak kullanılmaz.
+    guest_chat_enabled: bool = Field(default=False, validation_alias="GUEST_CHAT_ENABLED")
+    # Misafir token'ını imzalayan anahtarlar. Biçimi adapters/trial_tokens.py'de.
+    trial_signing_keys: SecretStr = Field(validation_alias="TRIAL_SIGNING_KEYS")
+    # Ziyaretçinin IP'sini ve cihaz kimliğini hash'leyen anahtar.
+    trial_hash_key: SecretStr = Field(min_length=32, validation_alias="TRIAL_HASH_KEY")
+    turnstile_secret_key: SecretStr = Field(validation_alias="TURNSTILE_SECRET_KEY")
+    # Bir günde kaç ücretsiz mesaj: bir cihaz, bir IP ve bütün ziyaretçiler.
+    trial_messages_per_device: int = Field(
+        default=1, ge=0, validation_alias="TRIAL_MESSAGES_PER_DEVICE"
+    )
+    trial_messages_per_ip: int = Field(default=10, ge=0, validation_alias="TRIAL_MESSAGES_PER_IP")
+    trial_daily_cap: int = Field(default=200, ge=0, validation_alias="TRIAL_DAILY_CAP")
+
 
 class AccountWorkerSettings(_IdentitySettings):
     """account-worker'ın ayarları. API'nin ve migration'ların RabbitMQ'ya ihtiyacı yok."""

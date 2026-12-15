@@ -4,7 +4,6 @@ Süreler docs/DATA_RETENTION.md'de.
 """
 
 from collections.abc import Mapping
-from datetime import timedelta
 
 from codit_platform.cleanup import DeleteBatch, sent_events
 from codit_platform.deleted_accounts import DELETED_ACCOUNTS_KEPT_FOR
@@ -20,11 +19,10 @@ from account_service.adapters.tables import (
     workspace_members,
     workspaces,
 )
+from account_service.domain.trial import TRIAL_SESSIONS_KEPT_FOR
 
 ACCOUNT_BATCH = 100
 TRIAL_BATCH = 500
-# Oturum hesaba bağlanmış olsa da silinir. Misafir token'ı da bu kadar geçerlidir.
-TRIAL_SESSIONS_KEPT_FOR = timedelta(days=7)
 
 
 def cleanup_steps(engine: AsyncEngine) -> Mapping[str, DeleteBatch]:
