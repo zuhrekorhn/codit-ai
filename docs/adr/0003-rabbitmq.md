@@ -3,11 +3,11 @@
 Durum: Kabul edildi · Tarih: 2026-12-04
 
 ## Bağlam
-Servisler arası asenkron olaylar (mesaj tamamlandı, model eklendi, ödeme alındı) için bir mesaj kuyruğu gerekiyor.
+Servisler birbirine "mesaj tamamlandı", "model eklendi" ya da "ödeme alındı" gibi olayları asenkron gönderecek. Bunun için bir mesaj kuyruğu gerekiyor.
 
 ## Karar
-RabbitMQ kullanılır. Olaylar JSON Schema ile `contracts/events/` altında tanımlanır. Her olayın tekil `event_id`'si ve `trace_id`'si olur. İşlenemeyen olaylar ölü mektup kuyruğuna (dead letter queue) düşer.
+RabbitMQ'yu seçtim. Olayları JSON Schema ile `contracts/events/` altında tanımlıyorum. Her olay kendine özgü bir `event_id` ve bir `trace_id` taşır. İşlenemeyen olaylar ölü mektup kuyruğuna (dead letter queue) düşer.
 
 ## Sonuçlar
-- Artı: bu ölçekte en yaygın kullanılan genel amaçlı kuyruk; olgun, belgesi bol; yönetim ekranı var.
-- Eksi: çok yüksek hacimli olay akışı (milyonlarca/saniye) için Kafka daha uygun olurdu; bu ölçeğe gelinirse yeniden değerlendirilir.
+- Artı: Bu ölçekte en yaygın kullanılan genel amaçlı kuyruk. Olgun, belgesi bol ve bir yönetim ekranı var.
+- Eksi: Saniyede milyonlarca olay için Kafka daha uygun olurdu. Bu ölçeğe gelirsem kararı yeniden değerlendireceğim.

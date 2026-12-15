@@ -1,6 +1,6 @@
 # chat servisi — veritabanı şeması
 
-Durum: taslak v1 (Faz 1). Veritabanı: PostgreSQL, yalnızca `chat` servisine ait (`chat_db`).
+Durum: kullanılıyor. Veritabanı: PostgreSQL, yalnızca `chat` servisine ait (`chat`).
 
 Bu belge `chat` servisinin veritabanında hangi tabloların olduğunu, sütunlarını ve tabloların birbirine nasıl bağlandığını anlatır. Başka hiçbir servis bu tablolara erişmez.
 

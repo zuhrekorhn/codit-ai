@@ -1,6 +1,6 @@
 # usage servisi — veritabanı şeması
 
-Durum: taslak v1 (Faz 1). Veritabanı: PostgreSQL, yalnızca `usage` servisine ait (`usage_db`).
+Durum: kullanılıyor. Veritabanı: PostgreSQL, yalnızca `usage` servisine ait (`usage`).
 
 Bu belge `usage` servisinin tablolarını anlatır: her isteğin ham kullanım kaydı ve günlük özetler. Başka hiçbir servis bu tablolara erişmez. Admin paneli ve kullanıcı ekranı bu verileri HTTP ile alır.
 

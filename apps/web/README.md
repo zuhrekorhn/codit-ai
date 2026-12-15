@@ -2,7 +2,7 @@
 
 Kullanıcının gördüğü arayüz. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden, oturum, Keycloak ve gateway ile konuşan ortak sunucu kodu `packages/bff` paketinden geliyor.
 
-Şu an kullanıcı giriş yapıyor, ilk girişte sözleşmeyi ve aydınlatma metnini onaylıyor, mesaj yazıyor, isterse modeli kendisi seçiyor, cevabı akarken görüyor, isterse durduruyor, yeniden üretiyor ya da beğeniyor ve eski sohbetlerine kenar çubuğundan dönüyor. İsteğe bağlı izinlerini sonradan değiştirebiliyor, hesabını da kendisi silebiliyor.
+Şu an kullanıcı üye olurken sözleşmeyi ve aydınlatma metnini onaylıyor, giriş yapıyor, mesaj yazıyor, isterse modeli kendisi seçiyor, cevabı akarken görüyor, isterse durduruyor, yeniden üretiyor ya da beğeniyor ve eski sohbetlerine kenar çubuğundan dönüyor. İsteğe bağlı izinlerini sonradan değiştirebiliyor, hesabını da kendisi silebiliyor.
 
 ## Çalıştırmak
 

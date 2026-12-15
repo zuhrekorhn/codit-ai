@@ -3,11 +3,11 @@
 Durum: Kabul edildi · Tarih: 2026-12-04
 
 ## Bağlam
-Backend servisleri için tek bir dil seçilmeli. Projenin merkezinde AI modelleri, LiteLLM, eval araçları ve sağlayıcı SDK'ları var.
+Backend servisleri için tek bir dil seçmem gerekiyor. Projenin merkezinde AI modelleri, LiteLLM, eval araçları ve sağlayıcı SDK'ları var.
 
 ## Karar
-Tüm backend servisleri Python 3.12 + FastAPI ile yazılır. Paket yönetimi `uv`. Veritabanı erişimi SQLAlchemy, migration Alembic. Kalite: ruff, mypy (strict), pytest.
+Bütün backend servislerini Python 3.12 ve FastAPI ile yazıyorum. Paketleri `uv` ile yönetiyorum. Veritabanına SQLAlchemy ile erişiyorum, migration'ları Alembic ile yazıyorum. Kod kalitesini ruff, mypy (strict) ve pytest denetliyor.
 
 ## Sonuçlar
-- Artı: AI ekosisteminin ana dili; LiteLLM ve sağlayıcı SDK'ları doğrudan kullanılabilir; asenkron çalışma ve streaming güçlü; geliştiricinin bildiği dil.
-- Eksi: CPU yoğun işlerde Go/Java kadar hızlı değil; bu platformda yükün çoğu ağ beklemesi olduğu için sorun değil.
+- Artı: Python AI araçlarının ana dili, LiteLLM'i ve sağlayıcı SDK'larını doğrudan kullanabiliyorum. Asenkron çalışma ve streaming desteği güçlü. Bildiğim bir dil.
+- Eksi: İşlemciyi çok kullanan işlerde Go ya da Java kadar hızlı değil. Bu platformda yükün çoğu ağ beklemesi olduğu için bunu sorun görmedim.

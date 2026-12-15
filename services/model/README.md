@@ -1,6 +1,6 @@
 # model servisi
 
-Durum: `POST /internal/completions/estimate` (#104), `POST /internal/completions` (#105) ve `POST /internal/completions/{message_id}/cancel` (#163) çalışıyor. İlki model seçip en kötü durumdaki maliyeti dönüyor, ikincisi cevabı akıtıp gerçek maliyeti bildiriyor, üçüncüsü akan cevabı durduruyor. Üçünü de yalnızca `chat` çağırabiliyor. Katalogda şimdilik yalnızca sahte modeller var.
+Durum: `POST /internal/completions/estimate` (#104), `POST /internal/completions` (#105) ve `POST /internal/completions/{message_id}/cancel` (#163) çalışıyor. İlki model seçip en kötü durumdaki maliyeti dönüyor, ikincisi cevabı akıtıp gerçek maliyeti bildiriyor, üçüncüsü akan cevabı durduruyor. Üçünü de yalnızca `chat` çağırabiliyor. `/v1/models` uçları kullanıcıya seçebileceği modelleri gösteriyor. `/v1/admin/` altındaki uçlarla admin katalogu, fiyatları ve yönlendirme kurallarını yönetiyor. Katalogda şimdilik yalnızca sahte modeller var.
 
 ## Sorumluluk
 Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları. Görsel ve video sağlayıcılarını `media-jobs` çağırır.

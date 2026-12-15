@@ -1,6 +1,6 @@
 # account servisi
 
-Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil ve kişisel çalışma alanı açılıyor. Kullanıcının `uid` ve `wids` kimlikleri Keycloak'a yazılıyor, kullanıcı token'ını yenileyince diğer servisler onu bu kimliklerle tanıyor. Keycloak'a yazılamazsa profil açık kalır, uç `503` döner ve sonraki çağrı yeniden dener. `claimed_trial_session_id` şimdilik hep `null` döner, çünkü misafir oturumu Faz 5'te eklenecek.
+Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil ve kişisel çalışma alanı açılıyor. Kullanıcının `uid` ve `wids` kimlikleri Keycloak'a yazılıyor, kullanıcı token'ını yenileyince diğer servisler onu bu kimliklerle tanıyor. Keycloak'a yazılamazsa profil açık kalır, uç `503` döner ve sonraki çağrı yeniden dener. `/v1/me/consents` uçları onayları okuyor ve kaydediyor, `DELETE /v1/me` hesabı siliyor. `claimed_trial_session_id` şimdilik hep `null` döner, çünkü misafir oturumu Faz 5'te eklenecek.
 
 `GET` ve `POST /v1/me/consents` onayları okuyor ve kaydediyor (#193). Her karar `tbl_consents`'e yeni bir satır yazıyor. Zorunlu onayı eksik olan kullanıcının profilindeki `consents_required` dolu geliyor. Verilen zorunlu onaylar Keycloak'ta kullanıcının `consents` özelliğine de yazılıyor ve token'la taşınıyor (#195). Kullanıcı üye olurken işaretlediği onayları ilk girişte `POST /v1/me` Keycloak'tan okuyup kaydediyor (#286). Keycloak'a yazılamazsa onay kayıtlı kalır, uç `503` döner ve `POST /v1/me` yeniden dener.
 

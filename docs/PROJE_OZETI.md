@@ -6,26 +6,65 @@ Claude, GPT, Gemini ve DeepSeek gibi yapay zekâ modellerini tek ekranda toplaya
 
 Para kazanma yolumuz aylık abonelik ve ek kredi paketi olacak. Yönetim panelinden modelleri, fiyatları ve maliyeti takip edeceğiz.
 
-## Şu an ne çalışıyor
+## Neredeyim
 
-- Üye olma, giriş, onaylar ve hesap silme çalışıyor.
-- Kullanıcı sohbet edebiliyor. Cevabı durdurabiliyor, yeniden üretebiliyor ve beğenebiliyor. Eski sohbetlerine dönebiliyor.
-- Kullanıcı modeli kendisi seçebiliyor ve her cevabın hangi modelden geldiğini görüyor.
-- Yönetim panelinde model eklenebiliyor, denenebiliyor, düzenlenebiliyor, açılıp kapatılabiliyor.
-- Panelden modelin yeni fiyatı ileri bir tarih için girilebiliyor. Otomatik seçimin hangi modeli kullanacağı da panelden değişiyor.
-- Panelde yapılan her değişiklik kimin yaptığıyla birlikte işlem geçmişinde duruyor.
-- Her cevabın token sayısı ve maliyeti kaydediliyor.
+İşi 10 faza böldüm. İlk üç fazı bitirdim, dördüncü fazın yönetim paneli ve model seçimi kısmını da yazdım.
 
-Cevaplar şimdilik örnek metin. Gerçek modeller API anahtarları gelince bağlanacak.
+| Faz | Ne yapıyorum | Durum |
+| --- | --- | --- |
+| 1 | Kararlar, veritabanı tasarımları ve servislerin birbiriyle konuşma kuralları | Bitti |
+| 2 | Bütün sistemin üzerinde durduğu altyapı | Bitti |
+| 3 | Üyelik, sohbet, onaylar ve hesap silme | Bitti |
+| 4 | Yönetim paneli, model seçimi ve gerçek modeller | Sürüyor |
+| 5 | Kredi, ücretsiz deneme ve sunucu kurulumu | Sırada |
+| 6 | Maliyet ve kullanım raporları | Sırada |
+| 7 | Soruya göre en uygun modeli seçme | Sırada |
+| 8 | Görsel üretimi | Sırada |
+| 9 | Ödeme ve fatura | Sırada |
+| 10 | Yayın hazırlığı | Sırada |
 
-## Henüz ne yok
+İlk üç faz en çok temel isteyen kısımdı. Sonraki fazlar bu temeli kullanacak.
 
-- Gerçek modeller yok, API anahtarı bekliyor.
-- Kredi, abonelik ve ödeme yok.
-- Maliyet ve kullanım raporu ekranı yok. Veriler birikiyor, ekranını Faz 6'da yazacağım.
-- Görsel üretimi yok.
-- Sistem şu an yalnızca benim bilgisayarımda çalışıyor, internette yayında değil.
-- Kullanıcı sözleşmesi ve KVKK metinleri taslak. Nihai metinler gelmeden dışarıdan kullanıcı almayacağım.
+## Neler hazır
+
+**Kullanıcı tarafı**
+
+- Kullanıcı üye oluyor, giriş yapıyor ve onaylarını veriyor. İsterse hesabını siliyor.
+- Sohbet ediyor ve cevap yazıldıkça ekranda akıyor. Cevabı durdurabiliyor, yeniden üretebiliyor ve beğenebiliyor.
+- Eski sohbetlerine dönebiliyor.
+- Modeli kendisi seçebiliyor ve her cevabı hangi modelin yazdığını görüyor.
+
+**Yönetim paneli**
+
+- Yönetici model ekliyor, deniyor, düzenliyor, açıyor ve kapatıyor.
+- Modelin fiyatını değiştiriyor. Yeni fiyatı ileri bir tarih için de girebiliyor.
+- Otomatik seçimin hangi modeli kullanacağını belirliyor.
+- Yapılan her değişikliği, kimin yaptığıyla birlikte işlem geçmişinde görüyor.
+
+**Altyapı**
+
+Altyapıyı bütün servisler için ortak kurdum. Bugün sohbet ve yönetim paneli bunun üzerinde çalışıyor. Kredi, ödeme ve görsel üretimi de aynı altyapıyı kullanacak.
+
+| Araç | Ne işe yarıyor |
+| --- | --- |
+| Keycloak | Üyeliği, girişi ve yönetici yetkisini yönetiyor. |
+| Traefik | Sistemin giriş kapısı. Gelen isteği doğru servise yolluyor. |
+| RabbitMQ | Servisler arasında haber taşıyor. Bir servis kapalıysa haber bekliyor, kaybolmuyor. |
+| LiteLLM | Bütün yapay zekâ modellerine tek yerden bağlanmamı sağlıyor. |
+| PostgreSQL | Verileri saklıyor. Her servisin kendi veritabanı var. |
+| Grafana | Bir isteğin nereden geçtiğini ve nerede hata aldığını gösteriyor. |
+
+- **Mesajlar korunuyor.** Mesajları veritabanında şifreli saklıyorum. Kullanıcı hesabını silince sohbetleri de siliniyor.
+- **Maliyet kaydediliyor.** Sistem her cevabın token sayısını ve maliyetini yazıyor, günlük toplamları da kendisi çıkarıyor.
+- **Her değişiklik denetleniyor.** Kod değişince 1.800'den fazla otomatik test çalışıyor. Testlerden biri bile hata verirse değişikliği ana koda almıyorum.
+
+## Sırada ne var
+
+- **Gerçek modeller:** Bağlantı yolu hazır. Cevaplar şimdilik örnek metin, API anahtarları gelince gerçek modelleri bağlayıp deneyeceğim.
+- **Kredi ve ödeme:** Veritabanı tasarımını yaptım, kodunu yazacağım. Sohbet servisi, kredi için gereken bilgileri şimdiden gönderiyor.
+- **Maliyet raporu:** Altyapısı hazır ve veriler birikiyor. Yalnızca ekranı kaldı, onu Faz 6'da yazacağım.
+- **Görsel üretimi:** Veritabanı tasarımını yaptım, kodunu Faz 8'de yazacağım.
+- **Hukuki metinler:** Kullanıcı sözleşmesinin ve KVKK metinlerinin taslakları var, nihai halleri hazırlanacak.
 
 ## Nasıl çalışıyor
 
@@ -40,33 +79,15 @@ Bir soru şu yolu izliyor:
 
 Sistemi küçük parçalara böldüm. Her parçanın tek bir işi ve kendi veritabanı var. Bir parçayı değiştirirken diğerlerini bozma ihtimalim azalıyor. Örneğin ödeme kısmını sohbetin koduna dokunmadan ekleyebileceğim.
 
-| Parça | Ne yapar |
-| --- | --- |
-| Site | Kullanıcının gördüğü ekranlar |
-| Yönetim paneli | Yalnızca yöneticilerin girebildiği ayrı ekranlar |
-| `account` | Profil, çalışma alanı ve onaylar |
-| `chat` | Sohbetler ve mesajlar |
-| `model` | Model listesi, fiyatlar ve model seçimi |
-| `usage` | Kullanım sayıları ve maliyet |
-| `billing` | Kredi ve ödeme, henüz yazılmadı |
-| `media-jobs` | Görsel ve video, henüz yazılmadı |
+| Parça | Ne yapar | Durum |
+| --- | --- | --- |
+| Site | Kullanıcının gördüğü ekranlar | Çalışıyor |
+| Yönetim paneli | Yalnızca yöneticilerin girebildiği ayrı ekranlar | Çalışıyor |
+| `account` | Profil, çalışma alanı ve onaylar | Çalışıyor |
+| `chat` | Sohbetler ve mesajlar | Çalışıyor |
+| `model` | Model listesi, fiyatlar ve model seçimi | Çalışıyor |
+| `usage` | Kullanım sayıları ve maliyet | Çalışıyor |
+| `billing` | Kredi ve ödeme | Tasarımı hazır |
+| `media-jobs` | Görsel ve video | Tasarımı hazır |
 
-Servisleri Python ile, ekranları TypeScript ile yazdım. Giriş için Keycloak, modellere bağlanmak için LiteLLM kullanıyorum. İkisi de hazır ve açık kaynak programlar.
-
-## Gelebilecek sorular
-
-**Neden doğrudan ChatGPT kullanmıyoruz?** ChatGPT tek firmanın modellerini sunuyor. Bizde dört firmanın modeli tek yerde olacak ve basit sorular ucuz modele gidecek. Aradaki fark bizim kazancımız olabilir.
-
-**Bu cevaplar gerçek mi?** Hayır, önceden yazılmış örnek metinler. Cevabın kendisi dışında her adım gerçek çalışıyor.
-
-**Maliyeti nasıl kontrol edeceğiz?** Firmalardaki bakiye ön ödemeli olacak. Sistem her cevabın maliyetini ayrıca kaydediyor. Kredi sistemi gelince kredisi biten kullanıcının sorusu modele gitmeyecek.
-
-**Mesajlar güvende mi?** Mesajları veritabanında şifreli saklıyorum. Kullanıcı hesabını silince sohbetleri de siliniyor. Gerçek modeller bağlanınca soru, cevabı yazan firmaya gitmek zorunda. Bunu kullanıcıya aydınlatma metninde söylüyoruz, hukuki tarafını KVKK danışmanına soracağım.
-
-**Bir model bozulursa ne olur?** "Otomatik" seçiliyken sistem, tanımladığımız yedek modele geçebiliyor. Kullanıcı modeli kendisi seçtiyse başka modele geçmiyoruz, çünkü cevabı o modelden istedi. Hata mesajı görüyor ve başka bir model seçebiliyor.
-
-**Yeni bir model çıkınca ne kadar iş?** Firma zaten bağlıysa ayar dosyasına birkaç satır ekliyorum, gerisini panelden yapıyorum.
-
-**Kodun çalıştığını nereden biliyorsun?** Her değişiklikte otomatik testler çalışıyor. Servislerde 1.318, sitede 281, yönetim panelinde 251 test var. Testlerden biri bile kırmızıysa değişikliği ana koda almıyorum.
-
-**Ne zaman biter?** Bu fazın sonunda, Ocak'ın son haftasında, gerçek modellerle ilk demoyu planlıyorum. Bu tarih API anahtarlarına bağlı. Yayın tarihi ödeme sağlayıcısına ve hukuki metinlere de bağlı olduğu için şimdiden söz veremiyorum. Sıralama [ROADMAP.md](ROADMAP.md) dosyasında.
+Servisleri Python ile, ekranları TypeScript ile yazdım. Altyapıda hazır ve yaygın kullanılan programları seçtim.

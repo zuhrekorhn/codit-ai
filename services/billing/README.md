@@ -1,6 +1,6 @@
 # billing servisi
 
-Durum: henüz kod yok (Faz 2–3).
+Durum: veritabanı tasarımı hazır ([SCHEMA.md](SCHEMA.md)), kodunu Faz 5'te yazacağım.
 
 ## Sorumluluk
 Kredi defteri, rezerv ve kesinleştirme, abonelik ve paketler, ödeme, e-Arşiv fatura.
