@@ -28,6 +28,7 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
+from chat_service.domain.owner import Member
 from chat_service.main import create_app
 from chat_service.ports.content_cipher import Purpose
 
@@ -57,8 +58,7 @@ class Chats:
         """Öğleden minutes dakika sonra en son konuşulmuş bir sohbet."""
         new = NewConversation(
             uuid.uuid4(),
-            workspace_id,
-            uuid.uuid4(),
+            Member(workspace_id, uuid.uuid4()),
             title,
             preference or ModelPreference("auto", None),
         )

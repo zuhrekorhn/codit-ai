@@ -11,14 +11,13 @@ from chat_service.domain.conversation import (
     RecordedRequest,
     RequestKey,
 )
+from chat_service.domain.owner import Owner
 
 
 class ConversationRepository(Protocol):
-    async def find_request(
-        self, workspace_id: uuid.UUID, key: uuid.UUID
-    ) -> RecordedRequest | None: ...
+    async def find_request(self, owner: Owner, key: uuid.UUID) -> RecordedRequest | None: ...
 
-    async def load(self, workspace_id: uuid.UUID, conversation_id: uuid.UUID) -> ConversationState:
+    async def load(self, owner: Owner, conversation_id: uuid.UUID) -> ConversationState:
         """Sohbet bu alanda yoksa ya da silinmişse ConversationNotFoundError verir."""
         ...
 
@@ -31,7 +30,7 @@ class ConversationRepository(Protocol):
 
     async def add_turn(
         self,
-        workspace_id: uuid.UUID,
+        owner: Owner,
         conversation_id: uuid.UUID,
         turn: NewTurn,
         key: RequestKey,
@@ -48,7 +47,7 @@ class ConversationRepository(Protocol):
 
     async def add_version(
         self,
-        workspace_id: uuid.UUID,
+        owner: Owner,
         conversation_id: uuid.UUID,
         version: NewVersion,
         key: RequestKey,

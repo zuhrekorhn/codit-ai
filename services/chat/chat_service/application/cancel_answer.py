@@ -12,6 +12,7 @@ from contextvars import Context
 
 from chat_service.application.read_messages import ReadMessages
 from chat_service.domain.message import StoredMessage
+from chat_service.domain.owner import Owner
 from chat_service.ports.answers import (
     AnswerCancellations,
     AnswerRepository,
@@ -30,14 +31,14 @@ class CancelAnswer:
         self._model = model
         self._read = read
 
-    async def __call__(self, workspace_id: uuid.UUID, message_id: uuid.UUID) -> StoredMessage:
+    async def __call__(self, owner: Owner, message_id: uuid.UUID) -> StoredMessage:
         """Durdurmayı ister ve mesajın o anki halini döner. Bitmiş cevapta bir şey yapmaz.
 
         Mesaj yoksa MessageNotFoundError verir.
         """
-        if await self._cancellations.request_cancel(workspace_id, message_id):
+        if await self._cancellations.request_cancel(owner, message_id):
             await self._model.cancel(message_id)
-        return await self._read.one(workspace_id, message_id)
+        return await self._read.one(owner, message_id)
 
 
 class CancellationWatch:

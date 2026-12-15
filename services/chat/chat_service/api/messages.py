@@ -48,12 +48,10 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer, rate: RateAnswer) 
     ) -> MessageListBody:
         with _problems():
             if seq is not None:
-                page = await read.versions(access.workspace_id, conversation_id, seq)
+                page = await read.versions(access, conversation_id, seq)
             else:
                 before_seq = None if cursor is None else from_cursor("seq", cursor, _seq)
-                page = await read.page(
-                    access.workspace_id, conversation_id, before_seq=before_seq, limit=limit
-                )
+                page = await read.page(access, conversation_id, before_seq=before_seq, limit=limit)
         return MessageListBody(
             items=[MessageBody.of(message) for message in page.items],
             next_cursor=None
@@ -64,7 +62,7 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer, rate: RateAnswer) 
     @router.get("/messages/{message_id}", operation_id="getMessage", responses=NOT_FOUND)
     async def get_message(access: WorkspaceAccess, message_id: uuid.UUID) -> MessageBody:
         with _problems():
-            return MessageBody.of(await read.one(access.workspace_id, message_id))
+            return MessageBody.of(await read.one(access, message_id))
 
     @router.post(
         "/messages/{message_id}/cancel",
@@ -77,7 +75,7 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer, rate: RateAnswer) 
         access: WorkspaceAccess, message_id: uuid.UUID, response: Response
     ) -> MessageBody:
         with _problems():
-            message = await cancel(access.workspace_id, message_id)
+            message = await cancel(access, message_id)
         if not message.is_open:
             response.status_code = 200
         return MessageBody.of(message)
@@ -91,7 +89,7 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer, rate: RateAnswer) 
         access: WorkspaceAccess, message_id: uuid.UUID, body: RatingBody
     ) -> MessageBody:
         with _problems():
-            return MessageBody.of(await rate(access.workspace_id, message_id, body.rating))
+            return MessageBody.of(await rate(access, message_id, body.rating))
 
     return router
 

@@ -29,11 +29,13 @@ from chat_service.domain.conversation import (
     Selection,
 )
 from chat_service.domain.history import Answer, Turn
+from chat_service.domain.owner import Member
 from chat_service.ports.content_cipher import DecryptionError
 
 pytestmark = pytest.mark.anyio
 WORKSPACE = uuid.uuid4()
 USER = uuid.uuid4()
+OWNER = Member(WORKSPACE, USER)
 MODEL = uuid.uuid4()
 AUTO = ModelPreference("auto", None)
 
@@ -44,7 +46,7 @@ def repository(engine: AsyncEngine, cipher: DataKeyCipher) -> SqlConversationRep
 
 
 def _conversation(preference: ModelPreference = AUTO) -> NewConversation:
-    return NewConversation(uuid.uuid4(), WORKSPACE, USER, "Gizli başlık", preference)
+    return NewConversation(uuid.uuid4(), Member(WORKSPACE, USER), "Gizli başlık", preference)
 
 
 def _turn(seq: int = 1, text: str = "Gizli soru") -> NewTurn:
@@ -86,8 +88,8 @@ async def test_ilk_mesaj_sohbeti_acar(repository: SqlConversationRepository) -> 
 
     await repository.start(conversation, turn, _key())
 
-    state = await repository.load(WORKSPACE, conversation.id)
-    assert (state.created_by, state.preference) == (USER, preference)
+    state = await repository.load(OWNER, conversation.id)
+    assert state.preference == preference
     assert state.turns == (Turn(turn.question, (Answer(1, "pending", ()),)),)
     assert (state.next_seq, state.open_answer_id) == (2, turn.answer_id)
     assert state.latest_answer_id == turn.answer_id
@@ -125,9 +127,9 @@ async def test_yeni_mesaj_sonraki_siraya_yazilir(
     await repository.start(conversation, first, _key())
     await _fail(engine, first)
 
-    await repository.add_turn(WORKSPACE, conversation.id, second, _key(), after=first.answer_id)
+    await repository.add_turn(OWNER, conversation.id, second, _key(), after=first.answer_id)
 
-    state = await repository.load(WORKSPACE, conversation.id)
+    state = await repository.load(OWNER, conversation.id)
     assert state.turns == (
         Turn(first.question, (Answer(1, "failed", ()),)),
         Turn(second.question, (Answer(1, "pending", ()),)),
@@ -142,36 +144,36 @@ async def test_baska_alanin_ve_silinmis_sohbet_bulunamaz(
     await repository.start(conversation, turn, _key())
     await _fail(engine, turn)
 
-    async def assert_not_found(workspace_id: uuid.UUID) -> None:
+    async def assert_not_found(owner: Member) -> None:
         with pytest.raises(ConversationNotFoundError):
-            await repository.load(workspace_id, conversation.id)
+            await repository.load(owner, conversation.id)
         with pytest.raises(ConversationNotFoundError):
             await repository.add_turn(
-                workspace_id, conversation.id, _turn(2), _key(), after=turn.answer_id
+                owner, conversation.id, _turn(2), _key(), after=turn.answer_id
             )
         with pytest.raises(ConversationNotFoundError):
             await repository.add_version(
-                workspace_id, conversation.id, _version(), _key(), after=turn.answer_id
+                owner, conversation.id, _version(), _key(), after=turn.answer_id
             )
 
-    await assert_not_found(uuid.uuid4())
+    await assert_not_found(Member(uuid.uuid4(), uuid.uuid4()))
     async with engine.begin() as connection:
         await connection.execute(
             update(conversations).values(deleted_at=func.now(), purge_after=func.now())
         )
-    await assert_not_found(WORKSPACE)
+    await assert_not_found(OWNER)
     assert await _count(engine) == (1, 2)
 
 
 async def test_istek_anahtariyla_bulunur(repository: SqlConversationRepository) -> None:
     turn, key = _turn(), _key()
-    assert await repository.find_request(WORKSPACE, key.key) is None
+    assert await repository.find_request(OWNER, key.key) is None
 
     await repository.start(_conversation(), turn, key)
 
-    recorded = await repository.find_request(WORKSPACE, key.key)
+    recorded = await repository.find_request(OWNER, key.key)
     assert recorded == RecordedRequest("hash", turn.answer_id)
-    assert await repository.find_request(uuid.uuid4(), key.key) is None
+    assert await repository.find_request(Member(uuid.uuid4(), uuid.uuid4()), key.key) is None
 
 
 async def test_istegin_hashi_veritabaninda_okunamaz(
@@ -193,7 +195,7 @@ async def test_baska_cevaba_tasinan_hash_acilmaz(
         await connection.execute(update(idempotency_keys).values(message_id=uuid.uuid4()))
 
     with pytest.raises(DecryptionError):
-        await repository.find_request(WORKSPACE, key.key)
+        await repository.find_request(OWNER, key.key)
 
 
 async def test_ayni_istek_ayni_anda_iki_kez_gelirse_tek_sohbet_acilir(
@@ -221,7 +223,7 @@ async def test_ayni_anda_gelen_iki_mesajdan_biri_kaydedilir(
 
     results = await asyncio.gather(
         *(
-            repository.add_turn(WORKSPACE, conversation.id, turn, _key(), after=first.answer_id)
+            repository.add_turn(OWNER, conversation.id, turn, _key(), after=first.answer_id)
             for turn in turns
         ),
         return_exceptions=True,
@@ -240,18 +242,18 @@ async def test_gecmis_okunduktan_sonra_sohbet_ilerlediyse_mesaj_yazilmaz(
     conversation, first, second, stale_key = _conversation(), _turn(), _turn(2), _key()
     await repository.start(conversation, first, _key())
     await _fail(engine, first)
-    await repository.add_turn(WORKSPACE, conversation.id, second, _key(), after=first.answer_id)
+    await repository.add_turn(OWNER, conversation.id, second, _key(), after=first.answer_id)
     await _fail(engine, second)
 
     # Bu istek geçmişi ikinci sıra eklenmeden önce okumuştu.
     with pytest.raises(AnswerInProgressError) as caught:
         await repository.add_turn(
-            WORKSPACE, conversation.id, _turn(2), stale_key, after=first.answer_id
+            OWNER, conversation.id, _turn(2), stale_key, after=first.answer_id
         )
 
     assert caught.value.answer_id == second.answer_id
     # Anahtar da geri alındı, aynı istek yeniden denenebilir.
-    assert await repository.find_request(WORKSPACE, stale_key.key) is None
+    assert await repository.find_request(OWNER, stale_key.key) is None
 
 
 async def test_yeni_surum_ayni_siraya_yazilir(
@@ -261,9 +263,9 @@ async def test_yeni_surum_ayni_siraya_yazilir(
     await repository.start(conversation, turn, _key())
     await _fail(engine, turn)
 
-    await repository.add_version(WORKSPACE, conversation.id, version, _key(), after=turn.answer_id)
+    await repository.add_version(OWNER, conversation.id, version, _key(), after=turn.answer_id)
 
-    state = await repository.load(WORKSPACE, conversation.id)
+    state = await repository.load(OWNER, conversation.id)
     assert state.turns == (
         Turn(turn.question, (Answer(1, "failed", ()), Answer(2, "pending", ()))),
     )
@@ -277,14 +279,12 @@ async def test_gecmis_okunduktan_sonra_yeniden_uretildiyse_mesaj_yazilmaz(
     conversation, turn, version = _conversation(), _turn(), _version()
     await repository.start(conversation, turn, _key())
     await _fail(engine, turn)
-    await repository.add_version(WORKSPACE, conversation.id, version, _key(), after=turn.answer_id)
+    await repository.add_version(OWNER, conversation.id, version, _key(), after=turn.answer_id)
     await _fail(engine, version)
 
     # Sıra numarası doğru, ama bu istek geçmişi yeni sürümden önce okumuştu.
     with pytest.raises(AnswerInProgressError) as caught:
-        await repository.add_turn(
-            WORKSPACE, conversation.id, _turn(2), _key(), after=turn.answer_id
-        )
+        await repository.add_turn(OWNER, conversation.id, _turn(2), _key(), after=turn.answer_id)
 
     assert caught.value.answer_id == version.answer_id
     assert await _count(engine) == (1, 3)
@@ -295,7 +295,7 @@ async def test_acik_cevap_varken_sohbete_yazilmaz(
 ) -> None:
     conversation, turn = _conversation(), _turn()
     await repository.start(conversation, turn, _key())
-    place = (WORKSPACE, conversation.id)
+    place = (OWNER, conversation.id)
 
     with pytest.raises(AnswerInProgressError):
         await repository.add_turn(*place, _turn(2), _key(), after=turn.answer_id)

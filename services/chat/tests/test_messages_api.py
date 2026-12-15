@@ -26,11 +26,13 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
+from chat_service.domain.owner import Member
 from chat_service.main import create_app
 
 pytestmark = pytest.mark.anyio
 CONTRACT = Path(__file__).resolve().parents[3] / "contracts" / "openapi" / "chat.yaml"
 WORKSPACE, CONVERSATION, MODEL = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+OWNER = Member(WORKSPACE, uuid.uuid4())
 MESSAGES = f"/v1/workspaces/{WORKSPACE}/conversations/{CONVERSATION}/messages"
 DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
 
@@ -63,11 +65,11 @@ async def answers(engine: AsyncEngine, cipher: DataKeyCipher) -> list[uuid.UUID]
         for seq in (1, 2)
     ]
     auto = ModelPreference("auto", None)
-    new = NewConversation(CONVERSATION, WORKSPACE, uuid.uuid4(), "Başlık", auto)
+    new = NewConversation(CONVERSATION, Member(WORKSPACE, uuid.uuid4()), "Başlık", auto)
     await conversations.start(new, turns[0], RequestKey(uuid.uuid4(), "hash"))
     await SqlAnswerRepository(engine, cipher).complete(turns[0].answer_id, DONE, "Cevap 1")
     await conversations.add_turn(
-        WORKSPACE,
+        OWNER,
         CONVERSATION,
         turns[1],
         RequestKey(uuid.uuid4(), "hash"),

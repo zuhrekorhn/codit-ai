@@ -26,6 +26,7 @@ from chat_service.domain.conversation import (
     Selection,
 )
 from chat_service.domain.history import HistoryMessage, build_history
+from chat_service.domain.owner import Owner
 from chat_service.ports.answer_limit import AnswerLimit
 from chat_service.ports.conversations import ConversationRepository
 from chat_service.ports.credits import Credits
@@ -88,22 +89,18 @@ class SendMessage:
 
     async def start_conversation(
         self,
-        workspace_id: uuid.UUID,
-        user_id: uuid.UUID,
+        owner: Owner,
         content: Content,
         preference: ModelPreference,
         key: RequestKey,
     ) -> StartedAnswer:
         """Sohbeti ilk mesajıyla açar."""
         check_user_content(content)
-        await self._check_key(workspace_id, key)
-        conversation = NewConversation(
-            uuid.uuid4(), workspace_id, user_id, title_from(content), preference
-        )
+        await self._check_key(owner, key)
+        conversation = NewConversation(uuid.uuid4(), owner, title_from(content), preference)
         question_id = uuid.uuid4()
         return await self._answer(
-            workspace_id,
-            user_id,
+            owner,
             _Place(conversation.id, question_id, seq=1, variant=1),
             build_history((), content),
             preference,
@@ -117,8 +114,7 @@ class SendMessage:
 
     async def add_message(
         self,
-        workspace_id: uuid.UUID,
-        user_id: uuid.UUID,
+        owner: Owner,
         conversation_id: uuid.UUID,
         content: Content,
         key: RequestKey,
@@ -126,20 +122,19 @@ class SendMessage:
         """Var olan sohbete mesaj ekler. Sohbetin model tercihi kullanılır."""
         check_user_content(content)
         # Anahtar açık cevaptan önce bakılır, yoksa isteğin tekrarı kendi cevabına takılırdı.
-        await self._check_key(workspace_id, key)
-        state = await self._conversations.load(workspace_id, conversation_id)
+        await self._check_key(owner, key)
+        state = await self._conversations.load(owner, conversation_id)
         if state.open_answer_id is not None:
             raise AnswerInProgressError(state.open_answer_id)
         question_id, seq = uuid.uuid4(), state.next_seq
         return await self._answer(
-            workspace_id,
-            user_id,
+            owner,
             _Place(conversation_id, question_id, seq, variant=1),
             build_history(state.turns, content),
             state.preference,
             key,
             save=lambda answer_id, selection, reservation_id: self._conversations.add_turn(
-                workspace_id,
+                owner,
                 conversation_id,
                 NewTurn(seq, question_id, content, answer_id, selection, reservation_id),
                 key,
@@ -148,16 +143,16 @@ class SendMessage:
         )
 
     async def regenerate(
-        self, workspace_id: uuid.UUID, user_id: uuid.UUID, message_id: uuid.UUID, key: RequestKey
+        self, owner: Owner, message_id: uuid.UUID, key: RequestKey
     ) -> StartedAnswer:
         """Son sıranın cevabını yeniden üretir. message_id o sıranın herhangi bir sürümü olabilir.
 
         Mesaj yoksa MessageNotFoundError, son sıranın cevabı değilse CannotRegenerateError verir.
         """
-        await self._check_key(workspace_id, key)
-        message = await self._read.one(workspace_id, message_id)
+        await self._check_key(owner, key)
+        message = await self._read.one(owner, message_id)
         conversation_id, seq = message.conversation_id, message.seq
-        state = await self._conversations.load(workspace_id, conversation_id)
+        state = await self._conversations.load(owner, conversation_id)
         if message.role != "assistant" or seq + 1 != state.next_seq:
             raise CannotRegenerateError(message_id)
         if state.open_answer_id is not None:
@@ -165,15 +160,14 @@ class SendMessage:
         *previous, turn = state.turns
         variant = max(answer.variant for answer in turn.answers) + 1
         return await self._answer(
-            workspace_id,
-            user_id,
+            owner,
             _Place(conversation_id, None, seq, variant),
             # Sıranın önceki sürümleri modele gitmez, yalnızca sorusu gider.
             build_history(previous, turn.question),
             state.preference,
             key,
             save=lambda answer_id, selection, reservation_id: self._conversations.add_version(
-                workspace_id,
+                owner,
                 conversation_id,
                 NewVersion(seq, variant, answer_id, selection, reservation_id),
                 key,
@@ -181,15 +175,14 @@ class SendMessage:
             ),
         )
 
-    async def _check_key(self, workspace_id: uuid.UUID, key: RequestKey) -> None:
-        recorded = await self._conversations.find_request(workspace_id, key.key)
+    async def _check_key(self, owner: Owner, key: RequestKey) -> None:
+        recorded = await self._conversations.find_request(owner, key.key)
         if recorded is not None:
             raise _repeated(recorded, key)
 
     async def _answer(
         self,
-        workspace_id: uuid.UUID,
-        user_id: uuid.UUID,
+        owner: Owner,
         place: _Place,
         history: Sequence[HistoryMessage],
         preference: ModelPreference,
@@ -202,10 +195,10 @@ class SendMessage:
         slot = self._producers.acquire()
         try:
             # Yalnızca yeni cevap üretecek istek sayılır. Tekrarlanan istek buraya gelmez.
-            await self._limit.check(user_id)
+            await self._limit.check(owner.person_id)
             answer_id = uuid.uuid4()
             estimate = await self._model.estimate(answer_id, preference, history)
-            reservation_id = await self._credits.reserve(workspace_id, answer_id, estimate.cost)
+            reservation_id = await self._credits.reserve(owner, answer_id, estimate.cost)
             try:
                 await save(answer_id, estimate.selection, reservation_id)
             except Exception:

@@ -7,6 +7,7 @@ from typing import Literal
 
 from chat_service.domain.content import Content
 from chat_service.domain.history import Turn
+from chat_service.domain.owner import Owner
 
 
 @dataclass(frozen=True)
@@ -48,8 +49,7 @@ class RecordedRequest:
 @dataclass(frozen=True)
 class NewConversation:
     id: uuid.UUID
-    workspace_id: uuid.UUID
-    created_by: uuid.UUID
+    owner: Owner
     title: str
     preference: ModelPreference
 
@@ -82,7 +82,6 @@ class NewVersion:
 class ConversationState:
     """Yeni cevap yazılmadan önce sohbetin o anki hali. Sıralar eskiden yeniyedir."""
 
-    created_by: uuid.UUID
     preference: ModelPreference
     turns: tuple[Turn, ...]
     next_seq: int

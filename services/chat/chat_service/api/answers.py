@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, field_validator
 
-from chat_service.api.access import Access, consented_access
+from chat_service.api.access import consented_access
 from chat_service.api.bodies import MessageBody
 from chat_service.application.answer_producer import TooManyAnswersError
 from chat_service.application.answer_stream import AnswerEvent
@@ -45,6 +45,7 @@ from chat_service.domain.conversation import (
     ModelPreference,
     RequestKey,
 )
+from chat_service.domain.owner import Member, Owner
 from chat_service.ports.answer_limit import AnswerLimitError
 
 logger = logging.getLogger(__name__)
@@ -147,17 +148,15 @@ def answers_router(
 ) -> APIRouter:
     router = APIRouter(tags=["messages"])
     consented = consented_access(required_consents)
-    ConsentedAccess = Annotated[Access, Depends(consented)]  # noqa: N806 (tür takma adı)
+    ConsentedAccess = Annotated[Member, Depends(consented)]  # noqa: N806 (tür takma adı)
 
     # Hazırlık bir bağımlılıkta yapılır, çünkü buradaki hata 200'den önce dönmelidir.
     async def started_conversation(
         access: ConsentedAccess, body: StartConversationBody, idempotency_key: IdempotencyKey
     ) -> AsyncIterator[Events]:
         key = _request_key(idempotency_key, CONVERSATIONS, [access.workspace_id], body)
-        starting = send.start_conversation(
-            access.workspace_id, access.user_id, body.to_content(), body.preference(), key
-        )
-        async with _viewing(await _prepared(read, access.workspace_id, starting)) as events:
+        starting = send.start_conversation(access, body.to_content(), body.preference(), key)
+        async with _viewing(await _prepared(read, access, starting)) as events:
             yield events
 
     async def sent_message(
@@ -168,10 +167,8 @@ def answers_router(
     ) -> AsyncIterator[Events]:
         ids = [access.workspace_id, conversation_id]
         key = _request_key(idempotency_key, MESSAGES, ids, body)
-        starting = send.add_message(
-            access.workspace_id, access.user_id, conversation_id, body.to_content(), key
-        )
-        async with _viewing(await _prepared(read, access.workspace_id, starting)) as events:
+        starting = send.add_message(access, conversation_id, body.to_content(), key)
+        async with _viewing(await _prepared(read, access, starting)) as events:
             yield events
 
     # 15 saniyede bir giden ": ping" satırını EventSourceResponse kendisi ekler.
@@ -205,16 +202,16 @@ def _add_regenerate(
     router: APIRouter,
     send: SendMessage,
     read: ReadMessages,
-    consented: Callable[..., Awaitable[Access]],
+    consented: Callable[..., Awaitable[Member]],
 ) -> None:
     async def regenerated_message(
-        access: Annotated[Access, Depends(consented)],
+        access: Annotated[Member, Depends(consented)],
         message_id: uuid.UUID,
         idempotency_key: IdempotencyKey,
     ) -> AsyncIterator[Events]:
         key = _request_key(idempotency_key, REGENERATE, [access.workspace_id, message_id], None)
-        starting = send.regenerate(access.workspace_id, access.user_id, message_id, key)
-        async with _viewing(await _prepared(read, access.workspace_id, starting)) as events:
+        starting = send.regenerate(access, message_id, key)
+        async with _viewing(await _prepared(read, access, starting)) as events:
             yield events
 
     @router.post(
@@ -231,13 +228,13 @@ def _add_regenerate(
 
 
 async def _prepared(
-    read: ReadMessages, workspace_id: uuid.UUID, starting: Awaitable[StartedAnswer]
+    read: ReadMessages, owner: Owner, starting: Awaitable[StartedAnswer]
 ) -> StartedAnswer:
     try:
         with _problems():
             return await starting
     except RequestReplayedError as error:
-        raise await _replay(read, workspace_id, error.answer_id) from None
+        raise await _replay(read, owner, error.answer_id) from None
 
 
 def _request_key(
@@ -249,9 +246,9 @@ def _request_key(
     return RequestKey(key, hashlib.sha256(json.dumps(request).encode()).hexdigest())
 
 
-async def _replay(read: ReadMessages, workspace_id: uuid.UUID, answer_id: uuid.UUID) -> Exception:
+async def _replay(read: ReadMessages, owner: Owner, answer_id: uuid.UUID) -> Exception:
     try:
-        message = await read.one(workspace_id, answer_id)
+        message = await read.one(owner, answer_id)
     except MessageNotFoundError:
         # İlk istekten sonra sohbet silinmiş.
         return ProblemError(404, "not_found")

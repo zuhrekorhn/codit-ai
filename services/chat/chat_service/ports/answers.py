@@ -7,6 +7,7 @@ from datetime import timedelta
 from typing import Protocol
 
 from chat_service.domain.completion import AnswerDone, AnswerFailed
+from chat_service.domain.owner import Owner
 
 
 class StorageUnavailableError(Exception):
@@ -59,7 +60,7 @@ class AnswerRepository(Protocol):
 
 
 class AnswerCancellations(Protocol):
-    async def request_cancel(self, workspace_id: uuid.UUID, answer_id: uuid.UUID) -> bool:
+    async def request_cancel(self, owner: Owner, answer_id: uuid.UUID) -> bool:
         """Durdurma isteğini kaydeder. Cevabın durumuna dokunmaz.
 
         Cevap açık değilse, yoksa ya da başka bir çalışma alanınınsa False döner.

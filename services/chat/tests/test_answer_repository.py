@@ -26,11 +26,13 @@ from chat_service.domain.conversation import (
     Selection,
 )
 from chat_service.domain.history import Answer
+from chat_service.domain.owner import Member
 from chat_service.ports.answers import StorageUnavailableError
 
 pytestmark = pytest.mark.anyio
 EVENTS = Path(__file__).parents[3] / "contracts" / "events"
 WORKSPACE, USER, CONVERSATION, ANSWER = (uuid.uuid4() for _ in range(4))
+OWNER = Member(WORKSPACE, USER)
 MODEL, BACKUP = uuid.uuid4(), uuid.uuid4()
 DONE = AnswerDone(BACKUP, MODEL, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
 STOPPED = AnswerDone(
@@ -45,7 +47,9 @@ async def conversations(engine: AsyncEngine, cipher: DataKeyCipher) -> SqlConver
     repository = SqlConversationRepository(engine, cipher)
     selection = Selection("manual", MODEL, MODEL, None, None, "none")
     await repository.start(
-        NewConversation(CONVERSATION, WORKSPACE, USER, "Başlık", ModelPreference("manual", MODEL)),
+        NewConversation(
+            CONVERSATION, Member(WORKSPACE, USER), "Başlık", ModelPreference("manual", MODEL)
+        ),
         NewTurn(1, uuid.uuid4(), (TextPart("Soru"),), ANSWER, selection),
         RequestKey(uuid.uuid4(), "hash"),
     )
@@ -85,7 +89,7 @@ async def test_biten_cevap_metni_ve_olayiyla_kaydedilir(
 
     assert await answers.complete(ANSWER, DONE, "Gizli cevap")
 
-    state = await conversations.load(WORKSPACE, CONVERSATION)
+    state = await conversations.load(OWNER, CONVERSATION)
     assert state.turns[0].answers == (Answer(1, "completed", (TextPart("Gizli cevap"),)),)
     assert state.open_answer_id is None
     message = await _message(engine)
@@ -105,7 +109,7 @@ async def test_metinsiz_durdurulan_cevabin_icerigi_bostur(
 ) -> None:
     assert await answers.complete(ANSWER, STOPPED, "")
 
-    state = await conversations.load(WORKSPACE, CONVERSATION)
+    state = await conversations.load(OWNER, CONVERSATION)
     assert state.turns[0].answers == (Answer(1, "cancelled", ()),)
     assert (await _event(engine))[1]["finish_reason"] == "cancelled"
 
@@ -162,9 +166,9 @@ async def test_durdurma_istegi_cevabin_durumunu_degistirmez(
 ) -> None:
     assert await answers.find_cancelled([ANSWER]) == []
 
-    assert await answers.request_cancel(WORKSPACE, ANSWER)
+    assert await answers.request_cancel(OWNER, ANSWER)
     first = await _message(engine)
-    assert await answers.request_cancel(WORKSPACE, ANSWER)
+    assert await answers.request_cancel(OWNER, ANSWER)
 
     assert (first.status, first.cancel_requested_at is not None) == ("pending", True)
     # Düğmeye ikinci kez basmak ilk isteğin zamanını değiştirmez.
@@ -175,9 +179,9 @@ async def test_durdurma_istegi_cevabin_durumunu_degistirmez(
 async def test_baskasinin_bitmis_ya_da_olmayan_cevabi_durdurulamaz(
     engine: AsyncEngine, answers: SqlAnswerRepository
 ) -> None:
-    assert not await answers.request_cancel(uuid.uuid4(), ANSWER)
-    assert not await answers.request_cancel(WORKSPACE, uuid.uuid4())
+    assert not await answers.request_cancel(Member(uuid.uuid4(), uuid.uuid4()), ANSWER)
+    assert not await answers.request_cancel(OWNER, uuid.uuid4())
     await answers.complete(ANSWER, DONE, "Cevap")
-    assert not await answers.request_cancel(WORKSPACE, ANSWER)
+    assert not await answers.request_cancel(OWNER, ANSWER)
 
     assert (await _message(engine)).cancel_requested_at is None

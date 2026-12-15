@@ -37,6 +37,7 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
+from chat_service.domain.owner import Member
 from chat_service.worker import HANDLERS
 
 pytestmark = pytest.mark.anyio
@@ -65,8 +66,7 @@ class Person:
         await self._conversations.start(
             NewConversation(
                 conversation_id,
-                self.workspace_id,
-                self.user_id,
+                self._owner,
                 "Başlık",
                 ModelPreference("auto", None),
             ),
@@ -83,14 +83,18 @@ class Person:
             await self._answers.complete(answer_id, DONE, "Cevap")
         return conversation_id, answer_id
 
+    @property
+    def _owner(self) -> Member:
+        return Member(self.workspace_id, self.user_id)
+
     async def like(self, answer_id: uuid.UUID) -> None:
         await self._ratings.set(answer_id, "like")
 
     async def delete_chat(self, conversation_id: uuid.UUID, keep_for: timedelta) -> None:
-        await self._saved.delete(self.workspace_id, conversation_id, keep_for)
+        await self._saved.delete(self._owner, conversation_id, keep_for)
 
     async def visible_chats(self) -> int:
-        return len(await self._saved.latest(self.workspace_id, after=None, limit=10))
+        return len(await self._saved.latest(self._owner, after=None, limit=10))
 
     async def stopped(self, answer_id: uuid.UUID) -> bool:
         return answer_id in await self._answers.find_cancelled([answer_id])

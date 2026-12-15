@@ -22,6 +22,7 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
+from chat_service.domain.owner import Member
 
 pytestmark = pytest.mark.anyio
 MODEL = uuid.uuid4()
@@ -40,7 +41,7 @@ class Chats:
         selection = Selection("auto", None, MODEL, None, None, "none")
         auto = ModelPreference("auto", None)
         await self._conversations.start(
-            NewConversation(uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), "Başlık", auto),
+            NewConversation(uuid.uuid4(), Member(uuid.uuid4(), uuid.uuid4()), "Başlık", auto),
             NewTurn(1, uuid.uuid4(), (TextPart("Soru"),), answer_id, selection),
             RequestKey(uuid.uuid4(), "hash"),
         )
