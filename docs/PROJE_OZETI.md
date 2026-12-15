@@ -12,6 +12,8 @@ Para kazanma yolumuz aylık abonelik ve ek kredi paketi olacak. Yönetim panelin
 - Kullanıcı sohbet edebiliyor. Cevabı durdurabiliyor, yeniden üretebiliyor ve beğenebiliyor. Eski sohbetlerine dönebiliyor.
 - Kullanıcı modeli kendisi seçebiliyor ve her cevabın hangi modelden geldiğini görüyor.
 - Yönetim panelinde model eklenebiliyor, denenebiliyor, düzenlenebiliyor, açılıp kapatılabiliyor.
+- Panelden modelin yeni fiyatı ileri bir tarih için girilebiliyor. Otomatik seçimin hangi modeli kullanacağı da panelden değişiyor.
+- Panelde yapılan her değişiklik kimin yaptığıyla birlikte işlem geçmişinde duruyor.
 - Her cevabın token sayısı ve maliyeti kaydediliyor.
 
 Cevaplar şimdilik örnek metin. Gerçek modeller API anahtarları gelince bağlanacak.
@@ -65,6 +67,6 @@ Servisleri Python ile, ekranları TypeScript ile yazdım. Giriş için Keycloak,
 
 **Yeni bir model çıkınca ne kadar iş?** Firma zaten bağlıysa ayar dosyasına birkaç satır ekliyorum, gerisini panelden yapıyorum.
 
-**Kodun çalıştığını nereden biliyorsun?** Her değişiklikte otomatik testler çalışıyor. Servislerde 1.318, sitede 281 test var. Testlerden biri bile kırmızıysa değişikliği ana koda almıyorum.
+**Kodun çalıştığını nereden biliyorsun?** Her değişiklikte otomatik testler çalışıyor. Servislerde 1.318, sitede 281, yönetim panelinde 251 test var. Testlerden biri bile kırmızıysa değişikliği ana koda almıyorum.
 
 **Ne zaman biter?** Bu fazın sonunda, Ocak'ın son haftasında, gerçek modellerle ilk demoyu planlıyorum. Bu tarih API anahtarlarına bağlı. Yayın tarihi ödeme sağlayıcısına ve hukuki metinlere de bağlı olduğu için şimdiden söz veremiyorum. Sıralama [ROADMAP.md](ROADMAP.md) dosyasında.

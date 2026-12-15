@@ -31,6 +31,7 @@ Bu belge gösterimde sırayla ne yapacağımı anlatır. Gösterim 10 dakika kad
 | 8 | Modelin sayfasında "Dene"ye basarım, cevap gelince "Modeli aç"a ve "Aç"a basarım. | Kullanıcıya açmadan önce modelin cevap verdiğini görüyorum. |
 | 9 | Siteye döner, model listesini yeniden açarım. Yeni modeli seçip soru sorarım. | Az önce eklediğim model kullanıcının listesine geldi. |
 | 10 | Panelde modelin sayfasındaki üç nokta menüsünden "Modeli kapat"ı seçer, "Kapat"a basarım. Sonra sitede sayfayı yenilerim. | Eski cevap ve üzerindeki model adı duruyor. Kullanıcıya bu modelin artık kullanılamadığı yazıyor. |
+| 11 | Panelde menüden "İşlem geçmişi"ne geçerim. | Az önce yaptığım her değişiklik, kimin yaptığı ve eski değeriyle burada duruyor. Bu kayıtlar silinemiyor. |
 
 7. adımda forma şunları yazarım:
 
