@@ -5,90 +5,89 @@ Faz: 1, 2 ve 3. fazlar bitti. Sırada Faz 4 var (#48). Sprint 2 (14–20 Aralık
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ## Son yapılanlar
-- WrongStack reposu incelendi; temel alınmayacak, provider katmanı fikir kaynağı.
-- Mimari plan v2 hazırlandı: mikroservis, 6 iş servisi (bkz. `docs/ARCHITECTURE.md`).
-- Teknik kararlar verildi ve ADR olarak yazıldı (`docs/adr/0001`–`0005`).
-- Repo iskeleti ve dokümanlar oluşturuldu.
-- Çalışma kuralları `docs/CONTRIBUTING.md` dosyasında toplandı.
-- Geliştirme araçları kuruldu: Git, Docker Desktop, VS Code, uv 0.13, Python 3.12.16 (uv ile), Node.js 26 LTS, GitHub CLI. Git kimliği ve `init.defaultBranch=main` ayarlandı.
-- `.vscode/extensions.json` (önerilen eklentiler) ve `.vscode/settings.json` (Ruff, mypy, Prettier ayarları) eklendi; `.gitignore` bu iki dosyaya izin verecek şekilde düzenlendi.
-- GitHub girişi yapıldı, VS Code'da önerilen 12 eklenti kuruldu.
-- 10 fazın her biri için GitHub milestone'u ve "Codit AI" Projects panosu oluşturuldu: https://github.com/users/zuhrekorhn/projects/2
-- `chat` servisinin veritabanı şeması taslak v1 yazıldı: `services/chat/SCHEMA.md` (sohbet başlığı da şifreli; anonim sohbet `trial_session_id` ile).
-- Tablo adlarına `tbl_` öneki kararı verildi, kural `docs/CONTRIBUTING.md`'ye yazıldı ve chat şemasına uygulandı.
-- `billing` servisinin şeması 1. bölüm yazıldı: `services/billing/SCHEMA.md` (kredi girişleri, kredi hareketleri, rezervler).
+- WrongStack reposunu inceledim. Projeyi onun üzerine kurmayacağım, yalnızca sağlayıcı katmanından fikir alacağım.
+- Mimari planın ikinci sürümünü hazırladım. Mikroservis mimarisi ve 6 iş servisi seçtim (`docs/ARCHITECTURE.md`).
+- Teknik kararları verdim ve ADR olarak yazdım (`docs/adr/0001`–`0005`).
+- Repo iskeletini ve dokümanları oluşturdum.
+- Çalışma kurallarını `docs/CONTRIBUTING.md` dosyasında topladım.
+- Geliştirme araçlarını kurdum: Git, Docker Desktop, VS Code, uv 0.13, Python 3.12.16 (uv ile), Node.js 26 LTS ve GitHub CLI. Git kimliğimi ve `init.defaultBranch=main` ayarını yaptım.
+- `.vscode/extensions.json` dosyasına önerilen eklentileri, `.vscode/settings.json` dosyasına Ruff, mypy ve Prettier ayarlarını yazdım. `.gitignore`'u bu iki dosyaya izin verecek şekilde düzenledim.
+- GitHub'a giriş yaptım ve VS Code'da önerilen 12 eklentiyi kurdum.
+- 10 fazın her biri için GitHub milestone'u ve "Codit AI" Projects panosunu oluşturdum: https://github.com/users/zuhrekorhn/projects/2
+- `chat` servisinin veritabanı şemasının ilk taslağını yazdım (`services/chat/SCHEMA.md`). Sohbet başlığı da şifreli duruyor. Anonim sohbeti `trial_session_id` ile tanıyorum.
+- Tablo adlarında `tbl_` öneki kullanmaya karar verdim. Kuralı `docs/CONTRIBUTING.md`'ye yazdım ve chat şemasına uyguladım.
+- `billing` servisinin şemasının ilk bölümünü yazdım (`services/billing/SCHEMA.md`). Bu bölümde kredi girişleri, kredi hareketleri ve rezervler var.
 - Fiyatlar dolar olarak gösterilip o günün kuruyla TL tahsil edilecek (yasal teyit bekliyor). Seçenekleri ve soruları ADR 0006 taslağına yazdım, karar Faz 6'dan önce verilecek.
-
-- `billing` şemasına plan, paket ve abonelik tabloları eklendi. Kararlar: zam yenilemede uygulanır, iptal dönem sonunda geçerli olur, ek paket yalnızca abonelere satılır.
-- `model` servisinin şeması yazıldı: `services/model/SCHEMA.md` (katalog, fiyat geçmişi, router kuralları, eval).
-- `chat`, `billing`, `model`, `account`, `usage` ve `media-jobs` şemaları örnek veriyle tablo tablo birlikte incelendi.
-- `account` servisinin şeması yazıldı: `services/account/SCHEMA.md` (kullanıcılar, çalışma alanları, üyelikler, onay geçmişi, deneme oturumları). Kararlar: `workspace_id`'yi `account` üretir; e-posta yalnızca Keycloak'ta durur; profil ilk girişte açılır; IP ve cihaz gizli anahtarla hash'lenir. `ARCHITECTURE.md` ve account `README.md` buna göre güncellendi.
-- `usage` servisinin şeması taslak olarak yazıldı: `services/usage/SCHEMA.md` (ham kullanım kayıtları, günlük özet). Ham kayıt asıl, özet aynı transaction içinde güncellenir; her kayıt fiyat kopyası taşır; ücretsiz deneme mesajı da maliyetiyle kaydedilir. Kararlar: gün İstanbul saatine göre, ham kayıt 2 yıl / özet süresiz, hesap silinince sayılar isimsiz kalır.
-- `media-jobs` servisinin şeması taslak olarak yazıldı: `services/media-jobs/SCHEMA.md` (işler, üretilen dosyalar). Kararlar: sağlayıcı adapter'ları (fal.ai, LiteLLM görsel) `media-jobs`'ta; görsel/video sohbetin içinde istenir, istek metni yalnızca `chat`'te durur; plan izni (`features`) ve kredi `billing` rezerviyle kontrol edilir. Buna bağlı olarak `billing` (plan özellikleri, rezervde `source`/`ref_id`), `chat` (`media_job_id`, `media.*` dinleme) ve `model` şemaları ile `ARCHITECTURE.md` güncellendi. İnceleme sonrası kararlar: iş süre sınırı görsel 5 dk / video 20 dk; başlangıçta durum ara ara sorulur, webhook sonra.
-- Altı servisin veritabanı şema taslakları tamamlandı.
-- İlk altı olayın şemaları yazıldı: `contracts/events/` (`user.registered`, `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed`). Dinleyeni olmayan altı olay "planlanan" listesine alındı. Kararlar: maliyeti `model` hesaplar ve olayla gelir, `billing` dolar maliyetini krediye kendisi çevirir; hesap silmenin sahibi `account`, `user.deleted` olayıyla her servis kendi verisini siler ya da isimsiz yapar. Şemalar, README'ler ve `ARCHITECTURE.md` buna göre güncellendi.
-- Git kuralı: yalnızca belge içeren değişiklikler doğrudan `main`'e girebilir; kod dal + PR ile.
-- Plan dört alanda (mimari, platform, ödeme/KVKK, AI ürün) gözden geçirildi ve yeniden yazıldı. Bütün işler GitHub'da issue olarak açıldı (#2–#54): Faz 1 ve 2 ayrı task'lar, Faz 3–10 kontrol listeli üst issue'lar. Panoya haftalık "Sprint" alanı eklendi, Sprint 1–7 atandı.
-- Kararlar: Görsel üretimi (Faz 8) ödemeden (Faz 9) önce geliyor; video ve PDF yükleme yayın sonrasına kaldı; router verisi için olaylara eklenecek alanlar belirlendi (#4); kişisel veri ve iş takibi kuralları `CONTRIBUTING.md`'ye eklendi. `ROADMAP.md` sprint takvimiyle güncellendi.
-- İnceleme, şemalarda kodlamadan önce düzeltilmesi gereken çelişkiler buldu; bunlar Sprint 1 işleri oldu (#2–#8).
-
-- #2 (1.1) bitti: hata olayları artık `usage` tablosuna yazılabiliyor (`model_id` ve token/birim kuralı yalnızca hatalı kayıtta gevşedi); şemalardan `additionalProperties: false` kalktı, sıkı kontrol yayınlayanın testine geçti (#8'de yazılacak); `message.failed`'e üye/deneme ayrımı eklendi; `ARCHITECTURE.md` iletişim tablosu tamamlandı.
-
-- #3 (1.2) bitti: para birimleri kuralı netleşti (maliyet USD mikro-cent, satış fiyatı USD cent, tahsilat TL kuruş; ADR 0005'e güncelleme notu); model `status = inactive`, plan/paket `is_active = false`; maliyeti `model` hesaplar, `chat` yalnızca olayla iletir; rezerv HTTP, kesinleştirme/iptal olayla.
-
-- #4 (1.3) bitti: router ve cevap verisi `message.completed` / `message.failed` olaylarına ve `usage` ham kaydına eklendi (`selection_mode`, `requested_model_id`, `task_type`, `classifier_version`, `fallback_from_model_id`; başarılıda `finish_reason`, önbellek token'ları). Değerleri `model` üretir. Kural: bir alan, değerini üreten bir şey olduğunda eklenir; güven puanı ve zorluk Faz 7'de.
-
-- #5 (1.4) bitti, karar: kullanıcı cevabı durdurursa üretilen kısım ücretlendirilir (`message.completed` + `finish_reason = cancelled`); bizim taraftaki hatada kullanıcıdan kredi alınmaz, sağlayıcının kestiği ücret platform kaybı olarak `usage`'da görünür. `message.failed` artık hataya kadar harcanan token'ları ve fiyat kopyasını taşıyor.
-
-- #6 (1.5) bitti: model fiyatına önbellek fiyatları (`cache_read_per_mtok`, `cache_write_per_mtok`; kopyaları olayda ve `usage`'da); chat mesajlarına yeniden üretme için `variant` (benzersizlik `(conversation_id, seq, variant)`, güncel cevap en büyük sürüm) ve `finish_reason`; sohbette `selected_model` → `selection_mode` + `selected_model_id`.
-
-- #7 (1.6) bitti, karar: rezervin süresi işe göre (isteyen servisin süre sınırı + 10 dk pay: sohbet ve görsel 15 dk, video 30 dk); süresi dolmuş rezerve geç gelen "tamamlandı" haberi yine kesinleştirilir, geç gelen "hata" bir şey değiştirmez. İlke: rezerv güvencedir, fatura gerçek kullanımdır.
-
-- #9 (1.8) bitti: `contracts/openapi/README.md` ve `common.yaml` yazıldı. Hata biçimi (Problem Details, RFC 9457; kullanıcı metni arayüzde `code`'a göre); kimlik (`uid` ve `wids` Keycloak token'ında, servisler `account`'a sormaz, çalışma alanı adreste); tekrarlanan istek (`Idempotency-Key` başlığı, servisler arası doğal anahtar); imleçli sayfalama; servisler arası kimlik (client credentials, `/internal/` uçlar dışarı açılmaz); W3C `traceparent`, `/v1/` sürümleme, genel JSON biçimi.
-
-- #10 (1.9) bitti, karar: mesaj içeriği baştan parça listesi (`[{"type": "text", ...}]`), ilk sürümde yalnızca metin; Markdown cevapta gösterilir; kullanıcı mesajı en fazla 100.000 karakter (öneri).
-- Dış inceleme (9 Aralık): bulgular doğrulandı, #55'te toplandı; bir kısmı ilgili issue'lara not olarak düşüldü (#8, #19, #28, #47, #52). Repo herkese açık bulundu, özele alındı.
-- #55 (1.22) bitti. Küçük tutarsızlıklar düzeltildi (media-jobs, `lost_cost`, `trace_id` biçimi, `manual` ⇒ `requested_model_id`, chat mesaj sınırları, anonim sohbet temizliği). Tasarım kararları:
-  - Yarıda kalan cevap: `chat` içinde dakikada bir çalışan bekçi görev, süre sınırı + 2 dk geçmiş mesajı `failed` (`interrupted`) yapar; cevap metni yalnızca bitince yazılır.
-  - Hesap silme: usage'da kimlikler boşaltılmaz, sabit "silinmiş hesap" kimliğine çevrilir; günlük özet "silinmiş hesaplar" satırına eklenir.
-  - Rezerv: tahmini maliyeti `model` hesaplar (USD mikro-cent), `chat` iletir, `billing` krediye çevirir.
-  - ADR 0004 güncellendi: JWT serviste doğrulanır; hız sınırı gateway'de IP'ye, serviste kullanıcıya göre (Redis).
-  - Sağlayıcı token sayısını göndermezse `model` kendisi sayar (az sayarak), `usage_estimated = true`.
-  - Tekrarlanan istek + akan cevap: ikinci cevap üretilmez, aynı `message_id` döner; kaldığı yerden devam ilk sürümde yok.
-  - Anonim sohbet üyelikten hemen sonra senkron sahiplenilir; olay yedek yol olarak kalır.
-- Takvim kararı (9 Aralık): Faz 1'de yalnızca ilk mesajın API'leri (account, chat, model) yazılır; billing, usage, media-jobs API'leri (#14–#16) kendi fazlarına taşındı. Faz 2 (kod) 14 Aralık haftasında başlar. İlk gerçek API anahtarı Ocak ortasına kadar gerekmez (LiteLLM önce sahte modelle). İlk demo yine Faz 4'te.
-
-- Python tarafında tek bir uv workspace kullanmaya karar verdik ve bunu ADR 0007'ye yazdık. Bütün servisler aynı `uv.lock` dosyasını paylaşacak. Servislerin birbirinin kodunu içe aktarmasını lint ile engelleyeceğiz, her Docker imajına da yalnızca o servisin bağımlılıkları kurulacak. Kararı hangi durumlarda yeniden düşüneceğimiz ADR'de yazıyor. Bu, #23'teki 2.1 maddesinin kararıydı.
-- account servisinin HTTP sözleşmesini yazdık (#11, `contracts/openapi/account.yaml`). Profil, KVKK onayları, hesap silme ve ücretsiz deneme uçları burada. Ziyaretçi deneme oturumunu doğrudan account'tan açıyor ve aldığı misafir token'ını `X-Trial-Token` başlığıyla taşıyor.
-  - Sözleşme iki kez bağımsız olarak incelendi ve bulunan sorunlar düzeltildi. Hesap silinince kullanıcı Keycloak'ta da kapatılıyor, silmeden önce de son beş dakika içinde giriş yapmış olması isteniyor. Zorunlu onaylar geri alınamıyor ve şimdilik yalnızca arayüzde denetleniyor; sunucu tarafındaki denetim Faz 3'te gelecek.
-  - Bot saldırılarına karşı günlük toplam bir ücretsiz mesaj tavanı koyduk. Bu tavanı ve IP eşiğini ileride admin panelden değiştirebileceğiz, o zamana kadar değerler `.env` dosyasından okunacak.
-- chat servisinin HTTP sözleşmesini iki parçada yazdık (#12, `contracts/openapi/chat.yaml`). İlk parçada sohbet ve mesaj uçları ile akan cevabın kuralları var. Boş sohbet açılmıyor, sohbeti ilk mesaj açıyor. Kullanıcının bağlantısı koparsa cevap arkada tamamlanıyor ve kaydediliyor.
-  - İnceleme, aynı anda gelen isteklerin çift rezerv açabildiğini ve "Durdur" isteğinin başka bir sunucu sürecine düşünce cevabı durduramadığını gösterdi. İsteklerin sırasını netleştirdik ve bir sohbette aynı anda tek cevap akmasını veritabanı kuralına bağladık. "Durdur" artık yalnızca bir işaret koyuyor, cevabı bitiren her zaman onu üreten süreç oluyor.
-  - İkinci parçada misafir uçları ve anonim sohbetin sahiplenilmesi var. Misafirin aynı isteği tekrar göndermesi artık ikinci bir ücretsiz hak harcamıyor. Sahiplenme ucunu da yalnızca giriş sırasında bir deneme oturumu bağlandıysa çağırıyoruz.
-- model servisinin sözleşmesinin ilk parçasını yazdık (#13, `contracts/openapi/model.yaml`). Burada kullanıcının model seçtiği liste ve chat'in kullandığı üç iç uç var: tahmin, cevap üretme ve durdurma. chat önce "hangi model, en fazla ne kadar tutar?" diye soruyor, bu tutarla kredi ayırıyor, sonra cevabı istiyor. Cevabın son olayında gerçek maliyet geliyor.
-  - Sohbet başlığı için yapay zekâ kullanmıyoruz. Başlık, ilk mesajın ilk 50 karakteri oluyor ve kullanıcı istediği zaman değiştirebiliyor. Model listesinde de şimdilik fiyat göstermiyoruz, çünkü kredi birimi henüz belli değil.
-  - İnceleme birkaç önemli boşluk buldu. Hata olayında token alanları boş olabilmeliydi, durdurma isteği cevap başlamadan gelirse kaçırılabiliyordu, tahmin de önbellek fiyatını hesaba katmıyordu. Bunları düzelttik. Sohbet modelin kaldıramayacağı kadar uzarsa artık açık bir hata dönüyor; eski mesajları kırpma işi Faz 3'te.
-- model sözleşmesinin ikinci parçası olan admin uçlarını yazdık ve #13'ü bitirdik. Admin buradan model ekliyor, değiştiriyor, aktif ve pasif yapıyor, fiyat giriyor ve yönlendirme kurallarını yazıyor.
-  - Kararlar: yeni fiyat geçmişten başlayamıyor, en erken bir dakika sonra başlıyor. Henüz başlamamış bir fiyat yanlış girildiyse silinebiliyor, başlamış fiyat hiçbir zaman silinmiyor. Modeli aktif yapmak için eval şart değil, eval uçları Faz 4'te. `default` ve `trial` kuralları silinemiyor, yalnızca değiştirilebiliyor; bu iki kurala yalnızca metin modeli yazılabiliyor.
-  - İnceleme on beş bulgu çıkardı, hepsi düzeltildi. En önemlileri: metin modeli yanlış geçide yazılabiliyordu, iki admin aynı anda kural yazınca veritabanı kilitlenebiliyordu, sohbet yedek modele sığmıyorsa boşa bir yedek denemesi yapılıyordu, ileri tarihli bir zam akan cevabın rezervini aşabiliyordu.
-- 1.1'in örnek satırlarla gözden geçirmesi kapatıldı. İlk iki maddeyi konuştuk; 3. (üye ve misafir ayrımı) ve 4. (iletişim tablosu) maddeler atlandı, Faz 2–3'te kodu yazarken öğrenilecek.
-- Faz 2'nin ilk işi (#24): repo kökünde uv workspace ve geliştirme araçları kuruldu (`pyproject.toml`, `uv.lock`). Kontroller: ruff (lint ve biçim), mypy --strict, pytest. Commit öncesi pre-commit kontrolleri: ruff, mypy, gitleaks, olay şemaları ve OpenAPI doğrulaması. Kontrollerin hatalı dosyayı gerçekten yakaladığı denendi. Kurulum adımları kök `README.md`'de.
-- #25: GitHub Actions CI kuruldu (`.github/workflows/ci.yml`). Her PR'da ve `main`'e her girişte pre-commit kontrolleri, commit geçmişinde gitleaks taraması ve pytest çalışıyor; ilk denemede yeşil. Python sürümü `.python-version` ile 3.12'ye sabitlendi. Karar: `main` için branch koruması şimdilik yok, CI kırmızıyken PR birleştirilmez (CONTRIBUTING, Git). İnceleme sonrası: `main`'de çalışmalar iptal edilmiyor, gitleaks haftada bir bütün geçmişi tarıyor.
-- #26: Dependabot kuruldu (`.github/dependabot.yml`). Her pazartesi 09:00'da Python paketleri, GitHub Actions eklentileri ve pre-commit kancaları için ekosistem başına tek PR açar; Yeni sürüm yayımlandıktan sonra 3 gün beklenir. Ayrıca repo ayarlarında Dependabot güvenlik uyarıları ve güvenlik güncellemeleri açıldı: kullanılan bir pakette açık çıkınca uyarı gelir ve açığı kapatan PR haftayı beklemeden açılır. CI'daki eklentiler commit SHA'sıyla sabitlendi, Dependabot bunları da günceller. Docker (#30) ve Node paketleri ilk dosyaları yazılınca eklenecek.
-- Birleşen dallar artık GitHub'da kendiliğinden siliniyor (repo ayarı açıldı); birikmiş eski dallar temizlendi.
-- #27: Docker hazırlığı yapıldı. Kökte `compose.yaml` açıldı (şimdilik boş), profiller ve komutlar `infra/README.md`'de. Profiller: temel parçalar (PostgreSQL, Redis, RabbitMQ) profilsiz, her zaman açılır; `auth` Keycloak, `obs` izleme araçları. Docker'ın bellek sınırı (`.wslconfig`) 4 GB'tan 6 GB'a çıkarıldı.
+- `billing` şemasına plan, paket ve abonelik tablolarını ekledim. Zam yenilemede uygulanacak, iptal dönem sonunda geçerli olacak, ek paketi yalnızca aboneler alabilecek.
+- `model` servisinin şemasını yazdım (`services/model/SCHEMA.md`). Şemada katalog, fiyat geçmişi, router kuralları ve eval var.
+- `chat`, `billing`, `model`, `account`, `usage` ve `media-jobs` şemalarını örnek veriyle tablo tablo inceledim.
+- `account` servisinin şemasını yazdım (`services/account/SCHEMA.md`). Şemada kullanıcılar, çalışma alanları, üyelikler, onay geçmişi ve deneme oturumları var. `workspace_id`'yi `account` üretiyor, e-posta yalnızca Keycloak'ta duruyor, profil ilk girişte açılıyor. IP ve cihaz bilgisini gizli anahtarla hash'liyorum. `ARCHITECTURE.md`'yi ve account `README.md`'sini buna göre güncelledim.
+- `usage` servisinin şema taslağını yazdım (`services/usage/SCHEMA.md`). Şemada ham kullanım kayıtları ve günlük özet var. Asıl veri ham kayıt, özeti aynı transaction içinde güncelliyorum. Her kayıt fiyatın kopyasını taşıyor, ücretsiz deneme mesajını da maliyetiyle kaydediyorum. Günü İstanbul saatine göre ayırıyorum. Ham kaydı 2 yıl, özeti süresiz saklayacağım. Hesap silinince sayılar isimsiz kalıyor.
+- `media-jobs` servisinin şema taslağını yazdım (`services/media-jobs/SCHEMA.md`). Şemada işler ve üretilen dosyalar var.
+  - fal.ai'ye ve LiteLLM'in görsel modellerine bağlanan kod `media-jobs`'ta olacak. Kullanıcı görseli ve videoyu sohbetin içinde isteyecek, istek metni yalnızca `chat`'te duracak. Plan iznini (`features`) ve krediyi `billing` rezerviyle kontrol edeceğim.
+  - Buna bağlı olarak `ARCHITECTURE.md`'yi ve üç şemayı güncelledim. `billing`'e plan özelliklerini ve rezervdeki `source` ile `ref_id` alanlarını, `chat`'e `media_job_id` alanını ve `media.*` olaylarını dinlemeyi ekledim. `model` şemasını da bunlara uydurdum.
+  - İncelemeden sonra süre sınırını görselde 5, videoda 20 dakika yaptım. Başlangıçta işin durumunu ara ara soracağım, webhook'u sonra ekleyeceğim.
+- Böylece altı servisin veritabanı şema taslaklarını tamamladım.
+- İlk altı olayın şemalarını `contracts/events/` altına yazdım: `user.registered`, `user.deleted`, `message.completed`, `message.failed`, `media.completed` ve `media.failed`. Dinleyeni olmayan altı olayı "planlanan" listesine aldım.
+  - Maliyeti `model` hesaplıyor ve olayla gönderiyor, `billing` dolar maliyetini krediye kendisi çeviriyor. Hesap silmeyi `account` yönetiyor. `user.deleted` olayı gelince her servis kendi verisini siliyor ya da isimsiz yapıyor.
+  - Şemaları, README'leri ve `ARCHITECTURE.md`'yi buna göre güncelledim.
+- Git kuralını belirledim. Yalnızca belge içeren değişiklikler doğrudan `main`'e girebiliyor, kod dal ve PR ile giriyor.
+- Planı mimari, platform, ödeme ile KVKK ve AI ürün açısından gözden geçirip yeniden yazdım. Bütün işleri GitHub'da issue olarak açtım (#2–#54). Faz 1 ve 2'nin işleri ayrı issue'lar, Faz 3–10'unkiler kontrol listeli üst issue'lar oldu. Panoya haftalık "Sprint" alanını ekledim ve Sprint 1–7'yi atadım.
+- Görsel üretimini (Faz 8) ödemeden (Faz 9) öne aldım. Video ve PDF yüklemeyi yayın sonrasına bıraktım. Router verisi için olaylara ekleyeceğim alanları belirledim (#4). Kişisel veri ve iş takibi kurallarını `CONTRIBUTING.md`'ye ekledim, `ROADMAP.md`'yi sprint takvimiyle güncelledim.
+- İncelemede, şemalarda kod yazmadan önce düzeltmem gereken çelişkiler buldum. Bunları Sprint 1'in işleri yaptım (#2–#8).
+- #2'yi (1.1) bitirdim. Hata olayları artık `usage` tablosuna yazılabiliyor. Bunun için `model_id` ve token/birim kuralını yalnızca hatalı kayıtta gevşettim. Şemalardan `additionalProperties: false` satırını kaldırdım, sıkı kontrolü olayı yayınlayanın testine taşıdım (#8'de yazacağım). `message.failed`'e üye ve deneme ayrımını ekledim, `ARCHITECTURE.md`'deki iletişim tablosunu tamamladım.
+- #3'ü (1.2) bitirdim. Para birimlerinin kuralını netleştirdim: maliyet USD mikro-cent, satış fiyatı USD cent, tahsilat TL kuruş. ADR 0005'e güncelleme notu ekledim. Kapatılan model `status = inactive`, kapatılan plan ve paket `is_active = false` oluyor. Maliyeti `model` hesaplıyor, `chat` onu yalnızca olayla iletiyor. Rezerv HTTP ile, kesinleştirme ve iptal olayla yapılıyor.
+- #4'ü (1.3) bitirdim. Router ve cevap verisini `message.completed` ile `message.failed` olaylarına ve `usage` ham kaydına ekledim. Alanlar `selection_mode`, `requested_model_id`, `task_type`, `classifier_version` ve `fallback_from_model_id`. Başarılı cevapta `finish_reason` ve önbellek token'ları da var. Değerleri `model` üretiyor. Bir alanı, değerini üreten bir şey olduğunda ekliyorum. Bu yüzden güven puanını ve zorluğu Faz 7'ye bıraktım.
+- #5'i (1.4) bitirdim. Kullanıcı cevabı durdurursa üretilen kısmı ücretlendiriyorum (`message.completed` ve `finish_reason = cancelled`). Hata bizim taraftaysa kullanıcıdan kredi almıyorum, sağlayıcının kestiği ücret `usage`'da platform kaybı olarak görünüyor. `message.failed` artık hataya kadar harcanan token'ları ve fiyatın kopyasını taşıyor.
+- #6'yı (1.5) bitirdim. Model fiyatına önbellek fiyatlarını ekledim (`cache_read_per_mtok`, `cache_write_per_mtok`). Bunların kopyaları olayda ve `usage`'da da duruyor. Yeniden üretme için chat mesajlarına `variant` ve `finish_reason` alanlarını ekledim. Benzersizlik `(conversation_id, seq, variant)` üzerinden, güncel cevap en büyük sürüm. Sohbetteki `selected_model` alanını `selection_mode` ve `selected_model_id` olarak ikiye ayırdım.
+- #7'yi (1.6) bitirdim. Rezervin süresini işe göre belirledim: isteyen servisin süre sınırına 10 dakika pay ekliyorum. Sohbet ve görselde 15, videoda 30 dakika ediyor. Süresi dolmuş rezerve geç gelen "tamamlandı" haberi onu yine kesinleştiriyor, geç gelen "hata" bir şey değiştirmiyor. Rezerv bir güvence, fatura ise gerçek kullanımdan kesiliyor.
+- #9'u (1.8) bitirdim, `contracts/openapi/README.md` ve `common.yaml` dosyalarını yazdım.
+  - Hatalar Problem Details (RFC 9457) biçiminde dönüyor, kullanıcının göreceği metni arayüz `code`'a göre seçiyor.
+  - `uid` ve `wids` Keycloak token'ında geliyor, servisler bunun için `account`'a sormuyor. Çalışma alanı adreste yazıyor.
+  - Tekrarlanan isteği `Idempotency-Key` başlığıyla, servisler arasında ise doğal anahtarla tanıyorum. Listeler imleçle sayfalanıyor.
+  - Servisler birbirine client credentials ile bağlanıyor, `/internal/` uçları dışarı açılmıyor. W3C `traceparent`'ı, `/v1/` sürümlemesini ve genel JSON biçimini de belirledim.
+- #10'u (1.9) bitirdim. Mesaj içeriği baştan parça listesi oluyor (`[{"type": "text", ...}]`), ilk sürümde yalnızca metin var. Markdown'ı cevapta gösteriyorum. Kullanıcı mesajı için en fazla 100.000 karakter önerdim.
+- 9 Aralık'taki dış incelemenin bulgularını doğruladım ve #55'te topladım. Bir kısmını ilgili issue'lara not düştüm (#8, #19, #28, #47, #52). Reponun herkese açık olduğunu gördüm ve özele aldım.
+- #55'i (1.22) bitirdim. Küçük tutarsızlıkları düzelttim: media-jobs, `lost_cost`, `trace_id` biçimi, `manual` seçimde `requested_model_id` zorunluluğu, chat mesaj sınırları ve anonim sohbet temizliği. Tasarım kararlarım şunlar:
+  - Yarıda kalan cevap için `chat` içinde dakikada bir çalışan bir bekçi görev olacak. Görev, süre sınırını 2 dakika geçmiş mesajı `failed` (`interrupted`) yapacak. Cevap metni yalnızca cevap bitince yazılacak.
+  - Hesap silinince `usage`'daki kimlikleri boşaltmıyorum, sabit bir "silinmiş hesap" kimliğine çeviriyorum. Günlük özeti de "silinmiş hesaplar" satırına ekliyorum.
+  - Rezerv için tahmini maliyeti `model` USD mikro-cent olarak hesaplıyor, `chat` iletiyor, `billing` krediye çeviriyor.
+  - ADR 0004'ü güncelledim. JWT'yi servis doğruluyor. Hız sınırı gateway'de IP'ye, serviste kullanıcıya göre işliyor (Redis).
+  - Sağlayıcı token sayısını göndermezse `model` kendisi sayıyor ve az saymayı tercih ediyor. Bu kayıtta `usage_estimated = true` oluyor.
+  - Cevap akarken aynı istek tekrar gelirse ikinci cevap üretilmiyor, aynı `message_id` dönüyor. Kaldığı yerden devam etmeyi ilk sürüme koymadım.
+  - Anonim sohbet, üyelikten hemen sonra senkron olarak sahipleniliyor. Olayı yedek yol olarak tuttum.
+- 9 Aralık'ta takvimi değiştirdim. Faz 1'de yalnızca ilk mesajın API'lerini (account, chat, model) yazıyorum. billing, usage ve media-jobs API'lerini (#14–#16) kendi fazlarına taşıdım. Faz 2'nin kodu 14 Aralık haftasında başlıyor. LiteLLM önce sahte modelle çalışacağı için ilk gerçek API anahtarı Ocak ortasına kadar gerekmiyor. İlk demo yine Faz 4'te.
+- Python tarafında tek bir uv workspace kullanmaya karar verdim ve bunu ADR 0007'ye yazdım. Bütün servisler aynı `uv.lock` dosyasını paylaşacak. Servislerin birbirinin kodunu içe aktarmasını lint ile engelleyeceğim, her Docker imajına da yalnızca o servisin bağımlılıklarını kuracağım. Kararı hangi durumlarda yeniden düşüneceğim ADR'de yazıyor. Bu, #23'teki 2.1 maddesinin kararıydı.
+- account servisinin HTTP sözleşmesini yazdım (#11, `contracts/openapi/account.yaml`). Profil, KVKK onayları, hesap silme ve ücretsiz deneme uçları burada. Ziyaretçi deneme oturumunu doğrudan account'tan açıyor ve aldığı misafir token'ını `X-Trial-Token` başlığıyla taşıyor.
+  - Sözleşmeyi iki kez bağımsız incelemeden geçirdim ve bulunan sorunları düzelttim. Hesap silinince kullanıcı Keycloak'ta da kapatılıyor, silmeden önce de son beş dakika içinde giriş yapmış olması isteniyor. Zorunlu onaylar geri alınamıyor ve şimdilik yalnızca arayüzde denetleniyor. Sunucu tarafındaki denetimi Faz 3'te yazacağım.
+  - Bot saldırılarına karşı günlük toplam bir ücretsiz mesaj tavanı koydum. Bu tavanı ve IP eşiğini ileride admin panelden değiştirebileceğim, o zamana kadar değerler `.env` dosyasından okunacak.
+- chat servisinin HTTP sözleşmesini iki parçada yazdım (#12, `contracts/openapi/chat.yaml`). İlk parçada sohbet ve mesaj uçları ile akan cevabın kuralları var. Boş sohbet açılmıyor, sohbeti ilk mesaj açıyor. Kullanıcının bağlantısı koparsa cevap arkada tamamlanıyor ve kaydediliyor.
+  - İnceleme, aynı anda gelen isteklerin çift rezerv açabildiğini ve "Durdur" isteğinin başka bir sunucu sürecine düşünce cevabı durduramadığını gösterdi. İsteklerin sırasını netleştirdim ve bir sohbette aynı anda tek cevap akmasını veritabanı kuralına bağladım. "Durdur" artık yalnızca bir işaret koyuyor, cevabı bitiren her zaman onu üreten süreç oluyor.
+  - İkinci parçada misafir uçları ve anonim sohbetin sahiplenilmesi var. Misafirin aynı isteği tekrar göndermesi artık ikinci bir ücretsiz hak harcamıyor. Sahiplenme ucunu da yalnızca giriş sırasında bir deneme oturumu bağlandıysa çağırıyorum.
+- model servisinin sözleşmesinin ilk parçasını yazdım (#13, `contracts/openapi/model.yaml`). Burada kullanıcının model seçtiği liste ve chat'in kullandığı üç iç uç var: tahmin, cevap üretme ve durdurma. chat önce "hangi model, en fazla ne kadar tutar?" diye soruyor, bu tutarla kredi ayırıyor, sonra cevabı istiyor. Cevabın son olayında gerçek maliyet geliyor.
+  - Sohbet başlığı için yapay zekâ kullanmıyorum. Başlık, ilk mesajın ilk 50 karakteri oluyor ve kullanıcı istediği zaman değiştirebiliyor. Model listesinde de şimdilik fiyat göstermiyorum, çünkü kredi birimi henüz belli değil.
+  - İnceleme birkaç önemli boşluk buldu. Hata olayında token alanları boş olabilmeliydi, durdurma isteği cevap başlamadan gelirse kaçırılabiliyordu, tahmin de önbellek fiyatını hesaba katmıyordu. Bunları düzelttim. Sohbet modelin kaldıramayacağı kadar uzarsa artık açık bir hata dönüyor. Eski mesajları kırpma işini Faz 3'te yapacağım.
+- model sözleşmesinin ikinci parçası olan admin uçlarını yazdım ve #13'ü bitirdim. Admin buradan model ekliyor, değiştiriyor, aktif ve pasif yapıyor, fiyat giriyor ve yönlendirme kurallarını yazıyor.
+  - Yeni fiyat geçmişten başlayamıyor, en erken bir dakika sonra başlıyor. Henüz başlamamış bir fiyat yanlış girildiyse silinebiliyor, başlamış fiyat hiçbir zaman silinmiyor. Modeli aktif yapmak için eval şart değil, eval uçlarını Faz 4'e bıraktım. `default` ve `trial` kuralları silinemiyor, yalnızca değiştirilebiliyor. Bu iki kurala yalnızca metin modeli yazılabiliyor.
+  - İnceleme on beş bulgu çıkardı, hepsini düzelttim. En önemlileri şunlardı: metin modeli yanlış geçide yazılabiliyordu, iki admin aynı anda kural yazınca veritabanı kilitlenebiliyordu, sohbet yedek modele sığmıyorsa boşa bir yedek denemesi yapılıyordu, ileri tarihli bir zam akan cevabın rezervini aşabiliyordu.
+- 1.1'i örnek satırlarla gözden geçirme işini kapattım. İlk iki maddeyi inceledim. Üye ile misafir ayrımını ve iletişim tablosunu anlatan 3. ve 4. maddeleri atladım, bunları Faz 2–3'te kodu yazarken öğreneceğim.
+- Faz 2'nin ilk işinde (#24) repo kökünde uv workspace'i ve geliştirme araçlarını kurdum (`pyproject.toml`, `uv.lock`). Kodu ruff (lint ve biçim), mypy --strict ve pytest kontrol ediyor. Commit'ten önce pre-commit ruff'ı, mypy'yi, gitleaks'i, olay şemalarının ve OpenAPI'nin doğrulamasını çalıştırıyor. Kontrollerin hatalı dosyayı gerçekten yakaladığını denedim. Kurulum adımları kök `README.md`'de.
+- #25: GitHub Actions ile CI'ı kurdum (`.github/workflows/ci.yml`). Her PR'da ve `main`'e her girişte pre-commit kontrolleri, commit geçmişinde gitleaks taraması ve pytest çalışıyor. İlk denemede yeşil oldu. Python sürümünü `.python-version` ile 3.12'ye sabitledim. `main` için şimdilik branch koruması koymadım, CI kırmızıyken PR birleştirmiyorum (CONTRIBUTING, Git). İncelemeden sonra `main`'deki çalışmaların iptal edilmesini kapattım ve gitleaks'in haftada bir bütün geçmişi taramasını ekledim.
+- #26: Dependabot'u kurdum (`.github/dependabot.yml`). Her pazartesi 09:00'da Python paketleri, GitHub Actions eklentileri ve pre-commit kancaları için ayrı ayrı birer PR açıyor. Yeni çıkan sürüm için 3 gün bekliyor. Repo ayarlarından Dependabot'un güvenlik uyarılarını ve güvenlik güncellemelerini de açtım. Kullandığım bir pakette açık çıkınca uyarı geliyor ve açığı kapatan PR haftayı beklemeden açılıyor. CI'daki eklentileri commit SHA'sıyla sabitledim, Dependabot bunları da güncelliyor. Docker'ı (#30) ve Node paketlerini ilk dosyalarını yazınca ekleyeceğim.
+- Birleşen dalların GitHub'da kendiliğinden silinmesi için repo ayarını açtım ve birikmiş eski dalları temizledim.
+- #27: Docker hazırlığını yaptım. Kökte şimdilik boş bir `compose.yaml` açtım, profilleri ve komutları `infra/README.md`'ye yazdım. Temel parçalar (PostgreSQL, Redis, RabbitMQ) profilsiz ve her zaman açılıyor. `auth` profili Keycloak'ı, `obs` profili izleme araçlarını açıyor. Docker'ın bellek sınırını (`.wslconfig`) 4 GB'tan 6 GB'a çıkardım.
 - #28: PostgreSQL 18 ve Redis 8'i Docker'da çalıştırdım. Her servisin kendi veritabanı ve kendi kullanıcısı var. Bir servisin kullanıcısı başka bir servisin veritabanına bağlanamıyor, bunu denedim. Parolalar `.env` dosyasında duruyor, örneği `.env.example`'da. Dependabot artık bu imajların yeni sürümlerini de takip ediyor.
 - #17 ve #29: RabbitMQ'nun düzenine karar verdim ve RabbitMQ 4.4'ü Docker'a ekledim. Bütün olaylar tek bir exchange'e (`codit.events`) gidiyor, olay dinleyen her servisin tek bir kuyruğu var. Bir olay 5 kez işlenemezse o servisin ölü mektup kuyruğuna geçiyor. Düzen `infra/rabbitmq/definitions.json` dosyasında, nedenleri `contracts/events/README.md`'de yazılı. Bir deneme olayı gönderip doğru kuyruklara düştüğünü ve 5. başarısız denemede ölü mektup kuyruğuna geçtiğini gördüm. Şimdilik bütün servisler aynı RabbitMQ kullanıcısını kullanıyor, servis başına kullanıcıyı yayından önce açacağım.
 - Altyapıyı bağımsız bir incelemeden geçirdim. İnceleme iki düzeltme önerdi. PostgreSQL'in sağlık kontrolü ilk açılışta betik bitmeden geçebiliyordu, onu düzelttim. Tekrar deneme kurallarını da kuyruklardan policy'ye taşıdım, artık kuyrukları silmeden değiştirilebiliyorlar.
 - #8: Her olay için örnek olaylar yazdım (`contracts/events/examples/`) ve projenin ilk Python testini ekledim. Test, örneklerin şemaya uyduğunu, örneklerde şemada olmayan bir alan bulunmadığını ve bozuk olayların şemaya takıldığını kontrol ediyor. Şemayı ve bir örneği bilerek bozdum, test ikisini de yakaladı. Testler artık CI'da da çalışıyor. Bunun için `jsonschema` ve iki yardımcı paketi geliştirme bağımlılığı olarak ekledim.
 - #21: Sözleşme kontrolünün iki parçası çalışıyor, issue'yu kapattım. OpenAPI lint aracını (Spectral ya da Redocly) şimdi eklemedim, çünkü Node.js istiyor. Arayüzü yazarken Node.js projeye girince ekleyeceğim, bu işi Faz 3'ün listesine (#47) taşıdım.
 - #18: Admin işlemlerinin denetim kaydına karar verdim ve ADR 0008'e yazdım. Her servis kendi işlemlerinin kaydını kendi veritabanında, değişiklikle aynı transaction'da tutuyor. Kayıt tablosuna yalnızca satır eklenebiliyor, silme ve düzeltmeyi veritabanı reddediyor. Kararı bağımsız bir incelemeden geçirdim ve bulunan boşlukları kapattım. Kayıtların saklama süresini KVKK danışmanına soracağım (#19).
-- Gece yapılan ikinci dış incelemeyi (9 Aralık) repoyla karşılaştırdık. Bulguların çoğu doğru çıktı.
-  - Düzelttik: daha önce üye olmuş biri misafirken yazıp sonra giriş yaparsa sohbeti kayboluyordu. Artık `POST /me` profil zaten varken de bağlanmamış deneme oturumunu bağlıyor. Ortak bilgisayarda başkasının sohbeti hesaba geçmesin diye arayüz, giriş misafirin ikinci mesajıyla açılmadıysa önce kullanıcıya soruyor.
-  - Bu senaryo ve "kayıttan sonra taslak gider" senaryosu Faz 5 issue'suna (#49) uçtan uca test olarak eklendi.
-  - Düzelttik: başarısız yeniden üretme artık güncel cevap olmuyor. Güncel cevap en büyük başarılı sürüm (metni boş olmayan `completed` ya da `cancelled`; görsel/video `completed`). Başarılı cevabı olmayan sıranın kullanıcı mesajı, modele giden geçmişte sonraki kullanıcı mesajıyla birleştiriliyor; böylece kullanıcı ve model mesajları hep sırayla gidiyor. Kırpma da çift çift yapılıyor.
-  - Kapattık: misafir mesajı ve yurt dışı aktarım soruları ile hoş geldin kredisi kararı #19'a eklendi; account şemasındaki "çerez" ifadesi sözleşmeyle uyumlu hale getirildi (misafir token'ı `X-Trial-Token` başlığıyla gider); #47'deki eski başlık üretimi maddesi düzeltildi.
-  - Açık kalan: kayıttan sonra taslağın 402 alması, yönetim kararı bekliyor (#19).
+- 9 Aralık gecesi yapılan ikinci dış incelemeyi repoyla karşılaştırdım. Bulguların çoğu doğru çıktı.
+  - Daha önce üye olmuş biri misafirken yazıp sonra giriş yaparsa sohbeti kayboluyordu, bunu düzelttim. Artık `POST /me` profil zaten varken de bağlanmamış deneme oturumunu bağlıyor. Ortak bilgisayarda başkasının sohbeti hesaba geçmesin diye arayüz, giriş misafirin ikinci mesajıyla açılmadıysa önce kullanıcıya soruyor.
+  - Bu senaryoyu ve "kayıttan sonra taslak gider" senaryosunu Faz 5 issue'suna (#49) uçtan uca test olarak ekledim.
+  - Başarısız yeniden üretme artık güncel cevap olmuyor, bunu da düzelttim. Güncel cevap en büyük başarılı sürüm oluyor. Metni boş olmayan `completed` ya da `cancelled` cevabı başarılı sayıyorum, görsel ve videoda yalnızca `completed` olanı. Bir sıranın başarılı cevabı yoksa kullanıcı mesajı, modele giden geçmişte sonraki kullanıcı mesajıyla birleşiyor. Kullanıcı ve model mesajları hep sırayla gidiyor, kırpma da çift çift yapılıyor.
+  - Misafir mesajı ve yurt dışı aktarım sorularını, hoş geldin kredisi kararıyla birlikte #19'a ekledim. account şemasındaki "çerez" ifadesini sözleşmeye uydurdum, çünkü misafir token'ı `X-Trial-Token` başlığıyla gidiyor. #47'deki eski başlık üretimi maddesini de düzelttim.
+  - Kayıttan sonra taslağın 402 alması açık kaldı, yönetimin kararını bekliyor (#19).
 - #20: ADR 0006'nın iskeletini yazdım (`docs/adr/0006-dolar-fiyat-tl-tahsilat.md`). Belge henüz karar vermiyor. Üç seçeneği (TL fiyat, dolar fiyat ile TL tahsilat, dolar tahsilat), şu anki varsayımı ve karardan sonra netleşecek teknik konuları topluyor. Kurun sahibi ve kaynağı, kurun saklanması, yuvarlama, iade ve ters ibraz bu konular arasında. Avukata, muhasebeciye ve e-ticaret sorumlusuna gidecek soruları da içine yazdım. Taslağı bağımsız bir incelemeden geçirdim. İnceleme sonrası iade ve ters ibrazı, kurun elle düzeltilmesini ve POS'un her ay değişen tutarı destekleyip desteklemediği sorusunu ekledim. ROADMAP'te Faz 6'daki "TL fiyat tablosu" ifadesini seçenekten bağımsız yazdım.
 - #22: Faz 1'i kapatmadan önce `contracts/` klasörünü baştan sona gözden geçirdim. Dosyaların birbirini tutup tutmadığına baktım ve misafir mesajından hesap silmeye kadar sekiz senaryoyu adım adım yürüttüm. Bulduğum sorunları düzelttim:
   - chat'te kullanıcı mesajı ile ilk cevap aynı sıra numarasını taşıdığı için veritabanı kuralına takılıyordu. Kurala `role`'ü de ekledim.
@@ -269,6 +268,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #247'nin ikinci parçası: kurallar sayfasını yazdım. Otomatik seçimin ve ücretsiz denemenin modeli ile yedeği buradan değişiyor. Kurallar panelde artık `default` ve `trial` yerine Türkçe adlarıyla görünüyor.
 - #247'nin son parçası: işlem geçmişi sayfasını yazdım. Modellerde, fiyatlarda ve kurallarda kimin ne zaman neyi değiştirdiği eski ve yeni değeriyle görünüyor. Kendi işlemlerimde "Sen" yazıyor. Diğer yöneticilerin adı henüz görünmüyor, çünkü adları okuyan bir admin ucu yok.
 - #286: onay kutularını kayıt formuna taşıdım. Yeni üye artık ayrı onay sayfası görmüyor, doğrudan sohbete geçiyor. `account` ilk girişte formda işaretlenen onayları kendi kaydına yazıyor. Onay sayfası, metnin yeni sürümü çıkınca eski kullanıcılar için duruyor. Realm'i önceden yükleyen, `infra/README.md`'deki komutu bir kez çalıştırmalı.
+- Proje özetini biten işleri öne alacak şekilde yeniden düzenledim. Fazların durumunu ve altyapıdaki araçların ne işe yaradığını tabloyla anlattım. Maliyet raporunun verisinin hazır olduğunu, yalnızca ekranının kaldığını yazdım. Gelebilecek sorular bölümünü sildim.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları (#237), fiyat, kural ve işlem geçmişi ekranları da hazır (#247). Sıradaki iş yedeğe geçiş (#239). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
@@ -276,76 +276,41 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini gösterimden sonra soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.
 
-## Sahipsiz konular
+## Sonra karar vereceğim konular
 
-Belgelerde geçen ya da ürünün çalışması için gereken, ama hangi servisin yapacağı yazılı olmayan işler (2026-12-08 taraması). Her biri sırası gelince karara bağlanacak; öneriler kesin değildir.
+Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi servise koyacağıma henüz tam karar vermedim. Yanlarında önerim ve kararı vereceğim faz yazıyor.
 
-Olay listesinde karar verilecek (servisler arası akış):
+- **E-posta bildirimleri.** Abonelik bitiyor, ödeme alınamadı, fatura ve kampanya gibi e-postaları kimin göndereceği belli değil. Keycloak yalnızca kendi e-postalarını atıyor. Önerim `account`, çünkü kullanıcıyı ve pazarlama onayını o biliyor. Kararı Faz 9'da vereceğim (#53).
+- **Sohbete dosya yükleme.** Kullanıcının yüklediği görsel ve PDF'i hangi servisin alacağı belli değil. `media-jobs` yalnızca üretilen medyayla ilgileniyor. Önerim `chat`, dosyalar da MinIO'da duracak. Görsel için kararı Faz 8'de vereceğim (#52), PDF yayından sonraya kaldı.
+- **İçerik denetimi ve kullanıcı engelleme.** "İçerik denetçisi" rolü var, ama bu rolün bakacağı veri yok. Önerim şikâyetleri `chat`'te, engellemeyi `account`'ta tutmak. Faz 10'da yapacağım (#54).
+- **Kullanıcının verilerini indirmesi (KVKK).** Kullanıcının ayarlardan isteyeceği bir dosya olmasına 14 Aralık'ta karar verdim, Faz 5'te yazacağım. Dosyayı hangi servisin toplayacağını o zaman seçeceğim (#49).
+- **Beğenilerin otomatik model seçiminde kullanılması.** Beğenileri `chat` saklıyor, ucu, tablosu ve düğmeleri #201'de bitti. Router'ın bu veriyi `chat`'ten nasıl alacağına router v2'den önce karar vereceğim (#54). Silinen sohbetin beğenisi de silindiği için o zamana kadar silinenler veriye girmeyecek.
+- **Maliyet alarmı.** Maliyet belli bir tutarı geçince bana haber verecek. Faz 6'da, muhtemelen `usage` ve Grafana ile yapacağım (#50).
+- **Günlük döviz kuru.** Fiyatı dolar gösterip TL tahsil edersem günün kurunu bir servisin alması gerekiyor. ADR 0006 taslağında `billing`'i önerdim, karar Faz 6'dan önce verilecek. Kuru Faz 9'da kullanacağım (#53).
+- 🔴 **Sonradan düzeltilecek: silinen sohbet eğitim için de kayboluyor.** İzinli mesajları eğitim verisi olarak dışa aktaran işi henüz yazmadım. Bu veri benim için çok değerli, kaybetmek istemiyorum. Planı avukatın cevabından sonra Faz 5'te yapacağım (#49). Planım ve avukata soracaklarım [ADR 0009](adr/0009-sirlar-ve-mesaj-sifreleme.md)'da.
 
-1. Hesap silme. **Karar verildi (2026-12-08):** sahibi `account`, `user.deleted` olayı; her servis kendi kuralını uygular. `billing`'in saklama süresini muhasebeci ve KVKK danışmanı belirleyecek.
-2. Görsel/video için kredi. **Karar verildi (2026-12-08):** `media-jobs` işten önce `billing`'den rezerv ister; `billing` plan iznini (`features`) ve krediyi kontrol eder; `media.*` olaylarıyla kesinleştirir ya da iptal eder.
-3. Ücretsiz deneme mesajının maliyeti. **Karar verildi (2026-12-08):** olayda `workspace_id` ve `reservation_id` boş, `trial_session_id` dolu; `billing` atlar, `usage` kaydeder.
+### Karar verdiklerim
 
-Sahibi hiç olmayan sorumluluklar:
+Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
 
-4. E-posta bildirimleri (abonelik bitiyor, ödeme alınamadı, fatura, kampanya). Keycloak yalnızca kendi e-postalarını atar. Öneri: `account` (kullanıcıyı ve pazarlama onayını bilir). Kararı Faz 9'da vereceğim (#53).
-5. Sohbete dosya yükleme (görsel, PDF). `media-jobs` yalnızca üretilen medyayla ilgilidir. Öneri: `chat`, dosya MinIO'da. Görsel için kararı Faz 8'de vereceğim (#52), PDF yayından sonraya kaldı.
-6. Admin denetim logu. **Karar verildi (2026-12-10, ADR 0008):** her servis kendi `tbl_audit_logs` tablosunda, değişiklikle aynı transaction'da tutar.
-7. İçerik denetimi ve kullanıcı engelleme. "İçerik denetçisi" rolü var, işi yapacak veri yok. Öneri: şikâyetler `chat`'te, engelleme `account`'ta. Faz 10'da yapacağım (#54).
-8. KVKK veri indirme talebi. **Karar verildi (2026-12-14):** ayarlardan istenen bir dosya olacak, Faz 5'te yazılacak. Dosyayı hangi servisin toplayacağı o zaman seçilecek (#49).
-
-Sonraki fazlarda karar verilecek:
-
-9. Beğeni/beğenmeme verisi (router v2 buna dayanır). Sahibi `chat`. Ucu, tablosu ve düğmeleri #201'de bitti. Router'ın bu veriyi `chat`'ten nasıl alacağına router v2'den önce karar vereceğim (#54). Silinen sohbetin beğenisi de silindiği için o zamana kadar silinenler veriye girmeyecek.
-10. Maliyet alarmı. Faz 6 (#50), muhtemelen `usage` ve Grafana ile.
-11. Günlük döviz kuru (dolar fiyat, TL tahsilat). ADR 0006 taslağında öneri `billing`, karar Faz 6'dan önce. Kuru Faz 9'da kullanacağım (#53).
-12. 🔴 **Sonradan düzeltilecek: silinen sohbet eğitim için de kayboluyor.** İzinli mesajları eğitim verisi olarak dışa aktaran işi henüz yazmadım. Bu veri benim için çok değerli, kaybetmek istemiyorum. Planı avukatın cevabından sonra Faz 5'te yapacağım (#49). Planım ve avukata soracaklarım [ADR 0009](adr/0009-sirlar-ve-mesaj-sifreleme.md)'da.
+- **Hesap silme (8 Aralık).** İşi `account` başlatıyor ve `user.deleted` olayını yayınlıyor, her servis kendi verisine kendi kuralını uyguluyor. `billing`'in saklama süresini muhasebeci ve KVKK danışmanı belirleyecek.
+- **Görsel ve video için kredi (8 Aralık).** `media-jobs` işe başlamadan `billing`'den rezerv isteyecek. `billing` plan iznini (`features`) ve krediyi kontrol edecek, rezervi `media.*` olaylarıyla kesinleştirecek ya da iptal edecek.
+- **Ücretsiz deneme mesajının maliyeti (8 Aralık).** Olayda `workspace_id` ve `reservation_id` boş, `trial_session_id` dolu geliyor. `billing` bu olayı atlayacak, `usage` kaydedecek.
+- **Admin işlemlerinin kaydı (10 Aralık, ADR 0008).** Her servis kaydı kendi `tbl_audit_logs` tablosunda, değişiklikle aynı transaction'da tutuyor.
 
 ## Açık sorular ve engeller
 - Tahmindeki token sayısı bir yaklaşım olacak, kesin üst sınır değil. Gerçek maliyet rezervi aşarsa `billing`'in aradaki farkı nasıl düşeceği şemada yazmıyor. Buna Faz 5'te rezerv kodunu yazmadan önce karar vereceğim (#49).
 - Keycloak'ta e-posta ayarı yok, bu yüzden parola sıfırlama e-postası gidemiyor. Sayfa yine de "birazdan sana bir bağlantı gelecek" diyor. Dışarıdan kullanıcı almadan önce Faz 5'te düzelteceğim (#49).
 - Tarayıcı servislere arayüzün sunucusu üzerinden ulaşıyor. Bu yüzden Traefik bütün kullanıcıları tek IP'den görüyor, IP başına hız sınırı ve misafirin deneme hakkı bu haliyle yanlış çalışır. Gerçek IP'nin nasıl taşınacağını en geç Faz 5'teki misafir denemesinden önce çözeceğim (#49).
 - PostgreSQL'in benzersizlik hatası, çakışan değeri kendi ayrıntı satırında yazıyor (`Key (email)=(...) already exists`). `hide_parameters` bunu gizlemiyor. account'un `keycloak_sub` alanında bunu `ON CONFLICT DO NOTHING` ile çözdüm, çakışma hata vermiyor. Kişisel veri taşıyan bir alana UNIQUE koyan sonraki tablolarda da aynısını yapacağım.
-- Repo şimdilik kişisel GitHub hesabında; Codit organizasyonu açılınca oraya taşınacak. Dış inceleme bitti ve repoyu yeniden özele aldım. Git e-postasını GitHub'ın noreply adresine çevireceğim.
-- Kayıttan sonra taslak mesaj kredi olmadığı için 402 alıyor. Seçenekler: küçük, süreli, yalnızca ucuz modelde geçen bir hoş geldin kredisi (`trial` kaynağı; maliyet bizde, bot riski var) ya da kayıttan sonra plan seçme ekranı (Abacus'a yakın). Faz 5'ten önce yönetimle karar verilecek.
-- Sanal POS sağlayıcısının adı, API bilgileri, tekrarlayan ödeme desteği (e-ticaret sitelerini yöneten kişiye sorulacak).
+- Repo şimdilik kişisel GitHub hesabında; Codit organizasyonu açılınca oraya taşıyacağım. Dış inceleme bitti ve repoyu yeniden özele aldım. Git e-postasını GitHub'ın noreply adresine çevireceğim.
+- Kayıttan sonra taslak mesaj kredi olmadığı için 402 alıyor. Seçenekler: küçük, süreli, yalnızca ucuz modelde geçen bir hoş geldin kredisi (`trial` kaynağı; maliyet bizde, bot riski var) ya da kayıttan sonra plan seçme ekranı (Abacus'a yakın). Buna Faz 5'ten önce yönetimle karar vereceğim.
+- Sanal POS sağlayıcısının adı, API bilgileri, tekrarlayan ödeme desteği (e-ticaret sitelerini yöneten kişiye soracağım).
 - e-Arşiv entegratörü ve KDV (muhasebe).
 - KVKK metinleri ve yurt dışı aktarım (avukat/danışman).
 - Aylık API bütçesi ve maliyet alarm eşiği (yönetim).
 - `docs/DATA_RETENTION.md`'deki geçici sürelerin teyidi (KVKK danışmanı ve muhasebeci, #19). Anonim sohbet için önerim 7 gün.
 - Mesajları model eğitiminde kullanmak için avukata soracaklarım (ADR 0009): Açık rıza yeterli mi ve rıza metni neyi söylemeli? Kullanıcı iznini geri alırsa daha önce eğitilmiş modeller için ne yapmam gerekiyor? Claude, GPT ve Gemini'nin cevaplarını eğitimde kullanabilir miyim, yoksa yalnızca kullanıcının kendi mesajlarını mı kullanmalıyım? Hesabını silen kullanıcının mesajlarını saklayabilir miyim? Anonim hale gelmiş mesajlar hesap silindikten sonra veri setinde kalabilir mi? Sözleşmeyi avukatın cevabına göre hazırlatacağım.
 - Fiyatı dolar gösterip TL tahsil etmek yasal olarak uygun mu, e-Arşiv faturası nasıl kesilecek (muhasebeci/avukat).
-- Çok üyeli (kurumsal) çalışma alanında alan sahibi üyelerin sohbet içeriğini görebilecek mi? Öneri: hayır; sahip yalnızca sayıları (mesaj, kredi) görür, kullanıcı isterse tek bir sohbeti paylaşır. Kurumsal sürümden önce KVKK danışmanıyla karar verilecek.
+- Çok üyeli (kurumsal) çalışma alanında alan sahibi üyelerin sohbet içeriğini görebilecek mi? Öneri: hayır; sahip yalnızca sayıları (mesaj, kredi) görür, kullanıcı isterse tek bir sohbeti paylaşır. Buna kurumsal sürümden önce KVKK danışmanıyla karar vereceğim.
 - 1 kredi neye eşit olacak (kredi birimi; yönetim). Olaya dolar maliyeti gelir, `billing` krediye çevirir; birim bu çevirme oranıdır. Diğer billing soruları `services/billing/SCHEMA.md` içinde.
-
-## Bu hafta öğrendiklerim
-- Tablo, sütun türleri, birincil anahtar (PK), yabancı anahtar (FK), NULL, CHECK, index.
-- Bire-çok ilişkide FK "çok" tarafına konur (mesaj sohbetini gösterir).
-- Hesaplanabilen veri saklanmaz. Soft delete. Şifreleme ≠ hash.
-- Outbox ve processed_events tablolarının neden gerektiği.
-- Kredi defteri: giriş (tahsis) ve düşüş (hareket) ayrı satırlar. Satır silinmez, süresi dolan kredi yeni bir eksi satırla düşer.
-- Defter bakiyesi ile kullanılabilir bakiye farkı (kartta provizyon gibi); rezerv ve kesinleştirme.
-- Tekrar gelen olay tutarla değil, mesajın kimliğiyle (UNIQUE) tanınır.
-- Model fiyatı: giriş ve çıkış token'ı ayrı, 1 milyon token başına. Para float değil, küçük birimde tam sayı (mikro-cent).
-- Fiyat geçmişi: yeni fiyat yeni satırdır; mesaja, gönderildiği andan önce başlayan en son fiyat uygulanır.
-- Router kural tablosu ve yedek model; kuralda kullanılan model, yerine başkası seçilmeden pasifleştirilemez.
-- `workspace_id` (sahibi) ile `created_by` (başlatan) farkı; seçilen model (`selected_model_id`) ile kullanılan model (`model_id`) farkı.
-- Token ve kredi bilgileri cevabın (`assistant`) satırında durur; boş (NULL) ile 0 farklıdır.
-- Başka servisin kimliğini saklamak, onun tablosuna erişmek değildir (FK değil, sadece numara).
-- Şifreleme geri çözülür (mesajlar), hash çözülmez (parolalar).
-- Outbox: olay, iş verisiyle aynı anda giden kutusuna yazılır, ayrı bir program kuyruğa verir; haber kaybolmaz. Processed events: alan servisin "işlendi" listesi, tekrar gelen olay yok sayılır.
-- Para neden tam sayı: float ikilik sistemde bazı ondalıkları tam tutamaz (0,1 + 0,2 ≠ 0,3); JavaScript'te sayılar float olduğu için diller arası aktarımda da en küçük birimde tam sayı güvenlidir. Sütun adı birimi söyler (`price_usd_cents`).
-- `code` (kod için, değişmez) ile `name` (ekran için, değişebilir) farkı. Aynı serviste FK, farklı servislerde sadece numara.
-- Model kataloğu: `provider` (modeli yapan firma) ile `gateway` (bizim isteğin geçtiği yol: LiteLLM ya da fal.ai) farkı; yetenekler (`vision`, `tools`); router kuralında sadece `active` modeller kullanılır. Sağlayıcı key'leri LiteLLM'de, kullanıcı girişi Keycloak'ta.
-- Eval sonuçları (puan, hız, maliyet) router kurallarının dayanağıdır.
-- Senkron (HTTP) mu asenkron (olay) mu: gönderen, devam etmek için cevabı beklemek zorundaysa senkron; sadece haber veriyorsa asenkron.
-- Plan bir menü, abonelik bir sipariştir. Fiyat satış anında kayda kopyalanır, böylece geçmiş bozulmaz.
-- Keycloak "bu kişi gerçekten Ayşe mi?" sorusunu, `account` "Ayşe bizim üründe kim, hangi alanda, neye onay verdi?" sorusunu cevaplar. Diğer servisler `keycloak_sub`'ı değil, `account`'un verdiği `id`'yi kullanır.
-- Çoka-çok ilişki (bir kişi birçok alanda, bir alanda birçok kişi) ara tabloyla kurulur. Aynı ikili iki kez yazılamasın diye iki sütun birlikte birincil anahtar olur (bileşik anahtar).
-- Sohbetin hangi alanda olduğunu `workspace_id`, alan içinde kimin olduğunu `created_by` söyler.
-- KVKK onayları geçmiş olarak tutulur: geri alma da yeni satırdır; onaylanan metnin sürümü saklanır ki metin değişince yeniden onay istenebilsin.
-- Koşullu UNIQUE: benzersizlik yalnızca koşula uyan satırlara uygulanır (bir kullanıcının tek kişisel alanı olur, ekip alanı sınırsız).
-- Hash: aynı girdi hep aynı sonucu verir, sonuçtan geri gidilemez. IP'yi saklamadan "bu ziyaretçi daha önce geldi mi?" sorusu cevaplanır.
-- Mikroservis bağımsızlığı çalışma anıyla ilgilidir (ayrı konteyner, veritabanı, deploy); kodun tek repoda durması bunu bozmaz. uv workspace = servislerin ortak sürüm listesi (`uv.lock`), tek program demek değil.
-- Veritabanındaki zorunlu alan, formdaki yıldızlı alan gibidir: boşsa satır yazılmaz. Model alanı yalnızca başarılı mesajda zorunludur, çünkü model seçilmeden de hata olabilir.
-- Olayı gönderen servis sıkı olur, yalnızca tarif edilen alanları gönderir. Okuyan servis hoşgörülü olur, tanımadığı alanı atlar. Böylece yeni bir alan eklemek sistemi durdurmaz.

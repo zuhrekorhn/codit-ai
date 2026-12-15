@@ -39,7 +39,7 @@ Yasal cevap ve POS izin verirse B'yi seçmeyi öneriyorum. Şemaları buna göre
 ## Karar verilince netleşecek teknik konular
 Aşağıdakiler yasal cevaptan sonra vereceğim teknik kararlardır. Yanlarındaki öneriler kesin değil.
 
-1. **Kurun sahibi.** Kuru alan, saklayan ve ödemede kullanan tek servis olarak `billing`'i öneriyorum (STATUS, sahipsiz konu 11).
+1. **Kurun sahibi.** Kuru alan, saklayan ve ödemede kullanan tek servis olarak `billing`'i öneriyorum (STATUS, "Sonra karar vereceğim konular").
 2. **Kur kaynağı.** TCMB'nin döviz satış kuru mu, POS sağlayıcısının ya da bankanın kuru mu kullanılacak? Muhasebecinin söylediği kaynağı kullanmayı, cevap gelene kadar TCMB kurunu almayı öneriyorum.
 3. **Kurun saklanması.** Kaynak her yeni kur yayımladığında yeni bir satır yazılır. TCMB hafta sonu ve tatilde kur yayımlamıyor, 15:30'da yayımladığı kur da ertesi gün geçerli oluyor. Bu yüzden satır kurun yayım zamanını ve geçerli olduğu günü ayrı ayrı tutar. Kur, para gibi float tutulmaz. Kurun bir milyonla çarpılmış halini tam sayı olarak saklamayı öneriyorum. Sütun adı yönü ve birimi söyler: `try_per_usd_micro`. Örneğin 42,50 TL `42500000` olarak saklanır. TL kuruş, `price_usd_cents × try_per_usd_micro / 1.000.000` ile bulunur.
 4. **Kurun düzeltilmesi.** Kaynaktan yanlış kur gelirse eski satır değiştirilmez, düzeltilmiş kur yeni bir satır olarak yazılır. Admin kuru elle girerse ya da düzeltirse bu işlem ADR 0008'e göre `tbl_audit_logs`'a yazılır. Günlük kur alma işi admin verisini değiştirmediği için kayda yazmaz. Bunu kararda yeniden gözden geçireceğim.
