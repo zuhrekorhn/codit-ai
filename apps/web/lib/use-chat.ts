@@ -1,7 +1,7 @@
 // Ekrandaki sohbetin durumu: sorular, akan cevap ve hatalar. Ağ işleri lib/answer.ts'tedir.
 import { useEffect, useReducer, useState } from "react";
 
-import { type AnswerEvent, ask, cancel, follow, regenerate } from "./answer";
+import { type AnswerEvent, ask, cancel, follow, regenerate, type StartTrial } from "./answer";
 import { type Answer, isSuccessful, type OpenAnswer, type Turn } from "./turns";
 import { useModelChoice } from "./use-model-choice";
 
@@ -22,6 +22,8 @@ export type ChatEvents = {
   onStarted: (conversationId: string) => void;
   // Kullanıcı zorunlu bir metni henüz onaylamamış.
   onConsentRequired: () => void;
+  // Yalnızca misafirde vardır.
+  startTrial?: StartTrial;
 };
 
 type State = {
@@ -47,9 +49,10 @@ type Action =
   | { type: "answer"; key: string; event: AnswerEvent };
 
 export function useChat(
-  workspaceId: string,
+  // null: yazan bir misafir.
+  workspaceId: string | null,
   saved: SavedChat | undefined,
-  { onAsked, onStarted, onConsentRequired }: ChatEvents,
+  { onAsked, onStarted, onConsentRequired, startTrial }: ChatEvents,
 ) {
   const [state, dispatch] = useReducer(reduce, {
     conversationId: saved?.id ?? null,
@@ -100,13 +103,9 @@ export function useChat(
     dispatch({ type: "asked", key, text });
     onAsked();
     await model.whenSaved();
-    for await (const event of ask({
-      workspaceId,
-      conversationId: state.conversationId,
-      modelId: model.modelId,
-      text,
-      key,
-    })) {
+    const { conversationId } = state;
+    const question = { workspaceId, conversationId, modelId: model.modelId, text, key };
+    for await (const event of ask(question, startTrial)) {
       dispatch({ type: "answer", key, event });
       if (event.type === "started") onStarted(event.conversationId);
       if (isConsentRequired(event)) onConsentRequired();

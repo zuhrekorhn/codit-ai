@@ -136,3 +136,9 @@ test("eval yalnızca geliştirme modunda açıktır", async () => {
 
   expect(rules["script-src"]).toContain("'unsafe-eval'");
 });
+
+test("sayfanın içinde yalnızca bot denetiminin kutusu açılabilir", async () => {
+  const policy = (await proxy(new NextRequest(WEB))).headers.get("content-security-policy");
+
+  expect(policy).toContain("frame-src https://challenges.cloudflare.com;");
+});

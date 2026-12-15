@@ -5,7 +5,7 @@ import { browserClient } from "@codit/api-client/browser";
 import { loadVersions } from "./conversation";
 import type { Answer, Turn } from "./turns";
 
-export function useVersions(workspaceId: string, conversationId: string | null, turn: Turn) {
+export function useVersions(workspaceId: string | null, conversationId: string | null, turn: Turn) {
   const [loaded, setLoaded] = useState<Answer[]>([]);
   // null: sohbetin devam ettiği cevap.
   const [viewed, setViewed] = useState<Answer | null>(null);
@@ -17,7 +17,7 @@ export function useVersions(workspaceId: string, conversationId: string | null, 
     setState("idle");
     if (variant === turn.answer.variant) return setViewed(null);
     let version = loaded.find((item) => item.variant === variant);
-    if (!version && conversationId && turn.seq) {
+    if (!version && workspaceId && conversationId && turn.seq) {
       setState("loading");
       const versions = await loadVersions(browserClient(), workspaceId, conversationId, turn.seq);
       version = versions?.find((item) => item.variant === variant);
