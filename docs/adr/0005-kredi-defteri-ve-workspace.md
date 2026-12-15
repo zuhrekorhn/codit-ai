@@ -3,16 +3,16 @@
 Durum: Kabul edildi · Tarih: 2026-12-04
 
 ## Bağlam
-Gelir modeli aylık abonelik (içinde aylık kredi) + ek kredi paketi. Ödeme ve model çağrısı farklı servislerde. İlk sürüm bireysel kullanıcıya, ileride kurumsal müşteriye açılacak.
+Gelir modeli aylık abonelik ve ek kredi paketi. Aboneliğin içinde aylık kredi var. Ödeme ile model çağrısı farklı servislerde duruyor. İlk sürüm bireysel kullanıcıya, sonrası kurumsal müşteriye açılacak.
 
 ## Karar
-- Kredi bir bakiye alanı değil, silinmeyen hareket defteri (ledger). Bakiye hareketlerin toplamı.
-- Her kredinin kaynağı (abonelik, ek paket, deneme, düzeltme) ve son kullanma tarihi tutulur; önce süresi en erken dolan kredi harcanır.
-- Mesajdan önce tahmini tutar rezerve edilir, cevap bitince gerçek maliyetle kesinleştirilir; rezerv zaman aşımında kendiliğinden düşer.
-- Para ve maliyet tam sayı: maliyet USD mikro-cent, fiyat TL kuruş.
-  - *Güncelleme (2026-12-09):* Fiyatların dolar gösterilip TL tahsil edilmesi gündeme geldiği için satış fiyatı şimdilik USD cent (`price_usd_cents`) tutuluyor, tahsilat TL kuruş. Kesin karar ADR 0006'da verilecek.
-- Kullanıcıya ait tüm veri `workspace_id`'ye bağlı. İlk sürümde her kullanıcının tek, kişisel çalışma alanı var.
+- Krediyi bir bakiye alanında değil, satırları silinmeyen bir hareket defterinde (ledger) tutuyorum. Bakiye, hareketlerin toplamıdır.
+- Her kredinin kaynağını (abonelik, ek paket, deneme, düzeltme) ve son kullanma tarihini tutuyorum. Önce süresi en erken dolan kredi harcanır.
+- Mesajdan önce tahmini tutar rezerve edilir, cevap bitince gerçek maliyetle kesinleştirilir. Rezervin süresi dolunca ayrılan kredi kendiliğinden serbest kalır.
+- Parayı ve maliyeti tam sayı tutuyorum. Maliyet USD mikro-cent, fiyat TL kuruş.
+  - *Güncelleme (2026-12-09):* Fiyatı dolar gösterip TL tahsil etmek gündeme geldi. Bu yüzden satış fiyatını şimdilik USD cent (`price_usd_cents`), tahsilatı TL kuruş tutuyorum. Kesin karar ADR 0006'da verilecek.
+- Kullanıcıya ait bütün veriyi `workspace_id`'ye bağlıyorum. İlk sürümde her kullanıcının tek, kişisel bir çalışma alanı var.
 
 ## Sonuçlar
-- Artı: denetimde her kuruşun izi sürülür; bakiye eksiye düşmez; kurumsala geçiş sadece üyelik eklemek demek.
-- Eksi: tek bir bakiye alanına göre sorgular biraz daha karmaşık; bakiye için özet/önbellek gerekebilir.
+- Artı: Denetimde her kuruşun izini sürebiliyorum. Kurumsal sürüme geçmek için yalnızca üyelik eklemem yetiyor. Bakiye eksiye düşmüyor.
+- Eksi: Sorgular tek bir bakiye alanına göre biraz daha karmaşık. Bakiye için özet ya da önbellek gerekebilir.

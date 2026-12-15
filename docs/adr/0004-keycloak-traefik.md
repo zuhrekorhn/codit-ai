@@ -3,23 +3,23 @@
 Durum: Kabul edildi · Tarih: 2026-12-04
 
 ## Bağlam
-Kayıt, giriş, şifre sıfırlama, roller (kullanıcı, admin, içerik denetçisi) ve ileride kurumsal SSO gerekiyor. Tüm dış trafiğin tek kapıdan girmesi gerekiyor.
+Kayıt, giriş, şifre sıfırlama ve roller (kullanıcı, admin, içerik denetçisi) gerekiyor. İleride kurumsal SSO da gerekecek. Dışarıdan gelen bütün trafiğin de tek kapıdan girmesini istiyorum.
 
 ## Karar
-- Kimlik: kendi sunucumuzda Keycloak. Servisler kimlik doğrulama yazmaz, sadece JWT doğrular.
-- Gateway: Traefik. Yönlendirme, TLS, JWT doğrulama ve hız sınırı burada.
+- **Kimlik:** Keycloak'ı kendi sunucumuzda çalıştırıyorum. Servislerde kimlik doğrulama yazmıyorum, servisler yalnızca JWT'yi doğruluyor.
+- **Gateway:** Traefik'i seçtim. Yönlendirme, TLS, JWT doğrulama ve hız sınırı burada olacak.
 
 ## Sonuçlar
-- Artı: güvenlik açısından en riskli kod (kimlik) sıfırdan yazılmıyor; SSO'ya hazır; Traefik Docker ile kendiliğinden çalışır.
-- Eksi: Keycloak'ın arayüzü ve ayarları öğrenme gerektirir; ayrı bir bileşen olarak işletilmesi gerekir.
+- Artı: Güvenlik açısından en riskli kodu, yani kimliği sıfırdan yazmıyorum. Keycloak SSO'ya hazır, Traefik de Docker ile kendiliğinden çalışıyor.
+- Eksi: Keycloak'ın arayüzünü ve ayarlarını öğrenmem gerekiyor. Ayrı bir bileşen olarak işletmem de gerekiyor.
 
 ## Güncelleme (2026-12-09)
 
-JWT doğrulama gateway'de değil, her serviste yapılır. Gateway yönlendirme, TLS ve IP bazlı hız sınırını üstlenir.
+JWT doğrulamayı gateway'den servislere taşıdım. Gateway yönlendirmeyi, TLS'i ve IP'ye göre hız sınırını üstleniyor.
 
-- Traefik'in açık kaynak sürümünde hazır JWT doğrulama yoktur (ücretli sürümde vardır); açık kaynakta bir eklenti gerekir, bu da ek bağımlılık ve risk demektir.
-- Servisler token'ı zaten okur (`uid`, `wids`, roller; bkz. `contracts/openapi/README.md`). İmzayı doğrulamak Keycloak'ın açık anahtarlarıyla (JWKS) yerel bir işlemdir, ağ çağrısı gerektirmez. Ortak kod `libs/platform`'dadır.
-- Her servis kendi doğruladığı için gateway'deki bir hata ya da gateway'i atlayan bir istek servislere yetkisiz erişim sağlamaz.
+- Traefik'in açık kaynak sürümünde hazır JWT doğrulama yok, yalnızca ücretli sürümünde var. Açık kaynakta bir eklenti kullanmam gerekirdi, bu da ek bağımlılık ve risk demekti.
+- Servisler token'daki `uid`, `wids` ve rolleri zaten okuyor (`contracts/openapi/README.md`). İmzayı Keycloak'ın açık anahtarlarıyla (JWKS) kendi içlerinde doğruluyorlar, her istek için ağ çağrısı gerekmiyor. Ortak kod `libs/platform`'da.
+- Her servis token'ı kendisi doğruladığı için gateway'deki bir hata ya da gateway'i atlayan bir istek yetkisiz erişim sağlamaz.
 
 Hız sınırı iki katmandır:
 

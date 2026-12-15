@@ -8,7 +8,7 @@ Para kazanma yolumuz aylık abonelik ve ek kredi paketi olacak. Yönetim panelin
 
 ## Neredeyim
 
-İşi 10 faza böldüm. İlk üç fazı bitirdim, dördüncü fazın yönetim paneli ve model seçimi kısmını da yazdım. Üçüncü fazı ilk planda 10 Ocak'ta bitirecektim, 14 Aralık'ta bitirdim.
+İşi 10 faza böldüm. İlk üç fazı bitirdim, dördüncü fazın yönetim paneli ve model seçimi kısmını da yazdım.
 
 | Faz | Ne yapıyorum | Durum |
 | --- | --- | --- |
