@@ -295,6 +295,20 @@ docker compose exec keycloak sh -c 'cd /tmp; k=/opt/keycloak/bin/kcadm.sh; c=/tm
 
 İkinci ayar (`baseUrl`) hata sayfasındaki "Codit AI'a dön" bağlantısının adresidir. Staging'de orada arayüzün kendi adresi yazmalı.
 
+### Kayıt formundaki onay kutuları
+
+Kutular realm dosyasındaki kullanıcı profilinde tanımlı (`signup_terms`, `signup_privacy_notice`, `signup_product_improvement`). Cümleleri temanın `messages_tr.properties` dosyasında. Neden böyle çalıştıkları ADR 0013'te.
+
+Bir metnin yeni sürümü çıkınca realm dosyasında o kutunun üç yerindeki sürümü (`options`, `inputOptionLabels` ve bağlantının adresi) `compose.yaml`'daki sürümle aynı yaparım. `tests/infra/test_signup_form.py` ikisinin aynı olduğunu denetler.
+
+Bağlantılarda arayüzün yerel adresi yazıyor. Staging'de `baseUrl` ve `redirectUris` gibi onlar da değişmeli.
+
+Realm'i #286'dan önce yüklediysen ya da kutuları değiştirdiysen, yeni formu realm'i silmeden şu komutla yükleyebilirsin. Kullanıcılar yerinde kalır:
+
+```powershell
+uv run python -c "import json; p = json.load(open('infra/keycloak/realm/codit-realm.json', encoding='utf-8'))['components']['org.keycloak.userprofile.UserProfileProvider'][0]; print(json.dumps(json.loads(p['config']['kc.user.profile.config'][0])))" | docker compose exec -T keycloak sh -c 'cd /tmp; LC_ALL=C sed s/^[^{]*// > profil.json; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k update authentication/required-actions/VERIFY_PROFILE --config $c -r codit -s enabled=false && $k update users/profile --config $c -r codit -f profil.json; rm -f $c profil.json'
+```
+
 ### Realm dosyasını değiştirince
 
 Realm'i #195'ten önce yüklediysen aşağıdaki gibi yeniden yükle. Yoksa onaylar token'a girmez ve `chat` her mesajı `403 consent_required` ile reddeder.

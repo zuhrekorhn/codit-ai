@@ -92,6 +92,21 @@ def consent_states(
     )
 
 
+def signup_decisions(
+    policy: ConsentPolicy, approved: Iterable[ConsentDocument]
+) -> tuple[ConsentDecision, ...]:
+    """Kayıt formunda işaretlenen metinlerden kaydedilecek olanlar.
+
+    Güncel olmayan sürüme verilen onay sayılmaz, o metni onay ekranı yeniden sorar.
+    """
+    asked = policy.required + policy.optional
+    return tuple(
+        ConsentDecision(document.consent_type, document.version, granted=True)
+        for document in approved
+        if document in asked
+    )
+
+
 def granted_required(states: Iterable[ConsentState]) -> frozenset[str]:
     """Verilmiş zorunlu onaylar, token'daki yazılışıyla. Eski sürüme verilmiş onay da sayılır.
 

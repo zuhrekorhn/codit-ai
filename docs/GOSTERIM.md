@@ -21,8 +21,8 @@ Bu belge gösterimde sırayla ne yapacağımı anlatır. Gösterim 10 dakika kad
 
 | Adım | Ne yaparım | Ne söylerim |
 | --- | --- | --- |
-| 1 | Sitede "Giriş yap"a basar, yeni bir kullanıcıyla üye olurum. E-posta olarak `gosterim@codit.test` gibi uydurma bir adres yazarım. | Parolayı bizim kodumuz görmüyor. Giriş işini Keycloak adlı hazır ve yaygın bir program yapıyor. |
-| 2 | Onay ekranında iki zorunlu kutuyu işaretler, "Devam et"e basarım. | Hiçbir kutu önceden işaretli gelmiyor. Verilen her karar tarihiyle saklanıyor. Metinler şimdilik taslak. |
+| 1 | Sitede "Giriş yap"a, sonra "Üye ol"a basarım. Formu doldururum. E-posta olarak `gosterim@codit.test` gibi uydurma bir adres yazarım. | Parolayı bizim kodumuz görmüyor. Giriş işini Keycloak adlı hazır ve yaygın bir program yapıyor. |
+| 2 | Formun altındaki iki zorunlu kutuyu işaretler, "Üye ol"a basarım. Sohbet ekranı açılır. | Hiçbir kutu önceden işaretli gelmiyor. Verilen her karar tarihiyle saklanıyor. Metinler şimdilik taslak. |
 | 3 | "Merhaba" yazıp Enter'a basarım. | Model seçmedim, "Otomatik" yazıyor. Modeli sistem seçti. Cevabın altında hangi modelin cevapladığı yazıyor. |
 | 4 | Mesaj kutusundaki "Otomatik"e basar, "Ayrıntılı örnek model"i seçer ve yeni bir soru sorarım. | Kullanıcı isterse modeli kendisi seçiyor. Cevaplarda başlık, tablo ve kod düzgün görünüyor. |
 | 5 | Cevabı beğenirim, sonra "Yeniden üret"e basarım. | Beğeniler, hangi modelin daha iyi cevap verdiğini anlamamıza yarayacak. |

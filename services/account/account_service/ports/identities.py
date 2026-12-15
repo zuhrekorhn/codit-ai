@@ -2,6 +2,7 @@
 
 from typing import Protocol
 
+from account_service.domain.consent import ConsentDocument
 from account_service.domain.profile import TokenClaims
 
 
@@ -15,6 +16,12 @@ class IdentityProvider(Protocol):
 
         Yazılamazsa hata fırlatır. Tekrar yazmak zararsızdır.
         """
+        ...
+
+
+class SignupForm(Protocol):
+    async def approved_documents(self, subject: str) -> tuple[ConsentDocument, ...]:
+        """Kişinin üye olurken işaretlediği metinler, formda gösterilen sürümleriyle."""
         ...
 
 

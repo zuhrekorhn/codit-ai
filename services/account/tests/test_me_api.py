@@ -41,13 +41,16 @@ class Keycloak:
 
     def __init__(self) -> None:
         self.status = 204
+        self.attributes: dict[str, list[str]] = {}
         self.updates: list[dict[str, Any]] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         if request.url.path.endswith("/token"):
             return httpx2.Response(200, json={"access_token": "t-1", "expires_in": 300})
         if request.method == "GET":
-            return httpx2.Response(200, json={"email": "ayse@codit.test"})
+            return httpx2.Response(
+                200, json={"email": "ayse@codit.test", "attributes": self.attributes}
+            )
         self.updates.append(json.loads(request.content)["attributes"])
         return httpx2.Response(self.status)
 
@@ -232,6 +235,19 @@ def test_onaylar_keycloaka_yazilir(client: TestClient, keycloak: Keycloak) -> No
     client.post("/v1/me/consents", json={"consents": [TERMS, NOTICE]})
 
     assert keycloak.updates[-1]["consents"] == ["privacy_notice:v1", "terms:v1"]
+
+
+def test_kayit_formunda_onay_veren_kullaniciya_yeniden_sorulmaz(
+    client: TestClient, keycloak: Keycloak
+) -> None:
+    keycloak.attributes = {"signup_terms": ["v1"], "signup_privacy_notice": ["v1"]}
+
+    assert client.post("/v1/me").json()["consents_required"] == []
+
+    assert keycloak.updates[-1]["consents"] == ["privacy_notice:v1", "terms:v1"]
+    saved = {item["consent_type"]: item for item in client.get("/v1/me/consents").json()["items"]}
+    assert saved["terms"]["granted"] is True
+    assert saved["terms"]["updated_at"] is not None
 
 
 def test_onay_keycloaka_yazilamazsa_503_profil_acilisinda_yazilir(

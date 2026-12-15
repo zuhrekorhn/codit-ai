@@ -1,4 +1,4 @@
-"""Kullanıcının Keycloak'taki kaydı: kimliklerin yazılması girişin kapatılması ve silme.
+"""Kullanıcının Keycloak'taki kaydı: kimlikler, kayıt formundaki onaylar, kapatma ve silme.
 
 ports/identities.py arayüzünün gerçek hali.
 """
@@ -6,7 +6,7 @@ ports/identities.py arayüzünün gerçek hali.
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, get_args
 from urllib.parse import quote
 
 import httpx2
@@ -17,6 +17,7 @@ from codit_platform.http_client import (
     ServiceUnavailableError,
 )
 
+from account_service.domain.consent import ConsentDocument, ConsentType
 from account_service.domain.profile import TokenClaims
 from account_service.ports.identities import IdentityProviderUnavailableError
 
@@ -28,6 +29,11 @@ CLIENT_ID = "account-service"
 # Keycloak güncellemede bu alanları da ister, yoksa isteği reddeder. "enabled" bilerek yok:
 # gönderilseydi yanlış paroladan geçici olarak kilitlenmiş hesabın kilidi açılırdı.
 _KEPT_FIELDS = ("username", "email", "firstName", "lastName")
+
+
+# Kayıt formundaki onay kutuları, ör. signup_terms (infra/keycloak/realm/codit-realm.json).
+# Değeri, kullanıcıya gösterilen metnin sürümüdür.
+_SIGNUP_PREFIX = "signup_"
 
 
 class KeycloakIdentityProvider:
@@ -46,6 +52,18 @@ class KeycloakIdentityProvider:
             "consents": sorted(claims.consents),
         }
         await self._request("PUT", path, _kept(user) | {"attributes": attributes})
+
+    async def approved_documents(self, subject: str) -> tuple[ConsentDocument, ...]:
+        user = (await self._request("GET", _user_path(subject))).json()
+        attributes = user.get("attributes", {})
+        types: tuple[ConsentType, ...] = get_args(ConsentType)
+        return tuple(
+            ConsentDocument(consent_type, version)
+            for consent_type in types
+            for version in attributes.get(f"{_SIGNUP_PREFIX}{consent_type}", [])
+            # İşaretlenmeyen kutu boş değer olarak gelir.
+            if version
+        )
 
     async def close(self, subject: str) -> None:
         path = _user_path(subject)

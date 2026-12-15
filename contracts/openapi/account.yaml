@@ -33,6 +33,10 @@ paths:
         user.registered outbox'a yazılır. Sonra uid ve wids Keycloak'ta kullanıcıya
         yazılır; arayüz token'ı yeniler.
 
+        Kullanıcının henüz hiç onay kararı yoksa kayıt formunda işaretlediği onaylar
+        Keycloak'tan okunur ve tbl_consents'e yazılır (ADR 0013). Formdaki sürüm güncel
+        değilse o onay yazılmaz ve consents_required'da kalır.
+
         Profil zaten varsa yeni profil açılmaz (deneme oturumu yine bağlanabilir,
         aşağıya bkz.), 200 döner ve Keycloak'a yazma
         gerekiyorsa yeniden denenir. uid, wids ya da consents token'da farklıysa yazma

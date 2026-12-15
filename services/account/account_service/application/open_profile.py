@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from account_service.application.consents import ListConsents
+from account_service.application.consents import ImportSignupConsents
 from account_service.domain.consent import ConsentState, granted_required
 from account_service.domain.profile import (
     AccountDeletedError,
@@ -27,11 +27,11 @@ class OpenProfile:
         self,
         profiles: ProfileRepository,
         identities: IdentityProvider,
-        list_consents: ListConsents,
+        import_consents: ImportSignupConsents,
     ) -> None:
         self._profiles = profiles
         self._identities = identities
-        self._list_consents = list_consents
+        self._import_consents = import_consents
 
     async def __call__(
         self, subject: str, name: str | None, token: TokenClaims | None = None
@@ -51,7 +51,7 @@ class OpenProfile:
             raise AccountDeletedError
         # Profil kaydedildikten sonra yazılır. Yazılamazsa hata çağırana çıkar, profil açık
         # kalır ve sonraki girişte yeniden denenir.
-        consents = await self._list_consents(profile.user_id)
+        consents = await self._import_consents(subject, profile.user_id)
         claims = TokenClaims(profile.ids, granted_required(consents))
         if token != claims:
             await self._identities.save_claims(subject, claims)

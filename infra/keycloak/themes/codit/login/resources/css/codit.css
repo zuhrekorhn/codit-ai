@@ -167,6 +167,52 @@
   margin: 0;
 }
 
+/* Kayıt formundaki onay kutuları. Cümle kutunun sağında, metnin bağlantısı cümlenin devamında. */
+.pf-v5-c-login .pf-v5-c-form__group:has([name^="signup_"]) {
+  position: relative;
+  padding-left: 1.75rem;
+  font-size: 0.875rem;
+
+  /* Kutular birbirine yazı alanlarından daha yakın durur. */
+  & + & {
+    margin-top: -0.75rem;
+  }
+
+  /* Keycloak buraya alanın koddaki adını yazar. Kutunun adı yanındaki cümledir. */
+  & > .pf-v5-c-form__group-label {
+    display: none;
+  }
+
+  & > div > div {
+    display: inline;
+  }
+
+  & [type="checkbox"] {
+    position: absolute;
+    top: 0.125rem;
+    left: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    accent-color: var(--primary);
+  }
+
+  & [type="checkbox"]:focus-visible {
+    outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+
+  & [type="checkbox"][aria-invalid="true"] {
+    outline: 1px solid var(--destructive);
+    outline-offset: 1px;
+  }
+
+  /* Keycloak yıldızı yalnızca kendi "zorunlu" ayarında koyar, kutularda o ayar çalışmıyor. */
+  & :is(#signup_terms-empty, #signup_privacy_notice-empty) + div label::after {
+    color: var(--destructive);
+    content: " *";
+  }
+}
+
 /* Düğmeler */
 .pf-v5-c-login .pf-v5-c-button {
   border-radius: calc(var(--radius) * 0.8);

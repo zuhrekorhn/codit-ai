@@ -13,6 +13,7 @@ from codit_platform.http_client import (
 )
 
 from account_service.adapters.keycloak import KeycloakIdentityProvider
+from account_service.domain.consent import ConsentDocument
 from account_service.domain.profile import AssignedIds, TokenClaims
 from account_service.ports.identities import IdentityProviderUnavailableError
 
@@ -110,6 +111,27 @@ async def test_yazilamazsa_servis_yok_hatasi_verir(field: str, status: int) -> N
 
     with pytest.raises(ServiceUnavailableError):
         await _provider(keycloak).save_claims("kc-1", CLAIMS)
+
+
+async def test_kayit_formunda_isaretlenen_metinler_okunur() -> None:
+    keycloak = Keycloak()
+    keycloak.user["attributes"] |= {
+        "signup_terms": ["", "v1"],
+        "signup_privacy_notice": ["v1"],
+        "signup_product_improvement": [""],
+        "consents": ["marketing:v1"],
+    }
+
+    approved = await _provider(keycloak).approved_documents("kc-1")
+
+    assert approved == (ConsentDocument("terms", "v1"), ConsentDocument("privacy_notice", "v1"))
+
+
+async def test_formdan_gelmeyen_kullanicinin_isaretledigi_metin_yoktur() -> None:
+    keycloak = Keycloak()
+    del keycloak.user["attributes"]
+
+    assert await _provider(keycloak).approved_documents("kc-1") == ()
 
 
 @pytest.mark.parametrize("status", [204, 404])

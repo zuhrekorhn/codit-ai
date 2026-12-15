@@ -17,6 +17,7 @@ export interface paths {
         /**
          * Girişte profili açar, misafir oturumunu bağlar
          * @description uid'siz token kabul eden tek uçtur. Token'daki sub tanınmıyorsa tek transaction içinde profil, kişisel çalışma alanı ve owner üyeliği açılır, user.registered outbox'a yazılır. Sonra uid ve wids Keycloak'ta kullanıcıya yazılır; arayüz token'ı yeniler.
+         *     Kullanıcının henüz hiç onay kararı yoksa kayıt formunda işaretlediği onaylar Keycloak'tan okunur ve tbl_consents'e yazılır (ADR 0013). Formdaki sürüm güncel değilse o onay yazılmaz ve consents_required'da kalır.
          *     Profil zaten varsa yeni profil açılmaz (deneme oturumu yine bağlanabilir, aşağıya bkz.), 200 döner ve Keycloak'a yazma gerekiyorsa yeniden denenir. uid, wids ya da consents token'da farklıysa yazma gerekir. Aynı anda gelen iki istekte ikinci profil keycloak_sub UNIQUE kuralı yüzünden açılmaz, istek var olan profille 200 alır.
          *     Keycloak'a yazma başarısız olursa profil açık kalır ama 503 döner; arayüz biraz bekleyip bu ucu yeniden çağırır (sonraki çağrı 200 alır).
          *     Deneme oturumu hem 201 hem 200 yolunda bağlanır: X-Trial-Token geldiyse ve oturum henüz hiçbir hesaba bağlanmamışsa (claimed_at boş) kullanıcıya bağlanır. Bağlama tek bir koşullu güncellemedir (yalnızca claimed_at boşsa), böylece aynı anda gelen iki giriş oturumu iki hesaba bağlayamaz. Geçersiz, süresi dolmuş ya da başka hesaba bağlanmış token girişi engellemez, yok sayılır.

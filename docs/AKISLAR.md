@@ -19,25 +19,25 @@ Tablolarda adı geçen parçalar:
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
 | --- | --- | --- |
 | 1 | "Giriş yap" düğmesine basar. | Arayüz onu Keycloak'ın sayfasına yollar. Sayfa bizim logomuzu ve renklerimizi taşır. |
-| 2 | Adını, e-postasını ve parolasını yazıp üye olur. | Keycloak kaydını açar ve onu bize geri gönderir. |
-| 3 | Bekler, bu bir iki saniye sürer. | `account` profilini ve kişisel çalışma alanını açar, kimliklerini Keycloak'a yazar. Diğer servisler onu bu kimliklerle tanır. |
-| 4 | Onay ekranını görür. | İkinci akış başlar. |
+| 2 | Adını, e-postasını ve parolasını yazar. Kullanıcı sözleşmesi ve aydınlatma metni kutularını işaretler, isterse ürünü geliştirme iznini de verir. "Üye ol"a basar. | Keycloak kaydını açar, işaretlenen metinlerin sürümünü saklar ve onu bize geri gönderir. |
+| 3 | Bekler, bu bir iki saniye sürer. | `account` profilini ve kişisel çalışma alanını açar, formdaki onayları kendi kaydına yazar, kimliklerini Keycloak'a yazar. Diğer servisler onu bu kimliklerle tanır. |
+| 4 | Sohbet ekranını görür. | Üçüncü akış başlar. |
 
-**Bir şey ters giderse:** Profil hazırlanamazsa "Hesabın henüz hazır değil" yazısını ve "Tekrar dene" düğmesini görür. Giriş yarıda kalırsa ana sayfada "Giriş tamamlanamadı" yazar. E-postasıyla açılmış bir hesap varsa üye olma sayfası giriş yapmasını söyler.
+**Bir şey ters giderse:** Zorunlu bir kutuyu boş bırakırsa formda "Üye olmak için bu kutuyu işaretle" yazar. Profil hazırlanamazsa "Hesabın henüz hazır değil" yazısını ve "Tekrar dene" düğmesini görür. Giriş yarıda kalırsa ana sayfada "Giriş tamamlanamadı" yazar. E-postasıyla açılmış bir hesap varsa üye olma sayfası giriş yapmasını söyler.
 
 **Bakılacak dosyalar:** [auth-routes.ts](../packages/bff/src/auth-routes.ts), [messages_tr.properties](../infra/keycloak/themes/codit/login/messages/messages_tr.properties), [open_profile.py](../services/account/account_service/application/open_profile.py)
 
-## 2. Onay verme
+## 2. Onay ekranı
+
+Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı eksikse görür. Örneğin sözleşmenin yeni sürümü yayımlanmıştır ya da hesabı, kutular kayıt formuna eklenmeden önce açılmıştır.
 
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
 | --- | --- | --- |
-| 1 | İki zorunlu kutu görür: kullanıcı sözleşmesi ve aydınlatma metni. İki de isteğe bağlı kutu görür: ürünü geliştirme izni ve kampanya e-postaları. Hiçbiri önceden işaretli değildir. | `account` hangi onayların eksik olduğunu söyler. |
+| 1 | Eksik olan zorunlu metinlerin ve daha önce karar vermediği isteğe bağlı izinlerin kutularını görür. Hiçbiri önceden işaretli değildir. | `account` hangi onayların eksik olduğunu söyler. |
 | 2 | Kutuları işaretleyip "Devam et" düğmesine basar. | Her karar, metnin sürümüyle birlikte yeni bir satır olarak yazılır. "Hayır" da kaydedilir. |
 | 3 | Sohbet ekranına geçer. | Zorunlu onaylar Keycloak'a da yazılır. `chat` her soruda onlara bakar. |
 
 **Onaylamazsa:** Soru soramaz. İsterse çıkış yapabilir ya da aynı ekrandaki "Hesabımı sil" ile hesabını silebilir (5. akış).
-
-**Metin değişirse:** Yeni sürüm yayımlanınca aynı ekranı bir kez daha görür.
 
 **Fikrini değiştirirse:** Sol altta adına basıp "İzinlerim"i seçer. İsteğe bağlı izinlerini orada tek düğmeyle verir ya da geri alır. Her değişiklik yeni bir satır olarak yazılır, eski kararı silinmez. Onayladığı metinleri ve onay tarihlerini de aynı ekranda görür. Zorunlu onayı geri almak için hesabını silmesi gerekir.
 

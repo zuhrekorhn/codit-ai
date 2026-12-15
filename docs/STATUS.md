@@ -268,6 +268,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #247'nin ilk parçası: modelin fiyat geçmişini ve yeni fiyat formunu yazdım. Fiyat hemen ya da ileri bir tarihte başlıyor. Henüz başlamamış fiyat silinebiliyor. Onay penceresini model açıp kapatmayla ortak bir bileşene çıkardım.
 - #247'nin ikinci parçası: kurallar sayfasını yazdım. Otomatik seçimin ve ücretsiz denemenin modeli ile yedeği buradan değişiyor. Kurallar panelde artık `default` ve `trial` yerine Türkçe adlarıyla görünüyor.
 - #247'nin son parçası: işlem geçmişi sayfasını yazdım. Modellerde, fiyatlarda ve kurallarda kimin ne zaman neyi değiştirdiği eski ve yeni değeriyle görünüyor. Kendi işlemlerimde "Sen" yazıyor. Diğer yöneticilerin adı henüz görünmüyor, çünkü adları okuyan bir admin ucu yok.
+- #286: onay kutularını kayıt formuna taşıdım. Yeni üye artık ayrı onay sayfası görmüyor, doğrudan sohbete geçiyor. `account` ilk girişte formda işaretlenen onayları kendi kaydına yazıyor. Onay sayfası, metnin yeni sürümü çıkınca eski kullanıcılar için duruyor. Realm'i önceden yükleyen, `infra/README.md`'deki komutu bir kez çalıştırmalı.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları (#237), fiyat, kural ve işlem geçmişi ekranları da hazır (#247). Sıradaki iş yedeğe geçiş (#239). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
