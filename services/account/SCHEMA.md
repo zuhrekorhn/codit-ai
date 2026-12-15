@@ -1,6 +1,6 @@
 # account servisi — veritabanı şeması
 
-Durum: taslak v1 (Faz 1). Veritabanı: PostgreSQL, yalnızca `account` servisine ait (`account_db`).
+Durum: kullanılıyor. Ücretsiz denemenin tabloları (`tbl_trial_sessions`, `tbl_trial_messages`, `tbl_trial_settings`) henüz açılmadı, onları Faz 5'te ekleyeceğim. Veritabanı: PostgreSQL, yalnızca `account` servisine ait (`account`).
 
 Bu belge `account` servisinin tablolarını anlatır: kullanıcı profilleri, çalışma alanları ve üyelikler, KVKK onay kayıtları ve ücretsiz deneme oturumları. Başka hiçbir servis bu tablolara erişmez. Diğer servisler bu bilgileri HTTP ile ya da `user.*` ve `consent.*` olaylarıyla alır.
 

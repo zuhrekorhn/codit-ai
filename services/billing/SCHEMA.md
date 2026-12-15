@@ -1,6 +1,6 @@
 # billing servisi — veritabanı şeması
 
-Durum: taslak v1 (Faz 1). Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing_db`).
+Durum: tasarım, tabloları henüz açmadım (Faz 5). Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
 
 Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi hareketleri ve rezervler; planlar, paketler ve abonelikler. Ödeme ve fatura tabloları, sanal POS ve e-Arşiv bilgileri netleşince eklenecek. Başka hiçbir servis bu tablolara erişmez.
 

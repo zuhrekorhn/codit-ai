@@ -1,6 +1,6 @@
 # model servisi — veritabanı şeması
 
-Durum: taslak v1 (Faz 1). Veritabanı: PostgreSQL, yalnızca `model` servisine ait (`model_db`).
+Durum: kullanılıyor. `tbl_eval_runs` tablosu henüz açılmadı. Veritabanı: PostgreSQL, yalnızca `model` servisine ait (`model`).
 
 Bu belge `model` servisinin tablolarını anlatır: model kataloğu, fiyat geçmişi, yönlendirme (router) kuralları ve eval sonuçları. Başka hiçbir servis bu tablolara erişmez. Diğer servisler model bilgisini HTTP ile ya da `model.*` olaylarıyla alır.
 

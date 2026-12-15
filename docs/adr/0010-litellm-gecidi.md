@@ -34,7 +34,7 @@ LiteLLM'e yalnızca iç ağdan erişilir. Yerelde portu yalnızca `127.0.0.1`'de
 LiteLLM mesaj içeriklerini log'a yazmaz (`turn_off_message_logging: true`).
 
 ### Sahte model
-İlk gerçek anahtar Ocak ortasında gelecek. O zamana kadar LiteLLM'de `fake-chat` adlı sahte bir model var. Sahte model sağlayıcıya gitmeden sabit bir cevap döndürür. Para harcamaz, anahtar da istemez. Normal ve akan (streaming) cevabı gerçek bir model gibi verir.
+İlk gerçek anahtar gelene kadar LiteLLM'de `fake-chat` adlı sahte bir model var. Sahte model sağlayıcıya gitmeden sabit bir cevap döndürür. Para harcamaz, anahtar da istemez. Normal ve akan (streaming) cevabı gerçek bir model gibi verir.
 
 ### Sürüm
 İmaj sabit bir sürümle yazılır (`ghcr.io/berriai/litellm:v1.113.1`). LiteLLM çok sık sürüm çıkarıyor. Sürümü bilerek, sürüm notlarını okuyarak yükselteceğim.

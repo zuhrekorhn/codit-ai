@@ -10,8 +10,8 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 |---|---|---|
 | (profilsiz) | PostgreSQL, Redis, RabbitMQ | Her zaman. Profili olmayan parça her `up` komutunda açılır. |
 | `apps` | Traefik, account, account-worker, chat, chat-worker, model, usage, usage-worker ve migration adımları | Servisleri gateway üzerinden denerken |
-| `llm` | LiteLLM ve fake-provider | Model isteği gereken işlerde (Faz 3'ten itibaren). İmajı yaklaşık 4 GB. |
-| `auth` | Keycloak | Giriş ve token gereken işlerde (Faz 3'ten itibaren) |
+| `llm` | LiteLLM ve fake-provider | Model isteği gereken işlerde. İmajı yaklaşık 4 GB. |
+| `auth` | Keycloak | Giriş ve token gereken işlerde |
 | `obs` | otel-lgtm (Grafana, Loki, Tempo, Prometheus) | Log, ölçüm ve iz bakarken |
 
 Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, fake-provider, Traefik, account, account-worker, chat, chat-worker, model, usage ve usage-worker var.

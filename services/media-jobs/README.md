@@ -1,6 +1,6 @@
 # media-jobs servisi
 
-Durum: henüz kod yok (Faz 2–3).
+Durum: veritabanı tasarımı hazır ([SCHEMA.md](SCHEMA.md)), kodunu Faz 8'de yazacağım.
 
 ## Sorumluluk
 Görsel ve video işleri, sağlayıcı adaptörleri (fal.ai; LiteLLM üzerinden görsel modelleri), durum takibi, dosya kaydı (MinIO).

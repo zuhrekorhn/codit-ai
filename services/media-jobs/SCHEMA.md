@@ -1,6 +1,6 @@
 # media-jobs servisi — veritabanı şeması
 
-Durum: taslak v1 (Faz 1). Veritabanı: PostgreSQL, yalnızca `media-jobs` servisine ait (`media_db`). Dosyaların kendisi MinIO'da durur.
+Durum: tasarım, tabloları henüz açmadım (Faz 8). Veritabanı: PostgreSQL, yalnızca `media-jobs` servisine ait (`media_jobs`). Dosyaların kendisi MinIO'da durur.
 
 Bu belge `media-jobs` servisinin tablolarını anlatır: görsel ve video işleri ve üretilen dosyaların kayıtları. Başka hiçbir servis bu tablolara erişmez.
 

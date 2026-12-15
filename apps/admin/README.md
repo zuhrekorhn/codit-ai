@@ -1,8 +1,8 @@
 # admin
 
-Yönetim paneli. Modelleri, fiyatları ve yönlendirme kurallarını buradan yöneteceğim. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden, oturum ve Keycloak ile konuşan ortak sunucu kodu `packages/bff` paketinden geliyor.
+Yönetim paneli. Modelleri, fiyatları ve yönlendirme kurallarını buradan yönetiyorum. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden, oturum ve Keycloak ile konuşan ortak sunucu kodu `packages/bff` paketinden geliyor.
 
-Şu an admin giriş yapıyor, katalogdaki modelleri görüyor, yeni model ekleyebiliyor, bir modeli deneyebiliyor, açıp kapatabiliyor ve bilgilerini düzenleyebiliyor. Fiyat, kural ve denetim ekranlarını #247 ile yazacağım.
+Şu an admin giriş yapıyor, katalogdaki modelleri görüyor, yeni model ekleyebiliyor, bir modeli deneyebiliyor, açıp kapatabiliyor ve bilgilerini düzenleyebiliyor. Fiyatları ve yönlendirme kurallarını değiştirebiliyor, yapılan değişiklikleri işlem geçmişinde okuyabiliyor.
 
 ## Çalıştırmak
 

@@ -14,7 +14,7 @@ message.completed, message.failed
 ## Dinlediği olaylar
 user.registered (anonim sohbeti yeni hesaba bağlamak için), media.completed ve media.failed (görsel ve video cevabını mesaja bağlamak için), user.deleted (sohbetleri silmek için)
 
-`user.registered` gelince şimdilik bir şey yapılmıyor, çünkü misafirin sohbeti Faz 5'te gelecek. Medya olaylarının işleyicisini Faz 8'de yazacağım. `user.deleted` olayını `account` #199'da yayınlamaya başlayacak.
+`user.registered` gelince şimdilik bir şey yapılmıyor, çünkü misafirin sohbeti Faz 5'te gelecek. Medya olaylarının işleyicisini Faz 8'de yazacağım. `user.deleted` olayını `account` yayınlıyor, gelince o hesabın sohbetleri siliniyor.
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.
 

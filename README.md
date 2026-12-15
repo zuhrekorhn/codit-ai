@@ -28,7 +28,16 @@ uv sync --all-packages      # geliştirme araçlarını ve servislerin bağıml�
 uv run pre-commit install   # commit öncesi kontrolleri açar
 ```
 
-Arayüzü çalıştırmak ve kontrol etmek için: [apps/web/README.md](apps/web/README.md). Yönetim paneli için: [apps/admin/README.md](apps/admin/README.md).
+Bütün sistemi açmak için önce `.env.example` dosyasını `.env` adıyla kopyalayıp parolaları doldurmak gerekir ([infra/README.md](infra/README.md#ilk-kurulum)). Sonra:
+
+```
+docker compose --profile "*" up -d --build --wait   # altyapıyı ve servisleri açar
+npm ci                                              # arayüzlerin paketlerini kurar
+npm run dev                                         # site, http://localhost:3000
+npm run dev:admin                                   # yönetim paneli, http://localhost:3002 (ayrı terminalde)
+```
+
+Arayüzün ayrıntıları ve kontrol komutları için: [apps/web/README.md](apps/web/README.md). Yönetim paneli için: [apps/admin/README.md](apps/admin/README.md).
 
 Elle kontrol:
 
@@ -37,7 +46,7 @@ uv run pre-commit run --all-files   # bütün kontroller
 uv run ruff check .                 # lint
 uv run ruff format .                # biçim
 uv run python scripts/mypy_all.py   # tür kontrolü, her servis ayrı
-uv run pytest                       # testler (test olunca)
+uv run pytest                       # testler
 ```
 
 Commit öncesi kontroller: dosya biçimi, ruff, mypy, gitleaks (repoya anahtar girmesin), olay şemaları ve OpenAPI dosyalarının geçerliliği.
