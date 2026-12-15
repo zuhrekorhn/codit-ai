@@ -1,0 +1,71 @@
+// Denetim kaydındaki değerlerin ekranda nasıl yazıldığını dener.
+import { expect, test } from "vitest";
+
+import type { AuditLog } from "@codit/api-client";
+
+import { auditLog, TOKEN_PRICE } from "@/test/models";
+
+import { actionText, changesOf } from "./audit-text";
+
+const NAMES: Record<string, string> = { m1: "Birinci", m2: "İkinci" };
+const changes = (before: AuditLog["before"], after: AuditLog["after"]) =>
+  changesOf(auditLog({ before, after }), (id) => NAMES[id] ?? id)
+    // Tutar ile $ arasında bölünmez boşluk var.
+    .map((change) => JSON.parse(JSON.stringify(change).replaceAll("\u00a0", " ")));
+
+test("değişen alanın eski ve yeni değeri yazılır", () => {
+  expect(
+    changes(
+      { display_name: "Eski", status: "active", context_window: 1000, capabilities: [] },
+      {
+        display_name: "Yeni",
+        status: "inactive",
+        context_window: 128_000,
+        capabilities: ["tools"],
+      },
+    ),
+  ).toEqual([
+    { label: "Görünen ad", before: "Eski", after: "Yeni" },
+    { label: "Durum", before: "Aktif", after: "Pasif" },
+    { label: "Bağlam penceresi", before: "1.000", after: "128.000" },
+    { label: "Yetenekler", before: "yok", after: "Araç kullanma (tools)" },
+  ]);
+});
+
+test("kuralda modellerin adı yazılır, olmayan yedeğin yerinde Yok yazar", () => {
+  expect(
+    changes(
+      { primary_model_id: "m1", fallback_model_id: null },
+      { primary_model_id: "m2", fallback_model_id: "silinmis" },
+    ),
+  ).toEqual([
+    { label: "Model", before: "Birinci", after: "İkinci" },
+    { label: "Yedek model", before: "Yok", after: "silinmis" },
+  ]);
+});
+
+test("fiyat dolar, başlangıç Türkiye saatiyle yazılır, boş alanlar yazılmaz", () => {
+  const price = { ...TOKEN_PRICE, cache_read_per_mtok: 0 };
+  expect(
+    changes(null, { price_id: "p1", valid_from: "2027-01-01T06:00:00+00:00", ...price }),
+  ).toEqual([
+    { label: "Başlangıç", after: "1 Ocak 2027 09:00" },
+    { label: "Giriş", after: "3,00 $" },
+    { label: "Çıkış", after: "15,00 $" },
+    { label: "Önbellekten okuma", after: "0,00 $" },
+  ]);
+  expect(changes(null, { provider: "deepseek", kind: "text", price: TOKEN_PRICE })).toEqual([
+    { label: "Tür", after: "Metin" },
+    { label: "Sağlayıcı", after: "DeepSeek" },
+    { label: "Fiyat", after: "Giriş 3,00 $, çıkış 15,00 $ (1 milyon token)" },
+  ]);
+});
+
+test("panelin tanımadığı işlem, alan ve yetenek kaybolmaz", () => {
+  expect(actionText("model.renamed")).toBe("model.renamed");
+  expect(changes(null, { yeni_alan: { a: 1 }, not: "yazı", capabilities: ["ozel"] })).toEqual([
+    { label: "Yetenekler", after: "ozel" },
+    { label: "yeni_alan", after: '{"a":1}' },
+    { label: "not", after: "yazı" },
+  ]);
+});

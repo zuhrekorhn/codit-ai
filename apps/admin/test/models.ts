@@ -1,5 +1,5 @@
 // Testlerin kullandığı örnek model.
-import type { AdminModel, Price, RoutingRule } from "@codit/api-client";
+import type { AdminModel, AuditLog, Price, RoutingRule } from "@codit/api-client";
 
 const TIME = "2026-12-14T10:00:00Z";
 
@@ -56,6 +56,23 @@ export function rule(changes: Partial<RoutingRule> = {}): RoutingRule {
     fallback_model_id: null,
     updated_by: "u1",
     updated_at: TIME,
+    ...changes,
+  };
+}
+
+export function auditLog(changes: Partial<AuditLog> = {}): AuditLog {
+  return {
+    id: "l1",
+    occurred_at: TIME,
+    actor_type: "user",
+    actor_user_id: "u1",
+    actor_roles: ["admin"],
+    action: "model.activated",
+    target_type: "model",
+    target_id: "m1",
+    before: { status: "test" },
+    after: { status: "active" },
+    trace_id: "t1",
     ...changes,
   };
 }

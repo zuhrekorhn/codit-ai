@@ -51,7 +51,7 @@ test("profili açılamayan admin yeniden deneyebilir", async () => {
 });
 
 test("admin model listesine gider", async () => {
-  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never });
+  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never, userId: "u1" });
   const props = { params: Promise.resolve({}), searchParams: Promise.resolve({}) };
 
   // Next yönlendirmeyi bir hata fırlatarak yapar, gidilecek adres hatanın içindedir.

@@ -20,7 +20,7 @@ afterEach(cleanup);
 const props = { params: Promise.resolve({ id: "m1" }), searchParams: Promise.resolve({}) };
 
 async function open(kind: "text" | "image") {
-  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never });
+  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never, userId: "u1" });
   vi.mocked(loadModel).mockResolvedValue({ status: "ready", model: model({ kind }) });
   render(await Page(props));
 }

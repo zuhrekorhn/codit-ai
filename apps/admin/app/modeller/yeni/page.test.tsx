@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 afterEach(cleanup);
 
 test("admin ekleme formunu görür", async () => {
-  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never });
+  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never, userId: "u1" });
   render(await Page());
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Yeni model");

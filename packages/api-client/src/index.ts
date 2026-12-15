@@ -40,3 +40,9 @@ export type PriceAmounts = ModelSchemas["PriceAmounts"];
 export type TryResult = ModelSchemas["TryResult"];
 export type Price = ModelSchemas["Price"];
 export type RoutingRule = ModelSchemas["RoutingRule"];
+// Sözleşme before ve after'ın alanlarını saymıyor. Üretici böyle bir nesneyi hep boş sanıyor.
+type AuditValues = Record<string, unknown> | null;
+export type AuditLog = Omit<ModelSchemas["AuditLog"], "before" | "after"> & {
+  before: AuditValues;
+  after: AuditValues;
+};

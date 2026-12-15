@@ -1,0 +1,81 @@
+// Panelde yapılan işlemler, en yenisi üstte. Geniş ekranda zaman ve kişi solda durur.
+import Link from "next/link";
+
+import type { AuditLog } from "@codit/api-client";
+
+import { actionText, type Change, changesOf, type NameOf } from "@/lib/audit-text";
+import { ruleName } from "@/lib/rule-text";
+import { timeText } from "@/lib/time-text";
+
+// Yeni bir modelin bütün alanları kayıtta yazar. Bundan uzun listeler kapalı gelir.
+const OPEN_LIMIT = 5;
+
+type Props = { logs: AuditLog[]; userId: string; nameOf: NameOf };
+
+export function AuditList({ logs, userId, nameOf }: Props) {
+  if (logs.length === 0) return <p>Henüz bir işlem yok.</p>;
+  return (
+    <ol className="divide-y rounded-xl border bg-card text-sm text-card-foreground">
+      {logs.map((log) => {
+        const changes = changesOf(log, nameOf);
+        return (
+          <li key={log.id} className="grid gap-x-6 gap-y-2 px-5 py-4 sm:grid-cols-[12rem_1fr]">
+            <div className="text-muted-foreground">
+              <time dateTime={log.occurred_at}>{timeText(log.occurred_at)}</time>
+              <p>{personText(log, userId)}</p>
+            </div>
+            <div className="min-w-0">
+              <p className="wrap-anywhere">
+                <span className="font-medium">{actionText(log.action)}</span>
+                {": "}
+                <Target log={log} nameOf={nameOf} />
+              </p>
+              {changes.length > OPEN_LIMIT ? (
+                <details className="mt-1">
+                  <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                    {changes.length} alanı göster
+                  </summary>
+                  <Changes changes={changes} />
+                </details>
+              ) : (
+                <Changes changes={changes} />
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function personText({ actor_type, actor_user_id }: AuditLog, userId: string) {
+  if (actor_type === "system") return "Sistem";
+  if (actor_user_id === userId) return "Sen";
+  // Adları account servisi biliyor, onları okuyan bir admin ucu henüz yok.
+  return `Yönetici ${actor_user_id?.slice(0, 8) ?? ""}`;
+}
+
+function Target({ log, nameOf }: { log: AuditLog; nameOf: NameOf }) {
+  const { target_type: type, target_id: id } = log;
+  if (type === "model") {
+    return (
+      <Link href={`/modeller/${id}`} className="underline underline-offset-2">
+        {nameOf(id)}
+      </Link>
+    );
+  }
+  return type === "routing_rule" ? ruleName(id) : id;
+}
+
+function Changes({ changes }: { changes: Change[] }) {
+  return (
+    <ul role="list" className="mt-1 grid gap-1 text-muted-foreground">
+      {changes.map(({ label, before, after }) => (
+        <li key={label} className="wrap-anywhere">
+          {label}: {before !== undefined && <del>{before}</del>}{" "}
+          {after !== undefined && <ins className="text-foreground no-underline">{after}</ins>}
+        </li>
+      ))}
+    </ul>
+  );
+}

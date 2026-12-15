@@ -18,7 +18,11 @@ vi.mock("next/navigation", async (original) => ({
 beforeEach(() => {
   startFakeServers();
   vi.spyOn(console, "error").mockImplementation(() => {});
-  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: gatewayClient("erisim") });
+  vi.mocked(loadAdmin).mockResolvedValue({
+    access: "ready",
+    client: gatewayClient("erisim"),
+    userId: "u1",
+  });
 });
 afterEach(cleanup);
 
