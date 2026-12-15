@@ -285,6 +285,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #290'ın on birinci parçası: sitenin sunucusu misafir oturumunu açıyor ve misafir token'ını şifreli bir çerezde tutuyor. Yarım kalan mesajla giriş yapan kişinin sohbeti hesabına bağlanabiliyor. Ekranını sıradaki parçada yazacağım.
 - #290'ın on ikinci parçası: misafirin sohbet ekranını yazdım. Giriş yapmamış ziyaretçi bot denetiminden geçip mesaj yazabiliyor, sayfayı yenileyince sohbeti duruyor. Ekran `GUEST_CHAT_ENABLED` açılınca görünüyor.
 - #290'ın on üçüncü parçası: günlük hakkı biten misafire üyelik penceresi açılıyor. Üye olunca sohbeti hesabına geçiyor ve yazdığı mesaj orada gönderiliyor. Girişe kendisi gelen kişiye sohbetin onun olup olmadığı soruluyor.
+- Misafir akışını gerçek servislerle baştan sona denedim. İlk mesaj, yenileme, üyelik penceresi, üye olunca sohbetin geçmesi ve hesabı olan kişinin girişi çalıştı. #290'ın PR'ları CI çalışınca sırayla birleşecek. GitHub ödeme sorunu yüzünden şu an testleri başlatmıyor.
 
 ## Sıradaki adım
 - Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları (#237), fiyat, kural ve işlem geçmişi ekranları da hazır (#247). Sıradaki iş yedeğe geçiş (#239). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.

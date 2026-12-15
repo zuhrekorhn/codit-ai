@@ -125,6 +125,7 @@ test("hak bitince üyelik önerilir, yazılan mesaj kaybolmaz", async () => {
   const href = (name: string) => dialog.getByRole("link", { name }).getAttribute("href");
   expect(href("Üye ol")).toBe(`/auth/login?yeni=1&taslak=${key}`);
   expect(href("Hesabım var, giriş yap")).toBe(`/auth/login?taslak=${key}`);
+  expect(document.activeElement?.textContent).toBe("Üye ol");
 
   // Pencereyi kapatan misafirin mesajı kutuda durur, isterse yeniden açar.
   fireEvent.click(dialog.getByRole("button", { name: "Şimdi değil" }));

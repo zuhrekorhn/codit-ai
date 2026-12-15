@@ -54,9 +54,30 @@ Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı e
 
 **Model hiç başlayamazsa:** Yedek model denenir. Ayşe beklemeye devam eder, cevabın altında yedek modelin adı yazar. Cevap yazılmaya başladıktan sonra hata çıkarsa gelen kısım ekranda kalır ve hata mesajı görünür.
 
-**Planlanan:** Kredi kontrolü Faz 5'te gelecek, şu an kredi istenmiyor. Üye olmadan günde 1 ücretsiz mesajı ise şimdi yazıyorum ([ADR 0014](adr/0014-misafir-denemesi.md)).
+**Planlanan:** Kredi kontrolü Faz 5'te gelecek, şu an kredi istenmiyor.
 
 **Bakılacak dosyalar:** [use-chat.ts](../apps/web/lib/use-chat.ts), [send_message.py](../services/chat/chat_service/application/send_message.py), [create_completion.py](../services/model/model_service/application/create_completion.py)
+
+### Üye olmadan yazma
+
+Bu akış `GUEST_CHAT_ENABLED` ayarı açıkken çalışır. Kapalıyken ziyaretçi yalnızca giriş sayfasını görür.
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | Siteyi ilk kez açar, doğrudan sohbet ekranını görür. Yazı kutusunun altında aydınlatma metninin bağlantısı durur. | Henüz hiçbir kayıt açılmaz. |
+| 2 | İlk sorusunu gönderir, cevap gelir. | Cloudflare Turnstile bot olmadığına bakar. `account` deneme oturumunu açar ve günlük hakkını düşer. `chat` sohbeti kaydeder. |
+| 3 | Sayfayı yeniler, sohbeti yerinde durur. | Arayüzün sunucusu sohbeti misafir token'ıyla okur. Token tarayıcıda şifreli bir çerezde durur. |
+| 4 | Aynı gün ikinci sorusunu yazar. Üyelik penceresi açılır. | `account` hakkının bittiğini söyler. Sorusu kaydedilmez, kutuda durur. |
+| 5 | "Üye ol"a basar ve kayıt formunu doldurur. | `account` deneme oturumunu hesabına bağlar. `chat` sohbetini çalışma alanına geçirir. |
+| 6 | İlk sohbetini soldaki listede görür. İkinci sorusunun cevabı kendiliğinden gelir. | Bekleyen soru aynı sohbette gönderilir. |
+
+**Üye olmazsa:** Ertesi gün aynı sohbete bir soru daha yazabilir. Sohbet açıldıktan 7 gün sonra silinir. İsterse "Sohbeti temizle" ile hemen kaldırır, ama o günkü hakkı yenilenmez.
+
+**Girişe pencereden değil de sağ üstteki düğmeden giderse:** Bilgisayarı başkası da kullanıyor olabilir. Girişten sonra "Bu tarayıcıdaki sohbet senin mi?" diye sorulur. "Benim değil" derse sohbet hesabına geçmez.
+
+**Bir şey ters giderse:** Cevap hata verirse yeni hak harcamadan yeniden isteyebilir. Sohbeti hesabına eklenemezse "Tekrar dene" düğmesini görür, sorusu durur.
+
+**Bakılacak dosyalar:** [guest-chat.tsx](../apps/web/components/guest-chat.tsx), [trial-handover.tsx](../apps/web/components/trial-handover.tsx), [use_trial.py](../services/account/account_service/application/use_trial.py), [claim_conversations.py](../services/chat/chat_service/application/claim_conversations.py), [ADR 0014](adr/0014-misafir-denemesi.md)
 
 ### Model seçme
 
