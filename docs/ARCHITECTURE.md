@@ -75,10 +75,12 @@ Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
 
 ### Ücretsiz ilk mesaj
 
-1. Tarayıcı Cloudflare Turnstile kontrolünü yapar ve `account`'tan deneme oturumu açtırır; `account` imzalı bir misafir token'ı verir.
-2. Tarayıcı mesajı misafir token'ıyla `chat`'e gönderir. `chat`, `account`'a sorar; `account` deneme hakkını oturum, cihaz ve IP üzerinden kontrol edip düşer.
+Üye olmayan ziyaretçi günde 1 ücretsiz mesaj yazabilir (ADR 0014).
+
+1. Tarayıcı Cloudflare Turnstile kontrolünü yapar. Arayüzün sunucusu `account`'tan deneme oturumu açtırır ve aldığı imzalı misafir token'ını `HttpOnly` bir çerezde tutar.
+2. Arayüzün sunucusu mesajı misafir token'ıyla `chat`'e gönderir. `chat`, `account`'a sorar. `account` cihazın ve IP'nin o günkü mesajlarına ve günlük tavana bakıp hakkı düşer.
 3. Mesaj ucuz bir modele gider, kredi yerine deneme hakkı düşülür.
-4. İkinci mesajda kayıt/giriş ekranı açılır, yazılan mesaj taslak olarak bekler.
+4. Aynı gün ikinci mesajda kayıt/giriş ekranı açılır, yazılan mesaj taslak olarak bekler.
 5. Kullanıcı Keycloak'ta kayıt olup ilk kez girince `account` profili ve kişisel çalışma alanını açar. Arayüz anonim sohbeti `chat`'in sahiplenme ucuyla hemen yeni hesaba bağlar, sonra taslağı gönderir. `user.registered` olayı da sohbeti bağlar, ama bu yalnızca yedek yoldur.
 
 ### Model ekleme ve pasifleştirme

@@ -1,6 +1,6 @@
 # account servisi — veritabanı şeması
 
-Durum: kullanılıyor. Ücretsiz denemenin tabloları (`tbl_trial_sessions`, `tbl_trial_messages`, `tbl_trial_settings`) henüz açılmadı, onları Faz 5'te ekleyeceğim. Veritabanı: PostgreSQL, yalnızca `account` servisine ait (`account`).
+Durum: kullanılıyor. `tbl_trial_settings` henüz açılmadı, deneme ayarları şimdilik `.env` dosyasından geliyor. Veritabanı: PostgreSQL, yalnızca `account` servisine ait (`account`).
 
 Bu belge `account` servisinin tablolarını anlatır: kullanıcı profilleri, çalışma alanları ve üyelikler, KVKK onay kayıtları ve ücretsiz deneme oturumları. Başka hiçbir servis bu tablolara erişmez. Diğer servisler bu bilgileri HTTP ile ya da `user.*` ve `consent.*` olaylarıyla alır.
 
@@ -23,6 +23,7 @@ erDiagram
     tbl_users ||--o{ tbl_workspaces : "açtı"
     tbl_users ||--o{ tbl_consents : "onay geçmişi"
     tbl_users |o--o{ tbl_trial_sessions : "deneme oturumu"
+    tbl_trial_sessions ||--o{ tbl_trial_messages : "ücretsiz mesajları"
 
     tbl_users {
         uuid id PK
@@ -60,10 +61,15 @@ erDiagram
         uuid id PK
         text ip_hash
         text device_hash
-        int messages_used
         uuid user_id FK "NULL: üye olmadı"
         timestamptz created_at
         timestamptz claimed_at "NULL: üye olmadı"
+    }
+    tbl_trial_messages {
+        uuid message_id PK
+        uuid trial_session_id FK
+        uuid retry_of FK "NULL: hak kullandı"
+        timestamptz created_at
     }
     tbl_outbox {
         uuid id PK "event_id"
@@ -177,49 +183,57 @@ Ayşe'nin bugünkü durumu: sözleşme v2 onaylı, pazarlama izni yok.
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
-| `id` | uuid | hayır | Birincil anahtar. Tarayıcıya ayrı bir çerez olarak verilmez; imzalı misafir token'ının içinde taşınır ve istekte `X-Trial-Token` başlığıyla gider. Çerez kullanılmadığı için CSRF koruması gerekmez. Token'ın tarayıcıda nerede saklanacağı Faz 5'te arayüz yazılırken seçilir. |
-| `ip_hash` | text | hayır | Ziyaretçinin IP adresinin gizli anahtarla alınmış hash'i (HMAC). |
-| `device_hash` | text | hayır | Cihaz parmak izinin gizli anahtarla alınmış hash'i (HMAC). |
-| `messages_used` | integer | hayır | Bu oturumda kullanılan ücretsiz mesaj sayısı. |
+| `id` | uuid | hayır | Birincil anahtar. İmzalı misafir token'ının içinde taşınır ve istekte `X-Trial-Token` başlığıyla gelir. Token'ı arayüzün sunucusu `HttpOnly` bir çerezde tutar (ADR 0014). |
+| `ip_hash` | text | hayır | Ziyaretçinin IP adresinin gizli anahtarla alınmış hash'i (HMAC). IPv6 adresinin yalnızca ilk 64 biti kullanılır, çünkü tek bir abone geri kalanını istediği gibi değiştirebilir. |
+| `device_hash` | text | hayır | Arayüz sunucusunun tarayıcıya verdiği rastgele kimliğin gizli anahtarla alınmış hash'i (HMAC). |
 | `user_id` | uuid | evet | Ziyaretçi üye olunca bağlandığı kullanıcı. FK → `tbl_users.id`. |
 | `created_at` | timestamptz | hayır | Oturumun açıldığı zaman. |
 | `claimed_at` | timestamptz | evet | Oturumun bir hesaba bağlandığı zaman. |
 
 Kurallar:
 
-- `messages_used` 0 ya da daha büyüktür (CHECK).
 - `user_id` ile `claimed_at` ya birlikte doludur ya birlikte boştur (CHECK).
-- Gerçek IP adresi ve cihaz bilgisi hiçbir tabloya ve loga yazılmaz.
-- Asıl kontrol tarayıcı ve cihazdır: aynı deneme oturumu ya da aynı `device_hash` ikinci kez ücretsiz hak alamaz.
-- IP yalnızca kötüye kullanımı yakalar: son 24 saatte aynı `ip_hash` ile belirli bir sayının üstünde (öneri: 10) deneme oturumu açıldıysa hak verilmez. Böylece aynı ofisi ya da mobil operatörü paylaşan kişiler haksız yere engellenmez, toplu deneme yapan botlar yakalanır.
+- Gerçek IP adresi ve cihaz kimliği hiçbir tabloya ve log'a yazılmaz.
+- Oturum, hesaba bağlanmış olsa da açıldıktan 7 gün sonra mesaj kayıtlarıyla birlikte silinir.
 
-Neden IP asıl kontrol değil? Ücretsiz mesajın maliyeti çok düşüktür ve engellenen kişi zaten kayıt ekranına yönlenir. Aynı IP'yi paylaşan gerçek kullanıcıları engellemenin zararı, birkaç fazla ücretsiz mesajdan büyüktür.
+Neden cihazın parmak izini almıyorum? Aynı model iki telefonun parmak izi aynı çıkabiliyor. O zaman biri hakkını kullanınca diğeri haksız yere engellenirdi. Parmak izi ayrıca kişisel veri sayılabilir. Rastgele kimlikte bu sorunlar yok, çerezini silen kişinin yeniden hak almasını ise IP sınırı ve günlük tavan sınırlıyor.
 
-Neden gizli anahtarla hash (HMAC)? Düz hash'te IP adreslerinin sayısı sınırlı olduğu için biri bütün adresleri tek tek deneyip hash'i geri bulabilir. Gizli anahtar olmadan bu deneme yapılamaz. Anahtar `.env` dosyasında durur.
+Neden gizli anahtarla hash (HMAC)? Düz hash'te IP adreslerinin sayısı sınırlı olduğu için biri bütün adresleri tek tek deneyip hash'i geri bulabilir. Gizli anahtar olmadan bu deneme yapılamaz. Anahtar `.env` dosyasında durur (`TRIAL_HASH_KEY`). Anahtarı değiştirirsem o günkü sayaçlar sıfırlanır, başka bir şey bozulmaz.
 
-Örnek:
+### `tbl_trial_messages` — kullanılan ücretsiz mesajlar
 
-| id | ip_hash | device_hash | messages_used | user_id |
-| --- | --- | --- | --- | --- |
-| `t-1` | `9c4e…` | `a71b…` | 1 | `u-11` |
-| `t-2` | `9c4e…` | `a71b…` | 0 | NULL |
-| `t-3` | `9c4e…` | `b38d…` | 1 | NULL |
+`chat`, misafirin mesajını modele göndermeden önce buraya bir satır yazdırır. Sayaç tutmuyorum, hakkı bu satırlardan sayıyorum.
 
-- `t-2` aynı cihazdan (`a71b…`) geldi. Bu cihaz hakkını `t-1` ile kullandığı için `t-2`'ye ücretsiz mesaj verilmez, kayıt ekranı açılır.
-- `t-3` aynı IP'den (`9c4e…`) ama farklı bir cihazdan geldi, örneğin aynı ofisteki bir iş arkadaşı. Bu IP'den son 24 saatte açılan oturum sayısı eşiğin altında olduğu için ücretsiz mesaj verilir.
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `message_id` | uuid | hayır | Birincil anahtar. İsteğin kimliği, yeni mesajda `chat`'teki kullanıcı mesajının kimliğidir. Aynı istek iki kez gelirse ikinci satır yazılmaz. |
+| `trial_session_id` | uuid | hayır | FK → `tbl_trial_sessions.id`. |
+| `retry_of` | uuid | evet | Hata veren cevap yeniden deneniyorsa hakkı kullanan ilk mesaj. FK → `tbl_trial_messages.message_id`. Bu satırlar haktan sayılmaz. |
+| `created_at` | timestamptz | hayır | Hakkın kullanıldığı zaman. |
+
+Kurallar:
+
+- Bir cihaz bir günde 1 ücretsiz mesaj atabilir. Gün İstanbul saatiyle gece yarısı değişir.
+- Aynı IP'den bir günde en fazla 10 ücretsiz mesaj atılabilir. Aynı ofisi ya da mobil operatörü paylaşan kişiler haksız yere engellenmez, toplu deneme yapan botlar yakalanır.
+- Bütün ziyaretçilerin bir gündeki ücretsiz mesajlarının toplam bir tavanı vardır. Tavan, bot saldırısına karşı maliyet sigortasıdır.
+- Sayma ve yazma tek bir kilidin (advisory lock) altında, aynı transaction'da yapılır. İki sekmeden aynı anda gelen iki mesajın ikisi birden geçemez.
+- Hata veren bir cevap en fazla 2 kez yeniden denenebilir.
+
+Örnek: Ayşe pazartesi bir mesaj atar, ikincisinde kayıt penceresini görür. Üye olmazsa salı günü aynı sohbete bir mesaj daha yazabilir.
 
 ### Planlanan: `tbl_trial_settings` — deneme ayarları (öneri)
 
 Günlük ücretsiz mesaj tavanı ve IP eşiği işletme kararıdır ve zamanla değişir (ör. bot saldırısında tavan hemen düşürülür). Bu yüzden kodda değil, admin panelden değiştirilebilir bir ayarda durur.
 
-- Şimdi (Faz 2–4): değerler yapılandırmadan (`.env`) gelen varsayılanlardır. Admin panel yoktur.
-- Admin panel yazılınca: bu tablo eklenir, admin panel değerleri `account`'un bir admin ucuyla değiştirir (`roles` içinde `admin` gerekir). Tabloda değer yoksa `.env`'deki varsayılan kullanılır.
+- Şimdi: değerler yapılandırmadan (`.env`) gelir.
+- Panelin deneme ekranı yazılınca: bu tablo eklenir, admin panel değerleri `account`'un bir admin ucuyla değiştirir (`roles` içinde `admin` gerekir). Tabloda değer yoksa `.env`'deki varsayılan kullanılır.
 - Her değişiklik "kim, ne zaman, eski değer, yeni değer" bilgisiyle `tbl_audit_logs` tablosuna yazılır (ADR 0008).
 
 | Ayar | Açıklama | Varsayılan (öneri) |
 | --- | --- | --- |
-| `daily_free_message_cap` | Bir günde bütün ziyaretçilere verilebilecek toplam ücretsiz mesaj | yönetim belirleyecek |
-| `ip_session_threshold_24h` | Aynı IP'den 24 saatte açılabilecek deneme oturumu | 10 |
+| `TRIAL_DAILY_CAP` | Bir günde bütün ziyaretçilere verilebilecek toplam ücretsiz mesaj | 200, yönetim belirleyecek |
+| `TRIAL_MESSAGES_PER_IP` | Aynı IP'den bir günde atılabilecek ücretsiz mesaj | 10 |
+| `TRIAL_MESSAGES_PER_DEVICE` | Bir cihazın bir günde atabileceği ücretsiz mesaj | 1 |
 
 Ayarlar az ve seyrek değiştiği için `account` bunları kısa süre (öneri: 1 dakika) önbellekte tutar, her mesajda veritabanına sormaz.
 
@@ -238,29 +252,23 @@ Olayları `account-worker` RabbitMQ'ya taşır. Gönderilmiş satırları 7 gün
 | `tbl_users (keycloak_sub)` (UNIQUE kuralı bunu zaten sağlar) | "Token'daki bu kişi kim?" (ilk girişte ve `account`'un kendi uçlarında; diğer servisler token'daki `uid`'yi kullanır) |
 | `tbl_workspace_members (user_id)` | "Bu kullanıcı hangi alanlarda üye?" |
 | `tbl_consents (user_id, consent_type, created_at DESC)` | "Bu kullanıcının her türdeki geçerli onayı ne?" |
-| `tbl_trial_sessions (device_hash, created_at)` | "Bu cihaz deneme hakkını kullandı mı?" |
-| `tbl_trial_sessions (ip_hash, created_at)` | "Bu IP'den son 24 saatte kaç deneme oturumu açıldı?" |
+| `tbl_trial_messages (created_at)` | "Bugün kaç ücretsiz mesaj atıldı, kaçı bu cihazdan ya da bu IP'den?" |
+| `tbl_trial_messages (trial_session_id)` ve `(retry_of)` | Eski oturumu mesajlarıyla silmek ve yeniden denemeleri saymak |
+| `tbl_trial_sessions (created_at)` ve `(user_id)` | Süresi dolan oturumları ve silinen hesabın oturumlarını bulmak |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
 
 ## Akışlar
 
 ### Ücretsiz deneme
 
-1. Ziyaretçi ilk mesajı yazar. Arayüz Cloudflare Turnstile kontrolünü yapar ve `account`'tan deneme oturumu açtırır (`POST /v1/trial-sessions`). `account` Turnstile cevabını doğrular, oturumu açar ve imzalı bir misafir token'ı verir. Tarayıcıda geçerli bir misafir token'ı zaten varsa bu adım atlanır.
-2. Arayüz mesajı misafir token'ıyla (`X-Trial-Token`) `chat`'e gönderir. `chat` token'ın imzasını `account`'un açık anahtarlarıyla kendisi doğrular, sonra `account`'a sorar: "Bu oturum ücretsiz mesaj atabilir mi?" (`POST /internal/trial-sessions/{id}/consume`, mesaj kimliğiyle).
-3. `account` şunlara bakar:
-   - Bu oturum bir hesaba bağlanmış mı? (Bağlıysa ücretsiz hak yoktur, kullanıcı artık üyedir.)
-   - Bu oturum ya da aynı `device_hash` ile hakkını kullanmış bir oturum var mı?
-   - Son 24 saatte aynı `ip_hash` ile açılan oturum sayısı eşiği (öneri: 10) aştı mı?
-   - Bugün bütün ziyaretçilere verilen ücretsiz mesaj sayısı günlük tavana ulaştı mı? Tavan, bot saldırısına karşı maliyet sigortasıdır; sayısı yönetimle belirlenir ve admin panelden değiştirilir (bkz. `tbl_trial_settings`).
+1. Ziyaretçi ilk mesajı yazar. Arayüzün sunucusu Turnstile cevabını ve cihaz kimliğini `account`'a gönderir ve deneme oturumu açtırır (`POST /v1/trial-sessions`). `account` Turnstile cevabını doğrular, oturumu açar ve imzalı bir misafir token'ı verir. Tarayıcıda geçerli bir misafir token'ı zaten varsa bu adım atlanır.
+2. Arayüzün sunucusu mesajı misafir token'ıyla (`X-Trial-Token`) `chat`'e gönderir. `chat` token'ın imzasını `account`'un açık anahtarlarıyla kendisi doğrular, sonra `account`'a sorar: "Bu oturum ücretsiz mesaj atabilir mi?" (`POST /internal/trial-sessions/{id}/consume`, mesaj kimliğiyle).
+3. `account` oturumun bir hesaba bağlanıp bağlanmadığına, cihazın ve IP'nin bugünkü mesajlarına ve günlük tavana bakar. Hepsi uygunsa `tbl_trial_messages`'a bir satır yazar ve izin verir. Değilse `429 trial_exhausted` döner ve kayıt ekranı açılır.
+4. Cevap bizim tarafımızdaki bir hatayla üretilemezse ziyaretçi "Yeniden dene" diyebilir. `chat` son cevabın gerçekten başarısız olduğuna bakar ve `retry_of` ile sorar, yeni hak düşmez.
 
-   Hepsi "hayır" ise `messages_used` 1 artırılır ve izin verilir. Artırma tek bir koşullu güncellemeyle yapılır (yalnızca sınırın altındaysa artar), böylece iki sekmeden aynı anda gelen iki mesajın ikisi birden geçemez. Biri "evet" ise izin verilmez (`429 trial_exhausted`), kayıt ekranı açılır.
+IP adresini Traefik'in güvendiği proxy'nin yazdığı `X-Forwarded-For`'dan okuyorum. İstemcinin kendi yazdığı başlık kabul edilmez.
 
-   IP adresi yalnızca güvenilen kaynaktan (Cloudflare ya da Traefik'in güvendiği proxy) okunur. Cihaz parmak izi istemciden geldiği için değiştirilebilir; güvenlik değil kolaylık önlemidir. Asıl korumalar Turnstile, IP eşiği ve günlük tavandır.
-
-   Aynı mesaj için tekrar gelen istek hakkı ikinci kez düşmez. Bunun için kullanılan mesaj kimlikleri saklanır (öneri: `tbl_trial_messages` tablosu, `message_id` birincil anahtar, `trial_session_id`, `outcome` (`granted` ya da `trial_exhausted`), `created_at`; tekrar gelen istek `outcome`'a göre ilk cevabı alır). Satırın eklenmesi ve `messages_used` artırımı aynı transaction içindedir. Tablo kod yazılırken şemaya eklenir.
-
-Misafir token'ı (öneri): `account`'un kendi gizli anahtarıyla imzaladığı kısa bir JWT. İçinde oturum kimliği ve son geçerlilik zamanı vardır (öneri: 7 gün, deneme oturumunun saklama süresiyle aynı). Açık anahtarlar `GET /internal/trial-token-keys` ucundadır; `chat` bunları önbellekte tutar ve her istekte `account`'a sormaz. Uç ayrıntıları `contracts/openapi/account.yaml` dosyasındadır.
+Misafir token'ı `account`'un kendi gizli anahtarıyla (ES256) imzaladığı bir JWT'dir. İçinde oturum kimliği ve son geçerlilik zamanı vardır, 7 gün geçerlidir. Açık anahtarlar `GET /internal/trial-token-keys` ucundadır. `chat` bunları önbellekte tutar ve her istekte `account`'a sormaz. Uç ayrıntıları `contracts/openapi/account.yaml` dosyasındadır.
 
 ### İlk giriş (profil açılması)
 
@@ -300,16 +308,10 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 - IP ve cihaz bilgisi açık halde değil, gizli anahtarla alınmış hash olarak tutulur.
 - Hesap silinince Keycloak kaydı ve ad 25 gün, onay geçmişi 3 yıl sonra silinir. Süreler danışman teyidine kadar geçicidir (karar 2026-12-14, #191, bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)).
 - Veri indirme Faz 5'te, ChatGPT ve Claude'daki gibi ayarlardan istenen bir dosya olacak (karar 2026-12-14, #191).
-- Deneme hakkının asıl kontrolü tarayıcı ve cihazdır. IP yalnızca kötüye kullanımı yakalar (24 saatte eşik üstü oturum).
+- Deneme hakkı tarayıcı başına günde 1 mesajdır. IP sınırı ve günlük tavan yalnızca kötüye kullanımı yakalar (karar 2026-12-15, ADR 0014).
 
 ## Açık sorular
 
-- IP eşiği kaç olacak? (Öneri: 24 saatte 10 deneme oturumu. Gerçek kullanım verisiyle ayarlanacak.)
-- Cihaz kontrolü ne kadar süreyi kapsayacak? (Öneri: 30 gün.)
-- Deneme oturumları kaç gün saklanacak? (Öneri: anonim sohbetle aynı, 7 gün.)
 - Veri indirme dosyasını hangi servis toplayacak? Faz 5'te karar verilecek (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md#veri-indirme)).
 - Onay listesi ve metinler doğru mu? Geçici liste ADR 0013'te, KVKK danışmanı teyit edecek (#19).
-- Hash için kullanılan gizli anahtar nasıl değiştirilecek? Faz 5'te deneme oturumunu yazarken karar vereceğim.
-- Ücretsiz mesaj düşüldükten sonra cevap bizim taraftaki bir hatayla üretilemezse hak geri verilecek mi? (Öneri: evet, `message.failed` ile; dinleyici eklenince karar verilir.)
-- Cihaz parmak izini arayüz nasıl üretecek? Faz 5'te deneme oturumunu yazarken seçeceğim.
 - Günlük toplam ücretsiz mesaj tavanı kaç olacak? (Yönetim; aylık API bütçesiyle birlikte. Değer sonradan admin panelden değiştirilebilir.)

@@ -250,7 +250,7 @@ export interface paths {
         put?: never;
         /**
          * Misafir mesaj gönderir, cevap akar
-         * @description Ücretsiz hak birden fazlaysa sonraki mesajlar için. Bugün hak 1 olduğu için ikinci mesaj 429 trial_exhausted alır ve arayüz kayıt ekranını açar; yazılan mesaj arayüzde taslak olarak bekler. Sıra ve kurallar sohbet açmayla aynı (sahiplik ve akan cevap kontrolü hak düşmeden önce yapılır).
+         * @description Hak her gün yenilenir, misafir ertesi gün aynı sohbete bir mesaj daha yazabilir. Aynı gün ikinci mesaj 429 trial_exhausted alır ve arayüz kayıt ekranını açar; yazılan mesaj arayüzde taslak olarak bekler. Sıra ve kurallar sohbet açmayla aynı (sahiplik ve akan cevap kontrolü hak düşmeden önce yapılır).
          */
         post: operations["sendTrialMessage"];
         delete?: never;
@@ -272,6 +272,28 @@ export interface paths {
         get: operations["getTrialMessage"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trial/messages/{message_id}/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Misafir hata veren cevabı yeniden ister
+         * @description Yalnızca sohbetin son cevabı failed ise. Biten ya da durdurulan cevapta 409 cannot_regenerate döner. Yeni ücretsiz hak düşmez. Bir mesaj en fazla 2 kez yeniden denenir, sonrası 429 trial_exhausted alır. Cevap yeni bir sürüm olarak yazılır ve üye ucundaki gibi akar.
+         */
+        post: operations["retryTrialAnswer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1113,6 +1135,29 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["RateLimited"];
+        };
+    };
+    retryTrialAnswer: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Her yeni işlem için istemcinin ürettiği UUID. Tekrar denemelerde aynı değer gönderilir. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AnswerStream"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InProgress"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TrialExhausted"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     cancelTrialMessage: {
