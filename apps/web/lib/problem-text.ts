@@ -17,6 +17,16 @@ const REJECTED: Record<string, string> = {
   consent_unverified: "Onayların şu an doğrulanamadı. Biraz sonra yeniden gönder.",
 };
 
+// Misafirin gördüğü farklı metinler.
+const GUEST_REJECTED: Record<string, string> = {
+  trial_exhausted: "Bugünkü ücretsiz mesajını kullandın. Devam etmek için",
+  trial_session_claimed: "Bu sohbet bir hesaba eklenmiş. Devam etmek için giriş yapman gerekiyor.",
+  turnstile_failed:
+    "Bot denetimi tamamlanamadı. Reklam engelleyicin varsa bu sitede kapatıp yeniden gönder.",
+  too_long: "Mesajın çok uzun. Üye olmadan en fazla 4.000 karakter yazabilirsin.",
+  unauthenticated: "Oturumun sona ermiş. Sayfayı yenileyip yeniden gönder.",
+};
+
 // Soru kaydedildi ama cevap tamamlanamadı.
 const FAILED: Record<string, string> = {
   timeout: "Cevap çok uzun sürdüğü için yarıda kaldı.",
@@ -24,8 +34,9 @@ const FAILED: Record<string, string> = {
   unauthenticated: "Oturumun sona ermiş. Yeniden giriş yapınca cevabı görebilirsin.",
 };
 
-export function rejectedText(code: string) {
-  return REJECTED[code] ?? "Mesajın gönderilemedi. Biraz sonra yeniden dene.";
+export function rejectedText(code: string, isGuest = false) {
+  const text = isGuest ? GUEST_REJECTED[code] : undefined;
+  return text ?? REJECTED[code] ?? "Mesajın gönderilemedi. Biraz sonra yeniden dene.";
 }
 
 // Sohbetin adı değiştirilemedi ya da sohbet silinemedi.

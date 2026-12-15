@@ -8,7 +8,7 @@ export type ModelChoice = ReturnType<typeof useModelChoice>;
 
 // conversationId null ise sohbet henüz açılmamıştır, seçim ilk soruyla birlikte gider.
 export function useModelChoice(
-  workspaceId: string,
+  workspaceId: string | null,
   conversationId: string | null,
   first: string | null,
 ) {
@@ -21,7 +21,7 @@ export function useModelChoice(
   async function choose(next: string | null) {
     setModelId(next);
     setFailedCode(null);
-    if (!conversationId) {
+    if (!conversationId || !workspaceId) {
       savedId.current = next;
       return;
     }

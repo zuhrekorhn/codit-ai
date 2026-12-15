@@ -6,7 +6,8 @@ import { browserClient } from "@codit/api-client/browser";
 import { rateAnswer } from "./conversation";
 import type { Answer } from "./turns";
 
-export function useRating(workspaceId: string, answer: Answer) {
+// Misafir cevabı beğenemez, onda workspaceId null'dur.
+export function useRating(workspaceId: string | null, answer: Answer) {
   // Bu ekranda yapılan seçimler, cevabın kimliğine göre. Her sürümün seçimi ayrıdır.
   const [chosen, setChosen] = useState<Record<string, Rating>>({});
   const [failed, setFailed] = useState<{ id: string; code: string } | null>(null);
@@ -18,7 +19,7 @@ export function useRating(workspaceId: string, answer: Answer) {
   const rating = choice === undefined ? (answer.rating ?? null) : choice;
 
   async function rate(next: Rating) {
-    if (!id) return;
+    if (!id || !workspaceId) return;
     setFailed(null);
     setChosen((all) => ({ ...all, [id]: next }));
     const isSaving = wanted.current.has(id);

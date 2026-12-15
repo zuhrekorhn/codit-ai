@@ -26,13 +26,24 @@ export function Home(props: Props) {
   );
 }
 
+export function AnonymousNotice({
+  loginFailed,
+  accountDeleted,
+}: Pick<Props, "loginFailed" | "accountDeleted">) {
+  return (
+    <>
+      {accountDeleted && <p role="status">Hesabın silindi ve oturumun kapandı.</p>}
+      {loginFailed && <Alert>Giriş tamamlanamadı. Tekrar dener misin?</Alert>}
+    </>
+  );
+}
+
 function Actions({ visitor, loginFailed, accountDeleted, retryHref = "/" }: Props) {
   switch (visitor.status) {
     case "anonymous":
       return (
         <>
-          {accountDeleted && <p role="status">Hesabın silindi ve oturumun kapandı.</p>}
-          {loginFailed && <Alert>Giriş tamamlanamadı. Tekrar dener misin?</Alert>}
+          <AnonymousNotice loginFailed={loginFailed} accountDeleted={accountDeleted} />
           <LinkButton href="/auth/login">Giriş yap</LinkButton>
         </>
       );

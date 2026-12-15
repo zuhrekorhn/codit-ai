@@ -5,6 +5,7 @@ import { Dialog as Primitive } from "radix-ui";
 
 const Dialog = Primitive.Root;
 const DialogClose = Primitive.Close;
+const DialogTrigger = Primitive.Trigger;
 
 function DialogContent({
   title,
@@ -37,4 +38,4 @@ function DialogContent({
   );
 }
 
-export { Dialog, DialogClose, DialogContent };
+export { Dialog, DialogClose, DialogContent, DialogTrigger };

@@ -42,6 +42,13 @@ export function isPublished({ type, version }: LegalDocument) {
   return publishedTexts().some((text) => text.type === type && text.version === version);
 }
 
+// Metnin en yeni sürümünün adresi. Sürümler v1, v2 diye artar.
+export function latestLegalPath(type: ConsentType) {
+  const versions = publishedTexts().filter((text) => text.type === type);
+  const newest = Math.max(...versions.map(({ version }) => Number(version.slice(1))));
+  return legalPath({ type, version: `v${newest}` });
+}
+
 export function legalTitle({ type, version }: LegalDocument) {
   return legalText(SLUGS[type], version)?.title ?? null;
 }

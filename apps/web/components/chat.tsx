@@ -1,7 +1,7 @@
 // Sohbet ekranı. Parçaları bir araya getirir, durum lib/use-chat.ts'tedir.
 "use client";
 import { ArrowDown } from "lucide-react";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
@@ -22,13 +22,17 @@ const STARTERS = [
 ];
 
 type Props = {
-  name: string;
-  workspaceId: string;
+  // Misafirin adı da çalışma alanı da yoktur.
+  name?: string;
+  workspaceId: string | null;
   // Boşsa yeni bir sohbet açılır.
   saved?: SavedChat;
+  // Kutunun altında, yapay zekâ uyarısından sonra yazılan not.
+  notice?: ReactNode;
 } & ChatEvents;
 
-export function Chat({ name, workspaceId, saved, ...events }: Props) {
+export function Chat({ name, workspaceId, saved, notice, ...events }: Props) {
+  const isGuest = workspaceId === null;
   const chat = useChat(workspaceId, saved, events);
   const { turns, conversationId, olderCursor, rejected, draft, setDraft, isBusy, send } = chat;
   const { boxRef, contentRef, isFollowing, toBottom, holdPlace } = useFollowBottom(turns[0]?.key);
@@ -48,7 +52,7 @@ export function Chat({ name, workspaceId, saved, ...events }: Props) {
         }
       >
         <div ref={contentRef} className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-8">
-          {conversationId && olderCursor && (
+          {workspaceId && conversationId && olderCursor && (
             <OlderMessages
               workspaceId={workspaceId}
               conversationId={conversationId}
@@ -83,7 +87,7 @@ export function Chat({ name, workspaceId, saved, ...events }: Props) {
       <div className="mx-auto w-full max-w-3xl px-4 pb-3">
         {isEmpty && (
           <h1 className="mb-6 text-center text-2xl font-semibold tracking-tight text-balance md:text-3xl">
-            Merhaba {name}, nereden başlayalım?
+            {isGuest ? "Nereden başlayalım?" : `Merhaba ${name}, nereden başlayalım?`}
           </h1>
         )}
         {!isFollowing && (
@@ -100,16 +104,7 @@ export function Chat({ name, workspaceId, saved, ...events }: Props) {
             </Button>
           </div>
         )}
-        {rejected && (
-          <p role="alert" className="mb-2 px-2 text-sm text-destructive">
-            {rejectedText(rejected.code)}{" "}
-            {rejected.code === "unauthenticated" && (
-              <a href="/auth/login" className="font-medium underline underline-offset-4">
-                Giriş yap
-              </a>
-            )}
-          </p>
-        )}
+        {rejected && <Rejected code={rejected.code} isGuest={isGuest} />}
         {chat.stop === "failed" && (
           <p role="alert" className="mb-2 px-2 text-sm text-destructive">
             Cevap durdurulamadı. Yeniden deneyebilirsin.
@@ -128,12 +123,14 @@ export function Chat({ name, workspaceId, saved, ...events }: Props) {
           isBusy={isBusy}
           isStopping={chat.stop === "asked"}
           modelPicker={
-            <ModelPicker
-              modelId={chat.model.modelId}
-              onChoose={(modelId) => void chat.model.choose(modelId)}
-              // Yeni sohbetin kimliği gelene kadar seçimi kaydedecek yer yok.
-              isDisabled={isBusy && !conversationId}
-            />
+            isGuest ? null : (
+              <ModelPicker
+                modelId={chat.model.modelId}
+                onChoose={(modelId) => void chat.model.choose(modelId)}
+                // Yeni sohbetin kimliği gelene kadar seçimi kaydedecek yer yok.
+                isDisabled={isBusy && !conversationId}
+              />
+            )
           }
           onStop={chat.requestStop}
           onSend={() => {
@@ -150,12 +147,40 @@ export function Chat({ name, workspaceId, saved, ...events }: Props) {
           />
         )}
         <p className="mt-2 text-center text-xs text-muted-foreground">
-          Yapay zekâ hata yapabilir. Önemli bilgileri kontrol et.
+          Yapay zekâ hata yapabilir. Önemli bilgileri kontrol et. {notice}
         </p>
       </div>
       {isEmpty && <div className="flex-[1.4]" />}
       <Announcer turn={turns.at(-1)} />
     </>
+  );
+}
+
+function Rejected({ code, isGuest }: { code: string; isGuest: boolean }) {
+  // Ücretsiz hakkın bitmesi bir hata değil.
+  const isExhausted = code === "trial_exhausted";
+  const needsLogin = ["unauthenticated", "trial_session_claimed", "trial_exhausted"].includes(code);
+  return (
+    <p
+      role="alert"
+      className={`mb-2 px-2 text-sm ${isExhausted ? "text-foreground" : "text-destructive"}`}
+    >
+      {rejectedText(code, isGuest)}{" "}
+      {isExhausted && (
+        <>
+          <LoginLink href="/auth/login?yeni=1">Üye ol</LoginLink> ya da{" "}
+        </>
+      )}
+      {needsLogin && <LoginLink href="/auth/login">Giriş yap</LoginLink>}
+    </p>
+  );
+}
+
+function LoginLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a href={href} className="font-medium underline underline-offset-4">
+      {children}
+    </a>
   );
 }
 

@@ -12,9 +12,9 @@ import { logError } from "./log";
 import { type createSessions, isExpiring } from "./session";
 
 type Deps = { config: Config } & Pick<ReturnType<typeof createSessions>, "getSession"> &
-  Pick<ReturnType<typeof createKeycloak>, "refreshLogin">;
+  Pick<ReturnType<typeof createKeycloak>, "refreshLogin"> & { frames?: string };
 
-export function createProxy({ config, getSession, refreshLogin }: Deps) {
+export function createProxy({ config, getSession, refreshLogin, frames }: Deps) {
   async function withFreshToken(request: NextRequest) {
     const response = NextResponse.next();
     const session = await getSession(nextProxyCookies(request, response));
@@ -34,7 +34,7 @@ export function createProxy({ config, getSession, refreshLogin }: Deps) {
   }
 
   return async function proxy(request: NextRequest) {
-    const policy = contentSecurityPolicy(config);
+    const policy = contentSecurityPolicy(config, frames);
     // Next nonce'u isteğin başlığından okur, tarayıcı da kuralı cevabınkinden.
     request.headers.set("content-security-policy", policy);
     const response = await withFreshToken(request);

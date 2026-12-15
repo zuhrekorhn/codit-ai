@@ -1,22 +1,40 @@
 import { cookies } from "next/headers";
 
 import { ChatApp } from "@/components/chat-app";
-import { gatewayClient, getSession } from "@/lib/bff";
+import { GuestChat } from "@/components/guest-chat";
+import { gatewayClient, getSession, getTrial } from "@/lib/bff";
 import { loadConversations } from "@/lib/conversation";
+import { latestLegalPath } from "@/lib/legal";
 import { loadModels } from "@/lib/models";
 import { loadVisitor } from "@/lib/profile";
+import { guestChat } from "@/lib/trial";
+import { loadTrialConversation } from "@/lib/trial-conversation";
 
 import { Consent } from "./consent";
-import { Home } from "./home";
+import { AnonymousNotice, Home } from "./home";
 
 export default async function Page({ searchParams }: PageProps<"/">) {
-  const { accessToken } = await getSession(await cookies());
+  const cookieStore = await cookies();
+  const { accessToken } = await getSession(cookieStore);
   const { giris, onay, hesap } = await searchParams;
 
   const visitor = await loadVisitor(accessToken);
 
   if (visitor.status === "consent") {
     return <Consent asked={visitor.asked} saveFailed={onay === "hata"} />;
+  }
+  const guestSettings = guestChat();
+  if (visitor.status === "anonymous" && guestSettings) {
+    const { token } = await getTrial(cookieStore);
+    return (
+      <GuestChat
+        saved={await loadTrialConversation(token)}
+        siteKey={guestSettings.siteKey}
+        privacyHref={latestLegalPath("privacy_notice")}
+      >
+        <AnonymousNotice loginFailed={giris === "hata"} accountDeleted={hesap === "silindi"} />
+      </GuestChat>
+    );
   }
   if (visitor.status !== "ready") {
     return (

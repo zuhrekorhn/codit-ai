@@ -10,7 +10,10 @@ import type { SavedChat } from "@/lib/use-chat";
 
 import { Chat } from "./chat";
 
-type Props = { id: string } & Omit<ComponentProps<typeof Chat>, "saved">;
+type Props = { id: string; workspaceId: string } & Omit<
+  ComponentProps<typeof Chat>,
+  "saved" | "workspaceId"
+>;
 
 export function SavedConversation({ id, ...chat }: Props) {
   const { workspaceId } = chat;

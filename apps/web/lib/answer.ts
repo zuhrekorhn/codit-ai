@@ -12,20 +12,11 @@ import { EventSourceParserStream } from "eventsource-parser/stream";
 
 import type { Renewed } from "@/app/auth/renew/route";
 
-import { browserClient } from "@codit/api-client/browser";
-import { selectionOf } from "./conversation";
+import { getMessage, postCancel, postQuestion, postRegenerate, type Question } from "./chat-api";
 import { isOpen, textOf } from "./turns";
 
-export type Question = {
-  workspaceId: string;
-  // null: bu ilk mesaj, sohbet onunla açılır.
-  conversationId: string | null;
-  // Yeni sohbet bu modelle açılır, null ise model otomatik seçilir. Açılmış sohbet kendi seçimini bilir.
-  modelId: string | null;
-  text: string;
-  // Her sorunun kendi anahtarı. Aynı anahtarla tekrar gönderilen soru ikinci bir cevap üretmez.
-  key: string;
-};
+// Misafirin deneme oturumunu açar. Başarılıysa null, değilse hata kodunu döner.
+export type StartTrial = () => Promise<string | null>;
 
 export type AnswerEvent =
   | {
@@ -59,32 +50,27 @@ const CANCEL_TIMEOUT_MS = 10_000;
 // Yarıda kalan cevabı chat'in bekçi görevi en geç 8 dakikada kapatıyor.
 const GIVE_UP_MS = 10 * 60_000;
 
-export function ask(question: Question) {
-  return answerTo(question.workspaceId, () => send(question));
+// startTrial yalnızca misafirde vardır.
+export function ask(question: Question, startTrial?: StartTrial) {
+  const request = () => reach((options) => postQuestion(question, options));
+  return answerTo(question.workspaceId, request, startTrial);
 }
 
 // messageId: son sorunun cevabı. Yeni cevap onun yanına yeni bir sürüm olarak yazılır.
-export function regenerate(workspaceId: string, messageId: string, key: string) {
+export function regenerate(workspaceId: string | null, messageId: string, key: string) {
   return answerTo(workspaceId, () =>
-    reach((options) =>
-      browserClient().POST("/v1/workspaces/{workspace_id}/messages/{message_id}/regenerate", {
-        ...options,
-        params: {
-          path: { workspace_id: workspaceId, message_id: messageId },
-          header: { "Idempotency-Key": key },
-        },
-      }),
-    ),
+    reach((options) => postRegenerate(workspaceId, messageId, key, options)),
   );
 }
 
 async function* answerTo(
-  workspaceId: string,
+  workspaceId: string | null,
   request: () => Promise<Reply>,
+  startTrial?: StartTrial,
 ): AsyncGenerator<AnswerEvent> {
   for (const wait of ATTEMPT_WAITS_MS) {
     await sleep(wait);
-    const reply = await withConsent(request);
+    const reply = startTrial ? await withTrial(request, startTrial) : await withConsent(request);
     if (reply === "unreachable") continue;
     if (reply instanceof ReadableStream) {
       const left = yield* readStream(reply);
@@ -106,15 +92,14 @@ async function* answerTo(
 }
 
 // Arkada hazırlanan cevabı bitene kadar sorar.
-export async function* follow(workspaceId: string, messageId: string): AsyncGenerator<AnswerEvent> {
+export async function* follow(
+  workspaceId: string | null,
+  messageId: string,
+): AsyncGenerator<AnswerEvent> {
   const deadline = Date.now() + GIVE_UP_MS;
   while (Date.now() < deadline) {
-    const reply = await browserClient()
-      .GET("/v1/workspaces/{workspace_id}/messages/{message_id}", {
-        params: { path: { workspace_id: workspaceId, message_id: messageId } },
-        signal: AbortSignal.timeout(POLL_TIMEOUT_MS),
-      })
-      .catch(() => null);
+    const signal = AbortSignal.timeout(POLL_TIMEOUT_MS);
+    const reply = await getMessage(workspaceId, messageId, { signal }).catch(() => null);
     if (reply?.data && !isOpen(reply.data)) return yield* outcome(reply.data);
     if (reply && [401, 403, 404].includes(reply.response.status)) {
       return yield { type: "failed", code: codeOf(reply.error) };
@@ -125,35 +110,39 @@ export async function* follow(workspaceId: string, messageId: string): AsyncGene
 }
 
 // Cevabın durdurulmasını ister. Cevap bu çağrıyla değil, kendi akışında biter.
-export async function cancel(workspaceId: string, messageId: string): Promise<boolean> {
+export async function cancel(workspaceId: string | null, messageId: string): Promise<boolean> {
   try {
-    const { response } = await browserClient().POST(
-      "/v1/workspaces/{workspace_id}/messages/{message_id}/cancel",
-      {
-        params: { path: { workspace_id: workspaceId, message_id: messageId } },
-        signal: AbortSignal.timeout(CANCEL_TIMEOUT_MS),
-      },
-    );
+    const signal = AbortSignal.timeout(CANCEL_TIMEOUT_MS);
+    const { response } = await postCancel(workspaceId, messageId, { signal });
     return response.ok;
   } catch {
     return false;
   }
 }
 
+// Ziyaretçinin henüz oturumu yoksa ya da süresi dolmuşsa yenisi açılır ve soru aynı anahtarla bir
+// kez daha gönderilir.
+async function withTrial(request: () => Promise<Reply>, startTrial: StartTrial): Promise<Reply> {
+  const reply = await request();
+  if (!isRefused(reply, "unauthenticated")) return reply;
+  const code = await startTrial();
+  return code ? { code } : request();
+}
+
 // chat onay göremediyse token eski kalmış olabilir. Onay verilmişse token yenilenir ve istek bir kez
 // daha gönderilir.
 async function withConsent(request: () => Promise<Reply>): Promise<Reply> {
   const reply = await request();
-  if (!isConsentRequired(reply)) return reply;
+  if (!isRefused(reply, "consent_required")) return reply;
   const renewed = await renewToken();
   if (renewed === "signed-out") return { code: "unauthenticated" };
   if (renewed?.is_consent_missing) return reply;
   const second = renewed && (await request());
-  return !second || isConsentRequired(second) ? { code: "consent_unverified" } : second;
+  return !second || isRefused(second, "consent_required") ? { code: "consent_unverified" } : second;
 }
 
-function isConsentRequired(reply: Reply) {
-  return typeof reply === "object" && "code" in reply && reply.code === "consent_required";
+function isRefused(reply: Reply, code: string) {
+  return typeof reply === "object" && "code" in reply && reply.code === code;
 }
 
 async function renewToken(): Promise<Renewed | "signed-out" | null> {
@@ -185,30 +174,6 @@ type Result = {
   error?: unknown;
   response: Response;
 };
-
-function send({ workspaceId, conversationId, modelId, text, key }: Question) {
-  const body = { content: [{ type: "text" as const, text }] };
-  const header = { "Idempotency-Key": key };
-  return reach((options) =>
-    conversationId
-      ? browserClient().POST(
-          "/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages",
-          {
-            ...options,
-            body,
-            params: {
-              path: { workspace_id: workspaceId, conversation_id: conversationId },
-              header,
-            },
-          },
-        )
-      : browserClient().POST("/v1/workspaces/{workspace_id}/conversations", {
-          ...options,
-          body: { ...body, ...selectionOf(modelId) },
-          params: { path: { workspace_id: workspaceId }, header },
-        }),
-  );
-}
 
 async function reach(request: (options: Options) => Promise<Result>): Promise<Reply> {
   const waiting = new AbortController();

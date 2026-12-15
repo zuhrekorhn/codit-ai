@@ -11,7 +11,8 @@ import { AnswerActions } from "./answer-actions";
 import { Markdown } from "./markdown";
 
 type Props = {
-  workspaceId: string;
+  // null: yazan bir misafir. O yalnızca hata veren cevabı yeniden isteyebilir.
+  workspaceId: string | null;
   conversationId: string | null;
   turn: Turn;
   // Yalnızca son soruda ve cevap beklenmezken vardır.
@@ -27,11 +28,15 @@ export const TurnView = memo(function TurnView(props: Props) {
   const { question, regenerateFailed } = turn;
   const { answer, isFailed, show, showCurrent } = useVersions(workspaceId, conversationId, turn);
   const { rating, rate, failedCode } = useRating(workspaceId, answer);
-  const modelName = useModelName(answer.modelId);
-  const canRate = isSuccessful(answer) && answer.id !== undefined;
+  const modelName = useModelName(workspaceId && answer.modelId);
+  const canRate = workspaceId !== null && isSuccessful(answer) && answer.id !== undefined;
   const isDone = answer.status === "finished" || answer.status === "failed";
   const canRegenerate =
-    onRegenerate && turn.answer.id && !UNKNOWN_END.includes(turn.answer.errorCode ?? "");
+    onRegenerate &&
+    turn.answer.id &&
+    (workspaceId !== null || turn.answer.status === "failed") &&
+    !UNKNOWN_END.includes(turn.answer.errorCode ?? "");
+  const variants = workspaceId ? turn.variants : 1;
   return (
     <article className="flex flex-col gap-6">
       <div className="max-w-[85%] self-end rounded-2xl bg-secondary px-4 py-2.5 wrap-anywhere whitespace-pre-wrap text-secondary-foreground">
@@ -56,10 +61,10 @@ export const TurnView = memo(function TurnView(props: Props) {
               : regenerateFailedText(regenerateFailed?.code ?? "unknown")}
           </p>
         )}
-        {isDone && (turn.variants > 1 || canRate || canRegenerate || modelName) && (
+        {isDone && (variants > 1 || canRate || canRegenerate || modelName) && (
           <AnswerActions
             variant={answer.variant}
-            variants={turn.variants}
+            variants={variants}
             onShow={(variant) => void show(variant)}
             isFailed={answer.status === "failed"}
             rating={rating}

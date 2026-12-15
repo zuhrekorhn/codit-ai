@@ -17,6 +17,16 @@ npm run dev    # http://localhost:3000 adresinde açar, dosya değişince sayfa 
 
 Adres olarak her zaman `localhost` kullan. Keycloak `127.0.0.1` adresinde çalışıyor ve tarayıcı çerezleri porta göre ayırmıyor. Arayüz de `127.0.0.1`'den açılsaydı ikisi aynı çerezleri paylaşırdı.
 
+## Üye olmadan yazma
+
+`.env`'de `GUEST_CHAT_ENABLED=true` ve `TURNSTILE_SITE_KEY` varsa giriş yapmamış ziyaretçi doğrudan sohbet ekranını görür. Ayar kapalıysa eski giriş sayfası açılır. Kararların gerekçesi ADR 0014'te.
+
+1. Ziyaretçi ilk mesajını gönderince tarayıcı Cloudflare Turnstile'ın bot denetiminden bir cevap alır (`lib/human-check.ts`). Çoğu ziyaretçi bunu fark etmez.
+2. Bu cevap `/auth/trial/start` adresine gider. Orada `account`'ta bir deneme oturumu açılır. Dönen misafir token'ı şifreli bir çereze yazılır, sayfadaki kod onu görmez.
+3. Mesaj `/api/v1/trial/` adresine gider, token'ı sunucu ekler. Cevap üyelerdeki gibi akar.
+4. Sayfa yenilenince sunucu misafirin son sohbetini okur ve ekrana geri getirir.
+5. "Sohbeti temizle" yalnızca misafir çerezini siler. Cihaz kimliği ayrı bir çerezde kalır, günlük hak bu yüzden yenilenmez.
+
 ## Giriş nasıl çalışıyor
 
 1. Kullanıcı "Giriş yap"a basar. `/auth/login` rastgele üç değer üretir, onları şifreli ve kısa ömürlü bir çereze yazar ve kullanıcıyı Keycloak'a yollar.

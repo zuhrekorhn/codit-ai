@@ -44,3 +44,9 @@ export function loginOptions(request: Request): LoginOptions {
     ...(UUID.test(draftId) && { draftId }),
   };
 }
+
+// Üye olmadan yazma kapalıysa null. Aynı ayarı account da okur, o kapalıyken oturum açmaz.
+export function guestChat() {
+  const siteKey = process.env.TURNSTILE_SITE_KEY;
+  return process.env.GUEST_CHAT_ENABLED === "true" && siteKey ? { siteKey } : null;
+}
