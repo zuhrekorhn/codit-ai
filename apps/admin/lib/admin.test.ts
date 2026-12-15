@@ -27,6 +27,7 @@ test("admin kendi token'ıyla servislere ulaşır", async () => {
   if (admin.access !== "ready") throw new Error("admin girebilmeliydi");
   await admin.client.GET("/v1/admin/models");
 
+  expect(admin.userId).toBe("u1");
   expect(servers.calls[0]!.authorization).toBe(`Bearer ${ADMIN_TOKEN}`);
 });
 

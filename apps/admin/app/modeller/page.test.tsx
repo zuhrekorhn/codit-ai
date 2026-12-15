@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 async function open(loaded: Awaited<ReturnType<typeof loadModels>>) {
-  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never });
+  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never, userId: "u1" });
   vi.mocked(loadModels).mockResolvedValue(loaded);
   render(await Page());
 }

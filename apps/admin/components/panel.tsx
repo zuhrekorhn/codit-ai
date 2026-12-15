@@ -9,6 +9,7 @@ import { LogoutButton } from "@codit/ui/components/logout-button";
 const PAGES = [
   { href: "/modeller", name: "Modeller" },
   { href: "/kurallar", name: "Kurallar" },
+  { href: "/islemler", name: "İşlem geçmişi" },
 ] as const;
 
 export type PageHref = (typeof PAGES)[number]["href"];

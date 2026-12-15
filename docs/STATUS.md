@@ -267,9 +267,10 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #248'in belgelerini yazdım: gösterim akışı, API anahtarı isteğim ve projenin kısa özeti. Akışı servisler üzerinden baştan sona denedim. Yeni bir kullanıcı üye oldu, onay verdi, iki modelle konuştu. Panelden açılan model listesine geldi, kapatılınca listesinden çıktı. Gösterimin kendisi kaldı.
 - #247'nin ilk parçası: modelin fiyat geçmişini ve yeni fiyat formunu yazdım. Fiyat hemen ya da ileri bir tarihte başlıyor. Henüz başlamamış fiyat silinebiliyor. Onay penceresini model açıp kapatmayla ortak bir bileşene çıkardım.
 - #247'nin ikinci parçası: kurallar sayfasını yazdım. Otomatik seçimin ve ücretsiz denemenin modeli ile yedeği buradan değişiyor. Kurallar panelde artık `default` ve `trial` yerine Türkçe adlarıyla görünüyor.
+- #247'nin son parçası: işlem geçmişi sayfasını yazdım. Modellerde, fiyatlarda ve kurallarda kimin ne zaman neyi değiştirdiği eski ve yeni değeriyle görünüyor. Kendi işlemlerimde "Sen" yazıyor. Diğer yöneticilerin adı henüz görünmüyor, çünkü adları okuyan bir admin ucu yok.
 
 ## Sıradaki adım
-- Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları da hazır (#237). Admin model ekliyor, deniyor, açıp kapatıyor ve düzenliyor. Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
+- Faz 4'te admin panelinin iskeleti ve girişi hazır (#236). Panelin model ekranları (#237), fiyat, kural ve işlem geçmişi ekranları da hazır (#247). Sıradaki iş yedeğe geçiş (#239). Faz 4'ün 19 alt issue'su var (#232–#250), dilimleri `docs/ROADMAP.md`'de.
 - Faz 4'ün gerçek model isteyen işleri API anahtarlarını bekliyor. Anahtarları yönetime yapacağım gösterimden sonra isteyeceğim. Açıklaması `docs/API_ANAHTARLARI.md`'de, gösterimin akışı `docs/GOSTERIM.md`'de (#248). Anahtarlar gelince her sağlayıcıda aylık harcama limitini ve veri ayarlarını kontrol edeceğim (ADR 0010).
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini gösterimden sonra soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.

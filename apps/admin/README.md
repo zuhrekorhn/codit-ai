@@ -92,6 +92,14 @@ Listelerde yalnızca aktif modeller çıkar, servis de başkasını kabul etmez.
 
 Servis kurallara `default` ve `trial` gibi adlar veriyor. Ekranda görünen adları `lib/rule-text.ts` tutuyor. Yeni görev türleri için kural ekleme ekranı yok. Görev türlerini henüz seçmedim, onları otomatik seçimi yazarken ekleyeceğim.
 
+## İşlem geçmişi
+
+Sayfa, `model` servisinin denetim kaydını okur. Her satırda işlemin zamanı, kişisi ve değişen alanların eski ve yeni değeri yazar. Eski değerin üstü çizilidir. Beşten fazla alan değiştiyse liste kapalı gelir, yeni eklenen modelde böyle olur.
+
+Bir sayfada 50 işlem var. Eski işlemlere "Daha eski işlemler" ile geçilir, yeri adresteki `imlec` değeri taşır. Bu değer bozulursa ilk sayfa açılır.
+
+Kişinin adı yerine "Sen" ya da kimliğinin başı yazar. Adlar `account` servisinde duruyor ve onları okuyan bir admin ucu henüz yok. Panelin tanımadığı bir işlem ya da alan gizlenmez, servisteki adıyla görünür.
+
 ## Siteden farkı
 
 Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 0012'de.
@@ -114,6 +122,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `app/modeller/[id]/duzenle/page.tsx` | Modelin bilgilerini düzenleme sayfası |
 | `app/modeller/[id]/yeni-fiyat/page.tsx` | Modele yeni fiyat ekleme sayfası |
 | `app/kurallar/page.tsx` | Yönlendirme kuralları sayfası |
+| `app/islemler/page.tsx` | İşlem geçmişi sayfası |
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
 | `components/model-list.tsx` | Model tablosu, arama ve durum süzgeci |
 | `components/status-badge.tsx` | Modelin ve fiyatın durumunu gösteren renkli etiket |
@@ -130,6 +139,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/add-price.tsx` | Yeni fiyat formu ve fiyatın başlayacağı zaman |
 | `components/price-history.tsx` | Modelin bütün fiyatları, planlanan fiyatı silme |
 | `components/rule-card.tsx` | Tek bir kural: modeli, yedeği ve kaydetme |
+| `components/audit-list.tsx` | Yapılan işlemlerin listesi |
 | `components/confirm-dialog.tsx` | Bir işlemden önce çıkan onay penceresi |
 | `components/failure.tsx` | Yapılamayan işlemin nedeni ve gerekirse giriş bağlantısı |
 | `components/try-model.tsx` | "Dene" düğmesi ve sonucu |
@@ -143,6 +153,8 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `lib/rules.ts` | Kuralları servisten okur |
 | `lib/save-rule.ts` | Kuralın modellerini değiştirir |
 | `lib/rule-text.ts` | Kuralların ekrandaki adı ve açıklaması |
+| `lib/audit-logs.ts` | Denetim kaydını servisten sayfa sayfa okur |
+| `lib/audit-text.ts` | Kayıttaki işlemi, alanları ve değerleri okunacak yazıya çevirir |
 | `lib/time-text.ts` | Zamanı Türkiye saatiyle yazar |
 | `lib/change-status.ts` | Modeli açar ya da kapatır |
 | `lib/models.ts` | Modelleri servisten okur |

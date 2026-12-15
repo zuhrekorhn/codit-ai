@@ -25,7 +25,7 @@ afterEach(() => {
 const props = { params: Promise.resolve({ id: "m1" }), searchParams: Promise.resolve({}) };
 
 async function open(loaded: Awaited<ReturnType<typeof loadModel>>) {
-  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never });
+  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never, userId: "u1" });
   vi.mocked(loadModel).mockResolvedValue(loaded);
   render(await Page(props));
   expect(vi.mocked(loadModel).mock.calls[0]![1]).toBe("m1");

@@ -11,6 +11,9 @@ export function accessOf(accessToken: string | undefined): Access {
   return uid && Array.isArray(wids) && wids.length > 0 ? "ready" : "preparing";
 }
 
+// Kullanıcının bizdeki kimliği. Denetim kaydındaki kişiyle karşılaştırılır.
+export const userIdOf = (accessToken: string) => String(claimsOf(accessToken).uid);
+
 function claimsOf(token: string): Record<string, unknown> {
   try {
     const payload = Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8");
