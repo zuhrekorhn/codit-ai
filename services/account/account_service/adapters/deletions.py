@@ -4,10 +4,16 @@ import uuid
 from datetime import timedelta
 
 from codit_platform.outbox import write_event
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from account_service.adapters.tables import outbox, users, workspaces
+from account_service.adapters.tables import (
+    outbox,
+    trial_messages,
+    trial_sessions,
+    users,
+    workspaces,
+)
 from account_service.domain.deletion import (
     ERASED_DISPLAY_NAME,
     DeletedAccount,
@@ -30,6 +36,12 @@ class SqlAccountDeletions:
             )
             if deleted.one_or_none() is None:
                 return
+            # Üye olmadan önceki denemesinde IP'sinin ve cihazının hash'i duruyor.
+            trials = select(trial_sessions.c.id).where(trial_sessions.c.user_id == user_id)
+            await session.execute(
+                delete(trial_messages).where(trial_messages.c.trial_session_id.in_(trials))
+            )
+            await session.execute(delete(trial_sessions).where(trial_sessions.c.user_id == user_id))
             # Kullanıcıyla birlikte kişisel alanı kapanır. Ekip alanı diğer üyelerindir.
             closed = await session.execute(
                 select(workspaces.c.id).where(

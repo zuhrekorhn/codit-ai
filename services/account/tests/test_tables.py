@@ -14,7 +14,14 @@ from alembic.config import Config
 from sqlalchemy import Connection, create_engine, insert, select
 from sqlalchemy.exc import IntegrityError
 
-from account_service.adapters.tables import consents, users, workspace_members, workspaces
+from account_service.adapters.tables import (
+    consents,
+    trial_messages,
+    trial_sessions,
+    users,
+    workspace_members,
+    workspaces,
+)
 
 PYPROJECT = Path(__file__).parents[1] / "pyproject.toml"
 
@@ -139,3 +146,28 @@ def test_bilinmeyen_onay_turu_reddedilir(connection: Connection) -> None:
 def test_onay_var_olmayan_kullaniciya_yazilamaz(connection: Connection) -> None:
     with pytest.raises(IntegrityError, match="fk_tbl_consents_user_id"):
         _add_consent(connection, uuid.uuid4())
+
+
+def _add_trial(connection: Connection, user_id: uuid.UUID | None = None, **other: object) -> None:
+    connection.execute(
+        insert(trial_sessions).values(
+            id=uuid.uuid4(), ip_hash="ip", device_hash="cihaz", user_id=user_id, **other
+        )
+    )
+
+
+def test_hesaba_baglanan_oturumun_zamani_da_dolu_olmali(connection: Connection) -> None:
+    user_id = _add_user(connection)
+
+    with pytest.raises(IntegrityError, match="ck_tbl_trial_sessions_claim"):
+        _add_trial(connection, user_id)
+
+
+def test_ayni_mesaj_kimligi_iki_hak_kullanamaz(connection: Connection) -> None:
+    _add_trial(connection)
+    session_id = connection.execute(select(trial_sessions.c.id)).scalar_one()
+    message = insert(trial_messages).values(message_id=uuid.uuid4(), trial_session_id=session_id)
+    connection.execute(message)
+
+    with pytest.raises(IntegrityError, match="pk_tbl_trial_messages"):
+        connection.execute(message)
