@@ -7,6 +7,12 @@ entryPoints:
   # Dış istekler. Bilgisayarda 127.0.0.1:8000'e bağlı.
   web:
     address: ":80"
+    # X-Forwarded-For yalnızca bu adreslerden gelirse kabul edilir, başkasından gelirse silinir.
+    # Arayüzün sunucusu ziyaretçinin IP'sini bu başlıkla gönderir. Bunlar özel ağ adresleridir,
+    # Docker'ın ağı da onlardan birini alır. Port yalnızca bu bilgisayara açık. Staging'de
+    # yalnızca arayüzün sunucusunun adresi yazılacak.
+    forwardedHeaders:
+      trustedIPs: [127.0.0.1/32, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
   # Yönetim ekranı ve sağlık kontrolü. Bilgisayarda yalnızca 127.0.0.1:8081'e bağlı.
   traefik:
     address: ":8080"

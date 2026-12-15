@@ -4,6 +4,10 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { createConfig } from "./config";
 import { createGateway } from "./gateway";
 
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "cf-connecting-ip": "203.0.113.7" }),
+}));
+
 const send = vi.fn<(request: Request) => Promise<Response>>();
 
 beforeEach(() => {
@@ -30,4 +34,12 @@ test("okuma isteği ve profil açma en fazla iki kez tekrarlanır", async () => 
 
   await client().POST("/v1/me");
   expect(send).toHaveBeenCalledTimes(6);
+});
+
+test("ziyaretçinin IP'si servise giden isteğe yazılır", async () => {
+  vi.stubEnv("CLIENT_IP_HEADER", "cf-connecting-ip");
+
+  await client().POST("/v1/me/consents", { body: { consents: [] } });
+
+  expect(send.mock.calls.at(-1)![0].headers.get("x-forwarded-for")).toBe("203.0.113.7");
 });

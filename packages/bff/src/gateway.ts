@@ -2,6 +2,7 @@
 import { createApiClient } from "@codit/api-client";
 
 import type { Config } from "./config";
+import { isVisitorIpKnown, visitorIp } from "./visitor-ip";
 
 const TIMEOUT_MS = 5000;
 // İlk denemeden sonra en fazla 2 tekrar, aralarında bu kadar beklenir.
@@ -31,6 +32,7 @@ export function createGateway(config: Config) {
       const value = request.headers.get(name);
       if (value) headers.set(name, value);
     }
+    addVisitorIp(headers, request.headers);
 
     // Süre yalnızca cevap başlayana kadar işler, akan cevap dakikalarca sürebilir.
     const waiting = new AbortController();
@@ -65,7 +67,18 @@ function isRepeatable(request: Request) {
   return request.method === "GET" || new URL(request.url).pathname === "/v1/me";
 }
 
+// Tarayıcının gönderdiği X-Forwarded-For hiç iletilmez, değeri hep burada yazılır.
+function addVisitorIp(target: Headers, source: Headers) {
+  const ip = visitorIp(source);
+  if (ip) target.set("x-forwarded-for", ip);
+}
+
 async function send(request: Request) {
+  if (isVisitorIpKnown()) {
+    // Sayfalar da bu istemciyi kullanır ve ellerinde istek nesnesi yoktur.
+    const { headers } = await import("next/headers");
+    addVisitorIp(request.headers, await headers());
+  }
   for (const wait of isRepeatable(request) ? RETRY_WAITS_MS : []) {
     const response = await attempt(request).catch(() => null);
     if (response && !TEMPORARY.includes(response.status)) return response;

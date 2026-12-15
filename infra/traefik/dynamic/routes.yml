@@ -48,6 +48,12 @@ http:
         average: 50
         period: 1s
         burst: 100
+        # IP, arayüz sunucusunun yazdığı X-Forwarded-For'un en sağındaki adrestir. Başlık yoksa
+        # bütün istekler tek bir sınırı paylaşır. IPv6'da bir abonenin bütün adresleri tek sayılır.
+        sourceCriterion:
+          ipStrategy:
+            depth: 1
+            ipv6Subnet: 64
 
   services:
     # healthCheck: Traefik servisin /health ucuna bakar, çalışmayan servise istek göndermez.
