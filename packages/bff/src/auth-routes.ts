@@ -1,15 +1,20 @@
 // Giriş, Keycloak'tan dönüş ve çıkış adreslerinin yaptığı iş. Kuralları ADR 0012'de.
-import { webCookies } from "iron-session";
+import { type CookieJar, webCookies } from "iron-session";
 
 import type { Config } from "./config";
-import type { createKeycloak } from "./keycloak";
+import type { createKeycloak, LoginOptions } from "./keycloak";
 import { logError } from "./log";
 import type { createSessions, Session } from "./session";
 
 type Deps = { config: Config } & ReturnType<typeof createSessions> &
   Pick<ReturnType<typeof createKeycloak>, "startLogin" | "finishLogin" | "endLogin"> & {
     // Token alındıktan sonra, oturum yazılmadan önce çalışır. Profili açıp yeni token döner.
-    prepareSession: (login: Session) => Promise<Session>;
+    prepareSession: (
+      login: Session,
+      started: { cookies: CookieJar; draftId: string | undefined },
+    ) => Promise<Session>;
+    // Giriş düğmesinin adresinden okunan istekler, ör. doğrudan kayıt formunu açmak.
+    loginOptions?: (request: Request) => LoginOptions;
   };
 
 export function createAuthRoutes(deps: Deps) {
@@ -19,7 +24,7 @@ export function createAuthRoutes(deps: Deps) {
   async function login(request: Request) {
     const headers = new Headers({ location: `${config.appUrl()}/?giris=hata` });
     try {
-      const { url, attempt } = await deps.startLogin();
+      const { url, attempt } = await deps.startLogin(deps.loginOptions?.(request));
       const saved = await getLoginAttempt(webCookies(request, headers));
       Object.assign(saved, attempt);
       await saved.save();
@@ -36,7 +41,7 @@ export function createAuthRoutes(deps: Deps) {
     const cookies = webCookies(request, headers);
 
     const saved = await getLoginAttempt(cookies);
-    const { state, nonce, codeVerifier, startedAt, returnTo } = saved;
+    const { state, nonce, codeVerifier, startedAt, returnTo, draftId } = saved;
     saved.destroy(); // Her giriş denemesi bir kez kullanılır, başarısız olsa da.
     headers.set("location", `${config.appUrl()}${returnTo ?? "/"}?giris=hata`);
 
@@ -48,7 +53,7 @@ export function createAuthRoutes(deps: Deps) {
       const tokens = await deps.finishLogin(query, { state, nonce, codeVerifier, startedAt });
       const session = await getSession(cookies);
       // Profil açılamazsa giriş yine geçerlidir. Ana sayfa durumu söyler, tekrar denetir.
-      const prepared = await deps.prepareSession(tokens).catch((error) => {
+      const prepared = await deps.prepareSession(tokens, { cookies, draftId }).catch((error) => {
         logError("profile_open_failed", error);
         return tokens;
       });
