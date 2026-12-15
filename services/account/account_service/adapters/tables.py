@@ -101,6 +101,39 @@ Index(
     consents.c.created_at.desc(),
 )
 
+# Üye olmayan ziyaretçilerin deneme oturumları. IP ve cihaz kimliği açık halde yazılmaz.
+trial_sessions = Table(
+    "tbl_trial_sessions",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("ip_hash", Text, nullable=False),
+    Column("device_hash", Text, nullable=False),
+    # Ziyaretçi üye olunca ya da giriş yapınca dolar.
+    Column("user_id", UUID(as_uuid=True), ForeignKey("tbl_users.id"), index=True),
+    _timestamp("created_at"),
+    Column("claimed_at", DateTime(timezone=True)),
+    CheckConstraint("(user_id IS NULL) = (claimed_at IS NULL)", name="claim"),
+)
+Index("ix_tbl_trial_sessions_created_at", trial_sessions.c.created_at)
+
+# Kullanılan ücretsiz mesajlar. Günlük hak, IP sınırı ve günlük tavan bu satırlardan sayılır.
+trial_messages = Table(
+    "tbl_trial_messages",
+    metadata,
+    Column("message_id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "trial_session_id",
+        UUID(as_uuid=True),
+        ForeignKey("tbl_trial_sessions.id"),
+        nullable=False,
+        index=True,
+    ),
+    # Hata veren cevabın yeniden denenmesi. Dolu satır haktan sayılmaz.
+    Column("retry_of", UUID(as_uuid=True), ForeignKey("tbl_trial_messages.message_id"), index=True),
+    _timestamp("created_at"),
+)
+Index("ix_tbl_trial_messages_created_at", trial_messages.c.created_at)
+
 # Giden olaylar (user.registered, user.deleted). Tanımı libs/platform'da,
 # bütün servislerde aynı. Olayı iş verisiyle aynı transaction'da write_event yazar.
 outbox = outbox_table(metadata)
