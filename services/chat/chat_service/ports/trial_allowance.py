@@ -18,6 +18,12 @@ class TrialSessionNotFoundError(Exception):
     """account bu deneme oturumunu tanımıyor, ör. süresi dolduğu için silinmiş."""
 
 
+class TrialTokens(Protocol):
+    async def read(self, token: str) -> Guest | None:
+        """Token geçerliyse misafiri, değilse None döner."""
+        ...
+
+
 class TrialAllowance(Protocol):
     async def use(self, guest: Guest, request_id: uuid.UUID, *, retry_of: uuid.UUID | None) -> None:
         """Bir ücretsiz hak kullanır. Aynı request_id ile yeniden çağrılırsa ikinci hak düşmez.

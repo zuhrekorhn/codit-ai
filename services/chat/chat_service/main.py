@@ -15,7 +15,7 @@ from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
-from chat_service.adapters.account_trials import AccountTrialAllowance
+from chat_service.adapters.account_trials import AccountTrialAllowance, SignedTrialTokens
 from chat_service.adapters.answer_limit import RedisAnswerLimit
 from chat_service.adapters.answers import SqlAnswerRepository
 from chat_service.adapters.approving_credits import ApprovingCredits
@@ -26,9 +26,11 @@ from chat_service.adapters.message_ratings import SqlMessageRatings
 from chat_service.adapters.messages import SqlMessageReader
 from chat_service.adapters.model_service import HttpModelService
 from chat_service.adapters.saved_conversations import SqlSavedConversations
-from chat_service.api.answers import add_answer_handlers, answers_router
+from chat_service.api.answer_streams import add_answer_handlers
+from chat_service.api.answers import answers_router
 from chat_service.api.conversations import conversations_router
 from chat_service.api.messages import messages_router
+from chat_service.api.trial import GuestAccess, trial_answers_router, trial_messages_router
 from chat_service.application.answer_producer import AnswerProducers, ProducerLimits
 from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.manage_conversations import ManageConversations
@@ -94,16 +96,14 @@ def create_app(
     app = FastAPI(title="chat", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(ready_router(engine, redis_url=settings.redis_url.get_secret_value()))
-    saved = SqlSavedConversations(engine, cipher)
-    app.include_router(conversations_router(ManageConversations(saved, model_service)))
-    app.include_router(
-        messages_router(
-            read,
-            CancelAnswer(answers, model_service, read),
-            RateAnswer(read, SqlMessageRatings(engine)),
-        )
-    )
+    manage = ManageConversations(SqlSavedConversations(engine, cipher), model_service)
+    cancel = CancelAnswer(answers, model_service, read)
+    app.include_router(conversations_router(manage))
+    app.include_router(messages_router(read, cancel, RateAnswer(read, SqlMessageRatings(engine))))
     app.include_router(answers_router(send, read, settings.required_consents))
+    guest = GuestAccess(SignedTrialTokens(account))
+    app.include_router(trial_answers_router(send, read, guest))
+    app.include_router(trial_messages_router(read, cancel, manage, guest))
     add_problem_handlers(app)
     add_answer_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
