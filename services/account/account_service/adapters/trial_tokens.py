@@ -46,6 +46,21 @@ class SignedTrialTokens:
         key = self._keys[self._current_id]
         return jwt.encode(claims, key, ALGORITHM, headers={"kid": self._current_id})
 
+    def read(self, token: str) -> uuid.UUID | None:
+        try:
+            key = self._keys[jwt.get_unverified_header(token).get("kid", "")]
+            claims = jwt.decode(
+                token,
+                key.public_key(),
+                algorithms=[ALGORITHM],
+                audience=AUDIENCE,
+                issuer=ISSUER,
+                options={"require": ["exp", "sub"]},
+            )
+            return uuid.UUID(claims["sub"])
+        except (KeyError, ValueError, jwt.PyJWTError):
+            return None
+
     def public_keys(self) -> list[dict[str, Any]]:
         """JWKS'teki anahtarlar (RFC 7517). Gizli kısım yoktur."""
         return [

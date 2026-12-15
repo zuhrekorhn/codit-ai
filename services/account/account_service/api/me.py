@@ -7,7 +7,7 @@ from typing import Annotated
 
 from codit_platform.auth import Identity, current_identity, current_user
 from codit_platform.problems import ProblemError
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Header, Response, status
 from pydantic import BaseModel
 
 from account_service.api.current_profile import profile_of_caller, token_claims
@@ -77,16 +77,23 @@ def me_router(
         status_code=status.HTTP_201_CREATED,
         responses={200: {"model": CreateProfileResult}},
     )
-    async def create_profile(person: SignedIn, response: Response) -> CreateProfileResult:
+    async def create_profile(
+        person: SignedIn,
+        response: Response,
+        x_trial_token: Annotated[str | None, Header()] = None,
+    ) -> CreateProfileResult:
         try:
-            opened = await open_profile(person.subject, person.name, token_claims(person))
+            opened = await open_profile(
+                person.subject, person.name, token_claims(person), trial_token=x_trial_token
+            )
         except AccountDeletedError:
             raise ProblemError(409, "account_deleted") from None
         if not opened.created:
             response.status_code = status.HTTP_200_OK
         me = _body(opened.profile, opened.consents)
-        # Misafir oturumu Faz 5'te geliyor. O zamana kadar bağlanan oturum yoktur.
-        return CreateProfileResult(**me.model_dump(), claimed_trial_session_id=None)
+        return CreateProfileResult(
+            **me.model_dump(), claimed_trial_session_id=opened.trial_session_id
+        )
 
     @router.get("", operation_id="getMe")
     async def get_me(caller: Caller) -> Me:

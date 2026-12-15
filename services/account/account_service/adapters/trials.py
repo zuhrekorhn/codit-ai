@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
 
-from sqlalchemy import func, insert, select, text
+from sqlalchemy import func, insert, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from account_service.adapters.tables import trial_messages, trial_sessions
@@ -14,6 +14,18 @@ from account_service.domain.trial import TrialMessage, TrialSession, TrialUsage,
 # Ücretsiz mesajları sayan transaction'ların ortak kilidi. Değerin bir anlamı yok, yalnızca
 # account veritabanındaki başka bir advisory kilitle aynı olmamalı.
 LEDGER_LOCK = 290_001
+
+
+async def claim_trial(session: AsyncSession, session_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+    """Profil açan transaction da bunu kullanır, oturum profille birlikte bağlanır."""
+    table = trial_sessions.c
+    claimed = await session.execute(
+        update(trial_sessions)
+        .where(table.id == session_id, or_(table.user_id.is_(None), table.user_id == user_id))
+        .values(user_id=user_id, claimed_at=func.coalesce(table.claimed_at, func.now()))
+        .returning(table.id)
+    )
+    return claimed.one_or_none() is not None
 
 
 class SqlTrialSessions:
@@ -34,6 +46,10 @@ class SqlTrialSessions:
     async def find(self, session_id: uuid.UUID) -> TrialSession | None:
         async with AsyncSession(self._engine) as session:
             return await _SqlLedger(session).session(session_id)
+
+    async def claim(self, session_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+        async with AsyncSession(self._engine) as session, session.begin():
+            return await claim_trial(session, session_id, user_id)
 
     async def usage(self, visitor: Visitor, since: datetime) -> TrialUsage:
         async with AsyncSession(self._engine) as session:
