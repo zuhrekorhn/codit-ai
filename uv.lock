@@ -256,6 +256,7 @@ dependencies = [
     { name = "codit-platform" },
     { name = "cryptography" },
     { name = "fastapi" },
+    { name = "pyjwt" },
     { name = "uvicorn" },
 ]
 
@@ -264,6 +265,7 @@ requires-dist = [
     { name = "codit-platform", editable = "libs/platform" },
     { name = "cryptography", specifier = ">=51" },
     { name = "fastapi", specifier = ">=0.120" },
+    { name = "pyjwt", specifier = ">=2.15" },
     { name = "uvicorn", specifier = ">=0.38" },
 ]
 

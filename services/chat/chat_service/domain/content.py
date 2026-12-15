@@ -5,6 +5,9 @@ from typing import Literal
 
 MAX_PARTS = 20
 MAX_CHARACTERS = 100_000
+# Misafirin parasını biz ödüyoruz, bu yüzden sınırları daha dar (ADR 0014).
+GUEST_MAX_CHARACTERS = 4_000
+GUEST_MAX_OUTPUT_TOKENS = 1_000
 TITLE_CHARACTERS = 50
 
 ContentErrorCode = Literal["empty", "too_long", "too_many_parts"]
@@ -32,7 +35,7 @@ def is_blank(content: Content) -> bool:
     return all(not part.text.strip() for part in content)
 
 
-def check_user_content(content: Content) -> None:
+def check_user_content(content: Content, max_characters: int = MAX_CHARACTERS) -> None:
     """Sınırlar yalnızca kullanıcının gönderdiği tek mesaja uygulanır, modelin cevabına değil."""
     if not content:
         raise InvalidContentError("empty")
@@ -41,7 +44,7 @@ def check_user_content(content: Content) -> None:
     for position, part in enumerate(content):
         if not part.text.strip():
             raise InvalidContentError("empty", position)
-    if sum(len(part.text) for part in content) > MAX_CHARACTERS:
+    if sum(len(part.text) for part in content) > max_characters:
         raise InvalidContentError("too_long")
 
 
