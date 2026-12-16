@@ -112,7 +112,7 @@ class LiteLLMGateway:
     async def knows(self, model: str) -> bool:
         response = await self._directory.get("/v1/models")
         if response.status_code != 200:
-            # Bu istek sağlayıcıya gitmez. Hata modelde değil LiteLLM'de ya da ayarımızdadır.
+            # Modele istek gitmez. Hata modelde değil LiteLLM'de ya da ayarımızdadır.
             logger.error("litellm.list_refused", extra={"status": response.status_code})
             raise ServiceUnavailableError(self._directory.service)
         listed = _ModelList.model_validate_json(response.content)

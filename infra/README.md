@@ -379,7 +379,13 @@ $pw = (Select-String -Path .env -Pattern '^KEYCLOAK_DB_PASSWORD=(.*)$').Matches[
 
 LiteLLM model geçididir. `model` servisi metin isteklerini ona gönderir, o da isteği doğru sağlayıcıya iletir. Sağlayıcı anahtarları yalnızca LiteLLM'de durur. Ayarları `infra/litellm/config.yaml` dosyasında. Neden veritabanı kullanmadığı, tekrar denemeyi neden yapmadığı ve harcama tavanının nerede durduğu ADR 0010'da anlatılıyor.
 
-Şimdilik içinde yalnızca sahte modeller var. Hiçbiri sağlayıcıya gitmez ve para harcamaz.
+İçinde OpenAI'ın modelleri ve yedi sahte model var. OpenAI'ın anahtarını `.env`'deki `OPENAI_API_KEY`'den okur ve bu modellerde her istek ücretlidir. Anahtar boşsa yalnızca OpenAI'ın modelleri hata verir, sahte modeller çalışmaya devam eder. Sahte modeller sağlayıcıya gitmez ve para harcamaz.
+
+Yeni bir OpenAI modeli eklemek için bu dosyayı değiştirmek gerekmez. `openai/*` satırı anahtarın açtığı bütün modelleri tanıtır. Modeli panelden, geçit adına `openai/gpt-6-sol` gibi önekli adını yazarak eklerim. Panelden eklenip açılmayan bir modeli kullanıcılar göremez.
+
+LiteLLM model listesini hazırlarken OpenAI'a anahtarın hangi modelleri açtığını sorar (`check_provider_endpoint`). Bu istek ücretsizdir. Paneldeki "Dene" modeli bu listede arar, bulamazsa modele hiç gitmez.
+
+`gpt-6-luna` cevaptan önce düşünebilen bir model. Ayrı bir satırı var, çünkü düşünmeyi `reasoning_effort: none` ile kapattım. Düşünme token'ları cevap sınırından düşüyor, paneldeki "Dene" ise yalnızca 64 token'a izin veriyor. Düşünme açık kalsaydı deneme boş dönebilirdi.
 
 Açmak için:
 
@@ -422,6 +428,12 @@ Yedi sahte model var:
 
 ```
 docker compose --profile llm restart litellm
+```
+
+`.env`'deki anahtarı değiştirince `restart` yetmez, çünkü konteyner eski değeri taşır. Onu bu komut yeniler:
+
+```
+docker compose --profile llm up -d --no-deps litellm
 ```
 
 ## Her şeyin çalıştığını görmek

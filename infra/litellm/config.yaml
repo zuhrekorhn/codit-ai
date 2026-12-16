@@ -5,8 +5,21 @@
 # Sağlayıcı anahtarları burada yazılmaz, os.environ/... ile .env'den okunur.
 
 model_list:
+  # İlk gerçek model. Her istek ücretlidir.
+  # Cevaptan önce düşünmez. Düşünme token'ları cevap sınırından düşer ve kısa sınırda cevap boş kalır.
+  - model_name: gpt-6-luna
+    litellm_params:
+      model: openai/gpt-6-luna
+      api_key: os.environ/OPENAI_API_KEY
+      reasoning_effort: none
+  # OpenAI'ın geri kalan bütün modelleri. Yeni model panelden, openai/gpt-6-sol gibi öneki olan
+  # adıyla eklenir. Bu dosyayı değiştirmek gerekmez.
+  - model_name: "openai/*"
+    litellm_params:
+      model: "openai/*"
+      api_key: os.environ/OPENAI_API_KEY
   # Sahte model: sağlayıcıya gitmez, para harcamaz, API anahtarı istemez.
-  # Her isteğe aşağıdaki sabit cevabı döner. İlk gerçek model Ocak'ta eklenecek.
+  # Her isteğe aşağıdaki sabit cevabı döner.
   # Cevaplar örnek olduklarını söyler, yoksa gören kişi gerçek bir model bağlı sanabilir.
   - model_name: fake-chat
     litellm_params:
@@ -73,6 +86,9 @@ general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
 
 litellm_settings:
+  # Model listesinde openai/* yerine anahtarın açtığı modellerin adları çıkar. Panelin "Dene"
+  # düğmesi modelin bu listede olup olmadığına bakar.
+  check_provider_endpoint: true
   # Tekrar denemenin tek sahibi model servisi. LiteLLM de tekrar denerse bir hata
   # birkaç isteğe dönüşür, akan cevapta kullanıcıdan iki kez ücret alınabilir.
   # Yedek model (fallbacks) da bu yüzden tanımlanmaz.
