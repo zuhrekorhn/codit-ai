@@ -31,11 +31,11 @@ test("alanlar şu anki fiyatla dolu gelir, olduğu gibi gönderilebilir", async 
   // Binlik noktası formda kabul edilmez, dolu gelen alanda da olmamalı.
   const amounts = { input_per_mtok: 150_000_000_000, cache_read_per_mtok: 0 };
   render(<AddPrice model={model({ current_price: price(amounts) })} />);
-  expect(input("Giriş").value).toBe("1500,00");
+  expect(input("Okuma ücreti (giriş)").value).toBe("1500,00");
   expect(input("Önbellekten okuma").value).toBe("0,00");
   expect(input("Önbelleğe yazma").value).toBe("");
   expect(screen.getByRole("status").textContent).toMatch(/1\.500,00/);
-  write("Çıkış", "20");
+  write("Yazma ücreti (çıkış)", "20");
   save();
 
   await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/modeller/${model().id}`));
@@ -67,11 +67,11 @@ test("ileri tarih Türkiye saatiyle gönderilir", async () => {
 test("ileri tarih seçilip boş bırakılırsa fiyat hemen başlatılmaz", () => {
   render(<AddPrice model={model()} />);
   startLater();
-  write("Giriş", "3.5");
+  write("Okuma ücreti (giriş)", "3.5");
   save();
 
   expect(errorOf(START)?.textContent).toBe("Tarihi ve saati seç.");
-  expect(errorOf("Giriş")?.textContent).toMatch(/virgül/);
+  expect(errorOf("Okuma ücreti (giriş)")?.textContent).toMatch(/virgül/);
   expect(send).not.toHaveBeenCalled();
 });
 

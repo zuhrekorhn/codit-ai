@@ -46,7 +46,7 @@ test("boş cevap hata sayılmaz ama söylenir", async () => {
 });
 
 test.each([
-  ["unknown_model", /geçit adını tanımıyor/],
+  ["unknown_model", /bu model adını tanımıyor/],
   ["auth_failed", /API anahtarını kabul etmedi/],
   ["rate_limited", /hız sınırı/],
   ["rejected", /isteği reddetti/],

@@ -18,10 +18,10 @@ export const usdInput = (microCents: number) => usdText(microCents).replace(/[^\
 export function priceText(price: PriceAmounts) {
   if (price.unit !== null) return shortPriceText(price);
   const { input_per_mtok: input, output_per_mtok: output } = price;
-  return `Giriş ${usdText(input)}, çıkış ${usdText(output)} (1 milyon token)`;
+  return `Okuma ücreti ${usdText(input)}, yazma ücreti ${usdText(output)} (1 milyon token)`;
 }
 
-// Tablodaki hali. Metin modelinde hangi tutarın giriş, hangisinin çıkış olduğunu sütun başlığı yazar.
+// Tablodaki hali. Metin modelinde hangi tutarın okuma, hangisinin yazma ücreti olduğunu sütun başlığı yazar.
 export function shortPriceText(price: PriceAmounts) {
   if (price.unit !== null) {
     const unit = price.unit === "image" ? "görsel başına" : "saniye başına";

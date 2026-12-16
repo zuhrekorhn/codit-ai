@@ -18,10 +18,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const NAME = "Görünen ad";
-const GATEWAY = "Geçit adı";
+const NAME = "Kullanıcının göreceği ad";
+const GATEWAY = "Sağlayıcıdaki model adı";
 const WINDOW = "Bağlam penceresi (token)";
-const OUTPUT = "En uzun cevap (token)";
+const OUTPUT = "Cevabın en fazla uzunluğu (token)";
 
 const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 const write = (label: string, value: string) =>
@@ -108,7 +108,7 @@ test("geçit adı yalnızca test durumunda değişir", async () => {
   send.mockResolvedValue(Response.json(model()));
   render(<EditModel model={model({ status: "active" })} />);
   expect(screen.queryByLabelText(GATEWAY)).toBeNull();
-  expect(screen.getByText(/Geçit adı artık değişmez/)).toBeDefined();
+  expect(screen.getByText(/Sağlayıcıdaki model adı artık değişmez/)).toBeDefined();
   cleanup();
 
   render(<EditModel model={model({ status: "test" })} />);

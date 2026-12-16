@@ -32,7 +32,9 @@ test("form modelin bilgileriyle açılır", async () => {
   await open({ status: "ready", model: model() });
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sahte model: düzenle");
-  expect(screen.getByLabelText<HTMLInputElement>("Görünen ad").value).toBe("Sahte model");
+  expect(screen.getByLabelText<HTMLInputElement>("Kullanıcının göreceği ad").value).toBe(
+    "Sahte model",
+  );
   for (const name of ["Vazgeç", "Modele dön"]) {
     expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`/modeller/${model().id}`);
   }

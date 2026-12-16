@@ -51,9 +51,9 @@ test("modelin bütün bilgileri görünür", async () => {
     "/modeller",
   );
   expect(valueOf("Tür")).toBe("Metin");
-  expect(valueOf("Geçit adı")).toBe("gecit-adi");
+  expect(valueOf("Sağlayıcıdaki model adı")).toBe("gecit-adi");
   expect(valueOf("Bağlam penceresi")).toBe("128.000 token");
-  expect(valueOf("En uzun cevap")).toBe("4.096 token");
+  expect(valueOf("Cevabın en fazla uzunluğu")).toBe("4.096 token");
   const items = screen.getAllByRole("listitem").map((item) => item.textContent);
   for (const name of [
     "Görsel okuma (vision)",
@@ -67,8 +67,8 @@ test("modelin bütün bilgileri görünür", async () => {
   expect(screen.getByRole("link", { name: "Kurallara git" }).getAttribute("href")).toBe(
     "/kurallar",
   );
-  expect(valueOf("Giriş")).toMatch(/^3,00/);
-  expect(valueOf("Çıkış")).toMatch(/^15,00/);
+  expect(valueOf("Okuma ücreti (giriş)")).toMatch(/^3,00/);
+  expect(valueOf("Yazma ücreti (çıkış)")).toMatch(/^15,00/);
   expect(valueOf("Önbellekten okuma")).toMatch(/^0,30/);
   expect(valueOf("Önbelleğe yazma")).toBe("Yok");
   // Zaman Türkiye saatiyle yazılır, kayıtta 10:00 UTC.
@@ -86,7 +86,7 @@ test("fiyat geçmişi okunamazsa modelin sayfası yine açılır", async () => {
   vi.mocked(loadPrices).mockResolvedValue(null);
   await open({ status: "ready", model: model() });
   expect(screen.getByText(/Fiyat geçmişi okunamadı/)).toBeDefined();
-  expect(valueOf("Giriş")).toMatch(/^3,00/);
+  expect(valueOf("Okuma ücreti (giriş)")).toMatch(/^3,00/);
   cleanup();
 
   vi.mocked(loadPrices).mockResolvedValue([price()]);

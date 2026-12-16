@@ -11,7 +11,7 @@ export type Tried = { ok: true; answer: string; latencyMs: number } | ({ ok: fal
 
 // Modelin kendi hatası. Adları sözleşmedeki TryResult.error'dan gelir.
 const MODEL_ERRORS: Record<string, string> = {
-  unknown_model: "LiteLLM ya da sağlayıcı bu geçit adını tanımıyor.",
+  unknown_model: "LiteLLM ya da sağlayıcı bu model adını tanımıyor.",
   auth_failed: "Sağlayıcı API anahtarını kabul etmedi. LiteLLM'deki anahtarı kontrol et.",
   rate_limited: "Sağlayıcının hız sınırı doldu. Biraz sonra yeniden dene.",
   rejected: "Sağlayıcı isteği reddetti.",

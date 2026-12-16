@@ -24,7 +24,7 @@ test.each([
 test("metin modelinin giriş ve çıkış fiyatı ayrı yazılır", () => {
   expect(shortPriceText(TOKEN_PRICE)).toBe(withFixedSpace("3,00 $ / 15,00 $"));
   expect(priceText(TOKEN_PRICE)).toBe(
-    withFixedSpace("Giriş 3,00 $, çıkış 15,00 $ (1 milyon token)"),
+    withFixedSpace("Okuma ücreti 3,00 $, yazma ücreti 15,00 $ (1 milyon token)"),
   );
 });
 

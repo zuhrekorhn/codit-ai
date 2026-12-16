@@ -1,0 +1,44 @@
+// Model bilgilerinin ekrandaki adları. Formlar, modelin sayfası ve işlem geçmişi buradan okur.
+// hint formda alanın altında yazar. Alanların adı sözleşmedekiyle aynıdır.
+export const FIELD_TEXT = {
+  display_name: {
+    label: "Kullanıcının göreceği ad",
+    hint: "Sitede model seçerken bu ad çıkar.",
+  },
+  code: {
+    label: "Sistemdeki sabit adı",
+    hint: "Kayıtlarda kullanılır, sonradan değişmez. Örneğin gpt-6-sol.",
+  },
+  provider: { label: "Sağlayıcı", hint: "Modeli sunan firma." },
+  gateway_model_name: {
+    label: "Sağlayıcıdaki model adı",
+    hint: "Başına sağlayıcının adını ekle. Örneğin openai/gpt-6-sol. Model açıldıktan sonra değişmez.",
+  },
+  context_window: {
+    label: "Bağlam penceresi",
+    hint: "Tek seferde işleyebileceği metin. Sohbet ve cevabın toplamı.",
+  },
+  max_output_tokens: {
+    label: "Cevabın en fazla uzunluğu",
+    hint: "Model bundan uzun cevap yazamaz.",
+  },
+  input_per_mtok: {
+    label: "Okuma ücreti (giriş)",
+    hint: "Modelin okuduğu metin için sağlayıcıya ödediğimiz tutar.",
+  },
+  output_per_mtok: {
+    label: "Yazma ücreti (çıkış)",
+    hint: "Modelin yazdığı cevap için sağlayıcıya ödediğimiz tutar.",
+  },
+  cache_read_per_mtok: {
+    label: "Önbellekten okuma",
+    hint: "Tekrar gönderilen metnin indirimli fiyatı. Yoksa boş bırak.",
+  },
+  cache_write_per_mtok: {
+    label: "Önbelleğe yazma",
+    hint: "Metni ilk kez hatırlatmanın fiyatı. Yoksa boş bırak.",
+  },
+};
+
+export const TOKEN_PRICE_NOTE =
+  "Sağlayıcıya 1 milyon token için ödediğimiz dolar. Kullanıcıdan alınan ücret değildir.";

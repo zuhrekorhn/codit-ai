@@ -92,7 +92,7 @@ function ModelTable({ models }: { models: AdminModel[] }) {
             </th>
             <th scope="col" className="hidden text-right sm:table-cell">
               Fiyat{" "}
-              <span className="font-normal max-lg:block">(giriş / çıkış, 1 milyon token)</span>
+              <span className="font-normal max-lg:block">(okuma / yazma, 1 milyon token)</span>
             </th>
             <th scope="col" className="hidden lg:table-cell">
               Kurallar

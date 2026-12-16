@@ -41,11 +41,13 @@ Model listesi bir tablo. Arama modelin adına ve koduna bakar, büyük ve küç�
 
 Modelin sayfasında bilgiler konularına göre kartlarda durur. Dene, düzenle ve aç düğmeleri başlığın sağındadır, kapatma "⋯" menüsündedir. Son işlemin sonucu başlığın altında yazar.
 
+Alanların ekrandaki adları ve açıklamaları `lib/field-text.ts` içinde. Formlar, modelin sayfası ve işlem geçmişi adları oradan okur, bir adı değiştirmek için yalnızca o dosya değişir.
+
 Formlar konularına göre bölümlere ayrılır, alanlar geniş ekranda iki sütun olur. Düğmeler ve kaydedememenin nedeni ekranın altındaki çubukta durur, uzun formda da hep görünür.
 
 ## Model eklemek
 
-Yeni model test durumunda eklenir, admin açana kadar kullanıcılar onu kullanamaz. Eklendikten sonra modelin sayfası açılır. Geçit adı yanlış yazıldıysa "Dene" bunu söyler, ad model açılmadan önce düzenleme formundan düzeltilebilir. Katalogdan model silinmez, yalnızca kapatılır.
+Yeni model test durumunda eklenir, admin açana kadar kullanıcılar onu kullanamaz. Eklendikten sonra modelin sayfası açılır. Sağlayıcıdaki model adı yanlış yazıldıysa "Dene" bunu söyler, ad model açılmadan önce düzenleme formundan düzeltilebilir. Katalogdan model silinmez, yalnızca kapatılır.
 
 Form şimdilik yalnızca metin modeli ekliyor. Görsel ve video modelleri fal.ai ile gelecek.
 
@@ -63,7 +65,7 @@ Bir yönlendirme kuralında kullanılan model kapatılamaz. Sayfa hangi kurallar
 
 ## Modeli düzenlemek
 
-Form yalnızca değişen alanları gönderir. Kod, sağlayıcı, geçit ve tür hiç değişmez. Geçit adı yalnızca model test durumundayken değişir. Fiyatın kendi formu var.
+Form yalnızca değişen alanları gönderir. Sistemdeki sabit adı, sağlayıcı, geçit ve tür hiç değişmez. Sağlayıcıdaki model adı yalnızca model test durumundayken değişir. Fiyatın kendi formu var.
 
 Yazılanları önce form, sonra servis denetler. Formdaki alanların adı sözleşmedekiyle aynı, bu yüzden servisin hatası kendi alanının altında çıkar. Hata olunca yazılanlar silinmez. Oturum bittiyse giriş bağlantısı da yeni sekmede açılır.
 
