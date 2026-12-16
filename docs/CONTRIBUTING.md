@@ -104,7 +104,7 @@ services/<ad>/
 
 - Her iş GitHub'da bir issue'dur ve "Codit AI" panosunda durur: https://github.com/users/zuhrekorhn/projects/2
 - Fazlar milestone'dur. Sprintler bir haftadır, panodaki "Sprint" alanıyla atanır.
-- Yakın fazların işleri ayrı issue'lardır. Uzak fazlar bir üst issue içinde kontrol listesi olarak durur, faza yaklaşınca alt issue'lara bölünür.
+- Her fazın bir üst issue'su vardır, işler ona bağlı alt issue'lardır. Uzak fazların alt issue'ları kısa tutulur, adıma başlarken yeniden gözden geçirilir. İşlerin hangi sırayla yapılacağı [ROADMAP.md](ROADMAP.md) içindeki "Çalışma sırası" bölümündedir.
 - PR açıklamasına `Closes #<issue>` yazılır; PR birleşince issue kendiliğinden kapanır. Doğrudan `main`'e giren belge commit'lerinde issue elle kapatılır.
 
 ## Git
