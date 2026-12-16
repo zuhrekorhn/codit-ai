@@ -1,6 +1,6 @@
 # Yol haritası
 
-Fazlar sırayla ilerler. Her fazın sonunda gösterilebilir bir çıktı olur. İşlerin ayrıntısı GitHub panosundadır: https://github.com/users/zuhrekorhn/projects/2 (her faz bir milestone; Faz 3–10 için bir üst issue, içinde kontrol listesi).
+Her fazın sonunda gösterilebilir bir çıktı olur. Faz numaraları işin konusunu gösterir. 16 Aralık'tan itibaren işleri numara sırasıyla değil, aşağıdaki [çalışma sırasıyla](#çalışma-sırası) yapıyorum. İşlerin ayrıntısı GitHub panosundadır: https://github.com/users/zuhrekorhn/projects/2 (her faz bir milestone; Faz 3–10 için bir üst issue, içinde kontrol listesi).
 
 1. **Sözleşmeler ve kararlar.** Olay şemalarının düzeltilmesi, OpenAPI taslakları, RabbitMQ topolojisi, dış kararların soru listeleri. Çıktı: onaylı `contracts/` klasörü.
 2. **Platform iskeleti.** CI ve pre-commit, docker-compose (PostgreSQL, Redis, RabbitMQ, Keycloak, Traefik, LiteLLM, izleme), `libs/platform` (log, izleme, veritabanı, outbox, tüketici, HTTP istemcisi), servis iskeletleri. Çıktı: tek komutla ayağa kalkan, birbirini görebilen boş servisler.
@@ -9,50 +9,203 @@ Fazlar sırayla ilerler. Her fazın sonunda gösterilebilir bir çıktı olur. �
 5. **Kredi ve ücretsiz deneme.** Kredi defteri, rezerv/kesinleştir akışı, ücretsiz ilk mesaj ve kötüye kullanım korumaları, kayıt sonrası sohbetin hesaba bağlanması, staging ve yedekleme. Yöneticiler için iki adımlı giriş de bu fazda (#306): paroladan sonra telefondaki uygulamanın kodu istenecek. Dışarıdan gerçek kullanıcı almadan önce bitmiş olacak.
 6. **Admin analiz paneli.** Model, kullanıcı ve güne göre kullanım, maliyet, hata oranı, alarmlar. Panelde "Yöneticiler" sayfası (#305): yönetici e-postasıyla yeni yönetici ekleyecek ve yetki kaldırabilecek. Son yönetici kendini kaldıramayacak, her değişiklik işlem geçmişine yazılacak. Fiyat tablosu taslağı (para birimi ADR 0006'daki karara göre).
 7. **Router v1 ve değerlendirme seti.** "Otomatik" seçeneği, iş türü × zorluk tablosu, genişletilmiş Türkçe eval seti.
-8. **Görsel üretimi.** fal.ai ile asenkron iş akışı, medya depolama, görsel girişi.
+8. **Görsel üretimi.** Asenkron iş akışı, medya depolama, görsel girişi. Önce OpenAI ile başlıyorum, fal.ai sonra eklenecek.
 9. **Ödeme ve fatura.** Sanal POS test ortamı, sonra canlı. e-Arşiv entegrasyonu, mutabakat.
 10. **Yayın hazırlığı.** Nihai KVKK metinleri, içerik denetimi, güvenlik taraması, yük testi, canlıya çıkış.
 
-Görsel üretimi ödemeden önce gelir, çünkü ödeme fazı dışarıdan gelecek bilgilere (POS sağlayıcısı, e-Arşiv entegratörü) bağlıdır. Bu bilgiler erken gelirse sıra değişebilir.
-
 Yayın sonrası: video üretimi, PDF/doküman yükleme, router v2 (beğeni verisiyle), kendi GPU'larımızda vLLM, kurumsal plan, ajan özellikleri.
+
+## Çalışma sırası
+
+16 Aralık'ta sırayı yönetimin isteklerine göre değiştirdim. Yönetim önce ChatGPT'nin gerçek API ile kaliteli çalışmasını, sonra ChatGPT ile görsel üretimini ve her şeyin panelden yönetilmesini istiyor. Önceliğim kalite, sonra maliyet.
+
+Krediyi ikiye böldüm. Defter, rezerv ve günlük fren görselden önce geliyor, çünkü görsel her işten önce kredi izni istiyor. Paketler ve abonelik ise ödemeyle birlikte geliyor, çünkü satış başlamadan işe yaramıyorlar. Bu bölme görseli öne alıyor, sonradan sökeceğim geçici bir sınır yazmam da gerekmiyor.
+
+Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer belgeler bu numaraları kullanıyor. Sırayı adım olarak ayrıca yazdım. Bir adım birden fazla fazdan iş alabiliyor.
+
+1. **ChatGPT'yi kaliteli çalıştırmak** (Faz 4). Çıktı: varsayılan modeli gerçek olan, kalitesi denenmiş sohbet.
+   - Paneldeki alan adlarını teknik bilgisi olmayan birinin de anlayacağı hale getirmek.
+   - Luna'nın panelde boş kalan önbellek fiyatlarını girmek ve bağlam penceresini Sol gibi 400.000 yapmak.
+   - İlk gerçek modelin kalan denemeleri (#249) ve panel ekranlarının son denemesi (#247). Hesapladığım maliyeti token sayısı ve resmi fiyatla elle karşılaştıracağım.
+   - Varsayılan model ve misafir kuralını sahte modelden Luna'ya geçirmek.
+   - Uzun girişte zamlanan fiyat kademesi. Bazı modellerde giriş belli bir uzunluğu geçince fiyat artıyor, fiyat tablosu bunu henüz bilmiyor.
+   - 20 soruluk küçük bir Türkçe set (#313) ve soruları modele soran basit bir betik. Soruları sıfırdan uydurmuyorum: dördünü IFEval_tr'den, dördünü MT-Bench'ten uyarlayacağım, on ikisini kullanıcılarımın soracağı işlerden yazacağım. İki cevabı hangi ayardan geldiğini görmeden yan yana okuyup "A, B ya da eşit" diyeceğim. Düşünme ayarını (`none` ya da `low`) ve varsayılan modeli bu sonuca göre seçeceğim.
+   - Yük dengelemenin temeli. Sağlayıcı "çok istek geldi" derse ya da bağlantı koparsa `model`, cevap başlamadan aynı modeli bir kez daha deneyecek. Bugün denemiyor, ikinci bir hesap eklesem bile kullanıcı hata görürdü. Bunu LiteLLM'de aynı adla duran, biri hata veren iki sahte hesapla deneyeceğim. İsteği reddeden sağlayıcıda (`400`, `422`) yedeğe geçmemek de burada (#312).
+   - OpenAI hesabının dakikalık istek ve token sınırını öğrenmek. Panele erişimim yok, ama sınır her cevabın başlığında yazıyor.
+   - Düşünme ayarını modele özel yapmak. Şu an yalnızca Luna için LiteLLM dosyasında duruyor, panelden eklenen modele gönderilmiyor. Sol'u kullanıcıya bundan sonra açacağım.
+   - ADR 0010'u düzeltmek. Karar, harcama tavanını sağlayıcının panelindeki limite bırakıyor, ama o panele erişimim yok.
+2. **Harcamayı panelde görmek** (Faz 6'nın ilk kısmı). Çıktı: bugün ne harcandığını ve hangi isteğin hata verdiğini gösteren iki sayfa.
+   - `usage` sözleşmesinin küçük hali (#15), Dashboard ve API istek kayıtları. Veriler zaten toplanıyor, eksik olan okuma ucu ve ekran.
+   - Aynı günlerde LiteLLM üzerinden bir iki görsel denemesi. Hangi görsel modelinin açık olduğunu, kaç token tuttuğunu ve ne kadar sürdüğünü görmem gerekiyor. 4. adımın fiyatı ve kredi izni buna dayanacak.
+   - Sahte modelle yerel yük denemesi. `chat`'in tek kopyası aynı anda en fazla 200 cevap üretiyor, 201. istek geri çevriliyor. Sınırı ayara bağlayacağım, `chat` ve `model`'i ikişer kopya çalıştıracağım ve ilk nerenin tıkandığına bakacağım. 1.000 kişilik hedefe buradan çıkan sonuçla gideceğim.
+   - `usage` sözleşmesini yazarken, bir cevabın birden fazla ücretli çağrı yapabileceğini baştan hesaba katmak. Web araması, özet ve görev türü tahmini ek ücret getirecek, bugünkü tablo mesaj başına tek çağrı tutuyor.
+3. **Kredinin çekirdeği** (Faz 5). Çıktı: kredisi ya da günlük fren dolunca duran sohbet.
+   - `billing` sözleşmesi (#14), kredi defteri, rezerv ve kesinleştirme.
+   - Yeni üyeye bir kez verilen hoş geldin kredisi. Bu olmadan kredi açıldığı gün hiçbir üye mesaj gönderemez.
+   - Günlük harcama freni. Platformun günlük tutarı dolunca üye de misafir de yeni istek başlatamayacak. Misafir bugün `billing`'e hiç uğramıyor, frene o da bağlanacak ve sayaç tek olacak. Parası ödenmiş ama yarıda kalmış cevaplar da sayılacak. Ücretsiz kullanımın ayrı ve daha küçük bir sınırı olacak, yoksa birkaç sahte hesap herkesin hakkını bitirebilir.
+   - Kredinin doğru kaldığını gösteren kontroller: her gece defter kontrolü, süresi dolan rezervin kapanması, kuyrukta bekleyen olay sayısı ve hesap silinince `billing`'in ne yapacağı.
+   - Kodu yazmadan önce kapatacağım eski notlar (#49): `billing.events` kuyruğunda biriken olaylar, rezervi hemen iptal eden uç ve üyenin mesajında rezerv numarasının yeniden zorunlu olması.
+   - Panelde Kullanıcılar ile Kota ve limitler. Elle kredi verme de burada olacak.
+4. **OpenAI ile görsel üretimi** (Faz 8, #52). Çıktı: sohbette oluşturulan ve sohbette görünen görsel.
+   - `media-jobs` sözleşmesi (#16), servisin kendisi, dosya depolama, hesap silinince dosyaların silinmesi ve sohbette "Görsel oluştur" modu.
+   - Görsel isteği hata alınca kendiliğinden tekrarlanmayacak. Yoksa aynı görsele iki kez para ödenebilir.
+   - İlk gün iki karar: uzun süren görsel işinin sohbette nasıl duracağı (ADR 0011 bu kararı buraya bırakmıştı) ve dosyaların tek sahibi. Üretilen görselle kullanıcının yükleyeceği görsel aynı depoyu, aynı dosya kimliğini ve aynı silme kuralını kullanacak.
+   - Şema bugün planı olmayana görsel izni vermiyor. Paketler 7. adımda geleceği için o zamana kadar kredisi olan her üye görsel oluşturabilecek.
+   - `media.failed` olayına fiyat bilgisi (#52) ve kuyrukta biriken silme olaylarının işlenmesi.
+   - Kullanıcı görselin yaklaşık kaç kredi tutacağını oluşturmadan önce görecek.
+5. **Sistem promptları ve web araması** (Faz 7'nin ilk kısmı). Çıktı: güncel soruya kaynak göstererek cevap veren sohbet.
+   - Önce panelde Sistem promptları sayfası. Her değişiklik yeni bir sürüm olacak ve eskisine dönülebilecek.
+   - Sonra web araması. Önce OpenAI'ın kendi aramasını deneyeceğim, çünkü ayrı bir anahtar istemiyor. Arama açılınca promptun "internete erişimin yok" satırı da değişecek ve küçük soru setini yeniden çalıştıracağım. Kaynaklar ve arama ücreti için alanları sağlayıcıdan bağımsız yazacağım. Başka bir arama servisine geçmem kolay olacak.
+6. **Panelin kalanı, sonra daha akıllı sohbet** (Faz 6 ve 7). Çıktı: yayından önce açılabilecek bütün menüleri dolu panel ve modeli kendisi seçen sohbet. En büyük adım bu, bu yüzden önce panel maddelerini, sonra sohbet maddelerini bitireceğim.
+   - 60 soruluk tam set (#243), çalıştırıcısı (#250) ve ekranı olan Model test merkezi.
+   - Sağlayıcılar sayfası. Anahtarın açtığı modeller listelenecek, fiyatlar LiteLLM'in herkese açık listesinden dolu gelecek, ben resmi sayfayla karşılaştırıp onaylayacağım. Sistem her gün fiyatlarımı bu listeyle karşılaştıracak ve fark varsa uyaracak. Fiyatı kendiliğinden değiştirmeyecek.
+   - Maliyet, Analitik ve raporlar, Önbellek yönetimi ve Yöneticiler (#305) sayfaları. Önbellek düzeni de (#241) burada.
+   - Uzun sohbeti özetleme, görev türü tahmini (#242), otomatik model seçimi (#51), sohbet başlıklarında arama (#240) ve sohbete görsel ekleme (Faz 8'in kalanı). Otomatik seçimi açmadan önce tahmini canlıda yalnızca kaydedeceğim, seçimi etkilemeyecek.
+   - İki yılı dolan ham kullanım kayıtlarının silinmesi.
+7. **Paketler, ödeme ve yayın** (Faz 5'in kalanı, Faz 9 ve 10, #53 ve #54). Çıktı: dışarıdan kullanıcıya açık ürün.
+   - Önce dışarıdan kullanıcı almanın şartları: iki adımlı yönetici girişi (#306), veri indirme, e-posta doğrulama, nihai hukuki metinler ve silinen sohbetlerin eğitim verisi kararı. Silinen sohbet bugün geri gelmiyor, bu yüzden avukatın cevabı ve izinli mesajları ayıran iş kullanıcıdan önce bitmeli.
+   - Abonelik paketleri sayfası, aylık kredi ve fiyat tablosu taslağı. Ardından ödeme ve fatura.
+   - Yayın hazırlığında içerik denetimi, panelden sohbet içeriği görme yetkisi, ana anahtarı kasaya taşıma, eski mesajları yeni anahtarla şifreleme ve denetim kaydına ayrı veritabanı kullanıcısı da var (#50, #54).
+
+Bazı işler dışarıdan gelecek bir şeye bağlı, bu yüzden sıraya girmiyor. Gelince araya alacağım:
+
+- **Sunucu ve alan adı hazır olunca:** staging, HTTPS, yedekleme, e-posta ayarı, izleme, alarmlar ve Sistem sağlığı sayfası. Yük denemesini sunucuda tekrarlayacağım. Yöneticiler için iki adımlı giriş (#306) ve veri indirme dışarıdan kullanıcı almadan önce bitecek. Bu işlerin listesi #49 ve #50'de. Sunucuyu beklemeden şimdi isteyeceğim. İmajların GitHub'a gönderilmesi sunucu istemiyor, onu önceden hazırlayacağım.
+- **Alan adı belli olunca, yayından önce:** gerçek Turnstile anahtarı ve yeni misafir sınırları (#331). Şu anki anahtar Cloudflare'in test anahtarı ve kimseyi durdurmuyor. Çerezi silen misafir yeni hak alıyor, onu yalnızca aynı IP'nin günlük 10 ve bütün misafirlerin günlük 200 mesaj sınırı durduruyor. Kalabalık bir ofis 10'a takılacağı için IP sınırını 30'a çıkarmayı düşünüyorum. Yeniden denemeler şu an bu sınırlara sayılmıyor, onu alan adını beklemeden günlük frenle birlikte düzelteceğim (#320).
+- **Claude, Gemini ve DeepSeek anahtarları gelince:** modelleri panelden ekleyeceğim (#244), soru setini onlarda da çalıştıracağım (#245), başka sağlayıcının modeline geçişi bitireceğim (#239) ve ilk demoyu yapacağım (#246). Yedeği bekletmemin nedeni, OpenAI durduğunda başka bir OpenAI modelinin çoğu zaman işe yaramayacak olması.
+
+Günlük fren 3. adımda geliyor. O zamana kadar gösterim linkini yalnızca gösterim sırasında açacağım ve geniş paylaşmayacağım.
+
+### Adımların işleri
+
+Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'larına (#48–#54) bağlı, ayrıntıları ve bitti ölçütleri kendi içlerinde yazıyor.
+
+| Adım | İşler |
+|---|---|
+| 1. adım | #247, #249, #311, #312, #313, #314 |
+| 2. adım | #15, #315, #333, #350 |
+| 3. adım | #14, #316, #317, #318, #319, #320, #321, #322, #323, #325 |
+| 4. adım | #16, #351, #352, #353, #354, #355, #356, #357 |
+| 5. adım | #344, #345, #346 |
+| 6. adım | #240, #241, #242, #243, #250, #305, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358 |
+| 7. adım | #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371 |
+| Sunucu hazır olunca | #326, #327, #328, #341, #342 |
+| Alan adı belli olunca | #331 |
+| Diğer anahtarlar gelince | #239, #244, #245, #246 |
+
+### Panelin menüleri
+
+Yönetim panelde 18 menü istiyor. İçi boş menü açmayacağım, her menü arkasındaki iş bitince görünecek.
+
+| Menü | Ne zaman | Not |
+|---|---|---|
+| Dashboard | 2. adım | Günün harcaması, istek sayısı ve hata oranı |
+| Analitik ve raporlar | 6. adım | Kullanım verisi birikince model, kullanıcı ve güne göre raporlar |
+| Modeller | **Bitti** | Uzun giriş fiyatı, düşünme ayarı ve anlaşılır alan adları 1. adımda eklenecek |
+| Sağlayıcılar | 6. adım | O zamana kadar model, adı yazılarak panelden eklenebiliyor. Yeni anahtar erken gelirse bu sayfayı öne alırım |
+| Yönlendirme kuralları | **Bitti** | Görev türüne göre kurallar 6. adımda eklenecek |
+| Model test merkezi | 6. adım | Aynı soruyu birkaç modele sorup cevap, süre ve maliyeti yan yana gösterecek |
+| Sistem promptları | 5. adım | Metin panelden değişecek, soru setinden geçen sürüm yayına alınacak |
+| Önbellek yönetimi | 6. adım | Önbelleğin ne kadar kullanıldığı ve ne kazandırdığı |
+| Kullanıcılar | 3. adım | Elle kredi verme de burada olacak |
+| Organizasyonlar | Yayın sonrası | Kurumsal müşteriler, kurumsal planla birlikte |
+| Abonelik paketleri | 7. adım | Satış ödemeyle başlayacağı için ondan hemen önce |
+| Maliyet ve gelirler | 6. ve 7. adım | Maliyet 6. adımda, gelir ödemeyle birlikte |
+| Kota ve limitler | 3. adım | Günlük harcama freni ve kullanıcı sınırları |
+| Sistem sağlığı | Sunucu hazır olunca | Servislerin ve kuyrukların durumu |
+| API istek kayıtları | 2. adım | Mesaj içeriği görünmez, yalnızca sayılar, süre ve hata |
+| Bildirimler ve alarmlar | Sunucu hazır olunca | Maliyet, hata oranı ve duran servis alarmları |
+| Güvenlik ve yetkiler | 6. adım | Yöneticiler sayfası (#305) |
+| İşlem geçmişi | **Bitti** | Her yeni servisin işlemleri kendi adımında eklenecek |
+
+### Teknik özellikler
+
+Yönetimin gönderdiği dokuz özelliğin bugünkü durumu ve yeri:
+
+| Özellik | Ne işe yarar | Durumu ve yeri |
+|---|---|---|
+| Token estimation | Cevaptan önce maliyeti tahmin eder | **Çalışıyor.** Gerçek modelle karşılaştırması 1. adımda (#249) |
+| Request deduplication | Aynı isteğin iki kez ücretlenmesini önler | Sohbette **çalışıyor**. Görsel için 4. adımda |
+| Prompt cache | Tekrar gönderilen metni ucuza okutur | Kısmen çalışıyor. Fiyatları 1. adımda, düzeni 6. adımda (#241) |
+| Budget guard | Harcamayı durdurur | Misafirde günlük mesaj sınırı var. Dolar freni 3. adımda |
+| Adaptive timeout | Modele ve görev türüne göre bekleme süresi seçer | Şu an her modelde 60 saniye. Düşünme ayarı açılırsa modele özel süreyi 1. adımda, görseldeki uzun süreyi 4. adımda ekleyeceğim |
+| Smart compression | Uzun sohbeti özetleyip kısaltır | Şu an sığmayan eski mesajlar atılıyor. Özetleme 6. adımda |
+| Parallel execution | Birbirini beklemeyen işleri aynı anda yapar | Farklı kullanıcıların cevapları zaten aynı anda üretiliyor. Aynı soruyu birkaç modele birden sormak 6. adımda, Model test merkezinde |
+| Load balancing | Aynı modelin yükünü farklı sağlayıcı hesaplarına dağıtır | Temelini 1. adımda iki sahte hesapla kuracağım, yük denemesi 2. adımda. İkinci gerçek hesap gelince bir anahtar ve bir kayıt eklemem yetecek. OpenAI'ın sınırı anahtara değil hesaba ait, bu yüzden aynı hesabın üç anahtarı kapasiteyi artırmıyor |
+| Semantic cache | Benzer soruya hazır cevap verir | Yayından sonra, tekrar eden soru gerçekten çoksa. Yalnızca kullanıcının kendi eski sorularına bakacak ve güncelliğini yitiren cevabı kullanmayacak. Erken eklersem yanlış cevap verme riski kazancından büyük olur |
+
+### Token, dolar ve kredi
+
+- **Token**, modelin okuduğu ve yazdığı metnin ölçüsü. Sayısını her cevapta sağlayıcı bildiriyor.
+- **Dolar**, o token'lar için sağlayıcıya ödediğim tutar. Token sayısını modelin fiyatıyla çarparak buluyorum.
+- **Kredi**, kullanıcının gördüğü birim. Dolar tutarını sabit bir oranla krediye çeviriyorum.
+
+Sağlayıcının fiyatı değişince panelden o modele yeni fiyat ekleyeceğim. Kredi birimi ve planlar aynı kalacak, yalnızca o modelin mesajı daha az ya da daha çok kredi tutacak. Eski kayıtlar değişmeyecek, çünkü her kullanım kaydı kendi günündeki fiyatı taşıyor. Sağlayıcının faturasını göremediğim için kendi toplamımı LiteLLM'in hesapladığı maliyetle karşılaştıracağım.
+
+### Bu sıra için verdiğim kararlar
+
+- **Harcama frenini `billing` tutacak.** Kredi, plan izni ve günlük fren tek yerde duracak. Sağlayıcının paneline erişimim olmadığı için asıl harcama sınırı bu olacak. Görsel üretimi de ilk günden gerçek rezervle çalışacak.
+- **Cevap, ayrılan krediden pahalıya gelirse** kullanıcının kalan kredisi kadarını düşeceğim, farkı platform gideri olarak yazacağım. Kullanıcı eksi bakiyeye düşmeyecek.
+- **Cevap uzunluğunun sınırını kredi gelince koyacağım.** Rezerv, modelin yazabileceği en uzun cevaba göre açılıyor. Bugünkü 128.000 token sınırıyla tek bir Sol mesajı 1.280 kredi ayırırdı. 3. adımda sınırı 16.000 token'a, Sol ve Luna'nın bağlam penceresini de 280.000'e çekeceğim. Pencere aynı kalsaydı girişe daha çok yer açılır ve uzun sohbet zamlı fiyata girerdi. Bu uzunluk sayfalarca metin demek, günlük kullanımda cevabı kısaltmaz.
+- **Görselin maliyetini token'dan hesaplayacağım.** OpenAI görseli token başına ücretlendiriyor ve tutar görselin kalitesine, boyutuna göre değişiyor. Abacus da krediyi hizmetin güncel fiyatıyla orantılı düşüyor. Kullanıcı bizde token görmeyecek, yalnızca krediyi görecek. Şu anki şemalar ve servis sözleşmeleri görsel başına sabit fiyat bekliyor, 4. adımın başında onları değiştireceğim. `media-jobs` şeması da fal.ai'nin çalışma biçimine göre yazılmıştı, onu da OpenAI'a uyduracağım.
+- **Görsel istekleri de LiteLLM'den geçecek.** OpenAI anahtarı tek yerde kalıyor. ADR 0010'u 1. adımda düzeltirken bunu da yazacağım.
+- **Sistem promptu panelden değişecek.** Her değişiklik yeni bir sürüm olacak. Sürümü soru setiyle deneyip yayına alacağım, gerekirse eskisine döneceğim. Metin şu an kodda duruyor, `services/model/SCHEMA.md`'deki o kararı 5. adımda değiştireceğim.
+- **Organizasyonlar yayından sonraya kalıyor.** Veriler ilk günden çalışma alanına bağlı ve üyelik tablosu hazır, bu yüzden sonradan eklemek tasarımı bozmuyor. Asıl iş davet, ortak kredi, üye çıkarma ve kimin hangi sohbeti göreceği. Bugünkü kurala göre bir alanın her üyesi o alandaki bütün sohbetleri görür, kurumsal müşteride bunu ayrıca kararlaştırmam gerekiyor. Bütün servislere dokunan büyük bir iş olduğu için önce görseli ve web aramasını bitiriyorum. Şimdiden ek bir şey yapmam gerekmiyor, çünkü her alanda tek kişi var ve eksik bilgiler ilk davetten önce kayıpsız doldurulabiliyor.
+- **Yük dengelemeyi LiteLLM yapacak, ikinci denemeyi `model` başlatacak.** LiteLLM hata veren hesabı kısa süre dinlendiriyor, bu yüzden ikinci deneme büyük olasılıkla diğer hesaba gidecek. Bunu 1. adımda deneyerek göreceğim. ADR 0010 tekrar denemeyi zaten `model`'e veriyor, yeni bir servis gerekmiyor. LiteLLM'i çoğaltmayı, kendi dağıtım kodumu ve istek kuyruğunu yük denemesi gerektiğini göstermeden eklemeyeceğim.
+- **API anahtarları sunucuda kalıyor.** Yönetimin menü listesinde anahtar girme ekranı yok, mimari kural da anahtarın yalnızca LiteLLM'de durmasını istiyor. Panelden model eklenecek, anahtar girilmeyecek.
+
+Başlangıç değerlerini rakiplerin planlarına bakarak seçtim. Yönetim ürünü görüp yorum yaptıkça değiştireceğim:
+
+| Konu | Başlangıç değeri |
+|---|---|
+| Kredi birimi | 1 kredi, bize 0,001 dolara mal olan kullanım. 1.000 kredi 1 dolarlık kullanım demek |
+| Temel plan | Ayda 10 dolar, 6.000 kredi |
+| Pro plan | Ayda 20 dolar, 13.000 kredi ve görsel üretimi |
+| Ek paket | 10 dolar, 6.000 kredi |
+| Hoş geldin kredisi | Yeni üyeye bir kez 500 kredi. Bize en fazla 0,50 dolar tutuyor |
+| Günlük harcama freni | Geliştirme döneminde 5 dolar. Yayında beklenen günlük maliyetin üç katı |
+| Ücretsiz kullanımın günlük sınırı | 2 dolar. Misafir mesajları ve hoş geldin kredisi buna sayılacak |
+| Soru setinde karar kuralı | Pahalı seçenek en az 4 soru farkla kazanırsa onu seçeceğim. 20 soru yalnızca büyük farkı gösterir |
+
+Kredinin tamamı harcansa da planın fiyatı model maliyetini karşılıyor. Sunucu gideri bu hesapta yok. Hesapta fiyatın içinden yüzde 20 KDV'yi düştüm, oranı ve ödeme komisyonunu ödeme adımından önce muhasebeciyle netleştireceğim. Plan fiyatları, kredi miktarları ve günlük fren panelden değişecek. Kredi birimi ise sabit kalacak, çünkü değişirse kullanıcıların elindeki kredinin değeri de değişir.
 
 ## Sprint takvimi
 
-Sprintler birer haftadır, tarihler tahminidir. 15 Aralık'ta takvimi gerçek hızıma göre yeniden yazdım. İlk planda 10 Ocak'ta olmayı beklediğim yere 14 Aralık'ta geldim. Yine de sonraki fazlara pay bıraktım, çünkü kredi, sunucu ve ödeme işlerini ilk kez yapacağım.
+Sprintler birer haftadır, tarihler tahminidir. 15 Aralık'ta takvimi gerçek hızıma göre, 16 Aralık'ta da yeni sıraya göre yeniden yazdım. İlk planda 10 Ocak'ta olmayı beklediğim yere 14 Aralık'ta geldim. Yine de sonraki adımlara pay bıraktım, çünkü görsel, kredi, sunucu ve ödeme işlerini ilk kez yapacağım. Web araması, sohbet özeti ve yeni panel menüleri eklendiği için bitiş Şubat sonundan Nisan'ın ilk yarısına kaydı. Altıncı adıma bir hafta, ödeme ve yayına iki hafta pay koydum. 3. adım bitince takvimi gerçek hızıma göre yeniden hesaplayacağım.
 
 | Sprint | Tarih | İş |
 |---|---|---|
 | 1 | 7–13 Ara | Faz 1, Faz 2 ve Faz 3'ün ilk dilimi. **Bitti.** |
-| 2 | 14–20 Ara | Faz 3'ün kalanı, admin paneli ve model seçici **bitti**. Üye olmadan ücretsiz mesajı Faz 5'ten bu haftaya aldım. Haftanın kalanında yedeğe geçiş, sohbet araması, Türkçe soru seti, soru seti çalıştırıcısı ve görev türü tahmini var (4.8, 4.9, 4.12, 4.19, 4.11). |
-| 3 | 21–27 Ara | **Yönetime ara gösterim** (4.17). Faz 5'in başı: `billing` sözleşmesi, kredi defteri ve rezerv. |
-| 4 | 28 Ara – 3 Oca | Faz 5: `chat`'in kredi istemesi, planlar ve aylık kredi. Yılbaşı haftası olduğu için işi az tuttum. |
-| 5 | 4–10 Oca | Faz 5'in kalanı: staging, yedekleme, e-posta ayarı, yöneticiler için iki adımlı giriş ve veri indirme |
-| 6 | 11–17 Oca | Faz 6: kullanım ve maliyet raporları, alarmlar, panelde "Yöneticiler" sayfası |
-| 7 | 18–24 Oca | Faz 7: otomatik model seçimi |
-| 8 | 25–31 Oca | Faz 8: görsel üretimi |
-| 9–10 | 1–14 Şub | Faz 9: ödeme ve fatura |
-| 11–12 | 15–28 Şub | Faz 10: yayın hazırlığı |
+| 2 | 14–20 Ara | Faz 3'ün kalanı, admin paneli, model seçici ve üye olmadan ücretsiz mesaj **bitti**. Haftanın kalanında 1. adım: alan adları, Luna'nın ayarları, uzun giriş fiyatı, yük dengelemenin temeli ve 20 soru |
+| 3 | 21–27 Ara | 1. adımın kalanı. 2. adım: Dashboard, API istek kayıtları, görsel denemesi ve yerel yük denemesi |
+| 4–5 | 28 Ara – 10 Oca | 3. adım: kredinin çekirdeği ve günlük harcama freni |
+| 6–7 | 11–24 Oca | 4. adım: OpenAI ile görsel üretimi |
+| 8–9 | 25 Oca – 7 Şub | 5. adım: sistem promptları ve web araması |
+| 10–12 | 8–28 Şub | 6. adım: panelin kalanı, sonra daha akıllı sohbet |
+| 13–14 | 1–14 Mar | 7. adım: dışarıdan kullanıcı almanın şartları ve paketler |
+| 15–16 | 15–28 Mar | 7. adım: ödeme ve fatura |
+| 17–18 | 29 Mar – 11 Nis | 7. adım: yayın hazırlığı |
+
+Sunucu işleri hazır olunca araya gireceği için tabloda yok. Araya girdiği hafta sonraki adımlar o kadar kayar.
 
 Takvimin dışarıdan gelecek bilgilere bağlı kısımları var. Bu bilgiler gecikirse o işler de gecikir, hızlı çalışmam bunu değiştirmez.
 
-- **API anahtarları:** İlk gerçek modeli (4.18, 4.10) ilk anahtar gelince, dört modeli ve **ilk demoyu** (4.13–4.15) dört anahtar da gelince birer hafta içinde yapmayı planlıyorum. Sahte modellerle yapabildiğim işleri 20 Aralık'ta bitirmeyi hedefliyorum, bu yüzden anahtarları gösterimden hemen sonra isteyeceğim. Faz 7 gerçek modellerin sonuçlarına dayanıyor, anahtarlar gelmeden bitmez.
-- **Kredi birimi ve plan fiyatları:** Faz 5'in planlar kısmı bunları bekliyor.
-- **Sanal POS ve e-Arşiv bilgileri:** Faz 9 bunları bekliyor.
-- **Hukuki metinler ve saklama süreleri:** Danışmanın cevapları gelene kadar süreler ve onay listesi geçici. Dışarıdan kullanıcı almadan önce nihai halleri hazır olacak.
+- **API anahtarları:** OpenAI anahtarı geldi, ilk beş adım ona dayanıyor. Claude, Gemini ve DeepSeek anahtarları gelince dört modeli ve **ilk demoyu** (4.13–4.15) bir hafta içinde yapmayı planlıyorum. Otomatik model seçimi sağlayıcıları karşılaştıracağı için bu anahtarlar gelmeden tam bitmez.
+- **Sunucu ve alan adı:** Staging, e-posta, alarmlar ve gerçek Turnstile anahtarı bunları bekliyor.
+- **Sanal POS ve e-Arşiv bilgileri:** Ödeme bunları bekliyor. KDV oranı ve ödeme komisyonu da bu adımdan önce netleşecek. Sona kalmasının bir nedeni de bu.
+- **Hukuki metinler ve saklama süreleri:** Danışmanın cevapları gelene kadar süreler ve onay listesi geçici. Dışarıdan kullanıcı almadan önce nihai halleri hazır olacak. Cevapların gelmesi uzun sürebileceği için soruları erken iletmem gerekiyor (#19). Kredi ve görsel bu cevapları beklemiyor, çünkü dışarıdan kullanıcı yok.
 
 ### Faz 4'ün dilimleri
 
-Ayrıntılı liste #48'de, alt issue'lar #232–#250.
+Ayrıntılı liste #48'de, alt issue'lar #232–#250 ve #311–#315.
 
 - **Dilim A (bitti):** Admin modeli yönetir. Denetim kaydı, katalog, fiyat ve kural uçları, admin paneli.
-- **Dilim B:** Kullanıcı modeli seçer, yönetim görür. Model seçici bitti, örnek modellerle yapacağım ara gösterim kaldı.
-- **Dilim C (sırada):** Anahtar beklerken yapacaklarım. Yedeğe geçiş, sohbet başlıklarında arama, Türkçe soru seti, görev türü tahmini.
-- **Dilim D:** Gerçek modeller ve demo. Önce tek gerçek model, sonra önbellek düzeni, dört model ve soru setinin sonuçları.
+- **Dilim B (bitti):** Kullanıcı modeli seçer, yönetim görür. Model seçici hazır, yönetime ara gösterimi yaptım (#248). Gelen istekleri yukarıdaki sıraya işledim.
+- **Dilim C:** Soru setinin ilk 20 sorusu 1. adımda. Setin kalanı, çalıştırıcısı, sohbet başlıklarında arama ve görev türü tahmini 6. adımda. Yedeğe geçişin hata kuralları 1. adımda, kalanı ikinci sağlayıcının anahtarını bekliyor.
+- **Dilim D (sırada):** Gerçek modeller ve demo. Önce tek gerçek model 1. adımda. Önbellek düzeni 6. adımda, dört model ve soru setinin sonuçları anahtarlar gelince.
 
-Dilim A, B ve C sahte modellerle yapılabiliyor, bu yüzden API anahtarlarını beklemiyor. Anahtarları, yönetim çalışan ekranları gördükten sonra isteyeceğim. Dört modeli birden eklemeden önce tek modeli deniyorum, çünkü sahte modeller gerçek bir sağlayıcının nasıl davrandığını göstermiyor.
+OpenAI anahtarı geldiği için Dilim D'nin ilk işini Dilim C'nin önüne aldım. Dört modeli birden eklemeden önce tek modeli deniyorum, çünkü sahte modeller gerçek bir sağlayıcının nasıl davrandığını göstermiyor.
 
-`billing`, `usage` ve `media-jobs` API'lerini (1.13–1.15) kendi fazlarının başında yazacağım. Kod yazarken öğrendiklerim onları değiştirebilir (9 Aralık kararı).
+`billing`, `usage` ve `media-jobs` API'lerini (1.13–1.15) kendi adımlarının başında yazacağım. `usage`'ın rapor uçlarını iki kısma böldüm: Dashboard ve istek kayıtları 2. adımda, kalan raporlar 6. adımda. Kod yazarken öğrendiklerim onları değiştirebilir (9 Aralık kararı).
 
 ## Dış kararlar
 
