@@ -1,6 +1,7 @@
 // Denetim kaydının satırlarını okunacak cümlelere çevirir.
 import type { AdminModel, AuditLog, PriceAmounts } from "@codit/api-client";
 
+import { FIELD_TEXT } from "./field-text";
 import { CAPABILITIES, isKnownCapability } from "./model-form";
 import { KIND_TEXT, PROVIDER_TEXT, STATUS_TEXT } from "./model-text";
 import { priceText, usdText } from "./price-text";
@@ -31,25 +32,31 @@ const modelName: Format = (id: string, nameOf) => nameOf(id);
 
 // Alanlar ekranda bu sırayla görünür.
 const FIELDS: Record<string, { label: string; format: Format }> = {
-  display_name: { label: "Görünen ad", format: asWritten },
-  code: { label: "Kod", format: asWritten },
+  display_name: { label: FIELD_TEXT.display_name.label, format: asWritten },
+  code: { label: FIELD_TEXT.code.label, format: asWritten },
   status: { label: "Durum", format: (value: AdminModel["status"]) => STATUS_TEXT[value] },
   kind: { label: "Tür", format: (value: AdminModel["kind"]) => KIND_TEXT[value] },
   provider: {
-    label: "Sağlayıcı",
+    label: FIELD_TEXT.provider.label,
     format: (value: AdminModel["provider"]) => PROVIDER_TEXT[value],
   },
   gateway: { label: "Geçit", format: asWritten },
-  gateway_model_name: { label: "Geçit adı", format: asWritten },
-  context_window: { label: "Bağlam penceresi", format: (count: number) => NUMBER.format(count) },
-  max_output_tokens: { label: "En uzun cevap", format: (count: number) => NUMBER.format(count) },
+  gateway_model_name: { label: FIELD_TEXT.gateway_model_name.label, format: asWritten },
+  context_window: {
+    label: FIELD_TEXT.context_window.label,
+    format: (count: number) => NUMBER.format(count),
+  },
+  max_output_tokens: {
+    label: FIELD_TEXT.max_output_tokens.label,
+    format: (count: number) => NUMBER.format(count),
+  },
   capabilities: { label: "Yetenekler", format: capabilitiesText },
   price: { label: "Fiyat", format: (value: PriceAmounts) => priceText(value) },
   valid_from: { label: "Başlangıç", format: timeText },
-  input_per_mtok: { label: "Giriş", format: usdText },
-  output_per_mtok: { label: "Çıkış", format: usdText },
-  cache_read_per_mtok: { label: "Önbellekten okuma", format: usdText },
-  cache_write_per_mtok: { label: "Önbelleğe yazma", format: usdText },
+  input_per_mtok: { label: FIELD_TEXT.input_per_mtok.label, format: usdText },
+  output_per_mtok: { label: FIELD_TEXT.output_per_mtok.label, format: usdText },
+  cache_read_per_mtok: { label: FIELD_TEXT.cache_read_per_mtok.label, format: usdText },
+  cache_write_per_mtok: { label: FIELD_TEXT.cache_write_per_mtok.label, format: usdText },
   primary_model_id: { label: "Model", format: modelName },
   fallback_model_id: { label: "Yedek model", format: modelName },
 };

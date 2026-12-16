@@ -381,7 +381,7 @@ LiteLLM model geçididir. `model` servisi metin isteklerini ona gönderir, o da 
 
 İçinde OpenAI'ın modelleri ve yedi sahte model var. OpenAI'ın anahtarını `.env`'deki `OPENAI_API_KEY`'den okur ve bu modellerde her istek ücretlidir. Anahtar boşsa yalnızca OpenAI'ın modelleri hata verir, sahte modeller çalışmaya devam eder. Sahte modeller sağlayıcıya gitmez ve para harcamaz.
 
-Yeni bir OpenAI modeli eklemek için bu dosyayı değiştirmek gerekmez. `openai/*` satırı anahtarın açtığı bütün modelleri tanıtır. Modeli panelden, geçit adına `openai/gpt-6-sol` gibi önekli adını yazarak eklerim. Panelden eklenip açılmayan bir modeli kullanıcılar göremez.
+Yeni bir OpenAI modeli eklemek için bu dosyayı değiştirmek gerekmez. `openai/*` satırı anahtarın açtığı bütün modelleri tanıtır. Modeli panelden, "Sağlayıcıdaki model adı" alanına `openai/gpt-6-sol` gibi önekli adını yazarak eklerim. Panelden eklenip açılmayan bir modeli kullanıcılar göremez.
 
 LiteLLM model listesini hazırlarken OpenAI'a anahtarın hangi modelleri açtığını sorar (`check_provider_endpoint`). Bu istek ücretsizdir. Paneldeki "Dene" modeli bu listede arar, bulamazsa modele hiç gitmez.
 

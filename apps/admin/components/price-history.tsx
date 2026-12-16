@@ -8,6 +8,7 @@ import type { Price } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
 import { deletePrice } from "@/lib/delete-price";
+import { FIELD_TEXT } from "@/lib/field-text";
 import { priceText, shortPriceText, usdText } from "@/lib/price-text";
 import { timeText } from "@/lib/time-text";
 
@@ -97,12 +98,12 @@ function PriceRow({ price, onDelete }: RowProps) {
         {shortPriceText(price)}
         {price.cache_read_per_mtok !== null && (
           <p className="text-muted-foreground">
-            Önbellekten okuma {usdText(price.cache_read_per_mtok)}
+            {FIELD_TEXT.cache_read_per_mtok.label} {usdText(price.cache_read_per_mtok)}
           </p>
         )}
         {price.cache_write_per_mtok !== null && (
           <p className="text-muted-foreground">
-            Önbelleğe yazma {usdText(price.cache_write_per_mtok)}
+            {FIELD_TEXT.cache_write_per_mtok.label} {usdText(price.cache_write_per_mtok)}
           </p>
         )}
       </td>

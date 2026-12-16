@@ -49,7 +49,7 @@ test("açmadan önce fiyat gösterilir ve onay istenir", async () => {
   open({ status: "test" }, "Modeli aç");
 
   expect(dialog().textContent).toMatch(/"Sahte model" kullanıcılara hemen açılır/);
-  expect(dialog().textContent).toMatch(/Giriş 3,00.*çıkış 15,00/);
+  expect(dialog().textContent).toMatch(/Okuma ücreti 3,00.*yazma ücreti 15,00/);
   expect(dialog().textContent).toMatch(/Bu sayfada denemedin/);
   expect(send).not.toHaveBeenCalled();
 

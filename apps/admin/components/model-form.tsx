@@ -5,6 +5,7 @@ import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "r
 import type { AdminModel } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
+import { FIELD_TEXT } from "@/lib/field-text";
 import { CAPABILITIES, type FieldErrors } from "@/lib/model-form";
 import type { NotSaved } from "@/lib/save-model";
 
@@ -83,19 +84,24 @@ export function FieldGrid({ children }: { children: ReactNode }) {
 const NUMBER = new Intl.NumberFormat("tr");
 const number = (value?: number | null) => (value ? NUMBER.format(value) : "");
 
+const inTokens = ({ label, hint }: { label: string; hint: string }) => ({
+  label: `${label} (token)`,
+  hint,
+});
+
 export function TokenFields({ model, errors }: { model?: AdminModel; errors: FieldErrors }) {
   return (
     <FieldGrid>
       <TextField
         name="context_window"
-        label="Bağlam penceresi (token)"
+        {...inTokens(FIELD_TEXT.context_window)}
         inputMode="numeric"
         defaultValue={number(model?.context_window)}
         error={errors.context_window}
       />
       <TextField
         name="max_output_tokens"
-        label="En uzun cevap (token)"
+        {...inTokens(FIELD_TEXT.max_output_tokens)}
         inputMode="numeric"
         defaultValue={number(model?.max_output_tokens)}
         error={errors.max_output_tokens}

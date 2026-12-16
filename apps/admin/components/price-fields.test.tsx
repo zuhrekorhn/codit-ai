@@ -14,20 +14,20 @@ const summary = () => screen.getByRole("status").textContent?.replaceAll(" ", "
 
 test("yazılan fiyat kaydetmeden önce özetlenir", () => {
   render(<PriceFields errors={{}} />);
-  expect(summary()).toMatch(/Giriş ve çıkış fiyatını yazınca/);
+  expect(summary()).toMatch(/Okuma ve yazma ücretini yazınca/);
 
-  write("Giriş", "3,5");
-  expect(summary()).toMatch(/Giriş ve çıkış fiyatını yazınca/);
-  write("Çıkış", "15");
+  write("Okuma ücreti (giriş)", "3,5");
+  expect(summary()).toMatch(/Okuma ve yazma ücretini yazınca/);
+  write("Yazma ücreti (çıkış)", "15");
   expect(summary()).toBe(
-    "Giriş 3,50 $, çıkış 15,00 $ (1 milyon token). Önbellekten okuma: yok. Önbelleğe yazma: yok.",
+    "Okuma ücreti 3,50 $, yazma ücreti 15,00 $ (1 milyon token). Önbellekten okuma: yok. Önbelleğe yazma: yok.",
   );
 
   write("Önbellekten okuma", "0,3");
   expect(summary()).toMatch(/Önbellekten okuma: 0,30 \$/);
   // Yanlış yazılan fiyatın eski özeti ekranda kalmaz.
-  write("Giriş", "3.5");
-  expect(summary()).toMatch(/Giriş ve çıkış fiyatını yazınca/);
+  write("Okuma ücreti (giriş)", "3.5");
+  expect(summary()).toMatch(/Okuma ve yazma ücretini yazınca/);
 });
 
 test("alanlar formdan okunur, hata kendi alanının altında yazar", () => {
@@ -36,15 +36,18 @@ test("alanlar formdan okunur, hata kendi alanının altında yazar", () => {
       <PriceFields errors={{ output_per_mtok: "Hata burada." }} />
     </form>,
   );
-  write("Giriş", "1");
-  write("Çıkış", "2");
+  write("Okuma ücreti (giriş)", "1");
+  write("Yazma ücreti (çıkış)", "2");
   const form = new FormData(screen.getByRole<HTMLFormElement>("form"));
 
   expect(readTokenPrice(form).price).toMatchObject({
     input_per_mtok: 100_000_000,
     output_per_mtok: 200_000_000,
   });
-  expect(screen.getByLabelText("Çıkış").getAttribute("aria-describedby")).toBe(
+  // Ekran okuyucu alanın açıklamasını da hatasını da okur.
+  const described = screen.getByLabelText("Yazma ücreti (çıkış)").getAttribute("aria-describedby");
+  expect(described?.split(" ")).toEqual([
+    screen.getByText(/Modelin yazdığı cevap için/).id,
     screen.getByText("Hata burada.").id,
-  );
+  ]);
 });

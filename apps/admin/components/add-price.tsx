@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import type { AdminModel } from "@codit/api-client";
 
+import { TOKEN_PRICE_NOTE } from "@/lib/field-text";
 import { type NewPrice, readNewPrice } from "@/lib/price-form";
 import { addPrice } from "@/lib/save-model";
 
@@ -34,7 +35,7 @@ export function AddPrice({ model }: { model: AdminModel }) {
     >
       {(errors) => (
         <>
-          <Card title="Fiyat" note="1 milyon token için dolar">
+          <Card title="Fiyat" note={TOKEN_PRICE_NOTE}>
             <PriceFields errors={errors} current={model.current_price} />
           </Card>
           <Card

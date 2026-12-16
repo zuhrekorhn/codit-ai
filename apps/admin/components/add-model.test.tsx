@@ -19,14 +19,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const VALID = {
-  Kod: "yeni-model",
-  "Görünen ad": " Yeni model ",
+  "Sistemdeki sabit adı": "yeni-model",
+  "Kullanıcının göreceği ad": " Yeni model ",
   Sağlayıcı: "anthropic",
-  "Geçit adı": "fake-new",
+  "Sağlayıcıdaki model adı": "fake-new",
   "Bağlam penceresi (token)": "128.000",
-  "En uzun cevap (token)": "4096",
-  Giriş: "3,5",
-  Çıkış: "15",
+  "Cevabın en fazla uzunluğu (token)": "4096",
+  "Okuma ücreti (giriş)": "3,5",
+  "Yazma ücreti (çıkış)": "15",
 };
 
 const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
@@ -97,17 +97,17 @@ test("boş formda her zorunlu alanın hatası yazar, odak ilk alana gider", () =
 
   for (const label of Object.keys(VALID)) expect(errorOf(label), label).not.toBeNull();
   expect(errorOf("Önbellekten okuma")).toBeNull();
-  expect(document.activeElement).toBe(input("Görünen ad"));
+  expect(document.activeElement).toBe(input("Kullanıcının göreceği ad"));
   expect(send).not.toHaveBeenCalled();
 });
 
 test.each(["Yeni", "yeni model", "-yeni", "yeni_model", "çok"])(
   "'%s' kod olarak kabul edilmez",
   (code) => {
-    fill({ Kod: code });
+    fill({ "Sistemdeki sabit adı": code });
     save();
 
-    expect(errorOf("Kod")).toMatch(/küçük harf, rakam ve tire/);
+    expect(errorOf("Sistemdeki sabit adı")).toMatch(/küçük harf, rakam ve tire/);
     expect(send).not.toHaveBeenCalled();
   },
 );
@@ -128,14 +128,20 @@ test("sağlayıcılar arasında fal.ai yoktur", () => {
 
 test.each([
   // Önceki denemenin cevabı kaybolduysa model zaten eklenmiş olabilir.
-  [409, "model_code_taken", undefined, "Kod", /önce model listesine bak/],
-  [409, "gateway_model_taken", undefined, "Geçit adı", /başka bir model kullanıyor/],
-  [422, "validation_failed", [{ field: "code", code: "x" }], "Kod", /kabul etmedi/],
+  [409, "model_code_taken", undefined, "Sistemdeki sabit adı", /önce model listesine bak/],
+  [409, "gateway_model_taken", undefined, "Sağlayıcıdaki model adı", /başka bir model kullanıyor/],
+  [
+    422,
+    "validation_failed",
+    [{ field: "code", code: "x" }],
+    "Sistemdeki sabit adı",
+    /kabul etmedi/,
+  ],
   [
     422,
     "validation_failed",
     [{ field: "price.input_per_mtok", code: "x" }],
-    "Giriş",
+    "Okuma ücreti (giriş)",
     /kabul etmedi/,
   ],
 ])("servisin %d %s hatası alanında yazar", async (status, code, errors, label, text) => {
@@ -159,7 +165,7 @@ test.each([
   save();
 
   expect((await screen.findByRole("alert")).textContent).toMatch(text);
-  expect(input("Kod").value).toBe("yeni-model");
+  expect(input("Sistemdeki sabit adı").value).toBe("yeni-model");
   // İstek kendiliğinden tekrarlanmaz.
   expect(send).toHaveBeenCalledTimes(1);
 });

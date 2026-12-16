@@ -49,7 +49,7 @@ test("fiyatlar durumlarıyla görünür, yalnızca planlanan fiyat silinebilir",
 
 test("silmeden önce hangi fiyatın silineceği yazar, vazgeçince istek gitmez", async () => {
   ask();
-  expect(dialog().textContent).toMatch(/1 Ocak 2027 09:00.*Giriş 3,00/);
+  expect(dialog().textContent).toMatch(/1 Ocak 2027 09:00.*Okuma ücreti 3,00/);
   press("Vazgeç");
 
   expect(screen.queryByRole("alertdialog")).toBeNull();

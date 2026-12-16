@@ -25,7 +25,7 @@ test("değişen alanın eski ve yeni değeri yazılır", () => {
       },
     ),
   ).toEqual([
-    { label: "Görünen ad", before: "Eski", after: "Yeni" },
+    { label: "Kullanıcının göreceği ad", before: "Eski", after: "Yeni" },
     { label: "Durum", before: "Aktif", after: "Pasif" },
     { label: "Bağlam penceresi", before: "1.000", after: "128.000" },
     { label: "Yetenekler", before: "yok", after: "Araç kullanma (tools)" },
@@ -50,14 +50,14 @@ test("fiyat dolar, başlangıç Türkiye saatiyle yazılır, boş alanlar yazıl
     changes(null, { price_id: "p1", valid_from: "2027-01-01T06:00:00+00:00", ...price }),
   ).toEqual([
     { label: "Başlangıç", after: "1 Ocak 2027 09:00" },
-    { label: "Giriş", after: "3,00 $" },
-    { label: "Çıkış", after: "15,00 $" },
+    { label: "Okuma ücreti (giriş)", after: "3,00 $" },
+    { label: "Yazma ücreti (çıkış)", after: "15,00 $" },
     { label: "Önbellekten okuma", after: "0,00 $" },
   ]);
   expect(changes(null, { provider: "deepseek", kind: "text", price: TOKEN_PRICE })).toEqual([
     { label: "Tür", after: "Metin" },
     { label: "Sağlayıcı", after: "DeepSeek" },
-    { label: "Fiyat", after: "Giriş 3,00 $, çıkış 15,00 $ (1 milyon token)" },
+    { label: "Fiyat", after: "Okuma ücreti 3,00 $, yazma ücreti 15,00 $ (1 milyon token)" },
   ]);
 });
 

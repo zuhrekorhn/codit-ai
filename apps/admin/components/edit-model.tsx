@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 
 import type { AdminModel } from "@codit/api-client";
 
+import { FIELD_TEXT } from "@/lib/field-text";
 import { isKnownCapability, type ModelChanges, readForm } from "@/lib/model-form";
 import { saveModel } from "@/lib/save-model";
 
@@ -39,7 +40,7 @@ export function EditModel({ model }: { model: AdminModel }) {
             <FieldGrid>
               <TextField
                 name="display_name"
-                label="Görünen ad"
+                {...FIELD_TEXT.display_name}
                 defaultValue={model.display_name}
                 maxLength={100}
                 error={errors.display_name}
@@ -47,8 +48,7 @@ export function EditModel({ model }: { model: AdminModel }) {
               {model.status === "test" && (
                 <TextField
                   name="gateway_model_name"
-                  label="Geçit adı"
-                  hint="LiteLLM ayarındaki ad. Model açıldıktan sonra değişmez."
+                  {...FIELD_TEXT.gateway_model_name}
                   defaultValue={model.gateway_model_name}
                   error={errors.gateway_model_name}
                 />
@@ -72,7 +72,7 @@ export function EditModel({ model }: { model: AdminModel }) {
 }
 
 function lockedText(model: AdminModel) {
-  const always = "Kod, sağlayıcı, geçit ve tür hiç değişmez.";
+  const always = "Sistemdeki sabit adı, sağlayıcı, geçit ve tür hiç değişmez.";
   if (model.status === "test") return always;
-  return `${always} Geçit adı artık değişmez, çünkü model test durumunda değil.`;
+  return `${always} ${FIELD_TEXT.gateway_model_name.label} artık değişmez, çünkü model test durumunda değil.`;
 }

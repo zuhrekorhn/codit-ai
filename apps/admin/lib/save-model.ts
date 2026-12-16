@@ -27,7 +27,7 @@ const ERROR_OF_CODE: Record<string, FieldErrors> = {
   },
   price_exists: { valid_from: "Aynı anda başlayan bir fiyat zaten var." },
   valid_from_in_past: { valid_from: "En az bir dakika sonrasını seç." },
-  gateway_model_taken: { gateway_model_name: "Bu geçit adını başka bir model kullanıyor." },
+  gateway_model_taken: { gateway_model_name: "Bu adı başka bir model kullanıyor." },
 };
 
 const FIELDS = [
@@ -93,7 +93,9 @@ function notSaved(status: number, problem: Problem | undefined, unknown: string)
   const fields = fieldErrors(problem);
   if (Object.keys(fields).length > 0) return { fields };
   if (problem?.code === "field_locked") {
-    return failed("Model bu arada açılmış, geçit adı artık değişmez. Sayfayı yenile.");
+    return failed(
+      "Model bu arada açılmış, sağlayıcıdaki model adı artık değişmez. Sayfayı yenile.",
+    );
   }
   return failed(FAILED[status] ?? unknown, status === 401);
 }

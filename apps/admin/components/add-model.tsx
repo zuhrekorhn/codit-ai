@@ -2,6 +2,7 @@
 // Kataloğa yeni model ekleme formu. Şimdilik yalnızca metin modeli ekler.
 import { useRouter } from "next/navigation";
 
+import { FIELD_TEXT, TOKEN_PRICE_NOTE } from "@/lib/field-text";
 import { type NewModel, PROVIDERS, readNewModel } from "@/lib/model-form";
 import { PROVIDER_TEXT } from "@/lib/model-text";
 import { addModel } from "@/lib/save-model";
@@ -35,18 +36,12 @@ export function AddModel() {
             <FieldGrid>
               <TextField
                 name="display_name"
-                label="Görünen ad"
+                {...FIELD_TEXT.display_name}
                 maxLength={100}
                 error={errors.display_name}
               />
-              <TextField
-                name="code"
-                label="Kod"
-                hint="Modelin sabit adı, sonradan değişmez. Örneğin claude-sonnet."
-                maxLength={64}
-                error={errors.code}
-              />
-              <SelectField name="provider" label="Sağlayıcı" error={errors.provider}>
+              <TextField name="code" {...FIELD_TEXT.code} maxLength={64} error={errors.code} />
+              <SelectField name="provider" {...FIELD_TEXT.provider} error={errors.provider}>
                 <option value="">Seç</option>
                 {PROVIDERS.map((provider) => (
                   <option key={provider} value={provider}>
@@ -56,8 +51,7 @@ export function AddModel() {
               </SelectField>
               <TextField
                 name="gateway_model_name"
-                label="Geçit adı"
-                hint="LiteLLM ayarındaki ad. Model açıldıktan sonra değişmez."
+                {...FIELD_TEXT.gateway_model_name}
                 error={errors.gateway_model_name}
               />
             </FieldGrid>
@@ -66,7 +60,7 @@ export function AddModel() {
             <TokenFields errors={errors} />
             <CapabilityFields />
           </Card>
-          <Card title="Fiyat" note="1 milyon token için dolar">
+          <Card title="Fiyat" note={TOKEN_PRICE_NOTE}>
             <PriceFields errors={errors} />
           </Card>
         </>

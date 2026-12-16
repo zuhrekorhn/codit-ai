@@ -6,6 +6,7 @@ import type { AdminModel, Price } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
 import { CHANGE_RULES_FIRST } from "@/lib/change-status";
+import { FIELD_TEXT, TOKEN_PRICE_NOTE } from "@/lib/field-text";
 import { CAPABILITIES, isKnownCapability } from "@/lib/model-form";
 import { KIND_TEXT, PROVIDER_TEXT } from "@/lib/model-text";
 import { shortPriceText, usdText } from "@/lib/price-text";
@@ -29,8 +30,10 @@ export function ModelDetails({ model, prices }: Props) {
         <Card title={model.kind === "text" ? "Sınırlar ve yetenekler" : "Yetenekler"}>
           {model.kind === "text" && (
             <Figures>
-              <Figure name="Bağlam penceresi">{tokens(model.context_window)}</Figure>
-              <Figure name="En uzun cevap">{tokens(model.max_output_tokens)}</Figure>
+              <Figure name={FIELD_TEXT.context_window.label}>{tokens(model.context_window)}</Figure>
+              <Figure name={FIELD_TEXT.max_output_tokens.label}>
+                {tokens(model.max_output_tokens)}
+              </Figure>
             </Figures>
           )}
           {model.capabilities.length > 0 ? (
@@ -56,9 +59,9 @@ export function ModelDetails({ model, prices }: Props) {
         </Card>
         <Card title="Bağlantı">
           <dl className="grid gap-3">
-            <Row name="Sağlayıcı">{PROVIDER_TEXT[model.provider]}</Row>
+            <Row name={FIELD_TEXT.provider.label}>{PROVIDER_TEXT[model.provider]}</Row>
             <Row name="Geçit">{model.gateway === "litellm" ? "LiteLLM" : "fal.ai"}</Row>
-            <Row name="Geçit adı">{model.gateway_model_name}</Row>
+            <Row name={FIELD_TEXT.gateway_model_name.label}>{model.gateway_model_name}</Row>
             <Row name="Tür">{KIND_TEXT[model.kind]}</Row>
           </dl>
         </Card>
@@ -89,7 +92,7 @@ function PriceCard({ model }: { model: AdminModel }) {
   return (
     <Card
       title="Fiyat"
-      note="1 milyon token için"
+      note={TOKEN_PRICE_NOTE}
       action={
         <Button asChild variant="outline" size="sm">
           <Link href={`/modeller/${model.id}/yeni-fiyat`}>Yeni fiyat</Link>
@@ -97,10 +100,14 @@ function PriceCard({ model }: { model: AdminModel }) {
       }
     >
       <Figures>
-        <Figure name="Giriş">{usdText(price.input_per_mtok)}</Figure>
-        <Figure name="Çıkış">{usdText(price.output_per_mtok)}</Figure>
-        <Figure name="Önbellekten okuma">{cachePrice(price.cache_read_per_mtok)}</Figure>
-        <Figure name="Önbelleğe yazma">{cachePrice(price.cache_write_per_mtok)}</Figure>
+        <Figure name={FIELD_TEXT.input_per_mtok.label}>{usdText(price.input_per_mtok)}</Figure>
+        <Figure name={FIELD_TEXT.output_per_mtok.label}>{usdText(price.output_per_mtok)}</Figure>
+        <Figure name={FIELD_TEXT.cache_read_per_mtok.label}>
+          {cachePrice(price.cache_read_per_mtok)}
+        </Figure>
+        <Figure name={FIELD_TEXT.cache_write_per_mtok.label}>
+          {cachePrice(price.cache_write_per_mtok)}
+        </Figure>
       </Figures>
     </Card>
   );
