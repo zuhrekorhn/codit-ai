@@ -210,3 +210,11 @@ def test_taraflar_sorudan_soruya_degisir_ama_sabittir() -> None:
 
     assert 10 < sum(sides) < 30
     assert sides == [script.second_is_left(pair, f"own-{number}") for number in range(40)]
+
+
+def test_dikkat_notu_buyuk_harfle_de_yazilabilir() -> None:
+    # Aynı soru cevabın tamamını büyük harf istiyor. Yazıma bakılsaydı iki kurala birden uyulamazdı.
+    check = {"rule": "detectable_content:postscript", "postscript_marker": "Dikkat:"}
+
+    assert script.follows("BU BİR TASLAKTIR.\n\nDİKKAT: KESİN DEĞİLDİR.", check)
+    assert not script.follows("BU BİR TASLAKTIR.", check)

@@ -131,7 +131,7 @@ RULES: dict[str, Callable[[str, Params], bool]] = {
     "detectable_content:number_placeholders": lambda text, p: (
         len(re.findall(r"\[[^\]\n]+\]", text)) >= p["num_placeholders"]
     ),
-    "detectable_content:postscript": lambda text, p: p["postscript_marker"] in text,
+    "detectable_content:postscript": lambda text, p: lower(p["postscript_marker"]) in lower(text),
     "startend:quotation": lambda text, _: bool(re.fullmatch(r'\s*"[^"].*"\s*', text, re.DOTALL)),
     "startend:end_checker": lambda text, p: text.rstrip(' \n*_"').endswith(p["end_phrase"]),
     "combination:repeat_prompt": lambda text, p: lower(text.strip()).startswith(
