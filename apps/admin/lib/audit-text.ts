@@ -57,6 +57,14 @@ const FIELDS: Record<string, { label: string; format: Format }> = {
   output_per_mtok: { label: FIELD_TEXT.output_per_mtok.label, format: usdText },
   cache_read_per_mtok: { label: FIELD_TEXT.cache_read_per_mtok.label, format: usdText },
   cache_write_per_mtok: { label: FIELD_TEXT.cache_write_per_mtok.label, format: usdText },
+  long_above_tokens: {
+    label: FIELD_TEXT.long_above_tokens.label,
+    format: (count: number) => NUMBER.format(count),
+  },
+  long_input_per_mtok: { label: FIELD_TEXT.long_input_per_mtok.label, format: usdText },
+  long_output_per_mtok: { label: FIELD_TEXT.long_output_per_mtok.label, format: usdText },
+  long_cache_read_per_mtok: { label: FIELD_TEXT.long_cache_read_per_mtok.label, format: usdText },
+  long_cache_write_per_mtok: { label: FIELD_TEXT.long_cache_write_per_mtok.label, format: usdText },
   primary_model_id: { label: "Model", format: modelName },
   fallback_model_id: { label: "Yedek model", format: modelName },
 };

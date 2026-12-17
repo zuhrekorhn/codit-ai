@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import type { AuditLog } from "@codit/api-client";
 
-import { auditLog, TOKEN_PRICE } from "@/test/models";
+import { auditLog, LONG_PRICE, TOKEN_PRICE } from "@/test/models";
 
 import { actionText, changesOf } from "./audit-text";
 
@@ -58,6 +58,15 @@ test("fiyat dolar, başlangıç Türkiye saatiyle yazılır, boş alanlar yazıl
     { label: "Tür", after: "Metin" },
     { label: "Sağlayıcı", after: "DeepSeek" },
     { label: "Fiyat", after: "Okuma ücreti 3,00 $, yazma ücreti 15,00 $ (1 milyon token)" },
+  ]);
+});
+
+test("zamlı fiyatın alanları kendi adıyla yazılır", () => {
+  expect(changes(null, LONG_PRICE)).toEqual([
+    { label: "Uzun giriş sınırı", after: "272.000" },
+    { label: "Zamlı okuma ücreti", after: "6,00 $" },
+    { label: "Zamlı yazma ücreti", after: "22,50 $" },
+    { label: "Zamlı önbellekten okuma", after: "0,60 $" },
   ]);
 });
 

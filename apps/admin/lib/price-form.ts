@@ -2,6 +2,7 @@
 import type { PriceAmounts } from "@codit/api-client";
 
 import { MICRO_CENTS_PER_USD } from "./price-text";
+import { NOT_A_TOKEN_COUNT, tokenCount } from "./token-count";
 
 // Alanların adı sözleşmedekiyle aynı.
 const FIELDS = [
@@ -11,7 +12,17 @@ const FIELDS = [
   { name: "cache_write_per_mtok", isRequired: false },
 ] as const;
 
-export type PriceFieldName = (typeof FIELDS)[number]["name"];
+// Uzun girişte zamlanan fiyat. Formda yalnızca LONG_INPUT işaretliyse okunur.
+export const LONG_INPUT = "has_long_input";
+const LONG_FIELDS = [
+  { name: "long_input_per_mtok", isRequired: true },
+  { name: "long_output_per_mtok", isRequired: true },
+  { name: "long_cache_read_per_mtok", isRequired: false },
+  { name: "long_cache_write_per_mtok", isRequired: false },
+] as const;
+
+type AmountName = (typeof FIELDS | typeof LONG_FIELDS)[number]["name"];
+export type PriceFieldName = AmountName | "long_above_tokens";
 export type PriceErrors = Partial<Record<PriceFieldName, string>>;
 
 type Read =
@@ -20,7 +31,13 @@ type Read =
 export function readTokenPrice(form: FormData): Read {
   const amounts: Partial<Record<PriceFieldName, number | null>> = {};
   const errors: PriceErrors = {};
-  for (const { name, isRequired } of FIELDS) {
+  const hasLongInput = form.get(LONG_INPUT) === "on";
+  if (hasLongInput) {
+    const limit = tokenCount(form.get("long_above_tokens"));
+    if (limit === undefined) errors.long_above_tokens = NOT_A_TOKEN_COUNT;
+    else amounts.long_above_tokens = limit;
+  }
+  for (const { name, isRequired } of hasLongInput ? [...FIELDS, ...LONG_FIELDS] : FIELDS) {
     const text = String(form.get(name) ?? "").trim();
     // Sağlayıcı önbellek fiyatı vermiyorsa alan boş kalır. 0 ise "ücretsiz" demektir.
     if (!text && !isRequired) {

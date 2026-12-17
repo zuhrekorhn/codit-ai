@@ -28,7 +28,7 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
    - Luna'nın panelde boş kalan önbellek fiyatlarını girmek ve bağlam penceresini Sol gibi 400.000 yapmak.
    - İlk gerçek modelin kalan denemeleri (#249) ve panel ekranlarının son denemesi (#247). Hesapladığım maliyeti token sayısı ve resmi fiyatla elle karşılaştıracağım.
    - Varsayılan model ve misafir kuralını sahte modelden Luna'ya geçirmek.
-   - Uzun girişte zamlanan fiyat kademesi. Bazı modellerde giriş belli bir uzunluğu geçince fiyat artıyor, fiyat tablosu bunu henüz bilmiyor.
+   - Uzun girişte zamlanan fiyat kademesi. Bazı modellerde giriş belli bir uzunluğu geçince fiyat artıyor. Bunu bitirdim (#311).
    - 20 soruluk küçük bir Türkçe set (#313) ve soruları modele soran basit bir betik. Soruları sıfırdan uydurmuyorum: dördünü IFEval_tr'den, dördünü MT-Bench'ten uyarlayacağım, on ikisini kullanıcılarımın soracağı işlerden yazacağım. İki cevabı hangi ayardan geldiğini görmeden yan yana okuyup "A, B ya da eşit" diyeceğim. Düşünme ayarını (`none` ya da `low`) ve varsayılan modeli bu sonuca göre seçeceğim.
    - Yük dengelemenin temeli. Sağlayıcı "çok istek geldi" derse ya da bağlantı koparsa `model`, cevap başlamadan aynı modeli bir kez daha deneyecek. Bugün denemiyor, ikinci bir hesap eklesem bile kullanıcı hata görürdü. Bunu LiteLLM'de aynı adla duran, biri hata veren iki sahte hesapla deneyeceğim. İsteği reddeden sağlayıcıda (`400`, `422`) yedeğe geçmemek de burada (#312).
    - OpenAI hesabının dakikalık istek ve token sınırını öğrenmek. Panele erişimim yok, ama sınır her cevabın başlığında yazıyor.
@@ -100,7 +100,7 @@ Yönetim panelde 18 menü istiyor. İçi boş menü açmayacağım, her menü ar
 |---|---|---|
 | Dashboard | 2. adım | Günün harcaması, istek sayısı ve hata oranı |
 | Analitik ve raporlar | 6. adım | Kullanım verisi birikince model, kullanıcı ve güne göre raporlar |
-| Modeller | **Bitti** | Uzun giriş fiyatı, düşünme ayarı ve anlaşılır alan adları 1. adımda eklenecek |
+| Modeller | **Bitti** | Uzun giriş fiyatını ve anlaşılır alan adlarını ekledim, düşünme ayarı da 1. adımda gelecek |
 | Sağlayıcılar | 6. adım | O zamana kadar model, adı yazılarak panelden eklenebiliyor. Yeni anahtar erken gelirse bu sayfayı öne alırım |
 | Yönlendirme kuralları | **Bitti** | Görev türüne göre kurallar 6. adımda eklenecek |
 | Model test merkezi | 6. adım | Aynı soruyu birkaç modele sorup cevap, süre ve maliyeti yan yana gösterecek |

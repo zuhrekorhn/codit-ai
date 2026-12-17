@@ -1,6 +1,8 @@
 // Fiyatı ekranda dolar olarak yazar. Servis USD mikro-cent gönderir, 1 dolar 100.000.000 eder.
 import type { PriceAmounts } from "@codit/api-client";
 
+import { tokenCountText } from "./token-count";
+
 export const MICRO_CENTS_PER_USD = BigInt(100_000_000);
 
 // Tutar ile $ arasındaki bölünmez boşluk (\u00a0) ikisini aynı satırda tutar.
@@ -28,4 +30,18 @@ export function shortPriceText(price: PriceAmounts) {
     return `${usdText(price.unit_price)} (${unit})`;
   }
   return `${usdText(price.input_per_mtok)} / ${usdText(price.output_per_mtok)}`;
+}
+
+// Uzun girişte uygulanan zamlı fiyat. Modelin zammı yoksa null.
+export function longPriceText(price: PriceAmounts) {
+  const { long_above_tokens: limit, long_input_per_mtok: input } = price;
+  const { long_output_per_mtok: output } = price;
+  if (limit == null || input == null || output == null) return null;
+  const cache = (amount?: number | null) => (amount == null ? "yok" : usdText(amount));
+  return [
+    `Giriş ${tokenCountText(limit)} token'ı geçince okuma ${usdText(input)}`,
+    `yazma ${usdText(output)}`,
+    `önbellekten okuma ${cache(price.long_cache_read_per_mtok)}`,
+    `önbelleğe yazma ${cache(price.long_cache_write_per_mtok)}`,
+  ].join(", ");
 }

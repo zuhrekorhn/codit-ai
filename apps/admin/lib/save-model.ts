@@ -41,6 +41,11 @@ const FIELDS = [
   "output_per_mtok",
   "cache_read_per_mtok",
   "cache_write_per_mtok",
+  "long_above_tokens",
+  "long_input_per_mtok",
+  "long_output_per_mtok",
+  "long_cache_read_per_mtok",
+  "long_cache_write_per_mtok",
   "valid_from",
 ] as const;
 

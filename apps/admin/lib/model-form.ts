@@ -3,6 +3,7 @@
 import type { AdminModel, PriceAmounts } from "@codit/api-client";
 
 import { type PriceFieldName, readTokenPrice } from "./price-form";
+import { NOT_A_TOKEN_COUNT, tokenCount } from "./token-count";
 
 // Panelin bildiği yetenekler. Modelde başka bir yetenek varsa olduğu gibi korunur.
 export const CAPABILITIES = {
@@ -44,9 +45,7 @@ export type NewModel = Required<ModelChanges> & {
   price: PriceAmounts;
 };
 
-const MAX_TOKENS = 2 ** 31 - 1; // sözleşmedeki alanın veritabanı sınırı
 const EMPTY = "Bu alanı boş bırakma.";
-const NOT_A_NUMBER = "Tam sayı yaz, örneğin 128.000.";
 
 // Düzenleme: value yalnızca değişen alanları taşır.
 export function readForm(form: FormData, model: AdminModel) {
@@ -102,20 +101,12 @@ const capabilitiesOf = (form: FormData) => form.getAll("capabilities").map(Strin
 function tokensOf(form: FormData, errors: FieldErrors) {
   const window = tokenCount(form.get("context_window"));
   const output = tokenCount(form.get("max_output_tokens"));
-  if (window === undefined) errors.context_window = NOT_A_NUMBER;
-  if (output === undefined) errors.max_output_tokens = NOT_A_NUMBER;
+  if (window === undefined) errors.context_window = NOT_A_TOKEN_COUNT;
+  if (output === undefined) errors.max_output_tokens = NOT_A_TOKEN_COUNT;
   else if (window !== undefined && output >= window) {
     errors.max_output_tokens = "Bağlam penceresinden küçük olmalı.";
   }
   return { context_window: window, max_output_tokens: output };
-}
-
-// "128000" ve "128.000" kabul edilir. Nokta yalnızca binlikleri ayırabilir.
-function tokenCount(value: FormDataEntryValue | null) {
-  const text = String(value ?? "").trim();
-  if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(text)) return undefined;
-  const count = Number(text.replaceAll(".", ""));
-  return count >= 1 && count <= MAX_TOKENS ? count : undefined;
 }
 
 function hasSameItems(first: string[], second: string[]) {

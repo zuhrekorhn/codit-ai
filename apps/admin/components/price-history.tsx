@@ -9,7 +9,7 @@ import { Button } from "@codit/ui/components/button";
 
 import { deletePrice } from "@/lib/delete-price";
 import { FIELD_TEXT } from "@/lib/field-text";
-import { priceText, shortPriceText, usdText } from "@/lib/price-text";
+import { longPriceText, priceText, shortPriceText, usdText } from "@/lib/price-text";
 import { timeText } from "@/lib/time-text";
 
 import { Card } from "./card";
@@ -91,6 +91,7 @@ type RowProps = { price: Price; onDelete: (opener: HTMLButtonElement) => void };
 function PriceRow({ price, onDelete }: RowProps) {
   const start = timeText(price.valid_from);
   const { text, tone } = STATE[price.state];
+  const long = longPriceText(price);
   return (
     <tr className="align-top [&>td]:py-3 [&>td]:pr-4 [&>td:last-child]:pr-0">
       <td>{start}</td>
@@ -106,6 +107,7 @@ function PriceRow({ price, onDelete }: RowProps) {
             {FIELD_TEXT.cache_write_per_mtok.label} {usdText(price.cache_write_per_mtok)}
           </p>
         )}
+        {long && <p className="text-muted-foreground">{long}</p>}
       </td>
       <td>
         <div className="flex flex-wrap items-center gap-1">

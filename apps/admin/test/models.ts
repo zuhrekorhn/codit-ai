@@ -13,6 +13,15 @@ export const TOKEN_PRICE = {
   unit_price: null,
 };
 
+// Giriş 272.000 token'ı geçince giriş 6 $, çıkış 22,50 $.
+export const LONG_PRICE = {
+  long_above_tokens: 272_000,
+  long_input_per_mtok: 600_000_000,
+  long_output_per_mtok: 2_250_000_000,
+  long_cache_read_per_mtok: 60_000_000,
+  long_cache_write_per_mtok: null,
+};
+
 export function price(changes: Partial<Price> = {}): Price {
   return {
     ...TOKEN_PRICE,
