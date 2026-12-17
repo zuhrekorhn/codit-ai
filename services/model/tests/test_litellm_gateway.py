@@ -216,6 +216,16 @@ async def test_hic_baslamayan_cevap_hatadir_ve_metni_tasinmaz(
     assert "gizli" not in str(error.value)
 
 
+async def test_reddedilen_anahtarla_istek_yinelenmez() -> None:
+    # LiteLLM 401'den sonra modeli 5 saniye dinlendirir. İkinci istek 429 alır ve asıl hatayı örter.
+    litellm = FakeLiteLLM(m=401)
+
+    with pytest.raises(ProviderError):
+        await _read(litellm.gateway())
+
+    assert len(litellm.requests) == 1
+
+
 async def test_bozuk_model_digerlerinin_devresini_acmaz() -> None:
     litellm = FakeLiteLLM(bozuk=503, saglam=Body(_sse(STOP, DONE)))
     gateway = litellm.gateway()
