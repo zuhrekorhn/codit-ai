@@ -13,6 +13,9 @@ __pycache__/
 .coverage
 htmlcov/
 
+# Sınav cevapları (scripts/eval_run.py)
+eval-results/
+
 # Node
 node_modules/
 .next/

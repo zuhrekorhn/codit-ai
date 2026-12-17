@@ -31,3 +31,13 @@ Sette 200 soru var. Sorular `questions.jsonl` dosyasında, her satırda bir soru
 - Soruların yarısı `knowledge` türünde. Görev türü tahminini (#242) ölçerken türlere ayrı ayrı bakmak gerekiyor.
 - SimpleQA'nın cevapları hazırlandığı tarihe ait. Cevapları tek tek başka bir kaynaktan doğrulamadım.
 - Çoğu soru Türkiye'ye özgü bilgi sormuyor, çünkü kaynakların aslı İngilizce.
+
+## Sınavı çalıştırmak
+
+Soruları modele `scripts/eval_run.py` soruyor. Komutları dosyanın başında yazılı. Betik sitedeki sistem promptunu kullanıyor ve düşünme ayarını istekte kendisi gönderiyor. İstekler doğrudan LiteLLM'e gidiyor, bu yüzden `usage` kayıtlarına karışmıyor.
+
+- **Gerçek modelde her istek ücretli.** Önce `--sample 12` ile her kaynaktan iki soru soruyorum. Betik bu soruların tutarını ve bütün setin tahmini tutarını yazıyor.
+- Betik bütün sınavların toplamı 10 dolara gelince duruyor. Bir soruyu, en pahalı haliyle bile sınırı aşmayacaksa soruyor.
+- Cevaplar `eval-results/` klasörüne yazılıyor ve repoya girmiyor. Klasör silinirse hem cevaplar hem harcama toplamı kaybolur.
+- Betik yarıda kalırsa aynı komutu yeniden çalıştırıyorum, yalnızca cevapsız kalan soruları soruyor.
+- Matematik ve çoktan seçmeli sorulara "son satıra cevabı şu biçimde yaz" cümlesi ekleniyor. Böylece puanlayan betik cevabı bulabiliyor.
