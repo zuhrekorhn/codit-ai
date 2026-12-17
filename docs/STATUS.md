@@ -1,6 +1,6 @@
 # STATUS
 
-Güncelleme: 2026-12-15
+Güncelleme: 2026-12-17
 Faz: 1, 2 ve 3. fazlar bitti. Faz 4 sürüyor (#48). Sprint 2 (14–20 Aralık)
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
@@ -288,13 +288,15 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Misafir akışını gerçek servislerle baştan sona denedim. İlk mesaj, yenileme, üyelik penceresi, üye olunca sohbetin geçmesi ve hesabı olan kişinin girişi çalıştı. #290'ın PR'ları CI çalışınca sırayla birleşecek. GitHub ödeme sorunu yüzünden şu an testleri başlatmıyor.
 - Panelin giriş sayfasından "Üye ol" bölümünü kaldırdım ve başlığını "Yönetim paneline giriş" yaptım (#304). Panelin Keycloak istemcisi artık `codit` temasından türeyen kendi temasını kullanıyor. Sitenin girişi ve üyelik akışı aynı kaldı. Tema yalnızca bağlantıyı gizliyor, paneli yine admin rolü koruyor.
 - Panelin adresini açan kişi artık doğrudan parola sayfasını görüyor (#308). Önceden arada yalnızca "Giriş yap" düğmesi olan bir ekran çıkıyordu. O ekran yalnızca giriş tamamlanamazsa görünüyor.
-- #249'a başladım. OpenAI anahtarım geldi ve ilk gerçek modeli, `gpt-6-luna`'yı LiteLLM'e ekledim. `model` servisinin LiteLLM adaptörüyle iki soru sordum, ikisinde de gerçek cevap akarak geldi ve token sayıları doğru alanlara yazıldı. Modeli panelden kataloğa ekledim ve açtım. Varsayılan model hâlâ `fake-chat`.
-- OpenAI'ın diğer modelleri de artık LiteLLM'in ayarını değiştirmeden panelden eklenebiliyor (#249). `gpt-6-sol`'u panelden ekleyip "Dene" ile denedim, 4,7 saniyede cevap verdi. Model test durumunda duruyor. Bağlam penceresini 400.000 token yazdım, çünkü OpenAI 272.000 token'dan uzun girişte fiyatı artırıyor ve fiyat tablom bunu henüz bilmiyor. `gpt-6-luna`'nın penceresini de 400.000 yaptım ve boş kalan önbellek fiyatlarını girdim. Durdurmayı, uzun sohbeti, yanlış anahtarı ve maliyeti denemek kaldı.
+- #249'a başladım. OpenAI anahtarım geldi ve ilk gerçek modeli, `gpt-6-luna`'yı LiteLLM'e ekledim. `model` servisinin LiteLLM adaptörüyle iki soru sordum, ikisinde de gerçek cevap akarak geldi ve token sayıları doğru alanlara yazıldı. Modeli panelden kataloğa ekledim ve açtım.
+- OpenAI'ın diğer modelleri de artık LiteLLM'in ayarını değiştirmeden panelden eklenebiliyor (#249). `gpt-6-sol`'u panelden ekleyip "Dene" ile denedim, 4,7 saniyede cevap verdi. Model test durumunda duruyor. Bağlam penceresini 400.000 token yazdım, çünkü OpenAI 272.000 token'dan uzun girişte fiyatı artırıyor ve fiyat tablom bunu henüz bilmiyor. `gpt-6-luna`'nın penceresini de 400.000 yaptım ve boş kalan önbellek fiyatlarını girdim.
 - Paneldeki model ve fiyat alanlarının adlarını, teknik bilgisi olmayan birinin de anlayacağı şekilde değiştirdim ve altlarına açıklama ekledim. Örneğin "Giriş" artık "Okuma ücreti (giriş)" ve bunun sağlayıcıya ödediğimiz tutar olduğu yazıyor. Adlar tek dosyada duruyor (`apps/admin/lib/field-text.ts`). Formlar, modelin sayfası ve işlem geçmişi oradan okuyor.
+- Varsayılan modeli ve misafir kuralını `gpt-6-luna`'ya geçirdim (#249). Üye olarak sitede soru sordum, cevap Luna'dan geldi. Kaydedilen maliyet, token sayısı ve resmi fiyatla elle yaptığım hesapla aynı çıktı. Uzun sohbette ikinci sorunun 2.861 token'ından 2.799'u önbellekten okundu. Durdurduğum cevap yarıda kaldı ve maliyeti tahmini olarak kaydedildi. Luna'nın sınırı dakikada 10.000 istek ve 10 milyon token.
+- Sağlayıcının anahtarı yanlış olduğunda `model` servisi asıl hata yerine "çok fazla istek" hatasını görüyordu. Servis `401` alınca isteği yineliyordu, LiteLLM de o sırada modeli dinlendirdiği için ikinci istek `429` alıyordu. Artık sabit anahtar reddedilince istek yinelenmiyor ve asıl hata görünüyor.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
-- 1. adımdayım: ChatGPT'yi kaliteli çalıştırmak. Sıradaki iş uzun girişte zamlanan fiyat (#311). Ardından yük dengelemenin temeli (#312), ilk 20 soru (#313) ve #249'un kalan denemeleri geliyor.
+- 1. adımdayım: ChatGPT'yi kaliteli çalıştırmak. Sıradaki iş uzun girişte zamlanan fiyat (#311). Ardından yük dengelemenin temeli (#312) ve ilk 20 soru (#313) geliyor. #249'da misafir denemesi, düşünen bir modelin denenmesi ve OpenAI'ın API verisini eğitimde kullanıp kullanmadığına bakmak kaldı.
 - Diğer üç firmanın anahtarları geldikçe modellerini panelden ekleyeceğim (#244). OpenAI hesabının paneline erişimim yok, bu yüzden harcama sınırını kendi sistemimde tutacağım. Günlük harcama freni 3. adımda geliyor (#320), o zamana kadar gösterim linkini yalnızca gösterirken açacağım.
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini de soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.

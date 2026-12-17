@@ -99,6 +99,8 @@ Denetim kaydında kuralın hedefi görev türünün adıdır, kayıtta kuralın 
 
 Modelin hatası `error` alanında türüyle döner, uç yine `200` verir. LiteLLM'in kendisine ulaşılamazsa uç `503` döner.
 
+Sağlayıcının anahtarı yanlışsa hata `auth_failed` olur. LiteLLM bu hatadan sonra `gpt-6-luna` gibi adıyla tanımlı bir modeli 5 saniye dinlendirir ve o sırada gelen isteğe `429` döner. Bu yüzden beş saniye içinde yapılan ikinci denemede `rate_limited` görünür.
+
 Denemeler kullanıcıların isteklerinden ayrı bir bağlantıdan gider. Devre kesici ortak olsaydı, admin'in beş başarısız denemesi modeli kullanıcılara da 30 saniye kapatırdı. Aynı nedenle admin de beş hatadan sonra 30 saniye boyunca `provider_error` görür.
 
 ## Model seçimi ve maliyet hesabı

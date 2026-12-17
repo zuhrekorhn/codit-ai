@@ -25,6 +25,7 @@ Kurallar (CONTRIBUTING, Mimari kurallar; contracts/openapi/README.md):
   client credentials ile alınır ve süresi dolmadan 30 saniye öncesine kadar saklanır. Çağrı
   401 alırsa token yenilenir ve istek bir kez daha gönderilir. 401'de karşı servis işi hiç
   başlatmamıştır, bu yüzden bu tekrar akan cevapta ve retry=False ile de yapılır.
+  Yenilenemeyen sabit bir anahtar reddedilirse istek tekrarlanmaz.
 - Her deneme kendi CLIENT adımını (span) açar ve traceparent başlığıyla izi sürdürür.
   Log'a ve ize istek ya da cevap gövdesi yazılmaz.
 """
@@ -91,7 +92,9 @@ class TokenSource(Protocol):
 
     async def token(self) -> str: ...
 
-    def invalidate(self, token: str) -> None: ...
+    def invalidate(self, token: str) -> bool:
+        """Reddedilen token'ı atar. Yenisi alınabiliyorsa True döner, istek tekrar denenir."""
+        ...
 
 
 class _State(enum.Enum):
@@ -250,12 +253,11 @@ class ServiceClient:
         return None if self._auth is None else await self._auth.token()
 
     def _rejected(self, response: httpx2.Response, token: str | None) -> bool:
-        """Token reddedildiyse onu atar ve True döner. Çağıran bir kez daha dener."""
+        """Token reddedildiyse onu atar. Yenisi alınabiliyorsa True döner, çağıran tekrar dener."""
         if response.status_code != 401 or token is None or self._auth is None:
             return False
         logger.warning("http_client.token_rejected", extra={"service": self.service})
-        self._auth.invalidate(token)
-        return True
+        return self._auth.invalidate(token)
 
     def _build(
         self,
@@ -425,10 +427,11 @@ class ServiceTokenProvider:
                 token = await self._fetch()
             return token
 
-    def invalidate(self, token: str) -> None:
+    def invalidate(self, token: str) -> bool:
         """Reddedilen token'ı atar. Bu arada yenisi alındıysa ona dokunmaz."""
         if self._token == token:
             self._token = None
+        return True
 
     def _current(self) -> str | None:
         if self._token is not None and self._clock() < self._expires_at:

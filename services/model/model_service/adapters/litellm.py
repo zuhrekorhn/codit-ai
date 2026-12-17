@@ -84,8 +84,12 @@ class _MasterKey:
     async def token(self) -> str:
         return self._key
 
-    def invalidate(self, token: str) -> None:
-        """Anahtar reddedildiyse ayar yanlıştır, yenisi alınamaz."""
+    def invalidate(self, token: str) -> bool:
+        """Anahtar reddedildiyse ayar yanlıştır, yenisi alınamaz ve istek tekrarlanmaz.
+
+        LiteLLM 401'den sonra modeli 5 saniye dinlendirir. Tekrar 429 alır, asıl hatayı örterdi.
+        """
+        return False
 
 
 class LiteLLMGateway:
