@@ -602,6 +602,10 @@ export interface components {
              * @description Yedeğe geçildiyse hata veren ilk model.
              */
             fallback_from_model_id: string | null;
+            /** @description Cevabı üreten modelin katalogdaki düşünme ayarı. Belirtilmediyse null. */
+            reasoning_effort: components["schemas"]["ReasoningEffort"] | null;
+            /** @description output_tokens'ın düşünmeye giden kısmı. Maliyete ayrıca eklenmez. Sağlayıcı bildirmediyse null, bildirdi ve model düşünmediyse 0. */
+            reasoning_tokens: number | null;
         };
         /** @description Hatayla biten cevabın kullanımı. Alanlar message.failed olayındakilerle aynıdır; yalnızca latency_ms olaya konmaz, izleme (log ve metrik) için kullanılır. Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir. Sağlayıcıya hiç ulaşılamadıysa token ve fiyat alanları null, maliyet 0 olur. */
         FailedUsage: {
@@ -637,6 +641,8 @@ export interface components {
             system_prompt_version: string;
             /** Format: uuid */
             fallback_from_model_id: string | null;
+            /** @description Hata veren modelin katalogdaki düşünme ayarı. Belirtilmediyse null. */
+            reasoning_effort: components["schemas"]["ReasoningEffort"] | null;
         };
         CompletionDelta: {
             text: string;

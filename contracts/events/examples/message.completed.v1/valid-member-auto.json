@@ -24,6 +24,8 @@
     "task_type": "coding",
     "classifier_version": "rules-v0",
     "system_prompt_version": "v1",
+    "reasoning_effort": "low",
+    "reasoning_tokens": 128,
     "fallback_from_model_id": null,
     "finish_reason": "stop",
     "cached_input_tokens": 0,

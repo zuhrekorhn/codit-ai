@@ -75,6 +75,8 @@ usage_records = Table(
     Column("occurred_at", DateTime(timezone=True), nullable=False),
     _now("recorded_at"),
     Column("system_prompt_version", Text),
+    Column("reasoning_effort", Text),
+    Column("reasoning_tokens", Integer),
     UniqueConstraint("source", "ref_id"),
     CheckConstraint("source IN ('chat', 'media')", name="source"),
     CheckConstraint("status IN ('completed', 'failed')", name="status"),
@@ -98,7 +100,7 @@ usage_records = Table(
     CheckConstraint(
         "LEAST(input_tokens, output_tokens, unit_count, input_per_mtok, output_per_mtok,"
         " unit_price, cost, latency_ms, cached_input_tokens, cache_write_tokens,"
-        " cache_read_per_mtok, cache_write_per_mtok) >= 0",
+        " cache_read_per_mtok, cache_write_per_mtok, reasoning_tokens) >= 0",
         name="not_negative",
     ),
 )

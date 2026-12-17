@@ -87,7 +87,14 @@ class FakeLiteLLM:
         if body["model"] == "fake-chat":
             chunks += [
                 {"choices": [{"delta": {}, "finish_reason": "stop"}]},
-                {"choices": [], "usage": {"prompt_tokens": 9, "completion_tokens": 22}},
+                {
+                    "choices": [],
+                    "usage": {
+                        "prompt_tokens": 9,
+                        "completion_tokens": 22,
+                        "completion_tokens_details": {"reasoning_tokens": 15},
+                    },
+                },
             ]
         lines = [f"data: {json.dumps(chunk)}\n\n" for chunk in chunks]
         return httpx2.Response(200, content="".join([*lines, "data: [DONE]\n\n"]).encode())
@@ -189,6 +196,7 @@ def test_cevap_akar_ve_done_ile_biter(client: TestClient, litellm: FakeLiteLLM) 
         "finish_reason": "stop",
         "input_tokens": 9,
         "output_tokens": 22,
+        "reasoning_tokens": 15,
         "cached_input_tokens": 0,
         "cache_write_tokens": 0,
         "input_per_mtok": 300_000_000,
@@ -203,6 +211,7 @@ def test_cevap_akar_ve_done_ile_biter(client: TestClient, litellm: FakeLiteLLM) 
         "task_type": "general",
         "classifier_version": "rules-v0",
         "system_prompt_version": SYSTEM_PROMPT.version,
+        "reasoning_effort": None,
     }
     (call,) = litellm.calls
     assert call["messages"] == [

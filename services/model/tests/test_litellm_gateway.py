@@ -144,6 +144,32 @@ async def test_bos_onbellek_bilgisi_sifir_sayilir(details: str) -> None:
     assert await _answer(_sse(STOP, usage, DONE)) == [Finished("stop", TokenUsage(100, 5))]
 
 
+# Ayrıntılar LiteLLM v1.113.1'in gerçekten gönderdikleridir, sahte bir sağlayıcıyla ölçtüm.
+@pytest.mark.parametrize(
+    ("details", "reasoning"),
+    [
+        pytest.param('{"reasoning_tokens":64}', 64, id="dusundu"),
+        pytest.param('{"reasoning_tokens":0}', 0, id="dusunmedi"),
+        pytest.param('{"reasoning_tokens":64,"text_tokens":36}', 64, id="ikisi-de-dolu"),
+        # Sağlayıcı bildirmediyse LiteLLM 0 yazar ve yanına text_tokens ekler.
+        pytest.param('{"reasoning_tokens":0,"text_tokens":100}', None, id="litellm-ekledi"),
+        pytest.param('{"reasoning_tokens":null}', None, id="bos"),
+        pytest.param("null", None, id="ayrinti-yok"),
+    ],
+)
+async def test_dusunme_tokenlari_bildirilmediyse_sifir_degil_bostur(
+    details: str, reasoning: int | None
+) -> None:
+    usage = (
+        '{"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":100,'
+        f'"completion_tokens_details":{details}}}}}'
+    )
+
+    parts = await _answer(_sse(STOP, usage, DONE))
+
+    assert parts == [Finished("stop", TokenUsage(10, 100, reasoning_tokens=reasoning))]
+
+
 async def test_token_sayisi_gelmezse_bos_kalir() -> None:
     assert await _answer(_sse(MER, STOP, DONE)) == [TextChunk("Mer"), Finished("stop", None)]
 

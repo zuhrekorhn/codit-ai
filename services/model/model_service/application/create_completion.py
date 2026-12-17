@@ -304,6 +304,7 @@ class Completion:
             usage_estimated=finished.usage is None,
             latency_ms=self._latency_ms(),
             system_prompt_version=self._system_prompt.version,
+            reasoning_effort=candidate.reasoning_effort,
         )
 
     def _failed(self, candidate: _Candidate, code: FailureCode) -> CompletionFailed:
@@ -319,6 +320,7 @@ class Completion:
             usage_estimated=usage is not None,
             latency_ms=self._latency_ms(),
             system_prompt_version=self._system_prompt.version,
+            reasoning_effort=candidate.reasoning_effort,
         )
 
     def _counted(self) -> TokenUsage:

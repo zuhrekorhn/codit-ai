@@ -35,11 +35,22 @@ def test_basarili_cevabin_sayilari_olaydan_gelir() -> None:
     assert record.occurred_at == datetime(2026, 12, 10, 9, 35, tzinfo=UTC)
 
 
-def test_surum_eklenmeden_once_yazilmis_olay_da_islenir(make_event: Callable[..., bytes]) -> None:
+@pytest.mark.parametrize("field", ["system_prompt_version", "reasoning_effort", "reasoning_tokens"])
+def test_alan_eklenmeden_once_yazilmis_olay_da_islenir(
+    make_event: Callable[..., bytes], field: str
+) -> None:
     event = json.loads(make_event("message.completed.v1/valid-member-auto"))
-    del event["payload"]["system_prompt_version"]
+    del event["payload"][field]
 
-    assert to_usage_record(Event.model_validate(event)).system_prompt_version is None
+    assert getattr(to_usage_record(Event.model_validate(event)), field) is None
+
+
+def test_hatali_cevapta_yalnizca_dusunme_ayari_bilinir() -> None:
+    body = (EXAMPLES / "message.failed.v1" / "valid-member-after-fallback.json").read_bytes()
+
+    record = to_usage_record(Event.model_validate_json(body))
+
+    assert (record.reasoning_effort, record.reasoning_tokens) == ("none", None)
 
 
 def test_hatali_cevabin_kodu_olaydan_gelir() -> None:

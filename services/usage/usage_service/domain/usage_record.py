@@ -46,6 +46,9 @@ class UsageRecord:
     task_type: str | None
     classifier_version: str | None
     system_prompt_version: str | None = None
+    reasoning_effort: str | None = None
+    # output_tokens'ın içindedir. None ise bilinmiyor, 0 ise model düşünmedi.
+    reasoning_tokens: int | None = None
     fallback_from_model_id: uuid.UUID | None
     finish_reason: FinishReason | None = None
     usage_estimated: bool

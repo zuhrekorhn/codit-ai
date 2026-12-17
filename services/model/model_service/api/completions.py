@@ -35,6 +35,7 @@ from model_service.domain.completion import (
 from model_service.domain.history import ContextTooLongError
 from model_service.domain.selection import (
     ModelNotAvailableError,
+    ReasoningEffort,
     RoutingUnavailableError,
     SelectionMode,
 )
@@ -127,6 +128,7 @@ class _ResultData(BaseModel):
     task_type: str | None
     classifier_version: str
     system_prompt_version: str
+    reasoning_effort: ReasoningEffort | None
 
 
 def _result_fields(
@@ -139,6 +141,7 @@ def _result_fields(
         "usage_estimated": result.usage_estimated,
         "latency_ms": result.latency_ms,
         "system_prompt_version": result.system_prompt_version,
+        "reasoning_effort": result.reasoning_effort,
         **selection.model_dump(
             include={"selection_mode", "requested_model_id", "task_type", "classifier_version"}
         ),
@@ -149,6 +152,7 @@ class DoneData(_ResultData):
     finish_reason: FinishReason
     input_tokens: int
     output_tokens: int
+    reasoning_tokens: int | None
     cached_input_tokens: int
     cache_write_tokens: int
     input_per_mtok: int

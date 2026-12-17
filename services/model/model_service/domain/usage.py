@@ -12,12 +12,17 @@ BYTES_PER_TOKEN_LOW = 4
 
 @dataclass(frozen=True)
 class TokenUsage:
-    """Cevabın token sayıları. Önbellek token'ları (okunan ve yazılan) girişin içindedir."""
+    """Cevabın token sayıları. Önbellek token'ları (okunan ve yazılan) girişin içindedir.
+
+    Düşünme token'ları da çıkışın içindedir, bu yüzden maliyete ayrıca eklenmez. Sağlayıcı
+    bildirmediyse None olur, 0 ise modelin düşünmediği kesindir.
+    """
 
     input_tokens: int
     output_tokens: int
     cached_input_tokens: int = 0
     cache_write_tokens: int = 0
+    reasoning_tokens: int | None = None
 
 
 def usage_cost(usage: TokenUsage, price: TokenPrice) -> int:

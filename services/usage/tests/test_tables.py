@@ -108,6 +108,7 @@ def test_gecerli_kayit_yazilir(connection: Connection, changes: dict[str, Any]) 
         pytest.param(FAILED | {"input_tokens": None}, "quantity", id="hatada_grup_yarim"),
         pytest.param({"cost": -1}, "not_negative", id="eksi_maliyet"),
         pytest.param({"cached_input_tokens": -1}, "not_negative", id="eksi_token"),
+        pytest.param({"reasoning_tokens": -1}, "not_negative", id="eksi_dusunme"),
     ],
 )
 def test_bozuk_kayit_reddedilir(connection: Connection, changes: dict[str, Any], rule: str) -> None:

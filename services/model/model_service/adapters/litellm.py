@@ -58,18 +58,36 @@ class _PromptDetails(BaseModel):
     cache_creation_tokens: int | None = None
 
 
+class _CompletionDetails(BaseModel):
+    reasoning_tokens: int | None = None
+    text_tokens: int | None = None
+
+    def reported_reasoning(self) -> int | None:
+        """Sağlayıcının bildirdiği düşünme miktarı, bildirmediyse None.
+
+        Sağlayıcı bildirmediğinde LiteLLM (v1.113.1) 0 yazar ve yanına text_tokens ekler. Öyle
+        gelen 0 "düşünmedi" değil "bilinmiyor" demektir.
+        """
+        if self.reasoning_tokens == 0 and self.text_tokens is not None:
+            return None
+        return self.reasoning_tokens
+
+
 class _Usage(BaseModel):
     prompt_tokens: int
     completion_tokens: int
     prompt_tokens_details: _PromptDetails | None = None
+    completion_tokens_details: _CompletionDetails | None = None
 
     def to_domain(self) -> TokenUsage:
         details = self.prompt_tokens_details or _PromptDetails()
+        completion = self.completion_tokens_details or _CompletionDetails()
         return TokenUsage(
             input_tokens=self.prompt_tokens,
             output_tokens=self.completion_tokens,
             cached_input_tokens=details.cached_tokens or 0,
             cache_write_tokens=details.cache_creation_tokens or 0,
+            reasoning_tokens=completion.reported_reasoning(),
         )
 
 

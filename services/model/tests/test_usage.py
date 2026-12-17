@@ -29,6 +29,11 @@ def test_onbelleksiz_cevap_giris_ve_cikis_fiyatiyla_hesaplanir() -> None:
     assert usage_cost(TokenUsage(9, 22), _price()) == 35_700
 
 
+def test_dusunme_tokenlari_maliyete_ikinci_kez_eklenmez() -> None:
+    # 22 çıkışın 15'i düşünme. Tutar, düşünme hiç bildirilmeseydi çıkacak tutarla aynıdır.
+    assert usage_cost(TokenUsage(9, 22, reasoning_tokens=15), _price()) == 35_700
+
+
 def test_onbellek_tokenlari_giristen_dusulur_ve_kendi_fiyatiyla_hesaplanir() -> None:
     # Giriş 1.000: 600'ü önbellekten okundu, 300'ü yazıldı, kalan 100.
     # 100 x 300 + 600 x 30 + 300 x 375 + 10 x 1.500 = 30.000 + 18.000 + 112.500 + 15.000.

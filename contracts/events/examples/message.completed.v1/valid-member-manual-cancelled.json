@@ -24,6 +24,8 @@
     "task_type": null,
     "classifier_version": "none",
     "system_prompt_version": "v1",
+    "reasoning_effort": "low",
+    "reasoning_tokens": null,
     "fallback_from_model_id": null,
     "finish_reason": "cancelled",
     "cached_input_tokens": 0,

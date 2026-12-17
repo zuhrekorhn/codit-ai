@@ -374,10 +374,25 @@ async def test_her_model_kendi_dusunme_ayariyla_cagrilir(
         dataclasses.replace(FALLBACK, reasoning_effort=fallback),
     ]
 
-    await _run(gateway, models=models)
+    *_, last = await _run(gateway, models=models)
 
     # Geçici hatadan sonra ana model bir kez daha denenir.
     assert gateway.efforts == [("ana", primary), ("ana", primary), ("yedek", fallback)]
+    # Sonuçta cevabı veren modelin ayarı yazar.
+    assert isinstance(last, CompletionDone)
+    assert last.reasoning_effort == fallback
+
+
+async def test_hatada_son_denenen_modelin_dusunme_ayari_yazar() -> None:
+    models = [
+        dataclasses.replace(PRIMARY, reasoning_effort="low"),
+        dataclasses.replace(FALLBACK, reasoning_effort="none"),
+    ]
+
+    *_, last = await _run(FakeGateway(ana=[SILENT], yedek=[SILENT]), models=models)
+
+    assert isinstance(last, CompletionFailed)
+    assert (last.model_id, last.reasoning_effort) == (FALLBACK.id, "none")
 
 
 async def test_katalogda_olmayan_ana_model_akis_baslamadan_reddedilir() -> None:

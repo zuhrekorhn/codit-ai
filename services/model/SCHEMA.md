@@ -255,7 +255,7 @@ Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv i�
 1. Kullanıcı modeli elle seçtiyse ve model `active` ise o model kullanılır.
 2. Seçim `auto` ise mesajın görev türü tahmin edilir ve `tbl_routing_rules` tablosundan birinci tercih alınır.
 3. Otomatik seçimde birinci tercih hata verirse yedeğe geçilir. Hangi hatalarda geçildiği "Yedek modele geçiş" başlığında. Elle seçimde yedek yoktur. Yedek de hata verirse `chat`'e hata döner ve rezerv iptal edilir.
-4. Cevabın sonunda (ya da hatada) `model`, seçimin nasıl yapıldığını `chat`'e döner: `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`, `fallback_from_model_id`, `system_prompt_version`; başarılı cevapta ayrıca `finish_reason` ve önbellek token sayıları. `chat` bunları `message.*` olayına koyar, `usage` saklar. Görev türü tahmini başlayana kadar `task_type` boş, `classifier_version = none` olur.
+4. Cevabın sonunda (ya da hatada) `model`, seçimin nasıl yapıldığını `chat`'e döner: `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`, `fallback_from_model_id`, `system_prompt_version`, `reasoning_effort`; başarılı cevapta ayrıca `finish_reason`, önbellek token sayıları ve `reasoning_tokens`. `chat` bunları `message.*` olayına koyar, `usage` saklar. Görev türü tahmini başlayana kadar `task_type` boş, `classifier_version = none` olur.
 
 ### Yedek modele geçiş
 
