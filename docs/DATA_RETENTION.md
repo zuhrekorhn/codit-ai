@@ -31,6 +31,14 @@ Süreler kodda adı olan birer sabittir, ortam ayarı değildir. Bir saklama sü
 
 Silinen sohbetin 30 günü, silme anında satıra yazılır (`purge_after`). Süreyi değiştirirsem daha önce silinmiş sohbetler eski süreyle devam eder. Süre kısalırsa onları ayrıca güncellemem gerekir.
 
+## Model sağlayıcısında kalan veri
+
+Kullanıcının mesajı cevap üretilsin diye OpenAI'a gidiyor. OpenAI bu mesajları ve cevapları kötüye kullanım denetimi için en fazla 30 gün saklayabiliyor. Yasa gerektirirse ya da hizmetini korumak için ihtiyaç duyarsa bu süre uzayabiliyor. Kullanıcı sohbetini ya da hesabını silince bendeki veri siliniyor, OpenAI'daki denetim kaydı ise kendi süresi dolunca siliniyor.
+
+OpenAI, hesap sahibi izin vermedikçe bu veriyi eğitimde kullanmıyor. Hesapta bu iznin açık olup olmadığını göremedim, çünkü panele erişimim yok. Mesajların denetim kaydına hiç yazılmaması için OpenAI'ın onayı gerekiyor. Avrupa'da saklama seçeneği var, Türkiye listede yok.
+
+Kaynaklar (17 Aralık 2026'da baktım): [OpenAI'ın veri belgesi](https://developers.openai.com/api/docs/guides/your-data), [veri bölgeleri](https://developers.openai.com/api/docs/guides/data-residency).
+
 ## Neden bu süreler
 
 - **Benzer ürünler.** ChatGPT ve Claude, silinen sohbeti 30 gün içinde kalıcı siliyor. İkisinde de hesap silme geri alınamıyor. ChatGPT'de silinen hesabın e-postasıyla ancak 30 gün sonra yeniden üye olunabiliyor. Perplexity de hesabı 30 gün içinde siliyor, ama bu sürede yeniden giriş yapan kullanıcı silmeyi durdurabiliyor.
@@ -117,6 +125,7 @@ Bunun için e-posta gönderebilmem gerekiyor, e-posta ayarı ise Faz 5'te geliyo
 - Onay geçmişini kimliği belli olmadan 3 yıl saklamak yeterli mi, yoksa kime ait olduğunu da saklamam mı gerekiyor?
 - Kullanım kayıtlarında kimliği sabit bir numarayla değiştirmem anonim hale getirme sayılır mı?
 - Kullanıcının tek bir sohbeti silmesi de 30 günlük süreye giriyor mu?
+- OpenAI mesajları denetim için en fazla 30 gün saklayabiliyor. Bunu aydınlatma metninde nasıl yazmalıyım? Kullanıcı hesabını silince bu kayıt için ayrıca bir şey yapmam gerekiyor mu?
 - Hesabını silen kullanıcının mesajlarını eğitim için saklayabilir miyim? Saklayabilirsem sözleşmede ve rıza metninde ne yazmalı? Mesajın içinde ad, telefon ya da sağlık bilgisi olabilir, bu yüzden yalnızca hesabın adını silmek metni anonim yapmıyor. (avukat)
 - Kişisel bilgileri temizlenmiş ve gerçekten anonim hale gelmiş mesajlar, kullanıcı hesabını sildikten sonra eğitim veri setinde kalabilir mi? Bir metnin anonim sayılması için ne yapmam gerekiyor? (avukat)
 - Faturalar kaç yıl saklanacak ve hesap silinince üzerindeki hangi bilgiler kalacak? (muhasebeci)
