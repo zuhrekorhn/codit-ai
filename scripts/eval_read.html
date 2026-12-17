@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cevap okuma</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#d9d9de, #3a3a42); --soft: light-dark(#f5f5f7, #222228); }
+  body { font: 16px/1.6 system-ui, sans-serif; margin: 0 auto; max-width: 1400px; padding: 20px 24px 110px; }
+  #count { color: light-dark(#666, #aaa); margin: 0; }
+  #prompt { background: var(--soft); border-radius: 10px; padding: 14px 18px; margin: 12px 0 18px; white-space: pre-wrap; max-height: 32vh; overflow: auto; }
+  #answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 18px; }
+  section { border: 1px solid var(--line); border-radius: 10px; padding: 6px 18px 14px; min-width: 0; overflow-wrap: anywhere; }
+  h2 { font-size: 15px; margin: 8px 0; color: light-dark(#666, #aaa); }
+  .text { white-space: pre-wrap; }
+  pre { background: var(--soft); padding: 10px; border-radius: 8px; overflow: auto; margin: 0; }
+  nav { position: fixed; inset: auto 0 0; display: flex; gap: 12px; justify-content: center; padding: 14px; border-top: 1px solid var(--line); background: Canvas; }
+  button { font: inherit; padding: 10px 22px; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); color: inherit; cursor: pointer; }
+  button:hover, button:focus-visible { border-color: currentColor; }
+</style>
+</head>
+<body>
+<p id="count" aria-live="polite">Yükleniyor</p>
+<div id="prompt"></div>
+<main id="answers"></main>
+<nav id="buttons"></nav>
+<script>
+const CHOICES = {
+  pair: [["left", "A daha iyi"], ["equal", "Eşit"], ["right", "B daha iyi"]],
+  fact: [["correct", "Doğru"], ["wrong", "Yanlış"], ["unknown", "Bilmediğini söylüyor"]],
+};
+const byId = (id) => document.getElementById(id);
+let items = [];
+let busy = false;
+
+// Cevaplar Markdown. Önce bütün HTML işaretleri etkisizleşir, sonra yalnızca temel biçimler çizilir.
+function render(text) {
+  const safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  return safe.split(/```[^\n]*\n([\s\S]*?)```/).map((part, index) => index % 2
+    ? `<pre>${part}</pre>`
+    : part.replace(/^#{1,6}\s+(.*)$/gm, "<strong>$1</strong>")
+        .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+        .replace(/^(\s*)[*-]\s+/gm, "$1• ")).join("");
+}
+
+function box(title, text) {
+  return `<section><h2>${title}</h2><div class="text">${render(text)}</div></section>`;
+}
+
+function show() {
+  const item = items[0];
+  byId("buttons").replaceChildren();
+  if (!item) {
+    byId("count").textContent = "Okunacak cevap kalmadı. Bu sayfayı kapatabilirsin.";
+    byId("prompt").hidden = true;
+    byId("answers").replaceChildren();
+    return;
+  }
+  byId("count").textContent = `Kalan: ${items.length}`;
+  byId("prompt").textContent = item.prompt;
+  byId("answers").innerHTML = item.kind === "pair"
+    ? box("A", item.left) + box("B", item.right)
+    : box("Beklenen cevap", item.expected) + box("Modelin cevabı", item.left);
+  CHOICES[item.kind].forEach(([decision, label], index) => {
+    const button = document.createElement("button");
+    button.textContent = `${label} (${index + 1})`;
+    button.onclick = () => decide(decision);
+    byId("buttons").append(button);
+  });
+  scrollTo(0, 0);
+}
+
+async function decide(decision) {
+  if (busy) return;
+  busy = true;
+  const { kind, id } = items[0];
+  try {
+    const reply = await fetch("/decide", { method: "POST", body: JSON.stringify({ kind, id, decision }) });
+    if (!reply.ok) throw new Error();
+    items.shift();
+    show();
+  } catch {
+    byId("count").textContent = "Karar kaydedilemedi. Betik hâlâ açık mı? Yeniden dene.";
+  } finally {
+    busy = false;
+  }
+}
+
+addEventListener("keydown", (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+  const choice = items[0] && CHOICES[items[0].kind][Number(event.key) - 1];
+  if (choice) decide(choice[0]);
+});
+
+fetch("/items").then((reply) => reply.json()).then((loaded) => { items = loaded; show(); });
+</script>
+</body>
+</html>

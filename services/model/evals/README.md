@@ -41,3 +41,11 @@ Soruları modele `scripts/eval_run.py` soruyor. Komutları dosyanın başında y
 - Cevaplar `eval-results/` klasörüne yazılıyor ve repoya girmiyor. Klasör silinirse hem cevaplar hem harcama toplamı kaybolur.
 - Betik yarıda kalırsa aynı komutu yeniden çalıştırıyorum, yalnızca cevapsız kalan soruları soruyor.
 - Matematik ve çoktan seçmeli sorulara "son satıra cevabı şu biçimde yaz" cümlesi ekleniyor. Böylece puanlayan betik cevabı bulabiliyor.
+
+## Cevapları puanlamak
+
+1. `scripts/eval_score.py` cevabı belli 160 soruyu puanlıyor. Bilgi sorularında uydurulan cevap ile "bilmiyorum" diyen cevabı ayrı sayıyor.
+2. `scripts/eval_read.py` açık uçlu 40 cevabı tarayıcıda yan yana gösteriyor. Model adını yazmıyor ve cevapların yerini soruya göre değiştiriyor. Betiğin karar veremediği bilgi soruları da bu sayfaya geliyor.
+3. `scripts/eval_score.py` iki sınavın adıyla çalışınca kazanma kuralını uyguluyor ve hangisinin seçildiğini yazıyor. Cevapsız ya da okunmamış soru varsa karar vermiyor.
+
+Kurala uyma puanı katı. Örneğin "virgül kullanma" denen uzun bir cevapta tek bir virgül soruyu yanlış yapıyor. Kuralların çoğu IFEval'den geliyor, Türkçe harflere ve sayılara göre yeniden yazdım. Bu yüzden puanlarım yayımlanmış IFEval puanlarıyla birebir karşılaştırılamaz.
