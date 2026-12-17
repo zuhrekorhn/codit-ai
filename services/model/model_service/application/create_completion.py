@@ -6,11 +6,13 @@ Kurallar contracts/openapi/model.yaml'daki createCompletion ucundadır. İş iki
 2. Completion.events cevabı akıtır. Buradaki her sonuç akıştaki son olayla bildirilir.
 """
 
+import asyncio
 import dataclasses
 import logging
+import random
 import time
 import uuid
-from collections.abc import AsyncGenerator, Callable, Sequence
+from collections.abc import AsyncGenerator, Callable, Iterator, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -46,6 +48,15 @@ logger = logging.getLogger(__name__)
 
 # Durdurma işaretine bu aralıkla bakılır (contracts/openapi/model.yaml).
 CANCEL_POLL_SECONDS = 0.5
+
+# Aynı modeli yeniden denemeden önceki bekleme, saniye (contracts/openapi/model.yaml).
+RETRY_DELAY_SECONDS = (0.2, 0.5)
+
+
+def random_retry_delay() -> float:
+    """Süre rastgeledir, yoksa aynı anda hata alan istekler aynı anda geri gelirdi."""
+    return random.uniform(*RETRY_DELAY_SECONDS)  # noqa: S311 (güvenlikle ilgisi yok)
+
 
 CompletionEvent = TextChunk | CompletionDone | CompletionFailed
 
@@ -90,6 +101,7 @@ class CreateCompletion:
         system_prompt: SystemPrompt = SYSTEM_PROMPT,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         cancel_poll_seconds: float = CANCEL_POLL_SECONDS,
+        retry_delay: Callable[[], float] = random_retry_delay,
     ) -> None:
         self._catalog = catalog
         self._claims = claims
@@ -98,6 +110,7 @@ class CreateCompletion:
         self._system_prompt = system_prompt
         self._clock = clock
         self._cancel_poll_seconds = cancel_poll_seconds
+        self._retry_delay = retry_delay
 
     async def __call__(self, request: CompletionRequest) -> "Completion":
         """Modelleri katalogdan alır ve mesajı bu isteğe ayırır. Sağlayıcı henüz çağrılmaz."""
@@ -130,6 +143,7 @@ class CreateCompletion:
             candidates,
             started,
             started + allowed,
+            self._retry_delay,
         )
 
 
@@ -171,6 +185,7 @@ class Completion:
         candidates: Sequence[_Candidate],
         started: float,
         deadline: float,
+        retry_delay: Callable[[], float],
     ) -> None:
         self._gateway = gateway
         self._watch = watch
@@ -179,6 +194,7 @@ class Completion:
         self._candidates = candidates
         self._started = started
         self._deadline = deadline
+        self._retry_delay = retry_delay
         self._text = ""
 
     async def events(self) -> AsyncGenerator[CompletionEvent]:
@@ -192,13 +208,19 @@ class Completion:
                 yield event
 
     async def _attempts(self) -> AsyncGenerator[CompletionEvent]:
-        tried = self._candidates[0]
-        for candidate in self._candidates:
+        waiting = iter(self._candidates)
+        candidate = tried = next(waiting)
+        again = False
+        while True:
             try:
-                await self._watch.check()
+                await self._before_call(again)
             except CompletionCancelledError:
-                # Bu model çağrılmadı. Önceki varsa metin vermeden hata vermişti, ücreti sayılmaz.
+                # Şu an süren bir çağrı yok. Önceki denemeler metin vermeden hata vermişti,
+                # ücretleri sayılmaz.
                 yield self._done(tried, Finished("cancelled", TokenUsage(0, 0)))
+                return
+            except TimeoutError:
+                yield self._failed(candidate, "timeout")
                 return
             tried = candidate
             try:
@@ -213,11 +235,31 @@ class Completion:
                 yield self._failed(candidate, "timeout")
                 return
             except ProviderError as error:
-                self._log_failure(candidate, error)
-                # Kullanıcı metni görmeye başladıysa başka bir model baştan yazamaz.
-                if self._text or candidate is self._candidates[-1]:
-                    yield self._failed(candidate, "provider_error")
-                    return
+                self._log_failure(candidate, error, again)
+                again = self._may_retry(error, again)
+                following = candidate if again else self._fallback(error, waiting)
+            if following is None:
+                yield self._failed(candidate, "provider_error")
+                return
+            candidate = following
+
+    async def _before_call(self, again: bool) -> None:
+        """Aynı model yeniden denenecekse bekler, sonra durdurma işaretine bakar."""
+        if again:
+            async with self._watch.limit(self._remaining()):
+                await asyncio.sleep(self._retry_delay())
+        await self._watch.check()
+
+    def _may_retry(self, error: ProviderError, again: bool) -> bool:
+        """Aynı model bir kez, geçici hatada ve metin henüz başlamadıysa yeniden denenir."""
+        return error.kind == "transient" and not again and not self._text
+
+    def _fallback(self, error: ProviderError, waiting: Iterator[_Candidate]) -> _Candidate | None:
+        # Kullanıcı metni görmeye başladıysa başka bir model baştan yazamaz. Bir sağlayıcının
+        # reddettiği içerik de başkasına gönderilmez.
+        if self._text or error.kind == "rejected":
+            return None
+        return next(waiting, None)
 
     async def _attempt(self, candidate: _Candidate) -> AsyncGenerator[TextChunk | CompletionDone]:
         if self._remaining() <= 0:
@@ -283,15 +325,18 @@ class Completion:
     def _latency_ms(self) -> int:
         return int((time.monotonic() - self._started) * 1000)
 
-    def _log_failure(self, candidate: _Candidate, error: ProviderError) -> None:
-        # Yedek cevap verirse bu hata son olayda görünmez, yalnızca burada kalır.
-        logger.warning(
+    def _log_failure(self, candidate: _Candidate, error: ProviderError, again: bool) -> None:
+        # Sonraki deneme cevap verirse bu hata son olayda görünmez, yalnızca burada kalır.
+        # Yanlış ayarı ben düzeltirim, bu yüzden hata düzeyinde yazılır.
+        logger.log(
+            logging.ERROR if error.kind == "misconfigured" else logging.WARNING,
             "completion.attempt_failed",
             extra={
                 "message_id": str(self._request.message_id),
                 "model_id": str(candidate.id),
                 "reason": error.reason,
                 "kind": error.kind,
+                "attempt": 2 if again else 1,
                 "text_started": bool(self._text),
             },
         )

@@ -6,6 +6,7 @@ yedek model 1 $ ve 2 $.
 
 import asyncio
 import dataclasses
+import logging
 import uuid
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
@@ -19,6 +20,7 @@ from model_service.application.create_completion import (
     CompletionRequest,
     CreateCompletion,
     UnknownModelError,
+    random_retry_delay,
 )
 from model_service.domain.completion import (
     ChatMessage,
@@ -26,6 +28,7 @@ from model_service.domain.completion import (
     CompletionFailed,
     Finished,
     ProviderError,
+    ProviderErrorKind,
     TextChunk,
 )
 from model_service.domain.history import ContextTooLongError
@@ -50,6 +53,9 @@ FALLBACK = _model("yedek", CHEAP, 400)
 # Metni boş, yarıda kesilen cevabın sayılarına karışmaz.
 PROMPT = SystemPrompt("v-test", "")
 DONE = Finished("stop", TokenUsage(9, 22))
+# Aynı model geçici hatadan sonra bir kez daha denenir, sustuktan sonra denenmez.
+BUSY = ProviderError("429", "transient")
+SILENT = ProviderError("ReadTimeout", "interrupted")
 
 
 @pytest.fixture
@@ -98,15 +104,24 @@ class InMemoryCancellations:
         return self._after is not None and now - self._first_look >= self._after
 
 
+Script = list[TextChunk | Finished | ProviderError | float]
+
+
 class FakeGateway:
     """Model adına göre parçaları akıtır. Sayı o kadar saniye susar, istisna orada fırlatılır."""
 
-    def __init__(self, **scripts: list[TextChunk | Finished | ProviderError | float]) -> None:
+    def __init__(self, **scripts: Script) -> None:
         self._scripts = scripts
+        self._second: dict[str, Script] = {}
         self.calls: list[tuple[str, int]] = []
         self.messages: list[Sequence[ChatMessage]] = []
         self.system_prompts: list[str] = []
         self.closed: list[str] = []
+
+    def then(self, **scripts: Script) -> "FakeGateway":
+        """Modelin ikinci çağrıda vereceği cevap. Verilmezse ilkinin aynısıdır."""
+        self._second = scripts
+        return self
 
     async def stream(
         self,
@@ -115,11 +130,13 @@ class FakeGateway:
         messages: Sequence[ChatMessage],
         max_output_tokens: int,
     ) -> AsyncGenerator[TextChunk | Finished]:
+        again = model in [name for name, _ in self.calls]
+        script = self._second.get(model, self._scripts[model]) if again else self._scripts[model]
         self.system_prompts.append(system_prompt)
         self.calls.append((model, max_output_tokens))
         self.messages.append(messages)
         try:
-            for step in self._scripts[model]:
+            for step in script:
                 if isinstance(step, ProviderError):
                     raise step
                 if isinstance(step, float):
@@ -151,6 +168,7 @@ async def _run(
     claims: InMemoryClaims | None = None,
     cancellations: InMemoryCancellations | None = None,
     system_prompt: SystemPrompt = PROMPT,
+    retry_delay: float = 0,
 ) -> list[CompletionEvent]:
     create = CreateCompletion(
         InMemoryCatalog(*models),
@@ -160,6 +178,7 @@ async def _run(
         system_prompt=system_prompt,
         clock=lambda: NOW,
         cancel_poll_seconds=0.01,
+        retry_delay=lambda: retry_delay,
     )
     completion = await create(request or _request())
     async with aclosing(completion.events()) as events:
@@ -186,7 +205,7 @@ async def test_cevap_akar_ve_gercek_maliyetle_biter() -> None:
 
 
 async def test_ana_model_baslamadan_hata_verirse_yedek_kendi_siniriyla_cagrilir() -> None:
-    gateway = FakeGateway(ana=[ProviderError("503", "transient")], yedek=[TextChunk("Selam"), DONE])
+    gateway = FakeGateway(ana=[SILENT], yedek=[TextChunk("Selam"), DONE])
 
     *chunks, last = await _run(gateway)
 
@@ -212,9 +231,7 @@ async def test_metin_basladiktan_sonraki_hata_yedege_gecmez() -> None:
 
 
 async def test_iki_model_de_hata_verirse_son_denenen_bildirilir() -> None:
-    gateway = FakeGateway(
-        ana=[ProviderError("503", "transient")], yedek=[ProviderError("429", "transient")]
-    )
+    gateway = FakeGateway(ana=[SILENT], yedek=[SILENT])
 
     (last,) = await _run(gateway)
 
@@ -224,9 +241,7 @@ async def test_iki_model_de_hata_verirse_son_denenen_bildirilir() -> None:
 
 
 async def test_yedegi_olmayan_secimde_hata_cevabi_bitirir() -> None:
-    (last,) = await _run(
-        FakeGateway(ana=[ProviderError("503", "transient")]), _request(fallback=None)
-    )
+    (last,) = await _run(FakeGateway(ana=[SILENT]), _request(fallback=None))
 
     assert _without_latency(last) == CompletionFailed(
         PRIMARY.id, None, "provider_error", None, None, 0, False, 0, "v-test"
@@ -351,7 +366,7 @@ async def test_fiyati_olmayan_ana_model_akis_baslamadan_reddedilir() -> None:
 
 async def test_kullanilamayan_yedek_denenmez() -> None:
     unpriced = dataclasses.replace(FALLBACK, prices=())
-    gateway = FakeGateway(ana=[ProviderError("503", "transient")])
+    gateway = FakeGateway(ana=[SILENT])
 
     (last,) = await _run(gateway, models=[PRIMARY, unpriced])
 
@@ -377,12 +392,15 @@ async def test_izleyici_giderse_modele_giden_akis_hemen_kapanir() -> None:
 
 
 async def test_yedegin_kurtardigi_hata_loga_yazilir(caplog: pytest.LogCaptureFixture) -> None:
-    gateway = FakeGateway(ana=[ProviderError("503", "transient")], yedek=[DONE])
+    gateway = FakeGateway(ana=[SILENT], yedek=[DONE])
 
     await _run(gateway)
 
     (record,) = [r for r in caplog.records if r.message == "completion.attempt_failed"]
-    assert (record.__dict__["model_id"], record.__dict__["reason"]) == (str(PRIMARY.id), "503")
+    assert (record.__dict__["model_id"], record.__dict__["reason"]) == (
+        str(PRIMARY.id),
+        "ReadTimeout",
+    )
 
 
 async def test_istek_ne_derse_desin_cevap_ust_sinirda_biter(
@@ -400,7 +418,7 @@ async def test_istek_ne_derse_desin_cevap_ust_sinirda_biter(
 
 
 async def test_sistem_promptu_iki_modele_de_gider_ve_surumu_sonucta_yazar() -> None:
-    gateway = FakeGateway(ana=[ProviderError("503", "transient")], yedek=[DONE])
+    gateway = FakeGateway(ana=[SILENT], yedek=[DONE])
 
     (last,) = await _run(gateway, system_prompt=SystemPrompt("v-7", "Kısa yaz."))
 
@@ -432,7 +450,7 @@ def _long_request() -> CompletionRequest:
 
 
 async def test_uzun_gecmis_iki_modele_de_kirpilmis_gider() -> None:
-    gateway = FakeGateway(ana=[ProviderError("503", "transient")], yedek=[DONE])
+    gateway = FakeGateway(ana=[SILENT], yedek=[DONE])
     request = _long_request()
 
     await _run(
@@ -482,7 +500,7 @@ async def test_gorsel_modeli_cevap_uretemez() -> None:
         await _run(FakeGateway(), models=[image])
 
 
-@pytest.mark.parametrize("first", [DONE, ProviderError("503", "transient")])
+@pytest.mark.parametrize("first", [DONE, SILENT])
 async def test_ayni_mesaj_ikinci_kez_cevap_uretmez(first: Finished | ProviderError) -> None:
     # İlk cevap hatayla bitse de kural aynıdır.
     gateway, claims, request = FakeGateway(ana=[first]), InMemoryClaims(), _request(fallback=None)
@@ -557,7 +575,7 @@ async def test_durdurulan_cevap_yedege_gecmez() -> None:
         async def requested(self, message_id: uuid.UUID) -> bool:
             return gateway.closed == ["ana"]
 
-    gateway = FakeGateway(ana=[ProviderError("503", "transient")], yedek=[DONE])
+    gateway = FakeGateway(ana=[SILENT], yedek=[DONE])
 
     (last,) = await _run(gateway, cancellations=StopWhenPrimaryFails())
 
@@ -579,3 +597,110 @@ async def test_isarete_bakilamazsa_cevap_sonuna_kadar_uretilir(
     assert last.finish_reason == "stop"
     # İşarete tekrar tekrar bakılır, hata yine de her cevapta bir kez yazılır.
     assert [r.message for r in caplog.records].count("cancellations.unavailable") == 1
+
+
+async def test_gecici_hatada_ayni_model_bir_kez_daha_denenir() -> None:
+    gateway = FakeGateway(ana=[BUSY]).then(ana=[TextChunk("Merhaba"), DONE])
+
+    *chunks, last = await _run(gateway)
+
+    assert chunks == [TextChunk("Merhaba")]
+    # Yalnızca cevap veren deneme ücretlidir: 9 x 300 + 22 x 1.500.
+    assert _without_latency(last) == CompletionDone(
+        PRIMARY.id, None, "stop", TokenUsage(9, 22), PRICE, 35_700, False, 0, "v-test"
+    )
+    assert gateway.calls == [("ana", 1_000), ("ana", 1_000)]
+
+
+async def test_yedegi_olmayan_secimde_de_ayni_model_yeniden_denenir() -> None:
+    gateway = FakeGateway(ana=[BUSY]).then(ana=[DONE])
+
+    (last,) = await _run(gateway, _request(fallback=None))
+
+    assert isinstance(last, CompletionDone)
+    assert gateway.calls == [("ana", 1_000)] * 2
+
+
+async def test_hata_surerse_yedek_de_iki_kez_denenir() -> None:
+    gateway = FakeGateway(ana=[BUSY], yedek=[BUSY])
+
+    (last,) = await _run(gateway)
+
+    assert _without_latency(last) == CompletionFailed(
+        FALLBACK.id, PRIMARY.id, "provider_error", None, None, 0, False, 0, "v-test"
+    )
+    assert gateway.calls == [("ana", 1_000)] * 2 + [("yedek", 400)] * 2
+
+
+@pytest.mark.parametrize("kind", ["interrupted", "misconfigured", "circuit_open"])
+async def test_diger_hatalarda_ayni_model_denenmez_yedege_gecilir(kind: ProviderErrorKind) -> None:
+    gateway = FakeGateway(ana=[ProviderError("x", kind)], yedek=[DONE])
+
+    (last,) = await _run(gateway)
+
+    assert isinstance(last, CompletionDone)
+    assert gateway.calls == [("ana", 1_000), ("yedek", 400)]
+
+
+async def test_reddedilen_istek_ne_tekrar_denenir_ne_yedege_gider() -> None:
+    gateway = FakeGateway(ana=[ProviderError("400", "rejected")], yedek=[DONE])
+
+    (last,) = await _run(gateway)
+
+    assert _without_latency(last) == CompletionFailed(
+        PRIMARY.id, None, "provider_error", None, None, 0, False, 0, "v-test"
+    )
+    assert gateway.calls == [("ana", 1_000)]
+
+
+async def test_metin_basladiysa_gecici_hatada_da_tekrar_denenmez() -> None:
+    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), BUSY], yedek=[DONE])
+
+    *_, last = await _run(gateway)
+
+    assert isinstance(last, CompletionFailed)
+    assert gateway.calls == [("ana", 1_000)]
+
+
+async def test_beklerken_durdurulan_cevap_ucretsiz_biter() -> None:
+    gateway = FakeGateway(ana=[BUSY], yedek=[DONE])
+
+    async with asyncio.timeout(2):
+        (last,) = await _run(
+            gateway, cancellations=InMemoryCancellations(after=0.05), retry_delay=5
+        )
+
+    assert _without_latency(last) == CompletionDone(
+        PRIMARY.id, None, "cancelled", TokenUsage(0, 0), PRICE, 0, False, 0, "v-test"
+    )
+    assert gateway.calls == [("ana", 1_000)]
+
+
+async def test_sure_beklerken_dolarsa_model_yeniden_cagrilmaz() -> None:
+    gateway = FakeGateway(ana=[BUSY], yedek=[DONE])
+
+    async with asyncio.timeout(2):
+        (last,) = await _run(gateway, _request(seconds=0.05), retry_delay=5)
+
+    assert _without_latency(last) == CompletionFailed(
+        PRIMARY.id, None, "timeout", None, None, 0, False, 0, "v-test"
+    )
+    assert gateway.calls == [("ana", 1_000)]
+
+
+@pytest.mark.parametrize(
+    ("kind", "level"), [("misconfigured", logging.ERROR), ("interrupted", logging.WARNING)]
+)
+async def test_yanlis_ayar_loga_hata_olarak_yazilir(
+    caplog: pytest.LogCaptureFixture, kind: ProviderErrorKind, level: int
+) -> None:
+    await _run(FakeGateway(ana=[ProviderError("x", kind)], yedek=[DONE]))
+
+    (record,) = [r for r in caplog.records if r.message == "completion.attempt_failed"]
+    assert record.levelno == level
+
+
+def test_tekrar_bekleme_suresi_sozlesmedeki_aralikta() -> None:
+    delays = [random_retry_delay() for _ in range(200)]
+
+    assert 0.2 <= min(delays) < max(delays) <= 0.5

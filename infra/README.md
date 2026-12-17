@@ -448,7 +448,7 @@ uv run python scripts/account_pair_check.py
 
 İstekler `chat`'in kullandığı uçtan geçer, yani `model` servisinin devre kesicisi de denenir. Aynı anda 20 istek gider, `--parallel 1` yazınca istekler sırayla gider. Cevapsız kalan istek varsa betik 1 koduyla kapanır. Devre kesici açıldıysa yeniden denemeden önce yarım dakika beklemek gerekir.
 
-Şu an iki deneme de geçmiyor. 17 Aralık 2026'da 20 eşzamanlı istekle `fake-busy-pair` 100 istekten 87 ve 91'ini, `fake-down-pair` iki denemede de 95'ini cevapladı. Kaybolanlar bozuk hesaba giden istekler, çünkü `model` isteği ikinci kez denemiyor. Tekrar kuralını #312'nin son PR'ında yazacağım.
+17 Aralık 2026'da 1, 20 ve 50 eşzamanlı istekle denedim, iki modelde de her seferinde 100 isteğin 100'ü cevaplandı. Bozuk hesaba giden istekleri `model` ikinci denemede kurtarıyor. Kuralı `services/model/SCHEMA.md`'de, "Yedek modele geçiş" başlığında.
 
 Sahte hesapların `allowed_fails: 0` ayarı, hata veren hesabı ilk hatada 5 saniye dinlendirir. Varsayılan ayar `503`'te birkaç hata bekliyor.
 
