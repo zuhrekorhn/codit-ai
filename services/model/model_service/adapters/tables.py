@@ -45,6 +45,7 @@ models = Table(
     Column("capabilities", ARRAY(Text), nullable=False),
     Column("context_window", Integer),
     Column("max_output_tokens", Integer),
+    Column("reasoning_effort", Text),
     Column("status", Text, nullable=False, index=True),
     _timestamp("created_at"),
     _timestamp("updated_at"),
@@ -64,6 +65,11 @@ models = Table(
         " AND max_output_tokens > 0 AND max_output_tokens < context_window)"
         " OR (kind <> 'text' AND context_window IS NULL AND max_output_tokens IS NULL)",
         name="token_limits",
+    ),
+    CheckConstraint(
+        "reasoning_effort IS NULL"
+        " OR (kind = 'text' AND reasoning_effort IN ('none', 'low', 'medium'))",
+        name="reasoning_effort",
     ),
 )
 

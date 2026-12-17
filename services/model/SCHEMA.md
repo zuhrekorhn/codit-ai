@@ -32,6 +32,7 @@ erDiagram
         text_array capabilities
         int context_window "NULL: metin modeli değil"
         int max_output_tokens "NULL: metin modeli değil"
+        text reasoning_effort "NULL: belirtilmedi"
         text status
         timestamptz created_at
         timestamptz updated_at
@@ -106,6 +107,7 @@ erDiagram
 | `capabilities` | text[] | hayır | Yetenekler listesi, ör. `{vision, tools, long_context}`. Boş liste olabilir. |
 | `context_window` | integer | evet | Modelin bir seferde alabileceği en fazla token. Yalnızca metin modellerinde doludur. |
 | `max_output_tokens` | integer | evet | Modelin tek bir cevapta üretebileceği en fazla token. Tahmini maliyet bu değerle hesaplanır ve LiteLLM'e `max_tokens` olarak gönderilir. Yalnızca metin modellerinde doludur. |
+| `reasoning_effort` | text | evet | Modelin cevaptan önce ne kadar düşüneceği: `none` (düşünmez), `low`, `medium`. Boşsa ayar belirtilmemiştir ve sağlayıcının varsayılanı geçerlidir. Şimdilik yalnızca saklanıyor, isteğe #314'ün üçüncü PR'ında ekleyeceğim. |
 | `status` | text | hayır | `test`, `active`, `inactive`. |
 | `created_at` | timestamptz | hayır | Kataloğa eklendiği zaman. |
 | `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
@@ -118,6 +120,7 @@ Kurallar:
 - `provider`, `gateway`, `kind`, `status` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
 - `status = inactive` ise `deactivated_at` dolu olmalıdır (CHECK).
 - Metin modelinde `context_window` ve `max_output_tokens` doludur, ikisi de pozitiftir ve `max_output_tokens` daha küçüktür. Diğer türlerde ikisi de boştur (CHECK).
+- `reasoning_effort` boş değilse yukarıdaki üç değerden biridir. Görsel ve video modelinde her zaman boştur (CHECK).
 - Model silinmez.
 
 Sağlayıcı API key'i bu tabloda **yoktur**. Key'ler yalnızca LiteLLM'de ve fal.ai bağlantı ayarında durur.

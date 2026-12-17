@@ -67,6 +67,10 @@ Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{mode
 
 `PATCH /v1/admin/models/{model_id}` gönderilen alanları değiştirir. `/activate` ve `/deactivate` uçları modeli açar ve kapatır. Neyin değişebileceğini söyleyen kurallar `domain/model_change.py` dosyasında. Kuralda kullanılan model kapatılamaz, uç `409 model_in_use` döner.
 
+Modelin düşünme ayarı `reasoning_effort` alanında durur. `PATCH`'te `null` gönderilirse ayar boşalır, alan hiç gönderilmezse aynı kalır. Ayarı şimdilik yalnızca saklıyorum, modele gönderilmiyor. Bu iş #314'te sürüyor.
+
+Değiştirilebilen bir alan eklerken onu `adapters/managed_models.py` dosyasındaki `_AUDITED` listesine de yazmak gerekir. Listede olmayan alan kaydedilmez ve uç hata da vermez.
+
 Bu üç uç önce modelin satırını kilitler, sonra modeli ve kurallarını okur. Kilitlemeden okusaydım, kontrolden hemen sonra yazılan bir kural pasif modeli gösterebilirdi. Kural yazan uç da aynı satırı kilitler. Hiçbir şey değişmediyse denetim kaydı da yazılmaz.
 
 ### Fiyatlar

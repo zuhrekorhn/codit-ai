@@ -10,6 +10,9 @@ from model_service.domain.selection import ModelKind, ModelStatus
 Provider = Literal["anthropic", "openai", "google", "deepseek", "fal"]
 Gateway = Literal["litellm", "fal"]
 PriceUnit = Literal["image", "video_second"]
+# Modelin cevaptan önce ne kadar düşüneceği. "none" düşünmeyi kapatır, None ise ayarın
+# belirtilmediğini söyler ve sağlayıcının varsayılanı geçerli olur.
+ReasoningEffort = Literal["none", "low", "medium"]
 
 
 # Her modelin fiyat birimi. None, token fiyatı demektir.
@@ -81,6 +84,7 @@ class NewModel:
     capabilities: tuple[str, ...]
     context_window: int | None
     max_output_tokens: int | None
+    reasoning_effort: ReasoningEffort | None
     price: PriceAmounts
 
     def __post_init__(self) -> None:
@@ -109,6 +113,7 @@ class ManagedModel:
     capabilities: tuple[str, ...]
     context_window: int | None
     max_output_tokens: int | None
+    reasoning_effort: ReasoningEffort | None
     status: ModelStatus
     current_price: Price
     # Modelin birinci tercih ya da yedek olduğu kuralların görev türleri.

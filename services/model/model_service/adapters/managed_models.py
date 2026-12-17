@@ -40,6 +40,7 @@ _AUDITED = (
     "capabilities",
     "context_window",
     "max_output_tokens",
+    "reasoning_effort",
     "status",
 )
 _CHANGEABLE = (*_AUDITED, "activated_at", "deactivated_at")
@@ -218,6 +219,7 @@ def _model(row: Row[Any], price: Price, used_in_rules: tuple[str, ...]) -> Manag
         capabilities=tuple(row.capabilities),
         context_window=row.context_window,
         max_output_tokens=row.max_output_tokens,
+        reasoning_effort=row.reasoning_effort,
         status=row.status,
         current_price=price,
         used_in_rules=used_in_rules,

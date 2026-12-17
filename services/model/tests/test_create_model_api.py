@@ -35,6 +35,7 @@ TEXT = {
     "capabilities": ["vision", "tools"],
     "context_window": 200_000,
     "max_output_tokens": 8_192,
+    "reasoning_effort": "low",
     "price": TOKEN_PRICE,
 }
 IMAGE = TEXT | {
@@ -45,6 +46,7 @@ IMAGE = TEXT | {
     "kind": "image",
     "context_window": None,
     "max_output_tokens": None,
+    "reasoning_effort": None,
     "price": IMAGE_PRICE,
 }
 
@@ -70,6 +72,14 @@ def test_yeni_model_test_durumunda_ve_fiyatiyla_baslar(
     # Fiyat modelin eklendiği anda başlar.
     assert price["valid_from"] == body["created_at"]
     assert admin_client.get(f"{URL}/{body['id']}").json() == body
+
+
+def test_dusunme_ayari_gonderilmezse_bos_kalir(admin_client: TestClient) -> None:
+    body = {name: value for name, value in TEXT.items() if name != "reasoning_effort"}
+
+    response = admin_client.post(URL, json=body)
+
+    assert (response.status_code, response.json()["reasoning_effort"]) == (201, None)
 
 
 def test_gorsel_modeli_birim_fiyatiyla_eklenir(admin_client: TestClient) -> None:
@@ -171,6 +181,9 @@ def test_fiyat_modelin_turune_uymali(
         (IMAGE | {"max_output_tokens": 1000}, "max_output_tokens"),
         (TEXT | {"max_output_tokens": 0}, "max_output_tokens"),
         (TEXT | {"max_output_tokens": 200_000}, "max_output_tokens"),
+        (TEXT | {"reasoning_effort": "high"}, "reasoning_effort"),
+        (TEXT | {"reasoning_effort": ""}, "reasoning_effort"),
+        (IMAGE | {"reasoning_effort": "none"}, "reasoning_effort"),
         (TEXT | {"price": NO_PRICE}, "price"),
         (TEXT | {"price": TOKEN_PRICE | {"unit": "image", "unit_price": 1}}, "price"),
         (TEXT | {"price": TOKEN_PRICE | {"output_per_mtok": None}}, "price"),
