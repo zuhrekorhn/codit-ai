@@ -8,6 +8,8 @@ Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM 
 ## Sahip olduğu veri
 modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
 
+Modelleri karşılaştırdığım soru setleri veritabanında değil repoda, [evals/](evals/README.md) klasöründe duruyor.
+
 ## Yayınladığı olaylar
 şimdilik yok (planlanan: model.added, model.deactivated, model.price_changed)
 

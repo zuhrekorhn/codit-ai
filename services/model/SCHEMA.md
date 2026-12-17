@@ -296,6 +296,7 @@ Ana model hata verdiği denemede ücret aldıysa bu tutar kaydedilmez. Token say
 - Maliyetin esası bizim fiyat tablomuzdur. LiteLLM'in hesapladığı maliyet kullanılmaz (karar 2026-12-10, ADR 0010).
 - Bu servis LiteLLM'e her istekte `max_tokens` gönderir, çünkü LiteLLM istek başına sınır koyamıyor. Değer model kataloğundaki `max_output_tokens` sütunundan gelir (karar 2026-12-10, ADR 0010).
 - Tekrar denemeye ve yedek modele geçmeye yalnızca bu servis karar verir. LiteLLM'de ikisi de kapalıdır (karar 2026-12-10, ADR 0010).
+- Eval soru setleri veritabanında değil repoda, `evals/` klasöründe durur. Her sürümün kendi klasörü vardır. Sınavda kullanılan setin soruları değişmez, değişiklik yeni sürüm olur (karar 2026-12-17, #313).
 
 ## Açık sorular
 
@@ -303,5 +304,4 @@ Ana model hata verdiği denemede ücret aldıysa bu tutar kaydedilmez. Token say
 - Hem metin hem görsel üreten tek bir model adı olursa ne yapılacak: kataloğa iki ayrı satır olarak mı girecek, yoksa `kind` bir liste mi olacak?
 - Görev türlerinin listesi ve türün nasıl tahmin edileceği (basit kurallar mı, ucuz bir model mi). Kod aşamasında karar verilecek.
 - Görev türü ucuz bir modelle tahmin edilirse bu çağrının maliyeti nerede sayılacak: kullanıcının mesajına mı eklenecek, yoksa platform gideri olarak mı kalacak?
-- Eval soru setleri nerede tutulacak ve nasıl sürümlenecek?
-- Eval puanı nasıl verilecek: otomatik kontrol mü, güçlü bir modelin değerlendirmesi mi, insan incelemesi mi, yoksa bunların karışımı mı?
+- Açık uçlu eval sorularını insan yerine güçlü bir model puanlayabilir mi? İlk sınavda (#313) cevabı belli soruları betik puanlıyor, açık uçluları ben okuyorum.

@@ -1,0 +1,49 @@
+{
+  "name": "tr-general-v1",
+  "task_types": {
+    "coding": "Kod ya da formül yazma, hata bulma",
+    "knowledge": "Bilgi sorma ve konu anlatma",
+    "math": "Hesap ve matematik problemi",
+    "reasoning": "Akıl yürütme, karar verme",
+    "simple_chat": "Sohbet ve kısa günlük soru",
+    "summarization": "Verilen metni özetleme ve düzenleme",
+    "translation": "Çeviri",
+    "writing": "Metin yazma ve düzeltme"
+  },
+  "sources": {
+    "IFEval_tr": {
+      "url": "https://huggingface.co/datasets/bezir/IFEval_tr",
+      "revision": "07e8c2cf4ae66a86fba57d389a73cbc10e865d5d",
+      "license": "Apache-2.0",
+      "translated_by_me": false
+    },
+    "Turkish-gsm8k": {
+      "url": "https://huggingface.co/datasets/berhaan/Turkish-gsm8k",
+      "revision": "4afd49a8590c20f50ba8b9e24d7f5cc8ff5cf66b",
+      "license": "MIT",
+      "translated_by_me": false
+    },
+    "mmlu-turkish": {
+      "url": "https://huggingface.co/datasets/Q-bert/mmlu-turkish",
+      "revision": "85cd6f8b79ab238f98a190b9fb3ed6b093e8a933",
+      "license": "Apache-2.0",
+      "translated_by_me": false
+    },
+    "SimpleQA": {
+      "url": "https://huggingface.co/datasets/basicv8vc/SimpleQA",
+      "revision": "e319282ab125c3dbd0c7fd00be2e4dd54e7e8f94",
+      "license": "MIT",
+      "translated_by_me": true
+    },
+    "MT-Bench": {
+      "url": "https://huggingface.co/datasets/HuggingFaceH4/mt_bench_prompts",
+      "revision": "e3a795c5e9a82ee40611c416b8a7786c73198991",
+      "license": "Apache-2.0",
+      "translated_by_me": true
+    },
+    "own": {
+      "license": "Codit",
+      "translated_by_me": false
+    }
+  }
+}
