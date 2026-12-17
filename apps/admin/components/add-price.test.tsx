@@ -51,6 +51,13 @@ test("alanlar şu anki fiyatla dolu gelir, olduğu gibi gönderilebilir", async 
   });
 });
 
+test("tarih alanının yılı dört haneyle sınırlıdır", () => {
+  render(<AddPrice model={model()} />);
+  startLater();
+  // Üst sınır olmazsa tarayıcı yıla altı hane yazdırır, klavyeyle saate geçilmez.
+  expect(input(START).max).toBe("9999-12-31T23:59");
+});
+
 test("ileri tarih Türkiye saatiyle gönderilir", async () => {
   send.mockResolvedValue(Response.json(price(), { status: 201 }));
   render(<AddPrice model={model()} />);

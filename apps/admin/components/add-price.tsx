@@ -76,6 +76,8 @@ function StartFields({ error }: { error?: string }) {
           label="Tarih ve saat"
           hint="Türkiye saatiyle."
           type="datetime-local"
+          // Sınır olmazsa tarayıcı yıla altı hane yazdırır ve klavyeyle saate geçilmez.
+          max="9999-12-31T23:59"
           error={error}
         />
       )}
