@@ -37,6 +37,8 @@ test("modelin cevabı ve süresi gösterilir", async () => {
   const request = send.mock.calls[0]![0];
   expect(request.method).toBe("POST");
   expect(new URL(request.url).pathname).toBe("/api/v1/admin/models/m1/try");
+  // Ayar gönderilmezse servis modelin kayıtlı ayarını kullanır.
+  expect(await request.text()).toBe("");
 });
 
 test("boş cevap hata sayılmaz ama söylenir", async () => {

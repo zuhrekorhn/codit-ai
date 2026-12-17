@@ -32,6 +32,17 @@ test("değişen alanın eski ve yeni değeri yazılır", () => {
   ]);
 });
 
+test("düşünme ayarı seçeneğin adıyla yazılır, boş ayar Yok değil Belirtilmedi olur", () => {
+  expect(changes({ reasoning_effort: null }, { reasoning_effort: "none" })).toEqual([
+    { label: "Düşünme ayarı", before: "Belirtilmedi", after: "Düşünmesin" },
+  ]);
+  expect(changes({ reasoning_effort: "low" }, { reasoning_effort: null })).toEqual([
+    { label: "Düşünme ayarı", before: "Kısa", after: "Belirtilmedi" },
+  ]);
+  // Yeni modelde boş ayar, öbür boş alanlar gibi yazılmaz.
+  expect(changes(null, { reasoning_effort: null })).toEqual([]);
+});
+
 test("kuralda modellerin adı yazılır, olmayan yedeğin yerinde Yok yazar", () => {
   expect(
     changes(

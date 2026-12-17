@@ -37,6 +37,7 @@ const FIELDS = [
   "gateway_model_name",
   "context_window",
   "max_output_tokens",
+  "reasoning_effort",
   "input_per_mtok",
   "output_per_mtok",
   "cache_read_per_mtok",

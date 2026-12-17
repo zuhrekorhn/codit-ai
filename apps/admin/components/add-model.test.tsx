@@ -80,6 +80,7 @@ test("model bütün bilgileriyle eklenir ve kendi sayfası açılır", async () 
     capabilities: ["tools"],
     context_window: 128_000,
     max_output_tokens: 4096,
+    reasoning_effort: null,
     price: {
       input_per_mtok: 350_000_000,
       output_per_mtok: 1_500_000_000,
@@ -193,4 +194,17 @@ test("bağlantı koptuktan sonra yeniden denenebilir", async () => {
   save();
   await waitFor(() => expect(router.push).toHaveBeenCalledWith("/modeller/m9"));
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+// Yeni model test durumunda eklenir, yanlış ayar kullanıcıları etkilemez.
+test("düşünme ayarı denenmeden eklenir, form sonra denemeyi söyler", async () => {
+  send.mockResolvedValue(Response.json(model({ id: "m9" }), { status: 201 }));
+  fill();
+  fireEvent.change(input("Düşünme ayarı"), { target: { value: "low" } });
+  expect(screen.getByText(/açmadan önce.*Dene/)).toBeDefined();
+  save();
+
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/modeller/m9"));
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(await send.mock.calls[0]![0].json()).toMatchObject({ reasoning_effort: "low" });
 });

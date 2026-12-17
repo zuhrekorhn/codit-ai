@@ -1,4 +1,5 @@
 // Modele deneme isteği gönderir ve sonucu ekranda yazılacak cümleye çevirir. Tarayıcıda çalışır.
+import type { AdminModel } from "@codit/api-client";
 import { browserClient } from "@codit/api-client/browser";
 
 import type { Failure } from "./failure";
@@ -7,7 +8,9 @@ import type { Failure } from "./failure";
 // önce vazgeçseydi asıl sonuç kaybolurdu.
 const TIMEOUT_MS = 40_000;
 
-export type Tried = { ok: true; answer: string; latencyMs: number } | ({ ok: false } & Failure);
+// isRejected: model isteği kabul etmedi. Ayarı desteklemeyen model böyle cevap verir.
+export type Tried =
+  { ok: true; answer: string; latencyMs: number } | ({ ok: false; isRejected: boolean } & Failure);
 
 // Modelin kendi hatası. Adları sözleşmedeki TryResult.error'dan gelir.
 const MODEL_ERRORS: Record<string, string> = {
@@ -30,22 +33,28 @@ const NOT_TRIED: Record<number, string> = {
 const UNKNOWN =
   "Sonuç alınamadı, ama deneme modele gitmiş olabilir. Gerçek modelde her deneme ücretlidir.";
 
-export async function tryModel(id: string): Promise<Tried> {
+// effort verilmezse model kayıtlı ayarıyla, null verilirse ayarsız denenir.
+export async function tryModel(
+  id: string,
+  effort?: AdminModel["reasoning_effort"],
+): Promise<Tried> {
   try {
     const { data, response } = await browserClient().POST("/v1/admin/models/{model_id}/try", {
       params: { path: { model_id: id } },
+      body: effort === undefined ? undefined : { reasoning_effort: effort },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!data) return failed(NOT_TRIED[response.status] ?? UNKNOWN, response.status === 401);
     if (data.error === null) {
       return { ok: true, answer: data.answer ?? "", latencyMs: data.latency_ms };
     }
-    return failed(MODEL_ERRORS[data.error] ?? "Model denenirken bir hata oldu.");
+    const text = MODEL_ERRORS[data.error] ?? "Model denenirken bir hata oldu.";
+    return { ...failed(text), isRejected: data.error === "rejected" };
   } catch {
     return failed(UNKNOWN);
   }
 }
 
-function failed(text: string, signedOut = false): Tried {
-  return { ok: false, text, signedOut };
+function failed(text: string, signedOut = false) {
+  return { ok: false as const, isRejected: false, text, signedOut };
 }

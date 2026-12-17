@@ -8,7 +8,7 @@ import { Button } from "@codit/ui/components/button";
 import { CHANGE_RULES_FIRST } from "@/lib/change-status";
 import { FIELD_TEXT, TOKEN_PRICE_NOTE } from "@/lib/field-text";
 import { CAPABILITIES, isKnownCapability } from "@/lib/model-form";
-import { KIND_TEXT, PROVIDER_TEXT } from "@/lib/model-text";
+import { effortText, KIND_TEXT, PROVIDER_TEXT } from "@/lib/model-text";
 import { longPriceText, shortPriceText, usdText } from "@/lib/price-text";
 import { ruleName } from "@/lib/rule-text";
 import { timeText } from "@/lib/time-text";
@@ -33,6 +33,9 @@ export function ModelDetails({ model, prices }: Props) {
               <Figure name={FIELD_TEXT.context_window.label}>{tokens(model.context_window)}</Figure>
               <Figure name={FIELD_TEXT.max_output_tokens.label}>
                 {tokens(model.max_output_tokens)}
+              </Figure>
+              <Figure name={FIELD_TEXT.reasoning_effort.label}>
+                {effortText(model.reasoning_effort)}
               </Figure>
             </Figures>
           )}
