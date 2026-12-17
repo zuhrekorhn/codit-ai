@@ -29,7 +29,7 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
    - İlk gerçek modelin kalan denemeleri (#249) ve panel ekranlarının son denemesi (#247). Hesapladığım maliyeti token sayısı ve resmi fiyatla elle karşılaştıracağım.
    - Varsayılan model ve misafir kuralını sahte modelden Luna'ya geçirmek.
    - Uzun girişte zamlanan fiyat kademesi. Bazı modellerde giriş belli bir uzunluğu geçince fiyat artıyor. Bunu bitirdim (#311).
-   - 20 soruluk küçük bir Türkçe set (#313) ve soruları modele soran basit bir betik. Soruları sıfırdan uydurmuyorum: dördünü IFEval_tr'den, dördünü MT-Bench'ten uyarlayacağım, on ikisini kullanıcılarımın soracağı işlerden yazacağım. İki cevabı hangi ayardan geldiğini görmeden yan yana okuyup "A, B ya da eşit" diyeceğim. Düşünme ayarını (`none` ya da `low`) ve varsayılan modeli bu sonuca göre seçeceğim.
+   - 200 soruluk Türkçe set (#313) ve soruları modele soran basit bir betik. 160 soruyu dört hazır setten, 20 açık uçlu soruyu MT-Bench'ten aldım, 20 soruyu kullanıcılarımın soracağı işlerden yazdım. Cevabı belli olan 160 soruyu betik puanlayacak. Kalan 40 soruda iki cevabı hangi modelden ya da ayardan geldiğini görmeden yan yana okuyup "A, B ya da eşit" diyeceğim. Düşünme ayarını (`none` ya da `low`) ve varsayılan modeli bu sonuca göre seçeceğim.
    - Yük dengelemenin temeli. Sağlayıcı "çok istek geldi" derse ya da kısa süreli bir hata verirse `model`, cevap başlamadan aynı modeli bir kez daha deniyor. Bunu LiteLLM'de aynı adla duran, biri hep hata veren iki sahte hesapla denedim ve 100 isteğin hepsi cevaplandı. İsteği reddeden sağlayıcıda (`400`, `422`) yedeğe geçmemek de bu işteydi. Bunu bitirdim (#312).
    - OpenAI hesabının dakikalık istek ve token sınırını öğrenmek. Panele erişimim yok, ama sınır her cevabın başlığında yazıyor.
    - Düşünme ayarını modele özel yapmak. Şu an yalnızca Luna için LiteLLM dosyasında duruyor, panelden eklenen modele gönderilmiyor. Sol'u kullanıcıya bundan sonra açacağım.
@@ -164,7 +164,9 @@ Başlangıç değerlerini rakiplerin planlarına bakarak seçtim. Yönetim ürü
 | Hoş geldin kredisi | Yeni üyeye bir kez 500 kredi. Bize en fazla 0,50 dolar tutuyor |
 | Günlük harcama freni | Geliştirme döneminde 5 dolar. Yayında beklenen günlük maliyetin üç katı |
 | Ücretsiz kullanımın günlük sınırı | 2 dolar. Misafir mesajları ve hoş geldin kredisi buna sayılacak |
-| Soru setinde karar kuralı | Pahalı seçenek en az 4 soru farkla kazanırsa onu seçeceğim. 20 soru yalnızca büyük farkı gösterir |
+| Soru setinde karar kuralı | Pahalı seçeneği, betiğin puanladığı 160 soruda en az 11 ya da okuduğum 40 soruda en az 12 soru farkla kazanırsa seçeceğim. Diğer bölümde aynı farkla geride kalmaması da gerekiyor. Daha küçük fark şans olabilir |
+| Sınavda Terra ve Sol'un düşünme ayarı | İkisi de `low`. Her ayarı denemek maliyeti ve okuyacağım cevap sayısını katlardı |
+| Sınavın harcama sınırı | 10 dolar. Betik bu sınıra gelince kendiliğinden duracak |
 
 Kredinin tamamı harcansa da planın fiyatı model maliyetini karşılıyor. Sunucu gideri bu hesapta yok. Hesapta fiyatın içinden yüzde 20 KDV'yi düştüm, oranı ve ödeme komisyonunu ödeme adımından önce muhasebeciyle netleştireceğim. Plan fiyatları, kredi miktarları ve günlük fren panelden değişecek. Kredi birimi ise sabit kalacak, çünkü değişirse kullanıcıların elindeki kredinin değeri de değişir.
 
@@ -200,7 +202,7 @@ Ayrıntılı liste #48'de, alt issue'lar #232–#250 ve #311–#315.
 
 - **Dilim A (bitti):** Admin modeli yönetir. Denetim kaydı, katalog, fiyat ve kural uçları, admin paneli.
 - **Dilim B (bitti):** Kullanıcı modeli seçer, yönetim görür. Model seçici hazır, yönetime ara gösterimi yaptım (#248). Gelen istekleri yukarıdaki sıraya işledim.
-- **Dilim C:** Soru setinin ilk 20 sorusu 1. adımda. Setin kalanı, çalıştırıcısı, sohbet başlıklarında arama ve görev türü tahmini 6. adımda. Yedeğe geçişin hata kuralları 1. adımda, kalanı ikinci sağlayıcının anahtarını bekliyor.
+- **Dilim C:** 200 soruluk set ve basit betiği 1. adımda. 60 soruluk sete (#243) ihtiyaç kalıp kalmadığına sınavdan sonra karar vereceğim. Çalıştırıcı, sohbet başlıklarında arama ve görev türü tahmini 6. adımda. Yedeğe geçişin hata kuralları 1. adımda, kalanı ikinci sağlayıcının anahtarını bekliyor.
 - **Dilim D (sırada):** Gerçek modeller ve demo. Önce tek gerçek model 1. adımda. Önbellek düzeni 6. adımda, dört model ve soru setinin sonuçları anahtarlar gelince.
 
 OpenAI anahtarı geldiği için Dilim D'nin ilk işini Dilim C'nin önüne aldım. Dört modeli birden eklemeden önce tek modeli deniyorum, çünkü sahte modeller gerçek bir sağlayıcının nasıl davrandığını göstermiyor.
