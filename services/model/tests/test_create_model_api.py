@@ -15,6 +15,11 @@ TOKEN_PRICE = {
     "output_per_mtok": 1_500_000_000,
     "cache_read_per_mtok": 30_000_000,
     "cache_write_per_mtok": None,
+    "long_above_tokens": None,
+    "long_input_per_mtok": None,
+    "long_output_per_mtok": None,
+    "long_cache_read_per_mtok": None,
+    "long_cache_write_per_mtok": None,
     "unit": None,
     "unit_price": None,
 }

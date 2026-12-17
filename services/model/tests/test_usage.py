@@ -1,10 +1,11 @@
 """Biten cevabın token sayıları ve gerçek maliyeti. Tutarlar elle hesaplandı, USD mikro-cent."""
 
+import dataclasses
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from model_service.domain.pricing import TokenPrice, price_at
+from model_service.domain.pricing import LongInputPrice, TokenPrice, price_at
 from model_service.domain.usage import TokenUsage, count_interrupted, usage_cost
 
 NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
@@ -83,3 +84,41 @@ def test_istek_anindaki_fiyat_bulunur() -> None:
 
 def test_henuz_fiyati_baslamamis_modelin_fiyati_yoktur() -> None:
     assert price_at([_price(start=NOW + timedelta(seconds=1))], NOW) is None
+
+
+# gpt-6.2-sol'un OpenAI'daki fiyatı (17 Aralık 2026). Giriş 2 $, çıkış 10 $, önbellekten okuma
+# 0,10 $, yazma 2,50 $. Giriş 272.000 token'ı geçince 4 $, 15 $, 0,20 $ ve 5 $.
+SOL = TokenPrice(
+    200_000_000,
+    1_000_000_000,
+    10_000_000,
+    250_000_000,
+    NOW,
+    LongInputPrice(272_000, 400_000_000, 1_500_000_000, 20_000_000, 500_000_000),
+)
+
+
+@pytest.mark.parametrize(
+    ("usage", "cost"),
+    [
+        # 272.000 x 200 = 54.400.000 ve 1.000 x 1.000 = 1.000.000.
+        (TokenUsage(272_000, 1_000), 55_400_000),
+        # 272.001 x 400 = 108.800.400 ve 1.000 x 1.500 = 1.500.000.
+        (TokenUsage(272_001, 1_000), 110_300_400),
+        # Sınıra önbellek de sayılır. Kalan 50.000 x 400 = 20.000.000, okunan 200.000 x 20 =
+        # 4.000.000, yazılan 50.000 x 500 = 25.000.000, çıkış 1.500.000.
+        (TokenUsage(300_000, 1_000, 200_000, 50_000), 50_500_000),
+    ],
+)
+def test_sinirin_ustunde_butun_tokenlar_zamli_fiyatla_hesaplanir(
+    usage: TokenUsage, cost: int
+) -> None:
+    assert usage_cost(usage, SOL) == cost
+
+
+def test_zamli_onbellek_fiyati_yoksa_zamli_giris_fiyati_kullanilir() -> None:
+    # 300.000 x 400 = 120.000.000. Normal önbellek fiyatına dönülmez.
+    long = LongInputPrice(272_000, 400_000_000, 1_500_000_000, None, None)
+    price = dataclasses.replace(SOL, long_input=long)
+
+    assert usage_cost(TokenUsage(300_000, 0, 200_000, 50_000), price) == 120_000_000

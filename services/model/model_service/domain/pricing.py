@@ -16,6 +16,17 @@ BYTES_PER_TOKEN = 2
 
 
 @dataclass(frozen=True)
+class LongInputPrice:
+    """Giriş above_tokens'ı geçince isteğin tamamına uygulanan zamlı fiyat."""
+
+    above_tokens: int
+    input_per_mtok: int
+    output_per_mtok: int
+    cache_read_per_mtok: int | None
+    cache_write_per_mtok: int | None
+
+
+@dataclass(frozen=True)
 class TokenPrice:
     """Bir modelin belli bir andan sonra geçerli olan fiyatı, 1 milyon token için."""
 
@@ -24,6 +35,21 @@ class TokenPrice:
     cache_read_per_mtok: int | None
     cache_write_per_mtok: int | None
     valid_from: datetime
+    # None, modelin uzun girişte zammı yok demektir.
+    long_input: LongInputPrice | None = None
+
+    def for_input(self, input_tokens: int) -> "TokenPrice":
+        """Bu uzunluktaki girişe uygulanan fiyat. Tam sınırdaki giriş normal fiyattadır."""
+        long = self.long_input
+        if long is None or input_tokens <= long.above_tokens:
+            return self
+        return TokenPrice(
+            long.input_per_mtok,
+            long.output_per_mtok,
+            long.cache_read_per_mtok,
+            long.cache_write_per_mtok,
+            self.valid_from,
+        )
 
 
 def _divide_up(value: int, divisor: int) -> int:
@@ -46,7 +72,7 @@ def worst_case_cost(input_tokens: int, output_tokens: int, prices: Iterable[Toke
             (input_tokens, max(price.input_per_mtok, price.cache_write_per_mtok or 0)),
             (output_tokens, price.output_per_mtok),
         )
-        for price in prices
+        for price in (price.for_input(input_tokens) for price in prices)
     )
 
 

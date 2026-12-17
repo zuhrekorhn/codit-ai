@@ -22,6 +22,11 @@ TOKEN_PRICE = {
     "output_per_mtok": 1_000_000_000,
     "cache_read_per_mtok": 20_000_000,
     "cache_write_per_mtok": None,
+    "long_above_tokens": 272_000,
+    "long_input_per_mtok": 400_000_000,
+    "long_output_per_mtok": 1_500_000_000,
+    "long_cache_read_per_mtok": 40_000_000,
+    "long_cache_write_per_mtok": None,
     "unit": None,
     "unit_price": None,
 }
@@ -160,6 +165,45 @@ def test_yarim_fiyat_reddedilir(admin_client: TestClient) -> None:
     response = admin_client.post(URL, json=TOKEN_PRICE | {"output_per_mtok": None})
 
     assert _code(response) == (422, "validation_failed")
+
+
+def test_uzun_giris_alanlari_gonderilmezse_bos_kalir(admin_client: TestClient) -> None:
+    sent = {name: value for name, value in TOKEN_PRICE.items() if not name.startswith("long_")}
+
+    response = admin_client.post(URL, json=sent)
+
+    assert response.status_code == 201
+    long = {value for name, value in response.json().items() if name.startswith("long_")}
+    assert long == {None}
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"long_above_tokens": None},
+        {"long_input_per_mtok": None},
+        {"long_output_per_mtok": None},
+        # Yalnızca zamlı önbellek fiyatı kalır.
+        {"long_above_tokens": None, "long_input_per_mtok": None, "long_output_per_mtok": None},
+        {"long_above_tokens": 0},
+        # Sütun integer, sınırı bu sayının bir altı.
+        {"long_above_tokens": 2**31},
+        {"long_input_per_mtok": -1},
+    ],
+)
+def test_yarim_ya_da_gecersiz_uzun_giris_fiyati_reddedilir(
+    admin_client: TestClient, changes: dict[str, int | None]
+) -> None:
+    response = admin_client.post(URL, json=TOKEN_PRICE | changes)
+
+    assert _code(response) == (422, "validation_failed")
+    assert len(_prices(admin_client)) == 1
+
+
+def test_birim_fiyatinda_uzun_giris_olamaz(admin_client: TestClient) -> None:
+    long = {name: value for name, value in TOKEN_PRICE.items() if name.startswith("long_")}
+
+    assert _code(admin_client.post(URL, json=IMAGE_PRICE | long)) == (422, "validation_failed")
 
 
 def test_ayni_anda_baslayan_ikinci_fiyat_eklenemez(admin_client: TestClient) -> None:

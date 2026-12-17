@@ -22,6 +22,11 @@ PYPROJECT = Path(__file__).parents[1] / "pyproject.toml"
 ADMIN = uuid.uuid4()
 IMAGE = {"kind": "image", "context_window": None, "max_output_tokens": None}
 NO_TOKEN_PRICE = {"input_per_mtok": None, "output_per_mtok": None}
+LONG = {
+    "long_above_tokens": 272_000,
+    "long_input_per_mtok": 600_000_000,
+    "long_output_per_mtok": 2_250_000_000,
+}
 
 
 @pytest.fixture
@@ -83,9 +88,10 @@ def test_metin_ve_gorsel_modeli_fiyatiyla_kaydedilir(connection: Connection) -> 
     text_model = _add_model(connection)
     image_model = _add_model(connection, "flux", **IMAGE)
     _add_price(connection, text_model, cache_read_per_mtok=30_000_000)
+    _add_price(connection, text_model, **LONG, valid_from=datetime(2026, 12, 2, tzinfo=UTC))
     _add_price(connection, image_model, **NO_TOKEN_PRICE, unit="image", unit_price=4_000_000)
 
-    assert len(connection.execute(select(model_prices)).all()) == 2
+    assert len(connection.execute(select(model_prices)).all()) == 3
 
 
 @pytest.mark.parametrize(
@@ -135,6 +141,16 @@ def test_gecitteki_ayni_model_iki_kez_eklenemez(connection: Connection) -> None:
         (NO_TOKEN_PRICE | {"unit": "page", "unit_price": 1}, "ck_tbl_model_prices_unit"),
         ({"input_per_mtok": -1}, "ck_tbl_model_prices_not_negative"),
         ({"cache_write_per_mtok": -1}, "ck_tbl_model_prices_not_negative"),
+        (LONG | {"long_above_tokens": None}, "ck_tbl_model_prices_long_input"),
+        (LONG | {"long_input_per_mtok": None}, "ck_tbl_model_prices_long_input"),
+        (LONG | {"long_output_per_mtok": None}, "ck_tbl_model_prices_long_input"),
+        ({"long_cache_read_per_mtok": 1}, "ck_tbl_model_prices_long_input"),
+        (
+            NO_TOKEN_PRICE | LONG | {"unit": "image", "unit_price": 1},
+            "ck_tbl_model_prices_long_input",
+        ),
+        (LONG | {"long_above_tokens": 0}, "ck_tbl_model_prices_long_not_negative"),
+        (LONG | {"long_cache_write_per_mtok": -1}, "ck_tbl_model_prices_long_not_negative"),
     ],
 )
 def test_bozuk_fiyat_reddedilir(connection: Connection, changes: dict[str, Any], rule: str) -> None:

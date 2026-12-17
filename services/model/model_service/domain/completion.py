@@ -37,7 +37,10 @@ class Finished:
 
 @dataclass(frozen=True)
 class CompletionDone:
-    """Cevap tamamlandı ya da durduruldu. price, isteğin geldiği andaki fiyattır."""
+    """Cevap tamamlandı ya da durduruldu.
+
+    price, isteğin geldiği andaki fiyattır. Giriş uzunsa zamlı fiyatı taşır.
+    """
 
     model_id: uuid.UUID
     fallback_from_model_id: uuid.UUID | None
