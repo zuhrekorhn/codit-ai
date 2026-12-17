@@ -50,6 +50,21 @@ Soruları modele `scripts/eval_run.py` soruyor. Komutları dosyanın başında y
 
 Kurala uyma puanı katı. Örneğin "virgül kullanma" denen uzun bir cevapta tek bir virgül soruyu yanlış yapıyor. Kuralların çoğu IFEval'den geliyor, Türkçe harflere ve sayılara göre yeniden yazdım. Bu yüzden puanlarım yayımlanmış IFEval puanlarıyla birebir karşılaştırılamaz.
 
+## 17 Aralık 2026 sonuçları
+
+| | Luna `none` | Luna `low` | Terra `low` | Sol `low` |
+|---|---|---|---|---|
+| Betiğin puanladığı 160 soruda doğru | 121 | 128 | 142 | 144 |
+| Bilgi sorusunda uydurma | 31 | 23 | 9 | 14 |
+| Bilgi sorusunda "bilmiyorum" deme | 0 | 0 | 9 | 0 |
+| İlk metne kadar ortanca süre | 0,6 sn | 0,8 sn | 2,1 sn | 1,1 sn |
+| 200 sorunun tutarı | 0,02 $ | 0,03 $ | 0,22 $ | 0,37 $ |
+| Artificial Analysis puanı | 9 | 10 | 29 | 41 |
+
+Okuduğum 40 soruda Luna `none` ile `low` 15'e 15 berabere kaldı. Terra, Luna `none`'ı 23'e 15 geçti. Sol da Terra'yı 24'e 13 geçti, ama bu fark kuraldaki 12'nin bir altında. Bu yüzden Terra'yı seçtim.
+
+Son satırdaki puanları 17 Aralık 2026'da Artificial Analysis'in [Luna](https://artificialanalysis.ai/models/gpt-6-luna), [Terra](https://artificialanalysis.ai/models/gpt-6-1-terra) ve [Sol](https://artificialanalysis.ai/models/gpt-6-2-sol) sayfalarından aldım (Intelligence Index v5.0.2). O sınavlar daha çok uzun görevleri, yazılımı ve bilimi ölçüyor. Luna'nın geride kalması benim sonucumla aynı. Sol orada Terra'nın belirgin biçimde önünde, yani güçlü bir aday olarak duruyor.
+
 ## Kazanma kuralı ne kadar güvenilir
 
 Kuralı sınavdan sonra rakamla denedim.
