@@ -1,6 +1,6 @@
 # STATUS
 
-Güncelleme: 2026-12-17
+Güncelleme: 2026-12-18
 Faz: 1, 2 ve 3. fazlar bitti. Faz 4 sürüyor (#48). Sprint 2 (14–20 Aralık)
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
@@ -311,10 +311,11 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - #314'ün dördüncü parçası: düşünme ayarını artık panelden seçebiliyorum. Yeni model ve düzenleme formlarında Belirtilmedi, Düşünmesin, Kısa ve Orta seçenekleri var. Düzenlerken ayar değiştiyse form önce modele kısa bir deneme gönderiyor. Model hata verirse ya da boş cevap dönerse hiçbir değişiklik kaydedilmiyor. Yeni model test durumunda eklendiği için ayarı sonradan "Dene" ile kontrol ediyorum. Ayar, modelin sayfasında ve işlem geçmişinde de görünüyor. Katalogdaki değerler hâlâ boş, onları altıncı parçada gireceğim.
 - #314'ün beşinci parçası: her cevabın düşünme ayarı ve düşünme miktarı artık kullanım kaydına yazılıyor. Yedek model cevap verdiyse onun ayarı yazılıyor. Düşünme token'ları çıkışın içinde sayıldığı için maliyet değişmedi. Sağlayıcı miktarı bildirmezse LiteLLM araya sıfır yazıyor, bunu ayırt edip boş kaydediyorum. Luna ve Terra'nın ayarı hâlâ LiteLLM dosyasından geldiği için onların kaydında ayar boş görünüyor.
 - #314'ü bitirdim. Düşünme ayarının tek yeri artık model kataloğu, LiteLLM dosyasındaki iki ayarı sildim. Luna düşünmüyor, Terra ve Sol kısa düşünüyor. Yeni model formunda ayarı seçmek zorunlu. `medium` ayarını Terra'ya 15 soruyla denedim, 0,04 dolar tuttu ve süre ile uzunluk sınırlarına sığdı, bu yüzden seçenek panelde kaldı. `gpt-6.2-sol`u üyelere açtım. Cevap sınırı 16.000, bağlam penceresi 280.000 token. Sol yalnızca elle seçiliyor.
+- #247'yi bitirdim. Panel ekranlarını sahte modellerle, yalnızca klavyeyle ve 320, 375, 768 ve 1280 piksel genişlikte denedim. Hiçbir sayfada yatay kaydırma çıkmadı. Her düğmeye ve alana Tab ile ulaştım ve odak çerçevesi hepsinde görünüyor. Pencereler ve menü Esc ile kapanıyor. Yeni fiyat formunda tarihi klavyeyle yazınca yılın altı hane aldığını gördüm ve bunu düzelttim (#398). Denemede değiştirdiğim modelleri ve kuralları eski haline getirdim.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
-- 1. adımdayım: ChatGPT'yi kaliteli çalıştırmak. 200 soruluk sınavı (#313) bitirdim ve varsayılan modeli Terra yaptım. Terra ile Sol'u yeni sorularla 6. adımda bir kez daha karşılaştıracağım (#243). Düşünme ayarını modele özel yaptım (#314) ve Sol'u üyelere açtım. Sırada panel ekranlarının son denemesi (#247) var.
+- 1. adımdayım: ChatGPT'yi kaliteli çalıştırmak. 200 soruluk sınavı (#313) bitirdim ve varsayılan modeli Terra yaptım. Terra ile Sol'u yeni sorularla 6. adımda bir kez daha karşılaştıracağım (#243). Düşünme ayarını modele özel yaptım (#314), Sol'u üyelere açtım ve panel ekranlarının son denemesini bitirdim (#247). Sırada bu adımın kalan işlerini ROADMAP'teki listeyle karşılaştırıp hangilerinin bittiğini ayıracağım, sonra 2. adıma geçeceğim.
 - Diğer üç firmanın anahtarları geldikçe modellerini panelden ekleyeceğim (#244). OpenAI hesabının paneline erişimim yok, bu yüzden harcama sınırını kendi sistemimde tutacağım. Günlük harcama freni 3. adımda geliyor (#320), o zamana kadar gösterim linkini yalnızca gösterirken açacağım.
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini de soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.

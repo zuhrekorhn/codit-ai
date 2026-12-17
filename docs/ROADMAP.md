@@ -26,7 +26,7 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
 1. **ChatGPT'yi kaliteli çalıştırmak** (Faz 4). Çıktı: varsayılan modeli gerçek olan, kalitesi denenmiş sohbet.
    - Paneldeki alan adlarını teknik bilgisi olmayan birinin de anlayacağı hale getirmek.
    - Luna'nın panelde boş kalan önbellek fiyatlarını girmek ve bağlam penceresini Sol gibi 400.000 yapmak.
-   - İlk gerçek modelin kalan denemeleri (#249) ve panel ekranlarının son denemesi (#247). Hesapladığım maliyeti token sayısı ve resmi fiyatla elle karşılaştıracağım.
+   - İlk gerçek modelin kalan denemeleri (#249) ve panel ekranlarının son denemesi (#247). Hesapladığım maliyeti token sayısı ve resmi fiyatla elle karşılaştıracağım. İkisini de bitirdim.
    - Varsayılan model ve misafir kuralını sahte modelden gerçek modele geçirmek. Önce Luna'ya geçirdim, sınavdan sonra (#313) ikisini de Terra yaptım.
    - Uzun girişte zamlanan fiyat kademesi. Bazı modellerde giriş belli bir uzunluğu geçince fiyat artıyor. Bunu bitirdim (#311).
    - 200 soruluk Türkçe set (#313) ve soruları modele soran basit bir betik. 160 soruyu dört hazır setten, 20 açık uçlu soruyu MT-Bench'ten aldım, 20 soruyu kullanıcılarımın soracağı işlerden yazdım. Cevabı belli olan 160 soruyu betik puanlayacak. Kalan 40 soruda iki cevabı hangi modelden ya da ayardan geldiğini görmeden yan yana okuyup "A, B ya da eşit" diyeceğim. Düşünme ayarını (`none` ya da `low`) ve varsayılan modeli bu sonuca göre seçeceğim.
