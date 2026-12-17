@@ -12,6 +12,13 @@ model_list:
       model: openai/gpt-6-luna
       api_key: os.environ/OPENAI_API_KEY
       reasoning_effort: none
+  # Varsayılan model. Kısa düşünür, 200 soruluk sınavı bu ayarla kazandı (#313).
+  # Adı aşağıdaki openai/* satırına da uyuyor, ama LiteLLM tam adı önce seçer.
+  - model_name: openai/gpt-6.1-terra
+    litellm_params:
+      model: openai/gpt-6.1-terra
+      api_key: os.environ/OPENAI_API_KEY
+      reasoning_effort: low
   # OpenAI'ın geri kalan bütün modelleri. Yeni model panelden, openai/gpt-6-sol gibi öneki olan
   # adıyla eklenir. Bu dosyayı değiştirmek gerekmez.
   - model_name: "openai/*"

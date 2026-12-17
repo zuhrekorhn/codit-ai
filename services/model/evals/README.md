@@ -49,3 +49,13 @@ Soruları modele `scripts/eval_run.py` soruyor. Komutları dosyanın başında y
 3. `scripts/eval_score.py` iki sınavın adıyla çalışınca kazanma kuralını uyguluyor ve hangisinin seçildiğini yazıyor. Cevapsız ya da okunmamış soru varsa karar vermiyor.
 
 Kurala uyma puanı katı. Örneğin "virgül kullanma" denen uzun bir cevapta tek bir virgül soruyu yanlış yapıyor. Kuralların çoğu IFEval'den geliyor, Türkçe harflere ve sayılara göre yeniden yazdım. Bu yüzden puanlarım yayımlanmış IFEval puanlarıyla birebir karşılaştırılamaz.
+
+## Kazanma kuralı ne kadar güvenilir
+
+Kuralı sınavdan sonra rakamla denedim.
+
+- Kalitesi eşit iki modelde pahalı olanı şans eseri seçme ihtimali yüzde 3 ile 6 arasında. Boşuna pahalı modele geçmemek için bu iyi bir oran.
+- Küçük farkları ise kolay kaçırıyor. Okuyan kişi pahalı modeli gerçekten yüzde 65 oranında tercih ediyor olsa bile kural bunu ancak yarıya yakın bir ihtimalle yakalıyor, çünkü 40 soru az.
+- Bu yüzden "pahalı model kazanamadı" sonucu "iki model eşit" demek değil, "farkı bu sınavla kanıtlayamadım" demek. O durumda ucuz olanı seçiyorum.
+
+Sınavın başka eksikleri de var. Genel bilgi soruları kolay kaldı, dört ayar da 40 sorunun hepsini bildi. Puan, uydurulan cevap ile "bilmiyorum" cevabını aynı sayıyor. Hız ve maliyet kuralın içinde değil. Her soruyu bir kez sordum ve açık uçlu cevapları tek kişi okudu.
