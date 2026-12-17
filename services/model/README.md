@@ -67,7 +67,7 @@ Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{mode
 
 `PATCH /v1/admin/models/{model_id}` gönderilen alanları değiştirir. `/activate` ve `/deactivate` uçları modeli açar ve kapatır. Neyin değişebileceğini söyleyen kurallar `domain/model_change.py` dosyasında. Kuralda kullanılan model kapatılamaz, uç `409 model_in_use` döner.
 
-Modelin düşünme ayarı `reasoning_effort` alanında durur. `PATCH`'te `null` gönderilirse ayar boşalır, alan hiç gönderilmezse aynı kalır. Ayarı şimdilik yalnızca saklıyorum, modele gönderilmiyor. Bu iş #314'te sürüyor.
+Modelin düşünme ayarı `reasoning_effort` alanında durur. `PATCH`'te `null` gönderilirse ayar boşalır, alan hiç gönderilmezse aynı kalır. Ayarın modele nasıl gittiği aşağıda, "Düşünme ayarı" bölümünde yazıyor.
 
 Değiştirilebilen bir alan eklerken onu `adapters/managed_models.py` dosyasındaki `_AUDITED` listesine de yazmak gerekir. Listede olmayan alan kaydedilmez ve uç hata da vermez.
 
@@ -101,7 +101,9 @@ Denetim kaydında kuralın hedefi görev türünün adıdır, kayıtta kuralın 
 
 ### Deneme isteği
 
-`POST /v1/admin/models/{model_id}/try` modele sabit, kısa bir mesaj gönderir ve sonucu döner. Kodu `application/try_model.py` dosyasında. Cevap en fazla 64 token olur, 20 saniye beklenir ve istek tekrar denenmez, çünkü gerçek modelde her deneme ücretlidir. Bu ücret kullanım kayıtlarına girmez.
+`POST /v1/admin/models/{model_id}/try` modele sabit, kısa bir mesaj gönderir ve sonucu döner. Kodu `application/try_model.py` dosyasında. Cevap en fazla 1.000 token olur, 20 saniye beklenir ve istek tekrar denenmez, çünkü gerçek modelde her deneme ücretlidir. Bu ücret kullanım kayıtlarına girmez. Sınır önce 64 token'dı. Düşünme token'ları da sınırdan düştüğü için düşünen model boş cevap dönebiliyordu.
+
+Admin düşünme ayarını kaydetmeden önce deneyebilir. İstekte `reasoning_effort` varsa model o ayarla, değeri `null` ise ayarsız denenir. Alan hiç gönderilmezse katalogdaki ayar kullanılır. Denenen ayar kaydedilmez.
 
 Modelin hatası `error` alanında türüyle döner, uç yine `200` verir. LiteLLM'in kendisine ulaşılamazsa uç `503` döner.
 
@@ -150,6 +152,14 @@ Aynı modeli bir kez yeniden denemek elle seçimde ve yedek modelde de geçerli.
 Model 60 saniye hiçbir şey göndermezse cevap vermiyor sayılır. Süre `MODEL_SILENCE_TIMEOUT_SECONDS` ayarından değişir.
 
 `chat` bağlantıyı keserse sağlayıcıya giden çağrı da hemen kesilir. Bunu `fake-slow` ile denedim.
+
+### Düşünme ayarı
+
+Her model katalogdaki kendi `reasoning_effort` ayarıyla çağrılır. Yedek model ana modelin ayarını kullanmaz, çünkü her model her değeri desteklemez. Ayar boşsa istekte bu alan hiç bulunmaz. `none` ise gönderilir ve modele düşünmemesini söyler.
+
+Modelin desteklemediği bir ayarı LiteLLM `400` ile reddeder ve bu hatada yedeğe geçilmez. Bu yüzden yeni bir ayarı önce "Dene" ucuyla denemek gerekir.
+
+Luna ve Terra'nın ayarı şimdilik LiteLLM'in dosyasında da duruyor. İkisi birden varsa istekteki ayar geçerli olur. Bu iki modelde katalogdaki ayar boşken dosyadaki ayar kullanılır (`infra/README.md`, "LiteLLM" bölümü).
 
 ### Durdurma
 

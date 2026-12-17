@@ -4,7 +4,8 @@ from dataclasses import replace
 from datetime import datetime
 from typing import TypedDict
 
-from model_service.domain.managed_model import ManagedModel, ReasoningEffort
+from model_service.domain.managed_model import ManagedModel
+from model_service.domain.selection import ReasoningEffort
 
 
 class FieldLockedError(Exception):

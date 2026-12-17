@@ -107,7 +107,7 @@ erDiagram
 | `capabilities` | text[] | hayır | Yetenekler listesi, ör. `{vision, tools, long_context}`. Boş liste olabilir. |
 | `context_window` | integer | evet | Modelin bir seferde alabileceği en fazla token. Yalnızca metin modellerinde doludur. |
 | `max_output_tokens` | integer | evet | Modelin tek bir cevapta üretebileceği en fazla token. Tahmini maliyet bu değerle hesaplanır ve LiteLLM'e `max_tokens` olarak gönderilir. Yalnızca metin modellerinde doludur. |
-| `reasoning_effort` | text | evet | Modelin cevaptan önce ne kadar düşüneceği: `none` (düşünmez), `low`, `medium`. Boşsa ayar belirtilmemiştir ve sağlayıcının varsayılanı geçerlidir. Şimdilik yalnızca saklanıyor, isteğe #314'ün üçüncü PR'ında ekleyeceğim. |
+| `reasoning_effort` | text | evet | Modelin cevaptan önce ne kadar düşüneceği: `none` (düşünmez), `low`, `medium`. Boşsa ayar belirtilmemiştir ve sağlayıcının varsayılanı geçerlidir. Doluysa modele giden isteğe eklenir, boşsa hiç gönderilmez. |
 | `status` | text | hayır | `test`, `active`, `inactive`. |
 | `created_at` | timestamptz | hayır | Kataloğa eklendiği zaman. |
 | `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |

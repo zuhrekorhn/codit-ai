@@ -5,14 +5,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-from model_service.domain.selection import ModelKind, ModelStatus
+from model_service.domain.selection import ModelKind, ModelStatus, ReasoningEffort
 
 Provider = Literal["anthropic", "openai", "google", "deepseek", "fal"]
 Gateway = Literal["litellm", "fal"]
 PriceUnit = Literal["image", "video_second"]
-# Modelin cevaptan önce ne kadar düşüneceği. "none" düşünmeyi kapatır, None ise ayarın
-# belirtilmediğini söyler ve sağlayıcının varsayılanı geçerli olur.
-ReasoningEffort = Literal["none", "low", "medium"]
 
 
 # Her modelin fiyat birimi. None, token fiyatı demektir.

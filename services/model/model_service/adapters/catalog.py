@@ -55,6 +55,7 @@ async def _load(session: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UU
             gateway_model_name=row.gateway_model_name,
             context_window=row.context_window,
             max_output_tokens=row.max_output_tokens,
+            reasoning_effort=row.reasoning_effort,
             prices=tuple(prices[row.id]),
         )
         for row in rows

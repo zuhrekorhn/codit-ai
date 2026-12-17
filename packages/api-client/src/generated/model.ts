@@ -173,7 +173,8 @@ export interface paths {
         /**
          * Modele kısa bir deneme isteği gönderir (admin)
          * @description Admin modeli açmadan önce çalıştığını görür. Modelin durumu fark etmez ve değişmez. Yalnızca metin modelleri denenir.
-         *     Servis önce modelin geçit adını LiteLLM'in model listesinde arar. LiteLLM olmayan ad için 400 döner, sağlayıcı isteği reddedince de 400 gelebilir. İkisi yalnızca listeye bakınca ayırt edilir. Ad listede varsa modele sabit, kısa bir mesaj gider. Cevap en fazla 64 token olur ve 20 saniye beklenir. İstek tekrar denenmez.
+         *     Servis önce modelin geçit adını LiteLLM'in model listesinde arar. LiteLLM olmayan ad için 400 döner, sağlayıcı isteği reddedince de 400 gelebilir. İkisi yalnızca listeye bakınca ayırt edilir. Ad listede varsa modele sabit, kısa bir mesaj gider. Cevap, düşünme token'ları dahil en fazla 1.000 token olur ve 20 saniye beklenir. Modelin kendi cevap sınırı daha kısaysa o geçerlidir. İstek tekrar denenmez.
+         *     Düşünme ayarı kaydedilmeden önce denenebilir. reasoning_effort gönderilirse model o ayarla, null gönderilirse ayarsız denenir. Gövde ya da alan hiç gönderilmezse katalogdaki ayar kullanılır. Gönderilen ayar kaydedilmez. Modelin desteklemediği ayar rejected hatası verir.
          *     Modelin hatası bu ucun hatası değildir. O durumda da 200 döner, hata error alanında yazar. Sağlayıcının hata metni gönderilmez.
          *     Deneme bir değişiklik olmadığı için denetim kaydına yazılmaz. Gerçek modelde küçük bir ücreti vardır, bu ücret kullanım kayıtlarına girmez.
          */
@@ -340,6 +341,7 @@ export interface paths {
          * Cevabı üretir, cevap akar (yalnızca chat)
          * @description chat, tahminde aldığı seçimi olduğu gibi geri gönderir. Model bu arada pasifleştirildiyse bile cevap üretilir; pasifleştirme yalnızca yeni seçimleri etkiler. Fiyat, bu isteğin geldiği andaki fiyattır.
          *     Sistem promptunu chat göndermez. Metni ve sürümü bu serviste durur, her isteğin başına eklenir. Kullanılan sürüm son olayda system_prompt_version alanında döner.
+         *     Düşünme ayarını da chat göndermez. Her model katalogdaki kendi ayarıyla çağrılır, yedek model de ana modelin değil kendi ayarını kullanır. Ayar boşsa sağlayıcıya hiç gönderilmez.
          *     Önce istek doğrulanır ve bu mesaj için daha önce cevap üretilip üretilmediğine bakılır. Geçmiş, tahminde birinci tercih için yapılan kırpmanın aynısıyla kısaltılır. Son soru yine de sığmıyorsa 422 context_too_long döner; tahminden geçen istekte bu, ancak model o arada değiştiyse olur. Bunlar geçerse 200 hemen döner. Bundan sonraki her sonuç, sağlayıcı hataları dahil, akıştaki bir olayla bildirilir. Olaylar: delta (yeni metin parçası), sonra tek bir done ya da error. Bağlantı ara sunucularda kapanmasın diye 15 saniyede bir ": ping" yorum satırı gönderilir.
          *     Model hata verirse yalnızca ilk delta gönderilmeden önce yeniden denenir. Hata geçiciyse (429, 504 dışındaki 5xx ya da LiteLLM'e hiç kurulamayan bağlantı) aynı model 0,2 ile 0,5 saniye arasında bir beklemeden sonra bir kez daha denenir. Bu elle seçimde ve yedek modelde de geçerlidir. Susan modelde, 408 ve 504'te ve sonradan kopan bağlantıda aynı model tekrar denenmez, çünkü sağlayıcı ilk istek için ücret yazmış olabilir (karar 2026-12-17).
          *     Birinci tercih yine cevap veremezse yedeğe geçilir. Elle seçimde yedek yoktur. Sağlayıcı isteğin kendisini reddettiyse (401, 402, 403, 404, 408 ve 429 dışındaki 4xx) ne aynı model ne de yedek denenir, cevap provider_error ile biter (karar 2026-12-14). Metin akmaya başladıktan sonraki hata error olayıyla biter. İki model de hata verirse error olayındaki model_id son denenen model, fallback_from_model_id birinci tercih olur. 60 saniye boyunca hiçbir şey göndermeyen model hata vermiş sayılır. Ardından denenecek bir yedek varsa ve metin henüz başlamadıysa bu süre 30 saniyedir. İkisi de ayardan değişir. Süre sınırı aşılırsa (deadline_at) cevap timeout koduyla biter.
@@ -498,7 +500,7 @@ export interface components {
              * @enum {string|null}
              */
             error: "unknown_model" | "auth_failed" | "rate_limited" | "rejected" | "timeout" | "provider_error" | null;
-            /** @description Modelin cevabı. Hata varsa null. Bazı modeller kısa sınırı düşünmeye harcar, o zaman hata olmadan da boş yazı dönebilir. */
+            /** @description Modelin cevabı. Hata varsa null. Model sınırın tamamını düşünmeye harcayabilir, o zaman hata olmadan da boş yazı dönebilir. */
             answer: string | null;
             /** @description Cevabın ya da hatanın gelme süresi. */
             latency_ms: number;
@@ -1069,7 +1071,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Yalnızca bu denemede kullanılacak ayar. */
+                    reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
+                };
+            };
+        };
         responses: {
             /** @description Denemenin sonucu. */
             200: {
@@ -1083,7 +1092,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Model metin modeli değil (kind_mismatch). */
+            /** @description Model metin modeli değil (kind_mismatch) ya da ayar geçersiz (validation_failed). */
             422: {
                 headers: {
                     [name: string]: unknown;

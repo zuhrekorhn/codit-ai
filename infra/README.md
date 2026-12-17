@@ -385,9 +385,22 @@ Yeni bir OpenAI modeli eklemek için bu dosyayı değiştirmek gerekmez. `openai
 
 LiteLLM model listesini hazırlarken OpenAI'a anahtarın hangi modelleri açtığını sorar (`check_provider_endpoint`). Bu istek ücretsizdir. Paneldeki "Dene" modeli bu listede arar, bulamazsa modele hiç gitmez.
 
-`gpt-6-luna` cevaptan önce düşünebilen bir model. Ayrı bir satırı var, çünkü düşünmeyi `reasoning_effort: none` ile kapattım. Düşünme token'ları cevap sınırından düşüyor, paneldeki "Dene" ise yalnızca 64 token'a izin veriyor. Düşünme açık kalsaydı deneme boş dönebilirdi.
+`gpt-6-luna` cevaptan önce düşünebilen bir model. Ayrı bir satırı var, çünkü düşünmeyi `reasoning_effort: none` ile kapattım. Düşünme token'ları cevap sınırından düşüyor ve kısa sınırda cevap boş kalabiliyor.
 
-`openai/gpt-6.1-terra` da ayrı bir satırda duruyor, çünkü 200 soruluk sınavı `low` ayarıyla kazandı ve kullanıcıya da o ayarla gitmeli. `openai/*` satırından geçen modellere düşünme ayarı gönderilmiyor, model kendi varsayılanıyla çalışıyor. `tests/infra/test_litellm_thinking.py` iki modelin ayarını denetliyor.
+`openai/gpt-6.1-terra` da ayrı bir satırda duruyor, çünkü 200 soruluk sınavı `low` ayarıyla kazandı ve kullanıcıya da o ayarla gitmeli. `tests/infra/test_litellm_thinking.py` iki modelin ayarını denetliyor.
+
+`model` servisi de istekte düşünme ayarı gönderebiliyor, değeri katalogdan okuyor. İkisi birden varsa istekteki ayar geçerli oluyor. Bunu LiteLLM v1.113.1 ve gelen isteği yazan sahte bir sağlayıcıyla denedim:
+
+| İstekteki ayar | Luna (dosyada `none`) | Terra (dosyada `low`) | Sol (dosyada ayar yok) |
+|---|---|---|---|
+| yok | `none` gidiyor | `low` gidiyor | ayar gitmiyor |
+| `none` | `none` | `none` | LiteLLM `400` dönüyor |
+| `low` | `low` | `low` | `low` |
+| `medium` | `medium` | `medium` | `medium` |
+
+İlk satır yüzünden Luna ve Terra'da katalogdaki ayarı boşaltmak firmanın varsayılanına dönmek anlamına gelmiyor, dosyadaki ayar geçerli kalıyor. Dosyadaki iki ayarı #314'ün son PR'ında sileceğim.
+
+Desteklenmeyen ayarı sessizce atan `drop_params` seçeneğini açmadım. Açsaydım Sol `none` ayarını yok sayar, ben de düşünmediğini sanırdım.
 
 Açmak için:
 

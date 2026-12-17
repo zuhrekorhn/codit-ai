@@ -33,7 +33,12 @@ from model_service.domain.completion import (
 )
 from model_service.domain.history import ContextTooLongError
 from model_service.domain.pricing import LongInputPrice, TokenPrice
-from model_service.domain.selection import CatalogModel, RoutingRule, RoutingUnavailableError
+from model_service.domain.selection import (
+    CatalogModel,
+    ReasoningEffort,
+    RoutingRule,
+    RoutingUnavailableError,
+)
 from model_service.domain.system_prompt import SystemPrompt
 from model_service.domain.usage import TokenUsage
 from model_service.ports.cancellations import CancellationsUnavailableError
@@ -45,7 +50,7 @@ CHEAP = TokenPrice(100_000_000, 200_000_000, None, None, NOW)
 
 
 def _model(name: str, price: TokenPrice, max_output: int) -> CatalogModel:
-    return CatalogModel(uuid.uuid4(), "text", "active", name, 100_000, max_output, (price,))
+    return CatalogModel(uuid.uuid4(), "text", "active", name, 100_000, max_output, None, (price,))
 
 
 PRIMARY = _model("ana", PRICE, 1_000)
@@ -114,6 +119,7 @@ class FakeGateway:
         self._scripts = scripts
         self._second: dict[str, Script] = {}
         self.calls: list[tuple[str, int]] = []
+        self.efforts: list[tuple[str, ReasoningEffort | None]] = []
         self.messages: list[Sequence[ChatMessage]] = []
         self.system_prompts: list[str] = []
         self.closed: list[str] = []
@@ -129,11 +135,13 @@ class FakeGateway:
         system_prompt: str,
         messages: Sequence[ChatMessage],
         max_output_tokens: int,
+        reasoning_effort: ReasoningEffort | None,
     ) -> AsyncGenerator[TextChunk | Finished]:
         again = model in [name for name, _ in self.calls]
         script = self._second.get(model, self._scripts[model]) if again else self._scripts[model]
         self.system_prompts.append(system_prompt)
         self.calls.append((model, max_output_tokens))
+        self.efforts.append((model, reasoning_effort))
         self.messages.append(messages)
         try:
             for step in script:
@@ -352,6 +360,24 @@ async def test_istenen_sinir_modelin_sinirini_asamaz() -> None:
     await _run(gateway, models=[dataclasses.replace(PRIMARY, max_output_tokens=50)])
 
     assert gateway.calls == [("ana", 50)]
+
+
+@pytest.mark.parametrize(
+    ("primary", "fallback"), [("low", "none"), ("medium", None), (None, "low")]
+)
+async def test_her_model_kendi_dusunme_ayariyla_cagrilir(
+    primary: ReasoningEffort | None, fallback: ReasoningEffort | None
+) -> None:
+    gateway = FakeGateway(ana=[BUSY], yedek=[DONE])
+    models = [
+        dataclasses.replace(PRIMARY, reasoning_effort=primary),
+        dataclasses.replace(FALLBACK, reasoning_effort=fallback),
+    ]
+
+    await _run(gateway, models=models)
+
+    # Geçici hatadan sonra ana model bir kez daha denenir.
+    assert gateway.efforts == [("ana", primary), ("ana", primary), ("yedek", fallback)]
 
 
 async def test_katalogda_olmayan_ana_model_akis_baslamadan_reddedilir() -> None:
