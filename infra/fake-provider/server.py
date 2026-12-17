@@ -7,6 +7,13 @@ Ek paket istemez. Log'a yalnızca modelin adını ve sonucu yazar, mesajın içe
     fake-slow   40 saniye boyunca yarım saniyede bir kelime gönderir
     fake-error  hiç başlamadan 503 döner
     fake-cut    birkaç kelimeden sonra bağlantıyı kapatır
+
+Aynı betik birden çok sağlayıcı hesabı gibi de davranır. Hesabı adresin ilk parçası söyler,
+hangi model istenirse istensin sonuç hesaba göre değişir:
+
+    /busy/v1    hız sınırı dolmuş hesap, hemen 429 döner
+    /down/v1    çökmüş hesap, hemen 503 döner
+    /steady/v1  sağlam hesap, bir saniye sonra kısa bir cevap verir
 """
 
 import json
@@ -18,6 +25,11 @@ PORT = 9000
 WORDS = 80
 CUT_AFTER_WORDS = 5
 SECONDS_PER_WORD = 0.5
+# Hep hata veren hesaplar ve döndükleri durum kodu.
+BROKEN_ACCOUNTS = {"busy": 429, "down": 503}
+# Sağlam hesap hatadan yavaş cevap verir. Gerçekte de öyledir ve devre kesicinin sorunu
+# yalnızca bu farkla ortaya çıkar: hızlı hatalar, yavaş başarıların önüne geçer.
+STEADY_DELAY_SECONDS = 1.0
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -28,24 +40,35 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         model = body["model"]
-        if model == "fake-error":
-            self._head(503, "application/json")
-            self.wfile.write(b'{"error": {"message": "fake-error always fails"}}')
-            result = "failed"
+        account = self.path.split("/")[1]
+        if account in BROKEN_ACCOUNTS:
+            result = self._fail(BROKEN_ACCOUNTS[account])
+        elif account == "steady":
+            time.sleep(STEADY_DELAY_SECONDS)
+            result = self._stream(model, words=1)
+        elif model == "fake-error":
+            result = self._fail(503)
         else:
-            result = self._stream(model)
-        print(f"{model} {result}", flush=True)  # noqa: T201 (betiğin tek log'u bu)
+            result = self._stream(model, words=WORDS)
+        # Hesapsız adres /v1 ile başlar.
+        name = model if account == "v1" else f"{model}/{account}"
+        print(f"{name} {result}", flush=True)  # noqa: T201 (betiğin tek log'u bu)
 
-    def _stream(self, model: str) -> str:
+    def _fail(self, status: int) -> str:
+        self._head(status, "application/json")
+        self.wfile.write(b'{"error": {"message": "this fake always fails"}}')
+        return "failed"
+
+    def _stream(self, model: str, words: int) -> str:
         self._head(200, "text/event-stream")
         try:
-            for number in range(1, WORDS + 1):
+            for number in range(1, words + 1):
                 self._send(model, [{"index": 0, "delta": {"content": f"kelime{number} "}}])
                 if model == "fake-cut" and number == CUT_AFTER_WORDS:
                     return "cut"
                 time.sleep(SECONDS_PER_WORD)
             self._send(model, [{"index": 0, "delta": {}, "finish_reason": "stop"}])
-            usage = {"prompt_tokens": 10, "completion_tokens": WORDS, "total_tokens": WORDS + 10}
+            usage = {"prompt_tokens": 10, "completion_tokens": words, "total_tokens": words + 10}
             self._send(model, [], usage=usage)
             self.wfile.write(b"data: [DONE]\n\n")
         except OSError:

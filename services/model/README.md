@@ -49,7 +49,7 @@ Boş bir kataloğu şu komut doldurur:
 uv run python -m model_service.seed
 ```
 
-Komut LiteLLM'deki beş sahte modeli, fiyatlarını, `default` ve `trial` kurallarını ekler. İki kural da `fake-chat`'i gösterir. `fake-chat` ve `fake-detailed` açık gelir. `fake-slow`, `fake-error` ve `fake-cut` kapalı gelir, yoksa kullanıcının model listesinde görünürlerdi. Modellerin ne yaptıkları `infra/README.md`'de yazıyor. Var olan kayda dokunmaz, yani tekrar çalıştırmak zararsızdır. `docker compose` ile açınca `model-seed` adımı onu kendisi çalıştırır. Komutu migration'a koymadım, çünkü migration canlıda da çalışacak ve sahte modeller canlıya gitmemeli. Fiyatları gerçek değil, maliyet hesabını deneyebilmek için yazdım.
+Komut LiteLLM'deki yedi sahte modeli, fiyatlarını, `default` ve `trial` kurallarını ekler. İki kural da `fake-chat`'i gösterir. `fake-chat` ve `fake-detailed` açık gelir. Diğerleri kapalı gelir, yoksa kullanıcının model listesinde görünürlerdi. Modellerin ne yaptıkları `infra/README.md`'de yazıyor. Var olan kayda dokunmaz, yani tekrar çalıştırmak zararsızdır. `docker compose` ile açınca `model-seed` adımı onu kendisi çalıştırır. Komutu migration'a koymadım, çünkü migration canlıda da çalışacak ve sahte modeller canlıya gitmemeli. Fiyatları gerçek değil, maliyet hesabını deneyebilmek için yazdım.
 
 ## Kullanıcının gördüğü modeller
 

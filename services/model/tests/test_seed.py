@@ -36,9 +36,11 @@ def test_modeller_gecerli_fiyatiyla_eklenir(connection: Connection) -> None:
         .where(model_prices.c.valid_from <= func.now())
     ).all()
     assert sorted(row.code for row in rows) == [
+        "fake-busy-pair",
         "fake-chat",
         "fake-cut",
         "fake-detailed",
+        "fake-down-pair",
         "fake-error",
         "fake-slow",
     ]
@@ -97,7 +99,7 @@ def test_tekrar_calisinca_elle_yapilan_degisiklik_kalir(connection: Connection) 
 
     seed(connection)
 
-    assert [_count(connection, t) for t in (models, model_prices, routing_rules)] == [6, 5, 2]
+    assert [_count(connection, t) for t in (models, model_prices, routing_rules)] == [8, 7, 2]
     status = select(models.c.status).where(models.c.id == fake_id)
     assert connection.execute(status).scalar_one() == "inactive"
     primaries = connection.execute(select(routing_rules.c.primary_model_id)).scalars().all()
