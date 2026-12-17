@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from model_service.domain.pricing import TokenPrice
+from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
 
 Role = Literal["user", "assistant"]
@@ -51,6 +52,8 @@ class CompletionDone:
     usage_estimated: bool
     latency_ms: int
     system_prompt_version: str
+    # model_id'deki modelin katalogdaki ayarı. Yedeğe geçildiyse yedeğin ayarıdır.
+    reasoning_effort: ReasoningEffort | None = None
 
 
 @dataclass(frozen=True)
@@ -66,6 +69,8 @@ class CompletionFailed:
     usage_estimated: bool
     latency_ms: int
     system_prompt_version: str
+    # model_id'deki modelin katalogdaki ayarı. Yedeğe geçildiyse yedeğin ayarıdır.
+    reasoning_effort: ReasoningEffort | None = None
 
 
 # Hatanın türü. Ne yapılacağına bu tür karar verir (SCHEMA.md, "Yedek modele geçiş").

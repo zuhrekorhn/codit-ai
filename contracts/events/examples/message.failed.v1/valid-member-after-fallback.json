@@ -20,6 +20,7 @@
     "task_type": "general",
     "classifier_version": "rules-v0",
     "system_prompt_version": "v1",
+    "reasoning_effort": "none",
     "fallback_from_model_id": "f4a5b6c7-d8e9-4f0a-9b2c-3d4e5f6a7b02",
     "input_tokens": 0,
     "output_tokens": 0,

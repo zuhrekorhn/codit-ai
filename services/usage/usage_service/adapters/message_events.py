@@ -27,8 +27,9 @@ class _Message(BaseModel):
     requested_model_id: uuid.UUID | None
     task_type: str | None
     classifier_version: str
-    # Alan sonradan eklendi. Ondan önce yazılmış olaylar kuyrukta bekliyor olabilir.
+    # Bu iki alan sonradan eklendi. Onlardan önce yazılmış olaylar kuyrukta bekliyor olabilir.
     system_prompt_version: str | None = None
+    reasoning_effort: str | None = None
     fallback_from_model_id: uuid.UUID | None
     usage_estimated: bool
 
@@ -45,6 +46,8 @@ class _Completed(_Message):
     cache_write_tokens: Amount
     cache_read_per_mtok: Amount | None
     cache_write_per_mtok: Amount | None
+    # Bu alan da sonradan eklendi.
+    reasoning_tokens: Amount | None = None
 
 
 class _Failed(_Message):

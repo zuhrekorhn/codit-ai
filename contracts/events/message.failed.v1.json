@@ -15,7 +15,7 @@
         "reservation_id", "model_id", "error_code", "cost",
         "selection_mode", "requested_model_id", "task_type", "classifier_version", "fallback_from_model_id",
         "input_tokens", "output_tokens", "input_per_mtok", "output_per_mtok", "usage_estimated",
-        "system_prompt_version"
+        "system_prompt_version", "reasoning_effort"
       ],
       "properties": {
         "message_id": { "type": "string", "format": "uuid" },
@@ -37,7 +37,8 @@
         "task_type": { "type": ["string", "null"], "description": "Mesajın görev türü. Tahmin edilmediyse null." },
         "classifier_version": { "type": "string", "description": "Görev türünü tahmin eden yöntemin sürümü: none, rules-v0, llm-v1…" },
         "fallback_from_model_id": { "type": ["string", "null"], "format": "uuid", "description": "Yedeğe geçildiyse hata veren ilk model; geçilmediyse null." },
-        "system_prompt_version": { "type": ["string", "null"], "description": "Cevap üretilirken kullanılan sistem promptunun sürümü. Sonuç model servisinden gelmediyse null (model_unavailable, connection_lost, interrupted)." }
+        "system_prompt_version": { "type": ["string", "null"], "description": "Cevap üretilirken kullanılan sistem promptunun sürümü. Sonuç model servisinden gelmediyse null (model_unavailable, connection_lost, interrupted)." },
+        "reasoning_effort": { "type": ["string", "null"], "description": "Hata veren modelin katalogdaki düşünme ayarı: none, low, medium. Ayar belirtilmediyse ya da sonuç model servisinden gelmediyse null." }
       },
       "oneOf": [
         {

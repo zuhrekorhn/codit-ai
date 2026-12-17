@@ -48,6 +48,8 @@ erDiagram
         text task_type "NULL: tahmin edilmedi"
         text classifier_version "NULL: medya"
         text system_prompt_version "NULL: medya ya da bilinmiyor"
+        text reasoning_effort "NULL: belirtilmedi, medya ya da bilinmiyor"
+        int reasoning_tokens "NULL: bildirilmedi, hata ya da medya"
         uuid fallback_from_model_id "NULL: yedeğe geçilmedi"
         text finish_reason "NULL: hata ya da medya"
         boolean usage_estimated
@@ -117,6 +119,8 @@ Her `message.completed`, `message.failed`, `media.completed` ve `media.failed` o
 | `task_type` | text | evet | Mesajın görev türü (ör. `coding`). Tahmin edilmediyse boş. |
 | `classifier_version` | text | evet | Görev türünü tahmin eden yöntemin sürümü (`none`, `rules-v0`, `llm-v1`…). |
 | `system_prompt_version` | text | evet | Cevap üretilirken kullanılan sistem promptunun sürümü (ör. `v1`). Metni `model` servisindedir. Medya kaydında, sonucu `model`'den gelmeyen hatada ve bu sütun eklenmeden önceki kayıtlarda boştur. |
+| `reasoning_effort` | text | evet | Cevabı üreten modelin katalogdaki düşünme ayarı (`none`, `low`, `medium`). Yedeğe geçildiyse yedeğin ayarıdır. Ayar belirtilmediyse, medya kaydında, sonucu `model`'den gelmeyen hatada ve bu sütun eklenmeden önceki kayıtlarda boştur. |
+| `reasoning_tokens` | integer | evet | Çıkış token'larının düşünmeye giden kısmı. `0` modelin düşünmediğini, boş değer miktarın bilinmediğini söyler. Durdurulan ve hata veren cevapta boştur, çünkü sayıları sağlayıcı göndermez. |
 | `fallback_from_model_id` | uuid | evet | Yedeğe geçildiyse hata veren ilk model. FK değildir. |
 | `finish_reason` | text | evet | Cevap neden bitti: `stop`, `length`, `cancelled`, `content_filter`. Yalnızca başarılı metin kaydında. |
 | `usage_estimated` | boolean | hayır | Token sayıları sağlayıcıdan gelmedi, tahmindir (durdurma, kopan bağlantı, çökme). Varsayılan `false`. Ay sonu sağlayıcı faturasıyla karşılaştırmada bu kayıtlar ayrı gösterilir. |
@@ -132,6 +136,9 @@ Kurallar:
 - `error_code` yalnızca `status = failed` ise doludur ve o zaman boş olamaz (CHECK).
 - `selection_mode`, `finish_reason` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
 - `status = failed` ve `cost > 0` olan kayıtlar platformun kaybıdır: sağlayıcı ücret kesmiş, kullanıcıdan alınmamıştır. Admin raporunda ayrı gösterilir.
+- `reasoning_tokens`, `output_tokens`'ın içindedir. İkisi toplanmaz ve maliyete ayrıca eklenmez.
+- `reasoning_effort` için CHECK yok. Ayarın değerlerini `model` belirler, yeni bir değer eklenince `usage` kaydı reddetmemeli.
+- Luna ve Terra'nın ayarı şimdilik LiteLLM'in dosyasında da duruyor. Katalogda ayar boşken bu iki modelin kaydında `reasoning_effort` boş görünür, ama modele dosyadaki ayar gider. Dosyadaki ayarları #394'te sileceğim.
 - Router alanları (`selection_mode` … `finish_reason`) Faz 7'de router'ı ayarlamak için toplanır: "bu görev türünde hangi model seçildi, yedeğe ne sıklıkla geçildi, kullanıcı hangi modeli elle seçiyor?" Değerleri `model` servisi üretir, `chat` olayla iletir.
 - Ya token alanları (`input_tokens`, `output_tokens`, `input_per_mtok`, `output_per_mtok`) ya da birim alanları (`unit`, `unit_count`, `unit_price`) dolu olur (CHECK). Model şemasındaki fiyat kuralıyla aynıdır. İstisna: `status = failed` ise ikisi de boş olabilir (sağlayıcıya hiç ulaşılmadan oluşan hata). Bir grup doluysa grubun bütün alanları doludur.
 - Sayılar ve tutarlar 0 ya da pozitiftir (CHECK).

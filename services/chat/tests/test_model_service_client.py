@@ -181,6 +181,27 @@ async def test_parcalar_ve_sonuc_sirayla_gelir() -> None:
     ]
 
 
+async def test_dusunme_ayari_ve_miktari_sonucla_gelir() -> None:
+    (done,) = await _read(
+        _stream(_event("done", DONE | {"reasoning_effort": "low", "reasoning_tokens": 5}))
+    )
+    (failed,) = await _read(
+        _stream(_event("error", USAGE | {"code": "timeout", "reasoning_effort": "none"}))
+    )
+
+    assert isinstance(done, AnswerDone)
+    assert (done.reasoning_effort, done.reasoning_tokens) == ("low", 5)
+    assert isinstance(failed, AnswerFailed)
+    assert failed.reasoning_effort == "none"
+
+
+async def test_dusunme_alanlarini_gondermeyen_eski_model_surumu_de_okunur() -> None:
+    (done,) = await _read(_stream(_event("done", DONE)))
+
+    assert isinstance(done, AnswerDone)
+    assert (done.reasoning_effort, done.reasoning_tokens) == (None, None)
+
+
 async def test_modelin_hatasi_kullanimiyla_gelir() -> None:
     failed = USAGE | {"code": "provider_error", "fallback_from_model_id": str(BACKUP)}
 

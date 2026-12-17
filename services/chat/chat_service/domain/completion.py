@@ -67,6 +67,10 @@ class AnswerDone:
     usage_estimated: bool
     latency_ms: int
     system_prompt_version: str
+    # Cevabı üreten modelin düşünme ayarı. Değerlerini model servisi belirler.
+    reasoning_effort: str | None = None
+    # output_tokens'ın düşünmeye giden kısmı, sağlayıcı bildirmediyse None.
+    reasoning_tokens: int | None = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +88,7 @@ class AnswerFailed:
     usage_estimated: bool
     # Sonuç model servisinden gelmediyse None.
     system_prompt_version: str | None
+    reasoning_effort: str | None = None
 
     @classmethod
     def without_usage(cls, model_id: uuid.UUID, code: FailureCode) -> Self:

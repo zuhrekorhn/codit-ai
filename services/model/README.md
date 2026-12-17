@@ -161,6 +161,10 @@ Modelin desteklemediği bir ayarı LiteLLM `400` ile reddeder ve bu hatada yede�
 
 Luna ve Terra'nın ayarı şimdilik LiteLLM'in dosyasında da duruyor. İkisi birden varsa istekteki ayar geçerli olur. Bu iki modelde katalogdaki ayar boşken dosyadaki ayar kullanılır (`infra/README.md`, "LiteLLM" bölümü).
 
+Cevabın son olayında iki bilgi daha döner. `reasoning_effort` cevabı üreten modelin katalogdaki ayarıdır, yedeğe geçildiyse yedeğin ayarı yazar. `reasoning_tokens` modelin düşünmeye harcadığı token sayısıdır ve yalnızca başarılı cevapta bulunur. `chat` bunları olaya koyar, `usage` kaydeder. Luna ve Terra'da katalogdaki ayar boşsa kayıtta da boş görünür, dosyadaki ayar kayda geçmez.
+
+Düşünme token'ları çıkış token'larının içindedir, bu yüzden maliyete ayrıca eklenmez. Sağlayıcı bu sayıyı bildirmediğinde LiteLLM araya `0` yazıyor. Bunu LiteLLM v1.113.1 ve sahte bir sağlayıcıyla denedim. Uydurulan sıfırın yanında `text_tokens` alanı da geliyor, ben de öyle gelen sıfırı boş sayıyorum. Yoksa kayıtta "bilinmiyor" yerine "düşünmedi" yazardı. LiteLLM'in sürümü değişince bu davranışa yeniden bakmak gerekir.
+
 ### Durdurma
 
 Durdurma isteği servisin başka bir kopyasına düşebilir. Bu yüzden uç cevabı kendisi durdurmaz, Redis'e bir işaret koyar (`adapters/cancellations.py`, anahtar `model:cancel:<message_id>`). İşaret bir saat durur. Cevap başlamamış ya da çoktan bitmiş olsa da uç `202` döner.

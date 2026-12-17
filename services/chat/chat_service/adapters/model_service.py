@@ -62,6 +62,9 @@ class _Result(BaseModel):
     cost: int
     usage_estimated: bool
     system_prompt_version: str
+    # Alan sonradan eklendi, eski sürümde çalışan model onu göndermez. Literal yazmadım, yoksa
+    # model'e eklenen yeni bir değer biten cevabı okunamaz yapardı.
+    reasoning_effort: str | None = None
 
 
 class _Done(_Result):
@@ -75,6 +78,7 @@ class _Done(_Result):
     cache_read_per_mtok: int | None
     cache_write_per_mtok: int | None
     latency_ms: int
+    reasoning_tokens: int | None = None
 
 
 class _Error(_Result):

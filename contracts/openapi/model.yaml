@@ -955,7 +955,7 @@ components:
         Kullanım ve maliyet. Alanlar message.completed olayındaki aynı adlı
         alanlarla birebir aynıdır. latency_ms de olaya konur. Tutarlar USD mikro-cent'tir.
         Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir.
-      required: [model_id, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens, input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version]
+      required: [model_id, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens, input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort, reasoning_tokens]
       properties:
         model_id: { type: string, format: uuid, description: Cevabı gerçekten üreten (ya da hata veren) model. }
         input_tokens: { type: integer, minimum: 0 }
@@ -975,6 +975,15 @@ components:
         classifier_version: { type: string }
         system_prompt_version: { type: string, examples: [v1], description: Cevap üretilirken kullanılan sistem promptunun sürümü. }
         fallback_from_model_id: { type: [string, "null"], format: uuid, description: Yedeğe geçildiyse hata veren ilk model. }
+        reasoning_effort:
+          description: Cevabı üreten modelin katalogdaki düşünme ayarı. Belirtilmediyse null.
+          anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
+        reasoning_tokens:
+          type: [integer, "null"]
+          minimum: 0
+          description: >
+            output_tokens'ın düşünmeye giden kısmı. Maliyete ayrıca eklenmez. Sağlayıcı
+            bildirmediyse null, bildirdi ve model düşünmediyse 0.
 
     FailedUsage:
       type: object
@@ -983,7 +992,7 @@ components:
         yalnızca latency_ms olaya konmaz, izleme (log ve metrik) için kullanılır.
         Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir.
         Sağlayıcıya hiç ulaşılamadıysa token ve fiyat alanları null, maliyet 0 olur.
-      required: [model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version]
+      required: [model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort]
       properties:
         model_id: { type: string, format: uuid, description: Hata veren model; iki model de denendiyse son denenen. }
         input_tokens: { type: [integer, "null"], minimum: 0 }
@@ -999,6 +1008,9 @@ components:
         classifier_version: { type: string }
         system_prompt_version: { type: string, examples: [v1], description: Cevap üretilirken kullanılan sistem promptunun sürümü. }
         fallback_from_model_id: { type: [string, "null"], format: uuid }
+        reasoning_effort:
+          description: Hata veren modelin katalogdaki düşünme ayarı. Belirtilmediyse null.
+          anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
 
     CompletionDelta:
       type: object
