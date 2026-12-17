@@ -21,6 +21,7 @@ from model_service.domain.completion import (
     ProviderErrorKind,
     TextChunk,
 )
+from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
 
 logger = logging.getLogger(__name__)
@@ -141,17 +142,9 @@ class LiteLLMGateway:
         system_prompt: str,
         messages: Sequence[ChatMessage],
         max_output_tokens: int,
+        reasoning_effort: ReasoningEffort | None,
     ) -> AsyncGenerator[TextChunk | Finished]:
-        body = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                *({"role": message.role, "content": message.text} for message in messages),
-            ],
-            "max_tokens": max_output_tokens,
-            "stream": True,
-            "stream_options": {"include_usage": True},
-        }
+        body = _request_body(model, system_prompt, messages, max_output_tokens, reasoning_effort)
         finish_reason: str | None = None
         usage: TokenUsage | None = None
         try:
@@ -198,6 +191,29 @@ class LiteLLMGateway:
                 transport=self._transport,
             )
         return client
+
+
+def _request_body(
+    model: str,
+    system_prompt: str,
+    messages: Sequence[ChatMessage],
+    max_output_tokens: int,
+    reasoning_effort: ReasoningEffort | None,
+) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            *({"role": message.role, "content": message.text} for message in messages),
+        ],
+        "max_tokens": max_output_tokens,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+    # Boş ayar null olarak da gönderilmez, o zaman sağlayıcının varsayılanı geçerli olur.
+    if reasoning_effort is not None:
+        body["reasoning_effort"] = reasoning_effort
+    return body
 
 
 def _status_error(status: int) -> ProviderError:

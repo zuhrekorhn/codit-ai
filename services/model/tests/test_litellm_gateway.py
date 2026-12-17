@@ -14,6 +14,7 @@ import pytest
 
 from model_service.adapters.litellm import LiteLLMGateway
 from model_service.domain.completion import ChatMessage, Finished, ProviderError, TextChunk
+from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
 
 pytestmark = pytest.mark.anyio
@@ -73,8 +74,10 @@ class FakeLiteLLM:
         return LiteLLMGateway("http://litellm:4000", "sk-test", transport=transport)
 
 
-async def _read(gateway: LiteLLMGateway, model: str = "m") -> Sequence[TextChunk | Finished]:
-    async with aclosing(gateway.stream(model, "Kısa yaz.", MESSAGES, 100)) as stream:
+async def _read(
+    gateway: LiteLLMGateway, model: str = "m", effort: ReasoningEffort | None = None
+) -> Sequence[TextChunk | Finished]:
+    async with aclosing(gateway.stream(model, "Kısa yaz.", MESSAGES, 100, effort)) as stream:
         return [part async for part in stream]
 
 
@@ -90,7 +93,7 @@ async def test_cevap_parca_parca_gelir_ve_token_sayilariyla_biter() -> None:
     ]
 
 
-async def test_istek_modeli_gecmisi_ve_cevap_sinirini_tasir() -> None:
+async def test_ayar_yokken_istek_yalnizca_modeli_gecmisi_ve_siniri_tasir() -> None:
     litellm = FakeLiteLLM(m=Body(_sse(STOP, USAGE, DONE)))
 
     await _read(litellm.gateway())
@@ -109,6 +112,15 @@ async def test_istek_modeli_gecmisi_ve_cevap_sinirini_tasir() -> None:
         "stream": True,
         "stream_options": {"include_usage": True},
     }
+
+
+@pytest.mark.parametrize("effort", ["none", "low", "medium"])
+async def test_dusunme_ayari_istekte_gider(effort: ReasoningEffort) -> None:
+    litellm = FakeLiteLLM(m=Body(_sse(STOP, USAGE, DONE)))
+
+    await _read(litellm.gateway(), effort=effort)
+
+    assert json.loads(litellm.requests[0].content)["reasoning_effort"] == effort
 
 
 async def test_onbellek_tokenlari_okunur() -> None:
@@ -184,7 +196,9 @@ async def test_yarida_kalan_cevap_tamamlanmis_sayilmaz(
     received: list[TextChunk | Finished] = []
 
     async def _collect() -> None:
-        async with aclosing(FakeLiteLLM(m=Body(*parts)).gateway().stream("m", "", [], 1)) as stream:
+        async with aclosing(
+            FakeLiteLLM(m=Body(*parts)).gateway().stream("m", "", [], 1, None)
+        ) as stream:
             async for part in stream:
                 received.append(part)
 
@@ -288,7 +302,7 @@ async def test_hizli_hatalar_saglam_hesabi_kapatmaz() -> None:
 
 async def test_yarida_birakilan_akisin_baglantisi_kapanir() -> None:
     body = Body(_sse(MER), _sse(HABA))
-    async with aclosing(FakeLiteLLM(m=body).gateway().stream("m", "", [], 1)) as stream:
+    async with aclosing(FakeLiteLLM(m=body).gateway().stream("m", "", [], 1, None)) as stream:
         assert await anext(stream) == TextChunk("Mer")
 
     assert body.closed

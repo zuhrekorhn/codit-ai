@@ -93,7 +93,7 @@ def test_istek_kisa_ve_modelin_gecit_adiyla_gider(
     admin_client.post(TRY)
 
     (sent,) = litellm.sent
-    assert (sent["model"], sent["max_tokens"]) == ("fake-chat", 64)
+    assert (sent["model"], sent["max_tokens"]) == ("fake-chat", 1_000)
     assert [message["role"] for message in sent["messages"]] == ["system", "user"]
 
 
@@ -105,6 +105,54 @@ def test_modelin_cevap_siniri_daha_kisaysa_o_gecerlidir(
     admin_client.post(TRY)
 
     assert litellm.sent[0]["max_tokens"] == 10
+
+
+@pytest.mark.parametrize("saved", ["none", "low", "medium"])
+@pytest.mark.parametrize("body", [None, {}])
+def test_ayar_gonderilmezse_katalogdaki_denenir(
+    admin_client: TestClient,
+    litellm: FakeLiteLLM,
+    empty_database_url: str,
+    saved: str,
+    body: dict[str, Any] | None,
+) -> None:
+    _set(empty_database_url, reasoning_effort=saved)
+
+    admin_client.post(TRY, json=body)
+
+    assert litellm.sent[0]["reasoning_effort"] == saved
+
+
+def test_kaydedilmemis_ayar_denenir_ve_kaydedilmez(
+    admin_client: TestClient, litellm: FakeLiteLLM, empty_database_url: str
+) -> None:
+    _set(empty_database_url, reasoning_effort="low")
+
+    admin_client.post(TRY, json={"reasoning_effort": "none"})
+
+    assert litellm.sent[0]["reasoning_effort"] == "none"
+    assert admin_client.get(f"{URL}/{FAKE_MODEL_ID}").json()["reasoning_effort"] == "low"
+
+
+def test_null_gonderilirse_model_ayarsiz_denenir(
+    admin_client: TestClient, litellm: FakeLiteLLM, empty_database_url: str
+) -> None:
+    _set(empty_database_url, reasoning_effort="low")
+
+    admin_client.post(TRY, json={"reasoning_effort": None})
+
+    assert "reasoning_effort" not in litellm.sent[0]
+
+
+@pytest.mark.parametrize("effort", ["high", "", 1])
+def test_gecersiz_ayar_modele_gitmeden_reddedilir(
+    admin_client: TestClient, litellm: FakeLiteLLM, effort: str | int
+) -> None:
+    response = admin_client.post(TRY, json={"reasoning_effort": effort})
+
+    assert (response.status_code, response.json()["code"]) == (422, "validation_failed")
+    assert response.json()["errors"] == [{"field": "reasoning_effort", "code": "invalid"}]
+    assert litellm.sent == []
 
 
 def test_litellmde_olmayan_ad_modele_istek_gitmeden_bulunur(

@@ -10,6 +10,7 @@ from typing import Literal
 
 from model_service.domain.completion import ChatMessage, ProviderError, TextChunk
 from model_service.domain.managed_model import KindMismatchError, ManagedModel
+from model_service.domain.selection import ReasoningEffort
 from model_service.ports.managed_models import ManagedModels
 from model_service.ports.model_gateway import ModelDirectory, ModelGateway
 
@@ -19,10 +20,11 @@ TryError = Literal[
     "unknown_model", "auth_failed", "rate_limited", "rejected", "timeout", "provider_error"
 ]
 
-# Gerçek modelde her deneme ücretlidir, bu yüzden soru ve cevap kısadır.
+# Gerçek modelde her deneme ücretlidir, bu yüzden soru ve cevap kısadır. Sınır yine de geniş,
+# çünkü düşünme token'ları da ondan düşer ve dar sınırda cevap boş kalırdı.
 SYSTEM_PROMPT = "Kısa cevap ver."
 QUESTION = "Merhaba"
-MAX_OUTPUT_TOKENS = 64
+MAX_OUTPUT_TOKENS = 1_000
 TIME_LIMIT_SECONDS = 20.0
 
 # ProviderError'ın nedeni ve admin'in gördüğü karşılığı. Diğer 4xx kodları rejected,
@@ -54,11 +56,17 @@ class TryModel:
         self._directory = directory
         self._gateway = gateway
 
-    async def __call__(self, model_id: uuid.UUID) -> TryResult:
+    async def __call__(
+        self,
+        model_id: uuid.UUID,
+        reasoning_effort: ReasoningEffort | Literal["saved"] | None = "saved",
+    ) -> TryResult:
+        """Ayar "saved" ise katalogdaki kullanılır, None ise model ayarsız denenir."""
         model = await self._models.get(model_id)
         # Cevap sınırı yalnızca metin modelinde doludur (tables.py, token_limits).
         if model.max_output_tokens is None:
             raise KindMismatchError
+        effort = model.reasoning_effort if reasoning_effort == "saved" else reasoning_effort
         started = time.monotonic()
         answer: str | None = None
         error: TryError | None = None
@@ -67,7 +75,9 @@ class TryModel:
         else:
             try:
                 async with asyncio.timeout(TIME_LIMIT_SECONDS):
-                    answer = await self._ask(model, min(MAX_OUTPUT_TOKENS, model.max_output_tokens))
+                    answer = await self._ask(
+                        model, min(MAX_OUTPUT_TOKENS, model.max_output_tokens), effort
+                    )
             except TimeoutError:
                 error = "timeout"
             except ProviderError as failure:
@@ -76,10 +86,12 @@ class TryModel:
         logger.info("model.tried", extra={"model_id": str(model_id), "error": error})
         return TryResult(error, answer, round((time.monotonic() - started) * 1000))
 
-    async def _ask(self, model: ManagedModel, max_output_tokens: int) -> str:
+    async def _ask(
+        self, model: ManagedModel, max_output_tokens: int, effort: ReasoningEffort | None
+    ) -> str:
         question = [ChatMessage("user", QUESTION)]
         parts = self._gateway.stream(
-            model.gateway_model_name, SYSTEM_PROMPT, question, max_output_tokens
+            model.gateway_model_name, SYSTEM_PROMPT, question, max_output_tokens, effort
         )
         async with aclosing(parts):
             return "".join([part.text async for part in parts if isinstance(part, TextChunk)])

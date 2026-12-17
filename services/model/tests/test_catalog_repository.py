@@ -78,10 +78,23 @@ async def test_model_butun_token_fiyatlariyla_okunur(engine: AsyncEngine) -> Non
     assert (model.kind, model.status) == ("text", "active")
     assert model.gateway_model_name == "fake-chat"
     assert (model.context_window, model.max_output_tokens) == (128_000, 4_096)
+    assert model.reasoning_effort is None
     assert set(model.prices) == {
         TokenPrice(300_000_000, 1_500_000_000, None, None, STARTED_AT),
         TokenPrice(1, 2, 3, 4, LATER, LongInputPrice(5, 6, 7, 8, 9)),
     }
+
+
+async def test_model_dusunme_ayariyla_okunur(engine: AsyncEngine) -> None:
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(models).where(models.c.id == FAKE_MODEL_ID).values(reasoning_effort="low")
+        )
+
+    model = await SqlCatalog(engine).model(FAKE_MODEL_ID)
+
+    assert model is not None
+    assert model.reasoning_effort == "low"
 
 
 async def test_gorsel_modelinin_token_fiyati_yoktur(engine: AsyncEngine) -> None:

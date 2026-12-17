@@ -307,7 +307,13 @@ paths:
         Servis önce modelin geçit adını LiteLLM'in model listesinde arar. LiteLLM olmayan
         ad için 400 döner, sağlayıcı isteği reddedince de 400 gelebilir. İkisi yalnızca
         listeye bakınca ayırt edilir. Ad listede varsa modele sabit, kısa bir mesaj gider.
-        Cevap en fazla 64 token olur ve 20 saniye beklenir. İstek tekrar denenmez.
+        Cevap, düşünme token'ları dahil en fazla 1.000 token olur ve 20 saniye beklenir.
+        Modelin kendi cevap sınırı daha kısaysa o geçerlidir. İstek tekrar denenmez.
+
+        Düşünme ayarı kaydedilmeden önce denenebilir. reasoning_effort gönderilirse model
+        o ayarla, null gönderilirse ayarsız denenir. Gövde ya da alan hiç gönderilmezse
+        katalogdaki ayar kullanılır. Gönderilen ayar kaydedilmez. Modelin desteklemediği
+        ayar rejected hatası verir.
 
         Modelin hatası bu ucun hatası değildir. O durumda da 200 döner, hata error
         alanında yazar. Sağlayıcının hata metni gönderilmez.
@@ -315,6 +321,16 @@ paths:
         Deneme bir değişiklik olmadığı için denetim kaydına yazılmaz. Gerçek modelde küçük
         bir ücreti vardır, bu ücret kullanım kayıtlarına girmez.
       security: [{ userBearer: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reasoning_effort:
+                  description: Yalnızca bu denemede kullanılacak ayar.
+                  anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
       responses:
         "200":
           description: Denemenin sonucu.
@@ -323,7 +339,7 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "422":
-          description: Model metin modeli değil (kind_mismatch).
+          description: Model metin modeli değil (kind_mismatch) ya da ayar geçersiz (validation_failed).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503":
           description: LiteLLM'e ulaşılamıyor, model denenemedi (service_unavailable).
@@ -617,6 +633,10 @@ paths:
         Sistem promptunu chat göndermez. Metni ve sürümü bu serviste durur, her isteğin
         başına eklenir. Kullanılan sürüm son olayda system_prompt_version alanında döner.
 
+        Düşünme ayarını da chat göndermez. Her model katalogdaki kendi ayarıyla çağrılır,
+        yedek model de ana modelin değil kendi ayarını kullanır. Ayar boşsa sağlayıcıya
+        hiç gönderilmez.
+
         Önce istek doğrulanır ve bu mesaj için daha önce cevap üretilip üretilmediğine
         bakılır. Geçmiş, tahminde birinci tercih için yapılan kırpmanın aynısıyla kısaltılır.
         Son soru yine de sığmıyorsa 422 context_too_long döner; tahminden geçen istekte bu,
@@ -860,7 +880,7 @@ components:
         answer:
           type: [string, "null"]
           description: >
-            Modelin cevabı. Hata varsa null. Bazı modeller kısa sınırı düşünmeye harcar,
+            Modelin cevabı. Hata varsa null. Model sınırın tamamını düşünmeye harcayabilir,
             o zaman hata olmadan da boş yazı dönebilir.
         latency_ms: { type: integer, minimum: 0, description: Cevabın ya da hatanın gelme süresi. }
 

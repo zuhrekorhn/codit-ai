@@ -35,6 +35,7 @@ from model_service.domain.pricing import TokenPrice, price_at
 from model_service.domain.selection import (
     COMPLETION_DEADLINE,
     CatalogModel,
+    ReasoningEffort,
     RoutingUnavailableError,
 )
 from model_service.domain.system_prompt import SYSTEM_PROMPT, SystemPrompt
@@ -87,6 +88,7 @@ class _Candidate:
     gateway_model_name: str
     context_window: int
     max_output_tokens: int
+    reasoning_effort: ReasoningEffort | None
     price: TokenPrice
 
 
@@ -153,7 +155,14 @@ def _candidate(model: CatalogModel, request: CompletionRequest, now: datetime) -
     if price is None or model.context_window is None or model.max_output_tokens is None:
         return None
     limit = min(request.max_output_tokens, model.max_output_tokens)
-    return _Candidate(model.id, model.gateway_model_name, model.context_window, limit, price)
+    return _Candidate(
+        model.id,
+        model.gateway_model_name,
+        model.context_window,
+        limit,
+        model.reasoning_effort,
+        price,
+    )
 
 
 def _trimmed(request: CompletionRequest, primary: _Candidate) -> CompletionRequest:
@@ -269,6 +278,7 @@ class Completion:
             self._system_prompt.text,
             self._request.messages,
             candidate.max_output_tokens,
+            candidate.reasoning_effort,
         )
         async with aclosing(stream):
             while True:

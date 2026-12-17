@@ -17,6 +17,9 @@ from model_service.domain.pricing import (
 SelectionMode = Literal["auto", "manual", "trial"]
 ModelKind = Literal["text", "image", "video"]
 ModelStatus = Literal["test", "active", "inactive"]
+# Modelin cevaptan önce ne kadar düşüneceği. "none" düşünmeyi kapatır, None ise ayarın
+# belirtilmediğini söyler ve sağlayıcının varsayılanı geçerli olur.
+ReasoningEffort = Literal["none", "low", "medium"]
 
 # Bir cevabın süre sınırı (services/chat/SCHEMA.md). Bu süre içinde başlayacak zam da
 # hesaba katılır, çünkü cevap isteği o zamdan sonra gelebilir.
@@ -44,6 +47,7 @@ class CatalogModel:
     gateway_model_name: str
     context_window: int | None
     max_output_tokens: int | None
+    reasoning_effort: ReasoningEffort | None
     prices: tuple[TokenPrice, ...]
 
 

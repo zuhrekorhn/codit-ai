@@ -28,13 +28,12 @@ from model_service.domain.managed_model import (
     NewModel,
     PriceAmounts,
     Provider,
-    ReasoningEffort,
 )
 from model_service.domain.model_change import (
     FieldLockedError,
     ModelChanges,
 )
-from model_service.domain.selection import ModelKind, ModelStatus
+from model_service.domain.selection import ModelKind, ModelStatus, ReasoningEffort
 
 # Model eklendikten sonra hiç değişmeyen alanlar.
 LOCKED = {"code", "provider", "gateway", "kind"}
@@ -190,6 +189,16 @@ class AdminModelBody(BaseModel):
         )
 
 
+class TryBody(BaseModel):
+    """Alan hiç gönderilmezse katalogdaki ayar denenir, null gönderilirse ayarsız denenir."""
+
+    reasoning_effort: ReasoningEffort | None = None
+
+
+# İstek gövdesiz gelirse kullanılır. Hiçbir alanı gönderilmemiş sayılır.
+EMPTY_TRY = TryBody()
+
+
 class TryResultBody(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -244,8 +253,9 @@ def admin_models_router(models: ManageModels, try_model: TryModel) -> APIRouter:
             return AdminModelBody.of(await models.deactivate(actor, model_id))
 
     @router.post("/{model_id}/try", operation_id="adminTryModel", responses=NOT_FOUND)
-    async def try_one_model(model_id: uuid.UUID) -> TryResultBody:
+    async def try_one_model(model_id: uuid.UUID, body: TryBody = EMPTY_TRY) -> TryResultBody:
+        effort = body.reasoning_effort if "reasoning_effort" in body.model_fields_set else "saved"
         with problems():
-            return TryResultBody.model_validate(await try_model(model_id))
+            return TryResultBody.model_validate(await try_model(model_id, effort))
 
     return router

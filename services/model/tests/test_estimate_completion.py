@@ -44,6 +44,7 @@ def _model(*prices: TokenPrice, window: int = 100_000, max_output: int = 1_000) 
         gateway_model_name="m",
         context_window=window,
         max_output_tokens=max_output,
+        reasoning_effort=None,
         prices=prices,
     )
 
