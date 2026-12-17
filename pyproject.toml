@@ -83,5 +83,7 @@ plugins = ["pydantic.mypy"]
 # importlib: farklı servislerde aynı adlı test dosyaları (test_health.py) çakışmasın.
 addopts = "-ra --strict-markers --strict-config --import-mode=importlib"
 testpaths = ["tests", "libs", "services"]
+# scripts/ altındaki sınav betikleri birbirini ve testler onları adıyla import eder.
+pythonpath = ["scripts"]
 # Test adları Türkçe. Bu ayar olmadan pytest hata çıktısında Türkçe harfleri okunmaz kodlarla yazıyor.
 disable_test_id_escaping_and_forfeit_all_rights_to_community_support = true
