@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { price } from "@/test/models";
+import { LONG_PRICE, price } from "@/test/models";
 
 import { PriceHistory } from "./price-history";
 
@@ -45,6 +45,16 @@ test("fiyatlar durumlarıyla görünür, yalnızca planlanan fiyat silinebilir",
   expect(texts[2]).not.toMatch(/Önbellek/);
   expect(within(rows()[0]!).getByRole("button")).toBe(opener());
   expect(screen.getAllByRole("button")).toHaveLength(1);
+});
+
+test("zamlı fiyat kendi satırında yazar", () => {
+  render(<PriceHistory prices={[price(LONG_PRICE), price({ id: "p0", state: "past" })]} />);
+
+  const texts = rows().map((row) => row.textContent?.replaceAll("\u00a0", " "));
+  expect(texts[0]).toMatch(
+    /Giriş 272\.000 token'ı geçince okuma 6,00 \$, yazma 22,50 \$, önbellekten okuma 0,60 \$/,
+  );
+  expect(texts[1]).not.toMatch(/geçince/);
 });
 
 test("silmeden önce hangi fiyatın silineceği yazar, vazgeçince istek gitmez", async () => {

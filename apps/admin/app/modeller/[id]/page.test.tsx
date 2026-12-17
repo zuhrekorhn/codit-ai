@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { loadAdmin } from "@/lib/admin";
 import { loadModel } from "@/lib/models";
 import { loadPrices } from "@/lib/prices";
-import { model, price } from "@/test/models";
+import { LONG_PRICE, model, price } from "@/test/models";
 
 import Page from "./page";
 
@@ -33,6 +33,13 @@ async function open(loaded: Awaited<ReturnType<typeof loadModel>>) {
 
 // Başlığı verilen satırın değeri.
 const valueOf = (name: string) => screen.getByText(name).nextElementSibling?.textContent;
+
+test("uzun girişte zam varsa fiyat kartında yazar", async () => {
+  const current_price = price(LONG_PRICE);
+  await open({ status: "ready", model: model({ current_price }) });
+
+  expect(screen.getByText(/Giriş 272\.000 token'ı geçince okuma 6,00/)).toBeDefined();
+});
 
 test("modelin bütün bilgileri görünür", async () => {
   const price = { ...model().current_price, cache_read_per_mtok: 30_000_000 };

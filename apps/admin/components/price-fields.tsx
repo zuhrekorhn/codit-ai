@@ -4,9 +4,10 @@ import { useRef, useState } from "react";
 
 import type { PriceAmounts } from "@codit/api-client";
 
-import { FIELD_TEXT } from "@/lib/field-text";
-import { type PriceErrors, readTokenPrice } from "@/lib/price-form";
-import { priceText, usdInput, usdText } from "@/lib/price-text";
+import { FIELD_TEXT, LONG_INPUT_TEXT } from "@/lib/field-text";
+import { LONG_INPUT, type PriceErrors, readTokenPrice } from "@/lib/price-form";
+import { longPriceText, priceText, usdInput, usdText } from "@/lib/price-text";
+import { tokenCountText } from "@/lib/token-count";
 
 import { FieldGrid } from "./model-form";
 import { TextField } from "./text-field";
@@ -17,13 +18,14 @@ type Props = { errors: PriceErrors; current?: PriceAmounts };
 export function PriceFields({ errors, current }: Props) {
   const fieldsRef = useRef<HTMLFieldSetElement>(null);
   const [price, setPrice] = useState(current);
+  const [hasLongInput, setHasLongInput] = useState(current?.long_above_tokens != null);
 
   const written = (amount?: number | null) => (amount == null ? "" : usdInput(amount));
 
   function summarize() {
     const form = new FormData();
     for (const input of fieldsRef.current!.querySelectorAll("input")) {
-      form.set(input.name, input.value);
+      if (input.type !== "checkbox" || input.checked) form.set(input.name, input.value);
     }
     setPrice(readTokenPrice(form).price);
   }
@@ -62,6 +64,66 @@ export function PriceFields({ errors, current }: Props) {
           error={errors.cache_write_per_mtok}
         />
       </FieldGrid>
+      <div className="flex flex-col gap-1.5 border-t pt-4 text-sm">
+        <label className="flex items-center gap-2 font-medium">
+          <input
+            type="checkbox"
+            name={LONG_INPUT}
+            checked={hasLongInput}
+            onChange={(event) => setHasLongInput(event.currentTarget.checked)}
+            aria-describedby={`${LONG_INPUT}-aciklama`}
+            className="size-4 accent-primary"
+          />
+          {LONG_INPUT_TEXT.label}
+        </label>
+        <p id={`${LONG_INPUT}-aciklama`} className="text-muted-foreground">
+          {LONG_INPUT_TEXT.hint}
+        </p>
+      </div>
+      {hasLongInput && (
+        <>
+          <TextField
+            name="long_above_tokens"
+            defaultValue={
+              current?.long_above_tokens == null ? "" : tokenCountText(current.long_above_tokens)
+            }
+            label={`${FIELD_TEXT.long_above_tokens.label} (token)`}
+            hint={FIELD_TEXT.long_above_tokens.hint}
+            inputMode="numeric"
+            error={errors.long_above_tokens}
+          />
+          <FieldGrid>
+            <TextField
+              name="long_input_per_mtok"
+              defaultValue={written(current?.long_input_per_mtok)}
+              {...FIELD_TEXT.long_input_per_mtok}
+              inputMode="decimal"
+              error={errors.long_input_per_mtok}
+            />
+            <TextField
+              name="long_output_per_mtok"
+              defaultValue={written(current?.long_output_per_mtok)}
+              {...FIELD_TEXT.long_output_per_mtok}
+              inputMode="decimal"
+              error={errors.long_output_per_mtok}
+            />
+            <TextField
+              name="long_cache_read_per_mtok"
+              defaultValue={written(current?.long_cache_read_per_mtok)}
+              {...FIELD_TEXT.long_cache_read_per_mtok}
+              inputMode="decimal"
+              error={errors.long_cache_read_per_mtok}
+            />
+            <TextField
+              name="long_cache_write_per_mtok"
+              defaultValue={written(current?.long_cache_write_per_mtok)}
+              {...FIELD_TEXT.long_cache_write_per_mtok}
+              inputMode="decimal"
+              error={errors.long_cache_write_per_mtok}
+            />
+          </FieldGrid>
+        </>
+      )}
       <p role="status" className="text-sm text-muted-foreground">
         {price ? summaryText(price) : "Okuma ve yazma ücretini yazınca özeti burada görünür."}
       </p>
@@ -72,5 +134,6 @@ export function PriceFields({ errors, current }: Props) {
 function summaryText(price: PriceAmounts) {
   const cache = (amount: number | null) => (amount === null ? "yok" : usdText(amount));
   const { cache_read_per_mtok: read, cache_write_per_mtok: write } = FIELD_TEXT;
-  return `${priceText(price)}. ${read.label}: ${cache(price.cache_read_per_mtok)}. ${write.label}: ${cache(price.cache_write_per_mtok)}.`;
+  const long = longPriceText(price);
+  return `${priceText(price)}. ${read.label}: ${cache(price.cache_read_per_mtok)}. ${write.label}: ${cache(price.cache_write_per_mtok)}.${long ? ` ${long}.` : ""}`;
 }

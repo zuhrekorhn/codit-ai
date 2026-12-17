@@ -38,6 +38,31 @@ export const FIELD_TEXT = {
     label: "Önbelleğe yazma",
     hint: "Metni ilk kez hatırlatmanın fiyatı. Yoksa boş bırak.",
   },
+  long_above_tokens: {
+    label: "Uzun giriş sınırı",
+    hint: "Modele giden metin bu uzunluğu geçince zam başlar. Örneğin OpenAI'da 272.000.",
+  },
+  long_input_per_mtok: {
+    label: "Zamlı okuma ücreti",
+    hint: "Sınır geçilince okunan metnin tamamı için ödediğimiz tutar.",
+  },
+  long_output_per_mtok: {
+    label: "Zamlı yazma ücreti",
+    hint: "Sınır geçilince yazılan cevap için ödediğimiz tutar.",
+  },
+  long_cache_read_per_mtok: {
+    label: "Zamlı önbellekten okuma",
+    hint: "Sınır geçilince önbellekten okumanın fiyatı. Yoksa boş bırak.",
+  },
+  long_cache_write_per_mtok: {
+    label: "Zamlı önbelleğe yazma",
+    hint: "Sınır geçilince önbelleğe yazmanın fiyatı. Yoksa boş bırak.",
+  },
+};
+
+export const LONG_INPUT_TEXT = {
+  label: "Uzun girişte fiyat artıyor",
+  hint: "Bazı sağlayıcılar çok uzun sohbette isteğin tamamını zamlı fiyattan ücretler. Fiyat sayfasında böyle bir zam yoksa işaretleme.",
 };
 
 export const TOKEN_PRICE_NOTE =

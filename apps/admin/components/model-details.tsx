@@ -9,7 +9,7 @@ import { CHANGE_RULES_FIRST } from "@/lib/change-status";
 import { FIELD_TEXT, TOKEN_PRICE_NOTE } from "@/lib/field-text";
 import { CAPABILITIES, isKnownCapability } from "@/lib/model-form";
 import { KIND_TEXT, PROVIDER_TEXT } from "@/lib/model-text";
-import { shortPriceText, usdText } from "@/lib/price-text";
+import { longPriceText, shortPriceText, usdText } from "@/lib/price-text";
 import { ruleName } from "@/lib/rule-text";
 import { timeText } from "@/lib/time-text";
 
@@ -109,6 +109,9 @@ function PriceCard({ model }: { model: AdminModel }) {
           {cachePrice(price.cache_write_per_mtok)}
         </Figure>
       </Figures>
+      <p className="text-muted-foreground">
+        {longPriceText(price) ?? "Uzun girişte zam tanımlı değil."}
+      </p>
     </Card>
   );
 }

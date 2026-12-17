@@ -61,3 +61,39 @@ test("her yanlış alanın hatası ayrı döner", () => {
 
   expect(Object.keys(errors ?? {})).toEqual(["output_per_mtok", "cache_write_per_mtok"]);
 });
+
+const LONG = {
+  has_long_input: "on",
+  long_above_tokens: "272.000",
+  long_input_per_mtok: "6",
+  long_output_per_mtok: "22,5",
+  long_cache_read_per_mtok: "0,6",
+  long_cache_write_per_mtok: "",
+};
+
+test("zam işaretliyse sınırı ve zamlı fiyatlar da okunur", () => {
+  expect(read(LONG).price).toMatchObject({
+    input_per_mtok: 300_000_000,
+    long_above_tokens: 272_000,
+    long_input_per_mtok: 600_000_000,
+    long_output_per_mtok: 2_250_000_000,
+    long_cache_read_per_mtok: 60_000_000,
+    long_cache_write_per_mtok: null,
+  });
+});
+
+test("zam işaretli değilse zamlı fiyat gönderilmez", () => {
+  const { price } = read({ ...LONG, has_long_input: "" });
+
+  expect(Object.keys(price ?? {}).filter((name) => name.startsWith("long_"))).toEqual([]);
+});
+
+test("zam işaretliyse sınır, okuma ve yazma ücreti boş bırakılamaz", () => {
+  const empty = { long_above_tokens: "", long_input_per_mtok: "", long_output_per_mtok: "" };
+
+  expect(read({ ...LONG, ...empty }).errors).toEqual({
+    long_above_tokens: expect.stringMatching(/Tam sayı yaz/),
+    long_input_per_mtok: expect.stringMatching(/boş bırakma/),
+    long_output_per_mtok: expect.stringMatching(/boş bırakma/),
+  });
+});
