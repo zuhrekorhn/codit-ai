@@ -68,6 +68,39 @@ model_list:
       model: openai/fake-cut
       api_base: http://fake-provider:9000/v1
       api_key: yok
+  # Aynı adla iki sahte hesap. LiteLLM istekleri ikisine dağıtır. Birinin ilk hesabı hep 429,
+  # diğerininki hep 503 döner, ikinci hesaplar sağlamdır. Yük dengelemeyi bunlarla deniyorum
+  # (scripts/account_pair_check.py).
+  # allowed_fails: 0 hata veren hesabı ilk hatada 5 saniye dinlendirir. Varsayılan ayar 503'te
+  # birkaç hata bekliyor ve tekrar denenen istek yine bozuk hesaba düşebiliyor.
+  - model_name: fake-busy-pair
+    litellm_params:
+      model: openai/fake-busy-pair
+      api_base: http://fake-provider:9000/busy/v1
+      api_key: yok
+    model_info:
+      allowed_fails: 0
+  - model_name: fake-busy-pair
+    litellm_params:
+      model: openai/fake-busy-pair
+      api_base: http://fake-provider:9000/steady/v1
+      api_key: yok
+    model_info:
+      allowed_fails: 0
+  - model_name: fake-down-pair
+    litellm_params:
+      model: openai/fake-down-pair
+      api_base: http://fake-provider:9000/down/v1
+      api_key: yok
+    model_info:
+      allowed_fails: 0
+  - model_name: fake-down-pair
+    litellm_params:
+      model: openai/fake-down-pair
+      api_base: http://fake-provider:9000/steady/v1
+      api_key: yok
+    model_info:
+      allowed_fails: 0
   # Katalogda olmayan iki model. Panelden yeni model eklemeyi bunlarla deniyorum.
   # Kataloğa eklenen model silinmez ve geçit adı bir kez kullanılır. Bu yüzden biri
   # denemeler, diğeri yönetime yapacağım gösterim için ayrıldı.

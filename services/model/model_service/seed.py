@@ -71,6 +71,20 @@ FAKE_MODELS = [
         "Yarıda kesilen sahte model",
         is_active=False,
     ),
+    FakeModel(
+        UUID("5e1d0000-0000-4000-8000-00000000000d"),
+        UUID("5e1d0000-0000-4000-8000-00000000000e"),
+        "fake-busy-pair",
+        "Bir hesabı dolu sahte model",
+        is_active=False,
+    ),
+    FakeModel(
+        UUID("5e1d0000-0000-4000-8000-00000000000f"),
+        UUID("5e1d0000-0000-4000-8000-000000000010"),
+        "fake-down-pair",
+        "Bir hesabı çökmüş sahte model",
+        is_active=False,
+    ),
 ]
 RULE_IDS = {
     "default": UUID("5e1d0000-0000-4000-8000-000000000003"),

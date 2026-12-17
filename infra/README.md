@@ -379,7 +379,7 @@ $pw = (Select-String -Path .env -Pattern '^KEYCLOAK_DB_PASSWORD=(.*)$').Matches[
 
 LiteLLM model geçididir. `model` servisi metin isteklerini ona gönderir, o da isteği doğru sağlayıcıya iletir. Sağlayıcı anahtarları yalnızca LiteLLM'de durur. Ayarları `infra/litellm/config.yaml` dosyasında. Neden veritabanı kullanmadığı, tekrar denemeyi neden yapmadığı ve harcama tavanının nerede durduğu ADR 0010'da anlatılıyor.
 
-İçinde OpenAI'ın modelleri ve yedi sahte model var. OpenAI'ın anahtarını `.env`'deki `OPENAI_API_KEY`'den okur ve bu modellerde her istek ücretlidir. Anahtar boşsa yalnızca OpenAI'ın modelleri hata verir, sahte modeller çalışmaya devam eder. Sahte modeller sağlayıcıya gitmez ve para harcamaz.
+İçinde OpenAI'ın modelleri ve dokuz sahte model var. OpenAI'ın anahtarını `.env`'deki `OPENAI_API_KEY`'den okur ve bu modellerde her istek ücretlidir. Anahtar boşsa yalnızca OpenAI'ın modelleri hata verir, sahte modeller çalışmaya devam eder. Sahte modeller sağlayıcıya gitmez ve para harcamaz.
 
 Yeni bir OpenAI modeli eklemek için bu dosyayı değiştirmek gerekmez. `openai/*` satırı anahtarın açtığı bütün modelleri tanıtır. Modeli panelden, "Sağlayıcıdaki model adı" alanına `openai/gpt-6-sol` gibi önekli adını yazarak eklerim. Panelden eklenip açılmayan bir modeli kullanıcılar göremez.
 
@@ -406,7 +406,7 @@ $r = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:4000/v1/chat/compl
 
 Ekranda sahte modelin cevabı görünür. Son satır cevabı UTF-8 olarak okuyor. Windows PowerShell 5.1'in `Invoke-RestMethod` komutu bu cevaptaki Türkçe harfleri bozuk gösteriyor, bu yüzden onu kullanmadım. İstek gövdesine `"stream": true` eklenirse cevap parça parça (SSE) gelir. Bunu görmek için `curl.exe -N` kullanılabilir.
 
-Yedi sahte model var:
+Dokuz sahte model var:
 
 | Model | Ne yapar |
 |---|---|
@@ -415,14 +415,16 @@ Yedi sahte model var:
 | `fake-slow` | 40 saniye boyunca yarım saniyede bir kelime gönderir. Kopan bağlantıyı ve kapanışı bununla deniyorum. |
 | `fake-error` | Hiç başlamadan `503` döner. |
 | `fake-cut` | Beş kelimeden sonra bağlantıyı kapatır. |
+| `fake-busy-pair` | Aynı adla iki hesabı var. Biri hep `429` döner, diğeri bir saniye sonra cevap verir. |
+| `fake-down-pair` | Bunun da iki hesabı var. Biri hep `503` döner, diğeri bir saniye sonra cevap verir. |
 | `fake-new` | Kısa bir cevap döner. Panelden model eklemeyi bununla deniyorum. |
 | `fake-demo` | Kısa bir cevap döner. Yönetime yapacağım gösterimde panelden ekleyeceğim. |
 
-`fake-slow`, `fake-error` ve `fake-cut` kataloğa kapalı eklenir, yoksa kullanıcının model listesinde görünürlerdi. Denemek için panelden açarım.
+`fake-slow`, `fake-error`, `fake-cut` ve iki hesaplı modeller kataloğa kapalı eklenir, yoksa kullanıcının model listesinde görünürlerdi. Denemek için panelden açarım.
 
 `fake-new` ve `fake-demo` başlangıçta katalogda yoktur, panelden eklenir. Katalogdan model silinmediği için ikisini ayırdım, denemem gösterimdeki adı harcamasın diye.
 
-`fake-slow`, `fake-error` ve `fake-cut` modellerinin cevabını `fake-provider` üretir (`infra/fake-provider/server.py`). LiteLLM ona gerçek bir sağlayıcıya gider gibi gider. Dışarıya port açmaz. `docker compose logs fake-provider` her isteğin nasıl bittiğini gösterir. `fake-slow disconnected` satırı, cevap durdurulunca sağlayıcıya giden çağrının da kesildiğini söyler.
+Kapalı gelen bu beş modelin cevabını `fake-provider` üretir (`infra/fake-provider/server.py`). LiteLLM ona gerçek bir sağlayıcıya gider gibi gider. Dışarıya port açmaz. `docker compose logs fake-provider` her isteğin nasıl bittiğini gösterir. `fake-slow disconnected` satırı, cevap durdurulunca sağlayıcıya giden çağrının da kesildiğini söyler.
 
 `config.yaml`'ı değiştirdikten sonra LiteLLM'i yeniden başlatmak gerekir:
 
@@ -435,6 +437,20 @@ docker compose --profile llm restart litellm
 ```
 docker compose --profile llm up -d --no-deps litellm
 ```
+
+### Bir hesap bozukken denemek
+
+Aynı modeli iki sağlayıcı hesabına dağıtmaya yük dengeleme deniyor. Gerçek bir ikinci hesabım henüz yok, bu yüzden hesaplardan biri bozulunca ne olduğunu sahte hesaplarla deniyorum. `fake-busy-pair` ve `fake-down-pair` bunun için var. Şu komut ikisine de 100'er istek gönderir ve kaçının cevaplandığını yazar:
+
+```
+uv run python scripts/account_pair_check.py
+```
+
+İstekler `chat`'in kullandığı uçtan geçer, yani `model` servisinin devre kesicisi de denenir. Aynı anda 20 istek gider, `--parallel 1` yazınca istekler sırayla gider. Cevapsız kalan istek varsa betik 1 koduyla kapanır. Devre kesici açıldıysa yeniden denemeden önce yarım dakika beklemek gerekir.
+
+Şu an iki deneme de geçmiyor. 17 Aralık 2026'da 20 eşzamanlı istekle `fake-busy-pair` 100 istekten 87 ve 95'ini, `fake-down-pair` ise 15 ve 18'ini cevapladı. `model` isteği ikinci kez denemiyor, `503`'ler de devre kesiciyi açıp sağlam hesabı da kapatıyor. İkisini de #312'nin sonraki PR'larında düzelteceğim.
+
+Sahte hesapların `allowed_fails: 0` ayarı, hata veren hesabı ilk hatada 5 saniye dinlendirir. Varsayılan ayar `503`'te birkaç hata bekliyor.
 
 ## Her şeyin çalıştığını görmek
 

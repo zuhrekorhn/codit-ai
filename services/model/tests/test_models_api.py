@@ -37,9 +37,11 @@ def _names(client: TestClient) -> list[str]:
 
 def test_aktif_metin_modelleri_listelenir(client: TestClient) -> None:
     assert _names(client) == [
+        "Bir hesabı dolu sahte model",
         "Örnek model",
         "Yarıda kesilen sahte model",
         "Ayrıntılı örnek model",
+        "Bir hesabı çökmüş sahte model",
         "Hata veren sahte model",
         "Yavaş sahte model",
     ]

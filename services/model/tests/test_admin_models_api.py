@@ -121,9 +121,11 @@ def test_liste_her_durumdaki_modeli_koda_gore_sirali_doner(
     items = admin_client.get(URL).json()["items"]
 
     assert [(item["code"], item["status"]) for item in items] == [
+        ("fake-busy-pair", "active"),
         ("fake-chat", "active"),
         ("fake-cut", "test"),
         ("fake-detailed", "active"),
+        ("fake-down-pair", "active"),
         ("fake-error", "active"),
         ("fake-slow", "inactive"),
     ]
