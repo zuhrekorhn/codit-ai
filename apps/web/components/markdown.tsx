@@ -1,12 +1,13 @@
 // Modelin markdown ile yazdığı cevabı gösterir. Cevaba güvenilmez: içindeki HTML çalışmaz,
 // bağlantılar yalnızca web ve e-posta adresine gider, görseller kendiliğinden yüklenmez.
 "use client";
-import { type ComponentProps, createContext, memo, useContext } from "react";
+import { type ComponentProps, createContext, memo, useContext, useEffect, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 
 import { blocksOf, withoutPartialEnd } from "@/lib/markdown-text";
+import { decodeMath, encodeMath, hasMath } from "@/lib/math-text";
 
 import { CodeBlock } from "./code-block";
 
@@ -48,6 +49,22 @@ const components: Components = {
       {children}
     </td>
   ),
+  // KaTeX'in ayrı satırda çizdiği formül. Geniş formül de yalnızca kendi kutusunu kaydırır.
+  span: ({ children, className, style, title, "aria-hidden": isHidden }) =>
+    className === "katex-display" ? (
+      <span
+        className="katex-display overflow-x-auto overflow-y-hidden py-1"
+        tabIndex={0}
+        role="group"
+        aria-label="Formül"
+      >
+        {children}
+      </span>
+    ) : (
+      <span className={className} style={style} title={title} aria-hidden={isHidden}>
+        {children}
+      </span>
+    ),
   pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   // Kod bloğunun içindekini CodeBlock biçimlendirir, buradaki sınıflar satır içi kod içindir.
   code: ({ children, className }) => (
@@ -66,32 +83,57 @@ const components: Components = {
   ),
 };
 
+type MathPlugins = typeof import("@/lib/math-plugins");
+let loadedMath: MathPlugins | undefined;
+
 const InLink = createContext(false);
 
 type Props = { text: string; isStreaming: boolean };
 
 export function Markdown({ text, isStreaming }: Props) {
+  const encoded = encodeMath(text, isStreaming);
+  const math = useMath(hasMath(encoded));
   return (
     <div className="flex flex-col gap-3 wrap-anywhere">
-      {blocksOf(isStreaming ? withoutPartialEnd(text) : text).map((block, i) => (
-        <Block key={i} text={block} />
+      {blocksOf(isStreaming ? withoutPartialEnd(encoded) : encoded).map((block, i) => (
+        <Block key={i} text={block} math={hasMath(block) ? math : undefined} />
       ))}
     </div>
   );
 }
 
+// Formül paketi ilk formülde bir kez yüklenir. Yüklenene kadar, ya da yüklenemezse, formülün
+// yazısı görünür.
+function useMath(isNeeded: boolean) {
+  const [math, setMath] = useState(loadedMath);
+  useEffect(() => {
+    if (!isNeeded || math) return;
+    import("@/lib/math-plugins").then(
+      (plugins) => {
+        loadedMath = plugins;
+        setMath(plugins);
+      },
+      () => undefined,
+    );
+  }, [isNeeded, math]);
+  return math;
+}
+
 // memo: metni değişmeyen blok yeniden işlenmez.
-const Block = memo(function Block({ text }: { text: string }) {
-  return (
+const Block = memo(function Block({ text, math }: { text: string; math?: MathPlugins }) {
+  const content = (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      rehypePlugins={[rehypeHighlight]}
+      remarkPlugins={[remarkGfm, ...(math?.remarkPlugins ?? [])]}
+      rehypePlugins={[rehypeHighlight, ...(math?.rehypePlugins ?? [])]}
       urlTransform={(url) => (SAFE_ADDRESS.test(url) ? url : undefined)}
       components={components}
     >
-      {text}
+      {math ? text : decodeMath(text)}
     </ReactMarkdown>
   );
+  if (!math) return content;
+  // Yazının arasındaki geniş formül de sayfayı değil, bu kutuyu kaydırır.
+  return <div className="flex flex-col gap-3 overflow-x-auto overflow-y-hidden">{content}</div>;
 });
 
 function Link({ href, children }: Pick<ComponentProps<"a">, "href" | "children">) {

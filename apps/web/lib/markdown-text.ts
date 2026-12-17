@@ -2,7 +2,8 @@
 
 // Yalnızca işaretlerden oluşan satır: "-", "##", "1.", "```" gibi.
 const ONLY_MARKS = /^\s*(?:[-=*_+#>|:`~\s]+|\d{1,9}[.)])$/;
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+// Kod bloğu listenin ya da alıntının içinde de başlayabilir.
+const FENCE = /^(?:[\s>]|[-*+]\s|\d{1,9}[.)]\s)*(`{3,}|~{3,})/;
 // Boş satırdan sonra en baştan başlayan ve liste olmayan satır her zaman yeni bir bloktur.
 const BLOCK_START = /^(?![-*+]\s|\d{1,9}[.)]\s)\S/;
 // "[1]: adres" gibi tanımlar metnin başka yerindeki bağlantıları tamamlar.
@@ -38,7 +39,7 @@ export function blocksOf(text: string) {
 }
 
 // Hangi satırların kod bloğunun içinde olduğu. Bloğu açan satır içeride sayılmaz.
-function codeLines(lines: string[]) {
+export function codeLines(lines: string[]) {
   let open: string | null = null;
   const isCode = lines.map((line) => {
     const wasOpen = open !== null;
