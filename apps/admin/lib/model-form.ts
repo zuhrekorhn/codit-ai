@@ -2,6 +2,7 @@
 // denetim admin hatayı beklemeden görsün diye var.
 import type { AdminModel, PriceAmounts } from "@codit/api-client";
 
+import { UNSET_EFFORT } from "./model-text";
 import { type PriceFieldName, readTokenPrice } from "./price-form";
 import { NOT_A_TOKEN_COUNT, tokenCount } from "./token-count";
 
@@ -84,6 +85,7 @@ export function readNewModel(form: FormData) {
   if (code && !/^[a-z0-9][a-z0-9-]*$/.test(code)) {
     errors.code = "Yalnızca küçük harf, rakam ve tire kullan, tireyle başlama. Türkçe harf olmaz.";
   }
+  if (!form.get("reasoning_effort")) errors.reasoning_effort = "Bir seçenek seç.";
   const { price, errors: priceErrors } = readTokenPrice(form);
   const value = {
     code,
@@ -108,9 +110,11 @@ function textOf(form: FormData, name: FieldName, errors: FieldErrors) {
 
 const capabilitiesOf = (form: FormData) => form.getAll("capabilities").map(String);
 
-// Boş seçenek "Belirtilmedi" demektir, servise null gider.
-const effortOf = (form: FormData) =>
-  (form.get("reasoning_effort") || null) as AdminModel["reasoning_effort"];
+// Belirtilmedi düzenlemede boş, eklemede UNSET_EFFORT olarak gelir. Servise ikisinde de null gider.
+function effortOf(form: FormData) {
+  const value = form.get("reasoning_effort");
+  return (value && value !== UNSET_EFFORT ? value : null) as AdminModel["reasoning_effort"];
+}
 
 function tokensOf(form: FormData, errors: FieldErrors) {
   const window = tokenCount(form.get("context_window"));

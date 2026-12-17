@@ -7,7 +7,7 @@ import { Button } from "@codit/ui/components/button";
 
 import { FIELD_TEXT } from "@/lib/field-text";
 import { CAPABILITIES, type FieldErrors } from "@/lib/model-form";
-import { EFFORT_TEXT, NO_EFFORT } from "@/lib/model-text";
+import { EFFORT_TEXT, NO_EFFORT, UNSET_EFFORT } from "@/lib/model-text";
 import type { NotSaved } from "@/lib/save-model";
 
 import { FailureText } from "./failure";
@@ -124,7 +124,9 @@ export function EffortField({ model, note, errors }: EffortProps) {
       defaultValue={model?.reasoning_effort ?? ""}
       error={errors.reasoning_effort}
     >
-      <option value="">{NO_EFFORT}</option>
+      {/* Yeni modelde ayar bilerek seçilir. Kendiliğinden Belirtilmedi gelseydi gözden kaçardı. */}
+      {!model && <option value="">Seç</option>}
+      <option value={model ? "" : UNSET_EFFORT}>{NO_EFFORT}</option>
       {Object.entries(EFFORT_TEXT).map(([effort, text]) => (
         <option key={effort} value={effort}>
           {text}

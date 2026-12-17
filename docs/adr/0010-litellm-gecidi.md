@@ -35,6 +35,8 @@ LiteLLM'e yalnızca iç ağdan erişilir. Yerelde portu yalnızca `127.0.0.1`'de
 - **Devre kesici:** `model` servisinin LiteLLM'e açtığı devre, yalnızca LiteLLM'e ulaşılamayınca ve model susunca açılır. LiteLLM'in ilettiği `503` gibi bir cevap devreyi açmaz. Açsaydı tek bir hesabın hatası aynı modelin sağlam hesabını da kapatırdı.
 - **Yedek model:** LiteLLM'de tanımlanmaz. Yedeğe geçmeye router karar verir. Metin akmaya başladıktan sonra yedeğe geçilmez (`docs/ARCHITECTURE.md`, "Kritik akışlar").
 - **`max_tokens`:** `model` servisi her istekte `max_tokens` gönderir, değeri model kataloğundan alır. Katalogdaki sütunu `model` servisini yazarken ekleyeceğim.
+- **Düşünme ayarı** (2026-12-18, #314): LiteLLM dosyasına yazılmaz. Değeri model kataloğunda durur ve `model` onu istekte gönderir. Önce Luna ve Terra'nın ayarı dosyadaydı. Dosyadaki ayar panelde ve kullanım kaydında görünmüyordu, panelden eklenen modeller de ayarsız kalıyordu.
+  - `drop_params` kapalı kalır. Açılsaydı LiteLLM desteklenmeyen ayarı sessizce atardı ve hata gizlenirdi.
 
 ### Log
 LiteLLM mesaj içeriklerini log'a yazmaz (`turn_off_message_logging: true`).

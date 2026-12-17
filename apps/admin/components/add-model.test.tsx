@@ -25,6 +25,7 @@ const VALID = {
   "Sağlayıcıdaki model adı": "fake-new",
   "Bağlam penceresi (token)": "128.000",
   "Cevabın en fazla uzunluğu (token)": "4096",
+  "Düşünme ayarı": "unset",
   "Okuma ücreti (giriş)": "3,5",
   "Yazma ücreti (çıkış)": "15",
 };
@@ -194,6 +195,23 @@ test("bağlantı koptuktan sonra yeniden denenebilir", async () => {
   save();
   await waitFor(() => expect(router.push).toHaveBeenCalledWith("/modeller/m9"));
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+// Ayar kendiliğinden Belirtilmedi gelseydi gözden kaçar, model firmanın varsayılanıyla düşünürdü.
+test("düşünme ayarı seçilmeden model eklenmez, Belirtilmedi de bilerek seçilir", () => {
+  fill({ "Düşünme ayarı": "" });
+  const select = screen.getByLabelText<HTMLSelectElement>("Düşünme ayarı");
+  expect([...select.options].map((option) => option.text)).toEqual([
+    "Seç",
+    "Belirtilmedi",
+    "Düşünmesin",
+    "Kısa",
+    "Orta",
+  ]);
+  save();
+
+  expect(errorOf("Düşünme ayarı")).not.toBeNull();
+  expect(send).not.toHaveBeenCalled();
 });
 
 // Yeni model test durumunda eklenir, yanlış ayar kullanıcıları etkilemez.

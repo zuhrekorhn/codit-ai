@@ -1,7 +1,7 @@
 """Soru setini bir modele sorar, cevapları süresi ve maliyetiyle dosyaya yazar (#313).
 
 İstekler doğrudan LiteLLM'e gider, kullanım kayıtlarına karışmaz. Sitedeki sistem promptu
-kullanılır. Düşünme ayarı istekte gönderilir ve LiteLLM'in dosyasındaki ayarın yerine geçer.
+kullanılır. Düşünme ayarı katalogdan değil --effort değerinden gelir.
 Fiyatlar model kataloğundan okunur.
 
 GERÇEK MODELDE HER İSTEK ÜCRETLİDİR. Betik, eval-results/ klasöründeki bütün sınavların toplam

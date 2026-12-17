@@ -138,7 +138,7 @@ Kurallar:
 - `status = failed` ve `cost > 0` olan kayıtlar platformun kaybıdır: sağlayıcı ücret kesmiş, kullanıcıdan alınmamıştır. Admin raporunda ayrı gösterilir.
 - `reasoning_tokens`, `output_tokens`'ın içindedir. İkisi toplanmaz ve maliyete ayrıca eklenmez.
 - `reasoning_effort` için CHECK yok. Ayarın değerlerini `model` belirler, yeni bir değer eklenince `usage` kaydı reddetmemeli.
-- Luna ve Terra'nın ayarı şimdilik LiteLLM'in dosyasında da duruyor. Katalogda ayar boşken bu iki modelin kaydında `reasoning_effort` boş görünür, ama modele dosyadaki ayar gider. Dosyadaki ayarları #394'te sileceğim.
+- Luna ve Terra'nın ayarı 18 Aralık 2026'ya kadar LiteLLM'in dosyasında duruyordu. Bu iki modelin o günden önceki kayıtlarında `reasoning_effort` boştur, ama Luna `none`, Terra `low` ile çalışıyordu.
 - Router alanları (`selection_mode` … `finish_reason`) Faz 7'de router'ı ayarlamak için toplanır: "bu görev türünde hangi model seçildi, yedeğe ne sıklıkla geçildi, kullanıcı hangi modeli elle seçiyor?" Değerleri `model` servisi üretir, `chat` olayla iletir.
 - Ya token alanları (`input_tokens`, `output_tokens`, `input_per_mtok`, `output_per_mtok`) ya da birim alanları (`unit`, `unit_count`, `unit_price`) dolu olur (CHECK). Model şemasındaki fiyat kuralıyla aynıdır. İstisna: `status = failed` ise ikisi de boş olabilir (sağlayıcıya hiç ulaşılmadan oluşan hata). Bir grup doluysa grubun bütün alanları doludur.
 - Sayılar ve tutarlar 0 ya da pozitiftir (CHECK).
