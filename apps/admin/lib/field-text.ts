@@ -24,8 +24,7 @@ export const FIELD_TEXT = {
   },
   reasoning_effort: {
     label: "Düşünme ayarı",
-    // İkinci cümle Luna ve Terra için. Dosyadaki ayarları silince (#394) onu da sileceğim.
-    hint: "Modelin cevaptan önce ne kadar düşüneceği. Belirtilmedi seçilirse firmanın varsayılanı kullanılır. LiteLLM dosyasında bu modelin ayarı varsa o geçerli olur.",
+    hint: "Modelin cevaptan önce ne kadar düşüneceği. Belirtilmedi seçilirse firmanın varsayılanı kullanılır.",
   },
   input_per_mtok: {
     label: "Okuma ücreti (giriş)",

@@ -69,13 +69,13 @@ Form yalnızca değişen alanları gönderir. Sistemdeki sabit adı, sağlayıc�
 
 ### Düşünme ayarı
 
-Bu ayar, modelin cevaptan önce ne kadar düşüneceğini söyler. Seçenekleri Belirtilmedi, Düşünmesin, Kısa ve Orta. Servise sırayla `null`, `none`, `low` ve `medium` olarak gider. Belirtilmedi seçilirse istekte ayar bulunmaz ve firmanın varsayılanı kullanılır. Luna ve Terra'nın ayarı şimdilik LiteLLM'in dosyasında da duruyor, bu ikisinde dosyadaki ayar geçerli olur.
+Bu ayar, modelin cevaptan önce ne kadar düşüneceğini söyler. Seçenekleri Belirtilmedi, Düşünmesin, Kısa ve Orta. Servise sırayla `null`, `none`, `low` ve `medium` olarak gider. Belirtilmedi seçilirse istekte ayar bulunmaz ve firmanın varsayılanı kullanılır.
 
 Her model her değeri desteklemez. Desteklenmeyen bir ayar kaydedilirse o modelden kimse cevap alamaz. Bu yüzden ayar değiştiyse form önce modele yeni ayarla kısa bir deneme gönderir. Model cevap verirse bütün değişiklikler kaydedilir. Hata verirse ya da boş cevap dönerse hiçbiri kaydedilmez ve nedeni yazar. Ayar değişmediyse deneme yapılmaz, çünkü gerçek modelde her deneme ücretlidir. Deneme başarılı olup kaydetme başarısız olursa yeniden basınca yalnızca kaydetme tekrarlanır.
 
 Deneme modelin kayıtlı adıyla yapılır. Test durumundaki bir modelde hem ad hem ayar değiştiyse form önce adın kaydedilmesini ister.
 
-Yeni model formunda ayar denenmeden kaydedilir, çünkü "Dene" kayıtlı bir model ister. Yeni model test durumunda olduğu için yanlış ayar kullanıcıları etkilemez. Form, modeli açmadan önce "Dene" ile kontrol etmeyi söyler.
+Yeni model formunda ayarı seçmek zorunlu. Kendiliğinden Belirtilmedi gelseydi gözden kaçabilir ve model firmanın varsayılanıyla düşünürdü. Ayar burada denenmeden kaydedilir, çünkü "Dene" kayıtlı bir model ister. Yeni model test durumunda olduğu için yanlış ayar kullanıcıları etkilemez. Form, modeli açmadan önce "Dene" ile kontrol etmeyi söyler.
 
 Bu denetim yalnızca panelde var. Servis, ayarın denenip denenmediğine bakmaz.
 

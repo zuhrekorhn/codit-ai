@@ -230,8 +230,7 @@ test("düşünme ayarının seçenekleri ve boş bırakmanın anlamı yazar", ()
   expect(select.value).toBe("low");
   const hint = document.getElementById(select.getAttribute("aria-describedby")!)!.textContent;
   expect(hint).toMatch(/firmanın varsayılanı/);
-  // Luna ve Terra'nın ayarı LiteLLM dosyasında da duruyor, orada firmanın varsayılanı geçmez.
-  expect(hint).toMatch(/LiteLLM dosyasında/);
+  expect(hint).not.toMatch(/LiteLLM/);
   expect(hint).toMatch(/ücretlidir/);
 });
 

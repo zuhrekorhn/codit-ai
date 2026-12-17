@@ -25,6 +25,8 @@ export const EFFORT_TEXT: Record<NonNullable<Effort>, string> = {
 };
 
 export const NO_EFFORT = "Belirtilmedi";
+// Yeni model formunda boş seçenek "Seç" demek, Belirtilmedi'nin orada kendi değeri var.
+export const UNSET_EFFORT = "unset";
 
 export const effortText = (effort: Effort) => (effort ? EFFORT_TEXT[effort] : NO_EFFORT);
 

@@ -385,20 +385,20 @@ Yeni bir OpenAI modeli eklemek için bu dosyayı değiştirmek gerekmez. `openai
 
 LiteLLM model listesini hazırlarken OpenAI'a anahtarın hangi modelleri açtığını sorar (`check_provider_endpoint`). Bu istek ücretsizdir. Paneldeki "Dene" modeli bu listede arar, bulamazsa modele hiç gitmez.
 
-`gpt-6-luna` cevaptan önce düşünebilen bir model. Ayrı bir satırı var, çünkü düşünmeyi `reasoning_effort: none` ile kapattım. Düşünme token'ları cevap sınırından düşüyor ve kısa sınırda cevap boş kalabiliyor.
+`gpt-6-luna` ayrı bir satırda duruyor, çünkü onu kataloğa öneksiz adıyla ekledim ve açılmış bir modelin adı değişmiyor. Diğer OpenAI modelleri `openai/*` satırını kullanıyor.
 
-`openai/gpt-6.1-terra` da ayrı bir satırda duruyor, çünkü 200 soruluk sınavı `low` ayarıyla kazandı ve kullanıcıya da o ayarla gitmeli. `tests/infra/test_litellm_thinking.py` iki modelin ayarını denetliyor.
+Düşünme ayarı bu dosyada durmaz. Yeri model kataloğu, `model` servisi onu her isteğe ekliyor. Dosyada da bir ayar olsaydı katalogdaki boş ayarın yerine sessizce geçerdi ve kullanım kaydı modelin gerçek ayarını göstermezdi. `tests/infra/test_litellm_thinking.py` dosyaya ayar yazılmadığını denetliyor.
 
-`model` servisi de istekte düşünme ayarı gönderebiliyor, değeri katalogdan okuyor. İkisi birden varsa istekteki ayar geçerli oluyor. Bunu LiteLLM v1.113.1 ve gelen isteği yazan sahte bir sağlayıcıyla denedim:
+Hangi ayarın sağlayıcıya ne olarak gittiğini LiteLLM v1.113.1 ve gelen isteği yazan sahte bir sağlayıcıyla denedim:
 
-| İstekteki ayar | Luna (dosyada `none`) | Terra (dosyada `low`) | Sol (dosyada ayar yok) |
+| İstekteki ayar | Luna | Terra | Sol |
 |---|---|---|---|
-| yok | `none` gidiyor | `low` gidiyor | ayar gitmiyor |
+| yok | ayar gitmiyor | ayar gitmiyor | ayar gitmiyor |
 | `none` | `none` | `none` | LiteLLM `400` dönüyor |
 | `low` | `low` | `low` | `low` |
 | `medium` | `medium` | `medium` | `medium` |
 
-İlk satır yüzünden Luna ve Terra'da katalogdaki ayarı boşaltmak firmanın varsayılanına dönmek anlamına gelmiyor, dosyadaki ayar geçerli kalıyor. Dosyadaki iki ayarı #314'ün son PR'ında sileceğim.
+Ayar gitmeyince firmanın varsayılanı geçerli oluyor.
 
 Desteklenmeyen ayarı sessizce atan `drop_params` seçeneğini açmadım. Açsaydım Sol `none` ayarını yok sayar, ben de düşünmediğini sanırdım.
 

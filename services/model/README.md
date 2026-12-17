@@ -53,6 +53,18 @@ uv run python -m model_service.seed
 
 Komut LiteLLM'deki yedi sahte modeli, fiyatlarını, `default` ve `trial` kurallarını ekler. İki kural da `fake-chat`'i gösterir. `fake-chat` ve `fake-detailed` açık gelir. Diğerleri kapalı gelir, yoksa kullanıcının model listesinde görünürlerdi. Modellerin ne yaptıkları `infra/README.md`'de yazıyor. Var olan kayda dokunmaz, yani tekrar çalıştırmak zararsızdır. `docker compose` ile açınca `model-seed` adımı onu kendisi çalıştırır. Komutu migration'a koymadım, çünkü migration canlıda da çalışacak ve sahte modeller canlıya gitmemeli. Fiyatları gerçek değil, maliyet hesabını deneyebilmek için yazdım.
 
+### Gerçek modeller
+
+Gerçek modelleri `seed` eklemez, onları panelden eklerim. Yeni bir kurulumda şu değerleri girerim:
+
+| Model | Geçitteki adı | Bağlam penceresi | En uzun cevap | Düşünme ayarı |
+|---|---|---|---|---|
+| Terra (`gpt-6-1-terra`) | `openai/gpt-6.1-terra` | 400.000 | 128.000 | Kısa (`low`) |
+| Luna (`gpt-6-luna`) | `gpt-6-luna` | 400.000 | 128.000 | Düşünmesin (`none`) |
+| Sol (`gpt-6-2-sol`) | `openai/gpt-6.2-sol` | 280.000 | 16.000 | Kısa (`low`) |
+
+Panel düşünme ayarı seçilmeden model eklemez, ayar bu yüzden unutulup boş kalmaz. `default` ve `trial` kurallarında birinci tercih Terra, yedek Luna. Sol hiçbir kuralda yok, onu yalnızca üye elle seçer. Sol `none` ayarını desteklemiyor.
+
 ## Kullanıcının gördüğü modeller
 
 `GET /v1/models` sohbette seçilebilen modelleri döner. Listeyi ada göre site sıralar, çünkü tarayıcı Türkçe alfabeyi biliyor. Listede yalnızca aktif metin modelleri olur. `GET /v1/models/{model_id}` tek bir modeli döner ve sonradan kapatılmış modeli de bulur. Site eski bir cevabın hangi modelle yazıldığını bu uçtan öğrenir. Hiç açılmamış model `404` alır, çünkü onunla yazılmış bir cevap olamaz.
@@ -159,9 +171,11 @@ Her model katalogdaki kendi `reasoning_effort` ayarıyla çağrılır. Yedek mod
 
 Modelin desteklemediği bir ayarı LiteLLM `400` ile reddeder ve bu hatada yedeğe geçilmez. Bu yüzden yeni bir ayarı önce "Dene" ucuyla denemek gerekir. Panelin düzenleme formu bunu kaydetmeden önce kendisi yapar, servis ise denetlemez.
 
-Luna ve Terra'nın ayarı şimdilik LiteLLM'in dosyasında da duruyor. İkisi birden varsa istekteki ayar geçerli olur. Bu iki modelde katalogdaki ayar boşken dosyadaki ayar kullanılır (`infra/README.md`, "LiteLLM" bölümü).
+Ayarın tek yeri katalogdur, LiteLLM'in dosyasına yazılmaz. Nedeni ADR 0010'da.
 
-Cevabın son olayında iki bilgi daha döner. `reasoning_effort` cevabı üreten modelin katalogdaki ayarıdır, yedeğe geçildiyse yedeğin ayarı yazar. `reasoning_tokens` modelin düşünmeye harcadığı token sayısıdır ve yalnızca başarılı cevapta bulunur. `chat` bunları olaya koyar, `usage` kaydeder. Luna ve Terra'da katalogdaki ayar boşsa kayıtta da boş görünür, dosyadaki ayar kayda geçmez.
+`medium` ayarını Terra'ya 15 soru sorarak denedim. İlk yazı en geç 14,2 saniyede geldi. En uzun cevap düşünmesiyle birlikte 767 token tuttu. İkisi de sınırların içinde kaldı: yedeğe geçiş için planladığım süre 30 saniye, misafirin cevap sınırı 1.000 token.
+
+Cevabın son olayında iki bilgi daha döner. `reasoning_effort` cevabı üreten modelin katalogdaki ayarıdır, yedeğe geçildiyse yedeğin ayarı yazar. `reasoning_tokens` modelin düşünmeye harcadığı token sayısıdır ve yalnızca başarılı cevapta bulunur. `chat` bunları olaya koyar, `usage` kaydeder. Katalogdaki ayar boşsa kayıtta da boş görünür.
 
 Düşünme token'ları çıkış token'larının içindedir, bu yüzden maliyete ayrıca eklenmez. Sağlayıcı bu sayıyı bildirmediğinde LiteLLM araya `0` yazıyor. Bunu LiteLLM v1.113.1 ve sahte bir sağlayıcıyla denedim. Uydurulan sıfırın yanında `text_tokens` alanı da geliyor, ben de öyle gelen sıfırı boş sayıyorum. Yoksa kayıtta "bilinmiyor" yerine "düşünmedi" yazardı. LiteLLM'in sürümü değişince bu davranışa yeniden bakmak gerekir.
 

@@ -1,4 +1,4 @@
-"""Modeller sınavda hangi düşünme ayarıyla kazandıysa kullanıcıya da o ayarla gitmeli (#313)."""
+"""Düşünme ayarının tek yeri model kataloğudur, LiteLLM dosyasında ayar durmaz (#314)."""
 
 from pathlib import Path
 
@@ -7,12 +7,21 @@ import yaml
 CONFIG = Path(__file__).parents[2] / "infra/litellm/config.yaml"
 
 
-def test_modeller_sinavda_secilen_dusunme_ayariyla_calisir() -> None:
-    models = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))["model_list"]
-    efforts = {
-        model["model_name"]: model["litellm_params"]["reasoning_effort"]
-        for model in models
+def test_litellm_dosyasinda_dusunme_ayari_yoktur() -> None:
+    # Dosyadaki ayar, katalogda ayar boşken sessizce devreye girer. Kullanım kaydı o zaman boş
+    # görünür ama model dosyadaki ayarla düşünür.
+    config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    with_setting = [
+        model["model_name"]
+        for model in config["model_list"]
         if "reasoning_effort" in model["litellm_params"]
-    }
+    ]
 
-    assert efforts == {"gpt-6-luna": "none", "openai/gpt-6.1-terra": "low"}
+    assert with_setting == []
+
+
+def test_desteklenmeyen_ayar_sessizce_atilmaz() -> None:
+    # drop_params açılırsa Sol none ayarını yok sayar ve düşünmeye devam eder, hata görünmez.
+    config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+
+    assert not config["litellm_settings"].get("drop_params")
