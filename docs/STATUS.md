@@ -308,7 +308,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
-- 1. adımdayım: ChatGPT'yi kaliteli çalıştırmak. 200 soruluk sınavın (#313) sorularını hazırladım. Soruları soran ve puanlayan betikler de hazır. Sınavı da yaptım. Cevapları okuyup varsayılan modeli Terra yaptım. Raporu da yazdım.
+- 1. adımdayım: ChatGPT'yi kaliteli çalıştırmak. 200 soruluk sınavı (#313) bitirdim ve varsayılan modeli Terra yaptım. Terra ile Sol'u yeni sorularla 6. adımda bir kez daha karşılaştıracağım (#243). Sırada düşünme ayarını modele özel yapmak (#314) ve panel ekranlarının son denemesi (#247) var.
 - Diğer üç firmanın anahtarları geldikçe modellerini panelden ekleyeceğim (#244). OpenAI hesabının paneline erişimim yok, bu yüzden harcama sınırını kendi sistemimde tutacağım. Günlük harcama freni 3. adımda geliyor (#320), o zamana kadar gösterim linkini yalnızca gösterirken açacağım.
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini de soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.

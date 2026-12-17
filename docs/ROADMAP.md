@@ -57,7 +57,7 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
    - Önce panelde Sistem promptları sayfası. Her değişiklik yeni bir sürüm olacak ve eskisine dönülebilecek.
    - Sonra web araması. Önce OpenAI'ın kendi aramasını deneyeceğim, çünkü ayrı bir anahtar istemiyor. Arama açılınca promptun "internete erişimin yok" satırı da değişecek ve küçük soru setini yeniden çalıştıracağım. Kaynaklar ve arama ücreti için alanları sağlayıcıdan bağımsız yazacağım. Başka bir arama servisine geçmem kolay olacak.
 6. **Panelin kalanı, sonra daha akıllı sohbet** (Faz 6 ve 7). Çıktı: yayından önce açılabilecek bütün menüleri dolu panel ve modeli kendisi seçen sohbet. En büyük adım bu, bu yüzden önce panel maddelerini, sonra sohbet maddelerini bitireceğim.
-   - 60 soruluk tam set (#243), çalıştırıcısı (#250) ve ekranı olan Model test merkezi.
+   - Kodlama, çeviri ve özetlemede yeni sorular ve Terra ile Sol'un ikinci karşılaştırması (#243), soru setinin çalıştırıcısı (#250) ve ekranı olan Model test merkezi.
    - Sağlayıcılar sayfası. Anahtarın açtığı modeller listelenecek, fiyatlar LiteLLM'in herkese açık listesinden dolu gelecek, ben resmi sayfayla karşılaştırıp onaylayacağım. Sistem her gün fiyatlarımı bu listeyle karşılaştıracak ve fark varsa uyaracak. Fiyatı kendiliğinden değiştirmeyecek.
    - Maliyet, Analitik ve raporlar, Önbellek yönetimi ve Yöneticiler (#305) sayfaları. Önbellek düzeni de (#241) burada.
    - Uzun sohbeti özetleme, görev türü tahmini (#242), otomatik model seçimi (#51), sohbet başlıklarında arama (#240) ve sohbete görsel ekleme (Faz 8'in kalanı). Otomatik seçimi açmadan önce tahmini canlıda yalnızca kaydedeceğim, seçimi etkilemeyecek.
@@ -203,7 +203,7 @@ Ayrıntılı liste #48'de, alt issue'lar #232–#250 ve #311–#315.
 
 - **Dilim A (bitti):** Admin modeli yönetir. Denetim kaydı, katalog, fiyat ve kural uçları, admin paneli.
 - **Dilim B (bitti):** Kullanıcı modeli seçer, yönetim görür. Model seçici hazır, yönetime ara gösterimi yaptım (#248). Gelen istekleri yukarıdaki sıraya işledim.
-- **Dilim C:** 200 soruluk set ve basit betiği 1. adımda. 60 soruluk sete (#243) ihtiyaç kalıp kalmadığına sınavdan sonra karar vereceğim. Çalıştırıcı, sohbet başlıklarında arama ve görev türü tahmini 6. adımda. Yedeğe geçişin hata kuralları 1. adımda, kalanı ikinci sağlayıcının anahtarını bekliyor.
+- **Dilim C:** 200 soruluk set ve basit betiği 1. adımda. 60 soruluk sete ihtiyaç kalmadı, çünkü çoğunu bu sınavla yaptım. #243'te az kalan türlerden yeni sorular yazıp Terra ile Sol'u yeniden karşılaştıracağım. Çalıştırıcı, sohbet başlıklarında arama ve görev türü tahmini 6. adımda. Yedeğe geçişin hata kuralları 1. adımda, kalanı ikinci sağlayıcının anahtarını bekliyor.
 - **Dilim D (sırada):** Gerçek modeller ve demo. Önce tek gerçek model 1. adımda. Önbellek düzeni 6. adımda, dört model ve soru setinin sonuçları anahtarlar gelince.
 
 OpenAI anahtarı geldiği için Dilim D'nin ilk işini Dilim C'nin önüne aldım. Dört modeli birden eklemeden önce tek modeli deniyorum, çünkü sahte modeller gerçek bir sağlayıcının nasıl davrandığını göstermiyor.
