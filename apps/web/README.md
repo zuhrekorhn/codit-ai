@@ -127,6 +127,9 @@ Model cevabı markdown ile yazıyor. `react-markdown` bunu başlığa, listeye v
 3. Yarım gelen satır, ne olduğu belli olana kadar bekletilir. Yoksa tablo önce düz yazı gibi görünür, sonra ekran zıplardı.
 4. Metin bloklara bölünür ve yalnızca değişen blok yeniden işlenir. Uzun cevapta yazı kutusu bu yüzden takılmaz.
 5. Kullanıcının kendi sorusu yazdığı gibi, düz metin olarak kalır.
+6. Modelin `\(..\)` ve `\[..\]` ile yazdığı formülleri KaTeX çiziyor. `lib/math-text.ts` formülleri bulup `remark-math`'in tanıdığı biçime çeviriyor, `rehype-katex` de çiziyor. Bu paketler yalnızca formül olan cevapta yüklenir (yaklaşık 85 KB). Yüklenemezse formülün yazısı görünür.
+7. Dolar işareti formül başlatmaz, çünkü cevaplarda para için kullanılıyor. `$..$` ile formül yazan bir model eklenirse bu kurala yeniden bakılmalı.
+8. Formüle de güvenmiyorum. Bağlantı ve görsel ekleyen komutlar kapalı, ölçüler sınırlı. Yarım formül tamamlanana kadar görünmez, geniş formül yalnızca kendi kutusunu kaydırır.
 
 ## Güvenlik başlığı
 
