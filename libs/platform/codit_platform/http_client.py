@@ -21,6 +21,9 @@ Kurallar (CONTRIBUTING, Mimari kurallar; contracts/openapi/README.md):
   bir deneme isteği gider. Başarılıysa devre kapanır, değilse 30 saniye daha açık kalır.
   Tekrarları olan bir çağrı tek bir sonuç sayılır. 4xx ve 500 başarısızlık sayılmaz,
   çünkü servis ayakta ve cevap veriyor.
+- Karşıdaki bir geçitse (ör. LiteLLM) 502, 503 ve 504 arkasındaki servisin hatası olabilir.
+  Böyle bir istemci transient_statuses=frozenset() ile açılır. O zaman bu kodlar da kesin
+  cevap sayılıp çağırana döner, devreyi yalnızca ağ hatası ve zaman aşımı açar.
 - auth verilirse her istek servis token'ını taşır (README, 5. bölüm). Token Keycloak'tan
   client credentials ile alınır ve süresi dolmadan 30 saniye öncesine kadar saklanır. Çağrı
   401 alırsa token yenilenir ve istek bir kez daha gönderilir. 401'de karşı servis işi hiç
@@ -35,7 +38,7 @@ import enum
 import logging
 import random
 import time
-from collections.abc import AsyncIterator, Callable, Iterator, Mapping
+from collections.abc import AsyncIterator, Callable, Collection, Iterator, Mapping
 from contextlib import asynccontextmanager, contextmanager
 from types import TracebackType
 from typing import Any, Protocol, Self
@@ -68,7 +71,7 @@ TOKEN_PATH = "/realms/codit/protocol/openid-connect/token"  # noqa: S105 (adres,
 TOKEN_REFRESH_MARGIN_SECONDS = 30.0
 
 # Servisin şu an cevap veremediğini söyleyen durum kodları.
-_TRANSIENT_STATUSES = frozenset({502, 503, 504})
+TRANSIENT_STATUSES = frozenset({502, 503, 504})
 
 
 class ServiceUnavailableError(Exception):
@@ -77,6 +80,10 @@ class ServiceUnavailableError(Exception):
     def __init__(self, service: str) -> None:
         super().__init__(f"{service} is unavailable")
         self.service = service
+
+
+class CircuitOpenError(ServiceUnavailableError):
+    """Devre açık olduğu için istek hiç gönderilmedi."""
 
 
 class _TransientStatusError(Exception):
@@ -121,7 +128,7 @@ class _CircuitBreaker:
     def guard(self) -> Iterator[None]:
         """Çağrıyı devreden geçirir. Devre açıksa çağrı hiç yapılmaz."""
         if not self._allow():
-            raise ServiceUnavailableError(self._service)
+            raise CircuitOpenError(self._service)
         try:
             yield
         except ServiceUnavailableError:
@@ -180,6 +187,7 @@ class ServiceClient:
         retry_base_delay: float = RETRY_BASE_DELAY_SECONDS,
         failure_threshold: int = FAILURE_THRESHOLD,
         reset_timeout: float = RESET_TIMEOUT_SECONDS,
+        transient_statuses: Collection[int] = TRANSIENT_STATUSES,
         clock: Callable[[], float] = time.monotonic,
         auth: TokenSource | None = None,
         transport: httpx2.AsyncBaseTransport | None = None,
@@ -187,6 +195,7 @@ class ServiceClient:
     ) -> None:
         self.service = service
         self._breaker = _CircuitBreaker(service, failure_threshold, reset_timeout, clock)
+        self._transient_statuses = transient_statuses
         self._auth = auth
         self._timeout = httpx2.Timeout(read_timeout, connect=connect_timeout)
         self._stream_timeout = httpx2.Timeout(stream_read_timeout, connect=connect_timeout)
@@ -366,7 +375,7 @@ class ServiceClient:
         span.set_attribute("http.response.status_code", response.status_code)
         if response.status_code >= 400:
             _mark_failed(span, str(response.status_code))
-        if response.status_code in _TRANSIENT_STATUSES:
+        if response.status_code in self._transient_statuses:
             if stream:
                 await response.aclose()
                 raise ServiceUnavailableError(self.service)

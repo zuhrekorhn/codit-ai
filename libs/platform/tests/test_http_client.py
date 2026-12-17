@@ -10,7 +10,11 @@ from collections.abc import AsyncIterator, Callable, Coroutine
 
 import httpx2
 import pytest
-from codit_platform.http_client import ServiceClient, ServiceUnavailableError
+from codit_platform.http_client import (
+    CircuitOpenError,
+    ServiceClient,
+    ServiceUnavailableError,
+)
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
@@ -418,3 +422,26 @@ async def test_akan_cevabin_acilamamasi_da_hata_sayilir() -> None:
         await _fail(client, 1)
 
     assert model.requests == 5
+
+
+async def test_gecidin_arkasindaki_hata_devreyi_acmaz() -> None:
+    """Karşıdaki bir geçitse 503 onun değil arkasındaki servisin hatası olabilir."""
+    gateway = Service(503)
+    async with _client(gateway, clock=Clock(), transient_statuses=frozenset()) as client:
+        for _ in range(6):
+            async with client.stream("POST", "/answers", json={}) as response:
+                assert response.status_code == 503
+
+    assert gateway.requests == 6
+
+
+async def test_acik_devre_ag_hatasindan_ayirt_edilir() -> None:
+    async with _client(Service(503), clock=Clock()) as client:
+        with pytest.raises(ServiceUnavailableError) as first:
+            await client.get("/internal/reservations/r-1")
+        await _fail(client, 4)
+
+        with pytest.raises(CircuitOpenError):
+            await client.get("/internal/reservations/r-1")
+
+    assert not isinstance(first.value, CircuitOpenError)

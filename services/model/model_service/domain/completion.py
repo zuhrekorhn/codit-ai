@@ -68,6 +68,21 @@ class CompletionFailed:
     system_prompt_version: str
 
 
+# Hatanın türü. Ne yapılacağına bu tür karar verir (SCHEMA.md, "Yedek modele geçiş").
+ProviderErrorKind = Literal[
+    # Geçici hata: hız sınırı doldu, sağlayıcı çöktü ya da bağlantı hiç kurulamadı.
+    "transient",
+    # Model sustu ya da bağlantı sonradan koptu. Sağlayıcı bu istek için ücret yazmış olabilir.
+    "interrupted",
+    # Sağlayıcı isteğin kendisini reddetti.
+    "rejected",
+    # Anahtar, bakiye ya da model adı yanlış. Düzeltmesi bizde.
+    "misconfigured",
+    # Devre açık, istek hiç gönderilmedi.
+    "circuit_open",
+]
+
+
 class ProviderError(Exception):
     """Model cevap veremedi ya da cevap yarıda kesildi.
 
@@ -75,6 +90,7 @@ class ProviderError(Exception):
     çünkü içinde kullanıcının mesajı geçebilir.
     """
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, kind: ProviderErrorKind) -> None:
         super().__init__(reason)
         self.reason = reason
+        self.kind = kind

@@ -291,6 +291,7 @@ class Completion:
                 "message_id": str(self._request.message_id),
                 "model_id": str(candidate.id),
                 "reason": error.reason,
+                "kind": error.kind,
                 "text_started": bool(self._text),
             },
         )
