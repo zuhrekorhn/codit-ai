@@ -27,12 +27,12 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
    - Paneldeki alan adlarını teknik bilgisi olmayan birinin de anlayacağı hale getirmek.
    - Luna'nın panelde boş kalan önbellek fiyatlarını girmek ve bağlam penceresini Sol gibi 400.000 yapmak.
    - İlk gerçek modelin kalan denemeleri (#249) ve panel ekranlarının son denemesi (#247). Hesapladığım maliyeti token sayısı ve resmi fiyatla elle karşılaştıracağım.
-   - Varsayılan model ve misafir kuralını sahte modelden Luna'ya geçirmek.
+   - Varsayılan model ve misafir kuralını sahte modelden gerçek modele geçirmek. Önce Luna'ya geçirdim, sınavdan sonra (#313) ikisini de Terra yaptım.
    - Uzun girişte zamlanan fiyat kademesi. Bazı modellerde giriş belli bir uzunluğu geçince fiyat artıyor. Bunu bitirdim (#311).
    - 200 soruluk Türkçe set (#313) ve soruları modele soran basit bir betik. 160 soruyu dört hazır setten, 20 açık uçlu soruyu MT-Bench'ten aldım, 20 soruyu kullanıcılarımın soracağı işlerden yazdım. Cevabı belli olan 160 soruyu betik puanlayacak. Kalan 40 soruda iki cevabı hangi modelden ya da ayardan geldiğini görmeden yan yana okuyup "A, B ya da eşit" diyeceğim. Düşünme ayarını (`none` ya da `low`) ve varsayılan modeli bu sonuca göre seçeceğim.
    - Yük dengelemenin temeli. Sağlayıcı "çok istek geldi" derse ya da kısa süreli bir hata verirse `model`, cevap başlamadan aynı modeli bir kez daha deniyor. Bunu LiteLLM'de aynı adla duran, biri hep hata veren iki sahte hesapla denedim ve 100 isteğin hepsi cevaplandı. İsteği reddeden sağlayıcıda (`400`, `422`) yedeğe geçmemek de bu işteydi. Bunu bitirdim (#312).
    - OpenAI hesabının dakikalık istek ve token sınırını öğrenmek. Panele erişimim yok, ama sınır her cevabın başlığında yazıyor.
-   - Düşünme ayarını modele özel yapmak. Şu an yalnızca Luna için LiteLLM dosyasında duruyor, panelden eklenen modele gönderilmiyor. Sol'u kullanıcıya bundan sonra açacağım.
+   - Düşünme ayarını modele özel yapmak. Şu an yalnızca Luna ve Terra için LiteLLM dosyasında duruyor, panelden eklenen diğer modellere gönderilmiyor. Sol'u kullanıcıya bundan sonra açacağım.
    - ADR 0010'u düzeltmek. Karar, harcama tavanını sağlayıcının panelindeki limite bırakıyor, ama o panele erişimim yok.
 2. **Harcamayı panelde görmek** (Faz 6'nın ilk kısmı). Çıktı: bugün ne harcandığını ve hangi isteğin hata verdiğini gösteren iki sayfa.
    - `usage` sözleşmesinin küçük hali (#15), Dashboard ve API istek kayıtları. Veriler zaten toplanıyor, eksik olan okuma ucu ve ekran.
@@ -167,6 +167,7 @@ Başlangıç değerlerini rakiplerin planlarına bakarak seçtim. Yönetim ürü
 | Soru setinde karar kuralı | Pahalı seçeneği, betiğin puanladığı 160 soruda en az 11 ya da okuduğum 40 soruda en az 12 soru farkla kazanırsa seçeceğim. Diğer bölümde aynı farkla geride kalmaması da gerekiyor. Daha küçük fark şans olabilir |
 | Sınavda Terra ve Sol'un düşünme ayarı | İkisi de `low`. Her ayarı denemek maliyeti ve okuyacağım cevap sayısını katlardı |
 | Sınavın harcama sınırı | 10 dolar. Betik bu sınıra gelince kendiliğinden duracak |
+| Varsayılan model ve misafirin modeli | `gpt-6.1-terra`, `low` düşünme ayarıyla. Yedeği Luna. Luna'yı açık farkla geçti. Sol okumada 11 soru öndeydi ama 12 soruluk sınırı geçemedi, üstelik daha pahalı |
 
 Kredinin tamamı harcansa da planın fiyatı model maliyetini karşılıyor. Sunucu gideri bu hesapta yok. Hesapta fiyatın içinden yüzde 20 KDV'yi düştüm, oranı ve ödeme komisyonunu ödeme adımından önce muhasebeciyle netleştireceğim. Plan fiyatları, kredi miktarları ve günlük fren panelden değişecek. Kredi birimi ise sabit kalacak, çünkü değişirse kullanıcıların elindeki kredinin değeri de değişir.
 

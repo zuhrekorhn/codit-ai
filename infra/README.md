@@ -387,6 +387,8 @@ LiteLLM model listesini hazırlarken OpenAI'a anahtarın hangi modelleri açtı�
 
 `gpt-6-luna` cevaptan önce düşünebilen bir model. Ayrı bir satırı var, çünkü düşünmeyi `reasoning_effort: none` ile kapattım. Düşünme token'ları cevap sınırından düşüyor, paneldeki "Dene" ise yalnızca 64 token'a izin veriyor. Düşünme açık kalsaydı deneme boş dönebilirdi.
 
+`openai/gpt-6.1-terra` da ayrı bir satırda duruyor, çünkü 200 soruluk sınavı `low` ayarıyla kazandı ve kullanıcıya da o ayarla gitmeli. `openai/*` satırından geçen modellere düşünme ayarı gönderilmiyor, model kendi varsayılanıyla çalışıyor. `tests/infra/test_litellm_thinking.py` iki modelin ayarını denetliyor.
+
 Açmak için:
 
 ```
