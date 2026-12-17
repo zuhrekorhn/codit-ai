@@ -207,3 +207,136 @@ test("yalnızca kaldırılan yetenek de değişiklik sayılır, sıra sayılmaz"
   save();
   expect(await sentChanges()).toEqual({ capabilities: ["vision", "ozel"] });
 });
+
+const EFFORT = "Düşünme ayarı";
+const answered = (body: object = {}) =>
+  Response.json({ error: null, answer: "Merhaba!", latency_ms: 900, ...body });
+// Giden isteklerin sırası: "POST …/try" denemedir, "PATCH …" kaydetmedir.
+const sent = () =>
+  send.mock.calls.map(([request]) => `${request.method} ${request.url.split("/admin/models/")[1]}`);
+const TRY = `POST ${model().id}/try`;
+const SAVE = `PATCH ${model().id}`;
+
+test("düşünme ayarının seçenekleri ve boş bırakmanın anlamı yazar", () => {
+  render(<EditModel model={model({ reasoning_effort: "low" })} />);
+
+  const select = screen.getByLabelText<HTMLSelectElement>(EFFORT);
+  expect([...select.options].map((option) => option.text)).toEqual([
+    "Belirtilmedi",
+    "Düşünmesin",
+    "Kısa",
+    "Orta",
+  ]);
+  expect(select.value).toBe("low");
+  const hint = document.getElementById(select.getAttribute("aria-describedby")!)!.textContent;
+  expect(hint).toMatch(/firmanın varsayılanı/);
+  // Luna ve Terra'nın ayarı LiteLLM dosyasında da duruyor, orada firmanın varsayılanı geçmez.
+  expect(hint).toMatch(/LiteLLM dosyasında/);
+  expect(hint).toMatch(/ücretlidir/);
+});
+
+test.each([
+  [null, "none", "none"],
+  ["low", "medium", "medium"],
+  ["low", "", null],
+] as const)(
+  "ayar %s iken '%s' seçilirse önce denenir, sonra kaydedilir",
+  async (from, to, value) => {
+    send.mockResolvedValueOnce(answered()).mockResolvedValueOnce(Response.json(model()));
+    render(<EditModel model={model({ reasoning_effort: from })} />);
+    write(EFFORT, to);
+    save();
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/modeller/${model().id}`));
+    expect(sent()).toEqual([TRY, SAVE]);
+    expect(await send.mock.calls[0]![0].json()).toEqual({ reasoning_effort: value });
+    expect(await send.mock.calls[1]![0].json()).toEqual({ reasoning_effort: value });
+  },
+);
+
+test("model ayarı reddederse hiçbir değişiklik kaydedilmez, nedeni alanında yazar", async () => {
+  send.mockResolvedValue(answered({ error: "rejected", answer: null }));
+  render(<EditModel model={model()} />);
+  write(NAME, "Yazdığım ad");
+  write(EFFORT, "none");
+  save();
+
+  await waitFor(() => expect(errorOf(EFFORT)).toMatch(/kabul etmedi.*kaydedilmedi/));
+  expect(sent()).toEqual([TRY]);
+  expect(input(EFFORT).value).toBe("none");
+  expect(input(NAME).value).toBe("Yazdığım ad");
+  expect(router.push).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["zaman aşımı", () => answered({ error: "timeout", answer: null }), /zamanında cevap vermedi/],
+  ["boş cevap", () => answered({ answer: " " }), /metin yazmadı/],
+  ["LiteLLM kapalı", () => problem(503, "service_unavailable"), /LiteLLM'e ulaşılamıyor/],
+  ["oturum bitmiş", () => problem(401, "unauthenticated"), /Oturumun bitmiş/],
+  ["bağlantı koptu", () => Promise.reject(new TypeError("Failed to fetch")), /gitmiş olabilir/],
+])("deneme sonuç vermezse kaydedilmez: %s", async (_, answer, text) => {
+  send.mockImplementation(async () => answer());
+  render(<EditModel model={model()} />);
+  write(EFFORT, "medium");
+  save();
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toMatch(/Değişiklikler kaydedilmedi/);
+  expect(alert.textContent).toMatch(text);
+  expect(sent()).toEqual([TRY]);
+  expect(router.push).not.toHaveBeenCalled();
+});
+
+// Her deneme ücretlidir. Deneme başarılı olup kaydetme başarısız olduysa yalnızca kaydetme tekrarlanır.
+test("cevap alınan ayar ikinci kez denenmez, başka ayar denenir", async () => {
+  send
+    .mockResolvedValueOnce(answered())
+    .mockResolvedValueOnce(problem(502, "service_unavailable"))
+    .mockResolvedValueOnce(problem(502, "service_unavailable"))
+    .mockResolvedValueOnce(answered())
+    .mockResolvedValueOnce(Response.json(model()));
+  render(<EditModel model={model()} />);
+  write(EFFORT, "low");
+  save();
+  await screen.findByRole("alert");
+  save();
+  await waitFor(() => expect(sent()).toEqual([TRY, SAVE, SAVE]));
+  await screen.findByRole("alert");
+  write(EFFORT, "medium");
+  save();
+
+  await waitFor(() => expect(router.push).toHaveBeenCalled());
+  expect(sent()).toEqual([TRY, SAVE, SAVE, TRY, SAVE]);
+});
+
+// "Dene" modelin kayıtlı adını kullanır, yazılan yeni adı deneyemez.
+test("geçit adı da değiştiyse önce onun kaydedilmesi istenir", () => {
+  render(<EditModel model={model({ status: "test" })} />);
+  write(GATEWAY, "yeni-ad");
+  write(EFFORT, "low");
+  save();
+
+  expect(errorOf(EFFORT)).toMatch(/Önce .*kaydet/);
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("deneme sürerken düğme denendiğini söyler, ikinci istek gitmez", async () => {
+  let answer!: (response: Response) => void;
+  send.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  send.mockResolvedValueOnce(Response.json(model()));
+  render(<EditModel model={model()} />);
+  write(EFFORT, "low");
+  save();
+  fireEvent.click(await screen.findByRole("button", { name: "Model deneniyor…" }));
+  expect(send).toHaveBeenCalledTimes(1);
+
+  await act(async () => answer(answered()));
+  await waitFor(() => expect(sent()).toEqual([TRY, SAVE]));
+});
+
+test("görsel modelinde düşünme ayarı çıkmaz", () => {
+  render(
+    <EditModel model={model({ kind: "image", context_window: null, max_output_tokens: null })} />,
+  );
+  expect(screen.queryByLabelText(EFFORT)).toBeNull();
+});

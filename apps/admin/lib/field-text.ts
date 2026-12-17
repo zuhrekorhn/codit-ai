@@ -22,6 +22,11 @@ export const FIELD_TEXT = {
     label: "Cevabın en fazla uzunluğu",
     hint: "Model bundan uzun cevap yazamaz.",
   },
+  reasoning_effort: {
+    label: "Düşünme ayarı",
+    // İkinci cümle Luna ve Terra için. Dosyadaki ayarları silince (#394) onu da sileceğim.
+    hint: "Modelin cevaptan önce ne kadar düşüneceği. Belirtilmedi seçilirse firmanın varsayılanı kullanılır. LiteLLM dosyasında bu modelin ayarı varsa o geçerli olur.",
+  },
   input_per_mtok: {
     label: "Okuma ücreti (giriş)",
     hint: "Modelin okuduğu metin için sağlayıcıya ödediğimiz tutar.",

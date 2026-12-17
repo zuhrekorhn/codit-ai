@@ -7,10 +7,11 @@ import { Button } from "@codit/ui/components/button";
 
 import { FIELD_TEXT } from "@/lib/field-text";
 import { CAPABILITIES, type FieldErrors } from "@/lib/model-form";
+import { EFFORT_TEXT, NO_EFFORT } from "@/lib/model-text";
 import type { NotSaved } from "@/lib/save-model";
 
 import { FailureText } from "./failure";
-import { TextField } from "./text-field";
+import { SelectField, TextField } from "./text-field";
 
 type Props<T> = {
   // Yazılanları denetler. Hata varsa istek gitmez.
@@ -107,6 +108,29 @@ export function TokenFields({ model, errors }: { model?: AdminModel; errors: Fie
         error={errors.max_output_tokens}
       />
     </FieldGrid>
+  );
+}
+
+// note: ayarın o formda ne zaman ve nasıl denendiği.
+type EffortProps = { model?: AdminModel; note: string; errors: FieldErrors };
+
+export function EffortField({ model, note, errors }: EffortProps) {
+  const { label, hint } = FIELD_TEXT.reasoning_effort;
+  return (
+    <SelectField
+      name="reasoning_effort"
+      label={label}
+      hint={`${hint} ${note}`}
+      defaultValue={model?.reasoning_effort ?? ""}
+      error={errors.reasoning_effort}
+    >
+      <option value="">{NO_EFFORT}</option>
+      {Object.entries(EFFORT_TEXT).map(([effort, text]) => (
+        <option key={effort} value={effort}>
+          {text}
+        </option>
+      ))}
+    </SelectField>
   );
 }
 

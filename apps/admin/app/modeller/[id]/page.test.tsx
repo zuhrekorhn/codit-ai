@@ -46,6 +46,7 @@ test("modelin bütün bilgileri görünür", async () => {
   const shown = model({
     gateway_model_name: "gecit-adi",
     capabilities: ["vision", "yeni_yetenek"],
+    reasoning_effort: "none",
     used_in_rules: ["default", "trial"],
     current_price: price as ReturnType<typeof model>["current_price"],
   });
@@ -61,6 +62,7 @@ test("modelin bütün bilgileri görünür", async () => {
   expect(valueOf("Sağlayıcıdaki model adı")).toBe("gecit-adi");
   expect(valueOf("Bağlam penceresi")).toBe("128.000 token");
   expect(valueOf("Cevabın en fazla uzunluğu")).toBe("4.096 token");
+  expect(valueOf("Düşünme ayarı")).toBe("Düşünmesin");
   const items = screen.getAllByRole("listitem").map((item) => item.textContent);
   for (const name of [
     "Görsel okuma (vision)",

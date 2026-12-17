@@ -3,7 +3,7 @@ import type { AdminModel, AuditLog, PriceAmounts } from "@codit/api-client";
 
 import { FIELD_TEXT } from "./field-text";
 import { CAPABILITIES, isKnownCapability } from "./model-form";
-import { KIND_TEXT, PROVIDER_TEXT, STATUS_TEXT } from "./model-text";
+import { effortText, KIND_TEXT, NO_EFFORT, PROVIDER_TEXT, STATUS_TEXT } from "./model-text";
 import { priceText, usdText } from "./price-text";
 import { timeText } from "./time-text";
 
@@ -31,7 +31,8 @@ const asWritten = (value: unknown) => (typeof value === "string" ? value : JSON.
 const modelName: Format = (id: string, nameOf) => nameOf(id);
 
 // Alanlar ekranda bu sırayla görünür.
-const FIELDS: Record<string, { label: string; format: Format }> = {
+// empty: düzenlemede boş değerin yerine yazılır, verilmezse "Yok" yazar.
+const FIELDS: Record<string, { label: string; format: Format; empty?: string }> = {
   display_name: { label: FIELD_TEXT.display_name.label, format: asWritten },
   code: { label: FIELD_TEXT.code.label, format: asWritten },
   status: { label: "Durum", format: (value: AdminModel["status"]) => STATUS_TEXT[value] },
@@ -49,6 +50,11 @@ const FIELDS: Record<string, { label: string; format: Format }> = {
   max_output_tokens: {
     label: FIELD_TEXT.max_output_tokens.label,
     format: (count: number) => NUMBER.format(count),
+  },
+  reasoning_effort: {
+    label: FIELD_TEXT.reasoning_effort.label,
+    format: effortText,
+    empty: NO_EFFORT,
   },
   capabilities: { label: "Yetenekler", format: capabilitiesText },
   price: { label: "Fiyat", format: (value: PriceAmounts) => priceText(value) },
@@ -83,11 +89,11 @@ export function changesOf({ before, after }: AuditLog, nameOf: NameOf): Change[]
   const unknown = [...changed].filter((name) => !(name in FIELDS) && !HIDDEN.includes(name));
   return [...known, ...unknown]
     .map((name) => {
-      const { label, format } = FIELDS[name] ?? { label: name, format: asWritten };
+      const { label, format, empty = "Yok" } = FIELDS[name] ?? { label: name, format: asWritten };
       const text = (values: AuditLog["before"]) => {
         const value = values?.[name];
         if (value != null) return format(value as never, nameOf);
-        return isUpdate ? "Yok" : undefined;
+        return isUpdate ? empty : undefined;
       };
       return { label, before: text(before), after: text(after) };
     })

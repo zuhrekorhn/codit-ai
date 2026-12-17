@@ -157,7 +157,7 @@ Model 60 saniye hiçbir şey göndermezse cevap vermiyor sayılır. Süre `MODEL
 
 Her model katalogdaki kendi `reasoning_effort` ayarıyla çağrılır. Yedek model ana modelin ayarını kullanmaz, çünkü her model her değeri desteklemez. Ayar boşsa istekte bu alan hiç bulunmaz. `none` ise gönderilir ve modele düşünmemesini söyler.
 
-Modelin desteklemediği bir ayarı LiteLLM `400` ile reddeder ve bu hatada yedeğe geçilmez. Bu yüzden yeni bir ayarı önce "Dene" ucuyla denemek gerekir.
+Modelin desteklemediği bir ayarı LiteLLM `400` ile reddeder ve bu hatada yedeğe geçilmez. Bu yüzden yeni bir ayarı önce "Dene" ucuyla denemek gerekir. Panelin düzenleme formu bunu kaydetmeden önce kendisi yapar, servis ise denetlemez.
 
 Luna ve Terra'nın ayarı şimdilik LiteLLM'in dosyasında da duruyor. İkisi birden varsa istekteki ayar geçerli olur. Bu iki modelde katalogdaki ayar boşken dosyadaki ayar kullanılır (`infra/README.md`, "LiteLLM" bölümü).
 

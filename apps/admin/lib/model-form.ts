@@ -25,6 +25,7 @@ export type FieldName =
   | "gateway_model_name"
   | "context_window"
   | "max_output_tokens"
+  | "reasoning_effort"
   | "valid_from"
   | PriceFieldName;
 export type FieldErrors = Partial<Record<FieldName, string>>;
@@ -34,6 +35,7 @@ export type ModelChanges = {
   gateway_model_name?: string;
   context_window?: number;
   max_output_tokens?: number;
+  reasoning_effort?: AdminModel["reasoning_effort"];
   capabilities?: string[];
 };
 
@@ -55,7 +57,9 @@ export function readForm(form: FormData, model: AdminModel) {
   if (form.has("gateway_model_name")) {
     written.gateway_model_name = textOf(form, "gateway_model_name", errors);
   }
-  if (model.kind === "text") Object.assign(written, tokensOf(form, errors));
+  if (model.kind === "text") {
+    Object.assign(written, tokensOf(form, errors), { reasoning_effort: effortOf(form) });
+  }
 
   const value: ModelChanges = Object.fromEntries(
     Object.entries(written).filter(([name, now]) => now !== model[name as keyof ModelChanges]),
@@ -65,6 +69,11 @@ export function readForm(form: FormData, model: AdminModel) {
     ...model.capabilities.filter((name) => !isKnownCapability(name)),
   ];
   if (!hasSameItems(capabilities, model.capabilities)) value.capabilities = capabilities;
+  // "Dene" modelin kayıtlı adını kullanır, yeni adla deneyemez.
+  if (value.gateway_model_name && value.reasoning_effort !== undefined) {
+    errors.reasoning_effort =
+      "Önce yeni model adını kaydet, sonra bu ayarı değiştir. Deneme, modelin kayıtlı adıyla yapılıyor.";
+  }
   return { value, errors };
 }
 
@@ -85,6 +94,7 @@ export function readNewModel(form: FormData) {
     kind: "text",
     capabilities: capabilitiesOf(form),
     ...tokensOf(form, errors),
+    reasoning_effort: effortOf(form),
     price,
   } as NewModel;
   return { value, errors: { ...errors, ...priceErrors } };
@@ -97,6 +107,10 @@ function textOf(form: FormData, name: FieldName, errors: FieldErrors) {
 }
 
 const capabilitiesOf = (form: FormData) => form.getAll("capabilities").map(String);
+
+// Boş seçenek "Belirtilmedi" demektir, servise null gider.
+const effortOf = (form: FormData) =>
+  (form.get("reasoning_effort") || null) as AdminModel["reasoning_effort"];
 
 function tokensOf(form: FormData, errors: FieldErrors) {
   const window = tokenCount(form.get("context_window"));

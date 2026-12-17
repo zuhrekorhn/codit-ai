@@ -8,7 +8,7 @@ import { PROVIDER_TEXT } from "@/lib/model-text";
 import { addModel } from "@/lib/save-model";
 
 import { Card } from "./card";
-import { CapabilityFields, FieldGrid, ModelForm, TokenFields } from "./model-form";
+import { CapabilityFields, EffortField, FieldGrid, ModelForm, TokenFields } from "./model-form";
 import { PriceFields } from "./price-fields";
 import { SelectField, TextField } from "./text-field";
 
@@ -58,6 +58,13 @@ export function AddModel() {
           </Card>
           <Card title="Sınırlar ve yetenekler">
             <TokenFields errors={errors} />
+            {/* Deneme kayıtlı model ister, burada denenemez. Test durumundaki modeli kimse kullanamaz. */}
+            <EffortField
+              note={
+                'Her model her seçeneği desteklemez. Ekledikten sonra, modeli açmadan önce "Dene" ile kontrol et.'
+              }
+              errors={errors}
+            />
             <CapabilityFields />
           </Card>
           <Card title="Fiyat" note={TOKEN_PRICE_NOTE}>
