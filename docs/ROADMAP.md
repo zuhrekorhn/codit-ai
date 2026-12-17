@@ -178,7 +178,7 @@ Sprintler birer haftadır, tarihler tahminidir. 15 Aralık'ta takvimi gerçek h�
 | Sprint | Tarih | İş |
 |---|---|---|
 | 1 | 7–13 Ara | Faz 1, Faz 2 ve Faz 3'ün ilk dilimi. **Bitti.** |
-| 2 | 14–20 Ara | Faz 3'ün kalanı, admin paneli, model seçici ve üye olmadan ücretsiz mesaj **bitti**. Haftanın kalanında 1. adım: alan adları, Luna'nın ayarları, uzun giriş fiyatı, yük dengelemenin temeli ve 20 soru |
+| 2 | 14–20 Ara | Faz 3'ün kalanı, admin paneli, model seçici ve üye olmadan ücretsiz mesaj **bitti**. Haftanın kalanında 1. adım: alan adları, Luna'nın ayarları, uzun giriş fiyatı, yük dengelemenin temeli ve 200 soruluk sınav |
 | 3 | 21–27 Ara | 1. adımın kalanı. 2. adım: Dashboard, API istek kayıtları, görsel denemesi ve yerel yük denemesi |
 | 4–5 | 28 Ara – 10 Oca | 3. adım: kredinin çekirdeği ve günlük harcama freni |
 | 6–7 | 11–24 Oca | 4. adım: OpenAI ile görsel üretimi |
