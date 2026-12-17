@@ -67,7 +67,7 @@ Kurallar: veritabanı paylaşılmaz · outbox deseni · idempotent tüketici · 
 1. Tarayıcı mesajı `chat` servisine gönderir.
 2. `chat`, `model` servisinden tahmin ister. Router modeli seçer (kural tablosu ya da kullanıcı seçimi), `model` de en kötü durumdaki maliyeti hesaplar.
 3. `chat`, `billing`'den bu tutar kadar kredi rezervi ister. Kredi yetmezse cevap istenmez, kredi yükleme ekranı açılır.
-4. Cevap LiteLLM → model → chat → tarayıcı yoluyla akarak gelir. Sağlayıcı ilk metin parçasından önce hata verirse router yedek modele geçer; hepsi başarısız olursa rezerv iptal edilir. Metin akmaya başladıktan sonraki hata yedeğe geçmez, mesaj hata olarak biter. Kullanıcının bağlantısı koparsa cevap arkada tamamlanır ve kaydedilir (ADR 0011).
+4. Cevap LiteLLM → model → chat → tarayıcı yoluyla akarak gelir. Sağlayıcı ilk metin parçasından önce geçici bir hata verirse `model` aynı modeli bir kez daha dener, yine olmazsa router yedek modele geçer; hepsi başarısız olursa rezerv iptal edilir. Metin akmaya başladıktan sonraki hata yedeğe geçmez, mesaj hata olarak biter. Kullanıcının bağlantısı koparsa cevap arkada tamamlanır ve kaydedilir (ADR 0011).
 5. `chat`, outbox üzerinden `message.completed` olayını yayınlar.
 6. `billing` gerçek maliyeti düşer ve farkı iade eder; `usage` kullanımı kaydeder.
 
@@ -112,7 +112,7 @@ Ortamlar: geliştirme (yerel `docker compose up`), staging, canlı.
 ## Güvenlik ve KVKK
 
 - Kimlik: Keycloak token'ı (JWT) her istekte gelir, servisler imzayı kendileri doğrular. `account` ilk girişte kullanıcının bizdeki kimliğini (`uid`) ve çalışma alanlarını (`wids`) Keycloak'a yazar, bunlar token'la taşınır; servisler kimlik için `account`'a sormaz. Verilen zorunlu onaylar da aynı yolla (`consents`) taşınır, cevap üreten uçlar onları token'dan denetler (ADR 0013). Çalışma alanı adreste yer alır ve token'daki listeyle karşılaştırılır. Bilinen sınır: liste token yenilenene kadar eski kalabilir; kurumsal sürümden önce yeniden değerlendirilecek. Ayrıntı: `contracts/openapi/README.md`.
-- Sağlayıcı key'leri yalnızca LiteLLM'de. LiteLLM'e yalnızca iç ağdan erişilir. Veritabanı kullanmaz, tekrar denemez ve yedek modele geçmez. Bu kararlar `model` servisinin router'ındadır. Harcama tavanı sağlayıcıların panelindeki aylık limittir (ADR 0010).
+- Sağlayıcı key'leri yalnızca LiteLLM'de. LiteLLM'e yalnızca iç ağdan erişilir. Veritabanı kullanmaz, tekrar denemez ve yedek modele geçmez. Bu kararlar `model` servisinin router'ındadır. Harcama sınırı `billing`'in kredi rezervinde olacak, o yazılana kadar toplam bir tavan yok (ADR 0010).
 - Mesaj içerikleri şifreli, ayrı tabloda. Admin panelde "analiz görüntüle" ve "sohbet içeriği görüntüle" ayrı yetkiler; içerik görüntüleme loglanır.
 - Şifreleme zarf şifrelemedir. Veri anahtarları `chat` veritabanında ana anahtarla şifrelenmiş durur. Ana anahtar bugün `chat`'in `.env` dosyasında durur, canlı ortamın sunucusu seçilince bir anahtar kasasına (KMS) taşınır (ADR 0009).
 - Sırlar her ortamda ayrıdır: geliştirmede `.env`, CI'da GitHub Secrets, staging ve canlıda sunucudaki `.env`. Asıl kopyalar bir parola yöneticisinde durur. Canlıdaki gerçek veriler staging'e kopyalanmaz (ADR 0009).

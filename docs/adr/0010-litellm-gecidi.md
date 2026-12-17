@@ -1,6 +1,6 @@
 # 0010 — LiteLLM geçidi: veritabanısız, kararları model servisine bırakan
 
-Durum: Kabul edildi · Tarih: 2026-12-10
+Durum: Kabul edildi · Tarih: 2026-12-10 · Güncelleme: 2026-12-17 (tekrar deneme, devre kesici, harcama tavanı ve görsel istekleri, #312)
 
 ## Bağlam
 Metin modellerine giden bütün istekler LiteLLM üzerinden geçiyor (ADR 0001). LiteLLM her sağlayıcının API'sini tek biçime (OpenAI biçimi) çeviriyor ve sağlayıcı anahtarlarını tutuyor. Hangi modelin seçileceğine ise `model` servisinin router'ı karar veriyor.
@@ -16,17 +16,23 @@ Metin modellerine giden bütün istekler LiteLLM üzerinden geçiyor (ADR 0001).
 ## Karar
 
 ### LiteLLM veritabanı kullanmaz
-LiteLLM ayarlarını yalnızca `infra/litellm/config.yaml` dosyasından okur. Bütçe, bütçeli anahtar ve harcama kaydı kullanılmaz. Master key `.env`'de durur. Onu yalnızca LiteLLM ve onu çağıran servisler (`model`, ileride `media-jobs`) bilir.
+LiteLLM ayarlarını yalnızca `infra/litellm/config.yaml` dosyasından okur. Bütçe, bütçeli anahtar ve harcama kaydı kullanılmaz. Master key `.env`'de durur. Onu yalnızca LiteLLM ve onu çağıran servisler (`model`, ileride `media-jobs`) bilir. OpenAI'ın görsel modellerine giden istekler de LiteLLM'den geçecek, çünkü OpenAI anahtarının tek yerde kalmasını istiyorum. Bu istekleri `media-jobs` gönderecek, fal.ai'ye ise doğrudan bağlanacak.
 
 LiteLLM'e yalnızca iç ağdan erişilir. Yerelde portu yalnızca `127.0.0.1`'de açık. Canlıda gateway (Traefik) LiteLLM'e yol vermez. LiteLLM'in yönetim ekranı da bu yüzden dışarıdan açılamaz.
 
 ### Harcama tavanı
-- Asıl tavan sağlayıcının panelindeki aylık limittir. Gerçek anahtarlar geldiğinde her sağlayıcıda bu limiti elle ayarlayacağım. Tutarı yönetim belirleyecek (#19).
-- Kullanıcı başına sınırı `billing`'in kredi rezervi koyar. Kredisi olmayanın mesajı modele gitmez.
+- Asıl tavanı sağlayıcının panelindeki aylık limit koyacaktı. O panele erişimim yok, elimde yalnızca API anahtarı var. Bu yüzden limiti ben ayarlayamıyorum ve ona güvenmiyorum.
+- Harcama sınırı `billing`'de olacak. Kredisi olmayanın mesajı modele gitmeyecek, bunu kredi rezervi sağlayacak. `billing`'in kodunu henüz yazmadım. O güne kadar sistemimizde toplam bir harcama tavanı yok, bunu bilerek kabul ediyorum. Dışarıdan kullanıcı almadan önce bitmiş olması gerekiyor.
 - Maliyetin esası bizim fiyat tablomuzdur (`services/model/SCHEMA.md`). LiteLLM'in hesapladığı maliyet kullanılmaz.
 
 ### Kararların sahibi `model` servisidir
-- **Tekrar deneme:** LiteLLM'de kapalıdır (`num_retries: 0`). Tekrar denemenin tek sahibi `model` servisidir ve kuralımız en fazla 2 tekrardır. İkisi birden tekrar deneseydi bir hata birkaç isteğe dönüşürdü. Akmaya başlamış bir cevabı LiteLLM sessizce tekrar denerse kullanıcıdan iki kez ücret alınabilirdi.
+- **Tekrar deneme:** LiteLLM'de kapalıdır (`num_retries: 0`). Tekrar denemenin tek sahibi `model` servisidir. İkisi birden tekrar deneseydi bir hata birkaç isteğe dönüşürdü. Akmaya başlamış bir cevabı LiteLLM sessizce tekrar denerse kullanıcıdan iki kez ücret alınabilirdi.
+  - `model`, cevap başlamadan gelen geçici hatada aynı modeli bir kez daha dener. Geçici hata `429`, `504` dışındaki `5xx` ve hiç kurulamayan bağlantıdır. Denemeden önce 0,2 ile 0,5 saniye arasında rastgele bir süre bekler.
+  - Model sustuysa ya da bağlantı sonradan koptuysa aynı modeli tekrar denemez, çünkü sağlayıcı ilk istek için ücret yazmış olabilir.
+  - Kuralın tamamı `services/model/SCHEMA.md`'de, "Yedek modele geçiş" başlığındadır.
+- **Yük dengeleme:** Bir modelin birden çok sağlayıcı hesabı varsa isteği hesaplara LiteLLM dağıtır ve hata veren hesabı 5 saniye dinlendirir. İkinci denemeyi `model` başlattığı için istek büyük olasılıkla sağlam hesaba gider.
+  - Birden çok hesaba dağıtılacak model `config.yaml`'a kendi adıyla ve `allowed_fails: 0` ile yazılır. `openai/*` gibi yıldızlı bir kayda iki hesap bağlayınca LiteLLM v1.113.1 bozuk hesabı dinlendirmiyor. Bunu denediğimde tekrar denemeye rağmen 100 istekten 24 ile 31 arası cevapsız kaldı.
+- **Devre kesici:** `model` servisinin LiteLLM'e açtığı devre, yalnızca LiteLLM'e ulaşılamayınca ve model susunca açılır. LiteLLM'in ilettiği `503` gibi bir cevap devreyi açmaz. Açsaydı tek bir hesabın hatası aynı modelin sağlam hesabını da kapatırdı.
 - **Yedek model:** LiteLLM'de tanımlanmaz. Yedeğe geçmeye router karar verir. Metin akmaya başladıktan sonra yedeğe geçilmez (`docs/ARCHITECTURE.md`, "Kritik akışlar").
 - **`max_tokens`:** `model` servisi her istekte `max_tokens` gönderir, değeri model kataloğundan alır. Katalogdaki sütunu `model` servisini yazarken ekleyeceğim.
 
@@ -40,7 +46,6 @@ LiteLLM mesaj içeriklerini log'a yazmaz (`turn_off_message_logging: true`).
 İmaj sabit bir sürümle yazılır (`ghcr.io/berriai/litellm:v1.113.1`). LiteLLM çok sık sürüm çıkarıyor. Sürümü bilerek, sürüm notlarını okuyarak yükselteceğim.
 
 ## Gerçek anahtarlar gelince yapılacaklar
-- Her sağlayıcının panelinde aylık harcama limitini ayarlamak.
 - Her sağlayıcıda API verisinin model eğitiminde kullanılmadığını ve ne kadar saklandığını kontrol etmek (`docs/ARCHITECTURE.md`, hukuki kontrol listesindeki "sağlayıcı veri ayarları").
 - Anahtarı `.env`'e koymak ve `config.yaml`'da `os.environ/...` ile okumak. Anahtar ayar dosyasına yazılmaz.
 
@@ -48,9 +53,11 @@ LiteLLM mesaj içeriklerini log'a yazmaz (`turn_off_message_logging: true`).
 - Artı: LiteLLM'in kendi durumu yok. Açıp kapatmak ve sürümünü yükseltmek kolay.
 - Artı: Mesaj içeriği LiteLLM'de ne log'a ne veritabanına yazılıyor.
 - Artı: Tekrar deneme, yedek model ve maliyet hesabının tek bir sahibi var.
-- Eksi: Servisler LiteLLM'e master key ile bağlanıyor. Bu anahtarın sızması tek başına harcama tavanını aşmaya yetmez, çünkü tavan sağlayıcıda. Ama LiteLLM'in bütün modellerini kullandırır. Bu riski, LiteLLM'in iç ağda durmasıyla sınırlıyorum.
+- Eksi: Servisler LiteLLM'e master key ile bağlanıyor. Bu anahtar sızarsa LiteLLM'in bütün modelleri kullanılabilir. `billing`'deki sınır bunu durdurmaz, çünkü o istekler `billing`'den geçmez. Bu riski, LiteLLM'in iç ağda durmasıyla sınırlıyorum.
+- Eksi: LiteLLM ile sağlayıcı arasındaki bağlantı koparsa `model` bunu `500` olarak görüyor ve isteği tekrar deniyor. Sağlayıcı ilk istek için ücret yazdıysa bize iki kez maliyet çıkar. Kullanıcıdan ikinci kez ücret alınmaz.
 - Eksi: LiteLLM tek bir kopya olarak çalışıyor ve bütün metin cevapları ondan geçiyor. Çökerse hiçbir model cevap veremez. `model` servisinin zaman aşımı ve devre kesicisi bu durumu yakalar. Canlıda iki kopya çalıştırmayı staging kurulurken değerlendireceğim.
 
 ## Ne zaman yeniden değerlendirilir
+- İkinci bir sağlayıcı hesabı ya da LiteLLM'in ikinci kopyası geldiğinde. Dinlendirilen hesabın bilgisi kopyalar arasında kendiliğinden paylaşılmaz.
 - Servis başına ayrı anahtar ya da LiteLLM'de bütçe gerektiğinde. O zaman LiteLLM'e ayrı bir veritabanı açılır.
 - `media-jobs`, LiteLLM üzerinden görsel modellerini çağırmaya başladığında.

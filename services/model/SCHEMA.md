@@ -256,19 +256,22 @@ Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv i�
 
 ### Yedek modele geçiş
 
-Bu kuralları #232'de seçtim (karar 2026-12-14), kodunu #239'da yazacağım. Yedeğe yalnızca ilk metin parçası gönderilmeden önce geçilir.
+Bu kuralları #232'de seçtim (karar 2026-12-14). Aynı modeli bir kez daha denemeyi ve hata türlerini #312'de yazdım (karar 2026-12-17), kalanını #239'da yazacağım. Aynı model de yedek de yalnızca ilk metin parçası gönderilmeden önce denenir.
 
 - **Elle seçim:** Yedeğe geçilmez, cevap hatayla biter. Kullanıcı bilerek bir model seçtiyse sorusunu haber vermeden başka bir sağlayıcıya göndermek istemiyorum. Fiyat da farklı olabilir. Kullanıcı başka bir model seçip cevabı yeniden üretebilir. Bu yüzden modele ayrı bir yedek tanımlamıyorum.
 - **Bekleme süresi:** Otomatik seçimde ve denemede ana model 30 saniye boyunca hiçbir veri göndermezse yedek denenir. Denenecek başka model yoksa süre 60 saniyedir. Süreler ayardan değişir. 30 saniyenin yetip yetmediğini ilk gerçek modelde ölçeceğim (#249).
 
-| Hata | Yedeğe geçilir mi | Neden |
-| --- | --- | --- |
-| Sağlayıcı çöktü (`5xx`), bağlantı koptu, model sustu ya da cevap metin gelmeden bitti | evet | Sorun o sağlayıcıda. |
-| Hız sınırı doldu (`429`) | evet | Her sağlayıcının sınırı ayrıdır. |
-| Anahtar ya da model adı yanlış (`401`, `403`, `404`) | evet, log'a `ERROR` yazılır | Hata benim ayarımda. Kullanıcı etkilenmesin ama ben göreyim. |
-| Sağlayıcı isteği reddetti (`400`, `422` ve diğer `4xx`) | hayır | Bir sağlayıcının reddettiği içeriği başka birine göndermek istemiyorum. |
+| Hata | Aynı model tekrar denenir mi | Yedeğe geçilir mi | Neden |
+| --- | --- | --- | --- |
+| Hız sınırı doldu (`429`), sağlayıcı çöktü (`504` dışındaki `5xx`) ya da bağlantı hiç kurulamadı | evet, bir kez | evet | Hata kısa sürebilir ya da modelin yalnızca bir hesabındadır. İkinci istek sağlam hesaba gidebilir. |
+| Model sustu, süresi doldu (`408`, `504`), bağlantı sonradan koptu ya da cevap metin gelmeden bitti | hayır | evet | Sağlayıcı ilk istek için ücret yazmış olabilir. |
+| Anahtar, bakiye ya da model adı yanlış (`401`, `402`, `403`, `404`) | hayır | evet, log'a `ERROR` yazılır | Hata benim ayarımda. Kullanıcı etkilenmesin ama ben göreyim. |
+| Sağlayıcı isteği reddetti (`400`, `422` ve diğer `4xx`) | hayır | hayır | Bir sağlayıcının reddettiği içeriği başka birine göndermek istemiyorum. |
+| Devre kesici açık | hayır | evet | İstek zaten gönderilmedi, devre yarım saniyede kapanmaz. |
 
-LiteLLM kendi ayarında olmayan bir model adı için `404` değil `400` dönüyor (14 Aralık 2026'da v1.113.1 ile denedim). Bu haliyle yanlış yazılmış ad, sağlayıcının reddettiği istekle karışır ve yedeğe geçilmez. #239'u yazarken ikisini ayırmam gerekiyor. Admin'in deneme ucu bunu LiteLLM'in model listesine bakarak yapıyor.
+Tekrardan önce 0,2 ile 0,5 saniye arasında rastgele bir süre beklenir. Süre rastgele olmasaydı aynı anda hata alan istekler aynı anda geri gelirdi. Elle seçilen model ve yedek model de aynı kuralla bir kez daha denenir. Bir mesaj için en fazla dört istek gider.
+
+LiteLLM kendi ayarında olmayan bir model adı için `404` değil `400` dönüyor (14 Aralık 2026'da v1.113.1 ile denedim). Bu haliyle yanlış yazılmış ad, sağlayıcının reddettiği istekle karışır ve yedeğe geçilmez. #239'u yazarken ikisini ayırmam gerekiyor. Admin'in deneme ucu bunu LiteLLM'in model listesine bakarak yapıyor. Aynı listeye burada bakmayacağım, çünkü sağlayıcının listesi alınamazsa LiteLLM boş liste dönüyor ve reddedilen içerik başka sağlayıcıya gidebilirdi. Sağlayıcıya ulaşan istekte LiteLLM `x-litellm-model-id` başlığını gönderiyor, ayırmayı bu başlıkla yapmayı deneyeceğim.
 
 Ana model hata verdiği denemede ücret aldıysa bu tutar kaydedilmez. Token sayısı gelmediği için yazılacak tutar tahmin olurdu, kullanıcıdan da alınmıyor. Yedeğe ne sıklıkta geçildiği `usage` kaydındaki `fallback_from_model_id` alanından görünür. Gerçek modellerde hesabımı sağlayıcının faturasıyla karşılaştıracağım, fark büyükse bu karara yeniden bakacağım.
 

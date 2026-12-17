@@ -617,17 +617,24 @@ paths:
         parçası), sonra tek bir done ya da error. Bağlantı ara sunucularda kapanmasın
         diye 15 saniyede bir ": ping" yorum satırı gönderilir.
 
-        Birinci tercih hata verirse yedeğe yalnızca ilk delta gönderilmeden önce
-        geçilir. Elle seçimde yedek yoktur. Sağlayıcı isteğin kendisini reddettiyse
-        (429, 401, 403 ve 404 dışındaki 4xx) yedek denenmez, cevap provider_error ile
-        biter. Diğer sağlayıcı hatalarında yedek denenir (karar 2026-12-14). Metin akmaya başladıktan sonraki hata error olayıyla biter. İki model
+        Model hata verirse yalnızca ilk delta gönderilmeden önce yeniden denenir.
+        Hata geçiciyse (429, 504 dışındaki 5xx ya da LiteLLM'e hiç kurulamayan
+        bağlantı) aynı model 0,2 ile 0,5 saniye arasında bir beklemeden sonra bir kez
+        daha denenir. Bu elle seçimde ve yedek modelde de geçerlidir. Susan modelde,
+        408 ve 504'te ve sonradan kopan bağlantıda aynı model tekrar denenmez, çünkü
+        sağlayıcı ilk istek için ücret yazmış olabilir (karar 2026-12-17).
+
+        Birinci tercih yine cevap veremezse yedeğe geçilir. Elle seçimde yedek yoktur.
+        Sağlayıcı isteğin kendisini reddettiyse (401, 402, 403, 404, 408 ve 429
+        dışındaki 4xx) ne aynı model ne de yedek denenir, cevap provider_error ile
+        biter (karar 2026-12-14). Metin akmaya başladıktan sonraki hata error olayıyla biter. İki model
         de hata verirse error olayındaki model_id son denenen model,
         fallback_from_model_id birinci tercih olur. 60 saniye boyunca hiçbir şey
         göndermeyen model hata vermiş sayılır. Ardından denenecek bir yedek varsa ve
         metin henüz başlamadıysa bu süre 30 saniyedir. İkisi de ayardan değişir. Süre sınırı aşılırsa
         (deadline_at) cevap timeout koduyla biter.
 
-        Durdurma işaretine üç yerde bakılır: akış başlarken, yedeğe geçmeden önce ve
+        Durdurma işaretine üç yerde bakılır: akış başlarken, her yeni denemeden önce ve
         akış sırasında düzenli aralıklarla (öneri: yarım saniyede bir). İşaret akış
         başlamadan konduysa sağlayıcı hiç çağrılmaz ve akış sıfır token'lı bir done
         olayıyla (finish_reason cancelled) biter.

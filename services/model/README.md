@@ -131,13 +131,15 @@ Akış `application/create_completion.py` dosyasında, ucu `api/completions.py` 
 
 | Ne oldu | Sonuç |
 |---|---|
-| Ana model metinden önce hata verdi | Yedek model kendi cevap sınırıyla çağrılır. |
+| Model metinden önce geçici bir hata verdi (`429`, `503` gibi) | Aynı model 0,2 ile 0,5 saniye sonra bir kez daha çağrılır. |
+| Ana model yine hata verdi, sustu ya da ayarı yanlış | Yedek model kendi cevap sınırıyla çağrılır. |
+| Sağlayıcı isteği reddetti (`400`, `422` gibi) | Cevap `provider_error` ile biter, yedeğe geçilmez. |
 | Metin başladıktan sonra hata geldi | Cevap `provider_error` ile biter, yedeğe geçilmez. |
 | Yedek de hata verdi ya da yedek yok | Cevap `provider_error` ile biter. |
 | Süre doldu (en fazla 5 dakika) | Cevap `timeout` ile biter, yedeğe geçilmez. |
 | Cevap durduruldu | Cevap `done` olayıyla biter, `finish_reason` değeri `cancelled` olur. Yedeğe geçilmez. |
 
-Aynı modeli ikinci kez denemiyorum. Yedek model cevap verirse ana modelin hatası son olayda görünmez, yalnızca log'daki `completion.attempt_failed` satırında kalır. Ana model o denemede ücret aldıysa bu tutar raporlara girmez.
+Aynı modeli bir kez yeniden denemek elle seçimde ve yedek modelde de geçerli. Hangi hatada ne yapıldığı `SCHEMA.md`'deki "Yedek modele geçiş" tablosunda. Sonraki deneme cevap verirse ilk hata son olayda görünmez, yalnızca log'daki `completion.attempt_failed` satırında kalır. Satırdaki `attempt` alanı bunun kaçıncı deneme olduğunu söyler. Ana model o denemede ücret aldıysa bu tutar raporlara girmez.
 
 Model 60 saniye hiçbir şey göndermezse cevap vermiyor sayılır. Süre `MODEL_SILENCE_TIMEOUT_SECONDS` ayarından değişir.
 
@@ -147,9 +149,9 @@ Model 60 saniye hiçbir şey göndermezse cevap vermiyor sayılır. Süre `MODEL
 
 Durdurma isteği servisin başka bir kopyasına düşebilir. Bu yüzden uç cevabı kendisi durdurmaz, Redis'e bir işaret koyar (`adapters/cancellations.py`, anahtar `model:cancel:<message_id>`). İşaret bir saat durur. Cevap başlamamış ya da çoktan bitmiş olsa da uç `202` döner.
 
-Cevabı üreten süreç işarete üç yerde bakar: modeli çağırmadan önce, yedeğe geçmeden önce ve cevap akarken yarım saniyede bir. İşareti görünce sağlayıcıya giden bağlantıyı keser. Model o sırada hiçbir şey göndermiyor olsa bile beklemez. Bu kodun hepsi `application/cancel_completion.py` dosyasında.
+Cevabı üreten süreç işarete üç yerde bakar: modeli çağırmadan önce, her yeni denemeden önce ve cevap akarken yarım saniyede bir. İşareti görünce sağlayıcıya giden bağlantıyı keser. Model o sırada hiçbir şey göndermiyor olsa bile beklemez. Bu kodun hepsi `application/cancel_completion.py` dosyasında.
 
-Durdurulan cevapta sağlayıcı token sayılarını göndermez, bu yüzden sayıları ben hesaplıyorum ve `usage_estimated` alanını `true` yapıyorum. Model çağrıldıysa ama henüz metin gelmediyse yalnızca giriş token'ları sayılır. Model hiç çağrılmadıysa bütün sayılar sıfır olur.
+Durdurulan cevapta sağlayıcı token sayılarını göndermez, bu yüzden sayıları ben hesaplıyorum ve `usage_estimated` alanını `true` yapıyorum. Model çağrıldıysa ama henüz metin gelmediyse yalnızca giriş token'ları sayılır. Model hiç çağrılmadıysa ya da ikinci denemeyi beklerken durdurulduysa bütün sayılar sıfır olur.
 
 Redis'e ulaşılamazsa uç `503` döner. Akan cevap ise durmaz, sonuna kadar üretilir ve log'a bir kez `cancellations.unavailable` yazılır.
 
