@@ -124,7 +124,7 @@ paths:
         - Metin modeli (kind = text) LiteLLM'den gider (gateway = litellm) ve
           context_window ile max_output_tokens doludur. max_output_tokens
           context_window'dan küçüktür.
-        - Görsel ve video modelinde ikisi de null'dır.
+        - Görsel ve video modelinde ikisi de null'dır. reasoning_effort da null'dır.
         - provider = fal ise gateway = fal olur.
 
         Fiyat modelin türüne uymalıdır, uymazsa 422 kind_mismatch: metin modelinin token
@@ -149,11 +149,14 @@ paths:
                 capabilities: { type: array, items: { type: string }, uniqueItems: true }
                 context_window: { type: [integer, "null"], minimum: 1, maximum: 2147483647, description: "Metin modelinde zorunlu, diğerlerinde null." }
                 max_output_tokens: { type: [integer, "null"], minimum: 1, maximum: 2147483647, description: "Bir cevabın en fazla uzunluğu. Metin modelinde zorunlu, diğerlerinde null." }
+                reasoning_effort:
+                  description: Gönderilmezse null sayılır.
+                  anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
                 price: { $ref: "#/components/schemas/PriceAmounts" }
               allOf:
                 - if: { properties: { kind: { const: text } } }
                   then: { properties: { gateway: { const: litellm }, context_window: { type: integer }, max_output_tokens: { type: integer } } }
-                  else: { properties: { context_window: { type: "null" }, max_output_tokens: { type: "null" } } }
+                  else: { properties: { context_window: { type: "null" }, max_output_tokens: { type: "null" }, reasoning_effort: { type: "null" } } }
                 - if: { properties: { provider: { const: fal } } }
                   then: { properties: { gateway: { const: fal } } }
       responses:
@@ -199,6 +202,9 @@ paths:
         Metin modelinde context_window ve max_output_tokens null yapılamaz, görsel ve
         video modelinde sayı verilemez. max_output_tokens context_window'dan küçük
         kalmalıdır (422 validation_failed).
+
+        reasoning_effort null gönderilirse ayar boşaltılır, hiç gönderilmezse aynı kalır.
+        Görsel ve video modelinde yalnızca null olabilir (422 validation_failed).
       security: [{ userBearer: [] }]
       requestBody:
         required: true
@@ -212,6 +218,8 @@ paths:
                 capabilities: { type: array, items: { type: string }, uniqueItems: true }
                 context_window: { type: [integer, "null"], minimum: 1 }
                 max_output_tokens: { type: [integer, "null"], minimum: 1 }
+                reasoning_effort:
+                  anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
                 gateway_model_name: { type: string, minLength: 1 }
       responses:
         "200":
@@ -725,7 +733,7 @@ components:
     AdminModel:
       type: object
       description: Admin'in gördüğü model. Kullanıcının listesindeki ModelSummary'den fazlasını taşır.
-      required: [id, code, display_name, provider, gateway, gateway_model_name, kind, capabilities, context_window, max_output_tokens, status, current_price, used_in_rules, created_at, updated_at, activated_at, deactivated_at]
+      required: [id, code, display_name, provider, gateway, gateway_model_name, kind, capabilities, context_window, max_output_tokens, reasoning_effort, status, current_price, used_in_rules, created_at, updated_at, activated_at, deactivated_at]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -737,6 +745,8 @@ components:
         capabilities: { type: array, items: { type: string } }
         context_window: { type: [integer, "null"], minimum: 1 }
         max_output_tokens: { type: [integer, "null"], minimum: 1 }
+        reasoning_effort:
+          anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
         status: { type: string, enum: [test, active, inactive] }
         current_price: { $ref: "#/components/schemas/Price" }
         used_in_rules:
@@ -747,6 +757,14 @@ components:
         updated_at: { type: string, format: date-time }
         activated_at: { type: [string, "null"], format: date-time }
         deactivated_at: { type: [string, "null"], format: date-time }
+
+    ReasoningEffort:
+      type: string
+      enum: [none, low, medium]
+      description: >
+        Modelin cevaptan önce ne kadar düşüneceği. none düşünmeyi kapatır. Alan null ise
+        ayar belirtilmemiştir ve sağlayıcının varsayılanı geçerlidir, yani null ile none
+        aynı şey değildir. Her model her değeri desteklemez, servis bunu denetlemez.
 
     PriceAmounts:
       type: object

@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import datetime
 from typing import TypedDict
 
-from model_service.domain.managed_model import ManagedModel
+from model_service.domain.managed_model import ManagedModel, ReasoningEffort
 
 
 class FieldLockedError(Exception):
@@ -35,6 +35,7 @@ class ModelChanges(TypedDict, total=False):
     capabilities: tuple[str, ...]
     context_window: int | None
     max_output_tokens: int | None
+    reasoning_effort: ReasoningEffort | None
 
 
 def changed(model: ManagedModel, changes: ModelChanges) -> ManagedModel:
@@ -44,6 +45,8 @@ def changed(model: ManagedModel, changes: ModelChanges) -> ManagedModel:
     if model.status != "test" and result.gateway_model_name != model.gateway_model_name:
         raise FieldLockedError
     _check_limits(result, changes)
+    if result.kind != "text" and result.reasoning_effort is not None:
+        raise InvalidFieldError("reasoning_effort")
     return result
 
 

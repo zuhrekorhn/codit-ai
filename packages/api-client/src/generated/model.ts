@@ -66,7 +66,7 @@ export interface paths {
          *     Alanlar birbirine uymalıdır, uymazsa 422 validation_failed: - Metin modeli (kind = text) LiteLLM'den gider (gateway = litellm) ve
          *       context_window ile max_output_tokens doludur. max_output_tokens
          *       context_window'dan küçüktür.
-         *     - Görsel ve video modelinde ikisi de null'dır. - provider = fal ise gateway = fal olur.
+         *     - Görsel ve video modelinde ikisi de null'dır. reasoning_effort da null'dır. - provider = fal ise gateway = fal olur.
          *     Fiyat modelin türüne uymalıdır, uymazsa 422 kind_mismatch: metin modelinin token fiyatı, görsel modelinin image, video modelinin video_second birim fiyatı olur.
          *     Yazı alanlarının başındaki ve sonundaki boşluklar atılır.
          */
@@ -100,6 +100,7 @@ export interface paths {
          * Model bilgilerini değiştirir (admin)
          * @description Gönderilen alanlar değişir, gönderilmeyenler aynı kalır. code, provider, gateway ve kind hiç değişmez. gateway_model_name yalnızca model test durumundayken değişebilir, çünkü aktif bir modelin arkasındaki gerçek modeli sessizce değiştirmek geçmiş kayıtları ve fiyatı anlamsız yapar; öyle bir durumda yeni model eklenir (öneri). Aksi halde 422 field_locked döner.
          *     Değişmeyen alanlardan biri (code, provider, gateway, kind) gönderilirse 422 field_locked döner; admin değiştirdiğini sanmasın diye sessizce yok sayılmaz. Metin modelinde context_window ve max_output_tokens null yapılamaz, görsel ve video modelinde sayı verilemez. max_output_tokens context_window'dan küçük kalmalıdır (422 validation_failed).
+         *     reasoning_effort null gönderilirse ayar boşaltılır, hiç gönderilmezse aynı kalır. Görsel ve video modelinde yalnızca null olabilir (422 validation_failed).
          */
         patch: operations["adminUpdateModel"];
         trace?: never;
@@ -396,6 +397,7 @@ export interface components {
             capabilities: string[];
             context_window: number | null;
             max_output_tokens: number | null;
+            reasoning_effort: components["schemas"]["ReasoningEffort"] | null;
             /** @enum {string} */
             status: "test" | "active" | "inactive";
             current_price: components["schemas"]["Price"];
@@ -410,6 +412,11 @@ export interface components {
             /** Format: date-time */
             deactivated_at: string | null;
         };
+        /**
+         * @description Modelin cevaptan önce ne kadar düşüneceği. none düşünmeyi kapatır. Alan null ise ayar belirtilmemiştir ve sağlayıcının varsayılanı geçerlidir, yani null ile none aynı şey değildir. Her model her değeri desteklemez, servis bunu denetlemez.
+         * @enum {string}
+         */
+        ReasoningEffort: "none" | "low" | "medium";
         /**
          * @description Fiyat tutarları, USD mikro-cent (1 milyon token için 3 $ = 300000000). Ya token fiyatları ya birim fiyatı doludur, öbür grup null'dır. Önbellek fiyatları yalnızca token fiyatıyla birlikte olabilir; sağlayıcı vermiyorsa null.
          *     Bazı modellerde giriş belli bir uzunluğu geçince isteğin tamamı zamlı fiyattan ücretlenir. long_ ile başlayan alanlar bu zammı taşır. Giriş token'ları (önbellek dahil) long_above_tokens'ı aşınca bütün token'lar long_ fiyatlarıyla hesaplanır, tam sınırdaki istek normal fiyattadır. long_above_tokens, long_input_per_mtok ve long_output_per_mtok ya birlikte doludur ya birlikte null'dır, long_ önbellek fiyatları ancak onlarla birlikte olabilir. Zam yoksa hepsi null'dır. İstekte gönderilmeyen long_ alanı null sayılır, cevapta hepsi gelir.
@@ -877,6 +884,8 @@ export interface operations {
                     context_window: number | null;
                     /** @description Bir cevabın en fazla uzunluğu. Metin modelinde zorunlu, diğerlerinde null. */
                     max_output_tokens: number | null;
+                    /** @description Gönderilmezse null sayılır. */
+                    reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
                     price: components["schemas"]["PriceAmounts"];
                 } & (unknown & unknown);
             };
@@ -954,6 +963,7 @@ export interface operations {
                     capabilities?: string[];
                     context_window?: number | null;
                     max_output_tokens?: number | null;
+                    reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
                     gateway_model_name?: string;
                 };
             };

@@ -28,6 +28,7 @@ from model_service.domain.managed_model import (
     NewModel,
     PriceAmounts,
     Provider,
+    ReasoningEffort,
 )
 from model_service.domain.model_change import (
     FieldLockedError,
@@ -68,6 +69,7 @@ class NewModelBody(BaseModel):
     capabilities: Capabilities
     context_window: TokenLimit | None
     max_output_tokens: TokenLimit | None
+    reasoning_effort: ReasoningEffort | None = None
     price: NewPriceBody
 
     @field_validator("gateway")
@@ -96,6 +98,15 @@ class NewModelBody(BaseModel):
             raise ValueError("max_output_tokens must be below context_window")
         return value
 
+    @field_validator("reasoning_effort")
+    @classmethod
+    def _thinks_only_in_text(
+        cls, value: ReasoningEffort | None, info: ValidationInfo
+    ) -> ReasoningEffort | None:
+        if value is not None and info.data.get("kind", "text") != "text":
+            raise ValueError("reasoning_effort can be set only for text models")
+        return value
+
     def to_domain(self) -> NewModel:
         return NewModel(
             code=self.code,
@@ -107,6 +118,7 @@ class NewModelBody(BaseModel):
             capabilities=tuple(self.capabilities),
             context_window=self.context_window,
             max_output_tokens=self.max_output_tokens,
+            reasoning_effort=self.reasoning_effort,
             price=PriceAmounts(**self.price.model_dump()),
         )
 
@@ -121,6 +133,7 @@ class UpdateModelBody(BaseModel):
     capabilities: Capabilities = []
     context_window: TokenLimit | None = None
     max_output_tokens: TokenLimit | None = None
+    reasoning_effort: ReasoningEffort | None = None
     gateway_model_name: Name = ""
 
     @model_validator(mode="after")
@@ -142,6 +155,8 @@ class UpdateModelBody(BaseModel):
             changes["context_window"] = self.context_window
         if "max_output_tokens" in sent:
             changes["max_output_tokens"] = self.max_output_tokens
+        if "reasoning_effort" in sent:
+            changes["reasoning_effort"] = self.reasoning_effort
         if "gateway_model_name" in sent:
             changes["gateway_model_name"] = self.gateway_model_name
         return changes
@@ -158,6 +173,7 @@ class AdminModelBody(BaseModel):
     capabilities: list[str]
     context_window: int | None
     max_output_tokens: int | None
+    reasoning_effort: ReasoningEffort | None
     status: ModelStatus
     current_price: PriceBody
     used_in_rules: list[str]

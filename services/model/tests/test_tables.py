@@ -107,6 +107,8 @@ def test_metin_ve_gorsel_modeli_fiyatiyla_kaydedilir(connection: Connection) -> 
         ({"max_output_tokens": 0}, "ck_tbl_models_token_limits"),
         ({"max_output_tokens": 200_000}, "ck_tbl_models_token_limits"),
         (IMAGE | {"max_output_tokens": 4_096}, "ck_tbl_models_token_limits"),
+        ({"reasoning_effort": "high"}, "ck_tbl_models_reasoning_effort"),
+        (IMAGE | {"reasoning_effort": "none"}, "ck_tbl_models_reasoning_effort"),
     ],
 )
 def test_bozuk_model_reddedilir(connection: Connection, changes: dict[str, Any], rule: str) -> None:

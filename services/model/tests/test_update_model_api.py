@@ -145,6 +145,8 @@ def test_hic_degismeyen_alan_gonderilirse_istek_reddedilir(
         ({"capabilities": ["a", "a"]}, "capabilities"),
         ({"context_window": None}, "context_window"),
         ({"max_output_tokens": None}, "max_output_tokens"),
+        ({"reasoning_effort": "high"}, "reasoning_effort"),
+        ({"reasoning_effort": ""}, "reasoning_effort"),
         # Modelin penceresi 128000, cevap sınırı 4096.
         ({"context_window": 4096}, "context_window"),
         ({"max_output_tokens": 128_000}, "max_output_tokens"),
@@ -164,6 +166,47 @@ def test_iki_sinir_birlikte_degisebilir(admin_client: TestClient, active: str) -
     body = admin_client.patch(active, json={"context_window": 100, "max_output_tokens": 50}).json()
 
     assert (body["context_window"], body["max_output_tokens"]) == (100, 50)
+
+
+@pytest.mark.parametrize("effort", ["none", "low", "medium"])
+def test_dusunme_ayari_kaydedilir_ve_denetim_kaydina_yazilir(
+    admin_client: TestClient, active: str, effort: str
+) -> None:
+    response = admin_client.patch(active, json={"reasoning_effort": effort})
+
+    assert response.status_code == 200
+    # Uç hata vermeden eski değeri saklayabilirdi, bu yüzden model yeniden okunur.
+    assert admin_client.get(active).json()["reasoning_effort"] == effort
+    assert _changes(admin_client) == [
+        ("model.updated", {"reasoning_effort": None}, {"reasoning_effort": effort})
+    ]
+
+
+def test_null_dusunme_ayarini_bosaltir_gonderilmeyen_alan_ayni_kalir(
+    admin_client: TestClient, active: str
+) -> None:
+    admin_client.patch(active, json={"reasoning_effort": "low"})
+
+    admin_client.patch(active, json={"display_name": "Yeni ad"})
+    assert admin_client.get(active).json()["reasoning_effort"] == "low"
+
+    admin_client.patch(active, json={"reasoning_effort": None})
+    assert admin_client.get(active).json()["reasoning_effort"] is None
+    # En yeni kayıt üstte: ayarın boşaltılması da geçmişe yazılır.
+    assert _changes(admin_client)[0] == (
+        "model.updated",
+        {"reasoning_effort": "low"},
+        {"reasoning_effort": None},
+    )
+
+
+def test_gorsel_modeline_dusunme_ayari_verilemez(admin_client: TestClient) -> None:
+    image = f"{URL}/{admin_client.post(URL, json=IMAGE).json()['id']}"
+
+    assert admin_client.patch(image, json={"reasoning_effort": None}).status_code == 200
+    response = admin_client.patch(image, json={"reasoning_effort": "low"})
+    assert _code(response) == (422, "validation_failed")
+    assert response.json()["errors"] == [{"field": "reasoning_effort", "code": "invalid"}]
 
 
 def test_gorsel_modeline_token_siniri_verilemez(admin_client: TestClient) -> None:
