@@ -186,7 +186,7 @@ async def test_cevap_akar_ve_gercek_maliyetle_biter() -> None:
 
 
 async def test_ana_model_baslamadan_hata_verirse_yedek_kendi_siniriyla_cagrilir() -> None:
-    gateway = FakeGateway(ana=[ProviderError("503")], yedek=[TextChunk("Selam"), DONE])
+    gateway = FakeGateway(ana=[ProviderError("503", "transient")], yedek=[TextChunk("Selam"), DONE])
 
     *chunks, last = await _run(gateway)
 
@@ -200,7 +200,7 @@ async def test_ana_model_baslamadan_hata_verirse_yedek_kendi_siniriyla_cagrilir(
 
 async def test_metin_basladiktan_sonraki_hata_yedege_gecmez() -> None:
     # 10 giriş x 300 = 3.000 ve "Merhaba!" 8 bayt, yani 2 çıkış x 1.500 = 3.000.
-    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), ProviderError("stream_error")])
+    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), ProviderError("stream_error", "interrupted")])
 
     *chunks, last = await _run(gateway)
 
@@ -212,7 +212,9 @@ async def test_metin_basladiktan_sonraki_hata_yedege_gecmez() -> None:
 
 
 async def test_iki_model_de_hata_verirse_son_denenen_bildirilir() -> None:
-    gateway = FakeGateway(ana=[ProviderError("503")], yedek=[ProviderError("429")])
+    gateway = FakeGateway(
+        ana=[ProviderError("503", "transient")], yedek=[ProviderError("429", "transient")]
+    )
 
     (last,) = await _run(gateway)
 
@@ -222,7 +224,9 @@ async def test_iki_model_de_hata_verirse_son_denenen_bildirilir() -> None:
 
 
 async def test_yedegi_olmayan_secimde_hata_cevabi_bitirir() -> None:
-    (last,) = await _run(FakeGateway(ana=[ProviderError("503")]), _request(fallback=None))
+    (last,) = await _run(
+        FakeGateway(ana=[ProviderError("503", "transient")]), _request(fallback=None)
+    )
 
     assert _without_latency(last) == CompletionFailed(
         PRIMARY.id, None, "provider_error", None, None, 0, False, 0, "v-test"
@@ -317,7 +321,7 @@ async def test_yarida_kopan_uzun_cevabin_hatasi_da_zamli_fiyati_tasir() -> None:
     # 40 baytlık soru 10 token, 8 baytlık cevap 2 token sayılır. 10 x 600 ve 2 x 2.250.
     long = LongInputPrice(9, 600_000_000, 2_250_000_000, None, None)
     model = dataclasses.replace(PRIMARY, prices=(dataclasses.replace(PRICE, long_input=long),))
-    gateway = FakeGateway(ana=[TextChunk("b" * 8), ProviderError("500")])
+    gateway = FakeGateway(ana=[TextChunk("b" * 8), ProviderError("500", "transient")])
 
     *_, last = await _run(gateway, models=[model])
 
@@ -347,7 +351,7 @@ async def test_fiyati_olmayan_ana_model_akis_baslamadan_reddedilir() -> None:
 
 async def test_kullanilamayan_yedek_denenmez() -> None:
     unpriced = dataclasses.replace(FALLBACK, prices=())
-    gateway = FakeGateway(ana=[ProviderError("503")])
+    gateway = FakeGateway(ana=[ProviderError("503", "transient")])
 
     (last,) = await _run(gateway, models=[PRIMARY, unpriced])
 
@@ -373,7 +377,7 @@ async def test_izleyici_giderse_modele_giden_akis_hemen_kapanir() -> None:
 
 
 async def test_yedegin_kurtardigi_hata_loga_yazilir(caplog: pytest.LogCaptureFixture) -> None:
-    gateway = FakeGateway(ana=[ProviderError("503")], yedek=[DONE])
+    gateway = FakeGateway(ana=[ProviderError("503", "transient")], yedek=[DONE])
 
     await _run(gateway)
 
@@ -396,7 +400,7 @@ async def test_istek_ne_derse_desin_cevap_ust_sinirda_biter(
 
 
 async def test_sistem_promptu_iki_modele_de_gider_ve_surumu_sonucta_yazar() -> None:
-    gateway = FakeGateway(ana=[ProviderError("503")], yedek=[DONE])
+    gateway = FakeGateway(ana=[ProviderError("503", "transient")], yedek=[DONE])
 
     (last,) = await _run(gateway, system_prompt=SystemPrompt("v-7", "Kısa yaz."))
 
@@ -406,7 +410,7 @@ async def test_sistem_promptu_iki_modele_de_gider_ve_surumu_sonucta_yazar() -> N
 
 
 async def test_yarida_kalan_cevapta_sistem_promptu_da_sayilir() -> None:
-    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), ProviderError("stream_error")])
+    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), ProviderError("stream_error", "interrupted")])
 
     *_, last = await _run(gateway, system_prompt=SystemPrompt("v-7", "p" * 20))
 
@@ -428,7 +432,7 @@ def _long_request() -> CompletionRequest:
 
 
 async def test_uzun_gecmis_iki_modele_de_kirpilmis_gider() -> None:
-    gateway = FakeGateway(ana=[ProviderError("503")], yedek=[DONE])
+    gateway = FakeGateway(ana=[ProviderError("503", "transient")], yedek=[DONE])
     request = _long_request()
 
     await _run(
@@ -448,7 +452,7 @@ async def test_sigan_gecmis_oldugu_gibi_gider() -> None:
 
 
 async def test_yarida_kalan_cevapta_yalnizca_giden_mesajlar_sayilir() -> None:
-    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), ProviderError("stream_error")])
+    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), ProviderError("stream_error", "interrupted")])
 
     *_, last = await _run(
         gateway, _long_request(), models=[dataclasses.replace(PRIMARY, context_window=1_530)]
@@ -478,7 +482,7 @@ async def test_gorsel_modeli_cevap_uretemez() -> None:
         await _run(FakeGateway(), models=[image])
 
 
-@pytest.mark.parametrize("first", [DONE, ProviderError("503")])
+@pytest.mark.parametrize("first", [DONE, ProviderError("503", "transient")])
 async def test_ayni_mesaj_ikinci_kez_cevap_uretmez(first: Finished | ProviderError) -> None:
     # İlk cevap hatayla bitse de kural aynıdır.
     gateway, claims, request = FakeGateway(ana=[first]), InMemoryClaims(), _request(fallback=None)
@@ -553,7 +557,7 @@ async def test_durdurulan_cevap_yedege_gecmez() -> None:
         async def requested(self, message_id: uuid.UUID) -> bool:
             return gateway.closed == ["ana"]
 
-    gateway = FakeGateway(ana=[ProviderError("503")], yedek=[DONE])
+    gateway = FakeGateway(ana=[ProviderError("503", "transient")], yedek=[DONE])
 
     (last,) = await _run(gateway, cancellations=StopWhenPrimaryFails())
 

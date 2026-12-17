@@ -192,27 +192,41 @@ async def test_yarida_kalan_cevap_tamamlanmis_sayilmaz(
         await _collect()
 
     assert received == [TextChunk("Mer")]
-    assert error.value.reason == reason
+    assert (error.value.kind, error.value.reason) == ("interrupted", reason)
 
 
 @pytest.mark.parametrize(
-    ("answer", "reason"),
+    ("answer", "kind", "reason"),
     [
-        (400, "400"),
-        (401, "401"),
-        (429, "429"),
-        (500, "500"),
-        (503, "unavailable"),
-        (httpx2.ConnectError("gizli metin"), "unavailable"),
+        (400, "rejected", "400"),
+        (413, "rejected", "413"),
+        (422, "rejected", "422"),
+        (401, "misconfigured", "401"),
+        (402, "misconfigured", "402"),
+        (403, "misconfigured", "403"),
+        (404, "misconfigured", "404"),
+        (429, "transient", "429"),
+        (500, "transient", "500"),
+        (502, "transient", "502"),
+        (503, "transient", "503"),
+        # Süre dolduysa sağlayıcı işi yapmış ve ücret yazmış olabilir.
+        (408, "interrupted", "408"),
+        (504, "interrupted", "504"),
+        (httpx2.ReadTimeout("gizli metin"), "interrupted", "ReadTimeout"),
+        (httpx2.ReadError("gizli metin"), "interrupted", "ReadError"),
+        (httpx2.RemoteProtocolError("gizli metin"), "interrupted", "RemoteProtocolError"),
+        # Bağlantı hiç kurulmadıysa istek gitmemiştir.
+        (httpx2.ConnectError("gizli metin"), "transient", "ConnectError"),
+        (httpx2.ConnectTimeout("gizli metin"), "transient", "ConnectTimeout"),
     ],
 )
 async def test_hic_baslamayan_cevap_hatadir_ve_metni_tasinmaz(
-    answer: int | Exception, reason: str
+    answer: int | Exception, kind: str, reason: str
 ) -> None:
     with pytest.raises(ProviderError) as error:
         await _read(FakeLiteLLM(m=answer).gateway())
 
-    assert error.value.reason == reason
+    assert (error.value.kind, error.value.reason) == (kind, reason)
     assert "gizli" not in str(error.value)
 
 
@@ -227,15 +241,49 @@ async def test_reddedilen_anahtarla_istek_yinelenmez() -> None:
 
 
 async def test_bozuk_model_digerlerinin_devresini_acmaz() -> None:
-    litellm = FakeLiteLLM(bozuk=503, saglam=Body(_sse(STOP, DONE)))
+    litellm = FakeLiteLLM(bozuk=httpx2.ReadTimeout("sustu"), saglam=Body(_sse(STOP, DONE)))
     gateway = litellm.gateway()
     for _ in range(6):
-        with pytest.raises(ProviderError):
+        with pytest.raises(ProviderError) as error:
             await _read(gateway, "bozuk")
 
+    assert (error.value.kind, error.value.reason) == ("circuit_open", "circuit_open")
     assert await _read(gateway, "saglam") == [Finished("stop", None)]
     # Beşinci hatadan sonra devre açıldı, altıncı istek LiteLLM'e gitmedi.
     assert len(litellm.requests) == 5 + 1
+
+
+async def test_hizli_hatalar_saglam_hesabi_kapatmaz() -> None:
+    """İki hesaptan biri hemen 503 veriyor, diğeri yavaş ama sağlam.
+
+    503'ler devreyi açsaydı sağlam hesaba gidecek istekler de LiteLLM'e hiç ulaşmadan dönerdi.
+    """
+    total, sent = 100, 0
+
+    async def _two_accounts(_: httpx2.Request) -> httpx2.Response:
+        nonlocal sent
+        sent += 1
+        if sent % 2:
+            return httpx2.Response(503)
+        await asyncio.sleep(0.02)
+        return httpx2.Response(200, stream=Body(_sse(MER, STOP, DONE)))
+
+    transport = httpx2.MockTransport(_two_accounts)
+    gateway = LiteLLMGateway("http://litellm:4000", "sk-test", transport=transport)
+    slots = asyncio.Semaphore(20)
+
+    async def _ask() -> str:
+        async with slots:
+            try:
+                await _read(gateway)
+            except ProviderError as error:
+                return error.reason
+            return "cevap"
+
+    results = await asyncio.gather(*[_ask() for _ in range(total)])
+
+    assert sent == total
+    assert (results.count("cevap"), results.count("503")) == (50, 50)
 
 
 async def test_yarida_birakilan_akisin_baglantisi_kapanir() -> None:

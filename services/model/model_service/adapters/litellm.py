@@ -10,7 +10,7 @@ from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from typing import Any
 
 import httpx2
-from codit_platform.http_client import ServiceClient, ServiceUnavailableError
+from codit_platform.http_client import CircuitOpenError, ServiceClient, ServiceUnavailableError
 from pydantic import BaseModel, ValidationError
 
 from model_service.domain.completion import (
@@ -18,6 +18,7 @@ from model_service.domain.completion import (
     Finished,
     FinishReason,
     ProviderError,
+    ProviderErrorKind,
     TextChunk,
 )
 from model_service.domain.usage import TokenUsage
@@ -28,6 +29,18 @@ logger = logging.getLogger(__name__)
 SILENCE_TIMEOUT_SECONDS = 60.0
 
 _FINISH_REASONS: dict[str, FinishReason] = {"length": "length", "content_filter": "content_filter"}
+
+# Durum kodunun hata türü. Burada olmayan 4xx kodları "rejected", 5xx kodları "transient" olur.
+_STATUS_KINDS: dict[int, ProviderErrorKind] = {
+    401: "misconfigured",
+    402: "misconfigured",
+    403: "misconfigured",
+    404: "misconfigured",
+    # LiteLLM sağlayıcıyı beklerken süresi dolunca 408 döner.
+    408: "interrupted",
+    429: "transient",
+    504: "interrupted",
+}
 
 
 class _Delta(BaseModel):
@@ -146,7 +159,7 @@ class LiteLLMGateway:
                 "POST", "/v1/chat/completions", json=body
             ) as response:
                 if response.status_code != 200:
-                    raise ProviderError(str(response.status_code))
+                    raise _status_error(response.status_code)
                 async for chunk in _chunks(response):
                     if chunk.usage is not None:
                         usage = chunk.usage.to_domain()
@@ -154,19 +167,25 @@ class LiteLLMGateway:
                         finish_reason = choice.finish_reason or finish_reason
                         if choice.delta.content:
                             yield TextChunk(choice.delta.content)
+        except CircuitOpenError as error:
+            raise ProviderError("circuit_open", "circuit_open") from error
         except ServiceUnavailableError as error:
-            raise ProviderError("unavailable") from error
+            # Akış açılamadı. Asıl ağ hatası zincirdedir.
+            raise _network_error(error.__cause__ or error) from error
         except httpx2.TransportError as error:
-            raise ProviderError(type(error).__name__) from error
+            raise _network_error(error) from error
         if finish_reason is None:
-            raise ProviderError("unfinished")
+            raise ProviderError("unfinished", "interrupted")
         yield Finished(_FINISH_REASONS.get(finish_reason, "stop"), usage)
 
     def _client(self, model: str) -> ServiceClient:
         """Her modelin ayrı istemcisi, yani ayrı devre kesicisi vardır.
 
-        Sağlayıcının 503'ü LiteLLM'den aynen gelir. Devre ortak olsaydı bozuk bir model
-        bütün modelleri kapatırdı. Adlar katalogdan geldiği için istemci sayısı sınırlıdır.
+        Devre ortak olsaydı susan bir model bütün modelleri kapatırdı. Adlar katalogdan
+        geldiği için istemci sayısı sınırlıdır.
+
+        LiteLLM sağlayıcının 503'ünü aynen iletir. Bu cevap LiteLLM'in ayakta olduğunu gösterir
+        ve hata modelin tek bir hesabında olabilir. Devreyi açsaydı sağlam hesap da kapanırdı.
         """
         client = self._clients.get(model)
         if client is None:
@@ -174,10 +193,22 @@ class LiteLLMGateway:
                 f"litellm/{model}",
                 self._base_url,
                 stream_read_timeout=self._silence_timeout,
+                transient_statuses=frozenset(),
                 auth=self._key,
                 transport=self._transport,
             )
         return client
+
+
+def _status_error(status: int) -> ProviderError:
+    kind = _STATUS_KINDS.get(status, "rejected" if 400 <= status < 500 else "transient")
+    return ProviderError(str(status), kind)
+
+
+def _network_error(error: BaseException) -> ProviderError:
+    # ConnectTimeout da bir zaman aşımıdır, ama istek gitmeden olur.
+    not_sent = isinstance(error, httpx2.ConnectError | httpx2.ConnectTimeout)
+    return ProviderError(type(error).__name__, "transient" if not_sent else "interrupted")
 
 
 async def _chunks(response: httpx2.Response) -> AsyncIterator[_Chunk]:
@@ -191,9 +222,9 @@ async def _chunks(response: httpx2.Response) -> AsyncIterator[_Chunk]:
             chunk = _Chunk.model_validate_json(data)
         except ValidationError:
             # Doğrulama hatası satırın kendisini, yani cevabın metnini taşır. Zincire eklenmez.
-            raise ProviderError("invalid_chunk") from None
+            raise ProviderError("invalid_chunk", "interrupted") from None
         if chunk.error is not None:
-            raise ProviderError("stream_error")
+            raise ProviderError("stream_error", "interrupted")
         yield chunk
 
 

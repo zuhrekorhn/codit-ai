@@ -101,7 +101,7 @@ Modelin hatası `error` alanında türüyle döner, uç yine `200` verir. LiteLL
 
 Sağlayıcının anahtarı yanlışsa hata `auth_failed` olur. LiteLLM bu hatadan sonra `gpt-6-luna` gibi adıyla tanımlı bir modeli 5 saniye dinlendirir ve o sırada gelen isteğe `429` döner. Bu yüzden beş saniye içinde yapılan ikinci denemede `rate_limited` görünür.
 
-Denemeler kullanıcıların isteklerinden ayrı bir bağlantıdan gider. Devre kesici ortak olsaydı, admin'in beş başarısız denemesi modeli kullanıcılara da 30 saniye kapatırdı. Aynı nedenle admin de beş hatadan sonra 30 saniye boyunca `provider_error` görür.
+Denemeler kullanıcıların isteklerinden ayrı bir bağlantıdan gider. Devre kesici ortak olsaydı, admin'in denediği model beş kez cevapsız kalınca kullanıcılara da 30 saniye kapanırdı. Aynı nedenle admin de LiteLLM'e ulaşılamayan ya da modelin sustuğu beş denemeden sonra 30 saniye boyunca `provider_error` görür.
 
 ## Model seçimi ve maliyet hesabı
 
@@ -169,6 +169,8 @@ Redis'e ulaşamazsam istek yine reddediliyor, çünkü mesajın daha önce cevap
 
 - LiteLLM yarıda kopan cevaptan sonra da `[DONE]` gönderiyor. Cevabı yalnızca bitiş nedeni geldiyse ve hata satırı yoksa tamamlanmış sayıyorum.
 - Her modelin kendi devre kesicisi var. Bozuk bir model diğerlerini kapatmıyor.
+- Devreyi yalnızca LiteLLM'e ulaşılamaması ve modelin susması açıyor. LiteLLM'den gelen `503` gibi bir hata cevabı devreyi açmıyor, çünkü hata modelin tek bir hesabında olabilir. Açsaydı sağlam hesap da kapanırdı.
+- Sağlayıcının her hatası bir tür taşıyor (`domain/completion.py`, `ProviderErrorKind`). Geçici hata, yarıda kesilen istek, reddedilen istek, yanlış ayar ve açık devre böyle ayrılıyor. Tür ve nedeni log'daki `completion.attempt_failed` satırında görünüyor.
 - 60 saniye hiçbir şey göndermeyen model hata vermiş sayılıyor.
 - Hata metnini log'a taşımıyorum, çünkü içinde kullanıcının mesajı geçebilir. Yalnızca durum kodu ya da hatanın türü kalıyor.
 
