@@ -45,6 +45,11 @@ erDiagram
         bigint output_per_mtok "NULL: token fiyatı değil"
         bigint cache_read_per_mtok "NULL: önbellek fiyatı yok"
         bigint cache_write_per_mtok "NULL: önbellek fiyatı yok"
+        int long_above_tokens "NULL: uzun girişte zam yok"
+        bigint long_input_per_mtok "NULL: uzun girişte zam yok"
+        bigint long_output_per_mtok "NULL: uzun girişte zam yok"
+        bigint long_cache_read_per_mtok "NULL: zamlı önbellek fiyatı yok"
+        bigint long_cache_write_per_mtok "NULL: zamlı önbellek fiyatı yok"
         text unit "NULL: token fiyatı"
         bigint unit_price "NULL: token fiyatı"
         timestamptz valid_from
@@ -129,6 +134,11 @@ Fiyat değişince eski satır değiştirilmez, yeni bir satır eklenir. Tutarlar
 | `output_per_mtok` | bigint | evet | 1 milyon çıkış token'ının fiyatı. Metin modellerinde doludur. |
 | `cache_read_per_mtok` | bigint | evet | Önbellekten okunan 1 milyon giriş token'ının fiyatı (ör. Anthropic'te giriş fiyatının 0,1 katı). Sağlayıcı önbellek fiyatı vermiyorsa boş. |
 | `cache_write_per_mtok` | bigint | evet | Önbelleğe yazılan 1 milyon giriş token'ının fiyatı (ör. Anthropic'te giriş fiyatının 1,25 katı). Sağlayıcı ayrı ücret almıyorsa boş. |
+| `long_above_tokens` | int | evet | Uzun giriş sınırı. Giriş bu sayıyı geçince isteğin tamamı zamlı fiyattan hesaplanır (ör. OpenAI'da 272.000). Modelin böyle bir zammı yoksa bu alan ve aşağıdaki dört fiyat boştur. |
+| `long_input_per_mtok` | bigint | evet | Uzun girişte 1 milyon giriş token'ının fiyatı. |
+| `long_output_per_mtok` | bigint | evet | Uzun girişte 1 milyon çıkış token'ının fiyatı. |
+| `long_cache_read_per_mtok` | bigint | evet | Uzun girişte önbellekten okunan 1 milyon token'ın fiyatı. |
+| `long_cache_write_per_mtok` | bigint | evet | Uzun girişte önbelleğe yazılan 1 milyon token'ın fiyatı. |
 | `unit` | text | evet | Token dışı fiyatların birimi: `image` (görsel başına), `video_second` (video saniyesi başına). |
 | `unit_price` | bigint | evet | Bir birimin fiyatı. |
 | `valid_from` | timestamptz | hayır | Bu fiyatın geçerli olmaya başladığı an. İleri bir tarih olabilir (planlanmış zam ya da indirim). |
@@ -140,6 +150,8 @@ Kurallar:
 - Ya token fiyatları (`input_per_mtok` ve `output_per_mtok`) ya da birim fiyatı (`unit` ve `unit_price`) dolu olmalıdır, ikisi birden değil (CHECK).
 - Önbellek fiyatları yalnızca token fiyatlarıyla birlikte dolu olabilir (CHECK).
 - Maliyet hesabı: önbellekten okunan ve önbelleğe yazılan token'lar kendi fiyatıyla, giriş token'larının kalanı `input_per_mtok` ile hesaplanır. Önbellek fiyatı boşsa o token'lar `input_per_mtok` ile hesaplanır.
+- Uzun giriş sınırı, zamlı giriş fiyatı ve zamlı çıkış fiyatı ya birlikte dolu ya birlikte boştur. Zamlı önbellek fiyatları ancak onlarla birlikte dolu olabilir. Birim fiyatında hepsi boştur (CHECK).
+- Uzun girişte zam kuralı: giriş token'ları (önbellek dahil) `long_above_tokens`'tan fazlaysa yukarıdaki hesap zamlı fiyatlarla yapılır. Zam yalnızca aşan kısma değil, isteğin tamamına uygulanır. Giriş tam sınırdaysa normal fiyat geçerlidir. Tahmin ve gerçek maliyet aynı kuralı kullanır. Olaya isteğe uygulanan fiyat yazılır, bu yüzden `usage`'ın zammı bilmesi gerekmez.
 - Cevap yarıda kesilirse (kullanıcı durdurdu, bağlantı koptu) token sayıları gelmez. O zaman bu servis sayıları kendisi çıkarır: giriş, modele giden metinden; çıkış, o ana kadar akan metinden. Her 4 bayt 1 token sayılır ve kusur atılır. Sayım kullanıcının aleyhine olmaz: emin olunmayan yerde az sayılır. Maliyet bu sayılarla hesaplanır ve `usage_estimated = true` olarak `chat`'e döner (karar 2026-12-09).
 - Tamamlanan cevapta LiteLLM'in bildirdiği sayılar kullanılır. Sağlayıcı sayı göndermediyse LiteLLM kendisi sayıyor ve bunu belirtmiyor (13 Aralık 2026'da v1.113.1 ile denedim). Bu durumu ayırt edemediğim için `usage_estimated` yalnızca yarıda kesilen cevapta `true` olur.
 - Fiyatlar 0 ya da pozitiftir (CHECK).

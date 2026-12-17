@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from model_service.adapters.catalog import SqlCatalog
 from model_service.adapters.tables import metadata, model_prices, models, routing_rules
-from model_service.domain.pricing import TokenPrice
+from model_service.domain.pricing import LongInputPrice, TokenPrice
 from model_service.seed import FAKE_MODEL_ID, STARTED_AT, SYSTEM_USER_ID, seed
 
 pytestmark = pytest.mark.anyio
@@ -54,6 +54,11 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
                 output_per_mtok=2,
                 cache_read_per_mtok=3,
                 cache_write_per_mtok=4,
+                long_above_tokens=5,
+                long_input_per_mtok=6,
+                long_output_per_mtok=7,
+                long_cache_read_per_mtok=8,
+                long_cache_write_per_mtok=9,
             )
         )
         await connection.execute(insert(models).values(image))
@@ -75,7 +80,7 @@ async def test_model_butun_token_fiyatlariyla_okunur(engine: AsyncEngine) -> Non
     assert (model.context_window, model.max_output_tokens) == (128_000, 4_096)
     assert set(model.prices) == {
         TokenPrice(300_000_000, 1_500_000_000, None, None, STARTED_AT),
-        TokenPrice(1, 2, 3, 4, LATER),
+        TokenPrice(1, 2, 3, 4, LATER, LongInputPrice(5, 6, 7, 8, 9)),
     }
 
 

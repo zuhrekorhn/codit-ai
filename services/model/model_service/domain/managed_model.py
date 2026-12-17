@@ -54,6 +54,12 @@ class PriceAmounts:
     cache_write_per_mtok: int | None
     unit: PriceUnit | None
     unit_price: int | None
+    # Giriş long_above_tokens'ı geçince geçerli olan zamlı fiyatlar. Zam yoksa hepsi None.
+    long_above_tokens: int | None = None
+    long_input_per_mtok: int | None = None
+    long_output_per_mtok: int | None = None
+    long_cache_read_per_mtok: int | None = None
+    long_cache_write_per_mtok: int | None = None
 
 
 def check_price_fits(kind: ModelKind, amounts: PriceAmounts) -> None:

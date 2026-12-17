@@ -22,6 +22,7 @@ class TokenUsage:
 
 def usage_cost(usage: TokenUsage, price: TokenPrice) -> int:
     """Cevabın gerçek maliyeti. Önbellek fiyatı yoksa o token'lar giriş fiyatıyla hesaplanır."""
+    price = price.for_input(usage.input_tokens)
     cache_tokens = usage.cached_input_tokens + usage.cache_write_tokens
     cache_read = price.cache_read_per_mtok
     cache_write = price.cache_write_per_mtok

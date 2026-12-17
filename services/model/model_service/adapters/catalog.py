@@ -2,12 +2,13 @@
 
 import uuid
 from collections.abc import Iterable
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from model_service.adapters.tables import model_prices, models, routing_rules
-from model_service.domain.pricing import TokenPrice
+from model_service.domain.pricing import LongInputPrice, TokenPrice
 from model_service.domain.selection import CatalogModel, RoutingRule
 
 
@@ -41,17 +42,10 @@ async def _load(session: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UU
     ids = list(ids)
     prices: dict[uuid.UUID, list[TokenPrice]] = {model_id: [] for model_id in ids}
     price_rows = await session.execute(
-        select(
-            model_prices.c.model_id,
-            model_prices.c.input_per_mtok,
-            model_prices.c.output_per_mtok,
-            model_prices.c.cache_read_per_mtok,
-            model_prices.c.cache_write_per_mtok,
-            model_prices.c.valid_from,
-        ).where(model_prices.c.model_id.in_(ids), model_prices.c.unit.is_(None))
+        select(model_prices).where(model_prices.c.model_id.in_(ids), model_prices.c.unit.is_(None))
     )
-    for model_id, *price in price_rows:
-        prices[model_id].append(TokenPrice(*price))
+    for row in price_rows:
+        prices[row.model_id].append(_price(row))
     rows = await session.execute(select(models).where(models.c.id.in_(ids)))
     return {
         row.id: CatalogModel(
@@ -65,3 +59,23 @@ async def _load(session: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UU
         )
         for row in rows
     }
+
+
+def _price(row: Row[Any]) -> TokenPrice:
+    long = None
+    if row.long_above_tokens is not None:
+        long = LongInputPrice(
+            row.long_above_tokens,
+            row.long_input_per_mtok,
+            row.long_output_per_mtok,
+            row.long_cache_read_per_mtok,
+            row.long_cache_write_per_mtok,
+        )
+    return TokenPrice(
+        row.input_per_mtok,
+        row.output_per_mtok,
+        row.cache_read_per_mtok,
+        row.cache_write_per_mtok,
+        row.valid_from,
+        long,
+    )

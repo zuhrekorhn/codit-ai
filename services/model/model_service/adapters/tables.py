@@ -78,6 +78,12 @@ model_prices = Table(
     Column("output_per_mtok", BigInteger),
     Column("cache_read_per_mtok", BigInteger),
     Column("cache_write_per_mtok", BigInteger),
+    # Giriş long_above_tokens'ı geçince isteğin tamamına uygulanan zamlı fiyatlar.
+    Column("long_above_tokens", Integer),
+    Column("long_input_per_mtok", BigInteger),
+    Column("long_output_per_mtok", BigInteger),
+    Column("long_cache_read_per_mtok", BigInteger),
+    Column("long_cache_write_per_mtok", BigInteger),
     Column("unit", Text),
     Column("unit_price", BigInteger),
     Column("valid_from", DateTime(timezone=True), nullable=False),
@@ -99,6 +105,19 @@ model_prices = Table(
         "input_per_mtok >= 0 AND output_per_mtok >= 0 AND cache_read_per_mtok >= 0"
         " AND cache_write_per_mtok >= 0 AND unit_price >= 0",
         name="not_negative",
+    ),
+    # Sınır ile zamlı giriş ve çıkış birlikte dolar. Zam yalnızca token fiyatında olur.
+    CheckConstraint(
+        "num_nonnulls(long_above_tokens, long_input_per_mtok, long_output_per_mtok,"
+        " long_cache_read_per_mtok, long_cache_write_per_mtok) = 0"
+        " OR num_nulls(input_per_mtok, long_above_tokens, long_input_per_mtok,"
+        " long_output_per_mtok) = 0",
+        name="long_input",
+    ),
+    CheckConstraint(
+        "long_above_tokens > 0 AND long_input_per_mtok >= 0 AND long_output_per_mtok >= 0"
+        " AND long_cache_read_per_mtok >= 0 AND long_cache_write_per_mtok >= 0",
+        name="long_not_negative",
     ),
 )
 

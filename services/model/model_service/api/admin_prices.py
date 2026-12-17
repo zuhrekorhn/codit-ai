@@ -23,6 +23,8 @@ EFFECTIVE: dict[int | str, dict[str, Any]] = {409: {"description": "Fiyat başla
 Amount = Annotated[
     int, Field(strict=True, ge=0, le=2**63 - 1, json_schema_extra={"format": "int64"})
 ]
+# Token sayısı. Sütunu integer.
+Tokens = Annotated[int, Field(strict=True, ge=1, le=2**31 - 1)]
 
 
 class PriceAmountsBody(BaseModel):
@@ -32,6 +34,11 @@ class PriceAmountsBody(BaseModel):
     cache_write_per_mtok: Amount | None
     unit: PriceUnit | None
     unit_price: Amount | None
+    long_above_tokens: Tokens | None = None
+    long_input_per_mtok: Amount | None = None
+    long_output_per_mtok: Amount | None = None
+    long_cache_read_per_mtok: Amount | None = None
+    long_cache_write_per_mtok: Amount | None = None
 
 
 class PriceBody(PriceAmountsBody):
@@ -65,6 +72,16 @@ class NewPriceBody(PriceAmountsBody):
         is_unit = None not in unit and token == cache == (None, None)
         if not (is_token or is_unit):
             raise ValueError("either token prices or a unit price must be set")
+        return self
+
+    @model_validator(mode="after")
+    def _whole_long_input(self) -> Self:
+        required = (self.long_above_tokens, self.long_input_per_mtok, self.long_output_per_mtok)
+        cache = (self.long_cache_read_per_mtok, self.long_cache_write_per_mtok)
+        is_empty = {*required, *cache} == {None}
+        is_whole = self.unit is None and None not in required
+        if not (is_empty or is_whole):
+            raise ValueError("long input prices must be set together, only with token prices")
         return self
 
 

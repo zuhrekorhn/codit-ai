@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from model_service.domain.pricing import (
+    LongInputPrice,
     TokenPrice,
     estimate_input_tokens,
     prices_until,
@@ -103,3 +104,28 @@ def test_henuz_baslamamis_fiyat_tek_basina_yetmez() -> None:
 )
 def test_giris_tokenlari_yuksek_tahmin_edilir(texts: list[str], tokens: int) -> None:
     assert estimate_input_tokens(texts) == tokens
+
+
+# gpt-6.2-sol'un OpenAI'daki fiyatı (17 Aralık 2026). Giriş 2 $, çıkış 10 $, önbelleğe yazma
+# 2,50 $. Giriş 272.000 token'ı geçince 4 $, 15 $ ve 5 $.
+SOL = TokenPrice(
+    200_000_000,
+    1_000_000_000,
+    10_000_000,
+    250_000_000,
+    NOW,
+    LongInputPrice(272_000, 400_000_000, 1_500_000_000, 20_000_000, 500_000_000),
+)
+
+
+@pytest.mark.parametrize(
+    ("input_tokens", "cost"),
+    [
+        # 272.000 x 250 = 68.000.000 ve 1.000 x 1.000 = 1.000.000.
+        (272_000, 69_000_000),
+        # 272.001 x 500 = 136.000.500 ve 1.000 x 1.500 = 1.500.000. Zam isteğin tamamına uygulanır.
+        (272_001, 137_500_500),
+    ],
+)
+def test_tahmin_sinirin_ustunde_zamli_fiyati_kullanir(input_tokens: int, cost: int) -> None:
+    assert worst_case_cost(input_tokens, 1_000, [SOL]) == cost

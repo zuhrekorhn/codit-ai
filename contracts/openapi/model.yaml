@@ -541,7 +541,8 @@ paths:
         Tahmini maliyet en kötü durumu kapsar. Giriş token'ları bilinçli olarak
         yüksek sayılır (Türkçe metin İngilizceden daha çok token'a bölünür) ve sistem
         promptu da hesaba katılır. Giriş fiyatı olarak giriş fiyatıyla önbelleğe
-        yazma fiyatının büyüğü kullanılır. Çıkış için en fazla çıkış token sayısı
+        yazma fiyatının büyüğü kullanılır. Tahmini giriş uzun giriş sınırını aşıyorsa
+        zamlı fiyatlar kullanılır. Çıkış için en fazla çıkış token sayısı
         alınır. Hesap birinci tercih ile yedekten pahalı olanın fiyatıyla yapılır,
         böylece yedeğe geçilse de rezerv yeter. Admin ileri tarihli fiyat
         girebildiği için, cevabın süre sınırına kadar başlayacak bir fiyat varsa
@@ -746,12 +747,25 @@ components:
         Fiyat tutarları, USD mikro-cent (1 milyon token için 3 $ = 300000000). Ya token
         fiyatları ya birim fiyatı doludur, öbür grup null'dır. Önbellek fiyatları
         yalnızca token fiyatıyla birlikte olabilir; sağlayıcı vermiyorsa null.
+
+        Bazı modellerde giriş belli bir uzunluğu geçince isteğin tamamı zamlı fiyattan
+        ücretlenir. long_ ile başlayan alanlar bu zammı taşır. Giriş token'ları
+        (önbellek dahil) long_above_tokens'ı aşınca bütün token'lar long_ fiyatlarıyla
+        hesaplanır, tam sınırdaki istek normal fiyattadır. long_above_tokens,
+        long_input_per_mtok ve long_output_per_mtok ya birlikte doludur ya birlikte
+        null'dır, long_ önbellek fiyatları ancak onlarla birlikte olabilir. Zam yoksa
+        hepsi null'dır. İstekte gönderilmeyen long_ alanı null sayılır, cevapta hepsi gelir.
       required: [input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, unit, unit_price]
       properties:
         input_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         output_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         cache_read_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         cache_write_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        long_above_tokens: { type: [integer, "null"], minimum: 1, maximum: 2147483647 }
+        long_input_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        long_output_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        long_cache_read_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        long_cache_write_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         unit: { type: [string, "null"], enum: [image, video_second, null] }
         unit_price: { type: [integer, "null"], format: int64, minimum: 0 }
       oneOf:
@@ -769,6 +783,11 @@ components:
             output_per_mtok: { type: "null" }
             cache_read_per_mtok: { type: "null" }
             cache_write_per_mtok: { type: "null" }
+            long_above_tokens: { type: "null" }
+            long_input_per_mtok: { type: "null" }
+            long_output_per_mtok: { type: "null" }
+            long_cache_read_per_mtok: { type: "null" }
+            long_cache_write_per_mtok: { type: "null" }
             unit: { type: string }
             unit_price: { type: integer, format: int64 }
 
@@ -890,6 +909,7 @@ components:
       description: >
         Kullanım ve maliyet. Alanlar message.completed olayındaki aynı adlı
         alanlarla birebir aynıdır. latency_ms de olaya konur. Tutarlar USD mikro-cent'tir.
+        Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir.
       required: [model_id, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens, input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version]
       properties:
         model_id: { type: string, format: uuid, description: Cevabı gerçekten üreten (ya da hata veren) model. }
@@ -916,6 +936,7 @@ components:
       description: >
         Hatayla biten cevabın kullanımı. Alanlar message.failed olayındakilerle aynıdır;
         yalnızca latency_ms olaya konmaz, izleme (log ve metrik) için kullanılır.
+        Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir.
         Sağlayıcıya hiç ulaşılamadıysa token ve fiyat alanları null, maliyet 0 olur.
       required: [model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version]
       properties:

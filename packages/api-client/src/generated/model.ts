@@ -314,7 +314,7 @@ export interface paths {
         /**
          * Model seçimi ve tahmini maliyet (yalnızca chat)
          * @description Seçim şöyle yapılır. Kullanıcı modeli elle seçtiyse ve model aktif bir metin modeliyse o model kullanılır, yedek yoktur; değilse 422 model_not_available. Seçim otomatikse mesajın görev türü tahmin edilir ve yönlendirme kuralından birinci tercih ile yedek alınır. Ücretsiz denemede trial görev türünün kuralı kullanılır (öneri). Görev türünün kuralı yoksa default kuralına düşülür; o da yoksa 503 döner.
-         *     Tahmini maliyet en kötü durumu kapsar. Giriş token'ları bilinçli olarak yüksek sayılır (Türkçe metin İngilizceden daha çok token'a bölünür) ve sistem promptu da hesaba katılır. Giriş fiyatı olarak giriş fiyatıyla önbelleğe yazma fiyatının büyüğü kullanılır. Çıkış için en fazla çıkış token sayısı alınır. Hesap birinci tercih ile yedekten pahalı olanın fiyatıyla yapılır, böylece yedeğe geçilse de rezerv yeter. Admin ileri tarihli fiyat girebildiği için, cevabın süre sınırına kadar başlayacak bir fiyat varsa şu anki fiyatla onun büyüğü kullanılır; böylece planlanmış bir zam akan cevabın rezervini aşmaz. Tutar USD mikro-cent'tir; krediye çevirmek billing'in işidir.
+         *     Tahmini maliyet en kötü durumu kapsar. Giriş token'ları bilinçli olarak yüksek sayılır (Türkçe metin İngilizceden daha çok token'a bölünür) ve sistem promptu da hesaba katılır. Giriş fiyatı olarak giriş fiyatıyla önbelleğe yazma fiyatının büyüğü kullanılır. Tahmini giriş uzun giriş sınırını aşıyorsa zamlı fiyatlar kullanılır. Çıkış için en fazla çıkış token sayısı alınır. Hesap birinci tercih ile yedekten pahalı olanın fiyatıyla yapılır, böylece yedeğe geçilse de rezerv yeter. Admin ileri tarihli fiyat girebildiği için, cevabın süre sınırına kadar başlayacak bir fiyat varsa şu anki fiyatla onun büyüğü kullanılır; böylece planlanmış bir zam akan cevabın rezervini aşmaz. Tutar USD mikro-cent'tir; krediye çevirmek billing'in işidir.
          *     Sohbet geçmişi ile en uzun cevabın toplamı birinci tercihin bağlam penceresine sığmıyorsa geçmiş kırpılır (History şemasındaki kural) ve tutar kalan mesajlarla hesaplanır. Son soru tek başına da sığmıyorsa 422 context_too_long döner. Kırpılan geçmiş yedeğin penceresine sığmıyorsa, yedek aktif değilse ya da fiyatı yoksa yedek seçimden çıkarılır (fallback_model_id null olur); boşa bir yedek denemesi yapılmaz. Birinci tercih aktif değilse ya da seçilen modelin fiyatı yoksa 503 döner.
          *     max_output_tokens birinci tercihin sınırıdır. Yedeğin sınırı daha küçükse yedek kendi sınırıyla hesaplanır ve cevap üretilirken de o sınırla çağrılır.
          *     Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
@@ -409,7 +409,10 @@ export interface components {
             /** Format: date-time */
             deactivated_at: string | null;
         };
-        /** @description Fiyat tutarları, USD mikro-cent (1 milyon token için 3 $ = 300000000). Ya token fiyatları ya birim fiyatı doludur, öbür grup null'dır. Önbellek fiyatları yalnızca token fiyatıyla birlikte olabilir; sağlayıcı vermiyorsa null. */
+        /**
+         * @description Fiyat tutarları, USD mikro-cent (1 milyon token için 3 $ = 300000000). Ya token fiyatları ya birim fiyatı doludur, öbür grup null'dır. Önbellek fiyatları yalnızca token fiyatıyla birlikte olabilir; sağlayıcı vermiyorsa null.
+         *     Bazı modellerde giriş belli bir uzunluğu geçince isteğin tamamı zamlı fiyattan ücretlenir. long_ ile başlayan alanlar bu zammı taşır. Giriş token'ları (önbellek dahil) long_above_tokens'ı aşınca bütün token'lar long_ fiyatlarıyla hesaplanır, tam sınırdaki istek normal fiyattadır. long_above_tokens, long_input_per_mtok ve long_output_per_mtok ya birlikte doludur ya birlikte null'dır, long_ önbellek fiyatları ancak onlarla birlikte olabilir. Zam yoksa hepsi null'dır. İstekte gönderilmeyen long_ alanı null sayılır, cevapta hepsi gelir.
+         */
         PriceAmounts: {
             /** Format: int64 */
             input_per_mtok: number | null;
@@ -419,6 +422,15 @@ export interface components {
             cache_read_per_mtok: number | null;
             /** Format: int64 */
             cache_write_per_mtok: number | null;
+            long_above_tokens?: number | null;
+            /** Format: int64 */
+            long_input_per_mtok?: number | null;
+            /** Format: int64 */
+            long_output_per_mtok?: number | null;
+            /** Format: int64 */
+            long_cache_read_per_mtok?: number | null;
+            /** Format: int64 */
+            long_cache_write_per_mtok?: number | null;
             /** @enum {string|null} */
             unit: "image" | "video_second" | null;
             /** Format: int64 */
@@ -435,6 +447,11 @@ export interface components {
             output_per_mtok: null;
             cache_read_per_mtok?: null;
             cache_write_per_mtok?: null;
+            long_above_tokens?: null;
+            long_input_per_mtok?: null;
+            long_output_per_mtok?: null;
+            long_cache_read_per_mtok?: null;
+            long_cache_write_per_mtok?: null;
             unit: string;
             /** Format: int64 */
             unit_price: number;
@@ -534,7 +551,7 @@ export interface components {
              */
             classifier_version: string;
         };
-        /** @description Kullanım ve maliyet. Alanlar message.completed olayındaki aynı adlı alanlarla birebir aynıdır. latency_ms de olaya konur. Tutarlar USD mikro-cent'tir. */
+        /** @description Kullanım ve maliyet. Alanlar message.completed olayındaki aynı adlı alanlarla birebir aynıdır. latency_ms de olaya konur. Tutarlar USD mikro-cent'tir. Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir. */
         Usage: {
             /**
              * Format: uuid
@@ -576,7 +593,7 @@ export interface components {
              */
             fallback_from_model_id: string | null;
         };
-        /** @description Hatayla biten cevabın kullanımı. Alanlar message.failed olayındakilerle aynıdır; yalnızca latency_ms olaya konmaz, izleme (log ve metrik) için kullanılır. Sağlayıcıya hiç ulaşılamadıysa token ve fiyat alanları null, maliyet 0 olur. */
+        /** @description Hatayla biten cevabın kullanımı. Alanlar message.failed olayındakilerle aynıdır; yalnızca latency_ms olaya konmaz, izleme (log ve metrik) için kullanılır. Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir. Sağlayıcıya hiç ulaşılamadıysa token ve fiyat alanları null, maliyet 0 olur. */
         FailedUsage: {
             /**
              * Format: uuid

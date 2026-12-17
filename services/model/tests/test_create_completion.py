@@ -29,7 +29,7 @@ from model_service.domain.completion import (
     TextChunk,
 )
 from model_service.domain.history import ContextTooLongError
-from model_service.domain.pricing import TokenPrice
+from model_service.domain.pricing import LongInputPrice, TokenPrice
 from model_service.domain.selection import CatalogModel, RoutingRule, RoutingUnavailableError
 from model_service.domain.system_prompt import SystemPrompt
 from model_service.domain.usage import TokenUsage
@@ -288,6 +288,43 @@ async def test_fiyat_istegin_geldigi_andaki_fiyattir() -> None:
 
     assert isinstance(last, CompletionDone)
     assert last.price == PRICE
+
+
+@pytest.mark.parametrize(
+    ("input_tokens", "applied", "cost"),
+    [
+        # 1.000 x 300 = 300.000 ve 10 x 1.500 = 15.000.
+        (1_000, (300_000_000, 1_500_000_000), 315_000),
+        # 1.001 x 600 = 600.600 ve 10 x 2.250 = 22.500.
+        (1_001, (600_000_000, 2_250_000_000), 623_100),
+    ],
+)
+async def test_uzun_giriste_maliyet_ve_bildirilen_fiyat_zamlidir(
+    input_tokens: int, applied: tuple[int, int], cost: int
+) -> None:
+    long = LongInputPrice(1_000, 600_000_000, 2_250_000_000, None, None)
+    model = dataclasses.replace(PRIMARY, prices=(dataclasses.replace(PRICE, long_input=long),))
+    finished = Finished("stop", TokenUsage(input_tokens, 10))
+
+    *_, last = await _run(FakeGateway(ana=[finished]), models=[model])
+
+    assert isinstance(last, CompletionDone)
+    assert (last.price.input_per_mtok, last.price.output_per_mtok) == applied
+    assert last.cost == cost
+
+
+async def test_yarida_kopan_uzun_cevabin_hatasi_da_zamli_fiyati_tasir() -> None:
+    # 40 baytlık soru 10 token, 8 baytlık cevap 2 token sayılır. 10 x 600 ve 2 x 2.250.
+    long = LongInputPrice(9, 600_000_000, 2_250_000_000, None, None)
+    model = dataclasses.replace(PRIMARY, prices=(dataclasses.replace(PRICE, long_input=long),))
+    gateway = FakeGateway(ana=[TextChunk("b" * 8), ProviderError("500")])
+
+    *_, last = await _run(gateway, models=[model])
+
+    assert isinstance(last, CompletionFailed)
+    assert last.price is not None
+    assert (last.price.input_per_mtok, last.price.output_per_mtok) == (600_000_000, 2_250_000_000)
+    assert last.cost == 10_500
 
 
 async def test_istenen_sinir_modelin_sinirini_asamaz() -> None:
