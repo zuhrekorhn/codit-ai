@@ -77,6 +77,16 @@ export function readRange(query: Query, today: string): ChosenRange | { error: s
   return { preset: null, range, previous: before(range) };
 }
 
+// Seçili aralığın adresteki hali.
+export const rangeParams = ({ preset, range }: ChosenRange): Record<string, string> =>
+  preset ? { aralik: preset } : { baslangic: range.from, bitis: range.to };
+
+// Uygun olmayan tarihler de kutularında kalır, admin onları düzeltebilir.
+export function typedRange({ baslangic, bitis }: Query): Partial<DateRange> {
+  const text = (value: Query[string]) => (typeof value === "string" ? value : undefined);
+  return { from: text(baslangic), to: text(bitis) };
+}
+
 // "2026-02-31" gibi takvimde olmayan bir günü de eler.
 function isDay(value: unknown): value is string {
   if (typeof value !== "string" || !/^20\d\d-\d\d-\d\d$/.test(value)) return false;

@@ -9,6 +9,7 @@ const COLOR = {
   success: "bg-success-muted text-success",
   warning: "bg-warning-muted text-warning",
   muted: "bg-muted text-muted-foreground",
+  danger: "bg-destructive/10 text-destructive",
 };
 
 type Tone = keyof typeof COLOR;

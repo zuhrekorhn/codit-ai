@@ -10,7 +10,7 @@ import { Panel } from "@/components/panel";
 import { RangePicker } from "@/components/range-picker";
 import { SpendingSummary } from "@/components/spending-summary";
 import { loadAdmin } from "@/lib/admin";
-import { istanbulDay, rangeText, readRange } from "@/lib/date-range";
+import { istanbulDay, rangeParams, rangeText, readRange, typedRange } from "@/lib/date-range";
 import { loadModels } from "@/lib/models";
 import { loadUsageSummary } from "@/lib/usage-summary";
 import { hasRecords } from "@/lib/usage-text";
@@ -26,10 +26,9 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
   const today = istanbulDay(new Date());
   const chosen = readRange(query, today);
   if ("error" in chosen) {
-    const typed = { from: text(query.baslangic), to: text(query.bitis) };
     return (
       <Panel current={HREF} title={TITLE}>
-        <RangePicker href={HREF} preset={null} typed={typed} today={today} />
+        <RangePicker href={HREF} preset={null} typed={typedRange(query)} today={today} />
         <Alert>{chosen.error}</Alert>
       </Panel>
     );
@@ -42,14 +41,13 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
     loadModels(admin.client),
   ]);
   if (loaded.status !== "ready") {
-    const retryHref = `${HREF}?${preset ? `aralik=${preset}` : `baslangic=${range.from}&bitis=${range.to}`}`;
     return (
       <LoadFailed
         current={HREF}
         service="Kullanım"
         status={loaded.status}
         title={TITLE}
-        retryHref={retryHref}
+        retryHref={`${HREF}?${new URLSearchParams(rangeParams(chosen))}`}
       />
     );
   }
@@ -77,6 +75,3 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
     </Panel>
   );
 }
-
-const text = (value: string | string[] | undefined) =>
-  typeof value === "string" ? value : undefined;

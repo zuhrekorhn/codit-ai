@@ -1,5 +1,11 @@
-// Testlerin kullandığı örnek harcama özeti.
-import type { ModelUsage, UsageDay, UsageSummary, UsageTotals } from "@codit/api-client";
+// Testlerin kullandığı örnek harcama özeti ve istek kaydı.
+import type {
+  ModelUsage,
+  UsageDay,
+  UsageRequest,
+  UsageSummary,
+  UsageTotals,
+} from "@codit/api-client";
 
 export function usageTotals(changes: Partial<UsageTotals> = {}): UsageTotals {
   return {
@@ -13,6 +19,34 @@ export function usageTotals(changes: Partial<UsageTotals> = {}): UsageTotals {
     estimated_cost: 0,
     admin_cost: 0,
     unknown_cost_count: 0,
+    ...changes,
+  };
+}
+
+export function usageRequest(changes: Partial<UsageRequest> = {}): UsageRequest {
+  return {
+    id: "r1",
+    occurred_at: "2026-12-18T12:20:00Z",
+    origin: "member",
+    status: "completed",
+    error_code: null,
+    finish_reason: "stop",
+    model_id: "m1",
+    requested_model_id: null,
+    fallback_from_model_id: null,
+    selection_mode: "auto",
+    reasoning_effort: null,
+    latency_ms: 2_400,
+    input_tokens: 100,
+    cached_input_tokens: null,
+    cache_write_tokens: null,
+    output_tokens: 20,
+    reasoning_tokens: null,
+    usage_estimated: false,
+    cost: 1_230_000,
+    platform_cost: 0,
+    estimated_cost: 0,
+    cost_notes: [],
     ...changes,
   };
 }

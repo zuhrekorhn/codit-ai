@@ -3,34 +3,44 @@ import type { UsageTotals } from "@codit/api-client";
 
 import { MICRO_CENTS_PER_USD, usdText } from "./price-text";
 
-const CENT = MICRO_CENTS_PER_USD / BigInt(100);
 const PERCENT = new Intl.NumberFormat("tr", { style: "percent", maximumFractionDigits: 1 });
 
 // Tutarın iki haneli hali. Sıfır olmayan küçük tutar 0,00 görünmez.
-export function shortUsdText(microCents: number) {
+export const shortUsdText = (microCents: number) => roundedUsdText(microCents, 2);
+
+export function roundedUsdText(microCents: number, digits: number) {
   const amount = BigInt(microCents);
-  if (amount > 0 && amount < CENT) return "0,01\u00a0$'dan az";
-  return centsText((amount + CENT / BigInt(2)) / CENT);
+  const unit = unitOf(digits);
+  if (amount > 0 && amount < unit) return `${unitsText(BigInt(1), digits)}'dan az`;
+  return unitsText((amount + unit / BigInt(2)) / unit, digits);
 }
 
 // Bazı kayıtların tutarı öğrenilemediyse gerçek harcama yazandan yüksek olabilir.
-// "En az" dediği için yukarı yuvarlamaz.
 export function spentText({ total_cost: cost, unknown_cost_count: unknown }: UsageTotals) {
   if (unknown === 0) return shortUsdText(cost);
   if (cost === 0) return "Bilinmiyor";
-  const cents = BigInt(cost) / CENT;
-  return `En az ${cents > 0 ? centsText(cents) : usdText(twoDigits(cost))}`;
+  return atLeastText(cost, 2);
 }
 
-// 99.455 yerine 99.000: bir sentten küçük tutarın ilk iki rakamı yeter.
+// "En az" dediği için yukarı yuvarlamaz.
+export function atLeastText(cost: number, digits: number) {
+  const units = BigInt(cost) / unitOf(digits);
+  return `En az ${units > 0 ? unitsText(units, digits) : usdText(twoDigits(cost))}`;
+}
+
+// 99.455 yerine 99.000: yazılan haneye sığmayan küçük tutarın ilk iki rakamı yeter.
 function twoDigits(cost: number) {
   const unit = 10 ** Math.max(0, String(cost).length - 2);
   return Math.floor(cost / unit) * unit;
 }
 
-const centsText = (cents: bigint) => {
-  const whole = (cents / BigInt(100)).toLocaleString("tr-TR");
-  return `${whole},${(cents % BigInt(100)).toString().padStart(2, "0")}\u00a0$`;
+// Virgülden sonraki son hanenin değeri. İki hanede 1 senttir.
+const unitOf = (digits: number) => MICRO_CENTS_PER_USD / BigInt(10 ** digits);
+
+const unitsText = (units: bigint, digits: number) => {
+  const scale = BigInt(10 ** digits);
+  const whole = (units / scale).toLocaleString("tr-TR");
+  return `${whole},${(units % scale).toString().padStart(digits, "0")}\u00a0$`;
 };
 
 export const shareText = (part: number, whole: number) =>

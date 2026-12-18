@@ -122,6 +122,16 @@ Listelerde yalnızca aktif modeller çıkar, servis de başkasını kabul etmez.
 
 Servis kurallara `default` ve `trial` gibi adlar veriyor. Ekranda görünen adları `lib/rule-text.ts` tutuyor. Yeni görev türleri için kural ekleme ekranı yok. Görev türlerini henüz seçmedim, onları otomatik seçimi yazarken ekleyeceğim.
 
+## API istek kayıtları
+
+Modellere giden her isteğin zamanı, sahibi, modeli, sonucu, süresi ve tutarı bu sayfada görünür. En yenisi üsttedir. Mesajın içeriği burada yoktur, `usage` servisi içeriği hiç almaz.
+
+- Tarih, sonuç ve model süzgeçleri adreste durur. Süzgeç değişince liste baştan başlar. Tanınmayan bir süzgeç yok sayılır.
+- Durdurulan cevap hata sayılmaz, satırında "Durduruldu" yazar. Hatanın nedeni Türkçe görünür. Panelin tanımadığı yeni bir hata kodu olduğu gibi yazar.
+- Tutar dört hanelidir. Öğrenilemeyen tutarda "Bilinmiyor", bir kısmı öğrenilemeyende "En az", ücret alınmayanda "Ücretsiz" yazar. Tahmin edilen tutarın altında bunu söyleyen bir not durur.
+- Bir sayfada 50 kayıt var. Eski kayıtlara geçince süzgeçler korunur.
+- Kayıtlar okunamazsa boş liste değil hata görünür.
+
 ## İşlem geçmişi
 
 Sayfa, `model` servisinin denetim kaydını okur. Her satırda işlemin zamanı, kişisi ve değişen alanların eski ve yeni değeri yazar. Eski değerin üstü çizilidir. Beşten fazla alan değiştiyse liste kapalı gelir, yeni eklenen modelde böyle olur.
@@ -148,6 +158,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 |---|---|
 | `app/page.tsx` | İlk adres. Admin'i Dashboard'a, giriş yapmamış kişiyi parola sayfasına yollar |
 | `app/dashboard/page.tsx` | Dashboard |
+| `app/istekler/page.tsx` | API istek kayıtları |
 | `app/modeller/page.tsx` | Model listesi |
 | `app/modeller/yeni/page.tsx` | Yeni model ekleme sayfası |
 | `app/modeller/[id]/page.tsx` | Tek bir modelin sayfası |
@@ -161,6 +172,8 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/daily-chart.tsx` | Günlük harcamanın grafiği ve tablosu |
 | `components/model-spending.tsx` | Harcamanın modellere göre dökümü |
 | `components/missing-spending.tsx` | Sayılara girmeyen harcamalar |
+| `components/request-filter.tsx` | İstek kayıtlarının sonuç ve model süzgeçleri |
+| `components/request-list.tsx` | İstek kayıtlarının tablosu |
 | `components/model-list.tsx` | Model tablosu, arama ve durum süzgeci |
 | `components/status-badge.tsx` | Modelin ve fiyatın durumunu gösteren renkli etiket |
 | `components/card.tsx` | Aynı konudaki bilgilerin ya da alanların durduğu başlıklı kutu |
@@ -183,6 +196,9 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/load-failed.tsx` | Sayfanın verisi servisten okunamayınca çıkan ekran |
 | `lib/date-range.ts` | Tarih aralığını adresten okur, önceki dönemi bulur |
 | `lib/chart-scale.ts` | Grafiğin dikey ekseni ve altına yazılacak günler |
+| `lib/request-filters.ts` | İstek kayıtlarının adresteki süzgeçleri |
+| `lib/request-text.ts` | Bir isteğin sonucunu, süresini ve tutarını yazıya çevirir |
+| `lib/usage-requests.ts` | İstek kayıtlarını servisten okur |
 | `lib/usage-summary.ts` | Harcama özetini servisten okur |
 | `lib/usage-text.ts` | Özetteki tutarları ve oranları yazıya çevirir |
 | `lib/try-model.ts` | Deneme isteğini gönderir, sonucu cümleye çevirir |
