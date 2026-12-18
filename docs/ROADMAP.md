@@ -23,17 +23,17 @@ Krediyi ikiye böldüm. Defter, rezerv ve günlük fren görselden önce geliyor
 
 Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer belgeler bu numaraları kullanıyor. Sırayı adım olarak ayrıca yazdım. Bir adım birden fazla fazdan iş alabiliyor.
 
-1. **ChatGPT'yi kaliteli çalıştırmak** (Faz 4). Çıktı: varsayılan modeli gerçek olan, kalitesi denenmiş sohbet.
-   - Paneldeki alan adlarını teknik bilgisi olmayan birinin de anlayacağı hale getirmek.
-   - Luna'nın panelde boş kalan önbellek fiyatlarını girmek ve bağlam penceresini Sol gibi 400.000 yapmak.
+1. **ChatGPT'yi kaliteli çalıştırmak** (Faz 4). Çıktı: varsayılan modeli gerçek olan, kalitesi denenmiş sohbet. **Bu adımı 18 Aralık'ta bitirdim.**
+   - Paneldeki alan adlarını teknik bilgisi olmayan birinin de anlayacağı hale getirmek. Bunu bitirdim.
+   - Luna'nın panelde boş kalan önbellek fiyatlarını girmek ve bağlam penceresini Sol gibi 400.000 yapmak. Bunu bitirdim.
    - İlk gerçek modelin kalan denemeleri (#249) ve panel ekranlarının son denemesi (#247). Hesapladığım maliyeti token sayısı ve resmi fiyatla elle karşılaştıracağım. İkisini de bitirdim.
    - Varsayılan model ve misafir kuralını sahte modelden gerçek modele geçirmek. Önce Luna'ya geçirdim, sınavdan sonra (#313) ikisini de Terra yaptım.
    - Uzun girişte zamlanan fiyat kademesi. Bazı modellerde giriş belli bir uzunluğu geçince fiyat artıyor. Bunu bitirdim (#311).
    - 200 soruluk Türkçe set (#313) ve soruları modele soran basit bir betik. 160 soruyu dört hazır setten, 20 açık uçlu soruyu MT-Bench'ten aldım, 20 soruyu kullanıcılarımın soracağı işlerden yazdım. Cevabı belli olan 160 soruyu betik puanlayacak. Kalan 40 soruda iki cevabı hangi modelden ya da ayardan geldiğini görmeden yan yana okuyup "A, B ya da eşit" diyeceğim. Düşünme ayarını (`none` ya da `low`) ve varsayılan modeli bu sonuca göre seçeceğim.
    - Yük dengelemenin temeli. Sağlayıcı "çok istek geldi" derse ya da kısa süreli bir hata verirse `model`, cevap başlamadan aynı modeli bir kez daha deniyor. Bunu LiteLLM'de aynı adla duran, biri hep hata veren iki sahte hesapla denedim ve 100 isteğin hepsi cevaplandı. İsteği reddeden sağlayıcıda (`400`, `422`) yedeğe geçmemek de bu işteydi. Bunu bitirdim (#312).
-   - OpenAI hesabının dakikalık istek ve token sınırını öğrenmek. Panele erişimim yok, ama sınır her cevabın başlığında yazıyor.
+   - OpenAI hesabının dakikalık istek ve token sınırını öğrenmek. Panele erişimim yok, ama sınır her cevabın başlığında yazıyor. Üç modelde de dakikada 10.000 istek gönderebiliyorum. Token sınırı Luna'da dakikada 10 milyon, Terra ve Sol'da 4 milyon. Bunu bitirdim.
    - Düşünme ayarını modele özel yapmak. Ayar artık katalogda duruyor, panelden seçiliyor ve kullanım kaydına yazılıyor. Sol'u da üyelere açtım, yalnızca elle seçiliyor. Bunu bitirdim (#314).
-   - ADR 0010'u düzeltmek. Karar, harcama tavanını sağlayıcının panelindeki limite bırakıyor, ama o panele erişimim yok.
+   - ADR 0010'u düzeltmek. Karar, harcama tavanını sağlayıcının panelindeki limite bırakıyordu, ama o panele erişimim yok. Bunu #312 ile birlikte bitirdim. Sınır `billing`'de olacak.
 2. **Harcamayı panelde görmek** (Faz 6'nın ilk kısmı). Çıktı: bugün ne harcandığını ve hangi isteğin hata verdiğini gösteren iki sayfa.
    - `usage` sözleşmesinin küçük hali (#15), Dashboard ve API istek kayıtları. Veriler zaten toplanıyor, eksik olan okuma ucu ve ekran.
    - Aynı günlerde LiteLLM üzerinden bir iki görsel denemesi. Hangi görsel modelinin açık olduğunu, kaç token tuttuğunu ve ne kadar sürdüğünü görmem gerekiyor. 4. adımın fiyatı ve kredi izni buna dayanacak.
@@ -100,7 +100,7 @@ Yönetim panelde 18 menü istiyor. İçi boş menü açmayacağım, her menü ar
 |---|---|---|
 | Dashboard | 2. adım | Günün harcaması, istek sayısı ve hata oranı |
 | Analitik ve raporlar | 6. adım | Kullanım verisi birikince model, kullanıcı ve güne göre raporlar |
-| Modeller | **Bitti** | Uzun giriş fiyatını ve anlaşılır alan adlarını ekledim, düşünme ayarı da 1. adımda gelecek |
+| Modeller | **Bitti** | Uzun giriş fiyatını, anlaşılır alan adlarını ve düşünme ayarını ekledim |
 | Sağlayıcılar | 6. adım | O zamana kadar model, adı yazılarak panelden eklenebiliyor. Yeni anahtar erken gelirse bu sayfayı öne alırım |
 | Yönlendirme kuralları | **Bitti** | Görev türüne göre kurallar 6. adımda eklenecek |
 | Model test merkezi | 6. adım | Aynı soruyu birkaç modele sorup cevap, süre ve maliyeti yan yana gösterecek |
@@ -123,14 +123,14 @@ Yönetimin gönderdiği dokuz özelliğin bugünkü durumu ve yeri:
 
 | Özellik | Ne işe yarar | Durumu ve yeri |
 |---|---|---|
-| Token estimation | Cevaptan önce maliyeti tahmin eder | **Çalışıyor.** Gerçek modelle karşılaştırması 1. adımda (#249) |
+| Token estimation | Cevaptan önce maliyeti tahmin eder | **Çalışıyor.** Gerçek modelle de karşılaştırdım (#249) |
 | Request deduplication | Aynı isteğin iki kez ücretlenmesini önler | Sohbette **çalışıyor**. Görsel için 4. adımda |
-| Prompt cache | Tekrar gönderilen metni ucuza okutur | Kısmen çalışıyor. Fiyatları 1. adımda, düzeni 6. adımda (#241) |
+| Prompt cache | Tekrar gönderilen metni ucuza okutur | Kısmen çalışıyor. Fiyatlarını girdim, düzeni 6. adımda (#241) |
 | Budget guard | Harcamayı durdurur | Misafirde günlük mesaj sınırı var. Dolar freni 3. adımda |
-| Adaptive timeout | Modele ve görev türüne göre bekleme süresi seçer | Şu an her modelde 60 saniye. Düşünme ayarı açılırsa modele özel süreyi 1. adımda, görseldeki uzun süreyi 4. adımda ekleyeceğim |
+| Adaptive timeout | Modele ve görev türüne göre bekleme süresi seçer | Şu an her modelde 60 saniye. Düşünen modeller sınavda bu süreye sığdı, bu yüzden modele özel süre eklemedim. Görseldeki uzun süreyi 4. adımda ekleyeceğim |
 | Smart compression | Uzun sohbeti özetleyip kısaltır | Şu an sığmayan eski mesajlar atılıyor. Özetleme 6. adımda |
 | Parallel execution | Birbirini beklemeyen işleri aynı anda yapar | Farklı kullanıcıların cevapları zaten aynı anda üretiliyor. Aynı soruyu birkaç modele birden sormak 6. adımda, Model test merkezinde |
-| Load balancing | Aynı modelin yükünü farklı sağlayıcı hesaplarına dağıtır | Temelini 1. adımda iki sahte hesapla kuracağım, yük denemesi 2. adımda. İkinci gerçek hesap gelince bir anahtar ve bir kayıt eklemem yetecek. OpenAI'ın sınırı anahtara değil hesaba ait, bu yüzden aynı hesabın üç anahtarı kapasiteyi artırmıyor |
+| Load balancing | Aynı modelin yükünü farklı sağlayıcı hesaplarına dağıtır | Temelini iki sahte hesapla kurdum, yük denemesi 2. adımda. İkinci gerçek hesap gelince bir anahtar ve bir kayıt eklemem yetecek. OpenAI'ın sınırı anahtara değil hesaba ait, bu yüzden aynı hesabın üç anahtarı kapasiteyi artırmıyor |
 | Semantic cache | Benzer soruya hazır cevap verir | Yayından sonra, tekrar eden soru gerçekten çoksa. Yalnızca kullanıcının kendi eski sorularına bakacak ve güncelliğini yitiren cevabı kullanmayacak. Erken eklersem yanlış cevap verme riski kazancından büyük olur |
 
 ### Token, dolar ve kredi
