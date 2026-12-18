@@ -190,12 +190,13 @@ GROUP BY model_id, reasoning_effort;
 | Ne zaman yazılır | `state` | Tutar |
 | --- | --- | --- |
 | Modele giden her istekten hemen önce | `running` | Önceki denemeler, bu denemenin girişi ve ortalama düşünmesi. `cost_unknown` notu bulunur. |
+| Cevap akarken 2 saniyede bir (`SPENDING_REFRESH_SECONDS`) | `running` | Aynısı, ek olarak o ana kadar yazılan metin. Model susuyorsa yeniden yazılmaz. |
 | Son olay `chat`'e gitmeden hemen önce | `finished` | Son olaydakiyle aynı |
 | Bağlantı koptuğunda ya da servis kapanırken cevap kesildiğinde | `finished` | O ana kadarki giriş, metin ve ortalama düşünme |
 
-Servis cevabın ortasında çökerse `running` kaydı kalır. Tutar 0 görünmez, ama o ana kadar akan metin sayılmamış olur. Onu #418'de ekleyeceğim.
+Servis cevabın ortasında çökerse `running` kaydı kalır. Tutar 0 görünmez, yalnızca son 2 saniyede yazılan metin eksik kalabilir.
 
-Bağlantı kopunca cevabı üreten görev iptal edilir ve içindeki yazma yarıda kalırdı. Bu yüzden son tutarı ayrı bir görev yazar (`application/completion_spending.py`).
+Bağlantı kopunca cevabı üreten görev iptal edilir ve içindeki yazma yarıda kalırdı. Bu yüzden akarken ve bitince kaydı ayrı bir görev yazar, cevabı üreten görev onu beklemez (`application/completion_spending.py`).
 
 Uç `404` dönerse harcama 0 değildir, bilinmiyordur. Redis'e yazılamazsa cevap durmaz ve log'a `spending.not_saved` düşer.
 
