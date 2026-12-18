@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { LogoutButton } from "@codit/ui/components/logout-button";
 
 const PAGES = [
+  { href: "/dashboard", name: "Dashboard" },
   { href: "/modeller", name: "Modeller" },
   { href: "/kurallar", name: "Kurallar" },
   { href: "/islemler", name: "İşlem geçmişi" },

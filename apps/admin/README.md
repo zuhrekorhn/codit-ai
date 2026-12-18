@@ -2,7 +2,7 @@
 
 Yönetim paneli. Modelleri, fiyatları ve yönlendirme kurallarını buradan yönetiyorum. Next.js, TypeScript ve Tailwind ile yazılıyor. Düğme gibi ortak parçalar `packages/ui` paketinden, oturum ve Keycloak ile konuşan ortak sunucu kodu `packages/bff` paketinden geliyor.
 
-Şu an admin giriş yapıyor, katalogdaki modelleri görüyor, yeni model ekleyebiliyor, bir modeli deneyebiliyor, açıp kapatabiliyor ve bilgilerini düzenleyebiliyor. Fiyatları ve yönlendirme kurallarını değiştirebiliyor, yapılan değişiklikleri işlem geçmişinde okuyabiliyor.
+Şu an admin giriş yapınca Dashboard'da harcamanın özetini görüyor. Katalogdaki modelleri görüyor, yeni model ekleyebiliyor, bir modeli deneyebiliyor, açıp kapatabiliyor ve bilgilerini düzenleyebiliyor. Fiyatları ve yönlendirme kurallarını değiştirebiliyor, yapılan değişiklikleri işlem geçmişinde okuyabiliyor.
 
 ## Çalıştırmak
 
@@ -44,6 +44,17 @@ Modelin sayfasında bilgiler konularına göre kartlarda durur. Dene, düzenle v
 Alanların ekrandaki adları ve açıklamaları `lib/field-text.ts` içinde. Formlar, modelin sayfası ve işlem geçmişi adları oradan okur, bir adı değiştirmek için yalnızca o dosya değişir.
 
 Formlar konularına göre bölümlere ayrılır, alanlar geniş ekranda iki sütun olur. Düğmeler ve kaydedememenin nedeni ekranın altındaki çubukta durur, uzun formda da hep görünür.
+
+## Dashboard
+
+Panelin ilk sayfası. Seçilen günlerde ne kadar harcandığını, önceki döneme göre değişimi ve harcamanın kime gittiğini gösterir. Sayıları `usage` servisi hesaplar, panel yalnızca yazar. Düzeni OpenRouter, LiteLLM ve Langfuse'un harcama sayfalarına bakarak kurdum.
+
+- Tarih aralığı adreste durur. Hazır aralıklar `aralik`, elle yazılan tarihler `baslangic` ve `bitis` değerleriyle gelir. Günler Türkiye saatine göredir.
+- "Bu ay", geçen ayın aynı sayıda günüyle karşılaştırılır. Diğer aralıklar hemen önceki aynı uzunluktaki dönemle karşılaştırılır. Önceki dönemde kayıt yoksa yüzde yazmaz.
+- Tutarı öğrenilemeyen kayıt varsa harcama "En az" diye başlar.
+- Harcama toplanabilen üç parçaya ayrılır: üyeler, misafir ile hata ve tekrarlar, yönetici denemeleri. İstek başına tutarda yönetici denemeleri yoktur.
+- Kayda girmeyen harcamalar sayfanın altında yazar.
+- Servis okunamazsa 0 değil, hata görünür. Yalnızca önceki dönem okunamazsa sayfa yine açılır.
 
 ## Model eklemek
 
@@ -133,7 +144,8 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 
 | Dosya | Görevi |
 |---|---|
-| `app/page.tsx` | İlk adres. Admin'i model listesine, giriş yapmamış kişiyi parola sayfasına yollar |
+| `app/page.tsx` | İlk adres. Admin'i Dashboard'a, giriş yapmamış kişiyi parola sayfasına yollar |
+| `app/dashboard/page.tsx` | Dashboard |
 | `app/modeller/page.tsx` | Model listesi |
 | `app/modeller/yeni/page.tsx` | Yeni model ekleme sayfası |
 | `app/modeller/[id]/page.tsx` | Tek bir modelin sayfası |
@@ -142,6 +154,9 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `app/kurallar/page.tsx` | Yönlendirme kuralları sayfası |
 | `app/islemler/page.tsx` | İşlem geçmişi sayfası |
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
+| `components/range-picker.tsx` | Raporun tarih aralığını seçen satır |
+| `components/spending-summary.tsx` | Dashboard'un sayıları ve harcamanın üç parçası |
+| `components/missing-spending.tsx` | Sayılara girmeyen harcamalar |
 | `components/model-list.tsx` | Model tablosu, arama ve durum süzgeci |
 | `components/status-badge.tsx` | Modelin ve fiyatın durumunu gösteren renkli etiket |
 | `components/card.tsx` | Aynı konudaki bilgilerin ya da alanların durduğu başlıklı kutu |
@@ -161,7 +176,10 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/confirm-dialog.tsx` | Bir işlemden önce çıkan onay penceresi |
 | `components/failure.tsx` | Yapılamayan işlemin nedeni ve gerekirse giriş bağlantısı |
 | `components/try-model.tsx` | "Dene" düğmesi ve sonucu |
-| `components/load-failed.tsx` | Modeller servisten okunamayınca çıkan ekran |
+| `components/load-failed.tsx` | Sayfanın verisi servisten okunamayınca çıkan ekran |
+| `lib/date-range.ts` | Tarih aralığını adresten okur, önceki dönemi bulur |
+| `lib/usage-summary.ts` | Harcama özetini servisten okur |
+| `lib/usage-text.ts` | Özetteki tutarları ve oranları yazıya çevirir |
 | `lib/try-model.ts` | Deneme isteğini gönderir, sonucu cümleye çevirir |
 | `lib/spending-text.ts` | Denemenin tutarını cümleye çevirir |
 | `lib/saved-try.ts` | Kaydederken yapılan denemenin sonucunu model sayfasına taşır |
