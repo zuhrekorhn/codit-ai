@@ -38,7 +38,7 @@ GATEWAY = "http://127.0.0.1:8000"
 GATEWAY_PATHS = {"account": "/v1/me", "chat": "/v1/trial/conversations", "model": "/v1/models"}
 RABBITMQ_API = "http://127.0.0.1:15672/api"
 # RabbitMQ'ya sürekli bağlı duran süreçler. Bağlantı adları compose.yaml'daki ?name= değeri.
-WORKERS = ("account-worker", "chat-worker", "usage-worker")
+WORKERS = ("account-worker", "chat-worker", "model-worker", "usage-worker")
 
 # chat konteynerinin içinden, yani Docker ağından ulaşılması gereken adresler. Servislerin /ready
 # ucu veritabanlarına ve Redis'e de ulaştıklarını gösterir.

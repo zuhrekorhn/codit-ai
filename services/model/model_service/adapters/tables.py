@@ -8,6 +8,7 @@ from datetime import datetime
 
 from codit_platform.audit import audit_logs_table
 from codit_platform.db import NAMING_CONVENTION
+from codit_platform.outbox import outbox_table
 from sqlalchemy import (
     ARRAY,
     UUID,
@@ -150,3 +151,6 @@ routing_rules = Table(
 # Admin'in yaptığı değişikliklerin kaydı (ADR 0008). Satırı değiştirmeyi ve silmeyi veritabanı
 # reddeder, korumaları migration açar.
 audit_logs = audit_logs_table(metadata)
+
+# Giden olaylar (ADR 0003). Tanımı bütün servislerde aynı, RabbitMQ'ya model-worker taşır.
+outbox = outbox_table(metadata)

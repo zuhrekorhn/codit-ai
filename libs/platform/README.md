@@ -22,7 +22,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.cursors`: sayfalı listelerdeki imleç. `to_cursor` son kaydın yerini istemciye verilecek metne çevirir, `from_cursor` geri okur ve bozuksa `422` döner.
 - `codit_platform.cleanup`: süresi dolan kayıtları silen görev. Ayrıntısı aşağıda.
 - `codit_platform.deleted_accounts`: silinmiş hesapların listesi. `deleted_accounts_table` her servisin `tbl_deleted_accounts` tablosunu tanımlar, `old_deleted_accounts` 3 yılı dolan satırları siler. Listenin nedeni [docs/DATA_RETENTION.md](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri) belgesinde.
-- `codit_platform.worker`: arka plan süreçlerinin ortak açılışı ve kapanışı. `run_worker` log'u ve izlemeyi kurar, Docker SIGTERM gönderince worker'a durmasını söyler. `account-worker`, `chat-worker` ve `usage-worker` bunu kullanır.
+- `codit_platform.worker`: arka plan süreçlerinin ortak açılışı ve kapanışı. `run_worker` log'u ve izlemeyi kurar, Docker SIGTERM gönderince worker'a durmasını söyler. `account-worker`, `chat-worker`, `model-worker` ve `usage-worker` bunu kullanır.
 - `codit_platform.http_client`: servisler arası HTTP istemcisi. `ServiceClient` zaman aşımı, tekrar deneme ve izlemeyi kendisi yapar. Ayrıntısı aşağıda.
 - `codit_platform.rate_limit`: hız sınırı. `RedisRateLimiter` bir isteği Redis'te sayar ve sınır dolduysa kaç saniye bekleneceğini döner. Ayrıntısı aşağıda.
 - `codit_platform.telemetry`: izleme (OpenTelemetry). `configure_telemetry` her isteğe bir iz açar, `current_trace_id` o anki isteğin izinin kimliğini verir. Ayrıntısı aşağıda.
