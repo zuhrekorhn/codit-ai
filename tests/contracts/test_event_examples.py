@@ -131,6 +131,7 @@ def set_envelope(field: str, value: Any) -> Callable[[Event], None]:
 MEMBER = "message.completed.v1/valid-member-auto.json"
 MANUAL = "message.completed.v1/valid-member-manual-cancelled.json"
 TRIAL = "message.completed.v1/valid-trial.json"
+TRIED = "model.tried.v1/valid-answered.json"
 
 INVALID_CASES = {
     # Üye mesajında rezerv Faz 5'e kadar boş olabilir (kredi yok); geçerli örnek:
@@ -164,6 +165,14 @@ INVALID_CASES = {
     "yanlış yayınlayan": changed(
         "message.failed.v1/valid-member-after-fallback.json", set_envelope("producer", "billing")
     ),
+    "cevap veren denemenin bitiş nedeni boş olamaz": changed(
+        TRIED, set_payload("finish_reason", None)
+    ),
+    "hata veren denemenin bitiş nedeni olamaz": changed(
+        TRIED, set_payload("error_code", "timeout")
+    ),
+    "denemenin token sayıları yarım olamaz": changed(TRIED, set_payload("output_tokens", None)),
+    "denemenin notları eksik olamaz": changed(TRIED, drop_payload("cost_notes")),
     "bilinmeyen medya türü": changed(
         "media.completed.v1/valid-image.json", set_payload("kind", "audio")
     ),

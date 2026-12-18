@@ -30,6 +30,11 @@ IMAGE = NO_TOKENS | {"source": "media", "unit": "image", "unit_count": 2, "unit_
 FAILED = {"status": "failed", "error_code": "timeout"}
 # Parçalar da eksi, yoksa kayıt "parça maliyeti geçemez" kuralına da takılırdı.
 NEGATIVE_COST = {"cost": -1, "platform_cost": -1, "estimated_cost": -1}
+ADMIN = {
+    "source": "admin",
+    "workspace_id": uuid.UUID("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"),
+    "user_id": None,
+}
 TRIAL = {"workspace_id": None, "user_id": None, "trial_session_id": uuid.uuid4()}
 
 
@@ -91,6 +96,8 @@ def _add_day(connection: Connection, **changes: Any) -> None:
         pytest.param(FAILED | NO_TOKENS | {"model_id": None}, id="model_secilmeden_hata"),
         pytest.param(IMAGE, id="gorsel"),
         pytest.param({"cost_notes": ["yeni_bir_not"]}, id="taninmayan_not"),
+        pytest.param(ADMIN, id="yonetici_denemesi"),
+        pytest.param(ADMIN | NO_TOKENS, id="sayisi_gelmeyen_deneme"),
     ],
 )
 def test_gecerli_kayit_yazilir(connection: Connection, changes: dict[str, Any]) -> None:
@@ -103,6 +110,10 @@ def test_gecerli_kayit_yazilir(connection: Connection, changes: dict[str, Any]) 
         pytest.param({"source": "billing"}, "source", id="kaynak_bilinmiyor"),
         pytest.param({"status": "cancelled"}, "status", id="durum_bilinmiyor"),
         pytest.param({"workspace_id": None}, "owner", id="sahibi_yok"),
+        pytest.param({"source": "admin"}, "admin", id="deneme_ama_uyenin_alani"),
+        pytest.param(ADMIN | {"source": "chat"}, "admin", id="yonetici_alani_ama_cevap"),
+        pytest.param(TRIAL | {"source": "admin"}, "admin", id="deneme_ama_misafirin"),
+        pytest.param(ADMIN | {"input_tokens": None}, "quantity", id="denemede_grup_yarim"),
         pytest.param({"model_id": None}, "model", id="basarili_ama_modeli_yok"),
         pytest.param({"status": "failed"}, "error_code", id="hata_ama_kodu_yok"),
         pytest.param({"error_code": "timeout"}, "error_code", id="basarili_ama_hata_kodu_var"),

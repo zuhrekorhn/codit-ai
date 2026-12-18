@@ -1,0 +1,30 @@
+{
+  "event_id": "0193f2a1-7c4e-7b20-9a51-3e8d2c1f0b02",
+  "event_type": "model.tried",
+  "event_version": 1,
+  "occurred_at": "2026-12-10T11:05:00Z",
+  "producer": "model",
+  "trace_id": "c3670b1dff2bc52b2b467a75868620e4",
+  "payload": {
+    "try_id": "d4e5f6a7-b8c9-4d0e-8f1a-2b3c4d5e6f02",
+    "model_id": "f4a5b6c7-d8e9-4f0a-9b2c-3d4e5f6a7b01",
+    "error_code": "timeout",
+    "finish_reason": null,
+    "cost": 0,
+    "cost_notes": [
+      "cost_unknown"
+    ],
+    "usage_estimated": false,
+    "latency_ms": 20000,
+    "input_tokens": null,
+    "output_tokens": null,
+    "input_per_mtok": null,
+    "output_per_mtok": null,
+    "cached_input_tokens": null,
+    "cache_write_tokens": null,
+    "cache_read_per_mtok": null,
+    "cache_write_per_mtok": null,
+    "reasoning_effort": "low",
+    "reasoning_tokens": null
+  }
+}
