@@ -1,0 +1,86 @@
+# Yük denemesinin ayarları. compose.yaml'ın üzerine eklenir ve kendi adıyla (codit-yuk) açılır.
+# Veritabanları ayrı ve boştur, bu yüzden yereldeki sohbetlere ve Dashboard'a karışmaz.
+# Portları dışarı açmaz. Kullanım: infra/load-test/README.md
+#
+# !override bir alanı birleştirmek yerine baştan yazar, !reset siler.
+
+services:
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  rabbitmq:
+    ports: !reset []
+
+  # Keycloak'ın yerine geçer. Binlerce sahte kullanıcının token'ını bu betik imzalar.
+  keycloak: !override
+    build:
+      context: .
+      dockerfile: services/chat/Dockerfile
+    profiles: [apps]
+    command: [python, /load-test/identity.py]
+    volumes:
+      - ./infra/load-test/identity.py:/load-test/identity.py:ro
+    healthcheck:
+      disable: true
+
+  # Yavaş akan sahte model katalogda kapalı gelir. Deneme onu açar.
+  slow-model:
+    image: postgres:18.7
+    profiles: [apps]
+    depends_on:
+      model-seed:
+        condition: service_completed_successfully
+    environment:
+      PGPASSWORD: ${MODEL_DB_PASSWORD}
+    command:
+      - psql
+      - --host=postgres
+      - --username=model
+      - --dbname=model
+      - --command=UPDATE tbl_models SET status = 'active', deactivated_at = NULL WHERE code = 'fake-slow'
+    restart: "no"
+
+  # Yönlendirme tablosunda iki chat kopyası ayrı ayrı yazar.
+  traefik:
+    ports: !reset []
+    volumes:
+      - ./infra/load-test/traefik:/etc/traefik/dynamic:ro
+
+  chat:
+    deploy:
+      replicas: 2
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+  model:
+    deploy:
+      replicas: 2
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+  chat-worker:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+  model-worker:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+  usage-worker:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+
+  litellm:
+    ports: !reset []
+    environment:
+      # Gerçek anahtar denemeye hiç girmez, ücretli istek gidemez.
+      OPENAI_API_KEY: ""
+
+  # İstekleri gönderen betik. "docker compose run" ile açılır.
+  load-test:
+    build:
+      context: .
+      dockerfile: services/chat/Dockerfile
+    profiles: [load]
+    entrypoint: [python, /load-test/load_test.py]
+    volumes:
+      - ./scripts/load_test.py:/load-test/load_test.py:ro
+    healthcheck:
+      disable: true

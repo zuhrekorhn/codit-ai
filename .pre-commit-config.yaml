@@ -15,6 +15,13 @@ repos:
         args: [--fix=lf]
         exclude: \.(ps1|bat|cmd)$
       - id: check-yaml
+        exclude: ^infra/load-test/compose\.yaml$
+      # Bu dosyada Compose'un !reset ve !override etiketleri var. Denetim onları tanımıyor,
+      # --unsafe ile yalnızca söz dizimine bakıyor.
+      - id: check-yaml
+        name: check yaml (compose etiketleri)
+        args: [--unsafe]
+        files: ^infra/load-test/compose\.yaml$
       - id: check-toml
       - id: check-json
       - id: check-merge-conflict
