@@ -62,7 +62,9 @@ def create_app(
     Açılırken veritabanına bağlanır: şifreleme anahtarları açılamazsa servis de açılmaz.
     transport ve limits yalnızca testlerde verilir. transport, Keycloak ile model'in yerine geçer.
     """
-    engine = create_engine(settings.database_url.get_secret_value())
+    engine = create_engine(
+        settings.database_url.get_secret_value(), max_connections=settings.db_max_connections
+    )
     cipher = DataKeyCipher(engine, EnvMasterKey(settings.master_keys))
     keycloak = ServiceClient("keycloak", str(settings.keycloak_url), transport=transport)
     token = ServiceTokenProvider(
@@ -78,7 +80,8 @@ def create_app(
     )
     model_service = HttpModelService(model, spending=model_spending)
     answers = SqlAnswerRepository(engine, cipher)
-    producers = AnswerProducers(model_service, answers, limits or ProducerLimits())
+    limits = limits or ProducerLimits(max_answers=settings.max_answers)
+    producers = AnswerProducers(model_service, answers, limits)
     answer_limit = RedisAnswerLimit(
         settings.redis_url.get_secret_value(), answers_per_minute=settings.answers_per_minute
     )

@@ -16,6 +16,11 @@ DRIVER = "postgresql+psycopg"
 # Veritabanı cevap vermezse istek sonsuza kadar asılı kalmaz.
 CONNECT_TIMEOUT_SECONDS = 5
 
+# Bir sürecin havuzunda aynı anda bulunabilecek bağlantı. Bütün süreçlerin toplamı PostgreSQL'in
+# max_connections değerini (varsayılanı 100) geçmemeli. Kuyruk dinleyen worker aynı anda 10 olay
+# işler ve her olay bir bağlantı tutar, bu yüzden sayı 10'dan büyük kalmalı.
+MAX_CONNECTIONS = 15
+
 # Kısıtlara (primary key, unique, foreign key...) elle ad vermesek de
 # PostgreSQL'de hep aynı kurala göre ad alırlar. Ad belli olunca Alembic bir
 # kısıtı sonradan bulup değiştirebilir ya da silebilir.
@@ -30,7 +35,7 @@ NAMING_CONVENTION: dict[str, str] = {
 }
 
 
-def create_engine(url: str) -> AsyncEngine:
+def create_engine(url: str, *, max_connections: int = MAX_CONNECTIONS) -> AsyncEngine:
     """Verilen adrese bağlanan async bağlantı havuzunu (engine) kurar.
 
     Engine servis açılırken bir kez kurulur. Kurulurken veritabanına
@@ -41,6 +46,10 @@ def create_engine(url: str) -> AsyncEngine:
         raise ValueError(f"Veritabanı adresi {DRIVER}:// ile başlamalı, gelen sürücü: {driver}")
     return create_async_engine(
         url,
+        # Havuz bağlantıyı ihtiyaç olunca açar ve açık tutar. Taşma payı (max_overflow) olsaydı o
+        # bağlantılar yoğunlukta her sorguda yeniden açılıp kapanırdı.
+        pool_size=max_connections,
+        max_overflow=0,
         # Havuzdaki bir bağlantıyı vermeden önce hâlâ açık mı diye kontrol eder.
         # Veritabanı yeniden başlarsa ilk istek kopuk bağlantıya düşmez.
         pool_pre_ping=True,

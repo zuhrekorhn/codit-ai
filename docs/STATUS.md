@@ -337,6 +337,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Dashboard'a günlük harcama grafiğini ve modele göre dökümü ekledim (#438). Grafik tablo olarak da görülebiliyor. Grafik için yeni bir paket eklemedim.
 - Panele API istek kayıtları sayfasını ekledim (#441). Her isteğin sahibi, modeli, sonucu, süresi ve tutarı görünüyor, hatanın nedeni Türkçe yazıyor. Liste tarihe, sonuca ve modele göre süzülebiliyor.
 - İstek kayıtlarında satıra basınca ayrıntısı açılıyor (#442). Token sayıları, düşünme ayarı, yedeğe geçiş, tam tutar ve tahminin nedeni orada yazıyor. Liste kişi türüne ve tutar notuna göre de süzülebiliyor. Dashboard'daki hata ve eksik tutar sayıları bu listeye götürüyor.
+- Yük denemesine hazırlık olarak iki sınırı ayara bağladım (#445). Bir `chat` kopyasının aynı anda üreteceği cevap sayısı ve `chat` ile `model`'in açacağı veritabanı bağlantısı artık `.env`'den değişiyor. Varsayılan değerler aynı kaldı.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

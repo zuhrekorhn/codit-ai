@@ -71,7 +71,7 @@ Temizlik görevi saatte bir çalışır, ilki worker açılınca başlar (`adapt
 
 Sohbet açma ve mesaj gönderme uçları `api/answers.py` dosyasında. İkisi de `application/send_message.py`'deki akışı çağırır. Adımların sırası [SCHEMA.md](SCHEMA.md)'de, "Ayrıntılı sıra" maddesinde yazıyor.
 
-Cevabı istek değil, arka plandaki üretici üretir (`application/answer_producer.py`, ADR 0011). İstek yalnızca izler. Tarayıcı kapanırsa izleyen gider, üretici cevabı bitirir ve kaydeder. Kullanıcı mesajı sonra `GET /v1/workspaces/{id}/messages/{id}` ile okur. Bir süreç aynı anda en fazla 200 cevap üretir, fazlası `503` alır.
+Cevabı istek değil, arka plandaki üretici üretir (`application/answer_producer.py`, ADR 0011). İstek yalnızca izler. Tarayıcı kapanırsa izleyen gider, üretici cevabı bitirir ve kaydeder. Kullanıcı mesajı sonra `GET /v1/workspaces/{id}/messages/{id}` ile okur. Bir süreç aynı anda en fazla 200 cevap üretir, fazlası `503` alır. Sayıyı `CHAT_MAX_ANSWERS` ayarıyla değiştiririm.
 
 Kredi şimdilik gerçek değil. `adapters/approving_credits.py` her rezervi onaylıyor. Faz 5'te yerine `billing` istemcisi gelecek.
 

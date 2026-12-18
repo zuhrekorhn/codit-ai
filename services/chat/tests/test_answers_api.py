@@ -348,6 +348,35 @@ async def test_sinir_doluysa_503_doner(server: AsyncClient, upstream: Upstream) 
     assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
 
 
+async def test_cevap_siniri_ayardan_gelir(
+    settings: ChatApiSettings,
+    upstream: Upstream,
+    engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CHAT_MAX_ANSWERS", "1")
+    limited = ChatApiSettings(_env_file=None)
+    app = create_app(limited, transport=httpx2.MockTransport(upstream))
+    app.dependency_overrides[current_user] = lambda: User(
+        uuid.uuid4(), frozenset({WORKSPACE}), frozenset(), CONSENTS
+    )
+    upstream.gate = asyncio.Event()
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app), base_url="http://chat") as client,
+    ):
+        requests = [
+            asyncio.create_task(client.post(CONVERSATIONS, json=HELLO, headers=_key()))
+            for _ in range(2)
+        ]
+        # Biri yeri alır ve kapının açılmasını bekler, diğeri hemen geri çevrilir.
+        await asyncio.wait(requests, timeout=5, return_when=asyncio.FIRST_COMPLETED)
+        upstream.gate.set()
+        statuses = [response.status_code for response in await asyncio.gather(*requests)]
+
+    assert sorted(statuses) == [200, 503]
+
+
 async def test_akan_cevap_durdurulur(server: AsyncClient, upstream: Upstream) -> None:
     upstream.gate = asyncio.Event()
     async with server.stream("POST", CONVERSATIONS, json=HELLO, headers=_key()) as response:
