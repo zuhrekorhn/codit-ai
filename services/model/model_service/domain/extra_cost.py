@@ -64,16 +64,15 @@ class ExtraCost:
     def add_counted(
         self, usage: TokenUsage, price: TokenPrice, thinking: int | None, max_output_tokens: int
     ) -> None:
-        """Token'larını bizim saydığımız cevap. Giriş ve metin cost'tadır, düşünme eklenir."""
+        """Token'ları metinden sayılan cevap. Giriş ve metin cost'tadır, düşünme eklenir."""
         self._notes.add("counted_text")
         left = max(max_output_tokens - usage.output_tokens, 0)
         self._add(0, usage.input_tokens, price, thinking, left)
 
     def add_reported(self, usage: TokenUsage, effort: ReasoningEffort | None) -> None:
-        """Sayıları gelen cevap. Düşünen model düşünmesini bildirmediyse tutar eksik olabilir.
+        """Sayılarını sağlayıcının gönderdiği cevap. Tahmin eklenmez, toplam gerçektir.
 
-        Sağlayıcı hiç sayı göndermezse LiteLLM metni kendisi sayar, düşünme o sayıda bulunmaz.
-        Toplamın gerçek olduğu durumdan ayırt edilemediği için tahmin eklenmez.
+        Düşünmesi gereken model düşünmesini bildirmediyse toplamın onu içerdiği bilinmez.
         """
         if usage.reasoning_tokens is None and effort not in (None, "none"):
             self._notes.add("cost_unknown")

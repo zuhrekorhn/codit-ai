@@ -513,8 +513,10 @@ export interface components {
             input_tokens: number;
             /** @description Düşünme token'ları dahildir. */
             output_tokens: number;
-            /** @description output_tokens'ın düşünmeye giden kısmı. Sağlayıcı bildirmediyse null. O durumda bütün sayıları LiteLLM tahmin etmiş olabilir, ikisi ayırt edilemez. */
+            /** @description output_tokens'ın düşünmeye giden kısmı. Sağlayıcı bildirmediyse null. */
             reasoning_tokens: number | null;
+            /** @description true ise sağlayıcı sayı göndermedi, sayıları LiteLLM metinden tahmin etti. Düşünme bu sayılarda yoktur, gerçek tutar daha yüksek olabilir. */
+            counted_by_gateway: boolean;
         };
         /** @description model_in_use hatası. Problem'e ek olarak modeli kullanan kuralları taşır. */
         ModelInUseProblem: components["schemas"]["Problem"] & {
@@ -595,7 +597,7 @@ export interface components {
             cost: number;
             platform_cost: components["schemas"]["PlatformCost"];
             cost_notes: components["schemas"]["CostNotes"];
-            /** @description Token sayılarını sağlayıcı vermediyse ve model servisi saydıysa true. */
+            /** @description Token sayılarını sağlayıcı vermediyse true. O zaman sayıları model servisi ya da LiteLLM metinden tahmin etmiştir. */
             usage_estimated: boolean;
             /** @description Model servisinin isteği aldığı andan done olayına kadar geçen süre; yedek denemesi dahil. */
             latency_ms: number;

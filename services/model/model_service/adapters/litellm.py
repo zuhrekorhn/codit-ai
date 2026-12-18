@@ -83,15 +83,28 @@ class _Usage(BaseModel):
     completion_tokens_details: _CompletionDetails | None = None
 
     def to_domain(self) -> TokenUsage:
+        """Sağlayıcı sayı göndermezse LiteLLM tahmin eder ve bunu söylemez.
+
+        OpenAI iki ayrıntıyı da gönderir, tahminde ise ikisi de yoktur. Ayrıntı göndermeyen bir
+        sağlayıcının gerçek sayısı da tahmin görünür. LiteLLM'in sürümü değişince bu kural
+        scripts/litellm_usage_check.py ile yeniden denenir.
+        """
         details = self.prompt_tokens_details or _PromptDetails()
         completion = self.completion_tokens_details or _CompletionDetails()
+        reasoning = completion.reported_reasoning()
         return TokenUsage(
             input_tokens=self.prompt_tokens,
             output_tokens=self.completion_tokens,
             cached_input_tokens=details.cached_tokens or 0,
             cache_write_tokens=details.cache_creation_tokens or 0,
-            reasoning_tokens=completion.reported_reasoning(),
+            reasoning_tokens=reasoning,
+            counted_by_gateway=reasoning is None and self.prompt_tokens_details is None,
         )
+
+
+def token_usage(data: dict[str, Any]) -> TokenUsage:
+    """LiteLLM'in gönderdiği usage nesnesinin token sayıları."""
+    return _Usage.model_validate(data).to_domain()
 
 
 class _Chunk(BaseModel):

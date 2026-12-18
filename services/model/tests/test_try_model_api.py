@@ -26,6 +26,7 @@ USAGE: dict[str, Any] = {
         "prompt_tokens": 20,
         "completion_tokens": 50,
         "completion_tokens_details": {"reasoning_tokens": 40},
+        "prompt_tokens_details": {"cached_tokens": 0},
     },
 }
 
@@ -102,9 +103,30 @@ def test_denemenin_tokenlari_ve_tutari_doner(
 
     body = admin_client.post(TRY).json()
 
-    assert body["usage"] == {"input_tokens": 20, "output_tokens": 50, "reasoning_tokens": 40}
+    assert body["usage"] == {
+        "input_tokens": 20,
+        "output_tokens": 50,
+        "reasoning_tokens": 40,
+        "counted_by_gateway": False,
+    }
     # Örnek modelin fiyatı 1 milyon token için giriş 3 $, çıkış 15 $ (seed.py).
     # 20 x 300 + 50 x 1.500 = 6.000 + 75.000. Düşünme çıkışın içindedir, ayrıca eklenmez.
+    assert body["cost"] == 81_000
+
+
+def test_litellmin_saydigi_deneme_tahmini_oldugunu_soyler(
+    admin_client: TestClient, litellm: FakeLiteLLM
+) -> None:
+    counted = {
+        "prompt_tokens": 20,
+        "completion_tokens": 50,
+        "completion_tokens_details": {"reasoning_tokens": 0, "text_tokens": 50},
+    }
+    litellm.answer = _stream(MER, HABA, STOP, {"choices": [], "usage": counted})
+
+    body = admin_client.post(TRY).json()
+
+    assert body["usage"]["counted_by_gateway"] is True
     assert body["cost"] == 81_000
 
 

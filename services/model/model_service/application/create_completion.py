@@ -299,9 +299,12 @@ class Completion:
                 yield part
 
     def _done(self, candidate: _Candidate, finished: Finished) -> CompletionDone:
-        usage = finished.usage or self._counted(candidate)
-        if finished.usage is not None and finished.reason != "cancelled":
-            self._extra.add_reported(finished.usage, candidate.reasoning_effort)
+        usage = finished.usage or self._count()
+        estimated = finished.usage is None or usage.counted_by_gateway
+        if estimated:
+            self._add_counted(candidate, usage)
+        elif finished.reason != "cancelled":
+            self._extra.add_reported(usage, candidate.reasoning_effort)
         return CompletionDone(
             model_id=candidate.id,
             fallback_from_model_id=self._fallback_from(candidate),
@@ -309,7 +312,7 @@ class Completion:
             usage=usage,
             price=candidate.price.for_input(usage.input_tokens),
             cost=usage_cost(usage, candidate.price),
-            usage_estimated=finished.usage is None,
+            usage_estimated=estimated,
             latency_ms=self._latency_ms(),
             system_prompt_version=self._system_prompt.version,
             reasoning_effort=candidate.reasoning_effort,
@@ -319,7 +322,9 @@ class Completion:
 
     def _failed(self, candidate: _Candidate, code: FailureCode) -> CompletionFailed:
         # Hiç metin gelmediyse sağlayıcının ne saydığı bilinmez, sayılar boş kalır.
-        usage = self._counted(candidate) if self._text else None
+        usage = self._count() if self._text else None
+        if usage is not None:
+            self._add_counted(candidate, usage)
         return CompletionFailed(
             model_id=candidate.id,
             fallback_from_model_id=self._fallback_from(candidate),
@@ -335,12 +340,10 @@ class Completion:
             cost_notes=self._extra.notes,
         )
 
-    def _counted(self, candidate: _Candidate) -> TokenUsage:
-        """Sayıları gelmeyen cevabın tahmini. Düşünmesi ek tutara yazılır."""
-        usage = self._count()
+    def _add_counted(self, candidate: _Candidate, usage: TokenUsage) -> None:
+        """Sayıları tahmin edilen cevabın düşünmesini ek tutara yazar."""
         thinking = average_thinking(candidate.gateway_model_name, candidate.reasoning_effort)
         self._extra.add_counted(usage, candidate.price, thinking, candidate.max_output_tokens)
-        return usage
 
     def _add_silent_failure(self, candidate: _Candidate, *, may_think: bool) -> None:
         if self._text:
