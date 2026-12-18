@@ -51,9 +51,11 @@ test("profili açılamayan admin yeniden deneyebilir", async () => {
   );
 });
 
-test("admin model listesine gider", async () => {
+test("admin Dashboard'a gider", async () => {
   vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client: {} as never, userId: "u1" });
   const props = { params: Promise.resolve({}), searchParams: Promise.resolve({}) };
 
-  await expect(Page(props)).rejects.toMatchObject({ digest: expect.stringContaining("/modeller") });
+  await expect(Page(props)).rejects.toMatchObject({
+    digest: expect.stringContaining("/dashboard"),
+  });
 });

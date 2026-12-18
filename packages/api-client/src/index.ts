@@ -3,7 +3,7 @@ import createClient, { type ClientOptions } from "openapi-fetch";
 import type { components as AccountComponents, paths as AccountPaths } from "./generated/account";
 import type { components as ChatComponents, paths as ChatPaths } from "./generated/chat";
 import type { components as ModelComponents, paths as ModelPaths } from "./generated/model";
-import type { paths as UsagePaths } from "./generated/usage";
+import type { components as UsageComponents, paths as UsagePaths } from "./generated/usage";
 
 // /internal/ uçlarını çıkarır. Onları yalnızca servisler birbirine karşı kullanır,
 // gateway de dışarıya açmaz.
@@ -50,3 +50,8 @@ export type AuditLog = Omit<ModelSchemas["AuditLog"], "before" | "after"> & {
   before: AuditValues;
   after: AuditValues;
 };
+
+// Yönetim panelinin kullandığı harcama türleri.
+type UsageSchemas = UsageComponents["schemas"];
+export type UsageSummary = UsageSchemas["UsageSummary"];
+export type UsageTotals = UsageSchemas["UsageTotals"];
