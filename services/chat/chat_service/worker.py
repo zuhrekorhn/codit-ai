@@ -10,9 +10,11 @@ Durdurulunca o anki turu bitirir ve kapanır (codit_platform.worker). Relay tak�
 
 import asyncio
 
+import httpx2
 from codit_platform.cleanup import run_cleanup
 from codit_platform.consumer import Event, Handlers, run_consumer
 from codit_platform.db import create_engine
+from codit_platform.http_client import ServiceClient, ServiceTokenProvider
 from codit_platform.outbox_relay import EXCHANGE, run_relay
 from codit_platform.worker import run_every, run_worker
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,6 +24,7 @@ from chat_service.adapters.answers import SqlOpenAnswers
 from chat_service.adapters.cleanup import cleanup_steps
 from chat_service.adapters.conversation_claims import claim_conversations
 from chat_service.adapters.deleted_accounts import SqlDeletedAccounts
+from chat_service.adapters.model_service import HttpModelService
 from chat_service.adapters.tables import outbox, processed_events
 from chat_service.application.close_stale_answers import CloseStaleAnswers
 from chat_service.application.delete_account import DeleteAccount
@@ -61,10 +64,30 @@ async def run(
     *,
     exchange: str = EXCHANGE,
     queue: str = QUEUE,
+    transport: httpx2.AsyncBaseTransport | None = None,
 ) -> None:
     """stop işaretlenene kadar dört işi birlikte sürdürür. Relay ya da dinleyici çökerse
-    süreç de kapanır."""
+    süreç de kapanır.
+
+    transport yalnızca testlerde verilir, Keycloak ile model'in yerine geçer.
+    """
     engine = create_engine(settings.database_url.get_secret_value())
+    keycloak = ServiceClient("keycloak", str(settings.keycloak_url), transport=transport)
+    token = ServiceTokenProvider(
+        keycloak,
+        client_id="chat",
+        client_secret=settings.keycloak_client_secret.get_secret_value(),
+    )
+    # Süreler bekçinin 2 saniyesinden kısadır. Yoksa hata devreye sayılmaz ve model kapalıyken
+    # her cevap için yeniden beklenirdi.
+    model = ServiceClient(
+        "model",
+        str(settings.model_url),
+        auth=token,
+        transport=transport,
+        connect_timeout=1.0,
+        read_timeout=1.5,
+    )
     try:
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(
@@ -90,7 +113,9 @@ async def run(
             tasks.create_task(
                 run_every(
                     WATCHDOG_INTERVAL_SECONDS,
-                    CloseStaleAnswers(SqlOpenAnswers(engine)),
+                    CloseStaleAnswers(
+                        SqlOpenAnswers(engine), HttpModelService(model, spending=model)
+                    ),
                     stop,
                     name="watchdog",
                     turn_timeout=WATCHDOG_TURN_SECONDS,
@@ -98,6 +123,8 @@ async def run(
             )
             tasks.create_task(run_cleanup(cleanup_steps(engine), stop))
     finally:
+        await model.aclose()
+        await keycloak.aclose()
         await engine.dispose()
 
 

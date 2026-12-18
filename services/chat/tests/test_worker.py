@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import aio_pika
+import httpx2
 import pytest
 from aio_pika.abc import AbstractIncomingMessage, AbstractQueue
 from codit_platform.db import create_engine
@@ -44,6 +45,18 @@ EXAMPLES = Path(__file__).resolve().parents[3] / "contracts" / "events" / "examp
 def anyio_backend() -> tuple[str, dict[str, Any]]:
     # psycopg'nin async hali Windows'un varsayılan olay döngüsüyle çalışmaz.
     return "asyncio", {"loop_factory": asyncio.SelectorEventLoop}
+
+
+def _settings(database_url: str, rabbitmq_url: str) -> ChatWorkerSettings:
+    return ChatWorkerSettings.model_validate(
+        {
+            "CHAT_DATABASE_URL": database_url,
+            "RABBITMQ_URL": rabbitmq_url,
+            "keycloak_url": "http://keycloak",
+            "KEYCLOAK_CHAT_CLIENT_SECRET": "sir",
+            "model_url": "http://model",
+        }
+    )
 
 
 @pytest.fixture
@@ -97,9 +110,7 @@ async def test_worker_chatin_olaylarini_gonderir_ve_istenince_durur(
     inbox: AbstractQueue,
 ) -> None:
     exchange, queue = broker
-    settings = ChatWorkerSettings.model_validate(
-        {"CHAT_DATABASE_URL": database_url, "RABBITMQ_URL": rabbitmq_url}
-    )
+    settings = _settings(database_url, rabbitmq_url)
     engine = create_engine(database_url)
     async with AsyncSession(engine) as session, session.begin():
         event_id = await write_event(
@@ -126,9 +137,7 @@ async def test_worker_yarida_kalan_cevabi_kapatir(
     inbox: AbstractQueue,
 ) -> None:
     exchange, queue = broker
-    settings = ChatWorkerSettings.model_validate(
-        {"CHAT_DATABASE_URL": empty_database_url, "RABBITMQ_URL": rabbitmq_url}
-    )
+    settings = _settings(empty_database_url, rabbitmq_url)
     answer_id, auto = uuid.uuid4(), ModelPreference("auto", None)
     selection = Selection("auto", None, uuid.uuid4(), None, None, "none")
     await SqlConversationRepository(engine, cipher).start(
@@ -141,13 +150,41 @@ async def test_worker_yarida_kalan_cevabi_kapatir(
             update(messages).values(created_at=func.now() - text("interval '8 minutes'"))
         )
     stop = asyncio.Event()
+    spending = {
+        "state": "finished",
+        "model_id": str(uuid.uuid4()),
+        "fallback_from_model_id": None,
+        "input_tokens": 12,
+        "output_tokens": 7,
+        "input_per_mtok": 300,
+        "output_per_mtok": 1500,
+        "cost": 2,
+        "platform_cost": 5,
+        "cost_notes": ["counted_text"],
+        "usage_estimated": True,
+        "latency_ms": 840,
+        "system_prompt_version": "v1",
+        "reasoning_effort": None,
+    }
 
-    task = asyncio.create_task(run(settings, stop, exchange=exchange, queue=inbox.name))
+    def services(request: httpx2.Request) -> httpx2.Response:
+        if request.url.host == "keycloak":
+            return httpx2.Response(200, json={"access_token": "t-1", "expires_in": 300})
+        assert request.headers["Authorization"] == "Bearer t-1"
+        assert request.url.path == f"/internal/completions/{answer_id}/spending"
+        return httpx2.Response(200, json=spending)
+
+    transport = httpx2.MockTransport(services)
+    task = asyncio.create_task(
+        run(settings, stop, exchange=exchange, queue=inbox.name, transport=transport)
+    )
     message = await _first_message(queue)
     stop.set()
     await asyncio.wait_for(task, timeout=10)
 
     assert message.routing_key == "message.failed"
+    payload = json.loads(message.body)["payload"]
+    assert (payload["cost"], payload["platform_cost"], payload["input_tokens"]) == (2, 5, 12)
     assert json.loads(message.body)["payload"]["message_id"] == str(answer_id)
 
 
@@ -160,9 +197,7 @@ async def test_worker_silinme_zamani_gelen_kayitlari_siler(
     inbox: AbstractQueue,
 ) -> None:
     exchange, _ = broker
-    settings = ChatWorkerSettings.model_validate(
-        {"CHAT_DATABASE_URL": empty_database_url, "RABBITMQ_URL": rabbitmq_url}
-    )
+    settings = _settings(empty_database_url, rabbitmq_url)
     auto = ModelPreference("auto", None)
     await SqlConversationRepository(engine, cipher).start(
         NewConversation(uuid.uuid4(), Member(uuid.uuid4(), uuid.uuid4()), "Başlık", auto),
@@ -204,9 +239,7 @@ async def test_worker_kendi_kuyrugunu_dinler(
     inbox: AbstractQueue,
 ) -> None:
     exchange, _ = broker
-    settings = ChatWorkerSettings.model_validate(
-        {"CHAT_DATABASE_URL": database_url, "RABBITMQ_URL": rabbitmq_url}
-    )
+    settings = _settings(database_url, rabbitmq_url)
     body = (EXAMPLES / "user.registered.v1" / "valid-without-trial.json").read_bytes()
     await inbox.channel.default_exchange.publish(aio_pika.Message(body), routing_key=inbox.name)
     engine = create_engine(database_url)
@@ -237,9 +270,7 @@ async def test_uye_olan_misafirin_sohbeti_olayla_hesabina_gecer(
     inbox: AbstractQueue,
 ) -> None:
     exchange, _ = broker
-    settings = ChatWorkerSettings.model_validate(
-        {"CHAT_DATABASE_URL": empty_database_url, "RABBITMQ_URL": rabbitmq_url}
-    )
+    settings = _settings(empty_database_url, rabbitmq_url)
     body = (EXAMPLES / "user.registered.v1" / "valid-after-trial.json").read_bytes()
     registered = json.loads(body)["payload"]
     selection = Selection("trial", None, uuid.uuid4(), None, None, "none")

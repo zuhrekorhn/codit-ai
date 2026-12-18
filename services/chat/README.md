@@ -51,7 +51,7 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 
 chat'in bir de arka plan süreci var: `chat-worker`. Dört iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor, `chat.events` kuyruğuna gelen olayları işliyor, üreticisi çökmüş cevapları kapatıyor ve süresi dolan kayıtları siliyor. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde. Kod `chat_service/worker.py` dosyasında, ayarları `config.py` içindeki `ChatWorkerSettings` sınıfında.
 
-Worker'ın `CHAT_DATABASE_URL` ve `RABBITMQ_URL` ayarlarına ihtiyacı var. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Yerelde şu komutla açılır:
+Worker'ın `CHAT_DATABASE_URL` ve `RABBITMQ_URL` ayarlarına ihtiyacı var. Bekçi görev `model`'i çağırdığı için `MODEL_URL`, `KEYCLOAK_URL` ve `KEYCLOAK_CHAT_CLIENT_SECRET` de gerekir. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Yerelde şu komutla açılır:
 
 ```
 uv run python -m chat_service.worker
@@ -61,7 +61,7 @@ Docker konteyneri durdururken SIGTERM gönderir. Worker o anki turu bitirir ve k
 
 Hangi olayı hangi kodun işlediği `worker.py` içindeki `HANDLERS` tablosunda yazıyor. Aynı olay ikinci kez gelirse atlanır. İşleyicisi olmayan olay ölü mektup kuyruğuna gider. Dinleyicinin nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Olay tüketicisi" bölümünde.
 
-Yarıda kalan cevaplara bekçi görev bakar (`application/close_stale_answers.py`). Dakikada bir, 7 dakikadan eski olup hâlâ açık duran cevapları bulur, onları `failed` (`interrupted`) yapar ve `message.failed` olayını yazar. Ana anahtara ihtiyacı yok, çünkü mesajın metnine dokunmuyor. Üretici aynı anda yazarsa yalnızca ilk davranan kazanır.
+Yarıda kalan cevaplara bekçi görev bakar (`application/close_stale_answers.py`). Dakikada bir, 7 dakikadan eski olup hâlâ açık duran cevapları bulur, onları `failed` (`interrupted`) yapar ve `message.failed` olayını yazar. Ana anahtara ihtiyacı yok, çünkü mesajın metnine dokunmuyor. Üretici aynı anda yazarsa yalnızca ilk davranan kazanır. Cevabı kapatmadan önce harcamasını `model`'e bir kez sorar ve en fazla 2 saniye bekler. Öğrenemezse cevabı yine kapatır ve `cost_unknown` yazar.
 
 Temizlik görevi saatte bir çalışır, ilki worker açılınca başlar (`adapters/cleanup.py`). Zamanı gelen sohbetleri mesajları ve beğenileriyle birlikte, 24 saati dolan istek anahtarlarını, gönderileli 7 gün olan olayları ve işleneli 90 gün olan olay kayıtlarını siler. Hesap silindikten sonra açılmış sohbetleri de bulup siler. Süreler ve nedenleri [SCHEMA.md](SCHEMA.md#temizlik) dosyasında. Sildiği satır sayısını log'a `cleanup.deleted` olarak yazar.
 

@@ -30,12 +30,18 @@ class ChatKeySettings(ChatSettings):
     master_keys: SecretStr = Field(validation_alias="CHAT_MASTER_KEYS")
 
 
-class ChatApiSettings(ChatKeySettings, KeycloakSettings):
-    """API'nin ayarları. Kullanıcının token'ı Keycloak'ın anahtarlarıyla doğrulanır."""
+class _ModelSettings(PlatformSettings):
+    """model'i servis token'ıyla çağıran süreçlerin ortak ayarları."""
 
-    # chat'in model'i çağırırken kullandığı servis token'ının sırrı.
+    keycloak_url: AnyHttpUrl
+    # chat'in servis token'ını almak için kullandığı sır.
     keycloak_client_secret: SecretStr = Field(validation_alias="KEYCLOAK_CHAT_CLIENT_SECRET")
     model_url: AnyHttpUrl
+
+
+class ChatApiSettings(ChatKeySettings, _ModelSettings, KeycloakSettings):
+    """API'nin ayarları. Kullanıcının token'ı Keycloak'ın anahtarlarıyla doğrulanır."""
+
     # Misafirin ücretsiz hakkı ve token'ının açık anahtarları account'tadır (ADR 0014).
     account_url: AnyHttpUrl
     # Cevap istemek için token'da bulunması gereken onaylar, ör. terms:v1,privacy_notice:v1.
@@ -50,7 +56,7 @@ class ChatApiSettings(ChatKeySettings, KeycloakSettings):
     answers_per_minute: int = Field(default=20, gt=0, validation_alias="CHAT_ANSWERS_PER_MINUTE")
 
 
-class ChatWorkerSettings(ChatSettings):
+class ChatWorkerSettings(ChatSettings, _ModelSettings):
     """chat-worker'ın ayarları. API'nin ve migration'ların RabbitMQ'ya ihtiyacı yok."""
 
     # Adresteki parola URL'e uygun yazılmalı (özel karakterler %xx olarak).
