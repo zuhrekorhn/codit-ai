@@ -132,6 +132,7 @@ async with session.begin():
 
 - `write_event` commit etmez. Commit'i iş verisini yazan kod yapar.
 - Payload JSON'a hazır olmalı. UUID ve tarih gibi değerler önce yazıya çevrilir, çevrilmemişse `write_event` hata verir. Olay adı zarftaki biçime uymuyorsa ya da sürüm 1'den küçükse de hata verir.
+- `hold` verilirse relay olayı o süre dolana kadar göndermez. `chat` bunu, harcamasını sonradan öğreneceği hata olayında kullanıyor. Olayın zamanı (`occurred_at`) yine yazıldığı andır.
 - Olay, isteğin izini (`traceparent`) taşır. İz yoksa (örneğin arka plandaki bir iş yazıyorsa) olay için kısa bir `outbox.write` adımı açılır. Böylece bu iz de Grafana'da kökü olan bir iz olarak görünür.
 - Payload'ın şemaya uyduğunu çalışırken denetlemiyorum. Sözleşme bu kontrolü yayınlayan servisin testine veriyor (`contracts/events/README.md`, Sürümler). Kişisel veri taşıyan alan adları da çalışırken değil, şemalar yazılırken bir testle yakalanıyor. Bu kontrol canlıda tetiklenseydi kullanıcının işlemi de geri alınırdı.
 

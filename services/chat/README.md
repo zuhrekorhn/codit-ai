@@ -63,6 +63,8 @@ Hangi olayı hangi kodun işlediği `worker.py` içindeki `HANDLERS` tablosunda 
 
 Yarıda kalan cevaplara bekçi görev bakar (`application/close_stale_answers.py`). Dakikada bir, 7 dakikadan eski olup hâlâ açık duran cevapları bulur, onları `failed` (`interrupted`) yapar ve `message.failed` olayını yazar. Ana anahtara ihtiyacı yok, çünkü mesajın metnine dokunmuyor. Üretici aynı anda yazarsa yalnızca ilk davranan kazanır. Cevabı kapatmadan önce harcamasını `model`'e bir kez sorar ve en fazla 2 saniye bekler. Öğrenemezse cevabı yine kapatır ve `cost_unknown` yazar.
 
+Kapanırken öğrenilemeyen harcamayı ayrı bir görev dakikada bir yeniden sorar (`application/learn_late_spendings.py`). Öğrenince tutarı bekleyen olaya yazar ve olayı gönderir. Kuralları [SCHEMA.md](SCHEMA.md#geç-öğrenilen-harcama) dosyasında.
+
 Temizlik görevi saatte bir çalışır, ilki worker açılınca başlar (`adapters/cleanup.py`). Zamanı gelen sohbetleri mesajları ve beğenileriyle birlikte, 24 saati dolan istek anahtarlarını, gönderileli 7 gün olan olayları ve işleneli 90 gün olan olay kayıtlarını siler. Hesap silindikten sonra açılmış sohbetleri de bulup siler. Süreler ve nedenleri [SCHEMA.md](SCHEMA.md#temizlik) dosyasında. Sildiği satır sayısını log'a `cleanup.deleted` olarak yazar.
 
 ## Mesaj gönderme
@@ -81,7 +83,7 @@ Cevap `model`'in son olayı gelmeden biterse `chat` harcamayı bilmez. Bağlant�
 
 - `model` cevabı hâlâ üretiyorsa üretici onu durdurur ve son tutarı bekler.
 - Soru en fazla 5 saniye sürer (`spending_timeout`), kapanışta 2 saniye (`shutdown_spending`). Kullanıcı hatayı bu süre kadar geç görebilir.
-- Harcama öğrenilemezse kayda `cost_unknown` yazılır ve log'a `answer.spending_unknown` düşer. `model` çöküp 5 saniyede açılmazsa da böyle olur, sonradan yeniden sormayı #420'de ekleyeceğim.
+- Harcama öğrenilemezse olaya `cost_unknown` yazılır ve log'a `answer.spending_unknown` düşer. `model` çöküp 5 saniyede açılmazsa da böyle olur. Kullanıcı hatayı hemen görür, olay ise en fazla 1 saat bekler ve worker o sürede harcamayı yeniden sorar.
 - İstek `model`'e hiç gitmediyse ya da `model` onu reddettiyse sormaz. Sağlayıcı çağrılmadığı için harcama kesin 0'dır.
 
 Sorular `model`'e ayrı bir bağlantıdan gider. Aynı devre kesiciyi kullansalardı tek bir kopan cevap bütün kullanıcıları 30 saniye bekletebilirdi.
