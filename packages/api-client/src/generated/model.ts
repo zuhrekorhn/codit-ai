@@ -379,6 +379,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/completions/{message_id}/spending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Cevabın harcamasını döner (yalnızca chat)
+         * @description chat, createCompletion'ın son olayını alamadıysa (bağlantı koptu, süre doldu) cevabın ne tuttuğunu buradan öğrenir. Cevabın metni dönmez.
+         *     model harcamayı sağlayıcıya giden her istekten hemen önce ve cevap bitince Redis'e yazar. state running ise istek modele gitti ama sonucu yazılmadı. O zaman tutar tahmindir ve cost_notes içinde cost_unknown bulunur. model çökerse kayıt böyle kalır. state finished ise alanlar son olaydakilerle aynıdır.
+         *     Kayıt 24 saat durur. 404, harcama 0 demek değildir, bilinmiyor demektir: istek hiç gelmemiş, kaydın süresi dolmuş ya da kayıt yazılamamış olabilir.
+         */
+        get: operations["getCompletionSpending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -668,6 +692,29 @@ export interface components {
         PlatformCost: number;
         /** @description Tutarın neden tahmini ya da eksik olduğu. Anlamları contracts/events/README.md'de, "Maliyet notları" bölümünde. Boş liste tutarın kesin olduğunu söyler. */
         CostNotes: ("counted_text" | "hidden_thinking" | "no_usage_reported" | "failed_attempt" | "cost_unknown")[];
+        /** @description Bir cevabın harcaması. Alanlar message.failed olayındakilerle aynıdır. Metin gelmediyse token ve fiyat alanları null olur. */
+        CompletionSpending: {
+            /** @enum {string} */
+            state: "running" | "finished";
+            /** Format: uuid */
+            model_id: string;
+            /** Format: uuid */
+            fallback_from_model_id: string | null;
+            input_tokens: number | null;
+            output_tokens: number | null;
+            /** Format: int64 */
+            input_per_mtok: number | null;
+            /** Format: int64 */
+            output_per_mtok: number | null;
+            /** Format: int64 */
+            cost: number;
+            platform_cost: components["schemas"]["PlatformCost"];
+            cost_notes: components["schemas"]["CostNotes"];
+            usage_estimated: boolean;
+            latency_ms: number;
+            system_prompt_version: string;
+            reasoning_effort: components["schemas"]["ReasoningEffort"] | null;
+        };
         CompletionDelta: {
             text: string;
         };
@@ -1531,6 +1578,32 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getCompletionSpending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cevabın harcaması. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompletionSpending"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };

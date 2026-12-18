@@ -21,6 +21,7 @@ from model_service.application.cancel_completion import (
     CancellationWatch,
     CompletionCancelledError,
 )
+from model_service.application.completion_spending import SpendingRecord
 from model_service.domain.completion import (
     ChatMessage,
     CompletionDone,
@@ -39,12 +40,14 @@ from model_service.domain.selection import (
     ReasoningEffort,
     RoutingUnavailableError,
 )
+from model_service.domain.spending import CompletionSpending
 from model_service.domain.system_prompt import SYSTEM_PROMPT, SystemPrompt
 from model_service.domain.usage import TokenUsage, count_interrupted, usage_cost
 from model_service.ports.cancellations import CompletionCancellations
 from model_service.ports.catalog import Catalog
 from model_service.ports.claims import CompletionClaims
 from model_service.ports.model_gateway import ModelGateway
+from model_service.ports.spendings import CompletionSpendings
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +102,7 @@ class CreateCompletion:
         catalog: Catalog,
         claims: CompletionClaims,
         cancellations: CompletionCancellations,
+        spendings: CompletionSpendings,
         gateway: ModelGateway,
         *,
         system_prompt: SystemPrompt = SYSTEM_PROMPT,
@@ -109,6 +113,7 @@ class CreateCompletion:
         self._catalog = catalog
         self._claims = claims
         self._cancellations = cancellations
+        self._spendings = spendings
         self._gateway = gateway
         self._system_prompt = system_prompt
         self._clock = clock
@@ -141,6 +146,7 @@ class CreateCompletion:
         return Completion(
             self._gateway,
             watch,
+            SpendingRecord(self._spendings, request.message_id),
             self._system_prompt,
             request,
             candidates,
@@ -190,6 +196,7 @@ class Completion:
         self,
         gateway: ModelGateway,
         watch: CancellationWatch,
+        spending: SpendingRecord,
         system_prompt: SystemPrompt,
         request: CompletionRequest,
         candidates: Sequence[_Candidate],
@@ -199,6 +206,7 @@ class Completion:
     ) -> None:
         self._gateway = gateway
         self._watch = watch
+        self._spending = spending
         self._system_prompt = system_prompt
         self._request = request
         self._candidates = candidates
@@ -216,6 +224,9 @@ class Completion:
         """
         async with self._watch.running(), aclosing(self._attempts()) as events:
             async for event in events:
+                if not isinstance(event, TextChunk):
+                    # Önce yazılır: chat olayı alamazsa harcamayı kayıttan öğrenir.
+                    await self._spending.save(CompletionSpending.of(event))
                 yield event
 
     async def _attempts(self) -> AsyncGenerator[CompletionEvent]:
@@ -279,6 +290,7 @@ class Completion:
 
     async def _attempt(self, candidate: _Candidate) -> AsyncGenerator[TextChunk | CompletionDone]:
         self._extra.call_started()
+        await self._spending.save(self._if_lost(candidate))
         stream = self._gateway.stream(
             candidate.gateway_model_name,
             self._system_prompt.text,
@@ -338,6 +350,31 @@ class Completion:
             reasoning_effort=candidate.reasoning_effort,
             platform_cost=self._extra.total,
             cost_notes=self._extra.notes,
+        )
+
+    def _if_lost(self, candidate: _Candidate) -> CompletionSpending:
+        """Servis bu denemenin ortasında çökerse kayıtta kalacak tahmin."""
+        extra = self._extra.if_lost(
+            self._count().input_tokens,
+            candidate.price,
+            average_thinking(candidate.gateway_model_name, candidate.reasoning_effort),
+            candidate.max_output_tokens,
+        )
+        return CompletionSpending(
+            state="running",
+            model_id=candidate.id,
+            fallback_from_model_id=self._fallback_from(candidate),
+            input_tokens=None,
+            output_tokens=None,
+            input_per_mtok=None,
+            output_per_mtok=None,
+            cost=0,
+            platform_cost=extra.total,
+            cost_notes=extra.notes,
+            usage_estimated=False,
+            latency_ms=self._latency_ms(),
+            system_prompt_version=self._system_prompt.version,
+            reasoning_effort=candidate.reasoning_effort,
         )
 
     def _add_counted(self, candidate: _Candidate, usage: TokenUsage) -> None:

@@ -14,6 +14,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from model_service.application.cancel_completion import CancelCompletion
+from model_service.application.completion_spending import ReadSpending
 from model_service.application.create_completion import (
     Completion,
     CompletionEvent,
@@ -42,8 +43,11 @@ from model_service.domain.selection import (
 )
 from model_service.ports.cancellations import CancellationsUnavailableError
 from model_service.ports.claims import ClaimsUnavailableError
+from model_service.ports.spendings import SpendingsUnavailableError
 
 logger = logging.getLogger(__name__)
+
+_Int64 = Annotated[int, Field(json_schema_extra={"format": "int64"})]
 
 
 class TextPart(BaseModel):
@@ -89,7 +93,7 @@ class SelectionBody(BaseModel):
 class EstimateResult(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    estimated_cost: Annotated[int, Field(json_schema_extra={"format": "int64"})]
+    estimated_cost: _Int64
     max_output_tokens: int
     selection: SelectionBody
 
@@ -197,6 +201,27 @@ class ErrorData(_ResultData):
         )
 
 
+class CompletionSpendingBody(BaseModel):
+    """chat'in son olayı alamadığı cevabın harcaması. Metin dönmez."""
+
+    model_config = ConfigDict(from_attributes=True, title="CompletionSpending")
+
+    state: Literal["running", "finished"]
+    model_id: uuid.UUID
+    fallback_from_model_id: uuid.UUID | None
+    input_tokens: int | None
+    output_tokens: int | None
+    input_per_mtok: _Int64 | None
+    output_per_mtok: _Int64 | None
+    cost: _Int64
+    platform_cost: _Int64
+    cost_notes: list[CostNote]
+    usage_estimated: bool
+    latency_ms: int
+    system_prompt_version: str
+    reasoning_effort: ReasoningEffort | None
+
+
 def _to_sse(event: CompletionEvent, selection: SelectionBody) -> ServerSentEvent:
     match event:
         case TextChunk():
@@ -292,5 +317,25 @@ def cancel_router(cancel_completion: CancelCompletion) -> APIRouter:
             )
             raise ProblemError(503, "service_unavailable") from None
         return Response(status_code=202)
+
+    return router
+
+
+def spending_router(read_spending: ReadSpending) -> APIRouter:
+    router = _router()
+
+    @router.get("/{message_id}/spending", operation_id="getCompletionSpending")
+    async def spending(message_id: uuid.UUID) -> CompletionSpendingBody:
+        try:
+            result = await read_spending(message_id)
+        except SpendingsUnavailableError as error:
+            logger.error(
+                "spendings.unavailable",
+                extra={"message_id": str(message_id), "error": str(error)},
+            )
+            raise ProblemError(503, "service_unavailable") from None
+        if result is None:
+            raise ProblemError(404, "not_found")
+        return CompletionSpendingBody.model_validate(result)
 
     return router

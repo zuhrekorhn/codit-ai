@@ -20,6 +20,7 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Üye olmayan ziyaretçinin sohbeti ve mesajları | Sohbet açıldıktan 7 gün sonra kalıcı silinir. Hesaba bağlanan sohbet kalır | Danışman teyidi bekliyor | `GUEST_CONVERSATIONS_KEPT_FOR`, `services/chat/chat_service/adapters/cleanup.py` |
 | Deneme oturumu (IP'nin ve cihaz kimliğinin hash'i) | 7 gün, hesaba bağlanmış olsa da silinir | Danışman teyidi bekliyor | `TRIAL_SESSIONS_KEPT_FOR`, `services/account/account_service/domain/trial.py` |
 | Tekrar istek anahtarı | 24 saat | Kesin, teknik karar | `REQUEST_KEYS_KEPT_FOR`, `services/chat/chat_service/adapters/cleanup.py` |
+| Cevabın harcama kaydı (Redis, mesaj metni ve kullanıcı bilgisi yok) | 24 saat | Kesin, teknik karar | `SPENDING_TTL_SECONDS`, `services/model/model_service/adapters/spendings.py` |
 | Gönderilmiş olay | 7 gün | Kesin, teknik karar | `SENT_EVENTS_KEPT_FOR`, `libs/platform/codit_platform/cleanup.py` |
 | İşlenmiş olay kaydı | 90 gün | Kesin, teknik karar | `PROCESSED_EVENTS_KEPT_FOR`, `libs/platform/codit_platform/cleanup.py` |
 

@@ -22,14 +22,21 @@ from model_service.adapters.litellm import LiteLLMGateway
 from model_service.adapters.managed_models import SqlManagedModels
 from model_service.adapters.managed_prices import SqlManagedPrices
 from model_service.adapters.managed_rules import SqlManagedRules
+from model_service.adapters.spendings import RedisSpendings
 from model_service.adapters.tables import audit_logs
 from model_service.api.admin_models import admin_models_router
 from model_service.api.admin_prices import admin_prices_router
 from model_service.api.admin_rules import admin_rules_router
-from model_service.api.completions import cancel_router, completion_router, estimate_router
+from model_service.api.completions import (
+    cancel_router,
+    completion_router,
+    estimate_router,
+    spending_router,
+)
 from model_service.api.models import models_router
 from model_service.application.browse_models import BrowseModels
 from model_service.application.cancel_completion import CancelCompletion
+from model_service.application.completion_spending import ReadSpending
 from model_service.application.create_completion import CreateCompletion
 from model_service.application.estimate_completion import EstimateCompletion
 from model_service.application.manage_models import ManageModels
@@ -50,6 +57,7 @@ def create_app(
     keycloak = ServiceClient("keycloak", str(settings.keycloak_url))
     claims = RedisClaims(settings.redis_url.get_secret_value())
     cancellations = RedisCancellations(settings.redis_url.get_secret_value())
+    spendings = RedisSpendings(settings.redis_url.get_secret_value())
 
     def litellm_gateway() -> LiteLLMGateway:
         return LiteLLMGateway(
@@ -72,6 +80,7 @@ def create_app(
         await admin_litellm.aclose()
         await claims.aclose()
         await cancellations.aclose()
+        await spendings.aclose()
         await keycloak.aclose()
         await engine.dispose()
 
@@ -79,9 +88,10 @@ def create_app(
     app.include_router(health_router)
     app.include_router(ready_router(engine, redis_url=settings.redis_url.get_secret_value()))
     app.include_router(estimate_router(EstimateCompletion(catalog)))
-    create_completion = CreateCompletion(catalog, claims, cancellations, litellm)
+    create_completion = CreateCompletion(catalog, claims, cancellations, spendings, litellm)
     app.include_router(completion_router(create_completion))
     app.include_router(cancel_router(CancelCompletion(cancellations)))
+    app.include_router(spending_router(ReadSpending(spendings)))
     managed_models = SqlManagedModels(engine)
     app.include_router(models_router(BrowseModels(managed_models)))
     try_model = TryModel(managed_models, admin_litellm, admin_litellm)

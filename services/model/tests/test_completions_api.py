@@ -390,3 +390,44 @@ def test_basarisiz_admin_denemeleri_modeli_kullanicilara_kapatmaz(
     app.state.token_verifier = FakeVerifier()
 
     assert _events(client.post(URL, json=_body()).text)[-1][0] == "done"
+
+
+def test_biten_cevabin_harcamasi_sonradan_okunur(client: TestClient) -> None:
+    body = _body()
+    _, done = _events(client.post(URL, json=body).text)[-1]
+
+    response = client.get(f"{URL}/{body['message_id']}/spending")
+
+    assert response.status_code == 200
+    spending = response.json()
+    _check(spending, "CompletionSpending")
+    assert spending.pop("state") == "finished"
+    assert spending == {name: done[name] for name in spending}
+    assert "haba" not in response.text
+
+
+def test_bilinmeyen_mesajin_harcamasi_404_doner(client: TestClient) -> None:
+    response = client.get(f"{URL}/{uuid.uuid4()}/spending")
+
+    assert (response.status_code, response.json()["code"]) == (404, "not_found")
+
+
+def test_harcama_okunamazsa_503_doner(
+    live_settings: ModelApiSettings, litellm: FakeLiteLLM
+) -> None:
+    closed = live_settings.model_copy(update={"redis_url": SecretStr("redis://127.0.0.1:1")})
+    with _client(closed, litellm) as client:
+        response = client.get(f"{URL}/{uuid.uuid4()}/spending")
+
+    assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
+
+
+def test_harcamayi_yalnizca_chat_okur(settings: ModelApiSettings) -> None:
+    app = create_app(settings)
+    path = f"{URL}/{uuid.uuid4()}/spending"
+    assert TestClient(app).get(path).status_code == 401
+
+    app.state.token_verifier = FakeAdminVerifier()
+    response = TestClient(app).get(path, headers={"Authorization": "Bearer t-1"})
+
+    assert (response.status_code, response.json()["code"]) == (403, "forbidden")

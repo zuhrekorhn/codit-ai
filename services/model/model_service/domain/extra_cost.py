@@ -4,7 +4,8 @@ Sağlayıcı bu istekler için token sayısı göndermez, o yüzden tutar her za
 anlamları contracts/events/README.md'de, "Maliyet notları" bölümündedir. Tutarlar USD mikro-cent.
 """
 
-from typing import Literal, get_args
+import copy
+from typing import Literal, Self, get_args
 
 from model_service.domain.pricing import TokenPrice, token_cost
 from model_service.domain.selection import ReasoningEffort
@@ -53,6 +54,15 @@ class ExtraCost:
         self._calls += 1
         if self._calls > 1:
             self._notes.add("failed_attempt")
+
+    def if_lost(
+        self, input_tokens: int, price: TokenPrice, thinking: int | None, max_output_tokens: int
+    ) -> Self:
+        """Servis şimdi çökse ek tutar ne olurdu? Kopyada hesaplanır, buradaki toplam değişmez."""
+        lost = copy.copy(self)
+        lost._notes = {*self._notes, "cost_unknown"}
+        lost.add_silent_failure(input_tokens, price, thinking, max_output_tokens)
+        return lost
 
     def add_silent_failure(
         self, input_tokens: int, price: TokenPrice, thinking: int | None, max_output_tokens: int
