@@ -39,13 +39,21 @@ export function TryResult({ attempt: tried }: { attempt: Tried | "running" }) {
   if (tried === "running") {
     return <p>Modele kısa bir mesaj gitti, cevabı bekleniyor. En fazla 20 saniye sürer.</p>;
   }
-  if (!tried.ok) return <FailureText failure={tried} />;
-  const seconds = SECONDS.format(tried.latencyMs / 1000);
-  if (!tried.answer.trim()) return <p>Model {seconds} saniyede bağlandı ama metin yazmadı.</p>;
+  return (
+    <>
+      {tried.ok ? <Answer {...tried} /> : <FailureText failure={tried} />}
+      {tried.spending && <p className="mt-2 text-muted-foreground">{tried.spending}</p>}
+    </>
+  );
+}
+
+function Answer({ answer, latencyMs }: { answer: string; latencyMs: number }) {
+  const seconds = SECONDS.format(latencyMs / 1000);
+  if (!answer.trim()) return <p>Model {seconds} saniyede bağlandı ama metin yazmadı.</p>;
   return (
     <>
       <p>Model {seconds} saniyede cevap verdi.</p>
-      <blockquote className="mt-2 border-l-2 pl-3 whitespace-pre-wrap">{tried.answer}</blockquote>
+      <blockquote className="mt-2 border-l-2 pl-3 whitespace-pre-wrap">{answer}</blockquote>
     </>
   );
 }

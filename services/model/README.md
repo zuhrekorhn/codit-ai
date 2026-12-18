@@ -113,7 +113,7 @@ Denetim kaydında kuralın hedefi görev türünün adıdır, kayıtta kuralın 
 
 ### Deneme isteği
 
-`POST /v1/admin/models/{model_id}/try` modele sabit, kısa bir mesaj gönderir ve sonucu döner. Kodu `application/try_model.py` dosyasında. Cevap en fazla 1.000 token olur, 20 saniye beklenir ve istek tekrar denenmez, çünkü gerçek modelde her deneme ücretlidir. Bu ücret kullanım kayıtlarına girmez. Sınır önce 64 token'dı. Düşünme token'ları da sınırdan düştüğü için düşünen model boş cevap dönebiliyordu.
+`POST /v1/admin/models/{model_id}/try` modele sabit, kısa bir mesaj gönderir ve sonucu döner. Kodu `application/try_model.py` dosyasında. Cevap en fazla 1.000 token olur, 20 saniye beklenir ve istek tekrar denenmez, çünkü gerçek modelde her deneme ücretlidir. Sonuçta token sayıları ve tutar da var. Tutarı katalogdaki fiyatla hesaplıyorum, sağlayıcının faturası değil. Sağlayıcı isteği işlemeden reddettiyse ya da istek hiç gidemediyse tutar `0` olur. Zaman aşımında, yarıda kalan cevapta ve sağlayıcının çökmesinde `null` olur, çünkü ücret alınıp alınmadığını bilmiyorum. Bu ayrım `ProviderError.may_be_billed` alanında. Bu ücret kullanım kayıtlarına henüz girmiyor, onu #407'de ekleyeceğim. O zamana kadar yalnızca ekranda ve `model.tried` log satırında görünüyor. Sınır önce 64 token'dı. Düşünme token'ları da sınırdan düştüğü için düşünen model boş cevap dönebiliyordu.
 
 Admin düşünme ayarını kaydetmeden önce deneyebilir. İstekte `reasoning_effort` varsa model o ayarla, değeri `null` ise ayarsız denenir. Alan hiç gönderilmezse katalogdaki ayar kullanılır. Denenen ayar kaydedilmez.
 

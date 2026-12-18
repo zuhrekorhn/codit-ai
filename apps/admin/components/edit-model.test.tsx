@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { model } from "@/test/models";
 
 import { EditModel } from "./edit-model";
+import { ModelScreen } from "./model-screen";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -210,7 +211,14 @@ test("yalnızca kaldırılan yetenek de değişiklik sayılır, sıra sayılmaz"
 
 const EFFORT = "Düşünme ayarı";
 const answered = (body: object = {}) =>
-  Response.json({ error: null, answer: "Merhaba!", latency_ms: 900, ...body });
+  Response.json({
+    error: null,
+    answer: "Merhaba!",
+    latency_ms: 900,
+    usage: { input_tokens: 20, output_tokens: 50, reasoning_tokens: 40 },
+    cost: 81_000,
+    ...body,
+  });
 // Giden isteklerin sırası: "POST …/try" denemedir, "PATCH …" kaydetmedir.
 const sent = () =>
   send.mock.calls.map(([request]) => `${request.method} ${request.url.split("/admin/models/")[1]}`);
@@ -306,6 +314,38 @@ test("cevap alınan ayar ikinci kez denenmez, başka ayar denenir", async () => 
 
   await waitFor(() => expect(router.push).toHaveBeenCalled());
   expect(sent()).toEqual([TRY, SAVE, SAVE, TRY, SAVE]);
+});
+
+test("kaydederken yapılan denemenin tutarı model sayfasında bir kez görünür", async () => {
+  send.mockResolvedValueOnce(answered()).mockResolvedValueOnce(Response.json(model()));
+  render(<EditModel model={model()} />);
+  write(EFFORT, "low");
+  save();
+  await waitFor(() => expect(router.push).toHaveBeenCalled());
+  cleanup();
+
+  render(<ModelScreen model={model()} />);
+  expect(screen.getByRole("status").textContent).toMatch(/0,00081\s\$ tuttu/);
+  cleanup();
+  render(<ModelScreen model={model()} />);
+  expect(screen.getByRole("status").textContent).toBe("");
+});
+
+test.each([
+  ["deneme boş döndü", [() => answered({ answer: " " })], /metin yazmadı.*0,00081/],
+  [
+    "deneme hata verdi",
+    [() => answered({ error: "timeout", answer: null, usage: null, cost: null })],
+    /tutarı bilinmiyor/,
+  ],
+  ["kaydetme başarısız", [answered, () => problem(502, "service_unavailable")], /0,00081/],
+])("kaydedilemeyen değişiklikte denemenin tutarı yazar: %s", async (_, answers, text) => {
+  for (const answer of answers) send.mockImplementationOnce(async () => answer());
+  render(<EditModel model={model()} />);
+  write(EFFORT, "low");
+  save();
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(text);
 });
 
 // "Dene" modelin kayıtlı adını kullanır, yazılan yeni adı deneyemez.

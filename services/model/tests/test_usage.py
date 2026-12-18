@@ -1,10 +1,12 @@
 """Biten cevabın token sayıları ve gerçek maliyeti. Tutarlar elle hesaplandı, USD mikro-cent."""
 
 import dataclasses
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from model_service.domain.managed_model import Price, PriceAmounts
 from model_service.domain.pricing import LongInputPrice, TokenPrice, price_at
 from model_service.domain.usage import TokenUsage, count_interrupted, usage_cost
 
@@ -127,3 +129,10 @@ def test_zamli_onbellek_fiyati_yoksa_zamli_giris_fiyati_kullanilir() -> None:
     price = dataclasses.replace(SOL, long_input=long)
 
     assert usage_cost(TokenUsage(300_000, 0, 200_000, 50_000), price) == 120_000_000
+
+
+def test_katalogdaki_fiyat_onbellek_ve_uzun_giris_fiyatlarini_da_tasir() -> None:
+    amounts = PriceAmounts(1, 2, 3, 4, None, None, 5, 6, 7, 8, 9)
+    price = Price(uuid.UUID(int=1), uuid.UUID(int=2), amounts, NOW, uuid.UUID(int=3), NOW)
+
+    assert price.for_tokens() == TokenPrice(1, 2, 3, 4, NOW, LongInputPrice(5, 6, 7, 8, 9))

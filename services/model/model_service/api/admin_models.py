@@ -199,12 +199,22 @@ class TryBody(BaseModel):
 EMPTY_TRY = TryBody()
 
 
+class TryUsageBody(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    input_tokens: int
+    output_tokens: int
+    reasoning_tokens: int | None
+
+
 class TryResultBody(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     error: TryError | None
     answer: str | None
     latency_ms: int
+    usage: TryUsageBody | None
+    cost: int | None
 
 
 class AdminModelListBody(BaseModel):

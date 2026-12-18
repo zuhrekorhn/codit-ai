@@ -55,7 +55,7 @@ Form şimdilik yalnızca metin modeli ekliyor. Görsel ve video modelleri fal.ai
 
 ## Modeli denemek
 
-Modelin sayfasındaki "Dene" düğmesi modele kısa, sabit bir mesaj gönderir ve cevabı süresiyle gösterir. Gerçek modelde her deneme ücretlidir, düğmenin üstüne gelince bu yazar. Bu yüzden istek kendiliğinden tekrarlanmaz, deneme sürerken ikinci istek de gitmez. Servis modeli 20 saniye bekler. Tarayıcı 40 saniye bekler, çünkü servisten önce vazgeçseydi asıl sonuç kaybolurdu. Cevap yolda kaybolursa ekran, denemenin modele gitmiş olabileceğini söyler. Servis şimdilik yalnızca metin modellerini deniyor, diğerlerinde düğme çıkmaz.
+Modelin sayfasındaki "Dene" düğmesi modele kısa, sabit bir mesaj gönderir ve cevabı süresi, token sayıları ve tutarıyla gösterir. Tutar bilinmiyorsa `0` yerine bilinmediği yazar. Gerçek modelde her deneme ücretlidir, düğmenin üstüne gelince bu yazar. Bu yüzden istek kendiliğinden tekrarlanmaz, deneme sürerken ikinci istek de gitmez. Servis modeli 20 saniye bekler. Tarayıcı 40 saniye bekler, çünkü servisten önce vazgeçseydi asıl sonuç kaybolurdu. Cevap yolda kaybolursa ekran, denemenin modele gitmiş olabileceğini söyler. Servis şimdilik yalnızca metin modellerini deniyor, diğerlerinde düğme çıkmaz.
 
 ## Modeli açmak ve kapatmak
 
@@ -71,7 +71,7 @@ Form yalnızca değişen alanları gönderir. Sistemdeki sabit adı, sağlayıc�
 
 Bu ayar, modelin cevaptan önce ne kadar düşüneceğini söyler. Seçenekleri Belirtilmedi, Düşünmesin, Kısa ve Orta. Servise sırayla `null`, `none`, `low` ve `medium` olarak gider. Belirtilmedi seçilirse istekte ayar bulunmaz ve firmanın varsayılanı kullanılır.
 
-Her model her değeri desteklemez. Desteklenmeyen bir ayar kaydedilirse o modelden kimse cevap alamaz. Bu yüzden ayar değiştiyse form önce modele yeni ayarla kısa bir deneme gönderir. Model cevap verirse bütün değişiklikler kaydedilir. Hata verirse ya da boş cevap dönerse hiçbiri kaydedilmez ve nedeni yazar. Ayar değişmediyse deneme yapılmaz, çünkü gerçek modelde her deneme ücretlidir. Deneme başarılı olup kaydetme başarısız olursa yeniden basınca yalnızca kaydetme tekrarlanır.
+Her model her değeri desteklemez. Desteklenmeyen bir ayar kaydedilirse o modelden kimse cevap alamaz. Bu yüzden ayar değiştiyse form önce modele yeni ayarla kısa bir deneme gönderir. Model cevap verirse bütün değişiklikler kaydedilir. Hata verirse ya da boş cevap dönerse hiçbiri kaydedilmez ve nedeni yazar. Ayar değişmediyse deneme yapılmaz, çünkü gerçek modelde her deneme ücretlidir. Deneme başarılı olup kaydetme başarısız olursa yeniden basınca yalnızca kaydetme tekrarlanır. Bu denemenin tutarı da gizli kalmaz. Kaydedince açılan model sayfasında, kaydedilemezse hatanın yanında yazar.
 
 Deneme modelin kayıtlı adıyla yapılır. Test durumundaki bir modelde hem ad hem ayar değiştiyse form önce adın kaydedilmesini ister.
 
@@ -163,6 +163,8 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/try-model.tsx` | "Dene" düğmesi ve sonucu |
 | `components/load-failed.tsx` | Modeller servisten okunamayınca çıkan ekran |
 | `lib/try-model.ts` | Deneme isteğini gönderir, sonucu cümleye çevirir |
+| `lib/spending-text.ts` | Denemenin tutarını cümleye çevirir |
+| `lib/saved-try.ts` | Kaydederken yapılan denemenin sonucunu model sayfasına taşır |
 | `lib/model-form.ts` | İki formda yazılanları denetler, düzenlemede değişen alanları bulur |
 | `lib/save-model.ts` | Modeli, fiyatı ya da değişiklikleri kaydeder, servisin hatasını alanına yazar |
 | `lib/price-form.ts` | Yazılan doları servisin istediği tam sayıya çevirir, başlangıç zamanını okur |

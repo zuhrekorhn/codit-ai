@@ -8,9 +8,10 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Literal
 
-from model_service.domain.completion import ChatMessage, ProviderError, TextChunk
+from model_service.domain.completion import ChatMessage, Finished, ProviderError, TextChunk
 from model_service.domain.managed_model import KindMismatchError, ManagedModel
 from model_service.domain.selection import ReasoningEffort
+from model_service.domain.usage import TokenUsage, usage_cost
 from model_service.ports.managed_models import ManagedModels
 from model_service.ports.model_gateway import ModelDirectory, ModelGateway
 
@@ -41,11 +42,13 @@ _ERRORS: dict[str, TryError] = {
 
 @dataclass(frozen=True)
 class TryResult:
-    """error None ise model cevap verdi."""
+    """error None ise model cevap verdi. cost None ise tutar bilinmiyor, 0 ise ücret beklenmiyor."""
 
     error: TryError | None
     answer: str | None
     latency_ms: int
+    usage: TokenUsage | None
+    cost: int | None
 
 
 class TryModel:
@@ -70,31 +73,60 @@ class TryModel:
         started = time.monotonic()
         answer: str | None = None
         error: TryError | None = None
+        usage: TokenUsage | None = None
+        cost: int | None = None
         if not await self._directory.knows(model.gateway_model_name):
             error = "unknown_model"
+            cost = 0
         else:
             try:
                 async with asyncio.timeout(TIME_LIMIT_SECONDS):
-                    answer = await self._ask(
+                    answer, usage = await self._ask(
                         model, min(MAX_OUTPUT_TOKENS, model.max_output_tokens), effort
                     )
             except TimeoutError:
                 error = "timeout"
             except ProviderError as failure:
                 error = _error(failure.reason)
-        # Cevabın metni log'a yazılmaz.
-        logger.info("model.tried", extra={"model_id": str(model_id), "error": error})
-        return TryResult(error, answer, round((time.monotonic() - started) * 1000))
+                cost = None if failure.may_be_billed else 0
+        if usage is not None:
+            cost = usage_cost(usage, model.current_price.for_tokens())
+        result = TryResult(error, answer, round((time.monotonic() - started) * 1000), usage, cost)
+        _log(model_id, result)
+        return result
 
     async def _ask(
         self, model: ManagedModel, max_output_tokens: int, effort: ReasoningEffort | None
-    ) -> str:
+    ) -> tuple[str, TokenUsage | None]:
         question = [ChatMessage("user", QUESTION)]
         parts = self._gateway.stream(
             model.gateway_model_name, SYSTEM_PROMPT, question, max_output_tokens, effort
         )
+        texts: list[str] = []
+        usage: TokenUsage | None = None
         async with aclosing(parts):
-            return "".join([part.text async for part in parts if isinstance(part, TextChunk)])
+            async for part in parts:
+                match part:
+                    case TextChunk(text):
+                        texts.append(text)
+                    case Finished():
+                        usage = part.usage
+        return "".join(texts), usage
+
+
+def _log(model_id: uuid.UUID, result: TryResult) -> None:
+    """Deneme usage'a henüz yazılmıyor, tutarı yalnızca burada kalır. Cevabın metni yazılmaz."""
+    usage = result.usage
+    logger.info(
+        "model.tried",
+        extra={
+            "model_id": str(model_id),
+            "error": result.error,
+            "cost": result.cost,
+            "input_tokens": usage.input_tokens if usage else None,
+            "output_tokens": usage.output_tokens if usage else None,
+        },
+    )
 
 
 def _error(reason: str) -> TryError:
