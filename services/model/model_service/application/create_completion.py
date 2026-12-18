@@ -21,7 +21,7 @@ from model_service.application.cancel_completion import (
     CancellationWatch,
     CompletionCancelledError,
 )
-from model_service.application.completion_spending import SpendingRecord
+from model_service.application.completion_spending import SpendingRecord, SpendingRecords
 from model_service.domain.completion import (
     ChatMessage,
     CompletionDone,
@@ -113,7 +113,7 @@ class CreateCompletion:
         self._catalog = catalog
         self._claims = claims
         self._cancellations = cancellations
-        self._spendings = spendings
+        self._records = SpendingRecords(spendings)
         self._gateway = gateway
         self._system_prompt = system_prompt
         self._clock = clock
@@ -146,7 +146,7 @@ class CreateCompletion:
         return Completion(
             self._gateway,
             watch,
-            SpendingRecord(self._spendings, request.message_id),
+            self._records,
             self._system_prompt,
             request,
             candidates,
@@ -154,6 +154,10 @@ class CreateCompletion:
             started + allowed,
             self._retry_delay,
         )
+
+    async def close(self, seconds: float) -> None:
+        """Kapanışta çağrılır: kesilen cevapların son tutarının yazılmasını bekler."""
+        await self._records.close(seconds)
 
 
 def _candidate(model: CatalogModel, request: CompletionRequest, now: datetime) -> _Candidate | None:
@@ -196,7 +200,7 @@ class Completion:
         self,
         gateway: ModelGateway,
         watch: CancellationWatch,
-        spending: SpendingRecord,
+        records: SpendingRecords,
         system_prompt: SystemPrompt,
         request: CompletionRequest,
         candidates: Sequence[_Candidate],
@@ -206,7 +210,7 @@ class Completion:
     ) -> None:
         self._gateway = gateway
         self._watch = watch
-        self._spending = spending
+        self._records = records
         self._system_prompt = system_prompt
         self._request = request
         self._candidates = candidates
@@ -215,37 +219,53 @@ class Completion:
         self._retry_delay = retry_delay
         self._text = ""
         self._extra = ExtraCost()
+        self._tried = candidates[0]
+        # İstek sağlayıcıda ve sonucu henüz ek tutara yazılmadı.
+        self._calling = False
 
     async def events(self) -> AsyncGenerator[CompletionEvent]:
         """Metin parçaları, sonra tek bir CompletionDone ya da CompletionFailed.
 
         Bir kez okunur. Çağıran contextlib.aclosing ile açar, yarıda bırakırsa sağlayıcıya
-        giden çağrı da hemen kapanır.
+        giden çağrı da hemen kapanır ve o ana kadarki tutar kayda yazılır.
         """
-        async with self._watch.running(), aclosing(self._attempts()) as events:
-            async for event in events:
-                if not isinstance(event, TextChunk):
-                    # Önce yazılır: chat olayı alamazsa harcamayı kayıttan öğrenir.
-                    await self._spending.save(CompletionSpending.of(event))
-                yield event
+        record = self._records.open(self._request.message_id)
+        async with self._watch.running(), aclosing(self._attempts(record)) as events:
+            try:
+                async for event in events:
+                    if not isinstance(event, TextChunk):
+                        # Önce yazılır: chat olayı alamazsa harcamayı kayıttan öğrenir.
+                        record.finish(CompletionSpending.of(event))
+                        await record.written()
+                    yield event
+            finally:
+                if not record.finished:
+                    record.finish(self._interrupted())
 
-    async def _attempts(self) -> AsyncGenerator[CompletionEvent]:
+    def _interrupted(self) -> CompletionSpending:
+        """Sonuç gelmeden kesilen cevabın tutarı. Biten denemeler ek tutarda zaten vardır."""
+        if self._calling:
+            self._add_silent_failure(self._tried, may_think=True)
+        # Hatanın kodu kayda girmez.
+        return CompletionSpending.of(self._failed(self._tried, "provider_error"))
+
+    async def _attempts(self, record: SpendingRecord) -> AsyncGenerator[CompletionEvent]:
         waiting = iter(self._candidates)
-        candidate = tried = next(waiting)
+        candidate = next(waiting)
         again = False
         while True:
             try:
                 await self._before_call(again)
             except CompletionCancelledError:
                 # Şu an süren bir çağrı yok. Önceki denemelerin tutarı ek tutardadır.
-                yield self._done(tried, Finished("cancelled", TokenUsage(0, 0)))
+                yield self._done(self._tried, Finished("cancelled", TokenUsage(0, 0)))
                 return
             except TimeoutError:
                 yield self._failed(candidate, "timeout")
                 return
-            tried = candidate
+            self._tried = candidate
             try:
-                async with aclosing(self._attempt(candidate)) as events:
+                async with aclosing(self._attempt(candidate, record)) as events:
                     async for event in events:
                         yield event
                 return
@@ -257,6 +277,7 @@ class Completion:
                 yield self._failed(candidate, "timeout")
                 return
             except ProviderError as error:
+                self._calling = False
                 self._log_failure(candidate, error, again)
                 if error.may_be_billed:
                     # Çöken sağlayıcı düşünmeye başlamamış sayılır, susan model başlamış olabilir.
@@ -288,9 +309,12 @@ class Completion:
             return None
         return next(waiting, None)
 
-    async def _attempt(self, candidate: _Candidate) -> AsyncGenerator[TextChunk | CompletionDone]:
+    async def _attempt(
+        self, candidate: _Candidate, record: SpendingRecord
+    ) -> AsyncGenerator[TextChunk | CompletionDone]:
         self._extra.call_started()
-        await self._spending.save(self._if_lost(candidate))
+        await record.running(self._if_lost(candidate))
+        self._calling = True
         stream = self._gateway.stream(
             candidate.gateway_model_name,
             self._system_prompt.text,

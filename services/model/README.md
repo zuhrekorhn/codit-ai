@@ -191,8 +191,11 @@ GROUP BY model_id, reasoning_effort;
 | --- | --- | --- |
 | Modele giden her istekten hemen önce | `running` | Önceki denemeler, bu denemenin girişi ve ortalama düşünmesi. `cost_unknown` notu bulunur. |
 | Son olay `chat`'e gitmeden hemen önce | `finished` | Son olaydakiyle aynı |
+| Bağlantı koptuğunda ya da servis kapanırken cevap kesildiğinde | `finished` | O ana kadarki giriş, metin ve ortalama düşünme |
 
-Servis cevabın ortasında çökerse `running` kaydı kalır. Tutar 0 görünmez, ama o ana kadar akan metin sayılmamış olur. Bağlantı koptuğunda ve servis kapandığında da şimdilik `running` kaydı kalıyor, son tutarı yazmayı #415'te ekleyeceğim.
+Servis cevabın ortasında çökerse `running` kaydı kalır. Tutar 0 görünmez, ama o ana kadar akan metin sayılmamış olur. Onu #418'de ekleyeceğim.
+
+Bağlantı kopunca cevabı üreten görev iptal edilir ve içindeki yazma yarıda kalırdı. Bu yüzden son tutarı ayrı bir görev yazar (`application/completion_spending.py`).
 
 Uç `404` dönerse harcama 0 değildir, bilinmiyordur. Redis'e yazılamazsa cevap durmaz ve log'a `spending.not_saved` düşer.
 
@@ -228,7 +231,7 @@ Redis'e ulaşılamazsa uç `503` döner. Akan cevap ise durmaz, sonuna kadar ür
 
 ### Kapanış
 
-Servis kapanırken yeni istek almaz ve akan cevapları en fazla 30 saniye bekler. Süre Dockerfile'daki `--timeout-graceful-shutdown` ile verilir. Docker süreci 40. saniyede öldürür (`stop_grace_period`). 30 saniyede bitmeyen cevap `done` ya da `error` gelmeden kapanır, `chat` bunu kopan bağlantı sayar. O sırada log'a uvicorn'un "timeout graceful shutdown exceeded" hatası düşer, beklenen bir durumdur. Akan cevap yoksa servis hemen kapanır.
+Servis kapanırken yeni istek almaz ve akan cevapları en fazla 30 saniye bekler. Süre Dockerfile'daki `--timeout-graceful-shutdown` ile verilir. Docker süreci 40. saniyede öldürür (`stop_grace_period`). 30 saniyede bitmeyen cevap `done` ya da `error` gelmeden kapanır, `chat` bunu kopan bağlantı sayar. Servis kesilen cevapların harcaması yazılsın diye en fazla 5 saniye daha bekler (`SPENDING_CLOSE_SECONDS`). O sırada log'a uvicorn'un "timeout graceful shutdown exceeded" hatası düşer, beklenen bir durumdur. Akan cevap yoksa servis hemen kapanır.
 
 ### Aynı mesaja ikinci cevap yok
 

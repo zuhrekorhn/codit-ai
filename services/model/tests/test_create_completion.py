@@ -7,9 +7,10 @@ yedek model 1 $ ve 2 $.
 import asyncio
 import dataclasses
 import logging
+import time
 import uuid
-from collections.abc import AsyncGenerator, Sequence
-from contextlib import aclosing
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
+from contextlib import aclosing, asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -1012,3 +1013,99 @@ async def test_harcama_yazilamazsa_cevap_yine_uretilir(caplog: pytest.LogCapture
 
     assert isinstance(last, CompletionDone)
     assert "spending.not_saved" in [record.message for record in caplog.records]
+
+
+@asynccontextmanager
+async def _interrupted(
+    script: Script, spendings: InMemorySpendings, model: CatalogModel, **options: Any
+) -> AsyncIterator[tuple[CreateCompletion, asyncio.Task[None]]]:
+    """Cevabı okuyan görevi verir. Test onu iptal eder, sonra yazmanın bitmesi beklenir."""
+    create = CreateCompletion(
+        InMemoryCatalog(model),
+        InMemoryClaims(),
+        InMemoryCancellations(),
+        spendings,
+        FakeGateway(**{model.gateway_model_name: script}),
+        system_prompt=PROMPT,
+        clock=lambda: NOW,
+        **options,
+    )
+    completion = await create(_request(model, None))
+
+    async def read() -> None:
+        async with aclosing(completion.events()) as events:
+            async for _ in events:
+                pass
+
+    task = asyncio.create_task(read())
+    await asyncio.sleep(0.05)
+    yield create, task
+    await create.close(1)
+
+
+async def _cancel(task: asyncio.Task[None]) -> None:
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+async def test_baglanti_koparsa_o_ana_kadarki_tutar_yazilir() -> None:
+    spendings = InMemorySpendings()
+
+    async with _interrupted([TextChunk("Merh"), 5.0, DONE], spendings, THINKING) as (_, task):
+        await _cancel(task)
+
+    last = spendings.saved[-1]
+    # Giriş 3.000, 4 bayt metin bir token sayılır ve 1.500 tutar. Düşünme 38 x 1.500.
+    assert (last.state, last.cost, last.platform_cost) == ("finished", 4_500, 57_000)
+    assert last.cost_notes == ("counted_text", "hidden_thinking")
+    assert last.usage_estimated
+
+
+async def test_metin_gelmeden_koparsa_tutar_platform_gideridir() -> None:
+    spendings = InMemorySpendings()
+
+    async with _interrupted([5.0, DONE], spendings, THINKING) as (_, task):
+        await _cancel(task)
+
+    last = spendings.saved[-1]
+    assert (last.state, last.cost, last.platform_cost) == ("finished", 0, 60_000)
+    assert last.cost_notes == ("hidden_thinking", "no_usage_reported")
+
+
+async def test_yeniden_denemeyi_beklerken_koparsa_biten_deneme_iki_kez_sayilmaz() -> None:
+    spendings = InMemorySpendings()
+
+    async with _interrupted([CRASHED], spendings, PRIMARY, retry_delay=lambda: 5.0) as (_, task):
+        await _cancel(task)
+
+    last = spendings.saved[-1]
+    assert (last.state, last.cost, last.platform_cost) == ("finished", 0, 3_000)
+
+
+async def test_son_tutar_yazilirken_koparsa_yazma_tamamlanir() -> None:
+    class SlowSpendings(InMemorySpendings):
+        async def save(self, message_id: uuid.UUID, spending: CompletionSpending) -> None:
+            if spending.state == "finished":
+                await asyncio.sleep(0.2)
+            await super().save(message_id, spending)
+
+    spendings = SlowSpendings()
+
+    async with _interrupted([DONE], spendings, THINKING) as (_, task):
+        await _cancel(task)
+
+    # Sağlayıcının bildirdiği kesin tutar kalır, tahminle değişmez.
+    assert [(s.state, s.cost) for s in spendings.saved] == [("running", 0), ("finished", 35_700)]
+
+
+async def test_kapanis_akan_cevabin_son_yazmasini_bekler_ama_takilmaz(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async with _interrupted([5.0, DONE], InMemorySpendings(), THINKING) as (create, task):
+        started = time.monotonic()
+        await create.close(0.05)
+        assert time.monotonic() - started < 1
+        await _cancel(task)
+
+    assert "spending.not_finished" in [record.message for record in caplog.records]

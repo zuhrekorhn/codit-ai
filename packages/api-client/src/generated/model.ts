@@ -391,7 +391,7 @@ export interface paths {
         /**
          * Cevabın harcamasını döner (yalnızca chat)
          * @description chat, createCompletion'ın son olayını alamadıysa (bağlantı koptu, süre doldu) cevabın ne tuttuğunu buradan öğrenir. Cevabın metni dönmez.
-         *     model harcamayı sağlayıcıya giden her istekten hemen önce ve cevap bitince Redis'e yazar. state running ise istek modele gitti ama sonucu yazılmadı. O zaman tutar tahmindir ve cost_notes içinde cost_unknown bulunur. model çökerse kayıt böyle kalır. state finished ise alanlar son olaydakilerle aynıdır.
+         *     model harcamayı sağlayıcıya giden her istekten hemen önce ve cevap bitince Redis'e yazar. state running ise istek modele gitti ama sonucu yazılmadı. O zaman tutar tahmindir ve cost_notes içinde cost_unknown bulunur. model çökerse kayıt böyle kalır. state finished ise alanlar son olaydakilerle aynıdır. Son olay üretilemeden bağlantı koptuysa o ana kadarki tutar yazar.
          *     Kayıt 24 saat durur. 404, harcama 0 demek değildir, bilinmiyor demektir: istek hiç gelmemiş, kaydın süresi dolmuş ya da kayıt yazılamamış olabilir.
          */
         get: operations["getCompletionSpending"];
