@@ -176,7 +176,7 @@ export interface paths {
          *     Servis önce modelin geçit adını LiteLLM'in model listesinde arar. LiteLLM olmayan ad için 400 döner, sağlayıcı isteği reddedince de 400 gelebilir. İkisi yalnızca listeye bakınca ayırt edilir. Ad listede varsa modele sabit, kısa bir mesaj gider. Cevap, düşünme token'ları dahil en fazla 1.000 token olur ve 20 saniye beklenir. Modelin kendi cevap sınırı daha kısaysa o geçerlidir. İstek tekrar denenmez.
          *     Düşünme ayarı kaydedilmeden önce denenebilir. reasoning_effort gönderilirse model o ayarla, null gönderilirse ayarsız denenir. Gövde ya da alan hiç gönderilmezse katalogdaki ayar kullanılır. Gönderilen ayar kaydedilmez. Modelin desteklemediği ayar rejected hatası verir.
          *     Modelin hatası bu ucun hatası değildir. O durumda da 200 döner, hata error alanında yazar. Sağlayıcının hata metni gönderilmez.
-         *     Deneme bir değişiklik olmadığı için denetim kaydına yazılmaz. Gerçek modelde küçük bir ücreti vardır, bu ücret kullanım kayıtlarına girmez.
+         *     Deneme bir değişiklik olmadığı için denetim kaydına yazılmaz. Gerçek modelde küçük bir ücreti vardır. Her deneme, sonucu ne olursa olsun model.tried olayıyla usage'a bildirilir ve yönetici harcaması olarak kaydedilir. Olayda denemeyi kimin yaptığı ve metinler yoktur.
          */
         post: operations["adminTryModel"];
         delete?: never;

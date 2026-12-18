@@ -24,7 +24,7 @@ class _Tried(BaseModel):
     cost: Amount
     cost_notes: tuple[str, ...]
     usage_estimated: bool
-    latency_ms: Amount
+    latency_ms: Amount | None
     input_tokens: Amount | None
     output_tokens: Amount | None
     input_per_mtok: Amount | None

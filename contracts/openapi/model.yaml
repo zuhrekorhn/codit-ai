@@ -319,7 +319,8 @@ paths:
         alanında yazar. Sağlayıcının hata metni gönderilmez.
 
         Deneme bir değişiklik olmadığı için denetim kaydına yazılmaz. Gerçek modelde küçük
-        bir ücreti vardır, bu ücret kullanım kayıtlarına girmez.
+        bir ücreti vardır. Her deneme, sonucu ne olursa olsun model.tried olayıyla usage'a bildirilir
+        ve yönetici harcaması olarak kaydedilir. Olayda denemeyi kimin yaptığı ve metinler yoktur.
       security: [{ userBearer: [] }]
       requestBody:
         required: false

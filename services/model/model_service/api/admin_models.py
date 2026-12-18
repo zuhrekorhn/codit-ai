@@ -21,7 +21,7 @@ from pydantic import (
 from model_service.api.admin_common import NOT_FOUND, CurrentActor, problems
 from model_service.api.admin_prices import NewPriceBody, PriceBody
 from model_service.application.manage_models import ManageModels
-from model_service.application.try_model import TryError, TryModel
+from model_service.application.try_model import TryModel
 from model_service.domain.managed_model import (
     Gateway,
     ManagedModel,
@@ -33,6 +33,7 @@ from model_service.domain.model_change import (
     FieldLockedError,
     ModelChanges,
 )
+from model_service.domain.model_try import TryError
 from model_service.domain.selection import ModelKind, ModelStatus, ReasoningEffort
 
 # Model eklendikten sonra hiç değişmeyen alanlar.

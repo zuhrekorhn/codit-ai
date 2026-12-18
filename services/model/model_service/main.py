@@ -24,6 +24,7 @@ from model_service.adapters.managed_prices import SqlManagedPrices
 from model_service.adapters.managed_rules import SqlManagedRules
 from model_service.adapters.spendings import RedisSpendings
 from model_service.adapters.tables import audit_logs
+from model_service.adapters.try_events import SqlTryEvents
 from model_service.api.admin_models import admin_models_router
 from model_service.api.admin_prices import admin_prices_router
 from model_service.api.admin_rules import admin_rules_router
@@ -99,7 +100,7 @@ def create_app(
     app.include_router(spending_router(ReadSpending(spendings)))
     managed_models = SqlManagedModels(engine)
     app.include_router(models_router(BrowseModels(managed_models)))
-    try_model = TryModel(managed_models, admin_litellm, admin_litellm)
+    try_model = TryModel(managed_models, admin_litellm, admin_litellm, SqlTryEvents(engine))
     app.include_router(admin_models_router(ManageModels(managed_models), try_model))
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))

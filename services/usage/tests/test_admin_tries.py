@@ -114,3 +114,13 @@ async def test_sozlesmeye_uymayan_deneme_olu_mektuba_gider(
 ) -> None:
     assert await _process(engine, make_event(ANSWERED, cost=-1)) is Outcome.DEAD_LETTER
     assert await _rows(engine, usage_records) == []
+
+
+async def test_yarida_kalan_deneme_suresi_olmadan_kaydedilir(
+    engine: AsyncEngine, make_event: Callable[..., bytes]
+) -> None:
+    await _process(engine, make_event("model.tried.v1/valid-interrupted"))
+
+    (record,) = await _rows(engine, usage_records)
+    assert (record.status, record.error_code, record.latency_ms) == ("failed", "interrupted", None)
+    assert (record.cost, record.cost_notes) == (0, ["cost_unknown"])
