@@ -620,7 +620,7 @@ export interface components {
             /** @description output_tokens'ın düşünmeye giden kısmı. Maliyete ayrıca eklenmez. Sağlayıcı bildirmediyse null, bildirdi ve model düşünmediyse 0. */
             reasoning_tokens: number | null;
         };
-        /** @description Hatayla biten cevabın kullanımı. Alanlar message.failed olayındakilerle aynıdır; yalnızca latency_ms olaya konmaz, izleme (log ve metrik) için kullanılır. Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir. Sağlayıcıya hiç ulaşılamadıysa token ve fiyat alanları null, maliyet 0 olur. */
+        /** @description Hatayla biten cevabın kullanımı. Alanlar message.failed olayındakilerle aynıdır. Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir. Sağlayıcıya hiç ulaşılamadıysa token ve fiyat alanları null, maliyet 0 olur. */
         FailedUsage: {
             /**
              * Format: uuid

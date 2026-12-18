@@ -172,6 +172,9 @@ async def _close(
     }
     if isinstance(result, AnswerFailed):
         payload["error_code"] = payload.pop("code")
+    if result.cost_notes is None:
+        # Alan hiç yazılmazsa notu usage çıkarır. Boş liste yazılsaydı tutar kesin görünürdü.
+        del payload["cost_notes"]
     await write_event(
         session,
         outbox,

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import uuid
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -130,6 +131,47 @@ async def test_hatali_cevap_kodu_ve_olayiyla_kaydedilir(
     # Sonuç model'den gelmedi, hangi sürümün kullanıldığı bilinmiyor.
     assert payload["system_prompt_version"] is None
     assert payload["reasoning_effort"] is None
+    assert (payload["latency_ms"], payload["cost_notes"]) == (None, ["cost_unknown"])
+
+
+async def test_tamamlanan_cevabin_ek_tutari_olaya_yazilir(
+    engine: AsyncEngine, answers: SqlAnswerRepository
+) -> None:
+    result = replace(DONE, platform_cost=3_000, cost_notes=("failed_attempt",))
+
+    assert await answers.complete(ANSWER, result, "Cevap")
+
+    _, payload = await _event(engine)
+    # Ek tutar krediye esas olan cost'a karışmaz.
+    assert (payload["cost"], payload["platform_cost"]) == (2, 3_000)
+    assert payload["cost_notes"] == ["failed_attempt"]
+
+
+async def test_hatanin_ek_tutari_ve_suresi_olaya_yazilir(
+    engine: AsyncEngine, answers: SqlAnswerRepository
+) -> None:
+    result = replace(
+        INTERRUPTED,
+        code="timeout",
+        platform_cost=60_000,
+        cost_notes=("no_usage_reported",),
+        latency_ms=90,
+    )
+
+    assert await answers.fail(ANSWER, result)
+
+    _, payload = await _event(engine)
+    assert (payload["cost"], payload["platform_cost"]) == (0, 60_000)
+    assert (payload["cost_notes"], payload["latency_ms"]) == (["no_usage_reported"], 90)
+
+
+async def test_notlari_bilinmeyen_tutar_olayda_kesin_gorunmez(
+    engine: AsyncEngine, answers: SqlAnswerRepository
+) -> None:
+    assert await answers.complete(ANSWER, DONE, "Cevap")
+
+    # Alan hiç yoksa notu usage çıkarır (contracts/events/README.md, Maliyet notları).
+    assert "cost_notes" not in (await _event(engine))[1]
 
 
 async def test_ayni_anda_kapatilan_cevapta_yalnizca_biri_kazanir(

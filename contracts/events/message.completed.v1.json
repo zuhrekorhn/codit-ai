@@ -28,7 +28,7 @@
         "trial_session_id": { "type": ["string", "null"], "format": "uuid", "description": "Üye mesajında null." },
         "reservation_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null; billing bu mesajı atlar. Faz 5'e kadar üye mesajında da null olabilir." },
         "model_id": { "type": "string", "format": "uuid" },
-        "platform_cost": { "type": "integer", "minimum": 0, "description": "Platformun ödediği ek tutar, USD mikro-cent: başarısız denemeler ve yarıda kalan düşünme. cost'un içinde değildir, ona eklenir. Her zaman tahmindir. billing bunu krediden düşmez, usage toplam maliyete katar. Yayınlayan taraf yazılana kadar alan bulunmayabilir, o zaman 0 sayılır." },
+        "platform_cost": { "type": "integer", "minimum": 0, "description": "Platformun ödediği ek tutar, USD mikro-cent: başarısız denemeler ve yarıda kalan düşünme. cost'un içinde değildir, ona eklenir. Her zaman tahmindir. billing bunu krediden düşmez, usage toplam maliyete katar. Eski olaylarda alan yoktur, o zaman 0 sayılır." },
         "cost_notes": { "type": "array", "uniqueItems": true, "items": { "enum": ["counted_text", "hidden_thinking", "no_usage_reported", "failed_attempt", "cost_unknown"] }, "description": "Tutarın neden tahmini ya da eksik olduğu. Değerlerin anlamı README.md'de, \"Maliyet notları\" bölümünde. Boş liste tutarın kesin olduğunu söyler. Alan hiç yoksa olay eskidir, usage notu kendisi çıkarır." },
         "input_tokens": { "type": "integer", "minimum": 0 },
         "output_tokens": { "type": "integer", "minimum": 0 },

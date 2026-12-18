@@ -65,6 +65,9 @@ class _Result(BaseModel):
     # Alan sonradan eklendi, eski sürümde çalışan model onu göndermez. Literal yazmadım, yoksa
     # model'e eklenen yeni bir değer biten cevabı okunamaz yapardı.
     reasoning_effort: str | None = None
+    # Bunlar da sonradan eklendi ve aynı nedenle Literal değil.
+    platform_cost: int = 0
+    cost_notes: tuple[str, ...] | None = None
 
 
 class _Done(_Result):
@@ -87,6 +90,8 @@ class _Error(_Result):
     output_tokens: int | None
     input_per_mtok: int | None
     output_per_mtok: int | None
+    # Yalnızca kayıt içindir. Gelmezse hata yine okunur.
+    latency_ms: int | None = None
 
 
 class HttpModelService:

@@ -71,6 +71,10 @@ class AnswerDone:
     reasoning_effort: str | None = None
     # output_tokens'ın düşünmeye giden kısmı, sağlayıcı bildirmediyse None.
     reasoning_tokens: int | None = None
+    # Kullanıcıdan alınmayan ek tutar, cost'un içinde değildir.
+    platform_cost: int = 0
+    # Tutarın neden kesin olmadığı. Boş liste "tutar kesin", None "bilmiyorum" demektir.
+    cost_notes: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -89,6 +93,12 @@ class AnswerFailed:
     # Sonuç model servisinden gelmediyse None.
     system_prompt_version: str | None
     reasoning_effort: str | None = None
+    # Kullanıcıdan alınmayan ek tutar, cost'un içinde değildir.
+    platform_cost: int = 0
+    # Tutarın neden kesin olmadığı. Boş liste "tutar kesin", None "bilmiyorum" demektir.
+    cost_notes: tuple[str, ...] | None = None
+    # Sonuç model servisinden gelmediyse None.
+    latency_ms: int | None = None
 
     @classmethod
     def without_usage(cls, model_id: uuid.UUID, code: FailureCode) -> Self:
@@ -105,4 +115,5 @@ class AnswerFailed:
             # model isteği hiç kabul etmediyse kullanım kesin olarak sıfırdır, tahmin değildir.
             usage_estimated=code != "model_unavailable",
             system_prompt_version=None,
+            cost_notes=("cost_unknown",),
         )
