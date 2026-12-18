@@ -29,6 +29,19 @@ def test_baska_surucu_verilirse_hata_verir(url: str) -> None:
         create_engine(url)
 
 
+def test_havuz_en_fazla_istenen_kadar_baglanti_acar(empty_database_url: str) -> None:
+    async def open_three() -> None:
+        engine = create_engine(empty_database_url, max_connections=2)
+        try:
+            async with engine.connect(), engine.connect(), asyncio.timeout(0.5), engine.connect():
+                pass
+        finally:
+            await engine.dispose()
+
+    with pytest.raises(TimeoutError):
+        asyncio.run(open_three(), loop_factory=asyncio.SelectorEventLoop)
+
+
 def test_hata_metni_sorgunun_degerlerini_tasimaz(empty_database_url: str) -> None:
     # Yakalanmayan hata log'a metniyle yazılır. Sorgunun değerleri kişisel veri olabilir.
     async def query() -> None:

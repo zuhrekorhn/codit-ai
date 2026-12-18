@@ -1,6 +1,7 @@
 """model servisinin ayarları."""
 
 from codit_platform.config import KeycloakSettings, PlatformSettings
+from codit_platform.db import MAX_CONNECTIONS
 from pydantic import AnyHttpUrl, Field, SecretStr
 
 
@@ -31,4 +32,8 @@ class ModelApiSettings(ModelSettings, KeycloakSettings):
     # Model bu kadar saniye hiçbir şey göndermezse cevap vermiyor sayılır.
     silence_timeout_seconds: float = Field(
         default=60.0, gt=0, validation_alias="MODEL_SILENCE_TIMEOUT_SECONDS"
+    )
+    # Bu sürecin veritabanına açacağı en fazla bağlantı.
+    db_max_connections: int = Field(
+        default=MAX_CONNECTIONS, gt=0, validation_alias="MODEL_DB_MAX_CONNECTIONS"
     )

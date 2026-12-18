@@ -58,7 +58,9 @@ def create_app(
 
     litellm_transport yalnızca testlerde verilir, LiteLLM'in yerine geçer.
     """
-    engine = create_engine(settings.database_url.get_secret_value())
+    engine = create_engine(
+        settings.database_url.get_secret_value(), max_connections=settings.db_max_connections
+    )
     keycloak = ServiceClient("keycloak", str(settings.keycloak_url))
     claims = RedisClaims(settings.redis_url.get_secret_value())
     cancellations = RedisCancellations(settings.redis_url.get_secret_value())

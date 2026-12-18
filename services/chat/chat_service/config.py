@@ -3,6 +3,7 @@
 from typing import Annotated, Any
 
 from codit_platform.config import KeycloakSettings, PlatformSettings
+from codit_platform.db import MAX_CONNECTIONS
 from pydantic import AnyHttpUrl, BeforeValidator, Field, SecretStr, StringConstraints
 from pydantic_settings import NoDecode
 
@@ -54,6 +55,12 @@ class ChatApiSettings(ChatKeySettings, _ModelSettings, KeycloakSettings):
     redis_url: SecretStr = Field(validation_alias="CHAT_REDIS_URL")
     # Bir kullanıcının dakikada isteyebileceği cevap. Yeni mesaj ve yeniden üretme birlikte sayılır.
     answers_per_minute: int = Field(default=20, gt=0, validation_alias="CHAT_ANSWERS_PER_MINUTE")
+    # Bu sürecin aynı anda üreteceği en fazla cevap (ADR 0011). Fazlası 503 alır.
+    max_answers: int = Field(default=200, gt=0, validation_alias="CHAT_MAX_ANSWERS")
+    # Bu sürecin veritabanına açacağı en fazla bağlantı.
+    db_max_connections: int = Field(
+        default=MAX_CONNECTIONS, gt=0, validation_alias="CHAT_DB_MAX_CONNECTIONS"
+    )
 
 
 class ChatWorkerSettings(ChatSettings, _ModelSettings):

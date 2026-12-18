@@ -57,6 +57,8 @@ Servisler PostgreSQL'e SQLAlchemy ve psycopg 3 sürücüsüyle bağlanır. Adres
 
 Engine servis açılırken bir kez kurulur ve kurulurken veritabanına bağlanmaz. Bağlanmak en fazla 5 saniye beklenir. Havuz, bir bağlantıyı vermeden önce bağlantının hâlâ açık olup olmadığına bakar.
 
+Bir sürecin havuzu en fazla 15 bağlantı açar. `chat` ve `model` API'lerinde bu sayı `CHAT_DB_MAX_CONNECTIONS` ve `MODEL_DB_MAX_CONNECTIONS` ayarlarından gelir. PostgreSQL'in toplam sınırı 100. Bir servisin kopya sayısını artırırken bütün süreçlerin toplamına bakmak gerekir. Havuz bağlantıyı ihtiyaç olunca açar ve sonra kapatmaz.
+
 Engine `hide_parameters=True` ile kurulur. SQLAlchemy normalde hata metnine sorgunun değerlerini de yazar. Yakalanmayan bir hata log'a metniyle gittiği için bu değerler log'a düşerdi. PostgreSQL'in kendi ayrıntı satırı ise gizlenmez: benzersizlik hatası `Key (email)=(...) already exists` diye değeri yazar. Bu yüzden kişisel veri taşıyan bir UNIQUE sütuna yazan kod bu hatayı yakalamalıdır.
 
 Her servis kendi `MetaData` nesnesini bu ad kuralıyla açar:
