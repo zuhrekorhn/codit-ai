@@ -270,6 +270,17 @@ async def test_hic_baslamayan_cevap_hatadir_ve_metni_tasinmaz(
     assert "gizli" not in str(error.value)
 
 
+@pytest.mark.parametrize(
+    ("answer", "billed"),
+    [(400, False), (409, False), (413, False), (429, False), (418, True), (408, True), (500, True)],
+)
+async def test_islenmeden_reddedilen_istek_ucretsiz_sayilir(answer: int, billed: bool) -> None:
+    with pytest.raises(ProviderError) as error:
+        await _read(FakeLiteLLM(m=answer).gateway())
+
+    assert error.value.may_be_billed is billed
+
+
 async def test_reddedilen_anahtarla_istek_yinelenmez() -> None:
     # LiteLLM 401'den sonra modeli 5 saniye dinlendirir. İkinci istek 429 alır ve asıl hatayı örter.
     litellm = FakeLiteLLM(m=401)

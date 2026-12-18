@@ -59,7 +59,7 @@ FALLBACK = _model("yedek", CHEAP, 400)
 PROMPT = SystemPrompt("v-test", "")
 DONE = Finished("stop", TokenUsage(9, 22))
 # Aynı model geçici hatadan sonra bir kez daha denenir, sustuktan sonra denenmez.
-BUSY = ProviderError("429", "transient")
+BUSY = ProviderError("429", "transient", may_be_billed=False)
 SILENT = ProviderError("ReadTimeout", "interrupted")
 
 
@@ -199,6 +199,19 @@ def _without_latency(event: CompletionEvent) -> CompletionEvent:
     return dataclasses.replace(event, latency_ms=0)
 
 
+def _extra(event: CompletionEvent) -> tuple[int, int, tuple[str, ...]]:
+    """Cevabın tutarı, platformun ödediği ek tutar ve notlar."""
+    assert isinstance(event, CompletionDone | CompletionFailed)
+    return event.cost, event.platform_cost, event.cost_notes
+
+
+def _without_extra(event: CompletionEvent) -> CompletionEvent:
+    """Ek tutarı denemeyen testler için. Onun testleri dosyanın sonunda."""
+    event = _without_latency(event)
+    assert isinstance(event, CompletionDone | CompletionFailed)
+    return dataclasses.replace(event, platform_cost=0, cost_notes=())
+
+
 async def test_cevap_akar_ve_gercek_maliyetle_biter() -> None:
     gateway = FakeGateway(ana=[TextChunk("Mer"), TextChunk("haba"), DONE])
 
@@ -219,7 +232,7 @@ async def test_ana_model_baslamadan_hata_verirse_yedek_kendi_siniriyla_cagrilir(
 
     assert chunks == [TextChunk("Selam")]
     # 9 x 100 + 22 x 200 = 900 + 4.400.
-    assert _without_latency(last) == CompletionDone(
+    assert _without_extra(last) == CompletionDone(
         FALLBACK.id, PRIMARY.id, "stop", TokenUsage(9, 22), CHEAP, 5_300, False, 0, "v-test"
     )
     assert gateway.calls == [("ana", 1_000), ("yedek", 400)]
@@ -232,7 +245,7 @@ async def test_metin_basladiktan_sonraki_hata_yedege_gecmez() -> None:
     *chunks, last = await _run(gateway)
 
     assert chunks == [TextChunk("Merhaba!")]
-    assert _without_latency(last) == CompletionFailed(
+    assert _without_extra(last) == CompletionFailed(
         PRIMARY.id, None, "provider_error", TokenUsage(10, 2), PRICE, 6_000, True, 0, "v-test"
     )
     assert gateway.calls == [("ana", 1_000)]
@@ -243,7 +256,7 @@ async def test_iki_model_de_hata_verirse_son_denenen_bildirilir() -> None:
 
     (last,) = await _run(gateway)
 
-    assert _without_latency(last) == CompletionFailed(
+    assert _without_extra(last) == CompletionFailed(
         FALLBACK.id, PRIMARY.id, "provider_error", None, None, 0, False, 0, "v-test"
     )
 
@@ -251,7 +264,7 @@ async def test_iki_model_de_hata_verirse_son_denenen_bildirilir() -> None:
 async def test_yedegi_olmayan_secimde_hata_cevabi_bitirir() -> None:
     (last,) = await _run(FakeGateway(ana=[SILENT]), _request(fallback=None))
 
-    assert _without_latency(last) == CompletionFailed(
+    assert _without_extra(last) == CompletionFailed(
         PRIMARY.id, None, "provider_error", None, None, 0, False, 0, "v-test"
     )
 
@@ -263,7 +276,7 @@ async def test_sure_akarken_dolarsa_cevap_timeout_ile_biter() -> None:
         *chunks, last = await _run(gateway, _request(seconds=0.05))
 
     assert chunks == [TextChunk("Merhaba!")]
-    assert _without_latency(last) == CompletionFailed(
+    assert _without_extra(last) == CompletionFailed(
         PRIMARY.id, None, "timeout", TokenUsage(10, 2), PRICE, 6_000, True, 0, "v-test"
     )
     assert gateway.closed == ["ana"]
@@ -275,7 +288,7 @@ async def test_sure_metinden_once_dolarsa_yedege_gecilmez() -> None:
     async with asyncio.timeout(2):
         (last,) = await _run(gateway, _request(seconds=0.05))
 
-    assert _without_latency(last) == CompletionFailed(
+    assert _without_extra(last) == CompletionFailed(
         PRIMARY.id, None, "timeout", None, None, 0, False, 0, "v-test"
     )
     assert gateway.calls == [("ana", 1_000)]
@@ -294,7 +307,7 @@ async def test_suresi_gecmis_istekte_model_hic_cagrilmaz() -> None:
 async def test_sayilar_gelmeden_tamamlanan_cevap_tahminle_hesaplanir() -> None:
     *_, last = await _run(FakeGateway(ana=[TextChunk("Merhaba!"), Finished("length", None)]))
 
-    assert _without_latency(last) == CompletionDone(
+    assert _without_extra(last) == CompletionDone(
         PRIMARY.id, None, "length", TokenUsage(10, 2), PRICE, 6_000, True, 0, "v-test"
     )
 
@@ -570,7 +583,7 @@ async def test_durdurulan_cevap_o_ana_kadarki_maliyetle_biter() -> None:
 
     assert chunks == [TextChunk("Merhaba!")]
     # 10 giriş x 300 = 3.000 ve "Merhaba!" 8 bayt, yani 2 çıkış x 1.500 = 3.000.
-    assert _without_latency(last) == CompletionDone(
+    assert _without_extra(last) == CompletionDone(
         PRIMARY.id, None, "cancelled", TokenUsage(10, 2), PRICE, 6_000, True, 0, "v-test"
     )
     assert gateway.calls == [("ana", 1_000)]
@@ -595,7 +608,7 @@ async def test_metin_gelmeden_durdurulan_cevapta_yalnizca_giris_sayilir() -> Non
     async with asyncio.timeout(2):
         (last,) = await _run(gateway, cancellations=InMemoryCancellations(after=0.05))
 
-    assert _without_latency(last) == CompletionDone(
+    assert _without_extra(last) == CompletionDone(
         PRIMARY.id, None, "cancelled", TokenUsage(10, 0), PRICE, 3_000, True, 0, "v-test"
     )
 
@@ -620,8 +633,8 @@ async def test_durdurulan_cevap_yedege_gecmez() -> None:
 
     (last,) = await _run(gateway, cancellations=StopWhenPrimaryFails())
 
-    # Denenen tek model ana modeldi. Metin vermeden hata verdiği için ücreti sayılmaz.
-    assert _without_latency(last) == CompletionDone(
+    # Denenen tek model ana modeldi. Onun tutarı cost'a değil platform giderine yazılır.
+    assert _without_extra(last) == CompletionDone(
         PRIMARY.id, None, "cancelled", TokenUsage(0, 0), PRICE, 0, False, 0, "v-test"
     )
     assert gateway.calls == [("ana", 1_000)]
@@ -646,8 +659,8 @@ async def test_gecici_hatada_ayni_model_bir_kez_daha_denenir() -> None:
     *chunks, last = await _run(gateway)
 
     assert chunks == [TextChunk("Merhaba")]
-    # Yalnızca cevap veren deneme ücretlidir: 9 x 300 + 22 x 1.500.
-    assert _without_latency(last) == CompletionDone(
+    # Hız sınırına takılan deneme ücretsizdir: 9 x 300 + 22 x 1.500.
+    assert _without_extra(last) == CompletionDone(
         PRIMARY.id, None, "stop", TokenUsage(9, 22), PRICE, 35_700, False, 0, "v-test"
     )
     assert gateway.calls == [("ana", 1_000), ("ana", 1_000)]
@@ -667,7 +680,7 @@ async def test_hata_surerse_yedek_de_iki_kez_denenir() -> None:
 
     (last,) = await _run(gateway)
 
-    assert _without_latency(last) == CompletionFailed(
+    assert _without_extra(last) == CompletionFailed(
         FALLBACK.id, PRIMARY.id, "provider_error", None, None, 0, False, 0, "v-test"
     )
     assert gateway.calls == [("ana", 1_000)] * 2 + [("yedek", 400)] * 2
@@ -684,7 +697,7 @@ async def test_diger_hatalarda_ayni_model_denenmez_yedege_gecilir(kind: Provider
 
 
 async def test_reddedilen_istek_ne_tekrar_denenir_ne_yedege_gider() -> None:
-    gateway = FakeGateway(ana=[ProviderError("400", "rejected")], yedek=[DONE])
+    gateway = FakeGateway(ana=[ProviderError("400", "rejected", may_be_billed=False)], yedek=[DONE])
 
     (last,) = await _run(gateway)
 
@@ -745,3 +758,149 @@ def test_tekrar_bekleme_suresi_sozlesmedeki_aralikta() -> None:
     delays = [random_retry_delay() for _ in range(200)]
 
     assert 0.2 <= min(delays) < max(delays) <= 0.5
+
+
+# Ek tutar. 40 baytlık soru 10 token sayılır: ana modelde 3.000, yedekte 1.000 eder.
+THINKING = dataclasses.replace(
+    PRIMARY, id=uuid.uuid4(), gateway_model_name="openai/gpt-6.1-terra", reasoning_effort="low"
+)
+NOT_THINKING = dataclasses.replace(PRIMARY, id=uuid.uuid4(), reasoning_effort="none")
+CRASHED = ProviderError("500", "transient")
+
+
+async def _run_model(
+    model: CatalogModel, *script: TextChunk | Finished | ProviderError | float
+) -> CompletionEvent:
+    gateway = FakeGateway(**{model.gateway_model_name: list(script)})
+    return (await _run(gateway, _request(model, None), models=[model]))[-1]
+
+
+async def test_yedege_gecince_ilk_modelin_tutari_platform_gideri_olur() -> None:
+    gateway = FakeGateway(ana=[SILENT], yedek=[DONE])
+
+    (last,) = await _run(gateway)
+
+    # Susan ana modelin girişi 10 x 300. Düşünme ayarı belli değil, o kısım bilinmiyor.
+    notes = ("no_usage_reported", "failed_attempt", "cost_unknown")
+    assert _extra(last) == (5_300, 3_000, notes)
+
+
+async def test_islenmeden_reddedilen_deneme_ucretsizdir() -> None:
+    gateway = FakeGateway(ana=[BUSY]).then(ana=[DONE])
+
+    (last,) = await _run(gateway)
+
+    assert _extra(last) == (35_700, 0, ("failed_attempt",))
+
+
+async def test_coken_saglayicida_yalnizca_giris_sayilir_ve_her_deneme_eklenir() -> None:
+    gateway = FakeGateway(ana=[CRASHED], yedek=[CRASHED])
+
+    (last,) = await _run(gateway)
+
+    # Ana model iki kez 3.000, yedek iki kez 1.000. Çökme düşünmeden önce sayılır.
+    assert _extra(last) == (0, 8_000, ("no_usage_reported", "failed_attempt"))
+
+
+async def test_tek_denemelik_hata_yeniden_deneme_sayilmaz() -> None:
+    last = await _run_model(NOT_THINKING, SILENT)
+
+    assert _extra(last) == (0, 3_000, ("no_usage_reported",))
+
+
+async def test_susan_dusunen_modelin_dusunmesi_de_sayilir() -> None:
+    last = await _run_model(THINKING, SILENT)
+
+    # Terra low cevap başına ortalama 38 token düşünür: 3.000 + 38 x 1.500.
+    assert _extra(last) == (0, 60_000, ("hidden_thinking", "no_usage_reported"))
+
+
+async def test_yarida_kopan_cevabin_girisi_iki_kez_sayilmaz() -> None:
+    last = await _run_model(THINKING, TextChunk("Merhaba!"), SILENT)
+
+    assert _extra(last) == (6_000, 57_000, ("counted_text", "hidden_thinking"))
+
+
+async def test_sayilar_gelmeden_biten_cevapta_da_dusunme_eklenir() -> None:
+    last = await _run_model(THINKING, TextChunk("Merhaba!"), Finished("stop", None))
+
+    assert _extra(last) == (6_000, 57_000, ("counted_text", "hidden_thinking"))
+
+
+@pytest.mark.parametrize(
+    ("model", "extra", "notes"),
+    [
+        (THINKING, 57_000, ("counted_text", "hidden_thinking")),
+        (NOT_THINKING, 0, ("counted_text",)),
+        # Ayar yazmıyor, model düşünmüş olabilir. Tutar uydurulmaz.
+        (PRIMARY, 0, ("counted_text", "cost_unknown")),
+    ],
+)
+async def test_durdurulan_cevapta_dusunme_kullaniciya_yazilmaz(
+    model: CatalogModel, extra: int, notes: tuple[str, ...]
+) -> None:
+    script: Script = [TextChunk("Merhaba!"), 5.0]
+    gateway = FakeGateway(**{model.gateway_model_name: script})
+
+    async with asyncio.timeout(2):
+        *_, last = await _run(
+            gateway,
+            _request(model, None),
+            models=[model],
+            cancellations=InMemoryCancellations(after=0.05),
+        )
+
+    assert _extra(last) == (6_000, extra, notes)
+
+
+async def test_dusunme_tahmini_cevap_sinirini_asmaz() -> None:
+    short = dataclasses.replace(THINKING, id=uuid.uuid4(), max_output_tokens=12)
+
+    last = await _run_model(short, TextChunk("Merhaba!"), SILENT)
+
+    # Sınır 12 token, 2'si metne gitti. Düşünmeye en fazla 10 kalır.
+    assert _extra(last) == (6_000, 15_000, ("counted_text", "hidden_thinking"))
+
+
+async def test_uzun_giriste_ek_tutar_da_zamli_fiyatla_hesaplanir() -> None:
+    long_price = dataclasses.replace(
+        PRICE, long_input=LongInputPrice(9, 600_000_000, 3_000_000_000, None, None)
+    )
+    model = dataclasses.replace(THINKING, id=uuid.uuid4(), prices=(long_price,))
+
+    last = await _run_model(model, SILENT)
+
+    # 10 x 600 + 38 x 3.000.
+    assert _extra(last) == (0, 120_000, ("hidden_thinking", "no_usage_reported"))
+
+
+async def test_hic_cagrilmayan_modele_tutar_yazilmaz() -> None:
+    (last,) = await _run(FakeGateway(ana=[DONE]), _request(seconds=0))
+
+    assert _extra(last) == (0, 0, ())
+
+
+async def test_beklerken_durdurulan_cevap_onceki_denemenin_tutarini_tasir() -> None:
+    gateway = FakeGateway(ana=[CRASHED], yedek=[DONE])
+
+    async with asyncio.timeout(2):
+        (last,) = await _run(
+            gateway, cancellations=InMemoryCancellations(after=0.05), retry_delay=5
+        )
+
+    # İkinci deneme hiç başlamadı.
+    assert _extra(last) == (0, 3_000, ("no_usage_reported",))
+
+
+@pytest.mark.parametrize(
+    ("effort", "reasoning", "notes"),
+    [("low", 20, ()), ("low", None, ("cost_unknown",)), ("none", None, ()), (None, None, ())],
+)
+async def test_dusunen_model_dusunme_sayisini_bildirmezse_tutar_kesin_sayilmaz(
+    effort: ReasoningEffort | None, reasoning: int | None, notes: tuple[str, ...]
+) -> None:
+    model = dataclasses.replace(PRIMARY, id=uuid.uuid4(), reasoning_effort=effort)
+
+    last = await _run_model(model, Finished("stop", TokenUsage(9, 22, reasoning_tokens=reasoning)))
+
+    assert _extra(last) == (35_700, 0, notes)

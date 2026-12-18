@@ -4,6 +4,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Literal
 
+from model_service.domain.extra_cost import CostNote
 from model_service.domain.pricing import TokenPrice
 from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
@@ -54,6 +55,9 @@ class CompletionDone:
     system_prompt_version: str
     # model_id'deki modelin katalogdaki ayarı. Yedeğe geçildiyse yedeğin ayarıdır.
     reasoning_effort: ReasoningEffort | None = None
+    # cost'a eklenen, kullanıcıdan alınmayan tahmini tutar ve tutarın neden kesin olmadığı.
+    platform_cost: int = 0
+    cost_notes: tuple[CostNote, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,9 @@ class CompletionFailed:
     system_prompt_version: str
     # model_id'deki modelin katalogdaki ayarı. Yedeğe geçildiyse yedeğin ayarıdır.
     reasoning_effort: ReasoningEffort | None = None
+    # cost'a eklenen, kullanıcıdan alınmayan tahmini tutar ve tutarın neden kesin olmadığı.
+    platform_cost: int = 0
+    cost_notes: tuple[CostNote, ...] = ()
 
 
 # Hatanın türü. Ne yapılacağına bu tür karar verir (SCHEMA.md, "Yedek modele geçiş").

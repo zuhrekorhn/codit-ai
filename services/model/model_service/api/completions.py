@@ -32,6 +32,7 @@ from model_service.domain.completion import (
     Role,
     TextChunk,
 )
+from model_service.domain.extra_cost import CostNote
 from model_service.domain.history import ContextTooLongError
 from model_service.domain.selection import (
     ModelNotAvailableError,
@@ -121,6 +122,8 @@ class _ResultData(BaseModel):
     model_id: uuid.UUID
     fallback_from_model_id: uuid.UUID | None
     cost: int
+    platform_cost: int
+    cost_notes: list[CostNote]
     usage_estimated: bool
     latency_ms: int
     selection_mode: SelectionMode
@@ -138,6 +141,8 @@ def _result_fields(
         "model_id": result.model_id,
         "fallback_from_model_id": result.fallback_from_model_id,
         "cost": result.cost,
+        "platform_cost": result.platform_cost,
+        "cost_notes": list(result.cost_notes),
         "usage_estimated": result.usage_estimated,
         "latency_ms": result.latency_ms,
         "system_prompt_version": result.system_prompt_version,

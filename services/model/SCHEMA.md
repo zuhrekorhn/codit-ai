@@ -276,7 +276,7 @@ Tekrardan önce 0,2 ile 0,5 saniye arasında rastgele bir süre beklenir. Süre 
 
 LiteLLM kendi ayarında olmayan bir model adı için `404` değil `400` dönüyor (14 Aralık 2026'da v1.113.1 ile denedim). Bu haliyle yanlış yazılmış ad, sağlayıcının reddettiği istekle karışır ve yedeğe geçilmez. #239'u yazarken ikisini ayırmam gerekiyor. Admin'in deneme ucu bunu LiteLLM'in model listesine bakarak yapıyor. Aynı listeye burada bakmayacağım, çünkü sağlayıcının listesi alınamazsa LiteLLM boş liste dönüyor ve reddedilen içerik başka sağlayıcıya gidebilirdi. Sağlayıcıya ulaşan istekte LiteLLM `x-litellm-model-id` başlığını gönderiyor, ayırmayı bu başlıkla yapmayı deneyeceğim.
 
-Ana model hata verdiği denemede ücret aldıysa bu tutar kaydedilmez. Token sayısı gelmediği için yazılacak tutar tahmin olurdu, kullanıcıdan da alınmıyor. Yedeğe ne sıklıkta geçildiği `usage` kaydındaki `fallback_from_model_id` alanından görünür. Gerçek modellerde hesabımı sağlayıcının faturasıyla karşılaştıracağım, fark büyükse bu karara yeniden bakacağım.
+Başarısız denemenin ücretini sağlayıcı bildirmez. Tutarını tahmin edip kullanıcının kredisine değil platform giderine yazıyorum (karar 2026-12-18, #402). Neyin nasıl sayıldığı `README.md`'deki "Platformun ödediği ek tutar" bölümünde. Yedeğe ne sıklıkta geçildiği `usage` kaydındaki `fallback_from_model_id` alanından görünür. Gerçek modellerde hesabımı sağlayıcının faturasıyla karşılaştıracağım, fark büyükse tahmine yeniden bakacağım.
 
 ## Verilen kararlar
 
