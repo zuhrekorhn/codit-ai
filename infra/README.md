@@ -102,7 +102,7 @@ Açmak için:
 docker compose --profile apps up -d --build
 ```
 
-Bu komut Traefik'i, account'u, chat'i, model'i ve usage'ı açar. usage'ın Traefik'te yolu yok, çünkü henüz dışarıdan çağrılan bir ucu yok. `--build` servislerin imajlarını koddaki son haliyle yeniden derler. Gateway'in adresi `127.0.0.1:8000`. Servislerin portları bilgisayara açık değil, onlara yalnızca Traefik'ten ulaşılır.
+Bu komut Traefik'i, account'u, chat'i, model'i ve usage'ı açar. usage'ın dışarıya açık uçlarını yalnızca admin çağırabilir. `--build` servislerin imajlarını koddaki son haliyle yeniden derler. Gateway'in adresi `127.0.0.1:8000`. Servislerin portları bilgisayara açık değil, onlara yalnızca Traefik'ten ulaşılır.
 
 Aynı komut chat'in, account'un ve model'in worker süreçlerini (`chat-worker`, `account-worker`, `model-worker`) de açar. Bunlar kendi servislerinin giden kutusundaki olayları RabbitMQ'ya taşır, HTTP portları yoktur. `chat-worker` ayrıca `chat.events` kuyruğunu dinler. `account-worker` silinen hesabın girişini Keycloak'ta kapatır ve kaydını 25 gün sonra siler, bu yüzden `KEYCLOAK_ACCOUNT_CLIENT_SECRET` ona da verilir. usage'ın worker'ı (`usage-worker`) da bu komutla açılır. O, kuyruktaki mesaj olaylarını dinler ve kullanım kaydını yazar.
 
