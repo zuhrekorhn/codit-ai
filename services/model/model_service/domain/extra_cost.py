@@ -55,13 +55,10 @@ class ExtraCost:
         if self._calls > 1:
             self._notes.add("failed_attempt")
 
-    def if_lost(
-        self, input_tokens: int, price: TokenPrice, thinking: int | None, max_output_tokens: int
-    ) -> Self:
-        """Servis şimdi çökse ek tutar ne olurdu? Kopyada hesaplanır, buradaki toplam değişmez."""
+    def if_lost(self) -> Self:
+        """Servis şimdi çökse kalacak tutarı hesaplamak için kopya. Buradaki toplam değişmez."""
         lost = copy.copy(self)
         lost._notes = {*self._notes, "cost_unknown"}
-        lost.add_silent_failure(input_tokens, price, thinking, max_output_tokens)
         return lost
 
     def add_silent_failure(

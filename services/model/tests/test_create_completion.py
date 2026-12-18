@@ -1109,3 +1109,58 @@ async def test_kapanis_akan_cevabin_son_yazmasini_bekler_ama_takilmaz(
         await _cancel(task)
 
     assert "spending.not_finished" in [record.message for record in caplog.records]
+
+
+async def test_cevap_akarken_kayit_yazilan_metnin_tutariyla_yenilenir() -> None:
+    spendings = InMemorySpendings()
+    script: Script = [TextChunk("Merh"), 5.0, DONE]
+
+    async with _interrupted(script, spendings, THINKING, spending_refresh_seconds=0.01) as (
+        _,
+        task,
+    ):
+        # Servis şu an çökse kayıtta kalacak olan budur.
+        started, current = spendings.saved
+        await _cancel(task)
+
+    assert (started.cost, started.platform_cost) == (0, 60_000)
+    # Giriş 3.000, bir token metin 1.500. Düşünme 38 x 1.500.
+    assert (current.state, current.cost, current.platform_cost) == ("running", 4_500, 57_000)
+    assert current.cost_notes == ("counted_text", "hidden_thinking", "cost_unknown")
+    assert (current.output_tokens, current.usage_estimated) == (1, True)
+    # Metin ilerlemediği için yeniden yazılmadı. Son tutar aynı metni iki kez saymıyor.
+    assert [(s.state, s.cost) for s in spendings.saved[2:]] == [("finished", 4_500)]
+
+
+async def test_yeniden_denemeyi_beklerken_kayit_yenilenmez() -> None:
+    spendings = InMemorySpendings()
+
+    async with _interrupted(
+        [CRASHED],
+        spendings,
+        PRIMARY,
+        retry_delay=lambda: 5.0,
+        spending_refresh_seconds=0.01,
+    ) as (_, task):
+        # Biten deneme kayıtta zaten var, yenileme onu ikinci kez sayardı.
+        assert [s.platform_cost for s in spendings.saved] == [3_000]
+        await _cancel(task)
+
+
+async def test_yavas_yenileme_son_tutarin_ustune_yazmaz() -> None:
+    class SlowSpendings(InMemorySpendings):
+        async def save(self, message_id: uuid.UUID, spending: CompletionSpending) -> None:
+            if spending.state == "running" and spending.cost:
+                await asyncio.sleep(0.2)
+            await super().save(message_id, spending)
+
+    spendings = SlowSpendings()
+    script: Script = [TextChunk("Merh"), 5.0, DONE]
+
+    async with _interrupted(script, spendings, THINKING, spending_refresh_seconds=0.01) as (
+        _,
+        task,
+    ):
+        await _cancel(task)
+
+    assert [s.state for s in spendings.saved] == ["running", "running", "finished"]

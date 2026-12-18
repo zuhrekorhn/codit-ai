@@ -54,6 +54,10 @@ logger = logging.getLogger(__name__)
 # Durdurma işaretine bu aralıkla bakılır (contracts/openapi/model.yaml).
 CANCEL_POLL_SECONDS = 0.5
 
+# Cevap akarken harcama kaydı bu aralıkla yenilenir. Servis çökerse en çok bu kadar süredeki
+# metnin tutarı kaybolur.
+SPENDING_REFRESH_SECONDS = 2.0
+
 # Aynı modeli yeniden denemeden önceki bekleme, saniye (contracts/openapi/model.yaml).
 RETRY_DELAY_SECONDS = (0.2, 0.5)
 
@@ -109,11 +113,12 @@ class CreateCompletion:
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         cancel_poll_seconds: float = CANCEL_POLL_SECONDS,
         retry_delay: Callable[[], float] = random_retry_delay,
+        spending_refresh_seconds: float = SPENDING_REFRESH_SECONDS,
     ) -> None:
         self._catalog = catalog
         self._claims = claims
         self._cancellations = cancellations
-        self._records = SpendingRecords(spendings)
+        self._records = SpendingRecords(spendings, spending_refresh_seconds)
         self._gateway = gateway
         self._system_prompt = system_prompt
         self._clock = clock
@@ -278,6 +283,7 @@ class Completion:
                 return
             except ProviderError as error:
                 self._calling = False
+                record.call_ended()
                 self._log_failure(candidate, error, again)
                 if error.may_be_billed:
                     # Çöken sağlayıcı düşünmeye başlamamış sayılır, susan model başlamış olabilir.
@@ -313,7 +319,7 @@ class Completion:
         self, candidate: _Candidate, record: SpendingRecord
     ) -> AsyncGenerator[TextChunk | CompletionDone]:
         self._extra.call_started()
-        await record.running(self._if_lost(candidate))
+        await record.call_starts(lambda: self._if_lost(candidate))
         self._calling = True
         stream = self._gateway.stream(
             candidate.gateway_model_name,
@@ -377,25 +383,29 @@ class Completion:
         )
 
     def _if_lost(self, candidate: _Candidate) -> CompletionSpending:
-        """Servis bu denemenin ortasında çökerse kayıtta kalacak tahmin."""
-        extra = self._extra.if_lost(
-            self._count().input_tokens,
-            candidate.price,
-            average_thinking(candidate.gateway_model_name, candidate.reasoning_effort),
-            candidate.max_output_tokens,
-        )
+        """Servis şu an, bu denemenin ortasında çökerse kayıtta kalacak tahmin."""
+        usage, price, limit = self._count(), candidate.price, candidate.max_output_tokens
+        thinking = average_thinking(candidate.gateway_model_name, candidate.reasoning_effort)
+        extra = self._extra.if_lost()
+        if self._text:
+            extra.add_counted(usage, price, thinking, limit)
+        else:
+            extra.add_silent_failure(usage.input_tokens, price, thinking, limit)
+        # Metin gelmediyse giriş ek tutardadır ve sayılar boş kalır (_failed'deki gibi).
+        counted = usage if self._text else None
+        used = price.for_input(usage.input_tokens) if self._text else None
         return CompletionSpending(
             state="running",
             model_id=candidate.id,
             fallback_from_model_id=self._fallback_from(candidate),
-            input_tokens=None,
-            output_tokens=None,
-            input_per_mtok=None,
-            output_per_mtok=None,
-            cost=0,
+            input_tokens=None if counted is None else counted.input_tokens,
+            output_tokens=None if counted is None else counted.output_tokens,
+            input_per_mtok=None if used is None else used.input_per_mtok,
+            output_per_mtok=None if used is None else used.output_per_mtok,
+            cost=0 if counted is None else usage_cost(counted, price),
             platform_cost=extra.total,
             cost_notes=extra.notes,
-            usage_estimated=False,
+            usage_estimated=counted is not None,
             latency_ms=self._latency_ms(),
             system_prompt_version=self._system_prompt.version,
             reasoning_effort=candidate.reasoning_effort,
