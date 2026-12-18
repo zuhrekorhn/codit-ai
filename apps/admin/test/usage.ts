@@ -1,5 +1,5 @@
 // Testlerin kullandığı örnek harcama özeti.
-import type { UsageSummary, UsageTotals } from "@codit/api-client";
+import type { ModelUsage, UsageDay, UsageSummary, UsageTotals } from "@codit/api-client";
 
 export function usageTotals(changes: Partial<UsageTotals> = {}): UsageTotals {
   return {
@@ -17,11 +17,25 @@ export function usageTotals(changes: Partial<UsageTotals> = {}): UsageTotals {
   };
 }
 
-export function usageSummary(totals: Partial<UsageTotals> = {}): UsageSummary {
+export const usageDay = (date: string, changes: Partial<UsageTotals> = {}): UsageDay => ({
+  ...usageTotals(changes),
+  date,
+});
+
+export const modelUsage = (
+  model_id: string | null,
+  changes: Partial<UsageTotals> = {},
+): ModelUsage => ({ ...usageTotals(changes), model_id });
+
+export function usageSummary(
+  totals: Partial<UsageTotals> = {},
+  parts: Partial<Pick<UsageSummary, "days" | "models">> = {},
+): UsageSummary {
   return {
     totals: usageTotals(totals),
     days: [],
     models: [],
     last_record_at: "2026-12-18T12:20:00Z",
+    ...parts,
   };
 }

@@ -19,7 +19,13 @@ export function spentText({ total_cost: cost, unknown_cost_count: unknown }: Usa
   if (unknown === 0) return shortUsdText(cost);
   if (cost === 0) return "Bilinmiyor";
   const cents = BigInt(cost) / CENT;
-  return `En az ${cents > 0 ? centsText(cents) : usdText(cost)}`;
+  return `En az ${cents > 0 ? centsText(cents) : usdText(twoDigits(cost))}`;
+}
+
+// 99.455 yerine 99.000: bir sentten küçük tutarın ilk iki rakamı yeter.
+function twoDigits(cost: number) {
+  const unit = 10 ** Math.max(0, String(cost).length - 2);
+  return Math.floor(cost / unit) * unit;
 }
 
 const centsText = (cents: bigint) => {

@@ -86,5 +86,16 @@ function isDay(value: unknown): value is string {
 
 const DAY_TEXT = new Intl.DateTimeFormat("tr", { dateStyle: "long", timeZone: "UTC" });
 
+// "18 Aralık 2026" ve grafiğin altındaki kısa hali, "18 Ara".
+export const dayText = (day: string) => DAY_TEXT.format(utc(day));
+
+const SHORT_DAY = new Intl.DateTimeFormat("tr", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+export const shortDayText = (day: string) => SHORT_DAY.format(utc(day));
+
 // "1–18 Aralık 2026" gibi. Tek günde yalnızca o gün yazar.
 export const rangeText = ({ from, to }: DateRange) => DAY_TEXT.formatRange(utc(from), utc(to));

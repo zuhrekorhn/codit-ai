@@ -53,6 +53,8 @@ Panelin ilk sayfası. Seçilen günlerde ne kadar harcandığını, önceki dön
 - "Bu ay", geçen ayın aynı sayıda günüyle karşılaştırılır. Diğer aralıklar hemen önceki aynı uzunluktaki dönemle karşılaştırılır. Önceki dönemde kayıt yoksa yüzde yazmaz.
 - Tutarı öğrenilemeyen kayıt varsa harcama "En az" diye başlar.
 - Harcama toplanabilen üç parçaya ayrılır: üyeler, misafir ile hata ve tekrarlar, yönetici denemeleri. İstek başına tutarda yönetici denemeleri yoktur.
+- Günlük harcama çubuk grafikte görünür. Bugünün çubuğu soluktur, çünkü gün sürüyor. Grafiği kütüphanesiz çizdim, tek seri için bir pakete gerek yok. "Tablo olarak göster" aynı günleri tabloya çevirir. Klavyede Tab grafiğe bir kez uğrar, günler arasında ok tuşlarıyla gezilir. Tek günlük aralıkta grafik çıkmaz.
+- Modellerin en pahalısı üsttedir. Yedeğe geçilen istekte iki modelin harcaması da cevabı veren modelin satırındadır. Model adları okunamazsa yerlerinde kimlikleri yazar.
 - Kayda girmeyen harcamalar sayfanın altında yazar.
 - Servis okunamazsa 0 değil, hata görünür. Yalnızca önceki dönem okunamazsa sayfa yine açılır.
 
@@ -156,6 +158,8 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
 | `components/range-picker.tsx` | Raporun tarih aralığını seçen satır |
 | `components/spending-summary.tsx` | Dashboard'un sayıları ve harcamanın üç parçası |
+| `components/daily-chart.tsx` | Günlük harcamanın grafiği ve tablosu |
+| `components/model-spending.tsx` | Harcamanın modellere göre dökümü |
 | `components/missing-spending.tsx` | Sayılara girmeyen harcamalar |
 | `components/model-list.tsx` | Model tablosu, arama ve durum süzgeci |
 | `components/status-badge.tsx` | Modelin ve fiyatın durumunu gösteren renkli etiket |
@@ -178,6 +182,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/try-model.tsx` | "Dene" düğmesi ve sonucu |
 | `components/load-failed.tsx` | Sayfanın verisi servisten okunamayınca çıkan ekran |
 | `lib/date-range.ts` | Tarih aralığını adresten okur, önceki dönemi bulur |
+| `lib/chart-scale.ts` | Grafiğin dikey ekseni ve altına yazılacak günler |
 | `lib/usage-summary.ts` | Harcama özetini servisten okur |
 | `lib/usage-text.ts` | Özetteki tutarları ve oranları yazıya çevirir |
 | `lib/try-model.ts` | Deneme isteğini gönderir, sonucu cümleye çevirir |

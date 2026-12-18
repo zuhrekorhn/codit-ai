@@ -55,3 +55,5 @@ export type AuditLog = Omit<ModelSchemas["AuditLog"], "before" | "after"> & {
 type UsageSchemas = UsageComponents["schemas"];
 export type UsageSummary = UsageSchemas["UsageSummary"];
 export type UsageTotals = UsageSchemas["UsageTotals"];
+export type UsageDay = UsageSchemas["UsageDay"];
+export type ModelUsage = UsageSchemas["ModelUsage"];
