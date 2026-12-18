@@ -205,6 +205,8 @@ def test_cevap_akar_ve_done_ile_biter(client: TestClient, litellm: FakeLiteLLM) 
         "cache_write_per_mtok": None,
         # 9 x 300 + 22 x 1.500 = 2.700 + 33.000.
         "cost": 35_700,
+        "platform_cost": 0,
+        "cost_notes": [],
         "usage_estimated": False,
         "selection_mode": "auto",
         "requested_model_id": None,
@@ -248,6 +250,10 @@ def test_hic_baslamayan_cevapta_sayilar_bostur(client: TestClient) -> None:
     assert last == "error"
     _check(error, "CompletionError")
     assert (error["input_tokens"], error["input_per_mtok"], error["cost"]) == (None, None, 0)
+    # İki istek de 500 aldı. Giriş tahmini platformun gideridir.
+    input_tokens = (len(SYSTEM_PROMPT.text.encode()) + 5) // 4
+    assert error["platform_cost"] == 2 * input_tokens * 300
+    assert error["cost_notes"] == ["no_usage_reported", "failed_attempt"]
 
 
 def test_ayni_mesaj_ikinci_kez_409_alir(client: TestClient, litellm: FakeLiteLLM) -> None:

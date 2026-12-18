@@ -77,7 +77,7 @@ Bu kodlar HTTP hata kodlarından ayrıdır. Örneğin `model_not_available` (422
 | Not | Ne oldu |
 | --- | --- |
 | `counted_text` | Sağlayıcı token sayısını göndermedi, çoğunlukla cevap yarıda kaldığı için. Sayıyı metinden tahmin ettim. |
-| `hidden_thinking` | Cevap yarıda kaldı. Düşünmenin tutarını aynı model ve ayardaki biten cevapların ortalamasıyla tahmin ettim. |
+| `hidden_thinking` | Cevap yarıda kaldı. Düşünmenin tutarını aynı model ve ayardaki biten cevapların ortalamasıyla tahmin ettim. Ortalamayı bilmiyorsam bunun yerine `cost_unknown` yazdım. |
 | `no_usage_reported` | İstek metin gelmeden hata verdi ve sağlayıcı sayı göndermedi. Sağlayıcı isteği işlemiş olabileceği için tutarı tahmin ettim. |
 | `failed_attempt` | İstek yeniden denendi ya da yedeğe geçti. Tek başına tahmin anlamına gelmez. |
 | `cost_unknown` | Tutarın tamamını ya da bir kısmını öğrenemedim. Yazan tutar eksik olabilir. |

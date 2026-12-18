@@ -593,6 +593,8 @@ export interface components {
             cache_write_per_mtok: number | null;
             /** Format: int64 */
             cost: number;
+            platform_cost: components["schemas"]["PlatformCost"];
+            cost_notes: components["schemas"]["CostNotes"];
             /** @description Token sayılarını sağlayıcı vermediyse ve model servisi saydıysa true. */
             usage_estimated: boolean;
             /** @description Model servisinin isteği aldığı andan done olayına kadar geçen süre; yedek denemesi dahil. */
@@ -633,9 +635,11 @@ export interface components {
             output_per_mtok: number | null;
             /**
              * Format: int64
-             * @description Sağlayıcının aldığı ücret; kullanıcıdan alınmaz.
+             * @description Gelen metnin ücreti, kullanıcıdan alınmaz. Metin gelmediyse 0'dır, tahmini tutar platform_cost'tadır.
              */
             cost: number;
+            platform_cost: components["schemas"]["PlatformCost"];
+            cost_notes: components["schemas"]["CostNotes"];
             usage_estimated: boolean;
             /** @description Model servisinin isteği aldığı andan error olayına kadar geçen süre. */
             latency_ms: number;
@@ -655,6 +659,13 @@ export interface components {
             /** @description Hata veren modelin katalogdaki düşünme ayarı. Belirtilmediyse null. */
             reasoning_effort: components["schemas"]["ReasoningEffort"] | null;
         };
+        /**
+         * Format: int64
+         * @description cost'a eklenen ve kullanıcıdan alınmayan tutar, USD mikro-cent. Başarısız denemelerin ve yarıda kalan düşünmenin tutarıdır, her zaman tahmindir. Sağlayıcının işlemeden reddettiği istek 0 sayılır. Her deneme kendi modelinin fiyatıyla hesaplanır.
+         */
+        PlatformCost: number;
+        /** @description Tutarın neden tahmini ya da eksik olduğu. Anlamları contracts/events/README.md'de, "Maliyet notları" bölümünde. Boş liste tutarın kesin olduğunu söyler. */
+        CostNotes: ("counted_text" | "hidden_thinking" | "no_usage_reported" | "failed_attempt" | "cost_unknown")[];
         CompletionDelta: {
             text: string;
         };
@@ -663,7 +674,7 @@ export interface components {
             /** @enum {string} */
             finish_reason: "stop" | "length" | "cancelled" | "content_filter";
         };
-        /** @description Cevap hatayla bitti. Kullanıcıdan kredi alınmaz; buradaki maliyet sağlayıcıya ödenen ve platformun üstlendiği tutardır. */
+        /** @description Cevap hatayla bitti. Kullanıcıdan kredi alınmaz; cost ile platform_cost'un toplamı platformun üstlendiği tutardır. */
         CompletionError: components["schemas"]["FailedUsage"] & {
             /**
              * @example provider_error

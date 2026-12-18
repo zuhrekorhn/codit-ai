@@ -30,6 +30,7 @@ from model_service.domain.completion import (
     ProviderError,
     TextChunk,
 )
+from model_service.domain.extra_cost import ExtraCost, average_thinking
 from model_service.domain.history import messages_to_drop
 from model_service.domain.pricing import TokenPrice, price_at
 from model_service.domain.selection import (
@@ -205,6 +206,7 @@ class Completion:
         self._deadline = deadline
         self._retry_delay = retry_delay
         self._text = ""
+        self._extra = ExtraCost()
 
     async def events(self) -> AsyncGenerator[CompletionEvent]:
         """Metin parçaları, sonra tek bir CompletionDone ya da CompletionFailed.
@@ -224,8 +226,7 @@ class Completion:
             try:
                 await self._before_call(again)
             except CompletionCancelledError:
-                # Şu an süren bir çağrı yok. Önceki denemeler metin vermeden hata vermişti,
-                # ücretleri sayılmaz.
+                # Şu an süren bir çağrı yok. Önceki denemelerin tutarı ek tutardadır.
                 yield self._done(tried, Finished("cancelled", TokenUsage(0, 0)))
                 return
             except TimeoutError:
@@ -241,10 +242,14 @@ class Completion:
                 yield self._done(candidate, Finished("cancelled", None))
                 return
             except TimeoutError:
+                self._add_silent_failure(candidate, may_think=True)
                 yield self._failed(candidate, "timeout")
                 return
             except ProviderError as error:
                 self._log_failure(candidate, error, again)
+                if error.may_be_billed:
+                    # Çöken sağlayıcı düşünmeye başlamamış sayılır, susan model başlamış olabilir.
+                    self._add_silent_failure(candidate, may_think=error.kind == "interrupted")
                 again = self._may_retry(error, again)
                 following = candidate if again else self._fallback(error, waiting)
             if following is None:
@@ -253,11 +258,13 @@ class Completion:
             candidate = following
 
     async def _before_call(self, again: bool) -> None:
-        """Aynı model yeniden denenecekse bekler, sonra durdurma işaretine bakar."""
+        """Aynı model yeniden denenecekse bekler, sonra durdurma işaretine ve süreye bakar."""
         if again:
             async with self._watch.limit(self._remaining()):
                 await asyncio.sleep(self._retry_delay())
         await self._watch.check()
+        if self._remaining() <= 0:
+            raise TimeoutError
 
     def _may_retry(self, error: ProviderError, again: bool) -> bool:
         """Aynı model bir kez, geçici hatada ve metin henüz başlamadıysa yeniden denenir."""
@@ -271,8 +278,7 @@ class Completion:
         return next(waiting, None)
 
     async def _attempt(self, candidate: _Candidate) -> AsyncGenerator[TextChunk | CompletionDone]:
-        if self._remaining() <= 0:
-            raise TimeoutError
+        self._extra.call_started()
         stream = self._gateway.stream(
             candidate.gateway_model_name,
             self._system_prompt.text,
@@ -293,7 +299,9 @@ class Completion:
                 yield part
 
     def _done(self, candidate: _Candidate, finished: Finished) -> CompletionDone:
-        usage = finished.usage or self._counted()
+        usage = finished.usage or self._counted(candidate)
+        if finished.usage is not None and finished.reason != "cancelled":
+            self._extra.add_reported(finished.usage, candidate.reasoning_effort)
         return CompletionDone(
             model_id=candidate.id,
             fallback_from_model_id=self._fallback_from(candidate),
@@ -305,11 +313,13 @@ class Completion:
             latency_ms=self._latency_ms(),
             system_prompt_version=self._system_prompt.version,
             reasoning_effort=candidate.reasoning_effort,
+            platform_cost=self._extra.total,
+            cost_notes=self._extra.notes,
         )
 
     def _failed(self, candidate: _Candidate, code: FailureCode) -> CompletionFailed:
         # Hiç metin gelmediyse sağlayıcının ne saydığı bilinmez, sayılar boş kalır.
-        usage = self._counted() if self._text else None
+        usage = self._counted(candidate) if self._text else None
         return CompletionFailed(
             model_id=candidate.id,
             fallback_from_model_id=self._fallback_from(candidate),
@@ -321,9 +331,31 @@ class Completion:
             latency_ms=self._latency_ms(),
             system_prompt_version=self._system_prompt.version,
             reasoning_effort=candidate.reasoning_effort,
+            platform_cost=self._extra.total,
+            cost_notes=self._extra.notes,
         )
 
-    def _counted(self) -> TokenUsage:
+    def _counted(self, candidate: _Candidate) -> TokenUsage:
+        """Sayıları gelmeyen cevabın tahmini. Düşünmesi ek tutara yazılır."""
+        usage = self._count()
+        thinking = average_thinking(candidate.gateway_model_name, candidate.reasoning_effort)
+        self._extra.add_counted(usage, candidate.price, thinking, candidate.max_output_tokens)
+        return usage
+
+    def _add_silent_failure(self, candidate: _Candidate, *, may_think: bool) -> None:
+        if self._text:
+            # Metni gelen cevabın girişi cost'a yazılır, burada ikinci kez sayılmaz.
+            return
+        thinking = (
+            average_thinking(candidate.gateway_model_name, candidate.reasoning_effort)
+            if may_think
+            else 0
+        )
+        self._extra.add_silent_failure(
+            self._count().input_tokens, candidate.price, thinking, candidate.max_output_tokens
+        )
+
+    def _count(self) -> TokenUsage:
         sent = (self._system_prompt.text, *(message.text for message in self._request.messages))
         return count_interrupted(sent, self._text)
 

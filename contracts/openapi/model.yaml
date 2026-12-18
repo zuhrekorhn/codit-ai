@@ -979,7 +979,7 @@ components:
         Kullanım ve maliyet. Alanlar message.completed olayındaki aynı adlı
         alanlarla birebir aynıdır. latency_ms de olaya konur. Tutarlar USD mikro-cent'tir.
         Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir.
-      required: [model_id, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens, input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort, reasoning_tokens]
+      required: [model_id, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens, input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort, reasoning_tokens]
       properties:
         model_id: { type: string, format: uuid, description: Cevabı gerçekten üreten (ya da hata veren) model. }
         input_tokens: { type: integer, minimum: 0 }
@@ -991,6 +991,8 @@ components:
         cache_read_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         cache_write_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         cost: { type: integer, format: int64, minimum: 0 }
+        platform_cost: { $ref: "#/components/schemas/PlatformCost" }
+        cost_notes: { $ref: "#/components/schemas/CostNotes" }
         usage_estimated: { type: boolean, description: Token sayılarını sağlayıcı vermediyse ve model servisi saydıysa true. }
         latency_ms: { type: integer, minimum: 0, description: Model servisinin isteği aldığı andan done olayına kadar geçen süre; yedek denemesi dahil. }
         selection_mode: { type: string, enum: [auto, manual, trial] }
@@ -1016,14 +1018,16 @@ components:
         yalnızca latency_ms olaya konmaz, izleme (log ve metrik) için kullanılır.
         Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir.
         Sağlayıcıya hiç ulaşılamadıysa token ve fiyat alanları null, maliyet 0 olur.
-      required: [model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort]
+      required: [model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort]
       properties:
         model_id: { type: string, format: uuid, description: Hata veren model; iki model de denendiyse son denenen. }
         input_tokens: { type: [integer, "null"], minimum: 0 }
         output_tokens: { type: [integer, "null"], minimum: 0 }
         input_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         output_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
-        cost: { type: integer, format: int64, minimum: 0, description: Sağlayıcının aldığı ücret; kullanıcıdan alınmaz. }
+        cost: { type: integer, format: int64, minimum: 0, description: "Gelen metnin ücreti, kullanıcıdan alınmaz. Metin gelmediyse 0'dır, tahmini tutar platform_cost'tadır." }
+        platform_cost: { $ref: "#/components/schemas/PlatformCost" }
+        cost_notes: { $ref: "#/components/schemas/CostNotes" }
         usage_estimated: { type: boolean }
         latency_ms: { type: integer, minimum: 0, description: Model servisinin isteği aldığı andan error olayına kadar geçen süre. }
         selection_mode: { type: string, enum: [auto, manual, trial] }
@@ -1035,6 +1039,23 @@ components:
         reasoning_effort:
           description: Hata veren modelin katalogdaki düşünme ayarı. Belirtilmediyse null.
           anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
+
+    PlatformCost:
+      type: integer
+      format: int64
+      minimum: 0
+      description: >
+        cost'a eklenen ve kullanıcıdan alınmayan tutar, USD mikro-cent. Başarısız denemelerin ve
+        yarıda kalan düşünmenin tutarıdır, her zaman tahmindir. Sağlayıcının işlemeden reddettiği
+        istek 0 sayılır. Her deneme kendi modelinin fiyatıyla hesaplanır.
+
+    CostNotes:
+      type: array
+      uniqueItems: true
+      description: >
+        Tutarın neden tahmini ya da eksik olduğu. Anlamları contracts/events/README.md'de,
+        "Maliyet notları" bölümünde. Boş liste tutarın kesin olduğunu söyler.
+      items: { type: string, enum: [counted_text, hidden_thinking, no_usage_reported, failed_attempt, cost_unknown] }
 
     CompletionDelta:
       type: object
@@ -1053,8 +1074,8 @@ components:
 
     CompletionError:
       description: >
-        Cevap hatayla bitti. Kullanıcıdan kredi alınmaz; buradaki maliyet sağlayıcıya
-        ödenen ve platformun üstlendiği tutardır.
+        Cevap hatayla bitti. Kullanıcıdan kredi alınmaz; cost ile platform_cost'un
+        toplamı platformun üstlendiği tutardır.
       allOf:
         - $ref: "#/components/schemas/FailedUsage"
         - type: object

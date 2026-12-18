@@ -159,7 +159,29 @@ Akış `application/create_completion.py` dosyasında, ucu `api/completions.py` 
 | Süre doldu (en fazla 5 dakika) | Cevap `timeout` ile biter, yedeğe geçilmez. |
 | Cevap durduruldu | Cevap `done` olayıyla biter, `finish_reason` değeri `cancelled` olur. Yedeğe geçilmez. |
 
-Aynı modeli bir kez yeniden denemek elle seçimde ve yedek modelde de geçerli. Hangi hatada ne yapıldığı `SCHEMA.md`'deki "Yedek modele geçiş" tablosunda. Sonraki deneme cevap verirse ilk hata son olayda görünmez, yalnızca log'daki `completion.attempt_failed` satırında kalır. Satırdaki `attempt` alanı bunun kaçıncı deneme olduğunu söyler. Ana model o denemede ücret aldıysa bu tutar raporlara girmez.
+Aynı modeli bir kez yeniden denemek elle seçimde ve yedek modelde de geçerli. Hangi hatada ne yapıldığı `SCHEMA.md`'deki "Yedek modele geçiş" tablosunda. Sonraki deneme cevap verirse ilk hata son olayda görünmez, yalnızca log'daki `completion.attempt_failed` satırında kalır. Satırdaki `attempt` alanı bunun kaçıncı deneme olduğunu söyler. Denemenin tutarı son olayda `platform_cost` alanında görünür.
+
+### Platformun ödediği ek tutar
+
+Son olaydaki `cost` cevabın kendi tutarıdır, kullanıcının kredisi ona göre düşer. `platform_cost` ona eklenir ve kullanıcıdan alınmaz. Sağlayıcı bu istekler için sayı göndermediğinden `platform_cost` her zaman tahmindir, nedeni `cost_notes` listesinde yazar. Hesabı `domain/extra_cost.py` yapar.
+
+| Ne oldu | `platform_cost`'a ne eklenir |
+| --- | --- |
+| Sağlayıcı isteği işlemeden reddetti (`400`, `401`, `429` gibi), bağlantı kurulamadı ya da devre açıktı | hiçbir şey |
+| Sağlayıcı metin gelmeden çöktü (`504` dışındaki `5xx`) | giriş |
+| Model sustu, süre doldu ya da bağlantı metin gelmeden koptu | giriş ve ortalama düşünme |
+| Cevap yarıda kaldı, durduruldu ya da sayısı gelmeden bitti | ortalama düşünme. Giriş ve metin zaten `cost`'tadır. |
+
+Ortalama düşünme, aynı modelin aynı ayarda bir cevapta harcadığı ortalama düşünme token'ıdır. Değerleri sınavda ölçtüm, `_AVERAGE_THINKING` tablosunda duruyorlar. Düşünen yeni bir modeli ya da ayarı kullanmaya başlayınca değerini bu tabloya ekliyorum. Tabloda olmayan modelin düşünmesine tutar yazmıyorum, cevap `cost_unknown` notunu alıyor. Düşünme ayarı boşsa da öyle.
+
+Tablodaki değeri gerçek cevaplarla `usage` veritabanındaki şu sorguyla karşılaştırırım:
+
+```sql
+SELECT model_id, reasoning_effort, count(*), avg(reasoning_tokens)
+FROM tbl_usage_records
+WHERE reasoning_tokens IS NOT NULL
+GROUP BY model_id, reasoning_effort;
+```
 
 Model 60 saniye hiçbir şey göndermezse cevap vermiyor sayılır. Süre `MODEL_SILENCE_TIMEOUT_SECONDS` ayarından değişir.
 

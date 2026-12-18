@@ -44,7 +44,7 @@ _STATUS_KINDS: dict[int, ProviderErrorKind] = {
 }
 
 # Sağlayıcının isteği işlemeden reddettiği kodlar. Diğerlerinde ücret alınmış olabilir.
-_UNBILLED_STATUSES = frozenset({400, 401, 402, 403, 404, 422, 429})
+_UNBILLED_STATUSES = frozenset({400, 401, 402, 403, 404, 405, 409, 413, 415, 422, 429})
 
 
 class _Delta(BaseModel):
