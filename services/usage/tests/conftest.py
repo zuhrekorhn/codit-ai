@@ -9,13 +9,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from codit_platform.consumer import Outcome, process_event
 from codit_platform.db import create_engine
 from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from usage_service.adapters.tables import metadata
+from usage_service.adapters.tables import metadata, processed_events
 from usage_service.config import UsageApiSettings
 from usage_service.main import create_app
+from usage_service.worker import HANDLERS
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "contracts" / "events" / "examples"
 
@@ -54,6 +56,17 @@ def make_event() -> Callable[..., bytes]:
         return json.dumps(event).encode()
 
     return make
+
+
+@pytest.fixture
+def send(engine: AsyncEngine, make_event: Callable[..., bytes]) -> Callable[..., Any]:
+    """Olayı worker'ın işlediği gibi işler."""
+
+    async def send(example: str, occurred_at: str = "2026-12-10T09:00:00Z", **payload: Any) -> None:
+        body = make_event(example, occurred_at=occurred_at, **payload)
+        assert await process_event(engine, processed_events, body, {}, HANDLERS) is Outcome.ACK
+
+    return send
 
 
 def api_settings(database_url: str) -> UsageApiSettings:

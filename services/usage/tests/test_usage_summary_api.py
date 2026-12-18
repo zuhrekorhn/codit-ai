@@ -11,13 +11,11 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
-from codit_platform.consumer import Outcome, process_event
 from httpx2 import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from usage_service.adapters.tables import processed_events, usage_records
-from usage_service.worker import HANDLERS
+from usage_service.adapters.tables import usage_records
 
 pytestmark = pytest.mark.anyio
 
@@ -28,18 +26,8 @@ FAILED = "message.failed.v1/valid-member-after-fallback"
 TRIED = "model.tried.v1/valid-answered"
 TRY_TIMEOUT = "model.tried.v1/valid-timeout"
 LUNA, TERRA = str(uuid.UUID(int=1)), str(uuid.UUID(int=2))
-NOON = "2026-12-10T09:00:00Z"
 
 type Send = Callable[..., Any]
-
-
-@pytest.fixture
-def send(engine: AsyncEngine, make_event: Callable[..., bytes]) -> Send:
-    async def send(example: str, occurred_at: str = NOON, **payload: Any) -> None:
-        body = make_event(example, occurred_at=occurred_at, **payload)
-        assert await process_event(engine, processed_events, body, {}, HANDLERS) is Outcome.ACK
-
-    return send
 
 
 async def _summary(client: AsyncClient, first: str, last: str) -> dict[str, Any]:

@@ -2,26 +2,13 @@
 
 import datetime
 import uuid
-from typing import Annotated
 
 from codit_platform.auth import current_admin
-from codit_platform.problems import ProblemError
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 
+from usage_service.api.date_range import ChosenDays
 from usage_service.application.summarize_usage import SummarizeUsage
-from usage_service.domain.date_range import DateRange, InvalidDateRangeError
-
-
-def _date_range(
-    first: Annotated[datetime.date, Query(alias="from")],
-    last: Annotated[datetime.date, Query(alias="to")],
-) -> DateRange:
-    try:
-        return DateRange(first, last)
-    except InvalidDateRangeError:
-        errors = [{"field": "from", "code": "invalid"}]
-        raise ProblemError(422, "validation_failed", extra={"errors": errors}) from None
 
 
 class _TotalsBody(BaseModel):
@@ -62,7 +49,7 @@ def usage_reports_router(summarize: SummarizeUsage) -> APIRouter:
     )
 
     @router.get("/summary", operation_id="adminGetUsageSummary")
-    async def get_summary(days: Annotated[DateRange, Depends(_date_range)]) -> UsageSummaryBody:
+    async def get_summary(days: ChosenDays) -> UsageSummaryBody:
         return UsageSummaryBody.model_validate(await summarize(days))
 
     return router

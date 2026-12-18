@@ -1,6 +1,6 @@
 # usage servisi
 
-Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Yöneticinin panelden yaptığı denemeleri ("Dene") de kaydediyor (#406, #407). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de Dashboard'un okuyacağı harcama özeti var: `GET /v1/admin/usage/summary` (#430). Bu ucu yalnızca admin çağırabilir. İstek kayıtlarının ucunu [sözleşmede](../../contracts/openapi/usage.yaml) tanımladım (#15), kodunu #431'de yazacağım. O zamana kadar `GET /v1/admin/usage/requests` adresi `404` döner.
+Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Yöneticinin panelden yaptığı denemeleri ("Dene") de kaydediyor (#406, #407). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de panelin okuyacağı iki uç var: Dashboard için harcama özeti (`GET /v1/admin/usage/summary`, #430) ve istek kayıtları (`GET /v1/admin/usage/requests`, #431). İkisini de yalnızca admin çağırabilir.
 
 ## Sorumluluk
 Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporlarını sunar. Mesaj içeriği görmez.
@@ -39,6 +39,16 @@ Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` 
 - Yönetici denemeleri harcamaya girer, istek ve hata sayısına girmez. Onların sayısı `admin_count`'ta, tutarı `admin_cost`'tadır.
 
 SQL'i `adapters/usage_reports.py`, hesabı `domain/usage_summary.py` dosyasında. `tests/test_usage_summary_api.py` özetin ham kayıtların toplamına eşit olduğunu gerçek PostgreSQL'de dener.
+
+## İstek kayıtları
+
+`GET /v1/admin/usage/requests?from=2026-12-18&to=2026-12-18&status=failed` ham kayıtları (`tbl_usage_records`) en yeniden eskiye listeler. Süzgeçlerin anlamı [sözleşmede](../../contracts/openapi/usage.yaml) yazıyor.
+
+- Cevapta mesaj içeriği, kullanıcı, çalışma alanı ve mesaj kimliği yoktur. İsteği kimin yaptığını yalnızca türüyle söyler (`origin`): üye, misafir, silinmiş hesap ya da yönetici.
+- Sayfa imleci son kaydın zamanını ve kimliğini taşır. Aynı anda biten kayıtları kimlik ayırır, bu yüzden sayfalar arasında kayıt atlanmaz ve tekrar etmez.
+- Tarih aralığı İstanbul'da ilk günün başından son günün sonuna kadardır. Sorgu bu iki anı `occurred_at` ile karşılaştırır, böylece sütunun index'i kullanılabilir.
+
+SQL'i `adapters/usage_requests.py` dosyasında. `tests/test_usage_requests_api.py` listenin özetle aynı toplamı verdiğini de dener.
 
 ## Tutar nasıl ayrılıyor?
 
