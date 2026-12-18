@@ -2,7 +2,8 @@
 import type { AdminModel } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
-import { type RequestFilters, RESULTS } from "@/lib/request-filters";
+import { COST_NOTES } from "@/lib/cost-notes";
+import { PEOPLE, type RequestFilters, RESULTS } from "@/lib/request-filters";
 
 // rangeParams: seçili tarihler, süzgeç değişince kaybolmasın diye formla birlikte gider.
 type Props = {
@@ -28,7 +29,7 @@ export function RequestFilter({ href, filters, rangeParams, models }: Props) {
         label="Sonuç"
         all="Bütün sonuçlar"
         value={filters.result}
-        options={RESULTS.map(({ key, name }) => ({ value: key, name }))}
+        options={optionsOf(RESULTS)}
       />
       <Choice
         name="model"
@@ -40,9 +41,38 @@ export function RequestFilter({ href, filters, rangeParams, models }: Props) {
       <Button type="submit" variant="outline">
         Uygula
       </Button>
+      {/* Seçili bir süzgeç kapalı bölümde gizli kalmasın diye bölüm açık gelir. */}
+      <details
+        key={`${filters.person} ${filters.note}`}
+        open={!!(filters.person || filters.note)}
+        className="basis-full"
+      >
+        <summary className="w-fit cursor-pointer rounded-sm py-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          Diğer süzgeçler
+        </summary>
+        <div className="flex flex-wrap gap-3 pt-1">
+          <Choice
+            name="kisi"
+            label="İsteği yapan"
+            all="Herkes"
+            value={filters.person}
+            options={optionsOf(PEOPLE)}
+          />
+          <Choice
+            name="not"
+            label="Tutar notu"
+            all="Bütün tutarlar"
+            value={filters.note}
+            options={optionsOf(COST_NOTES)}
+          />
+        </div>
+      </details>
     </form>
   );
 }
+
+const optionsOf = (choices: readonly { key: string; name: string }[]) =>
+  choices.map(({ key, name }) => ({ value: key, name }));
 
 type ChoiceProps = {
   name: string;

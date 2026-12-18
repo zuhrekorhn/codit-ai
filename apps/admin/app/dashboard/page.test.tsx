@@ -93,6 +93,16 @@ test("tutarı bilinmeyen kayıt varsa harcama en az diye yazar", async () => {
   expect(pageText()).toMatch(/2 kaydın tutarı eksik ya da bilinmiyor/);
 });
 
+test("hata ve eksik tutar sayıları aynı tarihlerin kayıtlarını açar", async () => {
+  const totals = { request_count: 3, failed_count: 1, total_cost: 5, unknown_cost_count: 2 };
+  await open({ now: () => Response.json(usageSummary(totals)), query: { aralik: "7-gun" } });
+
+  const hrefOf = (name: RegExp) => screen.getByRole("link", { name }).getAttribute("href");
+  // Hata sayısı yönetici denemelerini saymaz, eksik tutar sayısı sayar.
+  expect(hrefOf(/1 istek hata verdi/)).toBe("/istekler?aralik=7-gun&sonuc=hata&kisi=kullanici");
+  expect(hrefOf(/2 kaydın tutarı eksik/)).toBe("/istekler?aralik=7-gun&not=cost_unknown");
+});
+
 test("önceki dönemde kayıt yoksa ya da okunamadıysa yüzde yazmaz", async () => {
   await open({ earlier: () => Response.json(usageSummary()) });
   expect(pageText()).toMatch(/Önceki dönemde \(1.*18 Kasım 2026\) kayıt yok/);

@@ -1,5 +1,5 @@
 // İstek kayıtları sayfasının testleri. Yazıların kendisi lib/request-text.test.ts dosyasında.
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { loadAdmin } from "@/lib/admin";
@@ -36,6 +36,8 @@ type Answers = {
   query?: Record<string, string>;
 };
 
+let origins: string[] = [];
+
 // Servise giden süzgeçleri döner.
 async function open({ requests, models, query = {} }: Answers) {
   let asked = {};
@@ -46,6 +48,7 @@ async function open({ requests, models, query = {} }: Answers) {
     }
     expect(pathname).toBe("/v1/admin/usage/requests");
     asked = Object.fromEntries(searchParams);
+    origins = searchParams.getAll("origin");
     return (requests ?? answer([usageRequest({ model_id: MODEL })]))();
   };
   render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
@@ -106,11 +109,43 @@ test("süzgeç formu tarihi taşır, imleci taşımaz", async () => {
     bitis: "2026-12-05",
     sonuc: "",
     model: "",
+    kisi: "",
+    not: "",
   });
 });
 
+test("kişi türü ve tutar notu da süzülür, seçiliyken bölümleri açık gelir", async () => {
+  const query = { kisi: "kullanici", not: "cost_unknown" };
+  const asked = await open({ query });
+
+  expect(asked).toMatchObject({ cost_note: "cost_unknown" });
+  expect(origins).toEqual(["member", "trial", "deleted"]);
+  expect(screen.getByLabelText<HTMLSelectElement>("İsteği yapan").value).toBe("kullanici");
+  expect(screen.getByText("Diğer süzgeçler").closest("details")!.open).toBe(true);
+  expect(hrefOf("Son 7 gün")).toBe("/istekler?aralik=7-gun&kisi=kullanici&not=cost_unknown");
+  cleanup();
+
+  await open({});
+  expect(screen.getByText("Diğer süzgeçler").closest("details")!.open).toBe(false);
+});
+
+test("satıra basınca ayrıntısı ve tahminin nedeni açılır, yeniden basınca kapanır", async () => {
+  const request = usageRequest({ fallback_from_model_id: MODEL, cost_notes: ["counted_text"] });
+  await open({ requests: answer([request]) });
+  const row = screen.getByRole("button", { name: /ayrıntısı$/ });
+  expect(row.getAttribute("aria-expanded")).toBe("false");
+
+  fireEvent.click(row);
+  expect(row.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByText("Birinci hata verdi, yedeğe geçildi")).toBeDefined();
+  expect(screen.getByText(/sayı metinden tahmin edildi/)).toBeDefined();
+
+  fireEvent.click(row);
+  expect(screen.queryByText("Yedeğe geçiş")).toBeNull();
+});
+
 test("tanınmayan süzgeç yok sayılır", async () => {
-  const asked = await open({ query: { sonuc: "belki", model: "m1" } });
+  const asked = await open({ query: { sonuc: "belki", model: "m1", kisi: "x", not: "x" } });
   expect(asked).toEqual({ from: "2026-12-01", to: "2026-12-18", limit: "50" });
 });
 

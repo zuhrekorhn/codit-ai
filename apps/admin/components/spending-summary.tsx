@@ -1,6 +1,9 @@
 // Dashboard'un sayıları: harcama, istekler ve harcamanın kime gittiği.
+import Link from "next/link";
+
 import type { UsageTotals } from "@codit/api-client";
 
+import { requestsHref } from "@/lib/request-filters";
 import { tokenCountText } from "@/lib/token-count";
 import {
   changeText,
@@ -14,19 +17,28 @@ import {
 import { Card } from "./card";
 
 // previous null ise önceki dönem servisten okunamadı.
-type Props = { totals: UsageTotals; previous: UsageTotals | null; previousText: string };
+// rangeParams: istek kayıtlarına giden bağlantılar aynı tarihleri açar.
+type Props = {
+  totals: UsageTotals;
+  previous: UsageTotals | null;
+  previousText: string;
+  rangeParams: Record<string, string>;
+};
 
-export function SpendingSummary({ totals, previous, previousText }: Props) {
+const LINK =
+  "rounded-sm underline underline-offset-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+export function SpendingSummary(props: Props) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Spent totals={totals} previous={previous} previousText={previousText} />
-      <Parts totals={totals} />
-      <Requests totals={totals} previous={previous} />
+      <Spent {...props} />
+      <Parts totals={props.totals} />
+      <Requests {...props} />
     </div>
   );
 }
 
-function Spent({ totals, previous, previousText }: Props) {
+function Spent({ totals, previous, previousText, rangeParams }: Props) {
   const { estimated_cost: estimated, unknown_cost_count: unknown } = totals;
   return (
     <Card title="Kayıtlı harcama" note="Sağlayıcılara ödediğimiz tutar, katalogdaki fiyatla.">
@@ -36,8 +48,10 @@ function Spent({ totals, previous, previousText }: Props) {
         {estimated > 0 && <p>Tahmini kısım: {shortUsdText(estimated)}</p>}
         {unknown > 0 && (
           <p className="text-warning">
-            {tokenCountText(unknown)} kaydın tutarı eksik ya da bilinmiyor. Gerçek harcama daha
-            yüksek olabilir.
+            <Link href={requestsHref(rangeParams, { note: "cost_unknown" })} className={LINK}>
+              {tokenCountText(unknown)} kaydın tutarı eksik ya da bilinmiyor.
+            </Link>{" "}
+            Gerçek harcama daha yüksek olabilir.
           </p>
         )}
       </div>
@@ -91,7 +105,7 @@ function Parts({ totals }: { totals: UsageTotals }) {
   );
 }
 
-function Requests({ totals, previous }: Omit<Props, "previousText">) {
+function Requests({ totals, previous, rangeParams }: Props) {
   const { request_count: requests, failed_count: failed, admin_count: tries } = totals;
   const perRequest = costPerRequest(totals);
   const earlier = previous !== null && hasRecords(previous) ? previous : null;
@@ -111,8 +125,14 @@ function Requests({ totals, previous }: Omit<Props, "previousText">) {
         value={shareText(failed, requests)}
         notes={[
           earlier && `Önceki dönem ${shareText(earlier.failed_count, earlier.request_count)}`,
-          requests > 0 && `${tokenCountText(failed)} istek hata verdi`,
+          requests > 0 && failed === 0 && "Hata veren istek yok",
         ]}
+        link={
+          failed > 0 && {
+            href: requestsHref(rangeParams, { result: "hata", person: "kullanici" }),
+            text: `${tokenCountText(failed)} istek hata verdi`,
+          }
+        }
       />
       <Figure
         name="İstek başına tutar"
@@ -126,9 +146,14 @@ function Requests({ totals, previous }: Omit<Props, "previousText">) {
   );
 }
 
-type FigureProps = { name: string; value: string; notes: (string | false | null)[] };
+type FigureProps = {
+  name: string;
+  value: string;
+  notes: (string | false | null)[];
+  link?: { href: string; text: string } | false;
+};
 
-function Figure({ name, value, notes }: FigureProps) {
+function Figure({ name, value, notes, link }: FigureProps) {
   return (
     <div className="rounded-xl border bg-card p-5 text-sm text-card-foreground">
       <dt className="font-medium">{name}</dt>
@@ -140,6 +165,13 @@ function Figure({ name, value, notes }: FigureProps) {
               {note}
             </dd>
           ),
+      )}
+      {link && (
+        <dd className="text-muted-foreground">
+          <Link href={link.href} className={LINK}>
+            {link.text}
+          </Link>
+        </dd>
       )}
     </div>
   );
