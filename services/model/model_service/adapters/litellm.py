@@ -43,6 +43,9 @@ _STATUS_KINDS: dict[int, ProviderErrorKind] = {
     504: "interrupted",
 }
 
+# Sağlayıcının isteği işlemeden reddettiği kodlar. Diğerlerinde ücret alınmış olabilir.
+_UNBILLED_STATUSES = frozenset({400, 401, 402, 403, 404, 422, 429})
+
 
 class _Delta(BaseModel):
     content: str | None = None
@@ -179,7 +182,7 @@ class LiteLLMGateway:
                         if choice.delta.content:
                             yield TextChunk(choice.delta.content)
         except CircuitOpenError as error:
-            raise ProviderError("circuit_open", "circuit_open") from error
+            raise ProviderError("circuit_open", "circuit_open", may_be_billed=False) from error
         except ServiceUnavailableError as error:
             # Akış açılamadı. Asıl ağ hatası zincirdedir.
             raise _network_error(error.__cause__ or error) from error
@@ -236,13 +239,14 @@ def _request_body(
 
 def _status_error(status: int) -> ProviderError:
     kind = _STATUS_KINDS.get(status, "rejected" if 400 <= status < 500 else "transient")
-    return ProviderError(str(status), kind)
+    return ProviderError(str(status), kind, may_be_billed=status not in _UNBILLED_STATUSES)
 
 
 def _network_error(error: BaseException) -> ProviderError:
     # ConnectTimeout da bir zaman aşımıdır, ama istek gitmeden olur.
     not_sent = isinstance(error, httpx2.ConnectError | httpx2.ConnectTimeout)
-    return ProviderError(type(error).__name__, "transient" if not_sent else "interrupted")
+    kind: ProviderErrorKind = "transient" if not_sent else "interrupted"
+    return ProviderError(type(error).__name__, kind, may_be_billed=not not_sent)
 
 
 async def _chunks(response: httpx2.Response) -> AsyncIterator[_Chunk]:

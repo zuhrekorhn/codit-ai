@@ -69,7 +69,9 @@ test("kapatmaktan vazgeçince klavye menü düğmesine döner", async () => {
 });
 
 test("işlem bitince yazı denemenin sonucunun yerini alır, yeni deneme de onu siler", async () => {
-  send.mockResolvedValueOnce(Response.json({ error: null, answer: "Merhaba", latency_ms: 5 }));
+  send.mockResolvedValueOnce(
+    Response.json({ error: null, answer: "Merhaba", latency_ms: 5, usage: null, cost: 0 }),
+  );
   render(<ModelScreen model={model({ status: "test" })} />);
   fireEvent.click(button("Dene"));
   await screen.findByText("Merhaba");
@@ -89,7 +91,7 @@ test.each([
   [{ error: null, answer: "" }, /Son deneme.*bağlandı ama metin yazmadı/],
   [{ error: "auth_failed", answer: null }, /Son deneme.*API anahtarını kabul etmedi/],
 ])("açma penceresi son denemenin sonucunu yazar: %o", async (result, text) => {
-  send.mockResolvedValue(Response.json({ ...result, latency_ms: 5 }));
+  send.mockResolvedValue(Response.json({ ...result, latency_ms: 5, usage: null, cost: 0 }));
   render(<ModelScreen model={model({ status: "inactive" })} />);
   fireEvent.click(button("Dene"));
   await waitFor(() => expect(button("Dene")).toBeDefined());

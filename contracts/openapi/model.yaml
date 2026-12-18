@@ -867,7 +867,7 @@ components:
 
     TryResult:
       type: object
-      required: [error, answer, latency_ms]
+      required: [error, answer, latency_ms, usage, cost]
       properties:
         error:
           type: [string, "null"]
@@ -883,6 +883,30 @@ components:
             Modelin cevabı. Hata varsa null. Model sınırın tamamını düşünmeye harcayabilir,
             o zaman hata olmadan da boş yazı dönebilir.
         latency_ms: { type: integer, minimum: 0, description: Cevabın ya da hatanın gelme süresi. }
+        usage:
+          description: Denemenin token sayıları. Sayı gelmediyse null.
+          anyOf: [{ $ref: "#/components/schemas/TryUsage" }, { type: "null" }]
+        cost:
+          type: [integer, "null"]
+          minimum: 0
+          description: >
+            Denemenin bize maliyeti, USD mikro-cent. Katalogdaki fiyatla hesaplanır, sağlayıcının
+            faturası değildir. 0, ücret beklenmiyor demektir: istek gönderilemedi ya da sağlayıcı
+            onu işlemeden reddetti. null, tutar bilinmiyor demektir: cevap zamanında bitmedi,
+            yarıda kaldı ya da sağlayıcı çöktü. Sağlayıcı bu durumlarda ücret almış olabilir.
+
+    TryUsage:
+      type: object
+      required: [input_tokens, output_tokens, reasoning_tokens]
+      properties:
+        input_tokens: { type: integer, minimum: 0 }
+        output_tokens: { type: integer, minimum: 0, description: Düşünme token'ları dahildir. }
+        reasoning_tokens:
+          type: [integer, "null"]
+          minimum: 0
+          description: >
+            output_tokens'ın düşünmeye giden kısmı. Sağlayıcı bildirmediyse null. O durumda bütün
+            sayıları LiteLLM tahmin etmiş olabilir, ikisi ayırt edilemez.
 
     ModelInUseProblem:
       description: model_in_use hatası. Problem'e ek olarak modeli kullanan kuralları taşır.

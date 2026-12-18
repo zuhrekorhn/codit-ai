@@ -8,6 +8,7 @@ import type { AdminModel } from "@codit/api-client";
 import { FIELD_TEXT } from "@/lib/field-text";
 import { isKnownCapability, type ModelChanges, readForm } from "@/lib/model-form";
 import { type NotSaved, saveModel } from "@/lib/save-model";
+import { keepTry } from "@/lib/saved-try";
 import { type Tried, tryModel } from "@/lib/try-model";
 
 import { Card } from "./card";
@@ -21,26 +22,30 @@ export function EditModel({ model }: { model: AdminModel }) {
 
   const [isTrying, setIsTrying] = useState(false);
   // Modelin cevap verdiği son ayar. Kaydetme başarısız olursa aynı ayar için yeniden ücret ödenmez.
-  const worksWith = useRef<ModelChanges["reasoning_effort"]>(undefined);
+  const worksWith = useRef<{ effort: ModelChanges["reasoning_effort"]; tried: Tried }>(null);
 
   // Modelin desteklemediği ayar kaydedilirse o modelden kimse cevap alamaz, önce denenir.
   async function tryEffort(effort: AdminModel["reasoning_effort"]) {
     setIsTrying(true);
-    const problem = problemOf(await tryModel(model.id, effort));
+    const tried = await tryModel(model.id, effort);
     setIsTrying(false);
-    if (!problem) worksWith.current = effort;
+    const problem = problemOf(tried);
+    if (!problem) worksWith.current = { effort, tried };
     return problem;
   }
 
   async function save(changes: ModelChanges) {
     if (Object.keys(changes).length > 0) {
       const effort = changes.reasoning_effort;
-      if (effort !== undefined && effort !== worksWith.current) {
+      const isNew = effort !== undefined && effort !== worksWith.current?.effort;
+      if (isNew) {
         const problem = await tryEffort(effort);
         if (problem) return problem;
       }
+      const tried = effort === undefined ? null : worksWith.current?.tried;
       const failed = await saveModel(model.id, changes);
-      if (failed) return failed;
+      if (failed) return isNew ? withSpending(failed, tried?.spending) : failed;
+      if (tried) keepTry(model.id, tried);
     }
     router.push(modelPage);
     router.refresh();
@@ -104,17 +109,21 @@ export function EditModel({ model }: { model: AdminModel }) {
 function problemOf(tried: Tried): NotSaved | null {
   if (tried.ok) {
     if (tried.answer.trim()) return null;
-    return notSaved("Model bu ayarla bağlandı ama metin yazmadı.");
+    return withSpending(notSaved("Model bu ayarla bağlandı ama metin yazmadı."), tried.spending);
   }
   if (tried.isRejected) {
-    return {
-      fields: {
-        reasoning_effort:
-          "Model bu ayarla gelen isteği kabul etmedi, değişiklikler kaydedilmedi. Başka bir seçenek seç.",
-      },
-    };
+    const text =
+      "Model bu ayarla gelen isteği kabul etmedi, değişiklikler kaydedilmedi. Başka bir seçenek seç.";
+    return { fields: { reasoning_effort: [text, tried.spending].filter(Boolean).join(" ") } };
   }
-  return notSaved(tried.text, tried.signedOut);
+  return withSpending(notSaved(tried.text, tried.signedOut), tried.spending);
+}
+
+// Kaydedilemese de deneme yapıldı, tutarı hatanın yanında yazar.
+function withSpending(problem: NotSaved, spending?: string | null): NotSaved {
+  if (!spending || !("failure" in problem)) return problem;
+  const { failure } = problem;
+  return { failure: { ...failure, text: `${failure.text} ${spending}` } };
 }
 
 const notSaved = (reason: string, signedOut = false): NotSaved => ({

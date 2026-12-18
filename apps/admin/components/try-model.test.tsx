@@ -21,7 +21,8 @@ afterEach(() => {
 
 const Trial = () => <ModelScreen model={model({ id: "m1" })} />;
 
-const result = (body: object) => Response.json({ error: null, answer: null, ...body });
+const result = (body: object) =>
+  Response.json({ error: null, answer: null, usage: null, cost: 0, ...body });
 
 async function tryOnce() {
   render(<Trial />);
@@ -33,12 +34,47 @@ async function tryOnce() {
 test("modelin cevabı ve süresi gösterilir", async () => {
   send.mockResolvedValue(result({ answer: "Merhaba!", latency_ms: 1240 }));
 
-  expect(await tryOnce()).toBe("Model 1,2 saniyede cevap verdi.Merhaba!");
+  expect(await tryOnce()).toMatch(/^Model 1,2 saniyede cevap verdi\.Merhaba!/);
   const request = send.mock.calls[0]![0];
   expect(request.method).toBe("POST");
   expect(new URL(request.url).pathname).toBe("/api/v1/admin/models/m1/try");
   // Ayar gönderilmezse servis modelin kayıtlı ayarını kullanır.
   expect(await request.text()).toBe("");
+});
+
+const usage = { input_tokens: 1200, output_tokens: 50, reasoning_tokens: 40 };
+
+test("denemenin tutarı ve token'ları gösterilir", async () => {
+  // 81.000 mikro-cent 0,00081 dolardır.
+  send.mockResolvedValue(result({ answer: "Merhaba!", latency_ms: 5, cost: 81_000, usage }));
+
+  const text = await tryOnce();
+  expect(text).toMatch(/Bu deneme katalogdaki fiyata göre 0,00081\s\$ tuttu/);
+  expect(text).toMatch(/Giriş 1\.200, çıkış 50 token\. Çıkışın 40 token'ı düşünme/);
+  expect(text).toMatch(/Gerçek mesajlar daha uzun/);
+  expect(text).not.toMatch(/LiteLLM/);
+});
+
+test("düşünme sayısı gelmediyse sayıların tahmin olabileceği yazar", async () => {
+  const unsure = { ...usage, reasoning_tokens: null };
+  send.mockResolvedValue(result({ answer: "Merhaba!", latency_ms: 5, cost: 1, usage: unsure }));
+
+  expect(await tryOnce()).toMatch(/LiteLLM tahmin etmiş olabilir/);
+});
+
+test("boş cevabın da tutarı yazar", async () => {
+  send.mockResolvedValue(result({ answer: "", latency_ms: 5, cost: 81_000, usage }));
+
+  expect(await tryOnce()).toMatch(/metin yazmadı.*0,00081/);
+});
+
+test.each([
+  [0, /ücret beklenmiyor/],
+  [null, /tutarı bilinmiyor.*ücret almış olabilir/],
+])("hatalı denemenin tutarı %s ise ne anlama geldiği yazar", async (cost, text) => {
+  send.mockResolvedValue(result({ error: "provider_error", latency_ms: 5, cost }));
+
+  expect(await tryOnce()).toMatch(text);
 });
 
 test("boş cevap hata sayılmaz ama söylenir", async () => {

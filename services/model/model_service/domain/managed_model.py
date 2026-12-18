@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
+from model_service.domain.pricing import LongInputPrice, TokenPrice
 from model_service.domain.selection import ModelKind, ModelStatus, ReasoningEffort
 
 Provider = Literal["anthropic", "openai", "google", "deepseek", "fal"]
@@ -96,6 +97,35 @@ class Price:
     valid_from: datetime
     created_by: uuid.UUID
     created_at: datetime
+
+    def for_tokens(self) -> TokenPrice:
+        """Maliyet hesabının beklediği hali. Görsel ve video fiyatında token fiyatı yoktur."""
+        amounts = self.amounts
+        if amounts.input_per_mtok is None or amounts.output_per_mtok is None:
+            raise KindMismatchError
+        return TokenPrice(
+            amounts.input_per_mtok,
+            amounts.output_per_mtok,
+            amounts.cache_read_per_mtok,
+            amounts.cache_write_per_mtok,
+            self.valid_from,
+            _long_input(amounts),
+        )
+
+
+def _long_input(amounts: PriceAmounts) -> LongInputPrice | None:
+    above, input_price = amounts.long_above_tokens, amounts.long_input_per_mtok
+    output_price = amounts.long_output_per_mtok
+    # Üçü ya birlikte doludur ya birlikte boştur (tables.py).
+    if above is None or input_price is None or output_price is None:
+        return None
+    return LongInputPrice(
+        above,
+        input_price,
+        output_price,
+        amounts.long_cache_read_per_mtok,
+        amounts.long_cache_write_per_mtok,
+    )
 
 
 @dataclass(frozen=True)

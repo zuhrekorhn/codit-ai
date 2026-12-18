@@ -3,14 +3,17 @@ import type { AdminModel } from "@codit/api-client";
 import { browserClient } from "@codit/api-client/browser";
 
 import type { Failure } from "./failure";
+import { spendingText } from "./spending-text";
 
 // Servis modeli 20 saniye, panelin sunucusu da cevabı en fazla 30 saniye bekler. Tarayıcı onlardan
 // önce vazgeçseydi asıl sonuç kaybolurdu.
 const TIMEOUT_MS = 40_000;
 
 // isRejected: model isteği kabul etmedi. Ayarı desteklemeyen model böyle cevap verir.
+// spending: denemenin tutarını anlatan yazı. Servis sonuç dönmediyse null, nedeni text'te yazar.
 export type Tried =
-  { ok: true; answer: string; latencyMs: number } | ({ ok: false; isRejected: boolean } & Failure);
+  | { ok: true; answer: string; latencyMs: number; spending: string }
+  | ({ ok: false; isRejected: boolean; spending: string | null } & Failure);
 
 // Modelin kendi hatası. Adları sözleşmedeki TryResult.error'dan gelir.
 const MODEL_ERRORS: Record<string, string> = {
@@ -45,16 +48,17 @@ export async function tryModel(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!data) return failed(NOT_TRIED[response.status] ?? UNKNOWN, response.status === 401);
+    const spending = spendingText(data);
     if (data.error === null) {
-      return { ok: true, answer: data.answer ?? "", latencyMs: data.latency_ms };
+      return { ok: true, answer: data.answer ?? "", latencyMs: data.latency_ms, spending };
     }
     const text = MODEL_ERRORS[data.error] ?? "Model denenirken bir hata oldu.";
-    return { ...failed(text), isRejected: data.error === "rejected" };
+    return { ...failed(text), isRejected: data.error === "rejected", spending };
   } catch {
     return failed(UNKNOWN);
   }
 }
 
 function failed(text: string, signedOut = false) {
-  return { ok: false as const, isRejected: false, text, signedOut };
+  return { ok: false as const, isRejected: false, spending: null, text, signedOut };
 }

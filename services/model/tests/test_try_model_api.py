@@ -20,6 +20,14 @@ TRY = f"{URL}/{FAKE_MODEL_ID}/try"
 MER = {"choices": [{"delta": {"content": "Mer"}}]}
 HABA = {"choices": [{"delta": {"content": "haba"}}]}
 STOP: dict[str, Any] = {"choices": [{"delta": {}, "finish_reason": "stop"}]}
+USAGE: dict[str, Any] = {
+    "choices": [],
+    "usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 50,
+        "completion_tokens_details": {"reasoning_tokens": 40},
+    },
+}
 
 
 class Silent(httpx2.AsyncByteStream):
@@ -84,7 +92,20 @@ def test_calisan_modelin_cevabi_doner(admin_client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body.pop("latency_ms") >= 0
-    assert body == {"error": None, "answer": "Merhaba"}
+    assert body == {"error": None, "answer": "Merhaba", "usage": None, "cost": None}
+
+
+def test_denemenin_tokenlari_ve_tutari_doner(
+    admin_client: TestClient, litellm: FakeLiteLLM
+) -> None:
+    litellm.answer = _stream(MER, HABA, STOP, USAGE)
+
+    body = admin_client.post(TRY).json()
+
+    assert body["usage"] == {"input_tokens": 20, "output_tokens": 50, "reasoning_tokens": 40}
+    # Örnek modelin fiyatı 1 milyon token için giriş 3 $, çıkış 15 $ (seed.py).
+    # 20 x 300 + 50 x 1.500 = 6.000 + 75.000. Düşünme çıkışın içindedir, ayrıca eklenmez.
+    assert body["cost"] == 81_000
 
 
 def test_istek_kisa_ve_modelin_gecit_adiyla_gider(
@@ -163,35 +184,40 @@ def test_litellmde_olmayan_ad_modele_istek_gitmeden_bulunur(
     body = admin_client.post(TRY).json()
 
     assert (body["error"], body["answer"]) == ("unknown_model", None)
+    assert (body["usage"], body["cost"]) == (None, 0)
     assert litellm.sent == []
 
 
 @pytest.mark.parametrize(
-    ("answer", "error"),
+    ("answer", "error", "cost"),
     [
-        (httpx2.Response(400), "rejected"),
-        (httpx2.Response(401), "auth_failed"),
-        (httpx2.Response(403), "auth_failed"),
-        (httpx2.Response(404), "unknown_model"),
-        (httpx2.Response(408), "timeout"),
-        (httpx2.Response(422), "rejected"),
-        (httpx2.Response(429), "rate_limited"),
-        (httpx2.Response(500), "provider_error"),
-        (httpx2.Response(503), "provider_error"),
-        (_stream(MER), "provider_error"),
-        (httpx2.ConnectError("gizli metin"), "provider_error"),
-        (httpx2.Response(200, stream=TimedOut()), "timeout"),
+        (httpx2.Response(400), "rejected", 0),
+        (httpx2.Response(401), "auth_failed", 0),
+        (httpx2.Response(403), "auth_failed", 0),
+        (httpx2.Response(404), "unknown_model", 0),
+        (httpx2.Response(408), "timeout", None),
+        # Tanımadığımız bir ret. Ücretsiz olduğunu söyleyemeyiz.
+        (httpx2.Response(418), "rejected", None),
+        (httpx2.Response(422), "rejected", 0),
+        (httpx2.Response(429), "rate_limited", 0),
+        (httpx2.Response(500), "provider_error", None),
+        (httpx2.Response(503), "provider_error", None),
+        (_stream(MER), "provider_error", None),
+        (httpx2.ConnectError("gizli metin"), "provider_error", 0),
+        (httpx2.Response(200, stream=TimedOut()), "timeout", None),
     ],
 )
 def test_modelin_hatasi_turuyle_doner(
-    admin_client: TestClient, litellm: FakeLiteLLM, answer: Any, error: str
+    admin_client: TestClient, litellm: FakeLiteLLM, answer: Any, error: str, cost: int | None
 ) -> None:
     litellm.answer = answer
 
     response = admin_client.post(TRY)
 
     assert response.status_code == 200
-    assert (response.json()["error"], response.json()["answer"]) == (error, None)
+    body = response.json()
+    assert (body["error"], body["answer"]) == (error, None)
+    assert (body["usage"], body["cost"]) == (None, cost)
 
 
 def test_susan_model_sure_sinirinda_birakilir(
@@ -202,7 +228,7 @@ def test_susan_model_sure_sinirinda_birakilir(
 
     body = admin_client.post(TRY).json()
 
-    assert body["error"] == "timeout"
+    assert (body["error"], body["cost"]) == ("timeout", None)
     # Windows'un saati 15 ms'lik adımlarla ilerler, 100 ms biraz eksik ölçülebilir.
     assert 50 <= body["latency_ms"] < 5_000
 

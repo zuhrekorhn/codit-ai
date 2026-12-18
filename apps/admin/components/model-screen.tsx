@@ -2,10 +2,12 @@
 // Model sayfası: başlıkta düğmeler, altında son işlemin sonucu ve modelin bilgileri.
 // Son deneme burada durur, çünkü açma penceresi de onu gösterir.
 import Link from "next/link";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { AdminModel } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
+
+import { forgetTry, savedTry } from "@/lib/saved-try";
 
 import { ModelStatus } from "./model-status";
 import { Panel } from "./panel";
@@ -15,7 +17,9 @@ import { type Attempt, TryButton, TryResult } from "./try-model";
 type Props = { model: AdminModel; children?: ReactNode };
 
 export function ModelScreen({ model, children }: Props) {
-  const [attempt, setAttempt] = useState<Attempt>(null);
+  // Düzenleme formundan gelindiyse orada yapılan denemeyle başlar.
+  const [attempt, setAttempt] = useState<Attempt>(() => savedTry(model.id));
+  useEffect(() => forgetTry(model.id), [model.id]);
   // "Model açıldı." gibi bir yazı. Doluyken denemenin sonucu yerine o görünür.
   const [done, setDone] = useState("");
   const noticeRef = useRef<HTMLDivElement>(null);

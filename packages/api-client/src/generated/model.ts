@@ -504,6 +504,17 @@ export interface components {
             answer: string | null;
             /** @description Cevabın ya da hatanın gelme süresi. */
             latency_ms: number;
+            /** @description Denemenin token sayıları. Sayı gelmediyse null. */
+            usage: components["schemas"]["TryUsage"] | null;
+            /** @description Denemenin bize maliyeti, USD mikro-cent. Katalogdaki fiyatla hesaplanır, sağlayıcının faturası değildir. 0, ücret beklenmiyor demektir: istek gönderilemedi ya da sağlayıcı onu işlemeden reddetti. null, tutar bilinmiyor demektir: cevap zamanında bitmedi, yarıda kaldı ya da sağlayıcı çöktü. Sağlayıcı bu durumlarda ücret almış olabilir. */
+            cost: number | null;
+        };
+        TryUsage: {
+            input_tokens: number;
+            /** @description Düşünme token'ları dahildir. */
+            output_tokens: number;
+            /** @description output_tokens'ın düşünmeye giden kısmı. Sağlayıcı bildirmediyse null. O durumda bütün sayıları LiteLLM tahmin etmiş olabilir, ikisi ayırt edilemez. */
+            reasoning_tokens: number | null;
         };
         /** @description model_in_use hatası. Problem'e ek olarak modeli kullanan kuralları taşır. */
         ModelInUseProblem: components["schemas"]["Problem"] & {

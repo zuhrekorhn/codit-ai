@@ -93,9 +93,13 @@ class ProviderError(Exception):
 
     reason log içindir: durum kodu ya da hatanın türü. Sağlayıcının hata metni buraya yazılmaz,
     çünkü içinde kullanıcının mesajı geçebilir.
+
+    may_be_billed, sağlayıcının bu istek için ücret almış olabileceğini söyler. kind'dan
+    anlaşılmaz: hız sınırı da sağlayıcının çökmesi de "transient"tir, yalnızca ilki ücretsizdir.
     """
 
-    def __init__(self, reason: str, kind: ProviderErrorKind) -> None:
+    def __init__(self, reason: str, kind: ProviderErrorKind, *, may_be_billed: bool = True) -> None:
         super().__init__(reason)
         self.reason = reason
         self.kind = kind
+        self.may_be_billed = may_be_billed
