@@ -36,6 +36,7 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
    - ADR 0010'u düzeltmek. Karar, harcama tavanını sağlayıcının panelindeki limite bırakıyordu, ama o panele erişimim yok. Bunu #312 ile birlikte bitirdim. Sınır `billing`'de olacak.
 2. **Harcamayı panelde görmek** (Faz 6'nın ilk kısmı). Çıktı: bugün ne harcandığını ve hangi isteğin hata verdiğini gösteren iki sayfa.
    - `usage` sözleşmesinin küçük hali (#15), Dashboard ve API istek kayıtları. Veriler zaten toplanıyor, eksik olan okuma ucu ve ekran.
+   - Bugün kayda girmeyen harcamaları eklemek (#400–#407). "Dene" istekleri, başarısız denemeler, yarıda kalan düşünme ve kopan bağlantı. Kesin bilemediğim tutarı tahmin edip nedeniyle birlikte göstereceğim.
    - Aynı günlerde LiteLLM üzerinden bir iki görsel denemesi. Hangi görsel modelinin açık olduğunu, kaç token tuttuğunu ve ne kadar sürdüğünü görmem gerekiyor. 4. adımın fiyatı ve kredi izni buna dayanacak.
    - Sahte modelle yerel yük denemesi. `chat`'in tek kopyası aynı anda en fazla 200 cevap üretiyor, 201. istek geri çevriliyor. Sınırı ayara bağlayacağım, `chat` ve `model`'i ikişer kopya çalıştıracağım ve ilk nerenin tıkandığına bakacağım. 1.000 kişilik hedefe buradan çıkan sonuçla gideceğim.
    - `usage` sözleşmesini yazarken, bir cevabın birden fazla ücretli çağrı yapabileceğini baştan hesaba katmak. Web araması, özet ve görev türü tahmini ek ücret getirecek, bugünkü tablo mesaj başına tek çağrı tutuyor.
@@ -82,7 +83,7 @@ Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'
 | Adım | İşler |
 |---|---|
 | 1. adım | #247, #249, #311, #312, #313, #314 |
-| 2. adım | #15, #315, #333, #350 |
+| 2. adım | #15, #315, #333, #350, #400, #401, #402, #403, #404, #405, #406, #407 |
 | 3. adım | #14, #316, #317, #318, #319, #320, #321, #322, #323, #325 |
 | 4. adım | #16, #351, #352, #353, #354, #355, #356, #357 |
 | 5. adım | #344, #345, #346 |

@@ -64,9 +64,25 @@ Her olay iki kısımdan oluşur:
 | `timeout` | Cevap ya da iş süre sınırını aştı. | `message.failed`, `media.failed` |
 | `model_unavailable` | `model` servisi cevap isteğini kabul etmedi (ör. 409, 503). `model_id` tahmindeki birinci tercihtir. | `message.failed` |
 | `connection_lost` | `chat` ile `model` arasındaki bağlantı koptu. Kullanıcının tarayıcısının kopması hata değildir. | `message.failed` |
-| `interrupted` | Cevap `chat` tarafında yarıda kaldı: `chat` çöktü ve mesajı bekçi görev kapattı, `chat` kapanırken cevap yetişmedi ya da cevabı üreten görev beklenmeyen bir hata aldı (ADR 0011). Token sayıları boş, maliyet 0. | `message.failed` |
+| `interrupted` | Cevap `chat` tarafında yarıda kaldı: `chat` çöktü ve mesajı bekçi görev kapattı, `chat` kapanırken cevap yetişmedi ya da cevabı üreten görev beklenmeyen bir hata aldı (ADR 0011). Maliyeti bugün 0 yazıyorum. #405'ten sonra `chat` harcamayı `model`'e soracak, öğrenemezse `cost_unknown` yazacak. | `message.failed` |
 
 Bu kodlar HTTP hata kodlarından ayrıdır. Örneğin `model_not_available` (422), elle seçilen model aktif olmadığında istek daha başlamadan dönen HTTP kodudur ve hiçbir olay üretmez.
+
+## Maliyet notları
+
+`message.completed` ve `message.failed` olaylarında maliyet iki alandadır. `cost` cevabın tutarıdır, tamamlanan cevapta kullanıcının kredisi buna göre düşer. `platform_cost` ona eklenen ve kullanıcıdan alınmayan tutardır. Bize toplam maliyet ikisinin toplamıdır.
+
+`cost_notes` tutarın neden tahmini ya da eksik olduğunu söyler. Yeni bir not önce bu tabloya eklenir.
+
+| Not | Ne oldu |
+| --- | --- |
+| `counted_text` | Sağlayıcı token sayısını göndermedi, çoğunlukla cevap yarıda kaldığı için. Sayıyı metinden tahmin ettim. |
+| `hidden_thinking` | Cevap yarıda kaldı. Düşünmenin tutarını aynı model ve ayardaki biten cevapların ortalamasıyla tahmin ettim. |
+| `no_usage_reported` | İstek metin gelmeden hata verdi ve sağlayıcı sayı göndermedi. Sağlayıcı isteği işlemiş olabileceği için tutarı tahmin ettim. |
+| `failed_attempt` | İstek yeniden denendi ya da yedeğe geçti. Tek başına tahmin anlamına gelmez. |
+| `cost_unknown` | Tutarın tamamını ya da bir kısmını öğrenemedim. Yazan tutar eksik olabilir. |
+
+Bu alanlar sonradan eklendi, eski olaylarda bulunmaz. `cost_notes` alanı hiç yoksa `usage` notu kendisi çıkarır. Token sayısı boş olan hataya `cost_unknown`, sayısı tahmini olan kayda `counted_text` yazar. Alan boş listeyse tutar kesindir.
 
 ## Örnekler ve test
 

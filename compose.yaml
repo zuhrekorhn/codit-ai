@@ -277,7 +277,7 @@ services:
     restart: "no"
 
   # Kullanım servisi: kullanım kayıtları, maliyet özetleri ve admin raporları.
-  # Traefik'te yolu yok, dışarıdan çağrılmıyor. Olayları usage-worker dinler.
+  # Portu bilgisayara açık değil, ona yalnızca Traefik'ten ulaşılır. Olayları usage-worker dinler.
   usage:
     build:
       context: .

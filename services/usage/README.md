@@ -1,6 +1,6 @@
 # usage servisi
 
-Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de şimdilik yalnızca `GET /health` ve `GET /ready` uçları var, rapor uçları sonraki fazlarda yazılacak.
+Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de şimdilik yalnızca `GET /health` ve `GET /ready` uçları var. Dashboard ve istek kayıtlarının uçlarını [sözleşmede](../../contracts/openapi/usage.yaml) tanımladım (#15), kodlarını #333'te yazacağım. O zamana kadar bu adresler `404` döner.
 
 ## Sorumluluk
 Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporlarını sunar. Mesaj içeriği görmez.

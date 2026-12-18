@@ -146,6 +146,8 @@ INVALID_CASES = {
     "elle seçimde istenen model boş olamaz": changed(
         MANUAL, set_payload("requested_model_id", None)
     ),
+    "platform gideri eksi olamaz": changed(MANUAL, set_payload("platform_cost", -1)),
+    "tanımsız maliyet notu olamaz": changed(MANUAL, set_payload("cost_notes", ["yok"])),
     "otomatik seçimde istenen model olamaz": changed(
         MEMBER, set_payload("requested_model_id", "f4a5b6c7-d8e9-4f0a-9b2c-3d4e5f6a7b01")
     ),

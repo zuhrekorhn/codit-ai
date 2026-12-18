@@ -26,3 +26,7 @@ apis:
     root: contracts/openapi/model.yaml
     x-openapi-ts:
       output: packages/api-client/src/generated/model.ts
+  usage:
+    root: contracts/openapi/usage.yaml
+    x-openapi-ts:
+      output: packages/api-client/src/generated/usage.ts
