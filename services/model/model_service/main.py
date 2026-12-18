@@ -45,6 +45,10 @@ from model_service.application.manage_rules import ManageRules
 from model_service.application.try_model import TryModel
 from model_service.config import ModelApiSettings
 
+# uvicorn akan cevapları 30 saniye bekler, sonra keser. İkisinin toplamı compose.yaml'daki
+# stop_grace_period'dan (40 sn) kısa kalmalı.
+SPENDING_CLOSE_SECONDS = 5.0
+
 
 def create_app(
     settings: ModelApiSettings, *, litellm_transport: httpx2.AsyncBaseTransport | None = None
@@ -76,6 +80,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        await create_completion.close(SPENDING_CLOSE_SECONDS)
         await litellm.aclose()
         await admin_litellm.aclose()
         await claims.aclose()
