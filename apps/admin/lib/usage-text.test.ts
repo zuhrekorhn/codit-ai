@@ -21,6 +21,8 @@ test.each([
   // "En az" derken yukarı yuvarlanmaz.
   [11_900_000, 1, "En az 0,11 $"],
   [340_000, 1, "En az 0,0034 $"],
+  [99_955, 1, "En az 0,00099 $"],
+  [7, 1, "En az 0,00000007 $"],
   [0, 1, "Bilinmiyor"],
   [0, 0, "0,00 $"],
 ])("%i mikro-cent, tutarı eksik %i kayıtla", (total_cost, unknown_cost_count, expected) => {

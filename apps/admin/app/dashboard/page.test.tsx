@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { loadAdmin } from "@/lib/admin";
 import { gatewayClient } from "@/lib/bff";
 import { problem, servers, startFakeServers } from "@/test/fake-servers";
-import { usageSummary } from "@/test/usage";
+import { model } from "@/test/models";
+import { modelUsage, usageDay, usageSummary } from "@/test/usage";
 
 import Page from "./page";
 
@@ -35,13 +36,16 @@ const NOW = usageSummary({
 const EARLIER = usageSummary({ request_count: 50, failed_count: 1, total_cost: 800_000_000 });
 
 type Answer = () => Response;
-type Answers = { now?: Answer; earlier?: Answer; query?: Record<string, string> };
+type Answers = { now?: Answer; earlier?: Answer; models?: Answer; query?: Record<string, string> };
 
 // Servise sorulan aralıkları döner, ilki seçilen dönemdir.
-async function open({ now, earlier, query = {} }: Answers = {}) {
+async function open({ now, earlier, models, query = {} }: Answers = {}) {
   const asked: string[] = [];
   servers.service = (request: Request) => {
     const { pathname, searchParams } = new URL(request.url);
+    if (pathname === "/v1/admin/models") {
+      return models?.() ?? Response.json({ items: [model({ id: "m1", display_name: "Birinci" })] });
+    }
     expect(pathname).toBe("/v1/admin/usage/summary");
     asked.push(`${searchParams.get("from")} ${searchParams.get("to")}`);
     if (asked.length === 1) return now?.() ?? Response.json(NOW);
@@ -149,4 +153,59 @@ test("yetkisi olmayan kullanıcı için özet okunmaz", async () => {
 
   expect(screen.getByRole("alert").textContent).toMatch(/yetkisi yok/);
   expect(asked).toEqual([]);
+});
+
+const WITH_MODELS = usageSummary(
+  { request_count: 5, admin_count: 1, total_cost: 400_000_000 },
+  {
+    days: [usageDay("2026-12-17", { total_cost: 400_000_000 }), usageDay("2026-12-18")],
+    models: [
+      modelUsage("m1", {
+        request_count: 4,
+        failed_count: 1,
+        admin_count: 1,
+        total_cost: 300_000_000,
+        unknown_cost_count: 1,
+      }),
+      modelUsage(null, { request_count: 1, failed_count: 1, total_cost: 100_000_000 }),
+    ],
+  },
+);
+
+const modelRows = () =>
+  within(screen.getByRole("heading", { name: "Modele göre harcama" }).closest("section")!)
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => row.textContent!.replaceAll("\u00a0", " "));
+
+test("harcama modellere göre dökülür", async () => {
+  await open({ now: () => Response.json(WITH_MODELS) });
+
+  const [first, second] = modelRows();
+  expect(first).toMatch(/^Birinci.*1 yönetici denemesiEn az 3,00 \$%754%25$/);
+  expect(second).toMatch(/^Model seçilmeden hata verenler.*1,00 \$%251%100$/);
+  expect(screen.getByRole("link", { name: "Birinci" }).getAttribute("href")).toBe("/modeller/m1");
+});
+
+test("model adları okunamazsa harcama yine görünür", async () => {
+  const models = () => problem(500, "internal_error");
+  await open({ now: () => Response.json(WITH_MODELS), models });
+
+  expect(modelRows()[0]).toMatch(/^m1/);
+});
+
+test("grafik birden fazla günde ve kayıt varsa çizilir", async () => {
+  const chart = () => screen.queryByRole("heading", { name: "Günlük harcama" });
+  await open({ now: () => Response.json(WITH_MODELS) });
+  expect(chart()).not.toBeNull();
+  cleanup();
+
+  const days = [usageDay("2026-12-18", { total_cost: 5 })];
+  await open({ now: () => Response.json(usageSummary({ request_count: 1 }, { days })) });
+  expect(chart()).toBeNull();
+  cleanup();
+
+  const empty = [usageDay("2026-12-17"), usageDay("2026-12-18")];
+  await open({ now: () => Response.json(usageSummary({}, { days: empty })) });
+  expect(chart()).toBeNull();
 });
