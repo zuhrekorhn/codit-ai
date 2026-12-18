@@ -28,6 +28,8 @@ TOKENS = {
 NO_TOKENS = dict.fromkeys(TOKENS)
 IMAGE = NO_TOKENS | {"source": "media", "unit": "image", "unit_count": 2, "unit_price": 4_000_000}
 FAILED = {"status": "failed", "error_code": "timeout"}
+# Parçalar da eksi, yoksa kayıt "parça maliyeti geçemez" kuralına da takılırdı.
+NEGATIVE_COST = {"cost": -1, "platform_cost": -1, "estimated_cost": -1}
 TRIAL = {"workspace_id": None, "user_id": None, "trial_session_id": uuid.uuid4()}
 
 
@@ -52,6 +54,9 @@ def _add_record(connection: Connection, **changes: Any) -> None:
         "status": "completed",
         **TOKENS,
         "cost": 885_000,
+        "platform_cost": 0,
+        "estimated_cost": 0,
+        "cost_notes": [],
         "occurred_at": datetime(2026, 12, 10, 9, 32, tzinfo=UTC),
     }
     connection.execute(insert(usage_records).values(values | changes))
@@ -69,7 +74,9 @@ def _add_day(connection: Connection, **changes: Any) -> None:
         "output_tokens": 700,
         "unit_count": 0,
         "total_cost": 1_000_000,
-        "lost_cost": 115_000,
+        "platform_cost": 115_000,
+        "estimated_cost": 0,
+        "unknown_cost_count": 0,
     }
     connection.execute(insert(usage_daily).values(values | changes))
 
@@ -83,6 +90,7 @@ def _add_day(connection: Connection, **changes: Any) -> None:
         pytest.param(FAILED | {"cost": 16_500}, id="saglayicinin_ucret_aldigi_hata"),
         pytest.param(FAILED | NO_TOKENS | {"model_id": None}, id="model_secilmeden_hata"),
         pytest.param(IMAGE, id="gorsel"),
+        pytest.param({"cost_notes": ["yeni_bir_not"]}, id="taninmayan_not"),
     ],
 )
 def test_gecerli_kayit_yazilir(connection: Connection, changes: dict[str, Any]) -> None:
@@ -106,14 +114,26 @@ def test_gecerli_kayit_yazilir(connection: Connection, changes: dict[str, Any]) 
         pytest.param(IMAGE | {"unit_price": None}, "quantity", id="birim_grubu_eksik"),
         pytest.param(IMAGE | TOKENS, "quantity", id="hem_token_hem_birim"),
         pytest.param(FAILED | {"input_tokens": None}, "quantity", id="hatada_grup_yarim"),
-        pytest.param({"cost": -1}, "not_negative", id="eksi_maliyet"),
+        pytest.param(NEGATIVE_COST, "not_negative", id="eksi_maliyet"),
         pytest.param({"cached_input_tokens": -1}, "not_negative", id="eksi_token"),
         pytest.param({"reasoning_tokens": -1}, "not_negative", id="eksi_dusunme"),
+        pytest.param({"platform_cost": -1}, "not_negative", id="eksi_platform_gideri"),
+        pytest.param({"platform_cost": 885_001}, "platform_cost", id="gider_maliyetten_cok"),
+        pytest.param({"estimated_cost": 885_001}, "estimated_cost", id="tahmin_maliyetten_cok"),
     ],
 )
 def test_bozuk_kayit_reddedilir(connection: Connection, changes: dict[str, Any], rule: str) -> None:
     with pytest.raises(IntegrityError, match=f'"ck_tbl_usage_records_{rule}"'):
         _add_record(connection, **changes)
+
+
+@pytest.mark.parametrize("column", ["platform_cost", "estimated_cost", "cost_notes"])
+def test_tutarin_kesin_olup_olmadigini_yazmayan_kayit_reddedilir(
+    connection: Connection, column: str
+) -> None:
+    # Güncellenmemiş bir worker tutarı sessizce "kesin" yazamaz.
+    with pytest.raises(IntegrityError, match=f'"{column}"'):
+        _add_record(connection, **{column: None})
 
 
 def test_ayni_mesaj_iki_kez_kaydedilemez(connection: Connection) -> None:
@@ -148,7 +168,9 @@ def test_gun_alan_ve_model_icin_tek_ozet_satiri_olur(
     ("changes", "rule"),
     [
         pytest.param({"failed_count": 4}, "failed_count", id="hata_istekten_cok"),
-        pytest.param({"lost_cost": 1_000_001}, "lost_cost", id="kayip_toplamdan_cok"),
+        pytest.param({"platform_cost": 1_000_001}, "platform_cost", id="gider_toplamdan_cok"),
+        pytest.param({"estimated_cost": 1_000_001}, "estimated_cost", id="tahmin_toplamdan_cok"),
+        pytest.param({"unknown_cost_count": 4}, "unknown_cost_count", id="bilinmeyen_cok"),
         pytest.param({"output_tokens": -1}, "not_negative", id="eksi_sayi"),
     ],
 )

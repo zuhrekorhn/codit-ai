@@ -30,6 +30,10 @@ uv run uvicorn --factory usage_service.main:app_from_env --reload
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` adresi veritabanına ulaşılıp ulaşılmadığını söyler, ulaşılamıyorsa `503` döner. Testler kökte `uv run pytest` ile çalışır.
 
+## Tutar nasıl ayrılıyor?
+
+Kodu `domain/cost.py` dosyasında. Her kayıtta üç tutar var: toplam maliyet, onun kullanıcıdan alınmayan kısmı (`platform_cost`) ve tahmine dayanan kısmı (`estimated_cost`). Hatanın ve misafirin tamamı platform gideridir. `cost_notes` tutarın neden tahmini ya da eksik olduğunu söyler. `chat` bu notları henüz göndermiyor (#403), o zamana kadar notu `usage` kaydın kendisinden çıkarıyor. Emin olamadığım tutarı "bilinmiyor" sayıyorum, çünkü fazladan bir uyarı gizli kalan bir harcamadan iyidir.
+
 ## Veritabanı ve migration
 
 usage kendi `usage` veritabanına `USAGE_DATABASE_URL` adresiyle bağlanır. Örneği kökteki `.env.example` dosyasında. Ayar `usage_service/config.py` içindeki `UsageSettings` sınıfında.
@@ -41,6 +45,8 @@ uv run alembic -c services/usage/pyproject.toml upgrade head
 ```
 
 Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. Compose'daki `usage-migrate` adımı aynı komutu servisin imajıyla çalıştırır ve servis bu adım bitince açılır (`infra/README.md`, "Traefik" bölümü).
+
+Platform giderini ekleyen migration (`e8a4c2d71b96`) çalışırken eski `usage-worker` açık kalmamalı. Önce `docker compose stop usage-worker` ile durduruyorum, olaylar bu sırada kuyrukta bekliyor. Yeni sütunların varsayılan değeri yok. Unutulan eski bir worker bu yüzden hata alır, tutarı kesinmiş gibi yazmaz. Migration sonunda özet ile ham kayıtların toplamını karşılaştırıyor, fark varsa kendini geri alıyor.
 
 `tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır.
 

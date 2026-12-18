@@ -10,6 +10,7 @@ from codit_platform.consumer import processed_events_table
 from codit_platform.db import NAMING_CONVENTION
 from codit_platform.deleted_accounts import deleted_accounts_table
 from sqlalchemy import (
+    ARRAY,
     UUID,
     BigInteger,
     Boolean,
@@ -77,6 +78,10 @@ usage_records = Table(
     Column("system_prompt_version", Text),
     Column("reasoning_effort", Text),
     Column("reasoning_tokens", Integer),
+    # cost'un içindedirler. Varsayılanları yok: yazmayı unutan kod hata alır.
+    Column("platform_cost", BigInteger, nullable=False),
+    Column("estimated_cost", BigInteger, nullable=False),
+    Column("cost_notes", ARRAY(Text), nullable=False),
     UniqueConstraint("source", "ref_id"),
     CheckConstraint("source IN ('chat', 'media')", name="source"),
     CheckConstraint("status IN ('completed', 'failed')", name="status"),
@@ -100,9 +105,12 @@ usage_records = Table(
     CheckConstraint(
         "LEAST(input_tokens, output_tokens, unit_count, input_per_mtok, output_per_mtok,"
         " unit_price, cost, latency_ms, cached_input_tokens, cache_write_tokens,"
-        " cache_read_per_mtok, cache_write_per_mtok, reasoning_tokens) >= 0",
+        " cache_read_per_mtok, cache_write_per_mtok, reasoning_tokens, platform_cost,"
+        " estimated_cost) >= 0",
         name="not_negative",
     ),
+    CheckConstraint("platform_cost <= cost", name="platform_cost"),
+    CheckConstraint("estimated_cost <= cost", name="estimated_cost"),
 )
 # Kullanıcı ekranı: bu çalışma alanının son kullanımları.
 Index(
@@ -129,16 +137,20 @@ usage_daily = Table(
     Column("output_tokens", BigInteger, nullable=False),
     Column("unit_count", BigInteger, nullable=False),
     Column("total_cost", BigInteger, nullable=False),
-    Column("lost_cost", BigInteger, nullable=False),
+    Column("platform_cost", BigInteger, nullable=False),
     _now("updated_at"),
+    Column("estimated_cost", BigInteger, nullable=False),
+    Column("unknown_cost_count", Integer, nullable=False),
     # NULLS NOT DISTINCT: boş kimlikler de birbirinin aynısı sayılır, yoksa her deneme
     # isteği kendi özet satırını açardı.
     UniqueConstraint("usage_date", "workspace_id", "model_id", postgresql_nulls_not_distinct=True),
     CheckConstraint("failed_count <= request_count", name="failed_count"),
-    CheckConstraint("lost_cost <= total_cost", name="lost_cost"),
+    CheckConstraint("platform_cost <= total_cost", name="platform_cost"),
+    CheckConstraint("estimated_cost <= total_cost", name="estimated_cost"),
+    CheckConstraint("unknown_cost_count <= request_count", name="unknown_cost_count"),
     CheckConstraint(
         "LEAST(request_count, failed_count, input_tokens, output_tokens, unit_count,"
-        " total_cost, lost_cost) >= 0",
+        " total_cost, platform_cost, estimated_cost, unknown_cost_count) >= 0",
         name="not_negative",
     ),
 )
