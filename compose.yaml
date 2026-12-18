@@ -387,6 +387,10 @@ services:
       CHAT_DATABASE_URL: postgresql+psycopg://chat:${CHAT_DB_PASSWORD:?.env dosyasında CHAT_DB_PASSWORD yok}@postgres:5432/chat
       # ?name= bağlantının adıdır. RabbitMQ yönetim ekranında ve smoke_check.py'de bu adla görünür.
       RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=chat-worker
+      # Bekçi görev, kapattığı cevabın harcamasını model'e chat'in servis token'ıyla sorar.
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_CHAT_CLIENT_SECRET: ${KEYCLOAK_CHAT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_CHAT_CLIENT_SECRET yok}
+      MODEL_URL: http://model:8000
     # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
     healthcheck:
       disable: true

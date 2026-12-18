@@ -20,7 +20,18 @@ class SpendingUnavailableError(Exception):
     """model'e ulaşılamadı ya da cevabı okunamadı. Yeniden sorulabilir."""
 
 
-class ModelService(Protocol):
+class AnswerSpendings(Protocol):
+    """model'in harcama kaydı. Bekçi görev model'in yalnızca bu kısmını görür."""
+
+    async def spending(self, answer_id: uuid.UUID) -> AnswerSpending | None:
+        """Son olayı alınamayan cevabın harcaması. Kayıt yoksa None, harcama bilinmiyordur.
+
+        SpendingUnavailableError verebilir. Kendisi tekrar denemez.
+        """
+        ...
+
+
+class ModelService(AnswerSpendings, Protocol):
     async def estimate(
         self,
         answer_id: uuid.UUID,
@@ -44,12 +55,5 @@ class ModelService(Protocol):
         """Akan cevabı durdurmasını ister. Cevabı complete'teki akış cancelled olarak bitirir.
 
         İletilemezse hata vermez, log'a yazar. Cevap o zaman sonuna kadar üretilir.
-        """
-        ...
-
-    async def spending(self, answer_id: uuid.UUID) -> AnswerSpending | None:
-        """Son olayı alınamayan cevabın harcaması. Kayıt yoksa None, harcama bilinmiyordur.
-
-        SpendingUnavailableError verebilir. Kendisi tekrar denemez.
         """
         ...
