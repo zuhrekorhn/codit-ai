@@ -5,12 +5,13 @@ Tanınmayan alanlar yok sayılır, şemalar dinleyen tarafta esnektir.
 """
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from codit_platform.consumer import Event
 from pydantic import BaseModel, Field
 
 from usage_service.adapters.payload import parse_payload
+from usage_service.domain.cost import missing_notes, split_cost
 from usage_service.domain.usage_record import FinishReason, SelectionMode, UsageRecord
 
 # strict: 12.0 ya da "12" sayı sayılmaz. Tutarlar sözleşmede tam sayıdır.
@@ -27,7 +28,10 @@ class _Message(BaseModel):
     requested_model_id: uuid.UUID | None
     task_type: str | None
     classifier_version: str
-    # Bu iki alan sonradan eklendi. Onlardan önce yazılmış olaylar kuyrukta bekliyor olabilir.
+    # Sonradan eklenen alanlar. Onlardan önce yazılmış olaylar kuyrukta bekliyor olabilir.
+    platform_cost: Amount = 0
+    # Tanınmayan not kaydı düşürmez. None, olayın bu alanı hiç taşımadığını söyler.
+    cost_notes: tuple[str, ...] | None = None
     system_prompt_version: str | None = None
     reasoning_effort: str | None = None
     fallback_from_model_id: uuid.UUID | None
@@ -57,16 +61,48 @@ class _Failed(_Message):
     output_tokens: Amount | None
     input_per_mtok: Amount | None
     output_per_mtok: Amount | None
+    # Bu alan da sonradan eklendi.
+    latency_ms: Amount | None = None
 
 
 def to_usage_record(event: Event) -> UsageRecord:
-    failed = event.event_type == "message.failed"
-    message = parse_payload(_Failed if failed else _Completed, event)
+    message: _Failed | _Completed
+    status: Literal["completed", "failed"]
+    if event.event_type == "message.failed":
+        message, status = parse_payload(_Failed, event), "failed"
+    else:
+        message, status = parse_payload(_Completed, event), "completed"
+    cost = split_cost(
+        message.cost,
+        message.platform_cost,
+        status=status,
+        is_trial=message.trial_session_id is not None,
+        usage_estimated=message.usage_estimated,
+    )
+    notes = message.cost_notes
     return UsageRecord(
         source="chat",
         ref_id=message.message_id,
-        status="failed" if failed else "completed",
+        status=status,
         occurred_at=event.occurred_at,
+        cost=cost.total,
+        platform_cost=cost.platform,
+        estimated_cost=cost.estimated,
+        cost_notes=_missing_notes(message, status) if notes is None else notes,
         # Kalan alanlar olayda ve kayıtta aynı adı taşır.
-        **message.model_dump(exclude={"message_id"}),
+        **message.model_dump(exclude={"message_id", "cost", "platform_cost", "cost_notes"}),
+    )
+
+
+def _missing_notes(
+    message: _Failed | _Completed, status: Literal["completed", "failed"]
+) -> tuple[str, ...]:
+    return missing_notes(
+        status=status,
+        finish_reason=message.finish_reason if isinstance(message, _Completed) else None,
+        input_tokens=message.input_tokens,
+        output_tokens=message.output_tokens,
+        usage_estimated=message.usage_estimated,
+        reasoning_effort=message.reasoning_effort,
+        has_fallback=message.fallback_from_model_id is not None,
     )

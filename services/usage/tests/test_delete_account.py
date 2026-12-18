@@ -105,6 +105,7 @@ async def test_silinen_hesaplarin_ayni_gundeki_kullanimi_tek_satirda_toplanir(
     for person in (ayse, mehmet):
         await _process(engine, make_event(COMPLETED, model_id=model_id, **person.owner))
     failed = {"model_id": model_id, "input_tokens": 5, "cost": 16_500}
+    failed["cost_notes"] = ["cost_unknown"]
     await _process(engine, make_event(FAILED, **failed, **mehmet.owner))
 
     await _process(engine, _user_deleted(ayse, make_event))
@@ -112,7 +113,8 @@ async def test_silinen_hesaplarin_ayni_gundeki_kullanimi_tek_satirda_toplanir(
 
     (day,) = await _rows(engine, usage_daily)
     assert (day.workspace_id, day.request_count, day.failed_count) == (DELETED, 3, 1)
-    assert (day.input_tokens, day.total_cost, day.lost_cost) == (2405, 1_786_500, 16_500)
+    assert (day.input_tokens, day.total_cost, day.platform_cost) == (2405, 1_807_500, 37_500)
+    assert (day.estimated_cost, day.unknown_cost_count) == (21_000, 1)
 
 
 async def test_birden_fazla_alani_olan_hesabin_kullanimi_da_toplanir(

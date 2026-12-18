@@ -17,7 +17,7 @@ USAGE_TIMEZONE = ZoneInfo("Europe/Istanbul")
 
 @dataclass(frozen=True, kw_only=True)
 class UsageRecord:
-    """Sayılar ve fiyatlar olaydan olduğu gibi gelir, usage hesap yapmaz.
+    """Sayılar ve fiyatlar olaydan olduğu gibi gelir, usage token'dan maliyet hesaplamaz.
 
     Tutarlar USD mikro-cent. Token sayısı ve fiyatı None olan kayıt, sağlayıcıya hiç
     ulaşmamış bir hatadır. Ücretsiz denemede workspace_id ve user_id None olur.
@@ -36,6 +36,10 @@ class UsageRecord:
     input_per_mtok: int | None
     output_per_mtok: int | None
     cost: int
+    # cost'un içindedirler (domain/cost.py).
+    platform_cost: int
+    estimated_cost: int
+    cost_notes: tuple[str, ...]
     latency_ms: int | None = None
     cached_input_tokens: int | None = None
     cache_write_tokens: int | None = None
@@ -57,8 +61,3 @@ class UsageRecord:
     @property
     def usage_date(self) -> date:
         return self.occurred_at.astimezone(USAGE_TIMEZONE).date()
-
-    @property
-    def lost_cost(self) -> int:
-        """Platformun kaybı: sağlayıcı ücret aldı ama kullanıcıdan alınmadı."""
-        return self.cost if self.status == "failed" else 0

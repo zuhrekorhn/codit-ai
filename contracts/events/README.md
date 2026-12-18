@@ -82,7 +82,12 @@ Bu kodlar HTTP hata kodlarından ayrıdır. Örneğin `model_not_available` (422
 | `failed_attempt` | İstek yeniden denendi ya da yedeğe geçti. Tek başına tahmin anlamına gelmez. |
 | `cost_unknown` | Tutarın tamamını ya da bir kısmını öğrenemedim. Yazan tutar eksik olabilir. |
 
-Bu alanlar sonradan eklendi, eski olaylarda bulunmaz. `cost_notes` alanı hiç yoksa `usage` notu kendisi çıkarır. Token sayısı boş olan hataya `cost_unknown`, sayısı tahmini olan kayda `counted_text` yazar. Alan boş listeyse tutar kesindir.
+Bu alanlar sonradan eklendi, eski olaylarda bulunmaz. `cost_notes` alanı hiç yoksa `usage` notu kendisi çıkarır. Alan boş listeyse tutar kesindir ve `usage` bir şey eklemez. Kurallar şunlar:
+
+- Token sayısı boş olan hata `cost_unknown` alır.
+- Sayısı tahmini olan kayıt `counted_text` alır. Düşünme ayarı `none` değilse `cost_unknown` da alır, çünkü düşünmenin tutarı kayıtta yoktur. Ayar boşsa model düşünmüş olabilir, o da böyle işaretlenir.
+- Durdurulan cevabın token'ları 0 ise ve tahmini değilse `cost_unknown` alır. İstek modele gitmiş olabilir.
+- Yedeğe geçilmişse `failed_attempt` ve `cost_unknown` alır, çünkü ilk modelin tutarı kayıtta yoktur.
 
 ## Örnekler ve test
 

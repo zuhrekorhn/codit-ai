@@ -53,6 +53,9 @@ erDiagram
         uuid fallback_from_model_id "NULL: yedeğe geçilmedi"
         text finish_reason "NULL: hata ya da medya"
         boolean usage_estimated
+        bigint platform_cost
+        bigint estimated_cost
+        text[] cost_notes
         timestamptz occurred_at
         timestamptz recorded_at
     }
@@ -67,7 +70,9 @@ erDiagram
         bigint output_tokens
         bigint unit_count
         bigint total_cost
-        bigint lost_cost
+        bigint platform_cost
+        bigint estimated_cost
+        int unknown_cost_count
         timestamptz updated_at
     }
     tbl_processed_events {
@@ -108,7 +113,10 @@ Her `message.completed`, `message.failed`, `media.completed` ve `media.failed` o
 | `input_per_mtok` | bigint | evet | O anki giriş fiyatının kopyası (1 milyon token, USD mikro-cent). |
 | `output_per_mtok` | bigint | evet | O anki çıkış fiyatının kopyası (1 milyon token, USD mikro-cent). |
 | `unit_price` | bigint | evet | O anki birim fiyatının kopyası (USD mikro-cent). |
-| `cost` | bigint | hayır | Bu isteğin bize maliyeti, USD mikro-cent. Hata veren istekte sağlayıcı ücret almadıysa 0. |
+| `cost` | bigint | hayır | Bu isteğin bize toplam maliyeti, USD mikro-cent. Olaydaki `cost` ile `platform_cost`'un toplamıdır. |
+| `platform_cost` | bigint | hayır | `cost`'un kullanıcıdan alınmayan kısmı. Hata veren istekte ve misafirin isteğinde tamamıdır, üyenin biten isteğinde olaydaki `platform_cost`'tur. |
+| `estimated_cost` | bigint | hayır | `cost`'un tahmine dayanan kısmı. `usage_estimated` doğruysa olaydaki `cost`, buna olaydaki `platform_cost` eklenir. |
+| `cost_notes` | text[] | hayır | Tutarın neden tahmini ya da eksik olduğu. Değerleri [olayların README'sinde](../../contracts/events/README.md#maliyet-notları). Boşsa tutar kesindir. |
 | `latency_ms` | integer | evet | İstekten cevabın bitmesine kadar geçen süre, milisaniye. |
 | `cached_input_tokens` | integer | evet | Giriş token'larının önbellekten okunan kısmı. Yalnızca metin modellerinde. |
 | `cache_write_tokens` | integer | evet | Giriş token'larının önbelleğe yazılan kısmı. Yalnızca metin modellerinde. |
@@ -135,7 +143,10 @@ Kurallar:
 - `status = completed` ise `model_id` doludur (CHECK).
 - `error_code` yalnızca `status = failed` ise doludur ve o zaman boş olamaz (CHECK).
 - `selection_mode`, `finish_reason` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
-- `status = failed` ve `cost > 0` olan kayıtlar platformun kaybıdır: sağlayıcı ücret kesmiş, kullanıcıdan alınmamıştır. Admin raporunda ayrı gösterilir.
+- `platform_cost` ve `estimated_cost`, `cost`'u geçemez (CHECK).
+- `cost_notes` için CHECK yok. `usage`'ın tanımadığı yeni bir not kaydı reddettirmemeli.
+- Bu üç sütunun varsayılan değeri yok. Onları bilmeyen eski bir worker kayıt yazarsa hata alır, tutarı sessizce "kesin" yazmaz.
+- `cost_notes` taşımayan eski olaylarda notu `usage` çıkarır. Migration eski kayıtlara aynı kuralı uyguladı. Aynı modelde yeniden denenen eski isteklerin ilk denemesi hiçbir yerde kayıtlı değil, o harcama geri getirilemez.
 - `reasoning_tokens`, `output_tokens`'ın içindedir. İkisi toplanmaz ve maliyete ayrıca eklenmez.
 - `reasoning_effort` için CHECK yok. Ayarın değerlerini `model` belirler, yeni bir değer eklenince `usage` kaydı reddetmemeli.
 - Luna ve Terra'nın ayarı 18 Aralık 2026'ya kadar LiteLLM'in dosyasında duruyordu. Bu iki modelin o günden önceki kayıtlarında `reasoning_effort` boştur, ama Luna `none`, Terra `low` ile çalışıyordu.
@@ -165,13 +176,15 @@ Her gün, çalışma alanı ve model için tek satır. Admin panelindeki "modele
 | `output_tokens` | bigint | hayır | Toplam çıkış token'ı. |
 | `unit_count` | bigint | hayır | Toplam birim (görsel, video saniyesi). |
 | `total_cost` | bigint | hayır | Toplam maliyet, USD mikro-cent. |
-| `lost_cost` | bigint | hayır | Platform kaybı: hata veren kayıtların maliyeti (kullanıcıdan alınmadı), USD mikro-cent. `total_cost`'un içindedir. |
+| `platform_cost` | bigint | hayır | Kayıtlardaki `platform_cost` toplamı. `total_cost`'un içindedir. |
+| `estimated_cost` | bigint | hayır | Kayıtlardaki `estimated_cost` toplamı. `total_cost`'un içindedir. |
+| `unknown_cost_count` | integer | hayır | `cost_unknown` notu taşıyan kayıt sayısı. 0'dan büyükse gerçek harcama `total_cost`'tan yüksek olabilir. |
 | `updated_at` | timestamptz | hayır | Satırın son güncellendiği zaman. |
 
 Kurallar:
 
 - `(usage_date, workspace_id, model_id)` benzersizdir. `workspace_id` boş olan satırlar da birbirinin aynısı sayılır (UNIQUE `NULLS NOT DISTINCT`), böylece bir gün ve model için tek bir deneme satırı olur. Aynı şekilde boş `model_id` için de günde tek satır olur. Bu üçlü birincil anahtar yapılmaz, çünkü birincil anahtarda boş değer olamaz; bu yüzden ayrı bir `id` vardır.
-- `failed_count <= request_count`, `lost_cost <= total_cost` (CHECK).
+- `failed_count <= request_count`, `platform_cost <= total_cost`, `estimated_cost <= total_cost`, `unknown_cost_count <= request_count` (CHECK).
 - Sayılar ve tutarlar 0 ya da pozitiftir (CHECK).
 
 Örnek (8 Aralık, Ayşe'nin alanı):
@@ -232,7 +245,7 @@ Hesap silinince sayılar kalır, kişiyle bağlantı kopar. Kimlik alanları bo�
 `user.deleted` olayı gelince tek bir transaction içinde:
 
 1. `tbl_usage_records`: `user_id` olaydaki kullanıcıya eşit olan ve `workspace_id` olaydaki alanlardan biri olan kayıtlarda iki alan da sabite çevrilir. Sayılar, maliyet ve fiyat kopyaları değişmez.
-2. `tbl_usage_daily`: o alanların her (gün, model) satırı, aynı gün ve modelin "silinmiş hesaplar" satırına eklenir (yoksa açılır): istek, hata, token, birim, `total_cost`, `lost_cost` toplanır. Sonra alanın kendi satırı silinir.
+2. `tbl_usage_daily`: o alanların her (gün, model) satırı, aynı gün ve modelin "silinmiş hesaplar" satırına eklenir (yoksa açılır): istek, hata, token, birim, bütün sayılar ve tutarlar toplanır. Sonra alanın kendi satırı silinir.
 3. Silinen çalışma alanı `tbl_deleted_accounts`'a, olay `tbl_processed_events`'e yazılır.
 
 Kullanım olayı `user.deleted`'den sonra da gelebilir. Temizlik görevi her turunda `tbl_deleted_accounts`'taki alanlara bakar ve kimliği duran kayıt bulursa aynı kuralı ona da uygular. Tablo ve nedeni [saklama süreleri](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri) belgesinde. Görev saatte bir çalışır, yani geç gelen kayıt en fazla bir saat kadar kimliğiyle durur.
@@ -249,7 +262,7 @@ Admin panelinde silinmiş hesapların harcaması ayrı bir satır olarak görün
 - Ham kayıtlar 2 yıl saklanır, sonra silinir. Günlük özetler süresiz saklanır.
 - Hesap silinince bu servisteki sayılar isimsiz olarak kalır: `user_id` ve `workspace_id` boşaltılmaz, sabit "silinmiş hesap" kimliğine çevrilir; günlük özet satırları "silinmiş hesaplar" satırına eklenir (karar 2026-12-09, bkz. [Hesap silme](#hesap-silme)). KVKK danışmanıyla teyit edilecek (#19).
 
-- Maliyet ve fiyat kopyası olaydan olduğu gibi yazılır; `usage` hesaplama yapmaz. Ücretsiz deneme mesajı olayda `workspace_id` boş, `trial_session_id` dolu gelir (karar 2026-12-08).
+- Fiyat kopyası olaydan olduğu gibi yazılır, `usage` token sayısından maliyet hesaplamaz. Yalnızca olaydaki iki tutarı toplar ve platform giderini ayırır (karar 2026-12-18). Ücretsiz deneme mesajı olayda `workspace_id` boş, `trial_session_id` dolu gelir (karar 2026-12-08).
 
 ## Açık sorular
 

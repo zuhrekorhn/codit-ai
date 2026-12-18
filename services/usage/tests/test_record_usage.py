@@ -55,7 +55,8 @@ async def test_cevap_ham_kayda_ve_gunluk_ozete_yazilir(
     assert str(day.workspace_id) == payload["workspace_id"]
     assert (day.request_count, day.failed_count) == (1, 0)
     assert (day.input_tokens, day.output_tokens) == (1200, 350)
-    assert (day.total_cost, day.lost_cost) == (885_000, 0)
+    assert (day.total_cost, day.platform_cost) == (885_000, 0)
+    assert (day.estimated_cost, day.unknown_cost_count) == (0, 0)
 
 
 async def test_tekrar_gelen_olay_ikinci_kez_sayilmaz(
@@ -84,7 +85,7 @@ async def test_ayni_mesajin_baska_bir_olayi_sayilmaz(
     assert (await _records(engine), day.request_count, day.failed_count) == (1, 1, 0)
 
 
-async def test_saglayicinin_ucret_aldigi_hata_platformun_kaybidir(
+async def test_hatanin_butun_tutari_platform_gideridir(
     engine: AsyncEngine, make_event: Callable[..., bytes]
 ) -> None:
     await _process(engine, make_event(COMPLETED))
@@ -92,7 +93,23 @@ async def test_saglayicinin_ucret_aldigi_hata_platformun_kaybidir(
 
     (day,) = await _days(engine)
     assert (day.request_count, day.failed_count) == (2, 1)
-    assert (day.input_tokens, day.total_cost, day.lost_cost) == (1205, 901_500, 16_500)
+    # Hatanın 16.500'ü cost'ta, 21.000'i örnekteki platform_cost'tadır.
+    assert (day.input_tokens, day.total_cost, day.platform_cost) == (1205, 922_500, 37_500)
+    assert (day.estimated_cost, day.unknown_cost_count) == (21_000, 0)
+
+
+async def test_tutari_bilinmeyen_kayitlar_ozette_sayilir(
+    engine: AsyncEngine, make_event: Callable[..., bytes]
+) -> None:
+    # Örnekte cost_notes yok ve token sayıları boş. Tutar 0 görünür ama kesin değildir.
+    for _ in range(2):
+        await _process(engine, make_event("message.failed.v1/valid-trial-model-unavailable"))
+
+    (day,) = await _days(engine)
+    assert (day.total_cost, day.unknown_cost_count) == (0, 2)
+    async with engine.connect() as connection:
+        notes = (await connection.execute(select(usage_records.c.cost_notes))).scalars().all()
+    assert notes == [["cost_unknown"], ["cost_unknown"]]
 
 
 async def test_saglayiciya_ulasmayan_hata_token_eklemez(

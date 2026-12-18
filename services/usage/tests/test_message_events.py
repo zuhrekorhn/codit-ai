@@ -29,7 +29,9 @@ def test_basarili_cevabin_sayilari_olaydan_gelir() -> None:
     assert (record.status, record.error_code) == ("completed", None)
     assert (record.input_tokens, record.output_tokens) == (800, 120)
     assert (record.input_per_mtok, record.output_per_mtok) == (250_000_000, 1_000_000_000)
-    assert record.cost == 320_000
+    # 320.000 cevabın, 38.000 yarıda kalan düşünmenin tutarı. İkisi de tahmin.
+    assert (record.cost, record.platform_cost, record.estimated_cost) == (358_000, 38_000, 358_000)
+    assert record.cost_notes == ("counted_text", "hidden_thinking")
     assert (record.finish_reason, record.usage_estimated) == ("cancelled", True)
     assert record.system_prompt_version == "v1"
     assert record.occurred_at == datetime(2026, 12, 10, 9, 35, tzinfo=UTC)
@@ -51,6 +53,7 @@ def test_hatali_cevapta_yalnizca_dusunme_ayari_bilinir() -> None:
     record = to_usage_record(Event.model_validate_json(body))
 
     assert (record.reasoning_effort, record.reasoning_tokens) == ("none", None)
+    assert record.latency_ms == 30_400
 
 
 def test_hatali_cevabin_kodu_olaydan_gelir() -> None:
@@ -62,6 +65,30 @@ def test_hatali_cevabin_kodu_olaydan_gelir() -> None:
     assert record.workspace_id is None
     assert record.trial_session_id == uuid.UUID("b7c8d9e0-f1a2-4b3c-8d4e-5f6a7b8c9d02")
     assert (record.input_tokens, record.cost, record.latency_ms) == (None, 0, None)
+
+
+@pytest.mark.parametrize(
+    ("example", "notes"),
+    [
+        # Alan hiç yoksa notu usage çıkarır, boş listeye dokunmaz.
+        ("message.completed.v1/valid-member-manual-cancelled", None),
+        ("message.completed.v1/valid-member-manual-cancelled", []),
+        ("message.completed.v1/valid-member-auto", ["yeni_bir_not"]),
+    ],
+)
+def test_not_yalnizca_olayda_hic_yoksa_cikarilir(
+    make_event: Callable[..., bytes], example: str, notes: list[str] | None
+) -> None:
+    event = json.loads(make_event(example))
+    event["payload"].pop("cost_notes", None)
+    if notes is not None:
+        event["payload"]["cost_notes"] = notes
+
+    record = to_usage_record(Event.model_validate(event))
+
+    assert record.cost_notes == (
+        ("counted_text", "cost_unknown") if notes is None else tuple(notes)
+    )
 
 
 @pytest.mark.parametrize(

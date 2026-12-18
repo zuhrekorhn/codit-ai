@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from usage_service.adapters.tables import usage_daily, usage_records
+from usage_service.domain.cost import UNKNOWN_COST
 from usage_service.domain.usage_record import UsageRecord
 
 # Özet satırındaki toplamlar.
@@ -18,7 +19,9 @@ DAY_TOTALS = (
     "output_tokens",
     "unit_count",
     "total_cost",
-    "lost_cost",
+    "platform_cost",
+    "estimated_cost",
+    "unknown_cost_count",
 )
 
 
@@ -61,6 +64,8 @@ class SqlUsageRecords:
             # Medya kayıtları Faz 8'de gelecek.
             unit_count=0,
             total_cost=record.cost,
-            lost_cost=record.lost_cost,
+            platform_cost=record.platform_cost,
+            estimated_cost=record.estimated_cost,
+            unknown_cost_count=1 if UNKNOWN_COST in record.cost_notes else 0,
         )
         await self._session.execute(add_to_existing_day(statement))
