@@ -39,7 +39,7 @@ Her olay iki kısımdan oluşur:
 | `media.failed` | media-jobs | chat, billing, usage | [media.failed.v1.json](media.failed.v1.json) |
 | `model.tried` | model | usage | [model.tried.v1.json](model.tried.v1.json) |
 
-`model.tried` olayını `usage` dinliyor ama `model` henüz yayınlamıyor, onu #407'de ekleyeceğim.
+`model`, `model.tried` olayını modele istek gitmeden önce giden kutusuna yazar ve sonuç gelene kadar en fazla 2 dakika bekletir. `model` o arada çökerse olay `interrupted` koduyla ve `cost_unknown` notuyla gider. Bu yüzden `occurred_at` denemenin başladığı andır.
 
 ### Planlanan, henüz dinleyeni olmayanlar
 
@@ -69,7 +69,7 @@ Her olay iki kısımdan oluşur:
 | `connection_lost` | `chat` ile `model` arasındaki bağlantı koptu. Kullanıcının tarayıcısının kopması hata değildir. | `message.failed` |
 | `interrupted` | Cevap `chat` tarafında yarıda kaldı: `chat` çöktü ve mesajı bekçi görev kapattı, `chat` kapanırken cevap yetişmedi ya da cevabı üreten görev beklenmeyen bir hata aldı (ADR 0011). `chat` harcamayı `model`'e sorar. Öğrenemezse olayı en fazla 1 saat bekletip yeniden sorar, yine öğrenemezse `cost_unknown` yazar. | `message.failed` |
 
-`model.tried` olayının `error_code` değerleri panelin gösterdiği hatalardır: `unknown_model`, `auth_failed`, `rate_limited`, `rejected`, `timeout`, `provider_error`. Anlamları `contracts/openapi/model.yaml`'da, `TryResult` şemasında yazıyor.
+`model.tried` olayının `error_code` değerleri panelin gösterdiği hatalardır: `unknown_model`, `auth_failed`, `rate_limited`, `rejected`, `timeout`, `provider_error`. Anlamları `contracts/openapi/model.yaml`'da, `TryResult` şemasında yazıyor. Panelin görmediği bir kod daha var: `interrupted`, sonuç olaya yazılamadı demektir, ör. `model` deneme sürerken çöktü.
 
 Bu kodlar HTTP hata kodlarından ayrıdır. Örneğin `model_not_available` (422), elle seçilen model aktif olmadığında istek daha başlamadan dönen HTTP kodudur ve hiçbir olay üretmez.
 

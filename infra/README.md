@@ -537,6 +537,7 @@ Kuralım şu: yeni bir alanı önce gönderen servisi güncellerim, sonra okuyan
 | Değişiklik | Önce | Sonra | Sıra bozulursa |
 |---|---|---|---|
 | `system_prompt_version` (#169) | `model` | `chat`, `chat-worker` | Yeni `chat`, eski `model`'in son olayını okuyamaz. Cevaplar `interrupted` hatasıyla biter. |
+| `model.tried` olayında `latency_ms` boş olabilir (#407) | `usage-worker` | `model` | Eski `usage-worker` yarıda kalan denemenin olayını işleyemez, olay ölü mektup kuyruğuna düşer. |
 
 `usage` bu alan olmadan gelen olayı da kabul eder, onun sırası önemli değildir. Yalnızca migration'ı servisten önce çalışmalıdır. Canlıya ilk çıkıştan sonra böyle bir değişiklik yaparsam bu tabloya bir satır eklerim.
 

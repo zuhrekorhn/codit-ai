@@ -3,20 +3,23 @@
 import asyncio
 import json
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 from typing import Any
 
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, update
+from jsonschema import Draft202012Validator
+from sqlalchemy import Engine, create_engine, func, select, text, update
 
-from model_service.adapters.tables import models
+from model_service.adapters.tables import models, outbox
 from model_service.seed import FAKE_MODEL_ID
 
 pytestmark = pytest.mark.usefixtures("seeded")
 URL = "/v1/admin/models"
 TRY = f"{URL}/{FAKE_MODEL_ID}/try"
+EVENT = Path(__file__).parents[3] / "contracts/events/model.tried.v1.json"
 MER = {"choices": [{"delta": {"content": "Mer"}}]}
 HABA = {"choices": [{"delta": {"content": "haba"}}]}
 STOP: dict[str, Any] = {"choices": [{"delta": {}, "finish_reason": "stop"}]}
@@ -50,6 +53,8 @@ class FakeLiteLLM:
         self.names: list[str] | int | Exception = ["fake-chat"]
         self.answer: httpx2.Response | Exception = _stream(MER, HABA, STOP)
         self.sent: list[dict[str, Any]] = []
+        # Modele istek geldiği anda çalışır.
+        self.on_ask: Callable[[], None] = lambda: None
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         assert request.headers["Authorization"] == "Bearer yok"
@@ -60,6 +65,7 @@ class FakeLiteLLM:
                 return httpx2.Response(self.names)
             return httpx2.Response(200, json={"data": [{"id": name} for name in self.names]})
         self.sent.append(json.loads(request.content))
+        self.on_ask()
         if isinstance(self.answer, Exception):
             raise self.answer
         return self.answer
@@ -85,6 +91,21 @@ def _set(url: str, **values: Any) -> None:
     with engine.begin() as connection:
         connection.execute(update(models).where(models.c.id == FAKE_MODEL_ID).values(**values))
     engine.dispose()
+
+
+def _events(engine: Engine, *, ready: bool) -> list[dict[str, Any]]:
+    """Denemelerin olayları, sözleşmeye uydukları denetlenerek. ready: gönderilmeye hazır olanlar,
+    değilse sonucu beklenenler."""
+    waiting = outbox.c.next_attempt_at > func.now()
+    with engine.connect() as connection:
+        rows = connection.execute(select(outbox).where(~waiting if ready else waiting)).all()
+    schema = json.loads(EVENT.read_text(encoding="utf-8"))["properties"]["payload"]
+    validator = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+    for row in rows:
+        assert (row.event_type, row.event_version) == ("model.tried", 1)
+        assert row.payload.keys() == schema["properties"].keys()
+        validator.validate(row.payload)
+    return [row.payload for row in rows]
 
 
 def test_calisan_modelin_cevabi_doner(admin_client: TestClient) -> None:
@@ -230,7 +251,12 @@ def test_litellmde_olmayan_ad_modele_istek_gitmeden_bulunur(
     ],
 )
 def test_modelin_hatasi_turuyle_doner(
-    admin_client: TestClient, litellm: FakeLiteLLM, answer: Any, error: str, cost: int | None
+    admin_client: TestClient,
+    litellm: FakeLiteLLM,
+    engine: Engine,
+    answer: Any,
+    error: str,
+    cost: int | None,
 ) -> None:
     litellm.answer = answer
 
@@ -240,6 +266,9 @@ def test_modelin_hatasi_turuyle_doner(
     body = response.json()
     assert (body["error"], body["answer"]) == (error, None)
     assert (body["usage"], body["cost"]) == (None, cost)
+    (event,) = _events(engine, ready=True)
+    assert (event["error_code"], event["cost"]) == (error, 0)
+    assert event["cost_notes"] == ([] if cost == 0 else ["cost_unknown"])
 
 
 def test_susan_model_sure_sinirinda_birakilir(
@@ -294,3 +323,130 @@ def test_olmayan_model_404_alir(admin_client: TestClient) -> None:
     response = admin_client.post(f"{URL}/{uuid.uuid4()}/try")
 
     assert (response.status_code, response.json()["code"]) == (404, "not_found")
+
+
+def test_denemenin_harcamasi_olaya_yazilir(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine, empty_database_url: str
+) -> None:
+    _set(empty_database_url, reasoning_effort="low")
+    litellm.answer = _stream(MER, HABA, STOP, USAGE)
+
+    body = admin_client.post(TRY).json()
+
+    (event,) = _events(engine, ready=True)
+    uuid.UUID(event.pop("try_id"))
+    assert event == {
+        "model_id": str(FAKE_MODEL_ID),
+        "error_code": None,
+        "finish_reason": "stop",
+        "cost": 81_000,
+        "cost_notes": [],
+        "usage_estimated": False,
+        "latency_ms": body["latency_ms"],
+        "input_tokens": 20,
+        "output_tokens": 50,
+        # Örnek modelin fiyatı (seed.py), USD mikro-cent.
+        "input_per_mtok": 300_000_000,
+        "output_per_mtok": 1_500_000_000,
+        "cached_input_tokens": 0,
+        "cache_write_tokens": 0,
+        "cache_read_per_mtok": None,
+        "cache_write_per_mtok": None,
+        "reasoning_effort": "low",
+        "reasoning_tokens": 40,
+    }
+    assert body["cost"] == event["cost"]
+
+
+@pytest.mark.parametrize(
+    ("effort", "notes"),
+    [
+        ("none", ["counted_text"]),
+        # Düşünmüş olabilir. Panel de gerçek tutarın daha yüksek olabileceğini söylüyor.
+        ("low", ["counted_text", "cost_unknown"]),
+        (None, ["counted_text", "cost_unknown"]),
+    ],
+)
+def test_litellmin_saydigi_denemenin_tutari_tahmin_olarak_yazilir(
+    admin_client: TestClient,
+    litellm: FakeLiteLLM,
+    engine: Engine,
+    effort: str | None,
+    notes: list[str],
+) -> None:
+    counted = {"prompt_tokens": 20, "completion_tokens": 50}
+    litellm.answer = _stream(MER, HABA, STOP, {"choices": [], "usage": counted})
+
+    admin_client.post(TRY, json={"reasoning_effort": effort})
+
+    (event,) = _events(engine, ready=True)
+    assert (event["cost"], event["cost_notes"]) == (81_000, notes)
+    assert (event["usage_estimated"], event["reasoning_effort"]) == (True, effort)
+
+
+def test_token_sayisi_gelmeyen_cevabin_tutari_bilinmiyor_yazilir(
+    admin_client: TestClient, engine: Engine
+) -> None:
+    admin_client.post(TRY)
+
+    (event,) = _events(engine, ready=True)
+    assert (event["error_code"], event["finish_reason"]) == (None, "stop")
+    assert (event["input_tokens"], event["cost"]) == (None, 0)
+    assert event["cost_notes"] == ["cost_unknown"]
+
+
+def test_modele_gitmeyen_deneme_de_yazilir(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+) -> None:
+    litellm.names = ["baska-model"]
+
+    admin_client.post(TRY)
+
+    (event,) = _events(engine, ready=True)
+    assert (event["error_code"], event["cost"]) == ("unknown_model", 0)
+    assert event["cost_notes"] == []
+
+
+def test_olay_modele_istek_gitmeden_once_yazilir_ve_sonucu_bekler(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+) -> None:
+    """model istek sürerken çökerse bu olay olduğu gibi gider ve harcama gizli kalmaz."""
+    during: list[dict[str, Any]] = []
+    litellm.on_ask = lambda: during.extend(_events(engine, ready=False))
+    litellm.answer = _stream(MER, HABA, STOP, USAGE)
+
+    admin_client.post(TRY)
+
+    (waiting,) = during
+    assert (waiting["error_code"], waiting["latency_ms"]) == ("interrupted", None)
+    assert (waiting["cost"], waiting["cost_notes"]) == (0, ["cost_unknown"])
+    (event,) = _events(engine, ready=True)
+    assert event["try_id"] == waiting["try_id"]
+    assert _events(engine, ready=False) == []
+
+
+def test_sonuc_yazilamazsa_da_admin_cevabi_gorur(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+) -> None:
+    """Ücret ödendi, admin sonucu görmeli. Bekleyen olay süresi dolunca "bilinmiyor" diye gider."""
+
+    def break_outbox() -> None:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE tbl_outbox RENAME TO tbl_outbox_yok"))
+
+    litellm.on_ask = break_outbox
+
+    response = admin_client.post(TRY)
+
+    assert (response.status_code, response.json()["answer"]) == (200, "Merhaba")
+
+
+@pytest.mark.parametrize("names", [503, httpx2.ConnectError("yok")])
+def test_litellme_ulasilamazsa_olay_yazilmaz(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine, names: int | Exception
+) -> None:
+    litellm.names = names
+
+    admin_client.post(TRY)
+
+    assert _events(engine, ready=True) + _events(engine, ready=False) == []

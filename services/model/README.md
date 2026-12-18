@@ -11,7 +11,7 @@ modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları. Ayrıntılar:
 Modelleri karşılaştırdığım soru setleri veritabanında değil repoda, [evals/](evals/README.md) klasöründe duruyor.
 
 ## Yayınladığı olaylar
-şimdilik yok. Olayları taşıyacak `model-worker` hazır, ilk olay #407'de gelecek: yöneticinin denemesi (`model.tried`). (Planlanan diğerleri: model.added, model.deactivated, model.price_changed)
+`model.tried`: yönetici panelden bir modeli denedi. `usage` bunu yönetici harcaması olarak kaydeder. Planlanan diğerleri: `model.added`, `model.deactivated`, `model.price_changed`.
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.
 
@@ -123,7 +123,9 @@ Denetim kaydında kuralın hedefi görev türünün adıdır, kayıtta kuralın 
 
 ### Deneme isteği
 
-`POST /v1/admin/models/{model_id}/try` modele sabit, kısa bir mesaj gönderir ve sonucu döner. Kodu `application/try_model.py` dosyasında. Cevap en fazla 1.000 token olur, 20 saniye beklenir ve istek tekrar denenmez, çünkü gerçek modelde her deneme ücretlidir. Sonuçta token sayıları ve tutar da var. Tutarı katalogdaki fiyatla hesaplıyorum, sağlayıcının faturası değil. Sağlayıcı isteği işlemeden reddettiyse ya da istek hiç gidemediyse tutar `0` olur. Zaman aşımında, yarıda kalan cevapta ve sağlayıcının çökmesinde `null` olur, çünkü ücret alınıp alınmadığını bilmiyorum. Bu ayrım `ProviderError.may_be_billed` alanında. Bu ücret kullanım kayıtlarına henüz girmiyor, onu #407'de ekleyeceğim. O zamana kadar yalnızca ekranda ve `model.tried` log satırında görünüyor. Sınır önce 64 token'dı. Düşünme token'ları da sınırdan düştüğü için düşünen model boş cevap dönebiliyordu.
+`POST /v1/admin/models/{model_id}/try` modele sabit, kısa bir mesaj gönderir ve sonucu döner. Kodu `application/try_model.py` dosyasında. Cevap en fazla 1.000 token olur, 20 saniye beklenir ve istek tekrar denenmez, çünkü gerçek modelde her deneme ücretlidir. Sonuçta token sayıları ve tutar da var. Tutarı katalogdaki fiyatla hesaplıyorum, sağlayıcının faturası değil. Sağlayıcı isteği işlemeden reddettiyse ya da istek hiç gidemediyse tutar `0` olur. Zaman aşımında, yarıda kalan cevapta ve sağlayıcının çökmesinde `null` olur, çünkü ücret alınıp alınmadığını bilmiyorum. Bu ayrım `ProviderError.may_be_billed` alanında. Sınır önce 64 token'dı. Düşünme token'ları da sınırdan düştüğü için düşünen model boş cevap dönebiliyordu.
+
+Her denemenin harcaması `model.tried` olayıyla `usage`'a gider. İstek ücretli olduğu için olayı modele istek gitmeden önce `tbl_outbox`'a "bilinmiyor" diye yazıyorum, sonuç gelince dolduruyorum. Servis istek sürerken çökerse ya da sonuç yazılamazsa olay 2 dakika sonra bu haliyle gider ve deneme `interrupted` koduyla kaydedilir. Böylece harcama gizli kalmaz. Tutarın ve notların kuralı `domain/model_try.py` dosyasında, olayı yazan kod `adapters/try_events.py` dosyasında. LiteLLM'e hiç ulaşılamazsa modele istek gitmemiştir, o zaman olay yazılmaz.
 
 Admin düşünme ayarını kaydetmeden önce deneyebilir. İstekte `reasoning_effort` varsa model o ayarla, değeri `null` ise ayarsız denenir. Alan hiç gönderilmezse katalogdaki ayar kullanılır. Denenen ayar kaydedilmez.
 
