@@ -343,7 +343,7 @@ Uç: `POST /v1/workspaces/{workspace_id}/conversations/claim`, ayrıntısı `con
 
 ### Yarıda kalan cevap
 
-Cevabı istekten bağımsız bir arka plan görevi (üretici) üretir (ADR 0011). `chat` kapanırken yetişmeyen cevabı ve beklenmeyen bir hata alan cevabı üretici kendisi kapatır: aşağıdaki 3. adımdaki gibi mesaj `failed` (`interrupted`) olur ve olay yayınlanır. Bekçi görev yalnızca üreticinin bunu yapamadığı durumlar içindir.
+Cevabı istekten bağımsız bir arka plan görevi (üretici) üretir (ADR 0011). `chat` kapanırken yetişmeyen cevabı ve beklenmeyen bir hata alan cevabı üretici kendisi kapatır: aşağıdaki 3. adımdaki gibi mesaj `failed` (`interrupted`) olur ve olay yayınlanır. Bekçiden farklı olarak harcamayı önce `model`'e sorar (#405), bekçi de #416'da soracak. Bekçi görev yalnızca üreticinin bunu yapamadığı durumlar içindir.
 
 `chat` cevap akarken çökerse (sunucu yeniden başladı, süreç öldü) mesaj `pending` ya da `streaming` durumunda kalır ve olay yayınlanmaz. Kredi rezervi açık, kullanım kaydı yok, kullanıcı dönen bir simge görür. Bunu bir bekçi görev kapatır:
 

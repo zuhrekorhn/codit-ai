@@ -62,9 +62,9 @@ Her olay iki kısımdan oluşur:
 | --- | --- | --- |
 | `provider_error` | Sağlayıcı hata verdi (yedek model dahil). | `message.failed`, `media.failed` |
 | `timeout` | Cevap ya da iş süre sınırını aştı. | `message.failed`, `media.failed` |
-| `model_unavailable` | `model` servisi cevap isteğini kabul etmedi (ör. 409, 503). `model_id` tahmindeki birinci tercihtir. | `message.failed` |
+| `model_unavailable` | `model` servisi cevap isteğini kabul etmedi (ör. 409, 503). `model_id` tahmindeki birinci tercihtir. Sağlayıcı çağrılmadığı için tutar kesin 0'dır ve `cost_notes` boş listedir. Tek istisna 409'dur, o zaman harcama `model`'e sorulur. | `message.failed` |
 | `connection_lost` | `chat` ile `model` arasındaki bağlantı koptu. Kullanıcının tarayıcısının kopması hata değildir. | `message.failed` |
-| `interrupted` | Cevap `chat` tarafında yarıda kaldı: `chat` çöktü ve mesajı bekçi görev kapattı, `chat` kapanırken cevap yetişmedi ya da cevabı üreten görev beklenmeyen bir hata aldı (ADR 0011). Maliyeti bugün 0 yazıyorum. #405'ten sonra `chat` harcamayı `model`'e soracak, öğrenemezse `cost_unknown` yazacak. | `message.failed` |
+| `interrupted` | Cevap `chat` tarafında yarıda kaldı: `chat` çöktü ve mesajı bekçi görev kapattı, `chat` kapanırken cevap yetişmedi ya da cevabı üreten görev beklenmeyen bir hata aldı (ADR 0011). `chat` harcamayı `model`'e sorar, öğrenemezse `cost_unknown` yazar. Bekçi görev henüz sormuyor (#416). | `message.failed` |
 
 Bu kodlar HTTP hata kodlarından ayrıdır. Örneğin `model_not_available` (422), elle seçilen model aktif olmadığında istek daha başlamadan dönen HTTP kodudur ve hiçbir olay üretmez.
 

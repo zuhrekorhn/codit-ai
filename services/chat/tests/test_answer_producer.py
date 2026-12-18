@@ -18,17 +18,20 @@ from chat_service.application.answer_stream import AnswerEvent, AnswerStream
 from chat_service.domain.completion import (
     AnswerDone,
     AnswerFailed,
+    AnswerSpending,
     CompletionRequest,
     Estimate,
+    FailureCode,
     TextChunk,
 )
 from chat_service.domain.content import TextPart
 from chat_service.domain.conversation import ModelPreference, Selection
 from chat_service.domain.history import HistoryMessage
 from chat_service.ports.answers import StorageUnavailableError
+from chat_service.ports.model_service import SpendingUnavailableError
 
 pytestmark = pytest.mark.anyio
-ANSWER, MODEL = uuid.uuid4(), uuid.uuid4()
+ANSWER, MODEL, BACKUP = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 REQUEST = CompletionRequest(
     ANSWER,
     (HistoryMessage("user", (TextPart("Merhaba"),)),),
@@ -39,7 +42,19 @@ REQUEST = CompletionRequest(
 DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
 INTERRUPTED = AnswerFailed.without_usage(MODEL, "interrupted")
 TIMED_OUT = AnswerFailed.without_usage(MODEL, "timeout")
-FAST = ProducerLimits(save_retry_delay=0, shutdown_grace=0.05, shutdown_save=1, cancel_poll=0.01)
+FAST = ProducerLimits(
+    save_retry_delay=0,
+    shutdown_grace=0.05,
+    shutdown_save=1,
+    cancel_poll=0.01,
+    spending_timeout=0.2,
+    spending_poll=0.01,
+    shutdown_spending=0.1,
+)
+SPENT = AnswerSpending(
+    False, BACKUP, MODEL, 12, 7, 300, 1500, 2, 5, ("counted_text",), True, 840, "v1", "low"
+)
+RUNNING = replace(SPENT, running=True, cost=0, cost_notes=("cost_unknown",))
 
 
 class FakeModel:
@@ -49,7 +64,11 @@ class FakeModel:
         self,
         *script: AnswerEvent | asyncio.Event | Exception,
         close: asyncio.Event | Exception | None = None,
+        spendings: Sequence[AnswerSpending | Exception | None] = (None,),
     ) -> None:
+        # Harcama sorularının cevapları. Sonuncusu sonraki sorularda da tekrarlanır.
+        self._spendings = list(spendings)
+        self.spending_asked = 0
         self._script = script
         # Bağlantının kapanması: bekler ya da hata verir.
         self._close = close
@@ -69,6 +88,13 @@ class FakeModel:
     async def cancel(self, answer_id: uuid.UUID) -> None:
         self.cancelled.append(answer_id)
         self.cancel_received.set()
+
+    async def spending(self, answer_id: uuid.UUID) -> AnswerSpending | None:
+        self.spending_asked += 1
+        answer = self._spendings.pop(0) if len(self._spendings) > 1 else self._spendings[0]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     async def complete(self, request: CompletionRequest) -> AsyncGenerator[AnswerEvent]:
         try:
@@ -436,3 +462,126 @@ async def test_durdurma_sorgusunun_hatasi_bakmayi_bitirmez(error: Exception) -> 
         await model.cancel_received.wait()
 
     await producers.shutdown()
+
+
+def _spent(code: FailureCode, spending: AnswerSpending = SPENT) -> AnswerFailed:
+    """Harcaması model'den öğrenilen hata. Beklenen alanlar elle yazıldı."""
+    return AnswerFailed(
+        code,
+        BACKUP,
+        MODEL,
+        12,
+        7,
+        300,
+        1500,
+        spending.cost,
+        True,
+        "v1",
+        reasoning_effort="low",
+        platform_cost=5,
+        cost_notes=spending.cost_notes,
+        latency_ms=840,
+    )
+
+
+LOST = AnswerFailed.without_usage(MODEL, "connection_lost")
+
+
+@pytest.mark.parametrize(
+    ("step", "code"),
+    [(LOST, "connection_lost"), (RuntimeError("kod hatası"), "interrupted")],
+    ids=["baglanti-koptu", "beklenmeyen-hata"],
+)
+async def test_bilinmeyen_harcama_modele_sorulur(
+    step: AnswerFailed | Exception, code: FailureCode
+) -> None:
+    answers, model = InMemoryAnswers(), FakeModel(step, spendings=[SPENT])
+
+    events = await _read(_start(_producers(model, answers)))
+
+    assert events == [_spent(code)]
+    assert answers.result == _spent(code)
+    # Biten harcama için durdurma istenmez.
+    assert (model.spending_asked, model.cancelled) == (1, [])
+
+
+async def test_suresi_dolan_cevabin_harcamasi_baglanti_kapaninca_sorulur() -> None:
+    model = FakeModel(asyncio.Event(), spendings=[SPENT])
+
+    events = await _read(
+        _start(_producers(model, InMemoryAnswers(), replace(FAST, answer_timeout=0.05)))
+    )
+
+    assert model.closing.is_set()
+    assert events == [_spent("timeout")]
+
+
+async def test_suren_cevap_durdurulur_ve_sonucu_beklenir() -> None:
+    script: list[AnswerSpending | Exception | None] = [
+        SpendingUnavailableError("503"),
+        RUNNING,
+        RUNNING,
+        SPENT,
+    ]
+    model = FakeModel(LOST, spendings=script)
+
+    assert await _read(_start(_producers(model, InMemoryAnswers()))) == [_spent("connection_lost")]
+    assert (model.spending_asked, model.cancelled) == (4, [ANSWER])
+
+
+async def test_bitmeyen_harcamanin_son_tahmini_yazilir() -> None:
+    model = FakeModel(LOST, spendings=[RUNNING])
+
+    assert await _read(_start(_producers(model, InMemoryAnswers()))) == [
+        _spent("connection_lost", RUNNING)
+    ]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [None, SpendingUnavailableError("503"), RuntimeError("kod hatası")],
+    ids=["kayit-yok", "ulasilamiyor", "beklenmeyen-hata"],
+)
+async def test_harcama_ogrenilemezse_bilinmiyor_yazilir(answer: Exception | None) -> None:
+    answers = InMemoryAnswers()
+
+    await _read(_start(_producers(FakeModel(LOST, spendings=[answer]), answers)))
+
+    assert answers.result == LOST
+    assert LOST.cost_notes == ("cost_unknown",)
+
+
+@pytest.mark.parametrize(
+    "result",
+    [DONE, AnswerFailed.not_charged(MODEL, "model_unavailable"), _spent("provider_error")],
+    ids=["tamamlandi", "model-reddetti", "modelin-kendi-hatasi"],
+)
+async def test_bilinen_harcama_sorulmaz(result: AnswerEvent) -> None:
+    model = FakeModel(result, spendings=[SPENT])
+
+    assert await _read(_start(_producers(model, InMemoryAnswers()))) == [result]
+    assert model.spending_asked == 0
+
+
+async def test_kapanista_kesilen_cevabin_harcamasi_sorulur_ama_kapanis_uzamaz() -> None:
+    answers = InMemoryAnswers()
+    model = FakeModel(TextChunk("Mer"), asyncio.Event(), spendings=[RUNNING])
+    producers = _producers(model, answers, replace(FAST, spending_timeout=30))
+    _start(producers)
+
+    async with asyncio.timeout(2):
+        await producers.shutdown()
+
+    assert answers.result == _spent("interrupted", RUNNING)
+
+
+async def test_kapanis_suren_soruyu_kisaltir() -> None:
+    answers = InMemoryAnswers()
+    model = FakeModel(LOST, spendings=[RUNNING])
+    producers = _producers(model, answers, replace(FAST, spending_timeout=30))
+    _start(producers)
+
+    async with asyncio.timeout(2):
+        await producers.shutdown()
+
+    assert answers.result == _spent("connection_lost", RUNNING)

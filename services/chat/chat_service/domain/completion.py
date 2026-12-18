@@ -1,5 +1,6 @@
 """Cevap üretirken model servisine giden ve ondan gelen bilgiler (contracts/openapi/model.yaml)."""
 
+import dataclasses
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -78,6 +79,29 @@ class AnswerDone:
 
 
 @dataclass(frozen=True)
+class AnswerSpending:
+    """Son olayı alınamayan cevabın harcaması. model'in kaydından okunur.
+
+    running: model cevabı henüz bitirmedi ya da ortasında çöktü. Tutar o zaman tahmindir.
+    """
+
+    running: bool
+    model_id: uuid.UUID
+    fallback_from_model_id: uuid.UUID | None
+    input_tokens: int | None
+    output_tokens: int | None
+    input_per_mtok: int | None
+    output_per_mtok: int | None
+    cost: int
+    platform_cost: int
+    cost_notes: tuple[str, ...]
+    usage_estimated: bool
+    latency_ms: int
+    system_prompt_version: str
+    reasoning_effort: str | None
+
+
+@dataclass(frozen=True)
 class AnswerFailed:
     """Cevap hatayla bitti. Kullanım bilinmiyorsa token ve fiyat alanları None, maliyet 0 olur."""
 
@@ -112,8 +136,23 @@ class AnswerFailed:
             input_per_mtok=None,
             output_per_mtok=None,
             cost=0,
-            # model isteği hiç kabul etmediyse kullanım kesin olarak sıfırdır, tahmin değildir.
-            usage_estimated=code != "model_unavailable",
+            usage_estimated=True,
             system_prompt_version=None,
             cost_notes=("cost_unknown",),
         )
+
+    @classmethod
+    def not_charged(cls, model_id: uuid.UUID, code: FailureCode) -> Self:
+        """Sağlayıcıya hiç gitmeyen isteğin hatası. Harcama bilinmiyor değil, kesin sıfırdır."""
+        unknown = cls.without_usage(model_id, code)
+        return dataclasses.replace(unknown, usage_estimated=False, cost_notes=())
+
+    @property
+    def spending_unknown(self) -> bool:
+        """Hatayı model göndermedi, chat kendisi yazdı ve harcamayı bilmiyor."""
+        return self.system_prompt_version is None and self.cost_notes != ()
+
+    def with_spending(self, spending: AnswerSpending) -> Self:
+        fields = dataclasses.asdict(spending)
+        del fields["running"]
+        return dataclasses.replace(self, **fields)

@@ -29,6 +29,7 @@ from chat_service.application.send_message import (
 from chat_service.domain.completion import (
     AnswerDone,
     AnswerFailed,
+    AnswerSpending,
     CompletionRequest,
     ContextTooLongError,
     Estimate,
@@ -83,6 +84,9 @@ class FakeModel:
 
     async def cancel(self, answer_id: uuid.UUID) -> None:
         raise NotImplementedError
+
+    async def spending(self, answer_id: uuid.UUID) -> AnswerSpending | None:
+        return None
 
     async def complete(self, request: CompletionRequest) -> AsyncGenerator[AnswerEvent]:
         self.requests.append(request)

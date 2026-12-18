@@ -11,12 +11,13 @@ from chat_service.application.cancel_answer import CancellationWatch
 from chat_service.domain.completion import (
     AnswerDone,
     AnswerFailed,
+    AnswerSpending,
     CompletionRequest,
     FailureCode,
     TextChunk,
 )
 from chat_service.ports.answers import AnswerRepository, StorageUnavailableError
-from chat_service.ports.model_service import ModelService
+from chat_service.ports.model_service import ModelService, SpendingUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -39,11 +40,16 @@ class ProducerLimits:
     write_timeout: float = 5.0
     save_timeout: float = 30.0
     save_retry_delay: float = 1.0
+    # Bilinmeyen harcama model'e en fazla bu kadar sorulur. Kullanıcı hatayı bundan sonra görür.
+    spending_timeout: float = 5.0
+    spending_poll: float = 0.5
     # Durdurulması istenen cevaplara bu aralıkla bakılır.
     cancel_poll: float = 1.0
     # Kapanış: önce cevapların bitmesi beklenir, sonra yarıda kalanların kaydedilmesi.
     shutdown_grace: float = 30.0
     shutdown_save: float = 5.0
+    # shutdown_save'in içindedir, harcama kapanışta en fazla bu kadar sorulur.
+    shutdown_spending: float = 2.0
     shutdown_cancel: float = 1.0
 
 
@@ -77,7 +83,10 @@ class _Producer:
         self._text: list[str] = []
         self._result: AnswerDone | AnswerFailed | None = None
         self._timeout: asyncio.Timeout | None = None
+        self._asking: asyncio.Timeout | None = None
         self._interrupted = False
+        # İstek model'e gitmiş olabilir. Gitmediyse harcama kesin sıfırdır.
+        self._requested = False
         self.stream = AnswerStream(limits.max_waiting_events)
 
     def interrupt(self) -> None:
@@ -85,10 +94,13 @@ class _Producer:
         self._interrupted = True
         if self._timeout is not None and not self._timeout.expired():
             self._timeout.reschedule(asyncio.get_running_loop().time())
+        if self._asking is not None and not self._asking.expired():
+            soon = asyncio.get_running_loop().time() + self._limits.shutdown_spending
+            self._asking.reschedule(min(soon, self._asking.when() or soon))
 
     async def run(self) -> None:
         try:
-            result = await self._generate()
+            result = await self._with_spending(await self._generate())
             if await self._save(result):
                 self.stream.publish(result)
         except Exception:
@@ -123,6 +135,7 @@ class _Producer:
         return self._timeout is not None and self._timeout.expired()
 
     async def _read_model(self) -> None:
+        self._requested = True
         async with aclosing(self._model.complete(self._request)) as events:
             async for event in events:
                 if not isinstance(event, TextChunk):
@@ -172,15 +185,58 @@ class _Producer:
         return self._answers.complete(self._request.answer_id, result, "".join(self._text))
 
     async def _close_after_error(self) -> None:
-        result = self._failed("interrupted")
         try:
+            result = await self._with_spending(self._failed("interrupted"))
             if await self._save(result):
                 self.stream.publish(result)
         except Exception:
             logger.exception("answer.not_saved", extra=self._log_extra())
 
     def _failed(self, code: FailureCode) -> AnswerFailed:
-        return AnswerFailed.without_usage(self._request.selection.primary_model_id, code)
+        failed = AnswerFailed.without_usage if self._requested else AnswerFailed.not_charged
+        return failed(self._request.selection.primary_model_id, code)
+
+    async def _with_spending(self, result: AnswerDone | AnswerFailed) -> AnswerDone | AnswerFailed:
+        """Harcaması bilinmeyen hatayı model'deki kayıtla tamamlar. Öğrenemezse aynen döner."""
+        if isinstance(result, AnswerDone) or not result.spending_unknown:
+            return result
+        try:
+            spending = await self._ask_spending()
+        except Exception:
+            # Harcama öğrenilemese de mesaj kapanmalı.
+            logger.exception("answer.spending_failed", extra=self._log_extra())
+            spending = None
+        if spending is None:
+            logger.warning("answer.spending_unknown", extra=self._log_extra())
+            return result
+        return result.with_spending(spending)
+
+    async def _ask_spending(self) -> AnswerSpending | None:
+        """Cevap hâlâ üretiliyorsa durdurur ve bitmesini bekler. Süre dolarsa son tahmini döner."""
+        limits = self._limits
+        limit = limits.shutdown_spending if self._interrupted else limits.spending_timeout
+        estimate = None
+        try:
+            async with asyncio.timeout(limit) as self._asking:
+                while True:
+                    try:
+                        spending = await self._model.spending(self._request.answer_id)
+                    except SpendingUnavailableError:
+                        pass
+                    else:
+                        if spending is None or not spending.running:
+                            return spending
+                        if estimate is None:
+                            estimate = spending
+                            await self._model.cancel(self._request.answer_id)
+                        estimate = spending
+                    await asyncio.sleep(limits.spending_poll)
+        except TimeoutError:
+            if self._asking is None or not self._asking.expired():
+                raise
+            return estimate
+        finally:
+            self._asking = None
 
     def _log_extra(self) -> dict[str, str]:
         return {"message_id": str(self._request.answer_id)}
