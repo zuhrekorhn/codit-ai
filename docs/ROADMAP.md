@@ -83,7 +83,7 @@ Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'
 | Adım | İşler |
 |---|---|
 | 1. adım | #247, #249, #311, #312, #313, #314 |
-| 2. adım | #15, #315, #333, #350, #400, #401, #402, #403, #404, #405, #406, #407, #415, #416, #418, #420, #426 |
+| 2. adım | #15, #315, #333, #350, #400, #401, #402, #403, #404, #405, #406, #407, #415, #416, #418, #420, #426, #429, #430, #431, #432, #433 |
 | 3. adım | #14, #316, #317, #318, #319, #320, #321, #322, #323, #325 |
 | 4. adım | #16, #351, #352, #353, #354, #355, #356, #357 |
 | 5. adım | #344, #345, #346 |
@@ -99,8 +99,8 @@ Yönetim panelde 18 menü istiyor. İçi boş menü açmayacağım, her menü ar
 
 | Menü | Ne zaman | Not |
 |---|---|---|
-| Dashboard | 2. adım | Günün harcaması, istek sayısı ve hata oranı |
-| Analitik ve raporlar | 6. adım | Kullanım verisi birikince model, kullanıcı ve güne göre raporlar |
+| Dashboard | 2. adım | Harcama, istek sayısı, hata oranı ve modele göre döküm |
+| Analitik ve raporlar | 6. adım | Kullanım verisi birikince kullanıcıya göre ve daha ayrıntılı raporlar. Modele göre harcamayı Dashboard'a öne aldım |
 | Modeller | **Bitti** | Uzun giriş fiyatını, anlaşılır alan adlarını ve düşünme ayarını ekledim |
 | Sağlayıcılar | 6. adım | O zamana kadar model, adı yazılarak panelden eklenebiliyor. Yeni anahtar erken gelirse bu sayfayı öne alırım |
 | Yönlendirme kuralları | **Bitti** | Görev türüne göre kurallar 6. adımda eklenecek |
