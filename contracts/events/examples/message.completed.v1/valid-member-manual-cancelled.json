@@ -18,6 +18,8 @@
     "input_per_mtok": 250000000,
     "output_per_mtok": 1000000000,
     "cost": 320000,
+    "platform_cost": 38000,
+    "cost_notes": ["counted_text", "hidden_thinking"],
     "latency_ms": 1800,
     "selection_mode": "manual",
     "requested_model_id": "f4a5b6c7-d8e9-4f0a-9b2c-3d4e5f6a7b02",

@@ -13,25 +13,40 @@ info:
     yoktur. Modelin yalnızca kimliği döner, adını panel model servisinden (adminListModels) alır.
 
     Bir kayıt ve ücretli çağrılar:
-    - Bir kullanım kaydı, kullanıcının gördüğü bir cevaptır. İstek sayısı kayıtları sayar,
-      sağlayıcıya giden çağrıları saymaz.
-    - cost, kayıttaki bütün ücretli çağrıların toplamıdır. Bugün kayıtta tek çağrı var. Web
-      araması gibi ek ücretli çağrılar gelince onların ücreti de cost'a girecek ve dökümü yeni
-      bir alan olarak eklenecek. Bu yüzden cost token sayısından yeniden hesaplanmaz.
-    - model_id ve token alanları cevabı yazan çağrıya aittir.
+    - Bir kayıt, kullanıcının bir isteği ya da yöneticinin panelden yaptığı bir denemedir
+      ("Dene"). İstek sayısı yalnızca kullanıcıların kayıtlarını sayar, denemeler ayrı sayılır.
+    - cost, kayıttaki bütün ücretli çağrıların toplamıdır. Yeniden denenen ya da yedeğe geçen
+      istekte ilk denemenin harcaması da buna girer. Web araması gibi ek ücretli çağrılar gelince
+      onların ücreti de girecek. Çağrıların dökümü o zaman yeni bir alan olarak eklenecek. Bu
+      yüzden cost token sayısından yeniden hesaplanmaz.
+    - model_id ve token alanları cevabı veren çağrıya aittir.
 
-    Kayda girmeyen harcamalar. cost'un 0 olması sağlayıcının ücret almadığını göstermez:
-    - Paneldeki "Dene" istekleri hiç kaydedilmez.
-    - Hiç metin gelmeden hata veren isteğin maliyeti bilinmez, 0 yazılır.
-    - Yedek model cevap verdiyse ilk modelin harcaması kayda girmez.
-    - Yarıda kalan cevapta düşünmeye giden token'lar sayılmaz.
+    Kimin ödediği:
+    - platform_cost, cost'un kullanıcıdan alınmayan kısmıdır. Hata veren istekte, misafirin
+      isteğinde ve yönetici denemesinde cost'un tamamıdır. Üyenin tamamlanan isteğinde yeniden
+      denemelerin, yedekten önceki denemenin ve yarıda kalan düşünmenin tutarıdır.
+    - Bu uçlarda gelir yoktur. cost ile platform_cost'un farkı, kullanıcıdan alınan para
+      değildir, yalnızca krediye esas olan maliyettir. Kredi sistemi gelene kadar ondan da
+      kredi düşmez. Kâr, gelir bilgisi geldiğinde hesaplanır.
+
+    Tahmini tutarlar. Sağlayıcı token sayısını cevabın en sonunda gönderir. Cevap yarıda kalırsa
+    sayı gelmez ve tutar tahmin edilir:
+    - cost_notes tutarın neden tahmini ya da eksik olduğunu söyler.
+    - estimated_cost, cost'un tahmine dayanan kısmıdır.
+    - Tutarın tamamı ya da bir kısmı öğrenilemediyse cost_notes içinde cost_unknown vardır ve
+      gerçek harcama cost'tan yüksek olabilir. cost 0 ve bu not yoksa ücret beklenmiyordur.
+    - Yarıda kalan cevap için sağlayıcının ne kadar ücret aldığı belgelenmemiştir. Tahmin
+      gerçek tutardan sapabilir.
+
+    Sınav betiklerinin (scripts/) harcaması bu kayıtlarda yoktur.
 
     Tarih aralığı:
     - from ve to İstanbul saatine göre birer gündür ve ikisi de aralığa dahildir.
     - Aralık en fazla 92 gündür, bu yaklaşık üç ay eder. Daha uzun aralık, to'dan sonraki bir
       from ya da okunamayan tarih 422 validation_failed alır.
     - Kayıt, isteğin bittiği güne yazılır. Gece yarısını geçen cevap ertesi günün harcamasıdır.
-    - Aynı aralıkta özetin toplamı, listedeki kayıtların toplamına eşittir.
+    - Aynı aralıkta özetteki tutarlar listedeki kayıtların toplamına, request_count ile
+      admin_count'un toplamı da listedeki kayıt sayısına eşittir.
 
     Tutarlar USD mikro-cent'tir (1 dolar = 100.000.000).
 servers:
@@ -81,6 +96,16 @@ paths:
           required: false
           description: Yalnızca bu sonuçla biten kayıtlar. Durdurulan cevap da completed sayılır.
           schema: { $ref: "#/components/schemas/UsageStatus" }
+        - name: origin
+          in: query
+          required: false
+          description: Yalnızca bu kişilerin kayıtları. admin, panelden yapılan denemeleri getirir.
+          schema: { $ref: "#/components/schemas/UsageOrigin" }
+        - name: cost_note
+          in: query
+          required: false
+          description: Yalnızca bu notu taşıyan kayıtlar. Örneğin failed_attempt, yeniden denenen ya da yedeğe geçen istekleri getirir.
+          schema: { $ref: "#/components/schemas/CostNote" }
         - $ref: "common.yaml#/components/parameters/Limit"
         - $ref: "common.yaml#/components/parameters/Cursor"
       responses:
@@ -122,21 +147,39 @@ components:
       type: string
       enum: [completed, failed]
 
+    UsageOrigin:
+      type: string
+      enum: [member, trial, deleted, admin]
+      description: >
+        İsteği kim yaptı: üye (member), misafir (trial), hesabı silinmiş biri (deleted) ya da
+        panelden deneme yapan yönetici (admin).
+
+    CostNote:
+      type: string
+      enum: [counted_text, hidden_thinking, no_usage_reported, failed_attempt, cost_unknown]
+      description: >
+        Tutarla ilgili not. Panel her notun Türkçe açıklamasını gösterir. Yeni notlar eklenebilir.
+        counted_text: sağlayıcı token sayısını göndermedi, sayı metinden tahmin edildi.
+        hidden_thinking: cevap yarıda kaldı, düşünmenin tutarı aynı modelin biten cevaplarının
+        ortalamasıyla tahmin edildi.
+        no_usage_reported: istek metin gelmeden hata verdi, sağlayıcı sayı göndermedi, tutar tahmin edildi.
+        failed_attempt: istek yeniden denendi ya da yedeğe geçti. Tek başına tahmin anlamına gelmez.
+        cost_unknown: tutarın tamamı ya da bir kısmı öğrenilemedi, cost eksik olabilir.
+
     UsageTotals:
       type: object
-      required: [request_count, failed_count, input_tokens, output_tokens, total_cost, lost_cost]
+      required: [request_count, failed_count, admin_count, input_tokens, output_tokens, total_cost, platform_cost, estimated_cost, admin_cost, unknown_cost_count]
       properties:
-        request_count: { type: integer, minimum: 0, description: Kayıt sayısı. Hata verenler dahildir. }
-        failed_count: { type: integer, minimum: 0, description: Hata veren kayıtların sayısı. }
-        input_tokens: { type: integer, minimum: 0 }
-        output_tokens: { type: integer, minimum: 0 }
-        total_cost: { type: integer, minimum: 0, description: "Bize toplam maliyet, USD mikro-cent." }
-        lost_cost:
-          type: integer
-          minimum: 0
-          description: >
-            total_cost'un kullanıcıdan alınmayan kısmı, USD mikro-cent. Bugün yalnızca hata veren
-            kayıtların maliyetidir.
+        request_count: { type: integer, minimum: 0, description: "Kullanıcıların istek sayısı. Hata verenler dahil, yönetici denemeleri hariçtir." }
+        failed_count: { type: integer, minimum: 0, description: request_count içindeki hata veren isteklerin sayısı. }
+        admin_count: { type: integer, minimum: 0, description: Yönetici denemelerinin sayısı. }
+        input_tokens: { type: integer, minimum: 0, description: Denemeler dahil bütün kayıtların toplamı. }
+        output_tokens: { type: integer, minimum: 0, description: Denemeler dahil bütün kayıtların toplamı. }
+        total_cost: { type: integer, minimum: 0, description: "Bize toplam maliyet, USD mikro-cent. Yönetici denemeleri dahildir." }
+        platform_cost: { type: integer, minimum: 0, description: "total_cost'un kullanıcıdan alınmayan kısmı, USD mikro-cent." }
+        estimated_cost: { type: integer, minimum: 0, description: "total_cost'un tahmine dayanan kısmı, USD mikro-cent." }
+        admin_cost: { type: integer, minimum: 0, description: "total_cost'un yönetici denemelerine giden kısmı, USD mikro-cent. platform_cost'un da içindedir." }
+        unknown_cost_count: { type: integer, minimum: 0, description: "Tutarının tamamı ya da bir kısmı öğrenilemeyen kayıtların sayısı. Sıfırdan büyükse gerçek harcama total_cost'tan yüksek olabilir." }
 
     UsageDay:
       allOf:
@@ -176,13 +219,13 @@ components:
         - reasoning_tokens
         - usage_estimated
         - cost
+        - platform_cost
+        - estimated_cost
+        - cost_notes
       properties:
         id: { type: string, format: uuid, description: Kullanım kaydının kimliği. Mesajın kimliği değildir. }
         occurred_at: { type: string, format: date-time, description: İsteğin bittiği zaman. }
-        origin:
-          type: string
-          enum: [member, trial, deleted]
-          description: "İsteği kim yaptı: üye (member), misafir (trial) ya da hesabı silinmiş biri (deleted)."
+        origin: { $ref: "#/components/schemas/UsageOrigin" }
         status: { $ref: "#/components/schemas/UsageStatus" }
         error_code:
           type: [string, "null"]
@@ -207,7 +250,7 @@ components:
         selection_mode:
           type: [string, "null"]
           enum: [auto, manual, trial, null]
-          description: "Modeli kim seçti: kurallar (auto), kullanıcı (manual) ya da misafir kuralı (trial)."
+          description: "Modeli kim seçti: kurallar (auto), kullanıcı (manual) ya da misafir kuralı (trial). Yönetici denemesinde null."
         reasoning_effort:
           type: [string, "null"]
           description: Modelin düşünme ayarı. Belirtilmediyse ya da bilinmiyorsa null. Yeni değerler eklenebilir.
@@ -232,5 +275,11 @@ components:
           description: output_tokens'ın düşünmeye giden kısmı. Ona ayrıca eklenmez. Bilinmiyorsa null.
         usage_estimated:
           type: boolean
-          description: Token sayıları sağlayıcıdan gelmedi, tahmindir.
-        cost: { type: integer, minimum: 0, description: "Kaydın bize maliyeti, USD mikro-cent." }
+          description: Bu kayıttaki token sayıları sağlayıcıdan gelmedi, tahmindir. Tutarın tahmini kısmı estimated_cost'tadır.
+        cost: { type: integer, minimum: 0, description: "Kaydın bize toplam maliyeti, USD mikro-cent." }
+        platform_cost: { type: integer, minimum: 0, description: "cost'un kullanıcıdan alınmayan kısmı, USD mikro-cent." }
+        estimated_cost: { type: integer, minimum: 0, description: "cost'un tahmine dayanan kısmı, USD mikro-cent." }
+        cost_notes:
+          type: array
+          description: Tutarla ilgili notlar. Tahmini ya da eksik tutarın nedeni burada yazar. Not yoksa tutar kesindir.
+          items: { $ref: "#/components/schemas/CostNote" }

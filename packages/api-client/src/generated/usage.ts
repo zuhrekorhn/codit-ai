@@ -50,17 +50,37 @@ export interface components {
     schemas: {
         /** @enum {string} */
         UsageStatus: "completed" | "failed";
+        /**
+         * @description İsteği kim yaptı: üye (member), misafir (trial), hesabı silinmiş biri (deleted) ya da panelden deneme yapan yönetici (admin).
+         * @enum {string}
+         */
+        UsageOrigin: "member" | "trial" | "deleted" | "admin";
+        /**
+         * @description Tutarla ilgili not. Panel her notun Türkçe açıklamasını gösterir. Yeni notlar eklenebilir. counted_text: sağlayıcı token sayısını göndermedi, sayı metinden tahmin edildi. hidden_thinking: cevap yarıda kaldı, düşünmenin tutarı aynı modelin biten cevaplarının ortalamasıyla tahmin edildi. no_usage_reported: istek metin gelmeden hata verdi, sağlayıcı sayı göndermedi, tutar tahmin edildi. failed_attempt: istek yeniden denendi ya da yedeğe geçti. Tek başına tahmin anlamına gelmez. cost_unknown: tutarın tamamı ya da bir kısmı öğrenilemedi, cost eksik olabilir.
+         * @enum {string}
+         */
+        CostNote: "counted_text" | "hidden_thinking" | "no_usage_reported" | "failed_attempt" | "cost_unknown";
         UsageTotals: {
-            /** @description Kayıt sayısı. Hata verenler dahildir. */
+            /** @description Kullanıcıların istek sayısı. Hata verenler dahil, yönetici denemeleri hariçtir. */
             request_count: number;
-            /** @description Hata veren kayıtların sayısı. */
+            /** @description request_count içindeki hata veren isteklerin sayısı. */
             failed_count: number;
+            /** @description Yönetici denemelerinin sayısı. */
+            admin_count: number;
+            /** @description Denemeler dahil bütün kayıtların toplamı. */
             input_tokens: number;
+            /** @description Denemeler dahil bütün kayıtların toplamı. */
             output_tokens: number;
-            /** @description Bize toplam maliyet, USD mikro-cent. */
+            /** @description Bize toplam maliyet, USD mikro-cent. Yönetici denemeleri dahildir. */
             total_cost: number;
-            /** @description total_cost'un kullanıcıdan alınmayan kısmı, USD mikro-cent. Bugün yalnızca hata veren kayıtların maliyetidir. */
-            lost_cost: number;
+            /** @description total_cost'un kullanıcıdan alınmayan kısmı, USD mikro-cent. */
+            platform_cost: number;
+            /** @description total_cost'un tahmine dayanan kısmı, USD mikro-cent. */
+            estimated_cost: number;
+            /** @description total_cost'un yönetici denemelerine giden kısmı, USD mikro-cent. platform_cost'un da içindedir. */
+            admin_cost: number;
+            /** @description Tutarının tamamı ya da bir kısmı öğrenilemeyen kayıtların sayısı. Sıfırdan büyükse gerçek harcama total_cost'tan yüksek olabilir. */
+            unknown_cost_count: number;
         };
         UsageDay: components["schemas"]["UsageTotals"] & {
             /**
@@ -85,11 +105,7 @@ export interface components {
              * @description İsteğin bittiği zaman.
              */
             occurred_at: string;
-            /**
-             * @description İsteği kim yaptı: üye (member), misafir (trial) ya da hesabı silinmiş biri (deleted).
-             * @enum {string}
-             */
-            origin: "member" | "trial" | "deleted";
+            origin: components["schemas"]["UsageOrigin"];
             status: components["schemas"]["UsageStatus"];
             /**
              * @description Hatanın kodu. Yalnızca failed kaydında doludur. Yeni kodlar eklenebilir.
@@ -117,7 +133,7 @@ export interface components {
              */
             fallback_from_model_id: string | null;
             /**
-             * @description Modeli kim seçti: kurallar (auto), kullanıcı (manual) ya da misafir kuralı (trial).
+             * @description Modeli kim seçti: kurallar (auto), kullanıcı (manual) ya da misafir kuralı (trial). Yönetici denemesinde null.
              * @enum {string|null}
              */
             selection_mode: "auto" | "manual" | "trial" | null;
@@ -138,10 +154,16 @@ export interface components {
             output_tokens: number | null;
             /** @description output_tokens'ın düşünmeye giden kısmı. Ona ayrıca eklenmez. Bilinmiyorsa null. */
             reasoning_tokens: number | null;
-            /** @description Token sayıları sağlayıcıdan gelmedi, tahmindir. */
+            /** @description Bu kayıttaki token sayıları sağlayıcıdan gelmedi, tahmindir. Tutarın tahmini kısmı estimated_cost'tadır. */
             usage_estimated: boolean;
-            /** @description Kaydın bize maliyeti, USD mikro-cent. */
+            /** @description Kaydın bize toplam maliyeti, USD mikro-cent. */
             cost: number;
+            /** @description cost'un kullanıcıdan alınmayan kısmı, USD mikro-cent. */
+            platform_cost: number;
+            /** @description cost'un tahmine dayanan kısmı, USD mikro-cent. */
+            estimated_cost: number;
+            /** @description Tutarla ilgili notlar. Tahmini ya da eksik tutarın nedeni burada yazar. Not yoksa tutar kesindir. */
+            cost_notes: components["schemas"]["CostNote"][];
         };
         FieldError: {
             /** @description Geçersiz alanın yolu, ör. content ya da items[2].name. */
@@ -269,6 +291,10 @@ export interface operations {
                 model_id?: string;
                 /** @description Yalnızca bu sonuçla biten kayıtlar. Durdurulan cevap da completed sayılır. */
                 status?: components["schemas"]["UsageStatus"];
+                /** @description Yalnızca bu kişilerin kayıtları. admin, panelden yapılan denemeleri getirir. */
+                origin?: components["schemas"]["UsageOrigin"];
+                /** @description Yalnızca bu notu taşıyan kayıtlar. Örneğin failed_attempt, yeniden denenen ya da yedeğe geçen istekleri getirir. */
+                cost_note?: components["schemas"]["CostNote"];
                 limit?: components["parameters"]["Limit"];
                 /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
                 cursor?: components["parameters"]["Cursor"];
