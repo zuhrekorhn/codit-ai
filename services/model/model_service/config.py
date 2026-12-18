@@ -13,6 +13,13 @@ class ModelSettings(PlatformSettings):
     database_url: SecretStr = Field(validation_alias="MODEL_DATABASE_URL")
 
 
+class ModelWorkerSettings(ModelSettings):
+    """model-worker'ın ayarları. API'nin ve migration'ların RabbitMQ'ya ihtiyacı yok."""
+
+    # Adresteki parola URL'e uygun yazılmalı (özel karakterler %xx olarak).
+    rabbitmq_url: SecretStr = Field(validation_alias="RABBITMQ_URL")
+
+
 class ModelApiSettings(ModelSettings, KeycloakSettings):
     """API'nin ayarları. Çağıran servisin token'ı Keycloak'ın anahtarlarıyla doğrulanır."""
 

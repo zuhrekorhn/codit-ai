@@ -328,6 +328,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - `model` harcama kaydını artık cevap akarken 2 saniyede bir yeniliyor (#418). Aniden çökerse yazılan metnin ücreti de kayıtta kalıyor, en çok son 2 saniyenin metni eksik oluyor.
 - `chat` cevap kapanırken öğrenemediği harcamayı artık sonradan öğreniyor (#420). Kullanıcı hatayı hemen görüyor, harcamanın olayı ise giden kutusunda en fazla 1 saat bekliyor. `chat-worker` dakikada bir `model`'e soruyor ve tutarı öğrenince olayı gönderiyor. `model` 1 saatten uzun kapalı kalırsa kayıt "bilinmiyor" olarak giriyor.
 - `usage` yöneticinin "Dene" isteklerini kaydetmeye hazır (#406). Yeni `model.tried` olayının sözleşmesini yazdım ve `usage.events` kuyruğuna bağladım. Deneme toplam harcamaya giriyor, misafirlerin ve üyelerin satırlarına karışmıyor. Kimin denediğini yazmıyorum. `model` bu olayı henüz göndermiyor.
+- `model`'in giden olay tablosunu ve `model-worker` sürecini yazdım (#426). Süreç olayları RabbitMQ'ya taşıyor ve gönderilmiş olanları 7 gün sonra siliyor. Tabloya yazdığım örnek deneme olayının `usage`'a ulaştığını gördüm. `model` tabloya henüz kendisi bir şey yazmıyor, onu #407'de ekleyeceğim.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

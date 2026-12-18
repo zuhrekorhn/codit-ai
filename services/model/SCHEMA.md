@@ -212,7 +212,7 @@ Admin'in yaptığı her değişiklik, değişiklikle aynı transaction'da buraya
 
 ### `tbl_outbox` — giden olaylar
 
-Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `model.added`, `model.deactivated` ve `model.price_changed` olayları planlanmıştır ama dinleyenleri yoktur; şimdilik yayınlanmaz (bkz. `contracts/events/README.md`). Diğer servisler model bilgisini HTTP ile alır. Aşağıdaki akışlarda olay yazma adımları, dinleyen çıktığında devreye girer.
+Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). Olayları `model-worker` RabbitMQ'ya taşır, gönderilmiş satırları 7 gün sonra yine o siler (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)). Tabloya yazılacak ilk olay yöneticinin denemesi (`model.tried`) olacak, onu #407'de ekleyeceğim. `model.added`, `model.deactivated` ve `model.price_changed` olayları planlanmıştır ama dinleyenleri yoktur; şimdilik yayınlanmaz (bkz. `contracts/events/README.md`). Diğer servisler model bilgisini HTTP ile alır. Aşağıdaki akışlarda olay yazma adımları, dinleyen çıktığında devreye girer.
 
 `model` şimdilik hiçbir olay dinlemediği için `tbl_processed_events` tablosu yoktur. İlk dinlenen olayla birlikte eklenecek.
 

@@ -11,7 +11,7 @@ modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları. Ayrıntılar:
 Modelleri karşılaştırdığım soru setleri veritabanında değil repoda, [evals/](evals/README.md) klasöründe duruyor.
 
 ## Yayınladığı olaylar
-şimdilik yok (planlanan: model.added, model.deactivated, model.price_changed)
+şimdilik yok. Olayları taşıyacak `model-worker` hazır, ilk olay #407'de gelecek: yöneticinin denemesi (`model.tried`). (Planlanan diğerleri: model.added, model.deactivated, model.price_changed)
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.
 
@@ -31,7 +31,7 @@ Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` 
 
 model kendi `model` veritabanına `MODEL_DATABASE_URL` adresiyle bağlanır. Örneği kökteki `.env.example` dosyasında. Ayar `model_service/config.py` içindeki `ModelSettings` sınıfında.
 
-Tablolar `model_service/adapters/tables.py` dosyasında tanımlanır, migration dosyaları `migrations/versions/` klasöründe durur. `tbl_eval_runs` ve `tbl_outbox` henüz açılmadı. Eval Faz 4'te gelecek, bu servis de şimdilik olay yayınlamıyor. Komutlar ve kurallar chat'tekiyle aynı ([services/chat/README.md](../chat/README.md), "Veritabanı ve migration"), yalnızca yol değişir:
+Tablolar `model_service/adapters/tables.py` dosyasında tanımlanır, migration dosyaları `migrations/versions/` klasöründe durur. `tbl_eval_runs` henüz açılmadı, eval Faz 4'te gelecek. Komutlar ve kurallar chat'tekiyle aynı ([services/chat/README.md](../chat/README.md), "Veritabanı ve migration"), yalnızca yol değişir:
 
 ```
 uv run alembic -c services/model/pyproject.toml upgrade head
@@ -42,6 +42,16 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 `tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır. Admin'in yapacağı değişikliklerin kaydı `tbl_audit_logs` tablosunda duracak (ADR 0008). Tabloyu ve korumalarını `codit_platform.audit` açıyor. Kaydı admin uçları yazar, ör. model ekleme `model.created` satırını yazar. Kayıtları `GET /v1/admin/model/audit-logs` ucu döner, yalnızca admin okuyabilir.
 
 `tests/test_tables.py` veritabanının bozuk kaydı reddettiğini dener, ör. fiyatı eksi olan ya da cevap sınırı yazılmamış bir model.
+
+### Worker
+
+model'in bir de arka plan süreci var: `model-worker`. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor ve gönderileli 7 gün olan olayları saatte bir siliyor. Kod `model_service/worker.py` dosyasında, ayarları `config.py` içindeki `ModelWorkerSettings` sınıfında. `MODEL_DATABASE_URL` ve `RABBITMQ_URL` ayarlarına ihtiyacı var. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Elle şöyle açılır:
+
+```
+uv run python -m model_service.worker
+```
+
+Açılışı, kapanışı ve hata alınca yeniden başlaması chat'in worker'ıyla aynı ([services/chat/README.md](../chat/README.md), "Worker").
 
 ### Başlangıç verisi
 
