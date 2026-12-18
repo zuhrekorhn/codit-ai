@@ -189,7 +189,7 @@ Kurallar:
 
 Bilinçli olarak tutulmayanlar:
 
-- Mesajın maliyeti: maliyeti `model` hesaplar ve cevabın sonunda `chat`'e döner. `chat` maliyeti ve fiyatı tabloya yazmaz, yalnızca `message.completed` olayına koyup iletir. Krediye çevirmek `billing`'in, kaydetmek `usage`'ın işidir. `chat` tabloda yalnızca token sayılarını tutar.
+- Mesajın maliyeti: maliyeti `model` hesaplar ve cevabın sonunda `chat`'e döner. `chat` maliyeti ve fiyatı tabloya yazmaz, yalnızca `message.completed` ve `message.failed` olaylarına koyup iletir. Platformun ödediği ek tutar (`platform_cost`) ve nedenleri (`cost_notes`) de böyledir. Krediye çevirmek `billing`'in, kaydetmek `usage`'ın işidir. `chat` tabloda yalnızca token sayılarını tutar.
 - Sohbetin toplam token'ı: mesajların toplamından hesaplanabilir. Ayrıca saklanırsa iki değer birbirini tutmayabilir.
 
 ### `tbl_message_contents` — mesaj içerikleri (şifreli)
@@ -349,7 +349,7 @@ Cevabı istekten bağımsız bir arka plan görevi (üretici) üretir (ADR 0011)
 
 1. `chat` içinde dakikada bir çalışır (outbox gönderici gibi ayrı bir süreç).
 2. Süre sınırı + 2 dakika (bugün 7 dakika) önce oluşturulmuş ve hâlâ `pending` ya da `streaming` olan `assistant` mesajlarını bulur.
-3. Her biri için tek bir transaction içinde: mesaj `failed` olur, `error_code = interrupted`, `completed_at` dolar; `message.failed` olayı `tbl_outbox`'a yazılır. Token sayıları bilinmediği için boş, `cost` 0'dır; `usage_estimated = true`. Seçim alanları (`model_id`, `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`) mesaj satırından okunur. Yedeğe geçilip geçilmediği bilinmediği için `fallback_from_model_id`, sistem promptunun sürümü bilinmediği için `system_prompt_version` boştur. Sağlayıcıya ödenen gerçek tutar LiteLLM kayıtlarında görülür.
+3. Her biri için tek bir transaction içinde: mesaj `failed` olur, `error_code = interrupted`, `completed_at` dolar; `message.failed` olayı `tbl_outbox`'a yazılır. Token sayıları bilinmediği için boş, `cost` 0'dır; `usage_estimated = true`. Harcama 0 sanılmasın diye `cost_notes` içinde `cost_unknown` yazar. Seçim alanları (`model_id`, `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`) mesaj satırından okunur. Yedeğe geçilip geçilmediği bilinmediği için `fallback_from_model_id`, sistem promptunun sürümü bilinmediği için `system_prompt_version` boştur. Sağlayıcıya ödenen gerçek tutar LiteLLM kayıtlarında görülür.
 4. Durum değişikliği koşulludur: yalnızca durum hâlâ `pending` ya da `streaming` ise yapılır. Aynı anda cevap gerçekten biterse ya da bekçinin iki kopyası çalışırsa, ilk davranan kazanır, diğeri hiçbir şey yapmaz. Böylece aynı mesaj için iki olay çıkmaz.
 
 Sonuç: `billing` rezervi iptal eder (kredi kesilmez), `usage` başarısız kaydı yazar, arayüz "Cevap yarıda kaldı" ve "Yeniden dene" gösterir. 2 dakikalık pay, rezervin süresinden (süre sınırı + 10 dakika) kısa olduğu için rezerv kendi kendine dolmadan iptal edilir.

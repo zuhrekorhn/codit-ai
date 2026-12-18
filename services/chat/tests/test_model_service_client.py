@@ -195,6 +195,27 @@ async def test_dusunme_ayari_ve_miktari_sonucla_gelir() -> None:
     assert failed.reasoning_effort == "none"
 
 
+async def test_ek_tutar_ve_nedenleri_sonucla_gelir() -> None:
+    extra = {"platform_cost": 57_000, "cost_notes": ["counted_text", "hidden_thinking"]}
+
+    (done,) = await _read(_stream(_event("done", DONE | extra)))
+    (failed,) = await _read(_stream(_event("error", USAGE | extra | {"code": "timeout"})))
+
+    for result in (done, failed):
+        assert isinstance(result, AnswerDone | AnswerFailed)
+        assert result.platform_cost == 57_000
+        assert result.cost_notes == ("counted_text", "hidden_thinking")
+        assert result.latency_ms == 840
+
+
+async def test_ek_tutari_gondermeyen_eski_model_surumunun_tutari_kesin_sayilmaz() -> None:
+    (done,) = await _read(_stream(_event("done", DONE)))
+
+    assert isinstance(done, AnswerDone)
+    # None "bilmiyorum" demektir, boş liste "tutar kesin" demek olurdu.
+    assert (done.platform_cost, done.cost_notes) == (0, None)
+
+
 async def test_dusunme_alanlarini_gondermeyen_eski_model_surumu_de_okunur() -> None:
     (done,) = await _read(_stream(_event("done", DONE)))
 
@@ -208,7 +229,9 @@ async def test_modelin_hatasi_kullanimiyla_gelir() -> None:
     events = await _read(_stream(_event("error", failed)))
 
     assert events == [
-        AnswerFailed("provider_error", MODEL, BACKUP, 12, 7, 300, 1500, 2, False, "v1")
+        AnswerFailed(
+            "provider_error", MODEL, BACKUP, 12, 7, 300, 1500, 2, False, "v1", latency_ms=840
+        )
     ]
 
 
@@ -220,7 +243,19 @@ async def test_sonuc_gelmeden_biten_akis_kopmus_sayilir(ending: tuple[Exception,
 
     assert events == [
         TextChunk("Mer"),
-        AnswerFailed("connection_lost", MODEL, None, None, None, None, None, 0, True, None),
+        AnswerFailed(
+            "connection_lost",
+            MODEL,
+            None,
+            None,
+            None,
+            None,
+            None,
+            0,
+            True,
+            None,
+            cost_notes=("cost_unknown",),
+        ),
     ]
 
 
@@ -233,7 +268,19 @@ async def test_kabul_edilmeyen_istek_model_unavailable_olur(
     answer: httpx2.Response | Exception,
 ) -> None:
     assert await _read(answer) == [
-        AnswerFailed("model_unavailable", MODEL, None, None, None, None, None, 0, False, None)
+        AnswerFailed(
+            "model_unavailable",
+            MODEL,
+            None,
+            None,
+            None,
+            None,
+            None,
+            0,
+            False,
+            None,
+            cost_notes=("cost_unknown",),
+        )
     ]
 
 
