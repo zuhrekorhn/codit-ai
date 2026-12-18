@@ -183,6 +183,19 @@ WHERE reasoning_tokens IS NOT NULL
 GROUP BY model_id, reasoning_effort;
 ```
 
+### Harcama kaydı
+
+`chat` son olayı alamazsa (bağlantı koptu, süre doldu) cevabın ne tuttuğunu bilemez. Bu yüzden harcamayı Redis'e de yazıyorum (`adapters/spendings.py`, anahtar `model:spending:<message_id>`). `chat` onu `GET /internal/completions/{message_id}/spending` ucundan okur. Kayıtta mesaj metni yoktur ve kayıt 24 saat sonra silinir.
+
+| Ne zaman yazılır | `state` | Tutar |
+| --- | --- | --- |
+| Modele giden her istekten hemen önce | `running` | Önceki denemeler, bu denemenin girişi ve ortalama düşünmesi. `cost_unknown` notu bulunur. |
+| Son olay `chat`'e gitmeden hemen önce | `finished` | Son olaydakiyle aynı |
+
+Servis cevabın ortasında çökerse `running` kaydı kalır. Tutar 0 görünmez, ama o ana kadar akan metin sayılmamış olur. Bağlantı koptuğunda ve servis kapandığında da şimdilik `running` kaydı kalıyor, son tutarı yazmayı #415'te ekleyeceğim.
+
+Uç `404` dönerse harcama 0 değildir, bilinmiyordur. Redis'e yazılamazsa cevap durmaz ve log'a `spending.not_saved` düşer.
+
 Model 60 saniye hiçbir şey göndermezse cevap vermiyor sayılır. Süre `MODEL_SILENCE_TIMEOUT_SECONDS` ayarından değişir.
 
 `chat` bağlantıyı keserse sağlayıcıya giden çağrı da hemen kesilir. Bunu `fake-slow` ile denedim.

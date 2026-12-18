@@ -11,6 +11,7 @@ import uuid
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -39,9 +40,11 @@ from model_service.domain.selection import (
     RoutingRule,
     RoutingUnavailableError,
 )
+from model_service.domain.spending import CompletionSpending
 from model_service.domain.system_prompt import SystemPrompt
 from model_service.domain.usage import TokenUsage
 from model_service.ports.cancellations import CancellationsUnavailableError
+from model_service.ports.spendings import SpendingsUnavailableError
 
 pytestmark = pytest.mark.anyio
 NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
@@ -107,6 +110,22 @@ class InMemoryCancellations:
         now = asyncio.get_running_loop().time()
         self._first_look = now if self._first_look is None else self._first_look
         return self._after is not None and now - self._first_look >= self._after
+
+
+class InMemorySpendings:
+    """Yazılan harcamaları sırasıyla tutar."""
+
+    def __init__(self, *, available: bool = True) -> None:
+        self._available = available
+        self.saved: list[CompletionSpending] = []
+
+    async def save(self, message_id: uuid.UUID, spending: CompletionSpending) -> None:
+        if not self._available:
+            raise SpendingsUnavailableError("ConnectionError")
+        self.saved.append(spending)
+
+    async def load(self, message_id: uuid.UUID) -> CompletionSpending | None:
+        raise NotImplementedError
 
 
 Script = list[TextChunk | Finished | ProviderError | float]
@@ -177,11 +196,13 @@ async def _run(
     cancellations: InMemoryCancellations | None = None,
     system_prompt: SystemPrompt = PROMPT,
     retry_delay: float = 0,
+    spendings: InMemorySpendings | None = None,
 ) -> list[CompletionEvent]:
     create = CreateCompletion(
         InMemoryCatalog(*models),
         claims or InMemoryClaims(),
         cancellations or InMemoryCancellations(),
+        spendings or InMemorySpendings(),
         gateway,
         system_prompt=system_prompt,
         clock=lambda: NOW,
@@ -434,6 +455,7 @@ async def test_izleyici_giderse_modele_giden_akis_hemen_kapanir() -> None:
         InMemoryCatalog(PRIMARY),
         InMemoryClaims(),
         InMemoryCancellations(),
+        InMemorySpendings(),
         gateway,
         clock=lambda: NOW,
     )
@@ -923,3 +945,70 @@ async def test_litellmin_saydigi_cevap_kesin_gorunmez(
     assert _extra(last) == (35_700, extra, notes)
     assert isinstance(last, CompletionDone)
     assert (last.usage.output_tokens, last.usage_estimated) == (22, True)
+
+
+async def test_harcama_istekten_once_ve_cevap_bitince_yazilir() -> None:
+    spendings = InMemorySpendings()
+    saved_at_call: list[int] = []
+
+    class Gateway(FakeGateway):
+        def stream(self, *args: Any) -> AsyncGenerator[TextChunk | Finished]:
+            saved_at_call.append(len(spendings.saved))
+            return super().stream(*args)
+
+    script: Script = [TextChunk("Mer"), DONE]
+    gateway = Gateway(**{THINKING.gateway_model_name: script})
+
+    *_, last = await _run(gateway, _request(THINKING, None), models=[THINKING], spendings=spendings)
+
+    running, finished = spendings.saved
+    assert saved_at_call == [1]
+    # Servis şimdi çökse kalacak tutar: giriş 3.000 ve ortalama düşünme 38 x 1.500.
+    assert (running.state, running.cost, running.platform_cost) == ("running", 0, 60_000)
+    assert running.cost_notes == ("hidden_thinking", "no_usage_reported", "cost_unknown")
+    assert (running.model_id, running.input_tokens) == (THINKING.id, None)
+    assert isinstance(last, CompletionDone)
+    assert finished == CompletionSpending.of(last)
+    assert (finished.state, finished.cost, finished.output_tokens) == ("finished", 35_700, 22)
+
+
+async def test_sonuc_chate_gitmeden_once_yazilir() -> None:
+    spendings = InMemorySpendings()
+    create = CreateCompletion(
+        InMemoryCatalog(PRIMARY),
+        InMemoryClaims(),
+        InMemoryCancellations(),
+        spendings,
+        FakeGateway(ana=[DONE]),
+        clock=lambda: NOW,
+    )
+    completion = await create(_request())
+
+    async with aclosing(completion.events()) as events:
+        # chat bu olayı alırken bağlantı koparsa harcama yine kayıtta olur.
+        assert isinstance(await anext(events), CompletionDone)
+        assert spendings.saved[-1].state == "finished"
+
+
+async def test_yeniden_denemede_onceki_tutar_kayitta_kalir_ve_iki_kez_sayilmaz() -> None:
+    spendings = InMemorySpendings()
+
+    (last,) = await _run(FakeGateway(ana=[CRASHED], yedek=[DONE]), spendings=spendings)
+
+    # Her kayıt, bitmiş denemeleri ve süren denemenin girişini taşır: ana 3.000, yedek 1.000.
+    assert [(s.state, s.platform_cost) for s in spendings.saved] == [
+        ("running", 3_000),
+        ("running", 6_000),
+        ("running", 7_000),
+        ("finished", 6_000),
+    ]
+    assert spendings.saved[2].fallback_from_model_id == PRIMARY.id
+    assert "failed_attempt" in spendings.saved[1].cost_notes
+    assert _extra(last)[1] == 6_000
+
+
+async def test_harcama_yazilamazsa_cevap_yine_uretilir(caplog: pytest.LogCaptureFixture) -> None:
+    (last,) = await _run(FakeGateway(ana=[DONE]), spendings=InMemorySpendings(available=False))
+
+    assert isinstance(last, CompletionDone)
+    assert "spending.not_saved" in [record.message for record in caplog.records]

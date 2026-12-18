@@ -293,6 +293,7 @@ Başarısız denemenin ücretini sağlayıcı bildirmez. Tutarını tahmin edip 
 - Cevabı durdurmak için chat, bu servisin durdurma ucunu çağırır. Durdurma isteği cevabı üreten sunucu sürecine düşmeyebileceği için uç yalnızca Redis'e bir işaret koyar. Cevabı üreten süreç işareti görünce durur ve son olayda o ana kadarki maliyeti bildirir (öneri, #13).
 - Sistem promptu bu serviste, kodun içinde durur ve bir sürüm numarası taşır. Veritabanına koymadım, çünkü metin değişikliği de kod gibi incelenip testten geçsin istiyorum (#169).
 - Aynı mesaj için ikinci kez cevap üretilmez. Kullanılan mesaj kimlikleri bir gün boyunca Redis'te tutulur (#13, #105).
+- Cevabın harcaması da bir gün boyunca Redis'te tutulur, çünkü `chat` son olayı alamadığında onu sonradan soruyor. Tabloya koymadım, kalıcı kaydı `usage` tutuyor (karar 2026-12-18, #404).
 - Ücretsiz denemenin modeli, `trial` görev türü için yazılan yönlendirme kuralından gelir (öneri, #13).
 - Model listesinde ilk sürümde fiyat gösterilmez. Kredi birimi netleşince "ucuz, orta, pahalı" gibi bir etiket eklenebilir (öneri, #13).
 

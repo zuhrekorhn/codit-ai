@@ -737,6 +737,33 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /internal/completions/{message_id}/spending:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getCompletionSpending
+      summary: Cevabın harcamasını döner (yalnızca chat)
+      description: >
+        chat, createCompletion'ın son olayını alamadıysa (bağlantı koptu, süre doldu) cevabın
+        ne tuttuğunu buradan öğrenir. Cevabın metni dönmez.
+
+        model harcamayı sağlayıcıya giden her istekten hemen önce ve cevap bitince Redis'e
+        yazar. state running ise istek modele gitti ama sonucu yazılmadı. O zaman tutar
+        tahmindir ve cost_notes içinde cost_unknown bulunur. model çökerse kayıt böyle kalır.
+        state finished ise alanlar son olaydakilerle aynıdır.
+
+        Kayıt 24 saat durur. 404, harcama 0 demek değildir, bilinmiyor demektir: istek hiç
+        gelmemiş, kaydın süresi dolmuş ya da kayıt yazılamamış olabilir.
+      security: [{ serviceBearer: [] }]
+      responses:
+        "200":
+          description: Cevabın harcaması.
+          content: { application/json: { schema: { $ref: "#/components/schemas/CompletionSpending" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
 components:
   securitySchemes:
     userBearer: { $ref: "common.yaml#/components/securitySchemes/userBearer" }
@@ -1059,6 +1086,29 @@ components:
         Tutarın neden tahmini ya da eksik olduğu. Anlamları contracts/events/README.md'de,
         "Maliyet notları" bölümünde. Boş liste tutarın kesin olduğunu söyler.
       items: { type: string, enum: [counted_text, hidden_thinking, no_usage_reported, failed_attempt, cost_unknown] }
+
+    CompletionSpending:
+      type: object
+      description: >
+        Bir cevabın harcaması. Alanlar message.failed olayındakilerle aynıdır. Metin gelmediyse
+        token ve fiyat alanları null olur.
+      required: [state, model_id, fallback_from_model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, system_prompt_version, reasoning_effort]
+      properties:
+        state: { type: string, enum: [running, finished] }
+        model_id: { type: string, format: uuid }
+        fallback_from_model_id: { type: [string, "null"], format: uuid }
+        input_tokens: { type: [integer, "null"], minimum: 0 }
+        output_tokens: { type: [integer, "null"], minimum: 0 }
+        input_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        output_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        cost: { type: integer, format: int64, minimum: 0 }
+        platform_cost: { $ref: "#/components/schemas/PlatformCost" }
+        cost_notes: { $ref: "#/components/schemas/CostNotes" }
+        usage_estimated: { type: boolean }
+        latency_ms: { type: integer, minimum: 0 }
+        system_prompt_version: { type: string }
+        reasoning_effort:
+          anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
 
     CompletionDelta:
       type: object
