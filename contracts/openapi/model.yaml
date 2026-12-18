@@ -897,7 +897,7 @@ components:
 
     TryUsage:
       type: object
-      required: [input_tokens, output_tokens, reasoning_tokens]
+      required: [input_tokens, output_tokens, reasoning_tokens, counted_by_gateway]
       properties:
         input_tokens: { type: integer, minimum: 0 }
         output_tokens: { type: integer, minimum: 0, description: Düşünme token'ları dahildir. }
@@ -905,8 +905,12 @@ components:
           type: [integer, "null"]
           minimum: 0
           description: >
-            output_tokens'ın düşünmeye giden kısmı. Sağlayıcı bildirmediyse null. O durumda bütün
-            sayıları LiteLLM tahmin etmiş olabilir, ikisi ayırt edilemez.
+            output_tokens'ın düşünmeye giden kısmı. Sağlayıcı bildirmediyse null.
+        counted_by_gateway:
+          type: boolean
+          description: >
+            true ise sağlayıcı sayı göndermedi, sayıları LiteLLM metinden tahmin etti. Düşünme bu
+            sayılarda yoktur, gerçek tutar daha yüksek olabilir.
 
     ModelInUseProblem:
       description: model_in_use hatası. Problem'e ek olarak modeli kullanan kuralları taşır.
@@ -993,7 +997,7 @@ components:
         cost: { type: integer, format: int64, minimum: 0 }
         platform_cost: { $ref: "#/components/schemas/PlatformCost" }
         cost_notes: { $ref: "#/components/schemas/CostNotes" }
-        usage_estimated: { type: boolean, description: Token sayılarını sağlayıcı vermediyse ve model servisi saydıysa true. }
+        usage_estimated: { type: boolean, description: Token sayılarını sağlayıcı vermediyse true. O zaman sayıları model servisi ya da LiteLLM metinden tahmin etmiştir. }
         latency_ms: { type: integer, minimum: 0, description: Model servisinin isteği aldığı andan done olayına kadar geçen süre; yedek denemesi dahil. }
         selection_mode: { type: string, enum: [auto, manual, trial] }
         requested_model_id: { type: [string, "null"], format: uuid }

@@ -23,6 +23,8 @@ class TokenUsage:
     cached_input_tokens: int = 0
     cache_write_tokens: int = 0
     reasoning_tokens: int | None = None
+    # True ise sayıları sağlayıcı değil LiteLLM metinden tahmin etti. Düşünme bu sayılarda yoktur.
+    counted_by_gateway: bool = False
 
 
 def usage_cost(usage: TokenUsage, price: TokenPrice) -> int:

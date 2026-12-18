@@ -93,6 +93,7 @@ class FakeLiteLLM:
                         "prompt_tokens": 9,
                         "completion_tokens": 22,
                         "completion_tokens_details": {"reasoning_tokens": 15},
+                        "prompt_tokens_details": {"cached_tokens": 0},
                     },
                 },
             ]

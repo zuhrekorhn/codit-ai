@@ -205,6 +205,7 @@ class TryUsageBody(BaseModel):
     input_tokens: int
     output_tokens: int
     reasoning_tokens: int | None
+    counted_by_gateway: bool
 
 
 class TryResultBody(BaseModel):

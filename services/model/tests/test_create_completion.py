@@ -904,3 +904,22 @@ async def test_dusunen_model_dusunme_sayisini_bildirmezse_tutar_kesin_sayilmaz(
     last = await _run_model(model, Finished("stop", TokenUsage(9, 22, reasoning_tokens=reasoning)))
 
     assert _extra(last) == (35_700, 0, notes)
+
+
+@pytest.mark.parametrize(
+    ("model", "extra", "notes"),
+    [
+        (THINKING, 57_000, ("counted_text", "hidden_thinking")),
+        (NOT_THINKING, 0, ("counted_text",)),
+        (PRIMARY, 0, ("counted_text", "cost_unknown")),
+    ],
+)
+async def test_litellmin_saydigi_cevap_kesin_gorunmez(
+    model: CatalogModel, extra: int, notes: tuple[str, ...]
+) -> None:
+    last = await _run_model(model, Finished("stop", TokenUsage(9, 22, counted_by_gateway=True)))
+
+    # LiteLLM'in sayısı kullanılır: 9 x 300 + 22 x 1.500. Düşünme onda yoktur.
+    assert _extra(last) == (35_700, extra, notes)
+    assert isinstance(last, CompletionDone)
+    assert (last.usage.output_tokens, last.usage_estimated) == (22, True)

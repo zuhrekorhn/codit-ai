@@ -89,7 +89,8 @@ async def test_cevap_parca_parca_gelir_ve_token_sayilariyla_biter() -> None:
     assert await _answer(_sse(MER, HABA, STOP, USAGE, DONE)) == [
         TextChunk("Mer"),
         TextChunk("haba"),
-        Finished("stop", TokenUsage(9, 22)),
+        # Ayrıntısı olmayan sayı sağlayıcıdan gelmemiş olabilir, kesin sayılmaz.
+        Finished("stop", TokenUsage(9, 22, counted_by_gateway=True)),
     ]
 
 
@@ -134,14 +135,51 @@ async def test_onbellek_tokenlari_okunur() -> None:
     assert parts == [Finished("stop", TokenUsage(100, 5, 40, 30))]
 
 
-@pytest.mark.parametrize("details", ["null", '{"cached_tokens":null}'])
-async def test_bos_onbellek_bilgisi_sifir_sayilir(details: str) -> None:
+@pytest.mark.parametrize(
+    ("details", "counted"), [("null", True), ('{"cached_tokens":null}', False)]
+)
+async def test_bos_onbellek_bilgisi_sifir_sayilir(details: str, counted: bool) -> None:
     usage = (
         '{"choices":[],"usage":{"prompt_tokens":100,"completion_tokens":5,'
         f'"prompt_tokens_details":{details}}}}}'
     )
 
-    assert await _answer(_sse(STOP, usage, DONE)) == [Finished("stop", TokenUsage(100, 5))]
+    assert await _answer(_sse(STOP, usage, DONE)) == [
+        Finished("stop", TokenUsage(100, 5, counted_by_gateway=counted))
+    ]
+
+
+# Üç satır da LiteLLM v1.113.1'in çıktısıdır (scripts/litellm_usage_check.py).
+@pytest.mark.parametrize(
+    ("details", "counted"),
+    [
+        pytest.param(
+            '"completion_tokens_details":{"reasoning_tokens":0,"text_tokens":5}',
+            True,
+            id="litellm-saydi",
+        ),
+        pytest.param(
+            '"completion_tokens_details":{"reasoning_tokens":0},'
+            '"prompt_tokens_details":{"cached_tokens":0}',
+            False,
+            id="saglayici-dusunmedi",
+        ),
+        pytest.param(
+            '"completion_tokens_details":{"reasoning_tokens":1},'
+            '"prompt_tokens_details":{"cached_tokens":0}',
+            False,
+            id="saglayici-dusundu",
+        ),
+    ],
+)
+async def test_litellmin_kendi_saydigi_cevap_taninir(details: str, counted: bool) -> None:
+    usage = '{"choices":[],"usage":{"prompt_tokens":9,"completion_tokens":5,' + details + "}}"
+
+    (last,) = await _answer(_sse(STOP, usage, DONE))
+
+    assert isinstance(last, Finished)
+    assert last.usage is not None
+    assert last.usage.counted_by_gateway is counted
 
 
 # Ayrıntılar LiteLLM v1.113.1'in gerçekten gönderdikleridir, sahte bir sağlayıcıyla ölçtüm.
@@ -165,9 +203,11 @@ async def test_dusunme_tokenlari_bildirilmediyse_sifir_degil_bostur(
         f'"completion_tokens_details":{details}}}}}'
     )
 
-    parts = await _answer(_sse(STOP, usage, DONE))
+    (last,) = await _answer(_sse(STOP, usage, DONE))
 
-    assert parts == [Finished("stop", TokenUsage(10, 100, reasoning_tokens=reasoning))]
+    assert isinstance(last, Finished)
+    assert last.usage is not None
+    assert (last.usage.output_tokens, last.usage.reasoning_tokens) == (100, reasoning)
 
 
 async def test_token_sayisi_gelmezse_bos_kalir() -> None:
@@ -191,7 +231,10 @@ async def test_parcalarin_bolundugu_yer_sonucu_degistirmez() -> None:
 
     parts = await _answer(*[body[i : i + 1] for i in range(len(body))])
 
-    assert parts == [TextChunk("ğü"), Finished("stop", TokenUsage(9, 22))]
+    assert parts == [
+        TextChunk("ğü"),
+        Finished("stop", TokenUsage(9, 22, counted_by_gateway=True)),
+    ]
 
 
 async def test_metindeki_ozel_satir_ayraci_satiri_bolmez() -> None:

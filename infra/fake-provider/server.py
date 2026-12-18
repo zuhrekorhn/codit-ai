@@ -68,7 +68,14 @@ class Handler(BaseHTTPRequestHandler):
                     return "cut"
                 time.sleep(SECONDS_PER_WORD)
             self._send(model, [{"index": 0, "delta": {}, "finish_reason": "stop"}])
-            usage = {"prompt_tokens": 10, "completion_tokens": words, "total_tokens": words + 10}
+            usage = {
+                "prompt_tokens": 10,
+                "completion_tokens": words,
+                "total_tokens": words + 10,
+                # OpenAI ayrıntıları hep gönderir. Gönderilmezse sayı LiteLLM'in tahmini sanılır.
+                "prompt_tokens_details": {"cached_tokens": 0},
+                "completion_tokens_details": {"reasoning_tokens": 0},
+            }
             self._send(model, [], usage=usage)
             self.wfile.write(b"data: [DONE]\n\n")
         except OSError:

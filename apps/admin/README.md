@@ -55,7 +55,7 @@ Form şimdilik yalnızca metin modeli ekliyor. Görsel ve video modelleri fal.ai
 
 ## Modeli denemek
 
-Modelin sayfasındaki "Dene" düğmesi modele kısa, sabit bir mesaj gönderir ve cevabı süresi, token sayıları ve tutarıyla gösterir. Tutar bilinmiyorsa `0` yerine bilinmediği yazar. Gerçek modelde her deneme ücretlidir, düğmenin üstüne gelince bu yazar. Bu yüzden istek kendiliğinden tekrarlanmaz, deneme sürerken ikinci istek de gitmez. Servis modeli 20 saniye bekler. Tarayıcı 40 saniye bekler, çünkü servisten önce vazgeçseydi asıl sonuç kaybolurdu. Cevap yolda kaybolursa ekran, denemenin modele gitmiş olabileceğini söyler. Servis şimdilik yalnızca metin modellerini deniyor, diğerlerinde düğme çıkmaz.
+Modelin sayfasındaki "Dene" düğmesi modele kısa, sabit bir mesaj gönderir ve cevabı süresi, token sayıları ve tutarıyla gösterir. Tutar bilinmiyorsa `0` yerine bilinmediği yazar. Sayıları LiteLLM tahmin ettiyse tutarın tahmini olduğu da yazar. Gerçek modelde her deneme ücretlidir, düğmenin üstüne gelince bu yazar. Bu yüzden istek kendiliğinden tekrarlanmaz, deneme sürerken ikinci istek de gitmez. Servis modeli 20 saniye bekler. Tarayıcı 40 saniye bekler, çünkü servisten önce vazgeçseydi asıl sonuç kaybolurdu. Cevap yolda kaybolursa ekran, denemenin modele gitmiş olabileceğini söyler. Servis şimdilik yalnızca metin modellerini deniyor, diğerlerinde düğme çıkmaz.
 
 ## Modeli açmak ve kapatmak
 

@@ -42,7 +42,12 @@ test("modelin cevabı ve süresi gösterilir", async () => {
   expect(await request.text()).toBe("");
 });
 
-const usage = { input_tokens: 1200, output_tokens: 50, reasoning_tokens: 40 };
+const usage = {
+  input_tokens: 1200,
+  output_tokens: 50,
+  reasoning_tokens: 40,
+  counted_by_gateway: false,
+};
 
 test("denemenin tutarı ve token'ları gösterilir", async () => {
   // 81.000 mikro-cent 0,00081 dolardır.
@@ -55,11 +60,22 @@ test("denemenin tutarı ve token'ları gösterilir", async () => {
   expect(text).not.toMatch(/LiteLLM/);
 });
 
-test("düşünme sayısı gelmediyse sayıların tahmin olabileceği yazar", async () => {
+test("sayıları LiteLLM tahmin ettiyse tutar kesin görünmez", async () => {
+  const counted = { ...usage, reasoning_tokens: null, counted_by_gateway: true };
+  send.mockResolvedValue(result({ answer: "Merhaba!", latency_ms: 5, cost: 1, usage: counted }));
+
+  const text = await tryOnce();
+  expect(text).toMatch(/tahminen/);
+  expect(text).toMatch(/LiteLLM tahmin etti.*daha yüksek/);
+});
+
+test("düşünme sayısı gelmediyse bildirilmediği yazar", async () => {
   const unsure = { ...usage, reasoning_tokens: null };
   send.mockResolvedValue(result({ answer: "Merhaba!", latency_ms: 5, cost: 1, usage: unsure }));
 
-  expect(await tryOnce()).toMatch(/LiteLLM tahmin etmiş olabilir/);
+  const text = await tryOnce();
+  expect(text).toMatch(/düşünme sayısını bildirmedi/);
+  expect(text).not.toMatch(/LiteLLM|tahminen/);
 });
 
 test("boş cevabın da tutarı yazar", async () => {
