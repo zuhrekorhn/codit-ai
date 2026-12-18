@@ -126,7 +126,9 @@ Servis kurallara `default` ve `trial` gibi adlar veriyor. Ekranda görünen adla
 
 Modellere giden her isteğin zamanı, sahibi, modeli, sonucu, süresi ve tutarı bu sayfada görünür. En yenisi üsttedir. Mesajın içeriği burada yoktur, `usage` servisi içeriği hiç almaz.
 
-- Tarih, sonuç ve model süzgeçleri adreste durur. Süzgeç değişince liste baştan başlar. Tanınmayan bir süzgeç yok sayılır.
+- Satıra basınca ayrıntısı altında açılır. Token sayıları, düşünme ayarı, yedeğe geçiş, tam tutar ve tahminin nedeni orada yazar.
+- Dashboard'daki hata ve eksik tutar sayıları bu listeyi aynı tarihlerle ve süzülmüş olarak açar. Hata sayısı yönetici denemelerini saymaz, bu yüzden bağlantısı yalnızca kullanıcıları gösterir.
+- Tarih, sonuç ve model süzgeçleri hep görünür. İsteği yapan ve tutar notu "Diğer süzgeçler" altındadır. Hepsi adreste durur. Süzgeç değişince liste baştan başlar. Tanınmayan bir süzgeç yok sayılır.
 - Durdurulan cevap hata sayılmaz, satırında "Durduruldu" yazar. Hatanın nedeni Türkçe görünür. Panelin tanımadığı yeni bir hata kodu olduğu gibi yazar.
 - Tutar dört hanelidir. Öğrenilemeyen tutarda "Bilinmiyor", bir kısmı öğrenilemeyende "En az", ücret alınmayanda "Ücretsiz" yazar. Tahmin edilen tutarın altında bunu söyleyen bir not durur.
 - Bir sayfada 50 kayıt var. Eski kayıtlara geçince süzgeçler korunur.
@@ -172,8 +174,8 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/daily-chart.tsx` | Günlük harcamanın grafiği ve tablosu |
 | `components/model-spending.tsx` | Harcamanın modellere göre dökümü |
 | `components/missing-spending.tsx` | Sayılara girmeyen harcamalar |
-| `components/request-filter.tsx` | İstek kayıtlarının sonuç ve model süzgeçleri |
-| `components/request-list.tsx` | İstek kayıtlarının tablosu |
+| `components/request-filter.tsx` | İstek kayıtlarının süzgeçleri |
+| `components/request-list.tsx` | İstek kayıtlarının tablosu ve satırın ayrıntısı |
 | `components/model-list.tsx` | Model tablosu, arama ve durum süzgeci |
 | `components/status-badge.tsx` | Modelin ve fiyatın durumunu gösteren renkli etiket |
 | `components/card.tsx` | Aynı konudaki bilgilerin ya da alanların durduğu başlıklı kutu |
@@ -196,6 +198,8 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/load-failed.tsx` | Sayfanın verisi servisten okunamayınca çıkan ekran |
 | `lib/date-range.ts` | Tarih aralığını adresten okur, önceki dönemi bulur |
 | `lib/chart-scale.ts` | Grafiğin dikey ekseni ve altına yazılacak günler |
+| `lib/cost-notes.ts` | Tutar notlarının Türkçe karşılıkları |
+| `lib/request-details.ts` | Satır açılınca görünen bilgiler |
 | `lib/request-filters.ts` | İstek kayıtlarının adresteki süzgeçleri |
 | `lib/request-text.ts` | Bir isteğin sonucunu, süresini ve tutarını yazıya çevirir |
 | `lib/usage-requests.ts` | İstek kayıtlarını servisten okur |

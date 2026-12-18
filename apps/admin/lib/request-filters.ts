@@ -1,26 +1,62 @@
 // İstek kayıtlarının süzgeçleri. Adreste dururlar, sayfa yenilenince kaybolmazlar.
 import type { UsageRequest } from "@codit/api-client";
 
-export const RESULTS = [
-  { key: "tamam", name: "Hata vermeyenler", status: "completed" },
-  { key: "hata", name: "Hata verenler", status: "failed" },
-] as const satisfies { key: string; name: string; status: UsageRequest["status"] }[];
+import { COST_NOTES } from "./cost-notes";
 
-export type RequestFilters = { result?: (typeof RESULTS)[number]["key"]; model?: string };
+type Origin = UsageRequest["origin"];
+
+// key adreste, name ekranda, value serviste kullanılır.
+export const RESULTS = [
+  { key: "tamam", name: "Hata vermeyenler", value: "completed" },
+  { key: "hata", name: "Hata verenler", value: "failed" },
+] as const satisfies { value: UsageRequest["status"]; [text: string]: string }[];
+
+export const PEOPLE: { key: string; name: string; value: Origin[] }[] = [
+  // Dashboard'daki istek ve hata sayıları da yönetici denemelerini saymaz.
+  { key: "kullanici", name: "Bütün kullanıcılar", value: ["member", "trial", "deleted"] },
+  { key: "uye", name: "Üyeler", value: ["member"] },
+  { key: "misafir", name: "Misafirler", value: ["trial"] },
+  { key: "silinmis", name: "Silinmiş hesaplar", value: ["deleted"] },
+  { key: "yonetici", name: "Yönetici denemeleri", value: ["admin"] },
+];
+
+// Adresteki adları: sonuc, model, kisi ve not.
+export type RequestFilters = { result?: string; model?: string; person?: string; note?: string };
 
 type Query = Record<string, string | string[] | undefined>;
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+const keyIn = (choices: readonly { key: string }[], wanted: Query[string]) =>
+  choices.find(({ key }) => key === wanted)?.key;
+
 // Tanınmayan değer yok sayılır, liste o süzgeç olmadan açılır.
-export function readFilters({ sonuc, model }: Query): RequestFilters {
+export function readFilters(query: Query): RequestFilters {
+  const { model } = query;
   return {
-    result: RESULTS.find(({ key }) => key === sonuc)?.key,
+    result: keyIn(RESULTS, query.sonuc),
     model: typeof model === "string" && UUID.test(model) ? model : undefined,
+    person: keyIn(PEOPLE, query.kisi),
+    note: keyIn(COST_NOTES, query.not),
   };
 }
 
 // Süzgeçlerin adresteki hali. Boş olanlar yazılmaz.
-export function filterParams({ result, model }: RequestFilters): Record<string, string> {
-  return { ...(result && { sonuc: result }), ...(model && { model }) };
+export function filterParams({ result, model, person, note }: RequestFilters) {
+  const params = { sonuc: result, model, kisi: person, not: note };
+  return Object.fromEntries(
+    Object.entries(params).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  );
 }
+
+// Süzgeçlerin servise giden hali.
+export const filterQuery = ({ result, model, person, note }: RequestFilters) => ({
+  status: RESULTS.find(({ key }) => key === result)?.value,
+  model_id: model,
+  origin: PEOPLE.find(({ key }) => key === person)?.value,
+  cost_note: COST_NOTES.find(({ key }) => key === note)?.key,
+});
+
+// Süzülmüş listenin adresi.
+export const requestsHref = (range: Record<string, string>, filters: RequestFilters) =>
+  `/istekler?${new URLSearchParams({ ...range, ...filterParams(filters) })}`;

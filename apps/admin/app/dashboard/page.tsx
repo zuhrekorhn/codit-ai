@@ -63,6 +63,7 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
         totals={totals}
         previous={earlier.status === "ready" ? earlier.summary.totals : null}
         previousText={rangeText(previous)}
+        rangeParams={rangeParams(chosen)}
       />
       {/* Tek günün grafiği tek çubuk olurdu, o sayı yukarıda zaten yazıyor. */}
       {hasRecords(totals) && days.length > 1 && (
