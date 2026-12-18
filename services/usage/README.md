@@ -1,6 +1,6 @@
 # usage servisi
 
-Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Yöneticinin panelden yaptığı denemeleri ("Dene") de kaydediyor (#406, #407). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de şimdilik yalnızca `GET /health` ve `GET /ready` uçları var. Dashboard ve istek kayıtlarının uçlarını [sözleşmede](../../contracts/openapi/usage.yaml) tanımladım (#15), kodlarını #333'te yazacağım. O zamana kadar bu adresler `404` döner.
+Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Yöneticinin panelden yaptığı denemeleri ("Dene") de kaydediyor (#406, #407). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de Dashboard'un okuyacağı harcama özeti var: `GET /v1/admin/usage/summary` (#430). Bu ucu yalnızca admin çağırabilir. İstek kayıtlarının ucunu [sözleşmede](../../contracts/openapi/usage.yaml) tanımladım (#15), kodunu #431'de yazacağım. O zamana kadar `GET /v1/admin/usage/requests` adresi `404` döner.
 
 ## Sorumluluk
 Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporlarını sunar. Mesaj içeriği görmez.
@@ -26,9 +26,19 @@ Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla a
 uv run uvicorn --factory usage_service.main:app_from_env --reload
 ```
 
-`.env`'de `USAGE_DATABASE_URL` olmalı, örneği `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor.
+`.env`'de `USAGE_DATABASE_URL`, `KEYCLOAK_URL` ve `KEYCLOAK_ISSUER` olmalı, örnekleri `.env.example`'da. Keycloak adresleri yöneticinin token'ını doğrulamak için gerekli. Worker ve migration bu iki ayarı istemez. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor.
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` adresi veritabanına ulaşılıp ulaşılmadığını söyler, ulaşılamıyorsa `503` döner. Testler kökte `uv run pytest` ile çalışır.
+
+## Harcama özeti
+
+`GET /v1/admin/usage/summary?from=2026-12-01&to=2026-12-18` seçilen günlerin toplamını, günlerini ve modellerini döner. Alanların anlamı [sözleşmede](../../contracts/openapi/usage.yaml) yazıyor.
+
+- Günler İstanbul saatine göre ayrılır ve iki uç da aralığa dahildir. Aralık en fazla 92 gün olabilir. Kaydı olmayan günün sayıları 0 gelir.
+- Sayılar günlük özet tablosundan (`tbl_usage_daily`) okunur. Toplam, günler ve modeller aynı satırlardan hesaplandığı için birbirini tutar. Yalnızca son kaydın zamanı ham kayıtlardan okunur.
+- Yönetici denemeleri harcamaya girer, istek ve hata sayısına girmez. Onların sayısı `admin_count`'ta, tutarı `admin_cost`'tadır.
+
+SQL'i `adapters/usage_reports.py`, hesabı `domain/usage_summary.py` dosyasında. `tests/test_usage_summary_api.py` özetin ham kayıtların toplamına eşit olduğunu gerçek PostgreSQL'de dener.
 
 ## Tutar nasıl ayrılıyor?
 
@@ -98,7 +108,7 @@ Açılış ve kapanış düzeni bütün worker'larda aynı, `libs/platform` içi
 docker build -f services/usage/Dockerfile -t codit-usage .
 ```
 
-İmaja yalnızca usage'ın ve `codit_platform`'un bağımlılıkları girer. Servis `app` kullanıcısıyla çalışır, Docker sağlığı `/health`'ten kontrol eder. CI her PR'da imajı derleyip `/health`'i dener. Compose'da `apps` profiliyle açılır. Traefik'te yolu yok, servis dışarıdan çağrılmıyor. Admin raporlarının uçları yazılınca yolu da eklenecek.
+İmaja yalnızca usage'ın ve `codit_platform`'un bağımlılıkları girer. Servis `app` kullanıcısıyla çalışır, Docker sağlığı `/health`'ten kontrol eder. CI her PR'da imajı derleyip `/health`'i dener. Compose'da `apps` profiliyle açılır. Traefik `/v1/admin/usage/` ile başlayan istekleri bu servise gönderir. Servisin portu bilgisayara açık değildir.
 
 ## Import kuralları
 

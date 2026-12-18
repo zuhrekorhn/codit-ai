@@ -2,28 +2,34 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import ASGITransport, AsyncClient
 
-from usage_service.config import UsageSettings
+from usage_service.config import UsageApiSettings
 from usage_service.main import create_app
 
 
 @pytest.fixture
-def settings() -> UsageSettings:
+def settings() -> UsageApiSettings:
     """Hiçbir yere bağlanmayan ayarlar."""
     return _settings("postgresql+psycopg://yok@127.0.0.1:1/yok")
 
 
-def _settings(database_url: str) -> UsageSettings:
-    return UsageSettings.model_validate({"USAGE_DATABASE_URL": database_url})
+def _settings(database_url: str) -> UsageApiSettings:
+    return UsageApiSettings.model_validate(
+        {
+            "USAGE_DATABASE_URL": database_url,
+            "KEYCLOAK_URL": "http://127.0.0.1:1",
+            "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
+        }
+    )
 
 
-def test_health_veritabani_olmadan_da_ayakta_oldugunu_soyler(settings: UsageSettings) -> None:
+def test_health_veritabani_olmadan_da_ayakta_oldugunu_soyler(settings: UsageApiSettings) -> None:
     response = TestClient(create_app(settings)).get("/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
 
-def test_ready_veritabani_kapaliyken_503_doner(settings: UsageSettings) -> None:
+def test_ready_veritabani_kapaliyken_503_doner(settings: UsageApiSettings) -> None:
     response = TestClient(create_app(settings)).get("/ready")
 
     assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
@@ -41,7 +47,7 @@ async def test_ready_veritabanina_ulasinca_hazir_der(empty_database_url: str) ->
     assert response.status_code == 200
 
 
-def test_olmayan_adres_ortak_hata_bicimiyle_doner(settings: UsageSettings) -> None:
+def test_olmayan_adres_ortak_hata_bicimiyle_doner(settings: UsageApiSettings) -> None:
     response = TestClient(create_app(settings)).get("/yok")
 
     assert response.status_code == 404
