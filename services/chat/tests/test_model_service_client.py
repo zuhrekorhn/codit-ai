@@ -14,6 +14,7 @@ from chat_service.adapters.model_service import HttpModelService
 from chat_service.domain.completion import (
     AnswerDone,
     AnswerFailed,
+    AnswerSpending,
     CompletionRequest,
     ContextTooLongError,
     Estimate,
@@ -23,6 +24,7 @@ from chat_service.domain.completion import (
 from chat_service.domain.content import TextPart
 from chat_service.domain.conversation import ModelPreference, Selection
 from chat_service.domain.history import HistoryMessage
+from chat_service.ports.model_service import SpendingUnavailableError
 
 pytestmark = pytest.mark.anyio
 ANSWER, MODEL, BACKUP = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
@@ -93,7 +95,7 @@ def _event(name: str, data: dict[str, Any]) -> bytes:
 def _service(handler: Callable[[httpx2.Request], httpx2.Response]) -> HttpModelService:
     transport = httpx2.MockTransport(handler)
     client = ServiceClient("model", "http://model", transport=transport, retry_base_delay=0)
-    return HttpModelService(client)
+    return HttpModelService(client, spending=client)
 
 
 async def _read(
@@ -261,10 +263,15 @@ async def test_sonuc_gelmeden_biten_akis_kopmus_sayilir(ending: tuple[Exception,
 
 @pytest.mark.parametrize(
     "answer",
-    [httpx2.Response(409, json={}), httpx2.Response(503), httpx2.ConnectError("yok")],
-    ids=["409", "503", "ulasilamiyor"],
+    [
+        httpx2.Response(422, json={}),
+        httpx2.Response(503),
+        httpx2.ConnectError("yok"),
+        httpx2.ConnectTimeout("yok"),
+    ],
+    ids=["422", "503", "ulasilamiyor", "baglanti-suresi"],
 )
-async def test_kabul_edilmeyen_istek_model_unavailable_olur(
+async def test_baslamayan_istegin_harcamasi_kesin_sifirdir(
     answer: httpx2.Response | Exception,
 ) -> None:
     assert await _read(answer) == [
@@ -279,9 +286,74 @@ async def test_kabul_edilmeyen_istek_model_unavailable_olur(
             0,
             False,
             None,
-            cost_notes=("cost_unknown",),
+            cost_notes=(),
         )
     ]
+
+
+async def test_zaten_uretilen_mesajin_harcamasi_bilinmez() -> None:
+    (failed,) = await _read(httpx2.Response(409, json={}))
+
+    assert failed == AnswerFailed.without_usage(MODEL, "model_unavailable")
+    assert isinstance(failed, AnswerFailed)
+    assert failed.spending_unknown
+
+
+async def test_istek_gittikten_sonra_kopan_baglantinin_harcamasi_bilinmez() -> None:
+    # model isteği almış ve sağlayıcıyı çağırmış olabilir.
+    for error in (httpx2.ReadTimeout("sustu"), httpx2.RemoteProtocolError("kapandı")):
+        assert await _read(error) == [AnswerFailed.without_usage(MODEL, "connection_lost")]
+
+
+SPENDING = {
+    "state": "running",
+    "model_id": str(BACKUP),
+    "fallback_from_model_id": str(MODEL),
+    "input_tokens": None,
+    "output_tokens": None,
+    "input_per_mtok": None,
+    "output_per_mtok": None,
+    "cost": 0,
+    "platform_cost": 60_000,
+    "cost_notes": ["hidden_thinking", "cost_unknown"],
+    "usage_estimated": False,
+    "latency_ms": 12,
+    "system_prompt_version": "v1",
+    "reasoning_effort": "low",
+}
+
+
+async def _spending(answer: httpx2.Response) -> AnswerSpending | None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        assert (request.method, request.url.path) == (
+            "GET",
+            f"/internal/completions/{ANSWER}/spending",
+        )
+        return answer
+
+    return await _service(handler).spending(ANSWER)
+
+
+async def test_harcama_modelden_okunur() -> None:
+    notes = ("hidden_thinking", "cost_unknown")
+
+    assert await _spending(httpx2.Response(200, json=SPENDING)) == AnswerSpending(
+        True, BACKUP, MODEL, None, None, None, None, 0, 60_000, notes, False, 12, "v1", "low"
+    )
+
+
+async def test_kaydi_olmayan_harcama_bilinmez() -> None:
+    assert await _spending(httpx2.Response(404, json={})) is None
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [httpx2.Response(503), httpx2.Response(403, json={}), httpx2.Response(200, json={})],
+    ids=["503", "yetki-yok", "okunamayan-kayit"],
+)
+async def test_okunamayan_harcama_hata_verir(answer: httpx2.Response) -> None:
+    with pytest.raises(SpendingUnavailableError):
+        await _spending(answer)
 
 
 async def test_bozuk_olayin_hatasi_metni_tasimaz() -> None:

@@ -75,6 +75,17 @@ Kredi şimdilik gerçek değil. `adapters/approving_credits.py` her rezervi onay
 
 Servis kapanırken önce açık akışlar en fazla 30 saniye beklenir (Dockerfile'daki `--timeout-graceful-shutdown`). Sonra tarayıcısı gitmiş cevaplar 30 saniye daha beklenir. Yetişmeyen cevap `failed` (`interrupted`) olarak kaydedilir. Docker süreci 70. saniyede öldürür (`stop_grace_period`).
 
+### Bilinmeyen harcama
+
+Cevap `model`'in son olayı gelmeden biterse `chat` harcamayı bilmez. Bağlantı kopunca, süre dolunca, servis kapanırken ve beklenmeyen bir hatada böyle olur. Üretici o zaman harcamayı `model`'in `GET /internal/completions/{message_id}/spending` ucuna sorar ve mesajı onunla kapatır.
+
+- `model` cevabı hâlâ üretiyorsa üretici onu durdurur ve son tutarı bekler.
+- Soru en fazla 5 saniye sürer (`spending_timeout`), kapanışta 2 saniye (`shutdown_spending`). Kullanıcı hatayı bu süre kadar geç görebilir.
+- Harcama öğrenilemezse kayda `cost_unknown` yazılır ve log'a `answer.spending_unknown` düşer. `model` çöküp 5 saniyede açılmazsa da böyle olur, sonradan yeniden sormayı #420'de ekleyeceğim.
+- İstek `model`'e hiç gitmediyse ya da `model` onu reddettiyse sormaz. Sağlayıcı çağrılmadığı için harcama kesin 0'dır.
+
+Sorular `model`'e ayrı bir bağlantıdan gider. Aynı devre kesiciyi kullansalardı tek bir kopan cevap bütün kullanıcıları 30 saniye bekletebilirdi.
+
 ### Zorunlu onay
 
 Sohbet açma, mesaj gönderme ve yeniden üretme, kullanıcının zorunlu metinleri onaylamış olmasını ister (ADR 0013). `chat` bunu `account`'a sormaz, token'daki `consents` listesine bakar. Gereken metinler ve sürümleri `REQUIRED_CONSENTS` ayarında. Biri eksikse istek `403 consent_required` alır ve hiçbir şey kaydedilmez. Okuma, ad değiştirme, silme, durdurma ve beğenme onay istemez.

@@ -17,6 +17,7 @@ from pydantic import BaseModel, ValidationError
 from chat_service.domain.completion import (
     AnswerDone,
     AnswerFailed,
+    AnswerSpending,
     CompletionRequest,
     ContextTooLongError,
     Estimate,
@@ -26,6 +27,7 @@ from chat_service.domain.completion import (
 )
 from chat_service.domain.conversation import ModelPreference, Selection
 from chat_service.domain.history import HistoryMessage
+from chat_service.ports.model_service import SpendingUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -94,11 +96,33 @@ class _Error(_Result):
     latency_ms: int | None = None
 
 
-class HttpModelService:
-    """client, chat'in servis token'ını taşıyan ServiceClient olmalıdır."""
+class _Spending(BaseModel):
+    state: Literal["running", "finished"]
+    model_id: uuid.UUID
+    fallback_from_model_id: uuid.UUID | None
+    input_tokens: int | None
+    output_tokens: int | None
+    input_per_mtok: int | None
+    output_per_mtok: int | None
+    cost: int
+    platform_cost: int
+    cost_notes: tuple[str, ...]
+    usage_estimated: bool
+    latency_ms: int
+    system_prompt_version: str
+    reasoning_effort: str | None
 
-    def __init__(self, client: ServiceClient) -> None:
+
+class HttpModelService:
+    """İki istemci de chat'in servis token'ını taşıyan ServiceClient olmalıdır.
+
+    spending ayrıdır, çünkü harcama soruları model çökünce sık sık hata alır. Aynı devre kesiciyi
+    kullansalardı tek bir kopan cevap, model geri geldikten sonra bile herkesi bekletirdi.
+    """
+
+    def __init__(self, client: ServiceClient, *, spending: ServiceClient) -> None:
         self._client = client
+        self._spending_client = spending
 
     async def estimate(
         self,
@@ -154,15 +178,24 @@ class HttpModelService:
                             "status": response.status_code,
                         },
                     )
-                    yield AnswerFailed.without_usage(primary, "model_unavailable")
+                    if response.status_code == 409:
+                        # Bu mesaj için bir cevap üretilmiş, harcaması model'de yazıyor.
+                        yield AnswerFailed.without_usage(primary, "model_unavailable")
+                        return
+                    # model sağlayıcıyı ancak 200 döndükten sonra çağırır.
+                    yield AnswerFailed.not_charged(primary, "model_unavailable")
                     return
                 async for event in _events(response):
                     yield event
                     if not isinstance(event, TextChunk):
                         return
-        except (ServiceUnavailableError, ServiceTokenError):
-            yield AnswerFailed.without_usage(primary, "model_unavailable")
+        except ServiceTokenError:
+            yield AnswerFailed.not_charged(primary, "model_unavailable")
             return
+        except ServiceUnavailableError as error:
+            if not _may_have_started(error):
+                yield AnswerFailed.not_charged(primary, "model_unavailable")
+                return
         except httpx2.TransportError:
             # Aşağıdaki connection_lost ile bitecek.
             pass
@@ -182,6 +215,33 @@ class HttpModelService:
             "model.cancel_not_delivered",
             extra={"message_id": str(answer_id), "reason": reason},
         )
+
+    async def spending(self, answer_id: uuid.UUID) -> AnswerSpending | None:
+        try:
+            response = await self._spending_client.get(
+                f"/internal/completions/{answer_id}/spending", retry=False
+            )
+        except (ServiceUnavailableError, ServiceTokenError) as error:
+            raise SpendingUnavailableError(type(error).__name__) from error
+        if response.status_code == 404:
+            return None
+        if response.status_code != 200:
+            raise SpendingUnavailableError(str(response.status_code))
+        try:
+            fields = _Spending.model_validate_json(response.content).model_dump()
+        except ValidationError as error:
+            raise SpendingUnavailableError("unreadable") from error
+        return AnswerSpending(running=fields.pop("state") == "running", **fields)
+
+
+def _may_have_started(error: ServiceUnavailableError) -> bool:
+    """İstek model'e ulaşmış olabilir mi? Ulaştıysa sağlayıcıyı çağırmış da olabilir.
+
+    Ağ hatası dışındakiler (devre açık, 503, token alınamadı) model çağrılmadan biter.
+    """
+    cause = error.__cause__
+    never_sent = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
+    return isinstance(cause, httpx2.TransportError) and not isinstance(cause, never_sent)
 
 
 def _text(value: uuid.UUID | None) -> str | None:

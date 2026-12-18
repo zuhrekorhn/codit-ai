@@ -72,7 +72,11 @@ def create_app(
     )
     model = ServiceClient("model", str(settings.model_url), auth=token, transport=transport)
     account = ServiceClient("account", str(settings.account_url), auth=token, transport=transport)
-    model_service = HttpModelService(model)
+    # Kısa süre açık kalır: model yeniden açılınca harcama hemen sorulabilsin.
+    model_spending = ServiceClient(
+        "model", str(settings.model_url), auth=token, transport=transport, reset_timeout=1.0
+    )
+    model_service = HttpModelService(model, spending=model_spending)
     answers = SqlAnswerRepository(engine, cipher)
     producers = AnswerProducers(model_service, answers, limits or ProducerLimits())
     answer_limit = RedisAnswerLimit(
@@ -100,6 +104,7 @@ def create_app(
             await producers.shutdown()
             await answer_limit.aclose()
             await model.aclose()
+            await model_spending.aclose()
             await account.aclose()
             await keycloak.aclose()
             await engine.dispose()

@@ -7,12 +7,17 @@ from typing import Protocol
 from chat_service.domain.completion import (
     AnswerDone,
     AnswerFailed,
+    AnswerSpending,
     CompletionRequest,
     Estimate,
     TextChunk,
 )
 from chat_service.domain.conversation import ModelPreference
 from chat_service.domain.history import HistoryMessage
+
+
+class SpendingUnavailableError(Exception):
+    """model'e ulaşılamadı ya da cevabı okunamadı. Yeniden sorulabilir."""
 
 
 class ModelService(Protocol):
@@ -39,5 +44,12 @@ class ModelService(Protocol):
         """Akan cevabı durdurmasını ister. Cevabı complete'teki akış cancelled olarak bitirir.
 
         İletilemezse hata vermez, log'a yazar. Cevap o zaman sonuna kadar üretilir.
+        """
+        ...
+
+    async def spending(self, answer_id: uuid.UUID) -> AnswerSpending | None:
+        """Son olayı alınamayan cevabın harcaması. Kayıt yoksa None, harcama bilinmiyordur.
+
+        SpendingUnavailableError verebilir. Kendisi tekrar denemez.
         """
         ...
