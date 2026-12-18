@@ -22,7 +22,7 @@ from fastapi import FastAPI, Header
 from model_service.config import ModelApiSettings
 from model_service.main import create_app as create_model_app
 from pydantic import BaseModel
-from usage_service.config import UsageSettings
+from usage_service.config import UsageApiSettings
 from usage_service.main import create_app as create_usage_app
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts" / "openapi"
@@ -86,8 +86,12 @@ def _model_app() -> FastAPI:
 
 def _usage_app() -> FastAPI:
     return create_usage_app(
-        UsageSettings.model_validate(
-            {"USAGE_DATABASE_URL": "postgresql+psycopg://yok@127.0.0.1/yok"}
+        UsageApiSettings.model_validate(
+            {
+                "USAGE_DATABASE_URL": "postgresql+psycopg://yok@127.0.0.1/yok",
+                "KEYCLOAK_URL": "http://127.0.0.1:1",
+                "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
+            }
         )
     )
 

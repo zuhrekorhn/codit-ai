@@ -3,36 +3,45 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from codit_platform.auth import TokenVerifier, add_auth
 from codit_platform.db import create_engine
 from codit_platform.health import health_router
+from codit_platform.http_client import ServiceClient
 from codit_platform.log import configure_logging
 from codit_platform.problems import add_problem_handlers
 from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
-from usage_service.config import UsageSettings
+from usage_service.adapters.usage_reports import SqlUsageReports
+from usage_service.api.usage_reports import usage_reports_router
+from usage_service.application.summarize_usage import SummarizeUsage
+from usage_service.config import UsageApiSettings
 
 
-def create_app(settings: UsageSettings) -> FastAPI:
+def create_app(settings: UsageApiSettings) -> FastAPI:
     """Uygulamayı verilen ayarlarla kurar. Veritabanına ilk istekte bağlanır."""
     engine = create_engine(settings.database_url.get_secret_value())
+    keycloak = ServiceClient("keycloak", str(settings.keycloak_url))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        await keycloak.aclose()
         await engine.dispose()
 
     app = FastAPI(title="usage", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(ready_router(engine))
+    app.include_router(usage_reports_router(SummarizeUsage(SqlUsageReports(engine))))
     add_problem_handlers(app)
+    add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app
 
 
 def app_from_env() -> FastAPI:
     """uvicorn'un çağırdığı fonksiyon (--factory): ayarları ortamdan okur, log ve izlemeyi kurar."""
-    settings = UsageSettings()
+    settings = UsageApiSettings()
     configure_logging(service="usage", level=settings.log_level)
     app = create_app(settings)
     configure_telemetry(app, service="usage", settings=settings)
