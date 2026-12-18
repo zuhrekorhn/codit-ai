@@ -44,9 +44,14 @@ info:
     - from ve to İstanbul saatine göre birer gündür ve ikisi de aralığa dahildir.
     - Aralık en fazla 92 gündür, bu yaklaşık üç ay eder. Daha uzun aralık, to'dan sonraki bir
       from ya da okunamayan tarih 422 validation_failed alır.
-    - Kayıt, isteğin bittiği güne yazılır. Gece yarısını geçen cevap ertesi günün harcamasıdır.
+    - Kullanıcının isteği bittiği güne yazılır. Gece yarısını geçen cevap ertesi günün
+      harcamasıdır. Yönetici denemesi ise başladığı güne yazılır.
     - Aynı aralıkta özetteki tutarlar listedeki kayıtların toplamına, request_count ile
-      admin_count'un toplamı da listedeki kayıt sayısına eşittir.
+      admin_count'un toplamı da listedeki kayıt sayısına eşittir. Listedeki kayıtlar 2 yıl
+      saklanır, özet silinmez. Daha eski aralıkta liste eksik kalır. İki uç ayrı isteklerdir,
+      araya yeni bir kayıt girerse anlık olarak farklı görünebilirler.
+    - Son saatin toplamı sonradan artabilir. chat, öğrenemediği bir harcamayı en fazla 1 saat
+      bekletip yeniden sorar, kayıt ancak ondan sonra yazılır.
 
     Tutarlar USD mikro-cent'tir (1 dolar = 100.000.000).
 servers:
@@ -58,14 +63,15 @@ paths:
       summary: Günlük kullanım ve harcama özeti (admin)
       description: >
         Panelin Dashboard sayfası kullanır. Aralıktaki her gün için bir satır döner, en eski gün
-        üsttedir. Hiç istek olmayan günün sayıları 0'dır.
+        üsttedir. Hiç istek olmayan günün sayıları 0'dır. Aynı kayıtlar modele göre de toplanır,
+        days ile models'ın toplamları ayrı ayrı totals'a eşittir.
       security: [{ userBearer: [] }]
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
       responses:
         "200":
-          description: Aralığın toplamı ve günleri.
+          description: Aralığın toplamı, günleri ve modelleri.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/UsageSummary" }
@@ -99,8 +105,13 @@ paths:
         - name: origin
           in: query
           required: false
-          description: Yalnızca bu kişilerin kayıtları. admin, panelden yapılan denemeleri getirir.
-          schema: { $ref: "#/components/schemas/UsageOrigin" }
+          description: >
+            Yalnızca bu kişilerin kayıtları. admin, panelden yapılan denemeleri getirir. Birden
+            fazla değer için parametre tekrarlanır (origin=member&origin=trial). Özetteki
+            failed_count ile aynı kayıtları görmek için admin dışındaki üç değer gönderilir.
+          style: form
+          explode: true
+          schema: { type: array, minItems: 1, uniqueItems: true, items: { $ref: "#/components/schemas/UsageOrigin" } }
         - name: cost_note
           in: query
           required: false
@@ -158,7 +169,7 @@ components:
       type: string
       enum: [counted_text, hidden_thinking, no_usage_reported, failed_attempt, cost_unknown]
       description: >
-        Tutarla ilgili not. Panel her notun Türkçe açıklamasını gösterir. Yeni notlar eklenebilir.
+        Süzgeçte kullanılan notlar. Panel her notun Türkçe açıklamasını gösterir.
         counted_text: sağlayıcı token sayısını göndermedi, sayı metinden tahmin edildi.
         hidden_thinking: cevap yarıda kaldı, düşünmenin tutarı aynı modelin biten cevaplarının
         ortalamasıyla tahmin edildi.
@@ -173,8 +184,8 @@ components:
         request_count: { type: integer, minimum: 0, description: "Kullanıcıların istek sayısı. Hata verenler dahil, yönetici denemeleri hariçtir." }
         failed_count: { type: integer, minimum: 0, description: request_count içindeki hata veren isteklerin sayısı. }
         admin_count: { type: integer, minimum: 0, description: Yönetici denemelerinin sayısı. }
-        input_tokens: { type: integer, minimum: 0, description: Denemeler dahil bütün kayıtların toplamı. }
-        output_tokens: { type: integer, minimum: 0, description: Denemeler dahil bütün kayıtların toplamı. }
+        input_tokens: { type: integer, minimum: 0, description: Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. }
+        output_tokens: { type: integer, minimum: 0, description: Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. }
         total_cost: { type: integer, minimum: 0, description: "Bize toplam maliyet, USD mikro-cent. Yönetici denemeleri dahildir." }
         platform_cost: { type: integer, minimum: 0, description: "total_cost'un kullanıcıdan alınmayan kısmı, USD mikro-cent." }
         estimated_cost: { type: integer, minimum: 0, description: "total_cost'un tahmine dayanan kısmı, USD mikro-cent." }
@@ -189,12 +200,37 @@ components:
           properties:
             date: { type: string, format: date, description: İstanbul saatine göre gün. }
 
+    ModelUsage:
+      description: >
+        Bir modelin cevap verdiği ya da hata verdiği kayıtların toplamı. Yedeğe geçilen istekte ilk
+        modelin harcaması da cevabı veren modelin satırındadır, bu yüzden satırlar sağlayıcının
+        model dökümüyle birebir tutmayabilir.
+      allOf:
+        - $ref: "#/components/schemas/UsageTotals"
+        - type: object
+          required: [model_id]
+          properties:
+            model_id:
+              type: [string, "null"]
+              format: uuid
+              description: Model seçilmeden oluşan hataların satırında null.
+
     UsageSummary:
       type: object
-      required: [totals, days]
+      required: [totals, days, models, last_record_at]
       properties:
         totals: { $ref: "#/components/schemas/UsageTotals" }
         days: { type: array, items: { $ref: "#/components/schemas/UsageDay" } }
+        models:
+          type: array
+          description: Aralıkta kaydı olan modeller, en pahalısı üstte.
+          items: { $ref: "#/components/schemas/ModelUsage" }
+        last_record_at:
+          type: [string, "null"]
+          format: date-time
+          description: >
+            En yeni kaydın zamanı. Seçilen aralığa bağlı değildir. İstek geldiği halde bu zaman
+            ilerlemiyorsa kayıt yazılamıyordur. Hiç kayıt yoksa null.
 
     UsageRequest:
       type: object
@@ -224,7 +260,7 @@ components:
         - cost_notes
       properties:
         id: { type: string, format: uuid, description: Kullanım kaydının kimliği. Mesajın kimliği değildir. }
-        occurred_at: { type: string, format: date-time, description: İsteğin bittiği zaman. }
+        occurred_at: { type: string, format: date-time, description: "İsteğin bittiği zaman. Yönetici denemesinde denemenin başladığı zamandır." }
         origin: { $ref: "#/components/schemas/UsageOrigin" }
         status: { $ref: "#/components/schemas/UsageStatus" }
         error_code:
@@ -281,5 +317,8 @@ components:
         estimated_cost: { type: integer, minimum: 0, description: "cost'un tahmine dayanan kısmı, USD mikro-cent." }
         cost_notes:
           type: array
-          description: Tutarla ilgili notlar. Tahmini ya da eksik tutarın nedeni burada yazar. Not yoksa tutar kesindir.
-          items: { $ref: "#/components/schemas/CostNote" }
+          description: >
+            Tutarla ilgili notlar. Tahmini ya da eksik tutarın nedeni burada yazar. Not yoksa tutar
+            kesindir. Değerlerin anlamı CostNote'ta. Yeni notlar eklenebilir, panel tanımadığı notu
+            olduğu gibi gösterir.
+          items: { type: string, examples: [cost_unknown] }

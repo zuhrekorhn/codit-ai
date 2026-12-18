@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Günlük kullanım ve harcama özeti (admin)
-         * @description Panelin Dashboard sayfası kullanır. Aralıktaki her gün için bir satır döner, en eski gün üsttedir. Hiç istek olmayan günün sayıları 0'dır.
+         * @description Panelin Dashboard sayfası kullanır. Aralıktaki her gün için bir satır döner, en eski gün üsttedir. Hiç istek olmayan günün sayıları 0'dır. Aynı kayıtlar modele göre de toplanır, days ile models'ın toplamları ayrı ayrı totals'a eşittir.
          */
         get: operations["adminGetUsageSummary"];
         put?: never;
@@ -56,7 +56,7 @@ export interface components {
          */
         UsageOrigin: "member" | "trial" | "deleted" | "admin";
         /**
-         * @description Tutarla ilgili not. Panel her notun Türkçe açıklamasını gösterir. Yeni notlar eklenebilir. counted_text: sağlayıcı token sayısını göndermedi, sayı metinden tahmin edildi. hidden_thinking: cevap yarıda kaldı, düşünmenin tutarı aynı modelin biten cevaplarının ortalamasıyla tahmin edildi. no_usage_reported: istek metin gelmeden hata verdi, sağlayıcı sayı göndermedi, tutar tahmin edildi. failed_attempt: istek yeniden denendi ya da yedeğe geçti. Tek başına tahmin anlamına gelmez. cost_unknown: tutarın tamamı ya da bir kısmı öğrenilemedi, cost eksik olabilir.
+         * @description Süzgeçte kullanılan notlar. Panel her notun Türkçe açıklamasını gösterir. counted_text: sağlayıcı token sayısını göndermedi, sayı metinden tahmin edildi. hidden_thinking: cevap yarıda kaldı, düşünmenin tutarı aynı modelin biten cevaplarının ortalamasıyla tahmin edildi. no_usage_reported: istek metin gelmeden hata verdi, sağlayıcı sayı göndermedi, tutar tahmin edildi. failed_attempt: istek yeniden denendi ya da yedeğe geçti. Tek başına tahmin anlamına gelmez. cost_unknown: tutarın tamamı ya da bir kısmı öğrenilemedi, cost eksik olabilir.
          * @enum {string}
          */
         CostNote: "counted_text" | "hidden_thinking" | "no_usage_reported" | "failed_attempt" | "cost_unknown";
@@ -67,9 +67,9 @@ export interface components {
             failed_count: number;
             /** @description Yönetici denemelerinin sayısı. */
             admin_count: number;
-            /** @description Denemeler dahil bütün kayıtların toplamı. */
+            /** @description Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. */
             input_tokens: number;
-            /** @description Denemeler dahil bütün kayıtların toplamı. */
+            /** @description Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. */
             output_tokens: number;
             /** @description Bize toplam maliyet, USD mikro-cent. Yönetici denemeleri dahildir. */
             total_cost: number;
@@ -89,9 +89,24 @@ export interface components {
              */
             date: string;
         };
+        /** @description Bir modelin cevap verdiği ya da hata verdiği kayıtların toplamı. Yedeğe geçilen istekte ilk modelin harcaması da cevabı veren modelin satırındadır, bu yüzden satırlar sağlayıcının model dökümüyle birebir tutmayabilir. */
+        ModelUsage: components["schemas"]["UsageTotals"] & {
+            /**
+             * Format: uuid
+             * @description Model seçilmeden oluşan hataların satırında null.
+             */
+            model_id: string | null;
+        };
         UsageSummary: {
             totals: components["schemas"]["UsageTotals"];
             days: components["schemas"]["UsageDay"][];
+            /** @description Aralıkta kaydı olan modeller, en pahalısı üstte. */
+            models: components["schemas"]["ModelUsage"][];
+            /**
+             * Format: date-time
+             * @description En yeni kaydın zamanı. Seçilen aralığa bağlı değildir. İstek geldiği halde bu zaman ilerlemiyorsa kayıt yazılamıyordur. Hiç kayıt yoksa null.
+             */
+            last_record_at: string | null;
         };
         /** @description Bir kullanım kaydı. */
         UsageRequest: {
@@ -102,7 +117,7 @@ export interface components {
             id: string;
             /**
              * Format: date-time
-             * @description İsteğin bittiği zaman.
+             * @description İsteğin bittiği zaman. Yönetici denemesinde denemenin başladığı zamandır.
              */
             occurred_at: string;
             origin: components["schemas"]["UsageOrigin"];
@@ -162,8 +177,8 @@ export interface components {
             platform_cost: number;
             /** @description cost'un tahmine dayanan kısmı, USD mikro-cent. */
             estimated_cost: number;
-            /** @description Tutarla ilgili notlar. Tahmini ya da eksik tutarın nedeni burada yazar. Not yoksa tutar kesindir. */
-            cost_notes: components["schemas"]["CostNote"][];
+            /** @description Tutarla ilgili notlar. Tahmini ya da eksik tutarın nedeni burada yazar. Not yoksa tutar kesindir. Değerlerin anlamı CostNote'ta. Yeni notlar eklenebilir, panel tanımadığı notu olduğu gibi gösterir. */
+            cost_notes: string[];
         };
         FieldError: {
             /** @description Geçersiz alanın yolu, ör. content ya da items[2].name. */
@@ -266,7 +281,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Aralığın toplamı ve günleri. */
+            /** @description Aralığın toplamı, günleri ve modelleri. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -291,8 +306,8 @@ export interface operations {
                 model_id?: string;
                 /** @description Yalnızca bu sonuçla biten kayıtlar. Durdurulan cevap da completed sayılır. */
                 status?: components["schemas"]["UsageStatus"];
-                /** @description Yalnızca bu kişilerin kayıtları. admin, panelden yapılan denemeleri getirir. */
-                origin?: components["schemas"]["UsageOrigin"];
+                /** @description Yalnızca bu kişilerin kayıtları. admin, panelden yapılan denemeleri getirir. Birden fazla değer için parametre tekrarlanır (origin=member&origin=trial). Özetteki failed_count ile aynı kayıtları görmek için admin dışındaki üç değer gönderilir. */
+                origin?: components["schemas"]["UsageOrigin"][];
                 /** @description Yalnızca bu notu taşıyan kayıtlar. Örneğin failed_attempt, yeniden denenen ya da yedeğe geçen istekleri getirir. */
                 cost_note?: components["schemas"]["CostNote"];
                 limit?: components["parameters"]["Limit"];
