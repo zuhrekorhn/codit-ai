@@ -23,6 +23,7 @@ import json
 import re
 import uuid
 from collections.abc import Mapping
+from datetime import timedelta
 from typing import Any
 
 from opentelemetry import trace
@@ -92,12 +93,15 @@ async def write_event(
     event_type: str,
     event_version: int,
     payload: Mapping[str, Any],
+    hold: timedelta = timedelta(0),
     tracer: trace.Tracer = _tracer,
 ) -> uuid.UUID:
     """Olayı çağıranın transaction'ına yazar ve olayın kimliğini (event_id) döner.
 
     Commit etmez. Commit'i iş verisini yazan kod yapar, olay da onunla birlikte kaydedilir.
     Payload JSON'a hazır olmalıdır: UUID ve tarih gibi değerler önce yazıya çevrilir.
+    hold verilirse relay olayı o süre dolana kadar göndermez. Servis bu arada eksik bir bilgiyi
+    tamamlayıp olayı erken bırakabilir. occurred_at yine olayın yazıldığı andır.
     İstek içinde çağrılırsa olay isteğin izini taşır. İz yoksa (arka plandaki bir iş)
     olay için kısa bir "outbox.write" adımı açılır, böylece bu iz de Grafana'da görünür.
     """
@@ -112,12 +116,12 @@ async def write_event(
 
     current = trace.get_current_span().get_span_context()
     if current.is_valid:
-        return await _insert(session, table, event_type, event_version, payload, current)
+        return await _insert(session, table, event_type, event_version, payload, hold, current)
     with tracer.start_as_current_span("outbox.write") as span:
         context = span.get_span_context()
         if not context.is_valid:
             context = _random_context()
-        return await _insert(session, table, event_type, event_version, payload, context)
+        return await _insert(session, table, event_type, event_version, payload, hold, context)
 
 
 async def _insert(
@@ -126,6 +130,7 @@ async def _insert(
     event_type: str,
     event_version: int,
     payload: Mapping[str, Any],
+    hold: timedelta,
     context: SpanContext,
 ) -> uuid.UUID:
     event_id = uuid.uuid4()
@@ -136,6 +141,7 @@ async def _insert(
             event_version=event_version,
             payload=dict(payload),
             traceparent=_traceparent(context),
+            next_attempt_at=func.now() + hold,
         )
     )
     return event_id

@@ -273,7 +273,7 @@ Mimari kural: olay yayınlayan servis outbox desenini kullanır. `chat`, bir mes
 | `created_at` | timestamptz | hayır | Olayın yazıldığı zaman (zarftaki `occurred_at`). PostgreSQL'de transaction'ın başladığı andır, commit anı değildir. |
 | `published_at` | timestamptz | evet | Kuyruğa gönderildiği zaman. Boşsa henüz gönderilmemiştir. Gönderilen satır 7 gün sonra silinir. |
 | `attempts` | integer | hayır | Olayın kaç kez gönderilemediği. Yeni olayda 0'dır. |
-| `next_attempt_at` | timestamptz | hayır | Olayın en erken ne zaman gönderileceği. Yeni olayda yazıldığı andır, yani hemen gönderilir. Gidemeyen olayda her denemede ileri alınır, bekleme en fazla bir dakikadır. |
+| `next_attempt_at` | timestamptz | hayır | Olayın en erken ne zaman gönderileceği. Yeni olayda yazıldığı andır, yani hemen gönderilir. Harcaması bilinmeyen hatada 1 saat sonrasıdır (bkz. [Geç öğrenilen harcama](#geç-öğrenilen-harcama)). Gidemeyen olayda her denemede ileri alınır, bekleme en fazla bir dakikadır. |
 
 ### `tbl_deleted_accounts` — silinmiş hesaplar
 
@@ -352,7 +352,25 @@ Cevabı istekten bağımsız bir arka plan görevi (üretici) üretir (ADR 0011)
 3. Her biri için tek bir transaction içinde: mesaj `failed` olur, `error_code = interrupted`, `completed_at` dolar; `message.failed` olayı `tbl_outbox`'a yazılır. Harcama, token sayıları ve kullanılan model `model`'in kaydından gelir. Kayıt okunamazsa token sayıları boş, `cost` 0 olur ve 0 gerçek sanılmasın diye `cost_notes` içinde `cost_unknown` yazar. Seçim alanları (`model_id`, `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`) mesaj satırından okunur. O durumda `fallback_from_model_id` ve `system_prompt_version` da boştur.
 4. Durum değişikliği koşulludur: yalnızca durum hâlâ `pending` ya da `streaming` ise yapılır. Aynı anda cevap gerçekten biterse ya da bekçinin iki kopyası çalışırsa, ilk davranan kazanır, diğeri hiçbir şey yapmaz. Böylece aynı mesaj için iki olay çıkmaz.
 
-Sonuç: `billing` rezervi iptal eder (kredi kesilmez), `usage` başarısız kaydı yazar, arayüz "Cevap yarıda kaldı" ve "Yeniden dene" gösterir. 2 dakikalık pay, rezervin süresinden (süre sınırı + 10 dakika) kısa olduğu için rezerv kendi kendine dolmadan iptal edilir.
+Sonuç: `billing` rezervi iptal eder (kredi kesilmez), `usage` başarısız kaydı yazar, arayüz "Cevap yarıda kaldı" ve "Yeniden dene" gösterir. 2 dakikalık pay, rezervin süresinden (süre sınırı + 10 dakika) kısa olduğu için rezerv kendi kendine dolmadan iptal edilir. Harcama öğrenilemediyse olay bekler, rezerv de süresi dolunca kendiliğinden düşer.
+
+### Geç öğrenilen harcama
+
+Cevap hatayla kapanırken `model` kapalıysa harcama öğrenilemez. Oysa tutar `model`'in kaydında 24 saat durur. Bu yüzden mesaj hemen `failed` olur ama `message.failed` olayı `tbl_outbox`'ta en fazla 1 saat bekletilir (#420). Ayrı bir tablo açmadım, bekleyen olay kutudaki satırın kendisidir.
+
+1. Olay `next_attempt_at` 1 saat sonrası olacak şekilde yazılır. Relay o zamana kadar ona bakmaz.
+2. Worker dakikada bir, gönderilmemiş, hiç denenmemiş ve zamanı gelmemiş `message.failed` olaylarının harcamasını `model`'e sorar.
+3. Tutar öğrenilince olayın içindeki harcama alanları doldurulur ve `next_attempt_at` şimdiki zaman olur. Relay olayı hemen gönderir.
+4. `model`'de kayıt yoksa sonradan da gelmez. Olay `cost_unknown` ile hemen bırakılır.
+5. Kayıt hâlâ `running` ise cevabın süre sınırı (5 dakika) kadar beklenir. Sonra `model`'in çöktüğü anlaşılır ve son tahmin kullanılır. Bu tahmin `cost_unknown` notunu taşımaya devam eder.
+6. 1 saatte öğrenilemeyen harcama "bilinmiyor" olarak gider.
+
+Kurallar:
+
+- Kutudaki bir olayın içeriği yalnızca burada ve yalnızca olay hiç gönderilmeye çalışılmadıysa değişir. Koşul yazarken yeniden denetlenir, bu yüzden relay ile ya da ikinci bir worker ile çakışmaz.
+- Olayın kimliği ve `created_at` değeri değişmez. `usage` mesaj başına yine tek kayıt yazar ve harcamayı cevabın bittiği güne ekler.
+- `tbl_messages` değişmez, kullanıcının gördüğü mesaj aynı kalır. O satırdaki token sayıları boş, `model_id` ilk tercih olarak kalır. Doğru değerler `usage`'dadır.
+- Bekleyen harcama o süre boyunca panelde görünmez. Faz 5'te rezervin iptali de olayla geleceği için kullanıcının kredisi en fazla rezervin süresi (15 dakika) kadar ayrılmış kalır, kredi kesilmez.
 
 ### Silme
 

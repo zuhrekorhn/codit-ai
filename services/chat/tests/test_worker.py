@@ -10,6 +10,7 @@ import json
 import secrets
 import uuid
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +40,23 @@ from chat_service.worker import run
 
 pytestmark = pytest.mark.anyio
 EXAMPLES = Path(__file__).resolve().parents[3] / "contracts" / "events" / "examples"
+# model'in harcama kaydı.
+SPENDING = {
+    "state": "finished",
+    "model_id": str(uuid.uuid4()),
+    "fallback_from_model_id": None,
+    "input_tokens": 12,
+    "output_tokens": 7,
+    "input_per_mtok": 300,
+    "output_per_mtok": 1500,
+    "cost": 2,
+    "platform_cost": 5,
+    "cost_notes": ["counted_text"],
+    "usage_estimated": True,
+    "latency_ms": 840,
+    "system_prompt_version": "v1",
+    "reasoning_effort": None,
+}
 
 
 @pytest.fixture
@@ -150,29 +168,13 @@ async def test_worker_yarida_kalan_cevabi_kapatir(
             update(messages).values(created_at=func.now() - text("interval '8 minutes'"))
         )
     stop = asyncio.Event()
-    spending = {
-        "state": "finished",
-        "model_id": str(uuid.uuid4()),
-        "fallback_from_model_id": None,
-        "input_tokens": 12,
-        "output_tokens": 7,
-        "input_per_mtok": 300,
-        "output_per_mtok": 1500,
-        "cost": 2,
-        "platform_cost": 5,
-        "cost_notes": ["counted_text"],
-        "usage_estimated": True,
-        "latency_ms": 840,
-        "system_prompt_version": "v1",
-        "reasoning_effort": None,
-    }
 
     def services(request: httpx2.Request) -> httpx2.Response:
         if request.url.host == "keycloak":
             return httpx2.Response(200, json={"access_token": "t-1", "expires_in": 300})
         assert request.headers["Authorization"] == "Bearer t-1"
         assert request.url.path == f"/internal/completions/{answer_id}/spending"
-        return httpx2.Response(200, json=spending)
+        return httpx2.Response(200, json=SPENDING)
 
     transport = httpx2.MockTransport(services)
     task = asyncio.create_task(
@@ -186,6 +188,50 @@ async def test_worker_yarida_kalan_cevabi_kapatir(
     payload = json.loads(message.body)["payload"]
     assert (payload["cost"], payload["platform_cost"], payload["input_tokens"]) == (2, 5, 12)
     assert json.loads(message.body)["payload"]["message_id"] == str(answer_id)
+
+
+async def test_worker_bekleyen_olayin_harcamasini_ogrenip_gonderir(
+    database_url: str,
+    rabbitmq_url: str,
+    broker: tuple[str, AbstractQueue],
+    inbox: AbstractQueue,
+) -> None:
+    exchange, queue = broker
+    answer_id = uuid.uuid4()
+    engine = create_engine(database_url)
+    async with AsyncSession(engine) as session, session.begin():
+        event_id = await write_event(
+            session,
+            outbox,
+            event_type="message.failed",
+            event_version=1,
+            payload={"message_id": str(answer_id), "cost": 0},
+            hold=timedelta(hours=1),
+        )
+    await engine.dispose()
+
+    def services(request: httpx2.Request) -> httpx2.Response:
+        if request.url.host == "keycloak":
+            return httpx2.Response(200, json={"access_token": "t-1", "expires_in": 300})
+        assert request.url.path == f"/internal/completions/{answer_id}/spending"
+        return httpx2.Response(200, json=SPENDING)
+
+    stop = asyncio.Event()
+    task = asyncio.create_task(
+        run(
+            _settings(database_url, rabbitmq_url),
+            stop,
+            exchange=exchange,
+            queue=inbox.name,
+            transport=httpx2.MockTransport(services),
+        )
+    )
+    message = await _first_message(queue)
+    stop.set()
+    await asyncio.wait_for(task, timeout=10)
+
+    assert message.message_id == str(event_id)
+    assert json.loads(message.body)["payload"]["cost"] == 2
 
 
 async def test_worker_silinme_zamani_gelen_kayitlari_siler(

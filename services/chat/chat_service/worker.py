@@ -1,5 +1,5 @@
 """chat'in arka plan süreci (chat-worker): outbox relay, olay dinleyicisi, yarıda kalan
-cevapların bekçisi ve temizlik görevi.
+cevapların bekçisi, harcamayı sonradan öğrenen görev ve temizlik görevi.
 
 API'yle aynı imajda, ayrı bir konteynerde çalışır:
     python -m chat_service.worker
@@ -24,10 +24,12 @@ from chat_service.adapters.answers import SqlOpenAnswers
 from chat_service.adapters.cleanup import cleanup_steps
 from chat_service.adapters.conversation_claims import claim_conversations
 from chat_service.adapters.deleted_accounts import SqlDeletedAccounts
+from chat_service.adapters.late_spendings import SqlLateSpendings
 from chat_service.adapters.model_service import HttpModelService
 from chat_service.adapters.tables import outbox, processed_events
 from chat_service.application.close_stale_answers import CloseStaleAnswers
 from chat_service.application.delete_account import DeleteAccount
+from chat_service.application.learn_late_spendings import LearnLateSpendings
 from chat_service.config import ChatWorkerSettings
 
 SERVICE = "chat-worker"
@@ -35,6 +37,8 @@ QUEUE = "chat.events"
 WATCHDOG_INTERVAL_SECONDS = 60.0
 # Cevap vermeyen bir veritabanı bekçiyi sonsuza kadar bekletmesin.
 WATCHDOG_TURN_SECONDS = 30.0
+LATE_SPENDING_INTERVAL_SECONDS = 60.0
+LATE_SPENDING_TURN_SECONDS = 30.0
 
 
 async def _claim_conversations(session: AsyncSession, event: Event) -> None:
@@ -66,7 +70,7 @@ async def run(
     queue: str = QUEUE,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> None:
-    """stop işaretlenene kadar dört işi birlikte sürdürür. Relay ya da dinleyici çökerse
+    """stop işaretlenene kadar beş işi birlikte sürdürür. Relay ya da dinleyici çökerse
     süreç de kapanır.
 
     transport yalnızca testlerde verilir, Keycloak ile model'in yerine geçer.
@@ -88,6 +92,7 @@ async def run(
         connect_timeout=1.0,
         read_timeout=1.5,
     )
+    spendings = HttpModelService(model, spending=model)
     try:
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(
@@ -113,12 +118,19 @@ async def run(
             tasks.create_task(
                 run_every(
                     WATCHDOG_INTERVAL_SECONDS,
-                    CloseStaleAnswers(
-                        SqlOpenAnswers(engine), HttpModelService(model, spending=model)
-                    ),
+                    CloseStaleAnswers(SqlOpenAnswers(engine), spendings),
                     stop,
                     name="watchdog",
                     turn_timeout=WATCHDOG_TURN_SECONDS,
+                )
+            )
+            tasks.create_task(
+                run_every(
+                    LATE_SPENDING_INTERVAL_SECONDS,
+                    LearnLateSpendings(SqlLateSpendings(engine), spendings),
+                    stop,
+                    name="late_spendings",
+                    turn_timeout=LATE_SPENDING_TURN_SECONDS,
                 )
             )
             tasks.create_task(run_cleanup(cleanup_steps(engine), stop))

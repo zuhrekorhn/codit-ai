@@ -26,6 +26,8 @@ from chat_service.ports.content_cipher import ContentCipher, Purpose
 OPEN = ("pending", "streaming")
 # Bekçi görevin bir turda kapatacağı en çok cevap.
 STALE_BATCH = 100
+# Harcaması öğrenilemeyen hatanın olayı en çok bu kadar bekletilir (adapters/late_spendings.py).
+SPENDING_HOLD = timedelta(hours=1)
 
 
 class SqlOpenAnswers:
@@ -170,8 +172,11 @@ async def _close(
         "model_id": str(result.model_id),
         "fallback_from_model_id": _text(result.fallback_from_model_id),
     }
+    hold = timedelta(0)
     if isinstance(result, AnswerFailed):
         payload["error_code"] = payload.pop("code")
+        if result.spending_unknown:
+            hold = SPENDING_HOLD
     if result.cost_notes is None:
         # Alan hiç yazılmazsa notu usage çıkarır. Boş liste yazılsaydı tutar kesin görünürdü.
         del payload["cost_notes"]
@@ -181,6 +186,7 @@ async def _close(
         event_type="message.failed" if isinstance(result, AnswerFailed) else "message.completed",
         event_version=1,
         payload=payload,
+        hold=hold,
     )
     return True
 

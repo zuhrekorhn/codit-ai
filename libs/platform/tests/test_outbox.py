@@ -4,6 +4,7 @@ import asyncio
 import re
 import uuid
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -185,3 +186,12 @@ async def test_json_a_cevrilemeyen_payload_yazilmaz(offline_session: AsyncSessio
     # biçim (ör. date-time) bozulabilirdi.
     with pytest.raises(TypeError, match="payload"):
         await _write(offline_session, payload={"message_id": uuid.uuid4()})
+
+
+async def test_bekletilen_olayin_sirasi_verilen_sureden_sonra_gelir(engine: AsyncEngine) -> None:
+    async with AsyncSession(engine) as session, session.begin():
+        await _write(session, hold=timedelta(hours=1))
+
+    async with AsyncSession(engine) as session:
+        row = (await session.execute(select(outbox))).one()
+    assert row.next_attempt_at - row.created_at == timedelta(hours=1)
