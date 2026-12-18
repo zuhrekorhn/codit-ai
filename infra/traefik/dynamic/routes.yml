@@ -38,6 +38,12 @@ http:
       service: model
       middlewares: [ip-rate-limit]
 
+    usage:
+      entryPoints: [web]
+      rule: PathPrefix(`/v1/admin/usage/`)
+      service: usage
+      middlewares: [ip-rate-limit]
+
   middlewares:
     # IP adresi başına sınır. Yalnızca bot ve aşırı istek dalgalarını durdurmak için.
     # Bir ofisteki herkes ya da aynı mobil operatördeki birçok kişi tek IP'den görünebilir,
@@ -77,6 +83,14 @@ http:
       loadBalancer:
         servers:
           - url: http://model:8000
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+    usage:
+      loadBalancer:
+        servers:
+          - url: http://usage:8000
         healthCheck:
           path: /health
           interval: 10s

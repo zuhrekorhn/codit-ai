@@ -125,10 +125,11 @@ docker compose --profile apps restart traefik
 | `/v1/me`, `/v1/trial-sessions` | `account` |
 | `/v1/workspaces/{id}/conversations`, `/v1/workspaces/{id}/messages`, `/v1/trial/` | `chat` |
 | `/v1/models`, `/v1/admin/models`, `/v1/admin/routing-rules`, `/v1/admin/model/` | `model` |
+| `/v1/admin/usage/` | `usage` |
 
 - Tabloda olmayan her yol `404` alır.
 - `/internal/` uçları, `/health` ve `/ready` dışarıya hiç açılmaz.
-- Traefik account'un, chat'in ve model'in `/health` ucuna bakar. Servis çalışmıyorsa ona istek göndermez, istek `503` alır. `/ready`'ye bilerek bakmaz. Baksaydı veritabanı kısa süre kapanınca istekler servise hiç ulaşmazdı ve arayüz ortak hata biçimi yerine Traefik'in düz metnini alırdı.
+- Traefik account'un, chat'in, model'in ve usage'ın `/health` ucuna bakar. Servis çalışmıyorsa ona istek göndermez, istek `503` alır. `/ready`'ye bilerek bakmaz. Baksaydı veritabanı kısa süre kapanınca istekler servise hiç ulaşmazdı ve arayüz ortak hata biçimi yerine Traefik'in düz metnini alırdı.
 
 Tablo sözleşmelerdeki yollarla birebir eşleşmeli. `tests/infra/test_traefik_routes.py` her dış ucun kendi servisine gittiğini, iç uçların, `/health`'in ve `/ready`'nin hiçbir yere gitmediğini denetler. Sözleşmeye yeni bir dış uç eklersen bu dosyaya da eklemen gerekir, yoksa test kırmızı olur.
 

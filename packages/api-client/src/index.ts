@@ -3,6 +3,7 @@ import createClient, { type ClientOptions } from "openapi-fetch";
 import type { components as AccountComponents, paths as AccountPaths } from "./generated/account";
 import type { components as ChatComponents, paths as ChatPaths } from "./generated/chat";
 import type { components as ModelComponents, paths as ModelPaths } from "./generated/model";
+import type { paths as UsagePaths } from "./generated/usage";
 
 // /internal/ uçlarını çıkarır. Onları yalnızca servisler birbirine karşı kullanır,
 // gateway de dışarıya açmaz.
@@ -10,7 +11,10 @@ type Public<Paths> = {
   [Path in keyof Paths as Path extends `/internal/${string}` ? never : Path]: Paths[Path];
 };
 
-type PublicPaths = Public<AccountPaths> & Public<ChatPaths> & Public<ModelPaths>;
+type PublicPaths = Public<AccountPaths> &
+  Public<ChatPaths> &
+  Public<ModelPaths> &
+  Public<UsagePaths>;
 
 // Bütün servisler tek gateway'in arkasında olduğu için tek istemci yeter.
 // Sunucunun döndüğü hata fırlatılmaz, cevaptaki error alanında gelir. Sunucuya hiç
