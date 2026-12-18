@@ -37,6 +37,9 @@ Her olay iki kısımdan oluşur:
 | `message.failed` | chat | billing, usage | [message.failed.v1.json](message.failed.v1.json) |
 | `media.completed` | media-jobs | chat, billing, usage | [media.completed.v1.json](media.completed.v1.json) |
 | `media.failed` | media-jobs | chat, billing, usage | [media.failed.v1.json](media.failed.v1.json) |
+| `model.tried` | model | usage | [model.tried.v1.json](model.tried.v1.json) |
+
+`model.tried` olayını `usage` dinliyor ama `model` henüz yayınlamıyor, onu #407'de ekleyeceğim.
 
 ### Planlanan, henüz dinleyeni olmayanlar
 
@@ -66,11 +69,13 @@ Her olay iki kısımdan oluşur:
 | `connection_lost` | `chat` ile `model` arasındaki bağlantı koptu. Kullanıcının tarayıcısının kopması hata değildir. | `message.failed` |
 | `interrupted` | Cevap `chat` tarafında yarıda kaldı: `chat` çöktü ve mesajı bekçi görev kapattı, `chat` kapanırken cevap yetişmedi ya da cevabı üreten görev beklenmeyen bir hata aldı (ADR 0011). `chat` harcamayı `model`'e sorar. Öğrenemezse olayı en fazla 1 saat bekletip yeniden sorar, yine öğrenemezse `cost_unknown` yazar. | `message.failed` |
 
+`model.tried` olayının `error_code` değerleri panelin gösterdiği hatalardır: `unknown_model`, `auth_failed`, `rate_limited`, `rejected`, `timeout`, `provider_error`. Anlamları `contracts/openapi/model.yaml`'da, `TryResult` şemasında yazıyor.
+
 Bu kodlar HTTP hata kodlarından ayrıdır. Örneğin `model_not_available` (422), elle seçilen model aktif olmadığında istek daha başlamadan dönen HTTP kodudur ve hiçbir olay üretmez.
 
 ## Maliyet notları
 
-`message.completed` ve `message.failed` olaylarında maliyet iki alandadır. `cost` cevabın tutarıdır, tamamlanan cevapta kullanıcının kredisi buna göre düşer. `platform_cost` ona eklenen ve kullanıcıdan alınmayan tutardır. Bize toplam maliyet ikisinin toplamıdır.
+`message.completed` ve `message.failed` olaylarında maliyet iki alandadır. `cost` cevabın tutarıdır, tamamlanan cevapta kullanıcının kredisi buna göre düşer. `platform_cost` ona eklenen ve kullanıcıdan alınmayan tutardır. Bize toplam maliyet ikisinin toplamıdır. `model.tried` olayında yalnızca `cost` vardır, çünkü yöneticinin denemesinin tamamını platform öder.
 
 `cost_notes` tutarın neden tahmini ya da eksik olduğunu söyler. Yeni bir not önce bu tabloya eklenir.
 
@@ -128,7 +133,7 @@ Olay dinleyen her servisin tek bir kuyruğu var. Kuyruğun adı `<servis>.events
 | --- | --- |
 | `chat.events` | `user.registered`, `user.deleted`, `media.completed`, `media.failed` |
 | `billing.events` | `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed` |
-| `usage.events` | `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed` |
+| `usage.events` | `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed`, `model.tried` |
 | `media-jobs.events` | `user.deleted` |
 
 `account` hiçbir olayı dinlemediği için onun kuyruğu yok. Bir olayı iki servis dinliyorsa RabbitMQ olayın birer kopyasını iki kuyruğa da koyar.

@@ -228,6 +228,14 @@
       "arguments": {}
     },
     {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "usage.events",
+      "destination_type": "queue",
+      "routing_key": "model.tried",
+      "arguments": {}
+    },
+    {
       "source": "codit.events.dlx",
       "vhost": "/",
       "destination": "usage.events.dlq",

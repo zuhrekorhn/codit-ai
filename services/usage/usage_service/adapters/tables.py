@@ -28,6 +28,8 @@ from sqlalchemy import (
     func,
 )
 
+from usage_service.domain.usage_record import ADMIN_WORKSPACE_ID
+
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
@@ -83,9 +85,14 @@ usage_records = Table(
     Column("estimated_cost", BigInteger, nullable=False),
     Column("cost_notes", ARRAY(Text), nullable=False),
     UniqueConstraint("source", "ref_id"),
-    CheckConstraint("source IN ('chat', 'media')", name="source"),
+    CheckConstraint("source IN ('chat', 'media', 'admin')", name="source"),
     CheckConstraint("status IN ('completed', 'failed')", name="status"),
     CheckConstraint("workspace_id IS NOT NULL OR trial_session_id IS NOT NULL", name="owner"),
+    # Deneme yalnızca yöneticilerin sabit alanına yazılır, o alana da başka kayıt girmez.
+    CheckConstraint(
+        f"(source = 'admin') = (workspace_id IS NOT DISTINCT FROM '{ADMIN_WORKSPACE_ID}')",
+        name="admin",
+    ),
     CheckConstraint("status = 'failed' OR model_id IS NOT NULL", name="model"),
     CheckConstraint("(status = 'failed') = (error_code IS NOT NULL)", name="error_code"),
     CheckConstraint("selection_mode IN ('auto', 'manual', 'trial')", name="selection_mode"),
@@ -94,11 +101,12 @@ usage_records = Table(
     ),
     CheckConstraint("unit IN ('image', 'video_second')", name="unit"),
     # Kayıt ya token'la ya birimle ölçülür ve o grubun bütün alanları doludur.
-    # Yalnızca hata kaydında ikisi de boş olabilir (sağlayıcıya hiç ulaşılmadı).
+    # Yalnızca hata kaydında ve yönetici denemesinde ikisi de boş olabilir.
     CheckConstraint(
         f"({_TEXT_FIELDS} = 4 AND {_UNIT_FIELDS} = 0)"
         f" OR ({_TEXT_FIELDS} = 0 AND {_UNIT_FIELDS} = 3)"
-        f" OR (status = 'failed' AND {_TEXT_FIELDS} = 0 AND {_UNIT_FIELDS} = 0)",
+        f" OR ((status = 'failed' OR source = 'admin')"
+        f" AND {_TEXT_FIELDS} = 0 AND {_UNIT_FIELDS} = 0)",
         name="quantity",
     ),
     # LEAST boş değerleri atlar, yalnızca dolu sayılara bakar.
@@ -122,7 +130,8 @@ Index(
 Index("ix_tbl_usage_records_occurred_at", usage_records.c.occurred_at)
 
 # Günlük özet: her gün, çalışma alanı ve model için tek satır. Ham kayıttan üretilir.
-# workspace_id boşsa satır o günün bütün ücretsiz denemeleridir, model_id boşsa model
+# workspace_id boşsa satır o günün bütün ücretsiz denemeleridir, ADMIN_WORKSPACE_ID ise
+# yöneticilerin denemeleridir ve istek sayısına katılmaz. model_id boşsa model
 # seçilmeden oluşan hatalar. Birincil anahtarda boş değer olamaz, bu yüzden ayrı bir id var.
 usage_daily = Table(
     "tbl_usage_daily",

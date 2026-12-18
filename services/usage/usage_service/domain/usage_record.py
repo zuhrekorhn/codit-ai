@@ -6,21 +6,25 @@ from datetime import date, datetime
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-Source = Literal["chat", "media"]
+Source = Literal["chat", "media", "admin"]
 Status = Literal["completed", "failed"]
 SelectionMode = Literal["auto", "manual", "trial"]
 FinishReason = Literal["stop", "length", "cancelled", "content_filter"]
 
 # Günlük özetin günü bu saate göre değişir.
 USAGE_TIMEZONE = ZoneInfo("Europe/Istanbul")
+# Yönetici denemelerinin workspace_id'si. Boş bırakılsaydı özette misafirlerin satırına
+# karışırdı. account bu kimliği hiç üretmez.
+ADMIN_WORKSPACE_ID = uuid.UUID("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
 
 
 @dataclass(frozen=True, kw_only=True)
 class UsageRecord:
     """Sayılar ve fiyatlar olaydan olduğu gibi gelir, usage token'dan maliyet hesaplamaz.
 
-    Tutarlar USD mikro-cent. Token sayısı ve fiyatı None olan kayıt, sağlayıcıya hiç
-    ulaşmamış bir hatadır. Ücretsiz denemede workspace_id ve user_id None olur.
+    Tutarlar USD mikro-cent. Token sayısı ve fiyatı None ise sayı bilinmiyordur. Ücretsiz
+    denemede workspace_id ve user_id None olur. Yöneticinin denemesinde (source admin)
+    workspace_id ADMIN_WORKSPACE_ID'dir, user_id None'dır.
     """
 
     source: Source

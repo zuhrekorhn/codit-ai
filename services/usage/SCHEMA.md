@@ -62,7 +62,7 @@ erDiagram
     tbl_usage_daily {
         uuid id PK
         date usage_date
-        uuid workspace_id "NULL: ücretsiz deneme; sabit: silinmiş hesaplar"
+        uuid workspace_id "NULL: ücretsiz deneme; sabit: silinmiş hesaplar ya da yönetici"
         uuid model_id "NULL: model seçilmeden hata"
         int request_count
         int failed_count
@@ -93,15 +93,15 @@ erDiagram
 
 ### `tbl_usage_records` — ham kullanım kayıtları
 
-Her `message.completed`, `message.failed`, `media.completed` ve `media.failed` olayı için bir satır.
+Her `message.completed`, `message.failed`, `model.tried`, `media.completed` ve `media.failed` olayı için bir satır.
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
-| `source` | text | hayır | Kaydın kaynağı: `chat` (sohbet cevabı) ya da `media` (görsel, video). |
-| `ref_id` | uuid | hayır | Kaynaktaki kimlik: `chat` için `message_id`, `media` için iş kimliği. FK değildir. |
-| `workspace_id` | uuid | evet | İsteğin ait olduğu çalışma alanı. Ücretsiz deneme mesajında boştur. Hesap silinince "silinmiş hesap" sabitidir (bkz. [Hesap silme](#hesap-silme)). FK değildir. |
-| `user_id` | uuid | evet | İsteği yapan kullanıcı. Ücretsiz deneme mesajında boştur. Hesap silinince "silinmiş hesap" sabitidir. FK değildir. |
+| `source` | text | hayır | Kaydın kaynağı: `chat` (sohbet cevabı), `media` (görsel, video) ya da `admin` (yöneticinin panelden yaptığı deneme). |
+| `ref_id` | uuid | hayır | Kaynaktaki kimlik: `chat` için `message_id`, `media` için iş kimliği, `admin` için denemenin kimliği. FK değildir. |
+| `workspace_id` | uuid | evet | İsteğin ait olduğu çalışma alanı. Ücretsiz deneme mesajında boştur. Hesap silinince "silinmiş hesap" sabitidir (bkz. [Hesap silme](#hesap-silme)). Yönetici denemesinde "yönetici" sabitidir (bkz. [Yönetici denemesi](#yönetici-denemesi)). FK değildir. |
+| `user_id` | uuid | evet | İsteği yapan kullanıcı. Ücretsiz deneme mesajında ve yönetici denemesinde boştur. Hesap silinince "silinmiş hesap" sabitidir. FK değildir. |
 | `trial_session_id` | uuid | evet | Ücretsiz deneme oturumu. Üye isteğinde boştur. FK değildir. |
 | `model_id` | uuid | evet | İsteği karşılayan model. Yalnızca `status = failed` ise ve model seçilmeden hata olduysa boştur. FK değildir. |
 | `status` | text | hayır | `completed` ya da `failed`. |
@@ -114,7 +114,7 @@ Her `message.completed`, `message.failed`, `media.completed` ve `media.failed` o
 | `output_per_mtok` | bigint | evet | O anki çıkış fiyatının kopyası (1 milyon token, USD mikro-cent). |
 | `unit_price` | bigint | evet | O anki birim fiyatının kopyası (USD mikro-cent). |
 | `cost` | bigint | hayır | Bu isteğin bize toplam maliyeti, USD mikro-cent. Olaydaki `cost` ile `platform_cost`'un toplamıdır. |
-| `platform_cost` | bigint | hayır | `cost`'un kullanıcıdan alınmayan kısmı. Hata veren istekte ve misafirin isteğinde tamamıdır, üyenin biten isteğinde olaydaki `platform_cost`'tur. |
+| `platform_cost` | bigint | hayır | `cost`'un kullanıcıdan alınmayan kısmı. Hata veren istekte, misafirin isteğinde ve yönetici denemesinde tamamıdır, üyenin biten isteğinde olaydaki `platform_cost`'tur. |
 | `estimated_cost` | bigint | hayır | `cost`'un tahmine dayanan kısmı. `usage_estimated` doğruysa olaydaki `cost`, buna olaydaki `platform_cost` eklenir. |
 | `cost_notes` | text[] | hayır | Tutarın neden tahmini ya da eksik olduğu. Değerleri [olayların README'sinde](../../contracts/events/README.md#maliyet-notları). Boşsa tutar kesindir. |
 | `latency_ms` | integer | evet | İstekten cevabın bitmesine kadar geçen süre, milisaniye. |
@@ -122,7 +122,7 @@ Her `message.completed`, `message.failed`, `media.completed` ve `media.failed` o
 | `cache_write_tokens` | integer | evet | Giriş token'larının önbelleğe yazılan kısmı. Yalnızca metin modellerinde. |
 | `cache_read_per_mtok` | bigint | evet | O anki önbellekten okuma fiyatının kopyası. Modelin önbellek fiyatı yoksa boş. |
 | `cache_write_per_mtok` | bigint | evet | O anki önbelleğe yazma fiyatının kopyası. Modelin önbellek fiyatı yoksa boş. |
-| `selection_mode` | text | evet | Modeli kim seçti: `auto` (router), `manual` (kullanıcı), `trial` (ücretsiz deneme). Medya kaydında boş. |
+| `selection_mode` | text | evet | Modeli kim seçti: `auto` (router), `manual` (kullanıcı), `trial` (ücretsiz deneme). Medya kaydında ve yönetici denemesinde boş. |
 | `requested_model_id` | uuid | evet | Kullanıcının elle seçtiği model; `auto` ve `trial`'da boş. FK değildir. |
 | `task_type` | text | evet | Mesajın görev türü (ör. `coding`). Tahmin edilmediyse boş. |
 | `classifier_version` | text | evet | Görev türünü tahmin eden yöntemin sürümü (`none`, `rules-v0`, `llm-v1`…). |
@@ -140,6 +140,7 @@ Kurallar:
 - `(source, ref_id)` benzersizdir (UNIQUE). Aynı mesaj ya da iş iki kez kaydedilemez.
 - `source` ve `status` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
 - `workspace_id` ya da `trial_session_id` sütunlarından en az biri dolu olmalıdır (CHECK).
+- `source = admin` olan kaydın `workspace_id` değeri "yönetici" sabitidir, başka bir kayıt o sabiti taşıyamaz (CHECK).
 - `status = completed` ise `model_id` doludur (CHECK).
 - `error_code` yalnızca `status = failed` ise doludur ve o zaman boş olamaz (CHECK).
 - `selection_mode`, `finish_reason` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
@@ -151,7 +152,7 @@ Kurallar:
 - `reasoning_effort` için CHECK yok. Ayarın değerlerini `model` belirler, yeni bir değer eklenince `usage` kaydı reddetmemeli.
 - Luna ve Terra'nın ayarı 18 Aralık 2026'ya kadar LiteLLM'in dosyasında duruyordu. Bu iki modelin o günden önceki kayıtlarında `reasoning_effort` boştur, ama Luna `none`, Terra `low` ile çalışıyordu.
 - Router alanları (`selection_mode` … `finish_reason`) Faz 7'de router'ı ayarlamak için toplanır: "bu görev türünde hangi model seçildi, yedeğe ne sıklıkla geçildi, kullanıcı hangi modeli elle seçiyor?" Değerleri `model` servisi üretir, `chat` olayla iletir.
-- Ya token alanları (`input_tokens`, `output_tokens`, `input_per_mtok`, `output_per_mtok`) ya da birim alanları (`unit`, `unit_count`, `unit_price`) dolu olur (CHECK). Model şemasındaki fiyat kuralıyla aynıdır. İstisna: `status = failed` ise ikisi de boş olabilir (sağlayıcıya hiç ulaşılmadan oluşan hata). Bir grup doluysa grubun bütün alanları doludur.
+- Ya token alanları (`input_tokens`, `output_tokens`, `input_per_mtok`, `output_per_mtok`) ya da birim alanları (`unit`, `unit_count`, `unit_price`) dolu olur (CHECK). Model şemasındaki fiyat kuralıyla aynıdır. İstisna: `status = failed` ise ikisi de boş olabilir (sağlayıcıya hiç ulaşılmadan oluşan hata). Yönetici denemesinde de boş olabilir, çünkü model cevap verip token sayısını göndermeyebilir. Bir grup doluysa grubun bütün alanları doludur.
 - Sayılar ve tutarlar 0 ya da pozitiftir (CHECK).
 - Satırlar değiştirilmez. Tek istisna hesap silmedir, o zaman yalnızca kimlikler değişir (bkz. [Hesap silme](#hesap-silme)).
 
@@ -168,9 +169,9 @@ Her gün, çalışma alanı ve model için tek satır. Admin panelindeki "modele
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
 | `usage_date` | date | hayır | Gün (İstanbul saatine göre). |
-| `workspace_id` | uuid | evet | Çalışma alanı. Boşsa o günün bütün ücretsiz deneme istekleri bu satırda toplanır. "Silinmiş hesap" sabitiyse o gün için silinmiş bütün hesapların kullanımı bu satırdadır. |
+| `workspace_id` | uuid | evet | Çalışma alanı. Boşsa o günün bütün ücretsiz deneme istekleri bu satırda toplanır. "Silinmiş hesap" sabitiyse o gün için silinmiş bütün hesapların kullanımı bu satırdadır. "Yönetici" sabitiyse o günün denemeleridir. |
 | `model_id` | uuid | evet | Model. Boşsa o gün model seçilmeden oluşan hatalar bu satırda toplanır. |
-| `request_count` | integer | hayır | O gün yapılan istek sayısı (hata verenler dahil). |
+| `request_count` | integer | hayır | O gün yapılan istek sayısı (hata verenler dahil). Yönetici satırında denemelerin sayısıdır, kullanıcıların istek sayısına katılmaz. |
 | `failed_count` | integer | hayır | Hata veren istek sayısı. Hata oranı = `failed_count / request_count`. |
 | `input_tokens` | bigint | hayır | Toplam giriş token'ı. |
 | `output_tokens` | bigint | hayır | Toplam çıkış token'ı. |
@@ -196,7 +197,7 @@ Kurallar:
 
 ### `tbl_processed_events` — işlenmiş olaylar
 
-Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). Satırlar 90 gün sonra silinir. `usage` şu olayları dinler: `message.completed`, `message.failed`, `media.completed`, `media.failed`, `user.deleted`.
+Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). Satırlar 90 gün sonra silinir. `usage` şu olayları dinler: `message.completed`, `message.failed`, `model.tried`, `media.completed`, `media.failed`, `user.deleted`.
 
 `usage` olay yayınlamadığı için `tbl_outbox` tablosu yoktur.
 
@@ -224,7 +225,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 ### Olay geldiğinde
 
-1. `message.completed` (ya da diğer üç olaydan biri) gelir. `tbl_processed_events` tablosuna bakılır; olay daha önce işlenmişse durur.
+1. `message.completed` (ya da `user.deleted` dışındaki diğer olaylardan biri) gelir. `tbl_processed_events` tablosuna bakılır; olay daha önce işlenmişse durur.
 2. Olaydaki sayılar ve fiyat kopyasıyla `tbl_usage_records` tablosuna bir satır eklenir. Aynı mesaj için farklı kimlikli ikinci bir olay gelirse ilk kayıt geçerlidir. İkinci olay sayılmaz ve log'a hata olarak yazılır.
 3. `tbl_usage_daily` tablosunda o gün, çalışma alanı ve model satırı yoksa açılır, varsa sayıları artırılır.
 4. Olay `tbl_processed_events` tablosuna yazılır.
@@ -237,6 +238,14 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 ### Ücretsiz deneme mesajı
 
 Deneme mesajı da kaydedilir, çünkü bize maliyeti vardır. `workspace_id` ve `user_id` boş, `trial_session_id` doludur. Özette `workspace_id` boş satıra toplanır. Admin panelinde "ücretsiz denemenin bize maliyeti" bu satırlardan okunur.
+
+### Yönetici denemesi
+
+Yönetici panelde "Dene"ye basınca gerçek modele ücretli bir istek gider. Bu istek kullanıcının değildir ama parasını biz öderiz, bu yüzden `source = admin` ile kaydedilir (#406). Kimin denediği olayda da kayıtta da yazmaz.
+
+`workspace_id` boş bırakılmaz, yoksa denemeler özette misafirlerin satırına karışırdı. Onun yerine sabit bir "yönetici" kimliği yazılır: `eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee`. Silinmiş hesap sabiti gibi bu kimlik de gerçek bir alana ait değildir.
+
+Denemeler toplam harcamaya girer. İstek sayısını ve hata oranını hesaplayan sorgu ise yönetici satırını ayırmak zorundadır.
 
 ### Hesap silme
 
@@ -259,6 +268,7 @@ Admin panelinde silinmiş hesapların harcaması ayrı bir satır olarak görün
 - Maliyet USD mikro-cent, tam sayıdır.
 - Mesaj içeriği ve düşülen kredi bu serviste tutulmaz.
 - Gün sınırı İstanbul saatine göredir.
+- Yöneticinin denemesi ayrı bir kaynakla ve sabit bir alan kimliğiyle kaydedilir. Harcamaya girer, kullanıcıların istek sayısına ve hata oranına girmez (karar 2026-12-18).
 - Ham kayıtlar 2 yıl saklanır, sonra silinir. Günlük özetler süresiz saklanır.
 - Hesap silinince bu servisteki sayılar isimsiz olarak kalır: `user_id` ve `workspace_id` boşaltılmaz, sabit "silinmiş hesap" kimliğine çevrilir; günlük özet satırları "silinmiş hesaplar" satırına eklenir (karar 2026-12-09, bkz. [Hesap silme](#hesap-silme)). KVKK danışmanıyla teyit edilecek (#19).
 

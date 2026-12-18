@@ -34,7 +34,8 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
 
 @pytest.fixture
 def make_event() -> Callable[..., bytes]:
-    """Sözleşmedeki bir örnek olayın kopyasını üretir. Her kopya yeni bir olay ve mesajdır.
+    """Sözleşmedeki bir örnek olayın kopyasını üretir. Her kopya yeni bir olay ve mesaj (ya da
+    deneme) olur.
 
     occurred_at zarfa, diğer değişiklikler içeriğe yazılır.
     """
@@ -44,7 +45,8 @@ def make_event() -> Callable[..., bytes]:
         event["event_id"] = str(uuid.uuid4())
         if occurred_at is not None:
             event["occurred_at"] = occurred_at
-        event["payload"] |= {"message_id": str(uuid.uuid4()), **payload}
+        ref = "try_id" if event["event_type"] == "model.tried" else "message_id"
+        event["payload"] |= {ref: str(uuid.uuid4()), **payload}
         return json.dumps(event).encode()
 
     return make

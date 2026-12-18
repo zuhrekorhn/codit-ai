@@ -1,6 +1,6 @@
 # usage servisi
 
-Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de şimdilik yalnızca `GET /health` ve `GET /ready` uçları var. Dashboard ve istek kayıtlarının uçlarını [sözleşmede](../../contracts/openapi/usage.yaml) tanımladım (#15), kodlarını #333'te yazacağım. O zamana kadar bu adresler `404` döner.
+Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Yöneticinin panelden yaptığı denemeleri ("Dene") de kaydetmeye hazır (#406), `model` bu olayı #407'de göndermeye başlayacak. Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de şimdilik yalnızca `GET /health` ve `GET /ready` uçları var. Dashboard ve istek kayıtlarının uçlarını [sözleşmede](../../contracts/openapi/usage.yaml) tanımladım (#15), kodlarını #333'te yazacağım. O zamana kadar bu adresler `404` döner.
 
 ## Sorumluluk
 Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporlarını sunar. Mesaj içeriği görmez.
@@ -12,7 +12,7 @@ ham kullanım kayıtları, günlük özetler, işlenmiş olaylar, silinmiş hesa
 yok, sadece dinler
 
 ## Dinlediği olaylar
-message.completed, message.failed, media.completed, media.failed, user.deleted
+message.completed, message.failed, model.tried, media.completed, media.failed, user.deleted
 
 Medya olaylarının işleyicisi henüz yok, onları Faz 8'de yazacağım. Şu an hiçbir servis medya olayı yayınlamıyor.
 
@@ -32,7 +32,7 @@ Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` 
 
 ## Tutar nasıl ayrılıyor?
 
-Kodu `domain/cost.py` dosyasında. Her kayıtta üç tutar var: toplam maliyet, onun kullanıcıdan alınmayan kısmı (`platform_cost`) ve tahmine dayanan kısmı (`estimated_cost`). Hatanın ve misafirin tamamı platform gideridir. `cost_notes` tutarın neden tahmini ya da eksik olduğunu söyler. `chat` bu notları henüz göndermiyor (#403), o zamana kadar notu `usage` kaydın kendisinden çıkarıyor. Emin olamadığım tutarı "bilinmiyor" sayıyorum, çünkü fazladan bir uyarı gizli kalan bir harcamadan iyidir.
+Kodu `domain/cost.py` dosyasında. Her kayıtta üç tutar var: toplam maliyet, onun kullanıcıdan alınmayan kısmı (`platform_cost`) ve tahmine dayanan kısmı (`estimated_cost`). Hatanın, misafirin ve yönetici denemesinin tamamı platform gideridir. `cost_notes` tutarın neden tahmini ya da eksik olduğunu söyler. Bu notları taşımayan eski olaylarda notu `usage` kaydın kendisinden çıkarıyor. Emin olamadığım tutarı "bilinmiyor" sayıyorum, çünkü fazladan bir uyarı gizli kalan bir harcamadan iyidir.
 
 ## Veritabanı ve migration
 
@@ -52,7 +52,7 @@ Platform giderini ekleyen migration (`e8a4c2d71b96`) çalışırken eski `usage-
 
 ## Worker
 
-Kullanımı `usage-worker` adlı arka plan süreci kaydeder. `usage.events` kuyruğunu dinler. Bir mesaj olayı gelince şu adımlar tek bir transaction içinde olur:
+Kullanımı `usage-worker` adlı arka plan süreci kaydeder. `usage.events` kuyruğunu dinler. Bir mesaj ya da deneme olayı gelince şu adımlar tek bir transaction içinde olur:
 
 1. Olayın kimliği `tbl_processed_events` tablosuna yazılır. Kimlik zaten varsa olay atlanır.
 2. Olaydaki sayılar `tbl_usage_records` tablosuna bir satır olarak eklenir.
@@ -63,7 +63,8 @@ Bir adım hata verirse üçü de geri alınır. Bu yüzden özet ham kayıtlarla
 | Dosya | Görevi |
 | --- | --- |
 | `worker.py` | Hangi olayı hangi kodun işlediğini söyler ve kuyruğu dinler. |
-| `adapters/message_events.py` | Olayın içeriğini kontrol eder ve kullanım kaydına çevirir. |
+| `adapters/message_events.py` | Mesaj olayının içeriğini kontrol eder ve kullanım kaydına çevirir. |
+| `adapters/try_events.py` | Aynısını yöneticinin denemesi için yapar. |
 | `domain/usage_record.py` | Kullanım kaydı. Günü İstanbul saatine göre bulur, hata veren kaydın maliyetini kayıp sayar. |
 | `application/record_usage.py` | Önce ham kaydı, sonra günlük özeti yazdırır. |
 | `adapters/usage_records.py` | İki yazmanın SQL'i. |
