@@ -6,7 +6,7 @@ from pathlib import Path
 
 import load_test
 import yaml
-from load_test import Answer, events, percentile, summary
+from load_test import Answer, Balance, credit_summary, events, percentile, summary
 
 ROOT = Path(__file__).parents[2]
 
@@ -53,3 +53,27 @@ def test_sahte_kullanici_guncel_metinleri_onaylamis_olur() -> None:
 
     consents = compose["services"]["chat"]["environment"]["REQUIRED_CONSENTS"]
     assert f'"REQUIRED_CONSENTS", "{consents}"' in identity
+
+
+def test_kredi_ozeti_yanlis_dusen_ve_ayrilmis_kalan_krediyi_sayar() -> None:
+    balances = [
+        Balance(answered=True, available=498_000, reserved=0),
+        Balance(answered=False, available=500_000, reserved=0),
+        # Cevap geldi ama kredi düşmedi.
+        Balance(answered=True, available=500_000, reserved=0),
+        # Cevap gelmedi ama kredi düştü.
+        Balance(answered=False, available=498_000, reserved=0),
+        # Ayrılan kredi geri dönmedi.
+        Balance(answered=False, available=440_000, reserved=60_000),
+    ]
+
+    assert credit_summary(balances) == "kredi: düşen 3, ayrılmış kalan 1, yanlış 3"
+
+
+def test_deneme_kredi_servislerini_de_acar() -> None:
+    readme = (ROOT / "infra/load-test/README.md").read_text(encoding="utf-8")
+    routes = (ROOT / "infra/load-test/traefik/routes.yml").read_text(encoding="utf-8")
+
+    (start,) = [line for line in readme.splitlines() if line.startswith("yuk up -d traefik")]
+    assert {"billing", "billing-worker"} <= set(start.split())
+    assert "http://billing:8000" in routes

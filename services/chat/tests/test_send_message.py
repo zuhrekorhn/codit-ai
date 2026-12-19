@@ -731,3 +731,24 @@ async def test_fren_doluyken_misafirin_hakki_yanmaz(app: App) -> None:
 
     assert app.allowance.used == []
     assert app.model.requests == []
+
+
+async def test_kayit_beklerken_kesilen_istek_yerini_geri_verir(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saving = asyncio.Event()
+
+    async def never_saves(*_: object) -> None:
+        saving.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(app.conversations, "start", never_saves)
+    request = asyncio.create_task(app.start())
+    await saving.wait()
+    assert len(app.credits.open) == 1
+
+    request.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await request
+
+    assert app.credits.open == set()

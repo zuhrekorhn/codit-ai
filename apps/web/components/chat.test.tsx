@@ -300,6 +300,18 @@ test("kredi yüzünden kısalan cevapta neden kredi olarak söylenir", async () 
   expect(await screen.findByText(/Kalan kredin bu kadarına yetti/)).toBeDefined();
 });
 
+test("bağlantı kopsa da cevabın kredi yüzünden kısaldığı söylenir", async () => {
+  const { send, drop } = await askAndStream("Anlat");
+  await send(sse("meta", { ...META, shortened_by_credit: true }) + sse("delta", { text: "Uz" }));
+  await drop();
+  const server = await request(2);
+  const content = [{ type: "text", text: "Uzun" }];
+  const message = { id: "m1", conversation_id: "c1", status: "completed", content };
+  await act(async () => server.reply(Response.json({ ...message, finish_reason: "length" })));
+
+  expect(await screen.findByText(/Kalan kredin bu kadarına yetti/)).toBeDefined();
+});
+
 test("örnek soru kutuya yazılır, gönderilmez", () => {
   fireEvent.click(screen.getByRole("button", { name: "Bir konuyu basitçe anlat" }));
 

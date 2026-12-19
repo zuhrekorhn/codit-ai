@@ -7,6 +7,12 @@ http:
       rule: PathPrefix(`/v1/workspaces/`)
       service: chat
       middlewares: [ip-rate-limit]
+    # Kuralı daha uzun olduğu için chat'inkinden önce bakılır.
+    billing:
+      entryPoints: [web]
+      rule: PathPrefix(`/v1/workspaces/`) && PathRegexp(`^/v1/workspaces/[^/]+/credits$`)
+      service: billing
+      middlewares: [ip-rate-limit]
   middlewares:
     ip-rate-limit:
       rateLimit:
@@ -17,6 +23,10 @@ http:
           ipStrategy:
             depth: 1
   services:
+    billing:
+      loadBalancer:
+        servers:
+          - url: http://billing:8000
     chat:
       loadBalancer:
         servers:
