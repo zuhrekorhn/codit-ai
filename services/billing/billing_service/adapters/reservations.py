@@ -1,0 +1,155 @@
+"""Rezervlerin PostgreSQL'deki hali (ports/reservations.py)."""
+
+import uuid
+from datetime import datetime
+
+from codit_platform.http_client import ServiceUnavailableError
+from sqlalchemy import and_, func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+from billing_service.adapters.credit_ledger import read_credits, write_welcome
+from billing_service.adapters.tables import credit_reservations, spendings
+from billing_service.adapters.workspace import is_closed, lock_workspace, short_transaction
+from billing_service.domain.credits import (
+    MILLICREDIT_COST,
+    WorkspaceClosedError,
+    to_millicredits,
+)
+from billing_service.domain.reservation import (
+    InsufficientCreditError,
+    Reservation,
+    ReservationCancelledError,
+    ReservationConflictError,
+    ReservationRequest,
+    spending_day,
+)
+
+
+class SqlReservations:
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    async def open(self, request: ReservationRequest) -> Reservation:
+        async with short_transaction(self._engine) as connection:
+            if request.workspace_id is None:
+                return await _open_for_guest(connection, request)
+            return await _open_for_member(connection, request, request.workspace_id)
+
+
+async def _open_for_guest(connection: AsyncConnection, request: ReservationRequest) -> Reservation:
+    opened_at = (await connection.execute(select(func.clock_timestamp()))).scalar_one()
+    if not await _add_spending(connection, request, opened_at, is_free=True):
+        return await _existing_after_race(connection, request)
+    return Reservation(None, request.expires_at(opened_at))
+
+
+async def _open_for_member(
+    connection: AsyncConnection, request: ReservationRequest, workspace_id: uuid.UUID
+) -> Reservation:
+    """Hata fırlatılırsa hoş geldin kredisi de yazılmaz, sonraki istek onu yeniden yazar."""
+    opened_at = await lock_workspace(connection, workspace_id)
+    # Önce buna bakılır. Yoksa cevabı yolda kaybolan istek, kendi ayırdığı krediye takılırdı.
+    if (found := await _existing(connection, request)) is not None:
+        return found
+    if await is_closed(connection, workspace_id):
+        raise WorkspaceClosedError
+    await write_welcome(connection, workspace_id, opened_at)
+    credits_ = await read_credits(connection, workspace_id, opened_at)
+    needed = to_millicredits(request.estimated_cost)
+    if needed > credits_.available:
+        raise InsufficientCreditError(
+            available_cost=credits_.available * MILLICREDIT_COST,
+            required_cost=request.estimated_cost,
+        )
+    is_free = needed > credits_.available_paid
+    if not await _add_spending(connection, request, opened_at, is_free=is_free):
+        return await _existing_after_race(connection, request)
+    expires_at = request.expires_at(opened_at)
+    statement = insert(credit_reservations).values(
+        workspace_id=workspace_id,
+        source=request.source,
+        ref_id=request.ref_id,
+        is_free=is_free,
+        estimated_millicredits=needed,
+        status="open",
+        created_at=opened_at,
+        expires_at=expires_at,
+    )
+    saved = statement.on_conflict_do_nothing(index_elements=["source", "ref_id"])
+    id_ = await connection.scalar(saved.returning(credit_reservations.c.id))
+    if id_ is None:
+        # tbl_spendings satırı 7 gün sonra silinir, rezerv kalır. Çok eski bir kimlik gelmiş.
+        raise ReservationConflictError
+    return Reservation(id_, expires_at)
+
+
+async def _add_spending(
+    connection: AsyncConnection,
+    request: ReservationRequest,
+    opened_at: datetime,
+    *,
+    is_free: bool,
+) -> bool:
+    """Aynı kimlikle bir kayıt varsa False döner. O kaydı yazan sürüyorsa bitmesini bekler."""
+    statement = insert(spendings).values(
+        source=request.source,
+        ref_id=request.ref_id,
+        workspace_id=request.workspace_id,
+        trial_session_id=request.trial_session_id,
+        kind=request.kind,
+        max_duration_seconds=request.max_duration_seconds,
+        day=spending_day(opened_at),
+        is_free=is_free,
+        estimated_cost=request.estimated_cost,
+        counted_cost=request.estimated_cost,
+        status="open",
+        created_at=opened_at,
+        expires_at=request.expires_at(opened_at),
+    )
+    saved = statement.on_conflict_do_nothing().returning(spendings.c.ref_id)
+    return await connection.scalar(saved) is not None
+
+
+async def _existing(connection: AsyncConnection, request: ReservationRequest) -> Reservation | None:
+    """Aynı kimlikle daha önce ayrılan yer. Kapanmış olsa da döner."""
+    spending, reservation = spendings.c, credit_reservations.c
+    same_job = and_(reservation.source == spending.source, reservation.ref_id == spending.ref_id)
+    query = (
+        select(
+            spendings,
+            reservation.id.label("reservation_id"),
+            reservation.status.label("reservation_status"),
+        )
+        .outerjoin(credit_reservations, same_job)
+        .where(spending.source == request.source, spending.ref_id == request.ref_id)
+    )
+    row = (await connection.execute(query)).one_or_none()
+    if row is None:
+        return None
+    # İptal edilen işe harcama yine de gelebilir, o zaman satırın durumu reported olur. İptal,
+    # rezervin durumundan ya da hiç yazılmamış süre sınırından anlaşılır.
+    if "cancelled" in (row.status, row.reservation_status) or row.max_duration_seconds is None:
+        raise ReservationCancelledError
+    earlier = ReservationRequest(
+        source=row.source,
+        ref_id=row.ref_id,
+        workspace_id=row.workspace_id,
+        trial_session_id=row.trial_session_id,
+        kind=row.kind,
+        estimated_cost=row.estimated_cost,
+        max_duration_seconds=row.max_duration_seconds,
+    )
+    if earlier != request:
+        raise ReservationConflictError
+    return Reservation(row.reservation_id, row.expires_at)
+
+
+async def _existing_after_race(
+    connection: AsyncConnection, request: ReservationRequest
+) -> Reservation:
+    """Aynı kimliği o sırada başka bir istek yazdı. Yazdığını görmek için yeniden okunur."""
+    found = await _existing(connection, request)
+    if found is None:
+        raise ServiceUnavailableError("reservation")
+    return found

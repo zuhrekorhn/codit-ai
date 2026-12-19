@@ -88,6 +88,9 @@ paths:
 
         Reddedilen istek saklanmaz.
 
+        chat yalnızca source = chat, media-jobs yalnızca source = media gönderebilir, yoksa 403 döner.
+        Çalışma alanı başka bir işlem yüzünden birkaç saniye meşgul kalırsa 503 döner.
+
         Kontrollerin sırası:
         0. Aynı anahtarla bir kayıt varsa yukarıdaki kural uygulanır, aşağıdakilere bakılmaz.
            Yoksa cevabı yolda kaybolan istek, tekrar gelince kendi rezervine takılırdı.
@@ -448,7 +451,7 @@ components:
         workspace_id: { type: [string, "null"], format: uuid, description: Üyenin çalışma alanı. Misafirde null. }
         trial_session_id: { type: [string, "null"], format: uuid, description: Misafirin deneme oturumu. Üyede null. }
         kind: { type: [string, "null"], enum: [image, video, null], description: "Plan izni (#324) buna göre denetlenecek. O zamana kadar ikisi de herkese açıktır." }
-        estimated_cost: { type: integer, format: int64, minimum: 0, description: "En kötü durumdaki maliyet, USD mikro-cent." }
+        estimated_cost: { type: integer, format: int64, minimum: 0, maximum: 100000000000, description: "En kötü durumdaki maliyet, USD mikro-cent. En fazla 1.000 dolar." }
         max_duration_seconds: { type: integer, minimum: 1, maximum: 3600, description: "İşin süre sınırı. Rezerv bu süreden 10 dakika sonra düşer." }
       oneOf:
         - title: Üye

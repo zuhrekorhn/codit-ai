@@ -39,8 +39,9 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
 class _FakeVerifier:
     """İmzayı geçerli sayar ve token'da bu bilgilerin yazdığını söyler."""
 
-    def __init__(self, roles: list[str]) -> None:
-        self._claims = {"uid": str(ADMIN), "wids": [str(WORKSPACE)], "roles": roles}
+    def __init__(self, roles: list[str], service: str | None) -> None:
+        user = {"uid": str(ADMIN), "wids": [str(WORKSPACE)], "roles": roles}
+        self._claims: dict[str, Any] = user if service is None else {"azp": service}
 
     async def verify(self, token: str) -> dict[str, Any]:
         return {"sub": "kc", **self._claims}
@@ -51,10 +52,13 @@ type SignIn = Callable[..., AbstractAsyncContextManager[AsyncClient]]
 
 @pytest.fixture
 def sign_in(engine: AsyncEngine) -> SignIn:
-    """Bu rollerle giriş yapmış istemci. Uygulama gerçek, veritabanı bu testinki."""
+    """Bu rollerle giriş yapmış kullanıcı ya da adı verilen servis.
+
+    Uygulama gerçek, veritabanı bu testinki.
+    """
 
     @asynccontextmanager
-    async def sign_in(*roles: str) -> AsyncIterator[AsyncClient]:
+    async def sign_in(*roles: str, service: str | None = None) -> AsyncIterator[AsyncClient]:
         app = create_app(
             BillingApiSettings.model_validate(
                 {
@@ -64,7 +68,7 @@ def sign_in(engine: AsyncEngine) -> SignIn:
                 }
             )
         )
-        app.state.token_verifier = _FakeVerifier(list(roles))
+        app.state.token_verifier = _FakeVerifier(list(roles), service)
         async with (
             app.router.lifespan_context(app),
             AsyncClient(
@@ -87,4 +91,10 @@ async def member(sign_in: SignIn) -> AsyncIterator[AsyncClient]:
 @pytest.fixture
 async def admin(sign_in: SignIn) -> AsyncIterator[AsyncClient]:
     async with sign_in("user", "admin") as client:
+        yield client
+
+
+@pytest.fixture
+async def chat(sign_in: SignIn) -> AsyncIterator[AsyncClient]:
+    async with sign_in(service="chat") as client:
         yield client

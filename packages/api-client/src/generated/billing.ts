@@ -18,6 +18,7 @@ export interface paths {
          * @description Üyenin kredisinden ve günlük frenden tahmini maliyet kadar yer ayırır. Misafirde yalnızca frenden yer ayrılır, kredi rezervi açılmaz ve reservation_id null döner. billing cevap vermezse mesaj modele gönderilmez.
          *     Doğal anahtar (source, ref_id) çiftidir. Aynı istek tekrar gelirse yeni rezerv açılmaz, var olan döner. Rezerv o arada kapanmış olsa da cevap 200'dür. Aynı anahtar farklı bir istekle gelirse 409 reservation_conflict, önceden iptal edilmişse 409 reservation_cancelled döner. Gövdedeki bütün alanlar aynıysa istek aynıdır.
          *     Reddedilen istek saklanmaz.
+         *     chat yalnızca source = chat, media-jobs yalnızca source = media gönderebilir, yoksa 403 döner. Çalışma alanı başka bir işlem yüzünden birkaç saniye meşgul kalırsa 503 döner.
          *     Kontrollerin sırası: 0. Aynı anahtarla bir kayıt varsa yukarıdaki kural uygulanır, aşağıdakilere bakılmaz.
          *        Yoksa cevabı yolda kaybolan istek, tekrar gelince kendi rezervine takılırdı.
          *     1. Çalışma alanı kapatılmışsa (hesap silinmişse) 409 workspace_closed. 2. Kredi yetmiyorsa 402 insufficient_credit. 3. Üyenin ücretsiz mesajında, çalışma alanının bugün harcadığı ve ayırdığı ücretsiz tutar
@@ -237,7 +238,7 @@ export interface components {
             kind: "image" | "video" | null;
             /**
              * Format: int64
-             * @description En kötü durumdaki maliyet, USD mikro-cent.
+             * @description En kötü durumdaki maliyet, USD mikro-cent. En fazla 1.000 dolar.
              */
             estimated_cost: number;
             /** @description İşin süre sınırı. Rezerv bu süreden 10 dakika sonra düşer. */

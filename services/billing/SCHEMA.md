@@ -1,6 +1,6 @@
 # billing servisi — veritabanı şeması
 
-Durum: kredi girişleri, hareketler ve rezerv tabloları açık (#457). Fren tablolarını #317 ve #320'de, plan ve abonelik tablolarını #324'te açacağım. Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
+Durum: kredi girişleri, hareketler, rezerv (#457) ve `tbl_spendings` (#467) açık. Günün sayacını ve sınırları #320'de, plan ve abonelik tablolarını #324'te açacağım. Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
 
 Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi hareketleri ve rezervler; günlük harcama freni; planlar, paketler ve abonelikler. Uçların ve kuralların sözleşmesi `contracts/openapi/billing.yaml` dosyasındadır. Ödeme ve fatura tabloları, sanal POS ve e-Arşiv bilgileri netleşince eklenecek. Başka hiçbir servis bu tablolara erişmez.
 
@@ -260,8 +260,10 @@ Günlük frene giren her iş için bir satır. Üyenin ve misafirin cevabı ayn�
 Kurallar:
 
 - İptal izi dışında `workspace_id` ile `trial_session_id`'den tam olarak biri doludur (CHECK).
-- İptal rezervden önce gelirse `cancelled` durumunda, sahibi boş bir satır yazılır. Tutarları 0, `is_free` değeri `false` olur, sayaçlara dokunmaz. Sonra gelen rezerv bu satırı görür ve açılmaz.
-- `cancelled` satıra gerçek bir harcama gelirse satır yine `reported` olur ve tutar frene yazılır. Satır bir izse sahibi olaydan doldurulur, misafirde `is_free` `true` yapılır. `day` izin günü olarak kalır.
+- `kind` yalnızca `media` işinde doludur, `cancelled` satırda boş kalabilir (CHECK).
+- `reported_cost` yalnızca `reported` durumunda doludur (CHECK). Tutarlar eksi olamaz (CHECK).
+- İptal rezervden önce gelirse `cancelled` durumunda, sahibi boş bir satır yazılır. Tutarları 0, `is_free` değeri `false` olur, `expires_at` açıldığı zamanla aynı yazılır, sayaçlara dokunmaz. İz, boş `max_duration_seconds` ile tanınır. Sonra gelen rezerv bu satırı görür ve açılmaz.
+- `cancelled` satıra gerçek bir harcama gelirse satır yine `reported` olur ve tutar frene yazılır. Satır bir izse sahibi ve `kind` olaydan doldurulur, misafirde `is_free` `true` yapılır. `day` izin günü olarak kalır.
 - Satır 7 gün sonra silinir. Günün toplamı `tbl_daily_spending`'de kalır.
 
 ### `tbl_daily_spending` — günün sayaçları
@@ -324,6 +326,7 @@ Krediyi, rezervi ya da fren kaydını değiştiren her akış önce çalışma a
 
 - Kilit satıra değil, çalışma alanının kimliğine konur (`pg_advisory_xact_lock`). Hiç kredisi olmayan alanda kilitlenecek bir satır yoktur.
 - Kilit transaction'ın ilk adımıdır. Kredi ve rezervler kilitten sonra okunur ve izolasyon düzeyi READ COMMITTED kalır. REPEATABLE READ'de veriler kilit beklenirken eskirdi.
+- Kilit en fazla 3 saniye beklenir, aşılırsa istek 503 alır. Böylece meşgul tek bir alan bütün bağlantıları doldurup diğer üyeleri durduramaz.
 - Saat, kilit alındıktan sonra bir kez okunur (`clock_timestamp()`). Süre kontrolü ve yazılan satırların zamanı aynı değeri kullanır. `now()` transaction'ın başladığı andır, kilit beklenince geride kalır.
 
 İptal isteğinde çalışma alanı gelmez. `billing` alanı önce kayıttan kilitsiz okur, kilidi alınca kaydı yeniden okur. Misafirde çalışma alanı yoktur, sıra `tbl_spendings` satırıyla başlar.
@@ -333,7 +336,7 @@ Krediyi, rezervi ya da fren kaydını değiştiren her akış önce çalışma a
 1. `chat` (mesaj kimliğiyle) ya da `media-jobs` (iş kimliği ve iş türüyle: `image`, `video`) rezerv ister. İstek tahmini **maliyeti** taşır (USD mikro-cent), krediyi değil: tahmini fiyatı bilen `model` yapar, isteyen servis tutarı olduğu gibi iletir. `billing` bu tutarı milikrediye kendisi çevirir ve `estimated_millicredits`'e yazar. Böylece kredi birimi yalnızca bu serviste bilinir; birim değişirse başka servis etkilenmez (karar 2026-12-09). İstekte işin süre sınırını da bildirir (sohbet cevabı 5 dk, görsel 5 dk, video 20 dk). Süre sınırlarını işi yapan servis bilir; `billing` bu sayıları ayrıca tutmaz.
 2. Aynı `(source, ref_id)` ile bir kayıt varsa yeni iş yapılmaz, sözleşmedeki cevap döner. Yoksa `billing` çalışma alanına özel bir kilit alır. Böylece iki mesaj aynı krediyi birlikte ayıramaz. Kilidi alınca kayda yeniden bakar, çünkü aynı istek beklerken işlenmiş olabilir. Alanın hoş geldin kredisi henüz yazılmadıysa bu adımda yazılır.
 3. Paketler gelince (#324) devreye girer: istek görsel ya da video içinse, çalışma alanının geçerli abonelik döneminin `features` listesinde bu tür yoksa rezerv açılmaz ve "planınız bu özelliği içermiyor" döner.
-4. Kullanılabilir kredi yetmezse rezerv açılmaz, "kredi yetersiz" döner ve model çağrılmaz.
+4. Kullanılabilir kredi yetmezse rezerv açılmaz, "kredi yetersiz" döner ve model çağrılmaz. Transaction geri alındığı için 2. adımda yazılan hoş geldin kredisi de silinir, sonraki istekte yeniden yazılır.
 5. Mesaj ücretsiz sayılıyorsa çalışma alanının günlük ücretsiz sınırına bakılır. Bu hesapta yalnızca olayda bildirilen tutarlar ve süresi dolmamış açık işler sayılır.
 6. `tbl_spendings` satırı ve `status = open` olan rezerv satırı eklenir (`expires_at` = şimdi + süre sınırı + 10 dk).
 7. Son adımda günün sayacı artırılır. Sınır aşılıyorsa bütün transaction geri alınır. Aşılmıyorsa rezerv kimliği isteyen servise döner.

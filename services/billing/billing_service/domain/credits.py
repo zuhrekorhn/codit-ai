@@ -13,6 +13,13 @@ CreditSource = Literal["trial", "adjustment", "subscription", "pack"]
 
 # Kredinin binde biri. 500 kredi.
 WELCOME_MILLICREDITS = 500_000
+# 1 milikredi kaç mikro-cent.
+MILLICREDIT_COST = 100
+
+
+def to_millicredits(cost: int) -> int:
+    """Maliyeti (USD mikro-cent) milikrediye yukarı yuvarlayarak çevirir."""
+    return -(-cost // MILLICREDIT_COST)
 
 
 class GrantNotFoundError(Exception):
