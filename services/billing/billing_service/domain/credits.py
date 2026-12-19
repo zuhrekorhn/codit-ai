@@ -15,6 +15,18 @@ CreditSource = Literal["trial", "adjustment", "subscription", "pack"]
 WELCOME_MILLICREDITS = 500_000
 
 
+class GrantNotFoundError(Exception):
+    """Bu kimlikte bir kredi girişi yok."""
+
+
+class GrantNotRevocableError(Exception):
+    """Satın alınan kredi geri alınamaz, iadesi ödemeyle birlikte yapılır."""
+
+
+class NothingToRevokeError(Exception):
+    """Krediden geri alınabilecek bir şey kalmamış."""
+
+
 class WorkspaceClosedError(Exception):
     """Çalışma alanının sahibi hesabını silmiş."""
 
@@ -65,6 +77,14 @@ class Credits:
     @property
     def reserved(self) -> int:
         return sum(hold.amount for hold in self.holds)
+
+    def revocable(self, grant_id: uuid.UUID) -> int:
+        """Bu krediden geri alınabilecek tutar. Açık rezervlere ayrılan kısma dokunulmaz."""
+        for grant in self.grants:
+            if grant.id == grant_id:
+                limit = self.available if grant.source == "trial" else self.available_paid
+                return min(grant.remaining, limit)
+        return 0
 
     @property
     def next_to_expire(self) -> Grant | None:

@@ -142,12 +142,12 @@ Bir şey oluşturan ya da para harcatan `POST` uçları (mesaj gönderme, yenide
 | --- | --- |
 | Anahtar ilk kez geliyor | İstek işlenir, cevap anahtarla birlikte saklanır. |
 | Aynı anahtar, aynı istek, ilk istek bitmiş | İş tekrar yapılmaz, saklanan cevap aynen döner. |
-| Aynı anahtar, aynı istek, ilk istek hâlâ sürüyor | `409` + `code: request_in_progress`. |
+| Aynı anahtar, aynı istek, ilk istek hâlâ sürüyor | `409` + `code: request_in_progress`. Tek bir kısa transaction'da biten uçta ikinci istek birincinin bitmesini bekler ve aynı cevabı alır. |
 | Aynı anahtar, farklı istek | `422` + `code: idempotency_key_reused`. |
 
 "Aynı istek": yöntem, adres şablonu, adresteki kimlikler ve gövde aynı. Gövdesi olmayan istekler (ör. yeniden üretme) adresteki kimlikle ayırt edilir.
 
-Anahtarlar servisin kendi veritabanında, iş verisiyle aynı transaction içinde saklanır (`tbl_idempotency_keys`: anahtar, anahtarın sahibi (`scope_id`: çalışma alanı ya da misafir oturumu), isteğin hash'i, cevap, zaman). Hash'e kullanıcının yazdığı metin giriyorsa hash şifreli saklanır. 24 saat sonra silinir. Tablo, bu başlığı kullanan servisin şemasında tanımlıdır (ör. `services/chat/SCHEMA.md`).
+Anahtarlar servisin kendi veritabanında, iş verisiyle aynı transaction içinde saklanır (`tbl_idempotency_keys`: anahtar, anahtarın sahibi (`scope_id`: çalışma alanı ya da misafir oturumu), isteğin hash'i, cevap, zaman). Hash'e kullanıcının yazdığı metin giriyorsa hash şifreli saklanır. Metnin kendisi aynı veritabanında zaten düz duruyorsa (ör. `billing`'de kredi notu) hash de düz kalır. 24 saat sonra silinir. Tablo, bu başlığı kullanan servisin şemasında tanımlıdır (ör. `services/chat/SCHEMA.md`).
 
 #### Akan cevaplar (SSE)
 

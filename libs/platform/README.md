@@ -167,7 +167,7 @@ async with session.begin():
 
 Tabloyu servisin migration'ında `create_audit_logs_table` açar. Bu fonksiyon satırı değiştirmeyi, silmeyi ve tabloyu boşaltmayı reddeden iki tetikleyiciyi de kurar. Uygulanmış migration'ların parçası olduğu için onu sonradan değiştirmeyeceğim. Yeni bir sütun gerekirse `audit_logs_table`'ı değiştirip her servise yeni bir migration yazacağım.
 
-Kayıtları `audit_logs_router` okutur. Servis onu `main.py` dosyasında kendi adresiyle açar, ör. `/v1/admin/model/audit-logs`. Uç yalnızca admin'e açık, en yeni kayıttan başlıyor ve sayfa sayfa dönüyor. Bütün servislerde aynı olduğu için katmanlara bölmeden burada, tek yerde duruyor.
+Kayıtları `audit_logs_router` okutur. Servis onu `main.py` dosyasında kendi adresiyle açar, ör. `/v1/admin/model/audit-logs`. Sözleşmedeki adı farklıysa `operation_id` ile verir. Uç yalnızca admin'e açık, en yeni kayıttan başlıyor ve sayfa sayfa dönüyor. Bütün servislerde aynı olduğu için katmanlara bölmeden burada, tek yerde duruyor.
 
 ## Outbox relay
 

@@ -251,6 +251,8 @@ paths:
         10 dolara mal olmasını sağlar. billing çalışma alanının var olduğunu denetleyemez, kimliği
         panel kullanıcı listesinden alır.
 
+        Aynı anahtarlı ilk istek hâlâ sürüyorsa ikincisi onun bitmesini bekler ve aynı cevabı alır.
+
         İşlem denetim kaydına yazılır. Notun metni kayda girmez (ADR 0008).
       security: [{ userBearer: [] }]
       parameters:
@@ -269,7 +271,7 @@ paths:
                 expires_at:
                   type: [string, "null"]
                   format: date-time
-                  description: Son kullanma zamanı, ileride olmalıdır. Gönderilmezse ya da null ise süresizdir.
+                  description: Son kullanma zamanı, ileride ve 2100'den önce olmalıdır. Gönderilmezse ya da null ise süresizdir.
       responses:
         "201":
           description: Kredi verildi.
@@ -277,7 +279,7 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "409":
-          description: Çalışma alanı kapatılmış (workspace_closed) ya da aynı anahtarlı istek sürüyor (request_in_progress).
+          description: Çalışma alanı kapatılmış (workspace_closed).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Alanlar geçersiz ya da anahtar başka bir istekte kullanılmış (idempotency_key_reused).
@@ -293,7 +295,8 @@ paths:
 
         Kredinin kalanı geri alınır. Açık rezervlere ayrılan kısım yerinde kalır, bu yüzden kullanıcı
         eksiye düşmez. Geri alınan tutar, elle verilen kredide kullanılabilir ücretli krediyi, hoş
-        geldin kredisinde toplam kullanılabilir krediyi aşamaz. Geri alınacak bir şey yoksa 409 nothing_to_revoke döner. İstek tekrar gelirse
+        geldin kredisinde toplam kullanılabilir krediyi aşamaz. Geri alınacak bir şey yoksa 409
+        nothing_to_revoke döner. Süresi dolmuş kredi ve kapatılmış çalışma alanı da böyledir. İstek tekrar gelirse
         aynı kredi iki kez düşmez, bu yüzden Idempotency-Key istenmez.
 
         Defterden satır silinmez, yeni bir düşüş satırı yazılır. İşlem denetim kaydına girer.
