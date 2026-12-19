@@ -43,7 +43,7 @@ _grants, _reservations, _transactions = (
     credit_transactions.c,
 )
 # Tahsisin kalanı saklanmaz, her seferinde hareketlerinden toplanır.
-_REMAINING: ColumnElement[int] = _grants.amount_millicredits + func.coalesce(
+REMAINING: ColumnElement[int] = _grants.amount_millicredits + func.coalesce(
     select(func.sum(_transactions.amount_millicredits))
     .where(_transactions.grant_id == _grants.id)
     .scalar_subquery(),
@@ -63,7 +63,7 @@ async def read_credits(
     grants = select(
         _grants.id,
         _grants.source,
-        _REMAINING.label("amount"),
+        REMAINING.label("amount"),
         _grants.granted_at,
         _grants.expires_at,
         null().label("is_free"),
@@ -157,7 +157,7 @@ def _grant_entries(workspace_id: uuid.UUID) -> Select[Any]:
         _grants.amount_millicredits,
         _grants.id.label("grant_id"),
         _grants.source,
-        _REMAINING.label("remaining_millicredits"),
+        REMAINING.label("remaining_millicredits"),
         cast(null(), Text).label("spent_on"),
         _grants.note,
         _grants.expires_at,

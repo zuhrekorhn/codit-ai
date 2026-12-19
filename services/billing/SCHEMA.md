@@ -302,7 +302,7 @@ Sütunları ve saklama süreleri `chat` servisindekiyle aynıdır, bkz. [chat ş
 - **Kullanılabilir kredi** = kredi − açık ve `expires_at` zamanı geçmemiş rezervlerin `estimated_millicredits` toplamı. Sonuç eksi çıkarsa 0 sayılır.
 - **Kullanılabilir ücretli kredi** = hoş geldin kredisi dışındaki tahsislerin kalanı − açık ücretli rezervler − açık ücretsiz rezervlerin hoş geldin kredisini aşan kısmı. Bu tutar tahmini karşılıyorsa mesaj ücretli, karşılamıyorsa ücretsiz sayılır.
 
-Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Süresi geçmiş tahsis ve rezervler, durumlarını güncelleyen gece işini beklemeden hesap dışında kalır.
+Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Süresi geçmiş tahsis ve rezervler, durumlarını güncelleyen saatlik işi beklemeden hesap dışında kalır.
 
 ## Index'ler
 
@@ -313,7 +313,7 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 | `tbl_credit_transactions (grant_id)`, içinde `amount_millicredits` de var | "Bu tahsisten ne kadar düştü?" |
 | `tbl_credit_transactions (workspace_id, created_at, id)` | "Kredi hareketlerimi en yeniden eskiye göster" |
 | `tbl_credit_reservations (workspace_id)`, yalnızca `status = open` olanlar | "Bu çalışma alanının açık rezervleri ne kadar?" |
-| `tbl_credit_reservations (expires_at)`, yalnızca `status = open` olanlar | "Süresi dolan rezervler hangileri?" (gece işi) |
+| `tbl_credit_reservations (expires_at)`, yalnızca `status = open` olanlar | "Süresi dolan rezervler hangileri?" (saatlik iş) |
 | `tbl_spendings (workspace_id, day)`, yalnızca `is_free` olanlar | "Bu çalışma alanı bugün ne kadar ücretsiz harcadı?" |
 | `tbl_spendings (created_at)` | "7 günü dolan satırlar hangileri?" (temizlik) |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
@@ -322,7 +322,7 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 
 ### Kilit sırası
 
-Krediyi, rezervi ya da fren kaydını değiştiren her akış önce çalışma alanının kilidini alır. Rezerv açma, kesinleştirme, iptal, elle kredi, geri alma, gece işi ve hesap silme buna dahildir. Kilitler her yerde aynı sırayla alınır: çalışma alanı, `tbl_spendings` satırı, günün sayacı. Sıra farklı olsaydı iki akış birbirini sonsuza kadar bekleyebilirdi.
+Krediyi, rezervi ya da fren kaydını değiştiren her akış önce çalışma alanının kilidini alır. Rezerv açma, kesinleştirme, iptal, elle kredi, geri alma, saatlik iş ve hesap silme buna dahildir. Kilitler her yerde aynı sırayla alınır: çalışma alanı, `tbl_spendings` satırı, günün sayacı. Sıra farklı olsaydı iki akış birbirini sonsuza kadar bekleyebilirdi.
 
 - Kilit satıra değil, çalışma alanının kimliğine konur (`pg_advisory_xact_lock`). Hiç kredisi olmayan alanda kilitlenecek bir satır yoktur.
 - Kilit transaction'ın ilk adımıdır. Kredi ve rezervler kilitten sonra okunur ve izolasyon düzeyi READ COMMITTED kalır. REPEATABLE READ'de veriler kilit beklenirken eskirdi.
@@ -352,7 +352,7 @@ Aynı anahtarla iki istek aynı anda gelirse `tbl_spendings` satırını yalnız
 3. Rezerv `settled` ya da `cancelled` ise kredi düşülmez. `open` ya da `expired` ise devam eder: süresi dolduktan sonra gelen haber de kesinleştirilir, çünkü kullanıcı hizmeti almış, sağlayıcıya ödeme yapılmıştır (karar 2026-12-09).
 4. Gerçek kredi yalnızca `cost`'tan hesaplanır. Ücretli mesajda hoş geldin dışındaki krediler, ücretsiz mesajda önce hoş geldin kredisi kullanılır. Aynı gruptaki tahsislerden süresi en erken dolan önce düşer. Maliyet rezervi aşarsa ve bu krediler yetmezse ücretli mesajda hoş geldin kredisine de geçilir. Gerekirse birden çok `spend` satırı yazılır.
 5. Rezerv açılırken geçerli olan tahsis, cevap sürerken süresi dolmuş olsa da kullanılır.
-6. Düşülen tutar en fazla şu kadardır: açık rezervde kendi ayırdığı tutar ile kullanılabilir kredinin toplamı, süresi dolmuş rezervde yalnızca kullanılabilir kredi. Zamanı geçmiş rezerv, gece işi onu henüz `expired` yapmamış olsa da süresi dolmuş sayılır. 5. adımdaki tahsisin kalanı da bu hesaba girer. Gece işi o tahsisi kapattıysa geri açılmaz. Kalan fark `uncovered_millicredits` sütununa platform gideri olarak yazılır. Başka rezervlerin ayırdığı krediye dokunulmaz.
+6. Düşülen tutar en fazla şu kadardır: açık rezervde kendi ayırdığı tutar ile kullanılabilir kredinin toplamı, süresi dolmuş rezervde yalnızca kullanılabilir kredi. Zamanı geçmiş rezerv, saatlik iş onu henüz `expired` yapmamış olsa da süresi dolmuş sayılır. 5. adımdaki tahsisin kalanı da bu hesaba girer. Saatlik iş o tahsisi kapattıysa geri açılmaz. Kalan fark `uncovered_millicredits` sütununa platform gideri olarak yazılır. Başka rezervlerin ayırdığı krediye dokunulmaz.
 7. Rezerv `settled` olur, `actual_millicredits`, `uncovered_millicredits` ve `closed_at` dolar.
 8. Olay `tbl_processed_events` tablosuna yazılır. (`credit.settled` yayınlanması planlanmıştır, dinleyeni çıkınca bu adıma eklenir.)
 9. Bütün adımlar aynı transaction içindedir: ya hepsi olur ya hiçbiri.
@@ -365,10 +365,13 @@ Model hiç çağrılmadıysa olay çıkmaz. O zaman `chat` iptal ucunu çağır�
 
 Kullanıcının cevabı durdurması iptal değildir: `message.completed` (`finish_reason = cancelled`) olarak gelir ve o ana kadar üretilen kısım kadar kesinleştirilir (karar 2026-12-09).
 
-### Gece işi
+### Saatlik iş
+
+`billing-worker` her saat çalıştırır. Her çalışma alanı ayrı bir transaction'dır.
 
 - `expires_at` zamanı geçmiş `open` rezervler `expired` olur.
-- `expires_at` zamanı geçmiş ve kalanı sıfırdan büyük tahsisler için kalan miktar kadar bir `expire` satırı yazılır. Çalışma alanının açık rezervi varsa bu iş sonraki geceye kalır.
+- Süresi en az 2 saat önce dolmuş ve kalanı sıfırdan büyük tahsisler için kalan miktar kadar bir `expire` satırı yazılır. Cevabın sonucu 1 saate kadar gecikebilir ve başladığında geçerli olan krediden düşer, 2 saat bunun içindir. Çalışma alanının açık rezervi varsa iş sonraki saate kalır. Bakiye süresi dolan krediyi zaten saymaz.
+- 7 günü geçen `tbl_spendings` ve 24 saati geçen `tbl_idempotency_keys` satırları silinir.
 
 ### Hoş geldin kredisi
 
@@ -495,7 +498,7 @@ Kurallar:
 
 ### İptal
 
-Abonelik `canceled` olur, `canceled_at` dolar. Kullanıcı, parasını ödediği dönemin sonuna kadar kredisini kullanmaya devam eder. Dönem bitince abonelik kredisi gece işiyle düşer (bkz. kredi akışları).
+Abonelik `canceled` olur, `canceled_at` dolar. Kullanıcı, parasını ödediği dönemin sonuna kadar kredisini kullanmaya devam eder. Dönem bitince abonelik kredisi saatlik işle düşer (bkz. kredi akışları).
 
 ### Abonelik bitince ek paket kredisi
 
