@@ -69,9 +69,11 @@ Gerçek modelleri `seed` eklemez, onları panelden eklerim. Yeni bir kurulumda �
 
 | Model | Geçitteki adı | Bağlam penceresi | En uzun cevap | Düşünme ayarı |
 |---|---|---|---|---|
-| Terra (`gpt-6-1-terra`) | `openai/gpt-6.1-terra` | 400.000 | 128.000 | Kısa (`low`) |
-| Luna (`gpt-6-luna`) | `gpt-6-luna` | 400.000 | 128.000 | Düşünmesin (`none`) |
+| Terra (`gpt-6-1-terra`) | `openai/gpt-6.1-terra` | 280.000 | 16.000 | Kısa (`low`) |
+| Luna (`gpt-6-luna`) | `gpt-6-luna` | 280.000 | 16.000 | Düşünmesin (`none`) |
 | Sol (`gpt-6-2-sol`) | `openai/gpt-6.2-sol` | 280.000 | 16.000 | Kısa (`low`) |
+
+En uzun cevabı 16.000 token'da tutuyorum, çünkü kredi mesajdan önce en uzun cevaba göre ayrılıyor. Pencere 280.000 olunca girişe 264.000 token kalıyor. OpenAI 272.000 token'ı geçen girişte zamlı fiyat alıyor, üç modelde de bu sınırın altında kalıyorum.
 
 Panel düşünme ayarı seçilmeden model eklemez, ayar bu yüzden unutulup boş kalmaz. `default` ve `trial` kurallarında birinci tercih Terra, yedek Luna. Sol hiçbir kuralda yok, onu yalnızca üye elle seçer. Sol `none` ayarını desteklemiyor.
 
