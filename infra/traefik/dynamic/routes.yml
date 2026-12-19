@@ -44,7 +44,6 @@ http:
       service: usage
       middlewares: [ip-rate-limit]
 
-    # billing'in kodu henüz yok (#316). O zamana kadar bu yollar 503 alır.
     billing:
       entryPoints: [web]
       rule: >-

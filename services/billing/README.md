@@ -1,6 +1,6 @@
 # billing servisi
 
-Durum: veritabanı tasarımı ([SCHEMA.md](SCHEMA.md)) ve HTTP sözleşmesi (`contracts/openapi/billing.yaml`) hazır. Kodunu #316 ile yazmaya başlayacağım.
+Durum: veritabanı tasarımı [SCHEMA.md](SCHEMA.md) dosyasında, HTTP sözleşmesi `contracts/openapi/billing.yaml` dosyasında. Servis açılıyor ve defter tabloları hazır (#457). Kredi uçlarını yazıyorum (#316).
 
 ## Sorumluluk
 Kredi defteri, rezerv ve kesinleştirme, günlük harcama freni, abonelik ve paketler, ödeme, e-Arşiv fatura.

@@ -342,6 +342,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Denemede `model`'in Redis bağlantı havuzunun yük altında dolduğunu gördüm. Durdurma yine çalışıyor, ama harcama kaydı bazen yazılamıyordu. Bunu düzelttim (#449). Havuz doluysa istek hata almak yerine kısa süre sıra bekliyor. `chat`'in hız sınırı da aynı havuzu kullanıyor.
 - Görsel denemesini yaptım (#350). `gpt-image-2.6-flare` ile dört görsel ürettim, toplam 0,147 dolar tuttu. Kare görsel düşük kalitede 25, orta kalitede 44 kredi ediyor ve yaklaşık 10 saniyede geliyor. Token sayısı cevapta dolu geliyor. Reddedilen isteğin ücretli olup olmadığını öğrenemedim. Ölçümlerin hepsi #52'de.
 - `billing`'in HTTP sözleşmesini yazdım (#453). Kredi ayırma, iptal, bakiye, elle kredi ve günlük harcama freninin uçları `contracts/openapi/billing.yaml` dosyasında. Kredi binde bire kadar tutulacak, çünkü kısa bir mesaj 1 kredinin çok altında kalabiliyor. Veritabanı belgesini de aynı kurallara göre güncelledim (#454), #14 bitti.
+- `billing` servisinin iskeletini ve defter tablolarını yazdım (#457). Defter satırını veritabanı değiştirtmiyor ve sildirmiyor. Aynı cevap aynı krediden iki kez düşemiyor. Uçlar bundan sonra geliyor (#458, #459).
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

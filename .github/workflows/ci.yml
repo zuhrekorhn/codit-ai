@@ -175,7 +175,7 @@ jobs:
       # Bir servisin imajı kırılsa da diğerleri denensin.
       fail-fast: false
       matrix:
-        service: [account, chat, model, usage]
+        service: [account, billing, chat, model, usage]
     steps:
       - name: Kodu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -204,6 +204,7 @@ jobs:
             -e CHAT_REDIS_URL=redis://127.0.0.1:1 \
             -e ACCOUNT_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e MODEL_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
+            -e BILLING_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e USAGE_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e MODEL_REDIS_URL=redis://127.0.0.1:1 \
             -e LITELLM_URL=http://127.0.0.1:1 \

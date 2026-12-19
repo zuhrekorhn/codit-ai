@@ -1,0 +1,12 @@
+# billing servisinin import kuralları. Kökteki ayarları devralır.
+# Katman kuralları billing_service/<katman>/ruff.toml dosyalarında.
+# Alt klasördeki ruff.toml, üstteki yasak listesini devralmaz, onun yerine geçer.
+# Bu yüzden diğer servislerin yasağı her katman dosyasında tekrar yazılır.
+extend = "../../pyproject.toml"
+
+[lint.flake8-tidy-imports.banned-api]
+"account_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"usage_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"model_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"chat_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"media_jobs_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
