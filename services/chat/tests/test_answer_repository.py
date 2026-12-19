@@ -32,7 +32,7 @@ from chat_service.ports.answers import StorageUnavailableError
 
 pytestmark = pytest.mark.anyio
 EVENTS = Path(__file__).parents[3] / "contracts" / "events"
-WORKSPACE, USER, CONVERSATION, ANSWER = (uuid.uuid4() for _ in range(4))
+WORKSPACE, USER, CONVERSATION, ANSWER, RESERVATION = (uuid.uuid4() for _ in range(5))
 OWNER = Member(WORKSPACE, USER)
 MODEL, BACKUP = uuid.uuid4(), uuid.uuid4()
 DONE = AnswerDone(
@@ -53,7 +53,7 @@ async def conversations(engine: AsyncEngine, cipher: DataKeyCipher) -> SqlConver
         NewConversation(
             CONVERSATION, Member(WORKSPACE, USER), "Başlık", ModelPreference("manual", MODEL)
         ),
-        NewTurn(1, uuid.uuid4(), (TextPart("Soru"),), ANSWER, selection),
+        NewTurn(1, uuid.uuid4(), (TextPart("Soru"),), ANSWER, selection, RESERVATION),
         RequestKey(uuid.uuid4(), "hash"),
     )
     return repository
@@ -103,6 +103,7 @@ async def test_biten_cevap_metni_ve_olayiyla_kaydedilir(
     assert event_type == "message.completed"
     assert (payload["message_id"], payload["workspace_id"]) == (str(ANSWER), str(WORKSPACE))
     assert (payload["user_id"], payload["cost"], payload["latency_ms"]) == (str(USER), 2, 840)
+    assert payload["reservation_id"] == str(RESERVATION)
     assert payload["system_prompt_version"] == "v1"
     assert (payload["reasoning_effort"], payload["reasoning_tokens"]) == ("low", 5)
     assert "Gizli" not in json.dumps(payload, ensure_ascii=False)

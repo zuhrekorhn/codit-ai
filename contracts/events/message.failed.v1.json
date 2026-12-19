@@ -24,7 +24,7 @@
         "workspace_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null." },
         "user_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null." },
         "trial_session_id": { "type": ["string", "null"], "format": "uuid", "description": "Üye mesajında null." },
-        "reservation_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null. Faz 5'e kadar üye mesajında da null olabilir." },
+        "reservation_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null. Üye mesajında hep doludur." },
         "model_id": { "type": ["string", "null"], "format": "uuid", "description": "Bugünkü akışta hep doludur: model seçilmeden olan hata (tahmin aşaması) olay üretmez, model_unavailable hatasında tahmindeki birinci tercih yazılır. Okuyan servis null değeri yine de kabul eder." },
         "error_code": { "type": "string", "description": "Ör. provider_error, timeout, model_unavailable (model servisi cevap isteğini kabul etmedi), connection_lost (chat ile model arasındaki bağlantı koptu; kullanıcının tarayıcısının kopması hata değildir, cevap üretilmeye devam eder), interrupted (chat cevap akarken çöktü, bekçi görev kapattı; harcama öğrenilemezse token sayıları boş, cost 0 ve cost_notes içinde cost_unknown). Kullanıcının durdurması hata değildir: message.completed + finish_reason=cancelled olarak yayınlanır." },
         "cost": { "type": "integer", "minimum": 0, "description": "Sağlayıcı ücret aldıysa USD mikro-cent, almadıysa 0. Kullanıcıdan alınmaz; platformun kaybıdır." },
@@ -50,7 +50,7 @@
             "selection_mode": { "enum": ["auto", "manual"] },
             "workspace_id": { "type": "string" },
             "user_id": { "type": "string" },
-            "reservation_id": { "type": ["string", "null"], "description": "Kredi sistemi bağlanana kadar üye mesajında da null olabilir. Rezervi ve fren kaydı olmayan olayı billing atlar. #319 işinde üye mesajında yeniden zorunlu olacak." },
+            "reservation_id": { "type": "string" },
             "trial_session_id": { "type": "null" }
           },
           "if": { "properties": { "selection_mode": { "const": "manual" } } },

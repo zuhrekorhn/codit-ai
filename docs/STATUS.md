@@ -345,7 +345,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - `billing` servisinin iskeletini ve defter tablolarını yazdım (#457). Defter satırını veritabanı değiştirtmiyor ve sildirmiyor. Aynı cevap aynı krediden iki kez düşemiyor. Uçlar bundan sonra geliyor (#458, #459).
 - Üye kalan kredisini, yönetici bir alanın kredisini ve hareketlerini okuyabiliyor (#458). Yeni üyeye 500 hoş geldin kredisi ilk isteğinde yazılıyor, aynı anda 20 istek gelse de bir kez yazılıyor. Krediyi gösteren ekran henüz yok, #319'da gelecek.
 - Yönetici bir alana kredi verebiliyor ve harcanmamış kısmını geri alabiliyor (#459). Aynı istek iki kez gelirse kredi bir kez veriliyor. İki işlem de denetim kaydına giriyor, notun metni girmiyor. #316 bitti.
-- Servisler mesajdan önce krediden yer ayırabiliyor (#467). Aynı anda 20 istek gelince yalnızca kredinin yettiği kadarı geçiyor. `chat` henüz bağlı değil (#319).
+- Servisler mesajdan önce krediden yer ayırabiliyor (#467). Aynı anda 20 istek gelince yalnızca kredinin yettiği kadarı geçiyor.
 - Modele hiç gidilmediyse ayrılan kredi hemen geri verilebiliyor (#468). İptal rezervden önce varsa bile sonradan rezerv açılmıyor.
 - `billing-worker` süresi dolan rezervleri ve kredileri her saat kapatıyor, eski kayıtları siliyor (#469).
 - Biten cevabın gerçek maliyetini krediden düşen kodu yazdım (#472). Hata veren cevap kullanıcıdan kredi düşmüyor. Aynı sonuç iki kez gelse de kredi bir kez düşüyor. Maliyet ayrılan krediyi aşarsa başka cevaplara ayrılan krediye dokunmuyorum, fark platform gideri oluyor.
@@ -353,7 +353,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - `model`'in tahmin ucu artık bir tutar sınırı alabiliyor (#477). Kredisi azalan üyenin cevabını bununla kısaltacağım. Bu sırada bir hata buldum ve düzelttim. Kısa cevap istenince uzun sohbetin daha fazla mesajı modele gidiyordu, tahmin ise onları saymıyordu.
 - Kalan krediyi ve kredi uyarısını siteye ekledim (#478). Kalan kredi adın altında görünüyor. Kredi yetmeyince yazı kutusunun üstünde bir kart nedenini ve ne yapılabileceğini söylüyor, yazılan metin sayfa yenilenince de duruyor.
 - `chat` artık modele gitmeden önce `billing`'den kredi ayırıyor (#479). Kredi yetmezse ya da `billing` cevap vermezse modele istek gitmiyor. Kredi azsa cevap kısalıyor ve nedeni cevabın altında yazıyor. Cevap başlamadan çıkan hatada ayrılan kredi geri dönüyor. Yerelde sahte modelle denedim. Kredi 500'den 498,3'e düştü, `billing`'i kapatınca mesaj reddedildi ve hiçbir satır yazılmadı. Sırada kredi senaryoları ve yük denemesi var (#480).
-- Yük denemesini kredi açıkken tekrarladım (#480). 250 eşzamanlı mesajın hepsi cevap aldı, hepsinin kredisi düştü ve ayrılmış kredi kalmadı. Bağlantı kopunca kısalan cevabın nedeni yanlış yazıyordu, onu da düzelttim. Yeni ve eski üye senaryolarını henüz tamamlamadım.
+- Yük denemesini kredi açıkken tekrarladım (#480). 250 eşzamanlı mesajın hepsi cevap aldı, hepsinin kredisi düştü ve ayrılmış kredi kalmadı. Bağlantı kopunca kısalan cevabın nedeni yanlış yazıyordu, onu da düzelttim. Misafirken üye olan ve sonradan giriş yapan kullanıcı senaryolarını gerçek Keycloak'la denedim, ikisi de geçti. Üye mesajının olayında rezerv numarası yeniden zorunlu. `chat`'in kredi bağlantısı (#319) bitti, sırada günlük harcama freni var (#320).
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
