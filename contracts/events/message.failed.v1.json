@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "message.failed.v1.json",
   "title": "message.failed v1",
-  "description": "Bir metin cevabı hata verdi (yedek model dahil). Kullanıcıdan kredi alınmaz. Yayınlayan: chat. Dinleyenler: billing (rezervi iptal eder), usage (hatayı kaydeder).",
+  "description": "Bir metin cevabı hata verdi (yedek model dahil). Kullanıcıdan kredi alınmaz. Yayınlayan: chat. Dinleyenler: billing (rezervi iptal eder, tutarı günlük harcama frenine yazar), usage (hatayı kaydeder).",
   "allOf": [{ "$ref": "envelope.schema.json" }],
   "properties": {
     "event_type": { "const": "message.failed" },
@@ -28,7 +28,7 @@
         "model_id": { "type": ["string", "null"], "format": "uuid", "description": "Bugünkü akışta hep doludur: model seçilmeden olan hata (tahmin aşaması) olay üretmez, model_unavailable hatasında tahmindeki birinci tercih yazılır. Okuyan servis null değeri yine de kabul eder." },
         "error_code": { "type": "string", "description": "Ör. provider_error, timeout, model_unavailable (model servisi cevap isteğini kabul etmedi), connection_lost (chat ile model arasındaki bağlantı koptu; kullanıcının tarayıcısının kopması hata değildir, cevap üretilmeye devam eder), interrupted (chat cevap akarken çöktü, bekçi görev kapattı; harcama öğrenilemezse token sayıları boş, cost 0 ve cost_notes içinde cost_unknown). Kullanıcının durdurması hata değildir: message.completed + finish_reason=cancelled olarak yayınlanır." },
         "cost": { "type": "integer", "minimum": 0, "description": "Sağlayıcı ücret aldıysa USD mikro-cent, almadıysa 0. Kullanıcıdan alınmaz; platformun kaybıdır." },
-        "platform_cost": { "type": "integer", "minimum": 0, "description": "Platformun ödediği ek tutar, USD mikro-cent: başarısız denemeler ve yarıda kalan düşünme. cost'un içinde değildir, ona eklenir. Her zaman tahmindir. billing bunu krediden düşmez, usage toplam maliyete katar. Eski olaylarda alan yoktur, o zaman 0 sayılır." },
+        "platform_cost": { "type": "integer", "minimum": 0, "description": "Platformun ödediği ek tutar, USD mikro-cent: başarısız denemeler ve yarıda kalan düşünme. cost'un içinde değildir, ona eklenir. Her zaman tahmindir. billing bunu krediden düşmez ama günlük harcama frenine sayar, usage toplam maliyete katar. Eski olaylarda alan yoktur, o zaman 0 sayılır." },
         "cost_notes": { "type": "array", "uniqueItems": true, "items": { "enum": ["counted_text", "hidden_thinking", "no_usage_reported", "failed_attempt", "cost_unknown"] }, "description": "Tutarın neden tahmini ya da eksik olduğu. Değerlerin anlamı README.md'de, \"Maliyet notları\" bölümünde. Boş liste tutarın kesin olduğunu söyler. Alan hiç yoksa olay eskidir, usage notu kendisi çıkarır." },
         "input_tokens": { "type": ["integer", "null"], "minimum": 0, "description": "Hataya kadar harcanan giriş token'ı. Sağlayıcıya ulaşılmadıysa null." },
         "output_tokens": { "type": ["integer", "null"], "minimum": 0, "description": "Hataya kadar üretilen çıkış token'ı. Sağlayıcıya ulaşılmadıysa null." },
@@ -50,7 +50,7 @@
             "selection_mode": { "enum": ["auto", "manual"] },
             "workspace_id": { "type": "string" },
             "user_id": { "type": "string" },
-            "reservation_id": { "type": ["string", "null"], "description": "Kredi sistemi Faz 5'te geliyor. O zamana kadar üye mesajında da null olabilir, billing null rezervli olayı atlar. Faz 5'te üye mesajında yeniden zorunlu olacak." },
+            "reservation_id": { "type": ["string", "null"], "description": "Kredi sistemi bağlanana kadar üye mesajında da null olabilir. Rezervi ve fren kaydı olmayan olayı billing atlar. #319 işinde üye mesajında yeniden zorunlu olacak." },
             "trial_session_id": { "type": "null" }
           },
           "if": { "properties": { "selection_mode": { "const": "manual" } } },

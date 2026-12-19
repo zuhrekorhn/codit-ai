@@ -16,7 +16,8 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Onay geçmişi ve silme kaydı | Hesap silindikten 3 yıl sonra silinir | Danışman teyidi bekliyor | `DELETED_ACCOUNTS_KEPT_FOR`, `libs/platform/codit_platform/deleted_accounts.py`. Silme ekranındaki "3 yıl" yazısı, üst satırdaki dosyada |
 | Silinmiş hesapların listesi (`tbl_deleted_accounts`) | 3 yıl | Danışman teyidi bekliyor | Üst satırdaki sabitle aynı |
 | Kullanım kayıtları | 2 yıl, hesap silinince hemen isimsizleşir | Danışman teyidi bekliyor | `services/usage/SCHEMA.md`. 2 yıllık silmenin kodu henüz yok |
-| Fatura ve ödeme kayıtları | Cevap gelene kadar silinmez | Muhasebeci ve danışman cevabı bekliyor | Faz 5 ve Faz 9, `billing` |
+| Kredi hareketleri, fatura ve ödeme kayıtları | Cevap gelene kadar silinmez | Muhasebeci ve danışman cevabı bekliyor | Faz 5 ve Faz 9, `billing` |
+| Günlük harcama freninin kaydı (çalışma alanı ya da deneme oturumu, tutar) | 7 gün | Kesin, teknik karar | `services/billing/SCHEMA.md`. Kodu henüz yok |
 | Üye olmayan ziyaretçinin sohbeti ve mesajları | Sohbet açıldıktan 7 gün sonra kalıcı silinir. Hesaba bağlanan sohbet kalır | Danışman teyidi bekliyor | `GUEST_CONVERSATIONS_KEPT_FOR`, `services/chat/chat_service/adapters/cleanup.py` |
 | Deneme oturumu (IP'nin ve cihaz kimliğinin hash'i) | 7 gün, hesaba bağlanmış olsa da silinir | Danışman teyidi bekliyor | `TRIAL_SESSIONS_KEPT_FOR`, `services/account/account_service/domain/trial.py` |
 | Tekrar istek anahtarı | 24 saat | Kesin, teknik karar | `REQUEST_KEYS_KEPT_FOR`, `services/chat/chat_service/adapters/cleanup.py` |

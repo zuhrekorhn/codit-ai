@@ -2,7 +2,7 @@
 
 Durum: tasarım, tabloları henüz açmadım (Faz 5). Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
 
-Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi hareketleri ve rezervler; planlar, paketler ve abonelikler. Ödeme ve fatura tabloları, sanal POS ve e-Arşiv bilgileri netleşince eklenecek. Başka hiçbir servis bu tablolara erişmez.
+Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi hareketleri ve rezervler; günlük harcama freni; planlar, paketler ve abonelikler. Uçların ve kuralların sözleşmesi `contracts/openapi/billing.yaml` dosyasındadır. Ödeme ve fatura tabloları, sanal POS ve e-Arşiv bilgileri netleşince eklenecek. Başka hiçbir servis bu tablolara erişmez.
 
 ## Temel fikir
 
@@ -10,6 +10,8 @@ Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi ha
 - Hesaba kredi **girdiğinde** `tbl_credit_grants` tablosuna bir satır eklenir (+).
 - Kredi **düştüğünde** `tbl_credit_transactions` tablosuna bir satır eklenir (−).
 - Bu iki tablodaki satırlar hiçbir zaman silinmez ve değiştirilmez. Düzeltme gerekirse yeni bir satır eklenir.
+- Kredi binde bire kadar tutulur. Adı `_millicredits` ile biten sütunlar kredinin binde biridir. 1 kredi = 1.000 milikredi = 100.000 mikro-cent (0,001 dolar). Maliyet milikrediye yukarı yuvarlanır. Kısa bir mesaj 1 kredinin çok altında kaldığı için tam kredi tutmadım (karar 2026-12-19).
+- Günlük harcama freni krediden ayrı tutulur ve dolar sayar. Misafirin kredisi yoktur, ama mesajı frene girer.
 - Mesajdan önce tahmini kredi `tbl_credit_reservations` tablosunda kenara ayrılır. Rezerv bir kredi hareketi değildir, geçici bir takip kaydıdır. Bu yüzden durumu değişebilir.
 
 Örnek: Ayşe'nin hesabına 1 Aralık'ta abonelikten 1000 kredi girer (ay sonunda biter), 3 Aralık'ta 500'lük paket alır (3 Aralık 2027'ye kadar geçerli; paket süresi henüz kesinleşmedi, bkz. açık sorular). 5 Aralık'ta bir mesaj 32 kredi tutar ve abonelik kredisinden düşer. 31 Aralık'ta abonelik kredisinin kalan 968'i "süresi doldu" satırıyla düşer. Ayşe'nin elinde paketten gelen 500 kredi kalır.
@@ -71,7 +73,7 @@ erDiagram
         uuid workspace_id
         text source
         uuid source_ref "NULL: düzeltme"
-        bigint amount
+        bigint amount_millicredits
         text note "NULL: açıklama yok"
         timestamptz granted_at
         timestamptz expires_at "NULL: süresiz"
@@ -81,7 +83,7 @@ erDiagram
         uuid workspace_id
         uuid grant_id FK
         text type
-        bigint amount
+        bigint amount_millicredits
         uuid reservation_id FK "NULL: harcama değil"
         text note "NULL: açıklama yok"
         timestamptz created_at
@@ -91,12 +93,45 @@ erDiagram
         uuid workspace_id
         text source
         uuid ref_id
-        bigint estimated_amount
-        bigint actual_amount "NULL: henüz kesinleşmedi"
+        boolean is_free
+        bigint estimated_millicredits
+        bigint actual_millicredits "NULL: henüz kesinleşmedi"
+        bigint uncovered_millicredits "NULL: henüz kesinleşmedi"
         text status
         timestamptz created_at
         timestamptz expires_at
         timestamptz closed_at "NULL: hâlâ açık"
+    }
+    tbl_spendings {
+        text source PK
+        uuid ref_id PK
+        uuid workspace_id "NULL: misafir ya da iptal izi"
+        uuid trial_session_id "NULL: üye ya da iptal izi"
+        text kind "NULL: sohbet"
+        int max_duration_seconds "NULL: iptal izi"
+        date day
+        boolean is_free
+        bigint estimated_cost
+        bigint reported_cost "NULL: olay gelmedi"
+        bigint counted_cost
+        text status
+        timestamptz created_at
+        timestamptz expires_at
+    }
+    tbl_daily_spending {
+        date day PK
+        bigint total_spent_cost
+        bigint total_reserved_cost
+        bigint free_spent_cost
+        bigint free_reserved_cost
+        bigint free_guest_spent_cost
+    }
+    tbl_spending_limits {
+        boolean id PK "tek satır"
+        bigint total_limit_cost
+        bigint free_limit_cost
+        bigint free_workspace_limit_cost
+        timestamptz updated_at
     }
     tbl_outbox {
         uuid id PK "event_id"
@@ -116,7 +151,7 @@ erDiagram
     }
 ```
 
-`tbl_outbox` ve `tbl_processed_events` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler. `tbl_credit_packs` şimdilik başka bir tabloya bağlı değildir; paket satın alma kaydı ödeme tablolarıyla birlikte eklenecek. `source_ref` bağlantısı FK değildir (bkz. verilen kararlar).
+`tbl_outbox` ve `tbl_processed_events` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler. Çizimde olmayan `tbl_audit_logs`, `tbl_idempotency_keys` ve `tbl_deleted_accounts` da böyledir. `tbl_spendings`'in rezervle FK'si yoktur, ikisi `(source, ref_id)` ile eşleşir. `tbl_credit_packs` şimdilik başka bir tabloya bağlı değildir; paket satın alma kaydı ödeme tablolarıyla birlikte eklenecek. `source_ref` bağlantısı FK değildir (bkz. verilen kararlar).
 
 ## Tablolar
 
@@ -128,16 +163,16 @@ Hesaba kredi her girdiğinde bir satır. Telefon hattındaki "kalan paketlerim" 
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
 | `workspace_id` | uuid | hayır | Kredinin sahibi olan çalışma alanı. `account` servisinin verisi olduğu için FK değildir. |
-| `source` | text | hayır | Kredi nereden geldi: `subscription` (abonelik), `pack` (ek paket), `trial` (deneme), `adjustment` (düzeltme). |
-| `source_ref` | uuid | evet | Krediyi doğuran kaydın kimliği (ör. abonelik dönemi ya da ödeme). İlgili tablolar 2. bölümde gelecek. `adjustment` satırında boştur. |
-| `amount` | bigint | hayır | Giren kredi miktarı. Her zaman pozitiftir. Sonradan değişmez. |
+| `source` | text | hayır | Kredi nereden geldi: `subscription` (abonelik), `pack` (ek paket), `trial` (hoş geldin kredisi), `adjustment` (elle verilen kredi). |
+| `source_ref` | uuid | evet | Krediyi doğuran kaydın kimliği (ör. abonelik dönemi ya da ödeme). Hoş geldin kredisinde `workspace_id`'nin kendisidir. `adjustment` satırında boştur. |
+| `amount_millicredits` | bigint | hayır | Giren kredi miktarı. Her zaman pozitiftir. Sonradan değişmez. |
 | `note` | text | evet | Açıklama. `adjustment` satırında neden verildiği yazılır. |
 | `granted_at` | timestamptz | hayır | Kredinin hesaba girdiği zaman. |
 | `expires_at` | timestamptz | evet | Kredinin geçersiz olacağı zaman. Abonelik kredisinde dönem sonudur. Boşsa süresizdir. |
 
 Kurallar:
 
-- `amount > 0` (CHECK).
+- `amount_millicredits > 0` (CHECK).
 - `source` yalnızca yukarıdaki dört değerden biri olabilir (CHECK).
 - `source` `adjustment` değilse `source_ref` dolu olmalıdır (CHECK).
 - `(source, source_ref)` benzersizdir (UNIQUE). Aynı ödeme ya da aynı abonelik dönemi için iki kez kredi verilemez.
@@ -145,7 +180,7 @@ Kurallar:
 
 Bilinçli olarak tutulmayanlar:
 
-- Kalan kredi: `amount` + o tahsise ait hareketlerin toplamıdır, istendiğinde hesaplanır. Ayrı bir sütunda tutulursa iki değer birbirini tutmayabilir.
+- Kalan kredi: `amount_millicredits` + o tahsise ait hareketlerin toplamıdır, istendiğinde hesaplanır. Ayrı bir sütunda tutulursa iki değer birbirini tutmayabilir.
 
 ### `tbl_credit_transactions` — kredi hareketleri (defter)
 
@@ -156,15 +191,15 @@ Kredi her düştüğünde bir satır. Banka dökümü gibi okunur. Her satır ha
 | `id` | uuid | hayır | Birincil anahtar. |
 | `workspace_id` | uuid | hayır | Çalışma alanı. Tahsisteki ile aynıdır, sorguları kolaylaştırmak için burada da tutulur. |
 | `grant_id` | uuid | hayır | Kredinin düştüğü tahsis. FK → `tbl_credit_grants.id`. |
-| `type` | text | hayır | `spend` (mesaj harcaması), `expire` (süresi doldu), `adjustment` (düzeltme). |
-| `amount` | bigint | hayır | Düşen kredi. Her zaman negatiftir (ör. `-32`). |
+| `type` | text | hayır | `spend` (mesaj harcaması), `expire` (süresi doldu), `revoke` (yönetici geri aldı). |
+| `amount_millicredits` | bigint | hayır | Düşen kredi. Her zaman negatiftir (32 kredi için `-32000`). |
 | `reservation_id` | uuid | evet | Harcamanın ait olduğu rezerv. FK → `tbl_credit_reservations.id`. Yalnızca `spend` satırında doludur. |
-| `note` | text | evet | Açıklama. `adjustment` satırında nedeni yazılır. |
+| `note` | text | evet | Açıklama. `revoke` satırında nedeni yazılır. |
 | `created_at` | timestamptz | hayır | Hareketin zamanı. |
 
 Kurallar:
 
-- `amount < 0` (CHECK). Kredi eklemek bu tablonun işi değildir: geri verilecek kredi `tbl_credit_grants` tablosuna `adjustment` olarak yeni bir satırla girer.
+- `amount_millicredits < 0` (CHECK). Kredi eklemek bu tablonun işi değildir: geri verilecek kredi `tbl_credit_grants` tablosuna `adjustment` olarak yeni bir satırla girer.
 - `type` yalnızca yukarıdaki üç değerden biri olabilir (CHECK).
 - `type = spend` ise `reservation_id` dolu, değilse boş olmalıdır (CHECK).
 - Bir tahsis için en fazla bir `expire` satırı olabilir (koşullu UNIQUE: `grant_id`, yalnızca `type = expire` olanlar).
@@ -182,8 +217,10 @@ Mesaj modele gitmeden önce tahmini kredi burada kenara ayrılır. Kartta otel p
 | `workspace_id` | uuid | hayır | Çalışma alanı. |
 | `source` | text | hayır | Rezervi isteyen: `chat` (sohbet cevabı) ya da `media` (görsel, video işi). |
 | `ref_id` | uuid | hayır | Rezervin ait olduğu şey: `chat` için `assistant` mesajının kimliği, `media` için iş kimliği. Başka servisin verisi, FK değildir. |
-| `estimated_amount` | bigint | hayır | Kenara ayrılan tahmini kredi. |
-| `actual_amount` | bigint | evet | Cevap bitince hesaplanan gerçek kredi. Yalnızca `settled` durumunda doludur. |
+| `is_free` | boolean | hayır | Mesaj ücretsiz sayılıyor mu? Rezerv açılırken belirlenir, sonra değişmez. |
+| `estimated_millicredits` | bigint | hayır | Kenara ayrılan tahmini kredi. |
+| `actual_millicredits` | bigint | evet | Cevap bitince kullanıcıdan gerçekten düşen kredi. Yalnızca `settled` durumunda doludur. |
+| `uncovered_millicredits` | bigint | evet | Gerçek maliyetin kullanıcının kredisinin yetmediği kısmı. Platform gideridir. Yalnızca `settled` durumunda doludur, çoğunlukla 0'dır. |
 | `status` | text | hayır | `open` (açık), `settled` (kesinleşti), `cancelled` (iptal), `expired` (süresi doldu). |
 | `created_at` | timestamptz | hayır | Rezervin açıldığı zaman. |
 | `expires_at` | timestamptz | hayır | Bu zamana kadar haber gelmezse rezerv kendiliğinden düşer. Rezervi isteyen servisin bildirdiği süre sınırı + 10 dakika güvenlik payı (ör. sohbet 5 + 10 = 15 dk, video 20 + 10 = 30 dk). |
@@ -192,11 +229,62 @@ Mesaj modele gitmeden önce tahmini kredi burada kenara ayrılır. Kartta otel p
 Kurallar:
 
 - `(source, ref_id)` benzersizdir (UNIQUE). Bir mesaj ya da iş için tek rezerv olur. Aynı olay iki kez gelse bile ikinci kez kredi düşmez.
-- `estimated_amount > 0`, `actual_amount >= 0` (CHECK).
+- `estimated_millicredits >= 0`, `actual_millicredits >= 0`, `uncovered_millicredits >= 0` (CHECK). Ücretsiz bir modelin tahmini 0 olabilir.
 - `source` yalnızca `chat` ya da `media`, `status` yalnızca yukarıdaki dört değerden biri olabilir (CHECK).
-- `status = settled` ise `actual_amount` dolu, değilse boş olmalıdır (CHECK).
+- `status = settled` ise `actual_millicredits` ve `uncovered_millicredits` dolu, değilse boş olmalıdır (CHECK).
 - `status = open` ise `closed_at` boş, değilse dolu olmalıdır (CHECK).
 - Durum yalnızca `open` iken değişebilir. Tek istisna: süresi dolmuş (`expired`) bir rezerv için geç gelen "tamamlandı" haberi rezervi `settled` yapar (bkz. Kesinleştirme). Kapanmış rezerv tekrar `open` olmaz.
+
+### `tbl_spendings` — frene giren işler
+
+Günlük frene giren her iş için bir satır. Üyenin ve misafirin cevabı aynı yoldan geçer. Kredi rezervinden ayrı durur, çünkü misafirin rezervi yoktur ve rezervin süresi dolsa da tutar frende kalır.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `source`, `ref_id` | text, uuid | hayır | Birincil anahtar. Anlamları rezervdekiyle aynıdır. |
+| `workspace_id` | uuid | evet | Üyenin çalışma alanı. Misafirde boştur. |
+| `trial_session_id` | uuid | evet | Misafirin deneme oturumu. Üyede boştur. |
+| `kind` | text | evet | `image` ya da `video`. Sohbette boştur. |
+| `max_duration_seconds` | integer | evet | İstekte gelen süre sınırı. Aynı isteğin tekrarını tanımak için tutulur. |
+| `day` | date | hayır | İşin sayıldığı gün, İstanbul saatiyle. Sonra değişmez. |
+| `is_free` | boolean | hayır | Ücretsiz sınıra da sayılıyor mu? Misafirde hep `true`. |
+| `estimated_cost` | bigint | hayır | Tahmini maliyet (USD mikro-cent). |
+| `reported_cost` | bigint | evet | Olayda gelen `cost` ile `platform_cost` toplamı. |
+| `counted_cost` | bigint | hayır | Frende sayılan tutar. Olay gelene kadar tahmindir. Sonra bildirilen tutardır, olayda `cost_unknown` varsa ikisinin büyüğüdür. İptalde 0'dır. |
+| `status` | text | hayır | `open` (sonuç bekleniyor), `reported` (olay geldi), `cancelled` (modele hiç gidilmedi). |
+| `created_at`, `expires_at` | timestamptz | hayır | Açıldığı zaman ve rezervle aynı süre sonu. |
+
+Kurallar:
+
+- İptal izi dışında `workspace_id` ile `trial_session_id`'den tam olarak biri doludur (CHECK).
+- İptal rezervden önce gelirse `cancelled` durumunda, sahibi boş bir satır yazılır. Tutarları 0, `is_free` değeri `false` olur, sayaçlara dokunmaz. Sonra gelen rezerv bu satırı görür ve açılmaz.
+- `cancelled` satıra gerçek bir harcama gelirse satır yine `reported` olur ve tutar frene yazılır. Satır bir izse sahibi olaydan doldurulur, misafirde `is_free` `true` yapılır. `day` izin günü olarak kalır.
+- Satır 7 gün sonra silinir. Günün toplamı `tbl_daily_spending`'de kalır.
+
+### `tbl_daily_spending` — günün sayaçları
+
+Her gün için bir satır. `tbl_spendings`'in toplamıdır, her istekte bütün günü toplamamak için tutulur. Aynı transaction'da güncellenir, gece kontrolü (#323) ikisini karşılaştırır.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `day` | date | hayır | Birincil anahtar, İstanbul saatiyle gün. |
+| `total_spent_cost`, `total_reserved_cost` | bigint | hayır | Bütün işlerin harcanan ve ayrılan tutarı (USD mikro-cent). |
+| `free_spent_cost`, `free_reserved_cost` | bigint | hayır | Bunların ücretsiz işlere ait kısmı. |
+| `free_guest_spent_cost` | bigint | hayır | Ücretsiz harcamanın misafirlere ait kısmı. |
+
+Sınır denetimi ile artırma tek bir koşullu `UPDATE` ile yapılır ve transaction'ın son adımıdır. Böylece bütün isteklerin beklediği bu satır çok kısa kilitli kalır. Yük altında yetip yetmediğini #320'de ölçeceğim.
+
+Günün satırı yoksa artırmadan hemen önce `INSERT ... ON CONFLICT DO NOTHING` ile açılır. Yoksa günün ilk isteği "sınır doldu" sanılırdı. Gün, isteğin başında bir kez hesaplanır ve her adımda aynı değer kullanılır. Panel, satırı olmayan günde 0 gösterir.
+
+### `tbl_spending_limits` — günlük sınırlar
+
+Tek satırlık ayar tablosu. Başlangıç değerlerini migration yazar: genel 5 dolar, ücretsiz 2 dolar, çalışma alanı başına ücretsiz 0,10 dolar (100 kredi). `0 <= free_workspace_limit_cost <= free_limit_cost <= total_limit_cost` olmalıdır (CHECK). Değişikliğin geçmişi denetim kaydındadır.
+
+### `tbl_audit_logs`, `tbl_idempotency_keys` ve `tbl_deleted_accounts`
+
+- `tbl_audit_logs`: elle verilen ve geri alınan krediler ile sınır değişiklikleri, değişiklikle aynı transaction'da yazılır. Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Notun metni kayda girmez.
+- `tbl_idempotency_keys`: yalnızca elle kredi verme ucu kullanır. Sahibi (`scope_id`) yöneticinin `uid` değeridir. Anahtar, isteğin hash'i, açılan kredi girişinin kimliği ve zaman tutulur. 24 saat sonra silinir.
+- `tbl_deleted_accounts`: silinmiş hesapların ve çalışma alanlarının listesi, tanımı `libs/platform` içindedir. Listedeki alana hoş geldin kredisi yazılmaz, rezerv açılmaz.
 
 ### `tbl_outbox` ve `tbl_processed_events`
 
@@ -204,9 +292,10 @@ Sütunları ve saklama süreleri `chat` servisindekiyle aynıdır, bkz. [chat ş
 
 ## Bakiye nasıl hesaplanır
 
-- **Bir tahsisin kalanı** = tahsisin `amount` değeri + o tahsise ait hareketlerin toplamı (hareketler negatif olduğu için toplam düşer).
+- **Bir tahsisin kalanı** = tahsisin `amount_millicredits` değeri + o tahsise ait hareketlerin toplamı (hareketler negatif olduğu için toplam düşer).
 - **Kredi (defter bakiyesi)** = süresi geçmemiş tahsislerin kalanlarının toplamı.
-- **Kullanılabilir kredi** = kredi − açık ve `expires_at` zamanı geçmemiş rezervlerin `estimated_amount` toplamı.
+- **Kullanılabilir kredi** = kredi − açık ve `expires_at` zamanı geçmemiş rezervlerin `estimated_millicredits` toplamı. Sonuç eksi çıkarsa 0 sayılır.
+- **Kullanılabilir ücretli kredi** = hoş geldin kredisi dışındaki tahsislerin kalanı − açık ücretli rezervler − açık ücretsiz rezervlerin hoş geldin kredisini aşan kısmı. Bu tutar tahmini karşılıyorsa mesaj ücretli, karşılamıyorsa ücretsiz sayılır.
 
 Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Süresi geçmiş tahsis ve rezervler, durumlarını güncelleyen gece işini beklemeden hesap dışında kalır.
 
@@ -220,37 +309,68 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 | `tbl_credit_transactions (workspace_id, created_at DESC)` | "Kredi hareketlerimi en yeniden eskiye göster" |
 | `tbl_credit_reservations (workspace_id)`, yalnızca `status = open` olanlar | "Bu çalışma alanının açık rezervleri ne kadar?" |
 | `tbl_credit_reservations (expires_at)`, yalnızca `status = open` olanlar | "Süresi dolan rezervler hangileri?" (gece işi) |
+| `tbl_spendings (workspace_id, day)`, yalnızca `is_free` olanlar | "Bu çalışma alanı bugün ne kadar ücretsiz harcadı?" |
+| `tbl_spendings (created_at)` | "7 günü dolan satırlar hangileri?" (temizlik) |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
 
 ## Akışlar
 
+### Kilit sırası
+
+Krediyi, rezervi ya da fren kaydını değiştiren her akış önce çalışma alanının kilidini alır. Rezerv açma, kesinleştirme, iptal, elle kredi, geri alma, gece işi ve hesap silme buna dahildir. Kilitler her yerde aynı sırayla alınır: çalışma alanı, `tbl_spendings` satırı, günün sayacı. Sıra farklı olsaydı iki akış birbirini sonsuza kadar bekleyebilirdi.
+
+İptal isteğinde çalışma alanı gelmez. `billing` alanı önce kayıttan kilitsiz okur, kilidi alınca kaydı yeniden okur. Misafirde çalışma alanı yoktur, sıra `tbl_spendings` satırıyla başlar.
+
 ### Rezerv açma (chat ya da media-jobs → billing, HTTP)
 
-1. `chat` (mesaj kimliğiyle) ya da `media-jobs` (iş kimliği ve iş türüyle: `image`, `video`) rezerv ister. İstek tahmini **maliyeti** taşır (USD mikro-cent), krediyi değil: tahmini fiyatı bilen `model` yapar, isteyen servis tutarı olduğu gibi iletir. `billing` bu tutarı kredi birimine kendisi çevirir ve `estimated_amount`'a yazar. Böylece kredi birimi yalnızca bu serviste bilinir; birim değişirse başka servis etkilenmez (karar 2026-12-09). İstekte işin süre sınırını da bildirir (sohbet cevabı 5 dk, görsel 5 dk, video 20 dk). Süre sınırlarını işi yapan servis bilir; `billing` bu sayıları ayrıca tutmaz.
-2. `billing` aynı çalışma alanı için aynı anda tek bir rezerv işlemi yürüsün diye çalışma alanına özel bir kilit alır. Böylece iki mesaj aynı krediyi birlikte ayıramaz.
-3. İstek görsel ya da video içinse, çalışma alanının geçerli abonelik döneminin `features` listesinde bu tür yoksa rezerv açılmaz ve "planınız bu özelliği içermiyor" döner.
+1. `chat` (mesaj kimliğiyle) ya da `media-jobs` (iş kimliği ve iş türüyle: `image`, `video`) rezerv ister. İstek tahmini **maliyeti** taşır (USD mikro-cent), krediyi değil: tahmini fiyatı bilen `model` yapar, isteyen servis tutarı olduğu gibi iletir. `billing` bu tutarı milikrediye kendisi çevirir ve `estimated_millicredits`'e yazar. Böylece kredi birimi yalnızca bu serviste bilinir; birim değişirse başka servis etkilenmez (karar 2026-12-09). İstekte işin süre sınırını da bildirir (sohbet cevabı 5 dk, görsel 5 dk, video 20 dk). Süre sınırlarını işi yapan servis bilir; `billing` bu sayıları ayrıca tutmaz.
+2. Aynı `(source, ref_id)` ile bir kayıt varsa yeni iş yapılmaz, sözleşmedeki cevap döner. Yoksa `billing` çalışma alanına özel bir kilit alır. Böylece iki mesaj aynı krediyi birlikte ayıramaz. Kilidi alınca kayda yeniden bakar, çünkü aynı istek beklerken işlenmiş olabilir. Alanın hoş geldin kredisi henüz yazılmadıysa bu adımda yazılır.
+3. Paketler gelince (#324) devreye girer: istek görsel ya da video içinse, çalışma alanının geçerli abonelik döneminin `features` listesinde bu tür yoksa rezerv açılmaz ve "planınız bu özelliği içermiyor" döner.
 4. Kullanılabilir kredi yetmezse rezerv açılmaz, "kredi yetersiz" döner ve model çağrılmaz.
-5. Yetiyorsa `status = open` olan bir satır eklenir (`expires_at` = şimdi + süre sınırı + 10 dk), rezerv kimliği isteyen servise döner.
+5. Mesaj ücretsiz sayılıyorsa çalışma alanının günlük ücretsiz sınırına bakılır. Bu hesapta yalnızca olayda bildirilen tutarlar ve süresi dolmamış açık işler sayılır.
+6. `tbl_spendings` satırı ve `status = open` olan rezerv satırı eklenir (`expires_at` = şimdi + süre sınırı + 10 dk).
+7. Son adımda günün sayacı artırılır. Sınır aşılıyorsa bütün transaction geri alınır. Aşılmıyorsa rezerv kimliği isteyen servise döner.
+
+Misafirde 3, 4 ve 5. adımlar ile 6. adımdaki kredi rezervi yoktur, yalnızca frende yer ayrılır.
+
+Aynı anahtarla iki istek aynı anda gelirse `tbl_spendings` satırını yalnızca biri ekleyebilir. Diğeri ekleyemeyince satırı yeniden okur. Rezerv isteği var olan kaydın cevabını döner, iptal isteği bulduğu kaydı iptal eder. Misafirde tekrarı önleyen tek kural budur.
 
 ### Kesinleştirme (`message.completed` ya da `media.completed` olayı)
 
 1. `billing` olayı dinler. `tbl_processed_events` tablosunda varsa durur.
-2. Rezerv `settled` ya da `cancelled` ise durur. `open` ya da `expired` ise devam eder: süresi dolduktan sonra gelen haber de kesinleştirilir, çünkü kullanıcı hizmeti almış, sağlayıcıya ödeme yapılmıştır (karar 2026-12-09).
-3. Gerçek kredi, süresi en erken dolan tahsisten başlanarak düşülür. Gerekirse birden çok `spend` satırı yazılır.
-4. Rezerv `settled` olur, `actual_amount` ve `closed_at` dolar.
-5. Olay `tbl_processed_events` tablosuna yazılır. (`credit.settled` yayınlanması planlanmıştır, dinleyeni çıkınca bu adıma eklenir.)
-6. 3–5. adımlar aynı transaction içindedir: ya hepsi olur ya hiçbiri.
+2. `tbl_spendings` satırı varsa bildirilen tutarla güncellenir. Günün sayacını düzeltmek kilit sırası yüzünden transaction'ın son adımına kalır. Bu adım rezervin durumuna bakmaz, misafirde yalnızca bu adım vardır. Satır da rezerv de yoksa olay kredi sisteminden öncesine aittir ve atlanır.
+3. Rezerv `settled` ya da `cancelled` ise kredi düşülmez. `open` ya da `expired` ise devam eder: süresi dolduktan sonra gelen haber de kesinleştirilir, çünkü kullanıcı hizmeti almış, sağlayıcıya ödeme yapılmıştır (karar 2026-12-09).
+4. Gerçek kredi yalnızca `cost`'tan hesaplanır. Ücretli mesajda hoş geldin dışındaki krediler, ücretsiz mesajda önce hoş geldin kredisi kullanılır. Aynı gruptaki tahsislerden süresi en erken dolan önce düşer. Maliyet rezervi aşarsa ve bu krediler yetmezse ücretli mesajda hoş geldin kredisine de geçilir. Gerekirse birden çok `spend` satırı yazılır.
+5. Rezerv açılırken geçerli olan tahsis, cevap sürerken süresi dolmuş olsa da kullanılır.
+6. Düşülen tutar en fazla şu kadardır: açık rezervde kendi ayırdığı tutar ile kullanılabilir kredinin toplamı, süresi dolmuş rezervde yalnızca kullanılabilir kredi. Zamanı geçmiş rezerv, gece işi onu henüz `expired` yapmamış olsa da süresi dolmuş sayılır. 5. adımdaki tahsisin kalanı da bu hesaba girer. Gece işi o tahsisi kapattıysa geri açılmaz. Kalan fark `uncovered_millicredits` sütununa platform gideri olarak yazılır. Başka rezervlerin ayırdığı krediye dokunulmaz.
+7. Rezerv `settled` olur, `actual_millicredits`, `uncovered_millicredits` ve `closed_at` dolar.
+8. Olay `tbl_processed_events` tablosuna yazılır. (`credit.settled` yayınlanması planlanmıştır, dinleyeni çıkınca bu adıma eklenir.)
+9. Bütün adımlar aynı transaction içindedir: ya hepsi olur ya hiçbiri.
 
 ### İptal (`message.failed` ya da `media.failed` olayı)
 
-Rezerv `open` ise `cancelled` olur, `closed_at` dolar. Rezerv zaten `expired` ise değişmez (kredi süre dolunca serbest kalmıştı). Kredi düşülmez. Sağlayıcı bize ücret kesmiş olsa bile kullanıcıdan alınmaz; bu maliyet `usage`'da platformun kaybı olarak görünür.
+Rezerv `open` ise `cancelled` olur, `closed_at` dolar. Rezerv zaten `expired` ise değişmez (kredi süre dolunca serbest kalmıştı). Kredi düşülmez. Sağlayıcı bize ücret kesmiş olsa bile kullanıcıdan alınmaz; bu maliyet `usage`'da platformun kaybı olarak görünür. Frene ise yazılır.
+
+Model hiç çağrılmadıysa olay çıkmaz. O zaman `chat` iptal ucunu çağırır, rezerv `cancelled` olur ve frendeki yer de geri verilir. Harcaması geç öğrenilen cevapta olay en fazla 1 saat bekleyebilir. O sırada `chat` iptal ucunu çağırmaz. Kredi 15 dakikada serbest kalır, frendeki tahmin ise olay gelene kadar durur (karar 2026-12-19).
 
 Kullanıcının cevabı durdurması iptal değildir: `message.completed` (`finish_reason = cancelled`) olarak gelir ve o ana kadar üretilen kısım kadar kesinleştirilir (karar 2026-12-09).
 
 ### Gece işi
 
 - `expires_at` zamanı geçmiş `open` rezervler `expired` olur.
-- `expires_at` zamanı geçmiş ve kalanı sıfırdan büyük tahsisler için kalan miktar kadar bir `expire` satırı yazılır.
+- `expires_at` zamanı geçmiş ve kalanı sıfırdan büyük tahsisler için kalan miktar kadar bir `expire` satırı yazılır. Çalışma alanının açık rezervi varsa bu iş sonraki geceye kalır.
+
+### Hoş geldin kredisi
+
+Üyenin ilk bakiye ya da rezerv isteğinde 500 kredilik bir `trial` satırı yazılır. `source_ref` çalışma alanının kimliğidir, bu yüzden aynı anda gelen iki istek iki kredi yazamaz. Kredi süresizdir. Yöneticinin bakiyeye bakması kredi yazmaz (karar 2026-12-19).
+
+### Elle kredi ve geri alma
+
+Yönetici tek seferde en fazla 10.000 kredi verir, `adjustment` satırı yazılır. Geri almada yalnızca `adjustment` ve `trial` tahsislerinin harcanmamış ve rezerve ayrılmamış kısmı `revoke` satırıyla düşer. Satın alınan kredinin iadesini ödemeyle birlikte tasarlayacağım (karar 2026-12-19).
+
+### Hesap silme (`user.deleted` olayı)
+
+Çalışma alanları `tbl_deleted_accounts`'a yazılır. Kredi kayıtlarına muhasebecinin cevabı gelene kadar dokunulmaz ([saklama süreleri](../../docs/DATA_RETENTION.md)). `tbl_spendings` satırları zaten 7 günde silinir.
 
 ## Plan, paket ve abonelik
 
@@ -374,27 +494,24 @@ Ek paket kredisi abonelikten bağımsızdır. Abonelik bitse de süresi dolana k
 ## Verilen kararlar
 
 - Kredi girişi ve kredi düşüşü ayrı tablolarda tutulur. Girişler her zaman pozitif, düşüşler her zaman negatiftir.
-- Her düşüş, hangi tahsisten düştüğünü gösterir. Süresi en erken dolan tahsis önce harcanır.
-- Kredi miktarları tam sayıdır (`bigint`). Float kullanılmaz.
-- Mesajın hangi modelle üretildiği ve dolar maliyeti burada tutulmaz. Bunlar `usage` servisinin işidir. `billing` yalnızca kaç kredi düştüğünü bilir.
+- Her düşüş, hangi tahsisten düştüğünü gösterir. Ücretli mesaj hoş geldin dışındaki krediden, ücretsiz mesaj önce hoş geldin kredisinden harcar. Aynı gruptaki tahsislerden süresi en erken dolan önce harcanır (karar 2026-12-19).
+- Kredi miktarları tam sayıdır (`bigint`) ve milikredi tutulur. Float kullanılmaz. Plan ve paket menüsündeki `monthly_credits` ile `credits` tam kredidir, tahsise yazılırken 1.000 ile çarpılır.
+- Mesajın hangi modelle üretildiği ve dolar maliyeti burada tutulmaz. Bunlar `usage` servisinin işidir. `billing` kaç kredi düştüğünü bilir, dolar tutarını yalnızca günlük fren için 7 gün tutar.
 - Başka servislerin kimlikleri (`workspace_id`, `ref_id`) sütun olarak tutulur ama FK değildir.
 - `source_ref` FK değildir, çünkü kaynağa göre farklı tabloları gösterir (abonelik dönemi, ödeme). Tekrarı UNIQUE kuralı engeller.
 - Fiyat ve kredi, satış anında kayda kopyalanır. Menüdeki fiyat değişince geçmiş kayıtlar değişmez.
 - Fiyat zammı mevcut abonelere bir sonraki yenilemede uygulanır.
 - İptal edilen abonelik, ödenmiş dönemin sonuna kadar sürer, sonra yenilenmez.
-- Ek paket yalnızca geçerli aboneliği (`active` ya da `canceled`) olan çalışma alanlarına satılır. Ücretsiz ilk mesaj dışında abonesiz kullanım yoktur.
+- Ek paket yalnızca geçerli aboneliği (`active` ya da `canceled`) olan çalışma alanlarına satılır. Aboneliği olmayan üye hoş geldin kredisini ve yöneticinin verdiği krediyi kullanır.
 - Plan ve paket silinmez, `is_active = false` yapılır.
 - Fiyatlar dolar cent olarak tutulur, tahsilat o günün kuruyla TL yapılır (yasal teyit ve ADR 0006 bekliyor).
 
-- Olayla dolar maliyeti (`cost`, USD mikro-cent) gelir; `billing` bunu krediye kendisi çevirir. Model fiyatlarının kopyası bu serviste tutulmaz. Ücretsiz deneme mesajında `reservation_id` boştur; `billing` bu olayı atlar (karar 2026-12-08). Kredi sistemi Faz 5'te gelene kadar üye mesajlarında da `reservation_id` boştur. Bu olaylar `billing`'in kuyruğunda birikir, `billing` ilk açıldığında onları da aynı kuralla atlar (karar 2026-12-10).
+- Olayla dolar maliyeti (`cost`, USD mikro-cent) gelir; `billing` bunu krediye kendisi çevirir. Model fiyatlarının kopyası bu serviste tutulmaz. Ücretsiz deneme mesajında `reservation_id` boştur. `billing` bu olayda kredi düşmez ama tutarı günlük frene yazar (karar 2026-12-19). Olayı `reservation_id` ile değil `(source, ref_id)` ile eşler. Kredi sistemi gelmeden önceki olaylar `billing`'in kuyruğunda birikti. Onların ne rezervi ne fren kaydı var, bu yüzden atlanır.
 - Rezervin süresi işe göre değişir: isteyen servisin bildirdiği süre sınırı + 10 dakika pay. Süresi dolmuş rezerve geç gelen "tamamlandı" haberi yine kesinleştirilir; geç gelen "hata" haberi bir şey değiştirmez. İlke: rezerv bir güvencedir, fatura gerçek kullanımdır (karar 2026-12-09).
 
 ## Açık sorular
 
-- 1 kredi neye eşittir (kredi birimi)? Şema bu karardan bağımsızdır.
-- Gerçek kredi tahmini krediden fazla çıkar ve kullanılabilir kredi yetmezse ne olacak? (Öneri: kalan kadar düşülür, fark kayda geçer, açık kapatılmaz.) Geç gelen haberde de aynı durum oluşabilir. Faz 5'te kredi birimiyle birlikte karar verilecek.
 - Ek paket kredisinin bir son kullanma tarihi olacak mı, yoksa süresiz mi?
-- `trial` kaynağı ne için kullanılacak? Anonim ilk mesaj krediye dokunmuyor (deneme hakkı düşüyor). Bu kaynak üyelere hediye kredi için mi olacak?
 - Fiyat zammı abonelere ne kadar önce ve nasıl bildirilmeli (tüketici mevzuatı, avukat/danışman)?
 - Dönem ortasında plan değişikliği (Temel → Pro ya da tersi) nasıl olacak?
 - Yenilemede ödeme başarısız olursa abonelik hangi duruma geçecek? Ödeme tablolarıyla birlikte karar verilecek.

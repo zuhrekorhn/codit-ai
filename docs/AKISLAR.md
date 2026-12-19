@@ -54,7 +54,7 @@ Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı e
 
 **Model hiç başlayamazsa:** Sorun geçiciyse aynı model yarım saniye içinde bir kez daha denenir. Yine olmazsa yedek model denenir. Ayşe beklemeye devam eder, cevabın altında yedek modelin adı yazar. Ayşe modeli kendisi seçtiyse yedeğe geçilmez ve hata mesajı görünür. Sağlayıcı mesajı reddettiyse de başka model denenmez. Cevap yazılmaya başladıktan sonra hata çıkarsa gelen kısım ekranda kalır ve hata mesajı görünür.
 
-**Planlanan:** Kredi kontrolü Faz 5'te gelecek, şu an kredi istenmiyor.
+**Planlanan:** Şu an kredi istenmiyor. Kredi bağlanınca (#319) `billing` her sorudan önce Ayşe'nin kredisinden yer ayıracak. Kredisi azaldıysa cevap kısa tutulacak, bittiyse Ayşe ne yapacağını söyleyen bir ekran görecek. Günlük harcama sınırı dolduysa yarın denemesi, sistem o an yoğunsa biraz beklemesi söylenecek.
 
 **Bakılacak dosyalar:** [use-chat.ts](../apps/web/lib/use-chat.ts), [send_message.py](../services/chat/chat_service/application/send_message.py), [create_completion.py](../services/model/model_service/application/create_completion.py)
 
