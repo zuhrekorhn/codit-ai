@@ -1,5 +1,6 @@
 """Bağımlılıkları birbirine bağlar ve FastAPI uygulamasını kurar."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -22,7 +23,7 @@ from chat_service.adapters.account_trials import (
 )
 from chat_service.adapters.answer_limit import RedisAnswerLimit
 from chat_service.adapters.answers import SqlAnswerRepository
-from chat_service.adapters.approving_credits import ApprovingCredits
+from chat_service.adapters.billing_credits import BillingCredits
 from chat_service.adapters.conversation_claims import SqlConversationClaims
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
@@ -47,7 +48,7 @@ from chat_service.application.claim_conversations import ClaimConversations
 from chat_service.application.manage_conversations import ManageConversations
 from chat_service.application.rate_answer import RateAnswer
 from chat_service.application.read_messages import ReadMessages
-from chat_service.application.send_message import SendMessage
+from chat_service.application.send_message import ANSWER_DEADLINE, SendMessage
 from chat_service.config import ChatApiSettings
 
 
@@ -74,6 +75,16 @@ def create_app(
     )
     model = ServiceClient("model", str(settings.model_url), auth=token, transport=transport)
     account = ServiceClient("account", str(settings.account_url), auth=token, transport=transport)
+    billing = ServiceClient("billing", str(settings.billing_url), auth=token, transport=transport)
+    # Kısa süre açık kalır, billing düzelince iptaller hemen gitsin.
+    billing_cancels = ServiceClient(
+        "billing", str(settings.billing_url), auth=token, transport=transport, reset_timeout=1.0
+    )
+    credits_ = BillingCredits(
+        billing,
+        cancelling=billing_cancels,
+        max_answer_seconds=int(ANSWER_DEADLINE.total_seconds()),
+    )
     # Kısa süre açık kalır: model yeniden açılınca harcama hemen sorulabilsin.
     model_spending = ServiceClient(
         "model", str(settings.model_url), auth=token, transport=transport, reset_timeout=1.0
@@ -90,7 +101,7 @@ def create_app(
         SqlConversationRepository(engine, cipher),
         read,
         model_service,
-        ApprovingCredits(),
+        credits_,
         AccountTrialAllowance(account),
         answer_limit,
         producers,
@@ -104,11 +115,14 @@ def create_app(
             yield
         finally:
             # Akan cevaplar model'e ve veritabanına ihtiyaç duyar, önce onlar biter (ADR 0011).
-            await producers.shutdown()
+            # İptaller onlarla aynı anda beklenir, kapanış süresi uzamaz.
+            await asyncio.gather(producers.shutdown(), credits_.aclose())
             await answer_limit.aclose()
             await model.aclose()
             await model_spending.aclose()
             await account.aclose()
+            await billing.aclose()
+            await billing_cancels.aclose()
             await keycloak.aclose()
             await engine.dispose()
 

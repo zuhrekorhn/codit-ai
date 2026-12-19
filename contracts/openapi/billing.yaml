@@ -114,7 +114,7 @@ paths:
         aşmayan bir tahmin alır ve yeni bir ref_id ile bir kez daha ister. Böylece üye son
         kredilerini de kullanır, ücretli kredisi olan üye ücretsiz sınıra takılmaz. İkinci istek de
         reddedilirse hata kullanıcıya döner. Eski kimliğin iptali, geciken ilk isteğin sonradan rezerv
-        açmasını önler. model'in tutar sınırı alan tahmini #319 işinde model.yaml'a eklenecek.
+        açmasını önler. Tutar sınırı alan tahmin model.yaml'dadır.
 
         Misafirde sıra şöyledir: tahmin, bu uç, sonra account'un ücretsiz hak ucu. Hak yoksa chat
         rezervi iptal eder. Fren doluyken misafirin hakkı böylece yanmaz.

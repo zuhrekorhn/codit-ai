@@ -32,6 +32,7 @@ from chat_service.domain.completion import (
     AnswerSpending,
     CompletionRequest,
     ContextTooLongError,
+    CostLimitTooLowError,
     Estimate,
     TextChunk,
 )
@@ -47,6 +48,7 @@ from chat_service.domain.conversation import (
 from chat_service.domain.history import Answer, HistoryMessage
 from chat_service.domain.owner import Guest, Member, Owner
 from chat_service.ports.answer_limit import AnswerLimitError
+from chat_service.ports.credits import CreditRefusedError, InsufficientCreditError
 from chat_service.ports.trial_allowance import TrialExhaustedError
 
 pytestmark = pytest.mark.anyio
@@ -69,6 +71,9 @@ class FakeModel:
     gate: asyncio.Event | None = None
     estimate_error: Exception | None = None
     estimates: list[ModelPreference | None] = field(default_factory=list)
+    # Tutar sınırı gelen tahminlerde istenen sınırlar ve o tutara sığan cevap.
+    max_costs: list[int] = field(default_factory=list)
+    short_output: int = 1_500
     requests: list[CompletionRequest] = field(default_factory=list)
 
     async def estimate(
@@ -76,11 +81,21 @@ class FakeModel:
         answer_id: uuid.UUID,
         preference: ModelPreference | None,
         messages: Sequence[HistoryMessage],
+        *,
+        max_output_tokens: int | None = None,
+        max_cost: int | None = None,
     ) -> Estimate:
         self.estimates.append(preference)
         if self.estimate_error is not None:
             raise self.estimate_error
-        return Estimate(900, 4096, TRIAL if preference is None else SELECTION)
+        if max_cost is not None:
+            self.max_costs.append(max_cost)
+            # 200'ün altındaki tutar en kısa cevaba da yetmez.
+            if max_cost < 200:
+                raise CostLimitTooLowError
+            return Estimate(max_cost, self.short_output, SELECTION)
+        output = 4096 if max_output_tokens is None else max_output_tokens
+        return Estimate(900, output, TRIAL if preference is None else SELECTION)
 
     async def cancel(self, answer_id: uuid.UUID) -> None:
         raise NotImplementedError
@@ -98,16 +113,36 @@ class FakeModel:
 
 @dataclass
 class FakeCredits:
+    """billing'in yerine geçer. Rezervler ve iptaller cevabın kimliğiyle tutulur."""
+
+    # İsteklere sırayla verilecek hatalar. None isteği kabul eder, liste bitince hepsi kabul.
+    refusals: list[BaseException | None] = field(default_factory=list)
     reserved: dict[uuid.UUID, int] = field(default_factory=dict)
-    cancelled: list[uuid.UUID | None] = field(default_factory=list)
+    owners: list[Owner] = field(default_factory=list)
+    cancelled: list[uuid.UUID] = field(default_factory=list)
+    # Verilirse rezerv cevabı bu işaretlenene kadar gelmez.
+    gate: asyncio.Event | None = None
+    arrived: asyncio.Event = field(default_factory=asyncio.Event)
 
-    async def reserve(self, owner: Owner, answer_id: uuid.UUID, estimated_cost: int) -> uuid.UUID:
-        reservation_id = uuid.uuid4()
-        self.reserved[reservation_id] = estimated_cost
-        return reservation_id
+    async def reserve(
+        self, owner: Owner, answer_id: uuid.UUID, estimated_cost: int
+    ) -> uuid.UUID | None:
+        self.owners.append(owner)
+        refusal = self.refusals.pop(0) if self.refusals else None
+        if refusal is not None:
+            raise refusal
+        self.reserved[answer_id] = estimated_cost
+        self.arrived.set()
+        if self.gate is not None:
+            await self.gate.wait()
+        return None if isinstance(owner, Guest) else uuid.uuid4()
 
-    async def cancel(self, reservation_id: uuid.UUID | None) -> None:
-        self.cancelled.append(reservation_id)
+    def cancel(self, answer_id: uuid.UUID) -> None:
+        self.cancelled.append(answer_id)
+
+    @property
+    def open(self) -> set[uuid.UUID]:
+        return set(self.reserved) - set(self.cancelled)
 
 
 @dataclass
@@ -498,7 +533,9 @@ async def test_misafirin_modelini_deneme_kurali_secer_ve_hakki_duser(app: App) -
     # Misafirin cevabı en fazla 1.000 token'dır, model 4.096 dese de.
     assert app.model.requests[0].max_output_tokens == 1_000
     assert app.allowance.used == [(GUEST.trial_session_id, started.question_id, None)]
-    assert app.credits.reserved == {}
+    # Misafirin kredisi yok ama mesajı günlük frenden geçer.
+    assert app.credits.owners == [GUEST]
+    assert app.credits.open == {started.answer_id}
     state = await app.conversations.load(GUEST, started.conversation_id)
     assert state.preference == AUTO
 
@@ -512,6 +549,8 @@ async def test_hakki_biten_misafirin_mesaji_kaydedilmez(app: App) -> None:
 
     assert await app.conversations.find_request(GUEST, key.key) is None
     assert app.model.requests == []
+    assert len(app.credits.reserved) == 1
+    assert app.credits.open == set()
     # Cevabın yeri geri verildi, sıradaki istekler bekletilmez.
     app.allowance.error = None
     await _read(await app.start(owner=GUEST))
@@ -568,3 +607,127 @@ async def test_misafir_ertesi_gun_ayni_sohbete_yazabilir(app: App) -> None:
         "assistant",
         "user",
     ]
+
+
+async def test_kredi_yetmezse_cevap_kisalir(app: App) -> None:
+    app.credits.refusals = [InsufficientCreditError(300)]
+
+    started = await app.start()
+    await _read(started)
+
+    assert app.model.max_costs == [300]
+    assert started.is_shortened
+    assert app.model.requests[0].max_output_tokens == 1_500
+    # Reddedilen kimlik iptal edilir, kısa cevap yeni bir kimlikle istenir.
+    assert app.credits.reserved == {started.answer_id: 300}
+    assert len(app.credits.cancelled) == 1
+    assert started.answer_id not in app.credits.cancelled
+
+
+async def test_kredi_tam_cevaba_yetiyorsa_kisaltilmis_sayilmaz(app: App) -> None:
+    started = await app.start()
+    await _read(started)
+
+    assert not started.is_shortened
+
+    # Yalnızca pahalı yedek model çıkınca tutar sığabilir. Cevabın uzunluğu o zaman değişmez.
+    app.credits.refusals = [InsufficientCreditError(300)]
+    app.model.short_output = 4_096
+    same_length = await app.add(started.conversation_id)
+    await _read(same_length)
+    assert not same_length.is_shortened
+
+
+@pytest.mark.parametrize(("available", "asked"), [(0, []), (199, [199])])
+async def test_kisa_cevaba_da_yetmeyen_kredide_modele_gidilmez(
+    app: App, available: int, asked: list[int]
+) -> None:
+    key = _key()
+    # Üretici iki cevaba yer verir. Yer geri verilmeseydi üçüncüsü başka hata alırdı.
+    for _ in range(3):
+        app.credits.refusals = [InsufficientCreditError(available)]
+        with pytest.raises(InsufficientCreditError):
+            await app.start(key=key)
+
+    assert app.model.max_costs == asked * 3
+    assert app.model.requests == []
+    assert app.credits.open == set()
+    assert await app.conversations.find_request(OWNER, key.key) is None
+
+
+async def test_ikinci_ret_kullaniciya_doner(app: App) -> None:
+    app.credits.refusals = [InsufficientCreditError(300), InsufficientCreditError(250)]
+
+    with pytest.raises(InsufficientCreditError) as caught:
+        await app.start()
+
+    # Üçüncü kez denenmez, yoksa kredi başka cevaplarla azaldıkça döngü sürerdi.
+    assert caught.value.available_cost == 250
+    assert app.model.max_costs == [300]
+    assert len(app.credits.cancelled) == 2
+
+
+async def test_billing_cevap_vermezse_yer_yine_de_iptal_edilir(app: App) -> None:
+    app.credits.refusals = [RuntimeError("cevap yolda kayboldu")]
+
+    with pytest.raises(RuntimeError):
+        await app.start()
+
+    assert len(app.credits.cancelled) == 1
+    assert app.model.requests == []
+
+
+async def test_rezerv_beklerken_kesilen_istek_yerini_geri_verir(app: App) -> None:
+    app.credits.gate = asyncio.Event()
+    request = asyncio.create_task(app.start())
+    await app.credits.arrived.wait()
+
+    request.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await request
+
+    assert app.credits.open == set()
+
+
+async def test_baslayan_cevabin_yeri_iptal_edilmez(app: App) -> None:
+    app.model.result = AnswerFailed.without_usage(MODEL, "provider_error")
+
+    started = await app.start()
+    await _read(started)
+
+    # Hata veren cevabın rezervini billing olaydan kapatır.
+    assert app.credits.open == {started.answer_id}
+
+
+async def test_krediyi_ayni_istegin_ilk_hali_aldiysa_onun_cevabi_doner(app: App) -> None:
+    key = _key()
+    first: list[StartedAnswer] = []
+    refused = InsufficientCreditError(0)
+
+    class SameRequestWins(FakeCredits):
+        async def reserve(
+            self, owner: Owner, answer_id: uuid.UUID, estimated_cost: int
+        ) -> uuid.UUID | None:
+            if not first:
+                # İlk istek tam bu sırada kaydedilir ve kredinin tamamını alır.
+                app.send._credits = FakeCredits()
+                first.append(await app.start(key=key))
+                raise refused
+            return await super().reserve(owner, answer_id, estimated_cost)
+
+    app.send._credits = SameRequestWins()
+    with pytest.raises(RequestReplayedError) as caught:
+        await app.start(key=key)
+
+    assert caught.value.answer_id == first[0].answer_id
+    await _read(first[0])
+
+
+async def test_fren_doluyken_misafirin_hakki_yanmaz(app: App) -> None:
+    app.credits.refusals = [CreditRefusedError()]
+
+    with pytest.raises(CreditRefusedError):
+        await app.start(owner=GUEST)
+
+    assert app.allowance.used == []
+    assert app.model.requests == []

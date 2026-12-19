@@ -56,6 +56,7 @@ DONE = RESULT | {
     "latency_ms": 840,
 }
 STOPPED = DONE | {"finish_reason": "cancelled", "usage_estimated": True}
+RESERVED = {"reservation_id": str(uuid.uuid4()), "expires_at": "2026-12-19T12:15:00Z"}
 FAILED = RESULT | {"code": "provider_error", "input_tokens": None, "output_tokens": None}
 
 # Ayardaki zorunlu onaylar (conftest.py).
@@ -74,13 +75,27 @@ class Upstream:
         self.paths: list[str] = []
         self.authorization: str | None = None
         self.cancel_status = 202
+        # billing'in sırayla vereceği rezerv cevapları. Sonuncusu hep tekrarlanır.
+        self.billing: list[tuple[int, dict[str, Any], dict[str, str]]] = [(200, RESERVED, {})]
+        self.reservations: list[tuple[str, dict[str, Any]]] = []
 
     async def __call__(self, request: httpx2.Request) -> Response:
+        if request.url.host == "billing":
+            self.reservations.append((request.url.path, json.loads(request.content)))
+            if request.url.path.endswith("/cancel"):
+                return Response(204)
+            answers = self.billing
+            status_code, body, headers = answers.pop(0) if len(answers) > 1 else answers[0]
+            return Response(status_code, json=body, headers=headers)
         if request.url.host != "model":
             return Response(200, json={"access_token": "servis-token", "expires_in": 300})
         self.paths.append(request.url.path)
         self.authorization = request.headers.get("authorization")
         if request.url.path.endswith("/estimate"):
+            max_cost = json.loads(request.content)["max_cost"]
+            if max_cost is not None:
+                short = {"estimated_cost": max_cost, "max_output_tokens": 1500}
+                return Response(200, json=short | {"selection": SELECTION})
             # Aynı cevap nesnesi iki istekte kullanılamaz.
             return Response(self.estimate.status_code, content=self.estimate.content)
         if request.url.path.endswith("/cancel"):
@@ -632,3 +647,69 @@ def test_onay_ayari_bos_ya_da_yanlissa_servis_acilmaz(
 
     with pytest.raises(ValidationError, match="REQUIRED_CONSENTS"):
         ChatApiSettings(_env_file=None)
+
+
+async def test_cevaptan_once_kredi_ayrilir(client: AsyncClient, upstream: Upstream) -> None:
+    meta = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)[0][1]
+
+    assert upstream.reservations == [
+        (
+            "/internal/reservations",
+            {
+                "source": "chat",
+                "ref_id": meta["message_id"],
+                "workspace_id": str(WORKSPACE),
+                "trial_session_id": None,
+                "kind": None,
+                "estimated_cost": 900,
+                "max_duration_seconds": 300,
+            },
+        )
+    ]
+    assert meta["shortened_by_credit"] is False
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ((402, {"code": "insufficient_credit", "available_cost": 0}), (402, "insufficient_credit")),
+        (
+            (429, {"code": "free_daily_limit_reached", "available_cost": None}),
+            (429, "free_daily_limit_reached"),
+        ),
+        ((409, {"code": "workspace_closed"}), (401, "unauthenticated")),
+        ((409, {"code": "reservation_conflict"}), (503, "service_unavailable")),
+        ((403, {"code": "forbidden"}), (503, "service_unavailable")),
+        ((500, {"code": "internal_error"}), (503, "service_unavailable")),
+        ((503, {"code": "service_unavailable"}), (503, "service_unavailable")),
+    ],
+)
+async def test_kredi_ayrilamazsa_modele_gidilmez(
+    client: AsyncClient,
+    upstream: Upstream,
+    answer: tuple[int, dict[str, Any]],
+    expected: tuple[int, str],
+) -> None:
+    upstream.billing = [(*answer, {"Retry-After": "60"})]
+
+    response = await client.post(CONVERSATIONS, json=HELLO, headers=_key())
+
+    assert (response.status_code, response.json()["code"]) == expected
+    if response.status_code == 429:
+        assert response.headers["retry-after"] == "60"
+    assert upstream.completions == 0
+    assert (await client.get(CONVERSATIONS)).json()["items"] == []
+
+
+async def test_kisaltilan_cevap_meta_olayinda_soylenir(
+    client: AsyncClient, upstream: Upstream
+) -> None:
+    body = {"code": "insufficient_credit", "available_cost": 300}
+    upstream.billing = [(402, body, {}), *upstream.billing]
+
+    meta = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)[0][1]
+
+    _assert_matches("StreamMeta", meta)
+    assert meta["shortened_by_credit"] is True
+    costs = [body.get("estimated_cost") for path, body in upstream.reservations]
+    assert sorted(cost for cost in costs if cost is not None) == [300, 900]

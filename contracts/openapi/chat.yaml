@@ -42,11 +42,12 @@ info:
     anahtar ya da sohbette akan başka cevap) kaybeden istek rezervini iptal eder ve
     409 alır. Ayrıntı: services/chat/SCHEMA.md.
 
-    Kredi bağlanınca (#319, #320): kredi en uzun cevaba yetmiyorsa chat cevabın en fazla
+    Kredi (#319): kredi en uzun cevaba yetmiyorsa chat cevabın en fazla
     uzunluğunu kalan krediye göre kısaltır ve rezervi bir kez daha ister. 1.000 token'lık
-    cevaba da yetmiyorsa 402 döner. Misafirde ücretsiz haktan önce billing'in günlük freninde yer
+    cevaba da yetmiyorsa 402 döner. Kısaltılan cevapta meta olayının shortened_by_credit alanı
+    true olur. Misafirde ücretsiz haktan önce billing'in günlük freninde yer
     ayrılır, hak yoksa yer geri verilir. Fren doluysa billing'in 429 kodu olduğu gibi döner.
-    billing cevap vermezse istek 503 alır ve modele gidilmez.
+    billing cevap vermezse istek 503 alır ve modele gidilmez. Hesabı silinmiş kullanıcı 401 alır.
 
     Yedek model: router yedek modele yalnızca ilk delta gönderilmeden önce geçer.
     Metin akmaya başladıktan sonraki hata error olayıyla biter. done olayı cevabı
@@ -679,7 +680,7 @@ components:
         completed_at: { type: [string, "null"], format: date-time }
     StreamMeta:
       type: object
-      required: [conversation_id, user_message_id, message_id, seq, variant, model_id]
+      required: [conversation_id, user_message_id, message_id, seq, variant, model_id, shortened_by_credit]
       properties:
         conversation_id: { type: string, format: uuid }
         user_message_id: { type: [string, "null"], format: uuid, description: Yeniden üretmede null. }
@@ -687,6 +688,7 @@ components:
         seq: { type: integer }
         variant: { type: integer }
         model_id: { type: string, format: uuid, description: Seçilen model. Yedeğe geçilirse done'daki model_id geçerlidir. }
+        shortened_by_credit: { type: boolean, description: "Kredi tam uzunluktaki cevaba yetmediği için cevap kısa tutuluyor. Cevap length ile biterse nedeni kalan kredidir." }
     StreamDelta:
       type: object
       required: [text]

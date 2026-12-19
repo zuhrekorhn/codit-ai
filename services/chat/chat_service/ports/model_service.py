@@ -37,11 +37,17 @@ class ModelService(AnswerSpendings, Protocol):
         answer_id: uuid.UUID,
         preference: ModelPreference | None,
         messages: Sequence[HistoryMessage],
+        *,
+        max_output_tokens: int | None = None,
+        max_cost: int | None = None,
     ) -> Estimate:
         """Modeli seçtirir ve en yüksek maliyeti öğrenir. preference None ise misafirin cevabıdır,
         modeli ücretsiz denemenin kuralı seçer.
 
-        ModelNotAvailableError ya da ContextTooLongError verebilir.
+        max_output_tokens verilirse cevap ondan uzun olmaz. max_cost (USD mikro-cent) verilirse
+        cevap, maliyeti bu tutarı aşmayacak kadar kısaltılır.
+
+        ModelNotAvailableError, ContextTooLongError ya da CostLimitTooLowError verebilir.
         """
         ...
 

@@ -82,6 +82,9 @@ class FakeModel:
         answer_id: uuid.UUID,
         preference: ModelPreference | None,
         messages: Sequence[HistoryMessage],
+        *,
+        max_output_tokens: int | None = None,
+        max_cost: int | None = None,
     ) -> Estimate:
         raise NotImplementedError
 

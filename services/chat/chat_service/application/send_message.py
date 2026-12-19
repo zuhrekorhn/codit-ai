@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from chat_service.application.answer_producer import AnswerProducers
 from chat_service.application.answer_stream import AnswerStream
 from chat_service.application.read_messages import ReadMessages
-from chat_service.domain.completion import CompletionRequest
+from chat_service.domain.completion import CompletionRequest, CostLimitTooLowError, Estimate
 from chat_service.domain.content import (
     GUEST_MAX_CHARACTERS,
     GUEST_MAX_OUTPUT_TOKENS,
@@ -36,7 +36,7 @@ from chat_service.domain.history import HistoryMessage, build_history
 from chat_service.domain.owner import Guest, Owner
 from chat_service.ports.answer_limit import AnswerLimit
 from chat_service.ports.conversations import ConversationRepository
-from chat_service.ports.credits import Credits
+from chat_service.ports.credits import CreditRefusedError, Credits
 from chat_service.ports.model_service import ModelService
 from chat_service.ports.trial_allowance import TrialAllowance
 
@@ -78,11 +78,24 @@ class _Request:
 
 
 @dataclass(frozen=True)
+class _Reserved:
+    """billing'de yeri ayrılmış, henüz kaydedilmemiş cevap."""
+
+    answer_id: uuid.UUID
+    estimate: Estimate
+    # Misafirde None, onun yalnızca günlük frende yeri vardır.
+    reservation_id: uuid.UUID | None
+    is_shortened: bool = False
+
+
+@dataclass(frozen=True)
 class StartedAnswer(_Place):
     """Kaydedilmiş ve üretilmeye başlanmış cevap."""
 
     answer_id: uuid.UUID
     model_id: uuid.UUID
+    # Kredi tam uzunluktaki cevaba yetmedi, cevap kalan krediye göre kısa tutulacak.
+    is_shortened: bool
     stream: AnswerStream
 
 
@@ -227,30 +240,29 @@ class SendMessage:
         try:
             # Yalnızca yeni cevap üretecek istek sayılır. Tekrarlanan istek buraya gelmez.
             await self._limit.check(owner.person_id)
-            answer_id = uuid.uuid4()
-            is_guest = isinstance(owner, Guest)
-            estimate = await self._model.estimate(
-                answer_id, None if is_guest else preference, history
-            )
-            reservation_id = await self._pay(owner, request, answer_id, estimate.cost)
+            reserved = await self._reserve(owner, preference, history, request.key)
+            answer_id, estimate = reserved.answer_id, reserved.estimate
             try:
-                await save(answer_id, estimate.selection, reservation_id)
-            except Exception:
-                # Mesaj yazılmadı, bu rezervi kapatacak bir olay da çıkmayacak.
-                await self._credits.cancel(reservation_id)
-                raise
-            stream = self._producers.start(
-                slot,
-                CompletionRequest(
+                # Hak en son düşer. Frende yer yoksa misafirin hakkı yanmaz.
+                if isinstance(owner, Guest):
+                    await self._allowance.use(owner, request.id, retry_of=request.retry_of)
+                await save(answer_id, estimate.selection, reserved.reservation_id)
+                completion = CompletionRequest(
                     answer_id=answer_id,
                     messages=tuple(history),
                     selection=estimate.selection,
                     max_output_tokens=min(estimate.max_output_tokens, GUEST_MAX_OUTPUT_TOKENS)
-                    if is_guest
+                    if isinstance(owner, Guest)
                     else estimate.max_output_tokens,
                     deadline_at=self._clock() + ANSWER_DEADLINE,
-                ),
-            )
+                )
+            except BaseException:
+                # Cevap başlamadı, bu rezervi kapatacak bir olay çıkmayacak. İstek kesilince gelen
+                # CancelledError da buraya düşer.
+                self._credits.cancel(answer_id)
+                raise
+            # Bundan sonra rezerv iptal edilmez, cevabın olayı onu kapatır.
+            stream = self._producers.start(slot, completion)
         except RequestAlreadyRecordedError as error:
             slot.release()
             raise _repeated(error.recorded, request.key) from None
@@ -264,17 +276,63 @@ class SendMessage:
             place.variant,
             answer_id,
             estimate.selection.primary_model_id,
+            reserved.is_shortened,
             stream,
         )
 
-    async def _pay(
-        self, owner: Owner, request: _Request, answer_id: uuid.UUID, cost: int
+    async def _reserve(
+        self,
+        owner: Owner,
+        preference: ModelPreference,
+        history: Sequence[HistoryMessage],
+        key: RequestKey,
+    ) -> _Reserved:
+        """Tahmini alır ve billing'de yer ayırır. Kredi yetmezse cevabı kısaltıp bir kez daha dener.
+
+        O da olmazsa CreditRefusedError verir.
+        """
+        is_guest = isinstance(owner, Guest)
+
+        async def estimate(answer_id: uuid.UUID, max_cost: int | None = None) -> Estimate:
+            return await self._model.estimate(
+                answer_id,
+                None if is_guest else preference,
+                history,
+                max_output_tokens=GUEST_MAX_OUTPUT_TOKENS if is_guest else None,
+                max_cost=max_cost,
+            )
+
+        answer_id = uuid.uuid4()
+        full = await estimate(answer_id)
+        try:
+            try:
+                return _Reserved(answer_id, full, await self._open(owner, answer_id, full))
+            except CreditRefusedError as refused:
+                if refused.available_cost == 0:
+                    raise
+                # Reddedilen kimlik iptal edildi, yeni istek yeni bir kimlik ister.
+                answer_id = uuid.uuid4()
+                try:
+                    short = await estimate(answer_id, refused.available_cost)
+                except CostLimitTooLowError:
+                    raise refused from None
+            is_shortened = short.max_output_tokens < full.max_output_tokens
+            opened = await self._open(owner, answer_id, short)
+            return _Reserved(answer_id, short, opened, is_shortened)
+        except CreditRefusedError:
+            # Krediyi aynı isteğin ilk hali almış olabilir. O zaman cevap onunkidir.
+            await self._check_key(owner, key)
+            raise
+
+    async def _open(
+        self, owner: Owner, answer_id: uuid.UUID, estimate: Estimate
     ) -> uuid.UUID | None:
-        """Üyenin kredisinden yer ayırır, misafirin ücretsiz hakkını kullanır."""
-        if isinstance(owner, Guest):
-            await self._allowance.use(owner, request.id, retry_of=request.retry_of)
-            return None
-        return await self._credits.reserve(owner, answer_id, cost)
+        try:
+            return await self._credits.reserve(owner, answer_id, estimate.cost)
+        except BaseException:
+            # billing yeri ayırmış ama cevabı yolda kaybolmuş olabilir.
+            self._credits.cancel(answer_id)
+            raise
 
 
 def _check_content(owner: Owner, content: Content) -> None:

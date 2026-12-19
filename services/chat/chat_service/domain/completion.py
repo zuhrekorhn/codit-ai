@@ -24,6 +24,10 @@ class ContextTooLongError(Exception):
     """Sohbet modelin bağlam penceresine sığmıyor."""
 
 
+class CostLimitTooLowError(Exception):
+    """Verilen tutar en kısa cevaba da yetmiyor."""
+
+
 @dataclass(frozen=True)
 class Estimate:
     """Cevaptan önce yapılan tahmin. Maliyet en kötü durumdur, USD mikro-cent."""
