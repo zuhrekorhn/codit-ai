@@ -189,3 +189,16 @@ test("temizlemeden önce sorulur, temizlenemezse söylenir", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("temizlenemedi");
   expect(sent.map(({ path }) => path)).toEqual(["/auth/trial/forget"]);
 });
+
+test("günün ücretsiz kullanımı dolduysa üye olan giriş yapabilir, yazdığı mesaj da taşınır", async () => {
+  replies = { [`${CONVERSATIONS}/c1/messages`]: [refusal(429, "free_daily_limit_reached")] };
+  open(chatWith({}));
+  await ask("İkinci soru");
+
+  const notice = within(await screen.findByRole("alert"));
+  const login = notice.getByRole("link", { name: "Hesabım var, giriş yap" });
+  expect(login.getAttribute("href")).toBe(`/auth/login?taslak=${sent[0]!.key}`);
+  fireEvent.click(login);
+
+  expect(takeDraft(null)).toMatchObject({ id: sent[0]!.key, text: "İkinci soru" });
+});

@@ -103,6 +103,14 @@ Dönülecek sayfa, giriş denemesinin şifreli çerezinde durur. Adresten okumuy
 
 Model adlarını `lib/use-models.tsx` tutar. Seçimin nasıl kaydedildiği `lib/use-model-choice.ts` dosyasında.
 
+## Kalan kredi
+
+Kalan kredi kenar çubuğunda adın altında durur (`lib/use-credits.tsx`). Sayfa krediyi beklemeden açılır. `billing` cevap vermezse sayı hiç görünmez. Süren cevap için ayrılan krediyi de sayıya katıyorum, yoksa sayı cevap boyunca düşüp sonra geri çıkardı. Harcanan kredi bir olayla düştüğü için sayıyı cevap bittikten 1,5 saniye sonra yeniden okuyorum.
+
+Mesaj kredi ya da günlük sınır yüzünden geri dönerse yazı kutusunun üstünde bir kart çıkar (`components/spending-notice.tsx`). Kart nedeni kalan krediye bakarak yazar. Kredi yetmediğinde Otomatik modele geçmeyi ve mesajı yeni sohbette yazmayı önerir. Cevabı yeniden üretirken de aynı kart çıkar. Ödeme henüz olmadığı için kartta satın alma düğmesi yok.
+
+Geri dönen metin kutuda kalır. Sayfa yenilenince kaybolmasın diye bir saat boyunca sekmenin `sessionStorage`'ında da durur ve yalnızca yazıldığı sohbette geri gelir. Kendiliğinden gönderilmez. Kullanıcı kutuyu boşaltınca ya da mesaj gönderilince silinir.
+
 ## Cevabı yeniden üretmek
 
 1. Son cevabın altında "Yeniden üret" düğmesi var. Cevap hata verdiyse aynı düğmede "Yeniden dene" yazar. İkisi de aynı isteği gönderir.
@@ -206,6 +214,8 @@ npm run build         # canlıya çıkacak hali derler
 | `lib/models.ts` | Modelleri `model` servisinden okur |
 | `lib/use-models.tsx` | Model adları ve seçilebilen modellerin listesi |
 | `lib/use-model-choice.ts` | Sohbetin model seçimi ve kaydedilmesi |
+| `lib/credits.ts`, `lib/use-credits.tsx` | Kalan krediyi okur ve cevap bitince yeniler |
+| `components/spending-notice.tsx` | Mesaj kredi ya da günlük sınır yüzünden dönünce çıkan kart |
 | `lib/use-conversations.ts` | Kenar çubuğundaki listenin durumu |
 | `lib/conversation.ts` | Sohbet listesini ve mesajları okur, sohbetin adını değiştirir ve siler |
 | `lib/use-follow-bottom.ts`             | Cevap akarken kaydırma                                                                |

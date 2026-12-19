@@ -222,7 +222,7 @@ test("kabul edilmeyen istekte önceki cevap kalır, yeniden denemede anahtar ayn
   replies.push(Response.json({ code: "insufficient_credit" }, { status: 402 }));
 
   await press("Yeniden üret");
-  expect((await screen.findByRole("alert")).textContent).toBe("Kredin bu mesaja yetmiyor.");
+  expect((await screen.findByRole("alert")).textContent).toContain("Kredin bu mesaja yetmiyor.");
   expect(screen.getByText("İlk cevap", VISIBLE)).toBeDefined();
   expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("");
   expect(screen.queryByText("1/2")).toBeNull();

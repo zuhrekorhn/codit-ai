@@ -2,7 +2,8 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
 
 import { type AnswerEvent, ask, cancel, follow, regenerate, type StartTrial } from "./answer";
-import { clearDraft, takeDraft } from "./draft";
+import { isSpendingCode } from "./credits";
+import { clearDraft, keepDraft, takeDraft } from "./draft";
 import { type Answer, isSuccessful, type OpenAnswer, type Turn } from "./turns";
 import { useModelChoice } from "./use-model-choice";
 
@@ -118,7 +119,10 @@ export function useChat(
       }
       // Onay ekranından dönünce yarım kalan mesaj yeniden gönderilir, bu yüzden silinmez.
       if (isConsentRequired(event)) onConsentRequired();
-      else if (event.type === "rejected") clearDraft();
+      else if (event.type === "rejected") {
+        if (workspaceId && isSpendingCode(event.code)) keepDraft(key, text, conversationId);
+        else clearDraft();
+      }
       // Kullanıcı bu arada yeni bir şey yazdıysa o da kaybolmaz.
       if (event.type === "rejected") setDraft((later) => (later ? `${text}\n\n${later}` : text));
     }
@@ -139,6 +143,12 @@ export function useChat(
     if (!isBusy) resume();
   }, [isBusy]);
 
+  // Kullanıcının boşalttığı kutuya eski mesaj geri gelmez.
+  function changeDraft(text: string) {
+    setDraft(text);
+    if (!text) clearDraft();
+  }
+
   // Son sorunun cevabını yeniden ister.
   async function regenerateLast() {
     const turn = state.turns.at(-1);
@@ -158,7 +168,17 @@ export function useChat(
     dispatch({ type: "older", older });
   }
 
-  return { ...state, model, draft, setDraft, isBusy, send, requestStop, regenerateLast, addOlder };
+  return {
+    ...state,
+    model,
+    draft,
+    setDraft: changeDraft,
+    isBusy,
+    send,
+    requestStop,
+    regenerateLast,
+    addOlder,
+  };
 }
 
 function isConsentRequired(event: AnswerEvent) {

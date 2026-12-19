@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 
 import type { ConversationPage } from "@/lib/conversation";
 import type { SavedChat } from "@/lib/use-chat";
+import { CreditsProvider } from "@/lib/use-credits";
 import { useConversations } from "@/lib/use-conversations";
 import { ModelsProvider } from "@/lib/use-models";
 
@@ -80,22 +81,25 @@ export function ChatApp({ name, workspaceId, conversations, models, saved }: Pro
     },
     // Sayfa sunucudan yeniden okunur, sohbetin yerine onay ekranı gelir.
     onConsentRequired: () => router.refresh(),
+    onNewChat: () => open(null),
   };
   const isFromServer = view.key === 0 && saved;
 
   return (
-    <div className="flex h-dvh flex-col md:flex-row">
-      <Sidebar name={name} list={list} activeId={id} onOpen={open} onDelete={remove} />
-      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <ModelsProvider first={models}>
-          {view.id === null || view.startedId || isFromServer ? (
-            <Chat key={view.key} saved={isFromServer || undefined} {...chat} />
-          ) : (
-            <SavedConversation key={view.key} id={view.id} {...chat} />
-          )}
-        </ModelsProvider>
-      </main>
-    </div>
+    <CreditsProvider workspaceId={workspaceId}>
+      <div className="flex h-dvh flex-col md:flex-row">
+        <Sidebar name={name} list={list} activeId={id} onOpen={open} onDelete={remove} />
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <ModelsProvider first={models}>
+            {view.id === null || view.startedId || isFromServer ? (
+              <Chat key={view.key} saved={isFromServer || undefined} {...chat} />
+            ) : (
+              <SavedConversation key={view.key} id={view.id} {...chat} />
+            )}
+          </ModelsProvider>
+        </main>
+      </div>
+    </CreditsProvider>
   );
 }
 
