@@ -44,6 +44,16 @@ http:
       service: usage
       middlewares: [ip-rate-limit]
 
+    # billing'in kodu henüz yok (#316). O zamana kadar bu yollar 503 alır.
+    billing:
+      entryPoints: [web]
+      rule: >-
+        PathRegexp(`^/v1/workspaces/[^/]+/credits$`) ||
+        PathRegexp(`^/v1/admin/workspaces/[^/]+/(credits|credit-entries|credit-grants)$`) ||
+        PathPrefix(`/v1/admin/billing/`)
+      service: billing
+      middlewares: [ip-rate-limit]
+
   middlewares:
     # IP adresi başına sınır. Yalnızca bot ve aşırı istek dalgalarını durdurmak için.
     # Bir ofisteki herkes ya da aynı mobil operatördeki birçok kişi tek IP'den görünebilir,
@@ -91,6 +101,14 @@ http:
       loadBalancer:
         servers:
           - url: http://usage:8000
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+    billing:
+      loadBalancer:
+        servers:
+          - url: http://billing:8000
         healthCheck:
           path: /health
           interval: 10s

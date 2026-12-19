@@ -18,6 +18,10 @@ apis:
     root: contracts/openapi/account.yaml
     x-openapi-ts:
       output: packages/api-client/src/generated/account.ts
+  billing:
+    root: contracts/openapi/billing.yaml
+    x-openapi-ts:
+      output: packages/api-client/src/generated/billing.ts
   chat:
     root: contracts/openapi/chat.yaml
     x-openapi-ts:

@@ -66,7 +66,7 @@ Doğrulama hatası örneği (422):
 | 405 | Adres var ama bu yöntemi (ör. `DELETE`) desteklemiyor | `method_not_allowed` |
 | 409 | Kaynağın durumu buna izin vermiyor (ör. bitmiş cevabı durdurmak) | `conflict` |
 | 422 | Alanlar kurala uymuyor | `validation_failed` |
-| 429 | Hız sınırı ya da deneme hakkı doldu | `rate_limited`, `trial_exhausted` |
+| 429 | Hız sınırı, deneme hakkı ya da günlük harcama sınırı doldu | `rate_limited`, `trial_exhausted`, `daily_spending_limit_reached` |
 | 500 | Beklenmeyen hata | `internal_error` |
 | 503 | Bağımlı bir servis ya da sağlayıcı geçici olarak yok | `service_unavailable` |
 

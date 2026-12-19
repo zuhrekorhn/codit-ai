@@ -42,6 +42,12 @@ info:
     anahtar ya da sohbette akan başka cevap) kaybeden istek rezervini iptal eder ve
     409 alır. Ayrıntı: services/chat/SCHEMA.md.
 
+    Kredi bağlanınca (#319, #320): kredi en uzun cevaba yetmiyorsa chat cevabın en fazla
+    uzunluğunu kalan krediye göre kısaltır ve rezervi bir kez daha ister. 1.000 token'lık
+    cevaba da yetmiyorsa 402 döner. Misafirde ücretsiz haktan önce billing'in günlük freninde yer
+    ayrılır, hak yoksa yer geri verilir. Fren doluysa billing'in 429 kodu olduğu gibi döner.
+    billing cevap vermezse istek 503 alır ve modele gidilmez.
+
     Yedek model: router yedek modele yalnızca ilk delta gönderilmeden önce geçer.
     Metin akmaya başladıktan sonraki hata error olayıyla biter. done olayı cevabı
     üreten kesin modeli taşır.
@@ -59,7 +65,9 @@ info:
     Bu servise özel hata kodları: consent_required (403), answer_in_progress (409, sohbette hâlâ akan bir
     cevap var), request_in_progress (409, README §3), cannot_regenerate (409), cannot_rate (409, beğenilecek metni olmayan mesaj),
     model_not_available (422), context_too_long (422, mesaj tek başına modelin bağlam penceresine sığmıyor), model_required (422), idempotency_key_reused (422),
-    insufficient_credit (402), trial_exhausted (429, misafir), trial_session_claimed
+    insufficient_credit (402), trial_exhausted (429, misafir),
+    daily_spending_limit_reached, free_daily_limit_reached, free_workspace_limit_reached,
+    spending_capacity_busy (429, günlük harcama freni, bkz. billing.yaml), trial_session_claimed
     (401, misafir oturumu bu arada bir hesaba bağlandı; arayüz girişe yönlendirir).
     Doğrulama hatalarında errors[] içindeki kodlar:
     empty, too_long, too_many_parts, unsupported_content_type. Akış başladıktan
