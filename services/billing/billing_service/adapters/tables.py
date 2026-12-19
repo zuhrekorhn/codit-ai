@@ -15,10 +15,12 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Integer,
     LargeBinary,
     MetaData,
     Table,
@@ -144,6 +146,53 @@ credit_transactions = Table(
         unique=True,
         postgresql_where=text("type = 'spend'"),
     ),
+)
+
+# Günlük frene giren işler. Misafirin kredi rezervi yoktur, onun tek kaydı budur.
+# İstek tekrar gelince de buradan tanınır.
+spendings = Table(
+    "tbl_spendings",
+    metadata,
+    Column("source", Text, primary_key=True),
+    Column("ref_id", UUID(as_uuid=True), primary_key=True),
+    Column("workspace_id", UUID(as_uuid=True)),
+    Column("trial_session_id", UUID(as_uuid=True)),
+    Column("kind", Text),
+    # İptal rezervden önce gelirse boş kalır.
+    Column("max_duration_seconds", Integer),
+    Column("day", Date, nullable=False),
+    Column("is_free", Boolean, nullable=False),
+    Column("estimated_cost", BigInteger, nullable=False),
+    Column("reported_cost", BigInteger),
+    Column("counted_cost", BigInteger, nullable=False),
+    Column("status", Text, nullable=False),
+    _timestamp("created_at"),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("source IN ('chat', 'media')", name="source"),
+    CheckConstraint("status IN ('open', 'reported', 'cancelled')", name="status"),
+    CheckConstraint(
+        "num_nonnulls(workspace_id, trial_session_id) = 1"
+        " OR (status = 'cancelled' AND num_nonnulls(workspace_id, trial_session_id) = 0)",
+        name="owner",
+    ),
+    # IN boş değerde NULL döner, NULL da kuraldan geçer. Boşluğa bu yüzden ayrıca bakılır.
+    CheckConstraint("kind IN ('image', 'video')", name="kind"),
+    CheckConstraint(
+        "CASE source WHEN 'chat' THEN kind IS NULL"
+        " ELSE kind IS NOT NULL OR status = 'cancelled' END",
+        name="kind_source",
+    ),
+    CheckConstraint(
+        "estimated_cost >= 0 AND reported_cost >= 0 AND counted_cost >= 0", name="not_negative"
+    ),
+    CheckConstraint("(status = 'reported') = (reported_cost IS NOT NULL)", name="reported_cost"),
+    Index(
+        "ix_tbl_spendings_workspace_id_day_free",
+        "workspace_id",
+        "day",
+        postgresql_where=text("is_free"),
+    ),
+    Index(None, "created_at"),
 )
 
 # Elle kredi verirken gönderilen Idempotency-Key'ler. Aynı istek tekrar gelirse yeni kredi

@@ -30,6 +30,7 @@ from billing_service.adapters.tables import (
     credit_grants,
     credit_reservations,
     credit_transactions,
+    spendings,
 )
 
 PYPROJECT = Path(__file__).parents[1] / "pyproject.toml"
@@ -246,3 +247,85 @@ def test_not_temizlenirken_tutar_degistirilemez(connection: Connection) -> None:
 
     with pytest.raises(DBAPIError, match="append-only"):
         connection.execute(update(credit_grants).values(note=None, amount_millicredits=1))
+
+
+def _spending(connection: Connection, **changes: Any) -> None:
+    values = {
+        "source": "chat",
+        "ref_id": uuid.uuid4(),
+        "workspace_id": WORKSPACE,
+        "max_duration_seconds": 300,
+        "day": NOON.date(),
+        "is_free": False,
+        "estimated_cost": 4_400,
+        "counted_cost": 4_400,
+        "status": "open",
+        "created_at": NOON,
+        "expires_at": NOON + timedelta(minutes=15),
+    }
+    connection.execute(insert(spendings).values(values | changes))
+
+
+# İptal rezervden önce gelince yazılan satır: işin sahibi henüz bilinmez.
+TRACE = {
+    "workspace_id": None,
+    "max_duration_seconds": None,
+    "estimated_cost": 0,
+    "counted_cost": 0,
+    "status": "cancelled",
+    "expires_at": NOON,
+}
+
+
+@pytest.mark.parametrize(
+    ("trace", "event"),
+    [
+        ({}, {"workspace_id": WORKSPACE}),
+        ({}, {"trial_session_id": uuid.uuid4(), "is_free": True}),
+        ({"source": "media"}, {"workspace_id": WORKSPACE, "kind": "image"}),
+    ],
+    ids=["üye", "misafir", "görsel"],
+)
+def test_iptal_izine_sonradan_gercek_harcama_yazilabilir(
+    connection: Connection, trace: dict[str, Any], event: dict[str, Any]
+) -> None:
+    _spending(connection, **TRACE, **trace)
+
+    reported = {"status": "reported", "reported_cost": 900, "counted_cost": 900}
+    connection.execute(update(spendings).values(**reported, **event))
+
+    assert connection.scalar(select(spendings.c.counted_cost)) == 900
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"source": "video"},
+        {"status": "settled"},
+        {"workspace_id": None},
+        {"trial_session_id": uuid.uuid4()},
+        {"kind": "image"},
+        {"source": "media"},
+        {"source": "media", "kind": "audio"},
+        {"estimated_cost": -1},
+        {"counted_cost": -1},
+        {"status": "reported"},
+        {"reported_cost": 1},
+    ],
+    ids=[
+        "bilinmeyen kaynak",
+        "bilinmeyen durum",
+        "sahipsiz",
+        "iki sahipli",
+        "sohbette görsel türü",
+        "türü olmayan görsel",
+        "bilinmeyen tür",
+        "eksi tahmin",
+        "eksi sayılan tutar",
+        "tutarı olmayan sonuç",
+        "sonuçsuz tutar",
+    ],
+)
+def test_bozuk_fren_kaydi_reddedilir(connection: Connection, changes: dict[str, Any]) -> None:
+    with pytest.raises(IntegrityError):
+        _spending(connection, **changes)

@@ -5,7 +5,14 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from billing_service.domain.credits import Credits, CreditSource, Grant, Hold
+from billing_service.domain.credits import (
+    Credits,
+    CreditSource,
+    Grant,
+    Hold,
+    to_millicredits,
+)
+from billing_service.domain.reservation import spending_day
 
 NOON = datetime(2026, 12, 19, 12, tzinfo=UTC)
 
@@ -91,3 +98,17 @@ def test_hesapta_olmayan_kredi_geri_alinamaz() -> None:
     credits_ = Credits((_grant("adjustment", 10),))
 
     assert credits_.revocable(uuid.uuid4()) == 0
+
+
+@pytest.mark.parametrize(
+    ("cost", "millicredits"), [(0, 0), (1, 1), (99, 1), (100, 1), (101, 2), (4_400, 44)]
+)
+def test_maliyet_milikrediye_yukari_yuvarlanir(cost: int, millicredits: int) -> None:
+    assert to_millicredits(cost) == millicredits
+
+
+def test_gun_istanbul_saatine_gore_degisir() -> None:
+    before_midnight = datetime(2026, 12, 19, 20, 59, 59, tzinfo=UTC)
+
+    assert spending_day(before_midnight).isoformat() == "2026-12-19"
+    assert spending_day(before_midnight + timedelta(seconds=1)).isoformat() == "2026-12-20"
