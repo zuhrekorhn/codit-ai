@@ -1,12 +1,90 @@
 """billing testlerinin ortak fixture'ları."""
 
 import asyncio
+import uuid
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 
 import pytest
+from codit_platform.db import create_engine
+from httpx2 import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from billing_service.adapters.tables import metadata
+from billing_service.config import BillingApiSettings
+from billing_service.main import create_app
+
+ADMIN = uuid.UUID("018f0000-0000-7000-8000-000000000001")
+# Giriş yapan üyenin çalışma alanı.
+WORKSPACE = uuid.UUID("018f0000-0000-7000-8000-000000000002")
 
 
 @pytest.fixture
 def anyio_backend() -> tuple[str, dict[str, Any]]:
     # psycopg'nin async hali Windows'un varsayılan olay döngüsüyle çalışmaz.
     return "asyncio", {"loop_factory": asyncio.SelectorEventLoop}
+
+
+@pytest.fixture
+async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
+    """Tabloları açılmış, bu teste ait gerçek bir veritabanı."""
+    engine = create_engine(empty_database_url)
+    async with engine.begin() as connection:
+        await connection.run_sync(metadata.create_all)
+    yield engine
+    await engine.dispose()
+
+
+class _FakeVerifier:
+    """İmzayı geçerli sayar ve token'da bu bilgilerin yazdığını söyler."""
+
+    def __init__(self, roles: list[str]) -> None:
+        self._claims = {"uid": str(ADMIN), "wids": [str(WORKSPACE)], "roles": roles}
+
+    async def verify(self, token: str) -> dict[str, Any]:
+        return {"sub": "kc", **self._claims}
+
+
+type SignIn = Callable[..., AbstractAsyncContextManager[AsyncClient]]
+
+
+@pytest.fixture
+def sign_in(engine: AsyncEngine) -> SignIn:
+    """Bu rollerle giriş yapmış istemci. Uygulama gerçek, veritabanı bu testinki."""
+
+    @asynccontextmanager
+    async def sign_in(*roles: str) -> AsyncIterator[AsyncClient]:
+        app = create_app(
+            BillingApiSettings.model_validate(
+                {
+                    "BILLING_DATABASE_URL": engine.url.render_as_string(hide_password=False),
+                    "KEYCLOAK_URL": "http://127.0.0.1:1",
+                    "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
+                }
+            )
+        )
+        app.state.token_verifier = _FakeVerifier(list(roles))
+        async with (
+            app.router.lifespan_context(app),
+            AsyncClient(
+                transport=ASGITransport(app),
+                base_url="http://billing",
+                headers={"Authorization": "Bearer t-1"},
+            ) as client,
+        ):
+            yield client
+
+    return sign_in
+
+
+@pytest.fixture
+async def member(sign_in: SignIn) -> AsyncIterator[AsyncClient]:
+    async with sign_in("user") as client:
+        yield client
+
+
+@pytest.fixture
+async def admin(sign_in: SignIn) -> AsyncIterator[AsyncClient]:
+    async with sign_in("user", "admin") as client:
+        yield client

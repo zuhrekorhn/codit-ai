@@ -13,6 +13,9 @@ from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from billing_service.adapters.credit_ledger import SqlCreditLedger
+from billing_service.api.credits import admin_credits_router, credits_router
+from billing_service.application.view_credits import ViewCredits
 from billing_service.config import BillingApiSettings
 
 
@@ -30,6 +33,9 @@ def create_app(settings: BillingApiSettings) -> FastAPI:
     app = FastAPI(title="billing", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(ready_router(engine))
+    view_credits = ViewCredits(SqlCreditLedger(engine))
+    app.include_router(credits_router(view_credits))
+    app.include_router(admin_credits_router(view_credits))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app
