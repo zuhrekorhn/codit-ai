@@ -27,7 +27,7 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
 | `account` | Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması | profiller, çalışma alanları, üyelikler, onaylar, deneme oturumları | `user.registered`, `user.deleted` |
 | `chat` | Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE) | sohbetler, mesajlar (şifreli), beğeniler, outbox | `message.completed`, `message.failed` |
 | `model` | Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | `model.tried` |
-| `billing` | Kredi defteri, rezerv ve kesinleştirme, abonelik ve paketler, ödeme, e-Arşiv fatura | defter kayıtları, rezervler, abonelikler, ödemeler, faturalar | şimdilik yok |
+| `billing` | Kredi defteri, rezerv ve kesinleştirme, günlük harcama freni, abonelik ve paketler, ödeme, e-Arşiv fatura | defter kayıtları, rezervler, abonelikler, ödemeler, faturalar | şimdilik yok |
 | `usage` | Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporları | kullanım olayları, günlük özetler | yok, sadece dinler |
 | `media-jobs` | Görsel ve video işleri, sağlayıcı adaptörleri (fal.ai; LiteLLM üzerinden görsel modelleri), durum takibi, dosya kaydı | işler, dosya kayıtları (MinIO) | `media.completed`, `media.failed` |
 
@@ -67,7 +67,7 @@ Kurallar: veritabanı paylaşılmaz · outbox deseni · idempotent tüketici · 
 
 1. Tarayıcı mesajı `chat` servisine gönderir.
 2. `chat`, `model` servisinden tahmin ister. Router modeli seçer (kural tablosu ya da kullanıcı seçimi), `model` de en kötü durumdaki maliyeti hesaplar.
-3. `chat`, `billing`'den bu tutar kadar kredi rezervi ister. Kredi yetmezse cevap istenmez, kredi yükleme ekranı açılır.
+3. `chat`, `billing`'den bu tutar kadar kredi rezervi ister. Kredi yetmezse `chat` cevabı kalan krediye göre kısaltıp bir kez daha ister. O da yetmezse cevap istenmez, kredi yükleme ekranı açılır. `billing` aynı istekte günlük harcama frenine de bakar.
 4. Cevap LiteLLM → model → chat → tarayıcı yoluyla akarak gelir. Sağlayıcı ilk metin parçasından önce geçici bir hata verirse `model` aynı modeli bir kez daha dener, yine olmazsa router yedek modele geçer; hepsi başarısız olursa rezerv iptal edilir. Metin akmaya başladıktan sonraki hata yedeğe geçmez, mesaj hata olarak biter. Kullanıcının bağlantısı koparsa cevap arkada tamamlanır ve kaydedilir (ADR 0011).
 5. `chat`, outbox üzerinden `message.completed` olayını yayınlar.
 6. `billing` gerçek maliyeti düşer ve farkı iade eder; `usage` kullanımı kaydeder.
@@ -80,7 +80,7 @@ Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
 
 1. Tarayıcı Cloudflare Turnstile kontrolünü yapar. Arayüzün sunucusu `account`'tan deneme oturumu açtırır ve aldığı imzalı misafir token'ını `HttpOnly` bir çerezde tutar.
 2. Arayüzün sunucusu mesajı misafir token'ıyla `chat`'e gönderir. `chat`, `account`'a sorar. `account` cihazın ve IP'nin o günkü mesajlarına ve günlük tavana bakıp hakkı düşer.
-3. Mesaj ucuz bir modele gider, kredi yerine deneme hakkı düşülür.
+3. Mesaj misafir için seçilen modele gider, kredi yerine deneme hakkı düşülür. Kredi sistemi bağlanınca `chat`, hakkı düşmeden önce `billing`'in günlük freninde yer ayıracak.
 4. Aynı gün ikinci mesajda kayıt/giriş ekranı açılır, yazılan mesaj taslak olarak bekler.
 5. Kullanıcı Keycloak'ta kayıt olup ilk kez girince `account` profili ve kişisel çalışma alanını açar. Arayüz anonim sohbeti `chat`'in sahiplenme ucuyla hemen yeni hesaba bağlar, sonra taslağı gönderir. `user.registered` olayı da sohbeti bağlar, ama bu yalnızca yedek yoldur.
 
@@ -113,7 +113,7 @@ Ortamlar: geliştirme (yerel `docker compose up`), staging, canlı.
 ## Güvenlik ve KVKK
 
 - Kimlik: Keycloak token'ı (JWT) her istekte gelir, servisler imzayı kendileri doğrular. `account` ilk girişte kullanıcının bizdeki kimliğini (`uid`) ve çalışma alanlarını (`wids`) Keycloak'a yazar, bunlar token'la taşınır; servisler kimlik için `account`'a sormaz. Verilen zorunlu onaylar da aynı yolla (`consents`) taşınır, cevap üreten uçlar onları token'dan denetler (ADR 0013). Çalışma alanı adreste yer alır ve token'daki listeyle karşılaştırılır. Bilinen sınır: liste token yenilenene kadar eski kalabilir; kurumsal sürümden önce yeniden değerlendirilecek. Ayrıntı: `contracts/openapi/README.md`.
-- Sağlayıcı key'leri yalnızca LiteLLM'de. LiteLLM'e yalnızca iç ağdan erişilir. Veritabanı kullanmaz, tekrar denemez ve yedek modele geçmez. Bu kararlar `model` servisinin router'ındadır. Harcama sınırı `billing`'in kredi rezervinde olacak, o yazılana kadar toplam bir tavan yok (ADR 0010).
+- Sağlayıcı key'leri yalnızca LiteLLM'de. LiteLLM'e yalnızca iç ağdan erişilir. Veritabanı kullanmaz, tekrar denemez ve yedek modele geçmez. Bu kararlar `model` servisinin router'ındadır. Harcama sınırı `billing`'in kredi rezervinde ve günlük freninde olacak, o yazılana kadar toplam bir tavan yok (ADR 0010).
 - Mesaj içerikleri şifreli, ayrı tabloda. Admin panelde "analiz görüntüle" ve "sohbet içeriği görüntüle" ayrı yetkiler; içerik görüntüleme loglanır.
 - Şifreleme zarf şifrelemedir. Veri anahtarları `chat` veritabanında ana anahtarla şifrelenmiş durur. Ana anahtar bugün `chat`'in `.env` dosyasında durur, canlı ortamın sunucusu seçilince bir anahtar kasasına (KMS) taşınır (ADR 0009).
 - Sırlar her ortamda ayrıdır: geliştirmede `.env`, CI'da GitHub Secrets, staging ve canlıda sunucudaki `.env`. Asıl kopyalar bir parola yöneticisinde durur. Canlıdaki gerçek veriler staging'e kopyalanmaz (ADR 0009).
@@ -130,5 +130,5 @@ Ortamlar: geliştirme (yerel `docker compose up`), staging, canlı.
 
 - Önce bireysel kullanıcı. Veri modeli ilk günden `workspace` mantığında; kurumsal müşteride aynı çalışma alanına birden fazla üye eklenir.
 - Planlar: deneme (1 mesaj) · Temel (aylık) · Pro (aylık, daha fazla kredi + görsel/video) · ek kredi paketi · kurumsal (sonra, kullanıcı başı + ortak havuz).
-- Abonelik kredisi ay sonunda sıfırlanır, ek paket kredisi devreder. Defterde her kredinin kaynağı ve son kullanma tarihi tutulur; önce süresi en erken dolan kredi harcanır.
+- Abonelik kredisi ay sonunda sıfırlanır, ek paket kredisi devreder. Defterde her kredinin kaynağı ve son kullanma tarihi tutulur; önce süresi en erken dolan kredi harcanır. Hoş geldin kredisi ayrı tutulur, ücretli kredi yetmediğinde kullanılır.
 - Ödeme: Codit'in e-ticaret sitelerinde kullandığı mevcut sanal POS sağlayıcısı (tekrarlayan ödeme desteği teyit edilecek).

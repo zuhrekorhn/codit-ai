@@ -8,6 +8,7 @@ Gelir modeli aylık abonelik ve ek kredi paketi. Aboneliğin içinde aylık kred
 ## Karar
 - Krediyi bir bakiye alanında değil, satırları silinmeyen bir hareket defterinde (ledger) tutuyorum. Bakiye, hareketlerin toplamıdır.
 - Her kredinin kaynağını (abonelik, ek paket, deneme, düzeltme) ve son kullanma tarihini tutuyorum. Önce süresi en erken dolan kredi harcanır.
+  - *Güncelleme (2026-12-19):* Hoş geldin kredisini bu sıradan ayırdım. Ücretli kredi yetiyorsa önce o harcanır. Krediyi de binde bire kadar tutuyorum, çünkü kısa bir mesaj 1 kredinin çok altında kalıyor.
 - Mesajdan önce tahmini tutar rezerve edilir, cevap bitince gerçek maliyetle kesinleştirilir. Rezervin süresi dolunca ayrılan kredi kendiliğinden serbest kalır.
 - Parayı ve maliyeti tam sayı tutuyorum. Maliyet USD mikro-cent, fiyat TL kuruş.
   - *Güncelleme (2026-12-09):* Fiyatı dolar gösterip TL tahsil etmek gündeme geldi. Bu yüzden satış fiyatını şimdilik USD cent (`price_usd_cents`), tahsilatı TL kuruş tutuyorum. Kesin karar ADR 0006'da verilecek.
