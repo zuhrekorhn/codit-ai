@@ -110,6 +110,7 @@ updates:
   - package-ecosystem: docker
     directories:
       - /services/account
+      - /services/billing
       - /services/chat
       - /services/model
       - /services/usage

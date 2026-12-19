@@ -1,0 +1,29 @@
+# application ports arayüzlerine bağlıdır, somut sınıflara (adapters) değil.
+# Alt klasördeki ruff.toml, üstteki yasak listesini devralmaz, onun yerine geçer.
+# Bu yüzden diğer servislerin yasağı her katman dosyasında tekrar yazılır.
+extend = "../../ruff.toml"
+
+[lint.flake8-tidy-imports.banned-api]
+"account_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"usage_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"model_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"chat_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"media_jobs_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"billing_service.api".msg = "application HTTP katmanını bilmez."
+"billing_service.adapters".msg = "application adapters yerine ports arayüzlerini kullanır."
+"billing_service.main".msg = "Bağımlılıkları main.py bağlar, application onu import etmez."
+"fastapi".msg = "application HTTP'yi bilmez."
+# Servisin ve libs/platform'un bağımlılıkları. Yeni bağımlılık buraya da yazılır,
+# unutulursa tests/architecture/test_layer_imports.py kırmızı olur.
+"aio_pika".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
+"alembic".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
+"codit_platform".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
+"httpx2".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
+"jwt".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
+"opentelemetry".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
+"psycopg".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
+"pydantic_settings".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
+"redis".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
+"sqlalchemy".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
+"starlette".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
+"uvicorn".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."

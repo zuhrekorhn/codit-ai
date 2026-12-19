@@ -1,6 +1,6 @@
 # billing servisi — veritabanı şeması
 
-Durum: tasarım, tabloları henüz açmadım (Faz 5). Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
+Durum: kredi girişleri, hareketler ve rezerv tabloları açık (#457). Fren tablolarını #317 ve #320'de, plan ve abonelik tablolarını #324'te açacağım. Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
 
 Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi hareketleri ve rezervler; günlük harcama freni; planlar, paketler ve abonelikler. Uçların ve kuralların sözleşmesi `contracts/openapi/billing.yaml` dosyasındadır. Ödeme ve fatura tabloları, sanal POS ve e-Arşiv bilgileri netleşince eklenecek. Başka hiçbir servis bu tablolara erişmez.
 
@@ -9,7 +9,7 @@ Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi ha
 - Kredi tek bir "bakiye" sayısı olarak tutulmaz (ADR 0005).
 - Hesaba kredi **girdiğinde** `tbl_credit_grants` tablosuna bir satır eklenir (+).
 - Kredi **düştüğünde** `tbl_credit_transactions` tablosuna bir satır eklenir (−).
-- Bu iki tablodaki satırlar hiçbir zaman silinmez ve değiştirilmez. Düzeltme gerekirse yeni bir satır eklenir.
+- Bu iki tablodaki satırlar hiçbir zaman silinmez ve değiştirilmez. Düzeltme gerekirse yeni bir satır eklenir. Bunu bir tetikleyiciyle veritabanı da denetler. Yalnızca `note` sütunu boşaltılabilir, çünkü not kişisel veri taşıyabilir ve hesap silinince temizlenmesi gerekir.
 - Kredi binde bire kadar tutulur. Adı `_millicredits` ile biten sütunlar kredinin binde biridir. 1 kredi = 1.000 milikredi = 100.000 mikro-cent (0,001 dolar). Maliyet milikrediye yukarı yuvarlanır. Kısa bir mesaj 1 kredinin çok altında kaldığı için tam kredi tutmadım (karar 2026-12-19).
 - Günlük harcama freni krediden ayrı tutulur ve dolar sayar. Misafirin kredisi yoktur, ama mesajı frene girer.
 - Mesajdan önce tahmini kredi `tbl_credit_reservations` tablosunda kenara ayrılır. Rezerv bir kredi hareketi değildir, geçici bir takip kaydıdır. Bu yüzden durumu değişebilir.
@@ -177,6 +177,7 @@ Kurallar:
 - `source` `adjustment` değilse `source_ref` dolu olmalıdır (CHECK).
 - `(source, source_ref)` benzersizdir (UNIQUE). Aynı ödeme ya da aynı abonelik dönemi için iki kez kredi verilemez.
 - `expires_at` doluysa `granted_at`'ten sonra olmalıdır (CHECK).
+- `(id, workspace_id)` benzersizdir (UNIQUE). Hareketin, tahsisiyle aynı çalışma alanında olmasını sağlayan FK bunu kullanır. Rezerv tablosunda da aynısı var.
 
 Bilinçli olarak tutulmayanlar:
 
@@ -190,10 +191,10 @@ Kredi her düştüğünde bir satır. Banka dökümü gibi okunur. Her satır ha
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
 | `workspace_id` | uuid | hayır | Çalışma alanı. Tahsisteki ile aynıdır, sorguları kolaylaştırmak için burada da tutulur. |
-| `grant_id` | uuid | hayır | Kredinin düştüğü tahsis. FK → `tbl_credit_grants.id`. |
+| `grant_id` | uuid | hayır | Kredinin düştüğü tahsis. FK, `workspace_id` ile birlikte `tbl_credit_grants` satırını gösterir. |
 | `type` | text | hayır | `spend` (mesaj harcaması), `expire` (süresi doldu), `revoke` (yönetici geri aldı). |
 | `amount_millicredits` | bigint | hayır | Düşen kredi. Her zaman negatiftir (32 kredi için `-32000`). |
-| `reservation_id` | uuid | evet | Harcamanın ait olduğu rezerv. FK → `tbl_credit_reservations.id`. Yalnızca `spend` satırında doludur. |
+| `reservation_id` | uuid | evet | Harcamanın ait olduğu rezerv. FK, `workspace_id` ile birlikte `tbl_credit_reservations` satırını gösterir. Yalnızca `spend` satırında doludur. |
 | `note` | text | evet | Açıklama. `revoke` satırında nedeni yazılır. |
 | `created_at` | timestamptz | hayır | Hareketin zamanı. |
 
@@ -203,7 +204,8 @@ Kurallar:
 - `type` yalnızca yukarıdaki üç değerden biri olabilir (CHECK).
 - `type = spend` ise `reservation_id` dolu, değilse boş olmalıdır (CHECK).
 - Bir tahsis için en fazla bir `expire` satırı olabilir (koşullu UNIQUE: `grant_id`, yalnızca `type = expire` olanlar).
-- Bir tahsisin kalan kredisi sıfırın altına düşemez. Bu kural birden çok satıra baktığı için CHECK ile yazılamaz. Uygulama, harcamadan önce tahsis satırlarını kilitler (`SELECT ... FOR UPDATE`) ve kalanı kontrol eder.
+- Bir rezerv aynı tahsisten yalnızca bir kez düşebilir (koşullu UNIQUE: `reservation_id`, `grant_id`, yalnızca `type = spend` olanlar). Kesinleştirme kodundaki bir hata aynı cevabı iki kez düşemesin diye bunu veritabanı da denetler.
+- Bir tahsisin kalan kredisi sıfırın altına düşemez. Bu kural birden çok satıra baktığı için CHECK ile yazılamaz. Uygulama, harcamadan önce çalışma alanının kilidini alır ve kalanı kontrol eder.
 
 Bir harcama iki tahsise bölünürse iki satır yazılır. Örnek: A tahsisinde 20, B'de 500 kredi var, mesaj 32 tutuyor. `A: -20` ve `B: -12` diye aynı `reservation_id` ile iki satır eklenir.
 
@@ -233,6 +235,7 @@ Kurallar:
 - `source` yalnızca `chat` ya da `media`, `status` yalnızca yukarıdaki dört değerden biri olabilir (CHECK).
 - `status = settled` ise `actual_millicredits` ve `uncovered_millicredits` dolu, değilse boş olmalıdır (CHECK).
 - `status = open` ise `closed_at` boş, değilse dolu olmalıdır (CHECK).
+- `expires_at`, `created_at`'ten sonra olmalıdır (CHECK).
 - Durum yalnızca `open` iken değişebilir. Tek istisna: süresi dolmuş (`expired`) bir rezerv için geç gelen "tamamlandı" haberi rezervi `settled` yapar (bkz. Kesinleştirme). Kapanmış rezerv tekrar `open` olmaz.
 
 ### `tbl_spendings` — frene giren işler
@@ -283,7 +286,7 @@ Tek satırlık ayar tablosu. Başlangıç değerlerini migration yazar: genel 5 
 ### `tbl_audit_logs`, `tbl_idempotency_keys` ve `tbl_deleted_accounts`
 
 - `tbl_audit_logs`: elle verilen ve geri alınan krediler ile sınır değişiklikleri, değişiklikle aynı transaction'da yazılır. Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Notun metni kayda girmez.
-- `tbl_idempotency_keys`: yalnızca elle kredi verme ucu kullanır. Sahibi (`scope_id`) yöneticinin `uid` değeridir. Anahtar, isteğin hash'i, açılan kredi girişinin kimliği ve zaman tutulur. 24 saat sonra silinir.
+- `tbl_idempotency_keys`: yalnızca elle kredi verme ucu kullanır. Sahibi (`scope_id`) yöneticinin `uid` değeridir. Anahtar, isteğin hash'i, açılan kredi girişinin kimliği ve zaman tutulur. Hash şifrelenmez, çünkü içindeki not zaten `tbl_credit_grants`'ta düz duruyor. 24 saat sonra silinir.
 - `tbl_deleted_accounts`: silinmiş hesapların ve çalışma alanlarının listesi, tanımı `libs/platform` içindedir. Listedeki alana hoş geldin kredisi yazılmaz, rezerv açılmaz.
 
 ### `tbl_outbox` ve `tbl_processed_events`
@@ -305,8 +308,8 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 | --- | --- |
 | `tbl_credit_grants (workspace_id, expires_at)` | "Bu çalışma alanının kredileri hangileri, önce hangisi bitiyor?" |
 | `tbl_credit_grants (source, source_ref)` (UNIQUE kuralı bunu zaten sağlar) | "Bu ödeme için kredi verildi mi?" |
-| `tbl_credit_transactions (grant_id)` | "Bu tahsisten ne kadar düştü?" |
-| `tbl_credit_transactions (workspace_id, created_at DESC)` | "Kredi hareketlerimi en yeniden eskiye göster" |
+| `tbl_credit_transactions (grant_id)`, içinde `amount_millicredits` de var | "Bu tahsisten ne kadar düştü?" |
+| `tbl_credit_transactions (workspace_id, created_at, id)` | "Kredi hareketlerimi en yeniden eskiye göster" |
 | `tbl_credit_reservations (workspace_id)`, yalnızca `status = open` olanlar | "Bu çalışma alanının açık rezervleri ne kadar?" |
 | `tbl_credit_reservations (expires_at)`, yalnızca `status = open` olanlar | "Süresi dolan rezervler hangileri?" (gece işi) |
 | `tbl_spendings (workspace_id, day)`, yalnızca `is_free` olanlar | "Bu çalışma alanı bugün ne kadar ücretsiz harcadı?" |
@@ -318,6 +321,10 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 ### Kilit sırası
 
 Krediyi, rezervi ya da fren kaydını değiştiren her akış önce çalışma alanının kilidini alır. Rezerv açma, kesinleştirme, iptal, elle kredi, geri alma, gece işi ve hesap silme buna dahildir. Kilitler her yerde aynı sırayla alınır: çalışma alanı, `tbl_spendings` satırı, günün sayacı. Sıra farklı olsaydı iki akış birbirini sonsuza kadar bekleyebilirdi.
+
+- Kilit satıra değil, çalışma alanının kimliğine konur (`pg_advisory_xact_lock`). Hiç kredisi olmayan alanda kilitlenecek bir satır yoktur.
+- Kilit transaction'ın ilk adımıdır. Kredi ve rezervler kilitten sonra okunur ve izolasyon düzeyi READ COMMITTED kalır. REPEATABLE READ'de veriler kilit beklenirken eskirdi.
+- Saat, kilit alındıktan sonra bir kez okunur (`clock_timestamp()`). Süre kontrolü ve yazılan satırların zamanı aynı değeri kullanır. `now()` transaction'ın başladığı andır, kilit beklenince geride kalır.
 
 İptal isteğinde çalışma alanı gelmez. `billing` alanı önce kayıttan kilitsiz okur, kilidi alınca kaydı yeniden okur. Misafirde çalışma alanı yoktur, sıra `tbl_spendings` satırıyla başlar.
 

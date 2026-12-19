@@ -29,7 +29,14 @@ package = false
 [tool.uv.workspace]
 # Servisler, kendi pyproject.toml dosyaları yazıldıkça buraya tek tek eklenir.
 # services/* yazılamaz: pyproject.toml'u olmayan servis klasöründe uv hata verir.
-members = ["libs/platform", "services/chat", "services/account", "services/model", "services/usage"]
+members = [
+    "libs/platform",
+    "services/chat",
+    "services/account",
+    "services/model",
+    "services/usage",
+    "services/billing",
+]
 
 [tool.ruff]
 target-version = "py312"

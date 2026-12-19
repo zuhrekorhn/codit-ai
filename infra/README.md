@@ -9,12 +9,12 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | Profil | Parçalar | Ne zaman gerekir |
 |---|---|---|
 | (profilsiz) | PostgreSQL, Redis, RabbitMQ | Her zaman. Profili olmayan parça her `up` komutunda açılır. |
-| `apps` | Traefik, account, account-worker, chat, chat-worker, model, model-worker, usage, usage-worker ve migration adımları | Servisleri gateway üzerinden denerken |
+| `apps` | Traefik, account, account-worker, chat, chat-worker, model, model-worker, usage, usage-worker, billing ve migration adımları | Servisleri gateway üzerinden denerken |
 | `llm` | LiteLLM ve fake-provider | Model isteği gereken işlerde. İmajı yaklaşık 4 GB. |
 | `auth` | Keycloak | Giriş ve token gereken işlerde |
 | `obs` | otel-lgtm (Grafana, Loki, Tempo, Prometheus) | Log, ölçüm ve iz bakarken |
 
-Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, fake-provider, Traefik, account, account-worker, chat, chat-worker, model, model-worker, usage ve usage-worker var.
+Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, fake-provider, Traefik, account, account-worker, chat, chat-worker, model, model-worker, usage, usage-worker ve billing var.
 
 ## İlk kurulum
 
@@ -102,11 +102,11 @@ Açmak için:
 docker compose --profile apps up -d --build
 ```
 
-Bu komut Traefik'i, account'u, chat'i, model'i ve usage'ı açar. usage'ın dışarıya açık uçlarını yalnızca admin çağırabilir. `--build` servislerin imajlarını koddaki son haliyle yeniden derler. Gateway'in adresi `127.0.0.1:8000`. Servislerin portları bilgisayara açık değil, onlara yalnızca Traefik'ten ulaşılır.
+Bu komut Traefik'i, account'u, chat'i, model'i, usage'ı ve billing'i açar. usage'ın dışarıya açık uçlarını yalnızca admin çağırabilir. `--build` servislerin imajlarını koddaki son haliyle yeniden derler. Gateway'in adresi `127.0.0.1:8000`. Servislerin portları bilgisayara açık değil, onlara yalnızca Traefik'ten ulaşılır.
 
 Aynı komut chat'in, account'un ve model'in worker süreçlerini (`chat-worker`, `account-worker`, `model-worker`) de açar. Bunlar kendi servislerinin giden kutusundaki olayları RabbitMQ'ya taşır, HTTP portları yoktur. `chat-worker` ayrıca `chat.events` kuyruğunu dinler. `account-worker` silinen hesabın girişini Keycloak'ta kapatır ve kaydını 25 gün sonra siler, bu yüzden `KEYCLOAK_ACCOUNT_CLIENT_SECRET` ona da verilir. usage'ın worker'ı (`usage-worker`) da bu komutla açılır. O, kuyruktaki mesaj olaylarını dinler ve kullanım kaydını yazar.
 
-Her servisin bir de migration adımı var: `account-migrate`, `chat-migrate`, `model-migrate` ve `usage-migrate`. Bu adımlar servisin kendi imajıyla açılır, veritabanına henüz uygulanmamış migration'ları uygular ve kapanır. Servis ve worker'ı bu adım bitmeden açılmaz. Bu yüzden `docker compose ps -a` çıktısında onları "Exited (0)" olarak görmen normal. Bir migration hata verirse adım "Exited (1)" ile kapanır ve servis açılmaz. Nedenini `docker compose logs chat-migrate` gösterir.
+Her servisin bir de migration adımı var: `account-migrate`, `chat-migrate`, `model-migrate`, `usage-migrate` ve `billing-migrate`. Bu adımlar servisin kendi imajıyla açılır, veritabanına henüz uygulanmamış migration'ları uygular ve kapanır. Servis ve worker'ı bu adım bitmeden açılmaz. Bu yüzden `docker compose ps -a` çıktısında onları "Exited (0)" olarak görmen normal. Bir migration hata verirse adım "Exited (1)" ile kapanır ve servis açılmaz. Nedenini `docker compose logs chat-migrate` gösterir.
 
 model'in bir de `model-seed` adımı var. Boş kataloğa sahte modeli, fiyatını ve yönlendirme kurallarını ekler ve kapanır. Var olan kayda dokunmaz, yani her açılışta çalışması zararsızdır.
 
@@ -126,10 +126,11 @@ docker compose --profile apps restart traefik
 | `/v1/workspaces/{id}/conversations`, `/v1/workspaces/{id}/messages`, `/v1/trial/` | `chat` |
 | `/v1/models`, `/v1/admin/models`, `/v1/admin/routing-rules`, `/v1/admin/model/` | `model` |
 | `/v1/admin/usage/` | `usage` |
+| `/v1/workspaces/{id}/credits`, `/v1/admin/workspaces/{id}/credits`, `credit-entries` ve `credit-grants`, `/v1/admin/billing/` | `billing` |
 
 - Tabloda olmayan her yol `404` alır.
 - `/internal/` uçları, `/health` ve `/ready` dışarıya hiç açılmaz.
-- Traefik account'un, chat'in, model'in ve usage'ın `/health` ucuna bakar. Servis çalışmıyorsa ona istek göndermez, istek `503` alır. `/ready`'ye bilerek bakmaz. Baksaydı veritabanı kısa süre kapanınca istekler servise hiç ulaşmazdı ve arayüz ortak hata biçimi yerine Traefik'in düz metnini alırdı.
+- Traefik account'un, chat'in, model'in, usage'ın ve billing'in `/health` ucuna bakar. Servis çalışmıyorsa ona istek göndermez, istek `503` alır. `/ready`'ye bilerek bakmaz. Baksaydı veritabanı kısa süre kapanınca istekler servise hiç ulaşmazdı ve arayüz ortak hata biçimi yerine Traefik'in düz metnini alırdı.
 
 Tablo sözleşmelerdeki yollarla birebir eşleşmeli. `tests/infra/test_traefik_routes.py` her dış ucun kendi servisine gittiğini, iç uçların, `/health`'in ve `/ready`'nin hiçbir yere gitmediğini denetler. Sözleşmeye yeni bir dış uç eklersen bu dosyaya da eklemen gerekir, yoksa test kırmızı olur.
 
