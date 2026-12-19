@@ -379,6 +379,26 @@ services:
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
     restart: unless-stopped
 
+  # billing'in arka plan süreci. Her saat süresi dolan rezervleri ve kredileri kapatır, eski
+  # kayıtları siler.
+  billing-worker:
+    build:
+      context: .
+      dockerfile: services/billing/Dockerfile
+    profiles: [apps]
+    command: ["python", "-m", "billing_service.worker"]
+    depends_on:
+      billing-migrate:
+        condition: service_completed_successfully
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      BILLING_DATABASE_URL: postgresql+psycopg://billing:${BILLING_DB_PASSWORD}@postgres:5432/billing
+    # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
   chat-migrate:
     build:
       context: .
