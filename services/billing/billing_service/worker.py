@@ -1,5 +1,5 @@
-"""billing'in arka plan süreci (billing-worker): süresi dolan rezervleri ve kredileri kapatır,
-eski kayıtları siler. Cevap olaylarını da #318'den sonra bu süreç işleyecek.
+"""billing'in arka plan süreci (billing-worker): biten cevapların maliyetini krediden düşer,
+silinen hesapları kapatır, süresi dolan rezervleri ve kredileri kapatır, eski kayıtları siler.
 
 API'yle aynı imajda, ayrı bir konteynerde çalışır:
     python -m billing_service.worker
@@ -8,24 +8,49 @@ API'yle aynı imajda, ayrı bir konteynerde çalışır:
 import asyncio
 
 from codit_platform.cleanup import run_cleanup
+from codit_platform.consumer import Handlers, run_consumer
 from codit_platform.db import create_engine
 from codit_platform.worker import run_worker
 
+from billing_service.adapters.account_events import delete_account
 from billing_service.adapters.cleanup import cleanup_steps
-from billing_service.config import BillingSettings
+from billing_service.adapters.message_events import settle_message
+from billing_service.adapters.tables import processed_events
+from billing_service.config import BillingWorkerSettings
+
+QUEUE = "billing.events"
+
+# Kuyruğa medya olayları da bağlı, ama onları henüz kimse yayınlamıyor.
+# İşleyicisi yazılmadan yayınlanan olay ölü mektup kuyruğuna gider ve orada bekler.
+HANDLERS: Handlers = {
+    ("message.completed", 1): settle_message,
+    ("message.failed", 1): settle_message,
+    ("user.deleted", 1): delete_account,
+}
 
 
-async def run(settings: BillingSettings, stop: asyncio.Event) -> None:
-    """stop işaretlenene kadar saatte bir temizlik yapar."""
+async def run(settings: BillingWorkerSettings, stop: asyncio.Event, *, queue: str = QUEUE) -> None:
+    """stop işaretlenene kadar kuyruğu dinler ve saatte bir temizlik yapar."""
     engine = create_engine(settings.database_url.get_secret_value())
     try:
-        await run_cleanup(cleanup_steps(engine), stop)
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(
+                run_consumer(
+                    engine,
+                    processed_events,
+                    queue=queue,
+                    url=settings.rabbitmq_url.get_secret_value(),
+                    handlers=HANDLERS,
+                    stop=stop,
+                )
+            )
+            tasks.create_task(run_cleanup(cleanup_steps(engine), stop))
     finally:
         await engine.dispose()
 
 
 def main() -> None:
-    settings = BillingSettings()
+    settings = BillingWorkerSettings()
     run_worker("billing-worker", settings, lambda stop: run(settings, stop))
 
 

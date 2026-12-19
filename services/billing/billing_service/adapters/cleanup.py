@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from datetime import datetime, timedelta
 
 from codit_platform.cleanup import DeleteBatch, delete_old_rows
+from codit_platform.cleanup import processed_events as old_processed_events
 from sqlalchemy import ColumnElement, Select, exists, func, insert, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -17,13 +18,19 @@ from billing_service.adapters.tables import (
     credit_grants,
     credit_reservations,
     credit_transactions,
+    deleted_accounts,
     idempotency_keys,
+    processed_events,
     spendings,
 )
 from billing_service.adapters.workspace import lock_workspace, short_transaction
 
 SPENDINGS_KEPT_FOR = timedelta(days=7)
 KEYS_KEPT_FOR = timedelta(hours=24)
+# Silinen hesabın kredi hareketi bu süreden sonra mesajına numarayla bağlanamaz. Daha geç gelen
+# cevap krediden düşmez, tutarı yine usage'da kalır.
+DELETED_REFS_KEPT_FOR = timedelta(days=7)
+REF_BATCH = 1_000
 # Her alan ayrı transaction'dır. Bir grup, temizliğin 30 saniyelik sınırına sığmalı.
 WORKSPACE_BATCH = 50
 
@@ -49,6 +56,9 @@ def cleanup_steps(engine: AsyncEngine) -> Mapping[str, DeleteBatch]:
         "tbl_idempotency_keys": delete_old_rows(
             engine, idempotency_keys, idempotency_keys.c.created_at, KEYS_KEPT_FOR
         ),
+        "tbl_credit_reservations.ref_id": _forget_messages(engine),
+        # tbl_deleted_accounts burada temizlenmez. Alanın defteri durduğu sürece kapalı kalmalı.
+        "tbl_processed_events": old_processed_events(engine, processed_events),
     }
 
 
@@ -68,6 +78,32 @@ def _close_expired(
         return closed
 
     return close_batch
+
+
+def _forget_messages(engine: AsyncEngine) -> DeleteBatch:
+    """Silinen hesapların kapanmış rezervlerinden mesaj numarasını kaldırır."""
+    closed = select(deleted_accounts.c.workspace_id).where(
+        deleted_accounts.c.deleted_at <= func.now() - DELETED_REFS_KEPT_FOR
+    )
+    batch = (
+        select(credit_reservations.c.id)
+        .where(
+            credit_reservations.c.workspace_id.in_(closed),
+            credit_reservations.c.status != "open",
+            credit_reservations.c.ref_id.is_not(None),
+        )
+        .limit(REF_BATCH)
+        .with_for_update(skip_locked=True)
+    )
+    statement = (
+        update(credit_reservations).where(credit_reservations.c.id.in_(batch)).values(ref_id=None)
+    )
+
+    async def forget_batch() -> int:
+        async with engine.begin() as connection:
+            return (await connection.execute(statement)).rowcount
+
+    return forget_batch
 
 
 def _expired_hold(moment: ColumnElement[datetime]) -> ColumnElement[bool]:

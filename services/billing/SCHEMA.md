@@ -218,7 +218,7 @@ Mesaj modele gitmeden önce tahmini kredi burada kenara ayrılır. Kartta otel p
 | `id` | uuid | hayır | Birincil anahtar. `chat` bu kimliği `tbl_messages.reservation_id` sütununda, `media-jobs` kendi iş kaydında saklar. |
 | `workspace_id` | uuid | hayır | Çalışma alanı. |
 | `source` | text | hayır | Rezervi isteyen: `chat` (sohbet cevabı) ya da `media` (görsel, video işi). |
-| `ref_id` | uuid | hayır | Rezervin ait olduğu şey: `chat` için `assistant` mesajının kimliği, `media` için iş kimliği. Başka servisin verisi, FK değildir. |
+| `ref_id` | uuid | evet | Rezervin ait olduğu şey: `chat` için `assistant` mesajının kimliği, `media` için iş kimliği. Başka servisin verisi, FK değildir. Hesap silindikten 7 gün sonra boşaltılır. |
 | `is_free` | boolean | hayır | Mesaj ücretsiz sayılıyor mu? Rezerv açılırken belirlenir, sonra değişmez. |
 | `estimated_millicredits` | bigint | hayır | Kenara ayrılan tahmini kredi. |
 | `actual_millicredits` | bigint | evet | Cevap bitince kullanıcıdan gerçekten düşen kredi. Yalnızca `settled` durumunda doludur. |
@@ -235,6 +235,7 @@ Kurallar:
 - `source` yalnızca `chat` ya da `media`, `status` yalnızca yukarıdaki dört değerden biri olabilir (CHECK).
 - `status = settled` ise `actual_millicredits` ve `uncovered_millicredits` dolu, değilse boş olmalıdır (CHECK).
 - `status = open` ise `closed_at` boş, değilse dolu olmalıdır (CHECK).
+- `status = open` ise `ref_id` dolu olmalıdır (CHECK).
 - `expires_at`, `created_at`'ten sonra olmalıdır (CHECK).
 - Durum yalnızca `open` iken değişebilir. Tek istisna: süresi dolmuş (`expired`) bir rezerv için geç gelen "tamamlandı" haberi rezervi `settled` yapar (bkz. Kesinleştirme). Kapanmış rezerv tekrar `open` olmaz.
 
@@ -384,7 +385,11 @@ Yönetici tek seferde en fazla 10.000 kredi verir, `adjustment` satırı yazıl�
 
 ### Hesap silme (`user.deleted` olayı)
 
-Çalışma alanları `tbl_deleted_accounts`'a yazılır. Kredi kayıtlarına muhasebecinin cevabı gelene kadar dokunulmaz ([saklama süreleri](../../docs/DATA_RETENTION.md)). `tbl_spendings` satırları zaten 7 günde silinir.
+Çalışma alanları `tbl_deleted_accounts`'a yazılır ve kredi notları silinir. Kredi tutarlarına muhasebecinin cevabı gelene kadar dokunulmaz ([saklama süreleri](../../docs/DATA_RETENTION.md)). `tbl_spendings` satırları zaten 7 günde silinir.
+
+Silme sırasında süren cevap, bittiğinde krediden yine düşer. 7 gün sonra saatlik iş, hesabın kapanmış rezervlerinden mesaj numarasını (`ref_id`) kaldırır. Bundan sonra gelen bir sonuç rezerviyle eşleşmez ve atlanır, tutarı `usage`'da kalır (karar 2026-12-19).
+
+`tbl_deleted_accounts` satırı bu serviste 3 yıl sonra da silinmez. Alanın defteri durduğu sürece kapalı kalması gerekir, yoksa o alana yeniden hoş geldin kredisi yazılabilir.
 
 ## Plan, paket ve abonelik
 
