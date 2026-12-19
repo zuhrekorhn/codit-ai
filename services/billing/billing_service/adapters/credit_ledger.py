@@ -52,14 +52,23 @@ REMAINING: ColumnElement[int] = _grants.amount_millicredits + func.coalesce(
 
 
 async def read_credits(
-    connection: AsyncConnection, workspace_id: uuid.UUID, as_of: datetime | None = None
+    connection: AsyncConnection,
+    workspace_id: uuid.UUID,
+    as_of: datetime | None = None,
+    *,
+    valid_since: datetime | None = None,
+    without: uuid.UUID | None = None,
 ) -> Credits:
     """as_of anında geçerli krediler ve rezervler. Verilmezse şu an.
+
+    valid_since verilirse o zamandan sonra süresi dolan krediler de döner. without, hesaba
+    katılmayacak rezervin kimliğidir.
 
     İkisi tek sorguda okunur. Ayrı okunsalardı araya bir kesinleşme girebilir, aynı cevap hem
     rezerv hem harcama sayılırdı.
     """
     moment = func.now() if as_of is None else literal(as_of)
+    grants_until = moment if valid_since is None else literal(valid_since)
     grants = select(
         _grants.id,
         _grants.source,
@@ -69,7 +78,7 @@ async def read_credits(
         null().label("is_free"),
     ).where(
         _grants.workspace_id == workspace_id,
-        or_(_grants.expires_at.is_(None), _grants.expires_at > moment),
+        or_(_grants.expires_at.is_(None), _grants.expires_at > grants_until),
     )
     holds = select(
         _reservations.id,
@@ -83,6 +92,8 @@ async def read_credits(
         _reservations.status == "open",
         _reservations.expires_at > moment,
     )
+    if without is not None:
+        holds = holds.where(_reservations.id != without)
     rows = (await connection.execute(union_all(grants, holds))).all()
     return Credits(
         grants=tuple(

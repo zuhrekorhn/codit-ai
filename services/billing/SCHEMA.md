@@ -1,6 +1,6 @@
 # billing servisi — veritabanı şeması
 
-Durum: kredi girişleri, hareketler, rezerv (#457) ve `tbl_spendings` (#467) açık. Günün sayacını ve sınırları #320'de, plan ve abonelik tablolarını #324'te açacağım. Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
+Durum: kredi girişleri, hareketler, rezerv (#457) ve `tbl_spendings` (#467) açık. `tbl_processed_events` de açık (#472). Günün sayacını ve sınırları #320'de, plan ve abonelik tablolarını #324'te açacağım. Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
 
 Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi hareketleri ve rezervler; günlük harcama freni; planlar, paketler ve abonelikler. Uçların ve kuralların sözleşmesi `contracts/openapi/billing.yaml` dosyasındadır. Ödeme ve fatura tabloları, sanal POS ve e-Arşiv bilgileri netleşince eklenecek. Başka hiçbir servis bu tablolara erişmez.
 
@@ -253,7 +253,7 @@ Günlük frene giren her iş için bir satır. Üyenin ve misafirin cevabı ayn�
 | `is_free` | boolean | hayır | Ücretsiz sınıra da sayılıyor mu? Misafirde hep `true`. |
 | `estimated_cost` | bigint | hayır | Tahmini maliyet (USD mikro-cent). |
 | `reported_cost` | bigint | evet | Olayda gelen `cost` ile `platform_cost` toplamı. |
-| `counted_cost` | bigint | hayır | Frende sayılan tutar. Olay gelene kadar tahmindir. Sonra bildirilen tutardır, olayda `cost_unknown` varsa ikisinin büyüğüdür. İptalde 0'dır. |
+| `counted_cost` | bigint | hayır | Frende sayılan tutar. Olay gelene kadar tahmindir. Sonra bildirilen tutardır, olayda `cost_unknown` varsa ikisinin büyüğüdür. İptalde 0'dır. İptal edilmiş işe sonradan olay gelirse yalnızca bildirilen tutar sayılır. |
 | `status` | text | hayır | `open` (sonuç bekleniyor), `reported` (olay geldi), `cancelled` (modele hiç gidilmedi). |
 | `created_at`, `expires_at` | timestamptz | hayır | Açıldığı zaman ve rezervle aynı süre sonu. |
 
@@ -315,6 +315,7 @@ Yeni bir mesaj kullanılabilir krediye göre kabul edilir ya da reddedilir. Sür
 | `tbl_credit_reservations (workspace_id)`, yalnızca `status = open` olanlar | "Bu çalışma alanının açık rezervleri ne kadar?" |
 | `tbl_credit_reservations (expires_at)`, yalnızca `status = open` olanlar | "Süresi dolan rezervler hangileri?" (saatlik iş) |
 | `tbl_spendings (workspace_id, day)`, yalnızca `is_free` olanlar | "Bu çalışma alanı bugün ne kadar ücretsiz harcadı?" |
+| `tbl_spendings (workspace_id)`, yalnızca `status = open` olanlar | "Süresi dolan krediyi kullanabilecek, sonucu beklenen iş var mı?" (saatlik iş) |
 | `tbl_spendings (created_at)` | "7 günü dolan satırlar hangileri?" (temizlik) |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
 
@@ -348,10 +349,10 @@ Aynı anahtarla iki istek aynı anda gelirse `tbl_spendings` satırını yalnız
 ### Kesinleştirme (`message.completed` ya da `media.completed` olayı)
 
 1. `billing` olayı dinler. `tbl_processed_events` tablosunda varsa durur.
-2. `tbl_spendings` satırı varsa bildirilen tutarla güncellenir. Günün sayacını düzeltmek kilit sırası yüzünden transaction'ın son adımına kalır. Bu adım rezervin durumuna bakmaz, misafirde yalnızca bu adım vardır. Satır da rezerv de yoksa olay kredi sisteminden öncesine aittir ve atlanır.
+2. `tbl_spendings` satırı varsa bildirilen tutarla güncellenir. Günün sayacını düzeltmek kilit sırası yüzünden transaction'ın son adımına kalır. Bu adım rezervin durumuna bakmaz, misafirde yalnızca bu adım vardır. Satır da rezerv de yoksa olay atlanır. Olayda `reservation_id` boşsa mesaj kredi sisteminden öncesine ya da kaydı silinmiş bir misafire aittir. Doluysa bir kayıt kaybolmuş demektir, bunu uyarı olarak log'a yazıyorum.
 3. Rezerv `settled` ya da `cancelled` ise kredi düşülmez. `open` ya da `expired` ise devam eder: süresi dolduktan sonra gelen haber de kesinleştirilir, çünkü kullanıcı hizmeti almış, sağlayıcıya ödeme yapılmıştır (karar 2026-12-09).
 4. Gerçek kredi yalnızca `cost`'tan hesaplanır. Ücretli mesajda hoş geldin dışındaki krediler, ücretsiz mesajda önce hoş geldin kredisi kullanılır. Aynı gruptaki tahsislerden süresi en erken dolan önce düşer. Maliyet rezervi aşarsa ve bu krediler yetmezse ücretli mesajda hoş geldin kredisine de geçilir. Gerekirse birden çok `spend` satırı yazılır.
-5. Rezerv açılırken geçerli olan tahsis, cevap sürerken süresi dolmuş olsa da kullanılır.
+5. Rezerv açılırken geçerli olan tahsis, cevap sürerken süresi dolmuş olsa da kullanılır ve hepsinden önce o düşer. Sonradan başlayan cevaplar bu krediyi kullanamaz. Sona kalsaydı bu cevap onların ayırdığı krediyi harcar, süresi dolan kredi de yanardı (karar 2026-12-19).
 6. Düşülen tutar en fazla şu kadardır: açık rezervde kendi ayırdığı tutar ile kullanılabilir kredinin toplamı, süresi dolmuş rezervde yalnızca kullanılabilir kredi. Zamanı geçmiş rezerv, saatlik iş onu henüz `expired` yapmamış olsa da süresi dolmuş sayılır. 5. adımdaki tahsisin kalanı da bu hesaba girer. Saatlik iş o tahsisi kapattıysa geri açılmaz. Kalan fark `uncovered_millicredits` sütununa platform gideri olarak yazılır. Başka rezervlerin ayırdığı krediye dokunulmaz.
 7. Rezerv `settled` olur, `actual_millicredits`, `uncovered_millicredits` ve `closed_at` dolar.
 8. Olay `tbl_processed_events` tablosuna yazılır. (`credit.settled` yayınlanması planlanmıştır, dinleyeni çıkınca bu adıma eklenir.)
@@ -370,7 +371,7 @@ Kullanıcının cevabı durdurması iptal değildir: `message.completed` (`finis
 `billing-worker` her saat çalıştırır. Her çalışma alanı ayrı bir transaction'dır.
 
 - `expires_at` zamanı geçmiş `open` rezervler `expired` olur.
-- Süresi en az 2 saat önce dolmuş ve kalanı sıfırdan büyük tahsisler için kalan miktar kadar bir `expire` satırı yazılır. Cevabın sonucu 1 saate kadar gecikebilir ve başladığında geçerli olan krediden düşer, 2 saat bunun içindir. Çalışma alanının açık rezervi varsa iş sonraki saate kalır. Bakiye süresi dolan krediyi zaten saymaz.
+- Süresi dolmuş ve kalanı sıfırdan büyük tahsisler için kalan miktar kadar bir `expire` satırı yazılır. Çalışma alanının, tahsisin süresi dolmadan başlamış ve sonucu hâlâ gelmemiş bir işi varsa (`tbl_spendings`'te `open`) tahsis bekler. Kuyruk saatlerce dursa bile cevap başladığında geçerli olan krediden düşer. Sonucu hiç gelmeyen iş 7 günde silindiği için bekleme en fazla 7 gün sürer (karar 2026-12-19). Bakiye süresi dolan krediyi zaten saymaz.
 - 7 günü geçen `tbl_spendings` ve 24 saati geçen `tbl_idempotency_keys` satırları silinir.
 
 ### Hoş geldin kredisi

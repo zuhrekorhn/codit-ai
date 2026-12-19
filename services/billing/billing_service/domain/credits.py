@@ -59,6 +59,18 @@ class Hold:
 
 
 @dataclass(frozen=True)
+class Settlement:
+    """Biten cevabın hangi krediden ne kadar düştüğü. uncovered platforma kalan farktır."""
+
+    spent: tuple[tuple[uuid.UUID, int], ...]
+    uncovered: int
+
+    @property
+    def total(self) -> int:
+        return sum(amount for _, amount in self.spent)
+
+
+@dataclass(frozen=True)
 class Credits:
     grants: tuple[Grant, ...] = ()
     holds: tuple[Hold, ...] = ()
@@ -92,6 +104,32 @@ class Credits:
                 limit = self.available if grant.source == "trial" else self.available_paid
                 return min(grant.remaining, limit)
         return 0
+
+    def settle(self, cost: int, *, is_free: bool, as_of: datetime) -> Settlement:
+        """Biten cevabın maliyetini (milikredi) kredilere böler.
+
+        Cevabın kendi rezervi holds'ta olmamalı, yoksa ayırdığı kredi başkasınınmış gibi korunur.
+        grants'ta cevap başladığında geçerli olup sonra süresi dolan krediler de durur.
+        """
+
+        def order(grant: Grant) -> tuple[bool, bool, tuple[bool, datetime, uuid.UUID]]:
+            # Süresi dolan krediyi yalnızca bu cevap kullanabilir. Sona kalsaydı cevap, başka
+            # cevaplara ayrılan krediyi harcardı.
+            is_alive = grant.expires_at is None or grant.expires_at > as_of
+            return is_alive, (grant.source == "trial") != is_free, _spending_order(grant)
+
+        need, paid_left = min(cost, self.available), self.available_paid
+        spent = []
+        for grant in sorted(self.grants, key=order):
+            amount = min(grant.remaining, need)
+            if not is_free and grant.source != "trial":
+                # Başka ücretli cevaplara ayrılan krediye dokunulmaz.
+                amount = min(amount, paid_left)
+                paid_left -= amount
+            if amount > 0:
+                spent.append((grant.id, amount))
+                need -= amount
+        return Settlement(tuple(spent), cost - sum(amount for _, amount in spent))
 
     @property
     def next_to_expire(self) -> Grant | None:

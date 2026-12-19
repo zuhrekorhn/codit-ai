@@ -61,6 +61,24 @@ async def _reservation(engine: AsyncEngine, expired: timedelta, **changes: Any) 
     await _add(engine, credit_reservations, **(values | changes))
 
 
+async def _running_answer(engine: AsyncEngine, workspace_id: uuid.UUID, started: timedelta) -> None:
+    """started kadar önce başlamış ve sonucu henüz gelmemiş cevap. Rezervinin süresi dolmuş."""
+    await _add(
+        engine,
+        spendings,
+        source="chat",
+        ref_id=uuid.uuid4(),
+        workspace_id=workspace_id,
+        day=NOW.date(),
+        is_free=False,
+        estimated_cost=1,
+        counted_cost=1,
+        status="open",
+        created_at=NOW - started,
+        expires_at=NOW - started + timedelta(minutes=15),
+    )
+
+
 async def _clean(engine: AsyncEngine) -> None:
     async with asyncio.timeout(20):
         await clean_up(cleanup.cleanup_steps(engine), asyncio.Event())
@@ -109,17 +127,17 @@ async def test_suresi_dolan_kredinin_kalani_bir_kez_dusulur(engine: AsyncEngine)
     assert len(await _rows(engine, credit_transactions)) == 2
 
 
-async def test_geciken_cevap_olabilecek_kredi_kapatilmaz(engine: AsyncEngine) -> None:
-    # Süresi yeni doldu, ondan düşecek cevabın sonucu henüz gelmemiş olabilir.
-    await _grant(engine, HOUR)
-    # Alanın cevabı hâlâ sürüyor.
+async def test_sonucu_beklenen_cevabin_kredisi_kapatilmaz(engine: AsyncEngine) -> None:
+    await _grant(engine, 3 * HOUR)
+    await _running_answer(engine, WORKSPACE, 4 * HOUR)
+    # Bu alandaki cevap, kredinin süresi dolduktan sonra başladı. Krediyi kullanamaz.
     other = uuid.uuid4()
-    await _grant(engine, 3 * HOUR, workspace_id=other)
-    await _reservation(engine, -HOUR, workspace_id=other)
+    unused = await _grant(engine, 3 * HOUR, workspace_id=other)
+    await _running_answer(engine, other, 2 * HOUR)
 
     await _clean(engine)
 
-    assert await _expired(engine) == {}
+    assert (await _expired(engine)).keys() == {unused}
 
 
 async def test_bekleyen_alanlar_digerlerinin_sirasini_kapatmaz(
@@ -129,7 +147,7 @@ async def test_bekleyen_alanlar_digerlerinin_sirasini_kapatmaz(
     for _ in range(5):
         waiting = uuid.uuid4()
         await _grant(engine, 3 * HOUR, workspace_id=waiting)
-        await _reservation(engine, -HOUR, workspace_id=waiting)
+        await _running_answer(engine, waiting, 4 * HOUR)
     ready = {await _grant(engine, 3 * HOUR, workspace_id=uuid.uuid4()) for _ in range(5)}
 
     await _clean(engine)

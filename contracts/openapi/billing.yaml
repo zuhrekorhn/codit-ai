@@ -27,7 +27,8 @@ info:
       rezervde düşmez.
     - Gerçek maliyet rezervi aşarsa kullanıcının başka rezervlere ayrılmamış kredisi kadarı
       düşer. Kalan fark platform gideri olarak yazılır, kredi eksiye inmez.
-    - Rezerv açılırken geçerli olan kredi, cevap sürerken süresi dolsa da o cevap için kullanılır.
+    - Rezerv açılırken geçerli olan kredi, cevap sürerken süresi dolsa da o cevap için kullanılır
+      ve ilk o harcanır. Başka cevap onu kullanamaz, sona kalsaydı yanardı.
 
     Hangi kredi önce düşer:
     - Ücretli mesajın rezervi ve harcaması hoş geldin kredisi dışındaki kredilerden karşılanır.
@@ -45,6 +46,7 @@ info:
     - Harcanan tutar, biten cevapların cost ile platform_cost toplamıdır. Hata veren cevaplar
       da sayılır. Ayrılan tutar, henüz sonucu gelmeyen cevapların tahminidir.
     - Olayda cost_unknown notu varsa tahmin ile bildirilen tutarın büyüğü harcanmış sayılır.
+      İptal edilmiş işte yalnızca bildirilen tutar sayılır.
     - Süresi dolan rezerv krediyi serbest bırakır, ama olayı gelene kadar frende tahminiyle kalır.
       Servis rezervden hemen sonra çökerse o tutar gün sonuna kadar frende durur.
     - Çalışma alanı başına ücretsiz sınır bu iki tahmini saymaz. Yalnızca olayda bildirilen

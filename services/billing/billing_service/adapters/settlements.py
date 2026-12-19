@@ -1,0 +1,153 @@
+"""Biten işlerin PostgreSQL'deki kaydı (ports/settlements.py)."""
+
+import logging
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Row, func, insert, select, update
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
+
+from billing_service.adapters.credit_ledger import read_credits
+from billing_service.adapters.tables import credit_reservations, credit_transactions, spendings
+from billing_service.adapters.workspace import lock_workspace
+from billing_service.domain.credits import to_millicredits
+from billing_service.domain.job_result import JobResult
+
+logger = logging.getLogger(__name__)
+
+
+class SqlSettlements:
+    """Çağıranın session'ıyla yazar, commit etmez."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def record(self, result: JobResult) -> bool:
+        connection = await self._session.connection()
+        spending, reservation = await _load(connection, result)
+        if spending is None and reservation is None:
+            return False
+        # Kilit kaydın sahibine göre alınır. Sahibi yalnızca iptal izinde boştur, o zaman olay
+        # söyler. Sahip bir daha değişmediği için kilitten önce okunabilir.
+        workspace_id = _workspace_of(spending, reservation, result)
+        if workspace_id is None:
+            moment = (await connection.execute(select(func.clock_timestamp()))).scalar_one()
+        else:
+            moment = await lock_workspace(connection, workspace_id)
+        # Durum, kilit beklenirken değişmiş olabilir.
+        spending, reservation = await _load(connection, result, lock=True)
+        if spending is not None and spending.status != "reported":
+            await _report(connection, spending, result)
+        if reservation is not None:
+            if result.is_completed and reservation.status in ("open", "expired"):
+                await _settle(connection, reservation, result, moment)
+            elif not result.is_completed and reservation.status == "open":
+                await _close(connection, reservation.id, moment, status="cancelled")
+        return True
+
+
+async def _load(
+    connection: AsyncConnection, result: JobResult, *, lock: bool = False
+) -> tuple[Row[Any] | None, Row[Any] | None]:
+    rows = []
+    for table in (spendings, credit_reservations):
+        query = select(table).where(
+            table.c.source == result.source, table.c.ref_id == result.ref_id
+        )
+        if lock:
+            query = query.with_for_update()
+        rows.append((await connection.execute(query)).one_or_none())
+    return rows[0], rows[1]
+
+
+def _workspace_of(
+    spending: Row[Any] | None, reservation: Row[Any] | None, result: JobResult
+) -> uuid.UUID | None:
+    if reservation is not None:
+        owner: uuid.UUID = reservation.workspace_id
+        return owner
+    if spending is None or _is_trace(spending):
+        return result.workspace_id
+    member: uuid.UUID | None = spending.workspace_id
+    return member
+
+
+def _is_trace(spending: Row[Any]) -> bool:
+    """İptal rezervden önce geldiyse satırda işin sahibi yazmaz."""
+    return spending.workspace_id is None and spending.trial_session_id is None
+
+
+async def _report(connection: AsyncConnection, spending: Row[Any], result: JobResult) -> None:
+    values: dict[str, Any] = {
+        "status": "reported",
+        "reported_cost": result.reported_cost,
+        "counted_cost": result.counted_cost(
+            spending.estimated_cost, was_cancelled=spending.status == "cancelled"
+        ),
+    }
+    if _is_trace(spending):
+        values |= {
+            "workspace_id": result.workspace_id,
+            "trial_session_id": result.trial_session_id,
+            "is_free": result.trial_session_id is not None,
+        }
+    await connection.execute(
+        update(spendings)
+        .where(spendings.c.source == result.source, spendings.c.ref_id == result.ref_id)
+        .values(values)
+    )
+
+
+async def _settle(
+    connection: AsyncConnection, reservation: Row[Any], result: JobResult, moment: datetime
+) -> None:
+    credits_ = await read_credits(
+        connection,
+        reservation.workspace_id,
+        moment,
+        valid_since=min(reservation.created_at, moment),
+        without=reservation.id,
+    )
+    settlement = credits_.settle(
+        to_millicredits(result.cost), is_free=reservation.is_free, as_of=moment
+    )
+    if settlement.spent:
+        await connection.execute(
+            insert(credit_transactions),
+            [
+                {
+                    "workspace_id": reservation.workspace_id,
+                    "grant_id": grant_id,
+                    "type": "spend",
+                    "amount_millicredits": -amount,
+                    "reservation_id": reservation.id,
+                    "created_at": moment,
+                }
+                for grant_id, amount in settlement.spent
+            ],
+        )
+    if settlement.uncovered:
+        # Arada bir olması olağan. Sıklaşırsa tahmin düşük kalıyor ya da olaylar gecikiyordur.
+        logger.warning(
+            "billing.uncovered",
+            extra={"millicredits": settlement.uncovered, "reservation": reservation.status},
+        )
+    await _close(
+        connection,
+        reservation.id,
+        moment,
+        status="settled",
+        actual_millicredits=settlement.total,
+        uncovered_millicredits=settlement.uncovered,
+    )
+
+
+async def _close(
+    connection: AsyncConnection, reservation_id: uuid.UUID, moment: datetime, **values: Any
+) -> None:
+    await connection.execute(
+        update(credit_reservations)
+        .where(credit_reservations.c.id == reservation_id)
+        .values(closed_at=moment, **values)
+    )
