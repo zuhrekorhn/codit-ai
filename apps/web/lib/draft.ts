@@ -1,5 +1,6 @@
-// Girişe giden misafirin yarım kalan mesajı. Yalnızca bu sekmede, sessionStorage'da durur.
-// Kendiliğinden gönderilmesi için sohbetin hesaba bağlanmış olması gerekir (sendTo).
+// Girişe giden misafirin ya da kredisi yetmeyen üyenin yarım kalan mesajı. Yalnızca bu sekmede,
+// sessionStorage'da durur. Misafirinki ancak sohbeti hesaba bağlanınca kendiliğinden gönderilir
+// (sendTo). Üyeninki hiç kendiliğinden gönderilmez.
 type Draft = {
   // Girişle birlikte giden kimlik. Mesaj gönderilirken Idempotency-Key de budur, bu yüzden sayfa
   // yenilense bile ikinci bir cevap üretilmez.
@@ -8,6 +9,8 @@ type Draft = {
   expiresAt: number;
   // Gönderileceği sohbet, null ise yeni sohbet. Alan yoksa mesaj yalnızca kutuya yazılır.
   sendTo?: string | null;
+  // Yazılacağı sohbet, null ise yeni sohbet. Alan yoksa ilk açılan sohbetin kutusuna yazılır.
+  writeTo?: string | null;
 };
 
 const KEY = "codit_draft";
@@ -16,6 +19,11 @@ const ONE_HOUR = 60 * 60_000;
 
 export function saveDraft(id: string, text: string) {
   write({ id, text, expiresAt: Date.now() + ONE_HOUR });
+}
+
+// Geri dönen mesaj sayfa yenilenince de kutuda durur. Gönderilince ya da kutu boşaltılınca silinir.
+export function keepDraft(id: string, text: string, conversationId: string | null) {
+  write({ id, text, expiresAt: Date.now() + ONE_HOUR, writeTo: conversationId });
 }
 
 // Sohbet hesaba bağlandı. Yalnızca girişi başlatan mesaj gönderilebilir hale gelir.
@@ -28,6 +36,9 @@ export function confirmDraft(id: string, conversationId: string | null) {
 export function takeDraft(conversationId: string | null) {
   const draft = read();
   if (!draft) return null;
+  if (draft.writeTo !== undefined) {
+    return draft.writeTo === conversationId ? { ...draft, shouldSend: false } : null;
+  }
   if (draft.sendTo === undefined) {
     clearDraft();
     return { ...draft, shouldSend: false };

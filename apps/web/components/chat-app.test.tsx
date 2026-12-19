@@ -15,6 +15,8 @@ type Call = { path: string; method: string; query: URLSearchParams; body: string
 let calls: Call[];
 // Adrese göre verilecek cevap. Her test kendi cevaplarını yazar.
 let replies: Record<string, (call: Call) => Response | Promise<Response>>;
+// Kredi okumaları calls'a yazılmaz. null ise billing çalışmıyordur.
+let credits: { available_millicredits: number; reserved_millicredits: number } | null;
 // Listenin sonu ekrana girmiş gibi yapar.
 let reachEnd: () => void;
 
@@ -49,8 +51,10 @@ const turn = (question: string, answer: string) => {
 };
 
 beforeEach(() => {
+  sessionStorage.clear();
   refresh.mockClear();
   calls = [];
+  credits = null;
   replies = {
     [`${LIST}/c1`]: () => Response.json(first.items[0]),
     [`${LIST}/c2`]: () => Response.json(first.items[1]),
@@ -60,6 +64,10 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", async (request: Request) => {
     const { pathname: path, searchParams: query } = new URL(request.url);
+    if (path === "/api/v1/workspaces/w1/credits") {
+      if (credits) return Response.json({ ...credits, next_expiry: null });
+      return Response.json({ code: "service_unavailable" }, { status: 503 });
+    }
     const body = request.method === "GET" ? "" : await request.text();
     const call = { path, method: request.method, query, body };
     calls.push(call);
@@ -497,4 +505,133 @@ test("zorunlu onay eksikse sayfa yenilenir ve onay ekranı açılır", async () 
   fireEvent.keyDown(box(), { key: "Enter" });
 
   await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+});
+
+const account = (name: string) => sidebar().findByRole("button", { name });
+const refuse = (code: string, status: number) => {
+  const reply = () => Response.json({ code }, { status });
+  replies[LIST.replace("GET", "POST")] = reply;
+  replies[`${LIST.replace("GET", "POST")}/c1/messages`] = reply;
+};
+const write = (text: string) => {
+  fireEvent.change(box(), { target: { value: text } });
+  fireEvent.keyDown(box(), { key: "Enter" });
+};
+
+test("kalan kredi adın altında görünür, süren cevaba ayrılan da sayılır", async () => {
+  credits = { available_millicredits: 1_400_900, reserved_millicredits: 12_000 };
+  open();
+
+  expect((await account("Ayşe, 1.412 kredi: hesap menüsü")).textContent).toContain("1.412 kredi");
+});
+
+test("kredi okunamazsa yalnızca ad görünür", async () => {
+  open();
+
+  expect((await account("Ayşe: hesap menüsü")).textContent).not.toContain("kredi");
+});
+
+test("cevap bitince kalan kredi yenilenir", async () => {
+  credits = { available_millicredits: 500_000, reserved_millicredits: 0 };
+  open();
+  await account("Ayşe, 500 kredi: hesap menüsü");
+  const send = await ask("Merhaba");
+  credits = { available_millicredits: 497_000, reserved_millicredits: 0 };
+  await send(sse("meta", META) + sse("done", { finish_reason: "stop", model_id: META.model_id }));
+
+  await vi.waitFor(() => account("Ayşe, 497 kredi: hesap menüsü"), { timeout: 4000 });
+});
+
+test.each([
+  [0, 0, "Kredin bitti."],
+  [999, 0, "Kredin bitti."],
+  [7_000, 0, "Kredin bu mesaja yetmiyor."],
+  [0, 30_000, "Kredinin bir bölümü başka bir cevap için ayrıldı."],
+])("%i milikredi ve %i ayrılmışken neden yazılır", async (available, reserved, title) => {
+  credits = { available_millicredits: available, reserved_millicredits: reserved };
+  refuse("insufficient_credit", 402);
+  open();
+  write("Uzun uzun yazdığım soru");
+
+  await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain(title));
+  expect(box().value).toBe("Uzun uzun yazdığım soru");
+});
+
+test.each([
+  ["free_workspace_limit_reached", "Bugünkü ücretsiz kullanımın doldu."],
+  ["free_daily_limit_reached", "Bugünkü ücretsiz kullanım doldu."],
+  ["daily_spending_limit_reached", "Bugün yeni mesaj alamıyoruz."],
+  ["spending_capacity_busy", "Şu an yoğunluk var."],
+])("%s kendi metniyle anlatılır", async (code, title) => {
+  refuse(code, 429);
+  open();
+  write("Merhaba");
+
+  expect((await screen.findByRole("alert")).textContent).toContain(title);
+});
+
+test("kredi yüzünden dönen metin sayfa yenilenince de o sohbetin kutusunda durur", async () => {
+  refuse("insufficient_credit", 402);
+  open();
+  go("Gezi planı");
+  await screen.findByText("Kolezyum'a git.", VISIBLE);
+  write("Peki akşam?");
+  await screen.findByRole("alert");
+
+  // İki kez yenilenir, ilk yenileme metni tüketmemeli.
+  for (let i = 0; i < 2; i++) {
+    cleanup();
+    open();
+    await screen.findByText("Kolezyum'a git.", VISIBLE);
+    await vi.waitFor(() => expect(box().value).toBe("Peki akşam?"));
+  }
+  go("Kod sorusu");
+  await screen.findByText("Virgül eksik.", VISIBLE);
+  expect(box().value).toBe("");
+});
+
+test("silinen metin yenileyince geri gelmez", async () => {
+  refuse("insufficient_credit", 402);
+  open();
+  write("Vazgeçtiğim soru");
+  await screen.findByRole("alert");
+  fireEvent.change(box(), { target: { value: "" } });
+
+  cleanup();
+  open();
+  expect(box().value).toBe("");
+});
+
+test("uzun sohbette yetmeyen mesaj yeni sohbete taşınır", async () => {
+  credits = { available_millicredits: 7_000, reserved_millicredits: 0 };
+  refuse("insufficient_credit", 402);
+  open();
+  go("Gezi planı");
+  await screen.findByText("Kolezyum'a git.", VISIBLE);
+  write("Peki akşam?");
+  fireEvent.click(await screen.findByRole("button", { name: "Yeni sohbette yaz" }));
+
+  expect(location.pathname).toBe("/");
+  await vi.waitFor(() => expect(box().value).toBe("Peki akşam?"));
+  expect(screen.queryByText("Kolezyum'a git.", VISIBLE)).toBeNull();
+});
+
+test("elle seçilen modelde Otomatik'e geçmek önerilir, geçince mesaj otomatik seçimle gider", async () => {
+  credits = { available_millicredits: 7_000, reserved_millicredits: 0 };
+  replies[messagesOf("c1")] = () => turn("Roma'da ne yapayım?", "Kolezyum'a git.");
+  const manual = { ...first.items[0]!, selection_mode: "manual", selected_model_id: ANSWERING.id };
+  replies[`${LIST}/c1`] = () => Response.json(manual);
+  replies[`${LIST.replace("GET", "PATCH")}/c1`] = () => Response.json(first.items[0]);
+  refuse("insufficient_credit", 402);
+  open();
+  go("Gezi planı");
+  await screen.findByText("Kolezyum'a git.", VISIBLE);
+  write("Peki akşam?");
+  fireEvent.click(await screen.findByRole("button", { name: "Otomatik'e geç" }));
+
+  await screen.findByRole("button", { name: "Model: Otomatik" });
+  const change = calls.find(({ method }) => method === "PATCH");
+  expect(JSON.parse(change!.body)).toMatchObject({ selection_mode: "auto" });
+  expect(screen.queryByRole("button", { name: "Otomatik'e geç" })).toBeNull();
+  expect(box().value).toBe("Peki akşam?");
 });

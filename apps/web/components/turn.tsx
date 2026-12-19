@@ -1,6 +1,7 @@
 // Bir soru ve cevabı. Soru kullanıcının yazdığı gibi düz metin, cevap markdown olarak görünür.
 import { memo, type ReactNode } from "react";
 
+import { isSpendingCode } from "@/lib/credits";
 import { failedText, ratingFailedText, regenerateFailedText } from "@/lib/problem-text";
 import { type Answer, isSuccessful, type Turn } from "@/lib/turns";
 import { useModelName } from "@/lib/use-models";
@@ -54,7 +55,8 @@ export const TurnView = memo(function TurnView(props: Props) {
         {answer !== turn.answer && (
           <Note>{`Sohbet bu cevapla değil, ${turn.answer.variant}. cevapla devam ediyor.`}</Note>
         )}
-        {(isFailed || regenerateFailed) && (
+        {/* Kredi uyarısı burada değil, yazı kutusunun üstünde çıkar. */}
+        {(isFailed || (regenerateFailed && !isSpendingCode(regenerateFailed.code))) && (
           <p role="alert" className="text-sm text-destructive">
             {isFailed
               ? "Bu cevap yüklenemedi. Biraz sonra yeniden dene."

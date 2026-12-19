@@ -7,7 +7,6 @@ const REJECTED: Record<string, string> = {
   service_unavailable: "Şu an yoğunluk var. Biraz sonra yeniden gönder.",
   rate_limited: "Çok hızlı mesaj gönderdin. Biraz bekleyip yeniden dene.",
   answer_in_progress: "Bu sohbette başka bir cevap hazırlanıyor. O bitince yeniden gönder.",
-  insufficient_credit: "Kredin bu mesaja yetmiyor.",
   too_long: "Mesajın çok uzun. En fazla 100.000 karakter yazabilirsin.",
   context_too_long: "Mesajın bu model için çok uzun. Kısaltıp yeniden dene.",
   model_not_available: "Seçtiğin model artık kullanılamıyor. Mesaj kutusundan başka bir model seç.",
@@ -59,7 +58,6 @@ export function ratingFailedText(code: string) {
 export function regenerateFailedText(code: string) {
   const isSameText = [
     "unauthenticated",
-    "insufficient_credit",
     "context_too_long",
     "model_not_available",
     "rate_limited",

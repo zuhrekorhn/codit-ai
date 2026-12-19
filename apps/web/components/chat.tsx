@@ -1,19 +1,23 @@
 // Sohbet ekranı. Parçaları bir araya getirir, durum lib/use-chat.ts'tedir.
 "use client";
 import { ArrowDown } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
+import { isSpendingCode } from "@/lib/credits";
+import { keepDraft } from "@/lib/draft";
 import { modelFailedText, rejectedText } from "@/lib/problem-text";
 import type { Turn } from "@/lib/turns";
 import { type ChatEvents, type SavedChat, useChat } from "@/lib/use-chat";
+import { useCredits } from "@/lib/use-credits";
 import { useFollowBottom } from "@/lib/use-follow-bottom";
 
 import { Composer, isTouchScreen } from "./composer";
 import { ClosedModelNote, ModelPicker } from "./model-picker";
 import { OlderMessages } from "./older-messages";
 import { SignupDialog } from "./signup-dialog";
+import { SpendingNotice } from "./spending-notice";
 import { TurnView } from "./turn";
 
 const STARTERS = [
@@ -30,9 +34,11 @@ type Props = {
   saved?: SavedChat;
   // Kutunun altında, yapay zekâ uyarısından sonra yazılan not.
   notice?: ReactNode;
+  // Misafirde yoktur.
+  onNewChat?: () => void;
 } & ChatEvents;
 
-export function Chat({ name, workspaceId, saved, notice, ...events }: Props) {
+export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }: Props) {
   const isGuest = workspaceId === null;
   const chat = useChat(workspaceId, saved, events);
   const { turns, conversationId, olderCursor, rejected, draft, setDraft, isBusy, send } = chat;
@@ -41,6 +47,22 @@ export function Chat({ name, workspaceId, saved, notice, ...events }: Props) {
   const isEmpty = turns.length === 0;
   const isExhausted = isGuest && rejected?.code === "trial_exhausted";
   const [isSignupClosed, setIsSignupClosed] = useState(false);
+  const refusedCode = rejected ? rejected.code : turns.at(-1)?.regenerateFailed?.code;
+  const spendingCode = isSpendingCode(refusedCode) ? refusedCode : undefined;
+
+  // Cevap bitti, harcanan kredi birazdan düşer.
+  const { refreshSoon } = useCredits();
+  const wasBusy = useRef(isBusy);
+  useEffect(() => {
+    if (wasBusy.current && !isBusy) refreshSoon();
+    wasBusy.current = isBusy;
+  }, [isBusy, refreshSoon]);
+
+  // Yazılan metin de yeni sohbete taşınır.
+  function moveToNewChat(key: string) {
+    keepDraft(key, draft, null);
+    onNewChat?.();
+  }
 
   return (
     <>
@@ -107,7 +129,20 @@ export function Chat({ name, workspaceId, saved, notice, ...events }: Props) {
             </Button>
           </div>
         )}
-        {rejected && !isExhausted && <Rejected code={rejected.code} isGuest={isGuest} />}
+        {spendingCode && (
+          <SpendingNotice
+            code={spendingCode}
+            isGuest={isGuest}
+            question={rejected ? { key: rejected.key, text: draft } : undefined}
+            onAuto={chat.model.modelId ? () => void chat.model.choose(null) : undefined}
+            onNewChat={
+              onNewChat && rejected && !isEmpty ? () => moveToNewChat(rejected.key) : undefined
+            }
+          />
+        )}
+        {rejected && !isExhausted && !spendingCode && (
+          <Rejected code={rejected.code} isGuest={isGuest} />
+        )}
         {isExhausted && (
           <p role="status" className="mb-2 px-2 text-sm">
             {rejectedText(rejected.code, isGuest)}{" "}

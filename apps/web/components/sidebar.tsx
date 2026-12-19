@@ -18,6 +18,8 @@ import {
 } from "@codit/ui/components/dropdown-menu";
 import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@codit/ui/components/sheet";
 
+import { creditsText } from "@/lib/credits";
+import { useCredits } from "@/lib/use-credits";
 import type { ConversationList } from "@/lib/use-conversations";
 
 import { type Action, ConversationDialog, ConversationMenu } from "./conversation-actions";
@@ -157,13 +159,16 @@ function Panel({ name, list, activeId, onOpen, onDelete }: Props) {
 }
 
 function AccountMenu({ name }: { name: string }) {
+  const { credits } = useCredits();
+  // Süren cevaba ayrılan kredi de sayılır, yoksa sayı cevap boyunca düşüp sonra geri çıkardı.
+  const left = credits && creditsText(credits.available + credits.reserved);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           className="h-10 min-w-0 flex-1 justify-start px-2 font-normal has-[>svg]:px-2"
-          aria-label={`${name}: hesap menüsü`}
+          aria-label={`${left ? `${name}, ${left}` : name}: hesap menüsü`}
           title={name}
         >
           <span
@@ -172,7 +177,10 @@ function AccountMenu({ name }: { name: string }) {
           >
             {name.trim().charAt(0).toLocaleUpperCase("tr")}
           </span>
-          <span className="min-w-0 flex-1 truncate text-left">{name}</span>
+          <span className="flex min-w-0 flex-1 flex-col text-left leading-tight">
+            <span className="truncate">{name}</span>
+            {left && <span className="text-xs text-muted-foreground tabular-nums">{left}</span>}
+          </span>
           <ChevronsUpDown className="text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
