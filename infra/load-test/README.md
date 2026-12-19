@@ -64,3 +64,5 @@ Cevap sınırı bir `chat` kopyasınındır. LiteLLM'in iki ve üç kopyalı den
 ### Bulduğum eksik
 
 `model`'in Redis bağlantı havuzu 100 bağlantıyla sınırlı ve dolunca beklemeden hata veriyor. Kopya başına 200 akışta tek tük, 500 akışta neredeyse her cevapta oluyor. Durdurma yarım saniye sonra yeniden denendiği için yük altında da çalıştı. Harcama kaydı ise bazen yazılamıyor. O sırada `model` çökerse cevabın tutarı bilinmeyen kalabilir.
+
+Bunu #449'da düzelttim. Havuz doluysa istek artık sıra bekliyor. Yukarıdaki ölçümler düzeltmeden önceki halin sonuçları.

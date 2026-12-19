@@ -2,9 +2,7 @@
 
 import uuid
 
-from redis.asyncio import Redis
-from redis.asyncio.retry import Retry
-from redis.backoff import NoBackoff
+from codit_platform.redis_client import create_redis
 from redis.exceptions import RedisError
 
 from model_service.ports.claims import ClaimsUnavailableError
@@ -16,14 +14,9 @@ TIMEOUT_SECONDS = 2.0
 
 class RedisClaims:
     def __init__(self, url: str) -> None:
-        self._redis = Redis.from_url(
-            url,
-            socket_connect_timeout=TIMEOUT_SECONDS,
-            socket_timeout=TIMEOUT_SECONDS,
-            # Tekrar deneme bilerek kapalı. İlk istek mesajı ayırıp cevabı yolda kaybolursa
-            # ikincisi "zaten var" derdi ve hiç cevaplanmamış mesaj tekrar sanılırdı.
-            retry=Retry(NoBackoff(), 0),
-        )
+        # create_redis tekrar denemez. İlk istek mesajı ayırıp cevabı yolda kaybolursa
+        # ikincisi "zaten var" derdi ve hiç cevaplanmamış mesaj tekrar sanılırdı.
+        self._redis = create_redis(url, timeout_seconds=TIMEOUT_SECONDS)
 
     async def aclose(self) -> None:
         await self._redis.aclose()

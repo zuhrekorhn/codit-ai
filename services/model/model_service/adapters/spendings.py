@@ -3,10 +3,8 @@
 import logging
 import uuid
 
+from codit_platform.redis_client import create_redis
 from pydantic import TypeAdapter, ValidationError
-from redis.asyncio import Redis
-from redis.asyncio.retry import Retry
-from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
 
 from model_service.domain.spending import CompletionSpending
@@ -16,7 +14,8 @@ logger = logging.getLogger(__name__)
 
 # chat harcamayı en geç bu süre içinde sorar (contracts/openapi/model.yaml).
 SPENDING_TTL_SECONDS = 24 * 60 * 60
-# Yazma cevabı bekletir. Redis yavaşlarsa kullanıcı en çok bu kadar bekler.
+# Yazma cevabı bekletir. Redis yavaşlarsa kullanıcı sırada, bağlanırken ve cevapta en çok bu
+# kadar bekler.
 TIMEOUT_SECONDS = 1.0
 
 _SPENDING = TypeAdapter(CompletionSpending)
@@ -24,12 +23,7 @@ _SPENDING = TypeAdapter(CompletionSpending)
 
 class RedisSpendings:
     def __init__(self, url: str) -> None:
-        self._redis = Redis.from_url(
-            url,
-            socket_connect_timeout=TIMEOUT_SECONDS,
-            socket_timeout=TIMEOUT_SECONDS,
-            retry=Retry(NoBackoff(), 0),
-        )
+        self._redis = create_redis(url, timeout_seconds=TIMEOUT_SECONDS)
 
     async def aclose(self) -> None:
         await self._redis.aclose()

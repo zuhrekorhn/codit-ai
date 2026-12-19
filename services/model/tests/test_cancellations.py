@@ -1,5 +1,6 @@
 """Durdurma işaretleri, gerçek Redis ile."""
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
 
@@ -46,6 +47,15 @@ async def test_isaret_bir_saat_sonra_silinir(
     async with Redis.from_url(redis_url) as redis:
         (key,) = [key async for key in redis.scan_iter(match=f"*{message_id}*")]
         assert 3_590 <= await redis.ttl(key) <= 3_600
+
+
+async def test_cok_sayida_cevap_ayni_anda_bakabilir(cancellations: RedisCancellations) -> None:
+    message_id = uuid.uuid4()
+    await cancellations.request(message_id)
+
+    answers = await asyncio.gather(*(cancellations.requested(message_id) for _ in range(500)))
+
+    assert answers == [True] * 500
 
 
 async def test_redise_ulasilamazsa_hata_verilir() -> None:
