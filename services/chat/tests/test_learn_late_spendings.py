@@ -79,6 +79,7 @@ class Failures:
                 (TextPart("Soru"),),
                 answer_id,
                 Selection("auto", None, MODEL, None, None, "none"),
+                reservation_id=uuid.uuid4(),
             ),
             RequestKey(uuid.uuid4(), "hash"),
         )

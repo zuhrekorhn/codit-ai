@@ -26,7 +26,7 @@
         "workspace_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null." },
         "user_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null." },
         "trial_session_id": { "type": ["string", "null"], "format": "uuid", "description": "Üye mesajında null." },
-        "reservation_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null. billing o mesajda kredi düşmez, tutarı günlük harcama frenine yazar. Kredi bağlanana kadar (#319) üye mesajında da null olabilir." },
+        "reservation_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null. billing o mesajda kredi düşmez, tutarı günlük harcama frenine yazar. Üye mesajında hep doludur." },
         "model_id": { "type": "string", "format": "uuid" },
         "platform_cost": { "type": "integer", "minimum": 0, "description": "Platformun ödediği ek tutar, USD mikro-cent: başarısız denemeler ve yarıda kalan düşünme. cost'un içinde değildir, ona eklenir. Her zaman tahmindir. billing bunu krediden düşmez ama günlük harcama frenine sayar, usage toplam maliyete katar. Eski olaylarda alan yoktur, o zaman 0 sayılır." },
         "cost_notes": { "type": "array", "uniqueItems": true, "items": { "enum": ["counted_text", "hidden_thinking", "no_usage_reported", "failed_attempt", "cost_unknown"] }, "description": "Tutarın neden tahmini ya da eksik olduğu. Değerlerin anlamı README.md'de, \"Maliyet notları\" bölümünde. Boş liste tutarın kesin olduğunu söyler. Alan hiç yoksa olay eskidir, usage notu kendisi çıkarır." },
@@ -57,7 +57,7 @@
             "selection_mode": { "enum": ["auto", "manual"] },
             "workspace_id": { "type": "string" },
             "user_id": { "type": "string" },
-            "reservation_id": { "type": ["string", "null"], "description": "Kredi sistemi bağlanana kadar üye mesajında da null olabilir. Rezervi ve fren kaydı olmayan olayı billing atlar. #319 işinde üye mesajında yeniden zorunlu olacak." },
+            "reservation_id": { "type": "string" },
             "trial_session_id": { "type": "null" }
           },
           "if": { "properties": { "selection_mode": { "const": "manual" } } },

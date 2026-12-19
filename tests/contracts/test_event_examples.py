@@ -134,9 +134,10 @@ TRIAL = "message.completed.v1/valid-trial.json"
 TRIED = "model.tried.v1/valid-answered.json"
 
 INVALID_CASES = {
-    # Üye mesajında rezerv Faz 5'e kadar boş olabilir (kredi yok); geçerli örnek:
-    # valid-member-before-credit.json. Faz 5'te "üye mesajında rezerv boş olamaz"
-    # durumu buraya geri eklenecek.
+    "üye mesajında rezerv boş olamaz": changed(MEMBER, set_payload("reservation_id", None)),
+    "hata veren üye mesajında rezerv boş olamaz": changed(
+        "message.failed.v1/valid-member-after-fallback.json", set_payload("reservation_id", None)
+    ),
     "üye mesajında çalışma alanı boş olamaz": changed(MEMBER, set_payload("workspace_id", None)),
     "deneme mesajında rezerv olamaz": changed(
         TRIAL, set_payload("reservation_id", "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c99")

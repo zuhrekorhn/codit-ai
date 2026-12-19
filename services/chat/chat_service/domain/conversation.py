@@ -63,7 +63,7 @@ class NewTurn:
     question: Content
     answer_id: uuid.UUID
     selection: Selection
-    # billing'in ayırdığı kredi. Faz 5'e kadar boştur.
+    # billing'in ayırdığı kredi. Misafirde boştur.
     reservation_id: uuid.UUID | None = None
 
 
