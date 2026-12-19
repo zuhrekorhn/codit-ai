@@ -490,6 +490,10 @@ uv run python scripts/smoke_check.py
 
 Bir kontrol bile düşerse betik 1 koduyla kapanır. Hangi parçanın neden düştüğünü satırın kendisi söyler. Ayrıntı için `docker compose logs <parça>` kullanılır. Parçaları açtıktan hemen sonra çalıştırınca worker'lar RabbitMQ'ya henüz bağlanmamış olabilir. O zaman birkaç saniye sonra tekrar çalıştırmak yeter.
 
+## Yük denemesi
+
+Aynı anda çok kişi yazınca neyin tıkandığını ayrı bir kurulumda ölçüyorum. Komutlar ve sonuçlar [load-test/README.md](load-test/README.md) dosyasında.
+
 ## İmajların güvenlik taraması
 
 Servislerin imajlarında benim kodumun yanında Debian'ın ve Python'un paketleri de var. Bu paketlerde bulunan güvenlik açıkları CVE numarasıyla herkese açık listelerde yayımlanır. [Grype](https://github.com/anchore/grype), imajdaki paketlerin sürümlerini bu listelerle karşılaştırır.

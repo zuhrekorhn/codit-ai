@@ -38,7 +38,7 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
    - `usage` sözleşmesinin küçük hali (#15), Dashboard ve API istek kayıtları. Veriler zaten toplanıyor, eksik olan okuma ucu ve ekran.
    - Bugün kayda girmeyen harcamaları eklemek (#400–#407). "Dene" istekleri, başarısız denemeler, yarıda kalan düşünme ve kopan bağlantı. Kesin bilemediğim tutarı tahmin edip nedeniyle birlikte göstereceğim.
    - Aynı günlerde LiteLLM üzerinden bir iki görsel denemesi. Hangi görsel modelinin açık olduğunu, kaç token tuttuğunu ve ne kadar sürdüğünü görmem gerekiyor. 4. adımın fiyatı ve kredi izni buna dayanacak.
-   - Sahte modelle yerel yük denemesi. `chat`'in tek kopyası aynı anda en fazla 200 cevap üretiyor, 201. istek geri çevriliyor. Sınırı ayara bağlayacağım, `chat` ve `model`'i ikişer kopya çalıştıracağım ve ilk nerenin tıkandığına bakacağım. 1.000 kişilik hedefe buradan çıkan sonuçla gideceğim.
+   - Sahte modelle yerel yük denemesi. Bunu bitirdim (#315). `chat`'in tek kopyası aynı anda en fazla 200 cevap üretiyor, sınır artık ayardan geliyor. 1.000 eşzamanlı cevap için iki `chat`, dört `model` ve üç LiteLLM kopyası yetti. Ölçümler [infra/load-test/README.md](../infra/load-test/README.md) dosyasında. 1.000 kişilik hedefi bu sayılarla planlayacağım ve denemeyi sunucuda tekrarlayacağım.
    - `usage` sözleşmesini yazarken, bir cevabın birden fazla ücretli çağrı yapabileceğini baştan hesaba katmak. Web araması, özet ve görev türü tahmini ek ücret getirecek, bugünkü tablo mesaj başına tek çağrı tutuyor.
 3. **Kredinin çekirdeği** (Faz 5). Çıktı: kredisi ya da günlük fren dolunca duran sohbet.
    - `billing` sözleşmesi (#14), kredi defteri, rezerv ve kesinleştirme.

@@ -1,0 +1,28 @@
+# Yük denemesinin yönlendirme tablosu. Tek farkı chat'in iki kopyasının ayrı ayrı yazması.
+# Asıl tablo infra/traefik/dynamic/ klasöründe, hız sınırı da orayla aynı.
+http:
+  routers:
+    chat:
+      entryPoints: [web]
+      rule: PathPrefix(`/v1/workspaces/`)
+      service: chat
+      middlewares: [ip-rate-limit]
+  middlewares:
+    ip-rate-limit:
+      rateLimit:
+        average: 50
+        period: 1s
+        burst: 100
+        sourceCriterion:
+          ipStrategy:
+            depth: 1
+  services:
+    chat:
+      loadBalancer:
+        servers:
+          - url: http://codit-yuk-chat-1:8000
+          - url: http://codit-yuk-chat-2:8000
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
