@@ -311,3 +311,115 @@ async def test_servis_yalnizca_kendi_isi_icin_yer_ayirir(sign_in: SignIn) -> Non
 
 async def test_kullanici_rezerv_acamaz(admin: AsyncClient) -> None:
     assert _problem(await _reserve(admin)) == (403, "forbidden")
+
+
+async def _cancel(client: AsyncClient, ref_id: str, source: str = "chat") -> Response:
+    return await client.post(f"{URL}/cancel", json={"source": source, "ref_id": ref_id})
+
+
+async def test_iptal_ayrilan_krediyi_hemen_geri_verir(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    kept, dropped = _body(), _body()
+    await chat.post(URL, json=kept)
+    await chat.post(URL, json=dropped)
+
+    # Tekrar gelen iptal bir şey değiştirmez.
+    responses = [await _cancel(chat, dropped["ref_id"]) for _ in range(2)]
+
+    assert [(r.status_code, r.text) for r in responses] == [(204, "")] * 2
+    credits_ = await _credits(engine)
+    assert (credits_.available, credits_.reserved) == (400_000, 100_000)
+    counted = {str(row["ref_id"]): row["counted_cost"] for row in await _rows(engine, spendings)}
+    assert counted == {kept["ref_id"]: COST, dropped["ref_id"]: 0}
+    assert _problem(await chat.post(URL, json=dropped)) == (409, "reservation_cancelled")
+
+
+async def test_misafirin_yeri_de_geri_verilir(chat: AsyncClient, engine: AsyncEngine) -> None:
+    body = _body(**GUEST)
+    await chat.post(URL, json=body)
+
+    assert (await _cancel(chat, body["ref_id"])).status_code == 204
+    [spending] = await _rows(engine, spendings)
+    assert (spending["status"], spending["counted_cost"]) == ("cancelled", 0)
+
+
+async def test_rezervden_once_gelen_iptal_rezervi_actirmaz(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    body = _body()
+
+    assert (await _cancel(chat, body["ref_id"])).status_code == 204
+    assert _problem(await chat.post(URL, json=body)) == (409, "reservation_cancelled")
+    assert _problem(await chat.post(URL, json=body | GUEST)) == (409, "reservation_cancelled")
+    assert await _rows(engine, credit_reservations) == []
+
+
+async def test_iptal_ile_rezerv_yarisinca_acik_yer_kalmaz(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    bodies = [_body(estimated_cost=1), _body(estimated_cost=1), _body(**GUEST)] * 4
+    bodies = [body | {"ref_id": str(uuid.uuid4())} for body in bodies]
+
+    await asyncio.gather(
+        *(chat.post(URL, json=body) for body in bodies),
+        *(_cancel(chat, body["ref_id"]) for body in bodies),
+    )
+
+    assert {row["status"] for row in await _rows(engine, spendings)} == {"cancelled"}
+    assert {row["status"] for row in await _rows(engine, credit_reservations)} <= {"cancelled"}
+
+
+async def test_kilit_bekleyen_rezerv_o_sirada_gelen_iptali_gorur(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    body = _body()
+    async with engine.begin() as connection:
+        await lock_workspace(connection, WORKSPACE)
+        waiting = asyncio.create_task(chat.post(URL, json=body))
+        await asyncio.sleep(0.5)
+        assert not waiting.done()
+        assert (await _cancel(chat, body["ref_id"])).status_code == 204
+
+    assert _problem(await waiting) == (409, "reservation_cancelled")
+    assert await _rows(engine, credit_reservations) == []
+
+
+@pytest.mark.parametrize(
+    ("reservation", "spending", "counted"),
+    [
+        ({"status": "expired"}, {}, 0),
+        (
+            {"status": "settled", "actual_millicredits": 9, "uncovered_millicredits": 0},
+            {"status": "reported", "reported_cost": 900, "counted_cost": 900},
+            900,
+        ),
+    ],
+    ids=["süresi dolmuş", "kesinleşmiş"],
+)
+async def test_iptal_kapanmis_rezervi_degistirmez(
+    chat: AsyncClient,
+    engine: AsyncEngine,
+    reservation: dict[str, Any],
+    spending: dict[str, Any],
+    counted: int,
+) -> None:
+    body = _body()
+    await chat.post(URL, json=body)
+    async with engine.begin() as connection:
+        closed = update(credit_reservations).values(closed_at=func.now(), **reservation)
+        await connection.execute(closed)
+        if spending:
+            await connection.execute(update(spendings).values(**spending))
+
+    assert (await _cancel(chat, body["ref_id"])).status_code == 204
+
+    [row] = await _rows(engine, credit_reservations)
+    assert row["status"] == reservation["status"]
+    assert [row["counted_cost"] for row in await _rows(engine, spendings)] == [counted]
+
+
+async def test_servis_baskasinin_rezervini_iptal_edemez(chat: AsyncClient) -> None:
+    response = await _cancel(chat, str(uuid.uuid4()), source="media")
+
+    assert _problem(response) == (403, "forbidden")

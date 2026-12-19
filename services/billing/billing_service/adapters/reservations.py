@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 
 from codit_platform.http_client import ServiceUnavailableError
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -22,6 +22,7 @@ from billing_service.domain.reservation import (
     ReservationCancelledError,
     ReservationConflictError,
     ReservationRequest,
+    ReservationSource,
     spending_day,
 )
 
@@ -35,6 +36,52 @@ class SqlReservations:
             if request.workspace_id is None:
                 return await _open_for_guest(connection, request)
             return await _open_for_member(connection, request, request.workspace_id)
+
+    async def cancel(self, source: ReservationSource, ref_id: uuid.UUID) -> None:
+        async with short_transaction(self._engine) as connection:
+            if await _leave_trace(connection, source, ref_id):
+                return
+            # Kayıt var, ama sahibi ve durumu ancak okununca bilinir. Sahibi bir daha değişmez,
+            # bu yüzden kilitten önce okunabilir.
+            this = (spendings.c.source == source, spendings.c.ref_id == ref_id)
+            workspace_id = await connection.scalar(select(spendings.c.workspace_id).where(*this))
+            if workspace_id is not None:
+                await lock_workspace(connection, workspace_id)
+            cancelled = (
+                update(spendings)
+                .where(*this, spendings.c.status == "open")
+                .values(status="cancelled", counted_cost=0)
+            )
+            await connection.execute(cancelled)
+            await connection.execute(
+                update(credit_reservations)
+                .where(
+                    credit_reservations.c.source == source,
+                    credit_reservations.c.ref_id == ref_id,
+                    credit_reservations.c.status == "open",
+                )
+                .values(status="cancelled", closed_at=func.clock_timestamp())
+            )
+
+
+async def _leave_trace(
+    connection: AsyncConnection, source: ReservationSource, ref_id: uuid.UUID
+) -> bool:
+    """Kayıt yoksa iptal izi yazar. Varsa dokunmaz ve False döner."""
+    moment = (await connection.execute(select(func.clock_timestamp()))).scalar_one()
+    statement = insert(spendings).values(
+        source=source,
+        ref_id=ref_id,
+        day=spending_day(moment),
+        is_free=False,
+        estimated_cost=0,
+        counted_cost=0,
+        status="cancelled",
+        created_at=moment,
+        expires_at=moment,
+    )
+    saved = statement.on_conflict_do_nothing().returning(spendings.c.ref_id)
+    return await connection.scalar(saved) is not None
 
 
 async def _open_for_guest(connection: AsyncConnection, request: ReservationRequest) -> Reservation:

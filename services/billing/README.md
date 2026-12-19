@@ -1,6 +1,6 @@
 # billing servisi
 
-Durum: veritabanı tasarımı [SCHEMA.md](SCHEMA.md) dosyasında, HTTP sözleşmesi `contracts/openapi/billing.yaml` dosyasında. Defter tabloları ve kredi uçları hazır (#316): bakiye, hareket listesi, elle kredi verme, geri alma ve denetim kaydı. Servisler mesajdan önce krediden yer ayırabiliyor (#467). İptal (#468), süresi dolanları kapatan iş (#469) ve olayları işleyen süreç (#318) henüz yok.
+Durum: veritabanı tasarımı [SCHEMA.md](SCHEMA.md) dosyasında, HTTP sözleşmesi `contracts/openapi/billing.yaml` dosyasında. Defter tabloları ve kredi uçları hazır (#316): bakiye, hareket listesi, elle kredi verme, geri alma ve denetim kaydı. Servisler mesajdan önce krediden yer ayırabiliyor (#467) ve modele gidilmediyse onu geri verebiliyor (#468). Süresi dolanları kapatan iş (#469) ve olayları işleyen süreç (#318) henüz yok.
 
 ## Sorumluluk
 Kredi defteri, rezerv ve kesinleştirme, günlük harcama freni, abonelik ve paketler, ödeme, e-Arşiv fatura.
