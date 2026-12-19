@@ -65,7 +65,7 @@ info:
     Bu servisin döndürebileceği hata kodları: unauthenticated, profile_required (401),
     insufficient_credit (402), forbidden, feature_not_in_plan (403, #324 işinden sonra),
     not_found (404), reservation_cancelled, reservation_conflict, workspace_closed,
-    grant_not_revocable, nothing_to_revoke, request_in_progress (409), validation_failed,
+    grant_not_revocable, nothing_to_revoke (409), validation_failed,
     idempotency_key_reused (422), daily_spending_limit_reached, free_daily_limit_reached,
     free_workspace_limit_reached, spending_capacity_busy (429), internal_error (500),
     service_unavailable (503).
