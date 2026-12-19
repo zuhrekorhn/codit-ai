@@ -7,6 +7,7 @@ Alembic yeni bir migration yazarken bu tanımlarla veritabanını karşılaştı
 from datetime import datetime
 
 from codit_platform.audit import audit_logs_table
+from codit_platform.consumer import processed_events_table
 from codit_platform.db import NAMING_CONVENTION
 from codit_platform.deleted_accounts import deleted_accounts_table
 from sqlalchemy import (
@@ -193,6 +194,11 @@ spendings = Table(
         postgresql_where=text("is_free"),
     ),
     Index(None, "created_at"),
+    Index(
+        "ix_tbl_spendings_workspace_id_open",
+        "workspace_id",
+        postgresql_where=text("status = 'open'"),
+    ),
 )
 
 # Elle kredi verirken gönderilen Idempotency-Key'ler. Aynı istek tekrar gelirse yeni kredi
@@ -207,6 +213,9 @@ idempotency_keys = Table(
     Column("grant_id", UUID(as_uuid=True), ForeignKey("tbl_credit_grants.id"), nullable=False),
     _timestamp("created_at"),
 )
+
+# İşlenmiş olayların kimlikleri. Tanımı libs/platform'da.
+processed_events = processed_events_table(metadata)
 
 # Silinmiş hesapların çalışma alanları. Tanımı libs/platform'da.
 deleted_accounts = deleted_accounts_table(metadata)

@@ -347,7 +347,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Yönetici bir alana kredi verebiliyor ve harcanmamış kısmını geri alabiliyor (#459). Aynı istek iki kez gelirse kredi bir kez veriliyor. İki işlem de denetim kaydına giriyor, notun metni girmiyor. #316 bitti.
 - Servisler mesajdan önce krediden yer ayırabiliyor (#467). Aynı anda 20 istek gelince yalnızca kredinin yettiği kadarı geçiyor. `chat` henüz bağlı değil (#319).
 - Modele hiç gidilmediyse ayrılan kredi hemen geri verilebiliyor (#468). İptal rezervden önce varsa bile sonradan rezerv açılmıyor.
-- `billing-worker` süresi dolan rezervleri ve kredileri her saat kapatıyor, eski kayıtları siliyor (#469). Sırada cevap olaylarını işlemek var (#318).
+- `billing-worker` süresi dolan rezervleri ve kredileri her saat kapatıyor, eski kayıtları siliyor (#469).
+- Biten cevabın gerçek maliyetini krediden düşen kodu yazdım (#472). Hata veren cevap kullanıcıdan kredi düşmüyor. Aynı sonuç iki kez gelse de kredi bir kez düşüyor. Maliyet ayrılan krediyi aşarsa başka cevaplara ayrılan krediye dokunmuyorum, fark platform gideri oluyor. `billing-worker` kuyruğu dinlemeye #473'te başlayacak.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

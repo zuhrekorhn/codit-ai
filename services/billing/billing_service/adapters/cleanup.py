@@ -24,9 +24,6 @@ from billing_service.adapters.workspace import lock_workspace, short_transaction
 
 SPENDINGS_KEPT_FOR = timedelta(days=7)
 KEYS_KEPT_FOR = timedelta(hours=24)
-# Cevabın sonucu en fazla 1 saat gecikebilir ve başladığında geçerli olan krediden düşer.
-# Kredi daha erken kapatılsaydı o harcama platforma kalırdı.
-LATE_RESULT = timedelta(hours=2)
 # Her alan ayrı transaction'dır. Bir grup, temizliğin 30 saniyelik sınırına sığmalı.
 WORKSPACE_BATCH = 50
 
@@ -36,7 +33,6 @@ CloseExpired = Callable[[AsyncConnection, uuid.UUID, datetime], Awaitable[int]]
 
 def cleanup_steps(engine: AsyncEngine) -> Mapping[str, DeleteBatch]:
     return {
-        # Önce rezervler kapanır, çünkü açık rezervi olan alanın kredisi kapatılmaz.
         "tbl_credit_reservations": _close_expired(
             engine,
             select(credit_reservations.c.workspace_id).where(_expired_hold(func.now())),
@@ -79,11 +75,15 @@ def _expired_hold(moment: ColumnElement[datetime]) -> ColumnElement[bool]:
 
 
 def _expired_grant(moment: ColumnElement[datetime]) -> ColumnElement[bool]:
-    has_open_hold = exists().where(
-        credit_reservations.c.workspace_id == credit_grants.c.workspace_id,
-        credit_reservations.c.status == "open",
+    # Cevap, başladığında geçerli olan krediden düşer. Sonucu kuyrukta gecikmiş olabilir. Kredi
+    # ondan önce kapatılsaydı cevap kullanıcının başka kredisinden düşerdi. Rezervin durumuna
+    # bakmak yetmez, sonuç gelmese de rezervin süresi dolar.
+    may_still_spend = exists().where(
+        spendings.c.workspace_id == credit_grants.c.workspace_id,
+        spendings.c.status == "open",
+        spendings.c.created_at < credit_grants.c.expires_at,
     )
-    return (credit_grants.c.expires_at <= moment - LATE_RESULT) & (REMAINING > 0) & ~has_open_hold
+    return (credit_grants.c.expires_at <= moment) & (REMAINING > 0) & ~may_still_spend
 
 
 async def _expire_reservations(
