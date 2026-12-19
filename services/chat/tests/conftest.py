@@ -54,5 +54,6 @@ def settings(
     monkeypatch.setenv("CHAT_REDIS_URL", redis_url)
     monkeypatch.setenv("MODEL_URL", "http://model")
     monkeypatch.setenv("ACCOUNT_URL", "http://account")
+    monkeypatch.setenv("BILLING_URL", "http://billing")
     monkeypatch.setenv("REQUIRED_CONSENTS", "terms:v2, privacy_notice:v1")
     return ChatApiSettings(_env_file=None)

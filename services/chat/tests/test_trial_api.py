@@ -65,9 +65,22 @@ class Upstream:
         # Deneme oturumunun account'taki sahibi. None ise oturum bağlanmamıştır.
         self.owner: uuid.UUID | None = None
         self.session_status = 200
+        # billing'in rezerv cevabı ve ona gelen istekler.
+        self.billing: tuple[int, dict[str, Any], dict[str, str]] = (
+            200,
+            {"reservation_id": None, "expires_at": "2026-12-19T12:15:00Z"},
+            {},
+        )
+        self.reservations: list[tuple[str, dict[str, Any]]] = []
 
     def __call__(self, request: httpx2.Request) -> Response:
         path = request.url.path
+        if request.url.host == "billing":
+            self.reservations.append((request.url.path, json.loads(request.content)))
+            if request.url.path.endswith("/cancel"):
+                return Response(204)
+            status_code, body, headers = self.billing
+            return Response(status_code, json=body, headers=headers)
         if path == "/internal/trial-token-keys":
             key = json.loads(ECAlgorithm.to_jwk(KEY.public_key()))
             return Response(

@@ -17,6 +17,7 @@ from chat_service.domain.completion import (
     AnswerSpending,
     CompletionRequest,
     ContextTooLongError,
+    CostLimitTooLowError,
     Estimate,
     ModelNotAvailableError,
     TextChunk,
@@ -121,7 +122,9 @@ async def test_tahmin_secimi_ve_tutari_getirir() -> None:
         body = {"estimated_cost": 900, "max_output_tokens": 4096, "selection": SELECTION_JSON}
         return httpx2.Response(200, json=body)
 
-    estimate = await _service(handler).estimate(ANSWER, ModelPreference("manual", MODEL), HISTORY)
+    estimate = await _service(handler).estimate(
+        ANSWER, ModelPreference("manual", MODEL), HISTORY, max_output_tokens=2_000, max_cost=700
+    )
 
     assert estimate == Estimate(900, 4096, SELECTION)
     assert requests[0].url.path == "/internal/completions/estimate"
@@ -130,6 +133,8 @@ async def test_tahmin_secimi_ve_tutari_getirir() -> None:
         "selection_mode": "manual",
         "requested_model_id": str(MODEL),
         "messages": HISTORY_JSON,
+        "max_output_tokens": 2_000,
+        "max_cost": 700,
     }
 
 
@@ -138,6 +143,7 @@ async def test_tahmin_secimi_ve_tutari_getirir() -> None:
     [
         (422, "model_not_available", ModelNotAvailableError),
         (422, "context_too_long", ContextTooLongError),
+        (422, "cost_limit_too_low", CostLimitTooLowError),
         (422, "validation_failed", ServiceUnavailableError),
         (403, "forbidden", ServiceUnavailableError),
         (503, "service_unavailable", ServiceUnavailableError),

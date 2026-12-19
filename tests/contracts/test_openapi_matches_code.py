@@ -63,6 +63,7 @@ def _chat_app() -> FastAPI:
                 "KEYCLOAK_CHAT_CLIENT_SECRET": "yok",
                 "MODEL_URL": "http://127.0.0.1:1",
                 "ACCOUNT_URL": "http://127.0.0.1:1",
+                "BILLING_URL": "http://127.0.0.1:1",
                 "REQUIRED_CONSENTS": "terms:v1,privacy_notice:v1",
                 "KEYCLOAK_URL": "http://127.0.0.1:1",
                 "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",

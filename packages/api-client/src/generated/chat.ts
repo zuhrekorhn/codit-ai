@@ -414,6 +414,8 @@ export interface components {
              * @description Seçilen model. Yedeğe geçilirse done'daki model_id geçerlidir.
              */
             model_id: string;
+            /** @description Kredi tam uzunluktaki cevaba yetmediği için cevap kısa tutuluyor. Cevap length ile biterse nedeni kalan kredidir. */
+            shortened_by_credit: boolean;
         };
         StreamDelta: {
             text: string;

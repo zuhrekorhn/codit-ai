@@ -10,6 +10,8 @@ export type Answer = {
   status: "thinking" | "streaming" | "waiting" | "finished" | "failed";
   text: string;
   finishReason?: FinishReason;
+  // Kredi tam uzunluktaki cevaba yetmedi.
+  isShortened?: boolean;
   errorCode?: string;
   // Cevabı yazan model.
   modelId?: string | null;

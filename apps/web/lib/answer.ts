@@ -26,6 +26,8 @@ export type AnswerEvent =
       seq: number;
       variant: number;
       modelId: string | null;
+      // Kredi tam uzunluktaki cevaba yetmedi. Yalnızca akan cevapta bilinir.
+      isShortened?: boolean;
     }
   // Cevabın yeni parçası.
   | { type: "text"; text: string }
@@ -216,6 +218,7 @@ async function* readStream(
             seq: meta.seq,
             variant: meta.variant,
             modelId: meta.model_id,
+            isShortened: meta.shortened_by_credit,
           };
           break;
         }

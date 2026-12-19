@@ -67,7 +67,7 @@ Kurallar: veritabanı paylaşılmaz · outbox deseni · idempotent tüketici · 
 
 1. Tarayıcı mesajı `chat` servisine gönderir.
 2. `chat`, `model` servisinden tahmin ister. Router modeli seçer (kural tablosu ya da kullanıcı seçimi), `model` de en kötü durumdaki maliyeti hesaplar.
-3. `chat`, `billing`'den bu tutar kadar kredi rezervi ister. Kredi yetmezse `chat` cevabı kalan krediye göre kısaltıp bir kez daha ister. O da yetmezse cevap istenmez, kredi yükleme ekranı açılır. `billing` aynı istekte günlük harcama frenine de bakar.
+3. `chat`, `billing`'den bu tutar kadar kredi rezervi ister. Kredi yetmezse `chat` cevabı kalan krediye göre kısaltıp bir kez daha ister. O da yetmezse cevap istenmez, kullanıcı ne yapabileceğini söyleyen bir uyarı görür. `billing` aynı istekte günlük harcama frenine de bakar.
 4. Cevap LiteLLM → model → chat → tarayıcı yoluyla akarak gelir. Sağlayıcı ilk metin parçasından önce geçici bir hata verirse `model` aynı modeli bir kez daha dener, yine olmazsa router yedek modele geçer; hepsi başarısız olursa rezerv iptal edilir. Metin akmaya başladıktan sonraki hata yedeğe geçmez, mesaj hata olarak biter. Kullanıcının bağlantısı koparsa cevap arkada tamamlanır ve kaydedilir (ADR 0011).
 5. `chat`, outbox üzerinden `message.completed` olayını yayınlar.
 6. `billing` gerçek maliyeti düşer ve farkı iade eder; `usage` kullanımı kaydeder.
@@ -80,7 +80,7 @@ Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
 
 1. Tarayıcı Cloudflare Turnstile kontrolünü yapar. Arayüzün sunucusu `account`'tan deneme oturumu açtırır ve aldığı imzalı misafir token'ını `HttpOnly` bir çerezde tutar.
 2. Arayüzün sunucusu mesajı misafir token'ıyla `chat`'e gönderir. `chat`, `account`'a sorar. `account` cihazın ve IP'nin o günkü mesajlarına ve günlük tavana bakıp hakkı düşer.
-3. Mesaj misafir için seçilen modele gider, kredi yerine deneme hakkı düşülür. Kredi sistemi bağlanınca `chat`, hakkı düşmeden önce `billing`'in günlük freninde yer ayıracak.
+3. Mesaj misafir için seçilen modele gider, kredi yerine deneme hakkı düşülür. `chat` hakkı düşmeden önce `billing`'in günlük freninde yer ayırır.
 4. Aynı gün ikinci mesajda kayıt/giriş ekranı açılır, yazılan mesaj taslak olarak bekler.
 5. Kullanıcı Keycloak'ta kayıt olup ilk kez girince `account` profili ve kişisel çalışma alanını açar. Arayüz anonim sohbeti `chat`'in sahiplenme ucuyla hemen yeni hesaba bağlar, sonra taslağı gönderir. `user.registered` olayı da sohbeti bağlar, ama bu yalnızca yedek yoldur.
 

@@ -26,7 +26,7 @@ Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla a
 uv run uvicorn --factory chat_service.main:app_from_env --reload
 ```
 
-`.env`'de `CHAT_DATABASE_URL`, `CHAT_MASTER_KEYS`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_CHAT_CLIENT_SECRET`, `MODEL_URL`, `ACCOUNT_URL`, `CHAT_REDIS_URL` ve `REQUIRED_CONSENTS` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor. Servis açılırken veritabanına bağlanır, bu yüzden migration'ların önceden uygulanmış olması gerekir.
+`.env`'de `CHAT_DATABASE_URL`, `CHAT_MASTER_KEYS`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_CHAT_CLIENT_SECRET`, `MODEL_URL`, `ACCOUNT_URL`, `BILLING_URL`, `CHAT_REDIS_URL` ve `REQUIRED_CONSENTS` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor. Servis açılırken veritabanına bağlanır, bu yüzden migration'ların önceden uygulanmış olması gerekir.
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` adresi veritabanına ve Redis'e ulaşılıp ulaşılmadığını söyler, ulaşılamıyorsa `503` döner. Testler kökte `uv run pytest` ile çalışır.
 
@@ -73,9 +73,15 @@ Sohbet açma ve mesaj gönderme uçları `api/answers.py` dosyasında. İkisi de
 
 Cevabı istek değil, arka plandaki üretici üretir (`application/answer_producer.py`, ADR 0011). İstek yalnızca izler. Tarayıcı kapanırsa izleyen gider, üretici cevabı bitirir ve kaydeder. Kullanıcı mesajı sonra `GET /v1/workspaces/{id}/messages/{id}` ile okur. Bir süreç aynı anda en fazla 200 cevap üretir, fazlası `503` alır. Sayıyı `CHAT_MAX_ANSWERS` ayarıyla değiştiririm.
 
-Kredi şimdilik gerçek değil. `adapters/approving_credits.py` her rezervi onaylıyor. Faz 5'te yerine `billing` istemcisi gelecek.
-
 Servis kapanırken önce açık akışlar en fazla 30 saniye beklenir (Dockerfile'daki `--timeout-graceful-shutdown`). Sonra tarayıcısı gitmiş cevaplar 30 saniye daha beklenir. Yetişmeyen cevap `failed` (`interrupted`) olarak kaydedilir. Docker süreci 70. saniyede öldürür (`stop_grace_period`).
+
+### Kredi
+
+Modele gitmeden önce `billing`'de tahmini maliyet kadar yer ayırıyorum (`adapters/billing_credits.py`). Yer ayrılamazsa mesaj kaydedilmez ve modele istek gitmez. `billing` cevap vermezse kullanıcı `503` alır. Misafirin kredisi yok ama onun mesajı da günlük harcama freninden geçer. Fren doluyken hakkı yanmasın diye ücretsiz hakkını yer ayrıldıktan sonra düşüyorum.
+
+Üyenin kredisi en uzun cevaba yetmiyorsa `billing` ne kadarına yettiğini söyler. O tutarla yeni bir tahmin alır ve bir kez daha yer isterim. Cevap kısalırsa `meta` olayında `shortened_by_credit` alanı `true` olur. 1.000 token'lık cevaba da yetmiyorsa kullanıcı `402` alır.
+
+Cevap başlamadan bir hata çıkarsa ya da istek kesilirse yeri geri veririm. İptal arkada çalışır ve kullanıcıyı bekletmez. İletilemezse log'a `billing.cancel_not_delivered` düşer, ayrılan kredi de en geç 15 dakika sonra kendiliğinden döner. Başlamış bir cevabı hiç iptal etmem, onu cevabın olayı kapatır.
 
 ### Bilinmeyen harcama
 

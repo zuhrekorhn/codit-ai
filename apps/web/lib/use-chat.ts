@@ -228,6 +228,7 @@ function reduce(state: State, action: Action): State {
             id: event.messageId,
             variant: event.variant,
             modelId: event.modelId,
+            isShortened: event.isShortened,
           },
           variants: Math.max(turn.variants, event.variant),
         })),

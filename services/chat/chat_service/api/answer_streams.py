@@ -44,6 +44,11 @@ from chat_service.domain.conversation import (
 )
 from chat_service.domain.owner import Owner
 from chat_service.ports.answer_limit import AnswerLimitError
+from chat_service.ports.credits import (
+    InsufficientCreditError,
+    SpendingLimitedError,
+    WorkspaceClosedError,
+)
 from chat_service.ports.trial_allowance import (
     TrialExhaustedError,
     TrialSessionClaimedError,
@@ -82,6 +87,7 @@ class MetaData(BaseModel):
     seq: int
     variant: int
     model_id: uuid.UUID
+    shortened_by_credit: bool
 
 
 class DeltaData(BaseModel):
@@ -168,6 +174,9 @@ _PLAIN_PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     RequestKeyReusedError: (422, "idempotency_key_reused"),
     ModelNotAvailableError: (422, "model_not_available"),
     ContextTooLongError: (422, "context_too_long"),
+    InsufficientCreditError: (402, "insufficient_credit"),
+    # Hesabı silinmiş kullanıcının yapabileceği tek şey yeniden giriş yapmak.
+    WorkspaceClosedError: (401, "unauthenticated"),
     TrialExhaustedError: (429, "trial_exhausted"),
     TrialSessionClaimedError: (401, "trial_session_claimed"),
     TrialSessionNotFoundError: (401, "unauthenticated"),
@@ -190,6 +199,9 @@ def _problems() -> Iterator[None]:
     except AnswerLimitError as error:
         headers = {"Retry-After": str(error.retry_after)}
         raise ProblemError(429, "rate_limited", headers=headers) from None
+    except SpendingLimitedError as error:
+        headers = {} if error.retry_after is None else {"Retry-After": error.retry_after}
+        raise ProblemError(429, error.code, headers=headers) from None
     except TooManyAnswersError:
         logger.warning("answer.limit_reached")
         raise ProblemError(503, "service_unavailable") from None
@@ -227,6 +239,7 @@ def _meta(started: StartedAnswer) -> MetaData:
         seq=started.seq,
         variant=started.variant,
         model_id=started.model_id,
+        shortened_by_credit=started.is_shortened,
     )
 
 

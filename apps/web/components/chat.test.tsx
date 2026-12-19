@@ -292,6 +292,14 @@ test("uzunluk sınırına takılan cevapta bu söylenir", async () => {
   ).toBeDefined();
 });
 
+test("kredi yüzünden kısalan cevapta neden kredi olarak söylenir", async () => {
+  const { send } = await askAndStream("Anlat");
+  const meta = { ...META, shortened_by_credit: true };
+  await send(sse("meta", meta) + sse("delta", { text: "Uzun" }) + done("length"));
+
+  expect(await screen.findByText(/Kalan kredin bu kadarına yetti/)).toBeDefined();
+});
+
 test("örnek soru kutuya yazılır, gönderilmez", () => {
   fireEvent.click(screen.getByRole("button", { name: "Bir konuyu basitçe anlat" }));
 

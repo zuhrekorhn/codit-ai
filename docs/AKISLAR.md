@@ -48,13 +48,15 @@ Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı e
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
 | --- | --- | --- |
 | 1 | Sorusunu yazıp Enter'a basar. | `chat` onaylarına ve çok hızlı mesaj gönderip göndermediğine bakar. Sınır dakikada 20 cevaptır. |
-| 2 | Sorusu ekranda kalır, cevap beklenir. | `chat` soruyu şifreleyip kaydeder ve `model`'den cevap ister. İlk soruysa sohbet de bu anda açılır. |
+| 2 | Sorusu ekranda kalır, cevap beklenir. | `chat` önce `billing`'de Ayşe'nin kredisinden yer ayırır. Sonra soruyu şifreleyip kaydeder ve `model`'den cevap ister. İlk soruysa sohbet de bu anda açılır. |
 | 3 | Cevap kelime kelime gelir. | `model` modelin cevabını geldikçe `chat`'e, `chat` de tarayıcıya iletir. |
-| 4 | Cevap biter. Sohbet soldaki listede en üsttedir. | Cevap şifreli olarak kaydedilir. `usage` modelin adını, token sayısını ve maliyeti yazar. |
+| 4 | Cevap biter. Sohbet soldaki listede en üsttedir. | Cevap şifreli olarak kaydedilir. `usage` modelin adını, token sayısını ve maliyeti yazar. `billing` yalnızca harcanan krediyi düşer, ayrılanın kalanını geri verir. |
 
 **Model hiç başlayamazsa:** Sorun geçiciyse aynı model yarım saniye içinde bir kez daha denenir. Yine olmazsa yedek model denenir. Ayşe beklemeye devam eder, cevabın altında yedek modelin adı yazar. Ayşe modeli kendisi seçtiyse yedeğe geçilmez ve hata mesajı görünür. Sağlayıcı mesajı reddettiyse de başka model denenmez. Cevap yazılmaya başladıktan sonra hata çıkarsa gelen kısım ekranda kalır ve hata mesajı görünür.
 
-**Planlanan:** Şu an kredi istenmiyor. Kredi bağlanınca (#319) `billing` her sorudan önce Ayşe'nin kredisinden yer ayıracak. Kredisi azaldıysa cevap kısa tutulacak, bittiyse Ayşe ne yapacağını söyleyen bir ekran görecek. Günlük harcama sınırı dolduysa yarın denemesi, sistem o an yoğunsa biraz beklemesi söylenecek.
+**Kredisi azaldıysa:** Cevap kalan krediye göre kısa tutulur ve sonunda bunun nedeni yazar. Kredi kısa bir cevaba da yetmiyorsa yazı kutusunun üstünde ne yapabileceğini söyleyen bir kart çıkar. Yazdığı soru kutuda durur. Cevap hata verirse kredisi düşmez.
+
+**Planlanan:** Günlük harcama freni henüz kapalı (#320). Açılınca günlük harcama sınırı dolduysa yarın denemesi, sistem o an yoğunsa biraz beklemesi söylenecek.
 
 **Bakılacak dosyalar:** [use-chat.ts](../apps/web/lib/use-chat.ts), [send_message.py](../services/chat/chat_service/application/send_message.py), [create_completion.py](../services/model/model_service/application/create_completion.py)
 

@@ -111,7 +111,13 @@ function AnswerState({ answer }: { answer: Answer }) {
       );
     case "finished":
       if (answer.finishReason === "length") {
-        return <Note>Cevap uzunluk sınırına ulaştığı için burada bitti.</Note>;
+        return (
+          <Note>
+            {answer.isShortened
+              ? "Kalan kredin bu kadarına yetti, cevap burada bitti."
+              : "Cevap uzunluk sınırına ulaştığı için burada bitti."}
+          </Note>
+        );
       }
       if (answer.finishReason === "cancelled") return <Note>Cevabı durdurdun.</Note>;
       if (answer.finishReason === "content_filter") {

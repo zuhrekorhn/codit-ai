@@ -20,6 +20,7 @@ from chat_service.domain.completion import (
     AnswerSpending,
     CompletionRequest,
     ContextTooLongError,
+    CostLimitTooLowError,
     Estimate,
     FinishReason,
     ModelNotAvailableError,
@@ -34,6 +35,7 @@ logger = logging.getLogger(__name__)
 _ESTIMATE_ERRORS: dict[str, type[Exception]] = {
     "model_not_available": ModelNotAvailableError,
     "context_too_long": ContextTooLongError,
+    "cost_limit_too_low": CostLimitTooLowError,
 }
 
 
@@ -129,12 +131,17 @@ class HttpModelService:
         answer_id: uuid.UUID,
         preference: ModelPreference | None,
         messages: Sequence[HistoryMessage],
+        *,
+        max_output_tokens: int | None = None,
+        max_cost: int | None = None,
     ) -> Estimate:
-        body = {
+        body: dict[str, Any] = {
             "message_id": str(answer_id),
             "selection_mode": "trial" if preference is None else preference.mode,
             "requested_model_id": None if preference is None else _text(preference.model_id),
             "messages": _messages_json(messages),
+            "max_output_tokens": max_output_tokens,
+            "max_cost": max_cost,
         }
         try:
             response = await self._client.post("/internal/completions/estimate", json=body)
