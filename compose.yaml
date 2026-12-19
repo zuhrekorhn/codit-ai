@@ -63,7 +63,7 @@ services:
 
   rabbitmq:
     # "management" sürümü tarayıcıdan açılan yönetim ekranını da içerir.
-    image: rabbitmq:4.4.1-management
+    image: rabbitmq:4.4.2-management
     environment:
       RABBITMQ_DEFAULT_USER: codit
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?.env dosyasında RABBITMQ_PASSWORD yok}
@@ -83,7 +83,7 @@ services:
   # Düzeni RabbitMQ'nun kendisine açılışta yükletmiyorum, çünkü o zaman RabbitMQ
   # giriş kullanıcısını açmıyor. Yükleme her seferinde tekrar yapılabilir, var olanı bozmaz.
   rabbitmq-setup:
-    image: rabbitmq:4.4.1-management
+    image: rabbitmq:4.4.2-management
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -488,7 +488,7 @@ services:
   # Kimlik: giriş, kayıt, roller ve token. Kullanım: infra/README.md, "Keycloak" bölümü.
   # Yerelde geliştirme modunda (start-dev) çalışır. Canlı ortamın ayarları staging'le gelecek.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.3
     profiles: [auth]
     # --import-realm, import klasöründeki dosyaları yükler. Realm zaten varsa yüklemeyi atlar.
     command: ["start-dev", "--import-realm"]
@@ -543,7 +543,7 @@ services:
   # Servisler veriyi OpenTelemetry (OTLP) ile otel-lgtm:4318'e gönderir.
   # Veri kalıcı değil: konteyner silinince izleme verisi de silinir.
   otel-lgtm:
-    image: grafana/otel-lgtm:0.42.0
+    image: grafana/otel-lgtm:0.43.0
     profiles: [obs]
     ports:
       # Grafana. 3000'i arayüz (Next.js) kullanacak, bu yüzden 3001.
@@ -563,7 +563,7 @@ services:
   # Model geçidi. Ayarları infra/litellm/config.yaml'da, kararların gerekçesi ADR 0010'da.
   # Veritabanı kullanmaz, ayarlarını yalnızca dosyadan okur.
   litellm:
-    image: ghcr.io/berriai/litellm:v1.113.1
+    image: ghcr.io/berriai/litellm:1.114.2
     profiles: [llm]
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     environment:
