@@ -34,10 +34,10 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
    - OpenAI hesabının dakikalık istek ve token sınırını öğrenmek. Panele erişimim yok, ama sınır her cevabın başlığında yazıyor. Üç modelde de dakikada 10.000 istek gönderebiliyorum. Token sınırı Luna'da dakikada 10 milyon, Terra ve Sol'da 4 milyon. Bunu bitirdim.
    - Düşünme ayarını modele özel yapmak. Ayar artık katalogda duruyor, panelden seçiliyor ve kullanım kaydına yazılıyor. Sol'u da üyelere açtım, yalnızca elle seçiliyor. Bunu bitirdim (#314).
    - ADR 0010'u düzeltmek. Karar, harcama tavanını sağlayıcının panelindeki limite bırakıyordu, ama o panele erişimim yok. Bunu #312 ile birlikte bitirdim. Sınır `billing`'de olacak.
-2. **Harcamayı panelde görmek** (Faz 6'nın ilk kısmı). Çıktı: bugün ne harcandığını ve hangi isteğin hata verdiğini gösteren iki sayfa.
+2. **Harcamayı panelde görmek** (Faz 6'nın ilk kısmı). Çıktı: bugün ne harcandığını ve hangi isteğin hata verdiğini gösteren iki sayfa. **Bu adımı 19 Aralık'ta bitirdim.**
    - `usage` sözleşmesinin küçük hali (#15), Dashboard ve API istek kayıtları. Veriler zaten toplanıyor, eksik olan okuma ucu ve ekran.
    - Bugün kayda girmeyen harcamaları eklemek (#400–#407). "Dene" istekleri, başarısız denemeler, yarıda kalan düşünme ve kopan bağlantı. Kesin bilemediğim tutarı tahmin edip nedeniyle birlikte göstereceğim.
-   - Aynı günlerde LiteLLM üzerinden bir iki görsel denemesi. Hangi görsel modelinin açık olduğunu, kaç token tuttuğunu ve ne kadar sürdüğünü görmem gerekiyor. 4. adımın fiyatı ve kredi izni buna dayanacak.
+   - LiteLLM üzerinden görsel denemesi. Bunu bitirdim (#350). Kare bir görsel düşük kalitede 0,025, orta kalitede 0,044 dolar tuttu. 4. adımın fiyatı ve kredi izni #52'ye yazdığım bu ölçümlere dayanacak.
    - Sahte modelle yerel yük denemesi. Bunu bitirdim (#315). `chat`'in tek kopyası aynı anda en fazla 200 cevap üretiyor, sınır artık ayardan geliyor. 1.000 eşzamanlı cevap için iki `chat`, dört `model` ve üç LiteLLM kopyası yetti. Ölçümler [infra/load-test/README.md](../infra/load-test/README.md) dosyasında. 1.000 kişilik hedefi bu sayılarla planlayacağım ve denemeyi sunucuda tekrarlayacağım.
    - `usage` sözleşmesini yazarken, bir cevabın birden fazla ücretli çağrı yapabileceğini baştan hesaba katmak. Web araması, özet ve görev türü tahmini ek ücret getirecek, bugünkü tablo mesaj başına tek çağrı tutuyor.
 3. **Kredinin çekirdeği** (Faz 5). Çıktı: kredisi ya da günlük fren dolunca duran sohbet.

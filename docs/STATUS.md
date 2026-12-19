@@ -1,6 +1,6 @@
 # STATUS
 
-Güncelleme: 2026-12-18
+Güncelleme: 2026-12-19
 Faz: 1, 2 ve 3. fazlar bitti. Faz 4 sürüyor (#48). Sprint 2 (14–20 Aralık)
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
@@ -340,10 +340,11 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Yük denemesine hazırlık olarak iki sınırı ayara bağladım (#445). Bir `chat` kopyasının aynı anda üreteceği cevap sayısı ve `chat` ile `model`'in açacağı veritabanı bağlantısı artık `.env`'den değişiyor. Varsayılan değerler aynı kaldı.
 - Yük denemesini sahte modelle yaptım (#446), #315 bitti. İki kopyayla cevap, durdurma ve sayfa yenileme çalışıyor. 250 eşzamanlı istekte hata çıkmadı. 1.000 istekte önce `chat`'in cevap sınırı doldu ve isteklerin %60'ı geri çevrildi. Sınırı yükseltince sırasıyla LiteLLM ve `model` tıkandı. Dört `model` ve üç LiteLLM kopyasıyla 1.000 cevabın hepsi bitti. Ölçümler ve kopya sayıları `infra/load-test/README.md`'de.
 - Denemede `model`'in Redis bağlantı havuzunun yük altında dolduğunu gördüm. Durdurma yine çalışıyor, ama harcama kaydı bazen yazılamıyordu. Bunu düzelttim (#449). Havuz doluysa istek hata almak yerine kısa süre sıra bekliyor. `chat`'in hız sınırı da aynı havuzu kullanıyor.
+- Görsel denemesini yaptım (#350). `gpt-image-2.6-flare` ile dört görsel ürettim, toplam 0,147 dolar tuttu. Kare görsel düşük kalitede 25, orta kalitede 44 kredi ediyor ve yaklaşık 10 saniyede geliyor. Token sayısı cevapta dolu geliyor. Reddedilen isteğin ücretli olup olmadığını öğrenemedim. Ölçümlerin hepsi #52'de.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
-- 1. adımı bitirdim, sırada 2. adım var: harcamayı panelde görmek. `usage`'ın okuma uçlarının sözleşmesi hazır (#15). Cevapların ve "Dene" isteklerinin harcaması artık kayda giriyor. Panelin okuyacağı iki uç (#430, #431) ve Dashboard (#432) bitti. API istek kayıtları sayfası (#433) da bitti. Yerel yük denemesi (#315) de bitti. Bu adımda görsel denemesi (#350) kaldı. Terra ile Sol'u yeni sorularla 6. adımda bir kez daha karşılaştıracağım (#243).
+- 1. ve 2. adımı bitirdim, sırada 3. adım var: kredinin çekirdeği. `billing` sözleşmesiyle (#14) başlayacağım. 2. adımda harcamayı panelde görünür yaptım. `usage`'ın okuma uçlarının sözleşmesi hazır (#15). Cevapların ve "Dene" isteklerinin harcaması artık kayda giriyor. Panelin okuyacağı iki uç (#430, #431) ve Dashboard (#432) bitti. API istek kayıtları sayfası (#433) da bitti. Yerel yük denemesi (#315) de bitti. Görsel denemesi (#350) de bitti. Terra ile Sol'u yeni sorularla 6. adımda bir kez daha karşılaştıracağım (#243).
 - Diğer üç firmanın anahtarları geldikçe modellerini panelden ekleyeceğim (#244). OpenAI hesabının paneline erişimim yok, bu yüzden harcama sınırını kendi sistemimde tutacağım. Günlük harcama freni 3. adımda geliyor (#320), o zamana kadar gösterim linkini yalnızca gösterirken açacağım.
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini de soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.
