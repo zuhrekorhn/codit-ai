@@ -100,6 +100,23 @@ def test_otomatik_secim_tahmini_doner(client: TestClient) -> None:
     }
 
 
+def test_tutar_siniri_cevabi_kisaltir(client: TestClient) -> None:
+    # 512 x 300 = 153.600. Kalan 3.000.000, 1.500'den 2.000 token eder.
+    answer = client.post(URL, json=_body(max_cost=3_153_600)).json()
+
+    assert (answer["max_output_tokens"], answer["estimated_cost"]) == (2_000, 3_153_600)
+
+
+def test_tutar_en_kisa_cevaba_yetmiyorsa_422_doner(client: TestClient) -> None:
+    response = client.post(URL, json=_body(max_cost=1_000_000))
+
+    assert (response.status_code, response.json()["code"]) == (422, "cost_limit_too_low")
+
+
+def test_istenen_uzunluk_tahmine_girer(client: TestClient) -> None:
+    assert client.post(URL, json=_body(max_output_tokens=10)).json()["estimated_cost"] == 168_600
+
+
 def test_mesajin_butun_parcalari_sayilir(client: TestClient) -> None:
     # İki parça toplam 8 bayt: 514 x 300 + 6.144.000.
     assert client.post(URL, json=_body("abcd", "abcd")).json()["estimated_cost"] == 6_298_200

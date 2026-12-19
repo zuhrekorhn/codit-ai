@@ -583,8 +583,18 @@ paths:
         (fallback_model_id null olur); boşa bir yedek denemesi yapılmaz. Birinci tercih
         aktif değilse ya da seçilen modelin fiyatı yoksa 503 döner.
 
-        max_output_tokens birinci tercihin sınırıdır. Yedeğin sınırı daha küçükse yedek
-        kendi sınırıyla hesaplanır ve cevap üretilirken de o sınırla çağrılır.
+        max_output_tokens birinci tercihin sınırıdır, istekte daha kısası istendiyse odur.
+        Yedeğin sınırı daha küçükse yedek kendi sınırıyla hesaplanır ve cevap üretilirken de o
+        sınırla çağrılır.
+
+        İstekte max_cost varsa cevap, tutarı bu sınırı aşmayacak kadar kısaltılır ve kısalan
+        uzunluk döner. 1.000 token'lık cevap da sığmıyorsa 422 cost_limit_too_low döner. Çağıran
+        daha kısa bir cevap istediyse o uzunluğa bakılır. Yedek bu sınıra sığmıyorsa seçimden
+        çıkar, istek yedek yüzünden reddedilmez.
+
+        Geçmişin kırpılması kısaltmadan etkilenmez. Tahminde de cevap üretilirken de birinci
+        tercihin katalogdaki en uzun cevabına yer bırakılır. Kısaltılan uzunluğa göre kırpılsaydı
+        modele tahminden daha çok mesaj giderdi.
 
         Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
       security: [{ serviceBearer: [] }]
@@ -603,6 +613,15 @@ paths:
                   format: uuid
                   description: "Yalnızca manual seçimde dolu."
                 messages: { $ref: "#/components/schemas/History" }
+                max_output_tokens:
+                  type: [integer, "null"]
+                  minimum: 1
+                  description: Çağıranın istediği en uzun cevap. Boşsa modelin sınırı geçerlidir.
+                max_cost:
+                  type: [integer, "null"]
+                  format: int64
+                  minimum: 0
+                  description: Tahminin aşmaması gereken tutar, USD mikro-cent. Boşsa sınır yoktur.
       responses:
         "200":
           description: Seçim ve tahmin.
@@ -618,7 +637,7 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422":
-          description: Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available) ya da son soru tek başına da modele sığmıyor (context_too_long).
+          description: Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available) son soru tek başına da modele sığmıyor (context_too_long) ya da max_cost en kısa cevaba yetmiyor (cost_limit_too_low).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 

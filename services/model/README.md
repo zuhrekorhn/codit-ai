@@ -149,9 +149,13 @@ Metni değiştirirken sürümü de artırıyorum (`v1`, `v2`). Unutursam `tests/
 
 Tahminde metin için 500 token ayrılır. Metin bu payı aşarsa yine aynı test dosyası kırmızı olur.
 
+### Tutar sınırı
+
+`chat`, kredisi azalan üye için tahmini bir tutar sınırıyla (`max_cost`) isteyebilir. Uç o tutara sığan en uzun cevabı döner. 1.000 token'lık cevap da sığmıyorsa `422 cost_limit_too_low` döner. Yedek model pahalı olduğu için sığmıyorsa o istekte kullanılmaz. Hesap `domain/pricing.py`'deki `affordable_output` fonksiyonundadır.
+
 ### Uzun sohbetin kırpılması
 
-`chat` her istekte sohbetin tamamını gönderir. Sohbet modele sığmıyorsa en eski sorular cevaplarıyla birlikte çıkarılır. Son soru her zaman kalır. Kural `domain/history.py` dosyasındadır. Tahmin de cevap üretme de aynı fonksiyonu kullanır, bu yüzden rezerv modele gerçekten giden mesajlara göre hesaplanır.
+`chat` her istekte sohbetin tamamını gönderir. Sohbet modele sığmıyorsa en eski sorular cevaplarıyla birlikte çıkarılır. Son soru her zaman kalır. Kural `domain/history.py` dosyasındadır. Tahmin de cevap üretme de aynı fonksiyonu kullanır, bu yüzden rezerv modele gerçekten giden mesajlara göre hesaplanır. Cevap için hep modelin katalogdaki en uzun cevabı kadar yer bırakılır, istenen cevap daha kısa olsa da kırpma değişmez.
 
 Çıkan mesajlar silinmez, kullanıcı onları ekranda görmeye devam eder. Kaç mesajın çıktığı log'a `history.trimmed` adıyla yazılır. `context_too_long` hatası yalnızca son soru tek başına da sığmadığında döner.
 
