@@ -9,6 +9,7 @@ from typing import Literal
 from model_service.domain.history import messages_to_drop
 from model_service.domain.pricing import (
     TokenPrice,
+    affordable_output,
     estimate_input_tokens,
     prices_until,
     worst_case_cost,
@@ -24,12 +25,18 @@ ReasoningEffort = Literal["none", "low", "medium"]
 # Bir cevabın süre sınırı (services/chat/SCHEMA.md). Bu süre içinde başlayacak zam da
 # hesaba katılır, çünkü cevap isteği o zamdan sonra gelebilir.
 COMPLETION_DEADLINE = timedelta(minutes=5)
+# Tutar sınırı yüzünden cevap bundan kısa kalacaksa istek reddedilir.
+SHORTEST_OUTPUT_TOKENS = 1_000
 # Görev türü henüz tahmin edilmiyor.
 NO_CLASSIFIER = "none"
 
 
 class ModelNotAvailableError(Exception):
     """Elle seçilen model katalogda yok ya da aktif bir metin modeli değil."""
+
+
+class CostLimitTooLowError(Exception):
+    """Tutar sınırı en kısa cevaba da yetmiyor."""
 
 
 class RoutingUnavailableError(Exception):
@@ -70,6 +77,17 @@ class Selection:
 
 
 @dataclass(frozen=True)
+class AnswerLimits:
+    """Çağıranın koyduğu sınırlar. None, sınır yok demektir. max_cost USD mikro-cent."""
+
+    max_output_tokens: int | None = None
+    max_cost: int | None = None
+
+
+NO_LIMITS = AnswerLimits()
+
+
+@dataclass(frozen=True)
 class Estimate:
     estimated_cost: int
     max_output_tokens: int
@@ -85,8 +103,13 @@ class _Candidate:
     max_output_tokens: int
     prices: tuple[TokenPrice, ...]
 
-    def fits(self, input_tokens: int, output_tokens: int) -> bool:
-        return input_tokens + output_tokens <= self.context_window
+    def longest_output(self, input_tokens: int, wanted: int, max_cost: int | None) -> int | None:
+        """wanted'ı aşmayan ve tutara sığan en uzun cevap. Kısa kalacaksa None."""
+        longest = min(wanted, self.max_output_tokens)
+        if max_cost is None:
+            return longest
+        affordable = affordable_output(input_tokens, self.prices, max_cost, longest)
+        return None if affordable < min(SHORTEST_OUTPUT_TOKENS, longest) else affordable
 
 
 def is_selectable(model: CatalogModel) -> bool:
@@ -109,26 +132,38 @@ def estimate(
     requested_model_id: uuid.UUID | None,
     texts: Sequence[str],
     now: datetime,
+    limits: AnswerLimits = NO_LIMITS,
 ) -> Estimate:
     """Kuraldaki modellerden kullanılabilenleri seçer ve en kötü durumdaki maliyeti hesaplar."""
     primary = _candidate(rule.primary, now)
     if primary is None:
         raise RoutingUnavailableError
-    max_output = primary.max_output_tokens
-    # Cevap üretilirken de aynı kırpma yapılır (application/create_completion.py).
-    dropped = messages_to_drop(texts, primary.context_window - max_output)
+    # Cevap üretilirken de aynı kırpma yapılır (application/create_completion.py). Çağıranın
+    # sınırına göre kırpılsaydı girişin uzunluğu cevaba, cevabınki girişe bağlı olurdu.
+    dropped = messages_to_drop(texts, primary.context_window - primary.max_output_tokens)
     input_tokens = estimate_input_tokens(texts[dropped:])
-    cost = worst_case_cost(input_tokens, max_output, primary.prices)
+    wanted = limits.max_output_tokens or primary.max_output_tokens
+    max_output = primary.longest_output(input_tokens, wanted, limits.max_cost)
+    if max_output is None:
+        raise CostLimitTooLowError
 
     # Kullanılamayan yedek hata değildir, seçimden çıkar. Yoksa boşa denenirdi.
     fallback = _candidate(rule.fallback, now)
     if fallback is not None:
         # Yedeğin cevap sınırı daha kısa olabilir, ondan daha uzunu istenemez.
-        fallback_output = min(max_output, fallback.max_output_tokens)
-        if fallback.fits(input_tokens, fallback_output):
-            cost = max(cost, worst_case_cost(input_tokens, fallback_output, fallback.prices))
-        else:
+        wanted = min(max_output, fallback.max_output_tokens)
+        output = fallback.longest_output(input_tokens, wanted, limits.max_cost)
+        if output is None or input_tokens + output > fallback.context_window:
             fallback = None
+        elif output < wanted:
+            # Tutar yedekte daha kısa cevaba yetiyor. Hangisinin cevap vereceği belli değil,
+            # sınır ikisi için de aynı olur.
+            max_output = output
+    used = [primary] if fallback is None else [primary, fallback]
+    cost = max(
+        worst_case_cost(input_tokens, min(max_output, model.max_output_tokens), model.prices)
+        for model in used
+    )
 
     return Estimate(
         estimated_cost=cost,

@@ -5,6 +5,8 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from model_service.domain.selection import (
+    NO_LIMITS,
+    AnswerLimits,
     Estimate,
     ModelNotAvailableError,
     RoutingRule,
@@ -29,14 +31,18 @@ class EstimateCompletion:
         self._clock = clock
 
     async def __call__(
-        self, mode: SelectionMode, requested_model_id: uuid.UUID | None, texts: Sequence[str]
+        self,
+        mode: SelectionMode,
+        requested_model_id: uuid.UUID | None,
+        texts: Sequence[str],
+        limits: AnswerLimits = NO_LIMITS,
     ) -> Estimate:
         """texts modele gidecek mesajlardır. requested_model_id yalnızca manual'de dolu olur."""
         if mode == "manual":
             rule = await self._requested(requested_model_id)
         else:
             rule = await self._routed(mode)
-        return estimate(rule, mode, requested_model_id, texts, self._clock())
+        return estimate(rule, mode, requested_model_id, texts, self._clock(), limits)
 
     async def _requested(self, model_id: uuid.UUID | None) -> RoutingRule:
         """Elle seçilen model tek başına kullanılır, yedeği olmaz."""

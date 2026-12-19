@@ -134,7 +134,7 @@ class CreateCompletion:
         primary = _candidate(model, request, now)
         if primary is None:
             raise RoutingUnavailableError
-        request = _trimmed(request, primary)
+        request = _trimmed(request, model)
         candidates = [primary]
         if request.fallback_model_id is not None:
             model = await self._catalog.model(request.fallback_model_id)
@@ -181,14 +181,17 @@ def _candidate(model: CatalogModel, request: CompletionRequest, now: datetime) -
     )
 
 
-def _trimmed(request: CompletionRequest, primary: _Candidate) -> CompletionRequest:
+def _trimmed(request: CompletionRequest, primary: CatalogModel) -> CompletionRequest:
     """Geçmişi ana modele sığdırır. Tahmin de aynı kırpmayı yaptı, rezerv bu mesajlara göredir.
+
+    Yer, istekteki değil modelin en uzun cevabına göre ayrılır. Kısaltılmış cevapta geçmişe daha
+    çok yer açılsaydı modele tahminden fazla mesaj giderdi.
 
     Yedek için yeniden kırpılmaz. Kırpılmış geçmişe sığmayan yedeği tahmin seçimden çıkarmıştır.
     """
     dropped = messages_to_drop(
         [message.text for message in request.messages],
-        primary.context_window - primary.max_output_tokens,
+        (primary.context_window or 0) - (primary.max_output_tokens or 0),
     )
     if dropped:
         logger.info(

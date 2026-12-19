@@ -1,6 +1,6 @@
 """Fiyat ve maliyet hesabı (services/model/SCHEMA.md). Tutarlar USD mikro-cent, hep tam sayı."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -65,15 +65,32 @@ def token_cost(*parts: tuple[int, int]) -> int:
     return _divide_up(sum(tokens * price for tokens, price in parts), TOKENS_PER_PRICE)
 
 
+def _worst_prices(input_tokens: int, prices: Iterable[TokenPrice]) -> Iterator[tuple[int, int]]:
+    """Her fiyatın bu girişteki (giriş, çıkış) hali. Giriş önbelleğe yazılabilir, o da sayılır."""
+    for price in (price.for_input(input_tokens) for price in prices):
+        yield max(price.input_per_mtok, price.cache_write_per_mtok or 0), price.output_per_mtok
+
+
 def worst_case_cost(input_tokens: int, output_tokens: int, prices: Iterable[TokenPrice]) -> int:
-    """Verilen fiyatlardan en pahalısıyla maliyet. Giriş önbelleğe yazılabilir, o da sayılır."""
+    """Verilen fiyatlardan en pahalısıyla maliyet."""
     return max(
-        token_cost(
-            (input_tokens, max(price.input_per_mtok, price.cache_write_per_mtok or 0)),
-            (output_tokens, price.output_per_mtok),
-        )
-        for price in (price.for_input(input_tokens) for price in prices)
+        token_cost((input_tokens, per_input), (output_tokens, per_output))
+        for per_input, per_output in _worst_prices(input_tokens, prices)
     )
+
+
+def affordable_output(
+    input_tokens: int, prices: Iterable[TokenPrice], max_cost: int, limit: int
+) -> int:
+    """worst_case_cost'u max_cost'u aşmayan en uzun cevap, en çok limit. Hiçbiri sığmazsa 0."""
+    longest = limit
+    for per_input, per_output in _worst_prices(input_tokens, prices):
+        left = max_cost * TOKENS_PER_PRICE - input_tokens * per_input
+        if left < 0:
+            return 0
+        if per_output > 0:
+            longest = min(longest, left // per_output)
+    return longest
 
 
 def price_at(prices: Iterable[TokenPrice], moment: datetime) -> TokenPrice | None:

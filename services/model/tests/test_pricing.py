@@ -1,5 +1,6 @@
 """Maliyet hesabı. Beklenen tutarlar elle hesaplandı, birimi USD mikro-cent."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -7,6 +8,7 @@ import pytest
 from model_service.domain.pricing import (
     LongInputPrice,
     TokenPrice,
+    affordable_output,
     estimate_input_tokens,
     prices_until,
     token_cost,
@@ -129,3 +131,40 @@ SOL = TokenPrice(
 )
 def test_tahmin_sinirin_ustunde_zamli_fiyati_kullanir(input_tokens: int, cost: int) -> None:
     assert worst_case_cost(input_tokens, 1_000, [SOL]) == cost
+
+
+def test_tutara_sigan_en_uzun_cevap() -> None:
+    # Giriş 100 x 300 = 30.000. Kalan 150.000, 1.500'den 100 token eder.
+    prices = (_price(3, 15),)
+
+    assert affordable_output(100, prices, max_cost=180_000, limit=4_096) == 100
+    assert affordable_output(100, prices, max_cost=181_499, limit=4_096) == 100
+    assert affordable_output(100, prices, max_cost=181_500, limit=4_096) == 101
+    assert affordable_output(100, prices, max_cost=180_000, limit=50) == 50
+
+
+def test_giris_tek_basina_sigmiyorsa_cevaba_yer_kalmaz() -> None:
+    assert affordable_output(100, (_price(3, 15),), max_cost=29_999, limit=4_096) == 0
+
+
+def test_tutar_planlanmis_zamma_da_yeter() -> None:
+    prices = (_price(3, 15), _price(3, 30, start=NOW + timedelta(minutes=1)))
+
+    assert affordable_output(100, prices, max_cost=180_000, limit=4_096) == 50
+
+
+def test_cikisi_ucretsiz_modelde_sinir_uzunluktur() -> None:
+    assert affordable_output(100, (_price(3, 0),), max_cost=30_000, limit=4_096) == 4_096
+
+
+@pytest.mark.parametrize("input_tokens", [999, 1_000, 1_001])
+def test_sigan_cevap_tutari_asmaz_bir_fazlasi_asar(input_tokens: int) -> None:
+    """Uzun giriş zammının iki yanında ve pahalı önbellek yazımında tahminle aynı hesap."""
+    base = _price(3, 15, cache_write=375_000_007)
+    long = LongInputPrice(1_000, 600_000_000, 2_250_000_001, None, None)
+    prices = (replace(base, long_input=long),)
+
+    for max_cost in range(2_000_000, 2_010_000, 777):
+        longest = affordable_output(input_tokens, prices, max_cost, limit=100_000)
+        assert worst_case_cost(input_tokens, longest, prices) <= max_cost
+        assert worst_case_cost(input_tokens, longest + 1, prices) > max_cost

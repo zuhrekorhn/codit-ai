@@ -318,7 +318,9 @@ export interface paths {
          * @description Seçim şöyle yapılır. Kullanıcı modeli elle seçtiyse ve model aktif bir metin modeliyse o model kullanılır, yedek yoktur; değilse 422 model_not_available. Seçim otomatikse mesajın görev türü tahmin edilir ve yönlendirme kuralından birinci tercih ile yedek alınır. Ücretsiz denemede trial görev türünün kuralı kullanılır (öneri). Görev türünün kuralı yoksa default kuralına düşülür; o da yoksa 503 döner.
          *     Tahmini maliyet en kötü durumu kapsar. Giriş token'ları bilinçli olarak yüksek sayılır (Türkçe metin İngilizceden daha çok token'a bölünür) ve sistem promptu da hesaba katılır. Giriş fiyatı olarak giriş fiyatıyla önbelleğe yazma fiyatının büyüğü kullanılır. Tahmini giriş uzun giriş sınırını aşıyorsa zamlı fiyatlar kullanılır. Çıkış için en fazla çıkış token sayısı alınır. Hesap birinci tercih ile yedekten pahalı olanın fiyatıyla yapılır, böylece yedeğe geçilse de rezerv yeter. Admin ileri tarihli fiyat girebildiği için, cevabın süre sınırına kadar başlayacak bir fiyat varsa şu anki fiyatla onun büyüğü kullanılır; böylece planlanmış bir zam akan cevabın rezervini aşmaz. Tutar USD mikro-cent'tir; krediye çevirmek billing'in işidir.
          *     Sohbet geçmişi ile en uzun cevabın toplamı birinci tercihin bağlam penceresine sığmıyorsa geçmiş kırpılır (History şemasındaki kural) ve tutar kalan mesajlarla hesaplanır. Son soru tek başına da sığmıyorsa 422 context_too_long döner. Kırpılan geçmiş yedeğin penceresine sığmıyorsa, yedek aktif değilse ya da fiyatı yoksa yedek seçimden çıkarılır (fallback_model_id null olur); boşa bir yedek denemesi yapılmaz. Birinci tercih aktif değilse ya da seçilen modelin fiyatı yoksa 503 döner.
-         *     max_output_tokens birinci tercihin sınırıdır. Yedeğin sınırı daha küçükse yedek kendi sınırıyla hesaplanır ve cevap üretilirken de o sınırla çağrılır.
+         *     max_output_tokens birinci tercihin sınırıdır, istekte daha kısası istendiyse odur. Yedeğin sınırı daha küçükse yedek kendi sınırıyla hesaplanır ve cevap üretilirken de o sınırla çağrılır.
+         *     İstekte max_cost varsa cevap, tutarı bu sınırı aşmayacak kadar kısaltılır ve kısalan uzunluk döner. 1.000 token'lık cevap da sığmıyorsa 422 cost_limit_too_low döner. Çağıran daha kısa bir cevap istediyse o uzunluğa bakılır. Yedek bu sınıra sığmıyorsa seçimden çıkar, istek yedek yüzünden reddedilmez.
+         *     Geçmişin kırpılması kısaltmadan etkilenmez. Tahminde de cevap üretilirken de birinci tercihin katalogdaki en uzun cevabına yer bırakılır. Kısaltılan uzunluğa göre kırpılsaydı modele tahminden daha çok mesaj giderdi.
          *     Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
          */
         post: operations["estimateCompletion"];
@@ -1466,6 +1468,13 @@ export interface operations {
                      */
                     requested_model_id: string | null;
                     messages: components["schemas"]["History"];
+                    /** @description Çağıranın istediği en uzun cevap. Boşsa modelin sınırı geçerlidir. */
+                    max_output_tokens?: number | null;
+                    /**
+                     * Format: int64
+                     * @description Tahminin aşmaması gereken tutar, USD mikro-cent. Boşsa sınır yoktur.
+                     */
+                    max_cost?: number | null;
                 };
             };
         };
@@ -1490,7 +1499,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available) ya da son soru tek başına da modele sığmıyor (context_too_long). */
+            /** @description Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available) son soru tek başına da modele sığmıyor (context_too_long) ya da max_cost en kısa cevaba yetmiyor (cost_limit_too_low). */
             422: {
                 headers: {
                     [name: string]: unknown;

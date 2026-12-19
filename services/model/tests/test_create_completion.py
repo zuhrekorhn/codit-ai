@@ -537,6 +537,17 @@ async def test_uzun_gecmis_iki_modele_de_kirpilmis_gider() -> None:
     assert gateway.messages == [request.messages[2:], request.messages[2:]]
 
 
+async def test_kisa_istenen_cevapta_gecmis_yine_modelin_sinirina_gore_kirpilir() -> None:
+    gateway = FakeGateway(ana=[DONE])
+    request = dataclasses.replace(_long_request(), max_output_tokens=10)
+    # Cevaba yalnızca 10 token ayrılsaydı eski çift de sığardı. Tahmin onu saymadı.
+    model = dataclasses.replace(PRIMARY, context_window=2_600, max_output_tokens=1_000)
+
+    await _run(gateway, request, models=[model, FALLBACK])
+
+    assert gateway.messages == [request.messages[2:]]
+
+
 async def test_sigan_gecmis_oldugu_gibi_gider() -> None:
     gateway = FakeGateway(ana=[DONE])
     request = _long_request()

@@ -36,6 +36,8 @@ from model_service.domain.completion import (
 from model_service.domain.extra_cost import CostNote
 from model_service.domain.history import ContextTooLongError
 from model_service.domain.selection import (
+    AnswerLimits,
+    CostLimitTooLowError,
     ModelNotAvailableError,
     ReasoningEffort,
     RoutingUnavailableError,
@@ -68,6 +70,8 @@ class EstimateRequest(BaseModel):
     selection_mode: SelectionMode
     requested_model_id: uuid.UUID | None
     messages: Annotated[list[HistoryMessage], Field(min_length=1)]
+    max_output_tokens: Annotated[int, Field(ge=1)] | None = None
+    max_cost: Annotated[_Int64, Field(ge=0, le=2**63 - 1)] | None = None
 
     @field_validator("requested_model_id")
     @classmethod
@@ -247,9 +251,16 @@ def estimate_router(estimate_completion: EstimateCompletion) -> APIRouter:
     async def estimate(body: EstimateRequest) -> EstimateResult:
         texts = [message.text() for message in body.messages]
         try:
-            result = await estimate_completion(body.selection_mode, body.requested_model_id, texts)
+            result = await estimate_completion(
+                body.selection_mode,
+                body.requested_model_id,
+                texts,
+                AnswerLimits(body.max_output_tokens, body.max_cost),
+            )
         except ModelNotAvailableError:
             raise ProblemError(422, "model_not_available") from None
+        except CostLimitTooLowError:
+            raise ProblemError(422, "cost_limit_too_low") from None
         except ContextTooLongError:
             raise ProblemError(422, "context_too_long") from None
         except RoutingUnavailableError:

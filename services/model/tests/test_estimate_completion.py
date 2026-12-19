@@ -15,7 +15,9 @@ from model_service.application.estimate_completion import EstimateCompletion
 from model_service.domain.history import ContextTooLongError
 from model_service.domain.pricing import TokenPrice
 from model_service.domain.selection import (
+    AnswerLimits,
     CatalogModel,
+    CostLimitTooLowError,
     Estimate,
     ModelNotAvailableError,
     RoutingRule,
@@ -76,6 +78,14 @@ async def _auto(
 ) -> Estimate:
     catalog = InMemoryCatalog(default=RoutingRule(primary, fallback))
     return await EstimateCompletion(catalog, clock=lambda: NOW)("auto", None, texts)
+
+
+async def _limited(
+    primary: CatalogModel, fallback: CatalogModel | None = None, **limits: int
+) -> Estimate:
+    catalog = InMemoryCatalog(default=RoutingRule(primary, fallback))
+    estimate = EstimateCompletion(catalog, clock=lambda: NOW)
+    return await estimate("auto", None, TEXTS, AnswerLimits(**limits))
 
 
 async def _manual(model: CatalogModel) -> Estimate:
@@ -218,3 +228,76 @@ async def test_daha_kisa_cevap_veren_yedek_kendi_siniriyla_hesaplanir() -> None:
     assert result.max_output_tokens == 1_000
     # Yedek: 512 x 300 + 100 x 1.500 = 303.600. Ana model 251.200 ile ondan ucuz.
     assert result.estimated_cost == 303_600
+
+
+async def test_istenen_kisa_cevabin_maliyeti_hesaplanir() -> None:
+    result = await _limited(CHEAP, max_output_tokens=600)
+
+    # 512 x 100 + 600 x 200
+    assert (result.max_output_tokens, result.estimated_cost) == (600, 171_200)
+
+
+async def test_istenen_uzunluk_modelin_sinirini_asamaz() -> None:
+    assert (await _limited(CHEAP, max_output_tokens=5_000)).max_output_tokens == 1_000
+
+
+async def test_cevap_tutara_sigacak_kadar_kisalir() -> None:
+    long = _model(_price(1, 2), max_output=16_000)
+
+    result = await _limited(long, max_cost=451_399)
+
+    # 451.399 - 51.200 = 400.199, 200'den 2.000 token eder.
+    assert (result.max_output_tokens, result.estimated_cost) == (2_000, 451_200)
+
+
+async def test_tutar_yeterliyse_cevap_kisalmaz() -> None:
+    assert (await _limited(CHEAP, max_cost=10_000_000)).max_output_tokens == 1_000
+
+
+async def test_en_kisa_cevaba_yetmeyen_tutar_reddedilir() -> None:
+    long = _model(_price(1, 2), max_output=16_000)
+
+    assert (await _limited(long, max_cost=251_200)).max_output_tokens == 1_000
+    with pytest.raises(CostLimitTooLowError):
+        await _limited(long, max_cost=251_199)
+    # Çağıran zaten daha kısa bir cevap istediyse o kadarı yeter.
+    assert (await _limited(long, max_cost=171_200, max_output_tokens=600)).max_output_tokens == 600
+
+
+async def test_tutara_sigmayan_yedek_kullaniciyi_reddettirmez() -> None:
+    result = await _limited(CHEAP, EXPENSIVE, max_cost=251_200)
+
+    assert result.selection.fallback_model_id is None
+    assert (result.max_output_tokens, result.estimated_cost) == (1_000, 251_200)
+
+
+async def test_tutar_yedekte_daha_kisa_cevaba_yetiyorsa_sinir_odur() -> None:
+    primary = _model(_price(1, 2), max_output=16_000)
+    fallback = _model(_price(3, 15), max_output=16_000)
+
+    result = await _limited(primary, fallback, max_cost=3_153_600)
+
+    # Yedekte 512 x 300 = 153.600, kalan 3.000.000 1.500'den 2.000 token eder.
+    assert result.selection.fallback_model_id == fallback.id
+    assert (result.max_output_tokens, result.estimated_cost) == (2_000, 3_153_600)
+
+
+async def test_kisa_cevapli_yedek_ana_modeli_kisaltmaz() -> None:
+    primary = _model(_price(1, 2), max_output=4_000)
+
+    result = await _limited(primary, EXPENSIVE, max_cost=1_653_600)
+
+    assert result.selection.fallback_model_id == EXPENSIVE.id
+    assert (result.max_output_tokens, result.estimated_cost) == (4_000, 1_653_600)
+
+
+async def test_kisa_cevap_istemek_kirpilan_gecmisi_degistirmez() -> None:
+    # Pencere, en uzun cevapla birlikte yalnızca son soruya yeter.
+    model = _model(_price(1, 2), window=1_512)
+    texts = ["a" * 200, "b" * 200, "abcd"]
+    catalog = InMemoryCatalog(default=RoutingRule(model, None))
+    estimate = EstimateCompletion(catalog, clock=lambda: NOW)
+
+    result = await estimate("auto", None, texts, AnswerLimits(max_output_tokens=600))
+
+    assert result.estimated_cost == 171_200
