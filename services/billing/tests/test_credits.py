@@ -68,3 +68,26 @@ def test_suresi_en_erken_dolan_kredi_bulunur() -> None:
     credits_ = Credits((_grant("trial", 500), _grant("pack", 9, days=30), used_up, soon))
 
     assert credits_.next_to_expire == soon
+
+
+def test_geri_almada_ucretli_mesaja_ayrilan_kredi_yerinde_kalir() -> None:
+    welcome, given = _grant("trial", 50), _grant("adjustment", 100)
+    credits_ = Credits((welcome, given), (_hold(30, is_free=False),))
+
+    # Ücretli mesajın 30'u yalnızca elle verilen krediden karşılanabilir.
+    assert credits_.revocable(given.id) == 70
+    assert credits_.revocable(welcome.id) == 50
+
+
+def test_geri_almada_ucretsiz_mesaja_ayrilan_kredi_yerinde_kalir() -> None:
+    welcome, given = _grant("trial", 50), _grant("adjustment", 10)
+    credits_ = Credits((welcome, given), (_hold(40, is_free=True),))
+
+    assert credits_.revocable(given.id) == 10
+    assert credits_.revocable(welcome.id) == 20
+
+
+def test_hesapta_olmayan_kredi_geri_alinamaz() -> None:
+    credits_ = Credits((_grant("adjustment", 10),))
+
+    assert credits_.revocable(uuid.uuid4()) == 0

@@ -129,6 +129,7 @@ export interface paths {
         /**
          * Elle kredi verir (admin)
          * @description Tek seferde en fazla 10.000 kredi verilir. Sınır, yanlış yazılan bir sayının en fazla 10 dolara mal olmasını sağlar. billing çalışma alanının var olduğunu denetleyemez, kimliği panel kullanıcı listesinden alır.
+         *     Aynı anahtarlı ilk istek hâlâ sürüyorsa ikincisi onun bitmesini bekler ve aynı cevabı alır.
          *     İşlem denetim kaydına yazılır. Notun metni kayda girmez (ADR 0008).
          */
         post: operations["adminGrantCredits"];
@@ -150,7 +151,7 @@ export interface paths {
         /**
          * Verilen kredinin harcanmamış kısmını geri alır (admin)
          * @description Yalnızca elle verilen kredi ve hoş geldin kredisi geri alınabilir. Satın alınan kredide 409 grant_not_revocable döner, onun iadesi ödemeyle birlikte tasarlanacak.
-         *     Kredinin kalanı geri alınır. Açık rezervlere ayrılan kısım yerinde kalır, bu yüzden kullanıcı eksiye düşmez. Geri alınan tutar, elle verilen kredide kullanılabilir ücretli krediyi, hoş geldin kredisinde toplam kullanılabilir krediyi aşamaz. Geri alınacak bir şey yoksa 409 nothing_to_revoke döner. İstek tekrar gelirse aynı kredi iki kez düşmez, bu yüzden Idempotency-Key istenmez.
+         *     Kredinin kalanı geri alınır. Açık rezervlere ayrılan kısım yerinde kalır, bu yüzden kullanıcı eksiye düşmez. Geri alınan tutar, elle verilen kredide kullanılabilir ücretli krediyi, hoş geldin kredisinde toplam kullanılabilir krediyi aşamaz. Geri alınacak bir şey yoksa 409 nothing_to_revoke döner. Süresi dolmuş kredi ve kapatılmış çalışma alanı da böyledir. İstek tekrar gelirse aynı kredi iki kez düşmez, bu yüzden Idempotency-Key istenmez.
          *     Defterden satır silinmez, yeni bir düşüş satırı yazılır. İşlem denetim kaydına girer.
          */
         post: operations["adminRevokeGrant"];
@@ -717,7 +718,7 @@ export interface operations {
                     note: string;
                     /**
                      * Format: date-time
-                     * @description Son kullanma zamanı, ileride olmalıdır. Gönderilmezse ya da null ise süresizdir.
+                     * @description Son kullanma zamanı, ileride ve 2100'den önce olmalıdır. Gönderilmezse ya da null ise süresizdir.
                      */
                     expires_at?: string | null;
                 };
@@ -735,7 +736,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Çalışma alanı kapatılmış (workspace_closed) ya da aynı anahtarlı istek sürüyor (request_in_progress). */
+            /** @description Çalışma alanı kapatılmış (workspace_closed). */
             409: {
                 headers: {
                     [name: string]: unknown;

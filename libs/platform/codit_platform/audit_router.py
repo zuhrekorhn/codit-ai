@@ -40,11 +40,16 @@ class AuditLogListBody(BaseModel):
     next_cursor: str | None
 
 
-def audit_logs_router(engine: AsyncEngine, table: Table, path: str) -> APIRouter:
-    """Yalnızca admin okuyabilir. Kayıtlar en yeniden eskiye döner."""
+def audit_logs_router(
+    engine: AsyncEngine, table: Table, path: str, *, operation_id: str = "adminListAuditLogs"
+) -> APIRouter:
+    """Yalnızca admin okuyabilir. Kayıtlar en yeniden eskiye döner.
+
+    operation_id, servisin sözleşmesindeki addır.
+    """
     router = APIRouter(tags=["admin"], dependencies=[Depends(current_admin)])
 
-    @router.get(path, operation_id="adminListAuditLogs")
+    @router.get(path, operation_id=operation_id)
     async def list_audit_logs(
         limit: Annotated[int, Query(ge=1, le=100)] = 20, cursor: str | None = None
     ) -> AuditLogListBody:

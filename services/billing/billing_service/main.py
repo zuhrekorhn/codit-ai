@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from codit_platform.audit_router import audit_logs_router
 from codit_platform.auth import TokenVerifier, add_auth
 from codit_platform.db import create_engine
 from codit_platform.health import health_router
@@ -14,7 +15,11 @@ from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
 from billing_service.adapters.credit_ledger import SqlCreditLedger
+from billing_service.adapters.managed_credits import SqlManagedCredits
+from billing_service.adapters.tables import audit_logs
+from billing_service.api.admin_credit_grants import admin_credit_grants_router
 from billing_service.api.credits import admin_credits_router, credits_router
+from billing_service.application.manage_credits import ManageCredits
 from billing_service.application.view_credits import ViewCredits
 from billing_service.config import BillingApiSettings
 
@@ -36,6 +41,15 @@ def create_app(settings: BillingApiSettings) -> FastAPI:
     view_credits = ViewCredits(SqlCreditLedger(engine))
     app.include_router(credits_router(view_credits))
     app.include_router(admin_credits_router(view_credits))
+    app.include_router(admin_credit_grants_router(ManageCredits(SqlManagedCredits(engine))))
+    app.include_router(
+        audit_logs_router(
+            engine,
+            audit_logs,
+            "/v1/admin/billing/audit-logs",
+            operation_id="adminListBillingAuditLogs",
+        )
+    )
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app
