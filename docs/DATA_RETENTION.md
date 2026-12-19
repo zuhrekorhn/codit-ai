@@ -14,10 +14,12 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Hesabını silen kullanıcının sohbetleri, mesajları ve beğenileri | 10 dakika sonra kalıcı silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | `DELETED_ACCOUNT_KEPT_FOR`, `services/chat/chat_service/domain/deleted_account.py` |
 | Hesabını silen kullanıcının Keycloak kaydı ve adı | 25 gün sonra kalıcı silinir | Danışman teyidi bekliyor | `IDENTITY_KEPT_FOR`, `services/account/account_service/domain/deletion.py`. Silme ekranındaki "25 gün" yazısı, `apps/web/app/hesap/sil/delete-account.tsx` |
 | Onay geçmişi ve silme kaydı | Hesap silindikten 3 yıl sonra silinir | Danışman teyidi bekliyor | `DELETED_ACCOUNTS_KEPT_FOR`, `libs/platform/codit_platform/deleted_accounts.py`. Silme ekranındaki "3 yıl" yazısı, üst satırdaki dosyada |
-| Silinmiş hesapların listesi (`tbl_deleted_accounts`) | 3 yıl | Danışman teyidi bekliyor | Üst satırdaki sabitle aynı |
+| Silinmiş hesapların listesi (`tbl_deleted_accounts`) | 3 yıl. `billing`'de kredi hareketleri durduğu sürece kalır | Danışman teyidi bekliyor | Üst satırdaki sabitle aynı |
 | Kullanım kayıtları | 2 yıl, hesap silinince hemen isimsizleşir | Danışman teyidi bekliyor | `services/usage/SCHEMA.md`. 2 yıllık silmenin kodu henüz yok |
 | Kredi hareketleri, fatura ve ödeme kayıtları | Cevap gelene kadar silinmez | Muhasebeci ve danışman cevabı bekliyor | Faz 5 ve Faz 9, `billing` |
-| Günlük harcama freninin kaydı (çalışma alanı ya da deneme oturumu, tutar) | 7 gün | Kesin, teknik karar | `services/billing/SCHEMA.md`. Kodu henüz yok |
+| Günlük harcama freninin kaydı (çalışma alanı ya da deneme oturumu, tutar) | 7 gün | Kesin, teknik karar | `SPENDINGS_KEPT_FOR`, `services/billing/billing_service/adapters/cleanup.py` |
+| Hesabını silen kullanıcının kredi notları | Hemen silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | `services/billing/billing_service/adapters/deleted_accounts.py` |
+| Hesabını silen kullanıcının kredi rezervlerindeki mesaj numarası | 7 gün | Danışman teyidi gerekmiyor, sınırdan çok kısa | `DELETED_REFS_KEPT_FOR`, `services/billing/billing_service/adapters/cleanup.py` |
 | Üye olmayan ziyaretçinin sohbeti ve mesajları | Sohbet açıldıktan 7 gün sonra kalıcı silinir. Hesaba bağlanan sohbet kalır | Danışman teyidi bekliyor | `GUEST_CONVERSATIONS_KEPT_FOR`, `services/chat/chat_service/adapters/cleanup.py` |
 | Deneme oturumu (IP'nin ve cihaz kimliğinin hash'i) | 7 gün, hesaba bağlanmış olsa da silinir | Danışman teyidi bekliyor | `TRIAL_SESSIONS_KEPT_FOR`, `services/account/account_service/domain/trial.py` |
 | Tekrar istek anahtarı | 24 saat | Kesin, teknik karar | `REQUEST_KEYS_KEPT_FOR`, `services/chat/chat_service/adapters/cleanup.py` |
@@ -92,10 +94,12 @@ Sonuç yukarıdaki tablolarla uyuşuyor. Önceden sildiğim sohbet de 30 günü 
 
 Veritabanlarının dışında bu belgede yazmayan iki yer buldum:
 
-- **Dinleyeni olmayan kuyruklar.** `billing` ve `media-jobs` henüz yazılmadığı için olayları RabbitMQ'da birikiyor. `billing.events` kuyruğundaki olayda kullanıcının ve mesajın numarası birlikte duruyor. Bu kuyruk boşalana kadar, isimsiz kullanım kaydının kime ait olduğu oradan bulunabilir. Kuyrukları servisleri açarken boşaltacağım (#49, #52).
+- **Dinleyeni olmayan kuyruklar.** Dinlenmeyen kuyruktaki olayda kullanıcının ve mesajın numarası birlikte duruyor. Kuyruk boşalana kadar, isimsiz kullanım kaydının kime ait olduğu oradan bulunabilir. `billing.events` kuyruğunu `billing-worker` artık dinliyor, birikmiş olaylar 19 Aralık'ta işlendi (#473). `media-jobs` henüz yazılmadığı için onun kuyruğu birikmeye devam ediyor, servisi açarken boşaltacağım (#52). Ölü mektup kuyruklarına düşen olay da elle alınana kadar orada kalır.
 - **İzler (Tempo).** İsteğin adresinde çalışma alanının, sohbetin ve Keycloak kaydının numarası geçiyor. Yerelde izler konteynerle birlikte siliniyor. Staging'i kurarken izlere ve log'lara bir saklama süresi koyacağım (#49).
 
-`billing.events` kuyruğunu ve izleri dışarıdan kullanıcı almadan önce çözeceğim.
+`media-jobs` kuyruğunu ve izleri dışarıdan kullanıcı almadan önce çözeceğim.
+
+Hesap silinince kredi hareketleri `billing`'de kalır. Üzerlerinde çalışma alanının numarası, tutar ve zaman durur, 7 günden sonra mesaj numarası durmaz. Tutarı ve zamanı kullanım kaydıyla karşılaştıran biri çoğu satırı yine eşleyebilir. Bu yüzden bu kayıtlara isimsiz demiyorum, danışmana böyle soracağım.
 
 ## Silmeden sonra gelen veri
 

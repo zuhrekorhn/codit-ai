@@ -348,7 +348,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Servisler mesajdan önce krediden yer ayırabiliyor (#467). Aynı anda 20 istek gelince yalnızca kredinin yettiği kadarı geçiyor. `chat` henüz bağlı değil (#319).
 - Modele hiç gidilmediyse ayrılan kredi hemen geri verilebiliyor (#468). İptal rezervden önce varsa bile sonradan rezerv açılmıyor.
 - `billing-worker` süresi dolan rezervleri ve kredileri her saat kapatıyor, eski kayıtları siliyor (#469).
-- Biten cevabın gerçek maliyetini krediden düşen kodu yazdım (#472). Hata veren cevap kullanıcıdan kredi düşmüyor. Aynı sonuç iki kez gelse de kredi bir kez düşüyor. Maliyet ayrılan krediyi aşarsa başka cevaplara ayrılan krediye dokunmuyorum, fark platform gideri oluyor. `billing-worker` kuyruğu dinlemeye #473'te başlayacak.
+- Biten cevabın gerçek maliyetini krediden düşen kodu yazdım (#472). Hata veren cevap kullanıcıdan kredi düşmüyor. Aynı sonuç iki kez gelse de kredi bir kez düşüyor. Maliyet ayrılan krediyi aşarsa başka cevaplara ayrılan krediye dokunmuyorum, fark platform gideri oluyor.
+- `billing-worker` artık olay kuyruğunu dinliyor (#473). Hesap silinince çalışma alanını kapatıyor ve kredi notlarını siliyor. Mesaj numaralarını 7 gün sonra kaldırıyor, kredi tutarları muhasebecinin cevabına kadar duruyor. Sırada sohbeti krediye bağlamak var (#319).
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

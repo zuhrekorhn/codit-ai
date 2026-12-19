@@ -15,11 +15,10 @@ from billing_service.adapters.tables import (
     credit_grants,
     credit_reservations,
     credit_transactions,
+    deleted_accounts,
     idempotency_keys,
     spendings,
 )
-from billing_service.config import BillingSettings
-from billing_service.worker import run
 
 pytestmark = pytest.mark.anyio
 
@@ -182,16 +181,29 @@ async def test_eski_kayitlar_silinir(engine: AsyncEngine) -> None:
     assert [row["counted_cost"] for row in await _rows(engine, spendings)] == [6]
 
 
-async def test_worker_acilinca_calisir_ve_durur(engine: AsyncEngine) -> None:
-    await _reservation(engine, HOUR)
-    url = engine.url.render_as_string(hide_password=False)
-    stop = asyncio.Event()
-    worker = asyncio.create_task(
-        run(BillingSettings.model_validate({"BILLING_DATABASE_URL": url}), stop)
-    )
+async def test_silinen_hesabin_mesaj_numaralari_7_gun_sonra_kalkar(engine: AsyncEngine) -> None:
+    settled = {
+        "status": "settled",
+        "actual_millicredits": 1,
+        "uncovered_millicredits": 0,
+        "closed_at": NOW,
+    }
+    recent, living = uuid.uuid4(), uuid.uuid4()
+    for workspace_id in (WORKSPACE, recent, living):
+        await _reservation(engine, HOUR, workspace_id=workspace_id, **settled)
+    # Cevabı süren rezervin numarası kalkarsa sonucu eşleşmez.
+    await _reservation(engine, -HOUR)
+    for workspace_id, days in ((WORKSPACE, 8), (recent, 6)):
+        await _add(
+            engine,
+            deleted_accounts,
+            workspace_id=workspace_id,
+            user_id=uuid.uuid4(),
+            deleted_at=NOW - timedelta(days=days),
+        )
 
-    async with asyncio.timeout(10):
-        while (await _rows(engine, credit_reservations))[0]["status"] == "open":  # noqa: ASYNC110 (başka süreç bekleniyor)
-            await asyncio.sleep(0.05)
-        stop.set()
-        await worker
+    await _clean(engine)
+
+    rows = await _rows(engine, credit_reservations)
+    forgotten = [(r["workspace_id"], r["status"]) for r in rows if r["ref_id"] is None]
+    assert forgotten == [(WORKSPACE, "settled")]

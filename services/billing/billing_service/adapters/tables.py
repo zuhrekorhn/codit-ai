@@ -68,7 +68,8 @@ credit_reservations = Table(
     Column("id", UUID(as_uuid=True), primary_key=True, server_default=func.uuidv7()),
     Column("workspace_id", UUID(as_uuid=True), nullable=False),
     Column("source", Text, nullable=False),
-    Column("ref_id", UUID(as_uuid=True), nullable=False),
+    # Hesap silindikten 7 gün sonra boşaltılır.
+    Column("ref_id", UUID(as_uuid=True)),
     Column("is_free", Boolean, nullable=False),
     Column("estimated_millicredits", BigInteger, nullable=False),
     Column("actual_millicredits", BigInteger),
@@ -91,6 +92,7 @@ credit_reservations = Table(
         name="settled",
     ),
     CheckConstraint("(status = 'open') = (closed_at IS NULL)", name="closed_at"),
+    CheckConstraint("status <> 'open' OR ref_id IS NOT NULL", name="ref_id"),
     CheckConstraint("expires_at > created_at", name="expires_at"),
     Index(
         "ix_tbl_credit_reservations_workspace_id_open",
