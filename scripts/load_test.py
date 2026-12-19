@@ -22,6 +22,10 @@ import httpx2
 GATEWAY = "http://traefik"
 COPIES = ("http://codit-yuk-chat-1:8000", "http://codit-yuk-chat-2:8000")
 IDENTITY = "http://keycloak:8080"
+# Yeni üyenin hoş geldin kredisi, milikredi.
+WELCOME = 500_000
+# Olaylar kuyruktan geçer. Son cevaptan sonra kredilerin kesinleşmesi en fazla bu kadar beklenir.
+SETTLE_SECONDS = 60
 # model_service/seed.py'deki fake-slow. Cevabı 40 saniye sürer ve 80 kelimedir.
 SLOW_MODEL = "5e1d0000-0000-4000-8000-000000000005"
 WORDS = 80
@@ -58,6 +62,27 @@ def summary(answers: Sequence[Answer], reads: Sequence[float], peak: int) -> lis
         f"okuma isteği: yarısı {percentile(reads, 50):.2f} sn, "
         f"%95'i {percentile(reads, 95):.2f} sn, en uzunu {max(reads, default=0):.2f} sn",
     ]
+
+
+@dataclass(frozen=True)
+class Balance:
+    """Bir kullanıcının kredisi, milikredi. answered: cevabını sonuna kadar aldı."""
+
+    answered: bool
+    available: int
+    reserved: int
+
+    @property
+    def is_right(self) -> bool:
+        was_charged = self.available < WELCOME
+        return self.reserved == 0 and was_charged == self.answered
+
+
+def credit_summary(balances: Sequence[Balance]) -> str:
+    charged = sum(balance.available < WELCOME for balance in balances)
+    held = sum(balance.reserved > 0 for balance in balances)
+    wrong = sum(not balance.is_right for balance in balances)
+    return f"kredi: düşen {charged}, ayrılmış kalan {held}, yanlış {wrong}"
 
 
 async def events(lines: AsyncIterator[str]) -> AsyncIterator[tuple[str, dict[str, Any]]]:
@@ -140,6 +165,22 @@ async def read_every_second(user: User, times: list[float]) -> None:
         await asyncio.sleep(1)
 
 
+async def read_balances(users: Sequence[User], answers: Sequence[Answer]) -> list[Balance]:
+    """Krediler kesinleşene kadar bekler, sonra herkesin kredisini döner."""
+
+    async def read(user: User, answer: Answer) -> Balance:
+        body = (await user.call("GET", "/credits")).raise_for_status().json()
+        left, held = body["available_millicredits"], body["reserved_millicredits"]
+        return Balance(answer.outcome == "ok", left, held)
+
+    deadline = time.monotonic() + SETTLE_SECONDS
+    while True:
+        balances = [await read(*pair) for pair in zip(users, answers, strict=True)]
+        if all(balance.is_right for balance in balances) or time.monotonic() > deadline:
+            return balances
+        await asyncio.sleep(2)
+
+
 async def run_load(accounts: list[dict[str, str]], ramp: float) -> None:
     async with httpx2.AsyncClient(timeout=TIMEOUT, limits=NO_LIMITS) as http:
         users = [User(http, number, account) for number, account in enumerate(accounts)]
@@ -151,7 +192,9 @@ async def run_load(accounts: list[dict[str, str]], ramp: float) -> None:
             *(load.answer(user, number * step) for number, user in enumerate(writers))
         )
         reading.cancel()
-    print("\n".join(summary(answers, reads, load.peak)))  # noqa: T201 (betiğin çıktısı)
+        balances = await read_balances(writers, answers)
+    lines = [*summary(answers, reads, load.peak), credit_summary(balances)]
+    print("\n".join(lines))  # noqa: T201 (betiğin çıktısı)
 
 
 async def first_words(

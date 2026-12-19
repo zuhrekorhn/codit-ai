@@ -353,6 +353,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - `model`'in tahmin ucu artık bir tutar sınırı alabiliyor (#477). Kredisi azalan üyenin cevabını bununla kısaltacağım. Bu sırada bir hata buldum ve düzelttim. Kısa cevap istenince uzun sohbetin daha fazla mesajı modele gidiyordu, tahmin ise onları saymıyordu.
 - Kalan krediyi ve kredi uyarısını siteye ekledim (#478). Kalan kredi adın altında görünüyor. Kredi yetmeyince yazı kutusunun üstünde bir kart nedenini ve ne yapılabileceğini söylüyor, yazılan metin sayfa yenilenince de duruyor.
 - `chat` artık modele gitmeden önce `billing`'den kredi ayırıyor (#479). Kredi yetmezse ya da `billing` cevap vermezse modele istek gitmiyor. Kredi azsa cevap kısalıyor ve nedeni cevabın altında yazıyor. Cevap başlamadan çıkan hatada ayrılan kredi geri dönüyor. Yerelde sahte modelle denedim. Kredi 500'den 498,3'e düştü, `billing`'i kapatınca mesaj reddedildi ve hiçbir satır yazılmadı. Sırada kredi senaryoları ve yük denemesi var (#480).
+- Yük denemesini kredi açıkken tekrarladım (#480). 250 eşzamanlı mesajın hepsi cevap aldı, hepsinin kredisi düştü ve ayrılmış kredi kalmadı. Bağlantı kopunca kısalan cevabın nedeni yanlış yazıyordu, onu da düzelttim. Yeni ve eski üye senaryolarını henüz tamamlamadım.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

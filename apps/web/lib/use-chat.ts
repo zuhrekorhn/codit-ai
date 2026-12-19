@@ -228,7 +228,8 @@ function reduce(state: State, action: Action): State {
             id: event.messageId,
             variant: event.variant,
             modelId: event.modelId,
-            isShortened: event.isShortened,
+            // Bağlantı kopunca cevap yeniden okunur, o zaman bu bilgi gelmez.
+            isShortened: event.isShortened ?? turn.answer.isShortened,
           },
           variants: Math.max(turn.variants, event.variant),
         })),

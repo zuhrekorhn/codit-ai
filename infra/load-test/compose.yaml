@@ -57,6 +57,12 @@ services:
       replicas: 2
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+  billing:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+  billing-worker:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
   chat-worker:
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: !reset null

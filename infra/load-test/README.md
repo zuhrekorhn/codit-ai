@@ -17,11 +17,13 @@ Komutlar uzun olduğu için PowerShell'de kısa bir ad veriyorum:
 ```
 function yuk { docker compose -p codit-yuk -f compose.yaml -f infra/load-test/compose.yaml --profile apps --profile llm --profile load @args }
 yuk build
-yuk up -d traefik redis chat chat-worker model model-worker usage-worker litellm fake-provider keycloak slow-model
+yuk up -d traefik redis chat chat-worker model model-worker usage-worker billing billing-worker litellm fake-provider keycloak slow-model
 yuk run --rm load-test --check
 yuk run --rm load-test --users 250 --ramp 10
 yuk run --rm load-test --users 1000 --ramp 20
 ```
+
+Yük bitince betik herkesin kredisine bakıyor. Cevap alan herkesin kredisi düşmüş olmalı ve kimsede ayrılmış kredi kalmamalı. Cevap alamayanın kredisi eksilmemeli.
 
 `--check` iki `chat` kopyasıyla durdurmayı ve sayfa yenilemeyi deniyor. Kopya sayısını `yuk up -d --scale model=4 model` gibi değiştiriyorum. Sınırlar `CHAT_MAX_ANSWERS`, `CHAT_DB_MAX_CONNECTIONS` ve `MODEL_DB_MAX_CONNECTIONS` ortam değişkenlerinden geliyor.
 
@@ -46,6 +48,10 @@ Docker'ın 8 çekirdeği ve 5,8 GB belleği vardı. İstekler 250'de 10, 1.000'd
 | 1.000 | 2 | 4 | 3 | 600 | %0 | 3,29 sn | 17,98 sn |
 
 Cevap sınırı bir `chat` kopyasınındır. LiteLLM'in iki ve üç kopyalı denemelerinde, yük sürerken `--check` de çalıştı. İstekler iki kopyaya neredeyse eşit dağıldı. Üretilen 4.410 cevabın hepsi `usage`'a ulaştı.
+
+### 19 Aralık 2026, kredi açıkken
+
+Mesajlar artık modele gitmeden önce `billing`'den kredi ayırıyor. 250 isteği iki `chat`, iki `model`, bir LiteLLM ve bir `billing` ile tekrarladım. Hata çıkmadı. İlk kelime yarısında 0,06, %95'inde 0,60 saniyede geldi, yani kredi sorusu cevabı geciktirmedi. 250 kişinin hepsinin kredisi düştü, kimsede ayrılmış kredi kalmadı. 1.000 isteği kredi açıkken denemedim.
 
 ### Sırayla neresi tıkanıyor?
 
