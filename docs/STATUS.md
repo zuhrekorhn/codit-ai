@@ -345,7 +345,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - `billing` servisinin iskeletini ve defter tablolarını yazdım (#457). Defter satırını veritabanı değiştirtmiyor ve sildirmiyor. Aynı cevap aynı krediden iki kez düşemiyor. Uçlar bundan sonra geliyor (#458, #459).
 - Üye kalan kredisini, yönetici bir alanın kredisini ve hareketlerini okuyabiliyor (#458). Yeni üyeye 500 hoş geldin kredisi ilk isteğinde yazılıyor, aynı anda 20 istek gelse de bir kez yazılıyor. Krediyi gösteren ekran henüz yok, #319'da gelecek.
 - Yönetici bir alana kredi verebiliyor ve harcanmamış kısmını geri alabiliyor (#459). Aynı istek iki kez gelirse kredi bir kez veriliyor. İki işlem de denetim kaydına giriyor, notun metni girmiyor. #316 bitti.
-- Servisler mesajdan önce krediden yer ayırabiliyor (#467). Aynı anda 20 istek gelince yalnızca kredinin yettiği kadarı geçiyor. `chat` henüz bağlı değil (#319). Sırada iptal (#468) ve süresi dolanları kapatan iş (#469) var.
+- Servisler mesajdan önce krediden yer ayırabiliyor (#467). Aynı anda 20 istek gelince yalnızca kredinin yettiği kadarı geçiyor. `chat` henüz bağlı değil (#319).
+- Modele hiç gidilmediyse ayrılan kredi hemen geri verilebiliyor (#468). İptal rezervden önce varsa bile sonradan rezerv açılmıyor. Sırada süresi dolanları kapatan iş var (#469).
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

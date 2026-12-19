@@ -329,7 +329,7 @@ Krediyi, rezervi ya da fren kaydını değiştiren her akış önce çalışma a
 - Kilit en fazla 3 saniye beklenir, aşılırsa istek 503 alır. Böylece meşgul tek bir alan bütün bağlantıları doldurup diğer üyeleri durduramaz.
 - Saat, kilit alındıktan sonra bir kez okunur (`clock_timestamp()`). Süre kontrolü ve yazılan satırların zamanı aynı değeri kullanır. `now()` transaction'ın başladığı andır, kilit beklenince geride kalır.
 
-İptal isteğinde çalışma alanı gelmez. `billing` alanı önce kayıttan kilitsiz okur, kilidi alınca kaydı yeniden okur. Misafirde çalışma alanı yoktur, sıra `tbl_spendings` satırıyla başlar.
+İptal isteğinde çalışma alanı gelmez. `billing` önce iptal izini yazmayı dener. Kayıt zaten varsa iz yazılmaz, alan kayıttan okunur ve kilit alınır. Kayıt, yalnızca hâlâ açıksa kapatılır. Misafirde çalışma alanı yoktur, sıra `tbl_spendings` satırıyla başlar.
 
 ### Rezerv açma (chat ya da media-jobs → billing, HTTP)
 

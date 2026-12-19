@@ -1,4 +1,4 @@
-"""Servislerin çağırdığı rezerv ucu. Sözleşmesi contracts/openapi/billing.yaml."""
+"""Servislerin çağırdığı rezerv uçları. Sözleşmesi contracts/openapi/billing.yaml."""
 
 import uuid
 from collections.abc import Iterator
@@ -75,6 +75,11 @@ class ReservationRequestBody(BaseModel):
         return self
 
 
+class CancelReservationBody(BaseModel):
+    source: ReservationSource
+    ref_id: uuid.UUID
+
+
 class ReservationBody(BaseModel):
     reservation_id: uuid.UUID | None
     expires_at: datetime
@@ -95,7 +100,12 @@ def reservations_router(reserve: ReserveCredit) -> APIRouter:
     ) -> ReservationBody:
         _check_source(caller, body.source)
         with _problems():
-            opened = await reserve(ReservationRequest(**body.model_dump()))
+            opened = await reserve.open(ReservationRequest(**body.model_dump()))
         return ReservationBody(reservation_id=opened.id, expires_at=opened.expires_at)
+
+    @router.post("/cancel", operation_id="cancelReservation", status_code=204)
+    async def cancel_reservation(caller: CallingService, body: CancelReservationBody) -> None:
+        _check_source(caller, body.source)
+        await reserve.cancel(body.source, body.ref_id)
 
     return router
