@@ -67,10 +67,11 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
    - Önce dışarıdan kullanıcı almanın şartları: iki adımlı yönetici girişi (#306), veri indirme, e-posta doğrulama, nihai hukuki metinler ve silinen sohbetlerin eğitim verisi kararı. Silinen sohbet bugün geri gelmiyor, bu yüzden avukatın cevabı ve izinli mesajları ayıran iş kullanıcıdan önce bitmeli.
    - Abonelik paketleri sayfası, aylık kredi ve fiyat tablosu taslağı. Ardından ödeme ve fatura.
    - Yayın hazırlığında içerik denetimi, panelden sohbet içeriği görme yetkisi, ana anahtarı kasaya taşıma, eski mesajları yeni anahtarla şifreleme ve denetim kaydına ayrı veritabanı kullanıcısı da var (#50, #54).
+   - Son yük testinden önce OpenAI'ın sınırını gerçek modelle ölçeceğim (#452). Bu deneme ücretli, ama sunucuyu beklemiyor.
 
 Bazı işler dışarıdan gelecek bir şeye bağlı, bu yüzden sıraya girmiyor. Gelince araya alacağım:
 
-- **Sunucu ve alan adı hazır olunca:** staging, HTTPS, yedekleme, e-posta ayarı, izleme, alarmlar ve Sistem sağlığı sayfası. Yük denemesini sunucuda tekrarlayacağım. Yöneticiler için iki adımlı giriş (#306) ve veri indirme dışarıdan kullanıcı almadan önce bitecek. Bu işlerin listesi #49 ve #50'de. Sunucuyu beklemeden şimdi isteyeceğim. İmajların GitHub'a gönderilmesi sunucu istemiyor, onu önceden hazırlayacağım.
+- **Sunucu ve alan adı hazır olunca:** staging, HTTPS, yedekleme, e-posta ayarı, izleme, alarmlar ve Sistem sağlığı sayfası. Yük denemesini sunucuda tekrarlayacağım. Bunlar bitince servisleri birden çok sunucuda çalıştıracağım ve yoğunlukta kopyaların kendiliğinden artmasını sağlayacağım (#451). Yöneticiler için iki adımlı giriş (#306) ve veri indirme dışarıdan kullanıcı almadan önce bitecek. Bu işlerin listesi #49 ve #50'de. Sunucuyu beklemeden şimdi isteyeceğim. İmajların GitHub'a gönderilmesi sunucu istemiyor, onu önceden hazırlayacağım.
 - **Alan adı belli olunca, yayından önce:** gerçek Turnstile anahtarı ve yeni misafir sınırları (#331). Şu anki anahtar Cloudflare'in test anahtarı ve kimseyi durdurmuyor. Çerezi silen misafir yeni hak alıyor, onu yalnızca aynı IP'nin günlük 10 ve bütün misafirlerin günlük 200 mesaj sınırı durduruyor. Kalabalık bir ofis 10'a takılacağı için IP sınırını 30'a çıkarmayı düşünüyorum. Yeniden denemeler şu an bu sınırlara sayılmıyor, onu alan adını beklemeden günlük frenle birlikte düzelteceğim (#320).
 - **Claude, Gemini ve DeepSeek anahtarları gelince:** modelleri panelden ekleyeceğim (#244), soru setini onlarda da çalıştıracağım (#245), başka sağlayıcının modeline geçişi bitireceğim (#239) ve ilk demoyu yapacağım (#246). Yedeği bekletmemin nedeni, OpenAI durduğunda başka bir OpenAI modelinin çoğu zaman işe yaramayacak olması.
 
@@ -88,8 +89,8 @@ Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'
 | 4. adım | #16, #351, #352, #353, #354, #355, #356, #357 |
 | 5. adım | #344, #345, #346 |
 | 6. adım | #240, #241, #242, #243, #250, #305, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358 |
-| 7. adım | #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371 |
-| Sunucu hazır olunca | #326, #327, #328, #341, #342 |
+| 7. adım | #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452 |
+| Sunucu hazır olunca | #326, #327, #328, #341, #342, #451 |
 | Alan adı belli olunca | #331 |
 | Diğer anahtarlar gelince | #239, #244, #245, #246 |
 
