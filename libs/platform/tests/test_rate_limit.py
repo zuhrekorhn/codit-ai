@@ -82,6 +82,15 @@ async def test_geri_cevrilen_istek_sureyi_uzatmaz(
         assert 0 < await redis.ttl(key) <= 5
 
 
+async def test_cok_sayida_istek_ayni_anda_sayilir(redis_url: str, key: str) -> None:
+    limiter = RedisRateLimiter(redis_url, limit=400, window_seconds=60)
+
+    waits = await asyncio.gather(*(limiter.hit(key) for _ in range(500)))
+
+    assert waits.count(0) == 400
+    await limiter.aclose()
+
+
 async def test_redise_ulasilamazsa_hata_verir(caplog: pytest.LogCaptureFixture) -> None:
     limiter = RedisRateLimiter("redis://:gizli@127.0.0.1:1", limit=2, window_seconds=60)
 

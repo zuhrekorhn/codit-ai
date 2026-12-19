@@ -55,6 +55,12 @@ async def test_kayit_bir_gun_sonra_silinir(claims: RedisClaims, redis_url: str) 
         assert 86_390 <= await redis.ttl(key) <= 86_400
 
 
+async def test_cok_sayida_mesaj_ayni_anda_ayrilir(claims: RedisClaims) -> None:
+    claimed = await asyncio.gather(*(claims.claim(uuid.uuid4()) for _ in range(500)))
+
+    assert claimed == [True] * 500
+
+
 async def test_redise_ulasilamazsa_hata_verilir() -> None:
     claims = RedisClaims("redis://:gizli@127.0.0.1:1")
 

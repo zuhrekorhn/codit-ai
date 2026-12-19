@@ -1,5 +1,6 @@
 """Cevapların harcama kaydı, gerçek Redis ile."""
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
 
@@ -64,6 +65,15 @@ async def test_okunamayan_kayit_yok_sayilir(spendings: RedisSpendings, redis_url
         await redis.set(f"model:spending:{message_id}", b'{"state":"baska"}')
 
     assert await spendings.load(message_id) is None
+
+
+async def test_cok_sayida_cevabin_harcamasi_ayni_anda_yazilir(spendings: RedisSpendings) -> None:
+    message_ids = [uuid.uuid4() for _ in range(500)]
+
+    await asyncio.gather(*(spendings.save(message_id, SPENDING) for message_id in message_ids))
+
+    saved = await asyncio.gather(*(spendings.load(message_id) for message_id in message_ids))
+    assert saved == [SPENDING] * 500
 
 
 async def test_redise_ulasilamazsa_hata_verilir() -> None:

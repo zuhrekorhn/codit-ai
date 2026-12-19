@@ -8,12 +8,10 @@ sınırın iki katına kadar istek gönderebilir. Aşırı kullanımı durdurmak
 import logging
 import math
 
-from redis.asyncio import Redis
-from redis.asyncio.retry import Retry
-from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
 
 from codit_platform.http_client import ServiceUnavailableError
+from codit_platform.redis_client import create_redis
 
 logger = logging.getLogger(__name__)
 
@@ -24,13 +22,8 @@ class RedisRateLimiter:
     def __init__(self, url: str, *, limit: int, window_seconds: int) -> None:
         self._limit = limit
         self._window_seconds = window_seconds
-        self._redis = Redis.from_url(
-            url,
-            socket_connect_timeout=TIMEOUT_SECONDS,
-            socket_timeout=TIMEOUT_SECONDS,
-            # Tekrar deneme bilerek kapalı. Cevabı yolda kaybolan istek iki kez sayılırdı.
-            retry=Retry(NoBackoff(), 0),
-        )
+        # create_redis tekrar denemez. Cevabı yolda kaybolan istek iki kez sayılırdı.
+        self._redis = create_redis(url, timeout_seconds=TIMEOUT_SECONDS)
 
     async def aclose(self) -> None:
         await self._redis.aclose()

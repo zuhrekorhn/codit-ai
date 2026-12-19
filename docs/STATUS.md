@@ -339,7 +339,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - İstek kayıtlarında satıra basınca ayrıntısı açılıyor (#442). Token sayıları, düşünme ayarı, yedeğe geçiş, tam tutar ve tahminin nedeni orada yazıyor. Liste kişi türüne ve tutar notuna göre de süzülebiliyor. Dashboard'daki hata ve eksik tutar sayıları bu listeye götürüyor.
 - Yük denemesine hazırlık olarak iki sınırı ayara bağladım (#445). Bir `chat` kopyasının aynı anda üreteceği cevap sayısı ve `chat` ile `model`'in açacağı veritabanı bağlantısı artık `.env`'den değişiyor. Varsayılan değerler aynı kaldı.
 - Yük denemesini sahte modelle yaptım (#446), #315 bitti. İki kopyayla cevap, durdurma ve sayfa yenileme çalışıyor. 250 eşzamanlı istekte hata çıkmadı. 1.000 istekte önce `chat`'in cevap sınırı doldu ve isteklerin %60'ı geri çevrildi. Sınırı yükseltince sırasıyla LiteLLM ve `model` tıkandı. Dört `model` ve üç LiteLLM kopyasıyla 1.000 cevabın hepsi bitti. Ölçümler ve kopya sayıları `infra/load-test/README.md`'de.
-- Denemede `model`'in Redis bağlantı havuzunun yük altında dolduğunu gördüm. Durdurma yine çalışıyor, ama harcama kaydı bazen yazılamıyor. Bunu yayından önce düzelteceğim.
+- Denemede `model`'in Redis bağlantı havuzunun yük altında dolduğunu gördüm. Durdurma yine çalışıyor, ama harcama kaydı bazen yazılamıyordu. Bunu düzelttim (#449). Havuz doluysa istek hata almak yerine kısa süre sıra bekliyor. `chat`'in hız sınırı da aynı havuzu kullanıyor.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
