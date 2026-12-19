@@ -102,6 +102,8 @@ APPS: dict[str, Callable[[], FastAPI]] = {
     "model": _model_app,
     "usage": _usage_app,
 }
+# Sözleşmesi hazır, kodu henüz yazılmamış servisler. Kodu eklenince APPS'e taşınır.
+NOT_WRITTEN = {"billing"}
 
 
 class Document:
@@ -255,7 +257,14 @@ def test_kod_sozlesmeye_uyar(service: str) -> None:
 
 
 def test_her_sozlesme_denetleniyor() -> None:
-    assert {p.stem for p in CONTRACTS.glob("*.yaml")} - {"common"} == APPS.keys()
+    contracts = {p.stem for p in CONTRACTS.glob("*.yaml")} - {"common"}
+    assert contracts == APPS.keys() | NOT_WRITTEN
+
+
+@pytest.mark.parametrize("service", NOT_WRITTEN)
+def test_kodu_yazilan_servis_karsilastirmaya_girer(service: str) -> None:
+    package = CONTRACTS.parents[1] / "services" / service / f"{service}_service"
+    assert not package.exists(), f"{service} yazılmış, APPS listesine eklenmeli."
 
 
 # Karşılaştırmanın kendisi: her fark türü gerçekten yakalanıyor mu?

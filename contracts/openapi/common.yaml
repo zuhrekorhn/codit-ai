@@ -179,12 +179,12 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     RateLimited:
-      description: Hız sınırı ya da deneme hakkı doldu.
+      description: Hız sınırı, deneme hakkı ya da günlük harcama sınırı doldu.
       headers:
         Retry-After:
           description: >
-            Kaç saniye sonra yeniden denenebileceği. Yalnızca rate_limited ile gelir,
-            biten deneme hakkı beklemekle geri gelmez.
+            Kaç saniye sonra yeniden denenebileceği. rate_limited ve günlük harcama freninin
+            kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) gelmez.
           schema: { type: integer, minimum: 1 }
       content:
         application/problem+json:

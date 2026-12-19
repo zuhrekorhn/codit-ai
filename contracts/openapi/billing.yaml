@@ -1,0 +1,557 @@
+openapi: 3.1.0
+info:
+  title: Codit AI — billing servisi
+  version: 0.1.0
+  description: >
+    Kredi, kredi rezervi ve günlük harcama freni. Veri modeli: services/billing/SCHEMA.md.
+    Ortak kurallar: README.md. Plan, paket ve abonelik uçları #324 işinde eklenecek.
+
+    Birimler:
+    - cost ile biten alanlar USD mikro-cent'tir (1 dolar = 100.000.000). chat ve media-jobs
+      yalnızca bu birimi bilir, krediye billing çevirir.
+    - millicredits ile biten alanlar kredinin binde biridir. 1 kredi = 1.000 milikredi =
+      100.000 mikro-cent, yani 0,001 dolar. Bu oran sabittir.
+    - Kısa bir mesaj 1 kredinin çok altında kalabilir (ör. 0,044). Tam krediye yuvarlansaydı
+      kullanıcıdan gerçek maliyetin 20 katından fazlası düşerdi.
+
+    Yuvarlama. Maliyet milikrediye yukarı yuvarlanır. Fazlalık mesaj başına 100 mikro-cent'ten
+    azdır. Ekranda bakiye aşağı yuvarlanır. Sıfırdan büyük ama 0,1 krediden küçük tutar
+    "0,1'den az" diye yazılır.
+
+    Kesinleştirme uçla değil, olayla yapılır (message.completed, message.failed,
+    media.completed, media.failed). Olay rezervle (source, ref_id) çiftinden eşleşir, çünkü
+    misafirin rezerv kimliği yoktur:
+    - Tamamlanan cevapta kullanıcıdan cost kadar kredi düşer. platform_cost hiç düşmez.
+    - Hata veren cevapta kredi düşmez, rezerv kapanır.
+    - Süresi dolmuş rezerve geç gelen "tamamlandı" olayı krediyi yine düşer. İptal edilmiş
+      rezervde düşmez.
+    - Gerçek maliyet rezervi aşarsa kullanıcının başka rezervlere ayrılmamış kredisi kadarı
+      düşer. Kalan fark platform gideri olarak yazılır, kredi eksiye inmez.
+    - Rezerv açılırken geçerli olan kredi, cevap sürerken süresi dolsa da o cevap için kullanılır.
+
+    Hangi kredi önce düşer:
+    - Ücretli mesajın rezervi ve harcaması hoş geldin kredisi dışındaki kredilerden karşılanır.
+    - Ücretsiz mesajınki önce hoş geldin kredisinden, yetmeyen kısmı diğer kredilerden karşılanır.
+    - Birden fazla kredi varsa süresi en erken dolan önce kullanılır, süresiz olan sona kalır.
+    - Gerçek maliyet rezervi aşarsa aşan kısım aynı sırayla, sonra diğer kredilerden düşer.
+    - Ücretli kredinin kullanılabilir kısmı, hoş geldin dışındaki kredilerin kalanından şunlar
+      düşülerek bulunur: açık ücretli rezervler ve açık ücretsiz rezervlerin hoş geldin kredisini
+      aşan kısmı.
+
+    Günlük harcama freni:
+    - Sayaç mikro-cent tutar. Gün İstanbul saatine göre değişir. Cevap, rezervin açıldığı güne
+      yazılır, gece yarısını geçse de gün değişmez. usage ise bitiş gününe yazar, iki toplam
+      bu yüzden gün sınırında farklı olabilir.
+    - Harcanan tutar, biten cevapların cost ile platform_cost toplamıdır. Hata veren cevaplar
+      da sayılır. Ayrılan tutar, henüz sonucu gelmeyen cevapların tahminidir.
+    - Olayda cost_unknown notu varsa tahmin ile bildirilen tutarın büyüğü harcanmış sayılır.
+    - Süresi dolan rezerv krediyi serbest bırakır, ama olayı gelene kadar frende tahminiyle kalır.
+      Servis rezervden hemen sonra çökerse o tutar gün sonuna kadar frende durur.
+    - Çalışma alanı başına ücretsiz sınır bu iki tahmini saymaz. Yalnızca olayda bildirilen
+      tutarları ve süresi dolmamış rezervleri sayar. Yoksa tek bir arıza, üyeyi gün sonuna
+      kadar durdurabilirdi.
+    - Geç gelen gerçek tutar, rezerv iptal edilmiş ya da süresi dolmuş olsa da frene yazılır.
+    - Tahmin yeniden denemeleri kapsamaz. Bu yüzden sınır az da olsa aşılabilir.
+    - Yönetici panelinden yapılan "Dene" istekleri frene girmez, usage'da görünür.
+
+    Ücretsiz kullanım. Misafirin mesajı ücretsizdir. Üyenin mesajı, hoş geldin kredisi dışındaki
+    kullanılabilir kredisi tahmini karşılamıyorsa ücretsiz sayılır. Sınıf rezerv açılırken
+    belirlenir ve sonra değişmez. Yöneticinin elle verdiği kredi ücretli sayılır. Ücretsiz mesaj hem genel sınıra hem ücretsiz sınıra sayılır.
+    Üyenin ücretsiz mesajında ayrıca çalışma alanı başına günlük bir sınır vardır.
+
+    Hoş geldin kredisi 500 kredidir ve süresizdir. Üyenin ilk bakiye ya da rezerv isteğinde bir kez yazılır.
+    Yöneticinin bakiyeye bakması bu krediyi yazmaz.
+
+    Bu servisin döndürebileceği hata kodları: unauthenticated, profile_required (401),
+    insufficient_credit (402), forbidden, feature_not_in_plan (403, #324 işinden sonra),
+    not_found (404), reservation_cancelled, reservation_conflict, workspace_closed,
+    grant_not_revocable, nothing_to_revoke, request_in_progress (409), validation_failed,
+    idempotency_key_reused (422), daily_spending_limit_reached, free_daily_limit_reached,
+    free_workspace_limit_reached, spending_capacity_busy (429), internal_error (500),
+    service_unavailable (503).
+servers:
+  - url: /
+paths:
+  /internal/reservations:
+    post:
+      operationId: createReservation
+      summary: Modele gitmeden önce yer ayırır (yalnızca chat ve media-jobs)
+      description: >
+        Üyenin kredisinden ve günlük frenden tahmini maliyet kadar yer ayırır. Misafirde yalnızca
+        frenden yer ayrılır, kredi rezervi açılmaz ve reservation_id null döner. billing cevap
+        vermezse mesaj modele gönderilmez.
+
+        Doğal anahtar (source, ref_id) çiftidir. Aynı istek tekrar gelirse yeni rezerv açılmaz,
+        var olan döner. Rezerv o arada kapanmış olsa da cevap 200'dür. Aynı anahtar farklı bir
+        istekle gelirse 409 reservation_conflict, önceden iptal edilmişse 409
+        reservation_cancelled döner. Gövdedeki bütün alanlar aynıysa istek aynıdır.
+
+        Reddedilen istek saklanmaz.
+
+        Kontrollerin sırası:
+        0. Aynı anahtarla bir kayıt varsa yukarıdaki kural uygulanır, aşağıdakilere bakılmaz.
+           Yoksa cevabı yolda kaybolan istek, tekrar gelince kendi rezervine takılırdı.
+        1. Çalışma alanı kapatılmışsa (hesap silinmişse) 409 workspace_closed.
+        2. Kredi yetmiyorsa 402 insufficient_credit.
+        3. Üyenin ücretsiz mesajında, çalışma alanının bugün harcadığı ve ayırdığı ücretsiz tutar
+           alan sınırına ulaştıysa 429. Yeni isteğin tahmini bu hesaba katılmaz. Katılsaydı en uzun
+           cevaba göre yapılan tahmin sınırı erken doldururdu. Sınır bu yüzden bir miktar aşılabilir.
+        4. Ücretsiz mesajda ücretsiz sınıra, her mesajda genel sınıra yeni tahminle birlikte bakılır.
+
+        429 kodlarının farkı: yeni tahmin harcanan tutarla birlikte sınırı aşıyorsa beklemek yer
+        açmaz ve sınırın kendi kodu döner. Yalnızca ayrılan tutarlar yüzünden sığmıyorsa
+        spending_capacity_busy döner, cevaplar bittikçe yer açılır. Alan sınırında yeni tahmin yerine
+        yalnızca harcanan tutara bakılır. Birden çok sınır doluysa alan, ücretsiz, genel sırasıyla
+        ilk dolanın kodu döner.
+
+        Cevabı kısaltma. 402 ile ücretsiz sınırların 429'u available_cost taşır. Bu tutar en az
+        1.000 token'lık bir cevaba yetiyorsa chat eski ref_id'yi iptal eder, model'den bu tutarı
+        aşmayan bir tahmin alır ve yeni bir ref_id ile bir kez daha ister. Böylece üye son
+        kredilerini de kullanır, ücretli kredisi olan üye ücretsiz sınıra takılmaz. İkinci istek de
+        reddedilirse hata kullanıcıya döner. Eski kimliğin iptali, geciken ilk isteğin sonradan rezerv
+        açmasını önler. model'in tutar sınırı alan tahmini #319 işinde model.yaml'a eklenecek.
+
+        Misafirde sıra şöyledir: tahmin, bu uç, sonra account'un ücretsiz hak ucu. Hak yoksa chat
+        rezervi iptal eder. Fren doluyken misafirin hakkı böylece yanmaz.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReservationRequest" }
+      responses:
+        "200":
+          description: Yer ayrıldı ya da aynı istek için daha önce ayrılmıştı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reservation" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "402":
+          description: Kredi yetmiyor (insufficient_credit).
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/InsufficientCreditProblem" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "409":
+          description: >
+            Rezerv iptal edilmiş (reservation_cancelled), aynı anahtar farklı bir istekle gelmiş
+            (reservation_conflict) ya da çalışma alanı kapatılmış (workspace_closed).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/SpendingLimited" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /internal/reservations/cancel:
+    post:
+      operationId: cancelReservation
+      summary: Modele hiç gidilmediyse ayrılan yeri geri verir (yalnızca chat ve media-jobs)
+      description: >
+        Yalnızca model hiç çağrılmadıysa kullanılır, ör. mesaj kaydedilemediyse ya da misafirin hakkı
+        yoksa. Başlamış bir cevabı olay kapatır. Harcaması geç öğrenilen cevap için de bu uç
+        çağrılmaz. Kredisi rezervin süresi dolunca (sohbette 15 dakika) serbest kalır.
+
+        Rezerv kimliğiyle değil (source, ref_id) ile çalışır. Rezerv cevabı yolda kaybolduysa chat
+        rezervin kimliğini bilmez, ama cevabın kimliğini bilir.
+
+        Tekrar çağrılması zararsızdır. Rezerv zaten kapanmışsa bir şey değişmez. İptal rezervden
+        önce varırsa iptal izi bırakılır ve sonradan gelen rezerv isteği 409
+        reservation_cancelled alır. Hepsinde cevap 204'tür.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, ref_id]
+              properties:
+                source: { $ref: "#/components/schemas/ReservationSource" }
+                ref_id: { type: string, format: uuid, description: Rezerv istenirken gönderilen kimlik. }
+      responses:
+        "204": { description: Ayrılmış yer yok. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/workspaces/{workspace_id}/credits:
+    get:
+      operationId: getCredits
+      summary: Çalışma alanının kalan kredisi
+      description: >
+        Üye yalnızca kendi alanını görür. İlk istekte hoş geldin kredisi yazılır. Hesabı silinmiş
+        alanda kredi yazılmaz ve 404 döner.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Kalan kredi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreditBalance" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+
+  /v1/admin/workspaces/{workspace_id}/credits:
+    get:
+      operationId: adminGetCredits
+      summary: Bir çalışma alanının kalan kredisi (admin)
+      description: >
+        Hoş geldin kredisini yazmaz. billing çalışma alanlarının listesini tutmaz. Hiç kredi
+        hareketi olmayan ya da var olmayan bir alanda bütün sayılar 0 döner.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminWorkspaceId"
+      responses:
+        "200":
+          description: Kalan kredi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreditBalance" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/workspaces/{workspace_id}/credit-entries:
+    get:
+      operationId: adminListCreditEntries
+      summary: Bir çalışma alanının kredi hareketleri (admin)
+      description: >
+        Giren ve düşen krediler tek listede, en yeni hareket üstte. Bir mesajın tutarı iki ayrı
+        krediden düştüyse iki satır görünür. Açık rezervler hareket değildir, burada yer almaz.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminWorkspaceId"
+        - $ref: "common.yaml#/components/parameters/Limit"
+        - $ref: "common.yaml#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Sayfa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/PageInfo"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/CreditEntry" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/workspaces/{workspace_id}/credit-grants:
+    post:
+      operationId: adminGrantCredits
+      summary: Elle kredi verir (admin)
+      description: >
+        Tek seferde en fazla 10.000 kredi verilir. Sınır, yanlış yazılan bir sayının en fazla
+        10 dolara mal olmasını sağlar. billing çalışma alanının var olduğunu denetleyemez, kimliği
+        panel kullanıcı listesinden alır.
+
+        İşlem denetim kaydına yazılır. Notun metni kayda girmez (ADR 0008).
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminWorkspaceId"
+        - $ref: "common.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount_millicredits, note]
+              properties:
+                amount_millicredits: { type: integer, format: int64, minimum: 1, maximum: 10000000 }
+                note: { type: string, minLength: 1, maxLength: 500, description: Kredinin neden verildiği. }
+                expires_at:
+                  type: [string, "null"]
+                  format: date-time
+                  description: Son kullanma zamanı, ileride olmalıdır. Gönderilmezse ya da null ise süresizdir.
+      responses:
+        "201":
+          description: Kredi verildi.
+          content: { application/json: { schema: { $ref: "#/components/schemas/CreditEntry" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "409":
+          description: Çalışma alanı kapatılmış (workspace_closed) ya da aynı anahtarlı istek sürüyor (request_in_progress).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422":
+          description: Alanlar geçersiz ya da anahtar başka bir istekte kullanılmış (idempotency_key_reused).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  /v1/admin/billing/credit-grants/{grant_id}/revoke:
+    post:
+      operationId: adminRevokeGrant
+      summary: Verilen kredinin harcanmamış kısmını geri alır (admin)
+      description: >
+        Yalnızca elle verilen kredi ve hoş geldin kredisi geri alınabilir. Satın alınan kredide 409
+        grant_not_revocable döner, onun iadesi ödemeyle birlikte tasarlanacak.
+
+        Kredinin kalanı geri alınır. Açık rezervlere ayrılan kısım yerinde kalır, bu yüzden kullanıcı
+        eksiye düşmez. Geri alınan tutar, elle verilen kredide kullanılabilir ücretli krediyi, hoş
+        geldin kredisinde toplam kullanılabilir krediyi aşamaz. Geri alınacak bir şey yoksa 409 nothing_to_revoke döner. İstek tekrar gelirse
+        aynı kredi iki kez düşmez, bu yüzden Idempotency-Key istenmez.
+
+        Defterden satır silinmez, yeni bir düşüş satırı yazılır. İşlem denetim kaydına girer.
+      security: [{ userBearer: [] }]
+      parameters:
+        - name: grant_id
+          in: path
+          required: true
+          description: Kredi girişinin kimliği, hareket listesindeki grant_id.
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: string, minLength: 1, maxLength: 500, description: Kredinin neden geri alındığı. }
+      responses:
+        "200":
+          description: Geri alındı. Dönen satır, yazılan düşüştür.
+          content: { application/json: { schema: { $ref: "#/components/schemas/CreditEntry" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Bu kredi geri alınamaz (grant_not_revocable) ya da geri alınacak kredi kalmamış (nothing_to_revoke).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/billing/spending-limits:
+    get:
+      operationId: adminGetSpendingLimits
+      summary: Günlük harcama sınırları ve bugünün durumu (admin)
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Sınırlar ve bugün ne kadarının dolduğu.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SpendingLimits" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+    put:
+      operationId: adminSetSpendingLimits
+      summary: Günlük harcama sınırlarını değiştirir (admin)
+      description: >
+        Üç sınır birlikte gönderilir ve hemen geçerli olur. Sürmekte olan cevaplar kesilmez. 0, o
+        kullanımı durdurur. Ücretsiz sınır genel sınırı, alan sınırı da ücretsiz sınırı aşamaz,
+        aşarsa 422 validation_failed döner.
+
+        Başlangıç değerleri: genel 5 dolar, ücretsiz 2 dolar, çalışma alanı başına ücretsiz
+        0,10 dolar (100 kredi). Değişiklik denetim kaydına yazılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [total_limit_cost, free_limit_cost, free_workspace_limit_cost]
+              properties:
+                total_limit_cost: { $ref: "#/components/schemas/LimitCost" }
+                free_limit_cost: { $ref: "#/components/schemas/LimitCost" }
+                free_workspace_limit_cost: { $ref: "#/components/schemas/LimitCost" }
+      responses:
+        "200":
+          description: Sınırlar değişti.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SpendingLimits" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/billing/audit-logs:
+    get:
+      operationId: adminListBillingAuditLogs
+      summary: Bu servisteki admin işlemlerinin kaydı (admin)
+      description: >
+        En yeni işlem üstte. Elle verilen ve geri alınan krediler ile sınır değişiklikleri burada
+        görünür (ADR 0008). Bu uç yalnızca okur.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/Limit"
+        - $ref: "common.yaml#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Sayfa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/PageInfo"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: "common.yaml#/components/schemas/AuditLog" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+components:
+  securitySchemes:
+    userBearer: { $ref: "common.yaml#/components/securitySchemes/userBearer" }
+    serviceBearer: { $ref: "common.yaml#/components/securitySchemes/serviceBearer" }
+
+  parameters:
+    AdminWorkspaceId:
+      name: workspace_id
+      in: path
+      required: true
+      description: Herhangi bir çalışma alanı. Yöneticinin token'ındaki wids listesine bakılmaz.
+      schema: { type: string, format: uuid }
+
+  responses:
+    SpendingLimited:
+      description: >
+        Günlük frende yer yok. Genel sınır doldu (daily_spending_limit_reached), ücretsiz sınır
+        doldu (free_daily_limit_reached), çalışma alanının ücretsiz sınırı doldu
+        (free_workspace_limit_reached) ya da yer geçici olarak dolu (spending_capacity_busy).
+      headers:
+        Retry-After:
+          description: >
+            Kaç saniye sonra yeniden denenebileceği. Dolan günlük sınırda İstanbul saatiyle gece
+            yarısına kalan süredir.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/SpendingLimitProblem" }
+
+  schemas:
+    ReservationSource:
+      type: string
+      enum: [chat, media]
+      description: Rezervi isteyen iş. chat sohbet cevabı, media görsel ya da video işidir.
+
+    ReservationRequest:
+      type: object
+      description: >
+        workspace_id ile trial_session_id'den tam olarak biri doludur. Misafir yalnızca sohbet
+        cevabı için yer ayırabilir. kind yalnızca media'da doludur.
+      required: [source, ref_id, workspace_id, trial_session_id, kind, estimated_cost, max_duration_seconds]
+      properties:
+        source: { $ref: "#/components/schemas/ReservationSource" }
+        ref_id:
+          type: string
+          format: uuid
+          description: >
+            Sohbette üretilecek cevabın kimliği, yani olaydaki message_id. Misafirde account'a giden
+            kimlik sorununkidir, o buraya yazılmaz. Görsel ve videoda işin kimliği (job_id).
+        workspace_id: { type: [string, "null"], format: uuid, description: Üyenin çalışma alanı. Misafirde null. }
+        trial_session_id: { type: [string, "null"], format: uuid, description: Misafirin deneme oturumu. Üyede null. }
+        kind: { type: [string, "null"], enum: [image, video, null], description: "Plan izni (#324) buna göre denetlenecek. O zamana kadar ikisi de herkese açıktır." }
+        estimated_cost: { type: integer, format: int64, minimum: 0, description: "En kötü durumdaki maliyet, USD mikro-cent." }
+        max_duration_seconds: { type: integer, minimum: 1, maximum: 3600, description: "İşin süre sınırı. Rezerv bu süreden 10 dakika sonra düşer." }
+      oneOf:
+        - title: Üye
+          required: [workspace_id, trial_session_id]
+          properties: { workspace_id: { type: string }, trial_session_id: { type: "null" } }
+        - title: Misafir
+          required: [workspace_id, trial_session_id]
+          properties: { workspace_id: { type: "null" }, trial_session_id: { type: string }, source: { const: chat } }
+      allOf:
+        - if: { properties: { source: { const: media } } }
+          then: { properties: { kind: { type: string } } }
+          else: { properties: { kind: { type: "null" } } }
+
+    Reservation:
+      type: object
+      required: [reservation_id, expires_at]
+      properties:
+        reservation_id: { type: [string, "null"], format: uuid, description: Kredi rezervinin kimliği. Misafirde null. }
+        expires_at: { type: string, format: date-time, description: Bu zamana kadar olay gelmezse ayrılan kredi serbest kalır. }
+
+    InsufficientCreditProblem:
+      allOf:
+        - $ref: "common.yaml#/components/schemas/Problem"
+        - type: object
+          required: [available_cost, required_cost]
+          properties:
+            available_cost: { type: integer, format: int64, minimum: 0, description: "Kullanılabilir kredinin karşıladığı maliyet, USD mikro-cent." }
+            required_cost: { type: integer, format: int64, minimum: 0, description: "İstenen tahmini maliyet, USD mikro-cent." }
+
+    SpendingLimitProblem:
+      allOf:
+        - $ref: "common.yaml#/components/schemas/Problem"
+        - type: object
+          required: [available_cost]
+          properties:
+            available_cost:
+              type: [integer, "null"]
+              format: int64
+              minimum: 0
+              description: >
+                Üyenin ücretli kredisinin karşıladığı maliyet, USD mikro-cent. Yalnızca ücretsiz
+                sayılan üye mesajı ücretsiz ya da alan sınırına takılınca doludur. Misafirde ve genel
+                sınırda null.
+
+    CreditBalance:
+      type: object
+      required: [available_millicredits, reserved_millicredits, next_expiry]
+      properties:
+        available_millicredits: { type: integer, format: int64, minimum: 0, description: Yeni bir mesajda kullanılabilecek kredi. Açık rezervler düşülmüştür. }
+        reserved_millicredits: { type: integer, format: int64, minimum: 0, description: "Süren cevaplar için ayrılan kredi. Cevap bitince çoğu geri döner." }
+        next_expiry:
+          description: Süresi en erken dolacak kredi. Süreli kredi yoksa null.
+          anyOf:
+            - type: object
+              required: [expires_at, amount_millicredits]
+              properties:
+                expires_at: { type: string, format: date-time }
+                amount_millicredits: { type: integer, format: int64, minimum: 1, description: O kredinin kalanı. }
+            - type: "null"
+
+    CreditEntry:
+      type: object
+      description: Kredi defterinin bir satırı. Yazıldıktan sonra değişmez.
+      required: [id, type, amount_millicredits, grant_id, source, remaining_millicredits, spent_on, note, expires_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        type:
+          type: string
+          enum: [grant, spend, expire, revoke]
+          description: grant kredi girişi, spend harcama, expire süresi dolan kredi, revoke yöneticinin geri aldığı kredidir.
+        amount_millicredits: { type: integer, format: int64, description: "grant satırında artı, diğerlerinde eksi." }
+        grant_id: { type: string, format: uuid, description: Hangi kredi girişine ait olduğu. grant satırında kendi kimliğidir. }
+        source:
+          type: string
+          enum: [trial, adjustment, subscription, pack]
+          description: O kredinin nereden geldiği. trial hoş geldin kredisi, adjustment elle verilen kredidir.
+        remaining_millicredits: { type: [integer, "null"], format: int64, minimum: 0, description: grant satırında kredinin şu anki kalanı. Diğerlerinde null. }
+        spent_on:
+          description: Harcamanın hangi iş için olduğu. spend dışındaki satırlarda null.
+          anyOf: [{ $ref: "#/components/schemas/ReservationSource" }, { type: "null" }]
+        note: { type: [string, "null"], description: Yöneticinin yazdığı neden. }
+        expires_at: { type: [string, "null"], format: date-time, description: grant satırında son kullanma zamanı. Süresiz kredide ve diğer satırlarda null. }
+        created_at: { type: string, format: date-time }
+
+    LimitCost:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 100000000000
+      description: Günlük sınır, USD mikro-cent. En fazla 1.000 dolar.
+
+    SpendingLimits:
+      type: object
+      required: [day, resets_at, total, free, free_guest_spent_cost, free_workspace_limit_cost]
+      properties:
+        day: { type: string, format: date, description: İstanbul saatine göre bugün. }
+        resets_at: { type: string, format: date-time, description: Sayaçların sıfırlanacağı an. }
+        total: { $ref: "#/components/schemas/SpendingLimit" }
+        free: { $ref: "#/components/schemas/SpendingLimit" }
+        free_guest_spent_cost: { type: integer, format: int64, minimum: 0, description: "Ücretsiz harcamanın misafirlere ait kısmı. Kalanı hoş geldin kredisiyle yazan üyelerindir." }
+        free_workspace_limit_cost: { $ref: "#/components/schemas/LimitCost" }
+
+    SpendingLimit:
+      type: object
+      required: [limit_cost, spent_cost, reserved_cost]
+      properties:
+        limit_cost: { $ref: "#/components/schemas/LimitCost" }
+        spent_cost: { type: integer, format: int64, minimum: 0, description: Bugün başlayan ve biten cevapların tutarı. Sınırı aşabilir. }
+        reserved_cost: { type: integer, format: int64, minimum: 0, description: Sonucu henüz gelmeyen cevaplar için ayrılan tahmini tutar. }

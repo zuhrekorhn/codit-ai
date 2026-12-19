@@ -341,6 +341,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Yük denemesini sahte modelle yaptım (#446), #315 bitti. İki kopyayla cevap, durdurma ve sayfa yenileme çalışıyor. 250 eşzamanlı istekte hata çıkmadı. 1.000 istekte önce `chat`'in cevap sınırı doldu ve isteklerin %60'ı geri çevrildi. Sınırı yükseltince sırasıyla LiteLLM ve `model` tıkandı. Dört `model` ve üç LiteLLM kopyasıyla 1.000 cevabın hepsi bitti. Ölçümler ve kopya sayıları `infra/load-test/README.md`'de.
 - Denemede `model`'in Redis bağlantı havuzunun yük altında dolduğunu gördüm. Durdurma yine çalışıyor, ama harcama kaydı bazen yazılamıyordu. Bunu düzelttim (#449). Havuz doluysa istek hata almak yerine kısa süre sıra bekliyor. `chat`'in hız sınırı da aynı havuzu kullanıyor.
 - Görsel denemesini yaptım (#350). `gpt-image-2.6-flare` ile dört görsel ürettim, toplam 0,147 dolar tuttu. Kare görsel düşük kalitede 25, orta kalitede 44 kredi ediyor ve yaklaşık 10 saniyede geliyor. Token sayısı cevapta dolu geliyor. Reddedilen isteğin ücretli olup olmadığını öğrenemedim. Ölçümlerin hepsi #52'de.
+- `billing`'in HTTP sözleşmesini yazdım (#453). Kredi ayırma, iptal, bakiye, elle kredi ve günlük harcama freninin uçları `contracts/openapi/billing.yaml` dosyasında. Kredi binde bire kadar tutulacak, çünkü kısa bir mesaj 1 kredinin çok altında kalabiliyor. Kodu #316 ile başlayacak.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

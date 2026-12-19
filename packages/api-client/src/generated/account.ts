@@ -282,10 +282,10 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Hız sınırı ya da deneme hakkı doldu. */
+        /** @description Hız sınırı, deneme hakkı ya da günlük harcama sınırı doldu. */
         RateLimited: {
             headers: {
-                /** @description Kaç saniye sonra yeniden denenebileceği. Yalnızca rate_limited ile gelir, biten deneme hakkı beklemekle geri gelmez. */
+                /** @description Kaç saniye sonra yeniden denenebileceği. rate_limited ve günlük harcama freninin kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) gelmez. */
                 "Retry-After"?: number;
                 [name: string]: unknown;
             };
