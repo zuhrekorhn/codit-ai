@@ -2,6 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 
 from billing_service.domain.reservation import ReservationSource
 
@@ -18,6 +19,7 @@ class JobResult:
     cost: int
     platform_cost: int
     cost_unknown: bool
+    occurred_at: datetime
 
     @property
     def reported_cost(self) -> int:

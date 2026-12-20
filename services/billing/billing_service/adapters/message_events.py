@@ -45,6 +45,7 @@ async def settle_message(session: AsyncSession, event: Event) -> None:
         cost=message.cost,
         platform_cost=message.platform_cost,
         cost_unknown="cost_unknown" in message.cost_notes,
+        occurred_at=event.occurred_at,
     )
     if not await SettleJob(SqlSettlements(session))(result):
         # Kredi sisteminden önceki mesajın rezervi yoktur, kaydı da olmaz. Rezervi olan mesajın

@@ -122,6 +122,7 @@ def test_ayirdigi_kadar_tutan_cevap_hic_acik_birakmaz() -> None:
     ids=["tutar belli", "tutar bilinmiyor", "iptal edilmiş"],
 )
 def test_frende_sayilan_tutar(cost_unknown: bool, was_cancelled: bool, counted: int) -> None:
-    result = JobResult("chat", uuid.uuid4(), uuid.uuid4(), None, False, 20, 10, cost_unknown)
+    now = datetime.now(UTC)
+    result = JobResult("chat", uuid.uuid4(), uuid.uuid4(), None, False, 20, 10, cost_unknown, now)
 
     assert result.counted_cost(100, was_cancelled=was_cancelled) == counted
