@@ -22,6 +22,7 @@ from model_service.adapters.litellm import LiteLLMGateway
 from model_service.adapters.managed_models import SqlManagedModels
 from model_service.adapters.managed_prices import SqlManagedPrices
 from model_service.adapters.managed_rules import SqlManagedRules
+from model_service.adapters.media_catalog import SqlMediaCatalog
 from model_service.adapters.spendings import RedisSpendings
 from model_service.adapters.tables import audit_logs
 from model_service.adapters.try_events import SqlTryEvents
@@ -34,12 +35,14 @@ from model_service.api.completions import (
     estimate_router,
     spending_router,
 )
+from model_service.api.media import media_router
 from model_service.api.models import models_router
 from model_service.application.browse_models import BrowseModels
 from model_service.application.cancel_completion import CancelCompletion
 from model_service.application.completion_spending import ReadSpending
 from model_service.application.create_completion import CreateCompletion
 from model_service.application.estimate_completion import EstimateCompletion
+from model_service.application.estimate_media import EstimateMedia
 from model_service.application.manage_models import ManageModels
 from model_service.application.manage_prices import ManagePrices
 from model_service.application.manage_rules import ManageRules
@@ -96,6 +99,7 @@ def create_app(
     app.include_router(health_router)
     app.include_router(ready_router(engine, redis_url=settings.redis_url.get_secret_value()))
     app.include_router(estimate_router(EstimateCompletion(catalog)))
+    app.include_router(media_router(EstimateMedia(SqlMediaCatalog(engine))))
     create_completion = CreateCompletion(catalog, claims, cancellations, spendings, litellm)
     app.include_router(completion_router(create_completion))
     app.include_router(cancel_router(CancelCompletion(cancellations)))

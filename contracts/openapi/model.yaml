@@ -1350,7 +1350,7 @@ components:
           type: [integer, "null"]
           minimum: 1
           description: Bu boyut ve kalitede görselin token sayısı, boyut tablosundan. Birim fiyatında null.
-        measured: { type: boolean, description: Tablodaki değer gerçek modelle ölçüldü. Açık modelde hep true. }
+        measured: { type: boolean, description: "Tablodaki değer gerçek modelle ölçüldü. Token fiyatlı açık modelde hep true, birim fiyatında hep false." }
         estimated_input_tokens: { type: [integer, "null"], minimum: 1, description: Birim fiyatında null. }
         typical_input_tokens: { type: [integer, "null"], minimum: 1, description: Birim fiyatında null. }
         estimated_cost: { type: integer, format: int64, minimum: 0, description: "En kötü durum, USD mikro-cent." }

@@ -868,7 +868,7 @@ export interface components {
             unit_price: number | null;
             /** @description Bu boyut ve kalitede görselin token sayısı, boyut tablosundan. Birim fiyatında null. */
             expected_output_tokens: number | null;
-            /** @description Tablodaki değer gerçek modelle ölçüldü. Açık modelde hep true. */
+            /** @description Tablodaki değer gerçek modelle ölçüldü. Token fiyatlı açık modelde hep true, birim fiyatında hep false. */
             measured: boolean;
             /** @description Birim fiyatında null. */
             estimated_input_tokens: number | null;
