@@ -1,0 +1,10 @@
+# Grafana panoları bu klasörden okur. Ekranda yapılan değişiklik kaydedilmez, kalıcı değişiklik
+# JSON dosyasında yapılır.
+apiVersion: 1
+
+providers:
+  - name: Codit AI
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /otel-lgtm/codit/dashboards

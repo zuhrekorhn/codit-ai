@@ -554,6 +554,12 @@ services:
       - "127.0.0.1:3001:3000"
       - "127.0.0.1:4317:4317" # OTLP gRPC: bilgisayarda çalışan bir süreç için
       - "127.0.0.1:4318:4318" # OTLP HTTP: bilgisayarda çalışan bir süreç için
+    environment:
+      # Toplayıcı hazır ayarının üstüne RabbitMQ ayarını da okur.
+      OTELCOL_EXTRA_ARGS: --config=file:/otel-lgtm/codit/rabbitmq-metrics.yaml
+    volumes:
+      - ./infra/otel-lgtm:/otel-lgtm/codit:ro
+      - ./infra/otel-lgtm/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/codit.yaml:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
       interval: 10s
