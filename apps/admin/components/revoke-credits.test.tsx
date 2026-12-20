@@ -48,7 +48,7 @@ test("servisin gerçekten geri aldığı tutar yazar", async () => {
   expect(new URL(request.url).pathname).toContain(`/credit-grants/${entry().grant_id}/revoke`);
   expect(await request.json()).toEqual({ note: "Yanlış verildi" });
   press("Tamam");
-  expect(document.activeElement?.textContent).toBe("Kredi hareketleri");
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("Kredi hareketleri"));
 });
 
 test("neden yazılmadan geri alınmaz", () => {
