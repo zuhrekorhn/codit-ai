@@ -363,6 +363,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Panele Kota ve limitler sayfasını ekledim (#322). Günlük harcama sınırlarının bugün ne kadarının dolduğunu görüyorum ve sınırları oradan değiştirebiliyorum. Yeni sınır bugünkü harcamanın altındaysa kimlerin yazamayacağı kaydetmeden önce yazıyor. Misafir ve dakikalık mesaj sınırları yalnızca görünüyor, onlar servislerin ayarında duruyor.
 - Olayların yolda kalıp kalmadığını gösteren ölçümleri ve Grafana panosunu ekledim (#323). `billing` saatte bir defteri kontrol ediyor ve kayan bir kayıt bulursa log'a yazıyor. `billing` ile `usage`'ın günlük maliyetini yan yana görüyorum, fark varsa bir olay kaybolmuş demektir. Kırmızı bir kartta ne yapacağım `infra/README.md`'de. Pano şimdilik yalnızca bakınca gösteriyor, alarmı #342'de bağlayacağım.
 - Sitenin ve panelin de imajını yazdım (#530). CI artık `main`'e giren her sürümün yedi imajını testlerden ve güvenlik taramasından sonra GHCR'a gönderiyor (#325). Etiketleri commit numarası, yani eski bir sürüme dönebiliyorum. Repo açık olduğu için imajları herkes indirebiliyor, içlerinde sır yok.
+- Bekleyen Dependabot güncellemelerini bitirdim. LiteLLM'i 1.114.2'ye yükselttim, önce kontrol betiğiyle ve gerçek modele iki kısa istekle denedim. KaTeX'i 0.16'da tuttum, çünkü formülleri çizen rehype-katex daha yenisiyle çalışmıyor. Dependabot artık onu önermiyor.
+- RabbitMQ'ya sabit bir makine adı verdim (#539). Ad yokken konteyner her yenilendiğinde RabbitMQ boş bir veri klasörüyle açılıyor, bekleyen mesajlar kayboluyordu.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
