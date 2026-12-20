@@ -22,7 +22,7 @@ from typing import Any
 from model_service.adapters.litellm import token_usage
 
 ROOT = Path(__file__).resolve().parents[1]
-VERIFIED_VERSION = "v1.113.1"
+VERIFIED_VERSION = "1.114.2"
 
 # Sahte sağlayıcının yaptığı ve sayıyı LiteLLM'in tahmin edip etmediği.
 EXPECTED = {
