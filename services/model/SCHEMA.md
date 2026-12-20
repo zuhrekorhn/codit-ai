@@ -218,6 +218,7 @@ Kurallar:
 - `task_type` benzersizdir (UNIQUE). Her görev türünün tek kuralı vardır.
 - `primary_model_id` ile `fallback_model_id` aynı olamaz (CHECK).
 - Kuralda yalnızca `active` modeller kullanılabilir. Bu kural başka bir tabloya baktığı için CHECK ile yazılamaz, uygulama kontrol eder.
+- `image` kuralına yalnızca görsel modeli yazılır ve yedeği olmaz. Diğer bütün kurallara yalnızca metin modeli yazılır, çünkü sohbet mesajları onlara düşer. Bunu da uygulama kontrol eder (`managed_rule.check_models`).
 
 ### `tbl_eval_runs` — eval çalışmaları
 
