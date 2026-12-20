@@ -64,10 +64,13 @@ Her olay iki kısımdan oluşur:
 | Kod | Ne oldu | Hangi olayda |
 | --- | --- | --- |
 | `provider_error` | Sağlayıcı hata verdi (yedek model dahil). | `message.failed`, `media.failed` |
-| `timeout` | Cevap ya da iş süre sınırını aştı. | `message.failed`, `media.failed` |
+| `timeout` | Cevap ya da iş süre sınırını aştı. Görselde LiteLLM'in bekleme sınırı doldu. | `message.failed`, `media.failed` |
+| `rejected` | Sağlayıcı görsel isteğini içeriği yüzünden reddetti (OpenAI'da `400`, `image_generation_user_error`). Kullanıcı nedenini görür, kredisi düşmez. | `media.failed` |
+| `not_started` | Görsel işi hiç başlamadan kapandı: `chat` iptal etti, istek metni hiç gelmedi ya da model rezervden sonra pasifleşti. Sağlayıcıya gidilmediği için tutar kesin 0'dır. | `media.failed` |
+| `save_failed` | Sağlayıcı görseli verdi ama `media-jobs` onu kaydedemedi (depo, şifreleme ya da veritabanı). Sağlayıcının ücreti bilinir ve `cost`'a yazılır, kullanıcıdan alınmaz. | `media.failed` |
 | `model_unavailable` | `model` servisi cevap isteğini kabul etmedi (ör. 409, 503). `model_id` tahmindeki birinci tercihtir. Sağlayıcı çağrılmadığı için tutar kesin 0'dır ve `cost_notes` boş listedir. Tek istisna 409'dur, o zaman harcama `model`'e sorulur. | `message.failed` |
 | `connection_lost` | `chat` ile `model` arasındaki bağlantı koptu. Kullanıcının tarayıcısının kopması hata değildir. | `message.failed` |
-| `interrupted` | Cevap `chat` tarafında yarıda kaldı: `chat` çöktü ve mesajı bekçi görev kapattı, `chat` kapanırken cevap yetişmedi ya da cevabı üreten görev beklenmeyen bir hata aldı (ADR 0011). `chat` harcamayı `model`'e sorar. Öğrenemezse olayı en fazla 1 saat bekletip yeniden sorar, yine öğrenemezse `cost_unknown` yazar. | `message.failed` |
+| `interrupted` | Cevap `chat` tarafında yarıda kaldı: `chat` çöktü ve mesajı bekçi görev kapattı, `chat` kapanırken cevap yetişmedi ya da cevabı üreten görev beklenmeyen bir hata aldı (ADR 0011). `chat` harcamayı `model`'e sorar. Öğrenemezse olayı en fazla 1 saat bekletip yeniden sorar, yine öğrenemezse `cost_unknown` yazar. Görselde: `media-jobs` iş sürerken kapandı ya da çöktü ve işi süpürme görevi kapattı. | `message.failed`, `media.failed` |
 
 `model.tried` olayının `error_code` değerleri panelin gösterdiği hatalardır: `unknown_model`, `auth_failed`, `rate_limited`, `rejected`, `timeout`, `provider_error`. Anlamları `contracts/openapi/model.yaml`'da, `TryResult` şemasında yazıyor. Panelin görmediği bir kod daha var: `interrupted`, sonuç olaya yazılamadı demektir, ör. `model` deneme sürerken çöktü.
 
@@ -75,7 +78,7 @@ Bu kodlar HTTP hata kodlarından ayrıdır. Örneğin `model_not_available` (422
 
 ## Maliyet notları
 
-`message.completed` ve `message.failed` olaylarında maliyet iki alandadır. `cost` cevabın tutarıdır, tamamlanan cevapta kullanıcının kredisi buna göre düşer. `platform_cost` ona eklenen ve kullanıcıdan alınmayan tutardır. Bize toplam maliyet ikisinin toplamıdır. `model.tried` olayında yalnızca `cost` vardır, çünkü yöneticinin denemesinin tamamını platform öder.
+`message.completed`, `message.failed`, `media.completed` ve `media.failed` olaylarında maliyet iki alandadır. `cost` cevabın tutarıdır, tamamlanan cevapta kullanıcının kredisi buna göre düşer. `platform_cost` ona eklenen ve kullanıcıdan alınmayan tutardır. Bize toplam maliyet ikisinin toplamıdır. `model.tried` olayında yalnızca `cost` vardır, çünkü yöneticinin denemesinin tamamını platform öder.
 
 `cost_notes` tutarın neden tahmini ya da eksik olduğunu söyler. Yeni bir not önce bu tabloya eklenir.
 
@@ -83,9 +86,23 @@ Bu kodlar HTTP hata kodlarından ayrıdır. Örneğin `model_not_available` (422
 | --- | --- |
 | `counted_text` | Sağlayıcı token sayısını göndermedi, çoğunlukla cevap yarıda kaldığı için. Sayıyı metinden tahmin ettim. |
 | `hidden_thinking` | Cevap yarıda kaldı. Düşünmenin tutarını aynı model ve ayardaki biten cevapların ortalamasıyla tahmin ettim. Ortalamayı bilmiyorsam bunun yerine `cost_unknown` yazdım. |
-| `no_usage_reported` | İstek metin gelmeden hata verdi ve sağlayıcı sayı göndermedi. Sağlayıcı isteği işlemiş olabileceği için tutarı tahmin ettim. |
+| `no_usage_reported` | Sağlayıcı token sayısını göndermedi. Metinde: istek metin gelmeden hata verdi, sağlayıcı isteği işlemiş olabileceği için tutarı tahmin ettim. Görselde: iş tamamlandı ama sayı gelmedi (LiteLLM bu durumda 0 yazıyor). Görselin token'ı boyut ve kaliteyle sabit olduğu için tutarı o boyut ve kalitenin tablosundan aldım ve **kullanıcıdan bu tahmin düşer**. `usage_estimated` de `true` olur. |
 | `failed_attempt` | İstek yeniden denendi ya da yedeğe geçti. Tek başına tahmin anlamına gelmez. |
 | `cost_unknown` | Tutarın tamamını ya da bir kısmını öğrenemedim. Yazan tutar eksik olabilir. |
+
+Görsel işlerinde her sonucun tutarı şöyledir. `cost` bilinen sağlayıcı ücreti, `platform_cost` tahmindir. Aynı tutar ikisine birden yazılmaz.
+
+| Sonuç | `cost` | `platform_cost` | `cost_notes` | Kullanıcıdan düşen |
+| --- | --- | --- | --- | --- |
+| `media.completed`, token geldi | token × fiyat | 0 | `[]` | `cost` |
+| `media.completed`, token 0 ya da boş | boyut ve kalitenin tablosundaki tutar | 0 | `[no_usage_reported]` | `cost` |
+| `rejected` | 0 | metin girişinin tahmini | `[cost_unknown]` | yok |
+| `provider_error` | 0 | 0 | `[cost_unknown]` | yok |
+| `timeout`, `interrupted` | 0 | boyut ve kalitenin tipik tutarı | `[cost_unknown]` | yok |
+| `save_failed` | token × fiyat | 0 | `[]` | yok |
+| `not_started` | 0 | 0 | `[]` | yok |
+
+Reddedilen görsel isteğinin ücretli olup olmadığını henüz bilmiyorum (#350). Öğrenince bu tablo değişecek.
 
 Bu alanlar sonradan eklendi, eski olaylarda bulunmaz. `cost_notes` alanı hiç yoksa `usage` notu kendisi çıkarır. Alan boş listeyse tutar kesindir ve `usage` bir şey eklemez. Kurallar şunlar:
 
@@ -188,4 +205,5 @@ Bir işleyici en fazla 30 saniye çalışır. Süre dolarsa olay işlenemedi say
 - Şemalar dinleyen tarafta esnektir: şemada olmayan bir alan olayı geçersiz yapmaz, dinleyen onu yok sayar. Bu yüzden şemalarda `additionalProperties: false` kullanılmaz.
 - Sıkı kontrol yayınlayan taraftadır: yayınlayan servis, testinde ürettiği olayın şemada tanımlı olmayan bir alan içermediğini ayrıca kontrol eder. Yazım hataları (`modle_id` gibi) böylece yayınlanmadan yakalanır.
 - Alan **silmek, adını ya da türünü değiştirmek** geriye uyumsuzdur: yeni sürüm dosyası açılır (`v2`). Yayınlayan bir süre iki sürümü birlikte gönderir, tüm dinleyenler geçince eski sürüm kaldırılır.
+- Tek istisna, henüz hiçbir servisin yayınlamadığı şemadır. Yolda eski biçimde bir olay olamayacağı için o şema yerinde değişebilir. `media.completed` ve `media.failed` 21 Aralık'ta bu yolla token fiyatına göre değişti.
 - İki sürüm birlikte gönderilirken her kopyanın kendi `event_id`'si olur. Dinleyen servis bir olay türünün yalnızca bir sürümünü işler. Desteklemediği sürümü log'a yazar ve onaylar (ack), ölü mektup kuyruğuna göndermez. Böylece aynı olay iki sürümüyle iki kez işlenmez. Servis yeni sürüme geçerken eski sürümün işleyicisini aynı değişiklikte kaldırır.

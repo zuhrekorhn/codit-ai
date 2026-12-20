@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "media.completed.v1.json",
   "title": "media.completed v1",
-  "description": "Bir görsel ya da video işi tamamlandı. Yayınlayan: media-jobs. Dinleyenler: chat (dosyaları mesaja bağlar), billing (krediyi kesinleştirir), usage (maliyeti kaydeder). İstek metni bu olayda asla yer almaz.",
+  "description": "Bir görsel işi tamamlandı, dosyalar kaydedildi. Yayınlayan: media-jobs. Dinleyenler: chat (dosyaları mesajın parçalarına yazar), billing (krediyi kesinleştirir), usage (maliyeti kaydeder). İstek metni bu olayda asla yer almaz.",
   "allOf": [{ "$ref": "envelope.schema.json" }],
   "properties": {
     "event_type": { "const": "media.completed" },
@@ -11,23 +11,79 @@
     "payload": {
       "type": "object",
       "required": [
-        "job_id", "message_id", "workspace_id", "user_id", "reservation_id", "model_id",
-        "kind", "unit", "unit_count", "unit_price", "cost", "file_ids", "latency_ms"
+        "job_id", "message_id", "conversation_id", "workspace_id", "user_id", "reservation_id",
+        "model_id", "kind", "options", "pricing", "input_tokens", "output_tokens",
+        "input_per_mtok", "output_per_mtok", "unit", "unit_count", "unit_price", "cost",
+        "platform_cost", "cost_notes", "usage_estimated", "file_ids", "latency_ms"
       ],
       "properties": {
         "job_id": { "type": "string", "format": "uuid" },
         "message_id": { "type": "string", "format": "uuid", "description": "chat'teki cevap mesajı." },
+        "conversation_id": { "type": "string", "format": "uuid" },
         "workspace_id": { "type": "string", "format": "uuid" },
         "user_id": { "type": "string", "format": "uuid" },
-        "reservation_id": { "type": "string", "format": "uuid" },
+        "reservation_id": { "type": "string", "format": "uuid", "description": "billing olayı rezervle (media, job_id) çiftinden eşleştirir. Bu alan yalnızca bilgi içindir." },
         "model_id": { "type": "string", "format": "uuid" },
         "kind": { "enum": ["image", "video"] },
-        "unit": { "enum": ["image", "video_second"] },
-        "unit_count": { "type": "integer", "minimum": 0, "description": "Gerçekte üretilen miktar." },
-        "unit_price": { "type": "integer", "minimum": 0, "description": "Birim fiyatının kopyası, USD mikro-cent." },
-        "cost": { "type": "integer", "minimum": 0, "description": "unit_price × unit_count, USD mikro-cent." },
-        "file_ids": { "type": "array", "items": { "type": "string", "format": "uuid" } },
-        "latency_ms": { "type": "integer", "minimum": 0 }
+        "options": { "$ref": "#/$defs/options" },
+        "pricing": { "enum": ["token", "unit"], "description": "Fiyatın türü. token: OpenAI görseli gibi token başına. unit: görsel ya da video saniyesi başına." },
+        "input_tokens": { "type": ["integer", "null"], "minimum": 0, "description": "Metin girişi token'ı. pricing = unit ise null." },
+        "output_tokens": { "type": ["integer", "null"], "minimum": 0, "description": "Görsel çıkışı token'ı. pricing = unit ise null." },
+        "input_per_mtok": { "type": ["integer", "null"], "minimum": 0, "description": "Giriş fiyatının kopyası, 1 milyon token, USD mikro-cent. pricing = unit ise null." },
+        "output_per_mtok": { "type": ["integer", "null"], "minimum": 0, "description": "Görsel çıkışı fiyatının kopyası, 1 milyon token, USD mikro-cent. pricing = unit ise null." },
+        "unit": { "enum": ["image", "video_second", null], "description": "pricing = token ise null." },
+        "unit_count": { "type": ["integer", "null"], "minimum": 0, "description": "Gerçekte üretilen miktar. pricing = token ise null." },
+        "unit_price": { "type": ["integer", "null"], "minimum": 0, "description": "Birim fiyatının kopyası, USD mikro-cent. pricing = token ise null." },
+        "cost": { "type": "integer", "minimum": 0, "description": "Bize maliyeti, USD mikro-cent. Kullanıcının kredisinden bu kadar düşer. billing bunu krediye kendisi çevirir." },
+        "platform_cost": { "type": "integer", "minimum": 0, "description": "Platformun ödediği ek tutar, USD mikro-cent. Bugün görselde hep 0. cost'un içinde değildir." },
+        "cost_notes": { "$ref": "#/$defs/cost_notes" },
+        "usage_estimated": { "type": "boolean", "description": "Sağlayıcı token sayısını göndermedi, tutar boyut ve kalitenin tablosundan alındı. cost_notes içinde no_usage_reported vardır." },
+        "file_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "format": "uuid" }, "description": "Kaydedilen dosyalar. chat bunları mesajın parçalarına { type: image, file_id } olarak yazar." },
+        "latency_ms": { "type": "integer", "minimum": 0, "description": "Sağlayıcıya istekten dosyaların kaydına kadar geçen süre." }
+      },
+      "allOf": [{ "$ref": "#/$defs/pricing_fields" }]
+    }
+  },
+  "$defs": {
+    "options": {
+      "type": "object",
+      "description": "Üretim ayarlarının kopyası. Yalnızca sabit değerler taşır, serbest metin taşımaz.",
+      "required": ["aspect", "quality"],
+      "properties": {
+        "aspect": { "enum": ["square", "landscape", "portrait"] },
+        "quality": { "enum": ["low", "medium"] }
+      }
+    },
+    "cost_notes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["counted_text", "hidden_thinking", "no_usage_reported", "failed_attempt", "cost_unknown"] },
+      "description": "Tutarın neden tahmini ya da eksik olduğu. Değerlerin anlamı README.md, Maliyet notları."
+    },
+    "pricing_fields": {
+      "description": "pricing = token ise token alanları dolu, birim alanları null. pricing = unit ise tersi.",
+      "if": { "properties": { "pricing": { "const": "token" } } },
+      "then": {
+        "properties": {
+          "input_tokens": { "type": "integer" },
+          "output_tokens": { "type": "integer" },
+          "input_per_mtok": { "type": "integer" },
+          "output_per_mtok": { "type": "integer" },
+          "unit": { "type": "null" },
+          "unit_count": { "type": "null" },
+          "unit_price": { "type": "null" }
+        }
+      },
+      "else": {
+        "properties": {
+          "input_tokens": { "type": "null" },
+          "output_tokens": { "type": "null" },
+          "input_per_mtok": { "type": "null" },
+          "output_per_mtok": { "type": "null" },
+          "unit": { "type": "string" },
+          "unit_count": { "type": "integer" },
+          "unit_price": { "type": "integer" }
+        }
       }
     }
   }

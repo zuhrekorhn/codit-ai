@@ -189,6 +189,41 @@ paths:
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /internal/quotes:
+    post:
+      operationId: quoteCost
+      summary: Bir tutarın kredi karşılığını döner (yalnızca media-jobs)
+      description: >
+        Arayüz görseli oluşturmadan önce yaklaşık krediyi gösterir (media-jobs.yaml,
+        estimateMedia). Kredi birimini yalnızca billing bildiği için çeviriyi de billing yapar.
+        Yuvarlama kesinleştirmedekiyle aynıdır, tutar milikrediye yukarı yuvarlanır.
+
+        Uç hiçbir şey yazmaz ve çalışma alanına bakmaz. Aynı tutar hep aynı cevabı alır, bu
+        yüzden çağıran cevabı önbellekte tutabilir.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estimated_cost]
+              properties:
+                estimated_cost: { type: integer, format: int64, minimum: 0, maximum: 100000000000, description: "USD mikro-cent." }
+      responses:
+        "200":
+          description: Kredi karşılığı.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [estimated_millicredits]
+                properties:
+                  estimated_millicredits: { type: integer, format: int64, minimum: 0 }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
   /v1/workspaces/{workspace_id}/credits:
     get:
       operationId: getCredits

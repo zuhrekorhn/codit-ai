@@ -26,6 +26,10 @@ apis:
     root: contracts/openapi/chat.yaml
     x-openapi-ts:
       output: packages/api-client/src/generated/chat.ts
+  media-jobs:
+    root: contracts/openapi/media-jobs.yaml
+    x-openapi-ts:
+      output: packages/api-client/src/generated/media-jobs.ts
   model:
     root: contracts/openapi/model.yaml
     x-openapi-ts:

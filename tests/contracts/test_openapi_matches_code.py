@@ -119,6 +119,11 @@ APPS: dict[str, Callable[[], FastAPI]] = {
     "usage": _usage_app,
 }
 
+# Sözleşmesi yazılmış ama kodu henüz olmayan servisler. Sözleşme koddan önce gelir. Servisin
+# paketi açılınca aşağıdaki test kırmızı olur ve servis buradan APPS'e taşınır.
+NOT_WRITTEN_YET = {"media-jobs": "media_jobs_service"}
+SERVICES = CONTRACTS.parents[1] / "services"
+
 
 class Document:
     """Bir OpenAPI belgesi. $ref'leri, başka dosyayı gösterenler dahil, çözer."""
@@ -272,7 +277,12 @@ def test_kod_sozlesmeye_uyar(service: str) -> None:
 
 def test_her_sozlesme_denetleniyor() -> None:
     contracts = {p.stem for p in CONTRACTS.glob("*.yaml")} - {"common"}
-    assert contracts == APPS.keys()
+    assert contracts == APPS.keys() | NOT_WRITTEN_YET.keys()
+
+
+@pytest.mark.parametrize(("service", "package"), NOT_WRITTEN_YET.items())
+def test_kodu_yazilan_servis_denetlenir(service: str, package: str) -> None:
+    assert not (SERVICES / service / package).exists(), f"{service} artık APPS'e taşınmalı"
 
 
 # Karşılaştırmanın kendisi: her fark türü gerçekten yakalanıyor mu?
