@@ -22,7 +22,13 @@ from model_service.api.admin_common import NOT_FOUND, CurrentActor, problems
 from model_service.api.admin_prices import NewPriceBody, PriceBody
 from model_service.application.manage_models import ManageModels
 from model_service.application.try_model import TryModel
-from model_service.domain.image_options import ImageAspect, ImageQuality
+from model_service.domain.image_options import (
+    ASPECTS,
+    QUALITIES,
+    ImageAspect,
+    ImageOption,
+    ImageQuality,
+)
 from model_service.domain.managed_model import (
     Gateway,
     ManagedModel,
@@ -163,15 +169,37 @@ class UpdateModelBody(BaseModel):
         return changes
 
 
+# Sağlayıcıların bugün verdiği en büyük kenarın birkaç katı. Yanlış yazılmış sayıyı yakalar.
+MAX_SIDE = 8192
+
+
 class ImageOptionBody(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     aspect: ImageAspect
     quality: ImageQuality
-    width: int
-    height: int
-    expected_output_tokens: int | None
+    width: int = Field(ge=1, le=MAX_SIDE)
+    height: int = Field(ge=1, le=MAX_SIDE)
+    expected_output_tokens: int | None = Field(ge=1, le=2**31 - 1)
     measured: bool
+
+    @model_validator(mode="after")
+    def _fits_aspect(self) -> Self:
+        fits = {
+            "square": self.width == self.height,
+            "landscape": self.width > self.height,
+            "portrait": self.width < self.height,
+        }
+        if not fits[self.aspect]:
+            raise ValueError("width and height must fit the aspect")
+        return self
+
+    def to_domain(self) -> ImageOption:
+        return ImageOption(**self.model_dump())
+
+
+class ImageOptionsBody(BaseModel):
+    image_options: list[ImageOptionBody] = Field(max_length=len(ASPECTS) * len(QUALITIES))
 
 
 class AdminModelBody(BaseModel):
@@ -264,6 +292,16 @@ def admin_models_router(models: ManageModels, try_model: TryModel) -> APIRouter:
     ) -> AdminModelBody:
         with problems():
             return AdminModelBody.of(await models.update(actor, model_id, body.to_domain()))
+
+    @router.put(
+        "/{model_id}/image-options", operation_id="adminPutImageOptions", responses=NOT_FOUND
+    )
+    async def put_image_options(
+        actor: CurrentActor, model_id: uuid.UUID, body: ImageOptionsBody
+    ) -> AdminModelBody:
+        rows = [row.to_domain() for row in body.image_options]
+        with problems():
+            return AdminModelBody.of(await models.set_image_options(actor, model_id, rows))
 
     @router.post("/{model_id}/activate", operation_id="adminActivateModel", responses=NOT_FOUND)
     async def activate_model(actor: CurrentActor, model_id: uuid.UUID) -> AdminModelBody:
