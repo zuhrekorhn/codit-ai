@@ -9,7 +9,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.health`: her servisin açtığı `GET /health` ucu. Kuralı `contracts/openapi/README.md` dosyasında.
 - `codit_platform.ready`: her servisin açtığı `GET /ready` ucu. Servisin veritabanına ve kullanıyorsa Redis'e en fazla 3 saniyede ulaşıp ulaşmadığına bakar. Ulaşamadığı parçayı log'a `ready.dependency_unavailable` olarak yazar.
 - `codit_platform.config`: ortak ayarlar (`PlatformSettings`). Ayarları ortam değişkenlerinden, yerelde kökteki `.env` dosyasından da okur. Eksik ya da yanlış bir ayar varsa servis açılırken hata verir. Her servis bu sınıftan türeyen kendi ayar sınıfını yazar.
-- `codit_platform.log`: JSON log. Servis açılışta `configure_logging` fonksiyonunu bir kez çağırır, bundan sonra her log satırı tek bir JSON nesnesi olur. uvicorn'un satırları da aynı biçime girer.
+- `codit_platform.log`: JSON log. Servis açılışta `configure_logging` fonksiyonunu bir kez çağırır, bundan sonra her log satırı tek bir JSON nesnesi olur. uvicorn'un satırları da aynı biçime girer. HTTP istemcisinin (`httpx2`) bilgi satırlarını yazmıyorum, çünkü çağrılan adresi sorgusuyla birlikte taşıyorlar ve sorguda e-posta olabilir.
 - `codit_platform.db`: veritabanı bağlantısı. `create_engine` servisin veritabanına bağlanan async bağlantı havuzunu kurar. `NAMING_CONVENTION` kısıtların (primary key, unique, foreign key) ad kuralıdır. Ayrıntısı aşağıda.
 - `codit_platform.migrations`: her servisin `migrations/env.py` dosyasının çağırdığı `run_migrations` fonksiyonu.
 - `codit_platform.problems`: bütün hata cevaplarını ortak biçime (Problem Details) çevirir. Ayrıntısı aşağıda.

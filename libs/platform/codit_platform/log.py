@@ -119,3 +119,8 @@ def configure_logging(service: str, level: LogLevel) -> None:
     # uvicorn'un erişim satırı istemcinin IP adresini taşır. IP kişisel veridir,
     # bu satırı kapatıyorum. İstek kayıtları gateway'de (Traefik) tutulur.
     logging.getLogger("uvicorn.access").disabled = True
+
+    # HTTP istemcisi her isteğin adresini sorgusuyla birlikte yazar, DEBUG'da başlıkları da.
+    # Keycloak'ta kullanıcı ararken sorguda e-posta olur. İsteğin yolu zaten izde durur.
+    for name in ("httpx2", "httpcore2"):
+        logging.getLogger(name).setLevel(logging.WARNING)
