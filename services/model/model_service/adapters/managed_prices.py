@@ -13,6 +13,7 @@ from model_service.adapters.managed_models import constraint_error, price_from_r
 from model_service.adapters.tables import audit_logs, model_prices, models
 from model_service.domain.managed_model import (
     Actor,
+    Gateway,
     ModelNotFoundError,
     Price,
     PriceAmounts,
@@ -38,7 +39,7 @@ class SqlManagedPrices:
             .order_by(model_prices.c.valid_from.desc())
         )
         async with AsyncSession(self._engine) as session:
-            await _kind(session, model_id)
+            await _kind_and_gateway(session, model_id)
             now = (await session.execute(select(func.now()))).scalar_one()
             return with_states([price_from_row(row) for row in await session.execute(query)], now)
 
@@ -47,8 +48,8 @@ class SqlManagedPrices:
     ) -> Price:
         fields = dataclasses.asdict(amounts)
         async with AsyncSession(self._engine) as session, session.begin():
-            # Modelin türü hiç değişmez, bu yüzden satırı kilitlemek gerekmez.
-            check_price_fits(await _kind(session, model_id), amounts)
+            # Modelin türü ve geçidi hiç değişmez, bu yüzden satırı kilitlemek gerekmez.
+            check_price_fits(*await _kind_and_gateway(session, model_id), amounts)
             statement = insert(model_prices).values(
                 id=uuid.uuid4(),
                 model_id=model_id,
@@ -110,10 +111,15 @@ def _audited(price: Price) -> dict[str, str | int | None]:
     }
 
 
-async def _kind(session: AsyncSession, model_id: uuid.UUID) -> ModelKind:
-    kind: ModelKind | None = await session.scalar(
-        select(models.c.kind).where(models.c.id == model_id)
-    )
-    if kind is None:
+async def _kind_and_gateway(
+    session: AsyncSession, model_id: uuid.UUID
+) -> tuple[ModelKind, Gateway]:
+    """Model yoksa ModelNotFoundError."""
+    row = (
+        await session.execute(
+            select(models.c.kind, models.c.gateway).where(models.c.id == model_id)
+        )
+    ).one_or_none()
+    if row is None:
         raise ModelNotFoundError
-    return kind
+    return row.kind, row.gateway

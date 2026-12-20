@@ -128,8 +128,12 @@ paths:
         - Görsel ve video modelinde ikisi de null'dır. reasoning_effort da null'dır.
         - provider = fal ise gateway = fal olur.
 
-        Fiyat modelin türüne uymalıdır, uymazsa 422 kind_mismatch: metin modelinin token
-        fiyatı, görsel modelinin image, video modelinin video_second birim fiyatı olur.
+        Fiyat modelin türüne ve geçidine uymalıdır, uymazsa 422 kind_mismatch:
+        - Metin modeli (litellm): token fiyatı.
+        - LiteLLM'deki görsel modeli: token fiyatı, yalnızca input_per_mtok ve output_per_mtok.
+          Önbellek ve long_ fiyatları null olur, çünkü görselin tutarında kullanılmazlar.
+        - fal'daki görsel modeli: unit = image. fal'daki video modeli: unit = video_second.
+        Geçit değişmediği için bir modelin bütün fiyatları aynı türdedir.
 
         Yazı alanlarının başındaki ve sonundaki boşluklar atılır.
       security: [{ userBearer: [] }]
@@ -384,8 +388,13 @@ paths:
         valid_from 2100 yılından önce olmalı ve saat dilimi taşımalıdır, değilse 422
         validation_failed. Sınır, yanlış yazılmış uç bir tarihin kaydedilmesini engeller.
 
-        Fiyat modelin türüne uymalıdır: metin modeline token fiyatı, görsel modeline
-        unit = image, video modeline unit = video_second. Uymazsa 422 kind_mismatch.
+        Fiyat modelin türüne ve geçidine uymalıdır, uymazsa 422 kind_mismatch:
+        - Metin modeli (litellm): token fiyatı.
+        - LiteLLM'deki görsel modeli: token fiyatı, yalnızca input_per_mtok ve output_per_mtok.
+          Önbellek ve long_ fiyatları null olur, çünkü görselin tutarında kullanılmazlar.
+        - fal'daki görsel modeli: unit = image. fal'daki video modeli: unit = video_second.
+        Geçit değişmediği için bir modelin bütün fiyatları aynı türdedir.
+
         Aynı anda başlayan bir fiyat varsa 409 price_exists.
       security: [{ userBearer: [] }]
       requestBody:
@@ -915,14 +924,14 @@ components:
         unit: { type: [string, "null"], enum: [image, video_second, null] }
         unit_price: { type: [integer, "null"], format: int64, minimum: 0 }
       oneOf:
-        - description: Token fiyatı (metin modeli)
+        - description: Token fiyatı (metin modeli ya da LiteLLM'deki görsel modeli)
           required: [input_per_mtok, output_per_mtok, unit, unit_price]
           properties:
             input_per_mtok: { type: integer, format: int64 }
             output_per_mtok: { type: integer, format: int64 }
             unit: { type: "null" }
             unit_price: { type: "null" }
-        - description: Birim fiyatı (görsel, video)
+        - description: Birim fiyatı (fal'daki görsel ve video modeli)
           required: [input_per_mtok, output_per_mtok, unit, unit_price]
           properties:
             input_per_mtok: { type: "null" }

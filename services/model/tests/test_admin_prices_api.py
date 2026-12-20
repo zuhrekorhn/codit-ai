@@ -31,6 +31,23 @@ TOKEN_PRICE = {
     "unit_price": None,
 }
 IMAGE_PRICE: dict[str, Any] = dict.fromkeys(TOKEN_PRICE) | {"unit": "image", "unit_price": 5}
+IMAGE_TOKEN_PRICE: dict[str, Any] = dict.fromkeys(TOKEN_PRICE) | {
+    "input_per_mtok": 500_000_000,
+    "output_per_mtok": 3_000_000_000,
+}
+OPENAI_IMAGE = {
+    "code": "gpt-image",
+    "display_name": "GPT Image",
+    "provider": "openai",
+    "gateway": "litellm",
+    "gateway_model_name": "openai/gpt-image-2.6-flare",
+    "kind": "image",
+    "capabilities": [],
+    "context_window": None,
+    "max_output_tokens": None,
+    "reasoning_effort": None,
+    "price": IMAGE_TOKEN_PRICE,
+}
 
 
 def _in(**delta: int) -> str:
@@ -159,6 +176,20 @@ def test_gecersiz_baslangic_reddedilir(admin_client: TestClient, valid_from: obj
 def test_fiyat_modelin_turune_uymali(admin_client: TestClient) -> None:
     assert _code(admin_client.post(URL, json=IMAGE_PRICE)) == (422, "kind_mismatch")
     assert len(_prices(admin_client)) == 1
+
+
+def test_litellm_gorsel_modeline_yalnizca_giris_cikis_token_fiyati_girilir(
+    admin_client: TestClient,
+) -> None:
+    created = admin_client.post(MODELS, json=OPENAI_IMAGE)
+    assert created.status_code == 201
+    url = f"{MODELS}/{created.json()['id']}/prices"
+    later = {"valid_from": _in(days=1)}
+
+    assert admin_client.post(url, json=IMAGE_TOKEN_PRICE | later).status_code == 201
+    assert _code(admin_client.post(url, json=IMAGE_PRICE | later)) == (422, "kind_mismatch")
+    with_cache = IMAGE_TOKEN_PRICE | {"cache_read_per_mtok": 1, "valid_from": _in(days=2)}
+    assert _code(admin_client.post(url, json=with_cache)) == (422, "kind_mismatch")
 
 
 def test_yarim_fiyat_reddedilir(admin_client: TestClient) -> None:

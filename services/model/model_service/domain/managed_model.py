@@ -13,11 +13,15 @@ Gateway = Literal["litellm", "fal"]
 PriceUnit = Literal["image", "video_second"]
 
 
-# Her modelin fiyat birimi. None, token fiyatı demektir.
-_PRICE_UNITS: dict[ModelKind, PriceUnit | None] = {
-    "text": None,
-    "image": "image",
-    "video": "video_second",
+# Modelin türüne ve geçidine göre fiyatın birimi. None, token fiyatı demektir. Geçit değişmediği
+# için bir modelin fiyat geçmişinde token ve birim fiyatı karışmaz. Tabloda olmayan eşleşme
+# (ör. fal'daki metin modeli) hiç fiyat alamaz.
+_PRICE_UNITS: dict[tuple[ModelKind, Gateway], PriceUnit | None] = {
+    ("text", "litellm"): None,
+    # OpenAI görseli token başına ücretlendiriyor (#350).
+    ("image", "litellm"): None,
+    ("image", "fal"): "image",
+    ("video", "fal"): "video_second",
 }
 
 
@@ -34,7 +38,7 @@ class GatewayModelTakenError(Exception):
 
 
 class KindMismatchError(Exception):
-    """Fiyat modelin türüne uymuyor, ör. metin modeline görsel başına fiyat girilmiş."""
+    """Fiyat modelin türüne ya da geçidine uymuyor, ör. metin modeline görsel başına fiyat."""
 
 
 @dataclass(frozen=True)
@@ -63,10 +67,30 @@ class PriceAmounts:
     long_cache_write_per_mtok: int | None = None
 
 
-def check_price_fits(kind: ModelKind, amounts: PriceAmounts) -> None:
-    """Metin modelinin token fiyatı, görsel ve video modelinin kendi birim fiyatı olur."""
-    if amounts.unit != _PRICE_UNITS[kind]:
+def check_price_fits(kind: ModelKind, gateway: Gateway, amounts: PriceAmounts) -> None:
+    """Fiyat modelin türüne ve geçidine uymalı (_PRICE_UNITS).
+
+    Görselin token fiyatında yalnızca giriş ve çıkış fiyatı olur. media-jobs'un fiyat kopyasında
+    ve media.* olaylarında önbellek ya da uzun giriş fiyatı yok, girilse de kullanılmazdı.
+    """
+    key = (kind, gateway)
+    if key not in _PRICE_UNITS or amounts.unit != _PRICE_UNITS[key]:
         raise KindMismatchError
+    if kind == "image" and amounts.unit is None and _has_extra_token_prices(amounts):
+        raise KindMismatchError
+
+
+def _has_extra_token_prices(amounts: PriceAmounts) -> bool:
+    extra = (
+        amounts.cache_read_per_mtok,
+        amounts.cache_write_per_mtok,
+        amounts.long_above_tokens,
+        amounts.long_input_per_mtok,
+        amounts.long_output_per_mtok,
+        amounts.long_cache_read_per_mtok,
+        amounts.long_cache_write_per_mtok,
+    )
+    return any(value is not None for value in extra)
 
 
 @dataclass(frozen=True)
@@ -86,7 +110,7 @@ class NewModel:
     price: PriceAmounts
 
     def __post_init__(self) -> None:
-        check_price_fits(self.kind, self.price)
+        check_price_fits(self.kind, self.gateway, self.price)
 
 
 @dataclass(frozen=True)
