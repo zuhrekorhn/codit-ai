@@ -8,6 +8,7 @@ import { Card } from "@/components/card";
 import { CreditBalance } from "@/components/credit-balance";
 import { CreditEntries } from "@/components/credit-entries";
 import { Field } from "@/components/field";
+import { GrantCredits } from "@/components/grant-credits";
 import { LoadFailed } from "@/components/load-failed";
 import { Panel } from "@/components/panel";
 import { Badge } from "@/components/status-badge";
@@ -49,6 +50,8 @@ export default async function Page({ params, searchParams }: PageProps<"/kullani
       back={{ href: LIST, name: "Kullanıcılar" }}
       title={user.display_name}
       badge={isDeleted ? <Badge tone="muted">Hesabını sildi</Badge> : undefined}
+      // Hesabını silen üyeye kredi verilemez. Kredi okunamıyorsa verilmesi de denenmez.
+      actions={!isDeleted && credits.status === "ready" && <GrantCredits user={user} />}
     >
       <Card title="Hesap">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
