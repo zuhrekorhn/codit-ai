@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { loadEnvFile } from "node:process";
 
 import type { NextConfig } from "next";
@@ -8,6 +9,11 @@ const envFile = "../../.env";
 if (existsSync(envFile)) loadEnvFile(envFile);
 
 const config: NextConfig = {
+  // Yalnızca Dockerfile açar. Next, çalışmak için gereken dosyaları ayrı bir klasöre toplar.
+  ...(process.env.NEXT_STANDALONE === "1" && {
+    output: "standalone" as const,
+    outputFileTracingRoot: join(import.meta.dirname, "../.."),
+  }),
   // packages/ altındakiler derlenmeden, TypeScript olarak gelir. Next onları kendi koduyla birlikte derler.
   transpilePackages: ["@codit/api-client", "@codit/bff", "@codit/ui"],
   // Cevaplarda "x-powered-by: Next.js" başlığı olmasın.

@@ -105,10 +105,12 @@ updates:
     cooldown:
       default-days: 3
 
-  # Servislerin Dockerfile'larındaki imajlar (python, uv). Her yeni servisin
-  # Dockerfile klasörü directories listesine eklenir.
+  # Servislerin ve arayüzlerin Dockerfile'larındaki imajlar (python, uv, node). Her yeni
+  # Dockerfile'ın klasörü directories listesine eklenir.
   - package-ecosystem: docker
     directories:
+      - /apps/admin
+      - /apps/web
       - /services/account
       - /services/billing
       - /services/chat
@@ -120,9 +122,12 @@ updates:
       time: "09:00"
       timezone: Europe/Istanbul
     # Proje Python 3.12'ye sabit (.python-version). Python imajında yalnızca yama sürümü alınır.
+    # Node'un ana sürümünü .node-version ile birlikte elle yükseltirim.
     ignore:
       - dependency-name: python
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
     groups:
       docker:
         patterns: ["*"]
