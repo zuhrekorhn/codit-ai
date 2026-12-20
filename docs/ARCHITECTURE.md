@@ -14,7 +14,7 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
    ┌──────────────── İş servisleri (Python + FastAPI) ────────────────┐
    │  account     chat      model ───────────► LiteLLM ─► Claude, GPT, │
    │                                                     Gemini, DeepSeek
-   │  billing     usage     media-jobs ──────► fal.ai (görsel, video)   │
+   │  billing     usage     media-jobs ──────► LiteLLM ─► OpenAI görsel│
    └──────────────────────────────────────────────────────────────────┘
                         |
    RabbitMQ (olaylar) · PostgreSQL (servis başına DB) · Redis · MinIO
@@ -29,7 +29,7 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
 | `model` | Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | `model.tried` |
 | `billing` | Kredi defteri, rezerv ve kesinleştirme, günlük harcama freni, abonelik ve paketler, ödeme, e-Arşiv fatura | defter kayıtları, rezervler, abonelikler, ödemeler, faturalar | şimdilik yok |
 | `usage` | Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporları | kullanım olayları, günlük özetler | yok, sadece dinler |
-| `media-jobs` | Görsel ve video işleri, sağlayıcı adaptörleri (fal.ai; LiteLLM üzerinden görsel modelleri), durum takibi, dosya kaydı | işler, dosya kayıtları (MinIO) | `media.completed`, `media.failed` |
+| `media-jobs` | Görsel işleri (bugün LiteLLM üzerinden OpenAI, fal.ai ve video sonra), dosyaların tek sahibi: üretilen ve ileride yüklenen görseller, şifreli (ADR 0015) | işler, dosya kayıtları, dosyaların veri anahtarları | `media.completed`, `media.failed` |
 
 `workspace_id` kimliğini `account` üretir. Diğer servisler bu kimliği yalnızca numara olarak saklar. Giriş bilgileri (e-posta, parola, roller) Keycloak'ta durur; `account` e-postanın kopyasını tutmaz.
 
@@ -48,16 +48,16 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | chat → billing (rezerv; tutar USD mikro-cent, krediye `billing` çevirir) | HTTP, senkron |
 | chat → account (ücretsiz deneme hakkını düşme; deneme oturumunun kime bağlandığı; misafir token'ının açık anahtarları) | HTTP, senkron |
 | account → Keycloak (kullanıcının kimliklerini ve onaylarını yazma, silinen hesabı kapatma ve silme) | HTTP, senkron. Hesap silerken Keycloak cevap vermezse `account-worker` yeniden dener |
-| media-jobs → billing (rezerv ve plan kontrolü) | HTTP, senkron |
+| media-jobs → billing (rezerv ve plan kontrolü, tutarın kredi karşılığı) | HTTP, senkron |
 | media-jobs → model (katalog ve birim fiyat) | HTTP, senkron |
 | model → LiteLLM | HTTP (OpenAI formatı) |
 | `message.completed`, `message.failed` → billing, usage | Olay |
 | `model.tried` (yöneticinin denemesi) → usage | Olay |
 | `user.registered` → chat (anonim sohbet hesaba bağlanır) | Olay |
-| chat → media-jobs (görsel/video isteği) | HTTP, senkron (iş açılır, sonuç olayla gelir) |
+| chat → media-jobs (görsel isteği: önce yer ayırma, mesajlar yazılınca metinle başlatma) | HTTP, senkron (sonuç olayla gelir) |
 | `media.completed`, `media.failed` → chat, billing, usage | Olay |
 | `user.deleted` → chat, billing, usage, media-jobs | Olay |
-| media-jobs → fal.ai, LiteLLM (görsel/video) | İş kuyruğu + durum sorgusu |
+| media-jobs → LiteLLM (görsel) | HTTP, tek istek, tekrar denenmez. fal.ai gelince iş kuyruğu ve durum sorgusu |
 
 Kurallar: veritabanı paylaşılmaz · outbox deseni · idempotent tüketici · sözleşme önce gelir (`contracts/`) · timeout + 2 retry + circuit breaker · her istekte `trace_id`.
 
@@ -73,6 +73,16 @@ Kurallar: veritabanı paylaşılmaz · outbox deseni · idempotent tüketici · 
 6. `billing` gerçek maliyeti düşer ve farkı iade eder; `usage` kullanımı kaydeder.
 
 Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
+
+### Görsel oluşturma
+
+1. Kullanıcı "Görsel oluştur" modunda metni yazar, oranı ve kaliteyi seçer. Arayüz yaklaşık krediyi önceden gösterir.
+2. `chat`, `media-jobs`'tan yer ayırmasını ister. `media-jobs` fiyatı `model`'den alır ve `billing`'den en kötü duruma göre rezerv ister. Metin bu adımda gitmez.
+3. `chat` kullanıcı mesajını ve bekleyen cevabı yazar, sonra metni `media-jobs`'a gönderir. `media-jobs` görseli LiteLLM üzerinden üretir, şifreler ve depoya yazar.
+4. `media.completed` ile `chat` görseli mesaja bağlar, `billing` krediyi kesinleştirir, `usage` kaydeder. Hata olursa `media.failed` ile kullanıcıdan kredi düşmez.
+5. Tarayıcı görseli kendi sitemizin adresinden ister. `media-jobs` sahibine bakar ve şifresini çözüp gönderir.
+
+Ayrıntılar ADR 0015'te. Görsel beklerken sohbette yeni mesaj yazılamaz ve başlamış görsel durdurulamaz (ADR 0011).
 
 ### Ücretsiz ilk mesaj
 

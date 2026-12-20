@@ -145,7 +145,7 @@ Kurallar:
 | `input_tokens` | integer | evet | Modele giden token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
 | `output_tokens` | integer | evet | Modelden gelen token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
 | `reservation_id` | uuid | evet | `billing` servisinden alınan kredi rezervinin kimliği. Yalnızca `assistant` mesajında doludur. Anonim deneme mesajında boştur (kredi değil deneme hakkı düşer). Görsel ve video cevabında da boştur; o rezervi `media-jobs` alır. Kredi sistemi Faz 5'te geldiği için o zamana kadar üye mesajında da boştur, `chat` rezerv adımını atlar. |
-| `media_job_id` | uuid | evet | Cevap bir görsel ya da video ise `media-jobs` servisindeki işin kimliği. Dosyalar bu kimlikle `media-jobs`'tan istenir. FK değildir. Metin cevabında boştur. |
+| `media_job_id` | uuid | evet | Cevap bir görsel ise `media-jobs` servisindeki işin kimliği. FK değildir. Metin cevabında boştur. Görselin dosyaları `media.completed` gelince mesajın parçalarına yazılır (ADR 0015). |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `completed_at` | timestamptz | evet | Cevabın bittiği ya da hata verdiği zaman. Süre ölçümü için. |
 | `cancel_requested_at` | timestamptz | evet | Kullanıcı "Durdur" dediğinde (ya da sohbeti sildiğinde) dolar. Durdurma ucu bu alanı doldurduktan sonra model servisinin durdurma ucunu hemen çağırır. Cevabı üreten süreç de alana düzenli aralıklarla bakar (öneri: her saniye). İşareti görünce `model`'le bağlantıyı kesmez, durdurma ucunu kendisi bir kez daha çağırır. Bağlantıyı kesmek cevabı `cancelled` değil `interrupted` yapardı (bkz. `contracts/openapi/model.yaml`). `model`'e hiç ulaşılamazsa cevap sonuna kadar üretilir ve normal ücretlendirilir. Tutar rezervin içinde kaldığı için bu kabul edilebilir. Yalnızca akan `assistant` mesajında anlamlıdır. |
@@ -352,6 +352,8 @@ Cevabı istekten bağımsız bir arka plan görevi (üretici) üretir (ADR 0011)
 3. Her biri için tek bir transaction içinde: mesaj `failed` olur, `error_code = interrupted`, `completed_at` dolar; `message.failed` olayı `tbl_outbox`'a yazılır. Harcama, token sayıları ve kullanılan model `model`'in kaydından gelir. Kayıt okunamazsa token sayıları boş, `cost` 0 olur ve 0 gerçek sanılmasın diye `cost_notes` içinde `cost_unknown` yazar. Seçim alanları (`model_id`, `selection_mode`, `requested_model_id`, `task_type`, `classifier_version`) mesaj satırından okunur. O durumda `fallback_from_model_id` ve `system_prompt_version` da boştur.
 4. Durum değişikliği koşulludur: yalnızca durum hâlâ `pending` ya da `streaming` ise yapılır. Aynı anda cevap gerçekten biterse ya da bekçinin iki kopyası çalışırsa, ilk davranan kazanır, diğeri hiçbir şey yapmaz. Böylece aynı mesaj için iki olay çıkmaz.
 
+Görsel mesajı (`media_job_id` dolu) bu adımların dışındadır. Görselin son durumunu `media-jobs` belirler ve `chat` görsel için `message.*` olayı yayınlamaz. Bekçi 10 dakikadan eski ve hâlâ `pending` olan görsel mesajı için işin durumunu `media-jobs`'tan okur ve aynı koşullu yazmayla mesaja geçirir. İş sürüyorsa ya da `media-jobs`'a ulaşılamıyorsa bir sonraki tura bırakır (ADR 0011, "Görsel cevabı").
+
 Sonuç: `billing` rezervi iptal eder (kredi kesilmez), `usage` başarısız kaydı yazar, arayüz "Cevap yarıda kaldı" ve "Yeniden dene" gösterir. 2 dakikalık pay, rezervin süresinden (süre sınırı + 10 dakika) kısa olduğu için rezerv kendi kendine dolmadan iptal edilir. Harcama öğrenilemediyse olay bekler, rezerv de süresi dolunca kendiliğinden düşer.
 
 ### Geç öğrenilen harcama
@@ -385,7 +387,7 @@ Hesap silmede geri alma yoktur, bu yüzden veri beklemeden gider (karar 2026-12-
 2. Bu sohbetlerde akan bir cevap varsa `cancel_requested_at` doldurulur. Cevabı üreten süreç işareti görür ve cevabı durdurur.
 3. Silinen çalışma alanı `tbl_deleted_accounts`'a, olay `tbl_processed_events`'e yazılır.
 
-10 dakikalık bekleme, akan cevabın bitip son halini yazabilmesi içindir. Bu süre cevap süre sınırından ve bekçi görevin payından (bugün 7 dakika) uzundur. Bekleme bitince temizlik görevi sohbetleri, mesajları, içerikleri, beğenileri ve tekrar istek anahtarlarını (`tbl_idempotency_keys`) kalıcı olarak siler.
+10 dakikalık bekleme, akan cevabın bitip son halini yazabilmesi içindir. Bu süre cevap süre sınırından ve bekçi görevin payından (bugün 7 dakika) uzundur. Görsel işini `media-jobs` en geç 2 + 6 dakika ve bir süpürme aralığı (1 dakika) içinde bitirir. Bu da 10 dakikanın içinde kalıyor. Bekleme bitince temizlik görevi sohbetleri, mesajları, içerikleri, beğenileri ve tekrar istek anahtarlarını (`tbl_idempotency_keys`) kalıcı olarak siler.
 
 Durdurulan cevaplar normal yoldan biter ve `message.completed` (`finish_reason = cancelled`) yayınlanır. Bu olaylar `usage`'a `user.deleted`'den sonra ulaşabilir. `usage` onları temizlik görevinde isimsiz yapar.
 
@@ -398,7 +400,7 @@ Hiç üye olmamış ziyaretçilerin anonim sohbetleri açıldıktan 7 gün sonra
 - Mesaj içeriği baştan bir parça listesidir (Claude, GPT ve Gemini API'lerindeki biçim). İlk sürümde yalnızca `text` parçası kabul edilir; başka tür gelirse `422` döner: üst kod `validation_failed`, ilgili parça `errors[]` içinde `code: unsupported_content_type` ile gösterilir. Görsel girişi (Faz 8) yeni bir parça türü olarak eklenir; API ve kayıtlı mesajlar değişmez (karar 2026-12-09).
 - Metin olduğu gibi saklanır. Arayüz model cevabını Markdown olarak (güvenli biçimde, XSS'e karşı temizlenmiş) gösterir; kullanıcının mesajı düz metin gösterilir.
 - Bir kullanıcı mesajı en fazla 100.000 karakterdir: bütün metin parçalarının toplamı (öneri, değiştirilebilir). Bir mesajda en fazla 20 parça olur (öneri). Boş ya da yalnızca boşluktan oluşan metin reddedilir (`422`, `code: empty`). Aşan sınırlar da `422` ile döner (`code: too_long`, `too_many_parts`). Asıl sınır modelin bağlam penceresidir: `model` sohbet geçmişini bu pencereye göre kırpar. `context_too_long` yalnızca son soru tek başına da sığmadığında döner.
-- Modelin ürettiği görsel ve videolar parça listesine yazılmaz, `media_job_id` ile `media-jobs`'tan alınır. API cevabında arayüze yine bir parça olarak sunulabilir; biçimi chat OpenAPI'sinde (#12) belirlenir.
+- Üretilen görsel parça listesine dosya kimliğiyle yazılır: `{"type": "image", "file_id": "…"}`. Kimlikler `media.completed` olayından gelir. Hangi dosyanın hangi mesaja ait olduğunu `chat` tutar, dosyanın kendisi `media-jobs`'ta durur (ADR 0015, 21 Aralık). Bu satır önceden "görseller parça listesine yazılmaz" diyordu.
 
 - İçerik şifrelidir, sayılar ve durumlar şifresizdir. Mesaj metni, sohbet başlığı ve isteğin hash'i şifreli tutulur.
 - Şifrelemede zarf şifreleme kullanılır. Veri anahtarları `tbl_data_keys`'te ana anahtarla şifrelenmiş durur, ana anahtar veritabanının dışında durur. Anahtarların nerede durduğu ve nasıl değiştirildiği ADR 0009'da (karar 2026-12-10, #34).

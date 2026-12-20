@@ -1,6 +1,6 @@
 # STATUS
 
-Güncelleme: 2026-12-20
+Güncelleme: 2026-12-21
 Faz: 1, 2 ve 3. fazlar bitti. Faz 4 sürüyor (#48). Sprint 2 (14–20 Aralık)
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
@@ -365,6 +365,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Sitenin ve panelin de imajını yazdım (#530). CI artık `main`'e giren her sürümün yedi imajını testlerden ve güvenlik taramasından sonra GHCR'a gönderiyor (#325). Etiketleri commit numarası, yani eski bir sürüme dönebiliyorum. Repo açık olduğu için imajları herkes indirebiliyor, içlerinde sır yok.
 - Bekleyen Dependabot güncellemelerini bitirdim. LiteLLM'i 1.114.2'ye yükselttim, önce kontrol betiğiyle ve gerçek modele iki kısa istekle denedim. KaTeX'i 0.16'da tuttum, çünkü formülleri çizen rehype-katex daha yenisiyle çalışmıyor. Dependabot artık onu önermiyor.
 - RabbitMQ'ya sabit bir makine adı verdim (#539). Ad yokken konteyner her yenilendiğinde RabbitMQ boş bir veri klasörüyle açılıyor, bekleyen mesajlar kayboluyordu.
+- 4. adıma başladım. Görselin sözleşmesini yazdım (#16). Planı kod yazmadan önce bağımsız bir senior ve bir principal mühendise inceletim, üç turda ortak bir planda anlaştık. Kararlar ADR 0015'te. İş iki adımda açılıyor: önce kredi ayrılıyor, mesajlar yazılınca metin gönderiliyor. Böylece metin hiçbir yere kaydedilmiyor ve yarıda kalan bir istek görselin parasını ödetmiyor. Dosyaların tek sahibi `media-jobs`, dosyalar şifreli duruyor ve tarayıcı onları kendi sitemizden, oturum çereziyle açıyor. Görsel olayları artık token fiyatını taşıyor. Görsel beklerken sohbette yeni mesaj yazılamıyor ve başlamış görsel durdurulamıyor (ADR 0011).
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
@@ -379,7 +380,6 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi servise koyacağıma henüz tam karar vermedim. Yanlarında önerim ve kararı vereceğim faz yazıyor.
 
 - **E-posta bildirimleri.** Abonelik bitiyor, ödeme alınamadı, fatura ve kampanya gibi e-postaları kimin göndereceği belli değil. Keycloak yalnızca kendi e-postalarını atıyor. Önerim `account`, çünkü kullanıcıyı ve pazarlama onayını o biliyor. Kararı Faz 9'da vereceğim (#53).
-- **Sohbete dosya yükleme.** Kullanıcının yüklediği görsel ve PDF'i hangi servisin alacağı belli değil. `media-jobs` yalnızca üretilen medyayla ilgileniyor. Önerim `chat`, dosyalar da MinIO'da duracak. Görsel için kararı Faz 8'de vereceğim (#52), PDF yayından sonraya kaldı.
 - **Web araması.** Model şu an anlık hava, haber ve döviz gibi sorulara cevap veremiyor. 15 Aralık'ta Darıca'nın havasını sordum, `gpt-6-luna` bu bilgiye erişemediğini söyledi. Model kendiliğinden internete bakmıyor, ona bir arama aracı vermem gerekiyor. Ben şimdilik yalnızca sohbet metnini gönderiyorum ve sistem promptunda da internete erişimi olmadığını yazıyorum.
   - İki yol buldum. İlkinde aramayı modelin firması yapıyor. Kurması daha kolay görünüyor, ama her firma için ayrı denemem gerekir. İkincisinde Tavily gibi tek bir arama servisini bütün modellere bağlıyorum. Önerim ikincisi, çünkü her modelde aynı şekilde çalışır. Bunun için ayrı bir API anahtarı gerekiyor.
   - Aramaya ne zaman ihtiyaç olduğuna model karar verecek. Bulunan sayfalar modele gidecek, cevapta da kaynaklar tıklanabilir bağlantı olarak görünecek.
@@ -396,6 +396,8 @@ Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi ser
 ### Karar verdiklerim
 
 Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
+
+- **Dosyaların sahibi (21 Aralık, ADR 0015).** Üretilen ve yüklenen görselin tek sahibi `media-jobs`. İkisi aynı tabloyu, aynı dosya kimliğini ve aynı silme kuralını kullanıyor. Önceki önerim `chat`'ti. Yükleme ucu 6. adımda, PDF yayından sonra.
 
 - **Hesap silme (8 Aralık).** İşi `account` başlatıyor ve `user.deleted` olayını yayınlıyor, her servis kendi verisine kendi kuralını uyguluyor. `billing`'in saklama süresini muhasebeci ve KVKK danışmanı belirleyecek.
 - **Görsel ve video için kredi (8 Aralık).** `media-jobs` işe başlamadan `billing`'den rezerv isteyecek. `billing` plan iznini (`features`) ve krediyi kontrol edecek, rezervi `media.*` olaylarıyla kesinleştirecek ya da iptal edecek.

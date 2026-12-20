@@ -70,6 +70,17 @@ Kod yazmadan önce küçük bir örneği `chat`'in imajında denedim.
 - Kapanışta süresi dolan cevap `failed` (`interrupted`) oluyor ve tek bir olay yayınlanıyor.
 - Üretici ile bekçi görev aynı anda yazarsa yalnızca biri kazanıyor.
 
+## Görsel cevabı (21 Aralık güncellemesi)
+Faz 8'in başında görsel işlerinin sohbette nasıl duracağına karar verdim. Görselin kendisi ADR 0015'te.
+
+- Görsel cevabı akmaz. Mesaj `pending` durumundan doğrudan `completed` ya da `failed` olur, `streaming` olmaz. `chat` tarayıcıya akış yerine mesajın kendisini döner, arayüz mesajı bugünkü gibi 2 saniyede bir okur.
+- "Bir sohbette tek cevap" kuralı görselde de geçerli. Görsel beklerken aynı sohbette yeni mesaj ve yeniden üretme `409 answer_in_progress` alır. Görsel yaklaşık 10 saniye sürüyor, kullanıcı bu süre boyunca başka bir sohbete geçebilir.
+- Başlamış görsel durdurulamaz. Sağlayıcıya giden istek geri alınamıyor ve parası ödeniyor. Durdurma ucu görsel cevabında `409 cannot_cancel` döner, arayüz düğmeyi göstermez.
+- Görsel mesajının son durumunu `media-jobs` belirler, `chat` bunu `media.*` olayından öğrenir. Görsel için `chat` `message.*` olayı yayınlamaz. Kredi ve kullanım kaydı yalnızca `media.*` ile yapılır.
+- Olay gelmezse bekçi görev devreye girer. Olay ölü mektup kuyruğuna düşmüş ya da `media-jobs` uzun süre kapalı kalmış olabilir. Bekçi, 10 dakikadan eski ve hâlâ `pending` olan görsel mesajı için işin durumunu `media-jobs`'tan okur ve mesaja koşullu yazar. İş hâlâ sürüyorsa ya da `media-jobs`'a ulaşılamıyorsa bekler. İş hiç açılmadıysa mesaj `failed` (`not_started`) olur. Bekçi kendisi bir sonuç uydurmaz.
+- `media-jobs` her işi en geç 2 + 6 dakika ve bir süpürme aralığı içinde bitirir. Bekçinin 10 dakikası bundan uzun.
+- `media-jobs` kapanırken süren görselleri bekler. Yetişmeyen görsel `failed` (`interrupted`) olur, kullanıcıdan ücret alınmaz. Bekleme süresini #354'te seçeceğim.
+
 ## Ne zaman yeniden değerlendirilir
 - Kullanıcıların akan cevabı sayfa yenileyince de izlemesi istendiğinde.
-- Faz 8'de. Görsel ve video işleri 7 dakikadan uzun sürebilir. Bekçi görevin ve "bir sohbette tek cevap akar" kuralının bu işlere nasıl uygulanacağına o fazın başında karar vereceğim.
+- Video ya da 1 dakikadan uzun süren işler geldiğinde. O zaman görselin sohbeti bekletmesi ve durdurulamaması kullanıcıyı zorlayabilir.
