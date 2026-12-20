@@ -1,20 +1,28 @@
 """Panelin üye listesi PostgreSQL'den okunur (ports/user_list.py arayüzünün gerçek hali)."""
 
 import uuid
+from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import Row, Select, select, tuple_
+from sqlalchemy import ColumnElement, Row, Select, and_, func, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from account_service.adapters.tables import users, workspaces
 from account_service.domain.listed_user import ListedUser, UserPage, UserPosition
+from account_service.domain.user_search import UserSearch
 
 
 class SqlUserList:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
 
-    async def page(self, after: UserPosition | None, limit: int) -> UserPage:
+    async def page(
+        self,
+        search: UserSearch | None,
+        subjects: Sequence[str],
+        after: UserPosition | None,
+        limit: int,
+    ) -> UserPage:
         order = (users.c.created_at, users.c.id)
         # Bir fazlası istenir. Gelirse arkada en az bir sayfa daha vardır.
         query = (
@@ -23,6 +31,8 @@ class SqlUserList:
             .order_by(*(column.desc() for column in order))
             .limit(limit + 1)
         )
+        if search is not None:
+            query = query.where(_matches(search, subjects))
         if after is not None:
             query = query.where(tuple_(*order) < (after.created_at, after.user_id))
         async with self._engine.connect() as connection:
@@ -38,10 +48,22 @@ class SqlUserList:
         return None if row is None else _user(row)
 
 
+def _matches(search: UserSearch, subjects: Sequence[str]) -> ColumnElement[bool]:
+    if search.id is not None:
+        return or_(users.c.id == search.id, workspaces.c.id == search.id)
+    # Aranan kelimeler de aynı kuralla küçültülmüştür (domain/user_search.py).
+    name = func.lower(func.translate(users.c.display_name, "İIı", "iii"))
+    in_name = and_(*(name.contains(word, autoescape=True) for word in search.words))
+    # Hesabını silen kişi e-postasıyla aranamaz.
+    in_directory = users.c.keycloak_sub.in_(subjects) & users.c.deleted_at.is_(None)
+    return or_(in_name, in_directory)
+
+
 def _listed() -> Select[Any]:
     personal = (workspaces.c.created_by == users.c.id) & (workspaces.c.kind == "personal")
     return select(
         users.c.id,
+        users.c.keycloak_sub,
         users.c.display_name,
         workspaces.c.id.label("workspace_id"),
         users.c.created_at,
@@ -52,6 +74,7 @@ def _listed() -> Select[Any]:
 def _user(row: Row[Any]) -> ListedUser:
     return ListedUser(
         user_id=row.id,
+        subject=row.keycloak_sub,
         display_name=row.display_name,
         personal_workspace_id=row.workspace_id,
         created_at=row.created_at,
