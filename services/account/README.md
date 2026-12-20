@@ -6,6 +6,8 @@ Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil 
 
 `DELETE /v1/me` hesabı siliyor (#199). Kullanıcı son 5 dakika içinde parolasını girmemişse `401 reauth_required` alıyor. Silme zamanı ve `user.deleted` olayı aynı transaction'da yazılıyor. Sonra Keycloak'taki kayıt kapatılıyor ve açık oturumlar sonlanıyor. Keycloak cevap vermezse hesap yine silinmiş sayılır, girişi `account-worker` kapatır. Girişin ne zaman yapıldığını token'daki `auth_time` söylüyor. Keycloak onu yalnızca tarayıcıdan girişte yazdığı için `scripts/keycloak_token.py` ile alınan token'la hesap silinemez.
 
+`/v1/admin/users` uçları paneldeki üye listesini veriyor (#497). Yalnızca yönetici okuyabiliyor. Listede kimliği silinmiş hesaplar yok. O hesaplar kimlikleriyle sorulunca "Silinmiş kullanıcı" adıyla dönüyor, çünkü kredi kayıtları duruyor ve panel onların sahibini göstermeli.
+
 ## Sorumluluk
 Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması.
 
