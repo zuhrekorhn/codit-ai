@@ -161,7 +161,7 @@ class SqlCreditLedger:
         return [_entry(dict(row)) for row in found]
 
 
-def _grant_entries(workspace_id: uuid.UUID) -> Select[Any]:
+def _grant_entries(workspace_id: uuid.UUID) -> Select[*tuple[Any, ...]]:
     return select(
         _grants.id,
         literal("grant").label("type"),
@@ -176,7 +176,7 @@ def _grant_entries(workspace_id: uuid.UUID) -> Select[Any]:
     ).where(_grants.workspace_id == workspace_id)
 
 
-def _spent_entries(workspace_id: uuid.UUID) -> Select[Any]:
+def _spent_entries(workspace_id: uuid.UUID) -> Select[*tuple[Any, ...]]:
     return (
         select(
             _transactions.id,
