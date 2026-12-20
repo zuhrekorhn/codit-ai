@@ -130,6 +130,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/account/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Çalışma alanlarının sahiplerini döner (admin)
+         * @description Yalnızca admin. Panel kredi işlemlerinin yanında alanın sahibini bununla yazar. Silinmiş hesabın alanı da döner. Bulunmayan alan cevapta yoktur.
+         */
+        get: operations["adminListWorkspaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/trial-sessions/{trial_session_id}": {
         parameters: {
             query?: never;
@@ -258,6 +278,21 @@ export interface components {
             emails_available: boolean;
             /** @description E-postası uyan çok kişi var, bir kısmı gelmedi. Arama daraltılmalı. */
             is_partial: boolean;
+        };
+        AdminWorkspaceList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: "personal" | "team";
+                name: string;
+                owner: {
+                    /** Format: uuid */
+                    user_id: string;
+                    display_name: string;
+                    is_deleted: boolean;
+                };
+            }[];
         };
         /** @enum {string} */
         ConsentType: "terms" | "privacy_notice" | "product_improvement" | "cross_border_transfer" | "marketing";
@@ -690,6 +725,32 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminListWorkspaces: {
+        parameters: {
+            query: {
+                /** @description Alanın kimliği. Birden çok alan için yinelenir (id=…&id=…). */
+                id: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bulunan alanlar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminWorkspaceList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
         };
     };

@@ -328,6 +328,32 @@ def test_olmayan_uye_404_alir(client: TestClient) -> None:
     assert (response.status_code, response.json()["code"]) == (404, "not_found")
 
 
+def test_alanlarin_sahipleri_gelir(client: TestClient, engine: Engine, keycloak: Keycloak) -> None:
+    ayse = _add(engine, "Ayşe")
+    erased = _add(engine, "Silinmiş kullanıcı", deleted_at=NOW, identity_erased_at=NOW)
+    ids = [
+        client.get(f"/v1/admin/users/{user}").json()["personal_workspace_id"]
+        for user in (ayse, erased)
+    ]
+    keycloak.searches.clear()
+
+    body = client.get(
+        "/v1/admin/account/workspaces", params={"id": [*ids, str(uuid.uuid4())]}
+    ).json()
+
+    _assert_matches("AdminWorkspaceList", body)
+    owners = {item["id"]: item["owner"] for item in body["items"]}
+    assert owners == {
+        ids[0]: {"user_id": str(ayse), "display_name": "Ayşe", "is_deleted": False},
+        ids[1]: {"user_id": str(erased), "display_name": "Silinmiş kullanıcı", "is_deleted": True},
+    }
+    assert keycloak.searches == []
+
+
+def test_alan_kimligi_yazilmazsa_422_alir(client: TestClient) -> None:
+    assert client.get("/v1/admin/account/workspaces").status_code == 422
+
+
 @pytest.mark.parametrize("body", [{"limit": 0}, {"limit": 51}, {"cursor": "bozuk"}])
 def test_gecersiz_sayfa_istegi_422_alir(client: TestClient, body: dict[str, Any]) -> None:
     response = client.post("/v1/admin/users/search", json=body)
@@ -343,3 +369,5 @@ def test_yonetici_olmayan_uyeleri_goremez(
 
     assert client.post("/v1/admin/users/search", json={}).status_code == 403
     assert client.get(f"/v1/admin/users/{uuid.uuid4()}").status_code == 403
+    workspaces_path = f"/v1/admin/account/workspaces?id={uuid.uuid4()}"
+    assert client.get(workspaces_path).status_code == 403

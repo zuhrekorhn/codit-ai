@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from account_service.adapters.tables import users, workspaces
 from account_service.domain.listed_user import ListedUser, UserPage, UserPosition
 from account_service.domain.user_search import UserSearch
+from account_service.domain.workspace_owner import OwnedWorkspace
 
 
 class SqlUserList:
@@ -46,6 +47,17 @@ class SqlUserList:
         async with self._engine.connect() as connection:
             row = (await connection.execute(_listed().where(users.c.id == user_id))).one_or_none()
         return None if row is None else _user(row)
+
+    async def workspaces(self, ids: Sequence[uuid.UUID]) -> tuple[OwnedWorkspace, ...]:
+        query = (
+            select(workspaces.c.id, workspaces.c.kind, workspaces.c.name)
+            .add_columns(users.c.id, users.c.display_name, users.c.deleted_at.is_not(None))
+            .join(users, users.c.id == workspaces.c.created_by)
+            .where(workspaces.c.id.in_(ids))
+            .order_by(workspaces.c.id)
+        )
+        async with self._engine.connect() as connection:
+            return tuple(OwnedWorkspace(*row) for row in await connection.execute(query))
 
 
 def _matches(search: UserSearch, subjects: Sequence[str]) -> ColumnElement[bool]:

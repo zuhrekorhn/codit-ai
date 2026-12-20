@@ -11,6 +11,7 @@ from account_service.domain.listed_user import (
     UserPosition,
 )
 from account_service.domain.user_search import UserSearch
+from account_service.domain.workspace_owner import OwnedWorkspace
 from account_service.ports.user_directory import (
     DirectoryMatches,
     DirectoryUnavailableError,
@@ -55,6 +56,9 @@ class BrowseUsers:
             raise UserNotFoundError
         emails, available = await self._emails((user,), {})
         return FoundUsers(UserPage((user,), None), emails, available)
+
+    async def workspaces(self, ids: Sequence[uuid.UUID]) -> tuple[OwnedWorkspace, ...]:
+        return await self._users.workspaces(ids)
 
     async def _emails(
         self, users: Sequence[ListedUser], known: Mapping[str, str | None]

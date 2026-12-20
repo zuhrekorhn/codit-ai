@@ -6,6 +6,7 @@ from typing import Protocol
 
 from account_service.domain.listed_user import ListedUser, UserPage, UserPosition
 from account_service.domain.user_search import UserSearch
+from account_service.domain.workspace_owner import OwnedWorkspace
 
 
 class UserList(Protocol):
@@ -24,4 +25,8 @@ class UserList(Protocol):
 
     async def by_id(self, user_id: uuid.UUID) -> ListedUser | None:
         """Üyeyi kimliğiyle bulur, kimliği silinmiş hesabı da döner."""
+        ...
+
+    async def workspaces(self, ids: Sequence[uuid.UUID]) -> tuple[OwnedWorkspace, ...]:
+        """Alanları sahipleriyle döner. Bulunmayan alan cevapta yoktur."""
         ...
