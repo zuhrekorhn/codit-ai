@@ -34,6 +34,10 @@ erDiagram
         text kind
         text gateway_model_name "kopya"
         jsonb options
+        text size "kopya"
+        int width "kopya"
+        int height "kopya"
+        int prompt_bytes
         text status
         text error_code "NULL: hata yok"
         uuid reservation_id "NULL: henüz yok"
@@ -43,6 +47,8 @@ erDiagram
         bigint output_per_mtok "kopya"
         text unit "kopya"
         bigint unit_price "kopya"
+        int expected_output_tokens "kopya, NULL: birim fiyatı"
+        int typical_input_tokens "kopya, NULL: birim fiyatı"
         bigint estimated_cost
         bigint typical_cost
         int input_tokens "NULL: bilinmiyor"
@@ -102,6 +108,8 @@ Her görsel isteği için bir satır. İşin anlık durumunu tutar, bu yüzden d
 | `kind` | text | hayır | Bugün yalnızca `image`. |
 | `gateway_model_name` | text | hayır | LiteLLM'deki model adı, katalogdan **kopya**. |
 | `options` | jsonb | hayır | `{"aspect": …, "quality": …}`. Yalnızca sabit değerler, metin **yazılmaz**. |
+| `size`, `width`, `height` | text, integer, integer | hayır | Sağlayıcıya gidecek boyut (ör. `1024x1024`), katalogdaki boyut tablosundan **kopya**. |
+| `prompt_bytes` | integer | hayır | `chat`'in bildirdiği metnin UTF-8 bayt sayısı. Metin değil, yalnızca sayı. Başlatma ucu metnin bundan uzun olmadığına bakar. |
 | `status` | text | hayır | `reserving`, `reserved`, `running`, `completed`, `failed`. |
 | `error_code` | text | evet | `failed` işte dolu: `provider_error`, `timeout`, `rejected`, `interrupted`, `not_started`, `save_failed`. |
 | `reservation_id` | uuid | evet | `billing`'in rezerv kimliği. `reserving` durumunda boştur. |
@@ -109,8 +117,10 @@ Her görsel isteği için bir satır. İşin anlık durumunu tutar, bu yüzden d
 | `pricing` | text | hayır | `token` ya da `unit`. |
 | `input_per_mtok`, `output_per_mtok` | bigint | evet | Token fiyatının **kopyası**. `pricing = token` ise dolu. |
 | `unit`, `unit_price` | text, bigint | evet | Birim fiyatının **kopyası**. `pricing = unit` ise dolu. |
-| `estimated_cost` | bigint | hayır | Rezervdeki en kötü durum: 4.000 karakterlik metin için 4.000 token ve görselin token'ı. |
-| `typical_cost` | bigint | hayır | Boyut ve kalitenin tipik tutarı. Süre dolan işin platform gideri ve sayısı gelmeyen işin tutarı budur. |
+| `expected_output_tokens` | integer | evet | Boyut tablosundaki görsel token'ı, **kopya**. `pricing = unit` ise boş. |
+| `typical_input_tokens` | integer | evet | Tipik metin token'ı (200 ile `prompt_bytes + 50`'nin küçüğü), **kopya**. `pricing = unit` ise boş. |
+| `estimated_cost` | bigint | hayır | Rezervdeki en kötü durum: `prompt_bytes + 50` metin token'ı ve görselin token'ı. Bayt düzeyindeki tokenizer'da token sayısı bayt sayısını geçmez. |
+| `typical_cost` | bigint | hayır | Tipik metin token'ı ve görselin token'ı. `estimated_cost`'tan büyük olamaz. Süre dolan işin platform gideri ve sayısı gelmeyen işin tutarı budur. |
 | `input_tokens`, `output_tokens` | integer | evet | Sağlayıcının bildirdiği sayılar. Bildirmediyse boş. |
 | `cost` | bigint | evet | Olaydaki `cost`. İş bitince dolar. |
 | `platform_cost` | bigint | evet | Olaydaki `platform_cost`. İş bitince dolar. |
@@ -124,7 +134,8 @@ Kurallar:
 
 - `message_id` benzersizdir (UNIQUE). Bir cevap için tek iş olur.
 - `kind`, `status`, `pricing`, `error_code` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
-- `pricing = token` ise token fiyatları dolu, birim alanları boş. `pricing = unit` ise tersi (CHECK).
+- `pricing = token` ise token fiyatları, `expected_output_tokens` ve `typical_input_tokens` dolu, birim alanları boş. `pricing = unit` ise tersi (CHECK).
+- `typical_cost <= estimated_cost`, `prompt_bytes` 1 ile 16.000 arasında (CHECK).
 - Tutarlar ve sayılar sıfırdan küçük olamaz (CHECK).
 - `reserved` ve `running` işte `reservation_id` doludur. `running` işte `started_at` doludur (CHECK).
 - `completed` ve `failed` işte `finished_at`, `cost` ve `platform_cost` doludur. `failed` işte `error_code` doludur, diğerlerinde boştur (CHECK).

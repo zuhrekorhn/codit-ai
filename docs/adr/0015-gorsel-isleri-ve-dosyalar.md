@@ -36,7 +36,9 @@ Bu kural takılı kalan mesajı önlüyor. `chat`'in transaction'ı yazılmış 
 ### Görselin parası
 Tutar token'dan hesaplanıyor. Kesinleştirme ve iade metindeki gibi olayla yapılıyor. Kullanıcıdan yalnızca tamamlanan görselin tutarı düşer. Sağlayıcının almış olabileceği ücret platform gideri olarak yazılır. Her sonucun tutarı `contracts/events/README.md`'deki tabloda.
 
-Rezerv en kötü duruma göre açılıyor. Görselin metni en fazla 4.000 karakter, rezervde her karakteri bir token sayıyorum. Kullanıcıya oluşturmadan önce gösterilen tutar ise tipik tutar. Krediye çeviriyi `billing` yapıyor, `media-jobs` çeviri oranını bilmiyor.
+Rezerv en kötü duruma göre açılıyor. Görselin metni en fazla 4.000 karakter. `chat` iş açarken metni değil, yalnızca metnin bayt sayısını gönderiyor ve rezervde her baytı bir token, üstüne 50 token pay sayıyorum. Metni token'lara bölen yöntem her token'a en az bir bayt verdiği için bu gerçek bir üst sınır. Kullanıcıya oluşturmadan önce gösterilen tutar ise tipik tutar: 200 token'lık metin ve görselin token'ı. Krediye çeviriyi `billing` yapıyor, `media-jobs` çeviri oranını bilmiyor.
+
+21 Aralık güncellemesi (#351): İlk halinde rezervi her zaman 4.000 karakterlik metinle hesaplıyordum. Orta kalite kare görselin rezervi 0,0635 dolar oluyordu ve ücretsiz günlük sınır 0,10 dolar olduğu için bir üye günde ancak bir orta görsel oluşturabiliyordu. Bayt sayısıyla rezerv 0,0447 dolara iniyor, günde iki orta ya da üç düşük kalite görsel sığıyor.
 
 Görsel isteği hata alınca kendiliğinden tekrarlanmıyor. Yoksa aynı görsele iki kez para ödenebilirdi.
 
