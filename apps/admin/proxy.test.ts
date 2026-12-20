@@ -62,6 +62,8 @@ test.each([
   ["/", true],
   ["/api/v1/admin/models", true],
   ["/auth/callback", false],
+  ["/health", false],
+  ["/healthz", true],
   ["/_next/static/app.js", false],
 ])("proxy %s için çalışır mı: %s", (url, expected) => {
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url })).toBe(expected);

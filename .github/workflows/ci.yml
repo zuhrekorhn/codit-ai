@@ -166,7 +166,7 @@ jobs:
       - name: Derleme
         run: npm run build
 
-  # Her servis için aynı adımlar ayrı bir iş olarak, aynı anda çalışır.
+  # Her servis ve arayüz için aynı adımlar ayrı bir iş olarak, aynı anda çalışır.
   # Yeni bir servisin Dockerfile'ı yazılınca adı aşağıdaki listeye eklenir.
   images:
     name: Docker imajları (${{ matrix.service }})
@@ -177,12 +177,21 @@ jobs:
       fail-fast: false
       matrix:
         service: [account, billing, chat, model, usage]
+        # page: ayarlar yerindeyken 200 dönen ve ekran çizen bir sayfa.
+        include:
+          - service: web
+            port: 3000
+            page: /yasal/kullanici-sozlesmesi/v1
+          - service: admin
+            port: 3002
+            # Girişsiz ana sayfa giriş ekranına yönlenir ve hiçbir şey çizmez. Bu adres çizer.
+            page: /?giris=hata
     steps:
       - name: Kodu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: İmajı derle
-        run: docker build -f services/${{ matrix.service }}/Dockerfile -t codit-${{ matrix.service }}:ci .
+        run: docker build -f ${{ matrix.port && 'apps' || 'services' }}/${{ matrix.service }}/Dockerfile -t codit-${{ matrix.service }}:ci .
 
       # chat açılırken şifreleme anahtarlarını veritabanından okur (ADR 0009), tablosuz açılmaz.
       - name: chat için geçici veritabanı
@@ -195,7 +204,40 @@ jobs:
             -e CHAT_DATABASE_URL=postgresql+psycopg://postgres:ci-test@127.0.0.1/postgres \
             codit-chat:ci alembic -c /app/services/chat/pyproject.toml upgrade head
 
-      - name: Konteyneri aç ve /health'i dene
+      # /health ayarlar eksikken de cevap verir, bu yüzden bir sayfayı da açıyorum. Sayfanın biçim
+      # dosyası imaja kopyalanmadıysa sayfa yine 200 döner, onu da ayrıca indiriyorum.
+      - name: Arayüzü aç ve bir sayfasını dene
+        if: matrix.port
+        run: |
+          url=http://127.0.0.1:${{ matrix.port }}
+          docker run -d --name app --network host \
+            -e WEB_URL=$url -e ADMIN_URL=$url \
+            -e WEB_SESSION_SECRET="$(openssl rand -hex 32)" \
+            -e ADMIN_SESSION_SECRET="$(openssl rand -hex 32)" \
+            -e GATEWAY_URL=http://127.0.0.1:1 \
+            -e KEYCLOAK_ISSUER=http://127.0.0.1:1/realms/codit \
+            -e KEYCLOAK_WEB_CLIENT_SECRET=yok \
+            -e KEYCLOAK_PANEL_CLIENT_SECRET=yok \
+            -e GUEST_CHAT_ENABLED=true \
+            -e TURNSTILE_SITE_KEY=yok \
+            codit-${{ matrix.service }}:ci
+          trap 'docker logs app' ERR
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors $url/health
+          if [ ${{ matrix.service }} = web ]; then curl -fsS -o /dev/null $url/; fi
+          curl -fsS "$url${{ matrix.page }}" -o page.html
+          css=$(grep -oE '/_next/static/[^"]+\.css' page.html | head -1)
+          test -n "$css"
+          curl -fsS -o /dev/null "$url$css"
+
+      - name: Arayüz imajında sır, test ve kurulum aracı olmasın
+        if: matrix.port
+        run: |
+          found=$(docker exec app sh -c 'find /app -name ".env*" -o -name "*.test.*" -o -name .npmrc; command -v npm npx yarn corepack || true')
+          echo "$found"
+          test -z "$found"
+
+      - name: Servisi aç ve /health'i dene
+        if: "!matrix.port"
         run: |
           # Zorunlu ayarlar. Servisler açılırken bu adreslere bağlanmaz, bu yüzden adresler sahte.
           # Yalnızca chat'in veritabanı gerçek. Anahtarı her çalışmada yeniden üretilir.

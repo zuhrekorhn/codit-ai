@@ -5,6 +5,12 @@
 !uv.lock
 !libs/
 !services/
+!package.json
+!package-lock.json
+!.npmrc
+!tsconfig.base.json
+!apps/
+!packages/
 
 **/__pycache__
 **/.venv
@@ -12,5 +18,12 @@
 **/.pytest_cache
 **/.ruff_cache
 **/tests
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+**/*.test.ts
+**/*.test.tsx
+**/test
+**/vitest.config.mts
 **/.env
 **/.env.*

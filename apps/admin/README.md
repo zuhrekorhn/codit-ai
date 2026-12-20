@@ -233,3 +233,13 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `lib/bff.ts` | Panelin giriş ayarları: ortam değişkenlerinin, çerezlerin ve Keycloak istemcisinin adı, oturum süresi |
 | `proxy.ts` | Her sayfadan önce çalışır, token'ı yeniler ve güvenlik başlığını ekler |
 | `test/fake-servers.ts` | Testlerin panelin ayarlarıyla açtığı sahte Keycloak ve gateway. Kendileri `packages/bff`'te |
+
+## İmaj
+
+CI panelin Docker imajını her PR'da derler, açar ve bir sayfasını dener. Yerelde elle derlemek için:
+
+```
+docker build -f apps/admin/Dockerfile -t codit-admin .
+```
+
+Ayrıntılar sitenin README'sinde, iki imaj aynı düzende yazılı.

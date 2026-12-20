@@ -240,3 +240,13 @@ npm run build         # canlıya çıkacak hali derler
 | `next.config.ts`                       | Next.js ayarları                                                                      |
 
 `app/` altındaki her klasör bir adrestir. Örneğin `app/sohbet/[id]/page.tsx` dosyası `/sohbet/...` adreslerinde açılır, köşeli parantez değişen kısmı gösterir. `route.ts` ise sayfa göstermez, isteğe cevap döner.
+
+## İmaj
+
+CI sitenin Docker imajını her PR'da derler, açar ve bir sayfasını dener. Yerelde elle derlemek için:
+
+```
+docker build -f apps/web/Dockerfile -t codit-web .
+```
+
+İmajın içinde ayar yoktur. `.env.example`'daki değerler konteyner açılırken ortam değişkeni olarak verilir. Yerelde imaj kullanmıyorum, site `npm run dev` ile çalışıyor. Yeni bir workspace eklenince onun `package.json` satırı iki Dockerfile'a da yazılır.
