@@ -250,6 +250,7 @@ Olayları `account-worker` RabbitMQ'ya taşır. Gönderilmiş satırları 7 gün
 | Index | Hangi soru için |
 | --- | --- |
 | `tbl_users (keycloak_sub)` (UNIQUE kuralı bunu zaten sağlar) | "Token'daki bu kişi kim?" (ilk girişte ve `account`'un kendi uçlarında; diğer servisler token'daki `uid`'yi kullanır) |
+| `tbl_users (created_at, id)` | "Panelde en son üye olanlar kimler?" |
 | `tbl_workspace_members (user_id)` | "Bu kullanıcı hangi alanlarda üye?" |
 | `tbl_consents (user_id, consent_type, created_at DESC)` | "Bu kullanıcının her türdeki geçerli onayı ne?" |
 | `tbl_trial_messages (created_at)` | "Bugün kaç ücretsiz mesaj atıldı, kaçı bu cihazdan ya da bu IP'den?" |

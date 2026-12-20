@@ -22,10 +22,13 @@ from account_service.adapters.profiles import SqlProfileRepository
 from account_service.adapters.trial_tokens import SignedTrialTokens
 from account_service.adapters.trials import SqlTrialSessions
 from account_service.adapters.turnstile import TURNSTILE_URL, TurnstileBotCheck
+from account_service.adapters.user_list import SqlUserList
 from account_service.adapters.visitor_hash import HmacVisitorHasher
+from account_service.api.admin_users import admin_users_router
 from account_service.api.consents import consents_router
 from account_service.api.me import me_router
 from account_service.api.trials import trials_router
+from account_service.application.browse_users import BrowseUsers
 from account_service.application.consents import ImportSignupConsents, ListConsents, RecordConsents
 from account_service.application.delete_account import CloseIdentities, DeleteAccount
 from account_service.application.get_profile import GetProfile
@@ -92,6 +95,7 @@ def create_app(
     app.include_router(
         consents_router(get_profile, list_consents, RecordConsents(consents, policy, identities))
     )
+    app.include_router(admin_users_router(BrowseUsers(SqlUserList(engine))))
     limits = TrialLimits(
         per_device=settings.trial_messages_per_device,
         per_ip=settings.trial_messages_per_ip,

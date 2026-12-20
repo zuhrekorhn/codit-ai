@@ -45,6 +45,8 @@ users = Table(
     # Keycloak'taki kayıt silinip buradaki ad ve kimlik değiştirilince dolar.
     Column("identity_erased_at", DateTime(timezone=True)),
 )
+# Paneldeki liste, en yeni üye üstte.
+Index("ix_tbl_users_created_at_id", users.c.created_at, users.c.id)
 
 workspaces = Table(
     "tbl_workspaces",

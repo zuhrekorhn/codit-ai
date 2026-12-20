@@ -257,6 +257,51 @@ paths:
         "429": { $ref: "common.yaml#/components/responses/RateLimited" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /v1/admin/users/search:
+    post:
+      operationId: adminSearchUsers
+      summary: Üyeleri listeler (admin)
+      description: >
+        Yalnızca admin. Üyeler en yeniden eskiye döner. Kimliği silinmiş hesaplar
+        listede yoktur. Bir şey değiştirmediği halde POST, çünkü arama metni kişisel
+        veridir ve adrese yazılmamalıdır. Bu yüzden Idempotency-Key istemez.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                limit: { type: integer, minimum: 1, maximum: 50, default: 20 }
+                cursor: { type: [string, "null"], description: Önceki cevabın next_cursor değeri. }
+      responses:
+        "200":
+          description: Bir sayfa üye.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminUserList" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/users/{user_id}:
+    get:
+      operationId: adminGetUser
+      summary: Bir üyeyi getirir (admin)
+      description: >
+        Yalnızca admin. Kimliği silinmiş hesap da döner, adı "Silinmiş kullanıcı" olur.
+        Kredi kayıtları durduğu için panel onun sahibini de gösterebilmelidir.
+      security: [{ userBearer: [] }]
+      parameters:
+        - { name: user_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Üye.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminUser" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
   /internal/trial-sessions/{trial_session_id}:
     get:
       operationId: getTrialSession
@@ -424,6 +469,24 @@ components:
                 (bağlama bu çağrıda ya da daha önceki bir POST /me'de yapılmış olabilir).
                 Böylece 503'ten sonra yeniden denenen çağrı da aynı cevabı alır ve arayüz
                 chat'te sahiplenmeyi yapar. Aksi halde null.
+    AdminUser:
+      type: object
+      required: [user_id, display_name, personal_workspace_id, created_at, deleted_at]
+      properties:
+        user_id: { type: string, format: uuid }
+        display_name: { type: string }
+        personal_workspace_id:
+          type: string
+          format: uuid
+          description: Kişisel çalışma alanı. Üyenin kredisi bu alanda durur.
+        created_at: { type: string, format: date-time }
+        deleted_at: { type: [string, "null"], format: date-time, description: Doluysa hesap silinmiş. }
+    AdminUserList:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AdminUser" } }
+        next_cursor: { type: [string, "null"] }
     ConsentType:
       type: string
       enum: [terms, privacy_notice, product_improvement, cross_border_transfer, marketing]

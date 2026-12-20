@@ -89,6 +89,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Üyeleri listeler (admin)
+         * @description Yalnızca admin. Üyeler en yeniden eskiye döner. Kimliği silinmiş hesaplar listede yoktur. Bir şey değiştirmediği halde POST, çünkü arama metni kişisel veridir ve adrese yazılmamalıdır. Bu yüzden Idempotency-Key istemez.
+         */
+        post: operations["adminSearchUsers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bir üyeyi getirir (admin)
+         * @description Yalnızca admin. Kimliği silinmiş hesap da döner, adı "Silinmiş kullanıcı" olur. Kredi kayıtları durduğu için panel onun sahibini de gösterebilmelidir.
+         */
+        get: operations["adminGetUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/trial-sessions/{trial_session_id}": {
         parameters: {
             query?: never;
@@ -186,6 +226,27 @@ export interface components {
              * @description Gönderilen X-Trial-Token'daki oturum bu kullanıcıya bağlıysa onun kimliği (bağlama bu çağrıda ya da daha önceki bir POST /me'de yapılmış olabilir). Böylece 503'ten sonra yeniden denenen çağrı da aynı cevabı alır ve arayüz chat'te sahiplenmeyi yapar. Aksi halde null.
              */
             claimed_trial_session_id: string | null;
+        };
+        AdminUser: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            /**
+             * Format: uuid
+             * @description Kişisel çalışma alanı. Üyenin kredisi bu alanda durur.
+             */
+            personal_workspace_id: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Doluysa hesap silinmiş.
+             */
+            deleted_at: string | null;
+        };
+        AdminUserList: {
+            items: components["schemas"]["AdminUser"][];
+            next_cursor: string | null;
         };
         /** @enum {string} */
         ConsentType: "terms" | "privacy_notice" | "product_improvement" | "cross_border_transfer" | "marketing";
@@ -559,6 +620,64 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminSearchUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default 20 */
+                    limit?: number;
+                    /** @description Önceki cevabın next_cursor değeri. */
+                    cursor?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Bir sayfa üye. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminGetUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Üye. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getTrialSession: {

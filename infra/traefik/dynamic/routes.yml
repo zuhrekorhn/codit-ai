@@ -16,7 +16,8 @@ http:
       entryPoints: [web]
       rule: >-
         Path(`/v1/me`) || PathPrefix(`/v1/me/`) ||
-        Path(`/v1/trial-sessions`) || PathPrefix(`/v1/trial-sessions/`)
+        Path(`/v1/trial-sessions`) || PathPrefix(`/v1/trial-sessions/`) ||
+        PathPrefix(`/v1/admin/users/`)
       service: account
       middlewares: [ip-rate-limit]
 
