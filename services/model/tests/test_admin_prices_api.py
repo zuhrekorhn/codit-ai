@@ -35,7 +35,7 @@ IMAGE_TOKEN_PRICE: dict[str, Any] = dict.fromkeys(TOKEN_PRICE) | {
     "input_per_mtok": 500_000_000,
     "output_per_mtok": 3_000_000_000,
 }
-OPENAI_IMAGE = {
+OPENAI_IMAGE: dict[str, Any] = {
     "code": "gpt-image",
     "display_name": "GPT Image",
     "provider": "openai",
