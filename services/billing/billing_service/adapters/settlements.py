@@ -9,9 +9,11 @@ from sqlalchemy import Row, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from billing_service.adapters.credit_ledger import read_credits
+from billing_service.adapters.daily_spending import change_day
 from billing_service.adapters.tables import credit_reservations, credit_transactions, spendings
 from billing_service.adapters.workspace import lock_workspace
 from billing_service.domain.credits import to_millicredits
+from billing_service.domain.daily_spending import SpendingChange
 from billing_service.domain.job_result import JobResult
 
 logger = logging.getLogger(__name__)
@@ -37,13 +39,16 @@ class SqlSettlements:
             moment = await lock_workspace(connection, workspace_id)
         # Durum, kilit beklenirken değişmiş olabilir.
         spending, reservation = await _load(connection, result, lock=True)
+        counted = None
         if spending is not None and spending.status != "reported":
-            await _report(connection, spending, result)
+            counted = await _report(connection, spending, result)
         if reservation is not None:
             if result.is_completed and reservation.status in ("open", "expired"):
                 await _settle(connection, reservation, result, moment)
             elif not result.is_completed and reservation.status == "open":
                 await _close(connection, reservation.id, moment, status="cancelled")
+        if counted is not None:
+            await change_day(connection, counted)
         return True
 
 
@@ -78,7 +83,10 @@ def _is_trace(spending: Row[Any]) -> bool:
     return spending.workspace_id is None and spending.trial_session_id is None
 
 
-async def _report(connection: AsyncConnection, spending: Row[Any], result: JobResult) -> None:
+async def _report(
+    connection: AsyncConnection, spending: Row[Any], result: JobResult
+) -> SpendingChange:
+    """Bildirilen tutarı kayda yazar, günün sayacına yapılacak değişikliği döner."""
     values: dict[str, Any] = {
         "status": "reported",
         "reported_cost": result.reported_cost,
@@ -92,10 +100,21 @@ async def _report(connection: AsyncConnection, spending: Row[Any], result: JobRe
             "trial_session_id": result.trial_session_id,
             "is_free": result.trial_session_id is not None,
         }
-    await connection.execute(
-        update(spendings)
-        .where(spendings.c.source == result.source, spendings.c.ref_id == result.ref_id)
-        .values(values)
+    reported = (
+        await connection.execute(
+            update(spendings)
+            .where(spendings.c.source == result.source, spendings.c.ref_id == result.ref_id)
+            .values(values)
+            .returning(spendings)
+        )
+    ).one()
+    return SpendingChange(
+        reported.day,
+        is_free=reported.is_free,
+        is_guest=reported.trial_session_id is not None,
+        # İptal edilen işin yeri iptalde geri verildi.
+        reserved=-spending.estimated_cost if spending.status == "open" else 0,
+        spent=reported.counted_cost,
     )
 
 

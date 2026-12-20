@@ -1,6 +1,6 @@
 # billing servisi — veritabanı şeması
 
-Durum: kredi girişleri, hareketler, rezerv (#457) ve `tbl_spendings` (#467) açık. `tbl_processed_events` de açık (#472). Günün sayacını ve sınırları #320'de, plan ve abonelik tablolarını #324'te açacağım. Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
+Durum: kredi girişleri, hareketler, rezerv (#457) ve `tbl_spendings` (#467) açık. `tbl_processed_events` (#472) ve günün sayacı `tbl_daily_spending` (#486) de açık. Sınırları #487'de, plan ve abonelik tablolarını #324'te açacağım. Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
 
 Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi hareketleri ve rezervler; günlük harcama freni; planlar, paketler ve abonelikler. Uçların ve kuralların sözleşmesi `contracts/openapi/billing.yaml` dosyasındadır. Ödeme ve fatura tabloları, sanal POS ve e-Arşiv bilgileri netleşince eklenecek. Başka hiçbir servis bu tablolara erişmez.
 
@@ -278,7 +278,9 @@ Her gün için bir satır. `tbl_spendings`'in toplamıdır, her istekte bütün 
 | `free_spent_cost`, `free_reserved_cost` | bigint | hayır | Bunların ücretsiz işlere ait kısmı. |
 | `free_guest_spent_cost` | bigint | hayır | Ücretsiz harcamanın misafirlere ait kısmı. |
 
-Sınır denetimi ile artırma tek bir koşullu `UPDATE` ile yapılır ve transaction'ın son adımıdır. Böylece bütün isteklerin beklediği bu satır çok kısa kilitli kalır. Yük altında yetip yetmediğini #320'de ölçeceğim.
+Sınır denetimi ile artırma tek bir koşullu `UPDATE` ile yapılır ve transaction'ın son adımıdır. Böylece bütün isteklerin beklediği bu satır çok kısa kilitli kalır. Yerelde ölçtüm (#486). Saniyede 50 istekte rezervlerin %95'i 12 ms'den kısa sürdü. Aynı anda gelen 200 istekte süre 1,2 saniyeye çıktı, ama sayaçsız halinde de 0,7 ile 1,3 saniye arasındaydı. Orada beklenen sayaç değil, isteklere sırayla bakan tek `billing` süreci. Bu yüzden sayacı parçalara bölmedim.
+
+Sayaç yanlışlıkla eksik kalmışsa çıkarma eksiye düşürmez, 0'da durur ve log'a `billing.spending_counter_drifted` yazılır. Üyenin kredisi sayaç yüzünden kesinleşmeden kalmaz (karar 2026-12-20). Sayacı yeniden kurma yolu [README](README.md#günün-sayacını-yeniden-kurma) dosyasındadır.
 
 Günün satırı yoksa artırmadan hemen önce `INSERT ... ON CONFLICT DO NOTHING` ile açılır. Yoksa günün ilk isteği "sınır doldu" sanılırdı. Gün, isteğin başında bir kez hesaplanır ve her adımda aynı değer kullanılır. Panel, satırı olmayan günde 0 gösterir.
 
