@@ -1,5 +1,7 @@
 "use client";
 // Üye tablosu. Üstünde arama kutusu durur. Dar ekranda e-posta adın altına iner.
+import Link from "next/link";
+
 import type { AdminUser } from "@codit/api-client";
 import { Alert } from "@codit/ui/components/alert";
 import { Button } from "@codit/ui/components/button";
@@ -100,9 +102,15 @@ function UserTable({ users, isStale }: { users: AdminUser[]; isStale: boolean })
 function UserRow({ user }: { user: AdminUser }) {
   const email = user.email ?? "—";
   return (
-    <tr className="[&>td]:px-4 [&>td]:py-3">
+    <tr className="relative hover:bg-muted/60 [&>td]:px-4 [&>td]:py-3">
       <td>
-        <p className="font-medium wrap-anywhere">{user.display_name}</p>
+        {/* Bağlantının alanı bütün satırı kaplar, satırın her yerine tıklanabilir. */}
+        <Link
+          href={`/kullanicilar/${user.user_id}`}
+          className="block font-medium wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
+        >
+          {user.display_name}
+        </Link>
         {user.deleted_at !== null && <Badge tone="muted">Hesabını sildi</Badge>}
         <p className="wrap-anywhere text-muted-foreground sm:hidden">{email}</p>
       </td>

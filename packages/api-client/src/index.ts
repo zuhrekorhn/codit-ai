@@ -1,7 +1,7 @@
 import createClient, { type ClientOptions } from "openapi-fetch";
 
 import type { components as AccountComponents, paths as AccountPaths } from "./generated/account";
-import type { paths as BillingPaths } from "./generated/billing";
+import type { components as BillingComponents, paths as BillingPaths } from "./generated/billing";
 import type { components as ChatComponents, paths as ChatPaths } from "./generated/chat";
 import type { components as ModelComponents, paths as ModelPaths } from "./generated/model";
 import type { components as UsageComponents, paths as UsagePaths } from "./generated/usage";
@@ -29,6 +29,10 @@ export function createApiClient(options: ClientOptions) {
 type AccountSchemas = AccountComponents["schemas"];
 export type ConsentType = AccountSchemas["ConsentType"];
 export type AdminUser = AccountSchemas["AdminUser"];
+export type AdminUserDetail = AccountSchemas["AdminUserDetail"];
+type BillingSchemas = BillingComponents["schemas"];
+export type CreditBalance = BillingSchemas["CreditBalance"];
+export type CreditEntry = BillingSchemas["CreditEntry"];
 type ChatSchemas = ChatComponents["schemas"];
 export type Conversation = ChatSchemas["Conversation"];
 export type Message = ChatSchemas["Message"];

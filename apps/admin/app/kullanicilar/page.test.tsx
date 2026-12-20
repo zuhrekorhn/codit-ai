@@ -52,7 +52,7 @@ const names = () =>
   screen
     .queryAllByRole("row")
     .slice(1)
-    .map((row) => within(row).getAllByRole("cell")[0]!.querySelector("p")!.textContent);
+    .map((row) => within(row).getByRole("link").textContent);
 
 const zeynep = user({ user_id: "u2", display_name: "Zeynep", email: "zeynep@ornek.com" });
 
@@ -61,7 +61,8 @@ test("üyenin adı, e-postası ve Türkiye saatiyle üyelik günü görünür", 
 
   const [, first, second] = screen.getAllByRole("row");
   const cells = within(first!).getAllByRole("cell");
-  expect(cells[0]!.textContent).toContain("Ayşe Yılmaz");
+  const link = within(first!).getByRole("link", { name: "Ayşe Yılmaz" });
+  expect(link.getAttribute("href")).toBe(`/kullanicilar/${user().user_id}`);
   expect(cells.slice(1).map((cell) => cell.textContent)).toEqual([
     "ayse@ornek.com",
     "19 Aralık 2026",
