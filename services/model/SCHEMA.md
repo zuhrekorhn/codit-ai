@@ -199,6 +199,11 @@ Kurallar:
 - Oran ve kalite yalnızca yukarıdaki değerlerden biri olabilir. Kare satırda genişlik yüksekliğe eşittir, yatayda genişlik, dikeyde yükseklik büyüktür (CHECK).
 - `expected_output_tokens` boşsa satır ölçülmüş sayılamaz (CHECK).
 - Var olan görsel modellerinin satırı yok. Tablosu dolmayan model açılamaz ve tahmin alamaz.
+- Tablo `PUT /v1/admin/models/{id}/image-options` ile baştan yazılır, altı satırın hepsi gönderilir. Şu kuralları veritabanı değil uygulama denetler, çünkü modelin geçidine ve durumuna bağlılar:
+  - LiteLLM'deki (token fiyatlı) modelde her satırın token sayısı vardır.
+  - Açık (`active`) modelde her satır ölçülmüştür. Ölçülmemiş tahmin yalnızca `test` ya da `inactive` modele yazılır.
+  - fal'daki (görsel başına fiyatlı) modelde token sayısı boştur ve satır ölçülmüş sayılmaz.
+- Tabloyu yazan uç da modeli açan uç da önce modelin satırını `SELECT ... FOR UPDATE` ile kilitler. Böylece model açılırken tabloya ölçülmemiş satır giremez.
 
 ### `tbl_routing_rules` — yönlendirme kuralları
 

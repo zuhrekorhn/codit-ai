@@ -36,7 +36,9 @@ info:
     farklı, fiyat modelin türüne uymuyor ya da denenmek istenen model metin modeli değil), price_exists (409, aynı anda
     başlayan fiyat var), price_already_effective (409, başlamış fiyat silinemez),
     valid_from_in_past (422), rule_required (409, default ve trial kuralları silinemez),
-    field_locked (422, alan bu durumda değiştirilemez).
+    field_locked (422, alan bu durumda değiştirilemez), image_options_incomplete (422,
+    görsel modelinin boyut tablosu eksik ya da açık model için ölçülmemiş satır var; cevap
+    rows alanında o satırların oran ve kalitesini taşır).
 
     Admin uçları:
     - Kullanıcı token'ı ister ve roles içinde admin arar; yoksa 403.
@@ -251,6 +253,11 @@ paths:
         activated_at dolar; pasiften geri dönüyorsa deactivated_at boşalır. Eval
         sonucu şart değildir, karar admin'indir (öneri; eval uçları Faz 4'te). Model
         zaten aktifse hiçbir şey değişmez ve 200 döner.
+
+        Görsel modeli boyut tablosu tam olmadan açılamaz, LiteLLM'deki görsel modelinde her
+        satırın ölçülmüş olması da şarttır (adminPutImageOptions). Uymazsa 422
+        image_options_incomplete. Bu kontrol tabloyu yazan uçla aynı anda olursa
+        çakışmasın diye iki uç da modelin satırını SELECT ... FOR UPDATE ile kilitler.
       security: [{ userBearer: [] }]
       responses:
         "200":
@@ -259,6 +266,62 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "422":
+          description: Görsel modelinin boyut tablosu açmaya hazır değil (image_options_incomplete).
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ImageOptionsIncompleteProblem" } } }
+
+  /v1/admin/models/{model_id}/image-options:
+    parameters:
+      - { $ref: "#/components/parameters/ModelId" }
+    put:
+      operationId: adminPutImageOptions
+      summary: Görsel modelinin boyut tablosunu yazar (admin)
+      description: >
+        Tablo baştan yazılır, kısmi değişiklik yoktur. Her oran (square, landscape, portrait)
+        ve kalite (low, medium) için tam bir satır gönderilir, yani 6 satır. Satırlar
+        oran ve kalite sırasıyla döner.
+
+        Kurallar:
+        - Yalnızca görsel modelinde çalışır; metin modeli için 422 kind_mismatch.
+        - Aynı oran ve kalite iki kez gönderilirse ya da genişlik ile yükseklik orana
+          uymazsa (karede eşit, yatayda genişlik, dikeyde yükseklik büyük) 422
+          validation_failed.
+        - Eksik satır varsa 422 image_options_incomplete, rows alanında eksik satırlar.
+        - LiteLLM'deki (token fiyatlı) modelde her satırın expected_output_tokens değeri
+          olmalıdır. Model açıksa (active) her satır measured olmalıdır, çünkü açık
+          modelin tutarı bu sayıdan hesaplanır. Uymayan satırlar 422
+          image_options_incomplete ile döner. test ya da inactive modelde ölçülmemiş
+          tahmin yazılabilir.
+        - fal'daki (görsel başına fiyatlı) modelde expected_output_tokens null ve
+          measured false olmalıdır; değilse 422 kind_mismatch.
+
+        Modelin satırı SELECT ... FOR UPDATE ile kilitlenir, değişiklik denetim kaydına
+        model.image_options_changed olarak yazılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image_options]
+              properties:
+                image_options:
+                  type: array
+                  maxItems: 6
+                  items: { $ref: "#/components/schemas/ImageOption" }
+      responses:
+        "200":
+          description: Güncel model.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminModel" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "422":
+          description: >
+            Alanlar geçersiz (validation_failed), model görsel modeli değil ya da satır
+            geçide uymuyor (kind_mismatch), tablo eksik ya da ölçülmemiş (image_options_incomplete).
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ImageOptionsIncompleteProblem" } } }
 
   /v1/admin/models/{model_id}/deactivate:
     parameters:
@@ -910,11 +973,12 @@ components:
       properties:
         aspect: { $ref: "common.yaml#/components/schemas/ImageAspect" }
         quality: { $ref: "common.yaml#/components/schemas/ImageQuality" }
-        width: { type: integer, minimum: 1 }
-        height: { type: integer, minimum: 1 }
+        width: { type: integer, minimum: 1, maximum: 8192 }
+        height: { type: integer, minimum: 1, maximum: 8192 }
         expected_output_tokens:
           type: [integer, "null"]
           minimum: 1
+          maximum: 2147483647
           description: Görselin token sayısı. Görsel başına fiyatlı (fal) modelde null.
         measured:
           type: boolean
@@ -1064,6 +1128,23 @@ components:
           required: [used_in_rules]
           properties:
             used_in_rules: { type: array, items: { type: string }, description: Görev türleri. }
+
+    ImageOptionsIncompleteProblem:
+      description: >
+        image_options_incomplete hatası. Problem'e ek olarak eksik ya da ölçülmemiş satırların
+        oran ve kalitesini taşır. Başka hata kodlarında rows alanı yoktur.
+      allOf:
+        - $ref: "common.yaml#/components/schemas/Problem"
+        - type: object
+          properties:
+            rows:
+              type: array
+              items:
+                type: object
+                required: [aspect, quality]
+                properties:
+                  aspect: { $ref: "common.yaml#/components/schemas/ImageAspect" }
+                  quality: { $ref: "common.yaml#/components/schemas/ImageQuality" }
 
     ModelSummary:
       type: object

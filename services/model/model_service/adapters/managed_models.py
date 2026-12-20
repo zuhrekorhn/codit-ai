@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from codit_platform.audit import write_audit_log
-from sqlalchemy import ColumnElement, Row, func, insert, select, update
+from sqlalchemy import ColumnElement, Row, delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
@@ -129,6 +129,11 @@ class SqlManagedModels:
                 )
             except IntegrityError as error:
                 raise constraint_error(error) from None
+            audited_before, audited_after = _fields(before, _AUDITED), _fields(after, _AUDITED)
+            if after.image_options != before.image_options:
+                await _replace_image_options(session, actor, model_id, after.image_options)
+                audited_before["image_options"] = _option_fields(before.image_options)
+                audited_after["image_options"] = _option_fields(after.image_options)
             await write_audit_log(
                 session,
                 audit_logs,
@@ -137,10 +142,30 @@ class SqlManagedModels:
                 action=action,
                 target_type="model",
                 target_id=str(model_id),
-                before=_fields(before, _AUDITED),
-                after=_fields(after, _AUDITED),
+                before=audited_before,
+                after=audited_after,
             )
             return await _load_one(session, model_id)
+
+
+async def _replace_image_options(
+    session: AsyncSession, actor: Actor, model_id: uuid.UUID, rows: tuple[ImageOption, ...]
+) -> None:
+    """Tablo baştan yazılır. Model satırı çağıran tarafından kilitlenmiştir."""
+    await session.execute(
+        delete(model_image_options).where(model_image_options.c.model_id == model_id)
+    )
+    await session.execute(
+        insert(model_image_options),
+        [
+            dataclasses.asdict(row) | {"model_id": model_id, "updated_by": actor.user_id}
+            for row in rows
+        ],
+    )
+
+
+def _option_fields(rows: tuple[ImageOption, ...]) -> list[dict[str, Any]]:
+    return [dataclasses.asdict(row) for row in rows]
 
 
 def _fields(model: ManagedModel, names: tuple[str, ...]) -> dict[str, Any]:

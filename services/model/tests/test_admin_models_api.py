@@ -229,6 +229,7 @@ def test_olmayan_model_404_alir(admin_client: TestClient) -> None:
         ("PATCH", f"{URL}/{FAKE_MODEL_ID}"),
         ("POST", f"{URL}/{FAKE_MODEL_ID}/activate"),
         ("POST", f"{URL}/{FAKE_MODEL_ID}/deactivate"),
+        ("PUT", f"{URL}/{FAKE_MODEL_ID}/image-options"),
         ("POST", f"{URL}/{FAKE_MODEL_ID}/try"),
         ("GET", f"{URL}/{FAKE_MODEL_ID}/prices"),
         ("POST", f"{URL}/{FAKE_MODEL_ID}/prices"),

@@ -4,8 +4,15 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 
+from model_service.domain.image_options import ImageOption
 from model_service.domain.managed_model import Actor, ManagedModel, NewModel
-from model_service.domain.model_change import ModelChanges, activated, changed, deactivated
+from model_service.domain.model_change import (
+    ModelChanges,
+    activated,
+    changed,
+    deactivated,
+    with_image_options,
+)
 from model_service.domain.selection import ModelKind, ModelStatus
 from model_service.ports.managed_models import ManagedModels
 
@@ -35,6 +42,16 @@ class ManageModels:
     ) -> ManagedModel:
         return await self._models.change(
             actor, model_id, "model.updated", lambda model: changed(model, changes)
+        )
+
+    async def set_image_options(
+        self, actor: Actor, model_id: uuid.UUID, rows: list[ImageOption]
+    ) -> ManagedModel:
+        return await self._models.change(
+            actor,
+            model_id,
+            "model.image_options_changed",
+            lambda model: with_image_options(model, rows),
         )
 
     async def activate(self, actor: Actor, model_id: uuid.UUID) -> ManagedModel:

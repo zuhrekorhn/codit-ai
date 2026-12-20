@@ -20,7 +20,12 @@ from model_service.domain.managed_rule import (
     RuleNotFoundError,
     RuleRequiredError,
 )
-from model_service.domain.model_change import FieldLockedError, InvalidFieldError, ModelInUseError
+from model_service.domain.model_change import (
+    FieldLockedError,
+    ImageOptionsIncompleteError,
+    InvalidFieldError,
+    ModelInUseError,
+)
 from model_service.domain.price_history import (
     PriceAlreadyEffectiveError,
     PriceExistsError,
@@ -62,6 +67,9 @@ def problems() -> Iterator[None]:
     except ModelInUseError as error:
         extra = {"used_in_rules": list(error.task_types)}
         raise ProblemError(409, "model_in_use", extra=extra) from None
+    except ImageOptionsIncompleteError as error:
+        rows = [{"aspect": aspect, "quality": quality} for aspect, quality in error.rows]
+        raise ProblemError(422, "image_options_incomplete", extra={"rows": rows}) from None
     except InvalidFieldError as error:
         errors = [{"field": error.field, "code": "invalid"}]
         raise ProblemError(422, "validation_failed", extra={"errors": errors}) from None

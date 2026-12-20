@@ -13,6 +13,8 @@ ImageQuality = Literal["low", "medium"]
 
 ASPECTS: tuple[ImageAspect, ...] = get_args(ImageAspect)
 QUALITIES: tuple[ImageQuality, ...] = get_args(ImageQuality)
+# Tablonun bir satırının anahtarı: oran ve kalite.
+OptionKey = tuple[ImageAspect, ImageQuality]
 
 
 @dataclass(frozen=True)

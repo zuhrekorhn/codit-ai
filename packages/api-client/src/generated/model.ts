@@ -121,8 +121,43 @@ export interface paths {
         /**
          * Modeli kullanıcılara açar (admin)
          * @description test ya da inactive durumundaki model active olur. İlk kez aktif oluyorsa activated_at dolar; pasiften geri dönüyorsa deactivated_at boşalır. Eval sonucu şart değildir, karar admin'indir (öneri; eval uçları Faz 4'te). Model zaten aktifse hiçbir şey değişmez ve 200 döner.
+         *     Görsel modeli boyut tablosu tam olmadan açılamaz, LiteLLM'deki görsel modelinde her satırın ölçülmüş olması da şarttır (adminPutImageOptions). Uymazsa 422 image_options_incomplete. Bu kontrol tabloyu yazan uçla aynı anda olursa çakışmasın diye iki uç da modelin satırını SELECT ... FOR UPDATE ile kilitler.
          */
         post: operations["adminActivateModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/models/{model_id}/image-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Görsel modelinin boyut tablosunu yazar (admin)
+         * @description Tablo baştan yazılır, kısmi değişiklik yoktur. Her oran (square, landscape, portrait) ve kalite (low, medium) için tam bir satır gönderilir, yani 6 satır. Satırlar oran ve kalite sırasıyla döner.
+         *     Kurallar: - Yalnızca görsel modelinde çalışır; metin modeli için 422 kind_mismatch. - Aynı oran ve kalite iki kez gönderilirse ya da genişlik ile yükseklik orana
+         *       uymazsa (karede eşit, yatayda genişlik, dikeyde yükseklik büyük) 422
+         *       validation_failed.
+         *     - Eksik satır varsa 422 image_options_incomplete, rows alanında eksik satırlar. - LiteLLM'deki (token fiyatlı) modelde her satırın expected_output_tokens değeri
+         *       olmalıdır. Model açıksa (active) her satır measured olmalıdır, çünkü açık
+         *       modelin tutarı bu sayıdan hesaplanır. Uymayan satırlar 422
+         *       image_options_incomplete ile döner. test ya da inactive modelde ölçülmemiş
+         *       tahmin yazılabilir.
+         *     - fal'daki (görsel başına fiyatlı) modelde expected_output_tokens null ve
+         *       measured false olmalıdır; değilse 422 kind_mismatch.
+         *
+         *     Modelin satırı SELECT ... FOR UPDATE ile kilitlenir, değişiklik denetim kaydına model.image_options_changed olarak yazılır.
+         */
+        put: operations["adminPutImageOptions"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -609,6 +644,13 @@ export interface components {
         ModelInUseProblem: components["schemas"]["Problem"] & {
             /** @description Görev türleri. */
             used_in_rules: string[];
+        };
+        /** @description image_options_incomplete hatası. Problem'e ek olarak eksik ya da ölçülmemiş satırların oran ve kalitesini taşır. Başka hata kodlarında rows alanı yoktur. */
+        ImageOptionsIncompleteProblem: components["schemas"]["Problem"] & {
+            rows?: {
+                aspect: components["schemas"]["ImageAspect"];
+                quality: components["schemas"]["ImageQuality"];
+            }[];
         };
         ModelSummary: {
             /** Format: uuid */
@@ -1267,6 +1309,55 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            /** @description Görsel modelinin boyut tablosu açmaya hazır değil (image_options_incomplete). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ImageOptionsIncompleteProblem"];
+                };
+            };
+        };
+    };
+    adminPutImageOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    image_options: components["schemas"]["ImageOption"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Güncel model. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminModel"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Alanlar geçersiz (validation_failed), model görsel modeli değil ya da satır geçide uymuyor (kind_mismatch), tablo eksik ya da ölçülmemiş (image_options_incomplete). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ImageOptionsIncompleteProblem"];
+                };
+            };
         };
     };
     adminDeactivateModel: {
