@@ -36,6 +36,10 @@ updates:
     ignore:
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # rehype-katex 7.0.1 katex 0.16 istiyor. Ayrı sürümler olursa biçim dosyası ile formülün
+      # HTML'i uyuşmaz ve formüller bozulur. rehype-katex yeni sürüme geçince ikisini birlikte yükseltirim.
+      - dependency-name: katex
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: eslint
         update-types: ["version-update:semver-major"]
     cooldown:
