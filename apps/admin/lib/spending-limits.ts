@@ -1,0 +1,111 @@
+// Günlük harcama sınırlarını okur ve değiştirir. Tarayıcıda çalışır.
+import type { SpendingLimit, SpendingLimits } from "@codit/api-client";
+import { browserClient } from "@codit/api-client/browser";
+
+import type { FieldErrors, Outcome } from "@/components/operation-dialog";
+
+import { failureOf, TIMEOUT_MS } from "./failure";
+import { microCents } from "./price-form";
+
+// Servisin kabul ettiği en yüksek sınır: 1.000 dolar (billing.yaml).
+const MAX_COST = 100_000_000_000;
+
+const FAILED = {
+  401: "Oturumun bitmiş, sınırlar değişmedi. Yeni sekmede giriş yap, sonra burada yeniden dene.",
+  403: "Bu hesabın yönetim paneline yetkisi yok.",
+  unknown: "Servis bu değerleri kabul etmedi.",
+};
+const UNKNOWN =
+  "Sonuç alınamadı, sınırlar değişmiş olabilir. Tekrar dene ya da kapatıp sayfadaki değerlere bak.";
+
+export const LIMIT_FIELDS = [
+  { name: "total_limit_cost", label: "Genel sınır" },
+  { name: "free_limit_cost", label: "Ücretsiz kullanım sınırı" },
+  { name: "free_workspace_limit_cost", label: "Bir üyenin hoş geldin kredisiyle sınırı" },
+] as const;
+export type LimitName = (typeof LIMIT_FIELDS)[number]["name"];
+export type NewLimits = Record<LimitName, number>;
+
+export const currentLimits = (limits: SpendingLimits): NewLimits => ({
+  total_limit_cost: limits.total.limit_cost,
+  free_limit_cost: limits.free.limit_cost,
+  free_workspace_limit_cost: limits.free_workspace_limit_cost,
+});
+
+// Okunamazsa null.
+export async function readSpendingLimits(): Promise<SpendingLimits | null> {
+  try {
+    const { data } = await browserClient().GET("/v1/admin/billing/spending-limits", {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Yazı geçersizse hatayı döner.
+export function limitCost(text: string): number | string {
+  const cost = microCents(text.trim());
+  return typeof cost === "number" && cost > MAX_COST ? "En fazla 1000 dolar yaz." : cost;
+}
+
+export function readLimits(form: FormData): { request: NewLimits } | { errors: FieldErrors } {
+  const errors: FieldErrors = {};
+  const limits: Partial<NewLimits> = {};
+  for (const { name } of LIMIT_FIELDS) {
+    const cost = limitCost(String(form.get(name) ?? ""));
+    if (typeof cost === "string") errors[name] = cost;
+    else limits[name] = cost;
+  }
+  if (Object.keys(errors).length > 0) return { errors };
+  const request = limits as NewLimits;
+  if (request.free_limit_cost > request.total_limit_cost) {
+    errors.free_limit_cost = "Genel sınırdan yüksek olamaz.";
+  }
+  if (request.free_workspace_limit_cost > request.free_limit_cost) {
+    errors.free_workspace_limit_cost = "Ücretsiz kullanım sınırından yüksek olamaz.";
+  }
+  return Object.keys(errors).length > 0 ? { errors } : { request };
+}
+
+// Yeni sınırların bugün neyi durduracağı.
+export function warningsOf(current: SpendingLimits, next: Partial<NewLimits>): string[] {
+  const {
+    total_limit_cost: total,
+    free_limit_cost: free,
+    free_workspace_limit_cost: member,
+  } = next;
+  if (stops(total, current.total)) {
+    return [
+      total === 0
+        ? "Genel sınır 0 olunca hiç kimse yeni mesaj yazamaz."
+        : "Bugünkü harcama yeni genel sınırı doldurmuş. Gece yarısına kadar hiç kimse yeni mesaj yazamaz.",
+    ];
+  }
+  if (stops(free, current.free)) {
+    return [
+      free === 0
+        ? "Ücretsiz sınır 0 olunca misafirler ve hoş geldin kredisi kullanan üyeler yazamaz."
+        : "Bugünkü ücretsiz harcama yeni sınırı doldurmuş. Misafirler ve hoş geldin kredisi kullanan üyeler gece yarısına kadar yazamaz.",
+    ];
+  }
+  return member === 0 ? ["Üye sınırı 0 olunca hoş geldin kredisi kullanılamaz."] : [];
+}
+
+const stops = (limit: number | undefined, { spent_cost, reserved_cost }: SpendingLimit) =>
+  limit !== undefined && spent_cost + reserved_cost >= limit;
+
+export async function saveLimits(limits: NewLimits): Promise<Outcome> {
+  try {
+    const { response } = await browserClient().PUT("/v1/admin/billing/spending-limits", {
+      body: limits,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (response.ok) return { done: "Sınırlar değişti ve hemen geçerli oldu." };
+    if (response.status >= 500) return { unknown: UNKNOWN };
+    return { failure: failureOf(response.status, FAILED) };
+  } catch {
+    return { unknown: UNKNOWN };
+  }
+}

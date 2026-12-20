@@ -6,6 +6,7 @@ import { timeText } from "@/lib/time-text";
 import { shortUsdText } from "@/lib/usage-text";
 
 import { Card } from "./card";
+import { EditLimits } from "./edit-limits";
 import { Field } from "./field";
 
 export function DailySpending({ limits }: { limits: SpendingLimits }) {
@@ -14,6 +15,7 @@ export function DailySpending({ limits }: { limits: SpendingLimits }) {
     <Card
       title="Günlük harcama"
       note={`Sağlayıcılara ödediğimiz tutar. Sayaçlar ${timeText(limits.resets_at)} itibarıyla sıfırlanır.`}
+      action={<EditLimits />}
     >
       <div className="grid gap-6 lg:grid-cols-2">
         <Gauge

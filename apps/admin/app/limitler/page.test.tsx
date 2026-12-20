@@ -9,6 +9,7 @@ import { spendingLimits } from "@/test/limits";
 
 import Page from "./page";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/admin", () => ({ loadAdmin: vi.fn() }));
 
 beforeEach(() => {
