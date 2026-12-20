@@ -101,6 +101,7 @@ export interface paths {
         /**
          * Üyeleri listeler (admin)
          * @description Yalnızca admin. Üyeler en yeniden eskiye döner. Kimliği silinmiş hesaplar listede yoktur. Bir şey değiştirmediği halde POST, çünkü arama metni kişisel veridir ve adrese yazılmamalıdır. Bu yüzden Idempotency-Key istemez.
+         *     E-posta Keycloak'tan okunur. Keycloak cevap vermezse liste yine döner, emails_available false olur ve arama yalnızca ada göre yapılır.
          */
         post: operations["adminSearchUsers"];
         delete?: never;
@@ -231,6 +232,8 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             display_name: string;
+            /** @description Silinen hesapta ve Keycloak cevap vermeyince null. */
+            email: string | null;
             /**
              * Format: uuid
              * @description Kişisel çalışma alanı. Üyenin kredisi bu alanda durur.
@@ -244,9 +247,17 @@ export interface components {
              */
             deleted_at: string | null;
         };
+        AdminUserDetail: components["schemas"]["AdminUser"] & {
+            /** @description false ise Keycloak'a ulaşılamadı. */
+            email_available: boolean;
+        };
         AdminUserList: {
             items: components["schemas"]["AdminUser"][];
             next_cursor: string | null;
+            /** @description false ise Keycloak'a ulaşılamadı. */
+            emails_available: boolean;
+            /** @description E-postası uyan çok kişi var, bir kısmı gelmedi. Arama daraltılmalı. */
+            is_partial: boolean;
         };
         /** @enum {string} */
         ConsentType: "terms" | "privacy_notice" | "product_improvement" | "cross_border_transfer" | "marketing";
@@ -632,6 +643,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Adda ya da e-postada geçen kelimeler, ya da kullanıcının veya kişisel alanının kimliği. * ve " işaretleri çıkarılır. Geriye 2 karakterden az kalırsa 422 (query, too_short). Yoksa bütün üyeler listelenir. */
+                    query?: string | null;
                     /** @default 20 */
                     limit?: number;
                     /** @description Önceki cevabın next_cursor değeri. */
@@ -671,7 +684,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminUser"];
+                    "application/json": components["schemas"]["AdminUserDetail"];
                 };
             };
             401: components["responses"]["Unauthenticated"];
