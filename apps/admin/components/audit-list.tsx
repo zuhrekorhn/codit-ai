@@ -3,16 +3,18 @@ import Link from "next/link";
 
 import type { AuditLog } from "@codit/api-client";
 
-import { actionText, type Change, changesOf, type NameOf } from "@/lib/audit-text";
+import type { Targets } from "@/lib/audit-logs";
+import { actionText, type Change, changesOf } from "@/lib/audit-text";
 import { ruleName } from "@/lib/rule-text";
 import { timeText } from "@/lib/time-text";
 
 // Yeni bir modelin bütün alanları kayıtta yazar. Bundan uzun listeler kapalı gelir.
 const OPEN_LIMIT = 5;
 
-type Props = { logs: AuditLog[]; userId: string; nameOf: NameOf };
+type Props = { logs: AuditLog[]; userId: string; targets: Targets };
 
-export function AuditList({ logs, userId, nameOf }: Props) {
+export function AuditList({ logs, userId, targets }: Props) {
+  const nameOf = (id: string) => targets.get(id)?.name ?? id;
   if (logs.length === 0) return <p>Henüz bir işlem yok.</p>;
   return (
     <ol className="divide-y rounded-xl border bg-card text-sm text-card-foreground">
@@ -27,8 +29,7 @@ export function AuditList({ logs, userId, nameOf }: Props) {
             <div className="min-w-0">
               <p className="wrap-anywhere">
                 <span className="font-medium">{actionText(log.action)}</span>
-                {": "}
-                <Target log={log} nameOf={nameOf} />
+                <Target log={log} targets={targets} />
               </p>
               {changes.length > OPEN_LIMIT ? (
                 <details className="mt-1">
@@ -55,16 +56,25 @@ function personText({ actor_type, actor_user_id }: AuditLog, userId: string) {
   return `Yönetici ${actor_user_id?.slice(0, 8) ?? ""}`;
 }
 
-function Target({ log, nameOf }: { log: AuditLog; nameOf: NameOf }) {
+function Target({ log, targets }: { log: AuditLog; targets: Targets }) {
   const { target_type: type, target_id: id } = log;
-  if (type === "model") {
-    return (
-      <Link href={`/modeller/${id}`} className="underline underline-offset-2">
-        {nameOf(id)}
-      </Link>
-    );
-  }
-  return type === "routing_rule" ? ruleName(id) : id;
+  // Sınırlar tek satırdır, işlemin adı neyin değiştiğini zaten söyler.
+  if (type === "spending_limits") return null;
+  const target = targets.get(id);
+  const href = type === "model" ? `/modeller/${id}` : target?.href;
+  const name = type === "routing_rule" ? ruleName(id) : (target?.name ?? id);
+  return (
+    <>
+      {": "}
+      {href ? (
+        <Link href={href} className="underline underline-offset-2">
+          {name}
+        </Link>
+      ) : (
+        name
+      )}
+    </>
+  );
 }
 
 function Changes({ changes }: { changes: Change[] }) {

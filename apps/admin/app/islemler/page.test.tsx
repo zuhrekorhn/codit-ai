@@ -1,6 +1,6 @@
 // İşlem geçmişi sayfasının testleri. Değerlerin yazımı lib/audit-text.test.ts dosyasında.
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { loadAdmin } from "@/lib/admin";
 import { gatewayClient } from "@/lib/bff";
@@ -135,6 +135,68 @@ test("kayıt yoksa söylenir, okunamazsa yeniden denenebilir", async () => {
   expect(screen.getByRole("link", { name: "İşlem geçmişi" }).getAttribute("aria-current")).toBe(
     "page",
   );
+});
+
+describe("krediler sekmesi", () => {
+  const CREDIT_LOGS = "/v1/admin/billing/audit-logs";
+  const granted = auditLog({
+    action: "credit.granted",
+    target_type: "workspace",
+    target_id: "w1",
+    before: null,
+    after: { grant_id: "g1", amount_millicredits: 50_000, expires_at: null },
+  });
+  const updated = auditLog({
+    id: "l2",
+    action: "spending_limits.updated",
+    target_type: "spending_limits",
+    target_id: "1",
+    before: { free_limit_cost: 200_000_000 },
+    after: { free_limit_cost: 100_000_000 },
+  });
+  const owner = { user_id: "u7", display_name: "Ayşe Yılmaz", is_deleted: false };
+  const owners = { items: [{ id: "w1", kind: "personal", name: "Kişisel", owner }] };
+
+  async function openCredits(logs: () => Response, names: () => Response, imlec?: string) {
+    const asked: string[] = [];
+    servers.service = (request: Request) => {
+      const { pathname, search } = new URL(request.url);
+      asked.push(pathname + search);
+      return pathname === CREDIT_LOGS ? logs() : names();
+    };
+    const query = { sekme: "krediler", ...(imlec && { imlec }) };
+    render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+    return asked;
+  }
+
+  test("üyenin adı yazar ve sayfasına gider", async () => {
+    const other = { ...granted, id: "l3" };
+    const asked = await openCredits(page([granted, updated, other], "c"), () =>
+      Response.json(owners),
+    );
+
+    expect(asked).toEqual([`${CREDIT_LOGS}?limit=50`, "/v1/admin/account/workspaces?id=w1"]);
+    expect(rows()[0]!.textContent).toMatch(/Kredi verildi: Ayşe Yılmaz.*Miktar: +50 kredi/);
+    const link = within(rows()[0]!).getByRole("link", { name: "Ayşe Yılmaz" });
+    expect(link.getAttribute("href")).toBe("/kullanicilar/u7");
+    expect(rows()[1]!.textContent).toMatch(/sınırları değiştiÜcretsiz kullanım sınırı: +2,00/);
+    const hrefOf = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+    expect(hrefOf("Daha eski işlemler")).toBe("/islemler?sekme=krediler&imlec=c");
+    const tab = screen.getByRole("link", { name: "Krediler ve sınırlar" });
+    expect(tab.getAttribute("aria-current")).toBe("page");
+  });
+
+  test("üyenin adı okunamazsa kayıt yine görünür", async () => {
+    await openCredits(page([granted]), () => problem(500, "internal_error"));
+    expect(rows()[0]!.textContent).toMatch(/Kredi verildi: w1/);
+  });
+
+  test("bozuk imleç aynı sekmenin başına döner", async () => {
+    const opening = openCredits(() => problem(422, "validation_failed"), page([]), "bozuk");
+    await expect(opening).rejects.toMatchObject({
+      digest: expect.stringContaining("/islemler?sekme=krediler"),
+    });
+  });
 });
 
 test("yetkisi olmayan kullanıcı için kayıt okunmaz", async () => {

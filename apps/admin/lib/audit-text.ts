@@ -1,6 +1,7 @@
 // Denetim kaydının satırlarını okunacak cümlelere çevirir.
 import type { AdminModel, AuditLog, PriceAmounts } from "@codit/api-client";
 
+import { creditText } from "./credit-text";
 import { FIELD_TEXT } from "./field-text";
 import { CAPABILITIES, isKnownCapability } from "./model-form";
 import { effortText, KIND_TEXT, NO_EFFORT, PROVIDER_TEXT, STATUS_TEXT } from "./model-text";
@@ -17,6 +18,9 @@ const ACTIONS: Record<string, string> = {
   "routing_rule.created": "Kural eklendi",
   "routing_rule.updated": "Kural değişti",
   "routing_rule.deleted": "Kural silindi",
+  "credit.granted": "Kredi verildi",
+  "credit.revoked": "Kredi geri alındı",
+  "spending_limits.updated": "Günlük harcama sınırları değişti",
 };
 
 // Panelin tanımadığı işlem kaybolmaz, servisteki adıyla görünür.
@@ -73,10 +77,15 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
   long_cache_write_per_mtok: { label: FIELD_TEXT.long_cache_write_per_mtok.label, format: usdText },
   primary_model_id: { label: "Model", format: modelName },
   fallback_model_id: { label: "Yedek model", format: modelName },
+  amount_millicredits: { label: "Miktar", format: creditText },
+  expires_at: { label: "Son kullanma", format: timeText },
+  total_limit_cost: { label: "Genel sınır", format: usdText },
+  free_limit_cost: { label: "Ücretsiz kullanım sınırı", format: usdText },
+  free_workspace_limit_cost: { label: "Üye başına ücretsiz sınır", format: usdText },
 };
 
 // Ekranda işe yaramayan alanlar.
-const HIDDEN = ["price_id"];
+const HIDDEN = ["price_id", "grant_id"];
 
 // before ya da after yoksa alan o tarafta boştur.
 export type Change = { label: string; before?: string; after?: string };

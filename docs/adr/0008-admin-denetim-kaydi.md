@@ -25,7 +25,7 @@ Her servis, yetkili işlemlerin kaydını kendi veritabanındaki `tbl_audit_logs
 ### Neler kaydedilir
 - Admin uçlarından (`/v1/admin/...`) yapılan her değişiklik.
 - Değişmeyen bir şeyin kaydı tutulmaz. Örneğin aynı istek tekrar gönderildiğinde ve önceki değer ile yeni değer aynı olduğunda yeni satır yazılmaz.
-- Okumalar kaydedilmez. Tek istisna sohbet içeriğinin görüntülenmesidir.
+- Okumalar kaydedilmez. Tek istisna sohbet içeriğinin görüntülenmesidir. Panelde üyelerin e-postası da okunuyor (#498) ve bunun kaydı tutulmuyor. Şu an tek yönetici benim. İkinci yönetici ya da dışarıdan ilk kullanıcı gelmeden önce bunu yeniden değerlendireceğim.
 - Admin verisini değiştiren zamanlanmış bir iş yazılırsa o da kaydeder, işlemi yapan olarak sistemi yazar.
 - Veritabanına elle ya da migration ile yapılan değişiklikler bu kaydın kapsamında değildir. Onların izi migration dosyalarında ve git geçmişinde durur.
 
@@ -52,7 +52,7 @@ Her servis, yetkili işlemlerin kaydını kendi veritabanındaki `tbl_audit_logs
 `before` ve `after` alanlarına her servis yalnızca kendi seçtiği alanları yazar, satırın tamamını kopyalamaz. Serbest metin alanlarının (ör. elle verilen kredinin notu, engelleme nedeni) değeri yazılmaz, yalnızca değiştiği yazılır. Kayda mesaj içeriği, sohbet başlığı, e-posta, parola, token ya da anahtar hiçbir zaman yazılmaz.
 
 ### Nasıl okunur
-Her servis kendi kayıtlarını adında servisin geçtiği bir uçtan verir, ör. `GET /v1/admin/model/audit-logs` (14 Aralık 2026'da düzelttim). Önce bütün servisler için aynı adresi yazmıştım. Traefik isteği adrese bakarak dağıttığı için aynı adres iki servise birden gidemezdi. Uç kayıtları `(occurred_at, id)` sırasıyla, imleçli sayfalamayla döner. Admin panel servislerden gelen listeleri zamana göre birleştirerek gösterir. Veritabanları arasındaki küçük saat farkları bu birleştirmede kabul edilebilir. Bu uçlar admin panel yazılırken (Faz 4) sözleşmelere eklenecek.
+Her servis kendi kayıtlarını adında servisin geçtiği bir uçtan verir, ör. `GET /v1/admin/model/audit-logs` (14 Aralık 2026'da düzelttim). Önce bütün servisler için aynı adresi yazmıştım. Traefik isteği adrese bakarak dağıttığı için aynı adres iki servise birden gidemezdi. Uç kayıtları `(occurred_at, id)` sırasıyla, imleçli sayfalamayla döner. Admin panel servislerden gelen listeleri zamana göre birleştirerek gösterir. Veritabanları arasındaki küçük saat farkları bu birleştirmede kabul edilebilir. *Güncelleme (2026-12-20):* Listeleri birleştirmekten vazgeçtim, panelde her servisin kaydı ayrı bir sekmede duruyor. Birleşik listede sayfa sayfa gezmek için iki servisin imlecini birlikte taşımak gerekiyordu ve biri cevap vermeyince liste sessizce eksik kalıyordu (#504). Bu uçlar admin panel yazılırken (Faz 4) sözleşmelere eklenecek.
 
 Keycloak'ın kendi içinde yapılan işlemler (ör. bir kullanıcıya admin rolü vermek) bu kararın dışındadır. Onları Keycloak'ın kendi olay kaydı tutar.
 
