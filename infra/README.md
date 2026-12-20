@@ -189,6 +189,21 @@ Staging'de yapacaklarım. Geliştirmede bunları denedim ve sorun olmadığını
 - İstemci kendi `traceparent` başlığını gönderirse Traefik o izi sürdürüyor. Bunu sahte bir başlıkla denedim. İstemci böylece `trace_id`'yi kendisi seçebiliyor ve izin kaydedilip kaydedilmeyeceğine o karar verebiliyor. Staging'de dışarıdan gelen bu başlığı silmeyi ya da bu davranışı kabul etmeyi değerlendireceğim. Arayüzün izi tarayıcıdan başlatmasını istersem bu davranış işe de yarayabilir.
 - Geliştirmede her istek izleniyor (`sampleRate: 1.0`). Staging'de bu oranı düşüreceğim.
 
+### Olay panosu
+
+Grafana'da "Dashboards" altında **Olaylar ve arka plan işleri** adlı bir pano var. Bir olayın yolda kalıp kalmadığını buradan görürüm. Üstteki dört kart yeşilse sorun yok:
+
+| Kart | Kırmızıysa ne olmuş | Nereye bakarım |
+|---|---|---|
+| İşlenemeyen mesaj | Bir olay beş kez denenmiş ve ölü mektup kuyruğuna düşmüş. | Worker'ın log'undaki hataya bakarım. Hatayı düzelttikten sonra mesajı RabbitMQ ekranından asıl kuyruğuna geri taşırım. |
+| En eski bekleyen olay | Servisin yazdığı bir olay 5 dakikadır kuyruğa gidemiyor. | RabbitMQ'nun açık olduğuna ve worker'ın log'unda `outbox.publish_failed` satırına bakarım. |
+| Dinlenmeyen kuyruk | Bir kuyruğu kimse okumuyor. | O servisin worker'ı çalışıyor mu diye bakarım. |
+| Relay son çalışma | Olayları taşıyan süreç 5 dakikadır başarılı bir tur yapmamış. | Worker'ı ve veritabanını kontrol ederim. |
+
+Kart "Veri yok" diyorsa ölçüm gelmiyor demektir. Bu "sorun yok" anlamına gelmez. Pano yalnızca bakınca gösterir, kendiliğinden haber vermez. Alarmı #342'de ekleyeceğim.
+
+Kuyruk ölçümlerini toplayıcı, RabbitMQ'nun 15692 portundan 15 saniyede bir okur (`infra/otel-lgtm/rabbitmq-metrics.yaml`). Panoyu değiştirmek için `infra/otel-lgtm/dashboards/olaylar.json` dosyasını düzenlerim, ekranda yapılan değişiklik kaydedilmez.
+
 Veri kalıcı değil. Konteyner silinince izleme verisi de silinir. Geliştirmede bu veriye sonradan ihtiyaç olmaz, disk de dolmaz.
 
 Grafana'ya şifresiz ve yönetici yetkisiyle girilir. Bu ancak portlar yalnızca bu bilgisayara açık olduğu için kabul edilebilir.

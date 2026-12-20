@@ -1,0 +1,22 @@
+# RabbitMQ'nun kuyruk ölçümlerini toplar. otel-lgtm kendi ayarının üstüne bu dosyayı da okur
+# (compose.yaml, OTELCOL_EXTRA_ARGS).
+receivers:
+  prometheus/rabbitmq:
+    config:
+      scrape_configs:
+        - job_name: rabbitmq
+          scrape_interval: 15s
+          metrics_path: /metrics/detailed
+          params:
+            family: [queue_coarse_metrics, queue_consumer_count]
+          static_configs:
+            - targets: ["rabbitmq:15692"]
+
+service:
+  pipelines:
+    # Ayrı bir hat. Alıcıyı hazır metrics hattına yazsaydım oradaki liste ezilirdi ve servislerin
+    # ölçümleri kesilirdi.
+    metrics/rabbitmq:
+      receivers: [prometheus/rabbitmq]
+      processors: [batch]
+      exporters: [otlp_http/metrics]
