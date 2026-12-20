@@ -26,7 +26,8 @@ from billing_service.adapters.tables import (
     processed_events,
     spendings,
 )
-from billing_service.domain.reservation import ReservationRequest, spending_day
+from billing_service.domain.daily_spending import spending_day
+from billing_service.domain.reservation import ReservationRequest
 
 pytestmark = pytest.mark.anyio
 

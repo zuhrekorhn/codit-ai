@@ -59,7 +59,9 @@ info:
     Ücretsiz kullanım. Misafirin mesajı ücretsizdir. Üyenin mesajı, hoş geldin kredisi dışındaki
     kullanılabilir kredisi tahmini karşılamıyorsa ücretsiz sayılır. Sınıf rezerv açılırken
     belirlenir ve sonra değişmez. Yöneticinin elle verdiği kredi ücretli sayılır. Ücretsiz mesaj hem genel sınıra hem ücretsiz sınıra sayılır.
-    Üyenin ücretsiz mesajında ayrıca çalışma alanı başına günlük bir sınır vardır.
+    Üyenin ücretsiz mesajında ayrıca çalışma alanı başına günlük bir sınır vardır. Üyenin tek bir
+    ücretsiz cevabının tahmini de bu sınırı aşamaz. Yoksa tek bir uzun cevap sitenin bütün
+    ücretsiz sınırını ayırabilirdi. Misafirde bu iki kural yoktur, onun cevabı zaten kısadır.
 
     Hoş geldin kredisi 500 kredidir ve süresizdir. Üyenin ilk bakiye ya da rezerv isteğinde bir kez yazılır.
     Yöneticinin bakiyeye bakması bu krediyi yazmaz.
@@ -69,7 +71,8 @@ info:
     not_found (404), reservation_cancelled, reservation_conflict, workspace_closed,
     grant_not_revocable, nothing_to_revoke (409), validation_failed,
     idempotency_key_reused (422), daily_spending_limit_reached, free_daily_limit_reached,
-    free_workspace_limit_reached, spending_capacity_busy (429), internal_error (500),
+    free_workspace_limit_reached, free_message_too_expensive, spending_capacity_busy (429),
+    internal_error (500),
     service_unavailable (503).
 servers:
   - url: /
@@ -98,18 +101,25 @@ paths:
            Yoksa cevabı yolda kaybolan istek, tekrar gelince kendi rezervine takılırdı.
         1. Çalışma alanı kapatılmışsa (hesap silinmişse) 409 workspace_closed.
         2. Kredi yetmiyorsa 402 insufficient_credit.
-        3. Üyenin ücretsiz mesajında, çalışma alanının bugün harcadığı ve ayırdığı ücretsiz tutar
-           alan sınırına ulaştıysa 429. Yeni isteğin tahmini bu hesaba katılmaz. Katılsaydı en uzun
-           cevaba göre yapılan tahmin sınırı erken doldururdu. Sınır bu yüzden bir miktar aşılabilir.
-        4. Ücretsiz mesajda ücretsiz sınıra, her mesajda genel sınıra yeni tahminle birlikte bakılır.
+        3. Üyenin ücretsiz mesajında, çalışma alanının bugün harcadığı ücretsiz tutar alan sınırına
+           ulaştıysa 429 free_workspace_limit_reached.
+        4. Üyenin ücretsiz mesajında yeni tahmin tek başına alan sınırından büyükse 429
+           free_message_too_expensive. Bu mesaj yarın da geçmez.
+        5. Ücretsiz mesajda ücretsiz sınıra, sonra her mesajda genel sınıra yeni tahminle birlikte
+           bakılır.
+        6. Çalışma alanının harcadığı ve ayırdığı ücretsiz tutar birlikte alan sınırına ulaştıysa 429
+           spending_capacity_busy. Yeni tahmin bu hesaba katılmaz. Katılsaydı en uzun cevaba göre
+           yapılan tahmin sınırı erken doldururdu. Sınır bu yüzden bir miktar aşılabilir.
 
         429 kodlarının farkı: yeni tahmin harcanan tutarla birlikte sınırı aşıyorsa beklemek yer
         açmaz ve sınırın kendi kodu döner. Yalnızca ayrılan tutarlar yüzünden sığmıyorsa
         spending_capacity_busy döner, cevaplar bittikçe yer açılır. Alan sınırında yeni tahmin yerine
         yalnızca harcanan tutara bakılır. Birden çok sınır doluysa alan, ücretsiz, genel sırasıyla
-        ilk dolanın kodu döner.
+        ilk dolanın kodu döner. spending_capacity_busy yalnızca hiçbir sınır dolu değilse döner.
 
-        Cevabı kısaltma. 402 ile ücretsiz sınırların 429'u available_cost taşır. Bu tutar en az
+        Cevabı kısaltma. 402 ile ücretsiz kullanımın 429'ları available_cost taşır. Alan sınırı
+        dolduysa bu tutar üyenin ücretli kredisinin karşıladığı kadardır. Alan sınırı dolmadıysa
+        ücretsiz bir cevap da istenebilir, o zaman tutar alan sınırına kadar çıkabilir. Bu tutar en az
         1.000 token'lık bir cevaba yetiyorsa chat eski ref_id'yi iptal eder, model'den bu tutarı
         aşmayan bir tahmin alır ve yeni bir ref_id ile bir kez daha ister. Böylece üye son
         kredilerini de kullanır, ücretli kredisi olan üye ücretsiz sınıra takılmaz. İkinci istek de
@@ -419,12 +429,14 @@ components:
       description: >
         Günlük frende yer yok. Genel sınır doldu (daily_spending_limit_reached), ücretsiz sınır
         doldu (free_daily_limit_reached), çalışma alanının ücretsiz sınırı doldu
-        (free_workspace_limit_reached) ya da yer geçici olarak dolu (spending_capacity_busy).
+        (free_workspace_limit_reached), tek cevap ücretsiz kullanım için fazla pahalı
+        (free_message_too_expensive) ya da yer geçici olarak dolu (spending_capacity_busy).
       headers:
         Retry-After:
           description: >
             Kaç saniye sonra yeniden denenebileceği. Dolan günlük sınırda İstanbul saatiyle gece
-            yarısına kalan süredir.
+            yarısına kalan süredir. free_message_too_expensive kodunda gelmez, çünkü beklemek bir
+            şey değiştirmez.
           schema: { type: integer, minimum: 1 }
       content:
         application/problem+json:
@@ -480,7 +492,7 @@ components:
         - type: object
           required: [available_cost, required_cost]
           properties:
-            available_cost: { type: integer, format: int64, minimum: 0, description: "Kullanılabilir kredinin karşıladığı maliyet, USD mikro-cent." }
+            available_cost: { type: integer, format: int64, minimum: 0, description: "Bu tutarı aşmayan bir cevap istenebilir, USD mikro-cent. Kredinin karşıladığından az olabilir, çünkü ücretsiz cevap çalışma alanının ücretsiz sınırını aşamaz." }
             required_cost: { type: integer, format: int64, minimum: 0, description: "İstenen tahmini maliyet, USD mikro-cent." }
 
     SpendingLimitProblem:
@@ -494,9 +506,10 @@ components:
               format: int64
               minimum: 0
               description: >
-                Üyenin ücretli kredisinin karşıladığı maliyet, USD mikro-cent. Yalnızca ücretsiz
-                sayılan üye mesajı ücretsiz ya da alan sınırına takılınca doludur. Misafirde ve genel
-                sınırda null.
+                Bu tutarı aşmayan bir cevap istenebilir, USD mikro-cent. Yalnızca ücretsiz sayılan
+                üye mesajı ücretsiz ya da alan sınırına takılınca doludur. free_message_too_expensive
+                kodunda alan sınırına kadar çıkabilir, diğerlerinde ücretli kredinin karşıladığı
+                maliyettir. Misafirde ve genel sınırda null.
 
     CreditBalance:
       type: object

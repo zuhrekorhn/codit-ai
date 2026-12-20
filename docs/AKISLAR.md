@@ -56,7 +56,7 @@ Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı e
 
 **Kredisi azaldıysa:** Cevap kalan krediye göre kısa tutulur ve sonunda bunun nedeni yazar. Kredi kısa bir cevaba da yetmiyorsa yazı kutusunun üstünde ne yapabileceğini söyleyen bir kart çıkar. Yazdığı soru kutuda durur. Cevap hata verirse kredisi düşmez.
 
-**Planlanan:** Günlük harcama freni henüz kapalı (#320). Açılınca günlük harcama sınırı dolduysa yarın denemesi, sistem o an yoğunsa biraz beklemesi söylenecek.
+**Günlük harcama sınırı dolduysa:** Aynı yerde bir kart çıkar. Sınır dolduysa kart yarın denemesini, sistem o an yoğunsa biraz beklemesini söyler. Ayşe'nin mesajı ücretsiz kullanım için fazla uzunsa kart mesajı kısaltmasını ya da yeni sohbette yazmasını önerir.
 
 **Bakılacak dosyalar:** [use-chat.ts](../apps/web/lib/use-chat.ts), [send_message.py](../services/chat/chat_service/application/send_message.py), [create_completion.py](../services/model/model_service/application/create_completion.py)
 

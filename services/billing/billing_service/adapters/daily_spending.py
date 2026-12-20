@@ -4,16 +4,94 @@ Bütün istekler günün aynı satırını bekler. Bu yüzden sayaç her transac
 """
 
 import logging
-from datetime import date
+import uuid
+from datetime import date, datetime
 
-from sqlalchemy import Column, ColumnElement, func, update
+from sqlalchemy import Column, ColumnElement, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from billing_service.adapters.tables import daily_spending
-from billing_service.domain.daily_spending import SpendingChange
+from billing_service.adapters.tables import daily_spending, spending_limits, spendings
+from billing_service.domain.daily_spending import (
+    FreeAllowance,
+    SpendingChange,
+    SpendingLimits,
+    Usage,
+    refusal,
+)
 
 logger = logging.getLogger(__name__)
+
+
+async def read_limits(connection: AsyncConnection) -> SpendingLimits:
+    row = (await connection.execute(select(spending_limits))).one()
+    return SpendingLimits(row.total_limit_cost, row.free_limit_cost, row.free_workspace_limit_cost)
+
+
+async def free_usage(
+    connection: AsyncConnection, workspace_id: uuid.UUID, day: date, moment: datetime
+) -> Usage:
+    """Çalışma alanının o gün ücretsiz kullandığı. Alanın kilidi alınmış olmalıdır.
+
+    Tahminler harcama sayılmaz. Sonucu gelmeden süresi dolan iş de sayılmaz. Yoksa tek bir arıza
+    üyeyi gün sonuna kadar durdurabilirdi.
+    """
+    job = spendings.c
+    is_held = (job.status == "open") & (job.expires_at > moment)
+    query = select(
+        func.coalesce(func.sum(job.reported_cost), 0),
+        func.coalesce(func.sum(job.estimated_cost).filter(is_held), 0),
+    ).where(job.workspace_id == workspace_id, job.day == day, job.is_free)
+    spent, reserved = (await connection.execute(query)).one()
+    # SUM bigint sütunda numeric döner.
+    return Usage(int(spent), int(reserved))
+
+
+async def hold(
+    connection: AsyncConnection,
+    change: SpendingChange,
+    moment: datetime,
+    *,
+    allowance: FreeAllowance | None,
+) -> None:
+    """Günün sayacında yer ayırır. Yer yoksa SpendingRefusedError verir, çağıran geri alınmalıdır.
+
+    Denetim ile artırma tek bir UPDATE'tir. Ayrı olsalardı aynı anda gelen iki istek aynı boş
+    yeri görüp sınırı birlikte aşardı. Transaction'ın son adımı olmalıdır.
+    """
+    await open_day(connection, change.day)
+    day, limit, needed = daily_spending.c, spending_limits.c, change.reserved
+    if allowance is None or not allowance.is_busy:
+        statement = (
+            update(daily_spending)
+            .where(
+                day.day == change.day,
+                day.total_spent_cost < limit.total_limit_cost,
+                day.total_spent_cost + day.total_reserved_cost + needed <= limit.total_limit_cost,
+                or_(
+                    literal(not change.is_free),
+                    (day.free_spent_cost < limit.free_limit_cost)
+                    & (
+                        day.free_spent_cost + day.free_reserved_cost + needed
+                        <= limit.free_limit_cost
+                    ),
+                ),
+            )
+            .values(total_reserved_cost=day.total_reserved_cost + needed)
+        )
+        if change.is_free:
+            statement = statement.values(free_reserved_cost=day.free_reserved_cost + needed)
+        if (await connection.execute(statement)).rowcount:
+            return
+    row = (await connection.execute(select(daily_spending).where(day.day == change.day))).one()
+    raise refusal(
+        total=Usage(row.total_spent_cost, row.total_reserved_cost),
+        free=Usage(row.free_spent_cost, row.free_reserved_cost) if change.is_free else None,
+        limits=await read_limits(connection),
+        needed=needed,
+        moment=moment,
+        allowance=allowance,
+    )
 
 
 async def open_day(connection: AsyncConnection, day: date) -> None:

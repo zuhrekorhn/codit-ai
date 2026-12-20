@@ -24,7 +24,7 @@ export function SpendingNotice({ code, isGuest, question, onAuto, onNewChat }: P
   // Ekrandaki sayı eski olabilir, neden ona bakılarak yazılır.
   useEffect(() => void refresh(), [refresh]);
 
-  const { title, text, canSaveCredit } = explain(code, credits);
+  const { title, text, canSaveCredit } = explain(code, credits, isGuest);
   const save = () => question && saveDraft(question.key, question.text);
   return (
     <div role="alert" className="mb-2 flex flex-col gap-2 rounded-2xl border bg-card p-4 text-sm">
@@ -68,19 +68,31 @@ function Actions({ children }: { children: ReactNode }) {
 
 type Explanation = { title: string; text: string; canSaveCredit?: boolean };
 
-function explain(code: string, credits: Credits | null): Explanation {
+function explain(code: string, credits: Credits | null, isGuest: boolean): Explanation {
+  // Dolan sınıra uzun mesaj takılır, üyenin kısa mesajı yine de sığabilir.
+  const tomorrow = isGuest
+    ? "Yarın yeniden yazabilirsin."
+    : "Yarın yeniden yazabilirsin. Kısa bir mesaj bugün de geçebilir.";
   switch (code) {
     case "insufficient_credit":
       return explainCredit(credits);
     case "free_workspace_limit_reached":
       return {
         title: "Bugünkü ücretsiz kullanımın doldu.",
-        text: "Yarın yeniden yazabilirsin.",
+        text: tomorrow,
+        canSaveCredit: true,
+      };
+    case "free_message_too_expensive":
+      return {
+        title: "Bu mesaj ücretsiz kullanım için fazla uzun.",
+        text: "Mesajını kısaltıp yeniden dene.",
+        canSaveCredit: true,
       };
     case "free_daily_limit_reached":
       return {
         title: "Bugünkü ücretsiz kullanım doldu.",
-        text: "Sitenin herkese açık günlük sınırına ulaşıldı. Yarın yeniden yazabilirsin.",
+        text: `Sitenin herkese açık günlük sınırına ulaşıldı. ${tomorrow}`,
+        canSaveCredit: !isGuest,
       };
     case "spending_capacity_busy":
       return {
@@ -90,7 +102,8 @@ function explain(code: string, credits: Credits | null): Explanation {
     default:
       return {
         title: "Bugün yeni mesaj alamıyoruz.",
-        text: "Sitenin günlük kullanım sınırına ulaşıldı. Yarın yeniden yazabilirsin.",
+        text: `Sitenin günlük kullanım sınırına ulaşıldı. ${tomorrow}`,
+        canSaveCredit: !isGuest,
       };
   }
 }

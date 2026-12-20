@@ -9,7 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from billing_service.adapters.credit_ledger import read_credits, write_welcome
-from billing_service.adapters.daily_spending import change_day
+from billing_service.adapters.daily_spending import change_day, free_usage, hold, read_limits
 from billing_service.adapters.tables import credit_reservations, spendings
 from billing_service.adapters.workspace import is_closed, lock_workspace, short_transaction
 from billing_service.domain.credits import (
@@ -17,7 +17,7 @@ from billing_service.domain.credits import (
     WorkspaceClosedError,
     to_millicredits,
 )
-from billing_service.domain.daily_spending import SpendingChange
+from billing_service.domain.daily_spending import FreeAllowance, SpendingChange, spending_day
 from billing_service.domain.reservation import (
     InsufficientCreditError,
     Reservation,
@@ -25,7 +25,6 @@ from billing_service.domain.reservation import (
     ReservationConflictError,
     ReservationRequest,
     ReservationSource,
-    spending_day,
 )
 
 
@@ -106,7 +105,10 @@ async def _open_for_guest(connection: AsyncConnection, request: ReservationReque
     opened_at = (await connection.execute(select(func.clock_timestamp()))).scalar_one()
     if not await _add_spending(connection, request, opened_at, is_free=True):
         return await _existing_after_race(connection, request)
-    await _hold(connection, request, opened_at, is_free=True)
+    change = SpendingChange(
+        spending_day(opened_at), is_free=True, is_guest=True, reserved=request.estimated_cost
+    )
+    await hold(connection, change, opened_at, allowance=None)
     return Reservation(None, request.expires_at(opened_at))
 
 
@@ -122,13 +124,19 @@ async def _open_for_member(
         raise WorkspaceClosedError
     await write_welcome(connection, workspace_id, opened_at)
     credits_ = await read_credits(connection, workspace_id, opened_at)
-    needed = to_millicredits(request.estimated_cost)
+    day, cost = spending_day(opened_at), request.estimated_cost
+    allowance = FreeAllowance(
+        await free_usage(connection, workspace_id, day, opened_at),
+        limit=(await read_limits(connection)).free_workspace,
+        available=credits_.available * MILLICREDIT_COST,
+        available_paid=credits_.available_paid * MILLICREDIT_COST,
+    )
+    needed = to_millicredits(cost)
     if needed > credits_.available:
-        raise InsufficientCreditError(
-            available_cost=credits_.available * MILLICREDIT_COST,
-            required_cost=request.estimated_cost,
-        )
+        raise InsufficientCreditError(available_cost=allowance.affordable, required_cost=cost)
     is_free = needed > credits_.available_paid
+    if is_free:
+        allowance.check(cost, opened_at)
     if not await _add_spending(connection, request, opened_at, is_free=is_free):
         return await _existing_after_race(connection, request)
     expires_at = request.expires_at(opened_at)
@@ -147,23 +155,9 @@ async def _open_for_member(
     if id_ is None:
         # tbl_spendings satırı 7 gün sonra silinir, rezerv kalır. Çok eski bir kimlik gelmiş.
         raise ReservationConflictError
-    await _hold(connection, request, opened_at, is_free=is_free)
+    change = SpendingChange(day, is_free=is_free, is_guest=False, reserved=cost)
+    await hold(connection, change, opened_at, allowance=allowance if is_free else None)
     return Reservation(id_, expires_at)
-
-
-async def _hold(
-    connection: AsyncConnection, request: ReservationRequest, opened_at: datetime, *, is_free: bool
-) -> None:
-    """Günün sayacında yer ayırır."""
-    await change_day(
-        connection,
-        SpendingChange(
-            spending_day(opened_at),
-            is_free=is_free,
-            is_guest=request.trial_session_id is not None,
-            reserved=request.estimated_cost,
-        ),
-    )
 
 
 async def _add_spending(

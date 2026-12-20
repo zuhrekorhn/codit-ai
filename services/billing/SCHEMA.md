@@ -1,6 +1,6 @@
 # billing servisi — veritabanı şeması
 
-Durum: kredi girişleri, hareketler, rezerv (#457) ve `tbl_spendings` (#467) açık. `tbl_processed_events` (#472) ve günün sayacı `tbl_daily_spending` (#486) de açık. Sınırları #487'de, plan ve abonelik tablolarını #324'te açacağım. Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
+Durum: kredi girişleri, hareketler, rezerv (#457) ve `tbl_spendings` (#467) açık. `tbl_processed_events` (#472) ve günün sayacı `tbl_daily_spending` (#486) ve sınırları `tbl_spending_limits` (#487) de açık. Plan ve abonelik tablolarını #324'te açacağım. Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
 
 Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi hareketleri ve rezervler; günlük harcama freni; planlar, paketler ve abonelikler. Uçların ve kuralların sözleşmesi `contracts/openapi/billing.yaml` dosyasındadır. Ödeme ve fatura tabloları, sanal POS ve e-Arşiv bilgileri netleşince eklenecek. Başka hiçbir servis bu tablolara erişmez.
 
@@ -287,6 +287,8 @@ Günün satırı yoksa artırmadan hemen önce `INSERT ... ON CONFLICT DO NOTHIN
 ### `tbl_spending_limits` — günlük sınırlar
 
 Tek satırlık ayar tablosu. Başlangıç değerlerini migration yazar: genel 5 dolar, ücretsiz 2 dolar, çalışma alanı başına ücretsiz 0,10 dolar (100 kredi). `0 <= free_workspace_limit_cost <= free_limit_cost <= total_limit_cost` olmalıdır (CHECK). Değişikliğin geçmişi denetim kaydındadır.
+
+Üyenin tek bir ücretsiz cevabının tahmini de `free_workspace_limit_cost`'u aşamaz (karar 2026-12-20). Hoş geldin kredisi 0,50 dolarlık bir tahmini karşılar. Bu tavan olmasaydı dört yeni üyenin birer uzun mesajı 2 dolarlık ücretsiz sınırın hepsini ayırırdı ve herkes beklerdi. Tahmin tavanı aşınca `chat` daha kısa bir cevap ister.
 
 ### `tbl_audit_logs`, `tbl_idempotency_keys` ve `tbl_deleted_accounts`
 
