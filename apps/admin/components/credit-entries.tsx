@@ -5,19 +5,24 @@ import type { CreditEntry } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
 import { changeText, creditText, entryText } from "@/lib/credit-text";
+import { isRevocable } from "@/lib/revoke-credits";
 import { timeText } from "@/lib/time-text";
+
+import { RevokeCredits } from "./revoke-credits";
 
 type Props = {
   entries: CreditEntry[];
   href: string;
   isFirstPage: boolean;
+  // Hesabını silen üyenin kredisi geri alınamaz.
+  canRevoke: boolean;
   nextCursor: string | null;
 };
 
-export function CreditEntries({ entries, href, isFirstPage, nextCursor }: Props) {
+export function CreditEntries({ entries, href, isFirstPage, canRevoke, nextCursor }: Props) {
   return (
     <section aria-labelledby="hareketler" className="flex flex-col gap-3">
-      <h2 id="hareketler" className="text-base font-semibold">
+      <h2 id="hareketler" tabIndex={-1} className="text-base font-semibold outline-none">
         Kredi hareketleri
       </h2>
       {entries.length === 0 ? (
@@ -41,7 +46,7 @@ export function CreditEntries({ entries, href, isFirstPage, nextCursor }: Props)
             </thead>
             <tbody className="divide-y">
               {entries.map((entry) => (
-                <EntryRow key={entry.id} entry={entry} />
+                <EntryRow key={entry.id} entry={entry} canRevoke={canRevoke} />
               ))}
             </tbody>
           </table>
@@ -65,7 +70,7 @@ export function CreditEntries({ entries, href, isFirstPage, nextCursor }: Props)
   );
 }
 
-function EntryRow({ entry }: { entry: CreditEntry }) {
+function EntryRow({ entry, canRevoke }: { entry: CreditEntry; canRevoke: boolean }) {
   const { title, detail } = entryText(entry);
   const { remaining_millicredits: remaining, expires_at: expiresAt, note } = entry;
   const time = (
@@ -87,6 +92,11 @@ function EntryRow({ entry }: { entry: CreditEntry }) {
         )}
         {note && <p className="wrap-anywhere">Not: {note}</p>}
         <p className="sm:hidden">{time}</p>
+        {canRevoke && isRevocable(entry) && (
+          <div className="mt-2">
+            <RevokeCredits entry={entry} />
+          </div>
+        )}
       </td>
       <td className="text-right whitespace-nowrap tabular-nums">
         {changeText(entry.amount_millicredits)}

@@ -67,6 +67,7 @@ export default async function Page({ params, searchParams }: PageProps<"/kullani
             entries={credits.entries}
             href={href}
             isFirstPage={!cursor}
+            canRevoke={!isDeleted}
             nextCursor={credits.nextCursor}
           />
         </>
