@@ -28,6 +28,7 @@ from account_service.adapters.visitor_hash import HmacVisitorHasher
 from account_service.api.admin_users import admin_users_router
 from account_service.api.consents import consents_router
 from account_service.api.me import me_router
+from account_service.api.trial_settings import trial_settings_router
 from account_service.api.trials import trials_router
 from account_service.application.browse_users import BrowseUsers
 from account_service.application.consents import ImportSignupConsents, ListConsents, RecordConsents
@@ -107,6 +108,7 @@ def create_app(
         total=settings.trial_daily_cap,
     )
     is_open = settings.guest_chat_enabled
+    app.include_router(trial_settings_router(limits, is_open=is_open))
     open_trial = OpenTrial(
         trial_sessions,
         trial_tokens,

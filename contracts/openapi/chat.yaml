@@ -562,6 +562,19 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "429": { $ref: "common.yaml#/components/responses/RateLimited" }
 
+  /v1/admin/chat/limits:
+    get:
+      operationId: adminGetChatLimits
+      summary: Üyenin mesaj sınırı (admin)
+      description: Yalnızca admin. Değer servisin ayarından gelir ve panelden değişmez.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Geçerli sınır.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ChatLimits" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+
 components:
   securitySchemes:
     userBearer: { $ref: "common.yaml#/components/securitySchemes/userBearer" }
@@ -652,6 +665,11 @@ components:
         selected_model_id: { type: [string, "null"], format: uuid }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time, description: Son mesajın ya da yeniden üretmenin zamanı. Başlık ya da model seçimi değişince değişmez. }
+    ChatLimits:
+      type: object
+      required: [answers_per_minute]
+      properties:
+        answers_per_minute: { type: integer, minimum: 1, description: Bir üyenin dakikada isteyebileceği cevap. Yeniden üretme de sayılır. }
     Rating:
       type: [string, "null"]
       description: Kullanıcının bu cevap için seçimi. Beğendi (like), beğenmedi (dislike) ya da seçim yok (null).

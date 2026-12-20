@@ -322,6 +322,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/chat/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Üyenin mesaj sınırı (admin)
+         * @description Yalnızca admin. Değer servisin ayarından gelir ve panelden değişmez.
+         */
+        get: operations["adminGetChatLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -354,6 +374,10 @@ export interface components {
              * @description Son mesajın ya da yeniden üretmenin zamanı. Başlık ya da model seçimi değişince değişmez.
              */
             updated_at: string;
+        };
+        ChatLimits: {
+            /** @description Bir üyenin dakikada isteyebileceği cevap. Yeniden üretme de sayılır. */
+            answers_per_minute: number;
         };
         /**
          * @description Kullanıcının bu cevap için seçimi. Beğendi (like), beğenmedi (dislike) ya da seçim yok (null).
@@ -594,6 +618,15 @@ export interface components {
         };
         /** @description Bağımlı bir servis ya da sağlayıcı geçici olarak yok. */
         ServiceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Yetki yok. */
+        Forbidden: {
             headers: {
                 [name: string]: unknown;
             };
@@ -1194,6 +1227,28 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["RateLimited"];
+        };
+    };
+    adminGetChatLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Geçerli sınır. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatLimits"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }

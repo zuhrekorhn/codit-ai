@@ -35,6 +35,7 @@ from chat_service.adapters.saved_conversations import SqlSavedConversations
 from chat_service.api.answer_streams import add_answer_handlers
 from chat_service.api.answers import answers_router
 from chat_service.api.conversations import conversations_router
+from chat_service.api.limits import limits_router
 from chat_service.api.messages import messages_router
 from chat_service.api.trial import (
     GuestAccess,
@@ -139,6 +140,7 @@ def create_app(
     app.include_router(trial_messages_router(read, cancel, manage, guest))
     claim = ClaimConversations(AccountTrialOwners(account), SqlConversationClaims(engine))
     app.include_router(claim_router(claim, guest))
+    app.include_router(limits_router(settings.answers_per_minute))
     add_problem_handlers(app)
     add_answer_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
