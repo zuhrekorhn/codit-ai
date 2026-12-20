@@ -8,6 +8,8 @@ from datetime import datetime
 @dataclass(frozen=True)
 class ListedUser:
     user_id: uuid.UUID
+    # Keycloak'taki kimliği. E-postası onunla okunur.
+    subject: str
     display_name: str
     personal_workspace_id: uuid.UUID
     created_at: datetime

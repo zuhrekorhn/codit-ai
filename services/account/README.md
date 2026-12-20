@@ -8,6 +8,8 @@ Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil 
 
 `/v1/admin/users` uçları paneldeki üye listesini veriyor (#497). Yalnızca yönetici okuyabiliyor. Listede kimliği silinmiş hesaplar yok. O hesaplar kimlikleriyle sorulunca "Silinmiş kullanıcı" adıyla dönüyor, çünkü kredi kayıtları duruyor ve panel onların sahibini göstermeli.
 
+Üyenin e-postasını her istekte Keycloak'tan okuyorum, kopyasını tutmuyorum (#498). Sayfadaki bütün üyeler tek istekte geliyor. Arama ada, e-postaya, kullanıcı kimliğine ve çalışma alanı kimliğine bakıyor. Adlar veritabanında aranıyor ve `İ`, `I`, `ı`, `i` aynı harf sayılıyor. Keycloak 2,5 saniyede cevap vermezse liste e-postasız dönüyor ve arama yalnızca ada bakıyor. Hesabını silen kişinin e-postası gösterilmiyor.
+
 ## Sorumluluk
 Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması.
 

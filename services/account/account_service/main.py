@@ -22,6 +22,7 @@ from account_service.adapters.profiles import SqlProfileRepository
 from account_service.adapters.trial_tokens import SignedTrialTokens
 from account_service.adapters.trials import SqlTrialSessions
 from account_service.adapters.turnstile import TURNSTILE_URL, TurnstileBotCheck
+from account_service.adapters.user_directory import KeycloakUserDirectory
 from account_service.adapters.user_list import SqlUserList
 from account_service.adapters.visitor_hash import HmacVisitorHasher
 from account_service.api.admin_users import admin_users_router
@@ -66,12 +67,16 @@ def create_app(
         "keycloak", keycloak_url, auth=token, transport=keycloak_transport
     )
 
+    directory = KeycloakUserDirectory(
+        keycloak_url, settings.keycloak_client_secret.get_secret_value(), keycloak_transport
+    )
     cloudflare = ServiceClient("turnstile", TURNSTILE_URL, transport=turnstile_transport)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
         await cloudflare.aclose()
+        await directory.aclose()
         await keycloak_admin.aclose()
         await keycloak.aclose()
         await engine.dispose()
@@ -95,7 +100,7 @@ def create_app(
     app.include_router(
         consents_router(get_profile, list_consents, RecordConsents(consents, policy, identities))
     )
-    app.include_router(admin_users_router(BrowseUsers(SqlUserList(engine))))
+    app.include_router(admin_users_router(BrowseUsers(SqlUserList(engine), directory)))
     limits = TrialLimits(
         per_device=settings.trial_messages_per_device,
         per_ip=settings.trial_messages_per_ip,

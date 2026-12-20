@@ -1,15 +1,19 @@
 """Panelin üye uçları: gerçek uygulama ve PostgreSQL ile, yalnızca yönetici taklit edilir."""
 
 import asyncio
+import logging
+import time
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import pytest
 import yaml
-from codit_platform.auth import User, current_user
+from codit_platform.auth import Identity, User, current_identity, current_user
+from codit_platform.log import configure_logging
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
@@ -32,9 +36,48 @@ def engine(empty_database_url: str) -> Iterator[Engine]:
     engine.dispose()
 
 
+class Keycloak:
+    """Sahte Keycloak. Gerçeği gibi kelimenin e-postada geçtiği yere bakar."""
+
+    def __init__(self) -> None:
+        self.emails: dict[str, str] = {}
+        self.status = 200
+        self.hangs = False
+        self.searches: list[str] = []
+
+    async def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        if request.url.path.endswith("/token"):
+            return httpx2.Response(200, json={"access_token": "t-1", "expires_in": 300})
+        if not request.url.path.endswith("/users"):
+            # Girişte tek kişinin kaydı okunur ve güncellenir.
+            return httpx2.Response(200, json={"email": "yeni@ornek.com"})
+        search = request.url.params["search"]
+        self.searches.append(search)
+        if self.hangs:
+            await asyncio.sleep(60)
+        if search.startswith("id:"):
+            found = [sub for sub in search[3:].split() if sub in self.emails]
+        else:
+            words = [word.strip("*") for word in search.split()]
+            found = [s for s, mail in self.emails.items() if all(word in mail for word in words)]
+        limit = int(request.url.params["max"])
+        users = [{"id": sub, "email": self.emails[sub]} for sub in found[:limit]]
+        return httpx2.Response(self.status, json=users)
+
+
 @pytest.fixture
-def app(settings: AccountApiSettings, engine: Engine, empty_database_url: str) -> FastAPI:
-    app = create_app(settings.model_copy(update={"database_url": SecretStr(empty_database_url)}))
+def keycloak() -> Keycloak:
+    return Keycloak()
+
+
+@pytest.fixture
+def app(
+    settings: AccountApiSettings, engine: Engine, empty_database_url: str, keycloak: Keycloak
+) -> FastAPI:
+    app = create_app(
+        settings.model_copy(update={"database_url": SecretStr(empty_database_url)}),
+        keycloak_transport=httpx2.MockTransport(keycloak),
+    )
     _sign_in(app, "admin")
     return app
 
@@ -45,6 +88,16 @@ def client(app: FastAPI) -> Iterator[TestClient]:
     options = {"loop_factory": asyncio.SelectorEventLoop}
     with TestClient(app, backend_options=options) as client:
         yield client
+
+
+@pytest.fixture
+def restored_logging() -> Iterator[None]:
+    """configure_logging global ayarı değiştirir. Testten sonra eski haline döner."""
+    root = logging.getLogger()
+    saved = root.handlers[:], root.level
+    yield
+    root.handlers = saved[0]
+    root.setLevel(saved[1])
 
 
 def _sign_in(app: FastAPI, *roles: str) -> None:
@@ -122,7 +175,7 @@ def test_silinen_hesap_listede_kimligi_silinince_yalnizca_kimligiyle_bulunur(
         (str(deleted), False)
     ]
     body = client.get(f"/v1/admin/users/{erased}").json()
-    _assert_matches("AdminUser", body)
+    _assert_matches("AdminUserDetail", body)
     assert body["display_name"] == "Silinmiş kullanıcı"
 
 
@@ -138,7 +191,135 @@ def test_uyenin_kisisel_alani_gelir_ekip_alani_karismaz(client: TestClient, engi
 
     assert len(items) == 1
     assert items[0]["personal_workspace_id"] != str(team)
-    assert client.get(f"/v1/admin/users/{user_id}").json() == items[0]
+    detail = client.get(f"/v1/admin/users/{user_id}").json()
+    assert detail == items[0] | {"email_available": True}
+
+
+def _names(client: TestClient, query: str) -> list[str]:
+    return [user["display_name"] for user in _search(client, query=query)["items"]]
+
+
+def test_eposta_listede_ve_ayrintida_gorunur(
+    client: TestClient, engine: Engine, keycloak: Keycloak
+) -> None:
+    ayse = _add(engine, "Ayşe")
+    _add(engine, "Keycloak'ta olmayan", NOW - timedelta(days=1))
+    keycloak.emails = {f"kc-{ayse}": "ayse@ornek.com"}
+
+    assert [user["email"] for user in _search(client)["items"]] == ["ayse@ornek.com", None]
+    assert len(keycloak.searches) == 1
+    assert client.get(f"/v1/admin/users/{ayse}").json()["email"] == "ayse@ornek.com"
+
+
+def test_arama_epostaya_da_ada_da_bakar(
+    client: TestClient, engine: Engine, keycloak: Keycloak
+) -> None:
+    by_email = _add(engine, "Deniz")
+    _add(engine, "Örnek Kişi", NOW - timedelta(days=1))
+    _add(engine, "Başkası")
+    keycloak.emails = {f"kc-{by_email}": "deniz@ornek.com"}
+
+    assert _names(client, "ORNEK") == ["Deniz"]
+    assert _names(client, "örnek") == ["Örnek Kişi"]
+    # Aramada gelen e-posta yeniden sorulmaz.
+    items = _search(client, query="deniz@ornek")["items"]
+    assert items[0]["email"] == "deniz@ornek.com"
+    assert keycloak.searches[-1] == "*deniz@ornek*"
+
+
+@pytest.mark.parametrize("query", ["ışık", "IŞIK", "işik", "ipek ışık", '"Işık*'])
+def test_turkce_harfler_ve_kelime_sirasi_aramayi_bozmaz(
+    client: TestClient, engine: Engine, query: str
+) -> None:
+    _add(engine, "Işık İpek")
+    _add(engine, "Işıl Kaya")
+
+    assert _names(client, query) == ["Işık İpek"]
+
+
+def test_ozel_isaretler_joker_sayilmaz(client: TestClient, engine: Engine) -> None:
+    _add(engine, "Ayşe")
+    _add(engine, "Yüzde %50")
+
+    assert _names(client, "%5") == ["Yüzde %50"]
+    assert _names(client, "__") == []
+
+
+def test_kimlik_yazilinca_sahibi_bulunur(client: TestClient, engine: Engine) -> None:
+    user_id = _add(engine, "Ayşe")
+    _add(engine, "Başkası")
+    workspace_id = client.get(f"/v1/admin/users/{user_id}").json()["personal_workspace_id"]
+
+    assert _names(client, str(user_id)) == ["Ayşe"]
+    assert _names(client, workspace_id) == ["Ayşe"]
+
+
+def test_hesabini_silen_epostasiyla_bulunmaz(
+    client: TestClient, engine: Engine, keycloak: Keycloak
+) -> None:
+    deleted = _add(engine, "Ayşe", deleted_at=NOW)
+    keycloak.emails = {f"kc-{deleted}": "yilmaz@ornek.com"}
+
+    assert _names(client, "yilmaz") == []
+    assert _search(client, query="ayşe")["items"][0]["email"] is None
+
+
+def test_cok_kisi_uyarsa_eksik_oldugu_soylenir(
+    client: TestClient, engine: Engine, keycloak: Keycloak
+) -> None:
+    keycloak.emails = {f"kc-{number}": f"{number}@ornek.com" for number in range(101)}
+
+    assert _search(client, query="ornek")["is_partial"] is True
+    assert _search(client, query="77@")["is_partial"] is False
+
+
+@pytest.mark.parametrize("query", ["", "  ", "a", "**", '"*a'])
+def test_cok_kisa_arama_422_alir(client: TestClient, query: str) -> None:
+    response = client.post("/v1/admin/users/search", json={"query": query})
+
+    assert response.status_code == 422
+    assert response.json()["errors"] == [{"field": "query", "code": "too_short"}]
+
+
+@pytest.mark.usefixtures("restored_logging")
+@pytest.mark.parametrize("failure", ["yetki yok", "kapalı", "asılı"])
+def test_keycloak_cevap_vermezse_liste_epostasiz_gelir(
+    client: TestClient,
+    engine: Engine,
+    keycloak: Keycloak,
+    failure: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    user_id = _add(engine, "Ayşe")
+    keycloak.emails = {f"kc-{user_id}": "gizli@ornek.com"}
+    keycloak.status = {"yetki yok": 403, "kapalı": 503}.get(failure, 200)
+    keycloak.hangs = failure == "asılı"
+    configure_logging(service="account", level="DEBUG")
+
+    for query in (None, "ayşe", "gizli@ornek.com"):
+        started = time.monotonic()
+        body = _search(client, query=query)
+        assert time.monotonic() - started < 4
+        assert body["emails_available"] is False
+        assert len(body["items"]) == (0 if query == "gizli@ornek.com" else 1)
+    assert client.get(f"/v1/admin/users/{user_id}").json()["email_available"] is False
+    assert "gizli" not in capsys.readouterr().err
+
+
+def test_panelin_hatalari_uye_girisini_durdurmaz(
+    app: FastAPI, client: TestClient, keycloak: Keycloak, engine: Engine
+) -> None:
+    """Panelin devresi açılsa da girişin kullandığı bağlantı çalışmaya devam eder."""
+    _add(engine, "Ayşe")
+    keycloak.status = 503
+    for _ in range(6):
+        _search(client)
+    assert len(keycloak.searches) == 5
+
+    app.dependency_overrides[current_identity] = lambda: Identity("kc-yeni", "Yeni Üye")
+    with_login = client.post("/v1/me")
+
+    assert with_login.status_code == 201
 
 
 def test_olmayan_uye_404_alir(client: TestClient) -> None:
