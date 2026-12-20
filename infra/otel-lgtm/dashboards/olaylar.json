@@ -475,6 +475,112 @@
         ]
       },
       "options": {}
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Defter kontrolü",
+      "description": "billing saatte bir defteri okur. Sıfırdan büyük sayı, elle bakılacak kayıt demektir. Anlamları services/billing/README.md dosyasında.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (check) (codit_billing_ledger_findings)",
+          "instant": true,
+          "legendFormat": "{{check}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Veri yok",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "negative_grant"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Eksiye düşen kredi"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "reservation_mismatch"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Tutarı tutmayan rezerv"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "missing_result"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Sonucu gelmeyen iş"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "counter_drift"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Kayan günlük sayaç"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
     }
   ]
 }
