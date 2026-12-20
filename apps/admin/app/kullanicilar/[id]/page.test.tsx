@@ -118,6 +118,32 @@ test.each([
   expect(fieldOf("E-posta")).toBe(text);
 });
 
+test("yalnızca kalanı olan ve satın alınmamış kredi geri alınabilir", async () => {
+  const items = [
+    entry({ id: "1" }),
+    entry({ id: "2", source: "adjustment" }),
+    entry({ id: "3", source: "pack" }),
+    entry({ id: "4", remaining_millicredits: 0 }),
+    entry({ id: "5", type: "revoke", remaining_millicredits: null }),
+  ];
+  await open({ [`${CREDITS}/credit-entries`]: () => Response.json({ items, next_cursor: null }) });
+  const rows = screen.getAllByRole("row").slice(1);
+  const buttons = rows.map((row) => within(row).queryAllByRole("button").length);
+  expect(buttons).toEqual([1, 1, 0, 0, 0]);
+});
+
+test("hesabını silen üyenin kredisi değiştirilemez", async () => {
+  const deleted = {
+    ...user(),
+    email: null,
+    email_available: true,
+    deleted_at: "2026-12-19T10:00:00Z",
+  };
+  await open({ [`/v1/admin/users/${ID}`]: () => Response.json(deleted) });
+  expect(screen.queryByRole("button", { name: "Kredi ver" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /geri al/ })).toBeNull();
+});
+
 test("olmayan üyenin sayfası açılmaz", async () => {
   const opened = open({ [`/v1/admin/users/${ID}`]: () => problem(404, "not_found") });
   await expect(opened).rejects.toThrow(/404|NOT_FOUND/);

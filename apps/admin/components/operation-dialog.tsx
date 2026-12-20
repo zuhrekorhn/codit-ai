@@ -25,7 +25,8 @@ type Props<Request> = {
   read: (form: FormData) => { request: Request } | { errors: FieldErrors };
   send: (request: Request) => Promise<Outcome>;
   onClose: () => void;
-  returnFocus: () => HTMLElement | null;
+  // Pencere kapanınca klavyenin gideceği yer.
+  returnFocus: (isDone: boolean) => HTMLElement | null;
   children: (errors: FieldErrors) => ReactNode;
 };
 
@@ -73,7 +74,7 @@ export function OperationDialog<Request>(props: Props<Request>) {
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          props.returnFocus()?.focus();
+          props.returnFocus(done !== null)?.focus();
         }}
       >
         {done ? (
