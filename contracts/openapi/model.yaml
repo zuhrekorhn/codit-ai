@@ -13,8 +13,8 @@ info:
     son olay gerçek maliyeti, fiyatın kopyasını ve seçimin nasıl yapıldığını taşır.
     chat bunları değiştirmeden message.completed ya da message.failed olayına koyar.
 
-    media-jobs'un geçit ve birim fiyatı aldığı iç uç bu dosyada henüz yok. Görsel
-    üretimiyle birlikte Faz 8'de eklenecek.
+    media-jobs'un geçit, fiyat kopyası ve görsel tahmini aldığı iç uç bu dosyada henüz yok.
+    #351'de eklenecek. Akışı media-jobs.yaml ve ADR 0015 anlatıyor.
 
     Mesaj içerikleri bu servisten geçer ama saklanmaz ve log'a yazılmaz.
 

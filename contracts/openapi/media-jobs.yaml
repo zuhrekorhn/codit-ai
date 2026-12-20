@@ -1,0 +1,381 @@
+openapi: 3.1.0
+info:
+  title: Codit AI — media-jobs servisi
+  version: 0.1.0
+  description: >
+    Görsel işleri ve dosyalar. Video sonra gelecek. Veri modeli: services/media-jobs/SCHEMA.md.
+    Kararlar: docs/adr/0015-gorsel-isleri-ve-dosyalar.md. Ortak kurallar: README.md.
+
+    Akış. chat bir görsel cevabı için bu servise iki kez gelir. Bu, metin cevabındaki tahmin ve
+    cevap isteğinin karşılığıdır:
+
+    1. createJob. media-jobs modelin geçidini, fiyatının kopyasını ve en kötü durumdaki tutarı
+       model'den alır. İşi reserving durumunda yazar, sonra billing'den yer ayırır. Bu çağrıda
+       istek metni yoktur.
+
+    2. chat kullanıcı mesajını ve pending cevabı tek transaction'da yazar. Transaction kaybederse ya
+       da sonucu belirsizse cancelJob'u çağırır.
+
+    3. startJob. İstek metni yalnızca burada gelir. media-jobs görseli API sürecindeki bir görevde
+       üretir. Metni hiçbir tabloya, log'a ya da olaya yazmaz.
+
+    Sonuç media.completed ya da media.failed olayıyla gelir. Görsel mesajının son durumunu
+    media-jobs belirler. chat bunu olaydan öğrenir. Olay gecikirse bekçi görevi getJobByMessage ile
+    okur.
+
+    Değişmez kural. reserving durumundan çıkan, yani billing'e dokunan her iş tam olarak bir
+    media.* olayıyla biter. Hiç başlamadan kapanan iş de buna dahildir: media.failed, not_started,
+    tutar 0. Reddedilen create isteği (402, 429) satır bırakmaz ve olay üretmez.
+
+    Doğal anahtar. Bütün iç uçlar chat'in cevap mesajının kimliğiyle (message_id) çalışır
+    (README.md §3, "Servisler arası çağrılar"). Kullanıcıdan gelen Idempotency-Key'i chat saklar.
+    Aynı isteğin tekrarı buraya aynı message_id ile gelir ve ikinci bir iş, ikinci bir rezerv ya da
+    ikinci bir görsel üretmez. chat cevabın kaybolduğu bir çağrıyı job_id'yi bilmeden de
+    tekrarlayabilir ya da iptal edebilir.
+
+    Süreler. İşin süre sınırı 5 dakikadır. media-jobs-worker 2 dakikadan eski reserving ve
+    reserved işleri not_started, başlamasının üzerinden 6 dakika geçen running işleri interrupted
+    olarak kapatır. En kötü durumda bir iş 2 + 6 dakika ve bir süpürme aralığı içinde biter. Bu,
+    chat'in bekçi görevinin 10 dakikalık bekleme süresinden kısadır.
+
+    Durum değişiklikleri koşulludur (UPDATE … WHERE status = …). Üretici ile süpürme ya da start ile
+    cancel aynı anda yazarsa ilk yazan kazanır, kaybeden hiçbir şey yazmaz.
+
+    Bu servise özel hata kodları: job_conflict (409, aynı message_id başka bir istekle geldi),
+    job_cancelled (409, message_id için önceden iptal izi var), job_started (409, iş başladı,
+    iptal edilemez), job_closed (409, iş bitti ya da hiç başlamadan kapandı), model_not_available
+    (422, model yok, aktif değil ya da görsel modeli değil). billing'in kodları (402
+    insufficient_credit, 409 workspace_closed, 429 günlük fren kodları) olduğu gibi döner.
+servers:
+  - url: /
+paths:
+  /internal/jobs:
+    post:
+      operationId: createJob
+      summary: Görsel için yer ayırır, işi açar (yalnızca chat)
+      description: >
+        Sıra şöyledir:
+
+        1. Açık işlerin sayısı genel sınırdaysa 503 döner ve satır yazılmaz. Sayı veritabanından
+           okunur, bütün kopyaların reserving, reserved ve running işlerini sayar.
+
+        2. model'den geçit, fiyat kopyası ve en kötü durumdaki tutar alınır. En kötü durum,
+           4.000 karakterlik metin için karakter başına 1 token ile o boyut ve kalitenin görsel
+           token'ıdır. Model yoksa, aktif değilse ya da görsel modeli değilse 422
+           model_not_available döner.
+
+        3. İş reserving durumunda yazılır. Satır billing'den önce yazılır. Böylece tekrarlanan
+           istek ikinci bir rezerv açmaz.
+
+        4. billing'den yer ayrılır: source = media, ref_id = job_id, kind = image,
+           max_duration_seconds = 300. 402 ya da 429 dönerse satır silinir ve billing'in problem
+           gövdesi aynen döner. Görselde cevap kısaltılmaz, bu yüzden 402'deki available_cost
+           kullanılmaz.
+
+        5. İş reserved olur ve 201 döner.
+
+        Aynı message_id aynı gövdeyle tekrar gelirse var olan iş 200 ile döner. İş reserving
+        durumunda kalmışsa billing çağrısı saklanan değerlerle tekrarlanır, billing de tekrarı
+        tanır. Gövde farklıysa 409 job_conflict döner. message_id için iptal izi varsa 409
+        job_cancelled döner. Gövdedeki bütün alanlar aynıysa istek aynıdır.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/JobRequest" }
+      responses:
+        "200":
+          description: Aynı istek için iş daha önce açılmıştı.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } }
+        "201":
+          description: Yer ayrıldı, iş açıldı. Görsel henüz üretilmiyor.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "402":
+          description: Kredi yetmiyor (insufficient_credit). billing'in gövdesi.
+          content:
+            application/problem+json:
+              schema: { $ref: "billing.yaml#/components/schemas/InsufficientCreditProblem" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "409":
+          description: job_conflict, job_cancelled ya da workspace_closed.
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "billing.yaml#/components/responses/SpendingLimited" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /internal/jobs/by-message/{message_id}:
+    parameters:
+      - $ref: "#/components/parameters/MessageId"
+    get:
+      operationId: getJobByMessage
+      summary: Cevap mesajının işini döner (yalnızca chat)
+      description: >
+        chat'in bekçi görevi, olayı gelmeyen görsel mesajının son durumunu buradan okur ve mesaja
+        koşullu yazar. İş hâlâ sürüyorsa bekler. 404 işin hiç açılmadığını gösterir. İptal izi de
+        404 döner.
+      security: [{ serviceBearer: [] }]
+      responses:
+        "200":
+          description: İş.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /internal/jobs/start:
+    post:
+      operationId: startJob
+      summary: İstek metnini alır, görseli üretmeye başlar (yalnızca chat)
+      description: >
+        Yalnızca reserved işte görsel üretimi başlar ve 202 döner. İş running olur. Görseli bu
+        isteği alan süreçteki bir görev üretir. İstek metni yalnızca o görevin belleğinde durur.
+
+        - İş running ise ikinci kez başlatılmaz, 200 ile işin son hali döner.
+        - İş completed ya da failed ise 409 job_closed döner. chat olayı bekler.
+        - İş yoksa 404 döner. İptal izi de 404 döner.
+        - Bu süreçte aynı anda üretilen görsel sayısı sınırdaysa 503 döner ve iş reserved kalır.
+          Sınır süreç başınadır. chat en fazla 2 kez daha dener, istek başka bir kopyaya
+          düşebilir. Yine olmazsa cancelJob'u çağırır.
+        - Model rezervden sonra pasifleştiyse iş failed (not_started) olur, olay yayınlanır ve
+          409 job_closed döner.
+
+        Metin boşsa ya da 4.000 karakterden uzunsa 422 validation_failed döner (empty, too_long).
+        Rezervdeki en kötü durum tutarı bu sınıra göre hesaplanmıştır.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartRequest" }
+      responses:
+        "200":
+          description: İş zaten başlamıştı.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } }
+        "202":
+          description: Görsel üretilmeye başladı.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "common.yaml#/components/responses/Conflict" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /internal/jobs/cancel:
+    post:
+      operationId: cancelJob
+      summary: Başlamamış işi kapatır, ayrılan yeri geri verir (yalnızca chat)
+      description: >
+        chat'in transaction'ı kaybettiğinde, sonucu belirsiz kaldığında ya da startJob hiç
+        başaramadığında çağrılır.
+
+        - İş reserving ya da reserved ise billing rezervi iptal edilir. İş failed (not_started)
+          olur ve media.failed yayınlanır, tutar 0. chat transaction'ı aslında yazıldıysa mesaj
+          bu olayla kapanır.
+        - message_id için iş yoksa iptal izi bırakılır. Sonradan gelen createJob 409
+          job_cancelled alır. billing'e dokunulmadığı için olay çıkmaz.
+        - İş zaten kapanmışsa bir şey değişmez.
+
+        Bu üç durumda cevap 204'tür. İş running ise 409 job_started döner. Başlamış görsel
+        durdurulamaz, chat olayı ya da bekçinin okumasını bekler.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message_id]
+              properties:
+                message_id: { type: string, format: uuid }
+      responses:
+        "204": { description: Başlamamış iş yok. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "409": { $ref: "common.yaml#/components/responses/Conflict" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/workspaces/{workspace_id}/files/{file_id}/content:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+      - { name: file_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getFileContent
+      summary: Dosyanın kendisini döner
+      description: >
+        Dosya şifresi çözülerek bu cevapla gelir. İmzalı ya da herkese açık bir adres yoktur.
+        Tarayıcı dosyayı kendi sitemizin adresinden, oturum çereziyle ister. İstek arayüzün
+        sunucusundan ve gateway'den geçer (ADR 0015).
+
+        Dosya o çalışma alanına ait değilse ya da silinmişse 404 döner. Misafirin dosyası yoktur.
+
+        Cevabın başlıkları:
+
+        - Content-Type kayıtlı türdür, yalnızca image/png, image/jpeg ya da image/webp olabilir.
+        - X-Content-Type-Options: nosniff.
+        - Content-Security-Policy: sandbox; default-src 'none'. Dosya doğrudan açılsa bile içinde
+          betik çalışmaz.
+        - Cache-Control: private. Dosya değişmez, bu yüzden tarayıcı onu bir süre saklayabilir.
+        - download=true ise Content-Disposition: attachment.
+      security: [{ userBearer: [] }]
+      parameters:
+        - { name: download, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: Dosyanın baytları.
+          headers:
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+            Content-Security-Policy: { schema: { type: string } }
+            Cache-Control: { schema: { type: string } }
+            Content-Disposition:
+              description: Yalnızca download=true ise gelir.
+              schema: { type: string }
+          content:
+            image/png: { schema: { type: string, contentMediaType: image/png } }
+            image/jpeg: { schema: { type: string, contentMediaType: image/jpeg } }
+            image/webp: { schema: { type: string, contentMediaType: image/webp } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/workspaces/{workspace_id}/media/estimate:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+    get:
+      operationId: estimateMedia
+      summary: Görsel oluşturmadan önce yaklaşık krediyi döner
+      description: >
+        Arayüz boyut ve kalite seçilince yaklaşık krediyi gösterir. Tutar tipik tutardır, yani
+        o boyut ve kalitenin görsel token'ı ile kısa bir metindir. Rezerv en kötü durumla açılır.
+        Bu yüzden rezerv biraz daha büyük olabilir, kesinleşen tutar ise tipik tutara yakındır.
+
+        Tutarı model hesaplar, krediye billing çevirir (billing.yaml, /internal/quotes). Bu servis
+        çeviri oranını bilmez. Aynı seçeneklerin cevabı kısa süre önbellekte tutulur.
+
+        Model yoksa, aktif değilse ya da görsel modeli değilse 422 model_not_available döner.
+        model_id gönderilmezse varsayılan görsel modeli kullanılır.
+      security: [{ userBearer: [] }]
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [image] } }
+        - { name: aspect, in: query, required: true, schema: { $ref: "#/components/schemas/ImageAspect" } }
+        - { name: quality, in: query, required: true, schema: { $ref: "#/components/schemas/ImageQuality" } }
+        - { name: model_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Yaklaşık tutar.
+          content: { application/json: { schema: { $ref: "#/components/schemas/MediaEstimate" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+components:
+  securitySchemes:
+    userBearer: { $ref: "common.yaml#/components/securitySchemes/userBearer" }
+    serviceBearer: { $ref: "common.yaml#/components/securitySchemes/serviceBearer" }
+
+  parameters:
+    MessageId:
+      name: message_id
+      in: path
+      required: true
+      description: chat'teki cevap (assistant) mesajının kimliği.
+      schema: { type: string, format: uuid }
+
+  schemas:
+    ImageAspect:
+      type: string
+      enum: [square, landscape, portrait]
+      description: >
+        Görselin oranı. Piksel boyutunu katalog modele göre seçer. OpenAI'da 1024x1024, 1536x1024
+        ve 1024x1536.
+    ImageQuality:
+      type: string
+      enum: [low, medium]
+      description: auto yoktur, çünkü tutar önceden bilinmez. high ölçülünce eklenecek.
+    ImageOptions:
+      type: object
+      description: >
+        Üretim ayarları. Yalnızca sabit değerler taşır, serbest metin taşımaz. Bu ayarlar olaya da
+        kopyalanır.
+      additionalProperties: false
+      required: [aspect, quality]
+      properties:
+        aspect: { $ref: "#/components/schemas/ImageAspect" }
+        quality: { $ref: "#/components/schemas/ImageQuality" }
+
+    JobRequest:
+      type: object
+      required: [message_id, conversation_id, workspace_id, user_id, model_id, kind, options]
+      properties:
+        message_id: { type: string, format: uuid, description: chat'in önceden ürettiği cevap mesajı kimliği. }
+        conversation_id: { type: string, format: uuid, description: Sohbet silinince dosyalar bu kimlikle bulunur. }
+        workspace_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        model_id: { type: [string, "null"], format: uuid, description: Kullanıcının seçtiği görsel modeli. null ise varsayılan görsel modeli. }
+        kind: { type: string, enum: [image] }
+        options: { $ref: "#/components/schemas/ImageOptions" }
+
+    StartRequest:
+      type: object
+      required: [message_id, prompt]
+      properties:
+        message_id: { type: string, format: uuid }
+        prompt:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          description: >
+            Kullanıcının görsel için yazdığı metin. Yalnızca bu mesajın metnidir, sohbet geçmişi
+            gönderilmez. Saklanmaz, log'a ve olaya yazılmaz.
+
+    JobStatus:
+      type: string
+      enum: [reserving, reserved, running, completed, failed]
+      description: >
+        reserving: satır yazıldı, billing'in cevabı bekleniyor. reserved: yer ayrıldı, istek metni
+        bekleniyor. running: görsel üretiliyor. completed ve failed son durumlardır. Durum yalnızca
+        ileri gider.
+
+    Job:
+      type: object
+      required:
+        [id, message_id, conversation_id, workspace_id, model_id, kind, options, status, error_code,
+         estimated_cost, cost, platform_cost, file_ids, created_at, started_at, finished_at]
+      properties:
+        id: { type: string, format: uuid, description: İşin kimliği. billing rezervinde ref_id'dir. }
+        message_id: { type: string, format: uuid }
+        conversation_id: { type: string, format: uuid }
+        workspace_id: { type: string, format: uuid }
+        model_id: { type: string, format: uuid, description: Gerçekte kullanılan model. }
+        kind: { type: string, enum: [image] }
+        options: { $ref: "#/components/schemas/ImageOptions" }
+        status: { $ref: "#/components/schemas/JobStatus" }
+        error_code:
+          type: [string, "null"]
+          enum: [provider_error, timeout, rejected, interrupted, not_started, save_failed, null]
+          description: status failed ise dolu. Anlamları contracts/events/README.md, Hata kodları tablosunda.
+        estimated_cost: { type: integer, format: int64, minimum: 0, description: "Rezervdeki en kötü durum tutarı, USD mikro-cent." }
+        cost: { type: [integer, "null"], format: int64, minimum: 0, description: "Olaydaki cost. İş bitmediyse null." }
+        platform_cost: { type: [integer, "null"], format: int64, minimum: 0, description: "Olaydaki platform_cost. İş bitmediyse null." }
+        file_ids:
+          type: array
+          items: { type: string, format: uuid }
+          description: Üretilen dosyalar. Yalnızca completed işte doludur. chat bunları mesajın parçalarına yazar.
+        created_at: { type: string, format: date-time }
+        started_at: { type: [string, "null"], format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+
+    MediaEstimate:
+      type: object
+      required: [model_id, kind, options, estimated_cost, estimated_millicredits]
+      properties:
+        model_id: { type: string, format: uuid }
+        kind: { type: string, enum: [image] }
+        options: { $ref: "#/components/schemas/ImageOptions" }
+        estimated_cost: { type: integer, format: int64, minimum: 0, description: "Tipik tutar, USD mikro-cent." }
+        estimated_millicredits: { type: integer, format: int64, minimum: 0, description: "Aynı tutarın billing'in çevirdiği kredi karşılığı." }

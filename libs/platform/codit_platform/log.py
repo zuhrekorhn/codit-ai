@@ -32,9 +32,13 @@ SENSITIVE_KEYS = frozenset(
         "email",
         "ip",
         "ip_address",
+        # Görsel sağlayıcıları metni değiştirip geri verebilir (revised_prompt) ya da ayrıca
+        # "olmasın" metni isteyebilir (negative_prompt). İkisi de kullanıcının metnidir.
+        "negative_prompt",
         "password",
         "phone",
         "prompt",
+        "revised_prompt",
         "text",
         "title",
         "token",

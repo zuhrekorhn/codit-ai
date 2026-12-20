@@ -64,6 +64,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bir tutarın kredi karşılığını döner (yalnızca media-jobs)
+         * @description Arayüz görseli oluşturmadan önce yaklaşık krediyi gösterir (media-jobs.yaml, estimateMedia). Kredi birimini yalnızca billing bildiği için çeviriyi de billing yapar. Yuvarlama kesinleştirmedekiyle aynıdır, tutar milikrediye yukarı yuvarlanır.
+         *     Uç hiçbir şey yazmaz ve çalışma alanına bakmaz. Aynı tutar hep aynı cevabı alır, bu yüzden çağıran cevabı önbellekte tutabilir.
+         */
+        post: operations["quoteCost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{workspace_id}/credits": {
         parameters: {
             query?: never;
@@ -617,6 +638,42 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    quoteCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int64
+                     * @description USD mikro-cent.
+                     */
+                    estimated_cost: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Kredi karşılığı. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: int64 */
+                        estimated_millicredits: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getCredits: {

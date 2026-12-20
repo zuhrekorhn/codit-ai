@@ -132,6 +132,9 @@ MEMBER = "message.completed.v1/valid-member-auto.json"
 MANUAL = "message.completed.v1/valid-member-manual-cancelled.json"
 TRIAL = "message.completed.v1/valid-trial.json"
 TRIED = "model.tried.v1/valid-answered.json"
+IMAGE = "media.completed.v1/valid-image.json"
+MEDIA_FAILED = "media.failed.v1/valid.json"
+NOT_STARTED = "media.failed.v1/valid-not-started.json"
 
 INVALID_CASES = {
     "üye mesajında rezerv boş olamaz": changed(MEMBER, set_payload("reservation_id", None)),
@@ -174,9 +177,16 @@ INVALID_CASES = {
     ),
     "denemenin token sayıları yarım olamaz": changed(TRIED, set_payload("output_tokens", None)),
     "denemenin notları eksik olamaz": changed(TRIED, drop_payload("cost_notes")),
-    "bilinmeyen medya türü": changed(
-        "media.completed.v1/valid-image.json", set_payload("kind", "audio")
+    "bilinmeyen medya türü": changed(IMAGE, set_payload("kind", "audio")),
+    "token fiyatında birim fiyatı olamaz": changed(IMAGE, set_payload("unit_price", 4000000)),
+    "token fiyatında token sayısı boş olamaz": changed(IMAGE, set_payload("output_tokens", None)),
+    "bilinmeyen görsel kalitesi": changed(
+        IMAGE, set_payload("options", {"aspect": "square", "quality": "auto"})
     ),
+    "tamamlanan görselin dosyası olmalı": changed(IMAGE, set_payload("file_ids", [])),
+    "bilinmeyen görsel hata kodu": changed(MEDIA_FAILED, set_payload("error_code", "oops")),
+    "başlamayan işin tutarı olamaz": changed(NOT_STARTED, set_payload("platform_cost", 1)),
+    "başlamayan işin token'ı olamaz": changed(NOT_STARTED, set_payload("input_tokens", 0)),
     "payload eksik": changed(
         "user.registered.v1/valid-without-trial.json", lambda event: event.pop("payload")
     ),

@@ -1,0 +1,35 @@
+{
+  "event_id": "0193f2a1-7c4e-7b20-9a51-3e8d2c1f0a12",
+  "event_type": "media.failed",
+  "event_version": 1,
+  "occurred_at": "2026-12-21T09:57:00Z",
+  "producer": "media-jobs",
+  "trace_id": "f69ad3e02234f85b5e79ada8b9b953b7",
+  "payload": {
+    "job_id": "a9b8c7d6-e5f4-4a3b-9c2d-1e0f9a8b7c04",
+    "message_id": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e09",
+    "conversation_id": "d2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f06",
+    "workspace_id": "8a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c81",
+    "user_id": "6f1c2a9e-3b7d-4e21-8c5a-1d2e3f4a5b61",
+    "reservation_id": null,
+    "model_id": "f4a5b6c7-d8e9-4f0a-9b2c-3d4e5f6a7b04",
+    "kind": "image",
+    "options": {
+      "aspect": "square",
+      "quality": "medium"
+    },
+    "pricing": "token",
+    "unit": null,
+    "unit_count": null,
+    "unit_price": null,
+    "input_per_mtok": 500000000,
+    "output_per_mtok": 3000000000,
+    "error_code": "not_started",
+    "input_tokens": null,
+    "output_tokens": null,
+    "cost": 0,
+    "platform_cost": 0,
+    "cost_notes": [],
+    "latency_ms": null
+  }
+}
