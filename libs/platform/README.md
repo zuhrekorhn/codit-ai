@@ -27,6 +27,8 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.redis_client`: Redis bağlantısı. `create_redis` istemciyi en fazla 50 bağlantılık bir havuzla kurar. Havuz doluysa istek, verilen süre kadar sıra bekler.
 - `codit_platform.rate_limit`: hız sınırı. `RedisRateLimiter` bir isteği Redis'te sayar ve sınır dolduysa kaç saniye bekleneceğini döner. Ayrıntısı aşağıda.
 - `codit_platform.telemetry`: izleme (OpenTelemetry). `configure_telemetry` her isteğe bir iz açar, `current_trace_id` o anki isteğin izinin kimliğini verir. Ayrıntısı aşağıda.
+- `codit_platform.gauges`: ölçümler. `LatestGauge` son okunan sayıyı dakikada bir gönderir. `run_every` ile çalışan her işin ve relay'in son başarılı turunun zamanı da kendiliğinden ölçülür (`codit_task_last_success_seconds`).
+- `codit_platform.outbox_gauges`: giden kutusunda bekleyen olay sayısını ve en eski olayın gecikmesini 30 saniyede bir ölçer. Kutu okunamazsa eski sayı gönderilmez, panoda "veri yok" görünür.
 
 ## İzleme
 

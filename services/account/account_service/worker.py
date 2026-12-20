@@ -12,6 +12,7 @@ import asyncio
 
 from codit_platform.cleanup import INTERVAL_SECONDS, run_cleanup
 from codit_platform.db import create_engine
+from codit_platform.outbox_gauges import run_outbox_gauges
 from codit_platform.outbox_relay import EXCHANGE, run_relay
 from codit_platform.worker import run_every, run_worker
 
@@ -31,7 +32,7 @@ ERASE_TURN_SECONDS = 600.0
 async def run(
     settings: AccountWorkerSettings, stop: asyncio.Event, *, exchange: str = EXCHANGE
 ) -> None:
-    """stop işaretlenene kadar dört işi birlikte sürdürür. Relay çökerse süreç de kapanır."""
+    """stop işaretlenene kadar beş işi birlikte sürdürür. Relay çökerse süreç de kapanır."""
     engine = create_engine(settings.database_url.get_secret_value())
     keycloak = open_identity_provider(
         str(settings.keycloak_url), settings.keycloak_client_secret.get_secret_value()
@@ -67,6 +68,7 @@ async def run(
                     turn_timeout=ERASE_TURN_SECONDS,
                 )
             )
+            tasks.create_task(run_outbox_gauges(engine, outbox, stop))
             tasks.create_task(run_cleanup(cleanup_steps(engine), stop))
     finally:
         await engine.dispose()

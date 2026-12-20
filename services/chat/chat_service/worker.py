@@ -15,6 +15,7 @@ from codit_platform.cleanup import run_cleanup
 from codit_platform.consumer import Event, Handlers, run_consumer
 from codit_platform.db import create_engine
 from codit_platform.http_client import ServiceClient, ServiceTokenProvider
+from codit_platform.outbox_gauges import run_outbox_gauges
 from codit_platform.outbox_relay import EXCHANGE, run_relay
 from codit_platform.worker import run_every, run_worker
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -70,7 +71,7 @@ async def run(
     queue: str = QUEUE,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> None:
-    """stop işaretlenene kadar beş işi birlikte sürdürür. Relay ya da dinleyici çökerse
+    """stop işaretlenene kadar altı işi birlikte sürdürür. Relay ya da dinleyici çökerse
     süreç de kapanır.
 
     transport yalnızca testlerde verilir, Keycloak ile model'in yerine geçer.
@@ -133,6 +134,7 @@ async def run(
                     turn_timeout=LATE_SPENDING_TURN_SECONDS,
                 )
             )
+            tasks.create_task(run_outbox_gauges(engine, outbox, stop))
             tasks.create_task(run_cleanup(cleanup_steps(engine), stop))
     finally:
         await model.aclose()
