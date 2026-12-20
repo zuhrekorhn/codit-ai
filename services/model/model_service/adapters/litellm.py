@@ -161,8 +161,8 @@ class LiteLLMGateway:
             await client.aclose()
         await self._directory.aclose()
 
-    async def knows(self, model: str) -> bool:
-        response = await self._directory.get("/v1/models")
+    async def knows(self, model: str, *, retry: bool = True) -> bool:
+        response = await self._directory.get("/v1/models", retry=retry)
         if response.status_code != 200:
             # Modele istek gitmez. Hata modelde değil LiteLLM'de ya da ayarımızdadır.
             logger.error("litellm.list_refused", extra={"status": response.status_code})

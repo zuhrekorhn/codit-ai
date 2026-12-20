@@ -27,9 +27,10 @@ class ModelGateway(Protocol):
 
 
 class ModelDirectory(Protocol):
-    async def knows(self, model: str) -> bool:
+    async def knows(self, model: str, *, retry: bool = True) -> bool:
         """Geçitte bu adla tanımlı bir model var mı?
 
-        Geçide ulaşılamazsa hata fırlatır ve istek 503 service_unavailable ile biter.
+        Geçide ulaşılamazsa hata fırlatır ve istek 503 service_unavailable ile biter. retry=False
+        ise geçici hatada tekrar denenmez; kısa süre sınırı olan istek bunu kullanır.
         """
         ...

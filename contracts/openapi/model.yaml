@@ -370,7 +370,8 @@ paths:
       summary: Modele kısa bir deneme isteği gönderir (admin)
       description: >
         Admin modeli açmadan önce çalıştığını görür. Modelin durumu fark etmez ve değişmez.
-        Yalnızca metin modelleri denenir.
+        Metin modelleri ve LiteLLM'deki görsel modelleri denenir. fal'daki görsel modeli
+        için 422 kind_mismatch.
 
         Servis önce modelin geçit adını LiteLLM'in model listesinde arar. LiteLLM olmayan
         ad için 400 döner, sağlayıcı isteği reddedince de 400 gelebilir. İkisi yalnızca
@@ -382,6 +383,21 @@ paths:
         o ayarla, null gönderilirse ayarsız denenir. Gövde ya da alan hiç gönderilmezse
         katalogdaki ayar kullanılır. Gönderilen ayar kaydedilmez. Modelin desteklemediği
         ayar rejected hatası verir.
+
+        Görsel modelinde sabit, kısa bir metinle tek görsel istenir:
+        - Oran ve kalite options alanıyla seçilir, gönderilmezse en ucuz satır (square, low)
+          denenir. Boyut ve görselin token sayısı modelin boyut tablosundan alınır; satır
+          yoksa 422 image_options_incomplete.
+        - Bütün istek 25 saniyeye sığar: model listesine bakmak, olayı yazmak ve görseli
+          beklemek. Liste bu sürede gelmezse modele istek gitmez, olay yazılmaz ve 503
+          döner. Görsel zamanında gelmezse error timeout olur, tutar bilinmez.
+        - Görsel image alanında döner, answer null olur. Görsel saklanmaz.
+        - Sağlayıcı token sayısı göndermezse sayılar katalogdan gelir:
+          usage.estimated_from_catalog true olur.
+        - Görselde 400 (rejected) ücretsiz sayılmaz, cost null olur. OpenAI içerik kuralına
+          takılan isteği de ücretlendirebiliyor.
+        - options metin modeline, reasoning_effort görsel modeline gönderilirse 422
+          validation_failed.
 
         Modelin hatası bu ucun hatası değildir. O durumda da 200 döner, hata error
         alanında yazar. Sağlayıcının hata metni gönderilmez.
@@ -398,8 +414,11 @@ paths:
               type: object
               properties:
                 reasoning_effort:
-                  description: Yalnızca bu denemede kullanılacak ayar.
+                  description: Yalnızca bu denemede kullanılacak ayar. Yalnızca metin modelinde.
                   anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
+                options:
+                  description: Denenecek oran ve kalite. Yalnızca görsel modelinde. null ise square, low.
+                  anyOf: [{ $ref: "common.yaml#/components/schemas/ImageOptions" }, { type: "null" }]
       responses:
         "200":
           description: Denemenin sonucu.
@@ -408,8 +427,10 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "422":
-          description: Model metin modeli değil (kind_mismatch) ya da ayar geçersiz (validation_failed).
-          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+          description: >
+            Model denenemez (kind_mismatch), ayar geçersiz (validation_failed) ya da görselin
+            istenen satırı boyut tablosunda yok (image_options_incomplete).
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ImageOptionsIncompleteProblem" } } }
         "503":
           description: LiteLLM'e ulaşılamıyor, model denenemedi (service_unavailable).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
@@ -1075,7 +1096,7 @@ components:
 
     TryResult:
       type: object
-      required: [error, answer, latency_ms, usage, cost]
+      required: [error, answer, latency_ms, usage, cost, image]
       properties:
         error:
           type: [string, "null"]
@@ -1088,8 +1109,8 @@ components:
         answer:
           type: [string, "null"]
           description: >
-            Modelin cevabı. Hata varsa null. Model sınırın tamamını düşünmeye harcayabilir,
-            o zaman hata olmadan da boş yazı dönebilir.
+            Modelin cevabı. Hata varsa ve görsel modelinde null. Model sınırın tamamını
+            düşünmeye harcayabilir, o zaman hata olmadan da boş yazı dönebilir.
         latency_ms: { type: integer, minimum: 0, description: Cevabın ya da hatanın gelme süresi. }
         usage:
           description: Denemenin token sayıları. Sayı gelmediyse null.
@@ -1102,10 +1123,25 @@ components:
             faturası değildir. 0, ücret beklenmiyor demektir: istek gönderilemedi ya da sağlayıcı
             onu işlemeden reddetti. null, tutar bilinmiyor demektir: cevap zamanında bitmedi,
             yarıda kaldı ya da sağlayıcı çöktü. Sağlayıcı bu durumlarda ücret almış olabilir.
+        image:
+          description: Görsel modelinin ürettiği görsel. Metin modelinde ve hatada null.
+          anyOf: [{ $ref: "#/components/schemas/TryImage" }, { type: "null" }]
+
+    TryImage:
+      type: object
+      required: [content_type, data_base64, width, height]
+      properties:
+        content_type:
+          type: string
+          enum: [image/png, image/jpeg, image/webp]
+          description: Baytların imzasından bulunur, sağlayıcının söylediğinden değil.
+        data_base64: { type: string, description: "Görselin baytları, base64." }
+        width: { type: integer, minimum: 1, description: "İstenen boyut, boyut tablosundan." }
+        height: { type: integer, minimum: 1 }
 
     TryUsage:
       type: object
-      required: [input_tokens, output_tokens, reasoning_tokens, counted_by_gateway]
+      required: [input_tokens, output_tokens, reasoning_tokens, counted_by_gateway, estimated_from_catalog]
       properties:
         input_tokens: { type: integer, minimum: 0 }
         output_tokens: { type: integer, minimum: 0, description: Düşünme token'ları dahildir. }
@@ -1119,6 +1155,11 @@ components:
           description: >
             true ise sağlayıcı sayı göndermedi, sayıları LiteLLM metinden tahmin etti. Düşünme bu
             sayılarda yoktur, gerçek tutar daha yüksek olabilir.
+        estimated_from_catalog:
+          type: boolean
+          description: >
+            true ise görselin sağlayıcısı sayı göndermedi. Görselin token'ı boyut tablosundan,
+            metninki tipik girişten (en çok 200) alındı.
 
     ModelInUseProblem:
       description: model_in_use hatası. Problem'e ek olarak modeli kullanan kuralları taşır.

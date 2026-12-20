@@ -114,7 +114,7 @@ def test_calisan_modelin_cevabi_doner(admin_client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body.pop("latency_ms") >= 0
-    assert body == {"error": None, "answer": "Merhaba", "usage": None, "cost": None}
+    assert body == {"error": None, "answer": "Merhaba", "usage": None, "cost": None, "image": None}
 
 
 def test_denemenin_tokenlari_ve_tutari_doner(
@@ -129,6 +129,7 @@ def test_denemenin_tokenlari_ve_tutari_doner(
         "output_tokens": 50,
         "reasoning_tokens": 40,
         "counted_by_gateway": False,
+        "estimated_from_catalog": False,
     }
     # Örnek modelin fiyatı 1 milyon token için giriş 3 $, çıkış 15 $ (seed.py).
     # 20 x 300 + 50 x 1.500 = 6.000 + 75.000. Düşünme çıkışın içindedir, ayrıca eklenmez.
@@ -308,10 +309,10 @@ def test_deneme_modelin_durumuna_bakmaz_ve_onu_degistirmez(
     assert admin_client.get("/v1/admin/model/audit-logs").json()["items"] == []
 
 
-def test_yalnizca_metin_modeli_denenir(
+def test_video_modeli_denenmez(
     admin_client: TestClient, litellm: FakeLiteLLM, empty_database_url: str
 ) -> None:
-    _set(empty_database_url, kind="image", context_window=None, max_output_tokens=None)
+    _set(empty_database_url, kind="video", context_window=None, max_output_tokens=None)
 
     response = admin_client.post(TRY)
 

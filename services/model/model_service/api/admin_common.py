@@ -26,6 +26,7 @@ from model_service.domain.model_change import (
     InvalidFieldError,
     ModelInUseError,
 )
+from model_service.domain.model_try import TryUnavailableError
 from model_service.domain.price_history import (
     PriceAlreadyEffectiveError,
     PriceExistsError,
@@ -57,6 +58,7 @@ _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     ModelNotActiveError: (422, "model_not_active"),
     RuleNotFoundError: (404, "not_found"),
     RuleRequiredError: (409, "rule_required"),
+    TryUnavailableError: (503, "service_unavailable"),
 }
 
 

@@ -19,6 +19,7 @@ from model_service.adapters.cancellations import RedisCancellations
 from model_service.adapters.catalog import SqlCatalog
 from model_service.adapters.claims import RedisClaims
 from model_service.adapters.litellm import LiteLLMGateway
+from model_service.adapters.litellm_images import LiteLLMImages
 from model_service.adapters.managed_models import SqlManagedModels
 from model_service.adapters.managed_prices import SqlManagedPrices
 from model_service.adapters.managed_rules import SqlManagedRules
@@ -81,6 +82,11 @@ def create_app(
     # Admin'in denemeleri ayrı bağlantıdan gider. Aynı devre kesici kullanılsaydı başarısız
     # denemeler modeli kullanıcılara da kapatırdı.
     admin_litellm = litellm_gateway()
+    admin_images = LiteLLMImages(
+        str(settings.litellm_url),
+        settings.litellm_master_key.get_secret_value(),
+        transport=litellm_transport,
+    )
     catalog = SqlCatalog(engine)
 
     @asynccontextmanager
@@ -89,6 +95,7 @@ def create_app(
         await create_completion.close(SPENDING_CLOSE_SECONDS)
         await litellm.aclose()
         await admin_litellm.aclose()
+        await admin_images.aclose()
         await claims.aclose()
         await cancellations.aclose()
         await spendings.aclose()
@@ -106,7 +113,9 @@ def create_app(
     app.include_router(spending_router(ReadSpending(spendings)))
     managed_models = SqlManagedModels(engine)
     app.include_router(models_router(BrowseModels(managed_models)))
-    try_model = TryModel(managed_models, admin_litellm, admin_litellm, SqlTryEvents(engine))
+    try_model = TryModel(
+        managed_models, admin_litellm, admin_litellm, admin_images, SqlTryEvents(engine)
+    )
     app.include_router(admin_models_router(ManageModels(managed_models), try_model))
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))

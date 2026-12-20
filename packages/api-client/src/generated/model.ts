@@ -209,9 +209,22 @@ export interface paths {
         put?: never;
         /**
          * Modele kısa bir deneme isteği gönderir (admin)
-         * @description Admin modeli açmadan önce çalıştığını görür. Modelin durumu fark etmez ve değişmez. Yalnızca metin modelleri denenir.
+         * @description Admin modeli açmadan önce çalıştığını görür. Modelin durumu fark etmez ve değişmez. Metin modelleri ve LiteLLM'deki görsel modelleri denenir. fal'daki görsel modeli için 422 kind_mismatch.
          *     Servis önce modelin geçit adını LiteLLM'in model listesinde arar. LiteLLM olmayan ad için 400 döner, sağlayıcı isteği reddedince de 400 gelebilir. İkisi yalnızca listeye bakınca ayırt edilir. Ad listede varsa modele sabit, kısa bir mesaj gider. Cevap, düşünme token'ları dahil en fazla 1.000 token olur ve 20 saniye beklenir. Modelin kendi cevap sınırı daha kısaysa o geçerlidir. İstek tekrar denenmez.
          *     Düşünme ayarı kaydedilmeden önce denenebilir. reasoning_effort gönderilirse model o ayarla, null gönderilirse ayarsız denenir. Gövde ya da alan hiç gönderilmezse katalogdaki ayar kullanılır. Gönderilen ayar kaydedilmez. Modelin desteklemediği ayar rejected hatası verir.
+         *     Görsel modelinde sabit, kısa bir metinle tek görsel istenir: - Oran ve kalite options alanıyla seçilir, gönderilmezse en ucuz satır (square, low)
+         *       denenir. Boyut ve görselin token sayısı modelin boyut tablosundan alınır; satır
+         *       yoksa 422 image_options_incomplete.
+         *     - Bütün istek 25 saniyeye sığar: model listesine bakmak, olayı yazmak ve görseli
+         *       beklemek. Liste bu sürede gelmezse modele istek gitmez, olay yazılmaz ve 503
+         *       döner. Görsel zamanında gelmezse error timeout olur, tutar bilinmez.
+         *     - Görsel image alanında döner, answer null olur. Görsel saklanmaz. - Sağlayıcı token sayısı göndermezse sayılar katalogdan gelir:
+         *       usage.estimated_from_catalog true olur.
+         *     - Görselde 400 (rejected) ücretsiz sayılmaz, cost null olur. OpenAI içerik kuralına
+         *       takılan isteği de ücretlendirebiliyor.
+         *     - options metin modeline, reasoning_effort görsel modeline gönderilirse 422
+         *       validation_failed.
+         *
          *     Modelin hatası bu ucun hatası değildir. O durumda da 200 döner, hata error alanında yazar. Sağlayıcının hata metni gönderilmez.
          *     Deneme bir değişiklik olmadığı için denetim kaydına yazılmaz. Gerçek modelde küçük bir ücreti vardır. Her deneme, sonucu ne olursa olsun model.tried olayıyla usage'a bildirilir ve yönetici harcaması olarak kaydedilir. Olayda denemeyi kimin yaptığı ve metinler yoktur.
          */
@@ -622,7 +635,7 @@ export interface components {
              * @enum {string|null}
              */
             error: "unknown_model" | "auth_failed" | "rate_limited" | "rejected" | "timeout" | "provider_error" | null;
-            /** @description Modelin cevabı. Hata varsa null. Model sınırın tamamını düşünmeye harcayabilir, o zaman hata olmadan da boş yazı dönebilir. */
+            /** @description Modelin cevabı. Hata varsa ve görsel modelinde null. Model sınırın tamamını düşünmeye harcayabilir, o zaman hata olmadan da boş yazı dönebilir. */
             answer: string | null;
             /** @description Cevabın ya da hatanın gelme süresi. */
             latency_ms: number;
@@ -630,6 +643,20 @@ export interface components {
             usage: components["schemas"]["TryUsage"] | null;
             /** @description Denemenin bize maliyeti, USD mikro-cent. Katalogdaki fiyatla hesaplanır, sağlayıcının faturası değildir. 0, ücret beklenmiyor demektir: istek gönderilemedi ya da sağlayıcı onu işlemeden reddetti. null, tutar bilinmiyor demektir: cevap zamanında bitmedi, yarıda kaldı ya da sağlayıcı çöktü. Sağlayıcı bu durumlarda ücret almış olabilir. */
             cost: number | null;
+            /** @description Görsel modelinin ürettiği görsel. Metin modelinde ve hatada null. */
+            image: components["schemas"]["TryImage"] | null;
+        };
+        TryImage: {
+            /**
+             * @description Baytların imzasından bulunur, sağlayıcının söylediğinden değil.
+             * @enum {string}
+             */
+            content_type: "image/png" | "image/jpeg" | "image/webp";
+            /** @description Görselin baytları, base64. */
+            data_base64: string;
+            /** @description İstenen boyut, boyut tablosundan. */
+            width: number;
+            height: number;
         };
         TryUsage: {
             input_tokens: number;
@@ -639,6 +666,8 @@ export interface components {
             reasoning_tokens: number | null;
             /** @description true ise sağlayıcı sayı göndermedi, sayıları LiteLLM metinden tahmin etti. Düşünme bu sayılarda yoktur, gerçek tutar daha yüksek olabilir. */
             counted_by_gateway: boolean;
+            /** @description true ise görselin sağlayıcısı sayı göndermedi. Görselin token'ı boyut tablosundan, metninki tipik girişten (en çok 200) alındı. */
+            estimated_from_catalog: boolean;
         };
         /** @description model_in_use hatası. Problem'e ek olarak modeli kullanan kuralları taşır. */
         ModelInUseProblem: components["schemas"]["Problem"] & {
@@ -969,6 +998,11 @@ export interface components {
          * @enum {string}
          */
         ImageQuality: "low" | "medium";
+        /** @description Görselin üretim ayarları. Yalnızca sabit değerler taşır, serbest metin taşımaz. media-jobs bu ayarları olaya da kopyalar (media.completed ve media.failed, $defs.options). Değerler burada ve olay şemasında aynı olmalı, tests/contracts bunu denetler. */
+        ImageOptions: {
+            aspect: components["schemas"]["ImageAspect"];
+            quality: components["schemas"]["ImageQuality"];
+        };
         /** @description Sayfalı listelerde items dizisinin yanında döner. */
         PageInfo: {
             /** @description Sonraki sayfa için imleç. null ise liste bitmiştir. */
@@ -1004,11 +1038,6 @@ export interface components {
             after: Record<string, never> | null;
             /** @description İsteğin izleme kimliği. */
             trace_id: string | null;
-        };
-        /** @description Görselin üretim ayarları. Yalnızca sabit değerler taşır, serbest metin taşımaz. media-jobs bu ayarları olaya da kopyalar (media.completed ve media.failed, $defs.options). Değerler burada ve olay şemasında aynı olmalı, tests/contracts bunu denetler. */
-        ImageOptions: {
-            aspect: components["schemas"]["ImageAspect"];
-            quality: components["schemas"]["ImageQuality"];
         };
     };
     responses: {
@@ -1406,8 +1435,10 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @description Yalnızca bu denemede kullanılacak ayar. */
+                    /** @description Yalnızca bu denemede kullanılacak ayar. Yalnızca metin modelinde. */
                     reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
+                    /** @description Denenecek oran ve kalite. Yalnızca görsel modelinde. null ise square, low. */
+                    options?: components["schemas"]["ImageOptions"] | null;
                 };
             };
         };
@@ -1424,13 +1455,13 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Model metin modeli değil (kind_mismatch) ya da ayar geçersiz (validation_failed). */
+            /** @description Model denenemez (kind_mismatch), ayar geçersiz (validation_failed) ya da görselin istenen satırı boyut tablosunda yok (image_options_incomplete). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["ImageOptionsIncompleteProblem"];
                 };
             };
             /** @description LiteLLM'e ulaşılamıyor, model denenemedi (service_unavailable). */
