@@ -79,8 +79,7 @@ function explain(code: string, credits: Credits | null, isGuest: boolean): Expla
     case "free_workspace_limit_reached":
       return {
         title: "Bugünkü ücretsiz kullanımın doldu.",
-        text: tomorrow,
-        canSaveCredit: true,
+        text: "Yarın yeniden yazabilirsin.",
       };
     case "free_message_too_expensive":
       return {
