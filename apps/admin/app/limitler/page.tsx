@@ -1,0 +1,59 @@
+// Günlük harcama sınırları, bugün ne kadarının dolduğu ve mesaj sınırları.
+import { Alert } from "@codit/ui/components/alert";
+
+import { Entrance } from "@/app/entrance";
+import { Card } from "@/components/card";
+import { DailySpending } from "@/components/daily-spending";
+import { Field } from "@/components/field";
+import { Panel } from "@/components/panel";
+import { loadAdmin } from "@/lib/admin";
+import { loadLimits } from "@/lib/limits";
+
+const NUMBER = new Intl.NumberFormat("tr");
+const UNREADABLE = "Şu an okunamıyor. Biraz sonra sayfayı yenile.";
+const FIXED = "Bu değerler servisin ayarında durur, panelden değişmez.";
+
+export default async function Page() {
+  const admin = await loadAdmin();
+  if (admin.access !== "ready") return <Entrance access={admin.access} />;
+
+  const { spending, trial, chat } = await loadLimits(admin.client);
+  return (
+    <Panel
+      current="/limitler"
+      title="Kota ve limitler"
+      description="Bir günde en fazla ne kadar harcanabileceği ve kaç mesaj yazılabileceği."
+    >
+      {spending ? (
+        <DailySpending limits={spending} />
+      ) : (
+        <Alert>Harcama sınırları şu an okunamıyor. Biraz sonra sayfayı yenile.</Alert>
+      )}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Misafir sınırları" note={FIXED}>
+          {trial ? (
+            <dl className="grid gap-4 sm:grid-cols-2">
+              <Field name="Misafir sohbeti">{trial.is_open ? "Açık" : "Kapalı"}</Field>
+              <Field name="Bir cihaz">{perDay(trial.messages_per_device)}</Field>
+              <Field name="Bir IP adresi">{perDay(trial.messages_per_ip)}</Field>
+              <Field name="Bütün misafirler">{perDay(trial.daily_cap)}</Field>
+            </dl>
+          ) : (
+            <p>{UNREADABLE}</p>
+          )}
+        </Card>
+        <Card title="Üyenin mesaj sınırı" note={FIXED}>
+          {chat ? (
+            <dl>
+              <Field name="Bir üye">Dakikada {NUMBER.format(chat.answers_per_minute)} cevap</Field>
+            </dl>
+          ) : (
+            <p>{UNREADABLE}</p>
+          )}
+        </Card>
+      </div>
+    </Panel>
+  );
+}
+
+const perDay = (count: number) => `Günde ${NUMBER.format(count)} mesaj`;
