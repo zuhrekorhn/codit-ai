@@ -17,11 +17,12 @@ permissions:
   # Özel repoda gitleaks, PR'ın commit listesini okumak için bu izni ister.
   pull-requests: read
 
-# PR'a yeni commit gelince eski çalışma iptal edilir. main'de iptal edilmez:
-# her push yalnızca kendi commit'lerini taradığı için iptal edilen çalışma taranmamış commit bırakır.
+# PR'a yeni commit gelince eski çalışma iptal edilir. main'de her çalışma kendi grubundadır, çünkü
+# her push yalnızca kendi commit'lerini tarar ve iptal edilen çalışma taranmamış commit bırakır.
+# Aynı grupta olsalardı cancel-in-progress kapalıyken bile GitHub sırada bekleyeni iptal ederdi.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 env:
   # uv run kilit dosyasını hiçbir zaman kendiliğinden güncellemesin.
