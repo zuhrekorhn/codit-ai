@@ -150,6 +150,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/account/trial-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Misafirin ücretsiz mesaj sınırları (admin)
+         * @description Yalnızca admin. Değerler servisin ayarından gelir ve panelden değişmez. Gün, Türkiye saatiyle gece yarısı yenilenir.
+         */
+        get: operations["adminGetTrialSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/trial-sessions/{trial_session_id}": {
         parameters: {
             query?: never;
@@ -278,6 +298,16 @@ export interface components {
             emails_available: boolean;
             /** @description E-postası uyan çok kişi var, bir kısmı gelmedi. Arama daraltılmalı. */
             is_partial: boolean;
+        };
+        TrialSettings: {
+            /** @description Misafir sohbeti açık mı. */
+            is_open: boolean;
+            /** @description Bir cihazın bir günde atabileceği mesaj. */
+            messages_per_device: number;
+            /** @description Bir IP adresinden bir günde atılabilecek mesaj. */
+            messages_per_ip: number;
+            /** @description Bütün misafirlerin bir günde atabileceği mesaj. */
+            daily_cap: number;
         };
         AdminWorkspaceList: {
             items: {
@@ -752,6 +782,28 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminGetTrialSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Geçerli sınırlar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getTrialSession: {

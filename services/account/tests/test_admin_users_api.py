@@ -350,6 +350,18 @@ def test_alanlarin_sahipleri_gelir(client: TestClient, engine: Engine, keycloak:
     assert keycloak.searches == []
 
 
+def test_misafir_sinirlari_ayardan_gelir(client: TestClient, settings: AccountApiSettings) -> None:
+    body = client.get("/v1/admin/account/trial-settings").json()
+
+    _assert_matches("TrialSettings", body)
+    assert body == {
+        "is_open": settings.guest_chat_enabled,
+        "messages_per_device": settings.trial_messages_per_device,
+        "messages_per_ip": settings.trial_messages_per_ip,
+        "daily_cap": settings.trial_daily_cap,
+    }
+
+
 def test_alan_kimligi_yazilmazsa_422_alir(client: TestClient) -> None:
     assert client.get("/v1/admin/account/workspaces").status_code == 422
 
@@ -371,3 +383,4 @@ def test_yonetici_olmayan_uyeleri_goremez(
     assert client.get(f"/v1/admin/users/{uuid.uuid4()}").status_code == 403
     workspaces_path = f"/v1/admin/account/workspaces?id={uuid.uuid4()}"
     assert client.get(workspaces_path).status_code == 403
+    assert client.get("/v1/admin/account/trial-settings").status_code == 403

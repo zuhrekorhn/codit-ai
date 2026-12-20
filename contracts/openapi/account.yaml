@@ -334,6 +334,21 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
+  /v1/admin/account/trial-settings:
+    get:
+      operationId: adminGetTrialSettings
+      summary: Misafirin ücretsiz mesaj sınırları (admin)
+      description: >
+        Yalnızca admin. Değerler servisin ayarından gelir ve panelden değişmez. Gün, Türkiye
+        saatiyle gece yarısı yenilenir.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Geçerli sınırlar.
+          content: { application/json: { schema: { $ref: "#/components/schemas/TrialSettings" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+
   /internal/trial-sessions/{trial_session_id}:
     get:
       operationId: getTrialSession
@@ -531,6 +546,14 @@ components:
         is_partial:
           type: boolean
           description: E-postası uyan çok kişi var, bir kısmı gelmedi. Arama daraltılmalı.
+    TrialSettings:
+      type: object
+      required: [is_open, messages_per_device, messages_per_ip, daily_cap]
+      properties:
+        is_open: { type: boolean, description: Misafir sohbeti açık mı. }
+        messages_per_device: { type: integer, minimum: 0, description: Bir cihazın bir günde atabileceği mesaj. }
+        messages_per_ip: { type: integer, minimum: 0, description: Bir IP adresinden bir günde atılabilecek mesaj. }
+        daily_cap: { type: integer, minimum: 0, description: Bütün misafirlerin bir günde atabileceği mesaj. }
     AdminWorkspaceList:
       type: object
       required: [items]
