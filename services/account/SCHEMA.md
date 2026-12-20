@@ -102,7 +102,7 @@ erDiagram
 Kurallar:
 
 - `keycloak_sub` benzersizdir (UNIQUE). Aynı kişi için iki profil açılamaz.
-- E-posta bu tabloda **yoktur**. Gerektiğinde token'dan ya da Keycloak'tan okunur.
+- E-posta bu tabloda **yoktur**. Gerektiğinde token'dan ya da Keycloak'tan okunur. Paneldeki üye listesi de e-postayı her istekte Keycloak'tan alır (#498). Kopyasını tutsaydım e-postasını değiştiren üyede eski adres kalabilirdi.
 
 ### `tbl_workspaces` — çalışma alanları
 

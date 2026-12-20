@@ -32,6 +32,15 @@ test("değişen alanın eski ve yeni değeri yazılır", () => {
   ]);
 });
 
+test("kredi ve harcama sınırı kendi birimiyle yazılır, kredi girişinin kimliği yazılmaz", () => {
+  expect(changes(null, { grant_id: "g1", amount_millicredits: 50_500, expires_at: null })).toEqual([
+    { label: "Miktar", after: "50,5 kredi" },
+  ]);
+  expect(changes({ total_limit_cost: 500_000_000 }, { total_limit_cost: 1_000_000_000 })).toEqual([
+    { label: "Genel sınır", before: "5,00 $", after: "10,00 $" },
+  ]);
+});
+
 test("düşünme ayarı seçeneğin adıyla yazılır, boş ayar Yok değil Belirtilmedi olur", () => {
   expect(changes({ reasoning_effort: null }, { reasoning_effort: "none" })).toEqual([
     { label: "Düşünme ayarı", before: "Belirtilmedi", after: "Düşünmesin" },
