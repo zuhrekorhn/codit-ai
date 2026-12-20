@@ -13,6 +13,7 @@ from codit_platform.consumer import Handlers, run_consumer
 from codit_platform.db import create_engine
 from codit_platform.worker import run_every, run_worker
 
+from billing_service.adapters import daily_costs
 from billing_service.adapters.account_events import delete_account
 from billing_service.adapters.cleanup import cleanup_steps
 from billing_service.adapters.ledger_check import (
@@ -37,7 +38,7 @@ HANDLERS: Handlers = {
 
 
 async def run(settings: BillingWorkerSettings, stop: asyncio.Event, *, queue: str = QUEUE) -> None:
-    """stop işaretlenene kadar kuyruğu dinler, saatte bir temizlik ve defter kontrolü yapar."""
+    """stop işaretlenene kadar kuyruğu dinler ve saatlik işleri çalıştırır."""
     engine = create_engine(settings.database_url.get_secret_value())
     try:
         async with asyncio.TaskGroup() as tasks:
@@ -52,6 +53,15 @@ async def run(settings: BillingWorkerSettings, stop: asyncio.Event, *, queue: st
                 )
             )
             tasks.create_task(run_cleanup(cleanup_steps(engine), stop))
+            tasks.create_task(
+                run_every(
+                    daily_costs.INTERVAL_SECONDS,
+                    lambda: daily_costs.measure_daily_costs(engine),
+                    stop,
+                    name="daily_costs",
+                    turn_timeout=daily_costs.TURN_SECONDS,
+                )
+            )
             tasks.create_task(
                 run_every(
                     INTERVAL_SECONDS,

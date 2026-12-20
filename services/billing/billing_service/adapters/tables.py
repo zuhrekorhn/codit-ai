@@ -171,6 +171,8 @@ spendings = Table(
     Column("status", Text, nullable=False),
     _timestamp("created_at"),
     Column("expires_at", DateTime(timezone=True), nullable=False),
+    # Cevabın bittiği an. Günlük toplamlar usage ile bu ana göre karşılaştırılır.
+    Column("occurred_at", DateTime(timezone=True)),
     CheckConstraint("source IN ('chat', 'media')", name="source"),
     CheckConstraint("status IN ('open', 'reported', 'cancelled')", name="status"),
     CheckConstraint(

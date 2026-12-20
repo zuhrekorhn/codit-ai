@@ -90,6 +90,7 @@ async def _report(
     values: dict[str, Any] = {
         "status": "reported",
         "reported_cost": result.reported_cost,
+        "occurred_at": result.occurred_at,
         "counted_cost": result.counted_cost(
             spending.estimated_cost, was_cancelled=spending.status == "cancelled"
         ),

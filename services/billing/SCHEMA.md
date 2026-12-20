@@ -117,6 +117,7 @@ erDiagram
         text status
         timestamptz created_at
         timestamptz expires_at
+        timestamptz occurred_at "NULL: olay gelmedi"
     }
     tbl_daily_spending {
         date day PK
@@ -257,6 +258,7 @@ Günlük frene giren her iş için bir satır. Üyenin ve misafirin cevabı ayn�
 | `counted_cost` | bigint | hayır | Frende sayılan tutar. Olay gelene kadar tahmindir. Sonra bildirilen tutardır, olayda `cost_unknown` varsa ikisinin büyüğüdür. İptalde 0'dır. İptal edilmiş işe sonradan olay gelirse yalnızca bildirilen tutar sayılır. |
 | `status` | text | hayır | `open` (sonuç bekleniyor), `reported` (olay geldi), `cancelled` (modele hiç gidilmedi). |
 | `created_at`, `expires_at` | timestamptz | hayır | Açıldığı zaman ve rezervle aynı süre sonu. |
+| `occurred_at` | timestamptz | evet | Olayın zamanı, yani cevabın bittiği an. Olay gelmediyse boştur. Günlük toplamı `usage` ile karşılaştırmak için tutulur. Sütun eklenmeden önce biten işlerde de boş kalır. |
 
 Kurallar:
 
