@@ -49,6 +49,15 @@ IMAGE = TEXT | {
     "reasoning_effort": None,
     "price": IMAGE_PRICE,
 }
+# OpenAI görseli LiteLLM'den geçiyor ve token başına ücretlendiriyor (#350).
+IMAGE_TOKEN_PRICE = NO_PRICE | {"input_per_mtok": 500_000_000, "output_per_mtok": 3_000_000_000}
+OPENAI_IMAGE = IMAGE | {
+    "code": "gpt-image",
+    "provider": "openai",
+    "gateway": "litellm",
+    "gateway_model_name": "openai/gpt-image-2.6-flare",
+    "price": IMAGE_TOKEN_PRICE,
+}
 
 
 def _audit_logs(client: TestClient) -> list[dict[str, Any]]:
@@ -87,6 +96,14 @@ def test_gorsel_modeli_birim_fiyatiyla_eklenir(admin_client: TestClient) -> None
 
     assert (body["kind"], body["context_window"]) == ("image", None)
     assert body["current_price"]["unit_price"] == 4_000_000
+
+
+def test_litellm_gorsel_modeli_token_fiyatiyla_eklenir(admin_client: TestClient) -> None:
+    response = admin_client.post(URL, json=OPENAI_IMAGE)
+
+    assert response.status_code == 201
+    price = response.json()["current_price"]
+    assert {name: price[name] for name in IMAGE_TOKEN_PRICE} == IMAGE_TOKEN_PRICE
 
 
 def test_ekleme_denetim_kaydina_yazilir(admin_client: TestClient, admin_id: uuid.UUID) -> None:
@@ -151,6 +168,17 @@ def test_ayni_anda_gelen_iki_istekten_biri_eklenir(admin_client: TestClient) -> 
         (IMAGE, TOKEN_PRICE),
         (IMAGE, IMAGE_PRICE | {"unit": "video_second"}),
         (IMAGE | {"kind": "video"}, IMAGE_PRICE),
+        # Fiyatın türünü geçit belirler: LiteLLM'deki görsel token, fal'daki birim fiyatı alır.
+        (OPENAI_IMAGE, IMAGE_PRICE),
+        (IMAGE, IMAGE_TOKEN_PRICE),
+        # Görselin token fiyatında önbellek ve uzun giriş fiyatı olmaz.
+        (OPENAI_IMAGE, IMAGE_TOKEN_PRICE | {"cache_read_per_mtok": 1}),
+        (OPENAI_IMAGE, IMAGE_TOKEN_PRICE | {"cache_write_per_mtok": 1}),
+        (
+            OPENAI_IMAGE,
+            IMAGE_TOKEN_PRICE
+            | {"long_above_tokens": 1000, "long_input_per_mtok": 1, "long_output_per_mtok": 1},
+        ),
     ],
 )
 def test_fiyat_modelin_turune_uymali(

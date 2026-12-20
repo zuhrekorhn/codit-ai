@@ -67,7 +67,9 @@ export interface paths {
          *       context_window ile max_output_tokens doludur. max_output_tokens
          *       context_window'dan küçüktür.
          *     - Görsel ve video modelinde ikisi de null'dır. reasoning_effort da null'dır. - provider = fal ise gateway = fal olur.
-         *     Fiyat modelin türüne uymalıdır, uymazsa 422 kind_mismatch: metin modelinin token fiyatı, görsel modelinin image, video modelinin video_second birim fiyatı olur.
+         *     Fiyat modelin türüne ve geçidine uymalıdır, uymazsa 422 kind_mismatch: - Metin modeli (litellm): token fiyatı. - LiteLLM'deki görsel modeli: token fiyatı, yalnızca input_per_mtok ve output_per_mtok.
+         *       Önbellek ve long_ fiyatları null olur, çünkü görselin tutarında kullanılmazlar.
+         *     - fal'daki görsel modeli: unit = image. fal'daki video modeli: unit = video_second. Geçit değişmediği için bir modelin bütün fiyatları aynı türdedir.
          *     Yazı alanlarının başındaki ve sonundaki boşluklar atılır.
          */
         post: operations["adminCreateModel"];
@@ -205,7 +207,10 @@ export interface paths {
          * @description Eski fiyat değişmez, yeni bir satır eklenir. Fiyat geçmişten başlayamaz (karar 2026-12-09), böylece kaydedilmiş mesajların fiyat kopyasıyla fiyat tablosu çelişmez.
          *     valid_from gönderilmezse fiyat bir dakika sonra başlar. Gönderilirse en az bir dakika ileride olmalıdır, değilse 422 valid_from_in_past. Bu bir dakikalık pay, satırın kaydedilmesi sürerken ya da sunucuların saatleri biraz farklıyken yeni fiyatın bir mesaja geriye dönük uygulanmasını engeller.
          *     valid_from 2100 yılından önce olmalı ve saat dilimi taşımalıdır, değilse 422 validation_failed. Sınır, yanlış yazılmış uç bir tarihin kaydedilmesini engeller.
-         *     Fiyat modelin türüne uymalıdır: metin modeline token fiyatı, görsel modeline unit = image, video modeline unit = video_second. Uymazsa 422 kind_mismatch. Aynı anda başlayan bir fiyat varsa 409 price_exists.
+         *     Fiyat modelin türüne ve geçidine uymalıdır, uymazsa 422 kind_mismatch: - Metin modeli (litellm): token fiyatı. - LiteLLM'deki görsel modeli: token fiyatı, yalnızca input_per_mtok ve output_per_mtok.
+         *       Önbellek ve long_ fiyatları null olur, çünkü görselin tutarında kullanılmazlar.
+         *     - fal'daki görsel modeli: unit = image. fal'daki video modeli: unit = video_second. Geçit değişmediği için bir modelin bütün fiyatları aynı türdedir.
+         *     Aynı anda başlayan bir fiyat varsa 409 price_exists.
          */
         post: operations["adminAddPrice"];
         delete?: never;
