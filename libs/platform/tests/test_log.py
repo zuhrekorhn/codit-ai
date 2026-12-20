@@ -4,14 +4,21 @@ import sys
 from collections.abc import Iterator
 from typing import Any
 
+import httpx2
 import pytest
+from codit_platform.config import LogLevel
 from codit_platform.log import HIDDEN, JsonFormatter, RedactSensitiveFields, configure_logging
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
 
 
 @pytest.fixture(autouse=True)
 def _restore_logging() -> Iterator[None]:
     """configure_logging global ayarı değiştirir. Her testten sonra eski haline döner."""
-    names = ["", "uvicorn", "uvicorn.error", "uvicorn.access"]
+    names = ["", "uvicorn", "uvicorn.error", "uvicorn.access", "httpx2", "httpcore2"]
     saved = {
         name: (lg.handlers[:], lg.level, lg.propagate, lg.disabled)
         for name in names
@@ -104,6 +111,20 @@ def test_configure_logging_uvicorn_erisim_logunu_kapatir() -> None:
     configure_logging(service="chat", level="INFO")
 
     assert logging.getLogger("uvicorn.access").disabled
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("level", ["DEBUG", "INFO"])
+async def test_cagrilan_adresin_sorgusu_log_a_yazilmaz(
+    level: LogLevel, capsys: pytest.CaptureFixture[str]
+) -> None:
+    configure_logging(service="account", level=level)
+
+    transport = httpx2.MockTransport(lambda _: httpx2.Response(500))
+    async with httpx2.AsyncClient(transport=transport) as client:
+        await client.get("http://keycloak/users", params={"search": "ayse@ornek.com"})
+
+    assert "ayse" not in capsys.readouterr().err
 
 
 def test_istek_disindaki_satirda_iz_alani_yoktur() -> None:
