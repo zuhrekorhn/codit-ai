@@ -26,7 +26,9 @@ export function createApiClient(options: ClientOptions) {
 }
 
 // Arayüzün adıyla kullandığı account ve chat türleri.
-export type ConsentType = AccountComponents["schemas"]["ConsentType"];
+type AccountSchemas = AccountComponents["schemas"];
+export type ConsentType = AccountSchemas["ConsentType"];
+export type AdminUser = AccountSchemas["AdminUser"];
 type ChatSchemas = ChatComponents["schemas"];
 export type Conversation = ChatSchemas["Conversation"];
 export type Message = ChatSchemas["Message"];
