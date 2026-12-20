@@ -480,11 +480,16 @@ paths:
         tekrar gelmesi zararsızdır.
 
         Kurala yalnızca active modeller yazılabilir (422 model_not_active). Birinci
-        tercih ile yedek aynı olamaz (422 validation_failed). İkisi aynı türde (kind)
-        olmalıdır (422 kind_mismatch). Yazarken iki modelin satırı da kilitlenir,
-        böylece o anda pasifleştirilemezler (bkz. deactivate). default ve trial
-        kurallarına yalnızca metin modeli (kind = text) yazılabilir, çünkü sohbet
-        mesajları bu kurallara düşer (422 kind_mismatch).
+        tercih ile yedek aynı olamaz (422 validation_failed). Yazarken iki modelin
+        satırı da kilitlenir, böylece o anda pasifleştirilemezler (bkz. deactivate).
+
+        Modelin türü (kind) kurala uymalıdır, uymazsa 422 kind_mismatch:
+        - image kuralına yalnızca görsel modeli yazılır ve yedeği olmaz
+          (fallback_model_id null değilse 422 validation_failed). Sağlayıcının hatası
+          da ücretlendirilmiş olabilir, yedekle yeniden denemek bir görsel için iki
+          görselin parasını ödetebilirdi.
+        - Diğer bütün kurallara, default ve trial dahil, yalnızca metin modeli yazılır,
+          çünkü sohbet mesajları bu kurallara düşer.
 
         İlk kurulumda hiç kural yoktur. default kuralı yazılana kadar otomatik seçim
         ve ücretsiz deneme 503 döner; kurulumda ilk modelle birlikte default ve trial

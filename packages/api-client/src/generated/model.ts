@@ -273,7 +273,14 @@ export interface paths {
         /**
          * Kuralı yazar ya da değiştirir (admin)
          * @description Görev türünün kuralı yoksa açılır (201), varsa değişir (200). Aynı isteğin tekrar gelmesi zararsızdır.
-         *     Kurala yalnızca active modeller yazılabilir (422 model_not_active). Birinci tercih ile yedek aynı olamaz (422 validation_failed). İkisi aynı türde (kind) olmalıdır (422 kind_mismatch). Yazarken iki modelin satırı da kilitlenir, böylece o anda pasifleştirilemezler (bkz. deactivate). default ve trial kurallarına yalnızca metin modeli (kind = text) yazılabilir, çünkü sohbet mesajları bu kurallara düşer (422 kind_mismatch).
+         *     Kurala yalnızca active modeller yazılabilir (422 model_not_active). Birinci tercih ile yedek aynı olamaz (422 validation_failed). Yazarken iki modelin satırı da kilitlenir, böylece o anda pasifleştirilemezler (bkz. deactivate).
+         *     Modelin türü (kind) kurala uymalıdır, uymazsa 422 kind_mismatch: - image kuralına yalnızca görsel modeli yazılır ve yedeği olmaz
+         *       (fallback_model_id null değilse 422 validation_failed). Sağlayıcının hatası
+         *       da ücretlendirilmiş olabilir, yedekle yeniden denemek bir görsel için iki
+         *       görselin parasını ödetebilirdi.
+         *     - Diğer bütün kurallara, default ve trial dahil, yalnızca metin modeli yazılır,
+         *       çünkü sohbet mesajları bu kurallara düşer.
+         *
          *     İlk kurulumda hiç kural yoktur. default kuralı yazılana kadar otomatik seçim ve ücretsiz deneme 503 döner; kurulumda ilk modelle birlikte default ve trial kuralları yazılır. Faz 3'te bunu başlangıç verisi (seed) yapar: tek model, fiyatı, default ve trial kuralları. Faz 4'ten sonra admin panelden yapılır.
          *     Değişiklik yalnızca yeni seçimleri etkiler. Eski ve yeni değerler denetim kaydında durur (adminListAuditLogs).
          */

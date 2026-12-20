@@ -6,10 +6,13 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from model_service.domain.managed_model import KindMismatchError
+from model_service.domain.model_change import InvalidFieldError
 from model_service.domain.selection import ModelKind, ModelStatus
 
 # Kuralı olmayan görev türleri default'a, misafir mesajları trial'a düşer.
 REQUIRED_RULES = frozenset({"default", "trial"})
+# Görsel isteklerinin kuralı. media-jobs model seçilmediğinde buna bakar.
+IMAGE_RULE = "image"
 
 
 class RuleNotFoundError(Exception):
@@ -57,6 +60,14 @@ def check_models(
     if len(found) < len(wanted.ids()) or any(status != "active" for status, _ in found):
         raise ModelNotActiveError
     kinds = {kind for _, kind in found}
-    # Sohbet mesajları bu kurallara düşer, görsel modeli onlara cevap veremez.
-    if len(kinds) > 1 or (task_type in REQUIRED_RULES and kinds != {"text"}):
+    if task_type != IMAGE_RULE:
+        # Sohbet mesajları bu kurallara düşer, görsel modeli onlara cevap veremez.
+        if kinds != {"text"}:
+            raise KindMismatchError
+        return
+    # Görselde yedek yok: sağlayıcının hatası da ücretlendirilmiş olabilir, yedekle yeniden
+    # denemek kullanıcıya bir görsel için iki görselin parasını ödetebilirdi.
+    if wanted.fallback_model_id is not None:
+        raise InvalidFieldError("fallback_model_id")
+    if kinds != {"image"}:
         raise KindMismatchError

@@ -148,9 +148,20 @@ def test_olmayan_model_yazilamaz(admin_client: TestClient) -> None:
         assert _code(admin_client.put(f"{URL}/coding", json=body)) == (422, "model_not_active")
 
 
-def test_iki_model_ayni_turde_olmali(admin_client: TestClient, image: str) -> None:
-    for body in (_body(CHAT, image), _body(image, CHAT)):
+def test_gorsel_disindaki_kurallar_yalnizca_metin_modeli_alir(
+    admin_client: TestClient, image: str
+) -> None:
+    for body in (_body(CHAT, image), _body(image, CHAT), _body(image)):
         assert _code(admin_client.put(f"{URL}/coding", json=body)) == (422, "kind_mismatch")
+
+
+def test_gorsel_kurali_yalnizca_yedeksiz_gorsel_modeli_alir(
+    admin_client: TestClient, image: str
+) -> None:
+    assert _code(admin_client.put(f"{URL}/image", json=_body(CHAT))) == (422, "kind_mismatch")
+    with_fallback = admin_client.put(f"{URL}/image", json=_body(image, CHAT))
+    assert _code(with_fallback) == (422, "validation_failed")
+    assert with_fallback.json()["errors"] == [{"field": "fallback_model_id", "code": "invalid"}]
 
     assert admin_client.put(f"{URL}/image", json=_body(image)).status_code == 201
 

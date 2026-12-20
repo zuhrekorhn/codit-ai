@@ -13,7 +13,7 @@ class FieldLockedError(Exception):
 
 
 class InvalidFieldError(Exception):
-    """Yeni değer modelin diğer alanlarına uymuyor."""
+    """Yeni değer diğer alanlara uymuyor, ör. modelin türüne ya da kuralın görev türüne."""
 
     def __init__(self, field: str) -> None:
         super().__init__(field)
