@@ -5,4 +5,7 @@ const TIME = new Intl.DateTimeFormat("tr", {
   timeZone: "Europe/Istanbul",
 });
 
+const DAY = new Intl.DateTimeFormat("tr", { dateStyle: "long", timeZone: "Europe/Istanbul" });
+
 export const timeText = (value: string) => TIME.format(new Date(value));
+export const dayText = (value: string) => DAY.format(new Date(value));
