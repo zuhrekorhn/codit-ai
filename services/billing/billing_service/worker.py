@@ -1,5 +1,6 @@
 """billing'in arka plan süreci (billing-worker): biten cevapların maliyetini krediden düşer,
-silinen hesapları kapatır, süresi dolan rezervleri ve kredileri kapatır, eski kayıtları siler.
+silinen hesapları kapatır, süresi dolan rezervleri ve kredileri kapatır, eski kayıtları siler,
+defteri kontrol eder.
 
 API'yle aynı imajda, ayrı bir konteynerde çalışır:
     python -m billing_service.worker
@@ -10,10 +11,16 @@ import asyncio
 from codit_platform.cleanup import run_cleanup
 from codit_platform.consumer import Handlers, run_consumer
 from codit_platform.db import create_engine
-from codit_platform.worker import run_worker
+from codit_platform.worker import run_every, run_worker
 
 from billing_service.adapters.account_events import delete_account
 from billing_service.adapters.cleanup import cleanup_steps
+from billing_service.adapters.ledger_check import (
+    FIRST_TURN_AFTER_SECONDS,
+    INTERVAL_SECONDS,
+    TURN_SECONDS,
+    check_ledger,
+)
 from billing_service.adapters.message_events import settle_message
 from billing_service.adapters.tables import processed_events
 from billing_service.config import BillingWorkerSettings
@@ -30,7 +37,7 @@ HANDLERS: Handlers = {
 
 
 async def run(settings: BillingWorkerSettings, stop: asyncio.Event, *, queue: str = QUEUE) -> None:
-    """stop işaretlenene kadar kuyruğu dinler ve saatte bir temizlik yapar."""
+    """stop işaretlenene kadar kuyruğu dinler, saatte bir temizlik ve defter kontrolü yapar."""
     engine = create_engine(settings.database_url.get_secret_value())
     try:
         async with asyncio.TaskGroup() as tasks:
@@ -45,6 +52,16 @@ async def run(settings: BillingWorkerSettings, stop: asyncio.Event, *, queue: st
                 )
             )
             tasks.create_task(run_cleanup(cleanup_steps(engine), stop))
+            tasks.create_task(
+                run_every(
+                    INTERVAL_SECONDS,
+                    lambda: check_ledger(engine),
+                    stop,
+                    name="ledger_check",
+                    turn_timeout=TURN_SECONDS,
+                    first_after=FIRST_TURN_AFTER_SECONDS,
+                )
+            )
     finally:
         await engine.dispose()
 

@@ -26,12 +26,16 @@ async def run_every(
     *,
     name: str,
     turn_timeout: float | None = None,
+    first_after: float = 0,
 ) -> None:
-    """stop işaretlenene kadar job'ı düzenli çalıştırır. İlki hemen başlar.
+    """stop işaretlenene kadar job'ı düzenli çalıştırır. İlki first_after saniye sonra başlar.
 
     Hata veren ya da turn_timeout saniyeyi aşan tur log'a yazılır, sıradaki tur yine çalışır.
     Başarıyla biten turun zamanı ölçüm olarak gider. Hatasını kendi yazan job False döner.
     """
+    if first_after:
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), first_after)
     while not stop.is_set():
         try:
             async with asyncio.timeout(turn_timeout):

@@ -195,10 +195,20 @@ Grafana'da "Dashboards" altında **Olaylar ve arka plan işleri** adlı bir pano
 
 | Kart | Kırmızıysa ne olmuş | Nereye bakarım |
 |---|---|---|
-| İşlenemeyen mesaj | Bir olay beş kez denenmiş ve ölü mektup kuyruğuna düşmüş. | Worker'ın log'undaki hataya bakarım. Hatayı düzelttikten sonra mesajı RabbitMQ ekranından asıl kuyruğuna geri taşırım. |
+| İşlenemeyen mesaj | Bir olay beş kez denenmiş ve ölü mektup kuyruğuna düşmüş. | Worker'ın log'undaki hataya bakarım. Hatayı düzelttikten sonra mesajı asıl kuyruğuna geri taşırım. |
 | En eski bekleyen olay | Servisin yazdığı bir olay 5 dakikadır kuyruğa gidemiyor. | RabbitMQ'nun açık olduğuna ve worker'ın log'unda `outbox.publish_failed` satırına bakarım. |
 | Dinlenmeyen kuyruk | Bir kuyruğu kimse okumuyor. | O servisin worker'ı çalışıyor mu diye bakarım. |
 | Relay son çalışma | Olayları taşıyan süreç 5 dakikadır başarılı bir tur yapmamış. | Worker'ı ve veritabanını kontrol ederim. |
+
+En alttaki "Defter kontrolü" satırı `billing`'in saatlik kontrolünün bulduklarını gösterir. Her sayının anlamı `services/billing/README.md` dosyasında. Worker açıldıktan sonra ilk 15 dakika "Veri yok" görünür.
+
+Ölü mektup kuyruğundaki mesajı geri taşımak için önce taşıma eklentisini açarım:
+
+```
+docker compose exec rabbitmq rabbitmq-plugins enable rabbitmq_shovel_management
+```
+
+Sonra RabbitMQ ekranında `.dlq` ile biten kuyruğa girerim ve "Move messages" bölümüne asıl kuyruğun adını yazarım (ör. `billing.events`). Bütün mesajlar taşınır. Daha önce işlenmiş bir olay varsa servis onu kimliğinden tanır ve ikinci kez saymaz.
 
 Kart "Veri yok" diyorsa ölçüm gelmiyor demektir. Bu "sorun yok" anlamına gelmez. Pano yalnızca bakınca gösterir, kendiliğinden haber vermez. Alarmı #342'de ekleyeceğim.
 
