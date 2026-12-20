@@ -60,6 +60,7 @@ test("kredi, yazılan değerlerle bir kez verilir", async () => {
     note: "Destek talebi",
     expires_at: "2099-01-31T23:59:59+03:00",
   });
+  press("Tamam");
   expect(refresh).toHaveBeenCalledOnce();
 });
 
@@ -99,13 +100,32 @@ test.each([
   await waitFor(() => expect(dialog().getByRole("alert").textContent).toMatch(/verilmiş olabilir/));
   expect(field(/Miktar/).matches(":disabled")).toBe(true);
   expect(document.activeElement?.textContent).toBe("Tekrar dene");
-  expect(refresh).toHaveBeenCalledOnce();
+  // Sayfa şimdi yenilenseydi ve kredi okunamasaydı düğme uyarıyla birlikte kaybolurdu.
+  expect(refresh).not.toHaveBeenCalled();
   press("Tekrar dene");
 
   await dialog().findByRole("status");
   expect(keyOf(1)).toBe(keyOf(0));
   const [first, second] = send.mock.calls.map(([request]) => request);
   expect(await second!.json()).toEqual(await first!.json());
+});
+
+test("sonucu bilinmeyen pencere kapatılınca hareketler yenilenir", async () => {
+  send.mockResolvedValue(problem(503, "service_unavailable"));
+  open();
+  fill();
+  press("Krediyi ver");
+  await waitFor(() => expect(dialog().getByRole("alert").textContent).toMatch(/verilmiş olabilir/));
+  press("Kapat");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+test("hiçbir şey göndermeden vazgeçince sayfa yenilenmez", () => {
+  open();
+  press("Vazgeç");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(refresh).not.toHaveBeenCalled();
 });
 
 test("pencere yeniden açılınca yeni bir işlem başlar", async () => {

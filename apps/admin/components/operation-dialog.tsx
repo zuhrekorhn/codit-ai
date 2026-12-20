@@ -55,12 +55,18 @@ export function OperationDialog<Request>(props: Props<Request>) {
     const result = await props.send(read.request);
     setIsSending(false);
     setOutcome(result);
-    // Sayfadaki değerler pencerenin arkasında servisten yeniden okunur.
-    if ("done" in result || "unknown" in result) router.refresh();
+  }
+
+  // Sayfa pencere kapanınca yenilenir. Daha önce yenilenseydi pencereyi açan düğme sayfadan
+  // kalkabilir, pencere de sonucu okunmadan kapanırdı.
+  function close() {
+    if (isSending) return;
+    props.onClose();
+    if (sent) router.refresh();
   }
 
   return (
-    <Dialog open onOpenChange={() => !isSending && props.onClose()}>
+    <Dialog open onOpenChange={close}>
       <DialogContent
         title={props.title}
         description={done ? undefined : props.description}
