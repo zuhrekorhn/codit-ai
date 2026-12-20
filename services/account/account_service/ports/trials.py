@@ -55,7 +55,7 @@ class TrialSessions(Protocol):
         ...
 
     async def usage(self, visitor: Visitor, since: datetime) -> TrialUsage:
-        """since'ten beri kullanılan ücretsiz mesajlar. Yeniden denemeler sayılmaz."""
+        """since'ten beri kullanılan ücretsiz mesajlar."""
         ...
 
 

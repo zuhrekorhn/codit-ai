@@ -302,8 +302,9 @@ paths:
         409 message_id_conflict döner.
 
         retry_of doluysa istek, cevabı bizim tarafımızda başarısız olan bir mesajı yeniden
-        dener. O mesaj bu oturumda hak kullanmışsa yeni hak düşmez. Bir mesaj en fazla
-        2 kez yeniden denenir, sonrası 429 trial_exhausted alır. Cevabın gerçekten
+        dener. O mesaj bu oturumda hak kullanmışsa cihazın hakkı yeniden düşmez. Deneme IP'nin
+        ve bütün misafirlerin günlük sayısına eklenir, o sınırlar doluysa 429 trial_exhausted
+        döner. Bir mesaj en fazla 2 kez yeniden denenir, sonrası da 429 trial_exhausted alır. Cevabın gerçekten
         başarısız olduğuna chat bakar.
 
         chat'in HTTP istemcisi 429 trial_exhausted cevabını tekrar denemez; bu kesin

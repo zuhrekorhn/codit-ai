@@ -103,14 +103,15 @@ class _SqlLedger:
 
     async def usage(self, visitor: Visitor, since: datetime) -> TrialUsage:
         count = func.count()
+        is_new = trial_messages.c.retry_of.is_(None)
         query = (
             select(
-                count.filter(trial_sessions.c.device_hash == visitor.device_hash),
+                count.filter(trial_sessions.c.device_hash == visitor.device_hash, is_new),
                 count.filter(trial_sessions.c.ip_hash == visitor.ip_hash),
                 count,
             )
             .select_from(trial_messages.join(trial_sessions))
-            .where(trial_messages.c.created_at >= since, trial_messages.c.retry_of.is_(None))
+            .where(trial_messages.c.created_at >= since)
         )
         device, ip, total = (await self._session.execute(query)).one()
         return TrialUsage(device, ip, total)

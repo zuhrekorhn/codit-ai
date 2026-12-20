@@ -357,6 +357,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Günlük frenin sayacını yazdım (#486). Her cevap için ayrılan ve harcanan tutar artık günün tek bir satırında toplanıyor. Sayaç henüz kimseyi durdurmuyor, sınırlar sıradaki işte geliyor (#487). Saniyede 50 istekle ölçtüm, yer ayırmak isteklerin %95'inde 12 ms'den kısa sürdü.
 - Günlük freni çalıştırdım (#487). Site bir günde 5 dolardan, ücretsiz kullanım 2 dolardan, bir üyenin ücretsiz kullanımı da 0,10 dolardan fazla harcayamıyor. Sınır dolunca mesaj modele gitmiyor, kullanıcı nedenini yazı kutusunun üstündeki kartta okuyor.
 - Günlük sınırların yönetici uçlarını yazdım (#488). Sınırları ve bugün ne kadarının dolduğunu okuyabiliyor, sınırları değiştirebiliyorum. Yeni sınır bir sonraki mesajda geçerli oluyor ve değişiklik denetim kaydına yazılıyor. Panelde sayfası henüz yok, onu #322'de yapacağım.
+- Misafirin yeniden denemesi artık IP'nin ve bütün misafirlerin günlük sayısına ekleniyor (#489). Cihazın hakkından yine düşmüyor. Önceden hiç sayılmıyordu, bu yüzden günlük tavan üç katına kadar aşılabiliyordu.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
