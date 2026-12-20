@@ -4,6 +4,9 @@ Sözleşmedeki (contracts/openapi/*.yaml) her dış uç tam olarak bir yönlendi
 uymalı ve o yönlendirici uçun kendi servisine gitmeli. /internal/ uçları, /health ve /ready
 hiçbir yönlendiriciye uymamalı, çünkü dışarıya açılmazlar.
 
+Sözleşmesi yazılmış ama kodu henüz yazılmamış bir servisin dış uçları hiçbir
+yönlendiriciye uymamalı. Servisin paketi yazıldığı anda test, uçların o servise gitmesini ister.
+
 Traefik kurallarının yalnızca Path, PathPrefix ve PathRegexp ile || bağlacı
 kullanılan biçimini anlıyorum. Başka bir biçim yazılırsa test bunu söyleyip düşer.
 """
@@ -18,6 +21,11 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 OPENAPI_DIR = ROOT / "contracts" / "openapi"
 ROUTES_FILE = ROOT / "infra" / "traefik" / "dynamic" / "routes.yml"
+SERVICES = ROOT / "services"
+
+# Sözleşmesi olan ama kodu henüz yazılmamış servisler ve yazılınca oluşacak paketleri.
+# tests/contracts/test_openapi_matches_code.py aynı listeyi tutar.
+NOT_WRITTEN_YET = {"media-jobs": "media_jobs_service"}
 
 MATCHER = re.compile(r"(Path|PathPrefix|PathRegexp)\(`([^`]+)`\)")
 
@@ -68,9 +76,15 @@ def test_sozlesmelerde_dis_uc_var() -> None:
     assert PUBLIC, "Sözleşmelerde hiç dış uç bulunamadı, test boşuna geçerdi."
 
 
+def _is_written(service: str) -> bool:
+    package = NOT_WRITTEN_YET.get(service)
+    return package is None or (SERVICES / service / package).exists()
+
+
 @pytest.mark.parametrize(("path", "service"), PUBLIC)
 def test_dis_uc_kendi_servisine_gider(path: str, service: str) -> None:
-    assert _matching_services(path) == [service]
+    expected = [service] if _is_written(service) else []
+    assert _matching_services(path) == expected
 
 
 @pytest.mark.parametrize("path", [*INTERNAL, "/health", "/ready", "/internal/yeni-uc"])
