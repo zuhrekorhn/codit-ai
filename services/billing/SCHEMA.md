@@ -278,7 +278,7 @@ Her gün için bir satır. `tbl_spendings`'in toplamıdır, her istekte bütün 
 | `free_spent_cost`, `free_reserved_cost` | bigint | hayır | Bunların ücretsiz işlere ait kısmı. |
 | `free_guest_spent_cost` | bigint | hayır | Ücretsiz harcamanın misafirlere ait kısmı. |
 
-Sınır denetimi ile artırma tek bir koşullu `UPDATE` ile yapılır ve transaction'ın son adımıdır. Böylece bütün isteklerin beklediği bu satır çok kısa kilitli kalır. Yerelde ölçtüm (#486). Saniyede 50 istekte rezervlerin %95'i 12 ms'den kısa sürdü. Aynı anda gelen 200 istekte süre 1,2 saniyeye çıktı, ama sayaçsız halinde de 0,7 ile 1,3 saniye arasındaydı. Orada beklenen sayaç değil, isteklere sırayla bakan tek `billing` süreci. Bu yüzden sayacı parçalara bölmedim.
+Sınır denetimi ile artırma tek bir koşullu `UPDATE` ile yapılır ve transaction'ın son adımıdır. Böylece bütün isteklerin beklediği bu satır çok kısa kilitli kalır. Yerelde sınır denetimi açıkken ölçtüm (#488). Saniyede 50 istekte rezervlerin %95'i 17 ms'den kısa sürdü. Aynı anda gelen 200 istekte süre 1,5 ile 1,9 saniye arasındaydı. Sayaç hiç yokken de 0,7 ile 1,3 saniye sürüyordu. Orada beklenen sayaç değil, isteklere sırayla bakan tek `billing` süreci. Bu yüzden sayacı parçalara bölmedim.
 
 Sayaç yanlışlıkla eksik kalmışsa çıkarma eksiye düşürmez, 0'da durur ve log'a `billing.spending_counter_drifted` yazılır. Üyenin kredisi sayaç yüzünden kesinleşmeden kalmaz (karar 2026-12-20). Sayacı yeniden kurma yolu [README](README.md#günün-sayacını-yeniden-kurma) dosyasındadır.
 
@@ -286,7 +286,7 @@ Günün satırı yoksa artırmadan hemen önce `INSERT ... ON CONFLICT DO NOTHIN
 
 ### `tbl_spending_limits` — günlük sınırlar
 
-Tek satırlık ayar tablosu. Başlangıç değerlerini migration yazar: genel 5 dolar, ücretsiz 2 dolar, çalışma alanı başına ücretsiz 0,10 dolar (100 kredi). `0 <= free_workspace_limit_cost <= free_limit_cost <= total_limit_cost` olmalıdır (CHECK). Değişikliğin geçmişi denetim kaydındadır.
+Tek satırlık ayar tablosu. Başlangıç değerlerini migration yazar: genel 5 dolar, ücretsiz 2 dolar, çalışma alanı başına ücretsiz 0,10 dolar (100 kredi). `0 <= free_workspace_limit_cost <= free_limit_cost <= total_limit_cost` olmalıdır (CHECK). Değişikliğin geçmişi denetim kaydındadır. Sınırı değiştiren istek satırı `FOR UPDATE` ile kilitler, yoksa aynı anda gelen iki değişiklikte kayda yanlış eski değer yazılırdı.
 
 Üyenin tek bir ücretsiz cevabının tahmini de `free_workspace_limit_cost`'u aşamaz (karar 2026-12-20). Hoş geldin kredisi 0,50 dolarlık bir tahmini karşılar. Bu tavan olmasaydı dört yeni üyenin birer uzun mesajı 2 dolarlık ücretsiz sınırın hepsini ayırırdı ve herkes beklerdi. Tahmin tavanı aşınca `chat` daha kısa bir cevap ister.
 

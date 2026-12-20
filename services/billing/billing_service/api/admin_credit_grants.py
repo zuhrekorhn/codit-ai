@@ -9,11 +9,12 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from codit_platform.auth import User, current_admin
+from codit_platform.auth import current_admin
 from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Depends, Header
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, field_validator
 
+from billing_service.api.actor import CurrentActor
 from billing_service.api.credits import CreditEntryBody
 from billing_service.application.manage_credits import ManageCredits
 from billing_service.domain.credits import (
@@ -23,7 +24,6 @@ from billing_service.domain.credits import (
     WorkspaceClosedError,
 )
 from billing_service.domain.manual_credit import (
-    Actor,
     ExpiryInPastError,
     IdempotencyKeyReusedError,
     NewCredit,
@@ -94,13 +94,6 @@ class GrantCreditsBody(BaseModel):
 
 class RevokeGrantBody(BaseModel):
     note: Note
-
-
-async def _actor(admin: Annotated[User, Depends(current_admin)]) -> Actor:
-    return Actor(admin.user_id, admin.roles)
-
-
-CurrentActor = Annotated[Actor, Depends(_actor)]
 
 
 def admin_credit_grants_router(credits_: ManageCredits) -> APIRouter:
