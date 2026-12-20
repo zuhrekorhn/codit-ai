@@ -14,6 +14,12 @@ defter kayıtları, rezervler, günlük harcama sayaçları ve sınırları, abo
 ## Dinlediği olaylar
 message.completed, message.failed, media.completed, media.failed, user.deleted
 
+## Fren ne zaman erken dolar
+
+`billing-worker` kapalıyken biten cevapların gerçek tutarı gelmez. O cevaplar günlük sayaçta tahminleriyle durur, tahmin de gerçek tutardan çok büyüktür. Bu yüzden fren erken dolar, ama sınır aşılmaz. Worker açılınca bekleyen olayları işler ve sayaç kendiliğinden düzelir. Bunu sahte modelle denedim (#490).
+
+LiteLLM'in kendi sahte modelleri (`fake-chat`, `fake-detailed`) kullanım sayısı göndermez. Onların cevapları da frende tahminleriyle sayılır. Bu yüzden sahte modelle yapılan denemelerde sayaç hızlı dolar.
+
 ## Günün sayacını yeniden kurma
 
 `tbl_daily_spending`, `tbl_spendings`'teki işlerin toplamıdır. Log'da `billing.spending_counter_drifted` görürsem ya da servisi sayacı bilmeyen eski bir sürüme döndürüp geri aldıysam sayaç kaymış demektir. Önce servisi durduruyorum, yoksa sayım sürerken yeni iş yazılır:

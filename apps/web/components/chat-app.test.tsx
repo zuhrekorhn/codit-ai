@@ -571,8 +571,18 @@ test.each([
   expect((await screen.findByRole("alert")).textContent).toContain(title);
 });
 
+test("üyenin ücretsiz kullanımı dolduysa kısa mesaj önerilmez", async () => {
+  refuse("free_workspace_limit_reached", 429);
+  open();
+  write("Merhaba");
+
+  const notice = await screen.findByRole("alert");
+  expect(notice.textContent).toContain("Yarın yeniden yazabilirsin.");
+  expect(notice.textContent).not.toContain("Kısa bir mesaj");
+});
+
 test.each([
-  ["free_workspace_limit_reached", "Kısa bir mesaj bugün de geçebilir."],
+  ["free_daily_limit_reached", "Kısa bir mesaj bugün de geçebilir."],
   ["free_message_too_expensive", "Mesajını kısaltıp yeniden dene."],
 ])("%s alan üyeye yeni sohbet önerilir", async (code, advice) => {
   refuse(code, 429);
