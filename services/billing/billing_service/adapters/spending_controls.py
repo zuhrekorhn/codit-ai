@@ -26,19 +26,18 @@ class SqlSpendingControls:
             connection = await session.connection()
             # Aynı anda iki yönetici değiştirirse kayıttaki eski değer yine doğru olur.
             before = await read_limits(connection, for_update=True)
-            if before != limits:
-                await connection.execute(update(spending_limits).values(_columns(limits)))
-                await write_audit_log(
-                    session,
-                    audit_logs,
-                    actor_user_id=actor.user_id,
-                    actor_roles=actor.roles,
-                    action="spending_limits.updated",
-                    target_type="spending_limits",
-                    target_id="1",
-                    before=_columns(before),
-                    after=_columns(limits),
-                )
+            await connection.execute(update(spending_limits).values(_columns(limits)))
+            await write_audit_log(
+                session,
+                audit_logs,
+                actor_user_id=actor.user_id,
+                actor_roles=actor.roles,
+                action="spending_limits.updated",
+                target_type="spending_limits",
+                target_id="1",
+                before=_columns(before),
+                after=_columns(limits),
+            )
             return await _status(connection, day, limits)
 
 

@@ -278,7 +278,7 @@ Her gün için bir satır. `tbl_spendings`'in toplamıdır, her istekte bütün 
 | `free_spent_cost`, `free_reserved_cost` | bigint | hayır | Bunların ücretsiz işlere ait kısmı. |
 | `free_guest_spent_cost` | bigint | hayır | Ücretsiz harcamanın misafirlere ait kısmı. |
 
-Sınır denetimi ile artırma tek bir koşullu `UPDATE` ile yapılır ve transaction'ın son adımıdır. Böylece bütün isteklerin beklediği bu satır çok kısa kilitli kalır. Yerelde ölçtüm (#486). Saniyede 50 istekte rezervlerin %95'i 12 ms'den kısa sürdü. Aynı anda gelen 200 istekte süre 1,2 saniyeye çıktı, ama sayaçsız halinde de 0,7 ile 1,3 saniye arasındaydı. Orada beklenen sayaç değil, isteklere sırayla bakan tek `billing` süreci. Bu yüzden sayacı parçalara bölmedim.
+Sınır denetimi ile artırma tek bir koşullu `UPDATE` ile yapılır ve transaction'ın son adımıdır. Böylece bütün isteklerin beklediği bu satır çok kısa kilitli kalır. Yerelde sınır denetimi açıkken ölçtüm (#488). Saniyede 50 istekte rezervlerin %95'i 17 ms'den kısa sürdü. Aynı anda gelen 200 istekte süre 1,5 ile 1,9 saniye arasındaydı. Sayaç hiç yokken de 0,7 ile 1,3 saniye sürüyordu. Orada beklenen sayaç değil, isteklere sırayla bakan tek `billing` süreci. Bu yüzden sayacı parçalara bölmedim.
 
 Sayaç yanlışlıkla eksik kalmışsa çıkarma eksiye düşürmez, 0'da durur ve log'a `billing.spending_counter_drifted` yazılır. Üyenin kredisi sayaç yüzünden kesinleşmeden kalmaz (karar 2026-12-20). Sayacı yeniden kurma yolu [README](README.md#günün-sayacını-yeniden-kurma) dosyasındadır.
 
