@@ -405,6 +405,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/media/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Görselin modeli, boyutu, fiyat kopyası ve tutarları (yalnızca media-jobs)
+         * @description media-jobs iş açarken (createJob) ve kullanıcıya yaklaşık krediyi gösterirken (estimateMedia) bu ucu çağırır.
+         *     Model şöyle seçilir. model_id doluysa o model kullanılır. Boşsa image görev türünün kuralındaki model kullanılır, görselde yedek model yoktur. Model yoksa, aktif değilse, görsel modeli değilse, şu anki fiyatı yoksa ya da boyut tablosunda istenen satır yoksa 422 model_not_available döner. Nedeni yalnızca log'a yazılır.
+         *     Fiyat, isteğin geldiği anda geçerli olan fiyattır. media-jobs bu fiyatın kopyasını işe yazar ve görselin tutarını iş bitince bu kopyayla hesaplar. Sonradan girilen fiyat açılmış işi etkilemez.
+         *     Tutarlar USD mikro-cent'tir. Her biri tek bir hesapla bulunur: token sayıları fiyatla çarpılıp toplanır, 1 milyona bölünür ve yukarı yuvarlanır. Krediye çevirmek billing'in işidir.
+         *     - estimated_input_tokens: prompt_bytes + 50. Bayt düzeyinde çalışan tokenizer'da her
+         *       token en az bir bayttır, bu yüzden metnin token sayısı bayt sayısını geçmez. 50 token
+         *       isteğin kendi payıdır. prompt_bytes gönderilmezse 16.000 sayılır.
+         *     - typical_input_tokens: 200 ile estimated_input_tokens'ın küçüğü. Böylece tipik tutar
+         *       rezervi hiçbir zaman aşmaz.
+         *     - estimated_cost: estimated_input_tokens ile expected_output_tokens'ın tutarı. Rezerv
+         *       bununla açılır.
+         *     - typical_cost: typical_input_tokens ile expected_output_tokens'ın tutarı. Kullanıcıya
+         *       oluşturmadan önce bu gösterilir. Token sayısı gelmeyen ya da süresi dolan işte de bu
+         *       kullanılır (contracts/events/README.md).
+         *
+         *     Birim fiyatlı modelde iki tutar da birim fiyatıdır ve token alanları null'dır.
+         *     Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
+         */
+        post: operations["estimateMediaCost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -717,6 +753,92 @@ export interface components {
             system_prompt_version: string;
             reasoning_effort: components["schemas"]["ReasoningEffort"] | null;
         };
+        MediaCostRequest: {
+            /** @enum {string} */
+            kind: "image";
+            /**
+             * Format: uuid
+             * @description Kullanıcının seçtiği görsel modeli. null ise image kuralındaki model.
+             */
+            model_id: string | null;
+            options: components["schemas"]["ImageOptions"];
+            /** @description Metnin UTF-8 bayt sayısı (media-jobs.yaml, JobRequest). Kullanıcıya gösterilen tahminde metin henüz yazılmadığı için gönderilmez. */
+            prompt_bytes?: number;
+        };
+        MediaCost: {
+            /** Format: uuid */
+            model_id: string;
+            /** @description LiteLLM'e gönderilecek model adı. */
+            gateway_model_name: string;
+            /** @enum {string} */
+            kind: "image";
+            options: components["schemas"]["ImageOptions"];
+            /** @description Sağlayıcıya gönderilecek boyut, ör. 1024x1024. */
+            size: string;
+            width: number;
+            height: number;
+            /** @enum {string} */
+            pricing: "token" | "unit";
+            /**
+             * Format: int64
+             * @description token fiyatında dolu.
+             */
+            input_per_mtok: number | null;
+            /**
+             * Format: int64
+             * @description token fiyatında dolu.
+             */
+            output_per_mtok: number | null;
+            /**
+             * @description unit fiyatında dolu.
+             * @enum {string|null}
+             */
+            unit: "image" | null;
+            /**
+             * Format: int64
+             * @description unit fiyatında dolu.
+             */
+            unit_price: number | null;
+            /** @description Bu boyut ve kalitede görselin token sayısı, boyut tablosundan. Birim fiyatında null. */
+            expected_output_tokens: number | null;
+            /** @description Tablodaki değer gerçek modelle ölçüldü. Açık modelde hep true. */
+            measured: boolean;
+            /** @description Birim fiyatında null. */
+            estimated_input_tokens: number | null;
+            /** @description Birim fiyatında null. */
+            typical_input_tokens: number | null;
+            /**
+             * Format: int64
+             * @description En kötü durum, USD mikro-cent.
+             */
+            estimated_cost: number;
+            /**
+             * Format: int64
+             * @description Tipik tutar, USD mikro-cent. estimated_cost'tan büyük olamaz.
+             */
+            typical_cost: number;
+        } & ({
+            /** @constant */
+            pricing: "token";
+            input_per_mtok: number;
+            output_per_mtok: number;
+            unit: null;
+            unit_price: null;
+            expected_output_tokens: number;
+            estimated_input_tokens: number;
+            typical_input_tokens: number;
+        } | {
+            /** @constant */
+            pricing: "unit";
+            input_per_mtok: null;
+            output_per_mtok: null;
+            /** @constant */
+            unit: "image";
+            unit_price: number;
+            expected_output_tokens: null;
+            estimated_input_tokens: null;
+            typical_input_tokens: null;
+        });
         CompletionDelta: {
             text: string;
         };
@@ -805,6 +927,21 @@ export interface components {
             after: Record<string, never> | null;
             /** @description İsteğin izleme kimliği. */
             trace_id: string | null;
+        };
+        /**
+         * @description Görselin oranı. Piksel boyutunu katalog modele göre seçer (model servisinin boyut tablosu). OpenAI'da 1024x1024, 1536x1024 ve 1024x1536.
+         * @enum {string}
+         */
+        ImageAspect: "square" | "landscape" | "portrait";
+        /**
+         * @description auto yoktur, çünkü tutar önceden bilinmez. high ölçülünce eklenecek.
+         * @enum {string}
+         */
+        ImageQuality: "low" | "medium";
+        /** @description Görselin üretim ayarları. Yalnızca sabit değerler taşır, serbest metin taşımaz. media-jobs bu ayarları olaya da kopyalar (media.completed ve media.failed, $defs.options). Değerler burada ve olay şemasında aynı olmalı, tests/contracts bunu denetler. */
+        ImageOptions: {
+            aspect: components["schemas"]["ImageAspect"];
+            quality: components["schemas"]["ImageQuality"];
         };
     };
     responses: {
@@ -1613,6 +1750,42 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    estimateMediaCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaCostRequest"];
+            };
+        };
+        responses: {
+            /** @description Model, boyut, fiyat ve tutarlar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaCost"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Alanlar geçersiz (validation_failed) ya da model kullanılamıyor (model_not_available). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             503: components["responses"]["ServiceUnavailable"];
         };
     };

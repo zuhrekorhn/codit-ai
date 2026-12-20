@@ -13,8 +13,9 @@ info:
     son olay gerçek maliyeti, fiyatın kopyasını ve seçimin nasıl yapıldığını taşır.
     chat bunları değiştirmeden message.completed ya da message.failed olayına koyar.
 
-    media-jobs'un geçit, fiyat kopyası ve görsel tahmini aldığı iç uç bu dosyada henüz yok.
-    #351'de eklenecek. Akışı media-jobs.yaml ve ADR 0015 anlatıyor.
+    media-jobs görselin modelini, boyutunu, fiyat kopyasını ve tutarlarını
+    /internal/media/estimate ucundan alır. Akışı media-jobs.yaml ve ADR 0015 anlatıyor. Ucun
+    sözleşmesi kodundan önce yazıldı (#351).
 
     Mesaj içerikleri bu servisten geçer ama saklanmaz ve log'a yazılmaz.
 
@@ -785,6 +786,58 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /internal/media/estimate:
+    post:
+      operationId: estimateMediaCost
+      summary: Görselin modeli, boyutu, fiyat kopyası ve tutarları (yalnızca media-jobs)
+      description: >
+        media-jobs iş açarken (createJob) ve kullanıcıya yaklaşık krediyi gösterirken
+        (estimateMedia) bu ucu çağırır.
+
+        Model şöyle seçilir. model_id doluysa o model kullanılır. Boşsa image görev türünün
+        kuralındaki model kullanılır, görselde yedek model yoktur. Model yoksa, aktif değilse,
+        görsel modeli değilse, şu anki fiyatı yoksa ya da boyut tablosunda istenen satır yoksa
+        422 model_not_available döner. Nedeni yalnızca log'a yazılır.
+
+        Fiyat, isteğin geldiği anda geçerli olan fiyattır. media-jobs bu fiyatın kopyasını işe
+        yazar ve görselin tutarını iş bitince bu kopyayla hesaplar. Sonradan girilen fiyat
+        açılmış işi etkilemez.
+
+        Tutarlar USD mikro-cent'tir. Her biri tek bir hesapla bulunur: token sayıları fiyatla
+        çarpılıp toplanır, 1 milyona bölünür ve yukarı yuvarlanır. Krediye çevirmek billing'in
+        işidir.
+
+        - estimated_input_tokens: prompt_bytes + 50. Bayt düzeyinde çalışan tokenizer'da her
+          token en az bir bayttır, bu yüzden metnin token sayısı bayt sayısını geçmez. 50 token
+          isteğin kendi payıdır. prompt_bytes gönderilmezse 16.000 sayılır.
+        - typical_input_tokens: 200 ile estimated_input_tokens'ın küçüğü. Böylece tipik tutar
+          rezervi hiçbir zaman aşmaz.
+        - estimated_cost: estimated_input_tokens ile expected_output_tokens'ın tutarı. Rezerv
+          bununla açılır.
+        - typical_cost: typical_input_tokens ile expected_output_tokens'ın tutarı. Kullanıcıya
+          oluşturmadan önce bu gösterilir. Token sayısı gelmeyen ya da süresi dolan işte de bu
+          kullanılır (contracts/events/README.md).
+
+        Birim fiyatlı modelde iki tutar da birim fiyatıdır ve token alanları null'dır.
+
+        Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MediaCostRequest" }
+      responses:
+        "200":
+          description: Model, boyut, fiyat ve tutarlar.
+          content: { application/json: { schema: { $ref: "#/components/schemas/MediaCost" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422":
+          description: Alanlar geçersiz (validation_failed) ya da model kullanılamıyor (model_not_available).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
 components:
   securitySchemes:
     userBearer: { $ref: "common.yaml#/components/securitySchemes/userBearer" }
@@ -1130,6 +1183,77 @@ components:
         system_prompt_version: { type: string }
         reasoning_effort:
           anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
+
+    MediaCostRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, model_id, options]
+      properties:
+        kind: { type: string, enum: [image] }
+        model_id:
+          type: [string, "null"]
+          format: uuid
+          description: Kullanıcının seçtiği görsel modeli. null ise image kuralındaki model.
+        options: { $ref: "common.yaml#/components/schemas/ImageOptions" }
+        prompt_bytes:
+          type: integer
+          minimum: 1
+          maximum: 16000
+          description: >
+            Metnin UTF-8 bayt sayısı (media-jobs.yaml, JobRequest). Kullanıcıya gösterilen
+            tahminde metin henüz yazılmadığı için gönderilmez.
+
+    MediaCost:
+      type: object
+      required:
+        [model_id, gateway_model_name, kind, options, size, width, height, pricing,
+         input_per_mtok, output_per_mtok, unit, unit_price, expected_output_tokens, measured,
+         estimated_input_tokens, typical_input_tokens, estimated_cost, typical_cost]
+      properties:
+        model_id: { type: string, format: uuid }
+        gateway_model_name: { type: string, description: LiteLLM'e gönderilecek model adı. }
+        kind: { type: string, enum: [image] }
+        options: { $ref: "common.yaml#/components/schemas/ImageOptions" }
+        size: { type: string, description: "Sağlayıcıya gönderilecek boyut, ör. 1024x1024." }
+        width: { type: integer, minimum: 1 }
+        height: { type: integer, minimum: 1 }
+        pricing: { type: string, enum: [token, unit] }
+        input_per_mtok: { type: [integer, "null"], format: int64, minimum: 0, description: "token fiyatında dolu." }
+        output_per_mtok: { type: [integer, "null"], format: int64, minimum: 0, description: "token fiyatında dolu." }
+        unit: { type: [string, "null"], enum: [image, null], description: "unit fiyatında dolu." }
+        unit_price: { type: [integer, "null"], format: int64, minimum: 0, description: "unit fiyatında dolu." }
+        expected_output_tokens:
+          type: [integer, "null"]
+          minimum: 1
+          description: Bu boyut ve kalitede görselin token sayısı, boyut tablosundan. Birim fiyatında null.
+        measured: { type: boolean, description: Tablodaki değer gerçek modelle ölçüldü. Açık modelde hep true. }
+        estimated_input_tokens: { type: [integer, "null"], minimum: 1, description: Birim fiyatında null. }
+        typical_input_tokens: { type: [integer, "null"], minimum: 1, description: Birim fiyatında null. }
+        estimated_cost: { type: integer, format: int64, minimum: 0, description: "En kötü durum, USD mikro-cent." }
+        typical_cost: { type: integer, format: int64, minimum: 0, description: "Tipik tutar, USD mikro-cent. estimated_cost'tan büyük olamaz." }
+      oneOf:
+        - description: Token fiyatı
+          required: [pricing, input_per_mtok, output_per_mtok, unit, unit_price, expected_output_tokens, estimated_input_tokens, typical_input_tokens]
+          properties:
+            pricing: { const: token }
+            input_per_mtok: { type: integer }
+            output_per_mtok: { type: integer }
+            unit: { type: "null" }
+            unit_price: { type: "null" }
+            expected_output_tokens: { type: integer }
+            estimated_input_tokens: { type: integer }
+            typical_input_tokens: { type: integer }
+        - description: Birim fiyatı
+          required: [pricing, input_per_mtok, output_per_mtok, unit, unit_price, expected_output_tokens, estimated_input_tokens, typical_input_tokens]
+          properties:
+            pricing: { const: unit }
+            input_per_mtok: { type: "null" }
+            output_per_mtok: { type: "null" }
+            unit: { const: image }
+            unit_price: { type: integer }
+            expected_output_tokens: { type: "null" }
+            estimated_input_tokens: { type: "null" }
+            typical_input_tokens: { type: "null" }
 
     CompletionDelta:
       type: object

@@ -95,14 +95,18 @@ Görsel işlerinde her sonucun tutarı şöyledir. `cost` bilinen sağlayıcı �
 | Sonuç | `cost` | `platform_cost` | `cost_notes` | Kullanıcıdan düşen |
 | --- | --- | --- | --- | --- |
 | `media.completed`, token geldi | token × fiyat | 0 | `[]` | `cost` |
-| `media.completed`, token 0 ya da boş | boyut ve kalitenin tablosundaki tutar | 0 | `[no_usage_reported]` | `cost` |
-| `rejected` | 0 | metin girişinin tahmini | `[cost_unknown]` | yok |
+| `media.completed`, görsel token'ı 0 ya da boş | işin `typical_cost`'u | 0 | `[no_usage_reported]` | `cost` |
+| `rejected` | 0 | işin `typical_input_tokens` × giriş fiyatı | `[cost_unknown]` | yok |
 | `provider_error` | 0 | 0 | `[cost_unknown]` | yok |
-| `timeout`, `interrupted` | 0 | boyut ve kalitenin tipik tutarı | `[cost_unknown]` | yok |
+| `timeout`, `interrupted` | 0 | işin `typical_cost`'u | `[cost_unknown]` | yok |
 | `save_failed` | token × fiyat | 0 | `[]` | yok |
 | `not_started` | 0 | 0 | `[]` | yok |
 
 Reddedilen görsel isteğinin ücretli olup olmadığını henüz bilmiyorum (#350). Öğrenince bu tablo değişecek.
+
+`typical_cost`, `typical_input_tokens` ve fiyat kopyası işin açıldığı anda `model`'den gelir (`model.yaml`, `/internal/media/estimate`). Token fiyatında tutar tek bir hesapla bulunur: `input_tokens × input_per_mtok + output_tokens × output_per_mtok` toplanır, 1.000.000'a bölünür ve yukarı yuvarlanır. `media-jobs` aynı hesabı yapar, `model`'deki fonksiyonla aynı sonucu vermesi gerekir.
+
+Görselin token'ı rezervdeki tahmini aşarsa `billing` önce rezervi, sonra kullanılabilir krediyi kullanır. Kalan fark platform gideri olur (`services/billing/SCHEMA.md`, kesinleştirme kuralı 6). Rezerv metnin bayt sayısıyla hesaplandığı için metin kısmı tahmini aşmaz, aşım ancak görsel token'ı tablodakinden büyük gelirse olur.
 
 Bu alanlar sonradan eklendi, eski olaylarda bulunmaz. `cost_notes` alanı hiç yoksa `usage` notu kendisi çıkarır. Alan boş listeyse tutar kesindir ve `usage` bir şey eklemez. Kurallar şunlar:
 

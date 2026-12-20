@@ -135,6 +135,29 @@ components:
         detail:
           type: string
 
+
+    ImageAspect:
+      type: string
+      enum: [square, landscape, portrait]
+      description: >
+        Görselin oranı. Piksel boyutunu katalog modele göre seçer (model servisinin boyut
+        tablosu). OpenAI'da 1024x1024, 1536x1024 ve 1024x1536.
+    ImageQuality:
+      type: string
+      enum: [low, medium]
+      description: auto yoktur, çünkü tutar önceden bilinmez. high ölçülünce eklenecek.
+    ImageOptions:
+      type: object
+      description: >
+        Görselin üretim ayarları. Yalnızca sabit değerler taşır, serbest metin taşımaz. media-jobs
+        bu ayarları olaya da kopyalar (media.completed ve media.failed, $defs.options). Değerler
+        burada ve olay şemasında aynı olmalı, tests/contracts bunu denetler.
+      additionalProperties: false
+      required: [aspect, quality]
+      properties:
+        aspect: { $ref: "#/components/schemas/ImageAspect" }
+        quality: { $ref: "#/components/schemas/ImageQuality" }
+
   responses:
     BadRequest:
       description: İstek okunamıyor.

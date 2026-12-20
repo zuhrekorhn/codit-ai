@@ -19,10 +19,11 @@ export interface paths {
          *     1. Açık işlerin sayısı genel sınırdaysa 503 döner ve satır yazılmaz. Sayı veritabanından
          *        okunur, bütün kopyaların reserving, reserved ve running işlerini sayar.
          *
-         *     2. model'den geçit, fiyat kopyası ve en kötü durumdaki tutar alınır. En kötü durum,
-         *        4.000 karakterlik metin için karakter başına 1 token ile o boyut ve kalitenin görsel
-         *        token'ıdır. Model yoksa, aktif değilse ya da görsel modeli değilse 422
-         *        model_not_available döner.
+         *     2. model'den geçit, boyut, fiyat kopyası ve tutarlar alınır (model.yaml,
+         *        /internal/media/estimate). Rezervdeki tutar en kötü durumdur: metnin her baytı bir
+         *        token ve 50 token pay, üstüne o boyut ve kalitenin görsel token'ı. Metnin kendisi bu
+         *        çağrıda yoktur, yalnızca bayt sayısı (prompt_bytes) vardır. Model yoksa, aktif değilse
+         *        ya da görsel modeli değilse 422 model_not_available döner.
          *
          *     3. İş reserving durumunda yazılır. Satır billing'den önce yazılır. Böylece tekrarlanan
          *        istek ikinci bir rezerv açmaz.
@@ -83,7 +84,7 @@ export interface paths {
          *     - Model rezervden sonra pasifleştiyse iş failed (not_started) olur, olay yayınlanır ve
          *       409 job_closed döner.
          *
-         *     Metin boşsa ya da 4.000 karakterden uzunsa 422 validation_failed döner (empty, too_long). Rezervdeki en kötü durum tutarı bu sınıra göre hesaplanmıştır.
+         *     Metin boşsa, 4.000 karakterden uzunsa ya da UTF-8 hali iş açılırken bildirilen prompt_bytes'tan büyükse 422 validation_failed döner (empty, too_long). Rezervdeki en kötü durum tutarı prompt_bytes'a göre hesaplanmıştır. Tek başına vekil karakter (lone surrogate) içeren metin UTF-8'e çevrilemez, o da 422 validation_failed (invalid) alır.
          */
         post: operations["startJob"];
         delete?: never;
@@ -177,21 +178,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /**
-         * @description Görselin oranı. Piksel boyutunu katalog modele göre seçer. OpenAI'da 1024x1024, 1536x1024 ve 1024x1536.
-         * @enum {string}
-         */
-        ImageAspect: "square" | "landscape" | "portrait";
-        /**
-         * @description auto yoktur, çünkü tutar önceden bilinmez. high ölçülünce eklenecek.
-         * @enum {string}
-         */
-        ImageQuality: "low" | "medium";
-        /** @description Üretim ayarları. Yalnızca sabit değerler taşır, serbest metin taşımaz. Bu ayarlar olaya da kopyalanır. */
-        ImageOptions: {
-            aspect: components["schemas"]["ImageAspect"];
-            quality: components["schemas"]["ImageQuality"];
-        };
         JobRequest: {
             /**
              * Format: uuid
@@ -215,6 +201,8 @@ export interface components {
             /** @enum {string} */
             kind: "image";
             options: components["schemas"]["ImageOptions"];
+            /** @description startJob'a gönderilecek metnin UTF-8 bayt sayısı. Metin değil, yalnızca sayı. chat bunu kırpma ve benzeri işlemlerden sonra, gönderilecek metnin tam halinden hesaplar. En fazla 4.000 karakter × 4 bayt. Rezervin tutarı buna göre hesaplanır. */
+            prompt_bytes: number;
         };
         StartRequest: {
             /** Format: uuid */
@@ -293,6 +281,21 @@ export interface components {
              * @description Aynı tutarın billing'in çevirdiği kredi karşılığı.
              */
             estimated_millicredits: number;
+        };
+        /**
+         * @description Görselin oranı. Piksel boyutunu katalog modele göre seçer (model servisinin boyut tablosu). OpenAI'da 1024x1024, 1536x1024 ve 1024x1536.
+         * @enum {string}
+         */
+        ImageAspect: "square" | "landscape" | "portrait";
+        /**
+         * @description auto yoktur, çünkü tutar önceden bilinmez. high ölçülünce eklenecek.
+         * @enum {string}
+         */
+        ImageQuality: "low" | "medium";
+        /** @description Görselin üretim ayarları. Yalnızca sabit değerler taşır, serbest metin taşımaz. media-jobs bu ayarları olaya da kopyalar (media.completed ve media.failed, $defs.options). Değerler burada ve olay şemasında aynı olmalı, tests/contracts bunu denetler. */
+        ImageOptions: {
+            aspect: components["schemas"]["ImageAspect"];
+            quality: components["schemas"]["ImageQuality"];
         };
         FieldError: {
             /** @description Geçersiz alanın yolu, ör. content ya da items[2].name. */
