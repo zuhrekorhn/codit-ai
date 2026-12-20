@@ -1,0 +1,85 @@
+// Üyeye elle kredi verir. Tarayıcıda çalışır.
+import { browserClient } from "@codit/api-client/browser";
+
+import type { FieldErrors, Outcome } from "@/components/operation-dialog";
+
+import { creditText } from "./credit-text";
+import { istanbulDay } from "./date-range";
+import { failureOf, TIMEOUT_MS } from "./failure";
+
+// Servis tek seferde daha fazlasını kabul etmez (billing.yaml).
+export const MAX_CREDITS = 10_000;
+export const NOTE_MAX_LENGTH = 500;
+
+const FAILED = {
+  401: "Oturumun bitmiş, kredi verilmedi. Yeni sekmede giriş yap, sonra burada yeniden dene.",
+  403: "Bu hesabın yönetim paneline yetkisi yok.",
+  409: "Bu üyenin hesabı kapatılmış, kredi verilemez.",
+  unknown: "Servis bu değerleri kabul etmedi.",
+};
+const UNKNOWN =
+  "Sonuç alınamadı, kredi verilmiş olabilir. Tekrar denersen aynı kredi ikinci kez verilmez. Kapatırsan yeniden vermeden önce kredi hareketlerine bak.";
+
+export type Grant = { amount_millicredits: number; note: string; expires_at: string | null };
+
+// "1.000" Türkçede bindir. Noktanın yanlış yerde durduğu sayı kabul edilmez.
+export function wholeCredits(text: string): number | null {
+  const typed = text.trim();
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(typed)) return null;
+  const credits = Number(typed.replaceAll(".", ""));
+  return credits >= 1 && credits <= MAX_CREDITS ? credits : null;
+}
+
+// 1 kredi bize en fazla 0,001 dolar harcatır.
+export function costText(credits: number) {
+  const usd = (credits / 1000).toLocaleString("tr", { minimumFractionDigits: 2 });
+  return `Bize en fazla ${usd} $ harcatır.`;
+}
+
+export function readNote(form: FormData): { note: string } | { error: string } {
+  const note = String(form.get("note") ?? "").trim();
+  return note ? { note } : { error: "Nedenini yaz." };
+}
+
+export function readGrant(form: FormData): { request: Grant } | { errors: FieldErrors } {
+  const errors: FieldErrors = {};
+  const credits = wholeCredits(String(form.get("credits") ?? ""));
+  if (credits === null) errors.credits = "1 ile 10.000 arasında bir tam sayı yaz.";
+  const note = readNote(form);
+  if ("error" in note) errors.note = note.error;
+  const day = String(form.get("last_day") ?? "");
+  if (day && day < istanbulDay(new Date())) errors.last_day = "Bugün ya da sonrası bir gün seç.";
+  if (credits === null || "error" in note || errors.last_day) return { errors };
+  return {
+    request: {
+      amount_millicredits: credits * 1000,
+      note: note.note,
+      // Türkiye saatiyle o günün sonu.
+      expires_at: day ? `${day}T23:59:59+03:00` : null,
+    },
+  };
+}
+
+// key: pencere açılınca bir kez üretilir. Aynı anahtarlı istek krediyi ikinci kez vermez.
+export async function grantCredits(
+  workspaceId: string,
+  key: string,
+  grant: Grant,
+): Promise<Outcome> {
+  try {
+    const { error, response } = await browserClient().POST(
+      "/v1/admin/workspaces/{workspace_id}/credit-grants",
+      {
+        params: { path: { workspace_id: workspaceId }, header: { "Idempotency-Key": key } },
+        body: grant,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      },
+    );
+    if (response.ok) return { done: `${creditText(grant.amount_millicredits)} verildi.` };
+    const isReused = error?.code === "idempotency_key_reused";
+    if (isReused || response.status >= 500) return { unknown: UNKNOWN };
+    return { failure: failureOf(response.status, FAILED) };
+  } catch {
+    return { unknown: UNKNOWN };
+  }
+}
