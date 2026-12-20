@@ -202,6 +202,18 @@ Grafana'da "Dashboards" altında **Olaylar ve arka plan işleri** adlı bir pano
 
 En alttaki "Defter kontrolü" satırı `billing`'in saatlik kontrolünün bulduklarını gösterir. Her sayının anlamı `services/billing/README.md` dosyasında. Worker açıldıktan sonra ilk 15 dakika "Veri yok" görünür.
 
+#### Günlük maliyet karşılaştırması
+
+`billing` ile `usage` aynı olayları ayrı ayrı kaydeder. İkisi de saatte bir, dün ve önceki dört günün toplamını ölçer. Pano farkı gösterir:
+
+- **Maliyet farkı:** İki servisin gün toplamları kuruşu kuruşuna aynı olmalı. Fark varsa bir olay servislerden birine ulaşmamıştır. Kart farkı ancak 2 saat sürerse gösterir, çünkü iki servis farklı dakikalarda ölçer.
+- **Kredisi tutmayan gün:** Krediden düşen tutar, `usage`'daki maliyetten platform gideri çıkarılınca kalana eşit olmalı. Kredi yukarı yuvarlandığı için iş başına 1 milikrediye kadar fazlası olağan. Azı ya da daha çoğu bulgudur.
+- **Tablo:** Platform giderini ve tutarı tam öğrenilemeyen cevap sayısını da gün gün gösterir.
+
+Yöneticinin "Dene" istekleri `billing`'e uğramaz, bu yüzden hesaba katılmaz. Kaydı olmayan bir iş için gelen olay (`billing.unknown_job`) ve iptal edildikten sonra cevabı gelen iş fark bırakır. Kredi sistemini 19 Aralık 2026'da açtım. O gün ve öncesi `billing`'de eksik olduğu için kartlar 25 Aralık'a kadar kırmızı görünür.
+
+#### Mesajı geri taşıma
+
 Ölü mektup kuyruğundaki mesajı geri taşımak için önce taşıma eklentisini açarım:
 
 ```
@@ -210,7 +222,7 @@ docker compose exec rabbitmq rabbitmq-plugins enable rabbitmq_shovel_management
 
 Sonra RabbitMQ ekranında `.dlq` ile biten kuyruğa girerim ve "Move messages" bölümüne asıl kuyruğun adını yazarım (ör. `billing.events`). Bütün mesajlar taşınır. Daha önce işlenmiş bir olay varsa servis onu kimliğinden tanır ve ikinci kez saymaz.
 
-Kart "Veri yok" diyorsa ölçüm gelmiyor demektir. Bu "sorun yok" anlamına gelmez. Pano yalnızca bakınca gösterir, kendiliğinden haber vermez. Alarmı #342'de ekleyeceğim.
+Ölçüm gelmiyorsa kart kırmızı zeminde "Veri yok" yazar, çünkü bu "sorun yok" anlamına gelmez. Pano yalnızca bakınca gösterir, kendiliğinden haber vermez. Alarmı #342'de ekleyeceğim.
 
 Kuyruk ölçümlerini toplayıcı, RabbitMQ'nun 15692 portundan 15 saniyede bir okur (`infra/otel-lgtm/rabbitmq-metrics.yaml`). Panoyu değiştirmek için `infra/otel-lgtm/dashboards/olaylar.json` dosyasını düzenlerim, ekranda yapılan değişiklik kaydedilmez.
 
