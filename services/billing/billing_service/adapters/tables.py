@@ -221,6 +221,24 @@ daily_spending = Table(
     ),
 )
 
+# Günlük sınırlar. Tek satırlıktır, panelden değişir. Başlangıç değerlerini migration yazar.
+spending_limits = Table(
+    "tbl_spending_limits",
+    metadata,
+    # Yalnızca true olabilir, bu yüzden ikinci bir satır yazılamaz.
+    Column("id", Boolean, primary_key=True, server_default=text("true")),
+    Column("total_limit_cost", BigInteger, nullable=False),
+    Column("free_limit_cost", BigInteger, nullable=False),
+    Column("free_workspace_limit_cost", BigInteger, nullable=False),
+    _timestamp("updated_at"),
+    CheckConstraint("id", name="single_row"),
+    CheckConstraint(
+        "0 <= free_workspace_limit_cost AND free_workspace_limit_cost <= free_limit_cost"
+        " AND free_limit_cost <= total_limit_cost",
+        name="order",
+    ),
+)
+
 # Elle kredi verirken gönderilen Idempotency-Key'ler. Aynı istek tekrar gelirse yeni kredi
 # verilmez, grant_id'deki giriş döner. scope_id krediyi veren yöneticidir.
 idempotency_keys = Table(

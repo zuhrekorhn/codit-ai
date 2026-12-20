@@ -12,7 +12,7 @@ from billing_service.domain.credits import (
     Hold,
     to_millicredits,
 )
-from billing_service.domain.reservation import spending_day
+from billing_service.domain.daily_spending import spending_day
 
 NOON = datetime(2026, 12, 19, 12, tzinfo=UTC)
 

@@ -30,6 +30,7 @@ export function creditsText(millicredits: number) {
 const SPENDING_CODES = [
   "insufficient_credit",
   "free_workspace_limit_reached",
+  "free_message_too_expensive",
   "free_daily_limit_reached",
   "daily_spending_limit_reached",
   "spending_capacity_busy",

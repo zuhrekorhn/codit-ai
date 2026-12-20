@@ -196,6 +196,7 @@ test("günün ücretsiz kullanımı dolduysa üye olan giriş yapabilir, yazdı�
   await ask("İkinci soru");
 
   const notice = within(await screen.findByRole("alert"));
+  expect(notice.queryByText("Kısa bir mesaj", { exact: false })).toBeNull();
   const login = notice.getByRole("link", { name: "Hesabım var, giriş yap" });
   expect(login.getAttribute("href")).toBe(`/auth/login?taslak=${sent[0]!.key}`);
   fireEvent.click(login);

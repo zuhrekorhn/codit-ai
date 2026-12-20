@@ -559,6 +559,7 @@ test.each([
 
 test.each([
   ["free_workspace_limit_reached", "Bugünkü ücretsiz kullanımın doldu."],
+  ["free_message_too_expensive", "Bu mesaj ücretsiz kullanım için fazla uzun."],
   ["free_daily_limit_reached", "Bugünkü ücretsiz kullanım doldu."],
   ["daily_spending_limit_reached", "Bugün yeni mesaj alamıyoruz."],
   ["spending_capacity_busy", "Şu an yoğunluk var."],
@@ -568,6 +569,21 @@ test.each([
   write("Merhaba");
 
   expect((await screen.findByRole("alert")).textContent).toContain(title);
+});
+
+test.each([
+  ["free_workspace_limit_reached", "Kısa bir mesaj bugün de geçebilir."],
+  ["free_message_too_expensive", "Mesajını kısaltıp yeniden dene."],
+])("%s alan üyeye yeni sohbet önerilir", async (code, advice) => {
+  refuse(code, 429);
+  open();
+  go("Gezi planı");
+  await screen.findByText("Kolezyum'a git.", VISIBLE);
+  write("Peki akşam?");
+
+  const notice = within(await screen.findByRole("alert"));
+  expect(notice.getByText(advice, { exact: false })).toBeTruthy();
+  expect(notice.getByRole("button", { name: "Yeni sohbette yaz" })).toBeTruthy();
 });
 
 test("kredi yüzünden dönen metin sayfa yenilenince de o sohbetin kutusunda durur", async () => {

@@ -21,12 +21,18 @@ export interface paths {
          *     chat yalnızca source = chat, media-jobs yalnızca source = media gönderebilir, yoksa 403 döner. Çalışma alanı başka bir işlem yüzünden birkaç saniye meşgul kalırsa 503 döner.
          *     Kontrollerin sırası: 0. Aynı anahtarla bir kayıt varsa yukarıdaki kural uygulanır, aşağıdakilere bakılmaz.
          *        Yoksa cevabı yolda kaybolan istek, tekrar gelince kendi rezervine takılırdı.
-         *     1. Çalışma alanı kapatılmışsa (hesap silinmişse) 409 workspace_closed. 2. Kredi yetmiyorsa 402 insufficient_credit. 3. Üyenin ücretsiz mesajında, çalışma alanının bugün harcadığı ve ayırdığı ücretsiz tutar
-         *        alan sınırına ulaştıysa 429. Yeni isteğin tahmini bu hesaba katılmaz. Katılsaydı en uzun
-         *        cevaba göre yapılan tahmin sınırı erken doldururdu. Sınır bu yüzden bir miktar aşılabilir.
-         *     4. Ücretsiz mesajda ücretsiz sınıra, her mesajda genel sınıra yeni tahminle birlikte bakılır.
-         *     429 kodlarının farkı: yeni tahmin harcanan tutarla birlikte sınırı aşıyorsa beklemek yer açmaz ve sınırın kendi kodu döner. Yalnızca ayrılan tutarlar yüzünden sığmıyorsa spending_capacity_busy döner, cevaplar bittikçe yer açılır. Alan sınırında yeni tahmin yerine yalnızca harcanan tutara bakılır. Birden çok sınır doluysa alan, ücretsiz, genel sırasıyla ilk dolanın kodu döner.
-         *     Cevabı kısaltma. 402 ile ücretsiz sınırların 429'u available_cost taşır. Bu tutar en az 1.000 token'lık bir cevaba yetiyorsa chat eski ref_id'yi iptal eder, model'den bu tutarı aşmayan bir tahmin alır ve yeni bir ref_id ile bir kez daha ister. Böylece üye son kredilerini de kullanır, ücretli kredisi olan üye ücretsiz sınıra takılmaz. İkinci istek de reddedilirse hata kullanıcıya döner. Eski kimliğin iptali, geciken ilk isteğin sonradan rezerv açmasını önler. Tutar sınırı alan tahmin model.yaml'dadır.
+         *     1. Çalışma alanı kapatılmışsa (hesap silinmişse) 409 workspace_closed. 2. Kredi yetmiyorsa 402 insufficient_credit. 3. Üyenin ücretsiz mesajında, çalışma alanının bugün harcadığı ücretsiz tutar alan sınırına
+         *        ulaştıysa 429 free_workspace_limit_reached.
+         *     4. Üyenin ücretsiz mesajında yeni tahmin tek başına alan sınırından büyükse 429
+         *        free_message_too_expensive. Bu mesaj yarın da geçmez.
+         *     5. Ücretsiz mesajda ücretsiz sınıra, sonra her mesajda genel sınıra yeni tahminle birlikte
+         *        bakılır.
+         *     6. Çalışma alanının harcadığı ve ayırdığı ücretsiz tutar birlikte alan sınırına ulaştıysa 429
+         *        spending_capacity_busy. Yeni tahmin bu hesaba katılmaz. Katılsaydı en uzun cevaba göre
+         *        yapılan tahmin sınırı erken doldururdu. Sınır bu yüzden bir miktar aşılabilir.
+         *
+         *     429 kodlarının farkı: yeni tahmin harcanan tutarla birlikte sınırı aşıyorsa beklemek yer açmaz ve sınırın kendi kodu döner. Yalnızca ayrılan tutarlar yüzünden sığmıyorsa spending_capacity_busy döner, cevaplar bittikçe yer açılır. Alan sınırında yeni tahmin yerine yalnızca harcanan tutara bakılır. Birden çok sınır doluysa alan, ücretsiz, genel sırasıyla ilk dolanın kodu döner. spending_capacity_busy yalnızca hiçbir sınır dolu değilse döner.
+         *     Cevabı kısaltma. 402 ile ücretsiz kullanımın 429'ları available_cost taşır. Alan sınırı dolduysa bu tutar üyenin ücretli kredisinin karşıladığı kadardır. Alan sınırı dolmadıysa ücretsiz bir cevap da istenebilir, o zaman tutar alan sınırına kadar çıkabilir. Bu tutar en az 1.000 token'lık bir cevaba yetiyorsa chat eski ref_id'yi iptal eder, model'den bu tutarı aşmayan bir tahmin alır ve yeni bir ref_id ile bir kez daha ister. Böylece üye son kredilerini de kullanır, ücretli kredisi olan üye ücretsiz sınıra takılmaz. İkinci istek de reddedilirse hata kullanıcıya döner. Eski kimliğin iptali, geciken ilk isteğin sonradan rezerv açmasını önler. Tutar sınırı alan tahmin model.yaml'dadır.
          *     Misafirde sıra şöyledir: tahmin, bu uç, sonra account'un ücretsiz hak ucu. Hak yoksa chat rezervi iptal eder. Fren doluyken misafirin hakkı böylece yanmaz.
          */
         post: operations["createReservation"];
@@ -267,7 +273,7 @@ export interface components {
         InsufficientCreditProblem: components["schemas"]["Problem"] & {
             /**
              * Format: int64
-             * @description Kullanılabilir kredinin karşıladığı maliyet, USD mikro-cent.
+             * @description Bu tutarı aşmayan bir cevap istenebilir, USD mikro-cent. Kredinin karşıladığından az olabilir, çünkü ücretsiz cevap çalışma alanının ücretsiz sınırını aşamaz.
              */
             available_cost: number;
             /**
@@ -279,7 +285,7 @@ export interface components {
         SpendingLimitProblem: components["schemas"]["Problem"] & {
             /**
              * Format: int64
-             * @description Üyenin ücretli kredisinin karşıladığı maliyet, USD mikro-cent. Yalnızca ücretsiz sayılan üye mesajı ücretsiz ya da alan sınırına takılınca doludur. Misafirde ve genel sınırda null.
+             * @description Bu tutarı aşmayan bir cevap istenebilir, USD mikro-cent. Yalnızca ücretsiz sayılan üye mesajı ücretsiz ya da alan sınırına takılınca doludur. free_message_too_expensive kodunda alan sınırına kadar çıkabilir, diğerlerinde ücretli kredinin karşıladığı maliyettir. Misafirde ve genel sınırda null.
              */
             available_cost: number | null;
         };
@@ -459,10 +465,10 @@ export interface components {
         };
     };
     responses: {
-        /** @description Günlük frende yer yok. Genel sınır doldu (daily_spending_limit_reached), ücretsiz sınır doldu (free_daily_limit_reached), çalışma alanının ücretsiz sınırı doldu (free_workspace_limit_reached) ya da yer geçici olarak dolu (spending_capacity_busy). */
+        /** @description Günlük frende yer yok. Genel sınır doldu (daily_spending_limit_reached), ücretsiz sınır doldu (free_daily_limit_reached), çalışma alanının ücretsiz sınırı doldu (free_workspace_limit_reached), tek cevap ücretsiz kullanım için fazla pahalı (free_message_too_expensive) ya da yer geçici olarak dolu (spending_capacity_busy). */
         SpendingLimited: {
             headers: {
-                /** @description Kaç saniye sonra yeniden denenebileceği. Dolan günlük sınırda İstanbul saatiyle gece yarısına kalan süredir. */
+                /** @description Kaç saniye sonra yeniden denenebileceği. Dolan günlük sınırda İstanbul saatiyle gece yarısına kalan süredir. free_message_too_expensive kodunda gelmez, çünkü beklemek bir şey değiştirmez. */
                 "Retry-After"?: number;
                 [name: string]: unknown;
             };

@@ -184,7 +184,8 @@ components:
         Retry-After:
           description: >
             Kaç saniye sonra yeniden denenebileceği. rate_limited ve günlük harcama freninin
-            kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) gelmez.
+            kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) ve
+            ücretsiz kullanım için fazla pahalı mesajda (free_message_too_expensive) gelmez.
           schema: { type: integer, minimum: 1 }
       content:
         application/problem+json:

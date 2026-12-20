@@ -9,9 +9,10 @@ from typing import Any
 import pytest
 from codit_platform.db import create_engine
 from httpx2 import ASGITransport, AsyncClient
+from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from billing_service.adapters.tables import metadata
+from billing_service.adapters.tables import metadata, spending_limits
 from billing_service.config import BillingApiSettings
 from billing_service.main import create_app
 
@@ -32,6 +33,11 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
     engine = create_engine(empty_database_url)
     async with engine.begin() as connection:
         await connection.run_sync(metadata.create_all)
+        # Çoğu test sınıra takılmamalı. Freni deneyen testler kendi sınırını koyar.
+        high = dict.fromkeys(
+            ("total_limit_cost", "free_limit_cost", "free_workspace_limit_cost"), 100_000_000_000
+        )
+        await connection.execute(insert(spending_limits).values(high))
     yield engine
     await engine.dispose()
 

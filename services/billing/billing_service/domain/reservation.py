@@ -2,16 +2,14 @@
 
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Literal
-from zoneinfo import ZoneInfo
 
 ReservationSource = Literal["chat", "media"]
 MediaKind = Literal["image", "video"]
 
 # İşin süre sınırından sonra, sonucun olayla gelmesi için beklenen pay.
 GRACE = timedelta(minutes=10)
-SPENDING_TIMEZONE = ZoneInfo("Europe/Istanbul")
 
 
 class InsufficientCreditError(Exception):
@@ -53,8 +51,3 @@ class Reservation:
 
     id: uuid.UUID | None
     expires_at: datetime
-
-
-def spending_day(moment: datetime) -> date:
-    """İşin günlük frende sayıldığı gün."""
-    return moment.astimezone(SPENDING_TIMEZONE).date()

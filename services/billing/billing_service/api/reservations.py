@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from billing_service.application.reserve_credit import ReserveCredit
 from billing_service.domain.credits import WorkspaceClosedError
+from billing_service.domain.daily_spending import SpendingRefusedError
 from billing_service.domain.reservation import (
     InsufficientCreditError,
     MediaKind,
@@ -25,6 +26,7 @@ from billing_service.domain.reservation import (
 REFUSED: dict[int | str, dict[str, Any]] = {
     402: {"description": "Kredi yetmiyor."},
     409: {"description": "Rezerv iptal edilmiş, istek farklı ya da çalışma alanı kapatılmış."},
+    429: {"description": "Günlük harcama freninde yer yok."},
 }
 
 CallingService = Annotated[str, Depends(calling_service("chat", "media-jobs"))]
@@ -44,6 +46,10 @@ def _problems() -> Iterator[None]:
     except InsufficientCreditError as error:
         amounts = {"available_cost": error.available_cost, "required_cost": error.required_cost}
         raise ProblemError(402, "insufficient_credit", extra=amounts) from None
+    except SpendingRefusedError as error:
+        headers = {} if error.retry_after is None else {"Retry-After": str(error.retry_after)}
+        extra = {"available_cost": error.available_cost}
+        raise ProblemError(429, error.code, extra=extra, headers=headers) from None
     except tuple(_PROBLEMS) as error:
         raise ProblemError(409, _PROBLEMS[type(error)]) from None
 
