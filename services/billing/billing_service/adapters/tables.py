@@ -203,6 +203,24 @@ spendings = Table(
     ),
 )
 
+# Günün sayaçları. tbl_spendings'in toplamıdır, her istekte bütün gün toplanmasın diye tutulur.
+daily_spending = Table(
+    "tbl_daily_spending",
+    metadata,
+    # İstanbul saatiyle gün.
+    Column("day", Date, primary_key=True),
+    Column("total_spent_cost", BigInteger, nullable=False, server_default=text("0")),
+    Column("total_reserved_cost", BigInteger, nullable=False, server_default=text("0")),
+    Column("free_spent_cost", BigInteger, nullable=False, server_default=text("0")),
+    Column("free_reserved_cost", BigInteger, nullable=False, server_default=text("0")),
+    Column("free_guest_spent_cost", BigInteger, nullable=False, server_default=text("0")),
+    CheckConstraint(
+        "total_spent_cost >= 0 AND total_reserved_cost >= 0 AND free_spent_cost >= 0"
+        " AND free_reserved_cost >= 0 AND free_guest_spent_cost >= 0",
+        name="not_negative",
+    ),
+)
+
 # Elle kredi verirken gönderilen Idempotency-Key'ler. Aynı istek tekrar gelirse yeni kredi
 # verilmez, grant_id'deki giriş döner. scope_id krediyi veren yöneticidir.
 idempotency_keys = Table(

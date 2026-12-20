@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from billing_service.adapters.credit_ledger import read_credits, write_welcome
+from billing_service.adapters.daily_spending import change_day
 from billing_service.adapters.tables import credit_reservations, spendings
 from billing_service.adapters.workspace import is_closed, lock_workspace, short_transaction
 from billing_service.domain.credits import (
@@ -16,6 +17,7 @@ from billing_service.domain.credits import (
     WorkspaceClosedError,
     to_millicredits,
 )
+from billing_service.domain.daily_spending import SpendingChange
 from billing_service.domain.reservation import (
     InsufficientCreditError,
     Reservation,
@@ -51,8 +53,14 @@ class SqlReservations:
                 update(spendings)
                 .where(*this, spendings.c.status == "open")
                 .values(status="cancelled", counted_cost=0)
+                .returning(
+                    spendings.c.day,
+                    spendings.c.is_free,
+                    spendings.c.trial_session_id,
+                    spendings.c.estimated_cost,
+                )
             )
-            await connection.execute(cancelled)
+            freed = (await connection.execute(cancelled)).one_or_none()
             await connection.execute(
                 update(credit_reservations)
                 .where(
@@ -62,6 +70,16 @@ class SqlReservations:
                 )
                 .values(status="cancelled", closed_at=func.clock_timestamp())
             )
+            if freed is not None:
+                await change_day(
+                    connection,
+                    SpendingChange(
+                        freed.day,
+                        is_free=freed.is_free,
+                        is_guest=freed.trial_session_id is not None,
+                        reserved=-freed.estimated_cost,
+                    ),
+                )
 
 
 async def _leave_trace(
@@ -88,6 +106,7 @@ async def _open_for_guest(connection: AsyncConnection, request: ReservationReque
     opened_at = (await connection.execute(select(func.clock_timestamp()))).scalar_one()
     if not await _add_spending(connection, request, opened_at, is_free=True):
         return await _existing_after_race(connection, request)
+    await _hold(connection, request, opened_at, is_free=True)
     return Reservation(None, request.expires_at(opened_at))
 
 
@@ -128,7 +147,23 @@ async def _open_for_member(
     if id_ is None:
         # tbl_spendings satırı 7 gün sonra silinir, rezerv kalır. Çok eski bir kimlik gelmiş.
         raise ReservationConflictError
+    await _hold(connection, request, opened_at, is_free=is_free)
     return Reservation(id_, expires_at)
+
+
+async def _hold(
+    connection: AsyncConnection, request: ReservationRequest, opened_at: datetime, *, is_free: bool
+) -> None:
+    """Günün sayacında yer ayırır."""
+    await change_day(
+        connection,
+        SpendingChange(
+            spending_day(opened_at),
+            is_free=is_free,
+            is_guest=request.trial_session_id is not None,
+            reserved=request.estimated_cost,
+        ),
+    )
 
 
 async def _add_spending(
