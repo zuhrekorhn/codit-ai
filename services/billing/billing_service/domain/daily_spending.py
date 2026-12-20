@@ -50,6 +50,14 @@ class SpendingChange:
     spent: int = 0
 
 
+class LimitOrderError(Exception):
+    """Dar sınır geniş olanı aşıyor. field, aşan sınırın adıdır."""
+
+    def __init__(self, field: Literal["free", "free_workspace"]) -> None:
+        super().__init__(field)
+        self.field = field
+
+
 @dataclass(frozen=True)
 class SpendingLimits:
     """Günlük sınırlar: bütün site, ücretsiz kullanım ve bir çalışma alanının ücretsiz kullanımı."""
@@ -57,6 +65,12 @@ class SpendingLimits:
     total: int
     free: int
     free_workspace: int
+
+    def check_order(self) -> None:
+        if self.free > self.total:
+            raise LimitOrderError("free")
+        if self.free_workspace > self.free:
+            raise LimitOrderError("free_workspace")
 
 
 @dataclass(frozen=True)
@@ -69,6 +83,17 @@ class Usage:
     def is_full(self, limit: int, needed: int = 0) -> bool:
         """Süren işler bitse de yer açılmayacak. Sınır 0 ise bedava iş de geçmez."""
         return self.spent >= limit or self.spent + needed > limit
+
+
+@dataclass(frozen=True)
+class DayStatus:
+    """Bir günün sınırları ve ne kadarının dolduğu."""
+
+    day: date
+    limits: SpendingLimits
+    total: Usage
+    free: Usage
+    free_guest_spent: int
 
 
 @dataclass(frozen=True)
@@ -144,7 +169,10 @@ def refusal(
     )
 
 
+def day_end(day: date) -> datetime:
+    """Sayacın sıfırlandığı an: İstanbul'da gece yarısı."""
+    return datetime.combine(day + timedelta(days=1), time(), SPENDING_TIMEZONE)
+
+
 def seconds_to_next_day(moment: datetime) -> int:
-    local = moment.astimezone(SPENDING_TIMEZONE)
-    midnight = datetime.combine(local.date() + timedelta(days=1), time(), SPENDING_TIMEZONE)
-    return max(1, math.ceil((midnight - moment).total_seconds()))
+    return max(1, math.ceil((day_end(spending_day(moment)) - moment).total_seconds()))

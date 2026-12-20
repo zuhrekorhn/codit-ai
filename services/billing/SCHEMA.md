@@ -286,7 +286,7 @@ Günün satırı yoksa artırmadan hemen önce `INSERT ... ON CONFLICT DO NOTHIN
 
 ### `tbl_spending_limits` — günlük sınırlar
 
-Tek satırlık ayar tablosu. Başlangıç değerlerini migration yazar: genel 5 dolar, ücretsiz 2 dolar, çalışma alanı başına ücretsiz 0,10 dolar (100 kredi). `0 <= free_workspace_limit_cost <= free_limit_cost <= total_limit_cost` olmalıdır (CHECK). Değişikliğin geçmişi denetim kaydındadır.
+Tek satırlık ayar tablosu. Başlangıç değerlerini migration yazar: genel 5 dolar, ücretsiz 2 dolar, çalışma alanı başına ücretsiz 0,10 dolar (100 kredi). `0 <= free_workspace_limit_cost <= free_limit_cost <= total_limit_cost` olmalıdır (CHECK). Değişikliğin geçmişi denetim kaydındadır. Sınırı değiştiren istek satırı `FOR UPDATE` ile kilitler, yoksa aynı anda gelen iki değişiklikte kayda yanlış eski değer yazılırdı.
 
 Üyenin tek bir ücretsiz cevabının tahmini de `free_workspace_limit_cost`'u aşamaz (karar 2026-12-20). Hoş geldin kredisi 0,50 dolarlık bir tahmini karşılar. Bu tavan olmasaydı dört yeni üyenin birer uzun mesajı 2 dolarlık ücretsiz sınırın hepsini ayırırdı ve herkes beklerdi. Tahmin tavanı aşınca `chat` daha kısa bir cevap ister.
 

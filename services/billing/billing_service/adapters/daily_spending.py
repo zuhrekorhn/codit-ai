@@ -23,8 +23,11 @@ from billing_service.domain.daily_spending import (
 logger = logging.getLogger(__name__)
 
 
-async def read_limits(connection: AsyncConnection) -> SpendingLimits:
-    row = (await connection.execute(select(spending_limits))).one()
+async def read_limits(connection: AsyncConnection, *, for_update: bool = False) -> SpendingLimits:
+    query = select(spending_limits)
+    if for_update:
+        query = query.with_for_update()
+    row = (await connection.execute(query)).one()
     return SpendingLimits(row.total_limit_cost, row.free_limit_cost, row.free_workspace_limit_cost)
 
 
