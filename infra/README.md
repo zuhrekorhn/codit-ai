@@ -570,6 +570,28 @@ Bütün açıkları görmek için sondaki `--only-fixed --fail-on high` yazılma
 
 Tarama yalnızca servislerin imajlarına bakar. PostgreSQL, Keycloak gibi hazır imajları ben derlemiyorum, onların yeni sürümlerini Dependabot takip ediyor.
 
+## İmajların gönderilmesi
+
+`main`'e giren her sürümün yedi imajını CI GHCR'a, yani GitHub'ın imaj deposuna gönderiyor. Sunucu kodu derlemeyecek, hazır imajları buradan indirecek.
+
+İmajların adı şöyle: `ghcr.io/zuhrekorhn/codit-ai/<ad>:<commit>`. Ad `account`, `billing`, `chat`, `model`, `usage`, `web` ya da `admin` oluyor. Commit 40 karakterlik tam numara. `latest` etiketi yok, çünkü hangi sürümün çalıştığını ondan anlayamam.
+
+- Önce testler geçer, sonra imaj derlenir, açılıp denenir ve güvenlik taramasından geçer. Depoya giden imaj taranan imajın kendisidir.
+- PR'lar depoya yazamaz. İzin yalnızca `main`'de çalışan işte var.
+- Var olan bir etiketin üstüne yazmıyorum. Aynı çalışmayı tekrar başlatırsam yalnızca eksik kalan imajlar gider.
+- Yedi iş birbirinden bağımsız. Biri kırmızı olursa o sürümün depoda altı imajı kalır. Bu yüzden bir sürümü kullanmadan önce yedisinin de orada olduğuna bakmak gerekiyor.
+
+Repo herkese açık olduğu için imajları da herkes indirebilir sayıyorum. İçlerinde sır yok, ayarların hepsi konteyner açılırken veriliyor. İmaja sır koyan bir Dockerfile satırı yazılmamalı.
+
+Bir sürümün yedi imajını indirmek için PowerShell'de:
+
+```
+$commit = git rev-parse origin/main
+"account", "billing", "chat", "model", "usage", "web", "admin" | ForEach-Object { docker pull "ghcr.io/zuhrekorhn/codit-ai/${_}:$commit" }
+```
+
+Eski sürüme dönmek için aynı komutu eski commit'in numarasıyla çalıştırırım ve konteynerleri o imajlarla açarım. Veritabanı geri dönmez, bu yüzden bir migration eski kodu bozmayacak şekilde yazılmalı. Sunucudaki dağıtımı ve otomatik geri dönüşü #326'da yapacağım.
+
 ## Yayına alma sırası
 
 Yerelde bütün servisler birlikte güncellenir, sıra önemli değildir. Canlıda servisler tek tek güncellenir ve bir süre eski sürümle yeni sürüm yan yana çalışır. Bir servis, diğerinin henüz göndermediği bir alanı zorunlu tutuyorsa o arada hata çıkar.
