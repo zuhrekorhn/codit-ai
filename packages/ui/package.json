@@ -16,13 +16,13 @@
   "dependencies": {
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
-    "radix-ui": "1.8.4",
+    "radix-ui": "1.9.0",
     "tailwindcss": "4.3.5"
   },
   "peerDependencies": {
     "react": "^19"
   },
   "devDependencies": {
-    "@types/react": "19.3.3"
+    "@types/react": "19.3.4"
   }
 }
