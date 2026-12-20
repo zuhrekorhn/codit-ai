@@ -22,6 +22,7 @@ from model_service.api.admin_common import NOT_FOUND, CurrentActor, problems
 from model_service.api.admin_prices import NewPriceBody, PriceBody
 from model_service.application.manage_models import ManageModels
 from model_service.application.try_model import TryModel
+from model_service.domain.image_options import ImageAspect, ImageQuality
 from model_service.domain.managed_model import (
     Gateway,
     ManagedModel,
@@ -162,6 +163,17 @@ class UpdateModelBody(BaseModel):
         return changes
 
 
+class ImageOptionBody(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    aspect: ImageAspect
+    quality: ImageQuality
+    width: int
+    height: int
+    expected_output_tokens: int | None
+    measured: bool
+
+
 class AdminModelBody(BaseModel):
     id: uuid.UUID
     code: str
@@ -177,6 +189,7 @@ class AdminModelBody(BaseModel):
     status: ModelStatus
     current_price: PriceBody
     used_in_rules: list[str]
+    image_options: list[ImageOptionBody]
     created_at: datetime
     updated_at: datetime
     activated_at: datetime | None

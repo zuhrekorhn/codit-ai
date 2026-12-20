@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
+from model_service.domain.image_options import ImageOption
 from model_service.domain.pricing import LongInputPrice, TokenPrice
 from model_service.domain.selection import ModelKind, ModelStatus, ReasoningEffort
 
@@ -169,6 +170,8 @@ class ManagedModel:
     current_price: Price
     # Modelin birinci tercih ya da yedek olduğu kuralların görev türleri.
     used_in_rules: tuple[str, ...]
+    # Görsel modelinin boyut tablosu, oran ve kaliteye göre sıralı. Diğer modellerde boş.
+    image_options: tuple[ImageOption, ...]
     created_at: datetime
     updated_at: datetime
     activated_at: datetime | None

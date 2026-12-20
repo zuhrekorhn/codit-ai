@@ -17,6 +17,7 @@ Bu belge `model` servisinin tablolarını anlatır: model kataloğu, fiyat geçm
 ```mermaid
 erDiagram
     tbl_models ||--o{ tbl_model_prices : "fiyat geçmişi"
+    tbl_models ||--o{ tbl_model_image_options : "boyut tablosu"
     tbl_models ||--o{ tbl_routing_rules : "birinci tercih"
     tbl_models |o--o{ tbl_routing_rules : "yedek"
     tbl_models ||--o{ tbl_eval_runs : "test edilir"
@@ -38,6 +39,18 @@ erDiagram
         timestamptz updated_at
         timestamptz activated_at "NULL: hiç aktif olmadı"
         timestamptz deactivated_at "NULL: pasif değil"
+    }
+    tbl_model_image_options {
+        uuid model_id PK,FK
+        text aspect PK
+        text quality PK
+        text kind FK "hep image"
+        integer width
+        integer height
+        integer expected_output_tokens "NULL: birim fiyatı"
+        boolean measured
+        timestamptz updated_at
+        uuid updated_by
     }
     tbl_model_prices {
         uuid id PK
@@ -163,6 +176,29 @@ Kurallar:
 - Satırlar değiştirilmez. Başlamış fiyat silinmez; henüz başlamamış (ileri tarihli) fiyat, hiçbir mesajda kullanılmadığı için silinebilir (karar 2026-12-09).
 
 Bir mesajın fiyatı: o modelin `valid_from <= mesaj zamanı` olan satırları içinden `valid_from` değeri en büyük olan.
+
+### `tbl_model_image_options` — görsel modelinin boyut tablosu
+
+OpenAI görseli token başına ücretlendiriyor ve görselin token'ı boyutla kaliteye bağlı (#350). Büyük görsel daha pahalı olmak zorunda değil: ölçümde yatay görsel kareden ucuz çıktı. Bu yüzden tutarı piksel sayısından değil bu tablodan hesaplıyorum. Her oran ve kalite için bir satır vardır.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `model_id` | uuid | hayır | Görsel modeli. |
+| `aspect` | text | hayır | `square`, `landscape`, `portrait`. |
+| `quality` | text | hayır | `low`, `medium`. |
+| `kind` | text | hayır | Hep `image`. Yalnızca FK için var. |
+| `width`, `height` | integer | hayır | Sağlayıcıya gönderilen boyut, ör. 1024x1024. |
+| `expected_output_tokens` | integer | evet | Görselin token sayısı. Görsel başına fiyatlı (fal) modelde boş. |
+| `measured` | boolean | hayır | Değer gerçek modelle ölçüldü. Ölçülmemiş değer tahmindir. |
+| `updated_at`, `updated_by` | timestamptz, uuid | hayır | Son değiştiren admin. |
+
+Kurallar:
+
+- `(model_id, aspect, quality)` birincil anahtardır.
+- `(model_id, kind)` çifti `tbl_models`'teki `(id, kind)` çiftini gösterir (FK) ve `kind = 'image'` (CHECK). Metin ya da video modeline satır yazılamaz. Bunun için `tbl_models`'te `(id, kind)` benzersizdir.
+- Oran ve kalite yalnızca yukarıdaki değerlerden biri olabilir. Kare satırda genişlik yüksekliğe eşittir, yatayda genişlik, dikeyde yükseklik büyüktür (CHECK).
+- `expected_output_tokens` boşsa satır ölçülmüş sayılamaz (CHECK).
+- Var olan görsel modellerinin satırı yok. Tablosu dolmayan model açılamaz ve tahmin alamaz.
 
 ### `tbl_routing_rules` — yönlendirme kuralları
 

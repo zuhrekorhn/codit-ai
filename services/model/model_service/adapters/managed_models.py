@@ -12,7 +12,14 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from model_service.adapters.tables import audit_logs, model_prices, models, routing_rules
+from model_service.adapters.tables import (
+    audit_logs,
+    model_image_options,
+    model_prices,
+    models,
+    routing_rules,
+)
+from model_service.domain.image_options import ASPECTS, QUALITIES, ImageOption
 from model_service.domain.managed_model import (
     Actor,
     GatewayModelTakenError,
@@ -159,8 +166,11 @@ async def _load(session: AsyncSession, *filters: ColumnElement[bool]) -> list[Ma
     ids = [row.id for row in rows]
     prices = await _current_prices(session, ids)
     rules = await _rules(session)
+    options = await _image_options(session, ids)
     # Model ilk fiyatıyla birlikte yazılır, bu yüzden her modelin başlamış bir fiyatı vardır.
-    return [_model(row, prices[row.id], tuple(rules[row.id])) for row in rows]
+    return [
+        _model(row, prices[row.id], tuple(rules[row.id]), tuple(options[row.id])) for row in rows
+    ]
 
 
 async def _current_prices(session: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, Price]:
@@ -182,6 +192,32 @@ async def _rules(session: AsyncSession) -> dict[uuid.UUID, list[str]]:
         if row.fallback_model_id is not None:
             used[row.fallback_model_id].append(row.task_type)
     return used
+
+
+async def _image_options(
+    session: AsyncSession, ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[ImageOption]]:
+    """Görsel modellerinin boyut tabloları. Sıra common.yaml'daki değerlerin sırasıdır."""
+    found: dict[uuid.UUID, list[ImageOption]] = defaultdict(list)
+    query = select(model_image_options).where(model_image_options.c.model_id.in_(ids))
+    for row in await session.execute(query):
+        found[row.model_id].append(image_option_from_row(row))
+    for rows in found.values():
+        rows.sort(
+            key=lambda option: (ASPECTS.index(option.aspect), QUALITIES.index(option.quality))
+        )
+    return found
+
+
+def image_option_from_row(row: Row[Any]) -> ImageOption:
+    return ImageOption(
+        aspect=row.aspect,
+        quality=row.quality,
+        width=row.width,
+        height=row.height,
+        expected_output_tokens=row.expected_output_tokens,
+        measured=row.measured,
+    )
 
 
 def price_from_row(row: Row[Any]) -> Price:
@@ -207,7 +243,12 @@ def price_from_row(row: Row[Any]) -> Price:
     )
 
 
-def _model(row: Row[Any], price: Price, used_in_rules: tuple[str, ...]) -> ManagedModel:
+def _model(
+    row: Row[Any],
+    price: Price,
+    used_in_rules: tuple[str, ...],
+    image_options: tuple[ImageOption, ...],
+) -> ManagedModel:
     return ManagedModel(
         id=row.id,
         code=row.code,
@@ -223,6 +264,7 @@ def _model(row: Row[Any], price: Price, used_in_rules: tuple[str, ...]) -> Manag
         status=row.status,
         current_price=price,
         used_in_rules=used_in_rules,
+        image_options=image_options,
         created_at=row.created_at,
         updated_at=row.updated_at,
         activated_at=row.activated_at,
