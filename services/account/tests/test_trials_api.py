@@ -277,6 +277,43 @@ def test_hata_veren_cevap_iki_kez_hak_dusmeden_yeniden_denenir(
     assert retries == [200, 200, 429]
 
 
+def test_yeniden_deneme_cihazin_kalan_hakkini_dusurmez(build: Build) -> None:
+    with _client(build(trial_messages_per_device=2)) as client:
+        session_id, question = _open(client).json()["trial_session_id"], uuid.uuid4()
+        _consume(client, session_id, question)
+
+        retries = [_consume(client, session_id, retry_of=question).json() for _ in range(2)]
+
+        assert retries == [{"messages_remaining": 1}] * 2
+        assert _consume(client, session_id).json() == {"messages_remaining": 0}
+
+
+@pytest.mark.parametrize("limit", ["trial_messages_per_ip", "trial_daily_cap"])
+def test_yeniden_deneme_ip_ve_toplam_sinirina_sayilir(build: Build, limit: str) -> None:
+    limits = {"trial_messages_per_ip": 100, "trial_daily_cap": 100} | {limit: 2}
+    with _client(build(**limits)) as client:
+        session_id, question = _open(client).json()["trial_session_id"], uuid.uuid4()
+        other = _open(client, device=LAPTOP).json()["trial_session_id"]
+        _consume(client, session_id, question)
+
+        assert _consume(client, session_id, retry_of=question).status_code == 200
+        # İki mesajlık sınırı soru ve yeniden denemesi doldurdu.
+        assert _code(_consume(client, session_id, retry_of=question)) == (429, "trial_exhausted")
+        assert _code(_consume(client, other)) == (429, "trial_exhausted")
+
+
+def test_ertesi_gunku_deneme_o_gune_sayilir(build: Build, database: Engine) -> None:
+    with _client(build(trial_messages_per_ip=1)) as client:
+        session_id, question = _open(client).json()["trial_session_id"], uuid.uuid4()
+        _consume(client, session_id, question)
+        with database.begin() as connection:
+            day_before = trial_messages.c.created_at - timedelta(days=1)
+            connection.execute(update(trial_messages).values(created_at=day_before))
+
+        assert _consume(client, session_id, retry_of=question).status_code == 200
+        assert _code(_consume(client, session_id)) == (429, "trial_exhausted")
+
+
 def test_hak_kullanmamis_mesaj_yeniden_denenemez(client: TestClient, session_id: str) -> None:
     other = _open(client, device=LAPTOP).json()["trial_session_id"]
     question = uuid.uuid4()

@@ -123,7 +123,7 @@ export interface paths {
          * @description chat, misafirin mesajını modele göndermeden önce çağırır. Kontroller: oturum bir hesaba bağlanmış mı (bağlıysa 409 trial_session_claimed); bu cihaz bugünkü hakkını kullandı mı; aynı ip_hash bugünkü sınırına ulaştı mı; günün toplam ücretsiz mesaj tavanı doldu mu. Gün İstanbul saatine göre değişir.
          *     Saymak ve yazmak aynı kilidin altında yapılır. Böylece iki sekmeden aynı anda gelen iki mesajın ikisi birden geçemez ve tavan aşılamaz.
          *     Doğal anahtar message_id'dir. Aynı kimlikle tekrar gelen istek hakkı ikinci kez düşmez ve yine 200 alır. Reddedilen istek saklanmaz, aynı kimlikle ertesi gün gelirse o günün hakkını kullanır. Aynı message_id başka bir oturumla gelirse 409 message_id_conflict döner.
-         *     retry_of doluysa istek, cevabı bizim tarafımızda başarısız olan bir mesajı yeniden dener. O mesaj bu oturumda hak kullanmışsa yeni hak düşmez. Bir mesaj en fazla 2 kez yeniden denenir, sonrası 429 trial_exhausted alır. Cevabın gerçekten başarısız olduğuna chat bakar.
+         *     retry_of doluysa istek, cevabı bizim tarafımızda başarısız olan bir mesajı yeniden dener. O mesaj bu oturumda hak kullanmışsa cihazın hakkı yeniden düşmez. Deneme IP'nin ve bütün misafirlerin günlük sayısına eklenir, o sınırlar doluysa 429 trial_exhausted döner. Bir mesaj en fazla 2 kez yeniden denenir, sonrası da 429 trial_exhausted alır. Cevabın gerçekten başarısız olduğuna chat bakar.
          *     chat'in HTTP istemcisi 429 trial_exhausted cevabını tekrar denemez; bu kesin bir "hayır"dır, geçici hata değildir.
          */
         post: operations["consumeTrialMessage"];

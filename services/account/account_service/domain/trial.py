@@ -49,7 +49,7 @@ class TrialLimits:
 
 @dataclass(frozen=True)
 class TrialUsage:
-    """Bugün atılmış ücretsiz mesajlar."""
+    """Bugün atılmış ücretsiz mesajlar. Yeniden denemeler cihazda sayılmaz, diğerlerinde sayılır."""
 
     device: int
     ip: int
@@ -84,12 +84,16 @@ class TrialMessage:
 
 def messages_remaining(limits: TrialLimits, usage: TrialUsage) -> int:
     """Üç sınırdan en dar olanı geçerlidir."""
-    left = (
-        limits.per_device - usage.device,
-        limits.per_ip - usage.ip,
-        limits.total - usage.total,
-    )
-    return max(0, min(left))
+    return max(0, min(limits.per_device - usage.device, _shared_left(limits, usage)))
+
+
+def can_retry(limits: TrialLimits, usage: TrialUsage) -> bool:
+    """Yeniden deneme cihazın hakkını kullanmaz, ama bize yine maliyet çıkarır."""
+    return _shared_left(limits, usage) > 0
+
+
+def _shared_left(limits: TrialLimits, usage: TrialUsage) -> int:
+    return min(limits.per_ip - usage.ip, limits.total - usage.total)
 
 
 def day_start(now: datetime) -> datetime:

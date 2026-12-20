@@ -30,7 +30,9 @@ Arayüzün sunucusu tarayıcıya rastgele bir kimlik verir ve onu 7 günlük bir
 IP sınırının çalışması için servislerin gerçek IP'yi görmesi gerekir. Arayüzün sunucusu bunu Traefik'e iletir. Traefik yalnızca güvendiği adreslerden gelen bilgiyi kabul eder.
 
 ### Hata olursa hak yanmaz
-Cevap bizim tarafımızdaki bir hatayla üretilemezse misafir aynı soruyu yeniden deneyebilir. Yeni hak düşmez. Sınırsız denemesin diye bir soru en fazla 2 kez yeniden denenir.
+Cevap bizim tarafımızdaki bir hatayla üretilemezse misafir aynı soruyu yeniden deneyebilir. Cihazının hakkı yeniden düşmez. Sınırsız denemesin diye bir soru en fazla 2 kez yeniden denenir.
+
+Yeniden deneme bize yine para harcatır. Bu yüzden IP'nin ve bütün ziyaretçilerin günlük sayısına eklenir (güncelleme 2026-12-20, #489). Önceden eklenmiyordu ve günlük tavan üç katına kadar aşılabiliyordu.
 
 Hakkı olayla geri vermeyi de düşündüm. O zaman misafir, olay işlenene kadar "hakkın bitti" görürdü ve `account`'un mesaj olaylarını dinlemesi gerekirdi.
 

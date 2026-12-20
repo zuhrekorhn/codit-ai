@@ -16,6 +16,7 @@ from account_service.domain.trial import (
     TrialMessage,
     TrialSessionClaimedError,
     TrialSessionNotFoundError,
+    can_retry,
     day_start,
     messages_remaining,
 )
@@ -50,13 +51,14 @@ class UseTrialMessage:
                 raise MessageIdConflictError
             if known is None and session.user_id is not None:
                 raise TrialSessionClaimedError
-            left = messages_remaining(
-                self._limits, await ledger.usage(session.visitor, day_start(now))
-            )
+            usage = await ledger.usage(session.visitor, day_start(now))
+            left = messages_remaining(self._limits, usage)
             if known is not None:
                 return left
             if message.retry_of is not None:
                 await _check_retry(ledger, message.session_id, message.retry_of)
+                if not can_retry(self._limits, usage):
+                    raise TrialExhaustedError
             elif left == 0:
                 raise TrialExhaustedError
             else:

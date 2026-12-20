@@ -208,7 +208,7 @@ Neden gizli anahtarla hash (HMAC)? Düz hash'te IP adreslerinin sayısı sınır
 | --- | --- | --- | --- |
 | `message_id` | uuid | hayır | Birincil anahtar. İsteğin kimliği, yeni mesajda `chat`'teki kullanıcı mesajının kimliğidir. Aynı istek iki kez gelirse ikinci satır yazılmaz. |
 | `trial_session_id` | uuid | hayır | FK → `tbl_trial_sessions.id`. |
-| `retry_of` | uuid | evet | Hata veren cevap yeniden deneniyorsa hakkı kullanan ilk mesaj. FK → `tbl_trial_messages.message_id`. Bu satırlar haktan sayılmaz. |
+| `retry_of` | uuid | evet | Hata veren cevap yeniden deneniyorsa hakkı kullanan ilk mesaj. FK → `tbl_trial_messages.message_id`. Bu satırlar cihazın hakkından sayılmaz, IP'nin ve bütün ziyaretçilerin sayısına eklenir. |
 | `created_at` | timestamptz | hayır | Hakkın kullanıldığı zaman. |
 
 Kurallar:
@@ -217,7 +217,7 @@ Kurallar:
 - Aynı IP'den bir günde en fazla 10 ücretsiz mesaj atılabilir. Aynı ofisi ya da mobil operatörü paylaşan kişiler haksız yere engellenmez, toplu deneme yapan botlar yakalanır.
 - Bütün ziyaretçilerin bir gündeki ücretsiz mesajlarının toplam bir tavanı vardır. Tavan, bot saldırısına karşı maliyet sigortasıdır.
 - Sayma ve yazma tek bir kilidin (advisory lock) altında, aynı transaction'da yapılır. İki sekmeden aynı anda gelen iki mesajın ikisi birden geçemez.
-- Hata veren bir cevap en fazla 2 kez yeniden denenebilir.
+- Hata veren bir cevap en fazla 2 kez yeniden denenebilir. Yeniden deneme cihazın hakkını düşürmez. IP sınırı ya da toplam tavan doluysa yeniden denenemez.
 
 Örnek: Ayşe pazartesi bir mesaj atar, ikincisinde kayıt penceresini görür. Üye olmazsa salı günü aynı sohbete bir mesaj daha yazabilir.
 
@@ -264,7 +264,7 @@ Olayları `account-worker` RabbitMQ'ya taşır. Gönderilmiş satırları 7 gün
 1. Ziyaretçi ilk mesajı yazar. Arayüzün sunucusu Turnstile cevabını ve cihaz kimliğini `account`'a gönderir ve deneme oturumu açtırır (`POST /v1/trial-sessions`). `account` Turnstile cevabını doğrular, oturumu açar ve imzalı bir misafir token'ı verir. Tarayıcıda geçerli bir misafir token'ı zaten varsa bu adım atlanır.
 2. Arayüzün sunucusu mesajı misafir token'ıyla (`X-Trial-Token`) `chat`'e gönderir. `chat` token'ın imzasını `account`'un açık anahtarlarıyla kendisi doğrular, sonra `account`'a sorar: "Bu oturum ücretsiz mesaj atabilir mi?" (`POST /internal/trial-sessions/{id}/consume`, mesaj kimliğiyle).
 3. `account` oturumun bir hesaba bağlanıp bağlanmadığına, cihazın ve IP'nin bugünkü mesajlarına ve günlük tavana bakar. Hepsi uygunsa `tbl_trial_messages`'a bir satır yazar ve izin verir. Değilse `429 trial_exhausted` döner ve kayıt ekranı açılır.
-4. Cevap bizim tarafımızdaki bir hatayla üretilemezse ziyaretçi "Yeniden dene" diyebilir. `chat` son cevabın gerçekten başarısız olduğuna bakar ve `retry_of` ile sorar, yeni hak düşmez.
+4. Cevap bizim tarafımızdaki bir hatayla üretilemezse ziyaretçi "Yeniden dene" diyebilir. `chat` son cevabın gerçekten başarısız olduğuna bakar ve `retry_of` ile sorar, cihazın hakkı yeniden düşmez.
 
 IP adresini Traefik'in güvendiği proxy'nin yazdığı `X-Forwarded-For`'dan okuyorum. İstemcinin kendi yazdığı başlık kabul edilmez.
 
