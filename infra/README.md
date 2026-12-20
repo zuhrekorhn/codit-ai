@@ -579,9 +579,10 @@ Tarama yalnızca servislerin imajlarına bakar. PostgreSQL, Keycloak gibi hazır
 - Önce testler geçer, sonra imaj derlenir, açılıp denenir ve güvenlik taramasından geçer. Depoya giden imaj taranan imajın kendisidir.
 - PR'lar depoya yazamaz. İzin yalnızca `main`'de çalışan işte var.
 - Var olan bir etiketin üstüne yazmıyorum. Aynı çalışmayı tekrar başlatırsam yalnızca eksik kalan imajlar gider.
+- Bir imaj depoya ilk kez gönderilirken GHCR `denied` diyebiliyor. İlk gönderimde altı imajda böyle oldu, başarısız işleri tekrar başlatınca hepsi geçti.
 - Yedi iş birbirinden bağımsız. Biri kırmızı olursa o sürümün depoda altı imajı kalır. Bu yüzden bir sürümü kullanmadan önce yedisinin de orada olduğuna bakmak gerekiyor.
 
-Repo herkese açık olduğu için imajları da herkes indirebilir sayıyorum. İçlerinde sır yok, ayarların hepsi konteyner açılırken veriliyor. İmaja sır koyan bir Dockerfile satırı yazılmamalı.
+Repo herkese açık olduğu için imajları da herkes indirebiliyor, GitHub'a giriş yapmak gerekmiyor. Bu yüzden sunucuya da bir anahtar koymayacağım. İmajların içinde sır yok, ayarların hepsi konteyner açılırken veriliyor. İmaja sır koyan bir Dockerfile satırı yazılmamalı.
 
 Bir sürümün yedi imajını indirmek için PowerShell'de:
 
