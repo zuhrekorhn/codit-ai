@@ -12,10 +12,30 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, insert, update
 
-from model_service.adapters.tables import model_prices, models, routing_rules
+from model_service.adapters.tables import model_image_options, model_prices, models, routing_rules
 from model_service.seed import FAKE_MODEL_ID, FAKE_PRICE_ID, SYSTEM_USER_ID
 
 URL = "/v1/admin/models"
+OPENAI_IMAGE: dict[str, Any] = {
+    "code": "gpt-image",
+    "display_name": "GPT Image",
+    "provider": "openai",
+    "gateway": "litellm",
+    "gateway_model_name": "openai/gpt-image-2.6-flare",
+    "kind": "image",
+    "capabilities": [],
+    "context_window": None,
+    "max_output_tokens": None,
+    "reasoning_effort": None,
+    "price": {
+        "input_per_mtok": 500_000_000,
+        "output_per_mtok": 3_000_000_000,
+        "cache_read_per_mtok": None,
+        "cache_write_per_mtok": None,
+        "unit": None,
+        "unit_price": None,
+    },
+}
 
 
 def _execute(url: str, *statements: Any) -> None:
@@ -79,6 +99,7 @@ def test_model_fiyati_ve_kurallariyla_okunur(admin_client: TestClient) -> None:
             "created_by": str(SYSTEM_USER_ID),
         },
         "used_in_rules": ["default", "trial"],
+        "image_options": [],
         "activated_at": "2026-12-01T00:00:00Z",
         "deactivated_at": None,
     }
@@ -105,6 +126,53 @@ def test_yedek_oldugu_kural_da_yazilir(admin_client: TestClient, empty_database_
     _execute(empty_database_url, rule.values(fallback_model_id=uuid.UUID(slow["id"])))
 
     assert admin_client.get(f"{URL}/{slow['id']}").json()["used_in_rules"] == ["trial"]
+
+
+def _image_option(model_id: uuid.UUID, aspect: str, quality: str, size: tuple[int, int]) -> Any:
+    return insert(model_image_options).values(
+        model_id=model_id,
+        aspect=aspect,
+        quality=quality,
+        width=size[0],
+        height=size[1],
+        expected_output_tokens=1000,
+        measured=quality == "low",
+        updated_by=SYSTEM_USER_ID,
+    )
+
+
+def test_gorsel_modelinin_boyut_tablosu_oran_ve_kaliteye_gore_sirali_okunur(
+    admin_client: TestClient, empty_database_url: str
+) -> None:
+    created = admin_client.post(URL, json=OPENAI_IMAGE)
+    model_id = uuid.UUID(created.json()["id"])
+    assert created.json()["image_options"] == []
+    _execute(
+        empty_database_url,
+        _image_option(model_id, "portrait", "low", (1024, 1536)),
+        _image_option(model_id, "square", "medium", (1024, 1024)),
+        _image_option(model_id, "square", "low", (1024, 1024)),
+    )
+
+    options = admin_client.get(f"{URL}/{model_id}").json()["image_options"]
+
+    assert [(option["aspect"], option["quality"]) for option in options] == [
+        ("square", "low"),
+        ("square", "medium"),
+        ("portrait", "low"),
+    ]
+    assert options[2] == {
+        "aspect": "portrait",
+        "quality": "low",
+        "width": 1024,
+        "height": 1536,
+        "expected_output_tokens": 1000,
+        "measured": True,
+    }
+    listed = next(
+        item for item in admin_client.get(URL).json()["items"] if item["id"] == str(model_id)
+    )
+    assert listed["image_options"] == options
 
 
 @pytest.mark.usefixtures("seeded")

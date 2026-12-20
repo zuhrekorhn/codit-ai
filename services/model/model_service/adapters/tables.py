@@ -13,10 +13,12 @@ from sqlalchemy import (
     ARRAY,
     UUID,
     BigInteger,
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Integer,
     MetaData,
     Table,
@@ -53,6 +55,8 @@ models = Table(
     Column("activated_at", DateTime(timezone=True)),
     Column("deactivated_at", DateTime(timezone=True)),
     UniqueConstraint("gateway", "gateway_model_name"),
+    # Boyut tablosunun FK'si (id, kind) çiftine bakar, satır yalnızca görsel modeline yazılır.
+    UniqueConstraint("id", "kind"),
     CheckConstraint(
         "provider IN ('anthropic', 'openai', 'google', 'deepseek', 'fal')", name="provider"
     ),
@@ -72,6 +76,40 @@ models = Table(
         " OR (kind = 'text' AND reasoning_effort IN ('none', 'low', 'medium'))",
         name="reasoning_effort",
     ),
+)
+
+# Görsel modelinin boyut tablosu (domain/image_options.py). kind sütunu yalnızca FK içindir:
+# (model_id, kind) tbl_models'teki (id, kind) çiftini gösterir, kind de hep image'dır. Böylece
+# metin ya da video modeline satır yazılamaz.
+model_image_options = Table(
+    "tbl_model_image_options",
+    metadata,
+    Column("model_id", UUID(as_uuid=True), primary_key=True),
+    Column("aspect", Text, primary_key=True),
+    Column("quality", Text, primary_key=True),
+    Column("kind", Text, nullable=False, server_default="image"),
+    Column("width", Integer, nullable=False),
+    Column("height", Integer, nullable=False),
+    Column("expected_output_tokens", Integer),
+    Column("measured", Boolean, nullable=False),
+    _timestamp("updated_at"),
+    Column("updated_by", UUID(as_uuid=True), nullable=False),
+    ForeignKeyConstraint(["model_id", "kind"], ["tbl_models.id", "tbl_models.kind"]),
+    CheckConstraint("kind = 'image'", name="kind"),
+    CheckConstraint("aspect IN ('square', 'landscape', 'portrait')", name="aspect"),
+    CheckConstraint("quality IN ('low', 'medium')", name="quality"),
+    CheckConstraint(
+        "(aspect = 'square' AND width > 0 AND width = height)"
+        " OR (aspect = 'landscape' AND height > 0 AND width > height)"
+        " OR (aspect = 'portrait' AND width > 0 AND width < height)",
+        name="shape",
+    ),
+    CheckConstraint(
+        "expected_output_tokens IS NULL OR expected_output_tokens > 0",
+        name="expected_output_tokens",
+    ),
+    # Ölçülen satırın token sayısı vardır. Birim fiyatlı modelde satır ölçülmüş sayılmaz.
+    CheckConstraint("NOT measured OR expected_output_tokens IS NOT NULL", name="measured"),
 )
 
 # Fiyat geçmişi, USD mikro-cent. Satır değiştirilmez, yeni fiyat yeni satırdır.

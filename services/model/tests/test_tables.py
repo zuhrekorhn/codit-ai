@@ -16,7 +16,13 @@ from alembic.config import Config
 from sqlalchemy import Connection, create_engine, insert, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
-from model_service.adapters.tables import audit_logs, model_prices, models, routing_rules
+from model_service.adapters.tables import (
+    audit_logs,
+    model_image_options,
+    model_prices,
+    models,
+    routing_rules,
+)
 
 PYPROJECT = Path(__file__).parents[1] / "pyproject.toml"
 ADMIN = uuid.uuid4()
@@ -68,6 +74,20 @@ def _add_price(connection: Connection, model_id: uuid.UUID, **changes: Any) -> N
         "created_by": ADMIN,
     }
     connection.execute(insert(model_prices).values(values | changes))
+
+
+def _add_image_option(connection: Connection, model_id: uuid.UUID, **changes: Any) -> None:
+    values = {
+        "model_id": model_id,
+        "aspect": "square",
+        "quality": "low",
+        "width": 1024,
+        "height": 1024,
+        "expected_output_tokens": 824,
+        "measured": True,
+        "updated_by": ADMIN,
+    }
+    connection.execute(insert(model_image_options).values(values | changes))
 
 
 def _add_rule(
@@ -183,6 +203,54 @@ def test_model_kendisinin_yedegi_olamaz(connection: Connection) -> None:
 
     with pytest.raises(IntegrityError, match="ck_tbl_routing_rules_fallback"):
         _add_rule(connection, model_id, fallback=model_id)
+
+
+def test_gorsel_modelinin_boyut_tablosu_kaydedilir(connection: Connection) -> None:
+    model_id = _add_model(connection, "gpt-image", provider="openai", **IMAGE)
+    _add_image_option(connection, model_id)
+    _add_image_option(connection, model_id, aspect="landscape", width=1536, height=1024)
+    _add_image_option(
+        connection, model_id, aspect="portrait", width=1024, height=1536, measured=False
+    )
+
+    rows = connection.execute(select(model_image_options.c.kind)).scalars().all()
+    assert rows == ["image", "image", "image"]
+
+
+def test_boyut_tablosu_yalnizca_gorsel_modeline_yazilir(connection: Connection) -> None:
+    with pytest.raises(IntegrityError, match="fk_tbl_model_image_options_model_id_kind"):
+        _add_image_option(connection, _add_model(connection))
+
+
+@pytest.mark.parametrize(
+    ("changes", "rule"),
+    [
+        ({"aspect": "wide"}, "ck_tbl_model_image_options_aspect"),
+        ({"quality": "high"}, "ck_tbl_model_image_options_quality"),
+        ({"width": 1536}, "ck_tbl_model_image_options_shape"),
+        ({"width": 0, "height": 0}, "ck_tbl_model_image_options_shape"),
+        ({"aspect": "landscape"}, "ck_tbl_model_image_options_shape"),
+        ({"aspect": "portrait", "width": 1536}, "ck_tbl_model_image_options_shape"),
+        ({"expected_output_tokens": 0}, "ck_tbl_model_image_options_expected_output_tokens"),
+        ({"expected_output_tokens": None}, "ck_tbl_model_image_options_measured"),
+        ({"kind": "text"}, "ck_tbl_model_image_options_kind"),
+    ],
+)
+def test_bozuk_boyut_satiri_reddedilir(
+    connection: Connection, changes: dict[str, Any], rule: str
+) -> None:
+    model_id = _add_model(connection, "gpt-image", provider="openai", **IMAGE)
+
+    with pytest.raises(IntegrityError, match=rule):
+        _add_image_option(connection, model_id, **changes)
+
+
+def test_ayni_oran_ve_kalite_iki_kez_yazilamaz(connection: Connection) -> None:
+    model_id = _add_model(connection, "gpt-image", provider="openai", **IMAGE)
+    _add_image_option(connection, model_id)
+
+    with pytest.raises(IntegrityError, match="pk_tbl_model_image_options"):
+        _add_image_option(connection, model_id)
 
 
 def test_kural_katalogda_olmayan_modeli_gosteremez(connection: Connection) -> None:

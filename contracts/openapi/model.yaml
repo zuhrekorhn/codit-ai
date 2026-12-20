@@ -863,7 +863,7 @@ components:
     AdminModel:
       type: object
       description: Admin'in gördüğü model. Kullanıcının listesindeki ModelSummary'den fazlasını taşır.
-      required: [id, code, display_name, provider, gateway, gateway_model_name, kind, capabilities, context_window, max_output_tokens, reasoning_effort, status, current_price, used_in_rules, created_at, updated_at, activated_at, deactivated_at]
+      required: [id, code, display_name, provider, gateway, gateway_model_name, kind, capabilities, context_window, max_output_tokens, reasoning_effort, status, current_price, used_in_rules, image_options, created_at, updated_at, activated_at, deactivated_at]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -883,10 +883,39 @@ components:
           type: array
           items: { type: string }
           description: Modelin birinci tercih ya da yedek olduğu kuralların görev türleri.
+        image_options:
+          type: array
+          items: { $ref: "#/components/schemas/ImageOption" }
+          description: >
+            Görsel modelinin boyut tablosu, oran ve kaliteye göre sıralı. Metin ve video modelinde
+            boş liste. Tablosu eksik görsel modeli açılamaz ve tahmin alamaz.
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         activated_at: { type: [string, "null"], format: date-time }
         deactivated_at: { type: [string, "null"], format: date-time }
+
+    ImageOption:
+      type: object
+      description: >
+        Görselin bir oran ve kalitesi için sağlayıcıya gönderilen boyut ve görselin token sayısı.
+        OpenAI görselin token'ını boyut ve kaliteye göre sabit sayıyor (#350), tutar bu sayıdan
+        hesaplanır. Kare görselde genişlik ile yükseklik eşittir, yatayda genişlik, dikeyde
+        yükseklik büyüktür.
+      required: [aspect, quality, width, height, expected_output_tokens, measured]
+      properties:
+        aspect: { $ref: "common.yaml#/components/schemas/ImageAspect" }
+        quality: { $ref: "common.yaml#/components/schemas/ImageQuality" }
+        width: { type: integer, minimum: 1 }
+        height: { type: integer, minimum: 1 }
+        expected_output_tokens:
+          type: [integer, "null"]
+          minimum: 1
+          description: Görselin token sayısı. Görsel başına fiyatlı (fal) modelde null.
+        measured:
+          type: boolean
+          description: >
+            Değer gerçek modelle ölçüldü. Ölçülmemiş değer tahmindir. Token sayısı olmayan satır
+            ölçülmüş sayılmaz.
 
     ReasoningEffort:
       type: string

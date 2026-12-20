@@ -472,6 +472,8 @@ export interface components {
             current_price: components["schemas"]["Price"];
             /** @description Modelin birinci tercih ya da yedek olduğu kuralların görev türleri. */
             used_in_rules: string[];
+            /** @description Görsel modelinin boyut tablosu, oran ve kaliteye göre sıralı. Metin ve video modelinde boş liste. Tablosu eksik görsel modeli açılamaz ve tahmin alamaz. */
+            image_options: components["schemas"]["ImageOption"][];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -480,6 +482,17 @@ export interface components {
             activated_at: string | null;
             /** Format: date-time */
             deactivated_at: string | null;
+        };
+        /** @description Görselin bir oran ve kalitesi için sağlayıcıya gönderilen boyut ve görselin token sayısı. OpenAI görselin token'ını boyut ve kaliteye göre sabit sayıyor (#350), tutar bu sayıdan hesaplanır. Kare görselde genişlik ile yükseklik eşittir, yatayda genişlik, dikeyde yükseklik büyüktür. */
+        ImageOption: {
+            aspect: components["schemas"]["ImageAspect"];
+            quality: components["schemas"]["ImageQuality"];
+            width: number;
+            height: number;
+            /** @description Görselin token sayısı. Görsel başına fiyatlı (fal) modelde null. */
+            expected_output_tokens: number | null;
+            /** @description Değer gerçek modelle ölçüldü. Ölçülmemiş değer tahmindir. Token sayısı olmayan satır ölçülmüş sayılmaz. */
+            measured: boolean;
         };
         /**
          * @description Modelin cevaptan önce ne kadar düşüneceği. none düşünmeyi kapatır. Alan null ise ayar belirtilmemiştir ve sağlayıcının varsayılanı geçerlidir, yani null ile none aynı şey değildir. Her model her değeri desteklemez, servis bunu denetlemez.
@@ -897,6 +910,16 @@ export interface components {
             /** @description Yalnızca 422 doğrulama hatalarında. */
             errors?: components["schemas"]["FieldError"][];
         };
+        /**
+         * @description Görselin oranı. Piksel boyutunu katalog modele göre seçer (model servisinin boyut tablosu). OpenAI'da 1024x1024, 1536x1024 ve 1024x1536.
+         * @enum {string}
+         */
+        ImageAspect: "square" | "landscape" | "portrait";
+        /**
+         * @description auto yoktur, çünkü tutar önceden bilinmez. high ölçülünce eklenecek.
+         * @enum {string}
+         */
+        ImageQuality: "low" | "medium";
         /** @description Sayfalı listelerde items dizisinin yanında döner. */
         PageInfo: {
             /** @description Sonraki sayfa için imleç. null ise liste bitmiştir. */
@@ -933,16 +956,6 @@ export interface components {
             /** @description İsteğin izleme kimliği. */
             trace_id: string | null;
         };
-        /**
-         * @description Görselin oranı. Piksel boyutunu katalog modele göre seçer (model servisinin boyut tablosu). OpenAI'da 1024x1024, 1536x1024 ve 1024x1536.
-         * @enum {string}
-         */
-        ImageAspect: "square" | "landscape" | "portrait";
-        /**
-         * @description auto yoktur, çünkü tutar önceden bilinmez. high ölçülünce eklenecek.
-         * @enum {string}
-         */
-        ImageQuality: "low" | "medium";
         /** @description Görselin üretim ayarları. Yalnızca sabit değerler taşır, serbest metin taşımaz. media-jobs bu ayarları olaya da kopyalar (media.completed ve media.failed, $defs.options). Değerler burada ve olay şemasında aynı olmalı, tests/contracts bunu denetler. */
         ImageOptions: {
             aspect: components["schemas"]["ImageAspect"];

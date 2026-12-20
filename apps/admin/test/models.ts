@@ -51,6 +51,7 @@ export function model(changes: Partial<AdminModel> = {}): AdminModel {
     status: "active",
     current_price: price(),
     used_in_rules: [],
+    image_options: [],
     created_at: TIME,
     updated_at: TIME,
     activated_at: TIME,
