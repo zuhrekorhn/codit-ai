@@ -1,4 +1,4 @@
-"""İzleme (OpenTelemetry): her isteğe bir iz açar, izleri ve log'ları dışarı gönderir.
+"""İzleme (OpenTelemetry): her isteğe bir iz açar, izleri, log'ları ve ölçümleri gönderir.
 
 Bir iz (trace), bir isteğin servisler arasındaki yolculuğudur. Her adım bir span'dir.
 İstek W3C traceparent başlığıyla gelirse servis o izi sürdürür, gelmezse yeni bir iz
@@ -16,13 +16,17 @@ sonra bir kez):
 import logging
 
 from fastapi import FastAPI
-from opentelemetry import trace
+from opentelemetry import metrics, trace
 from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
+from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.logging.handler import LoggingHandler
+from opentelemetry.metrics import NoOpMeterProvider
 from opentelemetry.sdk.logs import LoggerProvider
 from opentelemetry.sdk.logs.export import BatchLogRecordProcessor, LogRecordExporter
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 from opentelemetry.sdk.resources import SERVICE_NAME, Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
@@ -61,6 +65,12 @@ def log_exporter(settings: PlatformSettings) -> LogRecordExporter | None:
     """Log satırlarını Loki'ye gönderecek nesneyi kurar. Adres yoksa None döner."""
     url = _otlp_url(settings, "/v1/logs")
     return None if url is None else OTLPLogExporter(endpoint=url)
+
+
+def metric_exporter(settings: PlatformSettings) -> OTLPMetricExporter | None:
+    """Ölçümleri Prometheus'a gönderecek nesneyi kurar. Adres yoksa None döner."""
+    url = _otlp_url(settings, "/v1/metrics")
+    return None if url is None else OTLPMetricExporter(endpoint=url)
 
 
 class _SkipOwnLoggers(logging.Filter):
@@ -109,6 +119,9 @@ def configure_telemetry(
             tracer_provider=provider,
             excluded_urls=_EXCLUDED_URLS,
             exclude_spans=["receive", "send"],
+            # Hazır HTTP ölçümü istemcinin yazdığı Host başlığını etiket yapıyor. Rastgele Host
+            # gönderen biri ölçüm deposunu doldurabilirdi.
+            meter_provider=NoOpMeterProvider(),
         )
 
     logs = log_exporter(settings)
@@ -116,6 +129,12 @@ def configure_telemetry(
         logger_provider = LoggerProvider(resource=resource)
         logger_provider.add_log_record_processor(BatchLogRecordProcessor(logs))
         logging.getLogger().addHandler(otlp_log_handler(logger_provider))
+
+    measured = metric_exporter(settings)
+    if measured is not None:
+        # Değerler dakikada bir gider (codit_platform.gauges).
+        reader = PeriodicExportingMetricReader(measured, export_interval_millis=60_000)
+        metrics.set_meter_provider(MeterProvider([reader], resource=resource))
     return provider
 
 

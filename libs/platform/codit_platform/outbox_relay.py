@@ -25,6 +25,8 @@ from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapProp
 from sqlalchemy import Row, Table, func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from codit_platform.gauges import task_succeeded
+
 logger = logging.getLogger(__name__)
 _tracer = trace.get_tracer(__name__)
 _propagator = TraceContextTextMapPropagator()
@@ -205,6 +207,7 @@ async def run_relay(
                 sent = await asyncio.wait_for(
                     relay_once(engine, table, target, producer=producer), turn_timeout
                 )
+                task_succeeded("outbox_relay")
             except TimeoutError as error:
                 logger.critical("outbox.relay_stuck", extra={"timeout_seconds": turn_timeout})
                 raise RelayStuckError(f"Tur {turn_timeout} saniyeyi aştı") from error

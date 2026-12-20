@@ -12,6 +12,7 @@ import sys
 from collections.abc import Awaitable, Callable
 
 from codit_platform.config import PlatformSettings
+from codit_platform.gauges import task_succeeded
 from codit_platform.log import configure_logging
 from codit_platform.telemetry import configure_telemetry
 
@@ -29,11 +30,14 @@ async def run_every(
     """stop işaretlenene kadar job'ı düzenli çalıştırır. İlki hemen başlar.
 
     Hata veren ya da turn_timeout saniyeyi aşan tur log'a yazılır, sıradaki tur yine çalışır.
+    Başarıyla biten turun zamanı ölçüm olarak gider. Hatasını kendi yazan job False döner.
     """
     while not stop.is_set():
         try:
             async with asyncio.timeout(turn_timeout):
-                await job()
+                succeeded = await job() is not False
+            if succeeded:
+                task_succeeded(name)
         except Exception as error:
             logger.error("periodic.turn_failed", extra={"job": name, "error": type(error).__name__})
         with contextlib.suppress(TimeoutError):

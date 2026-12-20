@@ -62,8 +62,9 @@ def processed_events(engine: AsyncEngine, table: Table) -> DeleteBatch:
     return delete_old_rows(engine, table, table.c.processed_at, PROCESSED_EVENTS_KEPT_FOR)
 
 
-async def clean_up(steps: Mapping[str, DeleteBatch], stop: asyncio.Event) -> None:
-    """Adımları sırayla bitirir. Bir adımın hatası diğerlerini durdurmaz."""
+async def clean_up(steps: Mapping[str, DeleteBatch], stop: asyncio.Event) -> bool:
+    """Adımları sırayla bitirir. Bir adımın hatası diğerlerini durdurmaz, sonuç False olur."""
+    succeeded = True
     for step, delete_batch in steps.items():
         count = 0
         try:
@@ -75,9 +76,11 @@ async def clean_up(steps: Mapping[str, DeleteBatch], stop: asyncio.Event) -> Non
                 count += deleted
         except Exception as error:
             # Geçici bir hata olabilir, sonraki turda yeniden denenir.
+            succeeded = False
             logger.error("cleanup.failed", extra={"step": step, "error": type(error).__name__})
         if count:
             logger.info("cleanup.deleted", extra={"step": step, "count": count})
+    return succeeded
 
 
 async def run_cleanup(steps: Mapping[str, DeleteBatch], stop: asyncio.Event) -> None:

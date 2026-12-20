@@ -12,6 +12,7 @@ import asyncio
 
 from codit_platform.cleanup import run_cleanup, sent_events
 from codit_platform.db import create_engine
+from codit_platform.outbox_gauges import run_outbox_gauges
 from codit_platform.outbox_relay import EXCHANGE, run_relay
 from codit_platform.worker import run_worker
 
@@ -22,7 +23,7 @@ from model_service.config import ModelWorkerSettings
 async def run(
     settings: ModelWorkerSettings, stop: asyncio.Event, *, exchange: str = EXCHANGE
 ) -> None:
-    """stop işaretlenene kadar iki işi birlikte sürdürür. Relay çökerse süreç de kapanır."""
+    """stop işaretlenene kadar üç işi birlikte sürdürür. Relay çökerse süreç de kapanır."""
     engine = create_engine(settings.database_url.get_secret_value())
     try:
         async with asyncio.TaskGroup() as tasks:
@@ -36,6 +37,7 @@ async def run(
                     exchange=exchange,
                 )
             )
+            tasks.create_task(run_outbox_gauges(engine, outbox, stop))
             # Gönderilmiş olaylar 7 gün sonra silinir (docs/DATA_RETENTION.md).
             tasks.create_task(run_cleanup({"tbl_outbox": sent_events(engine, outbox)}, stop))
     finally:
