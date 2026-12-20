@@ -2,17 +2,18 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from codit_platform.auth import current_admin
 from codit_platform.cursors import from_cursor, to_cursor
 from codit_platform.problems import ProblemError
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from account_service.application.browse_users import BrowseUsers
 from account_service.domain.listed_user import ListedUser, UserNotFoundError, UserPosition
 from account_service.domain.user_search import SearchTooShortError, UserSearch, parse_search
+from account_service.domain.workspace_owner import OwnedWorkspace
 
 
 class UserSearchRequest(BaseModel):
@@ -52,12 +53,40 @@ class AdminUserListBody(BaseModel):
     is_partial: bool
 
 
-def admin_users_router(browse: BrowseUsers) -> APIRouter:
-    router = APIRouter(
-        prefix="/v1/admin/users", tags=["admin"], dependencies=[Depends(current_admin)]
-    )
+class WorkspaceOwnerBody(BaseModel):
+    user_id: uuid.UUID
+    display_name: str
+    is_deleted: bool
 
-    @router.post("/search", operation_id="adminSearchUsers")
+
+class AdminWorkspaceBody(BaseModel):
+    id: uuid.UUID
+    kind: Literal["personal", "team"]
+    name: str
+    owner: WorkspaceOwnerBody
+
+    @classmethod
+    def of(cls, workspace: OwnedWorkspace) -> Self:
+        return cls(
+            id=workspace.workspace_id,
+            kind=workspace.kind,
+            name=workspace.name,
+            owner=WorkspaceOwnerBody(
+                user_id=workspace.owner_id,
+                display_name=workspace.owner_name,
+                is_deleted=workspace.owner_is_deleted,
+            ),
+        )
+
+
+class AdminWorkspaceListBody(BaseModel):
+    items: list[AdminWorkspaceBody]
+
+
+def admin_users_router(browse: BrowseUsers) -> APIRouter:
+    router = APIRouter(prefix="/v1/admin", tags=["admin"], dependencies=[Depends(current_admin)])
+
+    @router.post("/users/search", operation_id="adminSearchUsers")
     async def search_users(body: UserSearchRequest) -> AdminUserListBody:
         after = None if body.cursor is None else from_cursor("user", body.cursor, _position)
         found = await browse.page(_search(body.query), after, body.limit)
@@ -69,7 +98,7 @@ def admin_users_router(browse: BrowseUsers) -> APIRouter:
             is_partial=found.is_partial,
         )
 
-    @router.get("/{user_id}", operation_id="adminGetUser")
+    @router.get("/users/{user_id}", operation_id="adminGetUser")
     async def get_user(user_id: uuid.UUID) -> AdminUserDetailBody:
         try:
             found = await browse.one(user_id)
@@ -77,6 +106,14 @@ def admin_users_router(browse: BrowseUsers) -> APIRouter:
             raise ProblemError(404, "not_found") from error
         body = AdminUserBody.of(found.page.users[0], found.emails.get(user_id))
         return AdminUserDetailBody(**body.model_dump(), email_available=found.emails_available)
+
+    # Adında servisin geçmesi gerekiyor: /v1/admin/workspaces/ billing'e gidiyor.
+    @router.get("/account/workspaces", operation_id="adminListWorkspaces")
+    async def list_workspaces(
+        id: Annotated[list[uuid.UUID], Query(min_length=1, max_length=100)],
+    ) -> AdminWorkspaceListBody:
+        found = await browse.workspaces(id)
+        return AdminWorkspaceListBody(items=[AdminWorkspaceBody.of(item) for item in found])
 
     return router
 

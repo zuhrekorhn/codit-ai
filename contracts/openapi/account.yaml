@@ -312,6 +312,28 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
+  /v1/admin/account/workspaces:
+    get:
+      operationId: adminListWorkspaces
+      summary: Çalışma alanlarının sahiplerini döner (admin)
+      description: >
+        Yalnızca admin. Panel kredi işlemlerinin yanında alanın sahibini bununla yazar.
+        Silinmiş hesabın alanı da döner. Bulunmayan alan cevapta yoktur.
+      security: [{ userBearer: [] }]
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: Alanın kimliği. Birden çok alan için yinelenir (id=…&id=…).
+          schema: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Bulunan alanlar.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminWorkspaceList" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
   /internal/trial-sessions/{trial_session_id}:
     get:
       operationId: getTrialSession
@@ -509,6 +531,26 @@ components:
         is_partial:
           type: boolean
           description: E-postası uyan çok kişi var, bir kısmı gelmedi. Arama daraltılmalı.
+    AdminWorkspaceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, kind, name, owner]
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string, enum: [personal, team] }
+              name: { type: string }
+              owner:
+                type: object
+                required: [user_id, display_name, is_deleted]
+                properties:
+                  user_id: { type: string, format: uuid }
+                  display_name: { type: string }
+                  is_deleted: { type: boolean }
     ConsentType:
       type: string
       enum: [terms, privacy_notice, product_improvement, cross_border_transfer, marketing]

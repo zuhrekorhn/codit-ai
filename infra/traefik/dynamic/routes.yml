@@ -17,7 +17,7 @@ http:
       rule: >-
         Path(`/v1/me`) || PathPrefix(`/v1/me/`) ||
         Path(`/v1/trial-sessions`) || PathPrefix(`/v1/trial-sessions/`) ||
-        PathPrefix(`/v1/admin/users/`)
+        PathPrefix(`/v1/admin/users/`) || PathPrefix(`/v1/admin/account/`)
       service: account
       middlewares: [ip-rate-limit]
 
