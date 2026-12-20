@@ -64,6 +64,9 @@ services:
   rabbitmq:
     # "management" sürümü tarayıcıdan açılan yönetim ekranını da içerir.
     image: rabbitmq:4.4.2-management
+    # RabbitMQ verisini makinenin adıyla bir klasöre yazar. Ad sabit olmazsa konteyner her
+    # yenilendiğinde yeni ve boş bir klasör açılır, bekleyen mesajlar kaybolur.
+    hostname: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: codit
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?.env dosyasında RABBITMQ_PASSWORD yok}
