@@ -50,7 +50,7 @@ jobs:
       # Outbox relay testleri için RabbitMQ. Testler kendi geçici exchange'lerini açar,
       # bu yüzden definitions.json burada yüklenmez. Sürüm compose.yaml'dakiyle aynı tutulur.
       rabbitmq:
-        image: rabbitmq:4.4.1
+        image: rabbitmq:4.4.2
         env:
           RABBITMQ_DEFAULT_USER: codit
           RABBITMQ_DEFAULT_PASS: ci-test
