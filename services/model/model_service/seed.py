@@ -1,4 +1,4 @@
-"""Başlangıç verisi: LiteLLM'deki sahte modeller, fiyatları ve yönlendirme kuralları.
+"""Başlangıç verisi: LiteLLM'deki sahte modeller, fiyatları, görselin boyut tablosu ve kurallar.
 
 Boş bir kataloğu bu komut doldurur:
     python -m model_service.seed
@@ -18,7 +18,7 @@ from codit_platform.log import configure_logging
 from sqlalchemy import Connection, create_engine
 from sqlalchemy.dialects.postgresql import insert
 
-from model_service.adapters.tables import model_prices, models, routing_rules
+from model_service.adapters.tables import model_image_options, model_prices, models, routing_rules
 from model_service.config import ModelSettings
 
 logger = logging.getLogger(__name__)
@@ -92,6 +92,21 @@ RULE_IDS = {
 }
 STARTED_AT = datetime(2026, 12, 1, tzinfo=UTC)
 
+# Sahte görsel modeli. image kuralı onu gösterir. Görseli infra/fake-provider üretir.
+FAKE_IMAGE_MODEL_ID = UUID("5e1d0000-0000-4000-8000-000000000011")
+FAKE_IMAGE_PRICE_ID = UUID("5e1d0000-0000-4000-8000-000000000012")
+FAKE_IMAGE_RULE_ID = UUID("5e1d0000-0000-4000-8000-000000000013")
+# Boyut tablosu: (oran, kalite) -> (genişlik, yükseklik, token). Token sayıları sahte
+# sağlayıcınınkiyle aynıdır (infra/fake-provider/server.py, IMAGE_TOKENS), bu yüzden ölçülmüş.
+FAKE_IMAGE_OPTIONS = {
+    ("square", "low"): (1024, 1024, 272),
+    ("landscape", "low"): (1536, 1024, 400),
+    ("portrait", "low"): (1024, 1536, 408),
+    ("square", "medium"): (1024, 1024, 1056),
+    ("landscape", "medium"): (1536, 1024, 1568),
+    ("portrait", "medium"): (1024, 1536, 1584),
+}
+
 
 def seed(connection: Connection) -> None:
     """Eksik kayıtları ekler. Transaction'ı çağıran açar ve kapatır."""
@@ -130,6 +145,7 @@ def seed(connection: Connection) -> None:
             )
             .on_conflict_do_nothing(index_elements=[model_prices.c.id])
         )
+    _seed_image_model(connection)
     for task_type, rule_id in RULE_IDS.items():
         connection.execute(
             insert(routing_rules)
@@ -142,6 +158,64 @@ def seed(connection: Connection) -> None:
             # Kural bir kimlikle değil görev türüyle aranır, admin onu yeniden yazmış olabilir.
             .on_conflict_do_nothing(index_elements=[routing_rules.c.task_type])
         )
+
+
+def _seed_image_model(connection: Connection) -> None:
+    connection.execute(
+        insert(models)
+        .values(
+            id=FAKE_IMAGE_MODEL_ID,
+            code="fake-image",
+            display_name="Örnek görsel modeli",
+            provider="openai",
+            gateway="litellm",
+            gateway_model_name="fake-image",
+            kind="image",
+            capabilities=[],
+            status="active",
+            activated_at=STARTED_AT,
+        )
+        .on_conflict_do_nothing(index_elements=[models.c.id])
+    )
+    # Görselde yalnızca giriş ve çıkış fiyatı olur. 1 milyon token için 5 $ ve 30 $, OpenAI'ın
+    # görsel fiyatına yakın, böylece tutarlar gerçeğe benzer.
+    connection.execute(
+        insert(model_prices)
+        .values(
+            id=FAKE_IMAGE_PRICE_ID,
+            model_id=FAKE_IMAGE_MODEL_ID,
+            input_per_mtok=500_000_000,
+            output_per_mtok=3_000_000_000,
+            valid_from=STARTED_AT,
+            created_by=SYSTEM_USER_ID,
+        )
+        .on_conflict_do_nothing(index_elements=[model_prices.c.id])
+    )
+    for (aspect, quality), (width, height, tokens) in FAKE_IMAGE_OPTIONS.items():
+        connection.execute(
+            insert(model_image_options)
+            .values(
+                model_id=FAKE_IMAGE_MODEL_ID,
+                aspect=aspect,
+                quality=quality,
+                width=width,
+                height=height,
+                expected_output_tokens=tokens,
+                measured=True,
+                updated_by=SYSTEM_USER_ID,
+            )
+            .on_conflict_do_nothing()
+        )
+    connection.execute(
+        insert(routing_rules)
+        .values(
+            id=FAKE_IMAGE_RULE_ID,
+            task_type="image",
+            primary_model_id=FAKE_IMAGE_MODEL_ID,
+            updated_by=SYSTEM_USER_ID,
+        )
+        .on_conflict_do_nothing(index_elements=[routing_rules.c.task_type])
+    )
 
 
 def main() -> None:

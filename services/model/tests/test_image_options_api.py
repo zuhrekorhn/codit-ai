@@ -121,7 +121,9 @@ def test_tablo_bastan_yazilir_sirali_doner_ve_denetim_kaydina_yazilir(
     assert log["before"] == {"image_options": _table(measured=False)}
     assert log["after"] == {"image_options": _table()}
     with engine.connect() as connection:
-        writers = connection.execute(select(model_image_options.c.updated_by)).scalars().all()
+        written = model_image_options.c.model_id == uuid.UUID(token_priced.rsplit("/", 1)[1])
+        query = select(model_image_options.c.updated_by).where(written)
+        writers = connection.execute(query).scalars().all()
     assert set(writers) == {admin_id}
 
 

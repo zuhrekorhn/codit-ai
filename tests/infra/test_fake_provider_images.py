@@ -12,6 +12,7 @@ from typing import Any
 import httpx2
 import pytest
 import yaml
+from model_service.seed import FAKE_IMAGE_OPTIONS
 
 ROOT = Path(__file__).parents[2]
 SERVER = ROOT / "infra/fake-provider/server.py"
@@ -74,3 +75,12 @@ def test_litellm_kayitlari_sahte_saglayicinin_modellerini_gosterir() -> None:
         "fake-image-reject": "openai/gpt-image-fake-reject",
         "fake-image-slow": "openai/gpt-image-fake-slow",
     }
+
+
+def test_seeddeki_boyut_tablosu_sahte_saglayicinin_sayilarini_tasir() -> None:
+    tokens = {
+        (f"{width}x{height}", quality): count
+        for (_, quality), (width, height, count) in FAKE_IMAGE_OPTIONS.items()
+    }
+
+    assert tokens == _module().IMAGE_TOKENS

@@ -8,8 +8,14 @@ import pytest
 import yaml
 from sqlalchemy import Connection, Table, create_engine, func, insert, select, update
 
-from model_service.adapters.tables import metadata, model_prices, models, routing_rules
-from model_service.seed import FAKE_MODEL_ID, seed
+from model_service.adapters.tables import (
+    metadata,
+    model_image_options,
+    model_prices,
+    models,
+    routing_rules,
+)
+from model_service.seed import FAKE_IMAGE_MODEL_ID, FAKE_MODEL_ID, seed
 
 LITELLM_CONFIG = Path(__file__).resolve().parents[3] / "infra" / "litellm" / "config.yaml"
 
@@ -27,13 +33,13 @@ def _count(connection: Connection, table: Table) -> int:
     return connection.execute(select(func.count()).select_from(table)).scalar_one()
 
 
-def test_modeller_gecerli_fiyatiyla_eklenir(connection: Connection) -> None:
+def test_metin_modelleri_gecerli_fiyatiyla_eklenir(connection: Connection) -> None:
     seed(connection)
 
     rows = connection.execute(
         select(models, model_prices)
         .join(model_prices, model_prices.c.model_id == models.c.id)
-        .where(model_prices.c.valid_from <= func.now())
+        .where(model_prices.c.valid_from <= func.now(), models.c.kind == "text")
     ).all()
     assert sorted(row.code for row in rows) == [
         "fake-busy-pair",
@@ -57,10 +63,34 @@ def test_yalnizca_duzgun_cevap_veren_modeller_aciktir(connection: Connection) ->
     seed(connection)
 
     active = select(models.c.code).where(models.c.status == "active").order_by(models.c.code)
-    assert list(connection.execute(active).scalars()) == ["fake-chat", "fake-detailed"]
+    assert list(connection.execute(active).scalars()) == [
+        "fake-chat",
+        "fake-detailed",
+        "fake-image",
+    ]
 
 
-def test_default_ve_trial_kurallari_hizli_modeli_gosterir(connection: Connection) -> None:
+def test_gorsel_modeli_fiyati_olculmus_tablosu_ve_kuraliyla_eklenir(connection: Connection) -> None:
+    seed(connection)
+
+    model = connection.execute(select(models).where(models.c.id == FAKE_IMAGE_MODEL_ID)).one()
+    assert (model.kind, model.gateway, model.status) == ("image", "litellm", "active")
+    price = connection.execute(
+        select(model_prices).where(model_prices.c.model_id == FAKE_IMAGE_MODEL_ID)
+    ).one()
+    # 1 milyon token için giriş 5 $, çıkış 30 $. Görselde önbellek fiyatı olmaz.
+    assert (price.input_per_mtok, price.output_per_mtok) == (500_000_000, 3_000_000_000)
+    assert (price.cache_read_per_mtok, price.unit) == (None, None)
+    rows = connection.execute(select(model_image_options)).all()
+    assert len(rows) == 6
+    assert all(row.measured and row.expected_output_tokens for row in rows)
+    rule = select(routing_rules).where(routing_rules.c.task_type == "image")
+    assert connection.execute(rule).one().primary_model_id == FAKE_IMAGE_MODEL_ID
+
+
+def test_default_ve_trial_kurallari_hizli_modeli_image_kurali_gorsel_modelini_gosterir(
+    connection: Connection,
+) -> None:
     seed(connection)
 
     model_id = connection.execute(
@@ -69,6 +99,7 @@ def test_default_ve_trial_kurallari_hizli_modeli_gosterir(connection: Connection
     rules = connection.execute(select(routing_rules).order_by(routing_rules.c.task_type)).all()
     assert [(r.task_type, r.primary_model_id, r.fallback_model_id) for r in rules] == [
         ("default", model_id, None),
+        ("image", FAKE_IMAGE_MODEL_ID, None),
         ("trial", model_id, None),
     ]
 
@@ -99,8 +130,9 @@ def test_tekrar_calisinca_elle_yapilan_degisiklik_kalir(connection: Connection) 
 
     seed(connection)
 
-    assert [_count(connection, t) for t in (models, model_prices, routing_rules)] == [8, 7, 2]
+    counted = (models, model_prices, routing_rules, model_image_options)
+    assert [_count(connection, table) for table in counted] == [9, 8, 3, 6]
     status = select(models.c.status).where(models.c.id == fake_id)
     assert connection.execute(status).scalar_one() == "inactive"
     primaries = connection.execute(select(routing_rules.c.primary_model_id)).scalars().all()
-    assert primaries == [real_id, real_id]
+    assert primaries == [real_id] * 3
