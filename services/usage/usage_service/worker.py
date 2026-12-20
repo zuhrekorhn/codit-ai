@@ -10,10 +10,10 @@ import asyncio
 from codit_platform.cleanup import run_cleanup
 from codit_platform.consumer import Event, Handlers, run_consumer
 from codit_platform.db import create_engine
-from codit_platform.worker import run_worker
+from codit_platform.worker import run_every, run_worker
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from usage_service.adapters import message_events, try_events
+from usage_service.adapters import daily_costs, message_events, try_events
 from usage_service.adapters.account_events import to_deleted_account
 from usage_service.adapters.cleanup import cleanup_steps
 from usage_service.adapters.deleted_accounts import SqlDeletedAccounts
@@ -49,7 +49,7 @@ HANDLERS: Handlers = {
 
 
 async def run(settings: UsageWorkerSettings, stop: asyncio.Event, *, queue: str = QUEUE) -> None:
-    """stop işaretlenene kadar kuyruğu dinler ve temizlik yapar."""
+    """stop işaretlenene kadar kuyruğu dinler ve saatlik işleri çalıştırır."""
     engine = create_engine(settings.database_url.get_secret_value())
     try:
         async with asyncio.TaskGroup() as tasks:
@@ -64,6 +64,15 @@ async def run(settings: UsageWorkerSettings, stop: asyncio.Event, *, queue: str 
                 )
             )
             tasks.create_task(run_cleanup(cleanup_steps(engine), stop))
+            tasks.create_task(
+                run_every(
+                    daily_costs.INTERVAL_SECONDS,
+                    lambda: daily_costs.measure_daily_costs(engine),
+                    stop,
+                    name="daily_costs",
+                    turn_timeout=daily_costs.TURN_SECONDS,
+                )
+            )
     finally:
         await engine.dispose()
 
