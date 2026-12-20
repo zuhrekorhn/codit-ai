@@ -71,7 +71,7 @@ export function readNewPrice(form: FormData) {
 }
 
 // Yazı geçersizse hatayı döner. Hesap tam sayıyla yapılır, ondalık sayı (float) tutarı kaydırırdı.
-function microCents(text: string): number | string {
+export function microCents(text: string): number | string {
   if (!text) return "Bu alanı boş bırakma.";
   if (text.includes(".")) return "Nokta kullanma, ondalığı virgülle ayır. Örneğin 3,50.";
   const [, whole, decimals = ""] = /^(\d+)(?:,(\d+))?$/.exec(text) ?? [];
