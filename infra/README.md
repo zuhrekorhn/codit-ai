@@ -460,7 +460,7 @@ $r = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:4000/v1/chat/compl
 
 Ekranda sahte modelin cevabı görünür. Son satır cevabı UTF-8 olarak okuyor. Windows PowerShell 5.1'in `Invoke-RestMethod` komutu bu cevaptaki Türkçe harfleri bozuk gösteriyor, bu yüzden onu kullanmadım. İstek gövdesine `"stream": true` eklenirse cevap parça parça (SSE) gelir. Bunu görmek için `curl.exe -N` kullanılabilir.
 
-Dokuz sahte model var:
+Dokuz sahte metin modeli var:
 
 | Model | Ne yapar |
 |---|---|
@@ -473,6 +473,25 @@ Dokuz sahte model var:
 | `fake-down-pair` | Bunun da iki hesabı var. Biri hep `503` döner, diğeri bir saniye sonra cevap verir. |
 | `fake-new` | Kısa bir cevap döner. Panelden model eklemeyi bununla deniyorum. |
 | `fake-demo` | Kısa bir cevap döner. Yönetime yapacağım gösterimde panelden ekleyeceğim. |
+
+Dört de sahte görsel modeli var. Cevabı `fake-provider` üretir: küçük, tek renkli bir PNG ve OpenAI'ınki gibi boyuta ve kaliteye göre sabit token sayıları.
+
+| Model | Ne yapar |
+|---|---|
+| `fake-image` | Görseli ve token sayılarını döner. |
+| `fake-image-no-usage` | Görseli döner ama token sayısı göndermez. LiteLLM o zaman sayıları 0 yazar. |
+| `fake-image-reject` | `400` döner, OpenAI'ın içerik kuralına takılan isteği gibi. |
+| `fake-image-slow` | 40 saniye bekler, sonra görseli döner. Süre sınırını bununla deniyorum. |
+
+Görsel modelini PowerShell'den denemek için (`$key` yukarıdaki gibi okunur):
+
+```powershell
+$body = '{"model": "fake-image", "prompt": "deneme", "size": "1024x1024", "quality": "low", "n": 1}'
+$r = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:4000/v1/images/generations -Method Post -Headers @{ Authorization = "Bearer $key" } -ContentType 'application/json' -Body $body
+($r.Content | ConvertFrom-Json).usage
+```
+
+Ekranda `input_tokens 34`, `output_tokens 272` görünür. Görselin kendisi `data[0].b64_json` alanındadır.
 
 `fake-slow`, `fake-error`, `fake-cut` ve iki hesaplı modeller kataloğa kapalı eklenir, yoksa kullanıcının model listesinde görünürlerdi. Denemek için panelden açarım.
 

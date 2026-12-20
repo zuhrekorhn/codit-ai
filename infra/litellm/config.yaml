@@ -102,6 +102,29 @@ model_list:
       api_key: yok
     model_info:
       allowed_fails: 0
+  # Sahte görsel modelleri. Cevabı infra/fake-provider üretir: küçük bir PNG ve OpenAI'ınki gibi
+  # token sayıları. Yukarı giden ad gerçek modelinkine benzer (gpt-image-...), LiteLLM isteği
+  # gerçek görsel modeline gönderdiği biçimde iletsin diye.
+  - model_name: fake-image
+    litellm_params:
+      model: openai/gpt-image-fake
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
+  - model_name: fake-image-no-usage
+    litellm_params:
+      model: openai/gpt-image-fake-no-usage
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
+  - model_name: fake-image-reject
+    litellm_params:
+      model: openai/gpt-image-fake-reject
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
+  - model_name: fake-image-slow
+    litellm_params:
+      model: openai/gpt-image-fake-slow
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
   # Katalogda olmayan iki model. Panelden yeni model eklemeyi bunlarla deniyorum.
   # Kataloğa eklenen model silinmez ve geçit adı bir kez kullanılır. Bu yüzden biri
   # denemeler, diğeri yönetime yapacağım gösterim için ayrıldı.

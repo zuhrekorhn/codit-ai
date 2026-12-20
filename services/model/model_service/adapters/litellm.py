@@ -123,7 +123,7 @@ class _ModelList(BaseModel):
     data: list[_ListedModel]
 
 
-class _MasterKey:
+class MasterKey:
     """LiteLLM'in anahtarını her isteğe ekler (http_client.TokenSource). Süresi dolmaz."""
 
     def __init__(self, key: str) -> None:
@@ -150,7 +150,7 @@ class LiteLLMGateway:
         transport: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
         self._base_url = base_url
-        self._key = _MasterKey(api_key)
+        self._key = MasterKey(api_key)
         self._silence_timeout = silence_timeout
         self._transport = transport
         self._clients: dict[str, ServiceClient] = {}
@@ -198,9 +198,9 @@ class LiteLLMGateway:
             raise ProviderError("circuit_open", "circuit_open", may_be_billed=False) from error
         except ServiceUnavailableError as error:
             # Akış açılamadı. Asıl ağ hatası zincirdedir.
-            raise _network_error(error.__cause__ or error) from error
+            raise network_error(error.__cause__ or error) from error
         except httpx2.TransportError as error:
-            raise _network_error(error) from error
+            raise network_error(error) from error
         if finish_reason is None:
             raise ProviderError("unfinished", "interrupted")
         yield Finished(_FINISH_REASONS.get(finish_reason, "stop"), usage)
@@ -255,7 +255,7 @@ def _status_error(status: int) -> ProviderError:
     return ProviderError(str(status), kind, may_be_billed=status not in _UNBILLED_STATUSES)
 
 
-def _network_error(error: BaseException) -> ProviderError:
+def network_error(error: BaseException) -> ProviderError:
     # ConnectTimeout da bir zaman aşımıdır, ama istek gitmeden olur.
     not_sent = isinstance(error, httpx2.ConnectError | httpx2.ConnectTimeout)
     kind: ProviderErrorKind = "transient" if not_sent else "interrupted"
