@@ -379,6 +379,7 @@ source = { editable = "libs/platform" }
 dependencies = [
     { name = "aio-pika" },
     { name = "alembic" },
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "httpx2" },
     { name = "opentelemetry-api" },
@@ -397,6 +398,7 @@ dependencies = [
 requires-dist = [
     { name = "aio-pika", specifier = ">=10.2.3" },
     { name = "alembic", specifier = ">=1.16" },
+    { name = "cryptography", specifier = ">=51" },
     { name = "fastapi", specifier = ">=0.120" },
     { name = "httpx2", specifier = ">=2.18.1" },
     { name = "opentelemetry-api", specifier = ">=1.46.1" },

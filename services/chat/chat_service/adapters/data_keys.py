@@ -6,11 +6,11 @@ açılır ve yalnızca bellekte tutulur. Biri bile açılmazsa servis açılmaz.
 
 import uuid
 
+from codit_platform.aes_gcm import OpenError, new_key, seal, unseal
 from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from chat_service.adapters.aes_gcm import OpenError, new_key, seal, unseal
 from chat_service.adapters.tables import data_keys
 from chat_service.ports.content_cipher import DecryptionError, EncryptedValue, Purpose
 from chat_service.ports.master_key import MasterKey, WrappedKey

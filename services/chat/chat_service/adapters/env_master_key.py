@@ -4,16 +4,10 @@ Biçim: "kimlik=anahtar", birden fazlaysa virgülle ayrılır. Anahtar, base64 y
 İlk anahtar yeni veri anahtarlarını kilitler. Diğerleri yalnızca eski kilitleri açmak için durur.
 """
 
-import base64
-import binascii
-import re
-
+from codit_platform.aes_gcm import KeyListError, OpenError, parse_key_list, seal, unseal
 from pydantic import SecretStr
 
-from chat_service.adapters.aes_gcm import KEY_BYTES, OpenError, seal, unseal
 from chat_service.ports.master_key import MasterKeyError, WrappedKey
-
-_KEY_ID = re.compile(r"[a-z0-9-]+")
 
 
 class EnvMasterKey:
@@ -45,17 +39,7 @@ def _context(data_key_id: str) -> str:
 
 
 def _parse(value: str) -> dict[str, bytes]:
-    # Hata metinleri anahtarın değerini taşımaz, yalnızca kaçıncı anahtar olduğunu söyler.
-    keys: dict[str, bytes] = {}
-    for position, item in enumerate(value.split(","), start=1):
-        key_id, _, encoded = item.strip().partition("=")
-        if not _KEY_ID.fullmatch(key_id) or key_id in keys:
-            raise MasterKeyError(f"CHAT_MASTER_KEYS: {position}. anahtarın kimliği geçersiz")
-        try:
-            key = base64.b64decode(encoded, validate=True)
-        except binascii.Error:
-            key = b""
-        if len(key) != KEY_BYTES:
-            raise MasterKeyError(f"CHAT_MASTER_KEYS: {position}. anahtar base64 32 bayt değil")
-        keys[key_id] = key
-    return keys
+    try:
+        return parse_key_list(value, "CHAT_MASTER_KEYS")
+    except KeyListError as error:
+        raise MasterKeyError(str(error)) from None
