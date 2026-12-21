@@ -227,7 +227,8 @@ paths:
 
         Yalnızca son işi ya da son dosyası `created_before`'dan eski olan sohbetler döner. Yeni açılan
         işin sohbeti chat'te henüz yazılmamış olabilir, bu yüzden yeni sohbetler listeye girmez.
-        Silinmek üzere işaretlenmiş ya da silinen sohbet listesindeki sohbetler de dönmez.
+        Silinen sohbet listesindeki sohbetler ve silinen hesapların sohbetleri de dönmez. Onların
+        görselleri olaydan bağımsız olarak zaten siliniyor.
 
         Liste sohbet kimliğine göre sıralıdır. İçerik, dosya ya da istek metni dönmez.
       security: [{ serviceBearer: [] }]

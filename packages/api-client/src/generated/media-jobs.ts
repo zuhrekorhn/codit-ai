@@ -139,7 +139,7 @@ export interface paths {
         /**
          * Dosyası ya da iş kaydı olan sohbetler (yalnızca chat)
          * @description chat-worker günde bir bu listeyi okur ve kendinde bulamadığı sohbetler için conversation.purged olayını yeniden yayınlar. Böylece kaybolan bir silme olayının görselleri de silinir (contracts/events/README.md).
-         *     Yalnızca son işi ya da son dosyası `created_before`'dan eski olan sohbetler döner. Yeni açılan işin sohbeti chat'te henüz yazılmamış olabilir, bu yüzden yeni sohbetler listeye girmez. Silinmek üzere işaretlenmiş ya da silinen sohbet listesindeki sohbetler de dönmez.
+         *     Yalnızca son işi ya da son dosyası `created_before`'dan eski olan sohbetler döner. Yeni açılan işin sohbeti chat'te henüz yazılmamış olabilir, bu yüzden yeni sohbetler listeye girmez. Silinen sohbet listesindeki sohbetler ve silinen hesapların sohbetleri de dönmez. Onların görselleri olaydan bağımsız olarak zaten siliniyor.
          *     Liste sohbet kimliğine göre sıralıdır. İçerik, dosya ya da istek metni dönmez.
          */
         get: operations["listConversationsWithMedia"];
