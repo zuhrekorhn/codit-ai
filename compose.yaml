@@ -469,6 +469,45 @@ services:
       disable: true
     restart: unless-stopped
 
+  media-jobs-migrate:
+    build:
+      context: .
+      dockerfile: services/media-jobs/Dockerfile
+    profiles: [apps]
+    command: [alembic, -c, /app/services/media-jobs/pyproject.toml, upgrade, head]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MEDIA_JOBS_DATABASE_URL: postgresql+psycopg://media_jobs:${MEDIA_JOBS_DB_PASSWORD}@postgres:5432/media_jobs
+    healthcheck:
+      disable: true
+    restart: "no"
+
+  # Görsel servisi: görsel işleri, rezerv ve şifreli dosyalar (ADR 0015, ADR 0016).
+  # Portu bilgisayara açık değil. Dosyalara dışarıdan Traefik'le, iç uçlara chat'le ulaşılır.
+  # Görseller bu süreçteki görevlerde üretilir. Kapanışta süren görseller beklenir, bu yüzden
+  # Docker'ın bekleme süresi uzun: HTTP 10 sn, görseller 45 sn, iptal 1 sn ve pay
+  # (services/media-jobs/SCHEMA.md, "Süpürme"). Değerler #354'te kesinleşecek.
+  media-jobs:
+    build:
+      context: .
+      dockerfile: services/media-jobs/Dockerfile
+    profiles: [apps]
+    depends_on:
+      media-jobs-migrate:
+        condition: service_completed_successfully
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      MEDIA_JOBS_DATABASE_URL: postgresql+psycopg://media_jobs:${MEDIA_JOBS_DB_PASSWORD}@postgres:5432/media_jobs
+      # Anahtarlar Docker içinden alınır, token'daki iss ise KC_HOSTNAME ile aynıdır.
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
+    stop_grace_period: 75s
+    restart: unless-stopped
+
   chat-migrate:
     build:
       context: .

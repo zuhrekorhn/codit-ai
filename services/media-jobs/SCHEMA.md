@@ -1,6 +1,6 @@
 # media-jobs servisi — veritabanı şeması
 
-Durum: tasarım, tabloları #353'te açacağım. Veritabanı: PostgreSQL, yalnızca `media-jobs` servisine ait (`media_jobs`). Dosyaların kendisi depoda, şifreli durur ([ADR 0016](../../docs/adr/0016-dosya-deposu.md)).
+Durum: tablolar açıldı (#353), uçlar yazılıyor. Veritabanı: PostgreSQL, yalnızca `media-jobs` servisine ait (`media_jobs`). Dosyaların kendisi depoda, şifreli durur ([ADR 0016](../../docs/adr/0016-dosya-deposu.md)).
 
 Bu belge `media-jobs` servisinin tablolarını anlatır: görsel işleri ve dosyaların kayıtları. Her dosyanın şifreli anahtarı kendi satırında durur. Başka hiçbir servis bu tablolara erişmez. Kararların gerekçesi [ADR 0015](../../docs/adr/0015-gorsel-isleri-ve-dosyalar.md), uçlar [media-jobs.yaml](../../contracts/openapi/media-jobs.yaml) dosyasında.
 
@@ -202,6 +202,7 @@ Bir iş `user.deleted`'dan sonra bitebilir. Bu yüzden silinen çalışma alanı
 | `tbl_media_jobs (workspace_id)` | Hesap silinince |
 | `tbl_media_files (job_id)` | "Bu işin dosyaları hangileri?" (`getJobByMessage`, FK) |
 | `tbl_media_files (workspace_id)`, `tbl_media_files (conversation_id)` | Hesap ve sohbet silinince |
+| `tbl_job_cancellations (created_at)` | 1 günden eski izlerin silinmesi |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` | Gönderilecek olaylar |
 
 Açık işlerin sayısı (genel sınır) iki kısmi index'ten ayrı ayrı sayılıp toplanır: `reserving` ve `reserved`, sonra `running`. Tek bir `status IN (…)` sayımı bütün tabloyu tarar.
