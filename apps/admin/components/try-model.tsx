@@ -125,7 +125,7 @@ export function TryResult({ attempt: tried, model }: ResultProps) {
   );
 }
 
-function Answer({ answer, latencyMs }: { answer: string; latencyMs: number }) {
+export function Answer({ answer, latencyMs }: { answer: string; latencyMs: number }) {
   const seconds = SECONDS.format(latencyMs / 1000);
   if (!answer.trim()) return <p>Model {seconds} saniyede bağlandı ama metin yazmadı.</p>;
   return (

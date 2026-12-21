@@ -1,5 +1,5 @@
 // Sistem promptu sürümünün sayfası. Düğmeler başlığın sağında, bilgiler kartlarda durur.
-import type { SystemPrompt } from "@codit/api-client";
+import type { AdminModel, SystemPrompt } from "@codit/api-client";
 import { Copy } from "lucide-react";
 import Link from "next/link";
 
@@ -15,10 +15,17 @@ import { Panel } from "./panel";
 import { PromptDiff } from "./prompt-diff";
 import { PromptStatus } from "./prompt-status";
 import { PublishPrompt } from "./publish-prompt";
+import { TryPrompt } from "./try-prompt";
 
-type Props = { prompt: SystemPrompt; live: SystemPrompt | undefined; maxTokens: number };
+// models: denenebilecek metin modelleri. Okunamadıysa null.
+type Props = {
+  prompt: SystemPrompt;
+  live: SystemPrompt | undefined;
+  maxTokens: number;
+  models: AdminModel[] | null;
+};
 
-export function PromptScreen({ prompt, live, maxTokens }: Props) {
+export function PromptScreen({ prompt, live, maxTokens, models }: Props) {
   return (
     <Panel
       current={PROMPTS_HREF}
@@ -56,6 +63,7 @@ export function PromptScreen({ prompt, live, maxTokens }: Props) {
             <PromptDiff before={live.text} after={prompt.text} />
           </Card>
         )}
+        <TryPrompt prompt={prompt} models={models} />
         <EvalCard prompt={prompt} />
       </div>
     </Panel>

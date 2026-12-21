@@ -7,7 +7,7 @@ import type { SystemPrompt } from "@codit/api-client";
 import { loadAdmin } from "@/lib/admin";
 import { gatewayClient } from "@/lib/bff";
 import { problem, servers, startFakeServers } from "@/test/fake-servers";
-import { systemPrompt } from "@/test/models";
+import { model, systemPrompt } from "@/test/models";
 
 import Page from "./page";
 
@@ -46,10 +46,20 @@ const DRAFT = systemPrompt({
   eval_note: "Puan arttı",
 });
 
+const MODELS = [
+  model({ id: "m1", display_name: "Açık" }),
+  model({ id: "m2", display_name: "Kapalı", status: "inactive" }),
+  model({ id: "m3", display_name: "Görsel", kind: "image" }),
+  model({ id: "m4", display_name: "Testte", status: "test" }),
+];
+
 const card = (title: string) => screen.getByRole("heading", { name: title }).closest("section")!;
 
 async function open(version: string, prompts: SystemPrompt[] = [DRAFT, LIVE]) {
-  servers.service = () => Response.json({ items: prompts, max_tokens: 500 });
+  servers.service = (request: Request) =>
+    new URL(request.url).pathname === "/v1/admin/models"
+      ? Response.json({ items: MODELS })
+      : Response.json({ items: prompts, max_tokens: 500 });
   render(await Page({ params: Promise.resolve({ version }) } as never));
   // Düğmelerin istekleri tarayıcıdan gider, sayfa yüklendikten sonra taklit edilir.
   vi.stubGlobal("fetch", send);
@@ -128,4 +138,42 @@ test("olmayan sürüm için sayfa bulunamaz, okunamazsa yeniden denenebilir", as
   expect(screen.getByRole("link", { name: "Tekrar dene" }).getAttribute("href")).toBe(
     "/sistem-promptlari/v2",
   );
+});
+
+test("sürüm yalnızca kapalı olmayan metin modelleriyle ve yazılan soruyla denenir", async () => {
+  send.mockResolvedValue(
+    Response.json({
+      error: null,
+      answer: "Liste ters çevrilir.",
+      latency_ms: 1200,
+      usage: null,
+      cost: 0,
+      image: null,
+    }),
+  );
+  await open("v2");
+
+  const tried = within(card("Dene"));
+  const options = [...tried.getByLabelText<HTMLSelectElement>("Model").options];
+  expect(options.map((option) => option.textContent)).toEqual(["Açık", "Testte"]);
+  fireEvent.change(tried.getByLabelText("Model"), { target: { value: "m4" } });
+  fireEvent.change(tried.getByLabelText("Soru"), {
+    target: { value: " Liste nasıl ters döner? " },
+  });
+  await act(async () => fireEvent.click(tried.getByRole("button", { name: "Dene" })));
+
+  const request = send.mock.calls[0]![0];
+  expect(new URL(request.url).pathname).toBe("/api/v1/admin/system-prompts/v2/try");
+  expect(await request.json()).toEqual({ model_id: "m4", question: "Liste nasıl ters döner?" });
+  expect(tried.getByText("Liste ters çevrilir.")).toBeTruthy();
+});
+
+test("deneme ucu sürümü ya da modeli bulamazsa nedeni yazılır", async () => {
+  send.mockResolvedValue(problem(404, "not_found"));
+  await open("v2");
+
+  const tried = within(card("Dene"));
+  await act(async () => fireEvent.click(tried.getByRole("button", { name: "Dene" })));
+
+  expect(tried.getByText("Sürüm ya da model bulunamadı. Sayfayı yenile.")).toBeTruthy();
 });
