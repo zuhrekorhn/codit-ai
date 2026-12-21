@@ -22,6 +22,7 @@ from billing_service.adapters.tables import audit_logs
 from billing_service.api.admin_credit_grants import admin_credit_grants_router
 from billing_service.api.admin_spending_limits import admin_spending_limits_router
 from billing_service.api.credits import admin_credits_router, credits_router
+from billing_service.api.quotes import quotes_router
 from billing_service.api.reservations import reservations_router
 from billing_service.application.manage_credits import ManageCredits
 from billing_service.application.manage_spending import ManageSpending
@@ -48,6 +49,7 @@ def create_app(settings: BillingApiSettings) -> FastAPI:
     app.include_router(credits_router(view_credits))
     app.include_router(admin_credits_router(view_credits))
     app.include_router(reservations_router(ReserveCredit(SqlReservations(engine))))
+    app.include_router(quotes_router())
     app.include_router(admin_credit_grants_router(ManageCredits(SqlManagedCredits(engine))))
     app.include_router(admin_spending_limits_router(ManageSpending(SqlSpendingControls(engine))))
     app.include_router(

@@ -1,6 +1,6 @@
 # media-jobs servisi
 
-Durum: veritabanı tasarımı [SCHEMA.md](SCHEMA.md) dosyasında, HTTP sözleşmesi `contracts/openapi/media-jobs.yaml` dosyasında. Servis görseli LiteLLM'den istiyor (#354), yerelde LiteLLM'in sahte görsel modelleri cevap veriyor: iş açılıyor, krediden yer ayrılıyor, görsel üretilip şifreli olarak depoya yazılıyor ve kullanıcı onu kendi sitemizden indirebiliyor. Gerçek OpenAI modeliyle 21 Aralık'ta bir görsel ürettim (#354). İş bitince kredi düşüyor, kullanım kaydı yazılıyor ve görsel sohbetteki cevaba bağlanıyor (#355). Hesap ve sohbet silinince görseller de siliniyor (#356). Arayüz ve yaklaşık kredi ucu (`estimateMedia`) #357'de gelecek.
+Durum: veritabanı tasarımı [SCHEMA.md](SCHEMA.md) dosyasında, HTTP sözleşmesi `contracts/openapi/media-jobs.yaml` dosyasında. Servis görseli LiteLLM'den istiyor (#354), yerelde LiteLLM'in sahte görsel modelleri cevap veriyor: iş açılıyor, krediden yer ayrılıyor, görsel üretilip şifreli olarak depoya yazılıyor ve kullanıcı onu kendi sitemizden indirebiliyor. Gerçek OpenAI modeliyle 21 Aralık'ta bir görsel ürettim (#354). İş bitince kredi düşüyor, kullanım kaydı yazılıyor ve görsel sohbetteki cevaba bağlanıyor (#355). Hesap ve sohbet silinince görseller de siliniyor (#356). Yaklaşık kredi ucu (`estimateMedia`) hazır (#633). Arayüz #357'nin sonraki adımlarında gelecek.
 
 ## Sorumluluk
 Görsel ve video işleri, sağlayıcı adaptörleri, durum takibi, dosyaların kaydı ve şifrelenmesi (S3 uyumlu depo, ADR 0015, ADR 0016).
@@ -24,8 +24,11 @@ user.deleted. Silinen alanın dosyaları olay gelince okunamaz olur, iş kayıtl
 | `GET /internal/jobs/by-message/{message_id}` | `chat` | İşin son halini döner. |
 | `GET /internal/conversations` | `chat` | Son işi verilen tarihten eski görselli sohbetleri döner. chat günde bir kendi sohbetleriyle karşılaştırır. |
 | `GET /v1/workspaces/{ws}/files/{id}/content` | tarayıcı (gateway'den) | Görseli şifresi çözülmüş olarak döner. Başka çalışma alanına 404. |
+| `GET /v1/workspaces/{ws}/media/estimate` | tarayıcı (gateway'den) | Seçilen oran ve kalitenin yaklaşık kredisini ve açılabilecek en büyük rezervi döner. Başka çalışma alanına 404. |
 
 İç uçlar Traefik'ten dışarı açılmaz, yalnızca `chat`'in servis token'ını kabul eder. Dosya ucunun cevabında kayıtlı tür, `nosniff`, CSP `sandbox` ve `Cache-Control: private` vardır.
+
+Yaklaşık krediyi bulmak için tutarı `model`'e sordum, krediye çevirmeyi `billing`'e bıraktım (`/internal/quotes`), çünkü kredinin oranını yalnızca billing biliyor. Arayüz dört seçeneği bir kerede sorduğu için cevabı bir dakika bellekte tutuyorum. Fiyat değişirse arayüz en çok bir dakika eski tutarı gösterir. İş açılırken fiyat yeniden okunur.
 
 Görseli isteği alan API süreci üretir, çünkü metin yalnızca o görevin belleğinde durur. `media-jobs-worker` görsel üretmez. Olayları gönderir, hesap ve sohbet silme olaylarını dinler, yarıda kalan işleri süpürür, silinen dosyaları ve eski kayıtları siler.
 

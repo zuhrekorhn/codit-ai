@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 import httpx2
 from codit_platform.auth import TokenVerifier, add_auth
@@ -14,6 +15,7 @@ from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from media_jobs_service.adapters.billing_quotes import BillingQuotes
 from media_jobs_service.adapters.billing_reservations import BillingReservations
 from media_jobs_service.adapters.file_cipher import AesFileCipher
 from media_jobs_service.adapters.litellm_images import LiteLLMImages
@@ -24,11 +26,13 @@ from media_jobs_service.adapters.sql_jobs import SqlJobs
 from media_jobs_service.adapters.sql_media_conversations import SqlMediaConversations
 from media_jobs_service.adapters.sql_stored_files import SqlStoredFiles
 from media_jobs_service.adapters.storage_pool import StoragePool
+from media_jobs_service.api.estimates import estimates_router
 from media_jobs_service.api.files import files_router
 from media_jobs_service.api.internal_conversations import internal_conversations_router
 from media_jobs_service.api.internal_jobs import internal_jobs_router
 from media_jobs_service.application.cancel_job import CancelJob
 from media_jobs_service.application.create_job import CreateJob, Limits
+from media_jobs_service.application.estimate_media import EstimateMedia
 from media_jobs_service.application.image_generation import GenerationParts, GeneratorLimits
 from media_jobs_service.application.image_generators import ImageGenerators
 from media_jobs_service.application.list_conversations import ListMediaConversations
@@ -151,6 +155,11 @@ def create_app(
     )
     app.include_router(
         internal_conversations_router(ListMediaConversations(SqlMediaConversations(engine)))
+    )
+    app.include_router(
+        estimates_router(
+            EstimateMedia(costs, BillingQuotes(billing), now=lambda: datetime.now(UTC))
+        )
     )
     app.include_router(files_router(ReadFile(SqlStoredFiles(engine), files, cipher)))
     add_problem_handlers(app)
