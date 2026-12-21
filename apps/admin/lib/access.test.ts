@@ -1,4 +1,5 @@
 // @vitest-environment node
+// Token'daki role ve profile bakıp panele kimin girebileceğini söyleyen kural (lib/access.ts).
 import { expect, test } from "vitest";
 
 import { jwt } from "@/test/fake-servers";
