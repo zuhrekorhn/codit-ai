@@ -27,43 +27,56 @@ script = _load_script()
 FILE_ID = str(uuid.uuid4())
 
 
-def _result(**job: Any) -> dict[str, Any]:
-    done = {"status": "completed", "error_code": None, "cost": 833_000, "file_ids": [FILE_ID]}
-    return {"created": 201, "started": 202, "job": done | job}
+def _pending(**changes: Any) -> dict[str, Any]:
+    return {"kind": "image", "status": "pending"} | changes
 
 
-def test_tamamlanan_tek_dosyali_is_sorunsuzdur() -> None:
-    assert script.job_problems(_result()) == []
+def _message(**changes: Any) -> dict[str, Any]:
+    done = {"status": "completed", "error_code": None, "files": [{"file_id": FILE_ID}]}
+    return done | changes
 
 
-def test_kapanmayan_ya_da_hatayla_biten_is_kodlariyla_yazilir() -> None:
-    assert script.job_problems(_result(status="running", file_ids=[])) == [
-        "iş running kaldı (None)"
-    ]
-    assert script.job_problems(_result(status="failed", error_code="save_failed")) == [
-        "iş failed kaldı (save_failed)"
-    ]
+def test_kabul_edilen_gorsel_istegi_sorunsuzdur() -> None:
+    assert script.request_problems(201, _pending()) == []
 
 
-def test_iki_kez_baslatilan_ya_da_fazla_dosyali_is_sorunludur() -> None:
-    result = _result(file_ids=[FILE_ID, str(uuid.uuid4())]) | {"started": 200}
-
-    assert script.job_problems(result) == [
-        "startJob 200 döndü, 202 bekleniyordu",
-        "tamamlanan işte 2 dosya var, 1 bekleniyordu",
+def test_bekleyen_gorsel_olmayan_cevap_sorunludur() -> None:
+    assert script.request_problems(201, _pending(kind="text", status="streaming")) == [
+        "mesaj text ve streaming, bekleyen görsel bekleniyordu"
     ]
 
 
 def test_kredi_yetmezse_ne_yapilacagi_soylenir() -> None:
-    found = script.job_problems({"created": 402, "code": "insufficient_credit"})
+    found = script.request_problems(402, {"code": "insufficient_credit"})
 
-    assert found[0] == "createJob 402 döndü (insufficient_credit)"
+    assert found[0] == "görsel ucu 402 döndü (insufficient_credit)"
     assert "kredi" in found[1]
 
 
 def test_baska_red_kodu_oldugu_gibi_yazilir() -> None:
-    assert script.job_problems({"created": 429, "code": "daily_limit"}) == [
-        "createJob 429 döndü (daily_limit)"
+    assert script.request_problems(429, {"code": "daily_limit"}) == [
+        "görsel ucu 429 döndü (daily_limit)"
+    ]
+
+
+def test_tamamlanan_tek_dosyali_mesaj_sorunsuzdur() -> None:
+    assert script.message_problems(_message()) == []
+
+
+def test_kapanmayan_ya_da_hatayla_biten_mesaj_kodlariyla_yazilir() -> None:
+    assert script.message_problems(_message(status="pending", files=[])) == [
+        "mesaj pending kaldı (None)"
+    ]
+    assert script.message_problems(_message(status="failed", error_code="save_failed")) == [
+        "mesaj failed kaldı (save_failed)"
+    ]
+
+
+def test_fazla_dosyali_mesaj_sorunludur() -> None:
+    files = [{"file_id": FILE_ID}, {"file_id": str(uuid.uuid4())}]
+
+    assert script.message_problems(_message(files=files)) == [
+        "tamamlanan mesajda 2 dosya var, 1 bekleniyordu"
     ]
 
 
@@ -87,8 +100,13 @@ def test_basliklar_dosya_ucunun_gonderdikleriyle_ayni() -> None:
             assert f'"{value}"' in source, name
 
 
-def test_chat_konteynerindeki_deneme_gecerli_python() -> None:
-    compile(script.PROBE, "probe", "exec")
+def test_kalici_silme_sorgusu_yalnizca_silinmis_sohbete_dokunur() -> None:
+    conversation_id = uuid.uuid4()
+
+    sql = script.PURGE_NOW.format(conversation_id)
+
+    assert f"id = '{conversation_id}'" in sql
+    assert "deleted_at IS NOT NULL" in sql
 
 
 def _credits(available: int, reserved: int = 0) -> dict[str, Any]:
@@ -114,13 +132,13 @@ def _request(**changes: Any) -> dict[str, Any]:
 
 def test_isin_kullanim_kaydi_tutariyla_bulunur() -> None:
     since = "2026-12-21T10:00:00Z"
-    assert script.usage_problems([_request(source="chat"), _request()], 833_000, since) == []
+    assert script.usage_problems([_request(source="chat"), _request()], since) == []
 
 
-def test_kullanim_kaydi_yoksa_ya_da_eskiyse_yazilir() -> None:
+def test_kullanim_kaydi_yoksa_eskiyse_ya_da_tutarsizsa_yazilir() -> None:
     since = "2026-12-21T10:00:00Z"
     old = _request(occurred_at="2026-12-21T09:59:00Z")
-    [missing] = script.usage_problems([old, _request(source="chat")], 833_000, since)
+    [missing] = script.usage_problems([old, _request(source="chat")], since)
     assert "kaydı" in missing
-    [other] = script.usage_problems([_request(cost=1)], 833_000, since)
-    assert "kaydı" in other
+    [free] = script.usage_problems([_request(cost=0)], since)
+    assert "kaydı" in free

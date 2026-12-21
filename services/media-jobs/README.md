@@ -76,11 +76,11 @@ Bütün profiller açıkken repo kökünden:
 uv run python scripts/media_jobs_check.py
 ```
 
-Betik `chat`'in yerine bir iş açar ve başlatır, test kullanıcısıyla görseli indirir ve başka çalışma alanından aynı dosyanın 404 aldığına bakar. Para harcanmaz. Kredi yetmezse 402 alır ve ne yapılacağını yazar.
+Betik test kullanıcısıyla chat'in görsel ucundan bir sohbet açar. chat işi açıp başlatır, betik de mesajı arayüz gibi okuyarak görselin bitmesini bekler. Sonra görseli indirir, başka çalışma alanından aynı dosyanın 404 aldığına, kredinin düştüğüne ve usage kaydının yazıldığına bakar. En sonda sohbeti siler, kalıcı silmeyi beklememek için silinme zamanını şimdiye çeker ve `chat-worker`'ı yeniden başlatır. Temizlik açılışta çalışır, `conversation.purged` olayıyla görsel silinir ve dosya ucu 404 döner. Para harcanmaz. Kredi yetmezse 402 alır ve ne yapılacağını yazar.
 
 İki durum elle denenir:
 
-- **Çökme.** Görsel kuralına `fake-image-hang`'i seçip betiği çalıştırırım. Betik 30 saniye bekleyip "iş bitmedi" der. O sırada `docker compose kill media-jobs` ile süreci öldürürüm. İş başladıktan 6 dakika sonra `media-jobs-worker` onu `failed` (`interrupted`) yapar ve depoya yazılmış olabilecek nesneyi siler.
+- **Çökme.** Görsel kuralına `fake-image-hang`'i seçip betiği çalıştırırım. Betik 60 saniye bekleyip "mesaj pending kaldı" der. O sırada `docker compose kill media-jobs` ile süreci öldürürüm. İş başladıktan 6 dakika sonra `media-jobs-worker` onu `failed` (`interrupted`) yapar ve depoya yazılmış olabilecek nesneyi siler.
 - **Süre.** Kuralda `fake-image-hang` varken betiği çalıştırıp bırakırım. İş yaklaşık 3 dakika sonra `failed` (`timeout`) olur.
 
 Denemeden sonra görsel kuralını yine `fake-image`'a çeviririm.
