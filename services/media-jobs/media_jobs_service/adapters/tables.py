@@ -31,10 +31,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
-metadata = MetaData(naming_convention=NAMING_CONVENTION)
+from media_jobs_service.domain.image_file import MAX_FILE_BYTES
 
-# Dosya en fazla 20 MiB'tır (ADR 0016).
-MAX_FILE_BYTES = 20 * 1024 * 1024
+metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
 def _timestamp(name: str) -> Column[datetime]:
