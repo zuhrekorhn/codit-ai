@@ -21,6 +21,7 @@ from model_service.application.create_completion import (
     CompletionExistsError,
     CompletionRequest,
     CreateCompletion,
+    SystemPromptMissingError,
     UnknownModelError,
 )
 from model_service.application.estimate_completion import EstimateCompletion
@@ -288,6 +289,10 @@ async def _prepare(create_completion: CreateCompletion, body: CompletionBody) ->
     except ClaimsUnavailableError as error:
         logger.error("claims.unavailable", extra={"error": str(error)})
         raise ProblemError(503, "service_unavailable") from None
+    except SystemPromptMissingError:
+        # Bunu kullanıcı değil admin düzeltir: panelden bir sürümü yayına alır.
+        logger.error("system_prompt.missing", extra={"message_id": str(body.message_id)})
+        raise ProblemError(503, "system_prompt_missing") from None
 
 
 def completion_router(create_completion: CreateCompletion) -> APIRouter:

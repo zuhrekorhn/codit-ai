@@ -19,6 +19,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Identity,
     Integer,
     MetaData,
     Table,
@@ -184,6 +185,36 @@ routing_rules = Table(
     Column("updated_by", UUID(as_uuid=True), nullable=False),
     _timestamp("updated_at"),
     CheckConstraint("primary_model_id <> fallback_model_id", name="fallback"),
+)
+
+# Sistem promptunun sürümleri (#344). Satır değişmez ve silinmez, yalnızca eval_note yayına kadar
+# yazılabilir. İlk sürümü migration ekler, kaydeden kimse olmadığı için created_by boştur.
+system_prompts = Table(
+    "tbl_system_prompts",
+    metadata,
+    Column("version", Integer, primary_key=True, autoincrement=False),
+    Column("text", Text, nullable=False),
+    Column("note", Text, nullable=False),
+    Column("eval_note", Text),
+    Column("created_by", UUID(as_uuid=True)),
+    _timestamp("created_at"),
+    CheckConstraint("version > 0", name="version"),
+)
+
+# Yayın geçmişi. Yayındaki sürüm id'si en büyük satırdır, zamana bakılmaz.
+system_prompt_publications = Table(
+    "tbl_system_prompt_publications",
+    metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column(
+        "version",
+        Integer,
+        ForeignKey("tbl_system_prompts.version"),
+        nullable=False,
+        index=True,
+    ),
+    Column("published_by", UUID(as_uuid=True)),
+    _timestamp("published_at"),
 )
 
 # Admin'in yaptığı değişikliklerin kaydı (ADR 0008). Satırı değiştirmeyi ve silmeyi veritabanı

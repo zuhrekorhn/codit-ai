@@ -1,4 +1,5 @@
-"""Başlangıç verisi: LiteLLM'deki sahte modeller, fiyatları, görselin boyut tablosu ve kurallar.
+"""Başlangıç verisi: LiteLLM'deki sahte modeller, fiyatları, görselin boyut tablosu, kurallar ve ilk
+sistem promptu.
 
 Boş bir kataloğu bu komut doldurur:
     python -m model_service.seed
@@ -15,11 +16,19 @@ from uuid import UUID
 
 from codit_platform.db import CONNECT_TIMEOUT_SECONDS
 from codit_platform.log import configure_logging
-from sqlalchemy import Connection, create_engine
+from sqlalchemy import Connection, create_engine, select
 from sqlalchemy.dialects.postgresql import insert
 
-from model_service.adapters.tables import model_image_options, model_prices, models, routing_rules
+from model_service.adapters.tables import (
+    model_image_options,
+    model_prices,
+    models,
+    routing_rules,
+    system_prompt_publications,
+    system_prompts,
+)
 from model_service.config import ModelSettings
+from model_service.domain.system_prompt import SYSTEM_PROMPT
 
 logger = logging.getLogger(__name__)
 
@@ -229,6 +238,19 @@ def seed(connection: Connection) -> None:
             # Kural bir kimlikle değil görev türüyle aranır, admin onu yeniden yazmış olabilir.
             .on_conflict_do_nothing(index_elements=[routing_rules.c.task_type])
         )
+    _seed_system_prompt(connection)
+
+
+def _seed_system_prompt(connection: Connection) -> None:
+    """Tabloları migration'sız açan testler için ilk sürüm. Migration da aynı metni ekler."""
+    connection.execute(
+        insert(system_prompts)
+        .values(version=1, text=SYSTEM_PROMPT.text, note="Kodda duran ilk metin.")
+        .on_conflict_do_nothing(index_elements=[system_prompts.c.version])
+    )
+    published = connection.execute(select(system_prompt_publications.c.id).limit(1)).first()
+    if published is None:
+        connection.execute(insert(system_prompt_publications).values(version=1))
 
 
 def _seed_image_model(connection: Connection, model: FakeModel) -> None:
