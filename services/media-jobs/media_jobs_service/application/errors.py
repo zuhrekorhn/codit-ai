@@ -15,3 +15,7 @@ class JobNotFoundError(Exception):
 
 class JobStartedError(Exception):
     """İş başladı, görsel durdurulamaz (409 job_started)."""
+
+
+class JobClosedError(Exception):
+    """İş bitti ya da hiç başlamadan kapandı (409 job_closed). chat olayı bekler."""
