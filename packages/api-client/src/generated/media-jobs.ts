@@ -26,15 +26,19 @@ export interface paths {
          *        ya da görsel modeli değilse 422 model_not_available döner.
          *
          *     3. İş reserving durumunda yazılır. Satır billing'den önce yazılır. Böylece tekrarlanan
-         *        istek ikinci bir rezerv açmaz.
+         *        istek ikinci bir rezerv açmaz. İş açma ile iptal aynı message_id için aynı kilidi alır,
+         *        iptal izi ile iş satırı aynı anda yazılamaz.
          *
          *     4. billing'den yer ayrılır: source = media, ref_id = job_id, kind = image,
-         *        max_duration_seconds = 300. 402 ya da 429 dönerse satır silinir ve billing'in problem
-         *        gövdesi aynen döner. Görselde cevap kısaltılmaz, bu yüzden 402'deki available_cost
-         *        kullanılmaz.
+         *        max_duration_seconds = 300. 402, 429 ya da 409 workspace_closed dönerse satır silinir
+         *        ve billing'in problem gövdesi aynen döner. Görselde cevap kısaltılmaz, bu yüzden
+         *        402'deki available_cost kullanılmaz.
          *
-         *     5. İş reserved olur ve 201 döner.
-         *     Aynı message_id aynı gövdeyle tekrar gelirse var olan iş 200 ile döner. İş reserving durumunda kalmışsa billing çağrısı saklanan değerlerle tekrarlanır, billing de tekrarı tanır. Gövde farklıysa 409 job_conflict döner. message_id için iptal izi varsa 409 job_cancelled döner. Gövdedeki bütün alanlar aynıysa istek aynıdır.
+         *     5. İş reserved olur ve 201 döner. İş bu arada cancelJob ya da süpürme ile kapanmışsa 200
+         *        ile işin son hali döner, rezervi kapatan taraf iptal eder.
+         *
+         *     Aynı message_id aynı gövdeyle tekrar gelirse var olan iş 200 ile döner. İş reserving durumunda kalmışsa billing çağrısı saklanan değerlerle tekrarlanır, billing de tekrarı tanır. Gövde farklıysa 409 job_conflict döner. message_id için iptal izi varsa 409 job_cancelled döner. Gövdedeki bütün alanlar aynıysa istek aynıdır. chat tekrarı ilk istekle aynı gövdeyle gönderir: model_id null ile açık bir model kimliği aynı istek sayılmaz. Var olan iş kapanmış olabilir, 200 işin son halini taşır.
+         *     Süre. createJob en geç yaklaşık 25 saniyede döner, yetişmezse 503 döner. model ve billing çağrıları birlikte 20 saniyeyle sınırlıdır, gerisi veritabanıdır. chat bu uç için okuma süresini 30 saniye tutar. Süre dolarsa aynı gövdeyle tekrarlar ya da cancelJob'u çağırır.
          */
         post: operations["createJob"];
         delete?: never;
@@ -78,12 +82,13 @@ export interface paths {
         /**
          * İstek metnini alır, görseli üretmeye başlar (yalnızca chat)
          * @description Yalnızca reserved işte görsel üretimi başlar ve 202 döner. İş running olur. Görseli bu isteği alan süreçteki bir görev üretir. İstek metni yalnızca o görevin belleğinde durur.
-         *     - İş running ise ikinci kez başlatılmaz, 200 ile işin son hali döner. - İş completed ya da failed ise 409 job_closed döner. chat olayı bekler. - İş yoksa 404 döner. İptal izi de 404 döner. - Bu süreçte aynı anda üretilen görsel sayısı sınırdaysa 503 döner ve iş reserved kalır.
+         *     - İş running ise ikinci kez başlatılmaz, 200 ile işin son hali döner. - İş completed ya da failed ise 409 job_closed döner. chat olayı bekler. - İş yoksa 404 döner. İptal izi de 404 döner. - İş reserving ise 503 döner, billing'in cevabı henüz gelmedi. chat tekrar dener. - Bu süreçte aynı anda üretilen görsel sayısı sınırdaysa 503 döner ve iş reserved kalır.
          *       Sınır süreç başınadır. chat en fazla 2 kez daha dener, istek başka bir kopyaya
          *       düşebilir. Yine olmazsa cancelJob'u çağırır.
          *     - Model rezervden sonra pasifleştiyse iş failed (not_started) olur, olay yayınlanır ve
          *       409 job_closed döner.
          *
+         *     startJob en geç yaklaşık 10 saniyede döner. Görsel arka planda üretilir.
          *     Metin boşsa, 4.000 karakterden uzunsa ya da UTF-8 hali iş açılırken bildirilen prompt_bytes'tan büyükse 422 validation_failed döner (empty, too_long). Rezervdeki en kötü durum tutarı prompt_bytes'a göre hesaplanmıştır. Tek başına vekil karakter (lone surrogate) içeren metin UTF-8'e çevrilemez, o da 422 validation_failed (invalid) alır.
          */
         post: operations["startJob"];
@@ -105,12 +110,16 @@ export interface paths {
         /**
          * Başlamamış işi kapatır, ayrılan yeri geri verir (yalnızca chat)
          * @description chat'in transaction'ı kaybettiğinde, sonucu belirsiz kaldığında ya da startJob hiç başaramadığında çağrılır.
-         *     - İş reserving ya da reserved ise billing rezervi iptal edilir. İş failed (not_started)
-         *       olur ve media.failed yayınlanır, tutar 0. chat transaction'ı aslında yazıldıysa mesaj
-         *       bu olayla kapanır.
+         *     - İş reserving ya da reserved ise önce iş failed (not_started) olur ve media.failed
+         *       yazılır, tutar 0. Sonra billing rezervi iptal edilir. Sıra bu yüzden böyle: aynı anda
+         *       gelen startJob işi artık running yapamaz, görsel rezervsiz üretilmez. billing'e
+         *       ulaşılamazsa 503 döner, tekrar zararsızdır. chat transaction'ı aslında yazıldıysa
+         *       mesaj bu olayla kapanır.
          *     - message_id için iş yoksa iptal izi bırakılır. Sonradan gelen createJob 409
          *       job_cancelled alır. billing'e dokunulmadığı için olay çıkmaz.
-         *     - İş zaten kapanmışsa bir şey değişmez.
+         *     - İş zaten kapanmışsa bir şey değişmez. not_started işte rezervin iptali yeniden
+         *       gönderilir, bu da zararsızdır.
+         *
          *     Bu üç durumda cevap 204'tür. İş running ise 409 job_started döner. Başlamış görsel durdurulamaz, chat olayı ya da bekçinin okumasını bekler.
          */
         post: operations["cancelJob"];
@@ -134,7 +143,7 @@ export interface paths {
         /**
          * Dosyanın kendisini döner
          * @description Dosya şifresi çözülerek bu cevapla gelir. İmzalı ya da herkese açık bir adres yoktur. Tarayıcı dosyayı kendi sitemizin adresinden, oturum çereziyle ister. İstek arayüzün sunucusundan ve gateway'den geçer (ADR 0015).
-         *     Dosya o çalışma alanına ait değilse, silinmişse ya da silinmekteyse 404 döner. Misafirin dosyası yoktur. Dosya en fazla 20 MiB'tır (ADR 0016).
+         *     Dosya o çalışma alanına ait değilse, silinmişse ya da silinmekteyse 404 döner. Misafirin dosyası yoktur, misafir oturumuyla gelen istek de 404 alır. Dosyanın kaydı var ama depodaki nesnesi yoksa ya da açılmıyorsa da 404 döner ve servis bunu hata olarak log'a yazar. Depoya ulaşılamazsa ya da dosyayı kilitleyen ana anahtar ayarda yoksa 503 döner. Dosya en fazla 20 MiB'tır (ADR 0016).
          *     Cevabın başlıkları:
          *     - Content-Type kayıtlı türdür, yalnızca image/png, image/jpeg ya da image/webp olabilir. - X-Content-Type-Options: nosniff. - Content-Security-Policy: sandbox; default-src 'none'. Dosya doğrudan açılsa bile içinde
          *       betik çalışmaz.
