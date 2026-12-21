@@ -5,6 +5,7 @@ from codit_platform.db import NAMING_CONVENTION, create_engine
 from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, UniqueConstraint, text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
+from sqlalchemy.pool import QueuePool
 from sqlalchemy.schema import CreateTable
 
 URL = "postgresql+psycopg://chat:parola@127.0.0.1:5432/chat"
@@ -63,7 +64,10 @@ def test_havuz_dolunca_istenen_sure_kadar_bekler(empty_database_url: str) -> Non
 
 
 def test_havuzun_bekleme_suresi_varsayilan_olarak_degismedi() -> None:
-    assert create_engine(URL).pool.timeout() == 30
+    pool = create_engine(URL).pool
+
+    assert isinstance(pool, QueuePool)
+    assert pool.timeout() == 30
 
 
 def test_hata_metni_sorgunun_degerlerini_tasimaz(empty_database_url: str) -> None:
