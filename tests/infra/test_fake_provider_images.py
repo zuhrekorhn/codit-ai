@@ -29,8 +29,13 @@ def _module() -> ModuleType:
 
 
 @pytest.fixture(scope="module")
-def address() -> Iterator[str]:
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _module().Handler)
+def fake() -> ModuleType:
+    return _module()
+
+
+@pytest.fixture(scope="module")
+def address(fake: ModuleType) -> Iterator[str]:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), fake.Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield f"http://127.0.0.1:{server.server_address[1]}"
@@ -57,8 +62,48 @@ def test_token_sayisi_gondermeyen_model(address: str) -> None:
     assert (status, "usage" in answer) == (200, False)
 
 
-def test_reddeden_model_400_doner(address: str) -> None:
-    assert _post(address, "gpt-image-fake-reject")[0] == 400
+@pytest.mark.parametrize(
+    ("model", "status", "error_type"),
+    [
+        # LiteLLM türü olduğu gibi iletir, media-jobs reddi bu türden tanır (#350).
+        ("gpt-image-fake-reject", 400, "image_generation_user_error"),
+        ("gpt-image-fake-error", 500, "server_error"),
+        ("gpt-image-fake-busy", 429, "requests"),
+    ],
+)
+def test_hata_veren_modeller_openai_bicimiyle_doner(
+    address: str, model: str, status: int, error_type: str
+) -> None:
+    found, answer = _post(address, model)
+
+    assert (found, answer["error"]["type"]) == (status, error_type)
+
+
+def test_kesen_model_cevap_vermeden_baglantiyi_kapatir(address: str) -> None:
+    with pytest.raises(httpx2.RemoteProtocolError):
+        _post(address, "gpt-image-fake-cut")
+
+
+def test_takilan_model_bekler(
+    fake: ModuleType, address: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(fake, "HANG_IMAGE_SECONDS", 0.5)
+
+    with pytest.raises(httpx2.ReadTimeout):
+        httpx2.post(
+            f"{address}/v1/images/generations",
+            json={"model": "gpt-image-fake-hang", "prompt": "x", "size": "1024x1024"},
+            timeout=0.1,
+        )
+
+
+def test_gelen_her_gorsel_istegi_log_a_yazilir(
+    address: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # LiteLLM'in tekrarı bu satırlar sayılarak bulunur.
+    _post(address, "gpt-image-fake-error")
+
+    assert "gpt-image-fake-error received" in capsys.readouterr().out.splitlines()
 
 
 def test_litellm_kayitlari_sahte_saglayicinin_modellerini_gosterir() -> None:
@@ -74,6 +119,10 @@ def test_litellm_kayitlari_sahte_saglayicinin_modellerini_gosterir() -> None:
         "fake-image-no-usage": "openai/gpt-image-fake-no-usage",
         "fake-image-reject": "openai/gpt-image-fake-reject",
         "fake-image-slow": "openai/gpt-image-fake-slow",
+        "fake-image-error": "openai/gpt-image-fake-error",
+        "fake-image-busy": "openai/gpt-image-fake-busy",
+        "fake-image-cut": "openai/gpt-image-fake-cut",
+        "fake-image-hang": "openai/gpt-image-fake-hang",
     }
 
 

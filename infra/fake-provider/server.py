@@ -22,6 +22,13 @@ token sayıları OpenAI'ınki gibi boyuta ve kaliteye göre sabittir:
     gpt-image-fake-no-usage  görseli döner, token sayısı göndermez
     gpt-image-fake-reject    400 döner, OpenAI'ın içerik kuralına takılan isteği gibi
     gpt-image-fake-slow      40 saniye bekler, sonra görseli döner
+    gpt-image-fake-error     500 döner, sağlayıcının kendi hatası gibi
+    gpt-image-fake-busy      429 döner, dakikalık görsel sınırı dolmuş gibi
+    gpt-image-fake-cut       isteği okur, cevap vermeden bağlantıyı kapatır
+    gpt-image-fake-hang      10 dakika bekler; çökme ve süre denemeleri içindir
+
+Görsel isteği gelir gelmez "<model> received" satırı yazılır, sonuç satırı sonra gelir. LiteLLM'in
+isteği tekrar edip etmediği bu satırlar sayılarak denetlenir.
 """
 
 import base64
@@ -42,6 +49,34 @@ BROKEN_ACCOUNTS = {"busy": 429, "down": 503}
 # yalnızca bu farkla ortaya çıkar: hızlı hatalar, yavaş başarıların önüne geçer.
 STEADY_DELAY_SECONDS = 1.0
 SLOW_IMAGE_SECONDS = 40.0
+HANG_IMAGE_SECONDS = 600.0
+# Hata gövdeleri OpenAI'ınkiyle aynı biçimde. LiteLLM türü (type) olduğu gibi iletir, red bu
+# türden tanınır (#350). Mesaj OpenAI'ın metnine benzer, isteğin metnini taşımaz.
+FAIL_BODY = {"message": "this fake always fails"}
+IMAGE_FAILURES: dict[str, tuple[int, dict[str, Any]]] = {
+    "gpt-image-fake-reject": (
+        400,
+        {
+            "message": "Your request was rejected by the safety system.",
+            "type": "image_generation_user_error",
+            "param": None,
+            "code": "moderation_blocked",
+        },
+    ),
+    "gpt-image-fake-error": (
+        500,
+        {"message": "The server had an error.", "type": "server_error", "param": None},
+    ),
+    "gpt-image-fake-busy": (
+        429,
+        {
+            "message": "Rate limit reached for images per minute.",
+            "type": "requests",
+            "param": None,
+            "code": "rate_limit_exceeded",
+        },
+    ),
+}
 # Görselin token sayısı, OpenAI'ın gpt-image-1 için yazdığı değerler. Seed'deki boyut tablosu
 # (services/model/model_service/seed.py) aynı sayıları taşır.
 IMAGE_TOKENS = {
@@ -87,6 +122,7 @@ class Handler(BaseHTTPRequestHandler):
         model = body["model"]
         account = self.path.split("/")[1]
         if self.path.endswith("/images/generations"):
+            print(f"{model} received", flush=True)  # noqa: T201
             result = self._image(body)
         elif account in BROKEN_ACCOUNTS:
             result = self._fail(BROKEN_ACCOUNTS[account])
@@ -104,10 +140,16 @@ class Handler(BaseHTTPRequestHandler):
     def _image(self, body: dict[str, Any]) -> str:
         """Görsel isteğinin cevabı. Metin (prompt) okunmaz ve yazılmaz."""
         model = body["model"]
-        if model == "gpt-image-fake-reject":
-            return self._fail(400)
+        if model in IMAGE_FAILURES:
+            return self._fail(*IMAGE_FAILURES[model])
+        if model == "gpt-image-fake-cut":
+            # Hiç cevap yazılmadan bağlantı kapanır, LiteLLM'in görsel isteği ortada kalır.
+            self.close_connection = True
+            return "cut"
         if model == "gpt-image-fake-slow":
             time.sleep(SLOW_IMAGE_SECONDS)
+        if model == "gpt-image-fake-hang":
+            time.sleep(HANG_IMAGE_SECONDS)
         answer: dict[str, Any] = {"created": int(time.time()), "data": [{"b64_json": IMAGE}]}
         if model != "gpt-image-fake-no-usage":
             key = (str(body.get("size")), str(body.get("quality")))
@@ -126,9 +168,9 @@ class Handler(BaseHTTPRequestHandler):
             return "disconnected"
         return f"image {body.get('size')} {body.get('quality')}"
 
-    def _fail(self, status: int) -> str:
+    def _fail(self, status: int, error: dict[str, Any] = FAIL_BODY) -> str:
         self._head(status, "application/json")
-        self.wfile.write(b'{"error": {"message": "this fake always fails"}}')
+        self.wfile.write(json.dumps({"error": error}).encode())
         return "failed"
 
     def _stream(self, model: str, words: int) -> str:
