@@ -23,6 +23,9 @@ const ACTIONS: Record<string, string> = {
   "credit.granted": "Kredi verildi",
   "credit.revoked": "Kredi geri alındı",
   "spending_limits.updated": "Günlük harcama sınırları değişti",
+  "system_prompt.created": "Sistem promptu sürümü eklendi",
+  "system_prompt.eval_noted": "Soru seti sonucu yazıldı",
+  "system_prompt.published": "Sistem promptu yayına alındı",
 };
 
 // Panelin tanımadığı işlem kaybolmaz, servisteki adıyla görünür.
@@ -85,6 +88,9 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
   total_limit_cost: { label: "Genel sınır", format: usdText },
   free_limit_cost: { label: "Ücretsiz kullanım sınırı", format: usdText },
   free_workspace_limit_cost: { label: "Üye başına ücretsiz sınır", format: usdText },
+  note: { label: "Not", format: asWritten },
+  eval_note: { label: "Soru seti sonucu", format: asWritten },
+  version: { label: "Yayındaki sürüm", format: asWritten },
 };
 
 // Ekranda işe yaramayan alanlar.
