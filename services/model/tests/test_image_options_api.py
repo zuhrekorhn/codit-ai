@@ -8,10 +8,10 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, Engine, select, update
+from sqlalchemy import Connection, Engine, func, select, update
 
 from model_service.adapters.tables import model_image_options, models
-from model_service.seed import FAKE_MODEL_ID
+from model_service.seed import FAKE_IMAGE_MODELS, FAKE_MODEL_ID
 
 pytestmark = pytest.mark.usefixtures("seeded")
 URL = "/v1/admin/models"
@@ -257,6 +257,29 @@ def test_tablo_tam_ve_olculmus_olmadan_model_acilamaz(
     opened = admin_client.post(f"{token_priced}/activate")
     assert (opened.status_code, opened.json()["status"]) == (200, "active")
     assert admin_client.post(f"{token_priced}/activate").status_code == 200
+
+
+def test_kapali_sahte_gorsel_modeli_acilip_gorsel_kuralina_secilir(
+    admin_client: TestClient, engine: Engine
+) -> None:
+    # Görsel hatalarını yerelde denemenin yolu (model README): seed sahte hata modelini kapalı ve
+    # ölçülmüş tablosuyla getirir (test_seed.py), panelden açılır, sonra görsel kuralına seçilir.
+    [model] = [model for model in FAKE_IMAGE_MODELS if model.name == "fake-image-error"]
+    with engine.begin() as connection:
+        connection.execute(
+            update(models)
+            .where(models.c.id == model.id)
+            .values(status="inactive", deactivated_at=func.now())
+        )
+    rule = {"primary_model_id": str(model.id), "fallback_model_id": None}
+
+    closed = admin_client.put("/v1/admin/routing-rules/image", json=rule)
+    opened = admin_client.post(f"{URL}/{model.id}/activate")
+    chosen = admin_client.put("/v1/admin/routing-rules/image", json=rule)
+
+    assert _problem(closed) == (422, "model_not_active")
+    assert (opened.status_code, opened.json()["status"]) == (200, "active")
+    assert chosen.json()["primary_model_id"] == str(model.id)
 
 
 def test_gorsel_basina_fiyatli_model_tablosuyla_acilir(admin_client: TestClient) -> None:

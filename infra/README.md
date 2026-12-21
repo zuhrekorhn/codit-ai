@@ -576,7 +576,7 @@ $r = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:4000/v1/images/gen
 
 Ekranda `input_tokens 34`, `output_tokens 272` görünür. Görselin kendisi `data[0].b64_json` alanındadır.
 
-`fake-slow`, `fake-error`, `fake-cut` ve iki hesaplı modeller kataloğa kapalı eklenir, yoksa kullanıcının model listesinde görünürlerdi. Denemek için panelden açarım.
+`fake-slow`, `fake-error`, `fake-cut` ve iki hesaplı modeller kataloğa kapalı eklenir, yoksa kullanıcının model listesinde görünürlerdi. Denemek için panelden açarım. Sahte görsel modellerinden yalnızca `fake-image` açık gelir. Diğer yedisi aynı fiyat ve ölçülmüş boyut tablosuyla kapalı gelir. Birini denemek için önce panelde açarım, sonra görsel kuralına seçerim. Kural kapalı modeli kabul etmez.
 
 `fake-new` ve `fake-demo` başlangıçta katalogda yoktur, panelden eklenir. Katalogdan model silinmediği için ikisini ayırdım, denemem gösterimdeki adı harcamasın diye.
 

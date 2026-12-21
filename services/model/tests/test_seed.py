@@ -15,7 +15,7 @@ from model_service.adapters.tables import (
     models,
     routing_rules,
 )
-from model_service.seed import FAKE_IMAGE_MODEL_ID, FAKE_MODEL_ID, seed
+from model_service.seed import FAKE_IMAGE_MODEL_ID, FAKE_IMAGE_MODELS, FAKE_MODEL_ID, seed
 
 LITELLM_CONFIG = Path(__file__).resolve().parents[3] / "infra" / "litellm" / "config.yaml"
 
@@ -82,10 +82,39 @@ def test_gorsel_modeli_fiyati_olculmus_tablosu_ve_kuraliyla_eklenir(connection: 
     assert (price.input_per_mtok, price.output_per_mtok) == (500_000_000, 3_000_000_000)
     assert (price.cache_read_per_mtok, price.unit) == (None, None)
     rows = connection.execute(select(model_image_options)).all()
-    assert len(rows) == 6
+    assert len(rows) == 6 * len(FAKE_IMAGE_MODELS)
     assert all(row.measured and row.expected_output_tokens for row in rows)
     rule = select(routing_rules).where(routing_rules.c.task_type == "image")
     assert connection.execute(rule).one().primary_model_id == FAKE_IMAGE_MODEL_ID
+
+
+def test_litellmdeki_her_sahte_gorsel_modeli_kapali_ve_tablosuyla_eklenir(
+    connection: Connection,
+) -> None:
+    """Hata modelleri panelden etkinleştirilip görsel kuralına seçilerek denenir. Etkinleştirme
+    ölçülmüş boyut tablosu ister (#351), fiyatı ve tablosu açık modelinkiyle aynı."""
+    seed(connection)
+
+    config = yaml.safe_load(LITELLM_CONFIG.read_text(encoding="utf-8"))
+    names = {
+        m["model_name"] for m in config["model_list"] if m["model_name"].startswith("fake-image")
+    }
+    rows = connection.execute(
+        select(
+            models.c.code, models.c.status, models.c.deactivated_at, model_prices.c.output_per_mtok
+        )
+        .join(model_prices, model_prices.c.model_id == models.c.id)
+        .where(models.c.kind == "image")
+    ).all()
+    assert {row.code for row in rows} == names
+    for row in rows:
+        assert row.status == ("active" if row.code == "fake-image" else "inactive")
+        assert (row.deactivated_at is None) == (row.code == "fake-image")
+        assert row.output_per_mtok == 3_000_000_000
+    options = select(model_image_options.c.model_id, func.count()).group_by(
+        model_image_options.c.model_id
+    )
+    assert {count for _, count in connection.execute(options)} == {6}
 
 
 def test_default_ve_trial_kurallari_hizli_modeli_image_kurali_gorsel_modelini_gosterir(
@@ -131,7 +160,7 @@ def test_tekrar_calisinca_elle_yapilan_degisiklik_kalir(connection: Connection) 
     seed(connection)
 
     counted = (models, model_prices, routing_rules, model_image_options)
-    assert [_count(connection, table) for table in counted] == [9, 8, 3, 6]
+    assert [_count(connection, table) for table in counted] == [16, 15, 3, 48]
     status = select(models.c.status).where(models.c.id == fake_id)
     assert connection.execute(status).scalar_one() == "inactive"
     primaries = connection.execute(select(routing_rules.c.primary_model_id)).scalars().all()
