@@ -67,9 +67,11 @@ export interface components {
             failed_count: number;
             /** @description Yönetici denemelerinin sayısı. */
             admin_count: number;
+            /** @description request_count içindeki tamamlanan görsel ve video isteklerinin sayısı. Hata verenler failed_count'tadır. */
+            media_count: number;
             /** @description Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. */
             input_tokens: number;
-            /** @description Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. */
+            /** @description Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. Token fiyatlı görselin görsel token'ları da buradadır, metin token'larıyla karışır. */
             output_tokens: number;
             /** @description Bize toplam maliyet, USD mikro-cent. Yönetici denemeleri dahildir. */
             total_cost: number;
@@ -120,6 +122,11 @@ export interface components {
              * @description İsteğin bittiği zaman. Yönetici denemesinde denemenin başladığı zamandır.
              */
             occurred_at: string;
+            /**
+             * @description Kaydın kaynağı: sohbet cevabı (chat), görsel ya da video (media), yöneticinin denemesi (admin).
+             * @enum {string}
+             */
+            source: "chat" | "media" | "admin";
             origin: components["schemas"]["UsageOrigin"];
             status: components["schemas"]["UsageStatus"];
             /**

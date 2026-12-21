@@ -2,6 +2,7 @@
 
 import json
 import uuid
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,10 @@ from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from usage_service.adapters.tables import processed_events, usage_daily, usage_records
+from usage_service.adapters.usage_reports import SqlUsageReports
+from usage_service.adapters.usage_requests import SqlUsageRequests
+from usage_service.domain.date_range import DateRange
+from usage_service.domain.usage_request import RequestFilter
 from usage_service.worker import HANDLERS
 
 pytestmark = pytest.mark.anyio
@@ -70,7 +75,23 @@ async def test_biten_gorsel_kayda_ve_gunluk_ozete_yazilir(engine: AsyncEngine) -
     assert record.selection_mode is None
     day = await _day(engine)
     assert (day.request_count, day.failed_count, day.output_tokens) == (1, 0, 1_449)
-    assert (day.total_cost, day.unit_count) == (4_364_000, 0)
+    assert (day.total_cost, day.unit_count, day.media_count) == (4_364_000, 0, 1)
+
+
+async def test_dashboard_tamamlanan_gorselleri_sayar(engine: AsyncEngine) -> None:
+    occurred = {"occurred_at": "2026-12-21T09:00:00Z"}
+    for example in ("media.completed.v1/valid-image", "media.failed.v1/valid"):
+        event = json.loads(_event(example))
+        event |= occurred
+        assert await _process(engine, json.dumps(event).encode()) is Outcome.ACK
+
+    day = date(2026, 12, 21)
+    [row] = await SqlUsageReports(engine).by_day_and_model(DateRange(day, day))
+    assert (row.request_count, row.failed_count, row.media_count) == (2, 1, 1)
+    requests = await SqlUsageRequests(engine).latest(
+        RequestFilter(days=DateRange(day, day)), after=None, limit=10
+    )
+    assert {request.source for request in requests} == {"media"}
 
 
 async def test_birim_fiyatli_gorsel_birimiyle_yazilir(engine: AsyncEngine) -> None:
@@ -86,7 +107,8 @@ async def test_kaydedilemeyen_gorselin_tutari_platform_gideridir(engine: AsyncEn
 
     assert (record.status, record.error_code) == ("failed", "save_failed")
     assert record.cost == record.platform_cost > 0
-    assert (await _day(engine)).failed_count == 1
+    day = await _day(engine)
+    assert (day.failed_count, day.media_count) == (1, 0)
 
 
 async def test_baslamayan_isin_fiyati_sayisiz_kalmaz(

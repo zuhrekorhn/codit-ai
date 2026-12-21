@@ -17,6 +17,7 @@ class _TotalsBody(BaseModel):
     request_count: int
     failed_count: int
     admin_count: int
+    media_count: int
     input_tokens: int
     output_tokens: int
     total_cost: int

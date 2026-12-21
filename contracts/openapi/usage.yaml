@@ -179,13 +179,14 @@ components:
 
     UsageTotals:
       type: object
-      required: [request_count, failed_count, admin_count, input_tokens, output_tokens, total_cost, platform_cost, estimated_cost, admin_cost, unknown_cost_count]
+      required: [request_count, failed_count, admin_count, media_count, input_tokens, output_tokens, total_cost, platform_cost, estimated_cost, admin_cost, unknown_cost_count]
       properties:
         request_count: { type: integer, minimum: 0, description: "Kullanıcıların istek sayısı. Hata verenler dahil, yönetici denemeleri hariçtir." }
         failed_count: { type: integer, minimum: 0, description: request_count içindeki hata veren isteklerin sayısı. }
         admin_count: { type: integer, minimum: 0, description: Yönetici denemelerinin sayısı. }
+        media_count: { type: integer, minimum: 0, description: "request_count içindeki tamamlanan görsel ve video isteklerinin sayısı. Hata verenler failed_count'tadır." }
         input_tokens: { type: integer, minimum: 0, description: Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. }
-        output_tokens: { type: integer, minimum: 0, description: Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. }
+        output_tokens: { type: integer, minimum: 0, description: "Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. Token fiyatlı görselin görsel token'ları da buradadır, metin token'larıyla karışır." }
         total_cost: { type: integer, minimum: 0, description: "Bize toplam maliyet, USD mikro-cent. Yönetici denemeleri dahildir." }
         platform_cost: { type: integer, minimum: 0, description: "total_cost'un kullanıcıdan alınmayan kısmı, USD mikro-cent." }
         estimated_cost: { type: integer, minimum: 0, description: "total_cost'un tahmine dayanan kısmı, USD mikro-cent." }
@@ -238,6 +239,7 @@ components:
       required:
         - id
         - occurred_at
+        - source
         - origin
         - status
         - error_code
@@ -261,6 +263,10 @@ components:
       properties:
         id: { type: string, format: uuid, description: Kullanım kaydının kimliği. Mesajın kimliği değildir. }
         occurred_at: { type: string, format: date-time, description: "İsteğin bittiği zaman. Yönetici denemesinde denemenin başladığı zamandır." }
+        source:
+          type: string
+          enum: [chat, media, admin]
+          description: "Kaydın kaynağı: sohbet cevabı (chat), görsel ya da video (media), yöneticinin denemesi (admin)."
         origin: { $ref: "#/components/schemas/UsageOrigin" }
         status: { $ref: "#/components/schemas/UsageStatus" }
         error_code:

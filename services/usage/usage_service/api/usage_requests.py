@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict
 
 from usage_service.api.date_range import ChosenDays
 from usage_service.application.list_requests import ListRequests
-from usage_service.domain.usage_record import FinishReason, SelectionMode, Status
+from usage_service.domain.usage_record import FinishReason, SelectionMode, Source, Status
 from usage_service.domain.usage_request import ListPosition, Origin, RequestFilter
 
 # Süzülebilen notlar. Kayıtta bunların dışında yeni bir not da olabilir.
@@ -25,6 +25,7 @@ class UsageRequestBody(BaseModel):
 
     id: uuid.UUID
     occurred_at: datetime
+    source: Source
     origin: Origin
     status: Status
     error_code: str | None

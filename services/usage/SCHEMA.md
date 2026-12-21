@@ -73,6 +73,7 @@ erDiagram
         bigint platform_cost
         bigint estimated_cost
         int unknown_cost_count
+        int media_count
         timestamptz updated_at
     }
     tbl_processed_events {
@@ -180,12 +181,13 @@ Her gün, çalışma alanı ve model için tek satır. Admin panelindeki "modele
 | `platform_cost` | bigint | hayır | Kayıtlardaki `platform_cost` toplamı. `total_cost`'un içindedir. |
 | `estimated_cost` | bigint | hayır | Kayıtlardaki `estimated_cost` toplamı. `total_cost`'un içindedir. |
 | `unknown_cost_count` | integer | hayır | `cost_unknown` notu taşıyan kayıt sayısı. 0'dan büyükse gerçek harcama `total_cost`'tan yüksek olabilir. |
+| `media_count` | integer | hayır | Tamamlanan görsel ve video kayıtlarının sayısı. Token fiyatlı görselde `unit_count` boş kaldığı için Dashboard görsel sayısını buradan okur. |
 | `updated_at` | timestamptz | hayır | Satırın son güncellendiği zaman. |
 
 Kurallar:
 
 - `(usage_date, workspace_id, model_id)` benzersizdir. `workspace_id` boş olan satırlar da birbirinin aynısı sayılır (UNIQUE `NULLS NOT DISTINCT`), böylece bir gün ve model için tek bir deneme satırı olur. Aynı şekilde boş `model_id` için de günde tek satır olur. Bu üçlü birincil anahtar yapılmaz, çünkü birincil anahtarda boş değer olamaz; bu yüzden ayrı bir `id` vardır.
-- `failed_count <= request_count`, `platform_cost <= total_cost`, `estimated_cost <= total_cost`, `unknown_cost_count <= request_count` (CHECK).
+- `failed_count <= request_count`, `platform_cost <= total_cost`, `estimated_cost <= total_cost`, `unknown_cost_count <= request_count`, `media_count <= request_count - failed_count` (CHECK).
 - Sayılar ve tutarlar 0 ya da pozitiftir (CHECK).
 
 Örnek (8 Aralık, Ayşe'nin alanı):

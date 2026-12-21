@@ -107,6 +107,7 @@ function Parts({ totals }: { totals: UsageTotals }) {
 
 function Requests({ totals, previous, rangeParams }: Props) {
   const { request_count: requests, failed_count: failed, admin_count: tries } = totals;
+  const media = totals.media_count;
   const perRequest = costPerRequest(totals);
   const earlier = previous !== null && hasRecords(previous) ? previous : null;
   const earlierPerRequest = earlier && costPerRequest(earlier);
@@ -117,6 +118,7 @@ function Requests({ totals, previous, rangeParams }: Props) {
         value={tokenCountText(requests)}
         notes={[
           earlier && `Önceki dönem ${tokenCountText(earlier.request_count)}`,
+          media > 0 && `Bunun ${tokenCountText(media)} tanesi görsel`,
           tries > 0 && `Ayrıca ${tokenCountText(tries)} yönetici denemesi`,
         ]}
       />

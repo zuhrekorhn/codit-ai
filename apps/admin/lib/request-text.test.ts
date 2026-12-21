@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { usageRequest } from "@/test/usage";
 
-import { costOf, durationText, resultOf } from "./request-text";
+import { costOf, durationText, resultOf, whoText } from "./request-text";
 
 const plain = (text: string) => text.replaceAll("\u00a0", " ");
 
@@ -47,4 +47,9 @@ test.each([
   [125_000, "2 dk 5 sn"],
 ])("süre: %s", (milliseconds, text) => {
   expect(plain(durationText(milliseconds))).toBe(text);
+});
+
+test("görsel isteğinin kimden geldiği türüyle yazılır", () => {
+  expect(whoText(usageRequest({ source: "media" }))).toBe("Üye, görsel");
+  expect(whoText(usageRequest({ origin: "trial" }))).toBe("Misafir");
 });
