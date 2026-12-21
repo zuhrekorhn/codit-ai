@@ -21,9 +21,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from pydantic import SecretStr
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, delete
 
-from model_service.adapters.tables import metadata
+from model_service.adapters.tables import metadata, system_prompt_publications
 from model_service.config import ModelApiSettings
 from model_service.domain.system_prompt import SYSTEM_PROMPT
 from model_service.main import create_app
@@ -316,6 +316,21 @@ def test_redise_ulasilamazsa_503_doner_ve_model_cagrilmaz(
 
     assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
     assert "claims.unavailable" in [record.message for record in caplog.records]
+    assert litellm.calls == []
+
+
+def test_yayinda_sistem_promptu_yoksa_503_doner_ve_model_cagrilmaz(
+    live_settings: ModelApiSettings, litellm: FakeLiteLLM, caplog: pytest.LogCaptureFixture
+) -> None:
+    engine = create_engine(live_settings.database_url.get_secret_value())
+    with engine.begin() as connection:
+        connection.execute(delete(system_prompt_publications))
+    engine.dispose()
+    with _client(live_settings, litellm) as client:
+        response = client.post(URL, json=_body())
+
+    assert (response.status_code, response.json()["code"]) == (503, "system_prompt_missing")
+    assert "system_prompt.missing" in [record.message for record in caplog.records]
     assert litellm.calls == []
 
 

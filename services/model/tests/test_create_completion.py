@@ -21,6 +21,7 @@ from model_service.application.create_completion import (
     CompletionExistsError,
     CompletionRequest,
     CreateCompletion,
+    SystemPromptMissingError,
     UnknownModelError,
     random_retry_delay,
 )
@@ -81,6 +82,19 @@ class InMemoryCatalog:
 
     async def rule(self, task_type: str) -> RoutingRule | None:
         raise NotImplementedError
+
+
+class FixedPrompt:
+    """Yayındaki sürüm. reads, sürümün kaç kez okunduğunu sayar."""
+
+    def __init__(self, *prompts: SystemPrompt | None) -> None:
+        self._prompts = list(prompts)
+        self.reads = 0
+
+    async def live(self) -> SystemPrompt | None:
+        self.reads += 1
+        # Her okumada sıradaki sürüm gelir: araya yayına alınan bir sürüm gibi.
+        return self._prompts[min(self.reads, len(self._prompts)) - 1]
 
 
 class InMemoryClaims:
@@ -205,7 +219,7 @@ async def _run(
         cancellations or InMemoryCancellations(),
         spendings or InMemorySpendings(),
         gateway,
-        system_prompt=system_prompt,
+        FixedPrompt(system_prompt),
         clock=lambda: NOW,
         cancel_poll_seconds=0.01,
         retry_delay=lambda: retry_delay,
@@ -458,6 +472,7 @@ async def test_izleyici_giderse_modele_giden_akis_hemen_kapanir() -> None:
         InMemoryCancellations(),
         InMemorySpendings(),
         gateway,
+        FixedPrompt(PROMPT),
         clock=lambda: NOW,
     )
     completion = await create(_request())
@@ -502,6 +517,50 @@ async def test_sistem_promptu_iki_modele_de_gider_ve_surumu_sonucta_yazar() -> N
     assert gateway.system_prompts == ["Kısa yaz.", "Kısa yaz."]
     assert isinstance(last, CompletionDone)
     assert last.system_prompt_version == "v-7"
+
+
+async def test_surum_bir_kez_okunur_araya_giren_yayin_yedegi_degistirmez() -> None:
+    gateway = FakeGateway(ana=[SILENT], yedek=[DONE])
+    prompt = FixedPrompt(SystemPrompt("v-7", "Kısa yaz."), SystemPrompt("v-8", "Uzun yaz."))
+    create = CreateCompletion(
+        InMemoryCatalog(PRIMARY, FALLBACK),
+        InMemoryClaims(),
+        InMemoryCancellations(),
+        InMemorySpendings(),
+        gateway,
+        prompt,
+        clock=lambda: NOW,
+        cancel_poll_seconds=0.01,
+        retry_delay=lambda: 0,
+    )
+
+    completion = await create(_request())
+    async with aclosing(completion.events()) as events:
+        *_, last = [event async for event in events]
+
+    assert prompt.reads == 1
+    assert gateway.system_prompts == ["Kısa yaz.", "Kısa yaz."]
+    assert isinstance(last, CompletionDone)
+    assert last.system_prompt_version == "v-7"
+
+
+async def test_yayinda_surum_yoksa_saglayici_cagrilmaz_mesaj_harcanmaz() -> None:
+    gateway = FakeGateway(ana=[DONE])
+    claims = InMemoryClaims()
+    create = CreateCompletion(
+        InMemoryCatalog(PRIMARY),
+        claims,
+        InMemoryCancellations(),
+        InMemorySpendings(),
+        gateway,
+        FixedPrompt(None),
+        clock=lambda: NOW,
+    )
+
+    with pytest.raises(SystemPromptMissingError):
+        await create(_request())
+
+    assert (gateway.system_prompts, claims.claimed) == ([], set())
 
 
 async def test_yarida_kalan_cevapta_sistem_promptu_da_sayilir() -> None:
@@ -992,6 +1051,7 @@ async def test_sonuc_chate_gitmeden_once_yazilir() -> None:
         InMemoryCancellations(),
         spendings,
         FakeGateway(ana=[DONE]),
+        FixedPrompt(PROMPT),
         clock=lambda: NOW,
     )
     completion = await create(_request())
@@ -1037,7 +1097,7 @@ async def _interrupted(
         InMemoryCancellations(),
         spendings,
         FakeGateway(**{model.gateway_model_name: script}),
-        system_prompt=PROMPT,
+        FixedPrompt(PROMPT),
         clock=lambda: NOW,
         **options,
     )
