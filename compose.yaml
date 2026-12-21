@@ -521,6 +521,10 @@ services:
       MEDIA_JOBS_STORAGE_SECRET_KEY: ${MEDIA_JOBS_STORAGE_SECRET_KEY:?.env dosyasında MEDIA_JOBS_STORAGE_SECRET_KEY yok}
       MEDIA_JOBS_MASTER_KEYS: ${MEDIA_JOBS_MASTER_KEYS:?.env dosyasında MEDIA_JOBS_MASTER_KEYS yok}
       MEDIA_JOBS_MAX_DOWNLOADS: ${MEDIA_JOBS_MAX_DOWNLOADS:-12}
+      # Gerçek sağlayıcı #354'te gelir. Servis açılırken media.fake_provider_enabled yazar.
+      MEDIA_JOBS_IMAGE_PROVIDER: fake
+      MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR: ${MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR:-ok}
+      MEDIA_JOBS_MAX_RUNNING: ${MEDIA_JOBS_MAX_RUNNING:-10}
     networks:
       - default
       - storage

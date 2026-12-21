@@ -50,6 +50,17 @@ class CancelJobBody(BaseModel):
     message_id: uuid.UUID
 
 
+class StartJobBody(BaseModel):
+    """Metin yalnızca bu gövdede gelir. Doğrulama hatası girdiyi taşımaz, repr'de görünmez."""
+
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    message_id: uuid.UUID
+    # Boş metin domain'de empty olur (domain/prompt.py). minLength burada denetlenseydi
+    # sözleşmedeki kod yerine too_short dönerdi.
+    prompt: str = Field(max_length=4000, repr=False)
+
+
 class JobBody(BaseModel):
     id: uuid.UUID
     message_id: uuid.UUID

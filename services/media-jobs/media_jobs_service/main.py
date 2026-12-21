@@ -1,5 +1,6 @@
 """Bağımlılıkları birbirine bağlar ve FastAPI uygulamasını kurar."""
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -15,9 +16,11 @@ from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
 from media_jobs_service.adapters.billing_reservations import BillingReservations
+from media_jobs_service.adapters.fake_images import FakeImageProvider
 from media_jobs_service.adapters.file_cipher import AesFileCipher
 from media_jobs_service.adapters.model_media_costs import ModelMediaCosts
 from media_jobs_service.adapters.s3_file_store import S3FileStore, storage_client
+from media_jobs_service.adapters.sql_job_results import SqlJobResults
 from media_jobs_service.adapters.sql_jobs import SqlJobs
 from media_jobs_service.adapters.sql_stored_files import SqlStoredFiles
 from media_jobs_service.adapters.storage_pool import StoragePool
@@ -25,9 +28,14 @@ from media_jobs_service.api.files import files_router
 from media_jobs_service.api.internal_jobs import internal_jobs_router
 from media_jobs_service.application.cancel_job import CancelJob
 from media_jobs_service.application.create_job import CreateJob, Limits
+from media_jobs_service.application.image_generation import GenerationParts, GeneratorLimits
+from media_jobs_service.application.image_generators import ImageGenerators
 from media_jobs_service.application.read_file import ReadFile
 from media_jobs_service.application.read_job import ReadJob
+from media_jobs_service.application.start_job import StartJob
 from media_jobs_service.config import MediaJobsApiSettings
+
+logger = logging.getLogger(__name__)
 
 # Havuzda bağlantı en fazla bu kadar beklenir. createJob en geç ~25 sn'de dönmeli.
 POOL_TIMEOUT_SECONDS = 5.0
@@ -90,17 +98,31 @@ def create_app(
     )
     files = S3FileStore(storage, settings.storage_bucket, pool)
     jobs = SqlJobs(engine)
+    costs = ModelMediaCosts(model)
     reservations = BillingReservations(billing, cancelling=billing_cancels)
     create_job = CreateJob(
         jobs,
-        ModelMediaCosts(model),
+        costs,
         reservations,
         limits or Limits(max_open_jobs=settings.max_open_jobs),
+    )
+    # Gerçek sağlayıcı #354'te gelir. O zamana kadar her görsel sahte sağlayıcıdan.
+    logger.warning("media.fake_provider_enabled", extra={"behavior": settings.fake_image_behavior})
+    generators = ImageGenerators(
+        GenerationParts(
+            FakeImageProvider(settings.fake_image_behavior),
+            SqlJobResults(engine),
+            files,
+            cipher,
+        ),
+        GeneratorLimits(max_running=settings.max_running),
     )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        # Görevler önce biter: kayıtları veritabanını, depoyu ve billing'i kullanıyor.
+        await generators.shutdown()
         pool.close()
         storage.close()
         await model.aclose()
@@ -113,7 +135,12 @@ def create_app(
     app.include_router(health_router)
     app.include_router(ready_router(engine))
     app.include_router(
-        internal_jobs_router(create_job, ReadJob(jobs), CancelJob(jobs, reservations))
+        internal_jobs_router(
+            create_job,
+            ReadJob(jobs),
+            CancelJob(jobs, reservations),
+            StartJob(jobs, costs, reservations, generators),
+        )
     )
     app.include_router(files_router(ReadFile(SqlStoredFiles(engine), files, cipher)))
     add_problem_handlers(app)

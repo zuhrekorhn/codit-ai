@@ -54,6 +54,15 @@ class MediaJobsApiSettings(MediaJobsSettings, KeycloakSettings, StorageSettings)
     # çağrılarının toplamı 16, kalanı görsel kaydına ve silmeye ayrılır (adapters/storage_pool.py).
     # Her indirme şifreli ve açık bayt için dosyanın iki katı kadar bellek tutar.
     max_downloads: int = Field(default=12, gt=0, lt=16, validation_alias="MEDIA_JOBS_MAX_DOWNLOADS")
+    # Görseli üreten sağlayıcı. Gerçeği #354'te gelir. Varsayılanı yok: canlıda sahte
+    # sağlayıcının yanlışlıkla açılmaması için açıkça yazılır.
+    image_provider: Literal["fake"] = Field(validation_alias="MEDIA_JOBS_IMAGE_PROVIDER")
+    # Sahte sağlayıcının davranışı (adapters/fake_images.py).
+    fake_image_behavior: Literal["ok", "no_usage", "reject", "error", "slow", "hang"] = Field(
+        default="ok", validation_alias="MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR"
+    )
+    # Bu süreçte aynı anda üretilen en fazla görsel. Fazlası 503 alır, chat başka kopyayı dener.
+    max_running: int = Field(default=10, gt=0, validation_alias="MEDIA_JOBS_MAX_RUNNING")
 
 
 class MediaJobsWorkerSettings(MediaJobsSettings, StorageSettings):
