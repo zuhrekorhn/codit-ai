@@ -115,6 +115,7 @@ jobs:
             -e TRIAL_HASH_KEY="$(openssl rand -hex 32)" \
             -e TURNSTILE_SECRET_KEY=yok \
             -e KEYCLOAK_CHAT_CLIENT_SECRET=yok \
+            -e KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET=yok \
             -e MODEL_URL=http://127.0.0.1:1 \
             -e ACCOUNT_URL=http://127.0.0.1:1 \
             -e BILLING_URL=http://127.0.0.1:1 \

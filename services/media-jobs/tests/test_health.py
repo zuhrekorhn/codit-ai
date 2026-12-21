@@ -18,6 +18,9 @@ def _settings(database_url: str) -> MediaJobsApiSettings:
             "MEDIA_JOBS_DATABASE_URL": database_url,
             "KEYCLOAK_URL": "http://127.0.0.1:1",
             "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
+            "KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET": "yok",
+            "MODEL_URL": "http://127.0.0.1:1",
+            "BILLING_URL": "http://127.0.0.1:1",
         }
     )
 

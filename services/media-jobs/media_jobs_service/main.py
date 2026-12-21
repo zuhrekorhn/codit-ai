@@ -3,37 +3,94 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx2
 from codit_platform.auth import TokenVerifier, add_auth
 from codit_platform.db import create_engine
 from codit_platform.health import health_router
-from codit_platform.http_client import ServiceClient
+from codit_platform.http_client import ServiceClient, ServiceTokenProvider
 from codit_platform.log import configure_logging
 from codit_platform.problems import add_problem_handlers
 from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from media_jobs_service.adapters.billing_reservations import BillingReservations
+from media_jobs_service.adapters.model_media_costs import ModelMediaCosts
+from media_jobs_service.adapters.sql_jobs import SqlJobs
+from media_jobs_service.api.internal_jobs import internal_jobs_router
+from media_jobs_service.application.create_job import CreateJob, Limits
+from media_jobs_service.application.read_job import ReadJob
 from media_jobs_service.config import MediaJobsApiSettings
 
+# Havuzda bağlantı en fazla bu kadar beklenir. createJob en geç ~25 sn'de dönmeli.
+POOL_TIMEOUT_SECONDS = 5.0
+# model'in tahmini bir okumadır, kısa sürede gelmeli. createJob'un son tarihi de keser.
+MODEL_READ_SECONDS = 3.0
+# Rezervini kaybeden işin iptali tekrarsız ve kısa sürede gider.
+CANCEL_READ_SECONDS = 2.0
 
-def create_app(settings: MediaJobsApiSettings) -> FastAPI:
+
+def create_app(
+    settings: MediaJobsApiSettings,
+    *,
+    transport: httpx2.AsyncBaseTransport | None = None,
+    limits: Limits | None = None,
+) -> FastAPI:
     """Uygulamayı verilen ayarlarla kurar. Veritabanına ilk istekte bağlanır.
 
-    Uçlar #353'ün sonraki parçalarında eklenecek. /ready yalnızca veritabanını yoklar, depo düşünce
-    bütün uçlar kapanmasın diye depoya bakmaz.
+    /ready yalnızca veritabanını yoklar, depo düşünce bütün uçlar kapanmasın diye depoya bakmaz.
+    transport ve limits yalnızca testlerde verilir. transport Keycloak, model ve billing'in
+    yerine geçer.
     """
-    engine = create_engine(settings.database_url.get_secret_value())
-    keycloak = ServiceClient("keycloak", str(settings.keycloak_url))
+    engine = create_engine(
+        settings.database_url.get_secret_value(),
+        max_connections=settings.db_max_connections,
+        pool_timeout=POOL_TIMEOUT_SECONDS,
+    )
+    keycloak = ServiceClient("keycloak", str(settings.keycloak_url), transport=transport)
+    token = ServiceTokenProvider(
+        keycloak,
+        client_id="media-jobs",
+        client_secret=settings.keycloak_client_secret.get_secret_value(),
+    )
+    model = ServiceClient(
+        "model",
+        str(settings.model_url),
+        auth=token,
+        transport=transport,
+        read_timeout=MODEL_READ_SECONDS,
+    )
+    billing = ServiceClient("billing", str(settings.billing_url), auth=token, transport=transport)
+    # Kısa süre açık kalır, billing düzelince iptaller hemen gitsin.
+    billing_cancels = ServiceClient(
+        "billing",
+        str(settings.billing_url),
+        auth=token,
+        transport=transport,
+        read_timeout=CANCEL_READ_SECONDS,
+        reset_timeout=1.0,
+    )
+    jobs = SqlJobs(engine)
+    create_job = CreateJob(
+        jobs,
+        ModelMediaCosts(model),
+        BillingReservations(billing, cancelling=billing_cancels),
+        limits or Limits(max_open_jobs=settings.max_open_jobs),
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        await model.aclose()
+        await billing.aclose()
+        await billing_cancels.aclose()
         await keycloak.aclose()
         await engine.dispose()
 
     app = FastAPI(title="media-jobs", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(ready_router(engine))
+    app.include_router(internal_jobs_router(create_job, ReadJob(jobs)))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app
