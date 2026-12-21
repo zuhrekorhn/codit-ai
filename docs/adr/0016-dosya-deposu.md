@@ -1,6 +1,6 @@
 # 0016 — Dosya deposu
 
-Durum: Kabul edildi · Tarih: 2026-12-21
+Durum: Kabul edildi · Tarih: 2026-12-21 · Güncelleme: 2026-12-21 (depo çağrılarının thread havuzu, #353)
 
 ## Bağlam
 `media-jobs` görselleri şifreleyip bir S3 uyumlu depoya yazacak (ADR 0015). Yol haritası depo olarak MinIO diyordu. MinIO'nun topluluk sürümü Aralık 2025'te bakım moduna girdi, 2026'da arşivlendi ve imajları Docker Hub'dan kaldırıldı. Yeni bir kurulumda kullanmıyorum.
@@ -39,16 +39,17 @@ Canlı depoyu şimdi seçmiyorum. Kod S3'ün küçük bir alt kümesini kullanı
 
 - **aiobotocore.** Async ve botocore'un imzasını kullanıyor. Ama repoda olmayan ikinci bir HTTP katmanı getiriyor (aiohttp, yarl, multidict, frozenlist). botocore'u sıkı sabitliyor ve botocore'un gerisinden geliyor.
 - **obstore.** Python bağımlılığı yok ve async. Ama yalnızca veri yolunu biliyor: ACL, bucket policy ve bucket açma isteklerini gönderemiyor. Erişim kuralının testleri tam bu istekleri deniyor. Ayrıca 0.x sürümünde.
-- **boto3.** Olgun, S3'ün bütün API'si var. Getirdiği urllib3 zaten lock'ta. Senkron, bu yüzden async koddan `anyio.to_thread.run_sync` ile çağrılıyor.
+- **boto3.** Olgun, S3'ün bütün API'si var. Getirdiği urllib3 zaten lock'ta. Senkron, bu yüzden async koddan ayrı bir thread havuzunda çağrılıyor.
 
 boto3'ü seçtim. Kurallar:
 
 - İstemci servis açılırken bir kez kurulur: `boto3.session.Session().client(...)`. boto3'ün varsayılan session'ı thread'ler arasında güvenli değil.
 - Depo çağrıları kendi `anyio.CapacityLimiter`'ından geçer (16). botocore'un `max_pool_connections` ayarı da 16. anyio'nun varsayılan 40'lık havuzu FastAPI'nin senkron işleriyle ortak. Yavaşlayan bir depo o havuzu tüketip sağlık kontrolü dahil bütün API'yi durdurabilirdi.
+  - *Güncelleme (2026-12-21):* `anyio.CapacityLimiter` yerine 16 işçili kendi `ThreadPoolExecutor`'ım ve bir `asyncio.Semaphore(16)` var (`media_jobs_service/adapters/storage_pool.py`). anyio'nun `to_thread.run_sync`'i asyncio'nun kendi iptalinde (`asyncio.timeout`, `task.cancel()`) hemen dönüyor ve jetonu thread bitmeden bırakıyor. Böylece "en fazla 16 çağrı" sözü tutmuyordu. Şimdi jeton thread bitince bırakılıyor. İndirmeler ayrıca 12'lik bir sınırdan geçiyor, yazma ve silmeye her zaman en az 4 yer kalıyor. Yerel SeaweedFS'te 20 MiB'lık bir yazma 0,08 sn, okuma 0,03 sn sürdü.
 - `request_checksum_calculation` ve `response_checksum_validation` `when_required`. botocore 1.36'dan beri her isteğe CRC32 ekliyor, akan gövdede aws-chunked ve trailer kullanıyor. Bazı S3 uyumlu depolar bunu reddediyor. Bütünlüğü zaten şifrenin doğrulama etiketi sağlıyor. Gövde her zaman `bytes`.
 - Süre: bağlantı 2 sn, okuma 10 sn, botocore'un standart modunda en fazla 3 deneme. Depo işi en kötü yaklaşık 40 saniye sürer. LiteLLM'in bekleme sınırı, depo ve commit birlikte işin 5 dakikalık süre sınırına sığar.
 - `botocore`, `boto3` ve `urllib3` log'ları `LOG_LEVEL`'dan bağımsız olarak WARNING'de durur. İmzalı isteğin başlıkları log'a düşmez.
-- Bellek: tek parça şifreleme dosyayı bellekte açıyor. Bir istek şifreli bayt, açık bayt ve cevap için 20 MiB'lık dosyanın 2–3 katını tutar. Limiter aynı anda en fazla 16 isteğe izin verdiği için üst sınır yaklaşık 1 GiB. Arayüzün sunucusunun tamponu buna dahil değil.
+- Bellek: tek parça şifreleme dosyayı bellekte açıyor. Bir istek şifreli bayt, açık bayt ve cevap için 20 MiB'lık dosyanın 2–3 katını tutar. Havuz aynı anda en fazla 16 isteğe izin verdiği için üst sınır yaklaşık 1 GiB. Arayüzün sunucusunun tamponu buna dahil değil.
 
 ### Her dosyanın kendi anahtarı var
 ADR 0015 dosyaları `chat`'teki gibi paylaşılan veri anahtarlarıyla şifrelemeyi yazıyordu. Bu kararla değiştiriyorum: her dosyanın kendi rastgele AES-256 anahtarı var. Anahtar ana anahtarla şifrelenir ve dosyanın satırında durur (`tbl_media_files.key_encrypted`). Şifrelenirken dosyanın kimliğine bağlanır, başka bir satıra kopyalansa açılmaz.
