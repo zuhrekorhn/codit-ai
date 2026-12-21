@@ -3,6 +3,10 @@ import createClient, { type ClientOptions } from "openapi-fetch";
 import type { components as AccountComponents, paths as AccountPaths } from "./generated/account";
 import type { components as BillingComponents, paths as BillingPaths } from "./generated/billing";
 import type { components as ChatComponents, paths as ChatPaths } from "./generated/chat";
+import type {
+  components as MediaJobsComponents,
+  paths as MediaJobsPaths,
+} from "./generated/media-jobs";
 import type { components as ModelComponents, paths as ModelPaths } from "./generated/model";
 import type { components as UsageComponents, paths as UsagePaths } from "./generated/usage";
 
@@ -15,6 +19,7 @@ type Public<Paths> = {
 type PublicPaths = Public<AccountPaths> &
   Public<BillingPaths> &
   Public<ChatPaths> &
+  Public<MediaJobsPaths> &
   Public<ModelPaths> &
   Public<UsagePaths>;
 
@@ -46,6 +51,13 @@ export type StreamMeta = ChatSchemas["StreamMeta"];
 export type StreamDelta = ChatSchemas["StreamDelta"];
 export type StreamDone = ChatSchemas["StreamDone"];
 export type StreamError = ChatSchemas["StreamError"];
+export type ImageRequest = ChatSchemas["ImageRequest"];
+export type MessageFile = ChatSchemas["MessageFile"];
+
+// Sitenin görsel oluştururken kullandığı türler.
+type MediaJobsSchemas = MediaJobsComponents["schemas"];
+export type MediaEstimate = MediaJobsSchemas["MediaEstimate"];
+export type ImageOptions = MediaEstimate["options"];
 
 // Sitenin ve yönetim panelinin kullandığı model türleri.
 type ModelSchemas = ModelComponents["schemas"];

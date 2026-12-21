@@ -31,6 +31,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces/{workspace_id}/conversations/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * İlk mesajı görsel isteği olan sohbeti açar
+         * @description Sohbet, kullanıcı mesajı ve pending görsel cevabı birlikte oluşur. Başlık metin sohbetindeki gibi istek metninden alınır, sohbetin model seçimi auto olur. Cevap akmaz, mesaj 201 ile döner. Sıra ve hatalar sendImageMessage'daki gibidir.
+         */
+        post: operations["startImageConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{workspace_id}/conversations/{conversation_id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Var olan sohbete görsel isteği gönderir
+         * @description Önce Idempotency-Key bakılır. Aynı anahtarla gelen tekrar, ilk isteğin mesajını 200 ile alır ve ikinci bir görsel açmaz. Anahtar başka bir istekte kullanıldıysa (metin ya da farklı ayar) 422 idempotency_key_reused döner. Sonra hız sınırı, sonra media-jobs'ta iş açılır. Kredi orada ayrılır ve billing'in kodları (402 insufficient_credit, 429 günlük fren) olduğu gibi döner. Görsel modeli yoksa 422 model_not_available. Sohbette açık bir cevap varsa 409 answer_in_progress döner, açılan iş iptal edilir ve kredi geri verilir. Bu hatalarda satır yazılmaz.
+         *     Yalnızca bu mesajın metni görsel modeline gider, sohbet geçmişi gitmez. Her görsel kendi isteğinden oluşur. Görsel durdurulamaz (cancelMessage 409 cannot_cancel).
+         */
+        post: operations["sendImageMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{workspace_id}/conversations/{conversation_id}": {
         parameters: {
             query?: never;
@@ -48,7 +96,7 @@ export interface paths {
         post?: never;
         /**
          * Sohbeti siler (yumuşak silme)
-         * @description deleted_at dolar, sohbet listede görünmez; kalıcı silme temizlik görevinin işidir. Akan bir cevap varsa durdurma ucuyla aynı yoldan durdurulması istenir (cancelled). Tekrar çağrılırsa yine 204 döner.
+         * @description deleted_at dolar, sohbet listede görünmez; kalıcı silme temizlik görevinin işidir. Akan bir cevap varsa durdurma ucuyla aynı yoldan durdurulması istenir (cancelled). Bekleyen görsel durdurulmaz, biter ve ücretlendirilir. Kalıcı silme bekleyen görseli beklemez, geç biten görseli media-jobs siler. Tekrar çağrılırsa yine 204 döner.
          */
         delete: operations["deleteConversation"];
         options?: never;
@@ -79,7 +127,7 @@ export interface paths {
         put?: never;
         /**
          * Mesaj gönderir, cevap akar
-         * @description Önce Idempotency-Key bakılır (aynı isteğin tekrarı doğru cevabı alsın diye), sonra sohbette hâlâ akan bir cevap varsa 409 answer_in_progress döner; kullanıcı önce durdurur ya da bitmesini bekler. Modele giden geçmiş her sıranın kullanıcı mesajından ve en büyük başarılı cevabından oluşur. Başarılı cevabı olmayan sıranın kullanıcı mesajı sonraki kullanıcı mesajıyla birleştirilir; böylece geçmişte kullanıcı ve model mesajları sırayla gelir.
+         * @description Önce Idempotency-Key bakılır (aynı isteğin tekrarı doğru cevabı alsın diye), sonra sohbette hâlâ akan bir cevap varsa 409 answer_in_progress döner; kullanıcı önce durdurur ya da bitmesini bekler. Modele giden geçmiş her sıranın kullanıcı mesajından ve en büyük başarılı cevabından oluşur. Başarılı cevabı olmayan sıranın kullanıcı mesajı sonraki kullanıcı mesajıyla birleştirilir; böylece geçmişte kullanıcı ve model mesajları sırayla gelir. Görsel sırası birleştirilmez. Tamamlanan görsel sırası geçmişe istek metni ve görselin oluşturulduğunu söyleyen kısa bir notla girer, başarısız görsel sırası hiç girmez.
          */
         post: operations["sendMessage"];
         delete?: never;
@@ -128,6 +176,7 @@ export interface paths {
         /**
          * Akan cevabı durdurur
          * @description Cevap başka bir süreçte üretiliyor olabilir. Bu uç cevabı kendisi değiştirmez, yalnızca "durdurma istendi" işaretini koyar, model servisinin durdurma ucunu da hemen çağırır ve 202 ile mesajın o anki halini döner. Model akışı cancelled olarak bitirince cevabı üreten süreç o ana kadar üretilen kısmı ve cancelled durumunu tek transaction'da yazar; kısım ücretlendirilir (finish_reason cancelled). Son hal akıştaki done olayından ya da GET ile alınır. Cevap zaten bitmiş, durmuş ya da hata vermişse bir şey yapılmaz ve 200 ile son hali döner (durdurma tekrar çağrılabilir).
+         *     Bekleyen görsel cevabı durdurulamaz, 409 cannot_cancel döner. Sağlayıcıya giden istek geri alınamıyor (ADR 0011). Arayüz görselde durdurma düğmesini göstermez.
          */
         post: operations["cancelMessage"];
         delete?: never;
@@ -175,7 +224,7 @@ export interface paths {
         /**
          * Cevabı beğenir, beğenmez ya da seçimi geri alır
          * @description Beğeni tek bir cevap sürümüne aittir. Aynı sorunun yeniden üretilen her cevabı ayrı işaretlenir. Yeni değer eskisinin yerine geçer, null seçimi geri alır. Aynı değeri tekrar göndermek bir şeyi değiştirmez.
-         *     Yalnızca biten ve metni olan cevap işaretlenebilir (completed ya da cancelled). Kullanıcı mesajı, akan cevap, hata veren cevap ve hiç metin içermeyen cevap 409 cannot_rate alır. Sohbetin listedeki yeri değişmez.
+         *     Yalnızca biten ve metni olan cevap (completed ya da cancelled) ve tamamlanan görsel işaretlenebilir. Kullanıcı mesajı, akan cevap, hata veren cevap ve hiç metin içermeyen cevap 409 cannot_rate alır. Sohbetin listedeki yeri değişmez.
          */
         put: operations["rateMessage"];
         post?: never;
@@ -352,6 +401,18 @@ export interface components {
             type: "text";
             text: string;
         }[];
+        ImageRequest: {
+            /** @description Görselin istek metni. Parçaların toplamı en fazla 4.000 karakterdir (422 too_long), çünkü görsel modeli daha uzununu almıyor. */
+            content: components["schemas"]["UserContent"];
+            image: components["schemas"]["ImageOptions"];
+        };
+        MessageFile: {
+            /**
+             * Format: uuid
+             * @description media-jobs'taki dosyanın kimliği. Arayüz görseli kendi sitemizden okur: GET /v1/workspaces/{workspace_id}/files/{file_id}/content (media-jobs.yaml, getFileContent).
+             */
+            file_id: string;
+        };
         /** @description Kayıtlı mesajın parça listesi. Kullanıcı sınırları cevaba uygulanmaz. Hiç metin üretilmeden durdurulan ya da filtrelenen cevapta boş liste ([]). */
         MessageContent: {
             /** @constant */
@@ -387,6 +448,15 @@ export interface components {
         Message: {
             /** Format: uuid */
             id: string;
+            /**
+             * @description Sıranın türü. image ise kullanıcı mesajı görsel isteğidir, cevap da görseldir. Görsel cevabında content hep null'dır, sonuç files'tadır.
+             * @enum {string}
+             */
+            kind: "text" | "image";
+            /** @description Görselin ayarları. Yalnızca kind image ise doludur, sıranın iki mesajında da. */
+            image: components["schemas"]["ImageOptions"] | null;
+            /** @description Görselin dosyaları, sırasıyla. Yalnızca tamamlanan görsel cevabında doludur, diğerlerinde boş liste. */
+            files: components["schemas"]["MessageFile"][];
             /** Format: uuid */
             conversation_id: string;
             seq: number;
@@ -400,15 +470,21 @@ export interface components {
             /** @enum {string|null} */
             finish_reason: "stop" | "length" | "cancelled" | "content_filter" | null;
             /**
-             * @description status failed ise dolu. Değerler contracts/events/README.md, Hata kodları tablosunda.
+             * @description status failed ise dolu. Değerler contracts/events/README.md, Hata kodları tablosunda. Görselde rejected (istek içerik kurallarına takıldı), not_started, save_failed da gelebilir. Başarısız görselde kredi düşmez.
              * @example provider_error
              * @example timeout
              * @example connection_lost
              * @example model_unavailable
              * @example interrupted
+             * @example rejected
+             * @example not_started
+             * @example save_failed
              */
             error_code: string | null;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Cevabı üreten model. Görselde media-jobs'un işi açarken seçtiği görsel modeli.
+             */
             model_id: string | null;
             rating: components["schemas"]["Rating"];
             /** @description Parça listesi. Cevap bitmemişse ya da hata vermişse null. */
@@ -514,6 +590,21 @@ export interface components {
             /** @description Yalnızca 422 doğrulama hatalarında. */
             errors?: components["schemas"]["FieldError"][];
         };
+        /**
+         * @description Görselin oranı. Piksel boyutunu katalog modele göre seçer (model servisinin boyut tablosu). OpenAI'da 1024x1024, 1536x1024 ve 1024x1536.
+         * @enum {string}
+         */
+        ImageAspect: "square" | "landscape" | "portrait";
+        /**
+         * @description auto yoktur, çünkü tutar önceden bilinmez. high ölçülünce eklenecek.
+         * @enum {string}
+         */
+        ImageQuality: "low" | "medium";
+        /** @description Görselin üretim ayarları. Yalnızca sabit değerler taşır, serbest metin taşımaz. media-jobs bu ayarları olaya da kopyalar (media.completed ve media.failed, $defs.options). Değerler burada ve olay şemasında aynı olmalı, tests/contracts bunu denetler. */
+        ImageOptions: {
+            aspect: components["schemas"]["ImageAspect"];
+            quality: components["schemas"]["ImageQuality"];
+        };
     };
     responses: {
         /** @description Ücretsiz hak yok (trial_exhausted) ya da hız sınırı (rate_limited). Hak bittiyse arayüz kayıt ekranını açar. chat bu cevabı account'tan aldığında tekrar denemez. */
@@ -542,6 +633,24 @@ export interface components {
                  *     data: {"message_id":"…","status":"completed","finish_reason":"stop","model_id":"…"}
                  */
                 "text/event-stream": string;
+                "application/json": components["schemas"]["Message"];
+            };
+        };
+        /** @description Görsel isteği kabul edildi. Mesaj görsel cevabıdır (kind image) ve pending durumdadır. Arayüz mesajı GET .../messages/{message_id} ile 2 saniyede bir okur. */
+        ImageAnswer: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Message"];
+            };
+        };
+        /** @description Aynı Idempotency-Key ile gelen tekrar. İlk isteğin cevap mesajı o anki haliyle döner. */
+        ImageAnswerReplay: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
                 "application/json": components["schemas"]["Message"];
             };
         };
@@ -715,6 +824,69 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["AnswerStream"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["InsufficientCredit"];
+            403: components["responses"]["ConsentRequired"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InProgress"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    startImageConversation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Her yeni işlem için istemcinin ürettiği UUID. Tekrar denemelerde aynı değer gönderilir. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ImageAnswerReplay"];
+            201: components["responses"]["ImageAnswer"];
+            401: components["responses"]["Unauthenticated"];
+            402: components["responses"]["InsufficientCredit"];
+            403: components["responses"]["ConsentRequired"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InProgress"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    sendImageMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Her yeni işlem için istemcinin ürettiği UUID. Tekrar denemelerde aynı değer gönderilir. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ImageAnswerReplay"];
+            201: components["responses"]["ImageAnswer"];
             401: components["responses"]["Unauthenticated"];
             402: components["responses"]["InsufficientCredit"];
             403: components["responses"]["ConsentRequired"];
@@ -937,6 +1109,15 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            /** @description Bekleyen görsel durdurulamaz (cannot_cancel). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     regenerateMessage: {

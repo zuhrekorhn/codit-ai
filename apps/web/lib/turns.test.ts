@@ -7,6 +7,9 @@ import { toTurns } from "./turns";
 function message(fields: Partial<Message> & Pick<Message, "id" | "seq" | "role">): Message {
   return {
     conversation_id: "c1",
+    kind: "text",
+    image: null,
+    files: [],
     variant: 1,
     variant_count: 1,
     status: "completed",

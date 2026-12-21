@@ -436,10 +436,24 @@ components:
 
     MediaEstimate:
       type: object
-      required: [model_id, kind, options, estimated_cost, estimated_millicredits]
+      required: [model_id, kind, options, estimated_cost, estimated_millicredits, max_reserved_cost, max_reserved_millicredits]
       properties:
         model_id: { type: string, format: uuid }
         kind: { type: string, enum: [image] }
         options: { $ref: "common.yaml#/components/schemas/ImageOptions" }
         estimated_cost: { type: integer, format: int64, minimum: 0, description: "Tipik tutar, USD mikro-cent." }
         estimated_millicredits: { type: integer, format: int64, minimum: 0, description: "Aynı tutarın billing'in çevirdiği kredi karşılığı." }
+        max_reserved_cost:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >
+            İş açılırken ayrılabilecek en büyük tutar, USD mikro-cent. En uzun istek metniyle
+            (prompt_bytes 16.000) hesaplanır. Gerçek rezerv metnin uzunluğuna göre bundan küçük ya da eşittir.
+        max_reserved_millicredits:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >
+            Aynı tutarın kredi karşılığı. Arayüz bunu "başlarken en fazla N kredi ayrılır" diye gösterir.
+            Kullanıcının kredisi buna yetmiyorsa iş açılırken 402 alabilir.

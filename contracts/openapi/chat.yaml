@@ -53,18 +53,29 @@ info:
     Metin akmaya başladıktan sonraki hata error olayıyla biter. done olayı cevabı
     üreten kesin modeli taşır.
 
-    Hız sınırı: cevap üreten üç uç (sohbet açma, mesaj gönderme, yeniden üretme) aynı
+    Hız sınırı: cevap üreten uçlar (sohbet açma, mesaj gönderme, yeniden üretme ve iki görsel ucu) aynı
     kullanıcı sayacını paylaşır. Dakikada kaç cevap istenebileceği servisin ayarıdır.
     Aşılınca hiçbir satır yazılmadan 429 rate_limited döner, Retry-After başlığı kaç saniye
     bekleneceğini söyler. Aynı Idempotency-Key ile tekrarlanan istek sayılmaz. Sayaca
     ulaşılamazsa istek kabul edilmez ve 503 service_unavailable döner.
 
-    Zorunlu onay: cevap üreten aynı üç uç zorunlu onayları token'dan denetler. Eksikse
+    Görsel (#357, ADR 0011 "Görsel cevabı"): görsel isteği ayrı iki uçtan gelir, sohbet açma
+    (startImageConversation) ve var olan sohbete gönderme (sendImageMessage). Görsel cevabı akmaz.
+    Uç 201 ile pending mesajı döner, arayüz mesajı GET ile 2 saniyede bir okur. Mesaj pending
+    durumundan doğrudan completed ya da failed olur. Sıra: Idempotency-Key, hız sınırı, media-jobs'ta
+    iş açma (createJob, kredi orada ayrılır), tek transaction'da kullanıcı mesajı ve pending cevap,
+    sonra işi başlatma (startJob). Transaction kaybedilirse ya da belirsizse chat işi iptal eder
+    (cancelJob). Görselin son durumunu media-jobs belirler, chat bunu media.* olayından ya da olay
+    gelmezse işin durumunu sorarak öğrenir. Görsel için message.* olayı yayınlanmaz. Misafirin
+    görsel ucu yoktur. Görselin piksel boyutunu ve modelini media-jobs seçer, kullanıcı model seçmez.
+
+    Zorunlu onay: cevap üreten uçlar (sohbet açma, mesaj gönderme, yeniden üretme ve iki görsel ucu) zorunlu onayları token'dan denetler. Eksikse
     kimlik doğrulamadan hemen sonra, satır yazılmadan 403 consent_required döner
     (README.md, "Zorunlu onaylar"). Okuma, durdurma, beğenme, adlandırma ve silme onay istemez.
 
     Bu servise özel hata kodları: consent_required (403), answer_in_progress (409, sohbette hâlâ akan bir
-    cevap var), request_in_progress (409, README §3), cannot_regenerate (409), cannot_rate (409, beğenilecek metni olmayan mesaj),
+    cevap var), request_in_progress (409, README §3), cannot_regenerate (409), cannot_rate (409, beğenilecek metni ya da görseli olmayan mesaj),
+    cannot_cancel (409, başlamış görsel durdurulamaz),
     model_not_available (422), context_too_long (422, mesaj tek başına modelin bağlam penceresine sığmıyor), model_required (422), idempotency_key_reused (422),
     insufficient_credit (402), trial_exhausted (429, misafir),
     daily_spending_limit_reached, free_daily_limit_reached, free_workspace_limit_reached,
@@ -144,6 +155,67 @@ paths:
         "429": { $ref: "common.yaml#/components/responses/RateLimited" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /v1/workspaces/{workspace_id}/conversations/images:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+    post:
+      operationId: startImageConversation
+      summary: İlk mesajı görsel isteği olan sohbeti açar
+      description: >
+        Sohbet, kullanıcı mesajı ve pending görsel cevabı birlikte oluşur. Başlık metin sohbetindeki
+        gibi istek metninden alınır, sohbetin model seçimi auto olur. Cevap akmaz, mesaj 201 ile döner.
+        Sıra ve hatalar sendImageMessage'daki gibidir.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ImageRequest" } } }
+      responses:
+        "201": { $ref: "#/components/responses/ImageAnswer" }
+        "200": { $ref: "#/components/responses/ImageAnswerReplay" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "402": { $ref: "common.yaml#/components/responses/InsufficientCredit" }
+        "403": { $ref: "common.yaml#/components/responses/ConsentRequired" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/InProgress" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/workspaces/{workspace_id}/conversations/{conversation_id}/images:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ConversationId"
+    post:
+      operationId: sendImageMessage
+      summary: Var olan sohbete görsel isteği gönderir
+      description: >
+        Önce Idempotency-Key bakılır. Aynı anahtarla gelen tekrar, ilk isteğin mesajını 200 ile alır ve
+        ikinci bir görsel açmaz. Anahtar başka bir istekte kullanıldıysa (metin ya da farklı ayar)
+        422 idempotency_key_reused döner. Sonra hız sınırı, sonra media-jobs'ta iş açılır. Kredi orada
+        ayrılır ve billing'in kodları (402 insufficient_credit, 429 günlük fren) olduğu gibi döner.
+        Görsel modeli yoksa 422 model_not_available. Sohbette açık bir cevap varsa 409
+        answer_in_progress döner, açılan iş iptal edilir ve kredi geri verilir. Bu hatalarda satır yazılmaz.
+
+        Yalnızca bu mesajın metni görsel modeline gider, sohbet geçmişi gitmez. Her görsel kendi
+        isteğinden oluşur. Görsel durdurulamaz (cancelMessage 409 cannot_cancel).
+      parameters:
+        - $ref: "common.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ImageRequest" } } }
+      responses:
+        "201": { $ref: "#/components/responses/ImageAnswer" }
+        "200": { $ref: "#/components/responses/ImageAnswerReplay" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "402": { $ref: "common.yaml#/components/responses/InsufficientCredit" }
+        "403": { $ref: "common.yaml#/components/responses/ConsentRequired" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/InProgress" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
   /v1/workspaces/{workspace_id}/conversations/{conversation_id}:
     parameters:
       - $ref: "common.yaml#/components/parameters/WorkspaceId"
@@ -185,7 +257,8 @@ paths:
       description: >
         deleted_at dolar, sohbet listede görünmez; kalıcı silme temizlik görevinin
         işidir. Akan bir cevap varsa durdurma ucuyla aynı yoldan durdurulması istenir
-        (cancelled). Tekrar çağrılırsa yine 204 döner.
+        (cancelled). Bekleyen görsel durdurulmaz, biter ve ücretlendirilir. Kalıcı silme
+        bekleyen görseli beklemez, geç biten görseli media-jobs siler. Tekrar çağrılırsa yine 204 döner.
       responses:
         "204": { description: Silindi. }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
@@ -232,7 +305,9 @@ paths:
         kullanıcı önce durdurur ya da bitmesini bekler. Modele giden geçmiş her sıranın
         kullanıcı mesajından ve en büyük başarılı cevabından oluşur. Başarılı cevabı
         olmayan sıranın kullanıcı mesajı sonraki kullanıcı mesajıyla birleştirilir;
-        böylece geçmişte kullanıcı ve model mesajları sırayla gelir.
+        böylece geçmişte kullanıcı ve model mesajları sırayla gelir. Görsel sırası
+        birleştirilmez. Tamamlanan görsel sırası geçmişe istek metni ve görselin
+        oluşturulduğunu söyleyen kısa bir notla girer, başarısız görsel sırası hiç girmez.
       parameters:
         - $ref: "common.yaml#/components/parameters/IdempotencyKey"
       requestBody:
@@ -286,11 +361,19 @@ paths:
         (finish_reason cancelled). Son hal akıştaki done olayından ya da GET ile
         alınır. Cevap zaten bitmiş, durmuş ya da hata vermişse bir şey yapılmaz ve
         200 ile son hali döner (durdurma tekrar çağrılabilir).
+
+        Bekleyen görsel cevabı durdurulamaz, 409 cannot_cancel döner. Sağlayıcıya giden istek
+        geri alınamıyor (ADR 0011). Arayüz görselde durdurma düğmesini göstermez.
       responses:
         "202": { description: Durdurma istendi., content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
         "200": { description: Cevap zaten bitmişti; son hali., content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Bekleyen görsel durdurulamaz (cannot_cancel).
+          content:
+            application/problem+json:
+              schema: { $ref: "common.yaml#/components/schemas/Problem" }
 
   /v1/workspaces/{workspace_id}/messages/{message_id}/regenerate:
     parameters:
@@ -328,8 +411,8 @@ paths:
         işaretlenir. Yeni değer eskisinin yerine geçer, null seçimi geri alır. Aynı değeri
         tekrar göndermek bir şeyi değiştirmez.
 
-        Yalnızca biten ve metni olan cevap işaretlenebilir (completed ya da cancelled).
-        Kullanıcı mesajı, akan cevap, hata veren cevap ve hiç metin içermeyen cevap
+        Yalnızca biten ve metni olan cevap (completed ya da cancelled) ve tamamlanan görsel
+        işaretlenebilir. Kullanıcı mesajı, akan cevap, hata veren cevap ve hiç metin içermeyen cevap
         409 cannot_rate alır. Sohbetin listedeki yeri değişmez.
       requestBody:
         required: true
@@ -614,6 +697,19 @@ components:
             data: {"message_id":"…","status":"completed","finish_reason":"stop","model_id":"…"}
         application/json:
           schema: { $ref: "#/components/schemas/Message" }
+    ImageAnswer:
+      description: >
+        Görsel isteği kabul edildi. Mesaj görsel cevabıdır (kind image) ve pending durumdadır.
+        Arayüz mesajı GET .../messages/{message_id} ile 2 saniyede bir okur.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Message" }
+    ImageAnswerReplay:
+      description: >
+        Aynı Idempotency-Key ile gelen tekrar. İlk isteğin cevap mesajı o anki haliyle döner.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Message" }
     InProgress:
       description: >
         Sohbette hâlâ akan bir cevap var (answer_in_progress), aynı Idempotency-Key
@@ -644,6 +740,28 @@ components:
         properties:
           type: { type: string, const: text }
           text: { type: string, minLength: 1 }
+    ImageRequest:
+      type: object
+      required: [content, image]
+      additionalProperties: false
+      properties:
+        content:
+          allOf:
+            - $ref: "#/components/schemas/UserContent"
+          description: >
+            Görselin istek metni. Parçaların toplamı en fazla 4.000 karakterdir (422 too_long),
+            çünkü görsel modeli daha uzununu almıyor.
+        image: { $ref: "common.yaml#/components/schemas/ImageOptions" }
+    MessageFile:
+      type: object
+      required: [file_id]
+      properties:
+        file_id:
+          type: string
+          format: uuid
+          description: >
+            media-jobs'taki dosyanın kimliği. Arayüz görseli kendi sitemizden okur:
+            GET /v1/workspaces/{workspace_id}/files/{file_id}/content (media-jobs.yaml, getFileContent).
     MessageContent:
       type: array
       description: >
@@ -676,9 +794,24 @@ components:
       enum: [like, dislike, null]
     Message:
       type: object
-      required: [id, conversation_id, seq, variant, variant_count, role, status, finish_reason, error_code, model_id, rating, content, created_at, completed_at]
+      required: [id, conversation_id, seq, variant, variant_count, role, kind, image, files, status, finish_reason, error_code, model_id, rating, content, created_at, completed_at]
       properties:
         id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [text, image]
+          description: >
+            Sıranın türü. image ise kullanıcı mesajı görsel isteğidir, cevap da görseldir. Görsel
+            cevabında content hep null'dır, sonuç files'tadır.
+        image:
+          description: Görselin ayarları. Yalnızca kind image ise doludur, sıranın iki mesajında da.
+          oneOf:
+            - $ref: "common.yaml#/components/schemas/ImageOptions"
+            - type: "null"
+        files:
+          type: array
+          description: Görselin dosyaları, sırasıyla. Yalnızca tamamlanan görsel cevabında doludur, diğerlerinde boş liste.
+          items: { $ref: "#/components/schemas/MessageFile" }
         conversation_id: { type: string, format: uuid }
         seq: { type: integer, minimum: 1 }
         variant: { type: integer, minimum: 1 }
@@ -686,8 +819,8 @@ components:
         role: { type: string, enum: [user, assistant] }
         status: { type: string, enum: [pending, streaming, completed, failed, cancelled] }
         finish_reason: { type: [string, "null"], enum: [stop, length, cancelled, content_filter, null] }
-        error_code: { type: [string, "null"], description: "status failed ise dolu. Değerler contracts/events/README.md, Hata kodları tablosunda.", examples: [provider_error, timeout, connection_lost, model_unavailable, interrupted] }
-        model_id: { type: [string, "null"], format: uuid }
+        error_code: { type: [string, "null"], description: "status failed ise dolu. Değerler contracts/events/README.md, Hata kodları tablosunda. Görselde rejected (istek içerik kurallarına takıldı), not_started, save_failed da gelebilir. Başarısız görselde kredi düşmez.", examples: [provider_error, timeout, connection_lost, model_unavailable, interrupted, rejected, not_started, save_failed] }
+        model_id: { type: [string, "null"], format: uuid, description: "Cevabı üreten model. Görselde media-jobs'un işi açarken seçtiği görsel modeli." }
         rating: { $ref: "#/components/schemas/Rating" }
         content:
           description: Parça listesi. Cevap bitmemişse ya da hata vermişse null.

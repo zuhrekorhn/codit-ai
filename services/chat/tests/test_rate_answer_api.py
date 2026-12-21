@@ -7,11 +7,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
+from chat_contract import assert_matches
 from codit_platform.auth import User, current_user
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient, Response
-from jsonschema import Draft202012Validator
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -116,13 +115,6 @@ async def _ratings(client: AsyncClient, **params: Any) -> dict[str, str | None]:
     return {message["id"]: message["rating"] for message in body["items"]}
 
 
-def _assert_message(body: Any) -> None:
-    schemas = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["components"]["schemas"]
-    root = {"$ref": "#/components/schemas/Message", "components": {"schemas": schemas}}
-    checker = Draft202012Validator.FORMAT_CHECKER
-    assert list(Draft202012Validator(root, format_checker=checker).iter_errors(body)) == []
-
-
 async def test_begeni_sayfa_yenilenince_kalir(client: AsyncClient, chat: Chat) -> None:
     await chat.finish(FIRST)
     assert await _ratings(client) == {str(FIRST): None, str(QUESTION): None}
@@ -130,7 +122,7 @@ async def test_begeni_sayfa_yenilenince_kalir(client: AsyncClient, chat: Chat) -
     response = await _rate(client, FIRST, "like")
 
     assert (response.status_code, response.json()["rating"]) == (200, "like")
-    _assert_message(response.json())
+    assert_matches("Message", response.json())
     assert await _ratings(client) == {str(FIRST): "like", str(QUESTION): None}
     assert (await client.get(f"{MESSAGES}/{FIRST}")).json() == response.json()
 

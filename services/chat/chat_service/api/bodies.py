@@ -16,6 +16,15 @@ class TextPartBody(BaseModel):
     text: str
 
 
+class ImageOptionsBody(BaseModel):
+    aspect: Literal["square", "landscape", "portrait"]
+    quality: Literal["low", "medium"]
+
+
+class MessageFileBody(BaseModel):
+    file_id: uuid.UUID
+
+
 class MessageBody(BaseModel):
     id: uuid.UUID
     conversation_id: uuid.UUID
@@ -23,6 +32,10 @@ class MessageBody(BaseModel):
     variant: int
     variant_count: int
     role: Role
+    # Bugün hiçbir uç görsel mesajı açmıyor, bütün mesajlar metin. Görsel alanları #631'de dolacak.
+    kind: Literal["text", "image"]
+    image: ImageOptionsBody | None
+    files: list[MessageFileBody]
     status: MessageStatus
     finish_reason: FinishReason | None
     error_code: str | None
@@ -42,6 +55,9 @@ class MessageBody(BaseModel):
             variant=message.variant,
             variant_count=message.variant_count,
             role=message.role,
+            kind="text",
+            image=None,
+            files=[],
             status=message.status,
             finish_reason=message.finish_reason,
             error_code=message.error_code,
