@@ -96,3 +96,22 @@ async def test_depoya_ulasilamazsa_uyari_yazilir_ve_503_e_doner(
     record = next(record for record in caplog.records if record.message == "storage.unavailable")
     assert record.levelno == logging.WARNING
     assert record.operation == "get"  # type: ignore[attr-defined]
+
+
+async def test_onekteki_nesneler_sayfa_sayfa_listelenir(
+    storage: Storage, pool: StoragePool
+) -> None:
+    store = _store(storage, pool)
+    keys = [storage.key(name) for name in ("a", "b", "c")]
+    for key in keys:
+        await store.put(key, b"x", wait=1)
+
+    try:
+        first = await store.list_page(storage.prefix, after=None, limit=2, wait=1)
+        rest = await store.list_page(storage.prefix, after=first[-1].key, limit=2, wait=1)
+    finally:
+        for key in keys:
+            await store.delete(key, wait=1)
+
+    assert [stored.key for stored in first + rest] == keys
+    assert all(stored.modified_at.tzinfo is not None for stored in first)
