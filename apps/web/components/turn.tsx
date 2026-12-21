@@ -2,13 +2,20 @@
 import { memo, type ReactNode } from "react";
 
 import { isSpendingCode } from "@/lib/credits";
-import { failedText, ratingFailedText, regenerateFailedText } from "@/lib/problem-text";
+import { optionsText } from "@/lib/image-options";
+import {
+  failedText,
+  imageFailedText,
+  ratingFailedText,
+  regenerateFailedText,
+} from "@/lib/problem-text";
 import { type Answer, isSuccessful, type Turn } from "@/lib/turns";
 import { useModelName } from "@/lib/use-models";
 import { useRating } from "@/lib/use-rating";
 import { useVersions } from "@/lib/use-versions";
 
 import { AnswerActions } from "./answer-actions";
+import { ImageResult, ImageWaiting } from "./image-answer";
 import { Markdown } from "./markdown";
 
 type Props = {
@@ -44,12 +51,21 @@ export const TurnView = memo(function TurnView(props: Props) {
         <span className="sr-only">Sen: </span>
         {question}
       </div>
+      {turn.image && (
+        <p className="-mt-4 self-end text-xs text-muted-foreground">
+          Görsel · {optionsText(turn.image)}
+        </p>
+      )}
       <div className="flex flex-col gap-3 leading-7">
         {answer.text && (
           <div>
             <span className="sr-only">Codit AI: </span>
             <Markdown text={answer.text} isStreaming={!isDone} />
           </div>
+        )}
+        {answer.image && answer.status === "generating" && <ImageWaiting image={answer.image} />}
+        {answer.image && workspaceId && isSuccessful(answer) && (
+          <ImageResult workspaceId={workspaceId} image={answer.image} prompt={question} />
         )}
         <AnswerState answer={answer} />
         {answer !== turn.answer && (
@@ -69,6 +85,7 @@ export const TurnView = memo(function TurnView(props: Props) {
             variants={variants}
             onShow={(variant) => void show(variant)}
             isFailed={answer.status === "failed"}
+            isImage={answer.image !== undefined}
             rating={rating}
             modelName={modelName}
             onRate={canRate ? (next) => void rate(next) : undefined}
@@ -97,12 +114,8 @@ function AnswerState({ answer }: { answer: Answer }) {
     case "thinking":
       return <Dots />;
     case "generating":
-      return (
-        <Note>
-          <Dots />
-          Görsel oluşturuluyor.
-        </Note>
-      );
+      // Bekleme kartı süreyi kendisi gösterir.
+      return null;
     case "waiting":
       return (
         <Note>
@@ -110,13 +123,18 @@ function AnswerState({ answer }: { answer: Answer }) {
           Bağlantın koptu ama cevabın hazırlanıyor. Bitince burada görünecek.
         </Note>
       );
-    case "failed":
+    case "failed": {
+      const code = answer.errorCode ?? "unknown";
       return (
         <p role="alert" className="text-sm text-destructive">
-          {failedText(answer.errorCode ?? "unknown")}
+          {answer.image ? imageFailedText(code) : failedText(code)}
         </p>
       );
+    }
     case "finished":
+      if (answer.image) {
+        return isSuccessful(answer) ? null : <Note>Görsel gelmedi. Yeniden oluşturabilirsin.</Note>;
+      }
       if (answer.finishReason === "length") {
         return (
           <Note>

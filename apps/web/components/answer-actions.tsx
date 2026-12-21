@@ -9,6 +9,8 @@ type Props = {
   variants: number;
   onShow: (variant: number) => void;
   isFailed: boolean;
+  // Görselde düğme "Yeniden oluştur" der.
+  isImage: boolean;
   rating: Rating;
   // Yalnızca metni olan cevapta vardır.
   onRate?: (rating: Rating) => void;
@@ -19,7 +21,8 @@ type Props = {
 };
 
 export function AnswerActions(props: Props) {
-  const { variant, variants, onShow, isFailed, rating, onRate, onRegenerate, modelName } = props;
+  const { variant, variants, onShow, isFailed, isImage, rating, onRate, onRegenerate, modelName } =
+    props;
   return (
     <div className="-ml-2 flex flex-wrap items-center gap-1 text-muted-foreground">
       {variants > 1 && (
@@ -50,7 +53,7 @@ export function AnswerActions(props: Props) {
       {onRegenerate && (
         <Button variant="ghost" size="sm" className="font-normal" onClick={onRegenerate}>
           <RotateCcw />
-          {isFailed ? "Yeniden dene" : "Yeniden üret"}
+          {isFailed ? "Yeniden dene" : isImage ? "Yeniden oluştur" : "Yeniden üret"}
         </Button>
       )}
       {modelName && (
