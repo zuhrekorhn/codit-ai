@@ -18,11 +18,14 @@ import pytest
 from codit_platform.db import create_engine
 from httpx2 import ASGITransport, AsyncClient
 from jsonschema import Draft202012Validator
+from media_rows import job_row
 from referencing import Registry, Resource
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from media_jobs_service.adapters.tables import (
+    deleted_accounts,
+    deleted_conversations,
     job_cancellations,
     media_files,
     media_jobs,
@@ -787,5 +790,89 @@ async def test_iptal_govdesi_denetlenir(chat: AsyncClient) -> None:
 async def test_iptali_yalnizca_chat_cagirir(connect: Connect) -> None:
     async with connect({"azp": "media-jobs"}) as client:
         response = await _cancel(client, str(uuid.uuid4()))
+
+    assert _problem(response) == (403, "forbidden")
+
+
+# listConversationsWithMedia: chat'in günlük karşılaştırması için görselli sohbetler.
+
+CONVERSATIONS = "/internal/conversations"
+DAY_AGO = "2026-12-20T12:00:00Z"
+
+
+async def _old_job(engine: AsyncEngine, workspace_id: uuid.UUID) -> uuid.UUID:
+    conversation_id = uuid.uuid4()
+    job_id = await job_row(engine, workspace_id, conversation_id=conversation_id)
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(media_jobs)
+            .where(media_jobs.c.id == job_id)
+            .values(created_at=datetime(2026, 12, 19, tzinfo=UTC))
+        )
+    return conversation_id
+
+
+async def _listed(client: AsyncClient, **params: Any) -> list[tuple[str, str]]:
+    response = await client.get(CONVERSATIONS, params={"created_before": DAY_AGO, **params})
+    assert response.status_code == 200
+    return [(item["conversation_id"], item["workspace_id"]) for item in response.json()["items"]]
+
+
+async def test_eski_isi_olan_sohbet_listelenir_yenisi_listelenmez(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    workspace_id = uuid.uuid4()
+    old = await _old_job(engine, workspace_id)
+    # Yeni işin sohbeti chat'te henüz yazılmamış olabilir.
+    await job_row(engine, workspace_id, conversation_id=uuid.uuid4())
+
+    assert await _listed(chat) == [(str(old), str(workspace_id))]
+
+
+async def test_silinen_sohbet_ve_silinen_hesap_listelenmez(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    kept_workspace, closed_workspace = uuid.uuid4(), uuid.uuid4()
+    kept = await _old_job(engine, kept_workspace)
+    purged = await _old_job(engine, kept_workspace)
+    await _old_job(engine, closed_workspace)
+    async with engine.begin() as connection:
+        await connection.execute(
+            insert(deleted_conversations).values(
+                conversation_id=purged, workspace_id=kept_workspace
+            )
+        )
+        await connection.execute(
+            insert(deleted_accounts).values(workspace_id=closed_workspace, user_id=uuid.uuid4())
+        )
+
+    assert await _listed(chat) == [(str(kept), str(kept_workspace))]
+
+
+async def test_sohbetler_sayfa_sayfa_doner(chat: AsyncClient, engine: AsyncEngine) -> None:
+    workspace_id = uuid.uuid4()
+    conversations = sorted([str(await _old_job(engine, workspace_id)) for _ in range(3)])
+
+    first = await chat.get(CONVERSATIONS, params={"created_before": DAY_AGO, "limit": 2})
+    cursor = first.json()["next_cursor"]
+    rest = await _listed(chat, limit=2, cursor=cursor)
+
+    assert [item["conversation_id"] for item in first.json()["items"]] == conversations[:2]
+    assert [conversation for conversation, _ in rest] == conversations[2:]
+    last = await chat.get(CONVERSATIONS, params={"created_before": DAY_AGO, "cursor": cursor})
+    assert last.json()["next_cursor"] is None
+
+
+async def test_bozuk_imlec_ve_saat_dilimsiz_tarih_reddedilir(chat: AsyncClient) -> None:
+    bad_cursor = await chat.get(CONVERSATIONS, params={"created_before": DAY_AGO, "cursor": "x"})
+    naive = await chat.get(CONVERSATIONS, params={"created_before": "2026-12-20T12:00:00"})
+
+    assert _problem(bad_cursor) == (422, "validation_failed")
+    assert _problem(naive) == (422, "validation_failed")
+
+
+async def test_sohbet_listesini_yalnizca_chat_okur(connect: Connect) -> None:
+    async with connect({"azp": "billing"}) as billing:
+        response = await billing.get(CONVERSATIONS, params={"created_before": DAY_AGO})
 
     assert _problem(response) == (403, "forbidden")

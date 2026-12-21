@@ -22,11 +22,12 @@ user.deleted. Silinen alanın dosyaları olay gelince okunamaz olur, iş kayıtl
 | `POST /internal/jobs/start` | `chat` | İstek metnini alır, görseli üretmeye başlar (202). |
 | `POST /internal/jobs/cancel` | `chat` | Başlamamış işi kapatır, ayrılan yeri geri verir. |
 | `GET /internal/jobs/by-message/{message_id}` | `chat` | İşin son halini döner. |
+| `GET /internal/conversations` | `chat` | Son işi verilen tarihten eski görselli sohbetleri döner. chat günde bir kendi sohbetleriyle karşılaştırır. |
 | `GET /v1/workspaces/{ws}/files/{id}/content` | tarayıcı (gateway'den) | Görseli şifresi çözülmüş olarak döner. Başka çalışma alanına 404. |
 
 İç uçlar Traefik'ten dışarı açılmaz, yalnızca `chat`'in servis token'ını kabul eder. Dosya ucunun cevabında kayıtlı tür, `nosniff`, CSP `sandbox` ve `Cache-Control: private` vardır.
 
-Görseli isteği alan API süreci üretir, çünkü metin yalnızca o görevin belleğinde durur. `media-jobs-worker` görsel üretmez. Olayları gönderir, yarıda kalan işleri süpürür ve eski kayıtları siler.
+Görseli isteği alan API süreci üretir, çünkü metin yalnızca o görevin belleğinde durur. `media-jobs-worker` görsel üretmez. Olayları gönderir, hesap ve sohbet silme olaylarını dinler, yarıda kalan işleri süpürür, silinen dosyaları ve eski kayıtları siler.
 
 ## Ayarlar
 
