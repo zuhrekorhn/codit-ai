@@ -1,0 +1,73 @@
+// Görsel modunun ayarları, adları ve yaklaşık kredisi.
+import type { ImageOptions, MediaEstimate } from "@codit/api-client";
+import { browserClient } from "@codit/api-client/browser";
+import { useEffect, useState } from "react";
+
+export type Aspect = ImageOptions["aspect"];
+export type Quality = ImageOptions["quality"];
+
+export const DEFAULT_IMAGE: ImageOptions = { aspect: "square", quality: "medium" };
+export const ASPECTS: Aspect[] = ["square", "landscape", "portrait"];
+export const QUALITIES: Quality[] = ["low", "medium"];
+
+export const ASPECT_NAMES: Record<Aspect, string> = {
+  square: "Kare",
+  landscape: "Yatay",
+  portrait: "Dikey",
+};
+export const QUALITY_NAMES: Record<Quality, string> = { low: "Düşük", medium: "Orta" };
+
+export function optionsText({ aspect, quality }: ImageOptions) {
+  return `${ASPECT_NAMES[aspect]} · ${QUALITY_NAMES[quality]}`;
+}
+
+// Tutar yukarı yuvarlanır ve bir ondalıkla yazılır: 351 millikredi "~0,4 kredi" olur.
+export function estimateText(millicredits: number) {
+  const tenths = Math.ceil(millicredits / 100) / 10;
+  return `~${tenths.toLocaleString("tr-TR", { minimumFractionDigits: 1 })} kredi`;
+}
+
+export function estimateTip(estimate: MediaEstimate) {
+  const most = Math.ceil(estimate.max_reserved_millicredits / 100) / 10;
+  const amount = most.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  return (
+    `Yaklaşık tutar. Başlarken en fazla ${amount} kredi ayrılır, kalanı geri döner. ` +
+    "Reddedilirse ya da oluşturulamazsa kredi düşmez."
+  );
+}
+
+const ESTIMATE_TIMEOUT_MS = 10_000;
+
+// Altı ayarın (üç oran ve iki kalite) tutarını görsel modu açılınca bir kez alır. Tutar
+// alınamazsa gösterilmez, gönderme yine açıktır.
+export function useImageEstimates(workspaceId: string | null, isOn: boolean) {
+  const [estimates, setEstimates] = useState<Map<string, MediaEstimate>>(new Map());
+  useEffect(() => {
+    if (!workspaceId || !isOn) return;
+    let isLeft = false;
+    const all = ASPECTS.flatMap((aspect) => QUALITIES.map((quality) => ({ aspect, quality })));
+    void Promise.all(all.map((options) => fetchEstimate(workspaceId, options))).then((found) => {
+      if (isLeft) return;
+      const known = found.filter((estimate) => estimate !== null);
+      setEstimates(new Map(known.map((estimate) => [keyOf(estimate.options), estimate])));
+    });
+    return () => void (isLeft = true);
+  }, [workspaceId, isOn]);
+  return (options: ImageOptions) => estimates.get(keyOf(options)) ?? null;
+}
+
+async function fetchEstimate(workspaceId: string, options: ImageOptions) {
+  try {
+    const { data } = await browserClient().GET("/v1/workspaces/{workspace_id}/media/estimate", {
+      signal: AbortSignal.timeout(ESTIMATE_TIMEOUT_MS),
+      params: { path: { workspace_id: workspaceId }, query: { kind: "image", ...options } },
+    });
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function keyOf({ aspect, quality }: ImageOptions) {
+  return `${aspect}/${quality}`;
+}

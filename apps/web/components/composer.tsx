@@ -21,12 +21,15 @@ type Props = {
   // Hazırlanan cevap durdurulabilir. Görsel durdurulamaz, o zaman kapalı Gönder düğmesi görünür.
   canStop: boolean;
   isStopping: boolean;
-  modelPicker: ReactNode;
+  placeholder: string;
+  // Solda: "+" menüsü ve görsel modunun çipleri.
+  tools: ReactNode;
+  // Gönder düğmesinin solunda: model seçici ya da görselin yaklaşık kredisi.
+  beside: ReactNode;
 };
 
 export function Composer(props: Props) {
-  const { inputRef, value, onChange, onSend, onStop, isBusy, canStop, isStopping, modelPicker } =
-    props;
+  const { inputRef, value, onChange, onSend, onStop, isBusy, canStop, isStopping } = props;
   const canSend = !isBusy && value.trim() !== "";
 
   // Telefonda kutu kendiliğinden seçilseydi her sohbet açılışında klavye ekranı kaplardı.
@@ -71,14 +74,16 @@ export function Composer(props: Props) {
         ref={inputRef}
         rows={1}
         aria-label="Mesajın"
-        placeholder="Bir şey sor"
+        placeholder={props.placeholder}
         className="field-sizing-content max-h-52 min-h-9 resize-none bg-transparent px-2 py-1.5 outline-none placeholder:text-muted-foreground"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
       />
-      <div className="flex items-center justify-end gap-1">
-        {modelPicker}
+      <div className="flex items-center gap-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1">{props.tools}</div>
+        <span className="flex-1" />
+        {props.beside}
         {canStop ? (
           <Button
             key="stop"
