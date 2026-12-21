@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import os
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -36,6 +37,10 @@ LIMITS = GeneratorLimits(
     shutdown_save=0.5,
     shutdown_cancel=0.1,
 )
+# asyncio zamanlayıcıyı saatin çözünürlüğü kadar erken uyandırabilir (BaseEventLoop._run_once,
+# _clock_resolution). Windows'ta bu 15,6 ms: 0,3 sn'lik bekleme 0,296 sn ölçülebilir. Süreleri
+# alt sınırla denetleyen testler bu payı düşer.
+EARLY = time.get_clock_info("monotonic").resolution
 CIPHER = AesFileCipher(SecretStr(f"mk1={base64.b64encode(os.urandom(32)).decode()}"))
 
 
@@ -162,7 +167,8 @@ async def test_kapanista_saglayiciyi_bekleyen_gorev_pencere_bitince_interrupted_
     await generators.shutdown()
 
     took = loop.time() - started
-    assert LIMITS.shutdown_provider <= took < LIMITS.shutdown_provider + LIMITS.shutdown_save
+    window = LIMITS.shutdown_provider
+    assert window - EARLY <= took < window + LIMITS.shutdown_save
     assert sorted(results.failed) == sorted((job.id, "interrupted") for job in jobs)
     assert generators.running == 0
 
@@ -217,7 +223,7 @@ async def test_kayda_baslamis_gorev_beklenir_yetismezse_hicbir_sey_yazilmaz() ->
 
     # Depo yazması kesilmedi, kapanışın süresi doldu, görev iptal edildi.
     took = loop.time() - started
-    assert LIMITS.shutdown_save <= took < LIMITS.shutdown_save + LIMITS.shutdown_cancel + 1
+    assert LIMITS.shutdown_save - EARLY <= took < LIMITS.shutdown_save + LIMITS.shutdown_cancel + 1
     assert (results.completed, results.failed) == ([], [])
     assert generators.running == 0
 
