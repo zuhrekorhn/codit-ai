@@ -38,7 +38,10 @@ info:
     valid_from_in_past (422), rule_required (409, default ve trial kuralları silinemez),
     field_locked (422, alan bu durumda değiştirilemez), image_options_incomplete (422,
     görsel modelinin boyut tablosu eksik ya da açık model için ölçülmemiş satır var; cevap
-    rows alanında o satırların oran ve kalitesini taşır).
+    rows alanında o satırların oran ve kalitesini taşır), prompt_too_long (422, sistem promptu
+    tahminin ayırdığı paya sığmıyor), eval_missing (422, hiç yayına girmemiş sürümün soru seti
+    notu yok), already_live (409, sürüm zaten yayında), eval_locked (409, yayına girmiş sürümün
+    notu değişemez).
 
     Admin uçları:
     - Kullanıcı token'ı ister ve roles içinde admin arar; yoksa 403.
@@ -623,6 +626,182 @@ paths:
           description: default ve trial kuralları silinemez (rule_required).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
+  /v1/admin/system-prompts:
+    get:
+      operationId: adminListSystemPrompts
+      summary: Sistem promptunun sürümleri (admin)
+      description: >
+        Yeniden eskiye sıralı. Sürüm sayısı küçük kaldığı için sayfalama yoktur ve metinler de
+        listede gelir, çünkü panel iki sürümün farkını gösterir. Sürüm son kullanıcıya hiçbir
+        yerde gösterilmez.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Sürümler ve metnin sığması gereken token payı.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, max_tokens]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/SystemPrompt" } }
+                  max_tokens:
+                    type: integer
+                    minimum: 1
+                    description: Tahminin sistem promptu için ayırdığı pay. Her sürümün tokens değeri bunu aşamaz.
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+    post:
+      operationId: adminCreateSystemPrompt
+      summary: Yeni sürüm kaydeder, yayına almaz (admin)
+      description: >
+        Numara bir öncekinden bir fazladır, arada boşluk kalmaz. Kaydedilen sürüm değişmez ve
+        silinmez. Yayına almak ayrı bir adımdır (adminPublishSystemPrompt).
+
+        Metindeki satır sonları kaydetmeden önce \n olur. Yalnızca boşluktan oluşan metin
+        422 validation_failed döner. Metin, tahminin ayırdığı paya sığmalıdır, sığmazsa 422
+        prompt_too_long döner. Token sayısı tahminle aynı formülle hesaplanır: 10 + metnin
+        UTF-8 bayt sayısının yarısı, yukarı yuvarlanır.
+
+        İşlem denetim kaydına system_prompt.created olarak yazılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, note]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 8000 }
+                note: { type: string, minLength: 1, maxLength: 500, description: Metnin neden değiştiği. }
+      responses:
+        "201":
+          description: Sürüm kaydedildi.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SystemPrompt" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422":
+          description: Alanlar geçersiz (validation_failed) ya da metin paya sığmıyor (prompt_too_long).
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/PromptTooLongProblem" } } }
+
+  /v1/admin/system-prompts/{version}:
+    parameters:
+      - { $ref: "#/components/parameters/PromptVersion" }
+    get:
+      operationId: adminGetSystemPrompt
+      summary: Tek sürüm (admin)
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Sürüm.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SystemPrompt" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+    patch:
+      operationId: adminUpdateSystemPrompt
+      summary: Soru setinin sonucunu sürüme yazar (admin)
+      description: >
+        Değişebilen tek alan eval_note'tur. Sürüm bir kez yayına girdikten sonra not da
+        değişmez (409 eval_locked), çünkü yayına alma kararı bu nota dayanır. İşlem denetim
+        kaydına system_prompt.eval_noted olarak, eski ve yeni notla yazılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eval_note]
+              properties:
+                eval_note: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        "200":
+          description: Not yazıldı.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SystemPrompt" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Sürüm yayına girmiş, not değişemez (eval_locked).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/system-prompts/{version}/publish:
+    parameters:
+      - { $ref: "#/components/parameters/PromptVersion" }
+    post:
+      operationId: adminPublishSystemPrompt
+      summary: Sürümü yayına alır, eski sürüme dönmek de budur (admin)
+      description: >
+        Yayın geçmişine yeni bir satır eklenir, yayındaki sürüm en son eklenen satırdır.
+        Eski bir sürüme dönmek de bu uçtur: metin kopyalanmaz, numara değişmez.
+
+        Hiç yayına girmemiş bir sürüm için önce soru seti çalıştırılıp sonucu eval_note'a
+        yazılmış olmalıdır, yoksa 422 eval_missing döner. Daha önce yayında olmuş sürüme
+        dönerken bu şart yoktur. Sürüm zaten yayındaysa 409 already_live döner.
+
+        Yeni sürüm bir sonraki cevaptan itibaren bütün model kopyalarında geçerlidir. Başlamış
+        cevaplar başladıkları sürümle biter. İşlem denetim kaydına system_prompt.published
+        olarak, önceki ve yeni sürümle yazılır.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Sürüm yayında.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SystemPrompt" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Sürüm zaten yayında (already_live).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422":
+          description: Soru setinin sonucu yazılmamış (eval_missing).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  /v1/admin/system-prompts/{version}/try:
+    parameters:
+      - { $ref: "#/components/parameters/PromptVersion" }
+    post:
+      operationId: adminTrySystemPrompt
+      summary: Sürümü bir metin modeliyle ve bir soruyla dener (admin)
+      description: >
+        Yalnızca kaydedilmiş sürüm denenir, yayında olması gerekmez. Sürümün metni sistem
+        promptu olarak, soru da kullanıcı mesajı olarak modele gider. Modelin durumu fark
+        etmez ve katalogdaki düşünme ayarı kullanılır.
+
+        Geri kalan her şey adminTryModel ile aynıdır: cevap en fazla 1.000 token olur ve
+        20 saniye beklenir, istek tekrar denenmez, modelin hatası 200 ile error alanında
+        döner. Deneme model.tried olayıyla usage'a yönetici harcaması olarak bildirilir.
+        Görsel modeli için 422 kind_mismatch döner.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model_id, question]
+              properties:
+                model_id: { type: string, format: uuid }
+                question: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        "200":
+          description: Denemenin sonucu. image her zaman null'dır.
+          content: { application/json: { schema: { $ref: "#/components/schemas/TryResult" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404":
+          description: Sürüm ya da model yok.
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422":
+          description: Model metin modeli değil (kind_mismatch) ya da alanlar geçersiz (validation_failed).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "503":
+          description: LiteLLM'e ulaşılamıyor, sürüm denenemedi (service_unavailable).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
   /v1/admin/model/audit-logs:
     get:
       operationId: adminListAuditLogs
@@ -749,8 +928,12 @@ paths:
         pasifleştirildiyse bile cevap üretilir; pasifleştirme yalnızca yeni
         seçimleri etkiler. Fiyat, bu isteğin geldiği andaki fiyattır.
 
-        Sistem promptunu chat göndermez. Metni ve sürümü bu serviste durur, her isteğin
-        başına eklenir. Kullanılan sürüm son olayda system_prompt_version alanında döner.
+        Sistem promptunu chat göndermez. Sürümleri bu serviste durur ve panelden yönetilir
+        (adminListSystemPrompts). Yayındaki sürüm, mesaj için cevap üretileceği kaydedilmeden
+        önce bir kez okunur ve her isteğin başına eklenir. Tekrar deneme ve yedek model aynı
+        sürümü kullanır, cevap sürerken yayına giren sürüm o cevabı değiştirmez. Kullanılan
+        sürüm son olayda system_prompt_version alanında döner. Yayında hiç sürüm yoksa
+        sağlayıcı çağrılmaz ve 503 system_prompt_missing döner.
 
         Düşünme ayarını da chat göndermez. Her model katalogdaki kendi ayarıyla çağrılır,
         yedek model de ana modelin değil kendi ayarını kullanır. Ayar boşsa sağlayıcıya
@@ -947,6 +1130,12 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    PromptVersion:
+      name: version
+      in: path
+      required: true
+      description: Sürüm, ör. v3.
+      schema: { type: string, pattern: "^v[1-9][0-9]*$" }
 
   schemas:
     AdminModel:
@@ -1186,6 +1375,33 @@ components:
                 properties:
                   aspect: { $ref: "common.yaml#/components/schemas/ImageAspect" }
                   quality: { $ref: "common.yaml#/components/schemas/ImageQuality" }
+
+    SystemPrompt:
+      type: object
+      description: Sistem promptunun bir sürümü. Metin ve not değişmez, eval_note yayına kadar değişebilir.
+      required: [version, text, note, eval_note, tokens, is_live, was_live, created_by, created_at, last_published_at]
+      properties:
+        version: { type: string, pattern: "^v[1-9][0-9]*$", description: "Kullanım kaydındaki system_prompt_version ile aynı biçim: v1, v2." }
+        text: { type: string }
+        note: { type: string, description: Metnin neden değiştiği. }
+        eval_note: { type: [string, "null"], description: Soru setinin sonucu. Yazılmadıysa null. }
+        tokens: { type: integer, minimum: 1, description: Metnin tahminde tuttuğu token sayısı. }
+        is_live: { type: boolean, description: Şu an yayında. }
+        was_live: { type: boolean, description: Daha önce ya da şimdi yayında oldu. true ise yayına almak için eval_note gerekmez. }
+        created_by: { type: [string, "null"], format: uuid, description: Kaydeden yönetici. İlk sürümü sistem eklediği için null. }
+        created_at: { type: string, format: date-time }
+        last_published_at: { type: [string, "null"], format: date-time, description: En son yayına alındığı an. Hiç yayına girmediyse null. }
+
+    PromptTooLongProblem:
+      description: >
+        prompt_too_long hatası. Problem'e ek olarak metnin token sayısını ve payı taşır. Başka
+        hata kodlarında bu alanlar yoktur.
+      allOf:
+        - $ref: "common.yaml#/components/schemas/Problem"
+        - type: object
+          properties:
+            tokens: { type: integer, minimum: 1 }
+            max_tokens: { type: integer, minimum: 1 }
 
     ModelSummary:
       type: object

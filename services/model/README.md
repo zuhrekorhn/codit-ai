@@ -145,11 +145,13 @@ Kurallar `domain/selection.py` dosyasında, para hesabı `domain/pricing.py` dos
 
 ### Sistem promptu
 
-Her isteğin başına modele nasıl davranacağını söyleyen bir metin eklenir. Metin ve sürümü `domain/system_prompt.py` dosyasındadır, `chat` bu metni bilmez.
+Her isteğin başına modele nasıl davranacağını söyleyen bir metin eklenir. `chat` bu metni bilmez. Sürümleri `tbl_system_prompts` tablosunda durur ve paneldeki "Sistem promptları" sayfasından yönetilir (#344). Kuralları ve akışı `SCHEMA.md`'de, "Sistem promptu değişikliği" bölümünde yazdım.
 
-Metni değiştirirken sürümü de artırıyorum (`v1`, `v2`). Unutursam `tests/test_system_prompt.py` kırmızı olur. Kullanılan sürüm cevabın son olayında döner, `chat` onu `message.*` olayına koyar ve `usage` kaydeder. Bir metin değişikliğinin maliyete ve hatalara etkisini sürümlere göre karşılaştırabilirim.
+Yeni sürüm kaydetmek onu yayına almaz. Önce sürümü bir modelle deniyorum, sonra soru setini çalıştırıp sonucunu sürüme not ediyorum. Not yazılmamış sürüm yayına alınamaz. Eski sürüme dönmek, onu yeniden yayına almaktır.
 
-Tahminde metin için 500 token ayrılır. Metin bu payı aşarsa yine aynı test dosyası kırmızı olur.
+Kullanılan sürüm cevabın son olayında döner, `chat` onu `message.*` olayına koyar ve `usage` kaydeder. Bir metin değişikliğinin maliyete ve hatalara etkisini sürümlere göre karşılaştırabilirim. Sürüm son kullanıcıya hiçbir yerde gösterilmez.
+
+Tahminde metin için 500 token ayrılır. Bu paya sığmayan metin kaydedilemez.
 
 ### Tutar sınırı
 
