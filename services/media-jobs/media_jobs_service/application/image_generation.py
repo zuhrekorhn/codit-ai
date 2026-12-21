@@ -3,7 +3,8 @@ kapanması").
 
 Sonucun sınıfı, ne zaman belli olduğuna göre seçilir. Görsel gelmeden önceki hatalar rejected,
 provider_error, timeout ya da interrupted olur. Görsel geldikten sonraki her hata save_failed
-olur, çünkü sağlayıcı ücreti almıştır. Tutarlar domain/amounts.py'de.
+olur, çünkü sağlayıcı ücreti almıştır. Sağlayıcının 200 ile verdiği ama okunamayan cevap da
+save_failed'dir. Tutarlar domain/amounts.py'de.
 
 İstek metni yalnızca bu görevin belleğinde durur. Log'a işin kimliği ve hatanın türü yazılır,
 hatanın mesajı yazılmaz.
@@ -25,11 +26,14 @@ from media_jobs_service.domain.job import ErrorCode, Job
 from media_jobs_service.ports.file_cipher import FileCipher
 from media_jobs_service.ports.file_store import FileStore
 from media_jobs_service.ports.image_provider import (
+    ImageInterruptedError,
     ImageProvider,
     ImageProviderError,
     ImageRejectedError,
     ImageRequest,
     ImageResult,
+    ImageTimedOutError,
+    ImageUnreadableError,
 )
 from media_jobs_service.ports.job_results import JobResults, NewFile, ResultRejectedError
 from media_jobs_service.ports.unavailable import UnavailableError
@@ -88,6 +92,8 @@ class ImageGeneration:
         self._timeout: asyncio.Timeout | None = None
         self._interrupted = False
         self._result: ImageResult | None = None
+        # Okunamayan cevabın token sayıları. Görsel yok ama ücret alınmıştır.
+        self._unreadable = NO_USAGE
         # Depoya yazma denendiyse nesne var olabilir.
         self._stored = False
 
@@ -116,7 +122,7 @@ class ImageGeneration:
     async def _run(self) -> None:
         generated = await self._generate()
         if not isinstance(generated, ImageResult):
-            await self._close(generated)
+            await self._close(generated, self._unreadable)
             return
         self._result = generated
         file = await self._store_file(generated.data)
@@ -149,6 +155,14 @@ class ImageGeneration:
             return "rejected"
         except ImageProviderError:
             return "provider_error"
+        except ImageTimedOutError:
+            return "timeout"
+        except ImageInterruptedError:
+            return "interrupted"
+        except ImageUnreadableError as error:
+            logger.warning("media.unreadable_answer", extra=self._extra())
+            self._unreadable = Usage(error.input_tokens, error.output_tokens)
+            return "save_failed"
         except TimeoutError:
             if self._timeout is None or not self._timeout.expired():
                 raise
