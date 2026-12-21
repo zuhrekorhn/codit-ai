@@ -17,7 +17,7 @@ ENTRYPOINT = ROOT / "infra" / "storage" / "entrypoint.sh"
 
 # storage ağına katılabilecek servisler. Başka bir servis eklenirse iç portlara kimliksiz
 # ulaşabilir.
-STORAGE_NETWORK_MEMBERS = {"storage", "media-jobs"}
+STORAGE_NETWORK_MEMBERS = {"storage", "media-jobs", "media-jobs-worker"}
 
 DISABLED_PARTS = {
     "-master.telemetry=false",

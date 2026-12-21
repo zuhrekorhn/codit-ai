@@ -19,3 +19,8 @@ class JobStartedError(Exception):
 
 class JobClosedError(Exception):
     """İş bitti ya da hiç başlamadan kapandı (409 job_closed). chat olayı bekler."""
+
+
+class MediaFileNotFoundError(Exception):
+    """Dosya yok, başka çalışma alanının, silinmiş ya da okunamıyor (404). Adı yerleşik
+    FileNotFoundError ile karışmasın diye böyle."""

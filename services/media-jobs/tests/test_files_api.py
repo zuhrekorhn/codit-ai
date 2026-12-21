@@ -1,0 +1,289 @@
+"""getFileContent: dosyanın kendisi. Gerçek uygulama, PostgreSQL ve dosya deposuyla."""
+
+import base64
+import logging
+import os
+import uuid
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import Any
+
+import pytest
+from codit_platform.db import create_engine
+from httpx2 import ASGITransport, AsyncClient
+from pydantic import SecretStr
+from sqlalchemy import insert, update
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from media_jobs_service.adapters.file_cipher import AesFileCipher
+from media_jobs_service.adapters.tables import media_files, metadata
+from media_jobs_service.config import MediaJobsApiSettings
+from media_jobs_service.main import create_app
+
+pytestmark = pytest.mark.anyio
+
+# Kök conftest.py'deki Storage. mypy bu servisi ayrı incelediği için o tip buradan görünmüyor.
+Storage = Any
+MASTER_KEYS = f"mk1={base64.b64encode(os.urandom(32)).decode()}"
+WORKSPACE = uuid.uuid4()
+# Küçük ama gerçek bir PNG'nin başı. Tür satırdan gelir, içerik yalnızca geri dönmeli.
+PNG = b"\x89PNG\r\n\x1a\n" + os.urandom(2000)
+
+
+class _FakeVerifier:
+    def __init__(self, claims: dict[str, Any]) -> None:
+        self.claims = claims
+        self.verified = 0
+
+    async def verify(self, token: str) -> dict[str, Any]:
+        self.verified += 1
+        return {"sub": "kc", **self.claims}
+
+
+@pytest.fixture
+async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
+    engine = create_engine(empty_database_url)
+    async with engine.begin() as connection:
+        await connection.run_sync(metadata.create_all)
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture
+def keys(storage: Storage) -> Iterator[list[str]]:
+    """Testin depoya yazdığı nesneler. Adları satırın kuralına uyduğu için önekleri yok."""
+    written: list[str] = []
+    yield written
+    for key in written:
+        storage.client.delete_object(Bucket=storage.bucket, Key=key)
+
+
+def _settings(engine: AsyncEngine, storage: Storage, **changes: str) -> MediaJobsApiSettings:
+    return MediaJobsApiSettings.model_validate(
+        {
+            "MEDIA_JOBS_DATABASE_URL": engine.url.render_as_string(hide_password=False),
+            "KEYCLOAK_URL": "http://keycloak",
+            "KEYCLOAK_ISSUER": "http://keycloak/realms/codit",
+            "KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET": "sir",
+            "MODEL_URL": "http://model",
+            "BILLING_URL": "http://billing",
+            "MEDIA_JOBS_STORAGE_ENDPOINT": storage.settings.endpoint,
+            "MEDIA_JOBS_STORAGE_BUCKET": storage.bucket,
+            "MEDIA_JOBS_STORAGE_ACCESS_KEY": storage.settings.access_key.get_secret_value(),
+            "MEDIA_JOBS_STORAGE_SECRET_KEY": storage.settings.secret_key.get_secret_value(),
+            "MEDIA_JOBS_MASTER_KEYS": MASTER_KEYS,
+        }
+        | changes
+    )
+
+
+type Connect = Callable[..., AbstractAsyncContextManager[AsyncClient]]
+
+
+@pytest.fixture
+def connect(engine: AsyncEngine, storage: Storage) -> Connect:
+    @asynccontextmanager
+    async def connect(
+        claims: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+        **settings: str,
+    ) -> AsyncIterator[AsyncClient]:
+        app = create_app(_settings(engine, storage, **settings))
+        app.state.token_verifier = _FakeVerifier(
+            claims or {"uid": str(uuid.uuid4()), "wids": [str(WORKSPACE)], "roles": []}
+        )
+        async with (
+            app.router.lifespan_context(app),
+            AsyncClient(
+                transport=ASGITransport(app),
+                base_url="http://media-jobs",
+                headers={"Authorization": "Bearer t-1"} if headers is None else headers,
+            ) as client,
+        ):
+            client.app = app  # type: ignore[attr-defined]
+            yield client
+
+    return connect
+
+
+async def _stored(
+    engine: AsyncEngine,
+    storage: Storage,
+    keys: list[str],
+    content: bytes = PNG,
+    *,
+    workspace_id: uuid.UUID = WORKSPACE,
+    content_type: str = "image/png",
+) -> uuid.UUID:
+    """Şifrelenip depoya yazılmış, satırı olan bir dosya."""
+    file_id = uuid.uuid4()
+    key = f"{workspace_id}/{file_id}"
+    sealed = await AesFileCipher(SecretStr(MASTER_KEYS)).seal(file_id, content)
+    storage.client.put_object(Bucket=storage.bucket, Key=key, Body=sealed.content)
+    keys.append(key)
+    async with engine.begin() as connection:
+        await connection.execute(
+            insert(media_files).values(
+                id=file_id,
+                workspace_id=workspace_id,
+                origin="uploaded",
+                object_key=key,
+                content_type=content_type,
+                size_bytes=len(content),
+                width=1,
+                height=1,
+                key_encrypted=sealed.key_encrypted,
+                master_key_id=sealed.master_key_id,
+            )
+        )
+    return file_id
+
+
+def _path(file_id: uuid.UUID, workspace_id: uuid.UUID = WORKSPACE) -> str:
+    return f"/v1/workspaces/{workspace_id}/files/{file_id}/content"
+
+
+async def test_dosya_sifresi_cozulmus_ve_guvenli_basliklarla_doner(
+    engine: AsyncEngine, storage: Storage, keys: list[str], connect: Connect
+) -> None:
+    file_id = await _stored(engine, storage, keys)
+
+    async with connect() as client:
+        response = await client.get(_path(file_id))
+
+    assert response.status_code == 200
+    assert response.content == PNG
+    assert response.headers["content-type"] == "image/png"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["content-security-policy"] == "sandbox; default-src 'none'"
+    assert response.headers["cache-control"] == "private, max-age=300"
+    assert response.headers["cross-origin-resource-policy"] == "same-origin"
+    assert "content-disposition" not in response.headers
+
+
+@pytest.mark.parametrize(
+    ("content_type", "extension"), [("image/png", "png"), ("image/webp", "webp")]
+)
+async def test_indirme_isteginde_dosya_adi_gelir(
+    engine: AsyncEngine,
+    storage: Storage,
+    keys: list[str],
+    connect: Connect,
+    content_type: str,
+    extension: str,
+) -> None:
+    file_id = await _stored(engine, storage, keys, content_type=content_type)
+
+    async with connect() as client:
+        response = await client.get(_path(file_id), params={"download": "true"})
+
+    assert response.headers["content-type"] == content_type
+    assert (
+        response.headers["content-disposition"] == f'attachment; filename="{file_id}.{extension}"'
+    )
+
+
+async def test_baska_calisma_alaninin_dosyasi_bulunmaz(
+    engine: AsyncEngine, storage: Storage, keys: list[str], connect: Connect
+) -> None:
+    other = uuid.uuid4()
+    file_id = await _stored(engine, storage, keys, workspace_id=other)
+
+    async with connect() as client:
+        # Kullanıcı o alanın üyesi değil.
+        not_member = await client.get(_path(file_id, other))
+        # Kullanıcının kendi alanının adresiyle başka alanın dosyası.
+        wrong_place = await client.get(_path(file_id))
+
+    for response in (not_member, wrong_place):
+        assert (response.status_code, response.json()["code"]) == (404, "not_found")
+
+
+async def test_silinen_dosya_bulunmaz(
+    engine: AsyncEngine, storage: Storage, keys: list[str], connect: Connect
+) -> None:
+    file_id = await _stored(engine, storage, keys)
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(media_files)
+            .where(media_files.c.id == file_id)
+            .values(deleted_at=media_files.c.created_at, key_encrypted=None, master_key_id=None)
+        )
+
+    async with connect() as client:
+        response = await client.get(_path(file_id))
+
+    assert response.status_code == 404
+
+
+async def test_misafir_oturumu_tokena_bakilmadan_404_alir(
+    engine: AsyncEngine, storage: Storage, keys: list[str], connect: Connect
+) -> None:
+    file_id = await _stored(engine, storage, keys)
+
+    async with connect(headers={"X-Trial-Token": "misafir"}) as client:
+        guest = await client.get(_path(file_id))
+        verified = client.app.state.token_verifier.verified  # type: ignore[attr-defined]
+    async with connect(headers={}) as client:
+        anonymous = await client.get(_path(file_id))
+
+    assert (guest.status_code, guest.json()["code"]) == (404, "not_found")
+    assert verified == 0
+    assert anonymous.status_code == 401
+
+
+@pytest.mark.parametrize("damage", ["missing", "short", "tampered"])
+async def test_okunamayan_dosya_404_doner_ve_hata_log_u_yazar(
+    engine: AsyncEngine,
+    storage: Storage,
+    keys: list[str],
+    connect: Connect,
+    damage: str,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    file_id = await _stored(engine, storage, keys)
+    key = f"{WORKSPACE}/{file_id}"
+    if damage == "missing":
+        storage.client.delete_object(Bucket=storage.bucket, Key=key)
+    else:
+        body = storage.client.get_object(Bucket=storage.bucket, Key=key)["Body"].read()
+        changed = body[:-1] if damage == "short" else body[:-1] + bytes([body[-1] ^ 1])
+        storage.client.put_object(Bucket=storage.bucket, Key=key, Body=changed)
+
+    async with connect() as client:
+        response = await client.get(_path(file_id))
+
+    assert response.status_code == 404
+    record = next(r for r in caplog.records if r.message == "files.unreadable")
+    assert record.levelno == logging.ERROR
+    assert record.file_id == str(file_id)  # type: ignore[attr-defined]
+
+
+async def test_ana_anahtar_ayarda_yoksa_503_doner(
+    engine: AsyncEngine,
+    storage: Storage,
+    keys: list[str],
+    connect: Connect,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    file_id = await _stored(engine, storage, keys)
+    other = f"mk2={base64.b64encode(os.urandom(32)).decode()}"
+
+    async with connect(MEDIA_JOBS_MASTER_KEYS=other) as client:
+        response = await client.get(_path(file_id))
+
+    assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
+    record = next(r for r in caplog.records if r.message == "files.master_key_missing")
+    assert record.levelno == logging.ERROR
+    assert record.master_key_id == "mk1"  # type: ignore[attr-defined]
+
+
+async def test_depoya_ulasilamazsa_503_doner(
+    engine: AsyncEngine, storage: Storage, keys: list[str], connect: Connect
+) -> None:
+    file_id = await _stored(engine, storage, keys)
+
+    async with connect(MEDIA_JOBS_STORAGE_ENDPOINT="http://127.0.0.1:9") as client:
+        response = await client.get(_path(file_id))
+
+    assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
