@@ -6,11 +6,14 @@ RabbitMQ, Redis ve dosya deposu testleri de aynı şekilde Docker'dakilere bağl
 Yerelde bunlardan biri kapalıysa onun testleri atlanır. CI'da atlanmaz, hata verir.
 """
 
+import functools
 import gc
 import os
 import secrets
 import socket
 import subprocess
+import sys
+import typing
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, NoReturn
@@ -114,14 +117,45 @@ def redis_url() -> str:
     return f"redis://{auth}127.0.0.1:6379/15"
 
 
+@pytest.fixture(autouse=True)
+def _clear_app_caches() -> Iterator[None]:
+    """Test bitince FastAPI'nin ve typing'in lru_cache'lerini boşaltır.
+
+    FastAPI bir bağımlılığın async mı, generator mı olduğunu fonksiyonun kendisini anahtar yapan
+    lru_cache'lerde saklar (her biri 4096 kayıt). Bizim bağımlılıklarımız create_app içinde
+    kurulan closure'lar, her biri o uygulamanın bütün nesnelerini (engine, istemciler, boto3)
+    tutar. Canlıda uygulama bir kez kurulur, sorun yok. Testlerde her test yeni bir uygulama
+    kurar ve önbellek binlerce eski uygulamayı bellekte tutar. Bu temizlik yokken izlenen nesne
+    sayısı takımın ortasında 4,2 milyona çıkıyor, tam çöp toplama turu 2 saniye sürüyordu.
+    Temizlikle tepe 0,8 milyon, en uzun tur 0,4 saniye.
+
+    typing de Annotated[..., Depends(bağımlılık)] ifadelerini kendi lru_cache'lerinde saklar
+    (her biri 128 kayıt). O önbellek de closure'ı ve onunla birlikte uygulamayı tutar.
+
+    FastAPI'nin önbellekleri adlarıyla değil türleriyle bulunur. FastAPI onları yeniden
+    adlandırsa da temizlik sürer. Önbellekler başka bir yere taşınırsa
+    tests/fixtures/test_app_caches.py düşer.
+    """
+    yield
+    for clear in getattr(typing, "_cleanups", ()):
+        clear()
+    for name, module in list(sys.modules.items()):
+        if name != "fastapi" and not name.startswith("fastapi."):
+            continue
+        for value in list(vars(module).values()):
+            if isinstance(value, functools._lru_cache_wrapper):
+                value.cache_clear()
+
+
 @pytest.fixture
 def no_gc_pause() -> Iterator[None]:
     """Test sürerken Python'un çöp toplayıcısı çalışmaz.
 
-    Bütün testler tek süreçte koşar. Takımın sonlarına doğru bellekte milyonlarca nesne birikir.
-    Tam bir çöp toplama turu CI'da 2,5 saniye sürdü ve o sürede olay döngüsü durdu. Kısa süre
-    sınırıyla aynı anda çok istek gönderen testler bu duraklamada düşüyordu. Fixture testin
-    ölçtüğü şeyi değiştirmez, yalnızca test sürecinin kendi duraklamasını kaldırır.
+    Bütün testler tek süreçte koşar. FastAPI önbellekleri eski uygulamaları tutarken
+    (_clear_app_caches) tam bir çöp toplama turu CI'da 2,5 saniye sürdü ve o sürede olay
+    döngüsü durdu. Kısa süre sınırıyla aynı anda çok istek gönderen testler bu duraklamada
+    düşüyordu. Tur artık kısa, ama bu testler yüz milisaniyelik bir duraklamaya da duyarlı.
+    Fixture testin ölçtüğü şeyi değiştirmez, yalnızca test sürecinin kendi duraklamasını kaldırır.
     """
     enabled = gc.isenabled()
     gc.disable()
