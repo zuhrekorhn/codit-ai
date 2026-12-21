@@ -22,19 +22,24 @@ import pytest
 from codit_platform.db import create_engine
 from codit_platform.telemetry import configure_telemetry
 from httpx2 import ASGITransport, AsyncClient
+from media_fakes import FakeImageProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from media_jobs_service import main
-from media_jobs_service.adapters.fake_images import FakeImageProvider
 from media_jobs_service.adapters.sql_jobs import SqlJobs
 from media_jobs_service.adapters.sql_stale_jobs import SqlStaleJobs
 from media_jobs_service.adapters.tables import media_files, media_jobs, metadata, outbox
 from media_jobs_service.config import MediaJobsApiSettings
 from media_jobs_service.domain.job import JobRequest, PriceCopy
-from media_jobs_service.ports.image_provider import ImageProviderError, ImageRequest, ImageResult
+from media_jobs_service.ports.image_provider import (
+    ImageProvider,
+    ImageProviderError,
+    ImageRequest,
+    ImageResult,
+)
 from media_jobs_service.ports.jobs import Opened
 from media_jobs_service.ports.media_costs import MediaCost
 
@@ -130,14 +135,19 @@ def keys(storage: Storage) -> Iterator[None]:
 
 
 type Connect = Callable[..., AbstractAsyncContextManager[AsyncClient]]
+# Testlerin varsayılan sağlayıcısı. Durumu yok, testler arasında paylaşılabilir.
+FAKE_PROVIDER = FakeImageProvider()
 
 
 @pytest.fixture
 def connect(engine: AsyncEngine, storage: Storage, services: Services, keys: None) -> Connect:
     @asynccontextmanager
     async def connect(
-        spans: InMemorySpanExporter | None = None, **settings: str
+        spans: InMemorySpanExporter | None = None,
+        provider: ImageProvider | None = FAKE_PROVIDER,
+        **settings: str,
     ) -> AsyncIterator[AsyncClient]:
+        """provider=None: uygulama sağlayıcıyı ayarlardan kendisi kurar."""
         values = {
             "MEDIA_JOBS_DATABASE_URL": engine.url.render_as_string(hide_password=False),
             "KEYCLOAK_URL": "http://keycloak",
@@ -153,11 +163,15 @@ def connect(engine: AsyncEngine, storage: Storage, services: Services, keys: Non
             "MEDIA_JOBS_IMAGE_PROVIDER": "fake",
         }
         validated = MediaJobsApiSettings.model_validate(values | settings)
-        app = main.create_app(validated, transport=httpx2.MockTransport(services))
+        app = main.create_app(
+            validated,
+            transport=httpx2.MockTransport(services),
+            provider=provider,
+        )
         app.state.token_verifier = _FakeVerifier()
         if spans is not None:
-            provider = configure_telemetry(app, service="media-jobs", settings=validated)
-            provider.add_span_processor(SimpleSpanProcessor(spans))
+            tracing = configure_telemetry(app, service="media-jobs", settings=validated)
+            tracing.add_span_processor(SimpleSpanProcessor(spans))
         async with (
             app.router.lifespan_context(app),
             AsyncClient(
@@ -250,7 +264,7 @@ async def test_gorsel_uretilir_kaydedilir_ve_kullaniciya_sifresi_cozulmus_doner(
 
 
 async def test_baslamis_is_ikinci_kez_baslatilmaz(connect: Connect, engine: AsyncEngine) -> None:
-    async with connect(MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR="hang") as client:
+    async with connect(provider=FakeImageProvider("hang")) as client:
         job = await _reserved(client)
         first = await _start(client, job)
 
@@ -328,7 +342,7 @@ async def test_model_pasiflestiyse_is_kapanir_ve_rezerv_iptal_edilir(
 async def test_surecte_yer_yoksa_503_doner_ve_is_reserved_kalir(
     connect: Connect, engine: AsyncEngine
 ) -> None:
-    async with connect(MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR="hang", MEDIA_JOBS_MAX_RUNNING="1") as client:
+    async with connect(provider=FakeImageProvider("hang"), MEDIA_JOBS_MAX_RUNNING="1") as client:
         first, second = await _reserved(client), await _reserved(client)
         assert (await _start(client, first)).status_code == 202
 
@@ -345,7 +359,7 @@ async def test_surecte_yer_yoksa_503_doner_ve_is_reserved_kalir(
 async def test_sahte_saglayici_acilista_uyari_yazar(
     connect: Connect, caplog: pytest.LogCaptureFixture
 ) -> None:
-    async with connect(MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR="reject"):
+    async with connect(provider=None, MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR="reject"):
         pass
 
     record = next(r for r in caplog.records if r.message == "media.fake_provider_enabled")
@@ -370,14 +384,9 @@ async def test_rezervi_gelmemis_is_503_alir(connect: Connect, engine: AsyncEngin
     assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
 
 
-@pytest.fixture
-def slow_images(monkeypatch: pytest.MonkeyPatch) -> None:
+def _slow() -> FakeImageProvider:
     """Görsel 0,3 saniyede üretilir: geç kalan istek işi running bulur."""
-
-    def provider(behavior: Any) -> FakeImageProvider:
-        return FakeImageProvider(behavior, delay=0.3)
-
-    monkeypatch.setattr(main, "FakeImageProvider", provider)
+    return FakeImageProvider(delay=0.3)
 
 
 async def _count(engine: AsyncEngine, table: Any) -> int:
@@ -385,11 +394,10 @@ async def _count(engine: AsyncEngine, table: Any) -> int:
         return len((await connection.execute(select(table))).all())
 
 
-@pytest.mark.usefixtures("slow_images")
 async def test_ayni_anda_gelen_iki_baslatma_tek_gorsel_uretir(
     connect: Connect, engine: AsyncEngine, services: Services
 ) -> None:
-    async with connect() as client:
+    async with connect(provider=_slow()) as client:
         job = await _reserved(client)
         # İkisi de işi reserved görüp modeli sorduktan sonra running yapmaya çalışır.
         services.during_estimate = asyncio.Barrier(2).wait
@@ -445,11 +453,10 @@ async def test_baslatma_surerken_kapanan_is_baslamaz(
     assert later.status_code == 202
 
 
-@pytest.mark.usefixtures("slow_images")
 async def test_baslamis_is_iptal_edilemez_ve_suruculer_dokunmaz(
     connect: Connect, engine: AsyncEngine
 ) -> None:
-    async with connect() as client:
+    async with connect(provider=_slow()) as client:
         job = await _reserved(client)
         assert (await _start(client, job)).status_code == 202
 
@@ -518,13 +525,12 @@ async def test_istegin_metni_uretimde_hicbir_yere_yazilmaz(
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    if error is not None:
-        monkeypatch.setattr(main, "FakeImageProvider", lambda behavior: _LeakyProvider(error))
     caplog.set_level(logging.DEBUG)
     spans = InMemorySpanExporter()
     prompt = f"{SECRET} deniz kenarında"
 
-    async with connect(spans) as client:
+    provider = None if error is None else _LeakyProvider(error)
+    async with connect(spans, provider) as client:
         job = await _reserved(client, prompt)
         started = await _start(client, job, prompt)
         row = await _closed(engine, job)

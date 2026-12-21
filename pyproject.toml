@@ -94,6 +94,7 @@ plugins = ["pydantic.mypy"]
 addopts = "-ra --strict-markers --strict-config --import-mode=importlib"
 testpaths = ["tests", "libs", "services"]
 # scripts/ altındaki sınav betikleri birbirini ve testler onları adıyla import eder.
-pythonpath = ["scripts"]
+# media-jobs'un sahte görsel sağlayıcısı yalnızca testlerde vardır (tests/support/media_fakes.py).
+pythonpath = ["scripts", "services/media-jobs/tests/support"]
 # Test adları Türkçe. Bu ayar olmadan pytest hata çıktısında Türkçe harfleri okunmaz kodlarla yazıyor.
 disable_test_id_escaping_and_forfeit_all_rights_to_community_support = true

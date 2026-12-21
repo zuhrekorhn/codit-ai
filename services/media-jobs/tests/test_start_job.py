@@ -12,9 +12,9 @@ from datetime import UTC, datetime
 from typing import Any, cast
 
 import pytest
+from media_fakes import FakeImageProvider
 from pydantic import SecretStr
 
-from media_jobs_service.adapters.fake_images import FakeImageProvider
 from media_jobs_service.adapters.file_cipher import AesFileCipher
 from media_jobs_service.application.errors import JobClosedError, JobNotFoundError
 from media_jobs_service.application.image_generation import GenerationParts, GeneratorLimits
