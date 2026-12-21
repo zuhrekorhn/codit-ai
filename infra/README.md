@@ -255,8 +255,8 @@ Panonun en altındaki iki satır `media-jobs`'u gösterir. Değerleri `media-job
 |---|---|---|
 | En eski bekleyen görsel işi | Turuncu 4 dakika, kırmızı 6 dakika. Süpürme 2 dakikadan eski işi kapatır, turlar arasında 4 dakikaya kadar beklemek olağan. | "Arka plan işleri" tablosunda `sweep_unstarted` ilerliyor mu, worker çalışıyor mu. |
 | En eski çalışan görsel işi | Turuncu 8 dakika, kırmızı 10 dakika. İş en geç 285 saniyede kapanır, takılanı süpürme 6 dakikada kapatır. | `sweep_interrupted` ilerliyor mu, worker'ın log'unda `files.delete_failed` var mı. |
-| Görsel sağlayıcı hatası | Son bir saatte sağlayıcıya giden görsellerin %5'i hata ya da zaman aşımıyla bitti. Kırmızı %20. | Sahte sağlayıcıda `MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR` ayarına, gerçek sağlayıcıda (#354) onun durumuna bakarım. |
-| Görsel servisinin hataları | Son bir saatte okunamayan dosya, iptal edilemeyen rezerv ya da deponun reddettiği istek log'a yazıldı. | Aşağıdaki sorguyla satırların kendisine bakarım. |
+| Görsel sağlayıcı hatası | Son bir saatte sağlayıcıya giden görsellerin %5'i hata ya da zaman aşımıyla bitti. Kırmızı %20. | `media.provider_answered` satırlarının `status` ve `error_type` alanlarına bakarım. Yerelde görsel kuralında bir hata modeli (`fake-image-*`) seçili kalmış olabilir, gerçek sağlayıcıda onun durum sayfasına bakarım. |
+| Görsel servisinin hataları | Son bir saatte okunamayan dosya, iptal edilemeyen rezerv, deponun reddettiği istek ya da LiteLLM'e gittikten sonra cevap gelmeden kopan görsel isteği log'a yazıldı. | Aşağıdaki sorguyla satırların kendisine bakarım. |
 
 Log satırlarını Grafana'da Explore → Loki'de şöyle ararım (olay adını değiştirerek):
 
@@ -266,7 +266,7 @@ Log satırlarını Grafana'da Explore → Loki'de şöyle ararım (olay adını 
 
 "Son bir saatte kapanan görsel işleri" grafiğini okurken:
 
-- `not_started` kullanıcının iptalinden, `interrupted` servis kapanırken yarıda kalan görselden de gelir. Bunlar tek başına arıza değildir.
+- `not_started` kullanıcının iptalinden, `interrupted` servis kapanırken yarıda kalan görselden de gelir. Bunlar tek başına arıza değildir. `interrupted`'ın bir kısmı da LiteLLM'e giden isteğin cevap gelmeden kopmasıdır. Onları "Görsel servisinin hataları" kartı ayrıca sayar (`media.provider_answered`, `outcome="interrupted"`).
 - Sağlayıcının durumunu `provider_error`, `timeout` ve `rejected` gösterir. `rejected` çoğunlukla isteğin içeriği yüzündendir, oran kartına girmez.
 - Süpürmenin kendi kapattığı işlerin sayısı worker'ın log'undaki `media.jobs_swept` satırındadır.
 

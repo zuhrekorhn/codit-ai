@@ -1,4 +1,4 @@
-"""Görseli üreten sağlayıcı. Gerçeği adapters/litellm_images.py, sahtesi adapters/fake_images.py.
+"""Görseli üreten sağlayıcı. Gerçeği adapters/litellm_images.py, testlerinki tests/support'ta.
 
 Süreyi uygulama koyar, adapter kendi zaman aşımını koymaz. İstek metni hiçbir hatanın mesajında,
 log'da ya da repr'de görünmez. Hatalar zincirsiz fırlatılır (__cause__ ve __context__ boş), çünkü

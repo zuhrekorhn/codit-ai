@@ -1,15 +1,11 @@
-"""Sahte görsel sağlayıcısı (adapters/fake_images.py)."""
+"""Testlerin sahte görsel sağlayıcısı (tests/support/media_fakes.py)."""
 
 import asyncio
 import zlib
 
 import pytest
+from media_fakes import PROMPT_TOKENS, FakeImageProvider
 
-from media_jobs_service.adapters.fake_images import (
-    FAKE_BEHAVIORS,
-    PROMPT_TOKENS,
-    FakeImageProvider,
-)
 from media_jobs_service.domain.image_file import content_type_of, png_dimensions
 from media_jobs_service.ports.image_provider import (
     ImageProviderError,
@@ -96,11 +92,6 @@ async def test_takilan_davranis_iptal_edilene_kadar_bekler() -> None:
 def test_istek_metni_ve_dosya_repr_de_gorunmez() -> None:
     assert SECRET not in repr(_request())
     assert "gizli-bayt" not in repr(ImageResult(b"\x89PNG gizli-bayt", 1, 2))
-
-
-def test_davranislar_compose_daki_adlarla_ayni() -> None:
-    # Ayar bu adlardan birini alır (MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR).
-    assert FAKE_BEHAVIORS == ("ok", "no_usage", "reject", "error", "slow", "hang")
 
 
 async def test_bekleme_her_davranistan_once_gelir() -> None:

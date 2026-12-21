@@ -70,6 +70,7 @@ Görsel isteğini `media-jobs` gönderiyor, `model` değil. Metin yalnızca gör
 ## Gerçek anahtarlar gelince yapılacaklar
 - Her sağlayıcıda API verisinin model eğitiminde kullanılmadığını ve ne kadar saklandığını kontrol etmek (`docs/ARCHITECTURE.md`, hukuki kontrol listesindeki "sağlayıcı veri ayarları").
 - Anahtarı `.env`'e koymak ve `config.yaml`'da `os.environ/...` ile okumak. Anahtar ayar dosyasına yazılmaz.
+- Görsel modelini gerçek anahtarla bir kez denemek (tahmini 0,03 $). Bakılacaklar: katalogdaki fiyat OpenAI'ın fiyat listesiyle aynı mı; `output_tokens` katalogdaki `expected_output_tokens` ile aynı mı; `input_tokens` metnin bayt sayısı + 50'yi geçiyor mu; `usage` ayrıntılarında çıkışta metin token'ı var mı; reddedilen isteğin ücreti var mı (OpenAI'ın kullanım panelinden) ve redden sonra LiteLLM'in log'unda metin görünüyor mu; desteklenmeyen boyut (ör. `512x512`) hangi türle dönüyor.
 
 ## Sonuçlar
 - Artı: LiteLLM'in kendi durumu yok. Açıp kapatmak ve sürümünü yükseltmek kolay.

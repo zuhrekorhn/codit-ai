@@ -1,13 +1,12 @@
 """media-jobs'un dosya ayarları (config.py)."""
 
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 import yaml
 from pydantic import ValidationError
 
-from media_jobs_service.adapters.fake_images import FAKE_BEHAVIORS
 from media_jobs_service.config import MediaJobsApiSettings, StorageSettings
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -23,7 +22,8 @@ REQUIRED = {
     "MEDIA_JOBS_STORAGE_ACCESS_KEY": "erisim-anahtari",
     "MEDIA_JOBS_STORAGE_SECRET_KEY": "gizli-anahtar",
     "MEDIA_JOBS_MASTER_KEYS": "mk1=" + "A" * 43 + "=",
-    "MEDIA_JOBS_IMAGE_PROVIDER": "fake",
+    "LITELLM_URL": "http://127.0.0.1:1",
+    "LITELLM_MASTER_KEY": "sk-litellm-anahtari",
 }
 
 
@@ -46,6 +46,7 @@ def test_sirlar_ayarlarin_yazisinda_gorunmez() -> None:
     assert "gizli-anahtar" not in text
     assert "erisim-anahtari" not in text
     assert "A" * 43 not in text
+    assert "sk-litellm-anahtari" not in text
 
 
 @pytest.mark.parametrize("value", [0, 16])
@@ -73,22 +74,23 @@ def test_compose_dosya_ayarlarinin_hepsini_verir() -> None:
     assert {
         "MEDIA_JOBS_MASTER_KEYS",
         "MEDIA_JOBS_MAX_DOWNLOADS",
-        "MEDIA_JOBS_IMAGE_PROVIDER",
-        "MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR",
         "MEDIA_JOBS_MAX_RUNNING",
+        "LITELLM_URL",
+        "LITELLM_MASTER_KEY",
     } <= environment.keys()
+    # Sahte sağlayıcının ayarı kalktı. Sahte davranışı LiteLLM'in sahte modelleri verir.
+    assert not {"MEDIA_JOBS_IMAGE_PROVIDER", "MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR"} & environment.keys()
 
 
-def test_saglayici_acikca_secilmeli_sahte_davranislar_adapterdakilerle_ayni() -> None:
-    without = {key: value for key, value in REQUIRED.items() if key != "MEDIA_JOBS_IMAGE_PROVIDER"}
+@pytest.mark.parametrize("name", ["LITELLM_URL", "LITELLM_MASTER_KEY"])
+def test_litellm_ayarlari_zorunlu(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Ayar ortamdan ve .env dosyasından da okunur. İkisi de kapatılır, yoksa değer oradan gelirdi.
+    for key, value in REQUIRED.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv(name)
 
-    with pytest.raises(ValidationError):
-        MediaJobsApiSettings.model_validate(without)
-    with pytest.raises(ValidationError):
-        _settings(MEDIA_JOBS_IMAGE_PROVIDER="openai")
-    behavior = MediaJobsApiSettings.model_fields["fake_image_behavior"].annotation
-    assert get_args(behavior) == FAKE_BEHAVIORS
-    assert (_settings().fake_image_behavior, _settings().max_running) == ("ok", 10)
+    with pytest.raises(ValidationError, match=name.lower()):
+        MediaJobsApiSettings(_env_file=None)
 
 
 def test_gorsel_siniri_sifir_olamaz() -> None:

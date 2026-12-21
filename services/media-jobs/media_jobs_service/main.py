@@ -1,6 +1,5 @@
 """Bağımlılıkları birbirine bağlar ve FastAPI uygulamasını kurar."""
 
-import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -16,8 +15,8 @@ from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
 from media_jobs_service.adapters.billing_reservations import BillingReservations
-from media_jobs_service.adapters.fake_images import FakeImageProvider
 from media_jobs_service.adapters.file_cipher import AesFileCipher
+from media_jobs_service.adapters.litellm_images import LiteLLMImages
 from media_jobs_service.adapters.model_media_costs import ModelMediaCosts
 from media_jobs_service.adapters.s3_file_store import S3FileStore, storage_client
 from media_jobs_service.adapters.sql_job_results import SqlJobResults
@@ -35,8 +34,6 @@ from media_jobs_service.application.read_job import ReadJob
 from media_jobs_service.application.start_job import StartJob
 from media_jobs_service.config import MediaJobsApiSettings
 from media_jobs_service.ports.image_provider import ImageProvider
-
-logger = logging.getLogger(__name__)
 
 # Havuzda bağlantı en fazla bu kadar beklenir. createJob en geç ~25 sn'de dönmeli.
 POOL_TIMEOUT_SECONDS = 5.0
@@ -108,12 +105,11 @@ def create_app(
         reservations,
         limits or Limits(max_open_jobs=settings.max_open_jobs),
     )
+    images = None
     if provider is None:
-        # Gerçek sağlayıcı #354'te bağlanır. O zamana kadar her görsel sahte sağlayıcıdan.
-        logger.warning(
-            "media.fake_provider_enabled", extra={"behavior": settings.fake_image_behavior}
+        images = provider = LiteLLMImages(
+            str(settings.litellm_url), settings.litellm_master_key.get_secret_value()
         )
-        provider = FakeImageProvider(settings.fake_image_behavior)
     generators = ImageGenerators(
         GenerationParts(
             provider,
@@ -129,6 +125,8 @@ def create_app(
         yield
         # Görevler önce biter: kayıtları veritabanını, depoyu ve billing'i kullanıyor.
         await generators.shutdown()
+        if images is not None:
+            await images.aclose()
         pool.close()
         storage.close()
         await model.aclose()
