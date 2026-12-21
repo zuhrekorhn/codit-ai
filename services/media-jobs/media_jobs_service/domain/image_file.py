@@ -4,6 +4,7 @@ Tür dosyanın ilk baytlarından bulunur, sağlayıcının söylediğine güveni
 edilir. SVG ve HTML içinde betik taşıyabildiği için hiçbir zaman kabul edilmez.
 """
 
+import uuid
 from typing import Literal
 
 ContentType = Literal["image/png", "image/jpeg", "image/webp"]
@@ -41,3 +42,8 @@ def png_dimensions(data: bytes) -> tuple[int, int] | None:
     if width == 0 or height == 0:
         return None
     return width, height
+
+
+def object_key(workspace_id: uuid.UUID, file_id: uuid.UUID) -> str:
+    """Dosyanın depodaki adı (SCHEMA.md, tbl_media_files.object_key). Kişisel veri taşımaz."""
+    return f"{workspace_id}/{file_id}"
