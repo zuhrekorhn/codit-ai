@@ -1,0 +1,28 @@
+"""Sistem promptunun PostgreSQL'den okunması (ports/system_prompts.py arayüzünün gerçek hali)."""
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from model_service.adapters.tables import system_prompt_publications, system_prompts
+from model_service.domain.system_prompt import SystemPrompt, version_label
+
+# Yayındaki sürüm, id'si en büyük yayın satırıdır.
+LIVE = (
+    select(system_prompts.c.version, system_prompts.c.text)
+    .join(
+        system_prompt_publications,
+        system_prompt_publications.c.version == system_prompts.c.version,
+    )
+    .order_by(system_prompt_publications.c.id.desc())
+    .limit(1)
+)
+
+
+class SqlLivePrompt:
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    async def live(self) -> SystemPrompt | None:
+        async with AsyncSession(self._engine) as session:
+            row = (await session.execute(LIVE)).one_or_none()
+        return None if row is None else SystemPrompt(version_label(row.version), row.text)

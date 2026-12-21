@@ -41,13 +41,14 @@ from model_service.domain.selection import (
     RoutingUnavailableError,
 )
 from model_service.domain.spending import CompletionSpending
-from model_service.domain.system_prompt import SYSTEM_PROMPT, SystemPrompt
+from model_service.domain.system_prompt import SystemPrompt
 from model_service.domain.usage import TokenUsage, count_interrupted, usage_cost
 from model_service.ports.cancellations import CompletionCancellations
 from model_service.ports.catalog import Catalog
 from model_service.ports.claims import CompletionClaims
 from model_service.ports.model_gateway import ModelGateway
 from model_service.ports.spendings import CompletionSpendings
+from model_service.ports.system_prompts import LivePrompt
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +89,10 @@ class CompletionExistsError(Exception):
     """Bu mesaj için cevap zaten üretildi ya da üretiliyor."""
 
 
+class SystemPromptMissingError(Exception):
+    """Yayında hiç sistem promptu yok. Sağlayıcı boş promptla çağrılmaz."""
+
+
 @dataclass(frozen=True)
 class _Candidate:
     """Çağrılacak model, isteğin geldiği andaki fiyatı ve bu istekteki cevap sınırıyla."""
@@ -108,8 +113,8 @@ class CreateCompletion:
         cancellations: CompletionCancellations,
         spendings: CompletionSpendings,
         gateway: ModelGateway,
+        prompt: LivePrompt,
         *,
-        system_prompt: SystemPrompt = SYSTEM_PROMPT,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         cancel_poll_seconds: float = CANCEL_POLL_SECONDS,
         retry_delay: Callable[[], float] = random_retry_delay,
@@ -120,7 +125,7 @@ class CreateCompletion:
         self._cancellations = cancellations
         self._records = SpendingRecords(spendings, spending_refresh_seconds)
         self._gateway = gateway
-        self._system_prompt = system_prompt
+        self._prompt = prompt
         self._clock = clock
         self._cancel_poll_seconds = cancel_poll_seconds
         self._retry_delay = retry_delay
@@ -141,6 +146,11 @@ class CreateCompletion:
             fallback = None if model is None else _candidate(model, request, now)
             if fallback is not None:
                 candidates.append(fallback)
+        # Sürüm bir kez okunur. Tekrar deneme ve yedek model de onu kullanır, cevap sürerken
+        # yayına giren sürüm bu cevabı değiştirmez.
+        system_prompt = await self._prompt.live()
+        if system_prompt is None:
+            raise SystemPromptMissingError
         # En sona kalır: reddedilen istek mesajı harcamaz.
         if not await self._claims.claim(request.message_id):
             raise CompletionExistsError
@@ -152,7 +162,7 @@ class CreateCompletion:
             self._gateway,
             watch,
             self._records,
-            self._system_prompt,
+            system_prompt,
             request,
             candidates,
             started,
