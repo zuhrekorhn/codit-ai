@@ -72,23 +72,58 @@ export async function tryModel(
       if (error?.code === "image_options_incomplete") return failed(NO_OPTION);
       return failed(NOT_TRIED[response.status] ?? UNKNOWN, response.status === 401);
     }
-    const spending = spendingText(data, option !== undefined);
-    if (data.error === null) {
-      return {
-        ok: true,
-        answer: data.answer ?? "",
-        latencyMs: data.latency_ms,
-        spending,
-        image: option ? imageOf(data.image, option) : null,
-        outputTokens:
-          data.usage && !data.usage.estimated_from_catalog ? data.usage.output_tokens : null,
-      };
-    }
-    const text = MODEL_ERRORS[data.error] ?? "Model denenirken bir hata oldu.";
-    return { ...failed(text), isRejected: data.error === "rejected", spending };
+    return triedOf(data, option);
   } catch {
     return failed(UNKNOWN);
   }
+}
+
+// Sistem promptunun bir sürümü bir metin modeliyle ve yöneticinin sorusuyla denenir.
+export async function tryPrompt(
+  version: string,
+  modelId: string,
+  question: string,
+): Promise<Tried> {
+  try {
+    const { data, response } = await browserClient().POST(
+      "/v1/admin/system-prompts/{version}/try",
+      {
+        params: { path: { version } },
+        body: { model_id: modelId, question },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      },
+    );
+    if (!data) {
+      const text = { ...NOT_TRIED, ...PROMPT_NOT_TRIED }[response.status] ?? UNKNOWN;
+      return failed(text, response.status === 401);
+    }
+    return triedOf(data);
+  } catch {
+    return failed(UNKNOWN);
+  }
+}
+
+const PROMPT_NOT_TRIED: Record<number, string> = {
+  404: "Sürüm ya da model bulunamadı. Sayfayı yenile.",
+  422: "Bu model seçilemez, prompt yalnızca metin modeliyle denenir.",
+};
+
+// Servisin cevabını ekranda yazılacak sonuca çevirir. option verilmişse görsel istenmiştir.
+function triedOf(data: TryResult, option?: OptionKey): Tried {
+  const spending = spendingText(data, option !== undefined);
+  if (data.error === null) {
+    return {
+      ok: true,
+      answer: data.answer ?? "",
+      latencyMs: data.latency_ms,
+      spending,
+      image: option ? imageOf(data.image, option) : null,
+      outputTokens:
+        data.usage && !data.usage.estimated_from_catalog ? data.usage.output_tokens : null,
+    };
+  }
+  const text = MODEL_ERRORS[data.error] ?? "Model denenirken bir hata oldu.";
+  return { ...failed(text), isRejected: data.error === "rejected", spending };
 }
 
 // Servis görseli base64 olarak gönderir. Tarayıcı onu sayfaya Blob adresiyle (blob:) koyar.
