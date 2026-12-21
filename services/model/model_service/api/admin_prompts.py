@@ -9,7 +9,9 @@ from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel, Field
 
 from model_service.api.admin_common import CurrentActor, problems
+from model_service.api.admin_models import TryResultBody
 from model_service.application.manage_prompts import ManagePrompts
+from model_service.application.try_model import Ask, TryModel
 from model_service.domain.pricing import SYSTEM_PROMPT_TOKENS
 from model_service.domain.system_prompt import PromptNotFoundError, PromptVersion, version_number
 
@@ -56,6 +58,11 @@ class CreatePromptBody(BaseModel):
     note: str = Field(min_length=1, max_length=500)
 
 
+class TryPromptBody(BaseModel):
+    model_id: uuid.UUID
+    question: str = Field(min_length=1, max_length=2000)
+
+
 class EvalNoteBody(BaseModel):
     eval_note: str = Field(min_length=1, max_length=2000)
 
@@ -68,7 +75,7 @@ def _number(version: str) -> int:
     return number
 
 
-def admin_prompts_router(prompts: ManagePrompts) -> APIRouter:
+def admin_prompts_router(prompts: ManagePrompts, try_model: TryModel) -> APIRouter:
     router = APIRouter(
         prefix="/v1/admin/system-prompts", tags=["admin"], dependencies=[Depends(current_admin)]
     )
@@ -101,5 +108,13 @@ def admin_prompts_router(prompts: ManagePrompts) -> APIRouter:
     async def publish(actor: CurrentActor, version: Version) -> SystemPromptBody:
         with problems():
             return SystemPromptBody.of(await prompts.publish(actor, _number(version)))
+
+    @router.post("/{version}/try", operation_id="adminTrySystemPrompt", responses=NOT_FOUND)
+    async def try_prompt(version: Version, body: TryPromptBody) -> TryResultBody:
+        """Deneme bir değişiklik değildir, denetim kaydına yazılmaz. Ücreti usage'a gider."""
+        with problems():
+            prompt = await prompts.one(_number(version))
+            result = await try_model(body.model_id, ask=Ask(prompt.text, body.question))
+        return TryResultBody.model_validate(result)
 
     return router

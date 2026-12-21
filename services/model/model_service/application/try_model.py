@@ -63,6 +63,17 @@ class TryImage:
 
 
 @dataclass(frozen=True)
+class Ask:
+    """Metin modeline giden prompt ve soru. Verilmezse sabit, kısa bir deneme sorulur."""
+
+    system_prompt: str
+    question: str
+
+
+DEFAULT_ASK = Ask(SYSTEM_PROMPT, QUESTION)
+
+
+@dataclass(frozen=True)
 class TryResult:
     """error None ise model cevap verdi. cost None ise tutar bilinmiyor, 0 ise ücret beklenmiyor."""
 
@@ -94,12 +105,16 @@ class TryModel:
         model_id: uuid.UUID,
         reasoning_effort: ReasoningEffort | Literal["saved"] | None = "saved",
         image_option: OptionKey | None = None,
+        ask: Ask | None = None,
     ) -> TryResult:
         """Ayar "saved" ise katalogdaki kullanılır, None ise model ayarsız denenir.
 
-        image_option yalnızca görsel modelinde verilir, verilmezse en ucuz satır denenir.
+        image_option yalnızca görsel modelinde verilir, verilmezse en ucuz satır denenir. ask
+        yalnızca metin modelinde verilir: sistem promptunun bir sürümü böyle denenir.
         """
         model = await self._models.get(model_id)
+        if model.kind == "image" and ask is not None:
+            raise KindMismatchError
         if model.kind == "image":
             if reasoning_effort != "saved":
                 raise InvalidFieldError("reasoning_effort")
@@ -126,7 +141,10 @@ class TryModel:
             try:
                 async with asyncio.timeout(TIME_LIMIT_SECONDS):
                     answer, finished = await self._ask(
-                        model, min(MAX_OUTPUT_TOKENS, model.max_output_tokens), effort
+                        model,
+                        min(MAX_OUTPUT_TOKENS, model.max_output_tokens),
+                        effort,
+                        ask or DEFAULT_ASK,
                     )
             except TimeoutError:
                 error = "timeout"
@@ -199,11 +217,15 @@ class TryModel:
         return TryResult(error, None, latency_ms, attempt.usage, attempt.cost, image)
 
     async def _ask(
-        self, model: ManagedModel, max_output_tokens: int, effort: ReasoningEffort | None
+        self,
+        model: ManagedModel,
+        max_output_tokens: int,
+        effort: ReasoningEffort | None,
+        ask: Ask,
     ) -> tuple[str, Finished]:
-        question = [ChatMessage("user", QUESTION)]
+        question = [ChatMessage("user", ask.question)]
         parts = self._gateway.stream(
-            model.gateway_model_name, SYSTEM_PROMPT, question, max_output_tokens, effort
+            model.gateway_model_name, ask.system_prompt, question, max_output_tokens, effort
         )
         texts: list[str] = []
         async with aclosing(parts):
