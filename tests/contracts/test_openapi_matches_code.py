@@ -123,6 +123,10 @@ def _media_jobs_app() -> FastAPI:
                 "KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET": "yok",
                 "MODEL_URL": "http://127.0.0.1:1",
                 "BILLING_URL": "http://127.0.0.1:1",
+                "MEDIA_JOBS_STORAGE_ENDPOINT": "http://127.0.0.1:1",
+                "MEDIA_JOBS_STORAGE_ACCESS_KEY": "yok",
+                "MEDIA_JOBS_STORAGE_SECRET_KEY": "yok",
+                "MEDIA_JOBS_MASTER_KEYS": "mk1=" + "A" * 43 + "=",
             }
         )
     )

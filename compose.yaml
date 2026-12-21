@@ -137,7 +137,7 @@ services:
       STORAGE_ACCESS_KEY: ${MEDIA_JOBS_STORAGE_ACCESS_KEY:?.env dosyasında MEDIA_JOBS_STORAGE_ACCESS_KEY yok}
       STORAGE_SECRET_KEY: ${MEDIA_JOBS_STORAGE_SECRET_KEY:?.env dosyasında MEDIA_JOBS_STORAGE_SECRET_KEY yok}
     # Makineye yalnızca S3 portu açılır. Filer, master, volume ve gRPC portlarının kimlik
-    # denetimi yok. Onlara yalnızca storage ağındakiler ulaşabilir, o ağda başka servis yok.
+    # denetimi yok. Onlara yalnızca storage ağındakiler ulaşabilir, o ağda yalnızca media-jobs var.
     ports:
       - "127.0.0.1:8333:8333"
     networks:
@@ -498,6 +498,8 @@ services:
     depends_on:
       media-jobs-migrate:
         condition: service_completed_successfully
+      storage:
+        condition: service_healthy
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
@@ -512,6 +514,15 @@ services:
       BILLING_URL: http://billing:8000
       MEDIA_JOBS_MAX_OPEN_JOBS: ${MEDIA_JOBS_MAX_OPEN_JOBS:-50}
       MEDIA_JOBS_DB_MAX_CONNECTIONS: ${MEDIA_JOBS_DB_MAX_CONNECTIONS:-10}
+      # Görseller şifrelenip depoya yazılır. Depo yalnızca storage ağından görünür.
+      MEDIA_JOBS_STORAGE_ENDPOINT: http://storage:8333
+      MEDIA_JOBS_STORAGE_ACCESS_KEY: ${MEDIA_JOBS_STORAGE_ACCESS_KEY:?.env dosyasında MEDIA_JOBS_STORAGE_ACCESS_KEY yok}
+      MEDIA_JOBS_STORAGE_SECRET_KEY: ${MEDIA_JOBS_STORAGE_SECRET_KEY:?.env dosyasında MEDIA_JOBS_STORAGE_SECRET_KEY yok}
+      MEDIA_JOBS_MASTER_KEYS: ${MEDIA_JOBS_MASTER_KEYS:?.env dosyasında MEDIA_JOBS_MASTER_KEYS yok}
+      MEDIA_JOBS_MAX_DOWNLOADS: ${MEDIA_JOBS_MAX_DOWNLOADS:-12}
+    networks:
+      - default
+      - storage
     stop_grace_period: 75s
     restart: unless-stopped
 
@@ -733,5 +744,5 @@ volumes:
   storage-data:
 
 networks:
-  # Yalnızca dosya deposu ve ileride media-jobs bu ağdadır (ADR 0016). Diğer servisler default ağda.
+  # Yalnızca dosya deposu ve media-jobs bu ağdadır (ADR 0016). Diğer servisler default ağda.
   storage:

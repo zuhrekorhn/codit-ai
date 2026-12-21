@@ -1,5 +1,7 @@
 """media-jobs servisinin ayarları."""
 
+from typing import Literal
+
 from codit_platform.config import KeycloakSettings, PlatformSettings
 from pydantic import AnyHttpUrl, Field, SecretStr
 
@@ -13,7 +15,25 @@ class MediaJobsSettings(PlatformSettings):
     database_url: SecretStr = Field(validation_alias="MEDIA_JOBS_DATABASE_URL")
 
 
-class MediaJobsApiSettings(MediaJobsSettings, KeycloakSettings):
+class FileSettings(PlatformSettings):
+    """Dosya deposu ve şifreleme (ADR 0016). API ve worker ikisi de kullanır."""
+
+    # S3 uyumlu depo. Yerelde SeaweedFS, adres compose'da verilir.
+    storage_endpoint: str = Field(validation_alias="MEDIA_JOBS_STORAGE_ENDPOINT")
+    storage_bucket: str = Field(default="media-files", validation_alias="MEDIA_JOBS_STORAGE_BUCKET")
+    # Bölge imzaya girer, yanlışsa her istek reddedilir. Hetzner fsn1, R2 auto bekliyor.
+    storage_region: str = Field(default="us-east-1", validation_alias="MEDIA_JOBS_STORAGE_REGION")
+    # Yerelde path. AWS yeni özelliklerini yalnızca virtual adresle veriyor.
+    storage_addressing_style: Literal["path", "virtual"] = Field(
+        default="path", validation_alias="MEDIA_JOBS_STORAGE_ADDRESSING_STYLE"
+    )
+    storage_access_key: SecretStr = Field(validation_alias="MEDIA_JOBS_STORAGE_ACCESS_KEY")
+    storage_secret_key: SecretStr = Field(validation_alias="MEDIA_JOBS_STORAGE_SECRET_KEY")
+    # Dosyaların anahtarlarını kilitleyen ana anahtarlar. Biçimi adapters/file_cipher.py'de.
+    master_keys: SecretStr = Field(validation_alias="MEDIA_JOBS_MASTER_KEYS")
+
+
+class MediaJobsApiSettings(MediaJobsSettings, KeycloakSettings, FileSettings):
     """API'nin ayarları. Kullanıcının ve chat'in token'ı Keycloak'ın anahtarlarıyla doğrulanır."""
 
     # media-jobs'un servis token'ını almak için kullandığı sır.
@@ -29,3 +49,7 @@ class MediaJobsApiSettings(MediaJobsSettings, KeycloakSettings):
     db_max_connections: int = Field(
         default=10, gt=0, validation_alias="MEDIA_JOBS_DB_MAX_CONNECTIONS"
     )
+    # Aynı anda en fazla bu kadar dosya indirilir, fazlası 2 sn bekler, sonra 503 alır. Depo
+    # çağrılarının toplamı 16, kalanı görsel kaydına ve silmeye ayrılır (adapters/storage_pool.py).
+    # Her indirme şifreli ve açık bayt için dosyanın iki katı kadar bellek tutar.
+    max_downloads: int = Field(default=12, gt=0, lt=16, validation_alias="MEDIA_JOBS_MAX_DOWNLOADS")
