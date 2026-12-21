@@ -61,8 +61,7 @@ class SqlUsageRecords:
             failed_count=1 if record.status == "failed" else 0,
             input_tokens=record.input_tokens or 0,
             output_tokens=record.output_tokens or 0,
-            # Medya kayıtları Faz 8'de gelecek.
-            unit_count=0,
+            unit_count=record.unit_count or 0,
             total_cost=record.cost,
             platform_cost=record.platform_cost,
             estimated_cost=record.estimated_cost,

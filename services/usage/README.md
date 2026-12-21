@@ -14,7 +14,7 @@ yok, sadece dinler
 ## Dinlediği olaylar
 message.completed, message.failed, model.tried, media.completed, media.failed, user.deleted
 
-Medya olaylarının işleyicisi henüz yok, onları Faz 8'de yazacağım. Şu an hiçbir servis medya olayı yayınlamıyor.
+Medya olaylarını `media-jobs` yayınlıyor. Kaynağı `media`, kimliği iş kimliği olan bir kayıt yazılıyor. Token fiyatlı görselde birim alanları boş kalıyor, birim fiyatlı modelde token alanları.
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.
 
