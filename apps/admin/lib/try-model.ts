@@ -1,18 +1,30 @@
 // Modele deneme isteği gönderir ve sonucu ekranda yazılacak cümleye çevirir. Tarayıcıda çalışır.
-import type { AdminModel } from "@codit/api-client";
+import type { AdminModel, TryResult } from "@codit/api-client";
 import { browserClient } from "@codit/api-client/browser";
 
 import type { Failure } from "./failure";
+import type { OptionKey } from "./image-options";
 import { spendingText } from "./spending-text";
 
-// Servis modeli 20 saniye, panelin sunucusu da cevabı en fazla 30 saniye bekler. Tarayıcı onlardan
-// önce vazgeçseydi asıl sonuç kaybolurdu.
+// Servis metin modelini 20, görsel modelini 25 saniye, panelin sunucusu da cevabı en fazla 30 saniye
+// bekler. Tarayıcı onlardan önce vazgeçseydi asıl sonuç kaybolurdu.
 const TIMEOUT_MS = 40_000;
+
+// Görsel saklanmaz, yalnızca bu sekmenin belleğinde durur.
+export type TriedImage = { blob: Blob; width: number; height: number; option: OptionKey };
 
 // isRejected: model isteği kabul etmedi. Ayarı desteklemeyen model böyle cevap verir.
 // spending: denemenin tutarını anlatan yazı. Servis sonuç dönmediyse null, nedeni text'te yazar.
+// outputTokens: sağlayıcının saydığı çıkış. Katalogdan tahmin edildiyse null.
 export type Tried =
-  | { ok: true; answer: string; latencyMs: number; spending: string }
+  | {
+      ok: true;
+      answer: string;
+      latencyMs: number;
+      spending: string;
+      image: TriedImage | null;
+      outputTokens: number | null;
+    }
   | ({ ok: false; isRejected: boolean; spending: string | null } & Failure);
 
 // Modelin kendi hatası. Adları sözleşmedeki TryResult.error'dan gelir.
@@ -36,27 +48,55 @@ const NOT_TRIED: Record<number, string> = {
 const UNKNOWN =
   "Sonuç alınamadı, ama deneme modele gitmiş olabilir. Gerçek modelde her deneme ücretlidir.";
 
-// effort verilmezse model kayıtlı ayarıyla, null verilirse ayarsız denenir.
+// Servis seçilen satırı boyut tablosunda bulamadı. Tablo bu arada değişmiş olabilir.
+const NO_OPTION = "Bu oran ve kalite boyut tablosunda yok. Sayfayı yenile ya da tabloyu doldur.";
+
+// Metin modeli: effort verilmezse kayıtlı ayarıyla, null verilirse ayarsız denenir.
+// Görsel modeli: option, tablonun hangi satırıyla görsel isteneceği.
 export async function tryModel(
   id: string,
   effort?: AdminModel["reasoning_effort"],
+  option?: OptionKey,
 ): Promise<Tried> {
+  const body = option
+    ? { options: option }
+    : effort === undefined
+      ? undefined
+      : { reasoning_effort: effort };
   try {
-    const { data, response } = await browserClient().POST("/v1/admin/models/{model_id}/try", {
-      params: { path: { model_id: id } },
-      body: effort === undefined ? undefined : { reasoning_effort: effort },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!data) return failed(NOT_TRIED[response.status] ?? UNKNOWN, response.status === 401);
-    const spending = spendingText(data);
+    const { data, error, response } = await browserClient().POST(
+      "/v1/admin/models/{model_id}/try",
+      { params: { path: { model_id: id } }, body, signal: AbortSignal.timeout(TIMEOUT_MS) },
+    );
+    if (!data) {
+      if (error?.code === "image_options_incomplete") return failed(NO_OPTION);
+      return failed(NOT_TRIED[response.status] ?? UNKNOWN, response.status === 401);
+    }
+    const spending = spendingText(data, option !== undefined);
     if (data.error === null) {
-      return { ok: true, answer: data.answer ?? "", latencyMs: data.latency_ms, spending };
+      return {
+        ok: true,
+        answer: data.answer ?? "",
+        latencyMs: data.latency_ms,
+        spending,
+        image: option ? imageOf(data.image, option) : null,
+        outputTokens:
+          data.usage && !data.usage.estimated_from_catalog ? data.usage.output_tokens : null,
+      };
     }
     const text = MODEL_ERRORS[data.error] ?? "Model denenirken bir hata oldu.";
     return { ...failed(text), isRejected: data.error === "rejected", spending };
   } catch {
     return failed(UNKNOWN);
   }
+}
+
+// Servis görseli base64 olarak gönderir. Tarayıcı onu sayfaya Blob adresiyle (blob:) koyar.
+function imageOf(image: TryResult["image"], option: OptionKey): TriedImage | null {
+  if (!image) return null;
+  const bytes = Uint8Array.from(atob(image.data_base64), (char) => char.charCodeAt(0));
+  const blob = new Blob([bytes], { type: image.content_type });
+  return { blob, width: image.width, height: image.height, option };
 }
 
 function failed(text: string, signedOut = false) {
