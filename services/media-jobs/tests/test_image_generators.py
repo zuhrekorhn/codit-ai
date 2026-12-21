@@ -15,8 +15,8 @@ from media_jobs_service.adapters.file_cipher import AesFileCipher
 from media_jobs_service.application.image_generation import GenerationParts, GeneratorLimits
 from media_jobs_service.application.image_generators import ImageGenerators, TooManyImagesError
 from media_jobs_service.domain.amounts import Amounts
-from media_jobs_service.domain.job import Job, PriceCopy
-from media_jobs_service.ports.job_results import NewFile
+from media_jobs_service.domain.job import ErrorCode, Job, PriceCopy
+from media_jobs_service.ports.job_results import Completed, Failed, NewFile
 
 pytestmark = pytest.mark.anyio
 
@@ -76,11 +76,11 @@ class _Results:
         self.completed: list[uuid.UUID] = []
         self.failed: list[tuple[uuid.UUID, str]] = []
 
-    async def complete(self, job: Job, file: NewFile, amounts: Amounts) -> str:
+    async def complete(self, job: Job, file: NewFile, amounts: Amounts) -> Completed:
         self.completed.append(job.id)
         return "saved"
 
-    async def fail(self, job: Job, code: str, amounts: Amounts) -> str:
+    async def fail(self, job: Job, code: ErrorCode, amounts: Amounts) -> Failed:
         self.failed.append((job.id, code))
         return "failed"
 
