@@ -4,6 +4,9 @@ version = "0.0.0"
 description = "Codit AI media-jobs servisi: görsel işleri, rezerv ve şifreli dosyalar"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    # Dosya deposunun istemcisi (ADR 0016). botocore'un ayar ve hata sınıfları doğrudan kullanılıyor.
+    "boto3>=1.45.5",
+    "botocore>=1.45.5",
     "codit-platform",
     "fastapi>=0.120",
     "uvicorn>=0.38",

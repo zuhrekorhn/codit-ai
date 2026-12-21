@@ -724,6 +724,8 @@ name = "media-jobs-service"
 version = "0.0.0"
 source = { editable = "services/media-jobs" }
 dependencies = [
+    { name = "boto3" },
+    { name = "botocore" },
     { name = "codit-platform" },
     { name = "fastapi" },
     { name = "uvicorn" },
@@ -731,6 +733,8 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "boto3", specifier = ">=1.45.5" },
+    { name = "botocore", specifier = ">=1.45.5" },
     { name = "codit-platform", editable = "libs/platform" },
     { name = "fastapi", specifier = ">=0.120" },
     { name = "uvicorn", specifier = ">=0.38" },

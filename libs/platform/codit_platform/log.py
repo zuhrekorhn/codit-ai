@@ -126,5 +126,6 @@ def configure_logging(service: str, level: LogLevel) -> None:
 
     # HTTP istemcisi her isteğin adresini sorgusuyla birlikte yazar, DEBUG'da başlıkları da.
     # Keycloak'ta kullanıcı ararken sorguda e-posta olur. İsteğin yolu zaten izde durur.
-    for name in ("httpx2", "httpcore2"):
+    # boto3 de DEBUG'da imzalı isteğin başlıklarını yazar (ADR 0016).
+    for name in ("httpx2", "httpcore2", "boto3", "botocore", "urllib3"):
         logging.getLogger(name).setLevel(logging.WARNING)

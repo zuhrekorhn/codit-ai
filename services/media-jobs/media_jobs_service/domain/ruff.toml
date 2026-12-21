@@ -19,6 +19,8 @@ extend = "../../ruff.toml"
 # unutulursa tests/architecture/test_layer_imports.py kırmızı olur.
 "aio_pika".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
 "alembic".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"boto3".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"botocore".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
 "codit_platform".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
 "cryptography".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
 "httpx2".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
