@@ -9,7 +9,7 @@ Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE)
 sohbetler, mesajlar, mesaj içerikleri (şifreli), görsel cevaplarının dosya kimlikleri, beğeniler, outbox, işlenmiş olaylar, silinmiş hesapların listesi. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
 
 ## Yayınladığı olaylar
-message.completed, message.failed
+message.completed, message.failed, conversation.purged
 
 ## Dinlediği olaylar
 user.registered (anonim sohbeti yeni hesaba bağlamak için), media.completed ve media.failed (görsel ve video cevabını mesaja bağlamak için), user.deleted (sohbetleri silmek için)

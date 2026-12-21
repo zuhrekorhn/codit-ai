@@ -401,6 +401,8 @@ Kurallar:
 
 - Kullanıcı sohbeti silince `deleted_at` doldurulur, sohbet ekranda görünmez. `purge_after` da `deleted_at` + saklama süresi olur (30 gün, danışman teyidine kadar geçici, bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)). Bu süre yanlışlıkla silinen sohbeti geri getirebilmek içindir.
 - Bir temizlik görevi `purge_after` zamanı geçmiş sohbetleri, mesajlarını, içeriklerini ve beğenilerini kalıcı olarak siler (KVKK).
+- Üye sohbeti silinirken aynı transaction'da `conversation.purged` olayı yazılır. `media-jobs` olay gelince sohbetin görsellerini siler. Misafir sohbeti için olay yazılmaz, çünkü misafir görsel oluşturamaz.
+- Cevabı açık olan sohbet cevap bitene kadar silinmez. Görsel mesajı da `media.completed` ya da `media.failed` gelene kadar bekler, bu yüzden sohbet silindikten sonra görsel dosyası gelmez.
 
 ### Hesap silme
 

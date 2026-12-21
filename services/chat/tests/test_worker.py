@@ -276,6 +276,9 @@ async def test_worker_silinme_zamani_gelen_kayitlari_siler(
     await asyncio.wait_for(task, timeout=10)
 
     assert left == 0
+    async with engine.connect() as connection:
+        purged = (await connection.execute(select(outbox.c.event_type))).scalars().all()
+    assert purged == ["conversation.purged"]
 
 
 async def test_worker_kendi_kuyrugunu_dinler(
@@ -352,15 +355,20 @@ async def test_uye_olan_misafirin_sohbeti_olayla_hesabina_gecer(
 
 
 async def _rows_left(engine: AsyncEngine) -> int:
-    """Sohbetler ve giden olaylar silinene kadar bekler, kalan satır sayısını döner."""
+    """Sohbetler ve eski giden olaylar silinene kadar bekler, kalan satır sayısını döner.
+
+    Silme sırasında yazılan conversation.purged sayılmaz. O olay gönderildikten 7 gün sonra silinir.
+    """
     left = -1
+    old_events = outbox.c.event_type != "conversation.purged"
     for _ in range(200):
         async with engine.connect() as connection:
             left = 0
-            for table in (conversations, outbox):
-                left += (
-                    await connection.execute(select(func.count()).select_from(table))
-                ).scalar_one()
+            for query in (
+                select(func.count()).select_from(conversations),
+                select(func.count()).select_from(outbox).where(old_events),
+            ):
+                left += (await connection.execute(query)).scalar_one()
         if left == 0:
             break
         await asyncio.sleep(0.05)
