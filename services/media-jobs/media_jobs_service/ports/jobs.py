@@ -54,6 +54,11 @@ class Jobs(Protocol):
         """İş hâlâ reserving ise reserved yapar. Başka biri kapattıysa ya da sildiyse None."""
         ...
 
+    async def mark_running(self, job_id: uuid.UUID) -> Job | None:
+        """İş hâlâ reserved ise running yapar. Başlangıç zamanı ve dosyanın kimliği aynı
+        UPDATE'te yazılır. Başka biri başlattıysa ya da kapattıysa None."""
+        ...
+
     async def delete_reserving(self, job_id: uuid.UUID) -> None:
         """billing yer vermediyse işi siler. İş reserving değilse dokunmaz."""
         ...

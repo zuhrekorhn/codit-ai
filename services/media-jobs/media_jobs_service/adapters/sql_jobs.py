@@ -107,6 +107,17 @@ class SqlJobs:
             row = (await connection.execute(statement)).one_or_none()
         return None if row is None else job_from_row(row)
 
+    async def mark_running(self, job_id: uuid.UUID) -> Job | None:
+        statement = (
+            update(media_jobs)
+            .where(media_jobs.c.id == job_id, media_jobs.c.status == "reserved")
+            .values(status="running", started_at=func.now(), file_id=func.uuidv7())
+            .returning(*media_jobs.c)
+        )
+        async with short_transaction(self._engine) as connection:
+            row = (await connection.execute(statement)).one_or_none()
+        return None if row is None else job_from_row(row)
+
     async def delete_reserving(self, job_id: uuid.UUID) -> None:
         statement = delete(media_jobs).where(
             media_jobs.c.id == job_id, media_jobs.c.status == "reserving"

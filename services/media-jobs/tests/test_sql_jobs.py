@@ -147,6 +147,45 @@ async def test_kapanmis_is_reserved_olmaz(jobs: SqlJobs, engine: AsyncEngine) ->
     assert await jobs.mark_reserved(job.id, uuid.uuid4()) is None
 
 
+async def test_reserved_is_baslangic_zamani_ve_dosya_kimligiyle_running_olur(
+    jobs: SqlJobs,
+) -> None:
+    job = (await _open(jobs)).job
+    reserved = await jobs.mark_reserved(job.id, uuid.uuid4())
+    assert reserved is not None
+
+    running = await jobs.mark_running(job.id)
+
+    assert running is not None
+    assert running.status == "running"
+    assert running.started_at is not None
+    assert running.file_id is not None
+    # Dosyanın kimliği zamana göre sıralı (uuidv7).
+    assert running.file_id.version == 7
+    # İkinci başlatma bir şey değiştirmez, ikinci bir dosya kimliği de çıkmaz.
+    assert await jobs.mark_running(job.id) is None
+    assert await jobs.find(job.message_id) == running
+
+
+async def test_rezervi_gelmemis_ya_da_kapanmis_is_baslamaz(
+    jobs: SqlJobs, engine: AsyncEngine
+) -> None:
+    reserving = (await _open(jobs)).job
+    closed = (await _open(jobs)).job
+    await _set(
+        engine,
+        closed.id,
+        status="failed",
+        error_code="not_started",
+        cost=0,
+        platform_cost=0,
+        finished_at=func.now(),
+    )
+
+    assert await jobs.mark_running(reserving.id) is None
+    assert await jobs.mark_running(closed.id) is None
+
+
 async def test_yalnizca_reserving_is_silinir(jobs: SqlJobs) -> None:
     waiting, held = (await _open(jobs)).job, (await _open(jobs)).job
     await jobs.mark_reserved(held.id, uuid.uuid4())
