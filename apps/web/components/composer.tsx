@@ -18,12 +18,15 @@ type Props = {
   onStop: () => void;
   // Cevap hazırlanıyor.
   isBusy: boolean;
+  // Hazırlanan cevap durdurulabilir. Görsel durdurulamaz, o zaman kapalı Gönder düğmesi görünür.
+  canStop: boolean;
   isStopping: boolean;
   modelPicker: ReactNode;
 };
 
 export function Composer(props: Props) {
-  const { inputRef, value, onChange, onSend, onStop, isBusy, isStopping, modelPicker } = props;
+  const { inputRef, value, onChange, onSend, onStop, isBusy, canStop, isStopping, modelPicker } =
+    props;
   const canSend = !isBusy && value.trim() !== "";
 
   // Telefonda kutu kendiliğinden seçilseydi her sohbet açılışında klavye ekranı kaplardı.
@@ -76,7 +79,7 @@ export function Composer(props: Props) {
       />
       <div className="flex items-center justify-end gap-1">
         {modelPicker}
-        {isBusy ? (
+        {canStop ? (
           <Button
             key="stop"
             type="button"

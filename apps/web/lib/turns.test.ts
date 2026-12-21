@@ -2,7 +2,7 @@
 import type { Message } from "@codit/api-client";
 import { expect, test } from "vitest";
 
-import { toTurns } from "./turns";
+import { isSuccessful, toTurns } from "./turns";
 
 function message(fields: Partial<Message> & Pick<Message, "id" | "seq" | "role">): Message {
   return {
@@ -85,4 +85,39 @@ test.each(["pending", "streaming"] as const)("%s cevap beklenecek cevaptır", (s
 
   expect(turns[0]?.answer.status).toBe("thinking");
   expect(open).toEqual({ key: "s1", messageId: "c1" });
+});
+
+const SQUARE = { aspect: "square", quality: "medium" } as const;
+const imageQuestion = message({
+  id: "s1",
+  seq: 1,
+  role: "user",
+  kind: "image",
+  image: SQUARE,
+  content: text("Kedi çiz"),
+});
+const imageAnswer = (fields: Partial<Message>) =>
+  message({ id: "c1", seq: 1, role: "assistant", kind: "image", image: SQUARE, ...fields });
+
+test("bekleyen görsel oluşturuluyor sayılır ve beklenir", () => {
+  const { turns, open } = toTurns([imageAnswer({ status: "pending" }), imageQuestion]);
+
+  expect(turns[0]?.image).toEqual(SQUARE);
+  expect(turns[0]?.answer.status).toBe("generating");
+  expect(turns[0]?.answer.image).toEqual({
+    options: SQUARE,
+    createdAt: "2026-12-13T10:00:00Z",
+    fileIds: [],
+  });
+  expect(open).toEqual({ key: "s1", messageId: "c1" });
+});
+
+test("metni olmayan görsel, dosyası varsa başarılıdır", () => {
+  const files = [{ file_id: "f1" }];
+  const [done] = toTurns([imageAnswer({ files }), imageQuestion]).turns;
+  const [empty] = toTurns([imageAnswer({}), imageQuestion]).turns;
+
+  expect(done?.answer.image?.fileIds).toEqual(["f1"]);
+  expect(isSuccessful(done!.answer)).toBe(true);
+  expect(isSuccessful(empty!.answer)).toBe(false);
 });

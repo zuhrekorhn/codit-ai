@@ -554,3 +554,40 @@ describe("girişten önce yarım kalan mesaj", () => {
     expect((await request(2)).key).toBe("k1");
   });
 });
+
+test("yenilenen sayfada bekleyen görsel beklenir, durdurulamaz", async () => {
+  cleanup();
+  const options = { aspect: "square", quality: "medium" } as const;
+  const image = { options, createdAt: "2026-12-21T10:00:00Z", fileIds: [] };
+  const turns = [
+    {
+      key: "s1",
+      question: "Kedi çiz",
+      image: options,
+      variants: 1,
+      answer: { id: "m1", variant: 1, status: "generating" as const, text: "", image },
+    },
+  ];
+  open({ id: "c1", modelId: null, olderCursor: null, turns, open: { key: "s1", messageId: "m1" } });
+
+  expect(screen.getAllByText("Görsel oluşturuluyor.").length).toBeGreaterThan(0);
+  write("Köpek çiz");
+  pressEnter();
+  expect(stopButton()).toBeNull();
+
+  const server = await request(1);
+  expect(server.path).toBe("/api/v1/workspaces/w1/messages/m1");
+  const message = {
+    id: "m1",
+    conversation_id: "c1",
+    status: "completed",
+    kind: "image",
+    image: options,
+    files: [{ file_id: "f1" }],
+    content: null,
+    finish_reason: "stop",
+  };
+  await act(async () => server.reply(Response.json(message)));
+
+  await vi.waitFor(() => expect(screen.queryByText("Görsel oluşturuluyor.")).toBeNull());
+});

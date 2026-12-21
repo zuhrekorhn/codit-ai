@@ -12,7 +12,14 @@ import { EventSourceParserStream } from "eventsource-parser/stream";
 
 import type { Renewed } from "@/app/auth/renew/route";
 
-import { getMessage, postCancel, postQuestion, postRegenerate, type Question } from "./chat-api";
+import {
+  getMessage,
+  postCancel,
+  postImage,
+  postQuestion,
+  postRegenerate,
+  type Question,
+} from "./chat-api";
 import { isOpen, textOf } from "./turns";
 
 // Misafirin deneme oturumunu açar. Başarılıysa null, değilse hata kodunu döner.
@@ -33,9 +40,18 @@ export type AnswerEvent =
   | { type: "text"; text: string }
   // Bağlantı koptu. Cevap sunucuda hazırlanmaya devam ediyor.
   | { type: "waiting"; messageId: string }
+  // Görsel oluşturuluyor. createdAt: bekleme süresinin başladığı an.
+  | { type: "generating"; createdAt: string }
   // text doluysa cevabın tamamıdır, o ana kadar gelen parçaların yerine geçer.
   // modelId: seçilen model hata verdiyse cevabı yedek model yazmış olabilir.
-  | { type: "finished"; finishReason: FinishReason; modelId: string | null; text?: string }
+  // fileIds yalnızca görsel cevabında vardır.
+  | {
+      type: "finished";
+      finishReason: FinishReason;
+      modelId: string | null;
+      text?: string;
+      fileIds?: string[];
+    }
   // Soru kaydedildi ama cevap üretilemedi.
   | { type: "failed"; code: string }
   // Soru kaydedilmedi, kullanıcı yeniden gönderebilir.
@@ -49,12 +65,21 @@ const SILENCE_MS = 45_000;
 const POLL_MS = 2000;
 const POLL_TIMEOUT_MS = 10_000;
 const CANCEL_TIMEOUT_MS = 10_000;
-// Yarıda kalan cevabı chat'in bekçi görevi en geç 8 dakikada kapatıyor.
+// Yarıda kalan cevabı chat'in bekçi görevi en geç 8 dakikada kapatıyor. Görsel media-jobs'ta en geç
+// 6 dakikada biter, olay gelmezse bekçi 3 dakika sonra işe bakar.
 const GIVE_UP_MS = 10 * 60_000;
 
 // startTrial yalnızca misafirde vardır.
 export function ask(question: Question, startTrial?: StartTrial) {
-  const request = () => reach((options) => postQuestion(question, options));
+  const { workspaceId, image } = question;
+  // Misafir görsel isteyemez. Arayüz ona kayıt penceresini açar, buraya gelmez.
+  if (image && !workspaceId) return rejectedAs("unauthenticated");
+  const request = () =>
+    reach((options) =>
+      image && workspaceId
+        ? postImage(workspaceId, { ...question, image }, options)
+        : postQuestion(question, options),
+    );
   return answerTo(question.workspaceId, request, startTrial);
 }
 
@@ -83,6 +108,11 @@ async function* answerTo(
     } else if ("messageId" in reply) {
       yield { type: "waiting", messageId: reply.messageId };
       yield* follow(workspaceId, reply.messageId);
+    } else if ("status" in reply && isOpen(reply)) {
+      // Görsel isteği ya da görselin yeniden oluşturulması. İkisi de bekleyen mesajla döner.
+      yield started(reply);
+      yield { type: "generating", createdAt: reply.created_at };
+      yield* follow(workspaceId, reply.id);
     } else if ("status" in reply) {
       yield* outcome(reply);
     } else {
@@ -260,8 +290,8 @@ function failWhenSilent() {
   });
 }
 
-function* outcome(message: Message): Generator<AnswerEvent> {
-  yield {
+function started(message: Message): AnswerEvent {
+  return {
     type: "started",
     conversationId: message.conversation_id,
     messageId: message.id,
@@ -269,12 +299,25 @@ function* outcome(message: Message): Generator<AnswerEvent> {
     variant: message.variant,
     modelId: message.model_id,
   };
+}
+
+function* outcome(message: Message): Generator<AnswerEvent> {
+  yield started(message);
   if (message.status === "failed") {
     yield { type: "failed", code: message.error_code ?? "unknown" };
-  } else {
-    const finishReason = message.finish_reason ?? "stop";
-    yield { type: "finished", finishReason, modelId: message.model_id, text: textOf(message) };
+    return;
   }
+  const finishReason = message.finish_reason ?? "stop";
+  const finished = { type: "finished", finishReason, modelId: message.model_id } as const;
+  if (message.kind === "image") {
+    yield { ...finished, text: "", fileIds: message.files.map((file) => file.file_id) };
+  } else {
+    yield { ...finished, text: textOf(message) };
+  }
+}
+
+async function* rejectedAs(code: string): AsyncGenerator<AnswerEvent> {
+  yield { type: "rejected", code };
 }
 
 type Problem = { code?: string; message_id?: string; errors?: { code: string }[] } | undefined;
