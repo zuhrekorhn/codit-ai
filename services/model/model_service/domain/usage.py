@@ -25,6 +25,9 @@ class TokenUsage:
     reasoning_tokens: int | None = None
     # True ise sayıları sağlayıcı değil LiteLLM metinden tahmin etti. Düşünme bu sayılarda yoktur.
     counted_by_gateway: bool = False
+    # True ise sağlayıcı sayı göndermedi, sayılar katalogdan geldi: görselin token'ı boyut
+    # tablosundan, metninki tipik girişten (contracts/events/README.md, no_usage_reported).
+    estimated_from_catalog: bool = False
 
 
 def usage_cost(usage: TokenUsage, price: TokenPrice) -> int:

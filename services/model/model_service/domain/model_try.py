@@ -15,6 +15,10 @@ TryError = Literal[
 ]
 
 
+class TryUnavailableError(Exception):
+    """Geçit süre sınırı içinde cevap vermedi. Modele istek gitmedi, olay da yazılmadı."""
+
+
 @dataclass(frozen=True)
 class ModelTry:
     """Bir deneme. Varsayılan değerler sonucu henüz belli olmayan denemenindir.
@@ -45,6 +49,8 @@ class ModelTry:
         """Tutarın neden tahmini ya da eksik olduğu (contracts/events/README.md)."""
         if self.usage is None:
             return ("cost_unknown",) if self.may_be_billed else ()
+        if self.usage.estimated_from_catalog:
+            return ("no_usage_reported",)
         if self.usage.counted_by_gateway:
             # Düşünme bu sayılarda yoktur. Panel de gerçek tutarın daha yüksek olabileceğini yazar.
             if self.reasoning_effort == "none":

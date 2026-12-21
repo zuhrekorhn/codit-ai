@@ -215,8 +215,15 @@ const answered = (body: object = {}) =>
     error: null,
     answer: "Merhaba!",
     latency_ms: 900,
-    usage: { input_tokens: 20, output_tokens: 50, reasoning_tokens: 40, counted_by_gateway: false },
+    usage: {
+      input_tokens: 20,
+      output_tokens: 50,
+      reasoning_tokens: 40,
+      counted_by_gateway: false,
+      estimated_from_catalog: false,
+    },
     cost: 81_000,
+    image: null,
     ...body,
   });
 // Giden isteklerin sırası: "POST …/try" denemedir, "PATCH …" kaydetmedir.

@@ -14,7 +14,8 @@ from model_service.domain.model_try import ModelTry
 
 logger = logging.getLogger(__name__)
 
-# Olay sonucu bu kadar bekler. Denemenin en uzun süresinden (TIME_LIMIT_SECONDS) uzun olmalı.
+# Olay sonucu bu kadar bekler. Denemenin en uzun süresinden (try_model.py'deki süre sınırları)
+# uzun olmalı.
 RESULT_HOLD = timedelta(minutes=2)
 
 
@@ -67,7 +68,8 @@ def _payload(attempt: ModelTry) -> dict[str, Any]:
         "finish_reason": attempt.finish_reason,
         "cost": attempt.cost or 0,
         "cost_notes": list(attempt.cost_notes),
-        "usage_estimated": usage is not None and usage.counted_by_gateway,
+        "usage_estimated": usage is not None
+        and (usage.counted_by_gateway or usage.estimated_from_catalog),
         "latency_ms": attempt.latency_ms,
         "input_tokens": usage and usage.input_tokens,
         "output_tokens": usage and usage.output_tokens,

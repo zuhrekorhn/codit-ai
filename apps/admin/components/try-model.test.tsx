@@ -22,7 +22,7 @@ afterEach(() => {
 const Trial = () => <ModelScreen model={model({ id: "m1" })} />;
 
 const result = (body: object) =>
-  Response.json({ error: null, answer: null, usage: null, cost: 0, ...body });
+  Response.json({ error: null, answer: null, usage: null, cost: 0, image: null, ...body });
 
 async function tryOnce() {
   render(<Trial />);
@@ -47,6 +47,7 @@ const usage = {
   output_tokens: 50,
   reasoning_tokens: 40,
   counted_by_gateway: false,
+  estimated_from_catalog: false,
 };
 
 test("denemenin tutarı ve token'ları gösterilir", async () => {

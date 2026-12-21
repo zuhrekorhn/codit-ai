@@ -22,6 +22,7 @@ from model_service.api.admin_common import NOT_FOUND, CurrentActor, problems
 from model_service.api.admin_prices import NewPriceBody, PriceBody
 from model_service.application.manage_models import ManageModels
 from model_service.application.try_model import TryModel
+from model_service.domain.generated_image import ImageContentType
 from model_service.domain.image_options import (
     ASPECTS,
     QUALITIES,
@@ -231,10 +232,21 @@ class AdminModelBody(BaseModel):
         )
 
 
+class TryOptionsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    aspect: ImageAspect
+    quality: ImageQuality
+
+
 class TryBody(BaseModel):
-    """Alan hiç gönderilmezse katalogdaki ayar denenir, null gönderilirse ayarsız denenir."""
+    """Alan hiç gönderilmezse katalogdaki ayar denenir, null gönderilirse ayarsız denenir.
+
+    options yalnızca görsel modelinde gönderilir.
+    """
 
     reasoning_effort: ReasoningEffort | None = None
+    options: TryOptionsBody | None = None
 
 
 # İstek gövdesiz gelirse kullanılır. Hiçbir alanı gönderilmemiş sayılır.
@@ -248,6 +260,16 @@ class TryUsageBody(BaseModel):
     output_tokens: int
     reasoning_tokens: int | None
     counted_by_gateway: bool
+    estimated_from_catalog: bool
+
+
+class TryImageBody(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    content_type: ImageContentType
+    data_base64: str
+    width: int
+    height: int
 
 
 class TryResultBody(BaseModel):
@@ -258,6 +280,7 @@ class TryResultBody(BaseModel):
     latency_ms: int
     usage: TryUsageBody | None
     cost: int | None
+    image: TryImageBody | None
 
 
 class AdminModelListBody(BaseModel):
@@ -318,7 +341,8 @@ def admin_models_router(models: ManageModels, try_model: TryModel) -> APIRouter:
     @router.post("/{model_id}/try", operation_id="adminTryModel", responses=NOT_FOUND)
     async def try_one_model(model_id: uuid.UUID, body: TryBody = EMPTY_TRY) -> TryResultBody:
         effort = body.reasoning_effort if "reasoning_effort" in body.model_fields_set else "saved"
+        options = None if body.options is None else (body.options.aspect, body.options.quality)
         with problems():
-            return TryResultBody.model_validate(await try_model(model_id, effort))
+            return TryResultBody.model_validate(await try_model(model_id, effort, options))
 
     return router
