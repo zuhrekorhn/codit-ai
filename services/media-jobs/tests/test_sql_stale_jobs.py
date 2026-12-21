@@ -76,8 +76,9 @@ async def _row(engine: AsyncEngine, job_id: uuid.UUID) -> Any:
 
 
 async def _events(engine: AsyncEngine) -> list[Any]:
+    # Olayların kimliği rastgele (uuid4), aynı transaction'da created_at de aynı. Sıra yok.
     async with engine.connect() as connection:
-        return list((await connection.execute(select(outbox).order_by(outbox.c.id))).all())
+        return list((await connection.execute(select(outbox))).all())
 
 
 async def test_baslamamis_eski_isler_not_started_ile_kapanir(
@@ -104,7 +105,9 @@ async def test_baslamamis_eski_isler_not_started_ile_kapanir(
     assert (await _row(engine, young)).status == "reserved"
     assert (await _row(engine, running)).status == "running"
     events = await _events(engine)
-    assert [event.payload["job_id"] for event in events] == [str(reserved), str(reserving)]
+    assert sorted(event.payload["job_id"] for event in events) == sorted(
+        [str(reserved), str(reserving)]
+    )
     for event in events:
         assert event.event_type == "media.failed"
         assert event.payload["error_code"] == "not_started"
