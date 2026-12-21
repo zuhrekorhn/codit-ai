@@ -127,6 +127,8 @@ Modele sıranın sorusu ve ondan önceki sıralar gider. Sıranın önceki cevap
 
 Yalnızca son sıranın cevabı yeniden üretilir. Eski bir sıranın cevabı ya da bir kullanıcı mesajı `409 cannot_regenerate` alır. O sıranın hangi sürümünün kimliği gönderilirse gönderilsin sonuç aynıdır.
 
+Görsel cevabında yeniden üretme aynı uçtan geçer ama `application/send_image.py`'deki `regenerate`'i çağırır. Aynı istek metni ve aynı ayarla media-jobs'ta yeni bir iş açar ve yeni sürümü bekleyen mesaj olarak `201` ile döner. Başarılı görsel de yeniden oluşturulabilir. Her sürüm ayrı bir iştir ve ayrıca ücretlendirilir. Uç mesaja bakıp hangi akışa gideceğini seçer.
+
 Geçmiş okunduktan sonra cevap kaydedilene kadar sohbete başka bir cevap eklenmiş olabilir. Bu yüzden kayıt anında son cevabın hâlâ aynı cevap olup olmadığına bakılır, değilse istek `409 answer_in_progress` alır. Sıra numarasına bakmak yetmez, çünkü yeniden üretme sırayı değiştirmez.
 
 ### Görsel isteği

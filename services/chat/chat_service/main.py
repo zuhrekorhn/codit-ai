@@ -124,7 +124,7 @@ def create_app(
     )
 
     send_image = SendImage(
-        SqlConversationRepository(engine, cipher), HttpImageJobs(media_jobs), answer_limit
+        SqlConversationRepository(engine, cipher), read, HttpImageJobs(media_jobs), answer_limit
     )
 
     @asynccontextmanager
@@ -153,7 +153,7 @@ def create_app(
     cancel = CancelAnswer(answers, model_service, read)
     app.include_router(conversations_router(manage))
     app.include_router(messages_router(read, cancel, RateAnswer(read, SqlMessageRatings(engine))))
-    app.include_router(answers_router(send, read, settings.required_consents))
+    app.include_router(answers_router(send, send_image, read, settings.required_consents))
     app.include_router(images_router(send_image, read, settings.required_consents))
     guest = GuestAccess(SignedTrialTokens(account))
     app.include_router(trial_answers_router(send, read, guest))

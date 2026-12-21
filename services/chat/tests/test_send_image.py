@@ -9,11 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
+from chat_service.adapters.messages import SqlMessageReader
 from chat_service.adapters.tables import conversations, messages
+from chat_service.application.read_messages import ReadMessages
 from chat_service.application.send_image import SendImage
 from chat_service.application.send_message import RequestKeyReusedError, RequestReplayedError
 from chat_service.domain.content import Content, InvalidContentError, TextPart
-from chat_service.domain.conversation import AnswerInProgressError, RequestKey
+from chat_service.domain.conversation import (
+    AnswerInProgressError,
+    CannotRegenerateError,
+    RequestKey,
+)
 from chat_service.domain.image import ImageOptions
 from chat_service.domain.owner import Member
 from chat_service.ports.answer_limit import AnswerLimitError
@@ -84,7 +90,11 @@ def limit() -> FakeLimit:
 
 @pytest.fixture
 def send(engine: AsyncEngine, cipher: DataKeyCipher, jobs: FakeJobs, limit: FakeLimit) -> SendImage:
-    return SendImage(SqlConversationRepository(engine, cipher), jobs, limit)
+    return SendImage(SqlConversationRepository(engine, cipher), _read(engine, cipher), jobs, limit)
+
+
+def _read(engine: AsyncEngine, cipher: DataKeyCipher) -> ReadMessages:
+    return ReadMessages(SqlMessageReader(engine, cipher))
 
 
 def _text(*parts: str) -> Content:
@@ -239,7 +249,7 @@ async def test_yazarken_ilerleyen_sohbette_is_iptal_edilir(
     engine: AsyncEngine, cipher: DataKeyCipher, jobs: FakeJobs, limit: FakeLimit
 ) -> None:
     repository = SqlConversationRepository(engine, cipher)
-    send = SendImage(repository, jobs, limit)
+    send = SendImage(repository, _read(engine, cipher), jobs, limit)
     await send.start_conversation(OWNER, _text("Kedi çiz"), SQUARE, _key())
     await _close_answers(engine)
     conversation_id = (await _rows(engine))[0].conversation_id
@@ -247,14 +257,14 @@ async def test_yazarken_ilerleyen_sohbette_is_iptal_edilir(
     class Racing(FakeJobs):
         async def create(self, request: ImageJobRequest) -> OpenedImageJob:
             # Okumadan sonra, yazmadan önce aynı sohbete başka bir görsel yazılır.
-            await SendImage(repository, FakeJobs(), limit).add_message(
+            await SendImage(repository, _read(engine, cipher), FakeJobs(), limit).add_message(
                 OWNER, conversation_id, _text("Araya giren"), SQUARE, _key()
             )
             return await super().create(request)
 
     racing = Racing()
     with pytest.raises(AnswerInProgressError):
-        await SendImage(repository, racing, limit).add_message(
+        await SendImage(repository, _read(engine, cipher), racing, limit).add_message(
             OWNER, conversation_id, _text("Köpek çiz"), SQUARE, _key()
         )
 
@@ -276,7 +286,7 @@ async def test_hiz_siniri_is_acmadan_once_sayilir(
     engine: AsyncEngine, cipher: DataKeyCipher, jobs: FakeJobs
 ) -> None:
     repository = SqlConversationRepository(engine, cipher)
-    send = SendImage(repository, jobs, FakeLimit(full=True))
+    send = SendImage(repository, _read(engine, cipher), jobs, FakeLimit(full=True))
 
     with pytest.raises(AnswerLimitError):
         await send.start_conversation(OWNER, _text("Kedi çiz"), SQUARE, _key())
@@ -318,3 +328,62 @@ async def _close_answers(engine: AsyncEngine) -> None:
             .where(messages.c.role == "assistant")
             .values(status="completed", completed_at=messages.c.created_at)
         )
+
+
+async def test_gorsel_ayni_metin_ve_ayarla_yeni_surum_olarak_yeniden_olusturulur(
+    send: SendImage, jobs: FakeJobs, engine: AsyncEngine
+) -> None:
+    first = await send.start_conversation(OWNER, _text("Kedi çiz"), SQUARE, _key())
+    await _close_answers(engine)
+
+    second = await send.regenerate(OWNER, first, _key())
+
+    rows = await _rows(engine)
+    assert [(row.seq, row.role, row.variant, row.image_aspect) for row in rows] == [
+        (1, "user", 1, "square"),
+        (1, "assistant", 1, "square"),
+        (1, "assistant", 2, "square"),
+    ]
+    assert rows[-1].id == second
+    assert (rows[-1].status, rows[-1].media_job_id) == ("pending", JOB)
+    assert jobs.started[-1] == (second, "Kedi çiz")
+    assert jobs.created[-1].options == SQUARE
+
+
+async def test_yeniden_olusturma_tekrar_gelince_ikinci_is_acilmaz(
+    send: SendImage, jobs: FakeJobs, engine: AsyncEngine
+) -> None:
+    first = await send.start_conversation(OWNER, _text("Kedi çiz"), SQUARE, _key())
+    await _close_answers(engine)
+    key = _key()
+    second = await send.regenerate(OWNER, first, key)
+
+    with pytest.raises(RequestReplayedError) as replayed:
+        await send.regenerate(OWNER, first, key)
+
+    assert replayed.value.answer_id == second
+    assert len(jobs.created) == 2
+
+
+async def test_bekleyen_gorsel_yeniden_olusturulamaz(send: SendImage, jobs: FakeJobs) -> None:
+    first = await send.start_conversation(OWNER, _text("Kedi çiz"), SQUARE, _key())
+
+    with pytest.raises(AnswerInProgressError):
+        await send.regenerate(OWNER, first, _key())
+
+    assert len(jobs.created) == 1
+
+
+async def test_yalnizca_son_siranin_gorsel_cevabi_yeniden_olusturulur(
+    send: SendImage, engine: AsyncEngine
+) -> None:
+    first = await send.start_conversation(OWNER, _text("Kedi çiz"), SQUARE, _key())
+    await _close_answers(engine)
+    conversation_id = (await _rows(engine))[0].conversation_id
+    await send.add_message(OWNER, conversation_id, _text("Köpek çiz"), SQUARE, _key())
+    await _close_answers(engine)
+    question = (await _rows(engine))[0].id
+
+    for message_id in (first, question):
+        with pytest.raises(CannotRegenerateError):
+            await send.regenerate(OWNER, message_id, _key())

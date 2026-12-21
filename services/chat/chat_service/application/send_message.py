@@ -192,6 +192,9 @@ class SendMessage:
         if state.open_answer_id is not None:
             raise AnswerInProgressError(state.open_answer_id)
         *previous, turn = state.turns
+        if turn.image is not None:
+            # Görseli SendImage yeniden oluşturur. Buraya gelirse uç yanlış yöne gitmiştir.
+            raise CannotRegenerateError(message_id)
         retry_of = None
         if isinstance(owner, Guest):
             # Misafir yalnızca bizim hatamızla yarım kalan cevabı yeniden isteyebilir.

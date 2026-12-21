@@ -16,6 +16,7 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable
 
+from chat_service.application.read_messages import ReadMessages
 from chat_service.application.send_message import RequestKeyReusedError, RequestReplayedError
 from chat_service.domain.content import (
     Content,
@@ -25,9 +26,11 @@ from chat_service.domain.content import (
 )
 from chat_service.domain.conversation import (
     AnswerInProgressError,
+    CannotRegenerateError,
     ModelPreference,
     NewConversation,
     NewTurn,
+    NewVersion,
     RecordedRequest,
     RequestAlreadyRecordedError,
     RequestKey,
@@ -56,9 +59,14 @@ CLASSIFIER_VERSION = "none"
 
 class SendImage:
     def __init__(
-        self, conversations: ConversationRepository, jobs: ImageJobs, limit: AnswerLimit
+        self,
+        conversations: ConversationRepository,
+        read: ReadMessages,
+        jobs: ImageJobs,
+        limit: AnswerLimit,
     ) -> None:
         self._conversations = conversations
+        self._read = read
         self._jobs = jobs
         self._limit = limit
 
@@ -74,11 +82,12 @@ class SendImage:
         return await self._send(
             owner,
             conversation.id,
-            content,
             prompt,
             image,
             key,
-            save=lambda turn: self._conversations.start(conversation, turn(1), key),
+            save=lambda answer_id, selection, job_id: self._conversations.start(
+                conversation, _turn(1, content, image, answer_id, selection, job_id), key
+            ),
         )
 
     async def add_message(
@@ -98,12 +107,48 @@ class SendImage:
         return await self._send(
             owner,
             conversation_id,
-            content,
             prompt,
             image,
             key,
-            save=lambda turn: self._conversations.add_turn(
-                owner, conversation_id, turn(state.next_seq), key, after=state.latest_answer_id
+            save=lambda answer_id, selection, job_id: self._conversations.add_turn(
+                owner,
+                conversation_id,
+                _turn(state.next_seq, content, image, answer_id, selection, job_id),
+                key,
+                after=state.latest_answer_id,
+            ),
+        )
+
+    async def regenerate(self, owner: Member, message_id: uuid.UUID, key: RequestKey) -> uuid.UUID:
+        """Son sıranın görselini aynı metin ve ayarla yeniden oluşturur, yeni sürüm açar.
+
+        Başarılı görsel de yeniden oluşturulabilir. Her sürüm ayrı bir iştir ve ayrıca
+        ücretlendirilir. Mesaj yoksa MessageNotFoundError, son sıranın görsel cevabı değilse
+        CannotRegenerateError verir.
+        """
+        await self._check_key(owner, key)
+        message = await self._read.one(owner, message_id)
+        conversation_id, seq = message.conversation_id, message.seq
+        state = await self._conversations.load(owner, conversation_id)
+        turn = state.turns[-1]
+        if message.role != "assistant" or seq + 1 != state.next_seq or turn.image is None:
+            raise CannotRegenerateError(message_id)
+        if state.open_answer_id is not None:
+            raise AnswerInProgressError(state.open_answer_id)
+        image = turn.image
+        variant = max(answer.variant for answer in turn.answers) + 1
+        return await self._send(
+            owner,
+            conversation_id,
+            _prompt(turn.question),
+            image,
+            key,
+            save=lambda answer_id, selection, job_id: self._conversations.add_version(
+                owner,
+                conversation_id,
+                NewVersion(seq, variant, answer_id, selection, image=image, media_job_id=job_id),
+                key,
+                after=state.latest_answer_id,
             ),
         )
 
@@ -111,31 +156,19 @@ class SendImage:
         self,
         owner: Member,
         conversation_id: uuid.UUID,
-        content: Content,
         prompt: str,
         image: ImageOptions,
         key: RequestKey,
         *,
-        save: Callable[[Callable[[int], NewTurn]], Awaitable[None]],
+        save: Callable[[uuid.UUID, Selection, uuid.UUID], Awaitable[None]],
     ) -> uuid.UUID:
+        """save cevabın kimliğini, seçimini ve işin kimliğini alıp satırları yazar."""
         await self._limit.check(owner.person_id)
         answer_id = uuid.uuid5(owner.scope_id, str(key.key))
         job = await self._open(owner, conversation_id, answer_id, prompt, image, key)
         selection = Selection("auto", None, job.model_id, None, TASK_TYPE, CLASSIFIER_VERSION)
-
-        def turn(seq: int) -> NewTurn:
-            return NewTurn(
-                seq,
-                uuid.uuid4(),
-                content,
-                answer_id,
-                selection,
-                image=image,
-                media_job_id=job.job_id,
-            )
-
         try:
-            await save(turn)
+            await save(answer_id, selection, job.job_id)
         except RequestAlreadyRecordedError as error:
             # Aynı anahtarlı istek önce yazdı. Kimlik aynı olduğu için iş de onundur, iptal edilmez.
             raise _repeated(error.recorded, key) from None
@@ -207,6 +240,19 @@ class SendImage:
         recorded = await self._conversations.find_request(owner, key.key)
         if recorded is not None:
             raise _repeated(recorded, key)
+
+
+def _turn(
+    seq: int,
+    content: Content,
+    image: ImageOptions,
+    answer_id: uuid.UUID,
+    selection: Selection,
+    job_id: uuid.UUID,
+) -> NewTurn:
+    return NewTurn(
+        seq, uuid.uuid4(), content, answer_id, selection, image=image, media_job_id=job_id
+    )
 
 
 def _prompt(content: Content) -> str:

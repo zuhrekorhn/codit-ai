@@ -387,9 +387,15 @@ paths:
         Yalnızca sohbetin son sırasındaki cevap yeniden üretilebilir (öneri); değilse
         409 cannot_regenerate. Aynı seq ile yeni bir variant açılır, ayrı rezerv alır
         ve ayrıca ücretlendirilir. Sohbetin güncel model seçimi kullanılır.
+
+        Görsel cevabında aynı istek metni ve aynı ayarla media-jobs'ta yeni bir iş açılır.
+        Görsel akmaz, yeni sürüm pending mesaj olarak 201 ile döner. Aynı anahtarla gelen tekrar
+        mesajı 200 ile alır. Başarılı görsel de yeniden oluşturulabilir. Sıra ve hatalar
+        sendImageMessage'daki gibidir.
       parameters:
         - $ref: "common.yaml#/components/parameters/IdempotencyKey"
       responses:
+        "201": { $ref: "#/components/responses/ImageAnswer" }
         "200": { $ref: "#/components/responses/AnswerStream" }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "402": { $ref: "common.yaml#/components/responses/InsufficientCredit" }

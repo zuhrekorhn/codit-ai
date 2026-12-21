@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from chat_service.adapters.tables import messages
 from chat_service.config import ChatApiSettings
 from chat_service.main import create_app
 
@@ -185,3 +186,30 @@ async def test_gecersiz_istek_reddedilir(
 
     assert (response.status_code, response.json()["code"]) == (422, "validation_failed")
     assert media_jobs.paths == []
+
+
+async def test_gorsel_yeniden_olusturulunca_bekleyen_surum_201_ile_doner(
+    client: AsyncClient, engine: AsyncEngine, media_jobs: MediaJobs
+) -> None:
+    first = (await client.post(IMAGES, json=BODY, headers=_headers())).json()
+    async with engine.begin() as connection:
+        await connection.execute(
+            messages.update()
+            .where(messages.c.role == "assistant")
+            .values(status="completed", completed_at=messages.c.created_at)
+        )
+    url = f"/v1/workspaces/{WORKSPACE}/messages/{first['id']}/regenerate"
+    key = uuid.uuid4()
+
+    response = await client.post(url, headers=_headers(key))
+    again = await client.post(url, headers=_headers(key))
+
+    assert response.status_code == 201
+    assert_matches("Message", response.json())
+    assert (response.json()["variant"], response.json()["kind"], response.json()["status"]) == (
+        2,
+        "image",
+        "pending",
+    )
+    assert (again.status_code, again.json()["id"]) == (200, response.json()["id"])
+    assert media_jobs.paths.count("/internal/jobs") == 2
