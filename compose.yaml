@@ -740,6 +740,8 @@ services:
   litellm:
     image: ghcr.io/berriai/litellm:1.114.2
     profiles: [llm]
+    # LITELLM_LOG ve --debug eklenmez: DEBUG düzeyinde LiteLLM mesajın ve görsel isteğinin metnini
+    # log'a yazar (ADR 0010, "Log"). tests/infra/test_litellm_logging.py bunu denetler.
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?.env dosyasında LITELLM_MASTER_KEY yok}
