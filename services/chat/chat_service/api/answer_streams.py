@@ -113,14 +113,20 @@ class _AnswerReadyError(Exception):
     SSE ucu normal bir cevap dönemez. Bu yüzden hazır cevap, akış başlamadan istisnayla çıkar.
     """
 
-    def __init__(self, message: MessageBody) -> None:
+    def __init__(self, message: MessageBody, status_code: int = 200) -> None:
         super().__init__()
         self.message = message
+        self.status_code = status_code
+
+
+def ready_answer(message: MessageBody, status_code: int) -> Exception:
+    """Akış açmadan dönen cevap. Yeniden oluşturulan görsel de böyle döner (images.py)."""
+    return _AnswerReadyError(message, status_code)
 
 
 async def _on_answer_ready(_: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, _AnswerReadyError)  # noqa: S101 (FastAPI yalnızca bu türü yollar)
-    return JSONResponse(error.message.model_dump(mode="json"))
+    return JSONResponse(error.message.model_dump(mode="json"), status_code=error.status_code)
 
 
 def add_answer_handlers(app: FastAPI) -> None:

@@ -201,6 +201,7 @@ export interface paths {
         /**
          * Cevabı yeniden üretir, yeni cevap akar
          * @description Yalnızca sohbetin son sırasındaki cevap yeniden üretilebilir (öneri); değilse 409 cannot_regenerate. Aynı seq ile yeni bir variant açılır, ayrı rezerv alır ve ayrıca ücretlendirilir. Sohbetin güncel model seçimi kullanılır.
+         *     Görsel cevabında aynı istek metni ve aynı ayarla media-jobs'ta yeni bir iş açılır. Görsel akmaz, yeni sürüm pending mesaj olarak 201 ile döner. Aynı anahtarla gelen tekrar mesajı 200 ile alır. Başarılı görsel de yeniden oluşturulabilir. Sıra ve hatalar sendImageMessage'daki gibidir.
          */
         post: operations["regenerateMessage"];
         delete?: never;
@@ -1137,6 +1138,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["AnswerStream"];
+            201: components["responses"]["ImageAnswer"];
             401: components["responses"]["Unauthenticated"];
             402: components["responses"]["InsufficientCredit"];
             403: components["responses"]["ConsentRequired"];

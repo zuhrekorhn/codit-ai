@@ -5,7 +5,7 @@ Görsel akmaz. Uç bekleyen cevabı 201 ile döner, arayüz mesajı okuyarak son
 """
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import Awaitable, Iterator
 from contextlib import contextmanager
 from typing import Annotated, Any
 
@@ -61,25 +61,36 @@ def _problems() -> Iterator[None]:
             raise ProblemError(503, "service_unavailable") from None
 
 
+async def image_answer(
+    read: ReadMessages, owner: Member, sending: Awaitable[uuid.UUID]
+) -> tuple[MessageBody, int]:
+    """Bekleyen görsel cevabı ve durum kodu: yeni istekte 201, tekrar gelen istekte 200.
+
+    Tekrar gelen istek görsel beklese de mesajı alır, arayüz onu okuyarak bekler.
+    """
+    status = 201
+    try:
+        with _problems():
+            answer_id = await sending
+    except RequestReplayedError as error:
+        answer_id, status = error.answer_id, 200
+    try:
+        message = await read.one(owner, answer_id)
+    except MessageNotFoundError:
+        # İlk istekten sonra sohbet silinmiş.
+        raise ProblemError(404, "not_found") from None
+    return MessageBody.of(message), status
+
+
 def images_router(
     send: SendImage, read: ReadMessages, required_consents: frozenset[str]
 ) -> APIRouter:
     router = APIRouter(tags=["messages"])
     ConsentedAccess = Annotated[Member, Depends(consented_access(required_consents))]  # noqa: N806
 
-    async def answered(access: Member, sending: Any) -> JSONResponse:
-        status = 201
-        try:
-            with _problems():
-                answer_id = await sending
-        except RequestReplayedError as error:
-            answer_id, status = error.answer_id, 200
-        try:
-            message = await read.one(access, answer_id)
-        except MessageNotFoundError:
-            # İlk istekten sonra sohbet silinmiş.
-            raise ProblemError(404, "not_found") from None
-        return JSONResponse(MessageBody.of(message).model_dump(mode="json"), status_code=status)
+    async def answered(access: Member, sending: Awaitable[uuid.UUID]) -> JSONResponse:
+        body, status = await image_answer(read, access, sending)
+        return JSONResponse(body.model_dump(mode="json"), status_code=status)
 
     @router.post(
         IMAGE_CONVERSATIONS,

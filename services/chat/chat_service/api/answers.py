@@ -5,7 +5,7 @@ Cevap SSE ile akar.
 
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Depends
@@ -17,11 +17,15 @@ from chat_service.api.answer_streams import (
     Events,
     IdempotencyKey,
     SendMessageBody,
+    answer_problems,
     prepared,
+    ready_answer,
     request_key,
     viewing,
 )
+from chat_service.api.images import image_answer
 from chat_service.application.read_messages import ReadMessages
+from chat_service.application.send_image import SendImage
 from chat_service.application.send_message import SendMessage
 from chat_service.domain.conversation import ModelPreference
 from chat_service.domain.owner import Member
@@ -29,6 +33,12 @@ from chat_service.domain.owner import Member
 CONVERSATIONS = "/v1/workspaces/{workspace_id}/conversations"
 MESSAGES = CONVERSATIONS + "/{conversation_id}/messages"
 REGENERATE = "/v1/workspaces/{workspace_id}/messages/{message_id}/regenerate"
+IMAGE_REGENERATED: dict[int | str, dict[str, Any]] = {
+    201: {
+        "description": "Görsel yeniden oluşturuluyor, yeni sürüm bekleyen mesajdır.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MessageBody"}}},
+    }
+}
 
 
 class StartConversationBody(SendMessageBody):
@@ -42,7 +52,10 @@ class StartConversationBody(SendMessageBody):
 
 
 def answers_router(
-    send: SendMessage, read: ReadMessages, required_consents: frozenset[str]
+    send: SendMessage,
+    send_image: SendImage,
+    read: ReadMessages,
+    required_consents: frozenset[str],
 ) -> APIRouter:
     router = APIRouter(tags=["messages"])
     consented = consented_access(required_consents)
@@ -92,13 +105,14 @@ def answers_router(
         async for event in events:
             yield event
 
-    _add_regenerate(router, send, read, consented)
+    _add_regenerate(router, send, send_image, read, consented)
     return router
 
 
 def _add_regenerate(
     router: APIRouter,
     send: SendMessage,
+    send_image: SendImage,
     read: ReadMessages,
     consented: Callable[..., Awaitable[Member]],
 ) -> None:
@@ -108,6 +122,12 @@ def _add_regenerate(
         idempotency_key: IdempotencyKey,
     ) -> AsyncIterator[Events]:
         key = request_key(idempotency_key, REGENERATE, [access.workspace_id, message_id], None)
+        with answer_problems():
+            is_image = (await read.one(access, message_id)).image is not None
+        if is_image:
+            # Görsel akmaz, yeni sürüm bekleyen mesaj olarak 201 ile döner.
+            regenerating = send_image.regenerate(access, message_id, key)
+            raise ready_answer(*await image_answer(read, access, regenerating))
         starting = send.regenerate(access, message_id, key)
         async with viewing(await prepared(read, access, starting)) as events:
             yield events
@@ -116,7 +136,7 @@ def _add_regenerate(
         REGENERATE,
         operation_id="regenerateMessage",
         response_class=EventSourceResponse,
-        responses=RESPONSES,
+        responses=RESPONSES | IMAGE_REGENERATED,
     )
     async def regenerate_message(
         events: Annotated[Events, Depends(regenerated_message)],
