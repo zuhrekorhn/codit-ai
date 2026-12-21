@@ -273,6 +273,8 @@ Birinci adımı olayın işleyicisi, olayla aynı transaction'da yapar. Silmenin
 
 Satır hiçbir zaman nesneden önce silinmez. Depoya ulaşılamazsa satır anahtarsız kalır ve bir sonraki tur yeniden dener.
 
+Bir işin nesnesi depoya yazılıp satırı hiç kaydedilmeyebilir. Hesap silinince bu tür nesneler de gitmeli. Bu yüzden ayrı bir döngü, silinmesinin üzerinden 1 saat geçmemiş hesapların `{workspace_id}/` önekini 10 dakikada bir listeler (`CLOSED_PREFIX_LISTED_FOR`). Satırı olmayan `{workspace_id}/{uuid}` nesnelerini siler. Başka biçimdeki anahtarlara dokunmaz. İş en geç 6 dakikada süpürüldüğü için geç yazılan nesne de bu sürede bulunur.
+
 ## Verilen kararlar
 - Görsel isteği sohbetin içinde yapılır. İş bir `chat` cevap mesajına bağlıdır.
 - İstek metni yalnızca `chat`'te durur. Burada yalnızca görseli üreten görevin belleğinde bulunur.

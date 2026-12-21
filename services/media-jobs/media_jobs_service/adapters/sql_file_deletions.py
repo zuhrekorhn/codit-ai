@@ -5,6 +5,7 @@ nesneyi siler ve satırı unutur. İkisi de zararsızdır.
 """
 
 import uuid
+from datetime import timedelta
 
 from codit_platform.deleted_accounts import may_get_late_data
 from sqlalchemy import ColumnElement, Table, delete, exists, func, or_, select, update
@@ -69,6 +70,22 @@ class SqlFileDeletions:
             marked = await mark_files(session, _late(media_files))
             await delete_fileless_jobs(session, _late(media_jobs))
         return marked
+
+    async def closed_workspaces(self, *, within: timedelta) -> list[uuid.UUID]:
+        query = (
+            select(deleted_accounts.c.workspace_id)
+            .where(deleted_accounts.c.deleted_at > func.now() - within)
+            .order_by(deleted_accounts.c.deleted_at)
+        )
+        async with self._engine.connect() as connection:
+            return list((await connection.execute(query)).scalars())
+
+    async def recorded_keys(self, keys: list[str]) -> set[str]:
+        if not keys:
+            return set()
+        query = select(media_files.c.object_key).where(media_files.c.object_key.in_(keys))
+        async with self._engine.connect() as connection:
+            return set((await connection.execute(query)).scalars())
 
     async def marked_files(self, *, limit: int) -> list[MarkedFile]:
         query = (

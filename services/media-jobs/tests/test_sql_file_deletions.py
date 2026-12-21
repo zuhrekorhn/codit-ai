@@ -2,16 +2,17 @@
 
 import uuid
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from typing import Any
 
 import pytest
 from codit_platform.db import create_engine
 from media_rows import file_row, job_row
-from sqlalchemy import select
+from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from media_jobs_service.adapters.sql_file_deletions import SqlFileDeletions, mark_files
-from media_jobs_service.adapters.tables import media_files, media_jobs, metadata
+from media_jobs_service.adapters.tables import deleted_accounts, media_files, media_jobs, metadata
 from media_jobs_service.ports.file_deletions import MarkedFile
 
 pytestmark = pytest.mark.anyio
@@ -114,3 +115,30 @@ async def test_silinen_dosyayi_ikinci_kez_unutmak_zararsizdir(engine: AsyncEngin
     await deletions.forget(file_id)
 
     assert await _ids(engine, media_files) == set()
+
+
+async def test_yakinda_silinen_alanlar_listelenir(engine: AsyncEngine) -> None:
+    recent, old = uuid.uuid4(), uuid.uuid4()
+    two_hours_ago = func.now() - timedelta(hours=2)
+    async with engine.begin() as connection:
+        await connection.execute(
+            insert(deleted_accounts).values(workspace_id=recent, user_id=uuid.uuid4())
+        )
+        await connection.execute(
+            insert(deleted_accounts).values(
+                workspace_id=old, user_id=uuid.uuid4(), deleted_at=two_hours_ago
+            )
+        )
+
+    closed = await SqlFileDeletions(engine).closed_workspaces(within=timedelta(hours=1))
+
+    assert closed == [recent]
+
+
+async def test_kaydi_olan_anahtarlar_bulunur(engine: AsyncEngine) -> None:
+    file_id = await _file(engine, await _job(engine))
+    recorded = f"{WORKSPACE}/{file_id}"
+
+    found = await SqlFileDeletions(engine).recorded_keys([recorded, f"{WORKSPACE}/{uuid.uuid4()}"])
+
+    assert found == {recorded}

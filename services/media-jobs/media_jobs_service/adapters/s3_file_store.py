@@ -1,7 +1,7 @@
 """S3 uyumlu depo (yerelde SeaweedFS). ports/file_store.py'nin gerçek hali, ADR 0016.
 
-Kod S3'ün yalnızca PutObject, GetObject ve DeleteObject isteklerini kullanır. Bütünlüğü şifrenin
-doğrulama etiketi sağlar, bu yüzden botocore'un CRC32 eki kapalı.
+Kod S3'ün yalnızca PutObject, GetObject, DeleteObject ve ListObjectsV2 isteklerini kullanır.
+Bütünlüğü şifrenin doğrulama etiketi sağlar, bu yüzden botocore'un CRC32 eki kapalı.
 """
 
 import logging
@@ -14,6 +14,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from media_jobs_service.adapters.storage_pool import WORKERS, StoragePool
 from media_jobs_service.ports.file_store import FileMissingError, FileSizeMismatchError
+from media_jobs_service.ports.stored_objects import StoredObject
 from media_jobs_service.ports.unavailable import UnavailableError
 
 if TYPE_CHECKING:
@@ -102,6 +103,21 @@ class S3FileStore:
                     raise
 
         await self._run("delete", call, wait=wait)
+
+    async def list_page(
+        self, prefix: str, *, after: str | None, limit: int, wait: float
+    ) -> list[StoredObject]:
+        def call() -> list[StoredObject]:
+            # StartAfter ile sayfa, sürekli bir devam belirteci tutmadan alınır.
+            response = self._client.list_objects_v2(
+                Bucket=self._bucket, Prefix=prefix, StartAfter=after or "", MaxKeys=limit
+            )
+            return [
+                StoredObject(item["Key"], item["LastModified"])
+                for item in response.get("Contents", [])
+            ]
+
+        return await self._run("list", call, wait=wait)
 
     async def _run[T](
         self, operation: str, call: Callable[[], T], *, wait: float, download: bool = False

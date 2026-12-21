@@ -18,7 +18,7 @@ import httpx2
 import pytest
 from aio_pika.abc import AbstractIncomingMessage, AbstractQueue
 from codit_platform.db import create_engine
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from media_jobs_service.adapters.sql_jobs import SqlJobs
@@ -205,3 +205,37 @@ async def test_worker_hesap_silme_olayini_dinler(
         await asyncio.wait_for(task, timeout=10)
 
     assert closed == workspace_id
+
+
+async def test_worker_silinen_hesabin_kaydi_olmayan_nesnesini_siler(
+    engine: AsyncEngine,
+    rabbitmq_url: str,
+    broker: tuple[str, AbstractQueue, str],
+    storage: Storage,
+) -> None:
+    exchange, _, inbox = broker
+    workspace_id = uuid.uuid4()
+    key = f"{workspace_id}/{uuid.uuid4()}"
+    storage.client.put_object(Bucket=storage.bucket, Key=key, Body=b"sifreli")
+    async with engine.begin() as connection:
+        await connection.execute(
+            insert(deleted_accounts).values(workspace_id=workspace_id, user_id=uuid.uuid4())
+        )
+    stop = asyncio.Event()
+    task = asyncio.create_task(
+        run(_settings(engine, rabbitmq_url, storage), stop, exchange=exchange, queue=inbox)
+    )
+    try:
+        count = None
+        for _ in range(100):
+            listed = storage.client.list_objects_v2(Bucket=storage.bucket, Prefix=key)
+            count = listed.get("KeyCount")
+            if count == 0:
+                break
+            await asyncio.sleep(0.1)
+    finally:
+        stop.set()
+        await asyncio.wait_for(task, timeout=10)
+        storage.client.delete_object(Bucket=storage.bucket, Key=key)
+
+    assert count == 0
