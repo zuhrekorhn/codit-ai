@@ -371,6 +371,8 @@ Rezerv `open` ise `cancelled` olur, `closed_at` dolar. Rezerv zaten `expired` is
 
 Model hiç çağrılmadıysa olay çıkmaz. O zaman `chat` iptal ucunu çağırır, rezerv `cancelled` olur ve frendeki yer de geri verilir. Harcaması geç öğrenilen cevapta olay en fazla 1 saat bekleyebilir. O sırada `chat` iptal ucunu çağırmaz. Kredi 15 dakikada serbest kalır, frendeki tahmin ise olay gelene kadar durur (karar 2026-12-19).
 
+Görsel işinde `media.failed` (`not_started`) modele hiç gidilmediğini söyler ve iptal gibi işlenir. Rezerv açıksa iptal edilir. Olayda `reservation_id` boşsa `billing` rezerv isteğine hiç cevap vermemiş olabilir. O zaman kayıt yoksa iptal izi yazılır, sonradan gelen rezerv açılmaz. İz yazılırken aynı iş için rezerv açılırsa iz yazılamaz, olay o rezervi iptal eder. `reservation_id` doluysa ama kayıt yoksa bir kayıt kaybolmuştur. Bunu uyarı olarak log'a yazarım ve iz bırakmam, yoksa kayıp görünmez olurdu (karar 2026-12-21).
+
 Kullanıcının cevabı durdurması iptal değildir: `message.completed` (`finish_reason = cancelled`) olarak gelir ve o ana kadar üretilen kısım kadar kesinleştirilir (karar 2026-12-09).
 
 ### Saatlik iş

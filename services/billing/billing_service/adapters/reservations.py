@@ -40,7 +40,7 @@ class SqlReservations:
 
     async def cancel(self, source: ReservationSource, ref_id: uuid.UUID) -> None:
         async with short_transaction(self._engine) as connection:
-            if await _leave_trace(connection, source, ref_id):
+            if await leave_trace(connection, source, ref_id):
                 return
             # Kayıt var, ama sahibi ve durumu ancak okununca bilinir. Sahibi bir daha değişmez,
             # bu yüzden kilitten önce okunabilir.
@@ -81,7 +81,7 @@ class SqlReservations:
                 )
 
 
-async def _leave_trace(
+async def leave_trace(
     connection: AsyncConnection, source: ReservationSource, ref_id: uuid.UUID
 ) -> bool:
     """Kayıt yoksa iptal izi yazar. Varsa dokunmaz ve False döner."""

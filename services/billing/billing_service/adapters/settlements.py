@@ -10,11 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from billing_service.adapters.credit_ledger import read_credits
 from billing_service.adapters.daily_spending import change_day
+from billing_service.adapters.reservations import leave_trace
 from billing_service.adapters.tables import credit_reservations, credit_transactions, spendings
 from billing_service.adapters.workspace import lock_workspace
 from billing_service.domain.credits import to_millicredits
 from billing_service.domain.daily_spending import SpendingChange
 from billing_service.domain.job_result import JobResult
+from billing_service.domain.reservation import ReservationSource
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +52,10 @@ class SqlSettlements:
         if counted is not None:
             await change_day(connection, counted)
         return True
+
+    async def leave_trace(self, source: ReservationSource, ref_id: uuid.UUID) -> bool:
+        # Olayla aynı transaction'da yazılır: olay işlenemezse iz de kalmaz.
+        return await leave_trace(await self._session.connection(), source, ref_id)
 
 
 async def _load(
@@ -95,6 +101,9 @@ async def _report(
             spending.estimated_cost, was_cancelled=spending.status == "cancelled"
         ),
     }
+    if spending.kind is None and result.kind is not None:
+        # İptal izinde tür yazmaz, medya satırı raporlanınca tür gerekir (CHECK).
+        values["kind"] = result.kind
     if _is_trace(spending):
         values |= {
             "workspace_id": result.workspace_id,

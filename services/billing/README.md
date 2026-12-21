@@ -35,7 +35,7 @@ Krediler olaylarla kesinleşiyor. Bir olay kaybolursa defter sessizce kayar. `bi
 
 ### Sonucu gelmeyen işi kapatma
 
-Log'daki kimlik cevabın mesaj kimliğidir. Gerçek harcamayı yanlışlıkla silmemek için önce `chat`'e bakarım. `usage`'da kayıt olmaması yeterli değildir, çünkü aynı olay ona da gitmemiş olabilir.
+Log'da `source` ile kimlik yazar. `chat`'te kimlik cevabın mesaj kimliğidir, `media`'da görsel işinin kimliğidir. Gerçek harcamayı yanlışlıkla silmemek için önce işi yapan servise bakarım. Aşağıdaki adımlar `chat` içindir. `usage`'da kayıt olmaması yeterli değildir, çünkü aynı olay ona da gitmemiş olabilir.
 
 ```sql
 -- chat veritabanında
@@ -50,6 +50,14 @@ SELECT event_type, published_at FROM tbl_outbox WHERE payload->>'message_id' = '
 
 ```
 docker compose exec billing-worker python -c "import asyncio, uuid; from codit_platform.db import create_engine; from billing_service.adapters.reservations import SqlReservations; from billing_service.config import BillingWorkerSettings; asyncio.run(SqlReservations(create_engine(BillingWorkerSettings().database_url.get_secret_value())).cancel('chat', uuid.UUID('KIMLIK')))"
+```
+
+`media` işinde `media-jobs` veritabanına bakarım. İşin durumu `completed` ya da `failed` ise olayı yukarıdaki gibi geri taşırım ya da `tbl_outbox`'tan yeniden göndertirim (`payload->>'job_id'`). İş hâlâ `running` ise dokunmam, media-jobs'un süpürgesi onu kapatır. İş hiç yoksa aynı komutu `'chat'` yerine `'media'` ile çalıştırırım.
+
+```sql
+-- media-jobs veritabanında
+SELECT status, error_code FROM tbl_media_jobs WHERE id = 'KIMLIK';
+SELECT event_type, published_at FROM tbl_outbox WHERE payload->>'job_id' = 'KIMLIK';
 ```
 
 İptali SQL ile yazmam. Bu komut alanın kilidini alır, yalnızca açık işi kapatır ve sayacı aynı anda düzeltir. İki kez çalışması zarar vermez.

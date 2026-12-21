@@ -22,17 +22,19 @@ from billing_service.adapters.ledger_check import (
     TURN_SECONDS,
     check_ledger,
 )
+from billing_service.adapters.media_events import settle_media
 from billing_service.adapters.message_events import settle_message
 from billing_service.adapters.tables import processed_events
 from billing_service.config import BillingWorkerSettings
 
 QUEUE = "billing.events"
 
-# Kuyruğa medya olayları da bağlı, ama onları henüz kimse yayınlamıyor.
-# İşleyicisi yazılmadan yayınlanan olay ölü mektup kuyruğuna gider ve orada bekler.
+# İşleyicisi olmayan olay ölü mektup kuyruğuna gider ve orada bekler.
 HANDLERS: Handlers = {
     ("message.completed", 1): settle_message,
     ("message.failed", 1): settle_message,
+    ("media.completed", 1): settle_media,
+    ("media.failed", 1): settle_media,
     ("user.deleted", 1): delete_account,
 }
 

@@ -4,12 +4,15 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from billing_service.domain.reservation import ReservationSource
+from billing_service.domain.reservation import MediaKind, ReservationSource
 
 
 @dataclass(frozen=True)
 class JobResult:
-    """workspace_id üyede, trial_session_id misafirde doludur. Tutarlar USD mikro-cent."""
+    """workspace_id üyede, trial_session_id misafirde doludur. Tutarlar USD mikro-cent.
+
+    kind yalnızca medya işinde doludur.
+    """
 
     source: ReservationSource
     ref_id: uuid.UUID
@@ -20,6 +23,7 @@ class JobResult:
     platform_cost: int
     cost_unknown: bool
     occurred_at: datetime
+    kind: MediaKind | None = None
 
     @property
     def reported_cost(self) -> int:
