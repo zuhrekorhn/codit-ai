@@ -33,6 +33,13 @@ from model_service.domain.price_history import (
     PriceNotFoundError,
     ValidFromInPastError,
 )
+from model_service.domain.system_prompt import (
+    AlreadyLiveError,
+    EvalLockedError,
+    EvalMissingError,
+    PromptNotFoundError,
+    PromptTooLongError,
+)
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Model yok."}}
 
@@ -59,6 +66,10 @@ _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     RuleNotFoundError: (404, "not_found"),
     RuleRequiredError: (409, "rule_required"),
     TryUnavailableError: (503, "service_unavailable"),
+    PromptNotFoundError: (404, "not_found"),
+    AlreadyLiveError: (409, "already_live"),
+    EvalLockedError: (409, "eval_locked"),
+    EvalMissingError: (422, "eval_missing"),
 }
 
 
@@ -72,6 +83,9 @@ def problems() -> Iterator[None]:
     except ImageOptionsIncompleteError as error:
         rows = [{"aspect": aspect, "quality": quality} for aspect, quality in error.rows]
         raise ProblemError(422, "image_options_incomplete", extra={"rows": rows}) from None
+    except PromptTooLongError as error:
+        sizes = {"tokens": error.tokens, "max_tokens": error.max_tokens}
+        raise ProblemError(422, "prompt_too_long", extra=sizes) from None
     except InvalidFieldError as error:
         errors = [{"field": error.field, "code": "invalid"}]
         raise ProblemError(422, "validation_failed", extra={"errors": errors}) from None
