@@ -403,6 +403,38 @@
       "optionalClientScopes": []
     },
     {
+      "clientId": "media-jobs",
+      "name": "media-jobs servisi",
+      "description": "media-jobs'un model ve billing'i çağırırken kullandığı istemci. Yalnızca client credentials ile token alır.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true",
+            "included.custom.audience": "codit-api"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "optionalClientScopes": []
+    },
+    {
       "clientId": "account-service",
       "name": "account servisi",
       "description": "account'un Keycloak'a uid, wids ve consents yazarken kullandığı istemci. Yalnızca client credentials ile token alır.",

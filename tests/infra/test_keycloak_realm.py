@@ -13,7 +13,7 @@ import pytest
 
 REALM = Path(__file__).resolve().parents[2] / "infra" / "keycloak" / "realm" / "codit-realm.json"
 # Diğer servisleri çağıran istemciler. Adı servisin adıdır, token'ı bizim servislerde geçer.
-SERVICE_CLIENTS = ["chat"]
+SERVICE_CLIENTS = ["chat", "media-jobs"]
 # Yalnızca Keycloak'ın yönetim API'sini çağıran istemci ve sırrının ortam değişkeni.
 ADMIN_CLIENTS = {"account-service": "KEYCLOAK_ACCOUNT_CLIENT_SECRET"}
 # Kullanıcının giriş yaptığı iki arayüz: site ve yönetim paneli.
