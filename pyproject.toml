@@ -10,6 +10,7 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "boto3>=1.45.5", # dosya deposunun testleri (ADR 0016)
     "httpx2>=2.18.1", # FastAPI'nin test istemcisi (TestClient) bunu kullanır
     # FastAPI'nin test istemcisi (TestClient) bunu kullanır
     "jsonschema>=4.26.0",
@@ -19,6 +20,7 @@ dev = [
     "pyyaml>=6.0.4", # testler OpenAPI ve Traefik ayar dosyalarını okur
     "rfc3339-validator>=0.1.4",
     "ruff>=0.17",
+    "types-boto3[s3]>=1.44.23",
     "types-jsonschema>=4.26.0.20261006",
     "types-pyyaml>=6.0.12.20261206",
 ]

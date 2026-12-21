@@ -2,22 +2,27 @@
 
 Veritabanı testleri Docker'daki PostgreSQL'e bağlanır (docker compose up -d).
 Her test kendine ait boş bir veritabanı alır, test bitince bu veritabanı silinir.
-RabbitMQ ve Redis testleri de aynı şekilde Docker'dakilere bağlanır.
-Yerelde PostgreSQL, RabbitMQ ya da Redis kapalıysa bu testler atlanır. CI'da atlanmaz, hata verir.
+RabbitMQ, Redis ve dosya deposu testleri de aynı şekilde Docker'dakilere bağlanır.
+Yerelde bunlardan biri kapalıysa onun testleri atlanır. CI'da atlanmaz, hata verir.
 """
 
 import os
 import secrets
 import socket
+import subprocess
 from collections.abc import Iterator
-from typing import NoReturn
-from urllib.parse import quote
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal, NoReturn
+from urllib.parse import quote, urlsplit
 
 import pytest
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL, create_engine, text
 from sqlalchemy.exc import OperationalError
+
+if TYPE_CHECKING:
+    from types_boto3_s3 import S3Client
 
 
 class _AdminSettings(BaseSettings):
@@ -106,3 +111,130 @@ def redis_url() -> str:
     secret = password.get_secret_value()
     auth = f":{quote(secret, safe='')}@" if secret else ""
     return f"redis://{auth}127.0.0.1:6379/15"
+
+
+class StorageSettings(BaseSettings):
+    """Dosya deposunun adresi ve anahtarları (ADR 0016).
+
+    Değerler ortamdan gelir. Böylece aynı testler canlı için aday bir depoya karşı da koşar.
+    """
+
+    model_config = SettingsConfigDict(
+        env_prefix="MEDIA_JOBS_STORAGE_", env_file=".env", extra="ignore", hide_input_in_errors=True
+    )
+
+    endpoint: str = "http://127.0.0.1:8333"
+    bucket: str = "media-files"
+    region: str = "us-east-1"
+    addressing_style: Literal["path", "virtual"] = "path"
+    access_key: SecretStr | None = None
+    secret_key: SecretStr | None = None
+
+
+@dataclass(frozen=True)
+class Storage:
+    """Bir testin depoda kullandığı yer: kendi rastgele öneki altında."""
+
+    settings: StorageSettings
+    client: "S3Client"
+    prefix: str
+
+    @property
+    def bucket(self) -> str:
+        return self.settings.bucket
+
+    def key(self, name: str) -> str:
+        return f"{self.prefix}{name}"
+
+    def client_with(self, access_key: str | None, secret_key: str | None) -> "S3Client":
+        """Başka anahtarlarla bir istemci. İkisi de None ise imzasız (anonim) istek gönderir."""
+        return storage_client(self.settings, access_key, secret_key)
+
+
+def storage_client(
+    settings: StorageSettings, access_key: str | None, secret_key: str | None
+) -> "S3Client":
+    """ADR 0016'daki ayarlarla bir S3 istemcisi."""
+    import boto3
+    from botocore import UNSIGNED
+    from botocore.config import Config
+
+    config = Config(
+        region_name=settings.region,
+        signature_version=UNSIGNED if access_key is None else "s3v4",
+        s3={"addressing_style": settings.addressing_style},
+        request_checksum_calculation="when_required",
+        response_checksum_validation="when_required",
+        retries={"mode": "standard", "max_attempts": 3},
+        connect_timeout=2,
+        read_timeout=10,
+    )
+    return boto3.session.Session().client(
+        "s3",
+        endpoint_url=settings.endpoint,
+        aws_access_key_id=access_key,
+        aws_secret_access_key=secret_key,
+        config=config,
+    )
+
+
+@pytest.fixture
+def storage() -> Iterator[Storage]:
+    """Docker'daki dosya deposu (docker compose up -d storage).
+
+    Her test rastgele bir test-<hex>/ öneki alır ve test bitince o önekteki her şey silinir.
+    Yerelde depo kapalıysa bu testler atlanır. CI'da atlanmaz, hata verir.
+    """
+    settings = StorageSettings()
+    if settings.access_key is None or settings.secret_key is None:
+        _skip_or_fail("MEDIA_JOBS_STORAGE_ACCESS_KEY ya da MEDIA_JOBS_STORAGE_SECRET_KEY yok")
+    address = urlsplit(settings.endpoint)
+    port = address.port or (443 if address.scheme == "https" else 80)
+    try:
+        socket.create_connection((address.hostname or "", port), timeout=2).close()
+    except OSError:
+        _skip_or_fail("Dosya deposuna bağlanılamadı")
+    client = storage_client(
+        settings, settings.access_key.get_secret_value(), settings.secret_key.get_secret_value()
+    )
+    place = Storage(settings=settings, client=client, prefix=f"test-{secrets.token_hex(6)}/")
+    try:
+        yield place
+    finally:
+        pages = client.get_paginator("list_objects_v2").paginate(
+            Bucket=place.bucket, Prefix=place.prefix
+        )
+        for page in pages:
+            for item in page.get("Contents", []):
+                client.delete_object(Bucket=place.bucket, Key=item["Key"])
+
+
+@pytest.fixture
+def storage_container() -> str:
+    """Yerel dosya deposunun konteyneri. SeaweedFS'e özel testler içine komut gönderir.
+
+    Konteyner compose'un etiketleriyle bulunur. Böylece compose dosyasının yeniden okunması ve
+    .env gerekmez.
+    """
+    try:
+        found = subprocess.run(
+            [  # noqa: S607 (docker PATH'ten bulunur)
+                "docker",
+                "ps",
+                "-q",
+                "--filter",
+                "label=com.docker.compose.project=codit-ai",
+                "--filter",
+                "label=com.docker.compose.service=storage",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        _skip_or_fail("docker çalışmıyor")
+    container = found.stdout.strip()
+    if not container:
+        _skip_or_fail("Dosya deposunun konteyneri yok")
+    return container
