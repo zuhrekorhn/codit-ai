@@ -129,6 +129,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dosyası ya da iş kaydı olan sohbetler (yalnızca chat)
+         * @description chat-worker günde bir bu listeyi okur ve kendinde bulamadığı sohbetler için conversation.purged olayını yeniden yayınlar. Böylece kaybolan bir silme olayının görselleri de silinir (contracts/events/README.md).
+         *     Yalnızca son işi ya da son dosyası `created_before`'dan eski olan sohbetler döner. Yeni açılan işin sohbeti chat'te henüz yazılmamış olabilir, bu yüzden yeni sohbetler listeye girmez. Silinmek üzere işaretlenmiş ya da silinen sohbet listesindeki sohbetler de dönmez.
+         *     Liste sohbet kimliğine göre sıralıdır. İçerik, dosya ya da istek metni dönmez.
+         */
+        get: operations["listConversationsWithMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{workspace_id}/files/{file_id}/content": {
         parameters: {
             query?: never;
@@ -366,6 +388,11 @@ export interface components {
              */
             available_cost: number | null;
         };
+        /** @description Sayfalı listelerde items dizisinin yanında döner. */
+        PageInfo: {
+            /** @description Sonraki sayfa için imleç. null ise liste bitmiştir. */
+            next_cursor: string | null;
+        };
     };
     responses: {
         /** @description Giriş yapılmamış ya da token geçersiz. */
@@ -437,6 +464,8 @@ export interface components {
     parameters: {
         /** @description chat'teki cevap (assistant) mesajının kimliği. */
         MessageId: string;
+        /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
+        Cursor: string;
         /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
         WorkspaceId: string;
     };
@@ -594,6 +623,43 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listConversationsWithMedia: {
+        parameters: {
+            query: {
+                /** @description Bundan yeni işi ya da dosyası olan sohbet dönmez. chat bugün 1 gün öncesini gönderir. */
+                created_before: string;
+                limit?: number;
+                /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sohbetler. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageInfo"] & {
+                        items: {
+                            /** Format: uuid */
+                            conversation_id: string;
+                            /** Format: uuid */
+                            workspace_id: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };

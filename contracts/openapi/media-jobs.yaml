@@ -216,6 +216,56 @@ paths:
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /internal/conversations:
+    get:
+      operationId: listConversationsWithMedia
+      summary: Dosyası ya da iş kaydı olan sohbetler (yalnızca chat)
+      description: >
+        chat-worker günde bir bu listeyi okur ve kendinde bulamadığı sohbetler için
+        conversation.purged olayını yeniden yayınlar. Böylece kaybolan bir silme olayının görselleri
+        de silinir (contracts/events/README.md).
+
+        Yalnızca son işi ya da son dosyası `created_before`'dan eski olan sohbetler döner. Yeni açılan
+        işin sohbeti chat'te henüz yazılmamış olabilir, bu yüzden yeni sohbetler listeye girmez.
+        Silinmek üzere işaretlenmiş ya da silinen sohbet listesindeki sohbetler de dönmez.
+
+        Liste sohbet kimliğine göre sıralıdır. İçerik, dosya ya da istek metni dönmez.
+      security: [{ serviceBearer: [] }]
+      parameters:
+        - name: created_before
+          in: query
+          required: true
+          description: Bundan yeni işi ya da dosyası olan sohbet dönmez. chat bugün 1 gün öncesini gönderir.
+          schema: { type: string, format: date-time }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500, default: 500 }
+        - $ref: "common.yaml#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Sohbetler.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/PageInfo"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [conversation_id, workspace_id]
+                          properties:
+                            conversation_id: { type: string, format: uuid }
+                            workspace_id: { type: string, format: uuid }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
   /v1/workspaces/{workspace_id}/files/{file_id}/content:
     parameters:
       - $ref: "common.yaml#/components/parameters/WorkspaceId"
