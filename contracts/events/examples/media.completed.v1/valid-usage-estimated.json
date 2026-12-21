@@ -19,14 +19,14 @@
       "quality": "medium"
     },
     "pricing": "token",
-    "input_tokens": 0,
-    "output_tokens": 1449,
+    "input_tokens": 64,
+    "output_tokens": 1056,
     "input_per_mtok": 500000000,
     "output_per_mtok": 3000000000,
     "unit": null,
     "unit_count": null,
     "unit_price": null,
-    "cost": 4347000,
+    "cost": 3200000,
     "platform_cost": 0,
     "cost_notes": [
       "no_usage_reported"

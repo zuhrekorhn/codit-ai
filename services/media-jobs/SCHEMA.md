@@ -30,6 +30,7 @@ erDiagram
         uuid workspace_id
         uuid user_id
         uuid model_id
+        uuid requested_model_id "NULL: varsayılan model"
         text kind
         text gateway_model_name "kopya"
         jsonb options
@@ -99,6 +100,7 @@ Her görsel isteği için bir satır. İşin anlık durumunu tutar, bu yüzden d
 | `workspace_id` | uuid | hayır | Misafir görsel oluşturamadığı için hep doludur. |
 | `user_id` | uuid | hayır | İsteyen kullanıcı. |
 | `model_id` | uuid | hayır | Gerçekte kullanılan model. |
+| `requested_model_id` | uuid | evet | İstekte gelen `model_id`. Boşsa varsayılan görsel modeli istendi. Tekrar eden iş açma isteği bununla karşılaştırılır, çünkü istek aynı gövdeyle gelmelidir. |
 | `kind` | text | hayır | Bugün yalnızca `image`. |
 | `gateway_model_name` | text | hayır | LiteLLM'deki model adı, katalogdan **kopya**. |
 | `options` | jsonb | hayır | `{"aspect": …, "quality": …}`. Yalnızca sabit değerler, metin **yazılmaz**. |
@@ -128,14 +130,18 @@ Her görsel isteği için bir satır. İşin anlık durumunu tutar, bu yüzden d
 Kurallar:
 
 - `message_id` benzersizdir (UNIQUE). Bir cevap için tek iş olur.
-- `kind`, `status`, `pricing`, `error_code` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
+- `kind`, `status`, `pricing`, `error_code` yalnızca yukarıdaki değerlerden biri olabilir. `kind` bugün yalnızca `image` (CHECK).
 - `pricing = token` ise token fiyatları, `expected_output_tokens` ve `typical_input_tokens` dolu, birim alanları boş. `pricing = unit` ise tersi (CHECK).
 - `typical_cost <= estimated_cost`, `prompt_bytes` 1 ile 16.000 arasında (CHECK).
 - Tutarlar ve sayılar sıfırdan küçük olamaz (CHECK).
-- `reserved` ve `running` işte `reservation_id` doludur. `running` işte `started_at` ve `file_id` doludur (CHECK).
-- `completed` ve `failed` işte `finished_at`, `cost` ve `platform_cost` doludur. `failed` işte `error_code` doludur, diğerlerinde boştur (CHECK).
+- `reserved`, `running` ve `completed` işte `reservation_id` doludur. Başlamış her işte de doludur (`started_at IS NULL OR reservation_id IS NOT NULL`). Yalnızca `reserving`'den kapanan `not_started` işte boş kalır (CHECK).
+- `started_at` ile `file_id` birlikte dolar: `(started_at IS NULL) = (file_id IS NULL)`. `running` ve `completed` işte doludur, `reserving`, `reserved` ve `not_started` işte boştur, diğer `failed` işte doludur (CHECK).
+- `finished_at`, `cost` ve `platform_cost` yalnızca `completed` ve `failed` işte doludur, iki yönlü: `(status IN ('completed', 'failed')) = (finished_at IS NOT NULL)`. `failed` işte `error_code` doludur, diğerlerinde boştur (CHECK).
+- `not_started` işte `cost` ve `platform_cost` 0'dır (CHECK).
+- Bu kurallarla geçerli durum birleşimi tam 12 tanedir. Migration testi hepsini sayar.
 - Durum yalnızca ileri gider: `reserving` → `reserved` → `running` → `completed` ya da `failed`. `reserving` ve `reserved` iş `failed` (`not_started`) olabilir. Her değişiklik koşullu yazılır (`UPDATE … WHERE status = …`). İki taraf aynı anda yazarsa ilk yazan kazanır, kaybeden hiçbir şey yazmaz.
-- Kredi yetmediği için reddedilen işin satırı silinir. Satır sonradan silinmez.
+- Kredi yetmediği (402), harcama sınırı dolduğu (429) ya da çalışma alanı kapandığı (409 `workspace_closed`) için reddedilen işin satırı silinir. Satır sonradan silinmez.
+- İş açma ve iptal aynı `message_id` için aynı kilidi alır: `pg_advisory_xact_lock(hashtextextended('media-job:' || message_id, 0))`. İptal izi ile iş satırı böylece aynı anda yazılamaz. Kilit en fazla 2 saniye beklenir (`lock_timeout`), alınamazsa uç 503 döner.
 
 ### `tbl_media_files` — dosyalar
 
@@ -162,7 +168,9 @@ Kurallar:
 - `object_key` benzersizdir. `size_bytes` 1 ile 20 MiB (20.971.520) arasında, `width > 0`, `height > 0` (CHECK).
 - `deleted_at` boşsa `key_encrypted` ve `master_key_id` doludur, doluysa ikisi de boştur: `(deleted_at IS NULL) = (key_encrypted IS NOT NULL)` (CHECK).
 - `content_type` yalnızca üç türden biri olabilir. SVG ve HTML hiçbir zaman kabul edilmez (CHECK).
-- `origin = generated` ise `job_id` ve `conversation_id` doludur (CHECK).
+- `origin` yalnızca `generated` ya da `uploaded` olabilir. `generated` ise `job_id` ve `conversation_id` doludur, `uploaded` ise `job_id` boştur (CHECK).
+- `object_key` her zaman `{workspace_id}/{id}`'dir: `object_key = workspace_id::text || '/' || id::text` (CHECK).
+- `job_id`'nin FK'si `ON DELETE RESTRICT`. Dosyası olan iş silinemez. #356'da silme sırası yazılınca yeniden bakılacak.
 
 Dosyanın şifreli hali: 1 bayt sürüm, 12 bayt nonce, şifreli bayt ve 16 baytlık doğrulama etiketi. Şifreli hal tam olarak `size_bytes + 29` bayttır. Okurken boyut bundan farklıysa dosya açılmaz. Şifre dosyanın kimliğine bağlıdır. Biri depoda iki dosyanın yerini değiştirirse dosya açılmaz.
 
@@ -192,8 +200,11 @@ Bir iş `user.deleted`'dan sonra bitebilir. Bu yüzden silinen çalışma alanı
 | `tbl_media_jobs (created_at)`, yalnızca `status IN ('reserving', 'reserved')` | "Başlamadan kalmış iş var mı?" (süpürme) |
 | `tbl_media_jobs (started_at)`, yalnızca `status = 'running'` | "Süresi geçen iş var mı?" (süpürme) |
 | `tbl_media_jobs (workspace_id)` | Hesap silinince |
+| `tbl_media_files (job_id)` | "Bu işin dosyaları hangileri?" (`getJobByMessage`, FK) |
 | `tbl_media_files (workspace_id)`, `tbl_media_files (conversation_id)` | Hesap ve sohbet silinince |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` | Gönderilecek olaylar |
+
+Açık işlerin sayısı (genel sınır) iki kısmi index'ten ayrı ayrı sayılıp toplanır: `reserving` ve `reserved`, sonra `running`. Tek bir `status IN (…)` sayımı bütün tabloyu tarar.
 
 ## Akışlar
 
@@ -203,15 +214,23 @@ Uçlar ve sıraları [media-jobs.yaml](../../contracts/openapi/media-jobs.yaml) 
 ### Görselin üretilmesi
 1. Görev LiteLLM'in görsel ucunu çağırır. İsteği kendiliğinden tekrarlamaz.
 2. Görsel 20 MiB'tan büyük değilse kendi anahtarıyla şifrelenir ve depoya işin `file_id`'siyle (`{workspace_id}/{file_id}`) yazılır.
-3. Tek bir transaction'da dosya satırı eklenir, iş `completed` olur, tutarlar dolar ve `media.completed` giden kutusuna yazılır. Yazma koşulludur. İş bu arada süpürülmüşse görev yazdığı dosyayı depodan siler. Commit'in sonucu belirsizse (bağlantı koptu) dosya silinmez. Commit olduysa satır vardır. Olmadıysa iş süpürülür ve dosya onunla silinir.
-4. Sağlayıcı hata verirse iş `failed` olur ve `media.failed` yazılır. Görsel geldi ama kaydedilemezse kod `save_failed`'dir, sağlayıcının ücreti `cost`'a yazılır.
+3. Tek bir transaction'da önce iş koşullu olarak `completed` yapılır ve tutarlar dolar (`UPDATE … WHERE status = 'running' RETURNING`). Satır dönerse dosya satırı eklenir ve `media.completed` giden kutusuna yazılır. Satır dönmezse transaction geri alınır ve iş yeniden okunur:
+   - İş `completed` ve dosya satırı varsa önceki denemenin commit'i olmuştur. Başarıdır, olay tektir.
+   - İş başka bir sonuçla kapanmışsa (süpürüldüyse) görev yazdığı dosyayı depodan siler.
+   - Commit'in sonucu belirsizse (bağlantı koptu) dosya silinmez, sonraki deneme yeniden okur. Commit olduysa satır vardır. Olmadıysa iş süpürülür ve dosya onunla silinir.
+   - Tekrar denemeler aynı şifreli baytı ve aynı kilitli anahtarı kullanır. Depoya bir kez yazılmış dosya yeniden şifrelenmez.
+   - Kısıt ihlali gibi tekrarla düzelmeyen hatalar tekrar denenmez.
+4. Sağlayıcı hata verirse iş `failed` olur ve `media.failed` yazılır. Görsel geldikten sonra çıkan her hata `save_failed`'dir: bilinmeyen tür, 20 MiB'ı aşma, şifreleme, depo ya da veritabanı. Hata yolunda da önce işin durumu koşullu yazılır. Dosya yalnızca iş `failed` olarak kapandıysa depodan silinir. Yeniden okumada iş `completed` çıkarsa önceki kayıt commit olmuştur, dosyaya dokunulmaz.
+5. Görevde beklenmeyen bir hata olursa iş hemen kapatılır. Görsel geldiyse `save_failed`, gelmediyse `interrupted` olur. İş süpürmeye bırakılmaz.
 
 Her sonucun tutarı [contracts/events/README.md](../../contracts/events/README.md)'deki tabloda.
 
 ### Süpürme (`media-jobs-worker`, dakikada bir)
-- 2 dakikadan eski `reserving` işin rezervi `billing`'den iptal edilir. 2 dakikadan eski `reserving` ve `reserved` iş `failed` (`not_started`) olur ve olay yayınlanır.
-- Başlamasının üzerinden 6 dakika geçen `running` iş `failed` (`interrupted`) olur. Sağlayıcı ücret almış olabileceği için `platform_cost` tipik tutardır. Görev dosyayı depoya yazmış ama kaydedememiş olabilir, süpürme bu yüzden `file_id`'deki nesneyi de siler. Olmayan nesne başarı sayılır.
-- LiteLLM'in bekleme sınırı, depoya yazma ve commit birlikte 5 dakikadan kısadır. Bu yüzden çalışan bir görev süpürmeye yakalanmaz.
+İki ayrı döngüdür. Biri yavaşlarsa (ör. `billing` cevap vermezse) öteki aksamaz.
+
+- 2 dakikadan eski `reserving` ve `reserved` iş önce `failed` (`not_started`) olur ve olay yazılır. Commit'ten sonra rezervi `billing`'den iptal edilir. İptal yetişmezse ya da başarısız olursa rezerv süresi dolunca düşer. #355'ten sonra `billing` `media.failed` (`not_started`) olayını da iptal gibi işler.
+- Başlamasının üzerinden 6 dakika geçen `running` iş `failed` (`interrupted`) olur. Sağlayıcı ücret almış olabileceği için `platform_cost` tipik tutardır. Görev dosyayı depoya yazmış ama kaydedememiş olabilir, süpürme bu yüzden commit'ten sonra `file_id`'deki nesneyi de siler. Olmayan nesne başarı sayılır.
+- Görevin son tarihi başlangıçtan 280 saniye sonradır. Sağlayıcı en fazla 180 saniye beklenir. Depoya yazma ancak yazmaya ve kayda yetecek süre kaldıysa başlar. Kayıt denemeleri son tarihe kadar sürer. Görev en geç yaklaşık 285. saniyede biter, süpürme 360. saniyede başlar. Bu yüzden çalışan bir görev süpürmeye yakalanmaz.
 
 ### Dosyanın silinmesi
 Sıra değişmez (ADR 0016):
@@ -229,6 +248,7 @@ Satır hiçbir zaman nesneden önce silinmez. Depoya ulaşılamazsa satır anaht
 - Fiyat iş açılırken kopyalanır. Kullanıcıdan yalnızca tamamlanan görselin tutarı düşer.
 - Dosyaların tek sahibi bu servistir ve dosyalar şifrelidir. Her dosyanın kendi anahtarı vardır.
 - İşin süre sınırı görselde 5 dakika. Video henüz yok.
+- Birim fiyatlı modelde olaydaki `unit_count` tamamlanan işin dosya sayısıdır (`len(file_ids)`), ayrı bir sütun gerekmez.
 
 ## Açık sorular
 - Bir istekte birden çok görsel gelirse `file_id` ya `uuid[]` olacak ya da kimlikler sırayla türetilecek. Bugün bir istek tek görsel üretiyor.

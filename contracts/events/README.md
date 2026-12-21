@@ -67,10 +67,10 @@ Her olay iki kısımdan oluşur:
 | `timeout` | Cevap ya da iş süre sınırını aştı. Görselde LiteLLM'in bekleme sınırı doldu. | `message.failed`, `media.failed` |
 | `rejected` | Sağlayıcı görsel isteğini içeriği yüzünden reddetti (OpenAI'da `400`, `image_generation_user_error`). Kullanıcı nedenini görür, kredisi düşmez. | `media.failed` |
 | `not_started` | Görsel işi hiç başlamadan kapandı: `chat` iptal etti, istek metni hiç gelmedi ya da model rezervden sonra pasifleşti. Sağlayıcıya gidilmediği için tutar kesin 0'dır. | `media.failed` |
-| `save_failed` | Sağlayıcı görseli verdi ama `media-jobs` onu kaydedemedi (depo, şifreleme ya da veritabanı). Sağlayıcının ücreti bilinir ve `cost`'a yazılır, kullanıcıdan alınmaz. | `media.failed` |
+| `save_failed` | Sağlayıcı görseli verdi ama `media-jobs` onu kaydedemedi: tanınmayan tür, 20 MiB'ı aşma, şifreleme, depo ya da veritabanı. Sağlayıcının bilinen ücreti `cost`'a, bilinmeyen kısmın tahmini `platform_cost`'a yazılır. Kullanıcıdan alınmaz. | `media.failed` |
 | `model_unavailable` | `model` servisi cevap isteğini kabul etmedi (ör. 409, 503). `model_id` tahmindeki birinci tercihtir. Sağlayıcı çağrılmadığı için tutar kesin 0'dır ve `cost_notes` boş listedir. Tek istisna 409'dur, o zaman harcama `model`'e sorulur. | `message.failed` |
 | `connection_lost` | `chat` ile `model` arasındaki bağlantı koptu. Kullanıcının tarayıcısının kopması hata değildir. | `message.failed` |
-| `interrupted` | Cevap `chat` tarafında yarıda kaldı: `chat` çöktü ve mesajı bekçi görev kapattı, `chat` kapanırken cevap yetişmedi ya da cevabı üreten görev beklenmeyen bir hata aldı (ADR 0011). `chat` harcamayı `model`'e sorar. Öğrenemezse olayı en fazla 1 saat bekletip yeniden sorar, yine öğrenemezse `cost_unknown` yazar. Görselde: `media-jobs` iş sürerken kapandı ya da çöktü ve işi süpürme görevi kapattı. | `message.failed`, `media.failed` |
+| `interrupted` | Cevap `chat` tarafında yarıda kaldı: `chat` çöktü ve mesajı bekçi görev kapattı, `chat` kapanırken cevap yetişmedi ya da cevabı üreten görev beklenmeyen bir hata aldı (ADR 0011). `chat` harcamayı `model`'e sorar. Öğrenemezse olayı en fazla 1 saat bekletip yeniden sorar, yine öğrenemezse `cost_unknown` yazar. Görselde: `media-jobs` iş sürerken kapandı ya da çöktü ve işi süpürme görevi kapattı, ya da görseli üreten görev görsel gelmeden beklenmeyen bir hata aldı. | `message.failed`, `media.failed` |
 
 `model.tried` olayının `error_code` değerleri panelin gösterdiği hatalardır: `unknown_model`, `auth_failed`, `rate_limited`, `rejected`, `timeout`, `provider_error`. Anlamları `contracts/openapi/model.yaml`'da, `TryResult` şemasında yazıyor. Panelin görmediği bir kod daha var: `interrupted`, sonuç olaya yazılamadı demektir, ör. `model` deneme sürerken çöktü.
 
@@ -95,14 +95,19 @@ Görsel işlerinde her sonucun tutarı şöyledir. `cost` bilinen sağlayıcı �
 | Sonuç | `cost` | `platform_cost` | `cost_notes` | Kullanıcıdan düşen |
 | --- | --- | --- | --- | --- |
 | `media.completed`, token geldi | token × fiyat | 0 | `[]` | `cost` |
+| `media.completed`, görsel token'ı geldi, metin token'ı gelmedi | işin `typical_input_tokens`'ı ve gelen görsel token'ı × fiyat | 0 | `[no_usage_reported]` | `cost` |
 | `media.completed`, görsel token'ı 0 ya da boş | işin `typical_cost`'u | 0 | `[no_usage_reported]` | `cost` |
 | `rejected` | 0 | işin `typical_input_tokens` × giriş fiyatı | `[cost_unknown]` | yok |
 | `provider_error` | 0 | 0 | `[cost_unknown]` | yok |
 | `timeout`, `interrupted` | 0 | işin `typical_cost`'u | `[cost_unknown]` | yok |
-| `save_failed` | token × fiyat | 0 | `[]` | yok |
+| `save_failed`, token geldi | token × fiyat | 0 | `[]` | yok |
+| `save_failed`, görsel token'ı geldi, metin token'ı gelmedi | görsel token'ı × çıkış fiyatı | işin `typical_input_tokens`'ı × giriş fiyatı | `[cost_unknown]` | yok |
+| `save_failed`, görsel token'ı 0 ya da boş | 0 | işin `typical_cost`'u | `[cost_unknown]` | yok |
 | `not_started` | 0 | 0 | `[]` | yok |
 
-Reddedilen görsel isteğinin ücretli olup olmadığını henüz bilmiyorum (#350). Öğrenince bu tablo değişecek.
+Reddedilen görsel isteğinin ücretli olup olmadığını henüz bilmiyorum (#350). Öğrenince bu tablo değişecek. Birim fiyatlı modelde `rejected` satırının `platform_cost`'u 0'dır.
+
+Olaydaki token alanları: `media.completed`'da tutarı tablodan gelen sayılar yazılır, böylece token × fiyat her zaman `cost`'a eşittir. Metin token'ı gelmediyse `input_tokens` işin `typical_input_tokens`'ıdır, görsel token'ı da gelmediyse `output_tokens` `expected_output_tokens`'tır. `media.failed`'de sağlayıcının bildirmediği sayı `null` kalır.
 
 `typical_cost`, `typical_input_tokens` ve fiyat kopyası işin açıldığı anda `model`'den gelir (`model.yaml`, `/internal/media/estimate`). Token fiyatında tutar tek bir hesapla bulunur: `input_tokens × input_per_mtok + output_tokens × output_per_mtok` toplanır, 1.000.000'a bölünür ve yukarı yuvarlanır. `media-jobs` aynı hesabı yapar, `model`'deki fonksiyonla aynı sonucu vermesi gerekir.
 
