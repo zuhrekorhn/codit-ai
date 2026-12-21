@@ -10,6 +10,7 @@ from pathlib import Path
 
 import yaml
 
+from media_jobs_service.adapters.litellm_images import READ_SECONDS
 from media_jobs_service.adapters.s3_file_store import STORAGE_WORST_SECONDS
 from media_jobs_service.application.image_generation import GeneratorLimits
 from media_jobs_service.application.sweeps import INTERRUPTED_AFTER, TURN_SECONDS
@@ -52,6 +53,11 @@ def test_saglayicidan_sonra_kayda_yer_kalir() -> None:
     # Sağlayıcının süresi işin son tarihinden save_budget kadar önce biter.
     assert LIMITS.storage_worst + LIMITS.db_reserve <= LIMITS.save_budget
     assert LIMITS.provider_timeout + LIMITS.storage_worst + LIMITS.db_reserve <= LIMITS.deadline
+
+
+def test_saglayicinin_okuma_siniri_uygulamanin_suresinden_once_dolmaz() -> None:
+    # Önce dolsaydı uygulamanın timeout'u yerine ReadTimeout gelirdi, sonuç interrupted olurdu.
+    assert LIMITS.deadline < READ_SECONDS
 
 
 def test_supurme_calisan_isi_kapatmaz() -> None:
