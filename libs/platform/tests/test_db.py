@@ -4,6 +4,7 @@ import pytest
 from codit_platform.db import NAMING_CONVENTION, create_engine
 from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, UniqueConstraint, text
 from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 from sqlalchemy.schema import CreateTable
 
 URL = "postgresql+psycopg://chat:parola@127.0.0.1:5432/chat"
@@ -40,6 +41,29 @@ def test_havuz_en_fazla_istenen_kadar_baglanti_acar(empty_database_url: str) -> 
 
     with pytest.raises(TimeoutError):
         asyncio.run(open_three(), loop_factory=asyncio.SelectorEventLoop)
+
+
+def test_havuz_dolunca_istenen_sure_kadar_bekler(empty_database_url: str) -> None:
+    async def wait_for_second() -> float:
+        engine = create_engine(empty_database_url, max_connections=1, pool_timeout=0.2)
+        loop = asyncio.get_running_loop()
+        try:
+            async with engine.connect():
+                started = loop.time()
+                with pytest.raises(SQLAlchemyTimeoutError):
+                    async with engine.connect():
+                        pass
+                return loop.time() - started
+        finally:
+            await engine.dispose()
+
+    waited = asyncio.run(wait_for_second(), loop_factory=asyncio.SelectorEventLoop)
+
+    assert 0.15 < waited < 2
+
+
+def test_havuzun_bekleme_suresi_varsayilan_olarak_degismedi() -> None:
+    assert create_engine(URL).pool.timeout() == 30
 
 
 def test_hata_metni_sorgunun_degerlerini_tasimaz(empty_database_url: str) -> None:

@@ -25,7 +25,7 @@ SERVICES = ROOT / "services"
 
 # Sözleşmesi olan ama kodu henüz yazılmamış servisler ve yazılınca oluşacak paketleri.
 # tests/contracts/test_openapi_matches_code.py aynı listeyi tutar.
-NOT_WRITTEN_YET = {"media-jobs": "media_jobs_service"}
+NOT_WRITTEN_YET: dict[str, str] = {}
 
 MATCHER = re.compile(r"(Path|PathPrefix|PathRegexp)\(`([^`]+)`\)")
 

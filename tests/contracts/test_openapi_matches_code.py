@@ -21,6 +21,8 @@ from billing_service.main import create_app as create_billing_app
 from chat_service.config import ChatApiSettings
 from chat_service.main import create_app as create_chat_app
 from fastapi import FastAPI, Header
+from media_jobs_service.config import MediaJobsApiSettings
+from media_jobs_service.main import create_app as create_media_jobs_app
 from model_service.config import ModelApiSettings
 from model_service.main import create_app as create_model_app
 from pydantic import BaseModel
@@ -111,17 +113,30 @@ def _billing_app() -> FastAPI:
     )
 
 
+def _media_jobs_app() -> FastAPI:
+    return create_media_jobs_app(
+        MediaJobsApiSettings.model_validate(
+            {
+                "MEDIA_JOBS_DATABASE_URL": "postgresql+psycopg://yok@127.0.0.1/yok",
+                "KEYCLOAK_URL": "http://127.0.0.1:1",
+                "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
+            }
+        )
+    )
+
+
 APPS: dict[str, Callable[[], FastAPI]] = {
     "account": _account_app,
     "billing": _billing_app,
     "chat": _chat_app,
+    "media-jobs": _media_jobs_app,
     "model": _model_app,
     "usage": _usage_app,
 }
 
 # Sözleşmesi yazılmış ama kodu henüz olmayan servisler. Sözleşme koddan önce gelir. Servisin
 # paketi açılınca aşağıdaki test kırmızı olur ve servis buradan APPS'e taşınır.
-NOT_WRITTEN_YET = {"media-jobs": "media_jobs_service"}
+NOT_WRITTEN_YET: dict[str, str] = {}
 SERVICES = CONTRACTS.parents[1] / "services"
 
 

@@ -1,0 +1,21 @@
+[project]
+name = "media-jobs-service"
+version = "0.0.0"
+description = "Codit AI media-jobs servisi: görsel işleri, rezerv ve şifreli dosyalar"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "codit-platform",
+    "fastapi>=0.120",
+    "uvicorn>=0.38",
+]
+
+[tool.uv.sources]
+codit-platform = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "media_jobs_service"
+module-root = ""

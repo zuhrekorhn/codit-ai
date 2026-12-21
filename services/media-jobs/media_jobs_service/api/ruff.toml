@@ -1,0 +1,28 @@
+# api yalnızca HTTP'dir: application'ı çağırır, veritabanına doğrudan gitmez.
+# Alt klasördeki ruff.toml, üstteki yasak listesini devralmaz, onun yerine geçer.
+# Bu yüzden diğer servislerin yasağı her katman dosyasında tekrar yazılır.
+extend = "../../ruff.toml"
+
+[lint.flake8-tidy-imports.banned-api]
+"account_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"usage_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"model_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"chat_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"billing_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"media_jobs_service.adapters".msg = "api adapters'ı doğrudan kullanmaz. Bağımlılıkları main.py bağlar."
+"aio_pika".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"alembic".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"codit_platform.audit".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"codit_platform.audit_router".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"codit_platform.cleanup".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"codit_platform.consumer".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"codit_platform.db".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"codit_platform.http_client".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"codit_platform.migrations".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"codit_platform.outbox".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"codit_platform.outbox_relay".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"codit_platform.rate_limit".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"httpx2".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"psycopg".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"redis".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
+"sqlalchemy".msg = "api veritabanına, kuyruğa ve başka servislere kendisi gitmez, application'ı çağırır."
