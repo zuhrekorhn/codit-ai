@@ -162,7 +162,7 @@ Mesaj içeriği, sohbet başlığı ve isteğin hash'i veritabanına AES-256-GCM
 - Veri anahtarı metni şifreler. `tbl_data_keys` tablosunda kilitli durur.
 - Ana anahtar veri anahtarını kilitler. `CHAT_MASTER_KEYS` ayarında durur, veritabanına hiç yazılmaz.
 
-Kod `adapters/data_keys.py` (`DataKeyCipher`), `adapters/env_master_key.py` ve `adapters/aes_gcm.py` dosyalarında. `DataKeyCipher` açılırken bütün veri anahtarlarını açar. Ana anahtar eksikse ya da yanlışsa `MasterKeyError` verir.
+Kod `adapters/data_keys.py` (`DataKeyCipher`), `adapters/env_master_key.py` dosyalarında, şifreleme `libs/platform/codit_platform/aes_gcm.py`'de (media-jobs da aynısını kullanıyor). `DataKeyCipher` açılırken bütün veri anahtarlarını açar. Ana anahtar eksikse ya da yanlışsa `MasterKeyError` verir.
 
 Her şifreli değer kendi satırına bağlıdır. Bir mesajın içeriği başka bir mesajın satırına taşınırsa açılmaz.
 
