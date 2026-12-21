@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { loadAdmin } from "@/lib/admin";
 import { loadModel } from "@/lib/models";
 import { loadPrices } from "@/lib/prices";
-import { imageModel, LONG_PRICE, model, price } from "@/test/models";
+import { IMAGE_OPTIONS, imageModel, LONG_PRICE, model, price } from "@/test/models";
 
 import Page from "./page";
 
@@ -118,6 +118,28 @@ test("token fiyatlı görsel modelinde yalnızca okuma ve yazma ücreti görün�
   );
 });
 
+test("görsel modelinin boyut tablosu ve görselin ücreti görünür", async () => {
+  const options = IMAGE_OPTIONS.map((row, index) => ({ ...row, measured: index !== 2 }));
+  await open({ status: "ready", model: imageModel({ image_options: options }) });
+
+  const table = screen.getByRole("table");
+  const rows = [...table.querySelectorAll("tbody tr")].map((row) =>
+    [...row.querySelectorAll("td")].map((cell) => cell.textContent?.replaceAll("\u00a0", " ")),
+  );
+  expect(rows[1]).toEqual(["Kare", "Orta", "1024 × 1024", "1.056", "0,03168 $", "Ölçüldü"]);
+  expect(rows[2]?.at(-1)).toBe("Tahmin");
+  expect(rows).toHaveLength(6);
+  cleanup();
+
+  await open({ status: "ready", model: imageModel() });
+  expect(screen.getByText(/Tablo boş\. Doldurmadan model açılamaz\./)).toBeDefined();
+  cleanup();
+
+  // Metin modelinde tablo yok.
+  await open({ status: "ready", model: model() });
+  expect(screen.queryByText("Boyut tablosu")).toBeNull();
+});
+
 test("birim fiyatlı görsel modeli denenemez ve token bilgisi gösterilmez", async () => {
   const price = {
     ...model().current_price,
@@ -128,6 +150,8 @@ test("birim fiyatlı görsel modeli denenemez ve token bilgisi gösterilmez", as
   };
   const shown = model({
     kind: "image",
+    provider: "fal",
+    gateway: "fal",
     context_window: null,
     max_output_tokens: null,
     current_price: price as ReturnType<typeof model>["current_price"],
@@ -140,6 +164,8 @@ test("birim fiyatlı görsel modeli denenemez ve token bilgisi gösterilmez", as
   expect(screen.queryByRole("link", { name: "Yeni fiyat" })).toBeNull();
   expect(valueOf("Birim fiyat")).toMatch(/görsel başına/);
   expect(screen.getByText("Hiçbir kuralda kullanılmıyor.")).toBeDefined();
+  // fal görseli görsel başına ücretlendirir, boyut tablosu panelde yok.
+  expect(screen.queryByText("Boyut tablosu")).toBeNull();
 });
 
 test("okunamayan model yeniden denenebilir", async () => {

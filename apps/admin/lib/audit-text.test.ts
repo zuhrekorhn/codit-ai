@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import type { AuditLog } from "@codit/api-client";
 
-import { auditLog, LONG_PRICE, TOKEN_PRICE } from "@/test/models";
+import { auditLog, IMAGE_OPTIONS, LONG_PRICE, TOKEN_PRICE } from "@/test/models";
 
 import { actionText, changesOf } from "./audit-text";
 
@@ -96,5 +96,17 @@ test("panelin tanımadığı işlem, alan ve yetenek kaybolmaz", () => {
     { label: "Yetenekler", after: "ozel" },
     { label: "yeni_alan", after: '{"a":1}' },
     { label: "not", after: "yazı" },
+  ]);
+});
+
+test("boyut tablosu satır satır yazılır", () => {
+  const after = [{ ...IMAGE_OPTIONS[0]!, expected_output_tokens: 1449, measured: false }];
+  expect(actionText("model.image_options_changed")).toBe("Boyut tablosu değişti");
+  expect(changes({ image_options: [] }, { image_options: after })).toEqual([
+    {
+      label: "Boyut tablosu",
+      before: "boş",
+      after: "Kare, düşük kalite: 1024 × 1024, 1.449 token, tahmin",
+    },
   ]);
 });
