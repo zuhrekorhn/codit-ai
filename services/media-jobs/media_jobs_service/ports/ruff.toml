@@ -18,6 +18,8 @@ extend = "../../ruff.toml"
 # unutulursa tests/architecture/test_layer_imports.py kırmızı olur.
 "aio_pika".msg = "ports yalnızca arayüzdür, altyapıyı bilmez."
 "alembic".msg = "ports yalnızca arayüzdür, altyapıyı bilmez."
+"boto3".msg = "ports yalnızca arayüzdür, altyapıyı bilmez."
+"botocore".msg = "ports yalnızca arayüzdür, altyapıyı bilmez."
 "codit_platform".msg = "ports yalnızca arayüzdür, altyapıyı bilmez."
 "cryptography".msg = "ports yalnızca arayüzdür, altyapıyı bilmez."
 "httpx2".msg = "ports yalnızca arayüzdür, altyapıyı bilmez."

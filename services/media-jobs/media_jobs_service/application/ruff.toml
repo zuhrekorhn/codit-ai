@@ -17,6 +17,8 @@ extend = "../../ruff.toml"
 # unutulursa tests/architecture/test_layer_imports.py kırmızı olur.
 "aio_pika".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
 "alembic".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
+"boto3".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
+"botocore".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
 "codit_platform".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
 "cryptography".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."
 "httpx2".msg = "application altyapıya ports arayüzleriyle ulaşır, gerçek hali adapters'ta durur."

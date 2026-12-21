@@ -15,10 +15,14 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
+# LOG_LEVEL ne olursa olsun WARNING'de duran kütüphaneler.
+QUIET = ["httpx2", "httpcore2", "boto3", "botocore", "urllib3"]
+
+
 @pytest.fixture(autouse=True)
 def _restore_logging() -> Iterator[None]:
     """configure_logging global ayarı değiştirir. Her testten sonra eski haline döner."""
-    names = ["", "uvicorn", "uvicorn.error", "uvicorn.access", "httpx2", "httpcore2"]
+    names = ["", "uvicorn", "uvicorn.error", "uvicorn.access", *QUIET]
     saved = {
         name: (lg.handlers[:], lg.level, lg.propagate, lg.disabled)
         for name in names
@@ -125,6 +129,13 @@ async def test_cagrilan_adresin_sorgusu_log_a_yazilmaz(
         await client.get("http://keycloak/users", params={"search": "ayse@ornek.com"})
 
     assert "ayse" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("name", QUIET)
+def test_http_ve_depo_istemcileri_debug_da_da_warning_de_durur(name: str) -> None:
+    configure_logging(service="media-jobs", level="DEBUG")
+
+    assert logging.getLogger(name).getEffectiveLevel() == logging.WARNING
 
 
 def test_istek_disindaki_satirda_iz_alani_yoktur() -> None:
