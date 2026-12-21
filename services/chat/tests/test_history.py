@@ -3,7 +3,16 @@
 import pytest
 
 from chat_service.domain.content import Content, TextPart
-from chat_service.domain.history import Answer, HistoryMessage, MessageStatus, Turn, build_history
+from chat_service.domain.history import (
+    IMAGE_NOTE,
+    Answer,
+    HistoryMessage,
+    MessageStatus,
+    Turn,
+    build_history,
+    is_successful,
+)
+from chat_service.domain.image import ImageOptions
 
 
 def _text(*texts: str) -> Content:
@@ -90,3 +99,57 @@ def test_art_arda_cevapsiz_sorularin_hepsi_birlesir() -> None:
     assert build_history(previous, _text("Soru 3")) == [
         _user("Soru 1", "\n\nSoru 2", "Ek", "\n\nSoru 3")
     ]
+
+
+SQUARE = ImageOptions("square", "low")
+
+
+def _image(status: MessageStatus, *, variant: int = 1) -> Answer:
+    return Answer(variant, status, (), is_image=True)
+
+
+def test_tamamlanan_gorsel_gecmise_notla_girer() -> None:
+    previous = [Turn(_text("Kedi çiz"), (_image("completed"),), image=SQUARE)]
+
+    assert build_history(previous, _text("Adını ne koyalım?")) == [
+        _user("Kedi çiz"),
+        HistoryMessage("assistant", (TextPart(IMAGE_NOTE),)),
+        _user("Adını ne koyalım?"),
+    ]
+
+
+def test_basarisiz_gorsel_sonraki_soruya_yapismaz() -> None:
+    previous = [
+        Turn(_text("Soru 1"), (_answer("Cevap 1"),)),
+        Turn(_text("Kedi çiz"), (_image("failed"),), image=SQUARE),
+    ]
+
+    assert build_history(previous, _text("Fransa'nın başkenti?")) == [
+        _user("Soru 1"),
+        _assistant("Cevap 1"),
+        _user("Fransa'nın başkenti?"),
+    ]
+
+
+def test_bekleyen_cevapsiz_soru_gorselin_ustunden_sonraki_soruya_gecer() -> None:
+    previous = [
+        Turn(_text("Soru 1"), (_answer("", status="failed"),)),
+        Turn(_text("Kedi çiz"), (_image("failed"),), image=SQUARE),
+    ]
+
+    assert build_history(previous, _text("Soru 2")) == [_user("Soru 1", "\n\nSoru 2")]
+
+
+def test_yeniden_olusturulan_gorselin_biri_tamamlandiysa_gecmise_girer() -> None:
+    answers = (_image("failed", variant=2), _image("completed", variant=1))
+    previous = [Turn(_text("Kedi çiz"), answers, image=SQUARE)]
+
+    assert build_history(previous, _text("Devam"))[1] == HistoryMessage(
+        "assistant", (TextPart(IMAGE_NOTE),)
+    )
+
+
+def test_gorselde_basari_metne_degil_duruma_bakar() -> None:
+    assert is_successful("completed", (), is_image=True)
+    assert not is_successful("failed", (), is_image=True)
+    assert not is_successful("completed", ())

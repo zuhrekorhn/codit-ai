@@ -63,6 +63,8 @@ async def delete_conversations_of(
             messages.c.role == "assistant",
             messages.c.status.in_(OPEN_STATUSES),
             messages.c.cancel_requested_at.is_(None),
+            # Görsel durdurulamaz. Geç biten görseli media-jobs siler (tbl_deleted_accounts).
+            messages.c.media_job_id.is_(None),
             messages.c.conversation_id.in_(
                 select(conversations.c.id).where(conversations.c.workspace_id.in_(workspace_ids))
             ),

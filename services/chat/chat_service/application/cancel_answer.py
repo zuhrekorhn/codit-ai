@@ -11,7 +11,7 @@ from collections.abc import Collection
 from contextvars import Context
 
 from chat_service.application.read_messages import ReadMessages
-from chat_service.domain.message import StoredMessage
+from chat_service.domain.message import CannotCancelError, StoredMessage
 from chat_service.domain.owner import Owner
 from chat_service.ports.answers import (
     AnswerCancellations,
@@ -34,11 +34,14 @@ class CancelAnswer:
     async def __call__(self, owner: Owner, message_id: uuid.UUID) -> StoredMessage:
         """Durdurmayı ister ve mesajın o anki halini döner. Bitmiş cevapta bir şey yapmaz.
 
-        Mesaj yoksa MessageNotFoundError verir.
+        Mesaj yoksa MessageNotFoundError, bekleyen görselse CannotCancelError verir.
         """
         if await self._cancellations.request_cancel(owner, message_id):
             await self._model.cancel(message_id)
-        return await self._read.one(owner, message_id)
+        message = await self._read.one(owner, message_id)
+        if message.is_open and message.image is not None:
+            raise CannotCancelError
+        return message
 
 
 class CancellationWatch:

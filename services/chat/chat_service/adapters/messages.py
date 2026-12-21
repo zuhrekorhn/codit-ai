@@ -4,6 +4,7 @@ import uuid
 from typing import Any
 
 from sqlalchemy import Row, Select, func, select
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.adapters.content_json import from_json
@@ -11,9 +12,11 @@ from chat_service.adapters.owned import visible_to
 from chat_service.adapters.tables import (
     conversations,
     message_contents,
+    message_media_files,
     message_ratings,
     messages,
 )
+from chat_service.domain.image import ImageOptions
 from chat_service.domain.message import StoredMessage
 from chat_service.domain.owner import Owner
 from chat_service.ports.content_cipher import ContentCipher, EncryptedValue, Purpose
@@ -32,6 +35,14 @@ _COLUMNS = (
     )
     .scalar_subquery()
     .label("variant_count"),
+    select(
+        func.array_agg(
+            aggregate_order_by(message_media_files.c.file_id, message_media_files.c.position)
+        )
+    )
+    .where(message_media_files.c.message_id == messages.c.id)
+    .scalar_subquery()
+    .label("file_ids"),
 )
 
 
@@ -104,6 +115,10 @@ class SqlMessageReader:
             completed_at=row.completed_at,
             variant_count=row.variant_count,
             rating=row.rating,
+            image=None
+            if row.image_aspect is None
+            else ImageOptions(row.image_aspect, row.image_quality),
+            file_ids=tuple(row.file_ids or ()),
         )
 
 

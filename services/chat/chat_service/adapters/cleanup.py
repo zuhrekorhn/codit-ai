@@ -74,12 +74,15 @@ def _purge_conversations(engine: AsyncEngine, is_due: ColumnElement[bool]) -> De
     Üye sohbeti için aynı transaction'da conversation.purged yazılır, media-jobs görselleri siler.
     Misafir görsel oluşturamaz, sohbetinin başka serviste verisi yoktur.
     """
-    # Cevabı hâlâ açık olan sohbet bekler. Silinseydi cevabın olayı hiç yayınlanmazdı.
+    # Metin cevabı hâlâ açık olan sohbet bekler. Silinseydi cevabın olayı hiç yayınlanmazdı.
+    # Görsel beklenmez: olayını media-jobs yayınlar, sohbet silindikten sonra biten görselin
+    # dosyasını da kendisi siler (tbl_deleted_conversations).
     has_open_answer = (
         select(messages.c.id)
         .where(
             messages.c.conversation_id == conversations.c.id,
             messages.c.status.in_(("pending", "streaming")),
+            messages.c.media_job_id.is_(None),
         )
         .exists()
     )

@@ -85,7 +85,7 @@ Sağlayıcının hata metni log'a ve olaya yazılmaz, çünkü içinde isteğin 
 
 Olayı `chat-worker` işliyor. Onun ana anahtarı bilerek yok, bu yüzden şifreli içeriğe yazamıyor. Anahtarı ona verseydim worker bütün sohbetleri çözebilirdi. Dosya kimliği rastgele bir numara, görseli de istek metnini de göstermiyor. Şifrelemeye ihtiyacı yok. Üçüncü yol kimlikleri her okumada `media-jobs`'tan sormaktı. O zaman sohbetin açılması `media-jobs`'un ayakta olmasına bağlı kalırdı.
 
-Görsel mesajının içerik satırı yok. Arayüze görsel parçası olarak #357'de dönecek. Ayrıntı `services/chat/SCHEMA.md`'de.
+Görsel mesajının içerik satırı yok. Mesaj uçları dosyaları `files` alanında döner (#357). Ayrıntı `services/chat/SCHEMA.md`'de.
 
 ## Sonuçlar
 - Artı: Metin cevabındaki sıra, iptal ve tekrar kuralları görselde de geçerli. Yeni bir kavram yok.
