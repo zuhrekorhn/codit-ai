@@ -79,7 +79,7 @@ Faz 8'in başında görsel işlerinin sohbette nasıl duracağına karar verdim.
 - Görsel mesajının son durumunu `media-jobs` belirler, `chat` bunu `media.*` olayından öğrenir. Görsel için `chat` `message.*` olayı yayınlamaz. Kredi ve kullanım kaydı yalnızca `media.*` ile yapılır.
 - Olay gelmezse bekçi görev devreye girer. Olay ölü mektup kuyruğuna düşmüş ya da `media-jobs` uzun süre kapalı kalmış olabilir. Bekçi, 10 dakikadan eski ve hâlâ `pending` olan görsel mesajı için işin durumunu `media-jobs`'tan okur ve mesaja koşullu yazar. İş hâlâ sürüyorsa ya da `media-jobs`'a ulaşılamıyorsa bekler. İş hiç açılmadıysa mesaj `failed` (`not_started`) olur. Bekçi kendisi bir sonuç uydurmaz.
 - `media-jobs` her işi en geç 2 + 6 dakika ve bir süpürme aralığı içinde bitirir. Bekçinin 10 dakikası bundan uzun.
-- `media-jobs` kapanırken süren görselleri bekler. Yetişmeyen görsel `failed` (`interrupted`) olur, kullanıcıdan ücret alınmaz. Bekleme süresini #354'te seçeceğim.
+- `media-jobs` kapanırken süren görselleri bekler. Yetişmeyen görsel `failed` (`interrupted`) olur, kullanıcıdan ücret alınmaz. 21 Aralık'ta (#354) seçtim: sağlayıcıyı bekleyen görsellere 15 saniye tanınır (medyan görsel ~10 saniye), kayıtlar 50 saniye beklenir. Docker'ın bekleme süresi 90 saniye (`services/media-jobs/SCHEMA.md`, "Kapanış"). `chat`'in bekçisi etkilenmez: kesilen iş en geç yine ~285. saniyede kapanır.
 
 ## Ne zaman yeniden değerlendirilir
 - Kullanıcıların akan cevabı sayfa yenileyince de izlemesi istendiğinde.

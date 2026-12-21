@@ -234,6 +234,14 @@ Her sonucun tutarı [contracts/events/README.md](../../contracts/events/README.m
 - Başlamasının üzerinden 6 dakika geçen `running` iş `failed` (`interrupted`) olur. Sağlayıcı ücret almış olabileceği için `platform_cost` tipik tutardır. Görev dosyayı depoya yazmış ama kaydedememiş olabilir, süpürme bu yüzden commit'ten sonra `file_id`'deki nesneyi de siler. Olmayan nesne başarı sayılır.
 - Görevin son tarihi başlangıçtan 280 saniye sonradır. Sağlayıcı en fazla 180 saniye beklenir. Depoya yazma ancak yazmaya ve kayda yetecek süre kaldıysa başlar. Kayıt denemeleri son tarihe kadar sürer. Görev en geç yaklaşık 285. saniyede biter, süpürme 360. saniyede başlar. Bu yüzden çalışan bir görev süpürmeye yakalanmaz.
 
+### Kapanış
+1. Kapanış başlayınca yeni görsel alınmaz (`startJob` 503 döner, iş `reserved` kalır).
+2. Sağlayıcıyı bekleyen görev varsa en çok 15 saniye beklenir. Görseli bu sürede gelen iş normal kaydedilir. Medyan görsel yaklaşık 10 saniye sürdüğü için dağıtımda süren görsellerin çoğu kurtulur. Görev yoksa beklenmez.
+3. Süre dolunca hâlâ bekleyen görevler kesilir ve `failed` (`interrupted`) olur. Kapanıştan sonra başlayan görev sağlayıcıyı hiç çağırmaz.
+4. Kayıtlar 50 saniye beklenir. Bu, pencerenin son anında gelen görselin de depoya yazılıp kaydedilmesine yeter. Yetişmeyen görev iptal edilir ve hiçbir şey yazmaz, o işi süpürme kapatır.
+
+Toplam: HTTP'nin boşalması 10, pencere 15, kayıt 50, iptal 1 ve 5 saniye pay, 81 saniye. Docker'ın bekleme süresi 90 saniye. Canlıdaki orkestratörünki de en az 90 saniye olmalı.
+
 ### Dosyanın silinmesi
 Sıra değişmez (ADR 0016):
 

@@ -489,8 +489,9 @@ services:
   # Görsel servisi: görsel işleri, rezerv ve şifreli dosyalar (ADR 0015, ADR 0016).
   # Portu bilgisayara açık değil. Dosyalara dışarıdan Traefik'le, iç uçlara chat'le ulaşılır.
   # Görseller bu süreçteki görevlerde üretilir. Kapanışta süren görseller beklenir, bu yüzden
-  # Docker'ın bekleme süresi uzun: HTTP 10 sn, görseller 45 sn, iptal 1 sn ve pay
-  # (services/media-jobs/SCHEMA.md, "Süpürme"). Değerler #354'te kesinleşecek.
+  # Docker'ın bekleme süresi uzun: HTTP 10 sn, sağlayıcıyı bekleyen görsellere 15 sn, kayıtlara
+  # 50 sn, iptal 1 sn ve pay (services/media-jobs/SCHEMA.md, "Kapanış"). Canlıdaki
+  # orkestratörün bekleme süresi de en az 90 sn olmalı. test_time_budget.py bunu denetler.
   media-jobs:
     build:
       context: .
@@ -529,7 +530,7 @@ services:
     networks:
       - default
       - storage
-    stop_grace_period: 75s
+    stop_grace_period: 90s
     restart: unless-stopped
 
   # media-jobs'un arka plan süreci: olayları gönderir, yarıda kalan işleri süpürür, eski

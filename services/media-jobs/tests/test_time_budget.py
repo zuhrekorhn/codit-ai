@@ -39,9 +39,22 @@ def _uvicorn_graceful() -> float:
 
 
 def test_kapanista_gorevler_konteyner_oldurulmeden_biter() -> None:
-    # Önce HTTP boşalır, sonra görevler kayıt için bekler, yetişmeyenler iptal edilir.
-    total = _uvicorn_graceful() + LIMITS.shutdown_save + LIMITS.shutdown_cancel + PAY
+    # Önce HTTP boşalır, sağlayıcıyı bekleyen görsellere pencere tanınır, sonra görevler kayıt
+    # için bekler, yetişmeyenler iptal edilir.
+    total = (
+        _uvicorn_graceful()
+        + LIMITS.shutdown_provider
+        + LIMITS.shutdown_save
+        + LIMITS.shutdown_cancel
+        + PAY
+    )
     assert total < _grace("media-jobs")
+
+
+def test_pencerenin_sonunda_gelen_gorsel_kaydedilebilir() -> None:
+    # Görsel pencere biterken gelirse depoya yazma, kendi en kötü süresi ve kayda kalan pay
+    # sığmazsa hiç başlamaz (media.no_time_to_store): sağlayıcının ücreti ödenmiş olur.
+    assert LIMITS.storage_worst + LIMITS.db_reserve <= LIMITS.shutdown_save
 
 
 def test_kapanista_suren_depo_cagrisi_kaydin_suresine_sigar() -> None:

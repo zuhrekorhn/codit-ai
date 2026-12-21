@@ -49,7 +49,8 @@ class GeneratorLimits:
     # İşin son tarihi başlangıçtan bu kadar sonradır. Rezervin süresi 300 saniye
     # (domain/job.py), süpürme 360 saniyede gelir (application/sweeps.py).
     deadline: float = 280.0
-    # Gerçek sağlayıcıyla #354'te seçilecek.
+    # OpenAI'ın görsel için yazdığı üst sınır, pay yok. Kesilen istek sağlayıcıda sürüp
+    # ücretlendiği için kısaltılmaz (#354).
     provider_timeout: float = 180.0
     # Sağlayıcıdan sonra kayda kalan süre: depo, veritabanı ve pay.
     save_budget: float = 75.0
@@ -61,8 +62,12 @@ class GeneratorLimits:
     retry_delay: float = 1.0
     # Silerken depoda yer bu kadar beklenir.
     delete_wait: float = 2.0
-    # Kapanış: kayıtlar bu kadar beklenir, sonra görevler iptal edilir.
-    shutdown_save: float = 45.0
+    # Kapanış: sağlayıcıyı bekleyen görsellere bu kadar süre tanınır (medyan görsel ~10 sn),
+    # sonra kesilirler. Kayıtlar ardından bu kadar beklenir, sonra görevler iptal edilir.
+    # shutdown_save, pencerenin son anında gelen görselin yazılmasına ve kaydına yeter
+    # (storage_worst + db_reserve, test_time_budget.py).
+    shutdown_provider: float = 15.0
+    shutdown_save: float = 50.0
     shutdown_cancel: float = 1.0
 
 
@@ -96,6 +101,8 @@ class ImageGeneration:
         self._unreadable = NO_USAGE
         # Depoya yazma denendiyse nesne var olabilir.
         self._stored = False
+        # Sağlayıcı aşaması bitti (görsel geldi, hata ya da hiç çağrılmadı). Kapanış bunu bekler.
+        self.provider_done = asyncio.Event()
 
     def interrupt(self, until: float) -> None:
         """Sağlayıcıyı bekliyorsa keser, iş interrupted olarak kapanır. Kayda başlandıysa
@@ -132,6 +139,12 @@ class ImageGeneration:
         await self._complete(file)
 
     async def _generate(self) -> ImageResult | ErrorCode:
+        try:
+            return await self._call_provider()
+        finally:
+            self.provider_done.set()
+
+    async def _call_provider(self) -> ImageResult | ErrorCode:
         if self._interrupted:
             return "interrupted"
         loop = asyncio.get_running_loop()
