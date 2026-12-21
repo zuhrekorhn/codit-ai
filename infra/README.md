@@ -247,6 +247,31 @@ En alttaki "Defter kontrolü" satırı `billing`'in saatlik kontrolünün bulduk
 
 Yöneticinin "Dene" istekleri `billing`'e uğramaz, bu yüzden hesaba katılmaz. Kaydı olmayan bir iş için gelen olay (`billing.unknown_job`) ve iptal edildikten sonra cevabı gelen iş fark bırakır. Kredi sistemini 19 Aralık 2026'da açtım. O gün ve öncesi `billing`'de eksik olduğu için kartlar 25 Aralık'a kadar kırmızı görünür.
 
+#### Görsel işleri
+
+Panonun en altındaki iki satır `media-jobs`'u gösterir. Değerleri `media-jobs-worker` 30 saniyede bir veritabanından okur.
+
+| Kart | Ne zaman sorun | Nereye bakarım |
+|---|---|---|
+| En eski bekleyen görsel işi | Turuncu 4 dakika, kırmızı 6 dakika. Süpürme 2 dakikadan eski işi kapatır, turlar arasında 4 dakikaya kadar beklemek olağan. | "Arka plan işleri" tablosunda `sweep_unstarted` ilerliyor mu, worker çalışıyor mu. |
+| En eski çalışan görsel işi | Turuncu 8 dakika, kırmızı 10 dakika. İş en geç 285 saniyede kapanır, takılanı süpürme 6 dakikada kapatır. | `sweep_interrupted` ilerliyor mu, worker'ın log'unda `files.delete_failed` var mı. |
+| Görsel sağlayıcı hatası | Son bir saatte sağlayıcıya giden görsellerin %5'i hata ya da zaman aşımıyla bitti. Kırmızı %20. | Sahte sağlayıcıda `MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR` ayarına, gerçek sağlayıcıda (#354) onun durumuna bakarım. |
+| Görsel servisinin hataları | Son bir saatte okunamayan dosya, iptal edilemeyen rezerv ya da deponun reddettiği istek log'a yazıldı. | Aşağıdaki sorguyla satırların kendisine bakarım. |
+
+Log satırlarını Grafana'da Explore → Loki'de şöyle ararım (olay adını değiştirerek):
+
+```
+{service_name=~"media-jobs|media-jobs-worker"} |= "files.unreadable"
+```
+
+"Son bir saatte kapanan görsel işleri" grafiğini okurken:
+
+- `not_started` kullanıcının iptalinden, `interrupted` servis kapanırken yarıda kalan görselden de gelir. Bunlar tek başına arıza değildir.
+- Sağlayıcının durumunu `provider_error`, `timeout` ve `rejected` gösterir. `rejected` çoğunlukla isteğin içeriği yüzündendir, oran kartına girmez.
+- Süpürmenin kendi kapattığı işlerin sayısı worker'ın log'undaki `media.jobs_swept` satırındadır.
+
+Eşikleri #342'deki alarmlar için de kullanacağım.
+
 #### Mesajı geri taşıma
 
 Ölü mektup kuyruğundaki mesajı geri taşımak için önce taşıma eklentisini açarım:
