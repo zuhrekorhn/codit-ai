@@ -1,19 +1,24 @@
 """Soru setini bir modele sorar, cevapları süresi ve maliyetiyle dosyaya yazar (#313).
 
-İstekler doğrudan LiteLLM'e gider, kullanım kayıtlarına karışmaz. Sitedeki sistem promptu
-kullanılır. Düşünme ayarı katalogdan değil --effort değerinden gelir.
-Fiyatlar model kataloğundan okunur.
+İstekler doğrudan LiteLLM'e gider, kullanım kayıtlarına karışmaz. Düşünme ayarı katalogdan değil
+--effort değerinden gelir. Fiyatlar model kataloğundan okunur.
 
 GERÇEK MODELDE HER İSTEK ÜCRETLİDİR. Betik, eval-results/ klasöründeki bütün sınavların toplam
 harcaması --budget değerine gelince durur. Önce --sample ile birkaç soru denenir.
 
-Cevaplar eval-results/<set>/<model>_<düşünme ayarı>.jsonl dosyasına eklenir. Betik yeniden
-çalışınca yalnızca cevapsız kalan soruları sorar. Klasör repoya girmez.
+Sistem promptu model veritabanından okunur: yayındaki sürüm ya da --prompt-version ile verilen.
+Yeni bir sürümü yayına almadan önce soru seti onunla çalıştırılır, sonuç panelde sürümün notuna
+yazılır.
+
+Cevaplar eval-results/<set>/<model>_<düşünme ayarı>.jsonl dosyasına eklenir. v1 dışındaki
+sürümlerde adın sonunda sürüm de olur (_v3). Betik yeniden çalışınca yalnızca cevapsız kalan
+soruları sorar. Klasör repoya girmez.
 
 Önce apps ve llm profilleri açılır (infra/README.md). Sonra repo kökünden:
     uv run python scripts/eval_run.py --model fake-chat --effort none
     uv run python scripts/eval_run.py --model gpt-6-luna --effort low --sample 12
     uv run python scripts/eval_run.py --model gpt-6-luna --effort low
+    uv run python scripts/eval_run.py --model gpt-6-luna --effort low --prompt-version v2
 """
 
 import argparse
@@ -37,7 +42,7 @@ from model_service.domain.pricing import (
     price_at,
     worst_case_cost,
 )
-from model_service.domain.system_prompt import SYSTEM_PROMPT
+from model_service.domain.system_prompt import SystemPrompt, version_label, version_number
 from model_service.domain.usage import TokenUsage, usage_cost
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,16 +72,24 @@ SELECT json_agg(json_build_object(
 FROM tbl_models m JOIN tbl_model_prices p ON p.model_id = m.id
 WHERE m.kind = 'text'
 """
+# Sürüm verilmezse yayındaki sürüm, yani id'si en büyük yayın satırı.
+PROMPT_SQL = """
+SELECT json_build_object('version', s.version, 'text', s.text)
+FROM tbl_system_prompts s
+WHERE s.version = coalesce({version}, (
+    SELECT p.version FROM tbl_system_prompt_publications p ORDER BY p.id DESC LIMIT 1))
+"""
 
 
 @dataclass(frozen=True)
 class Target:
-    """Sınava giren model ve ayarı."""
+    """Sınava giren model, ayarı ve sistem promptunun sürümü."""
 
     code: str
     gateway_name: str
     price: TokenPrice
     effort: str
+    prompt: SystemPrompt
 
 
 class AskError(Exception):
@@ -130,14 +143,14 @@ def prompt_for(question: Question) -> str:
     return "\n\n".join(parts)
 
 
-def request_body(question: Question, gateway_name: str, effort: str) -> dict[str, Any]:
+def request_body(question: Question, target: Target) -> dict[str, Any]:
     return {
-        "model": gateway_name,
+        "model": target.gateway_name,
         "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT.text},
+            {"role": "system", "content": target.prompt.text},
             {"role": "user", "content": prompt_for(question)},
         ],
-        "reasoning_effort": effort,
+        "reasoning_effort": target.effort,
         "max_tokens": MAX_OUTPUT_TOKENS,
         "stream": True,
         "stream_options": {"include_usage": True},
@@ -155,7 +168,7 @@ async def ask(http: httpx2.AsyncClient, target: Target, question: Question) -> d
     started = time.monotonic()
     text: list[str] = []
     first_text_ms = finish_reason = usage = None
-    body = request_body(question, target.gateway_name, target.effort)
+    body = request_body(question, target)
     try:
         async with http.stream("POST", "/v1/chat/completions", json=body) as response:
             if response.status_code != 200:
@@ -251,7 +264,7 @@ async def ask_all(
                 "id": question["id"],
                 "model": target.code,
                 "effort": target.effort,
-                "system_prompt_version": SYSTEM_PROMPT.version,
+                "system_prompt_version": target.prompt.version,
                 "asked_at": datetime.now(UTC).isoformat(timespec="seconds"),
                 **result,
             }
@@ -265,16 +278,32 @@ async def ask_all(
             tasks.create_task(worker())
 
 
-def load_target(code: str, effort: str) -> Target:
-    """Modelin geçit adını ve bugünkü fiyatını katalogdan okur."""
+def query_model_db(sql: str) -> Any:
+    """Sorguyu model veritabanında çalıştırır, tek satırlık JSON sonucunu döner."""
     command = ["docker", "compose", "exec", "-T", "postgres"]
-    command += ["psql", "-U", "postgres", "-d", "model", "-At", "-c", PRICES_SQL]
-    result = subprocess.run(  # noqa: S603 (argümanlar bu dosyadan gelir)
+    command += ["psql", "-U", "postgres", "-d", "model", "-At", "-c", sql]
+    result = subprocess.run(  # noqa: S603 (sorgular bu dosyadan gelir)
         command, cwd=ROOT, capture_output=True, encoding="utf-8", check=False
     )
     if result.returncode != 0:
-        raise SystemExit(result.stderr.strip() or "Model kataloğu okunamadı")
-    rows = [row for row in json.loads(result.stdout) if row["code"] == code]
+        raise SystemExit(result.stderr.strip() or "Model veritabanı okunamadı")
+    return json.loads(result.stdout) if result.stdout.strip() else None
+
+
+def load_prompt(label: str | None) -> SystemPrompt:
+    """Sistem promptunun sürümünü okur. label verilmezse yayındaki sürüm."""
+    number = None if label is None else version_number(label)
+    if label is not None and number is None:
+        raise SystemExit(f"{label} geçerli bir sürüm adı değil, örnek: v3")
+    row = query_model_db(PROMPT_SQL.format(version="NULL" if number is None else number))
+    if row is None:
+        raise SystemExit(f"{label or 'Yayındaki sürüm'} veritabanında yok")
+    return SystemPrompt(version_label(row["version"]), row["text"])
+
+
+def load_target(code: str, effort: str, prompt: SystemPrompt) -> Target:
+    """Modelin geçit adını ve bugünkü fiyatını katalogdan okur."""
+    rows = [row for row in query_model_db(PRICES_SQL) or [] if row["code"] == code]
     prices = {
         TokenPrice(
             row["input"],
@@ -288,7 +317,7 @@ def load_target(code: str, effort: str) -> Target:
     price = price_at(prices, datetime.now(UTC))
     if price is None:
         raise SystemExit(f"{code} katalogda yok ya da fiyatı başlamamış")
-    return Target(code, rows[0]["gateway_name"], price, effort)
+    return Target(code, rows[0]["gateway_name"], price, effort, prompt)
 
 
 def read_master_key() -> str:
@@ -314,11 +343,18 @@ def summary(output: Path, asked: Sequence[Question], total: int) -> str:
     )
 
 
+def result_name(target: Target) -> str:
+    """v1'in sonuçları sürüm eki olmadan yazılmıştı, onlar yeniden sorulmasın diye ad aynı kalır.
+    Diğer sürümler kendi dosyasına yazılır, yoksa betik v1'de cevaplanan soruları atlardı."""
+    suffix = "" if target.prompt.version == "v1" else f"_{target.prompt.version}"
+    return f"{target.code}_{target.effort}{suffix}.jsonl"
+
+
 async def run(args: argparse.Namespace) -> None:
     questions = load_questions(args.set)
     picked = sample(questions, args.sample) if args.sample else questions
-    target = load_target(args.model, args.effort)
-    output = RESULTS / args.set / f"{args.model}_{args.effort}.jsonl"
+    target = load_target(args.model, args.effort, load_prompt(args.prompt_version))
+    output = RESULTS / args.set / result_name(target)
     headers = {"Authorization": f"Bearer {read_master_key()}"}
     timeout = httpx2.Timeout(10, read=SILENCE_SECONDS)
     async with httpx2.AsyncClient(base_url=LITELLM_URL, headers=headers, timeout=timeout) as http:
@@ -336,6 +372,9 @@ def main() -> None:
     parser.add_argument("--model", required=True, help="modelin katalogdaki kodu")
     parser.add_argument("--effort", required=True, choices=["none", "low", "medium", "high"])
     parser.add_argument("--set", default="tr-general-v1")
+    parser.add_argument(
+        "--prompt-version", help="sistem promptunun sürümü, ör. v3. Verilmezse yayındaki sürüm"
+    )
     parser.add_argument("--sample", type=int, help="yalnızca bu kadar soru sor")
     parser.add_argument("--budget", type=int, default=10, help="toplam harcama sınırı, dolar")
     parser.add_argument("--parallel", type=int, default=5, help="aynı anda giden istek sayısı")
