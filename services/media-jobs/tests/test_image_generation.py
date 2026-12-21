@@ -26,7 +26,13 @@ from media_jobs_service.application.image_generation import (
 from media_jobs_service.domain.amounts import NO_USAGE, Amounts, Usage, amounts
 from media_jobs_service.domain.job import ErrorCode, Job, PriceCopy
 from media_jobs_service.ports.file_cipher import SealedFile
-from media_jobs_service.ports.image_provider import ImageRequest, ImageResult
+from media_jobs_service.ports.image_provider import (
+    ImageInterruptedError,
+    ImageRequest,
+    ImageResult,
+    ImageTimedOutError,
+    ImageUnreadableError,
+)
 from media_jobs_service.ports.job_results import NewFile, ResultRejectedError
 from media_jobs_service.ports.unavailable import UnavailableError
 
@@ -196,6 +202,45 @@ async def test_gorsel_gelmezse_is_hatasiyla_kapanir(provider: Any, code: ErrorCo
 
     assert results.failed == [(code, amounts(code, PRICE))]
     assert (results.completed, store.objects, store.deleted) == ([], {}, [])
+
+
+def _raises(error: Exception) -> Callable[[ImageRequest], ImageResult]:
+    def answer(_: ImageRequest) -> ImageResult:
+        raise error
+
+    return answer
+
+
+@pytest.mark.parametrize(
+    ("error", "code", "usage"),
+    [
+        # LiteLLM 408 ya da 504 döndü. Sağlayıcı ücret almış olabilir, tipik tutar platforma.
+        (ImageTimedOutError(), "timeout", NO_USAGE),
+        # İstek gitti, cevap gelmeden bağlantı koptu.
+        (ImageInterruptedError(), "interrupted", NO_USAGE),
+        # 200 geldi ama okunamadı. Token'lar okunabildiyse ücret kesin yazılır.
+        (ImageUnreadableError(34, 272), "save_failed", USAGE),
+        (ImageUnreadableError(), "save_failed", NO_USAGE),
+    ],
+    ids=["sure", "kopma", "okunamayan-tokenli", "okunamayan-tokensiz"],
+)
+async def test_saglayicinin_hatasi_sozlesmedeki_sonuca_gider(
+    error: Exception, code: ErrorCode, usage: Usage
+) -> None:
+    _, results, store = await _run(_Provider(_raises(error)))
+
+    assert results.failed == [(code, amounts(code, PRICE, usage))]
+    assert (results.completed, store.objects, store.deleted) == ([], {}, [])
+
+
+async def test_okunamayan_cevabin_ucreti_kayda_gecer() -> None:
+    # Tablo: save_failed'de token geldiyse token çarpı fiyat cost'a, tipik tutar platforma gitmez.
+    _, results, _ = await _run(_Provider(_raises(ImageUnreadableError(34, 272))))
+
+    [(_, failed)] = results.failed
+    assert failed.cost > 0
+    assert failed.platform_cost == 0
+    assert (failed.input_tokens, failed.output_tokens) == (34, 272)
 
 
 @pytest.mark.parametrize(

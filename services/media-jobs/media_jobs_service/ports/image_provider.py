@@ -1,7 +1,10 @@
 """Görseli üreten sağlayıcı. Sahte hali adapters/fake_images.py'de, gerçeği #354'te gelir.
 
 Süreyi uygulama koyar, adapter kendi zaman aşımını koymaz. İstek metni hiçbir hatanın mesajında,
-log'da ya da repr'de görünmez.
+log'da ya da repr'de görünmez. Hatalar zincirsiz fırlatılır (__cause__ ve __context__ boş), çünkü
+alttaki HTTP hatası isteğin gövdesini, yani metni taşır.
+
+Hangi hatanın hangi sonuca gittiği contracts/events/README.md'deki "Hata kodları" tablosundadır.
 """
 
 from dataclasses import dataclass, field
@@ -33,13 +36,36 @@ class ImageRejectedError(Exception):
 
 
 class ImageProviderError(Exception):
-    """Sağlayıcı görsel vermedi: hata döndü ya da cevabı anlaşılmadı. Sonuç provider_error.
+    """Sağlayıcı görsel vermedi: istek hiç gitmedi ya da bir hata kodu döndü. Sonuç
+    provider_error.
 
     Mesaj yalnızca sabit bir sebeptir, sağlayıcının metni taşınmaz.
     """
 
 
+class ImageTimedOutError(Exception):
+    """Ara katman ya da sağlayıcı bekleme süresinin dolduğunu söyledi (408, 504). Sağlayıcı
+    ücret almış olabilir. Sonuç timeout."""
+
+
+class ImageInterruptedError(Exception):
+    """İstek gitti ama cevap gelmeden bağlantı koptu. Sağlayıcı ücret almış olabilir. Sonuç
+    interrupted."""
+
+
+class ImageUnreadableError(Exception):
+    """Sağlayıcı görseli verdi (200) ama cevap okunamadı. Ücret alınmıştır. Sonuç save_failed.
+
+    Cevaptan okunabilen token sayıları taşınır, gövdenin kendisi taşınmaz.
+    """
+
+    def __init__(self, input_tokens: int | None = None, output_tokens: int | None = None) -> None:
+        super().__init__()
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
+
+
 class ImageProvider(Protocol):
     async def generate(self, request: ImageRequest) -> ImageResult:
-        """ImageRejectedError ya da ImageProviderError verebilir."""
+        """Yukarıdaki hatalardan birini verebilir. Başka bir hata beklenmeyen hata sayılır."""
         ...
