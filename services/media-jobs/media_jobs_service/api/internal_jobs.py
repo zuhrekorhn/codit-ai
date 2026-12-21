@@ -9,12 +9,14 @@ from codit_platform.auth import calling_service
 from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Depends, Response
 
-from media_jobs_service.api.schemas import JobBody, JobRequestBody
+from media_jobs_service.api.schemas import CancelJobBody, JobBody, JobRequestBody
+from media_jobs_service.application.cancel_job import CancelJob
 from media_jobs_service.application.create_job import CreateJob
 from media_jobs_service.application.errors import (
     JobCancelledError,
     JobConflictError,
     JobNotFoundError,
+    JobStartedError,
 )
 from media_jobs_service.application.read_job import ReadJob
 from media_jobs_service.ports.media_costs import ModelNotAvailableError
@@ -44,6 +46,8 @@ def _problems() -> Iterator[None]:
         raise ProblemError(409, "job_conflict") from None
     except JobCancelledError:
         raise ProblemError(409, "job_cancelled") from None
+    except JobStartedError:
+        raise ProblemError(409, "job_started") from None
     except ModelNotAvailableError:
         raise ProblemError(422, "model_not_available") from None
     except JobNotFoundError:
@@ -53,7 +57,9 @@ def _problems() -> Iterator[None]:
         raise ProblemError(503, "service_unavailable") from None
 
 
-def internal_jobs_router(create_job: CreateJob, read_job: ReadJob) -> APIRouter:
+def internal_jobs_router(
+    create_job: CreateJob, read_job: ReadJob, cancel_job: CancelJob
+) -> APIRouter:
     router = APIRouter(
         prefix="/internal/jobs",
         tags=["jobs"],
@@ -67,6 +73,16 @@ def internal_jobs_router(create_job: CreateJob, read_job: ReadJob) -> APIRouter:
         if not created.created:
             response.status_code = 200
         return JobBody.of(created.view)
+
+    @router.post(
+        "/cancel",
+        operation_id="cancelJob",
+        status_code=204,
+        responses={409: {"description": "İş başladı (job_started)."}},
+    )
+    async def cancel(body: CancelJobBody) -> None:
+        with _problems():
+            await cancel_job(body.message_id)
 
     @router.get("/by-message/{message_id}", operation_id="getJobByMessage")
     async def by_message(message_id: uuid.UUID) -> JobBody:

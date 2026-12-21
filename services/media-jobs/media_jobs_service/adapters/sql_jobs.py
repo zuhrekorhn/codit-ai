@@ -6,14 +6,18 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
+from codit_platform.outbox import write_event
 from sqlalchemy import Row, delete, exists, func, insert, select, text, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
-from media_jobs_service.adapters.tables import job_cancellations, media_files, media_jobs
+from media_jobs_service.adapters.tables import job_cancellations, media_files, media_jobs, outbox
+from media_jobs_service.domain.amounts import amounts
+from media_jobs_service.domain.events import failed_payload
 from media_jobs_service.domain.job import Job, JobRequest, PriceCopy
-from media_jobs_service.ports.jobs import Cancelled, Opened
+from media_jobs_service.ports.jobs import Cancelled, CancelResult, Opened
 from media_jobs_service.ports.media_costs import MediaCost
 from media_jobs_service.ports.unavailable import UnavailableError
 
@@ -43,7 +47,15 @@ async def short_transaction(engine: AsyncEngine) -> AsyncIterator[AsyncConnectio
         raise UnavailableError("postgres") from None
 
 
-async def lock_message(connection: AsyncConnection, message_id: uuid.UUID) -> None:
+@asynccontextmanager
+async def short_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    """short_transaction'ın oturumlu hali. Olay yazan işlemler bunu kullanır, çünkü
+    write_event bir oturum ister. Olay iş verisiyle aynı transaction'da kaydedilir."""
+    async with short_transaction(engine) as connection, AsyncSession(bind=connection) as session:
+        yield session
+
+
+async def lock_message(connection: AsyncConnection | AsyncSession, message_id: uuid.UUID) -> None:
     """message_id'nin kilidi. İş açma ve iptal aynı kilidi alır. Transaction bitince kalkar."""
     key = func.hashtextextended(f"media-job:{message_id}", 0)
     await connection.execute(select(func.pg_advisory_xact_lock(key)))
@@ -110,6 +122,29 @@ class SqlJobs:
             ).one_or_none()
         return None if row is None else _job(row)
 
+    async def cancel_unstarted(self, message_id: uuid.UUID) -> CancelResult:
+        async with short_session(self._engine) as session:
+            await lock_message(session, message_id)
+            statement = select(media_jobs).where(media_jobs.c.message_id == message_id)
+            row = (await session.execute(statement.with_for_update())).one_or_none()
+            if row is None:
+                # İş açılmadan gelen iptal. Sonradan gelen createJob 409 job_cancelled alır.
+                await session.execute(
+                    pg_insert(job_cancellations)
+                    .values(message_id=message_id)
+                    .on_conflict_do_nothing()
+                )
+                return CancelResult("traced", None)
+            job = _job(row)
+            if job.status == "running":
+                return CancelResult("running", job.id)
+            if job.error_code == "not_started":
+                return CancelResult("not_started", job.id)
+            if not job.is_open:
+                return CancelResult("finished", job.id)
+            await close_not_started(session, job)
+            return CancelResult("closed", job.id)
+
     async def file_ids(self, job_id: uuid.UUID) -> list[uuid.UUID]:
         statement = (
             select(media_files.c.id)
@@ -120,7 +155,34 @@ class SqlJobs:
             return list((await connection.scalars(statement)).all())
 
 
-async def _find(connection: AsyncConnection, message_id: uuid.UUID) -> Job | Cancelled | None:
+async def close_not_started(session: AsyncSession, job: Job) -> None:
+    """Hiç başlamayan işi failed (not_started) yapar ve media.failed'i aynı transaction'da
+    yazar. Tutar kesin 0, sağlayıcıya gidilmedi. Çağıran kilidi almış ve işi okumuştur."""
+    closed = amounts("not_started", job.price)
+    await session.execute(
+        update(media_jobs)
+        .where(media_jobs.c.id == job.id, media_jobs.c.status.in_(("reserving", "reserved")))
+        .values(
+            status="failed",
+            error_code="not_started",
+            cost=closed.cost,
+            platform_cost=closed.platform_cost,
+            cost_notes=list(closed.cost_notes),
+            finished_at=func.now(),
+        )
+    )
+    await write_event(
+        session,
+        outbox,
+        event_type="media.failed",
+        event_version=1,
+        payload=failed_payload(job, "not_started", closed, None),
+    )
+
+
+async def _find(
+    connection: AsyncConnection | AsyncSession, message_id: uuid.UUID
+) -> Job | Cancelled | None:
     cancelled = exists().where(job_cancellations.c.message_id == message_id)
     if await connection.scalar(select(cancelled)):
         return Cancelled()

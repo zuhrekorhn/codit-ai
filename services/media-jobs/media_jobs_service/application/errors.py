@@ -11,3 +11,7 @@ class JobCancelledError(Exception):
 
 class JobNotFoundError(Exception):
     """İş hiç açılmadı ya da iptal izi var (404)."""
+
+
+class JobStartedError(Exception):
+    """İş başladı, görsel durdurulamaz (409 job_started)."""

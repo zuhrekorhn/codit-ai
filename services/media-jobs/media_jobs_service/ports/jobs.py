@@ -6,7 +6,7 @@ alınamazsa, sorgu 5 saniyeyi geçerse ya da havuzda bağlantı yoksa Unavailabl
 
 import uuid
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 
 from media_jobs_service.domain.job import Job, JobRequest
 from media_jobs_service.ports.media_costs import MediaCost
@@ -21,6 +21,16 @@ class Opened:
     job: Job
     # False ise aynı message_id için iş zaten vardı, bu istek satır yazmadı.
     created: bool
+
+
+@dataclass(frozen=True)
+class CancelResult:
+    """traced: iş yoktu, iptal izi bırakıldı. closed: iş bu iptalle kapandı. not_started: iş
+    zaten başlamadan kapanmıştı. finished: iş başka bir sonuçla bitmişti. running: iş
+    başladı, iptal edilemez."""
+
+    state: Literal["traced", "closed", "not_started", "finished", "running"]
+    job_id: uuid.UUID | None
 
 
 class Jobs(Protocol):
@@ -51,6 +61,12 @@ class Jobs(Protocol):
     async def read_locked(self, job_id: uuid.UUID, message_id: uuid.UUID) -> Job | None:
         """İşi message_id'nin kilidi altında kimliğiyle okur. Aynı message_id için sonradan
         açılan başka bir iş dönmez."""
+        ...
+
+    async def cancel_unstarted(self, message_id: uuid.UUID) -> CancelResult:
+        """Kilit altında: iş yoksa iptal izi bırakır, reserving ya da reserved ise işi
+        failed (not_started) yapar ve media.failed'i aynı transaction'da yazar. billing'e
+        gitmez, rezervi çağıran commit'ten sonra iptal eder."""
         ...
 
     async def file_ids(self, job_id: uuid.UUID) -> list[uuid.UUID]:

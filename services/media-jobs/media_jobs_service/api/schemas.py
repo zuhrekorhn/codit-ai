@@ -46,6 +46,10 @@ class JobRequestBody(BaseModel):
         )
 
 
+class CancelJobBody(BaseModel):
+    message_id: uuid.UUID
+
+
 class JobBody(BaseModel):
     id: uuid.UUID
     message_id: uuid.UUID

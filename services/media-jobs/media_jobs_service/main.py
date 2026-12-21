@@ -18,6 +18,7 @@ from media_jobs_service.adapters.billing_reservations import BillingReservations
 from media_jobs_service.adapters.model_media_costs import ModelMediaCosts
 from media_jobs_service.adapters.sql_jobs import SqlJobs
 from media_jobs_service.api.internal_jobs import internal_jobs_router
+from media_jobs_service.application.cancel_job import CancelJob
 from media_jobs_service.application.create_job import CreateJob, Limits
 from media_jobs_service.application.read_job import ReadJob
 from media_jobs_service.config import MediaJobsApiSettings
@@ -71,10 +72,11 @@ def create_app(
         reset_timeout=1.0,
     )
     jobs = SqlJobs(engine)
+    reservations = BillingReservations(billing, cancelling=billing_cancels)
     create_job = CreateJob(
         jobs,
         ModelMediaCosts(model),
-        BillingReservations(billing, cancelling=billing_cancels),
+        reservations,
         limits or Limits(max_open_jobs=settings.max_open_jobs),
     )
 
@@ -90,7 +92,9 @@ def create_app(
     app = FastAPI(title="media-jobs", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(ready_router(engine))
-    app.include_router(internal_jobs_router(create_job, ReadJob(jobs)))
+    app.include_router(
+        internal_jobs_router(create_job, ReadJob(jobs), CancelJob(jobs, reservations))
+    )
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app
