@@ -8,13 +8,13 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 
 | Profil | Parçalar | Ne zaman gerekir |
 |---|---|---|
-| (profilsiz) | PostgreSQL, Redis, RabbitMQ | Her zaman. Profili olmayan parça her `up` komutunda açılır. |
+| (profilsiz) | PostgreSQL, Redis, RabbitMQ, dosya deposu (SeaweedFS) | Her zaman. Profili olmayan parça her `up` komutunda açılır. |
 | `apps` | Traefik, account, account-worker, chat, chat-worker, model, model-worker, usage, usage-worker, billing, billing-worker ve migration adımları | Servisleri gateway üzerinden denerken |
 | `llm` | LiteLLM ve fake-provider | Model isteği gereken işlerde. İmajı yaklaşık 4 GB. |
 | `auth` | Keycloak | Giriş ve token gereken işlerde |
 | `obs` | otel-lgtm (Grafana, Loki, Tempo, Prometheus) | Log, ölçüm ve iz bakarken |
 
-Şu an dosyada PostgreSQL, Redis, RabbitMQ, Keycloak, LiteLLM, fake-provider, Traefik, account, account-worker, chat, chat-worker, model, model-worker, usage, usage-worker, billing ve billing-worker var.
+Şu an dosyada PostgreSQL, Redis, RabbitMQ, dosya deposu, Keycloak, LiteLLM, fake-provider, Traefik, account, account-worker, chat, chat-worker, model, model-worker, usage, usage-worker, billing ve billing-worker var.
 
 ## İlk kurulum
 
@@ -25,6 +25,8 @@ uv run python -c "import secrets; print(secrets.token_urlsafe(24))"
 ```
 
 `.env` eksikse ya da içinde bir parola yoksa `docker compose` hangi değerin eksik olduğunu yazıp durur.
+
+Dosya deposunun iki anahtarı (`MEDIA_JOBS_STORAGE_ACCESS_KEY`, `MEDIA_JOBS_STORAGE_SECRET_KEY`) 21 Aralık 2026'da eklendi. Daha önce oluşturulmuş bir `.env`'de bu satırlar yok. Onları `.env.example`'dan kopyala ve değerlerini aşağıdaki "Dosya deposu" bölümündeki komutla üret. Yoksa `docker compose up` eksik değeri yazıp durur.
 
 ## PostgreSQL
 
@@ -91,6 +93,39 @@ docker compose logs rabbitmq-setup
 ```
 
 Düzeni RabbitMQ'nun kendisine açılırken yükletmedim. O yolu seçince RabbitMQ giriş kullanıcısını açmıyor, kullanıcı da parolasıyla birlikte düzen dosyasına yazılmak zorunda kalıyor. Parolanın repoya girmemesi için düzeni ayrı bir adımla yüklüyorum.
+
+## Dosya deposu
+
+Görselleri `media-jobs` şifreleyip S3 uyumlu bir depoya yazar. Yerelde depo SeaweedFS (`storage`). Neden SeaweedFS olduğu, kodun S3'ün hangi kısmını kullandığı ve dosyaların nasıl silindiği [ADR 0016](../docs/adr/0016-dosya-deposu.md)'da. Depo yalnızca şifreli bayt görür.
+
+Adresi `http://127.0.0.1:8333`, bucket `media-files`, bölge `us-east-1`. Tek kimlik `media-jobs`. Anahtarları `.env`'deki `MEDIA_JOBS_STORAGE_ACCESS_KEY` ve `MEDIA_JOBS_STORAGE_SECRET_KEY`. İkisi de en az 20 karakter olmalı ve yalnızca harf ile rakam içermeli. `.env.example`'daki `degistir` bilerek geçersiz. Anahtar üretmek için (iki kez çalıştır):
+
+```
+uv run python -c "import secrets; print(secrets.token_hex(24))"
+```
+
+Anahtar kurala uymazsa depo açılmaz ve log nedenini yazar:
+
+```
+docker compose logs storage
+```
+
+Kimliğin yalnızca `media-files` bucket'ında okuma, yazma ve listeleme yetkisi var. Admin kimliği yok. Bucket'ı depo açılırken kendisi açıyor. Komut satırından denemek için AWS CLI gerekmez, imzalı bir istek yeter:
+
+```
+curl -I --aws-sigv4 "aws:amz:us-east-1:s3" --user "$MEDIA_JOBS_STORAGE_ACCESS_KEY:$MEDIA_JOBS_STORAGE_SECRET_KEY" http://127.0.0.1:8333/media-files
+```
+
+Depo kendi içinde başka parçalar da açıyor: filer, master, volume ve gRPC portları. Bunların kimlik denetimi yok. Makineye yalnızca S3 portu açık. Diğerlerine yalnızca `storage` ağındakiler ulaşabilir, o ağda başka servis yok. `media-jobs` gelince o da bu ağa katılacak. Açılış betiği (`infra/storage/entrypoint.sh`) her açılışta filer ve volume için rastgele JWT anahtarları da yazıyor. Böylece aynı ağdaki biri de dosyaları filer'dan okuyamıyor. Telemetri, admin arayüzü ve kullanılmayan diğer parçalar kapalı. `tests/infra/test_storage_compose.py` bunların compose'da yerinde durduğunu denetliyor.
+
+Deponun verisi `storage-data` volume'unda. Depoyu sıfırlarken `media-jobs`'un veritabanı da sıfırlanmalı. Yalnızca biri sıfırlanırsa ya kaydı olup dosyası olmayan görseller kalır, ya da anahtarı olmadığı için açılamayan dosyalar:
+
+```
+docker compose rm -sf storage
+docker volume rm codit-ai_storage-data
+```
+
+İmaj yaklaşık 300 MB iniyor, açılmış hali 1,1 GB. Depo boşken yaklaşık 64 MB bellek kullanıyor. İmaj etiketle ve digest'le sabit. Docker Hub'dan kaldırılırsa (MinIO'nun imajlarına olduğu gibi) SeaweedFS kaynaktan derlenir ya da başka bir depo seçilir.
 
 ## Traefik
 
