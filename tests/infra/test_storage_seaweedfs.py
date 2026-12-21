@@ -15,21 +15,24 @@ from botocore.exceptions import ClientError
 if TYPE_CHECKING:
     from conftest import Storage
 
-# Konteynerin dinlediği portlar. Makineye yalnızca 8333 (S3) açık. Diğerleri yalnızca storage
-# ağında. Admin portları konteynerin içinde 127.0.0.1'de. SeaweedFS'in yeni bir sürümü varsayılan
-# açık yeni bir parça getirirse bu liste değişir ve test kırılır.
+# Konteynerin dinlediği portlar. Makineye yalnızca 8333 (S3) açık. "ağ" olanlara yalnızca storage
+# ağındakiler ulaşır. Admin portları yalnızca konteynerin içinden açılır. SeaweedFS'in yeni bir
+# sürümü varsayılan açık yeni bir parça getirirse bu liste değişir ve test kırılır.
 EXPECTED_PORTS = {
-    "0.0.0.0:8333",  # S3
-    "0.0.0.0:18333",  # S3 gRPC
-    "0.0.0.0:8888",  # filer
-    "0.0.0.0:18888",  # filer gRPC
-    "0.0.0.0:9333",  # master
-    "0.0.0.0:19333",  # master gRPC
-    "0.0.0.0:9340",  # volume
-    "0.0.0.0:19340",  # volume gRPC
-    "127.0.0.1:12535",  # admin
-    "127.0.0.1:22535",  # admin gRPC
+    ("ağ", 8333),  # S3
+    ("ağ", 18333),  # S3 gRPC
+    ("ağ", 8888),  # filer
+    ("ağ", 18888),  # filer gRPC
+    ("ağ", 9333),  # master
+    ("ağ", 19333),  # master gRPC
+    ("ağ", 9340),  # volume
+    ("ağ", 19340),  # volume gRPC
+    ("içeri", 12535),  # admin
+    ("içeri", 22535),  # admin gRPC
 }
+
+# Docker'ın kendi DNS'i, her konteynerde var.
+DOCKER_DNS = "127.0.0.11"
 
 
 def _code(error: ClientError) -> str:
@@ -106,9 +109,16 @@ def test_filerin_http_yolu_imzasiz_istegi_reddeder(
 
 def test_acik_portlar_beklenen_listeyle_ayni(storage_container: str) -> None:
     lines = _inside(storage_container, "netstat", "-tln").splitlines()
-    listening = {line.split()[3] for line in lines if line.startswith("tcp")}
-    # 127.0.0.11 Docker'ın kendi DNS'i, her konteynerde var.
-    listening = {address for address in listening if not address.startswith("127.0.0.11:")}
+    # IPv6 açık makinede aynı port "0.0.0.0:8333" yerine ":::8333" diye görünür.
+    listening = set()
+    for line in lines:
+        if not line.startswith("tcp"):
+            continue
+        host, _, port = line.split()[3].rpartition(":")
+        if host == DOCKER_DNS:
+            continue
+        scope = "içeri" if host in {"127.0.0.1", "::1"} else "ağ"
+        listening.add((scope, int(port)))
     assert listening == EXPECTED_PORTS
 
 
