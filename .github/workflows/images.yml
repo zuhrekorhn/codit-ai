@@ -117,7 +117,6 @@ jobs:
             -e KEYCLOAK_CHAT_CLIENT_SECRET=yok \
             -e KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET=yok \
             -e MEDIA_JOBS_MASTER_KEYS="mk1=$(openssl rand -base64 32)" \
-            -e MEDIA_JOBS_IMAGE_PROVIDER=fake \
             -e MEDIA_JOBS_STORAGE_ENDPOINT=http://127.0.0.1:1 \
             -e MEDIA_JOBS_STORAGE_ACCESS_KEY=yok \
             -e MEDIA_JOBS_STORAGE_SECRET_KEY=yok \

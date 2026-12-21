@@ -1,6 +1,6 @@
 # media-jobs servisi
 
-Durum: veritabanı tasarımı [SCHEMA.md](SCHEMA.md) dosyasında, HTTP sözleşmesi `contracts/openapi/media-jobs.yaml` dosyasında. Servis sahte bir görsel sağlayıcısıyla çalışıyor (#353): iş açılıyor, krediden yer ayrılıyor, görsel üretilip şifreli olarak depoya yazılıyor ve kullanıcı onu kendi sitemizden indirebiliyor. Gerçek sağlayıcı #354'te, kredinin düşmesi ve sohbete bağlanması #355'te, silme #356'da, arayüz ve yaklaşık kredi ucu (`estimateMedia`) #357'de gelecek.
+Durum: veritabanı tasarımı [SCHEMA.md](SCHEMA.md) dosyasında, HTTP sözleşmesi `contracts/openapi/media-jobs.yaml` dosyasında. Servis görseli LiteLLM'den istiyor (#354), yerelde LiteLLM'in sahte görsel modelleri cevap veriyor: iş açılıyor, krediden yer ayrılıyor, görsel üretilip şifreli olarak depoya yazılıyor ve kullanıcı onu kendi sitemizden indirebiliyor. Gerçek OpenAI anahtarıyla deneme yapılmadı. Kredinin düşmesi ve sohbete bağlanması #355'te, silme #356'da, arayüz ve yaklaşık kredi ucu (`estimateMedia`) #357'de gelecek.
 
 ## Sorumluluk
 Görsel ve video işleri, sağlayıcı adaptörleri, durum takibi, dosyaların kaydı ve şifrelenmesi (S3 uyumlu depo, ADR 0015, ADR 0016).
@@ -34,28 +34,31 @@ Hepsi `compose.yaml`'da. Değiştirmek istediklerim `.env`'de:
 
 | Ayar | Varsayılan | Anlamı |
 | --- | --- | --- |
-| `MEDIA_JOBS_IMAGE_PROVIDER` | yok | Bugün yalnızca `fake`. Varsayılanı yok, canlıda sahte sağlayıcı yanlışlıkla açılmasın diye. Compose'da yazılı, `.env`'de yalnızca servisi Docker dışında açarken gerekir. |
-| `MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR` | `ok` | Sahte sağlayıcının davranışı, aşağıda. |
+| `LITELLM_URL` | yok | Görsellerin istendiği LiteLLM. Compose'da `http://litellm:4000`. |
+| `LITELLM_MASTER_KEY` | yok | LiteLLM'in anahtarı, model servisininkiyle aynı (ADR 0010). `.env`'den gelir. |
 | `MEDIA_JOBS_MAX_RUNNING` | 10 | Bir süreçte aynı anda üretilen görsel. Fazlası 503 alır. |
 | `MEDIA_JOBS_MAX_OPEN_JOBS` | 50 | Bütün kopyalarda açık iş. Fazlası 503 alır. |
 | `MEDIA_JOBS_MAX_DOWNLOADS` | 12 | Bir süreçte aynı anda indirilen dosya. |
 
-Sahte sağlayıcının davranışları (`adapters/fake_images.py`):
+## Görsel sağlayıcı
 
-| Davranış | Sonuç |
+Servis görseli LiteLLM'in `/v1/images/generations` ucundan ister (`adapters/litellm_images.py`). Hangi modelin kullanılacağını model servisindeki görsel kuralı seçer. Görsel denemek için LiteLLM de açık olmalı (`--profile llm`). Kapalıysa iş `failed` (`provider_error`) olur, ücret yazılmaz.
+
+Yerelde görseli LiteLLM'in sahte modelleri üretir. `fake-image` açık gelir ve kuralda odur. Hataları denemek için diğerlerinden birini panelde açıp görsel kuralına seçerim:
+
+| Model | İşin sonucu |
 | --- | --- |
-| `ok` | Tek renkli bir PNG ve token sayıları gelir. İş `completed`. |
-| `no_usage` | Görsel gelir, token sayısı gelmez. Tutar tahminle hesaplanır. |
-| `reject` | Sağlayıcı isteği reddeder. İş `failed` (`rejected`). |
-| `error` | Sağlayıcı hata verir. İş `failed` (`provider_error`). |
-| `slow` | 200 saniye bekler, sağlayıcıya ayrılan süre 180 saniye. İş `failed` (`timeout`). |
-| `hang` | Süreç öldürülene kadar bekler. Çökme denemesi içindir. |
+| `fake-image` | `completed`. Tek renkli bir PNG ve token sayıları gelir. |
+| `fake-image-no-usage` | `completed`. Token sayısı gelmez, tutar tahminle hesaplanır. |
+| `fake-image-reject` | `failed` (`rejected`). |
+| `fake-image-slow` | `completed`, 40 saniye sonra. |
+| `fake-image-error`, `fake-image-busy` | `failed` (`provider_error`). |
+| `fake-image-cut` | `failed` (`provider_error`). LiteLLM kesilen bağlantıyı da `500` ile bildirir, sağlayıcının hatasından ayırt edilemez (ADR 0010). |
+| `fake-image-hang` | `failed` (`timeout`), 180 saniye sonra. |
 
-Davranışı değiştirip yalnızca API'yi yeniden açmak yeter:
+LiteLLM'in hangi cevabının hangi sonuca gittiği `contracts/events/README.md`'deki "Hata kodları" tablosunda. Her çağrı log'a tek satır yazar: `media.provider_answered` (`status`, `error_type`, `duration_ms`, `sent`, `outcome`). 401, 403 ve 404 ERROR'dur: anahtar ya da model adı yanlış, her iş düşer.
 
-```
-MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR=error docker compose --profile apps up -d --wait media-jobs
-```
+Görselde tekrar yok: ne bu servis ne LiteLLM tekrar dener, yoksa bir görselin parası iki kez ödenebilirdi. OpenAI'ın dakikalık görsel sınırı dolarsa `429` gelir, iş `provider_error` olur. `MEDIA_JOBS_MAX_RUNNING`'i bu sınıra göre seçerim. LiteLLM askıda kalırsa devre açılmaz (yalnızca ağ hatası açar), her iş 180 saniyede `timeout` olur.
 
 ## Uçtan uca deneme
 
@@ -69,8 +72,10 @@ Betik `chat`'in yerine bir iş açar ve başlatır, test kullanıcısıyla görs
 
 İki durum elle denenir:
 
-- **Çökme.** Davranışı `hang` yapıp betiği çalıştırırım. Betik 30 saniye bekleyip "iş bitmedi" der. O sırada `docker compose kill media-jobs` ile süreci öldürürüm. İş başladıktan 6 dakika sonra `media-jobs-worker` onu `failed` (`interrupted`) yapar ve depoya yazılmış olabilecek nesneyi siler.
-- **Süre.** Davranışı `slow` yaparım. İş yaklaşık 3 dakika sonra `failed` (`timeout`) olur.
+- **Çökme.** Görsel kuralına `fake-image-hang`'i seçip betiği çalıştırırım. Betik 30 saniye bekleyip "iş bitmedi" der. O sırada `docker compose kill media-jobs` ile süreci öldürürüm. İş başladıktan 6 dakika sonra `media-jobs-worker` onu `failed` (`interrupted`) yapar ve depoya yazılmış olabilecek nesneyi siler.
+- **Süre.** Kuralda `fake-image-hang` varken betiği çalıştırıp bırakırım. İş yaklaşık 3 dakika sonra `failed` (`timeout`) olur.
+
+Denemeden sonra görsel kuralını yine `fake-image`'a çeviririm.
 
 İşin durumunu `media_jobs` veritabanından okurum:
 
@@ -82,7 +87,7 @@ SELECT status, error_code, started_at, finished_at FROM tbl_media_jobs ORDER BY 
 
 ## Bellek
 
-Bir API süreci en kötü durumda yaklaşık 1,1 GiB bellek tutar. Şifre çözülürken şifreli ve açık bayt birlikte durur, yani 12 indirmenin her biri en çok 40 MiB tutar. 10 görsel kaydının her biri de ham, şifreli ve (#354'te) base64 bayt için en çok 60 MiB tutar. Gerçek görseller 1-3 MiB olduğu için bugün birkaç on MiB kullanır. Kopyaların belleğini staging'de bu sayıya göre ayarlayacağım.
+Bir API süreci en kötü durumda yaklaşık 1,2 GiB bellek tutar. Şifre çözülürken şifreli ve açık bayt birlikte durur, yani 12 indirmenin her biri en çok 40 MiB tutar. 10 görsel işinin her biri de LiteLLM'in cevabı okunurken en çok 74 MiB tutar: base64 gövde (27 MiB), onun metin hali (27 MiB) ve çözülmüş görsel (20 MiB). Adapter görseli verince ilk ikisi bırakılır, kayıtta ham ve şifreli bayt için 40 MiB kalır. Gerçek görseller 1-3 MiB olduğu için bugün birkaç on MiB kullanır. Kopyaların belleğini staging'de bu sayıya göre ayarlayacağım.
 
 ## Ara dönem (#355'e kadar)
 

@@ -144,10 +144,9 @@ def connect(engine: AsyncEngine, storage: Storage, services: Services, keys: Non
     @asynccontextmanager
     async def connect(
         spans: InMemorySpanExporter | None = None,
-        provider: ImageProvider | None = FAKE_PROVIDER,
+        provider: ImageProvider = FAKE_PROVIDER,
         **settings: str,
     ) -> AsyncIterator[AsyncClient]:
-        """provider=None: uygulama sağlayıcıyı ayarlardan kendisi kurar."""
         values = {
             "MEDIA_JOBS_DATABASE_URL": engine.url.render_as_string(hide_password=False),
             "KEYCLOAK_URL": "http://keycloak",
@@ -160,7 +159,8 @@ def connect(engine: AsyncEngine, storage: Storage, services: Services, keys: Non
             "MEDIA_JOBS_STORAGE_ACCESS_KEY": storage.settings.access_key.get_secret_value(),
             "MEDIA_JOBS_STORAGE_SECRET_KEY": storage.settings.secret_key.get_secret_value(),
             "MEDIA_JOBS_MASTER_KEYS": f"mk1={base64.b64encode(os.urandom(32)).decode()}",
-            "MEDIA_JOBS_IMAGE_PROVIDER": "fake",
+            "LITELLM_URL": "http://litellm",
+            "LITELLM_MASTER_KEY": "sk-yok",
         }
         validated = MediaJobsApiSettings.model_validate(values | settings)
         app = main.create_app(
@@ -356,16 +356,6 @@ async def test_surecte_yer_yoksa_503_doner_ve_is_reserved_kalir(
     assert status == "reserved"
 
 
-async def test_sahte_saglayici_acilista_uyari_yazar(
-    connect: Connect, caplog: pytest.LogCaptureFixture
-) -> None:
-    async with connect(provider=None, MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR="reject"):
-        pass
-
-    record = next(r for r in caplog.records if r.message == "media.fake_provider_enabled")
-    assert (record.levelno, record.behavior) == (logging.WARNING, "reject")  # type: ignore[attr-defined]
-
-
 async def test_rezervi_gelmemis_is_503_alir(connect: Connect, engine: AsyncEngine) -> None:
     # createJob billing'in cevabını bekliyor.
     price = PriceCopy(
@@ -529,7 +519,7 @@ async def test_istegin_metni_uretimde_hicbir_yere_yazilmaz(
     spans = InMemorySpanExporter()
     prompt = f"{SECRET} deniz kenarında"
 
-    provider = None if error is None else _LeakyProvider(error)
+    provider = FAKE_PROVIDER if error is None else _LeakyProvider(error)
     async with connect(spans, provider) as client:
         job = await _reserved(client, prompt)
         started = await _start(client, job, prompt)

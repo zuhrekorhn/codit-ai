@@ -9,7 +9,7 @@ import asyncio
 import functools
 import struct
 import zlib
-from typing import Literal, get_args
+from typing import Literal
 
 from media_jobs_service.ports.image_provider import (
     ImageProviderError,
@@ -19,7 +19,6 @@ from media_jobs_service.ports.image_provider import (
 )
 
 FakeBehavior = Literal["ok", "no_usage", "reject", "error", "slow", "hang"]
-FAKE_BEHAVIORS: tuple[FakeBehavior, ...] = get_args(FakeBehavior)
 
 # Görselin token sayısı, infra/fake-provider/server.py'deki tabloyla aynı (gpt-image-1).
 IMAGE_TOKENS = {

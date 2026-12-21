@@ -1134,7 +1134,7 @@
       "id": 16,
       "type": "stat",
       "title": "Görsel servisinin hataları",
-      "description": "Son bir saatte log'a yazılan: okunamayan dosya, iptal edilemeyen rezerv, deponun reddettiği istek. Sayılar Loki'den gelir.",
+      "description": "Son bir saatte log'a yazılan: okunamayan dosya, iptal edilemeyen rezerv, deponun reddettiği istek ve LiteLLM'e gittikten sonra cevap gelmeden kopan görsel isteği (media.provider_answered, outcome=interrupted). Sayılar Loki'den gelir.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -1172,6 +1172,15 @@
           },
           "queryType": "instant",
           "expr": "sum(count_over_time({service_name=~\"media-jobs|media-jobs-worker\"} |= \"storage.refused\" [1h])) or vector(0)"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "instant",
+          "expr": "sum(count_over_time({service_name=\"media-jobs\"} |= \"media.provider_answered\" | outcome=\"interrupted\" [1h])) or vector(0)"
         }
       ],
       "fieldConfig": {
@@ -1230,6 +1239,18 @@
               {
                 "id": "displayName",
                 "value": "Depo reddi"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Kopan sağlayıcı isteği"
               }
             ]
           }
