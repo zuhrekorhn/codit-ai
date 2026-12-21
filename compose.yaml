@@ -652,6 +652,10 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_CHAT_CLIENT_SECRET: ${KEYCLOAK_CHAT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_CHAT_CLIENT_SECRET yok}
       MODEL_URL: http://model:8000
+      # Görselli sohbetlerin listesi günde bir media-jobs'tan alınır. Kapalıyken eksik sohbetler
+      # yalnızca sayılır, olay yeniden yayınlanmaz.
+      MEDIA_JOBS_URL: http://media-jobs:8000
+      CHAT_REPUBLISH_PURGED: ${CHAT_REPUBLISH_PURGED:-false}
     # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
     healthcheck:
       disable: true

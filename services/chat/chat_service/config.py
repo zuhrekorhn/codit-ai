@@ -70,3 +70,8 @@ class ChatWorkerSettings(ChatSettings, _ModelSettings):
 
     # Adresteki parola URL'e uygun yazılmalı (özel karakterler %xx olarak).
     rabbitmq_url: SecretStr = Field(validation_alias="RABBITMQ_URL")
+    # Görselli sohbetlerin listesi günde bir buradan alınır (application/reconcile_media.py).
+    media_jobs_url: AnyHttpUrl
+    # Kapalıyken karşılaştırma eksik sohbetleri yalnızca sayar. Sayılara bakıp dışarıdan
+    # kullanıcı almadan önce açacağım.
+    republish_purged: bool = Field(default=False, validation_alias="CHAT_REPUBLISH_PURGED")

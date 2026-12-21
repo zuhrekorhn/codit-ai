@@ -9,6 +9,7 @@ Durdurulunca o anki turu bitirir ve kapanır (codit_platform.worker). Relay tak�
 """
 
 import asyncio
+from datetime import UTC, datetime
 
 import httpx2
 from codit_platform.cleanup import run_cleanup
@@ -27,11 +28,17 @@ from chat_service.adapters.conversation_claims import claim_conversations
 from chat_service.adapters.deleted_accounts import SqlDeletedAccounts
 from chat_service.adapters.late_spendings import SqlLateSpendings
 from chat_service.adapters.media_events import link_media
+from chat_service.adapters.media_jobs_conversations import HttpMediaConversations
 from chat_service.adapters.model_service import HttpModelService
+from chat_service.adapters.purged_conversations import SqlConversationRecords
 from chat_service.adapters.tables import outbox, processed_events
 from chat_service.application.close_stale_answers import CloseStaleAnswers
 from chat_service.application.delete_account import DeleteAccount
 from chat_service.application.learn_late_spendings import LearnLateSpendings
+from chat_service.application.reconcile_media import (
+    RECONCILE_EVERY,
+    ReconcileMediaConversations,
+)
 from chat_service.config import ChatWorkerSettings
 
 SERVICE = "chat-worker"
@@ -41,6 +48,11 @@ WATCHDOG_INTERVAL_SECONDS = 60.0
 WATCHDOG_TURN_SECONDS = 30.0
 LATE_SPENDING_INTERVAL_SECONDS = 60.0
 LATE_SPENDING_TURN_SECONDS = 30.0
+# Günlük karşılaştırma birkaç sayfa okur. Sayfa başına istemcinin tekrarları da sığar.
+RECONCILE_TURN_SECONDS = 60.0
+# İlk karşılaştırma açılıştan sonra başlar. Servisler birlikte açılırken media-jobs henüz hazır
+# olmayabilir.
+RECONCILE_FIRST_AFTER_SECONDS = 600.0
 
 
 async def _claim_conversations(session: AsyncSession, event: Event) -> None:
@@ -73,10 +85,10 @@ async def run(
     queue: str = QUEUE,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> None:
-    """stop işaretlenene kadar altı işi birlikte sürdürür. Relay ya da dinleyici çökerse
+    """stop işaretlenene kadar yedi işi birlikte sürdürür. Relay ya da dinleyici çökerse
     süreç de kapanır.
 
-    transport yalnızca testlerde verilir, Keycloak ile model'in yerine geçer.
+    transport yalnızca testlerde verilir, Keycloak, model ve media-jobs'un yerine geçer.
     """
     engine = create_engine(settings.database_url.get_secret_value())
     keycloak = ServiceClient("keycloak", str(settings.keycloak_url), transport=transport)
@@ -96,6 +108,15 @@ async def run(
         read_timeout=1.5,
     )
     spendings = HttpModelService(model, spending=model)
+    media_jobs = ServiceClient(
+        "media-jobs", str(settings.media_jobs_url), auth=token, transport=transport
+    )
+    reconcile = ReconcileMediaConversations(
+        HttpMediaConversations(media_jobs),
+        SqlConversationRecords(engine),
+        republish=settings.republish_purged,
+        now=lambda: datetime.now(UTC),
+    )
     try:
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(
@@ -136,9 +157,20 @@ async def run(
                     turn_timeout=LATE_SPENDING_TURN_SECONDS,
                 )
             )
+            tasks.create_task(
+                run_every(
+                    RECONCILE_EVERY.total_seconds(),
+                    reconcile,
+                    stop,
+                    name="media_reconcile",
+                    turn_timeout=RECONCILE_TURN_SECONDS,
+                    first_after=RECONCILE_FIRST_AFTER_SECONDS,
+                )
+            )
             tasks.create_task(run_outbox_gauges(engine, outbox, stop))
             tasks.create_task(run_cleanup(cleanup_steps(engine), stop))
     finally:
+        await media_jobs.aclose()
         await model.aclose()
         await keycloak.aclose()
         await engine.dispose()

@@ -73,6 +73,7 @@ def _settings(database_url: str, rabbitmq_url: str) -> ChatWorkerSettings:
             "keycloak_url": "http://keycloak",
             "KEYCLOAK_CHAT_CLIENT_SECRET": "sir",
             "model_url": "http://model",
+            "media_jobs_url": "http://media-jobs",
         }
     )
 

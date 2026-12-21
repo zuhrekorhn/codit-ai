@@ -5,18 +5,17 @@ eski istek anahtarları, gönderilmiş ve işlenmiş olaylar.
 Süreler services/chat/SCHEMA.md'de. Satırlar şifresi açılmadan silinir, ana anahtar gerekmez.
 """
 
-import uuid
 from collections.abc import Mapping
 from datetime import timedelta
 
 from codit_platform.cleanup import DeleteBatch, delete_old_rows, sent_events
 from codit_platform.cleanup import processed_events as old_processed_events
 from codit_platform.deleted_accounts import may_get_late_data, old_deleted_accounts
-from codit_platform.outbox import write_event
 from sqlalchemy import ColumnElement, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from chat_service.adapters.deleted_accounts import delete_conversations_of
+from chat_service.adapters.purged_conversations import write_purged
 from chat_service.adapters.tables import (
     conversations,
     deleted_accounts,
@@ -112,19 +111,7 @@ def _purge_conversations(engine: AsyncEngine, is_due: ColumnElement[bool]) -> De
                 await session.execute(statement)
             for row in rows:
                 if row.workspace_id is not None:
-                    await _write_purged(session, row.id, row.workspace_id)
+                    await write_purged(session, row.id, row.workspace_id)
         return len(ids)
 
     return purge_batch
-
-
-async def _write_purged(
-    session: AsyncSession, conversation_id: uuid.UUID, workspace_id: uuid.UUID
-) -> None:
-    await write_event(
-        session,
-        outbox,
-        event_type="conversation.purged",
-        event_version=1,
-        payload={"conversation_id": str(conversation_id), "workspace_id": str(workspace_id)},
-    )
