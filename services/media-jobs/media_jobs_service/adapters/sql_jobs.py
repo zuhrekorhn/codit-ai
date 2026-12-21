@@ -94,7 +94,7 @@ class SqlJobs:
                     .returning(*media_jobs.c)
                 )
             ).one()
-        return Opened(_job(row), created=True)
+        return Opened(job_from_row(row), created=True)
 
     async def mark_reserved(self, job_id: uuid.UUID, reservation_id: uuid.UUID) -> Job | None:
         statement = (
@@ -105,7 +105,7 @@ class SqlJobs:
         )
         async with short_transaction(self._engine) as connection:
             row = (await connection.execute(statement)).one_or_none()
-        return None if row is None else _job(row)
+        return None if row is None else job_from_row(row)
 
     async def delete_reserving(self, job_id: uuid.UUID) -> None:
         statement = delete(media_jobs).where(
@@ -120,7 +120,7 @@ class SqlJobs:
             row = (
                 await connection.execute(select(media_jobs).where(media_jobs.c.id == job_id))
             ).one_or_none()
-        return None if row is None else _job(row)
+        return None if row is None else job_from_row(row)
 
     async def cancel_unstarted(self, message_id: uuid.UUID) -> CancelResult:
         async with short_session(self._engine) as session:
@@ -135,7 +135,7 @@ class SqlJobs:
                     .on_conflict_do_nothing()
                 )
                 return CancelResult("traced", None)
-            job = _job(row)
+            job = job_from_row(row)
             if job.status == "running":
                 return CancelResult("running", job.id)
             if job.error_code == "not_started":
@@ -189,7 +189,7 @@ async def _find(
     row = (
         await connection.execute(select(media_jobs).where(media_jobs.c.message_id == message_id))
     ).one_or_none()
-    return None if row is None else _job(row)
+    return None if row is None else job_from_row(row)
 
 
 def _new_row(request: JobRequest, cost: MediaCost, max_duration_seconds: int) -> dict[str, Any]:
@@ -222,7 +222,7 @@ def _new_row(request: JobRequest, cost: MediaCost, max_duration_seconds: int) ->
     }
 
 
-def _job(row: Row[Any]) -> Job:
+def job_from_row(row: Row[Any]) -> Job:
     return Job(
         id=row.id,
         message_id=row.message_id,
