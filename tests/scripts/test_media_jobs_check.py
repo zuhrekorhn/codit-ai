@@ -89,3 +89,38 @@ def test_basliklar_dosya_ucunun_gonderdikleriyle_ayni() -> None:
 
 def test_chat_konteynerindeki_deneme_gecerli_python() -> None:
     compile(script.PROBE, "probe", "exec")
+
+
+def _credits(available: int, reserved: int = 0) -> dict[str, Any]:
+    return {"available_millicredits": available, "reserved_millicredits": reserved}
+
+
+def test_kredi_duser_ve_rezerv_kalmazsa_sorun_yoktur() -> None:
+    assert script.credit_problems(_credits(10_000), _credits(1_670)) == []
+
+
+def test_kredi_dusmez_ya_da_rezerv_kalirsa_yazilir() -> None:
+    [same] = script.credit_problems(_credits(10_000), _credits(10_000))
+    assert "düşmedi" in same
+    [held] = script.credit_problems(_credits(10_000, 500), _credits(1_670, 900))
+    assert "rezerv" in held
+
+
+def _request(**changes: Any) -> dict[str, Any]:
+    item = {"source": "media", "status": "completed", "cost": 833_000}
+    item["occurred_at"] = "2026-12-21T10:00:05Z"
+    return item | changes
+
+
+def test_isin_kullanim_kaydi_tutariyla_bulunur() -> None:
+    since = "2026-12-21T10:00:00Z"
+    assert script.usage_problems([_request(source="chat"), _request()], 833_000, since) == []
+
+
+def test_kullanim_kaydi_yoksa_ya_da_eskiyse_yazilir() -> None:
+    since = "2026-12-21T10:00:00Z"
+    old = _request(occurred_at="2026-12-21T09:59:00Z")
+    [missing] = script.usage_problems([old, _request(source="chat")], 833_000, since)
+    assert "kaydı" in missing
+    [other] = script.usage_problems([_request(cost=1)], 833_000, since)
+    assert "kaydı" in other

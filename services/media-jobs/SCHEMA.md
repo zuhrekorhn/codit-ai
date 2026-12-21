@@ -230,7 +230,7 @@ Her sonucun tutarı [contracts/events/README.md](../../contracts/events/README.m
 ### Süpürme (`media-jobs-worker`, dakikada bir)
 İki ayrı döngüdür. Biri yavaşlarsa (ör. `billing` cevap vermezse) öteki aksamaz.
 
-- 2 dakikadan eski `reserving` ve `reserved` iş önce `failed` (`not_started`) olur ve olay yazılır. Commit'ten sonra rezervi `billing`'den iptal edilir. İptal yetişmezse ya da başarısız olursa rezerv süresi dolunca düşer. #355'ten sonra `billing` `media.failed` (`not_started`) olayını da iptal gibi işler.
+- 2 dakikadan eski `reserving` ve `reserved` iş önce `failed` (`not_started`) olur ve olay yazılır. Commit'ten sonra rezervi `billing`'den iptal edilir. İptal yetişmezse ya da başarısız olursa rezerv süresi dolunca düşer. `billing` `media.failed` (`not_started`) olayını da iptal gibi işler (#355).
 - Başlamasının üzerinden 6 dakika geçen `running` iş `failed` (`interrupted`) olur. Sağlayıcı ücret almış olabileceği için `platform_cost` tipik tutardır. Görev dosyayı depoya yazmış ama kaydedememiş olabilir, süpürme bu yüzden commit'ten sonra `file_id`'deki nesneyi de siler. Olmayan nesne başarı sayılır.
 - Görevin son tarihi başlangıçtan 280 saniye sonradır. Sağlayıcı en fazla 180 saniye beklenir. Depoya yazma ancak yazmaya ve kayda yetecek süre kaldıysa başlar. Kayıt denemeleri son tarihe kadar sürer. Görev en geç yaklaşık 285. saniyede biter, süpürme 360. saniyede başlar. Bu yüzden çalışan bir görev süpürmeye yakalanmaz.
 

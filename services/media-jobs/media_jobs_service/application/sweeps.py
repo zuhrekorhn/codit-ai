@@ -58,7 +58,7 @@ class SweepUnstarted:
             async with asyncio.timeout_at(deadline):
                 await self._reservations.cancel(job_id)
         except (UnavailableError, TimeoutError):
-            # Rezerv billing'de süresi dolunca düşer. #355'ten sonra media.failed olayı da kapatır.
+            # Rezerv billing'de süresi dolunca düşer. media.failed olayı da onu kapatır.
             logger.warning("media.reservation_cancel_failed", extra={"job_id": str(job_id)})
             return False
         return True
