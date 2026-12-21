@@ -1,8 +1,10 @@
 """Süreçteki bütün görsel görevleri: aynı anda kaç tane çalıştığı ve kapanış (ADR 0011).
 
-Sınır süreç başınadır (media-jobs.yaml, startJob). Kapanışta sağlayıcıyı bekleyen görevler hemen
-kesilir ve interrupted olarak kaydedilir. Kayda başlamış görevler beklenir. Süre dolunca kalanlar
-iptal edilir ve hiçbir şey yazılmaz: o işleri süpürme 6 dakika sonra kapatır.
+Sınır süreç başınadır (media-jobs.yaml, startJob). Kapanış başlayınca yeni görsel alınmaz.
+Sağlayıcıyı bekleyen görevlere en çok shutdown_provider kadar süre tanınır: görseli gelen normal
+kaydedilir. Süre dolunca hâlâ bekleyenler kesilir ve interrupted olarak kaydedilir. Kayda başlamış
+görevler shutdown_save kadar beklenir. Süre dolunca kalanlar iptal edilir ve hiçbir şey yazılmaz:
+o işleri süpürme 6 dakika sonra kapatır. Kapanıştan sonra başlayan görev sağlayıcıyı çağırmaz.
 """
 
 import asyncio
@@ -46,7 +48,9 @@ class ImageGenerators:
         self._limits = limits or GeneratorLimits()
         self._slots = 0
         self._running: dict[asyncio.Task[None], ImageGeneration] = {}
-        # Kapanış başladıysa kayıtların bitmesi gereken an.
+        # Kapanış başladı: yeni yer verilmez.
+        self._closing = False
+        # Kapanış başladıysa kayıtların en geç bitmesi gereken an.
         self._until: float | None = None
         self._released = asyncio.Event()
 
@@ -56,7 +60,7 @@ class ImageGenerators:
 
     def acquire(self) -> Slot:
         """İş running yapılmadan önce çağrılır. Yer yoksa TooManyImagesError verir."""
-        if self._until is not None or self._slots >= self._limits.max_running:
+        if self._closing or self._slots >= self._limits.max_running:
             raise TooManyImagesError
         self._slots += 1
         return Slot(self._release)
@@ -89,8 +93,13 @@ class ImageGenerators:
         task.add_done_callback(finished)
 
     async def shutdown(self) -> None:
-        """Görevleri keser, kayıtlarını bekler, yetişmeyenleri iptal eder."""
+        """Sağlayıcıyı bekleyenlere kısa bir süre tanır, sonra görevleri keser, kayıtlarını
+        bekler, yetişmeyenleri iptal eder."""
         loop = asyncio.get_running_loop()
+        self._closing = True
+        # Pencere sürerken başlayan görevler de en geç bu ana kadar biter.
+        self._until = loop.time() + self._limits.shutdown_provider + self._limits.shutdown_save
+        await self._wait_for_provider()
         until = self._until = loop.time() + self._limits.shutdown_save
         if self._running:
             logger.warning("media.interrupted_by_shutdown", extra={"count": len(self._running)})
@@ -109,3 +118,18 @@ class ImageGenerators:
             for task in late:
                 task.cancel()
             await asyncio.wait(late, timeout=self._limits.shutdown_cancel)
+
+    async def _wait_for_provider(self) -> None:
+        """Sağlayıcıyı bekleyen görev varsa en çok shutdown_provider kadar bekler. Görev yoksa
+        hemen döner, boş servis kapanışta beklemez."""
+        waiting = [
+            asyncio.create_task(generation.provider_done.wait())
+            for generation in self._running.values()
+            if not generation.provider_done.is_set()
+        ]
+        if not waiting:
+            return
+        logger.info("media.waiting_for_provider", extra={"count": len(waiting)})
+        _, pending = await asyncio.wait(waiting, timeout=self._limits.shutdown_provider)
+        for task in pending:
+            task.cancel()

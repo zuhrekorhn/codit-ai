@@ -16,6 +16,7 @@ from media_jobs_service.application.image_generation import GenerationParts, Gen
 from media_jobs_service.application.image_generators import ImageGenerators, TooManyImagesError
 from media_jobs_service.domain.amounts import Amounts
 from media_jobs_service.domain.job import ErrorCode, Job, PriceCopy
+from media_jobs_service.ports.image_provider import ImageRequest, ImageResult
 from media_jobs_service.ports.job_results import Completed, Failed, NewFile
 
 pytestmark = pytest.mark.anyio
@@ -26,10 +27,12 @@ LIMITS = GeneratorLimits(
     deadline=5.0,
     provider_timeout=3.0,
     save_budget=1.0,
-    storage_worst=0.5,
-    db_attempt=0.5,
-    db_reserve=0.5,
+    # Varsayılanlar gibi: kayda kalan pay (storage_worst + db_reserve) shutdown_save'e sığar.
+    storage_worst=0.2,
+    db_attempt=0.2,
+    db_reserve=0.2,
     retry_delay=0.01,
+    shutdown_provider=0.3,
     shutdown_save=0.5,
     shutdown_cancel=0.1,
 )
@@ -135,7 +138,19 @@ async def test_surecteki_gorsel_sayisi_sinirlidir_bitince_yer_acilir() -> None:
     generators.acquire()
 
 
-async def test_kapanista_saglayiciyi_bekleyen_gorev_hemen_interrupted_olur() -> None:
+class _Counting:
+    """Sağlayıcıya kaç istek gittiğini sayar."""
+
+    def __init__(self, provider: FakeImageProvider) -> None:
+        self._provider = provider
+        self.calls = 0
+
+    async def generate(self, request: ImageRequest) -> ImageResult:
+        self.calls += 1
+        return await self._provider.generate(request)
+
+
+async def test_kapanista_saglayiciyi_bekleyen_gorev_pencere_bitince_interrupted_olur() -> None:
     generators, results = _generators(FakeImageProvider("hang"))
     jobs = [_job(), _job()]
     for job in jobs:
@@ -146,9 +161,48 @@ async def test_kapanista_saglayiciyi_bekleyen_gorev_hemen_interrupted_olur() -> 
 
     await generators.shutdown()
 
-    assert loop.time() - started < LIMITS.shutdown_save
+    took = loop.time() - started
+    assert LIMITS.shutdown_provider <= took < LIMITS.shutdown_provider + LIMITS.shutdown_save
     assert sorted(results.failed) == sorted((job.id, "interrupted") for job in jobs)
     assert generators.running == 0
+
+
+async def test_pencerede_gorseli_gelen_is_tamamlanir() -> None:
+    # Medyan görsel ~10 sn, pencere 15 sn: dağıtımda süren görsellerin çoğu kurtulur.
+    generators, results = _generators(FakeImageProvider(delay=LIMITS.shutdown_provider / 3))
+    job = _job()
+    generators.start(generators.acquire(), job, "metin")
+    await asyncio.sleep(0.02)
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+
+    await generators.shutdown()
+
+    assert (results.completed, results.failed) == ([job.id], [])
+    # Görsel gelince beklemek biter, pencerenin sonu beklenmez.
+    assert loop.time() - started < LIMITS.shutdown_provider
+
+
+async def test_pencere_surerken_yeni_gorsel_alinmaz() -> None:
+    generators, _ = _generators(FakeImageProvider("hang"))
+    generators.start(generators.acquire(), _job(), "metin")
+    await asyncio.sleep(0.02)
+    shutdown = asyncio.create_task(generators.shutdown())
+    await asyncio.sleep(0.05)
+
+    with pytest.raises(TooManyImagesError):
+        generators.acquire()
+    await asyncio.wait_for(shutdown, 2)
+
+
+async def test_gorev_yokken_kapanis_beklemez() -> None:
+    generators, _ = _generators(FakeImageProvider())
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+
+    await generators.shutdown()
+
+    assert loop.time() - started < LIMITS.shutdown_provider / 3
 
 
 async def test_kayda_baslamis_gorev_beklenir_yetismezse_hicbir_sey_yazilmaz() -> None:
@@ -178,7 +232,8 @@ async def test_kapanis_basladiktan_sonra_yer_verilmez() -> None:
 
 
 async def test_yeri_kapanistan_once_alinan_is_de_beklenir_ve_kesilir() -> None:
-    generators, results = _generators(FakeImageProvider("hang"))
+    provider = _Counting(FakeImageProvider())
+    generators, results = _generators(provider)
     # startJob yeri aldı, işi running yazıyor.
     slot = generators.acquire()
     shutdown = asyncio.create_task(generators.shutdown())
@@ -189,3 +244,6 @@ async def test_yeri_kapanistan_once_alinan_is_de_beklenir_ve_kesilir() -> None:
     await asyncio.wait_for(shutdown, 2)
 
     assert results.failed == [(job.id, "interrupted")]
+    # Kapanıştan sonra başlayan görev sağlayıcıyı çağırmaz: çağırsaydı ücreti ödenip
+    # görseli kaydedilemeyebilirdi.
+    assert provider.calls == 0

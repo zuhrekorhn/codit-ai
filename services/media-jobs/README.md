@@ -60,6 +60,10 @@ LiteLLM'in hangi cevabının hangi sonuca gittiği `contracts/events/README.md`'
 
 Görselde tekrar yok: ne bu servis ne LiteLLM tekrar dener, yoksa bir görselin parası iki kez ödenebilirdi. OpenAI'ın dakikalık görsel sınırı dolarsa `429` gelir, iş `provider_error` olur. `MEDIA_JOBS_MAX_RUNNING`'i bu sınıra göre seçerim. LiteLLM askıda kalırsa devre açılmaz (yalnızca ağ hatası açar), her iş 180 saniyede `timeout` olur.
 
+## Kapanış
+
+Kapanışta yeni görsel alınmaz. Sağlayıcıyı bekleyen görsellere 15 saniye tanınır, kayıtlar 50 saniye beklenir (`SCHEMA.md`, "Kapanış"). Docker'ın bekleme süresi 90 saniye. Canlıdaki orkestratörün bekleme süresi de en az 90 saniye olmalı, yoksa süren görseller yarıda öldürülür ve süpürme onları 6 dakika sonra kapatır.
+
 ## Uçtan uca deneme
 
 Bütün profiller açıkken repo kökünden:

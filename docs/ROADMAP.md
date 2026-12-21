@@ -129,7 +129,7 @@ Yönetimin gönderdiği dokuz özelliğin bugünkü durumu ve yeri:
 | Request deduplication | Aynı isteğin iki kez ücretlenmesini önler | Sohbette **çalışıyor**. Görsel için 4. adımda |
 | Prompt cache | Tekrar gönderilen metni ucuza okutur | Kısmen çalışıyor. Fiyatlarını girdim, düzeni 6. adımda (#241) |
 | Budget guard | Harcamayı durdurur | Misafirde günlük mesaj sınırı var. Dolar freni 3. adımda |
-| Adaptive timeout | Modele ve görev türüne göre bekleme süresi seçer | Şu an her modelde 60 saniye. Düşünen modeller sınavda bu süreye sığdı, bu yüzden modele özel süre eklemedim. Görseldeki uzun süreyi 4. adımda ekleyeceğim |
+| Adaptive timeout | Modele ve görev türüne göre bekleme süresi seçer | Şu an her modelde 60 saniye. Düşünen modeller sınavda bu süreye sığdı, bu yüzden modele özel süre eklemedim. Görselde sağlayıcı 180 saniye beklenir, OpenAI'ın yazdığı üst sınır (#354) |
 | Smart compression | Uzun sohbeti özetleyip kısaltır | Şu an sığmayan eski mesajlar atılıyor. Özetleme 6. adımda |
 | Parallel execution | Birbirini beklemeyen işleri aynı anda yapar | Farklı kullanıcıların cevapları zaten aynı anda üretiliyor. Aynı soruyu birkaç modele birden sormak 6. adımda, Model test merkezinde |
 | Load balancing | Aynı modelin yükünü farklı sağlayıcı hesaplarına dağıtır | Temelini iki sahte hesapla kurdum, yük denemesi 2. adımda. İkinci gerçek hesap gelince bir anahtar ve bir kayıt eklemem yetecek. OpenAI'ın sınırı anahtara değil hesaba ait, bu yüzden aynı hesabın üç anahtarı kapasiteyi artırmıyor |
