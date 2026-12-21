@@ -103,8 +103,8 @@ model_list:
     model_info:
       allowed_fails: 0
   # Sahte görsel modelleri. Cevabı infra/fake-provider üretir: küçük bir PNG ve OpenAI'ınki gibi
-  # token sayıları. Yukarı giden ad gerçek modelinkine benzer (gpt-image-...), LiteLLM isteği
-  # gerçek görsel modeline gönderdiği biçimde iletsin diye.
+  # token sayıları ya da bir hata (listesi server.py'nin başında). Yukarı giden ad gerçek modelinkine
+  # benzer (gpt-image-...), LiteLLM isteği gerçek görsel modeline gönderdiği biçimde iletsin diye.
   - model_name: fake-image
     litellm_params:
       model: openai/gpt-image-fake
@@ -123,6 +123,26 @@ model_list:
   - model_name: fake-image-slow
     litellm_params:
       model: openai/gpt-image-fake-slow
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
+  - model_name: fake-image-error
+    litellm_params:
+      model: openai/gpt-image-fake-error
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
+  - model_name: fake-image-busy
+    litellm_params:
+      model: openai/gpt-image-fake-busy
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
+  - model_name: fake-image-cut
+    litellm_params:
+      model: openai/gpt-image-fake-cut
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
+  - model_name: fake-image-hang
+    litellm_params:
+      model: openai/gpt-image-fake-hang
       api_base: http://fake-provider:9000/v1
       api_key: yok
   # Katalogda olmayan iki model. Panelden yeni model eklemeyi bunlarla deniyorum.

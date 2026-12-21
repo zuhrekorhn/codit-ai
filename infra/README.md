@@ -551,14 +551,20 @@ Dokuz sahte metin modeli var:
 | `fake-new` | Kısa bir cevap döner. Panelden model eklemeyi bununla deniyorum. |
 | `fake-demo` | Kısa bir cevap döner. Yönetime yapacağım gösterimde panelden ekleyeceğim. |
 
-Dört de sahte görsel modeli var. Cevabı `fake-provider` üretir: küçük, tek renkli bir PNG ve OpenAI'ınki gibi boyuta ve kaliteye göre sabit token sayıları.
+Sekiz de sahte görsel modeli var. Cevabı `fake-provider` üretir: küçük, tek renkli bir PNG ve OpenAI'ınki gibi boyuta ve kaliteye göre sabit token sayıları, ya da OpenAI'ın biçiminde bir hata. LiteLLM'in döndüğünü de yazdım (LiteLLM 1.114.2).
 
-| Model | Ne yapar |
-|---|---|
-| `fake-image` | Görseli ve token sayılarını döner. |
-| `fake-image-no-usage` | Görseli döner ama token sayısı göndermez. LiteLLM o zaman sayıları 0 yazar. |
-| `fake-image-reject` | `400` döner, OpenAI'ın içerik kuralına takılan isteği gibi. |
-| `fake-image-slow` | 40 saniye bekler, sonra görseli döner. Süre sınırını bununla deniyorum. |
+| Model | Ne yapar | LiteLLM'in cevabı |
+|---|---|---|
+| `fake-image` | Görseli ve token sayılarını döner. | `200` |
+| `fake-image-no-usage` | Görseli döner ama token sayısı göndermez. LiteLLM o zaman sayıları 0 yazar. | `200` |
+| `fake-image-reject` | OpenAI'ın içerik kuralına takılan isteği gibi `400` döner. | `400`, `image_generation_user_error` |
+| `fake-image-slow` | 40 saniye bekler, sonra görseli döner. | `200` |
+| `fake-image-error` | Sağlayıcının kendi hatası gibi `500` döner. | `500`, `internal_server_error` |
+| `fake-image-busy` | Dakikalık görsel sınırı dolmuş gibi `429` döner. | `429`, `throttling_error` |
+| `fake-image-cut` | İsteği okur, cevap vermeden bağlantıyı kapatır. | `500`, `internal_server_error`: sağlayıcının hatasından ayırt edilemez |
+| `fake-image-hang` | 10 dakika bekler. Çökme ve süre denemeleri içindir. | Cevap gelmez |
+
+LiteLLM görsel isteğini hiçbir hatada tekrar etmez. Etseydi bir görselin parası iki kez ödenirdi. `fake-provider` her görsel isteği gelince `<model> received` satırını yazar, tekrar bu satırlardan sayılır.
 
 Görsel modelini PowerShell'den denemek için (`$key` yukarıdaki gibi okunur):
 
