@@ -127,6 +127,7 @@ def _media_jobs_app() -> FastAPI:
                 "MEDIA_JOBS_STORAGE_ACCESS_KEY": "yok",
                 "MEDIA_JOBS_STORAGE_SECRET_KEY": "yok",
                 "MEDIA_JOBS_MASTER_KEYS": "mk1=" + "A" * 43 + "=",
+                "MEDIA_JOBS_IMAGE_PROVIDER": "fake",
             }
         )
     )
