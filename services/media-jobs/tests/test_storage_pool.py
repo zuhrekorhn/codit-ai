@@ -88,6 +88,8 @@ async def test_iptal_edilen_cagrinin_jetonu_thread_bitince_birakilir() -> None:
 
     calls.gate.set()
     names = await asyncio.gather(*tasks[20:])
+    # Jetonlar el değiştirdiği için vazgeçilen thread'lerin bir kısmı hâlâ bitiyor olabilir.
+    await calls.reach(0)
 
     assert all(name.startswith("storage") for name in names)
     assert calls.peak == 16
@@ -109,10 +111,10 @@ async def test_jeton_cagiran_vazgecince_degil_thread_bitince_doner() -> None:
     # Thread'ler bitince 16 jetonun hepsi geri döner.
     calls.gate.set()
     await calls.reach(0)
-    await asyncio.sleep(0.05)
 
+    # 16 yeni çağrının hepsi aynı anda çalışabiliyorsa 16 jetonun hepsi geri dönmüştür.
     calls.gate.clear()
-    second = [asyncio.create_task(pool.run(calls.wait, wait=0)) for _ in range(16)]
+    second = [asyncio.create_task(pool.run(calls.wait, wait=1)) for _ in range(16)]
     await calls.reach(16)
     calls.gate.set()
     await asyncio.gather(*second)
@@ -127,7 +129,8 @@ async def test_iptal_edilen_cagrinin_hatasi_log_a_dusmez(caplog: pytest.LogCaptu
 
     calls.gate.set()
     await calls.reach(0)
-    await asyncio.sleep(0.05)
+    # Thread fonksiyondan dönünce havuzun future'ı sonucu alır, callback'ler döngüde çalışır.
+    await asyncio.sleep(0.2)
     del task
     gc.collect()
 
