@@ -9,6 +9,7 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
 
@@ -16,10 +17,18 @@ import httpx2
 import pytest
 from codit_platform.db import create_engine
 from httpx2 import ASGITransport, AsyncClient
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from media_jobs_service.adapters.tables import job_cancellations, media_files, media_jobs, metadata
+from media_jobs_service.adapters.tables import (
+    job_cancellations,
+    media_files,
+    media_jobs,
+    metadata,
+    outbox,
+)
 from media_jobs_service.application.create_job import Limits
 from media_jobs_service.config import MediaJobsApiSettings
 from media_jobs_service.main import create_app
@@ -27,6 +36,7 @@ from media_jobs_service.main import create_app
 pytestmark = pytest.mark.anyio
 
 URL = "/internal/jobs"
+EVENTS = Path(__file__).resolve().parents[3] / "contracts" / "events"
 MODEL, RESERVATION = uuid.uuid4(), uuid.uuid4()
 COST: dict[str, Any] = {
     "model_id": str(MODEL),
@@ -574,3 +584,202 @@ async def test_acilmamis_ya_da_iptal_edilmis_is_bulunmaz(
     for message_id in (uuid.uuid4(), cancelled):
         response = await chat.get(f"{URL}/by-message/{message_id}")
         assert _problem(response) == (404, "not_found")
+
+
+async def _events(engine: AsyncEngine) -> list[dict[str, Any]]:
+    async with engine.connect() as connection:
+        rows = (await connection.execute(select(outbox).order_by(outbox.c.created_at))).mappings()
+        return [dict(row) for row in rows]
+
+
+def _schema_errors(event_type: str, payload: dict[str, Any]) -> list[str]:
+    def load(name: str) -> Any:
+        return json.loads((EVENTS / name).read_text(encoding="utf-8"))
+
+    names = ["envelope.schema.json", "media.completed.v1.json", "media.failed.v1.json"]
+    registry = Registry().with_resources((n, Resource.from_contents(load(n))) for n in names)
+    event = {
+        "event_id": str(uuid.uuid4()),
+        "event_type": event_type,
+        "event_version": 1,
+        "occurred_at": "2026-12-21T10:00:00Z",
+        "producer": "media-jobs",
+        "trace_id": "0" * 31 + "1",
+        "payload": payload,
+    }
+    validator = Draft202012Validator(load(f"{event_type}.v1.json"), registry=registry)
+    return [error.message for error in validator.iter_errors(event)]
+
+
+async def _cancel(client: AsyncClient, message_id: str) -> httpx2.Response:
+    return await client.post(f"{URL}/cancel", json={"message_id": message_id})
+
+
+async def test_iptal_isi_kapatir_olay_yazar_ve_yeri_geri_verir(
+    chat: AsyncClient, engine: AsyncEngine, services: Services
+) -> None:
+    body = _body()
+    job = (await chat.post(URL, json=body)).json()
+
+    response = await _cancel(chat, body["message_id"])
+
+    assert response.status_code == 204
+    [row] = await _rows(engine)
+    assert (row["status"], row["error_code"], row["cost"], row["platform_cost"]) == (
+        "failed",
+        "not_started",
+        0,
+        0,
+    )
+    assert row["finished_at"] is not None
+    [event] = await _events(engine)
+    assert event["event_type"] == "media.failed"
+    payload = event["payload"]
+    assert _schema_errors("media.failed", payload) == []
+    assert (payload["job_id"], payload["reservation_id"], payload["error_code"]) == (
+        job["id"],
+        str(RESERVATION),
+        "not_started",
+    )
+    assert (payload["cost"], payload["platform_cost"], payload["latency_ms"]) == (0, 0, None)
+    assert services.cancels == [{"source": "media", "ref_id": job["id"]}]
+
+
+async def test_rezervi_gelmemis_is_rezervsiz_kapanir(
+    chat: AsyncClient, engine: AsyncEngine, services: Services
+) -> None:
+    body = _body()
+    services.reserve = (503, {"code": "service_unavailable"})
+    await chat.post(URL, json=body)
+
+    assert (await _cancel(chat, body["message_id"])).status_code == 204
+
+    [event] = await _events(engine)
+    assert event["payload"]["reservation_id"] is None
+    assert _schema_errors("media.failed", event["payload"]) == []
+    # Rezerv belki yolda kayboldu. İptal (media, job_id) ile gider ve izini bırakır.
+    assert services.cancels == [{"source": "media", "ref_id": event["payload"]["job_id"]}]
+
+
+async def test_is_yokken_gelen_iptal_iz_birakir(
+    chat: AsyncClient, engine: AsyncEngine, services: Services
+) -> None:
+    body = _body()
+
+    assert (await _cancel(chat, body["message_id"])).status_code == 204
+    assert (await _cancel(chat, body["message_id"])).status_code == 204
+
+    async with engine.connect() as connection:
+        traces = (await connection.execute(select(job_cancellations))).all()
+    assert len(traces) == 1
+    assert services.cancels == []
+    assert await _events(engine) == []
+    assert _problem(await chat.post(URL, json=body)) == (409, "job_cancelled")
+
+
+async def test_tekrar_gelen_iptal_yeri_yeniden_geri_verir(
+    chat: AsyncClient, engine: AsyncEngine, services: Services
+) -> None:
+    body = _body()
+    await chat.post(URL, json=body)
+    await _cancel(chat, body["message_id"])
+
+    assert (await _cancel(chat, body["message_id"])).status_code == 204
+
+    assert len(services.cancels) == 2
+    # İkinci iptal işi değiştirmez, ikinci olay yazmaz.
+    assert len(await _events(engine)) == 1
+
+
+async def test_billinge_ulasilamazsa_503_doner_ve_is_yine_kapanir(
+    chat: AsyncClient, engine: AsyncEngine, services: Services
+) -> None:
+    body = _body()
+    await chat.post(URL, json=body)
+    services.cancel_status = 503
+
+    first = await _cancel(chat, body["message_id"])
+
+    assert _problem(first) == (503, "service_unavailable")
+    assert [r["status"] for r in await _rows(engine)] == ["failed"]
+    services.cancel_status = 204
+    assert (await _cancel(chat, body["message_id"])).status_code == 204
+    assert len(services.cancels) == 2
+
+
+async def test_baslamis_is_iptal_edilemez(
+    chat: AsyncClient, engine: AsyncEngine, services: Services
+) -> None:
+    body = _body()
+    await chat.post(URL, json=body)
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(media_jobs).values(status="running", started_at=func.now(), file_id=uuid.uuid4())
+        )
+
+    response = await _cancel(chat, body["message_id"])
+
+    assert _problem(response) == (409, "job_started")
+    assert [r["status"] for r in await _rows(engine)] == ["running"]
+    assert services.cancels == []
+    assert await _events(engine) == []
+
+
+async def test_bitmis_ise_iptal_dokunmaz(
+    chat: AsyncClient, engine: AsyncEngine, services: Services
+) -> None:
+    body = _body()
+    await chat.post(URL, json=body)
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(media_jobs).values(
+                status="failed",
+                error_code="provider_error",
+                started_at=func.now(),
+                file_id=uuid.uuid4(),
+                finished_at=func.now(),
+                cost=0,
+                platform_cost=0,
+            )
+        )
+
+    assert (await _cancel(chat, body["message_id"])).status_code == 204
+
+    assert [r["error_code"] for r in await _rows(engine)] == ["provider_error"]
+    assert services.cancels == []
+
+
+async def test_rezerv_beklenirken_gelen_iptal_isi_kapatir(
+    chat: AsyncClient, engine: AsyncEngine, services: Services
+) -> None:
+    body = _body()
+    services.reserve_gate = asyncio.Event()
+
+    async def cancel_then_release() -> httpx2.Response:
+        await services.reserve_arrived.wait()
+        cancelled = await _cancel(chat, body["message_id"])
+        assert services.reserve_gate is not None
+        services.reserve_gate.set()
+        return cancelled
+
+    created, cancelled = await asyncio.gather(chat.post(URL, json=body), cancel_then_release())
+
+    assert cancelled.status_code == 204
+    assert (created.status_code, created.json()["status"]) == (200, "failed")
+    # Tek olay, rezervsiz. Yer iptal ucuyla, sonra rezerv cevabını alan istekle geri verilir.
+    [event] = await _events(engine)
+    assert event["payload"]["reservation_id"] is None
+    assert {c["ref_id"] for c in services.cancels} == {created.json()["id"]}
+
+
+async def test_iptal_govdesi_denetlenir(chat: AsyncClient) -> None:
+    for body in ({}, {"message_id": "kimlik değil"}):
+        response = await chat.post(f"{URL}/cancel", json=body)
+        assert _problem(response) == (422, "validation_failed")
+
+
+async def test_iptali_yalnizca_chat_cagirir(connect: Connect) -> None:
+    async with connect({"azp": "media-jobs"}) as client:
+        response = await _cancel(client, str(uuid.uuid4()))
+
+    assert _problem(response) == (403, "forbidden")
