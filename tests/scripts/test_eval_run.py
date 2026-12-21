@@ -13,7 +13,7 @@ from typing import Any
 import httpx2
 import pytest
 from model_service.domain.pricing import TokenPrice
-from model_service.domain.system_prompt import SYSTEM_PROMPT
+from model_service.domain.system_prompt import SystemPrompt
 
 ROOT = Path(__file__).parents[2]
 
@@ -32,6 +32,7 @@ script = _load_script()
 
 # Giriş 1 dolar, çıkış 10 dolar (1 milyon token için, USD mikro-cent).
 PRICE = TokenPrice(100_000_000, 1_000_000_000, None, None, datetime(2026, 1, 1, tzinfo=UTC))
+TARGET = script.Target("gpt-x", "openai/gpt-x", PRICE, "low", SystemPrompt("v3", "Kısa yaz."))
 QUESTION = {"id": "own-1", "scoring": "blind", "source": "own", "prompt": "Merhaba"}
 
 
@@ -60,7 +61,7 @@ def _run(
     budget: int = 10**9,
 ) -> list[dict[str, Any]]:
     output = tmp_path / "set" / "model_low.jsonl"
-    target = script.Target("gpt-x", "openai/gpt-x", PRICE, "low")
+    target = TARGET
 
     async def ask() -> None:
         transport = httpx2.MockTransport(handler)
@@ -71,10 +72,10 @@ def _run(
     return list(script.read_lines(output))
 
 
-def test_istek_gercek_sistem_promptunu_ve_dusunme_ayarini_tasir() -> None:
-    body = script.request_body(QUESTION, "openai/gpt-x", "low")
+def test_istek_secilen_sistem_promptunu_ve_dusunme_ayarini_tasir() -> None:
+    body = script.request_body(QUESTION, TARGET)
 
-    assert body["messages"][0] == {"role": "system", "content": SYSTEM_PROMPT.text}
+    assert body["messages"][0] == {"role": "system", "content": "Kısa yaz."}
     assert body["messages"][1] == {"role": "user", "content": "Merhaba"}
     assert body["reasoning_effort"] == "low"
     assert body["model"] == "openai/gpt-x"
@@ -186,3 +187,18 @@ def test_deneme_sorulari_kaynaklara_esit_dagilir() -> None:
 @pytest.mark.parametrize(("cost", "text"), [(0, "0,0000 $"), (123_450_000, "1,2345 $")])
 def test_tutar_dolar_olarak_yazilir(cost: int, text: str) -> None:
     assert script.dollars(cost) == text
+
+
+def test_cevap_satiri_kullanilan_surumu_yazar(tmp_path: Path) -> None:
+    lines = _run(tmp_path, lambda _: _answer(), [QUESTION])
+
+    assert lines[0]["system_prompt_version"] == "v3"
+
+
+@pytest.mark.parametrize(
+    ("version", "name"), [("v1", "gpt-x_low.jsonl"), ("v3", "gpt-x_low_v3.jsonl")]
+)
+def test_v1_disindaki_surumler_kendi_dosyasina_yazilir(version: str, name: str) -> None:
+    target = script.Target("gpt-x", "openai/gpt-x", PRICE, "low", SystemPrompt(version, "a"))
+
+    assert script.result_name(target) == name
