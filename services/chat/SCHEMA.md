@@ -11,6 +11,7 @@ erDiagram
     tbl_conversations ||--o{ tbl_messages : "içerir"
     tbl_messages ||--|| tbl_message_contents : "içeriği"
     tbl_messages ||--o| tbl_message_ratings : "beğenisi"
+    tbl_messages ||--o{ tbl_message_media_files : "görselleri"
     tbl_data_keys ||--o{ tbl_conversations : "başlığı şifreler"
     tbl_data_keys ||--o{ tbl_message_contents : "içeriği şifreler"
     tbl_data_keys ||--o{ tbl_idempotency_keys : "isteğin hash'ini şifreler"
@@ -56,6 +57,12 @@ erDiagram
         uuid message_id PK, FK
         text rating "like ya da dislike"
         timestamptz rated_at
+    }
+    tbl_message_media_files {
+        uuid message_id PK, FK
+        uuid file_id PK
+        int position
+        timestamptz created_at
     }
     tbl_idempotency_keys {
         uuid key PK
@@ -145,7 +152,7 @@ Kurallar:
 | `input_tokens` | integer | evet | Modele giden token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
 | `output_tokens` | integer | evet | Modelden gelen token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
 | `reservation_id` | uuid | evet | `billing` servisinden alınan kredi rezervinin kimliği. Yalnızca `assistant` mesajında doludur. Anonim deneme mesajında boştur (kredi değil deneme hakkı düşer). Görsel ve video cevabında da boştur; o rezervi `media-jobs` alır. Kredi sistemi Faz 5'te geldiği için o zamana kadar üye mesajında da boştur, `chat` rezerv adımını atlar. |
-| `media_job_id` | uuid | evet | Cevap bir görsel ise `media-jobs` servisindeki işin kimliği. FK değildir. Metin cevabında boştur. Görselin dosyaları `media.completed` gelince mesajın parçalarına yazılır (ADR 0015). |
+| `media_job_id` | uuid | evet | Cevap bir görsel ise `media-jobs` servisindeki işin kimliği. FK değildir. Metin cevabında boştur. Görselin dosya kimlikleri `media.completed` gelince `tbl_message_media_files`'a yazılır (ADR 0015). |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `completed_at` | timestamptz | evet | Cevabın bittiği ya da hata verdiği zaman. Süre ölçümü için. |
 | `cancel_requested_at` | timestamptz | evet | Kullanıcı "Durdur" dediğinde (ya da sohbeti sildiğinde) dolar. Durdurma ucu bu alanı doldurduktan sonra model servisinin durdurma ucunu hemen çağırır. Cevabı üreten süreç de alana düzenli aralıklarla bakar (öneri: her saniye). İşareti görünce `model`'le bağlantıyı kesmez, durdurma ucunu kendisi bir kez daha çağırır. Bağlantıyı kesmek cevabı `cancelled` değil `interrupted` yapardı (bkz. `contracts/openapi/model.yaml`). `model`'e hiç ulaşılamazsa cevap sonuna kadar üretilir ve normal ücretlendirilir. Tutar rezervin içinde kaldığı için bu kabul edilebilir. Yalnızca akan `assistant` mesajında anlamlıdır. |
@@ -197,10 +204,26 @@ Bilinçli olarak tutulmayanlar:
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
 | `message_id` | uuid | hayır | Birincil anahtar ve FK → `tbl_messages.id`. Her mesajın en fazla bir içeriği vardır (bire-bir). Yarıda kalıp `failed` olan cevabın içerik satırı olmayabilir. |
-| `body_encrypted` | bytea | hayır | Mesajın içeriği, şifreli. Şifresi çözülünce bir parça listesidir (JSON): `[{"type": "text", "text": "…"}]`. İleride görsel parçası (`{"type": "image", "file_id": "…"}`) eklenir; dosyanın kendisi burada değil, ayrı depoda durur. |
+| `body_encrypted` | bytea | hayır | Mesajın içeriği, şifreli. Şifresi çözülünce bir parça listesidir (JSON): `[{"type": "text", "text": "…"}]`. Görselin dosya kimlikleri buraya değil, şifresiz `tbl_message_media_files`'a yazılır. Görsel mesajının içerik satırı yoktur. |
 | `key_id` | text | hayır | Hangi veri anahtarıyla şifrelendiği. FK → `tbl_data_keys.id`. Anahtar değiştirilse de (rotasyon) eski mesajlar çözülebilsin diye. |
 
 İçerik ayrı tabloda durur. Böylece mesaj listesi, durum ve token gibi sorgular şifreli büyük veriye dokunmaz. İçerik okuma yetkisi de ayrı tutulabilir.
+
+### `tbl_message_media_files` — görsel cevabının dosyaları
+
+`media.completed` gelince görselin dosya kimlikleri bu tabloya yazılır (ADR 0015). Dosyanın kendisi `media-jobs`'ta, şifreli depoda durur.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `message_id` | uuid | hayır | Birincil anahtarın parçası ve FK → `tbl_messages.id`. Görseli bekleyen `assistant` mesajı. |
+| `file_id` | uuid | hayır | Birincil anahtarın parçası. `media-jobs`'taki dosyanın kimliği. Başka servisin verisi, FK değildir. |
+| `position` | integer | hayır | Dosyanın olaydaki sırası, 0'dan başlar. |
+| `created_at` | timestamptz | hayır | Yazıldığı zaman. |
+
+- `(message_id, position)` benzersizdir (UNIQUE), `position` eksi olamaz (CHECK).
+- Kimlikler şifresiz durur. Dosya kimliği rastgele bir numaradır, ne görseli ne de istek metnini gösterir. Olayı `chat-worker` işliyor ve onun ana anahtarı bilerek yok. Kimlikler şifreli içeriğe yazılsaydı worker'a bütün sohbetleri çözebilecek anahtarı vermem gerekirdi (karar 2026-12-21).
+- Satırlar mesajın durumu `pending`'den `completed`'a geçtiği transaction'da yazılır. Durum değişmezse (mesaj yok, cevap zaten bitti ya da olay başka bir işin) hiçbir şey yazılmaz. Aynı olay ikinci kez gelirse bu yüzden ikinci satır oluşmaz.
+- Sohbet kalıcı silinirken bu satırlar da silinir. Ayrı bir saklama süresi yoktur.
 
 ### `tbl_message_ratings` — beğeniler
 
@@ -400,7 +423,7 @@ Hiç üye olmamış ziyaretçilerin anonim sohbetleri açıldıktan 7 gün sonra
 - Mesaj içeriği baştan bir parça listesidir (Claude, GPT ve Gemini API'lerindeki biçim). İlk sürümde yalnızca `text` parçası kabul edilir; başka tür gelirse `422` döner: üst kod `validation_failed`, ilgili parça `errors[]` içinde `code: unsupported_content_type` ile gösterilir. Görsel girişi (Faz 8) yeni bir parça türü olarak eklenir; API ve kayıtlı mesajlar değişmez (karar 2026-12-09).
 - Metin olduğu gibi saklanır. Arayüz model cevabını Markdown olarak (güvenli biçimde, XSS'e karşı temizlenmiş) gösterir; kullanıcının mesajı düz metin gösterilir.
 - Bir kullanıcı mesajı en fazla 100.000 karakterdir: bütün metin parçalarının toplamı (öneri, değiştirilebilir). Bir mesajda en fazla 20 parça olur (öneri). Boş ya da yalnızca boşluktan oluşan metin reddedilir (`422`, `code: empty`). Aşan sınırlar da `422` ile döner (`code: too_long`, `too_many_parts`). Asıl sınır modelin bağlam penceresidir: `model` sohbet geçmişini bu pencereye göre kırpar. `context_too_long` yalnızca son soru tek başına da sığmadığında döner.
-- Üretilen görsel parça listesine dosya kimliğiyle yazılır: `{"type": "image", "file_id": "…"}`. Kimlikler `media.completed` olayından gelir. Hangi dosyanın hangi mesaja ait olduğunu `chat` tutar, dosyanın kendisi `media-jobs`'ta durur (ADR 0015, 21 Aralık). Bu satır önceden "görseller parça listesine yazılmaz" diyordu.
+- Üretilen görselin dosya kimlikleri `media.completed` olayından gelir ve `tbl_message_media_files`'a yazılır. Hangi dosyanın hangi mesaja ait olduğunu `chat` tutar, dosyanın kendisi `media-jobs`'ta durur (ADR 0015). Kimlikleri önce şifreli parça listesine yazmayı düşünmüştüm, 21 Aralık'ta ayrı tabloya aldım. Arayüze görsel parçası olarak #357'de dönecek.
 
 - İçerik şifrelidir, sayılar ve durumlar şifresizdir. Mesaj metni, sohbet başlığı ve isteğin hash'i şifreli tutulur.
 - Şifrelemede zarf şifreleme kullanılır. Veri anahtarları `tbl_data_keys`'te ana anahtarla şifrelenmiş durur, ana anahtar veritabanının dışında durur. Anahtarların nerede durduğu ve nasıl değiştirildiği ADR 0009'da (karar 2026-12-10, #34).

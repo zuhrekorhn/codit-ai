@@ -45,7 +45,7 @@ Görsel isteği hata alınca kendiliğinden tekrarlanmıyor. Yoksa aynı görsel
 ### Dosyaların tek sahibi `media-jobs`
 Üretilen görsel de, ileride kullanıcının yükleyeceği görsel de `media-jobs`'ta durur. İkisi aynı tabloyu, aynı depoyu, aynı dosya kimliğini ve aynı silme kuralını kullanır. STATUS'ta yüklemeyi `chat`'e koymayı önermiştim. Bu kararla o öneriyi değiştiriyorum. İki servis aynı depoya yazsaydı silme kuralı ikiye bölünürdü.
 
-Hangi dosyanın hangi mesaja ait olduğunu `chat` tutar. `media.completed` olayındaki dosya kimliklerini mesajın parçalarına yazar: `{"type": "image", "file_id": "…"}`. Bilgi tek yönde akıyor. `media-jobs` mesajın içeriğini bilmiyor.
+Hangi dosyanın hangi mesaja ait olduğunu `chat` tutar. `media.completed` olayındaki dosya kimliklerini ayrı bir tabloya yazar (aşağıdaki "Güncelleme" bölümü). Bilgi tek yönde akıyor. `media-jobs` mesajın içeriğini bilmiyor.
 
 Silme kuralı tek: hesap silinince çalışma alanının bütün dosyaları silinir. Sohbet kalıcı olarak silinince o sohbetin dosyaları silinir. Hiçbir sohbete bağlanmamış dosyayı ayrı bir kontrol bulur. Süreler `docs/DATA_RETENTION.md`'de (#352, #356).
 
@@ -78,6 +78,14 @@ Sağlayıcının hata metni log'a ve olaya yazılmaz, çünkü içinde isteğin 
 - **Yüklemenin sahibi `chat` olsun.** Bu durumda iki servis aynı depoya yazardı.
 - **Depo kendisi şifrelesin.** Depoya erişen herkes dosyayı açık görürdü. Depo seçimi de şifrelemeye bağlanırdı.
 - **İmzalı adres.** Gerekçesi yukarıda.
+
+## Güncelleme (21 Aralık): dosya kimlikleri ayrı tabloda
+
+İlk halinde dosya kimliklerini mesajın şifreli parça listesine (`{"type": "image", "file_id": "…"}`) yazacaktım. #355'te bunu değiştirdim. Kimlikler artık şifresiz `tbl_message_media_files` tablosunda duruyor.
+
+Olayı `chat-worker` işliyor. Onun ana anahtarı bilerek yok, bu yüzden şifreli içeriğe yazamıyor. Anahtarı ona verseydim worker bütün sohbetleri çözebilirdi. Dosya kimliği rastgele bir numara, görseli de istek metnini de göstermiyor. Şifrelemeye ihtiyacı yok. Üçüncü yol kimlikleri her okumada `media-jobs`'tan sormaktı. O zaman sohbetin açılması `media-jobs`'un ayakta olmasına bağlı kalırdı.
+
+Görsel mesajının içerik satırı yok. Arayüze görsel parçası olarak #357'de dönecek. Ayrıntı `services/chat/SCHEMA.md`'de.
 
 ## Sonuçlar
 - Artı: Metin cevabındaki sıra, iptal ve tekrar kuralları görselde de geçerli. Yeni bir kavram yok.
