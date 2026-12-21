@@ -1,5 +1,6 @@
 // İki sürümün satır farkı. Rengin yanında + ve - işaretleri de durur, fark renksiz de okunur.
-import { lineDiff } from "@/lib/line-diff";
+// Değişikliğin uzağındaki ortak satırlar "… satır aynı" diye tek satıra iner.
+import { aroundChanges, lineDiff } from "@/lib/line-diff";
 
 const LOOK = {
   same: { sign: " ", className: "text-muted-foreground" },
@@ -9,22 +10,34 @@ const LOOK = {
 
 const SPOKEN = { same: "", added: "Eklendi: ", removed: "Çıkarıldı: " };
 
+// Değişikliğin üstünde ve altında kalan ortak satır sayısı.
+const CONTEXT = 2;
+
 export function PromptDiff({ before, after }: { before: string; after: string }) {
   const diff = lineDiff(before, after);
   if (diff.every(({ kind }) => kind === "same")) return <p>Metinler aynı.</p>;
   return (
     <ol className="overflow-x-auto rounded-md border font-mono text-sm leading-relaxed">
-      {diff.map(({ kind, text }, index) => (
-        <li key={index} className={`flex gap-3 px-3 whitespace-pre-wrap ${LOOK[kind].className}`}>
-          <span aria-hidden className="select-none">
-            {LOOK[kind].sign}
-          </span>
-          <span className="min-w-0 wrap-anywhere">
-            <span className="sr-only">{SPOKEN[kind]}</span>
-            {text || " "}
-          </span>
-        </li>
-      ))}
+      {aroundChanges(diff, CONTEXT).map((line, index) =>
+        line.kind === "skipped" ? (
+          <li key={index} className="bg-muted px-3 py-0.5 font-sans text-muted-foreground">
+            … {line.count} satır aynı
+          </li>
+        ) : (
+          <li
+            key={index}
+            className={`flex gap-3 px-3 whitespace-pre-wrap ${LOOK[line.kind].className}`}
+          >
+            <span aria-hidden className="select-none">
+              {LOOK[line.kind].sign}
+            </span>
+            <span className="min-w-0 wrap-anywhere">
+              <span className="sr-only">{SPOKEN[line.kind]}</span>
+              {line.text || " "}
+            </span>
+          </li>
+        ),
+      )}
     </ol>
   );
 }
