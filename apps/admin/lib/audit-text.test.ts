@@ -110,3 +110,11 @@ test("boyut tablosu satır satır yazılır", () => {
     },
   ]);
 });
+
+test("sistem promptu işlemleri kendi adıyla, sürüm ve not alanlarıyla yazılır", () => {
+  expect(actionText("system_prompt.published")).toBe("Sistem promptu yayına alındı");
+  expect(changes({ version: "v1" }, { version: "v2" })).toEqual([
+    { label: "Yayındaki sürüm", before: "v1", after: "v2" },
+  ]);
+  expect(changes(null, { note: "İlk sürüm" })).toEqual([{ label: "Not", after: "İlk sürüm" }]);
+});
