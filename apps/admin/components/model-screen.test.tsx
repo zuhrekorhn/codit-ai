@@ -155,6 +155,24 @@ test("servis kapatmaya izin vermezse kurallar pencerede yazar", async () => {
   expect(refresh).not.toHaveBeenCalled();
 });
 
+// Görselin tutarı boyut tablosundan hesaplanır, açık modelde tahmin olamaz.
+test("boyut tablosu hazır değilse eksik satırlar pencerede yazar", async () => {
+  const rows = [
+    { aspect: "landscape", quality: "low" },
+    { aspect: "portrait", quality: "medium" },
+  ];
+  send.mockResolvedValue(
+    Response.json({ code: "image_options_incomplete", rows }, { status: 422 }),
+  );
+  open({ kind: "image", status: "test" }, "Modeli aç");
+  await confirm("Aç");
+
+  const alert = await within(dialog()).findByRole("alert");
+  expect(alert.textContent).toMatch(
+    /Eksik ya da ölçülmemiş satırlar: Yatay, düşük kalite; Dikey, orta kalite\. Önce tabloyu tamamla\./,
+  );
+});
+
 test.each([
   [401, /Oturumun bitmiş/],
   [403, /yetkisi yok/],

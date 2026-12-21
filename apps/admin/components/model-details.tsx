@@ -14,6 +14,7 @@ import { ruleName } from "@/lib/rule-text";
 import { timeText } from "@/lib/time-text";
 
 import { Card } from "./card";
+import { ImageOptionsCard } from "./image-options-card";
 import { PriceHistory } from "./price-history";
 import { Tags } from "./tags";
 
@@ -26,6 +27,10 @@ export function ModelDetails({ model, prices }: Props) {
     <div className="grid items-start gap-4 lg:grid-cols-[1fr_22rem]">
       <div className="grid gap-4">
         <PriceCard model={model} />
+        {/* fal görseli görsel başına ücretlendirir, tutarı tablodan hesaplanmaz. */}
+        {model.kind === "image" && model.gateway === "litellm" && (
+          <ImageOptionsCard model={model} />
+        )}
         <PriceHistory prices={prices} />
         <Card title={model.kind === "text" ? "Sınırlar ve yetenekler" : "Yetenekler"}>
           {model.kind === "text" && (

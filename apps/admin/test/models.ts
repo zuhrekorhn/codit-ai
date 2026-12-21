@@ -60,6 +60,23 @@ export function model(changes: Partial<AdminModel> = {}): AdminModel {
   };
 }
 
+// Sahte görsel sağlayıcısının ölçülmüş tablosu (seed.py ile aynı).
+export const IMAGE_OPTIONS: AdminModel["image_options"] = [
+  ["square", "low", 1024, 1024, 272],
+  ["square", "medium", 1024, 1024, 1056],
+  ["landscape", "low", 1536, 1024, 400],
+  ["landscape", "medium", 1536, 1024, 1568],
+  ["portrait", "low", 1024, 1536, 408],
+  ["portrait", "medium", 1024, 1536, 1584],
+].map(([aspect, quality, width, height, tokens]) => ({
+  aspect: aspect as "square",
+  quality: quality as "low",
+  width: width as number,
+  height: height as number,
+  expected_output_tokens: tokens as number,
+  measured: true,
+}));
+
 // OpenAI'ın görsel modeli gibi token fiyatlı görsel modeli: giriş 5 $, çıkış 30 $.
 export function imageModel(changes: Partial<AdminModel> = {}): AdminModel {
   return model({

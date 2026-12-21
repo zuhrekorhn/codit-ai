@@ -4,6 +4,7 @@ import type { AdminModel, AuditLog, PriceAmounts } from "@codit/api-client";
 import { creditText } from "./credit-text";
 import { FIELD_TEXT } from "./field-text";
 import { CAPABILITIES, isKnownCapability } from "./model-form";
+import { type ImageOption, optionText } from "./image-options";
 import { effortText, KIND_TEXT, NO_EFFORT, PROVIDER_TEXT, STATUS_TEXT } from "./model-text";
 import { priceText, usdText } from "./price-text";
 import { timeText } from "./time-text";
@@ -13,6 +14,7 @@ const ACTIONS: Record<string, string> = {
   "model.updated": "Model düzenlendi",
   "model.activated": "Model açıldı",
   "model.deactivated": "Model kapatıldı",
+  "model.image_options_changed": "Boyut tablosu değişti",
   "model.price_created": "Fiyat eklendi",
   "model.price_deleted": "Planlanan fiyat silindi",
   "routing_rule.created": "Kural eklendi",
@@ -61,6 +63,7 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
     empty: NO_EFFORT,
   },
   capabilities: { label: "Yetenekler", format: capabilitiesText },
+  image_options: { label: "Boyut tablosu", format: imageOptionsText },
   price: { label: "Fiyat", format: (value: PriceAmounts) => priceText(value) },
   valid_from: { label: "Başlangıç", format: timeText },
   input_per_mtok: { label: FIELD_TEXT.input_per_mtok.label, format: usdText },
@@ -114,4 +117,19 @@ function capabilitiesText(names: string[]) {
   return names
     .map((name) => (isKnownCapability(name) ? CAPABILITIES[name as never] : name))
     .join(", ");
+}
+
+// Örneğin "Kare, düşük kalite: 1024 × 1024, 272 token, ölçüldü".
+function imageOptionsText(rows: ImageOption[]) {
+  if (rows.length === 0) return "boş";
+  return rows
+    .map((row) => {
+      const tokens =
+        row.expected_output_tokens === null
+          ? "token yok"
+          : `${NUMBER.format(row.expected_output_tokens)} token`;
+      const measured = row.measured ? "ölçüldü" : "tahmin";
+      return `${optionText(row)}: ${row.width} × ${row.height}, ${tokens}, ${measured}`;
+    })
+    .join("; ");
 }
