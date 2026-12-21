@@ -21,6 +21,7 @@ erDiagram
     tbl_models ||--o{ tbl_routing_rules : "birinci tercih"
     tbl_models |o--o{ tbl_routing_rules : "yedek"
     tbl_models ||--o{ tbl_eval_runs : "test edilir"
+    tbl_system_prompts ||--o{ tbl_system_prompt_publications : "yayın geçmişi"
 
     tbl_models {
         uuid id PK
@@ -78,6 +79,22 @@ erDiagram
         uuid updated_by
         timestamptz updated_at
     }
+    tbl_system_prompts {
+        int version PK
+        text text
+        text note
+        text eval_note "NULL: soru seti çalışmadı"
+        uuid created_by "NULL: ilk sürüm"
+        timestamptz created_at
+    }
+
+    tbl_system_prompt_publications {
+        bigint id PK
+        int version FK
+        uuid published_by "NULL: ilk sürüm"
+        timestamptz published_at
+    }
+
     tbl_eval_runs {
         uuid id PK
         uuid model_id FK
@@ -225,6 +242,41 @@ Kurallar:
 - Kuralda yalnızca `active` modeller kullanılabilir. Bu kural başka bir tabloya baktığı için CHECK ile yazılamaz, uygulama kontrol eder.
 - `image` kuralına yalnızca görsel modeli yazılır ve yedeği olmaz. Diğer bütün kurallara yalnızca metin modeli yazılır, çünkü sohbet mesajları onlara düşer. Bunu da uygulama kontrol eder (`managed_rule.check_models`).
 
+### `tbl_system_prompts` — sistem promptunun sürümleri
+
+Her cevabın başına eklenen, modele nasıl davranacağını söyleyen metin. Yönetici panelden yeni sürüm kaydeder, kaydetmek onu yayına almaz (#344).
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `version` | integer | hayır | Birincil anahtar. 1'den başlar, her sürümde bir artar. Dışarıya tek bir yerde `v1`, `v2` biçimine çevrilir. Kullanım kaydındaki `system_prompt_version` bu biçimdedir. |
+| `text` | text | hayır | Metin. Satır sonları `\n`'dir. |
+| `note` | text | hayır | Metnin neden değiştiği. |
+| `eval_note` | text | evet | Soru setinin sonucu. Sürüm yayına girene kadar yazılıp değiştirilebilir, sonra değişmez. |
+| `created_by` | uuid | evet | Kaydeden yönetici. İlk sürümü migration eklediği için boştur. |
+| `created_at` | timestamptz | hayır | Kayıt zamanı. |
+
+Kurallar:
+
+- `text` ve `note` değişmez, satır silinmez. Eski metne dönmek yeni bir yayın satırıdır, metin kopyalanmaz.
+- Metin tahminin ayırdığı 500 token payına sığar. Bunu uygulama, tahminin kullandığı `estimate_message_tokens` fonksiyonuyla denetler. Bu yüzden yayındaki metin ne olursa olsun tahmin onu kapsar. Tahminden sonra yeni bir sürüm yayına girse de rezerv yeter.
+- Numarada boşluk kalmaz. Kaydetme ve yayına alma aynı advisory lock'u alır, numara `max(version) + 1` olur.
+
+### `tbl_system_prompt_publications` — yayın geçmişi
+
+Sürümün her yayına alınışı bir satırdır. Yayındaki sürüm `id`'si en büyük satırdır. Zamana göre bakılmaz, çünkü `now()` transaction'ın başlangıç zamanıdır ve aynı anda yayına alınan iki sürümde sıra karışabilirdi.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | bigint (identity) | hayır | Birincil anahtar ve yayın sırası. |
+| `version` | integer | hayır | Yayına alınan sürüm. FK → `tbl_system_prompts.version`. |
+| `published_by` | uuid | evet | Yayına alan yönetici. İlk sürümü migration yayına aldığı için boştur. |
+| `published_at` | timestamptz | hayır | Yayına alma zamanı. |
+
+Kurallar:
+
+- Satırlar eklenir, değişmez ve silinmez.
+- Hiç yayına girmemiş bir sürüm, `eval_note` boşsa yayına alınamaz. Daha önce yayında olmuş sürüme dönerken bu şart yoktur. Sürüm zaten yayındaysa yeni satır eklenmez. İki denetim de yayına almayla aynı kilidin içindedir.
+
 ### `tbl_eval_runs` — eval çalışmaları
 
 Bir modele hazır bir soru seti sorulur ve cevaplar puanlanır. Her çalıştırma bir satırdır. Soru bazındaki ayrıntılar büyük olduğu için S3 deposunda bir dosyada durur (ADR 0016; `model`'in kendi bucket'ı ve kimliği olacak), burada yalnızca özet tutulur.
@@ -268,6 +320,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 | `tbl_routing_rules (task_type)` (UNIQUE kuralı bunu zaten sağlar) | "Bu görev türü için hangi model?" |
 | `tbl_routing_rules (primary_model_id)` ve `(fallback_model_id)` | "Bu model bir kuralda kullanılıyor mu?" (pasifleştirme kontrolü) |
 | `tbl_eval_runs (model_id, started_at DESC)` | "Bu modelin eval geçmişi" |
+| `tbl_system_prompt_publications (id DESC)` (birincil anahtar bunu sağlar) | "Yayındaki sürüm hangisi?" |
 | `tbl_audit_logs (occurred_at, id)` | "Son yapılan işlemler neler?" |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
 
@@ -289,6 +342,18 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 1. Model bir kuralda birinci tercih ya da yedek olarak kullanılıyorsa pasifleştirme reddedilir. Admin'e hangi kurallarda kullanıldığı gösterilir ve önce yerine başka bir model seçmesi istenir.
 2. Kullanılmıyorsa model `inactive` olur, `deactivated_at` dolar ve `model.deactivated` olayı `tbl_outbox` tablosuna yazılır.
 3. Pasifleştirme yalnızca yeni seçimleri etkiler. O an akan cevaplar kesilmez.
+
+### Sistem promptu değişikliği
+
+1. Yönetici yeni sürümü notuyla kaydeder. Metin paya sığmıyorsa kayıt reddedilir. `system_prompt.created` denetim kaydına yazılır.
+2. Yönetici sürümü bir modelle ve bir soruyla dener. Denemenin ücreti `model.tried` olayıyla `usage`'a gider.
+3. Soru setini `scripts/eval_run.py --prompt-version N` ile çalıştırır ve sonucunu `eval_note`'a yazar (`system_prompt.eval_noted`).
+4. Yayına alır. Yayın geçmişine satır eklenir ve `system_prompt.published` önceki ve yeni sürümle yazılır. Bir sonraki cevaptan itibaren bütün kopyalar yeni sürümü kullanır.
+5. Sorun çıkarsa eski sürümü yeniden yayına alır.
+
+Cevap üretilirken yayındaki sürüm, mesajın cevabı başladı diye kaydedilmeden önce bir kez okunur. Tekrar deneme ve yedek model aynı sürümü kullanır. Önbellek yoktur, katalog da her istekte okunuyor. Veritabanına ulaşılamazsa katalog da okunamadığı için cevap bugünkü gibi hata verir. Yedek bir metin yoktur. Yayında hiç sürüm yoksa sağlayıcı çağrılmaz ve `503 system_prompt_missing` döner.
+
+Yeni sürüm yayına girince sağlayıcının önbelleği bir süre işe yaramaz, çünkü önbellek metnin başına bakar. Bu yüzden yayından sonra bir süre maliyet artabilir.
 
 ### Router seçimi
 
@@ -334,7 +399,7 @@ Başarısız denemenin ücretini sağlayıcı bildirmez. Tutarını tahmin edip 
 - Rezerv için tahmini maliyeti de bu servis hesaplar, USD mikro-cent olarak; birinci tercih ve yedeğin pahalı olanı esas alınır, böylece yedeğe geçilince rezerv yeter. Krediye çevirmek `billing`'in işidir (karar 2026-12-09).
 - Yedek modele yalnızca cevabın ilk parçası gönderilmeden önce geçilir. Metin akmaya başladıktan sonra gelen hata, mesajı hata olarak bitirir (#12, #13).
 - Cevabı durdurmak için chat, bu servisin durdurma ucunu çağırır. Durdurma isteği cevabı üreten sunucu sürecine düşmeyebileceği için uç yalnızca Redis'e bir işaret koyar. Cevabı üreten süreç işareti görünce durur ve son olayda o ana kadarki maliyeti bildirir (öneri, #13).
-- Sistem promptu bu serviste, kodun içinde durur ve bir sürüm numarası taşır. Veritabanına koymadım, çünkü metin değişikliği de kod gibi incelenip testten geçsin istiyorum (#169).
+- Sistem promptu bu serviste, `tbl_system_prompts` tablosunda durur ve panelden yönetilir (karar 2026-12-22, #344). Önce kodda tutuyordum, çünkü metin değişikliği de kod gibi incelenip testten geçsin istiyordum (#169). Yönetim her şeyin panelden yönetilmesini istediği için kararı değiştirdim. Kod incelemesinin yerini fark ekranı, deneme, zorunlu soru seti notu ve denetim kaydı aldı. Yetenek satırlarını ("internete erişimin yok" gibi) web aramasında (#346) kod ekleyecek. O zaman kayda yazılan sürüm `v3+search` gibi bir ek alacak.
 - Aynı mesaj için ikinci kez cevap üretilmez. Kullanılan mesaj kimlikleri bir gün boyunca Redis'te tutulur (#13, #105).
 - Cevabın harcaması da bir gün boyunca Redis'te tutulur, çünkü `chat` son olayı alamadığında onu sonradan soruyor. Tabloya koymadım, kalıcı kaydı `usage` tutuyor (karar 2026-12-18, #404).
 - Ücretsiz denemenin modeli, `trial` görev türü için yazılan yönlendirme kuralından gelir (öneri, #13).
