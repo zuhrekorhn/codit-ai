@@ -36,8 +36,16 @@ def test_sinirlar_icindeki_mesaj_kabul_edilir(content: Content) -> None:
         (_content("Merhaba", " \n\t"), "empty", 1),
         (_content(*["a"] * 21), "too_many_parts", None),
         (_content("a" * 60_000, "b" * 40_001), "too_long", None),
+        (_content("Merhaba", "a\ud800b"), "invalid", 1),
     ],
-    ids=["parca-yok", "bos-metin", "yalnizca-bosluk", "yirmi-bir-parca", "bir-karakter-fazla"],
+    ids=[
+        "parca-yok",
+        "bos-metin",
+        "yalnizca-bosluk",
+        "yirmi-bir-parca",
+        "bir-karakter-fazla",
+        "tek-vekil-karakter",
+    ],
 )
 def test_sinira_uymayan_mesaj_reddedilir(content: Content, code: str, part: int | None) -> None:
     with pytest.raises(InvalidContentError) as caught:

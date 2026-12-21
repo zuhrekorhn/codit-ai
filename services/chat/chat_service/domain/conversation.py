@@ -7,6 +7,7 @@ from typing import Literal
 
 from chat_service.domain.content import Content
 from chat_service.domain.history import Turn
+from chat_service.domain.image import ImageOptions
 from chat_service.domain.owner import Owner
 
 
@@ -65,6 +66,9 @@ class NewTurn:
     selection: Selection
     # billing'in ayırdığı kredi. Misafirde boştur.
     reservation_id: uuid.UUID | None = None
+    # Görsel sırasında dolu. Görselin kredisini media-jobs ayırır, reservation_id boş kalır.
+    image: ImageOptions | None = None
+    media_job_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -76,6 +80,8 @@ class NewVersion:
     answer_id: uuid.UUID
     selection: Selection
     reservation_id: uuid.UUID | None = None
+    image: ImageOptions | None = None
+    media_job_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)

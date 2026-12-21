@@ -129,6 +129,20 @@ Yalnızca son sıranın cevabı yeniden üretilir. Eski bir sıranın cevabı ya
 
 Geçmiş okunduktan sonra cevap kaydedilene kadar sohbete başka bir cevap eklenmiş olabilir. Bu yüzden kayıt anında son cevabın hâlâ aynı cevap olup olmadığına bakılır, değilse istek `409 answer_in_progress` alır. Sıra numarasına bakmak yetmez, çünkü yeniden üretme sırayı değiştirmez.
 
+### Görsel isteği
+
+Görsel uçları `api/images.py` dosyasında, kodu `application/send_image.py` dosyasında. Biri yeni sohbet açar, diğeri var olan sohbete görsel isteği ekler. Görsel akmaz. Uç bekleyen cevabı `201` ile döner, arayüz mesajı okuyarak sonucu bekler (ADR 0011, "Görsel cevabı").
+
+Sıra şöyle:
+
+1. Idempotency-Key'e bakarım. Aynı anahtarla gelen tekrar ilk isteğin mesajını `200` ile alır. Sonra hız sınırını sayarım, metin cevabıyla aynı sayaçtan.
+2. Cevabın kimliğini anahtardan türetirim (`uuid5`). Aynı istek media-jobs'ta ikinci bir iş açmaz, çünkü createJob cevap kimliğinde tekrarı tanıyor.
+3. media-jobs'ta işi açarım, kredi orada ayrılır. Kredi yetmezse, günlük sınır dolduysa ya da görsel modeli yoksa hiçbir şey yazmam ve billing'in kodunu olduğu gibi dönerim.
+4. Kullanıcı mesajını ve bekleyen cevabı sohbet kilidiyle tek transaction'da yazarım. Görselin ayarı iki satıra da girer, cevaba işin kimliği ve media-jobs'un seçtiği model yazılır. Sohbette açık bir cevap varsa ya da transaction'ın sonucu belli değilse işi iptal ederim, kredi geri döner.
+5. Görseli başlatırım. Başlatamazsam işi iptal ederim. Mesajı iptalin `media.failed` olayı kapatır, kullanıcı "Yeniden dene"yi görür.
+
+Görsel modeline yalnızca bu mesajın metni gider, sohbet geçmişi gitmez. Metin en fazla 4.000 karakter olabilir. Anahtarın denemesi iptal edildiyse ya da iş kapandıysa aynı anahtar `422 idempotency_key_reused` alır, arayüz yeni bir anahtarla gönderir. media-jobs cevap vermezse uç `503` döner. createJob 25 saniyeye kadar sürebildiği için media-jobs istemcisinin okuma süresi 30 saniye.
+
 ### Cevabı beğenme
 
 Beğenme ucu `api/messages.py` dosyasında, kodu `application/rate_answer.py` dosyasında. Tek uç üç işi de yapar: `like` beğenir, `dislike` beğenmez, `null` seçimi geri alır. Yeni seçim eskisinin yerine geçer.

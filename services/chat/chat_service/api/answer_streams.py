@@ -141,14 +141,14 @@ async def prepared(
     read: ReadMessages, owner: Owner, starting: Awaitable[StartedAnswer]
 ) -> StartedAnswer:
     try:
-        with _problems():
+        with answer_problems():
             return await starting
     except RequestReplayedError as error:
         raise await _replay(read, owner, error.answer_id) from None
 
 
 def request_key(
-    key: uuid.UUID, path: str, ids: Sequence[uuid.UUID], body: SendMessageBody | None
+    key: uuid.UUID, path: str, ids: Sequence[uuid.UUID], body: BaseModel | None
 ) -> RequestKey:
     """Aynı anahtarın aynı istekle gelip gelmediği bu hash'le anlaşılır (README, 3. bölüm)."""
     content = None if body is None else body.model_dump(mode="json")
@@ -167,7 +167,8 @@ async def _replay(read: ReadMessages, owner: Owner, answer_id: uuid.UUID) -> Exc
     return _AnswerReadyError(MessageBody.of(message))
 
 
-# Akıştan önceki hataların sözleşmedeki karşılıkları. Cevapta ek bilgi taşıyanlar _problems'ta.
+# Akıştan önceki hataların sözleşmedeki karşılıkları. Cevapta ek bilgi taşıyanlar
+# answer_problems'ta.
 _PLAIN_PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     ConversationNotFoundError: (404, "not_found"),
     MessageNotFoundError: (404, "not_found"),
@@ -184,7 +185,8 @@ _PLAIN_PROBLEMS: dict[type[Exception], tuple[int, str]] = {
 
 
 @contextmanager
-def _problems() -> Iterator[None]:
+def answer_problems() -> Iterator[None]:
+    """Cevap isteyen uçların ortak hata karşılıkları. Görsel uçları da kullanır (images.py)."""
     try:
         yield
     except tuple(_PLAIN_PROBLEMS) as error:

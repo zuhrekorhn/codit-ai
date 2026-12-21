@@ -194,6 +194,7 @@ class SqlConversationRepository:
                 seq=turn.seq,
                 role="user",
                 status="completed",
+                **_image_columns(turn.image),
             )
         )
         await _insert_answer(connection, conversation_id, turn, variant=1)
@@ -282,8 +283,17 @@ async def _insert_answer(
             task_type=selection.task_type,
             classifier_version=selection.classifier_version,
             reservation_id=answer.reservation_id,
+            media_job_id=answer.media_job_id,
+            **_image_columns(answer.image),
         )
     )
+
+
+def _image_columns(image: ImageOptions | None) -> dict[str, str | None]:
+    """Görselin ayarı hem kullanıcı mesajına hem cevaba yazılır (SCHEMA.md)."""
+    if image is None:
+        return {}
+    return {"image_aspect": image.aspect, "image_quality": image.quality}
 
 
 async def _check_not_moved_on(

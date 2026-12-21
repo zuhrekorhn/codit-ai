@@ -1,0 +1,187 @@
+"""Görsel isteği uçları. Veritabanı gerçek, Keycloak ve media-jobs sahte."""
+
+import json
+import uuid
+from collections.abc import AsyncIterator
+from typing import Any
+
+import httpx2
+import pytest
+from chat_contract import assert_matches
+from codit_platform.auth import User, current_user
+from fastapi import FastAPI
+from httpx2 import ASGITransport, AsyncClient, Response
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from chat_service.config import ChatApiSettings
+from chat_service.main import create_app
+
+pytestmark = pytest.mark.anyio
+WORKSPACE, MODEL, JOB = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+IMAGES = f"/v1/workspaces/{WORKSPACE}/conversations/images"
+BODY = {
+    "content": [{"type": "text", "text": "Kedi çiz"}],
+    "image": {"aspect": "square", "quality": "low"},
+}
+CONSENTS = frozenset({"terms:v2", "privacy_notice:v1"})
+
+
+def _job(message_id: str) -> dict[str, Any]:
+    return {
+        "id": str(JOB),
+        "message_id": message_id,
+        "conversation_id": str(uuid.uuid4()),
+        "workspace_id": str(WORKSPACE),
+        "model_id": str(MODEL),
+        "kind": "image",
+        "options": {"aspect": "square", "quality": "low"},
+        "status": "reserved",
+        "error_code": None,
+        "estimated_cost": 4_100_000,
+        "cost": None,
+        "platform_cost": None,
+        "file_ids": [],
+        "created_at": "2026-12-21T12:00:00Z",
+        "started_at": None,
+        "finished_at": None,
+    }
+
+
+class MediaJobs:
+    def __init__(self) -> None:
+        self.create: tuple[int, dict[str, Any] | None] = (201, None)
+        self.paths: list[str] = []
+
+    async def __call__(self, request: httpx2.Request) -> Response:
+        if request.url.host != "media-jobs":
+            return Response(200, json={"access_token": "servis-token", "expires_in": 300})
+        self.paths.append(request.url.path)
+        body = json.loads(request.content)
+        if request.url.path == "/internal/jobs":
+            status, problem = self.create
+            return Response(status, json=problem or _job(body["message_id"]))
+        if request.url.path == "/internal/jobs/start":
+            return Response(202, json=_job(body["message_id"]) | {"status": "running"})
+        return Response(204)
+
+
+@pytest.fixture
+def media_jobs() -> MediaJobs:
+    return MediaJobs()
+
+
+@pytest.fixture
+def app(settings: ChatApiSettings, media_jobs: MediaJobs) -> FastAPI:
+    app = create_app(settings, transport=httpx2.MockTransport(media_jobs))
+    app.dependency_overrides[current_user] = lambda: User(
+        uuid.uuid4(), frozenset({WORKSPACE}), frozenset(), CONSENTS
+    )
+    return app
+
+
+@pytest.fixture
+async def client(app: FastAPI, engine: AsyncEngine) -> AsyncIterator[AsyncClient]:
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app), base_url="http://chat") as client,
+    ):
+        yield client
+
+
+def _headers(key: uuid.UUID | None = None) -> dict[str, str]:
+    return {"Idempotency-Key": str(key or uuid.uuid4())}
+
+
+async def test_gorsel_sohbeti_bekleyen_cevapla_acilir(
+    client: AsyncClient, media_jobs: MediaJobs
+) -> None:
+    response = await client.post(IMAGES, json=BODY, headers=_headers())
+
+    assert response.status_code == 201
+    message = response.json()
+    assert_matches("Message", message)
+    assert (message["role"], message["kind"], message["status"]) == (
+        "assistant",
+        "image",
+        "pending",
+    )
+    assert (message["image"], message["files"], message["model_id"]) == (
+        {"aspect": "square", "quality": "low"},
+        [],
+        str(MODEL),
+    )
+    assert media_jobs.paths == ["/internal/jobs", "/internal/jobs/start"]
+
+
+async def test_tekrar_gelen_istek_ayni_mesaji_200_ile_alir(
+    client: AsyncClient, media_jobs: MediaJobs
+) -> None:
+    key = uuid.uuid4()
+    first = await client.post(IMAGES, json=BODY, headers=_headers(key))
+
+    again = await client.post(IMAGES, json=BODY, headers=_headers(key))
+
+    assert (again.status_code, again.json()["id"]) == (200, first.json()["id"])
+    assert media_jobs.paths.count("/internal/jobs") == 1
+
+
+async def test_var_olan_sohbete_gorsel_gonderilir(client: AsyncClient) -> None:
+    first = (await client.post(IMAGES, json=BODY, headers=_headers())).json()
+    url = f"/v1/workspaces/{WORKSPACE}/conversations/{first['conversation_id']}/images"
+
+    # İlk görsel hâlâ bekliyor.
+    response = await client.post(url, json=BODY, headers=_headers())
+
+    assert (response.status_code, response.json()["code"]) == (409, "answer_in_progress")
+    assert response.json()["message_id"] == first["id"]
+
+
+@pytest.mark.parametrize(
+    ("status", "problem", "code"),
+    [
+        (
+            402,
+            {"code": "insufficient_credit", "available_cost": 0, "required_cost": 9},
+            "insufficient_credit",
+        ),
+        (429, {"code": "daily_limit_reached", "available_cost": 0}, "daily_limit_reached"),
+        (422, {"code": "model_not_available"}, "model_not_available"),
+        (409, {"code": "job_cancelled"}, "idempotency_key_reused"),
+        (503, {"code": "service_unavailable"}, "service_unavailable"),
+    ],
+)
+async def test_media_jobs_retleri_sozlesmedeki_kodla_doner(
+    client: AsyncClient,
+    media_jobs: MediaJobs,
+    status: int,
+    problem: dict[str, Any],
+    code: str,
+) -> None:
+    media_jobs.create = (status, problem)
+
+    response = await client.post(IMAGES, json=BODY, headers=_headers())
+
+    assert response.json()["code"] == code
+    listed = await client.get(f"/v1/workspaces/{WORKSPACE}/conversations")
+    assert listed.json()["items"] == []
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        BODY | {"image": {"aspect": "wide", "quality": "low"}},
+        BODY | {"extra": 1},
+        {"content": [{"type": "text", "text": "a" * 4001}], "image": BODY["image"]},
+        {"content": [], "image": BODY["image"]},
+        {"content": [{"type": "text", "text": "a\ud800b"}], "image": BODY["image"]},
+    ],
+)
+async def test_gecersiz_istek_reddedilir(
+    client: AsyncClient, media_jobs: MediaJobs, body: dict[str, Any]
+) -> None:
+    # json.dumps vekil karakteri \ud800 kaçışıyla yazar, istemci de onu kodlayabilir.
+    headers = _headers() | {"Content-Type": "application/json"}
+    response = await client.post(IMAGES, content=json.dumps(body), headers=headers)
+
+    assert (response.status_code, response.json()["code"]) == (422, "validation_failed")
+    assert media_jobs.paths == []
