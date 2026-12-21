@@ -15,11 +15,17 @@ from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
 from media_jobs_service.adapters.billing_reservations import BillingReservations
+from media_jobs_service.adapters.file_cipher import AesFileCipher
 from media_jobs_service.adapters.model_media_costs import ModelMediaCosts
+from media_jobs_service.adapters.s3_file_store import S3FileStore, storage_client
 from media_jobs_service.adapters.sql_jobs import SqlJobs
+from media_jobs_service.adapters.sql_stored_files import SqlStoredFiles
+from media_jobs_service.adapters.storage_pool import StoragePool
+from media_jobs_service.api.files import files_router
 from media_jobs_service.api.internal_jobs import internal_jobs_router
 from media_jobs_service.application.cancel_job import CancelJob
 from media_jobs_service.application.create_job import CreateJob, Limits
+from media_jobs_service.application.read_file import ReadFile
 from media_jobs_service.application.read_job import ReadJob
 from media_jobs_service.config import MediaJobsApiSettings
 
@@ -40,6 +46,7 @@ def create_app(
     """Uygulamayı verilen ayarlarla kurar. Veritabanına ilk istekte bağlanır.
 
     /ready yalnızca veritabanını yoklar, depo düşünce bütün uçlar kapanmasın diye depoya bakmaz.
+    Ana anahtar ayarı okunamazsa servis açılmaz.
     transport ve limits yalnızca testlerde verilir. transport Keycloak, model ve billing'in
     yerine geçer.
     """
@@ -71,6 +78,17 @@ def create_app(
         read_timeout=CANCEL_READ_SECONDS,
         reset_timeout=1.0,
     )
+    # Depoya ilk istekte bağlanılır.
+    cipher = AesFileCipher(settings.master_keys)
+    pool = StoragePool(downloads=settings.max_downloads)
+    storage = storage_client(
+        endpoint=settings.storage_endpoint,
+        region=settings.storage_region,
+        addressing_style=settings.storage_addressing_style,
+        access_key=settings.storage_access_key.get_secret_value(),
+        secret_key=settings.storage_secret_key.get_secret_value(),
+    )
+    files = S3FileStore(storage, settings.storage_bucket, pool)
     jobs = SqlJobs(engine)
     reservations = BillingReservations(billing, cancelling=billing_cancels)
     create_job = CreateJob(
@@ -83,6 +101,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        pool.close()
+        storage.close()
         await model.aclose()
         await billing.aclose()
         await billing_cancels.aclose()
@@ -95,6 +115,7 @@ def create_app(
     app.include_router(
         internal_jobs_router(create_job, ReadJob(jobs), CancelJob(jobs, reservations))
     )
+    app.include_router(files_router(ReadFile(SqlStoredFiles(engine), files, cipher)))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app
