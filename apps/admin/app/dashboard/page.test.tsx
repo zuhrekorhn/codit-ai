@@ -73,6 +73,12 @@ test("bu ayın harcaması önceki dönemle birlikte görünür", async () => {
   expect(figure("İstek başına tutar")).toMatch(/^İstek başına tutar0,09 \$Önceki dönem 0,16 \$/);
 });
 
+test("görsel istekleri istek sayısının altında görünür", async () => {
+  await open({ now: () => Response.json(usageSummary({ request_count: 10, media_count: 3 })) });
+
+  expect(figure("İstek sayısı")).toMatch(/Bunun 3 tanesi görsel/);
+});
+
 test("harcama toplanabilen üç parçaya ayrılır", async () => {
   await open();
 

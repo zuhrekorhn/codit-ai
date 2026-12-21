@@ -72,6 +72,7 @@ async def test_kayit_sozlesmedeki_alanlarla_doner(admin_client: AsyncClient, sen
         "2026-12-10T09:00:00Z"
     )
     assert item == {
+        "source": "chat",
         "origin": "member",
         "status": "completed",
         "error_code": None,

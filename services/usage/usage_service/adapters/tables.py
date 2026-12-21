@@ -150,6 +150,9 @@ usage_daily = Table(
     _now("updated_at"),
     Column("estimated_cost", BigInteger, nullable=False),
     Column("unknown_cost_count", Integer, nullable=False),
+    # Tamamlanan görsel ve video istekleri. Token fiyatlı görselde unit_count boş kalır,
+    # görsel sayısı buradan gelir.
+    Column("media_count", Integer, nullable=False, server_default="0"),
     # NULLS NOT DISTINCT: boş kimlikler de birbirinin aynısı sayılır, yoksa her deneme
     # isteği kendi özet satırını açardı.
     UniqueConstraint("usage_date", "workspace_id", "model_id", postgresql_nulls_not_distinct=True),
@@ -157,6 +160,9 @@ usage_daily = Table(
     CheckConstraint("platform_cost <= total_cost", name="platform_cost"),
     CheckConstraint("estimated_cost <= total_cost", name="estimated_cost"),
     CheckConstraint("unknown_cost_count <= request_count", name="unknown_cost_count"),
+    CheckConstraint(
+        "media_count >= 0 AND media_count <= request_count - failed_count", name="media_count"
+    ),
     CheckConstraint(
         "LEAST(request_count, failed_count, input_tokens, output_tokens, unit_count,"
         " total_cost, platform_cost, estimated_cost, unknown_cost_count) >= 0",

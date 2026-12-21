@@ -10,6 +10,12 @@ export const ORIGIN_TEXT: Record<UsageRequest["origin"], string> = {
   admin: "Yönetici denemesi",
 };
 
+// Görsel ve video istekleri sohbet cevaplarıyla aynı listede durur, türü yanına yazılır.
+export function whoText(request: UsageRequest) {
+  const origin = ORIGIN_TEXT[request.origin];
+  return request.source === "media" ? `${origin}, görsel` : origin;
+}
+
 // Kodların anlamı contracts/events/README.md'de, "Hata kodları" bölümünde.
 const ERROR_TEXT: Record<string, string> = {
   provider_error: "Sağlayıcı hata verdi ya da cevap yarıda kaldı",

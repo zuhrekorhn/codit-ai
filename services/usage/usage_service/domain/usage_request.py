@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Literal
 
 from usage_service.domain.date_range import DateRange
-from usage_service.domain.usage_record import FinishReason, SelectionMode, Status
+from usage_service.domain.usage_record import FinishReason, SelectionMode, Source, Status
 
 Origin = Literal["member", "trial", "deleted", "admin"]
 
@@ -27,6 +27,7 @@ class UsageRequest:
 
     id: uuid.UUID
     occurred_at: datetime
+    source: Source
     origin: Origin
     status: Status
     error_code: str | None

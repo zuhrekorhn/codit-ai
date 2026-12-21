@@ -135,6 +135,7 @@ def _totals(rows: Sequence[Any]) -> dict[str, int]:
         "request_count": len(users),
         "failed_count": sum(row.status == "failed" for row in users),
         "admin_count": len(tries),
+        "media_count": sum(row.source == "media" and row.status == "completed" for row in users),
         "input_tokens": sum(row.input_tokens or 0 for row in rows),
         "output_tokens": sum(row.output_tokens or 0 for row in rows),
         "total_cost": sum(row.cost for row in rows),

@@ -16,6 +16,8 @@ class UsageTotals:
     request_count: int = 0
     failed_count: int = 0
     admin_count: int = 0
+    # request_count'un içindedir: tamamlanan görsel ve video istekleri.
+    media_count: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
     total_cost: int = 0

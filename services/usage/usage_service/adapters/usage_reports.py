@@ -44,6 +44,7 @@ class SqlUsageReports:
                         "platform_cost",
                         "estimated_cost",
                         "unknown_cost_count",
+                        "media_count",
                     )
                 ),
             )

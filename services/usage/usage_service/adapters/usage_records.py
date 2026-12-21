@@ -22,6 +22,7 @@ DAY_TOTALS = (
     "platform_cost",
     "estimated_cost",
     "unknown_cost_count",
+    "media_count",
 )
 
 
@@ -66,5 +67,6 @@ class SqlUsageRecords:
             platform_cost=record.platform_cost,
             estimated_cost=record.estimated_cost,
             unknown_cost_count=1 if UNKNOWN_COST in record.cost_notes else 0,
+            media_count=1 if record.source == "media" and record.status == "completed" else 0,
         )
         await self._session.execute(add_to_existing_day(statement))

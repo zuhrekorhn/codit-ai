@@ -8,7 +8,7 @@ import type { UsageRequest } from "@codit/api-client";
 
 import { costNoteText } from "@/lib/cost-notes";
 import { detailsOf } from "@/lib/request-details";
-import { costOf, durationText, ORIGIN_TEXT, resultOf } from "@/lib/request-text";
+import { costOf, durationText, resultOf, whoText } from "@/lib/request-text";
 import { timeText } from "@/lib/time-text";
 
 import { Badge } from "./status-badge";
@@ -55,7 +55,7 @@ function RequestRow({ request, names }: RowProps) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const { occurred_at: time, model_id: id } = request;
-  const origin = ORIGIN_TEXT[request.origin];
+  const origin = whoText(request);
   const model = id === null ? "Model seçilmedi" : (names.get(id) ?? id);
   const duration = durationText(request.latency_ms);
   const { amount, note } = costOf(request);

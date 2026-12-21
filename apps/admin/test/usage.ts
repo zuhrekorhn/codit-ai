@@ -12,6 +12,7 @@ export function usageTotals(changes: Partial<UsageTotals> = {}): UsageTotals {
     request_count: 0,
     failed_count: 0,
     admin_count: 0,
+    media_count: 0,
     input_tokens: 0,
     output_tokens: 0,
     total_cost: 0,
@@ -27,6 +28,7 @@ export function usageRequest(changes: Partial<UsageRequest> = {}): UsageRequest 
   return {
     id: "r1",
     occurred_at: "2026-12-18T12:20:00Z",
+    source: "chat",
     origin: "member",
     status: "completed",
     error_code: null,
