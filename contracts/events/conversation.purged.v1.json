@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "conversation.purged.v1.json",
+  "title": "conversation.purged v1",
+  "description": "Bir üye sohbeti chat'ten kalıcı olarak silindi. Yayınlayan: chat. Dinleyen: media-jobs. Kullanıcının geri alınabilen silmesi değil, 30 gün sonraki ya da hesap silinince yapılan kalıcı silmedir. Olay silmeyle aynı transaction'da yazılır. Hesap silmeden gelen sohbetler de bu olayı yayınlar. chat, kendinde bulunmayan bir sohbet için olayı sonradan yeniden de yayınlayabilir. Misafir sohbetleri olay yayınlamaz, çünkü misafir görsel oluşturamaz.",
+  "allOf": [{ "$ref": "envelope.schema.json" }],
+  "properties": {
+    "event_type": { "const": "conversation.purged" },
+    "event_version": { "const": 1 },
+    "producer": { "const": "chat" },
+    "payload": {
+      "type": "object",
+      "required": ["conversation_id", "workspace_id"],
+      "properties": {
+        "conversation_id": { "type": "string", "format": "uuid" },
+        "workspace_id": { "type": "string", "format": "uuid", "description": "Sohbetin çalışma alanı. Dinleyen servis yalnızca bu alana ait kayıtları siler." }
+      }
+    }
+  }
+}
