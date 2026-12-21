@@ -5,12 +5,14 @@ eski istek anahtarları, gönderilmiş ve işlenmiş olaylar.
 Süreler services/chat/SCHEMA.md'de. Satırlar şifresi açılmadan silinir, ana anahtar gerekmez.
 """
 
+import uuid
 from collections.abc import Mapping
 from datetime import timedelta
 
 from codit_platform.cleanup import DeleteBatch, delete_old_rows, sent_events
 from codit_platform.cleanup import processed_events as old_processed_events
 from codit_platform.deleted_accounts import may_get_late_data, old_deleted_accounts
+from codit_platform.outbox import write_event
 from sqlalchemy import ColumnElement, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -68,7 +70,11 @@ def _delete_late_conversations(engine: AsyncEngine) -> DeleteBatch:
 
 
 def _purge_conversations(engine: AsyncEngine, is_due: ColumnElement[bool]) -> DeleteBatch:
-    """Zamanı gelen sohbetleri, onlara bağlı bütün satırlarla birlikte siler."""
+    """Zamanı gelen sohbetleri, onlara bağlı bütün satırlarla birlikte siler.
+
+    Üye sohbeti için aynı transaction'da conversation.purged yazılır, media-jobs görselleri siler.
+    Misafir görsel oluşturamaz, sohbetinin başka serviste verisi yoktur.
+    """
     # Cevabı hâlâ açık olan sohbet bekler. Silinseydi cevabın olayı hiç yayınlanmazdı.
     has_open_answer = (
         select(messages.c.id)
@@ -81,17 +87,18 @@ def _purge_conversations(engine: AsyncEngine, is_due: ColumnElement[bool]) -> De
 
     async def purge_batch() -> int:
         due = (
-            select(conversations.c.id)
+            select(conversations.c.id, conversations.c.workspace_id)
             .where(is_due, ~has_open_answer)
             .order_by(conversations.c.created_at)
             .limit(CONVERSATION_BATCH)
             # Worker'ın başka bir kopyası aynı sohbetleri siliyorsa onlar atlanır.
             .with_for_update(skip_locked=True)
         )
-        async with engine.begin() as connection:
-            ids = (await connection.execute(due)).scalars().all()
-            if not ids:
+        async with AsyncSession(engine) as session, session.begin():
+            rows = (await session.execute(due)).all()
+            if not rows:
                 return 0
+            ids = [row.id for row in rows]
             doomed = select(messages.c.id).where(messages.c.conversation_id.in_(ids))
             # Başka satırların gösterdiği satır en son silinir.
             for statement in (
@@ -102,7 +109,22 @@ def _purge_conversations(engine: AsyncEngine, is_due: ColumnElement[bool]) -> De
                 delete(messages).where(messages.c.conversation_id.in_(ids)),
                 delete(conversations).where(conversations.c.id.in_(ids)),
             ):
-                await connection.execute(statement)
+                await session.execute(statement)
+            for row in rows:
+                if row.workspace_id is not None:
+                    await _write_purged(session, row.id, row.workspace_id)
         return len(ids)
 
     return purge_batch
+
+
+async def _write_purged(
+    session: AsyncSession, conversation_id: uuid.UUID, workspace_id: uuid.UUID
+) -> None:
+    await write_event(
+        session,
+        outbox,
+        event_type="conversation.purged",
+        event_version=1,
+        payload={"conversation_id": str(conversation_id), "workspace_id": str(workspace_id)},
+    )

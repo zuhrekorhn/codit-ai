@@ -1,11 +1,15 @@
 """Silinme zamanı gelen sohbetlerin ve eski istek anahtarlarının gerçek PostgreSQL'de silinmesi."""
 
 import asyncio
+import json
 import uuid
 from datetime import timedelta
+from pathlib import Path
+from typing import Any
 
 import pytest
 from codit_platform.cleanup import clean_up
+from jsonschema import Draft202012Validator
 from sqlalchemy import Table, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -21,6 +25,7 @@ from chat_service.adapters.tables import (
     message_contents,
     message_ratings,
     messages,
+    outbox,
     processed_events,
 )
 from chat_service.domain.completion import AnswerDone
@@ -38,6 +43,7 @@ pytestmark = pytest.mark.anyio
 MODEL = uuid.uuid4()
 DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
 HOUR = timedelta(hours=1)
+EVENTS = Path(__file__).parents[3] / "contracts" / "events"
 
 
 class Chats:
@@ -193,3 +199,54 @@ async def test_islenmis_olay_kaydi_doksan_gun_sonra_silinir(
     await chats.clean_up()
 
     assert await chats.count(processed_events) == 1
+
+
+async def _purged_events(engine: AsyncEngine) -> list[dict[str, Any]]:
+    schema = json.loads((EVENTS / "conversation.purged.v1.json").read_text(encoding="utf-8"))
+    validator = Draft202012Validator(
+        schema["properties"]["payload"], format_checker=Draft202012Validator.FORMAT_CHECKER
+    )
+    async with engine.connect() as connection:
+        query = select(outbox.c.payload).where(outbox.c.event_type == "conversation.purged")
+        payloads = list((await connection.execute(query)).scalars())
+    for payload in payloads:
+        validator.validate(payload)
+    return payloads
+
+
+async def test_kalici_silinen_uye_sohbeti_icin_olay_yazilir(
+    engine: AsyncEngine, chats: Chats
+) -> None:
+    owner = Member(uuid.uuid4(), uuid.uuid4())
+    purged = await chats.add(purge_in=-HOUR, owner=owner)
+    await chats.add(purge_in=HOUR, owner=owner)
+    await chats.add(owner=owner)
+
+    await chats.clean_up()
+
+    assert await _purged_events(engine) == [
+        {"conversation_id": str(purged), "workspace_id": str(owner.workspace_id)}
+    ]
+
+
+async def test_misafir_sohbeti_silinince_olay_yazilmaz(engine: AsyncEngine, chats: Chats) -> None:
+    # Misafir görsel oluşturamaz, sohbetinin media-jobs'ta verisi olmaz.
+    await chats.add(owner=Guest(uuid.uuid4()), age=timedelta(days=8))
+
+    await chats.clean_up()
+
+    assert await chats.conversations() == set()
+    assert await _purged_events(engine) == []
+
+
+async def test_bekleyen_cevabi_olan_sohbet_silinmez_olay_da_yazilmaz(
+    engine: AsyncEngine, chats: Chats
+) -> None:
+    # Görsel mesajı olayı gelene kadar bekler. Sohbet o zamana kadar silinmez, böylece sohbet
+    # silindikten sonra görsel dosyası gelmez (#356).
+    waiting = await chats.add(purge_in=-HOUR, answered=False)
+
+    await chats.clean_up()
+
+    assert await chats.conversations() == {waiting}
+    assert await _purged_events(engine) == []
