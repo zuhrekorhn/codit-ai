@@ -54,7 +54,7 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
         name="Kayıt türü"
         current={href}
         items={[
-          { href: HREF, name: "Modeller ve kurallar" },
+          { href: HREF, name: "Modeller, kurallar ve promptlar" },
           { href: CREDITS_HREF, name: "Krediler ve sınırlar" },
         ]}
       />

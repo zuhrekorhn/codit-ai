@@ -37,3 +37,22 @@ export function lineDiff(before: string, after: string): DiffLine[] {
 function lines(text: string) {
   return text === "" ? [] : text.replaceAll("\r\n", "\n").split("\n");
 }
+
+export type ShownLine = DiffLine | { kind: "skipped"; count: number };
+
+// Değişikliğin çevresinde context kadar ortak satır bırakır, uzun ortak bölümleri tek satıra indirir.
+// Değişiklik uzun metnin sonundaysa da ilk bakışta görünür.
+export function aroundChanges(diff: DiffLine[], context: number): ShownLine[] {
+  const isNear = (index: number) =>
+    diff
+      .slice(Math.max(0, index - context), index + context + 1)
+      .some(({ kind }) => kind !== "same");
+  const shown: ShownLine[] = [];
+  diff.forEach((line, index) => {
+    if (line.kind !== "same" || isNear(index)) return shown.push(line);
+    const last = shown.at(-1);
+    if (last?.kind === "skipped") last.count++;
+    else shown.push({ kind: "skipped", count: 1 });
+  });
+  return shown;
+}

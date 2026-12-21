@@ -1,7 +1,7 @@
 // Satır farkının testleri.
 import { expect, test } from "vitest";
 
-import { lineDiff } from "./line-diff";
+import { aroundChanges, lineDiff } from "./line-diff";
 
 const short = (before: string, after: string) =>
   lineDiff(before, after).map(
@@ -23,4 +23,15 @@ test("araya giren ve sondan çıkan satırlar bulunur", () => {
 test("boş metinle fark bütün satırlardır", () => {
   expect(short("", "a\nb")).toEqual(["+a", "+b"]);
   expect(short("a", "")).toEqual(["-a"]);
+});
+
+test("değişikliğin uzağındaki ortak satırlar tek satıra iner", () => {
+  const diff = lineDiff("a\nb\nc\nd\ne\nf", "a\nb\nc\nd\ne\nF");
+
+  expect(aroundChanges(diff, 1)).toEqual([
+    { kind: "skipped", count: 4 },
+    { kind: "same", text: "e" },
+    { kind: "removed", text: "f" },
+    { kind: "added", text: "F" },
+  ]);
 });
