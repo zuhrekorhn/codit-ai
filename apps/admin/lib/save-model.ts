@@ -3,6 +3,14 @@ import type { Problem } from "@codit/api-client";
 import { browserClient } from "@codit/api-client/browser";
 
 import { type Failure, TIMEOUT_MS } from "./failure";
+import {
+  fieldName,
+  type ImageOption,
+  KEYS,
+  type OptionErrors,
+  type OptionKey,
+  UNMEASURED_IN_ACTIVE,
+} from "./image-options";
 import type { FieldErrors, ModelChanges, NewModel } from "./model-form";
 import type { NewPrice } from "./price-form";
 
@@ -51,7 +59,7 @@ const FIELDS = [
 ] as const;
 
 // fields: hata formdaki bir alana ait. failure: hiçbir alana ait değil.
-export type NotSaved = { fields: FieldErrors } | { failure: Failure };
+export type NotSaved<E = FieldErrors> = { fields: E } | { failure: Failure };
 
 // Başarılıysa null döner.
 export async function saveModel(id: string, changes: ModelChanges): Promise<NotSaved | null> {
@@ -95,6 +103,51 @@ export async function addPrice(id: string, price: NewPrice): Promise<NotSaved | 
   }
 }
 
+// Tablo baştan yazılır, aynı tabloyu iki kez kaydetmek zarar vermez.
+export async function saveImageOptions(
+  id: string,
+  rows: ImageOption[],
+): Promise<NotSaved<OptionErrors> | null> {
+  try {
+    const { error, response } = await browserClient().PUT(
+      "/v1/admin/models/{model_id}/image-options",
+      {
+        params: { path: { model_id: id } },
+        body: { image_options: rows },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      },
+    );
+    if (response.ok) return null;
+    const fields = optionErrors(error);
+    if (Object.keys(fields).length > 0) return { fields };
+    if (error?.code === "kind_mismatch")
+      return failed("Bu modelin boyut tablosu panelden yazılmıyor.");
+    return failed(FAILED[response.status] ?? MAYBE_SAVED, response.status === 401);
+  } catch {
+    return failed(MAYBE_SAVED);
+  }
+}
+
+// Panel her zaman altı satırı aynı sırayla gönderir, satırın yeri servisin hatasında da aynıdır.
+function optionErrors(problem: (Problem & { rows?: OptionKey[] }) | undefined): OptionErrors {
+  const errors: OptionErrors = {};
+  // Açık modelde ölçülmemiş satır. Panel bunu göndermeden önce de söyler, model bu arada açılmış olabilir.
+  for (const { aspect, quality } of problem?.rows ?? []) {
+    errors[fieldName(aspect, quality, "measured")] = UNMEASURED_IN_ACTIVE;
+  }
+  for (const { field } of problem?.errors ?? []) {
+    const [, index, part] = /^image_options\[(\d+)\](?:\.(\w+))?$/.exec(field) ?? [];
+    const key = index === undefined ? undefined : KEYS[Number(index)];
+    if (!key) continue;
+    // Parçası yazılmayan hata satırın kendisine ait: genişlik ve yükseklik orana uymuyor.
+    const shown = PARTS.find((name) => name === part) ?? "height";
+    errors[fieldName(key.aspect, key.quality, shown)] = "Servis bu değeri kabul etmedi.";
+  }
+  return errors;
+}
+
+const PARTS = ["width", "height", "expected_output_tokens", "measured"] as const;
+
 function notSaved(status: number, problem: Problem | undefined, unknown: string): NotSaved {
   const fields = fieldErrors(problem);
   if (Object.keys(fields).length > 0) return { fields };
@@ -119,6 +172,6 @@ function fieldErrors(problem: Problem | undefined): FieldErrors {
   );
 }
 
-function failed(text: string, signedOut = false): NotSaved {
+function failed(text: string, signedOut = false): { failure: Failure } {
   return { failure: { text, signedOut } };
 }
