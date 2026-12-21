@@ -15,3 +15,8 @@ class JobNotFoundError(Exception):
 
 class JobStartedError(Exception):
     """İş başladı, görsel durdurulamaz (409 job_started)."""
+
+
+class MediaFileNotFoundError(Exception):
+    """Dosya yok, başka çalışma alanının, silinmiş ya da okunamıyor (404). Adı yerleşik
+    FileNotFoundError ile karışmasın diye böyle."""

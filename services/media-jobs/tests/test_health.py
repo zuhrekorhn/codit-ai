@@ -64,15 +64,15 @@ def test_olmayan_adres_ortak_hata_bicimiyle_doner(settings: MediaJobsApiSettings
     assert response.json()["code"] == "not_found"
 
 
-def test_dosya_ucu_henuz_yazilmadi_ama_gecitten_gelen_istek_ortak_hatayla_doner(
+def test_gecitten_gelen_tokensiz_dosya_istegi_ortak_hatayla_doner(
     settings: MediaJobsApiSettings,
 ) -> None:
     # Traefik bu yolu media-jobs'a yönlendiriyor (tests/infra/test_traefik_routes.py).
-    # Uç gelene kadar cevap 404 problem+json olmalı, çıplak bir hata sayfası değil.
+    # Cevap çıplak bir hata sayfası değil, 401 problem+json olmalı.
     response = TestClient(create_app(settings)).get(
         "/v1/workspaces/018f0000-0000-7000-8000-000000000002/files/"
         "018f0000-0000-7000-8000-000000000003/content"
     )
 
-    assert response.status_code == 404
+    assert response.status_code == 401
     assert response.headers["content-type"] == "application/problem+json"
