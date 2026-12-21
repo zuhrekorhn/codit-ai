@@ -8,6 +8,7 @@ import { RuleCard } from "@/components/rule-card";
 import { loadAdmin } from "@/lib/admin";
 import type { LoadFailure } from "@/lib/load-failure";
 import { loadModels } from "@/lib/models";
+import { IMAGE_RULE } from "@/lib/rule-text";
 import { loadRules } from "@/lib/rules";
 
 const TITLE = "Kurallar";
@@ -29,11 +30,11 @@ export default async function Page() {
       description="Kullanıcı modeli kendisi seçmediğinde soruyu hangi modelin cevaplayacağına bu kurallar karar verir."
     >
       <div className="flex max-w-3xl flex-col gap-4">
-        {loadedRules.rules.map((rule) => (
+        {withImageRule(loadedRules.rules).map((rule) => (
           <RuleCard
             key={rule.task_type}
             rule={rule}
-            models={choicesFor(rule, loadedModels.models)}
+            models={choicesFor(rule.task_type, loadedModels.models)}
           />
         ))}
       </div>
@@ -45,8 +46,14 @@ function Failed({ status }: { status: LoadFailure }) {
   return <LoadFailed current="/kurallar" status={status} title={TITLE} retryHref="/kurallar" />;
 }
 
-// Kurala yalnızca aktif ve aynı türde modeller yazılabilir.
-function choicesFor(rule: RoutingRule, models: AdminModel[]) {
-  const kind = models.find(({ id }) => id === rule.primary_model_id)?.kind;
+// Görselin kuralı yoksa da kartı görünür, admin ilk modeli oradan seçer.
+function withImageRule(rules: RoutingRule[]) {
+  if (rules.some(({ task_type }) => task_type === IMAGE_RULE)) return rules;
+  return [...rules, { task_type: IMAGE_RULE, primary_model_id: null, fallback_model_id: null }];
+}
+
+// Kurala yalnızca aktif modeller yazılabilir. Görselin kuralında görsel, öbür kurallarda metin modeli.
+function choicesFor(taskType: string, models: AdminModel[]) {
+  const kind = taskType === IMAGE_RULE ? "image" : "text";
   return models.filter((model) => model.status === "active" && model.kind === kind);
 }

@@ -10,7 +10,14 @@ const TEXT: Record<string, RuleText> = {
     name: "Ücretsiz deneme",
     note: "Üye olmayan ziyaretçinin ilk sorusunu bu model cevaplayacak. Ücretsiz deneme henüz açık değil.",
   },
+  image: {
+    name: "Görsel",
+    note: "Kullanıcı sohbette görsel istediğinde bu model çizer. Görselde yedek model yok, çizilemeyen görsel başka modelle tekrar denenmez.",
+  },
 };
+
+// Görselin kuralı. Servis onda yalnızca görsel modeline izin verir, yedek modele izin vermez.
+export const IMAGE_RULE = "image";
 
 // Panelin tanımadığı görev türü kendi adıyla görünür.
 export const ruleText = (taskType: string): RuleText =>
