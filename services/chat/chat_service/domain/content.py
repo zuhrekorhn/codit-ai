@@ -10,7 +10,7 @@ GUEST_MAX_CHARACTERS = 4_000
 GUEST_MAX_OUTPUT_TOKENS = 1_000
 TITLE_CHARACTERS = 50
 
-ContentErrorCode = Literal["empty", "too_long", "too_many_parts"]
+ContentErrorCode = Literal["empty", "too_long", "too_many_parts", "invalid"]
 
 
 @dataclass(frozen=True)
@@ -44,8 +44,19 @@ def check_user_content(content: Content, max_characters: int = MAX_CHARACTERS) -
     for position, part in enumerate(content):
         if not part.text.strip():
             raise InvalidContentError("empty", position)
+        if not _is_utf8(part.text):
+            raise InvalidContentError("invalid", position)
     if sum(len(part.text) for part in content) > max_characters:
         raise InvalidContentError("too_long")
+
+
+def _is_utf8(text: str) -> bool:
+    """Tek başına vekil karakter (lone surrogate) JSON'da yazılabilir ama UTF-8'e çevrilemez."""
+    try:
+        text.encode()
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def title_from(content: Content) -> str:

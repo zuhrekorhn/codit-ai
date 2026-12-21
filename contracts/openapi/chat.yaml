@@ -82,7 +82,8 @@ info:
     free_message_too_expensive, spending_capacity_busy (429, günlük harcama freni, bkz. billing.yaml), trial_session_claimed
     (401, misafir oturumu bu arada bir hesaba bağlandı; arayüz girişe yönlendirir).
     Doğrulama hatalarında errors[] içindeki kodlar:
-    empty, too_long, too_many_parts, unsupported_content_type. Akış başladıktan
+    empty, too_long, too_many_parts, unsupported_content_type, invalid (metin UTF-8'e
+    çevrilemiyor, ör. tek başına vekil karakter). Akış başladıktan
     sonraki error olayı kodları: provider_error, timeout, connection_lost (chat ile
     model arasındaki bağlantı koptu; kullanıcının bağlantısının kopması hata değildir),
     model_unavailable (model servisi cevap isteğini kabul etmedi), interrupted (cevap

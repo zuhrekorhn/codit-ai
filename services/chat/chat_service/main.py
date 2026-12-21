@@ -28,6 +28,7 @@ from chat_service.adapters.conversation_claims import SqlConversationClaims
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.env_master_key import EnvMasterKey
+from chat_service.adapters.media_jobs_images import HttpImageJobs
 from chat_service.adapters.message_ratings import SqlMessageRatings
 from chat_service.adapters.messages import SqlMessageReader
 from chat_service.adapters.model_service import HttpModelService
@@ -35,6 +36,7 @@ from chat_service.adapters.saved_conversations import SqlSavedConversations
 from chat_service.api.answer_streams import add_answer_handlers
 from chat_service.api.answers import answers_router
 from chat_service.api.conversations import conversations_router
+from chat_service.api.images import images_router
 from chat_service.api.limits import limits_router
 from chat_service.api.messages import messages_router
 from chat_service.api.trial import (
@@ -49,8 +51,12 @@ from chat_service.application.claim_conversations import ClaimConversations
 from chat_service.application.manage_conversations import ManageConversations
 from chat_service.application.rate_answer import RateAnswer
 from chat_service.application.read_messages import ReadMessages
+from chat_service.application.send_image import SendImage
 from chat_service.application.send_message import ANSWER_DEADLINE, SendMessage
 from chat_service.config import ChatApiSettings
+
+# media-jobs'un createJob ucu en geç ~25 saniyede döner, okuma süresi ondan biraz uzun.
+MEDIA_JOBS_READ_SECONDS = 30.0
 
 
 def create_app(
@@ -91,6 +97,14 @@ def create_app(
         "model", str(settings.model_url), auth=token, transport=transport, reset_timeout=1.0
     )
     model_service = HttpModelService(model, spending=model_spending)
+    # createJob 25 saniyeye kadar sürebilir (media-jobs.yaml).
+    media_jobs = ServiceClient(
+        "media-jobs",
+        str(settings.media_jobs_url),
+        auth=token,
+        transport=transport,
+        read_timeout=MEDIA_JOBS_READ_SECONDS,
+    )
     answers = SqlAnswerRepository(engine, cipher)
     limits = limits or ProducerLimits(max_answers=settings.max_answers)
     producers = AnswerProducers(model_service, answers, limits)
@@ -109,6 +123,10 @@ def create_app(
         clock=lambda: datetime.now(UTC),
     )
 
+    send_image = SendImage(
+        SqlConversationRepository(engine, cipher), HttpImageJobs(media_jobs), answer_limit
+    )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         try:
@@ -124,6 +142,7 @@ def create_app(
             await account.aclose()
             await billing.aclose()
             await billing_cancels.aclose()
+            await media_jobs.aclose()
             await keycloak.aclose()
             await engine.dispose()
 
@@ -135,6 +154,7 @@ def create_app(
     app.include_router(conversations_router(manage))
     app.include_router(messages_router(read, cancel, RateAnswer(read, SqlMessageRatings(engine))))
     app.include_router(answers_router(send, read, settings.required_consents))
+    app.include_router(images_router(send_image, read, settings.required_consents))
     guest = GuestAccess(SignedTrialTokens(account))
     app.include_router(trial_answers_router(send, read, guest))
     app.include_router(trial_messages_router(read, cancel, manage, guest))
