@@ -127,6 +127,27 @@ Cevabı yeniden üretirse yeni cevap seçimsiz gelir. Eski cevaba dönünce orad
 
 **Bakılacak dosyalar:** [answer.ts](../apps/web/lib/answer.ts), [answer_producer.py](../services/chat/chat_service/application/answer_producer.py), [ADR 0011](adr/0011-akan-cevap.md)
 
+### Görsel oluşturma
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | Yazı kutusundaki "+" düğmesine basar ve "Görsel oluştur"u seçer. Kutuda "Görsel" çipi ve "Kare · Orta" ayar çipi çıkar, model seçicinin yerinde "~44,5 kredi" gibi yaklaşık tutar görünür. | Arayüz altı ayarın tutarını `media-jobs`'tan bir kez alır. `media-jobs` tutarı `model`'in boyut tablosundan ve `billing`'in kredi çevirisinden hesaplar. |
+| 2 | İsterse ayar çipinden oranı (Kare, Yatay, Dikey) ve kaliteyi (Düşük, Orta) değiştirir. Görseli anlatır ve gönderir. | `chat` `media-jobs`'ta işi açar, `billing` krediden yer ayırır. `chat` soruyu ve bekleyen cevabı kaydeder, sonra işi başlatır. |
+| 3 | Seçtiği oranda bir kartta "Görsel oluşturuluyor… 8 sn" yazısını görür. Bu sırada yazabilir ama gönderemez, durdur düğmesi yoktur. | `media-jobs` görseli LiteLLM'den ister, şifreleyip depoya yazar ve `media.completed` olayını yayınlar. `chat` olayla mesajı kapatır, `billing` krediyi düşer, `usage` kayda yazar. |
+| 4 | Görsel gelir. Üstüne gelince "İndir" ve "Büyüt" çıkar. Büyüt görseli büyük bir pencerede açar. | Tarayıcı görseli kendi sitemizden, oturum çereziyle okur. Başka bir çalışma alanından aynı dosya 404 alır. |
+| 5 | Beğenmezse "Yeniden oluştur"a basar. Aynı metin ve ayarla yeni bir görsel gelir, eskisine oklarla dönebilir. | Her sürüm ayrı bir iştir ve ayrıca ücretlendirilir. |
+
+Mod kapatılana kadar açık kalır, başka bir sohbete geçince kapanır. Görsel modu açıkken model seçilmez, görsel kuralındaki model kullanılır.
+
+**Bir şey ters giderse:**
+- İstek içerik kurallarına takılırsa "Bu görseli oluşturamadım, istek içerik kurallarına takıldı. İsteği değiştirip yeniden deneyebilirsin. Kredin düşmedi." yazısını görür.
+- Sağlayıcı hata verirse ya da süre dolarsa "Görsel oluşturulamadı. Kredin düşmedi." yazısını ve "Yeniden dene" düğmesini görür.
+- Kredisi yetmezse metin sorusundaki gibi kredi uyarısını görür, isteği kutuda kalır.
+- Sayfayı yenilerse kart süreyi kaldığı yerden sayar ve görsel gelince görünür. Olay hiç gelmezse `chat-worker`'ın bekçisi 3 dakika sonra işin sonucunu `media-jobs`'tan okur.
+- Misafir "Görsel oluştur"a basarsa "Görsel oluşturmak için üye ol" penceresi açılır.
+
+**Bakılacak dosyalar:** [image-mode.tsx](../apps/web/components/image-mode.tsx), [image-answer.tsx](../apps/web/components/image-answer.tsx), [send_image.py](../services/chat/chat_service/application/send_image.py), [close_waiting_images.py](../services/chat/chat_service/application/close_waiting_images.py), [ADR 0015](adr/0015-gorsel-isleri-ve-dosyalar.md)
+
 ## 4. Sohbet silme
 
 | Ne zaman | Ayşe ne görür | Arkada ne olur |

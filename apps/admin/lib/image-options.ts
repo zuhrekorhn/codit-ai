@@ -46,7 +46,7 @@ export type Draft = {
   measured: boolean;
 };
 
-// #350'de gpt-image-2.6-flare ile ölçülen görsel token'ları. Öbür üç satır ölçülmedi.
+// gpt-image-2.6-flare ile ölçülen görsel token'ları. İlk üçü #350'de, diğerleri #640'ta ölçüldü.
 const FLARE = "gpt-image-2.6-flare";
 const FLARE_SIZES: Record<Aspect, [number, number]> = {
   square: [1024, 1024],
@@ -57,12 +57,15 @@ const FLARE_TOKENS: Partial<Record<`${Aspect}.${Quality}`, number>> = {
   "square.low": 824,
   "square.medium": 1449,
   "landscape.medium": 1132,
+  "landscape.low": 664,
+  "portrait.low": 664,
+  "portrait.medium": 1132,
 };
 
 const isFlare = (model: AdminModel) =>
   model.gateway_model_name === FLARE || model.gateway_model_name.endsWith(`/${FLARE}`);
 
-// Tablo kayıtlıysa onu, değilse gpt-image-2.6-flare'de #350'nin ölçümünü, başka modelde boşluğu verir.
+// Tablo kayıtlıysa onu, değilse gpt-image-2.6-flare'de ölçülen değerleri, başka modelde boşluğu verir.
 export function startingRows(model: AdminModel): Draft[] {
   return KEYS.map(({ aspect, quality }) => {
     const saved = model.image_options.find(
