@@ -15,9 +15,9 @@ ROOT = Path(__file__).resolve().parents[2]
 COMPOSE_FILE = ROOT / "compose.yaml"
 ENTRYPOINT = ROOT / "infra" / "storage" / "entrypoint.sh"
 
-# storage ağına katılabilecek servisler. #353'te media-jobs eklenecek. Başka bir servis eklenirse
-# iç portlara kimliksiz ulaşabilir.
-STORAGE_NETWORK_MEMBERS = {"storage"}
+# storage ağına katılabilecek servisler. Başka bir servis eklenirse iç portlara kimliksiz
+# ulaşabilir.
+STORAGE_NETWORK_MEMBERS = {"storage", "media-jobs"}
 
 DISABLED_PARTS = {
     "-master.telemetry=false",

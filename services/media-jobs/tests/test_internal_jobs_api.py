@@ -141,6 +141,10 @@ def connect(engine: AsyncEngine, services: Services) -> Connect:
                 "KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET": "sir",
                 "MODEL_URL": "http://model",
                 "BILLING_URL": "http://billing",
+                "MEDIA_JOBS_STORAGE_ENDPOINT": "http://127.0.0.1:1",
+                "MEDIA_JOBS_STORAGE_ACCESS_KEY": "yok",
+                "MEDIA_JOBS_STORAGE_SECRET_KEY": "yok",
+                "MEDIA_JOBS_MASTER_KEYS": "mk1=" + "A" * 43 + "=",
             }
         )
         app = create_app(
