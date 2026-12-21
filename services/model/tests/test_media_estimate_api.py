@@ -112,7 +112,10 @@ def _body(model_id: str | None = None, **changes: Any) -> dict[str, Any]:
 
 def _validate(answer: dict[str, Any]) -> None:
     registry: Registry[Any] = Registry().with_resources(
-        (f"https://contracts/{name}", DRAFT202012.create_resource(yaml.safe_load(path.read_text())))
+        (
+            f"https://contracts/{name}",
+            DRAFT202012.create_resource(yaml.safe_load(path.read_text(encoding="utf-8"))),
+        )
         for name, path in ((p.name, p) for p in CONTRACTS.glob("*.yaml"))
     )
     schema = {"$ref": "https://contracts/model.yaml#/components/schemas/MediaCost"}
