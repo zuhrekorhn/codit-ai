@@ -10,6 +10,7 @@ Source = Literal["chat", "media", "admin"]
 Status = Literal["completed", "failed"]
 SelectionMode = Literal["auto", "manual", "trial"]
 FinishReason = Literal["stop", "length", "cancelled", "content_filter"]
+Unit = Literal["image", "video_second"]
 
 # Günlük özetin günü bu saate göre değişir.
 USAGE_TIMEZONE = ZoneInfo("Europe/Istanbul")
@@ -39,6 +40,10 @@ class UsageRecord:
     output_tokens: int | None
     input_per_mtok: int | None
     output_per_mtok: int | None
+    # Birim fiyatlı medyada token alanları yerine bunlar dolar.
+    unit: Unit | None = None
+    unit_count: int | None = None
+    unit_price: int | None = None
     cost: int
     # cost'un içindedirler (domain/cost.py).
     platform_cost: int
