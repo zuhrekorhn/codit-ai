@@ -22,7 +22,7 @@ jobs:
       # Bir servisin imajı kırılsa da diğerleri denensin.
       fail-fast: false
       matrix:
-        service: [account, billing, chat, model, usage]
+        service: [account, billing, chat, media-jobs, model, usage]
         # page: ayarlar yerindeyken 200 dönen ve ekran çizen bir sayfa.
         include:
           - service: web
@@ -102,6 +102,7 @@ jobs:
             -e MODEL_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e BILLING_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e USAGE_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
+            -e MEDIA_JOBS_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e MODEL_REDIS_URL=redis://127.0.0.1:1 \
             -e LITELLM_URL=http://127.0.0.1:1 \
             -e LITELLM_MASTER_KEY=yok \

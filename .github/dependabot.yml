@@ -118,6 +118,7 @@ updates:
       - /services/account
       - /services/billing
       - /services/chat
+      - /services/media-jobs
       - /services/model
       - /services/usage
     schedule:

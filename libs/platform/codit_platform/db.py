@@ -21,6 +21,10 @@ CONNECT_TIMEOUT_SECONDS = 5
 # işler ve her olay bir bağlantı tutar, bu yüzden sayı 10'dan büyük kalmalı.
 MAX_CONNECTIONS = 15
 
+# Havuz doluysa boş bağlantı en fazla bu kadar saniye beklenir, sonra sqlalchemy.exc.TimeoutError
+# verilir. SQLAlchemy'nin varsayılanı. İsteğin üst süresi kısa olan servis daha küçüğünü verir.
+POOL_TIMEOUT_SECONDS = 30.0
+
 # Kısıtlara (primary key, unique, foreign key...) elle ad vermesek de
 # PostgreSQL'de hep aynı kurala göre ad alırlar. Ad belli olunca Alembic bir
 # kısıtı sonradan bulup değiştirebilir ya da silebilir.
@@ -35,7 +39,12 @@ NAMING_CONVENTION: dict[str, str] = {
 }
 
 
-def create_engine(url: str, *, max_connections: int = MAX_CONNECTIONS) -> AsyncEngine:
+def create_engine(
+    url: str,
+    *,
+    max_connections: int = MAX_CONNECTIONS,
+    pool_timeout: float = POOL_TIMEOUT_SECONDS,
+) -> AsyncEngine:
     """Verilen adrese bağlanan async bağlantı havuzunu (engine) kurar.
 
     Engine servis açılırken bir kez kurulur. Kurulurken veritabanına
@@ -50,6 +59,7 @@ def create_engine(url: str, *, max_connections: int = MAX_CONNECTIONS) -> AsyncE
         # bağlantılar yoğunlukta her sorguda yeniden açılıp kapanırdı.
         pool_size=max_connections,
         max_overflow=0,
+        pool_timeout=pool_timeout,
         # Havuzdaki bir bağlantıyı vermeden önce hâlâ açık mı diye kontrol eder.
         # Veritabanı yeniden başlarsa ilk istek kopuk bağlantıya düşmez.
         pool_pre_ping=True,

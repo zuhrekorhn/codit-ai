@@ -38,6 +38,7 @@ members = [
     "services/model",
     "services/usage",
     "services/billing",
+    "services/media-jobs",
 ]
 
 [tool.ruff]

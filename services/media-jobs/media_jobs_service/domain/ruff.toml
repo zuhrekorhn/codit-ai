@@ -1,0 +1,32 @@
+# domain iş kurallarıdır. Başka katmanı, HTTP'yi ve veritabanını bilmez.
+# Alt klasördeki ruff.toml, üstteki yasak listesini devralmaz, onun yerine geçer.
+# Bu yüzden diğer servislerin yasağı her katman dosyasında tekrar yazılır.
+extend = "../../ruff.toml"
+
+[lint.flake8-tidy-imports.banned-api]
+"account_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"usage_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"model_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"chat_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"billing_service".msg = "Servisler birbirinin kodunu import etmez (ADR 0007). HTTP ya da olay kullan."
+"media_jobs_service.api".msg = "domain başka katmanı import etmez."
+"media_jobs_service.application".msg = "domain başka katmanı import etmez."
+"media_jobs_service.ports".msg = "domain başka katmanı import etmez."
+"media_jobs_service.adapters".msg = "domain başka katmanı import etmez."
+"media_jobs_service.main".msg = "domain başka katmanı import etmez."
+"fastapi".msg = "domain HTTP'yi bilmez."
+# Servisin ve libs/platform'un bağımlılıkları. Yeni bağımlılık buraya da yazılır,
+# unutulursa tests/architecture/test_layer_imports.py kırmızı olur.
+"aio_pika".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"alembic".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"codit_platform".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"cryptography".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"httpx2".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"jwt".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"opentelemetry".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"psycopg".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"pydantic_settings".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"redis".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"sqlalchemy".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"starlette".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
+"uvicorn".msg = "domain yalnızca iş kuralıdır, altyapıyı bilmez."
