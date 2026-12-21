@@ -5,6 +5,7 @@ import type { AuditLog } from "@codit/api-client";
 
 import type { Targets } from "@/lib/audit-logs";
 import { actionText, type Change, changesOf } from "@/lib/audit-text";
+import { PROMPTS_HREF } from "@/lib/prompt-text";
 import { ruleName } from "@/lib/rule-text";
 import { timeText } from "@/lib/time-text";
 
@@ -61,7 +62,7 @@ function Target({ log, targets }: { log: AuditLog; targets: Targets }) {
   // Sınırlar tek satırdır, işlemin adı neyin değiştiğini zaten söyler.
   if (type === "spending_limits") return null;
   const target = targets.get(id);
-  const href = type === "model" ? `/modeller/${id}` : target?.href;
+  const href = hrefOf(type, id) ?? target?.href;
   const name = type === "routing_rule" ? ruleName(id) : (target?.name ?? id);
   return (
     <>
@@ -75,6 +76,13 @@ function Target({ log, targets }: { log: AuditLog; targets: Targets }) {
       )}
     </>
   );
+}
+
+// Modelin ve sistem promptu sürümünün sayfası kaydın kendisinden bulunur.
+function hrefOf(type: string, id: string) {
+  if (type === "model") return `/modeller/${id}`;
+  if (type === "system_prompt") return `${PROMPTS_HREF}/${id}`;
+  return undefined;
 }
 
 function Changes({ changes }: { changes: Change[] }) {

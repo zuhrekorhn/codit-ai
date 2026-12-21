@@ -12,6 +12,7 @@ const PAGES = [
   { href: "/kullanicilar", name: "Kullanıcılar" },
   { href: "/modeller", name: "Modeller" },
   { href: "/kurallar", name: "Kurallar" },
+  { href: "/sistem-promptlari", name: "Sistem promptları" },
   { href: "/limitler", name: "Kota ve limitler" },
   { href: "/islemler", name: "İşlem geçmişi" },
 ] as const;
