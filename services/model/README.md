@@ -149,6 +149,12 @@ Her isteğin başına modele nasıl davranacağını söyleyen bir metin eklenir
 
 Yeni sürüm kaydetmek onu yayına almaz. Önce sürümü bir modelle deniyorum, sonra soru setini çalıştırıp sonucunu sürüme not ediyorum. Not yazılmamış sürüm yayına alınamaz. Eski sürüme dönmek, onu yeniden yayına almaktır.
 
+Sürümü panelden ya da `POST /v1/admin/system-prompts/{version}/try` ucuyla bir metin modeline sorarak deniyorum. Deneme modelin "Dene" akışını kullanır, ücreti `model.tried` olayıyla `usage`'a gider. Soru seti betiği promptu veritabanından okur. Sürüm verilmezse yayındaki sürümü kullanır:
+
+```
+uv run python scripts/eval_run.py --model gpt-6-luna --effort low --prompt-version v3
+```
+
 Kullanılan sürüm cevabın son olayında döner, `chat` onu `message.*` olayına koyar ve `usage` kaydeder. Bir metin değişikliğinin maliyete ve hatalara etkisini sürümlere göre karşılaştırabilirim. Sürüm son kullanıcıya hiçbir yerde gösterilmez.
 
 Tahminde metin için 500 token ayrılır. Bu paya sığmayan metin kaydedilemez.

@@ -213,3 +213,20 @@ Panel 1 saat boş kalınca ya da girişten 12 saat sonra kendiliğinden kapanır
 **Başka bir hesapla girmek isterse:** Keycloak'ın sayfasında "Başka bir hesapla giriş yap" düğmesine basar. Sitede açık olan önceki hesabın oturumu en geç 5 dakika içinde kapanır.
 
 **Bakılacak dosyalar:** [access.ts](../apps/admin/lib/access.ts), [entrance.tsx](../apps/admin/app/entrance.tsx), [keycloak.ts](../packages/bff/src/keycloak.ts), [ADR 0012](adr/0012-web-giris-ve-oturum.md)
+
+### Sistem promptunu değiştirme
+
+Sistem promptu, sohbetteki her cevabın başına eklenen ve modele nasıl davranacağını söyleyen metindir. Kullanıcı bu metni ve sürümünü hiçbir yerde görmez.
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | "Sistem promptları" sayfasında sürümleri görür. Her satırda sürümün durumu (yayında, önceden yayındaydı, taslak), notu ve uzunluğu yazar. | `model` sürümleri ve yayın geçmişini okur. Yayındaki sürüm en son yayına alınandır. |
+| 2 | "Yeni sürüm" düğmesine basar. Metin yayındaki sürümden başlar. Metni değiştirir, neden değiştirdiğini not olarak yazar. Uzunluk yazarken sayılır, 500 token'ı geçen metin kaydedilmez. | `model` yeni sürümü sıradaki numarayla kaydeder ve denetim kaydına yazar. Sürüm yayına girmez, kullanıcılar onu görmez. |
+| 3 | Sürümün sayfasında yayındaki sürümle farkı görür. "Dene" kartında bir model seçer, soru yazar ve cevabı tutarıyla görür. | Deneme gerçek modele gider ve ücretlidir. Tutarı `usage`'da yönetici harcaması olarak durur. |
+| 4 | Soru setini yeni sürümle çalıştırır ve sonucunu "Soru setinin sonucu" kartına yazar. | Sonuç yazılmamış taslak yayına alınamaz. |
+| 5 | "Yayına al" düğmesine basar. Onay penceresinde fark, not ve uzunluk yazar. Onaylar. | Yeni cevaplar hemen bu sürümle yazılır. O sırada süren cevaplar eski sürümle biter. Sürümün sonucu artık değişmez. |
+| 6 | Yeni sürüm beklediği gibi çalışmazsa eski sürümün sayfasında "Yeniden yayına al" düğmesine basar. | Eski sürüm yeniden yayına girer. Kayıtlar silinmez, geçmişte hangi sürümün ne zaman yayında olduğu görünür. |
+
+İşlem geçmişinde her adım kimin yaptığıyla birlikte yazar.
+
+**Bakılacak dosyalar:** [prompt-screen.tsx](../apps/admin/components/prompt-screen.tsx), [new-prompt.tsx](../apps/admin/components/new-prompt.tsx), [managed_prompts.py](../services/model/model_service/adapters/managed_prompts.py), [eval_run.py](../scripts/eval_run.py)
