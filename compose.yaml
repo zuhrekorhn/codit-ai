@@ -613,6 +613,9 @@ services:
       ACCOUNT_URL: http://account:8000
       # Cevaptan önce kredi buradan ayrılır. billing kapalıyken mesaj gönderilemez (503).
       BILLING_URL: http://billing:8000
+      # Görsel işi burada açılır. media-jobs kapalıyken görsel istenemez (503), yazılı mesaj
+      # etkilenmez.
+      MEDIA_JOBS_URL: http://media-jobs:8000
       # account'takiyle aynı liste. İkisi farklı olursa onay veren kullanıcı da sohbet edemez.
       REQUIRED_CONSENTS: *required-consents
       # Kullanıcı başına hız sınırının sayacı burada durur.

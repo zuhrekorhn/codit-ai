@@ -47,6 +47,8 @@ class ChatApiSettings(ChatKeySettings, _ModelSettings, KeycloakSettings):
     account_url: AnyHttpUrl
     # Cevaptan önce kredinin ayrıldığı servis. Cevap vermezse mesaj modele gitmez.
     billing_url: AnyHttpUrl
+    # Görsel işini açan, başlatan ve iptal eden servis (ADR 0011, "Görsel cevabı").
+    media_jobs_url: AnyHttpUrl
     # Cevap istemek için token'da bulunması gereken onaylar, ör. terms:v1,privacy_notice:v1.
     # account ile aynı değeri okur (ADR 0013). Varsayılanı yok: unutulursa servis açılmasın.
     # NoDecode: pydantic-settings listeyi JSON sanıp çözmeye çalışmasın.
