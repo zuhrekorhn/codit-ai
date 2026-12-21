@@ -137,7 +137,8 @@ services:
       STORAGE_ACCESS_KEY: ${MEDIA_JOBS_STORAGE_ACCESS_KEY:?.env dosyasında MEDIA_JOBS_STORAGE_ACCESS_KEY yok}
       STORAGE_SECRET_KEY: ${MEDIA_JOBS_STORAGE_SECRET_KEY:?.env dosyasında MEDIA_JOBS_STORAGE_SECRET_KEY yok}
     # Makineye yalnızca S3 portu açılır. Filer, master, volume ve gRPC portlarının kimlik
-    # denetimi yok. Onlara yalnızca storage ağındakiler ulaşabilir, o ağda yalnızca media-jobs var.
+    # denetimi yok. Onlara yalnızca storage ağındakiler ulaşabilir, o ağda yalnızca media-jobs ve
+    # media-jobs-worker var.
     ports:
       - "127.0.0.1:8333:8333"
     networks:
@@ -530,6 +531,43 @@ services:
     stop_grace_period: 75s
     restart: unless-stopped
 
+  # media-jobs'un arka plan süreci: olayları gönderir, yarıda kalan işleri süpürür, eski
+  # kayıtları siler. Görselleri açmaz, ana anahtarı yok. Süpürmenin silme çağrısı en fazla 39 sn
+  # sürer ve turun ilk 6 saniyesinde başlar, bu yüzden tur Docker'ın bekleme süresi içinde biter.
+  media-jobs-worker:
+    build:
+      context: .
+      dockerfile: services/media-jobs/Dockerfile
+    profiles: [apps]
+    command: ["python", "-m", "media_jobs_service.worker"]
+    depends_on:
+      media-jobs-migrate:
+        condition: service_completed_successfully
+      rabbitmq-setup:
+        condition: service_completed_successfully
+      storage:
+        condition: service_healthy
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      MEDIA_JOBS_DATABASE_URL: postgresql+psycopg://media_jobs:${MEDIA_JOBS_DB_PASSWORD}@postgres:5432/media_jobs
+      RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=media-jobs-worker
+      # Süpürülen işin rezervi billing'den media-jobs'un servis token'ıyla iptal edilir.
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET: ${KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET:?.env dosyasında KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET yok}
+      BILLING_URL: http://billing:8000
+      MEDIA_JOBS_STORAGE_ENDPOINT: http://storage:8333
+      MEDIA_JOBS_STORAGE_ACCESS_KEY: ${MEDIA_JOBS_STORAGE_ACCESS_KEY:?.env dosyasında MEDIA_JOBS_STORAGE_ACCESS_KEY yok}
+      MEDIA_JOBS_STORAGE_SECRET_KEY: ${MEDIA_JOBS_STORAGE_SECRET_KEY:?.env dosyasında MEDIA_JOBS_STORAGE_SECRET_KEY yok}
+    networks:
+      - default
+      - storage
+    stop_grace_period: 50s
+    # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
   chat-migrate:
     build:
       context: .
@@ -748,5 +786,6 @@ volumes:
   storage-data:
 
 networks:
-  # Yalnızca dosya deposu ve media-jobs bu ağdadır (ADR 0016). Diğer servisler default ağda.
+  # Yalnızca dosya deposu, media-jobs ve media-jobs-worker bu ağdadır (ADR 0016). Diğer servisler
+  # default ağda.
   storage:
