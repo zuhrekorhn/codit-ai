@@ -116,7 +116,7 @@ Kimliğin yalnızca `media-files` bucket'ında okuma, yazma ve listeleme yetkisi
 curl -I --aws-sigv4 "aws:amz:us-east-1:s3" --user "$MEDIA_JOBS_STORAGE_ACCESS_KEY:$MEDIA_JOBS_STORAGE_SECRET_KEY" http://127.0.0.1:8333/media-files
 ```
 
-Depo kendi içinde başka parçalar da açıyor: filer, master, volume ve gRPC portları. Bunların kimlik denetimi yok. Makineye yalnızca S3 portu açık. Diğerlerine yalnızca `storage` ağındakiler ulaşabilir, o ağda başka servis yok. `media-jobs` gelince o da bu ağa katılacak. Açılış betiği (`infra/storage/entrypoint.sh`) her açılışta filer ve volume için rastgele JWT anahtarları da yazıyor. Böylece aynı ağdaki biri de dosyaları filer'dan okuyamıyor. Telemetri, admin arayüzü ve kullanılmayan diğer parçalar kapalı. `tests/infra/test_storage_compose.py` bunların compose'da yerinde durduğunu denetliyor.
+Depo kendi içinde başka parçalar da açıyor: filer, master, volume ve gRPC portları. Bunların kimlik denetimi yok. Makineye yalnızca S3 portu açık. Diğerlerine yalnızca `storage` ağındakiler ulaşabilir, o ağda yalnızca `media-jobs` ve `media-jobs-worker` var. Açılış betiği (`infra/storage/entrypoint.sh`) her açılışta filer ve volume için rastgele JWT anahtarları da yazıyor. Böylece aynı ağdaki biri de dosyaları filer'dan okuyamıyor. Telemetri, admin arayüzü ve kullanılmayan diğer parçalar kapalı. `tests/infra/test_storage_compose.py` bunların compose'da yerinde durduğunu denetliyor.
 
 Deponun verisi `storage-data` volume'unda. Depoyu sıfırlarken `media-jobs`'un veritabanı da sıfırlanmalı. Yalnızca biri sıfırlanırsa ya kaydı olup dosyası olmayan görseller kalır, ya da anahtarı olmadığı için açılamayan dosyalar:
 

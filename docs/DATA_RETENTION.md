@@ -111,7 +111,7 @@ Sonuç yukarıdaki tablolarla uyuşuyor. Önceden sildiğim sohbet de 30 günü 
 
 Veritabanlarının dışında bu belgede yazmayan iki yer buldum:
 
-- **Dinleyeni olmayan kuyruklar.** Dinlenmeyen kuyruktaki olayda kullanıcının ve mesajın numarası birlikte duruyor. Kuyruk boşalana kadar, isimsiz kullanım kaydının kime ait olduğu oradan bulunabilir. `billing.events` kuyruğunu `billing-worker` artık dinliyor, birikmiş olaylar 19 Aralık'ta işlendi (#473). `media-jobs` henüz yazılmadığı için onun kuyruğu birikmeye devam ediyor, servisi açarken boşaltacağım (#52, #356). O zamana kadar silinen hesapların görseli de yok, çünkü görsel üretilmiyor. Ölü mektup kuyruklarına düşen olay da elle alınana kadar orada kalır.
+- **Dinleyeni olmayan kuyruklar.** Dinlenmeyen kuyruktaki olayda kullanıcının ve mesajın numarası birlikte duruyor. Kuyruk boşalana kadar, isimsiz kullanım kaydının kime ait olduğu oradan bulunabilir. `billing.events` kuyruğunu `billing-worker` artık dinliyor, birikmiş olaylar 19 Aralık'ta işlendi (#473). `media-jobs` artık çalışıyor ama `user.deleted`'i #356'ya kadar dinlemiyor. Onun kuyruğu o zamana kadar birikiyor, #356'da işlenecek (#52). Silinen hesapların görselleri de o zamana kadar depoda kalıyor. Ölü mektup kuyruklarına düşen olay da elle alınana kadar orada kalır. #355'e kadar görsel olayları da `billing`, `usage` ve `chat`'in ölü mektup kuyruklarında bekliyor (`services/media-jobs/README.md`, "Ara dönem").
 - **İzler (Tempo).** İsteğin adresinde çalışma alanının, sohbetin ve Keycloak kaydının numarası geçiyor. Yerelde izler konteynerle birlikte siliniyor. Staging'i kurarken izlere ve log'lara bir saklama süresi koyacağım (#49).
 
 `media-jobs` kuyruğunu ve izleri dışarıdan kullanıcı almadan önce çözeceğim.
