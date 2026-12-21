@@ -7,7 +7,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from media_jobs_service.config import FileSettings, MediaJobsApiSettings
+from media_jobs_service.config import MediaJobsApiSettings, StorageSettings
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -63,9 +63,9 @@ def test_compose_dosya_ayarlarinin_hepsini_verir() -> None:
     environment = compose["services"]["media-jobs"]["environment"]
     required = {
         str(field.validation_alias)
-        for field in FileSettings.model_fields.values()
+        for field in StorageSettings.model_fields.values()
         if field.is_required()
     }
 
     assert required <= environment.keys()
-    assert "MEDIA_JOBS_MAX_DOWNLOADS" in environment
+    assert {"MEDIA_JOBS_MASTER_KEYS", "MEDIA_JOBS_MAX_DOWNLOADS"} <= environment.keys()

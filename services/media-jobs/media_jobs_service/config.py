@@ -15,8 +15,8 @@ class MediaJobsSettings(PlatformSettings):
     database_url: SecretStr = Field(validation_alias="MEDIA_JOBS_DATABASE_URL")
 
 
-class FileSettings(PlatformSettings):
-    """Dosya deposu ve şifreleme (ADR 0016). API ve worker ikisi de kullanır."""
+class StorageSettings(PlatformSettings):
+    """Dosya deposu (ADR 0016). API ve worker ikisi de kullanır."""
 
     # S3 uyumlu depo. Yerelde SeaweedFS, adres compose'da verilir.
     storage_endpoint: str = Field(validation_alias="MEDIA_JOBS_STORAGE_ENDPOINT")
@@ -29,15 +29,16 @@ class FileSettings(PlatformSettings):
     )
     storage_access_key: SecretStr = Field(validation_alias="MEDIA_JOBS_STORAGE_ACCESS_KEY")
     storage_secret_key: SecretStr = Field(validation_alias="MEDIA_JOBS_STORAGE_SECRET_KEY")
-    # Dosyaların anahtarlarını kilitleyen ana anahtarlar. Biçimi adapters/file_cipher.py'de.
-    master_keys: SecretStr = Field(validation_alias="MEDIA_JOBS_MASTER_KEYS")
 
 
-class MediaJobsApiSettings(MediaJobsSettings, KeycloakSettings, FileSettings):
+class MediaJobsApiSettings(MediaJobsSettings, KeycloakSettings, StorageSettings):
     """API'nin ayarları. Kullanıcının ve chat'in token'ı Keycloak'ın anahtarlarıyla doğrulanır."""
 
     # media-jobs'un servis token'ını almak için kullandığı sır.
     keycloak_client_secret: SecretStr = Field(validation_alias="KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET")
+    # Görsellerin anahtarlarını kilitleyen ana anahtarlar. Biçimi adapters/file_cipher.py'de.
+    # Worker görselleri açmaz, yalnızca siler. Bu yüzden ana anahtar yalnızca API'de.
+    master_keys: SecretStr = Field(validation_alias="MEDIA_JOBS_MASTER_KEYS")
     # Görselin modeli ve fiyat kopyası buradan alınır.
     model_url: AnyHttpUrl
     # İş açılırken yer ayrılan servis. Cevap vermezse iş reserved olmaz.
