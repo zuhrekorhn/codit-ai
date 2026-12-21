@@ -145,6 +145,7 @@ def connect(engine: AsyncEngine, services: Services) -> Connect:
                 "MEDIA_JOBS_STORAGE_ACCESS_KEY": "yok",
                 "MEDIA_JOBS_STORAGE_SECRET_KEY": "yok",
                 "MEDIA_JOBS_MASTER_KEYS": "mk1=" + "A" * 43 + "=",
+                "MEDIA_JOBS_IMAGE_PROVIDER": "fake",
             }
         )
         app = create_app(
