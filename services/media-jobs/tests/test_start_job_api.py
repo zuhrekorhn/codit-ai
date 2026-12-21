@@ -2,6 +2,8 @@
 Keycloak, model ve billing sahtedir (httpx MockTransport).
 
 Görsel istenip kaydedilir, sonra kullanıcının dosya ucundan şifresi çözülmüş olarak okunur.
+Aynı işi aynı anda başlatan ya da kapatan istekler tek sonuç bırakır. İsteğin metni hiçbir
+tabloda, log'da, izde, cevapta ya da başka servise giden istekte görünmez.
 """
 
 import asyncio
@@ -10,22 +12,29 @@ import json
 import logging
 import os
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 import httpx2
 import pytest
 from codit_platform.db import create_engine
+from codit_platform.telemetry import configure_telemetry
 from httpx2 import ASGITransport, AsyncClient
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from media_jobs_service import main
+from media_jobs_service.adapters.fake_images import FakeImageProvider
 from media_jobs_service.adapters.sql_jobs import SqlJobs
+from media_jobs_service.adapters.sql_stale_jobs import SqlStaleJobs
 from media_jobs_service.adapters.tables import media_files, media_jobs, metadata, outbox
 from media_jobs_service.config import MediaJobsApiSettings
 from media_jobs_service.domain.job import JobRequest, PriceCopy
-from media_jobs_service.main import create_app
+from media_jobs_service.ports.image_provider import ImageProviderError, ImageRequest, ImageResult
 from media_jobs_service.ports.jobs import Opened
 from media_jobs_service.ports.media_costs import MediaCost
 
@@ -68,6 +77,8 @@ class Services:
         self.estimates: list[dict[str, Any]] = []
         self.cancels: list[dict[str, Any]] = []
         self.bodies: list[bytes] = []
+        # Model fiyatı sorulurken çalışır: yarış testleri başlatmayı tam bu noktada durdurur.
+        self.during_estimate: Callable[[], Awaitable[object]] | None = None
 
     async def __call__(self, request: httpx2.Request) -> httpx2.Response:
         self.bodies.append(request.content)
@@ -76,6 +87,8 @@ class Services:
         body = json.loads(request.content)
         if request.url.path == "/internal/media/estimate":
             self.estimates.append(body)
+            if self.during_estimate is not None:
+                await self.during_estimate()
             return httpx2.Response(self.cost[0], json=self.cost[1])
         if request.url.path == "/internal/reservations/cancel":
             self.cancels.append(body)
@@ -122,7 +135,9 @@ type Connect = Callable[..., AbstractAsyncContextManager[AsyncClient]]
 @pytest.fixture
 def connect(engine: AsyncEngine, storage: Storage, services: Services, keys: None) -> Connect:
     @asynccontextmanager
-    async def connect(**settings: str) -> AsyncIterator[AsyncClient]:
+    async def connect(
+        spans: InMemorySpanExporter | None = None, **settings: str
+    ) -> AsyncIterator[AsyncClient]:
         values = {
             "MEDIA_JOBS_DATABASE_URL": engine.url.render_as_string(hide_password=False),
             "KEYCLOAK_URL": "http://keycloak",
@@ -137,11 +152,12 @@ def connect(engine: AsyncEngine, storage: Storage, services: Services, keys: Non
             "MEDIA_JOBS_MASTER_KEYS": f"mk1={base64.b64encode(os.urandom(32)).decode()}",
             "MEDIA_JOBS_IMAGE_PROVIDER": "fake",
         }
-        app = create_app(
-            MediaJobsApiSettings.model_validate(values | settings),
-            transport=httpx2.MockTransport(services),
-        )
+        validated = MediaJobsApiSettings.model_validate(values | settings)
+        app = main.create_app(validated, transport=httpx2.MockTransport(services))
         app.state.token_verifier = _FakeVerifier()
+        if spans is not None:
+            provider = configure_telemetry(app, service="media-jobs", settings=validated)
+            provider.add_span_processor(SimpleSpanProcessor(spans))
         async with (
             app.router.lifespan_context(app),
             AsyncClient(
@@ -352,3 +368,192 @@ async def test_rezervi_gelmemis_is_503_alir(connect: Connect, engine: AsyncEngin
         response = await _start(client, {"message_id": str(request.message_id)})
 
     assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
+
+
+@pytest.fixture
+def slow_images(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Görsel 0,3 saniyede üretilir: geç kalan istek işi running bulur."""
+
+    def provider(behavior: Any) -> FakeImageProvider:
+        return FakeImageProvider(behavior, delay=0.3)
+
+    monkeypatch.setattr(main, "FakeImageProvider", provider)
+
+
+async def _count(engine: AsyncEngine, table: Any) -> int:
+    async with engine.connect() as connection:
+        return len((await connection.execute(select(table))).all())
+
+
+@pytest.mark.usefixtures("slow_images")
+async def test_ayni_anda_gelen_iki_baslatma_tek_gorsel_uretir(
+    connect: Connect, engine: AsyncEngine, services: Services
+) -> None:
+    async with connect() as client:
+        job = await _reserved(client)
+        # İkisi de işi reserved görüp modeli sorduktan sonra running yapmaya çalışır.
+        services.during_estimate = asyncio.Barrier(2).wait
+
+        responses = await asyncio.gather(_start(client, job), _start(client, job))
+        row = await _closed(engine, job)
+
+    assert sorted(r.status_code for r in responses) == [200, 202]
+    assert {r.json()["status"] for r in responses} == {"running"}
+    assert row.status == "completed"
+    assert [e.event_type for e in await _events(engine)] == ["media.completed"]
+    assert await _count(engine, media_files) == 1
+
+
+async def _cancel(client: AsyncClient, job: dict[str, Any]) -> int:
+    response = await client.post("/internal/jobs/cancel", json={"message_id": job["message_id"]})
+    return response.status_code
+
+
+async def _sweep(engine: AsyncEngine) -> list[uuid.UUID]:
+    return await SqlStaleJobs(engine).close_unstarted(older_than=timedelta(0), limit=10)
+
+
+@pytest.mark.parametrize("closer", ["cancel", "sweeper"])
+async def test_baslatma_surerken_kapanan_is_baslamaz(
+    closer: str, connect: Connect, engine: AsyncEngine, services: Services
+) -> None:
+    # Tek yer: başlamayan iş yerini bırakmazsa sonraki iş 503 alırdı.
+    async with connect(MEDIA_JOBS_MAX_RUNNING="1") as client:
+        job = await _reserved(client)
+        closed: list[object] = []
+
+        async def close() -> None:
+            # startJob işi reserved gördü, modeli soruyor. Bu sırada iş kapanır.
+            closed.append(await (_cancel(client, job) if closer == "cancel" else _sweep(engine)))
+
+        services.during_estimate = close
+
+        response = await _start(client, job)
+        row = await _closed(engine, job)
+        events, files = await _events(engine), await _count(engine, media_files)
+        services.during_estimate = None
+        later = await _start(client, await _reserved(client))
+
+    assert closed == ([204] if closer == "cancel" else [[uuid.UUID(job["id"])]])
+    assert (response.status_code, response.json()["code"]) == (409, "job_closed")
+    assert (row.status, row.error_code, row.started_at) == ("failed", "not_started", None)
+    [event] = events
+    assert (event.event_type, event.payload["error_code"]) == ("media.failed", "not_started")
+    assert files == 0
+    # Rezervi kapatan taraf iptal eder. startJob ikinci kez göndermez.
+    assert len(services.cancels) == (1 if closer == "cancel" else 0)
+    assert later.status_code == 202
+
+
+@pytest.mark.usefixtures("slow_images")
+async def test_baslamis_is_iptal_edilemez_ve_suruculer_dokunmaz(
+    connect: Connect, engine: AsyncEngine
+) -> None:
+    async with connect() as client:
+        job = await _reserved(client)
+        assert (await _start(client, job)).status_code == 202
+
+        cancelled = await _cancel(client, job)
+        swept = await _sweep(engine)
+        row = await _closed(engine, job)
+
+    assert (cancelled, swept) == (409, [])
+    assert row.status == "completed"
+    assert [e.event_type for e in await _events(engine)] == ["media.completed"]
+
+
+# İsteğin metninde bu iz aranır. Hiçbir yerde çıkmamalı.
+SECRET = "gizli-fener-5c1e"
+
+
+class _LeakyProvider:
+    """Kurala uymayan sağlayıcı: hata mesajına isteğin metnini koyar."""
+
+    def __init__(self, error: type[Exception]) -> None:
+        self._error = error
+
+    async def generate(self, request: ImageRequest) -> ImageResult:
+        raise self._error(f"sağlayıcı şunu çizemedi: {request.prompt}")
+
+
+async def _leaks(
+    engine: AsyncEngine,
+    services: Services,
+    responses: list[Any],
+    caplog: pytest.LogCaptureFixture,
+    spans: InMemorySpanExporter,
+) -> list[str]:
+    found = []
+    async with engine.connect() as connection:
+        for table in metadata.sorted_tables:
+            rows = (await connection.execute(select(table))).all()
+            found += [f"tablo {table.name}" for row in rows if SECRET in repr(row)]
+    found += [
+        f"log {r.msg}"
+        for r in caplog.records
+        if SECRET in r.getMessage() or SECRET in repr(vars(r))
+    ]
+    found += ["başka servise istek" for body in services.bodies if SECRET.encode() in body]
+    found += [f"cevap {r.status_code}" for r in responses if SECRET in r.text]
+    found += [f"iz {s.name}" for s in spans.get_finished_spans() if SECRET in s.to_json()]
+    return found
+
+
+@pytest.mark.parametrize(
+    ("error", "status", "error_code"),
+    [
+        (None, "completed", None),
+        (ImageProviderError, "failed", "provider_error"),
+        (RuntimeError, "failed", "interrupted"),
+    ],
+    ids=["basari", "saglayici_hatasi", "beklenmeyen_hata"],
+)
+async def test_istegin_metni_uretimde_hicbir_yere_yazilmaz(
+    error: type[Exception] | None,
+    status: str,
+    error_code: str | None,
+    connect: Connect,
+    engine: AsyncEngine,
+    services: Services,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    if error is not None:
+        monkeypatch.setattr(main, "FakeImageProvider", lambda behavior: _LeakyProvider(error))
+    caplog.set_level(logging.DEBUG)
+    spans = InMemorySpanExporter()
+    prompt = f"{SECRET} deniz kenarında"
+
+    async with connect(spans) as client:
+        job = await _reserved(client, prompt)
+        started = await _start(client, job, prompt)
+        row = await _closed(engine, job)
+        read = await client.get(f"/internal/jobs/by-message/{job['message_id']}")
+
+    assert started.status_code == 202
+    assert (row.status, row.error_code) == (status, error_code)
+    assert await _leaks(engine, services, [started, read], caplog, spans) == []
+    # Tarama gerçekten izleri ve log'ları görüyor.
+    assert any(s.name.startswith("POST /internal/jobs/start") for s in spans.get_finished_spans())
+    assert any(r.msg == "media.started" for r in caplog.records)
+
+
+@pytest.mark.parametrize(
+    "prompt", [SECRET + "a" * 4000, "\ud800" + SECRET], ids=["karakter", "vekil"]
+)
+async def test_reddedilen_metin_cevapta_ve_loglarda_gorunmez(
+    prompt: str,
+    connect: Connect,
+    engine: AsyncEngine,
+    services: Services,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    spans = InMemorySpanExporter()
+
+    async with connect(spans) as client:
+        job = await _reserved(client)
+        response = await _start(client, job, prompt)
+
+    assert response.status_code == 422
+    assert await _leaks(engine, services, [response], caplog, spans) == []
