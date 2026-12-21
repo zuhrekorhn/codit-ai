@@ -17,6 +17,10 @@ export const isKnownCapability = (name: string) => Object.hasOwn(CAPABILITIES, n
 
 // Metin modeli sunan sağlayıcılar. fal yalnızca görsel ve video modeli sunuyor.
 export const PROVIDERS = ["anthropic", "openai", "google", "deepseek"] as const;
+// LiteLLM'den geçen, token başına ücretlenen görsel modelinin sağlayıcısı. fal'ın görseli görsel
+// başına ücretlenir, form onu henüz eklemiyor.
+export const IMAGE_PROVIDERS = ["openai"] as const;
+export type NewModelKind = "text" | "image";
 
 // Formdaki alanların adı sözleşmedekiyle aynıdır, servisin hatası böylece kendi alanını bulur.
 export type FieldName =
@@ -40,11 +44,18 @@ export type ModelChanges = {
   capabilities?: string[];
 };
 
-export type NewModel = Required<ModelChanges> & {
+// Görsel modelinde token sınırı, düşünme ayarı ve yetenek yoktur, servis bunlar dolu gelirse reddeder.
+export type NewModel = {
   code: string;
+  display_name: string;
   provider: (typeof PROVIDERS)[number];
   gateway: "litellm";
-  kind: "text";
+  gateway_model_name: string;
+  kind: NewModelKind;
+  capabilities: string[];
+  context_window: number | null;
+  max_output_tokens: number | null;
+  reasoning_effort: AdminModel["reasoning_effort"];
   price: PriceAmounts;
 };
 
@@ -81,11 +92,11 @@ export function readForm(form: FormData, model: AdminModel) {
 // Ekleme: errors doluysa value eksiktir ve gönderilmez.
 export function readNewModel(form: FormData) {
   const errors: FieldErrors = {};
+  const kind: NewModelKind = form.get("kind") === "image" ? "image" : "text";
   const code = textOf(form, "code", errors);
   if (code && !/^[a-z0-9][a-z0-9-]*$/.test(code)) {
     errors.code = "Yalnızca küçük harf, rakam ve tire kullan, tireyle başlama. Türkçe harf olmaz.";
   }
-  if (!form.get("reasoning_effort")) errors.reasoning_effort = "Bir seçenek seç.";
   const { price, errors: priceErrors } = readTokenPrice(form);
   const value = {
     code,
@@ -93,13 +104,27 @@ export function readNewModel(form: FormData) {
     provider: textOf(form, "provider", errors),
     gateway: "litellm",
     gateway_model_name: textOf(form, "gateway_model_name", errors),
-    kind: "text",
-    capabilities: capabilitiesOf(form),
-    ...tokensOf(form, errors),
-    reasoning_effort: effortOf(form),
+    kind,
+    ...(kind === "text" ? textLimitsOf(form, errors) : NO_TEXT_LIMITS),
     price,
   } as NewModel;
   return { value, errors: { ...errors, ...priceErrors } };
+}
+
+const NO_TEXT_LIMITS = {
+  capabilities: [],
+  context_window: null,
+  max_output_tokens: null,
+  reasoning_effort: null,
+};
+
+function textLimitsOf(form: FormData, errors: FieldErrors) {
+  if (!form.get("reasoning_effort")) errors.reasoning_effort = "Bir seçenek seç.";
+  return {
+    capabilities: capabilitiesOf(form),
+    ...tokensOf(form, errors),
+    reasoning_effort: effortOf(form),
+  };
 }
 
 function textOf(form: FormData, name: FieldName, errors: FieldErrors) {

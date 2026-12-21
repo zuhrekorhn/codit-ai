@@ -12,7 +12,7 @@ export default async function Page() {
       current="/modeller"
       back={{ href: "/modeller", name: "Modellere dön" }}
       title="Yeni model"
-      description="Şimdilik yalnızca metin modeli eklenebiliyor. Model test durumunda eklenir, sen açana kadar kullanıcılar onu kullanamaz. Eklenen model silinemez, yalnızca kapatılır."
+      description="Metin modeli ya da OpenAI'ın görsel modeli eklenebiliyor. Model test durumunda eklenir, sen açana kadar kullanıcılar onu kullanamaz. Eklenen model silinemez, yalnızca kapatılır."
     >
       <AddModel />
     </Panel>

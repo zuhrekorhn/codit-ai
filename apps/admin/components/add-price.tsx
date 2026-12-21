@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import type { AdminModel } from "@codit/api-client";
 
-import { TOKEN_PRICE_NOTE } from "@/lib/field-text";
+import { IMAGE_PRICE_NOTE, TOKEN_PRICE_NOTE } from "@/lib/field-text";
 import { type NewPrice, readNewPrice } from "@/lib/price-form";
 import { addPrice } from "@/lib/save-model";
 
@@ -17,6 +17,7 @@ import { TextField } from "./text-field";
 export function AddPrice({ model }: { model: AdminModel }) {
   const router = useRouter();
   const modelPage = `/modeller/${model.id}`;
+  const isImage = model.kind === "image";
 
   async function save(price: NewPrice) {
     const failed = await addPrice(model.id, price);
@@ -35,8 +36,12 @@ export function AddPrice({ model }: { model: AdminModel }) {
     >
       {(errors) => (
         <>
-          <Card title="Fiyat" note={TOKEN_PRICE_NOTE}>
-            <PriceFields errors={errors} current={model.current_price} />
+          <Card title="Fiyat" note={isImage ? IMAGE_PRICE_NOTE : TOKEN_PRICE_NOTE}>
+            <PriceFields
+              errors={errors}
+              current={model.current_price}
+              kind={isImage ? "image" : "text"}
+            />
           </Card>
           <Card
             title="Başlangıç"

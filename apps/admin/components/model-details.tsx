@@ -6,7 +6,7 @@ import type { AdminModel, Price } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
 import { CHANGE_RULES_FIRST } from "@/lib/change-status";
-import { FIELD_TEXT, TOKEN_PRICE_NOTE } from "@/lib/field-text";
+import { FIELD_TEXT, IMAGE_PRICE_NOTE, TOKEN_PRICE_NOTE } from "@/lib/field-text";
 import { CAPABILITIES, isKnownCapability } from "@/lib/model-form";
 import { effortText, KIND_TEXT, PROVIDER_TEXT } from "@/lib/model-text";
 import { longPriceText, shortPriceText, usdText } from "@/lib/price-text";
@@ -92,10 +92,12 @@ function PriceCard({ model }: { model: AdminModel }) {
       </Card>
     );
   }
+  // Görselin token fiyatında önbellek ve uzun giriş fiyatı yoktur.
+  const isText = model.kind === "text";
   return (
     <Card
       title="Fiyat"
-      note={TOKEN_PRICE_NOTE}
+      note={isText ? TOKEN_PRICE_NOTE : IMAGE_PRICE_NOTE}
       action={
         <Button asChild variant="outline" size="sm">
           <Link href={`/modeller/${model.id}/yeni-fiyat`}>Yeni fiyat</Link>
@@ -105,16 +107,22 @@ function PriceCard({ model }: { model: AdminModel }) {
       <Figures>
         <Figure name={FIELD_TEXT.input_per_mtok.label}>{usdText(price.input_per_mtok)}</Figure>
         <Figure name={FIELD_TEXT.output_per_mtok.label}>{usdText(price.output_per_mtok)}</Figure>
-        <Figure name={FIELD_TEXT.cache_read_per_mtok.label}>
-          {cachePrice(price.cache_read_per_mtok)}
-        </Figure>
-        <Figure name={FIELD_TEXT.cache_write_per_mtok.label}>
-          {cachePrice(price.cache_write_per_mtok)}
-        </Figure>
+        {isText && (
+          <>
+            <Figure name={FIELD_TEXT.cache_read_per_mtok.label}>
+              {cachePrice(price.cache_read_per_mtok)}
+            </Figure>
+            <Figure name={FIELD_TEXT.cache_write_per_mtok.label}>
+              {cachePrice(price.cache_write_per_mtok)}
+            </Figure>
+          </>
+        )}
       </Figures>
-      <p className="text-muted-foreground">
-        {longPriceText(price) ?? "Uzun girişte zam tanımlı değil."}
-      </p>
+      {isText && (
+        <p className="text-muted-foreground">
+          {longPriceText(price) ?? "Uzun girişte zam tanımlı değil."}
+        </p>
+      )}
     </Card>
   );
 }
