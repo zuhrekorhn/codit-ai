@@ -188,9 +188,9 @@ Dosya tarayıcıya depo adresiyle verilmez. Tarayıcı dosyayı `media-jobs`'tan
 
 ### `tbl_outbox`, `tbl_processed_events` ve `tbl_deleted_accounts`
 
-Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `media-jobs` `media.completed` ve `media.failed` olaylarını yayınlar. `user.deleted` olayını dinler, sohbet silme olayı #356'da eklenecek. Gönderilmiş giden olaylar 7 gün sonra silinir.
+Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `media-jobs` `media.completed` ve `media.failed` olaylarını yayınlar. `user.deleted` olayını dinler. Sohbet silme olayı (`conversation.purged`) #356'nın sonraki PR'ında eklenecek. Gönderilmiş giden olaylar 7 gün sonra silinir, işlenen olayların kimlikleri 90 gün, silinen hesaplar 3 yıl tutulur.
 
-Bir iş `user.deleted`'dan sonra bitebilir. Bu yüzden silinen çalışma alanı `tbl_deleted_accounts`'a yazılır ve temizlik görevi geç gelen dosyaları da siler ([saklama süreleri](../../docs/DATA_RETENTION.md), "Silmeden sonra gelen veri").
+Bir iş `user.deleted`'dan sonra bitebilir. Bu yüzden silinen çalışma alanı `tbl_deleted_accounts`'a yazılır. Silme döngüsü her turda bu listedeki alanlara geç gelen dosyaları işaretler ve dosyasız bitmiş işlerini siler. Listedeki alana yeni iş açılmaz (`409 workspace_closed`) ([saklama süreleri](../../docs/DATA_RETENTION.md), "Silmeden sonra gelen veri").
 
 ## Index'ler
 

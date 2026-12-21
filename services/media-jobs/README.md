@@ -12,7 +12,7 @@ işler, dosya kayıtları (dosyaların kendisi depoda, şifreli). İstek metni b
 media.completed, media.failed
 
 ## Dinlediği olaylar
-user.deleted (#356'dan sonra)
+user.deleted. Silinen alanın dosyaları olay gelince okunamaz olur, iş kayıtları ve depodaki nesneler 10 dakika içinde silinir. Sohbet silme olayı (`conversation.purged`) #356'nın sonraki PR'ında geliyor.
 
 ## Uçlar
 

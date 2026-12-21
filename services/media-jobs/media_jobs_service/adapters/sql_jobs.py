@@ -13,12 +13,19 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
-from media_jobs_service.adapters.tables import job_cancellations, media_files, media_jobs, outbox
+from media_jobs_service.adapters.tables import (
+    deleted_accounts,
+    job_cancellations,
+    media_files,
+    media_jobs,
+    outbox,
+)
 from media_jobs_service.domain.amounts import amounts
 from media_jobs_service.domain.events import failed_payload
 from media_jobs_service.domain.job import Job, JobRequest, PriceCopy
 from media_jobs_service.ports.jobs import Cancelled, CancelResult, Opened
 from media_jobs_service.ports.media_costs import MediaCost
+from media_jobs_service.ports.reservations import WorkspaceClosedError
 from media_jobs_service.ports.unavailable import UnavailableError
 
 logger = logging.getLogger(__name__)
@@ -87,6 +94,13 @@ class SqlJobs:
             found = await _find(connection, request.message_id)
             if found is not None:
                 return found if isinstance(found, Cancelled) else Opened(found, created=False)
+            # billing de silinen alanı reddediyor. Kendi listemize de bakılır, çünkü iki servis
+            # olayı farklı anlarda işler.
+            closed = select(deleted_accounts.c.workspace_id).where(
+                deleted_accounts.c.workspace_id == request.workspace_id
+            )
+            if await connection.scalar(closed) is not None:
+                raise WorkspaceClosedError
             row = (
                 await connection.execute(
                     insert(media_jobs)

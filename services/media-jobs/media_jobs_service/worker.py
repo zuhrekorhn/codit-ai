@@ -1,5 +1,5 @@
-"""media-jobs'un arka plan süreci (media-jobs-worker): olayları RabbitMQ'ya gönderir, yarıda kalan
-işleri süpürür, eski kayıtları siler.
+"""media-jobs'un arka plan süreci (media-jobs-worker): olayları RabbitMQ'ya gönderir, hesap silme
+olayını dinler, yarıda kalan işleri süpürür, silinen dosyaları ve eski kayıtları siler.
 
 Görseller burada değil, API sürecindeki görevlerde üretilir (ADR 0015). API'yle aynı imajda, ayrı
 bir konteynerde çalışır:
@@ -11,12 +11,14 @@ from collections.abc import Awaitable, Callable
 
 import httpx2
 from codit_platform.cleanup import run_cleanup
+from codit_platform.consumer import Handlers, run_consumer
 from codit_platform.db import create_engine
 from codit_platform.http_client import ServiceClient, ServiceTokenProvider
 from codit_platform.outbox_gauges import run_outbox_gauges
 from codit_platform.outbox_relay import EXCHANGE, run_relay
 from codit_platform.worker import run_every, run_worker
 
+from media_jobs_service.adapters.account_events import delete_account
 from media_jobs_service.adapters.billing_reservations import BillingReservations
 from media_jobs_service.adapters.cleanup import cleanup_steps
 from media_jobs_service.adapters.job_gauges import run_job_gauges
@@ -28,10 +30,19 @@ from media_jobs_service.adapters.s3_file_store import (
 from media_jobs_service.adapters.sql_file_deletions import SqlFileDeletions
 from media_jobs_service.adapters.sql_stale_jobs import SqlStaleJobs
 from media_jobs_service.adapters.storage_pool import StoragePool
-from media_jobs_service.adapters.tables import outbox
+from media_jobs_service.adapters.tables import outbox, processed_events
 from media_jobs_service.application.file_cleanup import FILE_CLEANUP_EVERY, DeleteMarkedFiles
 from media_jobs_service.application.sweeps import TURN_SECONDS, SweepInterrupted, SweepUnstarted
 from media_jobs_service.config import MediaJobsWorkerSettings
+
+QUEUE = "media-jobs.events"
+# Havuz 5 bağlantı ve relay, süpürmeler, silme ve temizlikle paylaşılıyor. Her olay bir bağlantı
+# tutar, bu yüzden aynı anda en fazla 3 olay işlenir.
+PREFETCH = 3
+# İşleyicisi olmayan olay ölü mektup kuyruğuna gider ve orada bekler.
+HANDLERS: Handlers = {
+    ("user.deleted", 1): delete_account,
+}
 
 SWEEP_INTERVAL_SECONDS = 60.0
 # Tur kendi süresini (TURN_SECONDS) bilir ve kalanı log'a yazıp biter. Bu sınır yalnızca
@@ -46,6 +57,7 @@ async def run(
     stop: asyncio.Event,
     *,
     exchange: str = EXCHANGE,
+    queue: str = QUEUE,
     transport: httpx2.AsyncBaseTransport | None = None,
     sweep_interval: float = SWEEP_INTERVAL_SECONDS,
     file_cleanup_interval: float = FILE_CLEANUP_EVERY.total_seconds(),
@@ -98,6 +110,17 @@ async def run(
                     url=settings.rabbitmq_url.get_secret_value(),
                     stop=stop,
                     exchange=exchange,
+                )
+            )
+            tasks.create_task(
+                run_consumer(
+                    engine,
+                    processed_events,
+                    queue=queue,
+                    url=settings.rabbitmq_url.get_secret_value(),
+                    handlers=HANDLERS,
+                    stop=stop,
+                    prefetch=PREFETCH,
                 )
             )
             # İki ayrı döngü: billing yavaşlarsa yarıda kalan görsellerin süpürmesi aksamaz.

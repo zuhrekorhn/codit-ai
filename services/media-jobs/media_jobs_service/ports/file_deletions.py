@@ -16,6 +16,11 @@ class MarkedFile:
 
 
 class FileDeletions(Protocol):
+    async def mark_late(self) -> int:
+        """Silinen alanlara silmeden sonra gelen dosyaları işaretler, dosyasız bitmiş işlerini
+        siler. İşaretlenen dosya sayısını döner."""
+        ...
+
     async def marked_files(self, *, limit: int) -> list[MarkedFile]:
         """Anahtarı silinmiş, nesnesi ve satırı henüz silinmemiş dosyalar."""
         ...

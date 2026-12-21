@@ -42,6 +42,9 @@ class DeleteMarkedFiles:
     async def __call__(self) -> bool:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self._turn_seconds
+        # Hesap silinirken süren işin dosyası sonra gelir. Tur her seferinde bakar.
+        if late := await self._files.mark_late():
+            logger.info("files.late_marked", extra={"count": late})
         while batch := await self._files.marked_files(limit=BATCH):
             succeeded = True
             for file in batch:
