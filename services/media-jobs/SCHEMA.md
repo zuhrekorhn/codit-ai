@@ -1,8 +1,8 @@
 # media-jobs servisi — veritabanı şeması
 
-Durum: tasarım, tabloları #353'te açacağım. Veritabanı: PostgreSQL, yalnızca `media-jobs` servisine ait (`media_jobs`). Dosyaların kendisi depoda, şifreli durur (#352).
+Durum: tasarım, tabloları #353'te açacağım. Veritabanı: PostgreSQL, yalnızca `media-jobs` servisine ait (`media_jobs`). Dosyaların kendisi depoda, şifreli durur ([ADR 0016](../../docs/adr/0016-dosya-deposu.md)).
 
-Bu belge `media-jobs` servisinin tablolarını anlatır: görsel işleri, dosyaların kayıtları ve dosyaları şifreleyen anahtarlar. Başka hiçbir servis bu tablolara erişmez. Kararların gerekçesi [ADR 0015](../../docs/adr/0015-gorsel-isleri-ve-dosyalar.md), uçlar [media-jobs.yaml](../../contracts/openapi/media-jobs.yaml) dosyasında.
+Bu belge `media-jobs` servisinin tablolarını anlatır: görsel işleri ve dosyaların kayıtları. Her dosyanın şifreli anahtarı kendi satırında durur. Başka hiçbir servis bu tablolara erişmez. Kararların gerekçesi [ADR 0015](../../docs/adr/0015-gorsel-isleri-ve-dosyalar.md), uçlar [media-jobs.yaml](../../contracts/openapi/media-jobs.yaml) dosyasında.
 
 21 Aralık'ta şemayı fal.ai'nin "işi ver, ara ara sor" düzeninden OpenAI'ın tek istekte cevap veren düzenine çevirdim. fal.ai gelince sağlayıcının iş numarası ve durum sorgusu için sütun ekleyeceğim.
 
@@ -22,7 +22,6 @@ Bu belge `media-jobs` servisinin tablolarını anlatır: görsel işleri, dosyal
 ```mermaid
 erDiagram
     tbl_media_jobs ||--o{ tbl_media_files : "üretir"
-    tbl_data_keys ||--o{ tbl_media_files : "şifreler"
 
     tbl_media_jobs {
         uuid id PK
@@ -49,6 +48,7 @@ erDiagram
         bigint unit_price "kopya"
         int expected_output_tokens "kopya, NULL: birim fiyatı"
         int typical_input_tokens "kopya, NULL: birim fiyatı"
+        uuid file_id "NULL: başlamadı"
         bigint estimated_cost
         bigint typical_cost
         int input_tokens "NULL: bilinmiyor"
@@ -72,16 +72,10 @@ erDiagram
         bigint size_bytes
         int width
         int height
-        uuid data_key_id FK
+        bytea key_encrypted "NULL: silindi"
+        text master_key_id "NULL: silindi"
         timestamptz created_at
         timestamptz deleted_at "NULL: silinmemiş"
-    }
-    tbl_data_keys {
-        uuid id PK
-        text master_key_id
-        bytea key_encrypted
-        timestamptz created_at
-        timestamptz retired_at "NULL: kullanımda"
     }
     tbl_job_cancellations {
         uuid message_id PK
@@ -89,7 +83,7 @@ erDiagram
     }
 ```
 
-`tbl_outbox` ve `tbl_processed_events` `chat`'tekiyle aynıdır, aşağıda.
+`tbl_outbox`, `tbl_processed_events` ve `tbl_deleted_accounts` diğer servislerdekiyle aynıdır, aşağıda.
 
 ## Tablolar
 
@@ -119,6 +113,7 @@ Her görsel isteği için bir satır. İşin anlık durumunu tutar, bu yüzden d
 | `unit`, `unit_price` | text, bigint | evet | Birim fiyatının **kopyası**. `pricing = unit` ise dolu. |
 | `expected_output_tokens` | integer | evet | Boyut tablosundaki görsel token'ı, **kopya**. `pricing = unit` ise boş. |
 | `typical_input_tokens` | integer | evet | Tipik metin token'ı (200 ile `prompt_bytes + 50`'nin küçüğü), **kopya**. `pricing = unit` ise boş. |
+| `file_id` | uuid | evet | Üretilecek dosyanın kimliği. Başlatma ucu işi `running` yaparken aynı UPDATE'te yazar, görsel depoya bu kimlikle yazılır. Kayıt sırasında çöken işin depodaki dosyası bununla bulunur. |
 | `estimated_cost` | bigint | hayır | Rezervdeki en kötü durum: `prompt_bytes + 50` metin token'ı ve görselin token'ı. Bayt düzeyindeki tokenizer'da token sayısı bayt sayısını geçmez. |
 | `typical_cost` | bigint | hayır | Tipik metin token'ı ve görselin token'ı. `estimated_cost`'tan büyük olamaz. Süre dolan işin platform gideri ve sayısı gelmeyen işin tutarı budur. |
 | `input_tokens`, `output_tokens` | integer | evet | Sağlayıcının bildirdiği sayılar. Bildirmediyse boş. |
@@ -137,7 +132,7 @@ Kurallar:
 - `pricing = token` ise token fiyatları, `expected_output_tokens` ve `typical_input_tokens` dolu, birim alanları boş. `pricing = unit` ise tersi (CHECK).
 - `typical_cost <= estimated_cost`, `prompt_bytes` 1 ile 16.000 arasında (CHECK).
 - Tutarlar ve sayılar sıfırdan küçük olamaz (CHECK).
-- `reserved` ve `running` işte `reservation_id` doludur. `running` işte `started_at` doludur (CHECK).
+- `reserved` ve `running` işte `reservation_id` doludur. `running` işte `started_at` ve `file_id` doludur (CHECK).
 - `completed` ve `failed` işte `finished_at`, `cost` ve `platform_cost` doludur. `failed` işte `error_code` doludur, diğerlerinde boştur (CHECK).
 - Durum yalnızca ileri gider: `reserving` → `reserved` → `running` → `completed` ya da `failed`. `reserving` ve `reserved` iş `failed` (`not_started`) olabilir. Her değişiklik koşullu yazılır (`UPDATE … WHERE status = …`). İki taraf aynı anda yazarsa ilk yazan kazanır, kaybeden hiçbir şey yazmaz.
 - Kredi yetmediği için reddedilen işin satırı silinir. Satır sonradan silinmez.
@@ -157,31 +152,37 @@ Her dosya için bir satır. Dosyanın kendisi depoda şifreli durur.
 | `content_type` | text | hayır | `image/png`, `image/jpeg` ya da `image/webp`. |
 | `size_bytes` | bigint | hayır | Şifresiz boyut. |
 | `width`, `height` | integer | hayır | Piksel. |
-| `data_key_id` | uuid | hayır | Dosyayı şifreleyen veri anahtarı. FK. |
+| `key_encrypted` | bytea | evet | Dosyanın kendi AES-256 anahtarı, ana anahtarla şifreli. Şifre dosyanın kimliğine bağlıdır, başka bir satıra kopyalanırsa açılmaz. Dosya silinince aynı transaction'da boşaltılır. |
+| `master_key_id` | text | evet | Anahtarı şifreleyen ana anahtarın adı (`MEDIA_JOBS_MASTER_KEYS`). `key_encrypted` ile birlikte boşalır. |
 | `created_at` | timestamptz | hayır | |
-| `deleted_at` | timestamptz | evet | Silinme zamanı. Silinen dosyanın baytları depodan da kaldırılır. |
+| `deleted_at` | timestamptz | evet | Silinme zamanı. Bu andan sonra dosya hiçbir uçtan verilmez. Depodaki nesne silinince satır da silinir. |
 
 Kurallar:
 
-- `object_key` benzersizdir. `size_bytes > 0`, `width > 0`, `height > 0`.
+- `object_key` benzersizdir. `size_bytes` 1 ile 20 MiB (20.971.520) arasında, `width > 0`, `height > 0` (CHECK).
+- `deleted_at` boşsa `key_encrypted` ve `master_key_id` doludur, doluysa ikisi de boştur: `(deleted_at IS NULL) = (key_encrypted IS NOT NULL)` (CHECK).
 - `content_type` yalnızca üç türden biri olabilir. SVG ve HTML hiçbir zaman kabul edilmez (CHECK).
 - `origin = generated` ise `job_id` ve `conversation_id` doludur (CHECK).
 
-Dosyanın şifreli hali: 1 bayt sürüm, 12 bayt nonce, şifreli bayt ve 16 baytlık doğrulama etiketi. Şifre dosyanın kimliğine bağlıdır. Biri depoda iki dosyanın yerini değiştirirse dosya açılmaz.
+Dosyanın şifreli hali: 1 bayt sürüm, 12 bayt nonce, şifreli bayt ve 16 baytlık doğrulama etiketi. Şifreli hal tam olarak `size_bytes + 29` bayttır. Okurken boyut bundan farklıysa dosya açılmaz. Şifre dosyanın kimliğine bağlıdır. Biri depoda iki dosyanın yerini değiştirirse dosya açılmaz.
+
+Depodaki nesnenin türü her zaman `application/octet-stream` olur ve nesneye metadata yazılmaz. Gerçek tür bu tabloda durur.
 
 Dosya tarayıcıya depo adresiyle verilmez. Tarayıcı dosyayı `media-jobs`'tan ister, servis sahibine bakar, şifreyi çözer ve baytları gönderir. Cevabın güvenlik başlıkları sözleşmede yazıyor.
 
-### `tbl_data_keys` — veri anahtarları
+### Anahtarlar
 
-`chat`'teki tabloyla aynıdır ([chat şeması](../chat/SCHEMA.md), ADR 0009). Ana anahtar `MEDIA_JOBS_MASTER_KEYS` ayarında durur ve `chat`'inkinden ayrıdır.
+`media-jobs`'ta `chat`'teki gibi bir veri anahtarı tablosu yok. Her dosyanın anahtarı kendi satırında duruyor (ADR 0016). Böylece dosya silinince anahtarı da gidiyor, depoda kalan bir kopya açılamıyor. Ana anahtar `MEDIA_JOBS_MASTER_KEYS` ayarında durur ve `chat`'inkinden ayrıdır. Ana anahtar değişince bütün satırların `key_encrypted` değeri yeni anahtarla yeniden şifrelenir, dosyalara dokunulmaz.
 
 ### `tbl_job_cancellations` — iptal izleri
 
 `chat` iş açılmadan önce iptal isterse buraya bir satır yazılır. Aynı `message_id` için sonradan gelen iş açma isteği `409 job_cancelled` alır. Satır 1 gün sonra silinir. O kadar geç gelen bir istek olamaz, çünkü `chat` isteği en fazla birkaç saniye tekrarlar.
 
-### `tbl_outbox` ve `tbl_processed_events`
+### `tbl_outbox`, `tbl_processed_events` ve `tbl_deleted_accounts`
 
 Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `media-jobs` `media.completed` ve `media.failed` olaylarını yayınlar. `user.deleted` olayını dinler, sohbet silme olayı #356'da eklenecek. Gönderilmiş giden olaylar 7 gün sonra silinir.
+
+Bir iş `user.deleted`'dan sonra bitebilir. Bu yüzden silinen çalışma alanı `tbl_deleted_accounts`'a yazılır ve temizlik görevi geç gelen dosyaları da siler ([saklama süreleri](../../docs/DATA_RETENTION.md), "Silmeden sonra gelen veri").
 
 ## Index'ler
 
@@ -201,27 +202,36 @@ Uçlar ve sıraları [media-jobs.yaml](../../contracts/openapi/media-jobs.yaml) 
 
 ### Görselin üretilmesi
 1. Görev LiteLLM'in görsel ucunu çağırır. İsteği kendiliğinden tekrarlamaz.
-2. Görsel gelince şifrelenir ve depoya yazılır.
-3. Tek bir transaction'da dosya satırı eklenir, iş `completed` olur, tutarlar dolar ve `media.completed` giden kutusuna yazılır. Yazma koşulludur. İş bu arada süpürülmüşse görev yazdığı dosyayı depodan siler.
+2. Görsel 20 MiB'tan büyük değilse kendi anahtarıyla şifrelenir ve depoya işin `file_id`'siyle (`{workspace_id}/{file_id}`) yazılır.
+3. Tek bir transaction'da dosya satırı eklenir, iş `completed` olur, tutarlar dolar ve `media.completed` giden kutusuna yazılır. Yazma koşulludur. İş bu arada süpürülmüşse görev yazdığı dosyayı depodan siler. Commit'in sonucu belirsizse (bağlantı koptu) dosya silinmez. Commit olduysa satır vardır. Olmadıysa iş süpürülür ve dosya onunla silinir.
 4. Sağlayıcı hata verirse iş `failed` olur ve `media.failed` yazılır. Görsel geldi ama kaydedilemezse kod `save_failed`'dir, sağlayıcının ücreti `cost`'a yazılır.
 
 Her sonucun tutarı [contracts/events/README.md](../../contracts/events/README.md)'deki tabloda.
 
 ### Süpürme (`media-jobs-worker`, dakikada bir)
 - 2 dakikadan eski `reserving` işin rezervi `billing`'den iptal edilir. 2 dakikadan eski `reserving` ve `reserved` iş `failed` (`not_started`) olur ve olay yayınlanır.
-- Başlamasının üzerinden 6 dakika geçen `running` iş `failed` (`interrupted`) olur. Sağlayıcı ücret almış olabileceği için `platform_cost` tipik tutardır.
+- Başlamasının üzerinden 6 dakika geçen `running` iş `failed` (`interrupted`) olur. Sağlayıcı ücret almış olabileceği için `platform_cost` tipik tutardır. Görev dosyayı depoya yazmış ama kaydedememiş olabilir, süpürme bu yüzden `file_id`'deki nesneyi de siler. Olmayan nesne başarı sayılır.
 - LiteLLM'in bekleme sınırı, depoya yazma ve commit birlikte 5 dakikadan kısadır. Bu yüzden çalışan bir görev süpürmeye yakalanmaz.
+
+### Dosyanın silinmesi
+Sıra değişmez (ADR 0016):
+
+1. Tek bir transaction'da `deleted_at` dolar, `key_encrypted` ve `master_key_id` boşalır. Dosya o anda okunamaz, depoya ulaşılamasa bile.
+2. Depodaki nesne silinir. Olmayan nesne başarı sayılır.
+3. Satır silinir.
+
+Satır hiçbir zaman nesneden önce silinmez. Depoya ulaşılamazsa satır anahtarsız kalır ve bir sonraki tur yeniden dener. Silme işinin kodu #356'da.
 
 ## Verilen kararlar
 - Görsel isteği sohbetin içinde yapılır. İş bir `chat` cevap mesajına bağlıdır.
 - İstek metni yalnızca `chat`'te durur. Burada yalnızca görseli üreten görevin belleğinde bulunur.
 - `billing`'e dokunan her iş tek bir `media.*` olayıyla biter.
 - Fiyat iş açılırken kopyalanır. Kullanıcıdan yalnızca tamamlanan görselin tutarı düşer.
-- Dosyaların tek sahibi bu servistir ve dosyalar şifrelidir.
+- Dosyaların tek sahibi bu servistir ve dosyalar şifrelidir. Her dosyanın kendi anahtarı vardır.
 - İşin süre sınırı görselde 5 dakika. Video henüz yok.
 
 ## Açık sorular
-- Dosyalar ne kadar saklanacak? Önerim: sohbet durdukça. Karar #352'de, `docs/DATA_RETENTION.md`'ye yazılacak.
-- Tek bir sohbet silinince dosyalar nasıl silinecek? `chat`'in yeni olayı #356'da.
+- Bir istekte birden çok görsel gelirse `file_id` ya `uuid[]` olacak ya da kimlikler sırayla türetilecek. Bugün bir istek tek görsel üretiyor.
+- Tek bir sohbet silinince dosyalar nasıl silinecek? `chat`'in yeni olayı #356'da. Olay ölü mektup kuyruğuna düşerse görseller kalır, bu yüzden #356'da `chat` ile bir karşılaştırma da gerekiyor.
 - Reddedilen görsel isteğinin ücreti var mı? #354'te bakacağım.
 - fal.ai'nin anahtarı nerede duracak? fal.ai yayından sonra geliyor, karar o zaman.

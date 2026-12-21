@@ -214,7 +214,8 @@ paths:
         Tarayıcı dosyayı kendi sitemizin adresinden, oturum çereziyle ister. İstek arayüzün
         sunucusundan ve gateway'den geçer (ADR 0015).
 
-        Dosya o çalışma alanına ait değilse ya da silinmişse 404 döner. Misafirin dosyası yoktur.
+        Dosya o çalışma alanına ait değilse, silinmişse ya da silinmekteyse 404 döner. Misafirin
+        dosyası yoktur. Dosya en fazla 20 MiB'tır (ADR 0016).
 
         Cevabın başlıkları:
 
@@ -222,7 +223,10 @@ paths:
         - X-Content-Type-Options: nosniff.
         - Content-Security-Policy: sandbox; default-src 'none'. Dosya doğrudan açılsa bile içinde
           betik çalışmaz.
-        - Cache-Control: private. Dosya değişmez, bu yüzden tarayıcı onu bir süre saklayabilir.
+        - Cache-Control: private, max-age=300. Dosya değişmez. Tarayıcı onu 5 dakika saklar, ortak
+          kullanılan bir bilgisayarda çıkıştan sonra kalan kopya da bununla sınırlı kalır.
+        - Cross-Origin-Resource-Policy: same-origin. Başka bir site dosyayı kendi sayfasına
+          gömemez.
         - download=true ise Content-Disposition: attachment.
       security: [{ userBearer: [] }]
       parameters:
@@ -233,7 +237,8 @@ paths:
           headers:
             X-Content-Type-Options: { schema: { type: string, const: nosniff } }
             Content-Security-Policy: { schema: { type: string } }
-            Cache-Control: { schema: { type: string } }
+            Cache-Control: { schema: { type: string, const: "private, max-age=300" } }
+            Cross-Origin-Resource-Policy: { schema: { type: string, const: same-origin } }
             Content-Disposition:
               description: Yalnızca download=true ise gelir.
               schema: { type: string }

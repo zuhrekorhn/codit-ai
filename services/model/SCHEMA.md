@@ -227,7 +227,7 @@ Kurallar:
 
 ### `tbl_eval_runs` — eval çalışmaları
 
-Bir modele hazır bir soru seti sorulur ve cevaplar puanlanır. Her çalıştırma bir satırdır. Soru bazındaki ayrıntılar büyük olduğu için MinIO'da bir dosyada durur, burada yalnızca özet tutulur.
+Bir modele hazır bir soru seti sorulur ve cevaplar puanlanır. Her çalıştırma bir satırdır. Soru bazındaki ayrıntılar büyük olduğu için S3 deposunda bir dosyada durur (ADR 0016; `model`'in kendi bucket'ı ve kimliği olacak), burada yalnızca özet tutulur.
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
@@ -238,7 +238,7 @@ Bir modele hazır bir soru seti sorulur ve cevaplar puanlanır. Her çalıştır
 | `score` | numeric(5,2) | evet | 0–100 arası puan. Bitince dolar. Para olmadığı için ondalıklı olabilir. |
 | `avg_latency_ms` | integer | evet | Ortalama cevap süresi (milisaniye). |
 | `total_cost` | bigint | evet | Eval'in toplam maliyeti, USD mikro-cent. |
-| `results_uri` | text | evet | Ayrıntılı sonuç dosyasının MinIO adresi. |
+| `results_uri` | text | evet | Ayrıntılı sonuç dosyasının depodaki adresi. |
 | `created_by` | uuid | hayır | Çalıştırmayı başlatan admin. |
 | `started_at` | timestamptz | hayır | Başlangıç zamanı. |
 | `finished_at` | timestamptz | evet | Bitiş zamanı. Sürüyorsa boştur. |

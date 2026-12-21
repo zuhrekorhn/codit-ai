@@ -2,7 +2,7 @@
 
 Son güncelleme: 14 Aralık 2026. Bu dosya mimarinin özetidir (Mikroservis Mimari Planı v2).
 
-Belge bitmiş ürünü anlatır. Faz 3'ün sonunda `account`, `chat`, `model`, `usage` ve kullanıcı arayüzü çalışıyordu. Faz 4'te admin panelini yazıyorum, model, fiyat, kural ve işlem geçmişi ekranları hazır. Kullanım ve maliyet ekranları henüz yok. `billing`, `media-jobs` ve MinIO da henüz yok. `billing` gelene kadar `chat` her rezerv isteğini kendi içinde onaylıyor.
+Belge bitmiş ürünü anlatır. Faz 3'ün sonunda `account`, `chat`, `model`, `usage` ve kullanıcı arayüzü çalışıyordu. Faz 4'te admin panelini yazıyorum, model, fiyat, kural ve işlem geçmişi ekranları hazır. Kullanım ve maliyet ekranları henüz yok. `billing` ve `media-jobs` da henüz yok. Dosyalar için S3 uyumlu bir depo kullanılacak, yerelde SeaweedFS (ADR 0016). `billing` gelene kadar `chat` her rezerv isteğini kendi içinde onaylıyor.
 
 ## Genel bakış
 
@@ -17,7 +17,7 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
    │  billing     usage     media-jobs ──────► LiteLLM ─► OpenAI görsel│
    └──────────────────────────────────────────────────────────────────┘
                         |
-   RabbitMQ (olaylar) · PostgreSQL (servis başına DB) · Redis · MinIO
+   RabbitMQ (olaylar) · PostgreSQL (servis başına DB) · Redis · S3 deposu
 ```
 
 ## Servisler
@@ -29,7 +29,7 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
 | `model` | Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, eval sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | `model.tried` |
 | `billing` | Kredi defteri, rezerv ve kesinleştirme, günlük harcama freni, abonelik ve paketler, ödeme, e-Arşiv fatura | defter kayıtları, rezervler, abonelikler, ödemeler, faturalar | şimdilik yok |
 | `usage` | Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporları | kullanım olayları, günlük özetler | yok, sadece dinler |
-| `media-jobs` | Görsel işleri (bugün LiteLLM üzerinden OpenAI, fal.ai ve video sonra), dosyaların tek sahibi: üretilen ve ileride yüklenen görseller, şifreli (ADR 0015) | işler, dosya kayıtları, dosyaların veri anahtarları | `media.completed`, `media.failed` |
+| `media-jobs` | Görsel işleri (bugün LiteLLM üzerinden OpenAI, fal.ai ve video sonra), dosyaların tek sahibi: üretilen ve ileride yüklenen görseller, şifreli (ADR 0015) | işler, dosya kayıtları ve her dosyanın şifreli anahtarı | `media.completed`, `media.failed` |
 
 `workspace_id` kimliğini `account` üretir. Diğer servisler bu kimliği yalnızca numara olarak saklar. Giriş bilgileri (e-posta, parola, roller) Keycloak'ta durur; `account` e-postanın kopyasını tutmaz.
 
@@ -112,7 +112,7 @@ Ayrıntılar ADR 0015'te. Görsel beklerken sohbette yeni mesaj yazılamaz ve ba
 | Veritabanı | PostgreSQL, servis başına ayrı veritabanı |
 | Önbellek, hız sınırı | Redis |
 | Kuyruk | RabbitMQ |
-| Dosya depolama | MinIO (S3 uyumlu) |
+| Dosya depolama | S3 uyumlu depo. Yerelde SeaweedFS, canlıdaki seçim Faz 5'te. Depo yalnızca şifreli bayt görür (ADR 0015, ADR 0016) |
 | İzleme | OpenTelemetry + Grafana, Prometheus, Loki, Tempo |
 | Kod düzeni | Monorepo; Python tarafı tek uv workspace, tek `uv.lock` (ADR 0007). Arayüz tarafı tek npm workspace (`apps/`, `packages/`), tek `package-lock.json` |
 | CI/CD | GitHub Actions, imaj taraması için Grype |

@@ -134,11 +134,15 @@ export interface paths {
         /**
          * Dosyanın kendisini döner
          * @description Dosya şifresi çözülerek bu cevapla gelir. İmzalı ya da herkese açık bir adres yoktur. Tarayıcı dosyayı kendi sitemizin adresinden, oturum çereziyle ister. İstek arayüzün sunucusundan ve gateway'den geçer (ADR 0015).
-         *     Dosya o çalışma alanına ait değilse ya da silinmişse 404 döner. Misafirin dosyası yoktur.
+         *     Dosya o çalışma alanına ait değilse, silinmişse ya da silinmekteyse 404 döner. Misafirin dosyası yoktur. Dosya en fazla 20 MiB'tır (ADR 0016).
          *     Cevabın başlıkları:
          *     - Content-Type kayıtlı türdür, yalnızca image/png, image/jpeg ya da image/webp olabilir. - X-Content-Type-Options: nosniff. - Content-Security-Policy: sandbox; default-src 'none'. Dosya doğrudan açılsa bile içinde
          *       betik çalışmaz.
-         *     - Cache-Control: private. Dosya değişmez, bu yüzden tarayıcı onu bir süre saklayabilir. - download=true ise Content-Disposition: attachment.
+         *     - Cache-Control: private, max-age=300. Dosya değişmez. Tarayıcı onu 5 dakika saklar, ortak
+         *       kullanılan bir bilgisayarda çıkıştan sonra kalan kopya da bununla sınırlı kalır.
+         *     - Cross-Origin-Resource-Policy: same-origin. Başka bir site dosyayı kendi sayfasına
+         *       gömemez.
+         *     - download=true ise Content-Disposition: attachment.
          */
         get: operations["getFileContent"];
         put?: never;
@@ -605,7 +609,8 @@ export interface operations {
                 headers: {
                     "X-Content-Type-Options"?: "nosniff";
                     "Content-Security-Policy"?: string;
-                    "Cache-Control"?: string;
+                    "Cache-Control"?: "private, max-age=300";
+                    "Cross-Origin-Resource-Policy"?: "same-origin";
                     /** @description Yalnızca download=true ise gelir. */
                     "Content-Disposition"?: string;
                     [name: string]: unknown;

@@ -15,6 +15,12 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Hesabını silen kullanıcının Keycloak kaydı ve adı | 25 gün sonra kalıcı silinir | Danışman teyidi bekliyor | `IDENTITY_KEPT_FOR`, `services/account/account_service/domain/deletion.py`. Silme ekranındaki "25 gün" yazısı, `apps/web/app/hesap/sil/delete-account.tsx` |
 | Onay geçmişi ve silme kaydı | Hesap silindikten 3 yıl sonra silinir | Danışman teyidi bekliyor | `DELETED_ACCOUNTS_KEPT_FOR`, `libs/platform/codit_platform/deleted_accounts.py`. Silme ekranındaki "3 yıl" yazısı, üst satırdaki dosyada |
 | Silinmiş hesapların listesi (`tbl_deleted_accounts`) | 3 yıl. `billing`'de kredi hareketleri durduğu sürece kalır | Danışman teyidi bekliyor | Üst satırdaki sabitle aynı |
+| Kullanıcının sildiği sohbetin görselleri (mesaja bağlanamamış görsel de dahil) | Sohbet kalıcı silindikten en geç 1 saat sonra silinir. Kullanıcının silmesinden sayınca sohbetin süresi ve en geç 2 saat | Danışman teyidi bekliyor, sohbetin satırına bağlı | `FILE_CLEANUP_EVERY`, `services/media-jobs/media_jobs_service/adapters/cleanup.py` (kodu #356'da). Sohbetin süresi yukarıdaki `DELETED_KEPT_FOR` |
+| Hesabını silen kullanıcının görselleri | Hesap silindikten en geç 2 saat sonra silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | `FILE_CLEANUP_EVERY` ve `LATE_FILES_CHECK_AFTER`, aynı dosya (kodu #356'da) |
+| Depoda kaydı olmayan dosya (kaydedilirken çöken iş) | Yarıda kalan işin dosyası iş kapanınca silinir. Hiçbir kayda bağlanmayan dosya 24 saatten eskiyse günlük kontrolde silinir. Anahtarı hiç kaydedilmediği için açılamaz | Kesin, teknik karar | `UNRECORDED_OBJECTS_KEPT_FOR`, aynı dosya (kodu #356'da) |
+| Silinmiş dosyanın kaydı | Silinme anında anahtarı yok edilir. Depodaki dosya silinince kayıt da silinir. Depoya ulaşılamazsa kayıt anahtarsız olarak ulaşılana kadar kalır | Kesin, teknik karar | `FILE_CLEANUP_EVERY`, aynı dosya (kodu #356'da) |
+| Silinen dosyanın depoda kalan kalıntısı (diskten henüz temizlenmemiş bayt, depo yedeği) | Silinme anında açılamaz hale gelir. Yalnızca silinmeden önce alınmış veritabanı yedeği, WAL ve PITR arşivi durdukça açılabilir | Yedek süresi Faz 5'te | Faz 5, yedek ayarı |
+| Hiçbir mesaja bağlanmamış yüklenen dosya | 24 saat | 6. adımda yazılacak | `UNATTACHED_UPLOADS_KEPT_FOR` (kodu 6. adımda) |
 | Kullanım kayıtları | 2 yıl, hesap silinince hemen isimsizleşir | Danışman teyidi bekliyor | `services/usage/SCHEMA.md`. 2 yıllık silmenin kodu henüz yok |
 | Kredi hareketleri, fatura ve ödeme kayıtları | Cevap gelene kadar silinmez | Muhasebeci ve danışman cevabı bekliyor | Faz 5 ve Faz 9, `billing` |
 | Günlük harcama freninin kaydı (çalışma alanı ya da deneme oturumu, tutar) | 7 gün | Kesin, teknik karar | `SPENDINGS_KEPT_FOR`, `services/billing/billing_service/adapters/cleanup.py` |
@@ -27,7 +33,15 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Gönderilmiş olay | 7 gün | Kesin, teknik karar | `SENT_EVENTS_KEPT_FOR`, `libs/platform/codit_platform/cleanup.py` |
 | İşlenmiş olay kaydı | 90 gün | Kesin, teknik karar | `PROCESSED_EVENTS_KEPT_FOR`, `libs/platform/codit_platform/cleanup.py` |
 
-Yüklenen dosyalar, yedekler ve admin denetim kaydı bu tabloda yok. Her birine kendi fazında karar vereceğim.
+Yedekler ve admin denetim kaydı bu tabloda yok. Her birine kendi fazında karar vereceğim.
+
+## Görseller
+
+Görseller `media-jobs`'ta, her biri kendi anahtarıyla şifreli durur ([ADR 0016](adr/0016-dosya-deposu.md)). Anahtar dosyanın kaydında durduğu için dosya silinince anahtarı da gidiyor. Depoda bir kopya kalsa bile (diskten henüz temizlenmemiş bayt, deponun yedeği) açılamıyor.
+
+Görsel sohbetiyle birlikte durur. Kullanıcı sohbeti silince chat sohbeti 30 gün geri getirilebilir tutuyor, görseller de bu sürede kalıyor. Sohbet kalıcı silinince görselleri de gidiyor. Süre payını görselde değil sohbetin süresinde bırakıyorum: görsel sohbetin süresine en fazla 2 saat ekliyor.
+
+Yedek kuralı: `media-jobs`'un veritabanı, yani dosyaların anahtarları, ve depo birlikte yedeklenir ve birlikte geri yüklenir. Ana anahtar parola yöneticisinde ayrı durur. Ana anahtar kaybolursa hiçbir dosya açılamaz. Yedekten geri yüklenince, yedekten sonra yapılmış silmeler yeniden uygulanmalı. Bu bütün servisler için geçerli ve dışarıdan kullanıcı almadan önce Faz 5'te çözülecek.
 
 Beğeninin ayrı bir süresi yok. Cevabın sohbeti ne zaman silinirse beğeni de onunla birlikte silinir. Kullanıcı seçimini geri alırsa beğeni hemen silinir.
 
@@ -61,6 +75,7 @@ Kaynaklar (14 Aralık 2026'da baktım): [ChatGPT hesap silme](https://help.opena
 | Hemen | Ayşe'nin oturumları kapanır, yeniden giriş yapamaz. `user.deleted` olayı yayınlanır. |
 | Birkaç saniye sonra | Sohbetleri ekrandan kalkar. Kullanım kayıtları isimsizleşir, sayılar kalır. |
 | 10 dakika sonra | Sohbetleri kalıcı silinmeye hazır olur. Saatte bir çalışan temizlik görevi ilk turunda siler. |
+| En geç 2 saat sonra | Görselleri `media-jobs`'tan ve depodan silinir. Silme sırasında biten bir işin görseli de bir sonraki turda gider. |
 | 26 Mart | Keycloak'taki kaydı silinir. E-postasını Keycloak dışında tutan servis olmadığı için o da gitmiş olur (yedekler hariç). Aynı e-postayla yeni hesap açılabilir. `account`'taki adı silinir. |
 | 3 yıl sonra | `account`'ta kalan satır ve onay geçmişi silinir. |
 
@@ -94,7 +109,7 @@ Sonuç yukarıdaki tablolarla uyuşuyor. Önceden sildiğim sohbet de 30 günü 
 
 Veritabanlarının dışında bu belgede yazmayan iki yer buldum:
 
-- **Dinleyeni olmayan kuyruklar.** Dinlenmeyen kuyruktaki olayda kullanıcının ve mesajın numarası birlikte duruyor. Kuyruk boşalana kadar, isimsiz kullanım kaydının kime ait olduğu oradan bulunabilir. `billing.events` kuyruğunu `billing-worker` artık dinliyor, birikmiş olaylar 19 Aralık'ta işlendi (#473). `media-jobs` henüz yazılmadığı için onun kuyruğu birikmeye devam ediyor, servisi açarken boşaltacağım (#52). Ölü mektup kuyruklarına düşen olay da elle alınana kadar orada kalır.
+- **Dinleyeni olmayan kuyruklar.** Dinlenmeyen kuyruktaki olayda kullanıcının ve mesajın numarası birlikte duruyor. Kuyruk boşalana kadar, isimsiz kullanım kaydının kime ait olduğu oradan bulunabilir. `billing.events` kuyruğunu `billing-worker` artık dinliyor, birikmiş olaylar 19 Aralık'ta işlendi (#473). `media-jobs` henüz yazılmadığı için onun kuyruğu birikmeye devam ediyor, servisi açarken boşaltacağım (#52, #356). O zamana kadar silinen hesapların görseli de yok, çünkü görsel üretilmiyor. Ölü mektup kuyruklarına düşen olay da elle alınana kadar orada kalır.
 - **İzler (Tempo).** İsteğin adresinde çalışma alanının, sohbetin ve Keycloak kaydının numarası geçiyor. Yerelde izler konteynerle birlikte siliniyor. Staging'i kurarken izlere ve log'lara bir saklama süresi koyacağım (#49).
 
 `media-jobs` kuyruğunu ve izleri dışarıdan kullanıcı almadan önce çözeceğim.
@@ -130,7 +145,7 @@ Bunun için e-posta gönderebilmem gerekiyor, e-posta ayarı ise Faz 5'te geliyo
 - Tabloda "teyit bekliyor" yazan süreler uygun mu?
 - Onay geçmişini kimliği belli olmadan 3 yıl saklamak yeterli mi, yoksa kime ait olduğunu da saklamam mı gerekiyor?
 - Kullanım kayıtlarında kimliği sabit bir numarayla değiştirmem anonim hale getirme sayılır mı?
-- Kullanıcının tek bir sohbeti silmesi de 30 günlük süreye giriyor mu?
+- Kullanıcının tek bir sohbeti silmesi de 30 günlük süreye giriyor mu? Giriyorsa `DELETED_KEPT_FOR`'u pay bırakarak (ör. 28 gün) kısaltacağım, sohbetin görselleri de onunla birlikte gider.
 - OpenAI mesajları denetim için en fazla 30 gün saklayabiliyor. Bunu aydınlatma metninde nasıl yazmalıyım? Kullanıcı hesabını silince bu kayıt için ayrıca bir şey yapmam gerekiyor mu?
 - Hesabını silen kullanıcının mesajlarını eğitim için saklayabilir miyim? Saklayabilirsem sözleşmede ve rıza metninde ne yazmalı? Mesajın içinde ad, telefon ya da sağlık bilgisi olabilir, bu yüzden yalnızca hesabın adını silmek metni anonim yapmıyor. (avukat)
 - Kişisel bilgileri temizlenmiş ve gerçekten anonim hale gelmiş mesajlar, kullanıcı hesabını sildikten sonra eğitim veri setinde kalabilir mi? Bir metnin anonim sayılması için ne yapmam gerekiyor? (avukat)
