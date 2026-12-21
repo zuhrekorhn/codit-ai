@@ -45,6 +45,7 @@ WORKERS = ("account-worker", "billing-worker", "chat-worker", "model-worker", "u
 IN_NETWORK_TARGETS = [
     "http://account:8000/ready",
     "http://chat:8000/ready",
+    "http://media-jobs:8000/ready",
     "http://model:8000/ready",
     "http://usage:8000/ready",
     "http://litellm:4000/health/liveliness",

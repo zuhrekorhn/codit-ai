@@ -54,6 +54,13 @@ RUN groupadd --system --gid 10001 app \
 
 COPY --from=builder /app/.venv /app/.venv
 
+# Migration'lar ve alembic ayarı. media-jobs-migrate adımı (compose.yaml) bunları bu imajla
+# çalıştırır:
+#   alembic -c /app/services/media-jobs/pyproject.toml upgrade head
+# pyproject.toml'daki script_location dosyanın yanındaki migrations/ klasörünü gösterir.
+COPY services/media-jobs/pyproject.toml /app/services/media-jobs/pyproject.toml
+COPY services/media-jobs/migrations /app/services/media-jobs/migrations
+
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
 
