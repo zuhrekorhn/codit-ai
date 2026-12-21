@@ -1,5 +1,5 @@
 // Testlerin kullandığı örnek model.
-import type { AdminModel, AuditLog, Price, RoutingRule } from "@codit/api-client";
+import type { AdminModel, AuditLog, Price, RoutingRule, SystemPrompt } from "@codit/api-client";
 
 const TIME = "2026-12-14T10:00:00Z";
 
@@ -116,6 +116,22 @@ export function auditLog(changes: Partial<AuditLog> = {}): AuditLog {
     before: { status: "test" },
     after: { status: "active" },
     trace_id: "t1",
+    ...changes,
+  };
+}
+
+export function systemPrompt(changes: Partial<SystemPrompt> = {}): SystemPrompt {
+  return {
+    version: "v1",
+    text: "Kısa ve doğru cevap ver.",
+    note: "İlk sürüm",
+    eval_note: null,
+    tokens: 23,
+    is_live: false,
+    was_live: false,
+    created_by: null,
+    created_at: "2026-12-22T09:00:00Z",
+    last_published_at: null,
     ...changes,
   };
 }
