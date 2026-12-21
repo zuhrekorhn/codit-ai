@@ -1,4 +1,5 @@
 // @vitest-environment node
+// Sitenin /health ucu ayarlara bakmadan cevap verir. Docker konteynerin ayakta olduğunu buradan anlar.
 import { expect, test } from "vitest";
 
 import { GET } from "./route";
