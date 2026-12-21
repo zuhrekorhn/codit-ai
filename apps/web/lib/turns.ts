@@ -1,5 +1,5 @@
 // Ekrandaki soru-cevap çiftleri ve kayıtlı mesajlardan nasıl kuruldukları.
-import type { FinishReason, Message, Rating } from "@codit/api-client";
+import type { FinishReason, ImageOptions, Message, Rating } from "@codit/api-client";
 
 export type Answer = {
   // Cevabın sunucudaki kimliği. Sunucu cevabı kaydedince belli olur.
@@ -7,7 +7,8 @@ export type Answer = {
   // Yeniden üretilen her cevap yeni bir sürümdür. İlki 1'dir.
   variant: number;
   // thinking: ilk parça bekleniyor. waiting: bağlantı koptu, cevap arkada hazırlanıyor.
-  status: "thinking" | "streaming" | "waiting" | "finished" | "failed";
+  // generating: görsel oluşturuluyor. Görsel akmaz, bitince bir kerede gelir.
+  status: "thinking" | "streaming" | "waiting" | "generating" | "finished" | "failed";
   text: string;
   finishReason?: FinishReason;
   // Kredi tam uzunluktaki cevaba yetmedi.
@@ -17,12 +18,24 @@ export type Answer = {
   modelId?: string | null;
   // Kullanıcının kayıtlı seçimi.
   rating?: Rating;
+  // Yalnızca görsel cevabında vardır.
+  image?: ImageAnswer;
+};
+
+export type ImageAnswer = {
+  options: ImageOptions;
+  // Bekleme süresi buradan sayılır, sayfa yenilenince sıfırlanmaz.
+  createdAt: string;
+  // Görselin dosyaları. Bitmemiş ya da başarısız görselde boştur.
+  fileIds: string[];
 };
 
 // Bir soru ve cevabı.
 export type Turn = {
   key: string;
   question: string;
+  // Görsel isteğinin ayarları. Metin sorusunda yoktur.
+  image?: ImageOptions;
   // Sohbetteki sırası. Yeni soruda cevap başlayınca belli olur.
   seq?: number;
   answer: Answer;
@@ -48,6 +61,7 @@ export function toTurns(messages: Message[]) {
     turns.push({
       key: question.id,
       question: textOf(question),
+      ...(question.image ? { image: question.image } : {}),
       seq: question.seq,
       answer: toAnswer(answer),
       variants: answer.variant_count,
@@ -58,8 +72,15 @@ export function toTurns(messages: Message[]) {
 }
 
 export function toAnswer(message: Message): Answer {
-  const version = { id: message.id, variant: message.variant, modelId: message.model_id };
-  if (isOpen(message)) return { ...version, status: "thinking", text: "" };
+  const version = {
+    id: message.id,
+    variant: message.variant,
+    modelId: message.model_id,
+    ...(message.image ? { image: imageOf(message, message.image) } : {}),
+  };
+  if (isOpen(message)) {
+    return { ...version, status: message.image ? "generating" : "thinking", text: "" };
+  }
   const text = textOf(message);
   if (message.status === "failed") {
     return { ...version, status: "failed", text, errorCode: message.error_code ?? "unknown" };
@@ -75,7 +96,13 @@ export function toAnswer(message: Message): Answer {
 
 // chat sayfa yenilenince son başarılı cevabı gösterir, ekran da aynı kurala uyar.
 export function isSuccessful(answer: Answer) {
-  return answer.status === "finished" && answer.text !== "";
+  if (answer.status !== "finished") return false;
+  return answer.image ? answer.image.fileIds.length > 0 : answer.text !== "";
+}
+
+function imageOf(message: Message, options: ImageOptions): ImageAnswer {
+  const fileIds = message.files.map((file) => file.file_id);
+  return { options, createdAt: message.created_at, fileIds };
 }
 
 export function isOpen(message: Message) {

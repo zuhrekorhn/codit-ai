@@ -1,4 +1,5 @@
 // Ekrandaki sohbetin durumu: sorular, akan cevap ve hatalar. Ağ işleri lib/answer.ts'tedir.
+import type { ImageOptions } from "@codit/api-client";
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
 
 import { type AnswerEvent, ask, cancel, follow, regenerate, type StartTrial } from "./answer";
@@ -33,7 +34,7 @@ type State = {
   turns: Turn[];
   olderCursor: string | null;
   // Kaydedilmeden geri dönen soru.
-  rejected: { key: string; text: string; code: string } | null;
+  rejected: { key: string; text: string; code: string; image?: ImageOptions } | null;
   // Hazırlanan cevabın kimliği. Sunucudan gelen ilk bilgiyle belli olur.
   openId: string | null;
   stop: "idle" | "asked" | "failed";
@@ -44,7 +45,7 @@ const NOT_ANSWERING = { openId: null, stop: "idle" } as const;
 
 type Action =
   | { type: "older"; older: SavedMessages }
-  | { type: "asked"; key: string; text: string }
+  | { type: "asked"; key: string; text: string; image: ImageOptions | null }
   // key: hangi soru. requestKey: isteğin Idempotency-Key'i.
   | { type: "regenerating"; key: string; requestKey: string }
   | { type: "stop"; stop: "asked" | "failed"; openId?: string }
@@ -65,6 +66,8 @@ export function useChat(
     stop: "idle",
   });
   const [draft, setDraft] = useState("");
+  // Görsel modu açıkken ayarları. Mod kapatılana kadar açık kalır.
+  const [image, setImage] = useState<ImageOptions | null>(null);
   const model = useModelChoice(workspaceId, state.conversationId, saved?.modelId ?? null);
   const isBusy = state.turns.some(({ answer }) => !isSettled(answer));
 
@@ -91,8 +94,11 @@ export function useChat(
     });
   }, [workspaceId, stoppingId]);
 
+  // Görsel durdurulamaz. Başlayan görsel biter ve ücretlendirilir.
+  const canStop = isBusy && !state.turns.at(-1)?.image;
+
   function requestStop() {
-    if (isBusy) dispatch({ type: "stop", stop: "asked" });
+    if (canStop) dispatch({ type: "stop", stop: "asked" });
   }
 
   async function send() {
@@ -100,17 +106,26 @@ export function useChat(
     if (!text || isBusy) return;
     // Geri dönen soru değiştirilmeden gönderilirse anahtarı aynı kalır. İlk istek aslında
     // ulaşmışsa sunucu bunu anlar ve ikinci bir cevap üretmez.
-    const key = state.rejected?.text === text ? state.rejected.key : crypto.randomUUID();
+    const { rejected } = state;
+    const isSame = rejected?.text === text && sameImage(rejected.image ?? null, image);
+    const key = isSame ? rejected.key : crypto.randomUUID();
     setDraft("");
-    await submit(text, key);
+    await submit(text, key, image);
   }
 
-  async function submit(text: string, key: string) {
-    dispatch({ type: "asked", key, text });
+  async function submit(text: string, key: string, image: ImageOptions | null) {
+    dispatch({ type: "asked", key, text, image });
     onAsked();
     await model.whenSaved();
     const { conversationId } = state;
-    const question = { workspaceId, conversationId, modelId: model.modelId, text, key };
+    const question = {
+      workspaceId,
+      conversationId,
+      modelId: model.modelId,
+      text,
+      key,
+      ...(image ? { image } : {}),
+    };
     for await (const event of ask(question, startTrial)) {
       dispatch({ type: "answer", key, event });
       if (event.type === "started") {
@@ -120,11 +135,15 @@ export function useChat(
       // Onay ekranından dönünce yarım kalan mesaj yeniden gönderilir, bu yüzden silinmez.
       if (isConsentRequired(event)) onConsentRequired();
       else if (event.type === "rejected") {
-        if (workspaceId && isSpendingCode(event.code)) keepDraft(key, text, conversationId);
-        else clearDraft();
+        if (workspaceId && isSpendingCode(event.code)) {
+          keepDraft(key, text, conversationId, image ?? undefined);
+        } else clearDraft();
       }
       // Kullanıcı bu arada yeni bir şey yazdıysa o da kaybolmaz.
-      if (event.type === "rejected") setDraft((later) => (later ? `${text}\n\n${later}` : text));
+      if (event.type === "rejected") {
+        setDraft((later) => (later ? `${text}\n\n${later}` : text));
+        if (image) setImage(image);
+      }
     }
   }
 
@@ -134,8 +153,11 @@ export function useChat(
     if (isDraftTaken.current) return;
     isDraftTaken.current = true;
     const kept = takeDraft(state.conversationId);
-    if (kept?.shouldSend) void submit(kept.text, kept.id);
-    else if (kept) setDraft((now) => now || kept.text);
+    if (kept?.shouldSend) void submit(kept.text, kept.id, kept.image ?? null);
+    else if (kept) {
+      setDraft((now) => now || kept.text);
+      if (kept.image) setImage(kept.image);
+    }
   });
   useEffect(() => {
     // Saklanan mesaj sunucuda okunamaz, bu yüzden ilk çizimde kutuda olamaz.
@@ -173,7 +195,10 @@ export function useChat(
     model,
     draft,
     setDraft: changeDraft,
+    image,
+    setImage,
     isBusy,
+    canStop,
     send,
     requestStop,
     regenerateLast,
@@ -183,6 +208,16 @@ export function useChat(
 
 function isConsentRequired(event: AnswerEvent) {
   return event.type === "rejected" && event.code === "consent_required";
+}
+
+function sameImage(a: ImageOptions | null, b: ImageOptions | null) {
+  return a?.aspect === b?.aspect && a?.quality === b?.quality;
+}
+
+// Görselin bekleme kartı. Sunucunun zamanı gelince createdAt onunla değişir.
+function generating(options: ImageOptions): Answer {
+  const image = { options, createdAt: new Date().toISOString(), fileIds: [] };
+  return { status: "generating", text: "", variant: 1, image };
 }
 
 function isSettled({ status }: Answer) {
@@ -195,14 +230,17 @@ function reduce(state: State, action: Action): State {
     return { ...state, turns: [...turns, ...state.turns], olderCursor };
   }
   if (action.type === "asked") {
-    const turn = { key: action.key, question: action.text, answer: THINKING, variants: 1 };
+    const { key, text, image } = action;
+    const turn: Turn = image
+      ? { key, question: text, image, answer: generating(image), variants: 1 }
+      : { key, question: text, answer: THINKING, variants: 1 };
     return { ...state, ...NOT_ANSWERING, turns: [...state.turns, turn], rejected: null };
   }
   if (action.type === "regenerating") {
     const { key, requestKey } = action;
     const turns = updated(state.turns, key, (turn) => ({
       ...turn,
-      answer: THINKING,
+      answer: turn.image ? generating(turn.image) : THINKING,
       regenerating: { key: requestKey, previous: turn.answer },
       regenerateFailed: undefined,
     }));
@@ -289,13 +327,17 @@ function restored(turn: Turn, code: string | null, isRejected: boolean): Turn {
 
 function next(
   answer: Answer,
-  event: Extract<AnswerEvent, { type: "text" | "waiting" | "finished" | "failed" }>,
+  event: Extract<AnswerEvent, { type: "text" | "waiting" | "generating" | "finished" | "failed" }>,
 ): Answer {
+  const { image } = answer;
   switch (event.type) {
     case "text":
       return { ...answer, status: "streaming", text: answer.text + event.text };
     case "waiting":
-      return { ...answer, status: "waiting" };
+      // Görselin bekleme kartı bağlantı koptu diye değişmez.
+      return image ? answer : { ...answer, status: "waiting" };
+    case "generating":
+      return image ? { ...answer, image: { ...image, createdAt: event.createdAt } } : answer;
     case "finished":
       return {
         ...answer,
@@ -303,6 +345,7 @@ function next(
         text: event.text ?? answer.text,
         finishReason: event.finishReason,
         modelId: event.modelId,
+        ...(image && event.fileIds ? { image: { ...image, fileIds: event.fileIds } } : {}),
       };
     case "failed":
       return { ...answer, status: "failed", errorCode: event.code };

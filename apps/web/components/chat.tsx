@@ -171,6 +171,7 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
           value={draft}
           onChange={setDraft}
           isBusy={isBusy}
+          canStop={chat.canStop}
           isStopping={chat.stop === "asked"}
           modelPicker={
             isGuest ? null : (
@@ -256,6 +257,7 @@ function Announcer({ turn }: { turn: Turn | undefined }) {
       {finishReason === "cancelled" && " Cevap durduruldu."}
       {(status === "thinking" || status === "streaming") && "Cevap hazırlanıyor."}
       {status === "waiting" && "Bağlantı koptu, cevap hazırlanmaya devam ediyor."}
+      {status === "generating" && "Görsel oluşturuluyor."}
     </p>
   );
 }

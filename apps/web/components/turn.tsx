@@ -96,6 +96,13 @@ function AnswerState({ answer }: { answer: Answer }) {
   switch (answer.status) {
     case "thinking":
       return <Dots />;
+    case "generating":
+      return (
+        <Note>
+          <Dots />
+          Görsel oluşturuluyor.
+        </Note>
+      );
     case "waiting":
       return (
         <Note>

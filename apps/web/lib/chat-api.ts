@@ -1,5 +1,6 @@
 // Cevapla ilgili istekler. Üyeninkiler çalışma alanına, misafirinkiler /v1/trial/ adreslerine gider
 // (ADR 0014). workspaceId null ise yazan bir misafirdir.
+import type { ImageOptions } from "@codit/api-client";
 import { browserClient } from "@codit/api-client/browser";
 
 import { selectionOf } from "./conversation";
@@ -11,6 +12,8 @@ export type Question = {
   // Yeni sohbet bu modelle açılır, null ise model otomatik seçilir. Açılmış sohbet kendi seçimini bilir.
   modelId: string | null;
   text: string;
+  // Görsel isteği. Yalnızca üye görsel ister, metin modeli seçimi görselde kullanılmaz.
+  image?: ImageOptions;
   // Her sorunun kendi anahtarı. Aynı anahtarla tekrar gönderilen soru ikinci bir cevap üretmez.
   key: string;
 };
@@ -45,6 +48,29 @@ export function postQuestion(question: Question, options: StreamOptions) {
     });
   }
   return browserClient().POST("/v1/trial/conversations", { ...options, body, params: { header } });
+}
+
+// Görsel isteği akmaz: bekleyen görsel cevabı JSON olarak döner (201).
+export function postImage(
+  workspaceId: string,
+  question: Question & { image: ImageOptions },
+  options: StreamOptions,
+) {
+  const { conversationId, text, image, key } = question;
+  const body = { content: [{ type: "text" as const, text }], image };
+  const header = { "Idempotency-Key": key };
+  if (conversationId) {
+    const path = { workspace_id: workspaceId, conversation_id: conversationId };
+    return browserClient().POST(
+      "/v1/workspaces/{workspace_id}/conversations/{conversation_id}/images",
+      { ...options, body, params: { path, header } },
+    );
+  }
+  return browserClient().POST("/v1/workspaces/{workspace_id}/conversations/images", {
+    ...options,
+    body,
+    params: { path: { workspace_id: workspaceId }, header },
+  });
 }
 
 export function postRegenerate(

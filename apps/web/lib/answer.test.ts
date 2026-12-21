@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { META, sse } from "@/test/sse";
 
-import { type AnswerEvent, ask, follow } from "./answer";
+import { type AnswerEvent, ask, follow, regenerate } from "./answer";
 
 const STARTED = {
   type: "started",
@@ -287,4 +287,76 @@ test("token yenilenemezse soru geri döner", async () => {
   replies = [problem(403, "consent_required"), problem(502, "service_unavailable")];
 
   expect(await collect(ask(QUESTION))).toEqual([{ type: "rejected", code: "consent_unverified" }]);
+});
+
+const SQUARE = { aspect: "square", quality: "medium" } as const;
+const IMAGE_QUESTION = { ...QUESTION, image: SQUARE };
+const CREATED_AT = "2026-12-21T10:00:00Z";
+const imageMessage = (status: string, fields: object = {}, code = 200) =>
+  Response.json(
+    {
+      id: "m1",
+      conversation_id: "c1",
+      seq: 1,
+      variant: 1,
+      status,
+      kind: "image",
+      image: SQUARE,
+      files: [],
+      content: null,
+      model_id: "model",
+      created_at: CREATED_AT,
+      ...fields,
+    },
+    { status: code },
+  );
+
+test("görsel isteği görsel ucuna gider, görsel bitene kadar mesaj okunur", async () => {
+  const files = [{ file_id: "f1" }];
+  replies = [
+    imageMessage("pending", {}, 201),
+    imageMessage("pending"),
+    imageMessage("completed", { files, finish_reason: "stop" }),
+  ];
+
+  expect(await collect(ask(IMAGE_QUESTION))).toEqual([
+    STARTED,
+    { type: "generating", createdAt: CREATED_AT },
+    STARTED,
+    { type: "finished", finishReason: "stop", modelId: "model", text: "", fileIds: ["f1"] },
+  ]);
+  expect(paths()).toEqual([
+    `${CONVERSATIONS}/images`,
+    "/api/v1/workspaces/w1/messages/m1",
+    "/api/v1/workspaces/w1/messages/m1",
+  ]);
+  expect(JSON.parse(requests[0]!.body)).toEqual({
+    content: [{ type: "text", text: "Merhaba" }],
+    image: SQUARE,
+  });
+});
+
+test("açık sohbetteki görsel isteği o sohbetin görsel ucuna gider", async () => {
+  replies = [imageMessage("failed", { error_code: "rejected" }, 201)];
+
+  expect(await collect(ask({ ...IMAGE_QUESTION, conversationId: "c1" }))).toEqual([
+    STARTED,
+    { type: "failed", code: "rejected" },
+  ]);
+  expect(paths()).toEqual([`${CONVERSATIONS}/c1/images`]);
+});
+
+test("yeniden oluşturulan görsel de bitene kadar okunur", async () => {
+  replies = [imageMessage("pending", { variant: 2 }, 201), imageMessage("failed", { variant: 2 })];
+
+  const events = await collect(regenerate("w1", "m0", "k2"));
+
+  expect(events.map((event) => event.type)).toEqual(["started", "generating", "started", "failed"]);
+});
+
+test("misafirin görsel isteği gönderilmez", async () => {
+  const guest = { ...IMAGE_QUESTION, workspaceId: null };
+
+  expect(await collect(ask(guest))).toEqual([{ type: "rejected", code: "unauthenticated" }]);
+  expect(requests).toHaveLength(0);
 });
