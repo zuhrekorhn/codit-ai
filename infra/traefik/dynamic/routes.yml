@@ -35,6 +35,7 @@ http:
         Path(`/v1/models`) || PathPrefix(`/v1/models/`) ||
         Path(`/v1/admin/models`) || PathPrefix(`/v1/admin/models/`) ||
         Path(`/v1/admin/routing-rules`) || PathPrefix(`/v1/admin/routing-rules/`) ||
+        Path(`/v1/admin/system-prompts`) || PathPrefix(`/v1/admin/system-prompts/`) ||
         PathPrefix(`/v1/admin/model/`)
       service: model
       middlewares: [ip-rate-limit]
