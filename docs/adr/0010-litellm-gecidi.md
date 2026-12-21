@@ -54,7 +54,18 @@ Bu yüzden ayarı açtım ve LiteLLM'i hiçbir ortamda DEBUG düzeyinde çalış
 İlk gerçek anahtar gelene kadar LiteLLM'de `fake-chat` adlı sahte bir model var. Sahte model sağlayıcıya gitmeden sabit bir cevap döndürür. Para harcamaz, anahtar da istemez. Normal ve akan (streaming) cevabı gerçek bir model gibi verir.
 
 ### Sürüm
-İmaj sabit bir sürümle yazılır (`ghcr.io/berriai/litellm:v1.113.1`). LiteLLM çok sık sürüm çıkarıyor. Sürümü bilerek, sürüm notlarını okuyarak yükselteceğim.
+İmaj sabit bir sürümle yazılır (`ghcr.io/berriai/litellm:1.114.2`). LiteLLM çok sık sürüm çıkarıyor. Sürümü bilerek, sürüm notlarını okuyarak yükselteceğim. Yükseltmeden önce `scripts/litellm_usage_check.py` ve `scripts/litellm_image_check.py` yeni sürümle çalıştırılır. İkincisi görsel isteğinin hiçbir hatada tekrar edilmediğini ve metnin log'a yazılmadığını dener.
+
+### Görsel istekleri (21 Aralık güncellemesi, #354)
+Görsel isteğini `media-jobs` gönderiyor, `model` değil. Metin yalnızca görseli üreten görevin belleğinde durmalı (ADR 0015) ve görsel 10–180 saniye sürüyor. `model`'den geçseydi metin ikinci bir servisin belleğine girerdi ve uzun çağrı kapanışı 40 saniye olan bir servise bağlanırdı.
+
+- `media-jobs` LiteLLM'e master key ile bağlanıyor. Master key artık dışarıdan istek alan iki serviste duruyor: `model` ve `media-jobs` (ikisinin de Traefik'te yolu var). Anahtar sızarsa riski aynı, iç ağ sınırı aynı.
+- Görselde tekrarın sahibi yok: hiçbir katman görsel isteğini tekrar etmez. `media-jobs` ortak istemciyi `retry=False` ile çağırıyor, LiteLLM `num_retries: 0` ile çalışıyor.
+- LiteLLM 1.114.2'nin cevaplarını sahte sağlayıcıyla ölçtüm (`infra/README.md`, sahte görsel modelleri). Her hatada sağlayıcıya tek istek gitti. Red `400` ve `image_generation_user_error` türüyle, sağlayıcının hatası ve kopan bağlantı ikisi de `500` ve `internal_server_error` türüyle geliyor. Bu son ikisi ayırt edilemiyor.
+- Devre kesici yalnızca LiteLLM'e ulaşılamayınca açılıyor (`transient_statuses=frozenset()`). LiteLLM'in ilettiği hata kodları devreyi açmıyor. Cevap vermeden asılı kalan bir LiteLLM devreyi hiç açmaz, her iş kendi süresini bekler.
+- LiteLLM'in cevabından işin sonucuna giden tablo tek yerde: `contracts/events/README.md`, "Hata kodları". Örneğin `408` ve `504` `timeout`, istek gittikten sonra kopan bağlantı `interrupted` sayılır, ikisinde de sağlayıcının tahmini ücreti platform giderine yazılır.
+- `model`'deki panelin "Dene" adapter'ı `500`'ü "ücretli olabilir" sayıyor, `media-jobs` ise `provider_error` ve 0 yazıyor. Fark bilinçli: "Dene" yalnızca panelde gösterilir, `billing`'e gitmez. İkisini sözleşme değişikliğiyle birlikte birleştireceğim.
+- 6. adımda kullanıcının yüklediği görseller de `media-jobs`'tan geçecek. Anahtarın tek olması o zaman yeniden değerlendirilir.
 
 ## Gerçek anahtarlar gelince yapılacaklar
 - Her sağlayıcıda API verisinin model eğitiminde kullanılmadığını ve ne kadar saklandığını kontrol etmek (`docs/ARCHITECTURE.md`, hukuki kontrol listesindeki "sağlayıcı veri ayarları").
@@ -71,4 +82,4 @@ Bu yüzden ayarı açtım ve LiteLLM'i hiçbir ortamda DEBUG düzeyinde çalış
 ## Ne zaman yeniden değerlendirilir
 - İkinci bir sağlayıcı hesabı ya da LiteLLM'in ikinci kopyası geldiğinde. Dinlendirilen hesabın bilgisi kopyalar arasında kendiliğinden paylaşılmaz.
 - Servis başına ayrı anahtar ya da LiteLLM'de bütçe gerektiğinde. O zaman LiteLLM'e ayrı bir veritabanı açılır.
-- `media-jobs`, LiteLLM üzerinden görsel modellerini çağırmaya başladığında.
+- `media-jobs`, LiteLLM üzerinden görsel modellerini çağırmaya başladığında. Bunu 21 Aralık'ta değerlendirdim, sonuç yukarıdaki "Görsel istekleri" bölümünde.

@@ -63,14 +63,14 @@ Her olay iki kısımdan oluşur:
 
 | Kod | Ne oldu | Hangi olayda |
 | --- | --- | --- |
-| `provider_error` | Sağlayıcı hata verdi (yedek model dahil). | `message.failed`, `media.failed` |
-| `timeout` | Cevap ya da iş süre sınırını aştı. Görselde LiteLLM'in bekleme sınırı doldu. | `message.failed`, `media.failed` |
+| `provider_error` | Sağlayıcı hata verdi (yedek model dahil). Görselde: istek LiteLLM'e hiç gitmedi (bağlantı kurulamadı, devre açık) ya da LiteLLM bir hata kodu döndü (`429`, `500`, `503`, içerik dışı `400` …). | `message.failed`, `media.failed` |
+| `timeout` | Cevap ya da iş süre sınırını aştı. Görselde `media-jobs`'un sağlayıcıyı bekleme süresi doldu ya da LiteLLM `408` veya `504` döndü. | `message.failed`, `media.failed` |
 | `rejected` | Sağlayıcı görsel isteğini içeriği yüzünden reddetti (OpenAI'da `400`, `image_generation_user_error`). Kullanıcı nedenini görür, kredisi düşmez. | `media.failed` |
 | `not_started` | Görsel işi hiç başlamadan kapandı: `chat` iptal etti, istek metni hiç gelmedi ya da model rezervden sonra pasifleşti. Sağlayıcıya gidilmediği için tutar kesin 0'dır. | `media.failed` |
-| `save_failed` | Sağlayıcı görseli verdi ama `media-jobs` onu kaydedemedi: tanınmayan tür, 20 MiB'ı aşma, şifreleme, depo ya da veritabanı. Sağlayıcının bilinen ücreti `cost`'a, bilinmeyen kısmın tahmini `platform_cost`'a yazılır. Kullanıcıdan alınmaz. | `media.failed` |
+| `save_failed` | Sağlayıcı görseli verdi ama `media-jobs` onu kaydedemedi: cevap okunamadı (`200` geldi ama gövde ya da görsel bozuk), tanınmayan tür, 20 MiB'ı aşma, şifreleme, depo ya da veritabanı. Sağlayıcının bilinen ücreti `cost`'a, bilinmeyen kısmın tahmini `platform_cost`'a yazılır. Kullanıcıdan alınmaz. | `media.failed` |
 | `model_unavailable` | `model` servisi cevap isteğini kabul etmedi (ör. 409, 503). `model_id` tahmindeki birinci tercihtir. Sağlayıcı çağrılmadığı için tutar kesin 0'dır ve `cost_notes` boş listedir. Tek istisna 409'dur, o zaman harcama `model`'e sorulur. | `message.failed` |
 | `connection_lost` | `chat` ile `model` arasındaki bağlantı koptu. Kullanıcının tarayıcısının kopması hata değildir. | `message.failed` |
-| `interrupted` | Cevap `chat` tarafında yarıda kaldı: `chat` çöktü ve mesajı bekçi görev kapattı, `chat` kapanırken cevap yetişmedi ya da cevabı üreten görev beklenmeyen bir hata aldı (ADR 0011). `chat` harcamayı `model`'e sorar. Öğrenemezse olayı en fazla 1 saat bekletip yeniden sorar, yine öğrenemezse `cost_unknown` yazar. Görselde: `media-jobs` iş sürerken kapandı ya da çöktü ve işi süpürme görevi kapattı, ya da görseli üreten görev görsel gelmeden beklenmeyen bir hata aldı. | `message.failed`, `media.failed` |
+| `interrupted` | Cevap `chat` tarafında yarıda kaldı: `chat` çöktü ve mesajı bekçi görev kapattı, `chat` kapanırken cevap yetişmedi ya da cevabı üreten görev beklenmeyen bir hata aldı (ADR 0011). `chat` harcamayı `model`'e sorar. Öğrenemezse olayı en fazla 1 saat bekletip yeniden sorar, yine öğrenemezse `cost_unknown` yazar. Görselde: `media-jobs` iş sürerken kapandı ya da çöktü ve işi süpürme görevi kapattı, istek LiteLLM'e gittikten sonra bağlantı cevap gelmeden koptu, ya da görseli üreten görev görsel gelmeden beklenmeyen bir hata aldı. | `message.failed`, `media.failed` |
 
 `model.tried` olayının `error_code` değerleri panelin gösterdiği hatalardır: `unknown_model`, `auth_failed`, `rate_limited`, `rejected`, `timeout`, `provider_error`. Anlamları `contracts/openapi/model.yaml`'da, `TryResult` şemasında yazıyor. Panelin görmediği bir kod daha var: `interrupted`, sonuç olaya yazılamadı demektir, ör. `model` deneme sürerken çöktü.
 
@@ -106,6 +106,8 @@ Görsel işlerinde her sonucun tutarı şöyledir. `cost` bilinen sağlayıcı �
 | `not_started` | 0 | 0 | `[]` | yok |
 
 Reddedilen görsel isteğinin ücretli olup olmadığını henüz bilmiyorum (#350). Öğrenince bu tablo değişecek. Birim fiyatlı modelde `rejected` satırının `platform_cost`'u 0'dır.
+
+Bilinen bir boşluk: LiteLLM ile sağlayıcı arasındaki bağlantı istek gittikten sonra koparsa LiteLLM `500` döner. Bu cevap sağlayıcının kendi `500`'ünden ayırt edilemiyor (ADR 0010), bu yüzden `provider_error` sayılır ve `platform_cost` 0 yazılır, oysa sağlayıcı ücret almış olabilir. Kullanıcıdan yine bir şey düşmez, günlük frende de tahmin sayılır (`cost_unknown`). Yalnızca platform giderinin raporu eksik kalır. `media-jobs` her sağlayıcı çağrısını log'a yazdığı için (`media.provider_answered`) bu `500`'ler sayılabilir.
 
 Olaydaki token alanları: `media.completed`'da tutarı tablodan gelen sayılar yazılır, böylece token × fiyat her zaman `cost`'a eşittir. Metin token'ı gelmediyse `input_tokens` işin `typical_input_tokens`'ıdır, görsel token'ı da gelmediyse `output_tokens` `expected_output_tokens`'tır. `media.failed`'de sağlayıcının bildirmediği sayı `null` kalır.
 

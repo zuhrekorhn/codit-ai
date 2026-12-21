@@ -68,7 +68,9 @@ Issue #352 "kısa süreli bir adres" diyordu. O maddenin amacı dosyayı yalnız
 Dosya kendi adresimizden açıldığı için cevapta güvenlik başlıkları var. Tür kayıtlı türdür ve yalnızca PNG, JPEG ya da WebP olabilir. SVG ve HTML hiçbir zaman kabul edilmez. Tarayıcı türü tahmin etmez (`nosniff`). Dosya doğrudan açılsa bile içinde betik çalışmaz (`sandbox`). Bunlar yükleme gelince önemli olacak, kuralı şimdiden koyuyorum.
 
 ### Sağlayıcının metni de saklanmaz
-Sağlayıcının hata metni log'a ve olaya yazılmaz, çünkü içinde isteğin metni olabilir. Görsel sağlayıcıları metni değiştirip geri verebiliyor (`revised_prompt`). Bu alanı da gizleme listesine ekledim. LiteLLM'in istek kaydetmeme ayarının görsel ucunu da kapsadığını #354'te deneyeceğim.
+Sağlayıcının hata metni log'a ve olaya yazılmaz, çünkü içinde isteğin metni olabilir. Görsel sağlayıcıları metni değiştirip geri verebiliyor (`revised_prompt`). Bu alanı da gizleme listesine ekledim.
+
+21 Aralık güncellemesi (#354): LiteLLM 1.114.2'nin istek kaydetmeme ayarının görsel ucunu da kapsadığını denedim. İçinde işaret olan bir metinle bütün sahte görsel modellerine istek gönderdim: başarı, sayısız başarı, red, `500`, `429`, kopan bağlantı ve istemcinin beklemeyi bıraktığı takılan istek. Varsayılan log düzeyinde işaret LiteLLM'in log'unda hiç geçmedi. DEBUG düzeyinde isteğin gövdesi yazılıyor, bu yüzden DEBUG hiç açılmıyor (ADR 0010, "Log"). Deneme `scripts/litellm_image_check.py`'de, LiteLLM'in her sürüm değişikliğinde yeniden çalışır.
 
 ## Değerlendirdiğim diğer yollar
 - **Tek çağrı, metin dahil.** `chat` işi açar açmaz görsel üretilmeye başlardı. Ama `chat`'in transaction'ı kaybederse görselin parası ödenmiş olurdu. Rezervden önce satır yazmak da reddedilen isteğin satır bırakmaması kuralını bozardı.
