@@ -114,6 +114,8 @@ class SqlSavedConversations:
                     messages.c.conversation_id == conversation_id,
                     messages.c.role == "assistant",
                     messages.c.status.in_(OPEN_STATUSES),
+                    # Görsel durdurulamaz, biter ve ücretlendirilir.
+                    messages.c.media_job_id.is_(None),
                 )
                 .values(
                     cancel_requested_at=func.coalesce(messages.c.cancel_requested_at, func.now())

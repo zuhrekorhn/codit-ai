@@ -16,7 +16,7 @@ from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.rate_answer import RateAnswer
 from chat_service.application.read_messages import MessageNotFoundError, MessagePage, ReadMessages
 from chat_service.domain.conversation import ConversationNotFoundError
-from chat_service.domain.message import CannotRateError, Rating
+from chat_service.domain.message import CannotCancelError, CannotRateError, Rating
 from chat_service.domain.owner import Owner
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Sohbet ya da mesaj yok."}}
@@ -121,6 +121,8 @@ def message_problems() -> Iterator[None]:
         raise ProblemError(404, "not_found") from None
     except CannotRateError:
         raise ProblemError(409, "cannot_rate") from None
+    except CannotCancelError:
+        raise ProblemError(409, "cannot_cancel") from None
 
 
 def _seq(value: str) -> int:

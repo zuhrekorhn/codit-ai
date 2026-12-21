@@ -44,6 +44,8 @@ erDiagram
         int output_tokens
         uuid reservation_id
         uuid media_job_id
+        text image_aspect "NULL: metin sırası"
+        text image_quality "NULL: metin sırası"
         timestamptz created_at
         timestamptz completed_at
         timestamptz cancel_requested_at "NULL: durdurma istenmedi"
@@ -153,6 +155,8 @@ Kurallar:
 | `output_tokens` | integer | evet | Modelden gelen token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
 | `reservation_id` | uuid | evet | `billing` servisinden alınan kredi rezervinin kimliği. Yalnızca `assistant` mesajında doludur. Anonim deneme mesajında boştur (kredi değil deneme hakkı düşer). Görsel ve video cevabında da boştur; o rezervi `media-jobs` alır. Kredi sistemi Faz 5'te geldiği için o zamana kadar üye mesajında da boştur, `chat` rezerv adımını atlar. |
 | `media_job_id` | uuid | evet | Cevap bir görsel ise `media-jobs` servisindeki işin kimliği. FK değildir. Metin cevabında boştur. Görselin dosya kimlikleri `media.completed` gelince `tbl_message_media_files`'a yazılır (ADR 0015). |
+| `image_aspect` | text | evet | Görsel sırasının oranı: `square`, `landscape` ya da `portrait`. Sorunun ve cevabın ikisinde de doludur, metin sırasında boştur. Arayüz bekleme kartını bu orana göre çizer, yeniden üretme aynı ayarla iş açar. |
+| `image_quality` | text | evet | Görsel sırasının kalitesi: `low` ya da `medium`. `image_aspect` ile birlikte doludur. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `completed_at` | timestamptz | evet | Cevabın bittiği ya da hata verdiği zaman. Süre ölçümü için. |
 | `cancel_requested_at` | timestamptz | evet | Kullanıcı "Durdur" dediğinde (ya da sohbeti sildiğinde) dolar. Durdurma ucu bu alanı doldurduktan sonra model servisinin durdurma ucunu hemen çağırır. Cevabı üreten süreç de alana düzenli aralıklarla bakar (öneri: her saniye). İşareti görünce `model`'le bağlantıyı kesmez, durdurma ucunu kendisi bir kez daha çağırır. Bağlantıyı kesmek cevabı `cancelled` değil `interrupted` yapardı (bkz. `contracts/openapi/model.yaml`). `model`'e hiç ulaşılamazsa cevap sonuna kadar üretilir ve normal ücretlendirilir. Tutar rezervin içinde kaldığı için bu kabul edilebilir. Yalnızca akan `assistant` mesajında anlamlıdır. |
@@ -164,10 +168,11 @@ Kurallar:
 - `selection_mode` ve `classifier_version` `assistant` mesajında dolu, `user` mesajında boştur (CHECK). Bekçi görev olayın seçim alanlarını bu sütunlardan okur.
 - `selection_mode` yalnızca `auto`, `manual` ya da `trial` olabilir (CHECK). `requested_model_id` `manual` seçimde dolu, diğer bütün mesajlarda boştur (CHECK). Olay sözleşmesi de aynısını istiyor.
 - `error_code` `failed` mesajda dolu, diğer durumlarda boştur (CHECK).
+- `image_aspect` ve `image_quality` birlikte dolu ya da birlikte boştur (CHECK). Cevapta `media_job_id` doluysa görselin ayarları da doludur, boşsa ikisi de boştur (CHECK). Görsel isteği başarısız olursa satır yazılmadığı için görsel cevabının hep işi vardır.
 - Bir sohbette aynı anda tek cevap akar: `tbl_messages (conversation_id)` üzerinde, yalnızca `role = 'assistant'` ve `status IN ('pending', 'streaming')` olan satırlara uygulanan koşullu UNIQUE kural. İkinci akış açılmak istenirse kural çakışır ve istek `409 answer_in_progress` alır.
 - Bir cevabın son durumunu (`completed`, `cancelled`, `failed`) yalnızca onu üreten süreç yazar; durdurma ucu yalnızca `cancel_requested_at`'i doldurur. Tek istisna bekçi görevdir; o da durumu koşullu değiştirir (bkz. [Yarıda kalan cevap](#yarıda-kalan-cevap)). Üreten süreç çökmüşse durdurulmak istenen cevap da bekçi görevle `failed` (`interrupted`) olur.
 - `role = user` ise `variant = 1`'dir (CHECK). Yeniden üretme yalnızca cevaplar içindir.
-- Bir sıradaki güncel cevap, en büyük **başarılı** `variant`'tır. Başarılı sürüm: `status` değeri `completed` ya da `cancelled` olan ve metin içeriği boş olmayan sürüm. `failed` sürüm ve hiç metin içermeyen sürüm (ör. hiç metin üretilmeden durdurulan ya da içerik filtresine takılan cevap) güncel cevap olamaz. Görsel ve video cevabı (`media_job_id` dolu) `completed` ise başarılı sayılır; geçmişe kısa bir metinle girer (öneri: "[Görsel üretildi]"), çünkü geçmiş şimdilik yalnızca metin taşır. Örnek: Ayşe'nin 2. sıradaki cevabı iyi gelir (`variant = 1`), yeniden üretir ve yeni sürüm hata verir (`variant = 2`, `failed`); güncel cevap yine 1. sürümdür. Ayrıca "güncel mi" sütunu tutulmaz (hesaplanabilen veri saklanmaz).
+- Bir sıradaki güncel cevap, en büyük **başarılı** `variant`'tır. Başarılı sürüm: `status` değeri `completed` ya da `cancelled` olan ve metin içeriği boş olmayan sürüm. `failed` sürüm ve hiç metin içermeyen sürüm (ör. hiç metin üretilmeden durdurulan ya da içerik filtresine takılan cevap) güncel cevap olamaz. Görsel ve video cevabı (`media_job_id` dolu) `completed` ise başarılı sayılır. Geçmişe isteğin metni ve kısa bir notla girer: "[Bu isteğe bir görsel oluşturuldu ve kullanıcıya gösterildi. Görseli göremezsin.]". Not, metin modelinin görselin içeriğini uydurmaması için böyle yazıldı. Oluşturulamayan görselin sırası geçmişe hiç girmez ve sonraki soruyla birleşmez, çünkü onunla ilgisi yoktur. Örnek: Ayşe'nin 2. sıradaki cevabı iyi gelir (`variant = 1`), yeniden üretir ve yeni sürüm hata verir (`variant = 2`, `failed`); güncel cevap yine 1. sürümdür. Ayrıca "güncel mi" sütunu tutulmaz (hesaplanabilen veri saklanmaz).
 - Ekranda her sıranın gösterilen sürümü: akan bir sürüm (`pending` ya da `streaming`) varsa o, yoksa güncel cevap. Sırada hiç başarılı sürüm yoksa en büyük sürüm gösterilir; arayüz hatayı ve "Yeniden dene"yi gösterir. Bilerek: başarısız bir yeniden üretmenin hatası akış sırasında görünür, sayfa yenilenince ekranda yine iyi cevap durur; hatalı sürüm yalnızca sürümler arasında gezinirken ("2/2") görünür.
 - Modele gönderilen sohbet geçmişi her sıranın kullanıcı mesajından ve güncel cevabından oluşur. Sağlayıcıların bir kısmı kullanıcı ve model mesajlarının sırayla gelmesini ister, bu yüzden geçmişte iki kullanıcı mesajı art arda gelmez: başarılı cevabı olmayan bir sıranın kullanıcı mesajı, sonraki kullanıcı mesajıyla birleştirilir (içerik parçaları sırayla tek mesajda toplanır). Örnek: Ayşe'nin 3. sıradaki cevabı hata verdi, Ayşe yeniden üretmeden 4. mesajı yazdı; modele 3. ve 4. mesaj tek bir kullanıcı mesajı olarak gider. Böylece model iki soruyu da görür (karar 2026-12-09). Birleşen mesaj kullanıcı girdisi sınırlarına (100.000 karakter, 20 parça) tabi değildir; bu sınırlar yalnızca kullanıcının gönderdiği tek mesaja uygulanır. Yeniden üretmede geçmiş o sıranın kullanıcı mesajıyla biter; aynı sıranın önceki sürümleri geçmişe girmez.
 - Her sürüm ayrı bir mesajdır: kendi `id`'si, rezervi ve `message.completed` olayı vardır. Yeniden üretilen her cevap ayrıca ücretlendirilir.
@@ -402,17 +407,18 @@ Kurallar:
 - Kullanıcı sohbeti silince `deleted_at` doldurulur, sohbet ekranda görünmez. `purge_after` da `deleted_at` + saklama süresi olur (30 gün, danışman teyidine kadar geçici, bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)). Bu süre yanlışlıkla silinen sohbeti geri getirebilmek içindir.
 - Bir temizlik görevi `purge_after` zamanı geçmiş sohbetleri, mesajlarını, içeriklerini ve beğenilerini kalıcı olarak siler (KVKK).
 - Üye sohbeti silinirken aynı transaction'da `conversation.purged` olayı yazılır. `media-jobs` olay gelince sohbetin görsellerini siler. Misafir sohbeti için olay yazılmaz, çünkü misafir görsel oluşturamaz.
-- Cevabı açık olan sohbet cevap bitene kadar silinmez. Görsel mesajı da `media.completed` ya da `media.failed` gelene kadar bekler, bu yüzden sohbet silindikten sonra görsel dosyası gelmez.
+- Metin cevabı açık olan sohbet cevap bitene kadar silinmez, çünkü cevabın olayını `chat` yayınlıyor. Görsel mesajı beklenmez. Görselin olayını `media-jobs` yayınlıyor ve sohbet silindikten sonra biten görselin dosyasını kendisi siliyor (`tbl_deleted_conversations`). Beklenseydi `media.*` olayı hiç gelmeyen bir görsel sohbetin silinmesini sonsuza kadar bekletirdi (#357, karar 2026-12-21).
+- Yumuşak silme ve hesap silme bekleyen görseli durdurmaz. Görsel durdurulamıyor, biter ve ücretlendirilir.
 
 ### Hesap silme
 
 Hesap silmede geri alma yoktur, bu yüzden veri beklemeden gider (karar 2026-12-10). `user.deleted` olayı gelince tek bir transaction içinde:
 
 1. Olaydaki `workspace_ids` alanlarına ait bütün sohbetlerde `purge_after` şimdiki zaman + 10 dakika olur. Silinmemiş olanlarda `deleted_at` de doldurulur ve sohbetler ekrandan hemen kalkar. Kullanıcının daha önce sildiği sohbetler de 30 günü beklemez. 10 dakikadan önce silinecek bir sohbet varsa onun zamanı uzatılmaz.
-2. Bu sohbetlerde akan bir cevap varsa `cancel_requested_at` doldurulur. Cevabı üreten süreç işareti görür ve cevabı durdurur.
+2. Bu sohbetlerde akan bir metin cevabı varsa `cancel_requested_at` doldurulur. Cevabı üreten süreç işareti görür ve cevabı durdurur. Görsel durdurulamadığı için işaretlenmez.
 3. Silinen çalışma alanı `tbl_deleted_accounts`'a, olay `tbl_processed_events`'e yazılır.
 
-10 dakikalık bekleme, akan cevabın bitip son halini yazabilmesi içindir. Bu süre cevap süre sınırından ve bekçi görevin payından (bugün 7 dakika) uzundur. Görsel işini `media-jobs` en geç 2 + 6 dakika ve bir süpürme aralığı (1 dakika) içinde bitirir. Bu da 10 dakikanın içinde kalıyor. Bekleme bitince temizlik görevi sohbetleri, mesajları, içerikleri, beğenileri ve tekrar istek anahtarlarını (`tbl_idempotency_keys`) kalıcı olarak siler.
+10 dakikalık bekleme, akan cevabın bitip son halini yazabilmesi içindir. Bu süre cevap süre sınırından ve bekçi görevin payından (bugün 7 dakika) uzundur. Görsel beklenmez, geç biten görseli `media-jobs` `tbl_deleted_accounts` listesinden bulup siler. Bekleme bitince temizlik görevi sohbetleri, mesajları, içerikleri, beğenileri ve tekrar istek anahtarlarını (`tbl_idempotency_keys`) kalıcı olarak siler.
 
 Durdurulan cevaplar normal yoldan biter ve `message.completed` (`finish_reason = cancelled`) yayınlanır. Bu olaylar `usage`'a `user.deleted`'den sonra ulaşabilir. `usage` onları temizlik görevinde isimsiz yapar.
 
@@ -425,7 +431,7 @@ Hiç üye olmamış ziyaretçilerin anonim sohbetleri açıldıktan 7 gün sonra
 - Mesaj içeriği baştan bir parça listesidir (Claude, GPT ve Gemini API'lerindeki biçim). İlk sürümde yalnızca `text` parçası kabul edilir; başka tür gelirse `422` döner: üst kod `validation_failed`, ilgili parça `errors[]` içinde `code: unsupported_content_type` ile gösterilir. Görsel girişi (Faz 8) yeni bir parça türü olarak eklenir; API ve kayıtlı mesajlar değişmez (karar 2026-12-09).
 - Metin olduğu gibi saklanır. Arayüz model cevabını Markdown olarak (güvenli biçimde, XSS'e karşı temizlenmiş) gösterir; kullanıcının mesajı düz metin gösterilir.
 - Bir kullanıcı mesajı en fazla 100.000 karakterdir: bütün metin parçalarının toplamı (öneri, değiştirilebilir). Bir mesajda en fazla 20 parça olur (öneri). Boş ya da yalnızca boşluktan oluşan metin reddedilir (`422`, `code: empty`). Aşan sınırlar da `422` ile döner (`code: too_long`, `too_many_parts`). Asıl sınır modelin bağlam penceresidir: `model` sohbet geçmişini bu pencereye göre kırpar. `context_too_long` yalnızca son soru tek başına da sığmadığında döner.
-- Üretilen görselin dosya kimlikleri `media.completed` olayından gelir ve `tbl_message_media_files`'a yazılır. Hangi dosyanın hangi mesaja ait olduğunu `chat` tutar, dosyanın kendisi `media-jobs`'ta durur (ADR 0015). Kimlikleri önce şifreli parça listesine yazmayı düşünmüştüm, 21 Aralık'ta ayrı tabloya aldım. Arayüze görsel parçası olarak #357'de dönecek.
+- Üretilen görselin dosya kimlikleri `media.completed` olayından gelir ve `tbl_message_media_files`'a yazılır. Hangi dosyanın hangi mesaja ait olduğunu `chat` tutar, dosyanın kendisi `media-jobs`'ta durur (ADR 0015). Kimlikleri önce şifreli parça listesine yazmayı düşünmüştüm, 21 Aralık'ta ayrı tabloya aldım. Mesaj uçları dosyaları `files` alanında sırasıyla döner (#357).
 
 - İçerik şifrelidir, sayılar ve durumlar şifresizdir. Mesaj metni, sohbet başlığı ve isteğin hash'i şifreli tutulur.
 - Şifrelemede zarf şifreleme kullanılır. Veri anahtarları `tbl_data_keys`'te ana anahtarla şifrelenmiş durur, ana anahtar veritabanının dışında durur. Anahtarların nerede durduğu ve nasıl değiştirildiği ADR 0009'da (karar 2026-12-10, #34).

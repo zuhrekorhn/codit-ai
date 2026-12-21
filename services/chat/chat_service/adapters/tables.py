@@ -128,6 +128,9 @@ messages = Table(
     Column("output_tokens", Integer),
     Column("reservation_id", UUID(as_uuid=True)),
     Column("media_job_id", UUID(as_uuid=True)),
+    # Görsel sırasının ayarları, sorunun ve cevabın ikisinde de durur. Metin sırasında boştur.
+    Column("image_aspect", Text),
+    Column("image_quality", Text),
     _timestamp("created_at"),
     Column("completed_at", DateTime(timezone=True)),
     Column("cancel_requested_at", DateTime(timezone=True)),
@@ -154,6 +157,14 @@ messages = Table(
         name="requested_model",
     ),
     CheckConstraint("(status = 'failed') = (error_code IS NOT NULL)", name="error_code"),
+    CheckConstraint("image_aspect IN ('square', 'landscape', 'portrait')", name="image_aspect"),
+    CheckConstraint("image_quality IN ('low', 'medium')", name="image_quality"),
+    CheckConstraint("(image_aspect IS NULL) = (image_quality IS NULL)", name="image_options"),
+    # Görsel cevabının işi vardır, metin cevabının yoktur.
+    CheckConstraint(
+        "role <> 'assistant' OR (media_job_id IS NULL) = (image_aspect IS NULL)",
+        name="image_answer",
+    ),
     # Boş sayılar bu kuralı geçer, cevap bitmeden token sayısı bilinmez.
     CheckConstraint("input_tokens >= 0 AND output_tokens >= 0", name="tokens_not_negative"),
 )

@@ -5,24 +5,28 @@ import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from codit_platform.cleanup import clean_up
 from codit_platform.consumer import Outcome, process_event
-from sqlalchemy import func, select, update
+from sqlalchemy import ScalarSelect, func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from chat_service.adapters.answers import SqlOpenAnswers
+from chat_service.adapters.answers import SqlAnswerRepository, SqlOpenAnswers
 from chat_service.adapters.cleanup import cleanup_steps
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
+from chat_service.adapters.messages import SqlMessageReader
+from chat_service.adapters.saved_conversations import SqlSavedConversations
 from chat_service.adapters.tables import (
     conversations,
     message_media_files,
     messages,
     processed_events,
 )
+from chat_service.application.cancel_answer import CancelAnswer
+from chat_service.application.read_messages import ReadMessages
 from chat_service.domain.content import TextPart
 from chat_service.domain.conversation import (
     ModelPreference,
@@ -31,7 +35,10 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
+from chat_service.domain.image import ImageOptions
+from chat_service.domain.message import CannotCancelError
 from chat_service.domain.owner import Member
+from chat_service.ports.model_service import ModelService
 from chat_service.worker import HANDLERS
 
 pytestmark = pytest.mark.anyio
@@ -40,6 +47,7 @@ EXAMPLES = Path(__file__).resolve().parents[3] / "contracts" / "events" / "examp
 MODEL = uuid.uuid4()
 FILES = [uuid.uuid4(), uuid.uuid4()]
 OCCURRED_AT = "2026-12-21T10:00:00Z"
+OWNER = Member(uuid.uuid4(), uuid.uuid4())
 
 
 async def _image_answer(engine: AsyncEngine, cipher: DataKeyCipher) -> tuple[uuid.UUID, uuid.UUID]:
@@ -48,7 +56,7 @@ async def _image_answer(engine: AsyncEngine, cipher: DataKeyCipher) -> tuple[uui
     await SqlConversationRepository(engine, cipher).start(
         NewConversation(
             uuid.uuid4(),
-            Member(uuid.uuid4(), uuid.uuid4()),
+            OWNER,
             "Başlık",
             ModelPreference("auto", None),
         ),
@@ -61,12 +69,25 @@ async def _image_answer(engine: AsyncEngine, cipher: DataKeyCipher) -> tuple[uui
         ),
         RequestKey(uuid.uuid4(), "hash"),
     )
-    # Görsel işini chat'in kendisinin açması #357'de geliyor.
+    # Görsel işini chat'in kendisinin açması #635'te geliyor.
     async with engine.begin() as connection:
+        # Sorunun ve cevabın ikisi de görselin ayarını taşır.
         await connection.execute(
-            update(messages).where(messages.c.id == answer_id).values(media_job_id=job_id)
+            update(messages)
+            .where(messages.c.seq == 1, messages.c.role == "user", messages.c.id != answer_id)
+            .where(messages.c.conversation_id == _conversation_of(answer_id))
+            .values(image_aspect="square", image_quality="low")
+        )
+        await connection.execute(
+            update(messages)
+            .where(messages.c.id == answer_id)
+            .values(media_job_id=job_id, image_aspect="square", image_quality="low")
         )
     return answer_id, job_id
+
+
+def _conversation_of(answer_id: uuid.UUID) -> ScalarSelect[uuid.UUID]:
+    return select(messages.c.conversation_id).where(messages.c.id == answer_id).scalar_subquery()
 
 
 def _event(
@@ -183,3 +204,103 @@ async def test_silinen_sohbetin_gorsel_baglantilari_da_silinir(
     await clean_up(cleanup_steps(engine), asyncio.Event())
 
     assert await _files(engine) == []
+
+
+class _Model:
+    """Durdurma çağrılarını sayan model servisi. Görselde hiç çağrılmamalı."""
+
+    def __init__(self) -> None:
+        self.cancelled: list[uuid.UUID] = []
+
+    async def cancel(self, answer_id: uuid.UUID) -> None:
+        self.cancelled.append(answer_id)
+
+
+async def _conversation_id(engine: AsyncEngine, answer_id: uuid.UUID) -> uuid.UUID:
+    async with engine.connect() as connection:
+        query = select(messages.c.conversation_id).where(messages.c.id == answer_id)
+        found: uuid.UUID = (await connection.execute(query)).scalar_one()
+    return found
+
+
+async def test_tamamlanan_gorsel_ayarlari_ve_dosyalariyla_okunur(
+    engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    answer_id, job_id = await _image_answer(engine, cipher)
+    await _send(engine, _completed(answer_id, job_id))
+
+    conversation_id = await _conversation_id(engine, answer_id)
+    turn = await SqlMessageReader(engine, cipher).turns(
+        OWNER, conversation_id, before_seq=None, limit=1
+    )
+
+    assert turn is not None
+    answer, question = turn
+    assert (question.role, question.image, question.file_ids) == (
+        "user",
+        ImageOptions("square", "low"),
+        (),
+    )
+    assert (answer.image, answer.file_ids) == (ImageOptions("square", "low"), tuple(FILES))
+    assert answer.can_be_rated
+
+
+async def test_gecmis_icin_okunan_sirada_gorsel_isaretlidir(
+    engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    answer_id, job_id = await _image_answer(engine, cipher)
+    await _send(engine, _completed(answer_id, job_id))
+
+    state = await SqlConversationRepository(engine, cipher).load(
+        OWNER, await _conversation_id(engine, answer_id)
+    )
+
+    (turn,) = state.turns
+    assert turn.image == ImageOptions("square", "low")
+    assert [answer.is_image for answer in turn.answers] == [True]
+
+
+async def test_bekleyen_gorsel_durdurulamaz(engine: AsyncEngine, cipher: DataKeyCipher) -> None:
+    answer_id, _ = await _image_answer(engine, cipher)
+    model = _Model()
+    cancel = CancelAnswer(
+        SqlAnswerRepository(engine, cipher),
+        cast(ModelService, model),
+        ReadMessages(SqlMessageReader(engine, cipher)),
+    )
+
+    with pytest.raises(CannotCancelError):
+        await cancel(OWNER, answer_id)
+
+    assert (await _answer(engine, answer_id)).cancel_requested_at is None
+    assert model.cancelled == []
+
+
+async def test_silinen_sohbetin_bekleyen_gorseli_durdurulmaz(
+    engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    answer_id, _ = await _image_answer(engine, cipher)
+
+    stopped = await SqlSavedConversations(engine, cipher).delete(
+        OWNER, await _conversation_id(engine, answer_id), timedelta(days=30)
+    )
+
+    assert stopped is None
+    assert (await _answer(engine, answer_id)).cancel_requested_at is None
+
+
+async def test_bekleyen_gorseli_olan_sohbet_zamani_gelince_kalici_silinir(
+    engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    """Görselin olayı hiç gelmese de sohbet beklemez. Geç biten dosyayı media-jobs siler."""
+    await _image_answer(engine, cipher)
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(conversations).values(deleted_at=func.now(), purge_after=func.now())
+        )
+
+    await clean_up(cleanup_steps(engine), asyncio.Event())
+
+    async with engine.connect() as connection:
+        left = await connection.execute(select(func.count()).select_from(messages))
+    assert left.scalar_one() == 0

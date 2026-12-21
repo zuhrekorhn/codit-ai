@@ -32,6 +32,7 @@ from chat_service.domain.conversation import (
     RequestKey,
 )
 from chat_service.domain.history import Answer, Turn
+from chat_service.domain.image import ImageOptions
 from chat_service.domain.owner import Guest, Owner
 from chat_service.ports.content_cipher import ContentCipher, EncryptedValue, Purpose
 
@@ -207,14 +208,18 @@ class SqlConversationRepository:
         turns = []
         for _, group in groupby(rows, key=lambda row: row.seq):
             question: Content = ()
+            image: ImageOptions | None = None
             answers = []
             for row in group:
                 content = await self._content(row)
                 if row.role == "user":
                     question = content
+                    if row.image_aspect is not None:
+                        image = ImageOptions(row.image_aspect, row.image_quality)
                 else:
-                    answers.append(Answer(row.variant, row.status, content))
-            turns.append(Turn(question, tuple(answers)))
+                    is_image = row.media_job_id is not None
+                    answers.append(Answer(row.variant, row.status, content, is_image=is_image))
+            turns.append(Turn(question, tuple(answers), image))
         return tuple(turns)
 
     async def _content(self, row: Row[Any]) -> Content:

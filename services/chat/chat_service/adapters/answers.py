@@ -89,6 +89,8 @@ class SqlAnswerRepository(SqlOpenAnswers):
                 messages.c.id == answer_id,
                 messages.c.role == "assistant",
                 messages.c.status.in_(OPEN),
+                # Görsel durdurulamaz, işaret de konmaz.
+                messages.c.media_job_id.is_(None),
                 messages.c.conversation_id.in_(visible),
             )
             # İkinci istek ilkinin zamanını değiştirmez.

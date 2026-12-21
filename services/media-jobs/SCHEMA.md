@@ -201,7 +201,7 @@ Dosya tarayıcıya depo adresiyle verilmez. Tarayıcı dosyayı `media-jobs`'tan
 | `workspace_id` | uuid | hayır | Sohbetin alanı. Yalnızca bu alana ait dosya ve işler silinir. |
 | `deleted_at` | timestamptz | hayır | Olayın burada işlendiği zaman. |
 
-- Sohbet silinirken süren bir iş sonra biterse dosyası silme döngüsünün bir sonraki turunda bu listeden bulunur. Bugün chat açık cevabı olan sohbeti silmediği için bu olmuyor, ama #357'de chat görsel mesajını kendisi kapatabilir.
+- Sohbet silinirken süren bir iş sonra biterse dosyası silme döngüsünün bir sonraki turunda bu listeden bulunur. chat kalıcı silmede bekleyen görseli beklemiyor (#357), bu yüzden bu durum gerçekten olur.
 - Satır 90 gün sonra silinir. Sohbetin verisi o kadar geç gelmez (`LATE_DATA_EXPECTED_FOR`).
 - Sohbet kimliği tek başına kişisel veri değil. Silinen içeriği göstermez, yalnızca bir şeyin silindiğini gösterir.
 

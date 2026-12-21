@@ -5,9 +5,13 @@ from dataclasses import dataclass
 from typing import Literal
 
 from chat_service.domain.content import Content, TextPart, is_blank
+from chat_service.domain.image import ImageOptions
 
 Role = Literal["user", "assistant"]
 MessageStatus = Literal["pending", "streaming", "completed", "failed", "cancelled"]
+
+# Metin modeli görseli göremez. Not, görselin içeriğini uydurmasın diye bunu da söyler.
+IMAGE_NOTE = "[Bu isteğe bir görsel oluşturuldu ve kullanıcıya gösterildi. Görseli göremezsin.]"
 
 
 @dataclass(frozen=True)
@@ -17,6 +21,8 @@ class Answer:
     variant: int
     status: MessageStatus
     content: Content
+    # Görsel cevabının metni yoktur, sonucu media-jobs'taki dosyadır.
+    is_image: bool = False
 
 
 @dataclass(frozen=True)
@@ -25,6 +31,8 @@ class Turn:
 
     question: Content
     answers: tuple[Answer, ...]
+    # Görsel isteğinin ayarları. None: metin sırası.
+    image: ImageOptions | None = None
 
 
 @dataclass(frozen=True)
@@ -33,14 +41,20 @@ class HistoryMessage:
     content: Content
 
 
-def is_successful(status: MessageStatus, content: Content) -> bool:
-    """Durdurulan cevap da başarılı sayılır, yeter ki metni olsun."""
+def is_successful(status: MessageStatus, content: Content, *, is_image: bool = False) -> bool:
+    """Durdurulan cevap da başarılı sayılır, yeter ki metni olsun. Görsel tamamlanınca başarılı."""
+    if is_image:
+        return status == "completed"
     return status in ("completed", "cancelled") and not is_blank(content)
 
 
 def current_answer(answers: Sequence[Answer]) -> Answer | None:
     """Sıranın güncel cevabı: en büyük başarılı sürüm."""
-    successful = (answer for answer in answers if is_successful(answer.status, answer.content))
+    successful = (
+        answer
+        for answer in answers
+        if is_successful(answer.status, answer.content, is_image=answer.is_image)
+    )
     return max(successful, key=lambda answer: answer.variant, default=None)
 
 
@@ -49,15 +63,21 @@ def build_history(previous: Sequence[Turn], question: Content) -> list[HistoryMe
 
     Bazı sağlayıcılar iki kullanıcı mesajının art arda gelmesini kabul etmez. Bu yüzden cevapsız
     kalan soru, sonraki soruyla tek mesajda birleşir. Model iki soruyu da görür.
+
+    Görsel sırası kendi başınadır. Tamamlanan görsel kısa bir notla girer. Oluşturulamayan görselin
+    isteği hiç girmez, çünkü sonraki soruyla ilgisi yoktur.
     """
     history: list[HistoryMessage] = []
     waiting: Content = ()
     for turn in previous:
-        waiting = _join(waiting, turn.question)
         answer = current_answer(turn.answers)
+        if turn.image is not None and answer is None:
+            continue
+        waiting = _join(waiting, turn.question)
         if answer is not None:
+            reply = (TextPart(IMAGE_NOTE),) if answer.is_image else answer.content
             history.append(HistoryMessage("user", waiting))
-            history.append(HistoryMessage("assistant", answer.content))
+            history.append(HistoryMessage("assistant", reply))
             waiting = ()
     history.append(HistoryMessage("user", _join(waiting, question)))
     return history

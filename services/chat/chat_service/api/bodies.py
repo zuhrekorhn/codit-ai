@@ -32,7 +32,6 @@ class MessageBody(BaseModel):
     variant: int
     variant_count: int
     role: Role
-    # Bugün hiçbir uç görsel mesajı açmıyor, bütün mesajlar metin. Görsel alanları #631'de dolacak.
     kind: Literal["text", "image"]
     image: ImageOptionsBody | None
     files: list[MessageFileBody]
@@ -55,9 +54,11 @@ class MessageBody(BaseModel):
             variant=message.variant,
             variant_count=message.variant_count,
             role=message.role,
-            kind="text",
-            image=None,
-            files=[],
+            kind="text" if message.image is None else "image",
+            image=None
+            if message.image is None
+            else ImageOptionsBody(aspect=message.image.aspect, quality=message.image.quality),
+            files=[MessageFileBody(file_id=file_id) for file_id in message.file_ids],
             status=message.status,
             finish_reason=message.finish_reason,
             error_code=message.error_code,
