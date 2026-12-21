@@ -344,6 +344,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/system-prompts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sistem promptunun sürümleri (admin)
+         * @description Yeniden eskiye sıralı. Sürüm sayısı küçük kaldığı için sayfalama yoktur ve metinler de listede gelir, çünkü panel iki sürümün farkını gösterir. Sürüm son kullanıcıya hiçbir yerde gösterilmez.
+         */
+        get: operations["adminListSystemPrompts"];
+        put?: never;
+        /**
+         * Yeni sürüm kaydeder, yayına almaz (admin)
+         * @description Numara bir öncekinden bir fazladır, arada boşluk kalmaz. Kaydedilen sürüm değişmez ve silinmez. Yayına almak ayrı bir adımdır (adminPublishSystemPrompt).
+         *     Metindeki satır sonları kaydetmeden önce \n olur. Yalnızca boşluktan oluşan metin 422 validation_failed döner. Metin, tahminin ayırdığı paya sığmalıdır, sığmazsa 422 prompt_too_long döner. Token sayısı tahminle aynı formülle hesaplanır: 10 + metnin UTF-8 bayt sayısının yarısı, yukarı yuvarlanır.
+         *     İşlem denetim kaydına system_prompt.created olarak yazılır.
+         */
+        post: operations["adminCreateSystemPrompt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/system-prompts/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sürüm, ör. v3. */
+                version: components["parameters"]["PromptVersion"];
+            };
+            cookie?: never;
+        };
+        /** Tek sürüm (admin) */
+        get: operations["adminGetSystemPrompt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Soru setinin sonucunu sürüme yazar (admin)
+         * @description Değişebilen tek alan eval_note'tur. Sürüm bir kez yayına girdikten sonra not da değişmez (409 eval_locked), çünkü yayına alma kararı bu nota dayanır. İşlem denetim kaydına system_prompt.eval_noted olarak, eski ve yeni notla yazılır.
+         */
+        patch: operations["adminUpdateSystemPrompt"];
+        trace?: never;
+    };
+    "/v1/admin/system-prompts/{version}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sürüm, ör. v3. */
+                version: components["parameters"]["PromptVersion"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sürümü yayına alır, eski sürüme dönmek de budur (admin)
+         * @description Yayın geçmişine yeni bir satır eklenir, yayındaki sürüm en son eklenen satırdır. Eski bir sürüme dönmek de bu uçtur: metin kopyalanmaz, numara değişmez.
+         *     Hiç yayına girmemiş bir sürüm için önce soru seti çalıştırılıp sonucu eval_note'a yazılmış olmalıdır, yoksa 422 eval_missing döner. Daha önce yayında olmuş sürüme dönerken bu şart yoktur. Sürüm zaten yayındaysa 409 already_live döner.
+         *     Yeni sürüm bir sonraki cevaptan itibaren bütün model kopyalarında geçerlidir. Başlamış cevaplar başladıkları sürümle biter. İşlem denetim kaydına system_prompt.published olarak, önceki ve yeni sürümle yazılır.
+         */
+        post: operations["adminPublishSystemPrompt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/system-prompts/{version}/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sürüm, ör. v3. */
+                version: components["parameters"]["PromptVersion"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sürümü bir metin modeliyle ve bir soruyla dener (admin)
+         * @description Yalnızca kaydedilmiş sürüm denenir, yayında olması gerekmez. Sürümün metni sistem promptu olarak, soru da kullanıcı mesajı olarak modele gider. Modelin durumu fark etmez ve katalogdaki düşünme ayarı kullanılır.
+         *     Geri kalan her şey adminTryModel ile aynıdır: cevap en fazla 1.000 token olur ve 20 saniye beklenir, istek tekrar denenmez, modelin hatası 200 ile error alanında döner. Deneme model.tried olayıyla usage'a yönetici harcaması olarak bildirilir. Görsel modeli için 422 kind_mismatch döner.
+         */
+        post: operations["adminTrySystemPrompt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/model/audit-logs": {
         parameters: {
             query?: never;
@@ -402,7 +501,7 @@ export interface paths {
         /**
          * Cevabı üretir, cevap akar (yalnızca chat)
          * @description chat, tahminde aldığı seçimi olduğu gibi geri gönderir. Model bu arada pasifleştirildiyse bile cevap üretilir; pasifleştirme yalnızca yeni seçimleri etkiler. Fiyat, bu isteğin geldiği andaki fiyattır.
-         *     Sistem promptunu chat göndermez. Metni ve sürümü bu serviste durur, her isteğin başına eklenir. Kullanılan sürüm son olayda system_prompt_version alanında döner.
+         *     Sistem promptunu chat göndermez. Sürümleri bu serviste durur ve panelden yönetilir (adminListSystemPrompts). Yayındaki sürüm, mesaj için cevap üretileceği kaydedilmeden önce bir kez okunur ve her isteğin başına eklenir. Tekrar deneme ve yedek model aynı sürümü kullanır, cevap sürerken yayına giren sürüm o cevabı değiştirmez. Kullanılan sürüm son olayda system_prompt_version alanında döner. Yayında hiç sürüm yoksa sağlayıcı çağrılmaz ve 503 system_prompt_missing döner.
          *     Düşünme ayarını da chat göndermez. Her model katalogdaki kendi ayarıyla çağrılır, yedek model de ana modelin değil kendi ayarını kullanır. Ayar boşsa sağlayıcıya hiç gönderilmez.
          *     Önce istek doğrulanır ve bu mesaj için daha önce cevap üretilip üretilmediğine bakılır. Geçmiş, tahminde birinci tercih için yapılan kırpmanın aynısıyla kısaltılır. Son soru yine de sığmıyorsa 422 context_too_long döner; tahminden geçen istekte bu, ancak model o arada değiştiyse olur. Bunlar geçerse 200 hemen döner. Bundan sonraki her sonuç, sağlayıcı hataları dahil, akıştaki bir olayla bildirilir. Olaylar: delta (yeni metin parçası), sonra tek bir done ya da error. Bağlantı ara sunucularda kapanmasın diye 15 saniyede bir ": ping" yorum satırı gönderilir.
          *     Model hata verirse yalnızca ilk delta gönderilmeden önce yeniden denenir. Hata geçiciyse (429, 504 dışındaki 5xx ya da LiteLLM'e hiç kurulamayan bağlantı) aynı model 0,2 ile 0,5 saniye arasında bir beklemeden sonra bir kez daha denenir. Bu elle seçimde ve yedek modelde de geçerlidir. Susan modelde, 408 ve 504'te ve sonradan kopan bağlantıda aynı model tekrar denenmez, çünkü sağlayıcı ilk istek için ücret yazmış olabilir (karar 2026-12-17).
@@ -680,6 +779,39 @@ export interface components {
                 aspect: components["schemas"]["ImageAspect"];
                 quality: components["schemas"]["ImageQuality"];
             }[];
+        };
+        /** @description Sistem promptunun bir sürümü. Metin ve not değişmez, eval_note yayına kadar değişebilir. */
+        SystemPrompt: {
+            /** @description Kullanım kaydındaki system_prompt_version ile aynı biçim: v1, v2. */
+            version: string;
+            text: string;
+            /** @description Metnin neden değiştiği. */
+            note: string;
+            /** @description Soru setinin sonucu. Yazılmadıysa null. */
+            eval_note: string | null;
+            /** @description Metnin tahminde tuttuğu token sayısı. */
+            tokens: number;
+            /** @description Şu an yayında. */
+            is_live: boolean;
+            /** @description Daha önce ya da şimdi yayında oldu. true ise yayına almak için eval_note gerekmez. */
+            was_live: boolean;
+            /**
+             * Format: uuid
+             * @description Kaydeden yönetici. İlk sürümü sistem eklediği için null.
+             */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description En son yayına alındığı an. Hiç yayına girmediyse null.
+             */
+            last_published_at: string | null;
+        };
+        /** @description prompt_too_long hatası. Problem'e ek olarak metnin token sayısını ve payı taşır. Başka hata kodlarında bu alanlar yoktur. */
+        PromptTooLongProblem: components["schemas"]["Problem"] & {
+            tokens?: number;
+            max_tokens?: number;
         };
         ModelSummary: {
             /** Format: uuid */
@@ -1089,6 +1221,8 @@ export interface components {
     };
     parameters: {
         ModelId: string;
+        /** @description Sürüm, ör. v3. */
+        PromptVersion: string;
         Limit: number;
         /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
         Cursor: string;
@@ -1691,6 +1825,243 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /** @description default ve trial kuralları silinemez (rule_required). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminListSystemPrompts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sürümler ve metnin sığması gereken token payı. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SystemPrompt"][];
+                        /** @description Tahminin sistem promptu için ayırdığı pay. Her sürümün tokens değeri bunu aşamaz. */
+                        max_tokens: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminCreateSystemPrompt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                    /** @description Metnin neden değiştiği. */
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Sürüm kaydedildi. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemPrompt"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Alanlar geçersiz (validation_failed) ya da metin paya sığmıyor (prompt_too_long). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PromptTooLongProblem"];
+                };
+            };
+        };
+    };
+    adminGetSystemPrompt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sürüm, ör. v3. */
+                version: components["parameters"]["PromptVersion"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sürüm. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemPrompt"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminUpdateSystemPrompt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sürüm, ör. v3. */
+                version: components["parameters"]["PromptVersion"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    eval_note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Not yazıldı. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemPrompt"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Sürüm yayına girmiş, not değişemez (eval_locked). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminPublishSystemPrompt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sürüm, ör. v3. */
+                version: components["parameters"]["PromptVersion"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sürüm yayında. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemPrompt"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Sürüm zaten yayında (already_live). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Soru setinin sonucu yazılmamış (eval_missing). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminTrySystemPrompt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sürüm, ör. v3. */
+                version: components["parameters"]["PromptVersion"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    model_id: string;
+                    question: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Denemenin sonucu. image her zaman null'dır. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TryResult"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Sürüm ya da model yok. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Model metin modeli değil (kind_mismatch) ya da alanlar geçersiz (validation_failed). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description LiteLLM'e ulaşılamıyor, sürüm denenemedi (service_unavailable). */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
