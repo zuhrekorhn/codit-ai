@@ -561,6 +561,8 @@ services:
       MEDIA_JOBS_STORAGE_ENDPOINT: http://storage:8333
       MEDIA_JOBS_STORAGE_ACCESS_KEY: ${MEDIA_JOBS_STORAGE_ACCESS_KEY:?.env dosyasında MEDIA_JOBS_STORAGE_ACCESS_KEY yok}
       MEDIA_JOBS_STORAGE_SECRET_KEY: ${MEDIA_JOBS_STORAGE_SECRET_KEY:?.env dosyasında MEDIA_JOBS_STORAGE_SECRET_KEY yok}
+      # Kapalıyken günlük kontrol kaydı olmayan nesneleri yalnızca sayar (ADR 0016).
+      MEDIA_JOBS_DELETE_ORPHANS: ${MEDIA_JOBS_DELETE_ORPHANS:-false}
     networks:
       - default
       - storage

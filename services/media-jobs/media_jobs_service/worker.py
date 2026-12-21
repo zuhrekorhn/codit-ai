@@ -9,6 +9,7 @@ bir konteynerde çalışır:
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 
 import httpx2
 from codit_platform.cleanup import run_cleanup
@@ -38,6 +39,7 @@ from media_jobs_service.application.file_cleanup import (
     DeleteMarkedFiles,
     DeleteUnrecordedObjects,
 )
+from media_jobs_service.application.orphan_check import ORPHAN_CHECK_EVERY, FindOrphanObjects
 from media_jobs_service.application.sweeps import TURN_SECONDS, SweepInterrupted, SweepUnstarted
 from media_jobs_service.config import MediaJobsWorkerSettings
 
@@ -111,6 +113,14 @@ async def run(
             rows, files, files, call_seconds=STORAGE_WORST_SECONDS
         ),
     }
+    orphans = FindOrphanObjects(
+        rows,
+        files,
+        files,
+        delete=settings.delete_orphans,
+        now=lambda: datetime.now(UTC),
+        call_seconds=STORAGE_WORST_SECONDS,
+    )
     try:
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(
@@ -157,6 +167,15 @@ async def run(
                         turn_timeout=SWEEP_TURN_TIMEOUT_SECONDS,
                     )
                 )
+            tasks.create_task(
+                run_every(
+                    ORPHAN_CHECK_EVERY.total_seconds(),
+                    orphans,
+                    stop,
+                    name="orphan_check",
+                    turn_timeout=SWEEP_TURN_TIMEOUT_SECONDS,
+                )
+            )
             tasks.create_task(run_outbox_gauges(engine, outbox, stop))
             tasks.create_task(run_job_gauges(engine, stop))
             tasks.create_task(run_cleanup(cleanup_steps(engine), stop))

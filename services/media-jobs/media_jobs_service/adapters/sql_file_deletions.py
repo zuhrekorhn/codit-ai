@@ -80,6 +80,11 @@ class SqlFileDeletions:
         async with self._engine.connect() as connection:
             return list((await connection.execute(query)).scalars())
 
+    async def has_files(self) -> bool:
+        query = select(exists().where(media_files.c.id.is_not(None)))
+        async with self._engine.connect() as connection:
+            return bool(await connection.scalar(query))
+
     async def recorded_keys(self, keys: list[str]) -> set[str]:
         if not keys:
             return set()

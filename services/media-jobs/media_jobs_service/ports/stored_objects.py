@@ -34,3 +34,13 @@ class ClosedPrefixes(Protocol):
     async def recorded_keys(self, keys: list[str]) -> set[str]:
         """Verilen anahtarlardan dosya satırı olanlar."""
         ...
+
+
+class OrphanRows(Protocol):
+    async def has_files(self) -> bool:
+        """Dosya tablosunda en az bir satır var mı."""
+        ...
+
+    async def recorded_keys(self, keys: list[str]) -> set[str]:
+        """Verilen anahtarlardan dosya satırı olanlar."""
+        ...

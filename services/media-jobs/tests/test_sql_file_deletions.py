@@ -142,3 +142,12 @@ async def test_kaydi_olan_anahtarlar_bulunur(engine: AsyncEngine) -> None:
     found = await SqlFileDeletions(engine).recorded_keys([recorded, f"{WORKSPACE}/{uuid.uuid4()}"])
 
     assert found == {recorded}
+
+
+async def test_dosya_satiri_olup_olmadigi_bilinir(engine: AsyncEngine) -> None:
+    deletions = SqlFileDeletions(engine)
+    assert await deletions.has_files() is False
+
+    await _file(engine, await _job(engine))
+
+    assert await deletions.has_files() is True
