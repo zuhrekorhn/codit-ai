@@ -11,11 +11,10 @@ from typing import Any
 import httpx2
 import pytest
 import uvicorn
-import yaml
+from chat_contract import assert_matches
 from codit_platform.auth import User, current_user
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient, Response
-from jsonschema import Draft202012Validator
 from pydantic import SecretStr, ValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -172,13 +171,6 @@ def _events(text: str) -> list[tuple[str, dict[str, Any]]]:
     return events
 
 
-def _assert_matches(schema: str, body: Any) -> None:
-    schemas = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["components"]["schemas"]
-    root = {"$ref": f"#/components/schemas/{schema}", "components": {"schemas": schemas}}
-    checker = Draft202012Validator.FORMAT_CHECKER
-    assert list(Draft202012Validator(root, format_checker=checker).iter_errors(body)) == []
-
-
 async def _first_delta(lines: AsyncIterator[str]) -> dict[str, Any]:
     """İlk metin parçasına kadar okur, meta olayının içeriğini döner."""
     meta: dict[str, Any] = {}
@@ -200,7 +192,7 @@ async def test_sohbet_acilir_ve_cevap_akar(client: AsyncClient, upstream: Upstre
     for (_, data), schema in zip(
         events, ["StreamMeta", "StreamDelta", "StreamDelta", "StreamDone"], strict=True
     ):
-        _assert_matches(schema, data)
+        assert_matches(schema, data)
     assert upstream.authorization == "Bearer servis-token"
 
     meta = events[0][1]
@@ -229,7 +221,7 @@ async def test_yaridaki_hata_error_olayidir(client: AsyncClient, upstream: Upstr
     events = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)
 
     name, data = events[-1]
-    _assert_matches("StreamError", data)
+    assert_matches("StreamError", data)
     assert (name, data["code"]) == ("error", "provider_error")
 
 
@@ -242,7 +234,7 @@ async def test_tekrarlanan_istek_biten_mesaji_json_alir(
     again = await client.post(CONVERSATIONS, json=HELLO, headers=key)
 
     assert (again.status_code, again.headers["content-type"]) == (200, "application/json")
-    _assert_matches("Message", again.json())
+    assert_matches("Message", again.json())
     assert again.json()["id"] == first[0][1]["message_id"]
     assert upstream.completions == 1
 
@@ -403,9 +395,9 @@ async def test_akan_cevap_durdurulur(server: AsyncClient, upstream: Upstream) ->
 
     # Sonucu cevabı üreten görev yazar. İstek o sırada bitmişse uç 200 döner.
     assert stopped.status_code == (202 if stopped.json()["completed_at"] is None else 200)
-    _assert_matches("Message", stopped.json())
+    assert_matches("Message", stopped.json())
     done = json.loads(next(line for line in reversed(rest) if line).removeprefix("data: "))
-    _assert_matches("StreamDone", done)
+    assert_matches("StreamDone", done)
     assert (done["status"], done["finish_reason"]) == ("cancelled", "cancelled")
     message = (await server.get(path)).json()
     assert (message["status"], message["content"][0]["text"]) == ("cancelled", "Mer")
@@ -439,7 +431,7 @@ async def test_bitmis_cevabi_durdurmak_son_halini_doner(
     response = await client.post(f"/v1/workspaces/{WORKSPACE}/messages/{message_id}/cancel")
 
     assert (response.status_code, response.json()["status"]) == (200, "completed")
-    _assert_matches("Message", response.json())
+    assert_matches("Message", response.json())
     assert not any(path.endswith("/cancel") for path in upstream.paths)
 
 
@@ -489,7 +481,7 @@ async def test_cevap_yeniden_uretilir(client: AsyncClient, upstream: Upstream) -
     events = _events(response.text)
     assert [name for name, _ in events] == ["meta", "delta", "delta", "done"]
     meta = events[0][1]
-    _assert_matches("StreamMeta", meta)
+    assert_matches("StreamMeta", meta)
     assert (meta["user_message_id"], meta["seq"], meta["variant"]) == (None, 1, 2)
     path = f"{CONVERSATIONS}/{first['conversation_id']}/messages"
     answer = (await client.get(path)).json()["items"][0]
@@ -709,7 +701,7 @@ async def test_kisaltilan_cevap_meta_olayinda_soylenir(
 
     meta = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)[0][1]
 
-    _assert_matches("StreamMeta", meta)
+    assert_matches("StreamMeta", meta)
     assert meta["shortened_by_credit"] is True
     costs = [body.get("estimated_cost") for path, body in upstream.reservations]
     assert sorted(cost for cost in costs if cost is not None) == [300, 900]

@@ -316,6 +316,16 @@ export interface components {
              * @description Aynı tutarın billing'in çevirdiği kredi karşılığı.
              */
             estimated_millicredits: number;
+            /**
+             * Format: int64
+             * @description İş açılırken ayrılabilecek en büyük tutar, USD mikro-cent. En uzun istek metniyle (prompt_bytes 16.000) hesaplanır. Gerçek rezerv metnin uzunluğuna göre bundan küçük ya da eşittir.
+             */
+            max_reserved_cost: number;
+            /**
+             * Format: int64
+             * @description Aynı tutarın kredi karşılığı. Arayüz bunu "başlarken en fazla N kredi ayrılır" diye gösterir. Kullanıcının kredisi buna yetmiyorsa iş açılırken 402 alabilir.
+             */
+            max_reserved_millicredits: number;
         };
         /**
          * @description Görselin oranı. Piksel boyutunu katalog modele göre seçer (model servisinin boyut tablosu). OpenAI'da 1024x1024, 1536x1024 ve 1024x1536.

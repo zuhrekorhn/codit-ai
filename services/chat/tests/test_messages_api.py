@@ -3,14 +3,12 @@
 import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any
 
 import pytest
-import yaml
+from chat_contract import assert_matches
 from codit_platform.auth import User, current_user
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
-from jsonschema import Draft202012Validator
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.adapters.answers import SqlAnswerRepository
@@ -78,13 +76,6 @@ async def answers(engine: AsyncEngine, cipher: DataKeyCipher) -> list[uuid.UUID]
     return [turn.answer_id for turn in turns]
 
 
-def _assert_message(body: Any) -> None:
-    common = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["components"]["schemas"]
-    root = {"$ref": "#/components/schemas/Message", "components": {"schemas": common}}
-    checker = Draft202012Validator.FORMAT_CHECKER
-    assert list(Draft202012Validator(root, format_checker=checker).iter_errors(body)) == []
-
-
 async def test_sohbet_imlecle_sayfa_sayfa_okunur(
     client: AsyncClient, answers: list[uuid.UUID]
 ) -> None:
@@ -97,7 +88,7 @@ async def test_sohbet_imlecle_sayfa_sayfa_okunur(
     assert [(m["seq"], m["role"]) for m in second["items"]] == [(1, "assistant"), (1, "user")]
     assert second["next_cursor"] is None
     for message in first["items"] + second["items"]:
-        _assert_message(message)
+        assert_matches("Message", message)
 
 
 async def test_bir_siranin_surumleri_istenir(client: AsyncClient, answers: list[uuid.UUID]) -> None:
@@ -114,7 +105,7 @@ async def test_biten_cevabin_metni_gorunur_surenin_gorunmez(
         (await client.get(f"/v1/workspaces/{WORKSPACE}/messages/{id_}")).json() for id_ in answers
     ]
 
-    _assert_message(finished)
+    assert_matches("Message", finished)
     assert (finished["status"], finished["content"]) == (
         "completed",
         [{"type": "text", "text": "Cevap 1"}],
