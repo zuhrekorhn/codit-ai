@@ -41,6 +41,15 @@ LiteLLM'e yalnızca iç ağdan erişilir. Yerelde portu yalnızca `127.0.0.1`'de
 ### Log
 LiteLLM mesaj içeriklerini log'a yazmaz (`turn_off_message_logging: true`).
 
+21 Aralık güncellemesi (#354): LiteLLM 1.114.2'yi sahte sağlayıcıyla denedim. İçinde işaret olan bir metin gönderdim: metin modelinde hata (503) ve yarıda kopan cevap, görselde red.
+
+- Varsayılan log düzeyinde işaret ne log'da ne de cevapta göründü.
+- DEBUG düzeyinde işaret 10 kez yazıldı. 8'i isteğin gövdesini yazan satırlardı, 2'si hata mesajına eklenen `Messages:` satırıydı.
+- `redact_messages_in_exceptions: true` bu 2 satırı kaldırıyor. LiteLLM aynı metni uyarı kanalına da gönderiyor, ayar onu da kapatıyor. Uyarı kanalı bugün kurulu değil.
+- Gövde satırlarını hiçbir ayar kaldırmıyor.
+
+Bu yüzden ayarı açtım ve LiteLLM'i hiçbir ortamda DEBUG düzeyinde çalıştırmıyorum. compose'da `LITELLM_LOG` ve `--debug` yok, `tests/infra/test_litellm_logging.py` bunu denetliyor. Bir hatayı ayıklamak için DEBUG gerekirse yalnızca sahte modellerle ve yerelde açarım.
+
 ### Sahte model
 İlk gerçek anahtar gelene kadar LiteLLM'de `fake-chat` adlı sahte bir model var. Sahte model sağlayıcıya gitmeden sabit bir cevap döndürür. Para harcamaz, anahtar da istemez. Normal ve akan (streaming) cevabı gerçek bir model gibi verir.
 

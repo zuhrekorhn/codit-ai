@@ -152,3 +152,6 @@ litellm_settings:
   num_retries: 0
   # Mesaj içerikleri log'a yazılmaz.
   turn_off_message_logging: true
+  # Hata mesajına isteğin ilk karakterleri de eklenmez. LiteLLM bu metni DEBUG log'una ve
+  # uyarı kanalına yazar. DEBUG yine de hiç açılmaz: o düzeyde isteğin tamamı yazılır (ADR 0010).
+  redact_messages_in_exceptions: true
