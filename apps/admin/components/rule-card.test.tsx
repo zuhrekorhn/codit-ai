@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { model, rule } from "@/test/models";
+import { imageModel, model, rule } from "@/test/models";
 
 import { RuleCard } from "./rule-card";
 
@@ -119,4 +119,42 @@ test("kaydederken ikinci istek gitmez, bağlantı koparsa söylenir", async () =
 
   await act(async () => fail(new TypeError("Failed to fetch")));
   expect(result()).toMatch(/Yeniden kaydetmeyi dene/);
+});
+
+const IMAGES = ["g1", "g2"].map((id) => imageModel({ id, display_name: `Görsel ${id}` }));
+const noImageRule = { task_type: "image", primary_model_id: null, fallback_model_id: null };
+
+// Servis görselin kuralında yedeğe izin vermez, çizilemeyen görsel tekrar denenmez.
+test("görselin kuralında yedek model yoktur", () => {
+  render(<RuleCard rule={rule({ task_type: "image", primary_model_id: "g1" })} models={IMAGES} />);
+
+  expect(screen.getByRole("heading").textContent).toBe("Görsel");
+  expect(screen.getByText(/yedek model yok/)).toBeDefined();
+  expect(screen.queryByLabelText("Yedek model")).toBeNull();
+  expect([...select("Model").options].map((option) => option.textContent)).toEqual([
+    "Görsel g1",
+    "Görsel g2",
+  ]);
+});
+
+test("açılmamış görsel kuralı model seçilince açılır", async () => {
+  send.mockResolvedValue(Response.json(rule({ task_type: "image" }), { status: 201 }));
+  render(<RuleCard rule={noImageRule} models={IMAGES} />);
+  expect(select("Model").value).toBe("");
+  save();
+  expect(send).not.toHaveBeenCalled();
+
+  choose("Model", "g2");
+  save();
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  const request = send.mock.calls[0]![0];
+  expect(new URL(request.url).pathname).toBe("/api/v1/admin/routing-rules/image");
+  expect(await request.json()).toEqual({ primary_model_id: "g2", fallback_model_id: null });
+});
+
+test("açık görsel modeli yoksa kart nedenini söyler", () => {
+  render(<RuleCard rule={noImageRule} models={[]} />);
+
+  expect(screen.getByText(/Seçilebilecek açık model yok/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
 });

@@ -57,7 +57,8 @@ test("her kural kendi kartında durur, yalnızca aktif metin modelleri seçilebi
   await open();
 
   const names = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
-  expect(names).toEqual(["Otomatik seçim", "Ücretsiz deneme", "ozel_is"]);
+  // Görselin kuralı henüz açılmadıysa da kartı görünür.
+  expect(names).toEqual(["Otomatik seçim", "Ücretsiz deneme", "ozel_is", "Görsel"]);
   const first = within(screen.getByRole("form", { name: "Otomatik seçim" }));
   const options = [...first.getByLabelText<HTMLSelectElement>("Model").options];
   expect(options.map((option) => option.textContent)).toEqual(["Açık", "Öbür açık"]);
@@ -91,4 +92,30 @@ test("yetkisi olmayan kullanıcı için kurallar okunmaz", async () => {
 
   expect(screen.getByRole("alert").textContent).toMatch(/yetkisi yok/);
   expect(servers.calls).toEqual([]);
+});
+
+test("görselin kuralında yalnızca aktif görsel modelleri seçilebilir", async () => {
+  await open({
+    "/v1/admin/routing-rules": () =>
+      Response.json({
+        items: [
+          rule({ primary_model_id: "m1" }),
+          rule({ task_type: "image", primary_model_id: "m4" }),
+        ],
+      }),
+    "/v1/admin/models": () =>
+      Response.json({
+        items: [
+          model({ id: "m1", display_name: "Açık" }),
+          model({ id: "m4", display_name: "Görsel", kind: "image" }),
+          model({ id: "m6", display_name: "Testteki görsel", kind: "image", status: "test" }),
+        ],
+      }),
+  });
+
+  const names = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+  expect(names).toEqual(["Otomatik seçim", "Görsel"]);
+  const image = within(screen.getByRole("form", { name: "Görsel" }));
+  const options = [...image.getByLabelText<HTMLSelectElement>("Model").options];
+  expect(options.map((option) => option.textContent)).toEqual(["Görsel"]);
 });
