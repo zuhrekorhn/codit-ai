@@ -7,6 +7,7 @@ import { Button } from "@codit/ui/components/button";
 
 import { isSpendingCode } from "@/lib/credits";
 import { keepDraft } from "@/lib/draft";
+import { DEFAULT_IMAGE, useImageEstimates } from "@/lib/image-options";
 import { modelFailedText, rejectedText } from "@/lib/problem-text";
 import type { Turn } from "@/lib/turns";
 import { type ChatEvents, type SavedChat, useChat } from "@/lib/use-chat";
@@ -14,6 +15,7 @@ import { useCredits } from "@/lib/use-credits";
 import { useFollowBottom } from "@/lib/use-follow-bottom";
 
 import { Composer, isTouchScreen } from "./composer";
+import { ImageChips, ImageEstimate, ToolsMenu } from "./image-mode";
 import { ClosedModelNote, ModelPicker } from "./model-picker";
 import { OlderMessages } from "./older-messages";
 import { SignupDialog } from "./signup-dialog";
@@ -47,6 +49,10 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
   const isEmpty = turns.length === 0;
   const isExhausted = isGuest && rejected?.code === "trial_exhausted";
   const [isSignupClosed, setIsSignupClosed] = useState(false);
+  // Görsel isteyen misafire kayıt penceresi açılır.
+  const [isImageSignupOpen, setIsImageSignupOpen] = useState(false);
+  const { image, setImage } = chat;
+  const estimateOf = useImageEstimates(workspaceId, image !== null);
   const refusedCode = rejected ? rejected.code : turns.at(-1)?.regenerateFailed?.code;
   const spendingCode = isSpendingCode(refusedCode) ? refusedCode : undefined;
 
@@ -134,7 +140,8 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
             code={spendingCode}
             isGuest={isGuest}
             question={rejected ? { key: rejected.key, text: draft } : undefined}
-            onAuto={chat.model.modelId ? () => void chat.model.choose(null) : undefined}
+            // Görselde model seçimi yok, otomatik seçime geçmek bir şey değiştirmez.
+            onAuto={chat.model.modelId && !image ? () => void chat.model.choose(null) : undefined}
             onNewChat={
               onNewChat && rejected && !isEmpty ? () => moveToNewChat(rejected.key) : undefined
             }
@@ -173,8 +180,20 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
           isBusy={isBusy}
           canStop={chat.canStop}
           isStopping={chat.stop === "asked"}
-          modelPicker={
-            isGuest ? null : (
+          placeholder={image ? "Görseli anlat" : "Bir şey sor"}
+          tools={
+            image ? (
+              <ImageChips options={image} onChange={setImage} onClose={() => setImage(null)} />
+            ) : (
+              <ToolsMenu
+                onImage={() => (isGuest ? setIsImageSignupOpen(true) : setImage(DEFAULT_IMAGE))}
+              />
+            )
+          }
+          beside={
+            image ? (
+              <ImageEstimate estimate={estimateOf(image)} />
+            ) : isGuest ? null : (
               <ModelPicker
                 modelId={chat.model.modelId}
                 onChoose={(modelId) => void chat.model.choose(modelId)}
@@ -190,7 +209,12 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
             void send();
           }}
         />
-        {isEmpty && (
+        {image && (
+          <p className="mt-1 px-2 text-xs text-muted-foreground">
+            Her görsel yalnızca kendi isteğinden oluşur.
+          </p>
+        )}
+        {isEmpty && !image && (
           <Starters
             onPick={(text) => {
               setDraft(text);
@@ -208,9 +232,11 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
         <SignupDialog
           isOpen={!isSignupClosed}
           onClose={() => setIsSignupClosed(true)}
-          draftId={rejected.key}
-          text={draft}
+          draft={{ id: rejected.key, text: draft }}
         />
+      )}
+      {isGuest && (
+        <SignupDialog isOpen={isImageSignupOpen} onClose={() => setIsImageSignupOpen(false)} />
       )}
     </>
   );

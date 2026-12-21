@@ -46,10 +46,21 @@ function DropdownMenuRadioItem({
   );
 }
 
+// Menüdeki bir grubun başlığı. Seçilemez, ekran okuyucu grubu bu adla okur.
+function DropdownMenuLabel({ className, ...props }: React.ComponentProps<typeof Menu.Label>) {
+  return (
+    <Menu.Label
+      className={cn("px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground", className)}
+      {...props}
+    />
+  );
+}
+
 export {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
