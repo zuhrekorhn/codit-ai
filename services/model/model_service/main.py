@@ -125,7 +125,7 @@ def create_app(
     app.include_router(admin_models_router(ManageModels(managed_models), try_model))
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))
-    app.include_router(admin_prompts_router(ManagePrompts(SqlManagedPrompts(engine))))
+    app.include_router(admin_prompts_router(ManagePrompts(SqlManagedPrompts(engine)), try_model))
     app.include_router(audit_logs_router(engine, audit_logs, "/v1/admin/model/audit-logs"))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
