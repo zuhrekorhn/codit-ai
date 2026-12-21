@@ -68,3 +68,11 @@ test.each([
 ])("proxy %s için çalışır mı: %s", (url, expected) => {
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url })).toBe(expected);
 });
+
+// Görselin denemesi Blob adresiyle gösterilir. data: açılmaz, başka siteden görsel gelmez.
+test("görsel yalnızca bizden ya da tarayıcının blob: adresinden gelir", async () => {
+  const response = await proxy(new NextRequest(ADMIN));
+  const policy = response.headers.get("content-security-policy") ?? "";
+
+  expect(policy.split("; ")).toContain("img-src 'self' blob:");
+});

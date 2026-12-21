@@ -228,8 +228,9 @@ test("pencere yeniden açılınca önceki sonuç silinir", async () => {
   expect(screen.queryByText("Model açıldı.")).toBeNull();
 });
 
-test("görsel modelinde deneme yoktur, açma penceresi bunu söyler", () => {
-  open({ kind: "image", status: "test" }, "Modeli aç");
+// fal henüz bağlı değil, servis onun modelini denemiyor.
+test("fal'daki görsel modelinde deneme yoktur, açma penceresi bunu söyler", () => {
+  open({ kind: "image", provider: "fal", gateway: "fal", status: "test" }, "Modeli aç");
 
   expect(dialog().textContent).toMatch(/Bu tür denenemiyor/);
   expect(screen.queryByText("Dene")).toBeNull();

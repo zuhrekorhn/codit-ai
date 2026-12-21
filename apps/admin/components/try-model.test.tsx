@@ -1,8 +1,8 @@
 // "Dene" düğmesinin testleri. Panelin sunucusuna giden istek taklit edilir.
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { model } from "@/test/models";
+import { IMAGE_OPTIONS, imageModel, model } from "@/test/models";
 
 import { ModelScreen } from "./model-screen";
 
@@ -179,4 +179,127 @@ test("giriş bağlantısı yalnızca oturum bitince çıkar", async () => {
   send.mockResolvedValue(Response.json({}, { status: 403 }));
   await tryOnce();
   expect(screen.queryByRole("link", { name: "Yeniden giriş yap" })).toBeNull();
+});
+
+// Görselin baytları. Servis PNG'yi imzasından tanır, panel yalnızca Blob'a çevirir.
+const PNG = "\x89PNG\r\n\x1a\nveri";
+const drawn = {
+  content_type: "image/png",
+  data_base64: btoa(PNG),
+  width: 1024,
+  height: 1024,
+};
+const imageUsage = { ...usage, input_tokens: 34, output_tokens: 1056, reasoning_tokens: null };
+const Drawing = ({ options = IMAGE_OPTIONS }) => (
+  <ModelScreen model={imageModel({ id: "g1", image_options: options })} />
+);
+
+function stubBlobUrls() {
+  const create = vi.fn<(blob: Blob) => string>(() => "blob:deneme");
+  const revoke = vi.fn<(url: string) => void>();
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke }));
+  return { create, revoke };
+}
+
+async function draw(option: string, body: object) {
+  send.mockResolvedValue(result({ latency_ms: 9_500, cost: 3_168_170, ...body }));
+  const shown = render(<Drawing />);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Dene" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: new RegExp(`^${option}`) }));
+  // Menü seçimi bir sonraki adımda gelebilir. Önce isteğin gitmesi, sonra sonucun gelmesi beklenir.
+  await waitFor(() => expect(send).toHaveBeenCalled());
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Deneniyor…" })).toBeNull());
+  return { shown, text: screen.getByRole("status").textContent ?? "" };
+}
+
+test("görsel modeli tablonun seçilen satırıyla denenir, görsel blob adresiyle görünür", async () => {
+  const { create, revoke } = stubBlobUrls();
+  const { shown, text } = await draw("Kare, orta kalite", { image: drawn, usage: imageUsage });
+
+  const request = send.mock.calls[0]![0];
+  expect(new URL(request.url).pathname).toBe("/api/v1/admin/models/g1/try");
+  expect(await request.json()).toEqual({ options: { aspect: "square", quality: "medium" } });
+  expect(text).toMatch(/9,5 saniyede 1024 × 1024 bir görsel çizdi \(Kare, orta kalite\)/);
+  expect(text).toMatch(/Giriş 34, çıkış 1\.056 token/);
+  expect(text).toMatch(/Görsel 1\.056 token tuttu, tablodakiyle aynı/);
+  expect(text).not.toMatch(/düşünme|tahminen/);
+  const image = within(screen.getByRole("status")).getByRole<HTMLImageElement>("img");
+  expect(image.getAttribute("src")).toBe("blob:deneme");
+  const blob = create.mock.calls[0]![0];
+  expect(blob.type).toBe("image/png");
+  expect(new Uint8Array(await blob.arrayBuffer())).toEqual(
+    Uint8Array.from(PNG, (char) => char.charCodeAt(0)),
+  );
+
+  // Sayfadan çıkınca görsel bellekte kalmaz.
+  shown.unmount();
+  expect(revoke).toHaveBeenCalledWith("blob:deneme");
+});
+
+test("menüde tablonun her satırı yaklaşık ücretiyle durur", () => {
+  render(<Drawing />);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Dene" }), { key: "Enter" });
+
+  const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
+  expect(items).toHaveLength(6);
+  // 272 token × 30 $ / 1 milyon.
+  expect(items[0]?.replaceAll("\u00a0", " ")).toBe("Kare, düşük kaliteyaklaşık 0,00816 $");
+});
+
+test("sağlayıcının saydığı token tablodakinden farklıysa söylenir", async () => {
+  stubBlobUrls();
+  const counted = { ...imageUsage, output_tokens: 1449 };
+  const { text } = await draw("Kare, orta kalite", { image: drawn, usage: counted });
+
+  expect(text).toMatch(/Görsel 1\.449 token tuttu, tabloda 1\.056 yazıyor\. Doğru değer buysa/);
+});
+
+test("token sayısı gelmediyse sayıların tablodan geldiği yazar", async () => {
+  stubBlobUrls();
+  const guessed = { ...imageUsage, estimated_from_catalog: true };
+  const { text } = await draw("Kare, orta kalite", { image: drawn, usage: guessed });
+
+  expect(text).toMatch(/tahminen/);
+  expect(text).toMatch(/sayılar boyut tablosundan geldi/);
+  // Tablodan gelen sayı tabloyla karşılaştırılmaz.
+  expect(text).not.toMatch(/token tuttu/);
+});
+
+test("reddedilen görselin tutarı bilinmiyor", async () => {
+  const { text } = await draw("Yatay, düşük kalite", { error: "rejected", cost: null });
+
+  expect(text).toMatch(/isteği reddetti.*tutarı bilinmiyor/);
+});
+
+test("tablo boşsa istek gitmez, önce tablonun doldurulması söylenir", () => {
+  render(<Drawing options={[]} />);
+  fireEvent.click(screen.getByRole("button", { name: "Dene" }));
+
+  expect(screen.getByRole("status").textContent).toMatch(/Önce tabloyu doldur/);
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("seçilen satır tabloda yoksa nedeni yazılır", async () => {
+  const body = { code: "image_options_incomplete", rows: [{ aspect: "square", quality: "low" }] };
+  send.mockResolvedValue(Response.json(body, { status: 422 }));
+  render(<Drawing />);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Dene" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Kare, düşük kalite/ }));
+
+  await waitFor(() =>
+    expect(screen.getByRole("status").textContent).toMatch(/boyut tablosunda yok/),
+  );
+});
+
+test("görsel beklenirken 25 saniyeye kadar sürebileceği yazar", async () => {
+  send.mockReturnValue(new Promise(() => {}));
+  render(<Drawing />);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Dene" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Kare, düşük kalite/ }));
+
+  await waitFor(() =>
+    expect(screen.getByRole("status").textContent).toMatch(
+      /tek görsel istendi\. En fazla 25 saniye/,
+    ),
+  );
 });

@@ -6,15 +6,16 @@ import { nextProxyCookies } from "iron-session";
 import { type NextRequest, NextResponse } from "next/server";
 
 import type { Config } from "./config";
-import { contentSecurityPolicy } from "./content-security-policy";
+import { contentSecurityPolicy, type PolicyExtras } from "./content-security-policy";
 import { type createKeycloak, isLoginOver } from "./keycloak";
 import { logError } from "./log";
 import { type createSessions, isExpiring } from "./session";
 
 type Deps = { config: Config } & Pick<ReturnType<typeof createSessions>, "getSession"> &
-  Pick<ReturnType<typeof createKeycloak>, "refreshLogin"> & { frames?: string };
+  Pick<ReturnType<typeof createKeycloak>, "refreshLogin"> &
+  PolicyExtras;
 
-export function createProxy({ config, getSession, refreshLogin, frames }: Deps) {
+export function createProxy({ config, getSession, refreshLogin, frames, images }: Deps) {
   async function withFreshToken(request: NextRequest) {
     const response = NextResponse.next();
     const session = await getSession(nextProxyCookies(request, response));
@@ -34,7 +35,7 @@ export function createProxy({ config, getSession, refreshLogin, frames }: Deps) 
   }
 
   return async function proxy(request: NextRequest) {
-    const policy = contentSecurityPolicy(config, frames);
+    const policy = contentSecurityPolicy(config, { frames, images });
     // Next nonce'u isteğin başlığından okur, tarayıcı da kuralı cevabınkinden.
     request.headers.set("content-security-policy", policy);
     const response = await withFreshToken(request);

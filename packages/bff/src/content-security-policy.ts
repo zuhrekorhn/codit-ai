@@ -3,7 +3,10 @@
 import type { Config } from "./config";
 
 // frames: sayfanın içinde açılabilecek yabancı adres, ör. bot denetiminin kutusu.
-export function contentSecurityPolicy(config: Config, frames?: string) {
+// images: kendi adresimiz dışında görselin gelebileceği yer, ör. tarayıcıda üretilen blob: adresi.
+export type PolicyExtras = { frames?: string; images?: string };
+
+export function contentSecurityPolicy(config: Config, { frames, images }: PolicyExtras = {}) {
   // Nonce her istekte yeniden üretilen rastgele bir değerdir, Next onu kendi betiklerine yazar.
   const nonce = btoa(crypto.randomUUID());
   // React geliştirme modunda hataları gösterirken eval kullanıyor, canlıda kullanmıyor.
@@ -15,6 +18,7 @@ export function contentSecurityPolicy(config: Config, frames?: string) {
     // Pencereler açılırken sayfaya nonce'suz stil ekliyor, tablolar da hizayı style ile veriyor.
     "style-src 'self' 'unsafe-inline'",
     ...(frames ? [`frame-src ${frames}`] : []),
+    ...(images ? [`img-src 'self' ${images}`] : []),
     "object-src 'none'",
     "base-uri 'self'",
     // Hesap silme formu parola için Keycloak'a yönlenebilir, tarayıcı kuralı orada da uygular.

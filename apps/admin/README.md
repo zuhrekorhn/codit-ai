@@ -62,13 +62,19 @@ Panelin ilk sayfası. Seçilen günlerde ne kadar harcandığını, önceki dön
 
 Yeni model test durumunda eklenir, admin açana kadar kullanıcılar onu kullanamaz. Eklendikten sonra modelin sayfası açılır. Sağlayıcıdaki model adı yanlış yazıldıysa "Dene" bunu söyler, ad model açılmadan önce düzenleme formundan düzeltilebilir. Katalogdan model silinmez, yalnızca kapatılır.
 
-Form şimdilik yalnızca metin modeli ekliyor. Görsel ve video modelleri fal.ai ile gelecek.
+Formun başında tür seçilir: Metin ya da Görsel. Görsel, LiteLLM'den geçen OpenAI modelidir ve token başına ücretlenir. Onda token sınırı, düşünme ayarı ve yetenek sorulmaz, fiyatta yalnızca okuma ve yazma ücreti vardır. fal.ai'nin görsel başına ücretlenen görseli ve video henüz eklenemiyor.
+
+### Boyut tablosu
+
+Görsel modelinin her oran (kare, yatay, dikey) ve kalite (düşük, orta) için bir satırı vardır. Satırda sağlayıcıya giden boyut ve görselin token'ı yazar. Görselin tutarı bu token'dan hesaplanır, kullanıcıya gösterilen tutar ve ayrılan kredi de buradan çıkar. Modelin sayfası her satırın bir görselde ne tutacağını gösterir. "Tabloyu düzenle" bütün tabloyu birlikte kaydeder.
+
+Gerçek modelle ölçülmeyen satıra tahmin yazılır ve "ölçüldü" işareti boş kalır. Açık modelde her satır ölçülmüş olmalı, yoksa model açılmaz ve tablo kaydedilmez. Ölçmek için "Dene" o satırla çalıştırılır, sonuç sağlayıcının saydığı token'ı tablodakiyle karşılaştırır. Tablosu boş `gpt-image-2.6-flare` modelinde #350'nin ölçtüğü üç satır dolu gelir.
 
 İstek kendiliğinden tekrarlanmaz. Cevap yolda kaybolursa ekran önce model listesine bakmayı söyler, çünkü model eklenmiş olabilir. Aynı istek ikinci kez gönderilse bile ikinci model açılmaz, servis kodun kullanıldığını söyler.
 
 ## Modeli denemek
 
-Modelin sayfasındaki "Dene" düğmesi modele kısa, sabit bir mesaj gönderir ve cevabı süresi, token sayıları ve tutarıyla gösterir. Tutar bilinmiyorsa `0` yerine bilinmediği yazar. Sayıları LiteLLM tahmin ettiyse tutarın tahmini olduğu da yazar. Gerçek modelde her deneme ücretlidir, düğmenin üstüne gelince bu yazar. Bu yüzden istek kendiliğinden tekrarlanmaz, deneme sürerken ikinci istek de gitmez. Servis modeli 20 saniye bekler. Tarayıcı 40 saniye bekler, çünkü servisten önce vazgeçseydi asıl sonuç kaybolurdu. Cevap yolda kaybolursa ekran, denemenin modele gitmiş olabileceğini söyler. Servis şimdilik yalnızca metin modellerini deniyor, diğerlerinde düğme çıkmaz.
+Modelin sayfasındaki "Dene" düğmesi modele kısa, sabit bir mesaj gönderir ve cevabı süresi, token sayıları ve tutarıyla gösterir. Tutar bilinmiyorsa `0` yerine bilinmediği yazar. Sayıları LiteLLM tahmin ettiyse tutarın tahmini olduğu da yazar. Gerçek modelde her deneme ücretlidir, düğmenin üstüne gelince bu yazar. Bu yüzden istek kendiliğinden tekrarlanmaz, deneme sürerken ikinci istek de gitmez. Servis modeli 20 saniye bekler. Tarayıcı 40 saniye bekler, çünkü servisten önce vazgeçseydi asıl sonuç kaybolurdu. Cevap yolda kaybolursa ekran, denemenin modele gitmiş olabileceğini söyler. Görsel modelinde "Dene" bir menü açar, tablonun her satırı yaklaşık ücretiyle orada durur. Seçilen satırla kısa, sabit bir tarifle tek görsel istenir ve sonuçta görsel, token'lar ve tutar görünür. Görsel saklanmaz, tarayıcı onu yalnızca o sayfada Blob adresiyle gösterir. Bu yüzden panelin güvenlik kuralı (CSP) görsele yalnızca kendi adresimizi ve `blob:`'u açar, `data:` açılmaz. Servis görseli en fazla 25 saniye bekler. Sağlayıcı token sayısını göndermezse sayılar tablodan gelir ve tutarın tahmini olduğu yazar. fal.ai'deki model henüz denenemiyor, onda düğme çıkmaz.
 
 ## Modeli açmak ve kapatmak
 
