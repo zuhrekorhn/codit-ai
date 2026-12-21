@@ -20,7 +20,7 @@ import pytest
 from aio_pika.abc import AbstractIncomingMessage, AbstractQueue
 from codit_platform.db import create_engine
 from codit_platform.outbox import write_event
-from sqlalchemy import func, select, text, update
+from sqlalchemy import case, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from chat_service.adapters.conversations import SqlConversationRepository
@@ -374,3 +374,69 @@ async def _rows_left(engine: AsyncEngine) -> int:
             break
         await asyncio.sleep(0.05)
     return left
+
+
+async def test_worker_olayi_gelmeyen_gorseli_media_jobsa_sorup_kapatir(
+    empty_database_url: str,
+    engine: AsyncEngine,
+    cipher: DataKeyCipher,
+    rabbitmq_url: str,
+    broker: tuple[str, AbstractQueue],
+    inbox: AbstractQueue,
+) -> None:
+    exchange, _ = broker
+    settings = _settings(empty_database_url, rabbitmq_url)
+    answer_id, job_id = uuid.uuid4(), uuid.uuid4()
+    selection = Selection("auto", None, uuid.uuid4(), None, None, "none")
+    await SqlConversationRepository(engine, cipher).start(
+        NewConversation(
+            uuid.uuid4(),
+            Member(uuid.uuid4(), uuid.uuid4()),
+            "Başlık",
+            ModelPreference("auto", None),
+        ),
+        NewTurn(1, uuid.uuid4(), (TextPart("Kedi çiz"),), answer_id, selection),
+        RequestKey(uuid.uuid4(), "hash"),
+    )
+    async with engine.begin() as connection:
+        # Görsel işini chat'in kendisinin açması #635'te geliyor.
+        await connection.execute(
+            update(messages).values(
+                image_aspect="square",
+                image_quality="low",
+                media_job_id=case((messages.c.id == answer_id, job_id), else_=None),
+                created_at=func.now() - text("interval '4 minutes'"),
+            )
+        )
+    stop = asyncio.Event()
+    asked: list[str] = []
+
+    def services(request: httpx2.Request) -> httpx2.Response:
+        if request.url.host == "keycloak":
+            return httpx2.Response(200, json={"access_token": "t-1", "expires_in": 300})
+        asked.append(request.url.path)
+        return httpx2.Response(404, json={"code": "not_found"})
+
+    transport = httpx2.MockTransport(services)
+    task = asyncio.create_task(
+        run(settings, stop, exchange=exchange, queue=inbox.name, transport=transport)
+    )
+    try:
+        # Bekçinin ilk turu açılışta çalışır. Mesaj en çok 10 saniye beklenir.
+        for _ in range(100):
+            answer = await _message(engine, answer_id)
+            if answer.status != "pending":
+                break
+            await asyncio.sleep(0.1)
+    finally:
+        stop.set()
+        await asyncio.wait_for(task, timeout=10)
+
+    assert (answer.status, answer.error_code) == ("failed", "not_started")
+    assert f"/internal/jobs/by-message/{answer_id}" in asked
+
+
+async def _message(engine: AsyncEngine, message_id: uuid.UUID) -> Any:
+    async with engine.connect() as connection:
+        query = select(messages).where(messages.c.id == message_id)
+        return (await connection.execute(query)).one()

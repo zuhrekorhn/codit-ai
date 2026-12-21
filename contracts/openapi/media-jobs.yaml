@@ -35,8 +35,9 @@ info:
 
     Süreler. İşin süre sınırı 5 dakikadır. media-jobs-worker 2 dakikadan eski reserving ve
     reserved işleri not_started, başlamasının üzerinden 6 dakika geçen running işleri interrupted
-    olarak kapatır. En kötü durumda bir iş 2 + 6 dakika ve bir süpürme aralığı içinde biter. Bu,
-    chat'in bekçi görevinin 10 dakikalık bekleme süresinden kısadır.
+    olarak kapatır. En kötü durumda bir iş 2 + 6 dakika ve bir süpürme aralığı içinde biter. chat'in
+    bekçisi 3 dakikadan eski görsel mesajı için getJobByMessage'ı sorar. İş sürüyorsa bekler, bu
+    yüzden sorduğu iş hep bitmiş bir iştir. 10 dakikadan uzun süren iş için uyarı yazar.
 
     Durum değişiklikleri koşulludur (UPDATE … WHERE status = …). Üretici ile süpürme ya da start ile
     cancel aynı anda yazarsa ilk yazan kazanır, kaybeden hiçbir şey yazmaz.

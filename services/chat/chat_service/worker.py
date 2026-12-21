@@ -1,5 +1,6 @@
 """chat'in arka plan süreci (chat-worker): outbox relay, olay dinleyicisi, yarıda kalan
-cevapların bekçisi, harcamayı sonradan öğrenen görev ve temizlik görevi.
+cevapların bekçisi, olayı gelmeyen görsellerin bekçisi, harcamayı sonradan öğrenen görev ve
+temizlik görevi.
 
 API'yle aynı imajda, ayrı bir konteynerde çalışır:
     python -m chat_service.worker
@@ -29,10 +30,13 @@ from chat_service.adapters.deleted_accounts import SqlDeletedAccounts
 from chat_service.adapters.late_spendings import SqlLateSpendings
 from chat_service.adapters.media_events import link_media
 from chat_service.adapters.media_jobs_conversations import HttpMediaConversations
+from chat_service.adapters.media_jobs_jobs import HttpMediaJobs
 from chat_service.adapters.model_service import HttpModelService
 from chat_service.adapters.purged_conversations import SqlConversationRecords
 from chat_service.adapters.tables import outbox, processed_events
+from chat_service.adapters.waiting_images import SqlWaitingImages
 from chat_service.application.close_stale_answers import CloseStaleAnswers
+from chat_service.application.close_waiting_images import CloseWaitingImages
 from chat_service.application.delete_account import DeleteAccount
 from chat_service.application.learn_late_spendings import LearnLateSpendings
 from chat_service.application.reconcile_media import (
@@ -46,6 +50,9 @@ QUEUE = "chat.events"
 WATCHDOG_INTERVAL_SECONDS = 60.0
 # Cevap vermeyen bir veritabanı bekçiyi sonsuza kadar bekletmesin.
 WATCHDOG_TURN_SECONDS = 30.0
+IMAGE_WATCHDOG_INTERVAL_SECONDS = 60.0
+# Bir turda en çok 100 görsel sorulur. media-jobs cevap vermezse tur ilk hatada biter.
+IMAGE_WATCHDOG_TURN_SECONDS = 50.0
 LATE_SPENDING_INTERVAL_SECONDS = 60.0
 LATE_SPENDING_TURN_SECONDS = 30.0
 # Günlük karşılaştırma birkaç sayfa okur. Sayfa başına istemcinin tekrarları da sığar.
@@ -146,6 +153,19 @@ async def run(
                     stop,
                     name="watchdog",
                     turn_timeout=WATCHDOG_TURN_SECONDS,
+                )
+            )
+            tasks.create_task(
+                run_every(
+                    IMAGE_WATCHDOG_INTERVAL_SECONDS,
+                    CloseWaitingImages(
+                        SqlWaitingImages(engine),
+                        HttpMediaJobs(media_jobs),
+                        now=lambda: datetime.now(UTC),
+                    ),
+                    stop,
+                    name="image_watchdog",
+                    turn_timeout=IMAGE_WATCHDOG_TURN_SECONDS,
                 )
             )
             tasks.create_task(
