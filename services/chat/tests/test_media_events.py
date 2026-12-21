@@ -25,6 +25,7 @@ from chat_service.adapters.tables import (
     messages,
     processed_events,
 )
+from chat_service.adapters.waiting_images import SqlWaitingImages
 from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.read_messages import ReadMessages
 from chat_service.domain.content import TextPart
@@ -38,6 +39,7 @@ from chat_service.domain.conversation import (
 from chat_service.domain.image import ImageOptions
 from chat_service.domain.message import CannotCancelError
 from chat_service.domain.owner import Member
+from chat_service.ports.media_jobs import ImageResult
 from chat_service.ports.model_service import ModelService
 from chat_service.worker import HANDLERS
 
@@ -304,3 +306,52 @@ async def test_bekleyen_gorseli_olan_sohbet_zamani_gelince_kalici_silinir(
     async with engine.connect() as connection:
         left = await connection.execute(select(func.count()).select_from(messages))
     assert left.scalar_one() == 0
+
+
+async def test_bekci_yalnizca_suresi_gecen_gorseli_bulur(
+    engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    old_id, old_job = await _image_answer(engine, cipher)
+    await _image_answer(engine, cipher)
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(messages)
+            .where(messages.c.id == old_id)
+            .values(created_at=func.now() - timedelta(minutes=4))
+        )
+
+    waiting = await SqlWaitingImages(engine).find_waiting(timedelta(minutes=3))
+
+    assert [(image.id, image.job_id) for image in waiting] == [(old_id, old_job)]
+
+
+async def test_bekci_gorseli_dosyalariyla_kapatir_sonra_gelen_olay_bir_sey_degistirmez(
+    engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    answer_id, job_id = await _image_answer(engine, cipher)
+    result = ImageResult("completed", None, tuple(FILES), datetime(2026, 12, 21, 9, tzinfo=UTC))
+
+    assert await SqlWaitingImages(engine).close(answer_id, job_id, result)
+    await _send(engine, _completed(answer_id, job_id))
+
+    answer = await _answer(engine, answer_id)
+    assert (answer.status, answer.completed_at) == (
+        "completed",
+        datetime(2026, 12, 21, 9, tzinfo=UTC),
+    )
+    assert await _files(engine) == [(answer_id, FILES[0], 0), (answer_id, FILES[1], 1)]
+
+
+async def test_baslamamis_gorselin_bitis_zamani_veritabanindan_gelir(
+    engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    answer_id, job_id = await _image_answer(engine, cipher)
+
+    closed = await SqlWaitingImages(engine).close(
+        answer_id, job_id, ImageResult("failed", "not_started", (), None)
+    )
+
+    answer = await _answer(engine, answer_id)
+    assert closed
+    assert (answer.status, answer.error_code) == ("failed", "not_started")
+    assert answer.completed_at is not None
