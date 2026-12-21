@@ -163,6 +163,8 @@ media_jobs = Table(
         "started_at",
         postgresql_where=text("status = 'running'"),
     ),
+    # Son bir saatte kapanan işler (adapters/job_gauges.py).
+    Index(None, "finished_at"),
     Index(None, "workspace_id"),
 )
 

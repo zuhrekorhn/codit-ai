@@ -199,6 +199,7 @@ Bir iş `user.deleted`'dan sonra bitebilir. Bu yüzden silinen çalışma alanı
 | `tbl_media_jobs (message_id)` (UNIQUE kuralı sağlar) | "Bu mesajın işi hangisi?" |
 | `tbl_media_jobs (created_at)`, yalnızca `status IN ('reserving', 'reserved')` | "Başlamadan kalmış iş var mı?" (süpürme) |
 | `tbl_media_jobs (started_at)`, yalnızca `status = 'running'` | "Süresi geçen iş var mı?" (süpürme) |
+| `tbl_media_jobs (finished_at)` | "Son bir saatte kaç iş, nasıl kapandı?" (worker'ın ölçümleri) |
 | `tbl_media_jobs (workspace_id)` | Hesap silinince |
 | `tbl_media_files (job_id)` | "Bu işin dosyaları hangileri?" (`getJobByMessage`, FK) |
 | `tbl_media_files (workspace_id)`, `tbl_media_files (conversation_id)` | Hesap ve sohbet silinince |
