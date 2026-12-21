@@ -5,7 +5,9 @@ yalnızca bu dosyadaki version_label ile v1, v2 biçiminde çıkar. Kullanım ka
 """
 
 import re
+import uuid
 from dataclasses import dataclass
+from datetime import datetime
 
 from model_service.domain.pricing import SYSTEM_PROMPT_TOKENS, estimate_message_tokens
 
@@ -29,6 +31,59 @@ class PromptTooLongError(Exception):
         super().__init__(f"{tokens} > {max_tokens}")
         self.tokens = tokens
         self.max_tokens = max_tokens
+
+
+@dataclass(frozen=True)
+class PromptVersion:
+    """Panelin gördüğü sürüm. Metin ve not değişmez, eval_note yayına kadar yazılabilir."""
+
+    number: int
+    text: str
+    note: str
+    eval_note: str | None
+    created_by: uuid.UUID | None
+    created_at: datetime
+    is_live: bool
+    was_live: bool
+    last_published_at: datetime | None
+
+    @property
+    def version(self) -> str:
+        return version_label(self.number)
+
+    @property
+    def tokens(self) -> int:
+        return prompt_tokens(self.text)
+
+
+class PromptNotFoundError(Exception):
+    """Bu numarada sürüm yok."""
+
+
+class AlreadyLiveError(Exception):
+    """Sürüm zaten yayında."""
+
+
+class EvalMissingError(Exception):
+    """Hiç yayına girmemiş sürümün soru seti notu yok."""
+
+
+class EvalLockedError(Exception):
+    """Sürüm yayına girdi, soru seti notu artık değişemez."""
+
+
+def check_publishable(prompt: PromptVersion) -> None:
+    """Yayına alma kararı soru setinin notuna dayanır. Eski sürüme dönmek için not gerekmez,
+    çünkü o sürüm zaten bir kez yayındaydı."""
+    if prompt.is_live:
+        raise AlreadyLiveError
+    if not prompt.was_live and not prompt.eval_note:
+        raise EvalMissingError
+
+
+def check_eval_editable(prompt: PromptVersion) -> None:
+    if prompt.was_live:
+        raise EvalLockedError
 
 
 def checked_text(text: str) -> str:

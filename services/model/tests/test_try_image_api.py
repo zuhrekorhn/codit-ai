@@ -83,7 +83,10 @@ def litellm_transport(litellm: FakeLiteLLM) -> httpx2.AsyncBaseTransport:
 def _validate_result(answer: dict[str, Any]) -> None:
     contracts = ROOT / "contracts/openapi"
     registry: Registry[Any] = Registry().with_resources(
-        (f"https://contracts/{p.name}", DRAFT202012.create_resource(yaml.safe_load(p.read_text())))
+        (
+            f"https://contracts/{p.name}",
+            DRAFT202012.create_resource(yaml.safe_load(p.read_text(encoding="utf-8"))),
+        )
         for p in contracts.glob("*.yaml")
     )
     schema = {"$ref": "https://contracts/model.yaml#/components/schemas/TryResult"}

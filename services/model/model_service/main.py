@@ -22,6 +22,7 @@ from model_service.adapters.litellm import LiteLLMGateway
 from model_service.adapters.litellm_images import LiteLLMImages
 from model_service.adapters.managed_models import SqlManagedModels
 from model_service.adapters.managed_prices import SqlManagedPrices
+from model_service.adapters.managed_prompts import SqlManagedPrompts
 from model_service.adapters.managed_rules import SqlManagedRules
 from model_service.adapters.media_catalog import SqlMediaCatalog
 from model_service.adapters.spendings import RedisSpendings
@@ -30,6 +31,7 @@ from model_service.adapters.tables import audit_logs
 from model_service.adapters.try_events import SqlTryEvents
 from model_service.api.admin_models import admin_models_router
 from model_service.api.admin_prices import admin_prices_router
+from model_service.api.admin_prompts import admin_prompts_router
 from model_service.api.admin_rules import admin_rules_router
 from model_service.api.completions import (
     cancel_router,
@@ -47,6 +49,7 @@ from model_service.application.estimate_completion import EstimateCompletion
 from model_service.application.estimate_media import EstimateMedia
 from model_service.application.manage_models import ManageModels
 from model_service.application.manage_prices import ManagePrices
+from model_service.application.manage_prompts import ManagePrompts
 from model_service.application.manage_rules import ManageRules
 from model_service.application.try_model import TryModel
 from model_service.config import ModelApiSettings
@@ -122,6 +125,7 @@ def create_app(
     app.include_router(admin_models_router(ManageModels(managed_models), try_model))
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))
+    app.include_router(admin_prompts_router(ManagePrompts(SqlManagedPrompts(engine))))
     app.include_router(audit_logs_router(engine, audit_logs, "/v1/admin/model/audit-logs"))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
