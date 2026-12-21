@@ -71,3 +71,13 @@ export const LONG_INPUT_TEXT = {
 
 export const TOKEN_PRICE_NOTE =
   "Sağlayıcıya 1 milyon token için ödediğimiz dolar. Kullanıcıdan alınan ücret değildir.";
+
+// Görsel modelinde alanların adı aynı, açıklaması farklı.
+export const IMAGE_FIELD_HINT = {
+  gateway_model_name:
+    "Başına sağlayıcının adını ekle. Örneğin openai/gpt-image-2.6-flare. Model açıldıktan sonra değişmez.",
+  input_per_mtok: "Kullanıcının yazdığı tarif için sağlayıcıya ödediğimiz tutar.",
+  output_per_mtok: "Modelin çizdiği görsel için sağlayıcıya ödediğimiz tutar.",
+};
+
+export const IMAGE_PRICE_NOTE = `${TOKEN_PRICE_NOTE} OpenAI görseli de token'la ücretlendirir. Görselde önbellek ve uzun giriş fiyatı yoktur.`;

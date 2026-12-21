@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { model, price, TOKEN_PRICE } from "@/test/models";
+import { imageModel, model, price, TOKEN_PRICE } from "@/test/models";
 
 import { AddPrice } from "./add-price";
 
@@ -103,4 +103,22 @@ test("cevap gelmezse fiyatın eklenmiş olabileceği yazar", async () => {
   save();
 
   expect((await screen.findByRole("alert")).textContent).toMatch(/fiyat eklenmiş olabilir/);
+});
+
+// Servis görselin fiyatında önbellek ve uzun giriş fiyatını reddeder.
+test("görsel modelinde yalnızca okuma ve yazma ücreti gönderilir", async () => {
+  send.mockResolvedValue(Response.json(price(), { status: 201 }));
+  render(<AddPrice model={imageModel()} />);
+  expect(screen.queryByLabelText("Önbellekten okuma")).toBeNull();
+  expect(screen.queryByLabelText("Uzun girişte fiyat artıyor")).toBeNull();
+  expect(screen.getByText(/Modelin çizdiği görsel için/)).toBeDefined();
+  write("Yazma ücreti (çıkış)", "40");
+  save();
+
+  await waitFor(() => expect(router.push).toHaveBeenCalled());
+  expect(await send.mock.calls[0]![0].json()).toEqual({
+    ...TOKEN_PRICE,
+    input_per_mtok: 500_000_000,
+    output_per_mtok: 4_000_000_000,
+  });
 });

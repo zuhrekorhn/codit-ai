@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { loadAdmin } from "@/lib/admin";
 import { loadModel } from "@/lib/models";
 import { loadPrices } from "@/lib/prices";
-import { LONG_PRICE, model, price } from "@/test/models";
+import { imageModel, LONG_PRICE, model, price } from "@/test/models";
 
 import Page from "./page";
 
@@ -103,7 +103,22 @@ test("fiyat geçmişi okunamazsa modelin sayfası yine açılır", async () => {
   expect(screen.getByRole("table").textContent).toMatch(/Geçerli/);
 });
 
-test("görsel modeli denenemez ve token bilgisi gösterilmez", async () => {
+test("token fiyatlı görsel modelinde yalnızca okuma ve yazma ücreti görünür", async () => {
+  await open({ status: "ready", model: imageModel() });
+
+  expect(valueOf("Tür")).toBe("Görsel");
+  expect(valueOf("Okuma ücreti (giriş)")).toMatch(/^5,00/);
+  expect(valueOf("Yazma ücreti (çıkış)")).toMatch(/^30,00/);
+  expect(screen.queryByText("Önbellekten okuma")).toBeNull();
+  expect(screen.queryByText(/Uzun girişte zam/)).toBeNull();
+  expect(screen.getByText(/OpenAI görseli de token'la ücretlendirir/)).toBeDefined();
+  expect(screen.queryByText("Bağlam penceresi")).toBeNull();
+  expect(screen.getByRole("link", { name: "Yeni fiyat" }).getAttribute("href")).toBe(
+    `/modeller/${imageModel().id}/yeni-fiyat`,
+  );
+});
+
+test("birim fiyatlı görsel modeli denenemez ve token bilgisi gösterilmez", async () => {
   const price = {
     ...model().current_price,
     input_per_mtok: null,

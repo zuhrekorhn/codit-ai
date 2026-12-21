@@ -60,6 +60,21 @@ export function model(changes: Partial<AdminModel> = {}): AdminModel {
   };
 }
 
+// OpenAI'ın görsel modeli gibi token fiyatlı görsel modeli: giriş 5 $, çıkış 30 $.
+export function imageModel(changes: Partial<AdminModel> = {}): AdminModel {
+  return model({
+    id: "5e1d0000-0000-4000-8000-000000000011",
+    code: "fake-image",
+    display_name: "Sahte görsel",
+    gateway_model_name: "fake-image",
+    kind: "image",
+    context_window: null,
+    max_output_tokens: null,
+    current_price: price({ input_per_mtok: 500_000_000, output_per_mtok: 3_000_000_000 }),
+    ...changes,
+  });
+}
+
 export function rule(changes: Partial<RoutingRule> = {}): RoutingRule {
   return {
     task_type: "default",

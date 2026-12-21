@@ -20,8 +20,8 @@ export default async function Page({ params }: PageProps<"/modeller/[id]/yeni-fi
       <LoadFailed status={loaded.status} title="Model" retryHref={`/modeller/${id}/yeni-fiyat`} />
     );
   }
-  // Form şimdilik yalnızca metin modelinin fiyatını yazıyor.
-  if (loaded.model.kind !== "text") notFound();
+  // Form token fiyatı yazıyor. fal'ın görsel ve video modeli birim fiyatlı, onun formu henüz yok.
+  if (loaded.model.current_price.unit !== null) notFound();
   return (
     <Panel
       current="/modeller"

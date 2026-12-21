@@ -1,10 +1,12 @@
 "use client";
-// Metin modelinin fiyat alanları. Altındaki özet, yazılanın nasıl kaydedileceğini gösterir.
+// Token fiyatının alanları. Altındaki özet, yazılanın nasıl kaydedileceğini gösterir.
+// Görsel modelinde yalnızca okuma ve yazma ücreti vardır, servis ötekileri reddeder.
 import { useRef, useState } from "react";
 
 import type { PriceAmounts } from "@codit/api-client";
 
-import { FIELD_TEXT, LONG_INPUT_TEXT } from "@/lib/field-text";
+import { FIELD_TEXT, IMAGE_FIELD_HINT, LONG_INPUT_TEXT } from "@/lib/field-text";
+import type { NewModelKind } from "@/lib/model-form";
 import { LONG_INPUT, type PriceErrors, readTokenPrice } from "@/lib/price-form";
 import { longPriceText, priceText, usdInput, usdText } from "@/lib/price-text";
 import { tokenCountText } from "@/lib/token-count";
@@ -12,15 +14,15 @@ import { tokenCountText } from "@/lib/token-count";
 import { FieldGrid } from "./model-form";
 import { TextField } from "./text-field";
 
-// current: alanlara baştan yazılacak fiyat.
-type Props = { errors: PriceErrors; current?: PriceAmounts };
+const written = (amount?: number | null) => (amount == null ? "" : usdInput(amount));
 
-export function PriceFields({ errors, current }: Props) {
+// current: alanlara baştan yazılacak fiyat.
+type Props = { errors: PriceErrors; current?: PriceAmounts; kind?: NewModelKind };
+
+export function PriceFields({ errors, current, kind = "text" }: Props) {
+  const isImage = kind === "image";
   const fieldsRef = useRef<HTMLFieldSetElement>(null);
   const [price, setPrice] = useState(current);
-  const [hasLongInput, setHasLongInput] = useState(current?.long_above_tokens != null);
-
-  const written = (amount?: number | null) => (amount == null ? "" : usdInput(amount));
 
   function summarize() {
     const form = new FormData();
@@ -39,6 +41,7 @@ export function PriceFields({ errors, current }: Props) {
           name="input_per_mtok"
           defaultValue={written(current?.input_per_mtok)}
           {...FIELD_TEXT.input_per_mtok}
+          {...(isImage && { hint: IMAGE_FIELD_HINT.input_per_mtok })}
           inputMode="decimal"
           error={errors.input_per_mtok}
         />
@@ -46,9 +49,28 @@ export function PriceFields({ errors, current }: Props) {
           name="output_per_mtok"
           defaultValue={written(current?.output_per_mtok)}
           {...FIELD_TEXT.output_per_mtok}
+          {...(isImage && { hint: IMAGE_FIELD_HINT.output_per_mtok })}
           inputMode="decimal"
           error={errors.output_per_mtok}
         />
+      </FieldGrid>
+      {!isImage && <ExtraFields errors={errors} current={current} />}
+      <p role="status" className="text-sm text-muted-foreground">
+        {price
+          ? summaryText(price, isImage)
+          : "Okuma ve yazma ücretini yazınca özeti burada görünür."}
+      </p>
+    </fieldset>
+  );
+}
+
+// Önbellek fiyatları ve uzun girişteki zam. Yalnızca metin modelinde var.
+function ExtraFields({ errors, current }: Omit<Props, "kind">) {
+  const [hasLongInput, setHasLongInput] = useState(current?.long_above_tokens != null);
+
+  return (
+    <>
+      <FieldGrid>
         <TextField
           name="cache_read_per_mtok"
           defaultValue={written(current?.cache_read_per_mtok)}
@@ -124,14 +146,13 @@ export function PriceFields({ errors, current }: Props) {
           </FieldGrid>
         </>
       )}
-      <p role="status" className="text-sm text-muted-foreground">
-        {price ? summaryText(price) : "Okuma ve yazma ücretini yazınca özeti burada görünür."}
-      </p>
-    </fieldset>
+    </>
   );
 }
 
-function summaryText(price: PriceAmounts) {
+function summaryText(price: PriceAmounts, isImage: boolean) {
+  // Görselde önbellek ve zam hiç yok, "önbellek: yok" yazmak eksik bırakılmış gibi okunurdu.
+  if (isImage) return `${priceText(price)}.`;
   const cache = (amount: number | null) => (amount === null ? "yok" : usdText(amount));
   const { cache_read_per_mtok: read, cache_write_per_mtok: write } = FIELD_TEXT;
   const long = longPriceText(price);

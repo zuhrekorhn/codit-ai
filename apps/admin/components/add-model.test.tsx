@@ -114,7 +114,7 @@ test.each(["Yeni", "yeni model", "-yeni", "yeni_model", "çok"])(
   },
 );
 
-// fal metin modeli sunmuyor, form da şimdilik yalnızca metin modeli ekliyor.
+// fal metin modeli sunmuyor. Görseli de görsel başına ücretlendiriyor, form onu eklemiyor.
 test("sağlayıcılar arasında fal.ai yoktur", () => {
   render(<AddModel />);
 
@@ -225,4 +225,90 @@ test("düşünme ayarı denenmeden eklenir, form sonra denemeyi söyler", async 
   await waitFor(() => expect(router.push).toHaveBeenCalledWith("/modeller/m9"));
   expect(send).toHaveBeenCalledTimes(1);
   expect(await send.mock.calls[0]![0].json()).toMatchObject({ reasoning_effort: "low" });
+});
+
+const pickImage = () => fireEvent.click(screen.getByRole("radio", { name: "Görsel" }));
+
+const IMAGE = {
+  "Sistemdeki sabit adı": "yeni-gorsel",
+  "Kullanıcının göreceği ad": "Yeni görsel",
+  "Sağlayıcıdaki model adı": "openai/gpt-image-2.6-flare",
+  "Okuma ücreti (giriş)": "5",
+  "Yazma ücreti (çıkış)": "30",
+};
+
+function fillImage(changes: Partial<Record<keyof typeof IMAGE, string>> = {}) {
+  render(<AddModel />);
+  pickImage();
+  for (const [label, value] of Object.entries({ ...IMAGE, ...changes })) {
+    fireEvent.change(input(label), { target: { value } });
+  }
+}
+
+test("form metin modeliyle açılır, görsel seçilince metne özgü alanlar gider", () => {
+  render(<AddModel />);
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: "Metin" }).checked).toBe(true);
+  pickImage();
+
+  const sections = screen.getAllByRole("heading", { level: 2 });
+  expect(sections.map((heading) => heading.textContent)).toEqual(["Kimlik", "Fiyat"]);
+  for (const label of ["Bağlam penceresi (token)", "Düşünme ayarı", "Önbellekten okuma"]) {
+    expect(screen.queryByLabelText(label), label).toBeNull();
+  }
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  const providers = [...screen.getByLabelText<HTMLSelectElement>("Sağlayıcı").options];
+  expect(providers.map((option) => option.text)).toEqual(["OpenAI"]);
+  expect(screen.getByText(/boyut tablosunu doldur/)).toBeDefined();
+  expect(screen.getByText(/openai\/gpt-image-2\.6-flare/)).toBeDefined();
+});
+
+test("görsel modeli token sınırı ve düşünme ayarı olmadan eklenir", async () => {
+  send.mockResolvedValue(Response.json(model({ id: "m9" }), { status: 201 }));
+  fillImage();
+  expect(screen.getByRole("status").textContent?.replaceAll("\u00a0", " ")).toBe(
+    "Okuma ücreti 5,00 $, yazma ücreti 30,00 $ (1 milyon token).",
+  );
+  save();
+
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/modeller/m9"));
+  expect(await send.mock.calls[0]![0].json()).toEqual({
+    code: "yeni-gorsel",
+    display_name: "Yeni görsel",
+    provider: "openai",
+    gateway: "litellm",
+    gateway_model_name: "openai/gpt-image-2.6-flare",
+    kind: "image",
+    capabilities: [],
+    context_window: null,
+    max_output_tokens: null,
+    reasoning_effort: null,
+    price: {
+      input_per_mtok: 500_000_000,
+      output_per_mtok: 3_000_000_000,
+      cache_read_per_mtok: null,
+      cache_write_per_mtok: null,
+      unit: null,
+      unit_price: null,
+    },
+  });
+});
+
+test("boş görsel formunda yalnızca görselin alanları hata verir", () => {
+  render(<AddModel />);
+  pickImage();
+  save();
+
+  for (const label of Object.keys(IMAGE)) expect(errorOf(label), label).not.toBeNull();
+  expect(errorOf("Sağlayıcı")).toBeNull();
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("metne dönünce sağlayıcı yeniden seçilir, yazılan ad ve fiyat durur", () => {
+  fillImage();
+  fireEvent.click(screen.getByRole("radio", { name: "Metin" }));
+
+  expect(input("Sağlayıcı").value).toBe("");
+  expect(input("Sistemdeki sabit adı").value).toBe("yeni-gorsel");
+  expect(input("Yazma ücreti (çıkış)").value).toBe("30");
+  expect(input("Önbellekten okuma").value).toBe("");
 });
