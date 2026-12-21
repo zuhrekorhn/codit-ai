@@ -72,3 +72,32 @@ class Job:
     @property
     def is_open(self) -> bool:
         return self.status in OPEN_STATUSES
+
+
+@dataclass(frozen=True)
+class JobRequest:
+    """createJob'un gövdesi (media-jobs.yaml, JobRequest). Metin yoktur, yalnızca bayt sayısı."""
+
+    message_id: uuid.UUID
+    conversation_id: uuid.UUID
+    workspace_id: uuid.UUID
+    user_id: uuid.UUID
+    # Boşsa varsayılan görsel modeli istendi.
+    model_id: uuid.UUID | None
+    kind: Literal["image"]
+    options: dict[str, str]
+    prompt_bytes: int
+
+    def matches(self, job: Job) -> bool:
+        """İş bu istekle mi açıldı? Gövdedeki bütün alanlar aynı olmalı. Boş model_id ile
+        açık bir model kimliği aynı sayılmaz (media-jobs.yaml, createJob)."""
+        return (
+            self.message_id == job.message_id
+            and self.conversation_id == job.conversation_id
+            and self.workspace_id == job.workspace_id
+            and self.user_id == job.user_id
+            and self.model_id == job.requested_model_id
+            and self.kind == job.kind
+            and dict(self.options) == dict(job.options)
+            and self.prompt_bytes == job.prompt_bytes
+        )
