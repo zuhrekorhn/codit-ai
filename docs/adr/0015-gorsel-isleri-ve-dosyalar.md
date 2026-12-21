@@ -54,7 +54,9 @@ Yükleme ucu bu adımda yazılmıyor, 6. adımda gelecek.
 ### Dosyalar şifreli durur
 Görsel, mesajın içeriği sayılır. ADR 0009 mesaj içeriğinin şifreli durmasını istiyor. `media-jobs` dosyayı depoya yazmadan önce şifreler. Yöntem `chat`'teki zarf şifrelemenin aynısı: AES-256-GCM, veri anahtarları `media-jobs`'un veritabanında, ana anahtar `media-jobs`'un `.env` dosyasında. Her şifreli dosya kendi kimliğine bağlıdır. Dosyanın başında bir sürüm baytı var.
 
-Depo yalnızca şifreli bayt görüyor. Bu yüzden depo seçimi (#352) şifrelemeyi etkilemiyor. Depodaki dosyanın adı kişisel veri taşımıyor: `{workspace_id}/{file_id}`.
+21 Aralık güncellemesi (#352): Dosyalar paylaşılan veri anahtarıyla şifrelenmiyor. Her dosyanın kendi anahtarı var. Anahtar ana anahtarla şifrelenip dosyanın satırında duruyor ve dosya silinince satırla birlikte gidiyor. Böylece depoda kalan bir kopya da açılamaz. Gerekçesi ve yazma ile silme sırası ADR 0016'da.
+
+Depo yalnızca şifreli bayt görüyor. Bu yüzden depo seçimi (#352) şifrelemeyi etkilemiyor. Depodaki dosyanın adı `{workspace_id}/{file_id}`. İlk halinde bu adın kişisel veri taşımadığını yazmıştım. Ama `workspace_id` takma adlı bir kimlik ve deponun log'unda görünüyor (ADR 0016).
 
 Dosyayı tek parça şifreliyorum, çünkü görsel birkaç MB. Video gelmeden önce parça parça şifrelemeye geçmem gerekecek, yoksa video ileri sarılamaz.
 
