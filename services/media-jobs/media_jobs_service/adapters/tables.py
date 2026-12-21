@@ -229,7 +229,16 @@ job_cancellations = Table(
 
 outbox = outbox_table(metadata)
 
-# user.deleted ve sohbet silme olayları #356'da dinlenecek. Tablolar şimdi açılıyor ki o iş
-# yeni bir migration gerektirmesin.
 processed_events = processed_events_table(metadata)
 deleted_accounts = deleted_accounts_table(metadata)
+
+# chat'in kalıcı sildiği sohbetler (conversation.purged). Silmeden sonra biten işin dosyası ve
+# dosyasız iş kaydı bu listeden bulunur. 90 gün sonra silinir (adapters/cleanup.py).
+deleted_conversations = Table(
+    "tbl_deleted_conversations",
+    metadata,
+    Column("conversation_id", UUID(as_uuid=True), primary_key=True),
+    Column("workspace_id", UUID(as_uuid=True), nullable=False),
+    _timestamp("deleted_at"),
+    Index(None, "deleted_at"),
+)

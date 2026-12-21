@@ -252,6 +252,14 @@
       "arguments": {}
     },
     {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "media-jobs.events",
+      "destination_type": "queue",
+      "routing_key": "conversation.purged",
+      "arguments": {}
+    },
+    {
       "source": "codit.events.dlx",
       "vhost": "/",
       "destination": "media-jobs.events.dlq",

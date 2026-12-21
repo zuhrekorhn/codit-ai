@@ -12,7 +12,7 @@ işler, dosya kayıtları (dosyaların kendisi depoda, şifreli). İstek metni b
 media.completed, media.failed
 
 ## Dinlediği olaylar
-user.deleted. Silinen alanın dosyaları olay gelince okunamaz olur, iş kayıtları ve depodaki nesneler 10 dakika içinde silinir. Sohbet silme olayı (`conversation.purged`) #356'nın sonraki PR'ında geliyor.
+user.deleted. Silinen alanın dosyaları olay gelince okunamaz olur, iş kayıtları ve depodaki nesneler 10 dakika içinde silinir. conversation.purged. chat bir sohbeti kalıcı silince o sohbetin görselleri de aynı şekilde silinir.
 
 ## Uçlar
 

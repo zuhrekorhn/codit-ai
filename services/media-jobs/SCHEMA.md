@@ -78,6 +78,11 @@ erDiagram
         timestamptz created_at
         timestamptz deleted_at "NULL: silinmemiş"
     }
+    tbl_deleted_conversations {
+        uuid conversation_id PK
+        uuid workspace_id
+        timestamptz deleted_at
+    }
     tbl_job_cancellations {
         uuid message_id PK
         timestamptz created_at
@@ -186,9 +191,23 @@ Dosya tarayıcıya depo adresiyle verilmez. Tarayıcı dosyayı `media-jobs`'tan
 
 `chat` iş açılmadan önce iptal isterse buraya bir satır yazılır. Aynı `message_id` için sonradan gelen iş açma isteği `409 job_cancelled` alır. Satır 1 gün sonra silinir. O kadar geç gelen bir istek olamaz, çünkü `chat` isteği en fazla birkaç saniye tekrarlar.
 
+### `tbl_deleted_conversations` — kalıcı silinen sohbetler
+
+`conversation.purged` gelince sohbet buraya yazılır. Aynı transaction'da sohbetin dosyaları işaretlenir ve dosyası olmayan bitmiş işleri silinir.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `conversation_id` | uuid | hayır | Birincil anahtar. chat'teki sohbet, FK değildir. |
+| `workspace_id` | uuid | hayır | Sohbetin alanı. Yalnızca bu alana ait dosya ve işler silinir. |
+| `deleted_at` | timestamptz | hayır | Olayın burada işlendiği zaman. |
+
+- Sohbet silinirken süren bir iş sonra biterse dosyası silme döngüsünün bir sonraki turunda bu listeden bulunur. Bugün chat açık cevabı olan sohbeti silmediği için bu olmuyor, ama #357'de chat görsel mesajını kendisi kapatabilir.
+- Satır 90 gün sonra silinir. Sohbetin verisi o kadar geç gelmez (`LATE_DATA_EXPECTED_FOR`).
+- Sohbet kimliği tek başına kişisel veri değil. Silinen içeriği göstermez, yalnızca bir şeyin silindiğini gösterir.
+
 ### `tbl_outbox`, `tbl_processed_events` ve `tbl_deleted_accounts`
 
-Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `media-jobs` `media.completed` ve `media.failed` olaylarını yayınlar. `user.deleted` olayını dinler. Sohbet silme olayı (`conversation.purged`) #356'nın sonraki PR'ında eklenecek. Gönderilmiş giden olaylar 7 gün sonra silinir, işlenen olayların kimlikleri 90 gün, silinen hesaplar 3 yıl tutulur.
+Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `media-jobs` `media.completed` ve `media.failed` olaylarını yayınlar. `user.deleted` ve `conversation.purged` olaylarını dinler. Gönderilmiş giden olaylar 7 gün sonra silinir, işlenen olayların kimlikleri 90 gün, silinen hesaplar 3 yıl tutulur.
 
 Bir iş `user.deleted`'dan sonra bitebilir. Bu yüzden silinen çalışma alanı `tbl_deleted_accounts`'a yazılır. Silme döngüsü her turda bu listedeki alanlara geç gelen dosyaları işaretler ve dosyasız bitmiş işlerini siler. Listedeki alana yeni iş açılmaz (`409 workspace_closed`) ([saklama süreleri](../../docs/DATA_RETENTION.md), "Silmeden sonra gelen veri").
 
