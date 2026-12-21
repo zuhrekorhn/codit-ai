@@ -12,10 +12,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from media_fakes import FakeImageProvider, png
 from pydantic import SecretStr
 
 from media_jobs_service.adapters import s3_file_store
-from media_jobs_service.adapters.fake_images import FakeImageProvider, _png
 from media_jobs_service.adapters.file_cipher import AesFileCipher
 from media_jobs_service.application import image_generation
 from media_jobs_service.application.image_generation import (
@@ -173,9 +173,9 @@ async def test_gorsel_sifrelenip_depoya_yazilir_ve_is_tamamlanir() -> None:
     assert results.failed == []
     assert completed == amounts("completed", PRICE, USAGE)
     assert (file.id, file.object_key, file.content_type) == (job.file_id, _key(job), "image/png")
-    assert (file.width, file.height, file.size_bytes) == (1024, 1024, len(_png(1024, 1024)))
+    assert (file.width, file.height, file.size_bytes) == (1024, 1024, len(png(1024, 1024)))
     sealed = SealedFile(store.objects[_key(job)], file.key_encrypted, file.master_key_id)
-    assert await CIPHER.open(file.id, sealed) == _png(1024, 1024)
+    assert await CIPHER.open(file.id, sealed) == png(1024, 1024)
 
 
 async def test_kullanim_bildirilmezse_tipik_tutar_yazilir() -> None:
@@ -245,13 +245,13 @@ async def test_okunamayan_cevabin_ucreti_kayda_gecer() -> None:
 
 @pytest.mark.parametrize(
     ("data", "event"),
-    [(b"<svg onload=alert(1)>", "media.unknown_file_type"), (_png(8, 8), "media.file_too_large")],
+    [(b"<svg onload=alert(1)>", "media.unknown_file_type"), (png(8, 8), "media.file_too_large")],
     ids=["tur", "boyut"],
 )
 async def test_kabul_edilmeyen_dosya_save_failed_olur_ve_ucreti_yazilir(
     data: bytes, event: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr(image_generation, "MAX_FILE_BYTES", len(_png(8, 8)) - 1)
+    monkeypatch.setattr(image_generation, "MAX_FILE_BYTES", len(png(8, 8)) - 1)
 
     _, results, store = await _run(_Provider(lambda _: ImageResult(data, 34, 272)))
 
@@ -261,7 +261,7 @@ async def test_kabul_edilmeyen_dosya_save_failed_olur_ve_ucreti_yazilir(
 
 
 async def test_png_nin_gercek_boyutu_saklanir(caplog: pytest.LogCaptureFixture) -> None:
-    _, results, _ = await _run(_Provider(lambda _: ImageResult(_png(512, 256), 34, 272)))
+    _, results, _ = await _run(_Provider(lambda _: ImageResult(png(512, 256), 34, 272)))
 
     [(file, _)] = results.completed
     assert (file.width, file.height) == (512, 256)
@@ -386,7 +386,7 @@ async def test_kesilen_is_saglayiciyi_beklemeden_interrupted_olur() -> None:
 
 
 async def test_baslamadan_kesilen_is_saglayiciya_gitmez() -> None:
-    provider = _Provider(lambda _: ImageResult(_png(8, 8), 1, 1))
+    provider = _Provider(lambda _: ImageResult(png(8, 8), 1, 1))
     results = _Results()
     generation = ImageGeneration(
         GenerationParts(provider, results, _Store(), CIPHER), FAST, _job(), SECRET

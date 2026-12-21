@@ -8,9 +8,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from media_fakes import FakeImageProvider
 from pydantic import SecretStr
 
-from media_jobs_service.adapters.fake_images import FakeImageProvider
 from media_jobs_service.adapters.file_cipher import AesFileCipher
 from media_jobs_service.application.image_generation import GenerationParts, GeneratorLimits
 from media_jobs_service.application.image_generators import ImageGenerators, TooManyImagesError

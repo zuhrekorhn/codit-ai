@@ -34,6 +34,7 @@ from media_jobs_service.application.read_file import ReadFile
 from media_jobs_service.application.read_job import ReadJob
 from media_jobs_service.application.start_job import StartJob
 from media_jobs_service.config import MediaJobsApiSettings
+from media_jobs_service.ports.image_provider import ImageProvider
 
 logger = logging.getLogger(__name__)
 
@@ -50,13 +51,14 @@ def create_app(
     *,
     transport: httpx2.AsyncBaseTransport | None = None,
     limits: Limits | None = None,
+    provider: ImageProvider | None = None,
 ) -> FastAPI:
     """Uygulamayı verilen ayarlarla kurar. Veritabanına ilk istekte bağlanır.
 
     /ready yalnızca veritabanını yoklar, depo düşünce bütün uçlar kapanmasın diye depoya bakmaz.
     Ana anahtar ayarı okunamazsa servis açılmaz.
-    transport ve limits yalnızca testlerde verilir. transport Keycloak, model ve billing'in
-    yerine geçer.
+    transport, limits ve provider yalnızca testlerde verilir. transport Keycloak, model ve
+    billing'in, provider görsel sağlayıcısının yerine geçer.
     """
     engine = create_engine(
         settings.database_url.get_secret_value(),
@@ -106,11 +108,15 @@ def create_app(
         reservations,
         limits or Limits(max_open_jobs=settings.max_open_jobs),
     )
-    # Gerçek sağlayıcı #354'te gelir. O zamana kadar her görsel sahte sağlayıcıdan.
-    logger.warning("media.fake_provider_enabled", extra={"behavior": settings.fake_image_behavior})
+    if provider is None:
+        # Gerçek sağlayıcı #354'te bağlanır. O zamana kadar her görsel sahte sağlayıcıdan.
+        logger.warning(
+            "media.fake_provider_enabled", extra={"behavior": settings.fake_image_behavior}
+        )
+        provider = FakeImageProvider(settings.fake_image_behavior)
     generators = ImageGenerators(
         GenerationParts(
-            FakeImageProvider(settings.fake_image_behavior),
+            provider,
             SqlJobResults(engine),
             files,
             cipher,
