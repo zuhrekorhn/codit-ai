@@ -7,10 +7,15 @@ nesneyi siler ve satırı unutur. İkisi de zararsızdır.
 import uuid
 
 from codit_platform.deleted_accounts import may_get_late_data
-from sqlalchemy import ColumnElement, delete, exists, func, select, update
+from sqlalchemy import ColumnElement, Table, delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from media_jobs_service.adapters.tables import deleted_accounts, media_files, media_jobs
+from media_jobs_service.adapters.tables import (
+    deleted_accounts,
+    deleted_conversations,
+    media_files,
+    media_jobs,
+)
 from media_jobs_service.ports.file_deletions import MarkedFile
 
 _MARKED = media_files.c.deleted_at.is_not(None)
@@ -19,6 +24,16 @@ _FINISHED = media_jobs.c.status.in_(("completed", "failed"))
 _LATE_WORKSPACES = select(deleted_accounts.c.workspace_id).where(
     may_get_late_data(deleted_accounts)
 )
+
+
+def _late(table: Table) -> ColumnElement[bool]:
+    """Silinen bir alana ya da silinen bir sohbete ait satırlar. Sohbetin alanı da tutmalı."""
+    conversation = exists().where(
+        deleted_conversations.c.conversation_id == table.c.conversation_id,
+        deleted_conversations.c.workspace_id == table.c.workspace_id,
+        may_get_late_data(deleted_conversations),
+    )
+    return or_(table.c.workspace_id.in_(_LATE_WORKSPACES), conversation)
 
 
 async def mark_files(session: AsyncSession, chosen: ColumnElement[bool]) -> int:
@@ -51,8 +66,8 @@ class SqlFileDeletions:
 
     async def mark_late(self) -> int:
         async with AsyncSession(self._engine) as session, session.begin():
-            marked = await mark_files(session, media_files.c.workspace_id.in_(_LATE_WORKSPACES))
-            await delete_fileless_jobs(session, media_jobs.c.workspace_id.in_(_LATE_WORKSPACES))
+            marked = await mark_files(session, _late(media_files))
+            await delete_fileless_jobs(session, _late(media_jobs))
         return marked
 
     async def marked_files(self, *, limit: int) -> list[MarkedFile]:

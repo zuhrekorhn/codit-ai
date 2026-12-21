@@ -1,5 +1,6 @@
-"""media-jobs'un arka plan süreci (media-jobs-worker): olayları RabbitMQ'ya gönderir, hesap silme
-olayını dinler, yarıda kalan işleri süpürür, silinen dosyaları ve eski kayıtları siler.
+"""media-jobs'un arka plan süreci (media-jobs-worker): olayları RabbitMQ'ya gönderir, hesap ve
+sohbet silme olaylarını dinler, yarıda kalan işleri süpürür, silinen dosyaları ve eski kayıtları
+siler.
 
 Görseller burada değil, API sürecindeki görevlerde üretilir (ADR 0015). API'yle aynı imajda, ayrı
 bir konteynerde çalışır:
@@ -21,6 +22,7 @@ from codit_platform.worker import run_every, run_worker
 from media_jobs_service.adapters.account_events import delete_account
 from media_jobs_service.adapters.billing_reservations import BillingReservations
 from media_jobs_service.adapters.cleanup import cleanup_steps
+from media_jobs_service.adapters.conversation_events import purge_conversation
 from media_jobs_service.adapters.job_gauges import run_job_gauges
 from media_jobs_service.adapters.s3_file_store import (
     STORAGE_WORST_SECONDS,
@@ -42,6 +44,7 @@ PREFETCH = 3
 # İşleyicisi olmayan olay ölü mektup kuyruğuna gider ve orada bekler.
 HANDLERS: Handlers = {
     ("user.deleted", 1): delete_account,
+    ("conversation.purged", 1): purge_conversation,
 }
 
 SWEEP_INTERVAL_SECONDS = 60.0
