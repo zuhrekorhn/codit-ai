@@ -100,7 +100,7 @@ def test_takilan_model_bekler(
 def test_gelen_her_gorsel_istegi_log_a_yazilir(
     address: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # LiteLLM'in tekrarı bu satırlar sayılarak bulunur.
+    # scripts/litellm_image_check.py LiteLLM'in tekrarını bu satırları sayarak bulur.
     _post(address, "gpt-image-fake-error")
 
     assert "gpt-image-fake-error received" in capsys.readouterr().out.splitlines()

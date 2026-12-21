@@ -28,7 +28,7 @@ token sayıları OpenAI'ınki gibi boyuta ve kaliteye göre sabittir:
     gpt-image-fake-hang      10 dakika bekler; çökme ve süre denemeleri içindir
 
 Görsel isteği gelir gelmez "<model> received" satırı yazılır, sonuç satırı sonra gelir. LiteLLM'in
-isteği tekrar edip etmediği bu satırlar sayılarak denetlenir.
+isteği tekrar edip etmediği bu satırlar sayılarak denetlenir (scripts/litellm_image_check.py).
 """
 
 import base64

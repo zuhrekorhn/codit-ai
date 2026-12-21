@@ -564,7 +564,7 @@ Sekiz de sahte görsel modeli var. Cevabı `fake-provider` üretir: küçük, te
 | `fake-image-cut` | İsteği okur, cevap vermeden bağlantıyı kapatır. | `500`, `internal_server_error`: sağlayıcının hatasından ayırt edilemez |
 | `fake-image-hang` | 10 dakika bekler. Çökme ve süre denemeleri içindir. | Cevap gelmez |
 
-LiteLLM görsel isteğini hiçbir hatada tekrar etmez. Etseydi bir görselin parası iki kez ödenirdi. `fake-provider` her görsel isteği gelince `<model> received` satırını yazar, tekrar bu satırlardan sayılır.
+LiteLLM görsel isteğini hiçbir hatada tekrar etmez. Etseydi bir görselin parası iki kez ödenirdi. Bunu ve isteğin metninin LiteLLM'in log'una yazılmadığını `scripts/litellm_image_check.py` dener. LiteLLM'in sürümünü değiştirince bu betiği de çalıştırırım. `fake-provider` her görsel isteği gelince `<model> received` satırını yazar, betik tekrarları bu satırlardan sayar.
 
 Görsel modelini PowerShell'den denemek için (`$key` yukarıdaki gibi okunur):
 
