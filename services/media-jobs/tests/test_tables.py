@@ -17,12 +17,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from media_jobs_service.adapters.tables import (
-    MAX_FILE_BYTES,
     job_cancellations,
     media_files,
     media_jobs,
     metadata,
 )
+from media_jobs_service.domain.image_file import MAX_FILE_BYTES
 
 pytestmark = pytest.mark.anyio
 
