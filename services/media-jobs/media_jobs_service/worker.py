@@ -19,6 +19,7 @@ from codit_platform.worker import run_every, run_worker
 
 from media_jobs_service.adapters.billing_reservations import BillingReservations
 from media_jobs_service.adapters.cleanup import cleanup_steps
+from media_jobs_service.adapters.job_gauges import run_job_gauges
 from media_jobs_service.adapters.s3_file_store import (
     STORAGE_WORST_SECONDS,
     S3FileStore,
@@ -105,6 +106,7 @@ async def run(
                     )
                 )
             tasks.create_task(run_outbox_gauges(engine, outbox, stop))
+            tasks.create_task(run_job_gauges(engine, stop))
             tasks.create_task(run_cleanup(cleanup_steps(engine), stop))
     finally:
         pool.close()
