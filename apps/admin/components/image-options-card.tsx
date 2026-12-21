@@ -1,5 +1,8 @@
 // Görsel modelinin boyut tablosu, model sayfasında. Görselin tutarı bu tablodan hesaplanır.
+import Link from "next/link";
+
 import type { AdminModel } from "@codit/api-client";
+import { Button } from "@codit/ui/components/button";
 
 import { ASPECT_TEXT, imageCost, QUALITY_TEXT } from "@/lib/image-options";
 import { usdText } from "@/lib/price-text";
@@ -14,6 +17,11 @@ export function ImageOptionsCard({ model }: { model: AdminModel }) {
     <Card
       title="Boyut tablosu"
       note="Her oran ve kalitede sağlayıcıya giden boyut ve görselin token'ı. Görselin tutarı bu token'dan hesaplanır, açık modelde her satır ölçülmüş olmalı."
+      action={
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/modeller/${model.id}/boyutlar`}>Tabloyu düzenle</Link>
+        </Button>
+      }
     >
       {rows.length > 0 ? (
         <div className="overflow-x-auto">

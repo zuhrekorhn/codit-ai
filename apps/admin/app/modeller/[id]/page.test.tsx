@@ -129,6 +129,9 @@ test("görsel modelinin boyut tablosu ve görselin ücreti görünür", async ()
   expect(rows[1]).toEqual(["Kare", "Orta", "1024 × 1024", "1.056", "0,03168 $", "Ölçüldü"]);
   expect(rows[2]?.at(-1)).toBe("Tahmin");
   expect(rows).toHaveLength(6);
+  expect(screen.getByRole("link", { name: "Tabloyu düzenle" }).getAttribute("href")).toBe(
+    `/modeller/${imageModel().id}/boyutlar`,
+  );
   cleanup();
 
   await open({ status: "ready", model: imageModel() });

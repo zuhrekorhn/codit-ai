@@ -13,20 +13,27 @@ import type { NotSaved } from "@/lib/save-model";
 import { FailureText } from "./failure";
 import { SelectField, TextField } from "./text-field";
 
-type Props<T> = {
+// E: alanların hataları. Boyut tablosu gibi formların alanları modelinkilerden farklı.
+type Props<T, E extends object> = {
   // Yazılanları denetler. Hata varsa istek gitmez.
-  read: (form: FormData) => { value: T; errors: FieldErrors };
+  read: (form: FormData) => { value: T; errors: E };
   // Kaydeder ve başka sayfaya geçer. Kaydedemezse nedenini döner.
-  save: (value: T) => Promise<NotSaved | null>;
+  save: (value: T) => Promise<NotSaved<E> | null>;
   submit: { text: string; busy: string };
   cancelHref: string;
-  children: (errors: FieldErrors) => ReactNode;
+  children: (errors: Partial<E>) => ReactNode;
 };
 
-export function ModelForm<T>({ read, save, submit, cancelHref, children }: Props<T>) {
+export function ModelForm<T, E extends object = FieldErrors>({
+  read,
+  save,
+  submit,
+  cancelHref,
+  children,
+}: Props<T, E>) {
   const formRef = useRef<HTMLFormElement>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [notSaved, setNotSaved] = useState<NotSaved | null>(null);
+  const [notSaved, setNotSaved] = useState<NotSaved<E> | null>(null);
 
   // Hatalar ekrana yazıldıktan sonra klavye ilk hatalı alana gider.
   useEffect(() => {
