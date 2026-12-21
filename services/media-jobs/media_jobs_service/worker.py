@@ -25,9 +25,11 @@ from media_jobs_service.adapters.s3_file_store import (
     S3FileStore,
     storage_client,
 )
+from media_jobs_service.adapters.sql_file_deletions import SqlFileDeletions
 from media_jobs_service.adapters.sql_stale_jobs import SqlStaleJobs
 from media_jobs_service.adapters.storage_pool import StoragePool
 from media_jobs_service.adapters.tables import outbox
+from media_jobs_service.application.file_cleanup import FILE_CLEANUP_EVERY, DeleteMarkedFiles
 from media_jobs_service.application.sweeps import TURN_SECONDS, SweepInterrupted, SweepUnstarted
 from media_jobs_service.config import MediaJobsWorkerSettings
 
@@ -46,6 +48,7 @@ async def run(
     exchange: str = EXCHANGE,
     transport: httpx2.AsyncBaseTransport | None = None,
     sweep_interval: float = SWEEP_INTERVAL_SECONDS,
+    file_cleanup_interval: float = FILE_CLEANUP_EVERY.total_seconds(),
 ) -> None:
     """stop işaretlenene kadar işleri birlikte sürdürür. Relay çökerse süreç de kapanır.
 
@@ -82,6 +85,9 @@ async def run(
         "sweep_unstarted": SweepUnstarted(stale, BillingReservations(billing, cancelling=billing)),
         "sweep_interrupted": SweepInterrupted(stale, files, call_seconds=STORAGE_WORST_SECONDS),
     }
+    deletions = DeleteMarkedFiles(
+        SqlFileDeletions(engine), files, call_seconds=STORAGE_WORST_SECONDS
+    )
     try:
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(
@@ -105,6 +111,16 @@ async def run(
                         turn_timeout=SWEEP_TURN_TIMEOUT_SECONDS,
                     )
                 )
+            # Silinen dosyaların nesnesi ve satırı. Depo yavaşlarsa süpürmeler aksamaz.
+            tasks.create_task(
+                run_every(
+                    file_cleanup_interval,
+                    deletions,
+                    stop,
+                    name="file_cleanup",
+                    turn_timeout=SWEEP_TURN_TIMEOUT_SECONDS,
+                )
+            )
             tasks.create_task(run_outbox_gauges(engine, outbox, stop))
             tasks.create_task(run_job_gauges(engine, stop))
             tasks.create_task(run_cleanup(cleanup_steps(engine), stop))
