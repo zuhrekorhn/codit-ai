@@ -33,9 +33,25 @@ const FAILED: Record<string, string> = {
   unauthenticated: "Oturumun sona ermiş. Yeniden giriş yapınca cevabı görebilirsin.",
 };
 
-export function rejectedText(code: string, isGuest = false) {
-  const text = isGuest ? GUEST_REJECTED[code] : undefined;
-  return text ?? REJECTED[code] ?? "Mesajın gönderilemedi. Biraz sonra yeniden dene.";
+// Görsel isteğinde farklı olan metinler.
+const IMAGE_REJECTED: Record<string, string> = {
+  too_long: "İsteğin çok uzun. Görsel için en fazla 4.000 karakter yazabilirsin.",
+  model_not_available: "Görsel modeli şu an kullanılamıyor. Biraz sonra yeniden dene.",
+};
+
+export function rejectedText(code: string, isGuest = false, isImage = false) {
+  const text = (isGuest ? GUEST_REJECTED[code] : undefined) ?? (isImage && IMAGE_REJECTED[code]);
+  return text || REJECTED[code] || "Mesajın gönderilemedi. Biraz sonra yeniden dene.";
+}
+
+// Görsel kaydedildi ama oluşturulamadı. Ayrılan kredi geri döner, kullanıcıdan bir şey düşmez.
+// Sonucu bilinmeyen durumda kredi için bir şey söylenmez.
+export function imageFailedText(code: string) {
+  if (code in FAILED && code !== "timeout") return failedText(code);
+  if (code === "rejected") {
+    return "Bu görseli oluşturamadım, istek içerik kurallarına takıldı. İsteği değiştirip yeniden deneyebilirsin. Kredin düşmedi.";
+  }
+  return "Görsel oluşturulamadı. Kredin düşmedi.";
 }
 
 // Sohbetin adı değiştirilemedi ya da sohbet silinemedi.

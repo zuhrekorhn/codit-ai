@@ -12,6 +12,15 @@ const TEMPORARY = [502, 503, 504];
 // chat, cevap akmaya başlamadan önce model'i ve billing'i tekrar denemeleriyle çağırır.
 const FIRST_BYTE_TIMEOUT_MS = 30_000;
 const RELAYED_HEADERS = ["accept", "content-type", "idempotency-key"];
+// Görsel dosyasının cevabındaki başlıklar olduğu gibi tarayıcıya gider: indirme adı, güvenlik
+// başlıkları ve 5 dakikalık özel önbellek (services/media-jobs/README.md).
+const FILE_HEADERS = [
+  "cache-control",
+  "content-disposition",
+  "content-security-policy",
+  "cross-origin-resource-policy",
+  "x-content-type-options",
+];
 
 export function createGateway(config: Config) {
   // accessToken misafirin isteklerinde yoktur, trialToken yalnızca onlarda ve sohbetini hesabına
@@ -47,13 +56,13 @@ export function createGateway(config: Config) {
         signal: AbortSignal.any([request.signal, waiting.signal]),
         cache: "no-store",
       });
+      const type = response.headers.get("content-type") ?? "application/octet-stream";
       return new Response(response.body, {
         status: response.status,
-        headers: {
-          "content-type": response.headers.get("content-type") ?? "application/octet-stream",
-          // no-transform: Next cevabı sıkıştırmaz. Sıkıştırsaydı parçalar birikirdi.
-          "cache-control": "no-store, no-transform",
-        },
+        headers: type.startsWith("image/")
+          ? fileHeaders(type, response.headers)
+          : // no-transform: Next cevabı sıkıştırmaz. Sıkıştırsaydı parçalar birikirdi.
+            { "content-type": type, "cache-control": "no-store, no-transform" },
       });
     } finally {
       clearTimeout(timer);
@@ -61,6 +70,15 @@ export function createGateway(config: Config) {
   }
 
   return { gatewayClient, relay };
+}
+
+function fileHeaders(type: string, source: Headers) {
+  const headers = new Headers({ "content-type": type });
+  for (const name of FILE_HEADERS) {
+    const value = source.get(name);
+    if (value) headers.set(name, value);
+  }
+  return headers;
 }
 
 function credentials(accessToken?: string, trialToken?: string): Record<string, string> {

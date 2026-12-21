@@ -148,7 +148,7 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
           />
         )}
         {rejected && !isExhausted && !spendingCode && (
-          <Rejected code={rejected.code} isGuest={isGuest} />
+          <Rejected code={rejected.code} isGuest={isGuest} isImage={rejected.image !== undefined} />
         )}
         {isExhausted && (
           <p role="status" className="mb-2 px-2 text-sm">
@@ -242,10 +242,12 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
   );
 }
 
-function Rejected({ code, isGuest }: { code: string; isGuest: boolean }) {
+type RejectedProps = { code: string; isGuest: boolean; isImage: boolean };
+
+function Rejected({ code, isGuest, isImage }: RejectedProps) {
   return (
     <p role="alert" className="mb-2 px-2 text-sm text-destructive">
-      {rejectedText(code, isGuest)}{" "}
+      {rejectedText(code, isGuest, isImage)}{" "}
       {["unauthenticated", "trial_session_claimed"].includes(code) && (
         <a href="/auth/login" className="font-medium underline underline-offset-4">
           Giriş yap

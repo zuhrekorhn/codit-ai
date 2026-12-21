@@ -43,3 +43,36 @@ test("ziyaretçinin IP'si servise giden isteğe yazılır", async () => {
 
   expect(send.mock.calls.at(-1)![0].headers.get("x-forwarded-for")).toBe("203.0.113.7");
 });
+
+function relay(path: string) {
+  const names = { appUrl: "APP_URL", sessionSecret: "SECRET", clientSecret: "CLIENT_SECRET" };
+  const request = new Request(`http://localhost:3000/api${path}`);
+  return createGateway(createConfig(names)).relay(request, "token");
+}
+
+test("görsel dosyasının indirme ve güvenlik başlıkları tarayıcıya geçer", async () => {
+  const file = {
+    "content-type": "image/png",
+    "content-disposition": 'attachment; filename="f1.png"',
+    "cache-control": "private, max-age=300",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "sandbox; default-src 'none'",
+    "cross-origin-resource-policy": "same-origin",
+    "x-internal": "gizli",
+  };
+  send.mockImplementation(async () => new Response("png", { headers: file }));
+
+  const response = await relay("/v1/workspaces/w1/files/f1/content?download=true");
+
+  const relayed = Object.entries(file).filter(([name]) => name !== "x-internal");
+  expect(Object.fromEntries(response.headers)).toEqual(Object.fromEntries(relayed));
+});
+
+test("akan cevabın önbellek başlığı servisten alınmaz", async () => {
+  const stream = { "content-type": "text/event-stream", "cache-control": "no-cache" };
+  send.mockImplementation(async () => new Response("", { headers: stream }));
+
+  const response = await relay("/v1/workspaces/w1/conversations");
+
+  expect(response.headers.get("cache-control")).toBe("no-store, no-transform");
+});
