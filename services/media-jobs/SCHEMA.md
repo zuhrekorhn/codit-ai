@@ -288,6 +288,5 @@ Günde bir de bütün depo listelenir (`application/orphan_check.py`). 24 saatte
 
 ## Açık sorular
 - Bir istekte birden çok görsel gelirse `file_id` ya `uuid[]` olacak ya da kimlikler sırayla türetilecek. Bugün bir istek tek görsel üretiyor.
-- Tek bir sohbet silinince dosyalar nasıl silinecek? `chat`'in yeni olayı #356'da. Olay ölü mektup kuyruğuna düşerse görseller kalır, bu yüzden #356'da `chat` ile bir karşılaştırma da gerekiyor.
 - Reddedilen görsel isteğinin ücreti var mı? Bu ancak OpenAI'ın kullanım panelinden görülür, gerçek anahtarla yapılacak denemede bakılacak (ADR 0010, "Gerçek anahtarlar gelince yapılacaklar"). O zamana kadar red, tipik giriş tutarı kadar platform giderine yazılıyor, kullanıcıdan alınmıyor.
 - fal.ai'nin anahtarı nerede duracak? fal.ai yayından sonra geliyor, karar o zaman.

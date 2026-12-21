@@ -1,6 +1,6 @@
 # media-jobs servisi
 
-Durum: veritabanı tasarımı [SCHEMA.md](SCHEMA.md) dosyasında, HTTP sözleşmesi `contracts/openapi/media-jobs.yaml` dosyasında. Servis görseli LiteLLM'den istiyor (#354), yerelde LiteLLM'in sahte görsel modelleri cevap veriyor: iş açılıyor, krediden yer ayrılıyor, görsel üretilip şifreli olarak depoya yazılıyor ve kullanıcı onu kendi sitemizden indirebiliyor. Gerçek OpenAI modeliyle 21 Aralık'ta bir görsel ürettim (#354). İş bitince kredi düşüyor, kullanım kaydı yazılıyor ve görsel sohbetteki cevaba bağlanıyor (#355). Silme #356'da, arayüz ve yaklaşık kredi ucu (`estimateMedia`) #357'de gelecek.
+Durum: veritabanı tasarımı [SCHEMA.md](SCHEMA.md) dosyasında, HTTP sözleşmesi `contracts/openapi/media-jobs.yaml` dosyasında. Servis görseli LiteLLM'den istiyor (#354), yerelde LiteLLM'in sahte görsel modelleri cevap veriyor: iş açılıyor, krediden yer ayrılıyor, görsel üretilip şifreli olarak depoya yazılıyor ve kullanıcı onu kendi sitemizden indirebiliyor. Gerçek OpenAI modeliyle 21 Aralık'ta bir görsel ürettim (#354). İş bitince kredi düşüyor, kullanım kaydı yazılıyor ve görsel sohbetteki cevaba bağlanıyor (#355). Hesap ve sohbet silinince görseller de siliniyor (#356). Arayüz ve yaklaşık kredi ucu (`estimateMedia`) #357'de gelecek.
 
 ## Sorumluluk
 Görsel ve video işleri, sağlayıcı adaptörleri, durum takibi, dosyaların kaydı ve şifrelenmesi (S3 uyumlu depo, ADR 0015, ADR 0016).
