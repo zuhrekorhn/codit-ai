@@ -170,7 +170,7 @@ Kurallar:
 - `content_type` yalnızca üç türden biri olabilir. SVG ve HTML hiçbir zaman kabul edilmez (CHECK).
 - `origin` yalnızca `generated` ya da `uploaded` olabilir. `generated` ise `job_id` ve `conversation_id` doludur, `uploaded` ise `job_id` boştur (CHECK).
 - `object_key` her zaman `{workspace_id}/{id}`'dir: `object_key = workspace_id::text || '/' || id::text` (CHECK).
-- `job_id`'nin FK'si `ON DELETE RESTRICT`. Dosyası olan iş silinemez. #356'da silme sırası yazılınca yeniden bakılacak.
+- `job_id`'nin FK'si `ON DELETE RESTRICT`. Dosyası olan iş silinemez. İşin son dosya satırı silinirken iş de aynı transaction'da silinir, yalnızca iş bitmişse (`completed` ya da `failed`).
 
 Dosyanın şifreli hali: 1 bayt sürüm, 12 bayt nonce, şifreli bayt ve 16 baytlık doğrulama etiketi. Şifreli hal tam olarak `size_bytes + 29` bayttır. Okurken boyut bundan farklıysa dosya açılmaz. Şifre dosyanın kimliğine bağlıdır. Biri depoda iki dosyanın yerini değiştirirse dosya açılmaz.
 
@@ -203,6 +203,7 @@ Bir iş `user.deleted`'dan sonra bitebilir. Bu yüzden silinen çalışma alanı
 | `tbl_media_jobs (workspace_id)` | Hesap silinince |
 | `tbl_media_files (job_id)` | "Bu işin dosyaları hangileri?" (`getJobByMessage`, FK) |
 | `tbl_media_files (workspace_id)`, `tbl_media_files (conversation_id)` | Hesap ve sohbet silinince |
+| `tbl_media_files (deleted_at)`, yalnızca `deleted_at IS NOT NULL` | "Nesnesi silinecek dosya var mı?" (silme döngüsü) |
 | `tbl_job_cancellations (created_at)` | 1 günden eski izlerin silinmesi |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` | Gönderilecek olaylar |
 
@@ -249,7 +250,9 @@ Sıra değişmez (ADR 0016):
 2. Depodaki nesne silinir. Olmayan nesne başarı sayılır.
 3. Satır silinir.
 
-Satır hiçbir zaman nesneden önce silinmez. Depoya ulaşılamazsa satır anahtarsız kalır ve bir sonraki tur yeniden dener. Silme işinin kodu #356'da.
+Birinci adımı olayın işleyicisi, olayla aynı transaction'da yapar. Silmenin anı odur. İkinci ve üçüncü adımı `media-jobs-worker`'ın silme döngüsü 10 dakikada bir yapar (`FILE_CLEANUP_EVERY`, `application/file_cleanup.py`). Döngü depo çağrısı sürerken transaction açık tutmaz. İki worker kopyası aynı dosyayı alırsa ikisi de zararsızdır.
+
+Satır hiçbir zaman nesneden önce silinmez. Depoya ulaşılamazsa satır anahtarsız kalır ve bir sonraki tur yeniden dener.
 
 ## Verilen kararlar
 - Görsel isteği sohbetin içinde yapılır. İş bir `chat` cevap mesajına bağlıdır.

@@ -210,6 +210,12 @@ media_files = Table(
     Index(None, "job_id"),
     Index(None, "workspace_id"),
     Index(None, "conversation_id"),
+    # Silinmek üzere işaretlenen dosyalar (adapters/sql_file_deletions.py).
+    Index(
+        "ix_tbl_media_files_deleted_at_marked",
+        "deleted_at",
+        postgresql_where=text("deleted_at IS NOT NULL"),
+    ),
 )
 
 # chat iş açılmadan önce iptal isterse bırakılan iz. 1 gün sonra silinir.
