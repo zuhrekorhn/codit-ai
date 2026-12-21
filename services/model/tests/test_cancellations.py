@@ -49,6 +49,9 @@ async def test_isaret_bir_saat_sonra_silinir(
         assert 3_590 <= await redis.ttl(key) <= 3_600
 
 
+# Havuz 50 bağlantı açar, kalan istekleri sıraya alır. Takım büyükken bu sırada başlayan tam bir
+# çöp toplama turu olay döngüsünü 2 saniyeden uzun durdurup cevap süresini dolduruyordu.
+@pytest.mark.usefixtures("no_gc_pause")
 async def test_cok_sayida_cevap_ayni_anda_bakabilir(cancellations: RedisCancellations) -> None:
     message_id = uuid.uuid4()
     await cancellations.request(message_id)

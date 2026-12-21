@@ -6,6 +6,7 @@ RabbitMQ, Redis ve dosya deposu testleri de aynı şekilde Docker'dakilere bağl
 Yerelde bunlardan biri kapalıysa onun testleri atlanır. CI'da atlanmaz, hata verir.
 """
 
+import gc
 import os
 import secrets
 import socket
@@ -111,6 +112,22 @@ def redis_url() -> str:
     secret = password.get_secret_value()
     auth = f":{quote(secret, safe='')}@" if secret else ""
     return f"redis://{auth}127.0.0.1:6379/15"
+
+
+@pytest.fixture
+def no_gc_pause() -> Iterator[None]:
+    """Test sürerken Python'un çöp toplayıcısı çalışmaz.
+
+    Bütün testler tek süreçte koşar. Takımın sonlarına doğru bellekte milyonlarca nesne birikir.
+    Tam bir çöp toplama turu CI'da 2,5 saniye sürdü ve o sürede olay döngüsü durdu. Kısa süre
+    sınırıyla aynı anda çok istek gönderen testler bu duraklamada düşüyordu. Fixture testin
+    ölçtüğü şeyi değiştirmez, yalnızca test sürecinin kendi duraklamasını kaldırır.
+    """
+    enabled = gc.isenabled()
+    gc.disable()
+    yield
+    if enabled:
+        gc.enable()
 
 
 class StorageSettings(BaseSettings):

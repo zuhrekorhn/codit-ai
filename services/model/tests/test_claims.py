@@ -55,6 +55,9 @@ async def test_kayit_bir_gun_sonra_silinir(claims: RedisClaims, redis_url: str) 
         assert 86_390 <= await redis.ttl(key) <= 86_400
 
 
+# Havuz 50 bağlantı açar, kalan istekleri sıraya alır. Takım büyükken bu sırada başlayan tam bir
+# çöp toplama turu olay döngüsünü 2 saniyeden uzun durdurup bağlanma süresini dolduruyordu.
+@pytest.mark.usefixtures("no_gc_pause")
 async def test_cok_sayida_mesaj_ayni_anda_ayrilir(claims: RedisClaims) -> None:
     claimed = await asyncio.gather(*(claims.claim(uuid.uuid4()) for _ in range(500)))
 
