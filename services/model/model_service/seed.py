@@ -92,10 +92,70 @@ RULE_IDS = {
 }
 STARTED_AT = datetime(2026, 12, 1, tzinfo=UTC)
 
-# Sahte görsel modeli. image kuralı onu gösterir. Görseli infra/fake-provider üretir.
+# Sahte görsel modelleri. image kuralı yalnızca ilkini gösterir. Görseli infra/fake-provider
+# üretir. Kapalı olanlar hataları denemek içindir: panelden önce etkinleştirilir, sonra görsel
+# kuralına seçilir (kural yalnızca açık modeli kabul eder).
 FAKE_IMAGE_MODEL_ID = UUID("5e1d0000-0000-4000-8000-000000000011")
 FAKE_IMAGE_PRICE_ID = UUID("5e1d0000-0000-4000-8000-000000000012")
 FAKE_IMAGE_RULE_ID = UUID("5e1d0000-0000-4000-8000-000000000013")
+FAKE_IMAGE_MODELS = [
+    FakeModel(
+        FAKE_IMAGE_MODEL_ID,
+        FAKE_IMAGE_PRICE_ID,
+        "fake-image",
+        "Örnek görsel modeli",
+        is_active=True,
+    ),
+    FakeModel(
+        UUID("5e1d0000-0000-4000-8000-000000000014"),
+        UUID("5e1d0000-0000-4000-8000-000000000015"),
+        "fake-image-no-usage",
+        "Token bildirmeyen sahte görsel modeli",
+        is_active=False,
+    ),
+    FakeModel(
+        UUID("5e1d0000-0000-4000-8000-000000000016"),
+        UUID("5e1d0000-0000-4000-8000-000000000017"),
+        "fake-image-reject",
+        "Reddeden sahte görsel modeli",
+        is_active=False,
+    ),
+    FakeModel(
+        UUID("5e1d0000-0000-4000-8000-000000000018"),
+        UUID("5e1d0000-0000-4000-8000-000000000019"),
+        "fake-image-slow",
+        "Yavaş sahte görsel modeli",
+        is_active=False,
+    ),
+    FakeModel(
+        UUID("5e1d0000-0000-4000-8000-00000000001a"),
+        UUID("5e1d0000-0000-4000-8000-00000000001b"),
+        "fake-image-error",
+        "Hata veren sahte görsel modeli",
+        is_active=False,
+    ),
+    FakeModel(
+        UUID("5e1d0000-0000-4000-8000-00000000001c"),
+        UUID("5e1d0000-0000-4000-8000-00000000001d"),
+        "fake-image-busy",
+        "Meşgul sahte görsel modeli",
+        is_active=False,
+    ),
+    FakeModel(
+        UUID("5e1d0000-0000-4000-8000-00000000001e"),
+        UUID("5e1d0000-0000-4000-8000-00000000001f"),
+        "fake-image-cut",
+        "Bağlantıyı kesen sahte görsel modeli",
+        is_active=False,
+    ),
+    FakeModel(
+        UUID("5e1d0000-0000-4000-8000-000000000020"),
+        UUID("5e1d0000-0000-4000-8000-000000000021"),
+        "fake-image-hang",
+        "Cevap vermeyen sahte görsel modeli",
+        is_active=False,
+    ),
+]
 # Boyut tablosu: (oran, kalite) -> (genişlik, yükseklik, token). Token sayıları sahte
 # sağlayıcınınkiyle aynıdır (infra/fake-provider/server.py, IMAGE_TOKENS), bu yüzden ölçülmüş.
 FAKE_IMAGE_OPTIONS = {
@@ -145,7 +205,18 @@ def seed(connection: Connection) -> None:
             )
             .on_conflict_do_nothing(index_elements=[model_prices.c.id])
         )
-    _seed_image_model(connection)
+    for model in FAKE_IMAGE_MODELS:
+        _seed_image_model(connection, model)
+    connection.execute(
+        insert(routing_rules)
+        .values(
+            id=FAKE_IMAGE_RULE_ID,
+            task_type="image",
+            primary_model_id=FAKE_IMAGE_MODEL_ID,
+            updated_by=SYSTEM_USER_ID,
+        )
+        .on_conflict_do_nothing(index_elements=[routing_rules.c.task_type])
+    )
     for task_type, rule_id in RULE_IDS.items():
         connection.execute(
             insert(routing_rules)
@@ -160,20 +231,21 @@ def seed(connection: Connection) -> None:
         )
 
 
-def _seed_image_model(connection: Connection) -> None:
+def _seed_image_model(connection: Connection, model: FakeModel) -> None:
     connection.execute(
         insert(models)
         .values(
-            id=FAKE_IMAGE_MODEL_ID,
-            code="fake-image",
-            display_name="Örnek görsel modeli",
+            id=model.id,
+            code=model.name,
+            display_name=model.display_name,
             provider="openai",
             gateway="litellm",
-            gateway_model_name="fake-image",
+            gateway_model_name=model.name,
             kind="image",
             capabilities=[],
-            status="active",
+            status="active" if model.is_active else "inactive",
             activated_at=STARTED_AT,
+            deactivated_at=None if model.is_active else STARTED_AT,
         )
         .on_conflict_do_nothing(index_elements=[models.c.id])
     )
@@ -182,8 +254,8 @@ def _seed_image_model(connection: Connection) -> None:
     connection.execute(
         insert(model_prices)
         .values(
-            id=FAKE_IMAGE_PRICE_ID,
-            model_id=FAKE_IMAGE_MODEL_ID,
+            id=model.price_id,
+            model_id=model.id,
             input_per_mtok=500_000_000,
             output_per_mtok=3_000_000_000,
             valid_from=STARTED_AT,
@@ -195,7 +267,7 @@ def _seed_image_model(connection: Connection) -> None:
         connection.execute(
             insert(model_image_options)
             .values(
-                model_id=FAKE_IMAGE_MODEL_ID,
+                model_id=model.id,
                 aspect=aspect,
                 quality=quality,
                 width=width,
@@ -206,16 +278,6 @@ def _seed_image_model(connection: Connection) -> None:
             )
             .on_conflict_do_nothing()
         )
-    connection.execute(
-        insert(routing_rules)
-        .values(
-            id=FAKE_IMAGE_RULE_ID,
-            task_type="image",
-            primary_model_id=FAKE_IMAGE_MODEL_ID,
-            updated_by=SYSTEM_USER_ID,
-        )
-        .on_conflict_do_nothing(index_elements=[routing_rules.c.task_type])
-    )
 
 
 def main() -> None:
