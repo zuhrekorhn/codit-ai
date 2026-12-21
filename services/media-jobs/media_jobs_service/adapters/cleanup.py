@@ -3,9 +3,16 @@
 from datetime import timedelta
 
 from codit_platform.cleanup import DeleteBatch, delete_old_rows, sent_events
+from codit_platform.cleanup import processed_events as old_processed_events
+from codit_platform.deleted_accounts import old_deleted_accounts
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from media_jobs_service.adapters.tables import job_cancellations, outbox
+from media_jobs_service.adapters.tables import (
+    deleted_accounts,
+    job_cancellations,
+    outbox,
+    processed_events,
+)
 
 # İptal izi, iptalden sonra gelen createJob'u reddetmek içindir. chat aynı mesaj için
 # createJob'u en fazla birkaç dakika tekrarlar.
@@ -21,4 +28,6 @@ def cleanup_steps(engine: AsyncEngine) -> dict[str, DeleteBatch]:
             JOB_CANCELLATIONS_KEPT_FOR,
         ),
         "sent_events": sent_events(engine, outbox),
+        "tbl_processed_events": old_processed_events(engine, processed_events),
+        "tbl_deleted_accounts": old_deleted_accounts(engine, deleted_accounts),
     }

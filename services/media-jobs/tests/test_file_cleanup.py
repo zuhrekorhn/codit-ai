@@ -15,9 +15,16 @@ pytestmark = pytest.mark.anyio
 class Rows:
     """Silinmek üzere işaretlenmiş dosya satırları."""
 
-    def __init__(self, count: int) -> None:
+    def __init__(self, count: int, *, late: int = 0) -> None:
         self.marked = [MarkedFile(uuid.uuid4(), f"ws/{number}") for number in range(count)]
+        self.late = [MarkedFile(uuid.uuid4(), f"ws/gec-{number}") for number in range(late)]
         self.forgotten: list[uuid.UUID] = []
+
+    async def mark_late(self) -> int:
+        count = len(self.late)
+        self.marked += self.late
+        self.late = []
+        return count
 
     async def marked_files(self, *, limit: int) -> list[MarkedFile]:
         return self.marked[:limit]
@@ -95,3 +102,12 @@ async def test_isaretli_dosya_yoksa_depoya_gidilmez() -> None:
 
     assert await DeleteMarkedFiles(Rows(0), store, call_seconds=1)() is True
     assert store.deleted == []
+
+
+async def test_silmeden_sonra_gelen_dosyalar_ayni_turda_silinir() -> None:
+    rows, store = Rows(1, late=2), Store()
+
+    assert await DeleteMarkedFiles(rows, store, call_seconds=1)() is True
+
+    assert sorted(store.deleted) == ["ws/0", "ws/gec-0", "ws/gec-1"]
+    assert rows.marked == []

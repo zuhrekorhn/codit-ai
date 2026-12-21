@@ -10,6 +10,7 @@ import json
 import secrets
 import uuid
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 import aio_pika
@@ -21,7 +22,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from media_jobs_service.adapters.sql_jobs import SqlJobs
-from media_jobs_service.adapters.tables import media_jobs, metadata
+from media_jobs_service.adapters.tables import deleted_accounts, media_jobs, metadata
 from media_jobs_service.config import MediaJobsWorkerSettings
 from media_jobs_service.domain.job import JobRequest, PriceCopy
 from media_jobs_service.ports.jobs import Opened
@@ -34,6 +35,7 @@ PRICE = PriceCopy("token", 500_000_000, 3_000_000_000, None, None, 1056, 90, 3_2
 COST = MediaCost(uuid.uuid4(), "gorsel-model", "1024x1024", 1024, 1024, PRICE)
 # Kök conftest.py'deki Storage. mypy bu servisi ayrı incelediği için o tip buradan görünmüyor.
 Storage = Any
+EXAMPLES = Path(__file__).parents[3] / "contracts" / "events" / "examples"
 
 
 @pytest.fixture
@@ -46,8 +48,9 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
 
 
 @pytest.fixture
-async def broker(rabbitmq_url: str) -> AsyncIterator[tuple[str, AbstractQueue]]:
-    """Geçici bir exchange ve ona media-jobs'un olaylarıyla bağlı geçici bir kuyruk."""
+async def broker(rabbitmq_url: str) -> AsyncIterator[tuple[str, AbstractQueue, str]]:
+    """Geçici bir exchange, ona media-jobs'un olaylarıyla bağlı geçici bir kuyruk ve worker'ın
+    dinlediği geçici bir kuyruk."""
     connection = await aio_pika.connect_robust(rabbitmq_url)
     async with connection:
         channel = await connection.channel()
@@ -56,7 +59,11 @@ async def broker(rabbitmq_url: str) -> AsyncIterator[tuple[str, AbstractQueue]]:
         )
         queue = await channel.declare_queue(exclusive=True)
         await queue.bind(exchange, routing_key="media.*")
-        yield exchange.name, queue
+        # Worker kendi bağlantısından okuyacağı için exclusive olamaz.
+        inbox = await channel.declare_queue(f"test.media-jobs.{secrets.token_hex(4)}", durable=True)
+        await inbox.bind(exchange, routing_key="user.deleted")
+        yield exchange.name, queue, inbox.name
+        await inbox.delete(if_unused=False, if_empty=False)
         await exchange.delete()
 
 
@@ -114,10 +121,10 @@ async def _messages(queue: AbstractQueue, count: int) -> list[AbstractIncomingMe
 async def test_worker_yarida_kalan_isleri_kapatir_olaylarini_gonderir(
     engine: AsyncEngine,
     rabbitmq_url: str,
-    broker: tuple[str, AbstractQueue],
+    broker: tuple[str, AbstractQueue, str],
     storage: Storage,
 ) -> None:
-    exchange, queue = broker
+    exchange, queue, inbox = broker
     unstarted = await _old_job(engine, "reserved", "3 minutes")
     interrupted = await _old_job(engine, "running", "7 minutes")
     key = f"{interrupted.workspace_id}/{interrupted.file_id}"
@@ -135,7 +142,13 @@ async def test_worker_yarida_kalan_isleri_kapatir_olaylarini_gonderir(
     stop = asyncio.Event()
     settings = _settings(engine, rabbitmq_url, storage)
     task = asyncio.create_task(
-        run(settings, stop, exchange=exchange, transport=httpx2.MockTransport(services))
+        run(
+            settings,
+            stop,
+            exchange=exchange,
+            queue=inbox,
+            transport=httpx2.MockTransport(services),
+        )
     )
     try:
         messages = await _messages(queue, 2)
@@ -156,3 +169,39 @@ async def test_worker_yarida_kalan_isleri_kapatir_olaylarini_gonderir(
     assert cancels == [{"source": "media", "ref_id": str(unstarted.id)}]
     # Görev nesneyi yazmış ama kaydedememişti. Süpürme onu da siler.
     assert listed.get("KeyCount") == 0
+
+
+async def test_worker_hesap_silme_olayini_dinler(
+    engine: AsyncEngine,
+    rabbitmq_url: str,
+    broker: tuple[str, AbstractQueue, str],
+    storage: Storage,
+) -> None:
+    exchange, _, inbox = broker
+    workspace_id = uuid.uuid4()
+    event = json.loads((EXAMPLES / "user.deleted.v1" / "valid.json").read_text(encoding="utf-8"))
+    event["payload"]["workspace_ids"] = [str(workspace_id)]
+    stop = asyncio.Event()
+    task = asyncio.create_task(
+        run(_settings(engine, rabbitmq_url, storage), stop, exchange=exchange, queue=inbox)
+    )
+    try:
+        connection = await aio_pika.connect_robust(rabbitmq_url)
+        async with connection:
+            channel = await connection.channel()
+            target = await channel.get_exchange(exchange)
+            await target.publish(
+                aio_pika.Message(json.dumps(event).encode()), routing_key="user.deleted"
+            )
+        closed = None
+        for _ in range(100):
+            async with engine.connect() as db:
+                closed = await db.scalar(select(deleted_accounts.c.workspace_id))
+            if closed is not None:
+                break
+            await asyncio.sleep(0.1)
+    finally:
+        stop.set()
+        await asyncio.wait_for(task, timeout=10)
+
+    assert closed == workspace_id

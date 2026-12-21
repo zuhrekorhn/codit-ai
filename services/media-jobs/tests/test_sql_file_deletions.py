@@ -6,21 +6,16 @@ from typing import Any
 
 import pytest
 from codit_platform.db import create_engine
-from sqlalchemy import func, insert, select, update
+from media_rows import file_row, job_row
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from media_jobs_service.adapters.sql_file_deletions import SqlFileDeletions, mark_files
-from media_jobs_service.adapters.sql_jobs import SqlJobs
 from media_jobs_service.adapters.tables import media_files, media_jobs, metadata
-from media_jobs_service.domain.job import JobRequest, PriceCopy
 from media_jobs_service.ports.file_deletions import MarkedFile
-from media_jobs_service.ports.jobs import Opened
-from media_jobs_service.ports.media_costs import MediaCost
 
 pytestmark = pytest.mark.anyio
 
-PRICE = PriceCopy("token", 500_000_000, 3_000_000_000, None, None, 1056, 90, 3_213_000, 3_000_000)
-COST = MediaCost(uuid.uuid4(), "gorsel-model", "1024x1024", 1024, 1024, PRICE)
 WORKSPACE = uuid.uuid4()
 
 
@@ -33,54 +28,12 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
     await engine.dispose()
 
 
-async def _job(engine: AsyncEngine, status: str = "completed") -> uuid.UUID:
-    request = JobRequest(
-        message_id=uuid.uuid4(),
-        conversation_id=uuid.uuid4(),
-        workspace_id=WORKSPACE,
-        user_id=uuid.uuid4(),
-        model_id=None,
-        kind="image",
-        options={"aspect": "square", "quality": "low"},
-        prompt_bytes=40,
-    )
-    opened = await SqlJobs(engine).open_reserving(request, COST, 300)
-    assert isinstance(opened, Opened)
-    changes: dict[str, Any] = {"status": status, "reservation_id": uuid.uuid4()}
-    if status in ("running", "completed"):
-        changes |= {"started_at": func.now(), "file_id": uuid.uuid4()}
-    if status == "completed":
-        changes |= {"finished_at": func.now(), "cost": 833_000, "platform_cost": 0}
-    async with engine.begin() as connection:
-        await connection.execute(
-            update(media_jobs).where(media_jobs.c.id == opened.job.id).values(changes)
-        )
-    return opened.job.id
+async def _job(engine: AsyncEngine) -> uuid.UUID:
+    return await job_row(engine, WORKSPACE)
 
 
 async def _file(engine: AsyncEngine, job_id: uuid.UUID) -> uuid.UUID:
-    file_id = uuid.uuid4()
-    async with engine.begin() as connection:
-        conversation_id = await connection.scalar(
-            select(media_jobs.c.conversation_id).where(media_jobs.c.id == job_id)
-        )
-        await connection.execute(
-            insert(media_files).values(
-                id=file_id,
-                job_id=job_id,
-                workspace_id=WORKSPACE,
-                conversation_id=conversation_id,
-                origin="generated",
-                object_key=f"{WORKSPACE}/{file_id}",
-                content_type="image/png",
-                size_bytes=100,
-                width=1024,
-                height=1024,
-                key_encrypted=b"anahtar",
-                master_key_id="k1",
-            )
-        )
-    return file_id
+    return await file_row(engine, job_id)
 
 
 async def _mark(engine: AsyncEngine, *file_ids: uuid.UUID) -> int:
