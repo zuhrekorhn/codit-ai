@@ -190,6 +190,20 @@ message_ratings = Table(
     CheckConstraint("rating IN ('like', 'dislike')", name="rating"),
 )
 
+# Görsel cevabının dosyaları (ADR 0015). Dosya numarası içerik değildir, şifresiz durur. Böylece
+# olayı işleyen chat-worker'ın ana anahtara ihtiyacı olmaz.
+message_media_files = Table(
+    "tbl_message_media_files",
+    metadata,
+    Column("message_id", UUID(as_uuid=True), ForeignKey("tbl_messages.id"), primary_key=True),
+    Column("file_id", UUID(as_uuid=True), primary_key=True),
+    # Dosyaların olaydaki sırası, 0'dan başlar.
+    Column("position", Integer, nullable=False),
+    _timestamp("created_at"),
+    UniqueConstraint("message_id", "position"),
+    CheckConstraint("position >= 0", name="position"),
+)
+
 # İstemcinin gönderdiği Idempotency-Key'ler. Aynı istek tekrar gelirse yeni cevap
 # üretilmez, message_id'deki cevap döner. scope_id üyede workspace_id, misafirde
 # trial_session_id'dir.

@@ -50,6 +50,9 @@ class SqlOpenAnswers:
             .where(
                 messages.c.role == "assistant",
                 messages.c.status.in_(OPEN),
+                # Görselin durumunu media-jobs'un olayı yazar. Ona bekçi değil iş durumu kontrolü
+                # bakar (ADR 0011).
+                messages.c.media_job_id.is_(None),
                 # created_at'i veritabanı yazar, süre de onun saatiyle ölçülür.
                 messages.c.created_at < func.now() - older_than,
             )

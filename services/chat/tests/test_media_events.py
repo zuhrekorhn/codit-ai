@@ -1,0 +1,185 @@
+"""Görsel olaylarının cevap mesajına bağlanması, gerçek PostgreSQL ile, worker'ın işlediği gibi."""
+
+import asyncio
+import json
+import uuid
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from codit_platform.cleanup import clean_up
+from codit_platform.consumer import Outcome, process_event
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from chat_service.adapters.answers import SqlOpenAnswers
+from chat_service.adapters.cleanup import cleanup_steps
+from chat_service.adapters.conversations import SqlConversationRepository
+from chat_service.adapters.data_keys import DataKeyCipher
+from chat_service.adapters.tables import (
+    conversations,
+    message_media_files,
+    messages,
+    processed_events,
+)
+from chat_service.domain.content import TextPart
+from chat_service.domain.conversation import (
+    ModelPreference,
+    NewConversation,
+    NewTurn,
+    RequestKey,
+    Selection,
+)
+from chat_service.domain.owner import Member
+from chat_service.worker import HANDLERS
+
+pytestmark = pytest.mark.anyio
+
+EXAMPLES = Path(__file__).resolve().parents[3] / "contracts" / "events" / "examples"
+MODEL = uuid.uuid4()
+FILES = [uuid.uuid4(), uuid.uuid4()]
+OCCURRED_AT = "2026-12-21T10:00:00Z"
+
+
+async def _image_answer(engine: AsyncEngine, cipher: DataKeyCipher) -> tuple[uuid.UUID, uuid.UUID]:
+    """Görsel bekleyen tek sorulu bir sohbet. Cevabın ve işin kimliğini döner."""
+    answer_id, job_id = uuid.uuid4(), uuid.uuid4()
+    await SqlConversationRepository(engine, cipher).start(
+        NewConversation(
+            uuid.uuid4(),
+            Member(uuid.uuid4(), uuid.uuid4()),
+            "Başlık",
+            ModelPreference("auto", None),
+        ),
+        NewTurn(
+            1,
+            uuid.uuid4(),
+            (TextPart("bir deniz feneri çiz"),),
+            answer_id,
+            Selection("auto", None, MODEL, None, None, "none"),
+        ),
+        RequestKey(uuid.uuid4(), "hash"),
+    )
+    # Görsel işini chat'in kendisinin açması #357'de geliyor.
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(messages).where(messages.c.id == answer_id).values(media_job_id=job_id)
+        )
+    return answer_id, job_id
+
+
+def _event(
+    kind: str, example: str, message_id: uuid.UUID, job_id: uuid.UUID, **extra: Any
+) -> bytes:
+    event = json.loads((EXAMPLES / f"media.{kind}.v1" / f"{example}.json").read_text("utf-8"))
+    event["event_id"] = str(uuid.uuid4())
+    event["occurred_at"] = OCCURRED_AT
+    event["payload"] |= {"message_id": str(message_id), "job_id": str(job_id)} | extra
+    return json.dumps(event).encode()
+
+
+def _completed(message_id: uuid.UUID, job_id: uuid.UUID) -> bytes:
+    files = [str(file_id) for file_id in FILES]
+    return _event("completed", "valid-image", message_id, job_id, file_ids=files)
+
+
+async def _process(engine: AsyncEngine, body: bytes) -> Outcome:
+    return await process_event(engine, processed_events, body, {}, HANDLERS)
+
+
+async def _send(engine: AsyncEngine, body: bytes) -> None:
+    assert await _process(engine, body) is Outcome.ACK
+
+
+async def _answer(engine: AsyncEngine, answer_id: uuid.UUID) -> Any:
+    async with engine.connect() as connection:
+        query = select(messages).where(messages.c.id == answer_id)
+        return (await connection.execute(query)).one()
+
+
+async def _files(engine: AsyncEngine) -> list[tuple[uuid.UUID, uuid.UUID, int]]:
+    async with engine.connect() as connection:
+        query = select(message_media_files).order_by(message_media_files.c.position)
+        return [(r.message_id, r.file_id, r.position) for r in await connection.execute(query)]
+
+
+async def test_biten_gorsel_cevabi_tamamlar_ve_dosyalari_sirasiyla_baglar(
+    engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    answer_id, job_id = await _image_answer(engine, cipher)
+
+    await _send(engine, _completed(answer_id, job_id))
+
+    answer = await _answer(engine, answer_id)
+    assert (answer.status, answer.error_code) == ("completed", None)
+    assert answer.completed_at == datetime(2026, 12, 21, 10, tzinfo=UTC)
+    assert await _files(engine) == [(answer_id, FILES[0], 0), (answer_id, FILES[1], 1)]
+
+
+async def test_hata_veren_gorsel_cevabi_hatali_yapar(
+    engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    answer_id, job_id = await _image_answer(engine, cipher)
+
+    await _send(engine, _event("failed", "valid", answer_id, job_id))
+
+    answer = await _answer(engine, answer_id)
+    assert (answer.status, answer.error_code) == ("failed", "timeout")
+    assert await _files(engine) == []
+
+
+async def test_karsiligi_olmayan_mesaj_sessizce_gecilir(engine: AsyncEngine) -> None:
+    await _send(engine, _completed(uuid.uuid4(), uuid.uuid4()))
+
+    assert await _files(engine) == []
+
+
+async def test_baska_isin_olayi_cevaba_dokunmaz(engine: AsyncEngine, cipher: DataKeyCipher) -> None:
+    answer_id, _ = await _image_answer(engine, cipher)
+
+    await _send(engine, _completed(answer_id, uuid.uuid4()))
+
+    assert (await _answer(engine, answer_id)).status == "pending"
+    assert await _files(engine) == []
+
+
+async def test_biten_cevaba_gelen_ikinci_sonuc_bir_sey_degistirmez(
+    engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    answer_id, job_id = await _image_answer(engine, cipher)
+    first, copy = _completed(answer_id, job_id), _completed(answer_id, job_id)
+    failed = _event("failed", "valid", answer_id, job_id)
+
+    outcomes = await asyncio.gather(*(_process(engine, b) for b in (first, first, copy)))
+
+    assert {*outcomes, await _process(engine, failed)} == {Outcome.ACK}
+    assert (await _answer(engine, answer_id)).status == "completed"
+    assert len(await _files(engine)) == 2
+
+
+async def test_bekci_gorsel_bekleyen_cevabi_kapatmaz(
+    engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    answer_id, _ = await _image_answer(engine, cipher)
+    async with engine.begin() as connection:
+        await connection.execute(update(messages).values(created_at=func.now() - timedelta(days=1)))
+
+    # Görselin durumuna bekçi değil, iş durumu kontrolü bakacak (#357).
+    assert await SqlOpenAnswers(engine).find_stale(timedelta(minutes=10)) == []
+    assert (await _answer(engine, answer_id)).status == "pending"
+
+
+async def test_silinen_sohbetin_gorsel_baglantilari_da_silinir(
+    engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    answer_id, job_id = await _image_answer(engine, cipher)
+    await _send(engine, _completed(answer_id, job_id))
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(conversations).values(deleted_at=func.now(), purge_after=func.now())
+        )
+
+    await clean_up(cleanup_steps(engine), asyncio.Event())
+
+    assert await _files(engine) == []

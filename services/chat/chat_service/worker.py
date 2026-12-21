@@ -26,6 +26,7 @@ from chat_service.adapters.cleanup import cleanup_steps
 from chat_service.adapters.conversation_claims import claim_conversations
 from chat_service.adapters.deleted_accounts import SqlDeletedAccounts
 from chat_service.adapters.late_spendings import SqlLateSpendings
+from chat_service.adapters.media_events import link_media
 from chat_service.adapters.model_service import HttpModelService
 from chat_service.adapters.tables import outbox, processed_events
 from chat_service.application.close_stale_answers import CloseStaleAnswers
@@ -56,10 +57,11 @@ async def _delete_account(session: AsyncSession, event: Event) -> None:
     await DeleteAccount(SqlDeletedAccounts(session))(to_deleted_account(event))
 
 
-# Medya olaylarını henüz kimse yayınlamıyor.
 HANDLERS: Handlers = {
     ("user.registered", 1): _claim_conversations,
     ("user.deleted", 1): _delete_account,
+    ("media.completed", 1): link_media,
+    ("media.failed", 1): link_media,
 }
 
 

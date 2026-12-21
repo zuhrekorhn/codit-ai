@@ -6,7 +6,7 @@ Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durd
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
 
 ## Sahip olduğu veri
-sohbetler, mesajlar, mesaj içerikleri (şifreli), beğeniler, outbox, işlenmiş olaylar, silinmiş hesapların listesi. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
+sohbetler, mesajlar, mesaj içerikleri (şifreli), görsel cevaplarının dosya kimlikleri, beğeniler, outbox, işlenmiş olaylar, silinmiş hesapların listesi. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
 
 ## Yayınladığı olaylar
 message.completed, message.failed
@@ -14,7 +14,7 @@ message.completed, message.failed
 ## Dinlediği olaylar
 user.registered (anonim sohbeti yeni hesaba bağlamak için), media.completed ve media.failed (görsel ve video cevabını mesaja bağlamak için), user.deleted (sohbetleri silmek için)
 
-`user.registered` gelince, kişi misafirken yazdıysa sohbeti yeni hesabına geçiyor. Medya olaylarının işleyicisini Faz 8'de yazacağım. `user.deleted` olayını `account` yayınlıyor, gelince o hesabın sohbetleri siliniyor.
+`user.registered` gelince, kişi misafirken yazdıysa sohbeti yeni hesabına geçiyor. `media.completed` ve `media.failed` gelince görseli bekleyen cevap biter ya da hatalı olur, dosya kimlikleri `tbl_message_media_files`'a yazılır. Mesajı chat'te olmayan olay sessizce geçilir. `user.deleted` olayını `account` yayınlıyor, gelince o hesabın sohbetleri siliniyor.
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.
 
