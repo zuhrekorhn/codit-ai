@@ -146,7 +146,7 @@
       "id": 3,
       "type": "stat",
       "title": "Dinlenmeyen kuyruk",
-      "description": "Kimsenin okumadığı kuyruk sayısı. media-jobs henüz yazılmadığı için sayılmaz.",
+      "description": "Kimsenin okumadığı kuyruk sayısı.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -164,7 +164,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rabbitmq_detailed_queue_consumers{queue!~\".+[.]dlq|media-jobs[.]events\"} == bool 0)",
+          "expr": "sum(rabbitmq_detailed_queue_consumers{queue!~\".+[.]dlq\"} == bool 0)",
           "instant": true
         }
       ],
@@ -317,7 +317,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Kuyruklardaki mesajlar",
-      "description": "Yeniden denenmeyi bekleyen mesaj da sayılır. media-jobs kuyruğunu henüz kimse okumuyor, orada birikmesi olağan.",
+      "description": "Yeniden denenmeyi bekleyen mesaj da sayılır.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

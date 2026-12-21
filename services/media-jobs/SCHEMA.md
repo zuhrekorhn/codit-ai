@@ -275,6 +275,8 @@ Satır hiçbir zaman nesneden önce silinmez. Depoya ulaşılamazsa satır anaht
 
 Bir işin nesnesi depoya yazılıp satırı hiç kaydedilmeyebilir. Hesap silinince bu tür nesneler de gitmeli. Bu yüzden ayrı bir döngü, silinmesinin üzerinden 1 saat geçmemiş hesapların `{workspace_id}/` önekini 10 dakikada bir listeler (`CLOSED_PREFIX_LISTED_FOR`). Satırı olmayan `{workspace_id}/{uuid}` nesnelerini siler. Başka biçimdeki anahtarlara dokunmaz. İş en geç 6 dakikada süpürüldüğü için geç yazılan nesne de bu sürede bulunur.
 
+Günde bir de bütün depo listelenir (`application/orphan_check.py`). 24 saatten eski, `{uuid}/{uuid}` biçiminde ve satırı olmayan nesneler sahipsiz sayılır. Kontrolün freni var. Veritabanında hiç dosya yokken depoda aday varsa ya da adayların yarısından fazlası sahipsizse (en az 10 adayla) tur durur ve log'a hata yazar (`files.orphan_check_stopped`). Bir turda en fazla 1000 nesne silinir. `MEDIA_JOBS_DELETE_ORPHANS` kapalıyken kontrol yalnızca sayar (`files.orphans_found`). Liste 45 saniyelik tura sığmazsa tur yarım kalır (`files.orphan_check_incomplete`). Bugünkü depo için bu sorun değil, depo büyüyünce listeyi turlara bölmem gerekecek.
+
 ## Verilen kararlar
 - Görsel isteği sohbetin içinde yapılır. İş bir `chat` cevap mesajına bağlıdır.
 - İstek metni yalnızca `chat`'te durur. Burada yalnızca görseli üreten görevin belleğinde bulunur.

@@ -73,6 +73,9 @@ class MediaJobsWorkerSettings(MediaJobsSettings, StorageSettings):
     keycloak_url: AnyHttpUrl
     keycloak_client_secret: SecretStr = Field(validation_alias="KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET")
     billing_url: AnyHttpUrl
+    # Kapalıyken günlük kontrol kaydı olmayan nesneleri yalnızca sayar (ADR 0016). Dışarıdan
+    # kullanıcı almadan önce sayılara bakıp açacağım.
+    delete_orphans: bool = Field(default=False, validation_alias="MEDIA_JOBS_DELETE_ORPHANS")
     # Relay, süpürmeler ve temizlik aynı havuzu kullanır.
     db_max_connections: int = Field(
         default=5, gt=0, validation_alias="MEDIA_JOBS_WORKER_DB_MAX_CONNECTIONS"
