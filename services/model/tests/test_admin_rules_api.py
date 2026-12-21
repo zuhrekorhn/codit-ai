@@ -67,7 +67,7 @@ def coding(empty_database_url: str, slow_id: str) -> None:
 
 @pytest.mark.usefixtures("coding")
 def test_kurallar_gorev_turune_gore_sirali_doner(admin_client: TestClient, slow_id: str) -> None:
-    coding, default, trial = _rules(admin_client)
+    coding, default, image, trial = _rules(admin_client)
 
     assert coding == {
         "task_type": "coding",
@@ -76,7 +76,11 @@ def test_kurallar_gorev_turune_gore_sirali_doner(admin_client: TestClient, slow_
         "updated_by": str(SYSTEM_USER_ID),
         "updated_at": "2026-12-14T00:00:00Z",
     }
-    assert (default["task_type"], trial["task_type"]) == ("default", "trial")
+    assert (default["task_type"], image["task_type"], trial["task_type"]) == (
+        "default",
+        "image",
+        "trial",
+    )
     assert (default["primary_model_id"], default["fallback_model_id"]) == (str(FAKE_MODEL_ID), None)
 
 
@@ -90,7 +94,7 @@ def test_kural_silinir_ve_kayda_yazilir(
     response = admin_client.delete(f"{URL}/coding")
 
     assert (response.status_code, response.content) == (204, b"")
-    assert _task_types(admin_client) == ["default", "trial"]
+    assert _task_types(admin_client) == ["default", "image", "trial"]
     (log,) = _audit_logs(admin_client)
     assert (log["action"], log["target_type"], log["target_id"]) == (
         "routing_rule.deleted",
@@ -118,14 +122,14 @@ def test_kurali_silinen_model_kapatilabilir(admin_client: TestClient, slow_id: s
 @pytest.mark.parametrize("task_type", ["default", "trial"])
 def test_default_ve_trial_silinemez(admin_client: TestClient, task_type: str) -> None:
     assert _code(admin_client.delete(f"{URL}/{task_type}")) == (409, "rule_required")
-    assert _task_types(admin_client) == ["default", "trial"]
+    assert _task_types(admin_client) == ["default", "image", "trial"]
     assert _audit_logs(admin_client) == []
 
 
 @pytest.mark.usefixtures("coding")
 def test_olmayan_kural_404_alir_ve_digerlerine_dokunulmaz(admin_client: TestClient) -> None:
     assert _code(admin_client.delete(f"{URL}/long_document")) == (404, "not_found")
-    assert _task_types(admin_client) == ["coding", "default", "trial"]
+    assert _task_types(admin_client) == ["coding", "default", "image", "trial"]
 
 
 # %00: PostgreSQL bu karakteri yazıda saklayamaz, sorguya ulaşırsa 500 olurdu.

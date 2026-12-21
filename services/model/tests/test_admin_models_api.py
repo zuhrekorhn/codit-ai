@@ -196,6 +196,7 @@ def test_liste_her_durumdaki_modeli_koda_gore_sirali_doner(
         ("fake-detailed", "active"),
         ("fake-down-pair", "active"),
         ("fake-error", "active"),
+        ("fake-image", "active"),
         ("fake-slow", "inactive"),
     ]
 
@@ -210,7 +211,8 @@ def test_liste_suzulur(admin_client: TestClient, empty_database_url: str) -> Non
 
     assert codes(status="test") == ["fake-cut"]
     assert codes(status="test", kind="text") == ["fake-cut"]
-    assert codes(kind="image") == []
+    assert codes(kind="image") == ["fake-image"]
+    assert codes(kind="video") == []
     assert admin_client.get(URL, params={"status": "yok"}).status_code == 422
 
 

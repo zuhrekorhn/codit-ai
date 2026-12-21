@@ -20,7 +20,7 @@ from referencing import Registry
 from referencing.jsonschema import DRAFT202012
 from sqlalchemy import Engine, delete, update
 
-from model_service.adapters.tables import model_image_options, model_prices
+from model_service.adapters.tables import model_image_options, model_prices, routing_rules
 from model_service.seed import FAKE_MODEL_ID
 
 pytestmark = pytest.mark.usefixtures("seeded")
@@ -244,8 +244,11 @@ def _not_available(
 
 
 def test_kural_yoksa_model_kullanilamaz(
-    media_jobs: TestClient, caplog: pytest.LogCaptureFixture
+    media_jobs: TestClient, engine: Engine, caplog: pytest.LogCaptureFixture
 ) -> None:
+    with engine.begin() as connection:
+        connection.execute(delete(routing_rules).where(routing_rules.c.task_type == "image"))
+
     _not_available(media_jobs, caplog, _body(), "no_rule")
 
 

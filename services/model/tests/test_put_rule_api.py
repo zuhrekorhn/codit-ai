@@ -163,7 +163,7 @@ def test_gorsel_kurali_yalnizca_yedeksiz_gorsel_modeli_alir(
     assert _code(with_fallback) == (422, "validation_failed")
     assert with_fallback.json()["errors"] == [{"field": "fallback_model_id", "code": "invalid"}]
 
-    assert admin_client.put(f"{URL}/image", json=_body(image)).status_code == 201
+    assert admin_client.put(f"{URL}/image", json=_body(image)).is_success
 
 
 @pytest.mark.parametrize("task_type", ["default", "trial"])

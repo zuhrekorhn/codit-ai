@@ -95,7 +95,7 @@ def admin_client(admin_app: FastAPI, sign_in: Callable[[list[str]], None]) -> It
 
 @pytest.fixture
 def seeded(empty_database_url: str, admin_client: TestClient) -> None:
-    """Beş sahte model, hepsi açık. default ve trial kuralları fake-chat'i gösterir."""
+    """Sahte modeller, hepsi açık. default ve trial fake-chat'i, image fake-image'ı gösterir."""
     engine = create_engine(empty_database_url)
     with engine.begin() as connection:
         seed(connection)
