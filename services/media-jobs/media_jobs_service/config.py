@@ -54,3 +54,19 @@ class MediaJobsApiSettings(MediaJobsSettings, KeycloakSettings, StorageSettings)
     # çağrılarının toplamı 16, kalanı görsel kaydına ve silmeye ayrılır (adapters/storage_pool.py).
     # Her indirme şifreli ve açık bayt için dosyanın iki katı kadar bellek tutar.
     max_downloads: int = Field(default=12, gt=0, lt=16, validation_alias="MEDIA_JOBS_MAX_DOWNLOADS")
+
+
+class MediaJobsWorkerSettings(MediaJobsSettings, StorageSettings):
+    """media-jobs-worker'ın ayarları: olayları gönderir, yarıda kalan işleri süpürür, eski
+    kayıtları siler. Görselleri açmaz, bu yüzden ana anahtarı yoktur."""
+
+    # Adresteki parola URL'e uygun yazılmalı (özel karakterler %xx olarak).
+    rabbitmq_url: SecretStr = Field(validation_alias="RABBITMQ_URL")
+    # Süpürülen işin rezervi billing'den media-jobs'un servis token'ıyla iptal edilir.
+    keycloak_url: AnyHttpUrl
+    keycloak_client_secret: SecretStr = Field(validation_alias="KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET")
+    billing_url: AnyHttpUrl
+    # Relay, süpürmeler ve temizlik aynı havuzu kullanır.
+    db_max_connections: int = Field(
+        default=5, gt=0, validation_alias="MEDIA_JOBS_WORKER_DB_MAX_CONNECTIONS"
+    )
