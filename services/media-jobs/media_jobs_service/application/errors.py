@@ -1,0 +1,13 @@
+"""application'ın verdiği, API'nin sözleşmedeki kodlara çevirdiği hatalar."""
+
+
+class JobConflictError(Exception):
+    """Aynı message_id başka bir gövdeyle geldi (409 job_conflict)."""
+
+
+class JobCancelledError(Exception):
+    """message_id için iptal izi var (409 job_cancelled)."""
+
+
+class JobNotFoundError(Exception):
+    """İş hiç açılmadı ya da iptal izi var (404)."""

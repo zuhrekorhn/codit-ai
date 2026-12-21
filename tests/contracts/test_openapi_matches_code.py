@@ -120,6 +120,9 @@ def _media_jobs_app() -> FastAPI:
                 "MEDIA_JOBS_DATABASE_URL": "postgresql+psycopg://yok@127.0.0.1/yok",
                 "KEYCLOAK_URL": "http://127.0.0.1:1",
                 "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
+                "KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET": "yok",
+                "MODEL_URL": "http://127.0.0.1:1",
+                "BILLING_URL": "http://127.0.0.1:1",
             }
         )
     )

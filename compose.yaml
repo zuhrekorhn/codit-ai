@@ -505,6 +505,13 @@ services:
       # Anahtarlar Docker içinden alınır, token'daki iss ise KC_HOSTNAME ile aynıdır.
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
+      KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET: ${KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET:?.env dosyasında KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET yok}
+      # Görselin modeli ve fiyatı model'den alınır, yer billing'den ayrılır. İkisi de
+      # kapalıyken iş açılamaz (503).
+      MODEL_URL: http://model:8000
+      BILLING_URL: http://billing:8000
+      MEDIA_JOBS_MAX_OPEN_JOBS: ${MEDIA_JOBS_MAX_OPEN_JOBS:-50}
+      MEDIA_JOBS_DB_MAX_CONNECTIONS: ${MEDIA_JOBS_DB_MAX_CONNECTIONS:-10}
     stop_grace_period: 75s
     restart: unless-stopped
 
