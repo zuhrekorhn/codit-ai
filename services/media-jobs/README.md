@@ -1,6 +1,6 @@
 # media-jobs servisi
 
-Durum: veritabanı tasarımı [SCHEMA.md](SCHEMA.md) dosyasında, HTTP sözleşmesi `contracts/openapi/media-jobs.yaml` dosyasında. Servis görseli LiteLLM'den istiyor (#354), yerelde LiteLLM'in sahte görsel modelleri cevap veriyor: iş açılıyor, krediden yer ayrılıyor, görsel üretilip şifreli olarak depoya yazılıyor ve kullanıcı onu kendi sitemizden indirebiliyor. Gerçek OpenAI anahtarıyla deneme yapılmadı. Kredinin düşmesi ve sohbete bağlanması #355'te, silme #356'da, arayüz ve yaklaşık kredi ucu (`estimateMedia`) #357'de gelecek.
+Durum: veritabanı tasarımı [SCHEMA.md](SCHEMA.md) dosyasında, HTTP sözleşmesi `contracts/openapi/media-jobs.yaml` dosyasında. Servis görseli LiteLLM'den istiyor (#354), yerelde LiteLLM'in sahte görsel modelleri cevap veriyor: iş açılıyor, krediden yer ayrılıyor, görsel üretilip şifreli olarak depoya yazılıyor ve kullanıcı onu kendi sitemizden indirebiliyor. Gerçek OpenAI modeliyle 21 Aralık'ta bir görsel ürettim (#354). İş bitince kredi düşüyor, kullanım kaydı yazılıyor ve görsel sohbetteki cevaba bağlanıyor (#355). Silme #356'da, arayüz ve yaklaşık kredi ucu (`estimateMedia`) #357'de gelecek.
 
 ## Sorumluluk
 Görsel ve video işleri, sağlayıcı adaptörleri, durum takibi, dosyaların kaydı ve şifrelenmesi (S3 uyumlu depo, ADR 0015, ADR 0016).
@@ -92,14 +92,5 @@ SELECT status, error_code, started_at, finished_at FROM tbl_media_jobs ORDER BY 
 ## Bellek
 
 Bir API süreci en kötü durumda yaklaşık 1,2 GiB bellek tutar. Şifre çözülürken şifreli ve açık bayt birlikte durur, yani 12 indirmenin her biri en çok 40 MiB tutar. 10 görsel işinin her biri de LiteLLM'in cevabı okunurken en çok 74 MiB tutar: base64 gövde (27 MiB), onun metin hali (27 MiB) ve çözülmüş görsel (20 MiB). Adapter görseli verince ilk ikisi bırakılır, kayıtta ham ve şifreli bayt için 40 MiB kalır. Gerçek görseller 1-3 MiB olduğu için bugün birkaç on MiB kullanır. Kopyaların belleğini staging'de bu sayıya göre ayarlayacağım.
-
-## Ara dönem (#355'e kadar)
-
-Görsel üretiliyor ama parası henüz düşmüyor. Bu bilerek böyle, #355'te düzelecek:
-
-- Kullanıcının kredisinden yer ayrılır ama düşülmez. Rezervin süresi dolunca yer geri gelir. Kullanım kaydı da yazılmaz.
-- `media.completed` ve `media.failed` olaylarını `billing`, `usage` ve `chat` henüz tanımıyor. Olaylar üçünün de ölü mektup kuyruğuna (`*.events.dlq`) gider, log'da `consumer.no_handler` hatası görünür.
-- `billing`'in defter kontrolü bu işler için `missing_result` yazar (`source=media`). Ayrılan yerler süreleri dolana kadar günlük frende sayılır. Çok görsel denersem ücretsiz fren erken dolabilir.
-- Ölü mektup kuyruklarındaki olayları silmem. #355'te onları kuyruklarına geri taşıyacağım, o zaman kredi düşer ve kayıt yazılır. `docker compose down -v` bu kuyrukları da siler. Olay kaybolursa `tbl_outbox`'tan yeniden gönderilebilir, ama gönderilmiş olay yalnızca 7 gün saklanır.
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.

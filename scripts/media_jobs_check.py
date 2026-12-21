@@ -1,7 +1,8 @@
 """Görselin baştan sona yolunu yerel ortamda dener.
 
 İş açılır, başlatılır, sahte sağlayıcı görseli üretir, görsel şifrelenip depoya yazılır, sonra test
-kullanıcısı onu dosya ucundan indirir. Başka çalışma alanının yolundan aynı dosya 404 almalı.
+kullanıcısı onu dosya ucundan indirir. Başka çalışma alanının yolundan aynı dosya 404 almalı. Sonra
+billing'in krediyi düşürdüğüne ve usage'ın işi kayda yazdığına bakılır.
 
 Önce bütün profiller açılır (infra/README.md):
     docker compose --profile "*" up -d --build --wait
@@ -9,9 +10,8 @@ Sonra repo kökünden:
     uv run python scripts/media_jobs_check.py
 
 İş chat'in yerine açılır: istekler chat konteynerinin içinden, chat'in servis token'ıyla gider.
-chat'te bu işlerin mesajı yoktur. Görsel sahte sağlayıcıdan gelir, para harcanmaz. Kredi test
-kullanıcısının çalışma alanından ayrılır. #355'e kadar düşmez, olaylar da ölü mektup kuyruğuna
-gider (services/media-jobs/README.md, "Ara dönem").
+chat'te bu işlerin mesajı yoktur, chat olayı sessizce geçer. Görsel sahte sağlayıcıdan gelir, para
+harcanmaz. Kredi test kullanıcısının çalışma alanından düşer.
 
 Bir kontrol bile düşerse betik 1 koduyla kapanır. Parolalar .env'den okunur, ekrana yazılmaz.
 """
@@ -20,10 +20,12 @@ import io
 import json
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +37,10 @@ COMPOSE = ["docker", "compose", "--profile", "*"]
 GATEWAY = "http://127.0.0.1:8000"
 PROMPT = "deniz kenarında bir deniz feneri"
 PNG = b"\x89PNG\r\n\x1a\n"
+# Olaylar kuyruktan geçip işlenene kadar beklenen en uzun süre, saniye.
+SETTLE_WAIT = 15
+# Raporların günleri İstanbul saatine göre. Türkiye yaz saati uygulamıyor.
+ISTANBUL = timezone(timedelta(hours=3))
 # Dosya ucunun her cevapta göndermesi gereken başlıklar (services/media-jobs/README.md).
 FILE_HEADERS = {
     "content-type": "image/png",
@@ -124,6 +130,45 @@ def download_problems(status: int, headers: Mapping[str, str], body: bytes) -> l
     return found
 
 
+def credit_problems(before: Mapping[str, int], after: Mapping[str, int]) -> list[str]:
+    """İş bitince kredi düşmüş ve işin rezervi kapanmış olmalı."""
+    found = []
+    if after["available_millicredits"] >= before["available_millicredits"]:
+        found.append("kullanılabilir kredi düşmedi")
+    if after["reserved_millicredits"] > before["reserved_millicredits"]:
+        found.append("işin rezervi kapanmadı")
+    return found
+
+
+def usage_problems(items: Sequence[Mapping[str, Any]], cost: int, since: str) -> list[str]:
+    """İşin tamamlanan medya kaydı, işin tutarıyla ve deneme başladıktan sonra yazılmış olmalı."""
+    start = datetime.fromisoformat(since)
+    for item in items:
+        if (item["source"], item["status"], item["cost"]) == (
+            "media",
+            "completed",
+            cost,
+        ) and datetime.fromisoformat(item["occurred_at"]) >= start:
+            return []
+    return ["usage'da işin kaydı bulunamadı"]
+
+
+def _wait(problems: Callable[[], list[str]]) -> list[str]:
+    """Olaylar ayrı süreçlerde işlenir. Sorun kalmayana ya da süre dolana kadar tekrar bakar."""
+    deadline = time.monotonic() + SETTLE_WAIT
+    while (found := problems()) and time.monotonic() < deadline:
+        time.sleep(0.5)
+    return found
+
+
+def _get_json(token: str, path: str) -> Any:
+    request = urllib.request.Request(  # noqa: S310 (yerel adres)
+        GATEWAY + path, headers={"Authorization": f"Bearer {token}"}
+    )
+    with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310 (yerel adres)
+        return json.load(response)
+
+
 def _probe(workspace_id: str, user_id: str) -> dict[str, Any]:
     command = [*COMPOSE, "exec", "-T", "chat", "python", "-c", PROBE, workspace_id, user_id, PROMPT]
     result = subprocess.run(  # noqa: S603 (argümanlar bu dosyadan gelir)
@@ -162,6 +207,9 @@ def main() -> None:
     claims = decode_claims(token)
     workspace_id, user_id = claims["wids"][0], claims["uid"]
 
+    credits = f"/v1/workspaces/{workspace_id}/credits"
+    before = _get_json(token, credits)
+    since = datetime.now(UTC).isoformat()
     result = _probe(workspace_id, user_id)
     found = job_problems(result)
     if not _line(not found, "iş açıldı, başlatıldı ve görsel kaydedildi", found):
@@ -174,6 +222,14 @@ def main() -> None:
     other, _, _ = _download(token, str(uuid.uuid4()), file_id)
     wrong = [] if other == 404 else [f"başka çalışma alanının yolu {other} döndü, 404 bekleniyordu"]
     ok = _line(not wrong, "başka çalışma alanının yolundan dosya görünmüyor", wrong) and ok
+    found = _wait(lambda: credit_problems(before, _get_json(token, credits)))
+    ok = _line(not found, "billing krediyi düşürdü ve rezervi kapattı", found) and ok
+    admin = request_token(USERS["admin"], password)
+    today = datetime.now(ISTANBUL).date().isoformat()
+    requests = f"/v1/admin/usage/requests?from={today}&to={today}&status=completed"
+    cost = result["job"]["cost"]
+    found = _wait(lambda: usage_problems(_get_json(admin, requests)["items"], cost, since))
+    ok = _line(not found, "usage işi tutarıyla kayda yazdı", found) and ok
     sys.exit(0 if ok else 1)
 
 
