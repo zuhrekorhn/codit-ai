@@ -37,8 +37,8 @@ test("kayıtlı tablo olduğu gibi başlar", () => {
   expect(startingRows(imageModel({ image_options: IMAGE_OPTIONS }))).toEqual(IMAGE_OPTIONS);
 });
 
-// #350: üç satır ölçüldü, öbür üçünün token'ı boş kalır ve ölçülmedi diye başlar.
-test("boş tabloda yalnızca gpt-image-2.6-flare için #350'nin ölçümü önerilir", () => {
+// #350 ve #640: altı satırın hepsi gerçek modelle ölçüldü.
+test("boş tabloda yalnızca gpt-image-2.6-flare için ölçülen değerler önerilir", () => {
   const rows = startingRows(imageModel({ gateway_model_name: "openai/gpt-image-2.6-flare" }));
   const shown = rows.map((row) => [
     `${row.aspect}.${row.quality}`,
@@ -49,10 +49,10 @@ test("boş tabloda yalnızca gpt-image-2.6-flare için #350'nin ölçümü öner
   expect(shown).toEqual([
     ["square.low", "1024x1024", 824, true],
     ["square.medium", "1024x1024", 1449, true],
-    ["landscape.low", "1536x1024", undefined, false],
+    ["landscape.low", "1536x1024", 664, true],
     ["landscape.medium", "1536x1024", 1132, true],
-    ["portrait.low", "1024x1536", undefined, false],
-    ["portrait.medium", "1024x1536", undefined, false],
+    ["portrait.low", "1024x1536", 664, true],
+    ["portrait.medium", "1024x1536", 1132, true],
   ]);
 
   for (const row of startingRows(imageModel({ gateway_model_name: "openai/gpt-image-2.5" }))) {

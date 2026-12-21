@@ -1,6 +1,7 @@
 // Next bunu her sayfadan önce çalıştırır. Erişim token'ı 5 dakika yaşar, bitmek üzereyse
 // burada yenilenir ve sayfa aynı istekte yeni token'ı görür (ADR 0012).
-// Her cevaba Content-Security-Policy başlığını da burası ekler.
+// Her sayfanın cevabına Content-Security-Policy başlığını da burası ekler. /api cevaplarına eklemez,
+// çünkü görsel dosyası kendi daha sıkı kuralıyla gelir (sandbox) ve bu kural onu ezerdi.
 // Burası yetki kontrolü değildir. Her sayfa oturuma kendisi bakar, servisler de token'ı doğrular.
 import { nextProxyCookies } from "iron-session";
 import { type NextRequest, NextResponse } from "next/server";
@@ -39,7 +40,9 @@ export function createProxy({ config, getSession, refreshLogin, frames, images }
     // Next nonce'u isteğin başlığından okur, tarayıcı da kuralı cevabınkinden.
     request.headers.set("content-security-policy", policy);
     const response = await withFreshToken(request);
-    response.headers.set("content-security-policy", policy);
+    if (!request.nextUrl.pathname.startsWith("/api/")) {
+      response.headers.set("content-security-policy", policy);
+    }
     return response;
   };
 }

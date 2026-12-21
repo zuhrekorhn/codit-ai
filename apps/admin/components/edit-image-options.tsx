@@ -47,8 +47,8 @@ export function EditImageOptions({ model }: { model: AdminModel }) {
         <>
           {isSuggested && (
             <p className="rounded-xl border bg-card px-5 py-4 text-sm">
-              Değerler 19 Aralık&apos;taki ölçümden (#350) geldi. Üç satır ölçülmedi, onların
-              token&apos;ını sen yaz.
+              Değerler gerçek modelle yaptığım ölçümlerden geldi (19 Aralık, #350 ve 21 Aralık,
+              #640). Altı satırın hepsi ölçüldü.
             </p>
           )}
           {ASPECTS.map((aspect) => (

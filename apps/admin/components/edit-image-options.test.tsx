@@ -47,16 +47,16 @@ test("kayıtlı tablo doldurulmuş gelir, değişen satırla bütün tablo gönd
   });
 });
 
-test("gpt-image-2.6-flare'nin boş tablosunda #350'nin ölçümü önerilir", () => {
+test("gpt-image-2.6-flare'nin boş tablosunda ölçülen değerler önerilir", () => {
   render(
     <EditImageOptions model={imageModel({ gateway_model_name: "openai/gpt-image-2.6-flare" })} />,
   );
 
-  expect(screen.getByText(/ölçümden \(#350\) geldi/)).toBeDefined();
+  expect(screen.getByText(/ölçümlerden geldi/)).toBeDefined();
   const low = row("Yatay, düşük kalite");
   expect(low.getByLabelText<HTMLInputElement>("Genişlik (piksel)").value).toBe("1536");
-  expect(low.getByLabelText<HTMLInputElement>("Görsel token'ı").value).toBe("");
-  expect(low.getByRole<HTMLInputElement>("checkbox").checked).toBe(false);
+  expect(low.getByLabelText<HTMLInputElement>("Görsel token'ı").value).toBe("664");
+  expect(low.getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
   expect(row("Kare, düşük kalite").getByLabelText<HTMLInputElement>("Görsel token'ı").value).toBe(
     "824",
   );
