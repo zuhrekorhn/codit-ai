@@ -109,10 +109,11 @@ def create_app(
     app = FastAPI(title="model", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(ready_router(engine, redis_url=settings.redis_url.get_secret_value()))
-    app.include_router(estimate_router(EstimateCompletion(catalog)))
+    live_prompt = SqlLivePrompt(engine)
+    app.include_router(estimate_router(EstimateCompletion(catalog, live_prompt)))
     app.include_router(media_router(EstimateMedia(SqlMediaCatalog(engine))))
     create_completion = CreateCompletion(
-        catalog, claims, cancellations, spendings, litellm, SqlLivePrompt(engine)
+        catalog, claims, cancellations, spendings, litellm, live_prompt
     )
     app.include_router(completion_router(create_completion))
     app.include_router(cancel_router(CancelCompletion(cancellations)))

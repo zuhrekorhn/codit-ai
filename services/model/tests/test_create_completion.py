@@ -45,7 +45,8 @@ from model_service.domain.selection import (
 )
 from model_service.domain.spending import CompletionSpending
 from model_service.domain.system_prompt import SystemPrompt
-from model_service.domain.usage import TokenUsage
+from model_service.domain.usage import SearchSpending, TokenUsage
+from model_service.domain.web_search import SearchStep, WebSource
 from model_service.ports.cancellations import CancellationsUnavailableError
 from model_service.ports.spendings import SpendingsUnavailableError
 
@@ -144,7 +145,7 @@ class InMemorySpendings:
         raise NotImplementedError
 
 
-Script = list[TextChunk | Finished | ProviderError | float]
+Script = list[StreamPart | ProviderError | float]
 
 
 class FakeGateway:
@@ -158,6 +159,7 @@ class FakeGateway:
         self.messages: list[Sequence[ChatMessage]] = []
         self.system_prompts: list[str] = []
         self.closed: list[str] = []
+        self.max_searches: list[int] = []
 
     def then(self, **scripts: Script) -> "FakeGateway":
         """Modelin ikinci çağrıda vereceği cevap. Verilmezse ilkinin aynısıdır."""
@@ -176,6 +178,7 @@ class FakeGateway:
         again = model in [name for name, _ in self.calls]
         script = self._second.get(model, self._scripts[model]) if again else self._scripts[model]
         self.system_prompts.append(system_prompt)
+        self.max_searches.append(max_searches)
         self.calls.append((model, max_output_tokens))
         self.efforts.append((model, reasoning_effort))
         self.messages.append(messages)
@@ -864,7 +867,7 @@ CRASHED = ProviderError("500", "transient")
 
 
 async def _run_model(
-    model: CatalogModel, *script: TextChunk | Finished | ProviderError | float
+    model: CatalogModel, *script: StreamPart | ProviderError | float
 ) -> CompletionEvent:
     gateway = FakeGateway(**{model.gateway_model_name: list(script)})
     return (await _run(gateway, _request(model, None), models=[model]))[-1]
@@ -1237,3 +1240,152 @@ async def test_yavas_yenileme_son_tutarin_ustune_yazmaz() -> None:
         await _cancel(task)
 
     assert [s.state for s in spendings.saved] == ["running", "running", "finished"]
+
+
+# Aramalı ana model: bir arama 1.000.000. Arama bölümü olan promptun metni boştur, tahmine karışmaz.
+SEARCHING = dataclasses.replace(
+    _model("ana", dataclasses.replace(PRICE, web_search_per_call=1_000_000), 1_000),
+    reasoning_effort="none",
+    can_search=True,
+)
+SEARCH_PROMPT = SystemPrompt("v3", "Kısa yaz.", "Bugün {tarih}.")
+STARTED = SearchStep("started")
+SEARCHED = SearchStep("done", is_billed=True)
+SOURCE = WebSource("https://a.com", "A")
+
+
+async def _search(gateway: FakeGateway, **options: Any) -> list[CompletionEvent]:
+    request = dataclasses.replace(_request(SEARCHING), web_search=True)
+    options = {"system_prompt": SEARCH_PROMPT} | options
+    return await _run(gateway, request, models=[SEARCHING, FALLBACK], **options)
+
+
+async def test_aramali_cevap_arama_bolumuyle_istenir_ve_kaynaklariyla_biter() -> None:
+    usage = TokenUsage(9, 22, web_search_calls=1)
+    other = WebSource("https://b.com", "B")
+    text = TextChunk("Mer")
+    gateway = FakeGateway(
+        ana=[STARTED, SEARCHED, text, SOURCE, other, SOURCE, Finished("stop", usage)]
+    )
+
+    *events, last = await _search(gateway)
+
+    assert events == [STARTED, SEARCHED, text]
+    assert gateway.system_prompts == ["Kısa yaz.\n\nBugün 14 Aralık 2026 Pazartesi."]
+    assert gateway.max_searches == [2]
+    assert isinstance(last, CompletionDone)
+    assert last.sources == (SOURCE, other)
+    # Token'lar 35.700, bir arama 1.000.000.
+    assert (last.cost, last.platform_cost, last.cost_notes) == (1_035_700, 0, ())
+    assert last.search == SearchSpending(1, 1_000_000, 1_000_000)
+    assert last.system_prompt_version == "v3+search"
+
+
+async def test_arama_acikken_model_aramazsa_arama_ucreti_yazilmaz() -> None:
+    *_, last = await _search(FakeGateway(ana=[DONE]))
+
+    assert isinstance(last, CompletionDone)
+    assert (last.cost, last.search) == (35_700, SearchSpending())
+    assert last.system_prompt_version == "v3+search"
+
+
+async def test_secimde_arama_yoksa_model_arayamaz() -> None:
+    gateway = FakeGateway(ana=[DONE])
+
+    (last,) = await _run(
+        gateway, _request(SEARCHING), models=[SEARCHING], system_prompt=SEARCH_PROMPT
+    )
+
+    assert isinstance(last, CompletionDone)
+    assert (gateway.max_searches, gateway.system_prompts) == ([0], ["Kısa yaz."])
+    assert last.system_prompt_version == "v3"
+
+
+async def test_arama_bolumu_araya_giren_yayinla_kalkarsa_aranmaz() -> None:
+    gateway = FakeGateway(ana=[DONE])
+
+    await _search(gateway, system_prompt=SystemPrompt("v4", "Kısa yaz."))
+
+    assert gateway.max_searches == [0]
+
+
+async def test_aramayi_bilmeyen_yedek_arama_bolumunu_almaz() -> None:
+    gateway = FakeGateway(ana=[BUSY], yedek=[DONE])
+
+    *_, last = await _search(gateway)
+
+    assert gateway.system_prompts[-1] == "Kısa yaz."
+    assert gateway.max_searches == [2, 2, 0]
+    assert isinstance(last, CompletionDone)
+    assert last.system_prompt_version == "v3"
+
+
+@pytest.mark.parametrize("step", [STARTED, SEARCHED], ids=["baslayan", "biten"])
+async def test_arama_basladiktan_sonra_hicbir_model_yeniden_denenmez(step: SearchStep) -> None:
+    gateway = FakeGateway(ana=[STARTED, step, BUSY], yedek=[DONE])
+
+    *_, last = await _search(gateway)
+
+    assert isinstance(last, CompletionFailed)
+    assert [name for name, _ in gateway.calls] == ["ana"]
+
+
+async def test_metinden_once_kopan_cevapta_biten_aramanin_ucreti_kayda_girer() -> None:
+    gateway = FakeGateway(ana=[STARTED, SEARCHED, SILENT])
+
+    *_, last = await _search(gateway)
+
+    assert isinstance(last, CompletionFailed)
+    assert (last.usage, last.price) == (None, None)
+    assert (last.cost, last.search) == (1_000_000, SearchSpending(1, 1_000_000, 1_000_000))
+    # Giriş: 40 baytlık soru ve 45 baytlık prompt 21 token. Aracın 4.400, aramanın 4.000 token'ı.
+    # 8.421 x 300.
+    assert last.platform_cost == 2_526_300
+
+
+async def test_bitmeyen_aramanin_ucretini_kullanici_odemez() -> None:
+    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), STARTED, SILENT])
+
+    *_, last = await _search(gateway)
+
+    assert isinstance(last, CompletionFailed)
+    # 21 giriş ve 2 çıkış: 6.300 + 3.000. Aracın 4.400 x 300'ü ve aramanın ücreti ek tutardadır.
+    assert (last.cost, last.search) == (9_300, SearchSpending())
+    assert last.platform_cost == 2_320_000
+    assert last.cost_notes == ("counted_text", "cost_unknown")
+
+
+async def test_durdurulan_cevapta_yapilmis_arama_ucretlidir() -> None:
+    gateway = FakeGateway(ana=[STARTED, SEARCHED, TextChunk("Merhaba!"), SOURCE, 5.0, DONE])
+
+    async with asyncio.timeout(2):
+        *_, last = await _search(gateway, cancellations=InMemoryCancellations(after=0.05))
+
+    assert isinstance(last, CompletionDone)
+    assert (last.finish_reason, last.sources) == ("cancelled", (SOURCE,))
+    assert (last.cost, last.search.calls) == (1_009_300, 1)
+    assert last.usage_estimated
+
+
+async def test_servis_cokerse_kayitta_yapilmis_arama_kalir() -> None:
+    spendings = InMemorySpendings()
+    create = CreateCompletion(
+        InMemoryCatalog(SEARCHING),
+        InMemoryClaims(),
+        InMemoryCancellations(),
+        spendings,
+        FakeGateway(ana=[STARTED, SEARCHED, 0.1, DONE]),
+        FixedPrompt(SEARCH_PROMPT),
+        clock=lambda: NOW,
+        spending_refresh_seconds=0.01,
+    )
+    completion = await create(dataclasses.replace(_request(SEARCHING, None), web_search=True))
+    async with aclosing(completion.events()) as events:
+        async for _ in events:
+            pass
+
+    running = [saved for saved in spendings.saved if saved.state == "running"][-1]
+    assert (running.web_search_calls, running.web_search_cost, running.cost) == (
+        *(1, 1_000_000),
+        1_000_000,
+    )

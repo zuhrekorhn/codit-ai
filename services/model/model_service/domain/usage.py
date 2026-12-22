@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Self
 
 from model_service.domain.pricing import TokenPrice, token_cost
 
@@ -41,7 +42,7 @@ def usage_cost(usage: TokenUsage, price: TokenPrice) -> int:
     cache_tokens = usage.cached_input_tokens + usage.cache_write_tokens
     cache_read = price.cache_read_per_mtok
     cache_write = price.cache_write_per_mtok
-    return web_search_cost(usage, price) + token_cost(
+    return SearchSpending.of(usage.web_search_calls, price).cost + token_cost(
         # Sağlayıcı girişten çok önbellek bildirirse kalan giriş eksiye düşmez.
         (max(usage.input_tokens - cache_tokens, 0), price.input_per_mtok),
         # 0 geçerli bir fiyattır, bu yüzden "or" değil None kontrolü.
@@ -51,14 +52,34 @@ def usage_cost(usage: TokenUsage, price: TokenPrice) -> int:
     )
 
 
-def web_search_cost(usage: TokenUsage, price: TokenPrice) -> int:
-    """Aramaların ücreti. Arama fiyatı olmayan modelde arama açılmaz (managed_model.can_search)."""
-    return usage.web_search_calls * (price.web_search_per_call or 0)
+@dataclass(frozen=True)
+class SearchSpending:
+    """Cevaptaki web aramalarının ücreti. cost'un içindedir, ona ayrıca eklenmez."""
+
+    calls: int = 0
+    cost: int = 0
+    # Bir aramanın fiyatının kopyası. Arama yapılmadıysa None.
+    per_call: int | None = None
+
+    @classmethod
+    def of(cls, calls: int, price: TokenPrice) -> Self:
+        """Arama fiyatı olmayan modelde arama açılmaz (selection.searches)."""
+        if calls == 0:
+            return cls()
+        per_call = price.web_search_per_call or 0
+        return cls(calls, calls * per_call, per_call)
 
 
-def count_interrupted(texts: Iterable[str], output: str) -> TokenUsage:
-    """Yarıda kesilen cevabın tahmini sayıları. texts modele giden bütün metinlerdir."""
+NO_SEARCH = SearchSpending()
+
+
+def count_interrupted(texts: Iterable[str], output: str, web_search_calls: int = 0) -> TokenUsage:
+    """Yarıda kesilen cevabın tahmini sayıları. texts modele giden bütün metinlerdir.
+
+    Aramaların getirdiği metin burada sayılmaz, uzunluğunu bilmiyoruz. Tahmini ek tutara yazılır.
+    """
     return TokenUsage(
         input_tokens=sum(len(text.encode()) for text in texts) // BYTES_PER_TOKEN_LOW,
         output_tokens=len(output.encode()) // BYTES_PER_TOKEN_LOW,
+        web_search_calls=web_search_calls,
     )

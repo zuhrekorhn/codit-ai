@@ -484,6 +484,7 @@ export interface paths {
          *     max_output_tokens birinci tercihin sınırıdır, istekte daha kısası istendiyse odur. Yedeğin sınırı daha küçükse yedek kendi sınırıyla hesaplanır ve cevap üretilirken de o sınırla çağrılır.
          *     İstekte max_cost varsa cevap, tutarı bu sınırı aşmayacak kadar kısaltılır ve kısalan uzunluk döner. 1.000 token'lık cevap da sığmıyorsa 422 cost_limit_too_low döner. Çağıran daha kısa bir cevap istediyse o uzunluğa bakılır. Yedek bu sınıra sığmıyorsa seçimden çıkar, istek yedek yüzünden reddedilmez.
          *     Geçmişin kırpılması kısaltmadan etkilenmez. Tahminde de cevap üretilirken de birinci tercihin katalogdaki en uzun cevabına yer bırakılır. Kısaltılan uzunluğa göre kırpılsaydı modele tahminden daha çok mesaj giderdi.
+         *     web_search kullanıcının internette aramayı istediğini söyler (ADR 0017). Aramanın açık olup olmadığına bu uç karar verir ve kararı selection.web_search içinde döner. Arama, birinci tercihin web_search yeteneği ve arama fiyatı varsa ve yayındaki sistem promptunun arama bölümü doluysa açılır. O zaman tahmine iki aramanın ücreti ve getireceği metin de girer. Arama max_cost'a ya da bağlam penceresine sığmıyorsa istek reddedilmez, tahmin aramasız yapılır ve nedeni web_search_off'ta döner. Aramayı bilmeyen yedek seçimde kalır, kendi isteği aramasız gider.
          *     Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
          */
         post: operations["estimateCompletion"];
@@ -507,10 +508,11 @@ export interface paths {
          * @description chat, tahminde aldığı seçimi olduğu gibi geri gönderir. Model bu arada pasifleştirildiyse bile cevap üretilir; pasifleştirme yalnızca yeni seçimleri etkiler. Fiyat, bu isteğin geldiği andaki fiyattır.
          *     Sistem promptunu chat göndermez. Sürümleri bu serviste durur ve panelden yönetilir (adminListSystemPrompts). Yayındaki sürüm, mesaj için cevap üretileceği kaydedilmeden önce bir kez okunur ve her isteğin başına eklenir. Tekrar deneme ve yedek model aynı sürümü kullanır, cevap sürerken yayına giren sürüm o cevabı değiştirmez. Kullanılan sürüm son olayda system_prompt_version alanında döner. Yayında hiç sürüm yoksa sağlayıcı çağrılmaz ve 503 system_prompt_missing döner.
          *     Düşünme ayarını da chat göndermez. Her model katalogdaki kendi ayarıyla çağrılır, yedek model de ana modelin değil kendi ayarını kullanır. Ayar boşsa sağlayıcıya hiç gönderilmez.
-         *     Önce istek doğrulanır ve bu mesaj için daha önce cevap üretilip üretilmediğine bakılır. Geçmiş, tahminde birinci tercih için yapılan kırpmanın aynısıyla kısaltılır. Son soru yine de sığmıyorsa 422 context_too_long döner; tahminden geçen istekte bu, ancak model o arada değiştiyse olur. Bunlar geçerse 200 hemen döner. Bundan sonraki her sonuç, sağlayıcı hataları dahil, akıştaki bir olayla bildirilir. Olaylar: delta (yeni metin parçası), sonra tek bir done ya da error. Bağlantı ara sunucularda kapanmasın diye 15 saniyede bir ": ping" yorum satırı gönderilir.
+         *     Önce istek doğrulanır ve bu mesaj için daha önce cevap üretilip üretilmediğine bakılır. Geçmiş, tahminde birinci tercih için yapılan kırpmanın aynısıyla kısaltılır. Son soru yine de sığmıyorsa 422 context_too_long döner; tahminden geçen istekte bu, ancak model o arada değiştiyse olur. Bunlar geçerse 200 hemen döner. Bundan sonraki her sonuç, sağlayıcı hataları dahil, akıştaki bir olayla bildirilir. Olaylar: delta (yeni metin parçası) ve search (web aramasının durumu), sonra tek bir done ya da error. Bağlantı ara sunucularda kapanmasın diye 15 saniyede bir ": ping" yorum satırı gönderilir.
          *     Model hata verirse yalnızca ilk delta gönderilmeden önce yeniden denenir. Hata geçiciyse (429, 504 dışındaki 5xx ya da LiteLLM'e hiç kurulamayan bağlantı) aynı model 0,2 ile 0,5 saniye arasında bir beklemeden sonra bir kez daha denenir. Bu elle seçimde ve yedek modelde de geçerlidir. Susan modelde, 408 ve 504'te ve sonradan kopan bağlantıda aynı model tekrar denenmez, çünkü sağlayıcı ilk istek için ücret yazmış olabilir (karar 2026-12-17).
          *     Birinci tercih yine cevap veremezse yedeğe geçilir. Elle seçimde yedek yoktur. Sağlayıcı isteğin kendisini reddettiyse (401, 402, 403, 404, 408 ve 429 dışındaki 4xx) ne aynı model ne de yedek denenir, cevap provider_error ile biter (karar 2026-12-14). Metin akmaya başladıktan sonraki hata error olayıyla biter. İki model de hata verirse error olayındaki model_id son denenen model, fallback_from_model_id birinci tercih olur. 60 saniye boyunca hiçbir şey göndermeyen model hata vermiş sayılır. Ardından denenecek bir yedek varsa ve metin henüz başlamadıysa bu süre 30 saniyedir. İkisi de ayardan değişir. Süre sınırı aşılırsa (deadline_at) cevap timeout koduyla biter.
          *     Durdurma işaretine üç yerde bakılır: akış başlarken, her yeni denemeden önce ve akış sırasında düzenli aralıklarla (öneri: yarım saniyede bir). İşaret akış başlamadan konduysa sağlayıcı hiç çağrılmaz ve akış sıfır token'lı bir done olayıyla (finish_reason cancelled) biter.
+         *     Web araması başladıktan sonra gelen hatada aynı model de yedek de denenmez. Aramanın ücreti alınmış olabilir, ikinci deneme onu bir kez daha ödetirdi (ADR 0017).
          *     Aynı message_id için ikinci bir istek gelirse yeni cevap üretilmez, 409 completion_exists döner. Kullanılan message_id'ler bir gün Redis'te tutulur (öneri). Redis'e ulaşılamıyorsa kontrol atlanmaz, 503 döner. chat bu ucu tekrar denemez. 200 dışındaki bir cevapta mesajı failed yapar; token ve fiyat alanları boş, maliyet 0 olur ve kullanıcıdan ücret alınmaz.
          *     chat'in bağlantısı koparsa (ör. chat çöktü) sağlayıcıya yapılan çağrı da durdurulur ve olay üretilmez; mesajı chat'teki bekçi görev kapatır.
          */
@@ -881,6 +883,11 @@ export interface components {
              * @example rules-v0
              */
             classifier_version: string;
+            /**
+             * @description Cevap internette arayabilir mi? Rezerv buna göre ayrıldı.
+             * @default false
+             */
+            web_search: boolean;
         };
         /** @description Kullanım ve maliyet. Alanlar message.completed olayındaki aynı adlı alanlarla birebir aynıdır. latency_ms de olaya konur. Tutarlar USD mikro-cent'tir. Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir. */
         Usage: {
@@ -903,6 +910,18 @@ export interface components {
             cache_write_per_mtok: number | null;
             /** Format: int64 */
             cost: number;
+            /** @description Ücreti alınan web araması sayısı. Bitip bitmediği bilinmeyen arama sayılmaz, onun tahmini platform_cost'tadır. */
+            web_search_calls: number;
+            /**
+             * Format: int64
+             * @description Aramaların ücreti. cost'un içindedir, ona ayrıca eklenmez.
+             */
+            web_search_cost: number;
+            /**
+             * Format: int64
+             * @description Bir aramanın bu isteğe uygulanan fiyatı. Arama yapılmadıysa null.
+             */
+            web_search_per_call: number | null;
             platform_cost: components["schemas"]["PlatformCost"];
             cost_notes: components["schemas"]["CostNotes"];
             /** @description Token sayılarını sağlayıcı vermediyse true. O zaman sayıları model servisi ya da LiteLLM metinden tahmin etmiştir. */
@@ -945,9 +964,21 @@ export interface components {
             output_per_mtok: number | null;
             /**
              * Format: int64
-             * @description Gelen metnin ücreti, kullanıcıdan alınmaz. Metin gelmediyse 0'dır, tahmini tutar platform_cost'tadır.
+             * @description Gelen metnin ve biten web aramalarının ücreti, kullanıcıdan alınmaz. Metin gelmediyse yalnızca aramaların ücretidir, tahmini tutar platform_cost'tadır.
              */
             cost: number;
+            /** @description Ücreti alınan web araması sayısı. Bitip bitmediği bilinmeyen arama sayılmaz, onun tahmini platform_cost'tadır. */
+            web_search_calls: number;
+            /**
+             * Format: int64
+             * @description Aramaların ücreti. cost'un içindedir, ona ayrıca eklenmez.
+             */
+            web_search_cost: number;
+            /**
+             * Format: int64
+             * @description Bir aramanın bu isteğe uygulanan fiyatı. Arama yapılmadıysa null.
+             */
+            web_search_per_call: number | null;
             platform_cost: components["schemas"]["PlatformCost"];
             cost_notes: components["schemas"]["CostNotes"];
             usage_estimated: boolean;
@@ -998,6 +1029,11 @@ export interface components {
             latency_ms: number;
             system_prompt_version: string;
             reasoning_effort: components["schemas"]["ReasoningEffort"] | null;
+            web_search_calls: number;
+            /** Format: int64 */
+            web_search_cost: number;
+            /** Format: int64 */
+            web_search_per_call: number | null;
         };
         MediaCostRequest: {
             /** @enum {string} */
@@ -1088,10 +1124,26 @@ export interface components {
         CompletionDelta: {
             text: string;
         };
+        /** @description Web aramasının durumu. Yalnızca arama açık olan cevapta gelir, ilk delta'dan önce de sonra da gelebilir. Bir cevapta en çok iki arama olur, ikisi de ayrı bildirilir. Aranan metin bu olayda yoktur ve log'a da yazılmaz. */
+        CompletionSearch: {
+            /**
+             * @description started: arama başladı. done: arama bitti. failed: arama sonuç vermedi, model aramasız devam eder.
+             * @enum {string}
+             */
+            status: "started" | "done" | "failed";
+        };
+        /** @description Cevabın dayandığı web sayfası. Adres yalnızca http ya da https olur. Sağlayıcının adrese eklediği izleme parametreleri (utm_) silinir. */
+        WebSource: {
+            url: string;
+            /** @description Sayfanın başlığı. Sağlayıcı vermediyse sitenin adı. */
+            title: string;
+        };
         /** @description Cevap bitti ya da durduruldu. Maliyet kullanıcıdan alınır. */
         CompletionDone: components["schemas"]["Usage"] & {
             /** @enum {string} */
             finish_reason: "stop" | "length" | "cancelled" | "content_filter";
+            /** @description Cevabın kaynakları, metindeki sıralarıyla. Aynı adres bir kez yazılır. Arama yapıldığı halde boş olabilir, sağlayıcı her aramada kaynak vermiyor. */
+            sources: components["schemas"]["WebSource"][];
         };
         /** @description Cevap hatayla bitti. Kullanıcıdan kredi alınmaz; cost ile platform_cost'un toplamı platformun üstlendiği tutardır. */
         CompletionError: components["schemas"]["FailedUsage"] & {
@@ -2154,6 +2206,11 @@ export interface operations {
                      * @description Tahminin aşmaması gereken tutar, USD mikro-cent. Boşsa sınır yoktur.
                      */
                     max_cost?: number | null;
+                    /**
+                     * @description Kullanıcı internette aramayı istiyor mu? Misafirde de gönderilir.
+                     * @default false
+                     */
+                    web_search?: boolean;
                 };
             };
         };
@@ -2173,6 +2230,11 @@ export interface operations {
                         /** @description Cevabın en fazla uzunluğu; tahmin buna göre yapıldı. */
                         max_output_tokens: number;
                         selection: components["schemas"]["Selection"];
+                        /**
+                         * @description Arama istendiği halde neden aranamayacağı. credit: max_cost aramaya yetmiyor. model: seçilen model aramayı desteklemiyor. unavailable: yayındaki sistem promptunda arama bölümü yok ya da soru aramaya yer bırakmayacak kadar uzun. Arama istenmediyse ya da açıksa null.
+                         * @enum {string|null}
+                         */
+                        web_search_off: "credit" | "model" | "unavailable" | null;
                     };
                 };
             };
@@ -2215,7 +2277,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Akan cevap. Her olayın data alanı JSON'dur: delta için CompletionDelta, done için CompletionDone, error için CompletionError. */
+            /** @description Akan cevap. Her olayın data alanı JSON'dur: delta için CompletionDelta, search için CompletionSearch, done için CompletionDone, error için CompletionError. */
             200: {
                 headers: {
                     [name: string]: unknown;

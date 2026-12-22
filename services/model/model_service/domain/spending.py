@@ -31,6 +31,10 @@ class CompletionSpending:
     latency_ms: int
     system_prompt_version: str
     reasoning_effort: ReasoningEffort | None
+    # Bir önceki sürümün Redis'e yazdığı kayıtta bu alanlar yoktur.
+    web_search_calls: int = 0
+    web_search_cost: int = 0
+    web_search_per_call: int | None = None
 
     @classmethod
     def of(cls, result: CompletionDone | CompletionFailed) -> Self:
@@ -51,4 +55,7 @@ class CompletionSpending:
             latency_ms=result.latency_ms,
             system_prompt_version=result.system_prompt_version,
             reasoning_effort=result.reasoning_effort,
+            web_search_calls=result.search.calls,
+            web_search_cost=result.search.cost,
+            web_search_per_call=result.search.per_call,
         )

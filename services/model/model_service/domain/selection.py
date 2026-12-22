@@ -1,12 +1,12 @@
 """Model seçimi ve tahmin kuralları (services/model/SCHEMA.md, Router seçimi)."""
 
 import uuid
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Literal
 
-from model_service.domain.history import messages_to_drop
+from model_service.domain.history import ContextTooLongError, messages_to_drop
 from model_service.domain.pricing import (
     TokenPrice,
     affordable_output,
@@ -14,6 +14,7 @@ from model_service.domain.pricing import (
     prices_until,
     worst_case_cost,
 )
+from model_service.domain.web_search import MAX_SEARCHES, SEARCH_INPUT_TOKENS
 
 SelectionMode = Literal["auto", "manual", "trial"]
 ModelKind = Literal["text", "image", "video"]
@@ -21,6 +22,9 @@ ModelStatus = Literal["test", "active", "inactive"]
 # Modelin cevaptan önce ne kadar düşüneceği. "none" düşünmeyi kapatır, None ise ayarın
 # belirtilmediğini söyler ve sağlayıcının varsayılanı geçerli olur.
 ReasoningEffort = Literal["none", "low", "medium"]
+
+# Kullanıcı istediği halde neden aranamayacağı (contracts/openapi/model.yaml, web_search_off).
+SearchOff = Literal["credit", "model", "unavailable"]
 
 # Bir cevabın süre sınırı (services/chat/SCHEMA.md). Bu süre içinde başlayacak zam da
 # hesaba katılır, çünkü cevap isteği o zamdan sonra gelebilir.
@@ -56,6 +60,8 @@ class CatalogModel:
     max_output_tokens: int | None
     reasoning_effort: ReasoningEffort | None
     prices: tuple[TokenPrice, ...]
+    # Katalogda web_search yeteneği açık mı? Fiyata ayrıca bakılır (searches).
+    can_search: bool = False
 
 
 @dataclass(frozen=True)
@@ -74,6 +80,8 @@ class Selection:
     fallback_model_id: uuid.UUID | None
     task_type: str | None = None
     classifier_version: str = NO_CLASSIFIER
+    # Cevap internette arayabilir mi? Rezerv buna göre ayrıldı, cevap da aynı kararı kullanır.
+    web_search: bool = False
 
 
 @dataclass(frozen=True)
@@ -92,6 +100,8 @@ class Estimate:
     estimated_cost: int
     max_output_tokens: int
     selection: Selection
+    # Arama istenmediyse ya da açıksa None.
+    web_search_off: SearchOff | None = None
 
 
 @dataclass(frozen=True)
@@ -102,13 +112,31 @@ class _Candidate:
     context_window: int
     max_output_tokens: int
     prices: tuple[TokenPrice, ...]
+    searches: bool
+
+    def cost(self, input_tokens: int, output_tokens: int) -> int:
+        """En kötü durum. Arama açıksa bütün aramaların yapıldığı varsayılır."""
+        return self._search_fees() + worst_case_cost(
+            self.input_tokens(input_tokens), output_tokens, self.prices
+        )
+
+    def input_tokens(self, message_tokens: int) -> int:
+        """Modelin göreceği giriş: mesajlar, arama açıksa aramaların getireceği metin de."""
+        return message_tokens + (SEARCH_INPUT_TOKENS if self.searches else 0)
+
+    def _search_fees(self) -> int:
+        if not self.searches:
+            return 0
+        return MAX_SEARCHES * max(price.web_search_per_call or 0 for price in self.prices)
 
     def longest_output(self, input_tokens: int, wanted: int, max_cost: int | None) -> int | None:
         """wanted'ı aşmayan ve tutara sığan en uzun cevap. Kısa kalacaksa None."""
         longest = min(wanted, self.max_output_tokens)
         if max_cost is None:
             return longest
-        affordable = affordable_output(input_tokens, self.prices, max_cost, longest)
+        affordable = affordable_output(
+            self.input_tokens(input_tokens), self.prices, max_cost - self._search_fees(), longest
+        )
         return None if affordable < min(SHORTEST_OUTPUT_TOKENS, longest) else affordable
 
 
@@ -117,13 +145,28 @@ def is_selectable(model: CatalogModel) -> bool:
     return model.kind == "text" and model.status == "active"
 
 
-def _candidate(model: CatalogModel | None, now: datetime) -> _Candidate | None:
+def searches(model: CatalogModel, prices: Iterable[TokenPrice]) -> bool:
+    """Model bu fiyatlarla internette arayabilir mi?
+
+    İleri tarihli bir fiyatta arama ücreti unutulmuş olabilir. Ücreti bilinmeyen arama yapılmaz,
+    yoksa tutarı kayda 0 diye geçerdi.
+    """
+    return model.can_search and all(price.web_search_per_call is not None for price in prices)
+
+
+def _candidate(model: CatalogModel | None, now: datetime, *, web_search: bool) -> _Candidate | None:
     if model is None or not is_selectable(model):
         return None
     prices = prices_until(model.prices, now, now + COMPLETION_DEADLINE)
     if not prices or model.context_window is None or model.max_output_tokens is None:
         return None
-    return _Candidate(model.id, model.context_window, model.max_output_tokens, prices)
+    return _Candidate(
+        model.id,
+        model.context_window,
+        model.max_output_tokens,
+        prices,
+        web_search and searches(model, prices),
+    )
 
 
 def estimate(
@@ -133,14 +176,43 @@ def estimate(
     texts: Sequence[str],
     now: datetime,
     limits: AnswerLimits = NO_LIMITS,
+    *,
+    web_search: bool = False,
 ) -> Estimate:
-    """Kuraldaki modellerden kullanılabilenleri seçer ve en kötü durumdaki maliyeti hesaplar."""
-    primary = _candidate(rule.primary, now)
+    """Kuraldaki modellerden kullanılabilenleri seçer ve en kötü durumdaki maliyeti hesaplar.
+
+    web_search kullanıcının aramayı istediğini söyler. Arama tutara ya da bağlam penceresine
+    sığmıyorsa istek reddedilmez, cevap aramasız hesaplanır.
+    """
+    primary = _candidate(rule.primary, now, web_search=web_search)
     if primary is None:
         raise RoutingUnavailableError
+    selection = Selection(mode, requested_model_id, primary.id, None)
+    off: SearchOff | None = "model" if web_search else None
+    if primary.searches:
+        fallback = _candidate(rule.fallback, now, web_search=True)
+        try:
+            return _estimate(primary, fallback, selection, texts, limits)
+        except CostLimitTooLowError:
+            off = "credit"
+        except ContextTooLongError:
+            off = "unavailable"
+        primary = replace(primary, searches=False)
+    fallback = _candidate(rule.fallback, now, web_search=False)
+    return replace(_estimate(primary, fallback, selection, texts, limits), web_search_off=off)
+
+
+def _estimate(
+    primary: _Candidate,
+    fallback: _Candidate | None,
+    selection: Selection,
+    texts: Sequence[str],
+    limits: AnswerLimits,
+) -> Estimate:
     # Cevap üretilirken de aynı kırpma yapılır (application/create_completion.py). Çağıranın
     # sınırına göre kırpılsaydı girişin uzunluğu cevaba, cevabınki girişe bağlı olurdu.
-    dropped = messages_to_drop(texts, primary.context_window - primary.max_output_tokens)
+    room = primary.context_window - primary.max_output_tokens - primary.input_tokens(0)
+    dropped = messages_to_drop(texts, room)
     input_tokens = estimate_input_tokens(texts[dropped:])
     wanted = limits.max_output_tokens or primary.max_output_tokens
     max_output = primary.longest_output(input_tokens, wanted, limits.max_cost)
@@ -148,30 +220,26 @@ def estimate(
         raise CostLimitTooLowError
 
     # Kullanılamayan yedek hata değildir, seçimden çıkar. Yoksa boşa denenirdi.
-    fallback = _candidate(rule.fallback, now)
     if fallback is not None:
         # Yedeğin cevap sınırı daha kısa olabilir, ondan daha uzunu istenemez.
         wanted = min(max_output, fallback.max_output_tokens)
         output = fallback.longest_output(input_tokens, wanted, limits.max_cost)
-        if output is None or input_tokens + output > fallback.context_window:
+        needed = fallback.input_tokens(input_tokens) + (output or 0)
+        if output is None or needed > fallback.context_window:
             fallback = None
         elif output < wanted:
             # Tutar yedekte daha kısa cevaba yetiyor. Hangisinin cevap vereceği belli değil,
             # sınır ikisi için de aynı olur.
             max_output = output
     used = [primary] if fallback is None else [primary, fallback]
-    cost = max(
-        worst_case_cost(input_tokens, min(max_output, model.max_output_tokens), model.prices)
-        for model in used
-    )
+    cost = max(model.cost(input_tokens, min(max_output, model.max_output_tokens)) for model in used)
 
     return Estimate(
         estimated_cost=cost,
         max_output_tokens=max_output,
-        selection=Selection(
-            selection_mode=mode,
-            requested_model_id=requested_model_id,
-            primary_model_id=primary.id,
+        selection=replace(
+            selection,
             fallback_model_id=None if fallback is None else fallback.id,
+            web_search=primary.searches,
         ),
     )

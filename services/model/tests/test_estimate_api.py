@@ -96,8 +96,17 @@ def test_otomatik_secim_tahmini_doner(client: TestClient) -> None:
             "fallback_model_id": None,
             "task_type": None,
             "classifier_version": "none",
+            "web_search": False,
         },
+        "web_search_off": None,
     }
+
+
+def test_aranamayan_modelde_nedeni_doner(client: TestClient) -> None:
+    # Başlangıç verisindeki promptun arama bölümü yoktur.
+    answer = client.post(URL, json=_body(web_search=True)).json()
+
+    assert (answer["selection"]["web_search"], answer["web_search_off"]) == (False, "unavailable")
 
 
 def test_tutar_siniri_cevabi_kisaltir(client: TestClient) -> None:

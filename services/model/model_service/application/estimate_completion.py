@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from model_service.domain.selection import (
@@ -16,6 +17,7 @@ from model_service.domain.selection import (
     is_selectable,
 )
 from model_service.ports.catalog import Catalog
+from model_service.ports.system_prompts import LivePrompt
 
 DEFAULT_RULE = "default"
 TRIAL_RULE = "trial"
@@ -26,8 +28,11 @@ def _utc_now() -> datetime:
 
 
 class EstimateCompletion:
-    def __init__(self, catalog: Catalog, *, clock: Callable[[], datetime] = _utc_now) -> None:
+    def __init__(
+        self, catalog: Catalog, prompt: LivePrompt, *, clock: Callable[[], datetime] = _utc_now
+    ) -> None:
         self._catalog = catalog
+        self._prompt = prompt
         self._clock = clock
 
     async def __call__(
@@ -36,13 +41,27 @@ class EstimateCompletion:
         requested_model_id: uuid.UUID | None,
         texts: Sequence[str],
         limits: AnswerLimits = NO_LIMITS,
+        *,
+        web_search: bool = False,
     ) -> Estimate:
-        """texts modele gidecek mesajlardır. requested_model_id yalnızca manual'de dolu olur."""
+        """texts modele gidecek mesajlardır. requested_model_id yalnızca manual'de dolu olur.
+
+        web_search kullanıcının isteğidir. Aramanın açık olup olmadığını sonuçtaki seçim söyler.
+        """
         if mode == "manual":
             rule = await self._requested(requested_model_id)
         else:
             rule = await self._routed(mode)
-        return estimate(rule, mode, requested_model_id, texts, self._clock(), limits)
+        ready = web_search and await self._has_search_section()
+        result = estimate(
+            rule, mode, requested_model_id, texts, self._clock(), limits, web_search=ready
+        )
+        return replace(result, web_search_off="unavailable") if web_search and not ready else result
+
+    async def _has_search_section(self) -> bool:
+        """Arama bölümü olmayan promptla aranmaz: model web sayfasına karşı uyarılmamış olurdu."""
+        prompt = await self._prompt.live()
+        return prompt is not None and prompt.search_text is not None
 
     async def _requested(self, model_id: uuid.UUID | None) -> RoutingRule:
         """Elle seçilen model tek başına kullanılır, yedeği olmaz."""

@@ -39,10 +39,25 @@ from model_service.domain.selection import (
     CatalogModel,
     ReasoningEffort,
     RoutingUnavailableError,
+    searches,
 )
 from model_service.domain.spending import CompletionSpending
-from model_service.domain.system_prompt import SystemPrompt
-from model_service.domain.usage import TokenUsage, count_interrupted, usage_cost
+from model_service.domain.system_prompt import SystemPrompt, with_search
+from model_service.domain.usage import (
+    SearchSpending,
+    TokenUsage,
+    count_interrupted,
+    usage_cost,
+)
+from model_service.domain.web_search import (
+    MAX_SEARCHES,
+    SEARCH_INPUT_TOKENS,
+    SEARCH_RESULT_TOKENS,
+    SEARCH_TOOL_TOKENS,
+    SearchLog,
+    SearchStep,
+    WebSource,
+)
 from model_service.ports.cancellations import CompletionCancellations
 from model_service.ports.catalog import Catalog
 from model_service.ports.claims import CompletionClaims
@@ -68,7 +83,7 @@ def random_retry_delay() -> float:
     return random.uniform(*RETRY_DELAY_SECONDS)  # noqa: S311 (güvenlikle ilgisi yok)
 
 
-CompletionEvent = TextChunk | CompletionDone | CompletionFailed
+CompletionEvent = TextChunk | SearchStep | CompletionDone | CompletionFailed
 
 
 @dataclass(frozen=True)
@@ -79,6 +94,8 @@ class CompletionRequest:
     fallback_model_id: uuid.UUID | None
     max_output_tokens: int
     deadline_at: datetime
+    # Tahminin kararı. Rezerv buna göre ayrıldı.
+    web_search: bool = False
 
 
 class UnknownModelError(Exception):
@@ -99,10 +116,11 @@ class _Candidate:
 
     id: uuid.UUID
     gateway_model_name: str
-    context_window: int
     max_output_tokens: int
     reasoning_effort: ReasoningEffort | None
     price: TokenPrice
+    system_prompt: SystemPrompt
+    max_searches: int
 
 
 class CreateCompletion:
@@ -136,21 +154,24 @@ class CreateCompletion:
         model = await self._catalog.model(request.primary_model_id)
         if model is None or model.kind != "text":
             raise UnknownModelError
-        primary = _candidate(model, request, now)
-        if primary is None:
+        price = _price(model, now)
+        if price is None:
             raise RoutingUnavailableError
         request = _trimmed(request, model)
-        candidates = [primary]
+        usable = [(model, price)]
         if request.fallback_model_id is not None:
             model = await self._catalog.model(request.fallback_model_id)
-            fallback = None if model is None else _candidate(model, request, now)
-            if fallback is not None:
-                candidates.append(fallback)
+            price = None if model is None else _price(model, now)
+            if model is not None and price is not None:
+                usable.append((model, price))
         # Sürüm bir kez okunur. Tekrar deneme ve yedek model de onu kullanır, cevap sürerken
         # yayına giren sürüm bu cevabı değiştirmez.
         system_prompt = await self._prompt.live()
         if system_prompt is None:
             raise SystemPromptMissingError
+        candidates = [
+            _candidate(model, price, request, system_prompt, now) for model, price in usable
+        ]
         # En sona kalır: reddedilen istek mesajı harcamaz.
         if not await self._claims.claim(request.message_id):
             raise CompletionExistsError
@@ -162,7 +183,6 @@ class CreateCompletion:
             self._gateway,
             watch,
             self._records,
-            system_prompt,
             request,
             candidates,
             started,
@@ -175,19 +195,30 @@ class CreateCompletion:
         await self._records.close(seconds)
 
 
-def _candidate(model: CatalogModel, request: CompletionRequest, now: datetime) -> _Candidate | None:
-    """Modelin durumuna bakılmaz: seçimden sonra pasifleşen model de cevap verir."""
-    price = price_at(model.prices, now)
-    if price is None or model.context_window is None or model.max_output_tokens is None:
+def _price(model: CatalogModel, now: datetime) -> TokenPrice | None:
+    """Model kullanılamıyorsa None. Durumuna bakılmaz: sonradan pasifleşen model de cevap verir."""
+    if model.context_window is None or model.max_output_tokens is None:
         return None
-    limit = min(request.max_output_tokens, model.max_output_tokens)
+    return price_at(model.prices, now)
+
+
+def _candidate(
+    model: CatalogModel,
+    price: TokenPrice,
+    request: CompletionRequest,
+    prompt: SystemPrompt,
+    now: datetime,
+) -> _Candidate:
+    # Yedek arayamıyorsa kendi isteği aramasız gider, "internette arayabilirsin" satırını almaz.
+    can_search = request.web_search and prompt.search_text is not None and searches(model, [price])
     return _Candidate(
         model.id,
         model.gateway_model_name,
-        model.context_window,
-        limit,
+        min(request.max_output_tokens, model.max_output_tokens or 0),
         model.reasoning_effort,
         price,
+        with_search(prompt, now) if can_search else prompt,
+        MAX_SEARCHES if can_search else 0,
     )
 
 
@@ -201,7 +232,9 @@ def _trimmed(request: CompletionRequest, primary: CatalogModel) -> CompletionReq
     """
     dropped = messages_to_drop(
         [message.text for message in request.messages],
-        (primary.context_window or 0) - (primary.max_output_tokens or 0),
+        (primary.context_window or 0)
+        - (primary.max_output_tokens or 0)
+        - (SEARCH_INPUT_TOKENS if request.web_search else 0),
     )
     if dropped:
         logger.info(
@@ -219,7 +252,6 @@ class Completion:
         gateway: ModelGateway,
         watch: CancellationWatch,
         records: SpendingRecords,
-        system_prompt: SystemPrompt,
         request: CompletionRequest,
         candidates: Sequence[_Candidate],
         started: float,
@@ -229,7 +261,6 @@ class Completion:
         self._gateway = gateway
         self._watch = watch
         self._records = records
-        self._system_prompt = system_prompt
         self._request = request
         self._candidates = candidates
         self._started = started
@@ -237,12 +268,13 @@ class Completion:
         self._retry_delay = retry_delay
         self._text = ""
         self._extra = ExtraCost()
+        self._search = SearchLog()
         self._tried = candidates[0]
         # İstek sağlayıcıda ve sonucu henüz ek tutara yazılmadı.
         self._calling = False
 
     async def events(self) -> AsyncGenerator[CompletionEvent]:
-        """Metin parçaları, sonra tek bir CompletionDone ya da CompletionFailed.
+        """Metin ve aramaların durumu, sonra tek bir CompletionDone ya da CompletionFailed.
 
         Bir kez okunur. Çağıran contextlib.aclosing ile açar, yarıda bırakırsa sağlayıcıya
         giden çağrı da hemen kapanır ve o ana kadarki tutar kayda yazılır.
@@ -251,7 +283,7 @@ class Completion:
         async with self._watch.running(), aclosing(self._attempts(record)) as events:
             try:
                 async for event in events:
-                    if not isinstance(event, TextChunk):
+                    if isinstance(event, CompletionDone | CompletionFailed):
                         # Önce yazılır: chat olayı alamazsa harcamayı kayıttan öğrenir.
                         record.finish(CompletionSpending.of(event))
                         await record.written()
@@ -318,28 +350,33 @@ class Completion:
             raise TimeoutError
 
     def _may_retry(self, error: ProviderError, again: bool) -> bool:
-        """Aynı model bir kez, geçici hatada ve metin henüz başlamadıysa yeniden denenir."""
-        return error.kind == "transient" and not again and not self._text
+        """Aynı model bir kez, geçici hatada ve cevap henüz başlamadıysa yeniden denenir."""
+        return error.kind == "transient" and not again and not self._answering()
+
+    def _answering(self) -> bool:
+        """Metin geldi ya da arama başladı mı? İkinci deneme aramanın ücretini yeniden ödetirdi."""
+        return bool(self._text) or self._search.started > 0
 
     def _fallback(self, error: ProviderError, waiting: Iterator[_Candidate]) -> _Candidate | None:
         # Kullanıcı metni görmeye başladıysa başka bir model baştan yazamaz. Bir sağlayıcının
         # reddettiği içerik de başkasına gönderilmez.
-        if self._text or error.kind == "rejected":
+        if self._answering() or error.kind == "rejected":
             return None
         return next(waiting, None)
 
     async def _attempt(
         self, candidate: _Candidate, record: SpendingRecord
-    ) -> AsyncGenerator[TextChunk | CompletionDone]:
+    ) -> AsyncGenerator[TextChunk | SearchStep | CompletionDone]:
         self._extra.call_started()
         await record.call_starts(lambda: self._if_lost(candidate))
         self._calling = True
         stream = self._gateway.stream(
             candidate.gateway_model_name,
-            self._system_prompt.text,
+            candidate.system_prompt.text,
             self._request.messages,
             candidate.max_output_tokens,
             candidate.reasoning_effort,
+            candidate.max_searches,
         )
         async with aclosing(stream):
             while True:
@@ -350,13 +387,17 @@ class Completion:
                 if isinstance(part, Finished):
                     yield self._done(candidate, part)
                     return
-                # Aramasız cevapta metinden başka parça gelmez.
+                if isinstance(part, WebSource):
+                    self._search.add_source(part)
+                    continue
                 if isinstance(part, TextChunk):
                     self._text += part.text
-                    yield part
+                else:
+                    self._search.add_step(part)
+                yield part
 
     def _done(self, candidate: _Candidate, finished: Finished) -> CompletionDone:
-        usage = finished.usage or self._count()
+        usage = finished.usage or self._count(candidate)
         estimated = finished.usage is None or usage.counted_by_gateway
         if estimated:
             self._add_counted(candidate, usage)
@@ -371,15 +412,18 @@ class Completion:
             cost=usage_cost(usage, candidate.price),
             usage_estimated=estimated,
             latency_ms=self._latency_ms(),
-            system_prompt_version=self._system_prompt.version,
+            system_prompt_version=candidate.system_prompt.version,
             reasoning_effort=candidate.reasoning_effort,
             platform_cost=self._extra.total,
             cost_notes=self._extra.notes,
+            search=SearchSpending.of(usage.web_search_calls, candidate.price),
+            sources=self._search.sources,
         )
 
     def _failed(self, candidate: _Candidate, code: FailureCode) -> CompletionFailed:
         # Hiç metin gelmediyse sağlayıcının ne saydığı bilinmez, sayılar boş kalır.
-        usage = self._count() if self._text else None
+        usage = self._count(candidate) if self._text else None
+        search = SearchSpending.of(self._search.billed, candidate.price)
         if usage is not None:
             self._add_counted(candidate, usage)
         return CompletionFailed(
@@ -388,24 +432,27 @@ class Completion:
             code=code,
             usage=usage,
             price=None if usage is None else candidate.price.for_input(usage.input_tokens),
-            cost=0 if usage is None else usage_cost(usage, candidate.price),
+            cost=search.cost if usage is None else usage_cost(usage, candidate.price),
             usage_estimated=usage is not None,
             latency_ms=self._latency_ms(),
-            system_prompt_version=self._system_prompt.version,
+            system_prompt_version=candidate.system_prompt.version,
             reasoning_effort=candidate.reasoning_effort,
             platform_cost=self._extra.total,
             cost_notes=self._extra.notes,
+            search=search,
         )
 
     def _if_lost(self, candidate: _Candidate) -> CompletionSpending:
         """Servis şu an, bu denemenin ortasında çökerse kayıtta kalacak tahmin."""
-        usage, price, limit = self._count(), candidate.price, candidate.max_output_tokens
+        usage, price, limit = self._count(candidate), candidate.price, candidate.max_output_tokens
         thinking = average_thinking(candidate.gateway_model_name, candidate.reasoning_effort)
         extra = self._extra.if_lost()
         if self._text:
             extra.add_counted(usage, price, thinking, limit)
         else:
             extra.add_silent_failure(usage.input_tokens, price, thinking, limit)
+        self._add_search(extra, candidate, usage.input_tokens)
+        search = SearchSpending.of(self._search.billed, price)
         # Metin gelmediyse giriş ek tutardadır ve sayılar boş kalır (_failed'deki gibi).
         counted = usage if self._text else None
         used = price.for_input(usage.input_tokens) if self._text else None
@@ -417,19 +464,29 @@ class Completion:
             output_tokens=None if counted is None else counted.output_tokens,
             input_per_mtok=None if used is None else used.input_per_mtok,
             output_per_mtok=None if used is None else used.output_per_mtok,
-            cost=0 if counted is None else usage_cost(counted, price),
+            cost=search.cost if counted is None else usage_cost(counted, price),
             platform_cost=extra.total,
             cost_notes=extra.notes,
             usage_estimated=counted is not None,
             latency_ms=self._latency_ms(),
-            system_prompt_version=self._system_prompt.version,
+            system_prompt_version=candidate.system_prompt.version,
             reasoning_effort=candidate.reasoning_effort,
+            web_search_calls=search.calls,
+            web_search_cost=search.cost,
+            web_search_per_call=search.per_call,
         )
+
+    def _add_search(self, extra: ExtraCost, candidate: _Candidate, input_tokens: int) -> None:
+        """Sayısı gelmeyen aramalı cevabın görünmeyen girişini ve bitmeyen aramasını yazar."""
+        if candidate.max_searches:
+            hidden = SEARCH_TOOL_TOKENS + SEARCH_RESULT_TOKENS * self._search.billed
+            extra.add_search(hidden, self._search.unfinished, input_tokens, candidate.price)
 
     def _add_counted(self, candidate: _Candidate, usage: TokenUsage) -> None:
         """Sayıları tahmin edilen cevabın düşünmesini ek tutara yazar."""
         thinking = average_thinking(candidate.gateway_model_name, candidate.reasoning_effort)
         self._extra.add_counted(usage, candidate.price, thinking, candidate.max_output_tokens)
+        self._add_search(self._extra, candidate, usage.input_tokens)
 
     def _add_silent_failure(self, candidate: _Candidate, *, may_think: bool) -> None:
         if self._text:
@@ -440,13 +497,16 @@ class Completion:
             if may_think
             else 0
         )
+        input_tokens = self._count(candidate).input_tokens
         self._extra.add_silent_failure(
-            self._count().input_tokens, candidate.price, thinking, candidate.max_output_tokens
+            input_tokens, candidate.price, thinking, candidate.max_output_tokens
         )
+        self._add_search(self._extra, candidate, input_tokens)
 
-    def _count(self) -> TokenUsage:
-        sent = (self._system_prompt.text, *(message.text for message in self._request.messages))
-        return count_interrupted(sent, self._text)
+    def _count(self, candidate: _Candidate) -> TokenUsage:
+        messages = (message.text for message in self._request.messages)
+        sent = (candidate.system_prompt.text, *messages)
+        return count_interrupted(sent, self._text, self._search.billed)
 
     def _fallback_from(self, candidate: _Candidate) -> uuid.UUID | None:
         primary = self._candidates[0]
@@ -471,5 +531,6 @@ class Completion:
                 "kind": error.kind,
                 "attempt": 2 if again else 1,
                 "text_started": bool(self._text),
+                "searches_started": self._search.started,
             },
         )

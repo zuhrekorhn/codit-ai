@@ -896,6 +896,14 @@ paths:
         tercihin katalogdaki en uzun cevabına yer bırakılır. Kısaltılan uzunluğa göre kırpılsaydı
         modele tahminden daha çok mesaj giderdi.
 
+        web_search kullanıcının internette aramayı istediğini söyler (ADR 0017). Aramanın açık
+        olup olmadığına bu uç karar verir ve kararı selection.web_search içinde döner. Arama,
+        birinci tercihin web_search yeteneği ve arama fiyatı varsa ve yayındaki sistem promptunun
+        arama bölümü doluysa açılır. O zaman tahmine iki aramanın ücreti ve getireceği metin de
+        girer. Arama max_cost'a ya da bağlam penceresine sığmıyorsa istek reddedilmez, tahmin
+        aramasız yapılır ve nedeni web_search_off'ta döner. Aramayı bilmeyen yedek seçimde kalır,
+        kendi isteği aramasız gider.
+
         Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
       security: [{ serviceBearer: [] }]
       requestBody:
@@ -922,6 +930,7 @@ paths:
                   format: int64
                   minimum: 0
                   description: Tahminin aşmaması gereken tutar, USD mikro-cent. Boşsa sınır yoktur.
+                web_search: { type: boolean, default: false, description: "Kullanıcı internette aramayı istiyor mu? Misafirde de gönderilir." }
       responses:
         "200":
           description: Seçim ve tahmin.
@@ -929,11 +938,19 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [estimated_cost, max_output_tokens, selection]
+                required: [estimated_cost, max_output_tokens, selection, web_search_off]
                 properties:
                   estimated_cost: { type: integer, format: int64, minimum: 0, description: "En kötü durumdaki maliyet, USD mikro-cent." }
                   max_output_tokens: { type: integer, minimum: 1, description: Cevabın en fazla uzunluğu; tahmin buna göre yapıldı. }
                   selection: { $ref: "#/components/schemas/Selection" }
+                  web_search_off:
+                    type: [string, "null"]
+                    enum: [credit, model, unavailable, null]
+                    description: >
+                      Arama istendiği halde neden aranamayacağı. credit: max_cost aramaya yetmiyor.
+                      model: seçilen model aramayı desteklemiyor. unavailable: yayındaki sistem
+                      promptunda arama bölümü yok ya da soru aramaya yer bırakmayacak kadar uzun.
+                      Arama istenmediyse ya da açıksa null.
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422":
@@ -966,7 +983,7 @@ paths:
         Son soru yine de sığmıyorsa 422 context_too_long döner; tahminden geçen istekte bu,
         ancak model o arada değiştiyse olur. Bunlar geçerse 200 hemen döner. Bundan sonraki her sonuç, sağlayıcı
         hataları dahil, akıştaki bir olayla bildirilir. Olaylar: delta (yeni metin
-        parçası), sonra tek bir done ya da error. Bağlantı ara sunucularda kapanmasın
+        parçası) ve search (web aramasının durumu), sonra tek bir done ya da error. Bağlantı ara sunucularda kapanmasın
         diye 15 saniyede bir ": ping" yorum satırı gönderilir.
 
         Model hata verirse yalnızca ilk delta gönderilmeden önce yeniden denenir.
@@ -990,6 +1007,9 @@ paths:
         akış sırasında düzenli aralıklarla (öneri: yarım saniyede bir). İşaret akış
         başlamadan konduysa sağlayıcı hiç çağrılmaz ve akış sıfır token'lı bir done
         olayıyla (finish_reason cancelled) biter.
+
+        Web araması başladıktan sonra gelen hatada aynı model de yedek de denenmez. Aramanın
+        ücreti alınmış olabilir, ikinci deneme onu bir kez daha ödetirdi (ADR 0017).
 
         Aynı message_id için ikinci bir istek gelirse yeni cevap üretilmez, 409
         completion_exists döner. Kullanılan message_id'ler bir gün Redis'te tutulur
@@ -1016,7 +1036,7 @@ paths:
       responses:
         "200":
           description: >
-            Akan cevap. Her olayın data alanı JSON'dur: delta için CompletionDelta,
+            Akan cevap. Her olayın data alanı JSON'dur: delta için CompletionDelta, search için CompletionSearch,
             done için CompletionDone, error için CompletionError.
           content:
             text/event-stream:
@@ -1490,6 +1510,7 @@ components:
         fallback_model_id: { type: [string, "null"], format: uuid, description: Elle seçimde ve yedeği olmayan kuralda null. }
         task_type: { type: [string, "null"], description: Tahmin edilmediyse null. }
         classifier_version: { type: string, examples: [none, rules-v0] }
+        web_search: { type: boolean, default: false, description: "Cevap internette arayabilir mi? Rezerv buna göre ayrıldı." }
 
     Usage:
       type: object
@@ -1497,7 +1518,7 @@ components:
         Kullanım ve maliyet. Alanlar message.completed olayındaki aynı adlı
         alanlarla birebir aynıdır. latency_ms de olaya konur. Tutarlar USD mikro-cent'tir.
         Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir.
-      required: [model_id, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens, input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort, reasoning_tokens]
+      required: [model_id, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens, input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort, reasoning_tokens, web_search_calls, web_search_cost, web_search_per_call]
       properties:
         model_id: { type: string, format: uuid, description: Cevabı gerçekten üreten (ya da hata veren) model. }
         input_tokens: { type: integer, minimum: 0 }
@@ -1509,6 +1530,9 @@ components:
         cache_read_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         cache_write_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         cost: { type: integer, format: int64, minimum: 0 }
+        web_search_calls: { type: integer, minimum: 0, description: "Ücreti alınan web araması sayısı. Bitip bitmediği bilinmeyen arama sayılmaz, onun tahmini platform_cost'tadır." }
+        web_search_cost: { type: integer, format: int64, minimum: 0, description: "Aramaların ücreti. cost'un içindedir, ona ayrıca eklenmez." }
+        web_search_per_call: { type: [integer, "null"], format: int64, minimum: 0, description: Bir aramanın bu isteğe uygulanan fiyatı. Arama yapılmadıysa null. }
         platform_cost: { $ref: "#/components/schemas/PlatformCost" }
         cost_notes: { $ref: "#/components/schemas/CostNotes" }
         usage_estimated: { type: boolean, description: Token sayılarını sağlayıcı vermediyse true. O zaman sayıları model servisi ya da LiteLLM metinden tahmin etmiştir. }
@@ -1535,14 +1559,17 @@ components:
         Hatayla biten cevabın kullanımı. Alanlar message.failed olayındakilerle aynıdır.
         Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir.
         Sağlayıcıya hiç ulaşılamadıysa token ve fiyat alanları null, maliyet 0 olur.
-      required: [model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort]
+      required: [model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort, web_search_calls, web_search_cost, web_search_per_call]
       properties:
         model_id: { type: string, format: uuid, description: Hata veren model; iki model de denendiyse son denenen. }
         input_tokens: { type: [integer, "null"], minimum: 0 }
         output_tokens: { type: [integer, "null"], minimum: 0 }
         input_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         output_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
-        cost: { type: integer, format: int64, minimum: 0, description: "Gelen metnin ücreti, kullanıcıdan alınmaz. Metin gelmediyse 0'dır, tahmini tutar platform_cost'tadır." }
+        cost: { type: integer, format: int64, minimum: 0, description: "Gelen metnin ve biten web aramalarının ücreti, kullanıcıdan alınmaz. Metin gelmediyse yalnızca aramaların ücretidir, tahmini tutar platform_cost'tadır." }
+        web_search_calls: { type: integer, minimum: 0, description: "Ücreti alınan web araması sayısı. Bitip bitmediği bilinmeyen arama sayılmaz, onun tahmini platform_cost'tadır." }
+        web_search_cost: { type: integer, format: int64, minimum: 0, description: "Aramaların ücreti. cost'un içindedir, ona ayrıca eklenmez." }
+        web_search_per_call: { type: [integer, "null"], format: int64, minimum: 0, description: Bir aramanın bu isteğe uygulanan fiyatı. Arama yapılmadıysa null. }
         platform_cost: { $ref: "#/components/schemas/PlatformCost" }
         cost_notes: { $ref: "#/components/schemas/CostNotes" }
         usage_estimated: { type: boolean }
@@ -1579,7 +1606,7 @@ components:
       description: >
         Bir cevabın harcaması. Alanlar message.failed olayındakilerle aynıdır. Metin gelmediyse
         token ve fiyat alanları null olur.
-      required: [state, model_id, fallback_from_model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, system_prompt_version, reasoning_effort]
+      required: [state, model_id, fallback_from_model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, system_prompt_version, reasoning_effort, web_search_calls, web_search_cost, web_search_per_call]
       properties:
         state: { type: string, enum: [running, finished] }
         model_id: { type: string, format: uuid }
@@ -1596,6 +1623,9 @@ components:
         system_prompt_version: { type: string }
         reasoning_effort:
           anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
+        web_search_calls: { type: integer, minimum: 0 }
+        web_search_cost: { type: integer, format: int64, minimum: 0 }
+        web_search_per_call: { type: [integer, "null"], format: int64, minimum: 0 }
 
     MediaCostRequest:
       type: object
@@ -1674,14 +1704,44 @@ components:
       properties:
         text: { type: string }
 
+    CompletionSearch:
+      type: object
+      description: >
+        Web aramasının durumu. Yalnızca arama açık olan cevapta gelir, ilk delta'dan önce de
+        sonra da gelebilir. Bir cevapta en çok iki arama olur, ikisi de ayrı bildirilir. Aranan
+        metin bu olayda yoktur ve log'a da yazılmaz.
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [started, done, failed]
+          description: "started: arama başladı. done: arama bitti. failed: arama sonuç vermedi, model aramasız devam eder."
+
+    WebSource:
+      type: object
+      description: >
+        Cevabın dayandığı web sayfası. Adres yalnızca http ya da https olur. Sağlayıcının adrese
+        eklediği izleme parametreleri (utm_) silinir.
+      required: [url, title]
+      properties:
+        url: { type: string, maxLength: 2048 }
+        title: { type: string, maxLength: 300, description: Sayfanın başlığı. Sağlayıcı vermediyse sitenin adı. }
+
     CompletionDone:
       description: Cevap bitti ya da durduruldu. Maliyet kullanıcıdan alınır.
       allOf:
         - $ref: "#/components/schemas/Usage"
         - type: object
-          required: [finish_reason]
+          required: [finish_reason, sources]
           properties:
             finish_reason: { type: string, enum: [stop, length, cancelled, content_filter] }
+            sources:
+              type: array
+              maxItems: 20
+              description: >
+                Cevabın kaynakları, metindeki sıralarıyla. Aynı adres bir kez yazılır. Arama
+                yapıldığı halde boş olabilir, sağlayıcı her aramada kaynak vermiyor.
+              items: { $ref: "#/components/schemas/WebSource" }
 
     CompletionError:
       description: >

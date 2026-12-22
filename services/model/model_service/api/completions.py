@@ -42,8 +42,10 @@ from model_service.domain.selection import (
     ModelNotAvailableError,
     ReasoningEffort,
     RoutingUnavailableError,
+    SearchOff,
     SelectionMode,
 )
+from model_service.domain.web_search import SearchStep
 from model_service.ports.cancellations import CancellationsUnavailableError
 from model_service.ports.claims import ClaimsUnavailableError
 from model_service.ports.spendings import SpendingsUnavailableError
@@ -73,6 +75,7 @@ class EstimateRequest(BaseModel):
     messages: Annotated[list[HistoryMessage], Field(min_length=1)]
     max_output_tokens: Annotated[int, Field(ge=1)] | None = None
     max_cost: Annotated[_Int64, Field(ge=0, le=2**63 - 1)] | None = None
+    web_search: bool = False
 
     @field_validator("requested_model_id")
     @classmethod
@@ -93,6 +96,7 @@ class SelectionBody(BaseModel):
     fallback_model_id: uuid.UUID | None
     task_type: str | None
     classifier_version: str
+    web_search: bool = False
 
 
 class EstimateResult(BaseModel):
@@ -101,6 +105,7 @@ class EstimateResult(BaseModel):
     estimated_cost: _Int64
     max_output_tokens: int
     selection: SelectionBody
+    web_search_off: SearchOff | None
 
 
 class CompletionBody(BaseModel):
@@ -118,11 +123,25 @@ class CompletionBody(BaseModel):
             fallback_model_id=self.selection.fallback_model_id,
             max_output_tokens=self.max_output_tokens,
             deadline_at=self.deadline_at,
+            web_search=self.selection.web_search,
         )
 
 
 class DeltaData(BaseModel):
     text: str
+
+
+class SearchData(BaseModel):
+    """Aramanın durumu. Aranan metin gönderilmez."""
+
+    status: Literal["started", "done", "failed"]
+
+
+class SourceData(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    url: str
+    title: str
 
 
 class _ResultData(BaseModel):
@@ -141,6 +160,9 @@ class _ResultData(BaseModel):
     classifier_version: str
     system_prompt_version: str
     reasoning_effort: ReasoningEffort | None
+    web_search_calls: int
+    web_search_cost: int
+    web_search_per_call: int | None
 
 
 def _result_fields(
@@ -156,6 +178,9 @@ def _result_fields(
         "latency_ms": result.latency_ms,
         "system_prompt_version": result.system_prompt_version,
         "reasoning_effort": result.reasoning_effort,
+        "web_search_calls": result.search.calls,
+        "web_search_cost": result.search.cost,
+        "web_search_per_call": result.search.per_call,
         **selection.model_dump(
             include={"selection_mode", "requested_model_id", "task_type", "classifier_version"}
         ),
@@ -173,14 +198,16 @@ class DoneData(_ResultData):
     output_per_mtok: int
     cache_read_per_mtok: int | None
     cache_write_per_mtok: int | None
+    sources: list[SourceData]
 
     @classmethod
     def of(cls, done: CompletionDone, selection: SelectionBody) -> Self:
         return cls.model_validate(
-            _result_fields(done, selection)
-            | dataclasses.asdict(done.usage)
+            dataclasses.asdict(done.usage)
             | dataclasses.asdict(done.price)
-            | {"finish_reason": done.finish_reason}
+            # Sonra gelir: fiyattaki arama ücreti, arama yapılmadıysa null olarak döner.
+            | _result_fields(done, selection)
+            | {"finish_reason": done.finish_reason, "sources": list(done.sources)}
         )
 
 
@@ -225,12 +252,17 @@ class CompletionSpendingBody(BaseModel):
     latency_ms: int
     system_prompt_version: str
     reasoning_effort: ReasoningEffort | None
+    web_search_calls: int
+    web_search_cost: _Int64
+    web_search_per_call: _Int64 | None
 
 
 def _to_sse(event: CompletionEvent, selection: SelectionBody) -> ServerSentEvent:
     match event:
         case TextChunk():
             return ServerSentEvent(event="delta", data=DeltaData(text=event.text))
+        case SearchStep():
+            return ServerSentEvent(event="search", data=SearchData(status=event.status))
         case CompletionDone():
             return ServerSentEvent(event="done", data=DoneData.of(event, selection))
         case CompletionFailed():
@@ -257,6 +289,7 @@ def estimate_router(estimate_completion: EstimateCompletion) -> APIRouter:
                 body.requested_model_id,
                 texts,
                 AnswerLimits(body.max_output_tokens, body.max_cost),
+                web_search=body.web_search,
             )
         except ModelNotAvailableError:
             raise ProblemError(422, "model_not_available") from None
