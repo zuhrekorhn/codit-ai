@@ -4,6 +4,9 @@ from collections.abc import Sequence
 
 from model_service.domain.pricing import estimate_input_tokens, estimate_message_tokens
 
+# Geçmiş dolunca sınırın sekizde biri birden boşalır.
+CHUNKS = 8
+
 
 class ContextTooLongError(Exception):
     """Son soru ve en uzun cevap, modelin bağlam penceresine tek başına bile sığmıyor."""
@@ -13,12 +16,27 @@ def messages_to_drop(texts: Sequence[str], max_input_tokens: int) -> int:
     """Geçmiş sınıra sığsın diye baştan kaç mesajın çıkacağını söyler.
 
     Soru ve cevabı birlikte çıkar, yoksa modele art arda iki soru giderdi. Son soru hep kalır.
+
+    Sağlayıcı, başı önceki istekle aynı olan metni önbellekten ucuza okur. Her soruda baştan bir
+    çift çıksaydı baş her seferinde değişirdi. Bu yüzden sınırı aşan miktar sabit bir parçanın
+    katına yuvarlanır. Sohbet uzarken parça dolana kadar hep aynı mesajlar çıkmış olur.
     """
-    total = estimate_input_tokens(texts)
-    dropped = 0
-    while total > max_input_tokens:
-        if dropped + 2 >= len(texts):
-            raise ContextTooLongError
-        total -= sum(estimate_message_tokens(text) for text in texts[dropped : dropped + 2])
-        dropped += 2
+    excess = estimate_input_tokens(texts) - max_input_tokens
+    if excess <= 0:
+        return 0
+    chunk = max(1, max_input_tokens // CHUNKS)
+    rounded = -(-excess // chunk) * chunk
+    # Kısa sohbette yuvarlanan miktar son soruyu da götürebilir. O zaman yetecek kadarı çıkar.
+    dropped = _pairs_worth(texts, rounded) or _pairs_worth(texts, excess)
+    if dropped is None:
+        raise ContextTooLongError
     return dropped
+
+
+def _pairs_worth(texts: Sequence[str], tokens: int) -> int | None:
+    """Baştan en az bu kadar token tutan çiftlerin mesaj sayısı. Son soruya kadar yetmezse None."""
+    for dropped in range(2, len(texts), 2):
+        tokens -= sum(estimate_message_tokens(text) for text in texts[dropped - 2 : dropped])
+        if tokens <= 0:
+            return dropped
+    return None

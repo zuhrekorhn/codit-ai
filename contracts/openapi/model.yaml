@@ -2541,7 +2541,9 @@ components:
         sıranın kullanıcı mesajı sonrakiyle birleştirilir) ve assistant içeriği boş
         olmaz. chat geçmişin tamamını gönderir. Geçmiş modelin bağlam penceresine
         sığmazsa model servisi en eski mesajları user + assistant çifti olarak çıkarır,
-        böylece sıra bozulmaz. Son soru her zaman kalır. Çıkan mesajlar silinmez,
+        böylece sıra bozulmaz. Çıkan miktar pencerenin sekizde birinin katına yuvarlanır, yani
+        geçmişin başı her soruda değil seyrek değişir ve sağlayıcının önbelleği bozulmaz. Bunun
+        için yer kalmıyorsa yalnızca sığacak kadarı çıkar. Son soru her zaman kalır. Çıkan mesajlar silinmez,
         yalnızca modele gitmez.
       minItems: 1
       items:
