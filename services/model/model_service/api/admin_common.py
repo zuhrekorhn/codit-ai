@@ -46,6 +46,7 @@ from model_service.domain.price_history import (
     PriceNotFoundError,
     ValidFromInPastError,
 )
+from model_service.domain.provider_change import ProviderInUseError
 from model_service.domain.system_prompt import (
     AlreadyLiveError,
     EvalLockedError,
@@ -102,6 +103,12 @@ def problems() -> Iterator[None]:
     except ModelInUseError as error:
         extra = {"used_in_rules": list(error.task_types)}
         raise ProblemError(409, "model_in_use", extra=extra) from None
+    except ProviderInUseError as error:
+        used = [
+            {"model_id": str(model.id), "used_in_rules": list(model.used_in_rules)}
+            for model in error.models
+        ]
+        raise ProblemError(409, "provider_in_use", extra={"models": used}) from None
     except ImageOptionsIncompleteError as error:
         rows = [{"aspect": aspect, "quality": quality} for aspect, quality in error.rows]
         raise ProblemError(422, "image_options_incomplete", extra={"rows": rows}) from None

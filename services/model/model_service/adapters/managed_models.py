@@ -29,8 +29,10 @@ from model_service.domain.managed_model import (
     NewModel,
     Price,
     PriceAmounts,
+    Provider,
 )
 from model_service.domain.price_history import PriceExistsError
+from model_service.domain.provider_change import ProviderChange
 from model_service.domain.selection import ModelKind, ModelStatus
 
 # Benzersizlik kuralının adı ve karşılığı olan hata (tables.py).
@@ -49,6 +51,7 @@ _AUDITED = (
     "max_output_tokens",
     "reasoning_effort",
     "status",
+    "closed_with_provider",
 )
 _CHANGEABLE = (*_AUDITED, "activated_at", "deactivated_at")
 
@@ -121,31 +124,62 @@ class SqlManagedModels:
             after = apply(before)
             if after == before:
                 return before
-            try:
-                await session.execute(
-                    update(models)
-                    .where(models.c.id == model_id)
-                    .values(updated_at=func.now(), **_fields(after, _CHANGEABLE))
-                )
-            except IntegrityError as error:
-                raise constraint_error(error) from None
-            audited_before, audited_after = _fields(before, _AUDITED), _fields(after, _AUDITED)
-            if after.image_options != before.image_options:
-                await _replace_image_options(session, actor, model_id, after.image_options)
-                audited_before["image_options"] = _option_fields(before.image_options)
-                audited_after["image_options"] = _option_fields(after.image_options)
-            await write_audit_log(
-                session,
-                audit_logs,
-                actor_user_id=actor.user_id,
-                actor_roles=actor.roles,
-                action=action,
-                target_type="model",
-                target_id=str(model_id),
-                before=audited_before,
-                after=audited_after,
-            )
+            await _write(session, actor, action, before, after)
             return await _load_one(session, model_id)
+
+    async def change_provider(
+        self,
+        actor: Actor,
+        provider: Provider,
+        action: str,
+        apply: Callable[[list[ManagedModel]], ProviderChange],
+    ) -> ProviderChange:
+        async with AsyncSession(self._engine) as session, session.begin():
+            # Kural yazan uç da satırları kimlik sırasıyla kilitler, ikisi birbirini kilitlemez.
+            # Kurallar change'deki gibi kilitten sonra okunur.
+            await session.execute(
+                select(models.c.id)
+                .where(models.c.provider == provider)
+                .order_by(models.c.id)
+                .with_for_update()
+            )
+            before = {
+                model.id: model for model in await _load(session, models.c.provider == provider)
+            }
+            change = apply(list(before.values()))
+            for model in change.changed:
+                await _write(session, actor, action, before[model.id], model)
+            return change
+
+
+async def _write(
+    session: AsyncSession, actor: Actor, action: str, before: ManagedModel, after: ManagedModel
+) -> None:
+    """Modelin yeni halini ve denetim kaydını yazar. Satırı çağıran kilitlemiştir."""
+    try:
+        await session.execute(
+            update(models)
+            .where(models.c.id == after.id)
+            .values(updated_at=func.now(), **_fields(after, _CHANGEABLE))
+        )
+    except IntegrityError as error:
+        raise constraint_error(error) from None
+    audited_before, audited_after = _fields(before, _AUDITED), _fields(after, _AUDITED)
+    if after.image_options != before.image_options:
+        await _replace_image_options(session, actor, after.id, after.image_options)
+        audited_before["image_options"] = _option_fields(before.image_options)
+        audited_after["image_options"] = _option_fields(after.image_options)
+    await write_audit_log(
+        session,
+        audit_logs,
+        actor_user_id=actor.user_id,
+        actor_roles=actor.roles,
+        action=action,
+        target_type="model",
+        target_id=str(after.id),
+        before=audited_before,
+        after=audited_after,
+    )
 
 
 async def _replace_image_options(
@@ -295,4 +329,5 @@ def _model(
         updated_at=row.updated_at,
         activated_at=row.activated_at,
         deactivated_at=row.deactivated_at,
+        closed_with_provider=row.closed_with_provider,
     )

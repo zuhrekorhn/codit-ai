@@ -49,6 +49,10 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
   display_name: { label: FIELD_TEXT.display_name.label, format: asWritten },
   code: { label: FIELD_TEXT.code.label, format: asWritten },
   status: { label: "Durum", format: (value: AdminModel["status"]) => STATUS_TEXT[value] },
+  closed_with_provider: {
+    label: "Sağlayıcısıyla birlikte kapatıldı",
+    format: (value: boolean) => (value ? "Evet" : "Hayır"),
+  },
   kind: { label: "Tür", format: (value: AdminModel["kind"]) => KIND_TEXT[value] },
   provider: {
     label: FIELD_TEXT.provider.label,

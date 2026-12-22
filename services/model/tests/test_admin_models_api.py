@@ -103,6 +103,7 @@ def test_model_fiyati_ve_kurallariyla_okunur(admin_client: TestClient) -> None:
         "image_options": [],
         "activated_at": "2026-12-01T00:00:00Z",
         "deactivated_at": None,
+        "closed_with_provider": False,
     }
 
 

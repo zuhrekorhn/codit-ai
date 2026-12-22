@@ -223,6 +223,7 @@ class AdminModelBody(BaseModel):
     updated_at: datetime
     activated_at: datetime | None
     deactivated_at: datetime | None
+    closed_with_provider: bool
 
     @classmethod
     def of(cls, model: ManagedModel) -> Self:

@@ -4,7 +4,8 @@ import uuid
 from collections.abc import Callable
 from typing import Protocol
 
-from model_service.domain.managed_model import Actor, ManagedModel, NewModel
+from model_service.domain.managed_model import Actor, ManagedModel, NewModel, Provider
+from model_service.domain.provider_change import ProviderChange
 from model_service.domain.selection import ModelKind, ModelStatus
 
 
@@ -37,5 +38,18 @@ class ManagedModels(Protocol):
 
         apply aynı modeli dönerse hiçbir şey yazılmaz, hata fırlatırsa hiçbir şey değişmez.
         Model yoksa ModelNotFoundError, geçit adı doluysa GatewayModelTakenError fırlatır.
+        """
+        ...
+
+    async def change_provider(
+        self,
+        actor: Actor,
+        provider: Provider,
+        action: str,
+        apply: Callable[[list[ManagedModel]], ProviderChange],
+    ) -> ProviderChange:
+        """Sağlayıcının bütün modellerini kilitler ve apply'ın değiştirdiklerini yazar.
+
+        Her model için action adıyla ayrı bir kayıt düşer. apply hata fırlatırsa hiçbiri değişmez.
         """
         ...

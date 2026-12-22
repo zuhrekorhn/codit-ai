@@ -12,6 +12,10 @@ import ProviderPage from "./[provider]/page";
 import Page from "./page";
 
 vi.mock("@/lib/admin", () => ({ loadAdmin: vi.fn() }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 const MODELS = [
   model({ id: "m1", provider: "openai", display_name: "Terra", used_in_rules: ["default"] }),

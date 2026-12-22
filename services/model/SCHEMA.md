@@ -197,12 +197,14 @@ erDiagram
 | `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
 | `activated_at` | timestamptz | evet | İlk kez aktif yapıldığı zaman. |
 | `deactivated_at` | timestamptz | evet | Pasifleştirildiği zaman. |
+| `closed_with_provider` | boolean | hayır | Sağlayıcısının bütün modelleriyle birlikte kapatıldıysa doğru. Sağlayıcı yeniden açılınca yalnızca bu modeller açılır. |
 
 Kurallar:
 
 - `code` benzersizdir (UNIQUE). `(gateway, gateway_model_name)` benzersizdir (UNIQUE).
 - `provider`, `gateway`, `kind`, `status` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
 - `status = inactive` ise `deactivated_at` dolu olmalıdır (CHECK).
+- `closed_with_provider` yalnızca pasif modelde doğru olabilir (CHECK).
 - Metin modelinde `context_window` ve `max_output_tokens` doludur, ikisi de pozitiftir ve `max_output_tokens` daha küçüktür. Diğer türlerde ikisi de boştur (CHECK).
 - `reasoning_effort` boş değilse yukarıdaki üç değerden biridir. Görsel ve video modelinde her zaman boştur (CHECK).
 - Model silinmez.
@@ -465,6 +467,12 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 1. Model bir kuralda birinci tercih ya da yedek olarak kullanılıyorsa pasifleştirme reddedilir. Admin'e hangi kurallarda kullanıldığı gösterilir ve önce yerine başka bir model seçmesi istenir.
 2. Kullanılmıyorsa model `inactive` olur, `deactivated_at` dolar ve `model.deactivated` olayı `tbl_outbox` tablosuna yazılır.
 3. Pasifleştirme yalnızca yeni seçimleri etkiler. O an akan cevaplar kesilmez.
+
+### Sağlayıcıyı toplu kapatma
+
+1. Sağlayıcının aktif modelleri tek transaction'da pasif olur ve `closed_with_provider` işaretini alır. Biri bile bir kuralda kullanılıyorsa hiçbiri kapanmaz.
+2. Sağlayıcı yeniden açılınca yalnızca işaretli modeller açılır. Önceden kapalı olanlar kapalı kalır.
+3. İşaretli bir modeli tek başına açmak ya da kapatmak işareti siler.
 
 ### Sistem promptu değişikliği
 

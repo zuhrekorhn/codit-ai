@@ -371,6 +371,51 @@ paths:
           description: Model bir kuralda kullanılıyor (model_in_use).
           content: { application/problem+json: { schema: { $ref: "#/components/schemas/ModelInUseProblem" } } }
 
+  /v1/admin/providers/{provider}/deactivate:
+    parameters:
+      - { $ref: "#/components/parameters/ProviderName" }
+    post:
+      operationId: adminDeactivateProvider
+      summary: Sağlayıcının bütün aktif modellerini kapatır (admin)
+      description: >
+        Aktif modeller tek transaction'da pasif olur ve closed_with_provider işaretini alır.
+        Test durumundaki ve zaten pasif olan modeller değişmez. Akan cevaplar kesilmez.
+
+        Modellerden biri bile bir yönlendirme kuralında kullanılıyorsa hiçbiri kapanmaz, 409
+        provider_in_use döner ve kullanılan modeller kurallarıyla listelenir. Satırlar
+        adminDeactivateModel'deki gibi kilitlenir, id sırasıyla. Her model için ayrı bir
+        model.deactivated denetim kaydı yazılır.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Kapatılan modeller. skipped hep boştur.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderChange" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "409":
+          description: Sağlayıcının modelleri kurallarda kullanılıyor (provider_in_use).
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProviderInUseProblem" } } }
+
+  /v1/admin/providers/{provider}/activate:
+    parameters:
+      - { $ref: "#/components/parameters/ProviderName" }
+    post:
+      operationId: adminActivateProvider
+      summary: Sağlayıcıyla birlikte kapatılan modelleri yeniden açar (admin)
+      description: >
+        Yalnızca closed_with_provider işaretli modelleri açar ve işaretlerini kaldırır. Önceden
+        kapalı olan modeller kapalı kalır. Boyut tablosu hazır olmayan görsel modeli açılamaz,
+        skipped listesinde döner ve diğer modelleri durdurmaz.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Açılan ve açılamayan modeller.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderChange" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
   /v1/admin/models/{model_id}/try:
     parameters:
       - { $ref: "#/components/parameters/ModelId" }
@@ -1595,11 +1640,17 @@ components:
       description: Sürüm, ör. v3.
       schema: { type: string, pattern: "^v[1-9][0-9]*$" }
 
+    ProviderName:
+      name: provider
+      in: path
+      required: true
+      schema: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake] }
+
   schemas:
     AdminModel:
       type: object
       description: Admin'in gördüğü model. Kullanıcının listesindeki ModelSummary'den fazlasını taşır.
-      required: [id, code, display_name, provider, gateway, gateway_model_name, kind, capabilities, context_window, max_output_tokens, reasoning_effort, status, current_price, used_in_rules, image_options, created_at, updated_at, activated_at, deactivated_at]
+      required: [id, code, display_name, provider, gateway, gateway_model_name, kind, capabilities, context_window, max_output_tokens, reasoning_effort, status, current_price, used_in_rules, image_options, created_at, updated_at, activated_at, deactivated_at, closed_with_provider]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -1629,6 +1680,11 @@ components:
         updated_at: { type: string, format: date-time }
         activated_at: { type: [string, "null"], format: date-time }
         deactivated_at: { type: [string, "null"], format: date-time }
+        closed_with_provider:
+          type: boolean
+          description: >
+            Model sağlayıcısının bütün modelleriyle birlikte kapatıldıysa true. Yalnızca pasif
+            modelde true olur. Model tek başına açılınca ya da kapatılınca false olur.
 
     ImageOption:
       type: object
@@ -1823,6 +1879,32 @@ components:
           required: [used_in_rules]
           properties:
             used_in_rules: { type: array, items: { type: string }, description: Görev türleri. }
+
+    ProviderChange:
+      type: object
+      required: [changed, skipped]
+      properties:
+        changed: { type: array, items: { type: string, format: uuid }, description: Durumu değişen modeller. }
+        skipped:
+          type: array
+          items: { type: string, format: uuid }
+          description: Boyut tablosu hazır olmadığı için açılamayan görsel modelleri.
+
+    ProviderInUseProblem:
+      description: provider_in_use hatası. Problem'e ek olarak kurallarda kullanılan modelleri taşır.
+      allOf:
+        - $ref: "common.yaml#/components/schemas/Problem"
+        - type: object
+          required: [models]
+          properties:
+            models:
+              type: array
+              items:
+                type: object
+                required: [model_id, used_in_rules]
+                properties:
+                  model_id: { type: string, format: uuid }
+                  used_in_rules: { type: array, items: { type: string }, description: Görev türleri. }
 
     ImageOptionsIncompleteProblem:
       description: >

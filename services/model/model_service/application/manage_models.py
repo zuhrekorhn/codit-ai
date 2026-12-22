@@ -5,13 +5,18 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from model_service.domain.image_options import ImageOption
-from model_service.domain.managed_model import Actor, ManagedModel, NewModel
+from model_service.domain.managed_model import Actor, ManagedModel, NewModel, Provider
 from model_service.domain.model_change import (
     ModelChanges,
     activated,
     changed,
     deactivated,
     with_image_options,
+)
+from model_service.domain.provider_change import (
+    ProviderChange,
+    provider_closed,
+    provider_opened,
 )
 from model_service.domain.selection import ModelKind, ModelStatus
 from model_service.ports.managed_models import ManagedModels
@@ -62,4 +67,17 @@ class ManageModels:
     async def deactivate(self, actor: Actor, model_id: uuid.UUID) -> ManagedModel:
         return await self._models.change(
             actor, model_id, "model.deactivated", lambda model: deactivated(model, self._clock())
+        )
+
+    async def open_provider(self, actor: Actor, provider: Provider) -> ProviderChange:
+        return await self._models.change_provider(
+            actor, provider, "model.activated", lambda found: provider_opened(found, self._clock())
+        )
+
+    async def close_provider(self, actor: Actor, provider: Provider) -> ProviderChange:
+        return await self._models.change_provider(
+            actor,
+            provider,
+            "model.deactivated",
+            lambda found: provider_closed(found, self._clock()),
         )

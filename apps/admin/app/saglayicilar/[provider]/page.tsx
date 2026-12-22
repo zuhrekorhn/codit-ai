@@ -6,6 +6,7 @@ import { LoadFailed } from "@/components/load-failed";
 import { Panel } from "@/components/panel";
 import { ProviderStatus } from "@/components/provider-card";
 import { ProviderModels } from "@/components/provider-models";
+import { ProviderSwitch } from "@/components/provider-switch";
 import { loadAdmin } from "@/lib/admin";
 import { rangeText } from "@/lib/date-range";
 import { PROVIDER_TEXT } from "@/lib/model-text";
@@ -41,6 +42,7 @@ export default async function Page({ params }: PageProps<"/saglayicilar/[provide
       back={{ href: HREF, name: "Sağlayıcılara dön" }}
       title={title}
       badge={<ProviderStatus summary={summary} />}
+      actions={<ProviderSwitch provider={provider} models={summary.models} />}
       description={provider === "fake" ? `${spent} Bu tutar gerçek para değil.` : spent}
     >
       {summary.models.length > 0 ? (

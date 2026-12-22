@@ -123,14 +123,18 @@ def activated(model: ManagedModel, now: datetime) -> ManagedModel:
     if model.kind == "image" and model.status != "active":
         _check_image_options(model, model.image_options, active=True)
     return replace(
-        model, status="active", activated_at=model.activated_at or now, deactivated_at=None
+        model,
+        status="active",
+        activated_at=model.activated_at or now,
+        deactivated_at=None,
+        closed_with_provider=False,
     )
 
 
 def deactivated(model: ManagedModel, now: datetime) -> ManagedModel:
-    """Zaten pasifse aynen döner."""
+    """Zaten pasifse pasif kalır, ama artık sağlayıcısıyla birlikte açılmaz."""
     if model.status == "inactive":
-        return model
+        return replace(model, closed_with_provider=False)
     if model.used_in_rules:
         raise ModelInUseError(model.used_in_rules)
     return replace(model, status="inactive", deactivated_at=now)
