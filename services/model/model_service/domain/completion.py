@@ -7,7 +7,7 @@ from typing import Literal
 from model_service.domain.extra_cost import CostNote
 from model_service.domain.pricing import TokenPrice
 from model_service.domain.selection import ReasoningEffort
-from model_service.domain.usage import TokenUsage
+from model_service.domain.usage import NO_SEARCH, SearchSpending, TokenUsage
 from model_service.domain.web_search import SearchStep, WebSource
 
 Role = Literal["user", "assistant"]
@@ -63,11 +63,17 @@ class CompletionDone:
     # cost'a eklenen, kullanıcıdan alınmayan tahmini tutar ve tutarın neden kesin olmadığı.
     platform_cost: int = 0
     cost_notes: tuple[CostNote, ...] = ()
+    search: SearchSpending = NO_SEARCH
+    # Metindeki sıralarıyla, her adres bir kez.
+    sources: tuple[WebSource, ...] = ()
 
 
 @dataclass(frozen=True)
 class CompletionFailed:
-    """Cevap hatayla bitti. Hiç metin gelmediyse usage ve price None, maliyet 0 olur."""
+    """Cevap hatayla bitti. Hiç metin gelmediyse usage ve price None olur.
+
+    O zaman maliyette yalnızca hatadan önce biten aramaların ücreti vardır.
+    """
 
     model_id: uuid.UUID
     fallback_from_model_id: uuid.UUID | None
@@ -83,6 +89,7 @@ class CompletionFailed:
     # cost'a eklenen, kullanıcıdan alınmayan tahmini tutar ve tutarın neden kesin olmadığı.
     platform_cost: int = 0
     cost_notes: tuple[CostNote, ...] = ()
+    search: SearchSpending = NO_SEARCH
 
 
 # Hatanın türü. Ne yapılacağına bu tür karar verir (SCHEMA.md, "Yedek modele geçiş").

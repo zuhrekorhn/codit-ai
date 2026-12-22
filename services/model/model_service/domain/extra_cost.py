@@ -76,6 +76,20 @@ class ExtraCost:
         left = max(max_output_tokens - usage.output_tokens, 0)
         self._add(0, usage.input_tokens, price, thinking, left)
 
+    def add_search(
+        self, hidden_tokens: int, unfinished: int, input_tokens: int, price: TokenPrice
+    ) -> None:
+        """Arama açıkken sayısı gelmeyen cevap.
+
+        hidden_tokens sağlayıcının aramayla birlikte girişe eklediği, bizim görmediğimiz metindir.
+        Biten aramanın ücreti cost'tadır. Bitmeyenin ücretinin alındığı kesin değildir.
+        """
+        if unfinished:
+            self._notes.add("cost_unknown")
+        price = price.for_input(input_tokens + hidden_tokens)
+        fee = unfinished * (price.web_search_per_call or 0)
+        self.total += fee + token_cost((hidden_tokens, price.input_per_mtok))
+
     def add_reported(self, usage: TokenUsage, effort: ReasoningEffort | None) -> None:
         """Sayılarını sağlayıcının gönderdiği cevap. Tahmin eklenmez, toplam gerçektir.
 

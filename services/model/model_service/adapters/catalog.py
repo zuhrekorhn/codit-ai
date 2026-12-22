@@ -8,6 +8,7 @@ from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from model_service.adapters.tables import model_prices, models, routing_rules
+from model_service.domain.managed_model import WEB_SEARCH
 from model_service.domain.pricing import LongInputPrice, TokenPrice
 from model_service.domain.selection import CatalogModel, RoutingRule
 
@@ -57,6 +58,7 @@ async def _load(session: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UU
             max_output_tokens=row.max_output_tokens,
             reasoning_effort=row.reasoning_effort,
             prices=tuple(prices[row.id]),
+            can_search=WEB_SEARCH in row.capabilities,
         )
         for row in rows
     }

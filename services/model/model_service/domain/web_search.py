@@ -4,8 +4,18 @@ from dataclasses import dataclass
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
+from model_service.domain.pricing import SEARCH_PROMPT_TOKENS
+
 # Bir cevapta yapılabilecek en çok arama.
 MAX_SEARCHES = 2
+# Rezervde aramalar için ayrılan giriş: sonuçların metni ve promptun arama bölümü.
+SEARCH_INPUT_TOKENS = MAX_SEARCHES * 8_000 + SEARCH_PROMPT_TOKENS
+# Arama aracı açıkken sağlayıcının her isteğe eklediği giriş ve bir aramanın getirdiği metin.
+# 22 Aralık 2026'da GPT-6 Luna ile ölçtüm. Yalnızca sayısı gelmeyen cevabın tahmininde kullanılır.
+SEARCH_TOOL_TOKENS = 4_400
+SEARCH_RESULT_TOKENS = 4_000
+# Bir cevapta gösterilen en çok kaynak.
+MAX_SOURCES = 20
 MAX_URL_LENGTH = 2048
 MAX_TITLE_LENGTH = 300
 
@@ -48,6 +58,36 @@ class WebSource:
             return None
         title = " ".join(title.split())[:MAX_TITLE_LENGTH]
         return cls(url, title or host[:MAX_TITLE_LENGTH])
+
+
+class SearchLog:
+    """Bir cevaptaki aramaları ve kaynakları akış sürerken toplar."""
+
+    def __init__(self) -> None:
+        self.started = 0
+        self.billed = 0
+        self._ended = 0
+        # Sözlük hem sırayı korur hem aynı adresi bir kez tutar.
+        self._sources: dict[str, WebSource] = {}
+
+    @property
+    def unfinished(self) -> int:
+        """Sonucu gelmemiş aramalar. Ücretlerinin alınıp alınmadığı bilinmez."""
+        return max(self.started - self._ended, 0)
+
+    @property
+    def sources(self) -> tuple[WebSource, ...]:
+        return tuple(self._sources.values())[:MAX_SOURCES]
+
+    def add_step(self, step: SearchStep) -> None:
+        if step.status == "started":
+            self.started += 1
+            return
+        self._ended += 1
+        self.billed += step.is_billed
+
+    def add_source(self, source: WebSource) -> None:
+        self._sources.setdefault(source.url, source)
 
 
 def _without_tracking(url: str) -> str:

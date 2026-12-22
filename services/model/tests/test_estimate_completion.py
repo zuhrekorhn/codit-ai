@@ -13,7 +13,7 @@ import pytest
 
 from model_service.application.estimate_completion import EstimateCompletion
 from model_service.domain.history import ContextTooLongError
-from model_service.domain.pricing import TokenPrice
+from model_service.domain.pricing import LongInputPrice, TokenPrice
 from model_service.domain.selection import (
     AnswerLimits,
     CatalogModel,
@@ -22,7 +22,9 @@ from model_service.domain.selection import (
     ModelNotAvailableError,
     RoutingRule,
     RoutingUnavailableError,
+    SelectionMode,
 )
+from model_service.domain.system_prompt import SystemPrompt
 
 pytestmark = pytest.mark.anyio
 NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
@@ -73,24 +75,39 @@ class InMemoryCatalog:
         return self._rules.get(task_type)
 
 
+class FixedPrompt:
+    def __init__(self, prompt: SystemPrompt | None) -> None:
+        self._prompt = prompt
+
+    async def live(self) -> SystemPrompt | None:
+        return self._prompt
+
+
+PROMPT = SystemPrompt("v1", "Kısa yaz.", "Bugün {tarih}.")
+
+
 async def _auto(
     primary: CatalogModel, fallback: CatalogModel | None = None, texts: Sequence[str] = TEXTS
 ) -> Estimate:
     catalog = InMemoryCatalog(default=RoutingRule(primary, fallback))
-    return await EstimateCompletion(catalog, clock=lambda: NOW)("auto", None, texts)
+    return await EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)(
+        "auto", None, texts
+    )
 
 
 async def _limited(
     primary: CatalogModel, fallback: CatalogModel | None = None, **limits: int
 ) -> Estimate:
     catalog = InMemoryCatalog(default=RoutingRule(primary, fallback))
-    estimate = EstimateCompletion(catalog, clock=lambda: NOW)
+    estimate = EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)
     return await estimate("auto", None, TEXTS, AnswerLimits(**limits))
 
 
 async def _manual(model: CatalogModel) -> Estimate:
     catalog = InMemoryCatalog(model, default=RoutingRule(EXPENSIVE, None))
-    return await EstimateCompletion(catalog, clock=lambda: NOW)("manual", model.id, TEXTS)
+    return await EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)(
+        "manual", model.id, TEXTS
+    )
 
 
 async def test_otomatik_secim_default_kuralini_kullanir() -> None:
@@ -120,7 +137,7 @@ async def test_aktif_metin_modeli_olmayan_elle_secilemez(model: CatalogModel) ->
 
 async def test_katalogda_olmayan_model_elle_secilemez() -> None:
     with pytest.raises(ModelNotAvailableError):
-        await EstimateCompletion(InMemoryCatalog(), clock=lambda: NOW)(
+        await EstimateCompletion(InMemoryCatalog(), FixedPrompt(PROMPT), clock=lambda: NOW)(
             "manual", uuid.uuid4(), TEXTS
         )
 
@@ -128,7 +145,9 @@ async def test_katalogda_olmayan_model_elle_secilemez() -> None:
 async def test_deneme_kendi_kuralini_kullanir() -> None:
     catalog = InMemoryCatalog(default=RoutingRule(EXPENSIVE, None), trial=RoutingRule(CHEAP, None))
 
-    result = await EstimateCompletion(catalog, clock=lambda: NOW)("trial", None, TEXTS)
+    result = await EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)(
+        "trial", None, TEXTS
+    )
 
     assert result.selection.primary_model_id == CHEAP.id
     assert (result.selection.selection_mode, result.selection.task_type) == ("trial", None)
@@ -137,14 +156,18 @@ async def test_deneme_kendi_kuralini_kullanir() -> None:
 async def test_deneme_kurali_yoksa_default_kullanilir() -> None:
     catalog = InMemoryCatalog(default=RoutingRule(CHEAP, None))
 
-    result = await EstimateCompletion(catalog, clock=lambda: NOW)("trial", None, TEXTS)
+    result = await EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)(
+        "trial", None, TEXTS
+    )
 
     assert result.selection.primary_model_id == CHEAP.id
 
 
 async def test_hic_kural_yoksa_secim_yapilamaz() -> None:
     with pytest.raises(RoutingUnavailableError):
-        await EstimateCompletion(InMemoryCatalog(), clock=lambda: NOW)("auto", None, TEXTS)
+        await EstimateCompletion(InMemoryCatalog(), FixedPrompt(PROMPT), clock=lambda: NOW)(
+            "auto", None, TEXTS
+        )
 
 
 @pytest.mark.parametrize("model", [INACTIVE, IMAGE, UNPRICED], ids=["pasif", "gorsel", "fiyatsiz"])
@@ -296,8 +319,115 @@ async def test_kisa_cevap_istemek_kirpilan_gecmisi_degistirmez() -> None:
     model = _model(_price(1, 2), window=1_512)
     texts = ["a" * 200, "b" * 200, "abcd"]
     catalog = InMemoryCatalog(default=RoutingRule(model, None))
-    estimate = EstimateCompletion(catalog, clock=lambda: NOW)
+    estimate = EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)
 
     result = await estimate("auto", None, texts, AnswerLimits(max_output_tokens=600))
 
     assert result.estimated_cost == 171_200
+
+
+# Aramalı model: bir arama 1.000.000. Rezervde iki arama ve 16.500 token ek giriş vardır.
+SEARCHING = dataclasses.replace(
+    CHEAP,
+    id=uuid.uuid4(),
+    prices=(dataclasses.replace(_price(1, 2), web_search_per_call=1_000_000),),
+    can_search=True,
+)
+
+
+async def _searching(
+    primary: CatalogModel = SEARCHING,
+    fallback: CatalogModel | None = None,
+    prompt: SystemPrompt | None = PROMPT,
+    mode: SelectionMode = "auto",
+    texts: Sequence[str] = TEXTS,
+    max_cost: int | None = None,
+) -> Estimate:
+    catalog = InMemoryCatalog(default=RoutingRule(primary, fallback))
+    estimate = EstimateCompletion(catalog, FixedPrompt(prompt), clock=lambda: NOW)
+    return await estimate(mode, None, texts, AnswerLimits(max_cost=max_cost), web_search=True)
+
+
+@pytest.mark.parametrize("mode", ["auto", "trial"])
+async def test_aramali_rezerv_iki_aramayi_ve_getirecekleri_metni_kapsar(
+    mode: SelectionMode,
+) -> None:
+    result = await _searching(mode=mode)
+
+    assert (result.selection.web_search, result.web_search_off) == (True, None)
+    # (512 + 16.500) x 100 + 1.000 x 200 + 2 x 1.000.000.
+    assert result.estimated_cost == 3_901_200
+
+
+async def test_arama_istenmezse_rezerv_degismez() -> None:
+    result = await _auto(SEARCHING)
+
+    assert (result.selection.web_search, result.web_search_off) == (False, None)
+    assert result.estimated_cost == 251_200
+
+
+@pytest.mark.parametrize(
+    ("model", "prompt", "reason"),
+    [
+        (CHEAP, PROMPT, "model"),
+        (dataclasses.replace(CHEAP, can_search=True), PROMPT, "model"),
+        (SEARCHING, SystemPrompt("v1", "Kısa yaz."), "unavailable"),
+        (SEARCHING, None, "unavailable"),
+    ],
+    ids=["yetenek_yok", "fiyat_yok", "arama_bolumu_yok", "prompt_yok"],
+)
+async def test_aranamayan_cevap_aramasiz_hesaplanir(
+    model: CatalogModel, prompt: SystemPrompt | None, reason: str
+) -> None:
+    result = await _searching(model, prompt=prompt)
+
+    assert (result.selection.web_search, result.web_search_off) == (False, reason)
+    assert result.estimated_cost == 251_200
+
+
+async def test_arama_ucreti_unutulmus_zam_yaklasirken_aranmaz() -> None:
+    soon = _price(1, 2, NOW + timedelta(minutes=1))
+
+    result = await _searching(dataclasses.replace(SEARCHING, prices=(*SEARCHING.prices, soon)))
+
+    assert result.web_search_off == "model"
+
+
+async def test_kredi_aramaya_yetmezse_cevap_aramasiz_verilir() -> None:
+    enough = await _searching(max_cost=3_901_200)
+    short = await _searching(max_cost=3_901_199)
+
+    assert enough.selection.web_search
+    assert (short.selection.web_search, short.web_search_off) == (False, "credit")
+    assert (short.estimated_cost, short.max_output_tokens) == (251_200, 1_000)
+
+
+async def test_kredi_aramasiz_cevaba_da_yetmezse_istek_reddedilir() -> None:
+    with pytest.raises(CostLimitTooLowError):
+        await _searching(max_cost=100)
+
+
+async def test_aramaya_yer_yoksa_cevap_aramasiz_verilir() -> None:
+    # Soru 512 ve cevap 1.000 token, ikisi 10.000'e sığar. Aramanın 16.500 token'ı sığmaz.
+    result = await _searching(dataclasses.replace(SEARCHING, context_window=10_000))
+
+    assert (result.selection.web_search, result.web_search_off) == (False, "unavailable")
+
+
+async def test_aramayi_bilmeyen_yedek_secimde_kalir_ve_aramasiz_hesaplanir() -> None:
+    result = await _searching(fallback=EXPENSIVE)
+
+    assert result.selection.web_search
+    assert result.selection.fallback_model_id == EXPENSIVE.id
+    # Yedeğin aramasız tutarı 1.653.600, aramalı ana model ondan pahalıdır.
+    assert result.estimated_cost == 3_901_200
+
+
+async def test_aramanin_metni_uzun_giris_sinirina_girer() -> None:
+    long = LongInputPrice(10_000, 200_000_000, 400_000_000, None, None)
+    price = dataclasses.replace(SEARCHING.prices[0], long_input=long)
+
+    result = await _searching(dataclasses.replace(SEARCHING, prices=(price,)))
+
+    # 17.012 x 200 + 1.000 x 400 + 2 x 1.000.000.
+    assert result.estimated_cost == 5_802_400

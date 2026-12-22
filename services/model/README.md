@@ -199,6 +199,7 @@ Son olaydaki `cost` cevabın kendi tutarıdır, kullanıcının kredisi ona gör
 | Sağlayıcı metin gelmeden çöktü (`504` dışındaki `5xx`) | giriş |
 | Model sustu, süre doldu ya da bağlantı metin gelmeden koptu | giriş ve ortalama düşünme |
 | Cevap yarıda kaldı, durduruldu ya da sayısı gelmeden bitti | ortalama düşünme. Giriş ve metin zaten `cost`'tadır. |
+| Arama açık olan cevap sayısı gelmeden bitti | yukarıdakilere ek olarak arama aracının girişi (4.400 token), biten her aramanın getirdiği metin (4.000 token) ve bitmeyen aramanın ücreti |
 
 Ortalama düşünme, aynı modelin aynı ayarda bir cevapta harcadığı ortalama düşünme token'ıdır. Değerleri sınavda ölçtüm, `_AVERAGE_THINKING` tablosunda duruyorlar. Düşünen yeni bir modeli ya da ayarı kullanmaya başlayınca değerini bu tabloya ekliyorum. Tabloda olmayan modelin düşünmesine tutar yazmıyorum, cevap `cost_unknown` notunu alıyor. Düşünme ayarı boşsa da öyle.
 
@@ -210,6 +211,12 @@ FROM tbl_usage_records
 WHERE reasoning_tokens IS NOT NULL
 GROUP BY model_id, reasoning_effort;
 ```
+
+### Web araması
+
+Kararları ADR 0017'de yazdım. `chat` tahminde kullanıcının aramayı istediğini söyler, aramanın açık olup olmadığına bu servis karar verir. Modelin `web_search` yeteneği, arama fiyatı ve yayındaki promptun arama bölümü yoksa cevap aramasız verilir. Kredi ya da bağlam penceresi yetmediğinde de öyle. Nedeni `web_search_off` alanında döner.
+
+Arama açık olan istek LiteLLM'in `/v1/responses` ucuna gider (`adapters/litellm_responses.py`), kapalı olan eski yoldan gider. Arama başladıktan sonra gelen hatada hiçbir model yeniden denenmez. Biten aramaların ücreti `cost`'un içindedir. Bitmeyen aramanın ücretini kullanıcı ödemez.
 
 ### Harcama kaydı
 

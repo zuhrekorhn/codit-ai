@@ -21,9 +21,15 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from pydantic import SecretStr
-from sqlalchemy import create_engine, delete
+from sqlalchemy import create_engine, delete, update
 
-from model_service.adapters.tables import metadata, system_prompt_publications
+from model_service.adapters.tables import (
+    metadata,
+    model_prices,
+    models,
+    system_prompt_publications,
+    system_prompts,
+)
 from model_service.config import ModelApiSettings
 from model_service.domain.system_prompt import SYSTEM_PROMPT
 from model_service.main import create_app
@@ -32,6 +38,9 @@ from model_service.seed import FAKE_MODELS, seed
 CONTRACT = Path(__file__).resolve().parents[3] / "contracts" / "openapi" / "model.yaml"
 URL = "/internal/completions"
 IDS = {model.name: str(model.id) for model in FAKE_MODELS}
+
+
+SEARCH_STREAM = (Path(__file__).parent / "data" / "web_search_stream.sse").read_bytes()
 
 
 class FakeVerifier:
@@ -78,6 +87,8 @@ class FakeLiteLLM:
         self.calls.append(body)
         if body["model"] == "fake-error" or self.down:
             return httpx2.Response(503)
+        if request.url.path == "/v1/responses":
+            return httpx2.Response(200, content=SEARCH_STREAM)
         if body["model"] == "fake-slow":
             return httpx2.Response(200, stream=self.slow)
         chunks: list[dict[str, Any]] = [
@@ -215,6 +226,10 @@ def test_cevap_akar_ve_done_ile_biter(client: TestClient, litellm: FakeLiteLLM) 
         "classifier_version": "rules-v0",
         "system_prompt_version": SYSTEM_PROMPT.version,
         "reasoning_effort": None,
+        "web_search_calls": 0,
+        "web_search_cost": 0,
+        "web_search_per_call": None,
+        "sources": [],
     }
     (call,) = litellm.calls
     assert call["messages"] == [
@@ -446,3 +461,36 @@ def test_harcamayi_yalnizca_chat_okur(settings: ModelApiSettings) -> None:
     response = TestClient(app).get(path, headers={"Authorization": "Bearer t-1"})
 
     assert (response.status_code, response.json()["code"]) == (403, "forbidden")
+
+
+def test_aramali_cevap_durumunu_kaynaklarini_ve_ucretini_bildirir(
+    client: TestClient, litellm: FakeLiteLLM, empty_database_url: str
+) -> None:
+    engine = create_engine(empty_database_url)
+    with engine.begin() as connection:
+        connection.execute(update(models).values(capabilities=["web_search"]))
+        connection.execute(update(model_prices).values(web_search_per_call=1_000_000))
+        connection.execute(update(system_prompts).values(search_text="Bugün {tarih}."))
+    engine.dispose()
+    body = _body()
+    body["selection"]["web_search"] = True
+
+    events = _events(client.post(URL, json=body).text)
+
+    searches = [data for name, data in events if name == "search"]
+    assert [data["status"] for data in searches] == [
+        *("started", "done"),
+        *("started", "done"),
+        *("started", "failed"),
+    ]
+    _check(searches[0], "CompletionSearch")
+    name, done = events[-1]
+    assert name == "done"
+    _check(done, "CompletionDone")
+    assert (done["web_search_calls"], done["web_search_cost"]) == (2, 2_000_000)
+    assert done["system_prompt_version"] == "v1+search"
+    assert done["sources"][0]["url"] == "https://www.investing.com/currencies/usd-try"
+    assert len(done["sources"]) == 5
+    spending = client.get(f"{URL}/{body['message_id']}/spending").json()
+    _check(spending, "CompletionSpending")
+    assert spending["web_search_cost"] == 2_000_000

@@ -10,7 +10,8 @@ Karar vermeden önce GPT-6 Luna'yı LiteLLM 1.114.2 üzerinden gerçek isteklerl
 - Bugün kullandığım `/v1/chat/completions` ucu aramayı kabul etmiyor. Arama yalnızca `/v1/responses` ucunda, `web_search` aracıyla çalışıyor. LiteLLM bu isteği olduğu gibi geçiriyor.
 - Aramalı bir cevap 4 ile 5,5 saniye arasında sürdü.
 - Bir aramanın ücreti 0,01 dolar. OpenAI'ın fiyat listesi de 1.000 arama için 10 dolar yazıyor. Aramanın getirdiği metin ayrıca giriş token'ı olarak sayılıyor, denemelerimde arama başına 4.000 ile 8.000 token arasındaydı. Aramasız kısa bir cevap yaklaşık 0,0001 dolar. Yani arama, kısa bir cevabı yaklaşık 100 kat pahalılaştırıyor.
-- Araç açıkken model "Fotosentez nedir?" ve "Python'da liste ters çevirme" sorularında aramadı ve tutar değişmedi. Dolar kuru sorusunda aradı.
+- Araç açıkken model "Fotosentez nedir?" ve "Python'da liste ters çevirme" sorularında aramadı, arama ücreti de alınmadı. Dolar kuru sorusunda aradı.
+- Araç açık olduğunda model aramasa da OpenAI her isteğe yaklaşık 4.450 giriş token'ı ekliyor. Bunu kodu yazarken fark ettim. Üç kelimelik bir cevap 0,0001 dolar yerine yaklaşık 0,0006 dolar tuttu. Sağlayıcının önbelleği bu metni tutuyorsa fark azalıyor.
 - `max_tool_calls` sınırı çalışıyor. Beş ayrı şey aratmaya çalıştığımda sınır 1 iken bir, 2 iken iki aramanın ücreti alındı. Sınırı aşan arama da cevapta bir satır olarak duruyor, ama durumu `searching` kalıyor ve ücreti alınmıyor.
 - `store: false` kabul ediliyor. İstekteki metin LiteLLM'in log'una düşmedi.
 
@@ -92,8 +93,9 @@ Arama katalogda kapalı başlar. Kötü niyetli sayfa denemesi, soru seti ve uç
 
 ## Sonuçlar
 - Artı: Kullanıcı hiçbir şey açmadan güncel cevap ve kaynak alıyor.
-- Artı: Arama gerekmeyen cevapların ücreti ve yolu değişmiyor.
+- Artı: Aramayı kapatan kullanıcının cevabının ücreti ve yolu değişmiyor.
 - Artı: Arama ücreti maliyette, rezervde ve kullanım kaydında ayrı görünüyor.
+- Eksi: Arama açıkken aranmayan cevap da her mesajda en çok 0,0006 dolar kadar pahalılaşıyor.
 - Eksi: Bakılması gereken iki akış yolu var. LiteLLM ya da OpenAI biçimi değiştirirse ikisi de denenmeli.
 - Eksi: Aramalı cevabın rezervi yüksek. Kredisi azalan kullanıcı aramayı krediden önce kaybeder.
 - Eksi: Arama sorgusunu OpenAI kendi arama ortaklarına iletebilir. Bunu aydınlatma metninde yazmam gerekiyor.
