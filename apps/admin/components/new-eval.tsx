@@ -27,6 +27,8 @@ type Effort = AdminModel["reasoning_effort"];
 type Props = {
   sets: EvalSet[];
   models: AdminModel[];
+  // Modellerin kimliğine göre kabul ettikleri düşünme ayarları. Bilinmeyen undefined.
+  accepted: Record<string, string[] | undefined>;
   // En yenisi başta. live yayındaki sürüm.
   versions: string[];
   live: string;
@@ -35,7 +37,7 @@ type Props = {
 type Asked = EvalEstimate | "loading" | "failed";
 type Sent = { id: string } | Failure;
 
-export function NewEval({ sets, models, versions, live, budget }: Props) {
+export function NewEval({ sets, models, accepted, versions, live, budget }: Props) {
   const router = useRouter();
   const [setName, setSetName] = useState(sets[0]!.name);
   const [version, setVersion] = useState(live);
@@ -154,6 +156,7 @@ export function NewEval({ sets, models, versions, live, budget }: Props) {
               <NewEvalModel
                 key={model.id}
                 model={model}
+                accepted={accepted[model.id]}
                 chosen={
                   row && {
                     effort: efforts[model.id]!,

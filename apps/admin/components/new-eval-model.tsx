@@ -6,7 +6,7 @@ import { Button } from "@codit/ui/components/button";
 
 import { EVALS_HREF } from "@/lib/eval-text";
 import type { Failure } from "@/lib/failure";
-import { EFFORT_TEXT, isFake, NO_EFFORT, STATUS_TEXT, UNSET_EFFORT } from "@/lib/model-text";
+import { effortChoices, isFake, NO_EFFORT, STATUS_TEXT, UNSET_EFFORT } from "@/lib/model-text";
 import { roundedUsdText } from "@/lib/usage-text";
 
 import { FailureText } from "./failure";
@@ -22,6 +22,8 @@ type Chosen = {
 };
 type Props = {
   model: AdminModel;
+  // Modelin kabul ettiği düşünme ayarları, bilinmiyorsa undefined.
+  accepted: string[] | undefined;
   // Model seçilmediyse undefined.
   chosen: Chosen | undefined;
   sent: { id: string } | Failure | undefined;
@@ -33,7 +35,7 @@ type Props = {
 };
 
 export function NewEvalModel(props: Props) {
-  const { model, chosen, sent, disabled, onChoose, onLimit, onRetry } = props;
+  const { model, accepted, chosen, sent, disabled, onChoose, onLimit, onRetry } = props;
   return (
     <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
       <label className="flex items-center gap-2 font-medium">
@@ -61,7 +63,7 @@ export function NewEvalModel(props: Props) {
             }
           >
             <option value={UNSET_EFFORT}>{NO_EFFORT}</option>
-            {Object.entries(EFFORT_TEXT).map(([effort, text]) => (
+            {effortChoices(accepted, model.reasoning_effort).map(({ effort, text }) => (
               <option key={effort} value={effort}>
                 {text}
               </option>

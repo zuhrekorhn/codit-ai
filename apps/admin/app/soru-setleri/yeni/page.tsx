@@ -6,6 +6,8 @@ import { Panel } from "@/components/panel";
 import { loadAdmin } from "@/lib/admin";
 import { loadEvalSets } from "@/lib/eval-runs";
 import { EVALS_HREF } from "@/lib/eval-text";
+import { acceptedEfforts } from "@/lib/known-model-form";
+import { loadKnownModelsQuickly } from "@/lib/known-models";
 import type { LoadFailure } from "@/lib/load-failure";
 import { loadModels } from "@/lib/models";
 import { loadPrompts } from "@/lib/system-prompts";
@@ -16,10 +18,11 @@ export default async function Page() {
   const admin = await loadAdmin();
   if (admin.access !== "ready") return <Entrance access={admin.access} />;
 
-  const [sets, models, prompts] = await Promise.all([
+  const [sets, models, prompts, known] = await Promise.all([
     loadEvalSets(admin.client),
     loadModels(admin.client),
     loadPrompts(admin.client),
+    loadKnownModelsQuickly(admin.client),
   ]);
   const failed = (status: LoadFailure) => (
     <LoadFailed
@@ -34,6 +37,9 @@ export default async function Page() {
   if (prompts.status !== "ready") return failed(prompts.status);
   const live = prompts.prompts.find(({ is_live: isLive }) => isLive);
   if (!live || sets.sets.length === 0) return failed("unavailable");
+  const usable = models.models.filter(
+    ({ kind, status }) => kind === "text" && status !== "inactive",
+  );
   return (
     <Panel
       current={EVALS_HREF}
@@ -43,8 +49,9 @@ export default async function Page() {
     >
       <NewEval
         sets={sets.sets}
-        models={models.models.filter(
-          ({ kind, status }) => kind === "text" && status !== "inactive",
+        models={usable}
+        accepted={Object.fromEntries(
+          usable.map((model) => [model.id, acceptedEfforts(model, known)]),
         )}
         versions={prompts.prompts.map(({ version }) => version)}
         live={live.version}

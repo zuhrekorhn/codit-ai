@@ -156,6 +156,7 @@ export const knownModel = (changes: Partial<KnownModel> = {}): KnownModel => ({
   is_available: true,
   is_supported: true,
   capabilities: ["vision", "tools"],
+  reasoning_efforts: ["none", "low", "medium"],
   max_input_tokens: 1_000_000,
   max_output_tokens: 128_000,
   price: {

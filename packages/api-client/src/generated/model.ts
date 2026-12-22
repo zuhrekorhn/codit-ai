@@ -661,7 +661,7 @@ export interface paths {
         /**
          * Sürümü bir metin modeliyle ve bir soruyla dener (admin)
          * @description Yalnızca kaydedilmiş sürüm denenir, yayında olması gerekmez. Sürümün metni sistem promptu olarak, soru da kullanıcı mesajı olarak modele gider. Modelin durumu fark etmez ve katalogdaki düşünme ayarı kullanılır.
-         *     Geri kalan her şey adminTryModel ile aynıdır: cevap en fazla 4.000 token olur ve 20 saniye beklenir, istek tekrar denenmez, modelin hatası 200 ile error alanında döner. Deneme model.tried olayıyla usage'a yönetici harcaması olarak bildirilir. Görsel modeli için 422 kind_mismatch döner.
+         *     Cevap en fazla 2.500 token olur. Geri kalan her şey adminTryModel ile aynıdır: 20 saniye beklenir, istek tekrar denenmez, modelin hatası 200 ile error alanında döner. Deneme model.tried olayıyla usage'a yönetici harcaması olarak bildirilir. Görsel modeli için 422 kind_mismatch döner.
          *     web_search true ise metnin sonuna sürümün arama bölümü eklenir ve model internette en fazla iki kez arayabilir. Modelin web_search yeteneği açık olmasa da denenir, çünkü yönetici aramayı açmadan önce görmek ister. Sürümün arama bölümü boşsa ya da modelin arama fiyatı yoksa 422 validation_failed döner (alan web_search).
          */
         post: operations["adminTrySystemPrompt"];
@@ -1331,6 +1331,8 @@ export interface components {
             is_supported: boolean;
             /** @description Katalogdaki yetenek adlarından bu modelde olanlar. */
             capabilities: string[];
+            /** @description Modelin kabul ettiği düşünme ayarları. Listede modelin bilgisi yoksa hepsi döner. Boşsa model bu ayarların hiçbirini kabul etmez. */
+            reasoning_efforts: components["schemas"]["ReasoningEffort"][];
             /** @description Sağlayıcının üst sınırı. */
             max_input_tokens: number | null;
             /** @description Sağlayıcının üst sınırı. */

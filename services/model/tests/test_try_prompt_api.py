@@ -83,6 +83,7 @@ def test_kaydedilen_surum_yayina_girmeden_kendi_metniyle_denenir(
         {"role": "system", "content": "Hep kısa cevap ver."},
         {"role": "user", "content": "Selam"},
     ]
+    assert sent["max_tokens"] == 2_500
     # Deneme ücretlidir, usage'a gider. Sürüm yayına girmemiş olarak kalır.
     assert _tried_events(empty_database_url) == 1
     assert admin_client.get(f"{URL}/{version}").json()["is_live"] is False

@@ -15,7 +15,10 @@ import { Card } from "./card";
 import { CapabilityFields, EffortField, ModelForm, TokenFields } from "./model-form";
 import { TextField } from "./text-field";
 
-export function EditModel({ model }: { model: AdminModel }) {
+// efforts: modelin kabul ettiği düşünme ayarları, bilinmiyorsa undefined.
+type Props = { model: AdminModel; efforts?: string[] };
+
+export function EditModel({ model, efforts }: Props) {
   const router = useRouter();
   const modelPage = `/modeller/${model.id}`;
   const unknown = model.capabilities.filter((name) => !isKnownCapability(name));
@@ -86,6 +89,7 @@ export function EditModel({ model }: { model: AdminModel }) {
                 <TokenFields model={model} errors={errors} />
                 <EffortField
                   model={model}
+                  accepted={efforts}
                   note="Ayarı değiştirirsen kaydetmeden önce modele kısa bir mesaj gider. Gerçek modelde bu deneme ücretlidir."
                   errors={errors}
                 />

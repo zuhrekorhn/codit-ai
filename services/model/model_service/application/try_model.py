@@ -34,6 +34,9 @@ from model_service.ports.try_events import TryEvents
 SYSTEM_PROMPT = "Kısa cevap ver."
 QUESTION = "Merhaba"
 MAX_OUTPUT_TOKENS = 4_000
+# Sistem promptu yöneticinin kendi sorusuyla denenir ve cevap uzun olabilir. Sınır daha kısadır,
+# yoksa cevap süreye takılır ve hiç görünmezdi.
+MAX_PROMPT_OUTPUT_TOKENS = 2_500
 TIME_LIMIT_SECONDS = 20.0
 
 # Görsel denemesi en ucuz satırla yapılır (#350'de düşük kare ~0,025 $). Metin kısa ve sabittir.
@@ -120,6 +123,7 @@ class TryModel:
         # Cevap sınırı yalnızca metin modelinde doludur (tables.py, token_limits).
         if model.max_output_tokens is None:
             raise KindMismatchError
+        limit = MAX_OUTPUT_TOKENS if ask is None else MAX_PROMPT_OUTPUT_TOKENS
         ask = ask or DEFAULT_ASK
         # Modelin arama yeteneği henüz açılmamış olabilir: yönetici aramayı açmadan önce dener.
         if ask.web_search and not can_search(
@@ -144,7 +148,7 @@ class TryModel:
                 async with asyncio.timeout(TIME_LIMIT_SECONDS):
                     answer, finished = await self._ask(
                         model,
-                        min(MAX_OUTPUT_TOKENS, model.max_output_tokens),
+                        min(limit, model.max_output_tokens),
                         effort,
                         ask,
                     )

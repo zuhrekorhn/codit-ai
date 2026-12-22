@@ -3,12 +3,14 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { loadAdmin } from "@/lib/admin";
+import { loadKnownModelsQuickly } from "@/lib/known-models";
 import { loadModel } from "@/lib/models";
-import { model } from "@/test/models";
+import { knownModel, model } from "@/test/models";
 
 import Page from "./page";
 
 vi.mock("@/lib/admin", () => ({ loadAdmin: vi.fn() }));
+vi.mock("@/lib/known-models", () => ({ loadKnownModelsQuickly: vi.fn() }));
 vi.mock("@/lib/models", () => ({ loadModel: vi.fn() }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<object>()),
@@ -60,4 +62,41 @@ test("yetkisi olmayan kullanıcı için model okunmaz", async () => {
 
   expect(screen.getByRole("alert").textContent).toMatch(/yetkisi yok/);
   expect(loadModel).not.toHaveBeenCalled();
+});
+
+const efforts = () =>
+  [...screen.getByLabelText<HTMLSelectElement>("Düşünme ayarı").options].map(({ text }) => text);
+
+test("yalnızca modelin kabul ettiği düşünme ayarları görünür", async () => {
+  const sol = model({ provider: "openai", gateway_model_name: "openai/gpt-6.2-sol" });
+  vi.mocked(loadKnownModelsQuickly).mockResolvedValue([
+    knownModel({
+      provider: "openai",
+      gateway_model_name: "openai/gpt-6.2-sol",
+      reasoning_efforts: ["low", "medium"],
+    }),
+  ]);
+  await open({ status: "ready", model: { ...sol, reasoning_effort: "low" } });
+  expect(efforts()).toEqual(["Belirtilmedi", "Kısa", "Orta"]);
+  cleanup();
+
+  // Kayıtlı ayar kabul edilmiyorsa kaybolmaz, yanında nedeni yazar.
+  await open({ status: "ready", model: { ...sol, reasoning_effort: "none" } });
+  expect(efforts()).toEqual(["Belirtilmedi", "Düşünmesin (model kabul etmiyor)", "Kısa", "Orta"]);
+});
+
+test("bilinen modeller okunamazsa bütün düşünme ayarları görünür", async () => {
+  vi.mocked(loadKnownModelsQuickly).mockResolvedValue(null);
+  await open({ status: "ready", model: model() });
+  expect(efforts()).toEqual(["Belirtilmedi", "Düşünmesin", "Kısa", "Orta"]);
+});
+
+test("hiçbir ayarı kabul etmeyen modelde ücretli deneme notu da yazar", async () => {
+  vi.mocked(loadKnownModelsQuickly).mockResolvedValue([
+    knownModel({ provider: "openai", gateway_model_name: "openai/eski", reasoning_efforts: [] }),
+  ]);
+  const old = model({ provider: "openai", gateway_model_name: "openai/eski" });
+  await open({ status: "ready", model: { ...old, reasoning_effort: "low" } });
+  expect(efforts()).toEqual(["Belirtilmedi", "Kısa (model kabul etmiyor)"]);
+  expect(screen.getByText(/kabul etmiyor\..*bu deneme ücretlidir/)).toBeDefined();
 });

@@ -6,7 +6,7 @@ import { loadAdmin } from "@/lib/admin";
 import { gatewayClient } from "@/lib/bff";
 import { evalRun } from "@/test/evals";
 import { problem, servers, startFakeServers } from "@/test/fake-servers";
-import { imageModel, model, systemPrompt } from "@/test/models";
+import { imageModel, knownModel, model, systemPrompt } from "@/test/models";
 
 import Page from "./page";
 
@@ -64,6 +64,18 @@ async function open() {
         max_tokens: 500,
         max_search_tokens: 500,
         max_image_tokens: 1000,
+      });
+    }
+    if (pathname === "/v1/admin/known-models") {
+      const gateway_model_name = "openai/luna";
+      return Response.json({
+        items: [
+          knownModel({
+            provider: "openai",
+            gateway_model_name,
+            reasoning_efforts: ["low", "medium"],
+          }),
+        ],
       });
     }
     return Response.json({
@@ -184,7 +196,7 @@ test("geç gelen tahmin eski ayarın yerine yazılmaz", async () => {
       suggested_max_cost: 9_000_000,
     });
   await act(async () => {
-    fireEvent.change(screen.getByLabelText("Düşünme ayarı"), { target: { value: "none" } });
+    fireEvent.change(screen.getByLabelText("Düşünme ayarı"), { target: { value: "medium" } });
   });
   await act(async () =>
     answer(Response.json({ basis: "rough", estimated_cost: 99_000_000, suggested_max_cost: 1 })),
@@ -205,4 +217,15 @@ test("model seçilmeden ya da yanlış sınırla istek gitmez", async () => {
   expect(text()).toContain("Bir sınav en fazla 2,00 $ harcayabilir.");
   await start();
   expect(started).toEqual([]);
+});
+
+test("modelin kabul etmediği düşünme ayarı seçilemez, bilinmeyen modelde hepsi görünür", async () => {
+  await open();
+  await choose(/Luna/);
+  await choose(/Terra/);
+  const [luna, terra] = screen
+    .getAllByLabelText<HTMLSelectElement>("Düşünme ayarı")
+    .map((field) => [...field.options].map((option) => option.text));
+  expect(luna).toEqual(["Belirtilmedi", "Kısa", "Orta"]);
+  expect(terra).toEqual(["Belirtilmedi", "Düşünmesin", "Kısa", "Orta"]);
 });
