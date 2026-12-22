@@ -38,6 +38,9 @@ QUESTION_SECONDS = 600.0
 # Sağlayıcının hız sınırı kullanıcılarla ortaktır, bu yüzden sınavlar az yer kaplar.
 PARALLEL_RUNS = 4
 PARALLEL_QUESTIONS = 10
+# Üst üste bu kadar soru ücreti belirsiz bir hatayla biterse sınav durur. Sağlayıcı çökmüştür ve
+# her hata harcama sınırından en yüksek tutarı düşer.
+MAX_FAILURES_IN_ROW = 10
 
 
 @dataclass(frozen=True)
@@ -132,6 +135,7 @@ class _Exam:
         self._output = min(MAX_OUTPUT_TOKENS, job.longest_answer)
         self._used = 0
         self._in_flight = 0
+        self._failures_in_row = 0
         self._changed = asyncio.Condition()
         # Sınavın neden bittiği. Yönetici durdurduysa stopped olur, durum zaten yazılmıştır.
         self._ended: RunStatus | Literal["stopped"] | None = None
@@ -241,8 +245,9 @@ class _Exam:
         graded = None if answer is None else outcome(question, answer)
         result = QuestionResult(attempt, cost, answer, graded, first_text_ms)
         await self._queue.answer(job.id, number, worst, result)
-        if error in FATAL_ERRORS:
-            # Anahtar ya da model adı yanlış, kalan sorular da aynı hatayı alırdı.
+        self._failures_in_row = self._failures_in_row + 1 if attempt.cost is None else 0
+        if error in FATAL_ERRORS or self._failures_in_row >= MAX_FAILURES_IN_ROW:
+            # Anahtar ya da model adı yanlış ya da sağlayıcı çökmüş. Kalan sorular da hata alırdı.
             self._ended = "failed"
         return True, cost
 

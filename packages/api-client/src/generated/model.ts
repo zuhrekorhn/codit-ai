@@ -971,7 +971,7 @@ export interface components {
             reasoning_effort: string | null;
             system_prompt_version: string;
             /**
-             * @description completed bütün soruların sorulduğunu söyler, bazıları hata vermiş olabilir. budget_reached max_cost yetmediği için soru kaldığını söyler. failed sınavın hiç yürütülemediğini söyler, örneğin setin dosyası çalıştırmadan sonra değişmiştir.
+             * @description completed bütün soruların sorulduğunu söyler, bazıları hata vermiş olabilir. budget_reached max_cost yetmediği için soru kaldığını söyler. failed sınavın yürütülemediğini ya da yarıda durduğunu söyler. Örneğin setin dosyası değişmiştir ya da sağlayıcı art arda hata vermiştir.
              * @enum {string}
              */
             status: "queued" | "running" | "completed" | "budget_reached" | "cancelled" | "failed";

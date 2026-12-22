@@ -1653,8 +1653,9 @@ components:
           enum: [queued, running, completed, budget_reached, cancelled, failed]
           description: >
             completed bütün soruların sorulduğunu söyler, bazıları hata vermiş olabilir. budget_reached
-            max_cost yetmediği için soru kaldığını söyler. failed sınavın hiç yürütülemediğini söyler,
-            örneğin setin dosyası çalıştırmadan sonra değişmiştir.
+            max_cost yetmediği için soru kaldığını söyler. failed sınavın yürütülemediğini ya da
+            yarıda durduğunu söyler. Örneğin setin dosyası değişmiştir ya da sağlayıcı art arda hata
+            vermiştir.
         max_cost: { type: integer, minimum: 1, description: USD mikro-cent. }
         cost: { type: integer, minimum: 0, description: "Şimdiye kadarki tutar, USD mikro-cent. Süren sorular en pahalı halleriyle sayılır." }
         question_count: { type: integer, minimum: 1, description: Setteki soru sayısı. }

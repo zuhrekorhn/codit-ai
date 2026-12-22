@@ -324,6 +324,22 @@ async def test_yanlis_anahtarda_kalan_sorular_sorulmaz(
     assert {row.cost for row in (await _answers(engine)).values()} == {0}
 
 
+async def test_saglayici_cokmusse_sinav_butun_payini_harcamaz(
+    engine: AsyncEngine, model: FakeModel, gateway: LiteLLMGateway
+) -> None:
+    run_id = await _start(engine)
+
+    async def broken(_: int) -> httpx2.Response:
+        return httpx2.Response(500)
+
+    model.reply = broken
+    await _evals(engine, gateway, count=60).run(run_id, asyncio.Event())
+
+    assert await _status(engine, run_id) == "failed"
+    # Onuncu hatada yoldaki sorular da biter, yenisi sorulmaz.
+    assert 10 <= len(model.sent) < 20
+
+
 async def test_devre_acikken_soru_harcanmaz(
     engine: AsyncEngine, gateway: LiteLLMGateway, monkeypatch: pytest.MonkeyPatch
 ) -> None:
