@@ -651,6 +651,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/eval-runs/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sınavın tahmini tutarı (admin)
+         * @description Hiçbir şey kaydetmez ve modele istek göndermez. Aynı setin aynı modelle ve aynı düşünme ayarıyla bitmiş bir sınavı varsa en yenisinin token sayısı bugünkü fiyatla çarpılır. Yoksa tutar soruların uzunluğundan kabaca hesaplanır. basis hangisinin kullanıldığını söyler. Düşünme ayarının anlamı sınavı başlatan uçtaki gibidir.
+         */
+        post: operations["adminEstimateEvalRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/eval-runs/{run_id}": {
         parameters: {
             query?: never;
@@ -960,6 +980,17 @@ export interface components {
             monthly_limit: number;
             /** @description Bir çalıştırmanın max_cost değeri en fazla bu kadar olabilir. */
             run_limit: number;
+        };
+        /** @description Tutarlar USD mikro-cent. */
+        EvalEstimate: {
+            /**
+             * @description Tahminin dayanağı. rough, önceki sınav olmadığı için tahminin kaba olduğunu söyler.
+             * @enum {string}
+             */
+            basis: "previous_run" | "rough";
+            estimated_cost: number;
+            /** @description Sınavın yarıda kalmaması için önerilen max_cost. Tahminden yüksektir, çünkü her soru sorulmadan önce en pahalı hali kadar yer ayrılır. Sunucunun çalıştırma sınırını aşabilir, o zaman sınav bitmeden sınıra takılabilir. */
+            suggested_max_cost: number;
         };
         EvalRun: {
             /** Format: uuid */
@@ -2715,6 +2746,47 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             /** @description Alanlar geçersiz, set, model ya da sürüm yok (validation_failed), model metin modeli değil (kind_mismatch), aylık sınır yetmiyor (eval_budget_exceeded) ya da anahtar başka bir istekte kullanılmış (idempotency_key_reused). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminEstimateEvalRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @example tr-general-v1 */
+                    eval_set: string;
+                    /** Format: uuid */
+                    model_id: string;
+                    reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Tahmini tutar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalEstimate"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Set ya da model yok (validation_failed) ya da model metin modeli değil (kind_mismatch). */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -21,6 +21,7 @@ from model_service.domain.eval_run import (
     RunStatus,
     find_set,
     is_waiting,
+    longest_output,
 )
 from model_service.domain.eval_scoring import outcome, prompt_for
 from model_service.domain.model_try import FATAL_ERRORS, ModelTry, TryError, try_error
@@ -31,8 +32,6 @@ from model_service.ports.model_gateway import ModelGateway
 
 logger = logging.getLogger(__name__)
 
-# Düşünme de bu sınırdan düşer. Kısa olsaydı düşünen modelin cevabı boş kalabilirdi.
-MAX_OUTPUT_TOKENS = 16_000
 # Bir sorunun en uzun süresi. Sessiz kalan modeli geçit daha önce keser.
 QUESTION_SECONDS = 600.0
 # Sağlayıcının hız sınırı kullanıcılarla ortaktır, bu yüzden sınavlar az yer kaplar.
@@ -132,7 +131,7 @@ class _Exam:
         self._times = times
         self._job = job
         self._stop = stop
-        self._output = min(MAX_OUTPUT_TOKENS, job.longest_answer)
+        self._output = longest_output(job.longest_answer)
         self._used = 0
         self._in_flight = 0
         self._failures_in_row = 0

@@ -4,7 +4,14 @@ import uuid
 from datetime import datetime
 from typing import Protocol
 
-from model_service.domain.eval_run import EvalAnswer, EvalRun, EvalSpending, NewRun, RunRequest
+from model_service.domain.eval_run import (
+    EvalAnswer,
+    EvalRun,
+    EvalSet,
+    EvalSpending,
+    NewRun,
+    RunRequest,
+)
 from model_service.domain.managed_model import Actor
 
 # Sayfanın kaldığı yer: son satırın zamanı ve kimliği.
@@ -32,6 +39,12 @@ class EvalRuns(Protocol):
         ...
 
     async def answers(self, run_id: uuid.UUID) -> list[EvalAnswer]: ...
+
+    async def last_answers(
+        self, eval_set: EvalSet, model_id: uuid.UUID, reasoning_effort: str | None
+    ) -> list[EvalAnswer]:
+        """Aynı setin bu modelle ve ayarla bitmiş son sınavının cevapları. Yoksa boş."""
+        ...
 
     async def cancel(self, actor: Actor, run_id: uuid.UUID) -> EvalRun:
         """Bitmemiş sınavı durdurur. Bitmiş sınav değişmez ve denetim kaydı yazılmaz."""

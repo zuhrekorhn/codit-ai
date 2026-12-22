@@ -22,6 +22,8 @@ ACTIVE: tuple[RunStatus, ...] = ("queued", "running")
 # Süreç cevap gelmeden ölürse sorunun hata kodu.
 INTERRUPTED = "interrupted"
 MAX_ATTEMPTS = 2
+# Düşünme de bu sınırdan düşer. Kısa olsaydı düşünen modelin cevabı boş kalabilirdi.
+MAX_OUTPUT_TOKENS = 16_000
 # Yeniden sorulunca düzelebilecek hatalar. Reddedilen istek yine reddedilir.
 _RETRYABLE = frozenset({INTERRUPTED, "rate_limited", "timeout", "provider_error"})
 
@@ -166,6 +168,11 @@ class AskedQuestion:
     error_code: str | None
     attempts: int
     cost: int
+
+
+def longest_output(longest_answer: int) -> int:
+    """Bir sorunun en uzun cevabı, token. longest_answer modelin kendi sınırıdır."""
+    return min(MAX_OUTPUT_TOKENS, longest_answer)
 
 
 def is_waiting(asked: AskedQuestion | None) -> bool:
