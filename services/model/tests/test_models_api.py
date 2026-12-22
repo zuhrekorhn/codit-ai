@@ -52,7 +52,7 @@ def test_model_yalnizca_kullanicinin_gorecegi_alanlari_tasir(client: TestClient)
         "id": str(FAKE_MODEL_ID),
         "code": "fake-chat",
         "display_name": "Örnek model",
-        "provider": "openai",
+        "provider": "fake",
         "kind": "text",
         "capabilities": [],
         "context_window": 128000,

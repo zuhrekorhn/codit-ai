@@ -210,7 +210,10 @@ class EvalSpending:
     reserved: int
 
 
-def check_budget(spending: EvalSpending, max_cost: int, monthly_limit: int) -> None:
+def check_budget(spending: EvalSpending, max_cost: int, monthly_limit: int | None) -> None:
+    """monthly_limit None ise sınav sahte modelle yapılır, gerçek para harcamaz."""
+    if monthly_limit is None:
+        return
     if spending.spent + spending.reserved + max_cost > monthly_limit:
         raise EvalBudgetExceededError
 

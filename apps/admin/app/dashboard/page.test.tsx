@@ -49,7 +49,14 @@ async function open({ now, earlier, models, query = {} }: Answers = {}) {
       return (
         models?.() ??
         Response.json({
-          items: [model({ id: "m1", display_name: "Birinci", gateway_model_name: "openai/m1" })],
+          items: [
+            model({
+              id: "m1",
+              display_name: "Birinci",
+              provider: "openai",
+              gateway_model_name: "openai/m1",
+            }),
+          ],
         })
       );
     }

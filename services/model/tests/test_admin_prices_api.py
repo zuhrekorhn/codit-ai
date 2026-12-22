@@ -243,7 +243,9 @@ def test_arama_yetenegi_acikken_arama_fiyati_bos_birakilamaz(
 ) -> None:
     with engine.begin() as connection:
         connection.execute(
-            update(models).where(models.c.id == FAKE_MODEL_ID).values(capabilities=["web_search"])
+            update(models)
+            .where(models.c.id == FAKE_MODEL_ID)
+            .values(provider="openai", capabilities=["web_search"])
         )
 
     response = admin_client.post(URL, json=TOKEN_PRICE | {"web_search_per_call": None})

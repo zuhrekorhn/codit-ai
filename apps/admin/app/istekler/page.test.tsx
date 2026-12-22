@@ -47,7 +47,13 @@ async function open({ requests, models, query = {} }: Answers) {
       return (
         models?.() ??
         Response.json({
-          items: [model({ display_name: "Birinci", gateway_model_name: "openai/birinci" })],
+          items: [
+            model({
+              display_name: "Birinci",
+              provider: "openai",
+              gateway_model_name: "openai/birinci",
+            }),
+          ],
         })
       );
     }

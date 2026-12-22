@@ -20,7 +20,13 @@ type RunPosition = tuple[datetime, uuid.UUID]
 
 class EvalRuns(Protocol):
     async def start(
-        self, actor: Actor, request: RunRequest, run: NewRun, *, since: datetime, monthly_limit: int
+        self,
+        actor: Actor,
+        request: RunRequest,
+        run: NewRun,
+        *,
+        since: datetime,
+        monthly_limit: int | None,
     ) -> EvalRun:
         """Sınavı sıraya koyar. since, içinde bulunulan ayın başıdır.
 

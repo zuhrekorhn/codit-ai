@@ -32,7 +32,7 @@ test("her modelin durumu, fiyatı ve kuralları görünür", async () => {
   const link = within(first!).getByRole("link", { name: "Sahte model" });
   expect(link.getAttribute("href")).toBe(`/modeller/${model().id}`);
   for (const name of [
-    "OpenAI",
+    "Sahte sağlayıcı",
     /^3,00\s\$ \/ 15,00\s\$$/,
     "Otomatik seçim Ücretsiz deneme",
     "Aktif",

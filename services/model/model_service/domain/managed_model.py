@@ -10,7 +10,8 @@ from model_service.domain.image_options import ImageOption
 from model_service.domain.pricing import LongInputPrice, TokenPrice
 from model_service.domain.selection import ModelKind, ModelStatus, ReasoningEffort
 
-Provider = Literal["anthropic", "openai", "google", "deepseek", "fal"]
+# fake: infra/fake-provider'a giden modeller. Tutarları gerçek para değildir.
+Provider = Literal["anthropic", "openai", "google", "deepseek", "fal", "fake"]
 Gateway = Literal["litellm", "fal"]
 PriceUnit = Literal["image", "video_second"]
 

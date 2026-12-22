@@ -186,8 +186,7 @@ def seed(connection: Connection) -> None:
                 id=model.id,
                 code=model.name,
                 display_name=model.display_name,
-                # LiteLLM'de openai/<ad> olarak tanımlı (infra/litellm/config.yaml).
-                provider="openai",
+                provider="fake",
                 gateway="litellm",
                 gateway_model_name=model.name,
                 kind="text",
@@ -260,7 +259,7 @@ def _seed_image_model(connection: Connection, model: FakeModel) -> None:
             id=model.id,
             code=model.name,
             display_name=model.display_name,
-            provider="openai",
+            provider="fake",
             gateway="litellm",
             gateway_model_name=model.name,
             kind="image",

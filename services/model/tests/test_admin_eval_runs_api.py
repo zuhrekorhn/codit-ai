@@ -34,6 +34,12 @@ def _model(engine: Engine, code: str = "fake-chat") -> str:
         return str(connection.scalar(select(models.c.id).where(models.c.code == code)))
 
 
+def _make_real(engine: Engine) -> None:
+    """fake-chat'i gerçek bir sağlayıcının modeli yapar, harcaması aylık sınıra girsin diye."""
+    with engine.begin() as connection:
+        connection.execute(update(models).values(provider="openai"))
+
+
 def _start(
     client: TestClient, engine: Engine, *, key: str | None = None, **changes: Any
 ) -> httpx2.Response:
@@ -156,6 +162,7 @@ def test_gecersiz_istek_alaniyla_reddedilir(admin_client: TestClient, engine: En
 def test_aylik_sinir_suren_sinavlarin_payini_da_sayar(
     admin_client: TestClient, engine: Engine
 ) -> None:
+    _make_real(engine)
     run = _start(admin_client, engine, max_cost=2 * DOLLAR).json()
     _answer(engine, run["id"], "code-1", cost=DOLLAR // 2)
 
@@ -168,7 +175,19 @@ def test_aylik_sinir_suren_sinavlarin_payini_da_sayar(
     assert _start(admin_client, engine, max_cost=DOLLAR).status_code == 201
 
 
+def test_sahte_modelin_sinavi_aylik_sinirdan_dusmez(
+    admin_client: TestClient, engine: Engine
+) -> None:
+    run = _start(admin_client, engine, max_cost=2 * DOLLAR).json()
+    _answer(engine, run["id"], "code-1", cost=DOLLAR // 2)
+
+    budget = admin_client.get("/v1/admin/eval-sets").json()["budget"]
+    assert (budget["spent_this_month"], budget["reserved"]) == (0, 0)
+    assert _start(admin_client, engine, max_cost=2 * DOLLAR).status_code == 201
+
+
 def test_gecen_ayin_harcamasi_bu_aya_sayilmaz(admin_client: TestClient, engine: Engine) -> None:
+    _make_real(engine)
     run = _start(admin_client, engine).json()
     before = month_start(datetime.now(UTC)) - timedelta(seconds=1)
     _answer(engine, run["id"], "code-1", asked_at=before)
@@ -183,6 +202,7 @@ def test_ay_turkiye_saatiyle_baslar() -> None:
 def test_iptal_kalan_payi_serbest_birakir_ve_bir_kez_yazilir(
     admin_client: TestClient, engine: Engine
 ) -> None:
+    _make_real(engine)
     run = _start(admin_client, engine).json()
 
     cancelled = admin_client.post(f"{URL}/{run['id']}/cancel")

@@ -60,7 +60,8 @@ models = Table(
     # Boyut tablosunun FK'si (id, kind) çiftine bakar, satır yalnızca görsel modeline yazılır.
     UniqueConstraint("id", "kind"),
     CheckConstraint(
-        "provider IN ('anthropic', 'openai', 'google', 'deepseek', 'fal')", name="provider"
+        "provider IN ('anthropic', 'openai', 'google', 'deepseek', 'fal', 'fake')",
+        name="provider",
     ),
     CheckConstraint("gateway IN ('litellm', 'fal')", name="gateway"),
     CheckConstraint("kind IN ('text', 'image', 'video')", name="kind"),
