@@ -241,7 +241,9 @@ Arama açık olan istek LiteLLM'in `/v1/responses` ucuna gider (`adapters/litell
 
 LiteLLM aramalı cevabın tutarını kendi fiyat listesiyle de hesaplıyor. Kayda her zaman benim hesabım girer. İki tutar yüzde 5'ten çok ayrılırsa log'a `completion.cost_mismatch` uyarısı yazılır. Bu uyarıyı görünce modelin fiyatını sağlayıcının sayfasıyla karşılaştırıyorum.
 
-Aramayı bir modelde açmak için sırayla arama fiyatını eklemem, modelin `web_search` yeteneğini açmam ve arama bölümü olan bir promptu yayına almam gerekiyor. Denediğim metin [evals/prompts/v6.md](evals/prompts/v6.md) dosyasında.
+Aramayı bir modelde açmak için sırayla arama fiyatını eklemem, modelin `web_search` yeteneğini açmam ve arama bölümü olan bir promptu yayına almam gerekiyor. Denediğim metin [evals/prompts/v7.md](evals/prompts/v7.md) dosyasında.
+
+Yazıyla görsel istemeyi açmak için de aynı dosyadaki görsel bölümünü yayına almam ve panelde "Görsel isteği kontrolü" kuralında bir model seçmem gerekiyor. İkisinden biri yoksa mesajlara bakılmaz (ADR 0018).
 
 ### Harcama kaydı
 

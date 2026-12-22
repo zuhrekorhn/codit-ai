@@ -57,7 +57,31 @@ class SqlTryEvents:
             logger.error("model.try_result_too_late", extra={"try_id": str(attempt.id)})
 
 
-def tried_payload(attempt: ModelTry, purpose: Literal["try", "eval"]) -> dict[str, Any]:
+class SqlRouteEvents:
+    """Görsel isteği kontrolünün olayı (ports/route_events.py). Kontrol bittikten sonra yazılır.
+
+    Servis arada çökerse olay hiç yazılmaz. Kaybolan tutar dolarının on binde birinden azdır,
+    önceden yazmak ise her mesajı biraz daha bekletirdi.
+    """
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    async def record(self, attempt: ModelTry) -> None:
+        try:
+            async with AsyncSession(self._engine) as session, session.begin():
+                await write_event(
+                    session,
+                    outbox,
+                    event_type="model.tried",
+                    event_version=1,
+                    payload=tried_payload(attempt, "route"),
+                )
+        except SQLAlchemyError:
+            logger.exception("image_request.not_saved", extra={"try_id": str(attempt.id)})
+
+
+def tried_payload(attempt: ModelTry, purpose: Literal["try", "eval", "route"]) -> dict[str, Any]:
     """Soru ve cevap metni ile denemeyi kimin yaptığı olaya yazılmaz."""
     usage = attempt.usage
     price = None if usage is None else attempt.price.for_input(usage.input_tokens)

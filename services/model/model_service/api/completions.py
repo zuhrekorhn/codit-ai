@@ -25,6 +25,7 @@ from model_service.application.create_completion import (
     UnknownModelError,
 )
 from model_service.application.estimate_completion import EstimateCompletion
+from model_service.application.find_image_request import FindImageRequest
 from model_service.domain.completion import (
     ChatMessage,
     CompletionDone,
@@ -302,6 +303,25 @@ def estimate_router(estimate_completion: EstimateCompletion) -> APIRouter:
             logger.error("routing.unavailable", extra={"selection_mode": body.selection_mode})
             raise ProblemError(503, "service_unavailable") from None
         return EstimateResult.model_validate(result)
+
+    return router
+
+
+class ImageRequestBody(BaseModel):
+    messages: Annotated[list[HistoryMessage], Field(min_length=1)]
+
+
+class ImageDecisionBody(BaseModel):
+    drawing: str | None
+
+
+def image_request_router(find_image_request: FindImageRequest) -> APIRouter:
+    router = _router()
+
+    @router.post("/route", operation_id="routeMessage")
+    async def route(body: ImageRequestBody) -> ImageDecisionBody:
+        messages = [ChatMessage(message.role, message.text()) for message in body.messages]
+        return ImageDecisionBody(drawing=(await find_image_request(messages)).drawing)
 
     return router
 

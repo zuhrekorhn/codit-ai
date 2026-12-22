@@ -115,6 +115,23 @@ Cevapları ayrıca üç modele `scripts/eval_judge.py` ile puanlattım. Hakem he
 
 Üç hakem de Sol'u önde buldu, Terra bile kendini seçmedi. Ama son iki sütun hakemlerin benim kararlarımdan sık sık ayrıldığını gösteriyor. Bu yüzden hakemin sonucunu yalnızca bir işaret sayıyorum. Kazananı okuduğum kararlar belirleyecek.
 
+## 22 Aralık 2026: mesaj görsel istiyor mu
+
+Yazıyla görsel isteme özelliği için (ADR 0018) 160 cümlelik ayrı bir set hazırladım: [image-requests-v1.jsonl](image-requests-v1.jsonl). 55'i görsel istiyor, 105'i istemiyor. 64'ünün öncesinde konuşma var. Cümleler, kural metni görülmeden yazıldı.
+
+[prompts/v7.md](prompts/v7.md) dosyasındaki görsel bölümünü GPT-6 Luna ile denedim. Betik servisin kendi kodunu çalıştırıyor:
+
+```
+uv run python scripts/image_request_check.py --model gpt-6-luna --effort low
+```
+
+- Düşünme ayarı `low` iken seti üç kez sordum. İkisinde 160 karar da doğruydu, birinde 159'u doğruydu. Yanlış olan cümle "neden elinde altı parmak var ki" idi, Luna görseli düzeltmeye kalktı.
+- Ayar `none` iken bir kez sordum, aynı cümlede yanıldı.
+- Tek tek ölçtüğüm 25 mesajda görsel istemeyenlerin ortancası `low` ile 0,81, `none` ile 0,64 saniyeydi.
+- Tarifler görsel modelinin bilmediği "önceki görsel" sözünü hâlâ arada bir kullanıyor. Son denemede 160 cümlenin 4'ünde gördüm. Tarifin geri kalanı görseli baştan anlattığı için çizimi bozmasını beklemiyorum.
+
+`low` ayarında bırakıyorum.
+
 ## Kazanma kuralı ne kadar güvenilir
 
 Kuralı sınavdan sonra rakamla denedim.

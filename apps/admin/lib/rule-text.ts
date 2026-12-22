@@ -10,11 +10,19 @@ const TEXT: Record<string, RuleText> = {
     name: "Ücretsiz deneme",
     note: "Üye olmayan ziyaretçinin ilk sorusunu bu model cevaplayacak. Ücretsiz deneme henüz açık değil.",
   },
+  router: {
+    name: "Görsel isteği kontrolü",
+    note: "Kullanıcının mesajı görsel istiyor mu diye bu model bakar. Her mesajdan önce çalıştığı için hızlı ve ucuz bir model seç. Talimatı sistem promptunun görsel bölümünde yazar, o bölüm boşsa bakılmaz.",
+  },
   image: {
     name: "Görsel",
     note: "Kullanıcı sohbette görsel istediğinde bu model çizer. Görselde yedek model yok, çizilemeyen görsel başka modelle tekrar denenmez.",
   },
 };
+
+// Mesajın görsel isteyip istemediğine bakan modelin kuralı. Yedeği olmaz, cevap gelmezse mesaj
+// normal cevaplanır.
+export const ROUTER_RULE = "router";
 
 // Görselin kuralı. Servis onda yalnızca görsel modeline izin verir, yedek modele izin vermez.
 export const IMAGE_RULE = "image";

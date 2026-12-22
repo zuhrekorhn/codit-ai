@@ -12,6 +12,8 @@ from model_service.domain.selection import ModelKind, ModelStatus
 REQUIRED_RULES = frozenset({"default", "trial"})
 # Görsel isteklerinin kuralı. media-jobs model seçilmediğinde buna bakar.
 IMAGE_RULE = "image"
+# Mesajın görsel isteyip istemediğine bakan modelin kuralı (ADR 0018). Kural yoksa bakılmaz.
+ROUTER_RULE = "router"
 
 
 class RuleNotFoundError(Exception):
@@ -63,6 +65,9 @@ def check_models(
         # Sohbet mesajları bu kurallara düşer, görsel modeli onlara cevap veremez.
         if kinds != {"text"}:
             raise KindMismatchError
+        # Yönlendirici cevap vermezse mesaj normal cevaplanır. Yedek yalnızca bekletirdi.
+        if task_type == ROUTER_RULE and wanted.fallback_model_id is not None:
+            raise InvalidFieldError("fallback_model_id")
         return
     # Görselde yedek yok: sağlayıcının hatası da ücretlendirilmiş olabilir, yedekle yeniden
     # denemek kullanıcıya bir görsel için iki görselin parasını ödetebilirdi.

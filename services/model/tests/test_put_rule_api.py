@@ -166,6 +166,16 @@ def test_gorsel_kurali_yalnizca_yedeksiz_gorsel_modeli_alir(
     assert admin_client.put(f"{URL}/image", json=_body(image)).is_success
 
 
+def test_router_kurali_yalnizca_yedeksiz_metin_modeli_alir(
+    admin_client: TestClient, slow: str, image: str
+) -> None:
+    assert _code(admin_client.put(f"{URL}/router", json=_body(image))) == (422, "kind_mismatch")
+    with_fallback = admin_client.put(f"{URL}/router", json=_body(CHAT, slow))
+    assert with_fallback.json()["errors"] == [{"field": "fallback_model_id", "code": "invalid"}]
+
+    assert admin_client.put(f"{URL}/router", json=_body(CHAT)).is_success
+
+
 @pytest.mark.parametrize("task_type", ["default", "trial"])
 def test_default_ve_trial_yalnizca_metin_modeli_alir(
     admin_client: TestClient, image: str, task_type: str
