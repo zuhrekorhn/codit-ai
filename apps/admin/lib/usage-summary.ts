@@ -1,4 +1,4 @@
-// Harcama özetini servisten okur. Sunucuda çalışır.
+// Harcama özetini servisten okur. Sunucuda çalışır. without'taki modeller hiçbir sayıya girmez.
 import type { UsageSummary } from "@codit/api-client";
 import { logError } from "@codit/bff/log";
 
@@ -11,10 +11,11 @@ type LoadedSummary = { status: "ready"; summary: UsageSummary } | { status: Load
 export async function loadUsageSummary(
   client: ReturnType<typeof gatewayClient>,
   range: DateRange,
+  without: string[] = [],
 ): Promise<LoadedSummary> {
   try {
     const { data, response } = await client.GET("/v1/admin/usage/summary", {
-      params: { query: range },
+      params: { query: { ...range, exclude_model_id: without } },
     });
     if (data) return { status: "ready", summary: data };
     return { status: loadFailureOf(response) };

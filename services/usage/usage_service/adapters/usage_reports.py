@@ -1,10 +1,13 @@
 """Raporların SQL'i (ports/usage_reports.py'nin gerçek hali)."""
 
+import uuid
+from collections.abc import Collection
 from datetime import datetime
 
 from sqlalchemy import BigInteger, ColumnElement, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from usage_service.adapters.model_filter import not_of
 from usage_service.adapters.tables import usage_daily, usage_records
 from usage_service.domain.date_range import DateRange
 from usage_service.domain.usage_record import ADMIN_WORKSPACE_ID
@@ -25,7 +28,9 @@ class SqlUsageReports:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
 
-    async def by_day_and_model(self, days: DateRange) -> list[DayModelUsage]:
+    async def by_day_and_model(
+        self, days: DateRange, *, without: Collection[uuid.UUID] = ()
+    ) -> list[DayModelUsage]:
         group = (usage_daily.c.usage_date, usage_daily.c.model_id)
         query = (
             select(
@@ -50,7 +55,10 @@ class SqlUsageReports:
                     )
                 ),
             )
-            .where(usage_daily.c.usage_date.between(days.first, days.last))
+            .where(
+                usage_daily.c.usage_date.between(days.first, days.last),
+                not_of(usage_daily.c.model_id, without),
+            )
             .group_by(*group)
         )
         async with self._engine.connect() as connection:

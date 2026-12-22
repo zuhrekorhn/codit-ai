@@ -22,6 +22,9 @@ export const PEOPLE: { key: string; name: string; value: Origin[] }[] = [
   { key: "yonlendirme", name: "Görsel isteği kontrolleri", value: ["route"] },
 ];
 
+// Model süzgecinin "sahte modeller hariç" değeri. Diğer değerleri modelin kimliğidir.
+export const REAL_MODELS = "gercek";
+
 // Adresteki adları: sonuc, model, kisi ve not.
 export type RequestFilters = { result?: string; model?: string; person?: string; note?: string };
 
@@ -37,7 +40,8 @@ export function readFilters(query: Query): RequestFilters {
   const { model } = query;
   return {
     result: keyIn(RESULTS, query.sonuc),
-    model: typeof model === "string" && UUID.test(model) ? model : undefined,
+    model:
+      typeof model === "string" && (model === REAL_MODELS || UUID.test(model)) ? model : undefined,
     person: keyIn(PEOPLE, query.kisi),
     note: keyIn(COST_NOTES, query.not),
   };
@@ -51,10 +55,11 @@ export function filterParams({ result, model, person, note }: RequestFilters) {
   );
 }
 
-// Süzgeçlerin servise giden hali.
-export const filterQuery = ({ result, model, person, note }: RequestFilters) => ({
+// Süzgeçlerin servise giden hali. fakes: sahte modellerin kimlikleri.
+export const filterQuery = ({ result, model, person, note }: RequestFilters, fakes: string[]) => ({
   status: RESULTS.find(({ key }) => key === result)?.value,
-  model_id: model,
+  model_id: model === REAL_MODELS ? undefined : model,
+  exclude_model_id: model === REAL_MODELS ? fakes : undefined,
   origin: PEOPLE.find(({ key }) => key === person)?.value,
   cost_note: COST_NOTES.find(({ key }) => key === note)?.key,
 });

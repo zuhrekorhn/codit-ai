@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict
 
 from usage_service.api.date_range import ChosenDays
+from usage_service.api.model_filter import ExcludedModels
 from usage_service.application.list_requests import ListRequests
 from usage_service.domain.usage_record import FinishReason, SelectionMode, Source, Status
 from usage_service.domain.usage_request import ListPosition, Origin, RequestFilter
@@ -64,6 +65,7 @@ def usage_requests_router(list_requests: ListRequests) -> APIRouter:
     async def get_requests(
         days: ChosenDays,
         model_id: uuid.UUID | None = None,
+        without: ExcludedModels = [],  # noqa: B006
         status: Status | None = None,
         origin: Annotated[list[Origin] | None, Query()] = None,
         cost_note: CostNote | None = None,
@@ -71,7 +73,12 @@ def usage_requests_router(list_requests: ListRequests) -> APIRouter:
         cursor: str | None = None,
     ) -> UsageRequestListBody:
         chosen = RequestFilter(
-            days=days, model_id=model_id, status=status, origins=origin, cost_note=cost_note
+            days=days,
+            model_id=model_id,
+            without_models=without,
+            status=status,
+            origins=origin,
+            cost_note=cost_note,
         )
         after = None if cursor is None else from_cursor("occurred", cursor, _position)
         page = await list_requests(chosen, after=after, limit=limit)

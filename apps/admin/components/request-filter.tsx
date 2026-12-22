@@ -3,7 +3,7 @@ import type { AdminModel } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
 import { COST_NOTES } from "@/lib/cost-notes";
-import { PEOPLE, type RequestFilters, RESULTS } from "@/lib/request-filters";
+import { PEOPLE, REAL_MODELS, type RequestFilters, RESULTS } from "@/lib/request-filters";
 
 import { Choice, optionsOf } from "./choice";
 
@@ -16,7 +16,10 @@ type Props = {
 };
 
 export function RequestFilter({ href, filters, rangeParams, models }: Props) {
-  const options = models.map(({ id, display_name: name }) => ({ value: id, name }));
+  const options = [
+    { value: REAL_MODELS, name: "Gerçek modeller" },
+    ...models.map(({ id, display_name: name }) => ({ value: id, name })),
+  ];
   // Model adları okunamadıysa seçili model yine listede durur.
   if (filters.model && !options.some(({ value }) => value === filters.model)) {
     options.push({ value: filters.model, name: filters.model });

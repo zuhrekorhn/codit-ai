@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 
 from usage_service.api.date_range import ChosenDays
+from usage_service.api.model_filter import ExcludedModels
 from usage_service.application.summarize_usage import SummarizeUsage
 
 
@@ -52,7 +53,7 @@ def usage_reports_router(summarize: SummarizeUsage) -> APIRouter:
     )
 
     @router.get("/summary", operation_id="adminGetUsageSummary")
-    async def get_summary(days: ChosenDays) -> UsageSummaryBody:
-        return UsageSummaryBody.model_validate(await summarize(days))
+    async def get_summary(days: ChosenDays, without: ExcludedModels = []) -> UsageSummaryBody:  # noqa: B006
+        return UsageSummaryBody.model_validate(await summarize(days, without=without))
 
     return router

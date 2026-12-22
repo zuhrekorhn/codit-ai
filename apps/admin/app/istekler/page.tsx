@@ -15,7 +15,7 @@ import { loadAdmin } from "@/lib/admin";
 import { istanbulDay, rangeParams, rangeText, readRange, typedRange } from "@/lib/date-range";
 import { isFake } from "@/lib/model-text";
 import { loadModels } from "@/lib/models";
-import { filterParams, readFilters } from "@/lib/request-filters";
+import { filterParams, readFilters, REAL_MODELS } from "@/lib/request-filters";
 import { loadUsageRequests } from "@/lib/usage-requests";
 
 const TITLE = "API istek kayıtları";
@@ -44,10 +44,16 @@ export default async function Page({ searchParams }: PageProps<"/istekler">) {
   const address = (extra: Record<string, string> = {}) =>
     `${HREF}?${new URLSearchParams({ ...rangeParams(chosen), ...kept, ...extra })}`;
   const cursor = typeof query.imlec === "string" ? query.imlec : undefined;
-  const [loaded, loadedModels] = await Promise.all([
-    loadUsageRequests(admin.client, range, filters, cursor),
-    loadModels(admin.client),
-  ]);
+  const loadedModels = await loadModels(admin.client);
+  // Modeller okunamadan sahteler ayrılamaz. Liste o zaman yanlış olurdu, hata göstermek daha doğru.
+  if (loadedModels.status !== "ready" && filters.model === REAL_MODELS) {
+    return (
+      <LoadFailed current={HREF} status={loadedModels.status} title={TITLE} retryHref={address()} />
+    );
+  }
+  const models = loadedModels.status === "ready" ? loadedModels.models : [];
+  const fakes = models.filter(isFake).map(({ id }) => id);
+  const loaded = await loadUsageRequests(admin.client, range, filters, fakes, cursor);
   if (loaded.status === "bad-cursor") redirect(address());
   if (loaded.status !== "ready") {
     return (
@@ -61,9 +67,7 @@ export default async function Page({ searchParams }: PageProps<"/istekler">) {
     );
   }
   // Model adları okunamazsa kayıtlar yine görünür, adın yerinde kimlik yazar.
-  const models = loadedModels.status === "ready" ? loadedModels.models : [];
   const names = new Map(models.map((model) => [model.id, model.display_name]));
-  const fakes = new Set(models.filter(isFake).map(({ id }) => id));
   const { requests, nextCursor } = loaded;
   return (
     <Panel
@@ -81,7 +85,7 @@ export default async function Page({ searchParams }: PageProps<"/istekler">) {
         />
       </div>
       {requests.length > 0 ? (
-        <RequestList requests={requests} names={names} fakes={fakes} />
+        <RequestList requests={requests} names={names} fakes={new Set(fakes)} />
       ) : (
         <p>
           {Object.keys(kept).length > 0

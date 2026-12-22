@@ -17,11 +17,12 @@ export async function loadUsageRequests(
   client: ReturnType<typeof gatewayClient>,
   range: DateRange,
   filters: RequestFilters,
+  fakes: string[],
   cursor?: string,
 ): Promise<LoadedRequests> {
   try {
     const { data, response } = await client.GET("/v1/admin/usage/requests", {
-      params: { query: { ...range, ...filterQuery(filters), limit: PAGE_SIZE, cursor } },
+      params: { query: { ...range, ...filterQuery(filters, fakes), limit: PAGE_SIZE, cursor } },
     });
     if (data) return { status: "ready", requests: data.items, nextCursor: data.next_cursor };
     if (response.status === 422 && cursor) return { status: "bad-cursor" };

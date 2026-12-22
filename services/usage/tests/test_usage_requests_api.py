@@ -166,6 +166,17 @@ async def test_model_sonuc_ve_not_suzgecleri_birlikte_calisir(
     assert await _costs(admin_client, **both) == [2]
 
 
+async def test_istenmeyen_modellerin_kayitlari_listelenmez(
+    admin_client: AsyncClient, send: Send
+) -> None:
+    await send(MEMBER, model_id=LUNA, cost=1)
+    await send(MEMBER, model_id=TERRA, cost=2)
+    await send(MEMBER, model_id=SOL, cost=3)
+    await send(FAILED, model_id=None, cost=0, platform_cost=0, cost_notes=[])
+
+    assert sorted(await _costs(admin_client, exclude_model_id=[TERRA, SOL])) == [0, 1]
+
+
 async def test_sayfalarda_kayit_atlanmaz_ve_tekrar_etmez(
     admin_client: AsyncClient, send: Send
 ) -> None:

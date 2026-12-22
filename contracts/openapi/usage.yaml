@@ -68,6 +68,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/ExcludeModelId"
       responses:
         "200":
           description: Aralığın toplamı, günleri ve modelleri.
@@ -96,6 +97,7 @@ paths:
             Yalnızca bu modelin cevap verdiği ya da hata verdiği kayıtlar. Yedeğe geçilen istekte
             ilk modele değil, yedeğe bakılır.
           schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/ExcludeModelId"
         - name: status
           in: query
           required: false
@@ -152,6 +154,17 @@ components:
       required: true
       description: Aralığın son günü, İstanbul saatine göre. Bu gün de aralığa dahildir.
       schema: { type: string, format: date, examples: ["2026-12-18"] }
+    ExcludeModelId:
+      name: exclude_model_id
+      in: query
+      required: false
+      description: >
+        Bu modellerin kayıtları hiç sayılmaz ve listelenmez. Panel sahte modelleri ayırmak için
+        kullanır, usage hangi modelin sahte olduğunu bilmez. Modeli belli olmayan kayıtlar kalır.
+        Birden fazla model için parametre tekrarlanır.
+      style: form
+      explode: true
+      schema: { type: array, maxItems: 100, items: { type: string, format: uuid } }
 
   schemas:
     UsageStatus:
