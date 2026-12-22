@@ -13,11 +13,14 @@ from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from usage_service.adapters.performance_reports import SqlPerformanceReports
 from usage_service.adapters.usage_reports import SqlUsageReports
 from usage_service.adapters.usage_requests import SqlUsageRequests
+from usage_service.api.performance import performance_router
 from usage_service.api.usage_reports import usage_reports_router
 from usage_service.api.usage_requests import usage_requests_router
 from usage_service.application.list_requests import ListRequests
+from usage_service.application.measure_performance import MeasurePerformance
 from usage_service.application.summarize_usage import SummarizeUsage
 from usage_service.config import UsageApiSettings
 
@@ -38,6 +41,7 @@ def create_app(settings: UsageApiSettings) -> FastAPI:
     app.include_router(ready_router(engine))
     app.include_router(usage_reports_router(SummarizeUsage(SqlUsageReports(engine))))
     app.include_router(usage_requests_router(ListRequests(SqlUsageRequests(engine))))
+    app.include_router(performance_router(MeasurePerformance(SqlPerformanceReports(engine))))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app

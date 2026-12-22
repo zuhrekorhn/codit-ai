@@ -1,6 +1,6 @@
 # usage servisi
 
-Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Yöneticinin panelden yaptığı denemeleri ("Dene") de kaydediyor (#406, #407). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de panelin okuyacağı iki uç var: Dashboard için harcama özeti (`GET /v1/admin/usage/summary`, #430) ve istek kayıtları (`GET /v1/admin/usage/requests`, #431). İkisini de yalnızca admin çağırabilir.
+Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Yöneticinin panelden yaptığı denemeleri ("Dene") de kaydediyor (#406, #407). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de panelin okuyacağı üç uç var: harcama özeti (`GET /v1/admin/usage/summary`, #430), istek kayıtları (`GET /v1/admin/usage/requests`, #431) ve cevap süreleri (`GET /v1/admin/usage/performance`, #335). Hepsini yalnızca admin çağırabilir.
 
 ## Sorumluluk
 Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporlarını sunar. Mesaj içeriği görmez.
@@ -40,6 +40,17 @@ Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` 
 - Yönetici denemeleri harcamaya girer, istek ve hata sayısına girmez. Onların sayısı `admin_count`'ta, tutarı `admin_cost`'tadır.
 
 SQL'i `adapters/usage_reports.py`, hesabı `domain/usage_summary.py` dosyasında. `tests/test_usage_summary_api.py` özetin ham kayıtların toplamına eşit olduğunu gerçek PostgreSQL'de dener.
+
+## Cevap süreleri ve hata nedenleri
+
+`GET /v1/admin/usage/performance?from=2026-12-01&to=2026-12-18` panelin Analitik sayfası içindir (#335).
+
+- Ortanca süreyi ve yavaş isteklerin süresini (p95) döner. Günlük özetten ortanca çıkmadığı için ham kayıtları okur.
+- Sohbet ile görselin süresi ayrıdır. Görsel çok daha uzun sürdüğü için ikisinin ortancası bir şey anlatmazdı.
+- Hata veren ve durdurulan istek süreye girmez. Yedeğe geçen istek genel süreye girer, modelin süresine girmez, çünkü içinde ilk modelin beklemesi de vardır.
+- Her sorgunun 1,5 saniyelik sınırı var. Panel cevabı 5 saniye bekliyor, vazgeçtiği sorgunun veritabanında sürmesini istemiyorum. Sınır aşılırsa uç `range_too_slow` döner. Kayıtlar çoğalıp bu sık görülürse süreleri günlük özete almam gerekir.
+
+SQL'i `adapters/performance_reports.py` dosyasında, denemeleri `tests/test_performance_api.py` dosyasında.
 
 ## İstek kayıtları
 

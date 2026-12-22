@@ -79,6 +79,36 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
+  /v1/admin/usage/performance:
+    get:
+      operationId: adminGetUsagePerformance
+      summary: Cevap süreleri ve hata nedenleri (admin)
+      description: >
+        Panelin Analitik sayfası kullanır. Yalnızca kullanıcıların isteklerini sayar, yönetici
+        denemeleri ve soru setleri girmez. İstek ve hata sayıları özettedir
+        (adminGetUsageSummary), failures'ın toplamı oradaki failed_count'a eşittir.
+
+        Süre, cevabın tamamının bitmesine kadar geçen süredir, ilk kelimenin gelişi değildir.
+        Sohbette model servisinin isteği almasıyla, görselde çizimin başlamasıyla başlar. Hata
+        veren ve durdurulan istekler süreye girmez.
+
+        Ham kayıtlardan hesaplanır, kayıtlar 2 yıl saklanır. Rapor süre sınırında bitmezse 422
+        range_too_slow döner, o zaman daha kısa bir aralık seçilmeli.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/ExcludeModelId"
+      responses:
+        "200":
+          description: Aralığın, günlerinin ve modellerinin süreleri ile hata nedenleri.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsagePerformance" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
   /v1/admin/usage/requests:
     get:
       operationId: adminListUsageRequests
@@ -249,6 +279,59 @@ components:
           description: >
             En yeni kaydın zamanı. Seçilen aralığa bağlı değildir. İstek geldiği halde bu zaman
             ilerlemiyorsa kayıt yazılamıyordur. Hiç kayıt yoksa null.
+
+    Speed:
+      type: object
+      required: [measured_count, p50_ms, p95_ms]
+      properties:
+        measured_count: { type: integer, minimum: 0, description: Süresi ölçülen isteklerin sayısı. Azsa süreler güvenilir değildir. }
+        p50_ms: { type: [integer, "null"], minimum: 0, description: "Ortanca süre, milisaniye. İsteklerin yarısı bundan kısa sürdü. Ölçüm yoksa null." }
+        p95_ms: { type: [integer, "null"], minimum: 0, description: "Yavaş isteklerin süresi, milisaniye. 20 istekten 1'i bundan uzun sürdü. Ölçüm yoksa null." }
+
+    SpeedBySource:
+      type: object
+      description: Sohbet cevabı ile görselin süresi çok farklıdır, bu yüzden birleştirilmez.
+      required: [chat, media]
+      properties:
+        chat: { $ref: "#/components/schemas/Speed" }
+        media: { $ref: "#/components/schemas/Speed" }
+
+    DaySpeed:
+      allOf:
+        - $ref: "#/components/schemas/SpeedBySource"
+        - type: object
+          required: [date]
+          properties:
+            date: { type: string, format: date, description: "İstanbul saatine göre, isteğin bittiği gün." }
+
+    ModelSpeed:
+      description: >
+        Bir modelin süresi. Yedeğe geçilen istekler girmez, çünkü onların süresinde ilk modelin
+        beklemesi de vardır.
+      allOf:
+        - $ref: "#/components/schemas/Speed"
+        - type: object
+          required: [model_id]
+          properties:
+            model_id: { type: string, format: uuid }
+
+    FailureCount:
+      type: object
+      required: [model_id, error_code, count]
+      properties:
+        model_id: { type: [string, "null"], format: uuid, description: Model seçilmeden oluşan hatada null. }
+        error_code: { type: string, description: "Hatanın kodu, anlamları contracts/events/README.md'de. Yeni kodlar eklenebilir." }
+        count: { type: integer, minimum: 1 }
+
+    UsagePerformance:
+      type: object
+      required: [totals, days, models, failures, cancelled_count]
+      properties:
+        totals: { $ref: "#/components/schemas/SpeedBySource" }
+        days: { type: array, description: "Aralıktaki her gün, en eskisi üstte.", items: { $ref: "#/components/schemas/DaySpeed" } }
+        models: { type: array, description: "Ölçümü olan modeller, en çok ölçülen üstte.", items: { $ref: "#/components/schemas/ModelSpeed" } }
+        failures: { type: array, description: "Hatalar model ve nedene göre, en sık olan üstte.", items: { $ref: "#/components/schemas/FailureCount" } }
+        cancelled_count: { type: integer, minimum: 0, description: Kullanıcının durdurduğu cevaplar. Süreye girmezler. }
 
     UsageRequest:
       type: object
