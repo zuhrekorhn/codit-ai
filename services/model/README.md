@@ -170,6 +170,12 @@ Yönetici `POST /v1/admin/eval-runs` ile bir seti bir modele sordurur (#250). U�
 
 Her isteğin ücreti `purpose` alanı `eval` olan bir `model.tried` olayıyla `usage`'a gider. Düşünen model uzun süre sessiz kalabildiği için sessizlik sınırı sohbettekinden uzundur, 180 saniyedir (`MODEL_EVAL_SILENCE_SECONDS`).
 
+### Cevapları model adı gizliyken okumak
+
+Setteki bazı soruların tek bir doğru cevabı yoktur, iki modelin cevabını yan yana okuyup seçmem gerekir. `POST /v1/admin/eval-readings` iki sınav için okuma açar, kodu `application/read_evals.py` dosyasındadır. Uçlar model adını, tutarı, süreyi ve sınav kimliğini döndürmez, çünkü bunları gören kişinin kararı etkilenebilir. Kuralın karar veremediği bilgi cevapları da aynı okumada puanlanır.
+
+Kararlar `finish` çağrılana kadar değişebilir. Sonucu görmek için okumanın bitmesi gerekir, ondan sonra kararlar değişmez. Cevapsız sorusu olan sınav okunmaz, çünkü ondan karar çıkmazdı. Tablolar [SCHEMA.md](SCHEMA.md) dosyasındadır.
+
 ### Tutar sınırı
 
 `chat`, kredisi azalan üye için tahmini bir tutar sınırıyla (`max_cost`) isteyebilir. Uç o tutara sığan en uzun cevabı döner. 1.000 token'lık cevap da sığmıyorsa `422 cost_limit_too_low` döner. Yedek model pahalı olduğu için sığmıyorsa o istekte kullanılmaz. Hesap `domain/pricing.py`'deki `affordable_output` fonksiyonundadır.

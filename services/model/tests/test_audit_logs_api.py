@@ -223,7 +223,11 @@ def test_uygun_olmayan_suzgec_422_alir(
 def test_her_islemin_bir_konusu_var() -> None:
     """Konusu yazılmayan işlem süzülmüş listede hiç görünmezdi."""
     source = "".join(path.read_text(encoding="utf-8") for path in PACKAGE.rglob("*.py"))
-    written = set(re.findall(r'"((?:model|routing_rule|system_prompt|eval_run)\.[a-z_]+)"', source))
+    written = set(
+        re.findall(
+            r'"((?:model|routing_rule|system_prompt|eval_run|eval_reading)\.[a-z_]+)"', source
+        )
+    )
 
     # Kuyruk olayının ve log satırlarının adları, denetim kaydına yazılmaz.
     others = {

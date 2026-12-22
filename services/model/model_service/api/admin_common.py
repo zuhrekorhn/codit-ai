@@ -8,6 +8,13 @@ from codit_platform.auth import User, current_admin
 from codit_platform.problems import ProblemError
 from fastapi import Depends
 
+from model_service.domain.eval_reading import (
+    EvalReadingFinishedError,
+    EvalReadingNotFoundError,
+    EvalReadingReversedError,
+    EvalReadingUnfinishedError,
+    EvalRunIncompleteError,
+)
 from model_service.domain.eval_run import (
     EvalBudgetExceededError,
     EvalRunNotFoundError,
@@ -78,6 +85,11 @@ _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     EvalMissingError: (422, "eval_missing"),
     EvalRunNotFoundError: (404, "not_found"),
     EvalSetChangedError: (409, "eval_set_changed"),
+    EvalRunIncompleteError: (409, "eval_run_incomplete"),
+    EvalReadingNotFoundError: (404, "not_found"),
+    EvalReadingReversedError: (409, "eval_reading_reversed"),
+    EvalReadingFinishedError: (409, "eval_reading_finished"),
+    EvalReadingUnfinishedError: (409, "eval_reading_unfinished"),
     EvalBudgetExceededError: (422, "eval_budget_exceeded"),
     IdempotencyKeyReusedError: (422, "idempotency_key_reused"),
 }

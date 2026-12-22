@@ -11,5 +11,10 @@ AUDIT_TOPICS = {
     "prices": ("model.price_created", "model.price_deleted"),
     "rules": ("routing_rule.created", "routing_rule.updated", "routing_rule.deleted"),
     "prompts": ("system_prompt.created", "system_prompt.eval_noted", "system_prompt.published"),
-    "evals": ("eval_run.started", "eval_run.cancelled"),
+    "evals": (
+        "eval_run.started",
+        "eval_run.cancelled",
+        "eval_reading.started",
+        "eval_reading.finished",
+    ),
 }
