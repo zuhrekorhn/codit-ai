@@ -24,6 +24,7 @@ from model_service.adapters.eval_runs import SqlEvalRuns
 from model_service.adapters.eval_sets import FileEvalSets
 from model_service.adapters.litellm import LiteLLMGateway
 from model_service.adapters.litellm_images import LiteLLMImages
+from model_service.adapters.litellm_known_models import LiteLLMKnownModels
 from model_service.adapters.managed_models import SqlManagedModels
 from model_service.adapters.managed_prices import SqlManagedPrices
 from model_service.adapters.managed_prompts import SqlManagedPrompts
@@ -36,6 +37,7 @@ from model_service.adapters.try_events import SqlRouteEvents, SqlTryEvents
 from model_service.api.admin_eval_comparisons import admin_eval_comparisons_router
 from model_service.api.admin_eval_readings import admin_eval_readings_router
 from model_service.api.admin_eval_runs import admin_eval_runs_router, admin_eval_sets_router
+from model_service.api.admin_known_models import admin_known_models_router
 from model_service.api.admin_models import admin_models_router
 from model_service.api.admin_prices import admin_prices_router
 from model_service.api.admin_prompts import admin_prompts_router
@@ -58,6 +60,7 @@ from model_service.application.create_completion import CreateCompletion
 from model_service.application.estimate_completion import EstimateCompletion
 from model_service.application.estimate_media import EstimateMedia
 from model_service.application.find_image_request import FindImageRequest
+from model_service.application.list_known_models import ListKnownModels
 from model_service.application.manage_eval_runs import ManageEvalRuns
 from model_service.application.manage_models import ManageModels
 from model_service.application.manage_prices import ManagePrices
@@ -108,6 +111,11 @@ def create_app(
         settings.litellm_master_key.get_secret_value(),
         transport=litellm_transport,
     )
+    known_models = LiteLLMKnownModels(
+        str(settings.litellm_url),
+        settings.litellm_master_key.get_secret_value(),
+        transport=litellm_transport,
+    )
     catalog = SqlCatalog(engine)
 
     @asynccontextmanager
@@ -118,6 +126,7 @@ def create_app(
         await admin_litellm.aclose()
         await router_litellm.aclose()
         await admin_images.aclose()
+        await known_models.aclose()
         await claims.aclose()
         await cancellations.aclose()
         await spendings.aclose()
@@ -149,6 +158,7 @@ def create_app(
     manage_models = ManageModels(managed_models)
     app.include_router(admin_models_router(manage_models, try_model))
     app.include_router(admin_providers_router(manage_models))
+    app.include_router(admin_known_models_router(ListKnownModels(known_models, managed_models)))
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))
     managed_prompts = SqlManagedPrompts(engine)

@@ -371,6 +371,28 @@ paths:
           description: Model bir kuralda kullanılıyor (model_in_use).
           content: { application/problem+json: { schema: { $ref: "#/components/schemas/ModelInUseProblem" } } }
 
+  /v1/admin/known-models:
+    get:
+      operationId: adminListKnownModels
+      summary: Sağlayıcıların bilinen modellerini fiyatlarıyla döner (admin)
+      description: >
+        Model eklerken formu doldurmak içindir. LiteLLM'in iki listesi birleştirilir: anahtarın
+        açtığı modeller ve LiteLLM'in fiyat listesi. OpenAI, Anthropic, Google ve DeepSeek'in
+        metin ve görsel modelleri döner. Anahtarı olmayan sağlayıcının modelleri de listededir,
+        is_available onlarda false olur.
+
+        Fiyatlar resmi değildir, admin kaydetmeden önce sağlayıcının sayfasıyla karşılaştırır.
+        Aynı model önekli ve öneksiz iki adla yazılmışsa tek satır döner. LiteLLM'e
+        ulaşılamazsa 503 service_unavailable.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Sağlayıcıya ve ada göre sıralı modeller.
+          content: { application/json: { schema: { $ref: "#/components/schemas/KnownModelList" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
   /v1/admin/providers/{provider}/deactivate:
     parameters:
       - { $ref: "#/components/parameters/ProviderName" }
@@ -1879,6 +1901,37 @@ components:
           required: [used_in_rules]
           properties:
             used_in_rules: { type: array, items: { type: string }, description: Görev türleri. }
+
+    KnownModelList:
+      type: object
+      required: [items, prices_loaded_at]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/KnownModel" } }
+        prices_loaded_at:
+          type: [string, "null"]
+          format: date-time
+          description: Fiyat listesinin LiteLLM'e yüklendiği zaman.
+
+    KnownModel:
+      type: object
+      required: [provider, gateway_model_name, kind, is_available, is_supported, max_input_tokens, max_output_tokens, price, price_changes_at, has_off_peak_price, catalog_model_id]
+      properties:
+        provider: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake] }
+        gateway_model_name: { type: string, description: "Kataloğa yazılacak ad, ör. gemini/gemini-4-helium." }
+        kind: { type: [string, "null"], enum: [text, image, null], description: Fiyat listesinde olmayan modelde null. }
+        is_available: { type: boolean, description: Anahtar bu modeli açıyor. }
+        is_supported: { type: boolean, description: Platform bu modeli bugün çalıştırabiliyor. }
+        max_input_tokens: { type: [integer, "null"], description: Sağlayıcının üst sınırı. }
+        max_output_tokens: { type: [integer, "null"], description: Sağlayıcının üst sınırı. }
+        price:
+          anyOf: [{ $ref: "#/components/schemas/PriceAmounts" }, { type: "null" }]
+          description: Fiyat bilinmiyorsa ya da fiyat alanlarımıza sığmıyorsa null.
+        price_changes_at:
+          type: [string, "null"]
+          format: date-time
+          description: Sağlayıcının duyurduğu bir sonraki fiyat değişikliği.
+        has_off_peak_price: { type: boolean, description: Bazı saatlerde daha ucuz. price tam fiyattır. }
+        catalog_model_id: { type: [string, "null"], format: uuid, description: Model katalogda varsa kimliği. }
 
     ProviderChange:
       type: object
