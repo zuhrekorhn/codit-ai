@@ -22,6 +22,31 @@ Verdict = Literal["apply", "wait", "ask"]
 OpenStatus = Literal["waiting", "asking"]
 
 
+class PriceChangeNotFoundError(Exception):
+    """Bu kimlikle fiyat değişikliği yok."""
+
+
+class PriceChangeOutdatedError(Exception):
+    """Değişiklik yöneticinin gördüğünden farklı ya da artık kapanmış."""
+
+
+@dataclass(frozen=True)
+class PriceChange:
+    """Yöneticiye gösterilen fiyat değişikliği."""
+
+    id: uuid.UUID
+    model_id: uuid.UUID
+    model_name: str
+    provider: Provider
+    status: Literal["waiting", "asking", "applied"]
+    old_amounts: PriceAmounts
+    new_amounts: PriceAmounts
+    second_amounts: PriceAmounts | None
+    version: int
+    first_seen_at: datetime
+    decided_at: datetime | None
+
+
 @dataclass(frozen=True)
 class PriceCase:
     """Bir modelin bizdeki ve listedeki fiyatı."""

@@ -123,6 +123,8 @@ Denetim kaydında fiyatın kimliği, başlangıcı ve tutarları bulunur. Kaydı
 
 Yöneticinin listeden farklı girdiği fiyata sistem dokunmaz, farkı yalnızca sorar. LiteLLM internete çıkamayıp kendi içindeki eski listeyi kullanıyorsa o turda hiçbir fiyat değişmez ve log'a `price_update.list_is_old` yazılır.
 
+`GET /v1/admin/price-changes` yöneticinin henüz görmediği ve karar bekleyen değişiklikleri döner. `seen` ucu değişikliği görüldü sayar, fiyatı onaylamaz. `apply` bekleyen fiyatı kaydeder, `reject` eski fiyatı korur. Üçü de ekranda görünen sürümü ister. Değişiklik o arada değiştiyse `409 price_change_outdated` döner. Kodu `adapters/price_decisions.py` dosyasında.
+
 Kendiliğinden kaydetme `MODEL_PRICE_UPDATES` ayarıyla açılır, varsayılanı kapalıdır. Kapalıyken karşılaştırma yine çalışır, ama her değişiklik yöneticiye sorulur.
 
 ### Yönlendirme kuralları

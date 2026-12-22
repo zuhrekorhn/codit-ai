@@ -35,6 +35,7 @@ info:
     olmayan model yazılmak istendi), kind_mismatch (422, kuraldaki modellerin türü
     farklı, fiyat modelin türüne uymuyor ya da denenmek istenen model metin modeli değil), price_exists (409, aynı anda
     başlayan fiyat var), price_already_effective (409, başlamış fiyat silinemez),
+    price_change_outdated (409, fiyat değişikliği ekranda görünenden farklı ya da kapanmış),
     valid_from_in_past (422), rule_required (409, default ve trial kuralları silinemez),
     field_locked (422, alan bu durumda değiştirilemez), image_options_incomplete (422,
     görsel modelinin boyut tablosu eksik ya da açık model için ölçülmemiş satır var; cevap
@@ -430,6 +431,103 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/admin/price-changes:
+    get:
+      operationId: adminListPriceChanges
+      summary: Bakılması gereken fiyat değişiklikleri (admin)
+      description: >
+        Sağlayıcının listesinde görülen değişikliklerden adminin henüz görmedikleri ve karar
+        bekleyenleri, en yeniden eskiye (ADR 0019). Karar bekleyen (asking) değişiklik görülmüş
+        olsa da döner. Reddedilen ve listeden kalkan değişiklikler dönmez.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Değişiklikler.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/PriceChange" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+
+  /v1/admin/price-changes/{change_id}/seen:
+    parameters:
+      - { name: change_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: adminMarkPriceChangeSeen
+      summary: Değişikliği görüldü olarak işaretler (admin)
+      description: >
+        Fiyatı onaylamaz. Karar bekleyen değişiklik listede kalır.
+        Zaten görülmüşse ilk gören ve zamanı değişmez, cevap yine 204'tür.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PriceChangeVersion" }
+      responses:
+        "204": { description: Kaydedildi. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Değişiklik ekranda görünenden farklı ya da kapanmış (price_change_outdated).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/price-changes/{change_id}/apply:
+    parameters:
+      - { name: change_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: adminApplyPriceChange
+      summary: Bekleyen fiyatı kaydeder (admin)
+      description: >
+        Yalnızca waiting ya da asking durumunda. Fiyat bir dakika sonra başlar, fiyatı giren
+        admin olur. Değişiklik görülmüş de sayılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PriceChangeVersion" }
+      responses:
+        "204": { description: Kaydedildi. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Değişiklik ekranda görünenden farklı ya da kapanmış (price_change_outdated).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/price-changes/{change_id}/reject:
+    parameters:
+      - { name: change_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: adminRejectPriceChange
+      summary: Bekleyen fiyatı reddeder (admin)
+      description: >
+        Yalnızca waiting ya da asking durumunda. Eski fiyat geçerli kalır ve liste değişene kadar
+        aynı fiyat yeniden sorulmaz.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PriceChangeVersion" }
+      responses:
+        "204": { description: Kaydedildi. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Değişiklik ekranda görünenden farklı ya da kapanmış (price_change_outdated).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
   /v1/admin/providers:
     get:
@@ -1853,6 +1951,39 @@ components:
         Modelin cevaptan önce ne kadar düşüneceği. none düşünmeyi kapatır. Alan null ise
         ayar belirtilmemiştir ve sağlayıcının varsayılanı geçerlidir, yani null ile none
         aynı şey değildir. Her model her değeri desteklemez, servis bunu denetlemez.
+
+    PriceChangeVersion:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Ekranda görünen değişikliğin sürümü. Tutar ya da durum değişince artar.
+
+    PriceChange:
+      type: object
+      required:
+        [id, model_id, model_name, provider, status, old_amounts, new_amounts, second_amounts, version, first_seen_at, decided_at]
+      properties:
+        id: { type: string, format: uuid }
+        model_id: { type: string, format: uuid }
+        model_name: { type: string, description: Modelin görünen adı. }
+        provider: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake], description: "`fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir." }
+        status:
+          type: string
+          enum: [waiting, asking, applied]
+          description: >
+            waiting: ikinci kaynağın doğrulaması bekleniyor, eski fiyat geçerli. asking: admin karar
+            verecek, eski fiyat geçerli. applied: yeni fiyat kaydedildi.
+        old_amounts: { $ref: "#/components/schemas/PriceAmounts" }
+        new_amounts: { $ref: "#/components/schemas/PriceAmounts" }
+        second_amounts:
+          description: İkinci kaynağın yazdığı fiyat. Bakılmadıysa ya da model orada yoksa null.
+          anyOf: [{ $ref: "#/components/schemas/PriceAmounts" }, { type: "null" }]
+        version: { type: integer }
+        first_seen_at: { type: string, format: date-time }
+        decided_at: { type: [string, "null"], format: date-time, description: Karar bekliyorsa null. }
 
     PriceAmounts:
       type: object

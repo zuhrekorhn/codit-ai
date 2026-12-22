@@ -238,6 +238,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/price-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bakılması gereken fiyat değişiklikleri (admin)
+         * @description Sağlayıcının listesinde görülen değişikliklerden adminin henüz görmedikleri ve karar bekleyenleri, en yeniden eskiye (ADR 0019). Karar bekleyen (asking) değişiklik görülmüş olsa da döner. Reddedilen ve listeden kalkan değişiklikler dönmez.
+         */
+        get: operations["adminListPriceChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/price-changes/{change_id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Değişikliği görüldü olarak işaretler (admin)
+         * @description Fiyatı onaylamaz. Karar bekleyen değişiklik listede kalır. Zaten görülmüşse ilk gören ve zamanı değişmez, cevap yine 204'tür.
+         */
+        post: operations["adminMarkPriceChangeSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/price-changes/{change_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bekleyen fiyatı kaydeder (admin)
+         * @description Yalnızca waiting ya da asking durumunda. Fiyat bir dakika sonra başlar, fiyatı giren admin olur. Değişiklik görülmüş de sayılır.
+         */
+        post: operations["adminApplyPriceChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/price-changes/{change_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bekleyen fiyatı reddeder (admin)
+         * @description Yalnızca waiting ya da asking durumunda. Eski fiyat geçerli kalır ve liste değişene kadar aynı fiyat yeniden sorulmaz.
+         */
+        post: operations["adminRejectPriceChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/providers": {
         parameters: {
             query?: never;
@@ -1059,6 +1145,40 @@ export interface components {
          * @enum {string}
          */
         ReasoningEffort: "none" | "low" | "medium";
+        PriceChangeVersion: {
+            /** @description Ekranda görünen değişikliğin sürümü. Tutar ya da durum değişince artar. */
+            version: number;
+        };
+        PriceChange: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            model_id: string;
+            /** @description Modelin görünen adı. */
+            model_name: string;
+            /**
+             * @description `fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir.
+             * @enum {string}
+             */
+            provider: "anthropic" | "openai" | "google" | "deepseek" | "fal" | "fake";
+            /**
+             * @description waiting: ikinci kaynağın doğrulaması bekleniyor, eski fiyat geçerli. asking: admin karar verecek, eski fiyat geçerli. applied: yeni fiyat kaydedildi.
+             * @enum {string}
+             */
+            status: "waiting" | "asking" | "applied";
+            old_amounts: components["schemas"]["PriceAmounts"];
+            new_amounts: components["schemas"]["PriceAmounts"];
+            /** @description İkinci kaynağın yazdığı fiyat. Bakılmadıysa ya da model orada yoksa null. */
+            second_amounts: components["schemas"]["PriceAmounts"] | null;
+            version: number;
+            /** Format: date-time */
+            first_seen_at: string;
+            /**
+             * Format: date-time
+             * @description Karar bekliyorsa null.
+             */
+            decided_at: string | null;
+        };
         /**
          * @description Fiyat tutarları, USD mikro-cent (1 milyon token için 3 $ = 300000000). Ya token fiyatları ya birim fiyatı doludur, öbür grup null'dır. Önbellek fiyatları yalnızca token fiyatıyla birlikte olabilir; sağlayıcı vermiyorsa null.
          *     Bazı modellerde giriş belli bir uzunluğu geçince isteğin tamamı zamlı fiyattan ücretlenir. long_ ile başlayan alanlar bu zammı taşır. Giriş token'ları (önbellek dahil) long_above_tokens'ı aşınca bütün token'lar long_ fiyatlarıyla hesaplanır, tam sınırdaki istek normal fiyattadır. long_above_tokens, long_input_per_mtok ve long_output_per_mtok ya birlikte doludur ya birlikte null'dır, long_ önbellek fiyatları ancak onlarla birlikte olabilir. Zam yoksa hepsi null'dır. İstekte gönderilmeyen long_ alanı ve web_search_per_call null sayılır, cevapta hepsi gelir.
@@ -2381,6 +2501,141 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminListPriceChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Değişiklikler. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PriceChange"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminMarkPriceChangeSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceChangeVersion"];
+            };
+        };
+        responses: {
+            /** @description Kaydedildi. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Değişiklik ekranda görünenden farklı ya da kapanmış (price_change_outdated). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminApplyPriceChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceChangeVersion"];
+            };
+        };
+        responses: {
+            /** @description Kaydedildi. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Değişiklik ekranda görünenden farklı ya da kapanmış (price_change_outdated). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminRejectPriceChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceChangeVersion"];
+            };
+        };
+        responses: {
+            /** @description Kaydedildi. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Değişiklik ekranda görünenden farklı ya da kapanmış (price_change_outdated). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
         };
     };
     adminListProviders: {
