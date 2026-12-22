@@ -23,6 +23,7 @@ erDiagram
     tbl_usage_records {
         uuid id PK
         text source
+        text purpose
         uuid ref_id
         uuid workspace_id "NULL: ücretsiz deneme; sabit: silinmiş hesap"
         uuid user_id "NULL: ücretsiz deneme; sabit: silinmiş hesap"
@@ -104,7 +105,8 @@ Her `message.completed`, `message.failed`, `model.tried`, `media.completed` ve `
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
-| `source` | text | hayır | Kaydın kaynağı: `chat` (sohbet cevabı), `media` (görsel, video) ya da `admin` (yöneticinin panelden yaptığı deneme). |
+| `source` | text | hayır | Kaydın kaynağı: `chat` (sohbet cevabı), `media` (görsel, video) ya da `admin` (yöneticinin panelden yaptığı deneme ya da soru seti). |
+| `purpose` | text | evet | Yönetici kaydının nedeni: `try` (tek deneme) ya da `eval` (soru setinin bir sorusu). Diğer kayıtlarda boştur. |
 | `ref_id` | uuid | hayır | Kaynaktaki kimlik: `chat` için `message_id`, `media` için iş kimliği, `admin` için denemenin kimliği. FK değildir. |
 | `workspace_id` | uuid | evet | İsteğin ait olduğu çalışma alanı. Ücretsiz deneme mesajında boştur. Hesap silinince "silinmiş hesap" sabitidir (bkz. [Hesap silme](#hesap-silme)). Yönetici denemesinde "yönetici" sabitidir (bkz. [Yönetici denemesi](#yönetici-denemesi)). FK değildir. |
 | `user_id` | uuid | evet | İsteği yapan kullanıcı. Ücretsiz deneme mesajında ve yönetici denemesinde boştur. Hesap silinince "silinmiş hesap" sabitidir. FK değildir. |
@@ -150,6 +152,7 @@ Kurallar:
 - `source` ve `status` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
 - `workspace_id` ya da `trial_session_id` sütunlarından en az biri dolu olmalıdır (CHECK).
 - `source = admin` olan kaydın `workspace_id` değeri "yönetici" sabitidir, başka bir kayıt o sabiti taşıyamaz (CHECK).
+- `purpose` yalnızca `source = admin` olan kayıtta doludur ve o kayıtta boş olamaz (CHECK).
 - `status = completed` ise `model_id` doludur (CHECK).
 - `error_code` yalnızca `status = failed` ise doludur ve o zaman boş olamaz (CHECK).
 - `selection_mode`, `finish_reason` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
@@ -256,6 +259,8 @@ Deneme mesajı da kaydedilir, çünkü bize maliyeti vardır. `workspace_id` ve 
 ### Yönetici denemesi
 
 Yönetici panelde "Dene"ye basınca gerçek modele ücretli bir istek gider. Bu istek kullanıcının değildir ama parasını biz öderiz, bu yüzden `source = admin` ile kaydedilir (#406). Kimin denediği olayda da kayıtta da yazmaz.
+
+Yöneticinin başlattığı soru setinin her sorusu da böyle kaydedilir, `purpose` alanı `eval` olur. Bir sınav 60 ile 200 arası kayıt ekler. Tek denemeler aralarında kaybolmasın diye istek kayıtlarında ikisi ayrı süzülür.
 
 `workspace_id` boş bırakılmaz, yoksa denemeler özette misafirlerin satırına karışırdı. Onun yerine sabit bir "yönetici" kimliği yazılır: `eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee`. Silinmiş hesap sabiti gibi bu kimlik de gerçek bir alana ait değildir.
 

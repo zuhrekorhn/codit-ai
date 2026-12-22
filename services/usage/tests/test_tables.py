@@ -33,6 +33,7 @@ FAILED = {"status": "failed", "error_code": "timeout"}
 NEGATIVE_COST = {"cost": -1, "platform_cost": -1, "estimated_cost": -1}
 ADMIN = {
     "source": "admin",
+    "purpose": "try",
     "workspace_id": uuid.UUID("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"),
     "user_id": None,
 }
@@ -100,6 +101,7 @@ def _add_day(connection: Connection, **changes: Any) -> None:
         pytest.param(FAILED | NO_TOKENS | SEARCH, id="aramadan_sonra_hata"),
         pytest.param({"cost_notes": ["yeni_bir_not"]}, id="taninmayan_not"),
         pytest.param(ADMIN, id="yonetici_denemesi"),
+        pytest.param(ADMIN | {"purpose": "eval"}, id="soru_seti"),
         pytest.param(ADMIN | NO_TOKENS, id="sayisi_gelmeyen_deneme"),
     ],
 )
@@ -113,10 +115,17 @@ def test_gecerli_kayit_yazilir(connection: Connection, changes: dict[str, Any]) 
         pytest.param({"source": "billing"}, "source", id="kaynak_bilinmiyor"),
         pytest.param({"status": "cancelled"}, "status", id="durum_bilinmiyor"),
         pytest.param({"workspace_id": None}, "owner", id="sahibi_yok"),
-        pytest.param({"source": "admin"}, "admin", id="deneme_ama_uyenin_alani"),
-        pytest.param(ADMIN | {"source": "chat"}, "admin", id="yonetici_alani_ama_cevap"),
-        pytest.param(TRIAL | {"source": "admin"}, "admin", id="deneme_ama_misafirin"),
+        pytest.param({"source": "admin", "purpose": "try"}, "admin", id="deneme_ama_uyenin_alani"),
+        pytest.param(
+            ADMIN | {"source": "chat", "purpose": None}, "admin", id="yonetici_alani_ama_cevap"
+        ),
+        pytest.param(
+            TRIAL | {"source": "admin", "purpose": "try"}, "admin", id="deneme_ama_misafirin"
+        ),
         pytest.param(ADMIN | {"input_tokens": None}, "quantity", id="denemede_grup_yarim"),
+        pytest.param(ADMIN | {"purpose": None}, "purpose", id="denemenin_nedeni_yok"),
+        pytest.param(ADMIN | {"purpose": "test"}, "purpose", id="neden_bilinmiyor"),
+        pytest.param({"purpose": "eval"}, "purpose", id="cevapta_neden_var"),
         pytest.param({"model_id": None}, "model", id="basarili_ama_modeli_yok"),
         pytest.param({"status": "failed"}, "error_code", id="hata_ama_kodu_yok"),
         pytest.param({"error_code": "timeout"}, "error_code", id="basarili_ama_hata_kodu_var"),
