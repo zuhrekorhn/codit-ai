@@ -339,6 +339,7 @@ def test_denemenin_harcamasi_olaya_yazilir(
     uuid.UUID(event.pop("try_id"))
     assert event == {
         "model_id": str(FAKE_MODEL_ID),
+        "purpose": "try",
         "error_code": None,
         "finish_reason": "stop",
         "cost": 81_000,
