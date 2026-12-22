@@ -4,6 +4,7 @@
 import {
   Activity,
   Box,
+  CircleDollarSign,
   FlaskConical,
   Gauge,
   History,
@@ -30,6 +31,7 @@ export type PageHref =
   | "/soru-setleri"
   | "/sistem-promptlari"
   | "/kullanicilar"
+  | "/maliyet"
   | "/limitler"
   | "/istekler"
   | "/islemler";
@@ -56,6 +58,7 @@ const GROUPS: { title: string; pages: Page[] }[] = [
     title: "Ticari yönetim",
     pages: [
       { href: "/kullanicilar", name: "Kullanıcılar", icon: Users },
+      { href: "/maliyet", name: "Maliyet", icon: CircleDollarSign },
       { href: "/limitler", name: "Kota ve limitler", icon: Gauge },
     ],
   },
