@@ -148,6 +148,7 @@ def test_gorsel_modeli_en_ucuz_satirla_denenir(
     uuid.UUID(event.pop("try_id"))
     assert event == {
         "model_id": str(FAKE_IMAGE_MODEL_ID),
+        "purpose": "try",
         "error_code": None,
         "finish_reason": "stop",
         "cost": 833_000,
