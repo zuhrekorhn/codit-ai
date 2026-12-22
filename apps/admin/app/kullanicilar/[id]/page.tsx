@@ -9,10 +9,14 @@ import { CreditBalance } from "@/components/credit-balance";
 import { CreditEntries } from "@/components/credit-entries";
 import { Field } from "@/components/field";
 import { GrantCredits } from "@/components/grant-credits";
+import { ListFilter } from "@/components/list-filter";
 import { LoadFailed } from "@/components/load-failed";
 import { Panel } from "@/components/panel";
 import { Badge } from "@/components/status-badge";
+import { addressOf } from "@/lib/address";
 import { loadAdmin } from "@/lib/admin";
+import { istanbulDay, rangeParams, readOptionalRange } from "@/lib/date-range";
+import { chosenIn, ENTRY_TYPES } from "@/lib/list-filters";
 import { dayText } from "@/lib/time-text";
 import { loadCredits, loadUser } from "@/lib/user-account";
 
@@ -23,7 +27,7 @@ export default async function Page({ params, searchParams }: PageProps<"/kullani
   if (admin.access !== "ready") return <Entrance access={admin.access} />;
 
   const { id } = await params;
-  const { imlec } = await searchParams;
+  const query = await searchParams;
   const href = `${LIST}/${encodeURIComponent(id)}`;
   const loaded = await loadUser(admin.client, id);
   if (loaded.status === "missing") notFound();
@@ -39,9 +43,19 @@ export default async function Page({ params, searchParams }: PageProps<"/kullani
     );
   }
   const { user } = loaded;
-  const cursor = typeof imlec === "string" ? imlec : undefined;
-  const credits = await loadCredits(admin.client, user.personal_workspace_id, cursor);
-  if (credits.status === "bad-cursor") redirect(href);
+  const today = istanbulDay(new Date());
+  const chosen = readOptionalRange(query, today);
+  const isBadRange = chosen !== null && "error" in chosen;
+  const range = isBadRange ? undefined : chosen?.range;
+  const type = chosenIn(ENTRY_TYPES, query.tur);
+  const filters = {
+    ...(!isBadRange && chosen && rangeParams(chosen)),
+    ...(type && { tur: type.key }),
+  };
+  const cursor = typeof query.imlec === "string" ? query.imlec : undefined;
+  const wanted = { type: type?.value, range };
+  const credits = await loadCredits(admin.client, user.personal_workspace_id, wanted, cursor);
+  if (credits.status === "bad-cursor") redirect(addressOf(href, filters));
 
   const isDeleted = user.deleted_at !== null;
   return (
@@ -64,8 +78,26 @@ export default async function Page({ params, searchParams }: PageProps<"/kullani
         <>
           <CreditBalance balance={credits.balance} />
           <CreditEntries
-            entries={credits.entries}
+            // Tarihler uygun değilse süzülmemiş liste değil, yalnızca hata görünür.
+            entries={isBadRange ? null : credits.entries}
             href={href}
+            filters={filters}
+            filter={
+              <ListFilter
+                href={href}
+                hash="#hareketler"
+                query={query}
+                today={today}
+                chosen={chosen}
+                choice={{
+                  name: "tur",
+                  label: "Hareket türü",
+                  all: "Bütün hareketler",
+                  value: type?.key,
+                  options: ENTRY_TYPES,
+                }}
+              />
+            }
             isFirstPage={!cursor}
             canRevoke={!isDeleted}
             nextCursor={credits.nextCursor}

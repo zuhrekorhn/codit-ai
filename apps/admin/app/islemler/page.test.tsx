@@ -89,7 +89,8 @@ test("yeni modelin uzun alan listesi kapalı gelir", async () => {
     ]),
   });
 
-  expect(screen.getAllByRole("group")).toHaveLength(1);
+  // Tarih seçici de açılır bir bölümdür, yalnızca kayıtların içindekiler sayılır.
+  expect(rows().flatMap((row) => within(row).queryAllByRole("group"))).toHaveLength(1);
   expect(screen.getByText("6 alanı göster").closest("details")!.open).toBe(false);
 });
 
@@ -108,6 +109,56 @@ test("sayfalar arasında imleçle gezilir", async () => {
   expect(screen.getByRole("link", { name: "En yeni işlemler" }).getAttribute("href")).toBe(
     "/islemler",
   );
+});
+
+test("tarih ve konu servise gider, sonraki sayfada ve sekmede doğru taşınır", async () => {
+  const query = { baslangic: "2026-12-01", bitis: "2026-12-05", konu: "fiyatlar", imlec: "a" };
+  const asked = await open({ logs: page([auditLog()], "c&d"), query });
+
+  expect(Object.fromEntries(asked)).toEqual({
+    limit: "50",
+    cursor: "a",
+    from: "2026-12-01",
+    to: "2026-12-05",
+    topic: "prices",
+  });
+  const hrefOf = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+  const filtered = "/islemler?baslangic=2026-12-01&bitis=2026-12-05&konu=fiyatlar";
+  expect(hrefOf("Daha eski işlemler")).toBe(`${filtered}&imlec=c%26d`);
+  expect(hrefOf("En yeni işlemler")).toBe(filtered);
+  expect(hrefOf("Hepsi")).toBe("/islemler?konu=fiyatlar");
+  // Konular sekmeye özeldir, öbür sekmeye geçince süzgeç kalmaz.
+  expect(hrefOf("Krediler ve sınırlar")).toBe("/islemler?sekme=krediler");
+  const form = screen.getByRole("button", { name: "Uygula" }).closest("form")!;
+  expect(Object.fromEntries(new FormData(form))).toEqual({
+    baslangic: "2026-12-01",
+    bitis: "2026-12-05",
+    konu: "fiyatlar",
+  });
+});
+
+test("süzgece uyan kayıt yoksa temizleme bağlantısı çıkar", async () => {
+  await open({ logs: page([]), query: { konu: "kurallar" } });
+
+  expect(screen.getByText(/Seçtiğin süzgeçlere uyan kayıt yok/)).toBeDefined();
+  const clear = screen.getByRole("link", { name: "Süzgeçleri temizle" });
+  expect(clear.getAttribute("href")).toBe("/islemler");
+});
+
+test("uygun olmayan tarihte nedeni yazar, servise sorulmaz", async () => {
+  const query = { baslangic: "2026-12-05", bitis: "2026-12-01" };
+  const asked = await open({ logs: page([auditLog()]), query });
+
+  expect([...asked]).toEqual([]);
+  expect(screen.getByRole("alert").textContent).toBe("Başlangıç tarihi bitişten sonra olamaz.");
+  expect(screen.getByLabelText<HTMLInputElement>("Başlangıç").value).toBe("2026-12-05");
+});
+
+test("tanınmayan konu yok sayılır", async () => {
+  const asked = await open({ logs: page([]), query: { konu: "krediler" } });
+
+  expect(asked.get("topic")).toBeNull();
+  expect(screen.getByText("Henüz bir işlem yok.")).toBeDefined();
 });
 
 test("bozuk imleçle açılan sayfa ilk sayfaya döner", async () => {
@@ -157,14 +208,27 @@ describe("krediler sekmesi", () => {
   const owner = { user_id: "u7", display_name: "Ayşe Yılmaz", is_deleted: false };
   const owners = { items: [{ id: "w1", kind: "personal", name: "Kişisel", owner }] };
 
-  async function openCredits(logs: () => Response, names: () => Response, imlec?: string) {
+  test("kredilerin kendi konuları vardır, sekme süzgeçle birlikte kalır", async () => {
+    const asked = await openCredits(page([updated], "c"), page([]), undefined, "sinirlar");
+
+    expect(asked).toEqual([`${CREDIT_LOGS}?limit=50&topic=limits`]);
+    const older = screen.getByRole("link", { name: "Daha eski işlemler" });
+    expect(older.getAttribute("href")).toBe("/islemler?sekme=krediler&konu=sinirlar&imlec=c");
+  });
+
+  async function openCredits(
+    logs: () => Response,
+    names: () => Response,
+    imlec?: string,
+    konu?: string,
+  ) {
     const asked: string[] = [];
     servers.service = (request: Request) => {
       const { pathname, search } = new URL(request.url);
       asked.push(pathname + search);
       return pathname === CREDIT_LOGS ? logs() : names();
     };
-    const query = { sekme: "krediler", ...(imlec && { imlec }) };
+    const query = { sekme: "krediler", ...(imlec && { imlec }), ...(konu && { konu }) };
     render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
     return asked;
   }
