@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx2
+from model_service.domain.eval_scoring import prompt_for
 from model_service.domain.pricing import (
     TokenPrice,
     estimate_input_tokens,
@@ -57,12 +58,6 @@ MAX_OUTPUT_TOKENS = 16_000
 SILENCE_SECONDS = 180.0
 
 Question = dict[str, Any]
-
-# Puanlayan betik son satırdaki cevabı arar. Diğer türlere bir şey eklenmez.
-ANSWER_FORMATS = {
-    "choice": "Cevabının son satırına yalnızca doğru şıkkın harfini şu biçimde yaz: Cevap: A",
-    "number": "Cevabının son satırına yalnızca sonucu, birimsiz, şu biçimde yaz: Cevap: 42",
-}
 
 PRICES_SQL = """
 SELECT json_agg(json_build_object(
@@ -131,16 +126,6 @@ def spent(results: Path) -> int:
     """Klasördeki gerçek sınavların toplam harcaması, USD mikro-cent. Sahte modeller ücretsizdir."""
     paths = [path for path in results.rglob("*.jsonl") if not path.name.startswith("fake-")]
     return sum(line["cost"] for path in paths for line in read_lines(path))
-
-
-def prompt_for(question: Question) -> str:
-    parts = [question["prompt"]]
-    if question["scoring"] == "choice":
-        pairs = zip("ABCD", question["choices"], strict=True)
-        parts.append("\n".join(f"{letter}) {choice}" for letter, choice in pairs))
-    if question["scoring"] in ANSWER_FORMATS:
-        parts.append(ANSWER_FORMATS[question["scoring"]])
-    return "\n\n".join(parts)
 
 
 def request_body(question: Question, target: Target) -> dict[str, Any]:

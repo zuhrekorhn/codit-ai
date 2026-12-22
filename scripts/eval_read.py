@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Any
 
 from eval_run import RESULTS, load_questions
-from eval_score import Readings, load_answers, load_readings, score, second_is_left
+from eval_score import Readings, load_answers, load_readings, second_is_left
+from model_service.domain.eval_scoring import score
 
 PORT = 8765
 PAGE = Path(__file__).with_name("eval_read.html")
