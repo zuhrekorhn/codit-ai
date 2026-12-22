@@ -2,23 +2,50 @@
 #
 # LiteLLM yalnızca isteği iletir. Hangi modelin seçileceğine, tekrar denemeye ve
 # yedek modele geçmeye model servisinin router'ı karar verir.
-# Sağlayıcı anahtarları burada yazılmaz, os.environ/... ile .env'den okunur.
+# Sağlayıcı anahtarları burada da .env'de de yazılmaz, panelden girilir.
 
 model_list:
   # Düşünme ayarı (reasoning_effort) bu dosyaya yazılmaz. Yeri model kataloğu, panelden değişir.
   #
-  # İlk gerçek model. Her istek ücretlidir. Katalogda öneksiz adıyla kayıtlı ve açılan modelin adı
-  # değişmiyor, bu yüzden kendi satırı var.
+  # Anahtarlar da yazılmaz. litellm_credential_name panelden girilen anahtarın LiteLLM'in
+  # veritabanındaki adıdır, adlar model servisindeki KeyProvider ile aynıdır. Satıra api_key
+  # yazılırsa LiteLLM panelden girileni yok sayar.
+  # api_base ve base_url bilerek açık yazılır. Biri eksikken anahtarın kaydına eklenen başka bir
+  # adres geçerli oluyor ve anahtar oraya gidiyordu, denedim.
+  #
+  # İlk gerçek model katalogda öneksiz adıyla kayıtlı ve açılan modelin adı değişmiyor, bu yüzden
+  # kendi satırı var. Geri kalan bütün modeller panelden önekli adıyla (openai/gpt-6-sol,
+  # anthropic/claude-opus-5-6) eklenir, bu dosyayı değiştirmek gerekmez.
   - model_name: gpt-6-luna
     litellm_params:
       model: openai/gpt-6-luna
-      api_key: os.environ/OPENAI_API_KEY
-  # OpenAI'ın geri kalan bütün modelleri. Yeni model panelden, openai/gpt-6-sol gibi öneki olan
-  # adıyla eklenir. Bu dosyayı değiştirmek gerekmez.
+      api_base: https://api.openai.com/v1
+      base_url: https://api.openai.com/v1
+      litellm_credential_name: openai
   - model_name: "openai/*"
     litellm_params:
       model: "openai/*"
-      api_key: os.environ/OPENAI_API_KEY
+      api_base: https://api.openai.com/v1
+      base_url: https://api.openai.com/v1
+      litellm_credential_name: openai
+  - model_name: "anthropic/*"
+    litellm_params:
+      model: "anthropic/*"
+      api_base: https://api.anthropic.com
+      base_url: https://api.anthropic.com
+      litellm_credential_name: anthropic
+  - model_name: "gemini/*"
+    litellm_params:
+      model: "gemini/*"
+      api_base: https://generativelanguage.googleapis.com/v1beta
+      base_url: https://generativelanguage.googleapis.com/v1beta
+      litellm_credential_name: google
+  - model_name: "deepseek/*"
+    litellm_params:
+      model: "deepseek/*"
+      api_base: https://api.deepseek.com
+      base_url: https://api.deepseek.com
+      litellm_credential_name: deepseek
   # Sahte model: sağlayıcıya gitmez, para harcamaz, API anahtarı istemez.
   # Her isteğe aşağıdaki sabit cevabı döner.
   # Cevaplar örnek olduklarını söyler, yoksa gören kişi gerçek bir model bağlı sanabilir.

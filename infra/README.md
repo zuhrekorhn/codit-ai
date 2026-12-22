@@ -495,9 +495,11 @@ $pw = (Select-String -Path .env -Pattern '^KEYCLOAK_DB_PASSWORD=(.*)$').Matches[
 
 LiteLLM model geçididir. `model` servisi metin isteklerini ona gönderir, o da isteği doğru sağlayıcıya iletir. Sağlayıcı anahtarları yalnızca LiteLLM'de durur. Ayarları `infra/litellm/config.yaml` dosyasında. Veritabanında ne tuttuğu, tekrar denemeyi neden yapmadığı ve harcama tavanının nerede durduğu ADR 0010'da anlatılıyor.
 
-İçinde OpenAI'ın modelleri ve dokuz sahte model var. OpenAI'ın anahtarını `.env`'deki `OPENAI_API_KEY`'den okur ve bu modellerde her istek ücretlidir. Anahtar boşsa yalnızca OpenAI'ın modelleri hata verir, sahte modeller çalışmaya devam eder. Sahte modeller sağlayıcıya gitmez ve para harcamaz.
+Dört sağlayıcı tanımlı: OpenAI, Anthropic, Google ve DeepSeek. Anahtarları `.env`'e yazılmaz, panelde Sağlayıcılar sayfasından girilir. Anahtarı girilmeyen sağlayıcının modelleri hata verir. Dokuz sahte model anahtar istemez, sağlayıcıya gitmez ve para harcamaz.
 
-Yeni bir OpenAI modeli eklemek için bu dosyayı değiştirmek gerekmez. `openai/*` satırı anahtarın açtığı bütün modelleri tanıtır. Modeli panelden, "Sağlayıcıdaki model adı" alanına `openai/gpt-6-sol` gibi önekli adını yazarak eklerim. Panelden eklenip açılmayan bir modeli kullanıcılar göremez.
+Yeni bir model eklemek için dosyayı değiştirmek gerekmez. `openai/*` gibi satırlar sağlayıcının bütün modellerini tanıtır. Modeli panelden, "Sağlayıcıdaki model adı" alanına `openai/gpt-6-sol` gibi önekli adını yazarak eklerim. Google'ın öneki `gemini/`. Panelden eklenip açılmayan bir modeli kullanıcılar göremez.
+
+`.env`'inde eskiden kalan `OPENAI_API_KEY` satırı artık okunmuyor. Anahtarı panelden girdikten sonra satırı silebilirsin.
 
 LiteLLM model listesini hazırlarken OpenAI'a anahtarın hangi modelleri açtığını sorar (`check_provider_endpoint`). Bu istek ücretsizdir. Paneldeki "Dene" modeli bu listede arar, bulamazsa modele hiç gitmez.
 

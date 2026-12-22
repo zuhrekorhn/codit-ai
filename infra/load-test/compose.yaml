@@ -75,9 +75,6 @@ services:
 
   litellm:
     ports: !reset []
-    environment:
-      # Gerçek anahtar denemeye hiç girmez, ücretli istek gidemez.
-      OPENAI_API_KEY: ""
 
   # İstekleri gönderen betik. "docker compose run" ile açılır.
   load-test:
