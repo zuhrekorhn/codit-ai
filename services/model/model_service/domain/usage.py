@@ -9,6 +9,8 @@ from model_service.domain.pricing import TokenPrice, token_cost
 # Yarıda kesilen cevabın token'larını biz sayarız. Her 4 baytı 1 token saymak bilerek düşük bir
 # tahmindir. Rezervden önceki tahmin ise bilerek yüksektir (pricing.BYTES_PER_TOKEN).
 BYTES_PER_TOKEN_LOW = 4
+# Tutarım LiteLLM'inkinden bu orandan çok ayrılırsa (yüzde 5) fiyatım eskimiş olabilir.
+COST_GAP_DIVISOR = 20
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,10 @@ def usage_cost(usage: TokenUsage, price: TokenPrice) -> int:
         (usage.cache_write_tokens, price.input_per_mtok if cache_write is None else cache_write),
         (usage.output_tokens, price.output_per_mtok),
     )
+
+
+def costs_differ(cost: int, gateway_cost: int) -> bool:
+    return abs(cost - gateway_cost) * COST_GAP_DIVISOR > max(cost, gateway_cost)
 
 
 @dataclass(frozen=True)

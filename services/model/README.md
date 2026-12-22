@@ -218,6 +218,10 @@ Kararları ADR 0017'de yazdım. `chat` tahminde kullanıcının aramayı istedi�
 
 Arama açık olan istek LiteLLM'in `/v1/responses` ucuna gider (`adapters/litellm_responses.py`), kapalı olan eski yoldan gider. Arama başladıktan sonra gelen hatada hiçbir model yeniden denenmez. Biten aramaların ücreti `cost`'un içindedir. Bitmeyen aramanın ücretini kullanıcı ödemez.
 
+LiteLLM aramalı cevabın tutarını kendi fiyat listesiyle de hesaplıyor. Kayda her zaman benim hesabım girer. İki tutar yüzde 5'ten çok ayrılırsa log'a `completion.cost_mismatch` uyarısı yazılır. Bu uyarıyı görünce modelin fiyatını sağlayıcının sayfasıyla karşılaştırıyorum.
+
+Aramayı bir modelde açmak için sırayla arama fiyatını eklemem, modelin `web_search` yeteneğini açmam ve arama bölümü olan bir promptu yayına almam gerekiyor. Denediğim metin [evals/prompts/v6.md](evals/prompts/v6.md) dosyasında.
+
 ### Harcama kaydı
 
 `chat` son olayı alamazsa (bağlantı koptu, süre doldu) cevabın ne tuttuğunu bilemez. Bu yüzden harcamayı Redis'e de yazıyorum (`adapters/spendings.py`, anahtar `model:spending:<message_id>`). `chat` onu `GET /internal/completions/{message_id}/spending` ucundan okur. Kayıtta mesaj metni yoktur ve kayıt 24 saat sonra silinir.

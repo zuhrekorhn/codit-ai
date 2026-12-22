@@ -7,6 +7,7 @@ gerçek cevaptır. Kullanılmayan alanları çıkardım. Ağ httpx2.MockTranspor
 import json
 import logging
 from contextlib import aclosing
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,8 @@ from model_service.domain.completion import (
     StreamPart,
     TextChunk,
 )
-from model_service.domain.usage import TokenUsage
+from model_service.domain.pricing import TokenPrice
+from model_service.domain.usage import TokenUsage, usage_cost
 from model_service.domain.web_search import SearchStep, WebSource
 
 pytestmark = pytest.mark.anyio
@@ -90,7 +92,21 @@ async def test_gercek_cevabin_metni_kaynaklari_ve_ucretli_aramalari_okunur() -> 
         "https://www.investing.com/currencies/usd-try",
         "US Dollar to TRY | USD TRY Exchange Rate Today - Investing.com",
     )
-    assert parts[-1] == Finished("stop", TokenUsage(12694, 344, 4483, 0, 116, web_search_calls=2))
+    # LiteLLM'in tutarı Luna'nın fiyatıyla yaptığım hesaba eşit: token'lar 103.793, iki arama
+    # 2.000.000.
+    usage = TokenUsage(12694, 344, 4483, 0, 116, web_search_calls=2)
+    assert parts[-1] == Finished("stop", usage, gateway_cost=2_103_793)
+    since = datetime(2026, 12, 17, tzinfo=UTC)
+    luna = TokenPrice(
+        10_000_000, 50_000_000, 1_000_000, 12_500_000, since, web_search_per_call=1_000_000
+    )
+    assert usage_cost(usage, luna) == 2_103_793
+
+
+async def test_litellm_fiyatini_bilmedigi_modelde_tutar_bildirmez() -> None:
+    (last,) = await _read(_sse(_last(usage={**USAGE, "cost": 0})))
+
+    assert last == Finished("stop", TokenUsage(100, 5), gateway_cost=None)
 
 
 async def test_istek_saklanmasin_der_ve_arama_sinirini_tasir() -> None:

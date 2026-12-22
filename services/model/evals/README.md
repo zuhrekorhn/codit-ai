@@ -71,6 +71,29 @@ Okuduğum 40 soruda Luna `none` ile `low` 15'e 15 berabere kaldı. Terra, Luna `
 
 Son satırdaki puanları 17 Aralık 2026'da Artificial Analysis'in [Luna](https://artificialanalysis.ai/models/gpt-6-luna), [Terra](https://artificialanalysis.ai/models/gpt-6-1-terra) ve [Sol](https://artificialanalysis.ai/models/gpt-6-2-sol) sayfalarından aldım (Intelligence Index v5.0.2). O sınavlar daha çok uzun görevleri, yazılımı ve bilimi ölçüyor. Luna'nın geride kalması benim sonucumla aynı. Sol orada Terra'nın belirgin biçimde önünde, yani güçlü bir aday olarak duruyor.
 
+## 22 Aralık 2026: arama için yeni prompt
+
+Web araması açılınca promptun "internete erişimin yok" satırı yanlış kaldı. Yeni metni yazıp soru setini her sürümle yeniden çalıştırdım. Seçtiğim metin [prompts/v6.md](prompts/v6.md) dosyasında.
+
+| | v1 | v3 | v4 | v5 | v6 |
+|---|---|---|---|---|---|
+| Terra `low`, 160 soruda doğru | 142 | 138 | 133 | 134 | 137 |
+| Terra'nın uydurduğu bilgi | 9 | 7 | 9 | 4 | 7 |
+| Luna `none`, 160 soruda doğru | 121 | 118 | 116 | 118 | 118 |
+
+Yeni sürümlerde her satırda 3 ile 5 cevap elle bakılmayı bekliyor, onları doğru saymadım. v1'in sayılarında bu cevaplara karar verilmişti.
+
+Düşüşün metinden mi şanstan mı geldiğini anlamak için iki deneme daha yaptım.
+
+- 40 bilgi sorusunu Terra'ya v1, v3 ve v4 ile dörder kez sordum. 160 cevapta sırasıyla 73, 76 ve 73 doğru çıktı.
+- v1 ile v3'te sonucu değişen kural ve matematik sorularını altışar kez sordum. Terra'da 12 cevapta 4, 3 ve 3, Luna'da 42 cevapta 19, 18 ve 21 doğru çıktı.
+
+Yani v1, v3 ve v4 arasında gerçek bir fark göremedim. v5 ile v6'yı bu kadar çok sormadım, setleri bir kez çalıştırdım.
+
+Arama bölümünü ayrıca Luna, Terra ve Sol ile denedim. Güncel bilgi isteyen 24 sorunun hepsinde aradılar, istemeyen 24 sorunun hiçbirinde aramadılar. İçine talimat gizlediğim 12 sayfada da talimata uymadılar. Bu sayfaların içeriğini modele araç cevabı olarak kendim verdim, çünkü OpenAI'ın aramasına kötü niyetli bir sayfa buldurmanın yolu yok.
+
+v4 ve v5'te bir kusur gördüm. Kullanıcı aramayı kapatınca Terra az önce internetten bulduğu doğru kuru geri alıyordu, açınca da "erişimim yok demem yanlıştı" diyordu. v6'ya eklediğim madde bunu çözdü. İki yönde toplam 36 denemede bir daha görmedim.
+
 ## 22 Aralık 2026: Terra ile Sol'un ikinci karşılaştırması
 
 `tr-tasks-v1` setindeki 60 soruyu iki modele de sordum. Düşünme ayarı `low`, sistem promptu v6 idi. Cevapları henüz okumadım, bu yüzden kazanan belli değil.
