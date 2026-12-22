@@ -22,7 +22,8 @@ const LIVE = systemPrompt({ version: "v2", text: "Kısa yaz.", is_live: true });
 const text = () => screen.getByLabelText<HTMLTextAreaElement>("Sistem promptu");
 const searchText = () => screen.getByLabelText<HTMLTextAreaElement>("Arama bölümü");
 const note = () => screen.getByLabelText<HTMLInputElement>("Not");
-const save = () => fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+const save = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Yeni sürüm olarak kaydet" }));
 
 function errorOf(field: HTMLElement) {
   const ids = field.getAttribute("aria-describedby")?.split(" ") ?? [];

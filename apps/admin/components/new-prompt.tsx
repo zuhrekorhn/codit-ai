@@ -59,7 +59,7 @@ export function NewPrompt({ source, maxTokens, maxSearchTokens }: Props) {
     <ModelForm<NewVersion, Fields>
       read={read}
       save={save}
-      submit={{ text: "Kaydet", busy: "Kaydediliyor…" }}
+      submit={{ text: "Yeni sürüm olarak kaydet", busy: "Kaydediliyor…" }}
       cancelHref={PROMPTS_HREF}
     >
       {(errors) => (

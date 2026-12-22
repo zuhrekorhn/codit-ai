@@ -39,13 +39,19 @@ test("her sürüm durumu, notu ve token payıyla satırında durur", async () =>
   await open();
 
   const rows = screen.getAllByRole("row").slice(1);
-  expect(rows.map((row) => within(row).getByRole("link").textContent)).toEqual(["v3", "v2", "v1"]);
+  const links = rows.map((row) => within(row).getAllByRole("link"));
+  expect(links.map(([version]) => version!.textContent)).toEqual(["v3", "v2", "v1"]);
+  expect(links.map(([, edit]) => edit!.getAttribute("href"))).toEqual([
+    "/sistem-promptlari/yeni?kaynak=v3",
+    "/sistem-promptlari/yeni?kaynak=v2",
+    "/sistem-promptlari/yeni?kaynak=v1",
+  ]);
   expect(within(rows[0]!).getByText("Taslak")).toBeTruthy();
   expect(within(rows[0]!).getByText("40 / 500 token")).toBeTruthy();
   expect(within(rows[1]!).getByText("Yayında")).toBeTruthy();
   expect(within(rows[1]!).getByText("Sonuç yazıldı")).toBeTruthy();
   expect(within(rows[2]!).getByText("Önceden yayındaydı")).toBeTruthy();
-  expect(within(rows[0]!).getByRole("link").getAttribute("href")).toBe("/sistem-promptlari/v3");
+  expect(links[0]![0]!.getAttribute("href")).toBe("/sistem-promptlari/v3");
   expect(screen.getByRole("link", { name: "Yeni sürüm" }).getAttribute("href")).toBe(
     "/sistem-promptlari/yeni",
   );

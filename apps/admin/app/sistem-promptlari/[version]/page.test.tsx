@@ -77,7 +77,7 @@ test("taslak sürümün metni, yayındakiyle farkı ve soru seti sonucu görün�
     "+Eklendi: Net yaz.",
   ]);
   expect(screen.getByText("Puan arttı")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Bundan yeni sürüm" }).getAttribute("href")).toBe(
+  expect(screen.getByRole("link", { name: "Düzenle" }).getAttribute("href")).toBe(
     "/sistem-promptlari/yeni?kaynak=v2",
   );
 });
