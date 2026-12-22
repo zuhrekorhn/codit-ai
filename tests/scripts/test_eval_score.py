@@ -187,6 +187,13 @@ def test_pahali_secenek_yalnizca_yazili_farkla_kazanir(scored: int, read: int, w
     assert script.expensive_wins(scored, read) is wins
 
 
+def test_set_kendi_okuma_farkini_soyleyebilir() -> None:
+    assert script.read_margin("tr-general-v1") == 12
+    assert script.read_margin("tr-tasks-v1") == 13
+    assert not script.expensive_wins(0, 12, 13)
+    assert script.expensive_wins(0, 13, 13)
+
+
 def test_okuma_kararlari_hangi_tarafta_oldugu_cozulerek_sayilir(tmp_path: Path) -> None:
     pair = ("ucuz_none", "pahali_low")
     ids = ["own-1", "own-2", "own-3"]

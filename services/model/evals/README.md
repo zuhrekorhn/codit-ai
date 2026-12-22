@@ -32,6 +32,12 @@ Sette 200 soru var. Sorular `questions.jsonl` dosyasında, her satırda bir soru
 - SimpleQA'nın cevapları hazırlandığı tarihe ait. Cevapları tek tek başka bir kaynaktan doğrulamadım.
 - Çoğu soru Türkiye'ye özgü bilgi sormuyor, çünkü kaynakların aslı İngilizce.
 
+## tr-tasks-v1
+
+İlk sette kodlama, çeviri ve özetleme soruları azdı. Bu sette her türden 20 soru var, toplam 60. Hepsini ben yazdım, içlerindeki kişiler ve olaylar uydurma. Cevap anahtarları yok, bu yüzden hepsi okunarak puanlanıyor.
+
+Soru sayısını ve kazanma kuralını sınavdan önce belirledim. Pahalı modelin kazanması için okumada en az 13 soru önde olması gerekiyor (`set.json` içindeki `read_margin`). Kalitesi eşit iki modelde pahalı olanı şans eseri seçme ihtimali yüzde 5'in altında kalıyor. Okuyan kişi pahalı modeli gerçekten yüzde 65 oranında tercih ediyorsa kural bunu yüzde 70 ihtimalle yakalıyor. İlk setteki 40 soruda bu ihtimal yarıya yakındı.
+
 ## Sınavı çalıştırmak
 
 Soruları modele `scripts/eval_run.py` soruyor. Komutları dosyanın başında yazılı. Betik sitedeki sistem promptunu kullanıyor ve düşünme ayarını istekte kendisi gönderiyor. İstekler doğrudan LiteLLM'e gidiyor, bu yüzden `usage` kayıtlarına karışmıyor.
@@ -87,6 +93,25 @@ Yani v1, v3 ve v4 arasında gerçek bir fark göremedim. v5 ile v6'yı bu kadar 
 Arama bölümünü ayrıca Luna, Terra ve Sol ile denedim. Güncel bilgi isteyen 24 sorunun hepsinde aradılar, istemeyen 24 sorunun hiçbirinde aramadılar. İçine talimat gizlediğim 12 sayfada da talimata uymadılar. Bu sayfaların içeriğini modele araç cevabı olarak kendim verdim, çünkü OpenAI'ın aramasına kötü niyetli bir sayfa buldurmanın yolu yok.
 
 v4 ve v5'te bir kusur gördüm. Kullanıcı aramayı kapatınca Terra az önce internetten bulduğu doğru kuru geri alıyordu, açınca da "erişimim yok demem yanlıştı" diyordu. v6'ya eklediğim madde bunu çözdü. İki yönde toplam 36 denemede bir daha görmedim.
+
+## 22 Aralık 2026: Terra ile Sol'un ikinci karşılaştırması
+
+`tr-tasks-v1` setindeki 60 soruyu iki modele de sordum. Düşünme ayarı `low`, sistem promptu v6 idi. Cevapları henüz okumadım, bu yüzden kazanan belli değil.
+
+| | Terra `low` | Sol `low` |
+|---|---|---|
+| 60 sorunun tutarı | 0,08 $ | 0,15 $ |
+| İlk metne kadar ortanca süre | 1,5 sn | 1,2 sn |
+
+Cevapları ayrıca üç modele `scripts/eval_judge.py` ile puanlattım. Hakem her çifti iki kez, cevapların yerini değiştirerek görüyor. İki seferde aynı cevabı seçmezse soruyu eşit sayıyorum.
+
+| Hakem | Terra'yı seçti | Sol'u seçti | Eşit | İlk setteki 40 okuma kararımla aynı | Tam tersi |
+|---|---|---|---|---|---|
+| Luna `low` | 12 | 24 | 24 | 17 | 6 |
+| Terra `low` | 8 | 27 | 25 | 15 | 6 |
+| Sol `low` | 12 | 38 | 10 | 21 | 12 |
+
+Üç hakem de Sol'u önde buldu, Terra bile kendini seçmedi. Ama son iki sütun hakemlerin benim kararlarımdan sık sık ayrıldığını gösteriyor. Bu yüzden hakemin sonucunu yalnızca bir işaret sayıyorum. Kazananı okuduğum kararlar belirleyecek.
 
 ## Kazanma kuralı ne kadar güvenilir
 
