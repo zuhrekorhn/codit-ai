@@ -681,7 +681,7 @@ export interface paths {
         };
         /**
          * Çalıştırmanın soruları ve cevapları (admin)
-         * @description Sorular setteki sırayla döner. Bir sette birkaç yüz soru olduğu için sayfalama yoktur. Henüz sorulmamış sorular listede yoktur.
+         * @description Sorular setteki sırayla döner. Bir sette birkaç yüz soru olduğu için sayfalama yoktur. Henüz sorulmamış sorular listede yoktur. Setin dosyası sınavdan sonra değiştiyse 409 eval_set_changed döner, yoksa cevaplar yanlış sorunun yanında görünebilirdi.
          */
         get: operations["adminListEvalAnswers"];
         put?: never;
@@ -982,6 +982,10 @@ export interface components {
             /** @description Setteki soru sayısı. */
             question_count: number;
             counts: components["schemas"]["EvalCounts"];
+            /** @description Setin dosyasına bakılarak bulunan sayılar. Dosya sınavdan sonra değiştiyse ya da silindiyse null olur, çünkü eski cevapların hangi soruya ait olduğu artık bilinemez. */
+            scored: components["schemas"]["EvalScored"] | null;
+            /** @description İlk metnin gelme süresinin ortancası. Henüz cevap yoksa null. */
+            median_first_text_ms: number | null;
             /** Format: uuid */
             created_by: string;
             /** Format: date-time */
@@ -1005,6 +1009,12 @@ export interface components {
             blind: number;
             /** @description Cevap alınamadı. */
             failed: number;
+        };
+        EvalScored: {
+            /** @description Kuralların puanladığı soru sayısı. Okunarak puanlananlar sayılmaz. */
+            question_count: number;
+            /** @description Yanlış cevaplanan bilgi soruları, yani uydurulan cevaplar. counts içindeki wrong sayısının bir parçasıdır. */
+            invented: number;
         };
         EvalAnswer: {
             question_id: string;
@@ -2765,6 +2775,15 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            /** @description Setin dosyası sınavdan sonra değişmiş (eval_set_changed). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     adminCancelEvalRun: {

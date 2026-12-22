@@ -1,9 +1,11 @@
 """Soru seti uçları: gerçek uygulama ve PostgreSQL ile. Soruları bu uçlar sormaz, worker sorar."""
 
+import json
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -61,6 +63,11 @@ def _answer(engine: Engine, run_id: str, question_id: str, **changes: Any) -> No
     }
     with engine.begin() as connection:
         connection.execute(insert(eval_answers).values(**values))
+
+
+def _questions(name: str) -> list[dict[str, Any]]:
+    path = Path(__file__).parents[1] / "evals" / name / "questions.jsonl"
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 def _actions(client: TestClient) -> list[str]:
@@ -207,6 +214,41 @@ def test_cevaplar_set_sirasiyla_ve_sayilariyla_gelir(
     assert items[1]["prompt"].startswith("Siparişim 10 gündür")
     assert (items[1]["scoring"], items[1]["expected"], items[1]["outcome"]) == ("blind", [], None)
     assert (counts["asking"], counts["blind"], counts["failed"]) == (1, 1, 1)
+
+
+def test_ozet_uydurulan_cevabi_ve_ortanca_sureyi_ayirir(
+    admin_client: TestClient, engine: Engine
+) -> None:
+    run_id = _start(admin_client, engine, eval_set="tr-general-v1").json()["id"]
+    before = admin_client.get(f"{URL}/{run_id}").json()
+    questions = {item["scoring"]: item["id"] for item in _questions("tr-general-v1")}
+    _answer(engine, run_id, questions["fact"], outcome="wrong", first_text_ms=900)
+    _answer(engine, run_id, questions["number"], outcome="wrong", first_text_ms=300)
+    _answer(engine, run_id, questions["choice"], outcome="correct", first_text_ms=500)
+
+    run = admin_client.get(f"{URL}/{run_id}").json()
+
+    assert (before["scored"], before["median_first_text_ms"]) == (
+        {"question_count": 160, "invented": 0},
+        None,
+    )
+    assert run["counts"]["wrong"] == 2
+    assert run["scored"] == {"question_count": 160, "invented": 1}
+    assert run["median_first_text_ms"] == 500
+
+
+def test_seti_degisen_sinavin_cevaplari_yanlis_soruyla_gorunmez(
+    admin_client: TestClient, engine: Engine
+) -> None:
+    run_id = _start(admin_client, engine).json()["id"]
+    _answer(engine, run_id, "code-1")
+    with engine.begin() as connection:
+        connection.execute(update(eval_runs).values(set_digest="0" * 64))
+
+    assert _code(admin_client.get(f"{URL}/{run_id}/answers")) == (409, "eval_set_changed")
+    run = admin_client.get(f"{URL}/{run_id}").json()
+    assert run["scored"] is None
+    assert run["counts"]["blind"] == 1
 
 
 def test_liste_yeniden_eskiye_sayfalanir(admin_client: TestClient, engine: Engine) -> None:

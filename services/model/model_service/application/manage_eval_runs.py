@@ -10,12 +10,16 @@ from model_service.domain.eval_run import (
     EvalAnswer,
     EvalLimits,
     EvalRun,
+    EvalScored,
     EvalSet,
+    EvalSetChangedError,
     EvalSpending,
     NewRun,
     RunRequest,
+    asked_set,
     find_set,
     month_start,
+    scored,
 )
 from model_service.domain.managed_model import (
     Actor,
@@ -69,6 +73,9 @@ class ManageEvalRuns:
     def sets(self) -> Sequence[EvalSet]:
         return self._sets.all()
 
+    def scored(self, run: EvalRun) -> EvalScored | None:
+        return scored(run, self._sets.all())
+
     async def spending(self) -> EvalSpending:
         return await self._runs.spending(month_start(self._clock()))
 
@@ -104,12 +111,16 @@ class ManageEvalRuns:
         return await self._runs.one(run_id)
 
     async def answers(self, run_id: uuid.UUID) -> list[tuple[Mapping[str, Any], EvalAnswer]]:
-        """Sorular setteki sırayla, cevaplarıyla birlikte. Henüz sorulmayanlar yoktur."""
+        """Sorular setteki sırayla, cevaplarıyla birlikte. Henüz sorulmayanlar yoktur.
+
+        Setin dosyası sınavdan sonra değiştiyse EvalSetChangedError verir.
+        """
         run = await self._runs.one(run_id)
-        eval_set = find_set(self._sets.all(), run.eval_set)
+        eval_set = asked_set(run, self._sets.all())
+        if eval_set is None:
+            raise EvalSetChangedError
         answers = {answer.question_id: answer for answer in await self._runs.answers(run_id)}
-        questions = () if eval_set is None else eval_set.questions
-        return [(item, answers[item["id"]]) for item in questions if item["id"] in answers]
+        return [(item, answers[item["id"]]) for item in eval_set.questions if item["id"] in answers]
 
     async def cancel(self, actor: Actor, run_id: uuid.UUID) -> EvalRun:
         return await self._runs.cancel(actor, run_id)

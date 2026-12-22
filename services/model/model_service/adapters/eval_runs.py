@@ -43,6 +43,10 @@ _TOTALS = (
         func.count().filter(_answers.outcome == "review").label("review"),
         func.count().filter(_answered, _answers.outcome.is_(None)).label("blind"),
         func.count().filter(_answers.status == "failed").label("failed"),
+        func.array_agg(_answers.question_id).filter(_answers.outcome == "wrong").label("wrong_ids"),
+        func.percentile_disc(0.5)
+        .within_group(_answers.first_text_ms)
+        .label("median_first_text_ms"),
     )
     .group_by(_answers.run_id)
     .subquery()
@@ -54,6 +58,8 @@ _RUNS: Select[Any] = select(
         func.coalesce(_TOTALS.c[name], 0).label(name)
         for name in ("asking", "correct", "wrong", "unknown", "review", "blind", "failed")
     ),
+    _TOTALS.c.wrong_ids,
+    _TOTALS.c.median_first_text_ms,
 ).outerjoin(_TOTALS, _TOTALS.c.run_id == _runs.id)
 
 
@@ -197,6 +203,7 @@ def _run(row: Row[Any]) -> EvalRun:
     return EvalRun(
         id=row.id,
         eval_set=row.eval_set,
+        set_digest=row.set_digest,
         model_id=row.model_id,
         reasoning_effort=row.reasoning_effort,
         system_prompt_version=row.system_prompt_version,
@@ -213,6 +220,8 @@ def _run(row: Row[Any]) -> EvalRun:
             blind=row.blind,
             failed=row.failed,
         ),
+        wrong_ids=frozenset(row.wrong_ids or ()),
+        median_first_text_ms=row.median_first_text_ms,
         created_by=row.created_by,
         created_at=row.created_at,
         started_at=row.started_at,
