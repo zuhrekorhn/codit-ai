@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, insert, select
 
-from model_service.adapters.tables import audit_logs, model_prices, price_changes
+from model_service.adapters.tables import audit_logs, model_prices, price_changes, price_checks
 from model_service.domain.managed_model import PriceAmounts
 from model_service.seed import FAKE_MODEL_ID
 
@@ -142,6 +142,13 @@ def test_olmayan_degisiklik_404_surumsuz_istek_422_alir(
 ) -> None:
     assert _post(admin_client, uuid.uuid4(), action).status_code == 404
     assert _post(admin_client, change_id, action, version="1").status_code == 422
+
+
+def test_son_kontrolun_zamani_doner(admin_client: TestClient, engine: Engine) -> None:
+    assert admin_client.get(URL).json()["last_checked_at"] is None
+    with engine.begin() as connection:
+        connection.execute(insert(price_checks).values(id=1, checked_at="2026-12-22T10:00:00Z"))
+    assert admin_client.get(URL).json()["last_checked_at"] == "2026-12-22T10:00:00Z"
 
 
 def test_yalnizca_admin_gorebilir(

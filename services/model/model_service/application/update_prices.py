@@ -78,6 +78,7 @@ class UpdatePrices:
                     "price_update.model_failed",
                     extra={"model_id": str(watched.model_id), "error": type(error).__name__},
                 )
+        await self._changes.mark_checked()
         return True
 
     async def _compare(self, watched: WatchedPrice, found: KnownModel | None) -> None:

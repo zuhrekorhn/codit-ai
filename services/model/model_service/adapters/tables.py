@@ -227,6 +227,15 @@ Index(
 )
 Index(None, price_changes.c.model_id, price_changes.c.first_seen_at)
 
+# Fiyatların listeyle en son ne zaman karşılaştırıldığı. Tek satırı vardır.
+price_checks = Table(
+    "tbl_model_price_checks",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=False),
+    Column("checked_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("id = 1", name="single_row"),
+)
+
 # Yönlendirme kuralları: her görev türünün birinci tercihi ve varsa yedeği.
 # Modellerin aktif olmasını veritabanı değil uygulama kontrol eder (SCHEMA.md).
 routing_rules = Table(

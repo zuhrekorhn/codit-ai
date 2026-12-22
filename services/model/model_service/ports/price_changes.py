@@ -16,6 +16,10 @@ class PriceChanges(Protocol):
         """LiteLLM'den geçen gerçek modeller. Kapalı olanlar da gelir, açılınca fiyatı doğrudur."""
         ...
 
+    async def mark_checked(self) -> None:
+        """Bütün fiyatlar güncel listeyle karşılaştırıldı."""
+        ...
+
     async def mark_same(self, watched: WatchedPrice) -> bool:
         """Fiyat listeyle aynı. Karar bekleyen değişiklik varsa kapanır."""
         ...

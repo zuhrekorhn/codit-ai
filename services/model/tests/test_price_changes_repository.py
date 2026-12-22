@@ -20,6 +20,7 @@ from model_service.adapters.tables import (
     model_prices,
     models,
     price_changes,
+    price_checks,
 )
 from model_service.domain.managed_model import SYSTEM_USER_ID, Actor, PriceAmounts
 from model_service.domain.price_change import WatchedPrice
@@ -108,6 +109,13 @@ async def test_listeyle_ayni_gorulen_fiyat_isaretlenir(changes: SqlPriceChanges)
     after = await _one(changes)
     assert (before.was_same, after.was_same) == (False, True)
     assert after.current.amounts == after.confirmed == OLD
+
+
+async def test_son_kontrol_tek_satirda_durur(changes: SqlPriceChanges, engine: AsyncEngine) -> None:
+    await changes.mark_checked()
+    await changes.mark_checked()
+    async with engine.connect() as connection:
+        assert len((await connection.execute(select(price_checks))).all()) == 1
 
 
 async def test_yeni_fiyat_kaydi_ve_denetimiyle_yazilir(

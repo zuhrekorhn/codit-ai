@@ -8,11 +8,12 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from sqlalchemy import Row, func, insert, select, update
+from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from model_service.adapters.managed_models import price_from_row
 from model_service.adapters.managed_prices import insert_price
-from model_service.adapters.tables import model_prices, models, price_changes
+from model_service.adapters.tables import model_prices, models, price_changes, price_checks
 from model_service.domain.managed_model import PriceAmounts
 from model_service.domain.price_change import OpenStatus, WatchedPrice
 from model_service.domain.price_history import start_of
@@ -30,6 +31,12 @@ class SqlPriceChanges:
     async def watched(self) -> Sequence[WatchedPrice]:
         async with AsyncSession(self._engine) as session:
             return await _watched(session)
+
+    async def mark_checked(self) -> None:
+        now = {"checked_at": func.now()}
+        statement = upsert(price_checks).values(id=1, **now)
+        async with AsyncSession(self._engine) as session, session.begin():
+            await session.execute(statement.on_conflict_do_update(index_elements=["id"], set_=now))
 
     async def mark_same(self, watched: WatchedPrice) -> bool:
         async with self._unchanged(watched) as session:

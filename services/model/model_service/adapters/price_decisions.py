@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Any
 
 from codit_platform.audit import write_audit_log
@@ -10,7 +11,7 @@ from sqlalchemy import Row, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from model_service.adapters.managed_prices import insert_price
-from model_service.adapters.tables import audit_logs, models, price_changes
+from model_service.adapters.tables import audit_logs, models, price_changes, price_checks
 from model_service.domain.managed_model import Actor, PriceAmounts
 from model_service.domain.price_change import (
     PriceChange,
@@ -37,6 +38,11 @@ class SqlPriceDecisions:
         )
         async with AsyncSession(self._engine) as session:
             return [_change(row) for row in await session.execute(query)]
+
+    async def last_check(self) -> datetime | None:
+        async with AsyncSession(self._engine) as session:
+            checked_at: datetime | None = await session.scalar(select(price_checks.c.checked_at))
+            return checked_at
 
     async def mark_seen(self, actor: Actor, change_id: uuid.UUID, version: int) -> None:
         async with self._shown(change_id, version) as (session, row):

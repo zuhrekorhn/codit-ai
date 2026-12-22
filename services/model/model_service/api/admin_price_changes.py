@@ -41,6 +41,7 @@ class PriceChangeBody(BaseModel):
 
 class PriceChangeListBody(BaseModel):
     items: list[PriceChangeBody]
+    last_checked_at: datetime | None
 
 
 class VersionBody(BaseModel):
@@ -55,7 +56,8 @@ def admin_price_changes_router(decisions: PriceDecisions) -> APIRouter:
     @router.get("", operation_id="adminListPriceChanges")
     async def list_changes() -> PriceChangeListBody:
         return PriceChangeListBody(
-            items=[PriceChangeBody.of(change) for change in await decisions.pending()]
+            items=[PriceChangeBody.of(change) for change in await decisions.pending()],
+            last_checked_at=await decisions.last_check(),
         )
 
     @router.post(

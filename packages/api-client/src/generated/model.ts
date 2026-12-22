@@ -2520,6 +2520,11 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["PriceChange"][];
+                        /**
+                         * Format: date-time
+                         * @description Fiyatların güncel listeyle en son karşılaştırıldığı an. Karşılaştırma saatte bir yapılır. Hiç yapılmadıysa null.
+                         */
+                        last_checked_at: string | null;
                     };
                 };
             };

@@ -93,9 +93,13 @@ class _Changes:
         self._broken = broken
         self.written: list[tuple[object, ...]] = []
         self.marked = asyncio.Event()
+        self.checks = 0
 
     async def watched(self) -> Sequence[WatchedPrice]:
         return self._watched
+
+    async def mark_checked(self) -> None:
+        self.checks += 1
 
     async def mark_same(self, watched: WatchedPrice) -> bool:
         if watched.model_id == self._broken:
@@ -136,6 +140,7 @@ def test_ayni_fiyat_isaretlenir_ve_ikinci_kaynaga_gidilmez() -> None:
     second, changes = _Second(), _Changes(_watched())
     asyncio.run(_run(_Source(_known(OLD)), second, changes))
     assert (changes.written, second.asked) == ([("same",)], [])
+    assert changes.checks == 1
 
 
 def test_olagan_degisiklik_hemen_kaydedilir() -> None:
@@ -174,7 +179,7 @@ def test_yazma_kapaliyken_her_degisiklik_yoneticiye_sorulur(listed: PriceAmounts
 def test_eski_listeyle_karsilastirma_yapilmaz() -> None:
     changes = _Changes(_watched())
     asyncio.run(_run(_Source(_known(USUAL), is_remote=False), _Second(), changes))
-    assert changes.written == []
+    assert (changes.written, changes.checks) == ([], 0)
 
 
 @pytest.mark.parametrize(
