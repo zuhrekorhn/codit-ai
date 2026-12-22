@@ -72,6 +72,11 @@ export default async function Page({ searchParams }: PageProps<"/analitik">) {
   return (
     <Panel current={HREF} title={TITLE} description={`${rangeText(range)}, Türkiye saatiyle`}>
       <RangePicker href={HREF} preset={preset} typed={range} today={today} />
+      {query.indirme === "olmadi" && (
+        <Alert>
+          Rapor indirilemedi. Biraz sonra ya da daha kısa bir aralıkla tekrar dener misin?
+        </Alert>
+      )}
       {loadedModels.status !== "ready" && (
         <Alert>Modeller okunamadığı için sahte modeller de bu sayılara girdi.</Alert>
       )}
@@ -88,6 +93,7 @@ export default async function Page({ searchParams }: PageProps<"/analitik">) {
           key={`${range.from} ${range.to}`}
           days={dayRows(summary, performance)}
           today={today}
+          rangeParams={params}
         />
       )}
       {models.length > 0 && <ModelReport rows={models} rangeParams={params} />}
@@ -95,7 +101,9 @@ export default async function Page({ searchParams }: PageProps<"/analitik">) {
         <FailureReport failures={performance.failures} models={models} rangeParams={params} />
       )}
       {!workspaces && <Alert>Kullanıcı dökümü şu an okunamıyor.</Alert>}
-      {workspaces && hasRequests && <UserReport rows={userRows(workspaces, owners)} />}
+      {workspaces && hasRequests && (
+        <UserReport rows={userRows(workspaces, owners)} rangeParams={params} />
+      )}
     </Panel>
   );
 }

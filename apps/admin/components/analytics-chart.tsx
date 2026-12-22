@@ -12,6 +12,7 @@ import { shareText } from "@/lib/usage-text";
 
 import { Card } from "./card";
 import { DayColumns } from "./day-columns";
+import { DownloadReport } from "./download-report";
 import { SimpleRow, SimpleTable } from "./simple-table";
 
 type View = {
@@ -58,16 +59,21 @@ function speedView(name: string, speedOf: (day: DayRow) => DayRow["chat"]): View
   };
 }
 
-export function AnalyticsChart({ days, today }: { days: DayRow[]; today: string }) {
+type Props = { days: DayRow[]; today: string; rangeParams: Record<string, string> };
+
+export function AnalyticsChart({ days, today, rangeParams }: Props) {
   const [view, setView] = useState(VIEWS[0]!);
   const [asTable, setAsTable] = useState(false);
   return (
     <Card
       title="Günlere göre"
       action={
-        <Button variant="outline" size="sm" onClick={() => setAsTable(!asTable)}>
-          {asTable ? "Grafik olarak göster" : "Tablo olarak göster"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setAsTable(!asTable)}>
+            {asTable ? "Grafik olarak göster" : "Tablo olarak göster"}
+          </Button>
+          <DownloadReport report="gun" name="Gün" rangeParams={rangeParams} />
+        </div>
       }
     >
       {asTable ? (

@@ -67,7 +67,7 @@ Seçilen günlerde isteklerin ne kadar sürdüğünü, neden hata verdiğini ve 
 - İstek ve hata sayıları Dashboard'un ucundan, süreler ve hata nedenleri `usage`'ın `performance` ucundan, kullanıcılar `workspaces` ucundan gelir. Biri okunamazsa sayfanın kalanı açılır.
 - "Tipik süre" ortancadır. Süre, cevabın tamamının bitmesine kadar geçen süredir. "Yavaş süre" 20 cevaptan 1'inin aştığı süredir ve ölçüm 20'den azsa yazmaz, çünkü o zaman tek bir cevabın süresi olurdu.
 - Üyelerin adını `account` bilir. Hesabını silen üyenin adı orada bir süre daha durur. Panel onu tek satırda göstermez, sayılarını "Silinmiş hesaplar" satırına ekler.
-- Satırları `lib/analytics.ts` hazırlar.
+- Satırları `lib/analytics.ts` hazırlar. Gün, model ve kullanıcı tabloları aynı satırlarla CSV olarak iner (`app/analitik/indir/route.ts`). Dosya Türkçe Excel'e göre yazılır ve formül çalıştıramaz. Veriler tam okunamazsa dosya verilmez, sayfa bunu söyler.
 
 ## Maliyet
 
@@ -209,6 +209,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/analytics-summary.tsx` | Analitik sayfasının üstündeki sayılar |
 | `components/analytics-chart.tsx` | Günlere göre istek, hata oranı ve süre |
 | `components/analytics-tables.tsx` | Modele, hata nedenine ve kullanıcıya göre tablolar |
+| `app/analitik/indir/route.ts` | Analitik tablolarını CSV olarak indirme |
 | `components/day-columns.tsx` | Günlerin çubuk grafiği, iki sayfa da kullanır |
 | `components/daily-chart.tsx` | Günlük harcamanın grafiği ve tablosu |
 | `components/model-spending.tsx` | Harcamanın modellere göre dökümü |
