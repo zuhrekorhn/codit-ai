@@ -79,6 +79,15 @@ Seçilen günlerde sağlayıcılara ne ödendiğinin dökümü (#334). Toplam Da
 - Yedeğe geçilen istekte ilk modelin tutarı da cevabı verenin satırındadır, tablolar bunu yazar.
 - Ay sonunda faturayla karşılaştırmak için ham kayıtları UTC ay sınırıyla toplamak gerekir. Özet Türkiye gününe göre tutulduğu için bu sayfadaki tutar ay sınırında üç saat kayar.
 
+## Önbellek yönetimi
+
+Modele gönderilen metnin ne kadarının sağlayıcının önbelleğinden ucuza okunduğunu ve bunun ne kazandırdığını gösterir (#339). Sayılar Dashboard'un ucundan gelir, kazancı `usage` her kayıtta o anki fiyatla hesaplar.
+
+- Pay, yalnızca önbellek sayısı bilinen kullanıcı cevaplarının girişine bölünür. Görseller, yarıda kesilen cevaplar, yönetici denemeleri, soru setleri ve sahte modeller girmez.
+- Kazançtan önbelleğe yazmanın ek ücreti düşülür. Yazılan metin sonra okunmazsa sonuç eksi olur ve sayfa bunu "ek maliyet" diye yazar.
+- Sayfada ayar yok. Önbellek kendiliğinden çalışıyor, isteğin düzenini kod belirliyor. Önbellek fiyatı modelin sayfasından değişir.
+- Önbellek düzenini #241 ile değiştirdim. Öncesiyle karşılaştırmak için sayfa önceki dönemin payını da yazar. #241 yalnızca modele sığmayacak kadar uzun sohbetleri ve GPT-6.2'nin web aramalı isteklerini etkiler, bu yüzden toplam payda küçük bir fark yapar.
+
 ## Model eklemek
 
 Yeni model test durumunda eklenir, admin açana kadar kullanıcılar onu kullanamaz. Eklendikten sonra modelin sayfası açılır. Sağlayıcıdaki model adı yanlış yazıldıysa "Dene" bunu söyler, ad model açılmadan önce düzenleme formundan düzeltilebilir. Katalogdan model silinmez, yalnızca kapatılır.
@@ -193,6 +202,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `app/dashboard/page.tsx` | Dashboard |
 | `app/analitik/page.tsx` | Analitik ve raporlar sayfası |
 | `app/maliyet/page.tsx` | Maliyet sayfası |
+| `app/onbellek/page.tsx` | Önbellek yönetimi sayfası |
 | `app/istekler/page.tsx` | API istek kayıtları |
 | `app/modeller/page.tsx` | Model listesi |
 | `app/modeller/yeni/page.tsx` | Yeni model ekleme sayfası |
@@ -210,7 +220,10 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/analytics-chart.tsx` | Günlere göre istek, hata oranı ve süre |
 | `components/analytics-tables.tsx` | Modele, hata nedenine ve kullanıcıya göre tablolar |
 | `app/analitik/indir/route.ts` | Analitik tablolarını CSV olarak indirme |
-| `components/day-columns.tsx` | Günlerin çubuk grafiği, iki sayfa da kullanır |
+| `components/cache-summary.tsx` | Önbellekten okunan pay ve net kazanç |
+| `components/cache-chart.tsx` | Günlere göre önbellekten okunan pay |
+| `components/cache-models.tsx` | Modele göre önbellek ve kazanç |
+| `components/day-columns.tsx` | Günlerin çubuk grafiği, raporlar ortak kullanır |
 | `components/daily-chart.tsx` | Günlük harcamanın grafiği ve tablosu |
 | `components/model-spending.tsx` | Harcamanın modellere göre dökümü |
 | `components/missing-spending.tsx` | Sayılara girmeyen harcamalar |
