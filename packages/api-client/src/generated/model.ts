@@ -197,6 +197,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/known-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sağlayıcıların bilinen modellerini fiyatlarıyla döner (admin)
+         * @description Model eklerken formu doldurmak içindir. LiteLLM'in iki listesi birleştirilir: anahtarın açtığı modeller ve LiteLLM'in fiyat listesi. OpenAI, Anthropic, Google ve DeepSeek'in metin ve görsel modelleri döner. Anahtarı olmayan sağlayıcının modelleri de listededir, is_available onlarda false olur.
+         *     Fiyatlar resmi değildir, admin kaydetmeden önce sağlayıcının sayfasıyla karşılaştırır. Aynı model önekli ve öneksiz iki adla yazılmışsa tek satır döner. LiteLLM'e ulaşılamazsa 503 service_unavailable.
+         */
+        get: operations["adminListKnownModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/providers/{provider}/deactivate": {
         parameters: {
             query?: never;
@@ -1097,6 +1118,47 @@ export interface components {
             /** @description Görev türleri. */
             used_in_rules: string[];
         };
+        KnownModelList: {
+            items: components["schemas"]["KnownModel"][];
+            /**
+             * Format: date-time
+             * @description Fiyat listesinin LiteLLM'e yüklendiği zaman.
+             */
+            prices_loaded_at: string | null;
+        };
+        KnownModel: {
+            /** @enum {string} */
+            provider: "anthropic" | "openai" | "google" | "deepseek" | "fal" | "fake";
+            /** @description Kataloğa yazılacak ad, ör. gemini/gemini-4-helium. */
+            gateway_model_name: string;
+            /**
+             * @description Fiyat listesinde olmayan modelde null.
+             * @enum {string|null}
+             */
+            kind: "text" | "image" | null;
+            /** @description Anahtar bu modeli açıyor. */
+            is_available: boolean;
+            /** @description Platform bu modeli bugün çalıştırabiliyor. */
+            is_supported: boolean;
+            /** @description Sağlayıcının üst sınırı. */
+            max_input_tokens: number | null;
+            /** @description Sağlayıcının üst sınırı. */
+            max_output_tokens: number | null;
+            /** @description Fiyat bilinmiyorsa ya da fiyat alanlarımıza sığmıyorsa null. */
+            price: components["schemas"]["PriceAmounts"] | null;
+            /**
+             * Format: date-time
+             * @description Sağlayıcının duyurduğu bir sonraki fiyat değişikliği.
+             */
+            price_changes_at: string | null;
+            /** @description Bazı saatlerde daha ucuz. price tam fiyattır. */
+            has_off_peak_price: boolean;
+            /**
+             * Format: uuid
+             * @description Model katalogda varsa kimliği.
+             */
+            catalog_model_id: string | null;
+        };
         ProviderChange: {
             /** @description Durumu değişen modeller. */
             changed: string[];
@@ -1798,8 +1860,8 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Alanlar kurala uymuyor. */
-        ValidationFailed: {
+        /** @description Bağımlı bir servis ya da sağlayıcı geçici olarak yok. */
+        ServiceUnavailable: {
             headers: {
                 [name: string]: unknown;
             };
@@ -1807,8 +1869,8 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Bağımlı bir servis ya da sağlayıcı geçici olarak yok. */
-        ServiceUnavailable: {
+        /** @description Alanlar kurala uymuyor. */
+        ValidationFailed: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2165,6 +2227,29 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ModelInUseProblem"];
                 };
             };
+        };
+    };
+    adminListKnownModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sağlayıcıya ve ada göre sıralı modeller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownModelList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     adminDeactivateProvider: {

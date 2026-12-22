@@ -1,0 +1,222 @@
+"""Sağlayıcıların modelleri LiteLLM'den (ports/known_models.py).
+
+LiteLLM iki ayrı liste verir: anahtarın açtığı modeller ve bütün modellerin fiyat listesi. Fiyatlar
+float okunmaz, listede yazdıkları gibi alınır ve mikro-cente yuvarlanmadan çevrilir.
+"""
+
+import asyncio
+import json
+import logging
+import re
+from collections.abc import Iterable, Mapping
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+import httpx2
+from codit_platform.http_client import ServiceClient, ServiceUnavailableError
+
+from model_service.adapters.litellm import MasterKey
+from model_service.domain.known_model import KnownKind, KnownModel, KnownModels
+from model_service.domain.managed_model import SEARCH_PROVIDERS, PriceAmounts, Provider
+
+logger = logging.getLogger(__name__)
+
+# LiteLLM'in sağlayıcı adı. Model adının öneki de budur.
+_PROVIDERS: dict[str, Provider] = {
+    "openai": "openai",
+    "anthropic": "anthropic",
+    "gemini": "google",
+    "deepseek": "deepseek",
+}
+_PREFIXES = {provider: prefix for prefix, provider in _PROVIDERS.items()}
+# responses: yalnızca Responses ucunda çalışan modeller. Sohbet onlara bağlı değil.
+_KINDS: dict[str, KnownKind] = {"chat": "text", "responses": "text", "image_generation": "image"}
+
+# Dolardan mikro-cente (10^8), bir milyon token için 10^6 kat daha.
+_MICRO_CENTS = 10**8
+_PER_MTOK = 10**6 * _MICRO_CENTS
+_LONG_INPUT = re.compile(r"input_cost_per_token_above_(\d+)k_tokens")
+
+type _Entry = Mapping[str, Any]
+type _Key = tuple[Provider, str]
+
+
+class LiteLLMKnownModels:
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        *,
+        transport: httpx2.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._client = ServiceClient(
+            "litellm", base_url, auth=MasterKey(api_key), transport=transport
+        )
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
+    async def read(self) -> KnownModels:
+        names, prices, source = await asyncio.gather(
+            self._get("/v1/models"),
+            self._get("/public/litellm_model_cost_map"),
+            self._get("/model/cost_map/source"),
+        )
+        # Fiyat listesi 5 MB. Ayrı iş parçacığında okunur, o sırada diğer istekler beklemez.
+        return await asyncio.to_thread(_merged, names, prices, source, datetime.now(UTC))
+
+    async def _get(self, path: str) -> bytes:
+        response = await self._client.get(path)
+        if response.status_code != 200:
+            logger.error(
+                "litellm.list_refused", extra={"path": path, "status": response.status_code}
+            )
+            raise ServiceUnavailableError(self._client.service)
+        return response.content
+
+
+def _merged(names: bytes, prices: bytes, source: bytes, now: datetime) -> KnownModels:
+    priced = _priced(json.loads(prices, parse_float=Decimal))
+    opened = _opened((item["id"] for item in json.loads(names)["data"]), priced)
+    keys = sorted(opened | {key for key, entry in priced.items() if _is_ours(entry)})
+    return KnownModels(
+        tuple(
+            _known(key, priced.get(key), key in opened, now)
+            for key in keys
+            if key not in priced or _is_ours(priced[key])
+        ),
+        _time(json.loads(source).get("loaded_at")),
+    )
+
+
+def _priced(entries: Mapping[str, Any]) -> dict[_Key, _Entry]:
+    """Fiyat listesinin bizim sağlayıcılarımıza ait satırları.
+
+    Aynı model önekli ve öneksiz iki satırda olabilir (ör. DeepSeek), önekli olan geçerlidir.
+    """
+    found: dict[_Key, _Entry] = {}
+    for name in sorted(entries, key=lambda name: "/" in name):
+        entry = entries[name]
+        provider = _PROVIDERS.get(entry.get("litellm_provider") or "")
+        bare = name.removeprefix(f"{entry.get('litellm_provider')}/")
+        # Kalan "/" görselin boyutu gibi bir eki gösterir (ör. "1024-x-1024/dall-e-3").
+        if provider is not None and "/" not in bare:
+            found[provider, bare] = entry
+    return found
+
+
+def _opened(names: Iterable[str], priced: Mapping[_Key, _Entry]) -> set[_Key]:
+    """Anahtarın açtığı modeller. Öneksiz ad config.yaml'da ayrıca tanımlanmış bir modeldir."""
+    found: set[_Key] = set()
+    for name in names:
+        prefix, slash, bare = name.partition("/")
+        if slash and prefix in _PROVIDERS and bare != "*":
+            found.add((_PROVIDERS[prefix], bare))
+        elif not slash:
+            found |= {(provider, name) for provider in _PREFIXES if (provider, name) in priced}
+    return found
+
+
+def _is_ours(entry: _Entry) -> bool:
+    """Metin ya da görsel modeli mi? Ses üreten sohbet modelleri de elenir."""
+    is_audio = "audio" in (entry.get("supported_output_modalities") or ())
+    return entry.get("mode") in _KINDS and not is_audio
+
+
+def _known(key: _Key, entry: _Entry | None, is_available: bool, now: datetime) -> KnownModel:
+    provider, bare = key
+    entry = entry or {}
+    mode = entry.get("mode")
+    kind = _KINDS.get(mode or "")
+    planned = [
+        start
+        for change in entry.get("scheduled_pricing") or ()
+        if (start := _time(change.get("effective_at"))) is not None and start > now
+    ]
+    return KnownModel(
+        provider=provider,
+        gateway_model_name=f"{_PREFIXES[provider]}/{bare}",
+        kind=kind,
+        is_available=is_available,
+        # Görsel yolu yalnızca OpenAI'ın modelleriyle çalışıyor (adapters/litellm_images.py).
+        is_supported=mode == "chat" or (kind == "image" and provider == "openai"),
+        max_input_tokens=_count(entry.get("max_input_tokens")),
+        max_output_tokens=_count(entry.get("max_output_tokens")),
+        price=_image_price(entry) if kind == "image" else _text_price(entry, provider),
+        price_changes_at=min(planned, default=None),
+        has_off_peak_price=bool(entry.get("off_peak_pricing")),
+    )
+
+
+def _text_price(entry: _Entry, provider: Provider) -> PriceAmounts | None:
+    input_price = _per_mtok(entry, "input_cost_per_token")
+    output_price = _per_mtok(entry, "output_cost_per_token")
+    if input_price is None or output_price is None:
+        return None
+    # config.yaml'da ayrıca tanımlanmış modelin satırında kullanılmayan sınırlar null durur.
+    limits = [
+        match[1]
+        for name, value in entry.items()
+        if value is not None and (match := _LONG_INPUT.fullmatch(name))
+    ]
+    if len(limits) > 1:
+        # Bizde tek bir zam sınırı var. İlki yazılsaydı sonrakiler eksik ücretlendirilirdi.
+        return None
+    above = f"_above_{limits[0]}k_tokens" if limits else None
+    long_input = _per_mtok(entry, f"input_cost_per_token{above}") if above else None
+    long_output = _per_mtok(entry, f"output_cost_per_token{above}") if above else None
+    if above and (long_input is None or long_output is None):
+        return None
+    return PriceAmounts(
+        input_per_mtok=input_price,
+        output_per_mtok=output_price,
+        cache_read_per_mtok=_per_mtok(entry, "cache_read_input_token_cost"),
+        cache_write_per_mtok=_per_mtok(entry, "cache_creation_input_token_cost"),
+        unit=None,
+        unit_price=None,
+        long_above_tokens=int(limits[0]) * 1000 if limits else None,
+        long_input_per_mtok=long_input,
+        long_output_per_mtok=long_output,
+        long_cache_read_per_mtok=_per_mtok(entry, f"cache_read_input_token_cost{above}")
+        if above
+        else None,
+        long_cache_write_per_mtok=_per_mtok(entry, f"cache_creation_input_token_cost{above}")
+        if above
+        else None,
+        web_search_per_call=_search_price(entry) if provider in SEARCH_PROVIDERS else None,
+    )
+
+
+def _image_price(entry: _Entry) -> PriceAmounts | None:
+    input_price = _per_mtok(entry, "input_cost_per_token")
+    output_price = _per_mtok(entry, "output_cost_per_image_token")
+    if input_price is None or output_price is None:
+        return None
+    return PriceAmounts(input_price, output_price, None, None, None, None)
+
+
+def _search_price(entry: _Entry) -> int | None:
+    """Aramanın fiyatı arama boyutuna göre değişiyorsa tek bir fiyat yazılamaz."""
+    prices = set((entry.get("search_context_cost_per_query") or {}).values())
+    return _whole(prices.pop(), _MICRO_CENTS) if len(prices) == 1 else None
+
+
+def _per_mtok(entry: _Entry, name: str) -> int | None:
+    return _whole(entry.get(name), _PER_MTOK)
+
+
+def _whole(dollars: Decimal | int | None, factor: int) -> int | None:
+    """Dolar tutarının mikro-cent hali. Tam sayı çıkmıyorsa yuvarlanmaz, bilinmiyor sayılır."""
+    if dollars is None:
+        return None
+    amount = Decimal(dollars) * factor
+    return int(amount) if amount == amount.to_integral_value() else None
+
+
+def _count(value: Decimal | int | None) -> int | None:
+    return None if value is None else int(value)
+
+
+def _time(value: str | None) -> datetime | None:
+    return None if value is None else datetime.fromisoformat(value)

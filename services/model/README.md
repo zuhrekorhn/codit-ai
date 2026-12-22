@@ -93,6 +93,8 @@ Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{mode
 
 `POST /v1/admin/providers/{provider}/deactivate` bir sağlayıcının bütün aktif modellerini birlikte kapatır, `/activate` yalnızca birlikte kapatılanları geri açar. Uçlar `api/admin_providers.py`, kuralları `domain/provider_change.py` dosyasında. Modellerden biri bile kuralda kullanılıyorsa hiçbiri kapanmaz ve uç `409 provider_in_use` döner. Boyut tablosu hazır olmayan görsel modeli açılmaz ama diğerlerini durdurmaz.
 
+`GET /v1/admin/known-models` sağlayıcıların modellerini fiyatlarıyla döner, panel model ekleme formunu bununla dolduruyor. `adapters/litellm_known_models.py` LiteLLM'in iki listesini birleştirir: anahtarın açtığı modeller ve LiteLLM'in fiyat listesi. Fiyatlar float okunmaz ve yuvarlanmaz. Bilinmeyen ya da fiyat alanlarımıza sığmayan fiyat boş gelir.
+
 Modelin düşünme ayarı `reasoning_effort` alanında durur. `PATCH`'te `null` gönderilirse ayar boşalır, alan hiç gönderilmezse aynı kalır. Ayarın modele nasıl gittiği aşağıda, "Düşünme ayarı" bölümünde yazıyor.
 
 Değiştirilebilen bir alan eklerken onu `adapters/managed_models.py` dosyasındaki `_AUDITED` listesine de yazmak gerekir. Listede olmayan alan kaydedilmez ve uç hata da vermez.

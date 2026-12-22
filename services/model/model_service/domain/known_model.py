@@ -1,0 +1,51 @@
+"""Sağlayıcıların modelleri: adları, fiyatları ve sınırları. Katalogda olmayanlar da var."""
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+
+from model_service.domain.managed_model import PriceAmounts, Provider
+
+KnownKind = Literal["text", "image"]
+
+
+@dataclass(frozen=True)
+class KnownModel:
+    provider: Provider
+    # Kataloğa yazılacak ad, sağlayıcının önekiyle.
+    gateway_model_name: str
+    # Fiyat listesinde olmayan modelin türü bilinmez.
+    kind: KnownKind | None
+    # Sağlayıcının anahtarı bu modeli açıyor.
+    is_available: bool
+    # Platform bu türde bir modeli bugün çalıştırabiliyor.
+    is_supported: bool
+    max_input_tokens: int | None
+    max_output_tokens: int | None
+    # Fiyat bilinmiyorsa ya da bizim fiyat alanlarımıza sığmıyorsa None.
+    price: PriceAmounts | None
+    # Sağlayıcı bu tarihte yeni fiyata geçecek.
+    price_changes_at: datetime | None
+    # Bazı saatlerde daha ucuz. price tam fiyattır.
+    has_off_peak_price: bool
+
+
+@dataclass(frozen=True)
+class KnownModels:
+    models: tuple[KnownModel, ...]
+    # Fiyat listesinin geçide yüklendiği zaman.
+    prices_loaded_at: datetime | None
+
+
+@dataclass(frozen=True)
+class ListedModel:
+    """Bilinen model ve katalogda zaten varsa oradaki kimliği."""
+
+    known: KnownModel
+    catalog_model_id: uuid.UUID | None
+
+
+def bare_name(gateway_model_name: str) -> str:
+    """Adın öneksiz hali. Aynı model katalogda önekli de öneksiz de yazılabilir."""
+    return gateway_model_name.rsplit("/", 1)[-1]
