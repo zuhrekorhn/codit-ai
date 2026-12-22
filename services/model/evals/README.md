@@ -141,3 +141,18 @@ Kuralı sınavdan sonra rakamla denedim.
 - Bu yüzden "pahalı model kazanamadı" sonucu "iki model eşit" demek değil, "farkı bu sınavla kanıtlayamadım" demek. O durumda ucuz olanı seçiyorum.
 
 Sınavın başka eksikleri de var. Genel bilgi soruları kolay kaldı, dört ayar da 40 sorunun hepsini bildi. Puan, uydurulan cevap ile "bilmiyorum" cevabını aynı sayıyor. Hız ve maliyet kuralın içinde değil. Her soruyu bir kez sordum ve açık uçlu cevapları tek kişi okudu.
+
+## 22 Aralık 2026: mesaj hangi türden iş istiyor
+
+Otomatik model seçimi (#349) mesajın türünü bilmek isteyecek. Önce kelimelere bakan basit kuralların bunu ne kadar doğru bildiğini ölçtüm (#242). Kurallar [task_type.py](../model_service/domain/task_type.py) dosyasında, sürümü `rules-v1`. Canlıda henüz çalışmıyorlar.
+
+Kurallar yalnızca kod, çeviri, özet, hesap ve yazı türlerini söylüyor. Bilgi sorusu, akıl yürütme ve sohbet kelimelerinden ayrılmadığı için onlarda ve emin olmadığım her mesajda "bilmiyorum" diyorlar. O mesajlar varsayılan modele gidecek. Uzun belge ayrı bir tür değil, uzunluğunu token sayısından bileceğim.
+
+Ölçmeden önce şu eşikleri koydum:
+
+- En az 20 tahmininin %90'ı doğru olan tür kullanılabilir. Belirsiz mesajlarda kabul ettiğim ikinci türü de doğru sayıyorum.
+- Kurallar o türdeki soruların en az yarısını bulmalı.
+- 30 bilgi sorusunun en fazla biri hesap sanılabilir. Luna hesapta iyi ama bilgi sorusunda çok uyduruyor, bu yüzden en zararlı karışıklık bu.
+- Kurallar bu eşikleri geçer ve Luna'dan en fazla 5 puan geride kalırsa canlıda onları kaydedeceğim. Kurallar kalır, Luna geçerse Luna'yı kaydedeceğim.
+
+Geçen sonuç yalnızca canlıda kaydetmeye yeter. Tür başına 30 mesaj, model seçimini değiştirmek için az.
