@@ -97,3 +97,5 @@ export type UsageTotals = UsageSchemas["UsageTotals"];
 export type UsageDay = UsageSchemas["UsageDay"];
 export type ModelUsage = UsageSchemas["ModelUsage"];
 export type UsageRequest = UsageSchemas["UsageRequest"];
+export type UsagePerformance = UsageSchemas["UsagePerformance"];
+export type Speed = UsageSchemas["Speed"];

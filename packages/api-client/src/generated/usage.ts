@@ -24,6 +24,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/usage/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cevap süreleri ve hata nedenleri (admin)
+         * @description Panelin Analitik sayfası kullanır. Yalnızca kullanıcıların isteklerini sayar, yönetici denemeleri ve soru setleri girmez. İstek ve hata sayıları özettedir (adminGetUsageSummary), failures'ın toplamı oradaki failed_count'a eşittir.
+         *     Süre, cevabın tamamının bitmesine kadar geçen süredir, ilk kelimenin gelişi değildir. Sohbette model servisinin isteği almasıyla, görselde çizimin başlamasıyla başlar. Hata veren ve durdurulan istekler süreye girmez.
+         *     Ham kayıtlardan hesaplanır, kayıtlar 2 yıl saklanır. Rapor süre sınırında bitmezse 422 range_too_slow döner, o zaman daha kısa bir aralık seçilmeli.
+         */
+        get: operations["adminGetUsagePerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/usage/requests": {
         parameters: {
             query?: never;
@@ -113,6 +135,52 @@ export interface components {
              * @description En yeni kaydın zamanı. Seçilen aralığa bağlı değildir. İstek geldiği halde bu zaman ilerlemiyorsa kayıt yazılamıyordur. Hiç kayıt yoksa null.
              */
             last_record_at: string | null;
+        };
+        Speed: {
+            /** @description Süresi ölçülen isteklerin sayısı. Azsa süreler güvenilir değildir. */
+            measured_count: number;
+            /** @description Ortanca süre, milisaniye. İsteklerin yarısı bundan kısa sürdü. Ölçüm yoksa null. */
+            p50_ms: number | null;
+            /** @description Yavaş isteklerin süresi, milisaniye. 20 istekten 1'i bundan uzun sürdü. Ölçüm yoksa null. */
+            p95_ms: number | null;
+        };
+        /** @description Sohbet cevabı ile görselin süresi çok farklıdır, bu yüzden birleştirilmez. */
+        SpeedBySource: {
+            chat: components["schemas"]["Speed"];
+            media: components["schemas"]["Speed"];
+        };
+        DaySpeed: components["schemas"]["SpeedBySource"] & {
+            /**
+             * Format: date
+             * @description İstanbul saatine göre, isteğin bittiği gün.
+             */
+            date: string;
+        };
+        /** @description Bir modelin süresi. Yedeğe geçilen istekler girmez, çünkü onların süresinde ilk modelin beklemesi de vardır. */
+        ModelSpeed: components["schemas"]["Speed"] & {
+            /** Format: uuid */
+            model_id: string;
+        };
+        FailureCount: {
+            /**
+             * Format: uuid
+             * @description Model seçilmeden oluşan hatada null.
+             */
+            model_id: string | null;
+            /** @description Hatanın kodu, anlamları contracts/events/README.md'de. Yeni kodlar eklenebilir. */
+            error_code: string;
+            count: number;
+        };
+        UsagePerformance: {
+            totals: components["schemas"]["SpeedBySource"];
+            /** @description Aralıktaki her gün, en eskisi üstte. */
+            days: components["schemas"]["DaySpeed"][];
+            /** @description Ölçümü olan modeller, en çok ölçülen üstte. */
+            models: components["schemas"]["ModelSpeed"][];
+            /** @description Hatalar model ve nedene göre, en sık olan üstte. */
+            failures: components["schemas"]["FailureCount"][];
+            /** @description Kullanıcının durdurduğu cevaplar. Süreye girmezler. */
+            cancelled_count: number;
         };
         /** @description Bir kullanım kaydı. */
         UsageRequest: {
@@ -307,6 +375,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageSummary"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminGetUsagePerformance: {
+        parameters: {
+            query: {
+                /** @description Aralığın ilk günü, İstanbul saatine göre. */
+                from: components["parameters"]["From"];
+                /** @description Aralığın son günü, İstanbul saatine göre. Bu gün de aralığa dahildir. */
+                to: components["parameters"]["To"];
+                /** @description Bu modellerin kayıtları hiç sayılmaz ve listelenmez. Panel sahte modelleri ayırmak için kullanır, usage hangi modelin sahte olduğunu bilmez. Modeli belli olmayan kayıtlar kalır. Birden fazla model için parametre tekrarlanır. */
+                exclude_model_id?: components["parameters"]["ExcludeModelId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aralığın, günlerinin ve modellerinin süreleri ile hata nedenleri. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsagePerformance"];
                 };
             };
             401: components["responses"]["Unauthenticated"];
