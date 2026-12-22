@@ -235,3 +235,11 @@ def test_admin_olmayan_giremez(
 
     assert admin_client.get(URL).status_code == 403
     assert admin_client.get("/v1/admin/eval-sets").status_code == 403
+
+
+def test_model_acilmadan_once_sinava_girebilir(admin_client: TestClient, engine: Engine) -> None:
+    with engine.begin() as connection:
+        fake_chat = models.c.code == "fake-chat"
+        connection.execute(update(models).where(fake_chat).values(status="test"))
+
+    assert _start(admin_client, engine).status_code == 201
