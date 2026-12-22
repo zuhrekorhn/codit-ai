@@ -1,5 +1,5 @@
 // Soru seti sınavlarını ve harcama sınırlarını servisten okur. Sunucuda çalışır.
-import type { EvalAnswer, EvalBudget, EvalRun, EvalSet } from "@codit/api-client";
+import type { EvalAnswer, EvalBudget, EvalReading, EvalRun, EvalSet } from "@codit/api-client";
 import { logError } from "@codit/bff/log";
 
 import type { gatewayClient } from "./bff";
@@ -88,6 +88,27 @@ export async function loadEvalAnswers(
     throw new Error(`status: ${response.status}`);
   } catch (error) {
     logError("eval_answers_load_failed", error);
+    return { status: "unavailable" };
+  }
+}
+
+type LoadedReading =
+  { status: "ready"; reading: EvalReading } | { status: LoadFailure | "missing" | "set-changed" };
+
+export async function loadEvalReading(
+  client: ReturnType<typeof gatewayClient>,
+  id: string,
+): Promise<LoadedReading> {
+  try {
+    const { data, response } = await client.GET("/v1/admin/eval-readings/{reading_id}", {
+      params: { path: { reading_id: id } },
+    });
+    if (data) return { status: "ready", reading: data };
+    if (response.status === 404 || response.status === 422) return { status: "missing" };
+    if (response.status === 409) return { status: "set-changed" };
+    return { status: loadFailureOf(response) };
+  } catch (error) {
+    logError("eval_reading_load_failed", error);
     return { status: "unavailable" };
   }
 }

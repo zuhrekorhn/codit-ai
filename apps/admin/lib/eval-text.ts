@@ -2,6 +2,7 @@
 import type { EvalAnswer, EvalBudget, EvalRun } from "@codit/api-client";
 
 export const EVALS_HREF = "/soru-setleri";
+export const READING_HREF = `${EVALS_HREF}/okuma`;
 
 // Bu ay yeni sınavlara kalan pay. Süren sınavların ayrılan payı da sınırdan yer kaplar.
 export const budgetLeft = (budget: EvalBudget) =>
