@@ -28,12 +28,12 @@ from model_service.adapters.tables import (
     system_prompts,
 )
 from model_service.config import ModelSettings
+from model_service.domain.managed_model import SYSTEM_USER_ID as SYSTEM_USER_ID
 from model_service.domain.system_prompt import SYSTEM_PROMPT
 
 logger = logging.getLogger(__name__)
 
 # Bu kayıtları bir admin girmedi. Kimin girdiği sorulunca bu sabit kimlik görünür.
-SYSTEM_USER_ID = UUID(int=0)
 FAKE_MODEL_ID = UUID("5e1d0000-0000-4000-8000-000000000001")
 FAKE_PRICE_ID = UUID("5e1d0000-0000-4000-8000-000000000002")
 
