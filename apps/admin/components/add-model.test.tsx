@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { model } from "@/test/models";
+import { knownModel, model } from "@/test/models";
 
 import { AddModel } from "./add-model";
 
@@ -34,7 +34,7 @@ const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Ekle" }));
 
 function fill(changes: Partial<Record<keyof typeof VALID, string>> = {}) {
-  render(<AddModel />);
+  render(<AddModel known={null} />);
   for (const [label, value] of Object.entries({ ...VALID, ...changes })) {
     fireEvent.change(input(label), { target: { value } });
   }
@@ -50,10 +50,11 @@ const problem = (status: number, code: string, errors?: object[]) =>
   Response.json({ code, errors }, { status });
 
 test("alanlar konularına göre bölümlere ayrılır", () => {
-  render(<AddModel />);
+  render(<AddModel known={null} />);
 
   const sections = screen.getAllByRole("heading", { level: 2 });
   expect(sections.map((heading) => heading.textContent)).toEqual([
+    "Model",
     "Kimlik",
     "Sınırlar ve yetenekler",
     "Fiyat",
@@ -95,12 +96,12 @@ test("model bütün bilgileriyle eklenir ve kendi sayfası açılır", async () 
 });
 
 test("boş formda her zorunlu alanın hatası yazar, odak ilk alana gider", () => {
-  render(<AddModel />);
+  render(<AddModel known={null} />);
   save();
 
   for (const label of Object.keys(VALID)) expect(errorOf(label), label).not.toBeNull();
   expect(errorOf("Önbellekten okuma")).toBeNull();
-  expect(document.activeElement).toBe(input("Kullanıcının göreceği ad"));
+  expect(document.activeElement).toBe(input("Sağlayıcıdaki model adı"));
   expect(send).not.toHaveBeenCalled();
 });
 
@@ -117,7 +118,7 @@ test.each(["Yeni", "yeni model", "-yeni", "yeni_model", "çok"])(
 
 // fal metin modeli sunmuyor. Görseli de görsel başına ücretlendiriyor, form onu eklemiyor.
 test("sağlayıcılar arasında fal.ai yoktur", () => {
-  render(<AddModel />);
+  render(<AddModel known={null} />);
 
   const names = [...screen.getByLabelText<HTMLSelectElement>("Sağlayıcı").options];
   expect(names.map((option) => option.text)).toEqual([
@@ -239,7 +240,7 @@ const IMAGE = {
 };
 
 function fillImage(changes: Partial<Record<keyof typeof IMAGE, string>> = {}) {
-  render(<AddModel />);
+  render(<AddModel known={null} />);
   pickImage();
   for (const [label, value] of Object.entries({ ...IMAGE, ...changes })) {
     fireEvent.change(input(label), { target: { value } });
@@ -247,12 +248,12 @@ function fillImage(changes: Partial<Record<keyof typeof IMAGE, string>> = {}) {
 }
 
 test("form metin modeliyle açılır, görsel seçilince metne özgü alanlar gider", () => {
-  render(<AddModel />);
+  render(<AddModel known={null} />);
   expect(screen.getByRole<HTMLInputElement>("radio", { name: "Metin" }).checked).toBe(true);
   pickImage();
 
   const sections = screen.getAllByRole("heading", { level: 2 });
-  expect(sections.map((heading) => heading.textContent)).toEqual(["Kimlik", "Fiyat"]);
+  expect(sections.map((heading) => heading.textContent)).toEqual(["Model", "Kimlik", "Fiyat"]);
   for (const label of ["Bağlam penceresi (token)", "Düşünme ayarı", "Önbellekten okuma"]) {
     expect(screen.queryByLabelText(label), label).toBeNull();
   }
@@ -296,7 +297,7 @@ test("görsel modeli token sınırı ve düşünme ayarı olmadan eklenir", asyn
 });
 
 test("boş görsel formunda yalnızca görselin alanları hata verir", () => {
-  render(<AddModel />);
+  render(<AddModel known={null} />);
   pickImage();
   save();
 
@@ -313,4 +314,115 @@ test("metne dönünce sağlayıcı yeniden seçilir, yazılan ad ve fiyat durur"
   expect(input("Sistemdeki sabit adı").value).toBe("yeni-gorsel");
   expect(input("Yazma ücreti (çıkış)").value).toBe("30");
   expect(input("Önbellekten okuma").value).toBe("");
+});
+
+const OPUS = knownModel();
+const FLARE = knownModel({
+  provider: "openai",
+  gateway_model_name: "openai/gpt-image-2.6-flare",
+  kind: "image",
+  capabilities: [],
+  max_input_tokens: null,
+  max_output_tokens: null,
+});
+
+function typeName(name: string, known = [OPUS, FLARE]) {
+  render(<AddModel known={known} />);
+  fireEvent.change(input("Sağlayıcıdaki model adı"), { target: { value: name } });
+}
+const PRICE_CHECK = "Fiyatı resmi sayfayla karşılaştırdım";
+
+test("bilinen modelin adı yazılınca form dolar, fiyat karşılaştırılmadan kaydedilmez", async () => {
+  send.mockResolvedValue(Response.json(model({ id: "m9" }), { status: 201 }));
+  typeName("Claude Opus 5.6");
+
+  expect(screen.getByText(/Anthropic modeli tanındı/)).toBeDefined();
+  expect(screen.getByText(/üst sınırı 1\.000\.000/)).toBeDefined();
+  fireEvent.change(input("Düşünme ayarı"), { target: { value: "low" } });
+  save();
+  expect(screen.getByText(/bu kutuyu işaretle/)).toBeDefined();
+  expect(document.activeElement).toBe(input(PRICE_CHECK));
+  expect(send).not.toHaveBeenCalled();
+
+  fireEvent.click(input(PRICE_CHECK));
+  save();
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/modeller/m9"));
+  expect(await send.mock.calls[0]![0].json()).toEqual({
+    code: "claude-opus-5-6",
+    display_name: "Claude Opus 5.6",
+    provider: "anthropic",
+    gateway: "litellm",
+    gateway_model_name: "anthropic/claude-opus-5-6",
+    kind: "text",
+    capabilities: ["vision", "tools"],
+    // Sağlayıcının sınırları değil, bizim kullandığımız değerler yazılır.
+    context_window: 280_000,
+    max_output_tokens: 16_000,
+    reasoning_effort: "low",
+    price: {
+      input_per_mtok: 400_000_000,
+      output_per_mtok: 2_000_000_000,
+      cache_read_per_mtok: 20_000_000,
+      cache_write_per_mtok: 500_000_000,
+      web_search_per_call: null,
+      unit: null,
+      unit_price: null,
+    },
+  });
+});
+
+test("alandan çıkınca adın tamamı yazar, ad değişince önceki modelin fiyatı kalmaz", () => {
+  typeName("claude-opus-5-6");
+  const name = input("Sağlayıcıdaki model adı");
+  fireEvent.blur(name);
+  expect(name.value).toBe("anthropic/claude-opus-5-6");
+  expect(input("Okuma ücreti (giriş)").value).toBe("4,00");
+
+  fireEvent.change(name, { target: { value: "anthropic/claude-opus-5-6-x" } });
+  expect(input("Okuma ücreti (giriş)").value).toBe("");
+  expect(screen.queryByLabelText(PRICE_CHECK)).toBeNull();
+});
+
+test("görsel modelinin adı yazılınca tür kendiliğinden görsel olur", () => {
+  typeName("gpt-image-2.6-flare");
+
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: "Görsel" }).checked).toBe(true);
+  expect(input("Kullanıcının göreceği ad").value).toBe("GPT Image 2.6 Flare");
+  expect(input("Sağlayıcı").value).toBe("openai");
+});
+
+test("katalogdaki modelin adı yazılınca uyarı ve bağlantı çıkar", () => {
+  typeName("claude-opus-5-6", [knownModel({ catalog_model_id: "m1" })]);
+
+  expect(screen.getByText(/katalogda zaten var/)).toBeDefined();
+  const link = screen.getByRole("link", { name: "Modelin sayfasını aç" });
+  expect(link.getAttribute("href")).toBe("/modeller/m1");
+});
+
+test("çalıştırılamayan modelin bilgileri doldurulmaz", () => {
+  typeName("claude-opus-5-6", [knownModel({ is_supported: false })]);
+
+  expect(screen.getByText(/henüz çalıştıramıyor/)).toBeDefined();
+  expect(input("Okuma ücreti (giriş)").value).toBe("");
+});
+
+test("anahtarı olmayan, indirimi ve fiyat değişikliği olan model bunları yazar", () => {
+  const changes = { price_changes_at: "2027-01-01T08:00:00Z", has_off_peak_price: true };
+  typeName("claude-opus-5-6", [knownModel({ is_available: false, ...changes })]);
+
+  const note = screen.getAllByRole("status")[0]!.textContent;
+  expect(note).toMatch(/anahtarı bu modeli açmıyor/);
+  expect(note).toMatch(/1 Ocak 2027 tarihinde değiştirecek/);
+  expect(note).toMatch(/tam fiyat yazıldı/);
+});
+
+test("sağlayıcının sayfasından gelince yalnızca onun modelleri önerilir", () => {
+  const { container } = render(<AddModel known={[OPUS, FLARE]} provider="anthropic" />);
+
+  const options = [...container.querySelectorAll<HTMLOptionElement>("datalist option")];
+  expect(options.map((option) => option.value)).toEqual(["anthropic/claude-opus-5-6"]);
+  expect(input("Sağlayıcı").value).toBe("anthropic");
+  expect(screen.getByRole("link", { name: "Vazgeç" }).getAttribute("href")).toBe(
+    "/saglayicilar/anthropic",
+  );
 });

@@ -1140,6 +1140,8 @@ export interface components {
             is_available: boolean;
             /** @description Platform bu modeli bugün çalıştırabiliyor. */
             is_supported: boolean;
+            /** @description Katalogdaki yetenek adlarından bu modelde olanlar. */
+            capabilities: string[];
             /** @description Sağlayıcının üst sınırı. */
             max_input_tokens: number | null;
             /** @description Sağlayıcının üst sınırı. */

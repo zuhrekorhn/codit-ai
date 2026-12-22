@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "react";
 
-import type { AdminModel } from "@codit/api-client";
+import type { AdminModel, KnownModel } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
 import { FIELD_TEXT } from "@/lib/field-text";
@@ -92,24 +92,31 @@ export function FieldGrid({ children }: { children: ReactNode }) {
 const NUMBER = new Intl.NumberFormat("tr");
 const number = (value?: number | null) => (value ? NUMBER.format(value) : "");
 
-const inTokens = ({ label, hint }: { label: string; hint: string }) => ({
+const inTokens = ({ label, hint }: { label: string; hint: string }, upper?: number | null) => ({
   label: `${label} (token)`,
-  hint,
+  hint: upper ? `${hint} Sağlayıcının üst sınırı ${number(upper)}.` : hint,
 });
 
-export function TokenFields({ model, errors }: { model?: AdminModel; errors: FieldErrors }) {
+type TokenProps = {
+  model?: Pick<AdminModel, "context_window" | "max_output_tokens">;
+  // Sağlayıcının izin verdiği en büyük değerler, biliniyorsa.
+  upper?: Pick<KnownModel, "max_input_tokens" | "max_output_tokens"> | null;
+  errors: FieldErrors;
+};
+
+export function TokenFields({ model, upper, errors }: TokenProps) {
   return (
     <FieldGrid>
       <TextField
         name="context_window"
-        {...inTokens(FIELD_TEXT.context_window)}
+        {...inTokens(FIELD_TEXT.context_window, upper?.max_input_tokens)}
         inputMode="numeric"
         defaultValue={number(model?.context_window)}
         error={errors.context_window}
       />
       <TextField
         name="max_output_tokens"
-        {...inTokens(FIELD_TEXT.max_output_tokens)}
+        {...inTokens(FIELD_TEXT.max_output_tokens, upper?.max_output_tokens)}
         inputMode="numeric"
         defaultValue={number(model?.max_output_tokens)}
         error={errors.max_output_tokens}

@@ -18,7 +18,13 @@ from codit_platform.http_client import ServiceClient, ServiceUnavailableError
 
 from model_service.adapters.litellm import MasterKey
 from model_service.domain.known_model import KnownKind, KnownModel, KnownModels
-from model_service.domain.managed_model import SEARCH_PROVIDERS, PriceAmounts, Provider
+from model_service.domain.managed_model import (
+    SEARCH_PROVIDERS,
+    WEB_SEARCH,
+    PriceAmounts,
+    Provider,
+    can_search,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +42,8 @@ _KINDS: dict[str, KnownKind] = {"chat": "text", "responses": "text", "image_gene
 # Dolardan mikro-cente (10^8), bir milyon token için 10^6 kat daha.
 _MICRO_CENTS = 10**8
 _PER_MTOK = 10**6 * _MICRO_CENTS
+# LiteLLM'in alanı ve katalogdaki yetenek.
+_CAPABILITIES = {"supports_vision": "vision", "supports_function_calling": "tools"}
 _LONG_INPUT = re.compile(r"input_cost_per_token_above_(\d+)k_tokens")
 
 type _Entry = Mapping[str, Any]
@@ -134,6 +142,7 @@ def _known(key: _Key, entry: _Entry | None, is_available: bool, now: datetime) -
         for change in entry.get("scheduled_pricing") or ()
         if (start := _time(change.get("effective_at"))) is not None and start > now
     ]
+    price = _image_price(entry) if kind == "image" else _text_price(entry, provider)
     return KnownModel(
         provider=provider,
         gateway_model_name=f"{_PREFIXES[provider]}/{bare}",
@@ -141,12 +150,20 @@ def _known(key: _Key, entry: _Entry | None, is_available: bool, now: datetime) -
         is_available=is_available,
         # Görsel yolu yalnızca OpenAI'ın modelleriyle çalışıyor (adapters/litellm_images.py).
         is_supported=mode == "chat" or (kind == "image" and provider == "openai"),
+        capabilities=_capabilities(entry, provider, price) if kind == "text" else (),
         max_input_tokens=_count(entry.get("max_input_tokens")),
         max_output_tokens=_count(entry.get("max_output_tokens")),
-        price=_image_price(entry) if kind == "image" else _text_price(entry, provider),
+        price=price,
         price_changes_at=min(planned, default=None),
         has_off_peak_price=bool(entry.get("off_peak_pricing")),
     )
+
+
+def _capabilities(entry: _Entry, provider: Provider, price: PriceAmounts | None) -> tuple[str, ...]:
+    found = [name for field, name in _CAPABILITIES.items() if entry.get(field)]
+    if price is not None and can_search("text", provider, price):
+        found.append(WEB_SEARCH)
+    return tuple(found)
 
 
 def _text_price(entry: _Entry, provider: Provider) -> PriceAmounts | None:

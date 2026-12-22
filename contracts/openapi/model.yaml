@@ -1914,13 +1914,14 @@ components:
 
     KnownModel:
       type: object
-      required: [provider, gateway_model_name, kind, is_available, is_supported, max_input_tokens, max_output_tokens, price, price_changes_at, has_off_peak_price, catalog_model_id]
+      required: [provider, gateway_model_name, kind, is_available, is_supported, capabilities, max_input_tokens, max_output_tokens, price, price_changes_at, has_off_peak_price, catalog_model_id]
       properties:
         provider: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake] }
         gateway_model_name: { type: string, description: "Kataloğa yazılacak ad, ör. gemini/gemini-4-helium." }
         kind: { type: [string, "null"], enum: [text, image, null], description: Fiyat listesinde olmayan modelde null. }
         is_available: { type: boolean, description: Anahtar bu modeli açıyor. }
         is_supported: { type: boolean, description: Platform bu modeli bugün çalıştırabiliyor. }
+        capabilities: { type: array, items: { type: string }, description: Katalogdaki yetenek adlarından bu modelde olanlar. }
         max_input_tokens: { type: [integer, "null"], description: Sağlayıcının üst sınırı. }
         max_output_tokens: { type: [integer, "null"], description: Sağlayıcının üst sınırı. }
         price:

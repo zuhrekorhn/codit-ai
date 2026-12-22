@@ -96,7 +96,7 @@ Ayrıntılar ADR 0015'te. Görsel beklerken sohbette yeni mesaj yazılamaz ve ba
 
 ### Model ekleme ve pasifleştirme
 
-1. Admin modeli ekler: sağlayıcı, LiteLLM model adı, giriş/çıkış fiyatı, tür, yetenekler.
+1. Admin modelin adını yazar. Panel sağlayıcıyı, türü, yetenekleri ve fiyatı LiteLLM'in listesinden doldurur, admin fiyatı resmi sayfayla karşılaştırıp kaydeder.
 2. Model "test" durumunda başlar, Türkçe eval seti çalışır.
 3. Admin modeli aktif yapar. (`model.*` olayları planlanmıştır; dinleyeni çıkınca yayınlanır.)
 4. Fiyat değişikliği yeni fiyat kaydı olarak eklenir.
