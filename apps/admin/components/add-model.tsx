@@ -1,5 +1,6 @@
 "use client";
 // Kataloğa yeni model ekleme formu. Metin modeli ya da LiteLLM'den geçen OpenAI görsel modeli ekler.
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useState } from "react";
 
@@ -17,7 +18,6 @@ import {
 import {
   codeOf,
   findKnown,
-  hasNoAccess,
   isClosed,
   startingValues,
   suggestedModels,
@@ -50,23 +50,29 @@ const KIND_HINT: Record<NewModelKind, string> = {
 type Props = {
   // Bilinen modeller. Okunamadıysa null, form elle doldurulur.
   known: KnownModel[] | null;
+  // Anahtarı girilmiş sağlayıcılar. Okunamadıysa null, o zaman hepsi seçilebilir.
+  connected: Provider[] | null;
   // Sağlayıcının sayfasından gelindiyse o seçili açılır.
   provider?: NewModel["provider"];
 };
 
-export function AddModel({ known, provider: from }: Props) {
+export function AddModel({ known, connected, provider: from }: Props) {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [chosenProvider, setProvider] = useState<string>(from ?? "");
+  const [chosenProvider, setProvider] = useState<string>("");
+  const isConnected = (provider: Provider) => !connected || connected.includes(provider);
+  const start = from && isConnected(from) ? from : "";
   const [chosenKind, setKind] = useState<NewModelKind>("text");
   // Admin yazmadıkça sabit ad modelin adından gelir.
   const [typedCode, setCode] = useState<string | null>(null);
   const found = known && findKnown(name, known);
   // Çalıştırılamayan model forma yazılmaz.
-  const filled = found?.is_supported && !isClosed(found) ? found : null;
+  const canFill = found?.is_supported && !isClosed(found) && isConnected(found.provider);
+  const filled = canFill ? found : null;
   const kind = filled?.kind ?? chosenKind;
   const isImage = kind === "image";
-  const provider = filled?.provider ?? (isImage ? IMAGE_PROVIDERS[0] : chosenProvider);
+  const choices = (isImage && !filled ? IMAGE_PROVIDERS : PROVIDERS).filter(isConnected);
+  const provider = filled?.provider ?? (isImage ? (choices[0] ?? "") : chosenProvider || start);
   const values = filled && startingValues(filled);
 
   function changeProvider(next: string) {
@@ -78,7 +84,7 @@ export function AddModel({ known, provider: from }: Props) {
   function changeKind(next: NewModelKind) {
     setKind(next);
     // Görselde seçili sağlayıcı OpenAI'dır, metne dönünce yeniden bilerek seçilir.
-    setProvider(from ?? "");
+    setProvider("");
   }
 
   async function save(model: NewModel) {
@@ -108,16 +114,30 @@ export function AddModel({ known, provider: from }: Props) {
               onChange={(event) => changeProvider(event.currentTarget.value)}
               error={errors.provider}
             >
-              {!isImage && <option value="">Seç</option>}
-              {(isImage && !filled ? IMAGE_PROVIDERS : PROVIDERS).map((name) => (
+              <option value="" disabled>
+                Seç
+              </option>
+              {choices.map((name) => (
                 <option key={name} value={name}>
                   {PROVIDER_TEXT[name]}
                 </option>
               ))}
             </SelectField>
+            {connected && (
+              <p className="text-muted-foreground">
+                {choices.length === 0
+                  ? "Model eklemek için önce bir sağlayıcının anahtarını gir. "
+                  : "Aradığın sağlayıcı listede yoksa anahtarı girilmemiştir. "}
+                <Link href="/saglayicilar" className="underline">
+                  Sağlayıcı ekle
+                </Link>
+              </p>
+            )}
             <ModelCombobox
-              models={suggestedModels(known ?? [], provider)}
-              hasNoAccess={(model) => hasNoAccess(model, known ?? [])}
+              models={suggestedModels(
+                (known ?? []).filter((model) => isConnected(model.provider)),
+                provider,
+              )}
               label={FIELD_TEXT.gateway_model_name.label}
               hint={known ? KNOWN_NAME_HINT : nameHint(isImage)}
               value={name}
@@ -127,7 +147,9 @@ export function AddModel({ known, provider: from }: Props) {
             />
             {known && (
               <div role="status" className="empty:hidden">
-                {found && <KnownModelNote model={found} known={known} />}
+                {found && (
+                  <KnownModelNote model={found} isConnected={isConnected(found.provider)} />
+                )}
               </div>
             )}
             {/* Tanınan modelin türü bellidir. Liste varken ad yazılmadan da sorulmaz. */}

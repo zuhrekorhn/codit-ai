@@ -8,6 +8,7 @@ import Page from "./page";
 
 vi.mock("@/lib/admin", () => ({ loadAdmin: vi.fn() }));
 vi.mock("@/lib/known-models", () => ({ loadKnownModels: vi.fn(async () => null) }));
+vi.mock("@/lib/provider-connections", () => ({ loadConnections: vi.fn(async () => null) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
 afterEach(cleanup);
