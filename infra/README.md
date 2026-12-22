@@ -30,7 +30,7 @@ Dosya deposunun iki anahtarı (`MEDIA_JOBS_STORAGE_ACCESS_KEY`, `MEDIA_JOBS_STOR
 
 ## PostgreSQL
 
-Her iş servisinin kendi veritabanı ve o veritabanının sahibi olan kendi kullanıcısı var. Veritabanı ile kullanıcının adı aynıdır: `account`, `chat`, `model`, `billing`, `usage` ve `media_jobs`. Veritabanı adında tire kullanılamadığı için `media-jobs` servisinin veritabanı `media_jobs` adını taşır. Keycloak da verisini aynı kuralla kendi `keycloak` veritabanında tutar.
+Her iş servisinin kendi veritabanı ve o veritabanının sahibi olan kendi kullanıcısı var. Veritabanı ile kullanıcının adı aynıdır: `account`, `chat`, `model`, `billing`, `usage` ve `media_jobs`. Veritabanı adında tire kullanılamadığı için `media-jobs` servisinin veritabanı `media_jobs` adını taşır. Keycloak ve LiteLLM de verisini aynı kuralla kendi `keycloak` ve `litellm` veritabanında tutar.
 
 Bir servisin kullanıcısı başka bir servisin veritabanına bağlanamaz. Bu, "her servis yalnızca kendi veritabanına erişir" kuralını veritabanının kendisi de denetlesin diye böyle. Örneğin `chat` kullanıcısı `billing` veritabanına bağlanmak isterse PostgreSQL bağlantıyı reddeder.
 
@@ -493,7 +493,7 @@ $pw = (Select-String -Path .env -Pattern '^KEYCLOAK_DB_PASSWORD=(.*)$').Matches[
 
 ## LiteLLM
 
-LiteLLM model geçididir. `model` servisi metin isteklerini ona gönderir, o da isteği doğru sağlayıcıya iletir. Sağlayıcı anahtarları yalnızca LiteLLM'de durur. Ayarları `infra/litellm/config.yaml` dosyasında. Neden veritabanı kullanmadığı, tekrar denemeyi neden yapmadığı ve harcama tavanının nerede durduğu ADR 0010'da anlatılıyor.
+LiteLLM model geçididir. `model` servisi metin isteklerini ona gönderir, o da isteği doğru sağlayıcıya iletir. Sağlayıcı anahtarları yalnızca LiteLLM'de durur. Ayarları `infra/litellm/config.yaml` dosyasında. Veritabanında ne tuttuğu, tekrar denemeyi neden yapmadığı ve harcama tavanının nerede durduğu ADR 0010'da anlatılıyor.
 
 İçinde OpenAI'ın modelleri ve dokuz sahte model var. OpenAI'ın anahtarını `.env`'deki `OPENAI_API_KEY`'den okur ve bu modellerde her istek ücretlidir. Anahtar boşsa yalnızca OpenAI'ın modelleri hata verir, sahte modeller çalışmaya devam eder. Sahte modeller sağlayıcıya gitmez ve para harcamaz.
 
@@ -524,7 +524,7 @@ Açmak için:
 docker compose --profile llm up -d
 ```
 
-İlk açılış yarım dakika kadar sürer. `docker compose ps` çıktısında `healthy` yazınca hazırdır.
+İlk açılış bir dakika kadar sürer. `docker compose ps` çıktısında `healthy` yazınca hazırdır.
 
 Adresi `127.0.0.1:4000`. Her istek `.env`'deki `LITELLM_MASTER_KEY` ile gelir, anahtarsız istek `401` alır. Sahte modeli PowerShell'den denemek için:
 
@@ -592,6 +592,23 @@ docker compose --profile llm restart litellm
 
 ```
 docker compose --profile llm up -d --no-deps litellm
+```
+
+### LiteLLM'in veritabanı
+
+LiteLLM `litellm` veritabanında yalnızca sağlayıcı anahtarlarını tutar. Onları `.env`'deki `LITELLM_SALT_KEY` ile şifreler. Bu anahtarın bir kopyasını parola yöneticisinde sakla. Kaybolursa kayıtlı anahtarlar okunamaz, panelden yeniden girilmeleri gerekir. Değiştirmek için de önce kayıtlı anahtarlar silinir, sonra yeni değer yazılır ve anahtarlar yeniden girilir.
+
+PostgreSQL'in verileri LiteLLM'in veritabanı eklenmeden önce oluştuysa onu bir kez elle açmak gerekir. Önce `.env`'e `LITELLM_DB_PASSWORD` ve `LITELLM_SALT_KEY` satırlarını ekle, sonra PowerShell'de:
+
+```powershell
+$pw = (Select-String -Path .env -Pattern '^LITELLM_DB_PASSWORD=(.*)$').Matches[0].Groups[1].Value
+"CREATE ROLE litellm LOGIN PASSWORD '$pw'; CREATE DATABASE litellm OWNER litellm; REVOKE ALL ON DATABASE litellm FROM PUBLIC;" | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres
+```
+
+LiteLLM tablolarını ilk açılışta kendisi kurar. Veritabanına mesaj yazılmadığını ve anahtarın şifreli durduğunu şu komut dener. LiteLLM'in sürümünü değiştirince bunu da çalıştırırım:
+
+```
+uv run python scripts/litellm_database_check.py
 ```
 
 ### Bir hesap bozukken denemek

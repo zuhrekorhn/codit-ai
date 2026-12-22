@@ -1,6 +1,6 @@
-# 0010 — LiteLLM geçidi: veritabanısız, kararları model servisine bırakan
+# 0010 — LiteLLM geçidi: kararları model servisine bırakan
 
-Durum: Kabul edildi · Tarih: 2026-12-10 · Güncelleme: 2026-12-17 (tekrar deneme, devre kesici, harcama tavanı ve görsel istekleri, #312)
+Durum: Kabul edildi · Tarih: 2026-12-10 · Güncelleme: 2026-12-17 (tekrar deneme, devre kesici, harcama tavanı ve görsel istekleri, #312), 2026-12-22 (sağlayıcı anahtarları için veritabanı, #740)
 
 ## Bağlam
 Metin modellerine giden bütün istekler LiteLLM üzerinden geçiyor (ADR 0001). LiteLLM her sağlayıcının API'sini tek biçime (OpenAI biçimi) çeviriyor ve sağlayıcı anahtarlarını tutuyor. Hangi modelin seçileceğine ise `model` servisinin router'ı karar veriyor.
@@ -15,8 +15,20 @@ Metin modellerine giden bütün istekler LiteLLM üzerinden geçiyor (ADR 0001).
 
 ## Karar
 
-### LiteLLM veritabanı kullanmaz
-LiteLLM ayarlarını yalnızca `infra/litellm/config.yaml` dosyasından okur. Bütçe, bütçeli anahtar ve harcama kaydı kullanılmaz. Master key `.env`'de durur. Onu yalnızca LiteLLM ve onu çağıran servisler (`model`, ileride `media-jobs`) bilir. OpenAI'ın görsel modellerine giden istekler de LiteLLM'den geçecek, çünkü OpenAI anahtarının tek yerde kalmasını istiyorum. Bu istekleri `media-jobs` gönderecek, fal.ai'ye ise doğrudan bağlanacak.
+### LiteLLM'in veritabanında yalnızca sağlayıcı anahtarları durur
+İlk karar LiteLLM'i veritabanısız çalıştırmaktı. 22 Aralık'ta değiştirdim, çünkü yöneticinin sağlayıcıyı ve anahtarını panelden ekleyebilmesini istiyorum (#740). Anahtarı bizim servislerimizden birinin veritabanına koymadım. O zaman anahtarın "yalnızca LiteLLM'de" durduğu kural bozulurdu.
+
+- LiteLLM'in PostgreSQL'de kendi veritabanı ve kullanıcısı var. Bizim servislerimiz ona bağlanamıyor.
+- Anahtarlar orada AES-256-GCM ile şifreli duruyor. Şifreleme anahtarı `.env`'deki `LITELLM_SALT_KEY` ve master key'den farklı. Boş bırakılırsa compose LiteLLM'i açmıyor. Boş değerle açılsaydı LiteLLM master key ile şifrelerdi ve bunu söylemezdi.
+- Modeller ve ayarlar dosyadan okunmaya devam ediyor (`supported_db_objects: []`). Veritabanına bir model yazılsa bile LiteLLM onu yok sayıyor.
+- Harcama, hata ve istek kaydı kapalı. `scripts/litellm_database_check.py` bunu işaretli mesajlarla ve işaretli bir anahtarla deniyor. LiteLLM 1.114.2'de mesajın metni ne veritabanında ne log'da çıktı, anahtar da açık durmuyordu. Kapatamadığım tek kayıt, gün ve uç başına toplam istek sayısı. İçinde kullanıcı, model ya da metin yok.
+- LiteLLM'in kendi yönetim ekranı kapalı.
+- Sağlayıcılar sabit bir liste: OpenAI, Anthropic, Google ve DeepSeek. Panelden serbest adres girilmeyecek. Girilebilseydi bir adres değişikliği anahtarı başka bir sunucuya gönderebilirdi.
+- Şimdilik her sağlayıcının tek anahtarı olacak.
+
+**Veritabanı kesilirse:** LiteLLM her model isteğinde yetkiye veritabanından bakıyor ve sonucu kısa süre aklında tutuyor. Bağlantıyı kesip denedim. İlk 20 saniye cevap verdi, sonra master key ile gelen isteği de `401` ile reddetti. Bağlantı gelince kendiliğinden düzeldi. LiteLLM'in `allow_requests_on_db_unavailable` ayarı bunu önlüyor, ama kesinti boyunca geçersiz anahtarı da kabul ediyor, bu yüzden açmadım. Bugün bütün servislerin veritabanı aynı PostgreSQL'de. O durunca sohbet zaten duruyor, LiteLLM yeni bir kesinti nedeni eklemiyor. LiteLLM'in veritabanı ileride ayrı bir sunucuya taşınırsa bu yeniden düşünülmeli.
+
+Bütçe, bütçeli anahtar ve harcama kaydı kullanılmaz. Master key `.env`'de durur. Onu yalnızca LiteLLM ve onu çağıran servisler (`model`, ileride `media-jobs`) bilir. OpenAI'ın görsel modellerine giden istekler de LiteLLM'den geçecek, çünkü OpenAI anahtarının tek yerde kalmasını istiyorum. Bu istekleri `media-jobs` gönderecek, fal.ai'ye ise doğrudan bağlanacak.
 
 LiteLLM'e yalnızca iç ağdan erişilir. Yerelde portu yalnızca `127.0.0.1`'de açık. Canlıda gateway (Traefik) LiteLLM'e yol vermez. LiteLLM'in yönetim ekranı da bu yüzden dışarıdan açılamaz.
 
@@ -54,7 +66,7 @@ Bu yüzden ayarı açtım ve LiteLLM'i hiçbir ortamda DEBUG düzeyinde çalış
 İlk gerçek anahtar gelene kadar LiteLLM'de `fake-chat` adlı sahte bir model var. Sahte model sağlayıcıya gitmeden sabit bir cevap döndürür. Para harcamaz, anahtar da istemez. Normal ve akan (streaming) cevabı gerçek bir model gibi verir.
 
 ### Sürüm
-İmaj sabit bir sürümle yazılır (`ghcr.io/berriai/litellm:1.114.2`). LiteLLM çok sık sürüm çıkarıyor. Sürümü bilerek, sürüm notlarını okuyarak yükselteceğim. Yükseltmeden önce `scripts/litellm_usage_check.py` ve `scripts/litellm_image_check.py` yeni sürümle çalıştırılır. İkincisi görsel isteğinin hiçbir hatada tekrar edilmediğini ve metnin log'a yazılmadığını dener.
+İmaj sabit bir sürümle yazılır (`ghcr.io/berriai/litellm:1.114.2`). LiteLLM çok sık sürüm çıkarıyor. Sürümü bilerek, sürüm notlarını okuyarak yükselteceğim. Yükseltmeden önce `scripts/litellm_usage_check.py`, `scripts/litellm_image_check.py` ve `scripts/litellm_database_check.py` yeni sürümle çalıştırılır. `litellm_image_check.py` görsel isteğinin hiçbir hatada tekrar edilmediğini ve metnin log'a yazılmadığını dener.
 
 ### Görsel istekleri (21 Aralık güncellemesi, #354)
 Görsel isteğini `media-jobs` gönderiyor, `model` değil. Metin yalnızca görseli üreten görevin belleğinde durmalı (ADR 0015) ve görsel 10–180 saniye sürüyor. `model`'den geçseydi metin ikinci bir servisin belleğine girerdi ve uzun çağrı kapanışı 40 saniye olan bir servise bağlanırdı.
@@ -69,11 +81,13 @@ Görsel isteğini `media-jobs` gönderiyor, `model` değil. Metin yalnızca gör
 
 ## Gerçek anahtarlar gelince yapılacaklar
 - Her sağlayıcıda API verisinin model eğitiminde kullanılmadığını ve ne kadar saklandığını kontrol etmek (`docs/ARCHITECTURE.md`, hukuki kontrol listesindeki "sağlayıcı veri ayarları").
-- Anahtarı `.env`'e koymak ve `config.yaml`'da `os.environ/...` ile okumak. Anahtar ayar dosyasına yazılmaz.
+- Anahtarı panelden girmek. Panelin ekranı hazır olana kadar (#747) OpenAI anahtarı `.env`'den okunuyor.
 - Görsel modelini gerçek anahtarla bir kez denemek (tahmini 0,03 $). Bakılacaklar: katalogdaki fiyat OpenAI'ın fiyat listesiyle aynı mı; `output_tokens` katalogdaki `expected_output_tokens` ile aynı mı; `input_tokens` metnin bayt sayısı + 50'yi geçiyor mu; `usage` ayrıntılarında çıkışta metin token'ı var mı; reddedilen isteğin ücreti var mı (OpenAI'ın kullanım panelinden) ve redden sonra LiteLLM'in log'unda metin görünüyor mu; desteklenmeyen boyut (ör. `512x512`) hangi türle dönüyor.
 
 ## Sonuçlar
-- Artı: LiteLLM'in kendi durumu yok. Açıp kapatmak ve sürümünü yükseltmek kolay.
+- Artı: Sağlayıcı anahtarı sunucuya girmeden değiştirilebilecek ve LiteLLM yeniden başlamayacak.
+- Eksi: LiteLLM'in artık kendi durumu var. Sürüm yükseltince tablolarını da değiştiriyor, bu yüzden önce yedek almak gerekiyor. Belleği de yaklaşık 350 MB'tan 940 MB'a çıktı.
+- Eksi: `LITELLM_SALT_KEY` kaybolursa kayıtlı anahtarlar okunamaz ve yeniden girilir. Kopyası parola yöneticisinde durmalı.
 - Artı: Mesaj içeriği LiteLLM'de ne log'a ne veritabanına yazılıyor.
 - Artı: Tekrar deneme, yedek model ve maliyet hesabının tek bir sahibi var.
 - Eksi: Servisler LiteLLM'e master key ile bağlanıyor. Bu anahtar sızarsa LiteLLM'in bütün modelleri kullanılabilir. `billing`'deki sınır bunu durdurmaz, çünkü o istekler `billing`'den geçmez. Bu riski, LiteLLM'in iç ağda durmasıyla sınırlıyorum.
@@ -82,5 +96,5 @@ Görsel isteğini `media-jobs` gönderiyor, `model` değil. Metin yalnızca gör
 
 ## Ne zaman yeniden değerlendirilir
 - İkinci bir sağlayıcı hesabı ya da LiteLLM'in ikinci kopyası geldiğinde. Dinlendirilen hesabın bilgisi kopyalar arasında kendiliğinden paylaşılmaz.
-- Servis başına ayrı anahtar ya da LiteLLM'de bütçe gerektiğinde. O zaman LiteLLM'e ayrı bir veritabanı açılır.
+- Servis başına ayrı anahtar ya da LiteLLM'de bütçe gerektiğinde. Veritabanı 22 Aralık'ta açıldı, servislere ayrı anahtar vermek #745'te.
 - `media-jobs`, LiteLLM üzerinden görsel modellerini çağırmaya başladığında. Bunu 21 Aralık'ta değerlendirdim, sonuç yukarıdaki "Görsel istekleri" bölümünde.

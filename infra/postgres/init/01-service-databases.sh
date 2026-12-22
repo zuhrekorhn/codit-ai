@@ -28,3 +28,5 @@ create_service_database media_jobs "$MEDIA_JOBS_DB_PASSWORD"
 
 # Keycloak bir iş servisi değil, ama verisini aynı kuralla kendi veritabanında tutar.
 create_service_database keycloak "$KEYCLOAK_DB_PASSWORD"
+# LiteLLM burada yalnızca sağlayıcı anahtarlarını şifreli tutar (ADR 0010).
+create_service_database litellm "$LITELLM_DB_PASSWORD"
