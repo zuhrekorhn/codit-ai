@@ -73,7 +73,7 @@ def _settings(engine: AsyncEngine, storage: Storage, **changes: str) -> MediaJob
             "MEDIA_JOBS_STORAGE_SECRET_KEY": storage.settings.secret_key.get_secret_value(),
             "MEDIA_JOBS_MASTER_KEYS": MASTER_KEYS,
             "LITELLM_URL": "http://litellm",
-            "LITELLM_MASTER_KEY": "sk-yok",
+            "LITELLM_MEDIA_JOBS_KEY": "sk-yok",
         }
         | changes
     )

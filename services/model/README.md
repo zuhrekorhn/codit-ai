@@ -23,7 +23,7 @@ Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla a
 uv run uvicorn --factory model_service.main:app_from_env --reload
 ```
 
-`.env`'de `MODEL_DATABASE_URL`, `MODEL_REDIS_URL`, `LITELLM_URL`, `LITELLM_MASTER_KEY`, `KEYCLOAK_URL` ve `KEYCLOAK_ISSUER` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
+`.env`'de `MODEL_DATABASE_URL`, `MODEL_REDIS_URL`, `LITELLM_URL`, `LITELLM_MODEL_KEY`, `KEYCLOAK_URL` ve `KEYCLOAK_ISSUER` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` adresi veritabanına ve Redis'e ulaşılıp ulaşılmadığını söyler, ulaşılamıyorsa `503` döner. Testler kökte `uv run pytest` ile çalışır.
 
@@ -45,7 +45,7 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 
 ### Worker
 
-model'in bir de arka plan süreci var: `model-worker`. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor ve gönderileli 7 gün olan olayları saatte bir siliyor. Kod `model_service/worker.py` dosyasında, ayarları `config.py` içindeki `ModelWorkerSettings` sınıfında. `MODEL_DATABASE_URL`, `RABBITMQ_URL`, `LITELLM_URL` ve `LITELLM_MASTER_KEY` ayarlarına ihtiyacı var. Yöneticinin başlattığı soru setlerini de bu süreç sorar (aşağıda, "Soru setini çalıştırmak"). Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Elle şöyle açılır:
+model'in bir de arka plan süreci var: `model-worker`. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor ve gönderileli 7 gün olan olayları saatte bir siliyor. Kod `model_service/worker.py` dosyasında, ayarları `config.py` içindeki `ModelWorkerSettings` sınıfında. `MODEL_DATABASE_URL`, `RABBITMQ_URL`, `LITELLM_URL` ve `LITELLM_MODEL_KEY` ayarlarına ihtiyacı var. Yöneticinin başlattığı soru setlerini de bu süreç sorar (aşağıda, "Soru setini çalıştırmak"). Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Elle şöyle açılır:
 
 ```
 uv run python -m model_service.worker

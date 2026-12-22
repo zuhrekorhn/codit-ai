@@ -605,7 +605,15 @@ $pw = (Select-String -Path .env -Pattern '^LITELLM_DB_PASSWORD=(.*)$').Matches[0
 "CREATE ROLE litellm LOGIN PASSWORD '$pw'; CREATE DATABASE litellm OWNER litellm; REVOKE ALL ON DATABASE litellm FROM PUBLIC;" | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres
 ```
 
-LiteLLM tablolarını ilk açılışta kendisi kurar. Veritabanına mesaj yazılmadığını ve anahtarın şifreli durduğunu şu komut dener. LiteLLM'in sürümünü değiştirince bunu da çalıştırırım:
+LiteLLM tablolarını ilk açılışta kendisi kurar. Ardından `litellm-keys` adımı servislerin dar yetkili anahtarlarını kurar ve kapanır. `.env`'de `LITELLM_MODEL_KEY` ve `LITELLM_MEDIA_JOBS_KEY` satırları olmalı. Birini değiştirince önce bu adım, sonra o anahtarı kullanan servis yeniden açılır:
+
+```
+docker compose --profile llm up -d --force-recreate --no-deps litellm-keys
+```
+
+Bir servis LiteLLM'den `401` alıyorsa önce bu adımın çıktısına bakılır: `docker compose --profile llm logs litellm-keys`.
+
+Veritabanına mesaj yazılmadığını ve anahtarın şifreli durduğunu şu komut dener. LiteLLM'in sürümünü değiştirince bunu da çalıştırırım:
 
 ```
 uv run python scripts/litellm_database_check.py

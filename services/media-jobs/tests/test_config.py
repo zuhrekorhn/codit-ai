@@ -23,7 +23,7 @@ REQUIRED = {
     "MEDIA_JOBS_STORAGE_SECRET_KEY": "gizli-anahtar",
     "MEDIA_JOBS_MASTER_KEYS": "mk1=" + "A" * 43 + "=",
     "LITELLM_URL": "http://127.0.0.1:1",
-    "LITELLM_MASTER_KEY": "sk-litellm-anahtari",
+    "LITELLM_MEDIA_JOBS_KEY": "sk-litellm-anahtari",
 }
 
 
@@ -76,20 +76,20 @@ def test_compose_dosya_ayarlarinin_hepsini_verir() -> None:
         "MEDIA_JOBS_MAX_DOWNLOADS",
         "MEDIA_JOBS_MAX_RUNNING",
         "LITELLM_URL",
-        "LITELLM_MASTER_KEY",
+        "LITELLM_MEDIA_JOBS_KEY",
     } <= environment.keys()
     # Sahte sağlayıcının ayarı kalktı. Sahte davranışı LiteLLM'in sahte modelleri verir.
     assert not {"MEDIA_JOBS_IMAGE_PROVIDER", "MEDIA_JOBS_FAKE_IMAGE_BEHAVIOR"} & environment.keys()
 
 
-@pytest.mark.parametrize("name", ["LITELLM_URL", "LITELLM_MASTER_KEY"])
+@pytest.mark.parametrize("name", ["LITELLM_URL", "LITELLM_MEDIA_JOBS_KEY"])
 def test_litellm_ayarlari_zorunlu(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
     # Ayar ortamdan ve .env dosyasından da okunur. İkisi de kapatılır, yoksa değer oradan gelirdi.
     for key, value in REQUIRED.items():
         monkeypatch.setenv(key, value)
     monkeypatch.delenv(name)
 
-    with pytest.raises(ValidationError, match=name.lower()):
+    with pytest.raises(ValidationError, match=f"(?i){name}"):
         MediaJobsApiSettings(_env_file=None)
 
 

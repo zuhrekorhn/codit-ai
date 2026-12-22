@@ -323,7 +323,7 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
       LITELLM_URL: http://litellm:4000
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?.env dosyasında LITELLM_MASTER_KEY yok}
+      LITELLM_MODEL_KEY: ${LITELLM_MODEL_KEY:?.env dosyasında LITELLM_MODEL_KEY yok}
       MODEL_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       MODEL_DB_MAX_CONNECTIONS: ${MODEL_DB_MAX_CONNECTIONS:-15}
       MODEL_EVAL_RUN_LIMIT: ${MODEL_EVAL_RUN_LIMIT:-200000000}
@@ -352,7 +352,7 @@ services:
       MODEL_DATABASE_URL: postgresql+psycopg://model:${MODEL_DB_PASSWORD}@postgres:5432/model
       RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=model-worker
       LITELLM_URL: http://litellm:4000
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?.env dosyasında LITELLM_MASTER_KEY yok}
+      LITELLM_MODEL_KEY: ${LITELLM_MODEL_KEY:?.env dosyasında LITELLM_MODEL_KEY yok}
     # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
     healthcheck:
       disable: true
@@ -532,7 +532,7 @@ services:
       # Görseller LiteLLM'den istenir (--profile llm). Hangi modelin kullanılacağını model
       # servisindeki görsel kuralı seçer, yerelde LiteLLM'in sahte görsel modelleri cevap verir.
       LITELLM_URL: http://litellm:4000
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?.env dosyasında LITELLM_MASTER_KEY yok}
+      LITELLM_MEDIA_JOBS_KEY: ${LITELLM_MEDIA_JOBS_KEY:?.env dosyasında LITELLM_MEDIA_JOBS_KEY yok}
       MEDIA_JOBS_MAX_RUNNING: ${MEDIA_JOBS_MAX_RUNNING:-10}
     networks:
       - default
@@ -790,6 +790,23 @@ services:
       retries: 10
       start_period: 30s
     restart: unless-stopped
+
+  # Servislerin dar yetkili anahtarlarını LiteLLM'e kurar, sonra kapanır. Her açılışta yeniden
+  # çalışabilir. Bitmeden model ve media-jobs LiteLLM'den 401 alır.
+  litellm-keys:
+    image: python:3.12.16-slim
+    profiles: [llm]
+    command: ["python", "/app/keys.py"]
+    depends_on:
+      litellm:
+        condition: service_healthy
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?.env dosyasında LITELLM_MASTER_KEY yok}
+      LITELLM_MODEL_KEY: ${LITELLM_MODEL_KEY:?.env dosyasında LITELLM_MODEL_KEY yok}
+      LITELLM_MEDIA_JOBS_KEY: ${LITELLM_MEDIA_JOBS_KEY:?.env dosyasında LITELLM_MEDIA_JOBS_KEY yok}
+    volumes:
+      - ./infra/litellm/keys.py:/app/keys.py:ro
+    restart: "no"
 
   # Yavaş akan ya da hata veren sahte modelleri üretir. LiteLLM'in arkasında durur.
   fake-provider:

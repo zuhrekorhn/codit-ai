@@ -58,14 +58,14 @@ _NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
 Outcome = Literal["image", "save_failed", "rejected", "timeout", "provider_error", "interrupted"]
 
 
-class _MasterKey:
+class _GatewayKey:
     """LiteLLM'in anahtarını her isteğe ekler (http_client.TokenSource). repr'de görünmez."""
 
     def __init__(self, key: str) -> None:
         self._key = key
 
     def __repr__(self) -> str:
-        return "_MasterKey(***)"
+        return "_GatewayKey(***)"
 
     async def token(self) -> str:
         return self._key
@@ -117,7 +117,7 @@ class LiteLLMImages:
     def __init__(
         self,
         base_url: str,
-        master_key: str,
+        key: str,
         *,
         read_timeout: float = READ_SECONDS,
         transport: httpx2.AsyncBaseTransport | None = None,
@@ -130,7 +130,7 @@ class LiteLLMImages:
             base_url,
             read_timeout=read_timeout,
             transient_statuses=frozenset(),
-            auth=_MasterKey(master_key),
+            auth=_GatewayKey(key),
             transport=transport,
             tracer=tracer,
         )

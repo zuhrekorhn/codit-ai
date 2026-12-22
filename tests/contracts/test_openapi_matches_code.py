@@ -82,7 +82,7 @@ def _model_app() -> FastAPI:
                 "MODEL_DATABASE_URL": "postgresql+psycopg://yok@127.0.0.1/yok",
                 "MODEL_REDIS_URL": "redis://127.0.0.1:1",
                 "LITELLM_URL": "http://127.0.0.1:1",
-                "LITELLM_MASTER_KEY": "yok",
+                "LITELLM_MODEL_KEY": "yok",
                 "KEYCLOAK_URL": "http://127.0.0.1:1",
                 "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
             }
@@ -129,7 +129,7 @@ def _media_jobs_app() -> FastAPI:
                 "MEDIA_JOBS_STORAGE_SECRET_KEY": "yok",
                 "MEDIA_JOBS_MASTER_KEYS": "mk1=" + "A" * 43 + "=",
                 "LITELLM_URL": "http://litellm",
-                "LITELLM_MASTER_KEY": "sk-yok",
+                "LITELLM_MEDIA_JOBS_KEY": "sk-yok",
             }
         )
     )

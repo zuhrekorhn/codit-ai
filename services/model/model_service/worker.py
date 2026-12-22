@@ -40,7 +40,7 @@ async def run(
     engine = create_engine(settings.database_url.get_secret_value())
     litellm = LiteLLMGateway(
         str(settings.litellm_url),
-        settings.litellm_master_key.get_secret_value(),
+        settings.litellm_key.get_secret_value(),
         silence_timeout=settings.eval_silence_seconds,
         transport=litellm_transport,
     )

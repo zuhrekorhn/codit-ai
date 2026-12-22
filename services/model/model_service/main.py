@@ -94,7 +94,7 @@ def create_app(
     def litellm_gateway() -> LiteLLMGateway:
         return LiteLLMGateway(
             str(settings.litellm_url),
-            settings.litellm_master_key.get_secret_value(),
+            settings.litellm_key.get_secret_value(),
             silence_timeout=settings.silence_timeout_seconds,
             transport=litellm_transport,
         )
@@ -108,12 +108,12 @@ def create_app(
     router_litellm = litellm_gateway()
     admin_images = LiteLLMImages(
         str(settings.litellm_url),
-        settings.litellm_master_key.get_secret_value(),
+        settings.litellm_key.get_secret_value(),
         transport=litellm_transport,
     )
     known_models = LiteLLMKnownModels(
         str(settings.litellm_url),
-        settings.litellm_master_key.get_secret_value(),
+        settings.litellm_key.get_secret_value(),
         transport=litellm_transport,
     )
     catalog = SqlCatalog(engine)

@@ -115,7 +115,7 @@ def create_app(
     images = None
     if provider is None:
         images = provider = LiteLLMImages(
-            str(settings.litellm_url), settings.litellm_master_key.get_secret_value()
+            str(settings.litellm_url), settings.litellm_key.get_secret_value()
         )
     generators = ImageGenerators(
         GenerationParts(
