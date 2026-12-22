@@ -25,6 +25,14 @@ class ModelWorkerSettings(ModelSettings):
 
     # Adresteki parola URL'e uygun yazılmalı (özel karakterler %xx olarak).
     rabbitmq_url: SecretStr = Field(validation_alias="RABBITMQ_URL")
+    # Soru setlerini worker sorar.
+    litellm_url: AnyHttpUrl
+    litellm_master_key: SecretStr
+    # Düşünen model uzun süre hiçbir şey göndermeyebilir. Sınavda bekleyen bir kullanıcı yok, bu
+    # yüzden sınır sohbettekinden geniş.
+    eval_silence_seconds: float = Field(
+        default=180.0, gt=0, validation_alias="MODEL_EVAL_SILENCE_SECONDS"
+    )
 
 
 class ModelApiSettings(ModelSettings, KeycloakSettings):

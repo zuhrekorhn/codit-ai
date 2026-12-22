@@ -7,6 +7,9 @@ from datetime import datetime
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
+from model_service.domain.pricing import TokenPrice
+from model_service.domain.selection import ReasoningEffort
+
 # Aylık sınırın ayı Türkiye saatine göre başlar.
 BUDGET_TIMEZONE = ZoneInfo("Europe/Istanbul")
 
@@ -15,6 +18,12 @@ type AnswerStatus = Literal["asking", "answered", "failed"]
 type Outcome = Literal["correct", "wrong", "unknown", "review"]
 type Scoring = Literal["rules", "number", "choice", "fact", "blind"]
 ACTIVE: tuple[RunStatus, ...] = ("queued", "running")
+
+# Süreç cevap gelmeden ölürse sorunun hata kodu.
+INTERRUPTED = "interrupted"
+MAX_ATTEMPTS = 2
+# Yeniden sorulunca düzelebilecek hatalar. Reddedilen istek yine reddedilir.
+_RETRYABLE = frozenset({INTERRUPTED, "rate_limited", "timeout", "provider_error"})
 
 
 class EvalRunNotFoundError(Exception):
@@ -110,6 +119,44 @@ class EvalAnswer:
     output_tokens: int | None
     reasoning_tokens: int | None
     cost: int
+
+
+@dataclass(frozen=True)
+class EvalJob:
+    """Worker'ın yürüteceği sınav, başladığı andaki koşullarıyla."""
+
+    id: uuid.UUID
+    eval_set: str
+    set_digest: str
+    model_id: uuid.UUID
+    gateway_model_name: str
+    reasoning_effort: ReasoningEffort | None
+    prompt: str
+    price: TokenPrice
+    # Modelin verebileceği en uzun cevap, token.
+    longest_answer: int
+    max_cost: int
+    # Durdurulmuş sınav yalnızca yarım kalan soruları kapatmak için açılır.
+    running: bool
+
+
+@dataclass(frozen=True)
+class AskedQuestion:
+    status: AnswerStatus
+    error_code: str | None
+    attempts: int
+    cost: int
+
+
+def is_waiting(asked: AskedQuestion | None) -> bool:
+    """Soru hiç sorulmadı mı ya da geçici bir hatadan sonra bir hakkı daha var mı?"""
+    if asked is None:
+        return True
+    return (
+        asked.status == "failed"
+        and asked.attempts < MAX_ATTEMPTS
+        and asked.error_code in _RETRYABLE
+    )
 
 
 @dataclass(frozen=True)

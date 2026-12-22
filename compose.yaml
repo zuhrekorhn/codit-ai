@@ -331,8 +331,8 @@ services:
     stop_grace_period: 40s
     restart: unless-stopped
 
-  # model'in arka plan süreci. Giden kutusundaki olayları RabbitMQ'ya taşır ve saklama süresi
-  # dolan olayları siler. Düzeni chat-worker ile aynı.
+  # model'in arka plan süreci. Giden kutusundaki olayları RabbitMQ'ya taşır, saklama süresi
+  # dolan olayları siler ve soru setlerini modele sorar. Düzeni chat-worker ile aynı.
   model-worker:
     build:
       context: .
@@ -350,9 +350,13 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
       MODEL_DATABASE_URL: postgresql+psycopg://model:${MODEL_DB_PASSWORD}@postgres:5432/model
       RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=model-worker
+      LITELLM_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?.env dosyasında LITELLM_MASTER_KEY yok}
     # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
     healthcheck:
       disable: true
+    # Sorulmuş soruların cevabı 30 saniye beklenir. Docker o bitmeden süreci öldürmesin.
+    stop_grace_period: 40s
     restart: unless-stopped
 
   usage-migrate:

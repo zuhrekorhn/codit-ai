@@ -47,6 +47,8 @@ def worker_settings(empty_database_url: str, rabbitmq_url: str) -> ModelWorkerSe
         {
             "MODEL_DATABASE_URL": empty_database_url,
             "RABBITMQ_URL": rabbitmq_url,
+            "LITELLM_URL": "http://127.0.0.1:1",
+            "LITELLM_MASTER_KEY": "yok",
         }
     )
 

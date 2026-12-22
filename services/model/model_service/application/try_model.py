@@ -20,7 +20,7 @@ from model_service.domain.managed_model import (
 )
 from model_service.domain.media_cost import REQUEST_TOKENS, TYPICAL_INPUT_TOKENS
 from model_service.domain.model_change import ImageOptionsIncompleteError
-from model_service.domain.model_try import ModelTry, TryError, TryUnavailableError
+from model_service.domain.model_try import ModelTry, TryError, TryUnavailableError, try_error
 from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
 from model_service.domain.web_search import MAX_SEARCHES
@@ -45,17 +45,6 @@ DEFAULT_IMAGE_OPTION: OptionKey = ("square", "low")
 IMAGE_TIME_LIMIT_SECONDS = 25.0
 # Bu kadardan az süre kaldıysa görsel istenmez, çünkü cevap gelmeden kesilip ücreti boşa giderdi.
 MIN_IMAGE_SECONDS = 1.0
-
-# ProviderError'ın nedeni ve admin'in gördüğü karşılığı. Diğer 4xx kodları rejected,
-# geri kalan her neden provider_error olur.
-_ERRORS: dict[str, TryError] = {
-    "401": "auth_failed",
-    "403": "auth_failed",
-    "404": "unknown_model",
-    "408": "timeout",
-    "429": "rate_limited",
-    "ReadTimeout": "timeout",
-}
 
 
 @dataclass(frozen=True)
@@ -162,7 +151,7 @@ class TryModel:
             except TimeoutError:
                 error = "timeout"
             except ProviderError as failure:
-                error = _error(failure.reason)
+                error = try_error(failure.reason)
                 may_be_billed = failure.may_be_billed
         latency_ms = round((time.monotonic() - started) * 1000)
         attempt = dataclasses.replace(
@@ -211,7 +200,7 @@ class TryModel:
             except TimeoutError:
                 error = "timeout"
             except ProviderError as failure:
-                error = _error(failure.reason)
+                error = try_error(failure.reason)
                 may_be_billed = failure.may_be_billed
         latency_ms = round((time.monotonic() - started) * 1000)
         attempt = dataclasses.replace(
@@ -265,9 +254,3 @@ def _image_usage(generated: GeneratedImage, option: ImageOption) -> TokenUsage |
         return None
     typical_input = min(TYPICAL_INPUT_TOKENS, len(IMAGE_PROMPT.encode()) + REQUEST_TOKENS)
     return TokenUsage(typical_input, option.expected_output_tokens, estimated_from_catalog=True)
-
-
-def _error(reason: str) -> TryError:
-    if reason in _ERRORS:
-        return _ERRORS[reason]
-    return "rejected" if reason.startswith("4") else "provider_error"
