@@ -437,7 +437,7 @@ Hiç üye olmamış ziyaretçilerin anonim sohbetleri açıldıktan 7 gün sonra
 
 - İçerik şifrelidir, sayılar ve durumlar şifresizdir. Mesaj metni, sohbet başlığı ve isteğin hash'i şifreli tutulur.
 - Şifrelemede zarf şifreleme kullanılır. Veri anahtarları `tbl_data_keys`'te ana anahtarla şifrelenmiş durur, ana anahtar veritabanının dışında durur. Anahtarların nerede durduğu ve nasıl değiştirildiği ADR 0009'da (karar 2026-12-10, #34).
-- Arama, başlangıçta servis içinde çözülerek yapılır (yalnızca o çalışma alanının verisi). Arama yavaşlarsa ayrı bir arama indeksi bir ADR ile değerlendirilir.
+- Arama servis içinde çözülerek yapılır (yalnızca o çalışma alanının verisi). Bugün yalnızca başlıklarda aranıyor (#240). Arama yavaşlarsa ayrı bir arama indeksi bir ADR ile değerlendirilir.
 - Başka servislerin kimlikleri (`workspace_id`, `created_by`, `model_id`, `reservation_id`, `media_job_id`) sütun olarak tutulur ama FK değildir. Her servisin veritabanı ayrıdır.
 - Silme önce yumuşak silmedir (`deleted_at`), sonra kalıcı silme gelir.
 - Çökmede yarım kalan cevabın metni saklanmaz; mesaj bekçi görevle `failed` (`interrupted`) olur, maliyet 0 ve tahmini olarak kaydedilir (karar 2026-12-09).

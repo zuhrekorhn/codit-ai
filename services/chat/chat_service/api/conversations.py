@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal, Self
 from codit_platform.cursors import from_cursor, to_cursor
 from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
 from chat_service.api.access import WorkspaceAccess
 from chat_service.application.manage_conversations import ManageConversations
@@ -20,6 +20,7 @@ from chat_service.domain.conversation import (
     ListPosition,
     ModelRequiredError,
 )
+from chat_service.ports.search_limit import SearchLimitError
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Sohbet yok."}}
 
@@ -49,6 +50,17 @@ class ConversationBody(BaseModel):
 class ConversationListBody(BaseModel):
     items: list[ConversationBody]
     next_cursor: str | None
+
+
+class SearchConversationsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+class ConversationSearchBody(BaseModel):
+    items: list[ConversationBody]
+    has_more: bool
 
 
 class UpdateConversationBody(BaseModel):
@@ -94,6 +106,18 @@ def conversations_router(conversations: ManageConversations) -> APIRouter:
             next_cursor=None if page.next_after is None else _to_cursor(page.next_after),
         )
 
+    # Aranan metin adrese ve oradan log'lara yazılmasın diye GET değil.
+    @router.post("/search", operation_id="searchConversations", responses=NOT_FOUND)
+    async def search_conversations(
+        access: WorkspaceAccess, body: SearchConversationsBody
+    ) -> ConversationSearchBody:
+        with _problems():
+            result = await conversations.search(access, body.query)
+        return ConversationSearchBody(
+            items=[ConversationBody.of(conversation) for conversation in result.items],
+            has_more=result.has_more,
+        )
+
     @router.get("/{conversation_id}", operation_id="getConversation", responses=NOT_FOUND)
     async def get_conversation(
         access: WorkspaceAccess, conversation_id: uuid.UUID
@@ -131,6 +155,9 @@ def _problems() -> Iterator[None]:
         raise ProblemError(404, "not_found") from None
     except ModelRequiredError:
         raise ProblemError(422, "model_required") from None
+    except SearchLimitError as error:
+        headers = {"Retry-After": str(error.retry_after)}
+        raise ProblemError(429, "rate_limited", headers=headers) from None
 
 
 def _to_cursor(position: ListPosition) -> str:

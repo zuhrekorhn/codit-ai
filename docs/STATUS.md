@@ -402,6 +402,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - "Dene" isteğinin cevap sınırını 1.000'den 4.000 token'a çıkardım (#794). Düşünen modelde düşünme de bu sınırdan düşüyor, eski sınırda Claude modellerinin denemesi başarısız olurdu.
 - Panelin formları artık yalnızca modelin kabul ettiği düşünme ayarlarını gösteriyor (#795). Bilgi LiteLLM'in listesinden geliyor. Listede olmayan modelde bütün ayarlar görünüyor.
 - İki yılı dolan ham kullanım kayıtlarını silen adımı yazdım (#340). `usage-worker` saatte bir çalışıyor, günlük özetler kalıyor.
+- Sohbet başlıklarında arama ucunu yazdım (#240). Başlıklar şifreli olduğu için aramayı `chat` yapıyor.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

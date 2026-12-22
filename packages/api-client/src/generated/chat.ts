@@ -80,6 +80,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces/{workspace_id}/conversations/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sohbet başlıklarında arama
+         * @description Başlığında aranan bütün kelimeler geçen sohbetler, en son konuşulan üstte. Kelimenin bir parçası da yeter. Büyük ve küçük harf, İ, I, ı ve i arasındaki fark ve ş, ğ, ü gibi harflerin işaretleri önemsizdir. Mesajların içinde aranmaz, silinmiş sohbetler dönmez. Yalnızca üyeler arayabilir.
+         *
+         *     En fazla 50 sohbet döner ve en son konuşulan 5.000 başlığa bakılır. Aranan metin adrese ve log'lara yazılmasın diye POST kullanılır. Bir kullanıcı dakikada en fazla 120 kez arayabilir.
+         */
+        post: operations["searchConversations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{workspace_id}/conversations/{conversation_id}": {
         parameters: {
             query?: never;
@@ -939,6 +964,45 @@ export interface operations {
             403: components["responses"]["ConsentRequired"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["InProgress"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    searchConversations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Baştaki ve sondaki boşluk silinir. */
+                    query: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Bulunan sohbetler. Aranacak harf kalmazsa boş liste. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Conversation"][];
+                        /** @description Dönmeyen başka sonuç olabilir. */
+                        has_more: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
             503: components["responses"]["ServiceUnavailable"];

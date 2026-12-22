@@ -34,6 +34,7 @@ from chat_service.adapters.message_ratings import SqlMessageRatings
 from chat_service.adapters.messages import SqlMessageReader
 from chat_service.adapters.model_service import HttpModelService
 from chat_service.adapters.saved_conversations import SqlSavedConversations
+from chat_service.adapters.search_limit import RedisSearchLimit
 from chat_service.api.answer_streams import add_answer_handlers
 from chat_service.api.answers import answers_router
 from chat_service.api.conversations import conversations_router
@@ -113,6 +114,7 @@ def create_app(
     answers = SqlAnswerRepository(engine, cipher)
     limits = limits or ProducerLimits(max_answers=settings.max_answers)
     producers = AnswerProducers(model_service, answers, limits)
+    search_limit = RedisSearchLimit(settings.redis_url.get_secret_value())
     answer_limit = RedisAnswerLimit(
         settings.redis_url.get_secret_value(), answers_per_minute=settings.answers_per_minute
     )
@@ -143,6 +145,7 @@ def create_app(
             # İptaller onlarla aynı anda beklenir, kapanış süresi uzamaz.
             await asyncio.gather(producers.shutdown(), credits_.aclose())
             await answer_limit.aclose()
+            await search_limit.aclose()
             await model.aclose()
             await model_spending.aclose()
             await image_requests.aclose()
@@ -156,7 +159,7 @@ def create_app(
     app = FastAPI(title="chat", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(ready_router(engine, redis_url=settings.redis_url.get_secret_value()))
-    manage = ManageConversations(SqlSavedConversations(engine, cipher), model_service)
+    manage = ManageConversations(SqlSavedConversations(engine, cipher), model_service, search_limit)
     cancel = CancelAnswer(answers, model_service, read)
     app.include_router(conversations_router(manage))
     app.include_router(messages_router(read, cancel, RateAnswer(read, SqlMessageRatings(engine))))
