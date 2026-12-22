@@ -17,7 +17,7 @@ import { useVersions } from "@/lib/use-versions";
 
 import { AnswerActions } from "./answer-actions";
 import { ImageResult, ImageWaiting } from "./image-answer";
-import { Markdown } from "./markdown";
+import { Markdown } from "@codit/markdown";
 import { Sources } from "./sources";
 
 type Props = {

@@ -57,7 +57,7 @@ function hideAddress(lines: string[]) {
   if (last === undefined) return;
   lines.push(
     last
-      // Kaynağın parantezi kapanana kadar hiçbir şeyi görünmez (lib/citations.ts).
+      // Kaynağın parantezi kapanana kadar hiçbir şeyi görünmez (citations.ts).
       .replace(/\s*\(\[[^\]]*(?:\](?:\([^)]*\)?)?)?$/, "")
       .replace(/!\[[^\]]*(?:\](?:\([^)]*)?)?$/, "")
       .replace(/\[([^\]]*)\]\([^)]*$/, "$1"),

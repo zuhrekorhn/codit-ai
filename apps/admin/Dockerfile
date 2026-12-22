@@ -18,6 +18,7 @@ COPY apps/web/package.json apps/web/
 COPY apps/admin/package.json apps/admin/
 COPY packages/api-client/package.json packages/api-client/
 COPY packages/bff/package.json packages/bff/
+COPY packages/markdown/package.json packages/markdown/
 COPY packages/ui/package.json packages/ui/
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 

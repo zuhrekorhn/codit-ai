@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
-import { siteOf } from "@/lib/citations";
+import { siteOf } from "@codit/markdown/citations";
 
 const FIRST = 4;
 

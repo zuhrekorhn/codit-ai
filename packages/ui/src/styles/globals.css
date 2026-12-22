@@ -2,6 +2,7 @@
 
 /* Tailwind yalnızca kullanılan sınıfları üretir ve onları bu klasörlerde arar. */
 @source "..";
+@source "../../../markdown/src";
 @source "../../../../apps";
 
 /* Koyu tema şimdilik bilgisayarın ayarını izler. Elle seçen bir düğme gelince burası değişecek. */
