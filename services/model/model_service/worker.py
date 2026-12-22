@@ -1,5 +1,5 @@
 """model'in arka plan süreci (model-worker): olayları RabbitMQ'ya taşır, gönderilmiş olayları
-siler ve soru setlerini modele sorar.
+siler, soru setlerini modele sorar ve fiyatları sağlayıcıların listesiyle karşılaştırır.
 
 API'yle aynı imajda, ayrı bir konteynerde çalışır:
     python -m model_service.worker
@@ -20,8 +20,12 @@ from codit_platform.worker import run_worker
 from model_service.adapters.eval_queue import SqlEvalQueue
 from model_service.adapters.eval_sets import FileEvalSets
 from model_service.adapters.litellm import LiteLLMGateway
+from model_service.adapters.litellm_known_models import LiteLLMKnownModels
+from model_service.adapters.openrouter_prices import OpenRouterPrices
+from model_service.adapters.price_changes import SqlPriceChanges
 from model_service.adapters.tables import outbox
 from model_service.application.run_evals import EvalTimes, RunEvals
+from model_service.application.update_prices import UpdatePrices
 from model_service.config import ModelWorkerSettings
 
 
@@ -44,6 +48,15 @@ async def run(
         silence_timeout=settings.eval_silence_seconds,
         transport=litellm_transport,
     )
+    known_models = LiteLLMKnownModels(
+        str(settings.litellm_url),
+        settings.litellm_key.get_secret_value(),
+        transport=litellm_transport,
+    )
+    second_prices = OpenRouterPrices()
+    prices = UpdatePrices(
+        known_models, second_prices, SqlPriceChanges(engine), can_write=settings.price_updates
+    )
     evals = RunEvals(
         SqlEvalQueue(engine), FileEvalSets(settings.evals_dir), litellm, times=eval_times
     )
@@ -61,10 +74,13 @@ async def run(
             )
             tasks.create_task(run_outbox_gauges(engine, outbox, stop))
             tasks.create_task(evals.serve(stop))
+            tasks.create_task(prices.serve(stop))
             # Gönderilmiş olaylar 7 gün sonra silinir (docs/DATA_RETENTION.md).
             tasks.create_task(run_cleanup({"tbl_outbox": sent_events(engine, outbox)}, stop))
     finally:
         await litellm.aclose()
+        await known_models.aclose()
+        await second_prices.aclose()
         await engine.dispose()
 
 

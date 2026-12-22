@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from model_service.domain.known_model import KnownKind
-from model_service.domain.managed_model import Price, PriceAmounts
+from model_service.domain.managed_model import Price, PriceAmounts, Provider
 
 # İkinci kaynak yeni fiyatı bu süre boyunca doğrulamazsa yöneticiye sorulur.
 ASK_AFTER = timedelta(hours=24)
@@ -44,6 +44,7 @@ class WatchedPrice:
     """Listeyle karşılaştırılacak modelin fiyatı ve son değişikliklerinden bilinenler."""
 
     model_id: uuid.UUID
+    provider: Provider
     gateway_model_name: str
     kind: KnownKind
     current: Price

@@ -125,7 +125,9 @@ def _values(
 
 async def _watched(session: AsyncSession, model_id: uuid.UUID | None = None) -> list[WatchedPrice]:
     """Fiyatlar ve değişiklikler az, hepsi okunur."""
-    chosen = select(models.c.id, models.c.gateway_model_name, models.c.kind).where(_IS_WATCHED)
+    chosen = select(
+        models.c.id, models.c.provider, models.c.gateway_model_name, models.c.kind
+    ).where(_IS_WATCHED)
     if model_id is not None:
         chosen = chosen.where(models.c.id == model_id)
     rows = (await session.execute(chosen.order_by(models.c.code))).all()
@@ -150,7 +152,9 @@ async def _watched(session: AsyncSession, model_id: uuid.UUID | None = None) -> 
     return [_of(row, prices[row.id], changes[row.id]) for row in rows]
 
 
-def _of(model: Row[Any, Any, Any], prices: list[Row[Any]], changes: list[Row[Any]]) -> WatchedPrice:
+def _of(
+    model: Row[Any, Any, Any, Any], prices: list[Row[Any]], changes: list[Row[Any]]
+) -> WatchedPrice:
     """prices ve changes en yeniden eskiye sıralıdır."""
     # Model ilk fiyatıyla birlikte yazılır, bu yüzden başlamış bir fiyatı hep vardır.
     started = [price for price in prices if price.has_started]
@@ -168,6 +172,7 @@ def _of(model: Row[Any, Any, Any], prices: list[Row[Any]], changes: list[Row[Any
     )
     return WatchedPrice(
         model_id=model.id,
+        provider=model.provider,
         gateway_model_name=model.gateway_model_name,
         kind=model.kind,
         current=price_from_row(current),

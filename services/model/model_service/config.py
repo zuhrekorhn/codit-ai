@@ -33,6 +33,9 @@ class ModelWorkerSettings(ModelSettings):
     eval_silence_seconds: float = Field(
         default=180.0, gt=0, validation_alias="MODEL_EVAL_SILENCE_SECONDS"
     )
+    # Listedeki yeni fiyat kendiliğinden yazılsın mı? Kapalıyken de karşılaştırılır, her değişiklik
+    # yöneticiye sorulur (ADR 0019).
+    price_updates: bool = Field(default=False, validation_alias="MODEL_PRICE_UPDATES")
 
 
 class ModelApiSettings(ModelSettings, KeycloakSettings):
