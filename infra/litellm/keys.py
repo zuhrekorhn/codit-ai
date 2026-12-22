@@ -1,4 +1,5 @@
-"""LiteLLM'de servislerin dar yetkili anahtarlarını kurar, sonra kapanır.
+"""LiteLLM'de servislerin dar yetkili anahtarlarını ve fiyat listesinin yenilenmesini kurar, sonra
+kapanır.
 
 Her servis yalnızca kullandığı uçlara ulaşabilen bir anahtarla bağlanır (ADR 0010). Yönetici
 anahtarı (master key) sağlayıcı anahtarlarını da değiştirebildiği için servislere verilmez.
@@ -21,6 +22,10 @@ MASTER_KEY = "LITELLM_MASTER_KEY"
 # Fiyat listesinin tarihini veren uç bu rolü istiyor. Rol yeni bir uç açmaz, izinli uçların
 # listesi rolden önce denetlenir.
 VIEWER = "proxy_admin_viewer"
+
+# LiteLLM sağlayıcıların fiyat listesini bu kadar saatte bir internetten yeniler. Belgesinin önerisi
+# altı saat. Aralık LiteLLM'in veritabanında durur, her açılışta yeniden yazmak zararsızdır.
+PRICE_LIST_HOURS = 6
 
 
 @dataclass(frozen=True)
@@ -113,6 +118,11 @@ def ensure(service: ServiceKey, value: str, master_key: str) -> str:
     return "yenilendi" if deleted == 200 else "kuruldu"
 
 
+def schedule_price_list(master_key: str) -> None:
+    path = f"/schedule/model_cost_map_reload?hours={PRICE_LIST_HOURS}"
+    expect(call("POST", path, master_key), (200,), "fiyat listesinin yenilenmesi")
+
+
 def check_values(values: list[str]) -> None:
     """Aynı değer iki yerde kullanılırsa dar anahtar da yönetici anahtarı olurdu."""
     if not all(value.startswith("sk-") for value in values):
@@ -131,6 +141,11 @@ def main() -> None:
         except GatewayError as error:
             raise SystemExit(str(error)) from None
         sys.stdout.write(f"{service.name}: {result}\n")
+    try:
+        schedule_price_list(master_key)
+    except GatewayError as error:
+        raise SystemExit(str(error)) from None
+    sys.stdout.write(f"fiyat listesi: {PRICE_LIST_HOURS} saatte bir yenilenecek\n")
 
 
 if __name__ == "__main__":
