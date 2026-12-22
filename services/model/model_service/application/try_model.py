@@ -12,9 +12,9 @@ from typing import Literal
 from model_service.domain.completion import ChatMessage, Finished, ProviderError, TextChunk
 from model_service.domain.generated_image import GeneratedImage, ImageContentType
 from model_service.domain.image_options import ImageOption, OptionKey
-from model_service.domain.managed_model import KindMismatchError, ManagedModel
+from model_service.domain.managed_model import InvalidFieldError, KindMismatchError, ManagedModel
 from model_service.domain.media_cost import REQUEST_TOKENS, TYPICAL_INPUT_TOKENS
-from model_service.domain.model_change import ImageOptionsIncompleteError, InvalidFieldError
+from model_service.domain.model_change import ImageOptionsIncompleteError
 from model_service.domain.model_try import ModelTry, TryError, TryUnavailableError
 from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage

@@ -68,7 +68,7 @@ export interface paths {
          *       context_window'dan küçüktür.
          *     - Görsel ve video modelinde ikisi de null'dır. reasoning_effort da null'dır. - provider = fal ise gateway = fal olur.
          *     Fiyat modelin türüne ve geçidine uymalıdır, uymazsa 422 kind_mismatch: - Metin modeli (litellm): token fiyatı. - LiteLLM'deki görsel modeli: token fiyatı, yalnızca input_per_mtok ve output_per_mtok.
-         *       Önbellek ve long_ fiyatları null olur, çünkü görselin tutarında kullanılmazlar.
+         *       Önbellek, long_ ve arama fiyatları null olur, çünkü görselin tutarında kullanılmazlar.
          *     - fal'daki görsel modeli: unit = image. fal'daki video modeli: unit = video_second. Geçit değişmediği için bir modelin bütün fiyatları aynı türdedir.
          *     Yazı alanlarının başındaki ve sonundaki boşluklar atılır.
          */
@@ -103,6 +103,7 @@ export interface paths {
          * @description Gönderilen alanlar değişir, gönderilmeyenler aynı kalır. code, provider, gateway ve kind hiç değişmez. gateway_model_name yalnızca model test durumundayken değişebilir, çünkü aktif bir modelin arkasındaki gerçek modeli sessizce değiştirmek geçmiş kayıtları ve fiyatı anlamsız yapar; öyle bir durumda yeni model eklenir (öneri). Aksi halde 422 field_locked döner.
          *     Değişmeyen alanlardan biri (code, provider, gateway, kind) gönderilirse 422 field_locked döner; admin değiştirdiğini sanmasın diye sessizce yok sayılmaz. Metin modelinde context_window ve max_output_tokens null yapılamaz, görsel ve video modelinde sayı verilemez. max_output_tokens context_window'dan küçük kalmalıdır (422 validation_failed).
          *     reasoning_effort null gönderilirse ayar boşaltılır, hiç gönderilmezse aynı kalır. Görsel ve video modelinde yalnızca null olabilir (422 validation_failed).
+         *     web_search yeteneği modelin internette aramasını açar. Yalnızca OpenAI'ın metin modelinde ve şu anki fiyatında web_search_per_call dolu olan modelde seçilebilir, yoksa 422 validation_failed (alan capabilities). Kaldırmak aramayı kapatır.
          */
         patch: operations["adminUpdateModel"];
         trace?: never;
@@ -256,8 +257,9 @@ export interface paths {
          *     valid_from gönderilmezse fiyat bir dakika sonra başlar. Gönderilirse en az bir dakika ileride olmalıdır, değilse 422 valid_from_in_past. Bu bir dakikalık pay, satırın kaydedilmesi sürerken ya da sunucuların saatleri biraz farklıyken yeni fiyatın bir mesaja geriye dönük uygulanmasını engeller.
          *     valid_from 2100 yılından önce olmalı ve saat dilimi taşımalıdır, değilse 422 validation_failed. Sınır, yanlış yazılmış uç bir tarihin kaydedilmesini engeller.
          *     Fiyat modelin türüne ve geçidine uymalıdır, uymazsa 422 kind_mismatch: - Metin modeli (litellm): token fiyatı. - LiteLLM'deki görsel modeli: token fiyatı, yalnızca input_per_mtok ve output_per_mtok.
-         *       Önbellek ve long_ fiyatları null olur, çünkü görselin tutarında kullanılmazlar.
+         *       Önbellek, long_ ve arama fiyatları null olur, çünkü görselin tutarında kullanılmazlar.
          *     - fal'daki görsel modeli: unit = image. fal'daki video modeli: unit = video_second. Geçit değişmediği için bir modelin bütün fiyatları aynı türdedir.
+         *     Modelin web_search yeteneği varsa web_search_per_call boş olamaz (422 validation_failed).
          *     Aynı anda başlayan bir fiyat varsa 409 price_exists.
          */
         post: operations["adminAddPrice"];
@@ -655,7 +657,7 @@ export interface components {
         ReasoningEffort: "none" | "low" | "medium";
         /**
          * @description Fiyat tutarları, USD mikro-cent (1 milyon token için 3 $ = 300000000). Ya token fiyatları ya birim fiyatı doludur, öbür grup null'dır. Önbellek fiyatları yalnızca token fiyatıyla birlikte olabilir; sağlayıcı vermiyorsa null.
-         *     Bazı modellerde giriş belli bir uzunluğu geçince isteğin tamamı zamlı fiyattan ücretlenir. long_ ile başlayan alanlar bu zammı taşır. Giriş token'ları (önbellek dahil) long_above_tokens'ı aşınca bütün token'lar long_ fiyatlarıyla hesaplanır, tam sınırdaki istek normal fiyattadır. long_above_tokens, long_input_per_mtok ve long_output_per_mtok ya birlikte doludur ya birlikte null'dır, long_ önbellek fiyatları ancak onlarla birlikte olabilir. Zam yoksa hepsi null'dır. İstekte gönderilmeyen long_ alanı null sayılır, cevapta hepsi gelir.
+         *     Bazı modellerde giriş belli bir uzunluğu geçince isteğin tamamı zamlı fiyattan ücretlenir. long_ ile başlayan alanlar bu zammı taşır. Giriş token'ları (önbellek dahil) long_above_tokens'ı aşınca bütün token'lar long_ fiyatlarıyla hesaplanır, tam sınırdaki istek normal fiyattadır. long_above_tokens, long_input_per_mtok ve long_output_per_mtok ya birlikte doludur ya birlikte null'dır, long_ önbellek fiyatları ancak onlarla birlikte olabilir. Zam yoksa hepsi null'dır. İstekte gönderilmeyen long_ alanı ve web_search_per_call null sayılır, cevapta hepsi gelir.
          */
         PriceAmounts: {
             /** Format: int64 */
@@ -675,6 +677,11 @@ export interface components {
             long_cache_read_per_mtok?: number | null;
             /** Format: int64 */
             long_cache_write_per_mtok?: number | null;
+            /**
+             * Format: int64
+             * @description Bir web aramasının fiyatı. Aramanın getirdiği metin ayrıca giriş token'ı olarak ücretlenir. Uzun girişte zamlanmaz.
+             */
+            web_search_per_call?: number | null;
             /** @enum {string|null} */
             unit: "image" | "video_second" | null;
             /** Format: int64 */
@@ -696,6 +703,7 @@ export interface components {
             long_output_per_mtok?: null;
             long_cache_read_per_mtok?: null;
             long_cache_write_per_mtok?: null;
+            web_search_per_call?: null;
             unit: string;
             /** Format: int64 */
             unit_price: number;

@@ -39,6 +39,7 @@ class PriceAmountsBody(BaseModel):
     long_output_per_mtok: Amount | None = None
     long_cache_read_per_mtok: Amount | None = None
     long_cache_write_per_mtok: Amount | None = None
+    web_search_per_call: Amount | None = None
 
 
 class PriceBody(PriceAmountsBody):
@@ -69,7 +70,9 @@ class NewPriceBody(PriceAmountsBody):
         cache = (self.cache_read_per_mtok, self.cache_write_per_mtok)
         unit = (self.unit, self.unit_price)
         is_token = None not in token and unit == (None, None)
-        is_unit = None not in unit and token == cache == (None, None)
+        is_unit = (
+            None not in unit and token == cache == (None, None) and self.web_search_per_call is None
+        )
         if not (is_token or is_unit):
             raise ValueError("either token prices or a unit price must be set")
         return self

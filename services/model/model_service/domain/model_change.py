@@ -6,20 +6,17 @@ from datetime import datetime
 from typing import TypedDict
 
 from model_service.domain.image_options import ASPECTS, QUALITIES, ImageOption, OptionKey
-from model_service.domain.managed_model import KindMismatchError, ManagedModel
+from model_service.domain.managed_model import (
+    InvalidFieldError,
+    KindMismatchError,
+    ManagedModel,
+    search_fits,
+)
 from model_service.domain.selection import ReasoningEffort
 
 
 class FieldLockedError(Exception):
     """Alan hiç değişmez ya da modelin bu durumunda değiştirilemez."""
-
-
-class InvalidFieldError(Exception):
-    """Yeni değer diğer alanlara uymuyor, ör. modelin türüne ya da kuralın görev türüne."""
-
-    def __init__(self, field: str) -> None:
-        super().__init__(field)
-        self.field = field
 
 
 class ModelInUseError(Exception):
@@ -58,6 +55,10 @@ def changed(model: ManagedModel, changes: ModelChanges) -> ManagedModel:
     _check_limits(result, changes)
     if result.kind != "text" and result.reasoning_effort is not None:
         raise InvalidFieldError("reasoning_effort")
+    if "capabilities" in changes and not search_fits(
+        result.kind, result.provider, result.capabilities, result.current_price.amounts
+    ):
+        raise InvalidFieldError("capabilities")
     return result
 
 

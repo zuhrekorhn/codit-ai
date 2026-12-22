@@ -73,6 +73,7 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
   output_per_mtok: { label: FIELD_TEXT.output_per_mtok.label, format: usdText },
   cache_read_per_mtok: { label: FIELD_TEXT.cache_read_per_mtok.label, format: usdText },
   cache_write_per_mtok: { label: FIELD_TEXT.cache_write_per_mtok.label, format: usdText },
+  web_search_per_call: { label: FIELD_TEXT.web_search_per_call.label, format: usdText },
   long_above_tokens: {
     label: FIELD_TEXT.long_above_tokens.label,
     format: (count: number) => NUMBER.format(count),

@@ -3,9 +3,10 @@
 import dataclasses
 import uuid
 from datetime import datetime
+from typing import Any
 
 from codit_platform.audit import write_audit_log
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import Row, delete, func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -13,11 +14,12 @@ from model_service.adapters.managed_models import constraint_error, price_from_r
 from model_service.adapters.tables import audit_logs, model_prices, models
 from model_service.domain.managed_model import (
     Actor,
-    Gateway,
+    InvalidFieldError,
     ModelNotFoundError,
     Price,
     PriceAmounts,
     check_price_fits,
+    search_fits,
 )
 from model_service.domain.price_history import (
     PriceAlreadyEffectiveError,
@@ -25,7 +27,6 @@ from model_service.domain.price_history import (
     PriceState,
     with_states,
 )
-from model_service.domain.selection import ModelKind
 
 
 class SqlManagedPrices:
@@ -39,7 +40,7 @@ class SqlManagedPrices:
             .order_by(model_prices.c.valid_from.desc())
         )
         async with AsyncSession(self._engine) as session:
-            await _kind_and_gateway(session, model_id)
+            await _model_of(session, model_id)
             now = (await session.execute(select(func.now()))).scalar_one()
             return with_states([price_from_row(row) for row in await session.execute(query)], now)
 
@@ -48,8 +49,11 @@ class SqlManagedPrices:
     ) -> Price:
         fields = dataclasses.asdict(amounts)
         async with AsyncSession(self._engine) as session, session.begin():
-            # Modelin türü ve geçidi hiç değişmez, bu yüzden satırı kilitlemek gerekmez.
-            check_price_fits(*await _kind_and_gateway(session, model_id), amounts)
+            # Satır kilitlenir: arama yeteneği aynı anda açılıyorsa fiyatsız kalmasın.
+            model = await _model_of(session, model_id, lock=True)
+            check_price_fits(model.kind, model.gateway, amounts)
+            if not search_fits(model.kind, model.provider, model.capabilities, amounts):
+                raise InvalidFieldError("web_search_per_call")
             statement = insert(model_prices).values(
                 id=uuid.uuid4(),
                 model_id=model_id,
@@ -111,15 +115,14 @@ def _audited(price: Price) -> dict[str, str | int | None]:
     }
 
 
-async def _kind_and_gateway(
-    session: AsyncSession, model_id: uuid.UUID
-) -> tuple[ModelKind, Gateway]:
-    """Model yoksa ModelNotFoundError."""
-    row = (
-        await session.execute(
-            select(models.c.kind, models.c.gateway).where(models.c.id == model_id)
-        )
-    ).one_or_none()
+async def _model_of(
+    session: AsyncSession, model_id: uuid.UUID, *, lock: bool = False
+) -> Row[Any, Any, Any, Any]:
+    """Fiyatın uyacağı model. Model yoksa ModelNotFoundError."""
+    query = select(models.c.kind, models.c.gateway, models.c.provider, models.c.capabilities).where(
+        models.c.id == model_id
+    )
+    row = (await session.execute(query.with_for_update(read=True) if lock else query)).one_or_none()
     if row is None:
         raise ModelNotFoundError
-    return row.kind, row.gateway
+    return row

@@ -1,6 +1,7 @@
 """Admin'in yönettiği model: katalog bilgileri, şu anki fiyatı ve kullanıldığı kurallar."""
 
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -42,6 +43,14 @@ class KindMismatchError(Exception):
     """Fiyat modelin türüne ya da geçidine uymuyor, ör. metin modeline görsel başına fiyat."""
 
 
+class InvalidFieldError(Exception):
+    """Yeni değer diğer alanlara uymuyor, ör. modelin türüne ya da kuralın görev türüne."""
+
+    def __init__(self, field: str) -> None:
+        super().__init__(field)
+        self.field = field
+
+
 @dataclass(frozen=True)
 class Actor:
     """Değişikliği yapan admin. Denetim kaydına yazılır (ADR 0008)."""
@@ -66,13 +75,15 @@ class PriceAmounts:
     long_output_per_mtok: int | None = None
     long_cache_read_per_mtok: int | None = None
     long_cache_write_per_mtok: int | None = None
+    # Bir web aramasının fiyatı. Aramanın getirdiği metin ayrıca giriş token'ıdır.
+    web_search_per_call: int | None = None
 
 
 def check_price_fits(kind: ModelKind, gateway: Gateway, amounts: PriceAmounts) -> None:
     """Fiyat modelin türüne ve geçidine uymalı (_PRICE_UNITS).
 
     Görselin token fiyatında yalnızca giriş ve çıkış fiyatı olur. media-jobs'un fiyat kopyasında
-    ve media.* olaylarında önbellek ya da uzun giriş fiyatı yok, girilse de kullanılmazdı.
+    ve media.* olaylarında önbellek, uzun giriş ya da arama fiyatı yok, girilse de kullanılmazdı.
     """
     key = (kind, gateway)
     if key not in _PRICE_UNITS or amounts.unit != _PRICE_UNITS[key]:
@@ -90,8 +101,29 @@ def _has_extra_token_prices(amounts: PriceAmounts) -> bool:
         amounts.long_output_per_mtok,
         amounts.long_cache_read_per_mtok,
         amounts.long_cache_write_per_mtok,
+        amounts.web_search_per_call,
     )
     return any(value is not None for value in extra)
+
+
+# Modelin internette aramasını açan yetenek (ADR 0017).
+WEB_SEARCH = "web_search"
+# Aramayı sağlayıcının kendi aracı yapar, bugün yalnızca OpenAI'ınki bağlı.
+SEARCH_PROVIDERS: frozenset[Provider] = frozenset({"openai"})
+
+
+def search_fits(
+    kind: ModelKind, provider: Provider, capabilities: Collection[str], amounts: PriceAmounts
+) -> bool:
+    """Arama yeteneği bu modelde olabilir mi? Yeteneği olmayan model her zaman uyar.
+
+    Fiyatı olmayan aramanın ücreti maliyete girmezdi, bu yüzden fiyatsız açılamaz.
+    """
+    if WEB_SEARCH not in capabilities:
+        return True
+    return (
+        kind == "text" and provider in SEARCH_PROVIDERS and amounts.web_search_per_call is not None
+    )
 
 
 @dataclass(frozen=True)
@@ -112,6 +144,8 @@ class NewModel:
 
     def __post_init__(self) -> None:
         check_price_fits(self.kind, self.gateway, self.price)
+        if not search_fits(self.kind, self.provider, self.capabilities, self.price):
+            raise InvalidFieldError("capabilities")
 
 
 @dataclass(frozen=True)
@@ -135,6 +169,7 @@ class Price:
             amounts.cache_write_per_mtok,
             self.valid_from,
             _long_input(amounts),
+            amounts.web_search_per_call,
         )
 
 

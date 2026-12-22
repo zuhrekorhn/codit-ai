@@ -23,6 +23,9 @@ WITH_LONG = PriceAmounts(
     long_input_per_mtok=1,
     long_output_per_mtok=1,
 )
+WITH_SEARCH = PriceAmounts(
+    500_000_000, 3_000_000_000, None, None, None, None, web_search_per_call=1_000_000
+)
 IMAGE = PriceAmounts(None, None, None, None, "image", 4_000_000)
 VIDEO = PriceAmounts(None, None, None, None, "video_second", 1_000_000)
 
@@ -33,6 +36,7 @@ VIDEO = PriceAmounts(None, None, None, None, "video_second", 1_000_000)
         ("text", "litellm", TOKEN),
         ("text", "litellm", WITH_CACHE),
         ("text", "litellm", WITH_LONG),
+        ("text", "litellm", WITH_SEARCH),
         ("image", "litellm", TOKEN),
         ("image", "fal", IMAGE),
         ("video", "fal", VIDEO),
@@ -51,6 +55,7 @@ def test_uyan_fiyat_kabul_edilir(kind: ModelKind, gateway: Gateway, amounts: Pri
         ("image", "fal", VIDEO),
         ("image", "litellm", WITH_CACHE),
         ("image", "litellm", WITH_LONG),
+        ("image", "litellm", WITH_SEARCH),
         ("video", "fal", IMAGE),
         # Tabloda olmayan eşleşmeler hiç fiyat alamaz.
         ("text", "fal", TOKEN),

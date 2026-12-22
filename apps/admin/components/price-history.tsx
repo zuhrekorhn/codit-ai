@@ -9,7 +9,13 @@ import { Button } from "@codit/ui/components/button";
 
 import { deletePrice } from "@/lib/delete-price";
 import { FIELD_TEXT } from "@/lib/field-text";
-import { longPriceText, priceText, shortPriceText, usdText } from "@/lib/price-text";
+import {
+  longPriceText,
+  priceText,
+  searchPriceText,
+  shortPriceText,
+  usdText,
+} from "@/lib/price-text";
 import { timeText } from "@/lib/time-text";
 
 import { Card } from "./card";
@@ -106,6 +112,9 @@ function PriceRow({ price, onDelete }: RowProps) {
           <p className="text-muted-foreground">
             {FIELD_TEXT.cache_write_per_mtok.label} {usdText(price.cache_write_per_mtok)}
           </p>
+        )}
+        {price.web_search_per_call != null && (
+          <p className="text-muted-foreground">{searchPriceText(price.web_search_per_call)}</p>
         )}
         {long && <p className="text-muted-foreground">{long}</p>}
       </td>

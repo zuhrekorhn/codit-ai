@@ -8,7 +8,7 @@ import type { PriceAmounts } from "@codit/api-client";
 import { FIELD_TEXT, IMAGE_FIELD_HINT, LONG_INPUT_TEXT } from "@/lib/field-text";
 import type { NewModelKind } from "@/lib/model-form";
 import { LONG_INPUT, type PriceErrors, readTokenPrice } from "@/lib/price-form";
-import { longPriceText, priceText, usdInput, usdText } from "@/lib/price-text";
+import { longPriceText, priceText, searchPriceText, usdInput, usdText } from "@/lib/price-text";
 import { tokenCountText } from "@/lib/token-count";
 
 import { FieldGrid } from "./model-form";
@@ -64,7 +64,7 @@ export function PriceFields({ errors, current, kind = "text" }: Props) {
   );
 }
 
-// Önbellek fiyatları ve uzun girişteki zam. Yalnızca metin modelinde var.
+// Önbellek ve arama fiyatları, uzun girişteki zam. Yalnızca metin modelinde var.
 function ExtraFields({ errors, current }: Omit<Props, "kind">) {
   const [hasLongInput, setHasLongInput] = useState(current?.long_above_tokens != null);
 
@@ -84,6 +84,13 @@ function ExtraFields({ errors, current }: Omit<Props, "kind">) {
           {...FIELD_TEXT.cache_write_per_mtok}
           inputMode="decimal"
           error={errors.cache_write_per_mtok}
+        />
+        <TextField
+          name="web_search_per_call"
+          defaultValue={written(current?.web_search_per_call)}
+          {...FIELD_TEXT.web_search_per_call}
+          inputMode="decimal"
+          error={errors.web_search_per_call}
         />
       </FieldGrid>
       <div className="flex flex-col gap-1.5 border-t pt-4 text-sm">
@@ -156,5 +163,7 @@ function summaryText(price: PriceAmounts, isImage: boolean) {
   const cache = (amount: number | null) => (amount === null ? "yok" : usdText(amount));
   const { cache_read_per_mtok: read, cache_write_per_mtok: write } = FIELD_TEXT;
   const long = longPriceText(price);
-  return `${priceText(price)}. ${read.label}: ${cache(price.cache_read_per_mtok)}. ${write.label}: ${cache(price.cache_write_per_mtok)}.${long ? ` ${long}.` : ""}`;
+  const perSearch = price.web_search_per_call;
+  const search = perSearch == null ? "" : ` ${searchPriceText(perSearch)}.`;
+  return `${priceText(price)}. ${read.label}: ${cache(price.cache_read_per_mtok)}. ${write.label}: ${cache(price.cache_write_per_mtok)}.${search}${long ? ` ${long}.` : ""}`;
 }

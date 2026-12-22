@@ -1,7 +1,6 @@
 """Admin'in sistem promptunun sürümlerini yönetmesi."""
 
-from model_service.domain.managed_model import Actor
-from model_service.domain.model_change import InvalidFieldError
+from model_service.domain.managed_model import Actor, InvalidFieldError
 from model_service.domain.system_prompt import BlankPromptError, PromptVersion, checked_text
 from model_service.ports.managed_prompts import ManagedPrompts
 

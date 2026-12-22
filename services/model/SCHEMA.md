@@ -65,6 +65,7 @@ erDiagram
         bigint long_output_per_mtok "NULL: uzun girişte zam yok"
         bigint long_cache_read_per_mtok "NULL: zamlı önbellek fiyatı yok"
         bigint long_cache_write_per_mtok "NULL: zamlı önbellek fiyatı yok"
+        bigint web_search_per_call "NULL: arama fiyatı yok"
         text unit "NULL: token fiyatı"
         bigint unit_price "NULL: token fiyatı"
         timestamptz valid_from
@@ -134,7 +135,7 @@ erDiagram
 | `gateway` | text | hayır | İsteğin hangi geçitten gideceği: `litellm` (metin modelleri; LiteLLM üzerinden çalışan görsel modelleri de) ya da `fal` (görsel, video). Metin isteklerini `model`, görsel ve video isteklerini `media-jobs` gönderir. |
 | `gateway_model_name` | text | hayır | Geçitteki adı. LiteLLM'deki model adı ya da fal.ai uç noktası. |
 | `kind` | text | hayır | Tür: `text`, `image`, `video`. |
-| `capabilities` | text[] | hayır | Yetenekler listesi, ör. `{vision, tools, long_context}`. Boş liste olabilir. |
+| `capabilities` | text[] | hayır | Yetenekler listesi, ör. `{vision, tools, long_context}`. Boş liste olabilir. `web_search` modelin internette aramasını açar (ADR 0017). |
 | `context_window` | integer | evet | Modelin bir seferde alabileceği en fazla token. Yalnızca metin modellerinde doludur. |
 | `max_output_tokens` | integer | evet | Modelin tek bir cevapta üretebileceği en fazla token. Tahmini maliyet bu değerle hesaplanır ve LiteLLM'e `max_tokens` olarak gönderilir. Yalnızca metin modellerinde doludur. |
 | `reasoning_effort` | text | evet | Modelin cevaptan önce ne kadar düşüneceği: `none` (düşünmez), `low`, `medium`. Boşsa ayar belirtilmemiştir ve sağlayıcının varsayılanı geçerlidir. Doluysa modele giden isteğe eklenir, boşsa hiç gönderilmez. Ayar yalnızca burada durur, LiteLLM'in dosyasına yazılmaz. |
@@ -172,6 +173,7 @@ Fiyat değişince eski satır değiştirilmez, yeni bir satır eklenir. Tutarlar
 | `long_output_per_mtok` | bigint | evet | Uzun girişte 1 milyon çıkış token'ının fiyatı. |
 | `long_cache_read_per_mtok` | bigint | evet | Uzun girişte önbellekten okunan 1 milyon token'ın fiyatı. |
 | `long_cache_write_per_mtok` | bigint | evet | Uzun girişte önbelleğe yazılan 1 milyon token'ın fiyatı. |
+| `web_search_per_call` | bigint | evet | Bir web aramasının fiyatı. Aramanın getirdiği metin ayrıca giriş token'ı olarak hesaplanır. Uzun girişte zamlanmaz. |
 | `unit` | text | evet | Token dışı fiyatların birimi: `image` (görsel başına), `video_second` (video saniyesi başına). |
 | `unit_price` | bigint | evet | Bir birimin fiyatı. |
 | `valid_from` | timestamptz | hayır | Bu fiyatın geçerli olmaya başladığı an. İleri bir tarih olabilir (planlanmış zam ya da indirim). |
@@ -183,6 +185,8 @@ Kurallar:
 - Ya token fiyatları (`input_per_mtok` ve `output_per_mtok`) ya da birim fiyatı (`unit` ve `unit_price`) dolu olmalıdır, ikisi birden değil (CHECK).
 - Önbellek fiyatları yalnızca token fiyatlarıyla birlikte dolu olabilir (CHECK).
 - Fiyatın türünü modelin türü ve geçidi belirler (uygulama kuralı, `domain/managed_model.py`). Metin modeli ve LiteLLM'deki görsel modeli token fiyatı, fal'daki görsel modeli `image`, fal'daki video modeli `video_second` birim fiyatı alır. Görselin token fiyatında yalnızca giriş ve çıkış fiyatı olur, önbellek ve uzun giriş fiyatları boştur. Geçit değişmediği için bir modelin fiyat geçmişinde iki tür karışmaz. Uymayan fiyat `422 kind_mismatch` alır.
+- `web_search` yeteneği yalnızca OpenAI'ın metin modelinde ve şu anki fiyatında `web_search_per_call` dolu olan modelde açılabilir. Yetenek açıkken arama fiyatı boş bir fiyat eklenemez. Yetenek açılmadan önce planlanmış bir fiyatta arama fiyatı boşsa, o fiyat başlayınca model arama yapmaz. Ücreti bilinmeyen bir arama böylece hiç yapılmaz (uygulama kuralı).
+- Arama fiyatı yalnızca token fiyatıyla birlikte dolu olabilir (CHECK).
 - Maliyet hesabı: önbellekten okunan ve önbelleğe yazılan token'lar kendi fiyatıyla, giriş token'larının kalanı `input_per_mtok` ile hesaplanır. Önbellek fiyatı boşsa o token'lar `input_per_mtok` ile hesaplanır.
 - Uzun giriş sınırı, zamlı giriş fiyatı ve zamlı çıkış fiyatı ya birlikte dolu ya birlikte boştur. Zamlı önbellek fiyatları ancak onlarla birlikte dolu olabilir. Birim fiyatında hepsi boştur (CHECK).
 - Uzun girişte zam kuralı: giriş token'ları (önbellek dahil) `long_above_tokens`'tan fazlaysa yukarıdaki hesap zamlı fiyatlarla yapılır. Zam yalnızca aşan kısma değil, isteğin tamamına uygulanır. Giriş tam sınırdaysa normal fiyat geçerlidir. Tahmin ve gerçek maliyet aynı kuralı kullanır. Olaya isteğe uygulanan fiyat yazılır, bu yüzden `usage`'ın zammı bilmesi gerekmez.

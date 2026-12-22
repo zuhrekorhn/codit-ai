@@ -92,6 +92,7 @@ def test_model_fiyati_ve_kurallariyla_okunur(admin_client: TestClient) -> None:
             "long_output_per_mtok": None,
             "long_cache_read_per_mtok": None,
             "long_cache_write_per_mtok": None,
+            "web_search_per_call": None,
             "unit": None,
             "unit_price": None,
             "valid_from": "2026-12-01T00:00:00Z",

@@ -90,7 +90,7 @@ export function AddModel() {
                 }
                 errors={errors}
               />
-              <CapabilityFields />
+              <CapabilityFields error={errors.capabilities} />
             </Card>
           )}
           <Card title="Fiyat" note={isImage ? IMAGE_PRICE_NOTE : TOKEN_PRICE_NOTE}>

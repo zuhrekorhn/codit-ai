@@ -59,6 +59,7 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
                 long_output_per_mtok=7,
                 long_cache_read_per_mtok=8,
                 long_cache_write_per_mtok=9,
+                web_search_per_call=10,
             )
         )
         await connection.execute(insert(models).values(image))
@@ -81,7 +82,7 @@ async def test_model_butun_token_fiyatlariyla_okunur(engine: AsyncEngine) -> Non
     assert model.reasoning_effort is None
     assert set(model.prices) == {
         TokenPrice(300_000_000, 1_500_000_000, None, None, STARTED_AT),
-        TokenPrice(1, 2, 3, 4, LATER, LongInputPrice(5, 6, 7, 8, 9)),
+        TokenPrice(1, 2, 3, 4, LATER, LongInputPrice(5, 6, 7, 8, 9), 10),
     }
 
 

@@ -11,6 +11,7 @@ export const CAPABILITIES = {
   vision: "Görsel okuma (vision)",
   tools: "Araç kullanma (tools)",
   long_context: "Uzun bağlam (long_context)",
+  web_search: "İnternette arama (web_search)",
 };
 
 export const isKnownCapability = (name: string) => Object.hasOwn(CAPABILITIES, name);
@@ -31,6 +32,7 @@ export type FieldName =
   | "context_window"
   | "max_output_tokens"
   | "reasoning_effort"
+  | "capabilities"
   | "valid_from"
   | PriceFieldName;
 export type FieldErrors = Partial<Record<FieldName, string>>;
@@ -80,7 +82,11 @@ export function readForm(form: FormData, model: AdminModel) {
     ...capabilitiesOf(form),
     ...model.capabilities.filter((name) => !isKnownCapability(name)),
   ];
-  if (!hasSameItems(capabilities, model.capabilities)) value.capabilities = capabilities;
+  if (!hasSameItems(capabilities, model.capabilities)) {
+    value.capabilities = capabilities;
+    const problem = searchProblem(capabilities, model.provider, model.current_price);
+    if (problem) errors.capabilities = problem;
+  }
   // "Dene" modelin kayıtlı adını kullanır, yeni adla deneyemez.
   if (value.gateway_model_name && value.reasoning_effort !== undefined) {
     errors.reasoning_effort =
@@ -108,7 +114,20 @@ export function readNewModel(form: FormData) {
     ...(kind === "text" ? textLimitsOf(form, errors) : NO_TEXT_LIMITS),
     price,
   } as NewModel;
+  const problem = price && searchProblem(value.capabilities, value.provider, price);
+  if (problem) errors.capabilities = problem;
   return { value, errors: { ...errors, ...priceErrors } };
+}
+
+// Aramayı yalnızca OpenAI'ın modelinde ve ücreti girilmişse açabiliriz (ADR 0017).
+function searchProblem(capabilities: string[], provider: string, price: PriceAmounts) {
+  if (!capabilities.includes("web_search")) return null;
+  if (provider !== "openai")
+    return "İnternette arama şimdilik yalnızca OpenAI modellerinde açılır.";
+  if (price.web_search_per_call == null) {
+    return "İnternette aramayı açmak için önce modelin fiyatına arama ücretini gir.";
+  }
+  return null;
 }
 
 const NO_TEXT_LIMITS = {

@@ -143,9 +143,9 @@ export function EffortField({ model, note, errors }: EffortProps) {
   );
 }
 
-type CapabilityProps = { selected?: string[]; children?: ReactNode };
+type CapabilityProps = { selected?: string[]; error?: string; children?: ReactNode };
 
-export function CapabilityFields({ selected = [], children }: CapabilityProps) {
+export function CapabilityFields({ selected = [], error, children }: CapabilityProps) {
   return (
     <fieldset className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
       <legend className="mb-2 font-medium">Yetenekler</legend>
@@ -162,6 +162,11 @@ export function CapabilityFields({ selected = [], children }: CapabilityProps) {
         </label>
       ))}
       {children}
+      {error && (
+        <p data-error className="w-full text-destructive">
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }
