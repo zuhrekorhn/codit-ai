@@ -23,27 +23,40 @@ export async function switchProvider(
   change: StatusChange,
   models: AdminModel[],
 ): Promise<Outcome> {
-  const nameOf = (id: string) => models.find((model) => model.id === id)?.display_name ?? id;
   const options = { params: { path: { provider } }, signal: AbortSignal.timeout(TIMEOUT_MS) };
   try {
     const { data, error, response } =
       change === "activate"
         ? await browserClient().POST("/v1/admin/providers/{provider}/activate", options)
         : await browserClient().POST("/v1/admin/providers/{provider}/deactivate", options);
-    if (data) return { done: doneText(change, data.changed.length, data.skipped.map(nameOf)) };
-    if (error && "models" in error && Array.isArray(error.models)) {
-      const used = error.models.map(
-        ({ model_id: id, used_in_rules: rules }) =>
-          `${nameOf(id)} (${rules.map(ruleName).join(", ")})`,
-      );
-      const text = `Hiçbir model kapatılmadı, çünkü şunlar kurallarda kullanılıyor: ${used.join("; ")}. ${CHANGE_RULES_FIRST}`;
-      return { failure: { text, signedOut: false } };
-    }
+    if (data)
+      return {
+        done: doneText(
+          change,
+          data.changed.length,
+          data.skipped.map((id) => nameOf(id, models)),
+        ),
+      };
+    const used = inUseText(error, models);
+    if (used) return { failure: { text: used, signedOut: false } };
     const text = FAILED[response.status];
     return text ? { failure: { text, signedOut: response.status === 401 } } : UNKNOWN;
   } catch {
     return UNKNOWN;
   }
+}
+
+const nameOf = (id: string, models: AdminModel[]) =>
+  models.find((model) => model.id === id)?.display_name ?? id;
+
+// Modelleri kuralda kullanılan sağlayıcı kapatılamaz ve kaldırılamaz. Başka bir hataysa null döner.
+export function inUseText(error: object | undefined, models: AdminModel[]): string | null {
+  if (!error || !("models" in error) || !Array.isArray(error.models)) return null;
+  const used = (error.models as { model_id: string; used_in_rules: string[] }[]).map(
+    ({ model_id: id, used_in_rules: rules }) =>
+      `${nameOf(id, models)} (${rules.map(ruleName).join(", ")})`,
+  );
+  return `Hiçbir model kapatılmadı, çünkü şunlar kurallarda kullanılıyor: ${used.join("; ")}. ${CHANGE_RULES_FIRST}`;
 }
 
 function doneText(change: StatusChange, count: number, skipped: string[]) {

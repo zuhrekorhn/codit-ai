@@ -43,6 +43,10 @@ export function ProviderCard({ summary }: { summary: ProviderSummary }) {
 }
 
 export function ProviderStatus({ summary }: { summary: ProviderSummary }) {
+  if (summary.connection?.is_connected === false) {
+    if (summary.activeCount > 0) return <Badge tone="warning">Anahtarı yok</Badge>;
+    return <Badge tone="muted">Bağlı değil</Badge>;
+  }
   if (summary.models.length === 0) return <Badge tone="muted">Modeli yok</Badge>;
   if (summary.activeCount === 0) return <Badge tone="warning">Aktif modeli yok</Badge>;
   return <Badge tone="success">Kullanımda</Badge>;

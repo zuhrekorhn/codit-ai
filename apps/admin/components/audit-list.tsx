@@ -6,7 +6,9 @@ import type { AuditLog } from "@codit/api-client";
 import type { Targets } from "@/lib/audit-logs";
 import { actionText, type Change, changesOf } from "@/lib/audit-text";
 import { EVALS_HREF, READING_HREF } from "@/lib/eval-text";
+import { PROVIDER_TEXT } from "@/lib/model-text";
 import { PROMPTS_HREF } from "@/lib/prompt-text";
+import type { Provider } from "@/lib/providers";
 import { ruleName } from "@/lib/rule-text";
 import { timeText } from "@/lib/time-text";
 
@@ -82,6 +84,7 @@ function Target({ log, targets }: { log: AuditLog; targets: Targets }) {
 // Sınavın ve okumanın adı yoktur, kimliği de okuyana bir şey söylemez.
 function nameFor(type: string, id: string) {
   if (type === "routing_rule") return ruleName(id);
+  if (type === "provider") return PROVIDER_TEXT[id as Provider];
   if (type === "eval_run") return "sınavın sayfası";
   if (type === "eval_reading") return "okumanın sayfası";
   return undefined;
@@ -90,6 +93,7 @@ function nameFor(type: string, id: string) {
 // Bunların sayfası kaydın kendisinden bulunur.
 function hrefOf(type: string, id: string) {
   if (type === "model") return `/modeller/${id}`;
+  if (type === "provider") return `/saglayicilar/${id}`;
   if (type === "system_prompt") return `${PROMPTS_HREF}/${id}`;
   if (type === "eval_run") return `${EVALS_HREF}/${id}`;
   if (type === "eval_reading") return `${READING_HREF}/${id}`;

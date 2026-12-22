@@ -773,8 +773,8 @@ services:
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?.env dosyasında LITELLM_SALT_KEY yok}
       # LiteLLM'in kendi yönetim ekranı kapalı. Anahtarlar yalnızca bizim panelimizden girilir.
       DISABLE_ADMIN_UI: "true"
-      # Boş kalabilir. O zaman yalnızca sahte modeller cevap verir.
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # Sağlayıcı anahtarı (OPENAI_API_KEY gibi) buraya yazılmaz, panelden girilir. Yazılırsa panelden
+      # kaldırılan sağlayıcı bu anahtarla çalışmaya devam eder.
     ports:
       - "127.0.0.1:4000:4000"
     volumes:

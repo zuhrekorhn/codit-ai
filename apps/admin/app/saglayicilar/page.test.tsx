@@ -1,5 +1,5 @@
 // Sağlayıcı kartlarının ve sağlayıcının sayfasının testleri.
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { loadAdmin } from "@/lib/admin";
@@ -36,15 +36,27 @@ const USAGE = usageSummary(
 );
 let usage: () => Response;
 let asked: string;
+let connected: string[];
+let connections: () => Response;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T13:00:00Z") });
   startFakeServers();
   vi.spyOn(console, "error").mockImplementation(() => {});
   usage = () => Response.json(USAGE);
+  connected = ["openai", "google"];
+  connections = () =>
+    Response.json({
+      items: ["openai", "anthropic", "google", "deepseek"].map((provider) => ({
+        provider,
+        is_connected: connected.includes(provider),
+        connected_at: connected.includes(provider) ? "2026-12-22T09:00:00Z" : null,
+      })),
+    });
   servers.service = (request: Request) => {
     const { pathname, search } = new URL(request.url);
     if (pathname === "/v1/admin/models") return Response.json({ items: MODELS });
+    if (pathname === "/v1/admin/providers") return connections();
     asked = search;
     return usage();
   };
@@ -79,15 +91,46 @@ test("her kartta durum, aktif model sayısı, bu ayki harcama ve hata oranı yaz
 
   expect(cards()).toEqual([
     "OpenAIKullanımdaAktif model1 / 2Bu ay2,00 $Hata oranı%10100 istekte",
-    "AnthropicModeli yokAktif model0 / 0Bu ay0,00 $Hata oranı—",
     "GoogleAktif modeli yokAktif model0 / 1Bu ay0,00 $Hata oranı—",
-    "DeepSeekModeli yokAktif model0 / 0Bu ay0,00 $Hata oranı—",
   ]);
   expect(asked).toBe("?from=2026-12-01&to=2026-12-22");
   expect(screen.getByRole("link", { name: "OpenAI" }).getAttribute("href")).toBe(
     "/saglayicilar/openai",
   );
   expect(screen.getByRole("link", { name: "Sahte modelleri gör" })).toBeDefined();
+});
+
+test("anahtarı olmayan sağlayıcılar eklenebilir, modeli kalan kartta bağlı olmadığı yazar", async () => {
+  connected = ["openai"];
+  render(await Page());
+
+  expect(cards()[1]).toMatch(/^GoogleBağlı değil/);
+  fireEvent.click(screen.getByRole("button", { name: "Sağlayıcı ekle" }));
+  const options = within(screen.getByRole("dialog")).getAllByRole("option");
+  expect(options.map((option) => option.textContent)).toEqual(["Anthropic", "Google", "DeepSeek"]);
+});
+
+test("anahtarı yeni eklenen sağlayıcının modeli olmasa da kartı var", async () => {
+  connected = ["openai", "anthropic"];
+  render(await Page());
+
+  expect(cards()[1]).toMatch(/^AnthropicModeli yok/);
+});
+
+test("aktif modeli olan sağlayıcının anahtarı yoksa uyarır", async () => {
+  connected = [];
+  render(await Page());
+
+  expect(cards()[0]).toMatch(/^OpenAIAnahtarı yok/);
+});
+
+test("anahtarların durumu okunamazsa kartlar görünür, düğme çıkmaz", async () => {
+  connections = () => problem(503, "service_unavailable");
+  render(await Page());
+
+  expect(cards()[0]).toMatch(/^OpenAIKullanımda/);
+  expect(screen.getByText(/Anahtarların durumu şu an okunamıyor/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Sağlayıcı ekle" })).toBeNull();
 });
 
 test("harcama okunamazsa kartlar yine görünür", async () => {
@@ -105,6 +148,18 @@ test("sağlayıcının sayfasında yalnızca onun modelleri ve harcamaları var"
     "Sol0,50 $10%10Pasif",
   ]);
   expect(screen.getByRole("link", { name: "Terra" }).getAttribute("href")).toBe("/modeller/m1");
+});
+
+test("bağlı sağlayıcının anahtarı değiştirilir ve kaldırılır, bağlı olmayana eklenir", async () => {
+  await openProvider("openai");
+  expect(screen.getByText(/Anahtar 22 Aralık 2026 tarihinde kaydedildi/)).toBeDefined();
+  expect(screen.getByRole("button", { name: "Anahtarı değiştir" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Sağlayıcıyı kaldır" })).toBeDefined();
+  cleanup();
+
+  await openProvider("deepseek");
+  expect(screen.getByRole("button", { name: "Anahtar ekle" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Sağlayıcıyı kaldır" })).toBeNull();
 });
 
 test("sahte modellerin tutarının gerçek para olmadığı yazar", async () => {

@@ -48,6 +48,11 @@ Veritabanı açılınca master key sağlayıcı anahtarlarını da değiştirebi
 - Denetim kaydı değişiklikten önce yazılıyor. LiteLLM anahtarı değiştirip cevabı yolda kaybolursa değişikliğin kaydı yine kalıyor.
 - Kaldırırken önce sağlayıcının modelleri kapanıyor, sonra anahtar siliniyor. Modellerden biri bir kuraldaysa hiçbir şey değişmiyor.
 
+### Anahtarın modele bağlanması (#747)
+- Dört sağlayıcının `infra/litellm/config.yaml`'da birer satırı var. Satırda anahtarın kendisi değil, veritabanındaki adı yazıyor. Yeni bir model eklemek için dosyayı değiştirmek gerekmiyor.
+- Sağlayıcının anahtarı hiçbir kaba ortam değişkeni olarak verilmiyor. Verilseydi LiteLLM kaydı bulamadığında onu kullanırdı ve panelden kaldırılan sağlayıcı çalışmaya devam ederdi.
+- Her satırda resmi adres hem `api_base` hem `base_url` olarak yazıyor. Biri eksikken anahtarın kaydına başka bir adres ekledim ve dört sağlayıcının isteği de oraya gitti. İkisi yazınca hiçbiri gitmedi. `tests/infra/test_litellm_providers.py` bunu denetliyor.
+
 ### Harcama tavanı
 - Asıl tavanı sağlayıcının panelindeki aylık limit koyacaktı. O panele erişimim yok, elimde yalnızca API anahtarı var. Bu yüzden limiti ben ayarlayamıyorum ve ona güvenmiyorum.
 - Harcama sınırı `billing`'de olacak. Kredisi olmayanın mesajı modele gitmeyecek, bunu kredi rezervi sağlayacak. `billing`'in kodunu henüz yazmadım. O güne kadar sistemimizde toplam bir harcama tavanı yok, bunu bilerek kabul ediyorum. Dışarıdan kullanıcı almadan önce bitmiş olması gerekiyor.
@@ -97,7 +102,7 @@ Görsel isteğini `media-jobs` gönderiyor, `model` değil. Metin yalnızca gör
 
 ## Gerçek anahtarlar gelince yapılacaklar
 - Her sağlayıcıda API verisinin model eğitiminde kullanılmadığını ve ne kadar saklandığını kontrol etmek (`docs/ARCHITECTURE.md`, hukuki kontrol listesindeki "sağlayıcı veri ayarları").
-- Anahtarı panelden girmek. Panelin ekranı hazır olana kadar (#747) OpenAI anahtarı `.env`'den okunuyor.
+- Anahtarı panelden girmek (Sağlayıcılar, "Sağlayıcı ekle").
 - Görsel modelini gerçek anahtarla bir kez denemek (tahmini 0,03 $). Bakılacaklar: katalogdaki fiyat OpenAI'ın fiyat listesiyle aynı mı; `output_tokens` katalogdaki `expected_output_tokens` ile aynı mı; `input_tokens` metnin bayt sayısı + 50'yi geçiyor mu; `usage` ayrıntılarında çıkışta metin token'ı var mı; reddedilen isteğin ücreti var mı (OpenAI'ın kullanım panelinden) ve redden sonra LiteLLM'in log'unda metin görünüyor mu; desteklenmeyen boyut (ör. `512x512`) hangi türle dönüyor.
 
 ## Sonuçlar

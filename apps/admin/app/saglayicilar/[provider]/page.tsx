@@ -9,6 +9,7 @@ import { Entrance } from "@/app/entrance";
 import { LoadFailed } from "@/components/load-failed";
 import { Panel } from "@/components/panel";
 import { ProviderStatus } from "@/components/provider-card";
+import { ProviderKey } from "@/components/provider-key";
 import { ProviderModels } from "@/components/provider-models";
 import { ProviderSwitch } from "@/components/provider-switch";
 import { loadAdmin } from "@/lib/admin";
@@ -16,7 +17,9 @@ import { rangeText } from "@/lib/date-range";
 import { PROVIDERS } from "@/lib/model-form";
 import { PROVIDER_TEXT } from "@/lib/model-text";
 import { loadModels } from "@/lib/models";
+import { loadConnections } from "@/lib/provider-connections";
 import { type Provider, providerSummary } from "@/lib/providers";
+import { dayText } from "@/lib/time-text";
 import { loadThisMonth } from "@/lib/usage-summary";
 import { spentText } from "@/lib/usage-text";
 
@@ -29,18 +32,23 @@ export default async function Page({ params }: PageProps<"/saglayicilar/[provide
   const { provider } = await params;
   if (!isProvider(provider)) notFound();
   const title = PROVIDER_TEXT[provider];
-  const [loaded, { range, usage }] = await Promise.all([
+  const [loaded, { range, usage }, connections] = await Promise.all([
     loadModels(admin.client),
     loadThisMonth(admin.client),
+    loadConnections(admin.client),
   ]);
   if (loaded.status !== "ready") {
     const retryHref = `${HREF}/${provider}`;
     return <LoadFailed status={loaded.status} title={title} retryHref={retryHref} current={HREF} />;
   }
-  const summary = providerSummary(provider, loaded.models, usage);
+  const summary = providerSummary(provider, loaded.models, usage, connections);
+  const { connection } = summary;
   const spent = summary.spending
     ? `Harcama (${rangeText(range)}): ${spentText(summary.spending)}.`
     : "Harcama şu an okunamıyor.";
+  const saved = connection?.connected_at
+    ? ` Anahtar ${dayText(connection.connected_at)} tarihinde kaydedildi.`
+    : "";
   return (
     <Panel
       current={HREF}
@@ -49,6 +57,13 @@ export default async function Page({ params }: PageProps<"/saglayicilar/[provide
       badge={<ProviderStatus summary={summary} />}
       actions={
         <>
+          {connection && (
+            <ProviderKey
+              provider={connection.provider}
+              isConnected={connection.is_connected}
+              models={summary.models}
+            />
+          )}
           <ProviderSwitch provider={provider} models={summary.models} />
           {canAdd(provider) && (
             <Button asChild>
@@ -60,7 +75,9 @@ export default async function Page({ params }: PageProps<"/saglayicilar/[provide
           )}
         </>
       }
-      description={provider === "fake" ? `${spent} Bu tutar gerçek para değil.` : spent}
+      description={
+        provider === "fake" ? `${spent} Bu tutar gerçek para değil.` : `${spent}${saved}`
+      }
     >
       {summary.models.length > 0 ? (
         <ProviderModels models={summary.models} usage={usage} />

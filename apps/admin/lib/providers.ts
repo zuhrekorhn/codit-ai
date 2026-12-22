@@ -1,11 +1,11 @@
 // Modelleri ve harcamalarını sağlayıcıya göre toplar. Servislerde sağlayıcıya göre bir özet yok.
-import type { AdminModel, ModelUsage } from "@codit/api-client";
+import type { AdminModel, ModelUsage, ProviderConnection } from "@codit/api-client";
 
 export type Provider = AdminModel["provider"];
 
-// Kartların sırası. Modeli olmasa da kartı görünenler.
+// Kartların sırası. Bunların anahtarı panelden girilir.
 const MAIN: Provider[] = ["openai", "anthropic", "google", "deepseek"];
-// Yalnızca modeli varsa görünür.
+// Anahtarı panelden girilmeyenler.
 const OTHERS: Provider[] = ["fal"];
 
 const COUNTED = ["total_cost", "unknown_cost_count", "request_count", "failed_count"] as const;
@@ -18,13 +18,16 @@ export type ProviderSummary = {
   activeCount: number;
   // Harcama okunamadıysa null.
   spending: Spending | null;
+  // Anahtarı kayıtlı mı. Okunamadıysa ya da anahtarı panelden girilmiyorsa null.
+  connection: ProviderConnection | null;
 };
 
-// usage null ise harcama okunamadı.
+// usage null ise harcama, connections null ise anahtarlar okunamadı.
 export function providerSummary(
   provider: Provider,
   catalog: AdminModel[],
   usage: ModelUsage[] | null,
+  connections: ProviderConnection[] | null,
 ): ProviderSummary {
   const models = catalog.filter((model) => model.provider === provider);
   const ids = new Set(models.map(({ id }) => id));
@@ -33,14 +36,19 @@ export function providerSummary(
     models,
     activeCount: models.filter(({ status }) => status === "active").length,
     spending: usage && total(usage.filter(({ model_id: id }) => id !== null && ids.has(id))),
+    connection: connections?.find((item) => item.provider === provider) ?? null,
   };
 }
 
-export function providerSummaries(catalog: AdminModel[], usage: ModelUsage[] | null) {
-  const used = new Set(catalog.map(({ provider }) => provider));
-  return [...MAIN, ...OTHERS.filter((provider) => used.has(provider))].map((provider) =>
-    providerSummary(provider, catalog, usage),
-  );
+// Ne modeli ne anahtarı olan sağlayıcının kartı çıkmaz, o "Sağlayıcı ekle" listesindedir.
+export function providerSummaries(
+  catalog: AdminModel[],
+  usage: ModelUsage[] | null,
+  connections: ProviderConnection[] | null,
+) {
+  return [...MAIN, ...OTHERS]
+    .map((provider) => providerSummary(provider, catalog, usage, connections))
+    .filter(({ models, connection }) => models.length > 0 || connection?.is_connected);
 }
 
 // Harcaması olmayan modelin sayıları 0'dır.
