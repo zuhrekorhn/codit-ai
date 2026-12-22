@@ -23,10 +23,7 @@ export function EvalDifferences({ baseline, challenger }: Props) {
         <h2 id="farklar" className="text-base font-semibold">
           Sonucu farklı olan sorular ({pairs.length})
         </h2>
-        <p className="text-sm text-muted-foreground">
-          Solda bugünkü seçeneğin, sağda adayın cevabı durur. Okunarak puanlanan sorular burada
-          yoktur.
-        </p>
+        <p className="text-sm text-muted-foreground">Okunarak puanlanan sorular burada yoktur.</p>
       </div>
       <ol className="divide-y rounded-xl border bg-card text-sm text-card-foreground empty:hidden">
         {pairs.map(({ first, second }) => (
@@ -52,6 +49,7 @@ export function EvalDifferences({ baseline, challenger }: Props) {
               <div className="mt-2 grid gap-4 lg:grid-cols-2">
                 {[first, second].map((answer, index) => (
                   <div key={index} className="min-w-0 border-l-2 pl-3">
+                    <p className="mb-1 font-medium">{index === 0 ? "Bugünkü seçenek" : "Aday"}</p>
                     <Markdown text={answer.answer ?? "Cevap alınamadı."} isStreaming={false} />
                   </div>
                 ))}

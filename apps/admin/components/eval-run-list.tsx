@@ -68,6 +68,7 @@ function RunRow({ run, names, isFake }: RowProps) {
         </time>
         <p className="md:hidden">
           {score}, {cost}
+          {isFake && " (sahte model, gerçek para değil)"}
         </p>
       </td>
       <td className="hidden md:table-cell">

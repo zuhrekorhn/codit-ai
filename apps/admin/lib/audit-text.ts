@@ -96,10 +96,15 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
   note: { label: "Not", format: asWritten },
   eval_note: { label: "Soru seti sonucu", format: asWritten },
   version: { label: "Yayındaki sürüm", format: asWritten },
+  model_id: { label: "Model", format: modelName },
+  eval_set: { label: "Set", format: asWritten },
+  system_prompt_version: { label: "Sistem promptu", format: asWritten },
+  max_cost: { label: "Üst sınır", format: usdText },
+  decision_count: { label: "Karar sayısı", format: asWritten },
 };
 
-// Ekranda işe yaramayan alanlar.
-const HIDDEN = ["price_id", "grant_id"];
+// Ekranda işe yaramayan alanlar. Okunan sınavlar okumanın sayfasından açılır.
+const HIDDEN = ["price_id", "grant_id", "baseline_run_id", "challenger_run_id"];
 
 // before ya da after yoksa alan o tarafta boştur.
 export type Change = { label: string; before?: string; after?: string };

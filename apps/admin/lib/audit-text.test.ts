@@ -118,3 +118,19 @@ test("sistem promptu işlemleri kendi adıyla, sürüm ve not alanlarıyla yazı
   ]);
   expect(changes(null, { note: "İlk sürüm" })).toEqual([{ label: "Not", after: "İlk sürüm" }]);
 });
+
+test("sınavın kaydı modelin adı ve dolarla yazılır, okunan sınavların kimliği yazılmaz", () => {
+  const started = {
+    eval_set: "tr-general-v1",
+    model_id: "m1",
+    max_cost: 10_000_000,
+    system_prompt_version: "v6",
+  };
+  expect(changes(null, started)).toEqual([
+    { label: "Model", after: "Birinci" },
+    { label: "Set", after: "tr-general-v1" },
+    { label: "Sistem promptu", after: "v6" },
+    { label: "Üst sınır", after: "0,10 $" },
+  ]);
+  expect(changes(null, { baseline_run_id: "r1", challenger_run_id: "r2" })).toEqual([]);
+});

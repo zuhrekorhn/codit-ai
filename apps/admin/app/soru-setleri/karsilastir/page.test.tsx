@@ -161,3 +161,13 @@ test("karşılaştırılamayan sınavlarda nedeni yazar", async () => {
   await open(() => problem(422, "validation_failed"));
   expect(screen.getByRole("alert").textContent).toMatch(/karşılaştırılamaz/);
 });
+
+test("bütün cevapları okunan sette puan ve farklar yazmaz", async () => {
+  const { baseline } = comparison();
+  const run = evalRun({ id: "r1", scored: { ...baseline.run.scored!, question_count: 0 } });
+  await ready({ baseline: { ...baseline, run } });
+
+  expect(screen.getByText(/bütün cevapları okunarak puanlanır/)).toBeDefined();
+  expect(screen.queryByRole("row", { name: /^Doğru/ })).toBeNull();
+  expect(screen.queryByRole("region", { name: /Sonucu farklı/ })).toBeNull();
+});
