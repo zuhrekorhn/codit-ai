@@ -117,7 +117,20 @@ const HIDDEN = ["price_id", "grant_id", "baseline_run_id", "challenger_run_id"];
 // before ya da after yoksa alan o tarafta boştur.
 export type Change = { label: string; before?: string; after?: string };
 
-export function changesOf({ before, after }: AuditLog, nameOf: NameOf): Change[] {
+type Values = Pick<AuditLog, "before" | "after">;
+
+// İki fiyatın farklı olan tutarları. Boş tutarın yerinde "Yok" yazar.
+export function priceDifference(old: PriceAmounts, now: PriceAmounts) {
+  const [before, after]: Record<string, unknown>[] = [{}, {}];
+  for (const name of Object.keys(now) as (keyof PriceAmounts)[]) {
+    if ((old[name] ?? null) === (now[name] ?? null)) continue;
+    before![name] = old[name];
+    after![name] = now[name];
+  }
+  return changesOf({ before: before!, after: after! }, String);
+}
+
+export function changesOf({ before, after }: Values, nameOf: NameOf): Change[] {
   // Düzenlemede boş değer de bilgidir: yedek model kaldırılmış olabilir.
   const isUpdate = before !== null && after !== null;
   const changed = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
