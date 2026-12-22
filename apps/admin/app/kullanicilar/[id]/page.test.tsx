@@ -91,6 +91,37 @@ test("hareketler sayfa sayfa gezilir", async () => {
   expect(hrefOf("Daha eski hareketler")).toBe(`/kullanicilar/${ID}?imlec=c%26d`);
 });
 
+test("hareketler tarihe ve türe göre süzülür, süzgeç sonraki sayfada kalır", async () => {
+  const page = () => Response.json({ items: [entry()], next_cursor: "c" });
+  const query = { baslangic: "2026-12-01", bitis: "2026-12-05", tur: "geri-alinan" };
+  const asked = await open({ [`${CREDITS}/credit-entries`]: page }, query);
+
+  expect(asked).toContain(
+    `${CREDITS}/credit-entries?limit=20&from=2026-12-01&to=2026-12-05&type=revoke`,
+  );
+  const hrefOf = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+  const filtered = `/kullanicilar/${ID}?baslangic=2026-12-01&bitis=2026-12-05&tur=geri-alinan`;
+  expect(hrefOf("Daha eski hareketler")).toBe(`${filtered}&imlec=c`);
+  // Süzgeç değişince sayfa hareketlerin olduğu yere iner.
+  expect(hrefOf("Bu ay")).toBe(`/kullanicilar/${ID}?aralik=bu-ay&tur=geri-alinan#hareketler`);
+});
+
+test("süzgece uyan hareket yoksa temizleme bağlantısı çıkar", async () => {
+  const empty = () => Response.json({ items: [], next_cursor: null });
+  await open({ [`${CREDITS}/credit-entries`]: empty }, { tur: "harcama" });
+
+  expect(screen.getByText(/Seçtiğin süzgeçlere uyan kayıt yok/)).toBeDefined();
+  expect(screen.queryByText(/Henüz hareket yok/)).toBeNull();
+});
+
+test("uygun olmayan tarihte hesap görünür, hareketlerin yerinde hata yazar", async () => {
+  await open({}, { baslangic: "2026-12-05", bitis: "2026-12-01" });
+
+  expect(screen.getByText("95,3 kredi")).toBeDefined();
+  expect(screen.getByRole("alert").textContent).toBe("Başlangıç tarihi bitişten sonra olamaz.");
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
 test("bozuk imleç hareketlerin başına döner", async () => {
   const bad = () => problem(422, "validation_failed");
   const opened = open({ [`${CREDITS}/credit-entries`]: bad }, { imlec: "bozuk" });

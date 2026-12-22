@@ -3,13 +3,18 @@ import type { AuditLog } from "@codit/api-client";
 import { logError } from "@codit/bff/log";
 
 import type { gatewayClient } from "./bff";
+import type { DateRange } from "./date-range";
+import type { BILLING_TOPICS, MODEL_TOPICS } from "./list-filters";
 import { type LoadFailure, loadFailureOf } from "./load-failure";
 
 const PAGE_SIZE = 50;
 
 type Client = ReturnType<typeof gatewayClient>;
 // Her servis kendi kaydını tutar (ADR 0008).
-export type AuditSource = "model" | "billing";
+export type AuditQuery = { range?: DateRange } & (
+  | { source: "model"; topic?: (typeof MODEL_TOPICS)[number]["value"] }
+  | { source: "billing"; topic?: (typeof BILLING_TOPICS)[number]["value"] }
+);
 
 type Page = { logs: AuditLog[]; nextCursor: string | null };
 // bad-cursor: adresteki imleç bozuk.
@@ -17,15 +22,19 @@ type LoadedLogs = ({ status: "ready" } & Page) | { status: LoadFailure | "bad-cu
 
 export async function loadAuditLogs(
   client: Client,
-  source: AuditSource,
+  wanted: AuditQuery,
   cursor?: string,
 ): Promise<LoadedLogs> {
-  const options = { params: { query: { limit: PAGE_SIZE, cursor } } };
+  const page = { limit: PAGE_SIZE, cursor, ...wanted.range };
   try {
     const { data, response } =
-      source === "model"
-        ? await client.GET("/v1/admin/model/audit-logs", options)
-        : await client.GET("/v1/admin/billing/audit-logs", options);
+      wanted.source === "model"
+        ? await client.GET("/v1/admin/model/audit-logs", {
+            params: { query: { ...page, topic: wanted.topic } },
+          })
+        : await client.GET("/v1/admin/billing/audit-logs", {
+            params: { query: { ...page, topic: wanted.topic } },
+          });
     if (data) return { status: "ready", logs: data.items, nextCursor: data.next_cursor };
     if (response.status === 422) return { status: "bad-cursor" };
     return { status: loadFailureOf(response) };
