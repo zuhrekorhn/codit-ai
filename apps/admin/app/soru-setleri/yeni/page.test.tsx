@@ -71,10 +71,17 @@ async function open() {
         model({
           id: "m1",
           display_name: "Luna",
+          provider: "openai",
           gateway_model_name: "luna",
           reasoning_effort: "low",
         }),
-        model({ id: "m2", display_name: "Terra", gateway_model_name: "terra", status: "test" }),
+        model({
+          id: "m2",
+          display_name: "Terra",
+          provider: "openai",
+          gateway_model_name: "terra",
+          status: "test",
+        }),
         model({ id: "m3", display_name: "Eski", status: "inactive" }),
         imageModel({ display_name: "Görsel" }),
       ],

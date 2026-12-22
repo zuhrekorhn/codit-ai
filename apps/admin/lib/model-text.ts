@@ -13,6 +13,7 @@ export const PROVIDER_TEXT: Record<AdminModel["provider"], string> = {
   google: "Google",
   deepseek: "DeepSeek",
   fal: "fal.ai",
+  fake: "Sahte sağlayıcı",
 };
 
 type Effort = AdminModel["reasoning_effort"];
@@ -30,10 +31,8 @@ export const UNSET_EFFORT = "unset";
 
 export const effortText = (effort: Effort) => (effort ? EFFORT_TEXT[effort] : NO_EFFORT);
 
-// Sahte modeller infra/litellm/config.yaml'da fake- ile başlar. İstekleri dışarı çıkmaz, tutarları
-// yalnızca denemek içindir.
-export const isFake = ({ gateway_model_name: name }: Pick<AdminModel, "gateway_model_name">) =>
-  name.startsWith("fake-");
+// Sahte modellerin istekleri dışarı çıkmaz, tutarları yalnızca denemek içindir.
+export const isFake = ({ provider }: Pick<AdminModel, "provider">) => provider === "fake";
 
 export const KIND_TEXT: Record<AdminModel["kind"], string> = {
   text: "Metin",

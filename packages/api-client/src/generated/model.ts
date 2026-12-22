@@ -876,8 +876,11 @@ export interface components {
             id: string;
             code: string;
             display_name: string;
-            /** @enum {string} */
-            provider: "anthropic" | "openai" | "google" | "deepseek" | "fal";
+            /**
+             * @description `fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir.
+             * @enum {string}
+             */
+            provider: "anthropic" | "openai" | "google" | "deepseek" | "fal" | "fake";
             /** @enum {string} */
             gateway: "litellm" | "fal";
             gateway_model_name: string;
@@ -1299,8 +1302,11 @@ export interface components {
             /** @example claude-sonnet */
             code: string;
             display_name: string;
-            /** @enum {string} */
-            provider: "anthropic" | "openai" | "google" | "deepseek" | "fal";
+            /**
+             * @description `fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir.
+             * @enum {string}
+             */
+            provider: "anthropic" | "openai" | "google" | "deepseek" | "fal" | "fake";
             /** @enum {string} */
             kind: "text" | "image" | "video";
             /**
@@ -1858,8 +1864,11 @@ export interface operations {
                     /** @description Sabit ad; sonradan değişmez. */
                     code: string;
                     display_name: string;
-                    /** @enum {string} */
-                    provider: "anthropic" | "openai" | "google" | "deepseek" | "fal";
+                    /**
+                     * @description `fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir.
+                     * @enum {string}
+                     */
+                    provider: "anthropic" | "openai" | "google" | "deepseek" | "fal" | "fake";
                     /** @enum {string} */
                     gateway: "litellm" | "fal";
                     gateway_model_name: string;

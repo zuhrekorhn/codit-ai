@@ -49,7 +49,12 @@ async function open(items: EvalRun[], { runs, models, imlec }: Answers = {}) {
       return runs?.() ?? Response.json({ items, next_cursor: "c&d" });
     }
     if (pathname === "/v1/admin/eval-sets") return Response.json({ items: [], budget: BUDGET });
-    const real = model({ id: "m1", display_name: "Luna", gateway_model_name: "gpt-6-luna" });
+    const real = model({
+      id: "m1",
+      display_name: "Luna",
+      provider: "openai",
+      gateway_model_name: "gpt-6-luna",
+    });
     return models?.() ?? Response.json({ items: [real, model({ id: "m2" })] });
   };
   const query = imlec === undefined ? {} : { imlec };

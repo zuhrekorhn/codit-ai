@@ -71,7 +71,7 @@ def test_model_fiyati_ve_kurallariyla_okunur(admin_client: TestClient) -> None:
         "id": str(FAKE_MODEL_ID),
         "code": "fake-chat",
         "display_name": "Örnek model",
-        "provider": "openai",
+        "provider": "fake",
         "gateway": "litellm",
         "gateway_model_name": "fake-chat",
         "kind": "text",

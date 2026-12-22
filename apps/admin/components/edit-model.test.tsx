@@ -87,7 +87,14 @@ test.each([
 
 test("arama ücreti girilmiş OpenAI modelinde arama açılır", async () => {
   send.mockResolvedValue(Response.json(model()));
-  render(<EditModel model={model({ current_price: price({ web_search_per_call: 1_000_000 }) })} />);
+  render(
+    <EditModel
+      model={model({
+        provider: "openai",
+        current_price: price({ web_search_per_call: 1_000_000 }),
+      })}
+    />,
+  );
   fireEvent.click(screen.getByRole("checkbox", { name: "İnternette arama (web_search)" }));
   save();
 

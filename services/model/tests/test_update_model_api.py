@@ -99,6 +99,8 @@ def test_arama_yetenegi_yalnizca_arama_fiyati_varken_acilir(
     admin_client: TestClient, active: str, engine: Engine
 ) -> None:
     change = {"capabilities": ["web_search"]}
+    with engine.begin() as connection:
+        connection.execute(update(models).values(provider="openai"))
     refused = admin_client.patch(active, json=change)
     assert _code(refused) == (422, "validation_failed")
     assert refused.json()["errors"] == [{"field": "capabilities", "code": "invalid"}]

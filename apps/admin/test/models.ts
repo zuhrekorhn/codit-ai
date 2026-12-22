@@ -41,7 +41,7 @@ export function model(changes: Partial<AdminModel> = {}): AdminModel {
     id: "5e1d0000-0000-4000-8000-000000000001",
     code: "fake-chat",
     display_name: "Sahte model",
-    provider: "openai",
+    provider: "fake",
     gateway: "litellm",
     gateway_model_name: "fake-chat",
     kind: "text",

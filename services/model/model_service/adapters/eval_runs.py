@@ -8,7 +8,7 @@ from codit_platform.audit import write_audit_log
 from sqlalchemy import Row, Select, case, func, insert, select, text, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from model_service.adapters.tables import audit_logs, eval_answers, eval_runs
+from model_service.adapters.tables import audit_logs, eval_answers, eval_runs, models
 from model_service.domain.eval_run import (
     ACTIVE,
     EvalAnswer,
@@ -69,7 +69,13 @@ class SqlEvalRuns:
         self._engine = engine
 
     async def start(
-        self, actor: Actor, request: RunRequest, run: NewRun, *, since: datetime, monthly_limit: int
+        self,
+        actor: Actor,
+        request: RunRequest,
+        run: NewRun,
+        *,
+        since: datetime,
+        monthly_limit: int | None,
     ) -> EvalRun:
         async with AsyncSession(self._engine) as session, session.begin():
             await session.execute(_LOCK)
@@ -178,13 +184,20 @@ async def _earlier(session: AsyncSession, actor: Actor, request: RunRequest) -> 
 
 
 async def _spending(session: AsyncSession, since: datetime) -> EvalSpending:
-    spent = select(func.coalesce(func.sum(_answers.cost), 0)).where(_answers.asked_at >= since)
+    # Sahte modellerin tutarı gerçek para değildir.
+    is_real = _runs.model_id.in_(select(models.c.id).where(models.c.provider != "fake"))
+    spent = (
+        select(func.coalesce(func.sum(_answers.cost), 0))
+        .select_from(eval_answers)
+        .join(eval_runs, _runs.id == _answers.run_id)
+        .where(_answers.asked_at >= since, is_real)
+    )
     left = _runs.max_cost - func.coalesce(_TOTALS.c.cost, 0)
     reserved = (
         select(func.coalesce(func.sum(case((left > 0, left), else_=0)), 0))
         .select_from(eval_runs)
         .outerjoin(_TOTALS, _TOTALS.c.run_id == _runs.id)
-        .where(_runs.status.in_(ACTIVE))
+        .where(_runs.status.in_(ACTIVE), is_real)
     )
     # bigint toplamı numeric döner, tutar tam sayı kalmalı.
     return EvalSpending(

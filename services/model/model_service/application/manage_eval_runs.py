@@ -106,9 +106,8 @@ class ManageEvalRuns:
             max_cost=wanted.max_cost,
         )
         since = month_start(self._clock())
-        return await self._runs.start(
-            actor, request, run, since=since, monthly_limit=self.limits.monthly
-        )
+        monthly_limit = None if model.provider == "fake" else self.limits.monthly
+        return await self._runs.start(actor, request, run, since=since, monthly_limit=monthly_limit)
 
     async def estimate(self, wanted: WantedRun) -> EvalEstimate:
         eval_set = self._set(wanted.eval_set)

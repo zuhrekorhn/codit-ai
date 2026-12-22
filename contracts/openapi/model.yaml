@@ -154,7 +154,7 @@ paths:
               properties:
                 code: { type: string, pattern: "^[a-z0-9][a-z0-9-]*$", maxLength: 64, description: Sabit ad; sonradan değişmez. }
                 display_name: { type: string, minLength: 1, maxLength: 100 }
-                provider: { type: string, enum: [anthropic, openai, google, deepseek, fal] }
+                provider: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake], description: "`fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir." }
                 gateway: { type: string, enum: [litellm, fal] }
                 gateway_model_name: { type: string, minLength: 1 }
                 kind: { type: string, enum: [text, image, video] }
@@ -1604,7 +1604,7 @@ components:
         id: { type: string, format: uuid }
         code: { type: string }
         display_name: { type: string }
-        provider: { type: string, enum: [anthropic, openai, google, deepseek, fal] }
+        provider: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake], description: "`fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir." }
         gateway: { type: string, enum: [litellm, fal] }
         gateway_model_name: { type: string }
         kind: { type: string, enum: [text, image, video] }
@@ -2096,7 +2096,7 @@ components:
         id: { type: string, format: uuid }
         code: { type: string, examples: [claude-sonnet] }
         display_name: { type: string }
-        provider: { type: string, enum: [anthropic, openai, google, deepseek, fal] }
+        provider: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake], description: "`fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir." }
         kind: { type: string, enum: [text, image, video] }
         capabilities: { type: array, items: { type: string }, examples: [[vision, tools, long_context]] }
         context_window: { type: [integer, "null"], minimum: 1 }

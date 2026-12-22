@@ -163,7 +163,7 @@ Tahminde metin için 500 token ayrılır. Bu paya sığmayan metin kaydedilemez.
 
 Yönetici `POST /v1/admin/eval-runs` ile bir seti bir modele sordurur (#250). Uç yalnızca sınavı sıraya koyar. Soruları `model-worker` sorar, kodu `application/run_evals.py` dosyasındadır. En fazla 4 sınav birlikte yürür ve hepsi birden en fazla 10 soru sorar, çünkü sağlayıcının hız sınırını kullanıcılarla paylaşırlar.
 
-- **Harcama sınırı:** Yönetici her sınava bir tutar verir. Soru sorulmadan önce en yüksek tutarı ayrılır, cevap gelince gerçek tutarla değişir. Kalan pay bir soruya yetmezse sınav `budget_reached` olur. Bir sınavın ve bir ayın üst sınırı `MODEL_EVAL_RUN_LIMIT` ve `MODEL_EVAL_MONTHLY_LIMIT` ayarlarındadır, varsayılanları 2 ve 10 dolardır.
+- **Harcama sınırı:** Yönetici her sınava bir tutar verir. Soru sorulmadan önce en yüksek tutarı ayrılır, cevap gelince gerçek tutarla değişir. Kalan pay bir soruya yetmezse sınav `budget_reached` olur. Bir sınavın ve bir ayın üst sınırı `MODEL_EVAL_RUN_LIMIT` ve `MODEL_EVAL_MONTHLY_LIMIT` ayarlarındadır, varsayılanları 2 ve 10 dolardır.Sahte modelle yapılan sınav aylık sınırdan düşmez.
 - **Süreç ölürse:** Her soru istekten önce veritabanına yazılır. Süreç yeniden açılınca sınav kaldığı yerden sürer. Cevabı gelmemiş soru bir kez daha sorulur. İlk isteğin ücreti bilinmediği için en yüksek tutarıyla sayılmaya devam eder.
 - **Hatalar:** Hız sınırı, zaman aşımı ve sağlayıcı hatası alan soru bir kez daha sorulur. Anahtar ya da model adı yanlışsa sınav `failed` olur. Üst üste 10 soru ücreti belirsiz bir hatayla biterse de `failed` olur, yoksa çökmüş bir sağlayıcı sınavın bütün payını bitirirdi.
 - **Kapanış:** Worker kapanırken yeni soru sormaz ve yoldaki cevapları 30 saniye bekler.
