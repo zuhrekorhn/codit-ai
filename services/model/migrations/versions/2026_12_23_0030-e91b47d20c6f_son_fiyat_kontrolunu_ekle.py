@@ -21,6 +21,7 @@ def upgrade() -> None:
         "tbl_model_price_checks",
         sa.Column("id", sa.Integer(), autoincrement=False, nullable=False),
         sa.Column("checked_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("unlisted_model_ids", sa.ARRAY(sa.UUID()), nullable=False),
         sa.CheckConstraint("id = 1", name=op.f("ck_tbl_model_price_checks_single_row")),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_tbl_model_price_checks")),
     )

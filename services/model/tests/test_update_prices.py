@@ -93,13 +93,13 @@ class _Changes:
         self._broken = broken
         self.written: list[tuple[object, ...]] = []
         self.marked = asyncio.Event()
-        self.checks = 0
+        self.checks: list[Sequence[uuid.UUID]] = []
 
     async def watched(self) -> Sequence[WatchedPrice]:
         return self._watched
 
-    async def mark_checked(self) -> None:
-        self.checks += 1
+    async def mark_checked(self, unlisted: Sequence[uuid.UUID]) -> None:
+        self.checks.append(unlisted)
 
     async def mark_same(self, watched: WatchedPrice) -> bool:
         if watched.model_id == self._broken:
@@ -140,7 +140,7 @@ def test_ayni_fiyat_isaretlenir_ve_ikinci_kaynaga_gidilmez() -> None:
     second, changes = _Second(), _Changes(_watched())
     asyncio.run(_run(_Source(_known(OLD)), second, changes))
     assert (changes.written, second.asked) == ([("same",)], [])
-    assert changes.checks == 1
+    assert changes.checks == [[]]
 
 
 def test_olagan_degisiklik_hemen_kaydedilir() -> None:
@@ -179,7 +179,7 @@ def test_yazma_kapaliyken_her_degisiklik_yoneticiye_sorulur(listed: PriceAmounts
 def test_eski_listeyle_karsilastirma_yapilmaz() -> None:
     changes = _Changes(_watched())
     asyncio.run(_run(_Source(_known(USUAL), is_remote=False), _Second(), changes))
-    assert (changes.written, changes.checks) == ([], 0)
+    assert (changes.written, changes.checks) == ([], [])
 
 
 @pytest.mark.parametrize(
@@ -191,10 +191,11 @@ def test_eski_listeyle_karsilastirma_yapilmaz() -> None:
         dataclasses.replace(_known(USUAL), kind="image"),
     ],
 )
-def test_fiyati_okunamayan_modele_dokunulmaz(known: KnownModel) -> None:
-    changes = _Changes(_watched())
+def test_fiyati_okunamayan_modele_dokunulmaz_ve_adi_bildirilir(known: KnownModel) -> None:
+    watched = _watched()
+    changes = _Changes(watched)
     asyncio.run(_run(_Source(known), _Second(), changes))
-    assert changes.written == []
+    assert (changes.written, changes.checks) == ([], [[watched.model_id]])
 
 
 def test_bir_modelin_hatasi_digerini_durdurmaz() -> None:

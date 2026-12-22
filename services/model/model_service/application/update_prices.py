@@ -6,11 +6,13 @@ kararı yazdırır.
 
 import asyncio
 import logging
+import uuid
 from collections.abc import Callable
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 
 from model_service.domain.known_model import (
+    KnownKind,
     KnownModel,
     PriceSourceUnreachableError,
     bare_name,
@@ -68,36 +70,32 @@ class UpdatePrices:
         listed = {
             (model.provider, bare_name(model.gateway_model_name)): model for model in known.models
         }
+        unlisted: list[uuid.UUID] = []
         for watched in await self._changes.watched():
             found = listed.get((watched.provider, bare_name(watched.gateway_model_name)))
+            price = _price_of(found, watched.kind)
+            if found is None or price is None:
+                unlisted.append(watched.model_id)
+                continue
             try:
-                await self._compare(watched, found)
+                await self._compare(watched, found.gateway_model_name, price)
             except Exception as error:
                 # Bir modelin sorunu diğerlerinin fiyatını durdurmaz.
                 logger.error(
                     "price_update.model_failed",
                     extra={"model_id": str(watched.model_id), "error": type(error).__name__},
                 )
-        await self._changes.mark_checked()
+        await self._changes.mark_checked(unlisted)
         return True
 
-    async def _compare(self, watched: WatchedPrice, found: KnownModel | None) -> None:
-        if (
-            found is None
-            or found.price is None
-            or not found.is_price_complete
-            or found.kind != watched.kind
-        ):
-            logger.warning("price_update.unreadable", extra={"model_id": str(watched.model_id)})
-            return
-        price = found.price
+    async def _compare(self, watched: WatchedPrice, name: str, price: PriceAmounts) -> None:
         look = first_look(watched.against(price))
         if look == "same":
             await self._changes.mark_same(watched)
         elif look == "apply":
             await self._apply(watched, price, None)
         elif look == "check":
-            await self._check(watched, found.gateway_model_name, price)
+            await self._check(watched, name, price)
         elif look == "ask":
             await self._changes.hold(watched, price, None, "asking")
 
@@ -124,3 +122,10 @@ class UpdatePrices:
         # second yalnızca fiyatı doğruladıysa buraya gelir.
         if await self._changes.apply(watched, price, second, is_confirmed=second is not None):
             logger.info("price_update.applied", extra={"model_id": str(watched.model_id)})
+
+
+def _price_of(found: KnownModel | None, kind: KnownKind) -> PriceAmounts | None:
+    """Listedeki fiyat. Model yoksa ya da fiyatı bizim alanlarımıza tam çevrilemediyse None."""
+    if found is None or found.kind != kind or not found.is_price_complete:
+        return None
+    return found.price

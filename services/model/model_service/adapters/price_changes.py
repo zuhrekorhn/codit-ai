@@ -32,11 +32,13 @@ class SqlPriceChanges:
         async with AsyncSession(self._engine) as session:
             return await _watched(session)
 
-    async def mark_checked(self) -> None:
-        now = {"checked_at": func.now()}
-        statement = upsert(price_checks).values(id=1, **now)
+    async def mark_checked(self, unlisted: Sequence[uuid.UUID]) -> None:
+        check = {"checked_at": func.now(), "unlisted_model_ids": list(unlisted)}
+        statement = upsert(price_checks).values(id=1, **check)
         async with AsyncSession(self._engine) as session, session.begin():
-            await session.execute(statement.on_conflict_do_update(index_elements=["id"], set_=now))
+            await session.execute(
+                statement.on_conflict_do_update(index_elements=["id"], set_=check)
+            )
 
     async def mark_same(self, watched: WatchedPrice) -> bool:
         async with self._unchanged(watched) as session:

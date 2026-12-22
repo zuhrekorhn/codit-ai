@@ -101,6 +101,7 @@ erDiagram
     tbl_model_price_checks {
         int id PK "hep 1"
         timestamptz checked_at
+        uuid_array unlisted_model_ids
     }
     tbl_routing_rules {
         uuid id PK
@@ -305,7 +306,7 @@ Kurallar:
 
 ### `tbl_model_price_checks` — son fiyat kontrolü
 
-Tek satırı vardır (`id = 1`, CHECK). `checked_at` fiyatların güncel listeyle en son karşılaştırıldığı andır. Karşılaştırma bir gün boyunca yapılamazsa Dashboard bunu söyler.
+Tek satırı vardır (`id = 1`, CHECK). `checked_at` fiyatların güncel listeyle en son karşılaştırıldığı andır. `unlisted_model_ids` o sırada fiyatı listede bulunamayan modellerin kimlikleridir. Karşılaştırma bir gün boyunca yapılamazsa ya da bir modelin fiyatı bulunamazsa Dashboard bunu söyler.
 
 ### `tbl_model_image_options` — görsel modelinin boyut tablosu
 

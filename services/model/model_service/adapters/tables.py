@@ -233,6 +233,8 @@ price_checks = Table(
     metadata,
     Column("id", Integer, primary_key=True, autoincrement=False),
     Column("checked_at", DateTime(timezone=True), nullable=False),
+    # Fiyatı listede bulunamayan ya da okunamayan modeller.
+    Column("unlisted_model_ids", ARRAY(UUID(as_uuid=True)), nullable=False),
     CheckConstraint("id = 1", name="single_row"),
 )
 

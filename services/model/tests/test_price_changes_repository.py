@@ -112,10 +112,11 @@ async def test_listeyle_ayni_gorulen_fiyat_isaretlenir(changes: SqlPriceChanges)
 
 
 async def test_son_kontrol_tek_satirda_durur(changes: SqlPriceChanges, engine: AsyncEngine) -> None:
-    await changes.mark_checked()
-    await changes.mark_checked()
+    await changes.mark_checked([])
+    await changes.mark_checked([MODEL_ID])
     async with engine.connect() as connection:
-        assert len((await connection.execute(select(price_checks))).all()) == 1
+        (row,) = (await connection.execute(select(price_checks))).all()
+    assert row.unlisted_model_ids == [MODEL_ID]
 
 
 async def test_yeni_fiyat_kaydi_ve_denetimiyle_yazilir(
