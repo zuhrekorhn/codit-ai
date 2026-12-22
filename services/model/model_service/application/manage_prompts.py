@@ -1,7 +1,12 @@
 """Admin'in sistem promptunun sürümlerini yönetmesi."""
 
 from model_service.domain.managed_model import Actor, InvalidFieldError
-from model_service.domain.system_prompt import BlankPromptError, PromptVersion, checked_text
+from model_service.domain.system_prompt import (
+    BlankPromptError,
+    PromptVersion,
+    checked_search_text,
+    checked_text,
+)
 from model_service.ports.managed_prompts import ManagedPrompts
 
 
@@ -15,12 +20,15 @@ class ManagePrompts:
     async def one(self, number: int) -> PromptVersion:
         return await self._prompts.one(number)
 
-    async def create(self, actor: Actor, text: str, note: str) -> PromptVersion:
+    async def create(
+        self, actor: Actor, text: str, search_text: str | None, note: str
+    ) -> PromptVersion:
         try:
             text = checked_text(text)
         except BlankPromptError:
             raise InvalidFieldError("text") from None
-        return await self._prompts.create(actor, text, _filled(note, "note"))
+        search_text = checked_search_text(search_text)
+        return await self._prompts.create(actor, text, search_text, _filled(note, "note"))
 
     async def note_eval(self, actor: Actor, number: int, eval_note: str) -> PromptVersion:
         return await self._prompts.note_eval(actor, number, _filled(eval_note, "eval_note"))

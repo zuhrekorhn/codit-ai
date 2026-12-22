@@ -8,7 +8,7 @@ from model_service.domain.system_prompt import SystemPrompt, version_label
 
 # Yayındaki sürüm, id'si en büyük yayın satırıdır.
 LIVE = (
-    select(system_prompts.c.version, system_prompts.c.text)
+    select(system_prompts.c.version, system_prompts.c.text, system_prompts.c.search_text)
     .join(
         system_prompt_publications,
         system_prompt_publications.c.version == system_prompts.c.version,
@@ -25,4 +25,6 @@ class SqlLivePrompt:
     async def live(self) -> SystemPrompt | None:
         async with AsyncSession(self._engine) as session:
             row = (await session.execute(LIVE)).one_or_none()
-        return None if row is None else SystemPrompt(version_label(row.version), row.text)
+        if row is None:
+            return None
+        return SystemPrompt(version_label(row.version), row.text, row.search_text)

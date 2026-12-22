@@ -2,22 +2,64 @@
 
 Sürümleri veritabanında durur ve panelden yönetilir (#344). Sürümün numarası tam sayıdır, dışarıya
 yalnızca bu dosyadaki version_label ile v1, v2 biçiminde çıkar. Kullanım kaydı da bu biçimi tutar.
+
+Sürümün ikinci metni arama bölümüdür (ADR 0017). Model internette arayabildiğinde sona eklenir.
 """
 
 import re
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 
-from model_service.domain.pricing import SYSTEM_PROMPT_TOKENS, estimate_message_tokens
+from model_service.domain.pricing import (
+    SEARCH_PROMPT_TOKENS,
+    SYSTEM_PROMPT_TOKENS,
+    estimate_message_tokens,
+)
 
 _LABEL = re.compile(r"v([1-9][0-9]*)")
+
+# Arama bölümünde bugünün tarihinin yazılacağı yer.
+DATE_PLACEHOLDER = "{tarih}"
+# Yazılışı en uzun tarih. Bölüm bununla sayılır, gerçek tarih girince payı aşmaz.
+LONGEST_DATE = "30 Ağustos 2028 Çarşamba"
+_MONTHS = [
+    "Ocak",
+    "Şubat",
+    "Mart",
+    "Nisan",
+    "Mayıs",
+    "Haziran",
+    "Temmuz",
+    "Ağustos",
+    "Eylül",
+    "Ekim",
+    "Kasım",
+    "Aralık",
+]
+_DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 
 
 @dataclass(frozen=True)
 class SystemPrompt:
     version: str
     text: str
+    # None ise bu sürümle arama yapılmaz: model web sayfasındaki talimata karşı uyarılmamış olurdu.
+    search_text: str | None = None
+
+
+def with_search(prompt: SystemPrompt, today: date) -> SystemPrompt:
+    """Arama açıkken modele giden metin. Kullanım kaydında v3+search diye görünür."""
+    if prompt.search_text is None:
+        raise ValueError(f"{prompt.version} has no search section")
+    section = prompt.search_text.replace(DATE_PLACEHOLDER, date_text(today))
+    return SystemPrompt(f"{prompt.version}+search", f"{prompt.text}\n\n{section}")
+
+
+def date_text(day: date) -> str:
+    """Örneğin "22 Aralık 2026 Salı". Gün adı, "geçen cuma" gibi sorularda işe yarar."""
+    return f"{day.day} {_MONTHS[day.month - 1]} {day.year} {_DAYS[day.weekday()]}"
 
 
 class BlankPromptError(Exception):
@@ -27,18 +69,20 @@ class BlankPromptError(Exception):
 class PromptTooLongError(Exception):
     """Metin, tahminin sistem promptu için ayırdığı paya sığmıyor."""
 
-    def __init__(self, tokens: int, max_tokens: int) -> None:
-        super().__init__(f"{tokens} > {max_tokens}")
+    def __init__(self, field: Literal["text", "search_text"], tokens: int, max_tokens: int) -> None:
+        super().__init__(f"{field}: {tokens} > {max_tokens}")
+        self.field = field
         self.tokens = tokens
         self.max_tokens = max_tokens
 
 
 @dataclass(frozen=True)
 class PromptVersion:
-    """Panelin gördüğü sürüm. Metin ve not değişmez, eval_note yayına kadar yazılabilir."""
+    """Panelin gördüğü sürüm. Metinler ve not değişmez, eval_note yayına kadar yazılabilir."""
 
     number: int
     text: str
+    search_text: str | None
     note: str
     eval_note: str | None
     created_by: uuid.UUID | None
@@ -54,6 +98,10 @@ class PromptVersion:
     @property
     def tokens(self) -> int:
         return prompt_tokens(self.text)
+
+    @property
+    def search_tokens(self) -> int | None:
+        return None if self.search_text is None else search_tokens(self.search_text)
 
 
 class PromptNotFoundError(Exception):
@@ -92,18 +140,37 @@ def checked_text(text: str) -> str:
     Pay aşılırsa tahmin bu metni kapsamaz ve rezerv gerçek maliyetten düşük kalır. Bu yüzden
     sayım, tahminin kullandığı fonksiyonla yapılır.
     """
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = _one_line_ending(text)
     if not text.strip():
         raise BlankPromptError
     tokens = prompt_tokens(text)
     if tokens > SYSTEM_PROMPT_TOKENS:
-        raise PromptTooLongError(tokens, SYSTEM_PROMPT_TOKENS)
+        raise PromptTooLongError("text", tokens, SYSTEM_PROMPT_TOKENS)
+    return text
+
+
+def checked_search_text(text: str | None) -> str | None:
+    """Arama bölümünün aynı denetimi. Boş bölüm hata değildir, sürümde arama yok demektir."""
+    text = _one_line_ending(text or "")
+    if not text.strip():
+        return None
+    tokens = search_tokens(text)
+    if tokens > SEARCH_PROMPT_TOKENS:
+        raise PromptTooLongError("search_text", tokens, SEARCH_PROMPT_TOKENS)
     return text
 
 
 def prompt_tokens(text: str) -> int:
     """Metnin tahminde tuttuğu token sayısı. Satır sonu \\r\\n de olsa \\n gibi sayılır."""
-    return estimate_message_tokens(text.replace("\r\n", "\n").replace("\r", "\n"))
+    return estimate_message_tokens(_one_line_ending(text))
+
+
+def search_tokens(text: str) -> int:
+    return prompt_tokens(text.replace(DATE_PLACEHOLDER, LONGEST_DATE))
+
+
+def _one_line_ending(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def version_label(number: int) -> str:

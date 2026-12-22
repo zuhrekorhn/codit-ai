@@ -67,8 +67,8 @@ async def test_yayindaki_surum_en_son_eklenen_yayin_satiridir(engine: AsyncEngin
         await connection.execute(
             insert(system_prompts),
             [
-                {"version": 1, "text": "Bir", "note": "n"},
-                {"version": 2, "text": "İki", "note": "n"},
+                {"version": 1, "text": "Bir", "search_text": "Ara", "note": "n"},
+                {"version": 2, "text": "İki", "search_text": None, "note": "n"},
             ],
         )
         # v2 yayına girdi, sonra v1'e geri dönüldü.
@@ -76,4 +76,4 @@ async def test_yayindaki_surum_en_son_eklenen_yayin_satiridir(engine: AsyncEngin
             insert(system_prompt_publications), [{"version": 1}, {"version": 2}, {"version": 1}]
         )
 
-    assert await SqlLivePrompt(engine).live() == SystemPrompt("v1", "Bir")
+    assert await SqlLivePrompt(engine).live() == SystemPrompt("v1", "Bir", "Ara")

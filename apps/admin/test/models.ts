@@ -125,9 +125,11 @@ export function systemPrompt(changes: Partial<SystemPrompt> = {}): SystemPrompt 
   return {
     version: "v1",
     text: "Kısa ve doğru cevap ver.",
+    search_text: null,
     note: "İlk sürüm",
     eval_note: null,
     tokens: 23,
+    search_tokens: null,
     is_live: false,
     was_live: false,
     created_by: null,

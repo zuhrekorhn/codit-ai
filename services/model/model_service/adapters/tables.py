@@ -201,6 +201,8 @@ system_prompts = Table(
     metadata,
     Column("version", Integer, primary_key=True, autoincrement=False),
     Column("text", Text, nullable=False),
+    # Arama bölümü. Boşsa bu sürüm yayındayken arama yapılmaz.
+    Column("search_text", Text),
     Column("note", Text, nullable=False),
     Column("eval_note", Text),
     Column("created_by", UUID(as_uuid=True)),

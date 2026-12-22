@@ -1,5 +1,7 @@
 // İki sürümün satır farkı. Rengin yanında + ve - işaretleri de durur, fark renksiz de okunur.
 // Değişikliğin uzağındaki ortak satırlar "… satır aynı" diye tek satıra iner.
+import type { SystemPrompt } from "@codit/api-client";
+
 import { aroundChanges, lineDiff } from "@/lib/line-diff";
 
 const LOOK = {
@@ -13,7 +15,21 @@ const SPOKEN = { same: "", added: "Eklendi: ", removed: "Çıkarıldı: " };
 // Değişikliğin üstünde ve altında kalan ortak satır sayısı.
 const CONTEXT = 2;
 
-export function PromptDiff({ before, after }: { before: string; after: string }) {
+// Sürümün iki metninin farkı. Arama bölümü iki sürümde de yoksa yazılmaz.
+export function VersionDiff({ before, after }: { before: SystemPrompt; after: SystemPrompt }) {
+  const hasSearch = before.search_text !== null || after.search_text !== null;
+  if (!hasSearch) return <PromptDiff before={before.text} after={after.text} />;
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      <h3 className="font-medium">Metnin farkı</h3>
+      <PromptDiff before={before.text} after={after.text} />
+      <h3 className="font-medium">Arama bölümünün farkı</h3>
+      <PromptDiff before={before.search_text ?? ""} after={after.search_text ?? ""} />
+    </div>
+  );
+}
+
+function PromptDiff({ before, after }: { before: string; after: string }) {
   const diff = lineDiff(before, after);
   if (diff.every(({ kind }) => kind === "same")) return <p>Metinler aynı.</p>;
   return (

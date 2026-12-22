@@ -6,11 +6,11 @@ import { useRef, useState } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
-import { budgetText } from "@/lib/prompt-text";
+import { budgetText, NO_SEARCH } from "@/lib/prompt-text";
 import { publishPrompt } from "@/lib/save-prompt";
 
 import { ConfirmDialog } from "./confirm-dialog";
-import { PromptDiff } from "./prompt-diff";
+import { VersionDiff } from "./prompt-diff";
 
 type Props = { prompt: SystemPrompt; live: SystemPrompt | undefined; maxTokens: number };
 
@@ -57,10 +57,14 @@ export function PublishPrompt({ prompt, live, maxTokens }: Props) {
               <dt className="text-muted-foreground">Uzunluk</dt>
               <dd>{budgetText(prompt.tokens, maxTokens)}</dd>
             </div>
+            <div>
+              <dt className="text-muted-foreground">İnternette arama</dt>
+              <dd>{prompt.search_text === null ? NO_SEARCH : "Arama bölümü var."}</dd>
+            </div>
           </dl>
           {live && (
             <div className="max-h-64 overflow-y-auto">
-              <PromptDiff before={live.text} after={prompt.text} />
+              <VersionDiff before={live} after={prompt} />
             </div>
           )}
         </ConfirmDialog>

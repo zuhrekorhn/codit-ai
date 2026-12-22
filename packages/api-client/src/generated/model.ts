@@ -363,6 +363,7 @@ export interface paths {
          * Yeni sürüm kaydeder, yayına almaz (admin)
          * @description Numara bir öncekinden bir fazladır, arada boşluk kalmaz. Kaydedilen sürüm değişmez ve silinmez. Yayına almak ayrı bir adımdır (adminPublishSystemPrompt).
          *     Metindeki satır sonları kaydetmeden önce \n olur. Yalnızca boşluktan oluşan metin 422 validation_failed döner. Metin, tahminin ayırdığı paya sığmalıdır, sığmazsa 422 prompt_too_long döner. Token sayısı tahminle aynı formülle hesaplanır: 10 + metnin UTF-8 bayt sayısının yarısı, yukarı yuvarlanır.
+         *     search_text arama bölümüdür (ADR 0017). Model internette arayabildiğinde metnin sonuna eklenir. İçindeki {tarih} yazısının yerine o günün tarihi girer. Boş bırakılırsa null olur ve bu sürüm yayındayken hiçbir model arama yapmaz. Kendi payı vardır (max_search_tokens), {tarih} sayılırken yerine en uzun tarih konur.
          *     İşlem denetim kaydına system_prompt.created olarak yazılır.
          */
         post: operations["adminCreateSystemPrompt"];
@@ -788,17 +789,21 @@ export interface components {
                 quality: components["schemas"]["ImageQuality"];
             }[];
         };
-        /** @description Sistem promptunun bir sürümü. Metin ve not değişmez, eval_note yayına kadar değişebilir. */
+        /** @description Sistem promptunun bir sürümü. Metinler ve not değişmez, eval_note yayına kadar değişebilir. */
         SystemPrompt: {
             /** @description Kullanım kaydındaki system_prompt_version ile aynı biçim: v1, v2. */
             version: string;
             text: string;
+            /** @description Arama bölümü. null ise bu sürüm yayındayken arama yapılmaz. */
+            search_text: string | null;
             /** @description Metnin neden değiştiği. */
             note: string;
             /** @description Soru setinin sonucu. Yazılmadıysa null. */
             eval_note: string | null;
             /** @description Metnin tahminde tuttuğu token sayısı. */
             tokens: number;
+            /** @description Arama bölümünün token sayısı. Bölüm yoksa null. */
+            search_tokens: number | null;
             /** @description Şu an yayında. */
             is_live: boolean;
             /** @description Daha önce ya da şimdi yayında oldu. true ise yayına almak için eval_note gerekmez. */
@@ -816,8 +821,10 @@ export interface components {
              */
             last_published_at: string | null;
         };
-        /** @description prompt_too_long hatası. Problem'e ek olarak metnin token sayısını ve payı taşır. Başka hata kodlarında bu alanlar yoktur. */
+        /** @description prompt_too_long hatası. Problem'e ek olarak sığmayan alanı, token sayısını ve payı taşır. Başka hata kodlarında bu alanlar yoktur. */
         PromptTooLongProblem: components["schemas"]["Problem"] & {
+            /** @enum {string} */
+            field?: "text" | "search_text";
             tokens?: number;
             max_tokens?: number;
         };
@@ -1861,6 +1868,8 @@ export interface operations {
                         items: components["schemas"]["SystemPrompt"][];
                         /** @description Tahminin sistem promptu için ayırdığı pay. Her sürümün tokens değeri bunu aşamaz. */
                         max_tokens: number;
+                        /** @description Arama bölümünün payı. Her sürümün search_tokens değeri bunu aşamaz. */
+                        max_search_tokens: number;
                     };
                 };
             };
@@ -1879,6 +1888,8 @@ export interface operations {
             content: {
                 "application/json": {
                     text: string;
+                    /** @description Arama bölümü. Gönderilmezse null sayılır. */
+                    search_text?: string | null;
                     /** @description Metnin neden değiştiği. */
                     note: string;
                 };
@@ -1896,7 +1907,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Alanlar geçersiz (validation_failed) ya da metin paya sığmıyor (prompt_too_long). */
+            /** @description Alanlar geçersiz (validation_failed) ya da iki metinden biri paya sığmıyor (prompt_too_long). */
             422: {
                 headers: {
                     [name: string]: unknown;

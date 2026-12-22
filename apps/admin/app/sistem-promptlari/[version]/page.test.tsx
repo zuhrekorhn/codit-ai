@@ -59,7 +59,7 @@ async function open(version: string, prompts: SystemPrompt[] = [DRAFT, LIVE]) {
   servers.service = (request: Request) =>
     new URL(request.url).pathname === "/v1/admin/models"
       ? Response.json({ items: MODELS })
-      : Response.json({ items: prompts, max_tokens: 500 });
+      : Response.json({ items: prompts, max_tokens: 500, max_search_tokens: 500 });
   render(await Page({ params: Promise.resolve({ version }) } as never));
   // Düğmelerin istekleri tarayıcıdan gider, sayfa yüklendikten sonra taklit edilir.
   vi.stubGlobal("fetch", send);
@@ -80,6 +80,23 @@ test("taslak sürümün metni, yayındakiyle farkı ve soru seti sonucu görün�
   expect(screen.getByRole("link", { name: "Bundan yeni sürüm" }).getAttribute("href")).toBe(
     "/sistem-promptlari/yeni?kaynak=v2",
   );
+});
+
+test("arama bölümünün metni ve farkı ayrıca görünür", async () => {
+  await open("v2", [{ ...DRAFT, search_text: "Bugün {tarih}.", search_tokens: 28 }, LIVE]);
+
+  expect(within(card("Arama bölümü")).getByText("Bugün {tarih}.")).toBeTruthy();
+  expect(within(card("Arama bölümü")).getByText("28 / 500 token")).toBeTruthy();
+  const diff = within(card("Yayındaki v1 ile farkı"));
+  expect(diff.getAllByRole("listitem").at(-1)?.textContent).toBe("+Eklendi: Bugün {tarih}.");
+});
+
+test("arama bölümü boş olan sürümün arama yapmayacağı yazar", async () => {
+  await open("v1");
+
+  expect(
+    within(card("Arama bölümü")).getByText(/hiçbir model internette arama yapmaz/),
+  ).toBeTruthy();
 });
 
 test("yayındaki sürümde fark ve yayına alma düğmesi yoktur, sonucu da değişmez", async () => {

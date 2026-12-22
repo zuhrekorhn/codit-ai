@@ -5,14 +5,14 @@ import Link from "next/link";
 
 import { Button } from "@codit/ui/components/button";
 
-import { budgetText, PROMPTS_HREF } from "@/lib/prompt-text";
+import { budgetText, NO_SEARCH, PROMPTS_HREF } from "@/lib/prompt-text";
 import { timeText } from "@/lib/time-text";
 
 import { Card } from "./card";
 import { Field } from "./field";
 import { EditEval } from "./edit-eval";
 import { Panel } from "./panel";
-import { PromptDiff } from "./prompt-diff";
+import { VersionDiff } from "./prompt-diff";
 import { PromptStatus } from "./prompt-status";
 import { PublishPrompt } from "./publish-prompt";
 import { TryPrompt } from "./try-prompt";
@@ -22,10 +22,11 @@ type Props = {
   prompt: SystemPrompt;
   live: SystemPrompt | undefined;
   maxTokens: number;
+  maxSearchTokens: number;
   models: AdminModel[] | null;
 };
 
-export function PromptScreen({ prompt, live, maxTokens, models }: Props) {
+export function PromptScreen({ prompt, live, maxTokens, maxSearchTokens, models }: Props) {
   return (
     <Panel
       current={PROMPTS_HREF}
@@ -54,19 +55,35 @@ export function PromptScreen({ prompt, live, maxTokens, models }: Props) {
               {prompt.last_published_at ? timeText(prompt.last_published_at) : "Hiç yayına girmedi"}
             </Field>
           </dl>
-          <pre className="rounded-md bg-muted p-3 font-mono leading-relaxed whitespace-pre-wrap">
-            {prompt.text}
-          </pre>
+          <PromptText>{prompt.text}</PromptText>
+        </Card>
+        <Card title="Arama bölümü" note="Model internette arayabildiğinde metnin sonuna eklenir.">
+          {prompt.search_text === null ? (
+            <p className="text-muted-foreground">{NO_SEARCH}</p>
+          ) : (
+            <>
+              <p>{budgetText(prompt.search_tokens ?? 0, maxSearchTokens)}</p>
+              <PromptText>{prompt.search_text}</PromptText>
+            </>
+          )}
         </Card>
         {live && !prompt.is_live && (
           <Card title={`Yayındaki ${live.version} ile farkı`}>
-            <PromptDiff before={live.text} after={prompt.text} />
+            <VersionDiff before={live} after={prompt} />
           </Card>
         )}
         <TryPrompt prompt={prompt} models={models} />
         <EvalCard prompt={prompt} />
       </div>
     </Panel>
+  );
+}
+
+function PromptText({ children }: { children: string }) {
+  return (
+    <pre className="rounded-md bg-muted p-3 font-mono leading-relaxed wrap-anywhere whitespace-pre-wrap">
+      {children}
+    </pre>
   );
 }
 

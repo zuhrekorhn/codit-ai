@@ -12,7 +12,7 @@ from model_service.api.admin_common import CurrentActor, problems
 from model_service.api.admin_models import TryResultBody
 from model_service.application.manage_prompts import ManagePrompts
 from model_service.application.try_model import Ask, TryModel
-from model_service.domain.pricing import SYSTEM_PROMPT_TOKENS
+from model_service.domain.pricing import SEARCH_PROMPT_TOKENS, SYSTEM_PROMPT_TOKENS
 from model_service.domain.system_prompt import PromptNotFoundError, PromptVersion, version_number
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Sürüm yok."}}
@@ -23,9 +23,11 @@ Version = Annotated[str, Path(pattern=r"^v[1-9][0-9]*$")]
 class SystemPromptBody(BaseModel):
     version: str
     text: str
+    search_text: str | None
     note: str
     eval_note: str | None
     tokens: int
+    search_tokens: int | None
     is_live: bool
     was_live: bool
     created_by: uuid.UUID | None
@@ -37,9 +39,11 @@ class SystemPromptBody(BaseModel):
         return cls(
             version=prompt.version,
             text=prompt.text,
+            search_text=prompt.search_text,
             note=prompt.note,
             eval_note=prompt.eval_note,
             tokens=prompt.tokens,
+            search_tokens=prompt.search_tokens,
             is_live=prompt.is_live,
             was_live=prompt.was_live,
             created_by=prompt.created_by,
@@ -51,10 +55,12 @@ class SystemPromptBody(BaseModel):
 class SystemPromptListBody(BaseModel):
     items: list[SystemPromptBody]
     max_tokens: int
+    max_search_tokens: int
 
 
 class CreatePromptBody(BaseModel):
     text: str = Field(min_length=1, max_length=8000)
+    search_text: Annotated[str, Field(max_length=8000)] | None = None
     note: str = Field(min_length=1, max_length=500)
 
 
@@ -84,12 +90,17 @@ def admin_prompts_router(prompts: ManagePrompts, try_model: TryModel) -> APIRout
     async def list_prompts() -> SystemPromptListBody:
         found = await prompts.all()
         items = [SystemPromptBody.of(prompt) for prompt in found]
-        return SystemPromptListBody(items=items, max_tokens=SYSTEM_PROMPT_TOKENS)
+        return SystemPromptListBody(
+            items=items,
+            max_tokens=SYSTEM_PROMPT_TOKENS,
+            max_search_tokens=SEARCH_PROMPT_TOKENS,
+        )
 
     @router.post("", operation_id="adminCreateSystemPrompt", status_code=201)
     async def create_prompt(actor: CurrentActor, body: CreatePromptBody) -> SystemPromptBody:
         with problems():
-            return SystemPromptBody.of(await prompts.create(actor, body.text, body.note))
+            prompt = await prompts.create(actor, body.text, body.search_text, body.note)
+        return SystemPromptBody.of(prompt)
 
     @router.get("/{version}", operation_id="adminGetSystemPrompt", responses=NOT_FOUND)
     async def get_prompt(version: Version) -> SystemPromptBody:
