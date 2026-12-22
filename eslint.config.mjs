@@ -18,7 +18,7 @@ export default defineConfig([
   {
     // Renkler yalnızca packages/ui/src/styles/globals.css'te durur. Bileşene yazılan bir renk
     // tema değişince eski halinde kalırdı.
-    files: ["apps/**/*.tsx", "packages/ui/**/*.tsx"],
+    files: ["apps/**/*.tsx", "packages/**/*.tsx"],
     rules: {
       "no-restricted-syntax": ["error", ...rawColors],
     },

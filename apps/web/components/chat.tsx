@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
-import { withoutCitations } from "@/lib/citations";
+import { withoutCitations } from "@codit/markdown/citations";
 import { isSpendingCode } from "@/lib/credits";
 import { keepDraft } from "@/lib/draft";
 import { DEFAULT_IMAGE, useImageEstimates } from "@/lib/image-options";

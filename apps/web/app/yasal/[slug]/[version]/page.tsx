@@ -1,7 +1,7 @@
 // Sözleşme ve aydınlatma metinleri. Giriş yapmadan da okunur.
 import { notFound } from "next/navigation";
 
-import { Markdown } from "@/components/markdown";
+import { Markdown } from "@codit/markdown";
 import { legalText } from "@/lib/legal";
 
 export default async function Page({ params }: PageProps<"/yasal/[slug]/[version]">) {

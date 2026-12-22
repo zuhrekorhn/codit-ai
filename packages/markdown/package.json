@@ -1,0 +1,35 @@
+{
+  "name": "@codit/markdown",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/markdown.tsx",
+    "./citations": "./src/citations.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@codit/ui": "0.0.0",
+    "katex": "0.16.47",
+    "lucide-react": "1.94.0",
+    "react-markdown": "10.1.0",
+    "rehype-highlight": "7.0.2",
+    "rehype-katex": "7.0.1",
+    "remark-gfm": "4.0.1",
+    "remark-math": "6.0.0"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/mdast": "4.0.4",
+    "@types/react": "19.3.4",
+    "jsdom": "31.3.0",
+    "vitest": "5.1.2"
+  }
+}

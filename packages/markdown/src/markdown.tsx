@@ -6,9 +6,9 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 
-import { citationPlugin } from "@/lib/citations";
-import { blocksOf, withoutPartialEnd } from "@/lib/markdown-text";
-import { decodeMath, encodeMath, hasMath } from "@/lib/math-text";
+import { citationPlugin } from "./citations";
+import { blocksOf, withoutPartialEnd } from "./markdown-text";
+import { decodeMath, encodeMath, hasMath } from "./math-text";
 
 import { CodeBlock } from "./code-block";
 
@@ -97,7 +97,7 @@ const components: Components = {
   ),
 };
 
-type MathPlugins = typeof import("@/lib/math-plugins");
+type MathPlugins = typeof import("./math-plugins");
 let loadedMath: MathPlugins | undefined;
 
 const InLink = createContext(false);
@@ -122,7 +122,7 @@ function useMath(isNeeded: boolean) {
   const [math, setMath] = useState(loadedMath);
   useEffect(() => {
     if (!isNeeded || math) return;
-    import("@/lib/math-plugins").then(
+    import("./math-plugins").then(
       (plugins) => {
         loadedMath = plugins;
         setMath(plugins);

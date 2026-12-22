@@ -15,7 +15,7 @@ const config: NextConfig = {
     outputFileTracingRoot: join(import.meta.dirname, "../.."),
   }),
   // packages/ altındakiler derlenmeden, TypeScript olarak gelir. Next onları kendi koduyla birlikte derler.
-  transpilePackages: ["@codit/api-client", "@codit/bff", "@codit/ui"],
+  transpilePackages: ["@codit/api-client", "@codit/bff", "@codit/markdown", "@codit/ui"],
   // Next'in geliştirme düğmesi sol alttaki "Çıkış yap"ın üstüne gelmesin. Canlıda bu düğme yok.
   devIndicators: { position: "bottom-right" },
   // Cevaplarda "x-powered-by: Next.js" başlığı olmasın.
