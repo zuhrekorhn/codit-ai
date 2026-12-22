@@ -11,6 +11,8 @@ export type Question = {
   conversationId: string | null;
   // Yeni sohbet bu modelle açılır, null ise model otomatik seçilir. Açılmış sohbet kendi seçimini bilir.
   modelId: string | null;
+  // Yeni sohbette web araması açık mı? Misafirde hep açıktır, ona sorulmaz.
+  isSearchOn: boolean;
   text: string;
   // Görsel isteği. Yalnızca üye görsel ister, metin modeli seçimi görselde kullanılmaz.
   image?: ImageOptions;
@@ -22,7 +24,7 @@ type Options = { signal: AbortSignal };
 type StreamOptions = Options & { parseAs: "stream" };
 
 export function postQuestion(question: Question, options: StreamOptions) {
-  const { workspaceId, conversationId, modelId, text, key } = question;
+  const { workspaceId, conversationId, modelId, isSearchOn, text, key } = question;
   const body = { content: [{ type: "text" as const, text }] };
   const header = { "Idempotency-Key": key };
   if (workspaceId && conversationId) {
@@ -35,7 +37,7 @@ export function postQuestion(question: Question, options: StreamOptions) {
   if (workspaceId) {
     return browserClient().POST("/v1/workspaces/{workspace_id}/conversations", {
       ...options,
-      body: { ...body, ...selectionOf(modelId) },
+      body: { ...body, ...selectionOf(modelId), web_search: isSearchOn },
       params: { path: { workspace_id: workspaceId }, header },
     });
   }

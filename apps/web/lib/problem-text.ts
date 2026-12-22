@@ -65,6 +65,13 @@ export function modelFailedText(code: string) {
   return isKnown ? rejectedText(code) : "Model değiştirilemedi. Biraz sonra yeniden dene.";
 }
 
+export function searchFailedText(code: string) {
+  const isKnown = code === "not_found" || code === "unauthenticated";
+  return isKnown
+    ? rejectedText(code)
+    : "Web araması ayarı kaydedilemedi. Biraz sonra yeniden dene.";
+}
+
 export function ratingFailedText(code: string) {
   const isKnown = code === "not_found" || code === "unauthenticated";
   return isKnown ? rejectedText(code) : "Seçimin kaydedilemedi. Biraz sonra yeniden dene.";

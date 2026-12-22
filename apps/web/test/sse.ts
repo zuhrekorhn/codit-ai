@@ -8,6 +8,6 @@ export const META = {
   model_id: "model",
 };
 
-export function sse(name: "meta" | "delta" | "done" | "error", data: object) {
+export function sse(name: "meta" | "delta" | "search" | "done" | "error", data: object) {
   return `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
 }

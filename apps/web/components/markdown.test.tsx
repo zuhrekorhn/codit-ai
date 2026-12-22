@@ -133,3 +133,43 @@ test("kodun içindeki bağlantıya benzeyen yazı akarken de görünür", () => 
 test("biten cevapta hiçbir satır saklanmaz", () => {
   expect(show("Sonuç:\n\n| Ad | Yaş |").textContent).toContain("| Ad | Yaş |");
 });
+
+const CITED =
+  "1 dolar 51,47 TL ([investing.com](https://www.investing.com/usd?a=1&utm_source=openai)).";
+
+test("cümlenin sonundaki kaynak, sitenin adını taşıyan bağlantı olur", () => {
+  const page = show(CITED);
+
+  const link = screen.getByRole("link", { name: /^Kaynak: ?investing\.com$/ });
+  expect(link.getAttribute("href")).toBe("https://www.investing.com/usd?a=1");
+  expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  expect(page.textContent).toBe("1 dolar 51,47 TL Kaynak: investing.com.");
+});
+
+test("aynı parantezdeki kaynakların hepsi bağlantı olur", () => {
+  const page = show("Yağmurlu ([a.com](https://a.com/x), [b.com](https://www.b.com/y)) bugün.");
+
+  expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+    "Kaynak: a.com",
+    "Kaynak: b.com",
+  ]);
+  expect(page.textContent).toBe("Yağmurlu Kaynak: a.com Kaynak: b.com bugün.");
+});
+
+test("kaynağın adı modelin yazdığından değil adresten gelir", () => {
+  show("Bak ([banka.com](https://kotu.site/x?utm_source=openai))");
+
+  expect(screen.getByRole("link").textContent).toBe("Kaynak: kotu.site");
+});
+
+test("başka adlı bağlantı ve koddaki parantez olduğu gibi kalır", () => {
+  const page = show("Bak ([belge](https://a.com)) ve `([a.com](https://a.com))`");
+
+  expect(page.textContent).toBe("Bak (belge) ve ([a.com](https://a.com))");
+});
+
+test.each([5, 20, 45, 1])("akarken yarım gelen kaynak bekletilir (%d harf eksik)", (missing) => {
+  const text = CITED.slice(0, -1);
+
+  expect(show(text.slice(0, -missing), true).textContent).toBe("1 dolar 51,47 TL");
+});

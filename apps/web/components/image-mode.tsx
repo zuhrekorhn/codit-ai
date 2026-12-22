@@ -1,6 +1,7 @@
 // Yazı kutusundaki görsel modu: "+" menüsü, mod çipi, ayar çipi ve yaklaşık kredi.
 import type { ImageOptions, MediaEstimate } from "@codit/api-client";
 import {
+  Globe,
   Image as ImageIcon,
   Plus,
   RectangleHorizontal,
@@ -12,6 +13,7 @@ import {
 import { Button } from "@codit/ui/components/button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -34,8 +36,17 @@ import {
 
 const SHAPES = { square: Square, landscape: RectangleHorizontal, portrait: RectangleVertical };
 
+type SearchOption = {
+  isOn: boolean;
+  // Seçilen model internette arayamıyor.
+  isBlocked: boolean;
+  isDisabled: boolean;
+  onChange: (isOn: boolean) => void;
+};
+
 // Misafir de menüyü görür. "Görsel oluştur"a basınca kayıt penceresi açılır (chat.tsx).
-export function ToolsMenu({ onImage }: { onImage: () => void }) {
+// search misafirde yoktur, onda web araması hep açıktır.
+export function ToolsMenu({ onImage, search }: { onImage: () => void; search?: SearchOption }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -55,8 +66,47 @@ export function ToolsMenu({ onImage }: { onImage: () => void }) {
           <ImageIcon />
           Görsel oluştur
         </DropdownMenuItem>
+        {search && (
+          <DropdownMenuCheckboxItem
+            checked={search.isOn && !search.isBlocked}
+            disabled={search.isBlocked || search.isDisabled}
+            onCheckedChange={search.onChange}
+          >
+            <span className="flex items-center gap-2">
+              <Globe />
+              <span className="flex flex-col">
+                Web araması
+                <span className="text-xs text-muted-foreground">
+                  {search.isBlocked
+                    ? "Seçtiğin model internette arayamıyor"
+                    : "Gerekince internette arar"}
+                </span>
+              </span>
+            </span>
+          </DropdownMenuCheckboxItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+// Arama kapalıyken yazı kutusunda görünür, yoksa kapalı olduğu unutulurdu. Basınca arama açılır.
+export function SearchOffChip({ isDisabled, onOpen }: { isDisabled: boolean; onOpen: () => void }) {
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
+      className="rounded-full"
+      aria-label="Web aramasını aç"
+      title="Web aramasını aç"
+      disabled={isDisabled}
+      onClick={onOpen}
+    >
+      <Globe />
+      Web araması kapalı
+      <X />
+    </Button>
   );
 }
 

@@ -8,14 +8,15 @@ import { Button } from "@codit/ui/components/button";
 import { isSpendingCode } from "@/lib/credits";
 import { keepDraft } from "@/lib/draft";
 import { DEFAULT_IMAGE, useImageEstimates } from "@/lib/image-options";
-import { modelFailedText, rejectedText } from "@/lib/problem-text";
+import { modelFailedText, rejectedText, searchFailedText } from "@/lib/problem-text";
 import type { Turn } from "@/lib/turns";
 import { type ChatEvents, type SavedChat, useChat } from "@/lib/use-chat";
 import { useCredits } from "@/lib/use-credits";
 import { useFollowBottom } from "@/lib/use-follow-bottom";
+import { useSearchSupport } from "@/lib/use-search-choice";
 
 import { Composer, isTouchScreen } from "./composer";
-import { ImageChips, ImageEstimate, ToolsMenu } from "./image-mode";
+import { ImageChips, ImageEstimate, SearchOffChip, ToolsMenu } from "./image-mode";
 import { ClosedModelNote, ModelPicker } from "./model-picker";
 import { OlderMessages } from "./older-messages";
 import { SignupDialog } from "./signup-dialog";
@@ -51,7 +52,11 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
   const [isSignupClosed, setIsSignupClosed] = useState(false);
   // Görsel isteyen misafire kayıt penceresi açılır.
   const [isImageSignupOpen, setIsImageSignupOpen] = useState(false);
-  const { image, setImage } = chat;
+  const { image, setImage, search } = chat;
+  const searchSupport = useSearchSupport(chat.model.modelId);
+  const hasSearch = !isGuest && searchSupport !== "hidden";
+  // Yeni sohbetin kimliği gelene kadar seçimleri kaydedecek yer yok.
+  const isUnsaved = isBusy && !conversationId;
   const estimateOf = useImageEstimates(workspaceId, image !== null);
   const refusedCode = rejected ? rejected.code : turns.at(-1)?.regenerateFailed?.code;
   const spendingCode = isSpendingCode(refusedCode) ? refusedCode : undefined;
@@ -172,6 +177,11 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
             {modelFailedText(chat.model.failedCode)}
           </p>
         )}
+        {search.failedCode && (
+          <p role="alert" className="mb-2 px-2 text-sm text-destructive">
+            {searchFailedText(search.failedCode)}
+          </p>
+        )}
         {!rejected && <ClosedModelNote modelId={chat.model.modelId} />}
         <Composer
           inputRef={inputRef}
@@ -185,9 +195,24 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
             image ? (
               <ImageChips options={image} onChange={setImage} onClose={() => setImage(null)} />
             ) : (
-              <ToolsMenu
-                onImage={() => (isGuest ? setIsImageSignupOpen(true) : setImage(DEFAULT_IMAGE))}
-              />
+              <>
+                <ToolsMenu
+                  onImage={() => (isGuest ? setIsImageSignupOpen(true) : setImage(DEFAULT_IMAGE))}
+                  search={
+                    hasSearch
+                      ? {
+                          isOn: search.isOn,
+                          isBlocked: searchSupport === "blocked",
+                          isDisabled: isUnsaved,
+                          onChange: (isOn) => void search.choose(isOn),
+                        }
+                      : undefined
+                  }
+                />
+                {hasSearch && !search.isOn && searchSupport === "ready" && (
+                  <SearchOffChip isDisabled={isUnsaved} onOpen={() => void search.choose(true)} />
+                )}
+              </>
             )
           }
           beside={
@@ -197,8 +222,7 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
               <ModelPicker
                 modelId={chat.model.modelId}
                 onChoose={(modelId) => void chat.model.choose(modelId)}
-                // Yeni sohbetin kimliği gelene kadar seçimi kaydedecek yer yok.
-                isDisabled={isBusy && !conversationId}
+                isDisabled={isUnsaved}
               />
             )
           }
@@ -278,12 +302,13 @@ function Starters({ onPick }: { onPick: (text: string) => void }) {
 
 // Ekran okuyucu için. Akan her parça okunsaydı anlaşılmazdı, bu yüzden cevap bitince okunur.
 function Announcer({ turn }: { turn: Turn | undefined }) {
-  const { status, text, finishReason } = turn?.answer ?? {};
+  const { status, text, finishReason, isSearching } = turn?.answer ?? {};
   return (
     <p role="status" className="sr-only">
       {status === "finished" && text}
       {finishReason === "cancelled" && " Cevap durduruldu."}
-      {(status === "thinking" || status === "streaming") && "Cevap hazırlanıyor."}
+      {(status === "thinking" || status === "streaming") &&
+        (isSearching ? "İnternette aranıyor." : "Cevap hazırlanıyor.")}
       {status === "waiting" && "Bağlantı koptu, cevap hazırlanmaya devam ediyor."}
       {status === "generating" && "Görsel oluşturuluyor."}
     </p>

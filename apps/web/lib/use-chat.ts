@@ -7,6 +7,7 @@ import { isSpendingCode } from "./credits";
 import { clearDraft, keepDraft, takeDraft } from "./draft";
 import { type Answer, isSuccessful, type OpenAnswer, type Turn } from "./turns";
 import { useModelChoice } from "./use-model-choice";
+import { useSearchChoice } from "./use-search-choice";
 
 // Kayıtlı mesajların bir bölümü.
 export type SavedMessages = {
@@ -17,7 +18,12 @@ export type SavedMessages = {
 };
 
 // Daha önce kaydedilmiş sohbet. modelId null ise model otomatik seçilir.
-export type SavedChat = { id: string; modelId: string | null } & SavedMessages;
+// isSearchOn verilmezse web araması açıktır.
+export type SavedChat = {
+  id: string;
+  modelId: string | null;
+  isSearchOn?: boolean;
+} & SavedMessages;
 
 export type ChatEvents = {
   onAsked: () => void;
@@ -69,6 +75,7 @@ export function useChat(
   // Görsel modu açıkken ayarları. Mod kapatılana kadar açık kalır.
   const [image, setImage] = useState<ImageOptions | null>(null);
   const model = useModelChoice(workspaceId, state.conversationId, saved?.modelId ?? null);
+  const search = useSearchChoice(workspaceId, state.conversationId, saved?.isSearchOn ?? true);
   const isBusy = state.turns.some(({ answer }) => !isSettled(answer));
 
   // Sayfa cevap hazırlanırken yenilendiyse o cevap beklenir.
@@ -116,12 +123,13 @@ export function useChat(
   async function submit(text: string, key: string, image: ImageOptions | null) {
     dispatch({ type: "asked", key, text, image });
     onAsked();
-    await model.whenSaved();
+    await Promise.all([model.whenSaved(), search.whenSaved()]);
     const { conversationId } = state;
     const question = {
       workspaceId,
       conversationId,
       modelId: model.modelId,
+      isSearchOn: search.isOn,
       text,
       key,
       ...(image ? { image } : {}),
@@ -178,7 +186,7 @@ export function useChat(
     const { key } = turn;
     const requestKey = turn.regenerateFailed?.key ?? crypto.randomUUID();
     dispatch({ type: "regenerating", key, requestKey });
-    await model.whenSaved();
+    await Promise.all([model.whenSaved(), search.whenSaved()]);
     for await (const event of regenerate(workspaceId, turn.answer.id, requestKey)) {
       dispatch({ type: "answer", key, event });
       if (event.type === "started") onStarted(event.conversationId);
@@ -193,6 +201,7 @@ export function useChat(
   return {
     ...state,
     model,
+    search,
     draft,
     setDraft: changeDraft,
     image,
@@ -268,6 +277,7 @@ function reduce(state: State, action: Action): State {
             modelId: event.modelId,
             // Bağlantı kopunca cevap yeniden okunur, o zaman bu bilgi gelmez.
             isShortened: event.isShortened ?? turn.answer.isShortened,
+            isSearchUnpaid: event.isSearchUnpaid ?? turn.answer.isSearchUnpaid,
           },
           variants: Math.max(turn.variants, event.variant),
         })),
@@ -327,12 +337,19 @@ function restored(turn: Turn, code: string | null, isRejected: boolean): Turn {
 
 function next(
   answer: Answer,
-  event: Extract<AnswerEvent, { type: "text" | "waiting" | "generating" | "finished" | "failed" }>,
+  event: Exclude<AnswerEvent, { type: "started" | "rejected" }>,
 ): Answer {
   const { image } = answer;
   switch (event.type) {
     case "text":
-      return { ...answer, status: "streaming", text: answer.text + event.text };
+      return {
+        ...answer,
+        status: "streaming",
+        text: answer.text + event.text,
+        isSearching: false,
+      };
+    case "searching":
+      return { ...answer, isSearching: event.isSearching };
     case "waiting":
       // Görselin bekleme kartı bağlantı koptu diye değişmez.
       return image ? answer : { ...answer, status: "waiting" };
@@ -345,9 +362,11 @@ function next(
         text: event.text ?? answer.text,
         finishReason: event.finishReason,
         modelId: event.modelId,
+        isSearching: false,
+        sources: event.sources,
         ...(image && event.fileIds ? { image: { ...image, fileIds: event.fileIds } } : {}),
       };
     case "failed":
-      return { ...answer, status: "failed", errorCode: event.code };
+      return { ...answer, status: "failed", errorCode: event.code, isSearching: false };
   }
 }

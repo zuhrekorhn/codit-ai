@@ -37,8 +37,8 @@ export async function loadConversation(
   ]);
   if (messages.status !== "ready") return messages;
   if (conversation.status !== "ready") return conversation;
-  const modelId = conversation.data.selected_model_id;
-  return { status: "ready", data: { id, modelId, ...messages.data } };
+  const { selected_model_id: modelId, web_search: isSearchOn } = conversation.data;
+  return { status: "ready", data: { id, modelId, isSearchOn, ...messages.data } };
 }
 
 // cursor doluysa en yeni mesajlar değil, ondan öncekiler gelir.
@@ -134,6 +134,10 @@ export function changeModel(
   return change(client, workspaceId, id, selectionOf(modelId));
 }
 
+export function changeSearch(client: Client, workspaceId: string, id: string, isOn: boolean) {
+  return change(client, workspaceId, id, { web_search: isOn });
+}
+
 export function selectionOf(modelId: string | null) {
   const selection_mode = modelId ? ("manual" as const) : ("auto" as const);
   return { selection_mode, selected_model_id: modelId };
@@ -143,7 +147,9 @@ async function change(
   client: Client,
   workspaceId: string,
   id: string,
-  body: Partial<Pick<Conversation, "title" | "selection_mode" | "selected_model_id">>,
+  body: Partial<
+    Pick<Conversation, "title" | "selection_mode" | "selected_model_id" | "web_search">
+  >,
 ) {
   try {
     const { error } = await client.PATCH(ONE, {
