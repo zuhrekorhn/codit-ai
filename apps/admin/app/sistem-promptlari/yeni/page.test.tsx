@@ -29,7 +29,12 @@ const PROMPTS = [
 
 async function open(query: Record<string, string> = {}) {
   servers.service = () =>
-    Response.json({ items: PROMPTS, max_tokens: 500, max_search_tokens: 500 });
+    Response.json({
+      items: PROMPTS,
+      max_tokens: 500,
+      max_search_tokens: 500,
+      max_image_tokens: 1000,
+    });
   render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
 }
 

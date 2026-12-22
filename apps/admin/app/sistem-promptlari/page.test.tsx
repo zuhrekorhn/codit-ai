@@ -29,7 +29,13 @@ const PROMPTS = [
 ];
 
 async function open(
-  answer = () => Response.json({ items: PROMPTS, max_tokens: 500, max_search_tokens: 500 }),
+  answer = () =>
+    Response.json({
+      items: PROMPTS,
+      max_tokens: 500,
+      max_search_tokens: 500,
+      max_image_tokens: 1000,
+    }),
 ) {
   servers.service = answer;
   render(await Page());

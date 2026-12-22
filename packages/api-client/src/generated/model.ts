@@ -364,6 +364,7 @@ export interface paths {
          * @description Numara bir öncekinden bir fazladır, arada boşluk kalmaz. Kaydedilen sürüm değişmez ve silinmez. Yayına almak ayrı bir adımdır (adminPublishSystemPrompt).
          *     Metindeki satır sonları kaydetmeden önce \n olur. Yalnızca boşluktan oluşan metin 422 validation_failed döner. Metin, tahminin ayırdığı paya sığmalıdır, sığmazsa 422 prompt_too_long döner. Token sayısı tahminle aynı formülle hesaplanır: 10 + metnin UTF-8 bayt sayısının yarısı, yukarı yuvarlanır.
          *     search_text arama bölümüdür (ADR 0017). Model internette arayabildiğinde metnin sonuna eklenir. İçindeki {tarih} yazısının yerine o günün tarihi girer. Boş bırakılırsa null olur ve bu sürüm yayındayken hiçbir model arama yapmaz. Kendi payı vardır (max_search_tokens), {tarih} sayılırken yerine en uzun tarih konur.
+         *     image_text görsel bölümüdür (ADR 0018). Cevap yazan modele gitmez. Kullanıcının yazıyla görsel isteyip istemediğine karar veren modelin talimatıdır. Boş bırakılırsa null olur ve bu sürüm yayındayken görsel yalnızca "+" menüsünden istenebilir. Kendi payı vardır (max_image_tokens).
          *     İşlem denetim kaydına system_prompt.created olarak yazılır.
          */
         post: operations["adminCreateSystemPrompt"];
@@ -1036,6 +1037,8 @@ export interface components {
             text: string;
             /** @description Arama bölümü. null ise bu sürüm yayındayken arama yapılmaz. */
             search_text: string | null;
+            /** @description Görsel bölümü. null ise bu sürüm yayındayken yazıyla görsel istenemez. */
+            image_text: string | null;
             /** @description Metnin neden değiştiği. */
             note: string;
             /** @description Soru setinin sonucu. Yazılmadıysa null. */
@@ -1044,6 +1047,8 @@ export interface components {
             tokens: number;
             /** @description Arama bölümünün token sayısı. Bölüm yoksa null. */
             search_tokens: number | null;
+            /** @description Görsel bölümünün token sayısı. Bölüm yoksa null. */
+            image_tokens: number | null;
             /** @description Şu an yayında. */
             is_live: boolean;
             /** @description Daha önce ya da şimdi yayında oldu. true ise yayına almak için eval_note gerekmez. */
@@ -1260,7 +1265,7 @@ export interface components {
         /** @description prompt_too_long hatası. Problem'e ek olarak sığmayan alanı, token sayısını ve payı taşır. Başka hata kodlarında bu alanlar yoktur. */
         PromptTooLongProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
-            field?: "text" | "search_text";
+            field?: "text" | "search_text" | "image_text";
             tokens?: number;
             max_tokens?: number;
         };
@@ -2364,6 +2369,8 @@ export interface operations {
                         max_tokens: number;
                         /** @description Arama bölümünün payı. Her sürümün search_tokens değeri bunu aşamaz. */
                         max_search_tokens: number;
+                        /** @description Görsel bölümünün payı. Her sürümün image_tokens değeri bunu aşamaz. */
+                        max_image_tokens: number;
                     };
                 };
             };
@@ -2384,6 +2391,8 @@ export interface operations {
                     text: string;
                     /** @description Arama bölümü. Gönderilmezse null sayılır. */
                     search_text?: string | null;
+                    /** @description Görsel bölümü. Gönderilmezse null sayılır. */
+                    image_text?: string | null;
                     /** @description Metnin neden değiştiği. */
                     note: string;
                 };
@@ -2401,7 +2410,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Alanlar geçersiz (validation_failed) ya da iki metinden biri paya sığmıyor (prompt_too_long). */
+            /** @description Alanlar geçersiz (validation_failed) ya da metinlerden biri paya sığmıyor (prompt_too_long). */
             422: {
                 headers: {
                     [name: string]: unknown;

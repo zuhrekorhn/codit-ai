@@ -14,6 +14,12 @@ export function promptTokens(text: string) {
 export const NO_SEARCH =
   "Arama bölümü boş. Bu sürüm yayındayken hiçbir model internette arama yapmaz.";
 
+export const NO_IMAGE =
+  "Görsel bölümü boş. Bu sürüm yayındayken görsel yalnızca “+” menüsünden istenebilir.";
+
+// Bölümlerin sığması gereken token payları.
+export type PromptLimits = { text: number; search: number; image: number };
+
 // Arama bölümünde bugünün tarihinin yazılacağı yer. Servis onu yazılışı en uzun tarihle sayar,
 // böylece gerçek tarih girince pay aşılmaz.
 export const DATE_PLACEHOLDER = "{tarih}";

@@ -5,7 +5,14 @@ import Link from "next/link";
 
 import { Button } from "@codit/ui/components/button";
 
-import { budgetText, editHref, NO_SEARCH, PROMPTS_HREF } from "@/lib/prompt-text";
+import {
+  budgetText,
+  editHref,
+  NO_IMAGE,
+  NO_SEARCH,
+  type PromptLimits,
+  PROMPTS_HREF,
+} from "@/lib/prompt-text";
 import { timeText } from "@/lib/time-text";
 
 import { Card } from "./card";
@@ -21,12 +28,11 @@ import { TryPrompt } from "./try-prompt";
 type Props = {
   prompt: SystemPrompt;
   live: SystemPrompt | undefined;
-  maxTokens: number;
-  maxSearchTokens: number;
+  limits: PromptLimits;
   models: AdminModel[] | null;
 };
 
-export function PromptScreen({ prompt, live, maxTokens, maxSearchTokens, models }: Props) {
+export function PromptScreen({ prompt, live, limits, models }: Props) {
   return (
     <Panel
       current={PROMPTS_HREF}
@@ -42,14 +48,14 @@ export function PromptScreen({ prompt, live, maxTokens, maxSearchTokens, models 
               Düzenle
             </Link>
           </Button>
-          {!prompt.is_live && <PublishPrompt prompt={prompt} live={live} maxTokens={maxTokens} />}
+          {!prompt.is_live && <PublishPrompt prompt={prompt} live={live} maxTokens={limits.text} />}
         </>
       }
     >
       <div className="flex max-w-3xl flex-col gap-4">
         <Card title="Metin">
           <dl className="grid gap-3 sm:grid-cols-3">
-            <Field name="Uzunluk">{budgetText(prompt.tokens, maxTokens)}</Field>
+            <Field name="Uzunluk">{budgetText(prompt.tokens, limits.text)}</Field>
             <Field name="Eklendi">{timeText(prompt.created_at)}</Field>
             <Field name="Son yayın">
               {prompt.last_published_at ? timeText(prompt.last_published_at) : "Hiç yayına girmedi"}
@@ -62,8 +68,21 @@ export function PromptScreen({ prompt, live, maxTokens, maxSearchTokens, models 
             <p className="text-muted-foreground">{NO_SEARCH}</p>
           ) : (
             <>
-              <p>{budgetText(prompt.search_tokens ?? 0, maxSearchTokens)}</p>
+              <p>{budgetText(prompt.search_tokens ?? 0, limits.search)}</p>
               <PromptText>{prompt.search_text}</PromptText>
+            </>
+          )}
+        </Card>
+        <Card
+          title="Görsel bölümü"
+          note="Cevap yazan modele gitmez. Mesajın görsel isteyip istemediğine bakan modelin talimatıdır."
+        >
+          {prompt.image_text === null ? (
+            <p className="text-muted-foreground">{NO_IMAGE}</p>
+          ) : (
+            <>
+              <p>{budgetText(prompt.image_tokens ?? 0, limits.image)}</p>
+              <PromptText>{prompt.image_text}</PromptText>
             </>
           )}
         </Card>

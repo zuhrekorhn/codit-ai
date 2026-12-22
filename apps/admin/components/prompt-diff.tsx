@@ -1,6 +1,7 @@
 // İki sürümün satır farkı. Rengin yanında + ve - işaretleri de durur, fark renksiz de okunur.
 // Değişikliğin uzağındaki ortak satırlar "… satır aynı" diye tek satıra iner.
 import type { SystemPrompt } from "@codit/api-client";
+import { Fragment } from "react";
 
 import { aroundChanges, lineDiff } from "@/lib/line-diff";
 
@@ -15,16 +16,23 @@ const SPOKEN = { same: "", added: "Eklendi: ", removed: "Çıkarıldı: " };
 // Değişikliğin üstünde ve altında kalan ortak satır sayısı.
 const CONTEXT = 2;
 
-// Sürümün iki metninin farkı. Arama bölümü iki sürümde de yoksa yazılmaz.
+// Sürümün metinlerinin farkı. İki sürümde de olmayan bölüm yazılmaz.
 export function VersionDiff({ before, after }: { before: SystemPrompt; after: SystemPrompt }) {
-  const hasSearch = before.search_text !== null || after.search_text !== null;
-  if (!hasSearch) return <PromptDiff before={before.text} after={after.text} />;
+  const sections = [
+    { title: "Arama bölümünün farkı", from: before.search_text, to: after.search_text },
+    { title: "Görsel bölümünün farkı", from: before.image_text, to: after.image_text },
+  ].filter(({ from, to }) => from !== null || to !== null);
+  if (sections.length === 0) return <PromptDiff before={before.text} after={after.text} />;
   return (
     <div className="flex flex-col gap-3 text-sm">
       <h3 className="font-medium">Metnin farkı</h3>
       <PromptDiff before={before.text} after={after.text} />
-      <h3 className="font-medium">Arama bölümünün farkı</h3>
-      <PromptDiff before={before.search_text ?? ""} after={after.search_text ?? ""} />
+      {sections.map(({ title, from, to }) => (
+        <Fragment key={title}>
+          <h3 className="font-medium">{title}</h3>
+          <PromptDiff before={from ?? ""} after={to ?? ""} />
+        </Fragment>
+      ))}
     </div>
   );
 }

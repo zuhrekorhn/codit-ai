@@ -7,48 +7,53 @@ import { useState } from "react";
 import {
   budgetText,
   DATE_PLACEHOLDER,
+  type PromptLimits,
   promptTokens,
   PROMPTS_HREF,
   searchTokens,
 } from "@/lib/prompt-text";
-import { createPrompt } from "@/lib/save-prompt";
+import { createPrompt, type NewPromptVersion } from "@/lib/save-prompt";
 import type { NotSaved } from "@/lib/save-model";
 
 import { Card } from "./card";
 import { ModelForm } from "./model-form";
 import { TextField } from "./text-field";
 
-type Fields = { text?: string; search_text?: string; note?: string };
-type NewVersion = { text: string; searchText: string | null; note: string };
-type Props = { source: SystemPrompt | undefined; maxTokens: number; maxSearchTokens: number };
+type Fields = { text?: string; search_text?: string; image_text?: string; note?: string };
+type Props = { source: SystemPrompt | undefined; limits: PromptLimits };
 
 const OVER = "Metin token payını aşıyor, kısalt.";
 const SEARCH_HINT = `Üç şeyi yaz: ne zaman araması gerektiğini, bugünün tarihini ve web sayfalarındaki yazıların ona talimat veremeyeceğini. ${DATE_PLACEHOLDER} yazdığın yere o günün tarihi girer. Boş bırakırsan bu sürüm yayındayken hiçbir model internette arama yapmaz.`;
+const IMAGE_HINT =
+  "Bu metin cevap yazan modele gitmez. Kullanıcının mesajı görsel istiyor mu diye bakan modelin talimatıdır. Hangi isteklerin görsel sayılacağını ve çizimin tarifini nasıl yazacağını anlat. Boş bırakırsan bu sürüm yayındayken görsel yalnızca “+” menüsünden istenebilir.";
 
-export function NewPrompt({ source, maxTokens, maxSearchTokens }: Props) {
+export function NewPrompt({ source, limits }: Props) {
   const router = useRouter();
   const [text, setText] = useState(source?.text ?? "");
   const [searchText, setSearchText] = useState(source?.search_text ?? "");
+  const [imageText, setImageText] = useState(source?.image_text ?? "");
 
   function read(form: FormData) {
     const value = {
       text: String(form.get("text") ?? ""),
       searchText: writtenOrNull(form.get("search_text")),
+      imageText: writtenOrNull(form.get("image_text")),
       note: String(form.get("note") ?? "").trim(),
     };
     const errors: Fields = {};
     if (value.text.trim() === "") errors.text = "Metni yaz.";
-    else if (promptTokens(value.text) > maxTokens) errors.text = OVER;
-    else if (source && value.text === source.text && value.searchText === source.search_text)
-      errors.text = `Metin ${source.version} ile aynı.`;
-    if (value.searchText !== null && searchTokens(value.searchText) > maxSearchTokens)
+    else if (promptTokens(value.text) > limits.text) errors.text = OVER;
+    else if (source && isSame(value, source)) errors.text = `Metin ${source.version} ile aynı.`;
+    if (value.searchText !== null && searchTokens(value.searchText) > limits.search)
       errors.search_text = OVER;
+    if (value.imageText !== null && promptTokens(value.imageText) > limits.image)
+      errors.image_text = OVER;
     if (value.note === "") errors.note = "Neyin neden değiştiğini kısaca yaz.";
     return { value, errors };
   }
 
-  async function save({ text, searchText, note }: NewVersion): Promise<NotSaved<Fields> | null> {
-    const saved = await createPrompt(text, searchText, note);
+  async function save(version: NewPromptVersion): Promise<NotSaved<Fields> | null> {
+    const saved = await createPrompt(version);
     if (!("version" in saved)) return { failure: saved };
     router.push(`${PROMPTS_HREF}/${saved.version}`);
     router.refresh();
@@ -56,7 +61,7 @@ export function NewPrompt({ source, maxTokens, maxSearchTokens }: Props) {
   }
 
   return (
-    <ModelForm<NewVersion, Fields>
+    <ModelForm<NewPromptVersion, Fields>
       read={read}
       save={save}
       submit={{ text: "Yeni sürüm olarak kaydet", busy: "Kaydediliyor…" }}
@@ -71,7 +76,7 @@ export function NewPrompt({ source, maxTokens, maxSearchTokens }: Props) {
             text={text}
             onChange={setText}
             tokens={promptTokens(text)}
-            maxTokens={maxTokens}
+            maxTokens={limits.text}
             error={errors.text}
           />
           <PromptText
@@ -82,8 +87,19 @@ export function NewPrompt({ source, maxTokens, maxSearchTokens }: Props) {
             text={searchText}
             onChange={setSearchText}
             tokens={searchText.trim() === "" ? 0 : searchTokens(searchText)}
-            maxTokens={maxSearchTokens}
+            maxTokens={limits.search}
             error={errors.search_text}
+          />
+          <PromptText
+            name="image_text"
+            label="Görsel bölümü"
+            hint={IMAGE_HINT}
+            rows={10}
+            text={imageText}
+            onChange={setImageText}
+            tokens={imageText.trim() === "" ? 0 : promptTokens(imageText)}
+            maxTokens={limits.image}
+            error={errors.image_text}
           />
           <TextField
             name="note"
@@ -98,7 +114,15 @@ export function NewPrompt({ source, maxTokens, maxSearchTokens }: Props) {
   );
 }
 
-// Boş bölüm servise null gider, o sürümde arama yoktur.
+function isSame(version: NewPromptVersion, source: SystemPrompt) {
+  return (
+    version.text === source.text &&
+    version.searchText === source.search_text &&
+    version.imageText === source.image_text
+  );
+}
+
+// Boş bölüm servise null gider, o sürümde bölümün işi yapılmaz.
 function writtenOrNull(value: FormDataEntryValue | null) {
   const text = String(value ?? "");
   return text.trim() === "" ? null : text;

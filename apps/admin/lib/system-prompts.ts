@@ -4,10 +4,10 @@ import { logError } from "@codit/bff/log";
 
 import type { gatewayClient } from "./bff";
 import { type LoadFailure, loadFailureOf } from "./load-failure";
+import type { PromptLimits } from "./prompt-text";
 
 type LoadedPrompts =
-  | { status: "ready"; prompts: SystemPrompt[]; maxTokens: number; maxSearchTokens: number }
-  | { status: LoadFailure };
+  { status: "ready"; prompts: SystemPrompt[]; limits: PromptLimits } | { status: LoadFailure };
 
 export async function loadPrompts(
   client: ReturnType<typeof gatewayClient>,
@@ -18,8 +18,11 @@ export async function loadPrompts(
       return {
         status: "ready",
         prompts: data.items,
-        maxTokens: data.max_tokens,
-        maxSearchTokens: data.max_search_tokens,
+        limits: {
+          text: data.max_tokens,
+          search: data.max_search_tokens,
+          image: data.max_image_tokens,
+        },
       };
     }
     return { status: loadFailureOf(response) };

@@ -4,6 +4,8 @@ Sürümleri veritabanında durur ve panelden yönetilir (#344). Sürümün numar
 yalnızca bu dosyadaki version_label ile v1, v2 biçiminde çıkar. Kullanım kaydı da bu biçimi tutar.
 
 Sürümün ikinci metni arama bölümüdür (ADR 0017). Model internette arayabildiğinde sona eklenir.
+Üçüncü metni görsel bölümüdür (ADR 0018). Cevaba girmez, kullanıcının görsel isteyip istemediğine
+karar veren modelin talimatıdır.
 """
 
 import re
@@ -23,6 +25,8 @@ _LABEL = re.compile(r"v([1-9][0-9]*)")
 
 # Arama bölümünde bugünün tarihinin yazılacağı yer.
 DATE_PLACEHOLDER = "{tarih}"
+# Görsel bölümünün payı. Rezerve girmez, kararın ücretini platform öder.
+IMAGE_PROMPT_TOKENS = 1_000
 PROMPT_TIMEZONE = ZoneInfo("Europe/Istanbul")
 # Yazılışı en uzun tarih. Bölüm bununla sayılır, gerçek tarih girince payı aşmaz.
 LONGEST_DATE = "30 Ağustos 2028 Çarşamba"
@@ -43,12 +47,17 @@ _MONTHS = [
 _DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 
 
+PromptField = Literal["text", "search_text", "image_text"]
+
+
 @dataclass(frozen=True)
 class SystemPrompt:
     version: str
     text: str
     # None ise bu sürümle arama yapılmaz: model web sayfasındaki talimata karşı uyarılmamış olurdu.
     search_text: str | None = None
+    # None ise bu sürümle yazıyla görsel istenemez.
+    image_text: str | None = None
 
 
 def with_search(prompt: SystemPrompt, now: datetime) -> SystemPrompt:
@@ -76,7 +85,7 @@ class BlankPromptError(Exception):
 class PromptTooLongError(Exception):
     """Metin, tahminin sistem promptu için ayırdığı paya sığmıyor."""
 
-    def __init__(self, field: Literal["text", "search_text"], tokens: int, max_tokens: int) -> None:
+    def __init__(self, field: PromptField, tokens: int, max_tokens: int) -> None:
         super().__init__(f"{field}: {tokens} > {max_tokens}")
         self.field = field
         self.tokens = tokens
@@ -90,6 +99,7 @@ class PromptVersion:
     number: int
     text: str
     search_text: str | None
+    image_text: str | None
     note: str
     eval_note: str | None
     created_by: uuid.UUID | None
@@ -109,6 +119,10 @@ class PromptVersion:
     @property
     def search_tokens(self) -> int | None:
         return None if self.search_text is None else search_tokens(self.search_text)
+
+    @property
+    def image_tokens(self) -> int | None:
+        return None if self.image_text is None else prompt_tokens(self.image_text)
 
 
 class PromptNotFoundError(Exception):
@@ -164,6 +178,17 @@ def checked_search_text(text: str | None) -> str | None:
     tokens = search_tokens(text)
     if tokens > SEARCH_PROMPT_TOKENS:
         raise PromptTooLongError("search_text", tokens, SEARCH_PROMPT_TOKENS)
+    return text
+
+
+def checked_image_text(text: str | None) -> str | None:
+    """Görsel bölümünün aynı denetimi. Boş bölüm, yazıyla görsel istenemiyor demektir."""
+    text = _one_line_ending(text or "")
+    if not text.strip():
+        return None
+    tokens = prompt_tokens(text)
+    if tokens > IMAGE_PROMPT_TOKENS:
+        raise PromptTooLongError("image_text", tokens, IMAGE_PROMPT_TOKENS)
     return text
 
 
