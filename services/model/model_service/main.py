@@ -32,6 +32,7 @@ from model_service.adapters.managed_prompts import SqlManagedPrompts
 from model_service.adapters.managed_rules import SqlManagedRules
 from model_service.adapters.media_catalog import SqlMediaCatalog
 from model_service.adapters.openrouter_prices import OpenRouterPrices
+from model_service.adapters.price_decisions import SqlPriceDecisions
 from model_service.adapters.provider_key_check import HttpProviderKeyCheck
 from model_service.adapters.provider_key_history import SqlProviderKeyHistory
 from model_service.adapters.spendings import RedisSpendings
@@ -43,6 +44,7 @@ from model_service.api.admin_eval_readings import admin_eval_readings_router
 from model_service.api.admin_eval_runs import admin_eval_runs_router, admin_eval_sets_router
 from model_service.api.admin_known_models import admin_known_models_router
 from model_service.api.admin_models import admin_models_router
+from model_service.api.admin_price_changes import admin_price_changes_router
 from model_service.api.admin_prices import admin_prices_router
 from model_service.api.admin_prompts import admin_prompts_router
 from model_service.api.admin_provider_keys import admin_provider_keys_router
@@ -189,6 +191,7 @@ def create_app(
         admin_known_models_router(ListKnownModels(known_models, managed_models), second_prices)
     )
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
+    app.include_router(admin_price_changes_router(SqlPriceDecisions(engine)))
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))
     managed_prompts = SqlManagedPrompts(engine)
     app.include_router(admin_prompts_router(ManagePrompts(managed_prompts), try_model))
