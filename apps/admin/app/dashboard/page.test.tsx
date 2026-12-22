@@ -38,13 +38,19 @@ const NOW = usageSummary({
 const EARLIER = usageSummary({ request_count: 50, failed_count: 1, total_cost: 800_000_000 });
 
 type Answer = () => Response;
-type Answers = { now?: Answer; earlier?: Answer; models?: Answer; query?: Record<string, string> };
+type Answers = {
+  now?: Answer;
+  earlier?: Answer;
+  models?: Answer;
+  prices?: Answer;
+  query?: Record<string, string>;
+};
 
 // Özetlerin saymadığı modeller, istek başına bir liste.
 let excluded: string[][] = [];
 
 // Servise sorulan aralıkları döner, ilki seçilen dönemdir.
-async function open({ now, earlier, models, query = {} }: Answers = {}) {
+async function open({ now, earlier, models, prices, query = {} }: Answers = {}) {
   const asked: string[] = [];
   excluded = [];
   servers.service = (request: Request) => {
@@ -62,6 +68,12 @@ async function open({ now, earlier, models, query = {} }: Answers = {}) {
             }),
           ],
         })
+      );
+    }
+    if (pathname === "/v1/admin/price-changes") {
+      return (
+        prices?.() ??
+        Response.json({ items: [], unlisted_models: [], last_checked_at: "2026-12-18T12:30:00Z" })
       );
     }
     expect(pathname).toBe("/v1/admin/usage/summary");
@@ -91,6 +103,20 @@ test("bu ayın harcaması önceki dönemle birlikte görünür", async () => {
   expect(figure("Hata oranı")).toBe("Hata oranı%10Önceki dönem %210 istek hata verdi");
   // (10 $ - 1 $ deneme) / 100 istek
   expect(figure("İstek başına tutar")).toMatch(/^İstek başına tutar0,09 \$Önceki dönem 0,16 \$/);
+});
+
+test("fiyat değişiklikleri okunamazsa harcama yine görünür", async () => {
+  await open({ prices: () => problem(500, "internal_error") });
+
+  expect(screen.getByText("Fiyat değişiklikleri okunamadı.")).toBeDefined();
+  expect(screen.getByText("10,00 $")).toBeDefined();
+});
+
+test("bir gündür yapılamayan fiyat kontrolü Dashboard'da görünür", async () => {
+  const late = { items: [], unlisted_models: [], last_checked_at: "2026-12-17T10:00:00Z" };
+  await open({ prices: () => Response.json(late) });
+
+  expect(screen.getByRole("heading", { name: "Model fiyatları" })).toBeDefined();
 });
 
 test("görsel istekleri istek sayısının altında görünür", async () => {

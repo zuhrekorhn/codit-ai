@@ -49,6 +49,7 @@ Formlar konularına göre bölümlere ayrılır, alanlar geniş ekranda iki süt
 
 Panelin ilk sayfası. Seçilen günlerde ne kadar harcandığını, önceki döneme göre değişimi ve harcamanın kime gittiğini gösterir. Sayıları `usage` servisi hesaplar, panel yalnızca yazar. Düzeni OpenRouter, LiteLLM ve Langfuse'un harcama sayfalarına bakarak kurdum.
 
+- En üstte sarı bir kutu çıkabilir (#337). Kutuda sağlayıcının değiştirdiği fiyatlar eski ve yeni tutarıyla yazar, "Gördüm" denince kalkar. Sistemin emin olamadığı fiyatta "Doğru, kaydet" ve "Yanlış, eski fiyat kalsın" düğmeleri çıkar, karar verilene kadar kutu kalır. Fiyat kontrolü bir gündür yapılamadıysa ya da bir modelin fiyatı listede yoksa bunlar da burada yazar. Kodu `components/price-changes.tsx` ve `components/price-change-item.tsx` dosyalarında.
 - Sahte modeller hiçbir sayıya girmez, çünkü onlara para ödemiyorum. Sayıları Sağlayıcılar sayfasındaki "Sahte modelleri gör" bağlantısındadır. Modeller okunamazsa sahteler ayrılamaz, sayfa bunu üstte söyler.
 - Tarih aralığı adreste durur. Hazır aralıklar `aralik`, elle yazılan tarihler `baslangic` ve `bitis` değerleriyle gelir. Günler Türkiye saatine göredir.
 - "Bu ay", geçen ayın aynı sayıda günüyle karşılaştırılır. Diğer aralıklar hemen önceki aynı uzunluktaki dönemle karşılaştırılır. Önceki dönemde kayıt yoksa yüzde yazmaz.

@@ -53,8 +53,8 @@ export function KnownModelNote({ model, isConnected }: Props) {
       )}
       {model.price_changes_at && (
         <p>
-          Sağlayıcı fiyatı {dayText(model.price_changes_at)} tarihinde değiştirecek. O tarih için
-          modelin sayfasından yeni fiyat ekle.
+          Sağlayıcı fiyatı {dayText(model.price_changes_at)} tarihinde değiştirecek. Yeni fiyat o
+          gün kendiliğinden gelir, Dashboard&apos;da görürsün.
         </p>
       )}
       {model.has_off_peak_price && (

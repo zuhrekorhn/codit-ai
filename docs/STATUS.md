@@ -392,7 +392,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Formdan "Gelişmiş" bölümünü kaldırdım, sistemdeki sabit adı artık panel kendisi üretiyor. Modellerin tarihli kopyaları listede çıkmıyor, üç ay içinde kapanacakların yanında tarihi yazıyor.
 - Dashboard artık sahte modelleri saymıyor. Harcama, istek sayısı, hata oranı ve "tutarı eksik" uyarısı yalnızca gerçek modelleri gösteriyor. Sahtelerin sayıları Sağlayıcılar sayfasındaki "Sahte modelleri gör" bağlantısında duruyor.
 - Yeni model formu fiyatı artık ikinci bir kaynakla kendisi karşılaştırıyor (#768). LiteLLM ile OpenRouter aynı fiyatı yazıyorsa kontrol kutusu çıkmıyor. Farklıysa iki fiyat yan yana görünüyor ve resmi sayfaya bakmam isteniyor.
-- Fiyat takibinin (#337) ilk parçasını yazdım. Sağlayıcının duyurduğu yeni fiyat artık günü gelince uygulanıyor. Fiyatın kendiliğinden mi güncelleneceğine yoksa bana mı sorulacağına karar veren kuralı da yazdım, gerekçesi ADR 0019'da. Kural henüz bir yerde çalışmıyor. Sırada değişikliklerin tablosu ve düzenli çalışan iş var.
+- Fiyat takibinin (#337) ilk parçasını yazdım. Sağlayıcının duyurduğu yeni fiyat artık günü gelince uygulanıyor. Fiyatın kendiliğinden mi güncelleneceğine yoksa bana mı sorulacağına karar veren kuralı da yazdım, gerekçesi ADR 0019'da.
+- Fiyat takibini (#337) bitirdim. `model-worker` saatte bir fiyatları listeyle karşılaştırıyor ve olağan değişikliği kendisi kaydediyor. Olağan dışı olanı önce OpenRouter'a soruyor, bir gün doğrulanmazsa bana bırakıyor. Hepsi Dashboard'un üstündeki sarı kutuda "Gördüm" diyene kadar duruyor. Yanlış fiyatla fazla düşen krediyi şimdilik elle geri vereceğim. Aynı kayıtları ileride "Bildirimler ve alarmlar" sayfasında da göstereceğim.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

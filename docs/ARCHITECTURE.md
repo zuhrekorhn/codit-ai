@@ -99,7 +99,7 @@ Ayrıntılar ADR 0015'te. Görsel beklerken sohbette yeni mesaj yazılamaz ve ba
 1. Admin modelin adını yazar. Panel sağlayıcıyı, türü, yetenekleri ve fiyatı LiteLLM'in listesinden doldurur, admin fiyatı resmi sayfayla karşılaştırıp kaydeder.
 2. Model "test" durumunda başlar, Türkçe eval seti çalışır.
 3. Admin modeli aktif yapar. (`model.*` olayları planlanmıştır; dinleyeni çıkınca yayınlanır.)
-4. Fiyat değişikliği yeni fiyat kaydı olarak eklenir.
+4. Fiyat değişikliği yeni fiyat kaydı olarak eklenir. `model-worker` fiyatları saatte bir sağlayıcıların listesiyle karşılaştırır. Olağan değişikliği kendisi kaydeder, emin olamadığını admin'e sorar (ADR 0019).
 5. Silme = pasifleştirme. Router kuralında kullanılan model pasifleştirilmeden önce yerine yedek seçilir.
 
 ## Altyapı

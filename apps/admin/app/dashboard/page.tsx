@@ -9,12 +9,14 @@ import { LoadFailed } from "@/components/load-failed";
 import { MissingSpending } from "@/components/missing-spending";
 import { ModelSpending } from "@/components/model-spending";
 import { Panel } from "@/components/panel";
+import { PriceChanges } from "@/components/price-changes";
 import { RangePicker } from "@/components/range-picker";
 import { SpendingSummary } from "@/components/spending-summary";
 import { loadAdmin } from "@/lib/admin";
 import { istanbulDay, rangeParams, rangeText, readRange, typedRange } from "@/lib/date-range";
 import { isFake } from "@/lib/model-text";
 import { loadModels } from "@/lib/models";
+import { loadPriceChanges } from "@/lib/price-changes";
 import { loadUsageSummary } from "@/lib/usage-summary";
 import { hasRecords } from "@/lib/usage-text";
 
@@ -26,7 +28,8 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
   if (admin.access !== "ready") return <Entrance access={admin.access} />;
 
   const query = await searchParams;
-  const today = istanbulDay(new Date());
+  const now = new Date();
+  const today = istanbulDay(now);
   const chosen = readRange(query, today);
   if ("error" in chosen) {
     return (
@@ -42,7 +45,8 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
   const loadedModels = await loadModels(admin.client);
   const catalog = loadedModels.status === "ready" ? loadedModels.models : [];
   const fakes = catalog.filter(isFake).map(({ id }) => id);
-  const [loaded, earlier] = await Promise.all([
+  const [prices, loaded, earlier] = await Promise.all([
+    loadPriceChanges(admin.client),
     loadUsageSummary(admin.client, range, fakes),
     loadUsageSummary(admin.client, previous, fakes),
   ]);
@@ -62,6 +66,7 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
   const names = new Map(catalog.map((model) => [model.id, model.display_name]));
   return (
     <Panel current={HREF} title={TITLE} description={`${rangeText(range)}, Türkiye saatiyle`}>
+      <PriceChanges loaded={prices} now={now} />
       <RangePicker href={HREF} preset={preset} typed={range} today={today} />
       {loadedModels.status !== "ready" && (
         <Alert>Modeller okunamadığı için sahte modeller de bu sayılara girdi.</Alert>

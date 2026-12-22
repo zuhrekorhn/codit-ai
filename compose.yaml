@@ -354,7 +354,7 @@ services:
       RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=model-worker
       LITELLM_URL: http://litellm:4000
       LITELLM_MODEL_KEY: ${LITELLM_MODEL_KEY:?.env dosyasında LITELLM_MODEL_KEY yok}
-      MODEL_PRICE_UPDATES: ${MODEL_PRICE_UPDATES:-false}
+      MODEL_PRICE_UPDATES: ${MODEL_PRICE_UPDATES:-true}
     # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
     healthcheck:
       disable: true

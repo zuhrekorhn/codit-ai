@@ -19,6 +19,14 @@ export const PROVIDER_TEXT: Record<AdminModel["provider"], string> = {
 type Effort = AdminModel["reasoning_effort"];
 
 // Seçenekler formda bu sırayla çıkar.
+// Sağlayıcının kendi fiyat sayfası.
+export const PRICE_PAGE: Partial<Record<AdminModel["provider"], string>> = {
+  openai: "https://platform.openai.com/docs/pricing",
+  anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
+  google: "https://ai.google.dev/gemini-api/docs/pricing",
+  deepseek: "https://api-docs.deepseek.com/quick_start/pricing",
+};
+
 export const EFFORT_TEXT: Record<NonNullable<Effort>, string> = {
   none: "Düşünmesin",
   low: "Kısa",

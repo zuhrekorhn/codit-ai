@@ -69,6 +69,7 @@ export type KnownModel = ModelSchemas["KnownModel"];
 export type ProviderConnection = ModelSchemas["ProviderConnection"];
 export type Problem = ModelSchemas["Problem"];
 export type PriceAmounts = ModelSchemas["PriceAmounts"];
+export type PriceChange = ModelSchemas["PriceChange"];
 export type TryResult = ModelSchemas["TryResult"];
 export type Price = ModelSchemas["Price"];
 export type RoutingRule = ModelSchemas["RoutingRule"];
