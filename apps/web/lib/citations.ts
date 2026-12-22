@@ -38,6 +38,12 @@ function isCitation(link: Link, site: string) {
   return isNamedAfterSite || new URL(link.url).searchParams.get("utm_source") === "openai";
 }
 
+// Ekran okuyucuya giden metin. Kaynaklar cevabın altındaki listede okunur, burada adresleri harf
+// harf okunurdu.
+export function withoutCitations(text: string) {
+  return text.replace(/\s*\((?:[,;]?\s*\[[^\]]*\]\(https?:[^)\s]*\))+\)/g, "");
+}
+
 // OpenAI adreslere kendi takip bilgisini ekliyor. Kaynak listesindeki adreslerde de yoktur.
 function withoutTracking(address: string) {
   const url = new URL(address);

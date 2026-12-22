@@ -196,3 +196,14 @@ test.each([
   expect(await screen.findByRole("menuitem", { name: "Görsel oluştur" })).toBeDefined();
   expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
 });
+
+test("ekran okuyucu cevabı kaynakların adresi olmadan okur", async () => {
+  open();
+  await ask("Dolar kaç TL?");
+  const text =
+    "51 TL ([a.com](https://a.com/x), [b.com](https://b.com/y)). Bak [belge](https://c.com).";
+  await send(sse("meta", META) + sse("delta", { text }) + done({ sources: [] }));
+
+  const read = await screen.findByText(/^51 TL/, { selector: ".sr-only" });
+  expect(read.textContent).toBe("51 TL. Bak [belge](https://c.com).");
+});

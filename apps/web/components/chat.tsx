@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
+import { withoutCitations } from "@/lib/citations";
 import { isSpendingCode } from "@/lib/credits";
 import { keepDraft } from "@/lib/draft";
 import { DEFAULT_IMAGE, useImageEstimates } from "@/lib/image-options";
@@ -305,7 +306,7 @@ function Announcer({ turn }: { turn: Turn | undefined }) {
   const { status, text, finishReason, isSearching } = turn?.answer ?? {};
   return (
     <p role="status" className="sr-only">
-      {status === "finished" && text}
+      {status === "finished" && withoutCitations(text ?? "")}
       {finishReason === "cancelled" && " Cevap durduruldu."}
       {(status === "thinking" || status === "streaming") &&
         (isSearching ? "İnternette aranıyor." : "Cevap hazırlanıyor.")}
