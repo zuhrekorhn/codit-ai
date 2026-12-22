@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from model_service.adapters.managed_models import constraint_error, price_from_row
 from model_service.adapters.tables import audit_logs, model_prices, models
 from model_service.domain.managed_model import (
+    SYSTEM_USER_ID,
     Actor,
     InvalidFieldError,
     ModelNotFoundError,
@@ -47,37 +48,8 @@ class SqlManagedPrices:
     async def add(
         self, actor: Actor, model_id: uuid.UUID, amounts: PriceAmounts, valid_from: datetime
     ) -> Price:
-        fields = dataclasses.asdict(amounts)
         async with AsyncSession(self._engine) as session, session.begin():
-            # Satır kilitlenir: arama yeteneği aynı anda açılıyorsa fiyatsız kalmasın.
-            model = await _model_of(session, model_id, lock=True)
-            check_price_fits(model.kind, model.gateway, amounts)
-            if not search_fits(model.kind, model.provider, model.capabilities, amounts):
-                raise InvalidFieldError("web_search_per_call")
-            statement = insert(model_prices).values(
-                id=uuid.uuid4(),
-                model_id=model_id,
-                valid_from=valid_from,
-                created_by=actor.user_id,
-                **fields,
-            )
-            # Aynı anda başlayan fiyat var mı diye önceden bakılmaz, kuralı veritabanı uygular.
-            try:
-                row = (await session.execute(statement.returning(model_prices))).one()
-            except IntegrityError as error:
-                raise constraint_error(error) from None
-            price = price_from_row(row)
-            await write_audit_log(
-                session,
-                audit_logs,
-                actor_user_id=actor.user_id,
-                actor_roles=actor.roles,
-                action="model.price_created",
-                target_type="model",
-                target_id=str(model_id),
-                after=_audited(price),
-            )
-            return price
+            return await insert_price(session, actor, model_id, amounts, valid_from)
 
     async def delete(self, actor: Actor, model_id: uuid.UUID, price_id: uuid.UUID) -> None:
         this = (model_prices.c.id == price_id, model_prices.c.model_id == model_id)
@@ -104,6 +76,47 @@ class SqlManagedPrices:
                 target_id=str(model_id),
                 before=_audited(price_from_row(row)),
             )
+
+
+async def insert_price(
+    session: AsyncSession,
+    # None: fiyatı sistem listeden alıyor.
+    actor: Actor | None,
+    model_id: uuid.UUID,
+    amounts: PriceAmounts,
+    valid_from: datetime,
+) -> Price:
+    """Fiyatı ve denetim kaydını çağıranın transaction'ına yazar."""
+    # Satır kilitlenir: arama yeteneği aynı anda açılıyorsa fiyatsız kalmasın.
+    model = await _model_of(session, model_id, lock=True)
+    check_price_fits(model.kind, model.gateway, amounts)
+    if not search_fits(model.kind, model.provider, model.capabilities, amounts):
+        raise InvalidFieldError("web_search_per_call")
+    statement = insert(model_prices).values(
+        id=uuid.uuid4(),
+        model_id=model_id,
+        valid_from=valid_from,
+        created_by=SYSTEM_USER_ID if actor is None else actor.user_id,
+        listed_at=func.now() if actor is None else None,
+        **dataclasses.asdict(amounts),
+    )
+    # Aynı anda başlayan fiyat var mı diye önceden bakılmaz, kuralı veritabanı uygular.
+    try:
+        row = (await session.execute(statement.returning(model_prices))).one()
+    except IntegrityError as error:
+        raise constraint_error(error) from None
+    price = price_from_row(row)
+    await write_audit_log(
+        session,
+        audit_logs,
+        actor_user_id=None if actor is None else actor.user_id,
+        actor_roles=() if actor is None else actor.roles,
+        action="model.price_created",
+        target_type="model",
+        target_id=str(model_id),
+        after=_audited(price),
+    )
+    return price
 
 
 def _audited(price: Price) -> dict[str, str | int | None]:

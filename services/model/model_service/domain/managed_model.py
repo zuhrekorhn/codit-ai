@@ -152,6 +152,10 @@ class NewModel:
             raise InvalidFieldError("capabilities")
 
 
+# Kişinin değil sistemin yazdığı satırların kimliği: başlangıç verisi ve listeden gelen fiyat.
+SYSTEM_USER_ID = uuid.UUID(int=0)
+
+
 @dataclass(frozen=True)
 class Price:
     id: uuid.UUID

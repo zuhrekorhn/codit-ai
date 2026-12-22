@@ -1,11 +1,13 @@
 """Listedeki yeni fiyat kendiliğinden kaydedilir mi, yoksa yöneticiye mi sorulur? (ADR 0019)"""
 
 import dataclasses
+import uuid
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Literal
 
-from model_service.domain.managed_model import PriceAmounts
+from model_service.domain.known_model import KnownKind
+from model_service.domain.managed_model import Price, PriceAmounts
 
 # İkinci kaynak yeni fiyatı bu süre boyunca doğrulamazsa yöneticiye sorulur.
 ASK_AFTER = timedelta(hours=24)
@@ -16,6 +18,8 @@ USUAL_RATIO = 2
 # bakılmalı.
 FirstLook = Literal["same", "ignore", "apply", "check", "ask"]
 Verdict = Literal["apply", "wait", "ask"]
+# Karar bekleyen değişikliğin durumu: ikinci kaynak bekleniyor ya da yöneticiye soruluyor.
+OpenStatus = Literal["waiting", "asking"]
 
 
 @dataclass(frozen=True)
@@ -33,6 +37,32 @@ class PriceCase:
     upcoming: PriceAmounts | None = None
     # Yöneticinin current geçerliyken reddettiği son liste fiyatı.
     rejected: PriceAmounts | None = None
+
+
+@dataclass(frozen=True)
+class WatchedPrice:
+    """Listeyle karşılaştırılacak modelin fiyatı ve son değişikliklerinden bilinenler."""
+
+    model_id: uuid.UUID
+    gateway_model_name: str
+    kind: KnownKind
+    current: Price
+    upcoming: Price | None
+    was_same: bool
+    confirmed: PriceAmounts
+    rejected: PriceAmounts | None
+    # Karar bekleyen değişikliğin ilk görüldüğü an.
+    open_since: datetime | None
+
+    def against(self, listed: PriceAmounts) -> PriceCase:
+        return PriceCase(
+            current=self.current.amounts,
+            listed=listed,
+            was_same=self.was_same,
+            confirmed=self.confirmed,
+            upcoming=None if self.upcoming is None else self.upcoming.amounts,
+            rejected=self.rejected,
+        )
 
 
 def first_look(case: PriceCase) -> FirstLook:
