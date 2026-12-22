@@ -127,7 +127,7 @@ Modele sıranın sorusu ve ondan önceki sıralar gider. Sıranın önceki cevap
 
 Yalnızca son sıranın cevabı yeniden üretilir. Eski bir sıranın cevabı ya da bir kullanıcı mesajı `409 cannot_regenerate` alır. O sıranın hangi sürümünün kimliği gönderilirse gönderilsin sonuç aynıdır.
 
-Görsel cevabında yeniden üretme aynı uçtan geçer ama `application/send_image.py`'deki `regenerate`'i çağırır. Aynı istek metni ve aynı ayarla media-jobs'ta yeni bir iş açar ve yeni sürümü bekleyen mesaj olarak `201` ile döner. Başarılı görsel de yeniden oluşturulabilir. Her sürüm ayrı bir iştir ve ayrıca ücretlendirilir. Uç mesaja bakıp hangi akışa gideceğini seçer.
+Görsel cevabında yeniden üretme aynı uçtan geçer ama `application/send_image.py`'deki `regenerate`'i çağırır. Aynı istek metni (yazıyla istendiyse aynı tarif) ve aynı ayarla media-jobs'ta yeni bir iş açar ve yeni sürümü bekleyen mesaj olarak `201` ile döner. Başarılı görsel de yeniden oluşturulabilir. Her sürüm ayrı bir iştir ve ayrıca ücretlendirilir. Uç mesaja bakıp hangi akışa gideceğini seçer.
 
 Geçmiş okunduktan sonra cevap kaydedilene kadar sohbete başka bir cevap eklenmiş olabilir. Bu yüzden kayıt anında son cevabın hâlâ aynı cevap olup olmadığına bakılır, değilse istek `409 answer_in_progress` alır. Sıra numarasına bakmak yetmez, çünkü yeniden üretme sırayı değiştirmez.
 
@@ -144,6 +144,19 @@ Sıra şöyle:
 5. Görseli başlatırım. Başlatamazsam işi iptal ederim. Mesajı iptalin `media.failed` olayı kapatır, kullanıcı "Yeniden dene"yi görür.
 
 Görsel modeline yalnızca bu mesajın metni gider, sohbet geçmişi gitmez. Metin en fazla 4.000 karakter olabilir. Anahtarın denemesi iptal edildiyse ya da iş kapandıysa aynı anahtar `422 idempotency_key_reused` alır, arayüz yeni bir anahtarla gönderir. media-jobs cevap vermezse uç `503` döner. createJob 25 saniyeye kadar sürebildiği için media-jobs istemcisinin okuma süresi 30 saniye.
+
+### Yazıyla istenen görsel
+
+Kullanıcı görseli "+" menüsünü açmadan, sohbete yazarak da isteyebilir (ADR 0018).
+
+- Metin mesajı gelince hız sınırını sayarım, sonra `model`'e son mesajları gönderip görsel istenip istenmediğini sorarım (`adapters/image_requests.py`). `model` cevap veremezse mesajı normal sohbet gibi cevaplarım.
+- Görsel istendiyse metin cevabı başlamaz. Uç, yukarıdaki görsel sırasını çalıştırır ve akış yerine bekleyen görsel mesajını `201` ile döner. Hız sınırını ikinci kez saymam.
+- Görsel modeline kullanıcının mesajı değil, `model`'in yazdığı tarif gider. Tarifi görsel cevabının içerik satırında şifreli saklarım. API'de dönmem, yeniden oluşturma ve sonraki mesajların geçmişi onu kullanır.
+- Ayar sohbetteki son görselinkidir. Sohbette görsel yoksa kare ve orta kalitedir.
+- Yeniden üretmede bu soruyu sormam. Metin cevabı metin olarak, görsel aynı tarifle yeniden oluşur.
+- Misafire görsel oluşturmam. İsteği `403 membership_required` alır, hiçbir şey kaydetmem ve ücretsiz hakkı düşmez.
+
+Aynı isteğin iki kopyası aynı anda gelirse `model` birine metin, diğerine görsel diyebilir. Önce yazan kazanır. Metin kazandıysa açılmış görsel işini iptal ederim.
 
 ### Cevabı beğenme
 

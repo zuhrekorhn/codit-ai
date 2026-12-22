@@ -153,3 +153,11 @@ def test_gorselde_basari_metne_degil_duruma_bakar() -> None:
     assert is_successful("completed", (), is_image=True)
     assert not is_successful("failed", (), is_image=True)
     assert not is_successful("completed", ())
+
+
+def test_yaziyla_istenen_gorselin_tarifi_notla_birlikte_girer() -> None:
+    drawn = Answer(1, "completed", _text("Karda oturan kedi"), is_image=True)
+
+    history = build_history([Turn(_text("Kedi çiz"), (drawn,), image=SQUARE)], _text("Güzel"))
+
+    assert history[1] == _assistant(f"{IMAGE_NOTE}\n[Görselin tarifi: Karda oturan kedi]")

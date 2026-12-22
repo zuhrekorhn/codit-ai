@@ -21,7 +21,8 @@ class Answer:
     variant: int
     status: MessageStatus
     content: Content
-    # Görsel cevabının metni yoktur, sonucu media-jobs'taki dosyadır.
+    # Görselin sonucu media-jobs'taki dosyadır. content, yazıyla istenen görselde çizilen tariftir,
+    # "+" menüsünden istenen görselde boştur.
     is_image: bool = False
 
 
@@ -64,8 +65,8 @@ def build_history(previous: Sequence[Turn], question: Content) -> list[HistoryMe
     Bazı sağlayıcılar iki kullanıcı mesajının art arda gelmesini kabul etmez. Bu yüzden cevapsız
     kalan soru, sonraki soruyla tek mesajda birleşir. Model iki soruyu da görür.
 
-    Görsel sırası kendi başınadır. Tamamlanan görsel kısa bir notla girer. Oluşturulamayan görselin
-    isteği hiç girmez, çünkü sonraki soruyla ilgisi yoktur.
+    Görsel sırası kendi başınadır. Tamamlanan görsel kısa bir notla ve varsa tarifiyle girer.
+    Oluşturulamayan görselin isteği hiç girmez, çünkü sonraki soruyla ilgisi yoktur.
     """
     history: list[HistoryMessage] = []
     waiting: Content = ()
@@ -75,12 +76,19 @@ def build_history(previous: Sequence[Turn], question: Content) -> list[HistoryMe
             continue
         waiting = _join(waiting, turn.question)
         if answer is not None:
-            reply = (TextPart(IMAGE_NOTE),) if answer.is_image else answer.content
+            reply = _image_reply(answer) if answer.is_image else answer.content
             history.append(HistoryMessage("user", waiting))
             history.append(HistoryMessage("assistant", reply))
             waiting = ()
     history.append(HistoryMessage("user", _join(waiting, question)))
     return history
+
+
+def _image_reply(answer: Answer) -> Content:
+    drawing = "".join(part.text for part in answer.content)
+    if not drawing:
+        return (TextPart(IMAGE_NOTE),)
+    return (TextPart(f"{IMAGE_NOTE}\n[Görselin tarifi: {drawing}]"),)
 
 
 def _join(waiting: Content, question: Content) -> Content:

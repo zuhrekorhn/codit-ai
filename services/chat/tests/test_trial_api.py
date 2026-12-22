@@ -62,6 +62,8 @@ class Upstream:
         self.consume: tuple[int, dict[str, Any]] = (200, {"messages_remaining": 0})
         self.result: tuple[str, dict[str, Any]] = ("done", DONE)
         self.estimates: list[dict[str, Any]] = []
+        # model'in görsel isteği kontrolüne verdiği cevap.
+        self.drawing: str | None = None
         # Deneme oturumunun account'taki sahibi. None ise oturum bağlanmamıştır.
         self.owner: uuid.UUID | None = None
         self.session_status = 200
@@ -97,6 +99,8 @@ class Upstream:
             return Response(
                 200, json={"estimated_cost": 9, "max_output_tokens": 4096, "selection": SELECTION}
             )
+        if path == "/internal/completions/route":
+            return Response(200, json={"drawing": self.drawing})
         if path == "/internal/completions":
             name, data = self.result
             events = [("delta", {"text": "Selam"}), (name, data)]
@@ -265,3 +269,15 @@ async def test_baglama_iki_tokeni_de_ister(client: AsyncClient, upstream: Upstre
     assert _code(await client.post(CLAIM, headers={"X-Trial-Token": "bozuk"}))[0] == 401
     upstream.session_status = 503
     assert _code(await client.post(CLAIM)) == (503, "service_unavailable")
+
+
+async def test_gorsel_isteyen_misafire_uyelik_gerektigi_soylenir(
+    client: AsyncClient, upstream: Upstream
+) -> None:
+    upstream.drawing = "Kısa saçlı kız"
+
+    response = await client.post(CONVERSATIONS, json=HELLO, headers=_key())
+
+    assert _code(response) == (403, "membership_required")
+    assert (await client.get(CONVERSATIONS)).json() == {"items": []}
+    assert (upstream.estimates, upstream.reservations) == ([], [])

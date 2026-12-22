@@ -90,6 +90,8 @@ class Upstream:
             return Response(status_code, json=body, headers=headers)
         if request.url.host != "model":
             return Response(200, json={"access_token": "servis-token", "expires_in": 300})
+        if request.url.path.endswith("/route"):
+            return Response(200, json={"drawing": None})
         self.paths.append(request.url.path)
         self.authorization = request.headers.get("authorization")
         if request.url.path.endswith("/estimate"):

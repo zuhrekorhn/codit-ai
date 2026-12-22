@@ -157,7 +157,7 @@ class HttpModelService:
             "message_id": str(answer_id),
             "selection_mode": "trial" if preference is None else preference.mode,
             "requested_model_id": None if preference is None else _text(preference.model_id),
-            "messages": _messages_json(messages),
+            "messages": messages_json(messages),
             "max_output_tokens": max_output_tokens,
             "max_cost": max_cost,
             # Misafir ürünü ilk cevabıyla tanıyor, onda arama hep açıktır (ADR 0017).
@@ -274,7 +274,7 @@ def _text(value: uuid.UUID | None) -> str | None:
     return None if value is None else str(value)
 
 
-def _messages_json(messages: Sequence[HistoryMessage]) -> list[dict[str, Any]]:
+def messages_json(messages: Sequence[HistoryMessage]) -> list[dict[str, Any]]:
     return [
         {
             "role": message.role,
@@ -289,7 +289,7 @@ def _completion_json(request: CompletionRequest) -> dict[str, Any]:
     selection = _Selection(selection_mode=fields.pop("mode"), **fields)
     return {
         "message_id": str(request.answer_id),
-        "messages": _messages_json(request.messages),
+        "messages": messages_json(request.messages),
         "selection": selection.model_dump(mode="json"),
         "max_output_tokens": request.max_output_tokens,
         "deadline_at": request.deadline_at.isoformat(),

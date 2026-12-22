@@ -1,5 +1,8 @@
 """Görsel isteği: sohbet açma ve var olan sohbete görsel isteği gönderme.
 
+İstek iki yoldan gelir. "+" menüsünde kullanıcının metni olduğu gibi çizilir. Yazıyla istenen
+görselde (ADR 0018) SendMessage çizimin tarifini verir, drawing odur.
+
 Sıra ADR 0011'in "Görsel cevabı" bölümünde ve contracts/openapi/chat.yaml'da (sendImageMessage).
 Görselin kredisini media-jobs ayırır, son durumunu da o belirler. chat yalnızca mesajı yazar.
 
@@ -14,7 +17,7 @@ Görselin kredisini media-jobs ayırır, son durumunu da o belirler. chat yalnı
 
 import logging
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 
 from chat_service.application.read_messages import ReadMessages
 from chat_service.application.send_message import RequestKeyReusedError, RequestReplayedError
@@ -36,6 +39,7 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
+from chat_service.domain.history import Turn
 from chat_service.domain.image import ImageOptions
 from chat_service.domain.owner import Member
 from chat_service.ports.answer_limit import AnswerLimit
@@ -55,6 +59,9 @@ MAX_PROMPT_CHARACTERS = 4_000
 TASK_TYPE = "image_generation"
 # Görselde sınıflandırıcı çalışmaz, model kullanıcının seçtiği moddan gelir.
 CLASSIFIER_VERSION = "none"
+AUTO = ModelPreference("auto", None)
+# Yazıyla istenen görselin ayarı, sohbette daha önce görsel yoksa.
+DEFAULT_IMAGE = ImageOptions("square", "medium")
 
 
 class SendImage:
@@ -71,14 +78,20 @@ class SendImage:
         self._limit = limit
 
     async def start_conversation(
-        self, owner: Member, content: Content, image: ImageOptions, key: RequestKey
+        self,
+        owner: Member,
+        content: Content,
+        image: ImageOptions | None,
+        key: RequestKey,
+        *,
+        preference: ModelPreference = AUTO,
+        drawing: str | None = None,
     ) -> uuid.UUID:
         """Sohbeti görsel isteğiyle açar ve bekleyen cevabın kimliğini döner."""
-        prompt = _prompt(content)
+        prompt = _prompt(content) if drawing is None else drawing
+        image = image or DEFAULT_IMAGE
         await self._check_key(owner, key)
-        conversation = NewConversation(
-            uuid.uuid4(), owner, title_from(content), ModelPreference("auto", None)
-        )
+        conversation = NewConversation(uuid.uuid4(), owner, title_from(content), preference)
         return await self._send(
             owner,
             conversation.id,
@@ -86,8 +99,9 @@ class SendImage:
             image,
             key,
             save=lambda answer_id, selection, job_id: self._conversations.start(
-                conversation, _turn(1, content, image, answer_id, selection, job_id), key
+                conversation, _turn(1, content, image, answer_id, selection, job_id, drawing), key
             ),
+            is_counted=drawing is not None,
         )
 
     async def add_message(
@@ -95,28 +109,35 @@ class SendImage:
         owner: Member,
         conversation_id: uuid.UUID,
         content: Content,
-        image: ImageOptions,
+        image: ImageOptions | None,
         key: RequestKey,
+        *,
+        drawing: str | None = None,
     ) -> uuid.UUID:
-        """Var olan sohbete görsel isteği ekler. Sohbetin model seçimi görseli etkilemez."""
-        prompt = _prompt(content)
+        """Var olan sohbete görsel isteği ekler. Sohbetin model seçimi görseli etkilemez.
+
+        image verilmezse sohbetteki son görselin ayarı kullanılır.
+        """
+        prompt = _prompt(content) if drawing is None else drawing
         await self._check_key(owner, key)
         state = await self._conversations.load(owner, conversation_id)
         if state.open_answer_id is not None:
             raise AnswerInProgressError(state.open_answer_id)
+        options = image or _last_options(state.turns)
         return await self._send(
             owner,
             conversation_id,
             prompt,
-            image,
+            options,
             key,
             save=lambda answer_id, selection, job_id: self._conversations.add_turn(
                 owner,
                 conversation_id,
-                _turn(state.next_seq, content, image, answer_id, selection, job_id),
+                _turn(state.next_seq, content, options, answer_id, selection, job_id, drawing),
                 key,
                 after=state.latest_answer_id,
             ),
+            is_counted=drawing is not None,
         )
 
     async def regenerate(self, owner: Member, message_id: uuid.UUID, key: RequestKey) -> uuid.UUID:
@@ -136,17 +157,27 @@ class SendImage:
         if state.open_answer_id is not None:
             raise AnswerInProgressError(state.open_answer_id)
         image = turn.image
+        # Tarifin her sürümde aynısı durur. "+" menüsünden istenen görselde yoktur, soru çizilir.
+        drawing = "".join(part.text for part in turn.answers[-1].content) or None
         variant = max(answer.variant for answer in turn.answers) + 1
         return await self._send(
             owner,
             conversation_id,
-            _prompt(turn.question),
+            drawing or _prompt(turn.question),
             image,
             key,
             save=lambda answer_id, selection, job_id: self._conversations.add_version(
                 owner,
                 conversation_id,
-                NewVersion(seq, variant, answer_id, selection, image=image, media_job_id=job_id),
+                NewVersion(
+                    seq,
+                    variant,
+                    answer_id,
+                    selection,
+                    image=image,
+                    media_job_id=job_id,
+                    drawing=drawing,
+                ),
                 key,
                 after=state.latest_answer_id,
             ),
@@ -161,16 +192,24 @@ class SendImage:
         key: RequestKey,
         *,
         save: Callable[[uuid.UUID, Selection, uuid.UUID], Awaitable[None]],
+        is_counted: bool = False,
     ) -> uuid.UUID:
-        """save cevabın kimliğini, seçimini ve işin kimliğini alıp satırları yazar."""
-        await self._limit.check(owner.person_id)
+        """save cevabın kimliğini, seçimini ve işin kimliğini alıp satırları yazar.
+
+        is_counted: SendMessage bu isteği hız sınırında saydı.
+        """
+        if not is_counted:
+            await self._limit.check(owner.person_id)
         answer_id = uuid.uuid5(owner.scope_id, str(key.key))
         job = await self._open(owner, conversation_id, answer_id, prompt, image, key)
         selection = Selection("auto", None, job.model_id, None, TASK_TYPE, CLASSIFIER_VERSION)
         try:
             await save(answer_id, selection, job.job_id)
         except RequestAlreadyRecordedError as error:
-            # Aynı anahtarlı istek önce yazdı. Kimlik aynı olduğu için iş de onundur, iptal edilmez.
+            # Aynı anahtarlı istek önce yazdı. O da görselse kimlik aynıdır ve iş onundur. Metin
+            # olarak cevaplandıysa bu iş sahipsiz kalır.
+            if error.recorded.answer_id != answer_id:
+                await self._cancel(answer_id)
             raise _repeated(error.recorded, key) from None
         except BaseException:
             # Satır yazılmadı ya da yazılıp yazılmadığı belli değil. Yazıldıysa mesajı iptalin
@@ -202,7 +241,9 @@ class SendImage:
             job = await self._jobs.create(request)
         except ImageJobRefusedError:
             # Anahtar başka bir istekte kullanılmış ya da bu anahtarın denemesi iptal edilmiş.
-            # İki durumda da istemci yeni bir anahtarla göndermeli.
+            # İki durumda da istemci yeni bir anahtarla göndermeli. Yazıyla istenen görselde aynı
+            # istek farklı bir tarifle gelebilir. İlk gelen mesajı yazdıysa cevap onundur.
+            await self._check_key(owner, key)
             raise RequestKeyReusedError from None
         except MediaJobsUnavailableError:
             # İş açılmış ama cevabı yolda kaybolmuş olabilir.
@@ -249,10 +290,23 @@ def _turn(
     answer_id: uuid.UUID,
     selection: Selection,
     job_id: uuid.UUID,
+    drawing: str | None,
 ) -> NewTurn:
     return NewTurn(
-        seq, uuid.uuid4(), content, answer_id, selection, image=image, media_job_id=job_id
+        seq,
+        uuid.uuid4(),
+        content,
+        answer_id,
+        selection,
+        image=image,
+        media_job_id=job_id,
+        drawing=drawing,
     )
+
+
+def _last_options(turns: Sequence[Turn]) -> ImageOptions:
+    images = (turn.image for turn in reversed(turns) if turn.image is not None)
+    return next(images, DEFAULT_IMAGE)
 
 
 def _prompt(content: Content) -> str:

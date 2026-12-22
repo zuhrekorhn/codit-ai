@@ -23,6 +23,7 @@ from chat_service.application.answer_producer import TooManyAnswersError
 from chat_service.application.answer_stream import AnswerEvent
 from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
 from chat_service.application.send_message import (
+    MembershipRequiredError,
     RequestKeyReusedError,
     RequestReplayedError,
     StartedAnswer,
@@ -177,7 +178,8 @@ async def _replay(read: ReadMessages, owner: Owner, answer_id: uuid.UUID) -> Exc
     except MessageNotFoundError:
         # İlk istekten sonra sohbet silinmiş.
         return ProblemError(404, "not_found")
-    if message.is_open:
+    # Bekleyen görsel mesajı olduğu gibi döner, arayüz onu okuyarak bekler (sendImageMessage).
+    if message.is_open and message.image is None:
         return _conflict("request_in_progress", answer_id)
     return _AnswerReadyError(MessageBody.of(message))
 
@@ -193,6 +195,7 @@ _PLAIN_PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     InsufficientCreditError: (402, "insufficient_credit"),
     # Hesabı silinmiş kullanıcının yapabileceği tek şey yeniden giriş yapmak.
     WorkspaceClosedError: (401, "unauthenticated"),
+    MembershipRequiredError: (403, "membership_required"),
     TrialExhaustedError: (429, "trial_exhausted"),
     TrialSessionClaimedError: (401, "trial_session_claimed"),
     TrialSessionNotFoundError: (401, "unauthenticated"),
