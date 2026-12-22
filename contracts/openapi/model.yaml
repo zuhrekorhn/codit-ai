@@ -676,7 +676,7 @@ paths:
         Servis önce modelin geçit adını LiteLLM'in model listesinde arar. LiteLLM olmayan
         ad için 400 döner, sağlayıcı isteği reddedince de 400 gelebilir. İkisi yalnızca
         listeye bakınca ayırt edilir. Ad listede varsa modele sabit, kısa bir mesaj gider.
-        Cevap, düşünme token'ları dahil en fazla 1.000 token olur ve 20 saniye beklenir.
+        Cevap, düşünme token'ları dahil en fazla 4.000 token olur ve 20 saniye beklenir.
         Modelin kendi cevap sınırı daha kısaysa o geçerlidir. İstek tekrar denenmez.
 
         Düşünme ayarı kaydedilmeden önce denenebilir. reasoning_effort gönderilirse model
@@ -1092,7 +1092,7 @@ paths:
         promptu olarak, soru da kullanıcı mesajı olarak modele gider. Modelin durumu fark
         etmez ve katalogdaki düşünme ayarı kullanılır.
 
-        Geri kalan her şey adminTryModel ile aynıdır: cevap en fazla 1.000 token olur ve
+        Geri kalan her şey adminTryModel ile aynıdır: cevap en fazla 4.000 token olur ve
         20 saniye beklenir, istek tekrar denenmez, modelin hatası 200 ile error alanında
         döner. Deneme model.tried olayıyla usage'a yönetici harcaması olarak bildirilir.
         Görsel modeli için 422 kind_mismatch döner.

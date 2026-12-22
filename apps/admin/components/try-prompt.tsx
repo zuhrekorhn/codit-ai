@@ -40,7 +40,7 @@ export function TryPrompt({ prompt, models }: Props) {
     );
   }
 
-  const note = "Gerçek modelde her deneme ücretlidir. Cevap en fazla 1.000 token, süre 20 saniye.";
+  const note = "Gerçek modelde her deneme ücretlidir. Cevap en fazla 4.000 token, süre 20 saniye.";
   if (models === null || models.length === 0) {
     return (
       <Card title="Dene" note={note}>

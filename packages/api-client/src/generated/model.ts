@@ -432,7 +432,7 @@ export interface paths {
         /**
          * Modele kısa bir deneme isteği gönderir (admin)
          * @description Admin modeli açmadan önce çalıştığını görür. Modelin durumu fark etmez ve değişmez. Metin modelleri ve LiteLLM'deki görsel modelleri denenir. fal'daki görsel modeli için 422 kind_mismatch.
-         *     Servis önce modelin geçit adını LiteLLM'in model listesinde arar. LiteLLM olmayan ad için 400 döner, sağlayıcı isteği reddedince de 400 gelebilir. İkisi yalnızca listeye bakınca ayırt edilir. Ad listede varsa modele sabit, kısa bir mesaj gider. Cevap, düşünme token'ları dahil en fazla 1.000 token olur ve 20 saniye beklenir. Modelin kendi cevap sınırı daha kısaysa o geçerlidir. İstek tekrar denenmez.
+         *     Servis önce modelin geçit adını LiteLLM'in model listesinde arar. LiteLLM olmayan ad için 400 döner, sağlayıcı isteği reddedince de 400 gelebilir. İkisi yalnızca listeye bakınca ayırt edilir. Ad listede varsa modele sabit, kısa bir mesaj gider. Cevap, düşünme token'ları dahil en fazla 4.000 token olur ve 20 saniye beklenir. Modelin kendi cevap sınırı daha kısaysa o geçerlidir. İstek tekrar denenmez.
          *     Düşünme ayarı kaydedilmeden önce denenebilir. reasoning_effort gönderilirse model o ayarla, null gönderilirse ayarsız denenir. Gövde ya da alan hiç gönderilmezse katalogdaki ayar kullanılır. Gönderilen ayar kaydedilmez. Modelin desteklemediği ayar rejected hatası verir.
          *     Görsel modelinde sabit, kısa bir metinle tek görsel istenir: - Oran ve kalite options alanıyla seçilir, gönderilmezse en ucuz satır (square, low)
          *       denenir. Boyut ve görselin token sayısı modelin boyut tablosundan alınır; satır
@@ -661,7 +661,7 @@ export interface paths {
         /**
          * Sürümü bir metin modeliyle ve bir soruyla dener (admin)
          * @description Yalnızca kaydedilmiş sürüm denenir, yayında olması gerekmez. Sürümün metni sistem promptu olarak, soru da kullanıcı mesajı olarak modele gider. Modelin durumu fark etmez ve katalogdaki düşünme ayarı kullanılır.
-         *     Geri kalan her şey adminTryModel ile aynıdır: cevap en fazla 1.000 token olur ve 20 saniye beklenir, istek tekrar denenmez, modelin hatası 200 ile error alanında döner. Deneme model.tried olayıyla usage'a yönetici harcaması olarak bildirilir. Görsel modeli için 422 kind_mismatch döner.
+         *     Geri kalan her şey adminTryModel ile aynıdır: cevap en fazla 4.000 token olur ve 20 saniye beklenir, istek tekrar denenmez, modelin hatası 200 ile error alanında döner. Deneme model.tried olayıyla usage'a yönetici harcaması olarak bildirilir. Görsel modeli için 422 kind_mismatch döner.
          *     web_search true ise metnin sonuna sürümün arama bölümü eklenir ve model internette en fazla iki kez arayabilir. Modelin web_search yeteneği açık olmasa da denenir, çünkü yönetici aramayı açmadan önce görmek ister. Sürümün arama bölümü boşsa ya da modelin arama fiyatı yoksa 422 validation_failed döner (alan web_search).
          */
         post: operations["adminTrySystemPrompt"];

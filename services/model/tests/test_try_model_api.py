@@ -159,7 +159,7 @@ def test_istek_kisa_ve_modelin_gecit_adiyla_gider(
     admin_client.post(TRY)
 
     (sent,) = litellm.sent
-    assert (sent["model"], sent["max_tokens"]) == ("fake-chat", 1_000)
+    assert (sent["model"], sent["max_tokens"]) == ("fake-chat", 4_000)
     assert [message["role"] for message in sent["messages"]] == ["system", "user"]
 
 
