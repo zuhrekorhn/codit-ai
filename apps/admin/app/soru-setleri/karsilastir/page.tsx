@@ -16,7 +16,7 @@ import { compareHref, EVALS_HREF, runLabel } from "@/lib/eval-text";
 import { loadModels } from "@/lib/models";
 
 const TITLE = "Karşılaştırma";
-const BACK = { href: EVALS_HREF, name: "Soru setleri" };
+const BACK = { href: EVALS_HREF, name: "Model test merkezi" };
 
 export default async function Page({ searchParams }: PageProps<"/soru-setleri/karsilastir">) {
   const admin = await loadAdmin();

@@ -264,7 +264,7 @@ Soru seti, modellere hep aynı biçimde sorduğum sorulardır. Hangi modelin ya 
 
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
 | --- | --- | --- |
-| 1 | "Soru setleri" sayfasında "Yeni sınav" düğmesine basar. Seti, promptun sürümünü, modelleri ve düşünme ayarlarını seçer. Her model için tahmini tutarı görür ve üst sınır yazar. | `model` tutarı aynı ayarlı son sınavdan hesaplar, öyle bir sınav yoksa kabaca tahmin eder. Bir sınavın ve bir ayın harcama sınırı vardır. |
+| 1 | "Model test merkezi" sayfasında "Yeni sınav" düğmesine basar. Seti, promptun sürümünü, modelleri ve düşünme ayarlarını seçer. Her model için tahmini tutarı görür ve üst sınır yazar. | `model` tutarı aynı ayarlı son sınavdan hesaplar, öyle bir sınav yoksa kabaca tahmin eder. Bir sınavın ve bir ayın harcama sınırı vardır. |
 | 2 | "Başlat" düğmesine basar. Listede her sınavın kaç soruyu bitirdiğini görür, isterse durdurur. | Soruları `model`'in worker'ı sorar. Sınır dolunca sınav durur. |
 | 3 | Biten sınavın sayfasında cevapları, puanları, süreyi ve tutarı görür. Karşılaştırmak için bugünkü seçeneğin sınavını seçer. | Yalnızca aynı setin bitmiş sınavları seçilebilir. |
 | 4 | "Cevapları okumaya başla" düğmesine basar. İki cevabı yan yana okur, hangisinin daha iyi olduğunu düğmeyle ya da 1, 2, 3 tuşlarıyla seçer. | Cevabın hangi modelden geldiği gizlidir ve taraflar sorudan soruya değişir. Her karar hemen kaydedilir, okuma sonra sürdürülebilir. |

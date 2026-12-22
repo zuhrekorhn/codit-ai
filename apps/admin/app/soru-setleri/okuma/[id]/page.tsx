@@ -36,7 +36,7 @@ export default async function Page({ params }: PageProps<"/soru-setleri/okuma/[i
   return (
     <Panel
       current={EVALS_HREF}
-      back={{ href: EVALS_HREF, name: "Soru setleri" }}
+      back={{ href: EVALS_HREF, name: "Model test merkezi" }}
       title={TITLE}
       description="Hangi cevabın hangi modelden geldiği okuma bitene kadar gizlidir. A ve B her soruda yer değiştirebilir."
     >
