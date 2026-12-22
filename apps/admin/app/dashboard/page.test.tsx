@@ -40,9 +40,13 @@ const EARLIER = usageSummary({ request_count: 50, failed_count: 1, total_cost: 8
 type Answer = () => Response;
 type Answers = { now?: Answer; earlier?: Answer; models?: Answer; query?: Record<string, string> };
 
+// Özetlerin saymadığı modeller, istek başına bir liste.
+let excluded: string[][] = [];
+
 // Servise sorulan aralıkları döner, ilki seçilen dönemdir.
 async function open({ now, earlier, models, query = {} }: Answers = {}) {
   const asked: string[] = [];
+  excluded = [];
   servers.service = (request: Request) => {
     const { pathname, searchParams } = new URL(request.url);
     if (pathname === "/v1/admin/models") {
@@ -61,6 +65,7 @@ async function open({ now, earlier, models, query = {} }: Answers = {}) {
       );
     }
     expect(pathname).toBe("/v1/admin/usage/summary");
+    excluded.push(searchParams.getAll("exclude_model_id"));
     asked.push(`${searchParams.get("from")} ${searchParams.get("to")}`);
     if (asked.length === 1) return now?.() ?? Response.json(NOW);
     return earlier?.() ?? Response.json(EARLIER);
@@ -218,12 +223,24 @@ test("harcama modellere göre dökülür", async () => {
   expect(screen.getByRole("link", { name: "Birinci" }).getAttribute("href")).toBe("/modeller/m1");
 });
 
-test("sahte modellerin tutarı toplamda ve modelin satırında ayrılır", async () => {
-  const models = () => Response.json({ items: [model({ id: "m1", display_name: "Sahte" })] });
-  await open({ now: () => Response.json(WITH_MODELS), models });
+test("sahte modeller iki dönemde de sayılmaz, bağlantılar da onları göstermez", async () => {
+  const items = [
+    model({ id: "m1", provider: "openai", gateway_model_name: "openai/m1" }),
+    model({ id: "s1" }),
+    model({ id: "s2" }),
+  ];
+  const totals = { request_count: 3, failed_count: 1, total_cost: 5, unknown_cost_count: 2 };
+  const models = () => Response.json({ items });
+  await open({ now: () => Response.json(usageSummary(totals)), models });
 
-  expect(pageText()).toMatch(/Bunun 3,00 \$ kadarı sahte modellerden, gerçek para değil/);
-  expect(modelRows()[0]).toMatch(/^SahteSahte model, tutarı gerçek para değil/);
+  expect(excluded).toEqual([
+    ["s1", "s2"],
+    ["s1", "s2"],
+  ]);
+  const hrefOf = (name: RegExp) => screen.getByRole("link", { name }).getAttribute("href");
+  expect(hrefOf(/1 istek hata verdi/)).toContain("model=gercek");
+  expect(hrefOf(/2 kaydın tutarı eksik/)).toContain("model=gercek");
+  expect(hrefOf(/Sahte modelleri gör/)).toBe("/saglayicilar/fake");
 });
 
 test("model adları okunamazsa harcama yine görünür", async () => {
@@ -231,6 +248,7 @@ test("model adları okunamazsa harcama yine görünür", async () => {
   await open({ now: () => Response.json(WITH_MODELS), models });
 
   expect(modelRows()[0]).toMatch(/^m1/);
+  expect(screen.getByRole("alert").textContent).toMatch(/sahte modeller de bu sayılara girdi/);
 });
 
 test("grafik birden fazla günde ve kayıt varsa çizilir", async () => {

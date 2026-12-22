@@ -36,6 +36,7 @@ Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` 
 
 - Günler İstanbul saatine göre ayrılır ve iki uç da aralığa dahildir. Aralık en fazla 92 gün olabilir. Kaydı olmayan günün sayıları 0 gelir.
 - Sayılar günlük özet tablosundan (`tbl_usage_daily`) okunur. Toplam, günler ve modeller aynı satırlardan hesaplandığı için birbirini tutar. Yalnızca son kaydın zamanı ham kayıtlardan okunur.
+- `exclude_model_id` ile verilen modeller hiçbir sayıya girmez. Panel sahte modelleri böyle ayırır, çünkü hangi modelin sahte olduğunu yalnızca `model` servisi bilir. İstek kayıtları listesi de aynı parametreyi alır.
 - Yönetici denemeleri harcamaya girer, istek ve hata sayısına girmez. Onların sayısı `admin_count`'ta, tutarı `admin_cost`'tadır.
 
 SQL'i `adapters/usage_reports.py`, hesabı `domain/usage_summary.py` dosyasında. `tests/test_usage_summary_api.py` özetin ham kayıtların toplamına eşit olduğunu gerçek PostgreSQL'de dener.

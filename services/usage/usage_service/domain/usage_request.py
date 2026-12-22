@@ -62,6 +62,7 @@ class RequestFilter:
 
     days: DateRange
     model_id: uuid.UUID | None = None
+    without_models: Sequence[uuid.UUID] = ()
     status: Status | None = None
     origins: Sequence[Origin] | None = None
     cost_note: str | None = None

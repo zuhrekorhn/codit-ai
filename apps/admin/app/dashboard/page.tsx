@@ -1,4 +1,6 @@
 // Panelin ilk sayfası: seçilen günlerde ne harcandı ve nereye gitti.
+import Link from "next/link";
+
 import { Alert } from "@codit/ui/components/alert";
 
 import { Entrance } from "@/app/entrance";
@@ -36,10 +38,13 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
   }
 
   const { preset, range, previous } = chosen;
-  const [loaded, earlier, loadedModels] = await Promise.all([
-    loadUsageSummary(admin.client, range),
-    loadUsageSummary(admin.client, previous),
-    loadModels(admin.client),
+  // Sahte modellere para ödenmez, bu yüzden hiçbir sayıya girmezler. Hangileri olduğunu usage bilmez.
+  const loadedModels = await loadModels(admin.client);
+  const catalog = loadedModels.status === "ready" ? loadedModels.models : [];
+  const fakes = catalog.filter(isFake).map(({ id }) => id);
+  const [loaded, earlier] = await Promise.all([
+    loadUsageSummary(admin.client, range, fakes),
+    loadUsageSummary(admin.client, previous, fakes),
   ]);
   if (loaded.status !== "ready") {
     return (
@@ -54,29 +59,35 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
   }
   const { totals, days, models, last_record_at: lastRecordAt } = loaded.summary;
   // Model adları okunamazsa harcama yine görünür, adın yerinde kimlik yazar.
-  const catalog = loadedModels.status === "ready" ? loadedModels.models : [];
   const names = new Map(catalog.map((model) => [model.id, model.display_name]));
-  const fakes = new Set(catalog.filter(isFake).map(({ id }) => id));
-  const fakeCost = models
-    .filter(({ model_id: id }) => id !== null && fakes.has(id))
-    .reduce((sum, { total_cost }) => sum + total_cost, 0);
   return (
     <Panel current={HREF} title={TITLE} description={`${rangeText(range)}, Türkiye saatiyle`}>
       <RangePicker href={HREF} preset={preset} typed={range} today={today} />
+      {loadedModels.status !== "ready" && (
+        <Alert>Modeller okunamadığı için sahte modeller de bu sayılara girdi.</Alert>
+      )}
       {!hasRecords(totals) && <p>Bu tarihlerde kullanım kaydı yok.</p>}
       <SpendingSummary
         totals={totals}
-        fakeCost={fakeCost}
         previous={earlier.status === "ready" ? earlier.summary.totals : null}
         previousText={rangeText(previous)}
         rangeParams={rangeParams(chosen)}
+        onlyReal={fakes.length > 0}
       />
       {/* Tek günün grafiği tek çubuk olurdu, o sayı yukarıda zaten yazıyor. */}
       {hasRecords(totals) && days.length > 1 && (
         <DailyChart key={`${range.from} ${range.to}`} days={days} today={today} />
       )}
       {models.length > 0 && (
-        <ModelSpending models={models} total={totals.total_cost} names={names} fakes={fakes} />
+        <ModelSpending models={models} total={totals.total_cost} names={names} />
+      )}
+      {fakes.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Denemek için kullanılan sahte modeller bu sayılara girmez.{" "}
+          <Link href="/saglayicilar/fake" className="underline underline-offset-4">
+            Sahte modelleri gör
+          </Link>
+        </p>
       )}
       <MissingSpending range={range} today={today} lastRecordAt={lastRecordAt} />
     </Panel>

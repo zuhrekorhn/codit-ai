@@ -272,6 +272,8 @@ export interface components {
         From: string;
         /** @description Aralığın son günü, İstanbul saatine göre. Bu gün de aralığa dahildir. */
         To: string;
+        /** @description Bu modellerin kayıtları hiç sayılmaz ve listelenmez. Panel sahte modelleri ayırmak için kullanır, usage hangi modelin sahte olduğunu bilmez. Modeli belli olmayan kayıtlar kalır. Birden fazla model için parametre tekrarlanır. */
+        ExcludeModelId: string[];
         Limit: number;
         /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
         Cursor: string;
@@ -289,6 +291,8 @@ export interface operations {
                 from: components["parameters"]["From"];
                 /** @description Aralığın son günü, İstanbul saatine göre. Bu gün de aralığa dahildir. */
                 to: components["parameters"]["To"];
+                /** @description Bu modellerin kayıtları hiç sayılmaz ve listelenmez. Panel sahte modelleri ayırmak için kullanır, usage hangi modelin sahte olduğunu bilmez. Modeli belli olmayan kayıtlar kalır. Birden fazla model için parametre tekrarlanır. */
+                exclude_model_id?: components["parameters"]["ExcludeModelId"];
             };
             header?: never;
             path?: never;
@@ -319,6 +323,8 @@ export interface operations {
                 to: components["parameters"]["To"];
                 /** @description Yalnızca bu modelin cevap verdiği ya da hata verdiği kayıtlar. Yedeğe geçilen istekte ilk modele değil, yedeğe bakılır. */
                 model_id?: string;
+                /** @description Bu modellerin kayıtları hiç sayılmaz ve listelenmez. Panel sahte modelleri ayırmak için kullanır, usage hangi modelin sahte olduğunu bilmez. Modeli belli olmayan kayıtlar kalır. Birden fazla model için parametre tekrarlanır. */
+                exclude_model_id?: components["parameters"]["ExcludeModelId"];
                 /** @description Yalnızca bu sonuçla biten kayıtlar. Durdurulan cevap da completed sayılır. */
                 status?: components["schemas"]["UsageStatus"];
                 /** @description Yalnızca bu kişilerin kayıtları. admin panelden yapılan tek denemeleri, eval soru setlerinin sorularını, route mesajın görsel isteyip istemediğine bakan istekleri getirir. Birden fazla değer için parametre tekrarlanır (origin=member&origin=trial). Özetteki failed_count ile aynı kayıtları görmek için member, trial ve deleted gönderilir. */

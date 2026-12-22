@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import type { UsageTotals } from "@codit/api-client";
 
-import { requestsHref } from "@/lib/request-filters";
+import { REAL_MODELS, requestsHref } from "@/lib/request-filters";
 import { tokenCountText } from "@/lib/token-count";
 import {
   changeText,
@@ -17,18 +17,20 @@ import {
 import { Card } from "./card";
 
 // previous null ise önceki dönem servisten okunamadı.
-// fakeCost: tutarın sahte modellere yazılan kısmı.
 // rangeParams: istek kayıtlarına giden bağlantılar aynı tarihleri açar.
+// onlyReal: sayılarda sahte modeller yok, bağlantılar da onları göstermez.
 type Props = {
   totals: UsageTotals;
-  fakeCost: number;
   previous: UsageTotals | null;
   previousText: string;
   rangeParams: Record<string, string>;
+  onlyReal: boolean;
 };
 
 const LINK =
   "rounded-sm underline underline-offset-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+const modelsOf = (onlyReal: boolean) => (onlyReal ? REAL_MODELS : undefined);
 
 export function SpendingSummary(props: Props) {
   return (
@@ -40,7 +42,7 @@ export function SpendingSummary(props: Props) {
   );
 }
 
-function Spent({ totals, fakeCost, previous, previousText, rangeParams }: Props) {
+function Spent({ totals, previous, previousText, rangeParams, onlyReal }: Props) {
   const { estimated_cost: estimated, unknown_cost_count: unknown } = totals;
   const { web_search_calls: searches } = totals;
   return (
@@ -54,13 +56,13 @@ function Spent({ totals, fakeCost, previous, previousText, rangeParams }: Props)
             araması.
           </p>
         )}
-        {fakeCost > 0 && (
-          <p>Bunun {shortUsdText(fakeCost)} kadarı sahte modellerden, gerçek para değil.</p>
-        )}
         {estimated > 0 && <p>Tahmini kısım: {shortUsdText(estimated)}</p>}
         {unknown > 0 && (
           <p className="text-warning">
-            <Link href={requestsHref(rangeParams, { note: "cost_unknown" })} className={LINK}>
+            <Link
+              href={requestsHref(rangeParams, { note: "cost_unknown", model: modelsOf(onlyReal) })}
+              className={LINK}
+            >
               {tokenCountText(unknown)} kaydın tutarı eksik ya da bilinmiyor.
             </Link>{" "}
             Gerçek harcama daha yüksek olabilir.
@@ -121,7 +123,7 @@ function Parts({ totals }: { totals: UsageTotals }) {
   );
 }
 
-function Requests({ totals, previous, rangeParams }: Props) {
+function Requests({ totals, previous, rangeParams, onlyReal }: Props) {
   const { request_count: requests, failed_count: failed, admin_count: tries } = totals;
   const media = totals.media_count;
   const perRequest = costPerRequest(totals);
@@ -147,7 +149,11 @@ function Requests({ totals, previous, rangeParams }: Props) {
         ]}
         link={
           failed > 0 && {
-            href: requestsHref(rangeParams, { result: "hata", person: "kullanici" }),
+            href: requestsHref(rangeParams, {
+              result: "hata",
+              person: "kullanici",
+              model: modelsOf(onlyReal),
+            }),
             text: `${tokenCountText(failed)} istek hata verdi`,
           }
         }

@@ -6,6 +6,7 @@ from dataclasses import fields
 from sqlalchemy import ColumnElement, any_, case, literal, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from usage_service.adapters.model_filter import not_of
 from usage_service.adapters.tables import usage_records
 from usage_service.domain.deleted_account import DELETED_ACCOUNT_ID
 from usage_service.domain.usage_request import ListPosition, RequestFilter, UsageRequest
@@ -31,6 +32,8 @@ def _conditions(chosen: RequestFilter) -> Iterator[ColumnElement[bool]]:
     yield _columns.occurred_at < chosen.days.ends_at
     if chosen.model_id is not None:
         yield _columns.model_id == chosen.model_id
+    if chosen.without_models:
+        yield not_of(_columns.model_id, chosen.without_models)
     if chosen.status is not None:
         yield _columns.status == chosen.status
     if chosen.origins is not None:

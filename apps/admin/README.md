@@ -49,6 +49,7 @@ Formlar konularına göre bölümlere ayrılır, alanlar geniş ekranda iki süt
 
 Panelin ilk sayfası. Seçilen günlerde ne kadar harcandığını, önceki döneme göre değişimi ve harcamanın kime gittiğini gösterir. Sayıları `usage` servisi hesaplar, panel yalnızca yazar. Düzeni OpenRouter, LiteLLM ve Langfuse'un harcama sayfalarına bakarak kurdum.
 
+- Sahte modeller hiçbir sayıya girmez, çünkü onlara para ödemiyorum. Sayıları Sağlayıcılar sayfasındaki "Sahte modelleri gör" bağlantısındadır. Modeller okunamazsa sahteler ayrılamaz, sayfa bunu üstte söyler.
 - Tarih aralığı adreste durur. Hazır aralıklar `aralik`, elle yazılan tarihler `baslangic` ve `bitis` değerleriyle gelir. Günler Türkiye saatine göredir.
 - "Bu ay", geçen ayın aynı sayıda günüyle karşılaştırılır. Diğer aralıklar hemen önceki aynı uzunluktaki dönemle karşılaştırılır. Önceki dönemde kayıt yoksa yüzde yazmaz.
 - Tutarı öğrenilemeyen kayıt varsa harcama "En az" diye başlar.
@@ -133,7 +134,7 @@ Servis kurallara `default` ve `trial` gibi adlar veriyor. Ekranda görünen adla
 Modellere giden her isteğin zamanı, sahibi, modeli, sonucu, süresi ve tutarı bu sayfada görünür. En yenisi üsttedir. Mesajın içeriği burada yoktur, `usage` servisi içeriği hiç almaz.
 
 - Satıra basınca ayrıntısı altında açılır. Token sayıları, düşünme ayarı, yedeğe geçiş, tam tutar ve tahminin nedeni orada yazar.
-- Dashboard'daki hata ve eksik tutar sayıları bu listeyi aynı tarihlerle ve süzülmüş olarak açar. Hata sayısı yönetici denemelerini saymaz, bu yüzden bağlantısı yalnızca kullanıcıları gösterir.
+- Dashboard'daki hata ve eksik tutar sayıları bu listeyi aynı tarihlerle ve süzülmüş olarak açar. Hata sayısı yönetici denemelerini saymaz, bu yüzden bağlantısı yalnızca kullanıcıları gösterir. İki bağlantı da sahte modelleri dışarıda bırakır, model süzgecinde "Gerçek modeller" seçili gelir.
 - Tarih, sonuç ve model süzgeçleri hep görünür. İsteği yapan ve tutar notu "Diğer süzgeçler" altındadır. Hepsi adreste durur. Süzgeç değişince liste baştan başlar. Tanınmayan bir süzgeç yok sayılır.
 - Durdurulan cevap hata sayılmaz, satırında "Durduruldu" yazar. Hatanın nedeni Türkçe görünür. Panelin tanımadığı yeni bir hata kodu olduğu gibi yazar.
 - Tutar dört hanelidir. Öğrenilemeyen tutarda "Bilinmiyor", bir kısmı öğrenilemeyende "En az", ücret alınmayanda "Ücretsiz" yazar. Tahmin edilen tutarın altında bunu söyleyen bir not durur.

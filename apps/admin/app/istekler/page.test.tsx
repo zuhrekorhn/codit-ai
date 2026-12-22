@@ -37,6 +37,7 @@ type Answers = {
 };
 
 let origins: string[] = [];
+let excluded: string[] = [];
 
 // Servise giden süzgeçleri döner.
 async function open({ requests, models, query = {} }: Answers) {
@@ -60,6 +61,7 @@ async function open({ requests, models, query = {} }: Answers) {
     expect(pathname).toBe("/v1/admin/usage/requests");
     asked = Object.fromEntries(searchParams);
     origins = searchParams.getAll("origin");
+    excluded = searchParams.getAll("exclude_model_id");
     return (requests ?? answer([usageRequest({ model_id: MODEL })]))();
   };
   render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
@@ -145,6 +147,31 @@ test("kişi türü ve tutar notu da süzülür, seçiliyken bölümleri açık g
 
   await open({});
   expect(screen.getByText("Diğer süzgeçler").closest("details")!.open).toBe(false);
+});
+
+test("gerçek modeller seçilince sahte modellerin kayıtları istenmez", async () => {
+  const items = [
+    model({ id: MODEL, provider: "openai", gateway_model_name: "openai/m1" }),
+    model({ id: "s1" }),
+  ];
+  const models = () => Response.json({ items });
+  const asked = await open({ models, query: { model: "gercek" } });
+
+  expect(excluded).toEqual(["s1"]);
+  expect(asked).not.toHaveProperty("model_id");
+  expect(screen.getByLabelText<HTMLSelectElement>("Model").value).toBe("gercek");
+  cleanup();
+
+  await open({ models });
+  expect(excluded).toEqual([]);
+});
+
+test("modeller okunamazsa gerçek modeller süzgeci hata gösterir", async () => {
+  const models = () => problem(500, "internal_error");
+  const asked = await open({ models, query: { model: "gercek" } });
+
+  expect(asked).toEqual({});
+  expect(screen.getByRole("alert")).toBeDefined();
 });
 
 test("satıra basınca ayrıntısı ve tahminin nedeni açılır, yeniden basınca kapanır", async () => {

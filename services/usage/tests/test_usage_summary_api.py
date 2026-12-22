@@ -97,6 +97,26 @@ async def test_modeller_pahalidan_ucuza_doner_modelsiz_hata_ayri_satirdadir(
     ]
 
 
+async def test_istenmeyen_modeller_hicbir_toplama_girmez(
+    admin_client: AsyncClient, send: Send
+) -> None:
+    fake, other_fake = str(uuid.uuid4()), str(uuid.uuid4())
+    await send(MEMBER, model_id=LUNA, cost=100, platform_cost=0, cost_notes=[])
+    await send(MEMBER, model_id=fake, cost=5_000)
+    await send(FAILED, model_id=fake, cost=0, platform_cost=0, cost_notes=["cost_unknown"])
+    await send(TRIED, model_id=other_fake, cost=7_000)
+    # Modeli belli olmayan hata kalır.
+    await send(FAILED, model_id=None, cost=0, platform_cost=0, cost_notes=[])
+
+    params = {"from": "2026-12-10", "to": "2026-12-10", "exclude_model_id": [fake, other_fake]}
+    body = (await admin_client.get(URL, params=params)).json()
+
+    assert [model["model_id"] for model in body["models"]] == [LUNA, None]
+    for part in (body["totals"], body["days"][0]):
+        assert (part["request_count"], part["failed_count"], part["admin_count"]) == (2, 1, 0)
+        assert (part["total_cost"], part["unknown_cost_count"]) == (100, 0)
+
+
 async def test_ozet_ham_kayitlarin_toplamidir(
     admin_client: AsyncClient, send: Send, engine: AsyncEngine, make_event: Callable[..., bytes]
 ) -> None:
@@ -185,6 +205,11 @@ async def test_aralik_en_fazla_92_gundur(admin_client: AsyncClient) -> None:
         ({"from": "2026-12-11", "to": "2026-12-10"}, "from", "invalid"),
         ({"from": "dün", "to": "2026-12-10"}, "from", "invalid_format"),
         ({"from": "2026-12-10"}, "to", "required"),
+        (
+            {"from": "2026-12-10", "to": "2026-12-10", "exclude_model_id": "x"},
+            "exclude_model_id[0]",
+            "invalid_format",
+        ),
     ],
 )
 async def test_gecersiz_aralik_reddedilir(
