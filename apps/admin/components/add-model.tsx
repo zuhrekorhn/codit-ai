@@ -15,13 +15,7 @@ import {
   SIZES_FIRST,
   TOKEN_PRICE_NOTE,
 } from "@/lib/field-text";
-import {
-  codeOf,
-  findKnown,
-  isClosed,
-  startingValues,
-  suggestedModels,
-} from "@/lib/known-model-form";
+import { findKnown, isClosed, startingValues, suggestedModels } from "@/lib/known-model-form";
 import {
   IMAGE_PROVIDERS,
   type NewModel,
@@ -63,8 +57,6 @@ export function AddModel({ known, connected, provider: from }: Props) {
   const isConnected = (provider: Provider) => !connected || connected.includes(provider);
   const start = from && isConnected(from) ? from : "";
   const [chosenKind, setKind] = useState<NewModelKind>("text");
-  // Admin yazmadıkça sabit ad modelin adından gelir.
-  const [typedCode, setCode] = useState<string | null>(null);
   const found = known && findKnown(name, known);
   // Çalıştırılamayan model forma yazılmaz.
   const canFill = found?.is_supported && !isClosed(found) && isConnected(found.provider);
@@ -190,23 +182,6 @@ export function AddModel({ known, connected, provider: from }: Props) {
               </Card>
             )}
           </Fragment>
-          {/* Hata içerideyse kapalı kalmaz, yoksa neyin yanlış olduğu görünmezdi. */}
-          <details
-            open={errors.code ? true : undefined}
-            className="rounded-xl border bg-card p-5 text-sm text-card-foreground"
-          >
-            <summary className="cursor-pointer text-base font-semibold">Gelişmiş</summary>
-            <div className="mt-4 flex flex-col">
-              <TextField
-                name="code"
-                {...FIELD_TEXT.code}
-                value={typedCode ?? codeOf(filled?.gateway_model_name ?? name)}
-                onChange={(event) => setCode(event.currentTarget.value)}
-                maxLength={64}
-                error={errors.code}
-              />
-            </div>
-          </details>
         </>
       )}
     </ModelForm>

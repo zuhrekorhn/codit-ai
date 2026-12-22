@@ -19,7 +19,6 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const VALID = {
-  "Sistemdeki sabit adı": "yeni-model",
   "Kullanıcının göreceği ad": " Yeni model ",
   Sağlayıcı: "anthropic",
   "Sağlayıcıdaki model adı": "fake-new",
@@ -73,7 +72,7 @@ test("model bütün bilgileriyle eklenir ve kendi sayfası açılır", async () 
   expect(request.method).toBe("POST");
   expect(new URL(request.url).pathname).toBe("/api/v1/admin/models");
   expect(await request.json()).toEqual({
-    code: "yeni-model",
+    code: "fake-new",
     display_name: "Yeni model",
     provider: "anthropic",
     gateway: "litellm",
@@ -105,16 +104,25 @@ test("boş formda her zorunlu alanın hatası yazar, odak ilk alana gider", () =
   expect(send).not.toHaveBeenCalled();
 });
 
-test.each(["Yeni", "yeni model", "-yeni", "yeni_model", "çok"])(
-  "'%s' kod olarak kabul edilmez",
-  (code) => {
-    fill({ "Sistemdeki sabit adı": code });
-    save();
+test("adı çakışan modele numaralı bir sabit ad verilir", async () => {
+  send
+    .mockResolvedValueOnce(problem(409, "model_code_taken"))
+    .mockResolvedValueOnce(Response.json(model({ id: "m9" }), { status: 201 }));
+  fill();
+  save();
 
-    expect(errorOf("Sistemdeki sabit adı")).toMatch(/küçük harf, rakam ve tire/);
-    expect(send).not.toHaveBeenCalled();
-  },
-);
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/modeller/m9"));
+  const codes = await Promise.all(send.mock.calls.map(async ([sent]) => (await sent.json()).code));
+  expect(codes).toEqual(["fake-new", "fake-new-2"]);
+});
+
+test("içinde harf ya da rakam olmayan ad kabul edilmez", () => {
+  fill({ "Sağlayıcıdaki model adı": "???" });
+  save();
+
+  expect(errorOf("Sağlayıcıdaki model adı")).toMatch(/sağlayıcıdaki gibi yaz/);
+  expect(send).not.toHaveBeenCalled();
+});
 
 // fal metin modeli sunmuyor. Görseli de görsel başına ücretlendiriyor, form onu eklemiyor.
 test("sağlayıcılar arasında fal.ai yoktur", () => {
@@ -132,15 +140,7 @@ test("sağlayıcılar arasında fal.ai yoktur", () => {
 
 test.each([
   // Önceki denemenin cevabı kaybolduysa model zaten eklenmiş olabilir.
-  [409, "model_code_taken", undefined, "Sistemdeki sabit adı", /önce model listesine bak/],
-  [409, "gateway_model_taken", undefined, "Sağlayıcıdaki model adı", /başka bir model kullanıyor/],
-  [
-    422,
-    "validation_failed",
-    [{ field: "code", code: "x" }],
-    "Sistemdeki sabit adı",
-    /kabul etmedi/,
-  ],
+  [409, "gateway_model_taken", undefined, "Sağlayıcıdaki model adı", /model listesine bak/],
   [
     422,
     "validation_failed",
@@ -169,7 +169,7 @@ test.each([
   save();
 
   expect((await screen.findByRole("alert")).textContent).toMatch(text);
-  expect(input("Sistemdeki sabit adı").value).toBe("yeni-model");
+  expect(input("Sağlayıcıdaki model adı").value).toBe("fake-new");
   // İstek kendiliğinden tekrarlanmaz.
   expect(send).toHaveBeenCalledTimes(1);
 });
@@ -232,7 +232,6 @@ test("düşünme ayarı denenmeden eklenir, form sonra denemeyi söyler", async 
 const pickImage = () => fireEvent.click(screen.getByRole("radio", { name: "Görsel" }));
 
 const IMAGE = {
-  "Sistemdeki sabit adı": "yeni-gorsel",
   "Kullanıcının göreceği ad": "Yeni görsel",
   "Sağlayıcıdaki model adı": "openai/gpt-image-2.6-flare",
   "Okuma ücreti (giriş)": "5",
@@ -278,7 +277,7 @@ test("görsel modeli token sınırı ve düşünme ayarı olmadan eklenir", asyn
 
   await waitFor(() => expect(router.push).toHaveBeenCalledWith("/modeller/m9"));
   expect(await send.mock.calls[0]![0].json()).toEqual({
-    code: "yeni-gorsel",
+    code: "gpt-image-2-6-flare",
     display_name: "Yeni görsel",
     provider: "openai",
     gateway: "litellm",
@@ -315,7 +314,7 @@ test("metne dönünce sağlayıcı yeniden seçilir, yazılan ad ve fiyat durur"
   fireEvent.click(screen.getByRole("radio", { name: "Metin" }));
 
   expect(input("Sağlayıcı").value).toBe("");
-  expect(input("Sistemdeki sabit adı").value).toBe("yeni-gorsel");
+  expect(input("Kullanıcının göreceği ad").value).toBe("Yeni görsel");
   expect(input("Yazma ücreti (çıkış)").value).toBe("30");
   expect(input("Önbellekten okuma").value).toBe("");
 });
@@ -480,7 +479,6 @@ test("listeden klavyeyle seçilir, Enter formu göndermez", () => {
   expect(name.value).toBe(NAMES[1]);
   expect(input("Sağlayıcı").value).toBe("anthropic");
   expect(name.getAttribute("aria-expanded")).toBe("false");
-  expect(input("Sistemdeki sabit adı").value).toBe("claude-haiku-5-5");
 });
 
 test("sağlayıcı değişince öteki sağlayıcının modeli yazılı kalmaz", () => {
@@ -523,13 +521,50 @@ test("bağlı sağlayıcının erişemediğimiz modeli kendi başlığının alt
   expect(screen.getByText(/hesabımızın bu modele erişimi yok/)).toBeDefined();
 });
 
-test("sabit ad hatalıysa kapalı bölüm açılır", () => {
-  fill({ "Sistemdeki sabit adı": "Türkçe Ad" });
-  const section = input("Sistemdeki sabit adı").closest("details")!;
-  expect(section.open).toBe(false);
-  save();
+test("modelin tarihli kopyası listede çıkmaz, tarihsiz adı yoksa çıkar", () => {
+  const openai = (name: string, changes = {}) =>
+    knownModel({ provider: "openai", gateway_model_name: `openai/${name}`, ...changes });
+  const known = [
+    openai("gpt-4o"),
+    openai("gpt-4o-2024-08-06"),
+    openai("gpt-4-0613"),
+    // Tarihsiz adı kapanmış.
+    openai("gpt-5", { closes_at: "2026-01-01" }),
+    openai("gpt-5-2025-08-07"),
+    // Hesabımız yalnızca tarihlisini açıyor.
+    openai("o3", { is_available: false }),
+    openai("o3-2025-04-16"),
+    // Tarihsiz adı zaten katalogda.
+    openai("o4-mini", { catalog_model_id: "m1" }),
+    openai("o4-mini-2025-04-16"),
+  ];
+  render(<AddModel known={known} connected={null} />);
+  fireEvent.click(input("Sağlayıcıdaki model adı"));
 
-  expect(section.open).toBe(true);
+  const rows = within(screen.getByRole("listbox")).getAllByRole("option");
+  const shown = rows.map((row) => row.querySelector("span > span"));
+  expect(shown.map((name) => name?.textContent).sort()).toEqual([
+    "openai/gpt-4-0613",
+    "openai/gpt-4o",
+    "openai/gpt-5-2025-08-07",
+    "openai/o3",
+    "openai/o3-2025-04-16",
+  ]);
+});
+
+test("yakında kapanacak modelin satırında tarihi yazar", () => {
+  const inDays = (days: number) =>
+    new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  const known = [
+    { ...OPUS, closes_at: inDays(30) },
+    { ...HAIKU, closes_at: inDays(200) },
+  ];
+  render(<AddModel known={known} connected={null} />);
+  fireEvent.click(input("Sağlayıcıdaki model adı"));
+
+  const closing = names().filter((text) => text?.includes("kapanıyor"));
+  expect(closing).toHaveLength(1);
+  expect(closing[0]).toContain(NAMES[0]);
 });
 
 test("yalnızca anahtarı girilmiş sağlayıcılar seçilir ve modelleri önerilir", () => {

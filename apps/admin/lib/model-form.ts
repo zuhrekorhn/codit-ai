@@ -2,6 +2,7 @@
 // denetim admin hatayı beklemeden görsün diye var.
 import type { AdminModel, PriceAmounts } from "@codit/api-client";
 
+import { codeOf } from "./known-model-form";
 import { UNSET_EFFORT } from "./model-text";
 import { type PriceFieldName, readTokenPrice } from "./price-form";
 import { NOT_A_TOKEN_COUNT, tokenCount } from "./token-count";
@@ -28,7 +29,6 @@ export type NewModelKind = "text" | "image";
 
 // Formdaki alanların adı sözleşmedekiyle aynıdır, servisin hatası böylece kendi alanını bulur.
 export type FieldName =
-  | "code"
   | "display_name"
   | "provider"
   | "gateway_model_name"
@@ -103,17 +103,17 @@ export function readForm(form: FormData, model: AdminModel) {
 export function readNewModel(form: FormData) {
   const errors: FieldErrors = {};
   const kind: NewModelKind = form.get("kind") === "image" ? "image" : "text";
-  const code = textOf(form, "code", errors);
-  if (code && !/^[a-z0-9][a-z0-9-]*$/.test(code)) {
-    errors.code = "Yalnızca küçük harf, rakam ve tire kullan, tireyle başlama. Türkçe harf olmaz.";
-  }
+  const name = textOf(form, "gateway_model_name", errors);
+  // Sabit ad sorulmaz, modelin adından çıkarılır.
+  const code = codeOf(name);
+  if (name && !code) errors.gateway_model_name = "Modelin adını sağlayıcıdaki gibi yaz.";
   const { price, errors: priceErrors } = readTokenPrice(form);
   const value = {
     code,
     display_name: textOf(form, "display_name", errors),
     provider: textOf(form, "provider", errors),
     gateway: "litellm",
-    gateway_model_name: textOf(form, "gateway_model_name", errors),
+    gateway_model_name: name,
     kind,
     ...(kind === "text" ? textLimitsOf(form, errors) : NO_TEXT_LIMITS),
     price,

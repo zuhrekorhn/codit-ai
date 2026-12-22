@@ -39,17 +39,29 @@ export function matching(text: string, models: KnownModel[]) {
 export const isClosed = ({ closes_at: day }: KnownModel) =>
   day !== null && day <= istanbulDay(new Date());
 
+// Kapanmasına üç aydan az kalan modelin tarihi listede de yazar.
+const CLOSING_SOON_MS = 90 * 24 * 60 * 60 * 1000;
+
+export const closesSoon = ({ closes_at: day }: KnownModel) =>
+  day !== null && day <= istanbulDay(new Date(Date.now() + CLOSING_SOON_MS));
+
+// Sürümün çıkış tarihi: "gpt-4o-2024-08-06", "claude-haiku-4-5-20251001" ya da "gpt-4-0613".
+const RELEASE_DATE = /-(\d{4}-\d{2}-\d{2}|\d{8}|\d{4})$/;
+
+// Aynı modelin tarihli kopyaları listeyi uzatır. Tarihsiz adı seçilemiyorsa kopya listede kalır.
+function withoutDatedCopies(models: KnownModel[]) {
+  const usable = new Map(models.map((model) => [model.gateway_model_name, model.is_available]));
+  return models.filter(({ gateway_model_name: name, is_available }) => {
+    const original = usable.get(name.replace(RELEASE_DATE, ""));
+    return !RELEASE_DATE.test(name) || original === undefined || (is_available && !original);
+  });
+}
+
 // Listede önerilenler. Hesabımızın kullanabildikleri, metin modelleri ve yeni
 // sürümler önce gelir.
 export const suggestedModels = (known: KnownModel[], provider: string) =>
-  known
-    .filter(
-      (model) =>
-        model.is_supported &&
-        !model.catalog_model_id &&
-        !isClosed(model) &&
-        (provider === "" || model.provider === provider),
-    )
+  withoutDatedCopies(known.filter((model) => model.is_supported && !isClosed(model)))
+    .filter((model) => !model.catalog_model_id && (provider === "" || model.provider === provider))
     .sort(
       (a, b) =>
         Number(b.is_available) - Number(a.is_available) ||
@@ -57,11 +69,13 @@ export const suggestedModels = (known: KnownModel[], provider: string) =>
         b.gateway_model_name.localeCompare(a.gateway_model_name, "en", { numeric: true }),
     );
 
-// Sistemdeki sabit ad, modelin adından.
+// Kayıtlarda kullanılan sabit ad, modelin adından. En çok 64 karakter olabilir, sona eklenecek
+// numaraya da yer kalır (lib/save-model.ts).
 export const codeOf = (name: string) =>
   bareName(name.trim())
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 60)
     .replace(/^-|-$/g, "");
 
 export function startingValues(model: KnownModel): StartingValues {
