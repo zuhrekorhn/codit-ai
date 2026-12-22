@@ -1205,6 +1205,13 @@ export interface components {
             /** @description Bazı saatlerde daha ucuz. price tam fiyattır. */
             has_off_peak_price: boolean;
             /**
+             * Format: date
+             * @description Sağlayıcının modeli kapattığı ya da kapatacağı gün. Kapanmış modeller de listede döner.
+             */
+            closes_at: string | null;
+            /** @description Kapanan modelin yerine sağlayıcının önerdiği modelin önekli adı. */
+            successor: string | null;
+            /**
              * Format: uuid
              * @description Model katalogda varsa kimliği.
              */

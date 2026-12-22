@@ -168,6 +168,8 @@ export const knownModel = (changes: Partial<KnownModel> = {}): KnownModel => ({
   } as KnownModel["price"],
   price_changes_at: null,
   has_off_peak_price: false,
+  closes_at: null,
+  successor: null,
   catalog_model_id: null,
   ...changes,
 });

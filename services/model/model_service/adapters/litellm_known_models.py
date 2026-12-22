@@ -9,7 +9,7 @@ import json
 import logging
 import re
 from collections.abc import Iterable, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -17,7 +17,7 @@ import httpx2
 from codit_platform.http_client import ServiceClient, ServiceUnavailableError
 
 from model_service.adapters.litellm import MasterKey
-from model_service.domain.known_model import KnownKind, KnownModel, KnownModels
+from model_service.domain.known_model import KnownKind, KnownModel, KnownModels, bare_name
 from model_service.domain.managed_model import (
     SEARCH_PROVIDERS,
     WEB_SEARCH,
@@ -156,7 +156,15 @@ def _known(key: _Key, entry: _Entry | None, is_available: bool, now: datetime) -
         price=price,
         price_changes_at=min(planned, default=None),
         has_off_peak_price=bool(entry.get("off_peak_pricing")),
+        closes_at=_day(entry.get("deprecation_date")),
+        successor=_successor(entry, provider),
     )
+
+
+def _successor(entry: _Entry, provider: Provider) -> str | None:
+    """Yerine önerilen model. Listede önekli de öneksiz de yazıyor, hep önekli döner."""
+    name = entry.get("successor_model")
+    return f"{_PREFIXES[provider]}/{bare_name(name)}" if name else None
 
 
 def _capabilities(entry: _Entry, provider: Provider, price: PriceAmounts | None) -> tuple[str, ...]:
@@ -237,3 +245,11 @@ def _count(value: Decimal | int | None) -> int | None:
 
 def _time(value: str | None) -> datetime | None:
     return None if value is None else datetime.fromisoformat(value)
+
+
+def _day(value: str | None) -> date | None:
+    """Okunamayan tarih bilinmiyor sayılır, tek satır yüzünden bütün liste düşmez."""
+    try:
+        return None if value is None else date.fromisoformat(value)
+    except ValueError:
+        return None

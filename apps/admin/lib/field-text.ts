@@ -79,6 +79,9 @@ export const LONG_INPUT_TEXT = {
 export const KNOWN_NAME_HINT =
   "Adı yaz ya da listeden seç, örneğin claude-opus-5-6. Tanınan modelin bilgileri kendiliğinden dolar.";
 
+export const SIZES_FIRST =
+  "Ekledikten sonra modelin sayfasında boyut tablosunu doldur, tablo dolmadan model açılmaz.";
+
 export const PRICE_PAGES: Partial<Record<AdminModel["provider"], string>> = {
   openai: "https://developers.openai.com/api/docs/pricing",
   anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",

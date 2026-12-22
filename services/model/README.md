@@ -95,7 +95,7 @@ Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{mode
 
 `PUT /v1/admin/providers/{provider}/key` sağlayıcının API anahtarını kaydeder, `DELETE` modellerini kapatıp anahtarı siler, `GET /v1/admin/providers` hangi sağlayıcının bağlı olduğunu söyler. Anahtar LiteLLM'in veritabanında şifreli durur, bizim veritabanımıza yazılmaz ve hiçbir cevapta geri dönmez. Kaydetmeden önce onu sağlayıcının ücretsiz model listesi ucunda deniyorum. Geçersiz anahtar çalışanın yerine geçmez. Adresler `adapters/provider_key_check.py` içinde sabittir. Yeni bir sağlayıcı eklemek için oraya, `domain/provider_key.py` listesine ve `infra/litellm/keys.py`'deki izinli uçlara satır eklenir.
 
-`GET /v1/admin/known-models` sağlayıcıların modellerini fiyatlarıyla döner, panel model ekleme formunu bununla dolduruyor. `adapters/litellm_known_models.py` LiteLLM'in iki listesini birleştirir: anahtarın açtığı modeller ve LiteLLM'in fiyat listesi. Fiyatlar float okunmaz ve yuvarlanmaz. Bilinmeyen ya da fiyat alanlarımıza sığmayan fiyat boş gelir.
+`GET /v1/admin/known-models` sağlayıcıların modellerini fiyatlarıyla döner, panel model ekleme formunu bununla dolduruyor. `adapters/litellm_known_models.py` LiteLLM'in iki listesini birleştirir: anahtarın açtığı modeller ve LiteLLM'in fiyat listesi. Fiyatlar float okunmaz ve yuvarlanmaz. Bilinmeyen ya da fiyat alanlarımıza sığmayan fiyat boş gelir. Sağlayıcının kapattığı modeller kapanış tarihiyle (`closes_at`) döner, panel onları önermez.
 
 Modelin düşünme ayarı `reasoning_effort` alanında durur. `PATCH`'te `null` gönderilirse ayar boşalır, alan hiç gönderilmezse aynı kalır. Ayarın modele nasıl gittiği aşağıda, "Düşünme ayarı" bölümünde yazıyor.
 
