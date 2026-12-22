@@ -117,6 +117,14 @@ Bu üç uç önce modelin satırını kilitler, sonra modeli ve kurallarını ok
 
 Denetim kaydında fiyatın kimliği, başlangıcı ve tutarları bulunur. Kaydın hedefi modeldir, böylece bir modelin bütün geçmişi tek kimlikle aranır.
 
+#### Listedeki fiyat değişince
+
+`model-worker` saatte bir katalogdaki fiyatları LiteLLM'in listesiyle karşılaştırır (#337). Kodu `application/update_prices.py` dosyasında, kuralları [ADR 0019](../../docs/adr/0019-fiyatlarin-kendiliginden-guncellenmesi.md)'dadır. Olağan değişikliği kendisi kaydeder. Bir ücret iki kattan çok arttıysa, yarıdan çok düştüyse ya da sıfır olduysa önce OpenRouter'a bakar. Orada da aynı fiyat yazıyorsa kaydeder. 24 saat doğrulanmayan değişiklik yöneticiye sorulur, o zamana kadar eski fiyat geçerli kalır. Her değişiklik `tbl_model_price_changes` tablosunda durur.
+
+Yöneticinin listeden farklı girdiği fiyata sistem dokunmaz, farkı yalnızca sorar. LiteLLM internete çıkamayıp kendi içindeki eski listeyi kullanıyorsa o turda hiçbir fiyat değişmez ve log'a `price_update.list_is_old` yazılır.
+
+Kendiliğinden kaydetme `MODEL_PRICE_UPDATES` ayarıyla açılır, varsayılanı kapalıdır. Kapalıyken karşılaştırma yine çalışır, ama her değişiklik yöneticiye sorulur.
+
 ### Yönlendirme kuralları
 
 `GET /v1/admin/routing-rules` bütün kuralları görev türüne göre sıralı döner. `DELETE /v1/admin/routing-rules/{task_type}` kuralı siler. Uçlar `api/admin_rules.py` dosyasında, sorgular `adapters/managed_rules.py` dosyasında.
