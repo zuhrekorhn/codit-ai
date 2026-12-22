@@ -448,9 +448,26 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, last_checked_at, unlisted_models]
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/PriceChange" } }
+                  last_checked_at:
+                    type: [string, "null"]
+                    format: date-time
+                    description: >
+                      Fiyatların güncel listeyle en son karşılaştırıldığı an. Karşılaştırma saatte
+                      bir yapılır. Hiç yapılmadıysa null.
+                  unlisted_models:
+                    type: array
+                    description: >
+                      Son karşılaştırmada fiyatı listede bulunamayan ya da okunamayan modeller.
+                      Fiyatlarını admin elle takip etmelidir. Kapalı modeller dönmez.
+                    items:
+                      type: object
+                      required: [model_id, model_name]
+                      properties:
+                        model_id: { type: string, format: uuid }
+                        model_name: { type: string }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
 

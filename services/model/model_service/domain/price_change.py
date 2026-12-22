@@ -48,6 +48,15 @@ class PriceChange:
 
 
 @dataclass(frozen=True)
+class PriceCheck:
+    """Fiyatların güncel listeyle son karşılaştırılması."""
+
+    checked_at: datetime
+    # Fiyatı listede bulunamayan modellerin kimliği ve görünen adı. Kapalı modeller girmez.
+    unlisted: tuple[tuple[uuid.UUID, str], ...]
+
+
+@dataclass(frozen=True)
 class PriceCase:
     """Bir modelin bizdeki ve listedeki fiyatı."""
 

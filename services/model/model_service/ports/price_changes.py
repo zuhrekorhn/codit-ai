@@ -4,6 +4,7 @@ Yazan işler, model okunduktan sonra değiştiyse hiçbir şey yazmaz ve False d
 anda fiyat girdiyse onunki geçerlidir, liste sonraki turda yeni fiyatla karşılaştırılır.
 """
 
+import uuid
 from collections.abc import Sequence
 from typing import Protocol
 
@@ -14,6 +15,13 @@ from model_service.domain.price_change import OpenStatus, WatchedPrice
 class PriceChanges(Protocol):
     async def watched(self) -> Sequence[WatchedPrice]:
         """LiteLLM'den geçen gerçek modeller. Kapalı olanlar da gelir, açılınca fiyatı doğrudur."""
+        ...
+
+    async def mark_checked(self, unlisted: Sequence[uuid.UUID]) -> None:
+        """Fiyatlar güncel listeyle karşılaştırıldı.
+
+        unlisted: fiyatı listede bulunamayan ya da okunamayan modeller.
+        """
         ...
 
     async def mark_same(self, watched: WatchedPrice) -> bool:

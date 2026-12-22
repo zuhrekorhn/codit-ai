@@ -7,9 +7,15 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, insert, select
+from sqlalchemy import Engine, func, insert, select, update
 
-from model_service.adapters.tables import audit_logs, model_prices, price_changes
+from model_service.adapters.tables import (
+    audit_logs,
+    model_prices,
+    models,
+    price_changes,
+    price_checks,
+)
 from model_service.domain.managed_model import PriceAmounts
 from model_service.seed import FAKE_MODEL_ID
 
@@ -142,6 +148,24 @@ def test_olmayan_degisiklik_404_surumsuz_istek_422_alir(
 ) -> None:
     assert _post(admin_client, uuid.uuid4(), action).status_code == 404
     assert _post(admin_client, change_id, action, version="1").status_code == 422
+
+
+def test_son_kontrolun_zamani_ve_listede_olmayan_modeller_doner(
+    admin_client: TestClient, engine: Engine
+) -> None:
+    before = admin_client.get(URL).json()
+    assert (before["last_checked_at"], before["unlisted_models"]) == (None, [])
+    check = {"id": 1, "checked_at": "2026-12-22T10:00:00Z", "unlisted_model_ids": [FAKE_MODEL_ID]}
+    with engine.begin() as connection:
+        connection.execute(insert(price_checks).values(check))
+
+    after = admin_client.get(URL).json()
+    assert after["last_checked_at"] == "2026-12-22T10:00:00Z"
+    assert [model["model_id"] for model in after["unlisted_models"]] == [str(FAKE_MODEL_ID)]
+
+    with engine.begin() as connection:
+        connection.execute(update(models).values(status="inactive", deactivated_at=func.now()))
+    assert admin_client.get(URL).json()["unlisted_models"] == []
 
 
 def test_yalnizca_admin_gorebilir(

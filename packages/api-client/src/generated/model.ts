@@ -2520,6 +2520,17 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["PriceChange"][];
+                        /**
+                         * Format: date-time
+                         * @description Fiyatların güncel listeyle en son karşılaştırıldığı an. Karşılaştırma saatte bir yapılır. Hiç yapılmadıysa null.
+                         */
+                        last_checked_at: string | null;
+                        /** @description Son karşılaştırmada fiyatı listede bulunamayan ya da okunamayan modeller. Fiyatlarını admin elle takip etmelidir. Kapalı modeller dönmez. */
+                        unlisted_models: {
+                            /** Format: uuid */
+                            model_id: string;
+                            model_name: string;
+                        }[];
                     };
                 };
             };

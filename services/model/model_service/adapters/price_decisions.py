@@ -10,12 +10,13 @@ from sqlalchemy import Row, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from model_service.adapters.managed_prices import insert_price
-from model_service.adapters.tables import audit_logs, models, price_changes
+from model_service.adapters.tables import audit_logs, models, price_changes, price_checks
 from model_service.domain.managed_model import Actor, PriceAmounts
 from model_service.domain.price_change import (
     PriceChange,
     PriceChangeNotFoundError,
     PriceChangeOutdatedError,
+    PriceCheck,
 )
 from model_service.domain.price_history import start_of
 
@@ -37,6 +38,19 @@ class SqlPriceDecisions:
         )
         async with AsyncSession(self._engine) as session:
             return [_change(row) for row in await session.execute(query)]
+
+    async def last_check(self) -> PriceCheck | None:
+        async with AsyncSession(self._engine) as session:
+            check = (await session.execute(select(price_checks))).one_or_none()
+            if check is None:
+                return None
+            query = (
+                select(models.c.id, models.c.display_name)
+                .where(models.c.id.in_(check.unlisted_model_ids), models.c.status != "inactive")
+                .order_by(models.c.display_name)
+            )
+            unlisted = tuple((row.id, row.display_name) for row in await session.execute(query))
+            return PriceCheck(check.checked_at, unlisted)
 
     async def mark_seen(self, actor: Actor, change_id: uuid.UUID, version: int) -> None:
         async with self._shown(change_id, version) as (session, row):

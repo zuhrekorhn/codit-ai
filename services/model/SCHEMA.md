@@ -98,6 +98,11 @@ erDiagram
         timestamptz seen_at "NULL: görülmedi"
         uuid seen_by "NULL: görülmedi"
     }
+    tbl_model_price_checks {
+        int id PK "hep 1"
+        timestamptz checked_at
+        uuid_array unlisted_model_ids
+    }
     tbl_routing_rules {
         uuid id PK
         text task_type
@@ -298,6 +303,10 @@ Kurallar:
 - Açık değişiklikte `decided_at` boştur, kapanınca dolar (CHECK). Reddeden hep bir admin'dir (CHECK).
 - Tutar ya da durum değişince `seen_at` ve `seen_by` boşalır, admin yeni hali de görür (uygulama kuralı).
 - Satırlar silinmez. İçlerinde kullanıcı verisi yoktur, yalnızca admin kimliği vardır.
+
+### `tbl_model_price_checks` — son fiyat kontrolü
+
+Tek satırı vardır (`id = 1`, CHECK). `checked_at` fiyatların güncel listeyle en son karşılaştırıldığı andır. `unlisted_model_ids` o sırada fiyatı listede bulunamayan modellerin kimlikleridir. Karşılaştırma bir gün boyunca yapılamazsa ya da bir modelin fiyatı bulunamazsa Dashboard bunu söyler.
 
 ### `tbl_model_image_options` — görsel modelinin boyut tablosu
 

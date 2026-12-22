@@ -39,8 +39,15 @@ class PriceChangeBody(BaseModel):
         return cls.model_validate(dataclasses.asdict(change))
 
 
+class UnlistedModelBody(BaseModel):
+    model_id: uuid.UUID
+    model_name: str
+
+
 class PriceChangeListBody(BaseModel):
     items: list[PriceChangeBody]
+    last_checked_at: datetime | None
+    unlisted_models: list[UnlistedModelBody]
 
 
 class VersionBody(BaseModel):
@@ -54,8 +61,14 @@ def admin_price_changes_router(decisions: PriceDecisions) -> APIRouter:
 
     @router.get("", operation_id="adminListPriceChanges")
     async def list_changes() -> PriceChangeListBody:
+        check = await decisions.last_check()
         return PriceChangeListBody(
-            items=[PriceChangeBody.of(change) for change in await decisions.pending()]
+            items=[PriceChangeBody.of(change) for change in await decisions.pending()],
+            last_checked_at=None if check is None else check.checked_at,
+            unlisted_models=[
+                UnlistedModelBody(model_id=model_id, model_name=name)
+                for model_id, name in ([] if check is None else check.unlisted)
+            ],
         )
 
     @router.post(
