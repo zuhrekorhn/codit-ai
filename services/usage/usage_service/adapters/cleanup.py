@@ -1,10 +1,11 @@
-"""usage'ın temizlik adımları: silmeden sonra gelen kayıtlar, eski olay kayıtları ve saklama
-süresi dolan silinmiş hesaplar. Süreler docs/DATA_RETENTION.md'de.
+"""usage'ın temizlik adımları: silmeden sonra gelen kayıtlar, eski olay kayıtları, saklama
+süresi dolan kullanım kayıtları ve silinmiş hesaplar. Süreler docs/DATA_RETENTION.md'de.
 """
 
 from collections.abc import Mapping
+from datetime import timedelta
 
-from codit_platform.cleanup import DeleteBatch
+from codit_platform.cleanup import DeleteBatch, delete_old_rows
 from codit_platform.cleanup import processed_events as old_processed_events
 from codit_platform.deleted_accounts import may_get_late_data, old_deleted_accounts
 from sqlalchemy import exists, or_, select
@@ -19,6 +20,8 @@ from usage_service.adapters.tables import (
 )
 from usage_service.domain.deleted_account import DeletedAccount
 
+# İki yıl. 731: içinde artık yıl olan iki yıl. Günlük özetler silinmez.
+USAGE_RECORDS_KEPT_FOR = timedelta(days=731)
 # Bir hesabın çok kaydı olabilir, bu yüzden grup küçüktür.
 ACCOUNT_BATCH = 20
 
@@ -26,6 +29,9 @@ ACCOUNT_BATCH = 20
 def cleanup_steps(engine: AsyncEngine) -> Mapping[str, DeleteBatch]:
     return {
         "late_usage": _anonymize_late_usage(engine),
+        "tbl_usage_records": delete_old_rows(
+            engine, usage_records, usage_records.c.occurred_at, USAGE_RECORDS_KEPT_FOR
+        ),
         "tbl_processed_events": old_processed_events(engine, processed_events),
         "tbl_deleted_accounts": old_deleted_accounts(engine, deleted_accounts),
     }

@@ -24,7 +24,8 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Görsel işinin kaydı (`tbl_media_jobs`: kim istedi, hangi model ve boyut, tutar. İstek metni yok) | Hesap silinince ve sohbet kalıcı silinince görselleriyle birlikte silinir | Danışman teyidi bekliyor, sohbetin satırına bağlı | `services/media-jobs/SCHEMA.md` |
 | Görsel işinin iptal izi (`tbl_job_cancellations`, yalnızca mesaj numarası) | 1 gün | Kesin, teknik karar | `JOB_CANCELLATIONS_KEPT_FOR`, `services/media-jobs/media_jobs_service/adapters/cleanup.py` (kodu #353'te) |
 | Hiçbir mesaja bağlanmamış yüklenen dosya | 24 saat | 6. adımda yazılacak | `UNATTACHED_UPLOADS_KEPT_FOR` (kodu 6. adımda) |
-| Kullanım kayıtları | 2 yıl, hesap silinince hemen isimsizleşir | Danışman teyidi bekliyor | `services/usage/SCHEMA.md`. 2 yıllık silmenin kodu henüz yok |
+| Kullanım kayıtları | 2 yıl, hesap silinince hemen isimsizleşir | Danışman teyidi bekliyor | `USAGE_RECORDS_KEPT_FOR`, `services/usage/usage_service/adapters/cleanup.py` |
+| Günlük kullanım özeti (`tbl_usage_daily`: gün, çalışma alanı, model ve sayılar) | Silinmez, hesap silinince hemen isimsizleşir | Danışman teyidi bekliyor | `services/usage/SCHEMA.md` |
 | Kredi hareketleri, fatura ve ödeme kayıtları | Cevap gelene kadar silinmez | Muhasebeci ve danışman cevabı bekliyor | Faz 5 ve Faz 9, `billing` |
 | Günlük harcama freninin kaydı (çalışma alanı ya da deneme oturumu, tutar) | 7 gün | Kesin, teknik karar | `SPENDINGS_KEPT_FOR`, `services/billing/billing_service/adapters/cleanup.py` |
 | Hesabını silen kullanıcının kredi notları | Hemen silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | `services/billing/billing_service/adapters/deleted_accounts.py` |
