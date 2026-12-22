@@ -53,6 +53,19 @@ async def test_deneme_yonetici_kaydi_olarak_yazilir(
     assert (record.latency_ms, record.reasoning_effort) == (1_840, "low")
 
 
+async def test_soru_setinin_sorusu_tek_denemeden_ayrilir(
+    engine: AsyncEngine, make_event: Callable[..., bytes]
+) -> None:
+    before = json.loads(make_event(ANSWERED))
+    before["payload"].pop("purpose", None)
+    await _process(engine, json.dumps(before).encode())
+    await _process(engine, make_event(ANSWERED, purpose="eval"))
+
+    # Alan eklenmeden önce yazılmış olay tek denemedir.
+    records = await _rows(engine, usage_records)
+    assert sorted(str(record.purpose) for record in records) == ["eval", "try"]
+
+
 async def test_tahmini_sayili_denemenin_tutari_tahmindir(
     engine: AsyncEngine, make_event: Callable[..., bytes]
 ) -> None:

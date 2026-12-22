@@ -88,6 +88,8 @@ usage_records = Table(
     Column("web_search_calls", Integer, nullable=False, server_default="0"),
     Column("web_search_cost", BigInteger, nullable=False, server_default="0"),
     Column("web_search_per_call", BigInteger),
+    # Yönetici kaydında tek deneme mi, soru setinin bir sorusu mu? Diğer kayıtlarda boştur.
+    Column("purpose", Text),
     UniqueConstraint("source", "ref_id"),
     CheckConstraint("source IN ('chat', 'media', 'admin')", name="source"),
     CheckConstraint("status IN ('completed', 'failed')", name="status"),
@@ -96,6 +98,10 @@ usage_records = Table(
     CheckConstraint(
         f"(source = 'admin') = (workspace_id IS NOT DISTINCT FROM '{ADMIN_WORKSPACE_ID}')",
         name="admin",
+    ),
+    CheckConstraint(
+        "(source = 'admin') = (purpose IS NOT NULL) AND purpose IN ('try', 'eval')",
+        name="purpose",
     ),
     CheckConstraint("status = 'failed' OR model_id IS NOT NULL", name="model"),
     CheckConstraint("(status = 'failed') = (error_code IS NOT NULL)", name="error_code"),

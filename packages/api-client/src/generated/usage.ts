@@ -51,10 +51,10 @@ export interface components {
         /** @enum {string} */
         UsageStatus: "completed" | "failed";
         /**
-         * @description İsteği kim yaptı: üye (member), misafir (trial), hesabı silinmiş biri (deleted) ya da panelden deneme yapan yönetici (admin).
+         * @description İsteği kim yaptı: üye (member), misafir (trial), hesabı silinmiş biri (deleted) ya da panelden deneme yapan yönetici (admin). eval, yöneticinin başlattığı soru setinin bir sorusudur.
          * @enum {string}
          */
-        UsageOrigin: "member" | "trial" | "deleted" | "admin";
+        UsageOrigin: "member" | "trial" | "deleted" | "admin" | "eval";
         /**
          * @description Süzgeçte kullanılan notlar. Panel her notun Türkçe açıklamasını gösterir. counted_text: sağlayıcı token sayısını göndermedi, sayı metinden tahmin edildi. hidden_thinking: cevap yarıda kaldı, düşünmenin tutarı aynı modelin biten cevaplarının ortalamasıyla tahmin edildi. no_usage_reported: istek metin gelmeden hata verdi, sağlayıcı sayı göndermedi, tutar tahmin edildi. failed_attempt: istek yeniden denendi ya da yedeğe geçti. Tek başına tahmin anlamına gelmez. cost_unknown: tutarın tamamı ya da bir kısmı öğrenilemedi, cost eksik olabilir.
          * @enum {string}
@@ -65,7 +65,7 @@ export interface components {
             request_count: number;
             /** @description request_count içindeki hata veren isteklerin sayısı. */
             failed_count: number;
-            /** @description Yönetici denemelerinin sayısı. */
+            /** @description Yönetici denemelerinin sayısı. Soru setlerinin soruları dahildir. */
             admin_count: number;
             /** @description request_count içindeki tamamlanan görsel ve video isteklerinin sayısı. Hata verenler failed_count'tadır. */
             media_count: number;
@@ -127,7 +127,7 @@ export interface components {
              */
             occurred_at: string;
             /**
-             * @description Kaydın kaynağı: sohbet cevabı (chat), görsel ya da video (media), yöneticinin denemesi (admin).
+             * @description Kaydın kaynağı: sohbet cevabı (chat), görsel ya da video (media), yöneticinin denemesi ya da soru seti (admin).
              * @enum {string}
              */
             source: "chat" | "media" | "admin";
@@ -321,7 +321,7 @@ export interface operations {
                 model_id?: string;
                 /** @description Yalnızca bu sonuçla biten kayıtlar. Durdurulan cevap da completed sayılır. */
                 status?: components["schemas"]["UsageStatus"];
-                /** @description Yalnızca bu kişilerin kayıtları. admin, panelden yapılan denemeleri getirir. Birden fazla değer için parametre tekrarlanır (origin=member&origin=trial). Özetteki failed_count ile aynı kayıtları görmek için admin dışındaki üç değer gönderilir. */
+                /** @description Yalnızca bu kişilerin kayıtları. admin panelden yapılan tek denemeleri, eval soru setlerinin sorularını getirir. Birden fazla değer için parametre tekrarlanır (origin=member&origin=trial). Özetteki failed_count ile aynı kayıtları görmek için member, trial ve deleted gönderilir. */
                 origin?: components["schemas"]["UsageOrigin"][];
                 /** @description Yalnızca bu notu taşıyan kayıtlar. Örneğin failed_attempt, yeniden denenen ya da yedeğe geçen istekleri getirir. */
                 cost_note?: components["schemas"]["CostNote"];

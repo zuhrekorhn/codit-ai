@@ -121,16 +121,20 @@ async def test_kisi_turu_dogru_yazilir_ve_suzulur(admin_client: AsyncClient, sen
     await send(MEMBER, "2026-12-10T09:02:00Z", cost=2)
     await send(TRIAL, "2026-12-10T09:03:00Z", cost=3)
     await send(TRIED, "2026-12-10T09:04:00Z", cost=4)
+    await send(TRIED, "2026-12-10T09:05:00Z", cost=5, purpose="eval")
 
     items = (await _page(admin_client))["items"]
 
     assert [(item["cost"], item["origin"]) for item in items] == [
+        (5, "eval"),
         (4, "admin"),
         (3, "trial"),
         (2, "member"),
         (1, "deleted"),
     ]
     assert await _costs(admin_client, origin="deleted") == [1]
+    assert await _costs(admin_client, origin="admin") == [4]
+    assert await _costs(admin_client, origin="eval") == [5]
     assert await _costs(admin_client, origin=["member", "trial", "deleted"]) == [3, 2, 1]
 
 

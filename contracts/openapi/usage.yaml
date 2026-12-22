@@ -105,9 +105,10 @@ paths:
           in: query
           required: false
           description: >
-            Yalnızca bu kişilerin kayıtları. admin, panelden yapılan denemeleri getirir. Birden
+            Yalnızca bu kişilerin kayıtları. admin panelden yapılan tek denemeleri, eval soru
+            setlerinin sorularını getirir. Birden
             fazla değer için parametre tekrarlanır (origin=member&origin=trial). Özetteki
-            failed_count ile aynı kayıtları görmek için admin dışındaki üç değer gönderilir.
+            failed_count ile aynı kayıtları görmek için member, trial ve deleted gönderilir.
           style: form
           explode: true
           schema: { type: array, minItems: 1, uniqueItems: true, items: { $ref: "#/components/schemas/UsageOrigin" } }
@@ -159,10 +160,11 @@ components:
 
     UsageOrigin:
       type: string
-      enum: [member, trial, deleted, admin]
+      enum: [member, trial, deleted, admin, eval]
       description: >
         İsteği kim yaptı: üye (member), misafir (trial), hesabı silinmiş biri (deleted) ya da
-        panelden deneme yapan yönetici (admin).
+        panelden deneme yapan yönetici (admin). eval, yöneticinin başlattığı soru setinin bir
+        sorusudur.
 
     CostNote:
       type: string
@@ -182,7 +184,7 @@ components:
       properties:
         request_count: { type: integer, minimum: 0, description: "Kullanıcıların istek sayısı. Hata verenler dahil, yönetici denemeleri hariçtir." }
         failed_count: { type: integer, minimum: 0, description: request_count içindeki hata veren isteklerin sayısı. }
-        admin_count: { type: integer, minimum: 0, description: Yönetici denemelerinin sayısı. }
+        admin_count: { type: integer, minimum: 0, description: "Yönetici denemelerinin sayısı. Soru setlerinin soruları dahildir." }
         media_count: { type: integer, minimum: 0, description: "request_count içindeki tamamlanan görsel ve video isteklerinin sayısı. Hata verenler failed_count'tadır." }
         input_tokens: { type: integer, minimum: 0, description: Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. }
         output_tokens: { type: integer, minimum: 0, description: "Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. Token fiyatlı görselin görsel token'ları da buradadır, metin token'larıyla karışır." }
@@ -269,7 +271,7 @@ components:
         source:
           type: string
           enum: [chat, media, admin]
-          description: "Kaydın kaynağı: sohbet cevabı (chat), görsel ya da video (media), yöneticinin denemesi (admin)."
+          description: "Kaydın kaynağı: sohbet cevabı (chat), görsel ya da video (media), yöneticinin denemesi ya da soru seti (admin)."
         origin: { $ref: "#/components/schemas/UsageOrigin" }
         status: { $ref: "#/components/schemas/UsageStatus" }
         error_code:

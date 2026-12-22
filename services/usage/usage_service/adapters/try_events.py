@@ -1,4 +1,4 @@
-"""Yöneticinin "Dene" isteğini kullanım kaydına çevirir.
+"""Yöneticinin "Dene" isteğini ve soru setinin sorularını kullanım kaydına çevirir.
 
 Sözleşme: contracts/events/model.tried.v1.json.
 """
@@ -10,7 +10,7 @@ from codit_platform.consumer import Event
 from pydantic import BaseModel, Field
 
 from usage_service.adapters.payload import parse_payload
-from usage_service.domain.usage_record import ADMIN_WORKSPACE_ID, FinishReason, UsageRecord
+from usage_service.domain.usage_record import ADMIN_WORKSPACE_ID, FinishReason, Purpose, UsageRecord
 
 # strict: 12.0 ya da "12" sayı sayılmaz. Tutarlar sözleşmede tam sayıdır.
 Amount = Annotated[int, Field(ge=0, strict=True)]
@@ -19,6 +19,8 @@ Amount = Annotated[int, Field(ge=0, strict=True)]
 class _Tried(BaseModel):
     try_id: uuid.UUID
     model_id: uuid.UUID
+    # Alan sonradan eklendi, eski olayda yoktur.
+    purpose: Purpose = "try"
     error_code: str | None
     finish_reason: FinishReason | None
     cost: Amount

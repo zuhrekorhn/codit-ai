@@ -9,7 +9,7 @@ from typing import Literal
 from usage_service.domain.date_range import DateRange
 from usage_service.domain.usage_record import FinishReason, SelectionMode, Source, Status
 
-Origin = Literal["member", "trial", "deleted", "admin"]
+Origin = Literal["member", "trial", "deleted", "admin", "eval"]
 
 
 @dataclass(frozen=True)

@@ -8,6 +8,7 @@ export const ORIGIN_TEXT: Record<UsageRequest["origin"], string> = {
   trial: "Misafir",
   deleted: "Silinmiş hesap",
   admin: "Yönetici denemesi",
+  eval: "Soru seti",
 };
 
 // Görsel ve video istekleri sohbet cevaplarıyla aynı listede durur, türü yanına yazılır.

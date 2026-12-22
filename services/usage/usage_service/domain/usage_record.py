@@ -11,6 +11,8 @@ Status = Literal["completed", "failed"]
 SelectionMode = Literal["auto", "manual", "trial"]
 FinishReason = Literal["stop", "length", "cancelled", "content_filter"]
 Unit = Literal["image", "video_second"]
+# Yöneticinin isteği tek deneme (try) ya da soru setinin bir sorusu (eval) olabilir.
+Purpose = Literal["try", "eval"]
 
 # Günlük özetin günü bu saate göre değişir.
 USAGE_TIMEZONE = ZoneInfo("Europe/Istanbul")
@@ -29,6 +31,8 @@ class UsageRecord:
     """
 
     source: Source
+    # Yalnızca source admin iken doludur.
+    purpose: Purpose | None = None
     ref_id: uuid.UUID
     workspace_id: uuid.UUID | None
     user_id: uuid.UUID | None
