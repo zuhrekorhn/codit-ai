@@ -112,8 +112,10 @@ def test_aramali_deneme_arama_bolumunu_ve_bugunun_tarihini_gonderir(
     body = admin_client.post(f"{URL}/{version}/try", json=ask).json()
 
     (sent,) = litellm.sent
-    assert sent["instructions"].startswith("Kısa yaz.\n\nBugün ")
-    assert "{tarih}" not in sent["instructions"]
+    prompt = sent["input"][0]
+    assert prompt["role"] == "developer"
+    assert prompt["content"].startswith("Kısa yaz.\n\nBugün ")
+    assert "{tarih}" not in prompt["content"]
     assert sent["max_tool_calls"] == 2
     assert body["error"] is None
     assert body["usage"]["web_search_calls"] == 2

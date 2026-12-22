@@ -117,8 +117,8 @@ async def test_istek_saklanmasin_der_ve_arama_sinirini_tasir() -> None:
     assert sent[0].url.path == "/v1/responses"
     assert json.loads(sent[0].content) == {
         "model": "m",
-        "instructions": "Kısa yaz.",
         "input": [
+            {"role": "developer", "content": "Kısa yaz."},
             {"role": "user", "content": "Selam"},
             {"role": "assistant", "content": "Merhaba"},
         ],

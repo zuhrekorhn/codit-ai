@@ -206,6 +206,8 @@ Kararlar `finish` çağrılana kadar değişebilir. Sonucu görmek için okuman�
 
 `chat` her istekte sohbetin tamamını gönderir. Sohbet modele sığmıyorsa en eski sorular cevaplarıyla birlikte çıkarılır. Son soru her zaman kalır. Kural `domain/history.py` dosyasındadır. Tahmin de cevap üretme de aynı fonksiyonu kullanır, bu yüzden rezerv modele gerçekten giden mesajlara göre hesaplanır. Cevap için hep modelin katalogdaki en uzun cevabı kadar yer bırakılır, istenen cevap daha kısa olsa da kırpma değişmez.
 
+Sınır aşılınca bir çift değil, sınırın en az sekizde biri kadar mesaj birden çıkar. Sağlayıcı, başı önceki istekle aynı olan metni önbellekten ucuza okur. Her soruda bir çift çıksaydı baş her seferinde değişir ve geçmiş hep tam fiyattan sayılırdı. Aynı nedenle sistem promptu aramalı istekte de ilk mesaj olarak gider, OpenAI'ın `instructions` alanını kullanmıyorum. GPT-6.2'den beri o alan sohbetin sonuna ekleniyor ve hep tam fiyattan sayılıyor.
+
 Çıkan mesajlar silinmez, kullanıcı onları ekranda görmeye devam eder. Kaç mesajın çıktığı log'a `history.trimmed` adıyla yazılır. `context_too_long` hatası yalnızca son soru tek başına da sığmadığında döner.
 
 Geçmiş ana modele göre kırpılır. Yedeğin penceresi daha küçükse ve kırpılmış geçmiş ona sığmıyorsa yedek o istekte kullanılmaz. Yedek için ayrıca kırpmayı Faz 4'te yazacağım (#48).

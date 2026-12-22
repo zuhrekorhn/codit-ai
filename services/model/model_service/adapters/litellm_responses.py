@@ -44,8 +44,12 @@ def responses_body(
 ) -> dict[str, Any]:
     body: dict[str, Any] = {
         "model": model,
-        "instructions": system_prompt,
-        "input": [{"role": message.role, "content": message.text} for message in messages],
+        # instructions alanı kullanılmaz: GPT-6.2'den beri OpenAI onu sohbetin sonuna ekliyor ve
+        # her istekte tam fiyattan sayıyor. Baştaki mesaj ise önbellekten okunabiliyor.
+        "input": [
+            {"role": "developer", "content": system_prompt},
+            *({"role": message.role, "content": message.text} for message in messages),
+        ],
         "tools": [{"type": "web_search"}],
         "max_tool_calls": max_searches,
         "max_output_tokens": max_output_tokens,
