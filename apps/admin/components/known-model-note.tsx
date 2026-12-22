@@ -5,16 +5,23 @@ import type { KnownModel } from "@codit/api-client";
 
 import { dayText as closingDay } from "@/lib/date-range";
 import { SIZES_FIRST } from "@/lib/field-text";
-import { isClosed, isConnected } from "@/lib/known-model-form";
+import { isClosed } from "@/lib/known-model-form";
 import { PROVIDER_TEXT } from "@/lib/model-text";
 import { dayText } from "@/lib/time-text";
 
-// known: bilinen bütün modeller, sağlayıcının bağlı olup olmadığı onlardan anlaşılır.
-type Props = { model: KnownModel; known: KnownModel[] };
+// isConnected: sağlayıcının anahtarı girilmiş.
+type Props = { model: KnownModel; isConnected: boolean };
 
-export function KnownModelNote({ model, known }: Props) {
+export function KnownModelNote({ model, isConnected }: Props) {
   const provider = PROVIDER_TEXT[model.provider];
   if (isClosed(model)) return <ClosingText model={model} />;
+  if (!isConnected) {
+    return (
+      <p className="text-sm text-destructive">
+        {provider} henüz bağlı değil. Bu modeli eklemek için önce sağlayıcının anahtarını gir.
+      </p>
+    );
+  }
   return (
     <div className="flex flex-col gap-1 text-sm">
       {model.catalog_model_id && (
@@ -35,11 +42,9 @@ export function KnownModelNote({ model, known }: Props) {
           yazıldı. Kaydetmeden önce kontrol et. {model.kind === "image" && SIZES_FIRST}
         </p>
       )}
-      {!model.is_available && (
+      {isConnected && !model.is_available && (
         <p className="text-warning">
-          {isConnected(model.provider, known)
-            ? `${provider} hesabımızın bu modele erişimi yok, eklesen de cevap vermez.`
-            : `${provider} henüz bağlı değil. Modeli ekleyebilirsin, ama sağlayıcının anahtarını girene kadar cevap vermez.`}
+          {provider} hesabımızın bu modele erişimi yok, eklesen de cevap vermez.
         </p>
       )}
       {model.closes_at && <ClosingText model={model} />}

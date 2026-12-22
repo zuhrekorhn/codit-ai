@@ -388,6 +388,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Panelin menüsünü grupladım ve simge ekledim (#755). Dar ekranda menü düğmeyle soldan açılıyor. "Kurallar" sayfasının adı "Yönlendirme kuralları", "Soru setleri" sayfasının adı "Model test merkezi" oldu.
 - Yeni model formunu yeniden düzenledim (#756). Önce sağlayıcı ve model seçiliyor, sistemdeki sabit ad kapalı gelen "Gelişmiş" bölümünde. Model listesi panelin tasarımında açılıyor, sağlayıcının kapattığı modeller listede çıkmıyor.
 - LiteLLM'in fiyat listesi artık altı saatte bir kendiliğinden yenileniyor (#337). Önceden yalnızca LiteLLM açılırken iniyordu. Sırada listedeki fiyatı katalogdakiyle karşılaştıran iş var.
+- Yeni model formunda artık yalnızca anahtarını girdiğim sağlayıcılar seçiliyor (#761). Model listesi "Kullanabileceklerin" ve "Hesabımıza açık olmayanlar" diye ikiye ayrıldı.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

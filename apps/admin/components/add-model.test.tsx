@@ -34,7 +34,7 @@ const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Ekle" }));
 
 function fill(changes: Partial<Record<keyof typeof VALID, string>> = {}) {
-  render(<AddModel known={null} />);
+  render(<AddModel known={null} connected={null} />);
   for (const [label, value] of Object.entries({ ...VALID, ...changes })) {
     fireEvent.change(input(label), { target: { value } });
   }
@@ -50,7 +50,7 @@ const problem = (status: number, code: string, errors?: object[]) =>
   Response.json({ code, errors }, { status });
 
 test("alanlar konularına göre bölümlere ayrılır", () => {
-  render(<AddModel known={null} />);
+  render(<AddModel known={null} connected={null} />);
 
   const sections = screen.getAllByRole("heading", { level: 2 });
   expect(sections.map((heading) => heading.textContent)).toEqual([
@@ -96,7 +96,7 @@ test("model bütün bilgileriyle eklenir ve kendi sayfası açılır", async () 
 });
 
 test("boş formda her zorunlu alanın hatası yazar, odak ilk alana gider", () => {
-  render(<AddModel known={null} />);
+  render(<AddModel known={null} connected={null} />);
   save();
 
   for (const label of Object.keys(VALID)) expect(errorOf(label), label).not.toBeNull();
@@ -118,7 +118,7 @@ test.each(["Yeni", "yeni model", "-yeni", "yeni_model", "çok"])(
 
 // fal metin modeli sunmuyor. Görseli de görsel başına ücretlendiriyor, form onu eklemiyor.
 test("sağlayıcılar arasında fal.ai yoktur", () => {
-  render(<AddModel known={null} />);
+  render(<AddModel known={null} connected={null} />);
 
   const names = [...screen.getByLabelText<HTMLSelectElement>("Sağlayıcı").options];
   expect(names.map((option) => option.text)).toEqual([
@@ -240,7 +240,7 @@ const IMAGE = {
 };
 
 function fillImage(changes: Partial<Record<keyof typeof IMAGE, string>> = {}) {
-  render(<AddModel known={null} />);
+  render(<AddModel known={null} connected={null} />);
   pickImage();
   for (const [label, value] of Object.entries({ ...IMAGE, ...changes })) {
     fireEvent.change(input(label), { target: { value } });
@@ -248,7 +248,7 @@ function fillImage(changes: Partial<Record<keyof typeof IMAGE, string>> = {}) {
 }
 
 test("form metin modeliyle açılır, görsel seçilince metne özgü alanlar gider", () => {
-  render(<AddModel known={null} />);
+  render(<AddModel known={null} connected={null} />);
   expect(screen.getByRole<HTMLInputElement>("radio", { name: "Metin" }).checked).toBe(true);
   pickImage();
 
@@ -263,7 +263,7 @@ test("form metin modeliyle açılır, görsel seçilince metne özgü alanlar gi
   }
   expect(screen.queryByRole("checkbox")).toBeNull();
   const providers = [...screen.getByLabelText<HTMLSelectElement>("Sağlayıcı").options];
-  expect(providers.map((option) => option.text)).toEqual(["OpenAI"]);
+  expect(providers.map((option) => option.text)).toEqual(["Seç", "OpenAI"]);
   expect(screen.getByText(/boyut tablosunu doldur/)).toBeDefined();
   expect(screen.getByText(/openai\/gpt-image-2\.6-flare/)).toBeDefined();
 });
@@ -301,7 +301,7 @@ test("görsel modeli token sınırı ve düşünme ayarı olmadan eklenir", asyn
 });
 
 test("boş görsel formunda yalnızca görselin alanları hata verir", () => {
-  render(<AddModel known={null} />);
+  render(<AddModel known={null} connected={null} />);
   pickImage();
   save();
 
@@ -331,7 +331,7 @@ const FLARE = knownModel({
 });
 
 function typeName(name: string, known = [OPUS, FLARE]) {
-  render(<AddModel known={known} />);
+  render(<AddModel known={known} connected={null} />);
   fireEvent.change(input("Sağlayıcıdaki model adı"), { target: { value: name } });
 }
 const PRICE_CHECK = "Fiyatı resmi sayfayla karşılaştırdım";
@@ -412,18 +412,18 @@ test("çalıştırılamayan modelin bilgileri doldurulmaz", () => {
   expect(input("Okuma ücreti (giriş)").value).toBe("");
 });
 
-test("bağlı olmayan sağlayıcının, indirimi ve fiyat değişikliği olan model bunları yazar", () => {
+test("erişemediğimiz, indirimi ve fiyat değişikliği olan model bunları yazar", () => {
   const changes = { price_changes_at: "2027-01-01T08:00:00Z", has_off_peak_price: true };
   typeName("claude-opus-5-6", [knownModel({ is_available: false, ...changes })]);
 
   const note = screen.getAllByRole("status")[0]!.textContent;
-  expect(note).toMatch(/Anthropic henüz bağlı değil/);
+  expect(note).toMatch(/hesabımızın bu modele erişimi yok/);
   expect(note).toMatch(/1 Ocak 2027 tarihinde değiştirecek/);
   expect(note).toMatch(/tam fiyat yazıldı/);
 });
 
 test("sağlayıcının sayfasından gelince yalnızca onun modelleri önerilir", () => {
-  render(<AddModel known={[OPUS, FLARE]} provider="anthropic" />);
+  render(<AddModel known={[OPUS, FLARE]} connected={null} provider="anthropic" />);
   fireEvent.click(input("Sağlayıcıdaki model adı"));
 
   const options = within(screen.getByRole("listbox")).getAllByRole("option");
@@ -456,7 +456,9 @@ test("alan doluyken açılan listede bütün modeller var, seçili olan işaretl
 test("metin modelleri ve yeni sürümler listenin başında durur", () => {
   const model = (version: string) =>
     knownModel({ provider: "openai", gateway_model_name: `openai/gpt-${version}` });
-  render(<AddModel known={[FLARE, model("4.1"), model("6.2-sol"), model("10")]} />);
+  render(
+    <AddModel known={[FLARE, model("4.1"), model("6.2-sol"), model("10")]} connected={null} />,
+  );
   fireEvent.click(input("Sağlayıcıdaki model adı"));
 
   const options = within(screen.getByRole("listbox")).getAllByRole("option");
@@ -469,7 +471,7 @@ test("metin modelleri ve yeni sürümler listenin başında durur", () => {
 });
 
 test("listeden klavyeyle seçilir, Enter formu göndermez", () => {
-  render(<AddModel known={[OPUS, HAIKU]} />);
+  render(<AddModel known={[OPUS, HAIKU]} connected={null} />);
   const name = input("Sağlayıcıdaki model adı");
   for (const key of ["ArrowDown", "ArrowDown", "ArrowDown", "Enter"]) {
     fireEvent.keyDown(name, { key });
@@ -492,7 +494,7 @@ test("sağlayıcı değişince öteki sağlayıcının modeli yazılı kalmaz", 
 
 test("kapanmış model listede yoktur, adı yazılınca kapandığı ve yerine geçen yazar", () => {
   const closed = knownModel({ closes_at: "2026-07-23", successor: NAMES[1] });
-  render(<AddModel known={[closed, HAIKU]} />);
+  render(<AddModel known={[closed, HAIKU]} connected={null} />);
   fireEvent.click(input("Sağlayıcıdaki model adı"));
   expect(names()).toHaveLength(1);
 
@@ -508,12 +510,15 @@ test("kapanacağı duyurulan model dolar ve tarihi yazar", () => {
   expect(input("Okuma ücreti (giriş)").value).toBe("4,00");
 });
 
-test("bağlı sağlayıcının erişemediğimiz modeli listede sonda durur ve bunu yazar", () => {
-  render(<AddModel known={[{ ...OPUS, is_available: false }, HAIKU]} />);
+test("bağlı sağlayıcının erişemediğimiz modeli kendi başlığının altında, sonda durur", () => {
+  render(<AddModel known={[{ ...OPUS, is_available: false }, HAIKU]} connected={null} />);
   fireEvent.click(input("Sağlayıcıdaki model adı"));
 
   expect(names()[0]).toContain(NAMES[1]);
-  expect(names()[1]).toMatch(/Hesabımızın erişimi yok/);
+  expect(names()[1]).toContain(NAMES[0]);
+  const closed = screen.getByRole("group", { name: "Hesabımıza açık olmayanlar" });
+  expect(within(closed).getAllByRole("option")).toHaveLength(1);
+  expect(screen.getByRole("group", { name: "Kullanabileceklerin" })).toBeDefined();
   fireEvent.click(screen.getByRole("option", { name: /claude-opus/ }));
   expect(screen.getByText(/hesabımızın bu modele erişimi yok/)).toBeDefined();
 });
@@ -525,4 +530,34 @@ test("sabit ad hatalıysa kapalı bölüm açılır", () => {
   save();
 
   expect(section.open).toBe(true);
+});
+
+test("yalnızca anahtarı girilmiş sağlayıcılar seçilir ve modelleri önerilir", () => {
+  render(<AddModel known={[OPUS, FLARE]} connected={["openai"]} provider="anthropic" />);
+
+  const select = screen.getByLabelText<HTMLSelectElement>("Sağlayıcı");
+  expect([...select.options].map((option) => [option.text, option.disabled])).toEqual([
+    ["Seç", true],
+    ["OpenAI", false],
+  ]);
+  expect(select.value).toBe("");
+  expect(screen.getByRole("link", { name: "Sağlayıcı ekle" }).getAttribute("href")).toBe(
+    "/saglayicilar",
+  );
+  fireEvent.click(input("Sağlayıcıdaki model adı"));
+  expect(within(screen.getByRole("listbox")).getAllByRole("option")).toHaveLength(1);
+});
+
+test("bağlı olmayan sağlayıcının modeli yazılınca form dolmaz, nedeni yazar", () => {
+  render(<AddModel known={[OPUS]} connected={["openai"]} />);
+  fireEvent.change(input("Sağlayıcıdaki model adı"), { target: { value: "claude-opus-5-6" } });
+
+  expect(screen.getByText(/Anthropic henüz bağlı değil/)).toBeDefined();
+  expect(input("Okuma ücreti (giriş)").value).toBe("");
+});
+
+test("hiç bağlı sağlayıcı yoksa önce anahtar istenir", () => {
+  render(<AddModel known={[OPUS]} connected={[]} />);
+
+  expect(screen.getByText(/önce bir sağlayıcının anahtarını gir/)).toBeDefined();
 });

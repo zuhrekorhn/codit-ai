@@ -101,7 +101,10 @@ function MenuBody({ current, onChoose }: { current: PageHref; onChoose?: () => v
           Yönetim paneli
         </span>
       </p>
-      <nav aria-label="Panel" className="min-h-0 flex-1 divide-y overflow-y-auto px-3">
+      <nav
+        aria-label="Panel"
+        className="min-h-0 flex-1 [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] divide-y overflow-y-auto px-3"
+      >
         {GROUPS.map(({ title, pages }) => (
           <section key={title} className="py-3 first:pt-0">
             <h2 className="px-3 pb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">

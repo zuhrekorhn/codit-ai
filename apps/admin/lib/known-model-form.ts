@@ -39,14 +39,6 @@ export function matching(text: string, models: KnownModel[]) {
 export const isClosed = ({ closes_at: day }: KnownModel) =>
   day !== null && day <= istanbulDay(new Date());
 
-// Sağlayıcı bağlı ama hesabımız bu modeli kullanamıyor. Hiç modeli açık olmayan sağlayıcının
-// anahtarı yoktur, o ayrı yazılır.
-export const hasNoAccess = (model: KnownModel, known: KnownModel[]) =>
-  !model.is_available && isConnected(model.provider, known);
-
-export const isConnected = (provider: KnownModel["provider"], known: KnownModel[]) =>
-  known.some((model) => model.provider === provider && model.is_available);
-
 // Listede önerilenler. Hesabımızın kullanabildikleri, metin modelleri ve yeni
 // sürümler önce gelir.
 export const suggestedModels = (known: KnownModel[], provider: string) =>
