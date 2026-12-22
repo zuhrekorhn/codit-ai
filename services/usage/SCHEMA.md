@@ -106,7 +106,7 @@ Her `message.completed`, `message.failed`, `model.tried`, `media.completed` ve `
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
 | `source` | text | hayır | Kaydın kaynağı: `chat` (sohbet cevabı), `media` (görsel, video) ya da `admin` (yöneticinin panelden yaptığı deneme ya da soru seti). |
-| `purpose` | text | evet | Yönetici kaydının nedeni: `try` (tek deneme) ya da `eval` (soru setinin bir sorusu). Diğer kayıtlarda boştur. |
+| `purpose` | text | evet | Yönetici kaydının nedeni: `try` (tek deneme) ya da `eval` (soru setinin bir sorusu) ya da `route` (mesajın görsel isteyip istemediğine bakan küçük istek). Diğer kayıtlarda boştur. |
 | `ref_id` | uuid | hayır | Kaynaktaki kimlik: `chat` için `message_id`, `media` için iş kimliği, `admin` için denemenin kimliği. FK değildir. |
 | `workspace_id` | uuid | evet | İsteğin ait olduğu çalışma alanı. Ücretsiz deneme mesajında boştur. Hesap silinince "silinmiş hesap" sabitidir (bkz. [Hesap silme](#hesap-silme)). Yönetici denemesinde "yönetici" sabitidir (bkz. [Yönetici denemesi](#yönetici-denemesi)). FK değildir. |
 | `user_id` | uuid | evet | İsteği yapan kullanıcı. Ücretsiz deneme mesajında ve yönetici denemesinde boştur. Hesap silinince "silinmiş hesap" sabitidir. FK değildir. |
@@ -261,6 +261,8 @@ Deneme mesajı da kaydedilir, çünkü bize maliyeti vardır. `workspace_id` ve 
 Yönetici panelde "Dene"ye basınca gerçek modele ücretli bir istek gider. Bu istek kullanıcının değildir ama parasını biz öderiz, bu yüzden `source = admin` ile kaydedilir (#406). Kimin denediği olayda da kayıtta da yazmaz.
 
 Yöneticinin başlattığı soru setinin her sorusu da böyle kaydedilir, `purpose` alanı `eval` olur. Bir sınav 60 ile 200 arası kayıt ekler. Tek denemeler aralarında kaybolmasın diye istek kayıtlarında ikisi ayrı süzülür.
+
+Kullanıcının mesajı görsel istiyor mu diye küçük bir modele sorulan istek de buraya yazılır, `purpose` alanı `route` olur (ADR 0018). Yöneticinin isteği değildir, ama parasını platform öder. Her mesaj için bir tane olduğundan özette yalnızca tutarı ve token'ları toplanır. İstek, hata ve eksik tutar sayılarına girmez.
 
 `workspace_id` boş bırakılmaz, yoksa denemeler özette misafirlerin satırına karışırdı. Onun yerine sabit bir "yönetici" kimliği yazılır: `eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee`. Silinmiş hesap sabiti gibi bu kimlik de gerçek bir alana ait değildir.
 

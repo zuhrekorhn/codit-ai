@@ -12,7 +12,9 @@ SelectionMode = Literal["auto", "manual", "trial"]
 FinishReason = Literal["stop", "length", "cancelled", "content_filter"]
 Unit = Literal["image", "video_second"]
 # Yöneticinin isteği tek deneme (try) ya da soru setinin bir sorusu (eval) olabilir.
-Purpose = Literal["try", "eval"]
+# route yöneticinin değildir: model servisi, kullanıcının mesajı görsel istiyor mu diye küçük bir
+# modele sormuştur.
+Purpose = Literal["try", "eval", "route"]
 
 # Günlük özetin günü bu saate göre değişir.
 USAGE_TIMEZONE = ZoneInfo("Europe/Istanbul")

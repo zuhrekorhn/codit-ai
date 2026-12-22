@@ -102,6 +102,7 @@ def _add_day(connection: Connection, **changes: Any) -> None:
         pytest.param({"cost_notes": ["yeni_bir_not"]}, id="taninmayan_not"),
         pytest.param(ADMIN, id="yonetici_denemesi"),
         pytest.param(ADMIN | {"purpose": "eval"}, id="soru_seti"),
+        pytest.param(ADMIN | {"purpose": "route"}, id="gorsel_karari"),
         pytest.param(ADMIN | NO_TOKENS, id="sayisi_gelmeyen_deneme"),
     ],
 )

@@ -66,6 +66,21 @@ async def test_soru_setinin_sorusu_tek_denemeden_ayrilir(
     assert sorted(str(record.purpose) for record in records) == ["eval", "try"]
 
 
+async def test_gorsel_istegi_kontrolunun_tutari_toplanir_ama_sayilmaz(
+    engine: AsyncEngine, make_event: Callable[..., bytes]
+) -> None:
+    await _process(engine, make_event(ANSWERED, purpose="route", cost=70))
+    await _process(engine, make_event(TIMEOUT, purpose="route"))
+
+    records = await _rows(engine, usage_records)
+    assert [record.purpose for record in records] == ["route", "route"]
+    days = await _rows(engine, usage_daily)
+    assert sum(day.total_cost for day in days) == sum(day.platform_cost for day in days) == 70
+    # Her mesajda bir kontrol olur. Sayılsaydı panel onları yönetici denemesi diye gösterirdi.
+    counts = [(day.request_count, day.failed_count, day.unknown_cost_count) for day in days]
+    assert set(counts) == {(0, 0, 0)}
+
+
 async def test_tahmini_sayili_denemenin_tutari_tahmindir(
     engine: AsyncEngine, make_event: Callable[..., bytes]
 ) -> None:

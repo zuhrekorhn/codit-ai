@@ -96,7 +96,7 @@ test("harcama toplanabilen üç parçaya ayrılır", async () => {
     .map((part) => part.textContent!.replaceAll("\u00a0", " "));
   expect(texts[0]).toMatch(/^Üyeler7,00 \$ %70/);
   expect(texts[1]).toMatch(/^Misafir, hata ve tekrarlar2,00 \$ %20/);
-  expect(texts[2]).toMatch(/^Yönetici denemeleri1,00 \$ %10/);
+  expect(texts[2]).toMatch(/^Denemeler ve kontroller1,00 \$ %10/);
 });
 
 test("tutarı bilinmeyen kayıt varsa harcama en az diye yazar", async () => {

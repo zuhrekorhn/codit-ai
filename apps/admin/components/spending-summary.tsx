@@ -87,7 +87,11 @@ function Parts({ totals }: { totals: UsageTotals }) {
       note: "Ücretsiz mesajlar, hata veren ve yeniden denenen istekler",
       cost: platform - admin,
     },
-    { name: "Yönetici denemeleri", note: 'Paneldeki "Dene" düğmesi ve soru setleri', cost: admin },
+    {
+      name: "Denemeler ve kontroller",
+      note: 'Paneldeki "Dene" düğmesi, soru setleri ve mesajın görsel isteyip istemediğine bakan küçük istekler',
+      cost: admin,
+    },
   ];
   return (
     <Card title="Harcama nereye gitti?" note="Üç parçanın toplamı kayıtlı harcamaya eşittir.">

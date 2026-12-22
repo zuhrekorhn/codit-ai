@@ -55,20 +55,23 @@ class SqlUsageRecords:
         return (await self._session.execute(statement)).first() is not None
 
     async def add_to_day(self, record: UsageRecord) -> None:
+        # Yönlendirme bir istek değil, kullanıcının mesajından önceki küçük bir sorudur. Tutarı
+        # toplanır ama sayılmaz, yoksa her mesaj panelde bir yönetici denemesi gibi görünürdü.
+        counted = 0 if record.purpose == "route" else 1
         statement = insert(usage_daily).values(
             id=uuid.uuid4(),
             usage_date=record.usage_date,
             workspace_id=record.workspace_id,
             model_id=record.model_id,
-            request_count=1,
-            failed_count=1 if record.status == "failed" else 0,
+            request_count=counted,
+            failed_count=counted if record.status == "failed" else 0,
             input_tokens=record.input_tokens or 0,
             output_tokens=record.output_tokens or 0,
             unit_count=record.unit_count or 0,
             total_cost=record.cost,
             platform_cost=record.platform_cost,
             estimated_cost=record.estimated_cost,
-            unknown_cost_count=1 if UNKNOWN_COST in record.cost_notes else 0,
+            unknown_cost_count=counted if UNKNOWN_COST in record.cost_notes else 0,
             media_count=1 if record.source == "media" and record.status == "completed" else 0,
             web_search_calls=record.web_search_calls,
             web_search_cost=record.web_search_cost,
