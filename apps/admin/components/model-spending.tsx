@@ -9,9 +9,15 @@ import { shareText, spentText } from "@/lib/usage-text";
 import { Card } from "./card";
 
 // names: modelin kimliğinden ekrandaki adı. Adlar okunamadıysa yerinde kimlik yazar.
-type Props = { models: ModelUsage[]; total: number; names: Map<string, string> };
+// fakes: sahte modellerin kimlikleri.
+type Props = {
+  models: ModelUsage[];
+  total: number;
+  names: Map<string, string>;
+  fakes: Set<string>;
+};
 
-export function ModelSpending({ models, total, names }: Props) {
+export function ModelSpending({ models, total, names, fakes }: Props) {
   return (
     <Card
       title="Modele göre harcama"
@@ -33,7 +39,13 @@ export function ModelSpending({ models, total, names }: Props) {
         </thead>
         <tbody className="divide-y border-t">
           {models.map((model) => (
-            <ModelRow key={model.model_id} model={model} total={total} names={names} />
+            <ModelRow
+              key={model.model_id}
+              model={model}
+              total={total}
+              names={names}
+              fakes={fakes}
+            />
           ))}
         </tbody>
       </table>
@@ -43,7 +55,7 @@ export function ModelSpending({ models, total, names }: Props) {
 
 type RowProps = Omit<Props, "models"> & { model: ModelUsage };
 
-function ModelRow({ model, total, names }: RowProps) {
+function ModelRow({ model, total, names, fakes }: RowProps) {
   const { model_id: id, request_count: requests, failed_count: failed, admin_count: tries } = model;
   return (
     <tr className="align-top [&>td]:py-3 [&>td]:pl-4">
@@ -57,6 +69,9 @@ function ModelRow({ model, total, names }: RowProps) {
           >
             {names.get(id) ?? id}
           </Link>
+        )}
+        {id !== null && fakes.has(id) && (
+          <p className="text-muted-foreground">Sahte model, tutarı gerçek para değil</p>
         )}
         <p className="text-muted-foreground sm:hidden">
           {tokenCountText(requests)} istek, {tokenCountText(failed)} hata

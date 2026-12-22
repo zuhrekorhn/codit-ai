@@ -17,9 +17,11 @@ import {
 import { Card } from "./card";
 
 // previous null ise önceki dönem servisten okunamadı.
+// fakeCost: tutarın sahte modellere yazılan kısmı.
 // rangeParams: istek kayıtlarına giden bağlantılar aynı tarihleri açar.
 type Props = {
   totals: UsageTotals;
+  fakeCost: number;
   previous: UsageTotals | null;
   previousText: string;
   rangeParams: Record<string, string>;
@@ -38,7 +40,7 @@ export function SpendingSummary(props: Props) {
   );
 }
 
-function Spent({ totals, previous, previousText, rangeParams }: Props) {
+function Spent({ totals, fakeCost, previous, previousText, rangeParams }: Props) {
   const { estimated_cost: estimated, unknown_cost_count: unknown } = totals;
   const { web_search_calls: searches } = totals;
   return (
@@ -51,6 +53,9 @@ function Spent({ totals, previous, previousText, rangeParams }: Props) {
             Bunun {shortUsdText(totals.web_search_cost)} kadarı {tokenCountText(searches)} web
             araması.
           </p>
+        )}
+        {fakeCost > 0 && (
+          <p>Bunun {shortUsdText(fakeCost)} kadarı sahte modellerden, gerçek para değil.</p>
         )}
         {estimated > 0 && <p>Tahmini kısım: {shortUsdText(estimated)}</p>}
         {unknown > 0 && (
@@ -82,7 +87,7 @@ function Parts({ totals }: { totals: UsageTotals }) {
       note: "Ücretsiz mesajlar, hata veren ve yeniden denenen istekler",
       cost: platform - admin,
     },
-    { name: "Yönetici denemeleri", note: 'Paneldeki "Dene" düğmesi', cost: admin },
+    { name: "Yönetici denemeleri", note: 'Paneldeki "Dene" düğmesi ve soru setleri', cost: admin },
   ];
   return (
     <Card title="Harcama nereye gitti?" note="Üç parçanın toplamı kayıtlı harcamaya eşittir.">

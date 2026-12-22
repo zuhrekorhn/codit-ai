@@ -13,7 +13,7 @@ export function MissingSpending({ range, today, lastRecordAt }: Props) {
   return (
     <Card title="Bu sayılarda olmayanlar">
       <ul className="flex list-disc flex-col gap-1 pl-5">
-        <li>Modelleri karşılaştıran soru setinin harcaması buraya kaydedilmiyor.</li>
+        <li>Bilgisayardaki betikle çalıştırılan soru setlerinin harcaması buraya kaydedilmiyor.</li>
         {range.from < TRIES_RECORDED_SINCE && (
           <li>18 Aralık 2026&apos;dan önceki yönetici denemeleri kayıtlı değil.</li>
         )}

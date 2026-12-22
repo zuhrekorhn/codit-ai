@@ -11,6 +11,7 @@ import { RangePicker } from "@/components/range-picker";
 import { SpendingSummary } from "@/components/spending-summary";
 import { loadAdmin } from "@/lib/admin";
 import { istanbulDay, rangeParams, rangeText, readRange, typedRange } from "@/lib/date-range";
+import { isFake } from "@/lib/model-text";
 import { loadModels } from "@/lib/models";
 import { loadUsageSummary } from "@/lib/usage-summary";
 import { hasRecords } from "@/lib/usage-text";
@@ -55,12 +56,17 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
   // Model adları okunamazsa harcama yine görünür, adın yerinde kimlik yazar.
   const catalog = loadedModels.status === "ready" ? loadedModels.models : [];
   const names = new Map(catalog.map((model) => [model.id, model.display_name]));
+  const fakes = new Set(catalog.filter(isFake).map(({ id }) => id));
+  const fakeCost = models
+    .filter(({ model_id: id }) => id !== null && fakes.has(id))
+    .reduce((sum, { total_cost }) => sum + total_cost, 0);
   return (
     <Panel current={HREF} title={TITLE} description={`${rangeText(range)}, Türkiye saatiyle`}>
       <RangePicker href={HREF} preset={preset} typed={range} today={today} />
       {!hasRecords(totals) && <p>Bu tarihlerde kullanım kaydı yok.</p>}
       <SpendingSummary
         totals={totals}
+        fakeCost={fakeCost}
         previous={earlier.status === "ready" ? earlier.summary.totals : null}
         previousText={rangeText(previous)}
         rangeParams={rangeParams(chosen)}
@@ -70,7 +76,7 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
         <DailyChart key={`${range.from} ${range.to}`} days={days} today={today} />
       )}
       {models.length > 0 && (
-        <ModelSpending models={models} total={totals.total_cost} names={names} />
+        <ModelSpending models={models} total={totals.total_cost} names={names} fakes={fakes} />
       )}
       <MissingSpending range={range} today={today} lastRecordAt={lastRecordAt} />
     </Panel>
