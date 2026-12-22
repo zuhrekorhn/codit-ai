@@ -54,11 +54,11 @@ class MediaJobsApiSettings(MediaJobsSettings, KeycloakSettings, StorageSettings)
     # çağrılarının toplamı 16, kalanı görsel kaydına ve silmeye ayrılır (adapters/storage_pool.py).
     # Her indirme şifreli ve açık bayt için dosyanın iki katı kadar bellek tutar.
     max_downloads: int = Field(default=12, gt=0, lt=16, validation_alias="MEDIA_JOBS_MAX_DOWNLOADS")
-    # Görseller LiteLLM'den istenir (adapters/litellm_images.py). Anahtar model servisininkiyle
-    # aynı master key'dir (ADR 0010, "Görsel istekleri"). Yerelde LiteLLM'in sahte modelleri
-    # cevap verir, hangisinin kullanılacağını görsel kuralı seçer.
+    # Görseller LiteLLM'den istenir (adapters/litellm_images.py). Anahtar yalnızca
+    # görsel ucuna ulaşabilir (ADR 0010, "Servislerin anahtarları"). Yerelde LiteLLM'in sahte
+    # modelleri cevap verir, hangisinin kullanılacağını görsel kuralı seçer.
     litellm_url: AnyHttpUrl
-    litellm_master_key: SecretStr
+    litellm_key: SecretStr = Field(validation_alias="LITELLM_MEDIA_JOBS_KEY")
     # Bu süreçte aynı anda üretilen en fazla görsel. Fazlası 503 alır, chat başka kopyayı dener.
     max_running: int = Field(default=10, gt=0, validation_alias="MEDIA_JOBS_MAX_RUNNING")
 

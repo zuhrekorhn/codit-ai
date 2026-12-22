@@ -39,7 +39,7 @@ Hepsi `compose.yaml`'da. Değiştirmek istediklerim `.env`'de:
 | Ayar | Varsayılan | Anlamı |
 | --- | --- | --- |
 | `LITELLM_URL` | yok | Görsellerin istendiği LiteLLM. Compose'da `http://litellm:4000`. |
-| `LITELLM_MASTER_KEY` | yok | LiteLLM'in anahtarı, model servisininkiyle aynı (ADR 0010). `.env`'den gelir. |
+| `LITELLM_MEDIA_JOBS_KEY` | yok | LiteLLM'in anahtarı, yalnızca görsel ucuna ulaşabilir (ADR 0010). `.env`'den gelir. |
 | `MEDIA_JOBS_MAX_RUNNING` | 10 | Bir süreçte aynı anda üretilen görsel. Fazlası 503 alır. |
 | `MEDIA_JOBS_MAX_OPEN_JOBS` | 50 | Bütün kopyalarda açık iş. Fazlası 503 alır. |
 | `MEDIA_JOBS_MAX_DOWNLOADS` | 12 | Bir süreçte aynı anda indirilen dosya. |

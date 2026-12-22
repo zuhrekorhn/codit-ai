@@ -105,7 +105,8 @@ jobs:
             -e MEDIA_JOBS_DATABASE_URL=postgresql+psycopg://yok@127.0.0.1/yok \
             -e MODEL_REDIS_URL=redis://127.0.0.1:1 \
             -e LITELLM_URL=http://127.0.0.1:1 \
-            -e LITELLM_MASTER_KEY=yok \
+            -e LITELLM_MODEL_KEY=yok \
+            -e LITELLM_MEDIA_JOBS_KEY=yok \
             -e KEYCLOAK_URL=http://127.0.0.1:1 \
             -e KEYCLOAK_ISSUER=http://127.0.0.1:1/realms/codit \
             -e KEYCLOAK_ACCOUNT_CLIENT_SECRET=yok \

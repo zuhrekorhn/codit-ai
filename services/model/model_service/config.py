@@ -27,7 +27,7 @@ class ModelWorkerSettings(ModelSettings):
     rabbitmq_url: SecretStr = Field(validation_alias="RABBITMQ_URL")
     # Soru setlerini worker sorar.
     litellm_url: AnyHttpUrl
-    litellm_master_key: SecretStr
+    litellm_key: SecretStr = Field(validation_alias="LITELLM_MODEL_KEY")
     # Düşünen model uzun süre hiçbir şey göndermeyebilir. Sınavda bekleyen bir kullanıcı yok, bu
     # yüzden sınır sohbettekinden geniş.
     eval_silence_seconds: float = Field(
@@ -40,7 +40,7 @@ class ModelApiSettings(ModelSettings, KeycloakSettings):
 
     # Metin modellerine giden yol ve anahtarı (ADR 0010).
     litellm_url: AnyHttpUrl
-    litellm_master_key: SecretStr
+    litellm_key: SecretStr = Field(validation_alias="LITELLM_MODEL_KEY")
     # Cevabı üretilen mesajların kaydı. Adreste parola var.
     redis_url: SecretStr = Field(validation_alias="MODEL_REDIS_URL")
     # Model bu kadar saniye hiçbir şey göndermezse cevap vermiyor sayılır.

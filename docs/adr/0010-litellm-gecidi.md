@@ -26,11 +26,19 @@ Metin modellerine giden bütün istekler LiteLLM üzerinden geçiyor (ADR 0001).
 - Sağlayıcılar sabit bir liste: OpenAI, Anthropic, Google ve DeepSeek. Panelden serbest adres girilmeyecek. Girilebilseydi bir adres değişikliği anahtarı başka bir sunucuya gönderebilirdi.
 - Şimdilik her sağlayıcının tek anahtarı olacak.
 
-**Veritabanı kesilirse:** LiteLLM her model isteğinde yetkiye veritabanından bakıyor ve sonucu kısa süre aklında tutuyor. Bağlantıyı kesip denedim. İlk 20 saniye cevap verdi, sonra master key ile gelen isteği de `401` ile reddetti. Bağlantı gelince kendiliğinden düzeldi. LiteLLM'in `allow_requests_on_db_unavailable` ayarı bunu önlüyor, ama kesinti boyunca geçersiz anahtarı da kabul ediyor, bu yüzden açmadım. Bugün bütün servislerin veritabanı aynı PostgreSQL'de. O durunca sohbet zaten duruyor, LiteLLM yeni bir kesinti nedeni eklemiyor. LiteLLM'in veritabanı ileride ayrı bir sunucuya taşınırsa bu yeniden düşünülmeli.
+**Veritabanı kesilirse:** LiteLLM her model isteğinde yetkiye veritabanından bakıyor ve sonucu kısa süre aklında tutuyor. Bağlantıyı kesip denedim. En çok 20 saniye cevap verdi, sonra geçerli anahtarları da `401` ile reddetti, master key de buna dahildi. Bağlantı gelince kendiliğinden düzeldi. LiteLLM'in `allow_requests_on_db_unavailable` ayarı bunu önlüyor, ama kesinti boyunca geçersiz anahtarı da kabul ediyor, bu yüzden açmadım. Bugün bütün servislerin veritabanı aynı PostgreSQL'de. O durunca sohbet zaten duruyor, LiteLLM yeni bir kesinti nedeni eklemiyor. LiteLLM'in veritabanı ileride ayrı bir sunucuya taşınırsa bu yeniden düşünülmeli.
 
-Bütçe, bütçeli anahtar ve harcama kaydı kullanılmaz. Master key `.env`'de durur. Onu yalnızca LiteLLM ve onu çağıran servisler (`model`, ileride `media-jobs`) bilir. OpenAI'ın görsel modellerine giden istekler de LiteLLM'den geçecek, çünkü OpenAI anahtarının tek yerde kalmasını istiyorum. Bu istekleri `media-jobs` gönderecek, fal.ai'ye ise doğrudan bağlanacak.
+Bütçe, bütçeli anahtar ve harcama kaydı kullanılmaz. Master key `.env`'de durur. Onu yalnızca LiteLLM ve servislerin anahtarlarını kuran `litellm-keys` adımı bilir. OpenAI'ın görsel modellerine giden istekler de LiteLLM'den geçecek, çünkü OpenAI anahtarının tek yerde kalmasını istiyorum. Bu istekleri `media-jobs` gönderecek, fal.ai'ye ise doğrudan bağlanacak.
 
 LiteLLM'e yalnızca iç ağdan erişilir. Yerelde portu yalnızca `127.0.0.1`'de açık. Canlıda gateway (Traefik) LiteLLM'e yol vermez. LiteLLM'in yönetim ekranı da bu yüzden dışarıdan açılamaz.
+
+### Servislerin anahtarları
+Veritabanı açılınca master key sağlayıcı anahtarlarını da değiştirebilir hale geldi. Bu yüzden onu servislerden aldım (#745).
+
+- `model` ve `model-worker` `LITELLM_MODEL_KEY` ile bağlanıyor. Bu anahtar yalnızca metin ve görsel isteği gönderebiliyor, model listesini ve fiyat listesini okuyabiliyor.
+- `media-jobs` `LITELLM_MEDIA_JOBS_KEY` ile bağlanıyor. Bu anahtar yalnızca görsel isteği gönderebiliyor.
+- İzinli uçların listesi `infra/litellm/keys.py`'de. compose'daki `litellm-keys` adımı onları her açılışta kuruyor. `.env`'de değeri değişen anahtarın eskisini siliyor.
+- `model`'in anahtarının "yalnızca görüntüleyen yönetici" rolü var, çünkü fiyat listesinin tarihini veren uç bunu istiyor. Rol yeni bir uç açmıyor. Denedim, izinli listede olmayan bütün yönetim uçları `403` döndü.
 
 ### Harcama tavanı
 - Asıl tavanı sağlayıcının panelindeki aylık limit koyacaktı. O panele erişimim yok, elimde yalnızca API anahtarı var. Bu yüzden limiti ben ayarlayamıyorum ve ona güvenmiyorum.
@@ -71,13 +79,13 @@ Bu yüzden ayarı açtım ve LiteLLM'i hiçbir ortamda DEBUG düzeyinde çalış
 ### Görsel istekleri (21 Aralık güncellemesi, #354)
 Görsel isteğini `media-jobs` gönderiyor, `model` değil. Metin yalnızca görseli üreten görevin belleğinde durmalı (ADR 0015) ve görsel 10–180 saniye sürüyor. `model`'den geçseydi metin ikinci bir servisin belleğine girerdi ve uzun çağrı kapanışı 40 saniye olan bir servise bağlanırdı.
 
-- `media-jobs` LiteLLM'e master key ile bağlanıyor. Master key artık dışarıdan istek alan iki serviste duruyor: `model` ve `media-jobs` (ikisinin de Traefik'te yolu var). Anahtar sızarsa riski aynı, iç ağ sınırı aynı.
+- `media-jobs` LiteLLM'e yalnızca görsel ucuna ulaşabilen kendi anahtarıyla bağlanıyor (yukarıda, "Servislerin anahtarları"). İlk halinde master key kullanıyordu.
 - Görselde tekrarın sahibi yok: hiçbir katman görsel isteğini tekrar etmez. `media-jobs` ortak istemciyi `retry=False` ile çağırıyor, LiteLLM `num_retries: 0` ile çalışıyor.
 - LiteLLM 1.114.2'nin cevaplarını sahte sağlayıcıyla ölçtüm (`infra/README.md`, sahte görsel modelleri). Her hatada sağlayıcıya tek istek gitti. Red `400` ve `image_generation_user_error` türüyle, sağlayıcının hatası ve kopan bağlantı ikisi de `500` ve `internal_server_error` türüyle geliyor. Bu son ikisi ayırt edilemiyor.
 - Devre kesici yalnızca LiteLLM'e ulaşılamayınca açılıyor (`transient_statuses=frozenset()`). LiteLLM'in ilettiği hata kodları devreyi açmıyor. Cevap vermeden asılı kalan bir LiteLLM devreyi hiç açmaz, her iş kendi süresini bekler.
 - LiteLLM'in cevabından işin sonucuna giden tablo tek yerde: `contracts/events/README.md`, "Hata kodları". Örneğin `408` ve `504` `timeout`, istek gittikten sonra kopan bağlantı `interrupted` sayılır, ikisinde de sağlayıcının tahmini ücreti platform giderine yazılır.
 - `model`'deki panelin "Dene" adapter'ı `500`'ü "ücretli olabilir" sayıyor, `media-jobs` ise `provider_error` ve 0 yazıyor. Fark bilinçli: "Dene" yalnızca panelde gösterilir, `billing`'e gitmez. İkisini sözleşme değişikliğiyle birlikte birleştireceğim.
-- 6. adımda kullanıcının yüklediği görseller de `media-jobs`'tan geçecek. Anahtarın tek olması o zaman yeniden değerlendirilir.
+- 6. adımda kullanıcının yüklediği görseller de `media-jobs`'tan geçecek.
 
 ## Gerçek anahtarlar gelince yapılacaklar
 - Her sağlayıcıda API verisinin model eğitiminde kullanılmadığını ve ne kadar saklandığını kontrol etmek (`docs/ARCHITECTURE.md`, hukuki kontrol listesindeki "sağlayıcı veri ayarları").
@@ -90,11 +98,12 @@ Görsel isteğini `media-jobs` gönderiyor, `model` değil. Metin yalnızca gör
 - Eksi: `LITELLM_SALT_KEY` kaybolursa kayıtlı anahtarlar okunamaz ve yeniden girilir. Kopyası parola yöneticisinde durmalı.
 - Artı: Mesaj içeriği LiteLLM'de ne log'a ne veritabanına yazılıyor.
 - Artı: Tekrar deneme, yedek model ve maliyet hesabının tek bir sahibi var.
-- Eksi: Servisler LiteLLM'e master key ile bağlanıyor. Bu anahtar sızarsa LiteLLM'in bütün modelleri kullanılabilir. `billing`'deki sınır bunu durdurmaz, çünkü o istekler `billing`'den geçmez. Bu riski, LiteLLM'in iç ağda durmasıyla sınırlıyorum.
+- Artı: Bir servisin LiteLLM anahtarı sızarsa sağlayıcı anahtarları okunamaz ve değiştirilemez. `media-jobs`'un anahtarıyla sohbet modeli de çağrılamaz.
+- Eksi: Sızan anahtarla o servisin kullandığı modeller yine çağrılabilir. `billing`'deki sınır bunu durdurmaz, çünkü o istekler `billing`'den geçmez. Bu riski, LiteLLM'in iç ağda durmasıyla sınırlıyorum.
 - Eksi: LiteLLM ile sağlayıcı arasındaki bağlantı koparsa `model` bunu `500` olarak görüyor ve isteği tekrar deniyor. Sağlayıcı ilk istek için ücret yazdıysa bize iki kez maliyet çıkar. Kullanıcıdan ikinci kez ücret alınmaz.
 - Eksi: LiteLLM tek bir kopya olarak çalışıyor ve bütün metin cevapları ondan geçiyor. Çökerse hiçbir model cevap veremez. `model` servisinin zaman aşımı ve devre kesicisi bu durumu yakalar. Canlıda iki kopya çalıştırmayı staging kurulurken değerlendireceğim.
 
 ## Ne zaman yeniden değerlendirilir
 - İkinci bir sağlayıcı hesabı ya da LiteLLM'in ikinci kopyası geldiğinde. Dinlendirilen hesabın bilgisi kopyalar arasında kendiliğinden paylaşılmaz.
-- Servis başına ayrı anahtar ya da LiteLLM'de bütçe gerektiğinde. Veritabanı 22 Aralık'ta açıldı, servislere ayrı anahtar vermek #745'te.
+- LiteLLM'de bütçe gerektiğinde. Veritabanı ve servis başına anahtar artık var, bütçe onların üzerine kurulabilir.
 - `media-jobs`, LiteLLM üzerinden görsel modellerini çağırmaya başladığında. Bunu 21 Aralık'ta değerlendirdim, sonuç yukarıdaki "Görsel istekleri" bölümünde.

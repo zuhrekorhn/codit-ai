@@ -160,7 +160,7 @@ def connect(engine: AsyncEngine, storage: Storage, services: Services, keys: Non
             "MEDIA_JOBS_STORAGE_SECRET_KEY": storage.settings.secret_key.get_secret_value(),
             "MEDIA_JOBS_MASTER_KEYS": f"mk1={base64.b64encode(os.urandom(32)).decode()}",
             "LITELLM_URL": "http://litellm",
-            "LITELLM_MASTER_KEY": "sk-yok",
+            "LITELLM_MEDIA_JOBS_KEY": "sk-yok",
         }
         validated = MediaJobsApiSettings.model_validate(values | settings)
         app = main.create_app(

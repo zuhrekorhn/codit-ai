@@ -16,7 +16,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from media_jobs_service.adapters.litellm_images import LiteLLMImages, _MasterKey
+from media_jobs_service.adapters.litellm_images import LiteLLMImages, _GatewayKey
 from media_jobs_service.ports.image_provider import (
     ImageInterruptedError,
     ImageProviderError,
@@ -331,4 +331,4 @@ async def test_metin_hatada_logda_ve_izde_gorunmez(
 
 
 def test_anahtar_repr_de_gorunmez() -> None:
-    assert "sk-anahtar" not in repr(_MasterKey("sk-anahtar"))
+    assert "sk-anahtar" not in repr(_GatewayKey("sk-anahtar"))

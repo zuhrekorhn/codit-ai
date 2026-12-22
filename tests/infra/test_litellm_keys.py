@@ -1,0 +1,136 @@
+"""Servisler LiteLLM'e yalnızca kendi dar yetkili anahtarıyla bağlanır (ADR 0010)."""
+
+import importlib.util
+import re
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).parents[2]
+SCRIPT = ROOT / "infra/litellm/keys.py"
+MASTER = "sk-yonetici"
+VALUE = "sk-dar"
+# Yönetici anahtarını yalnızca LiteLLM ve anahtarları kuran adım bilir.
+MASTER_KEY_OWNERS = {"litellm", "litellm-keys"}
+ADMIN_ROUTES = r"/(key|user|team|config|credentials|model/(new|update|delete))"
+
+
+def _load() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("litellm_keys", SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+keys = _load()
+
+
+class FakeGateway:
+    """LiteLLM'in anahtar uçları. Cevap kodları 1.114.2'de denendi."""
+
+    def __init__(self) -> None:
+        self.users: dict[str, Any] = {}
+        self.values: dict[str, dict[str, Any]] = {}
+        self.fail_on: str | None = None
+
+    def call(self, method: str, path: str, key: str, body: dict[str, Any] | None = None) -> int:
+        assert key == MASTER
+        if path == self.fail_on:
+            return 500
+        if method == "GET":
+            return 200 if path.rpartition("=")[2] in self.values else 404
+        assert body is not None
+        if path == "/user/new":
+            exists = body["user_id"] in self.users
+            self.users.setdefault(body["user_id"], body["user_role"])
+            return 409 if exists else 200
+        if path == "/user/update":
+            self.users[body["user_id"]] = body["user_role"]
+        elif path == "/key/delete":
+            old = [v for v, row in self.values.items() if row["key_alias"] in body["key_aliases"]]
+            for value in old:
+                del self.values[value]
+            return 200 if old else 404
+        else:
+            self.values[body["key"]] = body
+        return 200
+
+
+@pytest.fixture
+def gateway(monkeypatch: pytest.MonkeyPatch) -> FakeGateway:
+    fake = FakeGateway()
+    monkeypatch.setattr(keys, "call", fake.call)
+    return fake
+
+
+def _key(name: str) -> Any:
+    return next(key for key in keys.KEYS if key.name == name)
+
+
+def test_anahtar_yalnizca_izinli_uclarla_kurulur(gateway: FakeGateway) -> None:
+    assert keys.ensure(_key("media-jobs"), VALUE, MASTER) == "kuruldu"
+
+    assert gateway.values[VALUE]["allowed_routes"] == ["/v1/images/generations"]
+    assert gateway.users["media-jobs"] == "internal_user"
+
+
+def test_ikinci_acilista_izinler_yenilenir(gateway: FakeGateway) -> None:
+    keys.ensure(_key("model"), VALUE, MASTER)
+    gateway.values[VALUE]["allowed_routes"] = []
+    gateway.users["model"] = "proxy_admin"
+
+    assert keys.ensure(_key("model"), VALUE, MASTER) == "güncel"
+
+    assert "/v1/chat/completions" in gateway.values[VALUE]["allowed_routes"]
+    assert gateway.users["model"] == keys.VIEWER
+
+
+def test_env_de_degisen_anahtarin_eskisi_silinir(gateway: FakeGateway) -> None:
+    keys.ensure(_key("model"), "sk-eski", MASTER)
+
+    assert keys.ensure(_key("model"), VALUE, MASTER) == "yenilendi"
+
+    assert list(gateway.values) == [VALUE]
+
+
+def test_beklenmeyen_cevapta_adim_durur_ve_anahtari_yazmaz(gateway: FakeGateway) -> None:
+    gateway.fail_on = "/key/generate"
+
+    with pytest.raises(keys.GatewayError) as error:
+        keys.ensure(_key("model"), VALUE, MASTER)
+
+    assert VALUE not in str(error.value)
+    assert MASTER not in str(error.value)
+
+
+@pytest.mark.parametrize("values", [[MASTER, MASTER], [MASTER, VALUE, VALUE], [MASTER, "degistir"]])
+def test_ayni_ya_da_gecersiz_anahtar_kabul_edilmez(values: list[str]) -> None:
+    with pytest.raises(SystemExit):
+        keys.check_values(values)
+
+
+def test_hicbir_anahtar_yonetim_ucuna_ulasamaz() -> None:
+    for service in keys.KEYS:
+        assert service.routes
+        for route in service.routes:
+            assert "*" not in route
+            assert not re.match(ADMIN_ROUTES, route)
+
+
+def test_yonetici_anahtari_servislere_verilmez() -> None:
+    services = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))["services"]
+    owners = {
+        name
+        for name, service in services.items()
+        if "LITELLM_MASTER_KEY" in str(service.get("environment"))
+    }
+
+    assert owners == MASTER_KEY_OWNERS
+    # model ve model-worker aynı anahtarı kullanır.
+    for service in keys.KEYS:
+        assert service.variable in services[service.name]["environment"]

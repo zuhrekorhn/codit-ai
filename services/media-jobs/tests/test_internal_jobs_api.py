@@ -149,7 +149,7 @@ def connect(engine: AsyncEngine, services: Services) -> Connect:
                 "MEDIA_JOBS_STORAGE_SECRET_KEY": "yok",
                 "MEDIA_JOBS_MASTER_KEYS": "mk1=" + "A" * 43 + "=",
                 "LITELLM_URL": "http://litellm",
-                "LITELLM_MASTER_KEY": "sk-yok",
+                "LITELLM_MEDIA_JOBS_KEY": "sk-yok",
             }
         )
         app = create_app(
