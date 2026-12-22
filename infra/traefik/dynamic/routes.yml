@@ -37,6 +37,7 @@ http:
         Path(`/v1/admin/routing-rules`) || PathPrefix(`/v1/admin/routing-rules/`) ||
         Path(`/v1/admin/system-prompts`) || PathPrefix(`/v1/admin/system-prompts/`) ||
         Path(`/v1/admin/eval-sets`) ||
+        Path(`/v1/admin/eval-comparisons`) ||
         Path(`/v1/admin/eval-readings`) || PathPrefix(`/v1/admin/eval-readings/`) ||
         Path(`/v1/admin/eval-runs`) || PathPrefix(`/v1/admin/eval-runs/`) ||
         PathPrefix(`/v1/admin/model/`)

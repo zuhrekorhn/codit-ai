@@ -94,9 +94,10 @@ def test_okuma_hangi_cevabin_kimin_oldugunu_soylemez(
 
     assert response.status_code == 201, response.text
     body = response.json()
-    assert set(body) == {"id", "eval_set", "created_at", "finished_at", "items"}
+    assert set(body) == {"id", "eval_set", "created_at", "finished_at", "compared_runs", "items"}
     assert first not in response.text
     assert second not in response.text
+    assert body["compared_runs"] is None
     items = body["items"]
     assert len(items) == 60
     assert {item["decision"] for item in items} == {None}
@@ -134,6 +135,87 @@ def test_karar_dogru_sinava_yazilir_ve_bitene_kadar_degisir(
     assert _code(late) == (409, "eval_reading_finished")
     assert admin_client.post(f"{URL}/{reading_id}/finish").json() == done.json()
     assert _actions(admin_client) == ["eval_reading.finished", "eval_reading.started"]
+
+
+def _compare(client: TestClient, baseline: str, challenger: str) -> httpx2.Response:
+    params = {"baseline_run_id": baseline, "challenger_run_id": challenger}
+    return client.get("/v1/admin/eval-comparisons", params=params)
+
+
+def test_okuma_bitene_kadar_ara_sonuc_ve_kazanan_gorunmez(
+    admin_client: TestClient, engine: Engine
+) -> None:
+    first, second = (_run(admin_client, engine, mark) for mark in ("eski", "yeni"))
+    before = _compare(admin_client, first, second).json()
+    reading = _start(admin_client, first, second).json()
+    # Aday 36, bugünkü seçenek 24 soruda seçilir. Fark 12, bu setin kuralı ise 13 istiyor.
+    for index, item in enumerate(reading["items"]):
+        wanted = "yeni" if index < 36 else "eski"
+        side = "left" if item["left"].startswith(wanted) else "right"
+        _decide(admin_client, reading["id"], item["id"], side)
+    during = _compare(admin_client, first, second).json()
+    finished = admin_client.post(f"{URL}/{reading['id']}/finish").json()
+    after = _compare(admin_client, first, second).json()
+
+    assert (before["reading"], before["blockers"]) == (None, ["unread"])
+    progress = during["reading"]
+    assert (progress["item_count"], progress["decided_count"], progress["votes"]) == (60, 60, None)
+    assert (during["blockers"], during["winner"]) == (["unread"], None)
+    assert after["reading"]["votes"] == {"baseline": 24, "challenger": 36, "equal": 0}
+    assert (after["read_margin"], after["blockers"], after["winner"]) == (13, [], "baseline")
+    assert finished["compared_runs"] == {"baseline_run_id": first, "challenger_run_id": second}
+
+
+def test_elle_puan_okuma_bitince_sonuca_girer(admin_client: TestClient, engine: Engine) -> None:
+    fact = next(item for item in _questions("tr-general-v1") if item["scoring"] == "fact")
+    first = _run(admin_client, engine, "eski", "tr-general-v1")
+    second = _run(admin_client, engine, "yeni", "tr-general-v1", review=fact["id"])
+    reading = _start(admin_client, first, second).json()
+    for item in reading["items"]:
+        decision = "wrong" if item["kind"] == "fact" else "equal"
+        _decide(admin_client, reading["id"], item["id"], decision)
+    during = _compare(admin_client, first, second).json()
+    admin_client.post(f"{URL}/{reading['id']}/finish")
+    after = _compare(admin_client, first, second).json()
+
+    counts = ("correct", "invented", "review")
+    assert [during["challenger"][name] for name in counts] == [159, 0, 1]
+    assert during["blockers"] == ["unread", "review"]
+    assert [after["challenger"][name] for name in counts] == [159, 1, 0]
+    assert (after["baseline"]["correct"], after["winner"]) == (160, "baseline")
+
+
+def test_puanda_acik_ara_onde_olan_aday_kazanir(admin_client: TestClient, engine: Engine) -> None:
+    first = _run(admin_client, engine, "eski", "tr-general-v1")
+    second = _run(admin_client, engine, "yeni", "tr-general-v1")
+    numbers = [item["id"] for item in _questions("tr-general-v1") if item["scoring"] == "number"]
+    is_first = eval_answers.c.run_id == first
+    with engine.begin() as connection:
+        ids = eval_answers.c.question_id.in_(numbers[:11])
+        connection.execute(update(eval_answers).where(is_first, ids).values(outcome="wrong"))
+    reading = _start(admin_client, first, second).json()
+    for item in reading["items"]:
+        _decide(admin_client, reading["id"], item["id"], "equal")
+    admin_client.post(f"{URL}/{reading['id']}/finish")
+
+    assert _compare(admin_client, first, second).json()["winner"] == "challenger"
+    assert _code(_compare(admin_client, second, first)) == (409, "eval_reading_reversed")
+
+
+def test_yarim_sinavda_karar_yoktur_farkli_setler_karsilastirilmaz(
+    admin_client: TestClient, engine: Engine
+) -> None:
+    first, second = (_run(admin_client, engine, mark) for mark in ("eski", "yeni"))
+    general = _run(admin_client, engine, "genel", "tr-general-v1")
+    with engine.begin() as connection:
+        connection.execute(
+            update(eval_runs).where(eval_runs.c.id == second).values(status="budget_reached")
+        )
+
+    half = _compare(admin_client, first, second).json()
+    assert (half["blockers"], half["winner"]) == (["incomplete", "unread"], None)
+    assert _code(_compare(admin_client, first, general)) == (422, "validation_failed")
+    assert _code(_compare(admin_client, first, first)) == (422, "validation_failed")
 
 
 def test_kuralin_kararsiz_kaldigi_cevap_bir_kez_puanlanir(

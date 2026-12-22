@@ -33,11 +33,20 @@ class ReadingItemBody(BaseModel):
     decision: Decision | None
 
 
+class ComparedRunsBody(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    baseline_run_id: uuid.UUID
+    challenger_run_id: uuid.UUID
+
+
 class ReadingBody(BaseModel):
     id: uuid.UUID
     eval_set: str
     created_at: datetime
     finished_at: datetime | None
+    # Bitene kadar None. Sınav kimliğinden modelin adı bulunabilirdi.
+    compared_runs: ComparedRunsBody | None
     items: list[ReadingItemBody]
 
     @classmethod
@@ -47,6 +56,11 @@ class ReadingBody(BaseModel):
             eval_set=opened.eval_set,
             created_at=opened.reading.created_at,
             finished_at=opened.reading.finished_at,
+            compared_runs=(
+                None
+                if opened.reading.finished_at is None
+                else ComparedRunsBody.model_validate(opened.reading)
+            ),
             items=[ReadingItemBody.model_validate(item) for item in opened.items],
         )
 
