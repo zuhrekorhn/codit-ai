@@ -8,7 +8,8 @@ Aramalı cevap başka bir uçtan gelir, onu adapters/litellm_responses.py okur.
 """
 
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Sequence
+from contextlib import aclosing
 from typing import Any
 
 import httpx2
@@ -34,6 +35,8 @@ from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
 
 logger = logging.getLogger(__name__)
+
+CHAT_PATH = "/v1/chat/completions"
 
 # Model bu kadar süre hiçbir şey göndermezse cevap vermiyor sayılır (contracts/openapi/model.yaml).
 SILENCE_TIMEOUT_SECONDS = 60.0
@@ -193,8 +196,44 @@ class LiteLLMGateway:
             path, read = RESPONSES_PATH, responses_parts
             body = responses_body(*settings, max_searches)
         else:
-            path, read = "/v1/chat/completions", _chat_parts
+            path, read = CHAT_PATH, _chat_parts
             body = _request_body(*settings)
+        # Çağıran akışı yarıda bırakırsa içerideki istek de hemen kapanır.
+        async with aclosing(self._parts(model, path, body, read)) as parts:
+            async for part in parts:
+                yield part
+
+    async def ask_json(
+        self,
+        model: str,
+        system_prompt: str,
+        messages: Sequence[ChatMessage],
+        max_output_tokens: int,
+        reasoning_effort: ReasoningEffort | None,
+        schema: dict[str, Any],
+    ) -> tuple[str, Finished]:
+        body = _request_body(model, system_prompt, messages, max_output_tokens, reasoning_effort)
+        body["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "answer", "strict": True, "schema": schema},
+        }
+        texts: list[str] = []
+        async with aclosing(self._parts(model, CHAT_PATH, body, _chat_parts)) as parts:
+            async for part in parts:
+                if isinstance(part, TextChunk):
+                    texts.append(part.text)
+                elif isinstance(part, Finished):
+                    return "".join(texts), part
+        # _parts yarıda kalan cevapta kendisi hata verir, buraya gelinmez.
+        raise ProviderError("unfinished", "interrupted")
+
+    async def _parts(
+        self,
+        model: str,
+        path: str,
+        body: dict[str, Any],
+        read: Callable[[httpx2.Response], AsyncIterator[StreamPart]],
+    ) -> AsyncGenerator[StreamPart]:
         try:
             async with self._client(model).stream("POST", path, json=body) as response:
                 if response.status_code != 200:

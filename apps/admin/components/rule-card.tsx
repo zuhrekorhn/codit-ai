@@ -7,7 +7,7 @@ import type { AdminModel, RoutingRule } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
 import type { Failure } from "@/lib/failure";
-import { IMAGE_RULE, ruleText } from "@/lib/rule-text";
+import { IMAGE_RULE, ROUTER_RULE, ruleText } from "@/lib/rule-text";
 import { saveRule } from "@/lib/save-rule";
 
 import { Card } from "./card";
@@ -25,7 +25,7 @@ export function RuleCard({ rule, models }: Props) {
   const { name, note } = ruleText(rule.task_type);
   const [chosen, setChosen] = useState<Models>(rule);
   const [result, setResult] = useState<"saving" | "saved" | Failure | null>(null);
-  const hasFallback = rule.task_type !== IMAGE_RULE;
+  const hasFallback = rule.task_type !== IMAGE_RULE && rule.task_type !== ROUTER_RULE;
 
   const isSaving = result === "saving";
   const isChanged =

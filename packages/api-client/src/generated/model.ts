@@ -328,6 +328,8 @@ export interface paths {
          *       (fallback_model_id null değilse 422 validation_failed). Sağlayıcının hatası
          *       da ücretlendirilmiş olabilir, yedekle yeniden denemek bir görsel için iki
          *       görselin parasını ödetebilirdi.
+         *     - router kuralındaki model, mesajın görsel isteyip istemediğine bakar (routeMessage). Metin
+         *       modelidir ve yedeği olmaz. Kural yoksa mesajlara bakılmaz.
          *     - Diğer bütün kurallara, default ve trial dahil, yalnızca metin modeli yazılır,
          *       çünkü sohbet mesajları bu kurallara düşer.
          *
@@ -489,6 +491,28 @@ export interface paths {
          *     Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
          */
         post: operations["estimateCompletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/completions/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mesaj görsel istiyor mu (yalnızca chat)
+         * @description chat, metin mesajını cevaplamadan önce buraya sorar (ADR 0018). Kararı router kuralındaki model, yayındaki sistem promptunun görsel bölümüyle (image_text) verir. Son 8 mesaja bakılır, uzun mesajın yalnızca başı ve sonu gider.
+         *     Router kuralı, image kuralı ya da görsel bölümü yoksa model çağrılmaz ve drawing null döner. Model 4 saniyede cevap vermezse, hata verirse ya da cevabı okunamazsa da null döner, o zaman mesaj normal sohbet gibi cevaplanır.
+         *     Kararın tutarı model.tried olayıyla bildirilir (purpose route), kullanıcıdan alınmaz. Tekrar çağrılması zararsızdır, ama her çağrı ayrıca ücretlidir.
+         */
+        post: operations["routeMessage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2704,6 +2728,38 @@ export interface operations {
                 };
             };
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    routeMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    messages: components["schemas"]["History"];
+                };
+            };
+        };
+        responses: {
+            /** @description Karar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Çizilecek görselin tarifi. Mesaj görsel istemiyorsa null. */
+                        drawing: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     createCompletion: {

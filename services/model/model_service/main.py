@@ -32,7 +32,7 @@ from model_service.adapters.media_catalog import SqlMediaCatalog
 from model_service.adapters.spendings import RedisSpendings
 from model_service.adapters.system_prompts import SqlLivePrompt
 from model_service.adapters.tables import audit_logs
-from model_service.adapters.try_events import SqlTryEvents
+from model_service.adapters.try_events import SqlRouteEvents, SqlTryEvents
 from model_service.api.admin_eval_comparisons import admin_eval_comparisons_router
 from model_service.api.admin_eval_readings import admin_eval_readings_router
 from model_service.api.admin_eval_runs import admin_eval_runs_router, admin_eval_sets_router
@@ -44,6 +44,7 @@ from model_service.api.completions import (
     cancel_router,
     completion_router,
     estimate_router,
+    image_request_router,
     spending_router,
 )
 from model_service.api.media import media_router
@@ -55,6 +56,7 @@ from model_service.application.completion_spending import ReadSpending
 from model_service.application.create_completion import CreateCompletion
 from model_service.application.estimate_completion import EstimateCompletion
 from model_service.application.estimate_media import EstimateMedia
+from model_service.application.find_image_request import FindImageRequest
 from model_service.application.manage_eval_runs import ManageEvalRuns
 from model_service.application.manage_models import ManageModels
 from model_service.application.manage_prices import ManagePrices
@@ -97,6 +99,9 @@ def create_app(
     # Admin'in denemeleri ayrı bağlantıdan gider. Aynı devre kesici kullanılsaydı başarısız
     # denemeler modeli kullanıcılara da kapatırdı.
     admin_litellm = litellm_gateway()
+    # Yönlendirici sık sık süre sınırında kesilebilir. Onun devresi açılınca aynı model sohbette
+    # çalışmaya devam eder.
+    router_litellm = litellm_gateway()
     admin_images = LiteLLMImages(
         str(settings.litellm_url),
         settings.litellm_master_key.get_secret_value(),
@@ -110,6 +115,7 @@ def create_app(
         await create_completion.close(SPENDING_CLOSE_SECONDS)
         await litellm.aclose()
         await admin_litellm.aclose()
+        await router_litellm.aclose()
         await admin_images.aclose()
         await claims.aclose()
         await cancellations.aclose()
@@ -122,6 +128,11 @@ def create_app(
     app.include_router(ready_router(engine, redis_url=settings.redis_url.get_secret_value()))
     live_prompt = SqlLivePrompt(engine)
     app.include_router(estimate_router(EstimateCompletion(catalog, live_prompt)))
+    app.include_router(
+        image_request_router(
+            FindImageRequest(catalog, live_prompt, router_litellm, SqlRouteEvents(engine))
+        )
+    )
     app.include_router(media_router(EstimateMedia(SqlMediaCatalog(engine))))
     create_completion = CreateCompletion(
         catalog, claims, cancellations, spendings, litellm, live_prompt

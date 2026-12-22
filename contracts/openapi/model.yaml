@@ -583,6 +583,8 @@ paths:
           (fallback_model_id null değilse 422 validation_failed). Sağlayıcının hatası
           da ücretlendirilmiş olabilir, yedekle yeniden denemek bir görsel için iki
           görselin parasını ödetebilirdi.
+        - router kuralındaki model, mesajın görsel isteyip istemediğine bakar (routeMessage). Metin
+          modelidir ve yedeği olmaz. Kural yoksa mesajlara bakılmaz.
         - Diğer bütün kurallara, default ve trial dahil, yalnızca metin modeli yazılır,
           çünkü sohbet mesajları bu kurallara düşer.
 
@@ -978,6 +980,49 @@ paths:
           description: Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available) son soru tek başına da modele sığmıyor (context_too_long) ya da max_cost en kısa cevaba yetmiyor (cost_limit_too_low).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /internal/completions/route:
+    post:
+      operationId: routeMessage
+      summary: Mesaj görsel istiyor mu (yalnızca chat)
+      description: >
+        chat, metin mesajını cevaplamadan önce buraya sorar (ADR 0018). Kararı router kuralındaki
+        model, yayındaki sistem promptunun görsel bölümüyle (image_text) verir. Son 8 mesaja
+        bakılır, uzun mesajın yalnızca başı ve sonu gider.
+
+        Router kuralı, image kuralı ya da görsel bölümü yoksa model çağrılmaz ve drawing null döner.
+        Model 4 saniyede cevap vermezse, hata verirse ya da cevabı okunamazsa da null döner, o
+        zaman mesaj normal sohbet gibi cevaplanır.
+
+        Kararın tutarı model.tried olayıyla bildirilir (purpose route), kullanıcıdan alınmaz. Tekrar
+        çağrılması zararsızdır, ama her çağrı ayrıca ücretlidir.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [messages]
+              properties:
+                messages: { $ref: "#/components/schemas/History" }
+      responses:
+        "200":
+          description: Karar.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [drawing]
+                properties:
+                  drawing:
+                    type: [string, "null"]
+                    minLength: 1
+                    maxLength: 4000
+                    description: Çizilecek görselin tarifi. Mesaj görsel istemiyorsa null.
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
   /internal/completions:
     post:

@@ -8,7 +8,7 @@ import { RuleCard } from "@/components/rule-card";
 import { loadAdmin } from "@/lib/admin";
 import type { LoadFailure } from "@/lib/load-failure";
 import { loadModels } from "@/lib/models";
-import { IMAGE_RULE } from "@/lib/rule-text";
+import { IMAGE_RULE, ROUTER_RULE } from "@/lib/rule-text";
 import { loadRules } from "@/lib/rules";
 
 const TITLE = "Kurallar";
@@ -30,7 +30,7 @@ export default async function Page() {
       description="Kullanıcı modeli kendisi seçmediğinde soruyu hangi modelin cevaplayacağına bu kurallar karar verir."
     >
       <div className="flex max-w-3xl flex-col gap-4">
-        {withImageRule(loadedRules.rules).map((rule) => (
+        {withMissingRules(loadedRules.rules).map((rule) => (
           <RuleCard
             key={rule.task_type}
             rule={rule}
@@ -46,10 +46,19 @@ function Failed({ status }: { status: LoadFailure }) {
   return <LoadFailed current="/kurallar" status={status} title={TITLE} retryHref="/kurallar" />;
 }
 
-// Görselin kuralı yoksa da kartı görünür, admin ilk modeli oradan seçer.
-function withImageRule(rules: RoutingRule[]) {
-  if (rules.some(({ task_type }) => task_type === IMAGE_RULE)) return rules;
-  return [...rules, { task_type: IMAGE_RULE, primary_model_id: null, fallback_model_id: null }];
+// Görselin iki kuralı yoksa da kartları görünür, yönetici ilk modeli oradan seçer.
+function withMissingRules(rules: RoutingRule[]) {
+  const missing = [IMAGE_RULE, ROUTER_RULE].filter(
+    (type) => !rules.some(({ task_type }) => task_type === type),
+  );
+  return [
+    ...rules,
+    ...missing.map((task_type) => ({
+      task_type,
+      primary_model_id: null,
+      fallback_model_id: null,
+    })),
+  ];
 }
 
 // Kurala yalnızca aktif modeller yazılabilir. Görselin kuralında görsel, öbür kurallarda metin modeli.

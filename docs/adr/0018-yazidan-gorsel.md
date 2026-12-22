@@ -14,13 +14,14 @@ Karar mesajdan önce verilir. Bunu yapan parçaya yönlendirici diyorum.
 - Görsel istenmediyse bugünkü akış değişmeden sürer. İstendiyse `chat` "+" menüsündeki görsel akışını çalıştırır ve mesaj akış yerine 201 ile bekleyen görsel mesajı olarak döner.
 - Kullanıcıya onay sorulmaz, görsel hemen oluşur. Harcanan kredi görselin altında yazar.
 - Boyut ve kalite, sohbetteki son görselin ayarıdır. Sohbette görsel yoksa kare ve orta kalitedir.
-- Yönlendirici 3 saniyede cevap vermezse ya da hata verirse mesaj normal sohbet gibi cevaplanır. Kullanıcı hata görmez.
+- Yönlendirici 4 saniyede cevap vermezse ya da hata verirse mesaj normal sohbet gibi cevaplanır. Kullanıcı hata görmez.
 - Yeniden üretilen cevapta karar yeniden verilmez. Metin metin olarak, görsel aynı tarifle yeniden oluşur.
 
 ### Neden araç değil
 - Doğrulukta fark yok, ama yönlendirici bütün sohbet modelleriyle çalışıyor. Aracı Luna'ya verdiğimde ilk denemede 90 sorunun 6'sında gereksiz yere çizmeye kalktı.
 - Karar cevaptan önce verildiği için aynı anda iki rezerv açılmıyor. Araçta metnin kredisi ayrılmışken görselinki de ayrılacaktı. Kredisi az olan üye bu yüzden görsel alamazdı.
-- Bedeli, her mesajın yarım saniye kadar geç başlaması.
+- Bedeli, her mesajın geç başlaması. Görsel istemeyen mesajlarda ortanca 0,8 saniye ölçtüm.
+- Aynı soruyu `/v1/responses` ucundan sorunca ortanca 0,5 saniyeye iniyor. O uç yalnızca OpenAI'da işe yaradığı için bütün sağlayıcıların anladığı `/v1/chat/completions` ucunu kullandım.
 
 ### Yönetici ne değiştirebilir
 - Kararı hangi modelin vereceği `router` yönlendirme kuralında durur. Kural yoksa yönlendirici çalışmaz.
@@ -40,5 +41,5 @@ Bir karar yaklaşık 0,00005 dolar. Kullanıcının kredisinden düşmez, platfo
 
 ## Sonuçlar
 - Her metin mesajı ikinci bir model çağrısı demek. Çağrı ucuz, ama kullanım kaydına mesaj başına bir satır ekliyor.
-- Cümleler Türkçe ağırlıklıydı. Yönlendiricinin modeli ya da talimatı değişince aynı deneme yeniden yapılmalı. Cümleler ve deneme betiği `services/model/evals` ve `scripts` altında durur.
+- Cümleler Türkçe ağırlıklıydı. Yönlendiricinin modeli ya da talimatı değişince aynı deneme yeniden yapılmalı. Cümleler `services/model/evals/image-requests-v1.jsonl` dosyasında, deneme betiği `scripts/image_request_check.py` dosyasında durur.
 - Tarifi model yazdığı için kullanıcının cümlesiyle birebir aynı olmaz. Görsel yalnızca metinden oluşur, eski görselin dosyası modele gitmez. "Saçları kısa olsun" denince aynı kız değil, aynı tarife uyan yeni bir kız çizilir.
