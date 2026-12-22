@@ -1,6 +1,6 @@
 """Üyenin sohbet açma, mesaj gönderme ve yeniden üretme uçları (contracts/openapi/chat.yaml).
 
-Cevap SSE ile akar.
+Cevap SSE ile akar. Mesaj görsel istiyorsa akış yerine bekleyen görsel mesajı döner (ADR 0018).
 """
 
 import uuid
@@ -26,16 +26,16 @@ from chat_service.api.answer_streams import (
 from chat_service.api.images import image_answer
 from chat_service.application.read_messages import ReadMessages
 from chat_service.application.send_image import SendImage
-from chat_service.application.send_message import SendMessage
+from chat_service.application.send_message import ImageRequestedError, SendMessage
 from chat_service.domain.conversation import ModelPreference
 from chat_service.domain.owner import Member
 
 CONVERSATIONS = "/v1/workspaces/{workspace_id}/conversations"
 MESSAGES = CONVERSATIONS + "/{conversation_id}/messages"
 REGENERATE = "/v1/workspaces/{workspace_id}/messages/{message_id}/regenerate"
-IMAGE_REGENERATED: dict[int | str, dict[str, Any]] = {
+IMAGE_ANSWER: dict[int | str, dict[str, Any]] = {
     201: {
-        "description": "Görsel yeniden oluşturuluyor, yeni sürüm bekleyen mesajdır.",
+        "description": "Cevap bir görsel ve oluşturuluyor. Akış yerine bekleyen mesaj döner.",
         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MessageBody"}}},
     }
 }
@@ -67,8 +67,17 @@ def answers_router(
         access: ConsentedAccess, body: StartConversationBody, idempotency_key: IdempotencyKey
     ) -> AsyncIterator[Events]:
         key = request_key(idempotency_key, CONVERSATIONS, [access.workspace_id], body)
-        starting = send.start_conversation(access, body.to_content(), body.preference(), key)
-        async with viewing(await prepared(read, access, starting)) as events:
+        content, preference = body.to_content(), body.preference()
+        try:
+            started = await prepared(
+                read, access, send.start_conversation(access, content, preference, key)
+            )
+        except ImageRequestedError as wanted:
+            sending = send_image.start_conversation(
+                access, content, None, key, preference=preference, drawing=wanted.drawing
+            )
+            raise ready_answer(*await image_answer(read, access, sending)) from None
+        async with viewing(started) as events:
             yield events
 
     async def sent_message(
@@ -79,8 +88,17 @@ def answers_router(
     ) -> AsyncIterator[Events]:
         ids = [access.workspace_id, conversation_id]
         key = request_key(idempotency_key, MESSAGES, ids, body)
-        starting = send.add_message(access, conversation_id, body.to_content(), key)
-        async with viewing(await prepared(read, access, starting)) as events:
+        content = body.to_content()
+        try:
+            started = await prepared(
+                read, access, send.add_message(access, conversation_id, content, key)
+            )
+        except ImageRequestedError as wanted:
+            sending = send_image.add_message(
+                access, conversation_id, content, None, key, drawing=wanted.drawing
+            )
+            raise ready_answer(*await image_answer(read, access, sending)) from None
+        async with viewing(started) as events:
             yield events
 
     # 15 saniyede bir giden ": ping" satırını EventSourceResponse kendisi ekler.
@@ -88,7 +106,7 @@ def answers_router(
         CONVERSATIONS,
         operation_id="startConversation",
         response_class=EventSourceResponse,
-        responses=RESPONSES,
+        responses=RESPONSES | IMAGE_ANSWER,
     )
     async def start_conversation(
         events: Annotated[Events, Depends(started_conversation)],
@@ -100,7 +118,7 @@ def answers_router(
         MESSAGES,
         operation_id="sendMessage",
         response_class=EventSourceResponse,
-        responses=RESPONSES,
+        responses=RESPONSES | IMAGE_ANSWER,
     )
     async def send_message(events: Annotated[Events, Depends(sent_message)]) -> Events:
         async for event in events:
@@ -137,7 +155,7 @@ def _add_regenerate(
         REGENERATE,
         operation_id="regenerateMessage",
         response_class=EventSourceResponse,
-        responses=RESPONSES | IMAGE_REGENERATED,
+        responses=RESPONSES | IMAGE_ANSWER,
     )
     async def regenerate_message(
         events: Annotated[Events, Depends(regenerated_message)],

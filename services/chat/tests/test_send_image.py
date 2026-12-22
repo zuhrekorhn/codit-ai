@@ -18,7 +18,11 @@ from chat_service.domain.content import Content, InvalidContentError, TextPart
 from chat_service.domain.conversation import (
     AnswerInProgressError,
     CannotRegenerateError,
+    ModelPreference,
+    NewConversation,
+    NewTurn,
     RequestKey,
+    Selection,
 )
 from chat_service.domain.image import ImageOptions
 from chat_service.domain.owner import Member
@@ -319,6 +323,85 @@ async def test_yeni_sohbetin_basligi_metinden_alinir(send: SendImage, engine: As
     async with engine.connect() as connection:
         row = (await connection.execute(select(conversations))).one()
     assert (row.selection_mode, row.selected_model_id) == ("auto", None)
+
+
+async def test_yaziyla_istenen_gorsel_tarifle_cizilir(
+    send: SendImage, jobs: FakeJobs, limit: FakeLimit, engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    preference = ModelPreference("auto", None, web_search=False)
+    # Tarif çizildiği için uzun mesaj görselin metin sınırına takılmaz.
+    question = _text("Bir kız çiz" + "." * 5_000)
+
+    answer_id = await send.start_conversation(
+        OWNER, question, None, _key(), preference=preference, drawing="Kısa saçlı kız"
+    )
+
+    assert jobs.started == [(answer_id, "Kısa saçlı kız")]
+    assert jobs.created[0].options == ImageOptions("square", "medium")
+    # SendMessage bu isteği saymıştı.
+    assert limit.counted == 0
+    row = (await _rows(engine))[0]
+    state = await SqlConversationRepository(engine, cipher).load(OWNER, row.conversation_id)
+    assert state.preference == preference
+    assert (state.turns[0].question, state.turns[0].answers[0].content) == (
+        question,
+        _text("Kısa saçlı kız"),
+    )
+
+
+async def test_yeniden_olusturulan_gorsel_ayni_tarifi_kullanir(
+    send: SendImage, jobs: FakeJobs, engine: AsyncEngine
+) -> None:
+    first = await send.start_conversation(
+        OWNER, _text("Saçı kısa olsun"), None, _key(), drawing="Kısa saçlı kız"
+    )
+    await _close_answers(engine)
+    second = await send.regenerate(OWNER, first, _key())
+    await _close_answers(engine)
+
+    third = await send.regenerate(OWNER, second, _key())
+
+    assert jobs.started[1:] == [(second, "Kısa saçlı kız"), (third, "Kısa saçlı kız")]
+
+
+async def test_yaziyla_istenen_gorsel_sohbetteki_son_ayari_kullanir(
+    send: SendImage, jobs: FakeJobs, engine: AsyncEngine
+) -> None:
+    portrait = ImageOptions("portrait", "low")
+    await send.start_conversation(OWNER, _text("Kedi çiz"), portrait, _key())
+    await _close_answers(engine)
+    conversation_id = (await _rows(engine))[0].conversation_id
+
+    await send.add_message(
+        OWNER, conversation_id, _text("Gece olsun"), None, _key(), drawing="Kedi"
+    )
+
+    assert jobs.created[1].options == portrait
+
+
+async def test_ayni_istek_metinle_cevaplandiysa_gorselin_isi_iptal_edilir(
+    engine: AsyncEngine, cipher: DataKeyCipher, limit: FakeLimit
+) -> None:
+    """Yönlendirici aynı isteğin iki kopyasında farklı karar verebilir."""
+    repository, key, text_answer = SqlConversationRepository(engine, cipher), _key(), uuid.uuid4()
+
+    class Racing(FakeJobs):
+        async def create(self, request: ImageJobRequest) -> OpenedImageJob:
+            conversation = NewConversation(
+                uuid.uuid4(), OWNER, "Kedi", ModelPreference("auto", None)
+            )
+            selection = Selection("auto", None, MODEL, None, None, "none")
+            turn = NewTurn(1, uuid.uuid4(), _text("Kedi çiz"), text_answer, selection)
+            await repository.start(conversation, turn, key)
+            return await super().create(request)
+
+    jobs = Racing()
+    send = SendImage(repository, _read(engine, cipher), jobs, limit)
+    with pytest.raises(RequestReplayedError) as replayed:
+        await send.start_conversation(OWNER, _text("Kedi çiz"), None, key, drawing="Kedi")
+
+    assert replayed.value.answer_id == text_answer
+    assert (jobs.cancelled, jobs.started) == ([jobs.created[0].message_id], [])
 
 
 async def _close_answers(engine: AsyncEngine) -> None:

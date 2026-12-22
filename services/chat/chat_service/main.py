@@ -28,6 +28,7 @@ from chat_service.adapters.conversation_claims import SqlConversationClaims
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.env_master_key import EnvMasterKey
+from chat_service.adapters.image_requests import HttpImageRequests
 from chat_service.adapters.media_jobs_images import HttpImageJobs
 from chat_service.adapters.message_ratings import SqlMessageRatings
 from chat_service.adapters.messages import SqlMessageReader
@@ -97,6 +98,10 @@ def create_app(
         "model", str(settings.model_url), auth=token, transport=transport, reset_timeout=1.0
     )
     model_service = HttpModelService(model, spending=model_spending)
+    # Görsel isteği kontrolü cevap vermezse sohbet sürer, bu yüzden devresi ayrıdır.
+    image_requests = ServiceClient(
+        "model", str(settings.model_url), auth=token, transport=transport
+    )
     # createJob 25 saniyeye kadar sürebilir (media-jobs.yaml).
     media_jobs = ServiceClient(
         "media-jobs",
@@ -116,6 +121,7 @@ def create_app(
         SqlConversationRepository(engine, cipher),
         read,
         model_service,
+        HttpImageRequests(image_requests),
         credits_,
         AccountTrialAllowance(account),
         answer_limit,
@@ -139,6 +145,7 @@ def create_app(
             await answer_limit.aclose()
             await model.aclose()
             await model_spending.aclose()
+            await image_requests.aclose()
             await account.aclose()
             await billing.aclose()
             await billing_cancels.aclose()

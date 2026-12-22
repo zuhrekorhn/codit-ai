@@ -52,8 +52,12 @@ class MediaJobs:
     def __init__(self) -> None:
         self.create: tuple[int, dict[str, Any] | None] = (201, None)
         self.paths: list[str] = []
+        # model'in görsel isteği kontrolüne verdiği cevap.
+        self.drawing: str | None = None
 
     async def __call__(self, request: httpx2.Request) -> Response:
+        if request.url.path == "/internal/completions/route":
+            return Response(200, json={"drawing": self.drawing})
         if request.url.host != "media-jobs":
             return Response(200, json={"access_token": "servis-token", "expires_in": 300})
         self.paths.append(request.url.path)
@@ -213,3 +217,57 @@ async def test_gorsel_yeniden_olusturulunca_bekleyen_surum_201_ile_doner(
     )
     assert (again.status_code, again.json()["id"]) == (200, response.json()["id"])
     assert media_jobs.paths.count("/internal/jobs") == 2
+
+
+async def test_yaziyla_istenen_gorsel_bekleyen_mesaj_olarak_doner(
+    client: AsyncClient, engine: AsyncEngine, media_jobs: MediaJobs
+) -> None:
+    media_jobs.drawing = "Kısa saçlı kız"
+    conversations, key = f"/v1/workspaces/{WORKSPACE}/conversations", uuid.uuid4()
+    body = {"content": BODY["content"], "web_search": False}
+
+    first = await client.post(conversations, json=body, headers=_headers(key))
+    again = await client.post(conversations, json=body, headers=_headers(key))
+
+    assert first.status_code == 201
+    message = first.json()
+    assert_matches("Message", message)
+    assert (message["kind"], message["status"], message["image"]) == (
+        "image",
+        "pending",
+        {"aspect": "square", "quality": "medium"},
+    )
+    assert (again.status_code, again.json()["id"]) == (200, message["id"])
+    assert media_jobs.paths.count("/internal/jobs") == 1
+
+    async with engine.begin() as connection:
+        await connection.execute(
+            messages.update()
+            .where(messages.c.role == "assistant")
+            .values(status="completed", completed_at=messages.c.created_at)
+        )
+    url = f"{conversations}/{message['conversation_id']}"
+    second = await client.post(
+        f"{url}/messages", json={"content": BODY["content"]}, headers=_headers()
+    )
+    assert (second.status_code, second.json()["seq"]) == (201, 2)
+    assert (await client.get(url)).json()["web_search"] is False
+    # Tarif API'de dönmez, kullanıcının yazdığı döner.
+    items = (await client.get(f"{url}/messages")).json()["items"]
+    assert [item["content"] for item in items] == [None, BODY["content"]] * 2
+
+
+async def test_yaziyla_istenen_gorselde_kredi_reddi_ayni_kodla_doner(
+    client: AsyncClient, media_jobs: MediaJobs
+) -> None:
+    media_jobs.drawing = "Kısa saçlı kız"
+    problem = {"code": "insufficient_credit", "available_cost": 0, "required_cost": 9}
+    media_jobs.create = (402, problem)
+
+    response = await client.post(
+        f"/v1/workspaces/{WORKSPACE}/conversations",
+        json={"content": BODY["content"]},
+        headers=_headers(),
+    )
+
+    assert (response.status_code, response.json()["code"]) == (402, "insufficient_credit")

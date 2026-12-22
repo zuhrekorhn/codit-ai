@@ -73,6 +73,8 @@ class NewTurn:
     # Görsel sırasında dolu. Görselin kredisini media-jobs ayırır, reservation_id boş kalır.
     image: ImageOptions | None = None
     media_job_id: uuid.UUID | None = None
+    # Yazıyla istenen görselin tarifi (ADR 0018). Cevabın içeriği olarak saklanır.
+    drawing: str | None = None
 
 
 @dataclass(frozen=True)
@@ -86,6 +88,7 @@ class NewVersion:
     reservation_id: uuid.UUID | None = None
     image: ImageOptions | None = None
     media_job_id: uuid.UUID | None = None
+    drawing: str | None = None
 
 
 @dataclass(frozen=True)

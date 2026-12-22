@@ -18,7 +18,7 @@ from chat_service.adapters.tables import (
     message_contents,
     messages,
 )
-from chat_service.domain.content import Content
+from chat_service.domain.content import Content, TextPart
 from chat_service.domain.conversation import (
     AnswerInProgressError,
     ConversationNotFoundError,
@@ -142,7 +142,7 @@ class SqlConversationRepository:
         async with self._appending(
             owner, conversation_id, version.answer_id, key, after
         ) as connection:
-            await _insert_answer(connection, conversation_id, version, version.variant)
+            await self._insert_answer(connection, conversation_id, version, version.variant)
 
     @asynccontextmanager
     async def _appending(
@@ -200,11 +200,27 @@ class SqlConversationRepository:
                 **_image_columns(turn.image),
             )
         )
-        await _insert_answer(connection, conversation_id, turn, variant=1)
-        body = self._cipher.encrypt(Purpose.BODY, turn.question_id, to_json(turn.question))
+        await self._insert_answer(connection, conversation_id, turn, variant=1)
+        await self._insert_content(connection, turn.question_id, turn.question)
+
+    async def _insert_answer(
+        self,
+        connection: AsyncConnection,
+        conversation_id: uuid.UUID,
+        answer: NewTurn | NewVersion,
+        variant: int,
+    ) -> None:
+        await _insert_answer_row(connection, conversation_id, answer, variant)
+        if answer.drawing is not None:
+            await self._insert_content(connection, answer.answer_id, (TextPart(answer.drawing),))
+
+    async def _insert_content(
+        self, connection: AsyncConnection, message_id: uuid.UUID, content: Content
+    ) -> None:
+        body = self._cipher.encrypt(Purpose.BODY, message_id, to_json(content))
         await connection.execute(
             insert(message_contents).values(
-                message_id=turn.question_id, body_encrypted=body.ciphertext, key_id=body.key_id
+                message_id=message_id, body_encrypted=body.ciphertext, key_id=body.key_id
             )
         )
 
@@ -265,7 +281,7 @@ async def _record_request(
         raise _KeyTakenError
 
 
-async def _insert_answer(
+async def _insert_answer_row(
     connection: AsyncConnection,
     conversation_id: uuid.UUID,
     answer: NewTurn | NewVersion,

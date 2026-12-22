@@ -64,6 +64,8 @@ class MessageBody(BaseModel):
     @classmethod
     def of(cls, message: StoredMessage) -> Self:
         finished = message.status in ("completed", "cancelled")
+        # Görsel cevabının içeriği çizilen tariftir, kullanıcıya gösterilmez (ADR 0018).
+        is_drawing = message.role == "assistant" and message.image is not None
         return cls(
             id=message.id,
             conversation_id=message.conversation_id,
@@ -82,7 +84,7 @@ class MessageBody(BaseModel):
             model_id=message.model_id,
             rating=message.rating,
             content=[TextPartBody(type="text", text=part.text) for part in message.content]
-            if finished
+            if finished and not is_drawing
             else None,
             web_search=WebSearchBody.of(message.web_search),
             created_at=message.created_at,

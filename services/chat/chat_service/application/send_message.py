@@ -42,6 +42,7 @@ from chat_service.domain.owner import Guest, Owner
 from chat_service.ports.answer_limit import AnswerLimit
 from chat_service.ports.conversations import ConversationRepository
 from chat_service.ports.credits import CreditRefusedError, Credits
+from chat_service.ports.image_requests import ImageRequests
 from chat_service.ports.model_service import ModelService
 from chat_service.ports.trial_allowance import TrialAllowance
 
@@ -59,6 +60,22 @@ class RequestReplayedError(Exception):
     def __init__(self, answer_id: uuid.UUID) -> None:
         super().__init__()
         self.answer_id = answer_id
+
+
+class ImageRequestedError(Exception):
+    """Üye yazıyla görsel istedi (ADR 0018). Metin cevabı üretilmez, görseli SendImage oluşturur.
+
+    İstek hız sınırında sayılmıştır. drawing çizilecek görselin tarifidir.
+    """
+
+    def __init__(self, drawing: str) -> None:
+        # Tarif hata metnine konmaz, log'a düşebilirdi.
+        super().__init__()
+        self.drawing = drawing
+
+
+class MembershipRequiredError(Exception):
+    """Misafir görsel istedi. Görsel üyelere açıktır."""
 
 
 @dataclass(frozen=True)
@@ -111,6 +128,7 @@ class SendMessage:
         conversations: ConversationRepository,
         read: ReadMessages,
         model: ModelService,
+        image_requests: ImageRequests,
         credits_: Credits,
         allowance: TrialAllowance,
         limit: AnswerLimit,
@@ -120,6 +138,7 @@ class SendMessage:
         self._conversations = conversations
         self._read = read
         self._model = model
+        self._image_requests = image_requests
         self._credits = credits_
         self._allowance = allowance
         self._limit = limit
@@ -133,7 +152,7 @@ class SendMessage:
         preference: ModelPreference,
         key: RequestKey,
     ) -> StartedAnswer:
-        """Sohbeti ilk mesajıyla açar."""
+        """Sohbeti ilk mesajıyla açar. Mesaj görsel istiyorsa ImageRequestedError verir."""
         _check_content(owner, content)
         await self._check_key(owner, key)
         conversation = NewConversation(uuid.uuid4(), owner, title_from(content), preference)
@@ -158,7 +177,10 @@ class SendMessage:
         content: Content,
         key: RequestKey,
     ) -> StartedAnswer:
-        """Var olan sohbete mesaj ekler. Sohbetin model tercihi kullanılır."""
+        """Var olan sohbete mesaj ekler. Sohbetin model tercihi kullanılır.
+
+        Mesaj görsel istiyorsa ImageRequestedError verir.
+        """
         _check_content(owner, content)
         # Anahtar açık cevaptan önce bakılır, yoksa isteğin tekrarı kendi cevabına takılırdı.
         await self._check_key(owner, key)
@@ -249,6 +271,9 @@ class SendMessage:
         try:
             # Yalnızca yeni cevap üretecek istek sayılır. Tekrarlanan istek buraya gelmez.
             await self._limit.check(owner.person_id)
+            # Yeniden üretilen cevapta soru yeni değildir, karar değişmez.
+            if place.question_id is not None:
+                await self._check_not_image(owner, history)
             reserved = await self._reserve(owner, preference, history, request.key)
             answer_id, estimate = reserved.answer_id, reserved.estimate
             try:
@@ -289,6 +314,14 @@ class SendMessage:
             estimate.web_search_off,
             stream,
         )
+
+    async def _check_not_image(self, owner: Owner, history: Sequence[HistoryMessage]) -> None:
+        drawing = await self._image_requests.drawing(history)
+        if drawing is None:
+            return
+        if isinstance(owner, Guest):
+            raise MembershipRequiredError
+        raise ImageRequestedError(drawing)
 
     async def _reserve(
         self,

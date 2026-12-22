@@ -21,6 +21,8 @@ from chat_service.application.answer_producer import (
 from chat_service.application.answer_stream import AnswerEvent
 from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
 from chat_service.application.send_message import (
+    ImageRequestedError,
+    MembershipRequiredError,
     RequestKeyReusedError,
     RequestReplayedError,
     SendMessage,
@@ -112,6 +114,18 @@ class FakeModel:
 
 
 @dataclass
+class FakeImageRequests:
+    """drawing verilirse her mesaj görsel istiyor sayılır."""
+
+    drawing_text: str | None = None
+    asked: list[Sequence[HistoryMessage]] = field(default_factory=list)
+
+    async def drawing(self, messages: Sequence[HistoryMessage]) -> str | None:
+        self.asked.append(messages)
+        return self.drawing_text
+
+
+@dataclass
 class FakeCredits:
     """billing'in yerine geçer. Rezervler ve iptaller cevabın kimliğiyle tutulur."""
 
@@ -174,6 +188,7 @@ class FakeAllowance:
 class App:
     def __init__(self, engine: AsyncEngine, cipher: DataKeyCipher) -> None:
         self.model = FakeModel()
+        self.image_requests = FakeImageRequests()
         self.credits = FakeCredits()
         self.allowance = FakeAllowance()
         self.limit = FakeAnswerLimit()
@@ -185,6 +200,7 @@ class App:
             self.conversations,
             read,
             self.model,
+            self.image_requests,
             self.credits,
             self.allowance,
             self.limit,
@@ -752,3 +768,36 @@ async def test_kayit_beklerken_kesilen_istek_yerini_geri_verir(
         await request
 
     assert app.credits.open == set()
+
+
+async def test_gorsel_isteyen_mesajda_metin_cevabi_uretilmez(app: App) -> None:
+    app.image_requests.drawing_text = "Kısa saçlı bir kız"
+
+    # Yer geri verilmeseydi üçüncü istek iki cevaplık sınıra takılırdı.
+    for _ in range(3):
+        with pytest.raises(ImageRequestedError) as wanted:
+            await app.start("Bir kız çiz")
+
+    assert wanted.value.drawing == "Kısa saçlı bir kız"
+    assert app.image_requests.asked[0] == [HistoryMessage("user", _text("Bir kız çiz"))]
+    assert (app.model.estimates, app.credits.reserved) == ([], {})
+    assert len(app.limit.asked) == 3
+
+
+async def test_gorsel_isteyen_misafirin_hakki_dusmez(app: App) -> None:
+    app.image_requests.drawing_text = "Kısa saçlı bir kız"
+
+    with pytest.raises(MembershipRequiredError):
+        await app.start("Bir kız çiz", owner=GUEST)
+
+    assert (app.allowance.used, app.credits.reserved) == ([], {})
+
+
+async def test_yeniden_uretilen_cevapta_karar_yeniden_verilmez(app: App) -> None:
+    first = await app.start()
+    await _read(first)
+    app.image_requests.drawing_text = "Kısa saçlı bir kız"
+
+    await _read(await app.regenerate(first.answer_id))
+
+    assert len(app.image_requests.asked) == 1

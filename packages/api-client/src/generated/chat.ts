@@ -23,6 +23,7 @@ export interface paths {
         /**
          * İlk mesajla sohbet açar, cevap akar
          * @description Boş sohbet açılmaz: sohbet ilk mesajla birlikte oluşur (karar 2026-12-09). İlk meta olayı yeni sohbetin kimliğini taşır. Sohbetin başlığı ilk mesajdan alınır: ilk 50 karakter, kelime ortasında kesilmez ve kısaltıldıysa sonuna "…" eklenir. Kullanıcı başlığı istediği zaman değiştirebilir.
+         *     İlk mesaj görsel istiyorsa akış yerine 201 ile bekleyen görsel mesajı döner. Yeni sohbetin kimliği mesajın conversation_id alanındadır.
          */
         post: operations["startConversation"];
         delete?: never;
@@ -127,7 +128,8 @@ export interface paths {
         put?: never;
         /**
          * Mesaj gönderir, cevap akar
-         * @description Önce Idempotency-Key bakılır (aynı isteğin tekrarı doğru cevabı alsın diye), sonra sohbette hâlâ akan bir cevap varsa 409 answer_in_progress döner; kullanıcı önce durdurur ya da bitmesini bekler. Modele giden geçmiş her sıranın kullanıcı mesajından ve en büyük başarılı cevabından oluşur. Başarılı cevabı olmayan sıranın kullanıcı mesajı sonraki kullanıcı mesajıyla birleştirilir; böylece geçmişte kullanıcı ve model mesajları sırayla gelir. Görsel sırası birleştirilmez. Tamamlanan görsel sırası geçmişe istek metni ve görselin oluşturulduğunu söyleyen kısa bir notla girer, başarısız görsel sırası hiç girmez.
+         * @description Önce Idempotency-Key bakılır (aynı isteğin tekrarı doğru cevabı alsın diye), sonra sohbette hâlâ akan bir cevap varsa 409 answer_in_progress döner; kullanıcı önce durdurur ya da bitmesini bekler. Modele giden geçmiş her sıranın kullanıcı mesajından ve en büyük başarılı cevabından oluşur. Başarılı cevabı olmayan sıranın kullanıcı mesajı sonraki kullanıcı mesajıyla birleştirilir; böylece geçmişte kullanıcı ve model mesajları sırayla gelir. Görsel sırası birleştirilmez. Tamamlanan görsel sırası geçmişe istek metni ve görselin oluşturulduğunu söyleyen kısa bir notla ve varsa çizilen tarifle girer, başarısız görsel sırası hiç girmez.
+         *     Mesaj görsel istiyorsa akış yerine 201 ile bekleyen görsel mesajı döner. Hatalar sendImageMessage'daki gibidir.
          */
         post: operations["sendMessage"];
         delete?: never;
@@ -201,7 +203,7 @@ export interface paths {
         /**
          * Cevabı yeniden üretir, yeni cevap akar
          * @description Yalnızca sohbetin son sırasındaki cevap yeniden üretilebilir (öneri); değilse 409 cannot_regenerate. Aynı seq ile yeni bir variant açılır, ayrı rezerv alır ve ayrıca ücretlendirilir. Sohbetin güncel model seçimi kullanılır.
-         *     Görsel cevabında aynı istek metni ve aynı ayarla media-jobs'ta yeni bir iş açılır. Görsel akmaz, yeni sürüm pending mesaj olarak 201 ile döner. Aynı anahtarla gelen tekrar mesajı 200 ile alır. Başarılı görsel de yeniden oluşturulabilir. Sıra ve hatalar sendImageMessage'daki gibidir.
+         *     Karar yeniden verilmez, metin cevabı metin olarak üretilir. Görsel cevabında aynı istek metni (yazıyla istendiyse aynı tarif) ve aynı ayarla media-jobs'ta yeni bir iş açılır. Görsel akmaz, yeni sürüm pending mesaj olarak 201 ile döner. Aynı anahtarla gelen tekrar mesajı 200 ile alır. Başarılı görsel de yeniden oluşturulabilir. Sıra ve hatalar sendImageMessage'daki gibidir.
          */
         post: operations["regenerateMessage"];
         delete?: never;
@@ -666,6 +668,15 @@ export interface components {
                 "application/json": components["schemas"]["Message"];
             };
         };
+        /** @description Misafirin mesajı görsel istiyor (membership_required). Görsel üyelere açıktır, arayüz kayıt ekranını açar. */
+        MembershipRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Görsel isteği kabul edildi. Mesaj görsel cevabıdır (kind image) ve pending durumdadır. Arayüz mesajı GET .../messages/{message_id} ile 2 saniyede bir okur. */
         ImageAnswer: {
             headers: {
@@ -859,6 +870,7 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["AnswerStream"];
+            201: components["responses"]["ImageAnswer"];
             401: components["responses"]["Unauthenticated"];
             402: components["responses"]["InsufficientCredit"];
             403: components["responses"]["ConsentRequired"];
@@ -1077,6 +1089,7 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["AnswerStream"];
+            201: components["responses"]["ImageAnswer"];
             401: components["responses"]["Unauthenticated"];
             402: components["responses"]["InsufficientCredit"];
             403: components["responses"]["ConsentRequired"];
@@ -1300,6 +1313,7 @@ export interface operations {
         responses: {
             200: components["responses"]["AnswerStream"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["MembershipRequired"];
             409: components["responses"]["InProgress"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["TrialExhausted"];
@@ -1359,6 +1373,7 @@ export interface operations {
         responses: {
             200: components["responses"]["AnswerStream"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["MembershipRequired"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["InProgress"];
             422: components["responses"]["ValidationFailed"];
