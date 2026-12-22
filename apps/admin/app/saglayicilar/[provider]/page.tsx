@@ -1,0 +1,55 @@
+// Bir sağlayıcının modelleri ve her birinin bu ayki harcaması.
+import { notFound } from "next/navigation";
+
+import { Entrance } from "@/app/entrance";
+import { LoadFailed } from "@/components/load-failed";
+import { Panel } from "@/components/panel";
+import { ProviderStatus } from "@/components/provider-card";
+import { ProviderModels } from "@/components/provider-models";
+import { loadAdmin } from "@/lib/admin";
+import { rangeText } from "@/lib/date-range";
+import { PROVIDER_TEXT } from "@/lib/model-text";
+import { loadModels } from "@/lib/models";
+import { type Provider, providerSummary } from "@/lib/providers";
+import { loadThisMonth } from "@/lib/usage-summary";
+import { spentText } from "@/lib/usage-text";
+
+const HREF = "/saglayicilar";
+
+export default async function Page({ params }: PageProps<"/saglayicilar/[provider]">) {
+  const admin = await loadAdmin();
+  if (admin.access !== "ready") return <Entrance access={admin.access} />;
+
+  const { provider } = await params;
+  if (!isProvider(provider)) notFound();
+  const title = PROVIDER_TEXT[provider];
+  const [loaded, { range, usage }] = await Promise.all([
+    loadModels(admin.client),
+    loadThisMonth(admin.client),
+  ]);
+  if (loaded.status !== "ready") {
+    const retryHref = `${HREF}/${provider}`;
+    return <LoadFailed status={loaded.status} title={title} retryHref={retryHref} current={HREF} />;
+  }
+  const summary = providerSummary(provider, loaded.models, usage);
+  const spent = summary.spending
+    ? `Harcama (${rangeText(range)}): ${spentText(summary.spending)}.`
+    : "Harcama şu an okunamıyor.";
+  return (
+    <Panel
+      current={HREF}
+      back={{ href: HREF, name: "Sağlayıcılara dön" }}
+      title={title}
+      badge={<ProviderStatus summary={summary} />}
+      description={provider === "fake" ? `${spent} Bu tutar gerçek para değil.` : spent}
+    >
+      {summary.models.length > 0 ? (
+        <ProviderModels models={summary.models} usage={usage} />
+      ) : (
+        <p>Bu sağlayıcının katalogda modeli yok.</p>
+      )}
+    </Panel>
+  );
+}
+
+const isProvider = (value: string): value is Provider => Object.hasOwn(PROVIDER_TEXT, value);

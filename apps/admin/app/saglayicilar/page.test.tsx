@@ -1,0 +1,117 @@
+// Sağlayıcı kartlarının ve sağlayıcının sayfasının testleri.
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { loadAdmin } from "@/lib/admin";
+import { gatewayClient } from "@/lib/bff";
+import { problem, servers, startFakeServers } from "@/test/fake-servers";
+import { model } from "@/test/models";
+import { modelUsage, usageSummary } from "@/test/usage";
+
+import ProviderPage from "./[provider]/page";
+import Page from "./page";
+
+vi.mock("@/lib/admin", () => ({ loadAdmin: vi.fn() }));
+
+const MODELS = [
+  model({ id: "m1", provider: "openai", display_name: "Terra", used_in_rules: ["default"] }),
+  model({ id: "m2", provider: "openai", display_name: "Sol", status: "inactive" }),
+  model({ id: "m3", provider: "google", display_name: "Gemini", status: "inactive" }),
+  model({ id: "m4", display_name: "Örnek model" }),
+];
+const USAGE = usageSummary(
+  {},
+  {
+    models: [
+      modelUsage("m1", { total_cost: 150_000_000, request_count: 90, failed_count: 9 }),
+      modelUsage("m2", { total_cost: 50_000_000, request_count: 10, failed_count: 1 }),
+      modelUsage("m4", { total_cost: 900_000_000, request_count: 5 }),
+      modelUsage(null, { request_count: 3, failed_count: 3 }),
+    ],
+  },
+);
+let usage: () => Response;
+let asked: string;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T13:00:00Z") });
+  startFakeServers();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  usage = () => Response.json(USAGE);
+  servers.service = (request: Request) => {
+    const { pathname, search } = new URL(request.url);
+    if (pathname === "/v1/admin/models") return Response.json({ items: MODELS });
+    asked = search;
+    return usage();
+  };
+  const client = gatewayClient("erisim");
+  vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client, userId: "u1" });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const cards = () =>
+  within(screen.getByRole("main"))
+    .getAllByRole("listitem")
+    .map((card) => card.textContent!.replaceAll("\u00a0", " "));
+
+const openProvider = async (provider: string) =>
+  render(
+    await ProviderPage({
+      params: Promise.resolve({ provider }),
+      searchParams: Promise.resolve({}),
+    }),
+  );
+const rows = () =>
+  screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => row.textContent!.replaceAll("\u00a0", " "));
+
+test("her kartta durum, aktif model sayısı, bu ayki harcama ve hata oranı yazar", async () => {
+  render(await Page());
+
+  expect(cards()).toEqual([
+    "OpenAIKullanımdaAktif model1 / 2Bu ay2,00 $Hata oranı%10100 istekte",
+    "AnthropicModeli yokAktif model0 / 0Bu ay0,00 $Hata oranı—",
+    "GoogleAktif modeli yokAktif model0 / 1Bu ay0,00 $Hata oranı—",
+    "DeepSeekModeli yokAktif model0 / 0Bu ay0,00 $Hata oranı—",
+  ]);
+  expect(asked).toBe("?from=2026-12-01&to=2026-12-22");
+  expect(screen.getByRole("link", { name: "OpenAI" }).getAttribute("href")).toBe(
+    "/saglayicilar/openai",
+  );
+  expect(screen.getByRole("link", { name: "Sahte modelleri gör" })).toBeDefined();
+});
+
+test("harcama okunamazsa kartlar yine görünür", async () => {
+  usage = () => problem(503, "service_unavailable");
+  render(await Page());
+
+  expect(cards()[0]).toBe("OpenAIKullanımdaAktif model1 / 2Bu ayOkunamadıHata oranıOkunamadı");
+});
+
+test("sağlayıcının sayfasında yalnızca onun modelleri ve harcamaları var", async () => {
+  await openProvider("openai");
+
+  expect(rows()).toEqual([
+    "TerraKullanıldığı kural: Otomatik seçim1,50 $90%10Aktif",
+    "Sol0,50 $10%10Pasif",
+  ]);
+  expect(screen.getByRole("link", { name: "Terra" }).getAttribute("href")).toBe("/modeller/m1");
+});
+
+test("sahte modellerin tutarının gerçek para olmadığı yazar", async () => {
+  await openProvider("fake");
+
+  expect(rows()).toEqual(["Örnek model9,00 $5%0Aktif"]);
+  expect(screen.getByText(/Bu tutar gerçek para değil/)).toBeDefined();
+});
+
+test("bilinmeyen sağlayıcının sayfası açılmaz", async () => {
+  await expect(openProvider("baska")).rejects.toMatchObject({
+    digest: expect.stringContaining("404"),
+  });
+});
