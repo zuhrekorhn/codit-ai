@@ -229,6 +229,49 @@ paths:
         "429": { $ref: "common.yaml#/components/responses/RateLimited" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /v1/workspaces/{workspace_id}/conversations/search:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+    post:
+      operationId: searchConversations
+      summary: Sohbet başlıklarında arama
+      description: >
+        Başlığında aranan bütün kelimeler geçen sohbetler, en son konuşulan üstte. Kelimenin
+        bir parçası da yeter. Büyük ve küçük harf, İ, I, ı ve i arasındaki fark ve ş, ğ, ü gibi
+        harflerin işaretleri önemsizdir. Mesajların içinde aranmaz, silinmiş sohbetler dönmez.
+        Yalnızca üyeler arayabilir.
+
+
+        En fazla 50 sohbet döner ve en son konuşulan 5.000 başlığa bakılır. Aranan metin adrese
+        ve log'lara yazılmasın diye POST kullanılır. Bir kullanıcı dakikada en fazla 120 kez
+        arayabilir.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [query]
+              properties:
+                query: { type: string, minLength: 1, maxLength: 100, description: Baştaki ve sondaki boşluk silinir. }
+      responses:
+        "200":
+          description: Bulunan sohbetler. Aranacak harf kalmazsa boş liste.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, has_more]
+                properties:
+                  items: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/Conversation" } }
+                  has_more: { type: boolean, description: Dönmeyen başka sonuç olabilir. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
   /v1/workspaces/{workspace_id}/conversations/{conversation_id}:
     parameters:
       - $ref: "common.yaml#/components/parameters/WorkspaceId"

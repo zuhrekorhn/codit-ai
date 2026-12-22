@@ -3,6 +3,7 @@
 Gerçek hali adapters/saved_conversations.py dosyasında."""
 
 import uuid
+from collections.abc import AsyncGenerator
 from datetime import timedelta
 from typing import Protocol
 
@@ -19,6 +20,13 @@ class SavedConversations(Protocol):
         """En son konuşulandan başlayarak en çok limit sohbet.
 
         after verilirse listede ondan sonra gelen sohbetler döner.
+        """
+        ...
+
+    def scan(self, owner: Owner, *, limit: int) -> AsyncGenerator[Conversation]:
+        """Aramada bakılacak sohbetler, en son konuşulandan başlayarak en çok limit tane.
+
+        Başlığı çözülemeyen sohbet atlanır, tek bir bozuk satır aramayı durdurmaz.
         """
         ...
 

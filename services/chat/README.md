@@ -102,6 +102,19 @@ Sohbet açma, mesaj gönderme ve yeniden üretme, kullanıcının zorunlu metinl
 
 Ayar `account`'takiyle aynı olmalı. `compose.yaml`'da değer tek yerde yazıyor, `chat` oradan alıyor. Ayar boşsa servis açılmaz.
 
+### Başlıklarda arama
+
+`POST /v1/workspaces/{workspace_id}/conversations/search` sohbetleri başlığına göre bulur (#240). Başlıklar şifreli olduğu için veritabanı arayamaz. `chat` o alanın başlıklarını 100'er 100'er okur, çözer ve bellekte karşılaştırır (`application/manage_conversations.py`).
+
+- Büyük ve küçük harf, İ, I, ı ve i arasındaki fark ve ş, ğ, ü gibi harflerin işaretleri önemsizdir. Kuralı `domain/title_search.py` dosyasında.
+- En fazla 50 sohbet döner ve en son konuşulan 5.000 başlığa bakılır. Dönmeyen sonuç kalmış olabilirse `has_more` `true` olur.
+- Aranan metin adrese ve log'lara yazılmasın diye uç `POST` kullanıyor.
+- Başlığı çözülemeyen sohbet atlanır ve kimliği log'a yazılır.
+- Bir kullanıcı dakikada en fazla 120 kez arayabilir (`adapters/search_limit.py`). Çok sık arayan biri diğer kullanıcıların cevaplarını yavaşlatmasın diye bu sınırı koydum.
+- Süreyi kendi bilgisayarımda 5.000 başlıkla ölçtüm. Hiçbir şey bulamayan arama 0,4-0,5 saniye, 50 sonuç bulan arama 15 milisaniyeden kısa sürdü.
+
+Mesajların içinde arama yok.
+
 ### Hız sınırı
 
 Bir kullanıcı dakikada en fazla 20 cevap isteyebilir. Sayıyı `CHAT_ANSWERS_PER_MINUTE` ayarıyla değiştiririm. Sohbet açma, mesaj gönderme ve yeniden üretme aynı sayaçtan düşer. Sınır dolunca `429 rate_limited` döner, `Retry-After` başlığı kaç saniye bekleneceğini söyler.

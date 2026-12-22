@@ -1,6 +1,7 @@
 """Sohbet listesi, okuma, değiştirme ve silme uçları: HTTP'den gerçek PostgreSQL'e kadar."""
 
 import base64
+import logging
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import replace
@@ -17,9 +18,11 @@ from jsonschema import Draft202012Validator
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from chat_service.adapters import search_limit
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.tables import conversations, messages
+from chat_service.application import manage_conversations
 from chat_service.config import ChatApiSettings
 from chat_service.domain.content import TextPart
 from chat_service.domain.conversation import (
@@ -82,6 +85,18 @@ class Chats:
                     title_key_id=title.key_id,
                 )
             )
+
+    async def add_many(self, title: str, count: int) -> None:
+        """Mesajsız sohbetler. Sıraları önemsizdir."""
+        rows = []
+        for _ in range(count):
+            id_ = uuid.uuid4()
+            sealed = self._cipher.encrypt(Purpose.TITLE, id_, title.encode())
+            values = {"title_encrypted": sealed.ciphertext, "title_key_id": sealed.key_id}
+            owner = {"workspace_id": WORKSPACE, "created_by": uuid.uuid4()}
+            rows.append({"id": id_, "updated_at": NOON} | values | owner)
+        async with self._engine.begin() as connection:
+            await connection.execute(insert(conversations), rows)
 
     async def set(self, conversation_id: uuid.UUID, **values: Any) -> None:
         async with self._engine.begin() as connection:
@@ -400,3 +415,124 @@ async def test_silinen_ve_baskasinin_sohbeti_degistirilemez(
     for id_ in (other, uuid.uuid4()):
         response = await client.delete(f"{CONVERSATIONS}/{id_}")
         assert (response.status_code, response.json()["code"]) == (404, "not_found")
+
+
+SEARCH = f"{CONVERSATIONS}/search"
+
+
+async def test_arama_basliklari_harf_farkina_bakmadan_bulur(
+    client: AsyncClient, chats: Chats
+) -> None:
+    await chats.add("İSTANBUL gezisi", minutes=1)
+    await chats.add("istanbul'da hafta sonu", minutes=2)
+    await chats.add("İzmir gezisi", minutes=3)
+
+    body = (await client.post(SEARCH, json={"query": " Istanbul "})).json()
+
+    titles = [item["title"] for item in body["items"]]
+    assert titles == ["istanbul'da hafta sonu", "İSTANBUL gezisi"]
+    assert body["has_more"] is False
+    for item in body["items"]:
+        _assert_conversation(item)
+
+
+async def test_arama_yalnizca_bu_alanin_silinmemis_sohbetlerine_bakar(
+    client: AsyncClient, chats: Chats
+) -> None:
+    await chats.add("Misafir odası")
+    await chats.delete(await chats.add("Misafir silinen"))
+    await chats.add("Misafir başkasının", workspace_id=OTHER_WORKSPACE)
+    await chats.add_trial()
+
+    body = (await client.post(SEARCH, json={"query": "misafir"})).json()
+
+    assert [item["title"] for item in body["items"]] == ["Misafir odası"]
+    other = f"/v1/workspaces/{OTHER_WORKSPACE}/conversations/search"
+    assert (await client.post(other, json={"query": "misafir"})).status_code == 404
+
+
+async def test_arama_ilk_gruptan_sonrasina_da_bakar_ve_elli_sonucta_durur(
+    client: AsyncClient, chats: Chats
+) -> None:
+    await chats.add("Aranan eski", minutes=-1)
+    await chats.add_many("Başka", 150)
+    await chats.add_many("Dolu", 50)
+
+    old = (await client.post(SEARCH, json={"query": "aranan"})).json()
+    exact = (await client.post(SEARCH, json={"query": "dolu"})).json()
+    await chats.add("Dolu bir tane daha")
+    over = (await client.post(SEARCH, json={"query": "dolu"})).json()
+
+    assert [item["title"] for item in old["items"]] == ["Aranan eski"]
+    assert (len(exact["items"]), exact["has_more"]) == (50, False)
+    assert (len(over["items"]), over["has_more"]) == (50, True)
+
+
+async def test_bakilmayan_baslik_kalinca_devami_oldugu_soylenir(
+    client: AsyncClient, chats: Chats, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(manage_conversations, "MAX_SCANNED", 2)
+    await chats.add("Aranan eski", minutes=1)
+    await chats.add("Yeni", minutes=2)
+    await chats.add("Aranan yeni", minutes=3)
+
+    body = (await client.post(SEARCH, json={"query": "aranan"})).json()
+
+    assert [item["title"] for item in body["items"]] == ["Aranan yeni"]
+    assert body["has_more"] is True
+
+
+async def test_cozulemeyen_baslik_aramayi_durdurmaz(
+    client: AsyncClient, chats: Chats, caplog: pytest.LogCaptureFixture
+) -> None:
+    await chats.add("Aranan", minutes=1)
+    broken = await chats.add("Aranan bozuk", minutes=2)
+    await chats.set(broken, title_encrypted=b"x" * 40)
+
+    response = await client.post(SEARCH, json={"query": "aranan"})
+
+    assert [item["title"] for item in response.json()["items"]] == ["Aranan"]
+    (record,) = [r for r in caplog.records if r.message == "conversation.title_unreadable"]
+    assert record.__dict__["id"] == str(broken)
+
+
+async def test_aranan_metin_loglara_ve_hataya_yazilmaz(
+    client: AsyncClient, chats: Chats, caplog: pytest.LogCaptureFixture
+) -> None:
+    secret = "gizlikelime"
+    with caplog.at_level(logging.DEBUG):
+        found = await client.post(SEARCH, json={"query": secret})
+        refused = await client.post(SEARCH, json={"query": secret * 20})
+
+    assert (found.status_code, refused.status_code) == (200, 422)
+    assert secret not in refused.text
+    assert not [r for r in caplog.records if secret in f"{r.getMessage()} {r.__dict__}"]
+
+
+@pytest.mark.parametrize("query", ["", "   ", None])
+async def test_bos_arama_kabul_edilmez(client: AsyncClient, query: str | None) -> None:
+    assert (await client.post(SEARCH, json={"query": query})).status_code == 422
+
+
+async def test_aranacak_harf_kalmazsa_sonuc_bostur(client: AsyncClient, chats: Chats) -> None:
+    await chats.add("Gezi")
+    body = (await client.post(SEARCH, json={"query": "\u0301"})).json()
+    assert body == {"items": [], "has_more": False}
+
+
+async def test_cok_sik_arayan_kullanici_bekletilir(
+    settings: ChatApiSettings, engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(search_limit, "SEARCHES_PER_MINUTE", 1)
+    app = create_app(settings)
+    user = User(uuid.uuid4(), frozenset({WORKSPACE}), frozenset())
+    app.dependency_overrides[current_user] = lambda: user
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app), base_url="http://chat") as client,
+    ):
+        assert (await client.post(SEARCH, json={"query": "a"})).status_code == 200
+        refused = await client.post(SEARCH, json={"query": "a"})
+
+    assert (refused.status_code, refused.json()["code"]) == (429, "rate_limited")
+    assert 50 <= int(refused.headers["retry-after"]) <= 60

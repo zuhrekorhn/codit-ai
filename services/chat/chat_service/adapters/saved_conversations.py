@@ -1,6 +1,8 @@
 """Kayıtlı sohbetlerin PostgreSQL'deki hali (ports/saved_conversations.py'nin gerçek hali)."""
 
+import logging
 import uuid
+from collections.abc import AsyncGenerator, Sequence
 from datetime import timedelta
 from typing import Any
 
@@ -18,7 +20,17 @@ from chat_service.domain.conversation import (
 )
 from chat_service.domain.message import OPEN_STATUSES
 from chat_service.domain.owner import Owner
-from chat_service.ports.content_cipher import ContentCipher, EncryptedValue, Purpose
+from chat_service.ports.content_cipher import (
+    ContentCipher,
+    DecryptionError,
+    EncryptedValue,
+    Purpose,
+)
+
+logger = logging.getLogger(__name__)
+
+# Başlıklar çözülürken servis başka iş yapamaz. Küçük grupların arasında sırayı bırakır.
+SCAN_BATCH = 100
 
 
 class SqlSavedConversations:
@@ -29,6 +41,27 @@ class SqlSavedConversations:
     async def latest(
         self, owner: Owner, *, after: ListPosition | None, limit: int
     ) -> list[Conversation]:
+        return [await self._conversation(row) for row in await self._page(owner, after, limit)]
+
+    async def scan(self, owner: Owner, *, limit: int) -> AsyncGenerator[Conversation]:
+        after: ListPosition | None = None
+        for start in range(0, limit, SCAN_BATCH):
+            size = min(SCAN_BATCH, limit - start)
+            rows = await self._page(owner, after, size)
+            for row in rows:
+                try:
+                    conversation = await self._conversation(row)
+                except DecryptionError:
+                    logger.error("conversation.title_unreadable", extra={"id": str(row.id)})
+                    continue
+                yield conversation
+            if len(rows) < size:
+                return
+            after = ListPosition(rows[-1].updated_at, rows[-1].id)
+
+    async def _page(
+        self, owner: Owner, after: ListPosition | None, limit: int
+    ) -> Sequence[Row[Any]]:
         # Aynı anda güncellenen iki sohbetin sırasını id belirler, yoksa sayfa arasında
         # biri atlanabilirdi.
         place = tuple_(conversations.c.updated_at, conversations.c.id)
@@ -41,8 +74,7 @@ class SqlSavedConversations:
         if after is not None:
             query = query.where(place < (after.updated_at, after.id))
         async with self._engine.connect() as connection:
-            rows = (await connection.execute(query)).all()
-        return [await self._conversation(row) for row in rows]
+            return (await connection.execute(query)).all()
 
     async def get(self, owner: Owner, conversation_id: uuid.UUID) -> Conversation:
         query = select(conversations).where(
