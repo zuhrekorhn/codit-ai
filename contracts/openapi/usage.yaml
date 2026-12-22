@@ -251,7 +251,7 @@ components:
 
     UsageTotals:
       type: object
-      required: [request_count, failed_count, admin_count, media_count, input_tokens, output_tokens, total_cost, platform_cost, estimated_cost, admin_cost, unknown_cost_count, web_search_calls, web_search_cost]
+      required: [request_count, failed_count, admin_count, media_count, input_tokens, output_tokens, total_cost, platform_cost, estimated_cost, admin_cost, unknown_cost_count, web_search_calls, web_search_cost, cacheable_input_tokens, cached_input_tokens, cache_write_tokens, cache_saving]
       properties:
         request_count: { type: integer, minimum: 0, description: "Kullanıcıların istek sayısı. Hata verenler dahil, yönetici denemeleri hariçtir." }
         failed_count: { type: integer, minimum: 0, description: request_count içindeki hata veren isteklerin sayısı. }
@@ -266,6 +266,10 @@ components:
         unknown_cost_count: { type: integer, minimum: 0, description: "Tutarının tamamı ya da bir kısmı öğrenilemeyen kayıtların sayısı. Sıfırdan büyükse gerçek harcama total_cost'tan yüksek olabilir." }
         web_search_calls: { type: integer, minimum: 0, description: "Kullanıcıların cevaplarında ücreti alınan web aramalarının sayısı. Yönetici denemelerindeki aramalar burada sayılmaz." }
         web_search_cost: { type: integer, minimum: 0, description: "Bu aramaların ücreti, USD mikro-cent. total_cost'un içindedir." }
+        cacheable_input_tokens: { type: integer, minimum: 0, description: "Önbellekten okunabilecek giriş: sağlayıcının önbellek sayısını bildirdiği kullanıcı cevaplarının bütün giriş token'ları. Görseller, hatalar, yarıda kesilip sayısı tahmin edilen cevaplar ve yönetici denemeleri girmez. Önbellek oranı bu sayıya bölünerek bulunur." }
+        cached_input_tokens: { type: integer, minimum: 0, description: "cacheable_input_tokens'ın sağlayıcının önbelleğinden ucuza okunan kısmı." }
+        cache_write_tokens: { type: integer, minimum: 0, description: "cacheable_input_tokens'ın önbelleğe yazılan kısmı. Yazmak bazı modellerde normal girişten pahalıdır." }
+        cache_saving: { type: integer, description: "Önbelleğin net kazancı, USD mikro-cent: önbellek olmasaydı ödenecek tutarla fark. Yazılan metin sonra okunmadıysa eksi olur. Önceki denemelerin ve başarısız cevapların önbelleği bilinmediği için girmez." }
 
     UsageDay:
       allOf:

@@ -22,6 +22,10 @@ export function usageTotals(changes: Partial<UsageTotals> = {}): UsageTotals {
     unknown_cost_count: 0,
     web_search_calls: 0,
     web_search_cost: 0,
+    cacheable_input_tokens: 0,
+    cached_input_tokens: 0,
+    cache_write_tokens: 0,
+    cache_saving: 0,
     ...changes,
   };
 }

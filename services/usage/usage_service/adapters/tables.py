@@ -171,6 +171,13 @@ usage_daily = Table(
     Column("media_count", Integer, nullable=False, server_default="0"),
     Column("web_search_calls", Integer, nullable=False, server_default="0"),
     Column("web_search_cost", BigInteger, nullable=False, server_default="0"),
+    # Önbellek sayısını sağlayıcının bildirdiği kayıtlar (UsageRecord.cache). İlki bu kayıtların
+    # bütün girişidir, okunan token'ların oranı ona göre hesaplanır.
+    Column("cacheable_input_tokens", BigInteger, nullable=False, server_default="0"),
+    Column("cached_input_tokens", BigInteger, nullable=False, server_default="0"),
+    Column("cache_write_tokens", BigInteger, nullable=False, server_default="0"),
+    # Eksi olabilir: önbelleğe yazılan ama sonra okunmayan metin ek maliyettir.
+    Column("cache_saving", BigInteger, nullable=False, server_default="0"),
     # NULLS NOT DISTINCT: boş kimlikler de birbirinin aynısı sayılır, yoksa her deneme
     # isteği kendi özet satırını açardı.
     UniqueConstraint("usage_date", "workspace_id", "model_id", postgresql_nulls_not_distinct=True),
@@ -180,6 +187,10 @@ usage_daily = Table(
     CheckConstraint(
         "web_search_calls >= 0 AND web_search_cost >= 0 AND web_search_cost <= total_cost",
         name="web_search",
+    ),
+    CheckConstraint(
+        "LEAST(cacheable_input_tokens, cached_input_tokens, cache_write_tokens) >= 0",
+        name="cache_tokens",
     ),
     CheckConstraint("unknown_cost_count <= request_count", name="unknown_cost_count"),
     CheckConstraint(

@@ -23,6 +23,27 @@ USAGE_TIMEZONE = ZoneInfo("Europe/Istanbul")
 ADMIN_WORKSPACE_ID = uuid.UUID("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
 
 
+# Token fiyatları bir milyon token içindir.
+PER_MTOK = 1_000_000
+
+
+@dataclass(frozen=True, kw_only=True)
+class CacheUse:
+    """Bir cevabın girişinin ne kadarı önbellekten geldi ve bu ne kazandırdı?
+
+    saving, önbellek hiç olmasaydı ödenecek tutarla fark, USD mikro-cent. Önbelleğe yazmak normal
+    girişten pahalıdır. Yazılan metin sonra okunmazsa saving eksi olur.
+    """
+
+    input_tokens: int = 0
+    read_tokens: int = 0
+    write_tokens: int = 0
+    saving: int = 0
+
+
+NO_CACHE_USE = CacheUse()
+
+
 @dataclass(frozen=True, kw_only=True)
 class UsageRecord:
     """Sayılar ve fiyatlar olaydan olduğu gibi gelir, usage token'dan maliyet hesaplamaz.
@@ -76,6 +97,27 @@ class UsageRecord:
     finish_reason: FinishReason | None = None
     usage_estimated: bool
     occurred_at: datetime
+
+    @property
+    def cache(self) -> CacheUse:
+        """Sağlayıcının önbellek sayısını bildirmediği kayıtta hepsi 0 olur.
+
+        Yarıda kesilen cevabın sayıları tahmindir, önbelleği hep 0 yazar. O da sayılmaz, yoksa
+        oran olduğundan düşük görünürdü.
+        """
+        if self.cached_input_tokens is None or self.usage_estimated:
+            return NO_CACHE_USE
+        read, written = self.cached_input_tokens, self.cache_write_tokens or 0
+        price = self.input_per_mtok or 0
+        # Önbellek fiyatı yoksa o token'lar giriş fiyatıyla ödenmiştir, kazanç çıkmaz.
+        read_price = price if self.cache_read_per_mtok is None else self.cache_read_per_mtok
+        write_price = price if self.cache_write_per_mtok is None else self.cache_write_per_mtok
+        return CacheUse(
+            input_tokens=self.input_tokens or 0,
+            read_tokens=read,
+            write_tokens=written,
+            saving=(read * (price - read_price) - written * (write_price - price)) // PER_MTOK,
+        )
 
     @property
     def usage_date(self) -> date:

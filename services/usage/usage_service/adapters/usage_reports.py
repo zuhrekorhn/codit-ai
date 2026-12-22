@@ -41,6 +41,16 @@ class SqlUsageReports:
                 _sum("request_count", of=_BY_ADMIN).label("admin_count"),
                 _sum("total_cost", of=_BY_ADMIN).label("admin_cost"),
                 *(
+                    # Soru setleri aynı metni art arda sorar, önbellek oranını yükseltirdi.
+                    _sum(name, of=~_BY_ADMIN).label(name)
+                    for name in (
+                        "cacheable_input_tokens",
+                        "cached_input_tokens",
+                        "cache_write_tokens",
+                        "cache_saving",
+                    )
+                ),
+                *(
                     _sum(name).label(name)
                     for name in (
                         "input_tokens",
