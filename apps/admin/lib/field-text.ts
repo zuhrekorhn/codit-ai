@@ -1,5 +1,7 @@
 // Model bilgilerinin ekrandaki adları. Formlar, modelin sayfası ve işlem geçmişi buradan okur.
 // hint formda alanın altında yazar. Alanların adı sözleşmedekiyle aynıdır.
+import type { AdminModel } from "@codit/api-client";
+
 export const FIELD_TEXT = {
   display_name: {
     label: "Kullanıcının göreceği ad",
@@ -71,6 +73,17 @@ export const FIELD_TEXT = {
 export const LONG_INPUT_TEXT = {
   label: "Uzun girişte fiyat artıyor",
   hint: "Bazı sağlayıcılar çok uzun sohbette isteğin tamamını zamlı fiyattan ücretler. Fiyat sayfasında böyle bir zam yoksa işaretleme.",
+};
+
+// Bilinen modeller okunabildiyse adın altında bu yazar.
+export const KNOWN_NAME_HINT =
+  "Adı yaz ya da listeden seç, örneğin claude-opus-5-6. Tanınan modelin bilgileri kendiliğinden dolar.";
+
+export const PRICE_PAGES: Partial<Record<AdminModel["provider"], string>> = {
+  openai: "https://developers.openai.com/api/docs/pricing",
+  anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
+  google: "https://ai.google.dev/gemini-api/docs/pricing",
+  deepseek: "https://api-docs.deepseek.com/quick_start/pricing",
 };
 
 export const TOKEN_PRICE_NOTE =

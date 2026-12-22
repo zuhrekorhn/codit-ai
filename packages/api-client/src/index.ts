@@ -65,6 +65,7 @@ export type ImageOptions = MediaEstimate["options"];
 type ModelSchemas = ModelComponents["schemas"];
 export type ModelSummary = ModelSchemas["ModelSummary"];
 export type AdminModel = ModelSchemas["AdminModel"];
+export type KnownModel = ModelSchemas["KnownModel"];
 export type Problem = ModelSchemas["Problem"];
 export type PriceAmounts = ModelSchemas["PriceAmounts"];
 export type TryResult = ModelSchemas["TryResult"];

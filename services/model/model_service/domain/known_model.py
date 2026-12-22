@@ -21,6 +21,8 @@ class KnownModel:
     is_available: bool
     # Platform bu türde bir modeli bugün çalıştırabiliyor.
     is_supported: bool
+    # Katalogdaki yetenek adlarından bu modelde olanlar.
+    capabilities: tuple[str, ...]
     max_input_tokens: int | None
     max_output_tokens: int | None
     # Fiyat bilinmiyorsa ya da bizim fiyat alanlarımıza sığmıyorsa None.

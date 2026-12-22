@@ -1,5 +1,9 @@
 // Bir sağlayıcının modelleri ve her birinin bu ayki harcaması.
+import { Plus } from "lucide-react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+
+import { Button } from "@codit/ui/components/button";
 
 import { Entrance } from "@/app/entrance";
 import { LoadFailed } from "@/components/load-failed";
@@ -9,6 +13,7 @@ import { ProviderModels } from "@/components/provider-models";
 import { ProviderSwitch } from "@/components/provider-switch";
 import { loadAdmin } from "@/lib/admin";
 import { rangeText } from "@/lib/date-range";
+import { PROVIDERS } from "@/lib/model-form";
 import { PROVIDER_TEXT } from "@/lib/model-text";
 import { loadModels } from "@/lib/models";
 import { type Provider, providerSummary } from "@/lib/providers";
@@ -42,7 +47,19 @@ export default async function Page({ params }: PageProps<"/saglayicilar/[provide
       back={{ href: HREF, name: "Sağlayıcılara dön" }}
       title={title}
       badge={<ProviderStatus summary={summary} />}
-      actions={<ProviderSwitch provider={provider} models={summary.models} />}
+      actions={
+        <>
+          <ProviderSwitch provider={provider} models={summary.models} />
+          {canAdd(provider) && (
+            <Button asChild>
+              <Link href={`/modeller/yeni?saglayici=${provider}`}>
+                <Plus aria-hidden />
+                Model ekle
+              </Link>
+            </Button>
+          )}
+        </>
+      }
       description={provider === "fake" ? `${spent} Bu tutar gerçek para değil.` : spent}
     >
       {summary.models.length > 0 ? (
@@ -54,4 +71,6 @@ export default async function Page({ params }: PageProps<"/saglayicilar/[provide
   );
 }
 
+// Formun eklemediği sağlayıcılar: sahte modeller ve fal.
+const canAdd = (provider: Provider) => PROVIDERS.some((name) => name === provider);
 const isProvider = (value: string): value is Provider => Object.hasOwn(PROVIDER_TEXT, value);

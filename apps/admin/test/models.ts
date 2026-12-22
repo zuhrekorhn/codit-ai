@@ -1,5 +1,12 @@
 // Testlerin kullandığı örnek model.
-import type { AdminModel, AuditLog, Price, RoutingRule, SystemPrompt } from "@codit/api-client";
+import type {
+  KnownModel,
+  AdminModel,
+  AuditLog,
+  Price,
+  RoutingRule,
+  SystemPrompt,
+} from "@codit/api-client";
 
 const TIME = "2026-12-14T10:00:00Z";
 
@@ -141,3 +148,26 @@ export function systemPrompt(changes: Partial<SystemPrompt> = {}): SystemPrompt 
     ...changes,
   };
 }
+
+export const knownModel = (changes: Partial<KnownModel> = {}): KnownModel => ({
+  provider: "anthropic",
+  gateway_model_name: "anthropic/claude-opus-5-6",
+  kind: "text",
+  is_available: true,
+  is_supported: true,
+  capabilities: ["vision", "tools"],
+  max_input_tokens: 1_000_000,
+  max_output_tokens: 128_000,
+  price: {
+    input_per_mtok: 400_000_000,
+    output_per_mtok: 2_000_000_000,
+    cache_read_per_mtok: 20_000_000,
+    cache_write_per_mtok: 500_000_000,
+    unit: null,
+    unit_price: null,
+  } as KnownModel["price"],
+  price_changes_at: null,
+  has_off_peak_price: false,
+  catalog_model_id: null,
+  ...changes,
+});

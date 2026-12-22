@@ -29,6 +29,8 @@ LUNA = {
     "cache_read_input_token_cost_above_272k_tokens": 2e-08,
     "cache_creation_input_token_cost_above_272k_tokens": 2.5e-07,
     "search_context_cost_per_query": SEARCH,
+    "supports_vision": True,
+    "supports_function_calling": None,
     "max_input_tokens": 922000,
     "max_output_tokens": 128000.0,
 }
@@ -84,6 +86,7 @@ def test_iki_adla_yazilan_model_tek_satirda_fiyatiyla_doner(admin_client: TestCl
                 "kind": "text",
                 "is_available": True,
                 "is_supported": True,
+                "capabilities": ["vision", "web_search"],
                 "max_input_tokens": 922_000,
                 "max_output_tokens": 128_000,
                 "price": {

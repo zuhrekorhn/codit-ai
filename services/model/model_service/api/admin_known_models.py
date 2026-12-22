@@ -21,6 +21,7 @@ class KnownModelBody(BaseModel):
     kind: KnownKind | None
     is_available: bool
     is_supported: bool
+    capabilities: list[str]
     max_input_tokens: int | None
     max_output_tokens: int | None
     price: PriceAmountsBody | None
