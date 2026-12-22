@@ -10,11 +10,18 @@ const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const send = vi.fn<(request: Request) => Promise<Response>>();
+// İkinci kaynağın cevabı. Ayrı durur, testler böylece send'de yalnızca kaydetme isteğini görür.
+const secondPrice = vi.fn<(request: Request) => Promise<Response>>();
+const isSecondPrice = (request: Request) => request.url.includes("/second-price?");
 
 beforeEach(() => {
   vi.clearAllMocks();
   send.mockReset();
-  vi.stubGlobal("fetch", send);
+  secondPrice.mockReset();
+  secondPrice.mockImplementation(async () => Response.json({ price: null }));
+  vi.stubGlobal("fetch", (request: Request) =>
+    isSecondPrice(request) ? secondPrice(request) : send(request),
+  );
 });
 afterEach(cleanup);
 
@@ -342,6 +349,7 @@ test("bilinen modelin adı yazılınca form dolar, fiyat karşılaştırılmadan
   expect(screen.getByText(/Anthropic metin modeli tanındı/)).toBeDefined();
   expect(screen.getByText(/üst sınırı 1\.000\.000/)).toBeDefined();
   fireEvent.change(input("Düşünme ayarı"), { target: { value: "low" } });
+  await screen.findByLabelText(PRICE_CHECK);
   save();
   expect(screen.getByText(/bu kutuyu işaretle/)).toBeDefined();
   expect(document.activeElement).toBe(input(PRICE_CHECK));
@@ -372,6 +380,67 @@ test("bilinen modelin adı yazılınca form dolar, fiyat karşılaştırılmadan
       unit_price: null,
     },
   });
+});
+
+const priceAnswer = (changes: object = {}) =>
+  secondPrice.mockImplementation(async () =>
+    Response.json({ price: { ...OPUS.price, ...changes } }),
+  );
+
+test("fiyat iki kaynakta aynıysa kutu çıkmaz ve model kaydedilir", async () => {
+  priceAnswer();
+  send.mockResolvedValue(Response.json(model({ id: "m9" }), { status: 201 }));
+  typeName("claude-opus-5-6");
+  fireEvent.change(input("Düşünme ayarı"), { target: { value: "low" } });
+  save();
+  // Karşılaştırma bitmeden kaydedilmez.
+  expect(screen.getByText(/Birkaç saniye sonra yeniden kaydet/)).toBeDefined();
+
+  expect(await screen.findByText(/Fiyat iki kaynakta aynı/)).toBeDefined();
+  const { searchParams } = new URL(secondPrice.mock.calls[0]![0].url);
+  expect(Object.fromEntries(searchParams)).toEqual({
+    gateway_model_name: "anthropic/claude-opus-5-6",
+    kind: "text",
+  });
+  expect(screen.queryByLabelText(PRICE_CHECK)).toBeNull();
+  save();
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/modeller/m9"));
+});
+
+test("fiyat elle değiştirilince kutu çıkar, eski haline dönünce kalkar", async () => {
+  priceAnswer();
+  typeName("claude-opus-5-6");
+  await screen.findByText(/Fiyat iki kaynakta aynı/);
+
+  fireEvent.change(input("Okuma ücreti (giriş)"), { target: { value: "5" } });
+  expect(input(PRICE_CHECK)).toBeDefined();
+  expect(screen.getByText(/Fiyatı değiştirdin/)).toBeDefined();
+  fireEvent.change(input("Okuma ücreti (giriş)"), { target: { value: "4,00" } });
+  expect(screen.queryByLabelText(PRICE_CHECK)).toBeNull();
+});
+
+test("kaynaklar farklıysa yalnızca farklı ücretler yan yana görünür", async () => {
+  priceAnswer({ input_per_mtok: 500_000_000, cache_write_per_mtok: null });
+  typeName("claude-opus-5-6");
+
+  expect(await screen.findByLabelText(PRICE_CHECK)).toBeDefined();
+  const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+  expect(rows.map((row) => row.textContent!.replaceAll("\u00a0", " "))).toEqual([
+    "Okuma ücreti (giriş)4,00 $5,00 $",
+    "Önbelleğe yazma5,00 $yok",
+  ]);
+});
+
+test("ikinci kaynakta fiyat yoksa ya da kaynağa ulaşılamazsa kutu nedeniyle çıkar", async () => {
+  typeName("claude-opus-5-6");
+  expect(await screen.findByText(/ikinci kaynakta \(OpenRouter\) yok/)).toBeDefined();
+  expect(input(PRICE_CHECK)).toBeDefined();
+  cleanup();
+
+  secondPrice.mockImplementation(async () => problem(503, "service_unavailable"));
+  typeName("claude-opus-5-6");
+  expect(await screen.findByText(/OpenRouter\) şu an ulaşılamıyor/)).toBeDefined();
+  expect(input(PRICE_CHECK)).toBeDefined();
 });
 
 test("alandan çıkınca adın tamamı yazar, ad değişince önceki modelin fiyatı kalmaz", () => {
