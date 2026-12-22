@@ -1270,6 +1270,38 @@ paths:
             bir istekte kullanılmış (idempotency_key_reused).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
+  /v1/admin/eval-runs/estimate:
+    post:
+      operationId: adminEstimateEvalRun
+      summary: Sınavın tahmini tutarı (admin)
+      description: >
+        Hiçbir şey kaydetmez ve modele istek göndermez. Aynı setin aynı modelle ve aynı düşünme
+        ayarıyla bitmiş bir sınavı varsa en yenisinin token sayısı bugünkü fiyatla çarpılır.
+        Yoksa tutar soruların uzunluğundan kabaca hesaplanır. basis hangisinin kullanıldığını
+        söyler. Düşünme ayarının anlamı sınavı başlatan uçtaki gibidir.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eval_set, model_id]
+              properties:
+                eval_set: { type: string, minLength: 1, maxLength: 100, examples: [tr-general-v1] }
+                model_id: { type: string, format: uuid }
+                reasoning_effort:
+                  oneOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
+      responses:
+        "200":
+          description: Tahmini tutar.
+          content: { application/json: { schema: { $ref: "#/components/schemas/EvalEstimate" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422":
+          description: Set ya da model yok (validation_failed) ya da model metin modeli değil (kind_mismatch).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
   /v1/admin/eval-runs/{run_id}:
     parameters:
       - { $ref: "#/components/parameters/EvalRunId" }
@@ -1637,6 +1669,24 @@ components:
         reserved: { type: integer, minimum: 0, description: Bitmemiş çalıştırmaların max_cost değerinden henüz harcanmamış kısım. }
         monthly_limit: { type: integer, minimum: 0 }
         run_limit: { type: integer, minimum: 0, description: Bir çalıştırmanın max_cost değeri en fazla bu kadar olabilir. }
+
+    EvalEstimate:
+      type: object
+      description: Tutarlar USD mikro-cent.
+      required: [basis, estimated_cost, suggested_max_cost]
+      properties:
+        basis:
+          type: string
+          enum: [previous_run, rough]
+          description: Tahminin dayanağı. rough, önceki sınav olmadığı için tahminin kaba olduğunu söyler.
+        estimated_cost: { type: integer, minimum: 0 }
+        suggested_max_cost:
+          type: integer
+          minimum: 1
+          description: >
+            Sınavın yarıda kalmaması için önerilen max_cost. Tahminden yüksektir, çünkü her soru
+            sorulmadan önce en pahalı hali kadar yer ayrılır. Sunucunun çalıştırma sınırını
+            aşabilir, o zaman sınav bitmeden sınıra takılabilir.
 
     EvalRun:
       type: object

@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, insert, select, update
 
-from model_service.adapters.tables import eval_answers, eval_runs, models
+from model_service.adapters.tables import eval_answers, eval_runs, model_prices, models
 from model_service.config import ModelApiSettings
 from model_service.domain.eval_run import month_start
 
@@ -249,6 +249,55 @@ def test_seti_degisen_sinavin_cevaplari_yanlis_soruyla_gorunmez(
     run = admin_client.get(f"{URL}/{run_id}").json()
     assert run["scored"] is None
     assert run["counts"]["blind"] == 1
+
+
+def _estimate(client: TestClient, engine: Engine, **changes: Any) -> httpx2.Response:
+    body = {"eval_set": "tr-tasks-v1", "model_id": _model(engine), **changes}
+    return client.post(f"{URL}/estimate", json=body)
+
+
+def test_onceki_sinav_yoksa_tahmin_kabadir_ve_dusunmeyle_artar(
+    admin_client: TestClient, engine: Engine
+) -> None:
+    low = _estimate(admin_client, engine, reasoning_effort="low").json()
+    medium = _estimate(admin_client, engine, reasoning_effort="medium").json()
+
+    assert (low["basis"], medium["basis"]) == ("rough", "rough")
+    assert 0 < low["estimated_cost"] < medium["estimated_cost"]
+    assert low["suggested_max_cost"] > 2 * low["estimated_cost"]
+    assert admin_client.get(URL).json()["items"] == []
+
+
+def test_tahmin_onceki_sinavin_tokenini_bugunku_fiyatla_carpar(
+    admin_client: TestClient, engine: Engine
+) -> None:
+    run_id = _start(admin_client, engine, reasoning_effort="low").json()["id"]
+    questions = _questions("tr-tasks-v1")
+    # Cevapların tutarı bilerek yanlış, tahmin eski tutarı değil token sayısını kullanmalı.
+    tokens = {"input_tokens": 1_000_000, "output_tokens": 0, "cost": 7}
+    _answer(engine, run_id, questions[0]["id"], **tokens)
+    _answer(engine, run_id, questions[1]["id"], input_tokens=None, output_tokens=None)
+    assert _estimate(admin_client, engine, reasoning_effort="low").json()["basis"] == "rough"
+    with engine.begin() as connection:
+        done = {"status": "completed", "finished_at": datetime.now(UTC)}
+        connection.execute(update(eval_runs).values(**done))
+        price = connection.scalar(
+            select(model_prices.c.input_per_mtok).join(
+                eval_runs, eval_runs.c.price_id == model_prices.c.id
+            )
+        )
+
+    found = _estimate(admin_client, engine, reasoning_effort="low").json()
+
+    assert price
+    assert (found["basis"], found["estimated_cost"]) == ("previous_run", price * len(questions))
+    other = _estimate(admin_client, engine, reasoning_effort=None).json()
+    assert other["basis"] == "rough"
+
+
+def test_tahminde_gecersiz_alan_reddedilir(admin_client: TestClient, engine: Engine) -> None:
+    assert _field(_estimate(admin_client, engine, eval_set="yok")) == (422, "eval_set")
+    assert _field(_estimate(admin_client, engine, model_id=str(uuid.uuid4()))) == (422, "model_id")
 
 
 def test_liste_yeniden_eskiye_sayfalanir(admin_client: TestClient, engine: Engine) -> None:

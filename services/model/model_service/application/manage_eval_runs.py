@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from model_service.domain.eval_estimate import EvalEstimate, estimate
 from model_service.domain.eval_run import (
     EvalAnswer,
     EvalLimits,
@@ -39,16 +40,25 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-@dataclass(frozen=True)
-class StartRun:
-    """Yöneticinin isteği. Boş bırakılan alanların yerine o anki ayarlar geçer."""
+@dataclass(frozen=True, kw_only=True)
+class WantedRun:
+    """Yöneticinin seçtiği set, model ve düşünme ayarı."""
 
     eval_set: str
     model_id: uuid.UUID
-    max_cost: int
-    # Düşünme ayarı null olabildiği için "gönderilmedi" ayrıca söylenir.
+    # Düşünme ayarı null olabildiği için "gönderilmedi" ayrıca söylenir. O zaman katalogdaki geçer.
     catalog_effort: bool
     reasoning_effort: str | None
+
+    def effort_for(self, model: ManagedModel) -> str | None:
+        return model.reasoning_effort if self.catalog_effort else self.reasoning_effort
+
+
+@dataclass(frozen=True, kw_only=True)
+class StartRun(WantedRun):
+    """Başlatma isteği. Sürüm boşsa yayındaki prompt kullanılır."""
+
+    max_cost: int
     system_prompt_version: str | None
 
 
@@ -80,9 +90,7 @@ class ManageEvalRuns:
         return await self._runs.spending(month_start(self._clock()))
 
     async def start(self, actor: Actor, request: RunRequest, wanted: StartRun) -> EvalRun:
-        eval_set = find_set(self._sets.all(), wanted.eval_set)
-        if eval_set is None:
-            raise InvalidFieldError("eval_set")
+        eval_set = self._set(wanted.eval_set)
         if wanted.max_cost > self.limits.run:
             raise InvalidFieldError("max_cost")
         model = await self._text_model(wanted.model_id)
@@ -93,9 +101,7 @@ class ManageEvalRuns:
             model_id=model.id,
             gateway_model_name=model.gateway_model_name,
             price_id=model.current_price.id,
-            reasoning_effort=(
-                model.reasoning_effort if wanted.catalog_effort else wanted.reasoning_effort
-            ),
+            reasoning_effort=wanted.effort_for(model),
             system_prompt_version=await self._prompt_number(wanted.system_prompt_version),
             max_cost=wanted.max_cost,
         )
@@ -103,6 +109,17 @@ class ManageEvalRuns:
         return await self._runs.start(
             actor, request, run, since=since, monthly_limit=self.limits.monthly
         )
+
+    async def estimate(self, wanted: WantedRun) -> EvalEstimate:
+        eval_set = self._set(wanted.eval_set)
+        model = await self._text_model(wanted.model_id)
+        effort = wanted.effort_for(model)
+        # Cevap sınırı yalnızca metin modelinde doludur (tables.py, token_limits).
+        if model.max_output_tokens is None:
+            raise KindMismatchError
+        previous = await self._runs.last_answers(eval_set, model.id, effort)
+        price = model.current_price.for_tokens()
+        return estimate(eval_set, price, effort, model.max_output_tokens, previous)
 
     async def page(self, limit: int, before: RunPosition | None) -> list[EvalRun]:
         return await self._runs.page(limit, before)
@@ -124,6 +141,12 @@ class ManageEvalRuns:
 
     async def cancel(self, actor: Actor, run_id: uuid.UUID) -> EvalRun:
         return await self._runs.cancel(actor, run_id)
+
+    def _set(self, name: str) -> EvalSet:
+        found = find_set(self._sets.all(), name)
+        if found is None:
+            raise InvalidFieldError("eval_set")
+        return found
 
     async def _text_model(self, model_id: uuid.UUID) -> ManagedModel:
         try:

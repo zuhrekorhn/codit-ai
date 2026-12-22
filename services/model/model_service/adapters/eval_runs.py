@@ -15,6 +15,7 @@ from model_service.domain.eval_run import (
     EvalCounts,
     EvalRun,
     EvalRunNotFoundError,
+    EvalSet,
     EvalSpending,
     IdempotencyKeyReusedError,
     NewRun,
@@ -119,6 +120,26 @@ class SqlEvalRuns:
 
     async def answers(self, run_id: uuid.UUID) -> list[EvalAnswer]:
         query = select(eval_answers).where(_answers.run_id == run_id)
+        async with AsyncSession(self._engine) as session:
+            return [_answer(row) for row in await session.execute(query)]
+
+    async def last_answers(
+        self, eval_set: EvalSet, model_id: uuid.UUID, reasoning_effort: str | None
+    ) -> list[EvalAnswer]:
+        last = (
+            select(_runs.id)
+            .where(
+                _runs.set_digest == eval_set.digest,
+                _runs.eval_set == eval_set.name,
+                _runs.model_id == model_id,
+                _runs.reasoning_effort.is_not_distinct_from(reasoning_effort),
+                _runs.status == "completed",
+            )
+            .order_by(_runs.created_at.desc(), _runs.id.desc())
+            .limit(1)
+            .scalar_subquery()
+        )
+        query = select(eval_answers).where(_answers.run_id == last)
         async with AsyncSession(self._engine) as session:
             return [_answer(row) for row in await session.execute(query)]
 

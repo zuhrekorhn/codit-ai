@@ -13,7 +13,8 @@ from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from model_service.api.admin_common import CurrentActor, problems
-from model_service.application.manage_eval_runs import ManageEvalRuns, StartRun
+from model_service.application.manage_eval_runs import ManageEvalRuns, StartRun, WantedRun
+from model_service.domain.eval_estimate import Basis
 from model_service.domain.eval_run import (
     AnswerStatus,
     EvalAnswer,
@@ -118,11 +119,28 @@ class EvalRunListBody(BaseModel):
     next_cursor: str | None
 
 
-class StartRunBody(BaseModel):
+class EstimateRunBody(BaseModel):
     eval_set: str = Field(min_length=1, max_length=100)
     model_id: uuid.UUID
     # Gönderilmezse katalogdaki ayar geçerlidir. null gönderilirse modele ayar gitmez.
     reasoning_effort: ReasoningEffort | None = None
+
+    def wanted(self) -> WantedRun:
+        return WantedRun(
+            eval_set=self.eval_set,
+            model_id=self.model_id,
+            catalog_effort="reasoning_effort" not in self.model_fields_set,
+            reasoning_effort=self.reasoning_effort,
+        )
+
+
+class EvalEstimateBody(BaseModel):
+    basis: Basis
+    estimated_cost: int
+    suggested_max_cost: int
+
+
+class StartRunBody(EstimateRunBody):
     system_prompt_version: Annotated[str, Field(pattern=r"^v[1-9][0-9]*$")] | None = None
     max_cost: int = Field(gt=0, strict=True)
 
@@ -231,16 +249,23 @@ def admin_eval_runs_router(evals: ManageEvalRuns) -> APIRouter:
         body: StartRunBody,
     ) -> EvalRunBody:
         wanted = StartRun(
-            eval_set=body.eval_set,
-            model_id=body.model_id,
+            **vars(body.wanted()),
             max_cost=body.max_cost,
-            catalog_effort="reasoning_effort" not in body.model_fields_set,
-            reasoning_effort=body.reasoning_effort,
             system_prompt_version=body.system_prompt_version,
         )
         request = RunRequest(idempotency_key, body.request_hash())
         with problems():
             return _body(await evals.start(actor, request, wanted))
+
+    @router.post("/estimate", operation_id="adminEstimateEvalRun")
+    async def estimate_run(body: EstimateRunBody) -> EvalEstimateBody:
+        with problems():
+            found = await evals.estimate(body.wanted())
+        return EvalEstimateBody(
+            basis=found.basis,
+            estimated_cost=found.cost,
+            suggested_max_cost=found.suggested_max_cost,
+        )
 
     @router.get("/{run_id}", operation_id="adminGetEvalRun", responses=NOT_FOUND)
     async def get_run(run_id: uuid.UUID) -> EvalRunBody:
