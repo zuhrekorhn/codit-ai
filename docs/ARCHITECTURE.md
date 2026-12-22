@@ -35,7 +35,7 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
 
 Görsel ve video sağlayıcılarını (fal.ai ya da LiteLLM üzerinden bir görsel modeli) `media-jobs` çağırır. `model` servisi bu işlerde yalnızca katalog ve fiyat bilgisini verir. Yeni bir sağlayıcı, `media-jobs`'a yeni bir adapter olarak eklenir.
 
-Admin paneli ayrı bir servis değildir. Gateway üzerinden servislerin admin yetkisi isteyen uçlarını çağırır. Kullanıcı arayüzünden ayrı bir uygulamadır ve kendi adresinde açılır. Keycloak'ta da kendi istemcisi vardır, admin rolü arayüzlerden yalnızca onun token'ında yazar (ADR 0012). İki arayüzün ortak sunucu kodu `packages/bff`'te, ortak düğmeleri `packages/ui`'dedir.
+Admin paneli ayrı bir servis değildir. Gateway üzerinden servislerin admin yetkisi isteyen uçlarını çağırır. Kullanıcı arayüzünden ayrı bir uygulamadır ve kendi adresinde açılır. Keycloak'ta da kendi istemcisi vardır, admin rolü arayüzlerden yalnızca onun token'ında yazar (ADR 0012). İki arayüzün ortak sunucu kodu `packages/bff`'te, ortak düğmeleri `packages/ui`'de, cevabı biçimli gösteren kod `packages/markdown`'dadır.
 
 ## İletişim
 

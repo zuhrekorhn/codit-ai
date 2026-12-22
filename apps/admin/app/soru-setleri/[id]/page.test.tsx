@@ -41,6 +41,15 @@ async function open({ run, answers, sonuc }: Answers = {}) {
     if (pathname === `${RUN}/answers`) {
       return answers?.() ?? Response.json({ items: [evalAnswer()] });
     }
+    if (pathname === "/v1/admin/eval-runs") {
+      const items = [
+        evalRun(),
+        evalRun({ id: "r2", reasoning_effort: "none" }),
+        evalRun({ id: "r3", eval_set: "tr-tasks-v1" }),
+        evalRun({ id: "r4", status: "cancelled" }),
+      ];
+      return Response.json({ items, next_cursor: null });
+    }
     return Response.json({ items: [model({ id: "m1", display_name: "Luna" })] });
   };
   const params = Promise.resolve({ id: "r1" });
@@ -143,4 +152,15 @@ test("olmayan sınavın sayfası açılmaz", async () => {
   await expect(open({ run: () => problem(404, "not_found") })).rejects.toMatchObject({
     digest: expect.stringContaining("404"),
   });
+});
+
+test("yalnızca aynı setin bitmiş sınavlarıyla karşılaştırılır", async () => {
+  await open();
+
+  const choices = screen.getAllByRole<HTMLOptionElement>("option");
+  expect(choices.map(({ value }) => value)).toEqual(["r2"]);
+  expect(choices[0]!.textContent).toMatch(/^Luna, prompt v6, düşünme: Düşünmesin/);
+  const form = screen.getByRole("button", { name: "Karşılaştır" }).closest("form")!;
+  expect(form.getAttribute("action")).toBe("/soru-setleri/karsilastir");
+  expect(new FormData(form).get("aday")).toBe("r1");
 });

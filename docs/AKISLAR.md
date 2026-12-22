@@ -249,3 +249,17 @@ Sistem promptu, sohbetteki her cevabın başına eklenen ve modele nasıl davran
 İşlem geçmişinde her adım kimin yaptığıyla birlikte yazar.
 
 **Bakılacak dosyalar:** [prompt-screen.tsx](../apps/admin/components/prompt-screen.tsx), [new-prompt.tsx](../apps/admin/components/new-prompt.tsx), [managed_prompts.py](../services/model/model_service/adapters/managed_prompts.py), [eval_run.py](../scripts/eval_run.py)
+
+### Modelleri soru setiyle karşılaştırma
+
+Soru seti, modellere hep aynı biçimde sorduğum sorulardır. Hangi modelin ya da promptun daha iyi olduğuna bununla karar veriyorum.
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | "Soru setleri" sayfasında "Yeni sınav" düğmesine basar. Seti, promptun sürümünü, modelleri ve düşünme ayarlarını seçer. Her model için tahmini tutarı görür ve üst sınır yazar. | `model` tutarı modelin son sınavından ya da en uzun cevaptan hesaplar. Bir sınavın ve bir ayın harcama sınırı vardır. |
+| 2 | "Başlat" düğmesine basar. Listede her sınavın kaç soruyu bitirdiğini görür, isterse durdurur. | Soruları `model`'in worker'ı sorar. Sınır dolunca sınav durur. |
+| 3 | Biten sınavın sayfasında cevapları, puanları, süreyi ve tutarı görür. Karşılaştırmak için bugünkü seçeneğin sınavını seçer. | Yalnızca aynı setin bitmiş sınavları seçilebilir. |
+| 4 | "Cevapları okumaya başla" düğmesine basar. İki cevabı yan yana okur, hangisinin daha iyi olduğunu düğmeyle ya da 1, 2, 3 tuşlarıyla seçer. | Cevabın hangi modelden geldiği gizlidir ve taraflar sorudan soruya değişir. Her karar hemen kaydedilir, okuma sonra sürdürülebilir. |
+| 5 | Okumayı bitirir ve sonucu görür. | Kural kazananı söyler. Aday yeterince önde değilse bugünkü seçenek kalır. Eksik bir şey varsa karar yerine nedeni yazar. |
+
+**Bakılacak dosyalar:** [new-eval.tsx](../apps/admin/components/new-eval.tsx), [eval-reading.tsx](../apps/admin/components/eval-reading.tsx), [eval-verdict.tsx](../apps/admin/components/eval-verdict.tsx), [eval_decision.py](../services/model/model_service/domain/eval_decision.py)

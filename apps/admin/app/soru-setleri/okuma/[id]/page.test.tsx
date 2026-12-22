@@ -54,6 +54,7 @@ async function open(items: EvalReadingItem[], reply?: () => Response) {
     eval_set: "tr-tasks-v1",
     created_at: "2026-12-22T09:00:00Z",
     finished_at: null,
+    compared_runs: null,
     items,
   };
   servers.service = () => reply?.() ?? Response.json(reading);
@@ -147,4 +148,19 @@ test("olmayan okumanın sayfası açılmaz", async () => {
   await expect(open([], () => problem(404, "not_found"))).rejects.toMatchObject({
     digest: expect.stringContaining("404"),
   });
+});
+
+test("bitmiş okumadan sonuca gidilir", async () => {
+  const runs = { baseline_run_id: "r1", challenger_run_id: "r2" };
+  await open([], () =>
+    Response.json({
+      id: "o1",
+      finished_at: "2026-12-22T10:00:00Z",
+      compared_runs: runs,
+      items: [],
+    }),
+  );
+
+  const link = screen.getByRole("link", { name: "Sonucu gör" });
+  expect(link.getAttribute("href")).toBe("/soru-setleri/karsilastir?mevcut=r1&aday=r2");
 });

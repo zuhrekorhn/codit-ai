@@ -1,4 +1,5 @@
 // İki sınavın cevaplarını model adı gizliyken okuma sayfası.
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Alert } from "@codit/ui/components/alert";
@@ -9,7 +10,7 @@ import { LoadFailed } from "@/components/load-failed";
 import { Panel } from "@/components/panel";
 import { loadAdmin } from "@/lib/admin";
 import { loadEvalReading } from "@/lib/eval-runs";
-import { EVALS_HREF, READING_HREF } from "@/lib/eval-text";
+import { compareHref, EVALS_HREF, READING_HREF } from "@/lib/eval-text";
 
 const TITLE = "Cevapları oku";
 
@@ -44,7 +45,20 @@ export default async function Page({ params }: PageProps<"/soru-setleri/okuma/[i
       ) : reading.finished_at === null ? (
         <EvalReading reading={reading} />
       ) : (
-        <p className="text-sm">Bu okuma bitti, kararlar artık değişmez.</p>
+        <p className="text-sm">
+          Bu okuma bitti, kararlar artık değişmez.{" "}
+          {reading.compared_runs && (
+            <Link
+              href={compareHref(
+                reading.compared_runs.baseline_run_id,
+                reading.compared_runs.challenger_run_id,
+              )}
+              className="underline underline-offset-2"
+            >
+              Sonucu gör
+            </Link>
+          )}
+        </p>
       )}
     </Panel>
   );

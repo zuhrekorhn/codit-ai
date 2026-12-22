@@ -77,6 +77,7 @@ export type EvalBudget = ModelSchemas["EvalBudget"];
 export type EvalReading = ModelSchemas["EvalReading"];
 export type EvalReadingItem = ModelSchemas["EvalReadingItem"];
 export type EvalDecision = ModelSchemas["EvalDecision"];
+export type EvalComparison = ModelSchemas["EvalComparison"];
 export type EvalSet = ModelSchemas["EvalSet"];
 export type EvalEstimate = ModelSchemas["EvalEstimate"];
 // Sözleşme before ve after'ın alanlarını saymıyor. Üretici böyle bir nesneyi hep boş sanıyor.
