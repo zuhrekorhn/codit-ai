@@ -2008,7 +2008,7 @@ components:
         price_changes_at:
           type: [string, "null"]
           format: date-time
-          description: Sağlayıcının duyurduğu bir sonraki fiyat değişikliği.
+          description: price alanındaki ücretlerden birinin değişeceği, sağlayıcının duyurduğu ilk gün.
         has_off_peak_price: { type: boolean, description: Bazı saatlerde daha ucuz. price tam fiyattır. }
         closes_at:
           type: [string, "null"]

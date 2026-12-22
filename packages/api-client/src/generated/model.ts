@@ -1199,7 +1199,7 @@ export interface components {
             price: components["schemas"]["PriceAmounts"] | null;
             /**
              * Format: date-time
-             * @description Sağlayıcının duyurduğu bir sonraki fiyat değişikliği.
+             * @description price alanındaki ücretlerden birinin değişeceği, sağlayıcının duyurduğu ilk gün.
              */
             price_changes_at: string | null;
             /** @description Bazı saatlerde daha ucuz. price tam fiyattır. */
