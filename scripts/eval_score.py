@@ -20,12 +20,9 @@ from statistics import median
 from typing import Any
 
 from eval_run import RESULTS, SETS, dollars, load_questions, read_lines
+from model_service.domain.eval_decision import challenger_wins
+from model_service.domain.eval_run import READ_MARGIN
 from model_service.domain.eval_scoring import Score, score
-
-# Pahalı seçeneğin kazanması için gereken fark (docs/ROADMAP.md). Sınavdan önce yazıldı.
-# Soru sayısı farklı bir set kendi okuma farkını set.json'da read_margin ile söyler.
-SCORED_MARGIN = 11
-READ_MARGIN = 12
 
 Params = Mapping[str, Any]
 
@@ -65,13 +62,6 @@ def count_votes(pair: tuple[str, str], votes: Mapping[str, str]) -> tuple[int, i
 def read_margin(set_name: str) -> int:
     info = json.loads((SETS / set_name / "set.json").read_text(encoding="utf-8"))
     return int(info.get("read_margin", READ_MARGIN))
-
-
-def expensive_wins(scored_gap: int, read_gap: int, margin: int = READ_MARGIN) -> bool:
-    """Farklar pahalı seçeneğin lehine artıdır."""
-    by_score = scored_gap >= SCORED_MARGIN and read_gap > -margin
-    by_reading = read_gap >= margin and scored_gap > -SCORED_MARGIN
-    return by_score or by_reading
 
 
 def load_answers(folder: Path, run: str) -> dict[str, dict[str, Any]]:
@@ -120,7 +110,7 @@ def compare(
     )
     if len(votes) < blind_count or any(item.missing or item.review for item in scores):
         return text + "Karar için cevapsız, bakılacak ya da okunmamış soru kalmamalı.\n"
-    winner = pair[1] if expensive_wins(scored_gap, second - first, margin) else pair[0]
+    winner = pair[1] if challenger_wins(scored_gap, second - first, margin) else pair[0]
     return text + f"Kurala göre seçilen: {winner}\n"
 
 

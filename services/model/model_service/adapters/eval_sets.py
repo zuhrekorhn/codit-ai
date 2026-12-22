@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from functools import cached_property
 from pathlib import Path
 
-from model_service.domain.eval_run import EvalSet
+from model_service.domain.eval_run import READ_MARGIN, EvalSet
 
 
 class FileEvalSets:
@@ -27,4 +27,6 @@ def _read(folder: Path) -> EvalSet:
     # Satır sonu sistemden sisteme değişmesin diye özet metinden hesaplanır.
     text = (folder / "questions.jsonl").read_text(encoding="utf-8")
     questions = tuple(json.loads(line) for line in text.splitlines())
-    return EvalSet(folder.name, hashlib.sha256(text.encode()).hexdigest(), questions)
+    info = json.loads((folder / "set.json").read_text(encoding="utf-8"))
+    digest = hashlib.sha256(text.encode()).hexdigest()
+    return EvalSet(folder.name, digest, questions, info.get("read_margin", READ_MARGIN))

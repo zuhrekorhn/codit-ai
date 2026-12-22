@@ -1,6 +1,7 @@
 """Kör okumaların PostgreSQL'deki hali (ports/eval_readings.py)."""
 
 import uuid
+from collections.abc import Collection
 
 from codit_platform.audit import write_audit_log
 from sqlalchemy import func, or_, select, update
@@ -20,6 +21,7 @@ from model_service.domain.eval_reading import (
     EvalReadingFinishedError,
     EvalReadingNotFoundError,
     EvalReadingReversedError,
+    Judged,
     JudgedAnswer,
 )
 from model_service.domain.managed_model import Actor
@@ -47,22 +49,22 @@ class SqlEvalReadings:
                 after = {name: str(run_id) for name, run_id in runs.items()}
                 await _audit(session, actor, "eval_reading.started", new_id, after)
                 return await _one(session, new_id)
-            same = select(_readings.id, _readings.baseline_run_id).where(
-                or_(
-                    (_readings.baseline_run_id == baseline)
-                    & (_readings.challenger_run_id == challenger),
-                    (_readings.baseline_run_id == challenger)
-                    & (_readings.challenger_run_id == baseline),
-                )
-            )
-            earlier = (await session.execute(same)).one()
-            if earlier.baseline_run_id != baseline:
-                raise EvalReadingReversedError
-            return await _one(session, earlier.id)
+            earlier = await _between(session, baseline, challenger)
+            if earlier is None:
+                raise EvalReadingNotFoundError
+            return earlier
 
     async def one(self, reading_id: uuid.UUID) -> EvalReading:
         async with AsyncSession(self._engine) as session:
             return await _one(session, reading_id)
+
+    async def between(self, baseline: uuid.UUID, challenger: uuid.UUID) -> EvalReading | None:
+        async with AsyncSession(self._engine) as session:
+            return await _between(session, baseline, challenger)
+
+    async def judged(self, run_ids: Collection[uuid.UUID]) -> Judged:
+        async with AsyncSession(self._engine) as session:
+            return await _judged(session, run_ids)
 
     async def decide(
         self, actor: Actor, reading_id: uuid.UUID, decision: ChoiceMade | AnswerJudged
@@ -120,6 +122,24 @@ async def _is_finished(session: AsyncSession, reading_id: uuid.UUID) -> bool:
     return row.finished_at is not None
 
 
+async def _between(
+    session: AsyncSession, baseline: uuid.UUID, challenger: uuid.UUID
+) -> EvalReading | None:
+    first, second = _readings.baseline_run_id, _readings.challenger_run_id
+    query = select(_readings.id, first).where(
+        or_(
+            (first == baseline) & (second == challenger),
+            (first == challenger) & (second == baseline),
+        )
+    )
+    row = (await session.execute(query)).one_or_none()
+    if row is None:
+        return None
+    if row.baseline_run_id != baseline:
+        raise EvalReadingReversedError
+    return await _one(session, row.id)
+
+
 async def _one(session: AsyncSession, reading_id: uuid.UUID) -> EvalReading:
     row = (
         await session.execute(select(eval_readings).where(_readings.id == reading_id))
@@ -129,8 +149,6 @@ async def _one(session: AsyncSession, reading_id: uuid.UUID) -> EvalReading:
     choices = await session.execute(
         select(_choices.question_id, _choices.choice).where(_choices.reading_id == reading_id)
     )
-    runs = (row.baseline_run_id, row.challenger_run_id)
-    verdicts = await session.execute(select(eval_verdicts).where(_verdicts.run_id.in_(runs)))
     return EvalReading(
         id=row.id,
         baseline_run_id=row.baseline_run_id,
@@ -138,11 +156,22 @@ async def _one(session: AsyncSession, reading_id: uuid.UUID) -> EvalReading:
         created_at=row.created_at,
         finished_at=row.finished_at,
         choices={item.question_id: item.choice for item in choices},
-        judged={
-            (item.run_id, item.question_id): JudgedAnswer(item.verdict, item.reading_id)
-            for item in verdicts
-        },
+        judged=await _judged(session, (row.baseline_run_id, row.challenger_run_id)),
     )
+
+
+async def _judged(session: AsyncSession, run_ids: Collection[uuid.UUID]) -> Judged:
+    query = (
+        select(eval_verdicts, _readings.finished_at)
+        .join(eval_readings, _readings.id == _verdicts.reading_id)
+        .where(_verdicts.run_id.in_(run_ids))
+    )
+    return {
+        (row.run_id, row.question_id): JudgedAnswer(
+            row.verdict, row.reading_id, row.finished_at is not None
+        )
+        for row in await session.execute(query)
+    }
 
 
 async def _audit(

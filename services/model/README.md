@@ -176,6 +176,10 @@ Setteki bazı soruların tek bir doğru cevabı yoktur, iki modelin cevabını y
 
 Kararlar `finish` çağrılana kadar değişebilir. Sonucu görmek için okumanın bitmesi gerekir, ondan sonra kararlar değişmez. Cevapsız sorusu olan sınav okunmaz, çünkü ondan karar çıkmazdı. Tablolar [SCHEMA.md](SCHEMA.md) dosyasındadır.
 
+### İki sınavı karşılaştırmak
+
+`GET /v1/admin/eval-comparisons` iki sınavın sayılarını yan yana koyar ve hangisinin seçileceğini söyler. Bir taraf bugünkü seçenek, öbürü adaydır. Aday farkı kanıtlayamazsa bugünkü seçenek kalır. Kural `domain/eval_decision.py` dosyasındadır, `scripts/eval_score.py` de aynı kuralı kullanır. Bitmemiş sınav, bitirilmemiş okuma ya da elle bakılacak cevap varken kazanan boş döner ve nedeni yazar.
+
 ### Tutar sınırı
 
 `chat`, kredisi azalan üye için tahmini bir tutar sınırıyla (`max_cost`) isteyebilir. Uç o tutara sığan en uzun cevabı döner. 1.000 token'lık cevap da sığmıyorsa `422 cost_limit_too_low` döner. Yedek model pahalı olduğu için sığmıyorsa o istekte kullanılmaz. Hesap `domain/pricing.py`'deki `affordable_output` fonksiyonundadır.

@@ -33,6 +33,7 @@ from model_service.adapters.spendings import RedisSpendings
 from model_service.adapters.system_prompts import SqlLivePrompt
 from model_service.adapters.tables import audit_logs
 from model_service.adapters.try_events import SqlTryEvents
+from model_service.api.admin_eval_comparisons import admin_eval_comparisons_router
 from model_service.api.admin_eval_readings import admin_eval_readings_router
 from model_service.api.admin_eval_runs import admin_eval_runs_router, admin_eval_sets_router
 from model_service.api.admin_models import admin_models_router
@@ -49,6 +50,7 @@ from model_service.api.media import media_router
 from model_service.api.models import models_router
 from model_service.application.browse_models import BrowseModels
 from model_service.application.cancel_completion import CancelCompletion
+from model_service.application.compare_evals import CompareEvals
 from model_service.application.completion_spending import ReadSpending
 from model_service.application.create_completion import CreateCompletion
 from model_service.application.estimate_completion import EstimateCompletion
@@ -147,8 +149,11 @@ def create_app(
     )
     app.include_router(admin_eval_sets_router(evals))
     app.include_router(admin_eval_runs_router(evals))
-    readings = ReadEvals(eval_sets, eval_runs, SqlEvalReadings(engine))
-    app.include_router(admin_eval_readings_router(readings))
+    eval_readings = SqlEvalReadings(engine)
+    read_evals = ReadEvals(eval_sets, eval_runs, eval_readings)
+    app.include_router(admin_eval_readings_router(read_evals))
+    compare_evals = CompareEvals(read_evals, eval_readings)
+    app.include_router(admin_eval_comparisons_router(compare_evals, evals.scored))
     app.include_router(
         audit_logs_router(engine, audit_logs, "/v1/admin/model/audit-logs", topics=AUDIT_TOPICS)
     )

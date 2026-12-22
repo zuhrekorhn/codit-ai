@@ -16,6 +16,7 @@ from model_service.domain.eval_reading import (
 from model_service.domain.eval_run import (
     EvalRun,
     EvalRunNotFoundError,
+    EvalSet,
     EvalSetChangedError,
     asked_set,
 )
@@ -39,15 +40,20 @@ class ReadEvals:
         self._readings = readings
 
     async def start(self, actor: Actor, baseline: uuid.UUID, challenger: uuid.UUID) -> OpenReading:
+        first, second, _ = await self.pair(baseline, challenger)
+        check_complete(first)
+        check_complete(second)
+        return await self._opened(await self._readings.start(actor, first.id, second.id))
+
+    async def pair(
+        self, baseline: uuid.UUID, challenger: uuid.UUID
+    ) -> tuple[EvalRun, EvalRun, EvalSet]:
+        """Karşılaştırılabilen iki sınav ve ikisine de sorulan set."""
         first = await self._run(baseline, "baseline_run_id")
         second = await self._run(challenger, "challenger_run_id")
         if first.id == second.id or first.eval_set != second.eval_set:
             raise InvalidFieldError("challenger_run_id")
-        for run in (first, second):
-            check_complete(run)
-            if asked_set(run, self._sets.all()) is None:
-                raise EvalSetChangedError
-        return await self._opened(await self._readings.start(actor, first.id, second.id))
+        return first, second, self._asked(first, second)
 
     async def one(self, reading_id: uuid.UUID) -> OpenReading:
         return await self._opened(await self._readings.one(reading_id))
@@ -78,12 +84,16 @@ class ReadEvals:
         except EvalRunNotFoundError:
             raise InvalidFieldError(field) from None
 
-    async def _opened(self, reading: EvalReading) -> OpenReading:
-        run_ids = (reading.baseline_run_id, reading.challenger_run_id)
-        first, second = [await self._runs.one(run_id) for run_id in run_ids]
+    def _asked(self, first: EvalRun, second: EvalRun) -> EvalSet:
         eval_set = asked_set(first, self._sets.all())
         if eval_set is None or second.set_digest != eval_set.digest:
             raise EvalSetChangedError
+        return eval_set
+
+    async def _opened(self, reading: EvalReading) -> OpenReading:
+        run_ids = (reading.baseline_run_id, reading.challenger_run_id)
+        first, second = [await self._runs.one(run_id) for run_id in run_ids]
+        eval_set = self._asked(first, second)
         answers = {
             run_id: {answer.question_id: answer for answer in await self._runs.answers(run_id)}
             for run_id in run_ids

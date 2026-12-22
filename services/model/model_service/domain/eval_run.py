@@ -17,6 +17,7 @@ type RunStatus = Literal["queued", "running", "completed", "budget_reached", "ca
 type AnswerStatus = Literal["asking", "answered", "failed"]
 type Outcome = Literal["correct", "wrong", "unknown", "review"]
 type Scoring = Literal["rules", "number", "choice", "fact", "blind"]
+READ_MARGIN = 12
 ACTIVE: tuple[RunStatus, ...] = ("queued", "running")
 
 # Süreç cevap gelmeden ölürse sorunun hata kodu.
@@ -50,6 +51,8 @@ class EvalSet:
     # Soru dosyasının özeti. Çalıştırma sırasında dosya değişirse anlaşılır.
     digest: str
     questions: tuple[Mapping[str, Any], ...]
+    # Adayın kazanması için okunan sorularda gereken fark. Soru sayısı farklı set kendisi söyler.
+    read_margin: int = READ_MARGIN
 
     @property
     def blind_count(self) -> int:
@@ -118,6 +121,11 @@ class EvalRun:
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
+
+    @property
+    def is_complete(self) -> bool:
+        """Bütün sorular cevaplandı mı? Eksik sınavdan karar çıkmaz."""
+        return self.status == "completed" and self.counts.failed == 0
 
 
 @dataclass(frozen=True)

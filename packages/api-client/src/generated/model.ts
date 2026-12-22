@@ -671,6 +671,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/eval-comparisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * İki sınavı karşılaştırır ve kazananı söyler (admin)
+         * @description baseline bugünkü seçenek, challenger adaydır. Aday, farkı kanıtlayamazsa bugünkü seçenek kalır. Kuralı domain/eval_decision.py'dedir. Aday, puanlanan sorularda scored_margin ya da okunan sorularda read_margin kadar öndeyse ve öbür bölümde aynı farkla geride değilse kazanır.
+         *     Eksik bir şey varsa winner null olur ve nedeni blockers içinde yazar. Okuma bitirilene kadar okumanın sonucu da elle verilen puanlar da cevaba girmez.
+         */
+        get: operations["adminCompareEvalRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/eval-readings": {
         parameters: {
             query?: never;
@@ -1080,7 +1101,51 @@ export interface components {
              * @description Okuma bitirilmediyse null.
              */
             finished_at: string | null;
+            /** @description Okunan iki sınav. Okuma bitirilene kadar null olur. */
+            compared_runs: {
+                /** Format: uuid */
+                baseline_run_id: string;
+                /** Format: uuid */
+                challenger_run_id: string;
+            } | null;
             items: components["schemas"]["EvalReadingItem"][];
+        };
+        EvalComparison: {
+            eval_set: string;
+            baseline: components["schemas"]["EvalStanding"];
+            challenger: components["schemas"]["EvalStanding"];
+            /** @description Puanlanan sorularda kazandıran fark. */
+            scored_margin: number;
+            /** @description Okunan sorularda kazandıran fark. */
+            read_margin: number;
+            reading: components["schemas"]["EvalReadingProgress"] | null;
+            /** @description Kararın neden verilemediği. incomplete, bir sınavın bitmediğini ya da cevapsız sorusu olduğunu; unread, okumanın başlamadığını ya da bitirilmediğini; review, elle bakılacak cevap kaldığını söyler. */
+            blockers: ("incomplete" | "unread" | "review")[];
+            /** @enum {string|null} */
+            winner: "baseline" | "challenger" | null;
+        };
+        /** @description Sınav ve elle verilen puanlar da eklendikten sonraki sayıları. */
+        EvalStanding: {
+            run: components["schemas"]["EvalRun"];
+            correct: number;
+            invented: number;
+            unknown: number;
+            /** @description Hâlâ elle bakılacak cevap sayısı. */
+            review: number;
+        };
+        EvalReadingProgress: {
+            /** Format: uuid */
+            id: string;
+            item_count: number;
+            decided_count: number;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** @description Kaç soruda hangi tarafın cevabının seçildiği. Okuma bitirilene kadar null olur. */
+            votes: {
+                baseline: number;
+                challenger: number;
+                equal: number;
+            } | null;
         };
         EvalReadingItem: {
             id: string;
@@ -2905,6 +2970,49 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             /** @description Set ya da model yok (validation_failed) ya da model metin modeli değil (kind_mismatch). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminCompareEvalRuns: {
+        parameters: {
+            query: {
+                baseline_run_id: string;
+                challenger_run_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Karşılaştırma. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalComparison"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Setin dosyası sınavlardan sonra değişmiş (eval_set_changed) ya da iki sınavın okuması ters rollerle açılmış (eval_reading_reversed). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sınavlardan biri yok, ikisi aynı ya da setleri farklı (validation_failed). */
             422: {
                 headers: {
                     [name: string]: unknown;

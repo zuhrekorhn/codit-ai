@@ -1,33 +1,17 @@
-"""scripts/eval_score.py betiğinin testleri: okuma kararları ve kazanma kuralı."""
+"""scripts/eval_score.py betiğinin testleri: okuma kararları.
+
+Kazanma kuralının testleri services/model/tests/test_eval_decision.py dosyasında.
+"""
 
 import json
 from pathlib import Path
 
 import eval_score as script
-import pytest
-
-
-@pytest.mark.parametrize(
-    ("scored", "read", "wins"),
-    [
-        (11, 0, True),
-        (10, 11, False),
-        (0, 12, True),
-        (11, -11, True),
-        (11, -12, False),
-        (-11, 12, False),
-        (-10, 12, True),
-    ],
-)
-def test_pahali_secenek_yalnizca_yazili_farkla_kazanir(scored: int, read: int, wins: bool) -> None:
-    assert script.expensive_wins(scored, read) is wins
 
 
 def test_set_kendi_okuma_farkini_soyleyebilir() -> None:
     assert script.read_margin("tr-general-v1") == 12
     assert script.read_margin("tr-tasks-v1") == 13
-    assert not script.expensive_wins(0, 12, 13)
-    assert script.expensive_wins(0, 13, 13)
 
 
 def test_okuma_kararlari_hangi_tarafta_oldugu_cozulerek_sayilir(tmp_path: Path) -> None:

@@ -46,6 +46,11 @@ class JudgedAnswer:
 
     verdict: Verdict
     reading_id: uuid.UUID
+    # Okuma bitti mi? Bitmeden puan sonuca girmez, yoksa okuyan ara sonucu görürdü.
+    is_final: bool
+
+
+type Judged = Mapping[tuple[uuid.UUID, str], JudgedAnswer]
 
 
 @dataclass(frozen=True)
@@ -58,7 +63,7 @@ class EvalReading:
     # Okunarak puanlanan soruların kararları.
     choices: Mapping[str, Choice]
     # İki sınavın elle puanlanmış cevapları, sınav ve soru kimliğine göre.
-    judged: Mapping[tuple[uuid.UUID, str], JudgedAnswer]
+    judged: Judged
 
     def challenger_is_left(self, question_id: str) -> bool:
         """Karışık görünür ama aynı soru için hep aynıdır."""
@@ -96,7 +101,7 @@ class ReadingItem:
 
 
 def check_complete(run: EvalRun) -> None:
-    if run.status != "completed" or run.counts.failed > 0:
+    if not run.is_complete:
         raise EvalRunIncompleteError
 
 
