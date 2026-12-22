@@ -91,7 +91,7 @@ export function EditModel({ model }: { model: AdminModel }) {
                 />
               </>
             )}
-            <CapabilityFields selected={model.capabilities}>
+            <CapabilityFields selected={model.capabilities} error={errors.capabilities}>
               {unknown.length > 0 && (
                 <p className="w-full text-muted-foreground">
                   Aynı kalacak diğer yetenekler: {unknown.join(", ")}

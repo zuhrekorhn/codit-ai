@@ -261,6 +261,7 @@ def price_from_row(row: Row[Any]) -> Price:
             long_output_per_mtok=row.long_output_per_mtok,
             long_cache_read_per_mtok=row.long_cache_read_per_mtok,
             long_cache_write_per_mtok=row.long_cache_write_per_mtok,
+            web_search_per_call=row.web_search_per_call,
         ),
         valid_from=row.valid_from,
         created_by=row.created_by,

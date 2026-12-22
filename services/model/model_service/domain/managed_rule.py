@@ -5,8 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from model_service.domain.managed_model import KindMismatchError
-from model_service.domain.model_change import InvalidFieldError
+from model_service.domain.managed_model import InvalidFieldError, KindMismatchError
 from model_service.domain.selection import ModelKind, ModelStatus
 
 # Kuralı olmayan görev türleri default'a, misafir mesajları trial'a düşer.

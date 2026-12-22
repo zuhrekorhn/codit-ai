@@ -120,6 +120,11 @@ function PriceCard({ model }: { model: AdminModel }) {
             <Figure name={FIELD_TEXT.cache_write_per_mtok.label}>
               {cachePrice(price.cache_write_per_mtok)}
             </Figure>
+            <Figure name={FIELD_TEXT.web_search_per_call.label}>
+              {price.web_search_per_call == null
+                ? "Fiyatı girilmedi"
+                : `${usdText(price.web_search_per_call)} (arama başına)`}
+            </Figure>
           </>
         )}
       </Figures>

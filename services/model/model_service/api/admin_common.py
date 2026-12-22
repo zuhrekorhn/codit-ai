@@ -11,6 +11,7 @@ from fastapi import Depends
 from model_service.domain.managed_model import (
     Actor,
     GatewayModelTakenError,
+    InvalidFieldError,
     KindMismatchError,
     ModelCodeTakenError,
     ModelNotFoundError,
@@ -23,7 +24,6 @@ from model_service.domain.managed_rule import (
 from model_service.domain.model_change import (
     FieldLockedError,
     ImageOptionsIncompleteError,
-    InvalidFieldError,
     ModelInUseError,
 )
 from model_service.domain.model_try import TryUnavailableError

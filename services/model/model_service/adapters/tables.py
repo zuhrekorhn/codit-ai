@@ -130,6 +130,8 @@ model_prices = Table(
     Column("long_output_per_mtok", BigInteger),
     Column("long_cache_read_per_mtok", BigInteger),
     Column("long_cache_write_per_mtok", BigInteger),
+    # Bir web aramasının fiyatı.
+    Column("web_search_per_call", BigInteger),
     Column("unit", Text),
     Column("unit_price", BigInteger),
     Column("valid_from", DateTime(timezone=True), nullable=False),
@@ -164,6 +166,11 @@ model_prices = Table(
         "long_above_tokens > 0 AND long_input_per_mtok >= 0 AND long_output_per_mtok >= 0"
         " AND long_cache_read_per_mtok >= 0 AND long_cache_write_per_mtok >= 0",
         name="long_not_negative",
+    ),
+    # Arama fiyatı yalnızca token fiyatıyla olur.
+    CheckConstraint(
+        "web_search_per_call IS NULL OR (input_per_mtok IS NOT NULL AND web_search_per_call >= 0)",
+        name="web_search",
     ),
 )
 

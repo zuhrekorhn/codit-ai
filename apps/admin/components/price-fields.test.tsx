@@ -27,6 +27,8 @@ test("yazılan fiyat kaydetmeden önce özetlenir", () => {
 
   write("Önbellekten okuma", "0,3");
   expect(summary()).toMatch(/Önbellekten okuma: 0,30 \$/);
+  write("İnternette arama", "0,01");
+  expect(summary()).toMatch(/İnternette arama başına 0,01 \$/);
   // Yanlış yazılan fiyatın eski özeti ekranda kalmaz.
   write("Okuma ücreti (giriş)", "3.5");
   expect(summary()).toMatch(/Okuma ve yazma ücretini yazınca/);

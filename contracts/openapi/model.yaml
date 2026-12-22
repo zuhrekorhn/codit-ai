@@ -136,7 +136,7 @@ paths:
         Fiyat modelin türüne ve geçidine uymalıdır, uymazsa 422 kind_mismatch:
         - Metin modeli (litellm): token fiyatı.
         - LiteLLM'deki görsel modeli: token fiyatı, yalnızca input_per_mtok ve output_per_mtok.
-          Önbellek ve long_ fiyatları null olur, çünkü görselin tutarında kullanılmazlar.
+          Önbellek, long_ ve arama fiyatları null olur, çünkü görselin tutarında kullanılmazlar.
         - fal'daki görsel modeli: unit = image. fal'daki video modeli: unit = video_second.
         Geçit değişmediği için bir modelin bütün fiyatları aynı türdedir.
 
@@ -215,6 +215,10 @@ paths:
 
         reasoning_effort null gönderilirse ayar boşaltılır, hiç gönderilmezse aynı kalır.
         Görsel ve video modelinde yalnızca null olabilir (422 validation_failed).
+
+        web_search yeteneği modelin internette aramasını açar. Yalnızca OpenAI'ın metin
+        modelinde ve şu anki fiyatında web_search_per_call dolu olan modelde seçilebilir,
+        yoksa 422 validation_failed (alan capabilities). Kaldırmak aramayı kapatır.
       security: [{ userBearer: [] }]
       requestBody:
         required: true
@@ -478,9 +482,11 @@ paths:
         Fiyat modelin türüne ve geçidine uymalıdır, uymazsa 422 kind_mismatch:
         - Metin modeli (litellm): token fiyatı.
         - LiteLLM'deki görsel modeli: token fiyatı, yalnızca input_per_mtok ve output_per_mtok.
-          Önbellek ve long_ fiyatları null olur, çünkü görselin tutarında kullanılmazlar.
+          Önbellek, long_ ve arama fiyatları null olur, çünkü görselin tutarında kullanılmazlar.
         - fal'daki görsel modeli: unit = image. fal'daki video modeli: unit = video_second.
         Geçit değişmediği için bir modelin bütün fiyatları aynı türdedir.
+
+        Modelin web_search yeteneği varsa web_search_per_call boş olamaz (422 validation_failed).
 
         Aynı anda başlayan bir fiyat varsa 409 price_exists.
       security: [{ userBearer: [] }]
@@ -1217,7 +1223,8 @@ components:
         hesaplanır, tam sınırdaki istek normal fiyattadır. long_above_tokens,
         long_input_per_mtok ve long_output_per_mtok ya birlikte doludur ya birlikte
         null'dır, long_ önbellek fiyatları ancak onlarla birlikte olabilir. Zam yoksa
-        hepsi null'dır. İstekte gönderilmeyen long_ alanı null sayılır, cevapta hepsi gelir.
+        hepsi null'dır. İstekte gönderilmeyen long_ alanı ve web_search_per_call null sayılır,
+        cevapta hepsi gelir.
       required: [input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, unit, unit_price]
       properties:
         input_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
@@ -1229,6 +1236,7 @@ components:
         long_output_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         long_cache_read_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         long_cache_write_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
+        web_search_per_call: { type: [integer, "null"], format: int64, minimum: 0, description: "Bir web aramasının fiyatı. Aramanın getirdiği metin ayrıca giriş token'ı olarak ücretlenir. Uzun girişte zamlanmaz." }
         unit: { type: [string, "null"], enum: [image, video_second, null] }
         unit_price: { type: [integer, "null"], format: int64, minimum: 0 }
       oneOf:
@@ -1251,6 +1259,7 @@ components:
             long_output_per_mtok: { type: "null" }
             long_cache_read_per_mtok: { type: "null" }
             long_cache_write_per_mtok: { type: "null" }
+            web_search_per_call: { type: "null" }
             unit: { type: string }
             unit_price: { type: integer, format: int64 }
 

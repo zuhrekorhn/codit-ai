@@ -20,6 +20,7 @@ TOKEN_PRICE = {
     "long_output_per_mtok": None,
     "long_cache_read_per_mtok": None,
     "long_cache_write_per_mtok": None,
+    "web_search_per_call": None,
     "unit": None,
     "unit_price": None,
 }
@@ -200,6 +201,8 @@ def test_fiyat_modelin_turune_uymali(
         (TEXT | {"display_name": "a\x00b"}, "display_name"),
         (TEXT | {"gateway_model_name": ""}, "gateway_model_name"),
         (TEXT | {"capabilities": ["vision", "vision"]}, "capabilities"),
+        # Arama fiyatı girilmeden arama açılamaz.
+        (TEXT | {"capabilities": ["web_search"]}, "capabilities"),
         (TEXT | {"gateway": "fal"}, "gateway"),
         (IMAGE | {"gateway": "litellm"}, "gateway"),
         (TEXT | {"context_window": None}, "context_window"),

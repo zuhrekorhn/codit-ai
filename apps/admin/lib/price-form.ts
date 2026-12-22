@@ -10,6 +10,7 @@ const FIELDS = [
   { name: "output_per_mtok", isRequired: true },
   { name: "cache_read_per_mtok", isRequired: false },
   { name: "cache_write_per_mtok", isRequired: false },
+  { name: "web_search_per_call", isRequired: false },
 ] as const;
 
 // Uzun girişte zamlanan fiyat. Formda yalnızca LONG_INPUT işaretliyse okunur.

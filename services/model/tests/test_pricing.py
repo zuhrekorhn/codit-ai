@@ -153,6 +153,13 @@ def test_tutar_planlanmis_zamma_da_yeter() -> None:
     assert affordable_output(100, prices, max_cost=180_000, limit=4_096) == 50
 
 
+def test_arama_fiyati_uzun_giriste_de_aynidir() -> None:
+    long = LongInputPrice(1_000, 600_000_000, 2_250_000_000, None, None)
+    price = replace(_price(3, 15), long_input=long, web_search_per_call=1_000_000)
+
+    assert price.for_input(1_001).web_search_per_call == 1_000_000
+
+
 def test_cikisi_ucretsiz_modelde_sinir_uzunluktur() -> None:
     assert affordable_output(100, (_price(3, 0),), max_cost=30_000, limit=4_096) == 4_096
 

@@ -9,6 +9,7 @@ export const TOKEN_PRICE = {
   output_per_mtok: 1_500_000_000,
   cache_read_per_mtok: null,
   cache_write_per_mtok: null,
+  web_search_per_call: null,
   unit: null,
   unit_price: null,
 };

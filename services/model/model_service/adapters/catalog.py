@@ -79,4 +79,5 @@ def _price(row: Row[Any]) -> TokenPrice:
         row.cache_write_per_mtok,
         row.valid_from,
         long,
+        row.web_search_per_call,
     )

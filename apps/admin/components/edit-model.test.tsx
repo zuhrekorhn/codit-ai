@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { model } from "@/test/models";
+import { model, price } from "@/test/models";
 
 import { EditModel } from "./edit-model";
 import { ModelScreen } from "./model-screen";
@@ -70,6 +70,28 @@ test("hiçbir şey değişmediyse istek gitmez", () => {
 
   expect(router.push).toHaveBeenCalledWith(`/modeller/${model().id}`);
   expect(send).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["openai", null, /önce modelin fiyatına arama ücretini gir/],
+  ["deepseek", 1_000_000, /yalnızca OpenAI modellerinde/],
+] as const)("%s modelinde arama ücreti %s iken arama açılamaz", (provider, perCall, text) => {
+  const current_price = price({ web_search_per_call: perCall });
+  render(<EditModel model={model({ provider, current_price })} />);
+  fireEvent.click(screen.getByRole("checkbox", { name: "İnternette arama (web_search)" }));
+  save();
+
+  expect(screen.getByText(text)).toBeDefined();
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("arama ücreti girilmiş OpenAI modelinde arama açılır", async () => {
+  send.mockResolvedValue(Response.json(model()));
+  render(<EditModel model={model({ current_price: price({ web_search_per_call: 1_000_000 }) })} />);
+  fireEvent.click(screen.getByRole("checkbox", { name: "İnternette arama (web_search)" }));
+  save();
+
+  expect(await sentChanges()).toEqual({ capabilities: ["web_search"] });
 });
 
 test("yetenekler seçilir, panelin tanımadığı yetenek kaybolmaz", async () => {

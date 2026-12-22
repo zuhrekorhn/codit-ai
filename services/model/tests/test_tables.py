@@ -171,6 +171,11 @@ def test_gecitteki_ayni_model_iki_kez_eklenemez(connection: Connection) -> None:
             NO_TOKEN_PRICE | LONG | {"unit": "image", "unit_price": 1},
             "ck_tbl_model_prices_long_input",
         ),
+        ({"web_search_per_call": -1}, "ck_tbl_model_prices_web_search"),
+        (
+            NO_TOKEN_PRICE | {"unit": "image", "unit_price": 1, "web_search_per_call": 1},
+            "ck_tbl_model_prices_web_search",
+        ),
         (LONG | {"long_above_tokens": 0}, "ck_tbl_model_prices_long_not_negative"),
         (LONG | {"long_cache_write_per_mtok": -1}, "ck_tbl_model_prices_long_not_negative"),
     ],

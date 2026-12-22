@@ -17,6 +17,7 @@ test("boş önbellek fiyatı null gider, 0 yazılırsa 0 gider", () => {
     output_per_mtok: 1_500_000_000,
     cache_read_per_mtok: null,
     cache_write_per_mtok: 0,
+    web_search_per_call: null,
     unit: null,
     unit_price: null,
   };

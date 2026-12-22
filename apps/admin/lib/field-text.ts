@@ -42,6 +42,10 @@ export const FIELD_TEXT = {
     label: "Önbelleğe yazma",
     hint: "Metni ilk kez hatırlatmanın fiyatı. Yoksa boş bırak.",
   },
+  web_search_per_call: {
+    label: "İnternette arama",
+    hint: "Bir aramanın dolar tutarı, token başına değil. Örneğin OpenAI'da 0,01. Yoksa boş bırak, o zaman model arama yapamaz.",
+  },
   long_above_tokens: {
     label: "Uzun giriş sınırı",
     hint: "Modele giden metin bu uzunluğu geçince zam başlar. Örneğin OpenAI'da 272.000.",

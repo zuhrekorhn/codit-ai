@@ -32,6 +32,8 @@ export function shortPriceText(price: PriceAmounts) {
   return `${usdText(price.input_per_mtok)} / ${usdText(price.output_per_mtok)}`;
 }
 
+export const searchPriceText = (perCall: number) => `İnternette arama başına ${usdText(perCall)}`;
+
 // Uzun girişte uygulanan zamlı fiyat. Modelin zammı yoksa null.
 export function longPriceText(price: PriceAmounts) {
   const { long_above_tokens: limit, long_input_per_mtok: input } = price;

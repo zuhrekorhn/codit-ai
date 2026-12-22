@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, update
 
-from model_service.adapters.tables import models
+from model_service.adapters.tables import model_prices, models
 from model_service.seed import FAKE_MODEL_ID
 
 pytestmark = pytest.mark.usefixtures("seeded")
@@ -93,6 +93,32 @@ def test_yalnizca_gonderilen_alanlar_degisir(
             {"display_name": "Yeni ad", "capabilities": ["x"]},
         )
     ]
+
+
+def test_arama_yetenegi_yalnizca_arama_fiyati_varken_acilir(
+    admin_client: TestClient, active: str, engine: Engine
+) -> None:
+    change = {"capabilities": ["web_search"]}
+    refused = admin_client.patch(active, json=change)
+    assert _code(refused) == (422, "validation_failed")
+    assert refused.json()["errors"] == [{"field": "capabilities", "code": "invalid"}]
+
+    with engine.begin() as connection:
+        connection.execute(update(model_prices).values(web_search_per_call=1_000_000))
+
+    assert admin_client.patch(active, json=change).json()["capabilities"] == ["web_search"]
+
+
+def test_openai_disindaki_modelde_arama_acilamaz(
+    admin_client: TestClient, active: str, engine: Engine
+) -> None:
+    with engine.begin() as connection:
+        connection.execute(update(model_prices).values(web_search_per_call=1_000_000))
+        connection.execute(update(models).values(provider="deepseek"))
+
+    refused = admin_client.patch(active, json={"capabilities": ["web_search"]})
+
+    assert _code(refused) == (422, "validation_failed")
 
 
 def test_ayni_deger_gonderilirse_hicbir_sey_yazilmaz(admin_client: TestClient, active: str) -> None:

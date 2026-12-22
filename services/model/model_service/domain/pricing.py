@@ -37,6 +37,8 @@ class TokenPrice:
     valid_from: datetime
     # None, modelin uzun girişte zammı yok demektir.
     long_input: LongInputPrice | None = None
+    # Bir web aramasının fiyatı. None, modelde arama fiyatı girilmemiş demektir.
+    web_search_per_call: int | None = None
 
     def for_input(self, input_tokens: int) -> "TokenPrice":
         """Bu uzunluktaki girişe uygulanan fiyat. Tam sınırdaki giriş normal fiyattadır."""
@@ -49,6 +51,7 @@ class TokenPrice:
             long.cache_read_per_mtok,
             long.cache_write_per_mtok,
             self.valid_from,
+            web_search_per_call=self.web_search_per_call,
         )
 
 

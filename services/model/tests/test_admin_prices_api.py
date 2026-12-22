@@ -8,10 +8,10 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, insert, text
+from sqlalchemy import Engine, create_engine, insert, text, update
 from sqlalchemy.exc import ProgrammingError
 
-from model_service.adapters.tables import model_prices
+from model_service.adapters.tables import model_prices, models
 from model_service.seed import FAKE_MODEL_ID, FAKE_PRICE_ID, SYSTEM_USER_ID
 
 pytestmark = pytest.mark.usefixtures("seeded")
@@ -27,6 +27,7 @@ TOKEN_PRICE = {
     "long_output_per_mtok": 1_500_000_000,
     "long_cache_read_per_mtok": 40_000_000,
     "long_cache_write_per_mtok": None,
+    "web_search_per_call": 1_000_000,
     "unit": None,
     "unit_price": None,
 }
@@ -229,6 +230,27 @@ def test_yarim_ya_da_gecersiz_uzun_giris_fiyati_reddedilir(
 
     assert _code(response) == (422, "validation_failed")
     assert len(_prices(admin_client)) == 1
+
+
+def test_birim_fiyatinda_arama_fiyati_olamaz(admin_client: TestClient) -> None:
+    response = admin_client.post(URL, json=IMAGE_PRICE | {"web_search_per_call": 1})
+
+    assert _code(response) == (422, "validation_failed")
+
+
+def test_arama_yetenegi_acikken_arama_fiyati_bos_birakilamaz(
+    admin_client: TestClient, engine: Engine
+) -> None:
+    with engine.begin() as connection:
+        connection.execute(
+            update(models).where(models.c.id == FAKE_MODEL_ID).values(capabilities=["web_search"])
+        )
+
+    response = admin_client.post(URL, json=TOKEN_PRICE | {"web_search_per_call": None})
+
+    assert _code(response) == (422, "validation_failed")
+    assert response.json()["errors"] == [{"field": "web_search_per_call", "code": "invalid"}]
+    assert admin_client.post(URL, json=TOKEN_PRICE).status_code == 201
 
 
 def test_birim_fiyatinda_uzun_giris_olamaz(admin_client: TestClient) -> None:
