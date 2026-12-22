@@ -1,7 +1,7 @@
 // Görsel modunun ayarları, adları ve yaklaşık kredisi.
 import type { ImageOptions, MediaEstimate } from "@codit/api-client";
 import { browserClient } from "@codit/api-client/browser";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export type Aspect = ImageOptions["aspect"];
 export type Quality = ImageOptions["quality"];
@@ -27,6 +27,11 @@ export function estimateText(millicredits: number) {
   return `~${tenths.toLocaleString("tr-TR", { minimumFractionDigits: 1 })} kredi`;
 }
 
+// Biten görselin altındaki yazı. Kesin tutarı arayüz bilmiyor.
+export function spentText({ estimated_millicredits }: MediaEstimate) {
+  return `Yaklaşık ${estimateText(estimated_millicredits).slice(1)} harcandı.`;
+}
+
 export function estimateTip(estimate: MediaEstimate) {
   const most = Math.ceil(estimate.max_reserved_millicredits / 100) / 10;
   const amount = most.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
@@ -38,8 +43,8 @@ export function estimateTip(estimate: MediaEstimate) {
 
 const ESTIMATE_TIMEOUT_MS = 10_000;
 
-// Altı ayarın (üç oran ve iki kalite) tutarını görsel modu açılınca bir kez alır. Tutar
-// alınamazsa gösterilmez, gönderme yine açıktır.
+// Altı ayarın (üç oran ve iki kalite) tutarını, görsel modu açılınca ya da sohbette biten bir
+// görsel varken bir kez alır. Tutar alınamazsa gösterilmez, gönderme yine açıktır.
 export function useImageEstimates(workspaceId: string | null, isOn: boolean) {
   const [estimates, setEstimates] = useState<Map<string, MediaEstimate>>(new Map());
   useEffect(() => {
@@ -53,7 +58,7 @@ export function useImageEstimates(workspaceId: string | null, isOn: boolean) {
     });
     return () => void (isLeft = true);
   }, [workspaceId, isOn]);
-  return (options: ImageOptions) => estimates.get(keyOf(options)) ?? null;
+  return useCallback((options: ImageOptions) => estimates.get(keyOf(options)) ?? null, [estimates]);
 }
 
 async function fetchEstimate(workspaceId: string, options: ImageOptions) {

@@ -22,7 +22,7 @@ import {
   postRegenerate,
   type Question,
 } from "./chat-api";
-import { isOpen, textOf } from "./turns";
+import { type ImageAnswer, imageOf, isOpen, textOf } from "./turns";
 
 // Misafirin deneme oturumunu açar. Başarılıysa null, değilse hata kodunu döner.
 export type StartTrial = () => Promise<string | null>;
@@ -35,6 +35,8 @@ export type AnswerEvent =
       seq: number;
       variant: number;
       modelId: string | null;
+      // Cevap bir görselse vardır. Metin olarak sorulan soruya da görsel gelebilir (ADR 0018).
+      image?: ImageAnswer;
       // Kredi tam uzunluktaki cevaba yetmedi. Yalnızca akan cevapta bilinir.
       isShortened?: boolean;
       // Kredi web aramasına yetmedi. O da yalnızca akan cevapta bilinir.
@@ -46,17 +48,15 @@ export type AnswerEvent =
   | { type: "searching"; isSearching: boolean }
   // Bağlantı koptu. Cevap sunucuda hazırlanmaya devam ediyor.
   | { type: "waiting"; messageId: string }
-  // Görsel oluşturuluyor. createdAt: bekleme süresinin başladığı an.
-  | { type: "generating"; createdAt: string }
+  // Görsel oluşturuluyor.
+  | { type: "generating" }
   // text doluysa cevabın tamamıdır, o ana kadar gelen parçaların yerine geçer.
   // modelId: seçilen model hata verdiyse cevabı yedek model yazmış olabilir.
-  // fileIds yalnızca görsel cevabında vardır.
   | {
       type: "finished";
       finishReason: FinishReason;
       modelId: string | null;
       text?: string;
-      fileIds?: string[];
       // İnternette arandıysa vardır.
       sources?: WebSource[];
     }
@@ -82,20 +82,39 @@ export function ask(question: Question, startTrial?: StartTrial) {
   const { workspaceId, image } = question;
   // Misafir görsel isteyemez. Arayüz ona kayıt penceresini açar, buraya gelmez.
   if (image && !workspaceId) return rejectedAs("unauthenticated");
-  const request = () =>
+  const request = withLiveKey(question.key, (key) =>
     reach((options) =>
       image && workspaceId
-        ? postImage(workspaceId, { ...question, image }, options)
-        : postQuestion(question, options),
-    );
+        ? postImage(workspaceId, { ...question, key, image }, options)
+        : postQuestion({ ...question, key }, options),
+    ),
+  );
   return answerTo(question.workspaceId, request, startTrial);
 }
 
 // messageId: son sorunun cevabı. Yeni cevap onun yanına yeni bir sürüm olarak yazılır.
 export function regenerate(workspaceId: string | null, messageId: string, key: string) {
-  return answerTo(workspaceId, () =>
-    reach((options) => postRegenerate(workspaceId, messageId, key, options)),
+  const request = withLiveKey(key, (liveKey) =>
+    reach((options) => postRegenerate(workspaceId, messageId, liveKey, options)),
   );
+  return answerTo(workspaceId, request);
+}
+
+// Başlatılamayan görselin anahtarı sunucuda ölür. Geri dönen soru aynı anahtarla yeniden
+// gönderilince reddedilir, o zaman yeni bir anahtarla bir kez daha gönderilir. Buna yalnızca ilk
+// denemede bakılır. Sonrakilerde aynı anahtarlı istek hâlâ sürüyor olabilir, yeni anahtar ikinci
+// bir görsel açardı.
+function withLiveKey(key: string, send: (key: string) => Promise<Reply>) {
+  let current = key;
+  let isFirst = true;
+  return async () => {
+    const reply = await send(current);
+    const isDead = isFirst && isRefused(reply, "idempotency_key_reused");
+    isFirst = false;
+    if (!isDead) return reply;
+    current = crypto.randomUUID();
+    return send(current);
+  };
 }
 
 async function* answerTo(
@@ -117,9 +136,9 @@ async function* answerTo(
       yield { type: "waiting", messageId: reply.messageId };
       yield* follow(workspaceId, reply.messageId);
     } else if ("status" in reply && isOpen(reply)) {
-      // Görsel isteği ya da görselin yeniden oluşturulması. İkisi de bekleyen mesajla döner.
+      // Cevap bir görsel. Akmaz, bekleyen mesajla döner.
       yield started(reply);
-      yield { type: "generating", createdAt: reply.created_at };
+      yield { type: "generating" };
       yield* follow(workspaceId, reply.id);
     } else if ("status" in reply) {
       yield* outcome(reply);
@@ -315,6 +334,7 @@ function started(message: Message): AnswerEvent {
     seq: message.seq,
     variant: message.variant,
     modelId: message.model_id,
+    ...(message.image ? { image: imageOf(message, message.image) } : {}),
   };
 }
 
@@ -326,11 +346,7 @@ function* outcome(message: Message): Generator<AnswerEvent> {
   }
   const finishReason = message.finish_reason ?? "stop";
   const finished = { type: "finished", finishReason, modelId: message.model_id } as const;
-  if (message.kind === "image") {
-    yield { ...finished, text: "", fileIds: message.files.map((file) => file.file_id) };
-  } else {
-    yield { ...finished, text: textOf(message), sources: message.web_search?.sources };
-  }
+  yield { ...finished, text: textOf(message), sources: message.web_search?.sources };
 }
 
 async function* rejectedAs(code: string): AsyncGenerator<AnswerEvent> {

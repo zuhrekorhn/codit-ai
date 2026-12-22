@@ -10,7 +10,7 @@ import { isSpendingCode } from "@/lib/credits";
 import { keepDraft } from "@/lib/draft";
 import { DEFAULT_IMAGE, useImageEstimates } from "@/lib/image-options";
 import { modelFailedText, rejectedText, searchFailedText } from "@/lib/problem-text";
-import type { Turn } from "@/lib/turns";
+import { isSuccessful, type Turn } from "@/lib/turns";
 import { type ChatEvents, type SavedChat, useChat } from "@/lib/use-chat";
 import { useCredits } from "@/lib/use-credits";
 import { useFollowBottom } from "@/lib/use-follow-bottom";
@@ -49,16 +49,19 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
   const { boxRef, contentRef, isFollowing, toBottom, holdPlace } = useFollowBottom(turns[0]?.key);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const isEmpty = turns.length === 0;
-  const isExhausted = isGuest && rejected?.code === "trial_exhausted";
+  // Misafirin mesajı üye olmadan cevaplanamaz: hakkı bitti ya da yazıyla görsel istedi.
+  const needsSignup =
+    isGuest && ["trial_exhausted", "membership_required"].includes(rejected?.code ?? "");
   const [isSignupClosed, setIsSignupClosed] = useState(false);
-  // Görsel isteyen misafire kayıt penceresi açılır.
+  // Görsel modunu açmak isteyen misafire kayıt penceresi açılır.
   const [isImageSignupOpen, setIsImageSignupOpen] = useState(false);
   const { image, setImage, search } = chat;
   const searchSupport = useSearchSupport(chat.model.modelId);
   const hasSearch = !isGuest && searchSupport !== "hidden";
   // Yeni sohbetin kimliği gelene kadar seçimleri kaydedecek yer yok.
   const isUnsaved = isBusy && !conversationId;
-  const estimateOf = useImageEstimates(workspaceId, image !== null);
+  const hasImage = turns.some(({ answer }) => answer.image && isSuccessful(answer));
+  const estimateOf = useImageEstimates(workspaceId, image !== null || hasImage);
   const refusedCode = rejected ? rejected.code : turns.at(-1)?.regenerateFailed?.code;
   const spendingCode = isSpendingCode(refusedCode) ? refusedCode : undefined;
 
@@ -106,6 +109,7 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
               turn={turn}
               workspaceId={workspaceId}
               conversationId={conversationId}
+              estimateOf={estimateOf}
               onRegenerate={
                 turn === turns.at(-1) && !isBusy
                   ? () => {
@@ -153,10 +157,10 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
             }
           />
         )}
-        {rejected && !isExhausted && !spendingCode && (
+        {rejected && !needsSignup && !spendingCode && (
           <Rejected code={rejected.code} isGuest={isGuest} isImage={rejected.image !== undefined} />
         )}
-        {isExhausted && (
+        {rejected && needsSignup && (
           <p role="status" className="mb-2 px-2 text-sm">
             {rejectedText(rejected.code, isGuest)}{" "}
             <button
@@ -253,15 +257,20 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
       </div>
       {isEmpty && <div className="flex-[1.4]" />}
       <Announcer turn={turns.at(-1)} />
-      {isExhausted && (
+      {rejected && needsSignup && (
         <SignupDialog
+          reason={rejected.code === "membership_required" ? "image" : "trial"}
           isOpen={!isSignupClosed}
           onClose={() => setIsSignupClosed(true)}
           draft={{ id: rejected.key, text: draft }}
         />
       )}
       {isGuest && (
-        <SignupDialog isOpen={isImageSignupOpen} onClose={() => setIsImageSignupOpen(false)} />
+        <SignupDialog
+          reason="image"
+          isOpen={isImageSignupOpen}
+          onClose={() => setIsImageSignupOpen(false)}
+        />
       )}
     </>
   );

@@ -8,7 +8,7 @@ const TEXT: Record<string, RuleText> = {
   },
   trial: {
     name: "Ücretsiz deneme",
-    note: "Üye olmayan ziyaretçinin ilk sorusunu bu model cevaplayacak. Ücretsiz deneme henüz açık değil.",
+    note: "Üye olmayan ziyaretçinin ücretsiz sorusunu bu model cevaplar.",
   },
   router: {
     name: "Görsel isteği kontrolü",

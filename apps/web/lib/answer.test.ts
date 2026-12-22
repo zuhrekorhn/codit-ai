@@ -316,6 +316,7 @@ test("token yenilenemezse soru geri döner", async () => {
 const SQUARE = { aspect: "square", quality: "medium" } as const;
 const IMAGE_QUESTION = { ...QUESTION, image: SQUARE };
 const CREATED_AT = "2026-12-21T10:00:00Z";
+const IMAGE = { options: SQUARE, createdAt: CREATED_AT, fileIds: [] };
 const imageMessage = (status: string, fields: object = {}, code = 200) =>
   Response.json(
     {
@@ -344,10 +345,10 @@ test("görsel isteği görsel ucuna gider, görsel bitene kadar mesaj okunur", a
   ];
 
   expect(await collect(ask(IMAGE_QUESTION))).toEqual([
-    STARTED,
-    { type: "generating", createdAt: CREATED_AT },
-    STARTED,
-    { type: "finished", finishReason: "stop", modelId: "model", text: "", fileIds: ["f1"] },
+    { ...STARTED, image: IMAGE },
+    { type: "generating" },
+    { ...STARTED, image: { ...IMAGE, fileIds: ["f1"] } },
+    { type: "finished", finishReason: "stop", modelId: "model", text: "" },
   ]);
   expect(paths()).toEqual([
     `${CONVERSATIONS}/images`,
@@ -364,7 +365,7 @@ test("açık sohbetteki görsel isteği o sohbetin görsel ucuna gider", async (
   replies = [imageMessage("failed", { error_code: "rejected" }, 201)];
 
   expect(await collect(ask({ ...IMAGE_QUESTION, conversationId: "c1" }))).toEqual([
-    STARTED,
+    { ...STARTED, image: IMAGE },
     { type: "failed", code: "rejected" },
   ]);
   expect(paths()).toEqual([`${CONVERSATIONS}/c1/images`]);
@@ -383,4 +384,32 @@ test("misafirin görsel isteği gönderilmez", async () => {
 
   expect(await collect(ask(guest))).toEqual([{ type: "rejected", code: "unauthenticated" }]);
   expect(requests).toHaveLength(0);
+});
+
+test("metin olarak sorulan soruya görsel gelebilir", async () => {
+  replies = [imageMessage("pending", {}, 201), imageMessage("completed", { files: [] })];
+
+  const events = await collect(ask(QUESTION));
+
+  expect(paths()[0]).toBe(CONVERSATIONS);
+  expect(events[0]).toEqual({ ...STARTED, image: IMAGE });
+  expect(events[1]).toEqual({ type: "generating" });
+});
+
+test("ölmüş anahtarla geri dönen soru yeni anahtarla gönderilir", async () => {
+  replies = [problem(422, "idempotency_key_reused"), imageMessage("completed", { files: [] })];
+
+  await collect(ask(QUESTION));
+
+  expect(requests).toHaveLength(2);
+  expect(requests[1]!.key).not.toBe("k1");
+});
+
+test("cevabı yolda kaybolan isteğin anahtarı değişmez", async () => {
+  replies = [new TypeError("koptu"), problem(422, "idempotency_key_reused")];
+
+  expect(await collect(ask(QUESTION))).toEqual([
+    { type: "rejected", code: "idempotency_key_reused" },
+  ]);
+  expect(requests.map(({ key }) => key)).toEqual(["k1", "k1"]);
 });

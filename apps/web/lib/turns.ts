@@ -107,7 +107,7 @@ export function isSuccessful(answer: Answer) {
   return answer.image ? answer.image.fileIds.length > 0 : answer.text !== "";
 }
 
-function imageOf(message: Message, options: ImageOptions): ImageAnswer {
+export function imageOf(message: Message, options: ImageOptions): ImageAnswer {
   const fileIds = message.files.map((file) => file.file_id);
   return { options, createdAt: message.created_at, fileIds };
 }
