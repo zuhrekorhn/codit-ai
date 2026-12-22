@@ -29,11 +29,11 @@ from model_service.ports.managed_models import ManagedModels
 from model_service.ports.model_gateway import ModelDirectory, ModelGateway
 from model_service.ports.try_events import TryEvents
 
-# Gerçek modelde her deneme ücretlidir, bu yüzden soru ve cevap kısadır. Sınır yine de geniş,
-# çünkü düşünme token'ları da ondan düşer ve dar sınırda cevap boş kalırdı.
+# Gerçek modelde her deneme ücretlidir, bu yüzden soru ve cevap kısadır. Sınır yine de geniş, çünkü
+# düşünme token'ları da ondan düşer. Eski Claude modellerinde orta düşünmenin payı tek başına 2.048.
 SYSTEM_PROMPT = "Kısa cevap ver."
 QUESTION = "Merhaba"
-MAX_OUTPUT_TOKENS = 1_000
+MAX_OUTPUT_TOKENS = 4_000
 TIME_LIMIT_SECONDS = 20.0
 
 # Görsel denemesi en ucuz satırla yapılır (#350'de düşük kare ~0,025 $). Metin kısa ve sabittir.
