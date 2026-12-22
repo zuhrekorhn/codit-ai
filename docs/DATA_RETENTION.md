@@ -59,7 +59,7 @@ Kullanıcının mesajı cevap üretilsin diye OpenAI'a gidiyor. OpenAI bu mesajl
 
 OpenAI, hesap sahibi izin vermedikçe bu veriyi eğitimde kullanmıyor. Hesapta bu iznin açık olup olmadığını göremedim, çünkü panele erişimim yok. Mesajların denetim kaydına hiç yazılmaması için OpenAI'ın onayı gerekiyor. Avrupa'da saklama seçeneği var, Türkiye listede yok.
 
-Web araması gelince ([ADR 0017](adr/0017-web-aramasi.md)) aramalı cevaplar OpenAI'ın başka bir ucundan geçecek. O uç varsayılan olarak cevabı ayrıca saklıyor. Bu yüzden her istekte `store: false` göndereceğim. Yukarıdaki denetim kaydı bundan etkilenmiyor. Aranan sorgu metnini kendi tarafımda hiçbir yere yazmayacağım. OpenAI sorguyu kendi arama ortaklarına iletebilir, bunu aydınlatma metnine de yazmam gerekiyor.
+Web aramasında ([ADR 0017](adr/0017-web-aramasi.md)) cevaplar OpenAI'ın başka bir ucundan geçiyor. O uç varsayılan olarak cevabı ayrıca saklıyor, bu yüzden her istekte `store: false` gönderiyorum. Yukarıdaki denetim kaydı bundan etkilenmiyor. Aranan sorgu metnini kendi tarafımda hiçbir yere yazmıyorum. OpenAI sorguyu kendi arama ortaklarına iletebilir, bunu aydınlatma metninin nihai sürümüne yazmam gerekiyor. Cevabın kaynakları (adres ve başlık) mesajın parçasıdır, mesajla birlikte şifreli durur ve onunla silinir.
 
 Kaynaklar (17 Aralık 2026'da baktım): [OpenAI'ın veri belgesi](https://developers.openai.com/api/docs/guides/your-data), [veri bölgeleri](https://developers.openai.com/api/docs/guides/data-residency).
 
@@ -153,6 +153,7 @@ Bunun için e-posta gönderebilmem gerekiyor, e-posta ayarı ise Faz 5'te geliyo
 - Kullanım kayıtlarında kimliği sabit bir numarayla değiştirmem anonim hale getirme sayılır mı?
 - Kullanıcının tek bir sohbeti silmesi de 30 günlük süreye giriyor mu? Giriyorsa `DELETED_KEPT_FOR`'u pay bırakarak (ör. 28 gün) kısaltacağım, sohbetin görselleri de onunla birlikte gider.
 - OpenAI mesajları denetim için en fazla 30 gün saklayabiliyor. Bunu aydınlatma metninde nasıl yazmalıyım? Kullanıcı hesabını silince bu kayıt için ayrıca bir şey yapmam gerekiyor mu?
+- Model internette ararken OpenAI arama sorgusunu kendi arama ortaklarına iletebiliyor. Sorguyu model yazıyor ve içinde kullanıcının sorusundan parçalar olabiliyor. Bunu aydınlatma metnine nasıl yazmalıyım, ayrı bir onay gerekiyor mu?
 - Hesabını silen kullanıcının mesajlarını eğitim için saklayabilir miyim? Saklayabilirsem sözleşmede ve rıza metninde ne yazmalı? Mesajın içinde ad, telefon ya da sağlık bilgisi olabilir, bu yüzden yalnızca hesabın adını silmek metni anonim yapmıyor. (avukat)
 - Kişisel bilgileri temizlenmiş ve gerçekten anonim hale gelmiş mesajlar, kullanıcı hesabını sildikten sonra eğitim veri setinde kalabilir mi? Bir metnin anonim sayılması için ne yapmam gerekiyor? (avukat)
 - Faturalar kaç yıl saklanacak ve hesap silinince üzerindeki hangi bilgiler kalacak? (muhasebeci)

@@ -50,7 +50,7 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | account → Keycloak (kullanıcının kimliklerini ve onaylarını yazma, silinen hesabı kapatma ve silme) | HTTP, senkron. Hesap silerken Keycloak cevap vermezse `account-worker` yeniden dener |
 | media-jobs → billing (rezerv ve plan kontrolü, tutarın kredi karşılığı) | HTTP, senkron |
 | media-jobs → model (katalog ve birim fiyat) | HTTP, senkron |
-| model → LiteLLM | HTTP (OpenAI formatı) |
+| model → LiteLLM | HTTP (OpenAI formatı). Web araması açık cevap `/v1/responses`, kapalı olan `/v1/chat/completions` ucundan geçer (ADR 0017) |
 | `message.completed`, `message.failed` → billing, usage | Olay |
 | `model.tried` (yöneticinin denemesi) → usage | Olay |
 | `user.registered` → chat (anonim sohbet hesaba bağlanır) | Olay |

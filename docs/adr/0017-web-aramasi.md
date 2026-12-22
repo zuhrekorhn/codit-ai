@@ -60,7 +60,7 @@ Alanları taşımayan eski olaylarda arama sayısı ve ücreti 0 sayılır. Baş
 
 Arama sayısını sağlayıcının son olaydaki sayacından (`tool_usage.web_search.num_requests`) alırım. Cevap yarıda kesilirse o olay gelmez. O zaman türü `search` olan ve biten aramaları sayarım. Başlamış ama bitmemiş aramanın ücretini OpenAI'ın alıp almadığını bilemem. Onu bu sayıya katmam. Ücretini `platform_cost`'a yazarım ve kayda `cost_unknown` notunu düşerim, böylece kullanıcı emin olmadığım bir tutarı ödemez. Sayfa açma (`open_page`) ve sayfa içinde arama (`find_in_page`) sayılmaz, OpenAI onlardan arama ücreti almıyor.
 
-LiteLLM'in hesapladığı tutar kullanılmaz (ADR 0010), yalnızca karşılaştırılır. Fark bir eşiği geçerse uyarı yazılır, böylece OpenAI fiyatı değiştirince haberim olur.
+LiteLLM'in hesapladığı tutar kullanılmaz (ADR 0010), yalnızca karşılaştırılır. Fark yüzde 5'i geçerse log'a uyarı yazılır, böylece OpenAI fiyatı değiştirince haberim olur.
 
 ### Sistem promptu
 Promptun her sürümünde ikinci bir metin olur: arama bölümü. Arama açıkken promptun sonuna eklenir, kapalıyken eklenmez. Onu da yönetici panelden yazar, dener, yayına alır ve eski haline döndürür. Metin kodda durmaz.
@@ -98,7 +98,7 @@ Arama katalogda kapalı başlar. Kötü niyetli sayfa denemesi, soru seti ve uç
 - Eksi: Arama açıkken aranmayan cevap da her mesajda en çok 0,0006 dolar kadar pahalılaşıyor.
 - Eksi: Bakılması gereken iki akış yolu var. LiteLLM ya da OpenAI biçimi değiştirirse ikisi de denenmeli.
 - Eksi: Aramalı cevabın rezervi yüksek. Kredisi azalan kullanıcı aramayı krediden önce kaybeder.
-- Eksi: Arama sorgusunu OpenAI kendi arama ortaklarına iletebilir. Bunu aydınlatma metninde yazmam gerekiyor.
+- Eksi: Arama sorgusunu OpenAI kendi arama ortaklarına iletebilir. Bunu aydınlatma metninin nihai sürümünde (`v2`) yazmam gerekiyor. Yayımlanmış `v1` değişmez (ADR 0013).
 - Eksi: Misafirin aramalı cevabı bize 1 ile 2 sent tutuyor ve karşılığında gelir yok. Bunu bilerek kabul ediyorum.
 - Eksi: Kullanıcı başına günlük arama sınırı ve panelde arama oranı alarmı ilk sürümde yok.
 

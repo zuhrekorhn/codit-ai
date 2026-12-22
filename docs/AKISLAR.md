@@ -94,6 +94,25 @@ Bu akış `GUEST_CHAT_ENABLED` ayarı açıkken çalışır. Kapalıyken ziyaret
 
 **Bakılacak dosyalar:** [model-picker.tsx](../apps/web/components/model-picker.tsx), [use-model-choice.ts](../apps/web/lib/use-model-choice.ts), [browse_models.py](../services/model/model_service/application/browse_models.py)
 
+### İnternette arama
+
+Ayşe "Bugün dolar kaç TL?" diye sorar. Aramayı kendisi istemez, gerekip gerekmediğine model karar verir. Misafir için de aynısı geçerlidir.
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | Sorusunu gönderir. | `model` aramanın açık olup olmadığına bakar. `chat` rezervi iki aramayı da karşılayacak kadar ayırır. |
+| 2 | "İnternette aranıyor" yazısını görür. | Model aramayı OpenAI'da yapar, bir cevapta en fazla iki kez arar. Aranan metin hiçbir yere yazılmaz. |
+| 3 | Cevabı okur. Cümlenin sonunda sitenin adı, cevabın altında kaynakların listesi durur. Hepsine tıklayabilir. | Kaynaklar cevapla birlikte şifreli kaydedilir. Aramanın ücreti maliyete ve krediye girer. |
+| 4 | İsterse "+" menüsünden web aramasını kapatır. Yazı kutusunda "Web araması kapalı" yazar, oraya basınca yeniden açılır. | `chat` ayarı sohbete kaydeder. |
+
+**Kaynak gelmezse:** Cevabın altında "İnternette arandı, kaynak verilmedi." yazar.
+
+**Kredisi aramaya yetmezse:** Cevap internette aranmadan yazılır ve altında bu söylenir.
+
+**Seçtiği model arayamıyorsa:** Menüdeki ayar kapalı görünür ve nedeni yanında yazar. Misafirde bu ayar yoktur, onda arama hep açıktır.
+
+**Bakılacak dosyalar:** [sources.tsx](../apps/web/components/sources.tsx), [use-search-choice.ts](../apps/web/lib/use-search-choice.ts), [litellm_responses.py](../services/model/model_service/adapters/litellm_responses.py), [ADR 0017](adr/0017-web-aramasi.md)
+
 ### Cevabı durdurma
 
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
