@@ -17,6 +17,8 @@ Bu belge `model` servisinin tablolarını anlatır: model kataloğu, fiyat geçm
 ```mermaid
 erDiagram
     tbl_models ||--o{ tbl_model_prices : "fiyat geçmişi"
+    tbl_models ||--o{ tbl_model_price_changes : "listedeki değişiklikler"
+    tbl_model_prices |o--o{ tbl_model_price_changes : "eski ve yeni fiyat"
     tbl_models ||--o{ tbl_model_image_options : "boyut tablosu"
     tbl_models ||--o{ tbl_routing_rules : "birinci tercih"
     tbl_models |o--o{ tbl_routing_rules : "yedek"
@@ -77,6 +79,24 @@ erDiagram
         timestamptz valid_from
         uuid created_by
         timestamptz created_at
+        timestamptz listed_at "NULL: listeyle hiç aynı görülmedi"
+    }
+    tbl_model_price_changes {
+        uuid id PK
+        uuid model_id FK
+        text status
+        uuid old_price_id FK "NULL: fiyat silindi"
+        uuid new_price_id FK "NULL: kaydedilmedi"
+        jsonb old_amounts
+        jsonb new_amounts
+        jsonb second_amounts "NULL: ikinci kaynakta yok"
+        boolean is_confirmed
+        int version
+        timestamptz first_seen_at
+        timestamptz decided_at "NULL: açık"
+        uuid decided_by "NULL: sistem"
+        timestamptz seen_at "NULL: görülmedi"
+        uuid seen_by "NULL: görülmedi"
     }
     tbl_routing_rules {
         uuid id PK
@@ -232,8 +252,9 @@ Fiyat değişince eski satır değiştirilmez, yeni bir satır eklenir. Tutarlar
 | `unit` | text | evet | Token dışı fiyatların birimi: `image` (görsel başına), `video_second` (video saniyesi başına). |
 | `unit_price` | bigint | evet | Bir birimin fiyatı. |
 | `valid_from` | timestamptz | hayır | Bu fiyatın geçerli olmaya başladığı an. İleri bir tarih olabilir (planlanmış zam ya da indirim). |
-| `created_by` | uuid | hayır | Fiyatı giren admin. |
+| `created_by` | uuid | hayır | Fiyatı giren admin. Sistemin yazdığı fiyatta sıfırlardan oluşan kimlik (`00000000-…`) durur. |
 | `created_at` | timestamptz | hayır | Satırın yazıldığı zaman. |
+| `listed_at` | timestamptz | evet | Fiyatın sağlayıcı listesiyle aynı olduğu ilk an. Boşsa admin listeden farklı bir fiyat girmiştir ve sistem ona dokunmaz (ADR 0019). |
 
 Kurallar:
 
@@ -249,9 +270,34 @@ Kurallar:
 - Tamamlanan cevapta LiteLLM'in bildirdiği sayılar kullanılır. Sağlayıcı sayı göndermediyse LiteLLM kendisi sayıyor ve bunu belirtmiyor. Bunu, sayının giriş ve düşünme ayrıntısının gelmemesinden anlıyorum (#411). O cevapta LiteLLM'in sayısını kullanıyorum ama `usage_estimated` `true` oluyor.
 - Fiyatlar 0 ya da pozitiftir (CHECK).
 - `(model_id, valid_from)` benzersizdir (UNIQUE). Aynı anda başlayan iki fiyat olamaz.
-- Satırlar değiştirilmez. Başlamış fiyat silinmez; henüz başlamamış (ileri tarihli) fiyat, hiçbir mesajda kullanılmadığı için silinebilir (karar 2026-12-09).
+- Satırlar değiştirilmez, yalnızca `listed_at` sonradan dolar. Başlamış fiyat silinmez; henüz başlamamış (ileri tarihli) fiyat, hiçbir mesajda kullanılmadığı için silinebilir (karar 2026-12-09).
 
 Bir mesajın fiyatı: o modelin `valid_from <= mesaj zamanı` olan satırları içinden `valid_from` değeri en büyük olan.
+
+### `tbl_model_price_changes` — listedeki fiyat değişiklikleri
+
+Sağlayıcının fiyat listesinde görülen her değişiklik burada bir satırdır. Dashboard'daki sarı kutu bu tablodan okunur. Kuralları ADR 0019'dadır.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar (UUIDv7). |
+| `model_id` | uuid | hayır | Fiyatı değişen model. FK → `tbl_models.id`. |
+| `status` | text | hayır | `waiting`: ikinci kaynak bekleniyor. `asking`: admin'e soruluyor. `applied`: kaydedildi. `rejected`: admin reddetti. `withdrawn`: liste eski fiyata döndü. |
+| `old_price_id`, `new_price_id` | uuid | evet | Eski ve kaydedilen yeni fiyat. FK → `tbl_model_prices.id`, fiyat silinirse boşalır. |
+| `old_amounts`, `new_amounts` | jsonb | hayır | İki fiyatın o anki tutarları, `tbl_model_prices` sütunlarının adlarıyla. |
+| `second_amounts` | jsonb | evet | İkinci kaynağın yazdığı tutarlar. Bakılmadıysa ya da model orada yoksa boş. |
+| `is_confirmed` | boolean | hayır | Yeni fiyatı ikinci kaynak ya da admin doğruladı. |
+| `version` | int | hayır | Tutar ya da durum değişince artar. Admin'in kararı, ekranda gördüğü sürüm değiştiyse kabul edilmez. |
+| `first_seen_at` | timestamptz | hayır | Farkın ilk görüldüğü an. 24 saatlik bekleme buradan sayılır. |
+| `decided_at`, `decided_by` | timestamptz, uuid | evet | Kararın zamanı ve kararı veren admin. Sistem karar verdiyse `decided_by` boş kalır. |
+| `seen_at`, `seen_by` | timestamptz, uuid | evet | Admin'in "Gördüm" dediği an ve kimliği. "Gördüm" fiyatı onaylamaz. |
+
+Kurallar:
+
+- Bir modelin aynı anda en çok bir açık (`waiting` ya da `asking`) değişikliği olur (kısmi UNIQUE).
+- Açık değişiklikte `decided_at` boştur, kapanınca dolar (CHECK). Reddeden hep bir admin'dir (CHECK).
+- Tutar ya da durum değişince `seen_at` ve `seen_by` boşalır, admin yeni hali de görür (uygulama kuralı).
+- Satırlar silinmez. İçlerinde kullanıcı verisi yoktur, yalnızca admin kimliği vardır.
 
 ### `tbl_model_image_options` — görsel modelinin boyut tablosu
 
@@ -440,6 +486,8 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 | --- | --- |
 | `tbl_models (status)` | "Aktif modeller hangileri?" (model listesi, router) |
 | `tbl_model_prices (model_id, valid_from DESC)` (UNIQUE kuralı da bunu sağlar) | "Bu modelin şu anki fiyatı ne?" |
+| `tbl_model_price_changes (model_id)`, yalnızca açık olanlar (kısmi UNIQUE) | "Bu modelin karar bekleyen değişikliği var mı?" |
+| `tbl_model_price_changes (model_id, first_seen_at)` | "Bu modelin son değişiklikleri neler?" |
 | `tbl_routing_rules (task_type)` (UNIQUE kuralı bunu zaten sağlar) | "Bu görev türü için hangi model?" |
 | `tbl_routing_rules (primary_model_id)` ve `(fallback_model_id)` | "Bu model bir kuralda kullanılıyor mu?" (pasifleştirme kontrolü) |
 | `tbl_eval_runs (created_at DESC, id DESC)` | "Son çalıştırmalar neler?" |
@@ -461,6 +509,13 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 1. Admin yeni fiyatı ve başlangıç zamanını girer. `tbl_model_prices` tablosuna yeni bir satır eklenir.
 2. Aynı transaction içinde `model.price_changed` olayı `tbl_outbox` tablosuna yazılır.
+
+### Listedeki fiyat değişince
+
+1. `model-worker` modelin geçerli fiyatını listeyle karşılaştırır. Aynıysa `listed_at` dolar, açık değişiklik varsa `withdrawn` olur.
+2. Olağan değişiklikte yeni fiyat, `applied` satırı ve denetim kaydı aynı transaction'da yazılır.
+3. Olağan dışı değişiklik `waiting` satırıyla bekler. İkinci kaynak doğrularsa `applied`, 24 saat doğrulamazsa `asking` olur.
+4. `asking` satırına admin karar verir: `applied` ya da `rejected`.
 
 ### Pasifleştirme
 

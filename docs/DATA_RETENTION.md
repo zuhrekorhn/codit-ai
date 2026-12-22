@@ -35,6 +35,7 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Cevabın harcama kaydı (Redis, mesaj metni ve kullanıcı bilgisi yok) | 24 saat | Kesin, teknik karar | `SPENDING_TTL_SECONDS`, `services/model/model_service/adapters/spendings.py` |
 | Gönderilmiş olay | 7 gün | Kesin, teknik karar | `SENT_EVENTS_KEPT_FOR`, `libs/platform/codit_platform/cleanup.py` |
 | Sistem promptunun sürümleri ve yayın geçmişi (kaydeden ve yayına alan yöneticinin kimliği) | Silinmez, admin denetim kaydıyla aynı kural (ADR 0008). Yalnızca yönetici kimliği var, kullanıcı verisi yok | Denetim kaydının süresiyle birlikte karar verilecek | `services/model/SCHEMA.md` |
+| Fiyat değişikliklerinin kaydı (`tbl_model_price_changes`, kararı veren ve gören yöneticinin kimliği) | Silinmez, admin denetim kaydıyla aynı kural (ADR 0008). Kullanıcı verisi yok | Denetim kaydının süresiyle birlikte karar verilecek | `services/model/SCHEMA.md` |
 | Soru setinin sonuçları (sorular, modellerin cevapları ve sınavı başlatan yöneticinin kimliği) | Silinmez, admin denetim kaydıyla aynı kural (ADR 0008). Kullanıcı verisi yok | Denetim kaydının süresiyle birlikte karar verilecek | `services/model/SCHEMA.md` |
 | İşlenmiş olay kaydı | 90 gün | Kesin, teknik karar | `PROCESSED_EVENTS_KEPT_FOR`, `libs/platform/codit_platform/cleanup.py` |
 
