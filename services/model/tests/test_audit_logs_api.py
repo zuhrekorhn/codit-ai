@@ -4,17 +4,22 @@ Yalnızca token'ın imza kontrolü taklit edilir.
 """
 
 import base64
+import re
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, insert
 
+import model_service
+from model_service.adapters.audit_topics import AUDIT_TOPICS
 from model_service.adapters.tables import audit_logs
 
+PACKAGE = Path(model_service.__file__).parent
 URL = "/v1/admin/model/audit-logs"
 ADMIN = uuid.UUID("018f0000-0000-7000-8000-000000000001")
 NOON = datetime(2027, 1, 20, 12, 0, tzinfo=UTC)
@@ -156,3 +161,76 @@ def test_bozuk_imlec_422_alir(admin_client: TestClient, position: str) -> None:
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
 def test_kaydi_degistiren_bir_uc_yok(admin_client: TestClient, method: str) -> None:
     assert admin_client.request(method, URL).status_code == 405
+
+
+@pytest.mark.parametrize(
+    ("params", "found"),
+    [
+        # İstanbul'da 20 Ocak, UTC'de 19 Ocak 21.00'de başlar.
+        ({"from": "2027-01-20"}, [4, 3, 2]),
+        ({"to": "2027-01-20"}, [3, 2, 1]),
+        ({"from": "2027-01-20", "to": "2027-01-20"}, [3, 2]),
+        ({"topic": "models"}, [4, 1]),
+        ({"topic": "prices", "to": "2027-01-20"}, [2]),
+        ({"topic": "prompts"}, []),
+    ],
+)
+def test_gune_ve_konuya_gore_suzulur(
+    admin_client: TestClient, empty_database_url: str, params: dict[str, str], found: list[int]
+) -> None:
+    day = datetime(2027, 1, 19, 21, tzinfo=UTC)
+    _store(
+        empty_database_url,
+        _row(1, occurred_at=day - timedelta(seconds=1)),
+        _row(2, occurred_at=day, action="model.price_created"),
+        _row(3, occurred_at=day + timedelta(hours=24, seconds=-1), action="routing_rule.updated"),
+        _row(4, occurred_at=day + timedelta(hours=24)),
+    )
+
+    assert _ids(admin_client.get(URL, params=params).json()) == found
+
+
+def test_suzgec_sonraki_sayfada_da_gecerli(
+    admin_client: TestClient, empty_database_url: str
+) -> None:
+    price = {"action": "model.price_created"}
+    _store(empty_database_url, _row(1, **price), _row(2), _row(3, **price))
+
+    first = admin_client.get(URL, params={"topic": "prices", "limit": 1}).json()
+    params = {"topic": "prices", "limit": 1, "cursor": first["next_cursor"]}
+    second = admin_client.get(URL, params=params).json()
+
+    assert (_ids(first), _ids(second), second["next_cursor"]) == ([3], [1], None)
+
+
+@pytest.mark.parametrize(
+    ("params", "field"),
+    [
+        ({"from": "2027-01-21", "to": "2027-01-20"}, "from"),
+        ({"to": "9999-12-31"}, "to"),
+        ({"topic": "krediler"}, "topic"),
+    ],
+)
+def test_uygun_olmayan_suzgec_422_alir(
+    admin_client: TestClient, params: dict[str, str], field: str
+) -> None:
+    response = admin_client.get(URL, params=params)
+
+    assert response.status_code == 422
+    assert response.json()["errors"] == [{"field": field, "code": "invalid"}]
+
+
+def test_her_islemin_bir_konusu_var() -> None:
+    """Konusu yazılmayan işlem süzülmüş listede hiç görünmezdi."""
+    source = "".join(path.read_text(encoding="utf-8") for path in PACKAGE.rglob("*.py"))
+    written = set(re.findall(r'"((?:model|routing_rule|system_prompt|eval_run)\.[a-z_]+)"', source))
+
+    # Kuyruk olayının ve log satırlarının adları, denetim kaydına yazılmaz.
+    others = {
+        "model.tried",
+        "model.try_result_not_saved",
+        "model.try_result_too_late",
+        "system_prompt.missing",
+    }
+    listed = [action for actions in AUDIT_TOPICS.values() for action in actions]
+    assert sorted(written - others) == sorted(listed)

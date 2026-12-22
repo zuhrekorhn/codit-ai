@@ -269,6 +269,33 @@ async def test_ayni_anda_yazilan_hareketler_sayfa_sinirinda_kaybolmaz(
     assert sorted(amount for page in pages for amount in page) == [-4, -3, -2, -1, 100_000]
 
 
+@pytest.mark.parametrize(
+    ("params", "amounts"),
+    [
+        ({"type": "grant"}, [100]),
+        ({"type": ["spend", "revoke"]}, [-2, -1]),
+        ({"from": "2027-01-21"}, [-2]),
+        ({"to": "2027-01-20"}, [-1, 100]),
+        ({"type": "spend", "to": "2027-01-20"}, []),
+    ],
+)
+async def test_hareketler_ture_ve_gune_gore_suzulur(
+    admin: AsyncClient, engine: AsyncEngine, params: dict[str, Any], amounts: list[int]
+) -> None:
+    # İstanbul'da 21 Ocak, UTC'de 20 Ocak 21.00'de başlar.
+    midnight = datetime(2027, 1, 20, 21, tzinfo=UTC)
+    before = midnight - timedelta(seconds=1)
+    grant = await _grant(engine, amount_millicredits=100, granted_at=before - timedelta(hours=1))
+    await _spend(engine, grant, 1, created_at=before)
+    settled = {"status": "settled", "actual_millicredits": 2, "uncovered_millicredits": 0}
+    reservation = await _reserve(engine, closed_at=NOW, **settled)
+    await _spend(engine, grant, 2, type="spend", reservation_id=reservation, created_at=midnight)
+
+    items = (await admin.get(ENTRIES, params=params)).json()["items"]
+
+    assert [item["amount_millicredits"] for item in items] == amounts
+
+
 async def test_bozuk_imlec_422_alir(admin: AsyncClient) -> None:
     response = await admin.get(ENTRIES, params={"cursor": "bozuk"})
 

@@ -1505,6 +1505,10 @@ export interface components {
         Limit: number;
         /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
         Cursor: string;
+        /** @description Listenin ilk günü, İstanbul saatine göre. Gönderilmezse başlangıç sınırı yoktur. */
+        FromDay: string;
+        /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
+        ToDay: string;
         /** @description Her yeni işlem için istemcinin ürettiği UUID. Tekrar denemelerde aynı değer gönderilir. */
         IdempotencyKey: string;
     };
@@ -2364,6 +2368,12 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Listenin ilk günü, İstanbul saatine göre. Gönderilmezse başlangıç sınırı yoktur. */
+                from?: components["parameters"]["FromDay"];
+                /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
+                to?: components["parameters"]["ToDay"];
+                /** @description models modelin kendisi, prices fiyatları, rules yönlendirme kuralları, prompts sistem promptları, evals soru setleridir. */
+                topic?: "models" | "prices" | "rules" | "prompts" | "evals";
             };
             header?: never;
             path?: never;

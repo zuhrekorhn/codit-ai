@@ -2,7 +2,7 @@
 
 import uuid
 
-from billing_service.domain.credit_entry import EntryPage, ListPosition
+from billing_service.domain.credit_entry import EntryFilter, EntryPage, ListPosition
 from billing_service.domain.credits import Credits
 from billing_service.ports.credit_ledger import CreditLedger
 
@@ -23,9 +23,14 @@ class ViewCredits:
         return await self._ledger.credits(workspace_id)
 
     async def entries(
-        self, workspace_id: uuid.UUID, *, after: ListPosition | None, limit: int
+        self,
+        workspace_id: uuid.UUID,
+        wanted: EntryFilter,
+        *,
+        after: ListPosition | None,
+        limit: int,
     ) -> EntryPage:
         # Bir satır fazla istenir, böylece başka sayfa olup olmadığı anlaşılır.
-        found = await self._ledger.entries(workspace_id, after=after, limit=limit + 1)
+        found = await self._ledger.entries(workspace_id, wanted, after=after, limit=limit + 1)
         shown = found[:limit]
         return EntryPage(shown, shown[-1].position if len(found) > limit else None)

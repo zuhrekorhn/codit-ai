@@ -1,8 +1,10 @@
 """Günlük sınırların yönetici uçları: gerçek uygulama ve PostgreSQL ile."""
 
 import asyncio
+import re
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -10,12 +12,15 @@ from httpx2 import AsyncClient, Response
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+import billing_service
+from billing_service.adapters.audit_topics import AUDIT_TOPICS
 from billing_service.adapters.tables import daily_spending
 from billing_service.domain.daily_spending import spending_day
 
 pytestmark = pytest.mark.anyio
 
 URL = "/v1/admin/billing/spending-limits"
+PACKAGE = Path(billing_service.__file__).parent
 LOGS = "/v1/admin/billing/audit-logs"
 LIMITS = {"total_limit_cost": 5_000, "free_limit_cost": 2_000, "free_workspace_limit_cost": 100}
 
@@ -140,3 +145,22 @@ async def test_kurala_uymayan_sinir_kaydedilmez(
 async def test_yonetici_olmayan_goremez_ve_degistiremez(member: AsyncClient) -> None:
     assert (await member.get(URL)).status_code == 403
     assert (await _set(member)).status_code == 403
+
+
+async def test_islem_gecmisi_konuya_gore_suzulur(admin: AsyncClient) -> None:
+    await _set(admin)
+
+    limits = (await admin.get(LOGS, params={"topic": "limits"})).json()["items"]
+    credits_ = (await admin.get(LOGS, params={"topic": "credits"})).json()["items"]
+
+    assert [item["action"] for item in limits] == ["spending_limits.updated"]
+    assert credits_ == []
+
+
+def test_her_islemin_bir_konusu_var() -> None:
+    """Konusu yazılmayan işlem süzülmüş listede hiç görünmezdi."""
+    source = "".join(path.read_text(encoding="utf-8") for path in PACKAGE.rglob("*.py"))
+    written = set(re.findall(r'"((?:credit|spending_limits)\.[a-z_]+)"', source))
+
+    listed = [action for actions in AUDIT_TOPICS.values() for action in actions]
+    assert sorted(written) == sorted(listed)

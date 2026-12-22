@@ -6,12 +6,13 @@ from typing import Annotated, Any, Self
 
 from codit_platform.auth import User, current_admin, current_user
 from codit_platform.cursors import from_cursor, to_cursor
+from codit_platform.day_range import DayRange, day_range
 from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from billing_service.application.view_credits import ViewCredits
-from billing_service.domain.credit_entry import EntryType, ListPosition, SpentOn
+from billing_service.domain.credit_entry import EntryFilter, EntryType, ListPosition, SpentOn
 from billing_service.domain.credits import Credits, CreditSource, WorkspaceClosedError
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Çalışma alanı yok."}}
@@ -103,11 +104,14 @@ def admin_credits_router(view: ViewCredits) -> APIRouter:
     @router.get("/credit-entries", operation_id="adminListCreditEntries")
     async def list_entries(
         workspace_id: uuid.UUID,
+        days: Annotated[DayRange, Depends(day_range)],
+        types: Annotated[list[EntryType] | None, Query(alias="type")] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
         cursor: str | None = None,
     ) -> CreditEntryListBody:
         after = None if cursor is None else from_cursor("created", cursor, _position)
-        page = await view.entries(workspace_id, after=after, limit=limit)
+        wanted = EntryFilter(frozenset(types or ()), days.since, days.until)
+        page = await view.entries(workspace_id, wanted, after=after, limit=limit)
         return CreditEntryListBody(
             items=[CreditEntryBody.model_validate(item) for item in page.items],
             next_cursor=None if page.next_after is None else _to_cursor(page.next_after),
