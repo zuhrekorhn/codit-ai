@@ -131,6 +131,7 @@ def set_envelope(field: str, value: Any) -> Callable[[Event], None]:
 MEMBER = "message.completed.v1/valid-member-auto.json"
 MANUAL = "message.completed.v1/valid-member-manual-cancelled.json"
 TRIAL = "message.completed.v1/valid-trial.json"
+SEARCHED = "message.completed.v1/valid-member-web-search.json"
 TRIED = "model.tried.v1/valid-answered.json"
 IMAGE = "media.completed.v1/valid-image.json"
 MEDIA_FAILED = "media.failed.v1/valid.json"
@@ -160,6 +161,11 @@ INVALID_CASES = {
     "maliyet küsuratlı olamaz": changed(MEMBER, set_payload("cost", 0.5)),
     "bilinmeyen bitiş nedeni": changed(MEMBER, set_payload("finish_reason", "timeout")),
     "zorunlu alan eksik": changed(MEMBER, drop_payload("finish_reason")),
+    "arama yapıldıysa fiyatı boş olamaz": changed(
+        SEARCHED, set_payload("web_search_per_call", None)
+    ),
+    "arama yapılmadıysa ücreti olamaz": changed(SEARCHED, set_payload("web_search_calls", 0)),
+    "aramanın alanları yarım olamaz": changed(SEARCHED, drop_payload("web_search_calls")),
     "event_id uuid değil": changed(MEMBER, set_envelope("event_id", "123")),
     "occurred_at tarih değil": changed(MEMBER, set_envelope("occurred_at", "dün akşam")),
     "trace_id biçimi yanlış": changed(MEMBER, set_envelope("trace_id", "ABC")),
