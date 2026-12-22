@@ -3,9 +3,9 @@
 import asyncio
 from collections.abc import AsyncGenerator
 
-from chat_service.domain.completion import AnswerDone, AnswerFailed, TextChunk
+from chat_service.domain.completion import AnswerPart
 
-AnswerEvent = TextChunk | AnswerDone | AnswerFailed
+AnswerEvent = AnswerPart
 
 
 class AnswerStream:

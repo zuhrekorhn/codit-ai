@@ -29,6 +29,7 @@ class ConversationBody(BaseModel):
     title: str
     selection_mode: Literal["auto", "manual"]
     selected_model_id: uuid.UUID | None
+    web_search: bool
     created_at: datetime
     updated_at: datetime
 
@@ -39,6 +40,7 @@ class ConversationBody(BaseModel):
             title=conversation.title,
             selection_mode=conversation.preference.mode,
             selected_model_id=conversation.preference.model_id,
+            web_search=conversation.preference.web_search,
             created_at=conversation.created_at,
             updated_at=conversation.updated_at,
         )
@@ -57,6 +59,7 @@ class UpdateConversationBody(BaseModel):
     ] = ""
     selection_mode: Literal["auto", "manual"] = "auto"
     selected_model_id: uuid.UUID | None = None
+    web_search: bool = True
 
     @model_validator(mode="after")
     def _not_empty(self) -> Self:
@@ -71,6 +74,7 @@ class UpdateConversationBody(BaseModel):
             mode=self.selection_mode if "selection_mode" in sent else None,
             model_id=self.selected_model_id,
             clears_model="selected_model_id" in sent and self.selected_model_id is None,
+            web_search=self.web_search if "web_search" in sent else None,
         )
 
 

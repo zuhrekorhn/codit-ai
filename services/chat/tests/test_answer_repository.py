@@ -16,9 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from chat_service.adapters.answers import SqlAnswerRepository
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
-from chat_service.adapters.tables import messages, outbox
+from chat_service.adapters.messages import SqlMessageReader
+from chat_service.adapters.tables import message_contents, messages, outbox
 from chat_service.domain.completion import AnswerDone, AnswerFailed
-from chat_service.domain.content import TextPart
+from chat_service.domain.content import TextPart, WebSearch, WebSource
 from chat_service.domain.conversation import (
     ModelPreference,
     NewConversation,
@@ -42,6 +43,11 @@ STOPPED = AnswerDone(
     MODEL, None, "cancelled", 12, 0, 0, 0, 300, 1500, None, None, 1, True, 90, "v1"
 )
 INTERRUPTED = AnswerFailed.without_usage(MODEL, "interrupted")
+SEARCHED: dict[str, Any] = {
+    "web_search_calls": 2,
+    "web_search_cost": 2_000_000,
+    "web_search_per_call": 1_000_000,
+}
 
 
 @pytest.fixture
@@ -107,6 +113,50 @@ async def test_biten_cevap_metni_ve_olayiyla_kaydedilir(
     assert payload["system_prompt_version"] == "v1"
     assert (payload["reasoning_effort"], payload["reasoning_tokens"]) == ("low", 5)
     assert "Gizli" not in json.dumps(payload, ensure_ascii=False)
+
+
+async def test_kaynaklar_sifreli_icerikte_durur_modele_ve_olaya_gitmez(
+    engine: AsyncEngine,
+    cipher: DataKeyCipher,
+    conversations: SqlConversationRepository,
+    answers: SqlAnswerRepository,
+) -> None:
+    source = WebSource("https://gizli.example/kur", "Gizli başlık")
+
+    assert await answers.complete(ANSWER, replace(DONE, **SEARCHED, sources=(source,)), "38 TL")
+
+    message = await SqlMessageReader(engine, cipher).get(OWNER, ANSWER)
+    assert message is not None
+    assert (message.content, message.web_search) == ((TextPart("38 TL"),), WebSearch((source,)))
+    # Geçmiş yalnızca metni taşır.
+    state = await conversations.load(OWNER, CONVERSATION)
+    assert state.turns[0].answers == (Answer(1, "completed", (TextPart("38 TL"),)),)
+    async with engine.connect() as connection:
+        stored = (await connection.execute(select(message_contents.c.body_encrypted))).scalars()
+        assert all(b"gizli.example" not in body for body in stored)
+    _, payload = await _event(engine)
+    assert SEARCHED.items() <= payload.items()
+    assert "izli" not in json.dumps(payload, ensure_ascii=False)
+
+
+async def test_kaynak_gelmese_de_arandigi_bilinir(
+    engine: AsyncEngine, cipher: DataKeyCipher, answers: SqlAnswerRepository
+) -> None:
+    assert await answers.complete(ANSWER, replace(DONE, **SEARCHED), "Yağmurlu")
+
+    message = await SqlMessageReader(engine, cipher).get(OWNER, ANSWER)
+    assert message is not None
+    assert message.web_search == WebSearch(())
+
+
+async def test_aramadan_sonraki_hatanin_ucreti_olaya_yazilir(
+    engine: AsyncEngine, answers: SqlAnswerRepository
+) -> None:
+    result = replace(INTERRUPTED, **SEARCHED, code="timeout", cost=2_000_000)
+
+    assert await answers.fail(ANSWER, result)
+
+    assert SEARCHED.items() <= (await _event(engine))[1].items()
 
 
 async def test_metinsiz_durdurulan_cevabin_icerigi_bostur(

@@ -35,6 +35,7 @@ function message(id: string, fields: Partial<Message> = {}): Message {
     error_code: null,
     model_id: null,
     rating: null,
+    web_search: null,
     content: [{ type: "text", text: `Metin ${id}` }],
     created_at: "2026-12-14T10:00:00Z",
     completed_at: null,

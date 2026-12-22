@@ -25,6 +25,7 @@ erDiagram
         text title_key_id
         text selection_mode "auto ya da manual"
         uuid selected_model_id "NULL: auto"
+        boolean web_search
         timestamptz created_at
         timestamptz updated_at
         timestamptz deleted_at "NULL: silinmemiş"
@@ -121,6 +122,7 @@ erDiagram
 | `title_key_id` | text | hayır | Başlığın hangi anahtarla şifrelendiği. FK → `tbl_data_keys.id`. |
 | `selection_mode` | text | hayır | Kullanıcının tercihi: `auto` (router seçer) ya da `manual` (kullanıcı seçti). Varsayılan `auto`. |
 | `selected_model_id` | uuid | evet | `manual` ise kullanıcının seçtiği model. `auto` ise boş. `model` servisinin verisi, FK değildir. |
+| `web_search` | boolean | hayır | Model gerekirse internette arayabilir mi? Varsayılan `true`. Kullanıcı sohbette kapatabilir. Misafirin cevabında tercihe bakılmaz, arama hep istenir (ADR 0017). |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `updated_at` | timestamptz | hayır | Son mesajın ya da yeniden üretmenin zamanı. Sohbet listesi buna göre sıralanır. Başlık ya da model seçimi değişince değişmez, yani adı değişen sohbet listede yer değiştirmez (karar 2026-12-13, #165). |
 | `deleted_at` | timestamptz | evet | Kullanıcı sildiğinde dolar (soft delete). Boşsa sohbet silinmemiştir. |
@@ -209,7 +211,7 @@ Bilinçli olarak tutulmayanlar:
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
 | `message_id` | uuid | hayır | Birincil anahtar ve FK → `tbl_messages.id`. Her mesajın en fazla bir içeriği vardır (bire-bir). Yarıda kalıp `failed` olan cevabın içerik satırı olmayabilir. |
-| `body_encrypted` | bytea | hayır | Mesajın içeriği, şifreli. Şifresi çözülünce bir parça listesidir (JSON): `[{"type": "text", "text": "…"}]`. Görselin dosya kimlikleri buraya değil, şifresiz `tbl_message_media_files`'a yazılır. Görsel mesajının içerik satırı yoktur. |
+| `body_encrypted` | bytea | hayır | Mesajın içeriği, şifreli. Şifresi çözülünce bir parça listesidir (JSON): `[{"type": "text", "text": "…"}]`. İnternette aranan cevapta sona bir parça daha eklenir: `{"type": "web_search", "sources": [{"url": "…", "title": "…"}]}`. Bu parça modele gönderilen geçmişe girmez, mesaj uçları onu `web_search` alanında döner. Görselin dosya kimlikleri buraya değil, şifresiz `tbl_message_media_files`'a yazılır. Görsel mesajının içerik satırı yoktur. |
 | `key_id` | text | hayır | Hangi veri anahtarıyla şifrelendiği. FK → `tbl_data_keys.id`. Anahtar değiştirilse de (rotasyon) eski mesajlar çözülebilsin diye. |
 
 İçerik ayrı tabloda durur. Böylece mesaj listesi, durum ve token gibi sorgular şifreli büyük veriye dokunmaz. İçerik okuma yetkisi de ayrı tutulabilir.

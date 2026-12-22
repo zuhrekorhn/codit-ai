@@ -7,6 +7,7 @@ from typing import Literal, Self
 from pydantic import BaseModel
 
 from chat_service.domain.completion import FinishReason
+from chat_service.domain.content import WebSearch
 from chat_service.domain.history import MessageStatus, Role
 from chat_service.domain.message import Rating, StoredMessage
 
@@ -25,6 +26,21 @@ class MessageFileBody(BaseModel):
     file_id: uuid.UUID
 
 
+class WebSourceBody(BaseModel):
+    url: str
+    title: str
+
+
+class WebSearchBody(BaseModel):
+    sources: list[WebSourceBody]
+
+    @classmethod
+    def of(cls, search: WebSearch | None) -> Self | None:
+        if search is None:
+            return None
+        return cls(sources=[WebSourceBody(url=s.url, title=s.title) for s in search.sources])
+
+
 class MessageBody(BaseModel):
     id: uuid.UUID
     conversation_id: uuid.UUID
@@ -41,6 +57,7 @@ class MessageBody(BaseModel):
     model_id: uuid.UUID | None
     rating: Rating | None
     content: list[TextPartBody] | None
+    web_search: WebSearchBody | None
     created_at: datetime
     completed_at: datetime | None
 
@@ -67,6 +84,7 @@ class MessageBody(BaseModel):
             content=[TextPartBody(type="text", text=part.text) for part in message.content]
             if finished
             else None,
+            web_search=WebSearchBody.of(message.web_search),
             created_at=message.created_at,
             completed_at=message.completed_at,
         )

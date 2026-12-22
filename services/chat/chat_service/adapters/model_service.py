@@ -17,6 +17,7 @@ from pydantic import BaseModel, ValidationError
 from chat_service.domain.completion import (
     AnswerDone,
     AnswerFailed,
+    AnswerPart,
     AnswerSpending,
     CompletionRequest,
     ContextTooLongError,
@@ -24,8 +25,12 @@ from chat_service.domain.completion import (
     Estimate,
     FinishReason,
     ModelNotAvailableError,
+    SearchOff,
+    SearchProgress,
+    SearchStatus,
     TextChunk,
 )
+from chat_service.domain.content import WebSource
 from chat_service.domain.conversation import ModelPreference, Selection
 from chat_service.domain.history import HistoryMessage
 from chat_service.ports.model_service import SpendingUnavailableError
@@ -46,16 +51,22 @@ class _Selection(BaseModel):
     fallback_model_id: uuid.UUID | None
     task_type: str | None
     classifier_version: str
+    web_search: bool = False
 
 
 class _Estimate(BaseModel):
     estimated_cost: int
     max_output_tokens: int
     selection: _Selection
+    web_search_off: SearchOff | None = None
 
 
 class _Delta(BaseModel):
     text: str
+
+
+class _Search(BaseModel):
+    status: SearchStatus
 
 
 class _Result(BaseModel):
@@ -72,6 +83,9 @@ class _Result(BaseModel):
     # Bunlar da sonradan eklendi ve aynı nedenle Literal değil.
     platform_cost: int = 0
     cost_notes: tuple[str, ...] | None = None
+    web_search_calls: int = 0
+    web_search_cost: int = 0
+    web_search_per_call: int | None = None
 
 
 class _Done(_Result):
@@ -86,6 +100,7 @@ class _Done(_Result):
     cache_write_per_mtok: int | None
     latency_ms: int
     reasoning_tokens: int | None = None
+    sources: tuple[WebSource, ...] = ()
 
 
 class _Error(_Result):
@@ -113,6 +128,9 @@ class _Spending(BaseModel):
     latency_ms: int
     system_prompt_version: str
     reasoning_effort: str | None
+    web_search_calls: int = 0
+    web_search_cost: int = 0
+    web_search_per_call: int | None = None
 
 
 class HttpModelService:
@@ -142,6 +160,8 @@ class HttpModelService:
             "messages": _messages_json(messages),
             "max_output_tokens": max_output_tokens,
             "max_cost": max_cost,
+            # Misafir ürünü ilk cevabıyla tanıyor, onda arama hep açıktır (ADR 0017).
+            "web_search": preference is None or preference.web_search,
         }
         try:
             response = await self._client.post("/internal/completions/estimate", json=body)
@@ -159,6 +179,7 @@ class HttpModelService:
                 mode=selection.selection_mode,
                 **selection.model_dump(exclude={"selection_mode"}),
             ),
+            web_search_off=result.web_search_off,
         )
 
     def _estimate_error(self, response: httpx2.Response) -> Exception:
@@ -169,9 +190,7 @@ class HttpModelService:
         logger.error("model.estimate_refused", extra={"status": response.status_code, "code": code})
         return ServiceUnavailableError(self._client.service)
 
-    async def complete(
-        self, request: CompletionRequest
-    ) -> AsyncGenerator[TextChunk | AnswerDone | AnswerFailed]:
+    async def complete(self, request: CompletionRequest) -> AsyncGenerator[AnswerPart]:
         primary = request.selection.primary_model_id
         try:
             async with self._client.stream(
@@ -194,7 +213,7 @@ class HttpModelService:
                     return
                 async for event in _events(response):
                     yield event
-                    if not isinstance(event, TextChunk):
+                    if isinstance(event, AnswerDone | AnswerFailed):
                         return
         except ServiceTokenError:
             yield AnswerFailed.not_charged(primary, "model_unavailable")
@@ -277,9 +296,7 @@ def _completion_json(request: CompletionRequest) -> dict[str, Any]:
     }
 
 
-async def _events(
-    response: httpx2.Response,
-) -> AsyncIterator[TextChunk | AnswerDone | AnswerFailed]:
+async def _events(response: httpx2.Response) -> AsyncIterator[AnswerPart]:
     name = b""
     async for line in _lines(response):
         if line.startswith(b"event:"):
@@ -292,13 +309,17 @@ async def _events(
             yield event
 
 
-def _parse(name: bytes, data: bytes) -> TextChunk | AnswerDone | AnswerFailed | None:
+def _parse(name: bytes, data: bytes) -> AnswerPart | None:
     try:
         match name:
             case b"delta":
                 return TextChunk(_Delta.model_validate_json(data).text)
+            case b"search":
+                return SearchProgress(_Search.model_validate_json(data).status)
             case b"done":
-                return AnswerDone(**_Done.model_validate_json(data).model_dump())
+                done = _Done.model_validate_json(data)
+                fields = done.model_dump(exclude={"sources"})
+                return AnswerDone(**fields, sources=done.sources)
             case b"error":
                 return AnswerFailed(**_Error.model_validate_json(data).model_dump())
     except ValidationError:

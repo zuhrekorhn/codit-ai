@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Literal
 
 from chat_service.domain.completion import FailureCode, FinishReason
-from chat_service.domain.content import Content
+from chat_service.domain.content import Content, WebSearch
 from chat_service.domain.history import MessageStatus, Role, is_successful
 from chat_service.domain.image import ImageOptions
 
@@ -45,6 +45,8 @@ class StoredMessage:
     image: ImageOptions | None = None
     # Tamamlanan görselin dosyaları, sırasıyla.
     file_ids: tuple[uuid.UUID, ...] = ()
+    # Cevap için internette arandıysa kaynakları. Modele geri gönderilmez.
+    web_search: WebSearch | None = None
 
     @property
     def is_open(self) -> bool:

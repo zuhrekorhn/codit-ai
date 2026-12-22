@@ -44,11 +44,12 @@ IMAGE_REGENERATED: dict[int | str, dict[str, Any]] = {
 class StartConversationBody(SendMessageBody):
     selection_mode: Literal["auto", "manual"] = "auto"
     selected_model_id: uuid.UUID | None = None
+    web_search: bool = True
 
     def preference(self) -> ModelPreference:
         if (self.selection_mode == "manual") != (self.selected_model_id is not None):
             raise ProblemError(422, "model_required")
-        return ModelPreference(self.selection_mode, self.selected_model_id)
+        return ModelPreference(self.selection_mode, self.selected_model_id, self.web_search)
 
 
 def answers_router(

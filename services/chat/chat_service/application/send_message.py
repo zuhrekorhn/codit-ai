@@ -11,7 +11,12 @@ from datetime import datetime, timedelta
 from chat_service.application.answer_producer import AnswerProducers
 from chat_service.application.answer_stream import AnswerStream
 from chat_service.application.read_messages import ReadMessages
-from chat_service.domain.completion import CompletionRequest, CostLimitTooLowError, Estimate
+from chat_service.domain.completion import (
+    CompletionRequest,
+    CostLimitTooLowError,
+    Estimate,
+    SearchOff,
+)
 from chat_service.domain.content import (
     GUEST_MAX_CHARACTERS,
     GUEST_MAX_OUTPUT_TOKENS,
@@ -96,6 +101,7 @@ class StartedAnswer(_Place):
     model_id: uuid.UUID
     # Kredi tam uzunluktaki cevaba yetmedi, cevap kalan krediye göre kısa tutulacak.
     is_shortened: bool
+    web_search_off: SearchOff | None
     stream: AnswerStream
 
 
@@ -280,6 +286,7 @@ class SendMessage:
             answer_id,
             estimate.selection.primary_model_id,
             reserved.is_shortened,
+            estimate.web_search_off,
             stream,
         )
 

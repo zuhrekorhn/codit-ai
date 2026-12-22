@@ -71,6 +71,8 @@ class Upstream:
             200, json={"estimated_cost": 900, "max_output_tokens": 4096, "selection": SELECTION}
         )
         self.result: tuple[str, dict[str, Any]] = ("done", DONE)
+        self.searches: list[str] = []
+        self.wanted_search: list[bool] = []
         self.paths: list[str] = []
         self.authorization: str | None = None
         self.cancel_status = 202
@@ -91,7 +93,9 @@ class Upstream:
         self.paths.append(request.url.path)
         self.authorization = request.headers.get("authorization")
         if request.url.path.endswith("/estimate"):
-            max_cost = json.loads(request.content)["max_cost"]
+            body = json.loads(request.content)
+            max_cost = body["max_cost"]
+            self.wanted_search.append(body["web_search"])
             if max_cost is not None:
                 short = {"estimated_cost": max_cost, "max_output_tokens": 1500}
                 return Response(200, json=short | {"selection": SELECTION})
@@ -105,6 +109,8 @@ class Upstream:
         return Response(200, content=self._stream())
 
     async def _stream(self) -> AsyncIterator[bytes]:
+        for status in self.searches:
+            yield _sse("search", {"status": status})
         yield _sse("delta", {"text": "Mer"})
         if self.gate is not None:
             await self.gate.wait()
@@ -203,6 +209,48 @@ async def test_sohbet_acilir_ve_cevap_akar(client: AsyncClient, upstream: Upstre
         (meta["message_id"], "Merhaba"),
         (meta["user_message_id"], "Merhaba"),
     ]
+
+
+async def test_arama_durumu_ve_kaynaklar_tarayiciya_gider_ve_mesajda_kalir(
+    client: AsyncClient, upstream: Upstream
+) -> None:
+    sources = [{"url": "https://www.tcmb.gov.tr/kurlar", "title": "Kurlar"}]
+    spent = {"web_search_calls": 1, "web_search_cost": 1, "web_search_per_call": 1}
+    upstream.searches = ["started", "done"]
+    upstream.result = ("done", DONE | spent | {"sources": sources})
+
+    events = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)
+
+    assert [data for name, data in events if name == "search"] == [
+        {"status": "started"},
+        {"status": "done"},
+    ]
+    assert_matches("StreamSearch", events[1][1])
+    meta, done = events[0][1], events[-1][1]
+    assert_matches("StreamDone", done)
+    assert done["web_search"] == {"sources": sources}
+    path = f"{CONVERSATIONS}/{meta['conversation_id']}/messages"
+    answer, question = (await client.get(path)).json()["items"]
+    assert_matches("Message", answer)
+    assert (answer["web_search"], question["web_search"]) == ({"sources": sources}, None)
+
+
+async def test_kapatilan_arama_sohbette_hatirlanir_ve_nedeni_meta_olayindadir(
+    client: AsyncClient, upstream: Upstream
+) -> None:
+    estimate = {"estimated_cost": 900, "max_output_tokens": 4096, "selection": SELECTION}
+    upstream.estimate = Response(200, json=estimate | {"web_search_off": "model"})
+    off = HELLO | {"web_search": False}
+
+    first = _events((await client.post(CONVERSATIONS, json=HELLO, headers=_key())).text)[0][1]
+    second = _events((await client.post(CONVERSATIONS, json=off, headers=_key())).text)[0][1]
+    path = f"{CONVERSATIONS}/{second['conversation_id']}"
+    await client.post(f"{path}/messages", json=HELLO, headers=_key())
+
+    assert_matches("StreamMeta", first)
+    assert first["web_search_off"] == "model"
+    assert upstream.wanted_search == [True, False, False]
+    assert (await client.get(path)).json()["web_search"] is False
 
 
 async def test_var_olan_sohbete_mesaj_eklenir(client: AsyncClient) -> None:

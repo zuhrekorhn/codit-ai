@@ -24,6 +24,7 @@ const message = (id: string, role: "user" | "assistant", text: string) => ({
   content: [{ type: "text", text }],
   model_id: "model",
   rating: null,
+  web_search: null,
 });
 
 test("en son konuştuğu sohbet mesajlarıyla gelir", async () => {

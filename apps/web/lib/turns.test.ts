@@ -17,6 +17,7 @@ function message(fields: Partial<Message> & Pick<Message, "id" | "seq" | "role">
     error_code: null,
     model_id: null,
     rating: null,
+    web_search: null,
     content: null,
     created_at: "2026-12-13T10:00:00Z",
     completed_at: null,

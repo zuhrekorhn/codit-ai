@@ -21,6 +21,21 @@ class TextPart:
 Content = tuple[TextPart, ...]
 
 
+@dataclass(frozen=True)
+class WebSource:
+    """Cevabın dayandığı web sayfası. Adresi model süzer, yalnızca http ya da https olur."""
+
+    url: str
+    title: str
+
+
+@dataclass(frozen=True)
+class WebSearch:
+    """Cevap için internette arandı. Sağlayıcı bazen kaynak vermez, liste o zaman boştur."""
+
+    sources: tuple[WebSource, ...]
+
+
 class InvalidContentError(Exception):
     """Kullanıcının içeriği sınırlara uymuyor. part, hatalı parçanın sırasıdır (0'dan başlar)."""
 

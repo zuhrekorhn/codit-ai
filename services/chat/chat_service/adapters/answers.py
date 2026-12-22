@@ -110,7 +110,7 @@ class SqlAnswerRepository(SqlOpenAnswers):
     async def complete(self, answer_id: uuid.UUID, result: AnswerDone, text: str) -> bool:
         # Hiç metin gelmeden biten cevabın içeriği boş listedir (contracts/openapi/chat.yaml).
         content: Content = (TextPart(text),) if text else ()
-        body = self._cipher.encrypt(Purpose.BODY, answer_id, to_json(content))
+        body = self._cipher.encrypt(Purpose.BODY, answer_id, to_json(content, result.web_search))
         async with self._transaction() as session:
             closed = await _close(
                 session,
@@ -177,6 +177,8 @@ async def _close(
         "model_id": str(result.model_id),
         "fallback_from_model_id": _text(result.fallback_from_model_id),
     }
+    # Kaynaklar mesajın içeriğidir, olaya girmez.
+    payload.pop("sources", None)
     hold = timedelta(0)
     if isinstance(result, AnswerFailed):
         payload["error_code"] = payload.pop("code")

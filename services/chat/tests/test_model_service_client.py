@@ -14,15 +14,17 @@ from chat_service.adapters.model_service import HttpModelService
 from chat_service.domain.completion import (
     AnswerDone,
     AnswerFailed,
+    AnswerPart,
     AnswerSpending,
     CompletionRequest,
     ContextTooLongError,
     CostLimitTooLowError,
     Estimate,
     ModelNotAvailableError,
+    SearchProgress,
     TextChunk,
 )
-from chat_service.domain.content import TextPart
+from chat_service.domain.content import TextPart, WebSearch, WebSource
 from chat_service.domain.conversation import ModelPreference, Selection
 from chat_service.domain.history import HistoryMessage
 from chat_service.ports.model_service import SpendingUnavailableError
@@ -37,6 +39,7 @@ SELECTION_JSON = {
     "fallback_model_id": str(BACKUP),
     "task_type": None,
     "classifier_version": "none",
+    "web_search": False,
 }
 HISTORY = (HistoryMessage("user", (TextPart("Merhaba"),)),)
 HISTORY_JSON = [{"role": "user", "content": [{"type": "text", "text": "Merhaba"}]}]
@@ -69,6 +72,7 @@ CACHE = {
     "cache_write_per_mtok": 375,
 }
 DONE = USAGE | CACHE | {"finish_reason": "stop"}
+SEARCHED = {"web_search_calls": 2, "web_search_cost": 2_000_000, "web_search_per_call": 1_000_000}
 
 
 @pytest.fixture
@@ -101,7 +105,7 @@ def _service(handler: Callable[[httpx2.Request], httpx2.Response]) -> HttpModelS
 
 async def _read(
     answer: httpx2.Response | Exception,
-) -> list[TextChunk | AnswerDone | AnswerFailed]:
+) -> list[AnswerPart]:
     def handler(_: httpx2.Request) -> httpx2.Response:
         if isinstance(answer, Exception):
             raise answer
@@ -135,7 +139,34 @@ async def test_tahmin_secimi_ve_tutari_getirir() -> None:
         "messages": HISTORY_JSON,
         "max_output_tokens": 2_000,
         "max_cost": 700,
+        "web_search": True,
     }
+
+
+@pytest.mark.parametrize(
+    ("preference", "wanted"),
+    [
+        (ModelPreference("auto", None), True),
+        (ModelPreference("auto", None, web_search=False), False),
+        # Misafir tercih yapmaz, onda arama hep istenir.
+        (None, True),
+    ],
+)
+async def test_arama_tercihi_tahminle_gider_ve_karari_model_verir(
+    preference: ModelPreference | None, wanted: bool
+) -> None:
+    asked: list[bool] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        asked.append(json.loads(request.content)["web_search"])
+        selection = SELECTION_JSON | {"web_search": True}
+        body = {"estimated_cost": 900, "max_output_tokens": 4096, "selection": selection}
+        return httpx2.Response(200, json=body | {"web_search_off": "credit"})
+
+    estimate = await _service(handler).estimate(ANSWER, preference, HISTORY)
+
+    assert asked == [wanted]
+    assert (estimate.selection.web_search, estimate.web_search_off) == (True, "credit")
 
 
 @pytest.mark.parametrize(
@@ -201,6 +232,27 @@ async def test_dusunme_ayari_ve_miktari_sonucla_gelir() -> None:
     assert (done.reasoning_effort, done.reasoning_tokens) == ("low", 5)
     assert isinstance(failed, AnswerFailed)
     assert failed.reasoning_effort == "none"
+
+
+async def test_aramanin_durumu_kaynaklari_ve_ucreti_gelir() -> None:
+    sources = [{"url": "https://www.tcmb.gov.tr/kurlar", "title": "Kurlar"}]
+    events = await _read(
+        _stream(
+            _event("search", {"status": "started"}),
+            _event("search", {"status": "done"}),
+            _event("done", DONE | SEARCHED | {"sources": sources}),
+        )
+    )
+    (failed,) = await _read(_stream(_event("error", USAGE | SEARCHED | {"code": "timeout"})))
+
+    *progress, done = events
+    assert progress == [SearchProgress("started"), SearchProgress("done")]
+    assert isinstance(done, AnswerDone)
+    assert done.web_search == WebSearch((WebSource("https://www.tcmb.gov.tr/kurlar", "Kurlar"),))
+    for result in (done, failed):
+        assert isinstance(result, AnswerDone | AnswerFailed)
+        assert (result.web_search_calls, result.web_search_cost) == (2, 2_000_000)
+        assert result.web_search_per_call == 1_000_000
 
 
 async def test_ek_tutar_ve_nedenleri_sonucla_gelir() -> None:
@@ -346,6 +398,13 @@ async def test_harcama_modelden_okunur() -> None:
     assert await _spending(httpx2.Response(200, json=SPENDING)) == AnswerSpending(
         True, BACKUP, MODEL, None, None, None, None, 0, 60_000, notes, False, 12, "v1", "low"
     )
+
+
+async def test_aramanin_ucreti_harcama_kaydindan_da_okunur() -> None:
+    spending = await _spending(httpx2.Response(200, json=SPENDING | SEARCHED))
+
+    assert spending is not None
+    assert (spending.web_search_calls, spending.web_search_cost) == (2, 2_000_000)
 
 
 async def test_kaydi_olmayan_harcama_bilinmez() -> None:

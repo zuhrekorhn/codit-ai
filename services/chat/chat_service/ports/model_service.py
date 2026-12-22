@@ -5,12 +5,10 @@ from collections.abc import AsyncGenerator, Sequence
 from typing import Protocol
 
 from chat_service.domain.completion import (
-    AnswerDone,
-    AnswerFailed,
+    AnswerPart,
     AnswerSpending,
     CompletionRequest,
     Estimate,
-    TextChunk,
 )
 from chat_service.domain.conversation import ModelPreference
 from chat_service.domain.history import HistoryMessage
@@ -42,7 +40,7 @@ class ModelService(AnswerSpendings, Protocol):
         max_cost: int | None = None,
     ) -> Estimate:
         """Modeli seçtirir ve en yüksek maliyeti öğrenir. preference None ise misafirin cevabıdır,
-        modeli ücretsiz denemenin kuralı seçer.
+        modeli ücretsiz denemenin kuralı seçer. Misafirin cevabında web araması hep istenir.
 
         max_output_tokens verilirse cevap ondan uzun olmaz. max_cost (USD mikro-cent) verilirse
         cevap, maliyeti bu tutarı aşmayacak kadar kısaltılır.
@@ -51,9 +49,7 @@ class ModelService(AnswerSpendings, Protocol):
         """
         ...
 
-    def complete(
-        self, request: CompletionRequest
-    ) -> AsyncGenerator[TextChunk | AnswerDone | AnswerFailed]:
+    def complete(self, request: CompletionRequest) -> AsyncGenerator[AnswerPart]:
         """Cevabı akıtır. Son eleman her zaman AnswerDone ya da AnswerFailed'dir."""
         ...
 

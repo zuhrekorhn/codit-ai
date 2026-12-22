@@ -17,6 +17,8 @@ class ModelPreference:
 
     mode: Literal["auto", "manual"]
     model_id: uuid.UUID | None
+    # Model gerekirse internette arayabilir. Kullanıcı sohbette kapatabilir (ADR 0017).
+    web_search: bool = True
 
 
 @dataclass(frozen=True)
@@ -29,6 +31,8 @@ class Selection:
     fallback_model_id: uuid.UUID | None
     task_type: str | None
     classifier_version: str
+    # Cevap internette arayabilir mi? Kararı model verir.
+    web_search: bool = False
 
 
 @dataclass(frozen=True)
@@ -130,18 +134,20 @@ class ConversationChange:
     model_id: uuid.UUID | None = None
     # İstekte model_id None olarak geldi, yani kullanıcı model seçimini kaldırdı.
     clears_model: bool = False
+    web_search: bool | None = None
 
     def preference(self, current: ModelPreference) -> ModelPreference:
         """Değişiklikten sonraki tercih. Seçimle model uyuşmazsa ModelRequiredError verir."""
         mode = self.mode or current.mode
+        web_search = current.web_search if self.web_search is None else self.web_search
         if mode == "auto":
             if self.model_id is not None:
                 raise ModelRequiredError
-            return ModelPreference("auto", None)
+            return ModelPreference("auto", None, web_search)
         model_id = self.model_id if self.model_id or self.clears_model else current.model_id
         if model_id is None:
             raise ModelRequiredError
-        return ModelPreference("manual", model_id)
+        return ModelPreference("manual", model_id, web_search)
 
 
 class ModelRequiredError(Exception):
