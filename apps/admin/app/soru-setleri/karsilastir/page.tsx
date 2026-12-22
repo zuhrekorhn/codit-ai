@@ -69,6 +69,9 @@ export default async function Page({ searchParams }: PageProps<"/soru-setleri/ka
     baselineName: nameOf(comparison.baseline),
     challengerName: nameOf(comparison.challenger),
   };
+  // Bütün cevapları okunan sette sonucu farklı soru çıkmaz.
+  const hasScored = (comparison.baseline.run.scored?.question_count ?? 0) > 0;
+  const areAnswersReady = first.status === "ready" && second.status === "ready";
   return (
     <Panel
       current={EVALS_HREF}
@@ -78,9 +81,10 @@ export default async function Page({ searchParams }: PageProps<"/soru-setleri/ka
     >
       <EvalVerdict {...shared} />
       <EvalStandings {...shared} />
-      {first.status === "ready" && second.status === "ready" ? (
+      {hasScored && areAnswersReady && (
         <EvalDifferences baseline={first.answers} challenger={second.answers} />
-      ) : (
+      )}
+      {hasScored && !areAnswersReady && (
         <Alert>Cevaplar şu an okunamıyor. Biraz sonra sayfayı yenile.</Alert>
       )}
     </Panel>

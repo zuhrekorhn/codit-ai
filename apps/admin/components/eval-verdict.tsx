@@ -9,7 +9,7 @@ type Props = { comparison: EvalComparison; baselineName: string; challengerName:
 const BLOCKERS: Record<EvalComparison["blockers"][number], string> = {
   incomplete: "Sınavlardan biri bitmedi ya da cevapsız sorusu var. O sınavı yeniden başlat.",
   unread: "Okunarak puanlanan cevaplar henüz okunmadı ya da okuma bitirilmedi.",
-  review: "Elle bakılacak cevap var.",
+  review: "Betiğin puanlayamadığı cevaplar var. Onları da okurken sen puanlarsın.",
 };
 
 export function EvalVerdict({ comparison, baselineName, challengerName }: Props) {
@@ -49,8 +49,9 @@ export function EvalVerdict({ comparison, baselineName, challengerName }: Props)
         />
       )}
       <p className="text-muted-foreground">
-        Adayın kazanması için puanlanan sorularda en az {scored} ya da okunan sorularda en az {read}{" "}
-        soru önde olması gerekir. Öbür bölümde de o kadar geride kalmamalıdır.
+        {(baseline.run.scored?.question_count ?? 0) > 0
+          ? `Adayın kazanması için puanlanan sorularda en az ${scored} ya da okunan sorularda en az ${read} soru önde olması gerekir. Öbür bölümde de o kadar geride kalmamalıdır.`
+          : `Bu setin bütün cevapları okunarak puanlanır. Adayın kazanması için en az ${read} soru önde olması gerekir.`}
       </p>
     </Card>
   );

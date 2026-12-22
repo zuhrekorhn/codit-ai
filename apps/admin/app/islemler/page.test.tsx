@@ -270,3 +270,20 @@ test("yetkisi olmayan kullanıcı için kayıt okunmaz", async () => {
   expect(screen.getByRole("alert").textContent).toMatch(/yetkisi yok/);
   expect(servers.calls).toEqual([]);
 });
+
+test("sınav ve okuma kaydından kendi sayfasına gidilir", async () => {
+  await open({
+    logs: page([
+      auditLog({ action: "eval_run.started", target_type: "eval_run", target_id: "r1" }),
+      auditLog({
+        id: "l2",
+        action: "eval_reading.finished",
+        target_type: "eval_reading",
+        target_id: "o1",
+      }),
+    ]),
+  });
+
+  const hrefs = rows().map((row) => within(row).getByRole("link").getAttribute("href"));
+  expect(hrefs).toEqual(["/soru-setleri/r1", "/soru-setleri/okuma/o1"]);
+});
