@@ -161,7 +161,7 @@ Görsel istemek için "+" menüsü şart değil. Ayşe "Bir kedi çiz" yazıp g�
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
 | --- | --- | --- |
 | 1 | "Bir kedi çiz" yazar ve gönderir. Kısa bir süre sonra görsel kartı çıkar, onay sorulmaz. | `chat` her sorudan önce `model`'e mesajın görsel isteyip istemediğini sorar. Küçük bir model karar verir ve görselin tarifini yazar. Cevap 4 saniyede gelmezse soru metin sorusu sayılır. |
-| 2 | Görsel gelir. Altında "Yaklaşık 0,4 kredi harcandı." yazar. | Görsel, sohbetteki son görselin oranı ve kalitesiyle çizilir. Sohbette görsel yoksa kare ve orta kalite kullanılır. Gerisi yukarıdaki akışla aynıdır. |
+| 2 | Görsel gelir. Altında "Yaklaşık 44,5 kredi harcandı." yazar. | Görsel, sohbetteki son görselin oranı ve kalitesiyle çizilir. Sohbette görsel yoksa kare ve orta kalite kullanılır. Gerisi yukarıdaki akışla aynıdır. |
 | 3 | "Tüyleri beyaz olsun" yazar, beyaz kedi gelir. | Küçük model önceki görselin tarifini okur ve değişikliği tarife ekler. Yeni görsel bu tarifle baştan çizilir. |
 
 "+" menüsündeki mod kapatılana kadar açık kalır, başka bir sohbete geçince kapanır. Görsel modu açıkken model seçilmez, görsel kuralındaki model kullanılır.
