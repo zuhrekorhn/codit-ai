@@ -27,7 +27,10 @@ class KnownModel:
     max_output_tokens: int | None
     # Fiyat bilinmiyorsa ya da bizim fiyat alanlarımıza sığmıyorsa None.
     price: PriceAmounts | None
-    # Sağlayıcı bu tarihte yeni fiyata geçecek.
+    # Listedeki bir tutar bizim alanlarımıza çevrilemediyse False. Boş kalan alan o zaman "ücreti
+    # yok" demek değildir, fiyat bu listeye bakarak değiştirilemez.
+    is_price_complete: bool
+    # Bizim tuttuğumuz fiyatlardan biri bu tarihte değişecek.
     price_changes_at: datetime | None
     # Bazı saatlerde daha ucuz. price tam fiyattır.
     has_off_peak_price: bool
@@ -41,6 +44,8 @@ class KnownModels:
     models: tuple[KnownModel, ...]
     # Fiyat listesinin geçide yüklendiği zaman.
     prices_loaded_at: datetime | None
+    # Liste internetten geldi. False ise LiteLLM kendi içindeki eski kopyayı kullanıyor.
+    is_remote: bool
 
 
 @dataclass(frozen=True)

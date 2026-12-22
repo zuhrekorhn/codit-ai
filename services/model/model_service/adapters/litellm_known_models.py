@@ -44,6 +44,7 @@ _MICRO_CENTS = 10**8
 _PER_MTOK = 10**6 * _MICRO_CENTS
 # LiteLLM'in alanı ve katalogdaki yetenek.
 _CAPABILITIES = {"supports_vision": "vision", "supports_function_calling": "tools"}
+_CACHE_PRICES = ("cache_read_input_token_cost", "cache_creation_input_token_cost")
 _LONG_INPUT = re.compile(r"input_cost_per_token_above_(\d+)k_tokens")
 
 type _Entry = Mapping[str, Any]
@@ -68,7 +69,8 @@ class LiteLLMKnownModels:
     async def read(self) -> KnownModels:
         names, prices, source = await asyncio.gather(
             self._get("/v1/models"),
-            self._get("/public/litellm_model_cost_map"),
+            # catalog_only: config.yaml'daki modellerin değiştirdiği satırlar gelmez.
+            self._get("/public/litellm_model_cost_map?catalog_only=true"),
             self._get("/model/cost_map/source"),
         )
         # Fiyat listesi 5 MB. Ayrı iş parçacığında okunur, o sırada diğer istekler beklemez.
@@ -87,6 +89,7 @@ class LiteLLMKnownModels:
 def _merged(names: bytes, prices: bytes, source: bytes, now: datetime) -> KnownModels:
     priced = _priced(json.loads(prices, parse_float=Decimal))
     opened = _opened((item["id"] for item in json.loads(names)["data"]), priced)
+    origin = json.loads(source)
     keys = sorted(opened | {key for key, entry in priced.items() if _is_ours(entry)})
     return KnownModels(
         tuple(
@@ -94,7 +97,8 @@ def _merged(names: bytes, prices: bytes, source: bytes, now: datetime) -> KnownM
             for key in keys
             if key not in priced or _is_ours(priced[key])
         ),
-        _time(json.loads(source).get("loaded_at")),
+        _time(origin.get("loaded_at")),
+        is_remote=origin.get("source") == "remote",
     )
 
 
@@ -137,12 +141,8 @@ def _known(key: _Key, entry: _Entry | None, is_available: bool, now: datetime) -
     entry = entry or {}
     mode = entry.get("mode")
     kind = _KINDS.get(mode or "")
-    planned = [
-        start
-        for change in entry.get("scheduled_pricing") or ()
-        if (start := _time(change.get("effective_at"))) is not None and start > now
-    ]
-    price = _image_price(entry) if kind == "image" else _text_price(entry, provider)
+    entry, changes_at = _with_schedule(entry, kind, provider, now)
+    price = _price(entry, kind, provider)
     return KnownModel(
         provider=provider,
         gateway_model_name=f"{_PREFIXES[provider]}/{bare}",
@@ -154,11 +154,54 @@ def _known(key: _Key, entry: _Entry | None, is_available: bool, now: datetime) -
         max_input_tokens=_count(entry.get("max_input_tokens")),
         max_output_tokens=_count(entry.get("max_output_tokens")),
         price=price,
-        price_changes_at=min(planned, default=None),
+        is_price_complete=price is not None and _is_complete(entry, kind, provider),
+        price_changes_at=changes_at,
         has_off_peak_price=bool(entry.get("off_peak_pricing")),
         closes_at=_day(entry.get("deprecation_date")),
         successor=_successor(entry, provider),
     )
+
+
+def _with_schedule(
+    entry: _Entry, kind: KnownKind | None, provider: Provider, now: datetime
+) -> tuple[_Entry, datetime | None]:
+    """Satırın bugünkü hali ve fiyatının değişeceği ilk gün.
+
+    LiteLLM günü gelen fiyatı listeye hemen yazmıyor, liste yenilenince de eskisine dönüyor. Bu
+    yüzden burada uygulanır. Yalnızca bizim tutmadığımız bir ücret değişecekse gün bildirilmez.
+    """
+    dated = [
+        (start, change)
+        for change in entry.get("scheduled_pricing") or ()
+        if (start := _time(change.get("effective_at"))) is not None
+    ]
+    dated.sort(key=lambda pair: pair[0])
+    for start, change in dated:
+        # Boş (null) yazılan ücret o gün kalkar.
+        changed = {**entry, **change}
+        if start > now and _price(changed, kind, provider) != _price(entry, kind, provider):
+            return entry, start
+        entry = changed
+    return entry, None
+
+
+def _price(entry: _Entry, kind: KnownKind | None, provider: Provider) -> PriceAmounts | None:
+    return _image_price(entry) if kind == "image" else _text_price(entry, provider)
+
+
+def _is_complete(entry: _Entry, kind: KnownKind | None, provider: Provider) -> bool:
+    """Listede yazan ama çevrilemeyen bir tutar var mı?"""
+    if kind == "image":
+        # Giriş ve çıkış okunamazsa fiyat zaten bilinmiyor sayılır.
+        return True
+    above = [
+        f"_above_{match[1]}k_tokens" for name in entry if (match := _LONG_INPUT.fullmatch(name))
+    ]
+    names = [f"{name}{part}" for name in _CACHE_PRICES for part in ("", *above)]
+    has_search = provider in SEARCH_PROVIDERS and bool(entry.get("search_context_cost_per_query"))
+    return all(
+        entry.get(name) is None or _per_mtok(entry, name) is not None for name in names
+    ) and (not has_search or _search_price(entry) is not None)
 
 
 def _successor(entry: _Entry, provider: Provider) -> str | None:
@@ -244,7 +287,14 @@ def _count(value: Decimal | int | None) -> int | None:
 
 
 def _time(value: str | None) -> datetime | None:
-    return None if value is None else datetime.fromisoformat(value)
+    """Saati yazmayan ya da okunamayan zaman bilinmiyor sayılır. Dilim yoksa UTC'dir."""
+    try:
+        if value is None or _day(value) is not None:
+            return None
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _day(value: str | None) -> date | None:

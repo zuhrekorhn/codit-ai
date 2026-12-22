@@ -1,5 +1,6 @@
 """GET /v1/admin/known-models: gerçek uygulama ve PostgreSQL ile, LiteLLM taklit."""
 
+import asyncio
 import json
 from collections.abc import Callable
 from typing import Any
@@ -9,7 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, update
 
+from model_service.adapters.litellm_known_models import LiteLLMKnownModels
 from model_service.adapters.tables import models
+from model_service.domain.known_model import KnownModels
 from model_service.seed import FAKE_MODEL_ID
 
 pytestmark = pytest.mark.usefixtures("seeded")
@@ -46,15 +49,32 @@ class FakeLiteLLM:
         self.opened = ["gpt-6-luna", "fake-chat", "openai/gpt-6-luna"]
         self.prices: dict[str, Any] = {"gpt-6-luna": LUNA}
         self.status = 200
+        self.source = "remote"
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         assert request.headers["Authorization"] == "Bearer yok"
         body = {
             "/v1/models": {"data": [{"id": name} for name in self.opened]},
             "/public/litellm_model_cost_map": self.prices,
-            "/model/cost_map/source": {"loaded_at": "2026-12-22T06:46:25+00:00"},
+            "/model/cost_map/source": {
+                "source": self.source,
+                "loaded_at": "2026-12-22T06:46:25+00:00",
+            },
         }[request.url.path]
         return httpx2.Response(self.status, content=json.dumps(body).encode())
+
+
+def _read(litellm: FakeLiteLLM) -> KnownModels:
+    async def read() -> KnownModels:
+        source = LiteLLMKnownModels(
+            "http://litellm", "yok", transport=httpx2.MockTransport(litellm)
+        )
+        try:
+            return await source.read()
+        finally:
+            await source.aclose()
+
+    return asyncio.run(read())
 
 
 @pytest.fixture
@@ -251,11 +271,69 @@ def test_gorsel_modelinin_cikis_fiyati_gorsel_token_fiyatidir(
 def test_duyurulan_fiyat_degisikliginin_en_yakini_doner(
     litellm: FakeLiteLLM, items: Callable[[], dict[str, dict[str, Any]]]
 ) -> None:
-    dates = ["2020-01-01T00:00:00Z", "2999-06-01T00:00:00Z", "2999-01-01T00:00:00Z"]
-    planned = [{"effective_at": date} for date in dates]
+    planned = [
+        {"effective_at": "2999-06-01T00:00:00Z", "input_cost_per_token": 4e-06},
+        {"effective_at": "2999-01-01T00:00:00Z", "input_cost_per_token": 3e-06},
+        # Bizde karşılığı olmayan bir ücret, uyarı vermez.
+        {"effective_at": "2998-01-01T00:00:00Z", "input_cost_per_token_ultrafast": 9e-06},
+        # Okunamayan günler listeyi düşürmez.
+        {"effective_at": "yakında", "input_cost_per_token": 5e-06},
+        {"effective_at": "2998-01-01", "input_cost_per_token": 5e-06},
+    ]
     litellm.prices = {"gemini/gemini-3.8-flash": _chat("gemini", scheduled_pricing=planned)}
+    found = items()["gemini/gemini-3.8-flash"]
 
-    assert items()["gemini/gemini-3.8-flash"]["price_changes_at"] == "2999-01-01T00:00:00Z"
+    assert found["price_changes_at"] == "2999-01-01T00:00:00Z"
+    assert found["price"]["input_per_mtok"] == 100_000_000
+
+
+def test_gunu_gelen_fiyat_uygulanir(
+    litellm: FakeLiteLLM, items: Callable[[], dict[str, dict[str, Any]]]
+) -> None:
+    planned = [
+        {"effective_at": "2021-01-01T00:00:00Z", "input_cost_per_token": 3e-06},
+        {"effective_at": "2020-01-01T00:00:00Z", "input_cost_per_token": 2e-06},
+        {"effective_at": "2020-01-01T00:00:00", "cache_read_input_token_cost": None},
+    ]
+    litellm.prices = {
+        "gemini/gemini-3.8-flash": _chat(
+            "gemini", cache_read_input_token_cost=1e-07, scheduled_pricing=planned
+        )
+    }
+    found = items()["gemini/gemini-3.8-flash"]
+
+    assert found["price_changes_at"] is None
+    assert found["price"]["input_per_mtok"] == 300_000_000
+    assert found["price"]["cache_read_per_mtok"] is None
+
+
+@pytest.mark.parametrize(
+    ("changes", "is_complete"),
+    [
+        ({}, True),
+        ({"cache_read_input_token_cost": None}, True),
+        ({"cache_read_input_token_cost": 1.000000001e-07}, False),
+        ({"cache_creation_input_token_cost_above_272k_tokens": 1.000000001e-07}, False),
+        ({"search_context_cost_per_query": SEARCH | {"search_context_size_high": 0.05}}, False),
+        ({"input_cost_per_token": None}, False),
+    ],
+)
+def test_okunamayan_tutar_ucreti_yok_sayilmaz(
+    litellm: FakeLiteLLM, changes: dict[str, Any], is_complete: bool
+) -> None:
+    litellm.prices = {"gpt-6-luna": {**LUNA, **changes}}
+    found = _read(litellm)
+
+    assert [model.is_price_complete for model in found.models] == [is_complete]
+    assert found.is_remote is True
+
+
+def test_litellm_eski_kopyaya_donduyse_liste_internetten_sayilmaz(
+    litellm: FakeLiteLLM,
+) -> None:
+    litellm.source = "local"
+
+    assert _read(litellm).is_remote is False
 
 
 @pytest.mark.parametrize("name", ["gpt-6-luna", "openai/gpt-6-luna"])
