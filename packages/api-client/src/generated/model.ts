@@ -606,6 +606,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/eval-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Soru setleri ve bu ayki harcama (admin)
+         * @description Setler servisin imajındadır (services/model/evals), panelden değişmez. budget bu ayın soru seti harcamasını ve sınırları söyler, panel sınavı başlatmadan önce gösterir.
+         */
+        get: operations["adminListEvalSets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/eval-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Soru seti çalıştırmaları, yeniden eskiye (admin) */
+        get: operations["adminListEvalRuns"];
+        put?: never;
+        /**
+         * Bir soru setini bir modele sormaya başlar (admin)
+         * @description Çalıştırma queued olarak kaydedilir ve cevap hemen döner. Soruları model-worker sorar. Aynı seti birkaç modelde denemek için uç her model için bir kez çağrılır, çalıştırmalar aynı anda yürür.
+         *     Modelin test durumunda olması yeter, çünkü puanı onu açmadan önce görmek istiyorum. Modelin geçit adı, o anki fiyatı, düşünme ayarı, promptun sürümü ve setin özeti çalıştırmayla birlikte saklanır. Sonradan değişmeleri bu sınavı etkilemez.
+         *     reasoning_effort gönderilmezse katalogdaki ayar, system_prompt_version gönderilmezse yayındaki sürüm kullanılır. Sınavda web araması yapılmaz.
+         *     max_cost bu çalıştırmanın harcayabileceği en yüksek tutardır. Bir soru ancak en pahalı haliyle bile bu tutarı aşmayacaksa sorulur. max_cost sunucudaki çalıştırma sınırını aşarsa 422 validation_failed döner. Bu ayın harcaması ve sürmekte olan sınavların kalan payı ile birlikte aylık sınırı aşarsa 422 eval_budget_exceeded döner.
+         *     Sınavın harcaması kullanıcıların kredisine ve günlük harcama frenine girmez. Her soru model.tried olayıyla usage'a yönetici harcaması olarak bildirilir. İşlem denetim kaydına eval_run.started olarak yazılır.
+         */
+        post: operations["adminStartEvalRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/eval-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: components["parameters"]["EvalRunId"];
+            };
+            cookie?: never;
+        };
+        /** Tek çalıştırma (admin) */
+        get: operations["adminGetEvalRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/eval-runs/{run_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: components["parameters"]["EvalRunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Çalıştırmanın soruları ve cevapları (admin)
+         * @description Sorular setteki sırayla döner. Bir sette birkaç yüz soru olduğu için sayfalama yoktur. Henüz sorulmamış sorular listede yoktur.
+         */
+        get: operations["adminListEvalAnswers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/eval-runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: components["parameters"]["EvalRunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Çalıştırmayı durdurur (admin)
+         * @description Yeni soru sorulmaz. O anda sorulmuş olan sorular biter ve kaydedilir, çünkü ücretleri zaten ödenmiştir. Bitmiş çalıştırmada hiçbir şey değişmez ve 200 döner. İşlem denetim kaydına eval_run.cancelled olarak yazılır.
+         */
+        post: operations["adminCancelEvalRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -825,6 +933,106 @@ export interface components {
              * @description En son yayına alındığı an. Hiç yayına girmediyse null.
              */
             last_published_at: string | null;
+        };
+        EvalSet: {
+            /**
+             * @description Setin adı ve sürümü.
+             * @example tr-general-v1
+             */
+            name: string;
+            question_count: number;
+            /** @description Otomatik puanlanmayan, okunması gereken soru sayısı. */
+            blind_count: number;
+            /**
+             * @example [
+             *       "coding",
+             *       "translation"
+             *     ]
+             */
+            task_types: string[];
+        };
+        /** @description Soru seti harcaması ve sınırları, USD mikro-cent. Sınırlar sunucu ayarıdır. */
+        EvalBudget: {
+            /** @description Bu takvim ayında (Türkiye saati) sorulan soruların tutarı. */
+            spent_this_month: number;
+            /** @description Bitmemiş çalıştırmaların max_cost değerinden henüz harcanmamış kısım. */
+            reserved: number;
+            monthly_limit: number;
+            /** @description Bir çalıştırmanın max_cost değeri en fazla bu kadar olabilir. */
+            run_limit: number;
+        };
+        EvalRun: {
+            /** Format: uuid */
+            id: string;
+            eval_set: string;
+            /** Format: uuid */
+            model_id: string;
+            /** @description Sınavda kullanılan ayar. null ise ayar gönderilmedi. */
+            reasoning_effort: string | null;
+            system_prompt_version: string;
+            /**
+             * @description completed bütün soruların sorulduğunu söyler, bazıları hata vermiş olabilir. budget_reached max_cost yetmediği için soru kaldığını söyler. failed sınavın hiç yürütülemediğini söyler, örneğin setin dosyası çalıştırmadan sonra değişmiştir.
+             * @enum {string}
+             */
+            status: "queued" | "running" | "completed" | "budget_reached" | "cancelled" | "failed";
+            /** @description USD mikro-cent. */
+            max_cost: number;
+            /** @description Şimdiye kadarki tutar, USD mikro-cent. Süren sorular en pahalı halleriyle sayılır. */
+            cost: number;
+            /** @description Setteki soru sayısı. */
+            question_count: number;
+            counts: components["schemas"]["EvalCounts"];
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            finished_at: string | null;
+        };
+        /** @description Soruların durumu. Toplamı sorulmuş soru sayısıdır. Tek bir puan yoktur, çünkü uydurulan cevap ile "bilmiyorum" diyen cevap aynı şey değildir. */
+        EvalCounts: {
+            /** @description Şu an soruluyor. */
+            asking: number;
+            correct: number;
+            wrong: number;
+            /** @description Model bilmediğini söyledi. */
+            unknown: number;
+            /** @description Kural karar veremedi, insan bakmalı. */
+            review: number;
+            /** @description Cevap anahtarı yok, okunarak puanlanır. */
+            blind: number;
+            /** @description Cevap alınamadı. */
+            failed: number;
+        };
+        EvalAnswer: {
+            question_id: string;
+            task_type: string;
+            /** @enum {string} */
+            scoring: "rules" | "number" | "choice" | "fact" | "blind";
+            /** @description Modele giden soru. */
+            prompt: string;
+            /** @description Kabul edilen cevaplar. Cevap anahtarı yoksa boş. */
+            expected: string[];
+            /** @enum {string} */
+            status: "asking" | "answered" | "failed";
+            answer: string | null;
+            /**
+             * @description Kuralların kararı. Okunarak puanlanan ve cevaplanmamış soruda null.
+             * @enum {string|null}
+             */
+            outcome: "correct" | "wrong" | "unknown" | "review" | null;
+            /** @description status failed ise hatanın kodu. */
+            error_code: string | null;
+            /** @description İlk metnin gelme süresi. */
+            first_text_ms: number | null;
+            total_ms: number | null;
+            input_tokens: number | null;
+            output_tokens: number | null;
+            reasoning_tokens: number | null;
+            /** @description Sorunun bütün denemelerinin tutarı, USD mikro-cent. Soru sürerken en pahalı halidir. */
+            cost: number;
         };
         /** @description prompt_too_long hatası. Problem'e ek olarak sığmayan alanı, token sayısını ve payı taşır. Başka hata kodlarında bu alanlar yoktur. */
         PromptTooLongProblem: components["schemas"]["Problem"] & {
@@ -1290,12 +1498,15 @@ export interface components {
         };
     };
     parameters: {
+        EvalRunId: string;
         ModelId: string;
         /** @description Sürüm, ör. v3. */
         PromptVersion: string;
         Limit: number;
         /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
         Cursor: string;
+        /** @description Her yeni işlem için istemcinin ürettiği UUID. Tekrar denemelerde aynı değer gönderilir. */
+        IdempotencyKey: string;
     };
     requestBodies: never;
     headers: never;
@@ -2391,6 +2602,184 @@ export interface operations {
                 };
             };
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminListEvalSets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setler ve harcama. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["EvalSet"][];
+                        budget: components["schemas"]["EvalBudget"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminListEvalRuns: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Çalıştırmalar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageInfo"] & {
+                        items: components["schemas"]["EvalRun"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminStartEvalRun: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Her yeni işlem için istemcinin ürettiği UUID. Tekrar denemelerde aynı değer gönderilir. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @example tr-general-v1 */
+                    eval_set: string;
+                    /** Format: uuid */
+                    model_id: string;
+                    reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
+                    system_prompt_version?: string | null;
+                    /** @description USD mikro-cent. */
+                    max_cost: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Çalıştırma kaydedildi. Aynı Idempotency-Key ile gelen aynı istek de aynı çalıştırmayı döner. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalRun"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Alanlar geçersiz, set, model ya da sürüm yok (validation_failed), model metin modeli değil (kind_mismatch), aylık sınır yetmiyor (eval_budget_exceeded) ya da anahtar başka bir istekte kullanılmış (idempotency_key_reused). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminGetEvalRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: components["parameters"]["EvalRunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Çalıştırma. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalRun"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminListEvalAnswers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: components["parameters"]["EvalRunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cevaplar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["EvalAnswer"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminCancelEvalRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: components["parameters"]["EvalRunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Çalıştırmanın son hali. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalRun"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

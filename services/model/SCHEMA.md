@@ -1,6 +1,6 @@
 # model servisi — veritabanı şeması
 
-Durum: kullanılıyor. `tbl_eval_runs` tablosu henüz açılmadı. Veritabanı: PostgreSQL, yalnızca `model` servisine ait (`model`).
+Durum: kullanılıyor. `tbl_eval_runs` ve `tbl_eval_answers` tabloları henüz açılmadı (#695). Veritabanı: PostgreSQL, yalnızca `model` servisine ait (`model`).
 
 Bu belge `model` servisinin tablolarını anlatır: model kataloğu, fiyat geçmişi, yönlendirme (router) kuralları ve eval sonuçları. Başka hiçbir servis bu tablolara erişmez. Diğer servisler model bilgisini HTTP ile ya da `model.*` olaylarıyla alır.
 
@@ -21,6 +21,8 @@ erDiagram
     tbl_models ||--o{ tbl_routing_rules : "birinci tercih"
     tbl_models |o--o{ tbl_routing_rules : "yedek"
     tbl_models ||--o{ tbl_eval_runs : "test edilir"
+    tbl_model_prices ||--o{ tbl_eval_runs : "sınavın fiyatı"
+    tbl_eval_runs ||--o{ tbl_eval_answers : "soru soru sonuç"
     tbl_system_prompts ||--o{ tbl_system_prompt_publications : "yayın geçmişi"
 
     tbl_models {
@@ -98,16 +100,40 @@ erDiagram
 
     tbl_eval_runs {
         uuid id PK
-        uuid model_id FK
         text eval_set
+        text set_digest
+        integer question_count
+        uuid model_id FK
+        text gateway_model_name
+        uuid price_id FK
+        text reasoning_effort "NULL: ayar gönderilmedi"
+        integer system_prompt_version FK
+        bigint max_cost
         text status
-        numeric score "NULL: henüz bitmedi"
-        int avg_latency_ms "NULL: henüz bitmedi"
-        bigint total_cost "NULL: henüz bitmedi"
-        text results_uri "NULL: henüz bitmedi"
+        uuid idempotency_key
+        text request_hash
         uuid created_by
-        timestamptz started_at
-        timestamptz finished_at "NULL: sürüyor"
+        timestamptz created_at
+        timestamptz started_at "NULL: başlamadı"
+        timestamptz finished_at "NULL: bitmedi"
+    }
+
+    tbl_eval_answers {
+        uuid run_id PK
+        text question_id PK
+        text status
+        integer attempts
+        text answer "NULL: cevap yok"
+        text outcome "NULL: puanlanmadı"
+        text error_code "NULL: hata yok"
+        integer first_text_ms
+        integer total_ms
+        integer input_tokens
+        integer output_tokens
+        integer reasoning_tokens
+        bigint cost
+        timestamptz asked_at
+        timestamptz finished_at "NULL: soruluyor"
     }
     tbl_outbox {
         uuid id PK "event_id"
@@ -284,29 +310,66 @@ Kurallar:
 - Satırlar eklenir, değişmez ve silinmez.
 - Hiç yayına girmemiş bir sürüm, `eval_note` boşsa yayına alınamaz. Daha önce yayında olmuş sürüme dönerken bu şart yoktur. Sürüm zaten yayındaysa yeni satır eklenmez. İki denetim de yayına almayla aynı kilidin içindedir.
 
-### `tbl_eval_runs` — eval çalışmaları
+### `tbl_eval_runs` — soru seti çalıştırmaları
 
-Bir modele hazır bir soru seti sorulur ve cevaplar puanlanır. Her çalıştırma bir satırdır. Soru bazındaki ayrıntılar büyük olduğu için S3 deposunda bir dosyada durur (ADR 0016; `model`'in kendi bucket'ı ve kimliği olacak), burada yalnızca özet tutulur.
+Bir soru setinin bir modele bir kez sorulması bir satırdır. Aynı seti yeniden sormak yeni bir satırdır. Sınavın koşulları satıra yazılır, böylece model ya da fiyat sonradan değişse de eski sonucun hangi koşulda alındığı belli kalır.
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
-| `model_id` | uuid | hayır | Test edilen model. FK → `tbl_models.id`. |
-| `eval_set` | text | hayır | Soru setinin adı ve sürümü, ör. `tr-general-v1`. |
-| `status` | text | hayır | `running`, `completed`, `failed`. |
-| `score` | numeric(5,2) | evet | 0–100 arası puan. Bitince dolar. Para olmadığı için ondalıklı olabilir. |
-| `avg_latency_ms` | integer | evet | Ortalama cevap süresi (milisaniye). |
-| `total_cost` | bigint | evet | Eval'in toplam maliyeti, USD mikro-cent. |
-| `results_uri` | text | evet | Ayrıntılı sonuç dosyasının depodaki adresi. |
-| `created_by` | uuid | hayır | Çalıştırmayı başlatan admin. |
-| `started_at` | timestamptz | hayır | Başlangıç zamanı. |
-| `finished_at` | timestamptz | evet | Bitiş zamanı. Sürüyorsa boştur. |
+| `eval_set` | text | hayır | Setin adı ve sürümü, ör. `tr-general-v1`. Sorular `evals/` klasöründedir. |
+| `set_digest` | text | hayır | Soru dosyasının SHA-256 özeti. Worker'daki dosyanın özeti farklıysa sınav `failed` olur. |
+| `question_count` | integer | hayır | Setteki soru sayısı. |
+| `model_id` | uuid | hayır | Sınava giren model. FK → `tbl_models.id`. |
+| `gateway_model_name` | text | hayır | O anki geçit adının kopyası. `test` durumundaki modelde bu ad değişebilir. |
+| `price_id` | uuid | hayır | Maliyetin hesaplandığı fiyat. FK → `tbl_model_prices.id`. Başlamış fiyat silinmediği ve değişmediği için kopyasını tutmuyorum. |
+| `reasoning_effort` | text | evet | Sınavda gönderilen düşünme ayarı. Boşsa ayar gönderilmez. |
+| `system_prompt_version` | integer | hayır | Kullanılan sistem promptu. FK → `tbl_system_prompts.version`. |
+| `max_cost` | bigint | hayır | Çalıştırmanın harcama sınırı, USD mikro-cent. |
+| `status` | text | hayır | `queued`, `running`, `completed`, `budget_reached`, `cancelled`, `failed`. |
+| `idempotency_key` | uuid | hayır | İsteğin `Idempotency-Key` başlığı. |
+| `request_hash` | text | hayır | İsteğin özeti. Aynı anahtarla farklı istek gelirse anlaşılır. |
+| `created_by` | uuid | hayır | Sınavı başlatan yönetici. |
+| `created_at` | timestamptz | hayır | İsteğin geldiği zaman. |
+| `started_at` | timestamptz | evet | İlk sorunun sorulduğu zaman. |
+| `finished_at` | timestamptz | evet | Bitiş zamanı. Sırada ya da sürüyorsa boştur. |
 
 Kurallar:
 
-- `status` yalnızca yukarıdaki üç değerden biri olabilir (CHECK).
-- `status = completed` ise `score` ve `finished_at` dolu olmalıdır (CHECK).
-- `score` 0 ile 100 arasındadır (CHECK).
+- `status` yalnızca yukarıdaki değerlerden biri olabilir. `finished_at` yalnızca `queued` ve `running` durumlarında boştur (CHECK).
+- `max_cost` pozitiftir (CHECK).
+- `(created_by, idempotency_key)` benzersizdir (UNIQUE). Diğer servislerdeki `tbl_idempotency_keys` tablosu burada yok, çünkü anahtar isteyen tek uç bu ve isteğin sonucu zaten bu satır. Anahtar 24 saat sonra silinmez, satırla birlikte kalır.
+- Satırda puan yoktur. Sayılar `tbl_eval_answers`'tan toplanır.
+- Sınavda web araması yapılmaz. Aramayı ölçmek gerekince buraya bir sütun eklenecek.
+
+### `tbl_eval_answers` — soru soru sonuçlar
+
+Her sorunun sonucu ayrı satırdır. Satır, istek modele gitmeden önce `asking` durumunda ve sorunun tutabileceği en yüksek tutarla yazılır. Cevap gelince gerçek tutarla güncellenir. Süreç arada ölürse satır kalır, harcama eksik görünmez.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `run_id` | uuid | hayır | FK → `tbl_eval_runs.id`. Birincil anahtarın ilk parçası. |
+| `question_id` | text | hayır | Setteki soru kimliği. Birincil anahtarın ikinci parçası. |
+| `status` | text | hayır | `asking`, `answered`, `failed`. |
+| `attempts` | integer | hayır | Sorunun kaç kez sorulduğu, en fazla 2. |
+| `answer` | text | evet | Modelin cevabı. |
+| `outcome` | text | evet | Puanlama kuralının kararı: `correct`, `wrong`, `unknown`, `review`. Okunarak puanlanan soruda boştur. |
+| `error_code` | text | evet | Cevap alınamadıysa hatanın kodu. |
+| `first_text_ms`, `total_ms` | integer | evet | İlk metnin ve cevabın tamamının gelme süresi. |
+| `input_tokens`, `output_tokens`, `reasoning_tokens` | integer | evet | Sağlayıcının bildirdiği sayılar. |
+| `cost` | bigint | hayır | Bütün denemelerin toplam tutarı, USD mikro-cent. |
+| `asked_at` | timestamptz | hayır | Son denemenin zamanı. |
+| `finished_at` | timestamptz | evet | Sonucun geldiği zaman. |
+
+Kurallar:
+
+- `answered` satırında `answer`, `failed` satırında `error_code` doludur. `finished_at` yalnızca `asking` durumunda boştur (CHECK).
+- `cost` 0 ya da pozitiftir, `attempts` 1 ile 2 arasındadır (CHECK).
+- Yeniden sorulan sorunun ilk denemesinin tutarı silinmez, ikincisi üstüne eklenir. Sonucu bilinmeyen deneme en yüksek tutarıyla sayılır.
+- İnsanın verdiği karar buraya yazılmaz, `outcome` kuralın kararı olarak kalır. Okuma kararlarının tablosu Model test merkeziyle (#338) gelecek.
+- Sorular ve cevaplar kullanıcıya ait değildir. Setlerde gerçek kullanıcı mesajı yoktur.
+
+Her denemenin tutarı `model.tried` olayıyla `usage`'a gider (`purpose = eval`). Olay, cevabın kaydıyla aynı transaction'da yazılır. Harcama sınırları `MODEL_EVAL_RUN_LIMIT` ve `MODEL_EVAL_MONTHLY_LIMIT` ayarlarındadır.
 
 ### `tbl_audit_logs` — admin denetim kaydı
 
@@ -326,7 +389,9 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 | `tbl_model_prices (model_id, valid_from DESC)` (UNIQUE kuralı da bunu sağlar) | "Bu modelin şu anki fiyatı ne?" |
 | `tbl_routing_rules (task_type)` (UNIQUE kuralı bunu zaten sağlar) | "Bu görev türü için hangi model?" |
 | `tbl_routing_rules (primary_model_id)` ve `(fallback_model_id)` | "Bu model bir kuralda kullanılıyor mu?" (pasifleştirme kontrolü) |
-| `tbl_eval_runs (model_id, started_at DESC)` | "Bu modelin eval geçmişi" |
+| `tbl_eval_runs (created_at DESC, id DESC)` | "Son çalıştırmalar neler?" |
+| `tbl_eval_runs (created_at)`, yalnızca `status` değeri `queued` ya da `running` olanlar | "Sırada ya da yarıda kalmış sınav var mı?" (worker) |
+| `tbl_eval_answers (asked_at)` | "Bu ay sınavlara ne harcandı?" |
 | `tbl_system_prompt_publications (id DESC)` (birincil anahtar bunu sağlar) | "Yayındaki sürüm hangisi?" |
 | `tbl_audit_logs (occurred_at, id)` | "Son yapılan işlemler neler?" |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
@@ -336,7 +401,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 ### Model ekleme
 
 1. Admin modeli ekler (sağlayıcı, geçit adı, tür, yetenekler) ve ilk fiyatını girer. Model `test` durumundadır.
-2. Eval çalıştırılır, sonuç `tbl_eval_runs` tablosuna yazılır (Faz 4'ten itibaren; şart değildir).
+2. Soru seti çalıştırılır, sonuç `tbl_eval_runs` ve `tbl_eval_answers` tablolarına yazılır (şart değildir).
 3. Admin modeli `active` yapar. `activated_at` dolar ve aynı transaction içinde `model.added` olayı `tbl_outbox` tablosuna yazılır.
 
 ### Fiyat değişikliği

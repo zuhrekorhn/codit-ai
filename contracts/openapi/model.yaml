@@ -41,14 +41,16 @@ info:
     rows alanında o satırların oran ve kalitesini taşır), prompt_too_long (422, sistem promptu
     tahminin ayırdığı paya sığmıyor), eval_missing (422, hiç yayına girmemiş sürümün soru seti
     notu yok), already_live (409, sürüm zaten yayında), eval_locked (409, yayına girmiş sürümün
-    notu değişemez).
+    notu değişemez), eval_budget_exceeded (422, soru setinin aylık harcama sınırı yetmiyor),
+    idempotency_key_reused (422, anahtar başka bir istekte kullanılmış).
 
     Admin uçları:
     - Kullanıcı token'ı ister ve roles içinde admin arar; yoksa 403.
     - Kimin yaptığı (created_by, updated_by) token'daki uid'den yazılır.
     - Her değişiklik, değişiklikle aynı transaction'da tbl_audit_logs tablosuna yazılır (ADR 0008).
       Kayıtları adminListAuditLogs ucu döner.
-    - Listeler küçük olduğu için sayfalama yoktur. Denetim kaydı büyüdüğü için sayfalanır.
+    - Listeler küçük olduğu için sayfalama yoktur. Denetim kaydı ve soru seti çalıştırmaları
+      büyüdüğü için sayfalanır.
 servers:
   - url: /
 paths:
@@ -1161,12 +1163,173 @@ paths:
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /v1/admin/eval-sets:
+    get:
+      operationId: adminListEvalSets
+      summary: Soru setleri ve bu ayki harcama (admin)
+      description: >
+        Setler servisin imajındadır (services/model/evals), panelden değişmez. budget bu ayın soru
+        seti harcamasını ve sınırları söyler, panel sınavı başlatmadan önce gösterir.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Setler ve harcama.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, budget]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/EvalSet" } }
+                  budget: { $ref: "#/components/schemas/EvalBudget" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+
+  /v1/admin/eval-runs:
+    get:
+      operationId: adminListEvalRuns
+      summary: Soru seti çalıştırmaları, yeniden eskiye (admin)
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/Limit"
+        - $ref: "common.yaml#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Çalıştırmalar.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/PageInfo"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/EvalRun" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+    post:
+      operationId: adminStartEvalRun
+      summary: Bir soru setini bir modele sormaya başlar (admin)
+      description: >
+        Çalıştırma queued olarak kaydedilir ve cevap hemen döner. Soruları model-worker sorar.
+        Aynı seti birkaç modelde denemek için uç her model için bir kez çağrılır, çalıştırmalar
+        aynı anda yürür.
+
+        Modelin test durumunda olması yeter, çünkü puanı onu açmadan önce görmek istiyorum.
+        Modelin geçit adı, o anki fiyatı, düşünme ayarı, promptun sürümü ve setin özeti
+        çalıştırmayla birlikte saklanır. Sonradan değişmeleri bu sınavı etkilemez.
+
+        reasoning_effort gönderilmezse katalogdaki ayar, system_prompt_version gönderilmezse
+        yayındaki sürüm kullanılır. Sınavda web araması yapılmaz.
+
+        max_cost bu çalıştırmanın harcayabileceği en yüksek tutardır. Bir soru ancak en pahalı
+        haliyle bile bu tutarı aşmayacaksa sorulur. max_cost sunucudaki çalıştırma sınırını
+        aşarsa 422 validation_failed döner. Bu ayın harcaması ve sürmekte olan sınavların kalan
+        payı ile birlikte aylık sınırı aşarsa 422 eval_budget_exceeded döner.
+
+        Sınavın harcaması kullanıcıların kredisine ve günlük harcama frenine girmez. Her soru
+        model.tried olayıyla usage'a yönetici harcaması olarak bildirilir. İşlem denetim kaydına
+        eval_run.started olarak yazılır.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eval_set, model_id, max_cost]
+              properties:
+                eval_set: { type: string, minLength: 1, maxLength: 100, examples: [tr-general-v1] }
+                model_id: { type: string, format: uuid }
+                reasoning_effort:
+                  oneOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
+                system_prompt_version: { type: [string, "null"], pattern: "^v[1-9][0-9]*$" }
+                max_cost: { type: integer, minimum: 1, description: USD mikro-cent. }
+      responses:
+        "201":
+          description: Çalıştırma kaydedildi. Aynı Idempotency-Key ile gelen aynı istek de aynı çalıştırmayı döner.
+          content: { application/json: { schema: { $ref: "#/components/schemas/EvalRun" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422":
+          description: >
+            Alanlar geçersiz, set, model ya da sürüm yok (validation_failed), model metin modeli
+            değil (kind_mismatch), aylık sınır yetmiyor (eval_budget_exceeded) ya da anahtar başka
+            bir istekte kullanılmış (idempotency_key_reused).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  /v1/admin/eval-runs/{run_id}:
+    parameters:
+      - { $ref: "#/components/parameters/EvalRunId" }
+    get:
+      operationId: adminGetEvalRun
+      summary: Tek çalıştırma (admin)
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Çalıştırma.
+          content: { application/json: { schema: { $ref: "#/components/schemas/EvalRun" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+
+  /v1/admin/eval-runs/{run_id}/answers:
+    parameters:
+      - { $ref: "#/components/parameters/EvalRunId" }
+    get:
+      operationId: adminListEvalAnswers
+      summary: Çalıştırmanın soruları ve cevapları (admin)
+      description: >
+        Sorular setteki sırayla döner. Bir sette birkaç yüz soru olduğu için sayfalama yoktur.
+        Henüz sorulmamış sorular listede yoktur.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Cevaplar.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/EvalAnswer" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+
+  /v1/admin/eval-runs/{run_id}/cancel:
+    parameters:
+      - { $ref: "#/components/parameters/EvalRunId" }
+    post:
+      operationId: adminCancelEvalRun
+      summary: Çalıştırmayı durdurur (admin)
+      description: >
+        Yeni soru sorulmaz. O anda sorulmuş olan sorular biter ve kaydedilir, çünkü ücretleri zaten
+        ödenmiştir. Bitmiş çalıştırmada hiçbir şey değişmez ve 200 döner. İşlem denetim kaydına
+        eval_run.cancelled olarak yazılır.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Çalıştırmanın son hali.
+          content: { application/json: { schema: { $ref: "#/components/schemas/EvalRun" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+
 components:
   securitySchemes:
     userBearer: { $ref: "common.yaml#/components/securitySchemes/userBearer" }
     serviceBearer: { $ref: "common.yaml#/components/securitySchemes/serviceBearer" }
 
   parameters:
+    EvalRunId:
+      name: run_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     ModelId:
       name: model_id
       in: path
@@ -1442,6 +1605,99 @@ components:
         created_by: { type: [string, "null"], format: uuid, description: Kaydeden yönetici. İlk sürümü sistem eklediği için null. }
         created_at: { type: string, format: date-time }
         last_published_at: { type: [string, "null"], format: date-time, description: En son yayına alındığı an. Hiç yayına girmediyse null. }
+
+    EvalSet:
+      type: object
+      required: [name, question_count, blind_count, task_types]
+      properties:
+        name: { type: string, description: Setin adı ve sürümü., examples: [tr-general-v1] }
+        question_count: { type: integer, minimum: 1 }
+        blind_count: { type: integer, minimum: 0, description: "Otomatik puanlanmayan, okunması gereken soru sayısı." }
+        task_types: { type: array, items: { type: string }, examples: [[coding, translation]] }
+
+    EvalBudget:
+      type: object
+      description: Soru seti harcaması ve sınırları, USD mikro-cent. Sınırlar sunucu ayarıdır.
+      required: [spent_this_month, reserved, monthly_limit, run_limit]
+      properties:
+        spent_this_month: { type: integer, minimum: 0, description: Bu takvim ayında (Türkiye saati) sorulan soruların tutarı. }
+        reserved: { type: integer, minimum: 0, description: Bitmemiş çalıştırmaların max_cost değerinden henüz harcanmamış kısım. }
+        monthly_limit: { type: integer, minimum: 0 }
+        run_limit: { type: integer, minimum: 0, description: Bir çalıştırmanın max_cost değeri en fazla bu kadar olabilir. }
+
+    EvalRun:
+      type: object
+      required:
+        - id
+        - eval_set
+        - model_id
+        - reasoning_effort
+        - system_prompt_version
+        - status
+        - max_cost
+        - cost
+        - question_count
+        - counts
+        - created_by
+        - created_at
+        - started_at
+        - finished_at
+      properties:
+        id: { type: string, format: uuid }
+        eval_set: { type: string }
+        model_id: { type: string, format: uuid }
+        reasoning_effort: { type: [string, "null"], description: Sınavda kullanılan ayar. null ise ayar gönderilmedi. }
+        system_prompt_version: { type: string }
+        status:
+          type: string
+          enum: [queued, running, completed, budget_reached, cancelled, failed]
+          description: >
+            completed bütün soruların sorulduğunu söyler, bazıları hata vermiş olabilir. budget_reached
+            max_cost yetmediği için soru kaldığını söyler. failed sınavın hiç yürütülemediğini söyler,
+            örneğin setin dosyası çalıştırmadan sonra değişmiştir.
+        max_cost: { type: integer, minimum: 1, description: USD mikro-cent. }
+        cost: { type: integer, minimum: 0, description: "Şimdiye kadarki tutar, USD mikro-cent. Süren sorular en pahalı halleriyle sayılır." }
+        question_count: { type: integer, minimum: 1, description: Setteki soru sayısı. }
+        counts: { $ref: "#/components/schemas/EvalCounts" }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        started_at: { type: [string, "null"], format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+
+    EvalCounts:
+      type: object
+      description: >
+        Soruların durumu. Toplamı sorulmuş soru sayısıdır. Tek bir puan yoktur, çünkü uydurulan
+        cevap ile "bilmiyorum" diyen cevap aynı şey değildir.
+      required: [asking, correct, wrong, unknown, review, blind, failed]
+      properties:
+        asking: { type: integer, minimum: 0, description: Şu an soruluyor. }
+        correct: { type: integer, minimum: 0 }
+        wrong: { type: integer, minimum: 0 }
+        unknown: { type: integer, minimum: 0, description: Model bilmediğini söyledi. }
+        review: { type: integer, minimum: 0, description: "Kural karar veremedi, insan bakmalı." }
+        blind: { type: integer, minimum: 0, description: "Cevap anahtarı yok, okunarak puanlanır." }
+        failed: { type: integer, minimum: 0, description: Cevap alınamadı. }
+
+    EvalAnswer:
+      type: object
+      required: [question_id, task_type, scoring, prompt, expected, status, answer, outcome, error_code, first_text_ms, total_ms, input_tokens, output_tokens, reasoning_tokens, cost]
+      properties:
+        question_id: { type: string }
+        task_type: { type: string }
+        scoring: { type: string, enum: [rules, number, choice, fact, blind] }
+        prompt: { type: string, description: Modele giden soru. }
+        expected: { type: array, items: { type: string }, description: Kabul edilen cevaplar. Cevap anahtarı yoksa boş. }
+        status: { type: string, enum: [asking, answered, failed] }
+        answer: { type: [string, "null"] }
+        outcome: { type: [string, "null"], enum: [correct, wrong, unknown, review, null], description: Kuralların kararı. Okunarak puanlanan ve cevaplanmamış soruda null. }
+        error_code: { type: [string, "null"], description: status failed ise hatanın kodu. }
+        first_text_ms: { type: [integer, "null"], minimum: 0, description: İlk metnin gelme süresi. }
+        total_ms: { type: [integer, "null"], minimum: 0 }
+        input_tokens: { type: [integer, "null"], minimum: 0 }
+        output_tokens: { type: [integer, "null"], minimum: 0 }
+        reasoning_tokens: { type: [integer, "null"], minimum: 0 }
+        cost: { type: integer, minimum: 0, description: "Sorunun bütün denemelerinin tutarı, USD mikro-cent. Soru sürerken en pahalı halidir." }
 
     PromptTooLongProblem:
       description: >
