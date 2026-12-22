@@ -30,16 +30,15 @@ const MAYBE_PRICED =
 
 // Servisin hata kodu hangi alanla ilgili?
 const ERROR_OF_CODE: Record<string, FieldErrors> = {
-  model_code_taken: {
-    code: "Bu kodu başka bir model kullanıyor. Bu modeli az önce eklemeyi denediysen önce model listesine bak, eklenmiş olabilir.",
-  },
   price_exists: { valid_from: "Aynı anda başlayan bir fiyat zaten var." },
   valid_from_in_past: { valid_from: "En az bir dakika sonrasını seç." },
-  gateway_model_taken: { gateway_model_name: "Bu adı başka bir model kullanıyor." },
+  gateway_model_taken: {
+    gateway_model_name:
+      "Bu adı başka bir model kullanıyor. Az önce eklemeyi denediysen eklenmiş olabilir, model listesine bak.",
+  },
 };
 
 const FIELDS = [
-  "code",
   "display_name",
   "provider",
   "gateway_model_name",
@@ -77,14 +76,23 @@ export async function saveModel(id: string, changes: ModelChanges): Promise<NotS
   }
 }
 
+// Sabit adı başka bir model kullanıyorsa sonuna sırayla bu numaralar eklenir.
+const LAST_CODE = 9;
+
 // Başarılıysa yeni modelin kimliği döner.
-export async function addModel(model: NewModel): Promise<NotSaved | { id: string }> {
+export async function addModel(model: NewModel, copy = 1): Promise<NotSaved | { id: string }> {
   try {
     const { data, error, response } = await browserClient().POST("/v1/admin/models", {
       // Sözleşme unit alanını null ister, openapi-fetch'in türü ise null'ı kabul etmiyor.
-      body: { ...model, price: model.price as never },
+      body: {
+        ...model,
+        code: copy === 1 ? model.code : `${model.code}-${copy}`,
+        price: model.price as never,
+      },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    // Model eklenmedi. Aynı model ikinci kez eklenecek olsaydı geçit adı buna izin vermezdi.
+    if (error?.code === "model_code_taken" && copy < LAST_CODE) return addModel(model, copy + 1);
     return data ? { id: data.id } : notSaved(response.status, error, MAYBE_ADDED);
   } catch {
     return failed(MAYBE_ADDED);

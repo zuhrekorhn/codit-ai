@@ -7,7 +7,8 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import type { KnownModel } from "@codit/api-client";
 
-import { matching } from "@/lib/known-model-form";
+import { dayText } from "@/lib/date-range";
+import { closesSoon, matching } from "@/lib/known-model-form";
 import { shortPriceText } from "@/lib/price-text";
 
 import { CONTROL, controlProps, Frame } from "./text-field";
@@ -180,6 +181,9 @@ function Row({ id, model, isChosen, isActive, onChoose }: RowProps) {
         <span className="block wrap-anywhere">{model.gateway_model_name}</span>
         <span className="block text-xs text-muted-foreground">
           {model.price ? shortPriceText(model.price) : "Fiyatı bilinmiyor"}
+          {model.closes_at && closesSoon(model) && (
+            <span className="text-warning"> · {dayText(model.closes_at)} tarihinde kapanıyor</span>
+          )}
         </span>
       </span>
     </div>
