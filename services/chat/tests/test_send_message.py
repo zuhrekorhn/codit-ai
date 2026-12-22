@@ -3,7 +3,7 @@
 import asyncio
 import uuid
 from collections.abc import AsyncGenerator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
 import pytest
@@ -49,6 +49,7 @@ from chat_service.domain.conversation import (
 )
 from chat_service.domain.history import Answer, HistoryMessage
 from chat_service.domain.owner import Guest, Member, Owner
+from chat_service.domain.route import NO_GUESS, Route, TaskGuess
 from chat_service.ports.answer_limit import AnswerLimitError
 from chat_service.ports.credits import CreditRefusedError, InsufficientCreditError
 from chat_service.ports.trial_allowance import TrialExhaustedError
@@ -64,6 +65,10 @@ GUEST = Guest(uuid.uuid4())
 DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
 
 
+def _with(selection: Selection, task: TaskGuess) -> Selection:
+    return replace(selection, task_type=task.task_type, classifier_version=task.classifier_version)
+
+
 @dataclass
 class FakeModel:
     """Her soruya text'i söyler. gate verilirse cevap o işaretlenene kadar bitmez."""
@@ -73,6 +78,7 @@ class FakeModel:
     gate: asyncio.Event | None = None
     estimate_error: Exception | None = None
     estimates: list[ModelPreference | None] = field(default_factory=list)
+    tasks: list[TaskGuess] = field(default_factory=list)
     # Tutar sınırı gelen tahminlerde istenen sınırlar ve o tutara sığan cevap.
     max_costs: list[int] = field(default_factory=list)
     short_output: int = 1_500
@@ -86,8 +92,10 @@ class FakeModel:
         *,
         max_output_tokens: int | None = None,
         max_cost: int | None = None,
+        task: TaskGuess = NO_GUESS,
     ) -> Estimate:
         self.estimates.append(preference)
+        self.tasks.append(task)
         if self.estimate_error is not None:
             raise self.estimate_error
         if max_cost is not None:
@@ -95,9 +103,10 @@ class FakeModel:
             # 200'ün altındaki tutar en kısa cevaba da yetmez.
             if max_cost < 200:
                 raise CostLimitTooLowError
-            return Estimate(max_cost, self.short_output, SELECTION)
+            return Estimate(max_cost, self.short_output, _with(SELECTION, task))
         output = 4096 if max_output_tokens is None else max_output_tokens
-        return Estimate(900, output, TRIAL if preference is None else SELECTION)
+        selection = TRIAL if preference is None else SELECTION
+        return Estimate(900, output, _with(selection, task))
 
     async def cancel(self, answer_id: uuid.UUID) -> None:
         raise NotImplementedError
@@ -114,15 +123,16 @@ class FakeModel:
 
 
 @dataclass
-class FakeImageRequests:
-    """drawing verilirse her mesaj görsel istiyor sayılır."""
+class FakeRouter:
+    """drawing_text verilirse her mesaj görsel istiyor sayılır."""
 
     drawing_text: str | None = None
+    task: TaskGuess = NO_GUESS
     asked: list[Sequence[HistoryMessage]] = field(default_factory=list)
 
-    async def drawing(self, messages: Sequence[HistoryMessage]) -> str | None:
+    async def route(self, messages: Sequence[HistoryMessage]) -> Route:
         self.asked.append(messages)
-        return self.drawing_text
+        return Route(self.drawing_text, self.task)
 
 
 @dataclass
@@ -188,7 +198,7 @@ class FakeAllowance:
 class App:
     def __init__(self, engine: AsyncEngine, cipher: DataKeyCipher) -> None:
         self.model = FakeModel()
-        self.image_requests = FakeImageRequests()
+        self.router = FakeRouter()
         self.credits = FakeCredits()
         self.allowance = FakeAllowance()
         self.limit = FakeAnswerLimit()
@@ -200,7 +210,7 @@ class App:
             self.conversations,
             read,
             self.model,
-            self.image_requests,
+            self.router,
             self.credits,
             self.allowance,
             self.limit,
@@ -771,7 +781,7 @@ async def test_kayit_beklerken_kesilen_istek_yerini_geri_verir(
 
 
 async def test_gorsel_isteyen_mesajda_metin_cevabi_uretilmez(app: App) -> None:
-    app.image_requests.drawing_text = "Kısa saçlı bir kız"
+    app.router.drawing_text = "Kısa saçlı bir kız"
 
     # Yer geri verilmeseydi üçüncü istek iki cevaplık sınıra takılırdı.
     for _ in range(3):
@@ -779,13 +789,13 @@ async def test_gorsel_isteyen_mesajda_metin_cevabi_uretilmez(app: App) -> None:
             await app.start("Bir kız çiz")
 
     assert wanted.value.drawing == "Kısa saçlı bir kız"
-    assert app.image_requests.asked[0] == [HistoryMessage("user", _text("Bir kız çiz"))]
+    assert app.router.asked[0] == [HistoryMessage("user", _text("Bir kız çiz"))]
     assert (app.model.estimates, app.credits.reserved) == ([], {})
     assert len(app.limit.asked) == 3
 
 
 async def test_gorsel_isteyen_misafirin_hakki_dusmez(app: App) -> None:
-    app.image_requests.drawing_text = "Kısa saçlı bir kız"
+    app.router.drawing_text = "Kısa saçlı bir kız"
 
     with pytest.raises(MembershipRequiredError):
         await app.start("Bir kız çiz", owner=GUEST)
@@ -796,8 +806,36 @@ async def test_gorsel_isteyen_misafirin_hakki_dusmez(app: App) -> None:
 async def test_yeniden_uretilen_cevapta_karar_yeniden_verilmez(app: App) -> None:
     first = await app.start()
     await _read(first)
-    app.image_requests.drawing_text = "Kısa saçlı bir kız"
+    app.router.drawing_text = "Kısa saçlı bir kız"
 
     await _read(await app.regenerate(first.answer_id))
 
-    assert len(app.image_requests.asked) == 1
+    assert len(app.router.asked) == 1
+
+
+CODING = TaskGuess("coding", "llm-v1/gpt-6-luna/low")
+
+
+async def test_sorunun_turu_cevapla_kaydedilir_ve_yeniden_uretilen_cevap_onu_devralir(
+    app: App,
+) -> None:
+    app.router.task = CODING
+    first = await app.start()
+    await _read(first)
+    app.router.task = TaskGuess("math", "llm-v2")
+
+    await _read(await app.regenerate(first.answer_id))
+
+    assert app.model.tasks == [CODING, CODING]
+    assert app.model.requests[0].selection.task_type == "coding"
+    state = await app.conversations.load(OWNER, first.conversation_id)
+    assert [answer.task for answer in state.turns[0].answers] == [CODING, CODING]
+
+
+async def test_kisalan_cevap_da_turunu_tasir(app: App) -> None:
+    app.router.task = CODING
+    app.credits.refusals = [InsufficientCreditError(300)]
+
+    await _read(await app.start())
+
+    assert app.model.tasks == [CODING, CODING]

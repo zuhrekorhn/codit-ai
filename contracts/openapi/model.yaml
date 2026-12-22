@@ -1172,10 +1172,12 @@ paths:
       summary: Model seçimi ve tahmini maliyet (yalnızca chat)
       description: >
         Seçim şöyle yapılır. Kullanıcı modeli elle seçtiyse ve model aktif bir metin
-        modeliyse o model kullanılır, yedek yoktur; değilse 422 model_not_available. Seçim otomatikse mesajın görev türü tahmin edilir
-        ve yönlendirme kuralından birinci tercih ile yedek alınır. Ücretsiz denemede
-        trial görev türünün kuralı kullanılır (öneri). Görev türünün kuralı yoksa
-        default kuralına düşülür; o da yoksa 503 döner.
+        modeliyse o model kullanılır, yedek yoktur; değilse 422 model_not_available. Seçim otomatikse
+        default kuralının birinci tercihi ile yedeği alınır. Ücretsiz denemede trial kuralı kullanılır,
+        o yoksa default kuralına düşülür. Hiç kural yoksa 503 döner.
+
+        task_type ve classifier_version yönlendiricinin (routeMessage) cevabıdır. Seçime aynen konur
+        ve bugün modeli değiştirmez.
 
         Tahmini maliyet en kötü durumu kapsar. Giriş token'ları bilinçli olarak
         yüksek sayılır (Türkçe metin İngilizceden daha çok token'a bölünür) ve sistem
@@ -1245,6 +1247,8 @@ paths:
                   minimum: 0
                   description: Tahminin aşmaması gereken tutar, USD mikro-cent. Boşsa sınır yoktur.
                 web_search: { type: boolean, default: false, description: "Kullanıcı internette aramayı istiyor mu? Misafirde de gönderilir." }
+                task_type: { type: [string, "null"], default: null, description: Mesajın görev türü. Tanınmayan tür de kabul edilir. }
+                classifier_version: { type: string, default: none, description: chat yönlendiriciye ulaşamadıysa none. }
       responses:
         "200":
           description: Seçim ve tahmin.
@@ -1275,7 +1279,7 @@ paths:
   /internal/completions/route:
     post:
       operationId: routeMessage
-      summary: Mesaj görsel istiyor mu (yalnızca chat)
+      summary: Mesaj görsel istiyor mu ve hangi türden bir iş (yalnızca chat)
       description: >
         chat, metin mesajını cevaplamadan önce buraya sorar (ADR 0018). Kararı router kuralındaki
         model, yayındaki sistem promptunun görsel bölümüyle (image_text) verir. Son 8 mesaja
@@ -1284,6 +1288,9 @@ paths:
         Router kuralı, image kuralı ya da görsel bölümü yoksa model çağrılmaz ve drawing null döner.
         Model 4 saniyede cevap vermezse, hata verirse ya da cevabı okunamazsa da null döner, o
         zaman mesaj normal sohbet gibi cevaplanır.
+
+        Aynı istekte mesajın görev türü de sorulur (#348). chat türü tahmin isteğinde geri gönderir,
+        tür cevapla birlikte kaydedilir ve model seçimini değiştirmez.
 
         Kararın tutarı model.tried olayıyla bildirilir (purpose route), kullanıcıdan alınmaz. Tekrar
         çağrılması zararsızdır, ama her çağrı ayrıca ücretlidir.
@@ -1304,8 +1311,20 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [drawing]
+                required: [drawing, task_type, classifier_version]
                 properties:
+                  task_type:
+                    type: [string, "null"]
+                    examples: [coding]
+                    description: >
+                      Görev türü: coding, translation, summarization, writing, math, reasoning,
+                      knowledge ya da simple_chat. Sorulmadıysa ya da cevap alınamadıysa null.
+                  classifier_version:
+                    type: string
+                    examples: [none, llm-v1/gpt-6-luna/low]
+                    description: >
+                      Sorunun sürümü, sorulan model ve düşünme ayarı. Cevap alınamasa da yazar. none,
+                      türün hiç sorulmadığını söyler.
                   drawing:
                     type: [string, "null"]
                     minLength: 1
@@ -2579,7 +2598,7 @@ components:
         primary_model_id: { type: string, format: uuid }
         fallback_model_id: { type: [string, "null"], format: uuid, description: Elle seçimde ve yedeği olmayan kuralda null. }
         task_type: { type: [string, "null"], description: Tahmin edilmediyse null. }
-        classifier_version: { type: string, examples: [none, rules-v0] }
+        classifier_version: { type: string, examples: [none, llm-v1/gpt-6-luna/low] }
         web_search: { type: boolean, default: false, description: "Cevap internette arayabilir mi? Rezerv buna göre ayrıldı." }
 
     Usage:

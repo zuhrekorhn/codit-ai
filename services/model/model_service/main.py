@@ -54,7 +54,7 @@ from model_service.api.completions import (
     cancel_router,
     completion_router,
     estimate_router,
-    image_request_router,
+    route_router,
     spending_router,
 )
 from model_service.api.media import media_router
@@ -66,7 +66,6 @@ from model_service.application.completion_spending import ReadSpending
 from model_service.application.create_completion import CreateCompletion
 from model_service.application.estimate_completion import EstimateCompletion
 from model_service.application.estimate_media import EstimateMedia
-from model_service.application.find_image_request import FindImageRequest
 from model_service.application.list_known_models import ListKnownModels
 from model_service.application.manage_eval_runs import ManageEvalRuns
 from model_service.application.manage_models import ManageModels
@@ -75,6 +74,7 @@ from model_service.application.manage_prompts import ManagePrompts
 from model_service.application.manage_provider_keys import ManageProviderKeys
 from model_service.application.manage_rules import ManageRules
 from model_service.application.read_evals import ReadEvals
+from model_service.application.route_message import RouteMessage
 from model_service.application.try_model import TryModel
 from model_service.config import ModelApiSettings
 from model_service.domain.eval_run import EvalLimits
@@ -161,9 +161,7 @@ def create_app(
     live_prompt = SqlLivePrompt(engine)
     app.include_router(estimate_router(EstimateCompletion(catalog, live_prompt)))
     app.include_router(
-        image_request_router(
-            FindImageRequest(catalog, live_prompt, router_litellm, SqlRouteEvents(engine))
-        )
+        route_router(RouteMessage(catalog, live_prompt, router_litellm, SqlRouteEvents(engine)))
     )
     app.include_router(media_router(EstimateMedia(SqlMediaCatalog(engine))))
     create_completion = CreateCompletion(

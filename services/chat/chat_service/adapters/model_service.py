@@ -33,6 +33,7 @@ from chat_service.domain.completion import (
 from chat_service.domain.content import WebSource
 from chat_service.domain.conversation import ModelPreference, Selection
 from chat_service.domain.history import HistoryMessage
+from chat_service.domain.route import NO_GUESS, TaskGuess
 from chat_service.ports.model_service import SpendingUnavailableError
 
 logger = logging.getLogger(__name__)
@@ -152,6 +153,7 @@ class HttpModelService:
         *,
         max_output_tokens: int | None = None,
         max_cost: int | None = None,
+        task: TaskGuess = NO_GUESS,
     ) -> Estimate:
         body: dict[str, Any] = {
             "message_id": str(answer_id),
@@ -162,6 +164,8 @@ class HttpModelService:
             "max_cost": max_cost,
             # Misafir ürünü ilk cevabıyla tanıyor, onda arama hep açıktır (ADR 0017).
             "web_search": preference is None or preference.web_search,
+            "task_type": task.task_type,
+            "classifier_version": task.classifier_version,
         }
         try:
             response = await self._client.post("/internal/completions/estimate", json=body)

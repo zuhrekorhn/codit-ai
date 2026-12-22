@@ -16,6 +16,7 @@ from model_service.domain.selection import (
     estimate,
     is_selectable,
 )
+from model_service.domain.task_type import NOT_ASKED, TaskGuess
 from model_service.ports.catalog import Catalog
 from model_service.ports.system_prompts import LivePrompt
 
@@ -43,10 +44,12 @@ class EstimateCompletion:
         limits: AnswerLimits = NO_LIMITS,
         *,
         web_search: bool = False,
+        task: TaskGuess = NOT_ASKED,
     ) -> Estimate:
         """texts modele gidecek mesajlardır. requested_model_id yalnızca manual'de dolu olur.
 
         web_search kullanıcının isteğidir. Aramanın açık olup olmadığını sonuçtaki seçim söyler.
+        task yalnızca seçimle birlikte kaydedilir, modeli değiştirmez.
         """
         if mode == "manual":
             rule = await self._requested(requested_model_id)
@@ -56,7 +59,14 @@ class EstimateCompletion:
         result = estimate(
             rule, mode, requested_model_id, texts, self._clock(), limits, web_search=ready
         )
-        return replace(result, web_search_off="unavailable") if web_search and not ready else result
+        if web_search and not ready:
+            result = replace(result, web_search_off="unavailable")
+        selection = replace(
+            result.selection,
+            task_type=task.task_type,
+            classifier_version=task.classifier_version,
+        )
+        return replace(result, selection=selection)
 
     async def _has_search_section(self) -> bool:
         """Arama bölümü olmayan promptla aranmaz: model web sayfasına karşı uyarılmamış olurdu."""

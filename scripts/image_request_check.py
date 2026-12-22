@@ -24,7 +24,7 @@ from typing import Any
 
 from eval_run import LITELLM_URL, SETS, read_master_key
 from model_service.adapters.litellm import LiteLLMGateway
-from model_service.application.find_image_request import TIME_LIMIT_SECONDS
+from model_service.application.route_message import TIME_LIMIT_SECONDS
 from model_service.domain.completion import ChatMessage, ProviderError
 from model_service.domain.image_request import (
     ANSWER_SCHEMA,
@@ -33,6 +33,7 @@ from model_service.domain.image_request import (
     read_decision,
     recent_messages,
 )
+from model_service.domain.task_type import TASK_SECTION
 
 SENTENCES = SETS / "image-requests-v1.jsonl"
 PROMPT = SETS / "prompts" / "v7.md"
@@ -72,7 +73,7 @@ async def _ask(gateway: LiteLLMGateway, args: argparse.Namespace, case: dict[str
     try:
         answer, _ = await gateway.ask_json(
             args.model,
-            image_section(args.prompt),
+            f"{image_section(args.prompt)}\n\n{TASK_SECTION}",
             recent_messages(messages),
             MAX_OUTPUT_TOKENS,
             args.effort,

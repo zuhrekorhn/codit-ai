@@ -1,4 +1,7 @@
-"""Kullanıcının mesajı görsel istiyor mu? Küçük bir modele sorulan soru ve cevabı (ADR 0018)."""
+"""Kullanıcının mesajı görsel istiyor mu? Küçük bir modele sorulan soru ve cevabı (ADR 0018).
+
+Aynı istekte mesajın türü de sorulur (domain/task_type.py).
+"""
 
 import json
 from collections.abc import Sequence
@@ -6,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from model_service.domain.completion import ChatMessage
+from model_service.domain.task_type import TASK_TYPES
 
 # "Saçları kısa olsun" gibi bir mesaj öncekiler olmadan anlaşılmaz, ama bütün sohbet de gerekmez.
 MAX_MESSAGES = 8
@@ -18,8 +22,12 @@ MAX_OUTPUT_TOKENS = 2_500
 
 ANSWER_SCHEMA: dict[str, Any] = {
     "type": "object",
-    "properties": {"draw": {"type": "boolean"}, "prompt": {"type": "string"}},
-    "required": ["draw", "prompt"],
+    "properties": {
+        "draw": {"type": "boolean"},
+        "prompt": {"type": "string"},
+        "task_type": {"type": "string", "enum": list(TASK_TYPES)},
+    },
+    "required": ["draw", "prompt", "task_type"],
     "additionalProperties": False,
 }
 

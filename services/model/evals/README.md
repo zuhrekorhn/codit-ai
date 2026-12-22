@@ -181,6 +181,26 @@ Kurallar hiçbir türde eşiği geçemedi. Yazdığım iki sette iyi görünüyo
 
 Luna `low` kod, çeviri, özet ve hesapta iki seferde de eşiği geçti. Yazıda ikinci seferde %86'da kaldı, çünkü özet isteyen birkaç mesajı yazı sandı. Hiçbir bilgi sorusunu hesap sanmadı. En çok karışan türler özet ile yazı.
 
-`low` ile 240 mesaj yaklaşık 0,01 $ tuttu ve ortanca süre 0,8 saniyeydi. Dört çalıştırmanın toplamı yaklaşık 0,04 $. Canlıda tahmini Luna `low` ile kaydedeceğim (#348). Mesajın görsel isteyip istemediği Luna'ya zaten soruluyor, türü de aynı cevapta istemeyi deneyeceğim.
+`low` ile 240 mesaj yaklaşık 0,01 $ tuttu ve ortanca süre 0,8 saniyeydi. Dört çalıştırmanın toplamı yaklaşık 0,04 $. Canlıda tahmini Luna `low` ile kaydedeceğim (#348).
+
+### Türü görsel sorusuyla birlikte sorma
+
+Mesajın görsel isteyip istemediği Luna'ya zaten soruluyor (ADR 0018). Türü de aynı istekte sordum ve iki seti Luna `low` ile ikişer kez çalıştırdım. Servis bugün böyle soruyor (#348), betik de artık bu soruyu kullanıyor. Yukarıdaki tablo türün tek başına sorulduğu denemedir.
+
+- 160 görsel cümlesinde iki seferde de 160 karar doğru çıktı. Tür setindeki 480 cevabın hiçbiri görsel istemedi.
+- 30 mesajdan bulduğu: kod 29 ve 29, çeviri 27 ve 27, özet 25 ve 24, yazı 30 ve 30, hesap 30 ve 30, akıl yürütme 29 ve 30, bilgi 30 ve 30, sohbet 29 ve 29.
+- Ortanca süre 0,95 ile 0,98 saniyeydi. 800 istekten biri servisin 4 saniyelik sınırını aştı.
+- Mesaj başına yaklaşık 0,00008 $.
+
+Kodu yazdıktan sonra servisin kendi sorusuyla birer kez daha çalıştırdım. Yerelde yönlendirici bugün `none` ayarıyla çalıştığı için onu da ölçtüm.
+
+| Ayar | Görsel kararı (160) | Bulunan tür (240) | En zayıf türler |
+| --- | --- | --- | --- |
+| `low` | 160 | 229 | özet 23 |
+| `none` | 160 | 211 | özet 16, kod 21, çeviri 25 |
+
+`none` ayarında kod ve çeviri bazen bilgi sorusu sanılıyor. Tür bugün yalnızca kaydedildiği için ayarı değiştirmedim. Otomatik seçime (#349) geçmeden önce `low` ayarına almam gerekecek.
+
+Canlıdaki kayıt hangi türün ne kadar sık geldiğini gösterir. Tahminin doğru olup olmadığını ve o türde hangi modelin daha iyi olduğunu göstermez, bunları soru setleri söyleyecek.
 
 Bu ölçümün sınırları var. Mesajları gerçek kullanıcılar değil, bir yapay zekâ modeli yazdı. Aynı modele etiketleri ikinci kez, ilk etiketleri göstermeden verdirdim ve hepsi aynı çıktı. İkisi aynı model olduğu için bu, etiketlerin doğru olduğunu kanıtlamıyor. En uzun mesaj 387 karakter, yani sayfalarca yapıştırılmış metni ölçmedim. Gerçek mesajlarda türlerin ne sıklıkta geldiğini canlıdaki kayıt gösterecek.

@@ -110,7 +110,7 @@ Her `message.completed`, `message.failed`, `model.tried`, `media.completed` ve `
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
 | `source` | text | hayır | Kaydın kaynağı: `chat` (sohbet cevabı), `media` (görsel, video) ya da `admin` (yöneticinin panelden yaptığı deneme ya da soru seti). |
-| `purpose` | text | evet | Yönetici kaydının nedeni: `try` (tek deneme) ya da `eval` (soru setinin bir sorusu) ya da `route` (mesajın görsel isteyip istemediğine bakan küçük istek). Diğer kayıtlarda boştur. |
+| `purpose` | text | evet | Yönetici kaydının nedeni: `try` (tek deneme) ya da `eval` (soru setinin bir sorusu) ya da `route` (mesajın görsel isteyip istemediğine ve görev türüne bakan küçük istek). Diğer kayıtlarda boştur. |
 | `ref_id` | uuid | hayır | Kaynaktaki kimlik: `chat` için `message_id`, `media` için iş kimliği, `admin` için denemenin kimliği. FK değildir. |
 | `workspace_id` | uuid | evet | İsteğin ait olduğu çalışma alanı. Ücretsiz deneme mesajında boştur. Hesap silinince "silinmiş hesap" sabitidir (bkz. [Hesap silme](#hesap-silme)). Yönetici denemesinde "yönetici" sabitidir (bkz. [Yönetici denemesi](#yönetici-denemesi)). FK değildir. |
 | `user_id` | uuid | evet | İsteği yapan kullanıcı. Ücretsiz deneme mesajında ve yönetici denemesinde boştur. Hesap silinince "silinmiş hesap" sabitidir. FK değildir. |
@@ -139,8 +139,8 @@ Her `message.completed`, `message.failed`, `model.tried`, `media.completed` ve `
 | `cache_write_per_mtok` | bigint | evet | O anki önbelleğe yazma fiyatının kopyası. Modelin önbellek fiyatı yoksa boş. |
 | `selection_mode` | text | evet | Modeli kim seçti: `auto` (router), `manual` (kullanıcı), `trial` (ücretsiz deneme). Medya kaydında ve yönetici denemesinde boş. |
 | `requested_model_id` | uuid | evet | Kullanıcının elle seçtiği model; `auto` ve `trial`'da boş. FK değildir. |
-| `task_type` | text | evet | Mesajın görev türü (ör. `coding`). Tahmin edilmediyse boş. |
-| `classifier_version` | text | evet | Görev türünü tahmin eden yöntemin sürümü (`none`, `rules-v0`, `llm-v1`…). |
+| `task_type` | text | evet | Mesajın görev türü (ör. `coding`). Sorulmadıysa ya da cevap alınamadıysa boş. Yeniden üretilen cevap sorunun türünü taşır, bu yüzden bir soru birden çok kez sayılabilir. Tekrarsız sayım `chat`'te `variant = 1` ile yapılır. |
+| `classifier_version` | text | evet | Görev türünü tahmin eden yöntemin sürümü: sorunun sürümü, sorulan model ve düşünme ayarı, ör. `llm-v1/gpt-6-luna/low`. `none`, türün hiç sorulmadığını söyler. |
 | `system_prompt_version` | text | evet | Cevap üretilirken kullanılan sistem promptunun sürümü (ör. `v1`). Metni `model` servisindedir. Medya kaydında, sonucu `model`'den gelmeyen hatada ve bu sütun eklenmeden önceki kayıtlarda boştur. |
 | `reasoning_effort` | text | evet | Cevabı üreten modelin katalogdaki düşünme ayarı (`none`, `low`, `medium`). Yedeğe geçildiyse yedeğin ayarıdır. Ayar belirtilmediyse, medya kaydında, sonucu `model`'den gelmeyen hatada ve bu sütun eklenmeden önceki kayıtlarda boştur. |
 | `reasoning_tokens` | integer | evet | Çıkış token'larının düşünmeye giden kısmı. `0` modelin düşünmediğini, boş değer miktarın bilinmediğini söyler. Durdurulan ve hata veren cevapta boştur, çünkü sayıları sağlayıcı göndermez. |

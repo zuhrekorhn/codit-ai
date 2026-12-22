@@ -41,7 +41,7 @@
         "selection_mode": { "enum": ["auto", "manual", "trial"], "description": "Modeli kim seçti: router (auto), kullanıcı (manual) ya da ücretsiz deneme kuralı (trial)." },
         "requested_model_id": { "type": ["string", "null"], "format": "uuid", "description": "Kullanıcının elle seçtiği model. auto ve trial'da null." },
         "task_type": { "type": ["string", "null"], "description": "Mesajın görev türü. Tahmin edilmediyse null." },
-        "classifier_version": { "type": "string", "description": "Görev türünü tahmin eden yöntemin sürümü: none, rules-v0, llm-v1…" },
+        "classifier_version": { "type": "string", "description": "Görev türünü tahmin eden yöntemin sürümü, ör. none ya da llm-v1/gpt-6-luna/low. none, türün hiç sorulmadığını söyler." },
         "fallback_from_model_id": { "type": ["string", "null"], "format": "uuid", "description": "Yedeğe geçildiyse hata veren ilk model; geçilmediyse null." },
         "system_prompt_version": { "type": ["string", "null"], "description": "Cevap üretilirken kullanılan sistem promptunun sürümü. Sonuç model servisinden gelmediyse ve chat harcamayı da sorup öğrenemediyse null." },
         "reasoning_effort": { "type": ["string", "null"], "description": "Hata veren modelin katalogdaki düşünme ayarı: none, low, medium. Ayar belirtilmediyse ya da sonuç model servisinden gelmediyse null." }

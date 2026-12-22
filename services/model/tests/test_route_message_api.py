@@ -17,6 +17,7 @@ from sqlalchemy import Engine, delete, insert, select, update
 
 from model_service.adapters.tables import metadata, outbox, routing_rules, system_prompts
 from model_service.config import ModelApiSettings
+from model_service.domain.task_type import TASK_SECTION
 from model_service.main import create_app
 from model_service.seed import FAKE_MODEL_ID, SYSTEM_USER_ID, seed
 
@@ -112,7 +113,12 @@ def client(app: FastAPI) -> Iterator[TestClient]:
 
 
 def _ask(client: TestClient, *texts: str) -> str | None:
-    """Mesajlar sırayla kullanıcının ve modelindir. Çizimin tarifini döner."""
+    drawing: str | None = _route(client, *texts)["drawing"]
+    return drawing
+
+
+def _route(client: TestClient, *texts: str) -> dict[str, Any]:
+    """Mesajlar sırayla kullanıcının ve modelindir."""
     messages = [
         {
             "role": "user" if position % 2 == 0 else "assistant",
@@ -122,9 +128,9 @@ def _ask(client: TestClient, *texts: str) -> str | None:
     ]
     response = client.post(URL, json={"messages": messages})
     assert response.status_code == 200
-    assert response.json().keys() == {"drawing"}
-    drawing: str | None = response.json()["drawing"]
-    return drawing
+    body: dict[str, Any] = response.json()
+    assert body.keys() == {"drawing", "task_type", "classifier_version"}
+    return body
 
 
 def _events(engine: Engine) -> list[dict[str, Any]]:
@@ -146,7 +152,7 @@ def test_gorsel_isteyen_mesajin_tarifi_doner(client: TestClient, litellm: FakeLi
     assert drawing == "Sahilde oturan kısa saçlı bir kız."
     (sent,) = litellm.sent
     assert [message["content"] for message in sent["messages"]] == [
-        INSTRUCTIONS,
+        f"{INSTRUCTIONS}\n\n{TASK_SECTION}",
         "bir kız çiz",
         "[görsel]",
         "saçları kısa olsun",
@@ -221,6 +227,8 @@ def test_kurallardan_ya_da_bolumden_biri_yoksa_model_cagrilmaz(
 
     assert _ask(client, "bir kız çiz") is None
     assert (litellm.sent, _events(ready_engine)) == ([], [])
+    route = _route(client, "bir kız çiz")
+    assert (route["task_type"], route["classifier_version"]) == (None, "none")
 
 
 def test_uzun_sohbetin_son_sekiz_mesaji_ve_uzun_mesajin_iki_ucu_gider(
@@ -238,3 +246,42 @@ def test_yalnizca_chat_sorabilir(app: FastAPI, client: TestClient) -> None:
     app.state.token_verifier = FakeVerifier("billing")
 
     assert client.post(URL, json={"messages": []}).status_code == 403
+
+
+VERSION = "llm-v1/fake-chat/default"
+
+
+def test_mesajin_turu_ve_kimin_tahmini_oldugu_doner(
+    client: TestClient, litellm: FakeLiteLLM
+) -> None:
+    litellm.answer = '{"draw": false, "prompt": "", "task_type": "coding"}'
+
+    assert _route(client, "kod yaz") == {
+        "drawing": None,
+        "task_type": "coding",
+        "classifier_version": VERSION,
+    }
+
+
+@pytest.mark.parametrize("task_type", ['"şiir"', "3", "null", "[]"])
+def test_taninmayan_tur_yazilmaz_cizim_korunur(
+    client: TestClient, litellm: FakeLiteLLM, task_type: str
+) -> None:
+    litellm.answer = f'{{"draw": true, "prompt": "Kedi", "task_type": {task_type}}}'
+
+    assert _route(client, "kedi çiz") == {
+        "drawing": "Kedi",
+        "task_type": None,
+        "classifier_version": VERSION,
+    }
+
+
+@pytest.mark.parametrize("answer", [500, None, "Merhaba"])
+def test_cevap_alinamayan_tahminin_surumu_yine_yazilir(
+    client: TestClient, litellm: FakeLiteLLM, answer: str | int | None
+) -> None:
+    litellm.answer = answer
+
+    route = _route(client, "kod yaz")
+
+    assert (route["task_type"], route["classifier_version"]) == (None, VERSION)

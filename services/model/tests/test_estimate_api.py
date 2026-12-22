@@ -210,3 +210,14 @@ def test_token_olmadan_girilmez(settings: ModelApiSettings) -> None:
     response = TestClient(create_app(settings)).post(URL, json=_body())
 
     assert (response.status_code, response.json()["code"]) == (401, "unauthenticated")
+
+
+def test_gorev_turu_secime_konur_ve_modeli_degistirmez(client: TestClient) -> None:
+    plain = client.post(URL, json=_body()).json()
+    guess = {"task_type": "yeni_tur", "classifier_version": "llm-v9"}
+
+    # Tanınmayan tür de kabul edilir, yoksa kullanıcı cevap alamazdı.
+    response = client.post(URL, json=_body() | guess)
+
+    assert response.status_code == 200
+    assert response.json() == plain | {"selection": plain["selection"] | guess}

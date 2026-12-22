@@ -27,6 +27,7 @@ from chat_service.domain.completion import (
 from chat_service.domain.content import TextPart, WebSearch, WebSource
 from chat_service.domain.conversation import ModelPreference, Selection
 from chat_service.domain.history import HistoryMessage
+from chat_service.domain.route import TaskGuess
 from chat_service.ports.model_service import SpendingUnavailableError
 
 pytestmark = pytest.mark.anyio
@@ -127,7 +128,12 @@ async def test_tahmin_secimi_ve_tutari_getirir() -> None:
         return httpx2.Response(200, json=body)
 
     estimate = await _service(handler).estimate(
-        ANSWER, ModelPreference("manual", MODEL), HISTORY, max_output_tokens=2_000, max_cost=700
+        ANSWER,
+        ModelPreference("manual", MODEL),
+        HISTORY,
+        max_output_tokens=2_000,
+        max_cost=700,
+        task=TaskGuess("coding", "llm-v1/gpt-6-luna/low"),
     )
 
     assert estimate == Estimate(900, 4096, SELECTION)
@@ -140,6 +146,8 @@ async def test_tahmin_secimi_ve_tutari_getirir() -> None:
         "max_output_tokens": 2_000,
         "max_cost": 700,
         "web_search": True,
+        "task_type": "coding",
+        "classifier_version": "llm-v1/gpt-6-luna/low",
     }
 
 

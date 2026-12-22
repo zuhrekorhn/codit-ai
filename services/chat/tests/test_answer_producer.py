@@ -28,6 +28,7 @@ from chat_service.domain.completion import (
 from chat_service.domain.content import TextPart
 from chat_service.domain.conversation import ModelPreference, Selection
 from chat_service.domain.history import HistoryMessage
+from chat_service.domain.route import NO_GUESS, TaskGuess
 from chat_service.ports.answers import StorageUnavailableError
 from chat_service.ports.model_service import SpendingUnavailableError
 
@@ -86,6 +87,7 @@ class FakeModel:
         *,
         max_output_tokens: int | None = None,
         max_cost: int | None = None,
+        task: TaskGuess = NO_GUESS,
     ) -> Estimate:
         raise NotImplementedError
 

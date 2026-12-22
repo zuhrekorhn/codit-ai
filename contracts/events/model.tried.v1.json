@@ -19,7 +19,7 @@
       "properties": {
         "try_id": { "type": "string", "format": "uuid", "description": "Denemenin kimliği. Her deneme için yenisi üretilir." },
         "model_id": { "type": "string", "format": "uuid" },
-        "purpose": { "enum": ["try", "eval", "route"], "description": "İsteğin nedeni: try panelden tek deneme, eval soru setinin bir sorusu, route kullanıcının mesajı görsel istiyor mu diye küçük bir modele sorulan soru (ADR 0018). Alan sonradan eklendi, yoksa try sayılır." },
+        "purpose": { "enum": ["try", "eval", "route"], "description": "İsteğin nedeni: try panelden tek deneme, eval soru setinin bir sorusu, route kullanıcının mesajı görsel istiyor mu ve hangi türden bir iş diye küçük bir modele sorulan soru (ADR 0018). Alan sonradan eklendi, yoksa try sayılır." },
         "error_code": { "type": ["string", "null"], "description": "Model cevap verdiyse null. Değerleri README.md'de, \"Hata kodları\" bölümünde." },
         "finish_reason": { "enum": ["stop", "length", "cancelled", "content_filter", null], "description": "Cevap neden bitti. Hatada null." },
         "cost": { "type": "integer", "minimum": 0, "description": "Denemenin bize maliyeti, USD mikro-cent. Panelde görünen tutarla aynıdır. Tutar bilinmiyorsa 0'dır ve cost_notes içinde cost_unknown vardır. Tamamını platform öder." },
