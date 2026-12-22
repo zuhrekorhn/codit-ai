@@ -139,6 +139,16 @@ Model cevabı markdown ile yazıyor. `react-markdown` bunu başlığa, listeye v
 7. Dolar işareti formül başlatmaz, çünkü cevaplarda para için kullanılıyor. `$..$` ile formül yazan bir model eklenirse bu kurala yeniden bakılmalı.
 8. Formüle de güvenmiyorum. Bağlantı ve görsel ekleyen komutlar kapalı, ölçüler sınırlı. Yarım formül tamamlanana kadar görünmez, geniş formül yalnızca kendi kutusunu kaydırır.
 
+## Sohbet başlıklarında arama
+
+Kenar çubuğunda "Yeni sohbet"in altında bir arama kutusu var. Kullanıcı yazmayı bırakınca 250 milisaniye beklerim ve `chat`'in arama ucunu çağırırım. Sonuçlar listenin yerine gelir, kutu temizlenince liste geri döner.
+
+- Yeni bir aramaya başlayınca eski isteği durdururum, geç gelen eski cevap ekrana yazılmaz.
+- "Yeni sohbet" aramayı temizler. Sonuçlardan bir sohbet açmak temizlemez.
+- Sohbetin adı değişince ya da sohbet silinince aramayı yenilerim.
+- Telefonda Esc önce yazılanı siler, kutu boşsa menüyü kapatır.
+- Hiç sohbeti olmayan kullanıcı kutuyu görmez.
+
 ## Web araması
 
 Model internette ararken "İnternette aranıyor" yazar (akıştaki `search` olayı). Kaynaklar iki yerde görünür.
@@ -205,6 +215,7 @@ npm run build         # canlıya çıkacak hali derler
 | `app/not-found.tsx` | Olmayan adreslerde çıkan sayfa |
 | `components/chat-app.tsx` | Giriş yapan kullanıcının ekranı. Adrese bakıp doğru sohbeti gösterir |
 | `components/sidebar.tsx` | Kenar çubuğu: sohbet listesi, yeni sohbet, hesap menüsü ve çıkış. Telefonda menü olarak açılır |
+| `components/title-search.tsx` | Başlık araması kutusu ve sonuçların altındaki yazı |
 | `components/conversation-actions.tsx` | Sohbetin menüsü, ad değiştirme penceresi ve silme onayı |
 | `components/saved-conversation.tsx` | Listeden seçilen sohbetin mesajlarını okur, sonra sohbet ekranını açar |
 | `components/chat.tsx`                  | Tek bir sohbetin ekranı: mesajlar ve yazı kutusu |
@@ -230,6 +241,7 @@ npm run build         # canlıya çıkacak hali derler
 | `lib/credits.ts`, `lib/use-credits.tsx` | Kalan krediyi okur ve cevap bitince yeniler |
 | `components/spending-notice.tsx` | Mesaj kredi ya da günlük sınır yüzünden dönünce çıkan kart |
 | `lib/use-conversations.ts` | Kenar çubuğundaki listenin durumu |
+| `lib/use-title-search.ts` | Başlık aramasının durumu |
 | `lib/conversation.ts` | Sohbet listesini ve mesajları okur, sohbetin adını değiştirir ve siler |
 | `lib/use-follow-bottom.ts`             | Cevap akarken kaydırma                                                                |
 | `app/auth/login`, `callback`, `logout` | Giriş, Keycloak'tan dönüş ve çıkış adresleri                                          |

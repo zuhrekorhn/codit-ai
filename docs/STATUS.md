@@ -403,6 +403,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Panelin formları artık yalnızca modelin kabul ettiği düşünme ayarlarını gösteriyor (#795). Bilgi LiteLLM'in listesinden geliyor. Listede olmayan modelde bütün ayarlar görünüyor.
 - İki yılı dolan ham kullanım kayıtlarını silen adımı yazdım (#340). `usage-worker` saatte bir çalışıyor, günlük özetler kalıyor.
 - Sohbet başlıklarında arama ucunu yazdım (#240). Başlıklar şifreli olduğu için aramayı `chat` yapıyor.
+- Kenar çubuğuna başlık araması kutusunu ekledim (#240). Mesajların içinde aramayı ayrı bir iş olarak açtım (#800).
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

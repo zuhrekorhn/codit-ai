@@ -119,6 +119,31 @@ export async function loadConversations(
   }
 }
 
+// Başlığında aranan kelimeler geçen sohbetler. null ise aranamamıştır.
+export async function searchConversations(
+  client: Client,
+  workspaceId: string,
+  query: string,
+  signal: AbortSignal,
+): Promise<{ items: Conversation[]; hasMore: boolean } | null> {
+  try {
+    const { data, response } = await client.POST(
+      "/v1/workspaces/{workspace_id}/conversations/search",
+      {
+        params: { path: { workspace_id: workspaceId } },
+        body: { query },
+        signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
+      },
+    );
+    if (data) return { items: data.items, hasMore: data.has_more };
+    throw new Error(`conversation search: ${response.status}`);
+  } catch (error) {
+    // Kullanıcı yazmayı sürdürdü, istek bilerek durduruldu.
+    if (!signal.aborted) logError("conversation_search_failed", error);
+    return null;
+  }
+}
+
 // Aşağıdakiler başarılıysa null, değilse hata kodunu döner.
 export function renameConversation(client: Client, workspaceId: string, id: string, title: string) {
   return change(client, workspaceId, id, { title });

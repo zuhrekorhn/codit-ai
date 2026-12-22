@@ -10,6 +10,7 @@ import type { SavedChat } from "@/lib/use-chat";
 import { CreditsProvider } from "@/lib/use-credits";
 import { useConversations } from "@/lib/use-conversations";
 import { ModelsProvider } from "@/lib/use-models";
+import { useTitleSearch } from "@/lib/use-title-search";
 
 import { Chat } from "./chat";
 import { SavedConversation } from "./saved-conversation";
@@ -39,6 +40,7 @@ type View = {
 
 export function ChatApp({ name, workspaceId, conversations, models, saved }: Props) {
   const list = useConversations(workspaceId, conversations);
+  const search = useTitleSearch(workspaceId);
   const router = useRouter();
   const id = usePathname().match(/^\/sohbet\/([^/]+)$/)?.[1] ?? null;
   const [view, setView] = useState<View>({ key: 0, id, isAsked: false, startedId: null });
@@ -57,6 +59,8 @@ export function ChatApp({ name, workspaceId, conversations, models, saved }: Pro
   }, [view.startedId]);
 
   function open(next: string | null) {
+    // Yeni sohbet arama sonuçlarının arasında görünmezdi.
+    if (next === null) search.clear();
     if (next !== id) window.history.pushState(null, "", pathOf(next));
     // Adres zaten "/" ama ekranda cevabı beklenen bir soru var.
     else if (next === null && view.isAsked) setView(freshView(view, null));
@@ -64,10 +68,17 @@ export function ChatApp({ name, workspaceId, conversations, models, saved }: Pro
 
   async function remove(deleted: string) {
     const code = await list.remove(deleted);
+    if (!code) search.refresh();
     // Açık olan sohbet silindiyse adresi geçmişte de kalmaz.
     if (!code && location.pathname === pathOf(deleted)) {
       window.history.replaceState(null, "", pathOf(null));
     }
+    return code;
+  }
+
+  async function rename(id: string, title: string) {
+    const code = await list.rename(id, title);
+    if (!code) search.refresh();
     return code;
   }
 
@@ -77,6 +88,7 @@ export function ChatApp({ name, workspaceId, conversations, models, saved }: Pro
     onAsked: () => setView((now) => (now.key === view.key ? { ...now, isAsked: true } : now)),
     onStarted: (startedId: string) => {
       void list.refresh();
+      search.refresh();
       setView((now) => (now.key === view.key && !now.id ? { ...now, startedId } : now));
     },
     // Sayfa sunucudan yeniden okunur, sohbetin yerine onay ekranı gelir.
@@ -88,7 +100,15 @@ export function ChatApp({ name, workspaceId, conversations, models, saved }: Pro
   return (
     <CreditsProvider workspaceId={workspaceId}>
       <div className="flex h-dvh flex-col md:flex-row">
-        <Sidebar name={name} list={list} activeId={id} onOpen={open} onDelete={remove} />
+        <Sidebar
+          name={name}
+          list={list}
+          search={search}
+          activeId={id}
+          onOpen={open}
+          onRename={rename}
+          onDelete={remove}
+        />
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <ModelsProvider first={models}>
             {view.id === null || view.startedId || isFromServer ? (
