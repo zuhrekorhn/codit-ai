@@ -1,5 +1,7 @@
 // Sistem promptu ekranlarının ortak parçaları. Sunucuda da tarayıcıda da çalışır.
 export const PROMPTS_HREF = "/sistem-promptlari";
+// Sürüm değişmez. Düzenlemek, onun metninden başlayan yeni bir sürüm yazmaktır.
+export const editHref = (version: string) => `${PROMPTS_HREF}/yeni?kaynak=${version}`;
 
 // Servisin tahminiyle aynı sayım: 10 + UTF-8 bayt sayısının yarısı, yukarı yuvarlanır. Servis
 // kaydetmeden önce \r\n'i \n yapıyor, burada da öyle sayılır. Aynı örnekler servisin testinde de

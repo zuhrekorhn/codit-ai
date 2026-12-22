@@ -4,7 +4,7 @@ import { LoadFailed } from "@/components/load-failed";
 import { NewPrompt } from "@/components/new-prompt";
 import { Panel } from "@/components/panel";
 import { loadAdmin } from "@/lib/admin";
-import { PROMPTS_HREF } from "@/lib/prompt-text";
+import { editHref, PROMPTS_HREF } from "@/lib/prompt-text";
 import { loadPrompts } from "@/lib/system-prompts";
 
 const TITLE = "Yeni sürüm";
@@ -15,7 +15,8 @@ export default async function Page({ searchParams }: PageProps<"/sistem-promptla
 
   const [loaded, { kaynak }] = await Promise.all([loadPrompts(admin.client), searchParams]);
   if (loaded.status !== "ready") {
-    const retryHref = `${PROMPTS_HREF}/yeni`;
+    const retryHref =
+      typeof kaynak === "string" ? editHref(encodeURIComponent(kaynak)) : `${PROMPTS_HREF}/yeni`;
     return (
       <LoadFailed
         current={PROMPTS_HREF}
@@ -26,14 +27,14 @@ export default async function Page({ searchParams }: PageProps<"/sistem-promptla
     );
   }
   const { prompts, maxTokens, maxSearchTokens } = loaded;
-  const source =
-    prompts.find(({ version }) => version === kaynak) ?? prompts.find(({ is_live }) => is_live);
+  const edited = prompts.find(({ version }) => version === kaynak);
+  const source = edited ?? prompts.find(({ is_live }) => is_live);
   return (
     <Panel
       current={PROMPTS_HREF}
       back={{ href: PROMPTS_HREF, name: "Sistem promptlarına dön" }}
-      title={TITLE}
-      description="Yeni sürüm taslak olarak kaydedilir, kullanıcılar onu görmez. Kaydettikten sonra sürümün sayfasında dene, soru setinin sonucunu yaz ve yayına al."
+      title={edited ? `${edited.version} sürümünü düzenle` : TITLE}
+      description={`${edited ? `Kaydedince yeni bir sürüm oluşur, ${edited.version} değişmez.` : "Kaydedince yeni bir sürüm oluşur, eskiler değişmez."} Yeni sürüm taslaktır, kullanıcılar onu görmez. Kaydettikten sonra sürümün sayfasında dene, soru setinin sonucunu yaz ve yayına al.`}
     >
       <NewPrompt source={source} maxTokens={maxTokens} maxSearchTokens={maxSearchTokens} />
     </Panel>

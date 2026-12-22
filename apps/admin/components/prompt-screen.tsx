@@ -1,11 +1,11 @@
 // Sistem promptu sürümünün sayfası. Düğmeler başlığın sağında, bilgiler kartlarda durur.
 import type { AdminModel, SystemPrompt } from "@codit/api-client";
-import { Copy } from "lucide-react";
+import { Pencil } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@codit/ui/components/button";
 
-import { budgetText, NO_SEARCH, PROMPTS_HREF } from "@/lib/prompt-text";
+import { budgetText, editHref, NO_SEARCH, PROMPTS_HREF } from "@/lib/prompt-text";
 import { timeText } from "@/lib/time-text";
 
 import { Card } from "./card";
@@ -37,9 +37,9 @@ export function PromptScreen({ prompt, live, maxTokens, maxSearchTokens, models 
       actions={
         <>
           <Button asChild variant="outline">
-            <Link href={`${PROMPTS_HREF}/yeni?kaynak=${prompt.version}`}>
-              <Copy aria-hidden />
-              Bundan yeni sürüm
+            <Link href={editHref(prompt.version)}>
+              <Pencil aria-hidden />
+              Düzenle
             </Link>
           </Button>
           {!prompt.is_live && <PublishPrompt prompt={prompt} live={live} maxTokens={maxTokens} />}

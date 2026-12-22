@@ -1,9 +1,12 @@
 // Sistem promptu sürümlerinin tablosu. En yeni sürüm üstte durur.
 // Dar ekranda yalnızca sürüm ve durum sütunları kalır, not sürümün altına iner.
 import type { SystemPrompt } from "@codit/api-client";
+import { Pencil } from "lucide-react";
 import Link from "next/link";
 
-import { budgetText, PROMPTS_HREF } from "@/lib/prompt-text";
+import { Button } from "@codit/ui/components/button";
+
+import { budgetText, editHref, PROMPTS_HREF } from "@/lib/prompt-text";
 import { timeText } from "@/lib/time-text";
 
 import { PromptStatus } from "./prompt-status";
@@ -28,6 +31,9 @@ export function PromptList({ prompts, maxTokens }: Props) {
               Soru seti
             </th>
             <th scope="col">Durum</th>
+            <th scope="col">
+              <span className="sr-only">Düzenle</span>
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -63,6 +69,15 @@ function PromptRow({ prompt, maxTokens }: { prompt: SystemPrompt; maxTokens: num
       </td>
       <td>
         <PromptStatus prompt={prompt} />
+      </td>
+      <td className="text-right">
+        {/* Satırı kaplayan bağlantının üstünde durur. */}
+        <Button asChild variant="outline" size="sm" className="relative">
+          <Link href={editHref(prompt.version)} aria-label={`Düzenle: ${prompt.version}`}>
+            <Pencil aria-hidden />
+            <span className="hidden sm:inline">Düzenle</span>
+          </Link>
+        </Button>
       </td>
     </tr>
   );

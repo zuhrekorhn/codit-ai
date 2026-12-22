@@ -240,7 +240,7 @@ Sistem promptu, sohbetteki her cevabın başına eklenen ve modele nasıl davran
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
 | --- | --- | --- |
 | 1 | "Sistem promptları" sayfasında sürümleri görür. Her satırda sürümün durumu (yayında, önceden yayındaydı, taslak), notu ve uzunluğu yazar. | `model` sürümleri ve yayın geçmişini okur. Yayındaki sürüm en son yayına alınandır. |
-| 2 | "Yeni sürüm" düğmesine basar. Metin yayındaki sürümden başlar. Metni değiştirir, neden değiştirdiğini not olarak yazar. Uzunluk yazarken sayılır, 500 token'ı geçen metin kaydedilmez. | `model` yeni sürümü sıradaki numarayla kaydeder ve denetim kaydına yazar. Sürüm yayına girmez, kullanıcılar onu görmez. |
+| 2 | Sürümün satırındaki "Düzenle" düğmesine basar. Sayfa, kaydedince yeni bir sürüm oluşacağını ve eskisinin değişmeyeceğini söyler. "Yeni sürüm" düğmesi de aynı sayfayı yayındaki metinle açar. Metni değiştirir, neden değiştirdiğini not olarak yazar. Uzunluk yazarken sayılır, 500 token'ı geçen metin kaydedilmez. | `model` yeni sürümü sıradaki numarayla kaydeder ve denetim kaydına yazar. Sürüm yayına girmez, kullanıcılar onu görmez. |
 | 3 | Sürümün sayfasında yayındaki sürümle farkı görür. "Dene" kartında bir model seçer, soru yazar ve cevabı tutarıyla görür. | Deneme gerçek modele gider ve ücretlidir. Tutarı `usage`'da yönetici harcaması olarak durur. |
 | 4 | Soru setini yeni sürümle çalıştırır ve sonucunu "Soru setinin sonucu" kartına yazar. | Sonuç yazılmamış taslak yayına alınamaz. |
 | 5 | "Yayına al" düğmesine basar. Onay penceresinde fark, not ve uzunluk yazar. Onaylar. | Yeni cevaplar hemen bu sürümle yazılır. O sırada süren cevaplar eski sürümle biter. Sürümün sonucu artık değişmez. |
