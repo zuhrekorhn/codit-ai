@@ -26,6 +26,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    false,
     func,
 )
 
@@ -56,6 +57,8 @@ models = Table(
     _timestamp("updated_at"),
     Column("activated_at", DateTime(timezone=True)),
     Column("deactivated_at", DateTime(timezone=True)),
+    # Sağlayıcısıyla birlikte kapatıldı, onunla birlikte açılır (domain/provider_change.py).
+    Column("closed_with_provider", Boolean, nullable=False, server_default=false()),
     UniqueConstraint("gateway", "gateway_model_name"),
     # Boyut tablosunun FK'si (id, kind) çiftine bakar, satır yalnızca görsel modeline yazılır.
     UniqueConstraint("id", "kind"),
@@ -67,6 +70,7 @@ models = Table(
     CheckConstraint("kind IN ('text', 'image', 'video')", name="kind"),
     CheckConstraint("status IN ('test', 'active', 'inactive')", name="status"),
     CheckConstraint("status <> 'inactive' OR deactivated_at IS NOT NULL", name="deactivated_at"),
+    CheckConstraint("NOT closed_with_provider OR status = 'inactive'", name="closed_with_provider"),
     # IS NOT NULL gerekli: PostgreSQL, sonucu NULL olan bir CHECK'i geçmiş sayar.
     CheckConstraint(
         "(kind = 'text' AND context_window IS NOT NULL AND max_output_tokens IS NOT NULL"

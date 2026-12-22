@@ -39,6 +39,7 @@ from model_service.api.admin_eval_runs import admin_eval_runs_router, admin_eval
 from model_service.api.admin_models import admin_models_router
 from model_service.api.admin_prices import admin_prices_router
 from model_service.api.admin_prompts import admin_prompts_router
+from model_service.api.admin_providers import admin_providers_router
 from model_service.api.admin_rules import admin_rules_router
 from model_service.api.completions import (
     cancel_router,
@@ -145,7 +146,9 @@ def create_app(
     try_model = TryModel(
         managed_models, admin_litellm, admin_litellm, admin_images, SqlTryEvents(engine)
     )
-    app.include_router(admin_models_router(ManageModels(managed_models), try_model))
+    manage_models = ManageModels(managed_models)
+    app.include_router(admin_models_router(manage_models, try_model))
+    app.include_router(admin_providers_router(manage_models))
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))
     managed_prompts = SqlManagedPrompts(engine)

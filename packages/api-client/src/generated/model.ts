@@ -197,6 +197,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/providers/{provider}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["ProviderName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sağlayıcının bütün aktif modellerini kapatır (admin)
+         * @description Aktif modeller tek transaction'da pasif olur ve closed_with_provider işaretini alır. Test durumundaki ve zaten pasif olan modeller değişmez. Akan cevaplar kesilmez.
+         *     Modellerden biri bile bir yönlendirme kuralında kullanılıyorsa hiçbiri kapanmaz, 409 provider_in_use döner ve kullanılan modeller kurallarıyla listelenir. Satırlar adminDeactivateModel'deki gibi kilitlenir, id sırasıyla. Her model için ayrı bir model.deactivated denetim kaydı yazılır.
+         */
+        post: operations["adminDeactivateProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/providers/{provider}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["ProviderName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sağlayıcıyla birlikte kapatılan modelleri yeniden açar (admin)
+         * @description Yalnızca closed_with_provider işaretli modelleri açar ve işaretlerini kaldırır. Önceden kapalı olan modeller kapalı kalır. Boyut tablosu hazır olmayan görsel modeli açılamaz, skipped listesinde döner ve diğer modelleri durdurmaz.
+         */
+        post: operations["adminActivateProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/models/{model_id}/try": {
         parameters: {
             query?: never;
@@ -905,6 +950,8 @@ export interface components {
             activated_at: string | null;
             /** Format: date-time */
             deactivated_at: string | null;
+            /** @description Model sağlayıcısının bütün modelleriyle birlikte kapatıldıysa true. Yalnızca pasif modelde true olur. Model tek başına açılınca ya da kapatılınca false olur. */
+            closed_with_provider: boolean;
         };
         /** @description Görselin bir oran ve kalitesi için sağlayıcıya gönderilen boyut ve görselin token sayısı. OpenAI görselin token'ını boyut ve kaliteye göre sabit sayıyor (#350), tutar bu sayıdan hesaplanır. Kare görselde genişlik ile yükseklik eşittir, yatayda genişlik, dikeyde yükseklik büyüktür. */
         ImageOption: {
@@ -1049,6 +1096,21 @@ export interface components {
         ModelInUseProblem: components["schemas"]["Problem"] & {
             /** @description Görev türleri. */
             used_in_rules: string[];
+        };
+        ProviderChange: {
+            /** @description Durumu değişen modeller. */
+            changed: string[];
+            /** @description Boyut tablosu hazır olmadığı için açılamayan görsel modelleri. */
+            skipped: string[];
+        };
+        /** @description provider_in_use hatası. Problem'e ek olarak kurallarda kullanılan modelleri taşır. */
+        ProviderInUseProblem: components["schemas"]["Problem"] & {
+            models: {
+                /** Format: uuid */
+                model_id: string;
+                /** @description Görev türleri. */
+                used_in_rules: string[];
+            }[];
         };
         /** @description image_options_incomplete hatası. Problem'e ek olarak eksik ya da ölçülmemiş satırların oran ve kalitesini taşır. Başka hata kodlarında rows alanı yoktur. */
         ImageOptionsIncompleteProblem: components["schemas"]["Problem"] & {
@@ -1761,6 +1823,7 @@ export interface components {
         ModelId: string;
         /** @description Sürüm, ör. v3. */
         PromptVersion: string;
+        ProviderName: "anthropic" | "openai" | "google" | "deepseek" | "fal" | "fake";
         Limit: number;
         /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
         Cursor: string;
@@ -2102,6 +2165,65 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ModelInUseProblem"];
                 };
             };
+        };
+    };
+    adminDeactivateProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["ProviderName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kapatılan modeller. skipped hep boştur. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderChange"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Sağlayıcının modelleri kurallarda kullanılıyor (provider_in_use). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProviderInUseProblem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminActivateProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["ProviderName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Açılan ve açılamayan modeller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderChange"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     adminTryModel: {

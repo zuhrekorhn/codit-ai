@@ -57,6 +57,7 @@ export function model(changes: Partial<AdminModel> = {}): AdminModel {
     updated_at: TIME,
     activated_at: TIME,
     deactivated_at: null,
+    closed_with_provider: false,
     ...changes,
   };
 }

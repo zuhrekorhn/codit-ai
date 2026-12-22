@@ -91,6 +91,8 @@ Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{mode
 
 `PATCH /v1/admin/models/{model_id}` gönderilen alanları değiştirir. `/activate` ve `/deactivate` uçları modeli açar ve kapatır. Neyin değişebileceğini söyleyen kurallar `domain/model_change.py` dosyasında. Kuralda kullanılan model kapatılamaz, uç `409 model_in_use` döner.
 
+`POST /v1/admin/providers/{provider}/deactivate` bir sağlayıcının bütün aktif modellerini birlikte kapatır, `/activate` yalnızca birlikte kapatılanları geri açar. Uçlar `api/admin_providers.py`, kuralları `domain/provider_change.py` dosyasında. Modellerden biri bile kuralda kullanılıyorsa hiçbiri kapanmaz ve uç `409 provider_in_use` döner. Boyut tablosu hazır olmayan görsel modeli açılmaz ama diğerlerini durdurmaz.
+
 Modelin düşünme ayarı `reasoning_effort` alanında durur. `PATCH`'te `null` gönderilirse ayar boşalır, alan hiç gönderilmezse aynı kalır. Ayarın modele nasıl gittiği aşağıda, "Düşünme ayarı" bölümünde yazıyor.
 
 Değiştirilebilen bir alan eklerken onu `adapters/managed_models.py` dosyasındaki `_AUDITED` listesine de yazmak gerekir. Listede olmayan alan kaydedilmez ve uç hata da vermez.

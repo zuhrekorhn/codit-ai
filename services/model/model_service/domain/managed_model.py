@@ -215,3 +215,5 @@ class ManagedModel:
     updated_at: datetime
     activated_at: datetime | None
     deactivated_at: datetime | None
+    # Sağlayıcısının bütün modelleriyle birlikte kapatıldı (domain/provider_change.py).
+    closed_with_provider: bool
