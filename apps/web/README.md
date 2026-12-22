@@ -139,6 +139,15 @@ Model cevabı markdown ile yazıyor. `react-markdown` bunu başlığa, listeye v
 7. Dolar işareti formül başlatmaz, çünkü cevaplarda para için kullanılıyor. `$..$` ile formül yazan bir model eklenirse bu kurala yeniden bakılmalı.
 8. Formüle de güvenmiyorum. Bağlantı ve görsel ekleyen komutlar kapalı, ölçüler sınırlı. Yarım formül tamamlanana kadar görünmez, geniş formül yalnızca kendi kutusunu kaydırır.
 
+## Web araması
+
+Model internette ararken "İnternette aranıyor" yazar (akıştaki `search` olayı). Kaynaklar iki yerde görünür.
+
+- Cümlenin sonunda sitenin adını taşıyan küçük bir bağlantı durur. Model kaynağı metnin içine `([site.com](adres))` biçiminde yazıyor, `lib/citations.ts` onu dönüştürüyor. Sitenin adını modelin yazdığından değil adresten okuyorum, çünkü model başka bir ad yazabilir.
+- Cevabın altında kaynakların listesi durur (`components/sources.tsx`). İlk dördü açık gelir. Sitelerin simgelerini göstermiyorum, yoksa tarayıcı onlar için başka sunuculara istek atardı.
+
+Üye aramayı "+" menüsünden kapatabilir. Kapalıyken yazı kutusunda bunu söyleyen bir düğme durur. Ayar sohbete kaydedilir, model seçimiyle aynı kodu kullanır (`lib/use-saved-choice.ts`). Misafirde ayar yoktur, onda arama hep açıktır.
+
 ## Güvenlik başlığı
 
 Her sayfa Content-Security-Policy (CSP) başlığıyla gider. Bu başlık tarayıcıya sayfanın neyi yükleyip çalıştırabileceğini söyler. Kurallar `packages/bff/src/content-security-policy.ts` dosyasında, başlığı `proxy.ts` ekliyor.
@@ -213,7 +222,11 @@ npm run build         # canlıya çıkacak hali derler
 | `components/model-picker.tsx` | Yazı kutusundaki model seçici |
 | `lib/models.ts` | Modelleri `model` servisinden okur |
 | `lib/use-models.tsx` | Model adları ve seçilebilen modellerin listesi |
-| `lib/use-model-choice.ts` | Sohbetin model seçimi ve kaydedilmesi |
+| `lib/use-saved-choice.ts` | Sohbette yapılan bir seçimi kaydeder, kaydedilemezse geri alır |
+| `lib/use-model-choice.ts` | Sohbetin model seçimi |
+| `lib/use-search-choice.ts` | Sohbetin web araması ayarı |
+| `lib/citations.ts` | Metnin içindeki kaynakları bağlantıya dönüştürür |
+| `components/sources.tsx` | Cevabın altındaki kaynak listesi |
 | `lib/credits.ts`, `lib/use-credits.tsx` | Kalan krediyi okur ve cevap bitince yeniler |
 | `components/spending-notice.tsx` | Mesaj kredi ya da günlük sınır yüzünden dönünce çıkan kart |
 | `lib/use-conversations.ts` | Kenar çubuğundaki listenin durumu |

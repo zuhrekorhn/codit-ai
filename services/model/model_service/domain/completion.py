@@ -36,6 +36,8 @@ class Finished:
 
     reason: FinishReason
     usage: TokenUsage | None
+    # LiteLLM'in hesapladığı tutar, USD mikro-cent. Yalnızca karşılaştırılır (ADR 0017).
+    gateway_cost: int | None = None
 
 
 # Modelin akışındaki parçalar. Aramasız cevapta yalnızca ilk ikisi gelir.

@@ -46,6 +46,7 @@ from model_service.domain.system_prompt import SystemPrompt, with_search
 from model_service.domain.usage import (
     SearchSpending,
     TokenUsage,
+    costs_differ,
     count_interrupted,
     usage_cost,
 )
@@ -403,13 +404,15 @@ class Completion:
             self._add_counted(candidate, usage)
         elif finished.reason != "cancelled":
             self._extra.add_reported(usage, candidate.reasoning_effort)
+        cost = usage_cost(usage, candidate.price)
+        self._compare_cost(candidate, cost, finished.gateway_cost)
         return CompletionDone(
             model_id=candidate.id,
             fallback_from_model_id=self._fallback_from(candidate),
             finish_reason=finished.reason,
             usage=usage,
             price=candidate.price.for_input(usage.input_tokens),
-            cost=usage_cost(usage, candidate.price),
+            cost=cost,
             usage_estimated=estimated,
             latency_ms=self._latency_ms(),
             system_prompt_version=candidate.system_prompt.version,
@@ -517,6 +520,20 @@ class Completion:
 
     def _latency_ms(self) -> int:
         return int((time.monotonic() - self._started) * 1000)
+
+    def _compare_cost(self, candidate: _Candidate, cost: int, gateway_cost: int | None) -> None:
+        """Sağlayıcı fiyatını değiştirdiyse LiteLLM'in tutarı benimkinden ayrılır."""
+        if gateway_cost is None or not costs_differ(cost, gateway_cost):
+            return
+        logger.warning(
+            "completion.cost_mismatch",
+            extra={
+                "message_id": str(self._request.message_id),
+                "model_id": str(candidate.id),
+                "cost": cost,
+                "gateway_cost": gateway_cost,
+            },
+        )
 
     def _log_failure(self, candidate: _Candidate, error: ProviderError, again: bool) -> None:
         # Sonraki deneme cevap verirse bu hata son olayda görünmez, yalnızca burada kalır.

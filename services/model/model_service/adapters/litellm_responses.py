@@ -5,6 +5,7 @@ Arama aracını yalnızca bu uç kabul ediyor. Aramasız cevap /v1/chat/completi
 """
 
 from collections.abc import AsyncIterator, Sequence
+from decimal import Decimal
 from typing import Any
 
 import httpx2
@@ -29,6 +30,8 @@ _INCOMPLETE: dict[str | None, FinishReason] = {
     "max_output_tokens": "length",
     "content_filter": "content_filter",
 }
+
+MICROCENTS_PER_DOLLAR = 100_000_000
 
 
 def responses_body(
@@ -87,6 +90,8 @@ class _Usage(BaseModel):
     output_tokens: int
     input_tokens_details: _InputDetails | None = None
     output_tokens_details: _OutputDetails | None = None
+    # LiteLLM'in kendi fiyat listesiyle hesapladığı tutar, dolar.
+    cost: Decimal | None = None
 
 
 class _WebSearchUsage(BaseModel):
@@ -197,4 +202,6 @@ def _finished(response: _Response, billed: int) -> Finished:
             # Fatura sağlayıcının sayacına göre kesilir. Sayaç gelmezse biten aramalar sayılır.
             web_search_calls=billed if reported is None else reported,
         ),
+        # LiteLLM fiyatını bilmediği modelde 0 yazar, o zaman karşılaştıracak tutar yoktur.
+        gateway_cost=round(usage.cost * MICROCENTS_PER_DOLLAR) if usage.cost else None,
     )

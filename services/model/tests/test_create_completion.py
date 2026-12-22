@@ -1281,6 +1281,23 @@ async def test_aramali_cevap_arama_bolumuyle_istenir_ve_kaynaklariyla_biter() ->
     assert last.system_prompt_version == "v3+search"
 
 
+@pytest.mark.parametrize(
+    ("gateway_cost", "is_logged"), [(None, False), (1_085_000, False), (1_100_000, True)]
+)
+async def test_tutarim_litellmden_yuzde_bes_ayrilirsa_loga_yazilir(
+    caplog: pytest.LogCaptureFixture, gateway_cost: int | None, is_logged: bool
+) -> None:
+    done = Finished("stop", TokenUsage(9, 22, web_search_calls=1), gateway_cost)
+
+    *_, last = await _search(FakeGateway(ana=[STARTED, SEARCHED, TextChunk("Mer"), done]))
+
+    # Kayda benim hesabım girer.
+    assert isinstance(last, CompletionDone)
+    assert last.cost == 1_035_700
+    logged = [r for r in caplog.records if r.message == "completion.cost_mismatch"]
+    assert [vars(r)["gateway_cost"] for r in logged] == ([gateway_cost] if is_logged else [])
+
+
 async def test_arama_acikken_model_aramazsa_arama_ucreti_yazilmaz() -> None:
     *_, last = await _search(FakeGateway(ana=[DONE]))
 
