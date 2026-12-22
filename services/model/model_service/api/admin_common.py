@@ -47,6 +47,11 @@ from model_service.domain.price_history import (
     ValidFromInPastError,
 )
 from model_service.domain.provider_change import ProviderInUseError
+from model_service.domain.provider_key import (
+    InvalidProviderKeyError,
+    ProviderKeyRejectedError,
+    ProviderUnreachableError,
+)
 from model_service.domain.system_prompt import (
     AlreadyLiveError,
     EvalLockedError,
@@ -93,6 +98,8 @@ _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     EvalReadingUnfinishedError: (409, "eval_reading_unfinished"),
     EvalBudgetExceededError: (422, "eval_budget_exceeded"),
     IdempotencyKeyReusedError: (422, "idempotency_key_reused"),
+    ProviderKeyRejectedError: (422, "provider_key_rejected"),
+    ProviderUnreachableError: (503, "provider_unreachable"),
 }
 
 
@@ -117,6 +124,9 @@ def problems() -> Iterator[None]:
         raise ProblemError(422, "prompt_too_long", extra=sizes) from None
     except InvalidFieldError as error:
         errors = [{"field": error.field, "code": "invalid"}]
+        raise ProblemError(422, "validation_failed", extra={"errors": errors}) from None
+    except InvalidProviderKeyError:
+        errors = [{"field": "api_key", "code": "invalid"}]
         raise ProblemError(422, "validation_failed", extra={"errors": errors}) from None
     except tuple(_PROBLEMS) as error:
         raise ProblemError(*_PROBLEMS[type(error)]) from None

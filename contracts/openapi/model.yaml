@@ -42,7 +42,9 @@ info:
     tahminin ayırdığı paya sığmıyor), eval_missing (422, hiç yayına girmemiş sürümün soru seti
     notu yok), already_live (409, sürüm zaten yayında), eval_locked (409, yayına girmiş sürümün
     notu değişemez), eval_budget_exceeded (422, soru setinin aylık harcama sınırı yetmiyor), eval_set_changed (409, setin dosyası sınavdan sonra değişti), eval_run_incomplete (409, sınav bitmedi ya da cevapsız sorusu var), eval_reading_reversed (409, aynı okuma ters rollerle açık), eval_reading_finished (409, okuma bitti), eval_reading_unfinished (409, kararı verilmemiş cevap var),
-    idempotency_key_reused (422, anahtar başka bir istekte kullanılmış).
+    idempotency_key_reused (422, anahtar başka bir istekte kullanılmış), provider_key_rejected (422,
+    sağlayıcı girilen API anahtarını kabul etmedi), provider_unreachable (503, sağlayıcıya
+    sorulamadığı için anahtar kaydedilmedi).
 
     Admin uçları:
     - Kullanıcı token'ı ister ve roles içinde admin arar; yoksa 403.
@@ -391,6 +393,77 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/KnownModelList" } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/admin/providers:
+    get:
+      operationId: adminListProviders
+      summary: Panelden bağlanabilen sağlayıcıları ve anahtarı olup olmadığını döner (admin)
+      description: >
+        Liste sabittir: OpenAI, Anthropic, Google ve DeepSeek. Anahtarın kendisi, bir parçası ya da
+        özeti hiçbir cevapta dönmez. LiteLLM'e ulaşılamazsa 503 service_unavailable.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Dört sağlayıcı, hep aynı sırada.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderConnectionList" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/admin/providers/{provider}/key:
+    parameters:
+      - { $ref: "#/components/parameters/KeyProviderName" }
+    put:
+      operationId: adminSetProviderKey
+      summary: Sağlayıcının API anahtarını kaydeder ya da değiştirir (admin)
+      description: >
+        Anahtar kaydedilmeden önce sağlayıcının ücretsiz model listesi ucunda denenir. Sağlayıcı
+        reddederse 422 provider_key_rejected, sorulamazsa 503 provider_unreachable döner. İki
+        durumda da eski anahtar çalışmaya devam eder.
+
+        Anahtar yalnızca LiteLLM'de, şifreli saklanır (ADR 0010). Sağlayıcının adresi istekle
+        değiştirilemez, api_key dışındaki her alan 422 alır. Kimin ne zaman değiştirdiği denetim
+        kaydına provider.key_saved olarak yazılır, anahtarın hiçbir parçası yazılmaz. LiteLLM
+        değişikliği kabul etmezse ayrıca provider.key_change_failed yazılır.
+
+        Sağlayıcının modelleri kendiliğinden açılmaz.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProviderKeyInput" } } }
+      responses:
+        "200":
+          description: Anahtar kaydedildi.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderConnection" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422":
+          description: Anahtar biçimsiz (validation_failed) ya da sağlayıcı reddetti (provider_key_rejected).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+    delete:
+      operationId: adminRemoveProviderKey
+      summary: Sağlayıcının modellerini kapatır ve anahtarını siler (admin)
+      description: >
+        Önce adminDeactivateProvider'daki gibi aktif modeller kapanır. Modellerden biri bir kuralda
+        kullanılıyorsa 409 provider_in_use döner ve hiçbir şey değişmez. Sonra anahtar LiteLLM'den
+        silinir. Anahtar silinemezse 503 döner, modeller kapalı kalır ve istek yeniden denenebilir.
+        Anahtar zaten yoksa da 200 döner.
+
+        Modeller, fiyatlar ve kullanım kayıtları silinmez. Anahtar sağlayıcının kendi sisteminde
+        geçerli kalır, admin onu oradan da iptal etmelidir.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Kapatılan modeller. skipped hep boştur.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderChange" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "409":
+          description: Sağlayıcının modelleri kurallarda kullanılıyor (provider_in_use).
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProviderInUseProblem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
   /v1/admin/providers/{provider}/deactivate:
@@ -923,9 +996,9 @@ paths:
           in: query
           required: false
           description: >
-            models modelin kendisi, prices fiyatları, rules yönlendirme kuralları, prompts sistem
+            models modelin kendisi, providers sağlayıcıların API anahtarları, prices fiyatları, rules yönlendirme kuralları, prompts sistem
             promptları, evals soru setleridir.
-          schema: { type: string, enum: [models, prices, rules, prompts, evals] }
+          schema: { type: string, enum: [models, providers, prices, rules, prompts, evals] }
       responses:
         "200":
           description: Sayfa.
@@ -1667,6 +1740,11 @@ components:
       in: path
       required: true
       schema: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake] }
+    KeyProviderName:
+      name: provider
+      in: path
+      required: true
+      schema: { type: string, enum: [openai, anthropic, google, deepseek] }
 
   schemas:
     AdminModel:
@@ -1943,6 +2021,31 @@ components:
           type: array
           items: { type: string, format: uuid }
           description: Boyut tablosu hazır olmadığı için açılamayan görsel modelleri.
+
+    ProviderKeyInput:
+      type: object
+      additionalProperties: false
+      required: [api_key]
+      properties:
+        api_key:
+          type: string
+          format: password
+          writeOnly: true
+          description: 16 ile 512 karakter arası. Yalnızca harf, rakam, nokta, tire ve alt çizgi. Baştaki ve sondaki boşluk silinir.
+
+    ProviderConnection:
+      type: object
+      required: [provider, is_connected, connected_at]
+      properties:
+        provider: { type: string, enum: [openai, anthropic, google, deepseek] }
+        is_connected: { type: boolean, description: LiteLLM'de kayıtlı anahtarı var. }
+        connected_at: { type: [string, "null"], format: date-time, description: Anahtarın son kaydedildiği zaman. }
+
+    ProviderConnectionList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ProviderConnection" } }
 
     ProviderInUseProblem:
       description: provider_in_use hatası. Problem'e ek olarak kurallarda kullanılan modelleri taşır.

@@ -4,14 +4,16 @@ import importlib.util
 import re
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 import yaml
+from model_service.domain.provider_key import KeyProvider
 
 ROOT = Path(__file__).parents[2]
 SCRIPT = ROOT / "infra/litellm/keys.py"
 MASTER = "sk-yonetici"
+PROVIDER_KEYS = "provider-keys"
 VALUE = "sk-dar"
 # Yönetici anahtarını yalnızca LiteLLM ve anahtarları kuran adım bilir.
 MASTER_KEY_OWNERS = {"litellm", "litellm-keys"}
@@ -114,12 +116,21 @@ def test_ayni_ya_da_gecersiz_anahtar_kabul_edilmez(values: list[str]) -> None:
         keys.check_values(values)
 
 
-def test_hicbir_anahtar_yonetim_ucuna_ulasamaz() -> None:
+def test_servis_anahtari_yonetim_ucuna_ulasamaz() -> None:
     for service in keys.KEYS:
+        if service.name == PROVIDER_KEYS:
+            continue
         assert service.routes
         for route in service.routes:
             assert "*" not in route
             assert not re.match(ADMIN_ROUTES, route)
+
+
+def test_saglayici_anahtarini_yazan_anahtar_yalnizca_dort_kayda_ulasir() -> None:
+    routes = {"/credentials"} | {f"/credentials/{name}" for name in get_args(KeyProvider)}
+
+    assert set(_key(PROVIDER_KEYS).routes) == routes
+    assert _key(PROVIDER_KEYS).role == "internal_user"
 
 
 def test_yonetici_anahtari_servislere_verilmez() -> None:
@@ -131,6 +142,23 @@ def test_yonetici_anahtari_servislere_verilmez() -> None:
     }
 
     assert owners == MASTER_KEY_OWNERS
-    # model ve model-worker aynı anahtarı kullanır.
-    for service in keys.KEYS:
-        assert service.variable in services[service.name]["environment"]
+
+
+@pytest.mark.parametrize(
+    ("variable", "owners"),
+    [
+        ("LITELLM_MODEL_KEY", {"model", "model-worker"}),
+        ("LITELLM_MEDIA_JOBS_KEY", {"media-jobs"}),
+        # Worker panelden istek almaz, sağlayıcı anahtarı yazmasına gerek yok.
+        ("LITELLM_PROVIDER_KEYS_KEY", {"model"}),
+    ],
+)
+def test_her_anahtar_yalnizca_kullanan_serviste_durur(variable: str, owners: set[str]) -> None:
+    services = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))["services"]
+    found = {
+        name
+        for name, service in services.items()
+        if variable in str(service.get("environment")) and name != "litellm-keys"
+    }
+
+    assert found == owners

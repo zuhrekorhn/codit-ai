@@ -19,6 +19,7 @@ export const MODEL_TOPICS = [
   { key: "kurallar", name: "Kurallar", value: "rules" },
   { key: "promptlar", name: "Sistem promptları", value: "prompts" },
   { key: "soru-setleri", name: "Soru setleri", value: "evals" },
+  { key: "saglayicilar", name: "Sağlayıcılar", value: "providers" },
 ] as const;
 
 export const BILLING_TOPICS = [

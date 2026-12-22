@@ -41,6 +41,8 @@ class ModelApiSettings(ModelSettings, KeycloakSettings):
     # Metin modellerine giden yol ve anahtarı (ADR 0010).
     litellm_url: AnyHttpUrl
     litellm_key: SecretStr = Field(validation_alias="LITELLM_MODEL_KEY")
+    # Yalnızca sağlayıcı anahtarlarını yazabilen ayrı anahtar.
+    litellm_provider_keys_key: SecretStr = Field(validation_alias="LITELLM_PROVIDER_KEYS_KEY")
     # Cevabı üretilen mesajların kaydı. Adreste parola var.
     redis_url: SecretStr = Field(validation_alias="MODEL_REDIS_URL")
     # Model bu kadar saniye hiçbir şey göndermezse cevap vermiyor sayılır.
