@@ -74,6 +74,8 @@ export type SystemPrompt = ModelSchemas["SystemPrompt"];
 export type EvalRun = ModelSchemas["EvalRun"];
 export type EvalAnswer = ModelSchemas["EvalAnswer"];
 export type EvalBudget = ModelSchemas["EvalBudget"];
+export type EvalSet = ModelSchemas["EvalSet"];
+export type EvalEstimate = ModelSchemas["EvalEstimate"];
 // Sözleşme before ve after'ın alanlarını saymıyor. Üretici böyle bir nesneyi hep boş sanıyor.
 type AuditValues = Record<string, unknown> | null;
 export type AuditLog = Omit<ModelSchemas["AuditLog"], "before" | "after"> & {

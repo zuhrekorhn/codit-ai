@@ -1,4 +1,5 @@
 // Soru seti sınavları: hangi model, hangi ayarla, kaç soruyu doğru yaptı ve ne tuttu.
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -48,6 +49,14 @@ export default async function Page({ searchParams }: PageProps<"/soru-setleri">)
       current={EVALS_HREF}
       title={TITLE}
       description="Aynı sorular farklı modellere ya da ayarlara sorulur, sonuçları burada durur."
+      actions={
+        <Button asChild>
+          <Link href={`${EVALS_HREF}/yeni`}>
+            <Plus aria-hidden />
+            Yeni sınav
+          </Link>
+        </Button>
+      }
     >
       {runs.some(isActive) && <AutoRefresh />}
       <EvalBudget budget={budget} />

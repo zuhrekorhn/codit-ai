@@ -1,7 +1,11 @@
 // Soru seti sınavlarının ekrandaki yazıları.
-import type { EvalAnswer, EvalRun } from "@codit/api-client";
+import type { EvalAnswer, EvalBudget, EvalRun } from "@codit/api-client";
 
 export const EVALS_HREF = "/soru-setleri";
+
+// Bu ay yeni sınavlara kalan pay. Süren sınavların ayrılan payı da sınırdan yer kaplar.
+export const budgetLeft = (budget: EvalBudget) =>
+  Math.max(0, budget.monthly_limit - budget.spent_this_month - budget.reserved);
 
 type Status = EvalRun["status"];
 type Tone = "success" | "warning" | "muted" | "danger";
