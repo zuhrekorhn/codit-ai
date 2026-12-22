@@ -59,6 +59,20 @@ components:
       required: false
       description: Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez.
       schema: { type: string }
+    FromDay:
+      name: from
+      in: query
+      required: false
+      description: Listenin ilk günü, İstanbul saatine göre. Gönderilmezse başlangıç sınırı yoktur.
+      schema: { type: string, format: date, examples: ["2026-12-01"] }
+    ToDay:
+      name: to
+      in: query
+      required: false
+      description: >
+        Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse
+        422 validation_failed döner.
+      schema: { type: string, format: date, examples: ["2026-12-18"] }
 
   schemas:
     PageInfo:

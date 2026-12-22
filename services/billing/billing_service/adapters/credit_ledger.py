@@ -28,7 +28,7 @@ from billing_service.adapters.tables import (
     credit_transactions,
 )
 from billing_service.adapters.workspace import is_closed, lock_workspace
-from billing_service.domain.credit_entry import CreditEntry, ListPosition
+from billing_service.domain.credit_entry import CreditEntry, EntryFilter, ListPosition
 from billing_service.domain.credits import (
     WELCOME_MILLICREDITS,
     Credits,
@@ -149,13 +149,24 @@ class SqlCreditLedger:
             await write_welcome(connection, workspace_id, locked_at)
 
     async def entries(
-        self, workspace_id: uuid.UUID, *, after: ListPosition | None, limit: int
+        self,
+        workspace_id: uuid.UUID,
+        wanted: EntryFilter,
+        *,
+        after: ListPosition | None,
+        limit: int,
     ) -> Sequence[CreditEntry]:
         rows = union_all(_grant_entries(workspace_id), _spent_entries(workspace_id)).subquery()
         order = (rows.c.created_at, rows.c.id)
         query = select(rows).order_by(*(column.desc() for column in order)).limit(limit)
         if after is not None:
             query = query.where(tuple_(*order) < (after.created_at, after.id))
+        if wanted.types:
+            query = query.where(rows.c.type.in_(wanted.types))
+        if wanted.since is not None:
+            query = query.where(rows.c.created_at >= wanted.since)
+        if wanted.until is not None:
+            query = query.where(rows.c.created_at < wanted.until)
         async with self._engine.connect() as connection:
             found = (await connection.execute(query)).mappings().all()
         return [_entry(dict(row)) for row in found]

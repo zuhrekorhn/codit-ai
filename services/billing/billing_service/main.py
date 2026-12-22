@@ -14,6 +14,7 @@ from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from billing_service.adapters.audit_topics import AUDIT_TOPICS
 from billing_service.adapters.credit_ledger import SqlCreditLedger
 from billing_service.adapters.managed_credits import SqlManagedCredits
 from billing_service.adapters.reservations import SqlReservations
@@ -57,6 +58,7 @@ def create_app(settings: BillingApiSettings) -> FastAPI:
             engine,
             audit_logs,
             "/v1/admin/billing/audit-logs",
+            topics=AUDIT_TOPICS,
             operation_id="adminListBillingAuditLogs",
         )
     )

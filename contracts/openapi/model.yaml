@@ -838,6 +838,15 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/Limit"
         - $ref: "common.yaml#/components/parameters/Cursor"
+        - $ref: "common.yaml#/components/parameters/FromDay"
+        - $ref: "common.yaml#/components/parameters/ToDay"
+        - name: topic
+          in: query
+          required: false
+          description: >
+            models modelin kendisi, prices fiyatları, rules yönlendirme kuralları, prompts sistem
+            promptları, evals soru setleridir.
+          schema: { type: string, enum: [models, prices, rules, prompts, evals] }
       responses:
         "200":
           description: Sayfa.

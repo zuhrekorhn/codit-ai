@@ -1,0 +1,15 @@
+"""İşlem geçmişinin konuları ve her konunun işlemleri (contracts/openapi/model.yaml)."""
+
+AUDIT_TOPICS = {
+    "models": (
+        "model.created",
+        "model.updated",
+        "model.activated",
+        "model.deactivated",
+        "model.image_options_changed",
+    ),
+    "prices": ("model.price_created", "model.price_deleted"),
+    "rules": ("routing_rule.created", "routing_rule.updated", "routing_rule.deleted"),
+    "prompts": ("system_prompt.created", "system_prompt.eval_noted", "system_prompt.published"),
+    "evals": ("eval_run.started", "eval_run.cancelled"),
+}

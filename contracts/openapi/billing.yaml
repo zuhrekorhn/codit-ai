@@ -276,6 +276,13 @@ paths:
         - $ref: "#/components/parameters/AdminWorkspaceId"
         - $ref: "common.yaml#/components/parameters/Limit"
         - $ref: "common.yaml#/components/parameters/Cursor"
+        - $ref: "common.yaml#/components/parameters/FromDay"
+        - $ref: "common.yaml#/components/parameters/ToDay"
+        - name: type
+          in: query
+          required: false
+          description: Birden çok gönderilebilir. Gönderilmezse bütün hareketler döner.
+          schema: { type: array, items: { $ref: "#/components/schemas/CreditEntryType" } }
       responses:
         "200":
           description: Sayfa.
@@ -430,6 +437,13 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/Limit"
         - $ref: "common.yaml#/components/parameters/Cursor"
+        - $ref: "common.yaml#/components/parameters/FromDay"
+        - $ref: "common.yaml#/components/parameters/ToDay"
+        - name: topic
+          in: query
+          required: false
+          description: credits verilen ve geri alınan krediler, limits günlük sınırlardır.
+          schema: { type: string, enum: [credits, limits] }
       responses:
         "200":
           description: Sayfa.
@@ -562,16 +576,18 @@ components:
                 amount_millicredits: { type: integer, format: int64, minimum: 1, description: O kredinin kalanı. }
             - type: "null"
 
+    CreditEntryType:
+      type: string
+      enum: [grant, spend, expire, revoke]
+      description: grant kredi girişi, spend harcama, expire süresi dolan kredi, revoke yöneticinin geri aldığı kredidir.
+
     CreditEntry:
       type: object
       description: Kredi defterinin bir satırı. Yazıldıktan sonra değişmez.
       required: [id, type, amount_millicredits, grant_id, source, remaining_millicredits, spent_on, note, expires_at, created_at]
       properties:
         id: { type: string, format: uuid }
-        type:
-          type: string
-          enum: [grant, spend, expire, revoke]
-          description: grant kredi girişi, spend harcama, expire süresi dolan kredi, revoke yöneticinin geri aldığı kredidir.
+        type: { $ref: "#/components/schemas/CreditEntryType" }
         amount_millicredits: { type: integer, format: int64, description: "grant satırında artı, diğerlerinde eksi." }
         grant_id: { type: string, format: uuid, description: Hangi kredi girişine ait olduğu. grant satırında kendi kimliğidir. }
         source:

@@ -39,6 +39,15 @@ class CreditEntry:
 
 
 @dataclass(frozen=True)
+class EntryFilter:
+    """since dahil, until hariç. Boş bırakılan alan süzmez."""
+
+    types: frozenset[EntryType] = frozenset()
+    since: datetime | None = None
+    until: datetime | None = None
+
+
+@dataclass(frozen=True)
 class EntryPage:
     items: Sequence[CreditEntry]
     next_after: ListPosition | None

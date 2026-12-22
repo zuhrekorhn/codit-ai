@@ -15,6 +15,7 @@ from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from model_service.adapters.audit_topics import AUDIT_TOPICS
 from model_service.adapters.cancellations import RedisCancellations
 from model_service.adapters.catalog import SqlCatalog
 from model_service.adapters.claims import RedisClaims
@@ -142,7 +143,9 @@ def create_app(
     )
     app.include_router(admin_eval_sets_router(evals))
     app.include_router(admin_eval_runs_router(evals))
-    app.include_router(audit_logs_router(engine, audit_logs, "/v1/admin/model/audit-logs"))
+    app.include_router(
+        audit_logs_router(engine, audit_logs, "/v1/admin/model/audit-logs", topics=AUDIT_TOPICS)
+    )
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app

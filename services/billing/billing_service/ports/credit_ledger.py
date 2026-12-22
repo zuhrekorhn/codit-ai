@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Protocol
 
-from billing_service.domain.credit_entry import CreditEntry, ListPosition
+from billing_service.domain.credit_entry import CreditEntry, EntryFilter, ListPosition
 from billing_service.domain.credits import Credits
 
 
@@ -21,7 +21,12 @@ class CreditLedger(Protocol):
         ...
 
     async def entries(
-        self, workspace_id: uuid.UUID, *, after: ListPosition | None, limit: int
+        self,
+        workspace_id: uuid.UUID,
+        wanted: EntryFilter,
+        *,
+        after: ListPosition | None,
+        limit: int,
     ) -> Sequence[CreditEntry]:
-        """Giren ve düşen krediler, en yenisi önce."""
+        """Süzgece uyan giren ve düşen krediler, en yenisi önce."""
         ...
