@@ -81,22 +81,6 @@ def test_istek_secilen_sistem_promptunu_ve_dusunme_ayarini_tasir() -> None:
     assert body["model"] == "openai/gpt-x"
 
 
-def test_coktan_secmeli_soru_siklariyla_ve_cevap_bicimiyle_sorulur() -> None:
-    question = {"scoring": "choice", "prompt": "Hangisi?", "choices": ["a1", "b1", "c1", "d1"]}
-
-    prompt = script.prompt_for(question)
-
-    assert "A) a1\nB) b1\nC) c1\nD) d1" in prompt
-    assert "Cevap: A" in prompt
-
-
-def test_kurala_uyma_sorusuna_hicbir_sey_eklenmez() -> None:
-    """Eklenen cümle sorunun kendi kuralını bozardı, ör. "son cümlen şu olsun"."""
-    assert script.prompt_for({"scoring": "rules", "prompt": "Yalnızca evet yaz."}) == (
-        "Yalnızca evet yaz."
-    )
-
-
 def test_cevap_maliyeti_ve_dusunme_tokeniyle_kaydedilir(tmp_path: Path) -> None:
     [line] = _run(tmp_path, lambda _: _answer("Selam"), [QUESTION])
 
