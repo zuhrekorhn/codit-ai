@@ -395,6 +395,42 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /v1/admin/known-models/second-price:
+    get:
+      operationId: adminGetSecondPrice
+      summary: Modelin fiyatını ikinci kaynaktan döner (admin)
+      description: >
+        LiteLLM'in listesindeki fiyatı doğrulamak içindir. OpenRouter'ın herkese açık listesinde
+        sağlayıcının kendi satırı okunur, başka barındırıcıların ve hızlı ya da ucuz tarifelerin
+        fiyatı kullanılmaz. Karşılaştırmayı panel yapar, çünkü admin formdaki fiyatı değiştirebilir.
+        Kaynağa ulaşılamazsa 503 service_unavailable.
+      security: [{ userBearer: [] }]
+      parameters:
+        - name: gateway_model_name
+          in: query
+          required: true
+          description: Modelin listedeki adı, ör. openai/gpt-6-luna.
+          schema: { type: string, maxLength: 200, pattern: "^(anthropic|openai|gemini|deepseek)/[A-Za-z0-9][A-Za-z0-9._-]*$" }
+        - name: kind
+          in: query
+          required: true
+          description: Görsel modelinde çıkış fiyatı görselin token'ıdır.
+          schema: { type: string, enum: [text, image] }
+      responses:
+        "200":
+          description: Fiyat. Model orada yoksa ya da fiyatı bizim alanlarımıza sığmıyorsa price null'dır.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [price]
+                properties:
+                  price: { anyOf: [{ $ref: "#/components/schemas/PriceAmounts" }, { type: "null" }] }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
   /v1/admin/providers:
     get:
       operationId: adminListProviders

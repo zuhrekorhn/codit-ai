@@ -16,6 +16,7 @@ from typing import Any
 import httpx2
 from codit_platform.http_client import ServiceClient, ServiceUnavailableError
 
+from model_service.adapters.dollars import MICRO_CENTS, PER_MTOK, whole
 from model_service.adapters.litellm import MasterKey
 from model_service.domain.known_model import KnownKind, KnownModel, KnownModels, bare_name
 from model_service.domain.managed_model import (
@@ -39,9 +40,6 @@ _PREFIXES = {provider: prefix for prefix, provider in _PROVIDERS.items()}
 # responses: yalnızca Responses ucunda çalışan modeller. Sohbet onlara bağlı değil.
 _KINDS: dict[str, KnownKind] = {"chat": "text", "responses": "text", "image_generation": "image"}
 
-# Dolardan mikro-cente (10^8), bir milyon token için 10^6 kat daha.
-_MICRO_CENTS = 10**8
-_PER_MTOK = 10**6 * _MICRO_CENTS
 # LiteLLM'in alanı ve katalogdaki yetenek.
 _CAPABILITIES = {"supports_vision": "vision", "supports_function_calling": "tools"}
 _CACHE_PRICES = ("cache_read_input_token_cost", "cache_creation_input_token_cost")
@@ -267,19 +265,11 @@ def _image_price(entry: _Entry) -> PriceAmounts | None:
 def _search_price(entry: _Entry) -> int | None:
     """Aramanın fiyatı arama boyutuna göre değişiyorsa tek bir fiyat yazılamaz."""
     prices = set((entry.get("search_context_cost_per_query") or {}).values())
-    return _whole(prices.pop(), _MICRO_CENTS) if len(prices) == 1 else None
+    return whole(prices.pop(), MICRO_CENTS) if len(prices) == 1 else None
 
 
 def _per_mtok(entry: _Entry, name: str) -> int | None:
-    return _whole(entry.get(name), _PER_MTOK)
-
-
-def _whole(dollars: Decimal | int | None, factor: int) -> int | None:
-    """Dolar tutarının mikro-cent hali. Tam sayı çıkmıyorsa yuvarlanmaz, bilinmiyor sayılır."""
-    if dollars is None:
-        return None
-    amount = Decimal(dollars) * factor
-    return int(amount) if amount == amount.to_integral_value() else None
+    return whole(entry.get(name), PER_MTOK)
 
 
 def _count(value: Decimal | int | None) -> int | None:

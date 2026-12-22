@@ -31,6 +31,7 @@ from model_service.adapters.managed_prices import SqlManagedPrices
 from model_service.adapters.managed_prompts import SqlManagedPrompts
 from model_service.adapters.managed_rules import SqlManagedRules
 from model_service.adapters.media_catalog import SqlMediaCatalog
+from model_service.adapters.openrouter_prices import OpenRouterPrices
 from model_service.adapters.provider_key_check import HttpProviderKeyCheck
 from model_service.adapters.provider_key_history import SqlProviderKeyHistory
 from model_service.adapters.spendings import RedisSpendings
@@ -89,8 +90,8 @@ def create_app(
 ) -> FastAPI:
     """Uygulamayı verilen ayarlarla kurar. Dışarıdaki servislere ilk istekte bağlanır.
 
-    litellm_transport ve provider_transport yalnızca testlerde verilir. LiteLLM'in ve anahtarın
-    denendiği sağlayıcıların yerine geçerler.
+    litellm_transport ve provider_transport yalnızca testlerde verilir. Biri LiteLLM'in, öbürü
+    dışarıdaki sunucuların (anahtarın denendiği sağlayıcılar ve ikinci fiyat kaynağı) yerine geçer.
     """
     engine = create_engine(
         settings.database_url.get_secret_value(), max_connections=settings.db_max_connections
@@ -131,6 +132,7 @@ def create_app(
         transport=litellm_transport,
     )
     provider_key_check = HttpProviderKeyCheck(provider_transport)
+    second_prices = OpenRouterPrices(provider_transport)
     catalog = SqlCatalog(engine)
 
     @asynccontextmanager
@@ -144,6 +146,7 @@ def create_app(
         await known_models.aclose()
         await provider_keys.aclose()
         await provider_key_check.aclose()
+        await second_prices.aclose()
         await claims.aclose()
         await cancellations.aclose()
         await spendings.aclose()
@@ -182,7 +185,9 @@ def create_app(
             )
         )
     )
-    app.include_router(admin_known_models_router(ListKnownModels(known_models, managed_models)))
+    app.include_router(
+        admin_known_models_router(ListKnownModels(known_models, managed_models), second_prices)
+    )
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))
     managed_prompts = SqlManagedPrompts(engine)

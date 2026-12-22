@@ -10,6 +10,10 @@ from model_service.domain.managed_model import PriceAmounts, Provider
 KnownKind = Literal["text", "image"]
 
 
+class PriceSourceUnreachableError(Exception):
+    """İkinci fiyat kaynağı cevap vermedi. Fiyatın doğru ya da yanlış olduğu anlaşılamadı."""
+
+
 @dataclass(frozen=True)
 class KnownModel:
     provider: Provider

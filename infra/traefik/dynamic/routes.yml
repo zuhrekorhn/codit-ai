@@ -37,6 +37,7 @@ http:
         Path(`/v1/admin/providers`) ||
         PathPrefix(`/v1/admin/providers/`) ||
         Path(`/v1/admin/known-models`) ||
+        Path(`/v1/admin/known-models/second-price`) ||
         Path(`/v1/admin/routing-rules`) || PathPrefix(`/v1/admin/routing-rules/`) ||
         Path(`/v1/admin/system-prompts`) || PathPrefix(`/v1/admin/system-prompts/`) ||
         Path(`/v1/admin/eval-sets`) ||

@@ -218,6 +218,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/known-models/second-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Modelin fiyatını ikinci kaynaktan döner (admin)
+         * @description LiteLLM'in listesindeki fiyatı doğrulamak içindir. OpenRouter'ın herkese açık listesinde sağlayıcının kendi satırı okunur, başka barındırıcıların ve hızlı ya da ucuz tarifelerin fiyatı kullanılmaz. Karşılaştırmayı panel yapar, çünkü admin formdaki fiyatı değiştirebilir. Kaynağa ulaşılamazsa 503 service_unavailable.
+         */
+        get: operations["adminGetSecondPrice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/providers": {
         parameters: {
             query?: never;
@@ -2329,6 +2349,37 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminGetSecondPrice: {
+        parameters: {
+            query: {
+                /** @description Modelin listedeki adı, ör. openai/gpt-6-luna. */
+                gateway_model_name: string;
+                /** @description Görsel modelinde çıkış fiyatı görselin token'ıdır. */
+                kind: "text" | "image";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fiyat. Model orada yoksa ya da fiyatı bizim alanlarımıza sığmıyorsa price null'dır. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        price: components["schemas"]["PriceAmounts"] | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
