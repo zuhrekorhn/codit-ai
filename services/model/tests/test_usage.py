@@ -31,6 +31,12 @@ def test_onbelleksiz_cevap_giris_ve_cikis_fiyatiyla_hesaplanir() -> None:
     assert usage_cost(TokenUsage(9, 22), _price()) == 35_700
 
 
+def test_arama_ucreti_tokenlara_eklenir() -> None:
+    price = dataclasses.replace(_price(), web_search_per_call=1_000_000)
+
+    assert usage_cost(TokenUsage(9, 22, web_search_calls=2), price) == 2_035_700
+
+
 def test_dusunme_tokenlari_maliyete_ikinci_kez_eklenmez() -> None:
     # 22 çıkışın 15'i düşünme. Tutar, düşünme hiç bildirilmeseydi çıkacak tutarla aynıdır.
     assert usage_cost(TokenUsage(9, 22, reasoning_tokens=15), _price()) == 35_700

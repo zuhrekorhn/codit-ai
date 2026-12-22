@@ -261,6 +261,7 @@ class TryUsageBody(BaseModel):
     reasoning_tokens: int | None
     counted_by_gateway: bool
     estimated_from_catalog: bool
+    web_search_calls: int
 
 
 class TryImageBody(BaseModel):

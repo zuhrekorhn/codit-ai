@@ -12,12 +12,18 @@ from typing import Literal
 from model_service.domain.completion import ChatMessage, Finished, ProviderError, TextChunk
 from model_service.domain.generated_image import GeneratedImage, ImageContentType
 from model_service.domain.image_options import ImageOption, OptionKey
-from model_service.domain.managed_model import InvalidFieldError, KindMismatchError, ManagedModel
+from model_service.domain.managed_model import (
+    InvalidFieldError,
+    KindMismatchError,
+    ManagedModel,
+    can_search,
+)
 from model_service.domain.media_cost import REQUEST_TOKENS, TYPICAL_INPUT_TOKENS
 from model_service.domain.model_change import ImageOptionsIncompleteError
 from model_service.domain.model_try import ModelTry, TryError, TryUnavailableError
 from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
+from model_service.domain.web_search import MAX_SEARCHES
 from model_service.ports.image_gateway import ImageGateway
 from model_service.ports.managed_models import ManagedModels
 from model_service.ports.model_gateway import ModelDirectory, ModelGateway
@@ -68,6 +74,7 @@ class Ask:
 
     system_prompt: str
     question: str
+    web_search: bool = False
 
 
 DEFAULT_ASK = Ask(SYSTEM_PROMPT, QUESTION)
@@ -124,6 +131,12 @@ class TryModel:
         # Cevap sınırı yalnızca metin modelinde doludur (tables.py, token_limits).
         if model.max_output_tokens is None:
             raise KindMismatchError
+        ask = ask or DEFAULT_ASK
+        # Modelin arama yeteneği henüz açılmamış olabilir: yönetici aramayı açmadan önce dener.
+        if ask.web_search and not can_search(
+            model.kind, model.provider, model.current_price.amounts
+        ):
+            raise InvalidFieldError("web_search")
         effort = model.reasoning_effort if reasoning_effort == "saved" else reasoning_effort
         started = time.monotonic()
         known = await self._directory.knows(model.gateway_model_name)
@@ -144,7 +157,7 @@ class TryModel:
                         model,
                         min(MAX_OUTPUT_TOKENS, model.max_output_tokens),
                         effort,
-                        ask or DEFAULT_ASK,
+                        ask,
                     )
             except TimeoutError:
                 error = "timeout"
@@ -225,7 +238,12 @@ class TryModel:
     ) -> tuple[str, Finished]:
         question = [ChatMessage("user", ask.question)]
         parts = self._gateway.stream(
-            model.gateway_model_name, ask.system_prompt, question, max_output_tokens, effort
+            model.gateway_model_name,
+            ask.system_prompt,
+            question,
+            max_output_tokens,
+            effort,
+            MAX_SEARCHES if ask.web_search else 0,
         )
         texts: list[str] = []
         async with aclosing(parts):

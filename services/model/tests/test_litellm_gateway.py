@@ -13,7 +13,13 @@ import httpx2
 import pytest
 
 from model_service.adapters.litellm import LiteLLMGateway
-from model_service.domain.completion import ChatMessage, Finished, ProviderError, TextChunk
+from model_service.domain.completion import (
+    ChatMessage,
+    Finished,
+    ProviderError,
+    StreamPart,
+    TextChunk,
+)
 from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
 
@@ -76,12 +82,12 @@ class FakeLiteLLM:
 
 async def _read(
     gateway: LiteLLMGateway, model: str = "m", effort: ReasoningEffort | None = None
-) -> Sequence[TextChunk | Finished]:
+) -> Sequence[StreamPart]:
     async with aclosing(gateway.stream(model, "Kısa yaz.", MESSAGES, 100, effort)) as stream:
         return [part async for part in stream]
 
 
-async def _answer(*parts: bytes | Exception) -> Sequence[TextChunk | Finished]:
+async def _answer(*parts: bytes | Exception) -> Sequence[StreamPart]:
     return await _read(FakeLiteLLM(m=Body(*parts)).gateway())
 
 
@@ -262,7 +268,7 @@ async def test_metindeki_ozel_satir_ayraci_satiri_bolmez() -> None:
 async def test_yarida_kalan_cevap_tamamlanmis_sayilmaz(
     parts: list[bytes | Exception], reason: str
 ) -> None:
-    received: list[TextChunk | Finished] = []
+    received: list[StreamPart] = []
 
     async def _collect() -> None:
         async with aclosing(

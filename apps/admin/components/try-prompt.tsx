@@ -30,7 +30,14 @@ export function TryPrompt({ prompt, models }: Props) {
     setIsMissing(question === "");
     if (question === "") return;
     setAttempt("running");
-    setAttempt(await tryPrompt(prompt.version, String(form.get("model_id")), question));
+    setAttempt(
+      await tryPrompt(
+        prompt.version,
+        String(form.get("model_id")),
+        question,
+        form.get("web_search") === "on",
+      ),
+    );
   }
 
   const note = "Gerçek modelde her deneme ücretlidir. Cevap en fazla 1.000 token, süre 20 saniye.";
@@ -75,6 +82,18 @@ export function TryPrompt({ prompt, models }: Props) {
             </p>
           )}
         </div>
+        {prompt.search_text !== null && (
+          <div className="flex flex-col gap-1 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" name="web_search" aria-describedby="arama-aciklama" />
+              İnternette arama açık olsun
+            </label>
+            <p id="arama-aciklama" className="text-muted-foreground">
+              Metnin sonuna arama bölümü eklenir, model gerekirse en fazla iki kez arar. Her
+              aramanın ayrı ücreti var.
+            </p>
+          </div>
+        )}
         <Button
           type="submit"
           variant="outline"

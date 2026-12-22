@@ -350,8 +350,10 @@ class Completion:
                 if isinstance(part, Finished):
                     yield self._done(candidate, part)
                     return
-                self._text += part.text
-                yield part
+                # Aramasız cevapta metinden başka parça gelmez.
+                if isinstance(part, TextChunk):
+                    self._text += part.text
+                    yield part
 
     def _done(self, candidate: _Candidate, finished: Finished) -> CompletionDone:
         usage = finished.usage or self._count()

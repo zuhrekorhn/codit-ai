@@ -1,6 +1,6 @@
 """Sistem promptunun metin kuralları ve sürüm biçimi."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -68,15 +68,17 @@ def test_satir_sonu_sayilmadan_once_tek_bicime_iner() -> None:
 
 def test_arama_bolumu_sona_eklenir_ve_bugunun_tarihini_tasir() -> None:
     prompt = SystemPrompt("v3", "Kısa yaz.", "Bugün {tarih}. Gerekirse ara.")
+    # İstanbul'da gün UTC'den üç saat önce başlar.
+    now = datetime(2026, 12, 21, 21, 30, tzinfo=UTC)
 
-    assert with_search(prompt, date(2026, 12, 22)) == SystemPrompt(
+    assert with_search(prompt, now) == SystemPrompt(
         "v3+search", "Kısa yaz.\n\nBugün 22 Aralık 2026 Salı. Gerekirse ara."
     )
 
 
 def test_arama_bolumu_olmayan_surumle_arama_yapilamaz() -> None:
     with pytest.raises(ValueError, match="v3"):
-        with_search(SystemPrompt("v3", "Kısa yaz."), date(2026, 12, 22))
+        with_search(SystemPrompt("v3", "Kısa yaz."), datetime.now(UTC))
 
 
 @pytest.mark.parametrize("text", [None, "", " \r\n "])

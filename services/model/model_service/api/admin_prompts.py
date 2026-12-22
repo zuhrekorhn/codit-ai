@@ -67,6 +67,7 @@ class CreatePromptBody(BaseModel):
 class TryPromptBody(BaseModel):
     model_id: uuid.UUID
     question: str = Field(min_length=1, max_length=2000)
+    web_search: bool = False
 
 
 class EvalNoteBody(BaseModel):
@@ -124,8 +125,9 @@ def admin_prompts_router(prompts: ManagePrompts, try_model: TryModel) -> APIRout
     async def try_prompt(version: Version, body: TryPromptBody) -> TryResultBody:
         """Deneme bir değişiklik değildir, denetim kaydına yazılmaz. Ücreti usage'a gider."""
         with problems():
-            prompt = await prompts.one(_number(version))
-            result = await try_model(body.model_id, ask=Ask(prompt.text, body.question))
+            text = await prompts.text_to_try(_number(version), web_search=body.web_search)
+            ask = Ask(text, body.question, body.web_search)
+            result = await try_model(body.model_id, ask=ask)
         return TryResultBody.model_validate(result)
 
     return router

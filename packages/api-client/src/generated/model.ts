@@ -438,6 +438,7 @@ export interface paths {
          * Sürümü bir metin modeliyle ve bir soruyla dener (admin)
          * @description Yalnızca kaydedilmiş sürüm denenir, yayında olması gerekmez. Sürümün metni sistem promptu olarak, soru da kullanıcı mesajı olarak modele gider. Modelin durumu fark etmez ve katalogdaki düşünme ayarı kullanılır.
          *     Geri kalan her şey adminTryModel ile aynıdır: cevap en fazla 1.000 token olur ve 20 saniye beklenir, istek tekrar denenmez, modelin hatası 200 ile error alanında döner. Deneme model.tried olayıyla usage'a yönetici harcaması olarak bildirilir. Görsel modeli için 422 kind_mismatch döner.
+         *     web_search true ise metnin sonuna sürümün arama bölümü eklenir ve model internette en fazla iki kez arayabilir. Modelin web_search yeteneği açık olmasa da denenir, çünkü yönetici aramayı açmadan önce görmek ister. Sürümün arama bölümü boşsa ya da modelin arama fiyatı yoksa 422 validation_failed döner (alan web_search).
          */
         post: operations["adminTrySystemPrompt"];
         delete?: never;
@@ -776,6 +777,8 @@ export interface components {
             counted_by_gateway: boolean;
             /** @description true ise görselin sağlayıcısı sayı göndermedi. Görselin token'ı boyut tablosundan, metninki tipik girişten (en çok 200) alındı. */
             estimated_from_catalog: boolean;
+            /** @description Ücreti alınan web araması sayısı. Tutarı cost'un içindedir. Yalnızca sistem promptunun aramalı denemesinde 0'dan büyük olur. */
+            web_search_calls: number;
         };
         /** @description model_in_use hatası. Problem'e ek olarak modeli kullanan kuralları taşır. */
         ModelInUseProblem: components["schemas"]["Problem"] & {
@@ -2046,6 +2049,8 @@ export interface operations {
                     /** Format: uuid */
                     model_id: string;
                     question: string;
+                    /** @default false */
+                    web_search?: boolean;
                 };
             };
         };

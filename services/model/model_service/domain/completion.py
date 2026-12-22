@@ -8,6 +8,7 @@ from model_service.domain.extra_cost import CostNote
 from model_service.domain.pricing import TokenPrice
 from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
+from model_service.domain.web_search import SearchStep, WebSource
 
 Role = Literal["user", "assistant"]
 # cancelled'ı sağlayıcı söylemez, kullanıcı cevabı durdurunca biz yazarız.
@@ -35,6 +36,10 @@ class Finished:
 
     reason: FinishReason
     usage: TokenUsage | None
+
+
+# Modelin akışındaki parçalar. Aramasız cevapta yalnızca ilk ikisi gelir.
+StreamPart = TextChunk | Finished | SearchStep | WebSource
 
 
 @dataclass(frozen=True)
