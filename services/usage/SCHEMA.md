@@ -258,7 +258,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 ### Özetin yeniden hesaplanması
 
-Özette bir hata fark edilirse ilgili günün özet satırları silinir ve `tbl_usage_records` tablosundan yeniden toplanır. Ham kayıt asıl olduğu için bilgi kaybolmaz.
+Özette bir hata fark edilirse ilgili günün özet satırları silinir ve `tbl_usage_records` tablosundan yeniden toplanır. Ham kayıt asıl olduğu için bilgi kaybolmaz. Bunu yalnızca son iki yılın günleri için yapabilirim. Daha eski günlerin ham kaydı silindiği için özetleri yeniden hesaplanamaz ve bu günlerin özet satırlarına dokunmamalıyım.
 
 ### Ücretsiz deneme mesajı
 
@@ -298,7 +298,7 @@ Admin panelinde silinmiş hesapların harcaması ayrı bir satır olarak görün
 - Mesaj içeriği ve düşülen kredi bu serviste tutulmaz.
 - Gün sınırı İstanbul saatine göredir.
 - Yöneticinin denemesi ayrı bir kaynakla ve sabit bir alan kimliğiyle kaydedilir. Harcamaya girer, kullanıcıların istek sayısına ve hata oranına girmez (karar 2026-12-18).
-- Ham kayıtlar 2 yıl saklanır, sonra silinir. Günlük özetler süresiz saklanır.
+- Ham kayıtlar 2 yıl saklanır, sonra saatlik temizlik görevi siler. Süre kaydın `occurred_at` zamanından sayılır. Günlük özetler süresiz saklanır.
 - Hesap silinince bu servisteki sayılar isimsiz olarak kalır: `user_id` ve `workspace_id` boşaltılmaz, sabit "silinmiş hesap" kimliğine çevrilir; günlük özet satırları "silinmiş hesaplar" satırına eklenir (karar 2026-12-09, bkz. [Hesap silme](#hesap-silme)). KVKK danışmanıyla teyit edilecek (#19).
 
 - Fiyat kopyası olaydan olduğu gibi yazılır, `usage` token sayısından maliyet hesaplamaz. Yalnızca olaydaki iki tutarı toplar ve platform giderini ayırır (karar 2026-12-18). Ücretsiz deneme mesajı olayda `workspace_id` boş, `trial_session_id` dolu gelir (karar 2026-12-08).

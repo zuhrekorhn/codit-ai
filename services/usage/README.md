@@ -129,6 +129,7 @@ uv run python -m usage_service.worker
 Worker saatte bir temizlik de yapar:
 
 - Hesap silindikten sonra gelmiş kayıtları bulur ve onları da isimsiz yapar. Son 90 günde silinen hesaplara bakar.
+- İki yılı dolan ham kullanım kayıtlarını siler. Kayıtlar 500'er 500'er silinir, bu yüzden tablo uzun süre kilitli kalmaz. Silinen kayıt sayısı log'a yazılır. Günlük özetler kalır, harcama sayfaları eski günleri de gösterir. İstek listesi ve cevap süreleri ham kayıttan okunduğu için iki yıldan geriye gitmez.
 - 90 günden eski `tbl_processed_events` kayıtlarını siler.
 - 3 yılı dolan `tbl_deleted_accounts` satırlarını siler.
 
