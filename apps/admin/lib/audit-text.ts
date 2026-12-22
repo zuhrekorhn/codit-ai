@@ -20,6 +20,7 @@ const ACTIONS: Record<string, string> = {
   "provider.key_change_failed": "Anahtar değişikliği tamamlanamadı",
   "model.price_created": "Fiyat eklendi",
   "model.price_deleted": "Planlanan fiyat silindi",
+  "model.price_rejected": "Listedeki fiyat reddedildi",
   "routing_rule.created": "Kural eklendi",
   "routing_rule.updated": "Kural değişti",
   "routing_rule.deleted": "Kural silindi",
