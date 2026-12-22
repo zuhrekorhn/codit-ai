@@ -1220,8 +1220,8 @@ paths:
         Modelin geçit adı, o anki fiyatı, düşünme ayarı, promptun sürümü ve setin özeti
         çalıştırmayla birlikte saklanır. Sonradan değişmeleri bu sınavı etkilemez.
 
-        reasoning_effort gönderilmezse katalogdaki ayar, system_prompt_version gönderilmezse
-        yayındaki sürüm kullanılır. Sınavda web araması yapılmaz.
+        reasoning_effort gönderilmezse katalogdaki ayar kullanılır, null gönderilirse modele ayar
+        gitmez. system_prompt_version gönderilmezse yayındaki sürüm kullanılır. Sınavda web araması yapılmaz.
 
         max_cost bu çalıştırmanın harcayabileceği en yüksek tutardır. Bir soru ancak en pahalı
         haliyle bile bu tutarı aşmayacaksa sorulur. max_cost sunucudaki çalıştırma sınırını

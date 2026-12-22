@@ -1,0 +1,30 @@
+"""Soru setlerini services/model/evals klasöründen okur (ports/eval_sets.py)."""
+
+import hashlib
+import json
+from collections.abc import Sequence
+from functools import cached_property
+from pathlib import Path
+
+from model_service.domain.eval_run import EvalSet
+
+
+class FileEvalSets:
+    """Dosyalar ilk istekte okunur ve bellekte kalır. İmajda oldukları için değişmezler."""
+
+    def __init__(self, folder: Path) -> None:
+        self._folder = folder
+
+    def all(self) -> Sequence[EvalSet]:
+        return self._sets
+
+    @cached_property
+    def _sets(self) -> tuple[EvalSet, ...]:
+        return tuple(_read(path.parent) for path in sorted(self._folder.glob("*/set.json")))
+
+
+def _read(folder: Path) -> EvalSet:
+    # Satır sonu sistemden sisteme değişmesin diye özet metinden hesaplanır.
+    text = (folder / "questions.jsonl").read_text(encoding="utf-8")
+    questions = tuple(json.loads(line) for line in text.splitlines())
+    return EvalSet(folder.name, hashlib.sha256(text.encode()).hexdigest(), questions)

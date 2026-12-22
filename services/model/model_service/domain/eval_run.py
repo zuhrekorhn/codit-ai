@@ -1,0 +1,142 @@
+"""Soru setinin bir modele sorulması: çalıştırma, sonuçları ve harcama sınırı."""
+
+import uuid
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Literal
+from zoneinfo import ZoneInfo
+
+# Aylık sınırın ayı Türkiye saatine göre başlar.
+BUDGET_TIMEZONE = ZoneInfo("Europe/Istanbul")
+
+type RunStatus = Literal["queued", "running", "completed", "budget_reached", "cancelled", "failed"]
+type AnswerStatus = Literal["asking", "answered", "failed"]
+type Outcome = Literal["correct", "wrong", "unknown", "review"]
+type Scoring = Literal["rules", "number", "choice", "fact", "blind"]
+ACTIVE: tuple[RunStatus, ...] = ("queued", "running")
+
+
+class EvalRunNotFoundError(Exception):
+    """Bu kimlikle çalıştırma yok."""
+
+
+class EvalBudgetExceededError(Exception):
+    """Soru setinin aylık harcama sınırı bu çalıştırmaya yetmiyor."""
+
+
+class IdempotencyKeyReusedError(Exception):
+    """Anahtar daha önce başka bir istekte kullanılmış."""
+
+
+@dataclass(frozen=True)
+class EvalSet:
+    name: str
+    # Soru dosyasının özeti. Çalıştırma sırasında dosya değişirse anlaşılır.
+    digest: str
+    questions: tuple[Mapping[str, Any], ...]
+
+    @property
+    def blind_count(self) -> int:
+        return sum(question["scoring"] == "blind" for question in self.questions)
+
+    @property
+    def task_types(self) -> list[str]:
+        return sorted({question["task_type"] for question in self.questions})
+
+
+@dataclass(frozen=True)
+class RunRequest:
+    """İsteğin anahtarı ve özeti. Aynı istek ikinci kez gelirse ikinci sınav başlamaz."""
+
+    key: uuid.UUID
+    request_hash: str
+
+
+@dataclass(frozen=True)
+class NewRun:
+    """Başlatılacak sınav. Koşullar istek geldiği andaki halleriyle saklanır."""
+
+    eval_set: str
+    set_digest: str
+    question_count: int
+    model_id: uuid.UUID
+    gateway_model_name: str
+    price_id: uuid.UUID
+    reasoning_effort: str | None
+    system_prompt_version: int
+    max_cost: int
+
+
+@dataclass(frozen=True)
+class EvalCounts:
+    asking: int
+    correct: int
+    wrong: int
+    unknown: int
+    review: int
+    blind: int
+    failed: int
+
+
+@dataclass(frozen=True)
+class EvalRun:
+    id: uuid.UUID
+    eval_set: str
+    model_id: uuid.UUID
+    reasoning_effort: str | None
+    system_prompt_version: int
+    status: RunStatus
+    max_cost: int
+    cost: int
+    question_count: int
+    counts: EvalCounts
+    created_by: uuid.UUID
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+@dataclass(frozen=True)
+class EvalAnswer:
+    question_id: str
+    status: AnswerStatus
+    answer: str | None
+    outcome: Outcome | None
+    error_code: str | None
+    first_text_ms: int | None
+    total_ms: int | None
+    input_tokens: int | None
+    output_tokens: int | None
+    reasoning_tokens: int | None
+    cost: int
+
+
+@dataclass(frozen=True)
+class EvalLimits:
+    """Sunucu ayarındaki sınırlar, USD mikro-cent."""
+
+    run: int
+    monthly: int
+
+
+@dataclass(frozen=True)
+class EvalSpending:
+    """Bu ayın harcaması ve süren sınavların henüz harcanmamış payı."""
+
+    spent: int
+    reserved: int
+
+
+def check_budget(spending: EvalSpending, max_cost: int, monthly_limit: int) -> None:
+    if spending.spent + spending.reserved + max_cost > monthly_limit:
+        raise EvalBudgetExceededError
+
+
+def month_start(now: datetime) -> datetime:
+    local = now.astimezone(BUDGET_TIMEZONE)
+    return local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def find_set(sets: Collection[EvalSet], name: str) -> EvalSet | None:
+    return next((item for item in sets if item.name == name), None)

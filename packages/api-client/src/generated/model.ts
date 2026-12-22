@@ -640,7 +640,7 @@ export interface paths {
          * Bir soru setini bir modele sormaya başlar (admin)
          * @description Çalıştırma queued olarak kaydedilir ve cevap hemen döner. Soruları model-worker sorar. Aynı seti birkaç modelde denemek için uç her model için bir kez çağrılır, çalıştırmalar aynı anda yürür.
          *     Modelin test durumunda olması yeter, çünkü puanı onu açmadan önce görmek istiyorum. Modelin geçit adı, o anki fiyatı, düşünme ayarı, promptun sürümü ve setin özeti çalıştırmayla birlikte saklanır. Sonradan değişmeleri bu sınavı etkilemez.
-         *     reasoning_effort gönderilmezse katalogdaki ayar, system_prompt_version gönderilmezse yayındaki sürüm kullanılır. Sınavda web araması yapılmaz.
+         *     reasoning_effort gönderilmezse katalogdaki ayar kullanılır, null gönderilirse modele ayar gitmez. system_prompt_version gönderilmezse yayındaki sürüm kullanılır. Sınavda web araması yapılmaz.
          *     max_cost bu çalıştırmanın harcayabileceği en yüksek tutardır. Bir soru ancak en pahalı haliyle bile bu tutarı aşmayacaksa sorulur. max_cost sunucudaki çalıştırma sınırını aşarsa 422 validation_failed döner. Bu ayın harcaması ve sürmekte olan sınavların kalan payı ile birlikte aylık sınırı aşarsa 422 eval_budget_exceeded döner.
          *     Sınavın harcaması kullanıcıların kredisine ve günlük harcama frenine girmez. Her soru model.tried olayıyla usage'a yönetici harcaması olarak bildirilir. İşlem denetim kaydına eval_run.started olarak yazılır.
          */

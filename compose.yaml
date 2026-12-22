@@ -325,6 +325,8 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?.env dosyasında LITELLM_MASTER_KEY yok}
       MODEL_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       MODEL_DB_MAX_CONNECTIONS: ${MODEL_DB_MAX_CONNECTIONS:-15}
+      MODEL_EVAL_RUN_LIMIT: ${MODEL_EVAL_RUN_LIMIT:-200000000}
+      MODEL_EVAL_MONTHLY_LIMIT: ${MODEL_EVAL_MONTHLY_LIMIT:-1000000000}
     # Servis akan cevapları 30 saniye bekler (Dockerfile). Docker o bitmeden süreci öldürmesin.
     stop_grace_period: 40s
     restart: unless-stopped

@@ -8,6 +8,11 @@ from codit_platform.auth import User, current_admin
 from codit_platform.problems import ProblemError
 from fastapi import Depends
 
+from model_service.domain.eval_run import (
+    EvalBudgetExceededError,
+    EvalRunNotFoundError,
+    IdempotencyKeyReusedError,
+)
 from model_service.domain.managed_model import (
     Actor,
     GatewayModelTakenError,
@@ -70,6 +75,9 @@ _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     AlreadyLiveError: (409, "already_live"),
     EvalLockedError: (409, "eval_locked"),
     EvalMissingError: (422, "eval_missing"),
+    EvalRunNotFoundError: (404, "not_found"),
+    EvalBudgetExceededError: (422, "eval_budget_exceeded"),
+    IdempotencyKeyReusedError: (422, "idempotency_key_reused"),
 }
 
 

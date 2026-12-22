@@ -1,6 +1,6 @@
 # model servisi — veritabanı şeması
 
-Durum: kullanılıyor. `tbl_eval_runs` ve `tbl_eval_answers` tabloları henüz açılmadı (#695). Veritabanı: PostgreSQL, yalnızca `model` servisine ait (`model`).
+Durum: kullanılıyor. Veritabanı: PostgreSQL, yalnızca `model` servisine ait (`model`).
 
 Bu belge `model` servisinin tablolarını anlatır: model kataloğu, fiyat geçmişi, yönlendirme (router) kuralları ve eval sonuçları. Başka hiçbir servis bu tablolara erişmez. Diğer servisler model bilgisini HTTP ile ya da `model.*` olaylarıyla alır.
 
@@ -369,7 +369,7 @@ Kurallar:
 - İnsanın verdiği karar buraya yazılmaz, `outcome` kuralın kararı olarak kalır. Okuma kararlarının tablosu Model test merkeziyle (#338) gelecek.
 - Sorular ve cevaplar kullanıcıya ait değildir. Setlerde gerçek kullanıcı mesajı yoktur.
 
-Her denemenin tutarı `model.tried` olayıyla `usage`'a gider (`purpose = eval`). Olay, cevabın kaydıyla aynı transaction'da yazılır. Harcama sınırları `MODEL_EVAL_RUN_LIMIT` ve `MODEL_EVAL_MONTHLY_LIMIT` ayarlarındadır.
+Her denemenin tutarı `model.tried` olayıyla `usage`'a gider (`purpose = eval`). Olay, cevabın kaydıyla aynı transaction'da yazılır. Harcama sınırları `MODEL_EVAL_RUN_LIMIT` ve `MODEL_EVAL_MONTHLY_LIMIT` ayarlarındadır. Varsayılanları 2 ve 10 dolardır.
 
 ### `tbl_audit_logs` — admin denetim kaydı
 

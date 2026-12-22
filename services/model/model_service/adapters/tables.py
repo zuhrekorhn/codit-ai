@@ -20,6 +20,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Identity,
+    Index,
     Integer,
     MetaData,
     Table,
@@ -224,6 +225,79 @@ system_prompt_publications = Table(
     ),
     Column("published_by", UUID(as_uuid=True)),
     _timestamp("published_at"),
+)
+
+# Soru setinin bir modele bir kez sorulması. Sınavın koşulları satıra kopyalanır.
+eval_runs = Table(
+    "tbl_eval_runs",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("eval_set", Text, nullable=False),
+    Column("set_digest", Text, nullable=False),
+    Column("question_count", Integer, nullable=False),
+    Column("model_id", UUID(as_uuid=True), ForeignKey("tbl_models.id"), nullable=False),
+    Column("gateway_model_name", Text, nullable=False),
+    # Başlamış fiyat silinmez ve değişmez, bu yüzden kopyası tutulmaz.
+    Column("price_id", UUID(as_uuid=True), ForeignKey("tbl_model_prices.id"), nullable=False),
+    Column("reasoning_effort", Text),
+    Column(
+        "system_prompt_version", Integer, ForeignKey("tbl_system_prompts.version"), nullable=False
+    ),
+    Column("max_cost", BigInteger, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("idempotency_key", UUID(as_uuid=True), nullable=False),
+    Column("request_hash", Text, nullable=False),
+    Column("created_by", UUID(as_uuid=True), nullable=False),
+    _timestamp("created_at"),
+    Column("started_at", DateTime(timezone=True)),
+    Column("finished_at", DateTime(timezone=True)),
+    UniqueConstraint("created_by", "idempotency_key"),
+    CheckConstraint(
+        "status IN ('queued', 'running', 'completed', 'budget_reached', 'cancelled', 'failed')",
+        name="status",
+    ),
+    CheckConstraint(
+        "(status IN ('queued', 'running')) = (finished_at IS NULL)", name="finished_at"
+    ),
+    CheckConstraint("max_cost > 0 AND question_count > 0", name="positive"),
+)
+Index("ix_tbl_eval_runs_newest", eval_runs.c.created_at.desc(), eval_runs.c.id.desc())
+# Worker sırada bekleyen ve yarıda kalan sınavları buradan bulur.
+Index(
+    "ix_tbl_eval_runs_active",
+    eval_runs.c.created_at,
+    postgresql_where=eval_runs.c.status.in_(["queued", "running"]),
+)
+
+# Soru soru sonuçlar. Satır istek gitmeden önce, en yüksek tutarla yazılır.
+eval_answers = Table(
+    "tbl_eval_answers",
+    metadata,
+    Column("run_id", UUID(as_uuid=True), ForeignKey("tbl_eval_runs.id"), primary_key=True),
+    Column("question_id", Text, primary_key=True),
+    Column("status", Text, nullable=False),
+    Column("attempts", Integer, nullable=False),
+    Column("answer", Text),
+    Column("outcome", Text),
+    Column("error_code", Text),
+    Column("first_text_ms", Integer),
+    Column("total_ms", Integer),
+    Column("input_tokens", Integer),
+    Column("output_tokens", Integer),
+    Column("reasoning_tokens", Integer),
+    Column("cost", BigInteger, nullable=False),
+    Column("asked_at", DateTime(timezone=True), nullable=False, index=True),
+    Column("finished_at", DateTime(timezone=True)),
+    CheckConstraint("status IN ('asking', 'answered', 'failed')", name="status"),
+    CheckConstraint("outcome IN ('correct', 'wrong', 'unknown', 'review')", name="outcome"),
+    CheckConstraint("(status = 'asking') = (finished_at IS NULL)", name="finished_at"),
+    CheckConstraint(
+        "(status = 'answered') = (answer IS NOT NULL)"
+        " AND (status = 'failed') = (error_code IS NOT NULL)"
+        " AND (outcome IS NULL OR status = 'answered')",
+        name="result",
+    ),
+    CheckConstraint("cost >= 0 AND attempts BETWEEN 1 AND 2", name="limits"),
 )
 
 # Admin'in yaptığı değişikliklerin kaydı (ADR 0008). Satırı değiştirmeyi ve silmeyi veritabanı
