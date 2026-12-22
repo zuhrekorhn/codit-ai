@@ -64,6 +64,7 @@ def _payload(attempt: ModelTry) -> dict[str, Any]:
     return {
         "try_id": str(attempt.id),
         "model_id": str(attempt.model_id),
+        "purpose": "try",
         "error_code": attempt.error,
         "finish_reason": attempt.finish_reason,
         "cost": attempt.cost or 0,
