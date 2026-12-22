@@ -26,7 +26,7 @@ export default async function Page({ searchParams }: PageProps<"/sistem-promptla
       />
     );
   }
-  const { prompts, maxTokens, maxSearchTokens } = loaded;
+  const { prompts, limits } = loaded;
   const edited = prompts.find(({ version }) => version === kaynak);
   const source = edited ?? prompts.find(({ is_live }) => is_live);
   return (
@@ -36,7 +36,7 @@ export default async function Page({ searchParams }: PageProps<"/sistem-promptla
       title={edited ? `${edited.version} sürümünü düzenle` : TITLE}
       description={`${edited ? `Kaydedince yeni bir sürüm oluşur, ${edited.version} değişmez.` : "Kaydedince yeni bir sürüm oluşur, eskiler değişmez."} Yeni sürüm taslaktır, kullanıcılar onu görmez. Kaydettikten sonra sürümün sayfasında dene, soru setinin sonucunu yaz ve yayına al.`}
     >
-      <NewPrompt source={source} maxTokens={maxTokens} maxSearchTokens={maxSearchTokens} />
+      <NewPrompt source={source} limits={limits} />
     </Panel>
   );
 }

@@ -59,7 +59,12 @@ async function open() {
     if (pathname === "/v1/admin/eval-sets") return Response.json({ items: SETS, budget: BUDGET });
     if (pathname === "/v1/admin/system-prompts") {
       const items = [systemPrompt({ version: "v2" }), systemPrompt({ is_live: true })];
-      return Response.json({ items, max_tokens: 500, max_search_tokens: 500 });
+      return Response.json({
+        items,
+        max_tokens: 500,
+        max_search_tokens: 500,
+        max_image_tokens: 1000,
+      });
     }
     return Response.json({
       items: [

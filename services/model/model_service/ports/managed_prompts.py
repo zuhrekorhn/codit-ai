@@ -16,7 +16,12 @@ class ManagedPrompts(Protocol):
         ...
 
     async def create(
-        self, actor: Actor, text: str, search_text: str | None, note: str
+        self,
+        actor: Actor,
+        text: str,
+        search_text: str | None,
+        image_text: str | None,
+        note: str,
     ) -> PromptVersion:
         """Sürümü bir sonraki numarayla kaydeder, yayına almaz. Metinler denetlenmiş gelir.
 

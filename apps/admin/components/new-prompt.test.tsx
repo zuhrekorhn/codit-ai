@@ -20,6 +20,8 @@ afterEach(cleanup);
 
 const LIVE = systemPrompt({ version: "v2", text: "Kısa yaz.", is_live: true });
 const text = () => screen.getByLabelText<HTMLTextAreaElement>("Sistem promptu");
+const LIMITS = { text: 500, search: 500, image: 1000 };
+const imageText = () => screen.getByLabelText<HTMLTextAreaElement>("Görsel bölümü");
 const searchText = () => screen.getByLabelText<HTMLTextAreaElement>("Arama bölümü");
 const note = () => screen.getByLabelText<HTMLInputElement>("Not");
 const save = () =>
@@ -32,7 +34,7 @@ function errorOf(field: HTMLElement) {
 }
 
 test("metin yayındaki sürümden başlar, uzunluk yazarken sayılır", () => {
-  render(<NewPrompt source={LIVE} maxTokens={500} maxSearchTokens={500} />);
+  render(<NewPrompt source={LIVE} limits={LIMITS} />);
 
   expect(text().value).toBe("Kısa yaz.");
   expect(screen.getByText(/v2 sürümünden başladı/)).toBeTruthy();
@@ -44,7 +46,7 @@ test("metin yayındaki sürümden başlar, uzunluk yazarken sayılır", () => {
 });
 
 test("payı aşan, değişmeyen ya da notsuz metin gönderilmez", () => {
-  render(<NewPrompt source={LIVE} maxTokens={500} maxSearchTokens={500} />);
+  render(<NewPrompt source={LIVE} limits={LIMITS} />);
 
   save();
   expect(errorOf(text())).toBe("Metin v2 ile aynı.");
@@ -58,7 +60,7 @@ test("payı aşan, değişmeyen ya da notsuz metin gönderilmez", () => {
 
 test("kaydedilen sürümün sayfasına geçilir", async () => {
   send.mockResolvedValue(Response.json(systemPrompt({ version: "v3" }), { status: 201 }));
-  render(<NewPrompt source={LIVE} maxTokens={500} maxSearchTokens={500} />);
+  render(<NewPrompt source={LIVE} limits={LIMITS} />);
 
   fireEvent.change(text(), { target: { value: "Kısa ve net yaz." } });
   fireEvent.change(note(), { target: { value: " Netlik ekledim " } });
@@ -69,6 +71,7 @@ test("kaydedilen sürümün sayfasına geçilir", async () => {
   expect(await request.json()).toEqual({
     text: "Kısa ve net yaz.",
     search_text: null,
+    image_text: null,
     note: "Netlik ekledim",
   });
   await waitFor(() => expect(router.push).toHaveBeenCalledWith("/sistem-promptlari/v3"));
@@ -76,7 +79,7 @@ test("kaydedilen sürümün sayfasına geçilir", async () => {
 
 test("yalnızca arama bölümü değişen sürüm de kaydedilir", async () => {
   send.mockResolvedValue(Response.json(systemPrompt({ version: "v3" }), { status: 201 }));
-  render(<NewPrompt source={LIVE} maxTokens={500} maxSearchTokens={500} />);
+  render(<NewPrompt source={LIVE} limits={LIMITS} />);
 
   fireEvent.change(searchText(), { target: { value: "Bugün {tarih}." } });
   fireEvent.change(note(), { target: { value: "Arama" } });
@@ -85,12 +88,13 @@ test("yalnızca arama bölümü değişen sürüm de kaydedilir", async () => {
   expect(await send.mock.calls[0]![0].json()).toEqual({
     text: "Kısa yaz.",
     search_text: "Bugün {tarih}.",
+    image_text: null,
     note: "Arama",
   });
 });
 
 test("payı aşan arama bölümü gönderilmez, hata kendi alanında yazar", () => {
-  render(<NewPrompt source={LIVE} maxTokens={500} maxSearchTokens={500} />);
+  render(<NewPrompt source={LIVE} limits={LIMITS} />);
 
   fireEvent.change(searchText(), { target: { value: "a".repeat(1000) } });
   fireEvent.change(note(), { target: { value: "Arama" } });
@@ -101,9 +105,24 @@ test("payı aşan arama bölümü gönderilmez, hata kendi alanında yazar", () 
   expect(send).not.toHaveBeenCalled();
 });
 
+test("yalnızca görsel bölümü değişen sürüm kaydedilir, payı aşan bölüm gönderilmez", async () => {
+  send.mockResolvedValue(Response.json(systemPrompt({ version: "v3" }), { status: 201 }));
+  render(<NewPrompt source={LIVE} limits={LIMITS} />);
+  fireEvent.change(note(), { target: { value: "Görsel" } });
+
+  fireEvent.change(imageText(), { target: { value: "a".repeat(2000) } });
+  save();
+  expect(errorOf(imageText())).toBe("Metin token payını aşıyor, kısalt.");
+  expect(send).not.toHaveBeenCalled();
+
+  fireEvent.change(imageText(), { target: { value: "Resim isterse çiz." } });
+  await act(async () => save());
+  expect(await send.mock.calls[0]![0].json()).toMatchObject({ image_text: "Resim isterse çiz." });
+});
+
 test("servis kabul etmezse nedeni yazılır", async () => {
   send.mockResolvedValue(Response.json({ code: "prompt_too_long" }, { status: 422 }));
-  render(<NewPrompt source={undefined} maxTokens={500} maxSearchTokens={500} />);
+  render(<NewPrompt source={undefined} limits={LIMITS} />);
 
   fireEvent.change(text(), { target: { value: "Yeni metin" } });
   fireEvent.change(note(), { target: { value: "Deneme" } });

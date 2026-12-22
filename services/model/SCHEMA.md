@@ -308,6 +308,7 @@ Her cevabın başına eklenen, modele nasıl davranacağını söyleyen metin. Y
 | `version` | integer | hayır | Birincil anahtar. 1'den başlar, her sürümde bir artar. Dışarıya tek bir yerde `v1`, `v2` biçimine çevrilir. Kullanım kaydındaki `system_prompt_version` bu biçimdedir. |
 | `text` | text | hayır | Metin. Satır sonları `\n`'dir. |
 | `search_text` | text | evet | Arama bölümü (ADR 0017). Model internette arayabildiğinde `text`'in sonuna eklenir. İçindeki `{tarih}` yerine o günün tarihi yazılır. Boşsa bu sürüm yayındayken arama yapılmaz. |
+| `image_text` | text | evet | Görsel bölümü (ADR 0018). Cevap yazan modele gitmez, kullanıcının yazıyla görsel isteyip istemediğine karar veren modelin talimatıdır. Boşsa bu sürüm yayındayken görsel yalnızca "+" menüsünden istenir. |
 | `note` | text | hayır | Metnin neden değiştiği. |
 | `eval_note` | text | evet | Soru setinin sonucu. Sürüm yayına girene kadar yazılıp değiştirilebilir, sonra değişmez. |
 | `created_by` | uuid | evet | Kaydeden yönetici. İlk sürümü migration eklediği için boştur. |
@@ -315,9 +316,10 @@ Her cevabın başına eklenen, modele nasıl davranacağını söyleyen metin. Y
 
 Kurallar:
 
-- `text`, `search_text` ve `note` değişmez, satır silinmez. Eski metne dönmek yeni bir yayın satırıdır, metin kopyalanmaz.
+- `text`, `search_text`, `image_text` ve `note` değişmez, satır silinmez. Eski metne dönmek yeni bir yayın satırıdır, metin kopyalanmaz.
 - Metin tahminin ayırdığı 500 token payına sığar. Bunu uygulama, tahminin kullandığı `estimate_message_tokens` fonksiyonuyla denetler. Bu yüzden yayındaki metin ne olursa olsun tahmin onu kapsar. Tahminden sonra yeni bir sürüm yayına girse de rezerv yeter.
 - Arama bölümünün 500 token'lık ayrı bir payı var. `{tarih}` sayılırken yerine yazılışı en uzun tarih konur, böylece gerçek tarih payı aşmaz.
+- Görsel bölümünün payı 1.000 token'dır. Kararın ücretini platform ödediği için rezerve girmez.
 - Arama açıkken cevabın kullanım kaydındaki sürüm adı `v3+search` biçimindedir.
 - Numarada boşluk kalmaz. Kaydetme ve yayına alma aynı advisory lock'u alır, numara `max(version) + 1` olur.
 

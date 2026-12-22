@@ -8,19 +8,29 @@ import { type Failure, failureIn, failureOf, TIMEOUT_MS } from "./failure";
 const FAILED = {
   401: "Oturumun bitmiş, sürüm kaydedilmedi.",
   403: "Bu hesabın yönetim paneline yetkisi yok.",
-  422: "Servis bu metni kabul etmedi. Metin boş olmamalı, iki bölüm de token payını aşmamalı.",
+  422: "Servis bu metni kabul etmedi. Metin boş olmamalı, bölümler token payını aşmamalı.",
   unknown: "Sonuç alınamadı, sürüm kaydedilmiş olabilir. Listeye bakıp yeniden dene.",
+};
+
+export type NewPromptVersion = {
+  text: string;
+  searchText: string | null;
+  imageText: string | null;
+  note: string;
 };
 
 // Başarılıysa yeni sürümün adını döner.
 export async function createPrompt(
-  text: string,
-  searchText: string | null,
-  note: string,
+  version: NewPromptVersion,
 ): Promise<{ version: string } | Failure> {
   try {
     const { data, response } = await browserClient().POST("/v1/admin/system-prompts", {
-      body: { text, search_text: searchText, note },
+      body: {
+        text: version.text,
+        search_text: version.searchText,
+        image_text: version.imageText,
+        note: version.note,
+      },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (data) return { version: data.version };

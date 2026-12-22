@@ -43,7 +43,7 @@ export default async function Page() {
         </Button>
       }
     >
-      <PromptList prompts={loaded.prompts} maxTokens={loaded.maxTokens} />
+      <PromptList prompts={loaded.prompts} maxTokens={loaded.limits.text} />
     </Panel>
   );
 }

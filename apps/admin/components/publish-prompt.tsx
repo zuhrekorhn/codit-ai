@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
-import { budgetText, NO_SEARCH } from "@/lib/prompt-text";
+import { budgetText, NO_IMAGE, NO_SEARCH } from "@/lib/prompt-text";
 import { publishPrompt } from "@/lib/save-prompt";
 
 import { ConfirmDialog } from "./confirm-dialog";
@@ -60,6 +60,10 @@ export function PublishPrompt({ prompt, live, maxTokens }: Props) {
             <div>
               <dt className="text-muted-foreground">İnternette arama</dt>
               <dd>{prompt.search_text === null ? NO_SEARCH : "Arama bölümü var."}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Yazıyla görsel isteme</dt>
+              <dd>{prompt.image_text === null ? NO_IMAGE : "Görsel bölümü var."}</dd>
             </div>
           </dl>
           {live && (

@@ -54,7 +54,12 @@ class SqlManagedPrompts:
             return await _one(session, number)
 
     async def create(
-        self, actor: Actor, text: str, search_text: str | None, note: str
+        self,
+        actor: Actor,
+        text: str,
+        search_text: str | None,
+        image_text: str | None,
+        note: str,
     ) -> PromptVersion:
         async with AsyncSession(self._engine) as session, session.begin():
             await session.execute(_LOCK)
@@ -65,6 +70,7 @@ class SqlManagedPrompts:
                     version=number,
                     text=text,
                     search_text=search_text,
+                    image_text=image_text,
                     note=note,
                     created_by=actor.user_id,
                 )
@@ -135,6 +141,7 @@ def _version(row: Row[Any]) -> PromptVersion:
         number=row.version,
         text=row.text,
         search_text=row.search_text,
+        image_text=row.image_text,
         note=row.note,
         eval_note=row.eval_note,
         created_by=created_by,

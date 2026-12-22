@@ -59,7 +59,12 @@ async function open(version: string, prompts: SystemPrompt[] = [DRAFT, LIVE]) {
   servers.service = (request: Request) =>
     new URL(request.url).pathname === "/v1/admin/models"
       ? Response.json({ items: MODELS })
-      : Response.json({ items: prompts, max_tokens: 500, max_search_tokens: 500 });
+      : Response.json({
+          items: prompts,
+          max_tokens: 500,
+          max_search_tokens: 500,
+          max_image_tokens: 1000,
+        });
   render(await Page({ params: Promise.resolve({ version }) } as never));
   // Düğmelerin istekleri tarayıcıdan gider, sayfa yüklendikten sonra taklit edilir.
   vi.stubGlobal("fetch", send);
@@ -89,6 +94,20 @@ test("arama bölümünün metni ve farkı ayrıca görünür", async () => {
   expect(within(card("Arama bölümü")).getByText("28 / 500 token")).toBeTruthy();
   const diff = within(card("Yayındaki v1 ile farkı"));
   expect(diff.getAllByRole("listitem").at(-1)?.textContent).toBe("+Eklendi: Bugün {tarih}.");
+});
+
+test("görsel bölümünün metni ve farkı görünür", async () => {
+  await open("v2", [{ ...DRAFT, image_text: "Resim isterse çiz.", image_tokens: 19 }, LIVE]);
+
+  expect(within(card("Görsel bölümü")).getByText("19 / 1.000 token")).toBeTruthy();
+  const diff = within(card("Yayındaki v1 ile farkı"));
+  expect(diff.getAllByRole("listitem").at(-1)?.textContent).toBe("+Eklendi: Resim isterse çiz.");
+});
+
+test("görsel bölümü boş olan sürümde görselin nereden isteneceği yazar", async () => {
+  await open("v1");
+
+  expect(within(card("Görsel bölümü")).getByText(/yalnızca “\+” menüsünden/)).toBeTruthy();
 });
 
 test("arama bölümü boş olan sürümün arama yapmayacağı yazar", async () => {

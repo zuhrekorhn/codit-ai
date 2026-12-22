@@ -8,6 +8,7 @@ from model_service.domain.system_prompt import (
     BlankPromptError,
     PromptVersion,
     SystemPrompt,
+    checked_image_text,
     checked_search_text,
     checked_text,
     with_search,
@@ -43,14 +44,22 @@ class ManagePrompts:
         return with_search(prompt, self._clock()).text
 
     async def create(
-        self, actor: Actor, text: str, search_text: str | None, note: str
+        self,
+        actor: Actor,
+        text: str,
+        search_text: str | None,
+        image_text: str | None,
+        note: str,
     ) -> PromptVersion:
         try:
             text = checked_text(text)
         except BlankPromptError:
             raise InvalidFieldError("text") from None
         search_text = checked_search_text(search_text)
-        return await self._prompts.create(actor, text, search_text, _filled(note, "note"))
+        image_text = checked_image_text(image_text)
+        return await self._prompts.create(
+            actor, text, search_text, image_text, _filled(note, "note")
+        )
 
     async def note_eval(self, actor: Actor, number: int, eval_note: str) -> PromptVersion:
         return await self._prompts.note_eval(actor, number, _filled(eval_note, "eval_note"))

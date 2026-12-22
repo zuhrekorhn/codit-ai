@@ -92,6 +92,19 @@ def test_arama_bolumu_surumle_kaydedilir(admin_client: TestClient) -> None:
     assert (blank["search_text"], blank["search_tokens"]) == (None, None)
 
 
+def test_gorsel_bolumu_kendi_payiyla_kaydedilir(admin_client: TestClient) -> None:
+    body = {"text": "Metin", "image_text": "Resim isterse\r\nçiz.", "note": "n"}
+
+    created = admin_client.post(URL, json=body).json()
+    too_long = admin_client.post(URL, json=body | {"image_text": "a" * 1981})
+
+    assert (created["image_text"], created["image_tokens"]) == ("Resim isterse\nçiz.", 20)
+    assert admin_client.get(f"{URL}/v2").json() == created
+    assert admin_client.get(URL).json()["max_image_tokens"] == 1000
+    assert _code(too_long) == (422, "prompt_too_long")
+    assert too_long.json()["field"] == "image_text"
+
+
 def test_paya_sigmayan_arama_bolumu_kaydedilmez(admin_client: TestClient) -> None:
     body = {"text": "Metin", "search_text": LONGEST + "a", "note": "n"}
 
