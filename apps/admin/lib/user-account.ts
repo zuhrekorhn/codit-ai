@@ -3,6 +3,7 @@ import type { AdminUserDetail, CreditBalance, CreditEntry } from "@codit/api-cli
 import { logError } from "@codit/bff/log";
 
 import type { gatewayClient } from "./bff";
+import type { EntryFilter } from "./list-filters";
 import { type LoadFailure, loadFailureOf } from "./load-failure";
 
 type Client = ReturnType<typeof gatewayClient>;
@@ -33,6 +34,7 @@ export type LoadedCredits =
 export async function loadCredits(
   client: Client,
   workspaceId: string,
+  { type, range }: EntryFilter = {},
   cursor?: string,
 ): Promise<LoadedCredits> {
   const path = { workspace_id: workspaceId };
@@ -40,7 +42,7 @@ export async function loadCredits(
     const [balance, entries] = await Promise.all([
       client.GET("/v1/admin/workspaces/{workspace_id}/credits", { params: { path } }),
       client.GET("/v1/admin/workspaces/{workspace_id}/credit-entries", {
-        params: { path, query: { limit: PAGE_SIZE, cursor } },
+        params: { path, query: { limit: PAGE_SIZE, cursor, ...range, type: type && [type] } },
       }),
     ]);
     if (cursor && entries.response.status === 422) return { status: "bad-cursor" };

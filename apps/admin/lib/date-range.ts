@@ -63,7 +63,11 @@ function presetRange(preset: Preset, today: string): ChosenRange {
 }
 
 // Adreste aralık yoksa "Bu ay" açılır. Elle yazılan tarihler uygun değilse nedeni döner.
-export function readRange(query: Query, today: string): ChosenRange | { error: string } {
+export function readRange(
+  query: Query,
+  today: string,
+  maxDays = MAX_DAYS,
+): ChosenRange | { error: string } {
   const { aralik, baslangic, bitis } = query;
   if (baslangic === undefined && bitis === undefined) {
     const preset = PRESETS.find(({ key }) => key === aralik)?.key ?? "bu-ay";
@@ -73,8 +77,17 @@ export function readRange(query: Query, today: string): ChosenRange | { error: s
   const range = { from: baslangic, to: bitis };
   if (range.from > range.to) return { error: "Başlangıç tarihi bitişten sonra olamaz." };
   if (range.to > today) return { error: "Bitiş tarihi bugünden sonra olamaz." };
-  if (lengthOf(range) > MAX_DAYS) return { error: `En fazla ${MAX_DAYS} gün seçebilirsin.` };
+  if (lengthOf(range) > maxDays) return { error: `En fazla ${maxDays} gün seçebilirsin.` };
   return { preset: null, range, previous: before(range) };
+}
+
+// Tarihin isteğe bağlı olduğu listeler için. Adreste aralık yoksa null döner, bütün kayıtlar
+// listelenir. Bu listelerin servisinde gün sınırı yoktur.
+export function readOptionalRange(query: Query, today: string) {
+  const { aralik, baslangic, bitis } = query;
+  const isPreset = PRESETS.some(({ key }) => key === aralik);
+  if (!isPreset && baslangic === undefined && bitis === undefined) return null;
+  return readRange(query, today, Infinity);
 }
 
 // Seçili aralığın adresteki hali.

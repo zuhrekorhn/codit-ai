@@ -1,31 +1,43 @@
 // Kredi defterinin satırları, en yenisi üstte. Dar ekranda zaman hareketin altına iner.
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import type { CreditEntry } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
+import { addressOf } from "@/lib/address";
 import { changeText, creditText, entryText } from "@/lib/credit-text";
 import { isRevocable } from "@/lib/revoke-credits";
 import { timeText } from "@/lib/time-text";
 
+import { NothingFound } from "./nothing-found";
 import { RevokeCredits } from "./revoke-credits";
 
 type Props = {
-  entries: CreditEntry[];
+  // null: liste okunmadı, nedeni süzgecin altında yazar.
+  entries: CreditEntry[] | null;
   href: string;
+  // Süzgeçlerin adresteki hali ve ekrandaki formu.
+  filters: Record<string, string>;
+  filter: ReactNode;
   isFirstPage: boolean;
   // Hesabını silen üyenin kredisi geri alınamaz.
   canRevoke: boolean;
   nextCursor: string | null;
 };
 
-export function CreditEntries({ entries, href, isFirstPage, canRevoke, nextCursor }: Props) {
+export function CreditEntries(props: Props) {
+  const { entries, href, filters, filter, isFirstPage, canRevoke, nextCursor } = props;
+  const isFiltered = Object.keys(filters).length > 0;
   return (
     <section aria-labelledby="hareketler" className="flex flex-col gap-3">
       <h2 id="hareketler" tabIndex={-1} className="text-base font-semibold outline-none">
         Kredi hareketleri
       </h2>
-      {entries.length === 0 ? (
+      {filter}
+      {entries === null ? null : entries.length === 0 && isFiltered ? (
+        <NothingFound clearHref={`${href}#hareketler`} />
+      ) : entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Henüz hareket yok. Hoş geldin kredisi, üye ilk mesajını yazınca ya da kredisine bakınca
           verilir.
@@ -55,12 +67,12 @@ export function CreditEntries({ entries, href, isFirstPage, canRevoke, nextCurso
       <nav aria-label="Sayfalar" className="flex gap-2 empty:hidden">
         {!isFirstPage && (
           <Button asChild variant="outline">
-            <Link href={href}>En yeni hareketler</Link>
+            <Link href={addressOf(href, filters)}>En yeni hareketler</Link>
           </Button>
         )}
-        {nextCursor && (
+        {entries && nextCursor && (
           <Button asChild variant="outline">
-            <Link href={`${href}?imlec=${encodeURIComponent(nextCursor)}`}>
+            <Link href={addressOf(href, { ...filters, imlec: nextCursor })}>
               Daha eski hareketler
             </Link>
           </Button>
