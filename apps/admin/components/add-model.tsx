@@ -11,7 +11,6 @@ import {
   IMAGE_FIELD_HINT,
   IMAGE_PRICE_NOTE,
   KNOWN_NAME_HINT,
-  PRICE_PAGES,
   SIZES_FIRST,
   TOKEN_PRICE_NOTE,
 } from "@/lib/field-text";
@@ -20,8 +19,6 @@ import {
   IMAGE_PROVIDERS,
   type NewModel,
   type NewModelKind,
-  PRICE_CHECKED,
-  PRICE_FILLED,
   PROVIDERS,
   readNewModel,
 } from "@/lib/model-form";
@@ -30,6 +27,7 @@ import type { Provider } from "@/lib/providers";
 import { addModel } from "@/lib/save-model";
 
 import { Card } from "./card";
+import { FilledPrice } from "./filled-price";
 import { KnownModelNote } from "./known-model-note";
 import { ModelCombobox } from "./model-combobox";
 import { CapabilityFields, EffortField, ModelForm, TokenFields } from "./model-form";
@@ -163,9 +161,10 @@ export function AddModel({ known, connected, provider: from }: Props) {
               />
             </Card>
             <Card title="Fiyat" note={isImage ? IMAGE_PRICE_NOTE : TOKEN_PRICE_NOTE}>
-              <PriceFields errors={errors} kind={kind} current={filled?.price ?? undefined} />
-              {filled?.price && (
-                <PriceCheck provider={filled.provider} error={errors[PRICE_CHECKED]} />
+              {filled?.price ? (
+                <FilledPrice model={filled} listed={filled.price} kind={kind} errors={errors} />
+              ) : (
+                <PriceFields errors={errors} kind={kind} />
               )}
             </Card>
             {!isImage && (
@@ -190,36 +189,6 @@ export function AddModel({ known, connected, provider: from }: Props) {
 
 const nameHint = (isImage: boolean) =>
   isImage ? IMAGE_FIELD_HINT.gateway_model_name : FIELD_TEXT.gateway_model_name.hint;
-
-// Listedeki fiyat resmi değildir. Yanlış fiyat maliyeti de kullanılan krediyi de yanlış hesaplatır.
-function PriceCheck({ provider, error }: { provider: Provider; error?: string }) {
-  return (
-    <div className="flex flex-col gap-1.5 border-t pt-4 text-sm">
-      <input type="hidden" name={PRICE_FILLED} value="on" />
-      <label className="flex items-center gap-2 font-medium">
-        <input
-          type="checkbox"
-          name={PRICE_CHECKED}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={`${PRICE_CHECKED}-aciklama`}
-          className="size-4 accent-primary"
-        />
-        Fiyatı resmi sayfayla karşılaştırdım
-      </label>
-      <p id={`${PRICE_CHECKED}-aciklama`} className="text-muted-foreground">
-        Fiyatlar LiteLLM&apos;in listesinden geldi, listede hata olabilir.{" "}
-        <a href={PRICE_PAGES[provider]} target="_blank" rel="noreferrer" className="underline">
-          {PROVIDER_TEXT[provider]} fiyat sayfasını aç
-        </a>
-      </p>
-      {error && (
-        <p data-error className="text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
 
 type KindProps = { kind: NewModelKind; onChange: (kind: NewModelKind) => void };
 

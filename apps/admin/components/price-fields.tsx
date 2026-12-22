@@ -16,10 +16,15 @@ import { TextField } from "./text-field";
 
 const written = (amount?: number | null) => (amount == null ? "" : usdInput(amount));
 
-// current: alanlara baştan yazılacak fiyat.
-type Props = { errors: PriceErrors; current?: PriceAmounts; kind?: NewModelKind };
+// current: alanlara baştan yazılacak fiyat. onRead: alanlar değişince okunan fiyat.
+type Props = {
+  errors: PriceErrors;
+  current?: PriceAmounts;
+  kind?: NewModelKind;
+  onRead?: (price: PriceAmounts | undefined) => void;
+};
 
-export function PriceFields({ errors, current, kind = "text" }: Props) {
+export function PriceFields({ errors, current, kind = "text", onRead }: Props) {
   const isImage = kind === "image";
   const fieldsRef = useRef<HTMLFieldSetElement>(null);
   const [price, setPrice] = useState(current);
@@ -29,7 +34,9 @@ export function PriceFields({ errors, current, kind = "text" }: Props) {
     for (const input of fieldsRef.current!.querySelectorAll("input")) {
       if (input.type !== "checkbox" || input.checked) form.set(input.name, input.value);
     }
-    setPrice(readTokenPrice(form).price);
+    const read = readTokenPrice(form).price;
+    setPrice(read);
+    onRead?.(read);
   }
 
   return (
@@ -65,7 +72,7 @@ export function PriceFields({ errors, current, kind = "text" }: Props) {
 }
 
 // Önbellek ve arama fiyatları, uzun girişteki zam. Yalnızca metin modelinde var.
-function ExtraFields({ errors, current }: Omit<Props, "kind">) {
+function ExtraFields({ errors, current }: Omit<Props, "kind" | "onRead">) {
   const [hasLongInput, setHasLongInput] = useState(current?.long_above_tokens != null);
 
   return (

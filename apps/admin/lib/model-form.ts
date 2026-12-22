@@ -22,8 +22,10 @@ export const PROVIDERS = ["anthropic", "openai", "google", "deepseek"] as const;
 // LiteLLM'den geçen, token başına ücretlenen görsel modelinin sağlayıcısı. fal'ın görseli görsel
 // başına ücretlenir, form onu henüz eklemiyor.
 export const IMAGE_PROVIDERS = ["openai"] as const;
-// Fiyat listeden dolduysa formda PRICE_FILLED bulunur, o zaman PRICE_CHECKED işaretlenmeden kaydedilmez.
+// Fiyat listeden dolduysa ve ikinci kaynakla aynı değilse formda PRICE_FILLED bulunur. O zaman
+// PRICE_CHECKED işaretlenmeden kaydedilmez. PRICE_WAITING: karşılaştırma henüz bitmedi.
 export const PRICE_FILLED = "price_filled";
+export const PRICE_WAITING = "waiting";
 export const PRICE_CHECKED = "price_checked";
 export type NewModelKind = "text" | "image";
 
@@ -121,7 +123,10 @@ export function readNewModel(form: FormData) {
   const problem = price && searchProblem(value.capabilities, value.provider, price);
   if (problem) errors.capabilities = problem;
   if (form.has(PRICE_FILLED) && !form.has(PRICE_CHECKED)) {
-    errors[PRICE_CHECKED] = "Fiyatı resmi sayfayla karşılaştırıp bu kutuyu işaretle.";
+    errors[PRICE_CHECKED] =
+      form.get(PRICE_FILLED) === PRICE_WAITING
+        ? "Fiyat karşılaştırılıyor. Birkaç saniye sonra yeniden kaydet."
+        : "Fiyatı resmi sayfayla karşılaştırıp bu kutuyu işaretle.";
   }
   return { value, errors: { ...errors, ...priceErrors } };
 }

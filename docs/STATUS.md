@@ -391,6 +391,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Yeni model formunda artık yalnızca anahtarını girdiğim sağlayıcılar seçiliyor (#761). Model listesi "Kullanabileceklerin" ve "Hesabımıza açık olmayanlar" diye ikiye ayrıldı.
 - Formdan "Gelişmiş" bölümünü kaldırdım, sistemdeki sabit adı artık panel kendisi üretiyor. Modellerin tarihli kopyaları listede çıkmıyor, üç ay içinde kapanacakların yanında tarihi yazıyor.
 - Dashboard artık sahte modelleri saymıyor. Harcama, istek sayısı, hata oranı ve "tutarı eksik" uyarısı yalnızca gerçek modelleri gösteriyor. Sahtelerin sayıları Sağlayıcılar sayfasındaki "Sahte modelleri gör" bağlantısında duruyor.
+- Yeni model formu fiyatı artık ikinci bir kaynakla kendisi karşılaştırıyor (#768). LiteLLM ile OpenRouter aynı fiyatı yazıyorsa kontrol kutusu çıkmıyor. Farklıysa iki fiyat yan yana görünüyor ve resmi sayfaya bakmam isteniyor.
 - Fiyat takibinin (#337) ilk parçasını yazdım. Sağlayıcının duyurduğu yeni fiyat artık günü gelince uygulanıyor. Fiyatın kendiliğinden mi güncelleneceğine yoksa bana mı sorulacağına karar veren kuralı da yazdım, gerekçesi ADR 0019'da. Kural henüz bir yerde çalışmıyor. Sırada değişikliklerin tablosu ve düzenli çalışan iş var.
 
 ## Sıradaki adım

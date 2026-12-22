@@ -65,6 +65,10 @@ Yeni model test durumunda eklenir, admin açana kadar kullanıcılar onu kullana
 
 Formun başında tür seçilir: Metin ya da Görsel. Görsel, LiteLLM'den geçen OpenAI modelidir ve token başına ücretlenir. Onda token sınırı, düşünme ayarı ve yetenek sorulmaz, fiyatta yalnızca okuma ve yazma ücreti vardır. fal.ai'nin görsel başına ücretlenen görseli ve video henüz eklenemiyor.
 
+### Fiyat kontrolü
+
+Tanınan modelin fiyatı LiteLLM'in listesinden dolar. Panel aynı modelin fiyatını OpenRouter'dan da okur. İkisi aynıysa bunu yazar ve başka bir şey sormaz. Farklıysa farklı ücretleri yan yana gösterir ve resmi sayfaya bakıldığını işaretlemeyi ister. Model OpenRouter'da yoksa, OpenRouter'a ulaşılamazsa ya da fiyat elle değiştirilirse de aynı kutu çıkar.
+
 ### Boyut tablosu
 
 Görsel modelinin her oran (kare, yatay, dikey) ve kalite (düşük, orta) için bir satırı vardır. Satırda sağlayıcıya giden boyut ve görselin token'ı yazar. Görselin tutarı bu token'dan hesaplanır, kullanıcıya gösterilen tutar ve ayrılan kredi de buradan çıkar. Modelin sayfası her satırın bir görselde ne tutacağını gösterir. "Tabloyu düzenle" bütün tabloyu birlikte kaydeder.
@@ -191,6 +195,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/model-details.tsx` | Modelin bilgilerini gösteren kartlar |
 | `components/model-status.tsx` | Açma düğmesi ve kapatma menüsü |
 | `components/add-model.tsx` | Ekleme formu |
+| `components/filled-price.tsx` | Listeden dolan fiyat ve ikinci kaynakla karşılaştırması |
 | `components/model-form.tsx` | Ekleme ve düzenleme formlarının ortak parçaları |
 | `components/edit-model.tsx` | Düzenleme formu |
 | `components/text-field.tsx` | Başlığı, açıklaması ve hatası olan yazı ve seçim alanları |
