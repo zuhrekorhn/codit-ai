@@ -1,6 +1,6 @@
 # usage servisi
 
-Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Yöneticinin panelden yaptığı denemeleri ("Dene") de kaydediyor (#406, #407). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de panelin okuyacağı üç uç var: harcama özeti (`GET /v1/admin/usage/summary`, #430), istek kayıtları (`GET /v1/admin/usage/requests`, #431) ve cevap süreleri (`GET /v1/admin/usage/performance`, #335). Hepsini yalnızca admin çağırabilir.
+Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Yöneticinin panelden yaptığı denemeleri ("Dene") de kaydediyor (#406, #407). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de panelin okuyacağı dört uç var: harcama özeti (`GET /v1/admin/usage/summary`, #430), istek kayıtları (`GET /v1/admin/usage/requests`, #431), cevap süreleri (`GET /v1/admin/usage/performance`, #335) ve kullanıcıya göre kullanım (`GET /v1/admin/usage/workspaces`, #335). Hepsini yalnızca admin çağırabilir.
 
 ## Sorumluluk
 Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporlarını sunar. Mesaj içeriği görmez.
@@ -51,6 +51,16 @@ SQL'i `adapters/usage_reports.py`, hesabı `domain/usage_summary.py` dosyasında
 - Her sorgunun 1,5 saniyelik sınırı var. Panel cevabı 5 saniye bekliyor, vazgeçtiği sorgunun veritabanında sürmesini istemiyorum. Sınır aşılırsa uç `range_too_slow` döner. Kayıtlar çoğalıp bu sık görülürse süreleri günlük özete almam gerekir.
 
 SQL'i `adapters/performance_reports.py` dosyasında, denemeleri `tests/test_performance_api.py` dosyasında.
+
+## Kullanıcıya göre kullanım
+
+`GET /v1/admin/usage/workspaces?from=2026-12-01&to=2026-12-18` en çok istek yapan 50 üyeyi döner (#335). Geri kalan üyeler, misafirler ve silinmiş hesaplar birer toplamdır.
+
+- Çalışma alanının kimliğini dönen tek uç budur. Adı `account` bilir, panel ona sorar.
+- Sayılar günlük özetten okunur, bütün satırların toplamı harcama özetine eşittir.
+- Silinen hesabın geç gelen kaydı en fazla bir saat kendi kimliğiyle durur. Sorgu `tbl_deleted_accounts`'a da baktığı için o kayıt burada hemen "silinmiş hesaplar" toplamına girer.
+
+SQL'i `adapters/workspace_reports.py` dosyasında, denemeleri `tests/test_workspace_usage_api.py` dosyasında.
 
 ## İstek kayıtları
 

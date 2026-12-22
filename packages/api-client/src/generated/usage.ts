@@ -46,6 +46,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/usage/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kullanıcıya göre kullanım (admin)
+         * @description Panelin Analitik sayfası kullanır. En çok istek yapan 50 üye tek tek, geri kalanı other_members'ta toplu döner. Misafirler ve silinmiş hesaplar kimliksiz birer toplamdır. Yönetici denemeleri girmez. Bütün satırların toplamı aynı aralığın özetindeki request_count ve failed_count'a, tutarların toplamı total_cost ile admin_cost'un farkına eşittir.
+         */
+        get: operations["adminListWorkspaceUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/usage/requests": {
         parameters: {
             query?: never;
@@ -181,6 +201,28 @@ export interface components {
             failures: components["schemas"]["FailureCount"][];
             /** @description Kullanıcının durdurduğu cevaplar. Süreye girmezler. */
             cancelled_count: number;
+        };
+        UsageCounts: {
+            /** @description Hata verenler dahil istek sayısı. */
+            request_count: number;
+            /** @description request_count içindeki hata veren istekler. */
+            failed_count: number;
+            /** @description Bize maliyeti, USD mikro-cent. */
+            total_cost: number;
+        };
+        WorkspaceUsage: {
+            /** @description En çok istek yapan üyeler, en çok yapan üstte. */
+            members: (components["schemas"]["UsageCounts"] & {
+                /** Format: uuid */
+                workspace_id: string;
+            })[];
+            /** @description Listeye girmeyen üyelerin toplamı. */
+            other_members: components["schemas"]["UsageCounts"] & {
+                /** @description Listeye girmeyen üyelerin sayısı. */
+                member_count: number;
+            };
+            trial: components["schemas"]["UsageCounts"];
+            deleted: components["schemas"]["UsageCounts"];
         };
         /** @description Bir kullanım kaydı. */
         UsageRequest: {
@@ -405,6 +447,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsagePerformance"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminListWorkspaceUsage: {
+        parameters: {
+            query: {
+                /** @description Aralığın ilk günü, İstanbul saatine göre. */
+                from: components["parameters"]["From"];
+                /** @description Aralığın son günü, İstanbul saatine göre. Bu gün de aralığa dahildir. */
+                to: components["parameters"]["To"];
+                /** @description Bu modellerin kayıtları hiç sayılmaz ve listelenmez. Panel sahte modelleri ayırmak için kullanır, usage hangi modelin sahte olduğunu bilmez. Modeli belli olmayan kayıtlar kalır. Birden fazla model için parametre tekrarlanır. */
+                exclude_model_id?: components["parameters"]["ExcludeModelId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Üyeler, misafirler ve silinmiş hesaplar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceUsage"];
                 };
             };
             401: components["responses"]["Unauthenticated"];

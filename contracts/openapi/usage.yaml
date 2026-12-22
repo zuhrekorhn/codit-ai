@@ -9,8 +9,10 @@ info:
     Uçlar yalnızca okur. Kayıtlar olaylarla yazılır, onları değiştiren bir uç yoktur.
     Uçlar kullanıcı token'ı ister ve roles içinde admin arar, yoksa 403 döner.
 
-    Cevaplarda mesaj içeriği, kullanıcı kimliği, çalışma alanı kimliği ve mesaj kimliği
-    yoktur. Modelin yalnızca kimliği döner, adını panel model servisinden (adminListModels) alır.
+    Cevaplarda mesaj içeriği, kullanıcı kimliği ve mesaj kimliği yoktur. Çalışma alanının
+    kimliği yalnızca adminListWorkspaceUsage'da döner, panel sahibinin adını account
+    servisinden (adminListWorkspaces) alır. Modelin de yalnızca kimliği döner, adını panel model
+    servisinden (adminListModels) alır.
 
     Bir kayıt ve ücretli çağrılar:
     - Bir kayıt, kullanıcının bir isteği ya da yöneticinin panelden yaptığı bir denemedir
@@ -105,6 +107,31 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/UsagePerformance" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/usage/workspaces:
+    get:
+      operationId: adminListWorkspaceUsage
+      summary: Kullanıcıya göre kullanım (admin)
+      description: >
+        Panelin Analitik sayfası kullanır. En çok istek yapan 50 üye tek tek, geri kalanı
+        other_members'ta toplu döner. Misafirler ve silinmiş hesaplar kimliksiz birer toplamdır.
+        Yönetici denemeleri girmez. Bütün satırların toplamı aynı aralığın özetindeki
+        request_count ve failed_count'a, tutarların toplamı total_cost ile admin_cost'un farkına
+        eşittir.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/ExcludeModelId"
+      responses:
+        "200":
+          description: Üyeler, misafirler ve silinmiş hesaplar.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkspaceUsage" }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
@@ -332,6 +359,40 @@ components:
         models: { type: array, description: "Ölçümü olan modeller, en çok ölçülen üstte.", items: { $ref: "#/components/schemas/ModelSpeed" } }
         failures: { type: array, description: "Hatalar model ve nedene göre, en sık olan üstte.", items: { $ref: "#/components/schemas/FailureCount" } }
         cancelled_count: { type: integer, minimum: 0, description: Kullanıcının durdurduğu cevaplar. Süreye girmezler. }
+
+    UsageCounts:
+      type: object
+      required: [request_count, failed_count, total_cost]
+      properties:
+        request_count: { type: integer, minimum: 0, description: Hata verenler dahil istek sayısı. }
+        failed_count: { type: integer, minimum: 0, description: request_count içindeki hata veren istekler. }
+        total_cost: { type: integer, minimum: 0, description: "Bize maliyeti, USD mikro-cent." }
+
+    WorkspaceUsage:
+      type: object
+      required: [members, other_members, trial, deleted]
+      properties:
+        members:
+          type: array
+          maxItems: 50
+          description: En çok istek yapan üyeler, en çok yapan üstte.
+          items:
+            allOf:
+              - $ref: "#/components/schemas/UsageCounts"
+              - type: object
+                required: [workspace_id]
+                properties:
+                  workspace_id: { type: string, format: uuid }
+        other_members:
+          description: Listeye girmeyen üyelerin toplamı.
+          allOf:
+            - $ref: "#/components/schemas/UsageCounts"
+            - type: object
+              required: [member_count]
+              properties:
+                member_count: { type: integer, minimum: 0, description: Listeye girmeyen üyelerin sayısı. }
+        trial: { $ref: "#/components/schemas/UsageCounts" }
+        deleted: { $ref: "#/components/schemas/UsageCounts" }
 
     UsageRequest:
       type: object
