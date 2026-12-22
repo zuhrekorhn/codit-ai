@@ -31,6 +31,7 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> ModelApiSettings:
     monkeypatch.setenv("KEYCLOAK_ISSUER", "http://127.0.0.1:1/realms/codit")
     monkeypatch.setenv("LITELLM_URL", "http://127.0.0.1:1")
     monkeypatch.setenv("LITELLM_MODEL_KEY", "yok")
+    monkeypatch.setenv("LITELLM_PROVIDER_KEYS_KEY", "yazan")
     monkeypatch.setenv("MODEL_REDIS_URL", "redis://127.0.0.1:1")
     return ModelApiSettings(_env_file=None)
 
@@ -57,10 +58,21 @@ def litellm_transport() -> httpx2.AsyncBaseTransport | None:
 
 
 @pytest.fixture
+def provider_transport() -> httpx2.AsyncBaseTransport | None:
+    """Anahtarın denendiği sağlayıcıların yerine geçer. Verilmezse istek hata olur."""
+
+    def refuse(request: httpx2.Request) -> httpx2.Response:
+        raise AssertionError(f"Test gerçek sağlayıcıya gitmeye çalıştı: {request.url.host}")
+
+    return httpx2.MockTransport(refuse)
+
+
+@pytest.fixture
 def admin_app(
     settings: ModelApiSettings,
     empty_database_url: str,
     litellm_transport: httpx2.AsyncBaseTransport | None,
+    provider_transport: httpx2.AsyncBaseTransport | None,
 ) -> FastAPI:
     """Gerçek uygulama, tabloları açılmış boş bir PostgreSQL ile."""
     engine = create_engine(empty_database_url)
@@ -69,6 +81,7 @@ def admin_app(
     return create_app(
         settings.model_copy(update={"database_url": SecretStr(empty_database_url)}),
         litellm_transport=litellm_transport,
+        provider_transport=provider_transport,
     )
 
 

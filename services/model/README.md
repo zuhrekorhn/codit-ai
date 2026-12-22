@@ -23,7 +23,7 @@ Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla a
 uv run uvicorn --factory model_service.main:app_from_env --reload
 ```
 
-`.env`'de `MODEL_DATABASE_URL`, `MODEL_REDIS_URL`, `LITELLM_URL`, `LITELLM_MODEL_KEY`, `KEYCLOAK_URL` ve `KEYCLOAK_ISSUER` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
+`.env`'de `MODEL_DATABASE_URL`, `MODEL_REDIS_URL`, `LITELLM_URL`, `LITELLM_MODEL_KEY`, `LITELLM_PROVIDER_KEYS_KEY`, `KEYCLOAK_URL` ve `KEYCLOAK_ISSUER` olmalı, örnekleri `.env.example`'da. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor ve veritabanı isteyen uçlar `500` dönüyor.
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` adresi veritabanına ve Redis'e ulaşılıp ulaşılmadığını söyler, ulaşılamıyorsa `503` döner. Testler kökte `uv run pytest` ile çalışır.
 
@@ -92,6 +92,8 @@ Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{mode
 `PATCH /v1/admin/models/{model_id}` gönderilen alanları değiştirir. `/activate` ve `/deactivate` uçları modeli açar ve kapatır. Neyin değişebileceğini söyleyen kurallar `domain/model_change.py` dosyasında. Kuralda kullanılan model kapatılamaz, uç `409 model_in_use` döner.
 
 `POST /v1/admin/providers/{provider}/deactivate` bir sağlayıcının bütün aktif modellerini birlikte kapatır, `/activate` yalnızca birlikte kapatılanları geri açar. Uçlar `api/admin_providers.py`, kuralları `domain/provider_change.py` dosyasında. Modellerden biri bile kuralda kullanılıyorsa hiçbiri kapanmaz ve uç `409 provider_in_use` döner. Boyut tablosu hazır olmayan görsel modeli açılmaz ama diğerlerini durdurmaz.
+
+`PUT /v1/admin/providers/{provider}/key` sağlayıcının API anahtarını kaydeder, `DELETE` modellerini kapatıp anahtarı siler, `GET /v1/admin/providers` hangi sağlayıcının bağlı olduğunu söyler. Anahtar LiteLLM'in veritabanında şifreli durur, bizim veritabanımıza yazılmaz ve hiçbir cevapta geri dönmez. Kaydetmeden önce onu sağlayıcının ücretsiz model listesi ucunda deniyorum. Geçersiz anahtar çalışanın yerine geçmez. Adresler `adapters/provider_key_check.py` içinde sabittir. Yeni bir sağlayıcı eklemek için oraya, `domain/provider_key.py` listesine ve `infra/litellm/keys.py`'deki izinli uçlara satır eklenir.
 
 `GET /v1/admin/known-models` sağlayıcıların modellerini fiyatlarıyla döner, panel model ekleme formunu bununla dolduruyor. `adapters/litellm_known_models.py` LiteLLM'in iki listesini birleştirir: anahtarın açtığı modeller ve LiteLLM'in fiyat listesi. Fiyatlar float okunmaz ve yuvarlanmaz. Bilinmeyen ya da fiyat alanlarımıza sığmayan fiyat boş gelir.
 

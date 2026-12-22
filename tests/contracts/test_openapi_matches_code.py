@@ -83,6 +83,7 @@ def _model_app() -> FastAPI:
                 "MODEL_REDIS_URL": "redis://127.0.0.1:1",
                 "LITELLM_URL": "http://127.0.0.1:1",
                 "LITELLM_MODEL_KEY": "yok",
+                "LITELLM_PROVIDER_KEYS_KEY": "yok",
                 "KEYCLOAK_URL": "http://127.0.0.1:1",
                 "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
             }

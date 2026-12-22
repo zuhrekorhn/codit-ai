@@ -37,8 +37,16 @@ Veritabanı açılınca master key sağlayıcı anahtarlarını da değiştirebi
 
 - `model` ve `model-worker` `LITELLM_MODEL_KEY` ile bağlanıyor. Bu anahtar yalnızca metin ve görsel isteği gönderebiliyor, model listesini ve fiyat listesini okuyabiliyor.
 - `media-jobs` `LITELLM_MEDIA_JOBS_KEY` ile bağlanıyor. Bu anahtar yalnızca görsel isteği gönderebiliyor.
+- `model`'in API'si sağlayıcı anahtarlarını `LITELLM_PROVIDER_KEYS_KEY` ile yazıyor. Bu anahtar yalnızca dört sağlayıcının kaydına ulaşabiliyor, model çağıramıyor.
 - İzinli uçların listesi `infra/litellm/keys.py`'de. compose'daki `litellm-keys` adımı onları her açılışta kuruyor. `.env`'de değeri değişen anahtarın eskisini siliyor.
 - `model`'in anahtarının "yalnızca görüntüleyen yönetici" rolü var, çünkü fiyat listesinin tarihini veren uç bunu istiyor. Rol yeni bir uç açmıyor. Denedim, izinli listede olmayan bütün yönetim uçları `403` döndü.
+
+### Sağlayıcı anahtarının girilmesi (#746)
+- Anahtarı yalnızca admin girebiliyor. Kaydedilmeden önce sağlayıcının ücretsiz model listesi ucunda deneniyor. Sağlayıcı reddederse ya da ulaşılamazsa eski anahtar yerinde kalıyor.
+- Adresler kodda sabit ve yönlendirme izlenmiyor. LiteLLM'in kendi deneme ucunu kullanmadım, çünkü o modele ücretli bir istek gönderiyor.
+- Anahtar hiçbir cevapta, log'da ve denetim kaydında yer almıyor, son haneleri de yazılmıyor. Bir test bunu işaretli bir anahtarla dört ayrı durumda deniyor.
+- Denetim kaydı değişiklikten önce yazılıyor. LiteLLM anahtarı değiştirip cevabı yolda kaybolursa değişikliğin kaydı yine kalıyor.
+- Kaldırırken önce sağlayıcının modelleri kapanıyor, sonra anahtar siliniyor. Modellerden biri bir kuraldaysa hiçbir şey değişmiyor.
 
 ### Harcama tavanı
 - Asıl tavanı sağlayıcının panelindeki aylık limit koyacaktı. O panele erişimim yok, elimde yalnızca API anahtarı var. Bu yüzden limiti ben ayarlayamıyorum ve ona güvenmiyorum.

@@ -27,7 +27,9 @@ HIDDEN = "[gizlendi]"
 # "input_tokens" gibi sayı alanları gizlenmez.
 SENSITIVE_KEYS = frozenset(
     {
+        "api_key",
         "authorization",
+        "credential_values",
         "content",
         "email",
         "ip",
@@ -39,6 +41,7 @@ SENSITIVE_KEYS = frozenset(
         "phone",
         "prompt",
         "revised_prompt",
+        "secret",
         "text",
         "title",
         "token",

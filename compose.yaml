@@ -324,6 +324,7 @@ services:
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
       LITELLM_URL: http://litellm:4000
       LITELLM_MODEL_KEY: ${LITELLM_MODEL_KEY:?.env dosyasında LITELLM_MODEL_KEY yok}
+      LITELLM_PROVIDER_KEYS_KEY: ${LITELLM_PROVIDER_KEYS_KEY:?.env dosyasında LITELLM_PROVIDER_KEYS_KEY yok}
       MODEL_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       MODEL_DB_MAX_CONNECTIONS: ${MODEL_DB_MAX_CONNECTIONS:-15}
       MODEL_EVAL_RUN_LIMIT: ${MODEL_EVAL_RUN_LIMIT:-200000000}
@@ -803,6 +804,7 @@ services:
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?.env dosyasında LITELLM_MASTER_KEY yok}
       LITELLM_MODEL_KEY: ${LITELLM_MODEL_KEY:?.env dosyasında LITELLM_MODEL_KEY yok}
+      LITELLM_PROVIDER_KEYS_KEY: ${LITELLM_PROVIDER_KEYS_KEY:?.env dosyasında LITELLM_PROVIDER_KEYS_KEY yok}
       LITELLM_MEDIA_JOBS_KEY: ${LITELLM_MEDIA_JOBS_KEY:?.env dosyasında LITELLM_MEDIA_JOBS_KEY yok}
     volumes:
       - ./infra/litellm/keys.py:/app/keys.py:ro

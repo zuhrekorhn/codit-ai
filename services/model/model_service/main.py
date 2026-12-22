@@ -25,11 +25,14 @@ from model_service.adapters.eval_sets import FileEvalSets
 from model_service.adapters.litellm import LiteLLMGateway
 from model_service.adapters.litellm_images import LiteLLMImages
 from model_service.adapters.litellm_known_models import LiteLLMKnownModels
+from model_service.adapters.litellm_provider_keys import LiteLLMProviderKeys
 from model_service.adapters.managed_models import SqlManagedModels
 from model_service.adapters.managed_prices import SqlManagedPrices
 from model_service.adapters.managed_prompts import SqlManagedPrompts
 from model_service.adapters.managed_rules import SqlManagedRules
 from model_service.adapters.media_catalog import SqlMediaCatalog
+from model_service.adapters.provider_key_check import HttpProviderKeyCheck
+from model_service.adapters.provider_key_history import SqlProviderKeyHistory
 from model_service.adapters.spendings import RedisSpendings
 from model_service.adapters.system_prompts import SqlLivePrompt
 from model_service.adapters.tables import audit_logs
@@ -41,6 +44,7 @@ from model_service.api.admin_known_models import admin_known_models_router
 from model_service.api.admin_models import admin_models_router
 from model_service.api.admin_prices import admin_prices_router
 from model_service.api.admin_prompts import admin_prompts_router
+from model_service.api.admin_provider_keys import admin_provider_keys_router
 from model_service.api.admin_providers import admin_providers_router
 from model_service.api.admin_rules import admin_rules_router
 from model_service.api.completions import (
@@ -65,6 +69,7 @@ from model_service.application.manage_eval_runs import ManageEvalRuns
 from model_service.application.manage_models import ManageModels
 from model_service.application.manage_prices import ManagePrices
 from model_service.application.manage_prompts import ManagePrompts
+from model_service.application.manage_provider_keys import ManageProviderKeys
 from model_service.application.manage_rules import ManageRules
 from model_service.application.read_evals import ReadEvals
 from model_service.application.try_model import TryModel
@@ -77,11 +82,15 @@ SPENDING_CLOSE_SECONDS = 5.0
 
 
 def create_app(
-    settings: ModelApiSettings, *, litellm_transport: httpx2.AsyncBaseTransport | None = None
+    settings: ModelApiSettings,
+    *,
+    litellm_transport: httpx2.AsyncBaseTransport | None = None,
+    provider_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     """Uygulamayı verilen ayarlarla kurar. Dışarıdaki servislere ilk istekte bağlanır.
 
-    litellm_transport yalnızca testlerde verilir, LiteLLM'in yerine geçer.
+    litellm_transport ve provider_transport yalnızca testlerde verilir. LiteLLM'in ve anahtarın
+    denendiği sağlayıcıların yerine geçerler.
     """
     engine = create_engine(
         settings.database_url.get_secret_value(), max_connections=settings.db_max_connections
@@ -116,6 +125,12 @@ def create_app(
         settings.litellm_key.get_secret_value(),
         transport=litellm_transport,
     )
+    provider_keys = LiteLLMProviderKeys(
+        str(settings.litellm_url),
+        settings.litellm_provider_keys_key.get_secret_value(),
+        transport=litellm_transport,
+    )
+    provider_key_check = HttpProviderKeyCheck(provider_transport)
     catalog = SqlCatalog(engine)
 
     @asynccontextmanager
@@ -127,6 +142,8 @@ def create_app(
         await router_litellm.aclose()
         await admin_images.aclose()
         await known_models.aclose()
+        await provider_keys.aclose()
+        await provider_key_check.aclose()
         await claims.aclose()
         await cancellations.aclose()
         await spendings.aclose()
@@ -158,6 +175,13 @@ def create_app(
     manage_models = ManageModels(managed_models)
     app.include_router(admin_models_router(manage_models, try_model))
     app.include_router(admin_providers_router(manage_models))
+    app.include_router(
+        admin_provider_keys_router(
+            ManageProviderKeys(
+                provider_keys, provider_key_check, SqlProviderKeyHistory(engine), manage_models
+            )
+        )
+    )
     app.include_router(admin_known_models_router(ListKnownModels(known_models, managed_models)))
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))

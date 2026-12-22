@@ -8,6 +8,7 @@ AUDIT_TOPICS = {
         "model.deactivated",
         "model.image_options_changed",
     ),
+    "providers": ("provider.key_saved", "provider.key_removed", "provider.key_change_failed"),
     "prices": ("model.price_created", "model.price_deleted"),
     "rules": ("routing_rule.created", "routing_rule.updated", "routing_rule.deleted"),
     "prompts": ("system_prompt.created", "system_prompt.eval_noted", "system_prompt.published"),

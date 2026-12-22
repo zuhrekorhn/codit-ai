@@ -218,6 +218,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Panelden bağlanabilen sağlayıcıları ve anahtarı olup olmadığını döner (admin)
+         * @description Liste sabittir: OpenAI, Anthropic, Google ve DeepSeek. Anahtarın kendisi, bir parçası ya da özeti hiçbir cevapta dönmez. LiteLLM'e ulaşılamazsa 503 service_unavailable.
+         */
+        get: operations["adminListProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/providers/{provider}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["KeyProviderName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sağlayıcının API anahtarını kaydeder ya da değiştirir (admin)
+         * @description Anahtar kaydedilmeden önce sağlayıcının ücretsiz model listesi ucunda denenir. Sağlayıcı reddederse 422 provider_key_rejected, sorulamazsa 503 provider_unreachable döner. İki durumda da eski anahtar çalışmaya devam eder.
+         *     Anahtar yalnızca LiteLLM'de, şifreli saklanır (ADR 0010). Sağlayıcının adresi istekle değiştirilemez, api_key dışındaki her alan 422 alır. Kimin ne zaman değiştirdiği denetim kaydına provider.key_saved olarak yazılır, anahtarın hiçbir parçası yazılmaz. LiteLLM değişikliği kabul etmezse ayrıca provider.key_change_failed yazılır.
+         *     Sağlayıcının modelleri kendiliğinden açılmaz.
+         */
+        put: operations["adminSetProviderKey"];
+        post?: never;
+        /**
+         * Sağlayıcının modellerini kapatır ve anahtarını siler (admin)
+         * @description Önce adminDeactivateProvider'daki gibi aktif modeller kapanır. Modellerden biri bir kuralda kullanılıyorsa 409 provider_in_use döner ve hiçbir şey değişmez. Sonra anahtar LiteLLM'den silinir. Anahtar silinemezse 503 döner, modeller kapalı kalır ve istek yeniden denenebilir. Anahtar zaten yoksa da 200 döner.
+         *     Modeller, fiyatlar ve kullanım kayıtları silinmez. Anahtar sağlayıcının kendi sisteminde geçerli kalır, admin onu oradan da iptal etmelidir.
+         */
+        delete: operations["adminRemoveProviderKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/providers/{provider}/deactivate": {
         parameters: {
             query?: never;
@@ -1167,6 +1216,27 @@ export interface components {
             /** @description Boyut tablosu hazır olmadığı için açılamayan görsel modelleri. */
             skipped: string[];
         };
+        ProviderKeyInput: {
+            /**
+             * Format: password
+             * @description 16 ile 512 karakter arası. Yalnızca harf, rakam, nokta, tire ve alt çizgi. Baştaki ve sondaki boşluk silinir.
+             */
+            api_key: string;
+        };
+        ProviderConnection: {
+            /** @enum {string} */
+            provider: "openai" | "anthropic" | "google" | "deepseek";
+            /** @description LiteLLM'de kayıtlı anahtarı var. */
+            is_connected: boolean;
+            /**
+             * Format: date-time
+             * @description Anahtarın son kaydedildiği zaman.
+             */
+            connected_at: string | null;
+        };
+        ProviderConnectionList: {
+            items: components["schemas"]["ProviderConnection"][];
+        };
         /** @description provider_in_use hatası. Problem'e ek olarak kurallarda kullanılan modelleri taşır. */
         ProviderInUseProblem: components["schemas"]["Problem"] & {
             models: {
@@ -1888,6 +1958,7 @@ export interface components {
         /** @description Sürüm, ör. v3. */
         PromptVersion: string;
         ProviderName: "anthropic" | "openai" | "google" | "deepseek" | "fal" | "fake";
+        KeyProviderName: "openai" | "anthropic" | "google" | "deepseek";
         Limit: number;
         /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
         Cursor: string;
@@ -2251,6 +2322,102 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminListProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dört sağlayıcı, hep aynı sırada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderConnectionList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminSetProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["KeyProviderName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderKeyInput"];
+            };
+        };
+        responses: {
+            /** @description Anahtar kaydedildi. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderConnection"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Anahtar biçimsiz (validation_failed) ya da sağlayıcı reddetti (provider_key_rejected). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminRemoveProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["KeyProviderName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kapatılan modeller. skipped hep boştur. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderChange"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Sağlayıcının modelleri kurallarda kullanılıyor (provider_in_use). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProviderInUseProblem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -2847,8 +3014,8 @@ export interface operations {
                 from?: components["parameters"]["FromDay"];
                 /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
                 to?: components["parameters"]["ToDay"];
-                /** @description models modelin kendisi, prices fiyatları, rules yönlendirme kuralları, prompts sistem promptları, evals soru setleridir. */
-                topic?: "models" | "prices" | "rules" | "prompts" | "evals";
+                /** @description models modelin kendisi, providers sağlayıcıların API anahtarları, prices fiyatları, rules yönlendirme kuralları, prompts sistem promptları, evals soru setleridir. */
+                topic?: "models" | "providers" | "prices" | "rules" | "prompts" | "evals";
             };
             header?: never;
             path?: never;

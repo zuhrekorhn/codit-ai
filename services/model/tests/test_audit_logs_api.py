@@ -225,7 +225,8 @@ def test_her_islemin_bir_konusu_var() -> None:
     source = "".join(path.read_text(encoding="utf-8") for path in PACKAGE.rglob("*.py"))
     written = set(
         re.findall(
-            r'"((?:model|routing_rule|system_prompt|eval_run|eval_reading)\.[a-z_]+)"', source
+            r'"((?:model|provider|routing_rule|system_prompt|eval_run|eval_reading)\.[a-z_]+)"',
+            source,
         )
     )
 

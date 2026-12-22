@@ -45,6 +45,19 @@ KEYS = (
         ),
         VIEWER,
     ),
+    # Sağlayıcı anahtarını yazan tek anahtar. Model çağıramaz. Yalnızca dört sağlayıcının kaydına
+    # ulaşır, adlar model servisindeki KeyProvider ile aynıdır.
+    ServiceKey(
+        "provider-keys",
+        "LITELLM_PROVIDER_KEYS_KEY",
+        (
+            "/credentials",
+            "/credentials/openai",
+            "/credentials/anthropic",
+            "/credentials/google",
+            "/credentials/deepseek",
+        ),
+    ),
     ServiceKey("media-jobs", "LITELLM_MEDIA_JOBS_KEY", ("/v1/images/generations",)),
 )
 
