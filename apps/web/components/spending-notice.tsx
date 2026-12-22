@@ -24,7 +24,7 @@ export function SpendingNotice({ code, isGuest, question, onAuto, onNewChat }: P
   // Ekrandaki sayı eski olabilir, neden ona bakılarak yazılır.
   useEffect(() => void refresh(), [refresh]);
 
-  const { title, text, canSaveCredit } = explain(code, credits, isGuest);
+  const { title, text, canSaveCredit } = explain(code, credits, isGuest, onNewChat !== undefined);
   const save = () => question && saveDraft(question.key, question.text);
   return (
     <div role="alert" className="mb-2 flex flex-col gap-2 rounded-2xl border bg-card p-4 text-sm">
@@ -68,7 +68,12 @@ function Actions({ children }: { children: ReactNode }) {
 
 type Explanation = { title: string; text: string; canSaveCredit?: boolean };
 
-function explain(code: string, credits: Credits | null, isGuest: boolean): Explanation {
+function explain(
+  code: string,
+  credits: Credits | null,
+  isGuest: boolean,
+  hasHistory: boolean,
+): Explanation {
   // Dolan sınıra uzun mesaj takılır, üyenin kısa mesajı yine de sığabilir.
   const tomorrow = isGuest
     ? "Yarın yeniden yazabilirsin."
@@ -82,6 +87,14 @@ function explain(code: string, credits: Credits | null, isGuest: boolean): Expla
         text: "Yarın yeniden yazabilirsin.",
       };
     case "free_message_too_expensive":
+      // Sohbetin eski mesajları da modele gider. Yer kaplayan onlarsa kısaltmak işe yaramaz.
+      if (hasHistory) {
+        return {
+          title: "Bu sohbet ücretsiz kullanım için fazla uzun.",
+          text: "Yeni sohbette yaz ya da mesajını kısalt.",
+          canSaveCredit: true,
+        };
+      }
       return {
         title: "Bu mesaj ücretsiz kullanım için fazla uzun.",
         text: "Mesajını kısaltıp yeniden dene.",
