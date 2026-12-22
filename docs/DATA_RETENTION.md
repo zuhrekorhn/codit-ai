@@ -59,6 +59,8 @@ Kullanıcının mesajı cevap üretilsin diye OpenAI'a gidiyor. OpenAI bu mesajl
 
 OpenAI, hesap sahibi izin vermedikçe bu veriyi eğitimde kullanmıyor. Hesapta bu iznin açık olup olmadığını göremedim, çünkü panele erişimim yok. Mesajların denetim kaydına hiç yazılmaması için OpenAI'ın onayı gerekiyor. Avrupa'da saklama seçeneği var, Türkiye listede yok.
 
+Web araması gelince ([ADR 0017](adr/0017-web-aramasi.md)) aramalı cevaplar OpenAI'ın başka bir ucundan geçecek. O uç varsayılan olarak cevabı ayrıca saklıyor. Bu yüzden her istekte `store: false` göndereceğim. Yukarıdaki denetim kaydı bundan etkilenmiyor. Aranan sorgu metnini kendi tarafımda hiçbir yere yazmayacağım. OpenAI sorguyu kendi arama ortaklarına iletebilir, bunu aydınlatma metnine de yazmam gerekiyor.
+
 Kaynaklar (17 Aralık 2026'da baktım): [OpenAI'ın veri belgesi](https://developers.openai.com/api/docs/guides/your-data), [veri bölgeleri](https://developers.openai.com/api/docs/guides/data-residency).
 
 ## Neden bu süreler
