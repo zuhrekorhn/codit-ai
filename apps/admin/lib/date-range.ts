@@ -45,7 +45,7 @@ const before = ({ from, to }: DateRange): DateRange => ({
   to: addDays(from, -1),
 });
 
-function presetRange(preset: Preset, today: string): ChosenRange {
+export function presetRange(preset: Preset, today: string): ChosenRange {
   if (preset === "gecen-ay") return { preset, range: month(today, 1), previous: month(today, 2) };
   if (preset === "bu-ay") {
     const range = { from: month(today).from, to: today };

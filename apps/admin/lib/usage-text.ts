@@ -16,7 +16,9 @@ export function roundedUsdText(microCents: number, digits: number) {
 }
 
 // Bazı kayıtların tutarı öğrenilemediyse gerçek harcama yazandan yüksek olabilir.
-export function spentText({ total_cost: cost, unknown_cost_count: unknown }: UsageTotals) {
+type Spent = Pick<UsageTotals, "total_cost" | "unknown_cost_count">;
+
+export function spentText({ total_cost: cost, unknown_cost_count: unknown }: Spent) {
   if (unknown === 0) return shortUsdText(cost);
   if (cost === 0) return "Bilinmiyor";
   return atLeastText(cost, 2);
