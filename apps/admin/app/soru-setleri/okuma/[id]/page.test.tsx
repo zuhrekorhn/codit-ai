@@ -54,6 +54,7 @@ async function open(items: EvalReadingItem[], reply?: () => Response) {
     eval_set: "tr-tasks-v1",
     created_at: "2026-12-22T09:00:00Z",
     finished_at: null,
+    compared_runs: null,
     items,
   };
   servers.service = () => reply?.() ?? Response.json(reading);
