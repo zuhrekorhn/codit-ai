@@ -71,6 +71,25 @@ Okuduğum 40 soruda Luna `none` ile `low` 15'e 15 berabere kaldı. Terra, Luna `
 
 Son satırdaki puanları 17 Aralık 2026'da Artificial Analysis'in [Luna](https://artificialanalysis.ai/models/gpt-6-luna), [Terra](https://artificialanalysis.ai/models/gpt-6-1-terra) ve [Sol](https://artificialanalysis.ai/models/gpt-6-2-sol) sayfalarından aldım (Intelligence Index v5.0.2). O sınavlar daha çok uzun görevleri, yazılımı ve bilimi ölçüyor. Luna'nın geride kalması benim sonucumla aynı. Sol orada Terra'nın belirgin biçimde önünde, yani güçlü bir aday olarak duruyor.
 
+## 22 Aralık 2026: Terra ile Sol'un ikinci karşılaştırması
+
+`tr-tasks-v1` setindeki 60 soruyu iki modele de sordum. Düşünme ayarı `low`, sistem promptu v6 idi. Cevapları henüz okumadım, bu yüzden kazanan belli değil.
+
+| | Terra `low` | Sol `low` |
+|---|---|---|
+| 60 sorunun tutarı | 0,08 $ | 0,15 $ |
+| İlk metne kadar ortanca süre | 1,5 sn | 1,2 sn |
+
+Cevapları ayrıca üç modele `scripts/eval_judge.py` ile puanlattım. Hakem her çifti iki kez, cevapların yerini değiştirerek görüyor. İki seferde aynı cevabı seçmezse soruyu eşit sayıyorum.
+
+| Hakem | Terra'yı seçti | Sol'u seçti | Eşit | İlk setteki 40 okuma kararımla aynı | Tam tersi |
+|---|---|---|---|---|---|
+| Luna `low` | 12 | 24 | 24 | 17 | 6 |
+| Terra `low` | 8 | 27 | 25 | 15 | 6 |
+| Sol `low` | 12 | 38 | 10 | 21 | 12 |
+
+Üç hakem de Sol'u önde buldu, Terra bile kendini seçmedi. Ama son iki sütun hakemlerin benim kararlarımdan sık sık ayrıldığını gösteriyor. Bu yüzden hakemin sonucunu yalnızca bir işaret sayıyorum. Kazananı okuduğum kararlar belirleyecek.
+
 ## Kazanma kuralı ne kadar güvenilir
 
 Kuralı sınavdan sonra rakamla denedim.
