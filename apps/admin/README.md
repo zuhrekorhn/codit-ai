@@ -52,7 +52,7 @@ Panelin ilk sayfası. Seçilen günlerde ne kadar harcandığını, önceki dön
 - Tarih aralığı adreste durur. Hazır aralıklar `aralik`, elle yazılan tarihler `baslangic` ve `bitis` değerleriyle gelir. Günler Türkiye saatine göredir.
 - "Bu ay", geçen ayın aynı sayıda günüyle karşılaştırılır. Diğer aralıklar hemen önceki aynı uzunluktaki dönemle karşılaştırılır. Önceki dönemde kayıt yoksa yüzde yazmaz.
 - Tutarı öğrenilemeyen kayıt varsa harcama "En az" diye başlar.
-- Harcama toplanabilen üç parçaya ayrılır: üyeler, misafir ile hata ve tekrarlar, yönetici denemeleri. İstek başına tutarda yönetici denemeleri yoktur.
+- Harcama toplanabilen üç parçaya ayrılır: üyeler, misafir ile hata ve tekrarlar, denemeler ve kontroller. Sonuncusu panelden yapılan denemeler, soru setleri ve mesajın görsel isteyip istemediğine bakan küçük isteklerdir. İstek başına tutarda yönetici denemeleri yoktur.
 - Günlük harcama çubuk grafikte görünür. Bugünün çubuğu soluktur, çünkü gün sürüyor. Grafiği kütüphanesiz çizdim, tek seri için bir pakete gerek yok. "Tablo olarak göster" aynı günleri tabloya çevirir. Klavyede Tab grafiğe bir kez uğrar, günler arasında ok tuşlarıyla gezilir. Tek günlük aralıkta grafik çıkmaz.
 - Modellerin en pahalısı üsttedir. Yedeğe geçilen istekte iki modelin harcaması da cevabı veren modelin satırındadır. Model adları okunamazsa yerlerinde kimlikleri yazar.
 - Kayda girmeyen harcamalar sayfanın altında yazar.

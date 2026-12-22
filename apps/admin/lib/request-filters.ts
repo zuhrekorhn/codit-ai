@@ -19,6 +19,7 @@ export const PEOPLE: { key: string; name: string; value: Origin[] }[] = [
   { key: "silinmis", name: "Silinmiş hesaplar", value: ["deleted"] },
   { key: "yonetici", name: "Yönetici denemeleri", value: ["admin"] },
   { key: "soru-seti", name: "Soru setleri", value: ["eval"] },
+  { key: "yonlendirme", name: "Görsel isteği kontrolleri", value: ["route"] },
 ];
 
 // Adresteki adları: sonuc, model, kisi ve not.

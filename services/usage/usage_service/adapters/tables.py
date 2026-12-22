@@ -100,7 +100,7 @@ usage_records = Table(
         name="admin",
     ),
     CheckConstraint(
-        "(source = 'admin') = (purpose IS NOT NULL) AND purpose IN ('try', 'eval')",
+        "(source = 'admin') = (purpose IS NOT NULL) AND purpose IN ('try', 'eval', 'route')",
         name="purpose",
     ),
     CheckConstraint("status = 'failed' OR model_id IS NOT NULL", name="model"),
