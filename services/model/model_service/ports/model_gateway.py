@@ -3,7 +3,7 @@
 from collections.abc import AsyncGenerator, Sequence
 from typing import Protocol
 
-from model_service.domain.completion import ChatMessage, Finished, TextChunk
+from model_service.domain.completion import ChatMessage, StreamPart
 from model_service.domain.selection import ReasoningEffort
 
 
@@ -15,10 +15,15 @@ class ModelGateway(Protocol):
         messages: Sequence[ChatMessage],
         max_output_tokens: int,
         reasoning_effort: ReasoningEffort | None,
-    ) -> AsyncGenerator[TextChunk | Finished]:
+        max_searches: int = 0,
+    ) -> AsyncGenerator[StreamPart]:
         """Cevabı parça parça verir. Son parça her zaman Finished olur.
 
         reasoning_effort None ise ayar sağlayıcıya hiç gönderilmez. "none" ise gönderilir.
+
+        max_searches 0'dan büyükse model internette arayabilir, en çok bu kadar arama yapar.
+        O zaman metnin arasında SearchStep ve WebSource parçaları da gelir. Aynı kaynak birden
+        çok kez gelebilir.
 
         Başka türlü biten cevap ProviderError fırlatır. Çağıran akışı contextlib.aclosing ile
         açar. Yarıda bırakılan akış o zaman hemen kapanır ve sağlayıcı boşuna yazmaz.

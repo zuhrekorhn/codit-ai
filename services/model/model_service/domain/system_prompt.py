@@ -11,6 +11,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from model_service.domain.pricing import (
     SEARCH_PROMPT_TOKENS,
@@ -22,6 +23,7 @@ _LABEL = re.compile(r"v([1-9][0-9]*)")
 
 # Arama bölümünde bugünün tarihinin yazılacağı yer.
 DATE_PLACEHOLDER = "{tarih}"
+PROMPT_TIMEZONE = ZoneInfo("Europe/Istanbul")
 # Yazılışı en uzun tarih. Bölüm bununla sayılır, gerçek tarih girince payı aşmaz.
 LONGEST_DATE = "30 Ağustos 2028 Çarşamba"
 _MONTHS = [
@@ -49,11 +51,16 @@ class SystemPrompt:
     search_text: str | None = None
 
 
-def with_search(prompt: SystemPrompt, today: date) -> SystemPrompt:
-    """Arama açıkken modele giden metin. Kullanım kaydında v3+search diye görünür."""
+def with_search(prompt: SystemPrompt, now: datetime) -> SystemPrompt:
+    """Arama açıkken modele giden metin. Kullanım kaydında v3+search diye görünür.
+
+    Gün İstanbul saatine göredir.
+    """
     if prompt.search_text is None:
         raise ValueError(f"{prompt.version} has no search section")
-    section = prompt.search_text.replace(DATE_PLACEHOLDER, date_text(today))
+    section = prompt.search_text.replace(
+        DATE_PLACEHOLDER, date_text(now.astimezone(PROMPT_TIMEZONE).date())
+    )
     return SystemPrompt(f"{prompt.version}+search", f"{prompt.text}\n\n{section}")
 
 

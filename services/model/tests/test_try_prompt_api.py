@@ -2,14 +2,15 @@
 
 import json
 import uuid
+from pathlib import Path
 from typing import Any
 
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import Engine, create_engine, func, select, update
 
-from model_service.adapters.tables import outbox
+from model_service.adapters.tables import model_prices, models, outbox
 from model_service.seed import FAKE_IMAGE_MODEL_ID, FAKE_MODEL_ID
 
 pytestmark = pytest.mark.usefixtures("seeded")
@@ -22,6 +23,9 @@ CHUNKS: list[dict[str, Any]] = [
 ]
 
 
+SEARCH_STREAM = (Path(__file__).parent / "data" / "web_search_stream.sse").read_bytes()
+
+
 class FakeLiteLLM:
     """Listesinde fake-chat ve fake-image var, her soruya Merhaba der."""
 
@@ -32,6 +36,8 @@ class FakeLiteLLM:
         if request.url.path == "/v1/models":
             return httpx2.Response(200, json={"data": [{"id": "fake-chat"}, {"id": "fake-image"}]})
         self.sent.append(json.loads(request.content))
+        if request.url.path == "/v1/responses":
+            return httpx2.Response(200, content=SEARCH_STREAM)
         lines = "".join(f"data: {json.dumps(chunk)}\n\n" for chunk in CHUNKS)
         return httpx2.Response(200, content=(lines + "data: [DONE]\n\n").encode())
 
@@ -80,6 +86,53 @@ def test_kaydedilen_surum_yayina_girmeden_kendi_metniyle_denenir(
     # Deneme ücretlidir, usage'a gider. Sürüm yayına girmemiş olarak kalır.
     assert _tried_events(empty_database_url) == 1
     assert admin_client.get(f"{URL}/{version}").json()["is_live"] is False
+
+
+def _searching_version(client: TestClient) -> str:
+    body = {"text": "Kısa yaz.", "search_text": "Bugün {tarih}.", "note": "Arama"}
+    version: str = client.post(URL, json=body).json()["version"]
+    return version
+
+
+def _price_search(engine: Engine) -> None:
+    with engine.begin() as connection:
+        connection.execute(update(model_prices).values(web_search_per_call=1_000_000))
+        connection.execute(
+            update(models).where(models.c.id == FAKE_MODEL_ID).values(provider="openai")
+        )
+
+
+def test_aramali_deneme_arama_bolumunu_ve_bugunun_tarihini_gonderir(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+) -> None:
+    _price_search(engine)
+    version = _searching_version(admin_client)
+    ask = {"model_id": str(FAKE_MODEL_ID), "question": "Dolar kaç TL?", "web_search": True}
+
+    body = admin_client.post(f"{URL}/{version}/try", json=ask).json()
+
+    (sent,) = litellm.sent
+    assert sent["instructions"].startswith("Kısa yaz.\n\nBugün ")
+    assert "{tarih}" not in sent["instructions"]
+    assert sent["max_tool_calls"] == 2
+    assert body["error"] is None
+    assert body["usage"]["web_search_calls"] == 2
+    # İki aramanın ücreti token'ların tutarına eklenir.
+    assert body["cost"] > 2_000_000
+
+
+def test_arama_bolumu_ya_da_fiyati_yoksa_aramali_deneme_reddedilir(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+) -> None:
+    ask = {"model_id": str(FAKE_MODEL_ID), "question": "Selam", "web_search": True}
+    no_price = admin_client.post(f"{URL}/{_searching_version(admin_client)}/try", json=ask)
+    _price_search(engine)
+    no_section = admin_client.post(f"{URL}/v1/try", json=ask)
+
+    for response in (no_price, no_section):
+        assert _code(response) == (422, "validation_failed")
+        assert [error["field"] for error in response.json()["errors"]] == ["web_search"]
+    assert litellm.sent == []
 
 
 def test_gorsel_modeliyle_denenmez(admin_client: TestClient, litellm: FakeLiteLLM) -> None:

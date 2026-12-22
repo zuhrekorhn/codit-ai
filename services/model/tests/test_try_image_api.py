@@ -130,6 +130,7 @@ def test_gorsel_modeli_en_ucuz_satirla_denenir(
         "reasoning_tokens": None,
         "counted_by_gateway": False,
         "estimated_from_catalog": False,
+        "web_search_calls": 0,
     }
     # 34 x 500.000.000 + 272 x 3.000.000.000 = 833.000.000.000, 1 milyona bölünür.
     assert body["cost"] == 833_000

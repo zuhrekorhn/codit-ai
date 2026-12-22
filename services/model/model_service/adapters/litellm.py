@@ -3,6 +3,8 @@
 Cevap OpenAI biçiminde gelir: her satır "data: {...}" ile başlar, sonuncusu "data: [DONE]" olur.
 LiteLLM yarıda kopan cevaptan sonra da [DONE] gönderir. Bu yüzden cevap yalnızca bitiş nedeni
 geldiyse ve hata satırı yoksa tamamlanmış sayılır.
+
+Aramalı cevap başka bir uçtan gelir, onu adapters/litellm_responses.py okur.
 """
 
 import logging
@@ -13,12 +15,19 @@ import httpx2
 from codit_platform.http_client import CircuitOpenError, ServiceClient, ServiceUnavailableError
 from pydantic import BaseModel, ValidationError
 
+from model_service.adapters.litellm_responses import (
+    RESPONSES_PATH,
+    responses_body,
+    responses_parts,
+)
+from model_service.adapters.sse_lines import sse_data
 from model_service.domain.completion import (
     ChatMessage,
     Finished,
     FinishReason,
     ProviderError,
     ProviderErrorKind,
+    StreamPart,
     TextChunk,
 )
 from model_service.domain.selection import ReasoningEffort
@@ -177,23 +186,23 @@ class LiteLLMGateway:
         messages: Sequence[ChatMessage],
         max_output_tokens: int,
         reasoning_effort: ReasoningEffort | None,
-    ) -> AsyncGenerator[TextChunk | Finished]:
-        body = _request_body(model, system_prompt, messages, max_output_tokens, reasoning_effort)
-        finish_reason: str | None = None
-        usage: TokenUsage | None = None
+        max_searches: int = 0,
+    ) -> AsyncGenerator[StreamPart]:
+        settings = (model, system_prompt, messages, max_output_tokens, reasoning_effort)
+        if max_searches:
+            path, read = RESPONSES_PATH, responses_parts
+            body = responses_body(*settings, max_searches)
+        else:
+            path, read = "/v1/chat/completions", _chat_parts
+            body = _request_body(*settings)
         try:
-            async with self._client(model).stream(
-                "POST", "/v1/chat/completions", json=body
-            ) as response:
+            async with self._client(model).stream("POST", path, json=body) as response:
                 if response.status_code != 200:
                     raise _status_error(response.status_code)
-                async for chunk in _chunks(response):
-                    if chunk.usage is not None:
-                        usage = chunk.usage.to_domain()
-                    for choice in chunk.choices:
-                        finish_reason = choice.finish_reason or finish_reason
-                        if choice.delta.content:
-                            yield TextChunk(choice.delta.content)
+                async for part in read(response):
+                    yield part
+                    if isinstance(part, Finished):
+                        return
         except CircuitOpenError as error:
             raise ProviderError("circuit_open", "circuit_open", may_be_billed=False) from error
         except ServiceUnavailableError as error:
@@ -201,9 +210,7 @@ class LiteLLMGateway:
             raise network_error(error.__cause__ or error) from error
         except httpx2.TransportError as error:
             raise network_error(error) from error
-        if finish_reason is None:
-            raise ProviderError("unfinished", "interrupted")
-        yield Finished(_FINISH_REASONS.get(finish_reason, "stop"), usage)
+        raise ProviderError("unfinished", "interrupted")
 
     def _client(self, model: str) -> ServiceClient:
         """Her modelin ayrı istemcisi, yani ayrı devre kesicisi vardır.
@@ -262,13 +269,22 @@ def network_error(error: BaseException) -> ProviderError:
     return ProviderError(type(error).__name__, kind, may_be_billed=not not_sent)
 
 
+async def _chat_parts(response: httpx2.Response) -> AsyncIterator[StreamPart]:
+    finish_reason: str | None = None
+    usage: TokenUsage | None = None
+    async for chunk in _chunks(response):
+        if chunk.usage is not None:
+            usage = chunk.usage.to_domain()
+        for choice in chunk.choices:
+            finish_reason = choice.finish_reason or finish_reason
+            if choice.delta.content:
+                yield TextChunk(choice.delta.content)
+    if finish_reason is not None:
+        yield Finished(_FINISH_REASONS.get(finish_reason, "stop"), usage)
+
+
 async def _chunks(response: httpx2.Response) -> AsyncIterator[_Chunk]:
-    async for line in _lines(response):
-        if not line.startswith(b"data:"):
-            continue
-        data = line.removeprefix(b"data:").strip()
-        if data == b"[DONE]":
-            return
+    async for data in sse_data(response):
         try:
             chunk = _Chunk.model_validate_json(data)
         except ValidationError:
@@ -277,18 +293,3 @@ async def _chunks(response: httpx2.Response) -> AsyncIterator[_Chunk]:
         if chunk.error is not None:
             raise ProviderError("stream_error", "interrupted")
         yield chunk
-
-
-async def _lines(response: httpx2.Response) -> AsyncIterator[bytes]:
-    """Cevabı yalnızca \\n ile böler.
-
-    httpx2'nin aiter_lines'ı U+2028 gibi karakterlerde de böler. Bu karakterler cevabın
-    metninde olduğu gibi geçebilir ve JSON ortadan kesilirdi.
-    """
-    buffer = b""
-    async for part in response.aiter_bytes():
-        *lines, buffer = (buffer + part).split(b"\n")
-        for line in lines:
-            yield line
-    if buffer:
-        yield buffer

@@ -181,8 +181,30 @@ test("sürüm yalnızca kapalı olmayan metin modelleriyle ve yazılan soruyla d
 
   const request = send.mock.calls[0]![0];
   expect(new URL(request.url).pathname).toBe("/api/v1/admin/system-prompts/v2/try");
-  expect(await request.json()).toEqual({ model_id: "m4", question: "Liste nasıl ters döner?" });
+  expect(await request.json()).toEqual({
+    model_id: "m4",
+    question: "Liste nasıl ters döner?",
+    web_search: false,
+  });
   expect(tried.getByText("Liste ters çevrilir.")).toBeTruthy();
+});
+
+test("arama bölümü olan sürüm aramayla denenir, modelde arama yoksa nedeni yazılır", async () => {
+  send.mockResolvedValue(problem(422, "validation_failed"));
+  await open("v2", [{ ...DRAFT, search_text: "Bugün {tarih}.", search_tokens: 28 }, LIVE]);
+
+  const tried = within(card("Dene"));
+  fireEvent.click(tried.getByRole("checkbox", { name: "İnternette arama açık olsun" }));
+  await act(async () => fireEvent.click(tried.getByRole("button", { name: "Dene" })));
+
+  expect(await send.mock.calls[0]![0].json()).toMatchObject({ web_search: true });
+  expect(tried.getByText(/fiyatına arama ücreti girilmişse/)).toBeTruthy();
+});
+
+test("arama bölümü olmayan sürümde aramayla deneme seçeneği yoktur", async () => {
+  await open("v2");
+
+  expect(within(card("Dene")).queryByRole("checkbox")).toBeNull();
 });
 
 test("deneme ucu sürümü ya da modeli bulamazsa nedeni yazılır", async () => {

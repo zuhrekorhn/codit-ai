@@ -48,6 +48,7 @@ const usage = {
   reasoning_tokens: 40,
   counted_by_gateway: false,
   estimated_from_catalog: false,
+  web_search_calls: 0,
 };
 
 test("denemenin tutarı ve token'ları gösterilir", async () => {

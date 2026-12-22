@@ -32,6 +32,7 @@ from model_service.domain.completion import (
     Finished,
     ProviderError,
     ProviderErrorKind,
+    StreamPart,
     TextChunk,
 )
 from model_service.domain.history import ContextTooLongError
@@ -170,7 +171,8 @@ class FakeGateway:
         messages: Sequence[ChatMessage],
         max_output_tokens: int,
         reasoning_effort: ReasoningEffort | None,
-    ) -> AsyncGenerator[TextChunk | Finished]:
+        max_searches: int = 0,
+    ) -> AsyncGenerator[StreamPart]:
         again = model in [name for name, _ in self.calls]
         script = self._second.get(model, self._scripts[model]) if again else self._scripts[model]
         self.system_prompts.append(system_prompt)
@@ -1023,7 +1025,7 @@ async def test_harcama_istekten_once_ve_cevap_bitince_yazilir() -> None:
     saved_at_call: list[int] = []
 
     class Gateway(FakeGateway):
-        def stream(self, *args: Any) -> AsyncGenerator[TextChunk | Finished]:
+        def stream(self, *args: Any) -> AsyncGenerator[StreamPart]:
             saved_at_call.append(len(spendings.saved))
             return super().stream(*args)
 

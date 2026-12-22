@@ -14,6 +14,7 @@ export function spendingText({ cost, usage }: Pick<TryResult, "cost" | "usage">,
   return [
     `Bu deneme katalogdaki fiyata göre ${guessed ? "tahminen " : ""}${usdText(cost)} tuttu.`,
     `Giriş ${tokenCountText(input)}, çıkış ${tokenCountText(output)} token.`,
+    usage.web_search_calls > 0 && `İnternette ${usage.web_search_calls} arama yaptı.`,
     fromCatalog
       ? "Sağlayıcı token sayısını göndermedi, sayılar boyut tablosundan geldi."
       : !isImage && thinkingText(guessed, reasoning),

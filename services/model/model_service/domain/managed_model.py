@@ -112,18 +112,21 @@ WEB_SEARCH = "web_search"
 SEARCH_PROVIDERS: frozenset[Provider] = frozenset({"openai"})
 
 
-def search_fits(
-    kind: ModelKind, provider: Provider, capabilities: Collection[str], amounts: PriceAmounts
-) -> bool:
-    """Arama yeteneği bu modelde olabilir mi? Yeteneği olmayan model her zaman uyar.
+def can_search(kind: ModelKind, provider: Provider, amounts: PriceAmounts) -> bool:
+    """Bu modelde arama açılabilir mi?
 
     Fiyatı olmayan aramanın ücreti maliyete girmezdi, bu yüzden fiyatsız açılamaz.
     """
-    if WEB_SEARCH not in capabilities:
-        return True
     return (
         kind == "text" and provider in SEARCH_PROVIDERS and amounts.web_search_per_call is not None
     )
+
+
+def search_fits(
+    kind: ModelKind, provider: Provider, capabilities: Collection[str], amounts: PriceAmounts
+) -> bool:
+    """Arama yeteneği bu modele uyuyor mu? Yeteneği olmayan model her zaman uyar."""
+    return WEB_SEARCH not in capabilities or can_search(kind, provider, amounts)
 
 
 @dataclass(frozen=True)

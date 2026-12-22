@@ -83,17 +83,19 @@ export async function tryPrompt(
   version: string,
   modelId: string,
   question: string,
+  webSearch: boolean,
 ): Promise<Tried> {
   try {
-    const { data, response } = await browserClient().POST(
+    const { data, error, response } = await browserClient().POST(
       "/v1/admin/system-prompts/{version}/try",
       {
         params: { path: { version } },
-        body: { model_id: modelId, question },
+        body: { model_id: modelId, question, web_search: webSearch },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       },
     );
     if (!data) {
+      if (error?.code === "validation_failed" && webSearch) return failed(NO_SEARCH_PRICE);
       const text = { ...NOT_TRIED, ...PROMPT_NOT_TRIED }[response.status] ?? UNKNOWN;
       return failed(text, response.status === 401);
     }
@@ -102,6 +104,9 @@ export async function tryPrompt(
     return failed(UNKNOWN);
   }
 }
+
+const NO_SEARCH_PRICE =
+  "Bu modelle arama denenemez. Arama yalnızca OpenAI'ın metin modelinde ve fiyatına arama ücreti girilmişse çalışır.";
 
 const PROMPT_NOT_TRIED: Record<number, string> = {
   404: "Sürüm ya da model bulunamadı. Sayfayı yenile.",

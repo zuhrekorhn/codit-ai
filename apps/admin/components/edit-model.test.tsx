@@ -243,6 +243,7 @@ const answered = (body: object = {}) =>
       reasoning_tokens: 40,
       counted_by_gateway: false,
       estimated_from_catalog: false,
+      web_search_calls: 0,
     },
     cost: 81_000,
     image: null,

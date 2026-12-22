@@ -130,6 +130,7 @@ def test_denemenin_tokenlari_ve_tutari_doner(
         "reasoning_tokens": 40,
         "counted_by_gateway": False,
         "estimated_from_catalog": False,
+        "web_search_calls": 0,
     }
     # Örnek modelin fiyatı 1 milyon token için giriş 3 $, çıkış 15 $ (seed.py).
     # 20 x 300 + 50 x 1.500 = 6.000 + 75.000. Düşünme çıkışın içindedir, ayrıca eklenmez.
