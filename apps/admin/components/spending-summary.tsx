@@ -15,6 +15,7 @@ import {
 } from "@/lib/usage-text";
 
 import { Card } from "./card";
+import { CostBars } from "./cost-bars";
 
 // previous null ise önceki dönem servisten okunamadı.
 // rangeParams: istek kayıtlarına giden bağlantılar aynı tarihleri açar.
@@ -97,28 +98,7 @@ function Parts({ totals }: { totals: UsageTotals }) {
   ];
   return (
     <Card title="Harcama nereye gitti?" note="Üç parçanın toplamı kayıtlı harcamaya eşittir.">
-      <ul role="list" className="flex flex-col gap-4">
-        {parts.map(({ name, note, cost }) => (
-          <li key={name}>
-            <div className="flex items-baseline justify-between gap-4">
-              <span className="font-medium">{name}</span>
-              <span className="text-right whitespace-nowrap tabular-nums">
-                {shortUsdText(cost)}{" "}
-                <span className="inline-block min-w-14 text-muted-foreground">
-                  {shareText(cost, total)}
-                </span>
-              </span>
-            </div>
-            <p className="text-muted-foreground">{note}</p>
-            <div aria-hidden className="mt-1.5 h-2 rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-primary"
-                style={{ width: `${total === 0 ? 0 : (cost / total) * 100}%` }}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
+      <CostBars parts={parts} total={total} />
     </Card>
   );
 }

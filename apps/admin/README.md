@@ -60,6 +60,16 @@ Panelin ilk sayfası. Seçilen günlerde ne kadar harcandığını, önceki dön
 - Kayda girmeyen harcamalar sayfanın altında yazar.
 - Servis okunamazsa 0 değil, hata görünür. Yalnızca önceki dönem okunamazsa sayfa yine açılır.
 
+## Maliyet
+
+Seçilen günlerde sağlayıcılara ne ödendiğinin dökümü (#334). Toplam Dashboard'dakiyle aynıdır, çünkü ikisi de aynı uçtan gelir.
+
+- Harcama ne için ödendiğine göre metin, görsel ve web araması olarak ayrılır. Modelin türü ve firması katalogdan okunur, `usage` bunları bilmez. Bu yüzden katalog okunamazsa yalnızca toplam, grafik ve model satırları görünür.
+- Web araması satırı yalnızca kullanıcı cevaplarındaki aramalardır. Yönetici denemesinin araması ayrı kaydedilmiyor, metnin içinde kalıyor.
+- Firma tablosundan bir firmaya basınca sayfa yalnızca onu gösterir. Diğer firmaların modelleri `exclude_model_id` ile çıkarılır, servis en çok 100 modeli çıkarabiliyor. Modeli belli olmayan kayıtlar hiçbir firmaya sayılmaz.
+- Yedeğe geçilen istekte ilk modelin tutarı da cevabı verenin satırındadır, tablolar bunu yazar.
+- Ay sonunda faturayla karşılaştırmak için ham kayıtları UTC ay sınırıyla toplamak gerekir. Özet Türkiye gününe göre tutulduğu için bu sayfadaki tutar ay sınırında üç saat kayar.
+
 ## Model eklemek
 
 Yeni model test durumunda eklenir, admin açana kadar kullanıcılar onu kullanamaz. Eklendikten sonra modelin sayfası açılır. Sağlayıcıdaki model adı yanlış yazıldıysa "Dene" bunu söyler, ad model açılmadan önce düzenleme formundan düzeltilebilir. Katalogdan model silinmez, yalnızca kapatılır.
@@ -172,6 +182,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 |---|---|
 | `app/page.tsx` | İlk adres. Admin'i Dashboard'a, giriş yapmamış kişiyi parola sayfasına yollar |
 | `app/dashboard/page.tsx` | Dashboard |
+| `app/maliyet/page.tsx` | Maliyet sayfası |
 | `app/istekler/page.tsx` | API istek kayıtları |
 | `app/modeller/page.tsx` | Model listesi |
 | `app/modeller/yeni/page.tsx` | Yeni model ekleme sayfası |
@@ -183,6 +194,8 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
 | `components/range-picker.tsx` | Raporun tarih aralığını seçen satır |
 | `components/spending-summary.tsx` | Dashboard'un sayıları ve harcamanın üç parçası |
+| `components/cost-summary.tsx` | Maliyetin toplamı ve ne için ödendiği |
+| `components/cost-tables.tsx` | Firmaya ve modele göre maliyet |
 | `components/daily-chart.tsx` | Günlük harcamanın grafiği ve tablosu |
 | `components/model-spending.tsx` | Harcamanın modellere göre dökümü |
 | `components/missing-spending.tsx` | Sayılara girmeyen harcamalar |
