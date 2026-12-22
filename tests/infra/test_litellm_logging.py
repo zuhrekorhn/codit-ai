@@ -40,8 +40,9 @@ def test_veritabanina_istek_ve_harcama_kaydi_yazilmaz() -> None:
     assert settings["disable_error_logs"] is True
     assert settings["disable_spend_updates"] is True
     assert settings["store_prompts_in_spend_logs"] is False
-    # Model ve ayar yalnızca dosyadan gelir. Liste silinirse LiteLLM hepsini veritabanından okur.
-    assert settings["supported_db_objects"] == []
+    # Veritabanından yalnızca fiyat listesinin yenilenme aralığı okunur. Liste silinirse LiteLLM
+    # modelleri ve bütün ayarları da veritabanından okur.
+    assert settings["supported_db_objects"] == ["model_cost_map"]
 
 
 def test_saglayici_anahtarlari_ayri_bir_anahtarla_sifrelenir() -> None:

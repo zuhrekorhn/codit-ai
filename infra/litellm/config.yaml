@@ -188,10 +188,12 @@ model_list:
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
-  # Veritabanında yalnızca sağlayıcı anahtarları durur. Modeller bu dosyadan okunur, veritabanına
-  # yazılmış bir model ya da ayar yok sayılır.
+  # Veritabanında sağlayıcı anahtarları ve fiyat listesinin yenilenme aralığı durur. Modeller bu
+  # dosyadan okunur, veritabanına yazılmış bir model ya da başka bir ayar yok sayılır.
   store_model_in_db: true
-  supported_db_objects: []
+  # model_cost_map silinirse fiyat listesi yalnızca LiteLLM açılırken yenilenir. Aralığı
+  # keys.py kurar.
+  supported_db_objects: [model_cost_map]
   encryption_algorithm: aes-256-gcm
   # Harcama, hata ve istek kaydı yazılmaz. Kullanımın kaydı usage'da, mesajın kendisi chat'te
   # şifreli durur. İkinci bir kopya burada açılmaz (ADR 0009, ADR 0010).

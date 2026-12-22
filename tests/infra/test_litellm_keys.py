@@ -162,3 +162,18 @@ def test_her_anahtar_yalnizca_kullanan_serviste_durur(variable: str, owners: set
     }
 
     assert found == owners
+
+
+def test_fiyat_listesi_belli_araliklarla_yenilenir(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[str, str, str]] = []
+
+    def call(method: str, path: str, key: str) -> int:
+        calls.append((method, path, key))
+        return 200 if len(calls) == 1 else 500
+
+    monkeypatch.setattr(keys, "call", call)
+    keys.schedule_price_list(MASTER)
+
+    assert calls == [("POST", "/schedule/model_cost_map_reload?hours=6", MASTER)]
+    with pytest.raises(keys.GatewayError, match="fiyat listesinin yenilenmesi"):
+        keys.schedule_price_list(MASTER)
