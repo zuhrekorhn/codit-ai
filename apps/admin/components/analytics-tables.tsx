@@ -11,6 +11,7 @@ import { tokenCountText } from "@/lib/token-count";
 import { shareText, shortUsdText } from "@/lib/usage-text";
 
 import { Card } from "./card";
+import { DownloadReport } from "./download-report";
 import { SimpleRow, SimpleTable } from "./simple-table";
 
 const LINK =
@@ -23,6 +24,7 @@ export function ModelReport({ rows, rangeParams }: { rows: ModelRow[]; rangePara
     <Card
       title="Modele göre"
       note="Süre, cevabın tamamının bitmesine kadar geçen süredir. Yedeğe geçen istekler modelin süresine girmez. Yavaş süre, ölçüm 20'den azsa yazmaz."
+      action={<DownloadReport report="model" name="Model" rangeParams={rangeParams} />}
     >
       <SimpleTable
         label="Modele göre tablo"
@@ -99,11 +101,12 @@ export function FailureReport({ failures, models, rangeParams }: FailuresProps) 
   );
 }
 
-export function UserReport({ rows }: { rows: UserRow[] }) {
+export function UserReport({ rows, rangeParams }: { rows: UserRow[]; rangeParams: Range }) {
   return (
     <Card
       title="Kullanıcıya göre"
-      note="En çok istek yapan 50 üye tek tek, geri kalanı toplu yazar."
+      note="En çok istek yapan 50 üye tek tek, geri kalanı toplu yazar. İndirdiğin dosyada üyelerin adı bulunur, hesabını silen olursa dosyayı senin silmen gerekir."
+      action={<DownloadReport report="kullanici" name="Kullanıcı" rangeParams={rangeParams} />}
     >
       <SimpleTable
         label="Kullanıcıya göre tablo"

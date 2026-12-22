@@ -89,6 +89,10 @@ Kaynaklar (14 Aralık 2026'da baktım): [ChatGPT hesap silme](https://help.opena
 
 26 Mart ile 3 yıl arasında `account`'ta yalnızca kullanıcının ve çalışma alanının numarası, hesabın açılış ve silinme zamanı ve onay geçmişi kalır. Bunlar silmenin yapıldığını gösteren kayıttır. Numaranın kime ait olduğu artık bulunamaz. Bunun karşılığında, 25 günden sonra "bu onayı şu kişi vermişti" de diyemem. Danışmana bunun yeterli olup olmadığını soracağım.
 
+### Panelden indirilen rapor
+
+Panelin Analitik sayfasından inen kullanıcı raporunda üyelerin adı var. Dosya yöneticinin bilgisayarında durduğu için hesap silinince ben onu silemem. Sayfa bunu indirme düğmesinin yanında söylüyor. Kimin rapor indirdiği kaydedilmiyor. İkinci bir yönetici eklenmeden ya da dışarıdan kullanıcı alınmadan önce bunu kaydetmeye karar vereceğim.
+
 ### Aynı e-postayla yeniden üye olmak
 
 Bunu yerel Keycloak'ta denedim (14 Aralık 2026).
