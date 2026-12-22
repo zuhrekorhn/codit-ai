@@ -105,6 +105,8 @@ def test_iki_adla_yazilan_model_tek_satirda_fiyatiyla_doner(admin_client: TestCl
                 },
                 "price_changes_at": None,
                 "has_off_peak_price": False,
+                "closes_at": None,
+                "successor": None,
                 "catalog_model_id": None,
             }
         ],
@@ -138,6 +140,27 @@ def test_saglayici_onekleri_ve_anahtarin_acmadigi_modeller(
     deepseek = found["deepseek/deepseek-chat"]
     assert deepseek["price"]["input_per_mtok"] == 100_000_000
     assert deepseek["has_off_peak_price"] is True
+
+
+def test_kapanan_model_tarihi_ve_yerine_onerilenle_doner(
+    litellm: FakeLiteLLM, items: Callable[[], dict[str, dict[str, Any]]]
+) -> None:
+    litellm.opened = []
+    litellm.prices = {
+        "gpt-5.1-chat-latest": _chat(
+            "openai", deprecation_date="2026-07-23", successor_model="gpt-5.6-sol"
+        ),
+        "gemini/gemini-3": _chat(
+            "gemini", deprecation_date="2027-03-01", successor_model="gemini/gemini-4"
+        ),
+        "claude-opus-5-6": _chat("anthropic", deprecation_date="belli değil"),
+    }
+
+    assert {name: (item["closes_at"], item["successor"]) for name, item in items().items()} == {
+        "openai/gpt-5.1-chat-latest": ("2026-07-23", "openai/gpt-5.6-sol"),
+        "gemini/gemini-3": ("2027-03-01", "gemini/gemini-4"),
+        "anthropic/claude-opus-5-6": (None, None),
+    }
 
 
 def test_ses_ve_gomme_modelleri_listede_yoktur(

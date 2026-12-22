@@ -1,6 +1,8 @@
 // Bilinen modelin bilgilerinden formun ilk değerlerini çıkarır. Tarayıcıda da çalışır.
 import type { KnownModel } from "@codit/api-client";
 
+import { istanbulDay } from "./date-range";
+
 // Kredi mesajdan önce en uzun cevaba göre ayrılıyor. Sağlayıcının sınırı (ör. 128.000) yazılsaydı
 // her mesaj gereksiz çok kredi ayırırdı (services/model/README.md).
 const MAX_OUTPUT = 16_000;
@@ -10,7 +12,6 @@ const OVER_LONG_LIMIT = MAX_OUTPUT / 2;
 
 export type StartingValues = {
   display_name: string;
-  code: string;
   context_window: number | null;
   max_output_tokens: number | null;
 };
@@ -28,6 +29,49 @@ export function findKnown(name: string, known: KnownModel[]) {
   return known.find((model) => sameName(model.gateway_model_name) === wanted) ?? null;
 }
 
+// Yazılan metin adın herhangi bir yerinde geçebilir.
+export function matching(text: string, models: KnownModel[]) {
+  const wanted = sameName(text);
+  return models.filter(({ gateway_model_name: name }) => sameName(name).includes(wanted));
+}
+
+// Sağlayıcının kapattığı model artık cevap vermez.
+export const isClosed = ({ closes_at: day }: KnownModel) =>
+  day !== null && day <= istanbulDay(new Date());
+
+// Sağlayıcı bağlı ama hesabımız bu modeli kullanamıyor. Hiç modeli açık olmayan sağlayıcının
+// anahtarı yoktur, o ayrı yazılır.
+export const hasNoAccess = (model: KnownModel, known: KnownModel[]) =>
+  !model.is_available && isConnected(model.provider, known);
+
+export const isConnected = (provider: KnownModel["provider"], known: KnownModel[]) =>
+  known.some((model) => model.provider === provider && model.is_available);
+
+// Listede önerilenler. Hesabımızın kullanabildikleri, metin modelleri ve yeni
+// sürümler önce gelir.
+export const suggestedModels = (known: KnownModel[], provider: string) =>
+  known
+    .filter(
+      (model) =>
+        model.is_supported &&
+        !model.catalog_model_id &&
+        !isClosed(model) &&
+        (provider === "" || model.provider === provider),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.is_available) - Number(a.is_available) ||
+        Number(a.kind === "image") - Number(b.kind === "image") ||
+        b.gateway_model_name.localeCompare(a.gateway_model_name, "en", { numeric: true }),
+    );
+
+// Sistemdeki sabit ad, modelin adından.
+export const codeOf = (name: string) =>
+  bareName(name.trim())
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
 export function startingValues(model: KnownModel): StartingValues {
   const bare = bareName(model.gateway_model_name);
   const limitOf = (own: number, upper: number | null) => (upper ? Math.min(own, upper) : null);
@@ -35,7 +79,6 @@ export function startingValues(model: KnownModel): StartingValues {
   const window = longAbove ? Math.min(MAX_WINDOW, longAbove + OVER_LONG_LIMIT) : MAX_WINDOW;
   return {
     display_name: displayName(bare),
-    code: bare.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
     context_window: limitOf(window, model.max_input_tokens),
     max_output_tokens: limitOf(MAX_OUTPUT, model.max_output_tokens),
   };

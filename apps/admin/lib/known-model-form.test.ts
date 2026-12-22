@@ -5,7 +5,7 @@ import type { KnownModel } from "@codit/api-client";
 
 import { knownModel } from "@/test/models";
 
-import { displayName, startingValues } from "./known-model-form";
+import { displayName, startingValues, codeOf } from "./known-model-form";
 
 test.each([
   ["gpt-6.2-sol", "GPT-6.2 Sol"],
@@ -37,6 +37,6 @@ test("sağlayıcının sınırı küçükse o yazılır, bilinmiyorsa alan boş 
 });
 
 test("kodda nokta kalmaz", () => {
-  const sol = knownModel({ gateway_model_name: "openai/gpt-6.2-sol" });
-  expect(startingValues(sol).code).toBe("gpt-6-2-sol");
+  expect(codeOf("openai/gpt-6.2-sol")).toBe("gpt-6-2-sol");
+  expect(codeOf(" GPT 6.2 ")).toBe("gpt-6-2");
 });

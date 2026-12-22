@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 type FieldProps = { name: string; label: string; hint?: string; error?: string };
 
-const CONTROL =
+export const CONTROL =
   "h-10 rounded-md border border-input bg-background px-3 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive";
 
 export function TextField({
@@ -39,7 +39,7 @@ export function SelectField({
   );
 }
 
-function controlProps({ name, hint, error }: Omit<FieldProps, "label">) {
+export function controlProps({ name, hint, error }: Omit<FieldProps, "label">) {
   const describedBy = [hint && `${name}-aciklama`, error && `${name}-hata`].filter(Boolean);
   return {
     id: name,
@@ -49,7 +49,13 @@ function controlProps({ name, hint, error }: Omit<FieldProps, "label">) {
   };
 }
 
-function Frame({ name, label, hint, error, children }: FieldProps & { children: ReactNode }) {
+export function Frame({
+  name,
+  label,
+  hint,
+  error,
+  children,
+}: FieldProps & { children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5 text-sm">
       <label htmlFor={name} className="font-medium">

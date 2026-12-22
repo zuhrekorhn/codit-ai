@@ -2,7 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from model_service.domain.managed_model import PriceAmounts, Provider
@@ -31,6 +31,9 @@ class KnownModel:
     price_changes_at: datetime | None
     # Bazı saatlerde daha ucuz. price tam fiyattır.
     has_off_peak_price: bool
+    # Sağlayıcının modeli kapattığı ya da kapatacağı gün ve yerine önerdiği model.
+    closes_at: date | None
+    successor: str | None
 
 
 @dataclass(frozen=True)

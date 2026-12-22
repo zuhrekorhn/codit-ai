@@ -1,7 +1,7 @@
 """GET /v1/admin/known-models, yalnızca admin çağırır. Sözleşmesi contracts/openapi/model.yaml."""
 
 import dataclasses
-from datetime import datetime
+from datetime import date, datetime
 from typing import Self
 from uuid import UUID
 
@@ -27,6 +27,8 @@ class KnownModelBody(BaseModel):
     price: PriceAmountsBody | None
     price_changes_at: datetime | None
     has_off_peak_price: bool
+    closes_at: date | None
+    successor: str | None
     catalog_model_id: UUID | None
 
     @classmethod

@@ -1,5 +1,5 @@
 // Model ekleme formunun testleri. Panelin sunucusuna giden istek taklit edilir.
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { knownModel, model } from "@/test/models";
@@ -54,10 +54,10 @@ test("alanlar konularına göre bölümlere ayrılır", () => {
 
   const sections = screen.getAllByRole("heading", { level: 2 });
   expect(sections.map((heading) => heading.textContent)).toEqual([
-    "Model",
-    "Kimlik",
-    "Sınırlar ve yetenekler",
+    "Sağlayıcı ve model",
+    "Kullanıcı nasıl görecek",
     "Fiyat",
+    "Sınırlar ve yetenekler",
   ]);
 });
 
@@ -101,7 +101,7 @@ test("boş formda her zorunlu alanın hatası yazar, odak ilk alana gider", () =
 
   for (const label of Object.keys(VALID)) expect(errorOf(label), label).not.toBeNull();
   expect(errorOf("Önbellekten okuma")).toBeNull();
-  expect(document.activeElement).toBe(input("Sağlayıcıdaki model adı"));
+  expect(document.activeElement).toBe(input("Sağlayıcı"));
   expect(send).not.toHaveBeenCalled();
 });
 
@@ -253,7 +253,11 @@ test("form metin modeliyle açılır, görsel seçilince metne özgü alanlar gi
   pickImage();
 
   const sections = screen.getAllByRole("heading", { level: 2 });
-  expect(sections.map((heading) => heading.textContent)).toEqual(["Model", "Kimlik", "Fiyat"]);
+  expect(sections.map((heading) => heading.textContent)).toEqual([
+    "Sağlayıcı ve model",
+    "Kullanıcı nasıl görecek",
+    "Fiyat",
+  ]);
   for (const label of ["Bağlam penceresi (token)", "Düşünme ayarı", "Önbellekten okuma"]) {
     expect(screen.queryByLabelText(label), label).toBeNull();
   }
@@ -336,7 +340,7 @@ test("bilinen modelin adı yazılınca form dolar, fiyat karşılaştırılmadan
   send.mockResolvedValue(Response.json(model({ id: "m9" }), { status: 201 }));
   typeName("Claude Opus 5.6");
 
-  expect(screen.getByText(/Anthropic modeli tanındı/)).toBeDefined();
+  expect(screen.getByText(/Anthropic metin modeli tanındı/)).toBeDefined();
   expect(screen.getByText(/üst sınırı 1\.000\.000/)).toBeDefined();
   fireEvent.change(input("Düşünme ayarı"), { target: { value: "low" } });
   save();
@@ -386,7 +390,9 @@ test("alandan çıkınca adın tamamı yazar, ad değişince önceki modelin fiy
 test("görsel modelinin adı yazılınca tür kendiliğinden görsel olur", () => {
   typeName("gpt-image-2.6-flare");
 
-  expect(screen.getByRole<HTMLInputElement>("radio", { name: "Görsel" }).checked).toBe(true);
+  expect(screen.getByText(/OpenAI görsel modeli tanındı.*boyut tablosunu doldur/)).toBeDefined();
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(screen.queryByLabelText("Bağlam penceresi (token)")).toBeNull();
   expect(input("Kullanıcının göreceği ad").value).toBe("GPT Image 2.6 Flare");
   expect(input("Sağlayıcı").value).toBe("openai");
 });
@@ -406,23 +412,117 @@ test("çalıştırılamayan modelin bilgileri doldurulmaz", () => {
   expect(input("Okuma ücreti (giriş)").value).toBe("");
 });
 
-test("anahtarı olmayan, indirimi ve fiyat değişikliği olan model bunları yazar", () => {
+test("bağlı olmayan sağlayıcının, indirimi ve fiyat değişikliği olan model bunları yazar", () => {
   const changes = { price_changes_at: "2027-01-01T08:00:00Z", has_off_peak_price: true };
   typeName("claude-opus-5-6", [knownModel({ is_available: false, ...changes })]);
 
   const note = screen.getAllByRole("status")[0]!.textContent;
-  expect(note).toMatch(/anahtarı bu modeli açmıyor/);
+  expect(note).toMatch(/Anthropic henüz bağlı değil/);
   expect(note).toMatch(/1 Ocak 2027 tarihinde değiştirecek/);
   expect(note).toMatch(/tam fiyat yazıldı/);
 });
 
 test("sağlayıcının sayfasından gelince yalnızca onun modelleri önerilir", () => {
-  const { container } = render(<AddModel known={[OPUS, FLARE]} provider="anthropic" />);
+  render(<AddModel known={[OPUS, FLARE]} provider="anthropic" />);
+  fireEvent.click(input("Sağlayıcıdaki model adı"));
 
-  const options = [...container.querySelectorAll<HTMLOptionElement>("datalist option")];
-  expect(options.map((option) => option.value)).toEqual(["anthropic/claude-opus-5-6"]);
+  const options = within(screen.getByRole("listbox")).getAllByRole("option");
+  expect(options).toHaveLength(1);
+  expect(options[0]!.textContent).toContain("anthropic/claude-opus-5-6");
   expect(input("Sağlayıcı").value).toBe("anthropic");
   expect(screen.getByRole("link", { name: "Vazgeç" }).getAttribute("href")).toBe(
     "/saglayicilar/anthropic",
   );
+});
+
+const HAIKU = knownModel({ gateway_model_name: "anthropic/claude-haiku-5-5" });
+const NAMES = ["anthropic/claude-opus-5-6", "anthropic/claude-haiku-5-5"];
+const names = () =>
+  screen.getAllByRole("option", { name: /claude/ }).map((option) => option.textContent);
+
+test("alan doluyken açılan listede bütün modeller var, seçili olan işaretli", () => {
+  typeName("anthropic/claude-opus-5-6", [OPUS, HAIKU]);
+  expect(names()).toHaveLength(1);
+  const name = input("Sağlayıcıdaki model adı");
+  fireEvent.blur(name);
+  expect(screen.queryByRole("option", { name: /claude/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Model listesini aç" }));
+
+  expect(names()).toHaveLength(NAMES.length);
+  const chosen = screen.getByRole("option", { name: /claude/, selected: true });
+  expect(chosen.textContent).toContain(NAMES[0]);
+});
+
+test("metin modelleri ve yeni sürümler listenin başında durur", () => {
+  const model = (version: string) =>
+    knownModel({ provider: "openai", gateway_model_name: `openai/gpt-${version}` });
+  render(<AddModel known={[FLARE, model("4.1"), model("6.2-sol"), model("10")]} />);
+  fireEvent.click(input("Sağlayıcıdaki model adı"));
+
+  const options = within(screen.getByRole("listbox")).getAllByRole("option");
+  expect(options.map((option) => option.textContent!.slice(0, 12))).toEqual([
+    "openai/gpt-1",
+    "openai/gpt-6",
+    "openai/gpt-4",
+    "openai/gpt-i",
+  ]);
+});
+
+test("listeden klavyeyle seçilir, Enter formu göndermez", () => {
+  render(<AddModel known={[OPUS, HAIKU]} />);
+  const name = input("Sağlayıcıdaki model adı");
+  for (const key of ["ArrowDown", "ArrowDown", "ArrowDown", "Enter"]) {
+    fireEvent.keyDown(name, { key });
+  }
+
+  expect(name.value).toBe(NAMES[1]);
+  expect(input("Sağlayıcı").value).toBe("anthropic");
+  expect(name.getAttribute("aria-expanded")).toBe("false");
+  expect(input("Sistemdeki sabit adı").value).toBe("claude-haiku-5-5");
+});
+
+test("sağlayıcı değişince öteki sağlayıcının modeli yazılı kalmaz", () => {
+  typeName("claude-opus-5-6");
+  fireEvent.change(input("Sağlayıcı"), { target: { value: "openai" } });
+
+  expect(input("Sağlayıcıdaki model adı").value).toBe("");
+  expect(input("Sağlayıcı").value).toBe("openai");
+  expect(input("Okuma ücreti (giriş)").value).toBe("");
+});
+
+test("kapanmış model listede yoktur, adı yazılınca kapandığı ve yerine geçen yazar", () => {
+  const closed = knownModel({ closes_at: "2026-07-23", successor: NAMES[1] });
+  render(<AddModel known={[closed, HAIKU]} />);
+  fireEvent.click(input("Sağlayıcıdaki model adı"));
+  expect(names()).toHaveLength(1);
+
+  fireEvent.change(input("Sağlayıcıdaki model adı"), { target: { value: "claude-opus-5-6" } });
+  expect(screen.getByText(/23 Temmuz 2026 tarihinde kapattı.*claude-haiku-5-5/)).toBeDefined();
+  expect(input("Okuma ücreti (giriş)").value).toBe("");
+});
+
+test("kapanacağı duyurulan model dolar ve tarihi yazar", () => {
+  typeName("claude-opus-5-6", [knownModel({ closes_at: "2099-01-22" })]);
+
+  expect(screen.getByText(/22 Ocak 2099 tarihinde kapatacak/)).toBeDefined();
+  expect(input("Okuma ücreti (giriş)").value).toBe("4,00");
+});
+
+test("bağlı sağlayıcının erişemediğimiz modeli listede sonda durur ve bunu yazar", () => {
+  render(<AddModel known={[{ ...OPUS, is_available: false }, HAIKU]} />);
+  fireEvent.click(input("Sağlayıcıdaki model adı"));
+
+  expect(names()[0]).toContain(NAMES[1]);
+  expect(names()[1]).toMatch(/Hesabımızın erişimi yok/);
+  fireEvent.click(screen.getByRole("option", { name: /claude-opus/ }));
+  expect(screen.getByText(/hesabımızın bu modele erişimi yok/)).toBeDefined();
+});
+
+test("sabit ad hatalıysa kapalı bölüm açılır", () => {
+  fill({ "Sistemdeki sabit adı": "Türkçe Ad" });
+  const section = input("Sistemdeki sabit adı").closest("details")!;
+  expect(section.open).toBe(false);
+  save();
+
+  expect(section.open).toBe(true);
 });

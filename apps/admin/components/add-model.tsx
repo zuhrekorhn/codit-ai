@@ -11,9 +11,17 @@ import {
   IMAGE_PRICE_NOTE,
   KNOWN_NAME_HINT,
   PRICE_PAGES,
+  SIZES_FIRST,
   TOKEN_PRICE_NOTE,
 } from "@/lib/field-text";
-import { findKnown, startingValues } from "@/lib/known-model-form";
+import {
+  codeOf,
+  findKnown,
+  hasNoAccess,
+  isClosed,
+  startingValues,
+  suggestedModels,
+} from "@/lib/known-model-form";
 import {
   IMAGE_PROVIDERS,
   type NewModel,
@@ -24,20 +32,19 @@ import {
   readNewModel,
 } from "@/lib/model-form";
 import { KIND_TEXT, PROVIDER_TEXT } from "@/lib/model-text";
-import { shortPriceText } from "@/lib/price-text";
 import type { Provider } from "@/lib/providers";
 import { addModel } from "@/lib/save-model";
 
 import { Card } from "./card";
 import { KnownModelNote } from "./known-model-note";
-import { CapabilityFields, EffortField, FieldGrid, ModelForm, TokenFields } from "./model-form";
+import { ModelCombobox } from "./model-combobox";
+import { CapabilityFields, EffortField, ModelForm, TokenFields } from "./model-form";
 import { PriceFields } from "./price-fields";
 import { SelectField, TextField } from "./text-field";
 
 const KIND_HINT: Record<NewModelKind, string> = {
   text: "Sohbette cevap yazan model.",
-  image:
-    "Sohbette görsel çizen OpenAI modeli. Ekledikten sonra modelin sayfasında boyut tablosunu doldur, tablo dolmadan model açılmaz.",
+  image: `Sohbette görsel çizen OpenAI modeli. ${SIZES_FIRST}`,
 };
 
 type Props = {
@@ -47,22 +54,32 @@ type Props = {
   provider?: NewModel["provider"];
 };
 
-export function AddModel({ known, provider }: Props) {
+export function AddModel({ known, provider: from }: Props) {
   const router = useRouter();
   const [name, setName] = useState("");
+  const [chosenProvider, setProvider] = useState<string>(from ?? "");
   const [chosenKind, setKind] = useState<NewModelKind>("text");
+  // Admin yazmadıkça sabit ad modelin adından gelir.
+  const [typedCode, setCode] = useState<string | null>(null);
   const found = known && findKnown(name, known);
   // Çalıştırılamayan model forma yazılmaz.
-  const filled = found?.is_supported ? found : null;
+  const filled = found?.is_supported && !isClosed(found) ? found : null;
   const kind = filled?.kind ?? chosenKind;
   const isImage = kind === "image";
+  const provider = filled?.provider ?? (isImage ? IMAGE_PROVIDERS[0] : chosenProvider);
   const values = filled && startingValues(filled);
-  const suggested = known?.filter(
-    (model) =>
-      model.is_supported &&
-      !model.catalog_model_id &&
-      (provider === undefined || model.provider === provider),
-  );
+
+  function changeProvider(next: string) {
+    setProvider(next);
+    // Öteki sağlayıcının modeli yazılı kalmasın.
+    if (found && found.provider !== next) setName("");
+  }
+
+  function changeKind(next: NewModelKind) {
+    setKind(next);
+    // Görselde seçili sağlayıcı OpenAI'dır, metne dönünce yeniden bilerek seçilir.
+    setProvider(from ?? "");
+  }
 
   async function save(model: NewModel) {
     // Tanınan model kısa adıyla da yazılabilir, kataloğa tam adı gider.
@@ -79,71 +96,63 @@ export function AddModel({ known, provider }: Props) {
       read={readNewModel}
       save={save}
       submit={{ text: "Ekle", busy: "Ekleniyor…" }}
-      cancelHref={provider ? `/saglayicilar/${provider}` : "/modeller"}
+      cancelHref={from ? `/saglayicilar/${from}` : "/modeller"}
     >
       {(errors) => (
         <>
-          <Card title="Model">
-            <TextField
-              name="gateway_model_name"
-              {...FIELD_TEXT.gateway_model_name}
-              hint={known ? KNOWN_NAME_HINT : nameHint(isImage)}
-              value={name}
-              onChange={(event) => setName(event.currentTarget.value)}
-              onBlur={() => filled && setName(filled.gateway_model_name)}
-              list="bilinen-modeller"
-              error={errors.gateway_model_name}
-            />
-            <datalist id="bilinen-modeller">
-              {suggested?.map((model) => (
-                <option key={model.gateway_model_name} value={model.gateway_model_name}>
-                  {model.price ? shortPriceText(model.price) : "Fiyatı bilinmiyor"}
+          <Card title="Sağlayıcı ve model">
+            <SelectField
+              name="provider"
+              {...FIELD_TEXT.provider}
+              value={provider}
+              onChange={(event) => changeProvider(event.currentTarget.value)}
+              error={errors.provider}
+            >
+              {!isImage && <option value="">Seç</option>}
+              {(isImage && !filled ? IMAGE_PROVIDERS : PROVIDERS).map((name) => (
+                <option key={name} value={name}>
+                  {PROVIDER_TEXT[name]}
                 </option>
               ))}
-            </datalist>
+            </SelectField>
+            <ModelCombobox
+              models={suggestedModels(known ?? [], provider)}
+              hasNoAccess={(model) => hasNoAccess(model, known ?? [])}
+              label={FIELD_TEXT.gateway_model_name.label}
+              hint={known ? KNOWN_NAME_HINT : nameHint(isImage)}
+              value={name}
+              onChange={setName}
+              onLeave={() => filled && setName(filled.gateway_model_name)}
+              error={errors.gateway_model_name}
+            />
             {known && (
               <div role="status" className="empty:hidden">
-                {found && <KnownModelNote model={found} />}
+                {found && <KnownModelNote model={found} known={known} />}
               </div>
+            )}
+            {/* Tanınan modelin türü bellidir. Liste varken ad yazılmadan da sorulmaz. */}
+            {found || (known && !name.trim()) ? (
+              <input type="hidden" name="kind" value={kind} />
+            ) : (
+              <KindField kind={kind} onChange={changeKind} />
             )}
           </Card>
           {/* Başka bir model tanınınca öncekinin bilgileri kalmasın diye alanlar baştan kurulur. */}
           <Fragment key={filled?.gateway_model_name ?? ""}>
-            <Card title="Kimlik">
-              <KindField kind={kind} onChange={setKind} isLocked={filled !== null} />
-              <FieldGrid>
-                <TextField
-                  name="display_name"
-                  {...FIELD_TEXT.display_name}
-                  defaultValue={values?.display_name}
-                  maxLength={100}
-                  error={errors.display_name}
-                />
-                <TextField
-                  name="code"
-                  {...FIELD_TEXT.code}
-                  defaultValue={values?.code}
-                  maxLength={64}
-                  error={errors.code}
-                />
-                {/* Tür değişince seçim de baştan başlar, metinde seçilen sağlayıcı görselde olmayabilir. */}
-                <SelectField
-                  key={kind}
-                  name="provider"
-                  {...FIELD_TEXT.provider}
-                  defaultValue={
-                    filled?.provider ?? (isImage ? IMAGE_PROVIDERS[0] : (provider ?? ""))
-                  }
-                  error={errors.provider}
-                >
-                  {!isImage && <option value="">Seç</option>}
-                  {(isImage ? IMAGE_PROVIDERS : PROVIDERS).map((provider) => (
-                    <option key={provider} value={provider}>
-                      {PROVIDER_TEXT[provider]}
-                    </option>
-                  ))}
-                </SelectField>
-              </FieldGrid>
+            <Card title="Kullanıcı nasıl görecek">
+              <TextField
+                name="display_name"
+                {...FIELD_TEXT.display_name}
+                defaultValue={values?.display_name}
+                maxLength={100}
+                error={errors.display_name}
+              />
+            </Card>
+            <Card title="Fiyat" note={isImage ? IMAGE_PRICE_NOTE : TOKEN_PRICE_NOTE}>
+              <PriceFields errors={errors} kind={kind} current={filled?.price ?? undefined} />
+              {filled?.price && (
+                <PriceCheck provider={filled.provider} error={errors[PRICE_CHECKED]} />
+              )}
             </Card>
             {!isImage && (
               <Card title="Sınırlar ve yetenekler">
@@ -158,13 +167,24 @@ export function AddModel({ known, provider }: Props) {
                 <CapabilityFields selected={filled?.capabilities} error={errors.capabilities} />
               </Card>
             )}
-            <Card title="Fiyat" note={isImage ? IMAGE_PRICE_NOTE : TOKEN_PRICE_NOTE}>
-              <PriceFields errors={errors} kind={kind} current={filled?.price ?? undefined} />
-              {filled?.price && (
-                <PriceCheck provider={filled.provider} error={errors[PRICE_CHECKED]} />
-              )}
-            </Card>
           </Fragment>
+          {/* Hata içerideyse kapalı kalmaz, yoksa neyin yanlış olduğu görünmezdi. */}
+          <details
+            open={errors.code ? true : undefined}
+            className="rounded-xl border bg-card p-5 text-sm text-card-foreground"
+          >
+            <summary className="cursor-pointer text-base font-semibold">Gelişmiş</summary>
+            <div className="mt-4 flex flex-col">
+              <TextField
+                name="code"
+                {...FIELD_TEXT.code}
+                value={typedCode ?? codeOf(filled?.gateway_model_name ?? name)}
+                onChange={(event) => setCode(event.currentTarget.value)}
+                maxLength={64}
+                error={errors.code}
+              />
+            </div>
+          </details>
         </>
       )}
     </ModelForm>
@@ -204,14 +224,9 @@ function PriceCheck({ provider, error }: { provider: Provider; error?: string })
   );
 }
 
-// isLocked: tür modelin adından belli.
-type KindProps = {
-  kind: NewModelKind;
-  onChange: (kind: NewModelKind) => void;
-  isLocked: boolean;
-};
+type KindProps = { kind: NewModelKind; onChange: (kind: NewModelKind) => void };
 
-function KindField({ kind, onChange, isLocked }: KindProps) {
+function KindField({ kind, onChange }: KindProps) {
   return (
     <fieldset className="flex flex-col gap-2 text-sm" aria-describedby="kind-aciklama">
       <legend className="mb-2 font-medium">Tür</legend>
@@ -223,7 +238,6 @@ function KindField({ kind, onChange, isLocked }: KindProps) {
               name="kind"
               value={value}
               checked={kind === value}
-              disabled={isLocked && kind !== value}
               onChange={() => onChange(value)}
               className="size-4 accent-primary"
             />

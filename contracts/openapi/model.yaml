@@ -1992,7 +1992,7 @@ components:
 
     KnownModel:
       type: object
-      required: [provider, gateway_model_name, kind, is_available, is_supported, capabilities, max_input_tokens, max_output_tokens, price, price_changes_at, has_off_peak_price, catalog_model_id]
+      required: [provider, gateway_model_name, kind, is_available, is_supported, capabilities, max_input_tokens, max_output_tokens, price, price_changes_at, has_off_peak_price, closes_at, successor, catalog_model_id]
       properties:
         provider: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake] }
         gateway_model_name: { type: string, description: "Kataloğa yazılacak ad, ör. gemini/gemini-4-helium." }
@@ -2010,6 +2010,11 @@ components:
           format: date-time
           description: Sağlayıcının duyurduğu bir sonraki fiyat değişikliği.
         has_off_peak_price: { type: boolean, description: Bazı saatlerde daha ucuz. price tam fiyattır. }
+        closes_at:
+          type: [string, "null"]
+          format: date
+          description: Sağlayıcının modeli kapattığı ya da kapatacağı gün. Kapanmış modeller de listede döner.
+        successor: { type: [string, "null"], description: Kapanan modelin yerine sağlayıcının önerdiği modelin önekli adı. }
         catalog_model_id: { type: [string, "null"], format: uuid, description: Model katalogda varsa kimliği. }
 
     ProviderChange:

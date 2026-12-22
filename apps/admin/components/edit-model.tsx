@@ -12,7 +12,7 @@ import { keepTry } from "@/lib/saved-try";
 import { type Tried, tryModel } from "@/lib/try-model";
 
 import { Card } from "./card";
-import { CapabilityFields, EffortField, FieldGrid, ModelForm, TokenFields } from "./model-form";
+import { CapabilityFields, EffortField, ModelForm, TokenFields } from "./model-form";
 import { TextField } from "./text-field";
 
 export function EditModel({ model }: { model: AdminModel }) {
@@ -61,24 +61,24 @@ export function EditModel({ model }: { model: AdminModel }) {
     >
       {(errors) => (
         <>
-          <Card title="Kimlik" note={lockedText(model)}>
-            <FieldGrid>
+          {model.status === "test" && (
+            <Card title="Sağlayıcı ve model">
               <TextField
-                name="display_name"
-                {...FIELD_TEXT.display_name}
-                defaultValue={model.display_name}
-                maxLength={100}
-                error={errors.display_name}
+                name="gateway_model_name"
+                {...FIELD_TEXT.gateway_model_name}
+                defaultValue={model.gateway_model_name}
+                error={errors.gateway_model_name}
               />
-              {model.status === "test" && (
-                <TextField
-                  name="gateway_model_name"
-                  {...FIELD_TEXT.gateway_model_name}
-                  defaultValue={model.gateway_model_name}
-                  error={errors.gateway_model_name}
-                />
-              )}
-            </FieldGrid>
+            </Card>
+          )}
+          <Card title="Kullanıcı nasıl görecek" note={lockedText(model)}>
+            <TextField
+              name="display_name"
+              {...FIELD_TEXT.display_name}
+              defaultValue={model.display_name}
+              maxLength={100}
+              error={errors.display_name}
+            />
           </Card>
           <Card title={model.kind === "text" ? "Sınırlar ve yetenekler" : "Yetenekler"}>
             {model.kind === "text" && (
