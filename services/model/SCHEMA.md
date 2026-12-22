@@ -343,7 +343,7 @@ Kullanıcı model seçmediğinde (`auto`) router bu tabloya bakar. Kullanıcı m
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
-| `task_type` | text | hayır | Görev türü, ör. `simple_chat`, `coding`, `long_document`, `image`. |
+| `task_type` | text | hayır | Görev türü, ör. `simple_chat`, `coding`, `image`. |
 | `primary_model_id` | uuid | hayır | Birinci tercih. FK → `tbl_models.id`. |
 | `fallback_model_id` | uuid | evet | Birinci tercih hata verirse kullanılacak model. FK → `tbl_models.id`. |
 | `updated_by` | uuid | hayır | Kuralı son değiştiren admin. |

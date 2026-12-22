@@ -404,6 +404,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - İki yılı dolan ham kullanım kayıtlarını silen adımı yazdım (#340). `usage-worker` saatte bir çalışıyor, günlük özetler kalıyor.
 - Sohbet başlıklarında arama ucunu yazdım (#240). Başlıklar şifreli olduğu için aramayı `chat` yapıyor.
 - Kenar çubuğuna başlık araması kutusunu ekledim (#240). Mesajların içinde aramayı ayrı bir iş olarak açtım (#800).
+- Mesajın hangi türden iş istediğini tahmin etmeyi ölçtüm (#242). Kelimelere bakan kurallar yetersiz çıktı, GPT-6 Luna iyi sonuç verdi. Canlıda tahmini Luna ile kaydedeceğim (#348).
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

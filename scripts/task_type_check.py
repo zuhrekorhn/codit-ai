@@ -11,7 +11,9 @@ llm profili açılır (infra/README.md):
 import argparse
 import asyncio
 import json
+import statistics
 import sys
+import time
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -22,7 +24,7 @@ from eval_run import LITELLM_URL, SETS, read_master_key
 from model_service.adapters.litellm import LiteLLMGateway
 from model_service.domain.completion import ChatMessage, ProviderError
 from model_service.domain.image_request import recent_messages
-from model_service.domain.task_type import RULES_VERSION, guess_task_type
+from task_type_rules import RULES_VERSION, guess_task_type
 
 # Kuralları yazarken bu iki sete baktım. Sonuçları kuralların başarısını göstermez.
 SEEN = ("tr-general-v1/questions.jsonl", "tr-tasks-v1/questions.jsonl")
@@ -112,11 +114,14 @@ def report_wrong(cases: Sequence[Case], guesses: Sequence[str]) -> None:
 async def ask_model(cases: Sequence[Case], model: str, effort: Any) -> list[str]:
     gateway = LiteLLMGateway(LITELLM_URL, read_master_key())
     limit = asyncio.Semaphore(PARALLEL)
+    seconds: list[float] = []
+    tokens: Counter[str] = Counter()
 
     async def ask(case: Case) -> str:
         async with limit:
+            started = time.monotonic()
             try:
-                answer, _ = await gateway.ask_json(
+                answer, finished = await gateway.ask_json(
                     model,
                     INSTRUCTIONS,
                     recent_messages(case.messages),
@@ -124,6 +129,10 @@ async def ask_model(cases: Sequence[Case], model: str, effort: Any) -> list[str]
                     effort,
                     SCHEMA,
                 )
+                seconds.append(time.monotonic() - started)
+                if finished.usage:
+                    tokens["giriş"] += finished.usage.input_tokens
+                    tokens["çıkış"] += finished.usage.output_tokens
                 return str(json.loads(answer)["task_type"])
             except (ProviderError, ValueError, KeyError) as error:
                 _say(f"  {case.id} cevapsız: {type(error).__name__}")
@@ -131,6 +140,8 @@ async def ask_model(cases: Sequence[Case], model: str, effort: Any) -> list[str]
 
     guesses = await asyncio.gather(*(ask(case) for case in cases))
     await gateway.aclose()
+    if seconds:
+        _say(f"Ortanca süre {statistics.median(seconds):.2f} sn, token: {dict(tokens)}")
     return guesses
 
 

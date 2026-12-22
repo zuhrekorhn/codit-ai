@@ -144,7 +144,7 @@ Sınavın başka eksikleri de var. Genel bilgi soruları kolay kaldı, dört aya
 
 ## 22 Aralık 2026: mesaj hangi türden iş istiyor
 
-Otomatik model seçimi (#349) mesajın türünü bilmek isteyecek. Önce kelimelere bakan basit kuralların bunu ne kadar doğru bildiğini ölçtüm (#242). Kurallar [task_type.py](../model_service/domain/task_type.py) dosyasında, sürümü `rules-v1`. Canlıda henüz çalışmıyorlar.
+Otomatik model seçimi (#349) mesajın türünü bilmek isteyecek. Önce kelimelere bakan basit kuralların bunu ne kadar doğru bildiğini ölçtüm (#242). Kurallar [task_type_rules.py](../../../scripts/task_type_rules.py) dosyasında, sürümü `rules-v1`. Yeterli çıkmadıkları için serviste kullanmıyorum.
 
 Kurallar yalnızca kod, çeviri, özet, hesap ve yazı türlerini söylüyor. Bilgi sorusu, akıl yürütme ve sohbet kelimelerinden ayrılmadığı için onlarda ve emin olmadığım her mesajda "bilmiyorum" diyorlar. O mesajlar varsayılan modele gidecek. Uzun belge ayrı bir tür değil, uzunluğunu token sayısından bileceğim.
 
@@ -156,3 +156,31 @@ Kurallar yalnızca kod, çeviri, özet, hesap ve yazı türlerini söylüyor. Bi
 - Kurallar bu eşikleri geçer ve Luna'dan en fazla 5 puan geride kalırsa canlıda onları kaydedeceğim. Kurallar kalır, Luna geçerse Luna'yı kaydedeceğim.
 
 Geçen sonuç yalnızca canlıda kaydetmeye yeter. Tür başına 30 mesaj, model seçimini değiştirmek için az.
+
+Ölçtüğüm set [task-types-v1.jsonl](task-types-v1.jsonl). İçinde sekiz türden otuzar, toplam 240 mesaj var ve 63'ünün öncesinde konuşma geçiyor. Mesajlar kurallar görülmeden yazıldı. Eşikleri ve kuralları commit'ledikten sonra ölçtüm, sonuca bakıp kural değiştirmedim. Aynı mesajları Luna'ya da ikişer kez sordum.
+
+```
+uv run python scripts/task_type_check.py
+uv run python scripts/task_type_check.py --model gpt-6-luna --effort low
+```
+
+Tablodaki ilk sayı 30 mesajdan kaçının bulunduğu, ikincisi o türü söyleyen tahminlerin yüzde kaçının doğru olduğu.
+
+| | Kurallar | Luna `none`, 1. | Luna `none`, 2. | Luna `low`, 1. | Luna `low`, 2. |
+|---|---|---|---|---|---|
+| Kod | 11, %65 | 22, %100 | 25, %100 | 28, %100 | 30, %100 |
+| Çeviri | 2, %100 | 27, %100 | 26, %100 | 28, %100 | 30, %100 |
+| Özet | 2, %100 | 17, %100 | 18, %100 | 23, %100 | 24, %100 |
+| Hesap | 22, %85 | 30, %100 | 30, %100 | 30, %100 | 30, %100 |
+| Yazı | 3, %100 | 30, %83 | 30, %83 | 30, %91 | 30, %86 |
+| Akıl yürütme | söylemiyor | 30, %84 | 30, %84 | 30, %89 | 30, %100 |
+| Bilgi sorusu | söylemiyor | 30, %75 | 29, %78 | 30, %91 | 30, %97 |
+| Sohbet | söylemiyor | 30, %100 | 29, %100 | 29, %100 | 27, %100 |
+
+Kurallar hiçbir türde eşiği geçemedi. Yazdığım iki sette iyi görünüyorlardı, çünkü oradaki sorular "çevir" ve "özetle" gibi kelimeleri açıkça kullanıyor. Sohbette ise insan "ne diyo bu", "italyan arkadaşıma göstericem" yazıyor.
+
+Luna `low` kod, çeviri, özet ve hesapta iki seferde de eşiği geçti. Yazıda ikinci seferde %86'da kaldı, çünkü özet isteyen birkaç mesajı yazı sandı. Hiçbir bilgi sorusunu hesap sanmadı. En çok karışan türler özet ile yazı.
+
+`low` ile 240 mesaj yaklaşık 0,01 $ tuttu ve ortanca süre 0,8 saniyeydi. Dört çalıştırmanın toplamı yaklaşık 0,04 $. Canlıda tahmini Luna `low` ile kaydedeceğim (#348). Mesajın görsel isteyip istemediği Luna'ya zaten soruluyor, türü de aynı cevapta istemeyi deneyeceğim.
+
+Bu ölçümün sınırları var. Mesajları gerçek kullanıcılar değil, bir yapay zekâ modeli yazdı. Aynı modele etiketleri ikinci kez, ilk etiketleri göstermeden verdirdim ve hepsi aynı çıktı. İkisi aynı model olduğu için bu, etiketlerin doğru olduğunu kanıtlamıyor. En uzun mesaj 387 karakter, yani sayfalarca yapıştırılmış metni ölçmedim. Gerçek mesajlarda türlerin ne sıklıkta geldiğini canlıdaki kayıt gösterecek.

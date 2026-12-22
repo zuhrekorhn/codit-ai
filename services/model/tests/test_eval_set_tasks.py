@@ -34,3 +34,13 @@ def test_kimlikler_ve_sorular_tekrar_etmez() -> None:
 def test_butun_sorular_okunarak_puanlanir_ve_kaynagi_yazili() -> None:
     assert {question["scoring"] for question in QUESTIONS} == {"blind"}
     assert {question["source"] for question in QUESTIONS} == set(INFO["sources"])
+
+
+def test_tur_tahmini_seti_degismez_ve_turleri_esittir() -> None:
+    """Ölçülen sonuç bu mesajlara aittir. Değişecekse yeni sürümü yeni dosyaya yazılır."""
+    text = (SET_DIR.parent / "task-types-v1.jsonl").read_text(encoding="utf-8")
+    rows = [json.loads(line) for line in text.splitlines()]
+
+    assert hashlib.sha256(text.encode()).hexdigest()[:16] == "d23a6aca8f24bb06"
+    assert len({row["id"] for row in rows}) == 240
+    assert set(Counter(row["task_type"] for row in rows).values()) == {30}

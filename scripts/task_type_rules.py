@@ -2,6 +2,8 @@
 
 Kurallar yalnızca belirtisi açık olan beş türü söyler. Bilgi sorusu, akıl yürütme ve sohbet
 kelimelerinden ayrılmadığı için onlarda ve emin olunmayan her mesajda None döner.
+
+Kurallar ölçümde yetersiz kaldı (services/model/evals/README.md), servis onları kullanmaz.
 """
 
 import re
