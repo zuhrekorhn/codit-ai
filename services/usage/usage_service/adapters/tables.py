@@ -84,6 +84,10 @@ usage_records = Table(
     Column("platform_cost", BigInteger, nullable=False),
     Column("estimated_cost", BigInteger, nullable=False),
     Column("cost_notes", ARRAY(Text), nullable=False),
+    # Ücreti alınan web aramaları. Ücretleri cost'un içindedir.
+    Column("web_search_calls", Integer, nullable=False, server_default="0"),
+    Column("web_search_cost", BigInteger, nullable=False, server_default="0"),
+    Column("web_search_per_call", BigInteger),
     UniqueConstraint("source", "ref_id"),
     CheckConstraint("source IN ('chat', 'media', 'admin')", name="source"),
     CheckConstraint("status IN ('completed', 'failed')", name="status"),
@@ -119,6 +123,12 @@ usage_records = Table(
     ),
     CheckConstraint("platform_cost <= cost", name="platform_cost"),
     CheckConstraint("estimated_cost <= cost", name="estimated_cost"),
+    CheckConstraint(
+        "web_search_calls >= 0 AND web_search_per_call >= 0"
+        " AND web_search_cost >= 0 AND web_search_cost <= cost"
+        " AND (web_search_calls = 0) = (web_search_per_call IS NULL)",
+        name="web_search",
+    ),
 )
 # Kullanıcı ekranı: bu çalışma alanının son kullanımları.
 Index(
@@ -153,12 +163,18 @@ usage_daily = Table(
     # Tamamlanan görsel ve video istekleri. Token fiyatlı görselde unit_count boş kalır,
     # görsel sayısı buradan gelir.
     Column("media_count", Integer, nullable=False, server_default="0"),
+    Column("web_search_calls", Integer, nullable=False, server_default="0"),
+    Column("web_search_cost", BigInteger, nullable=False, server_default="0"),
     # NULLS NOT DISTINCT: boş kimlikler de birbirinin aynısı sayılır, yoksa her deneme
     # isteği kendi özet satırını açardı.
     UniqueConstraint("usage_date", "workspace_id", "model_id", postgresql_nulls_not_distinct=True),
     CheckConstraint("failed_count <= request_count", name="failed_count"),
     CheckConstraint("platform_cost <= total_cost", name="platform_cost"),
     CheckConstraint("estimated_cost <= total_cost", name="estimated_cost"),
+    CheckConstraint(
+        "web_search_calls >= 0 AND web_search_cost >= 0 AND web_search_cost <= total_cost",
+        name="web_search",
+    ),
     CheckConstraint("unknown_cost_count <= request_count", name="unknown_cost_count"),
     CheckConstraint(
         "media_count >= 0 AND media_count <= request_count - failed_count", name="media_count"

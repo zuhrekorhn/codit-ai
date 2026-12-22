@@ -27,6 +27,7 @@ TOKENS = {
 }
 NO_TOKENS = dict.fromkeys(TOKENS)
 IMAGE = NO_TOKENS | {"source": "media", "unit": "image", "unit_count": 2, "unit_price": 4_000_000}
+SEARCH = {"web_search_calls": 1, "web_search_cost": 800_000, "web_search_per_call": 800_000}
 FAILED = {"status": "failed", "error_code": "timeout"}
 # Parçalar da eksi, yoksa kayıt "parça maliyeti geçemez" kuralına da takılırdı.
 NEGATIVE_COST = {"cost": -1, "platform_cost": -1, "estimated_cost": -1}
@@ -95,6 +96,8 @@ def _add_day(connection: Connection, **changes: Any) -> None:
         pytest.param(FAILED | {"cost": 16_500}, id="saglayicinin_ucret_aldigi_hata"),
         pytest.param(FAILED | NO_TOKENS | {"model_id": None}, id="model_secilmeden_hata"),
         pytest.param(IMAGE, id="gorsel"),
+        pytest.param(SEARCH, id="aramali_cevap"),
+        pytest.param(FAILED | NO_TOKENS | SEARCH, id="aramadan_sonra_hata"),
         pytest.param({"cost_notes": ["yeni_bir_not"]}, id="taninmayan_not"),
         pytest.param(ADMIN, id="yonetici_denemesi"),
         pytest.param(ADMIN | NO_TOKENS, id="sayisi_gelmeyen_deneme"),
@@ -131,6 +134,9 @@ def test_gecerli_kayit_yazilir(connection: Connection, changes: dict[str, Any]) 
         pytest.param({"platform_cost": -1}, "not_negative", id="eksi_platform_gideri"),
         pytest.param({"platform_cost": 885_001}, "platform_cost", id="gider_maliyetten_cok"),
         pytest.param({"estimated_cost": 885_001}, "estimated_cost", id="tahmin_maliyetten_cok"),
+        pytest.param(SEARCH | {"web_search_cost": 885_001}, "web_search", id="arama_tutardan_cok"),
+        pytest.param(SEARCH | {"web_search_per_call": None}, "web_search", id="arama_fiyatsiz"),
+        pytest.param({"web_search_calls": -1}, "web_search", id="eksi_arama"),
     ],
 )
 def test_bozuk_kayit_reddedilir(connection: Connection, changes: dict[str, Any], rule: str) -> None:

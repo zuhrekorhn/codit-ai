@@ -34,6 +34,9 @@ class _Message(BaseModel):
     cost_notes: tuple[str, ...] | None = None
     system_prompt_version: str | None = None
     reasoning_effort: str | None = None
+    web_search_calls: Amount = 0
+    web_search_cost: Amount = 0
+    web_search_per_call: Amount | None = None
     fallback_from_model_id: uuid.UUID | None
     usage_estimated: bool
 

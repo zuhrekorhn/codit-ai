@@ -47,6 +47,28 @@ def test_alan_eklenmeden_once_yazilmis_olay_da_islenir(
     assert getattr(to_usage_record(Event.model_validate(event)), field) is None
 
 
+def test_arama_sayisi_ve_ucreti_olaydan_gelir_ve_tutara_eklenmez() -> None:
+    body = (EXAMPLES / "message.completed.v1" / "valid-member-web-search.json").read_bytes()
+
+    record = to_usage_record(Event.model_validate_json(body))
+
+    assert (record.web_search_calls, record.web_search_cost) == (2, 2_000_000)
+    assert (record.web_search_per_call, record.cost) == (1_000_000, 2_885_000)
+
+
+def test_arama_alanlari_olmayan_eski_olayda_arama_sifirdir(
+    make_event: Callable[..., bytes],
+) -> None:
+    event = json.loads(make_event("message.completed.v1/valid-member-web-search"))
+    for field in ("web_search_calls", "web_search_cost", "web_search_per_call"):
+        del event["payload"][field]
+
+    record = to_usage_record(Event.model_validate(event))
+
+    assert (record.web_search_calls, record.web_search_cost) == (0, 0)
+    assert record.web_search_per_call is None
+
+
 def test_hatali_cevapta_yalnizca_dusunme_ayari_bilinir() -> None:
     body = (EXAMPLES / "message.failed.v1" / "valid-member-after-fallback.json").read_bytes()
 

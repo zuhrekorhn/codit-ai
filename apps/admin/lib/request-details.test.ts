@@ -53,6 +53,12 @@ test("yedeğe geçiş, önbellek, düşünme ayarı ve tutarın parçaları yaza
   });
 });
 
+test("web araması yapıldıysa sayısı ve ücreti yazar", () => {
+  expect(details({ web_search_calls: 2, web_search_cost: 2_000_000 })).toMatchObject({
+    "Web araması": "2 arama, 0,02 $",
+  });
+});
+
 test("bilinmeyen sayılar 0 gibi görünmez", () => {
   const request = details({
     input_tokens: null,
