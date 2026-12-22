@@ -1,8 +1,9 @@
 // Soru seti sınavlarının tablosu, en yenisi üstte. Dar ekranda yalnızca sınav ve durum kalır,
 // sonuç ve tutar sınavın altına iner.
 import type { EvalRun } from "@codit/api-client";
+import Link from "next/link";
 
-import { runStatus, scoreOf } from "@/lib/eval-text";
+import { EVALS_HREF, runStatus, scoreOf } from "@/lib/eval-text";
 import { effortText } from "@/lib/model-text";
 import { durationText } from "@/lib/request-text";
 import { timeText } from "@/lib/time-text";
@@ -49,9 +50,15 @@ function RunRow({ run, names, isFake }: RowProps) {
   const { tone, name, detail } = runStatus(run);
   const cost = roundedUsdText(run.cost, 4);
   return (
-    <tr className="align-top [&>td]:px-4 [&>td]:py-3">
+    <tr className="relative align-top hover:bg-muted/60 [&>td]:px-4 [&>td]:py-3">
       <td>
-        <p className="font-medium wrap-anywhere">{names.get(run.model_id) ?? run.model_id}</p>
+        {/* Bağlantının alanı bütün satırı kaplar, satırın her yerine tıklanabilir. */}
+        <Link
+          href={`${EVALS_HREF}/${run.id}`}
+          className="font-medium wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
+        >
+          {names.get(run.model_id) ?? run.model_id}
+        </Link>
         <p className="text-muted-foreground">
           {run.eval_set}, prompt {run.system_prompt_version}, düşünme:{" "}
           {effortText(run.reasoning_effort as Parameters<typeof effortText>[0])}

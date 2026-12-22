@@ -1,5 +1,5 @@
 // Soru seti sınavlarını ve harcama sınırlarını servisten okur. Sunucuda çalışır.
-import type { EvalBudget, EvalRun } from "@codit/api-client";
+import type { EvalAnswer, EvalBudget, EvalRun } from "@codit/api-client";
 import { logError } from "@codit/bff/log";
 
 import type { gatewayClient } from "./bff";
@@ -32,6 +32,48 @@ export async function loadEvalRuns(
     };
   } catch (error) {
     logError("eval_runs_load_failed", error);
+    return { status: "unavailable" };
+  }
+}
+
+type LoadedRun = { status: "ready"; run: EvalRun } | { status: LoadFailure | "missing" };
+
+export async function loadEvalRun(
+  client: ReturnType<typeof gatewayClient>,
+  id: string,
+): Promise<LoadedRun> {
+  try {
+    const { data, response } = await client.GET("/v1/admin/eval-runs/{run_id}", {
+      params: { path: { run_id: id } },
+    });
+    if (data) return { status: "ready", run: data };
+    // Adresteki kimlik UUID değilse servis 422 döner.
+    if (response.status === 404 || response.status === 422) return { status: "missing" };
+    return { status: loadFailureOf(response) };
+  } catch (error) {
+    logError("eval_run_load_failed", error);
+    return { status: "unavailable" };
+  }
+}
+
+// set-changed: setin dosyası değişti, cevapların hangi soruya ait olduğu bilinmiyor.
+export type LoadedAnswers =
+  { status: "ready"; answers: EvalAnswer[] } | { status: "unavailable" | "set-changed" };
+
+// Cevaplar okunamazsa sınavın özeti yine görünür, bu yüzden ayrı okunur.
+export async function loadEvalAnswers(
+  client: ReturnType<typeof gatewayClient>,
+  id: string,
+): Promise<LoadedAnswers> {
+  try {
+    const { data, response } = await client.GET("/v1/admin/eval-runs/{run_id}/answers", {
+      params: { path: { run_id: id } },
+    });
+    if (data) return { status: "ready", answers: data.items };
+    if (response.status === 409) return { status: "set-changed" };
+    throw new Error(`status: ${response.status}`);
+  } catch (error) {
+    logError("eval_answers_load_failed", error);
     return { status: "unavailable" };
   }
 }
