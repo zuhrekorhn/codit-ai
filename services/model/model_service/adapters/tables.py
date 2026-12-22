@@ -300,6 +300,53 @@ eval_answers = Table(
     CheckConstraint("cost >= 0 AND attempts BETWEEN 1 AND 2", name="limits"),
 )
 
+# İki sınavın cevaplarının model adı gizliyken okunması (#715).
+eval_readings = Table(
+    "tbl_eval_readings",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("baseline_run_id", UUID(as_uuid=True), ForeignKey("tbl_eval_runs.id"), nullable=False),
+    Column("challenger_run_id", UUID(as_uuid=True), ForeignKey("tbl_eval_runs.id"), nullable=False),
+    Column("created_by", UUID(as_uuid=True), nullable=False),
+    _timestamp("created_at"),
+    Column("finished_at", DateTime(timezone=True)),
+    CheckConstraint("baseline_run_id <> challenger_run_id", name="two_runs"),
+)
+# Aynı iki sınav ters rollerle de ikinci kez okunmaz.
+Index(
+    "uq_tbl_eval_readings_runs",
+    func.least(eval_readings.c.baseline_run_id, eval_readings.c.challenger_run_id),
+    func.greatest(eval_readings.c.baseline_run_id, eval_readings.c.challenger_run_id),
+    unique=True,
+)
+
+eval_reading_choices = Table(
+    "tbl_eval_reading_choices",
+    metadata,
+    Column("reading_id", UUID(as_uuid=True), ForeignKey("tbl_eval_readings.id"), primary_key=True),
+    Column("question_id", Text, primary_key=True),
+    Column("choice", Text, nullable=False),
+    Column("decided_by", UUID(as_uuid=True), nullable=False),
+    _timestamp("decided_at"),
+    CheckConstraint("choice IN ('baseline', 'challenger', 'equal')", name="choice"),
+)
+
+# Kuralın karar veremediği cevaplara insanın verdiği puan. tbl_eval_answers.outcome değişmez.
+eval_verdicts = Table(
+    "tbl_eval_verdicts",
+    metadata,
+    Column("run_id", UUID(as_uuid=True), primary_key=True),
+    Column("question_id", Text, primary_key=True),
+    Column("reading_id", UUID(as_uuid=True), ForeignKey("tbl_eval_readings.id"), nullable=False),
+    Column("verdict", Text, nullable=False),
+    Column("decided_by", UUID(as_uuid=True), nullable=False),
+    _timestamp("decided_at"),
+    ForeignKeyConstraint(
+        ["run_id", "question_id"], ["tbl_eval_answers.run_id", "tbl_eval_answers.question_id"]
+    ),
+    CheckConstraint("verdict IN ('correct', 'wrong', 'unknown')", name="verdict"),
+)
+
 # Admin'in yaptığı değişikliklerin kaydı (ADR 0008). Satırı değiştirmeyi ve silmeyi veritabanı
 # reddeder, korumaları migration açar.
 audit_logs = audit_logs_table(metadata)

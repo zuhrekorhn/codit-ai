@@ -28,6 +28,8 @@ const ACTIONS: Record<string, string> = {
   "system_prompt.published": "Sistem promptu yayına alındı",
   "eval_run.started": "Soru seti başlatıldı",
   "eval_run.cancelled": "Soru seti durduruldu",
+  "eval_reading.started": "Cevap okuması başlatıldı",
+  "eval_reading.finished": "Cevap okuması bitirildi",
 };
 
 // Panelin tanımadığı işlem kaybolmaz, servisteki adıyla görünür.

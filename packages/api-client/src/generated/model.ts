@@ -671,6 +671,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/eval-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * İki sınavın cevaplarını model adı gizliyken okumaya başlar (admin)
+         * @description baseline_run_id bugünkü seçenek, challenger_run_id onun yerine geçmesi düşünülen adaydır. Aynı iki sınavın okuması varsa yenisi açılmaz, o okuma döner. Böylece okuma kaldığı yerden sürer. İki sınav da bitmiş, cevapsız sorusu kalmamış ve aynı setin aynı dosyasıyla yapılmış olmalıdır.
+         *     Cevap hangi sınavın solda olduğunu söylemez. Model adı, tutar, süre ve sınav kimliği de dönmez, yoksa okuyanın kararı etkilenebilirdi. İşlem denetim kaydına eval_reading.started olarak yazılır.
+         */
+        post: operations["adminStartEvalReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/eval-readings/{reading_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reading_id: components["parameters"]["EvalReadingId"];
+            };
+            cookie?: never;
+        };
+        /** Okuma ve verilmiş kararlar (admin) */
+        get: operations["adminGetEvalReading"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/eval-readings/{reading_id}/decisions/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reading_id: components["parameters"]["EvalReadingId"];
+                /** @description Okumanın items listesindeki id. */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Bir cevap için karar verir ya da kararı değiştirir (admin)
+         * @description Karar okuma bitirilene kadar değişebilir. pair türünde left, right ya da equal, fact türünde correct, wrong ya da unknown yazılır. Karar kuralın verdiği puanın üstüne yazılmaz, ayrı saklanır.
+         */
+        put: operations["adminDecideEvalReading"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/eval-readings/{reading_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reading_id: components["parameters"]["EvalReadingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Okumayı bitirir (admin)
+         * @description Bütün kararlar verilmiş olmalıdır. Bundan sonra kararlar değişmez, çünkü sonuç artık görülebilir. Bitmiş okumada uç bir şey değiştirmez. İşlem denetim kaydına eval_reading.finished olarak yazılır.
+         */
+        post: operations["adminFinishEvalReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/eval-runs/{run_id}": {
         parameters: {
             query?: never;
@@ -980,6 +1066,37 @@ export interface components {
             monthly_limit: number;
             /** @description Bir çalıştırmanın max_cost değeri en fazla bu kadar olabilir. */
             run_limit: number;
+        };
+        /** @enum {string} */
+        EvalDecision: "left" | "right" | "equal" | "correct" | "wrong" | "unknown";
+        EvalReading: {
+            /** Format: uuid */
+            id: string;
+            eval_set: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Okuma bitirilmediyse null.
+             */
+            finished_at: string | null;
+            items: components["schemas"]["EvalReadingItem"][];
+        };
+        EvalReadingItem: {
+            id: string;
+            /**
+             * @description pair, iki cevaptan iyisini seçtirir. fact, kuralın karar veremediği tek bir bilgi cevabını puanlatır.
+             * @enum {string}
+             */
+            kind: "pair" | "fact";
+            prompt: string;
+            /** @description Bilgi sorusunun doğru cevapları. pair türünde boştur. */
+            expected: string[];
+            /** @description Soldaki ya da tek cevap. */
+            left: string;
+            /** @description fact türünde null. */
+            right: string | null;
+            decision: components["schemas"]["EvalDecision"] | null;
         };
         /** @description Tutarlar USD mikro-cent. */
         EvalEstimate: {
@@ -1539,6 +1656,7 @@ export interface components {
         };
     };
     parameters: {
+        EvalReadingId: string;
         EvalRunId: string;
         ModelId: string;
         /** @description Sürüm, ör. v3. */
@@ -2788,6 +2906,172 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             /** @description Set ya da model yok (validation_failed) ya da model metin modeli değil (kind_mismatch). */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminStartEvalReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    baseline_run_id: string;
+                    /** Format: uuid */
+                    challenger_run_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Okuma. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalReading"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Sınav bitmemiş ya da cevapsız sorusu var (eval_run_incomplete), setin dosyası değişmiş (eval_set_changed) ya da aynı iki sınavın okuması ters rollerle açılmış (eval_reading_reversed). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sınavlardan biri yok, ikisi aynı ya da setleri farklı (validation_failed). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminGetEvalReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reading_id: components["parameters"]["EvalReadingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Okuma. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalReading"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Setin dosyası sınavdan sonra değişmiş (eval_set_changed). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminDecideEvalReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reading_id: components["parameters"]["EvalReadingId"];
+                /** @description Okumanın items listesindeki id. */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    decision: components["schemas"]["EvalDecision"];
+                };
+            };
+        };
+        responses: {
+            /** @description Karar kaydedildi. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Okuma bitirilmiş (eval_reading_finished) ya da setin dosyası değişmiş (eval_set_changed). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Karar bu türe uymuyor (validation_failed). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminFinishEvalReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reading_id: components["parameters"]["EvalReadingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Okuma. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalReading"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Kararı verilmemiş cevap var (eval_reading_unfinished) ya da setin dosyası değişmiş (eval_set_changed). */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

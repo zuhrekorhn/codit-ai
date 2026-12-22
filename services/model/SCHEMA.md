@@ -23,6 +23,10 @@ erDiagram
     tbl_models ||--o{ tbl_eval_runs : "test edilir"
     tbl_model_prices ||--o{ tbl_eval_runs : "sınavın fiyatı"
     tbl_eval_runs ||--o{ tbl_eval_answers : "soru soru sonuç"
+    tbl_eval_runs ||--o{ tbl_eval_readings : "iki sınavın okuması"
+    tbl_eval_readings ||--o{ tbl_eval_reading_choices : "okuma kararları"
+    tbl_eval_readings ||--o{ tbl_eval_verdicts : "elle puan"
+    tbl_eval_answers ||--o| tbl_eval_verdicts : "elle puan"
     tbl_system_prompts ||--o{ tbl_system_prompt_publications : "yayın geçmişi"
 
     tbl_models {
@@ -134,6 +138,29 @@ erDiagram
         bigint cost
         timestamptz asked_at
         timestamptz finished_at "NULL: soruluyor"
+    }
+    tbl_eval_readings {
+        uuid id PK
+        uuid baseline_run_id FK "bugünkü seçenek"
+        uuid challenger_run_id FK "aday"
+        uuid created_by
+        timestamptz created_at
+        timestamptz finished_at "NULL: sürüyor"
+    }
+    tbl_eval_reading_choices {
+        uuid reading_id PK,FK
+        text question_id PK
+        text choice
+        uuid decided_by
+        timestamptz decided_at
+    }
+    tbl_eval_verdicts {
+        uuid run_id PK,FK
+        text question_id PK,FK
+        uuid reading_id FK
+        text verdict
+        uuid decided_by
+        timestamptz decided_at
     }
     tbl_outbox {
         uuid id PK "event_id"
@@ -366,10 +393,31 @@ Kurallar:
 - `answered` satırında `answer`, `failed` satırında `error_code` doludur. `finished_at` yalnızca `asking` durumunda boştur (CHECK).
 - `cost` 0 ya da pozitiftir, `attempts` 1 ile 2 arasındadır (CHECK).
 - Yeniden sorulan sorunun ilk denemesinin tutarı silinmez, ikincisi üstüne eklenir. Sonucu bilinmeyen deneme en yüksek tutarıyla sayılır.
-- İnsanın verdiği karar buraya yazılmaz, `outcome` kuralın kararı olarak kalır. Okuma kararlarının tablosu Model test merkeziyle (#338) gelecek.
+- İnsanın verdiği karar buraya yazılmaz, `outcome` kuralın kararı olarak kalır. Okuma kararları aşağıdaki üç tabloda durur.
 - Sorular ve cevaplar kullanıcıya ait değildir. Setlerde gerçek kullanıcı mesajı yoktur.
 
 Her denemenin tutarı `model.tried` olayıyla `usage`'a gider (`purpose = eval`). Olay, cevabın kaydıyla aynı transaction'da yazılır. Harcama sınırları `MODEL_EVAL_RUN_LIMIT` ve `MODEL_EVAL_MONTHLY_LIMIT` ayarlarındadır. Varsayılanları 2 ve 10 dolardır.
+
+### `tbl_eval_readings` — kör okumalar
+
+İki sınavın cevaplarını model adını görmeden okuduğumda verdiğim kararlar burada başlar. `baseline_run_id` bugünkü seçenek, `challenger_run_id` onun yerine geçmesi düşünülen adaydır. İkisi de `tbl_eval_runs.id`'ye bağlıdır.
+
+- Bir sınav kendisiyle okunmaz (CHECK). Aynı iki sınavın tek okuması olur, roller ters olsa bile ikincisi açılmaz (`LEAST` ve `GREATEST` üzerinde UNIQUE).
+- Hangi cevabın solda durduğu saklanmaz. Okumanın ve sorunun kimliğinden hesaplanır, bu yüzden aynı soruda hep aynıdır.
+- `finished_at` dolunca kararlar değişmez. Sonuç ancak ondan sonra gösterilir.
+
+### `tbl_eval_reading_choices` — yan yana okunan cevapların kararları
+
+Birincil anahtarı `reading_id` ile `question_id`'dir. `choice` `baseline`, `challenger` ya da `equal` olur (CHECK). Ekranda seçilen sol ya da sağ, kaydedilirken sınava çevrilir. `decided_by` ve `decided_at` son kararın sahibini ve zamanını söyler.
+
+### `tbl_eval_verdicts` — elle verilen puanlar
+
+Kuralın karar veremediği bilgi cevabının (`outcome = review`) puanı buradadır. Birincil anahtarı `run_id` ile `question_id`'dir ve `tbl_eval_answers`'a bağlıdır. `verdict` `correct`, `wrong` ya da `unknown` olur (CHECK).
+
+- Puan sınava aittir. Aynı sınav başka bir okumaya girince yeniden sorulmaz.
+- `reading_id` puanın hangi okumada verildiğini söyler. Puanı yalnızca o okuma, bitmeden önce değiştirebilir.
+
+Okumanın başlaması ve bitmesi denetim kaydına yazılır. Tek tek kararlar oraya ayrıca yazılmaz, çünkü sahipleri ve zamanları bu tablolarda durur ve okuma bitince değişmezler.
 
 ### `tbl_audit_logs` — admin denetim kaydı
 

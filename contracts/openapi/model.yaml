@@ -41,7 +41,7 @@ info:
     rows alanında o satırların oran ve kalitesini taşır), prompt_too_long (422, sistem promptu
     tahminin ayırdığı paya sığmıyor), eval_missing (422, hiç yayına girmemiş sürümün soru seti
     notu yok), already_live (409, sürüm zaten yayında), eval_locked (409, yayına girmiş sürümün
-    notu değişemez), eval_budget_exceeded (422, soru setinin aylık harcama sınırı yetmiyor), eval_set_changed (409, setin dosyası sınavdan sonra değişti),
+    notu değişemez), eval_budget_exceeded (422, soru setinin aylık harcama sınırı yetmiyor), eval_set_changed (409, setin dosyası sınavdan sonra değişti), eval_run_incomplete (409, sınav bitmedi ya da cevapsız sorusu var), eval_reading_reversed (409, aynı okuma ters rollerle açık), eval_reading_finished (409, okuma bitti), eval_reading_unfinished (409, kararı verilmemiş cevap var),
     idempotency_key_reused (422, anahtar başka bir istekte kullanılmış).
 
     Admin uçları:
@@ -1302,6 +1302,123 @@ paths:
           description: Set ya da model yok (validation_failed) ya da model metin modeli değil (kind_mismatch).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
+  /v1/admin/eval-readings:
+    post:
+      operationId: adminStartEvalReading
+      summary: İki sınavın cevaplarını model adı gizliyken okumaya başlar (admin)
+      description: >
+        baseline_run_id bugünkü seçenek, challenger_run_id onun yerine geçmesi düşünülen adaydır.
+        Aynı iki sınavın okuması varsa yenisi açılmaz, o okuma döner. Böylece okuma kaldığı
+        yerden sürer. İki sınav da bitmiş, cevapsız sorusu kalmamış ve aynı setin aynı
+        dosyasıyla yapılmış olmalıdır.
+
+        Cevap hangi sınavın solda olduğunu söylemez. Model adı, tutar, süre ve sınav kimliği de
+        dönmez, yoksa okuyanın kararı etkilenebilirdi. İşlem denetim kaydına eval_reading.started
+        olarak yazılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [baseline_run_id, challenger_run_id]
+              properties:
+                baseline_run_id: { type: string, format: uuid }
+                challenger_run_id: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Okuma.
+          content: { application/json: { schema: { $ref: "#/components/schemas/EvalReading" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "409":
+          description: >
+            Sınav bitmemiş ya da cevapsız sorusu var (eval_run_incomplete), setin dosyası değişmiş
+            (eval_set_changed) ya da aynı iki sınavın okuması ters rollerle açılmış
+            (eval_reading_reversed).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422":
+          description: Sınavlardan biri yok, ikisi aynı ya da setleri farklı (validation_failed).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  /v1/admin/eval-readings/{reading_id}:
+    parameters:
+      - { $ref: "#/components/parameters/EvalReadingId" }
+    get:
+      operationId: adminGetEvalReading
+      summary: Okuma ve verilmiş kararlar (admin)
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Okuma.
+          content: { application/json: { schema: { $ref: "#/components/schemas/EvalReading" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Setin dosyası sınavdan sonra değişmiş (eval_set_changed).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  /v1/admin/eval-readings/{reading_id}/decisions/{item_id}:
+    parameters:
+      - { $ref: "#/components/parameters/EvalReadingId" }
+      - name: item_id
+        in: path
+        required: true
+        description: Okumanın items listesindeki id.
+        schema: { type: string, minLength: 1, maxLength: 200 }
+    put:
+      operationId: adminDecideEvalReading
+      summary: Bir cevap için karar verir ya da kararı değiştirir (admin)
+      description: >
+        Karar okuma bitirilene kadar değişebilir. pair türünde left, right ya da equal, fact
+        türünde correct, wrong ya da unknown yazılır. Karar kuralın verdiği puanın üstüne
+        yazılmaz, ayrı saklanır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { $ref: "#/components/schemas/EvalDecision" }
+      responses:
+        "204": { description: Karar kaydedildi. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Okuma bitirilmiş (eval_reading_finished) ya da setin dosyası değişmiş (eval_set_changed).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422":
+          description: Karar bu türe uymuyor (validation_failed).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
+  /v1/admin/eval-readings/{reading_id}/finish:
+    parameters:
+      - { $ref: "#/components/parameters/EvalReadingId" }
+    post:
+      operationId: adminFinishEvalReading
+      summary: Okumayı bitirir (admin)
+      description: >
+        Bütün kararlar verilmiş olmalıdır. Bundan sonra kararlar değişmez, çünkü sonuç artık
+        görülebilir. Bitmiş okumada uç bir şey değiştirmez. İşlem denetim kaydına
+        eval_reading.finished olarak yazılır.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Okuma.
+          content: { application/json: { schema: { $ref: "#/components/schemas/EvalReading" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Kararı verilmemiş cevap var (eval_reading_unfinished) ya da setin dosyası değişmiş (eval_set_changed).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+
   /v1/admin/eval-runs/{run_id}:
     parameters:
       - { $ref: "#/components/parameters/EvalRunId" }
@@ -1370,6 +1487,11 @@ components:
     serviceBearer: { $ref: "common.yaml#/components/securitySchemes/serviceBearer" }
 
   parameters:
+    EvalReadingId:
+      name: reading_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     EvalRunId:
       name: run_id
       in: path
@@ -1669,6 +1791,36 @@ components:
         reserved: { type: integer, minimum: 0, description: Bitmemiş çalıştırmaların max_cost değerinden henüz harcanmamış kısım. }
         monthly_limit: { type: integer, minimum: 0 }
         run_limit: { type: integer, minimum: 0, description: Bir çalıştırmanın max_cost değeri en fazla bu kadar olabilir. }
+
+    EvalDecision:
+      type: string
+      enum: [left, right, equal, correct, wrong, unknown]
+
+    EvalReading:
+      type: object
+      required: [id, eval_set, created_at, finished_at, items]
+      properties:
+        id: { type: string, format: uuid }
+        eval_set: { type: string }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: [string, "null"], format: date-time, description: Okuma bitirilmediyse null. }
+        items: { type: array, items: { $ref: "#/components/schemas/EvalReadingItem" } }
+
+    EvalReadingItem:
+      type: object
+      required: [id, kind, prompt, expected, left, right, decision]
+      properties:
+        id: { type: string }
+        kind:
+          type: string
+          enum: [pair, fact]
+          description: pair, iki cevaptan iyisini seçtirir. fact, kuralın karar veremediği tek bir bilgi cevabını puanlatır.
+        prompt: { type: string }
+        expected: { type: array, items: { type: string }, description: Bilgi sorusunun doğru cevapları. pair türünde boştur. }
+        left: { type: string, description: Soldaki ya da tek cevap. }
+        right: { type: [string, "null"], description: fact türünde null. }
+        decision:
+          oneOf: [{ $ref: "#/components/schemas/EvalDecision" }, { type: "null" }]
 
     EvalEstimate:
       type: object
