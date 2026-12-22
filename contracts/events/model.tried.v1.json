@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "model.tried.v1.json",
   "title": "model.tried v1",
-  "description": "Yönetici panelden bir modele deneme isteği gönderdi (\"Dene\"). Sonucu ne olursa olsun her deneme için bir olay vardır. Yayınlayan: model. Dinleyen: usage (tutarı platform gideri olarak kaydeder). Denemeyi kimin yaptığı, soru ve cevap metni olayda yoktur.",
+  "description": "Yönetici panelden bir modele deneme isteği gönderdi (\"Dene\") ya da bir soru seti çalıştırdı. Sonucu ne olursa olsun her istek için bir olay vardır. Yayınlayan: model. Dinleyen: usage (tutarı platform gideri olarak kaydeder). Denemeyi kimin yaptığı, soru ve cevap metni olayda yoktur.",
   "allOf": [{ "$ref": "envelope.schema.json" }],
   "properties": {
     "event_type": { "const": "model.tried" },
@@ -19,6 +19,7 @@
       "properties": {
         "try_id": { "type": "string", "format": "uuid", "description": "Denemenin kimliği. Her deneme için yenisi üretilir." },
         "model_id": { "type": "string", "format": "uuid" },
+        "purpose": { "enum": ["try", "eval"], "description": "İsteğin nedeni: try panelden tek deneme, eval soru setinin bir sorusu. Alan sonradan eklendi, yoksa try sayılır." },
         "error_code": { "type": ["string", "null"], "description": "Model cevap verdiyse null. Değerleri README.md'de, \"Hata kodları\" bölümünde." },
         "finish_reason": { "enum": ["stop", "length", "cancelled", "content_filter", null], "description": "Cevap neden bitti. Hatada null." },
         "cost": { "type": "integer", "minimum": 0, "description": "Denemenin bize maliyeti, USD mikro-cent. Panelde görünen tutarla aynıdır. Tutar bilinmiyorsa 0'dır ve cost_notes içinde cost_unknown vardır. Tamamını platform öder." },
