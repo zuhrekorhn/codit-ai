@@ -41,7 +41,7 @@ info:
     rows alanında o satırların oran ve kalitesini taşır), prompt_too_long (422, sistem promptu
     tahminin ayırdığı paya sığmıyor), eval_missing (422, hiç yayına girmemiş sürümün soru seti
     notu yok), already_live (409, sürüm zaten yayında), eval_locked (409, yayına girmiş sürümün
-    notu değişemez), eval_budget_exceeded (422, soru setinin aylık harcama sınırı yetmiyor),
+    notu değişemez), eval_budget_exceeded (422, soru setinin aylık harcama sınırı yetmiyor), eval_set_changed (409, setin dosyası sınavdan sonra değişti),
     idempotency_key_reused (422, anahtar başka bir istekte kullanılmış).
 
     Admin uçları:
@@ -1293,7 +1293,8 @@ paths:
       summary: Çalıştırmanın soruları ve cevapları (admin)
       description: >
         Sorular setteki sırayla döner. Bir sette birkaç yüz soru olduğu için sayfalama yoktur.
-        Henüz sorulmamış sorular listede yoktur.
+        Henüz sorulmamış sorular listede yoktur. Setin dosyası sınavdan sonra değiştiyse 409
+        eval_set_changed döner, yoksa cevaplar yanlış sorunun yanında görünebilirdi.
       security: [{ userBearer: [] }]
       responses:
         "200":
@@ -1308,6 +1309,9 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Setin dosyası sınavdan sonra değişmiş (eval_set_changed).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/eval-runs/{run_id}/cancel:
     parameters:
@@ -1647,6 +1651,8 @@ components:
         - cost
         - question_count
         - counts
+        - scored
+        - median_first_text_ms
         - created_by
         - created_at
         - started_at
@@ -1669,6 +1675,12 @@ components:
         cost: { type: integer, minimum: 0, description: "Şimdiye kadarki tutar, USD mikro-cent. Süren sorular en pahalı halleriyle sayılır." }
         question_count: { type: integer, minimum: 1, description: Setteki soru sayısı. }
         counts: { $ref: "#/components/schemas/EvalCounts" }
+        scored:
+          description: >
+            Setin dosyasına bakılarak bulunan sayılar. Dosya sınavdan sonra değiştiyse ya da
+            silindiyse null olur, çünkü eski cevapların hangi soruya ait olduğu artık bilinemez.
+          anyOf: [{ $ref: "#/components/schemas/EvalScored" }, { type: "null" }]
+        median_first_text_ms: { type: [integer, "null"], minimum: 0, description: İlk metnin gelme süresinin ortancası. Henüz cevap yoksa null. }
         created_by: { type: string, format: uuid }
         created_at: { type: string, format: date-time }
         started_at: { type: [string, "null"], format: date-time }
@@ -1688,6 +1700,13 @@ components:
         review: { type: integer, minimum: 0, description: "Kural karar veremedi, insan bakmalı." }
         blind: { type: integer, minimum: 0, description: "Cevap anahtarı yok, okunarak puanlanır." }
         failed: { type: integer, minimum: 0, description: Cevap alınamadı. }
+
+    EvalScored:
+      type: object
+      required: [question_count, invented]
+      properties:
+        question_count: { type: integer, minimum: 0, description: Kuralların puanladığı soru sayısı. Okunarak puanlananlar sayılmaz. }
+        invented: { type: integer, minimum: 0, description: "Yanlış cevaplanan bilgi soruları, yani uydurulan cevaplar. counts içindeki wrong sayısının bir parçasıdır." }
 
     EvalAnswer:
       type: object

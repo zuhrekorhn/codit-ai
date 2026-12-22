@@ -30,6 +30,10 @@ class EvalRunNotFoundError(Exception):
     """Bu kimlikle çalıştırma yok."""
 
 
+class EvalSetChangedError(Exception):
+    """Setin dosyası sınavdan sonra değişmiş. Cevaplar yanlış sorunun yanında görünebilirdi."""
+
+
 class EvalBudgetExceededError(Exception):
     """Soru setinin aylık harcama sınırı bu çalıştırmaya yetmiyor."""
 
@@ -52,6 +56,11 @@ class EvalSet:
     @property
     def task_types(self) -> list[str]:
         return sorted({question["task_type"] for question in self.questions})
+
+    @property
+    def fact_ids(self) -> set[str]:
+        """Yanlış cevabı uydurma sayılan bilgi soruları."""
+        return {question["id"] for question in self.questions if question["scoring"] == "fact"}
 
 
 @dataclass(frozen=True)
@@ -92,6 +101,7 @@ class EvalCounts:
 class EvalRun:
     id: uuid.UUID
     eval_set: str
+    set_digest: str
     model_id: uuid.UUID
     reasoning_effort: str | None
     system_prompt_version: int
@@ -100,10 +110,20 @@ class EvalRun:
     cost: int
     question_count: int
     counts: EvalCounts
+    wrong_ids: frozenset[str]
+    median_first_text_ms: int | None
     created_by: uuid.UUID
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
+
+
+@dataclass(frozen=True)
+class EvalScored:
+    """Setin dosyasına bakılarak bulunan sayılar."""
+
+    question_count: int
+    invented: int
 
 
 @dataclass(frozen=True)
@@ -183,6 +203,19 @@ def check_budget(spending: EvalSpending, max_cost: int, monthly_limit: int) -> N
 def month_start(now: datetime) -> datetime:
     local = now.astimezone(BUDGET_TIMEZONE)
     return local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def asked_set(run: EvalRun, sets: Collection[EvalSet]) -> EvalSet | None:
+    """Sınavda sorulan set. Dosyası sonradan değiştiyse ya da silindiyse None."""
+    found = find_set(sets, run.eval_set)
+    return found if found is not None and found.digest == run.set_digest else None
+
+
+def scored(run: EvalRun, sets: Collection[EvalSet]) -> EvalScored | None:
+    asked = asked_set(run, sets)
+    if asked is None:
+        return None
+    return EvalScored(len(asked.questions) - asked.blind_count, len(run.wrong_ids & asked.fact_ids))
 
 
 def find_set(sets: Collection[EvalSet], name: str) -> EvalSet | None:

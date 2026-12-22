@@ -18,6 +18,7 @@ from model_service.domain.eval_run import (
     AnswerStatus,
     EvalAnswer,
     EvalRun,
+    EvalScored,
     Outcome,
     RunRequest,
     RunStatus,
@@ -29,6 +30,9 @@ from model_service.domain.system_prompt import version_label
 from model_service.ports.eval_runs import RunPosition
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Çalıştırma yok."}}
+SET_CHANGED: dict[int | str, dict[str, Any]] = {
+    409: {"description": "Setin dosyası sınavdan sonra değişmiş."}
+}
 
 
 class EvalSetBody(BaseModel):
@@ -62,6 +66,13 @@ class EvalCountsBody(BaseModel):
     failed: int
 
 
+class EvalScoredBody(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    question_count: int
+    invented: int
+
+
 class EvalRunBody(BaseModel):
     id: uuid.UUID
     eval_set: str
@@ -73,13 +84,15 @@ class EvalRunBody(BaseModel):
     cost: int
     question_count: int
     counts: EvalCountsBody
+    scored: EvalScoredBody | None
+    median_first_text_ms: int | None
     created_by: uuid.UUID
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
 
     @classmethod
-    def of(cls, run: EvalRun) -> "EvalRunBody":
+    def of(cls, run: EvalRun, scored: EvalScored | None) -> "EvalRunBody":
         return cls(
             id=run.id,
             eval_set=run.eval_set,
@@ -91,6 +104,8 @@ class EvalRunBody(BaseModel):
             cost=run.cost,
             question_count=run.question_count,
             counts=EvalCountsBody.model_validate(run.counts),
+            scored=None if scored is None else EvalScoredBody.model_validate(scored),
+            median_first_text_ms=run.median_first_text_ms,
             created_by=run.created_by,
             created_at=run.created_at,
             started_at=run.started_at,
@@ -192,6 +207,9 @@ def admin_eval_runs_router(evals: ManageEvalRuns) -> APIRouter:
         prefix="/v1/admin/eval-runs", tags=["admin"], dependencies=[Depends(current_admin)]
     )
 
+    def _body(run: EvalRun) -> EvalRunBody:
+        return EvalRunBody.of(run, evals.scored(run))
+
     @router.get("", operation_id="adminListEvalRuns")
     async def list_runs(
         limit: Annotated[int, Query(ge=1, le=100)] = 20, cursor: str | None = None
@@ -202,7 +220,7 @@ def admin_eval_runs_router(evals: ManageEvalRuns) -> APIRouter:
         shown = found[:limit]
         last = shown[-1] if len(found) > limit else None
         return EvalRunListBody(
-            items=[EvalRunBody.of(run) for run in shown],
+            items=[_body(run) for run in shown],
             next_cursor=last and to_cursor("created", f"{last.created_at.isoformat()}|{last.id}"),
         )
 
@@ -222,14 +240,16 @@ def admin_eval_runs_router(evals: ManageEvalRuns) -> APIRouter:
         )
         request = RunRequest(idempotency_key, body.request_hash())
         with problems():
-            return EvalRunBody.of(await evals.start(actor, request, wanted))
+            return _body(await evals.start(actor, request, wanted))
 
     @router.get("/{run_id}", operation_id="adminGetEvalRun", responses=NOT_FOUND)
     async def get_run(run_id: uuid.UUID) -> EvalRunBody:
         with problems():
-            return EvalRunBody.of(await evals.one(run_id))
+            return _body(await evals.one(run_id))
 
-    @router.get("/{run_id}/answers", operation_id="adminListEvalAnswers", responses=NOT_FOUND)
+    @router.get(
+        "/{run_id}/answers", operation_id="adminListEvalAnswers", responses=NOT_FOUND | SET_CHANGED
+    )
     async def list_answers(run_id: uuid.UUID) -> EvalAnswerListBody:
         with problems():
             rows = await evals.answers(run_id)
@@ -238,7 +258,7 @@ def admin_eval_runs_router(evals: ManageEvalRuns) -> APIRouter:
     @router.post("/{run_id}/cancel", operation_id="adminCancelEvalRun", responses=NOT_FOUND)
     async def cancel_run(actor: CurrentActor, run_id: uuid.UUID) -> EvalRunBody:
         with problems():
-            return EvalRunBody.of(await evals.cancel(actor, run_id))
+            return _body(await evals.cancel(actor, run_id))
 
     return router
 

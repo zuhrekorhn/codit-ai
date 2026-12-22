@@ -11,6 +11,7 @@ from fastapi import Depends
 from model_service.domain.eval_run import (
     EvalBudgetExceededError,
     EvalRunNotFoundError,
+    EvalSetChangedError,
     IdempotencyKeyReusedError,
 )
 from model_service.domain.managed_model import (
@@ -76,6 +77,7 @@ _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     EvalLockedError: (409, "eval_locked"),
     EvalMissingError: (422, "eval_missing"),
     EvalRunNotFoundError: (404, "not_found"),
+    EvalSetChangedError: (409, "eval_set_changed"),
     EvalBudgetExceededError: (422, "eval_budget_exceeded"),
     IdempotencyKeyReusedError: (422, "idempotency_key_reused"),
 }
