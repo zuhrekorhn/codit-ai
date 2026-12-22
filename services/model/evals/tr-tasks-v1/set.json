@@ -1,0 +1,15 @@
+{
+  "name": "tr-tasks-v1",
+  "read_margin": 13,
+  "task_types": {
+    "coding": "Kod ya da formül yazma, hata bulma",
+    "summarization": "Verilen metni özetleme ve düzenleme",
+    "translation": "Çeviri"
+  },
+  "sources": {
+    "own": {
+      "license": "Codit",
+      "translated_by_me": false
+    }
+  }
+}
