@@ -1,5 +1,12 @@
 // Soru seti sınavlarını ve harcama sınırlarını servisten okur. Sunucuda çalışır.
-import type { EvalAnswer, EvalBudget, EvalReading, EvalRun, EvalSet } from "@codit/api-client";
+import type {
+  EvalAnswer,
+  EvalBudget,
+  EvalComparison,
+  EvalReading,
+  EvalRun,
+  EvalSet,
+} from "@codit/api-client";
 import { logError } from "@codit/bff/log";
 
 import type { gatewayClient } from "./bff";
@@ -110,5 +117,51 @@ export async function loadEvalReading(
   } catch (error) {
     logError("eval_reading_load_failed", error);
     return { status: "unavailable" };
+  }
+}
+
+// reversed: aynı iki sınavın okuması ters rollerle açılmış. invalid: ikisi karşılaştırılamaz.
+type LoadedComparison =
+  | { status: "ready"; comparison: EvalComparison }
+  | { status: LoadFailure | "invalid" | "reversed" | "set-changed" };
+
+export async function loadComparison(
+  client: ReturnType<typeof gatewayClient>,
+  baseline: string,
+  challenger: string,
+): Promise<LoadedComparison> {
+  try {
+    const { data, error, response } = await client.GET("/v1/admin/eval-comparisons", {
+      params: { query: { baseline_run_id: baseline, challenger_run_id: challenger } },
+    });
+    if (data) return { status: "ready", comparison: data };
+    if (response.status === 422) return { status: "invalid" };
+    if (error.code === "eval_reading_reversed") return { status: "reversed" };
+    if (error.code === "eval_set_changed") return { status: "set-changed" };
+    return { status: loadFailureOf(response) };
+  } catch (error) {
+    logError("eval_comparison_load_failed", error);
+    return { status: "unavailable" };
+  }
+}
+
+const COMPARABLE_LIMIT = 100;
+
+// Aynı setin bitmiş öbür sınavları, yeniden eskiye. Okunamazsa boş döner, sınavın sayfası yine açılır.
+export async function loadComparable(
+  client: ReturnType<typeof gatewayClient>,
+  run: EvalRun,
+): Promise<EvalRun[]> {
+  try {
+    const { data } = await client.GET("/v1/admin/eval-runs", {
+      params: { query: { limit: COMPARABLE_LIMIT } },
+    });
+    return (data?.items ?? []).filter(
+      (other) =>
+        other.id !== run.id && other.eval_set === run.eval_set && other.status === "completed",
+    );
+  } catch (error) {
+    logError("comparable_runs_load_failed", error);
+    return [];
   }
 }

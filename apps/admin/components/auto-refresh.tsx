@@ -1,5 +1,4 @@
 "use client";
-
 // Süren iş varken sayfayı aralıklarla yeniler. Sekme arka plandayken istek gitmez.
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";

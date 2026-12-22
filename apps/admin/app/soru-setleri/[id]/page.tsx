@@ -7,13 +7,14 @@ import { Entrance } from "@/app/entrance";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { CancelEval } from "@/components/cancel-eval";
 import { Card } from "@/components/card";
+import { CompareWith } from "@/components/compare-with";
 import { EvalAnswers } from "@/components/eval-answers";
 import { Field } from "@/components/field";
 import { LoadFailed } from "@/components/load-failed";
 import { Panel } from "@/components/panel";
 import { Badge } from "@/components/status-badge";
 import { loadAdmin } from "@/lib/admin";
-import { loadEvalAnswers, loadEvalRun, type LoadedAnswers } from "@/lib/eval-runs";
+import { loadComparable, loadEvalAnswers, loadEvalRun, type LoadedAnswers } from "@/lib/eval-runs";
 import { EVALS_HREF, isActive, RESULTS, runStatus, scoreOf } from "@/lib/eval-text";
 import { chosenIn } from "@/lib/list-filters";
 import { effortText, isFake } from "@/lib/model-text";
@@ -45,6 +46,7 @@ export default async function Page({ params, searchParams }: PageProps<"/soru-se
   const isRunning = isActive(run);
   // Sayfa sınav sürerken sık yenilenir. Bütün cevaplar her seferinde okunmasın diye beklenir.
   const answers = isRunning ? null : await loadEvalAnswers(admin.client, id);
+  const others = run.status === "completed" ? await loadComparable(admin.client, run) : null;
   const models = loadedModels.status === "ready" ? loadedModels.models : [];
   const model = models.find((item) => item.id === run.model_id);
   const { tone, name, detail } = runStatus(run);
@@ -81,6 +83,13 @@ export default async function Page({ params, searchParams }: PageProps<"/soru-se
           <Field name="Başladığı an">{timeText(run.started_at ?? run.created_at)}</Field>
         </dl>
       </Card>
+      {others && (
+        <CompareWith
+          run={run}
+          others={others}
+          names={new Map(models.map((item) => [item.id, item.display_name]))}
+        />
+      )}
       {answers === null ? (
         <p className="text-sm">Cevaplar sınav bitince burada görünür.</p>
       ) : (

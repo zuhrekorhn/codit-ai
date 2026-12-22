@@ -2,7 +2,7 @@
 import type { EvalDecision, EvalReadingItem } from "@codit/api-client";
 import { browserClient } from "@codit/api-client/browser";
 
-import { failureIn, TIMEOUT_MS } from "./failure";
+import { type Failure, failureIn, failureOf, TIMEOUT_MS } from "./failure";
 
 export const CHOICES: Record<EvalReadingItem["kind"], { decision: EvalDecision; name: string }[]> =
   {
@@ -41,6 +41,31 @@ export function decideReading(id: string, itemId: string, decision: EvalDecision
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   return failureIn(request, DECIDE_FAILED);
+}
+
+const START_FAILED = {
+  401: "Oturumun bitmiş, okuma başlamadı.",
+  403: "Bu hesabın yönetim paneline yetkisi yok.",
+  409: "Bu iki sınav okunamaz. Sayfayı yenile.",
+  422: "Bu iki sınav okunamaz. Sayfayı yenile.",
+  // Aynı iki sınavın okuması bir kez açılır, yeniden denemek zarar vermez.
+  unknown: "Okuma açılamadı. Yeniden dene.",
+};
+
+// Okuma varsa kaldığı yerden sürer. Başarılıysa okumanın kimliğini döner.
+export async function startReading(
+  baseline: string,
+  challenger: string,
+): Promise<{ id: string } | Failure> {
+  try {
+    const { data, response } = await browserClient().POST("/v1/admin/eval-readings", {
+      body: { baseline_run_id: baseline, challenger_run_id: challenger },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    return data ? { id: data.id } : failureOf(response.status, START_FAILED);
+  } catch {
+    return { text: START_FAILED.unknown, signedOut: false };
+  }
 }
 
 export function finishReading(id: string) {

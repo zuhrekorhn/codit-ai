@@ -149,3 +149,18 @@ test("olmayan okumanın sayfası açılmaz", async () => {
     digest: expect.stringContaining("404"),
   });
 });
+
+test("bitmiş okumadan sonuca gidilir", async () => {
+  const runs = { baseline_run_id: "r1", challenger_run_id: "r2" };
+  await open([], () =>
+    Response.json({
+      id: "o1",
+      finished_at: "2026-12-22T10:00:00Z",
+      compared_runs: runs,
+      items: [],
+    }),
+  );
+
+  const link = screen.getByRole("link", { name: "Sonucu gör" });
+  expect(link.getAttribute("href")).toBe("/soru-setleri/karsilastir?mevcut=r1&aday=r2");
+});

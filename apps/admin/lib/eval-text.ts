@@ -1,8 +1,21 @@
 // Soru seti sınavlarının ekrandaki yazıları.
 import type { EvalAnswer, EvalBudget, EvalRun } from "@codit/api-client";
 
+import { addressOf } from "./address";
+import { effortText } from "./model-text";
+
 export const EVALS_HREF = "/soru-setleri";
 export const READING_HREF = `${EVALS_HREF}/okuma`;
+export const COMPARE_HREF = `${EVALS_HREF}/karsilastir`;
+
+export const compareHref = (baseline: string, challenger: string) =>
+  addressOf(COMPARE_HREF, { mevcut: baseline, aday: challenger });
+
+// Aynı model farklı ayarla da sınava girer, bu yüzden adın yanında ayarları da yazar.
+export function runLabel(run: EvalRun, modelName: string | undefined) {
+  const effort = effortText(run.reasoning_effort as Parameters<typeof effortText>[0]);
+  return `${modelName ?? run.model_id}, prompt ${run.system_prompt_version}, düşünme: ${effort}`;
+}
 
 // Bu ay yeni sınavlara kalan pay. Süren sınavların ayrılan payı da sınırdan yer kaplar.
 export const budgetLeft = (budget: EvalBudget) =>
