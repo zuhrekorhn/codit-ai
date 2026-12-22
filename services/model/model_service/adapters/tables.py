@@ -29,6 +29,7 @@ from sqlalchemy import (
     false,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
@@ -143,6 +144,8 @@ model_prices = Table(
     Column("valid_from", DateTime(timezone=True), nullable=False),
     Column("created_by", UUID(as_uuid=True), nullable=False),
     _timestamp("created_at"),
+    # Bu fiyatın sağlayıcı listesiyle aynı olduğu ilk an. Boşsa hiç aynı görülmedi (ADR 0019).
+    Column("listed_at", DateTime(timezone=True)),
     UniqueConstraint("model_id", "valid_from"),
     CheckConstraint("unit IN ('image', 'video_second')", name="unit"),
     # Ya token fiyatı ya birim fiyatı. Önbellek fiyatı yalnızca token fiyatıyla olur.
@@ -179,6 +182,50 @@ model_prices = Table(
         name="web_search",
     ),
 )
+
+# Listede görülen fiyat değişiklikleri (ADR 0019). Bir modelin en çok bir açık değişikliği olur.
+price_changes = Table(
+    "tbl_model_price_changes",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True, server_default=func.uuidv7()),
+    Column("model_id", UUID(as_uuid=True), ForeignKey("tbl_models.id"), nullable=False),
+    Column("status", Text, nullable=False),
+    # Yönetici henüz başlamamış fiyatı silebilir, değişikliğin kaydı o zaman da kalır.
+    Column(
+        "old_price_id", UUID(as_uuid=True), ForeignKey("tbl_model_prices.id", ondelete="SET NULL")
+    ),
+    Column(
+        "new_price_id", UUID(as_uuid=True), ForeignKey("tbl_model_prices.id", ondelete="SET NULL")
+    ),
+    # Tutarların o günkü kopyası: PriceAmounts'un alanları.
+    Column("old_amounts", JSONB, nullable=False),
+    Column("new_amounts", JSONB, nullable=False),
+    # İkinci kaynağın yazdığı tutarlar. Bakılmadıysa ya da orada yoksa boş.
+    Column("second_amounts", JSONB(none_as_null=True)),
+    # Fiyatı ikinci kaynak ya da yönetici doğruladı.
+    Column("is_confirmed", Boolean, nullable=False, server_default=false()),
+    # Tutar ya da durum her değiştiğinde artar. Yönetici ekranda gördüğü sürüme karar verir.
+    Column("version", Integer, nullable=False, server_default="1"),
+    _timestamp("first_seen_at"),
+    Column("decided_at", DateTime(timezone=True)),
+    # Kararı sistem verdiyse boş.
+    Column("decided_by", UUID(as_uuid=True)),
+    Column("seen_at", DateTime(timezone=True)),
+    Column("seen_by", UUID(as_uuid=True)),
+    CheckConstraint(
+        "status IN ('waiting', 'asking', 'applied', 'rejected', 'withdrawn')", name="status"
+    ),
+    CheckConstraint("(status IN ('waiting', 'asking')) = (decided_at IS NULL)", name="decided_at"),
+    CheckConstraint("status <> 'rejected' OR decided_by IS NOT NULL", name="rejected_by"),
+    CheckConstraint("(seen_at IS NULL) = (seen_by IS NULL)", name="seen"),
+)
+Index(
+    "uq_tbl_model_price_changes_open",
+    price_changes.c.model_id,
+    unique=True,
+    postgresql_where=price_changes.c.status.in_(["waiting", "asking"]),
+)
+Index(None, price_changes.c.model_id, price_changes.c.first_seen_at)
 
 # Yönlendirme kuralları: her görev türünün birinci tercihi ve varsa yedeği.
 # Modellerin aktif olmasını veritabanı değil uygulama kontrol eder (SCHEMA.md).
