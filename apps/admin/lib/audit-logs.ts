@@ -6,6 +6,7 @@ import type { gatewayClient } from "./bff";
 import type { DateRange } from "./date-range";
 import type { BILLING_TOPICS, MODEL_TOPICS } from "./list-filters";
 import { type LoadFailure, loadFailureOf } from "./load-failure";
+import { readOwners } from "./workspace-owners";
 
 const PAGE_SIZE = 50;
 
@@ -52,19 +53,11 @@ export async function loadOwners(client: Client, logs: AuditLog[]): Promise<Targ
   const workspaces = logs.filter((log) => log.target_type === "workspace");
   const id = [...new Set(workspaces.map((log) => log.target_id))];
   if (id.length === 0) return new Map();
-  try {
-    const { data, response } = await client.GET("/v1/admin/account/workspaces", {
-      params: { query: { id } },
-    });
-    if (!data) throw new Error(`owners: ${response.status}`);
-    return new Map(
-      data.items.map(({ id, owner }) => [
-        id,
-        { name: owner.display_name, href: `/kullanicilar/${owner.user_id}` },
-      ]),
-    );
-  } catch (error) {
-    logError("owners_load_failed", error);
-    return new Map();
-  }
+  const owners = await readOwners(client, id);
+  return new Map(
+    [...(owners ?? [])].map(([id, { user_id: user, display_name: name }]) => [
+      id,
+      { name, href: `/kullanicilar/${user}` },
+    ]),
+  );
 }

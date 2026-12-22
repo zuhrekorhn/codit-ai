@@ -4,6 +4,7 @@
 import {
   Activity,
   Box,
+  ChartNoAxesColumn,
   CircleDollarSign,
   FlaskConical,
   Gauge,
@@ -24,6 +25,7 @@ import { LogoutButton } from "@codit/ui/components/logout-button";
 import { Sheet, SheetContent, SheetTrigger } from "@codit/ui/components/sheet";
 
 export type PageHref =
+  | "/analitik"
   | "/dashboard"
   | "/modeller"
   | "/saglayicilar"
@@ -42,7 +44,10 @@ type Page = { href: PageHref; name: string; icon: LucideIcon };
 const GROUPS: { title: string; pages: Page[] }[] = [
   {
     title: "Genel",
-    pages: [{ href: "/dashboard", name: "Dashboard", icon: LayoutDashboard }],
+    pages: [
+      { href: "/dashboard", name: "Dashboard", icon: LayoutDashboard },
+      { href: "/analitik", name: "Analitik ve raporlar", icon: ChartNoAxesColumn },
+    ],
   },
   {
     title: "Yapay zekâ yönetimi",

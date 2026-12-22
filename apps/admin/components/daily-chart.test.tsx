@@ -32,7 +32,7 @@ test("her günün tutarı, istekleri ve bugünün sürdüğü okunur", () => {
     "18 Aralık 2026, 1,00 $, 1 istek, Gün sürüyor",
   ]);
   expect(screen.getByText(/En yüksek gün 17 Aralık 2026: En az 2,00/)).toBeDefined();
-  expect(screen.getByText(/Gün sürüyor, tutar artabilir/)).toBeDefined();
+  expect(screen.getByText(/Gün sürüyor, sayılar değişebilir/)).toBeDefined();
 });
 
 test("günün üzerine gelince ayrıntısı açılır, çıkınca kapanır", () => {
