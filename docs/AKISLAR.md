@@ -156,16 +156,24 @@ Cevabı yeniden üretirse yeni cevap seçimsiz gelir. Eski cevaba dönünce orad
 | 4 | Görsel gelir. Üstüne gelince "İndir" ve "Büyüt" çıkar. Büyüt görseli büyük bir pencerede açar. | Tarayıcı görseli kendi sitemizden, oturum çereziyle okur. Başka bir çalışma alanından aynı dosya 404 alır. |
 | 5 | Beğenmezse "Yeniden oluştur"a basar. Aynı metin ve ayarla yeni bir görsel gelir, eskisine oklarla dönebilir. | Her sürüm ayrı bir iştir ve ayrıca ücretlendirilir. |
 
-Mod kapatılana kadar açık kalır, başka bir sohbete geçince kapanır. Görsel modu açıkken model seçilmez, görsel kuralındaki model kullanılır.
+Görsel istemek için "+" menüsü şart değil. Ayşe "Bir kedi çiz" yazıp gönderirse de görsel gelir:
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | "Bir kedi çiz" yazar ve gönderir. Kısa bir süre sonra görsel kartı çıkar, onay sorulmaz. | `chat` her sorudan önce `model`'e mesajın görsel isteyip istemediğini sorar. Küçük bir model karar verir ve görselin tarifini yazar. Cevap 4 saniyede gelmezse soru metin sorusu sayılır. |
+| 2 | Görsel gelir. Altında "Yaklaşık 44,5 kredi harcandı." yazar. | Görsel, sohbetteki son görselin oranı ve kalitesiyle çizilir. Sohbette görsel yoksa kare ve orta kalite kullanılır. Gerisi yukarıdaki akışla aynıdır. |
+| 3 | "Tüyleri beyaz olsun" yazar, beyaz kedi gelir. | Küçük model önceki görselin tarifini okur ve değişikliği tarife ekler. Yeni görsel bu tarifle baştan çizilir. |
+
+"+" menüsündeki mod kapatılana kadar açık kalır, başka bir sohbete geçince kapanır. Görsel modu açıkken model seçilmez, görsel kuralındaki model kullanılır.
 
 **Bir şey ters giderse:**
 - İstek içerik kurallarına takılırsa "Bu görseli oluşturamadım, istek içerik kurallarına takıldı. İsteği değiştirip yeniden deneyebilirsin. Kredin düşmedi." yazısını görür.
 - Sağlayıcı hata verirse ya da süre dolarsa "Görsel oluşturulamadı. Kredin düşmedi." yazısını ve "Yeniden dene" düğmesini görür.
 - Kredisi yetmezse metin sorusundaki gibi kredi uyarısını görür, isteği kutuda kalır.
 - Sayfayı yenilerse kart süreyi kaldığı yerden sayar ve görsel gelince görünür. Olay hiç gelmezse `chat-worker`'ın bekçisi 3 dakika sonra işin sonucunu `media-jobs`'tan okur.
-- Misafir "Görsel oluştur"a basarsa "Görsel oluşturmak için üye ol" penceresi açılır.
+- Misafir "Görsel oluştur"a basarsa "Görsel oluşturmak için üye ol" penceresi açılır. Yazıyla görsel isterse de aynı pencere açılır, mesajı kutuda kalır ve üye olunca gönderilir. Bu istek ücretsiz mesaj hakkını harcamaz.
 
-**Bakılacak dosyalar:** [image-mode.tsx](../apps/web/components/image-mode.tsx), [image-answer.tsx](../apps/web/components/image-answer.tsx), [send_image.py](../services/chat/chat_service/application/send_image.py), [close_waiting_images.py](../services/chat/chat_service/application/close_waiting_images.py), [ADR 0015](adr/0015-gorsel-isleri-ve-dosyalar.md)
+**Bakılacak dosyalar:** [image-mode.tsx](../apps/web/components/image-mode.tsx), [image-answer.tsx](../apps/web/components/image-answer.tsx), [send_image.py](../services/chat/chat_service/application/send_image.py), [close_waiting_images.py](../services/chat/chat_service/application/close_waiting_images.py), [find_image_request.py](../services/model/model_service/application/find_image_request.py), [ADR 0015](adr/0015-gorsel-isleri-ve-dosyalar.md), [ADR 0018](adr/0018-yazidan-gorsel.md)
 
 ## 4. Sohbet silme
 

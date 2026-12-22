@@ -1,4 +1,5 @@
 // Bir soru ve cevabı. Soru kullanıcının yazdığı gibi düz metin, cevap markdown olarak görünür.
+import type { ImageOptions, MediaEstimate } from "@codit/api-client";
 import { Globe } from "lucide-react";
 import { memo, type ReactNode } from "react";
 
@@ -25,6 +26,8 @@ type Props = {
   workspaceId: string | null;
   conversationId: string | null;
   turn: Turn;
+  // Bu ayardaki görselin yaklaşık tutarı. Bilinmiyorsa null.
+  estimateOf: (options: ImageOptions) => MediaEstimate | null;
   // Yalnızca son soruda ve cevap beklenmezken vardır.
   onRegenerate?: () => void;
 };
@@ -34,7 +37,7 @@ const UNKNOWN_END = ["answer_unreachable", "unauthenticated"];
 
 // memo: cevap akarken yalnızca o cevap yeniden çizilir, önceki mesajlar değil.
 export const TurnView = memo(function TurnView(props: Props) {
-  const { workspaceId, conversationId, turn, onRegenerate } = props;
+  const { workspaceId, conversationId, turn, estimateOf, onRegenerate } = props;
   const { question, regenerateFailed } = turn;
   const { answer, isFailed, show, showCurrent } = useVersions(workspaceId, conversationId, turn);
   const { rating, rate, failedCode } = useRating(workspaceId, answer);
@@ -67,7 +70,12 @@ export const TurnView = memo(function TurnView(props: Props) {
         )}
         {answer.image && answer.status === "generating" && <ImageWaiting image={answer.image} />}
         {answer.image && workspaceId && isSuccessful(answer) && (
-          <ImageResult workspaceId={workspaceId} image={answer.image} prompt={question} />
+          <ImageResult
+            workspaceId={workspaceId}
+            image={answer.image}
+            prompt={question}
+            estimate={estimateOf(answer.image.options)}
+          />
         )}
         {answer.isSearching && !isDone && answer.status !== "waiting" ? (
           <Searching />

@@ -139,6 +139,25 @@ test("hak bitince üyelik önerilir, yazılan mesaj kaybolmaz", async () => {
   expect(takeDraft("c1")).toMatchObject({ id: key, text: "İkinci soru, düzeltilmiş" });
 });
 
+test("yazıyla görsel isteyen misafire üyelik önerilir, mesajı girişten sonra gönderilir", async () => {
+  replies = { [CONVERSATIONS]: [refusal(403, "membership_required")] };
+  open();
+
+  await ask("Bir kedi çiz");
+
+  const dialog = within(
+    await screen.findByRole("dialog", { name: "Görsel oluşturmak için üye ol" }),
+  );
+  expect(dialog.queryByText(/yarın bir mesaj daha/)).toBeNull();
+  fireEvent.click(dialog.getByRole("link", { name: "Üye ol" }));
+  confirmDraft(sent[0]!.key!, null);
+  expect(takeDraft(null)).toMatchObject({ text: "Bir kedi çiz", shouldSend: true });
+
+  fireEvent.click(dialog.getByRole("button", { name: "Şimdi değil" }));
+  expect(box().value).toBe("Bir kedi çiz");
+  expect(screen.getByRole("button", { name: "Üye ol ya da giriş yap" })).toBeDefined();
+});
+
 test("girişten vazgeçip dönen misafirin mesajı kutuda durur", async () => {
   saveDraft("k1", "Yarım kalan");
   open(chatWith({}));

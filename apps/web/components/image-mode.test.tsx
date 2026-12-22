@@ -9,15 +9,19 @@ import { stubPage } from "@/test/page";
 import { Chat } from "./chat";
 
 const ESTIMATE = "/api/v1/workspaces/w1/media/estimate";
-const IMAGES = "/api/v1/workspaces/w1/conversations/images";
+const CONVERSATIONS = "/api/v1/workspaces/w1/conversations";
+const IMAGES = `${CONVERSATIONS}/images`;
 type Sent = { path: string; query: string; body: unknown };
 let sent: Sent[];
 let isEstimateDown: boolean;
+// Görselin okununca gelen hali.
+let message: object;
 
 beforeEach(() => {
   sessionStorage.clear();
   sent = [];
   isEstimateDown = false;
+  message = pending();
   stubPage();
   vi.stubGlobal("fetch", async (request: Request) => {
     const url = new URL(request.url);
@@ -25,7 +29,8 @@ beforeEach(() => {
     sent.push({ path: url.pathname, query: url.search, body: text ? JSON.parse(text) : null });
     if (url.pathname === ESTIMATE) return estimate(url.searchParams);
     if (url.pathname === IMAGES) return Response.json(pending(), { status: 201 });
-    if (url.pathname === "/api/v1/workspaces/w1/messages/m1") return Response.json(pending());
+    if (url.pathname === CONVERSATIONS) return Response.json(pending(), { status: 201 });
+    if (url.pathname === "/api/v1/workspaces/w1/messages/m1") return Response.json(message);
     return Response.json({ code: "not_found" }, { status: 404 });
   });
 });
@@ -151,4 +156,24 @@ test("misafir görsel isteyince kayıt penceresi açılır, görsel modu açılm
   ).toBeDefined();
   expect(screen.queryByRole("button", { name: "Görsel modunu kapat" })).toBeNull();
   expect(sent.filter(({ path }) => path === ESTIMATE)).toHaveLength(0);
+});
+
+test("yazıyla istenen görsel cevabın yerinde görünür, altında harcanan kredi yazar", async () => {
+  message = {
+    ...pending(),
+    status: "completed",
+    files: [{ file_id: "f1" }],
+    finish_reason: "stop",
+  };
+  open();
+
+  fireEvent.change(box(), { target: { value: "Bir kedi çiz" } });
+  await act(async () => void fireEvent.keyDown(box(), { key: "Enter" }));
+
+  expect(await screen.findByRole("img", { name: "Bir kedi çiz" })).toBeDefined();
+  expect(screen.getByText("Görsel · Dikey · Orta")).toBeDefined();
+  expect(await screen.findByText("Yaklaşık 0,4 kredi harcandı.")).toBeDefined();
+  // Görsel modu açılmaz, sonraki mesaj yine metin olarak gider.
+  expect(box().placeholder).toBe("Bir şey sor");
+  expect(sent.some(({ path }) => path === IMAGES)).toBe(false);
 });

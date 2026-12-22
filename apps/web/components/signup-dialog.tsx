@@ -1,6 +1,5 @@
-// Ücretsiz hakkı biten ya da görsel isteyen misafire açılan pencere. Ücretsiz hak bittiyse yazdığı
-// mesaj girişten sonra gönderilir. Görsel isteğinde taslak saklanmaz, çünkü girişten sonra metin
-// sorusu olarak gitmemeli.
+// Ücretsiz hakkı biten ya da görsel isteyen misafire açılan pencere. Yazıp gönderdiği mesaj girişten
+// sonra gönderilir. "+" menüsünden görsel isteyenin henüz mesajı yoktur.
 import { useRef } from "react";
 
 import { Button } from "@codit/ui/components/button";
@@ -9,9 +8,10 @@ import { Dialog, DialogClose, DialogContent } from "@codit/ui/components/dialog"
 import { saveDraft } from "@/lib/draft";
 
 type Props = {
+  reason: "trial" | "image";
   isOpen: boolean;
   onClose: () => void;
-  // Gönderilemeyen mesaj. Görsel isteğinde yoktur.
+  // Gönderilemeyen mesaj. Yoksa misafir görseli "+" menüsünden istedi.
   draft?: { id: string; text: string };
 };
 
@@ -24,11 +24,15 @@ const IMAGE = {
   title: "Görsel oluşturmak için üye ol",
   description: "Görseller üyelere açık. Üye olunca bu sohbet hesabına eklenir.",
 };
+const WRITTEN_IMAGE = {
+  ...IMAGE,
+  description: "Görseller üyelere açık. Üye olunca mesajın gönderilir ve görselin oluşturulur.",
+};
 
-export function SignupDialog({ isOpen, onClose, draft }: Props) {
+export function SignupDialog({ reason, isOpen, onClose, draft }: Props) {
   const signup = useRef<HTMLAnchorElement>(null);
   const save = () => draft && saveDraft(draft.id, draft.text);
-  const texts = draft ? TRIAL : IMAGE;
+  const texts = reason === "trial" ? TRIAL : draft ? WRITTEN_IMAGE : IMAGE;
   const taslak = draft ? `taslak=${draft.id}` : "";
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -58,7 +62,7 @@ export function SignupDialog({ isOpen, onClose, draft }: Props) {
             </Button>
           </DialogClose>
         </div>
-        {draft && (
+        {reason === "trial" && (
           <p className="text-center text-xs text-muted-foreground">
             Üye olmadan yarın bir mesaj daha yazabilirsin.
           </p>

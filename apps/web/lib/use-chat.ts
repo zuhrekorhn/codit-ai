@@ -270,11 +270,13 @@ function reduce(state: State, action: Action): State {
         turns: updated(state.turns, key, (turn) => ({
           ...turn,
           seq: event.seq,
+          image: event.image?.options ?? turn.image,
           answer: {
             ...turn.answer,
             id: event.messageId,
             variant: event.variant,
             modelId: event.modelId,
+            image: event.image ?? turn.answer.image,
             // Bağlantı kopunca cevap yeniden okunur, o zaman bu bilgi gelmez.
             isShortened: event.isShortened ?? turn.answer.isShortened,
             isSearchUnpaid: event.isSearchUnpaid ?? turn.answer.isSearchUnpaid,
@@ -339,7 +341,6 @@ function next(
   answer: Answer,
   event: Exclude<AnswerEvent, { type: "started" | "rejected" }>,
 ): Answer {
-  const { image } = answer;
   switch (event.type) {
     case "text":
       return {
@@ -352,9 +353,9 @@ function next(
       return { ...answer, isSearching: event.isSearching };
     case "waiting":
       // Görselin bekleme kartı bağlantı koptu diye değişmez.
-      return image ? answer : { ...answer, status: "waiting" };
+      return answer.image ? answer : { ...answer, status: "waiting" };
     case "generating":
-      return image ? { ...answer, image: { ...image, createdAt: event.createdAt } } : answer;
+      return { ...answer, status: "generating" };
     case "finished":
       return {
         ...answer,
@@ -364,7 +365,6 @@ function next(
         modelId: event.modelId,
         isSearching: false,
         sources: event.sources,
-        ...(image && event.fileIds ? { image: { ...image, fileIds: event.fileIds } } : {}),
       };
     case "failed":
       return { ...answer, status: "failed", errorCode: event.code, isSearching: false };

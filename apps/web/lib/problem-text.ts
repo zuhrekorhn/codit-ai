@@ -19,6 +19,7 @@ const REJECTED: Record<string, string> = {
 // Misafirin gördüğü farklı metinler.
 const GUEST_REJECTED: Record<string, string> = {
   trial_exhausted: "Bugünkü ücretsiz mesajını kullandın.",
+  membership_required: "Görsel oluşturmak için üye olman gerekiyor.",
   trial_session_claimed: "Bu sohbet bir hesaba eklenmiş. Devam etmek için giriş yapman gerekiyor.",
   turnstile_failed:
     "Bot denetimi tamamlanamadı. Reklam engelleyicin varsa bu sitede kapatıp yeniden gönder.",

@@ -65,7 +65,7 @@ Kurallar: veritabanı paylaşılmaz · outbox deseni · idempotent tüketici · 
 
 ### Mesaj gönderme
 
-1. Tarayıcı mesajı `chat` servisine gönderir.
+1. Tarayıcı mesajı `chat` servisine gönderir. `chat` önce `model`'e mesajın görsel isteyip istemediğini sorar. İstiyorsa mesaj aşağıdaki görsel akışına geçer (ADR 0018).
 2. `chat`, `model` servisinden tahmin ister. Router modeli seçer (kural tablosu ya da kullanıcı seçimi), `model` de en kötü durumdaki maliyeti hesaplar.
 3. `chat`, `billing`'den bu tutar kadar kredi rezervi ister. Kredi yetmezse `chat` cevabı kalan krediye göre kısaltıp bir kez daha ister. O da yetmezse cevap istenmez, kullanıcı ne yapabileceğini söyleyen bir uyarı görür. `billing` aynı istekte günlük harcama frenine de bakar.
 4. Cevap LiteLLM → model → chat → tarayıcı yoluyla akarak gelir. Sağlayıcı ilk metin parçasından önce geçici bir hata verirse `model` aynı modeli bir kez daha dener, yine olmazsa router yedek modele geçer; hepsi başarısız olursa rezerv iptal edilir. Metin akmaya başladıktan sonraki hata yedeğe geçmez, mesaj hata olarak biter. Kullanıcının bağlantısı koparsa cevap arkada tamamlanır ve kaydedilir (ADR 0011).
@@ -76,7 +76,7 @@ Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
 
 ### Görsel oluşturma
 
-1. Kullanıcı "Görsel oluştur" modunda metni yazar, oranı ve kaliteyi seçer. Arayüz yaklaşık krediyi önceden gösterir.
+1. Kullanıcı "Görsel oluştur" modunda metni yazar, oranı ve kaliteyi seçer. Arayüz yaklaşık krediyi önceden gösterir. Görseli düz mesajla da isteyebilir, o zaman tarifi `model` yazar ve tutar görselin altında görünür.
 2. `chat`, `media-jobs`'tan yer ayırmasını ister. `media-jobs` fiyatı `model`'den alır ve `billing`'den en kötü duruma göre rezerv ister. Metin bu adımda gitmez.
 3. `chat` kullanıcı mesajını ve bekleyen cevabı yazar, sonra metni `media-jobs`'a gönderir. `media-jobs` görseli LiteLLM üzerinden üretir, şifreler ve depoya yazar.
 4. `media.completed` ile `chat` görseli mesaja bağlar, `billing` krediyi kesinleştirir, `usage` kaydeder. Hata olursa `media.failed` ile kullanıcıdan kredi düşmez.

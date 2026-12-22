@@ -1,11 +1,12 @@
 // Görsel cevabı: bekleme kartı, görsel, büyük görünüm ve indirme.
-import type { ImageOptions } from "@codit/api-client";
+import type { ImageOptions, MediaEstimate } from "@codit/api-client";
 import { Download, Maximize2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@codit/ui/components/button";
 import { Dialog, DialogContent } from "@codit/ui/components/dialog";
 
+import { spentText } from "@/lib/image-options";
 import type { ImageAnswer } from "@/lib/turns";
 
 const FRAMES: Record<ImageOptions["aspect"], string> = {
@@ -30,9 +31,15 @@ export function ImageWaiting({ image }: { image: ImageAnswer }) {
   );
 }
 
-type ResultProps = { workspaceId: string; image: ImageAnswer; prompt: string };
+type ResultProps = {
+  workspaceId: string;
+  image: ImageAnswer;
+  prompt: string;
+  // Bilinmiyorsa null.
+  estimate: MediaEstimate | null;
+};
 
-export function ImageResult({ workspaceId, image, prompt }: ResultProps) {
+export function ImageResult({ workspaceId, image, prompt, estimate }: ResultProps) {
   const [isLarge, setIsLarge] = useState(false);
   const alt = prompt.length > ALT_LENGTH ? `${prompt.slice(0, ALT_LENGTH)}…` : prompt;
   return (
@@ -70,6 +77,7 @@ export function ImageResult({ workspaceId, image, prompt }: ResultProps) {
           </figure>
         );
       })}
+      {estimate && <p className="text-xs text-muted-foreground">{spentText(estimate)}</p>}
     </>
   );
 }
