@@ -6,7 +6,7 @@
 # Derleme hiçbir ayar ya da sır istemez, hepsi konteyner açılırken okunur.
 # Node sürümü tam yazılır, yeni sürümleri Dependabot takip eder.
 
-FROM node:26.15.0-slim AS builder
+FROM node:26.15.1-slim AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_STANDALONE=1
@@ -27,7 +27,7 @@ COPY apps/admin apps/admin
 RUN npm run build -w @codit/admin
 
 
-FROM node:26.15.0-slim
+FROM node:26.15.1-slim
 
 # Debian'ın güvenlik düzeltmeleri, imaj yeniden yayımlanmadan önce de alınsın.
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
