@@ -6,6 +6,7 @@ import {
   Box,
   ChartNoAxesColumn,
   CircleDollarSign,
+  DatabaseZap,
   FlaskConical,
   Gauge,
   History,
@@ -32,6 +33,7 @@ export type PageHref =
   | "/kurallar"
   | "/soru-setleri"
   | "/sistem-promptlari"
+  | "/onbellek"
   | "/kullanicilar"
   | "/maliyet"
   | "/limitler"
@@ -57,6 +59,7 @@ const GROUPS: { title: string; pages: Page[] }[] = [
       { href: "/kurallar", name: "Yönlendirme kuralları", icon: Waypoints },
       { href: "/soru-setleri", name: "Model test merkezi", icon: FlaskConical },
       { href: "/sistem-promptlari", name: "Sistem promptları", icon: ScrollText },
+      { href: "/onbellek", name: "Önbellek yönetimi", icon: DatabaseZap },
     ],
   },
   {

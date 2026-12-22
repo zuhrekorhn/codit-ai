@@ -398,6 +398,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Panele "Analitik ve raporlar" sayfasını ekledim (#785). Cevap süresini, hata oranını ve nedenlerini, kimin ne kadar kullandığını gösteriyor. Bunun için `usage`'a iki uç yazdım. Az ölçüm varsa bunu ekranda söylüyor, silinmiş hesapların adını göstermiyor.
 - Analitik sayfasındaki gün, model ve kullanıcı tabloları artık dosya olarak iniyor (#786). Dosyayı Türkçe Excel'in ayraçlarına göre yazıyorum.
 - Uzun sohbet modele sığmayınca artık her soruda bir çift değil, seyrek ve büyük parçalarla mesaj çıkarıyorum (#241). Geçmişin başı aynı kaldığı için sağlayıcı onu önbellekten ucuza okuyor. Aramalı istekte sistem promptunu da ilk mesaj yaptım. GPT-6.2 Sol'da eski yeriyle her soruda tam fiyattan sayılıyordu. Claude'un önbellek işareti ilk Claude modeliyle gelecek (#754).
+- Panele Önbellek yönetimi sayfasını ekledim (#339). Metnin ne kadarının önbellekten ucuza okunduğunu ve net kazancı güne ve modele göre gösteriyor. Sayıları günlük özete yazıyorum (#791). Önbellek kendiliğinden çalıştığı için sayfaya ayar koymadım.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
