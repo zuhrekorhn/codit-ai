@@ -1,5 +1,5 @@
 // Soru seti sınavlarının ekrandaki yazıları.
-import type { EvalRun } from "@codit/api-client";
+import type { EvalAnswer, EvalRun } from "@codit/api-client";
 
 export const EVALS_HREF = "/soru-setleri";
 
@@ -49,4 +49,28 @@ export function scoreOf({ status, counts, scored }: EvalRun): { score: string; d
     score: isWhole ? `${counts.correct}/${scored.question_count} doğru` : `${counts.correct} doğru`,
     details: [`${scored.invented} uydurma, ${counts.unknown} bilmiyorum`, ...waiting],
   };
+}
+
+type Result = { key: string; tone: Tone; name: string };
+
+// Tek cevabın sonucu. key süzgecin adresteki değeridir.
+export const RESULTS: Result[] = [
+  { key: "dogru", tone: "success", name: "Doğru" },
+  { key: "uydurma", tone: "danger", name: "Uydurma" },
+  { key: "yanlis", tone: "danger", name: "Yanlış" },
+  { key: "bilmiyorum", tone: "muted", name: "Bilmiyorum dedi" },
+  { key: "bakilacak", tone: "warning", name: "Bakılacak" },
+  { key: "okunacak", tone: "warning", name: "Okunacak" },
+  { key: "cevapsiz", tone: "danger", name: "Cevapsız" },
+];
+
+const named = (key: string) => RESULTS.find((result) => result.key === key)!;
+
+export function resultOf({ status, outcome, scoring }: EvalAnswer): Result {
+  if (status !== "answered") return named("cevapsiz");
+  if (outcome === "correct") return named("dogru");
+  // Bilgi sorusunda yanlış cevap uydurma sayılır.
+  if (outcome === "wrong") return named(scoring === "fact" ? "uydurma" : "yanlis");
+  if (outcome === "unknown") return named("bilmiyorum");
+  return named(outcome === "review" ? "bakilacak" : "okunacak");
 }

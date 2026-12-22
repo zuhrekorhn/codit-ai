@@ -6,6 +6,7 @@ import type { EvalRun } from "@codit/api-client";
 
 import { loadAdmin } from "@/lib/admin";
 import { gatewayClient } from "@/lib/bff";
+import { COUNTS, evalRun as run } from "@/test/evals";
 import { problem, servers, startFakeServers } from "@/test/fake-servers";
 import { model } from "@/test/models";
 
@@ -28,28 +29,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
-});
-
-const COUNTS = { asking: 0, correct: 127, wrong: 28, unknown: 1, review: 4, blind: 40, failed: 0 };
-
-const run = (changes: Partial<EvalRun> = {}): EvalRun => ({
-  id: "r1",
-  eval_set: "tr-general-v1",
-  model_id: "m1",
-  reasoning_effort: "low",
-  system_prompt_version: "v6",
-  status: "completed",
-  max_cost: 100_000_000,
-  cost: 2_682_130,
-  question_count: 200,
-  counts: COUNTS,
-  scored: { question_count: 160, invented: 9 },
-  median_first_text_ms: 1_200,
-  created_by: "u1",
-  created_at: "2026-12-22T09:00:00Z",
-  started_at: "2026-12-22T09:00:01Z",
-  finished_at: "2026-12-22T09:01:00Z",
-  ...changes,
 });
 
 const BUDGET = {
@@ -92,6 +71,8 @@ test("sınavın modeli, ayarı, sonucu, hızı ve tutarı görünür", async () 
   expect(score).toBe("127/160 doğru9 uydurma, 1 bilmiyorum4 cevaba bakılacak40 cevap okunacak");
   expect([speed, cost, status]).toEqual(["1,2 sn", "0,0268 $", "Bitti"]);
   expect(cells(2)[3]).toBe("0,0268 $sahte model, gerçek para değil");
+  const link = screen.getByRole("link", { name: "Luna" });
+  expect(link.getAttribute("href")).toBe("/soru-setleri/r1");
 });
 
 test("bu ayın harcaması ve sınırdan kalan yazar", async () => {

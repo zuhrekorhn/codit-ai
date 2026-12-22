@@ -72,6 +72,7 @@ export type Price = ModelSchemas["Price"];
 export type RoutingRule = ModelSchemas["RoutingRule"];
 export type SystemPrompt = ModelSchemas["SystemPrompt"];
 export type EvalRun = ModelSchemas["EvalRun"];
+export type EvalAnswer = ModelSchemas["EvalAnswer"];
 export type EvalBudget = ModelSchemas["EvalBudget"];
 // Sözleşme before ve after'ın alanlarını saymıyor. Üretici böyle bir nesneyi hep boş sanıyor.
 type AuditValues = Record<string, unknown> | null;
