@@ -27,6 +27,7 @@ services:
       USAGE_DB_PASSWORD: ${USAGE_DB_PASSWORD:?.env dosyasında USAGE_DB_PASSWORD yok}
       MEDIA_JOBS_DB_PASSWORD: ${MEDIA_JOBS_DB_PASSWORD:?.env dosyasında MEDIA_JOBS_DB_PASSWORD yok}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?.env dosyasında KEYCLOAK_DB_PASSWORD yok}
+      LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD:?.env dosyasında LITELLM_DB_PASSWORD yok}
     # Yalnızca bu bilgisayardan erişilebilir, ağdaki başka cihazlardan erişilemez.
     ports:
       - "127.0.0.1:5432:5432"
@@ -753,15 +754,24 @@ services:
     restart: unless-stopped
 
   # Model geçidi. Ayarları infra/litellm/config.yaml'da, kararların gerekçesi ADR 0010'da.
-  # Veritabanı kullanmaz, ayarlarını yalnızca dosyadan okur.
+  # Ayarlarını dosyadan okur. Veritabanında yalnızca sağlayıcı anahtarları durur, onlar da şifreli.
   litellm:
     image: ghcr.io/berriai/litellm:1.114.2
     profiles: [llm]
     # LITELLM_LOG ve --debug eklenmez: DEBUG düzeyinde LiteLLM mesajın ve görsel isteğinin metnini
     # log'a yazar (ADR 0010, "Log"). tests/infra/test_litellm_logging.py bunu denetler.
     command: ["--config", "/app/config.yaml", "--port", "4000"]
+    # Açılışta kendi tablolarını kurar. Veritabanına ulaşamazsa açılmaz.
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?.env dosyasında LITELLM_MASTER_KEY yok}
+      DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD}@postgres:5432/litellm
+      # Verilmezse LiteLLM anahtarları yönetici anahtarıyla şifreler ve bunu söylemez.
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?.env dosyasında LITELLM_SALT_KEY yok}
+      # LiteLLM'in kendi yönetim ekranı kapalı. Anahtarlar yalnızca bizim panelimizden girilir.
+      DISABLE_ADMIN_UI: "true"
       # Boş kalabilir. O zaman yalnızca sahte modeller cevap verir.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     ports:

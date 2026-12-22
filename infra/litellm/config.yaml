@@ -161,6 +161,17 @@ model_list:
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
+  # Veritabanında yalnızca sağlayıcı anahtarları durur. Modeller bu dosyadan okunur, veritabanına
+  # yazılmış bir model ya da ayar yok sayılır.
+  store_model_in_db: true
+  supported_db_objects: []
+  encryption_algorithm: aes-256-gcm
+  # Harcama, hata ve istek kaydı yazılmaz. Kullanımın kaydı usage'da, mesajın kendisi chat'te
+  # şifreli durur. İkinci bir kopya burada açılmaz (ADR 0009, ADR 0010).
+  disable_spend_logs: true
+  disable_error_logs: true
+  disable_spend_updates: true
+  store_prompts_in_spend_logs: false
 
 litellm_settings:
   # Model listesinde openai/* yerine anahtarın açtığı modellerin adları çıkar. Panelin "Dene"
