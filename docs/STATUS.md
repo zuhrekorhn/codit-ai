@@ -395,6 +395,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Fiyat takibinin (#337) ilk parçasını yazdım. Sağlayıcının duyurduğu yeni fiyat artık günü gelince uygulanıyor. Fiyatın kendiliğinden mi güncelleneceğine yoksa bana mı sorulacağına karar veren kuralı da yazdım, gerekçesi ADR 0019'da.
 - Fiyat takibini (#337) bitirdim. `model-worker` saatte bir fiyatları listeyle karşılaştırıyor ve olağan değişikliği kendisi kaydediyor. Olağan dışı olanı önce OpenRouter'a soruyor, bir gün doğrulanmazsa bana bırakıyor. Hepsi Dashboard'un üstündeki sarı kutuda "Gördüm" diyene kadar duruyor. Yanlış fiyatla fazla düşen krediyi şimdilik elle geri vereceğim. Aynı kayıtları ileride "Bildirimler ve alarmlar" sayfasında da göstereceğim.
 - Panele Maliyet sayfasını ekledim (#781). Seçtiğim günlerin harcamasını güne, firmaya ve modele göre gösteriyor. Metin, görsel ve web araması ayrı görünüyor. Toplam Dashboard ile aynı, gerçek kayıtlarla karşılaştırdım. Ay sonunda faturayla karşılaştırmak #334'te açık duruyor.
+- Panele "Analitik ve raporlar" sayfasını ekledim (#785). Cevap süresini, hata oranını ve nedenlerini, kimin ne kadar kullandığını gösteriyor. Bunun için `usage`'a iki uç yazdım. Az ölçüm varsa bunu ekranda söylüyor, silinmiş hesapların adını göstermiyor.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

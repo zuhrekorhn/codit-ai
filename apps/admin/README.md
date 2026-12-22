@@ -60,6 +60,15 @@ Panelin ilk sayfası. Seçilen günlerde ne kadar harcandığını, önceki dön
 - Kayda girmeyen harcamalar sayfanın altında yazar.
 - Servis okunamazsa 0 değil, hata görünür. Yalnızca önceki dönem okunamazsa sayfa yine açılır.
 
+## Analitik ve raporlar
+
+Seçilen günlerde isteklerin ne kadar sürdüğünü, neden hata verdiğini ve kimin ne kadar kullandığını gösterir (#335). Yönetici denemeleri, soru setleri ve sahte modeller sayılmaz.
+
+- İstek ve hata sayıları Dashboard'un ucundan, süreler ve hata nedenleri `usage`'ın `performance` ucundan, kullanıcılar `workspaces` ucundan gelir. Biri okunamazsa sayfanın kalanı açılır.
+- "Tipik süre" ortancadır. Süre, cevabın tamamının bitmesine kadar geçen süredir. "Yavaş süre" 20 cevaptan 1'inin aştığı süredir ve ölçüm 20'den azsa yazmaz, çünkü o zaman tek bir cevabın süresi olurdu.
+- Üyelerin adını `account` bilir. Hesabını silen üyenin adı orada bir süre daha durur. Panel onu tek satırda göstermez, sayılarını "Silinmiş hesaplar" satırına ekler.
+- Satırları `lib/analytics.ts` hazırlar.
+
 ## Maliyet
 
 Seçilen günlerde sağlayıcılara ne ödendiğinin dökümü (#334). Toplam Dashboard'dakiyle aynıdır, çünkü ikisi de aynı uçtan gelir.
@@ -182,6 +191,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 |---|---|
 | `app/page.tsx` | İlk adres. Admin'i Dashboard'a, giriş yapmamış kişiyi parola sayfasına yollar |
 | `app/dashboard/page.tsx` | Dashboard |
+| `app/analitik/page.tsx` | Analitik ve raporlar sayfası |
 | `app/maliyet/page.tsx` | Maliyet sayfası |
 | `app/istekler/page.tsx` | API istek kayıtları |
 | `app/modeller/page.tsx` | Model listesi |
@@ -196,6 +206,10 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/spending-summary.tsx` | Dashboard'un sayıları ve harcamanın üç parçası |
 | `components/cost-summary.tsx` | Maliyetin toplamı ve ne için ödendiği |
 | `components/cost-tables.tsx` | Firmaya ve modele göre maliyet |
+| `components/analytics-summary.tsx` | Analitik sayfasının üstündeki sayılar |
+| `components/analytics-chart.tsx` | Günlere göre istek, hata oranı ve süre |
+| `components/analytics-tables.tsx` | Modele, hata nedenine ve kullanıcıya göre tablolar |
+| `components/day-columns.tsx` | Günlerin çubuk grafiği, iki sayfa da kullanır |
 | `components/daily-chart.tsx` | Günlük harcamanın grafiği ve tablosu |
 | `components/model-spending.tsx` | Harcamanın modellere göre dökümü |
 | `components/missing-spending.tsx` | Sayılara girmeyen harcamalar |

@@ -29,14 +29,18 @@ const ERROR_TEXT: Record<string, string> = {
   auth_failed: "Sağlayıcı API anahtarını kabul etmedi",
   rate_limited: "Sağlayıcının hız sınırı doldu",
   rejected: "Sağlayıcı isteği reddetti",
+  not_started: "Görsel çizilmeye başlamadan iptal edildi",
+  save_failed: "Görsel geldi ama kaydedilemedi",
 };
+
+// Tanınmayan yeni kod olduğu gibi yazar.
+export const errorText = (code: string) => ERROR_TEXT[code] ?? code;
 
 type Result = { tone: "success" | "warning" | "muted" | "danger"; name: string; reason?: string };
 
 export function resultOf({ status, error_code: code, finish_reason }: UsageRequest): Result {
   if (status === "failed") {
-    // Tanınmayan yeni kod olduğu gibi yazar.
-    return { tone: "danger", name: "Hata", reason: ERROR_TEXT[code ?? ""] ?? code ?? undefined };
+    return { tone: "danger", name: "Hata", reason: code === null ? undefined : errorText(code) };
   }
   if (finish_reason === "cancelled") return { tone: "muted", name: "Durduruldu" };
   if (finish_reason === "length") return { tone: "warning", name: "Uzunluk sınırında kesildi" };
