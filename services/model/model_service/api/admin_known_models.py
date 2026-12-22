@@ -14,6 +14,7 @@ from model_service.api.admin_prices import PriceAmountsBody
 from model_service.application.list_known_models import ListKnownModels
 from model_service.domain.known_model import KnownKind, ListedModel
 from model_service.domain.managed_model import Provider
+from model_service.domain.selection import ReasoningEffort
 from model_service.ports.second_prices import SecondPrices
 
 
@@ -24,6 +25,7 @@ class KnownModelBody(BaseModel):
     is_available: bool
     is_supported: bool
     capabilities: list[str]
+    reasoning_efforts: list[ReasoningEffort]
     max_input_tokens: int | None
     max_output_tokens: int | None
     price: PriceAmountsBody | None

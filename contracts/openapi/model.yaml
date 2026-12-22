@@ -1092,7 +1092,7 @@ paths:
         promptu olarak, soru da kullanıcı mesajı olarak modele gider. Modelin durumu fark
         etmez ve katalogdaki düşünme ayarı kullanılır.
 
-        Geri kalan her şey adminTryModel ile aynıdır: cevap en fazla 4.000 token olur ve
+        Cevap en fazla 2.500 token olur. Geri kalan her şey adminTryModel ile aynıdır:
         20 saniye beklenir, istek tekrar denenmez, modelin hatası 200 ile error alanında
         döner. Deneme model.tried olayıyla usage'a yönetici harcaması olarak bildirilir.
         Görsel modeli için 422 kind_mismatch döner.
@@ -2176,7 +2176,7 @@ components:
 
     KnownModel:
       type: object
-      required: [provider, gateway_model_name, kind, is_available, is_supported, capabilities, max_input_tokens, max_output_tokens, price, price_changes_at, has_off_peak_price, closes_at, successor, catalog_model_id]
+      required: [provider, gateway_model_name, kind, is_available, is_supported, capabilities, reasoning_efforts, max_input_tokens, max_output_tokens, price, price_changes_at, has_off_peak_price, closes_at, successor, catalog_model_id]
       properties:
         provider: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake] }
         gateway_model_name: { type: string, description: "Kataloğa yazılacak ad, ör. gemini/gemini-4-helium." }
@@ -2184,6 +2184,12 @@ components:
         is_available: { type: boolean, description: Anahtar bu modeli açıyor. }
         is_supported: { type: boolean, description: Platform bu modeli bugün çalıştırabiliyor. }
         capabilities: { type: array, items: { type: string }, description: Katalogdaki yetenek adlarından bu modelde olanlar. }
+        reasoning_efforts:
+          type: array
+          items: { $ref: "#/components/schemas/ReasoningEffort" }
+          description: >
+            Modelin kabul ettiği düşünme ayarları. Listede modelin bilgisi yoksa hepsi döner.
+            Boşsa model bu ayarların hiçbirini kabul etmez.
         max_input_tokens: { type: [integer, "null"], description: Sağlayıcının üst sınırı. }
         max_output_tokens: { type: [integer, "null"], description: Sağlayıcının üst sınırı. }
         price:

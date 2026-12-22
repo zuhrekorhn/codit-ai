@@ -49,6 +49,7 @@ def _known(price: PriceAmounts | None, name: str = "gpt-6-luna") -> KnownModel:
         is_available=True,
         is_supported=True,
         capabilities=(),
+        reasoning_efforts=(),
         max_input_tokens=None,
         max_output_tokens=None,
         price=price,

@@ -172,8 +172,12 @@ export function AddModel({ known, connected, provider: from }: Props) {
                 <TokenFields model={values ?? undefined} upper={filled} errors={errors} />
                 {/* Deneme kayıtlı model ister, burada denenemez. Test durumundaki modeli kimse kullanamaz. */}
                 <EffortField
+                  accepted={filled?.reasoning_efforts}
                   note={
-                    'Her model her seçeneği desteklemez. Ekledikten sonra, modeli açmadan önce "Dene" ile kontrol et.'
+                    (filled
+                      ? "Yalnızca bu modelin kabul ettiği seçenekler görünüyor. "
+                      : "Her model her seçeneği desteklemez. ") +
+                    'Ekledikten sonra, modeli açmadan önce "Dene" ile kontrol et.'
                   }
                   errors={errors}
                 />

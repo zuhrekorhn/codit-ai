@@ -6,6 +6,7 @@ from datetime import date, datetime
 from typing import Literal
 
 from model_service.domain.managed_model import PriceAmounts, Provider
+from model_service.domain.selection import ReasoningEffort
 
 KnownKind = Literal["text", "image"]
 
@@ -27,6 +28,8 @@ class KnownModel:
     is_supported: bool
     # Katalogdaki yetenek adlarından bu modelde olanlar.
     capabilities: tuple[str, ...]
+    # Modelin kabul ettiği düşünme ayarları. Model listede yoksa hepsi.
+    reasoning_efforts: tuple[ReasoningEffort, ...]
     max_input_tokens: int | None
     max_output_tokens: int | None
     # Fiyat bilinmiyorsa ya da bizim fiyat alanlarımıza sığmıyorsa None.

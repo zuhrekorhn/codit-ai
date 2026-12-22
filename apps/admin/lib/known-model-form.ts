@@ -1,5 +1,5 @@
 // Bilinen modelin bilgilerinden formun ilk değerlerini çıkarır. Tarayıcıda da çalışır.
-import type { KnownModel } from "@codit/api-client";
+import type { AdminModel, KnownModel } from "@codit/api-client";
 
 import { istanbulDay } from "./date-range";
 
@@ -28,6 +28,16 @@ export function findKnown(name: string, known: KnownModel[]) {
   const wanted = sameName(name);
   return known.find((model) => sameName(model.gateway_model_name) === wanted) ?? null;
 }
+
+// Katalogdaki modelin kabul ettiği düşünme ayarları. Model listede yoksa bilinmez.
+export const acceptedEfforts = (
+  model: Pick<AdminModel, "gateway_model_name" | "provider">,
+  known: KnownModel[] | null,
+) =>
+  findKnown(
+    model.gateway_model_name,
+    (known ?? []).filter(({ provider }) => provider === model.provider),
+  )?.reasoning_efforts;
 
 // Yazılan metin adın herhangi bir yerinde geçebilir.
 export function matching(text: string, models: KnownModel[]) {

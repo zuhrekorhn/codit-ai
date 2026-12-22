@@ -665,3 +665,16 @@ test("hiç bağlı sağlayıcı yoksa önce anahtar istenir", () => {
 
   expect(screen.getByText(/önce bir sağlayıcının anahtarını gir/)).toBeDefined();
 });
+
+test("tanınan modelde yalnızca kabul ettiği düşünme ayarları görünür", () => {
+  const efforts = () =>
+    [...screen.getByLabelText<HTMLSelectElement>("Düşünme ayarı").options].map(({ text }) => text);
+  typeName("claude-opus-5-6", [knownModel({ reasoning_efforts: ["low", "medium"] })]);
+  expect(efforts()).toEqual(["Seç", "Belirtilmedi", "Kısa", "Orta"]);
+  cleanup();
+
+  // Seçecek bir şey yoksa Belirtilmedi seçili gelir.
+  typeName("claude-opus-5-6", [knownModel({ reasoning_efforts: [] })]);
+  expect(efforts()).toEqual(["Belirtilmedi"]);
+  expect(screen.getByText(/düşünme ayarlarını kabul etmiyor/)).toBeDefined();
+});

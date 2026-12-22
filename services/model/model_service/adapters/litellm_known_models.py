@@ -11,7 +11,7 @@ import re
 from collections.abc import Iterable, Mapping
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, get_args
 
 import httpx2
 from codit_platform.http_client import ServiceClient, ServiceUnavailableError
@@ -26,6 +26,7 @@ from model_service.domain.managed_model import (
     Provider,
     can_search,
 )
+from model_service.domain.selection import ReasoningEffort
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ _KINDS: dict[str, KnownKind] = {"chat": "text", "responses": "text", "image_gene
 
 # LiteLLM'in alanı ve katalogdaki yetenek.
 _CAPABILITIES = {"supports_vision": "vision", "supports_function_calling": "tools"}
+_EFFORTS: tuple[ReasoningEffort, ...] = get_args(ReasoningEffort)
 _CACHE_PRICES = ("cache_read_input_token_cost", "cache_creation_input_token_cost")
 _LONG_INPUT = re.compile(r"input_cost_per_token_above_(\d+)k_tokens")
 
@@ -149,6 +151,7 @@ def _known(key: _Key, entry: _Entry | None, is_available: bool, now: datetime) -
         # Görsel yolu yalnızca OpenAI'ın modelleriyle çalışıyor (adapters/litellm_images.py).
         is_supported=mode == "chat" or (kind == "image" and provider == "openai"),
         capabilities=_capabilities(entry, provider, price) if kind == "text" else (),
+        reasoning_efforts=_efforts(entry, kind, key),
         max_input_tokens=_count(entry.get("max_input_tokens")),
         max_output_tokens=_count(entry.get("max_output_tokens")),
         price=price,
@@ -213,6 +216,40 @@ def _capabilities(entry: _Entry, provider: Provider, price: PriceAmounts | None)
     if price is not None and can_search("text", provider, price):
         found.append(WEB_SEARCH)
     return tuple(found)
+
+
+def _efforts(entry: _Entry, kind: KnownKind | None, key: _Key) -> tuple[ReasoningEffort, ...]:
+    if kind is None:
+        return _EFFORTS
+    if kind == "image" or not entry.get("supports_reasoning"):
+        return ()
+    refused: set[ReasoningEffort] = set()
+    if not _can_stop_thinking(entry, key):
+        refused.add("none")
+    if entry.get("supports_low_reasoning_effort") is False:
+        refused.add("low")
+    if key[0] == "deepseek":
+        # DeepSeek medium ayarını en uzun düşünmeye çeviriyor, varsayılanı da o.
+        refused.add("medium")
+    # Yalnızca belirli düzeyleri kabul eden modelde liste yazar (ör. gpt-5-pro için high).
+    levels = entry.get("reasoning_effort_levels") or _EFFORTS
+    return tuple(effort for effort in _EFFORTS if effort in levels and effort not in refused)
+
+
+def _can_stop_thinking(entry: _Entry, key: _Key) -> bool:
+    """OpenAI ve Google'da bunu listede açıkça yazan model kapatabilir.
+
+    LiteLLM yeni Gemini modellerinde none ayarını reddetmez, en kısa düşünmeye çevirir. Ayar
+    gösterilseydi yönetici düşünmenin kapandığını sanırdı. Gemini 2.5 Flash ise gerçekten kapatır,
+    ama listede bu yazmıyor.
+    """
+    provider, bare = key
+    flag = entry.get("supports_none_reasoning_effort")
+    if provider == "google" and bare.startswith("gemini-2.5-flash"):
+        return flag is not False
+    if provider in ("openai", "google"):
+        return flag is True
+    return not entry.get("thinking_always_on")
 
 
 def _text_price(entry: _Entry, provider: Provider) -> PriceAmounts | None:

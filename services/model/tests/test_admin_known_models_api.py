@@ -34,6 +34,8 @@ LUNA = {
     "search_context_cost_per_query": SEARCH,
     "supports_vision": True,
     "supports_function_calling": None,
+    "supports_reasoning": True,
+    "supports_none_reasoning_effort": True,
     "max_input_tokens": 922000,
     "max_output_tokens": 128000.0,
 }
@@ -107,6 +109,7 @@ def test_iki_adla_yazilan_model_tek_satirda_fiyatiyla_doner(admin_client: TestCl
                 "is_available": True,
                 "is_supported": True,
                 "capabilities": ["vision", "web_search"],
+                "reasoning_efforts": ["none", "low", "medium"],
                 "max_input_tokens": 922_000,
                 "max_output_tokens": 128_000,
                 "price": {
@@ -364,3 +367,53 @@ def test_yonetici_olmayan_goremez(
     sign_in(["user"])
 
     assert admin_client.get(URL).status_code == 403
+
+
+THINKS = {"supports_reasoning": True}
+
+
+@pytest.mark.parametrize(
+    ("provider", "entry", "efforts"),
+    [
+        ("openai", {}, []),
+        ("openai", THINKS, ["low", "medium"]),
+        ("openai", THINKS | {"supports_none_reasoning_effort": False}, ["low", "medium"]),
+        ("openai", THINKS | {"supports_low_reasoning_effort": False}, ["medium"]),
+        ("openai", THINKS | {"reasoning_effort_levels": ["high"]}, []),
+        ("openai", THINKS | {"reasoning_effort_levels": ["medium"]}, ["medium"]),
+        ("anthropic", THINKS, ["none", "low", "medium"]),
+        ("anthropic", THINKS | {"thinking_always_on": True}, ["low", "medium"]),
+        ("gemini", THINKS, ["low", "medium"]),
+        ("deepseek", THINKS, ["none", "low"]),
+        ("openai", {"mode": "image_generation"}, []),
+    ],
+)
+def test_modelin_kabul_ettigi_dusunme_ayarlari_doner(
+    litellm: FakeLiteLLM, provider: str, entry: dict[str, Any], efforts: list[str]
+) -> None:
+    litellm.opened = []
+    litellm.prices = {"yeni": _chat(provider, **entry)}
+
+    (model,) = _read(litellm).models
+
+    assert list(model.reasoning_efforts) == efforts
+
+
+def test_gemini_2_5_flash_dusunmeyi_kapatabilir(litellm: FakeLiteLLM) -> None:
+    litellm.opened = []
+    litellm.prices = {"gemini/gemini-2.5-flash-lite": _chat("gemini", **THINKS)}
+
+    (model,) = _read(litellm).models
+
+    assert model.reasoning_efforts == ("none", "low", "medium")
+
+
+def test_fiyat_listesinde_olmayan_modelde_butun_dusunme_ayarlari_doner(
+    litellm: FakeLiteLLM,
+) -> None:
+    litellm.opened = ["openai/yeni"]
+    litellm.prices = {}
+
+    (model,) = _read(litellm).models
+
+    assert model.reasoning_efforts == ("none", "low", "medium")

@@ -7,7 +7,7 @@ import { Button } from "@codit/ui/components/button";
 
 import { FIELD_TEXT } from "@/lib/field-text";
 import { CAPABILITIES, type FieldErrors } from "@/lib/model-form";
-import { EFFORT_TEXT, NO_EFFORT, UNSET_EFFORT } from "@/lib/model-text";
+import { effortChoices, NO_EFFORT, UNSET_EFFORT } from "@/lib/model-text";
 import type { NotSaved } from "@/lib/save-model";
 
 import { FailureText } from "./failure";
@@ -125,23 +125,37 @@ export function TokenFields({ model, upper, errors }: TokenProps) {
   );
 }
 
-// note: ayarın o formda ne zaman ve nasıl denendiği.
-type EffortProps = { model?: AdminModel; note: string; errors: FieldErrors };
+const NO_CHOICES = "Bu model buradaki düşünme ayarlarını kabul etmiyor.";
 
-export function EffortField({ model, note, errors }: EffortProps) {
+// note: ayarın o formda ne zaman ve nasıl denendiği.
+// accepted: modelin kabul ettiği ayarlar, bilinmiyorsa undefined.
+type EffortProps = {
+  model?: AdminModel;
+  accepted: string[] | undefined;
+  note: string;
+  errors: FieldErrors;
+};
+
+export function EffortField({ model, accepted, note, errors }: EffortProps) {
   const { label, hint } = FIELD_TEXT.reasoning_effort;
+  // Düzenlemede ayar boşaltılırken de ücretli deneme yapılır, o not hep yazar.
+  const isNoted = model || accepted?.length !== 0;
+  const helpText = [accepted?.length === 0 && NO_CHOICES, isNoted && note]
+    .filter(Boolean)
+    .join(" ");
+  const choices = effortChoices(accepted, model?.reasoning_effort ?? null);
   return (
     <SelectField
       name="reasoning_effort"
       label={label}
-      hint={`${hint} ${note}`}
+      hint={`${hint} ${helpText}`}
       defaultValue={model?.reasoning_effort ?? ""}
       error={errors.reasoning_effort}
     >
       {/* Yeni modelde ayar bilerek seçilir. Kendiliğinden Belirtilmedi gelseydi gözden kaçardı. */}
-      {!model && <option value="">Seç</option>}
+      {!model && choices.length > 0 && <option value="">Seç</option>}
       <option value={model ? "" : UNSET_EFFORT}>{NO_EFFORT}</option>
-      {Object.entries(EFFORT_TEXT).map(([effort, text]) => (
+      {choices.map(({ effort, text }) => (
         <option key={effort} value={effort}>
           {text}
         </option>
