@@ -11,7 +11,7 @@ import { loadModels } from "@/lib/models";
 import { IMAGE_RULE, ROUTER_RULE } from "@/lib/rule-text";
 import { loadRules } from "@/lib/rules";
 
-const TITLE = "Kurallar";
+const TITLE = "Yönlendirme kuralları";
 
 export default async function Page() {
   const admin = await loadAdmin();

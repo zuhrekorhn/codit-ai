@@ -18,7 +18,7 @@ import { EVALS_HREF, isActive } from "@/lib/eval-text";
 import { isFake } from "@/lib/model-text";
 import { loadModels } from "@/lib/models";
 
-const TITLE = "Soru setleri";
+const TITLE = "Model test merkezi";
 
 export default async function Page({ searchParams }: PageProps<"/soru-setleri">) {
   const admin = await loadAdmin();

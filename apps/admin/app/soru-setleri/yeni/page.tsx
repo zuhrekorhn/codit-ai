@@ -37,7 +37,7 @@ export default async function Page() {
   return (
     <Panel
       current={EVALS_HREF}
-      back={{ href: EVALS_HREF, name: "Soru setleri" }}
+      back={{ href: EVALS_HREF, name: "Model test merkezi" }}
       title={TITLE}
       description="Sorular arka planda sorulur, sayfayı kapatabilirsin. Sınav gerçek modelde ücretlidir, kullanıcıların kredisine dokunmaz."
     >

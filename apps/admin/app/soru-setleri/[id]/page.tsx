@@ -23,7 +23,7 @@ import { durationText } from "@/lib/request-text";
 import { timeText } from "@/lib/time-text";
 import { roundedUsdText, shortUsdText } from "@/lib/usage-text";
 
-const BACK = { href: EVALS_HREF, name: "Soru setleri" };
+const BACK = { href: EVALS_HREF, name: "Model test merkezi" };
 
 export default async function Page({ params, searchParams }: PageProps<"/soru-setleri/[id]">) {
   const admin = await loadAdmin();

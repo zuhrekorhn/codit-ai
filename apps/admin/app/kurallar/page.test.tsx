@@ -56,7 +56,9 @@ async function open(changes: typeof ANSWERS = {}) {
 test("her kural kendi kartında durur, yalnızca aktif metin modelleri seçilebilir", async () => {
   await open();
 
-  const names = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+  const names = within(screen.getByRole("main"))
+    .getAllByRole("heading", { level: 2 })
+    .map((heading) => heading.textContent);
   // Görselin kuralları henüz açılmadıysa da kartları görünür.
   expect(names).toEqual([
     "Otomatik seçim",
@@ -68,7 +70,9 @@ test("her kural kendi kartında durur, yalnızca aktif metin modelleri seçilebi
   const first = within(screen.getByRole("form", { name: "Otomatik seçim" }));
   const options = [...first.getByLabelText<HTMLSelectElement>("Model").options];
   expect(options.map((option) => option.textContent)).toEqual(["Açık", "Öbür açık"]);
-  expect(screen.getByRole("link", { name: "Kurallar" }).getAttribute("aria-current")).toBe("page");
+  expect(
+    screen.getByRole("link", { name: "Yönlendirme kuralları" }).getAttribute("aria-current"),
+  ).toBe("page");
 });
 
 test.each(["/v1/admin/routing-rules", "/v1/admin/models"])(
@@ -80,9 +84,9 @@ test.each(["/v1/admin/routing-rules", "/v1/admin/models"])(
     expect(screen.getByRole("link", { name: "Tekrar dene" }).getAttribute("href")).toBe(
       "/kurallar",
     );
-    expect(screen.getByRole("link", { name: "Kurallar" }).getAttribute("aria-current")).toBe(
-      "page",
-    );
+    expect(
+      screen.getByRole("link", { name: "Yönlendirme kuralları" }).getAttribute("aria-current"),
+    ).toBe("page");
   },
 );
 
@@ -119,7 +123,9 @@ test("görselin kuralında yalnızca aktif görsel modelleri seçilebilir", asyn
       }),
   });
 
-  const names = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+  const names = within(screen.getByRole("main"))
+    .getAllByRole("heading", { level: 2 })
+    .map((heading) => heading.textContent);
   expect(names).toEqual(["Otomatik seçim", "Görsel", "Görsel isteği kontrolü"]);
   const image = within(screen.getByRole("form", { name: "Görsel" }));
   const options = [...image.getByLabelText<HTMLSelectElement>("Model").options];

@@ -14,7 +14,8 @@ const FAILED = {
 
 export type StatusChange = "activate" | "deactivate";
 
-export const CHANGE_RULES_FIRST = "Kapatmadan önce Kurallar sayfasında yerine başka bir model seç.";
+export const CHANGE_RULES_FIRST =
+  "Kapatmadan önce Yönlendirme kuralları sayfasında yerine başka bir model seç.";
 
 function inUseText(rules: string[]) {
   return `Bu model şu kurallarda kullanılıyor: ${rules.map(ruleName).join(", ")}. ${CHANGE_RULES_FIRST}`;

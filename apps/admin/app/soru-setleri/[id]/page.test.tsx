@@ -1,5 +1,5 @@
 // Tek sınavın sayfasının testleri.
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { loadAdmin } from "@/lib/admin";
@@ -57,7 +57,10 @@ async function open({ run, answers, sonuc }: Answers = {}) {
   return asked;
 }
 
-const items = () => screen.queryAllByRole("listitem").map((item) => item.textContent!);
+const items = () =>
+  within(screen.getByRole("main"))
+    .queryAllByRole("listitem")
+    .map((item) => item.textContent!);
 const fieldOf = (name: string) =>
   screen.getByText(name).nextElementSibling!.textContent!.replaceAll("\u00a0", " ");
 
