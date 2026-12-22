@@ -31,7 +31,7 @@ Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` 
 
 model kendi `model` veritabanına `MODEL_DATABASE_URL` adresiyle bağlanır. Örneği kökteki `.env.example` dosyasında. Ayar `model_service/config.py` içindeki `ModelSettings` sınıfında.
 
-Tablolar `model_service/adapters/tables.py` dosyasında tanımlanır, migration dosyaları `migrations/versions/` klasöründe durur. `tbl_eval_runs` henüz açılmadı, eval Faz 4'te gelecek. Komutlar ve kurallar chat'tekiyle aynı ([services/chat/README.md](../chat/README.md), "Veritabanı ve migration"), yalnızca yol değişir:
+Tablolar `model_service/adapters/tables.py` dosyasında tanımlanır, migration dosyaları `migrations/versions/` klasöründe durur. Komutlar ve kurallar chat'tekiyle aynı ([services/chat/README.md](../chat/README.md), "Veritabanı ve migration"), yalnızca yol değişir:
 
 ```
 uv run alembic -c services/model/pyproject.toml upgrade head

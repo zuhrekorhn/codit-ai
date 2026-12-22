@@ -1,5 +1,7 @@
 """model servisinin ayarları."""
 
+from pathlib import Path
+
 from codit_platform.config import KeycloakSettings, PlatformSettings
 from codit_platform.db import MAX_CONNECTIONS
 from pydantic import AnyHttpUrl, Field, SecretStr
@@ -12,6 +14,10 @@ class ModelSettings(PlatformSettings):
     # servisin adıyla başlıyor: MODEL_DATABASE_URL.
     # SecretStr: adreste parola var, ayarlar yanlışlıkla log'a yazılsa da görünmez.
     database_url: SecretStr = Field(validation_alias="MODEL_DATABASE_URL")
+    # Soru setlerinin klasörü. İmajda paket başka yere kurulduğu için Dockerfile yolu söyler.
+    evals_dir: Path = Field(
+        default=Path(__file__).parents[1] / "evals", validation_alias="MODEL_EVALS_DIR"
+    )
 
 
 class ModelWorkerSettings(ModelSettings):
@@ -36,4 +42,9 @@ class ModelApiSettings(ModelSettings, KeycloakSettings):
     # Bu sürecin veritabanına açacağı en fazla bağlantı.
     db_max_connections: int = Field(
         default=MAX_CONNECTIONS, gt=0, validation_alias="MODEL_DB_MAX_CONNECTIONS"
+    )
+    # Soru setinin harcama sınırları, USD mikro-cent (1 dolar = 100.000.000).
+    eval_run_limit: int = Field(default=200_000_000, ge=0, validation_alias="MODEL_EVAL_RUN_LIMIT")
+    eval_monthly_limit: int = Field(
+        default=1_000_000_000, ge=0, validation_alias="MODEL_EVAL_MONTHLY_LIMIT"
     )

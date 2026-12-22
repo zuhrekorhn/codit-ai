@@ -59,6 +59,9 @@ COPY --from=builder /app/.venv /app/.venv
 # pyproject.toml'daki script_location dosyanın yanındaki migrations/ klasörünü gösterir.
 COPY services/model/pyproject.toml /app/services/model/pyproject.toml
 COPY services/model/migrations /app/services/model/migrations
+# Soru setleri. Paket .venv içine kurulduğu için servis klasörü bu ayardan öğrenir.
+COPY services/model/evals /app/services/model/evals
+ENV MODEL_EVALS_DIR=/app/services/model/evals
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1

@@ -18,6 +18,8 @@ from fastapi import FastAPI
 from model_service.adapters.cancellations import RedisCancellations
 from model_service.adapters.catalog import SqlCatalog
 from model_service.adapters.claims import RedisClaims
+from model_service.adapters.eval_runs import SqlEvalRuns
+from model_service.adapters.eval_sets import FileEvalSets
 from model_service.adapters.litellm import LiteLLMGateway
 from model_service.adapters.litellm_images import LiteLLMImages
 from model_service.adapters.managed_models import SqlManagedModels
@@ -29,6 +31,7 @@ from model_service.adapters.spendings import RedisSpendings
 from model_service.adapters.system_prompts import SqlLivePrompt
 from model_service.adapters.tables import audit_logs
 from model_service.adapters.try_events import SqlTryEvents
+from model_service.api.admin_eval_runs import admin_eval_runs_router, admin_eval_sets_router
 from model_service.api.admin_models import admin_models_router
 from model_service.api.admin_prices import admin_prices_router
 from model_service.api.admin_prompts import admin_prompts_router
@@ -47,12 +50,14 @@ from model_service.application.completion_spending import ReadSpending
 from model_service.application.create_completion import CreateCompletion
 from model_service.application.estimate_completion import EstimateCompletion
 from model_service.application.estimate_media import EstimateMedia
+from model_service.application.manage_eval_runs import ManageEvalRuns
 from model_service.application.manage_models import ManageModels
 from model_service.application.manage_prices import ManagePrices
 from model_service.application.manage_prompts import ManagePrompts
 from model_service.application.manage_rules import ManageRules
 from model_service.application.try_model import TryModel
 from model_service.config import ModelApiSettings
+from model_service.domain.eval_run import EvalLimits
 
 # uvicorn akan cevapları 30 saniye bekler, sonra keser. İkisinin toplamı compose.yaml'daki
 # stop_grace_period'dan (40 sn) kısa kalmalı.
@@ -126,7 +131,17 @@ def create_app(
     app.include_router(admin_models_router(ManageModels(managed_models), try_model))
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))
-    app.include_router(admin_prompts_router(ManagePrompts(SqlManagedPrompts(engine)), try_model))
+    managed_prompts = SqlManagedPrompts(engine)
+    app.include_router(admin_prompts_router(ManagePrompts(managed_prompts), try_model))
+    evals = ManageEvalRuns(
+        FileEvalSets(settings.evals_dir),
+        SqlEvalRuns(engine),
+        managed_models,
+        managed_prompts,
+        EvalLimits(settings.eval_run_limit, settings.eval_monthly_limit),
+    )
+    app.include_router(admin_eval_sets_router(evals))
+    app.include_router(admin_eval_runs_router(evals))
     app.include_router(audit_logs_router(engine, audit_logs, "/v1/admin/model/audit-logs"))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
