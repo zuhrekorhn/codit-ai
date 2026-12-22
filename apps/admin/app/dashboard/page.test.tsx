@@ -25,6 +25,8 @@ afterEach(() => {
 });
 
 const NOW = usageSummary({
+  web_search_calls: 30,
+  web_search_cost: 30_000_000,
   request_count: 100,
   failed_count: 10,
   admin_count: 2,
@@ -67,6 +69,7 @@ test("bu ayın harcaması önceki dönemle birlikte görünür", async () => {
   expect(screen.getByText("10,00 $")).toBeDefined();
   expect(pageText()).toMatch(/Önceki döneme göre %25 arttı\. 1.*18 Kasım 2026: 8,00 \$/);
   expect(pageText()).toMatch(/Tahmini kısım: 0,50 \$/);
+  expect(pageText()).toMatch(/Bunun 0,30 \$ kadarı 30 web araması/);
   expect(figure("İstek sayısı")).toBe("İstek sayısı100Önceki dönem 50Ayrıca 2 yönetici denemesi");
   expect(figure("Hata oranı")).toBe("Hata oranı%10Önceki dönem %210 istek hata verdi");
   // (10 $ - 1 $ deneme) / 100 istek

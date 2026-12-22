@@ -60,6 +60,9 @@ async def test_kayit_sozlesmedeki_alanlarla_doner(admin_client: AsyncClient, sen
         reasoning_tokens=20,
         usage_estimated=False,
         cost=900,
+        web_search_calls=2,
+        web_search_cost=600,
+        web_search_per_call=300,
         platform_cost=100,
         cost_notes=["failed_attempt"],
     )
@@ -93,6 +96,8 @@ async def test_kayit_sozlesmedeki_alanlarla_doner(admin_client: AsyncClient, sen
         "cost": 1_000,
         "platform_cost": 100,
         "estimated_cost": 100,
+        "web_search_calls": 2,
+        "web_search_cost": 600,
         "cost_notes": ["failed_attempt"],
     }
     # Kimin hangi mesajı yazdığı hiçbir alanda görünmez.

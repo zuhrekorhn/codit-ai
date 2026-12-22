@@ -16,9 +16,8 @@ info:
     - Bir kayıt, kullanıcının bir isteği ya da yöneticinin panelden yaptığı bir denemedir
       ("Dene"). İstek sayısı yalnızca kullanıcıların kayıtlarını sayar, denemeler ayrı sayılır.
     - cost, kayıttaki bütün ücretli çağrıların toplamıdır. Yeniden denenen ya da yedeğe geçen
-      istekte ilk denemenin harcaması da buna girer. Web araması gibi ek ücretli çağrılar gelince
-      onların ücreti de girecek. Çağrıların dökümü o zaman yeni bir alan olarak eklenecek. Bu
-      yüzden cost token sayısından yeniden hesaplanmaz.
+      istekte ilk denemenin harcaması da buna girer. Web aramalarının ücreti de buradadır,
+      ayrıca web_search_cost'ta yazar. Bu yüzden cost token sayısından yeniden hesaplanmaz.
     - model_id ve token alanları cevabı veren çağrıya aittir.
 
     Kimin ödediği:
@@ -179,7 +178,7 @@ components:
 
     UsageTotals:
       type: object
-      required: [request_count, failed_count, admin_count, media_count, input_tokens, output_tokens, total_cost, platform_cost, estimated_cost, admin_cost, unknown_cost_count]
+      required: [request_count, failed_count, admin_count, media_count, input_tokens, output_tokens, total_cost, platform_cost, estimated_cost, admin_cost, unknown_cost_count, web_search_calls, web_search_cost]
       properties:
         request_count: { type: integer, minimum: 0, description: "Kullanıcıların istek sayısı. Hata verenler dahil, yönetici denemeleri hariçtir." }
         failed_count: { type: integer, minimum: 0, description: request_count içindeki hata veren isteklerin sayısı. }
@@ -192,6 +191,8 @@ components:
         estimated_cost: { type: integer, minimum: 0, description: "total_cost'un tahmine dayanan kısmı, USD mikro-cent." }
         admin_cost: { type: integer, minimum: 0, description: "total_cost'un yönetici denemelerine giden kısmı, USD mikro-cent. platform_cost'un da içindedir." }
         unknown_cost_count: { type: integer, minimum: 0, description: "Tutarının tamamı ya da bir kısmı öğrenilemeyen kayıtların sayısı. Sıfırdan büyükse gerçek harcama total_cost'tan yüksek olabilir." }
+        web_search_calls: { type: integer, minimum: 0, description: "Kullanıcıların cevaplarında ücreti alınan web aramalarının sayısı. Yönetici denemelerindeki aramalar burada sayılmaz." }
+        web_search_cost: { type: integer, minimum: 0, description: "Bu aramaların ücreti, USD mikro-cent. total_cost'un içindedir." }
 
     UsageDay:
       allOf:
@@ -259,6 +260,8 @@ components:
         - cost
         - platform_cost
         - estimated_cost
+        - web_search_calls
+        - web_search_cost
         - cost_notes
       properties:
         id: { type: string, format: uuid, description: Kullanım kaydının kimliği. Mesajın kimliği değildir. }
@@ -321,6 +324,8 @@ components:
         cost: { type: integer, minimum: 0, description: "Kaydın bize toplam maliyeti, USD mikro-cent." }
         platform_cost: { type: integer, minimum: 0, description: "cost'un kullanıcıdan alınmayan kısmı, USD mikro-cent." }
         estimated_cost: { type: integer, minimum: 0, description: "cost'un tahmine dayanan kısmı, USD mikro-cent." }
+        web_search_calls: { type: integer, minimum: 0, description: "Cevapta ücreti alınan web araması sayısı. Yönetici denemesinde hep 0'dır, aramanın ücreti cost'un içindedir." }
+        web_search_cost: { type: integer, minimum: 0, description: "Bu aramaların ücreti, USD mikro-cent. cost'un içindedir." }
         cost_notes:
           type: array
           description: >

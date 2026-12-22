@@ -25,6 +25,8 @@ class _TotalsBody(BaseModel):
     estimated_cost: int
     admin_cost: int
     unknown_cost_count: int
+    web_search_calls: int
+    web_search_cost: int
 
 
 class _DayBody(_TotalsBody):

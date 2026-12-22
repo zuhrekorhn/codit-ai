@@ -103,6 +103,7 @@ async def test_ozet_ham_kayitlarin_toplamidir(
     leaver, space = str(uuid.uuid4()), str(uuid.uuid4())
     await send(MEMBER, model_id=LUNA, user_id=leaver, workspace_id=space)
     await send(MEMBER, "2026-12-10T21:30:00Z", model_id=TERRA)
+    await send("message.completed.v1/valid-member-web-search", model_id=TERRA)
     await send(TRIAL, model_id=LUNA, usage_estimated=True, cost_notes=["counted_text"])
     await send(FAILED, model_id=None)
     await send(TRIED, model_id=TERRA)
@@ -115,7 +116,7 @@ async def test_ozet_ham_kayitlarin_toplamidir(
 
     async with engine.connect() as connection:
         rows = (await connection.execute(select(usage_records))).all()
-    assert len(rows) == 7
+    assert len(rows) == 8
     expected = _totals(rows)
     assert body["totals"] == expected
     for day in body["days"]:
@@ -143,6 +144,8 @@ def _totals(rows: Sequence[Any]) -> dict[str, int]:
         "estimated_cost": sum(row.estimated_cost for row in rows),
         "admin_cost": sum(row.cost for row in tries),
         "unknown_cost_count": sum("cost_unknown" in row.cost_notes for row in rows),
+        "web_search_calls": sum(row.web_search_calls for row in rows),
+        "web_search_cost": sum(row.web_search_cost for row in rows),
     }
 
 

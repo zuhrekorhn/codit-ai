@@ -25,6 +25,9 @@ class UsageTotals:
     estimated_cost: int = 0
     admin_cost: int = 0
     unknown_cost_count: int = 0
+    # Aramaların ücreti total_cost'un içindedir.
+    web_search_calls: int = 0
+    web_search_cost: int = 0
 
 
 @dataclass(frozen=True, kw_only=True)

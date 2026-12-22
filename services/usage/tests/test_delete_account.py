@@ -24,6 +24,7 @@ from usage_service.worker import HANDLERS
 
 pytestmark = pytest.mark.anyio
 
+SEARCHED = "message.completed.v1/valid-member-web-search"
 COMPLETED = "message.completed.v1/valid-member-auto"
 FAILED = "message.failed.v1/valid-member-after-fallback"
 TRIAL = "message.completed.v1/valid-trial"
@@ -115,6 +116,19 @@ async def test_silinen_hesaplarin_ayni_gundeki_kullanimi_tek_satirda_toplanir(
     assert (day.workspace_id, day.request_count, day.failed_count) == (DELETED, 3, 1)
     assert (day.input_tokens, day.total_cost, day.platform_cost) == (2405, 1_807_500, 37_500)
     assert (day.estimated_cost, day.unknown_cost_count) == (21_000, 1)
+
+
+async def test_silinen_hesaplarin_aramalari_da_toplanir(
+    engine: AsyncEngine, make_event: MakeEvent
+) -> None:
+    ayse, mehmet = Person(), Person()
+    model_id = str(uuid.uuid4())
+    for person in (ayse, mehmet):
+        await _process(engine, make_event(SEARCHED, model_id=model_id, **person.owner))
+        await _process(engine, _user_deleted(person, make_event))
+
+    (day,) = await _rows(engine, usage_daily)
+    assert (day.web_search_calls, day.web_search_cost) == (4, 4_000_000)
 
 
 async def test_birden_fazla_alani_olan_hesabin_kullanimi_da_toplanir(

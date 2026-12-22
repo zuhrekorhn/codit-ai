@@ -83,6 +83,10 @@ export interface components {
             admin_cost: number;
             /** @description Tutarının tamamı ya da bir kısmı öğrenilemeyen kayıtların sayısı. Sıfırdan büyükse gerçek harcama total_cost'tan yüksek olabilir. */
             unknown_cost_count: number;
+            /** @description Kullanıcıların cevaplarında ücreti alınan web aramalarının sayısı. Yönetici denemelerindeki aramalar burada sayılmaz. */
+            web_search_calls: number;
+            /** @description Bu aramaların ücreti, USD mikro-cent. total_cost'un içindedir. */
+            web_search_cost: number;
         };
         UsageDay: components["schemas"]["UsageTotals"] & {
             /**
@@ -184,6 +188,10 @@ export interface components {
             platform_cost: number;
             /** @description cost'un tahmine dayanan kısmı, USD mikro-cent. */
             estimated_cost: number;
+            /** @description Cevapta ücreti alınan web araması sayısı. Yönetici denemesinde hep 0'dır, aramanın ücreti cost'un içindedir. */
+            web_search_calls: number;
+            /** @description Bu aramaların ücreti, USD mikro-cent. cost'un içindedir. */
+            web_search_cost: number;
             /** @description Tutarla ilgili notlar. Tahmini ya da eksik tutarın nedeni burada yazar. Not yoksa tutar kesindir. Değerlerin anlamı CostNote'ta. Yeni notlar eklenebilir, panel tanımadığı notu olduğu gibi gösterir. */
             cost_notes: string[];
         };

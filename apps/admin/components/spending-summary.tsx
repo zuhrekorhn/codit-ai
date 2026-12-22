@@ -40,11 +40,18 @@ export function SpendingSummary(props: Props) {
 
 function Spent({ totals, previous, previousText, rangeParams }: Props) {
   const { estimated_cost: estimated, unknown_cost_count: unknown } = totals;
+  const { web_search_calls: searches } = totals;
   return (
     <Card title="Kayıtlı harcama" note="Sağlayıcılara ödediğimiz tutar, katalogdaki fiyatla.">
       <p className="text-4xl font-semibold tracking-tight sm:text-5xl">{spentText(totals)}</p>
       <div className="flex flex-col gap-1 text-muted-foreground">
         <p>{comparison(totals, previous, previousText)}</p>
+        {searches > 0 && (
+          <p>
+            Bunun {shortUsdText(totals.web_search_cost)} kadarı {tokenCountText(searches)} web
+            araması.
+          </p>
+        )}
         {estimated > 0 && <p>Tahmini kısım: {shortUsdText(estimated)}</p>}
         {unknown > 0 && (
           <p className="text-warning">

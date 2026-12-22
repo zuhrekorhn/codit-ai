@@ -49,6 +49,10 @@ class UsageRecord:
     platform_cost: int
     estimated_cost: int
     cost_notes: tuple[str, ...]
+    # Ücreti alınan web aramaları. Ücretleri cost'un içindedir, fiyat aramasız kayıtta None'dır.
+    web_search_calls: int = 0
+    web_search_cost: int = 0
+    web_search_per_call: int | None = None
     latency_ms: int | None = None
     cached_input_tokens: int | None = None
     cache_write_tokens: int | None = None

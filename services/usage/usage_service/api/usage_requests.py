@@ -45,6 +45,8 @@ class UsageRequestBody(BaseModel):
     cost: int
     platform_cost: int
     estimated_cost: int
+    web_search_calls: int
+    web_search_cost: int
     cost_notes: list[str]
 
 

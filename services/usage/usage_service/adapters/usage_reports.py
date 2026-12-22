@@ -45,6 +45,8 @@ class SqlUsageReports:
                         "estimated_cost",
                         "unknown_cost_count",
                         "media_count",
+                        "web_search_calls",
+                        "web_search_cost",
                     )
                 ),
             )

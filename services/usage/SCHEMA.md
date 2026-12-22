@@ -56,6 +56,9 @@ erDiagram
         bigint platform_cost
         bigint estimated_cost
         text[] cost_notes
+        int web_search_calls
+        bigint web_search_cost
+        bigint web_search_per_call "kopya, NULL: arama yok"
         timestamptz occurred_at
         timestamptz recorded_at
     }
@@ -74,6 +77,8 @@ erDiagram
         bigint estimated_cost
         int unknown_cost_count
         int media_count
+        int web_search_calls
+        bigint web_search_cost
         timestamptz updated_at
     }
     tbl_processed_events {
@@ -118,6 +123,9 @@ Her `message.completed`, `message.failed`, `model.tried`, `media.completed` ve `
 | `platform_cost` | bigint | hayır | `cost`'un kullanıcıdan alınmayan kısmı. Hata veren istekte, misafirin isteğinde ve yönetici denemesinde tamamıdır, üyenin biten isteğinde olaydaki `platform_cost`'tur. |
 | `estimated_cost` | bigint | hayır | `cost`'un tahmine dayanan kısmı. `usage_estimated` doğruysa olaydaki `cost`, buna olaydaki `platform_cost` eklenir. |
 | `cost_notes` | text[] | hayır | Tutarın neden tahmini ya da eksik olduğu. Değerleri [olayların README'sinde](../../contracts/events/README.md#maliyet-notları). Boşsa tutar kesindir. |
+| `web_search_calls` | integer | hayır | Cevapta ücreti alınan web araması sayısı. Varsayılan 0. |
+| `web_search_cost` | bigint | hayır | Aramaların ücreti, USD mikro-cent. `cost`'un içindedir, ona eklenmez. |
+| `web_search_per_call` | bigint | evet | O anki arama fiyatının kopyası. Arama yapılmadıysa boş. |
 | `latency_ms` | integer | evet | İstekten cevabın bitmesine kadar geçen süre, milisaniye. |
 | `cached_input_tokens` | integer | evet | Giriş token'larının önbellekten okunan kısmı. Yalnızca metin modellerinde. |
 | `cache_write_tokens` | integer | evet | Giriş token'larının önbelleğe yazılan kısmı. Yalnızca metin modellerinde. |
@@ -146,6 +154,8 @@ Kurallar:
 - `error_code` yalnızca `status = failed` ise doludur ve o zaman boş olamaz (CHECK).
 - `selection_mode`, `finish_reason` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
 - `platform_cost` ve `estimated_cost`, `cost`'u geçemez (CHECK).
+- `web_search_cost`, `cost`'u geçemez. `web_search_per_call` yalnızca arama yapıldıysa doludur (CHECK).
+- Yönetici denemesindeki aramanın ücreti `cost`'tadır, ama sayısı kayda yazılmaz. `model.tried` olayı onu taşımıyor.
 - `cost_notes` için CHECK yok. `usage`'ın tanımadığı yeni bir not kaydı reddettirmemeli.
 - Bu üç sütunun varsayılan değeri yok. Onları bilmeyen eski bir worker kayıt yazarsa hata alır, tutarı sessizce "kesin" yazmaz.
 - `cost_notes` taşımayan eski olaylarda notu `usage` çıkarır. Migration eski kayıtlara aynı kuralı uyguladı. Aynı modelde yeniden denenen eski isteklerin ilk denemesi hiçbir yerde kayıtlı değil, o harcama geri getirilemez.
@@ -182,6 +192,8 @@ Her gün, çalışma alanı ve model için tek satır. Admin panelindeki "modele
 | `estimated_cost` | bigint | hayır | Kayıtlardaki `estimated_cost` toplamı. `total_cost`'un içindedir. |
 | `unknown_cost_count` | integer | hayır | `cost_unknown` notu taşıyan kayıt sayısı. 0'dan büyükse gerçek harcama `total_cost`'tan yüksek olabilir. |
 | `media_count` | integer | hayır | Tamamlanan görsel ve video kayıtlarının sayısı. Token fiyatlı görselde `unit_count` boş kaldığı için Dashboard görsel sayısını buradan okur. |
+| `web_search_calls` | integer | hayır | Kayıtlardaki arama sayısının toplamı. |
+| `web_search_cost` | bigint | hayır | Kayıtlardaki arama ücretinin toplamı. `total_cost`'un içindedir. |
 | `updated_at` | timestamptz | hayır | Satırın son güncellendiği zaman. |
 
 Kurallar:
