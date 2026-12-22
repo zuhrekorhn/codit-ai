@@ -2,7 +2,7 @@
 
 import logging
 from datetime import timedelta
-from typing import Any
+from typing import Any, Literal
 
 from codit_platform.outbox import write_event
 from sqlalchemy import func, update
@@ -30,7 +30,7 @@ class SqlTryEvents:
                 outbox,
                 event_type="model.tried",
                 event_version=1,
-                payload=_payload(attempt),
+                payload=tried_payload(attempt, "try"),
                 hold=RESULT_HOLD,
             )
 
@@ -44,7 +44,7 @@ class SqlTryEvents:
                 outbox.c.published_at.is_(None),
                 outbox.c.attempts == 0,
             )
-            .values(payload=_payload(attempt), next_attempt_at=func.now())
+            .values(payload=tried_payload(attempt, "try"), next_attempt_at=func.now())
             .returning(outbox.c.id)
         )
         try:
@@ -57,14 +57,14 @@ class SqlTryEvents:
             logger.error("model.try_result_too_late", extra={"try_id": str(attempt.id)})
 
 
-def _payload(attempt: ModelTry) -> dict[str, Any]:
+def tried_payload(attempt: ModelTry, purpose: Literal["try", "eval"]) -> dict[str, Any]:
     """Soru ve cevap metni ile denemeyi kimin yaptığı olaya yazılmaz."""
     usage = attempt.usage
     price = None if usage is None else attempt.price.for_input(usage.input_tokens)
     return {
         "try_id": str(attempt.id),
         "model_id": str(attempt.model_id),
-        "purpose": "try",
+        "purpose": purpose,
         "error_code": attempt.error,
         "finish_reason": attempt.finish_reason,
         "cost": attempt.cost or 0,

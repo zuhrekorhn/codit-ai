@@ -15,6 +15,27 @@ TryError = Literal[
 ]
 
 
+# ProviderError'ın nedeni ve admin'in gördüğü karşılığı. Diğer 4xx kodları rejected,
+# geri kalan her neden provider_error olur.
+_ERRORS: dict[str, TryError] = {
+    "401": "auth_failed",
+    "403": "auth_failed",
+    "404": "unknown_model",
+    "408": "timeout",
+    "429": "rate_limited",
+    "ReadTimeout": "timeout",
+}
+# Kalan istekler de aynı hatayı alır: anahtar ya da modelin adı yanlış.
+FATAL_ERRORS: frozenset[TryError | None] = frozenset({"auth_failed", "unknown_model"})
+
+
+def try_error(reason: str) -> TryError:
+    """ProviderError'ın nedenini yöneticinin gördüğü hataya çevirir."""
+    if reason in _ERRORS:
+        return _ERRORS[reason]
+    return "rejected" if reason.startswith("4") else "provider_error"
+
+
 class TryUnavailableError(Exception):
     """Geçit süre sınırı içinde cevap vermedi. Modele istek gitmedi, olay da yazılmadı."""
 

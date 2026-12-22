@@ -45,7 +45,7 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 
 ### Worker
 
-model'in bir de arka plan süreci var: `model-worker`. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor ve gönderileli 7 gün olan olayları saatte bir siliyor. Kod `model_service/worker.py` dosyasında, ayarları `config.py` içindeki `ModelWorkerSettings` sınıfında. `MODEL_DATABASE_URL` ve `RABBITMQ_URL` ayarlarına ihtiyacı var. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Elle şöyle açılır:
+model'in bir de arka plan süreci var: `model-worker`. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor ve gönderileli 7 gün olan olayları saatte bir siliyor. Kod `model_service/worker.py` dosyasında, ayarları `config.py` içindeki `ModelWorkerSettings` sınıfında. `MODEL_DATABASE_URL`, `RABBITMQ_URL`, `LITELLM_URL` ve `LITELLM_MASTER_KEY` ayarlarına ihtiyacı var. Yöneticinin başlattığı soru setlerini de bu süreç sorar (aşağıda, "Soru setini çalıştırmak"). Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Elle şöyle açılır:
 
 ```
 uv run python -m model_service.worker
@@ -158,6 +158,17 @@ uv run python scripts/eval_run.py --model gpt-6-luna --effort low --prompt-versi
 Kullanılan sürüm cevabın son olayında döner, `chat` onu `message.*` olayına koyar ve `usage` kaydeder. Bir metin değişikliğinin maliyete ve hatalara etkisini sürümlere göre karşılaştırabilirim. Sürüm son kullanıcıya hiçbir yerde gösterilmez.
 
 Tahminde metin için 500 token ayrılır. Bu paya sığmayan metin kaydedilemez.
+
+### Soru setini çalıştırmak
+
+Yönetici `POST /v1/admin/eval-runs` ile bir seti bir modele sordurur (#250). Uç yalnızca sınavı sıraya koyar. Soruları `model-worker` sorar, kodu `application/run_evals.py` dosyasındadır. En fazla 4 sınav birlikte yürür ve hepsi birden en fazla 10 soru sorar, çünkü sağlayıcının hız sınırını kullanıcılarla paylaşırlar.
+
+- **Harcama sınırı:** Yönetici her sınava bir tutar verir. Soru sorulmadan önce en yüksek tutarı ayrılır, cevap gelince gerçek tutarla değişir. Kalan pay bir soruya yetmezse sınav `budget_reached` olur. Bir sınavın ve bir ayın üst sınırı `MODEL_EVAL_RUN_LIMIT` ve `MODEL_EVAL_MONTHLY_LIMIT` ayarlarındadır, varsayılanları 2 ve 10 dolardır.
+- **Süreç ölürse:** Her soru istekten önce veritabanına yazılır. Süreç yeniden açılınca sınav kaldığı yerden sürer. Cevabı gelmemiş soru bir kez daha sorulur. İlk isteğin ücreti bilinmediği için en yüksek tutarıyla sayılmaya devam eder.
+- **Hatalar:** Hız sınırı, zaman aşımı ve sağlayıcı hatası alan soru bir kez daha sorulur. Anahtar ya da model adı yanlışsa sınav `failed` olur. Üst üste 10 soru ücreti belirsiz bir hatayla biterse de `failed` olur, yoksa çökmüş bir sağlayıcı sınavın bütün payını bitirirdi.
+- **Kapanış:** Worker kapanırken yeni soru sormaz ve yoldaki cevapları 30 saniye bekler.
+
+Her isteğin ücreti `purpose` alanı `eval` olan bir `model.tried` olayıyla `usage`'a gider. Düşünen model uzun süre sessiz kalabildiği için sessizlik sınırı sohbettekinden uzundur, 180 saniyedir (`MODEL_EVAL_SILENCE_SECONDS`).
 
 ### Tutar sınırı
 

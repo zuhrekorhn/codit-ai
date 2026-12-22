@@ -40,6 +40,8 @@ Soru sayısını ve kazanma kuralını sınavdan önce belirledim. Pahalı model
 
 ## Sınavı çalıştırmak
 
+Bir set yönetici ucuyla da başlatılabilir ([services/model/README.md](../README.md), "Soru setini çalıştırmak"). Panelde ekranı #338 ile gelecek. O zamana kadar karşılaştırmaları aşağıdaki betikle yapıyorum.
+
 Soruları modele `scripts/eval_run.py` soruyor. Komutları dosyanın başında yazılı. Betik sitedeki sistem promptunu kullanıyor ve düşünme ayarını istekte kendisi gönderiyor. İstekler doğrudan LiteLLM'e gidiyor, bu yüzden `usage` kayıtlarına karışmıyor.
 
 - **Gerçek modelde her istek ücretli.** Önce `--sample 12` ile her kaynaktan iki soru soruyorum. Betik bu soruların tutarını ve bütün setin tahmini tutarını yazıyor.
