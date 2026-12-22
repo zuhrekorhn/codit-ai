@@ -93,6 +93,8 @@ Bu kodlar HTTP hata kodlarından ayrıdır. Örneğin `model_not_available` (422
 | `failed_attempt` | İstek yeniden denendi ya da yedeğe geçti. Tek başına tahmin anlamına gelmez. |
 | `cost_unknown` | Tutarın tamamını ya da bir kısmını öğrenemedim. Yazan tutar eksik olabilir. |
 
+Web araması yapılan cevapta ([ADR 0017](../../docs/adr/0017-web-aramasi.md)) biten aramaların ücreti `cost`'un içindedir. `web_search_calls`, `web_search_cost` ve `web_search_per_call` bu kısmı ayrıca gösterir, `cost`'a yeniden eklenmez. Arama sürerken cevap kesilirse sağlayıcının o aramanın ücretini alıp almadığını bilemiyorum. O aramanın ücretini ve cevaba girmiş olabilecek metnin tutarını `platform_cost`'a yazıyorum ve `cost_unknown` notunu düşüyorum. Kullanıcıdan bu tutar düşmez.
+
 Görsel işlerinde her sonucun tutarı şöyledir. `cost` bilinen sağlayıcı ücreti, `platform_cost` tahmindir. Aynı tutar ikisine birden yazılmaz.
 
 | Sonuç | `cost` | `platform_cost` | `cost_notes` | Kullanıcıdan düşen |

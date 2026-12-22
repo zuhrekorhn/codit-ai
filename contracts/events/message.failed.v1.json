@@ -27,9 +27,12 @@
         "reservation_id": { "type": ["string", "null"], "format": "uuid", "description": "Ücretsiz denemede null. Üye mesajında hep doludur." },
         "model_id": { "type": ["string", "null"], "format": "uuid", "description": "Bugünkü akışta hep doludur: model seçilmeden olan hata (tahmin aşaması) olay üretmez, model_unavailable hatasında tahmindeki birinci tercih yazılır. Okuyan servis null değeri yine de kabul eder." },
         "error_code": { "type": "string", "description": "Ör. provider_error, timeout, model_unavailable (model servisi cevap isteğini kabul etmedi), connection_lost (chat ile model arasındaki bağlantı koptu; kullanıcının tarayıcısının kopması hata değildir, cevap üretilmeye devam eder), interrupted (chat cevap akarken çöktü, bekçi görev kapattı; harcama öğrenilemezse token sayıları boş, cost 0 ve cost_notes içinde cost_unknown). Kullanıcının durdurması hata değildir: message.completed + finish_reason=cancelled olarak yayınlanır." },
-        "cost": { "type": "integer", "minimum": 0, "description": "Sağlayıcı ücret aldıysa USD mikro-cent, almadıysa 0. Kullanıcıdan alınmaz; platformun kaybıdır." },
+        "cost": { "type": "integer", "minimum": 0, "description": "Sağlayıcı ücret aldıysa USD mikro-cent, almadıysa 0. Hatadan önce biten web aramalarının ücreti de buradadır. Kullanıcıdan alınmaz; platformun kaybıdır." },
         "platform_cost": { "type": "integer", "minimum": 0, "description": "Platformun ödediği ek tutar, USD mikro-cent: başarısız denemeler ve yarıda kalan düşünme. cost'un içinde değildir, ona eklenir. Her zaman tahmindir. billing bunu krediden düşmez ama günlük harcama frenine sayar, usage toplam maliyete katar. Eski olaylarda alan yoktur, o zaman 0 sayılır." },
         "cost_notes": { "type": "array", "uniqueItems": true, "items": { "enum": ["counted_text", "hidden_thinking", "no_usage_reported", "failed_attempt", "cost_unknown"] }, "description": "Tutarın neden tahmini ya da eksik olduğu. Değerlerin anlamı README.md'de, \"Maliyet notları\" bölümünde. Boş liste tutarın kesin olduğunu söyler. Alan hiç yoksa olay eskidir, usage notu kendisi çıkarır." },
+        "web_search_calls": { "type": "integer", "minimum": 0, "description": "Cevapta ücreti alınan web araması sayısı. Bitip bitmediği bilinmeyen arama sayılmaz, onun tahmini platform_cost'tadır. Aranan metin olaya yazılmaz. Eski olaylarda alan yoktur, o zaman 0 sayılır." },
+        "web_search_cost": { "type": "integer", "minimum": 0, "description": "Aramaların ücreti, USD mikro-cent. cost'un içindedir, ona ayrıca eklenmez. web_search_calls ile web_search_per_call'un çarpımıdır." },
+        "web_search_per_call": { "type": ["integer", "null"], "minimum": 0, "description": "Bir aramanın fiyatının kopyası, USD mikro-cent. Arama yapılmadıysa null." },
         "input_tokens": { "type": ["integer", "null"], "minimum": 0, "description": "Hataya kadar harcanan giriş token'ı. Sağlayıcıya ulaşılmadıysa null." },
         "output_tokens": { "type": ["integer", "null"], "minimum": 0, "description": "Hataya kadar üretilen çıkış token'ı. Sağlayıcıya ulaşılmadıysa null." },
         "input_per_mtok": { "type": ["integer", "null"], "minimum": 0, "description": "Giriş fiyatının kopyası. Token alanları null ise null, doluysa dolu." },
@@ -43,6 +46,14 @@
         "system_prompt_version": { "type": ["string", "null"], "description": "Cevap üretilirken kullanılan sistem promptunun sürümü. Sonuç model servisinden gelmediyse ve chat harcamayı da sorup öğrenemediyse null." },
         "reasoning_effort": { "type": ["string", "null"], "description": "Hata veren modelin katalogdaki düşünme ayarı: none, low, medium. Ayar belirtilmediyse ya da sonuç model servisinden gelmediyse null." }
       },
+      "dependentRequired": {
+        "web_search_calls": ["web_search_cost", "web_search_per_call"],
+        "web_search_cost": ["web_search_calls"],
+        "web_search_per_call": ["web_search_calls"]
+      },
+      "if": { "properties": { "web_search_calls": { "minimum": 1 } }, "required": ["web_search_calls"] },
+      "then": { "properties": { "web_search_per_call": { "type": "integer" } } },
+      "else": { "properties": { "web_search_cost": { "const": 0 }, "web_search_per_call": { "type": "null" } } },
       "oneOf": [
         {
           "description": "Üye mesajı",
