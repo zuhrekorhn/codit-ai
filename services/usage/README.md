@@ -90,6 +90,8 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 
 Platform giderini ekleyen migration (`e8a4c2d71b96`) çalışırken eski `usage-worker` açık kalmamalı. Önce `docker compose stop usage-worker` ile durduruyorum, olaylar bu sırada kuyrukta bekliyor. Yeni sütunların varsayılan değeri yok. Unutulan eski bir worker bu yüzden hata alır, tutarı kesinmiş gibi yazmaz. Migration sonunda özet ile ham kayıtların toplamını karşılaştırıyor, fark varsa kendini geri alıyor.
 
+Önbellek kazancını ekleyen migration (`4e8b1d7c2f60`) eski günleri ham kayıtlardan dolduruyor. Onu da `usage-worker` kapalıyken çalıştırıyorum. Açık kalan eski worker hata almaz, ama yazdığı kayıtların önbellek sayıları özete girmez.
+
 `tests/test_migrations.py` migration'ları boş bir veritabanına uygular, geri alır, yeniden uygular ve sonucu `tables.py` ile karşılaştırır.
 
 ## Worker

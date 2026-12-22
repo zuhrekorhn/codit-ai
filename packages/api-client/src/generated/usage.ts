@@ -129,6 +129,14 @@ export interface components {
             web_search_calls: number;
             /** @description Bu aramaların ücreti, USD mikro-cent. total_cost'un içindedir. */
             web_search_cost: number;
+            /** @description Önbellekten okunabilecek giriş: sağlayıcının önbellek sayısını bildirdiği kullanıcı cevaplarının bütün giriş token'ları. Görseller, hatalar, yarıda kesilip sayısı tahmin edilen cevaplar ve yönetici denemeleri girmez. Önbellek oranı bu sayıya bölünerek bulunur. */
+            cacheable_input_tokens: number;
+            /** @description cacheable_input_tokens'ın sağlayıcının önbelleğinden ucuza okunan kısmı. */
+            cached_input_tokens: number;
+            /** @description cacheable_input_tokens'ın önbelleğe yazılan kısmı. Yazmak bazı modellerde normal girişten pahalıdır. */
+            cache_write_tokens: number;
+            /** @description Önbelleğin net kazancı, USD mikro-cent: önbellek olmasaydı ödenecek tutarla fark. Yazılan metin sonra okunmadıysa eksi olur. Önceki denemelerin ve başarısız cevapların önbelleği bilinmediği için girmez. */
+            cache_saving: number;
         };
         UsageDay: components["schemas"]["UsageTotals"] & {
             /**

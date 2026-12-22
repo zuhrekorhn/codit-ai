@@ -80,6 +80,10 @@ erDiagram
         int media_count
         int web_search_calls
         bigint web_search_cost
+        bigint cacheable_input_tokens
+        bigint cached_input_tokens
+        bigint cache_write_tokens
+        bigint cache_saving "eksi olabilir"
         timestamptz updated_at
     }
     tbl_processed_events {
@@ -197,13 +201,17 @@ Her gün, çalışma alanı ve model için tek satır. Admin panelindeki "modele
 | `media_count` | integer | hayır | Tamamlanan görsel ve video kayıtlarının sayısı. Token fiyatlı görselde `unit_count` boş kaldığı için Dashboard görsel sayısını buradan okur. |
 | `web_search_calls` | integer | hayır | Kayıtlardaki arama sayısının toplamı. |
 | `web_search_cost` | bigint | hayır | Kayıtlardaki arama ücretinin toplamı. `total_cost`'un içindedir. |
+| `cacheable_input_tokens` | bigint | hayır | Önbellek sayısını sağlayıcının bildirdiği kayıtların giriş token'ları. `cached_input_tokens` boşsa ya da `usage_estimated` doğruysa kayıt girmez. Önbellek oranı = `cached_input_tokens / cacheable_input_tokens`. |
+| `cached_input_tokens` | bigint | hayır | Aynı kayıtlarda önbellekten okunan token'lar. |
+| `cache_write_tokens` | bigint | hayır | Aynı kayıtlarda önbelleğe yazılan token'lar. |
+| `cache_saving` | bigint | hayır | Önbelleğin net kazancı, USD mikro-cent. Okunan her token giriş ve okuma fiyatının farkı kadar kazandırır, yazılan her token yazma ve giriş fiyatının farkı kadar maliyet ekler. Her kayıtta aşağı yuvarlanır. |
 | `updated_at` | timestamptz | hayır | Satırın son güncellendiği zaman. |
 
 Kurallar:
 
 - `(usage_date, workspace_id, model_id)` benzersizdir. `workspace_id` boş olan satırlar da birbirinin aynısı sayılır (UNIQUE `NULLS NOT DISTINCT`), böylece bir gün ve model için tek bir deneme satırı olur. Aynı şekilde boş `model_id` için de günde tek satır olur. Bu üçlü birincil anahtar yapılmaz, çünkü birincil anahtarda boş değer olamaz; bu yüzden ayrı bir `id` vardır.
 - `failed_count <= request_count`, `platform_cost <= total_cost`, `estimated_cost <= total_cost`, `unknown_cost_count <= request_count`, `media_count <= request_count - failed_count` (CHECK).
-- Sayılar ve tutarlar 0 ya da pozitiftir (CHECK).
+- Sayılar ve tutarlar 0 ya da pozitiftir (CHECK). Tek istisna `cache_saving`, yazılan metin sonra okunmazsa eksi olur.
 
 Örnek (8 Aralık, Ayşe'nin alanı):
 

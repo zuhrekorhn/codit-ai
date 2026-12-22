@@ -28,6 +28,11 @@ class UsageTotals:
     # Aramaların ücreti total_cost'un içindedir.
     web_search_calls: int = 0
     web_search_cost: int = 0
+    # Önbellek sayılarına yönetici denemeleri girmez. cache_saving eksi olabilir.
+    cacheable_input_tokens: int = 0
+    cached_input_tokens: int = 0
+    cache_write_tokens: int = 0
+    cache_saving: int = 0
 
 
 @dataclass(frozen=True, kw_only=True)

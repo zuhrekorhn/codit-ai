@@ -28,6 +28,10 @@ class _TotalsBody(BaseModel):
     unknown_cost_count: int
     web_search_calls: int
     web_search_cost: int
+    cacheable_input_tokens: int
+    cached_input_tokens: int
+    cache_write_tokens: int
+    cache_saving: int
 
 
 class _DayBody(_TotalsBody):

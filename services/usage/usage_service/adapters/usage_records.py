@@ -25,6 +25,10 @@ DAY_TOTALS = (
     "media_count",
     "web_search_calls",
     "web_search_cost",
+    "cacheable_input_tokens",
+    "cached_input_tokens",
+    "cache_write_tokens",
+    "cache_saving",
 )
 
 
@@ -75,5 +79,9 @@ class SqlUsageRecords:
             media_count=1 if record.source == "media" and record.status == "completed" else 0,
             web_search_calls=record.web_search_calls,
             web_search_cost=record.web_search_cost,
+            cacheable_input_tokens=record.cache.input_tokens,
+            cached_input_tokens=record.cache.read_tokens,
+            cache_write_tokens=record.cache.write_tokens,
+            cache_saving=record.cache.saving,
         )
         await self._session.execute(add_to_existing_day(statement))

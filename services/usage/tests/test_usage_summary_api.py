@@ -166,7 +166,77 @@ def _totals(rows: Sequence[Any]) -> dict[str, int]:
         "unknown_cost_count": sum("cost_unknown" in row.cost_notes for row in rows),
         "web_search_calls": sum(row.web_search_calls for row in rows),
         "web_search_cost": sum(row.web_search_cost for row in rows),
+        **_cache_totals(users),
     }
+
+
+def _cache_totals(users: Sequence[Any]) -> dict[str, int]:
+    known = [row for row in users if row.cached_input_tokens is not None]
+    known = [row for row in known if not row.usage_estimated]
+    return {
+        "cacheable_input_tokens": sum(row.input_tokens for row in known),
+        "cached_input_tokens": sum(row.cached_input_tokens for row in known),
+        "cache_write_tokens": sum(row.cache_write_tokens for row in known),
+        "cache_saving": sum(_saving(row) for row in known),
+    }
+
+
+def _saving(row: Any) -> int:
+    prices = (row.cache_read_per_mtok, row.cache_write_per_mtok)
+    read, write = (row.input_per_mtok if price is None else price for price in prices)
+    paid = row.cached_input_tokens * read + row.cache_write_tokens * write
+    tokens = row.cached_input_tokens + row.cache_write_tokens
+    return int((tokens * row.input_per_mtok - paid) // 1_000_000)
+
+
+CACHE_PRICES = {
+    "input_per_mtok": 200_000_000,
+    "cache_read_per_mtok": 10_000_000,
+    "cache_write_per_mtok": 250_000_000,
+}
+
+
+async def _cache(client: AsyncClient) -> tuple[int, int, int, int]:
+    totals = (await _summary(client, "2026-12-10", "2026-12-10"))["totals"]
+    return (
+        totals["cacheable_input_tokens"],
+        totals["cached_input_tokens"],
+        totals["cache_write_tokens"],
+        totals["cache_saving"],
+    )
+
+
+async def test_onbellek_kazanci_okunandan_yazilanin_farkini_dusurur(
+    admin_client: AsyncClient, send: Send
+) -> None:
+    tokens = {"input_tokens": 5_000, "cached_input_tokens": 0, "cache_write_tokens": 4_000}
+    await send(MEMBER, model_id=LUNA, **tokens, **CACHE_PRICES)
+    # Yalnızca yazıldı: 4.000 token'ın her biri 50 birim pahalı.
+    assert await _cache(admin_client) == (5_000, 0, 4_000, -200_000)
+
+    tokens = {"input_tokens": 5_000, "cached_input_tokens": 4_000, "cache_write_tokens": 0}
+    await send(MEMBER, model_id=LUNA, **tokens, **CACHE_PRICES)
+    # Okunan 4.000 token'ın her biri 190 birim ucuz: 760.000 - 200.000.
+    assert await _cache(admin_client) == (10_000, 4_000, 4_000, 560_000)
+
+
+async def test_onbellek_fiyati_yoksa_kazanc_cikmaz(admin_client: AsyncClient, send: Send) -> None:
+    tokens = {"input_tokens": 5_000, "cached_input_tokens": 4_000, "cache_write_tokens": 500}
+    prices = {"cache_read_per_mtok": None, "cache_write_per_mtok": None}
+    await send(MEMBER, model_id=LUNA, **tokens, **prices)
+
+    assert await _cache(admin_client) == (5_000, 4_000, 500, 0)
+
+
+async def test_tahmini_sayilar_ve_yonetici_denemeleri_onbellek_oranina_girmez(
+    admin_client: AsyncClient, send: Send
+) -> None:
+    await send(MEMBER, model_id=LUNA, usage_estimated=True, cost_notes=["counted_text"])
+    await send(FAILED, model_id=LUNA)
+    await send(TRIED, model_id=LUNA)
+    await send("media.completed.v1/valid-image", model_id=LUNA)
+
+    assert await _cache(admin_client) == (0, 0, 0, 0)
 
 
 def _istanbul_day(moment: datetime) -> str:
