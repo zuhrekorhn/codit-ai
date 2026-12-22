@@ -21,16 +21,20 @@ import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@codit/ui/compone
 import { creditsText } from "@/lib/credits";
 import { useCredits } from "@/lib/use-credits";
 import type { ConversationList } from "@/lib/use-conversations";
+import type { TitleSearch } from "@/lib/use-title-search";
 
 import { type Action, ConversationDialog, ConversationMenu } from "./conversation-actions";
+import { SearchBox, SearchEnd } from "./title-search";
 
 type Props = {
   name: string;
   list: ConversationList;
+  search: TitleSearch;
   // Açık olan sohbet. null: yeni sohbet.
   activeId: string | null;
   onOpen: (id: string | null) => void;
   // Başarılıysa null, değilse hata kodu döner.
+  onRename: (id: string, title: string) => Promise<string | null>;
   onDelete: (id: string) => Promise<string | null>;
 };
 
@@ -55,7 +59,16 @@ export function Sidebar(props: Props) {
               <Menu />
             </Button>
           </SheetTrigger>
-          <SheetContent title="Sohbetler" className="bg-sidebar text-sidebar-foreground">
+          <SheetContent
+            title="Sohbetler"
+            className="bg-sidebar text-sidebar-foreground"
+            // Arama kutusunda Esc önce yazılanı siler, menüyü kapatmaz.
+            onEscapeKeyDown={(event) => {
+              if (props.search.text && event.target instanceof HTMLInputElement) {
+                event.preventDefault();
+              }
+            }}
+          >
             <SheetClose asChild>
               <Button
                 variant="ghost"
@@ -83,9 +96,10 @@ export function Sidebar(props: Props) {
   );
 }
 
-function Panel({ name, list, activeId, onOpen, onDelete }: Props) {
+function Panel({ name, list, search, activeId, onOpen, onRename, onDelete }: Props) {
   const [action, setAction] = useState<Action | null>(null);
   const listRef = useRef<HTMLElement>(null);
+  const shown = search.isActive ? (search.found?.items ?? []) : list.items;
 
   return (
     <div className="flex h-full flex-col gap-3 py-4">
@@ -98,13 +112,14 @@ function Panel({ name, list, activeId, onOpen, onDelete }: Props) {
         </span>
         <span className="font-semibold">Codit AI</span>
       </div>
-      <div className="px-2">
+      <div className="flex flex-col gap-2 px-2">
         <Button asChild variant="ghost" className="w-full justify-start px-2 has-[>svg]:px-2">
           <ChatLink id={null} onOpen={onOpen}>
             <SquarePen />
             Yeni sohbet
           </ChatLink>
         </Button>
+        {!list.isEmpty && <SearchBox search={search} />}
       </div>
       <nav
         ref={listRef}
@@ -112,8 +127,11 @@ function Panel({ name, list, activeId, onOpen, onDelete }: Props) {
         aria-label="Sohbetler"
         className="min-h-0 flex-1 [scrollbar-width:thin] overflow-y-auto px-2 outline-none"
       >
-        <ul className="flex flex-col gap-0.5">
-          {list.items.map((conversation) => (
+        <ul
+          aria-busy={search.status === "searching"}
+          className="flex flex-col gap-0.5 aria-busy:opacity-60"
+        >
+          {shown.map((conversation) => (
             <li key={conversation.id} className="group relative">
               <ChatLink
                 id={conversation.id}
@@ -128,12 +146,12 @@ function Panel({ name, list, activeId, onOpen, onDelete }: Props) {
             </li>
           ))}
         </ul>
-        <ListEnd list={list} />
+        {search.isActive ? <SearchEnd search={search} /> : <ListEnd list={list} />}
       </nav>
       {action && (
         <ConversationDialog
           action={action}
-          onRename={list.rename}
+          onRename={onRename}
           onDelete={onDelete}
           listRef={listRef}
           // Kayıt sürerken başka bir pencere açıldıysa o kapanmaz.

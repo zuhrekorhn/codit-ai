@@ -1,0 +1,87 @@
+// Kenar çubuğundaki arama kutusu ve sonuçların altındaki yazı.
+import { Search, X } from "lucide-react";
+import { useRef } from "react";
+
+import { Button } from "@codit/ui/components/button";
+
+import type { TitleSearch } from "@/lib/use-title-search";
+
+// Sözleşmedeki sınır.
+const MAX_QUERY = 100;
+
+export function SearchBox({ search }: { search: TitleSearch }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  function clear() {
+    search.clear();
+    inputRef.current?.focus();
+  }
+
+  return (
+    <form role="search" className="relative" onSubmit={(event) => event.preventDefault()}>
+      <Search
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+      <input
+        ref={inputRef}
+        type="search"
+        aria-label="Sohbet başlıklarında ara"
+        placeholder="Başlıklarda ara"
+        autoComplete="off"
+        enterKeyHint="search"
+        maxLength={MAX_QUERY}
+        value={search.text}
+        onChange={(event) => search.change(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") clear();
+        }}
+        // Telefonda yazı 16 pikselden küçük olsaydı iPhone sayfayı büyütürdü.
+        className="h-9 w-full rounded-md border border-input bg-background pr-9 pl-8 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm [&::-webkit-search-cancel-button]:hidden"
+      />
+      {search.text && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Aramayı temizle"
+          className="absolute top-1/2 right-0.5 -translate-y-1/2"
+          onClick={clear}
+        >
+          <X />
+        </Button>
+      )}
+    </form>
+  );
+}
+
+export function SearchEnd({ search }: { search: TitleSearch }) {
+  const { status, found } = search;
+  if (status === "failed") {
+    return (
+      <div className="flex flex-col items-start gap-2 p-2 text-sm">
+        <p role="alert">Arama yapılamadı.</p>
+        <Button variant="outline" size="sm" onClick={search.refresh}>
+          Tekrar dene
+        </Button>
+      </div>
+    );
+  }
+  const count = found?.items.length ?? 0;
+  return (
+    <>
+      <p role="status" className="p-2 text-sm break-words text-muted-foreground">
+        {status === "searching"
+          ? "Aranıyor"
+          : count > 0
+            ? `${count} sohbet bulundu.`
+            : `Başlığında "${found?.query}" geçen sohbet yok.`}
+      </p>
+      {found?.hasMore && status === "idle" && (
+        <p className="px-2 pb-2 text-sm text-muted-foreground">
+          Başka eşleşen sohbetler de olabilir. Daha uzun bir şey yazarak ara.
+        </p>
+      )}
+    </>
+  );
+}
