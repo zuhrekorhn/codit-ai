@@ -648,13 +648,17 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, max_tokens]
+                required: [items, max_tokens, max_search_tokens]
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/SystemPrompt" } }
                   max_tokens:
                     type: integer
                     minimum: 1
                     description: Tahminin sistem promptu için ayırdığı pay. Her sürümün tokens değeri bunu aşamaz.
+                  max_search_tokens:
+                    type: integer
+                    minimum: 1
+                    description: Arama bölümünün payı. Her sürümün search_tokens değeri bunu aşamaz.
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
     post:
@@ -669,6 +673,11 @@ paths:
         prompt_too_long döner. Token sayısı tahminle aynı formülle hesaplanır: 10 + metnin
         UTF-8 bayt sayısının yarısı, yukarı yuvarlanır.
 
+        search_text arama bölümüdür (ADR 0017). Model internette arayabildiğinde metnin sonuna
+        eklenir. İçindeki {tarih} yazısının yerine o günün tarihi girer. Boş bırakılırsa null
+        olur ve bu sürüm yayındayken hiçbir model arama yapmaz. Kendi payı vardır (max_search_tokens),
+        {tarih} sayılırken yerine en uzun tarih konur.
+
         İşlem denetim kaydına system_prompt.created olarak yazılır.
       security: [{ userBearer: [] }]
       requestBody:
@@ -680,6 +689,7 @@ paths:
               required: [text, note]
               properties:
                 text: { type: string, minLength: 1, maxLength: 8000 }
+                search_text: { type: [string, "null"], maxLength: 8000, description: Arama bölümü. Gönderilmezse null sayılır. }
                 note: { type: string, minLength: 1, maxLength: 500, description: Metnin neden değiştiği. }
       responses:
         "201":
@@ -688,7 +698,7 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422":
-          description: Alanlar geçersiz (validation_failed) ya da metin paya sığmıyor (prompt_too_long).
+          description: Alanlar geçersiz (validation_failed) ya da iki metinden biri paya sığmıyor (prompt_too_long).
           content: { application/problem+json: { schema: { $ref: "#/components/schemas/PromptTooLongProblem" } } }
 
   /v1/admin/system-prompts/{version}:
@@ -1387,14 +1397,16 @@ components:
 
     SystemPrompt:
       type: object
-      description: Sistem promptunun bir sürümü. Metin ve not değişmez, eval_note yayına kadar değişebilir.
-      required: [version, text, note, eval_note, tokens, is_live, was_live, created_by, created_at, last_published_at]
+      description: Sistem promptunun bir sürümü. Metinler ve not değişmez, eval_note yayına kadar değişebilir.
+      required: [version, text, search_text, note, eval_note, tokens, search_tokens, is_live, was_live, created_by, created_at, last_published_at]
       properties:
         version: { type: string, pattern: "^v[1-9][0-9]*$", description: "Kullanım kaydındaki system_prompt_version ile aynı biçim: v1, v2." }
         text: { type: string }
+        search_text: { type: [string, "null"], description: "Arama bölümü. null ise bu sürüm yayındayken arama yapılmaz." }
         note: { type: string, description: Metnin neden değiştiği. }
         eval_note: { type: [string, "null"], description: Soru setinin sonucu. Yazılmadıysa null. }
         tokens: { type: integer, minimum: 1, description: Metnin tahminde tuttuğu token sayısı. }
+        search_tokens: { type: [integer, "null"], minimum: 1, description: Arama bölümünün token sayısı. Bölüm yoksa null. }
         is_live: { type: boolean, description: Şu an yayında. }
         was_live: { type: boolean, description: Daha önce ya da şimdi yayında oldu. true ise yayına almak için eval_note gerekmez. }
         created_by: { type: [string, "null"], format: uuid, description: Kaydeden yönetici. İlk sürümü sistem eklediği için null. }
@@ -1403,12 +1415,13 @@ components:
 
     PromptTooLongProblem:
       description: >
-        prompt_too_long hatası. Problem'e ek olarak metnin token sayısını ve payı taşır. Başka
+        prompt_too_long hatası. Problem'e ek olarak sığmayan alanı, token sayısını ve payı taşır. Başka
         hata kodlarında bu alanlar yoktur.
       allOf:
         - $ref: "common.yaml#/components/schemas/Problem"
         - type: object
           properties:
+            field: { type: string, enum: [text, search_text] }
             tokens: { type: integer, minimum: 1 }
             max_tokens: { type: integer, minimum: 1 }
 

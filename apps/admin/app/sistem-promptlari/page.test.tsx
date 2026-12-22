@@ -28,7 +28,9 @@ const PROMPTS = [
   systemPrompt({ version: "v1", was_live: true }),
 ];
 
-async function open(answer = () => Response.json({ items: PROMPTS, max_tokens: 500 })) {
+async function open(
+  answer = () => Response.json({ items: PROMPTS, max_tokens: 500, max_search_tokens: 500 }),
+) {
   servers.service = answer;
   render(await Page());
 }

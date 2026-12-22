@@ -47,10 +47,11 @@ def _publishable(client: TestClient) -> str:
 def test_ilk_surum_yayinda_ve_paylari_gorunur(admin_client: TestClient) -> None:
     body = admin_client.get(URL).json()
 
-    assert body["max_tokens"] == 500
+    assert (body["max_tokens"], body["max_search_tokens"]) == (500, 500)
     (first,) = body["items"]
     assert (first["version"], first["is_live"], first["was_live"]) == ("v1", True, True)
     assert first["created_by"] is None
+    assert (first["search_text"], first["search_tokens"]) == (None, None)
     assert first["tokens"] == 10 + (len(first["text"].encode()) + 1) // 2
 
 
@@ -76,6 +77,28 @@ def test_paya_sigmayan_metin_kaydedilmez(admin_client: TestClient) -> None:
 
     assert _code(response) == (422, "prompt_too_long")
     assert (response.json()["tokens"], response.json()["max_tokens"]) == (501, 500)
+    assert response.json()["field"] == "text"
+
+
+def test_arama_bolumu_surumle_kaydedilir(admin_client: TestClient) -> None:
+    body = {"text": "Metin", "search_text": "Bugün {tarih}.\r\nAra.", "note": "n"}
+
+    created = admin_client.post(URL, json=body).json()
+
+    assert created["search_text"] == "Bugün {tarih}.\nAra."
+    assert created["search_tokens"] == 30
+    assert admin_client.get(f"{URL}/v2").json() == created
+    blank = admin_client.post(URL, json=body | {"search_text": "  "}).json()
+    assert (blank["search_text"], blank["search_tokens"]) == (None, None)
+
+
+def test_paya_sigmayan_arama_bolumu_kaydedilmez(admin_client: TestClient) -> None:
+    body = {"text": "Metin", "search_text": LONGEST + "a", "note": "n"}
+
+    response = admin_client.post(URL, json=body)
+
+    assert _code(response) == (422, "prompt_too_long")
+    assert response.json()["field"] == "search_text"
 
 
 @pytest.mark.parametrize(

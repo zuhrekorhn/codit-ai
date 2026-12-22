@@ -20,6 +20,7 @@ afterEach(cleanup);
 
 const LIVE = systemPrompt({ version: "v2", text: "Kısa yaz.", is_live: true });
 const text = () => screen.getByLabelText<HTMLTextAreaElement>("Sistem promptu");
+const searchText = () => screen.getByLabelText<HTMLTextAreaElement>("Arama bölümü");
 const note = () => screen.getByLabelText<HTMLInputElement>("Not");
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
 
@@ -30,7 +31,7 @@ function errorOf(field: HTMLElement) {
 }
 
 test("metin yayındaki sürümden başlar, uzunluk yazarken sayılır", () => {
-  render(<NewPrompt source={LIVE} maxTokens={500} />);
+  render(<NewPrompt source={LIVE} maxTokens={500} maxSearchTokens={500} />);
 
   expect(text().value).toBe("Kısa yaz.");
   expect(screen.getByText(/v2 sürümünden başladı/)).toBeTruthy();
@@ -42,7 +43,7 @@ test("metin yayındaki sürümden başlar, uzunluk yazarken sayılır", () => {
 });
 
 test("payı aşan, değişmeyen ya da notsuz metin gönderilmez", () => {
-  render(<NewPrompt source={LIVE} maxTokens={500} />);
+  render(<NewPrompt source={LIVE} maxTokens={500} maxSearchTokens={500} />);
 
   save();
   expect(errorOf(text())).toBe("Metin v2 ile aynı.");
@@ -56,7 +57,7 @@ test("payı aşan, değişmeyen ya da notsuz metin gönderilmez", () => {
 
 test("kaydedilen sürümün sayfasına geçilir", async () => {
   send.mockResolvedValue(Response.json(systemPrompt({ version: "v3" }), { status: 201 }));
-  render(<NewPrompt source={LIVE} maxTokens={500} />);
+  render(<NewPrompt source={LIVE} maxTokens={500} maxSearchTokens={500} />);
 
   fireEvent.change(text(), { target: { value: "Kısa ve net yaz." } });
   fireEvent.change(note(), { target: { value: " Netlik ekledim " } });
@@ -64,13 +65,44 @@ test("kaydedilen sürümün sayfasına geçilir", async () => {
 
   const request = send.mock.calls[0]![0];
   expect(new URL(request.url).pathname).toBe("/api/v1/admin/system-prompts");
-  expect(await request.json()).toEqual({ text: "Kısa ve net yaz.", note: "Netlik ekledim" });
+  expect(await request.json()).toEqual({
+    text: "Kısa ve net yaz.",
+    search_text: null,
+    note: "Netlik ekledim",
+  });
   await waitFor(() => expect(router.push).toHaveBeenCalledWith("/sistem-promptlari/v3"));
+});
+
+test("yalnızca arama bölümü değişen sürüm de kaydedilir", async () => {
+  send.mockResolvedValue(Response.json(systemPrompt({ version: "v3" }), { status: 201 }));
+  render(<NewPrompt source={LIVE} maxTokens={500} maxSearchTokens={500} />);
+
+  fireEvent.change(searchText(), { target: { value: "Bugün {tarih}." } });
+  fireEvent.change(note(), { target: { value: "Arama" } });
+  await act(async () => save());
+
+  expect(await send.mock.calls[0]![0].json()).toEqual({
+    text: "Kısa yaz.",
+    search_text: "Bugün {tarih}.",
+    note: "Arama",
+  });
+});
+
+test("payı aşan arama bölümü gönderilmez, hata kendi alanında yazar", () => {
+  render(<NewPrompt source={LIVE} maxTokens={500} maxSearchTokens={500} />);
+
+  fireEvent.change(searchText(), { target: { value: "a".repeat(1000) } });
+  fireEvent.change(note(), { target: { value: "Arama" } });
+  save();
+
+  expect(errorOf(searchText())).toBe("Metin token payını aşıyor, kısalt.");
+  expect(errorOf(text())).toBeNull();
+  expect(send).not.toHaveBeenCalled();
 });
 
 test("servis kabul etmezse nedeni yazılır", async () => {
   send.mockResolvedValue(Response.json({ code: "prompt_too_long" }, { status: 422 }));
-  render(<NewPrompt source={undefined} maxTokens={500} />);
+  render(<NewPrompt source={undefined} maxTokens={500} maxSearchTokens={500} />);
 
   fireEvent.change(text(), { target: { value: "Yeni metin" } });
   fireEvent.change(note(), { target: { value: "Deneme" } });

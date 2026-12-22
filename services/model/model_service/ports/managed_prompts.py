@@ -15,8 +15,10 @@ class ManagedPrompts(Protocol):
         """Sürüm yoksa PromptNotFoundError fırlatır."""
         ...
 
-    async def create(self, actor: Actor, text: str, note: str) -> PromptVersion:
-        """Sürümü bir sonraki numarayla kaydeder, yayına almaz. Metin denetlenmiş gelir.
+    async def create(
+        self, actor: Actor, text: str, search_text: str | None, note: str
+    ) -> PromptVersion:
+        """Sürümü bir sonraki numarayla kaydeder, yayına almaz. Metinler denetlenmiş gelir.
 
         Numara ve denetim kaydı aynı kilidin ve transaction'ın içinde yazılır.
         """

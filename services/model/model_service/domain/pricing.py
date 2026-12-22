@@ -8,6 +8,8 @@ TOKENS_PER_PRICE = 1_000_000
 
 # Sistem promptunun tahmindeki payı. Sabittir, metin biraz değişince tutarlar oynamaz.
 SYSTEM_PROMPT_TOKENS = 500
+# Promptun arama bölümünün payı (ADR 0017). Tahmine yalnızca arama açıkken eklenir.
+SEARCH_PROMPT_TOKENS = 500
 # Her mesajın rolü ve ayraçları da modele token olarak gider.
 TOKENS_PER_MESSAGE = 10
 # Metnin gerçek token sayısını yalnızca sağlayıcı bilir. Her 2 baytı 1 token saymak düz metinde

@@ -9,6 +9,17 @@ export function promptTokens(text: string) {
   return 10 + Math.ceil(bytes.length / 2);
 }
 
+export const NO_SEARCH =
+  "Arama bölümü boş. Bu sürüm yayındayken hiçbir model internette arama yapmaz.";
+
+// Arama bölümünde bugünün tarihinin yazılacağı yer. Servis onu yazılışı en uzun tarihle sayar,
+// böylece gerçek tarih girince pay aşılmaz.
+export const DATE_PLACEHOLDER = "{tarih}";
+const LONGEST_DATE = "30 Ağustos 2028 Çarşamba";
+
+export const searchTokens = (text: string) =>
+  promptTokens(text.replaceAll(DATE_PLACEHOLDER, LONGEST_DATE));
+
 const NUMBER = new Intl.NumberFormat("tr");
 
 // Örneğin "120 / 500 token". Pay aşılınca kalan yerine aşan miktar yazılır.

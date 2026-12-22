@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: PageProps<"/sistem-promptla
       />
     );
   }
-  const { prompts, maxTokens } = loaded;
+  const { prompts, maxTokens, maxSearchTokens } = loaded;
   const source =
     prompts.find(({ version }) => version === kaynak) ?? prompts.find(({ is_live }) => is_live);
   return (
@@ -35,7 +35,7 @@ export default async function Page({ searchParams }: PageProps<"/sistem-promptla
       title={TITLE}
       description="Yeni sürüm taslak olarak kaydedilir, kullanıcılar onu görmez. Kaydettikten sonra sürümün sayfasında dene, soru setinin sonucunu yaz ve yayına al."
     >
-      <NewPrompt source={source} maxTokens={maxTokens} />
+      <NewPrompt source={source} maxTokens={maxTokens} maxSearchTokens={maxSearchTokens} />
     </Panel>
   );
 }

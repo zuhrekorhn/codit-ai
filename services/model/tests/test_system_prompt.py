@@ -1,15 +1,27 @@
 """Sistem promptunun metin kuralları ve sürüm biçimi."""
 
+from datetime import date
+
 import pytest
 
-from model_service.domain.pricing import SYSTEM_PROMPT_TOKENS, estimate_message_tokens
+from model_service.domain.pricing import (
+    SEARCH_PROMPT_TOKENS,
+    SYSTEM_PROMPT_TOKENS,
+    estimate_message_tokens,
+)
 from model_service.domain.system_prompt import (
+    LONGEST_DATE,
     BlankPromptError,
     PromptTooLongError,
+    SystemPrompt,
+    checked_search_text,
     checked_text,
+    date_text,
     prompt_tokens,
+    search_tokens,
     version_label,
     version_number,
+    with_search,
 )
 
 
@@ -52,6 +64,42 @@ def test_satir_sonu_sayilmadan_once_tek_bicime_iner() -> None:
     text = "a\r\n" * ((SYSTEM_PROMPT_TOKENS - 10) * 2 // 2)
 
     assert prompt_tokens(checked_text(text)) == SYSTEM_PROMPT_TOKENS
+
+
+def test_arama_bolumu_sona_eklenir_ve_bugunun_tarihini_tasir() -> None:
+    prompt = SystemPrompt("v3", "Kısa yaz.", "Bugün {tarih}. Gerekirse ara.")
+
+    assert with_search(prompt, date(2026, 12, 22)) == SystemPrompt(
+        "v3+search", "Kısa yaz.\n\nBugün 22 Aralık 2026 Salı. Gerekirse ara."
+    )
+
+
+def test_arama_bolumu_olmayan_surumle_arama_yapilamaz() -> None:
+    with pytest.raises(ValueError, match="v3"):
+        with_search(SystemPrompt("v3", "Kısa yaz."), date(2026, 12, 22))
+
+
+@pytest.mark.parametrize("text", [None, "", " \r\n "])
+def test_bos_arama_bolumu_yok_sayilir(text: str | None) -> None:
+    assert checked_search_text(text) is None
+
+
+def test_hicbir_tarih_sayimda_kullanilandan_uzun_degildir() -> None:
+    start = date(2026, 1, 1).toordinal()
+    days = [date.fromordinal(start + n) for n in range(28 * 366)]
+
+    assert max(len(date_text(day).encode()) for day in days) == len(LONGEST_DATE.encode())
+
+
+def test_arama_bolumunun_payi_en_uzun_tarihle_sayilir() -> None:
+    room = (SEARCH_PROMPT_TOKENS - 10) * 2 - len(LONGEST_DATE.encode())
+    fits = "{tarih}" + "a" * room
+
+    assert checked_search_text(fits) == fits
+    assert search_tokens(fits) == SEARCH_PROMPT_TOKENS
+    with pytest.raises(PromptTooLongError) as error:
+        checked_search_text(fits + "a")
+    assert (error.value.field, error.value.tokens) == ("search_text", SEARCH_PROMPT_TOKENS + 1)
 
 
 def test_surum_numarasi_ve_adi_birbirine_cevrilir() -> None:

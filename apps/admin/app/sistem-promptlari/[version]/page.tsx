@@ -29,7 +29,7 @@ export default async function Page({ params }: PageProps<"/sistem-promptlari/[ve
       />
     );
   }
-  const { prompts, maxTokens } = loaded;
+  const { prompts, maxTokens, maxSearchTokens } = loaded;
   const prompt = prompts.find((each) => each.version === version);
   if (!prompt) notFound();
   const live = prompts.find(({ is_live }) => is_live);
@@ -38,5 +38,13 @@ export default async function Page({ params }: PageProps<"/sistem-promptlari/[ve
     loadedModels.status === "ready"
       ? loadedModels.models.filter(({ kind, status }) => kind === "text" && status !== "inactive")
       : null;
-  return <PromptScreen prompt={prompt} live={live} maxTokens={maxTokens} models={models} />;
+  return (
+    <PromptScreen
+      prompt={prompt}
+      live={live}
+      maxTokens={maxTokens}
+      maxSearchTokens={maxSearchTokens}
+      models={models}
+    />
+  );
 }

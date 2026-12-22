@@ -84,7 +84,7 @@ def problems() -> Iterator[None]:
         rows = [{"aspect": aspect, "quality": quality} for aspect, quality in error.rows]
         raise ProblemError(422, "image_options_incomplete", extra={"rows": rows}) from None
     except PromptTooLongError as error:
-        sizes = {"tokens": error.tokens, "max_tokens": error.max_tokens}
+        sizes = {"field": error.field, "tokens": error.tokens, "max_tokens": error.max_tokens}
         raise ProblemError(422, "prompt_too_long", extra=sizes) from None
     except InvalidFieldError as error:
         errors = [{"field": error.field, "code": "invalid"}]
