@@ -97,6 +97,8 @@ Admin modelleri `GET /v1/admin/models` ile listeler, `GET /v1/admin/models/{mode
 
 `GET /v1/admin/known-models` sağlayıcıların modellerini fiyatlarıyla döner, panel model ekleme formunu bununla dolduruyor. `adapters/litellm_known_models.py` LiteLLM'in iki listesini birleştirir: anahtarın açtığı modeller ve LiteLLM'in fiyat listesi. Fiyatlar float okunmaz ve yuvarlanmaz. Bilinmeyen ya da fiyat alanlarımıza sığmayan fiyat boş gelir. Sağlayıcının kapattığı modeller kapanış tarihiyle (`closes_at`) döner, panel onları önermez. Duyurulan fiyat günü gelince burada uygulanır, çünkü LiteLLM liste her yenilendiğinde eski fiyata dönebiliyor.
 
+`GET /v1/admin/known-models/second-price` bir modelin fiyatını OpenRouter'ın herkese açık listesinden okur. LiteLLM'in listesinde hata olabildiği için fiyatı iki kaynaktan karşılaştırıyorum. OpenRouter aynı modeli birçok barındırıcıdan sunar, ben yalnızca sağlayıcının kendi satırına bakıyorum. O satır yoksa ya da fiyat bizim alanlarımıza çevrilemiyorsa cevap boş gelir. Kodu `adapters/openrouter_prices.py` dosyasında. OpenRouter'a anahtar, kullanıcı bilgisi ya da iz numarası gitmez, yalnızca modelin adı gider.
+
 Modelin düşünme ayarı `reasoning_effort` alanında durur. `PATCH`'te `null` gönderilirse ayar boşalır, alan hiç gönderilmezse aynı kalır. Ayarın modele nasıl gittiği aşağıda, "Düşünme ayarı" bölümünde yazıyor.
 
 Değiştirilebilen bir alan eklerken onu `adapters/managed_models.py` dosyasındaki `_AUDITED` listesine de yazmak gerekir. Listede olmayan alan kaydedilmez ve uç hata da vermez.

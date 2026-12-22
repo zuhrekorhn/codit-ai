@@ -21,6 +21,7 @@ from model_service.domain.eval_run import (
     EvalSetChangedError,
     IdempotencyKeyReusedError,
 )
+from model_service.domain.known_model import PriceSourceUnreachableError
 from model_service.domain.managed_model import (
     Actor,
     GatewayModelTakenError,
@@ -100,6 +101,7 @@ _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     IdempotencyKeyReusedError: (422, "idempotency_key_reused"),
     ProviderKeyRejectedError: (422, "provider_key_rejected"),
     ProviderUnreachableError: (503, "provider_unreachable"),
+    PriceSourceUnreachableError: (503, "service_unavailable"),
 }
 
 
