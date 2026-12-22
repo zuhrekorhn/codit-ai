@@ -30,6 +30,18 @@ export function useFollowBottom(firstKey: string | undefined) {
     if (box) fromEndRef.current = box.scrollHeight - box.scrollTop;
   }, []);
 
+  // Verilen mesajı ekranın üstüne getirir. Cevap akıyorsa bile ekran orada kalır.
+  const showAt = useCallback(
+    (element: Element) => {
+      const box = boxRef.current;
+      if (!box) return;
+      follow(false);
+      element.scrollIntoView({ block: "start" });
+      follow(box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_PX);
+    },
+    [follow],
+  );
+
   // Ekran çizilmeden önce çalışır, kullanıcı kaymayı görmez.
   useLayoutEffect(() => {
     const box = boxRef.current;
@@ -64,5 +76,5 @@ export function useFollowBottom(firstKey: string | undefined) {
     };
   }, [follow]);
 
-  return { boxRef, contentRef, isFollowing, toBottom, holdPlace };
+  return { boxRef, contentRef, isFollowing, toBottom, holdPlace, showAt };
 }

@@ -1,15 +1,16 @@
-// Kenar çubuğundaki arama kutusu ve sonuçların altındaki yazı.
+// Kenar çubuğundaki arama kutusu ve sonuçların parçaları.
+import type { FoundMessage } from "@codit/api-client";
 import { Search, X } from "lucide-react";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
-import type { TitleSearch } from "@/lib/use-title-search";
+import type { ConversationSearch, SearchState } from "@/lib/use-conversation-search";
 
 // Sözleşmedeki sınır.
 const MAX_QUERY = 100;
 
-export function SearchBox({ search }: { search: TitleSearch }) {
+export function SearchBox({ search }: { search: ConversationSearch }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   function clear() {
@@ -26,8 +27,8 @@ export function SearchBox({ search }: { search: TitleSearch }) {
       <input
         ref={inputRef}
         type="search"
-        aria-label="Sohbet başlıklarında ara"
-        placeholder="Başlıklarda ara"
+        aria-label="Sohbetlerde ara"
+        placeholder="Sohbetlerde ara"
         autoComplete="off"
         enterKeyHint="search"
         maxLength={MAX_QUERY}
@@ -55,13 +56,14 @@ export function SearchBox({ search }: { search: TitleSearch }) {
   );
 }
 
-export function SearchEnd({ search }: { search: TitleSearch }) {
-  const { status, found } = search;
+// Bir bölümün altındaki yazı.
+export function SearchEnd({ state, empty }: { state: SearchState<Found>; empty: string }) {
+  const { status, found, refresh } = state;
   if (status === "failed") {
     return (
       <div className="flex flex-col items-start gap-2 p-2 text-sm">
-        <p role="alert">Arama yapılamadı.</p>
-        <Button variant="outline" size="sm" onClick={search.refresh}>
+        <p role="alert">Arama yapılamadı. Biraz sonra yeniden dene.</p>
+        <Button variant="outline" size="sm" onClick={refresh}>
           Tekrar dene
         </Button>
       </div>
@@ -71,17 +73,45 @@ export function SearchEnd({ search }: { search: TitleSearch }) {
   return (
     <>
       <p role="status" className="p-2 text-sm break-words text-muted-foreground">
-        {status === "searching"
-          ? "Aranıyor"
-          : count > 0
-            ? `${count} sohbet bulundu.`
-            : `Başlığında "${found?.query}" geçen sohbet yok.`}
+        {status === "searching" ? "Aranıyor" : count > 0 ? `${count} sohbet bulundu.` : empty}
       </p>
       {found?.hasMore && status === "idle" && (
         <p className="px-2 pb-2 text-sm text-muted-foreground">
           Başka eşleşen sohbetler de olabilir. Daha uzun bir şey yazarak ara.
         </p>
       )}
+      {found?.isPartial && status === "idle" && (
+        <p className="px-2 pb-2 text-sm text-muted-foreground">
+          Yalnızca son mesajlarında arandı. Daha eskilere bakılamadı.
+        </p>
+      )}
     </>
+  );
+}
+
+type Found = { items: unknown[]; hasMore: boolean; isPartial?: boolean };
+
+export function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <h2 id={id} className="px-2 pt-1 pb-1 text-xs font-medium text-muted-foreground">
+      {children}
+    </h2>
+  );
+}
+
+// Mesajın aranan yeri. Uzun metin üç satırda kesilir.
+export function Snippet({ parts }: { parts: FoundMessage["snippet"] }) {
+  return (
+    <span className="mt-0.5 line-clamp-3 text-xs wrap-anywhere text-muted-foreground">
+      {parts.map((part, index) =>
+        part.is_match ? (
+          <mark key={index} className="bg-transparent font-semibold text-foreground">
+            {part.text}
+          </mark>
+        ) : (
+          part.text
+        ),
+      )}
+    </span>
   );
 }
