@@ -159,7 +159,7 @@ docker compose --profile apps restart traefik
 |---|---|
 | `/v1/me`, `/v1/trial-sessions` | `account` |
 | `/v1/workspaces/{id}/conversations`, `/v1/workspaces/{id}/messages`, `/v1/trial/` | `chat` |
-| `/v1/models`, `/v1/admin/models`, `/v1/admin/routing-rules`, `/v1/admin/system-prompts`, `/v1/admin/model/` | `model` |
+| `/v1/models`, `/v1/admin/models`, `/v1/admin/routing-rules`, `/v1/admin/system-prompts`, `/v1/admin/eval-sets`, `/v1/admin/eval-runs`, `/v1/admin/model/` | `model` |
 | `/v1/admin/usage/` | `usage` |
 | `/v1/workspaces/{id}/credits`, `/v1/admin/workspaces/{id}/credits`, `credit-entries` ve `credit-grants`, `/v1/admin/billing/` | `billing` |
 
