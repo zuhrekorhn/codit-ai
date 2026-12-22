@@ -13,9 +13,10 @@ import { timeText } from "@/lib/time-text";
 
 import { Badge } from "./status-badge";
 
-type Props = { requests: UsageRequest[]; names: Map<string, string> };
+// fakes: sahte modellerin kimlikleri.
+type Props = { requests: UsageRequest[]; names: Map<string, string>; fakes: Set<string> };
 
-export function RequestList({ requests, names }: Props) {
+export function RequestList({ requests, names, fakes }: Props) {
   return (
     <div className="overflow-hidden rounded-xl border bg-card text-card-foreground">
       <table className="w-full text-left text-sm">
@@ -41,7 +42,7 @@ export function RequestList({ requests, names }: Props) {
         </thead>
         <tbody className="divide-y">
           {requests.map((request) => (
-            <RequestRow key={request.id} request={request} names={names} />
+            <RequestRow key={request.id} request={request} names={names} fakes={fakes} />
           ))}
         </tbody>
       </table>
@@ -49,9 +50,9 @@ export function RequestList({ requests, names }: Props) {
   );
 }
 
-type RowProps = { request: UsageRequest; names: Map<string, string> };
+type RowProps = Omit<Props, "requests"> & { request: UsageRequest };
 
-function RequestRow({ request, names }: RowProps) {
+function RequestRow({ request, names, fakes }: RowProps) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const { occurred_at: time, model_id: id } = request;
@@ -94,9 +95,12 @@ function RequestRow({ request, names }: RowProps) {
         <td className="hidden text-right whitespace-nowrap tabular-nums lg:table-cell">
           {duration}
         </td>
-        <td className="text-right whitespace-nowrap tabular-nums">
-          {amount}
+        <td className="text-right tabular-nums">
+          <span className="whitespace-nowrap">{amount}</span>
           {note && <p className="text-muted-foreground">{note}</p>}
+          {id !== null && fakes.has(id) && (
+            <p className="text-muted-foreground">sahte model, gerçek para değil</p>
+          )}
         </td>
       </tr>
       {open && (
@@ -110,7 +114,7 @@ function RequestRow({ request, names }: RowProps) {
   );
 }
 
-function Details({ request, names }: RowProps) {
+function Details({ request, names }: Omit<RowProps, "fakes">) {
   const { cost_notes: codes, usage_estimated: estimated } = request;
   // counted_text notu sayıların tahmin olduğunu zaten söyler.
   const isGuess = estimated && !codes.includes("counted_text");

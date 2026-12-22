@@ -46,7 +46,12 @@ async function open({ now, earlier, models, query = {} }: Answers = {}) {
   servers.service = (request: Request) => {
     const { pathname, searchParams } = new URL(request.url);
     if (pathname === "/v1/admin/models") {
-      return models?.() ?? Response.json({ items: [model({ id: "m1", display_name: "Birinci" })] });
+      return (
+        models?.() ??
+        Response.json({
+          items: [model({ id: "m1", display_name: "Birinci", gateway_model_name: "openai/m1" })],
+        })
+      );
     }
     expect(pathname).toBe("/v1/admin/usage/summary");
     asked.push(`${searchParams.get("from")} ${searchParams.get("to")}`);
@@ -143,7 +148,7 @@ test("servis okunamazsa 0 değil hata görünür, aynı aralık yeniden denenir"
 
 test("kayıtta olmayan harcamalar seçilen aralığa göre yazar", async () => {
   await open();
-  expect(pageText()).toMatch(/soru setinin/);
+  expect(pageText()).toMatch(/betikle çalıştırılan soru setlerinin/);
   expect(pageText()).toMatch(/önceki yönetici denemeleri kayıtlı değil/);
   expect(pageText()).toMatch(/Son bir saatin harcaması/);
   expect(pageText()).toMatch(/Son kayıt: 18 Aralık 2026 15:20/);
@@ -204,6 +209,14 @@ test("harcama modellere göre dökülür", async () => {
   expect(first).toMatch(/^Birinci.*1 yönetici denemesiEn az 3,00 \$%754%25$/);
   expect(second).toMatch(/^Model seçilmeden hata verenler.*1,00 \$%251%100$/);
   expect(screen.getByRole("link", { name: "Birinci" }).getAttribute("href")).toBe("/modeller/m1");
+});
+
+test("sahte modellerin tutarı toplamda ve modelin satırında ayrılır", async () => {
+  const models = () => Response.json({ items: [model({ id: "m1", display_name: "Sahte" })] });
+  await open({ now: () => Response.json(WITH_MODELS), models });
+
+  expect(pageText()).toMatch(/Bunun 3,00 \$ kadarı sahte modellerden, gerçek para değil/);
+  expect(modelRows()[0]).toMatch(/^SahteSahte model, tutarı gerçek para değil/);
 });
 
 test("model adları okunamazsa harcama yine görünür", async () => {

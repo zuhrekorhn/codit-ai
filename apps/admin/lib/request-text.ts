@@ -45,15 +45,23 @@ export function resultOf({ status, error_code: code, finish_reason }: UsageReque
   return { tone: "success", name: "Cevaplandı" };
 }
 
-// Dört haneli tutar. note, tutarın ne kadarının tahmin olduğunu söyler.
+// Dört haneli tutar. note, tutarın ne kadarının tahmin olduğunu ve eksikse nedenini söyler.
 export function costOf({ cost, estimated_cost: estimated, cost_notes: notes }: UsageRequest) {
   // Tutarın öğrenilemeyen kısmı varsa 0 ücretsiz demek değildir.
   if (notes.includes("cost_unknown")) {
-    return { amount: cost === 0 ? "Bilinmiyor" : atLeastText(cost, 4) };
+    if (cost === 0) return { amount: "Bilinmiyor", note: "sağlayıcı bildirmedi" };
+    // Metinden sayılan cevapta görünmeyen parça düşünmedir.
+    const missing = notes.includes("counted_text") ? "düşünme payı eksik" : "bir kısmı bilinmiyor";
+    const guess = guessText(cost, estimated);
+    return { amount: atLeastText(cost, 4), note: guess ? `${guess}, ${missing}` : missing };
   }
   if (cost === 0) return { amount: "Ücretsiz" };
-  const note = estimated === 0 ? undefined : estimated < cost ? "bir kısmı tahmini" : "tahmini";
-  return { amount: roundedUsdText(cost, 4), note };
+  return { amount: roundedUsdText(cost, 4), note: guessText(cost, estimated) };
+}
+
+function guessText(cost: number, estimated: number) {
+  if (estimated === 0) return undefined;
+  return estimated < cost ? "bir kısmı tahmini" : "tahmini";
 }
 
 const SECONDS = new Intl.NumberFormat("tr", { maximumFractionDigits: 1 });

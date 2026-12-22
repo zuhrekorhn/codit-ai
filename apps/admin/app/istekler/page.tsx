@@ -13,6 +13,7 @@ import { RequestFilter } from "@/components/request-filter";
 import { RequestList } from "@/components/request-list";
 import { loadAdmin } from "@/lib/admin";
 import { istanbulDay, rangeParams, rangeText, readRange, typedRange } from "@/lib/date-range";
+import { isFake } from "@/lib/model-text";
 import { loadModels } from "@/lib/models";
 import { filterParams, readFilters } from "@/lib/request-filters";
 import { loadUsageRequests } from "@/lib/usage-requests";
@@ -62,6 +63,7 @@ export default async function Page({ searchParams }: PageProps<"/istekler">) {
   // Model adları okunamazsa kayıtlar yine görünür, adın yerinde kimlik yazar.
   const models = loadedModels.status === "ready" ? loadedModels.models : [];
   const names = new Map(models.map((model) => [model.id, model.display_name]));
+  const fakes = new Set(models.filter(isFake).map(({ id }) => id));
   const { requests, nextCursor } = loaded;
   return (
     <Panel
@@ -79,7 +81,7 @@ export default async function Page({ searchParams }: PageProps<"/istekler">) {
         />
       </div>
       {requests.length > 0 ? (
-        <RequestList requests={requests} names={names} />
+        <RequestList requests={requests} names={names} fakes={fakes} />
       ) : (
         <p>
           {Object.keys(kept).length > 0

@@ -44,7 +44,12 @@ async function open({ requests, models, query = {} }: Answers) {
   servers.service = (request: Request) => {
     const { pathname, searchParams } = new URL(request.url);
     if (pathname === "/v1/admin/models") {
-      return models?.() ?? Response.json({ items: [model({ display_name: "Birinci" })] });
+      return (
+        models?.() ??
+        Response.json({
+          items: [model({ display_name: "Birinci", gateway_model_name: "openai/birinci" })],
+        })
+      );
     }
     expect(pathname).toBe("/v1/admin/usage/requests");
     asked = Object.fromEntries(searchParams);
@@ -78,6 +83,13 @@ test("isteğin zamanı, sahibi, modeli, sonucu, süresi ve tutarı görünür", 
     "HataCevap süre sınırını aştı",
     "—",
   ]);
+});
+
+test("sahte modelin tutarının gerçek para olmadığı yazar", async () => {
+  const models = () => Response.json({ items: [model()] });
+  await open({ models, requests: answer([usageRequest({ model_id: MODEL })]) });
+
+  expect(cells(1).at(-1)).toBe("0,0123 $sahte model, gerçek para değil");
 });
 
 test("süzgeçler adresten okunur, tarih ve sayfa değişince kalır", async () => {

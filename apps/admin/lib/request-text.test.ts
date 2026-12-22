@@ -13,8 +13,25 @@ test.each([
   ["tahmin", { cost: 165_000, estimated_cost: 165_000 }, "0,0017 $", "tahmini"],
   ["kısmen tahmin", { cost: 165_000, estimated_cost: 5_000 }, "0,0017 $", "bir kısmı tahmini"],
   ["ücretsiz", { cost: 0 }, "Ücretsiz", undefined],
-  ["bilinmeyen", { cost: 0, cost_notes: ["cost_unknown"] }, "Bilinmiyor", undefined],
-  ["eksik", { cost: 165_000, cost_notes: ["cost_unknown"] }, "En az 0,0016 $", undefined],
+  ["bilinmeyen", { cost: 0, cost_notes: ["cost_unknown"] }, "Bilinmiyor", "sağlayıcı bildirmedi"],
+  [
+    "eksik",
+    { cost: 165_000, cost_notes: ["cost_unknown"] },
+    "En az 0,0016 $",
+    "bir kısmı bilinmiyor",
+  ],
+  [
+    "metinden sayılan ve düşünmesi bilinmeyen",
+    { cost: 165_000, estimated_cost: 165_000, cost_notes: ["counted_text", "cost_unknown"] },
+    "En az 0,0016 $",
+    "tahmini, düşünme payı eksik",
+  ],
+  [
+    "bir parçası tahmin, bir parçası bilinmeyen",
+    { cost: 165_000, estimated_cost: 5_000, cost_notes: ["failed_attempt", "cost_unknown"] },
+    "En az 0,0016 $",
+    "bir kısmı tahmini, bir kısmı bilinmiyor",
+  ],
   // Yeniden denenen isteğin tutarı kesin olabilir.
   ["yeniden deneme", { cost: 10_000, cost_notes: ["failed_attempt"] }, "0,0001 $", undefined],
 ])("tutar: %s", (_, changes, amount, note) => {
