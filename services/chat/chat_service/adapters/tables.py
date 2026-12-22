@@ -12,6 +12,7 @@ from codit_platform.deleted_accounts import deleted_accounts_table
 from codit_platform.outbox import outbox_table
 from sqlalchemy import (
     UUID,
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -25,6 +26,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
     text,
+    true,
 )
 
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
@@ -69,6 +71,7 @@ conversations = Table(
     Column("title_key_id", Text, ForeignKey("tbl_data_keys.id"), nullable=False),
     Column("selection_mode", Text, nullable=False, server_default="auto"),
     Column("selected_model_id", UUID(as_uuid=True)),
+    Column("web_search", Boolean, nullable=False, server_default=true()),
     _timestamp("created_at"),
     _timestamp("updated_at"),
     # İkisi birlikte dolar: kullanıcı ne zaman sildi, kalıcı silme ne zaman yapılacak.

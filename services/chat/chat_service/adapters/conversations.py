@@ -83,7 +83,9 @@ class SqlConversationRepository:
         # Şifre, bağlantı havuza döndükten sonra çözülür. Yeni bir veri anahtarı gerekirse
         # decrypt kendi bağlantısını açar.
         return ConversationState(
-            preference=ModelPreference(conversation.selection_mode, conversation.selected_model_id),
+            preference=ModelPreference(
+                conversation.selection_mode, conversation.selected_model_id, conversation.web_search
+            ),
             turns=await self._turns(rows),
             next_seq=rows[-1].seq + 1,
             latest_answer_id=next(row.id for row in reversed(rows) if row.role == "assistant"),
@@ -109,6 +111,7 @@ class SqlConversationRepository:
                     title_key_id=title.key_id,
                     selection_mode=conversation.preference.mode,
                     selected_model_id=conversation.preference.model_id,
+                    web_search=conversation.preference.web_search,
                 )
             )
             await self._insert_turn(connection, conversation.id, turn)

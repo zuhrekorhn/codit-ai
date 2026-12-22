@@ -20,7 +20,7 @@ info:
 
     Akan cevap (SSE): mesaj gönderme, sohbet açma ve yeniden üretme uçları
     text/event-stream döner. Olay türleri: meta (cevap başladı), delta (yeni metin
-    parçası), done (bitti), error (yarıda hata). Bağlantının ara sunucularda
+    parçası), search (web aramasının durumu), done (bitti), error (yarıda hata). Bağlantının ara sunucularda
     kapanmaması için sunucu 15 saniyede bir yorum satırı (": ping") gönderir.
     Akış başlamadan önceki hatalar (kredi yok, doğrulama, yetki) SSE değil, normal
     HTTP durum kodu ve application/problem+json olarak döner.
@@ -145,6 +145,7 @@ paths:
                   type: [string, "null"]
                   format: uuid
                   description: "selection_mode manual ise zorunlu, auto ise null; uymazsa 422 model_required."
+                web_search: { type: boolean, default: true, description: "Model gerekirse internette arayabilir mi? Seçim sohbette hatırlanır. Misafirde hep açıktır." }
       responses:
         "200": { $ref: "#/components/responses/AnswerStream" }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
@@ -230,7 +231,7 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
     patch:
       operationId: updateConversation
-      summary: Başlığı ya da model seçimini değiştirir
+      summary: Başlığı, model seçimini ya da web araması tercihini değiştirir
       description: >
         Gönderilen alanlar değişir. Model seçimi sonraki mesajlardan itibaren
         geçerlidir. manual seçilip model verilmezse ya da auto ile model verilirse
@@ -247,6 +248,7 @@ paths:
                 title: { type: string, minLength: 1, maxLength: 200 }
                 selection_mode: { type: string, enum: [auto, manual] }
                 selected_model_id: { type: [string, "null"], format: uuid }
+                web_search: { type: boolean, description: Sonraki mesajlardan itibaren geçerlidir. }
       responses:
         "200": { description: Güncel sohbet., content: { application/json: { schema: { $ref: "#/components/schemas/Conversation" } } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
@@ -685,9 +687,9 @@ components:
           schema: { $ref: "common.yaml#/components/schemas/Problem" }
     AnswerStream:
       description: >
-        Akan cevap. Olaylar sırayla: bir meta, sıfır ya da daha çok delta, sonra
+        Akan cevap. Olaylar sırayla: bir meta, sıfır ya da daha çok delta ve search, sonra
         tek bir done ya da error. Her olayın data alanı JSON'dur; şemaları
-        StreamMeta, StreamDelta, StreamDone, StreamError. Aynı Idempotency-Key ile
+        StreamMeta, StreamDelta, StreamSearch, StreamDone, StreamError. Aynı Idempotency-Key ile
         gelen istek ilk cevap bitmişse akış yerine mesajın son halini JSON olarak alır
         (README §3).
       content:
@@ -782,12 +784,13 @@ components:
           text: { type: string }
     Conversation:
       type: object
-      required: [id, title, selection_mode, selected_model_id, created_at, updated_at]
+      required: [id, title, selection_mode, selected_model_id, web_search, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         title: { type: string, description: Sohbet açılırken ilk mesajdan alınır; kullanıcı değiştirebilir. }
         selection_mode: { type: string, enum: [auto, manual] }
         selected_model_id: { type: [string, "null"], format: uuid }
+        web_search: { type: boolean, description: "Kullanıcının web araması tercihi. Açık olsa da aramaya model karar verir." }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time, description: Son mesajın ya da yeniden üretmenin zamanı. Başlık ya da model seçimi değişince değişmez. }
     ChatLimits:
@@ -801,7 +804,7 @@ components:
       enum: [like, dislike, null]
     Message:
       type: object
-      required: [id, conversation_id, seq, variant, variant_count, role, kind, image, files, status, finish_reason, error_code, model_id, rating, content, created_at, completed_at]
+      required: [id, conversation_id, seq, variant, variant_count, role, kind, image, files, status, finish_reason, error_code, model_id, rating, content, web_search, created_at, completed_at]
       properties:
         id: { type: string, format: uuid }
         kind:
@@ -834,11 +837,16 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MessageContent"
             - type: "null"
+        web_search:
+          description: Cevap için internette arandıysa kaynakları. Aranmadıysa ve kullanıcı mesajında null.
+          oneOf:
+            - $ref: "#/components/schemas/WebSearch"
+            - type: "null"
         created_at: { type: string, format: date-time }
         completed_at: { type: [string, "null"], format: date-time }
     StreamMeta:
       type: object
-      required: [conversation_id, user_message_id, message_id, seq, variant, model_id, shortened_by_credit]
+      required: [conversation_id, user_message_id, message_id, seq, variant, model_id, shortened_by_credit, web_search_off]
       properties:
         conversation_id: { type: string, format: uuid }
         user_message_id: { type: [string, "null"], format: uuid, description: Yeniden üretmede null. }
@@ -847,18 +855,53 @@ components:
         variant: { type: integer }
         model_id: { type: string, format: uuid, description: Seçilen model. Yedeğe geçilirse done'daki model_id geçerlidir. }
         shortened_by_credit: { type: boolean, description: "Kredi tam uzunluktaki cevaba yetmediği için cevap kısa tutuluyor. Cevap length ile biterse nedeni kalan kredidir." }
+        web_search_off:
+          type: [string, "null"]
+          enum: [credit, model, unavailable, null]
+          description: >
+            Kullanıcı web aramasını açık bıraktığı halde bu cevapta neden aranamayacağı. credit:
+            kalan kredi aramaya yetmiyor. model: seçilen model aramayı desteklemiyor.
+            unavailable: arama şu an kapalı. Arama açıksa ya da kullanıcı kapattıysa null.
     StreamDelta:
       type: object
       required: [text]
       properties:
         text: { type: string }
+    StreamSearch:
+      type: object
+      description: Web aramasının durumu. Aranan metin gönderilmez.
+      required: [status]
+      properties:
+        status: { type: string, enum: [started, done, failed], description: "failed: arama sonuç vermedi, model aramasız devam eder." }
+    WebSource:
+      type: object
+      description: Cevabın dayandığı web sayfası. Adres yalnızca http ya da https olur.
+      required: [url, title]
+      properties:
+        url: { type: string, maxLength: 2048 }
+        title: { type: string, maxLength: 300 }
+    WebSearch:
+      type: object
+      description: Cevap için internette arandı.
+      required: [sources]
+      properties:
+        sources:
+          type: array
+          maxItems: 20
+          description: Metindeki sıralarıyla kaynaklar. Arama yapıldığı halde boş olabilir.
+          items: { $ref: "#/components/schemas/WebSource" }
     StreamDone:
       type: object
-      required: [message_id, status, finish_reason, model_id]
+      required: [message_id, status, finish_reason, model_id, web_search]
       properties:
         message_id: { type: string, format: uuid }
         model_id: { type: string, format: uuid, description: Cevabı gerçekten üreten model. }
         status: { type: string, enum: [completed, cancelled] }
+        web_search:
+          description: Bu cevapta arama yapılmadıysa null.
+          oneOf:
+            - $ref: "#/components/schemas/WebSearch"
+            - type: "null"
         finish_reason: { type: string, enum: [stop, length, cancelled, content_filter] }
     StreamError:
       type: object

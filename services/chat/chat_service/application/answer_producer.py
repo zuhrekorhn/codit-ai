@@ -81,6 +81,7 @@ class _Producer:
         self._limits = limits
         self._request = request
         self._text: list[str] = []
+        self._streaming = False
         self._result: AnswerDone | AnswerFailed | None = None
         self._timeout: asyncio.Timeout | None = None
         self._asking: asyncio.Timeout | None = None
@@ -138,12 +139,15 @@ class _Producer:
         self._requested = True
         async with aclosing(self._model.complete(self._request)) as events:
             async for event in events:
-                if not isinstance(event, TextChunk):
+                if isinstance(event, AnswerDone | AnswerFailed):
                     self._result = event
                     return
-                if not self._text:
+                if not self._streaming:
+                    # Cevap metinle de aramayla da başlayabilir.
+                    self._streaming = True
                     await self._start_streaming()
-                self._text.append(event.text)
+                if isinstance(event, TextChunk):
+                    self._text.append(event.text)
                 self.stream.publish(event)
 
     async def _start_streaming(self) -> None:

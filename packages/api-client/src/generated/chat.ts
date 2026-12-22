@@ -102,7 +102,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Başlığı ya da model seçimini değiştirir
+         * Başlığı, model seçimini ya da web araması tercihini değiştirir
          * @description Gönderilen alanlar değişir. Model seçimi sonraki mesajlardan itibaren geçerlidir. manual seçilip model verilmezse ya da auto ile model verilirse 422 model_required. Denetim, isteğin uygulanmasından sonraki duruma göre yapılır; auto'ya geçişte selected_model_id boşaltılır.
          */
         patch: operations["updateConversation"];
@@ -429,6 +429,8 @@ export interface components {
             selection_mode: "auto" | "manual";
             /** Format: uuid */
             selected_model_id: string | null;
+            /** @description Kullanıcının web araması tercihi. Açık olsa da aramaya model karar verir. */
+            web_search: boolean;
             /** Format: date-time */
             created_at: string;
             /**
@@ -490,6 +492,8 @@ export interface components {
             rating: components["schemas"]["Rating"];
             /** @description Parça listesi. Cevap bitmemişse ya da hata vermişse null. */
             content: components["schemas"]["MessageContent"] | null;
+            /** @description Cevap için internette arandıysa kaynakları. Aranmadıysa ve kullanıcı mesajında null. */
+            web_search: components["schemas"]["WebSearch"] | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -517,9 +521,32 @@ export interface components {
             model_id: string;
             /** @description Kredi tam uzunluktaki cevaba yetmediği için cevap kısa tutuluyor. Cevap length ile biterse nedeni kalan kredidir. */
             shortened_by_credit: boolean;
+            /**
+             * @description Kullanıcı web aramasını açık bıraktığı halde bu cevapta neden aranamayacağı. credit: kalan kredi aramaya yetmiyor. model: seçilen model aramayı desteklemiyor. unavailable: arama şu an kapalı. Arama açıksa ya da kullanıcı kapattıysa null.
+             * @enum {string|null}
+             */
+            web_search_off: "credit" | "model" | "unavailable" | null;
         };
         StreamDelta: {
             text: string;
+        };
+        /** @description Web aramasının durumu. Aranan metin gönderilmez. */
+        StreamSearch: {
+            /**
+             * @description failed: arama sonuç vermedi, model aramasız devam eder.
+             * @enum {string}
+             */
+            status: "started" | "done" | "failed";
+        };
+        /** @description Cevabın dayandığı web sayfası. Adres yalnızca http ya da https olur. */
+        WebSource: {
+            url: string;
+            title: string;
+        };
+        /** @description Cevap için internette arandı. */
+        WebSearch: {
+            /** @description Metindeki sıralarıyla kaynaklar. Arama yapıldığı halde boş olabilir. */
+            sources: components["schemas"]["WebSource"][];
         };
         StreamDone: {
             /** Format: uuid */
@@ -531,6 +558,8 @@ export interface components {
             model_id: string;
             /** @enum {string} */
             status: "completed" | "cancelled";
+            /** @description Bu cevapta arama yapılmadıysa null. */
+            web_search: components["schemas"]["WebSearch"] | null;
             /** @enum {string} */
             finish_reason: "stop" | "length" | "cancelled" | "content_filter";
         };
@@ -617,7 +646,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Akan cevap. Olaylar sırayla: bir meta, sıfır ya da daha çok delta, sonra tek bir done ya da error. Her olayın data alanı JSON'dur; şemaları StreamMeta, StreamDelta, StreamDone, StreamError. Aynı Idempotency-Key ile gelen istek ilk cevap bitmişse akış yerine mesajın son halini JSON olarak alır (README §3). */
+        /** @description Akan cevap. Olaylar sırayla: bir meta, sıfır ya da daha çok delta ve search, sonra tek bir done ya da error. Her olayın data alanı JSON'dur; şemaları StreamMeta, StreamDelta, StreamSearch, StreamDone, StreamError. Aynı Idempotency-Key ile gelen istek ilk cevap bitmişse akış yerine mesajın son halini JSON olarak alır (README §3). */
         AnswerStream: {
             headers: {
                 [name: string]: unknown;
@@ -820,6 +849,11 @@ export interface operations {
                      * @description selection_mode manual ise zorunlu, auto ise null; uymazsa 422 model_required.
                      */
                     selected_model_id?: string | null;
+                    /**
+                     * @description Model gerekirse internette arayabilir mi? Seçim sohbette hatırlanır. Misafirde hep açıktır.
+                     * @default true
+                     */
+                    web_search?: boolean;
                 };
             };
         };
@@ -967,6 +1001,8 @@ export interface operations {
                     selection_mode?: "auto" | "manual";
                     /** Format: uuid */
                     selected_model_id?: string | null;
+                    /** @description Sonraki mesajlardan itibaren geçerlidir. */
+                    web_search?: boolean;
                 };
             };
         };

@@ -22,6 +22,7 @@ from chat_service.domain.completion import (
     CompletionRequest,
     Estimate,
     FailureCode,
+    SearchProgress,
     TextChunk,
 )
 from chat_service.domain.content import TextPart
@@ -193,6 +194,23 @@ async def test_cevap_akar_ve_kaydedilir() -> None:
 
     assert events == [TextChunk("Mer"), TextChunk("haba"), DONE]
     assert (answers.status, answers.result, answers.text) == ("completed", DONE, "Merhaba")
+
+
+async def test_aramayla_baslayan_cevap_akiyor_sayilir_ve_aramasi_izleyiciye_gider() -> None:
+    answers, gate = InMemoryAnswers(), asyncio.Event()
+    searching, searched = SearchProgress("started"), SearchProgress("done")
+    model = FakeModel(searching, gate, searched, TextChunk("38 TL"), DONE)
+
+    events = _start(_producers(model, answers)).events()
+    first = await anext(events)
+    # Metin gelmeden önce de sayfayı yenileyen kullanıcı cevabın aktığını görür.
+    status = answers.status
+    gate.set()
+    rest = [event async for event in events]
+
+    assert (first, status) == (searching, "streaming")
+    assert rest == [searched, TextChunk("38 TL"), DONE]
+    assert answers.text == "38 TL"
 
 
 async def test_izleyici_giderse_cevap_tamamlanip_kaydedilir() -> None:

@@ -3,6 +3,7 @@
 import base64
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -253,6 +254,7 @@ async def test_baslik_degisir_ama_listedeki_yeri_degismez(
 
 AUTO, MANUAL = ModelPreference("auto", None), ModelPreference("manual", MODEL)
 OTHER_MODEL = uuid.uuid4()
+MANUAL_OFFLINE = ModelPreference("manual", MODEL, web_search=False)
 
 
 @pytest.mark.parametrize(
@@ -268,9 +270,13 @@ OTHER_MODEL = uuid.uuid4()
         ),
         (MANUAL, {"title": "Başka"}, MANUAL),
         (AUTO, {"selected_model_id": None}, AUTO),
+        (MANUAL, {"web_search": False}, MANUAL_OFFLINE),
+        (MANUAL_OFFLINE, {"web_search": True}, MANUAL),
+        # Model değişince arama tercihi kaybolmaz.
+        (MANUAL_OFFLINE, {"selection_mode": "auto"}, replace(AUTO, web_search=False)),
     ],
 )
-async def test_model_secimi_degisir(
+async def test_model_secimi_ve_arama_tercihi_degisir(
     client: AsyncClient,
     chats: Chats,
     before: ModelPreference,
@@ -285,6 +291,7 @@ async def test_model_secimi_degisir(
     assert (response.status_code, response.json()) == (200, body)
     model_id = None if after.model_id is None else str(after.model_id)
     assert (body["selection_mode"], body["selected_model_id"]) == (after.mode, model_id)
+    assert body["web_search"] is after.web_search
 
 
 @pytest.mark.parametrize(
@@ -316,6 +323,7 @@ async def test_secim_ile_model_uyusmazsa_hicbir_sey_degismez(
         ({"title": "a" * 201}, "title", "too_long"),
         ({"title": None}, "title", "invalid_format"),
         ({"selection_mode": None}, "selection_mode", "invalid"),
+        ({"web_search": None}, "web_search", "invalid_format"),
     ],
 )
 async def test_gecersiz_degisiklik_reddedilir(

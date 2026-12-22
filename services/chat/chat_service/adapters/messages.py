@@ -7,7 +7,7 @@ from sqlalchemy import Row, Select, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from chat_service.adapters.content_json import from_json
+from chat_service.adapters.content_json import from_json, web_search_from_json
 from chat_service.adapters.owned import visible_to
 from chat_service.adapters.tables import (
     conversations,
@@ -119,6 +119,7 @@ class SqlMessageReader:
             if row.image_aspect is None
             else ImageOptions(row.image_aspect, row.image_quality),
             file_ids=tuple(row.file_ids or ()),
+            web_search=web_search_from_json(body),
         )
 
 

@@ -70,7 +70,7 @@ class SqlSavedConversations:
             if row is None:
                 raise ConversationNotFoundError
             preference = change.preference(
-                ModelPreference(row.selection_mode, row.selected_model_id)
+                ModelPreference(row.selection_mode, row.selected_model_id, row.web_search)
             )
             updated = (
                 await connection.execute(
@@ -79,6 +79,7 @@ class SqlSavedConversations:
                     .values(
                         selection_mode=preference.mode,
                         selected_model_id=preference.model_id,
+                        web_search=preference.web_search,
                         **values,
                     )
                     .returning(conversations)
@@ -130,7 +131,7 @@ class SqlSavedConversations:
         return Conversation(
             id=row.id,
             title=(await self._cipher.decrypt(Purpose.TITLE, row.id, title)).decode(),
-            preference=ModelPreference(row.selection_mode, row.selected_model_id),
+            preference=ModelPreference(row.selection_mode, row.selected_model_id, row.web_search),
             created_at=row.created_at,
             updated_at=row.updated_at,
         )

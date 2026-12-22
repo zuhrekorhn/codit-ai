@@ -6,10 +6,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Self
 
+from chat_service.domain.content import WebSearch, WebSource
 from chat_service.domain.conversation import Selection
 from chat_service.domain.history import HistoryMessage
 
 FinishReason = Literal["stop", "length", "cancelled", "content_filter"]
+# Kullanıcı aramayı istediği halde neden aranamayacağı: kredi yetmiyor, model desteklemiyor ya da
+# arama şu an kapalı.
+SearchOff = Literal["credit", "model", "unavailable"]
+SearchStatus = Literal["started", "done", "failed"]
 # contracts/events/README.md, Hata kodları tablosu.
 FailureCode = Literal[
     "provider_error", "timeout", "model_unavailable", "connection_lost", "interrupted"
@@ -35,6 +40,7 @@ class Estimate:
     cost: int
     max_output_tokens: int
     selection: Selection
+    web_search_off: SearchOff | None = None
 
 
 @dataclass(frozen=True)
@@ -51,6 +57,13 @@ class TextChunk:
     """Cevabın yeni gelen metin parçası."""
 
     text: str
+
+
+@dataclass(frozen=True)
+class SearchProgress:
+    """Web aramasının durumu. Aranan metin buraya gelmez."""
+
+    status: SearchStatus
 
 
 @dataclass(frozen=True)
@@ -80,6 +93,16 @@ class AnswerDone:
     platform_cost: int = 0
     # Tutarın neden kesin olmadığı. Boş liste "tutar kesin", None "bilmiyorum" demektir.
     cost_notes: tuple[str, ...] | None = None
+    # Ücreti alınan aramalar. Ücretleri cost'un içindedir.
+    web_search_calls: int = 0
+    web_search_cost: int = 0
+    web_search_per_call: int | None = None
+    sources: tuple[WebSource, ...] = ()
+
+    @property
+    def web_search(self) -> WebSearch | None:
+        """Bu cevapta arama yapılmadıysa None."""
+        return WebSearch(self.sources) if self.web_search_calls or self.sources else None
 
 
 @dataclass(frozen=True)
@@ -103,6 +126,9 @@ class AnswerSpending:
     latency_ms: int
     system_prompt_version: str
     reasoning_effort: str | None
+    web_search_calls: int = 0
+    web_search_cost: int = 0
+    web_search_per_call: int | None = None
 
 
 @dataclass(frozen=True)
@@ -127,6 +153,9 @@ class AnswerFailed:
     cost_notes: tuple[str, ...] | None = None
     # Sonuç model servisinden gelmediyse None.
     latency_ms: int | None = None
+    web_search_calls: int = 0
+    web_search_cost: int = 0
+    web_search_per_call: int | None = None
 
     @classmethod
     def without_usage(cls, model_id: uuid.UUID, code: FailureCode) -> Self:
@@ -160,3 +189,7 @@ class AnswerFailed:
         fields = dataclasses.asdict(spending)
         del fields["running"]
         return dataclasses.replace(self, **fields)
+
+
+# Akan cevabın parçaları. Sonuncusu her zaman AnswerDone ya da AnswerFailed'dir.
+AnswerPart = TextChunk | SearchProgress | AnswerDone | AnswerFailed

@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from fastapi.sse import ServerSentEvent
 from pydantic import BaseModel, field_validator
 
-from chat_service.api.bodies import MessageBody
+from chat_service.api.bodies import MessageBody, WebSearchBody
 from chat_service.application.answer_producer import TooManyAnswersError
 from chat_service.application.answer_stream import AnswerEvent
 from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
@@ -33,6 +33,9 @@ from chat_service.domain.completion import (
     ContextTooLongError,
     FinishReason,
     ModelNotAvailableError,
+    SearchOff,
+    SearchProgress,
+    SearchStatus,
     TextChunk,
 )
 from chat_service.domain.content import Content, InvalidContentError, TextPart
@@ -88,10 +91,15 @@ class MetaData(BaseModel):
     variant: int
     model_id: uuid.UUID
     shortened_by_credit: bool
+    web_search_off: SearchOff | None
 
 
 class DeltaData(BaseModel):
     text: str
+
+
+class SearchData(BaseModel):
+    status: SearchStatus
 
 
 class DoneData(BaseModel):
@@ -99,6 +107,7 @@ class DoneData(BaseModel):
     status: Literal["completed", "cancelled"]
     finish_reason: FinishReason
     model_id: uuid.UUID
+    web_search: WebSearchBody | None
 
 
 class ErrorData(BaseModel):
@@ -248,6 +257,7 @@ def _meta(started: StartedAnswer) -> MetaData:
         variant=started.variant,
         model_id=started.model_id,
         shortened_by_credit=started.is_shortened,
+        web_search_off=started.web_search_off,
     )
 
 
@@ -255,12 +265,15 @@ def _to_sse(event: AnswerEvent, answer_id: uuid.UUID, trace_id: str) -> ServerSe
     match event:
         case TextChunk():
             return ServerSentEvent(event="delta", data=DeltaData(text=event.text))
+        case SearchProgress():
+            return ServerSentEvent(event="search", data=SearchData(status=event.status))
         case AnswerDone():
             done = DoneData(
                 message_id=answer_id,
                 status="cancelled" if event.finish_reason == "cancelled" else "completed",
                 finish_reason=event.finish_reason,
                 model_id=event.model_id,
+                web_search=WebSearchBody.of(event.web_search),
             )
             return ServerSentEvent(event="done", data=done)
         case AnswerFailed():

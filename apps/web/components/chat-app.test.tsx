@@ -30,6 +30,7 @@ const conversation = (id: string, title: string) => ({
   title,
   selection_mode: "auto" as const,
   selected_model_id: null,
+  web_search: true,
   created_at: "2026-12-13T10:00:00Z",
   updated_at: "2026-12-13T10:00:00Z",
 });
