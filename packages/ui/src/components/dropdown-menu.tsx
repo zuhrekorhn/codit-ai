@@ -46,6 +46,25 @@ function DropdownMenuRadioItem({
   );
 }
 
+// Açılıp kapanan seçenek. Açıkken satırın sonunda işaret görünür.
+function DropdownMenuCheckboxItem({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof Menu.CheckboxItem>) {
+  return (
+    <Menu.CheckboxItem
+      className={cn(ITEM, "justify-between data-[disabled]:opacity-60", className)}
+      {...props}
+    >
+      {children}
+      <Menu.ItemIndicator>
+        <Check />
+      </Menu.ItemIndicator>
+    </Menu.CheckboxItem>
+  );
+}
+
 // Menüdeki bir grubun başlığı. Seçilemez, ekran okuyucu grubu bu adla okur.
 function DropdownMenuLabel({ className, ...props }: React.ComponentProps<typeof Menu.Label>) {
   return (
@@ -58,6 +77,7 @@ function DropdownMenuLabel({ className, ...props }: React.ComponentProps<typeof 
 
 export {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,

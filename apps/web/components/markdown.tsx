@@ -6,6 +6,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 
+import { citationPlugin } from "@/lib/citations";
 import { blocksOf, withoutPartialEnd } from "@/lib/markdown-text";
 import { decodeMath, encodeMath, hasMath } from "@/lib/math-text";
 
@@ -76,7 +77,20 @@ const components: Components = {
       {children}
     </code>
   ),
-  a: ({ children, href }) => <Link href={href}>{children}</Link>,
+  a: ({ children, href, node }) =>
+    node?.properties.dataCitation === undefined ? (
+      <Link href={href}>{children}</Link>
+    ) : (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+      >
+        <span className="sr-only">Kaynak: </span>
+        {children}
+      </a>
+    ),
   // Görsel yüklenseydi kullanıcının IP adresi başka bir siteye giderdi.
   img: ({ alt, src }) => (
     <Link href={typeof src === "string" ? src : undefined}>{`Görsel: ${alt || "adsız"}`}</Link>
@@ -123,7 +137,7 @@ function useMath(isNeeded: boolean) {
 const Block = memo(function Block({ text, math }: { text: string; math?: MathPlugins }) {
   const content = (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm, ...(math?.remarkPlugins ?? [])]}
+      remarkPlugins={[remarkGfm, citationPlugin, ...(math?.remarkPlugins ?? [])]}
       rehypePlugins={[rehypeHighlight, ...(math?.rehypePlugins ?? [])]}
       urlTransform={(url) => (SAFE_ADDRESS.test(url) ? url : undefined)}
       components={components}

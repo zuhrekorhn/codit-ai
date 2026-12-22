@@ -7,6 +7,8 @@ import type {
   StreamDone,
   StreamError,
   StreamMeta,
+  StreamSearch,
+  WebSource,
 } from "@codit/api-client";
 import { EventSourceParserStream } from "eventsource-parser/stream";
 
@@ -35,9 +37,13 @@ export type AnswerEvent =
       modelId: string | null;
       // Kredi tam uzunluktaki cevaba yetmedi. Yalnızca akan cevapta bilinir.
       isShortened?: boolean;
+      // Kredi web aramasına yetmedi. O da yalnızca akan cevapta bilinir.
+      isSearchUnpaid?: boolean;
     }
   // Cevabın yeni parçası.
   | { type: "text"; text: string }
+  // İnternette arama başladı ya da bitti.
+  | { type: "searching"; isSearching: boolean }
   // Bağlantı koptu. Cevap sunucuda hazırlanmaya devam ediyor.
   | { type: "waiting"; messageId: string }
   // Görsel oluşturuluyor. createdAt: bekleme süresinin başladığı an.
@@ -51,6 +57,8 @@ export type AnswerEvent =
       modelId: string | null;
       text?: string;
       fileIds?: string[];
+      // İnternette arandıysa vardır.
+      sources?: WebSource[];
     }
   // Soru kaydedildi ama cevap üretilemedi.
   | { type: "failed"; code: string }
@@ -249,15 +257,24 @@ async function* readStream(
             variant: meta.variant,
             modelId: meta.model_id,
             isShortened: meta.shortened_by_credit,
+            isSearchUnpaid: meta.web_search_off === "credit",
           };
           break;
         }
         case "delta":
           yield { type: "text", text: (data as StreamDelta).text };
           break;
+        case "search":
+          yield { type: "searching", isSearching: (data as StreamSearch).status === "started" };
+          break;
         case "done": {
           const done = data as StreamDone;
-          yield { type: "finished", finishReason: done.finish_reason, modelId: done.model_id };
+          yield {
+            type: "finished",
+            finishReason: done.finish_reason,
+            modelId: done.model_id,
+            sources: done.web_search?.sources,
+          };
           return "finished";
         }
         case "error":
@@ -312,7 +329,7 @@ function* outcome(message: Message): Generator<AnswerEvent> {
   if (message.kind === "image") {
     yield { ...finished, text: "", fileIds: message.files.map((file) => file.file_id) };
   } else {
-    yield { ...finished, text: textOf(message) };
+    yield { ...finished, text: textOf(message), sources: message.web_search?.sources };
   }
 }
 

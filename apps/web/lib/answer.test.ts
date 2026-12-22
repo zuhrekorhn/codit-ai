@@ -13,10 +13,13 @@ const STARTED = {
   variant: 1,
   modelId: "model",
 };
+// Akışın ilk olayı, kayıtlı mesajda olmayan bilgileri de taşır.
+const STREAM_STARTED = { ...STARTED, isSearchUnpaid: false };
 const QUESTION = {
   workspaceId: "w1",
   conversationId: null,
   modelId: null,
+  isSearchOn: true,
   text: "Merhaba",
   key: "k1",
 };
@@ -97,7 +100,7 @@ test("ilk mesaj sohbeti açar, cevap parça parça gelir", async () => {
   ];
 
   expect(await collect(ask(QUESTION))).toEqual([
-    STARTED,
+    STREAM_STARTED,
     { type: "text", text: "Mer" },
     { type: "text", text: "haba" },
     { type: "finished", finishReason: "stop", modelId: "model" },
@@ -111,6 +114,7 @@ test("ilk mesaj sohbeti açar, cevap parça parça gelir", async () => {
         content: [{ type: "text", text: "Merhaba" }],
         selection_mode: "auto",
         selected_model_id: null,
+        web_search: true,
       }),
     },
   ]);
@@ -140,8 +144,28 @@ test("akış sırasındaki hata kodu iletilir", async () => {
   replies = [stream([sse("meta", META), sse("error", error)])];
 
   expect(await collect(ask(QUESTION))).toEqual([
-    STARTED,
+    STREAM_STARTED,
     { type: "failed", code: "provider_error" },
+  ]);
+});
+
+test("arama durumu ve kaynaklar akıştan okunur", async () => {
+  const sources = [{ url: "https://tcmb.gov.tr/kur", title: "Kurlar" }];
+  const done = { message_id: "m1", finish_reason: "stop", model_id: "model" };
+  replies = [
+    stream([
+      sse("meta", { ...META, web_search_off: null }),
+      sse("search", { status: "started" }),
+      sse("search", { status: "failed" }),
+      sse("done", { ...done, web_search: { sources } }),
+    ]),
+  ];
+
+  expect(await collect(ask(QUESTION))).toEqual([
+    STREAM_STARTED,
+    { type: "searching", isSearching: true },
+    { type: "searching", isSearching: false },
+    { type: "finished", finishReason: "stop", modelId: "model", sources },
   ]);
 });
 
@@ -171,7 +195,7 @@ test("akış yarıda koparsa cevap mesajdan okunur", async () => {
   ];
 
   expect(await collect(ask(QUESTION))).toEqual([
-    STARTED,
+    STREAM_STARTED,
     { type: "text", text: "Se" },
     { type: "waiting", messageId: "m1" },
     STARTED,

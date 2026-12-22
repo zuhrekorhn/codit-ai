@@ -1,5 +1,5 @@
 // Ekrandaki soru-cevap çiftleri ve kayıtlı mesajlardan nasıl kuruldukları.
-import type { FinishReason, ImageOptions, Message, Rating } from "@codit/api-client";
+import type { FinishReason, ImageOptions, Message, Rating, WebSource } from "@codit/api-client";
 
 export type Answer = {
   // Cevabın sunucudaki kimliği. Sunucu cevabı kaydedince belli olur.
@@ -13,6 +13,12 @@ export type Answer = {
   finishReason?: FinishReason;
   // Kredi tam uzunluktaki cevaba yetmedi.
   isShortened?: boolean;
+  // Şu an internette aranıyor.
+  isSearching?: boolean;
+  // Kredi aramaya yetmedi, cevap aramasız yazıldı.
+  isSearchUnpaid?: boolean;
+  // İnternette arandıysa vardır. Sağlayıcı kaynak vermediyse boştur.
+  sources?: WebSource[];
   errorCode?: string;
   // Cevabı yazan model.
   modelId?: string | null;
@@ -91,6 +97,7 @@ export function toAnswer(message: Message): Answer {
     text,
     finishReason: message.finish_reason ?? "stop",
     rating: message.rating,
+    sources: message.web_search?.sources,
   };
 }
 

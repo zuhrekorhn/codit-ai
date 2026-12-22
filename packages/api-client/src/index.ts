@@ -49,8 +49,10 @@ export type ChatLimits = ChatSchemas["ChatLimits"];
 export type FinishReason = ChatSchemas["StreamDone"]["finish_reason"];
 export type StreamMeta = ChatSchemas["StreamMeta"];
 export type StreamDelta = ChatSchemas["StreamDelta"];
+export type StreamSearch = ChatSchemas["StreamSearch"];
 export type StreamDone = ChatSchemas["StreamDone"];
 export type StreamError = ChatSchemas["StreamError"];
+export type WebSource = ChatSchemas["WebSource"];
 export type ImageRequest = ChatSchemas["ImageRequest"];
 export type MessageFile = ChatSchemas["MessageFile"];
 

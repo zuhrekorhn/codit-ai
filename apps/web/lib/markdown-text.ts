@@ -56,7 +56,11 @@ function hideAddress(lines: string[]) {
   const last = lines.pop();
   if (last === undefined) return;
   lines.push(
-    last.replace(/!\[[^\]]*(?:\](?:\([^)]*)?)?$/, "").replace(/\[([^\]]*)\]\([^)]*$/, "$1"),
+    last
+      // Kaynağın parantezi kapanana kadar hiçbir şeyi görünmez (lib/citations.ts).
+      .replace(/\s*\(\[[^\]]*(?:\](?:\([^)]*\)?)?)?$/, "")
+      .replace(/!\[[^\]]*(?:\](?:\([^)]*)?)?$/, "")
+      .replace(/\[([^\]]*)\]\([^)]*$/, "$1"),
   );
 }
 

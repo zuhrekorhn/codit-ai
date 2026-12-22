@@ -1,4 +1,5 @@
 // Bir soru ve cevabı. Soru kullanıcının yazdığı gibi düz metin, cevap markdown olarak görünür.
+import { Globe } from "lucide-react";
 import { memo, type ReactNode } from "react";
 
 import { isSpendingCode } from "@/lib/credits";
@@ -17,6 +18,7 @@ import { useVersions } from "@/lib/use-versions";
 import { AnswerActions } from "./answer-actions";
 import { ImageResult, ImageWaiting } from "./image-answer";
 import { Markdown } from "./markdown";
+import { Sources } from "./sources";
 
 type Props = {
   // null: yazan bir misafir. O yalnızca hata veren cevabı yeniden isteyebilir.
@@ -67,7 +69,15 @@ export const TurnView = memo(function TurnView(props: Props) {
         {answer.image && workspaceId && isSuccessful(answer) && (
           <ImageResult workspaceId={workspaceId} image={answer.image} prompt={question} />
         )}
-        <AnswerState answer={answer} />
+        {answer.isSearching && !isDone && answer.status !== "waiting" ? (
+          <Searching />
+        ) : (
+          <AnswerState answer={answer} />
+        )}
+        {isDone && answer.isSearchUnpaid && (
+          <Note>Kalan kredin web aramasına yetmedi, cevap internette aranmadan yazıldı.</Note>
+        )}
+        {answer.status === "finished" && answer.sources && <Sources sources={answer.sources} />}
         {answer !== turn.answer && (
           <Note>{`Sohbet bu cevapla değil, ${turn.answer.variant}. cevapla devam ediyor.`}</Note>
         )}
@@ -152,6 +162,15 @@ function AnswerState({ answer }: { answer: Answer }) {
     case "streaming":
       return null;
   }
+}
+
+function Searching() {
+  return (
+    <Note>
+      <Globe aria-hidden className="size-4 animate-pulse motion-reduce:animate-none" />
+      İnternette aranıyor
+    </Note>
+  );
 }
 
 function Note({ children }: { children: ReactNode }) {

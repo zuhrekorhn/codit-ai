@@ -16,11 +16,18 @@ test("sohbetin mesajları okunur", async () => {
   servers.service = ({ url }) =>
     new URL(url).pathname.endsWith("/messages")
       ? Response.json({ items: [], next_cursor: "devam" })
-      : Response.json({ selected_model_id: "fake" });
+      : Response.json({ selected_model_id: "fake", web_search: false });
 
   expect(await loadConversation(gatewayClient("erisim"), "w1", "c1")).toEqual({
     status: "ready",
-    data: { id: "c1", modelId: "fake", olderCursor: "devam", turns: [], open: null },
+    data: {
+      id: "c1",
+      modelId: "fake",
+      isSearchOn: false,
+      olderCursor: "devam",
+      turns: [],
+      open: null,
+    },
   });
 });
 
