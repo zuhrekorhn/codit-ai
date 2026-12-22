@@ -238,7 +238,7 @@ paths:
       description: >
         Başlığında aranan bütün kelimeler geçen sohbetler, en son konuşulan üstte. Kelimenin
         bir parçası da yeter. Büyük ve küçük harf, İ, I, ı ve i arasındaki fark ve ş, ğ, ü gibi
-        harflerin işaretleri önemsizdir. Mesajların içinde aranmaz, silinmiş sohbetler dönmez.
+        harflerin işaretleri önemsizdir. Mesajların içinde searchMessages arar. Silinmiş sohbetler dönmez.
         Yalnızca üyeler arayabilir.
 
 
@@ -388,6 +388,51 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/ConsentRequired" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/InProgress" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/workspaces/{workspace_id}/messages/search:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+    post:
+      operationId: searchMessages
+      summary: Mesajların içinde arama
+      description: >
+        Her sohbetten, aranan bütün kelimeleri içeren en yeni mesaj döner. En son konuşulan sohbet
+        üstte. Harfler searchConversations'taki gibi karşılaştırılır. Kullanıcının mesajları ve
+        her sıranın güncel cevabı aranır. Eski cevap sürümleri, yazılmakta olan cevap, cevabın
+        kaynak adresleri ve üretilen görseller aranmaz. Silinmiş sohbetler dönmez. Yalnızca üyeler
+        arayabilir.
+
+
+        En fazla 20 sohbet döner. En son konuşulan 5.000 sohbetin 10.000 mesajına ve en fazla
+        2 saniye bakılır. Bir kullanıcı dakikada en fazla 30 kez arayabilir. Servis başka
+        aramalarla doluysa da 429 döner.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [query]
+              properties:
+                query: { type: string, minLength: 3, maxLength: 100, description: Baştaki ve sondaki boşluk silinir. }
+      responses:
+        "200":
+          description: Bulunan mesajlar. Aranacak harf kalmazsa boş liste.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, has_more, is_partial]
+                properties:
+                  items: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/FoundMessage" } }
+                  has_more: { type: boolean, description: Eşleşen başka sohbet de var. }
+                  is_partial: { type: boolean, description: Süre ya da sayı sınırı doldu. Daha eski mesajlara bakılmadı. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "429": { $ref: "common.yaml#/components/responses/RateLimited" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
@@ -851,6 +896,24 @@ components:
         properties:
           type: { type: string, const: text }
           text: { type: string }
+    FoundMessage:
+      type: object
+      required: [conversation_id, title, message_id, seq, role, snippet]
+      properties:
+        conversation_id: { type: string, format: uuid }
+        title: { type: string, description: Sohbetin başlığı. }
+        message_id: { type: string, format: uuid }
+        seq: { type: integer, minimum: 1, description: Mesajın sohbetteki sırası. }
+        role: { type: string, enum: [user, assistant] }
+        snippet:
+          type: array
+          description: İlk eşleşmenin çevresi, yaklaşık 160 karakter. Parçalar sırayla birleştirilir. Düz metindir, Markdown işaretleri olduğu gibi durur.
+          items:
+            type: object
+            required: [text, is_match]
+            properties:
+              text: { type: string }
+              is_match: { type: boolean, description: Aranan kelimenin geçtiği yer. }
     Conversation:
       type: object
       required: [id, title, selection_mode, selected_model_id, web_search, created_at, updated_at]

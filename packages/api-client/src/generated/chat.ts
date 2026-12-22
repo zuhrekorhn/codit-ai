@@ -94,7 +94,7 @@ export interface paths {
         put?: never;
         /**
          * Sohbet başlıklarında arama
-         * @description Başlığında aranan bütün kelimeler geçen sohbetler, en son konuşulan üstte. Kelimenin bir parçası da yeter. Büyük ve küçük harf, İ, I, ı ve i arasındaki fark ve ş, ğ, ü gibi harflerin işaretleri önemsizdir. Mesajların içinde aranmaz, silinmiş sohbetler dönmez. Yalnızca üyeler arayabilir.
+         * @description Başlığında aranan bütün kelimeler geçen sohbetler, en son konuşulan üstte. Kelimenin bir parçası da yeter. Büyük ve küçük harf, İ, I, ı ve i arasındaki fark ve ş, ğ, ü gibi harflerin işaretleri önemsizdir. Mesajların içinde searchMessages arar. Silinmiş sohbetler dönmez. Yalnızca üyeler arayabilir.
          *
          *     En fazla 50 sohbet döner ve en son konuşulan 5.000 başlığa bakılır. Aranan metin adrese ve log'lara yazılmasın diye POST kullanılır. Bir kullanıcı dakikada en fazla 120 kez arayabilir.
          */
@@ -157,6 +157,31 @@ export interface paths {
          *     Mesaj görsel istiyorsa akış yerine 201 ile bekleyen görsel mesajı döner. Hatalar sendImageMessage'daki gibidir.
          */
         post: operations["sendMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{workspace_id}/messages/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mesajların içinde arama
+         * @description Her sohbetten, aranan bütün kelimeleri içeren en yeni mesaj döner. En son konuşulan sohbet üstte. Harfler searchConversations'taki gibi karşılaştırılır. Kullanıcının mesajları ve her sıranın güncel cevabı aranır. Eski cevap sürümleri, yazılmakta olan cevap, cevabın kaynak adresleri ve üretilen görseller aranmaz. Silinmiş sohbetler dönmez. Yalnızca üyeler arayabilir.
+         *
+         *     En fazla 20 sohbet döner. En son konuşulan 5.000 sohbetin 10.000 mesajına ve en fazla 2 saniye bakılır. Bir kullanıcı dakikada en fazla 30 kez arayabilir. Servis başka aramalarla doluysa da 429 döner.
+         */
+        post: operations["searchMessages"];
         delete?: never;
         options?: never;
         head?: never;
@@ -447,6 +472,24 @@ export interface components {
             type: "text";
             text: string;
         }[];
+        FoundMessage: {
+            /** Format: uuid */
+            conversation_id: string;
+            /** @description Sohbetin başlığı. */
+            title: string;
+            /** Format: uuid */
+            message_id: string;
+            /** @description Mesajın sohbetteki sırası. */
+            seq: number;
+            /** @enum {string} */
+            role: "user" | "assistant";
+            /** @description İlk eşleşmenin çevresi, yaklaşık 160 karakter. Parçalar sırayla birleştirilir. Düz metindir, Markdown işaretleri olduğu gibi durur. */
+            snippet: {
+                text: string;
+                /** @description Aranan kelimenin geçtiği yer. */
+                is_match: boolean;
+            }[];
+        };
         Conversation: {
             /** Format: uuid */
             id: string;
@@ -1159,6 +1202,47 @@ export interface operations {
             403: components["responses"]["ConsentRequired"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["InProgress"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    searchMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Baştaki ve sondaki boşluk silinir. */
+                    query: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Bulunan mesajlar. Aranacak harf kalmazsa boş liste. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FoundMessage"][];
+                        /** @description Eşleşen başka sohbet de var. */
+                        has_more: boolean;
+                        /** @description Süre ya da sayı sınırı doldu. Daha eski mesajlara bakılmadı. */
+                        is_partial: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
             503: components["responses"]["ServiceUnavailable"];
