@@ -20,9 +20,10 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
-from eval_run import RESULTS, dollars, load_questions, read_lines
+from eval_run import RESULTS, SETS, dollars, load_questions, read_lines
 
 # Pahalı seçeneğin kazanması için gereken fark (docs/ROADMAP.md). Sınavdan önce yazıldı.
+# Soru sayısı farklı bir set kendi okuma farkını set.json'da read_margin ile söyler.
 SCORED_MARGIN = 11
 READ_MARGIN = 12
 
@@ -257,10 +258,15 @@ def count_votes(pair: tuple[str, str], votes: Mapping[str, str]) -> tuple[int, i
     return first, second, equal
 
 
-def expensive_wins(scored_gap: int, read_gap: int) -> bool:
+def read_margin(set_name: str) -> int:
+    info = json.loads((SETS / set_name / "set.json").read_text(encoding="utf-8"))
+    return int(info.get("read_margin", READ_MARGIN))
+
+
+def expensive_wins(scored_gap: int, read_gap: int, margin: int = READ_MARGIN) -> bool:
     """Farklar pahalı seçeneğin lehine artıdır."""
-    by_score = scored_gap >= SCORED_MARGIN and read_gap > -READ_MARGIN
-    by_reading = read_gap >= READ_MARGIN and scored_gap > -SCORED_MARGIN
+    by_score = scored_gap >= SCORED_MARGIN and read_gap > -margin
+    by_reading = read_gap >= margin and scored_gap > -SCORED_MARGIN
     return by_score or by_reading
 
 
@@ -295,7 +301,11 @@ def describe(
 
 
 def compare(
-    pair: tuple[str, str], scores: Sequence[Score], readings: Readings, blind_count: int
+    pair: tuple[str, str],
+    scores: Sequence[Score],
+    readings: Readings,
+    blind_count: int,
+    margin: int,
 ) -> str:
     votes = readings.pairs.get("__".join(pair), {})
     first, second, equal = count_votes(pair, votes)
@@ -306,7 +316,7 @@ def compare(
     )
     if len(votes) < blind_count or any(item.missing or item.review for item in scores):
         return text + "Karar için cevapsız, bakılacak ya da okunmamış soru kalmamalı.\n"
-    winner = pair[1] if expensive_wins(scored_gap, second - first) else pair[0]
+    winner = pair[1] if expensive_wins(scored_gap, second - first, margin) else pair[0]
     return text + f"Kurala göre seçilen: {winner}\n"
 
 
@@ -331,7 +341,8 @@ def main() -> None:
         sys.stdout.write(describe(run, questions, answers, scores[-1]))
     if args.runs:
         blind_count = sum(question["scoring"] == "blind" for question in questions)
-        sys.stdout.write(compare((runs[0], runs[1]), scores, readings, blind_count))
+        margin = read_margin(args.set)
+        sys.stdout.write(compare((runs[0], runs[1]), scores, readings, blind_count, margin))
 
 
 if __name__ == "__main__":

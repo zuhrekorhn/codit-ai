@@ -32,6 +32,12 @@ Sette 200 soru var. Sorular `questions.jsonl` dosyasında, her satırda bir soru
 - SimpleQA'nın cevapları hazırlandığı tarihe ait. Cevapları tek tek başka bir kaynaktan doğrulamadım.
 - Çoğu soru Türkiye'ye özgü bilgi sormuyor, çünkü kaynakların aslı İngilizce.
 
+## tr-tasks-v1
+
+İlk sette kodlama, çeviri ve özetleme soruları azdı. Bu sette her türden 20 soru var, toplam 60. Hepsini ben yazdım, içlerindeki kişiler ve olaylar uydurma. Cevap anahtarları yok, bu yüzden hepsi okunarak puanlanıyor.
+
+Soru sayısını ve kazanma kuralını sınavdan önce belirledim. Pahalı modelin kazanması için okumada en az 13 soru önde olması gerekiyor (`set.json` içindeki `read_margin`). Kalitesi eşit iki modelde pahalı olanı şans eseri seçme ihtimali yüzde 5'in altında kalıyor. Okuyan kişi pahalı modeli gerçekten yüzde 65 oranında tercih ediyorsa kural bunu yüzde 70 ihtimalle yakalıyor. İlk setteki 40 soruda bu ihtimal yarıya yakındı.
+
 ## Sınavı çalıştırmak
 
 Soruları modele `scripts/eval_run.py` soruyor. Komutları dosyanın başında yazılı. Betik sitedeki sistem promptunu kullanıyor ve düşünme ayarını istekte kendisi gönderiyor. İstekler doğrudan LiteLLM'e gidiyor, bu yüzden `usage` kayıtlarına karışmıyor.
