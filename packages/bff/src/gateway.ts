@@ -2,6 +2,7 @@
 import { createApiClient } from "@codit/api-client";
 
 import type { Config } from "./config";
+import { problem } from "./problem";
 import { isVisitorIpKnown, visitorIp } from "./visitor-ip";
 
 const TIMEOUT_MS = 5000;
@@ -11,6 +12,9 @@ const TEMPORARY = [502, 503, 504];
 
 // chat, cevap akmaya başlamadan önce model'i ve billing'i tekrar denemeleriyle çağırır.
 const FIRST_BYTE_TIMEOUT_MS = 30_000;
+// En büyük istek yüklenen görseldir, media-jobs onu 5 MB'ta keser. Next 10 MB'tan büyük gövdenin
+// yalnızca başını verir ve bunu söylemez. Sınır ondan küçük olmasa yarım dosya iletilirdi.
+const MAX_BODY_BYTES = 6 * 1024 * 1024;
 const RELAYED_HEADERS = ["accept", "content-type", "idempotency-key"];
 // Görsel dosyasının cevabındaki başlıklar olduğu gibi tarayıcıya gider: indirme adı, güvenlik
 // başlıkları ve 5 dakikalık özel önbellek (services/media-jobs/README.md).
@@ -45,6 +49,12 @@ export function createGateway(config: Config) {
     }
     addVisitorIp(headers, request.headers);
 
+    // Gövde bayt olarak okunur, metne çevrilseydi görsel bozulurdu. Yavaş bağlantıda okuma uzun
+    // sürebilir, bu yüzden aşağıdaki süreden önce biter.
+    if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return tooLarge();
+    const body = request.method === "GET" ? undefined : await request.arrayBuffer();
+    if (body && body.byteLength > MAX_BODY_BYTES) return tooLarge();
+
     // Süre yalnızca cevap başlayana kadar işler, akan cevap dakikalarca sürebilir.
     const waiting = new AbortController();
     const timer = setTimeout(() => waiting.abort(), FIRST_BYTE_TIMEOUT_MS);
@@ -52,7 +62,7 @@ export function createGateway(config: Config) {
       const response = await fetch(config.gatewayUrl() + pathname.replace(/^\/api/, "") + search, {
         method: request.method,
         headers,
-        body: request.method === "GET" ? undefined : await request.text(),
+        body,
         signal: AbortSignal.any([request.signal, waiting.signal]),
         cache: "no-store",
       });
@@ -70,6 +80,10 @@ export function createGateway(config: Config) {
   }
 
   return { gatewayClient, relay };
+}
+
+function tooLarge() {
+  return problem(413, "file_too_large");
 }
 
 function fileHeaders(type: string, source: Headers) {
