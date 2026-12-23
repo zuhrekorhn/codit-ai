@@ -193,7 +193,7 @@ class SendMessage:
         if state.open_answer_id is not None:
             raise AnswerInProgressError(state.open_answer_id)
         question_id, seq = _request_id(owner, key), state.next_seq
-        return await self._answer(
+        started = await self._answer(
             owner,
             _Place(conversation_id, question_id, seq, variant=1),
             await self._history.prompt(owner, conversation_id, state.turns, content),
@@ -207,6 +207,8 @@ class SendMessage:
                 after=state.latest_answer_id,
             ),
         )
+        self._history.prepare(owner, conversation_id, state.turns, started.model_id)
+        return started
 
     async def regenerate(
         self, owner: Owner, message_id: uuid.UUID, key: RequestKey

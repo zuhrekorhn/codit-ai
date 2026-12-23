@@ -71,9 +71,22 @@ def build_history(previous: Sequence[Turn], question: Content) -> list[HistoryMe
     Görsel sırası kendi başınadır. Tamamlanan görsel kısa bir notla ve varsa tarifiyle girer.
     Oluşturulamayan görselin isteği hiç girmez, çünkü sonraki soruyla ilgisi yoktur.
     """
+    history, waiting = _answered(previous)
+    history.append(HistoryMessage("user", _join(waiting, question)))
+    return history
+
+
+def past_messages(turns: Sequence[Turn]) -> list[HistoryMessage]:
+    """Sıraların mesajları, sonunda yeni soru olmadan. Son soru cevapsızsa o da vardır."""
+    history, waiting = _answered(turns)
+    return [*history, HistoryMessage("user", waiting)] if waiting else history
+
+
+def _answered(turns: Sequence[Turn]) -> tuple[list[HistoryMessage], Content]:
+    """Cevabı olan sorular cevaplarıyla ve sonda cevapsız kalan soru."""
     history: list[HistoryMessage] = []
     waiting: Content = ()
-    for turn in previous:
+    for turn in turns:
         answer = current_answer(turn.answers)
         if turn.image is not None and answer is None:
             continue
@@ -83,8 +96,7 @@ def build_history(previous: Sequence[Turn], question: Content) -> list[HistoryMe
             history.append(HistoryMessage("user", waiting))
             history.append(HistoryMessage("assistant", reply))
             waiting = ()
-    history.append(HistoryMessage("user", _join(waiting, question)))
-    return history
+    return history, waiting
 
 
 def _image_reply(answer: Answer) -> Content:

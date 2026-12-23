@@ -8,10 +8,25 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from chat_service.domain.content import Content
-from chat_service.domain.history import HistoryMessage, Turn, build_history, current_answer
+from chat_service.domain.history import (
+    HistoryMessage,
+    Turn,
+    build_history,
+    current_answer,
+    past_messages,
+)
 
 # Modele gidecek sohbet bunu aşınca hazır özetler kullanılmaya başlar (yaklaşık 144.000 token).
 USE_AT_BYTES = 475_000
+# Özetler bundan sonra sessizce hazırlanır. model en eski mesajları yaklaşık 528 KB'ta atmaya
+# başlıyor. Sınırda hazırlansaydı araya giren uzun bir mesaj onları attırırdı.
+PREPARE_AT_BYTES = 365_000
+# Sohbetin aynen giden son bölümü (yaklaşık 20.000 token).
+RECENT_BYTES = 66_000
+# Tek seferde özetlenen bölüm (yaklaşık 10.000 token). Tek bir sıra bundan uzunsa bölünmez.
+SECTION_BYTES = 33_000
+# Bir seferde çıkacak en fazla özet. Kalanı sonraki mesajda çıkar.
+MAX_SECTIONS = 12
 # Modele giden özetlerin ve aynen giden metinlerin ayrı ayrı sınırı. Aşılırsa en eskisi gitmez.
 SUMMARY_BYTES = 130_000
 VERBATIM_BYTES = 130_000
@@ -36,6 +51,15 @@ class SummarySection:
 
 
 @dataclass(frozen=True)
+class Section:
+    """Özetlenecek bölüm."""
+
+    from_seq: int
+    to_seq: int
+    messages: tuple[HistoryMessage, ...]
+
+
+@dataclass(frozen=True)
 class Prompt:
     """Modele gidecek sohbet: eski bölümün özeti ve ondan sonraki mesajlar."""
 
@@ -57,6 +81,45 @@ def build_prompt(
     return Prompt(ready.messages, ready.summary, activates_to=sections[-1].to_seq)
 
 
+def may_need_summary(turns: Sequence[Turn]) -> bool:
+    """Veritabanına bakmadan önceki ucuz soru: sohbetin tamamı bile kısaysa özet gerekmez."""
+    return _turns_size(turns) >= PREPARE_AT_BYTES
+
+
+def sections_to_summarize(
+    turns: Sequence[Turn], sections: Sequence[SummarySection]
+) -> list[Section]:
+    """Hazır özetler kullanılsa da uzun kalan sohbetin özetlenecek bölümleri, eskiden yeniye.
+
+    turns yeni soruyu içermez. Bir bölümü dolduramayan son sıralar özetlenmeden kalır.
+    """
+    start = sections[-1].to_seq if sections else 0
+    summary = _summary(turns, sections) if sections else ""
+    if _bytes(summary) + _turns_size(turns[start:]) < PREPARE_AT_BYTES:
+        return []
+    end, recent = len(turns), 0
+    while end > start and recent < RECENT_BYTES:
+        end -= 1
+        recent += _turns_size(turns[end : end + 1])
+    found: list[Section] = []
+    size = 0
+    for position in range(start, end):
+        size += _turns_size(turns[position : position + 1])
+        if size >= SECTION_BYTES:
+            messages = tuple(past_messages(turns[start : position + 1]))
+            found.append(Section(start + 1, position + 1, messages))
+            start, size = position + 1, 0
+    return found[:MAX_SECTIONS]
+
+
+def _turns_size(turns: Sequence[Turn]) -> int:
+    return _messages_size(past_messages(turns))
+
+
+def _messages_size(messages: Sequence[HistoryMessage]) -> int:
+    return sum(_bytes(_text(message.content)) for message in messages)
+
+
 def _prompt(turns: Sequence[Turn], question: Content, sections: Sequence[SummarySection]) -> Prompt:
     if not sections:
         return Prompt(tuple(build_history(turns, question)))
@@ -65,7 +128,7 @@ def _prompt(turns: Sequence[Turn], question: Content, sections: Sequence[Summary
 
 
 def _size(prompt: Prompt) -> int:
-    return _bytes(prompt.summary or "") + sum(_bytes(_text(m.content)) for m in prompt.messages)
+    return _bytes(prompt.summary or "") + _messages_size(prompt.messages)
 
 
 def _summary(turns: Sequence[Turn], sections: Sequence[SummarySection]) -> str:
