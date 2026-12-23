@@ -407,7 +407,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Mesajın hangi türden iş istediğini tahmin etmeyi ölçtüm (#242). Kelimelere bakan kurallar yetersiz çıktı, GPT-6 Luna iyi sonuç verdi. Canlıda tahmini Luna ile kaydedeceğim (#348).
 - Mesajın görev türünü canlıda kaydetmeye başladım (#348). Luna'ya zaten sorulan görsel sorusuyla aynı istekte soruyorum, model seçimi değişmiyor. Bu isteğin harcaması günlük frene sayılmıyor, onu ayrı bir iş olarak açtım (#804).
 - Web araması açık mesajların cevap alamadığını gördüm ve düzelttim (#807). `model`'in LiteLLM anahtarına arama ucunun iznini yazmayı unutmuşum. Artık servisin çağırdığı bir uç izinli listede yoksa test kırmızı oluyor.
-- Uzun sohbeti özetlemenin (#347) planını çıkardım. Sohbetin başı ancak yaklaşık 150 soru-cevaptan sonra atılıyor, bu yüzden ertelemeyi düşünüyorum. Karar açık.
+- Uzun sohbeti özetlemeyi (#347) ertelememeye karar verdim ve planını bitirdim. Gerçek modelle ölçtüm, özetli sohbet baştaki bilgileri unutmadı. Kodunu henüz yazmadım, işi altı parçaya böldüm (#823-#828). Sırada #823 var.
+- Analitik sayfasını kişi başına cevap süresi olmadan kapattım (#335).
 - Kenar çubuğundaki arama artık mesajların içine de bakıyor (#800). Sonuca basınca sohbet o mesajda açılıyor. 250 soruluk bir sohbette masaüstünde ve telefon boyutunda denedim.
 - Mesajların içinde aramanın ucunu yazdım (#812). 10.000 mesaja bakmak en çok 2 saniye sürüyor, bu yüzden ayrı bir indeks açmadım.
 - Uzun sohbette reddedilen mesajın kartı artık mesajın değil sohbetin uzun olduğunu söylüyor (#810).
