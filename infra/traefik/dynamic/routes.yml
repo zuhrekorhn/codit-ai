@@ -64,10 +64,11 @@ http:
       service: billing
       middlewares: [ip-rate-limit]
 
-    # Görsellerin baytları ve yaklaşık kredi. İç uçlar (/internal/jobs…) dışarı açılmaz.
+    # Görsel yükleme, görsellerin baytları ve yaklaşık kredi. İç uçlar (/internal/jobs…) dışarı açılmaz.
     media-jobs:
       entryPoints: [web]
       rule: >-
+        PathRegexp(`^/v1/workspaces/[^/]+/files$`) ||
         PathRegexp(`^/v1/workspaces/[^/]+/files/[^/]+/content$`) ||
         PathRegexp(`^/v1/workspaces/[^/]+/media/estimate$`)
       service: media-jobs

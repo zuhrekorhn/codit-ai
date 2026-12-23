@@ -71,6 +71,15 @@ class SqlFileDeletions:
             await delete_fileless_jobs(session, _late(media_jobs))
         return marked
 
+    async def mark_unattached(self, *, older_than: timedelta) -> int:
+        async with AsyncSession(self._engine) as session, session.begin():
+            return await mark_files(
+                session,
+                (media_files.c.origin == "uploaded")
+                & media_files.c.conversation_id.is_(None)
+                & (media_files.c.created_at < func.now() - older_than),
+            )
+
     async def closed_workspaces(self, *, within: timedelta) -> list[uuid.UUID]:
         query = (
             select(deleted_accounts.c.workspace_id)

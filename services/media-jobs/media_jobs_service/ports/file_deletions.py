@@ -6,6 +6,7 @@ silinir. Gerçek hali adapters/sql_file_deletions.py'de.
 
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Protocol
 
 
@@ -19,6 +20,10 @@ class FileDeletions(Protocol):
     async def mark_late(self) -> int:
         """Silinen alanlara silmeden sonra gelen dosyaları işaretler, dosyasız bitmiş işlerini
         siler. İşaretlenen dosya sayısını döner."""
+        ...
+
+    async def mark_unattached(self, *, older_than: timedelta) -> int:
+        """Yüklenmiş ama hiçbir mesaja bağlanmamış eski dosyaları işaretler, sayısını döner."""
         ...
 
     async def marked_files(self, *, limit: int) -> list[MarkedFile]:
