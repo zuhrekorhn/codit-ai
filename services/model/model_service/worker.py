@@ -11,7 +11,7 @@ Durdurulunca o anki turu bitirir ve kapanır (codit_platform.worker). Relay tak�
 import asyncio
 
 import httpx2
-from codit_platform.cleanup import run_cleanup, sent_events
+from codit_platform.cleanup import delete_old_rows, run_cleanup, sent_events
 from codit_platform.db import create_engine
 from codit_platform.outbox_gauges import run_outbox_gauges
 from codit_platform.outbox_relay import EXCHANGE, run_relay
@@ -23,7 +23,8 @@ from model_service.adapters.litellm import LiteLLMGateway
 from model_service.adapters.litellm_known_models import LiteLLMKnownModels
 from model_service.adapters.openrouter_prices import OpenRouterPrices
 from model_service.adapters.price_changes import SqlPriceChanges
-from model_service.adapters.tables import outbox
+from model_service.adapters.tables import model_tries, outbox
+from model_service.adapters.try_events import TRIES_KEPT_FOR
 from model_service.application.run_evals import EvalTimes, RunEvals
 from model_service.application.update_prices import UpdatePrices
 from model_service.config import ModelWorkerSettings
@@ -76,7 +77,13 @@ async def run(
             tasks.create_task(evals.serve(stop))
             tasks.create_task(prices.serve(stop))
             # Gönderilmiş olaylar 7 gün sonra silinir (docs/DATA_RETENTION.md).
-            tasks.create_task(run_cleanup({"tbl_outbox": sent_events(engine, outbox)}, stop))
+            cleanup = {
+                "tbl_outbox": sent_events(engine, outbox),
+                "tbl_model_tries": delete_old_rows(
+                    engine, model_tries, model_tries.c.tried_at, TRIES_KEPT_FOR
+                ),
+            }
+            tasks.create_task(run_cleanup(cleanup, stop))
     finally:
         await litellm.aclose()
         await known_models.aclose()

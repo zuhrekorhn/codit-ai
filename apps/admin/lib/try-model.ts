@@ -45,6 +45,9 @@ const NOT_TRIED: Record<number, string> = {
   503: "Şu an LiteLLM'e ulaşılamıyor, model denenmedi. Biraz sonra yeniden dene.",
 };
 
+const NO_BUDGET =
+  "Denemelerin ve soru setlerinin bu ayki harcama sınırı doldu, model denenmedi. Sınır ay başında sıfırlanır.";
+
 const UNKNOWN =
   "Sonuç alınamadı, ama deneme modele gitmiş olabilir. Gerçek modelde her deneme ücretlidir.";
 
@@ -69,6 +72,7 @@ export async function tryModel(
       { params: { path: { model_id: id } }, body, signal: AbortSignal.timeout(TIMEOUT_MS) },
     );
     if (!data) {
+      if (error?.code === "eval_budget_exceeded") return failed(NO_BUDGET);
       if (error?.code === "image_options_incomplete") return failed(NO_OPTION);
       return failed(NOT_TRIED[response.status] ?? UNKNOWN, response.status === 401);
     }
@@ -95,6 +99,7 @@ export async function tryPrompt(
       },
     );
     if (!data) {
+      if (error?.code === "eval_budget_exceeded") return failed(NO_BUDGET);
       if (error?.code === "validation_failed" && webSearch) return failed(NO_SEARCH_PRICE);
       const text = { ...NOT_TRIED, ...PROMPT_NOT_TRIED }[response.status] ?? UNKNOWN;
       return failed(text, response.status === 401);

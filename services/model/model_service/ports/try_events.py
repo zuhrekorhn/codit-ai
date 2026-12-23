@@ -8,7 +8,7 @@ from model_service.domain.model_try import ModelTry
 class TryEvents(Protocol):
     async def start(self, attempt: ModelTry) -> None:
         """Olayı modele istek gitmeden önce yazar. Sonuç yazılmazsa olay bir süre sonra bu
-        haliyle gider."""
+        haliyle gider. Aylık sınır dolduysa yazmaz, EvalBudgetExceededError verir."""
         ...
 
     async def finish(self, attempt: ModelTry) -> None:

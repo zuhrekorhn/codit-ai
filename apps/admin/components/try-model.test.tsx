@@ -304,3 +304,9 @@ test("görsel beklenirken 25 saniyeye kadar sürebileceği yazar", async () => {
     ),
   );
 });
+
+test("aylık sınır dolduysa modelin denenmediği ve sınırın ne zaman açılacağı yazar", async () => {
+  send.mockResolvedValue(Response.json({ code: "eval_budget_exceeded" }, { status: 422 }));
+
+  expect(await tryOnce()).toMatch(/harcama sınırı doldu, model denenmedi\. Sınır ay başında/);
+});

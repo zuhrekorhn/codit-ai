@@ -8,7 +8,7 @@ from codit_platform.audit import write_audit_log
 from sqlalchemy import Row, Select, case, func, insert, select, text, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from model_service.adapters.tables import audit_logs, eval_answers, eval_runs, models
+from model_service.adapters.tables import audit_logs, eval_answers, eval_runs, model_tries, models
 from model_service.domain.eval_run import (
     ACTIVE,
     EvalAnswer,
@@ -82,7 +82,7 @@ class SqlEvalRuns:
             earlier = await _earlier(session, actor, request)
             if earlier is not None:
                 return await _one(session, earlier)
-            check_budget(await _spending(session, since), run.max_cost, monthly_limit)
+            check_budget(await read_spending(session, since), run.max_cost, monthly_limit)
             run_id = uuid.uuid4()
             await session.execute(
                 insert(eval_runs).values(
@@ -167,7 +167,7 @@ class SqlEvalRuns:
 
     async def spending(self, since: datetime) -> EvalSpending:
         async with AsyncSession(self._engine) as session:
-            return await _spending(session, since)
+            return await read_spending(session, since)
 
 
 async def _earlier(session: AsyncSession, actor: Actor, request: RunRequest) -> uuid.UUID | None:
@@ -183,7 +183,8 @@ async def _earlier(session: AsyncSession, actor: Actor, request: RunRequest) -> 
     return found
 
 
-async def _spending(session: AsyncSession, since: datetime) -> EvalSpending:
+async def read_spending(session: AsyncSession, since: datetime) -> EvalSpending:
+    """Soru setlerinin ve panelden yapılan tek denemelerin harcaması. İkisinin sınırı ortaktır."""
     # Sahte modellerin tutarı gerçek para değildir.
     is_real = _runs.model_id.in_(select(models.c.id).where(models.c.provider != "fake"))
     spent = (
@@ -191,6 +192,9 @@ async def _spending(session: AsyncSession, since: datetime) -> EvalSpending:
         .select_from(eval_answers)
         .join(eval_runs, _runs.id == _answers.run_id)
         .where(_answers.asked_at >= since, is_real)
+    )
+    tries = select(func.coalesce(func.sum(model_tries.c.cost), 0)).where(
+        model_tries.c.tried_at >= since
     )
     left = _runs.max_cost - func.coalesce(_TOTALS.c.cost, 0)
     reserved = (
@@ -201,7 +205,8 @@ async def _spending(session: AsyncSession, since: datetime) -> EvalSpending:
     )
     # bigint toplamı numeric döner, tutar tam sayı kalmalı.
     return EvalSpending(
-        int(await session.scalar(spent) or 0), int(await session.scalar(reserved) or 0)
+        int(await session.scalar(spent) or 0) + int(await session.scalar(tries) or 0),
+        int(await session.scalar(reserved) or 0),
     )
 
 

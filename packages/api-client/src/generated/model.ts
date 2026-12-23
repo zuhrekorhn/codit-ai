@@ -449,6 +449,7 @@ export interface paths {
          *
          *     Modelin hatası bu ucun hatası değildir. O durumda da 200 döner, hata error alanında yazar. Sağlayıcının hata metni gönderilmez.
          *     Deneme bir değişiklik olmadığı için denetim kaydına yazılmaz. Gerçek modelde küçük bir ücreti vardır. Her deneme, sonucu ne olursa olsun model.tried olayıyla usage'a bildirilir ve yönetici harcaması olarak kaydedilir. Olayda denemeyi kimin yaptığı ve metinler yoktur.
+         *     Gerçek modelin denemesi soru setleriyle aynı aylık sınıra sayılır. Sınır dolduysa modele istek gitmez ve 422 eval_budget_exceeded döner. Kullanıcıların mesajları etkilenmez.
          */
         post: operations["adminTryModel"];
         delete?: never;
@@ -663,7 +664,7 @@ export interface paths {
         /**
          * Sürümü bir metin modeliyle ve bir soruyla dener (admin)
          * @description Yalnızca kaydedilmiş sürüm denenir, yayında olması gerekmez. Sürümün metni sistem promptu olarak, soru da kullanıcı mesajı olarak modele gider. Modelin durumu fark etmez ve katalogdaki düşünme ayarı kullanılır.
-         *     Cevap en fazla 2.500 token olur. Geri kalan her şey adminTryModel ile aynıdır: 20 saniye beklenir, istek tekrar denenmez, modelin hatası 200 ile error alanında döner. Deneme model.tried olayıyla usage'a yönetici harcaması olarak bildirilir. Görsel modeli için 422 kind_mismatch döner.
+         *     Cevap en fazla 2.500 token olur. Geri kalan her şey adminTryModel ile aynıdır: 20 saniye beklenir, istek tekrar denenmez, modelin hatası 200 ile error alanında döner. Deneme model.tried olayıyla usage'a yönetici harcaması olarak bildirilir. Aylık sınır dolduysa 422 eval_budget_exceeded döner. Görsel modeli için 422 kind_mismatch döner.
          *     web_search true ise metnin sonuna sürümün arama bölümü eklenir ve model internette en fazla iki kez arayabilir. Modelin web_search yeteneği açık olmasa da denenir, çünkü yönetici aramayı açmadan önce görmek ister. Sürümün arama bölümü boşsa ya da modelin arama fiyatı yoksa 422 validation_failed döner (alan web_search).
          */
         post: operations["adminTrySystemPrompt"];
@@ -888,7 +889,7 @@ export interface paths {
         };
         /**
          * Soru setleri ve bu ayki harcama (admin)
-         * @description Setler servisin imajındadır (services/model/evals), panelden değişmez. budget bu ayın soru seti harcamasını ve sınırları söyler, panel sınavı başlatmadan önce gösterir.
+         * @description Setler servisin imajındadır (services/model/evals), panelden değişmez. budget bu ayın soru seti ve tek deneme harcamasını ve sınırları söyler, panel sınavı başlatmadan önce gösterir.
          */
         get: operations["adminListEvalSets"];
         put?: never;
@@ -1482,9 +1483,9 @@ export interface components {
              */
             task_types: string[];
         };
-        /** @description Soru seti harcaması ve sınırları, USD mikro-cent. Sınırlar sunucu ayarıdır. */
+        /** @description Soru setlerinin ve panelden yapılan tek denemelerin harcaması ve sınırları, USD mikro-cent. Sınırlar sunucu ayarıdır. */
         EvalBudget: {
-            /** @description Bu takvim ayında (Türkiye saati) sorulan soruların tutarı. */
+            /** @description Bu takvim ayında (Türkiye saati) sorulan soruların ve yapılan tek denemelerin tutarı. */
             spent_this_month: number;
             /** @description Bitmemiş çalıştırmaların max_cost değerinden henüz harcanmamış kısım. */
             reserved: number;
@@ -3338,7 +3339,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Model metin modeli değil (kind_mismatch) ya da alanlar geçersiz (validation_failed). */
+            /** @description Model metin modeli değil (kind_mismatch), alanlar geçersiz (validation_failed) ya da aylık sınır doldu (eval_budget_exceeded). */
             422: {
                 headers: {
                     [name: string]: unknown;

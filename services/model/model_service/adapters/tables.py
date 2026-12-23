@@ -365,6 +365,17 @@ eval_answers = Table(
 )
 
 # İki sınavın cevaplarının model adı gizliyken okunması (#715).
+# Panelden yapılan tek denemelerin tutarı. Aylık sınıra sayılsın diye tutulur.
+model_tries = Table(
+    "tbl_model_tries",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("cost", BigInteger, nullable=False),
+    _timestamp("tried_at"),
+    CheckConstraint("cost > 0", name="cost"),
+    Index(None, "tried_at"),
+)
+
 eval_readings = Table(
     "tbl_eval_readings",
     metadata,
