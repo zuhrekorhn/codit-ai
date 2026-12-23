@@ -10,9 +10,11 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from chat_history import history
 
 from model_service.application.estimate_completion import EstimateCompletion
 from model_service.domain.history import ContextTooLongError
+from model_service.domain.message import ChatMessage
 from model_service.domain.pricing import LongInputPrice, TokenPrice
 from model_service.domain.selection import (
     AnswerLimits,
@@ -28,7 +30,7 @@ from model_service.domain.system_prompt import SystemPrompt
 
 pytestmark = pytest.mark.anyio
 NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
-TEXTS = ["abcd"]
+MESSAGES = history("abcd")
 
 
 @pytest.fixture
@@ -88,11 +90,13 @@ PROMPT = SystemPrompt("v1", "Kısa yaz.", "Bugün {tarih}.")
 
 
 async def _auto(
-    primary: CatalogModel, fallback: CatalogModel | None = None, texts: Sequence[str] = TEXTS
+    primary: CatalogModel,
+    fallback: CatalogModel | None = None,
+    messages: Sequence[ChatMessage] = MESSAGES,
 ) -> Estimate:
     catalog = InMemoryCatalog(default=RoutingRule(primary, fallback))
     return await EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)(
-        "auto", None, texts
+        "auto", None, messages
     )
 
 
@@ -101,13 +105,13 @@ async def _limited(
 ) -> Estimate:
     catalog = InMemoryCatalog(default=RoutingRule(primary, fallback))
     estimate = EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)
-    return await estimate("auto", None, TEXTS, AnswerLimits(**limits))
+    return await estimate("auto", None, MESSAGES, AnswerLimits(**limits))
 
 
 async def _manual(model: CatalogModel) -> Estimate:
     catalog = InMemoryCatalog(model, default=RoutingRule(EXPENSIVE, None))
     return await EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)(
-        "manual", model.id, TEXTS
+        "manual", model.id, MESSAGES
     )
 
 
@@ -139,7 +143,7 @@ async def test_aktif_metin_modeli_olmayan_elle_secilemez(model: CatalogModel) ->
 async def test_katalogda_olmayan_model_elle_secilemez() -> None:
     with pytest.raises(ModelNotAvailableError):
         await EstimateCompletion(InMemoryCatalog(), FixedPrompt(PROMPT), clock=lambda: NOW)(
-            "manual", uuid.uuid4(), TEXTS
+            "manual", uuid.uuid4(), MESSAGES
         )
 
 
@@ -147,7 +151,7 @@ async def test_deneme_kendi_kuralini_kullanir() -> None:
     catalog = InMemoryCatalog(default=RoutingRule(EXPENSIVE, None), trial=RoutingRule(CHEAP, None))
 
     result = await EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)(
-        "trial", None, TEXTS
+        "trial", None, MESSAGES
     )
 
     assert result.selection.primary_model_id == CHEAP.id
@@ -158,7 +162,7 @@ async def test_deneme_kurali_yoksa_default_kullanilir() -> None:
     catalog = InMemoryCatalog(default=RoutingRule(CHEAP, None))
 
     result = await EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)(
-        "trial", None, TEXTS
+        "trial", None, MESSAGES
     )
 
     assert result.selection.primary_model_id == CHEAP.id
@@ -167,7 +171,7 @@ async def test_deneme_kurali_yoksa_default_kullanilir() -> None:
 async def test_hic_kural_yoksa_secim_yapilamaz() -> None:
     with pytest.raises(RoutingUnavailableError):
         await EstimateCompletion(InMemoryCatalog(), FixedPrompt(PROMPT), clock=lambda: NOW)(
-            "auto", None, TEXTS
+            "auto", None, MESSAGES
         )
 
 
@@ -216,18 +220,20 @@ async def test_gecmis_ile_en_uzun_cevap_pencereye_tam_sigabilir() -> None:
 
 
 async def test_uzun_gecmis_kirpilir_ve_tutar_kalan_mesajlarla_hesaplanir() -> None:
-    texts = ["a" * 2_000, "b" * 2_000, "abcd"]
+    messages = history("a" * 2_000, "b" * 2_000, "abcd")
 
     # Yalnızca son soru kalır, tutar CHEAP'in tek mesajlık tutarıyla aynıdır.
-    assert (await _auto(_model(_price(1, 2), window=1_512), texts=texts)).estimated_cost == 251_200
+    assert (
+        await _auto(_model(_price(1, 2), window=1_512), messages=messages)
+    ).estimated_cost == 251_200
 
 
 async def test_kirpilan_gecmise_gore_yedek_secimde_kalir() -> None:
     # Geçmişin tamamı yedeğe sığmazdı. Ana model için kırpılınca ona da sığıyor.
-    texts = ["a" * 2_000, "b" * 2_000, "abcd"]
+    messages = history("a" * 2_000, "b" * 2_000, "abcd")
     fallback = _model(_price(1, 2), window=1_512)
 
-    result = await _auto(_model(_price(1, 2), window=1_600), fallback, texts)
+    result = await _auto(_model(_price(1, 2), window=1_600), fallback, messages)
 
     assert result.selection.fallback_model_id == fallback.id
 
@@ -236,9 +242,9 @@ async def test_ozetin_tokenlari_tutara_girer() -> None:
     catalog = InMemoryCatalog(default=RoutingRule(CHEAP, None))
     estimate = EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)
 
-    plain = await estimate("auto", None, TEXTS)
-    short = await estimate("auto", None, TEXTS, summary="a" * 2_000)
-    long = await estimate("auto", None, TEXTS, summary="a" * 4_000)
+    plain = await estimate("auto", None, MESSAGES)
+    short = await estimate("auto", None, MESSAGES, summary="a" * 2_000)
+    long = await estimate("auto", None, MESSAGES, summary="a" * 4_000)
 
     assert plain.estimated_cost == 251_200
     # 2.000 bayt daha 1.000 token eder, 1.000 x 100.
@@ -331,11 +337,11 @@ async def test_kisa_cevapli_yedek_ana_modeli_kisaltmaz() -> None:
 async def test_kisa_cevap_istemek_kirpilan_gecmisi_degistirmez() -> None:
     # Pencere, en uzun cevapla birlikte yalnızca son soruya yeter.
     model = _model(_price(1, 2), window=1_512)
-    texts = ["a" * 200, "b" * 200, "abcd"]
+    messages = history("a" * 200, "b" * 200, "abcd")
     catalog = InMemoryCatalog(default=RoutingRule(model, None))
     estimate = EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)
 
-    result = await estimate("auto", None, texts, AnswerLimits(max_output_tokens=600))
+    result = await estimate("auto", None, messages, AnswerLimits(max_output_tokens=600))
 
     assert result.estimated_cost == 171_200
 
@@ -354,12 +360,12 @@ async def _searching(
     fallback: CatalogModel | None = None,
     prompt: SystemPrompt | None = PROMPT,
     mode: SelectionMode = "auto",
-    texts: Sequence[str] = TEXTS,
+    messages: Sequence[ChatMessage] = MESSAGES,
     max_cost: int | None = None,
 ) -> Estimate:
     catalog = InMemoryCatalog(default=RoutingRule(primary, fallback))
     estimate = EstimateCompletion(catalog, FixedPrompt(prompt), clock=lambda: NOW)
-    return await estimate(mode, None, texts, AnswerLimits(max_cost=max_cost), web_search=True)
+    return await estimate(mode, None, messages, AnswerLimits(max_cost=max_cost), web_search=True)
 
 
 @pytest.mark.parametrize("mode", ["auto", "trial"])

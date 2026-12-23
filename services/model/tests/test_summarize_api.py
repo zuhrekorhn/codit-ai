@@ -18,8 +18,8 @@ from sqlalchemy import Engine, insert, select, update
 from model_service.adapters.tables import metadata, models, outbox, routing_rules
 from model_service.application import summarize_conversation
 from model_service.config import ModelApiSettings
-from model_service.domain.completion import ChatMessage
 from model_service.domain.conversation_summary import is_too_short
+from model_service.domain.message import ChatMessage
 from model_service.main import create_app
 from model_service.seed import FAKE_MODEL_ID, SYSTEM_USER_ID, seed
 

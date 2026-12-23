@@ -3,7 +3,8 @@
 from collections.abc import AsyncGenerator, Sequence
 from typing import Protocol
 
-from model_service.domain.completion import ChatMessage, StreamPart
+from model_service.domain.completion import StreamPart
+from model_service.domain.message import ChatMessage
 from model_service.domain.selection import ReasoningEffort
 
 

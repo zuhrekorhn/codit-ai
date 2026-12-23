@@ -15,13 +15,8 @@ import httpx2
 import pytest
 
 from model_service.adapters.litellm import LiteLLMGateway
-from model_service.domain.completion import (
-    ChatMessage,
-    Finished,
-    ProviderError,
-    StreamPart,
-    TextChunk,
-)
+from model_service.domain.completion import Finished, ProviderError, StreamPart, TextChunk
+from model_service.domain.message import ChatMessage
 from model_service.domain.pricing import TokenPrice
 from model_service.domain.usage import TokenUsage, usage_cost
 from model_service.domain.web_search import SearchStep, WebSource

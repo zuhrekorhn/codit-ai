@@ -23,7 +23,6 @@ from model_service.adapters.litellm_responses import (
 )
 from model_service.adapters.sse_lines import sse_data
 from model_service.domain.completion import (
-    ChatMessage,
     Finished,
     FinishReason,
     ProviderError,
@@ -31,6 +30,7 @@ from model_service.domain.completion import (
     StreamPart,
     TextChunk,
 )
+from model_service.domain.message import ChatMessage
 from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
 

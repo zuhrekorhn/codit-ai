@@ -13,7 +13,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 from model_service.application.create_completion import UnknownModelError
-from model_service.domain.completion import ChatMessage, Finished, ProviderError, TextChunk
+from model_service.domain.completion import Finished, ProviderError, TextChunk
 from model_service.domain.conversation_summary import (
     INSTRUCTIONS,
     MAX_OUTPUT_TOKENS,
@@ -21,6 +21,7 @@ from model_service.domain.conversation_summary import (
     question,
 )
 from model_service.domain.managed_rule import SUMMARY_RULE
+from model_service.domain.message import ChatMessage
 from model_service.domain.model_try import ModelTry, try_error
 from model_service.domain.pricing import price_at
 from model_service.domain.selection import CatalogModel, RoutingUnavailableError, is_selectable

@@ -23,7 +23,8 @@ from eval_run import LITELLM_URL, SETS, load_prompt, load_target, read_master_ke
 from image_request_check import PROMPT, ask_router, image_section
 from meter import Meter
 from model_service.adapters.litellm import LiteLLMGateway
-from model_service.domain.completion import ChatMessage, ProviderError
+from model_service.domain.completion import ProviderError
+from model_service.domain.message import ChatMessage
 from model_service.domain.task_type import TASK_SECTION, TASK_TYPES, read_task_type
 from task_type_rules import RULES_VERSION, guess_task_type
 

@@ -5,6 +5,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
+from model_service.domain.message import ChatMessage
 from model_service.domain.selection import (
     NO_LIMITS,
     AnswerLimits,
@@ -40,17 +41,17 @@ class EstimateCompletion:
         self,
         mode: SelectionMode,
         requested_model_id: uuid.UUID | None,
-        texts: Sequence[str],
+        messages: Sequence[ChatMessage],
         limits: AnswerLimits = NO_LIMITS,
         *,
         web_search: bool = False,
         task: TaskGuess = NOT_ASKED,
         summary: str | None = None,
     ) -> Estimate:
-        """texts modele gidecek mesajlardır. requested_model_id yalnızca manual'de dolu olur.
+        """messages modele gidecek geçmiştir. requested_model_id yalnızca manual'de dolu olur.
 
         web_search kullanıcının isteğidir. Aramanın açık olup olmadığını sonuçtaki seçim söyler.
-        summary, texts'ten önceki bölümün özetidir. Cevap isteğinde de aynısı gelir.
+        summary, messages'tan önceki bölümün özetidir. Cevap isteğinde de aynısı gelir.
         task yalnızca seçimle birlikte kaydedilir, modeli değiştirmez.
         """
         if mode == "manual":
@@ -62,7 +63,7 @@ class EstimateCompletion:
             rule,
             mode,
             requested_model_id,
-            texts,
+            messages,
             self._clock(),
             limits,
             web_search=ready,

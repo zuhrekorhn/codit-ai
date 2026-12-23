@@ -23,7 +23,6 @@ from model_service.application.cancel_completion import (
 )
 from model_service.application.completion_spending import SpendingRecord, SpendingRecords
 from model_service.domain.completion import (
-    ChatMessage,
     CompletionDone,
     CompletionFailed,
     FailureCode,
@@ -33,6 +32,7 @@ from model_service.domain.completion import (
 )
 from model_service.domain.extra_cost import ExtraCost, average_thinking
 from model_service.domain.history import fitted
+from model_service.domain.message import ChatMessage
 from model_service.domain.pricing import TokenPrice, price_at
 from model_service.domain.selection import (
     COMPLETION_DEADLINE,
@@ -235,21 +235,19 @@ def _trimmed(request: CompletionRequest, primary: CatalogModel) -> CompletionReq
 
     Yedek için yeniden kırpılmaz. Kırpılmış geçmişe sığmayan yedeği tahmin seçimden çıkarmıştır.
     """
-    texts = fitted(
-        [message.text for message in request.messages],
+    messages = fitted(
+        request.messages,
         (primary.context_window or 0)
         - (primary.max_output_tokens or 0)
         - (SEARCH_INPUT_TOKENS if request.web_search else 0),
         request.summary,
     )
-    dropped = len(request.messages) - len(texts)
+    dropped = len(request.messages) - len(messages)
     if dropped:
         logger.info(
             "history.trimmed",
             extra={"message_id": str(request.message_id), "dropped_messages": dropped},
         )
-    kept = zip(request.messages[dropped:], texts, strict=True)
-    messages = [ChatMessage(message.role, text) for message, text in kept]
     return dataclasses.replace(request, messages=messages)
 
 

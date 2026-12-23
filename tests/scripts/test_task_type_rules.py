@@ -1,7 +1,7 @@
 """Görev türü kuralları. Ne kadar doğru oldukları burada değil, scripts/task_type_check.py'de."""
 
 import pytest
-from model_service.domain.completion import ChatMessage, Role
+from model_service.domain.message import ChatMessage, Role
 from task_type_rules import guess_task_type
 
 
