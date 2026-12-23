@@ -10,6 +10,8 @@ type Draft = {
   text: string;
   // Mesaj bir görsel isteğiyse ayarları. Kutuya geri gelince görsel modu da bu ayarla açılır.
   image?: ImageOptions;
+  // Mesaja eklenmiş, yüklenmiş görseller.
+  fileIds?: string[];
   expiresAt: number;
   // Gönderileceği sohbet, null ise yeni sohbet. Alan yoksa mesaj yalnızca kutuya yazılır.
   sendTo?: string | null;
@@ -30,12 +32,13 @@ export function keepDraft(
   id: string,
   text: string,
   conversationId: string | null,
-  image?: ImageOptions,
+  { image, fileIds = [] }: Pick<Draft, "image" | "fileIds"> = {},
 ) {
   write({
     id,
     text,
     ...(image ? { image } : {}),
+    ...(fileIds.length > 0 ? { fileIds } : {}),
     expiresAt: Date.now() + ONE_HOUR,
     writeTo: conversationId,
   });

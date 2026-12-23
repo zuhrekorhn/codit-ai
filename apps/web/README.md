@@ -191,7 +191,8 @@ Sayfaya başka bir adresten betik, görsel ya da yazı tipi ekleyeceksem önce o
 3. Görsel seçilince hemen yüklenir (`lib/use-attachments.ts`). Mesajla yalnızca dosyanın kimliği gider. Yükleme bitmeden Gönder açılmaz.
 4. Gönderilemeyen mesajın görselleri kutuya geri döner ve yeniden yüklenmez.
 5. Görsel eklenmişken "Görsel oluştur" kapalıdır, çünkü yeni görsel yalnızca metinden çiziliyor (ADR 0021).
-6. Misafir görsel ekleyemez, ona kayıt penceresi açılır. Kutudaki metni girişten sonra geri gelir ama kendiliğinden gönderilmez.
+6. Seçili model görsel okuyamıyorsa uyarı çıkar ve Gönder açılmaz. Bunu model listesindeki `can_see_images` alanı söyler.
+7. Misafir görsel ekleyemez, ona kayıt penceresi açılır. Kutudaki metni girişten sonra geri gelir ama kendiliğinden gönderilmez.
 
 ## Sohbetler arasında gezinme
 

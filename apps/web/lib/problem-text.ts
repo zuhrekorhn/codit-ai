@@ -10,6 +10,9 @@ const REJECTED: Record<string, string> = {
   too_long: "Mesajın çok uzun. En fazla 100.000 karakter yazabilirsin.",
   context_too_long: "Mesajın bu model için çok uzun. Kısaltıp yeniden dene.",
   model_not_available: "Seçtiğin model artık kullanılamıyor. Mesaj kutusundan başka bir model seç.",
+  model_cannot_see_images:
+    "Seçtiğin model görselleri okuyamıyor. Mesaj kutusundan başka bir model seç.",
+  image_not_available: "Eklediğin görsel artık kullanılamıyor. Kaldırıp yeniden ekle.",
   not_found: "Bu sohbet bulunamadı. Silinmiş olabilir.",
   unauthenticated: "Oturumun sona ermiş. Yeniden giriş yapman gerekiyor.",
   consent_required: "Devam etmeden önce metinleri onaylaman gerekiyor.",
@@ -99,6 +102,7 @@ export function regenerateFailedText(code: string) {
     "unauthenticated",
     "context_too_long",
     "model_not_available",
+    "model_cannot_see_images",
     "rate_limited",
     "not_found",
     "consent_required",

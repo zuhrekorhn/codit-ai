@@ -136,7 +136,7 @@ function explainCredit(credits: Credits | null): Explanation {
   const left = credits ? ` Kalan: ${creditsText(credits.available)}.` : "";
   return {
     title: "Kredin bu mesaja yetmiyor.",
-    text: `Uzun mesajlar ve uzun sohbetler daha çok kredi harcar.${left}`,
+    text: `Uzun mesajlar, uzun sohbetler ve eklenen görseller daha çok kredi harcar.${left}`,
     canSaveCredit: true,
   };
 }

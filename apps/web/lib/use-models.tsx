@@ -66,6 +66,16 @@ export function useModels() {
   return models;
 }
 
+// Seçili model eklenen görseli okuyabilir mi? "none": hiçbir model okuyamıyor. Otomatik seçimde
+// sunucu okuyabilen bir model bulur.
+export function useImageSupport(modelId: string | null): "ready" | "blocked" | "none" {
+  const { selectable } = useModels();
+  if (!selectable) return "ready";
+  const able = selectable.filter((model) => model.can_see_images);
+  if (able.length === 0) return "none";
+  return modelId === null || able.some(({ id }) => id === modelId) ? "ready" : "blocked";
+}
+
 // Modelin ekranda görünen adı. Henüz bilinmiyorsa undefined döner ve okunmaya başlar.
 export function useModelName(id: string | null | undefined) {
   const { nameOf, lookUp } = useModels();
