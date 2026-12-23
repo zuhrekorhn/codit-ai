@@ -71,8 +71,15 @@ class ImagePart(BaseModel):
     type: Literal["image"]
     width: Annotated[int, Field(ge=1)]
     height: Annotated[int, Field(ge=1)]
-    content_type: ImageType
+    content_type: ImageType | None
     data: Annotated[str | None, Field(repr=False)]
+
+    @field_validator("data")
+    @classmethod
+    def _has_type(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if value is not None and info.data.get("content_type") is None:
+            raise ValueError("content_type is required with data")
+        return value
 
 
 class TextMessage(BaseModel):

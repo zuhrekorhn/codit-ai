@@ -27,7 +27,8 @@ class InputImage:
 
     width: int
     height: int
-    content_type: ImageType
+    # Görsel okunmadıysa tür de bilinmez.
+    content_type: ImageType | None
     # base64. Tahminde ve chat görseli okuyamadıysa None. Log'a yazılmasın diye repr'de yok.
     data: str | None = field(default=None, repr=False)
 
