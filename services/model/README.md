@@ -229,6 +229,8 @@ Kararları ADR 0021'de yazdım. Son mesajda görsel varsa yalnızca görsel okuy
 
 Görsel yalnızca eski mesajlardaysa model seçimi değişmez. Tahminde ve geçmişin kısaltılmasında her görsel 3.000 token sayılır.
 
+Görselleri modele `detail: high` ayarıyla gönderirim, 3.000 token o ayarın üst sınırıdır. Görseli okuyamayan modele ya da `chat`'in açamadığı görselin yerine kısa bir not gider (`domain/message.py`). Cevap yarıda kesilip token sayısı gelmezse görselin token'ını ölçüsünden hesaplarım.
+
 ## Cevap üretme
 
 Akış `application/create_completion.py` dosyasında, ucu `api/completions.py` dosyasında. İki adımı var. Önce istek katalogla ve Redis'le hazırlanır, buradaki hata HTTP durum koduyla döner (`409`, `422`, `503`). Sonra cevap akar ve her sonuç son olayla bildirilir.
@@ -346,6 +348,7 @@ Redis'e ulaşamazsam istek yine reddediliyor, çünkü mesajın daha önce cevap
 - Devreyi yalnızca LiteLLM'e ulaşılamaması ve modelin susması açıyor. LiteLLM'den gelen `503` gibi bir hata cevabı devreyi açmıyor, çünkü hata modelin tek bir hesabında olabilir. Açsaydı sağlam hesap da kapanırdı.
 - Sağlayıcının her hatası bir tür taşıyor (`domain/completion.py`, `ProviderErrorKind`). Geçici hata, yarıda kesilen istek, reddedilen istek, yanlış ayar ve açık devre böyle ayrılıyor. Tür ve nedeni log'daki `completion.attempt_failed` satırında görünüyor.
 - 60 saniye hiçbir şey göndermeyen model hata vermiş sayılıyor.
+- Bütün isteklere `store: false` eklerim. Eklemezsem OpenAI yeni hesaplarda cevapları kendinde saklıyor.
 - Hata metnini log'a taşımıyorum, çünkü içinde kullanıcının mesajı geçebilir. Yalnızca durum kodu ya da hatanın türü kalıyor.
 
 ## Docker

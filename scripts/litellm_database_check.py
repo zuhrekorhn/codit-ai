@@ -8,7 +8,7 @@ bu betiği de çalıştırırım:
     docker compose --profile llm up -d --wait litellm fake-provider
     uv run python scripts/litellm_database_check.py
 
-Betik sahte modellere işaretli mesajlar gönderir ve işaretli bir anahtar kaydeder. Sonra
+Betik sahte modellere işaretli mesajlar ve görseller gönderir, işaretli bir anahtar kaydeder. Sonra
 veritabanının tamamını ve log'u okuyup bu işaretleri arar. Kaydettiği anahtarı siler. Para
 harcanmaz. İçeriği ekrana yazmaz, yalnızca tablo adlarını ve satır sayılarını yazar.
 """
@@ -22,6 +22,7 @@ import urllib.error
 import urllib.request
 import uuid
 from datetime import UTC, datetime
+from itertools import product
 from pathlib import Path
 
 from keycloak_token import ENV_FILE, read_env_value
@@ -66,8 +67,11 @@ def call(method: str, path: str, key: str, body: dict[str, object] | None = None
 
 
 def ask(key: str, marker: str) -> None:
-    for model, stream in CHATS:
-        messages = [{"role": "user", "content": f"{marker} merhaba"}]
+    # Eklenen görsel base64 olarak gider. İşaret de geçerli bir base64'tür, bu yüzden aynen aranır.
+    image = {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{marker}"}}
+    contents: tuple[object, ...] = (f"{marker} merhaba", [image])
+    for (model, stream), content in product(CHATS, contents):
+        messages = [{"role": "user", "content": content}]
         call(
             "POST",
             "/v1/chat/completions",
