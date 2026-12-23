@@ -181,6 +181,11 @@ Tahminde metin için 500 token ayrılır. Bu paya sığmayan metin kaydedilemez.
 
 Ölçüm betikleri LiteLLM'e doğrudan sorar, `model` onları görmez. Harcamaları kayda girsin diye betik isteklerini `model_service/record_script_requests.py` komutuna verir. Komut tutarı katalogdaki fiyatla hesaplar ve her istek için `model.tried` olayı yazar. Soru ve cevap metni almaz. Aynı istekleri iki kez vermek zararsızdır.
 
+Ücretli istek gönderen her betik `scripts/meter.py` dosyasındaki `Meter` sayacını kullanır. Sayaç iki iş yapar:
+
+- **Sınır:** Bir ölçüm en fazla 3 dolar harcar. İstek gitmeden önce en yüksek tutarı ayrılır, önbellek indirimi hesaba katılmaz. Yer kalmadıysa istek gitmez. `--budget` ile değişir.
+- **Kayıt:** Betik bitince ya da yarıda kalınca istekleri komuta verir. `model` kapalıysa bir sonraki çalıştırmada verir.
+
 ### Soru setini çalıştırmak
 
 Yönetici `POST /v1/admin/eval-runs` ile bir seti bir modele sordurur (#250). Uç yalnızca sınavı sıraya koyar. Soruları `model-worker` sorar, kodu `application/run_evals.py` dosyasındadır. En fazla 4 sınav birlikte yürür ve hepsi birden en fazla 10 soru sorar, çünkü sağlayıcının hız sınırını kullanıcılarla paylaşırlar.

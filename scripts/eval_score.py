@@ -19,7 +19,8 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
-from eval_run import RESULTS, SETS, dollars, load_questions, read_lines
+from eval_run import RESULTS, SETS, load_questions, read_lines
+from meter import dollars
 from model_service.domain.eval_decision import challenger_wins
 from model_service.domain.eval_run import READ_MARGIN
 from model_service.domain.eval_scoring import Score, score

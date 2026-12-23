@@ -1,10 +1,12 @@
 """Soru setini bir modele sorar, cevapları süresi ve maliyetiyle dosyaya yazar (#313).
 
-İstekler doğrudan LiteLLM'e gider, kullanım kayıtlarına karışmaz. Düşünme ayarı katalogdan değil
---effort değerinden gelir. Fiyatlar model kataloğundan okunur.
+İstekler doğrudan LiteLLM'e gider. Betik bitince harcaması panele "Ölçüm betiği" olarak yazılır
+(scripts/meter.py). Düşünme ayarı katalogdan değil --effort değerinden gelir. Fiyatlar model
+kataloğundan okunur.
 
-GERÇEK MODELDE HER İSTEK ÜCRETLİDİR. Betik, eval-results/ klasöründeki bütün sınavların toplam
-harcaması --budget değerine gelince durur. Önce --sample ile birkaç soru denenir.
+GERÇEK MODELDE HER İSTEK ÜCRETLİDİR. Betik, sınavın harcaması --budget değerine gelince durur.
+Yarım kalan sınav yeniden çalışınca eski harcaması da sayılır. Önce --sample ile birkaç soru
+denenir.
 
 Sistem promptu model veritabanından okunur: yayındaki sürüm ya da --prompt-version ile verilen.
 Yeni bir sürümü yayına almadan önce soru seti onunla çalıştırılır, sonuç panelde sürümün notuna
@@ -36,6 +38,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx2
+from meter import LIMIT_DOLLARS, MICROCENTS_PER_DOLLAR, Meter, dollars, request_row
 from model_service.domain.eval_scoring import prompt_for
 from model_service.domain.pricing import (
     TokenPrice,
@@ -51,7 +54,6 @@ SETS = ROOT / "services" / "model" / "evals"
 RESULTS = ROOT / "eval-results"
 LITELLM_URL = "http://127.0.0.1:4000"
 
-MICROCENTS_PER_DOLLAR = 100_000_000
 # Düşünme de bu sınırdan düşer. Kısa olsaydı düşünen modelin cevabı boş kalabilirdi.
 MAX_OUTPUT_TOKENS = 16_000
 # Düşünen model uzun süre hiçbir şey göndermeyebilir. Sitedeki sınır 60 saniye.
@@ -96,12 +98,6 @@ class AskError(Exception):
         self.charged = charged
 
 
-def dollars(cost: int) -> str:
-    """USD mikro-cent tutarı dolar olarak yazar."""
-    ten_thousandths = cost * 10_000 // MICROCENTS_PER_DOLLAR
-    return f"{ten_thousandths // 10_000},{ten_thousandths % 10_000:04d} $"
-
-
 def read_lines(path: Path) -> Iterator[dict[str, Any]]:
     if path.exists():
         with path.open(encoding="utf-8") as file:
@@ -124,17 +120,26 @@ def sample(questions: Sequence[Question], count: int) -> list[Question]:
 
 def spent(results: Path) -> int:
     """Klasördeki gerçek sınavların toplam harcaması, USD mikro-cent. Sahte modeller ücretsizdir."""
-    paths = [path for path in results.rglob("*.jsonl") if not path.name.startswith("fake-")]
+    # measurements klasöründe aynı istekler bir kez daha yazılıdır.
+    paths = [
+        path
+        for path in results.rglob("*.jsonl")
+        if not path.name.startswith("fake-") and path.parent.name != "measurements"
+    ]
     return sum(line["cost"] for path in paths for line in read_lines(path))
 
 
-def request_body(question: Question, target: Target) -> dict[str, Any]:
+def messages_for(question: Question, target: Target) -> list[dict[str, str]]:
+    return [
+        {"role": "system", "content": target.prompt.text},
+        {"role": "user", "content": prompt_for(question)},
+    ]
+
+
+def request_body(messages: Sequence[dict[str, str]], target: Target) -> dict[str, Any]:
     return {
         "model": target.gateway_name,
-        "messages": [
-            {"role": "system", "content": target.prompt.text},
-            {"role": "user", "content": prompt_for(question)},
-        ],
+        "messages": list(messages),
         "reasoning_effort": target.effort,
         "max_tokens": MAX_OUTPUT_TOKENS,
         "stream": True,
@@ -142,18 +147,36 @@ def request_body(question: Question, target: Target) -> dict[str, Any]:
     }
 
 
-def worst_cost(question: Question, price: TokenPrice) -> int:
-    """Sorunun tutabileceği en yüksek maliyet."""
-    tokens = estimate_input_tokens([prompt_for(question)])
+def worst_cost(messages: Sequence[dict[str, str]], price: TokenPrice) -> int:
+    """İsteğin tutabileceği en yüksek maliyet. Önbellek indirimi hesaba katılmaz."""
+    tokens = estimate_input_tokens([message["content"] for message in messages])
     return worst_case_cost(tokens, MAX_OUTPUT_TOKENS, [price])
 
 
-async def ask(http: httpx2.AsyncClient, target: Target, question: Question) -> dict[str, Any]:
-    """Tek soruyu sorar. Süreler kullanıcının beklediği gibi, isteğin başından ölçülür."""
+async def ask(
+    http: httpx2.AsyncClient, target: Target, messages: Sequence[dict[str, str]], meter: Meter
+) -> dict[str, Any] | None:
+    """Tek isteği gönderir ve sayaca yazar. İstek sınıra sığmıyorsa gitmez, None döner."""
+    worst = worst_cost(messages, target.price)
+    if not meter.reserve(worst):
+        return None
+    try:
+        result = await _send(http, target, messages)
+    except AskError as error:
+        cost = worst if error.charged else 0
+        result = {"error": error.reason, "charged": error.charged, "cost": cost}
+    meter.settle(worst, request_row(target.code, target.effort, result))
+    return result
+
+
+async def _send(
+    http: httpx2.AsyncClient, target: Target, messages: Sequence[dict[str, str]]
+) -> dict[str, Any]:
+    """Süreler kullanıcının beklediği gibi, isteğin başından ölçülür."""
     started = time.monotonic()
     text: list[str] = []
     first_text_ms = finish_reason = usage = None
-    body = request_body(question, target)
+    body = request_body(messages, target)
     try:
         async with http.stream("POST", "/v1/chat/completions", json=body) as response:
             if response.status_code != 200:
@@ -196,6 +219,8 @@ def _costs(usage: dict[str, Any], price: TokenPrice) -> dict[str, int]:
     return {
         "input_tokens": tokens.input_tokens,
         "output_tokens": tokens.output_tokens,
+        "cached_input_tokens": tokens.cached_input_tokens,
+        "cache_write_tokens": tokens.cache_write_tokens,
         "reasoning_tokens": details.get("reasoning_tokens") or 0,
         "cost": usage_cost(tokens, price),
     }
@@ -220,31 +245,20 @@ async def ask_all(
     target: Target,
     questions: Sequence[Question],
     output: Path,
-    budget: int,
+    meter: Meter,
     parallel: int,
 ) -> None:
-    """Cevapsız soruları sorar ve her cevabı geldiği anda dosyaya ekler.
-
-    Soru ancak en pahalı haliyle bile sınırı aşmayacaksa sorulur. Yoldaki istekler de sayılır.
-    """
+    """Cevapsız soruları sorar ve her cevabı geldiği anda dosyaya ekler."""
     output.parent.mkdir(parents=True, exist_ok=True)
     answered = {line["id"] for line in read_lines(output) if "error" not in line}
     waiting = iter([question for question in questions if question["id"] not in answered])
-    used = spent(output.parents[1])
 
     async def worker() -> None:
-        nonlocal used
         for question in waiting:
-            worst = worst_cost(question, target.price)
-            if used + worst > budget:
+            result = await ask(http, target, messages_for(question, target), meter)
+            if result is None:
                 sys.stdout.write(f"Harcama sınırına gelindi, {question['id']} sorulmadı.\n")
                 return
-            used += worst
-            try:
-                result = await ask(http, target, question)
-            except AskError as error:
-                result = {"error": error.reason, "cost": worst if error.charged else 0}
-            used += result["cost"] - worst
             line = {
                 "id": question["id"],
                 "model": target.code,
@@ -261,6 +275,11 @@ async def ask_all(
     async with asyncio.TaskGroup() as tasks:
         for _ in range(parallel):
             tasks.create_task(worker())
+
+
+def exam_name(set_name: str, target: Target) -> str:
+    """Sınavın paneldeki adı."""
+    return f"{set_name}, {result_name(target).removesuffix('.jsonl')}"
 
 
 def query_model_db(sql: str) -> Any:
@@ -342,9 +361,10 @@ async def run(args: argparse.Namespace) -> None:
     output = RESULTS / args.set / result_name(target)
     headers = {"Authorization": f"Bearer {read_master_key()}"}
     timeout = httpx2.Timeout(10, read=SILENCE_SECONDS)
+    limit = args.budget * MICROCENTS_PER_DOLLAR
     async with httpx2.AsyncClient(base_url=LITELLM_URL, headers=headers, timeout=timeout) as http:
-        budget = args.budget * MICROCENTS_PER_DOLLAR
-        await ask_all(http, target, picked, output, budget, args.parallel)
+        with Meter(exam_name(args.set, target), limit) as meter:
+            await ask_all(http, target, picked, output, meter, args.parallel)
     sys.stdout.write(summary(output, picked, len(questions)))
     sys.stdout.write(f"Bütün sınavların harcaması: {dollars(spent(RESULTS))}\n")
 
@@ -361,7 +381,9 @@ def main() -> None:
         "--prompt-version", help="sistem promptunun sürümü, ör. v3. Verilmezse yayındaki sürüm"
     )
     parser.add_argument("--sample", type=int, help="yalnızca bu kadar soru sor")
-    parser.add_argument("--budget", type=int, default=10, help="toplam harcama sınırı, dolar")
+    parser.add_argument(
+        "--budget", type=int, default=LIMIT_DOLLARS, help="sınavın harcama sınırı, dolar"
+    )
     parser.add_argument("--parallel", type=int, default=5, help="aynı anda giden istek sayısı")
     asyncio.run(run(parser.parse_args()))
 
