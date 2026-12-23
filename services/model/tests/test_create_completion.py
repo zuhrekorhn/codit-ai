@@ -57,7 +57,9 @@ CHEAP = TokenPrice(100_000_000, 200_000_000, None, None, NOW)
 
 
 def _model(name: str, price: TokenPrice, max_output: int) -> CatalogModel:
-    return CatalogModel(uuid.uuid4(), "text", "active", name, 100_000, max_output, None, (price,))
+    return CatalogModel(
+        uuid.uuid4(), "fake", "text", "active", name, 100_000, max_output, None, (price,)
+    )
 
 
 PRIMARY = _model("ana", PRICE, 1_000)

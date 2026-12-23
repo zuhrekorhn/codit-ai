@@ -14,6 +14,8 @@ REQUIRED_RULES = frozenset({"default", "trial"})
 IMAGE_RULE = "image"
 # Mesajın görsel isteyip istemediğine bakan modelin kuralı (ADR 0018). Kural yoksa bakılmaz.
 ROUTER_RULE = "router"
+# Uzun sohbetin eski bölümünü özetleyen modelin kuralı (ADR 0020). Kural yoksa özet çıkmaz.
+SUMMARY_RULE = "conversation_summary"
 
 
 class RuleNotFoundError(Exception):
@@ -65,8 +67,8 @@ def check_models(
         # Sohbet mesajları bu kurallara düşer, görsel modeli onlara cevap veremez.
         if kinds != {"text"}:
             raise KindMismatchError
-        # Yönlendirici cevap vermezse mesaj normal cevaplanır. Yedek yalnızca bekletirdi.
-        if task_type == ROUTER_RULE and wanted.fallback_model_id is not None:
+        # Yönlendirici cevap vermezse mesaj normal cevaplanır, özet çıkmazsa sohbet özetsiz sürer.
+        if task_type in (ROUTER_RULE, SUMMARY_RULE) and wanted.fallback_model_id is not None:
             raise InvalidFieldError("fallback_model_id")
         return
     # Görselde yedek yok: sağlayıcının hatası da ücretlendirilmiş olabilir, yedekle yeniden

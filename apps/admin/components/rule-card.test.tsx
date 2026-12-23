@@ -158,3 +158,41 @@ test("açık görsel modeli yoksa kart nedenini söyler", () => {
   expect(screen.getByText(/Seçilebilecek açık model yok/)).toBeDefined();
   expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
 });
+
+test("özet kuralı kapatılır, yedeği yoktur", async () => {
+  send.mockResolvedValue(new Response(null, { status: 204 }));
+  const summary = { task_type: "conversation_summary", fallback_model_id: null };
+  const { rerender } = render(
+    <RuleCard rule={{ ...summary, primary_model_id: "m1" }} models={MODELS} />,
+  );
+  expect(screen.queryByLabelText("Yedek model")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Kapat" }));
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+
+  const request = send.mock.calls[0]![0];
+  expect(request.method).toBe("DELETE");
+  expect(new URL(request.url).pathname).toBe("/api/v1/admin/routing-rules/conversation_summary");
+  rerender(<RuleCard rule={{ ...summary, primary_model_id: null }} models={MODELS} />);
+  expect(result()).toMatch(/^Kapatıldı/);
+  expect(select("Model").value).toBe("");
+  expect(screen.queryByRole("button", { name: "Kapat" })).toBeNull();
+});
+
+test("kural kapatılamazsa nedeni görünür ve seçim kalır", async () => {
+  send.mockResolvedValue(new Response(null, { status: 403 }));
+  const summary = rule({ task_type: "conversation_summary", primary_model_id: "m1" });
+  render(<RuleCard rule={summary} models={MODELS} />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Kapat" }));
+
+  await waitFor(() => expect(result()).toMatch(/yetkisi yok/));
+  expect(select("Model").value).toBe("m1");
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+test("cevap modelinin kuralı kapatılamaz", () => {
+  render(card());
+
+  expect(screen.queryByRole("button", { name: "Kapat" })).toBeNull();
+});

@@ -51,6 +51,7 @@ async def _load(session: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UU
     return {
         row.id: CatalogModel(
             id=row.id,
+            provider=row.provider,
             kind=row.kind,
             status=row.status,
             gateway_model_name=row.gateway_model_name,

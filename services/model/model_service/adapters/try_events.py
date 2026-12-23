@@ -16,6 +16,8 @@ from model_service.domain.model_try import ModelTry
 
 logger = logging.getLogger(__name__)
 
+Purpose = Literal["try", "eval", "route", "summary"]
+
 # Olay sonucu bu kadar bekler. Denemenin en uzun süresinden (try_model.py'deki süre sınırları)
 # uzun olmalı.
 RESULT_HOLD = timedelta(minutes=2)
@@ -36,40 +38,61 @@ class SqlTryEvents:
                 # Denemenin tutarı baştan bilinmez. Birkaç sent olduğu için yer kaldıysa geçer.
                 spending = await read_spending(session, month_start(datetime.now(UTC)))
                 check_budget(spending, 1, self._monthly_limit)
-            await write_event(
-                session,
-                outbox,
-                event_type="model.tried",
-                event_version=1,
-                payload=tried_payload(attempt, "try"),
-                hold=RESULT_HOLD,
-            )
+            await _write(session, attempt, "try")
 
     async def finish(self, attempt: ModelTry) -> None:
-        query = (
-            update(outbox)
-            .where(
-                outbox.c.event_type == "model.tried",
-                outbox.c.payload["try_id"].astext == str(attempt.id),
-                # Denenmiş olay RabbitMQ'ya ulaşmış olabilir, içeriği artık değiştirilemez.
-                outbox.c.published_at.is_(None),
-                outbox.c.attempts == 0,
-            )
-            .values(payload=tried_payload(attempt, "try"), next_attempt_at=func.now())
-            .returning(outbox.c.id)
+        await _finish(self._engine, attempt, "try")
+
+
+class SqlSummaryEvents:
+    """Sohbet özetinin olayı. Kullanıcının mesajıyla başladığı için aylık deneme sınırına bakılmaz,
+    tutarını billing günlük sınıra ekler (ADR 0020)."""
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    async def start(self, attempt: ModelTry) -> None:
+        async with AsyncSession(self._engine) as session, session.begin():
+            await _write(session, attempt, "summary")
+
+    async def finish(self, attempt: ModelTry) -> None:
+        await _finish(self._engine, attempt, "summary")
+
+
+async def _write(session: AsyncSession, attempt: ModelTry, purpose: Purpose) -> None:
+    await write_event(
+        session,
+        outbox,
+        event_type="model.tried",
+        event_version=1,
+        payload=tried_payload(attempt, purpose),
+        hold=RESULT_HOLD,
+    )
+
+
+async def _finish(engine: AsyncEngine, attempt: ModelTry, purpose: Purpose) -> None:
+    query = (
+        update(outbox)
+        .where(
+            outbox.c.event_type == "model.tried",
+            outbox.c.payload["try_id"].astext == str(attempt.id),
+            # Denenmiş olay RabbitMQ'ya ulaşmış olabilir, içeriği artık değiştirilemez.
+            outbox.c.published_at.is_(None),
+            outbox.c.attempts == 0,
         )
-        try:
-            async with AsyncSession(self._engine) as session, session.begin():
-                written = (await session.execute(query)).one_or_none() is not None
-                if attempt.cost and await _is_real(session, attempt):
-                    await session.execute(
-                        insert(model_tries).values(id=attempt.id, cost=attempt.cost)
-                    )
-        except SQLAlchemyError:
-            logger.exception("model.try_result_not_saved", extra={"try_id": str(attempt.id)})
-            return
-        if not written:
-            logger.error("model.try_result_too_late", extra={"try_id": str(attempt.id)})
+        .values(payload=tried_payload(attempt, purpose), next_attempt_at=func.now())
+        .returning(outbox.c.id)
+    )
+    try:
+        async with AsyncSession(engine) as session, session.begin():
+            written = (await session.execute(query)).one_or_none() is not None
+            if purpose == "try" and attempt.cost and await _is_real(session, attempt):
+                await session.execute(insert(model_tries).values(id=attempt.id, cost=attempt.cost))
+    except SQLAlchemyError:
+        logger.exception("model.try_result_not_saved", extra={"try_id": str(attempt.id)})
+        return
+    if not written:
+        logger.error("model.try_result_too_late", extra={"try_id": str(attempt.id)})
 
 
 async def _is_real(session: AsyncSession, attempt: ModelTry) -> bool:
@@ -103,7 +126,7 @@ class SqlRouteEvents:
             logger.exception("image_request.not_saved", extra={"try_id": str(attempt.id)})
 
 
-def tried_payload(attempt: ModelTry, purpose: Literal["try", "eval", "route"]) -> dict[str, Any]:
+def tried_payload(attempt: ModelTry, purpose: Purpose) -> dict[str, Any]:
     """Soru ve cevap metni ile denemeyi kimin yaptığı olaya yazılmaz."""
     usage = attempt.usage
     price = None if usage is None else attempt.price.for_input(usage.input_tokens)

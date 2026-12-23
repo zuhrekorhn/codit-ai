@@ -52,6 +52,7 @@ class CatalogModel:
     """Katalogdaki model, başlamış ve ileri tarihli fiyatlarıyla. Sınırlar metin modelinde dolu."""
 
     id: uuid.UUID
+    provider: str
     kind: ModelKind
     status: ModelStatus
     # LiteLLM'deki adı. Model oradan bu adla çağrılır.

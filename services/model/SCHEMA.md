@@ -355,6 +355,7 @@ Kurallar:
 - `primary_model_id` ile `fallback_model_id` aynı olamaz (CHECK).
 - Kuralda yalnızca `active` modeller kullanılabilir. Bu kural başka bir tabloya baktığı için CHECK ile yazılamaz, uygulama kontrol eder.
 - `router` kuralındaki model, mesajın görsel isteyip istemediğine bakar (ADR 0018). Metin modelidir ve yedeği olmaz, çünkü cevap vermezse mesaj zaten normal cevaplanır. Kural yoksa bakılmaz.
+- `conversation_summary` kuralındaki model, uzun sohbetin eski bölümünü özetler (ADR 0020). Metin modelidir ve yedeği olmaz, çünkü özet çıkmazsa sohbet özetsiz sürer. Sohbetin modeli başka bir firmanınsa özeti o model kendisi çıkarır. Kural yoksa özet çıkmaz.
 - `image` kuralına yalnızca görsel modeli yazılır ve yedeği olmaz. Diğer bütün kurallara yalnızca metin modeli yazılır, çünkü sohbet mesajları onlara düşer. Bunu da uygulama kontrol eder (`managed_rule.check_models`).
 
 ### `tbl_system_prompts` — sistem promptunun sürümleri
