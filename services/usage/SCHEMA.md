@@ -110,7 +110,8 @@ Her `message.completed`, `message.failed`, `model.tried`, `media.completed` ve `
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
 | `source` | text | hayır | Kaydın kaynağı: `chat` (sohbet cevabı), `media` (görsel, video) ya da `admin` (yöneticinin panelden yaptığı deneme ya da soru seti). |
-| `purpose` | text | evet | Yönetici kaydının nedeni: `try` (tek deneme) ya da `eval` (soru setinin bir sorusu) ya da `route` (mesajın görsel isteyip istemediğine ve görev türüne bakan küçük istek) ya da `summary` (uzun sohbetin özeti). Diğer kayıtlarda boştur. |
+| `purpose` | text | evet | Yönetici kaydının nedeni: `try` (tek deneme) ya da `eval` (soru setinin bir sorusu) ya da `route` (mesajın görsel isteyip istemediğine ve görev türüne bakan küçük istek) ya da `summary` (uzun sohbetin özeti) ya da `script` (ölçüm betiğinin isteği). Diğer kayıtlarda boştur. |
+| `run_name` | text | evet | Ölçümün adı. Yalnızca `purpose = script` iken doludur (CHECK). |
 | `ref_id` | uuid | hayır | Kaynaktaki kimlik: `chat` için `message_id`, `media` için iş kimliği, `admin` için denemenin kimliği. FK değildir. |
 | `workspace_id` | uuid | evet | İsteğin ait olduğu çalışma alanı. Ücretsiz deneme mesajında boştur. Hesap silinince "silinmiş hesap" sabitidir (bkz. [Hesap silme](#hesap-silme)). Yönetici denemesinde "yönetici" sabitidir (bkz. [Yönetici denemesi](#yönetici-denemesi)). FK değildir. |
 | `user_id` | uuid | evet | İsteği yapan kullanıcı. Ücretsiz deneme mesajında ve yönetici denemesinde boştur. Hesap silinince "silinmiş hesap" sabitidir. FK değildir. |
@@ -273,6 +274,8 @@ Yöneticinin başlattığı soru setinin her sorusu da böyle kaydedilir, `purpo
 Kullanıcının mesajı görsel istiyor mu diye küçük bir modele sorulan istek de buraya yazılır, `purpose` alanı `route` olur (ADR 0018). Yöneticinin isteği değildir, ama parasını platform öder. Her mesaj için bir tane olduğundan özette yalnızca tutarı ve token'ları toplanır. İstek, hata ve eksik tutar sayılarına girmez.
 
 Uzun sohbetin eski bölümünü özetleyen istekte `purpose` alanı `summary` olur (ADR 0020). O da kullanıcının isteği sayılmaz, istek ve hata sayılarına girmez. Tutarı yönlendirmeninkinden büyük olduğu için, tutarı öğrenilemeyen özet eksik tutar sayısına girer.
+
+Geliştiricinin bilgisayarında çalışan ölçüm betikleri LiteLLM'e doğrudan sorar. Harcamalarını ölçüm bitince `model` bildirir, `purpose` alanı `script` olur (#847). `run_name` hangi ölçüm olduğunu söyler. Bu istekler de yönetici denemesi sayılır.
 
 `workspace_id` boş bırakılmaz, yoksa denemeler özette misafirlerin satırına karışırdı. Onun yerine sabit bir "yönetici" kimliği yazılır: `eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee`. Silinmiş hesap sabiti gibi bu kimlik de gerçek bir alana ait değildir.
 

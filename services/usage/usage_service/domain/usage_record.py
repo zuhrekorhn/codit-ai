@@ -14,7 +14,8 @@ Unit = Literal["image", "video_second"]
 # Yöneticinin isteği tek deneme (try) ya da soru setinin bir sorusu (eval) olabilir.
 # route yöneticinin değildir: model servisi, kullanıcının mesajı görsel istiyor mu diye küçük bir
 # modele sormuştur. summary de böyledir: uzun sohbetin eski bölümü özetlenmiştir (ADR 0020).
-Purpose = Literal["try", "eval", "route", "summary"]
+# script, geliştiricinin bilgisayarındaki ölçüm betiğinin isteğidir.
+Purpose = Literal["try", "eval", "route", "summary", "script"]
 
 # Günlük özetin günü bu saate göre değişir.
 USAGE_TIMEZONE = ZoneInfo("Europe/Istanbul")
@@ -56,6 +57,8 @@ class UsageRecord:
     source: Source
     # Yalnızca source admin iken doludur.
     purpose: Purpose | None = None
+    # Ölçümün adı. Yalnızca purpose script iken doludur.
+    run_name: str | None = None
     ref_id: uuid.UUID
     workspace_id: uuid.UUID | None
     user_id: uuid.UUID | None

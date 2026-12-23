@@ -166,7 +166,7 @@ paths:
           description: >
             Yalnızca bu kişilerin kayıtları. admin panelden yapılan tek denemeleri, eval soru
             setlerinin sorularını, route mesajın görsel isteyip istemediğine bakan istekleri, summary
-            uzun sohbetlerin özetlerini getirir. Birden fazla değer için parametre tekrarlanır (origin=member&origin=trial). Özetteki
+            uzun sohbetlerin özetlerini, script ölçüm betiklerinin isteklerini getirir. Birden fazla değer için parametre tekrarlanır (origin=member&origin=trial). Özetteki
             failed_count ile aynı kayıtları görmek için member, trial ve deleted gönderilir.
           style: form
           explode: true
@@ -230,13 +230,13 @@ components:
 
     UsageOrigin:
       type: string
-      enum: [member, trial, deleted, admin, eval, route, summary]
+      enum: [member, trial, deleted, admin, eval, route, summary, script]
       description: >
         İsteği kim yaptı: üye (member), misafir (trial), hesabı silinmiş biri (deleted) ya da
         panelden deneme yapan yönetici (admin). eval, yöneticinin başlattığı soru setinin bir
         sorusudur. route, mesaj görsel istiyor mu diye küçük bir modele sorulan sorudur (ADR 0018).
         summary, uzun sohbetin eski bölümünü özetleyen istektir (ADR 0020). İkisinde de kimin
-        mesajı olduğu yazılmaz.
+        mesajı olduğu yazılmaz. script, geliştiricinin çalıştırdığı ölçüm betiğinin isteğidir.
 
     CostNote:
       type: string
@@ -256,7 +256,7 @@ components:
       properties:
         request_count: { type: integer, minimum: 0, description: "Kullanıcıların istek sayısı. Hata verenler dahil, yönetici denemeleri hariçtir." }
         failed_count: { type: integer, minimum: 0, description: request_count içindeki hata veren isteklerin sayısı. }
-        admin_count: { type: integer, minimum: 0, description: "Yönetici denemelerinin sayısı. Soru setlerinin soruları dahildir, route ve summary istekleri dahil değildir." }
+        admin_count: { type: integer, minimum: 0, description: "Yönetici denemelerinin sayısı. Soru setlerinin soruları ve ölçüm betiklerinin istekleri dahildir, route ve summary istekleri dahil değildir." }
         media_count: { type: integer, minimum: 0, description: "request_count içindeki tamamlanan görsel ve video isteklerinin sayısı. Hata verenler failed_count'tadır." }
         input_tokens: { type: integer, minimum: 0, description: Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. }
         output_tokens: { type: integer, minimum: 0, description: "Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. Token fiyatlı görselin görsel token'ları da buradadır, metin token'larıyla karışır." }

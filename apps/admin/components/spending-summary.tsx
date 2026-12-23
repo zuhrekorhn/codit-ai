@@ -92,7 +92,7 @@ function Parts({ totals }: { totals: UsageTotals }) {
     },
     {
       name: "Denemeler ve kontroller",
-      note: 'Paneldeki "Dene" düğmesi, soru setleri ve mesajın görsel isteyip istemediğine bakan küçük istekler',
+      note: 'Paneldeki "Dene" düğmesi, soru setleri, ölçüm betikleri, sohbet özetleri ve yönlendirme için sorulan küçük istekler',
       cost: admin,
     },
   ];

@@ -15,11 +15,11 @@ Gerçek modelle ölçtüm. 20.000, 40.000 ve 75.000 token'lık yapay sohbetlerin
 
 | | Tamamı | Özeti |
 | --- | --- | --- |
-| Doğru cevap | 62'de 58 | 62'de 58 |
+| Doğru cevap | 62'de 59 | 62'de 58 |
 | Soru başına giden token | yaklaşık 144.500 | yaklaşık 52.000 |
 | 31 sorunun tutarı | 5,60 dolar | 2,02 dolar |
 
-- Test özetli iki cevabı yanlış saymıştı. Okuyunca doğru olduklarını gördüm, çünkü kullanıcı o bilgileri sohbette gerçekten yazmıştı. Tablo düzeltilmiş halidir.
+- Test üç doğru cevabı yanlış saymıştı, ikisi özetli sohbetteydi. Tablo düzeltilmiş halidir. Ayrıntısı ve harcamanın dökümü [ölçüm raporunda](../olcumler/2026-12-23-uzun-sohbet-ozeti.md).
 - Özetli sohbet, tamamının bildiği bir bilgiyi bilemedi. Menüye konmayacak ürünü söyleyen tek cümle özete girmemişti.
 - Asıl akışı denerken bir özet, 48 sorudan yalnızca sonuncusunu anlattı. Aynı bölümü 44'er kez yeniden özetlettim, bir daha olmadı. Yine de böyle bir özeti artık kabul etmiyorum.
 - Sohbetler yapaydı ve yalnızca iki taneydi. Bu ölçüm büyük bir kalite kaybı olmadığını gösteriyor, küçük farkları gösteremez.

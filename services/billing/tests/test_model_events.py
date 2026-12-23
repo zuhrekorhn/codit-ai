@@ -54,7 +54,7 @@ async def test_yonlendirme_ve_ozet_yalnizca_sitenin_toplamina_eklenir(engine: As
     assert await _days(engine) == {spending_day(NOW): (905_000, 0, 0)}
 
 
-@pytest.mark.parametrize("purpose", ["try", "eval", None])
+@pytest.mark.parametrize("purpose", ["try", "eval", "script", None])
 async def test_yoneticinin_denemesi_kullanicilarin_sinirina_sayilmaz(
     engine: AsyncEngine, purpose: str | None
 ) -> None:

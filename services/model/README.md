@@ -177,6 +177,10 @@ Kullanılan sürüm cevabın son olayında döner, `chat` onu `message.*` olayı
 
 Tahminde metin için 500 token ayrılır. Bu paya sığmayan metin kaydedilemez.
 
+### Ölçüm betiklerinin harcaması
+
+Ölçüm betikleri LiteLLM'e doğrudan sorar, `model` onları görmez. Harcamaları kayda girsin diye betik isteklerini `model_service/record_script_requests.py` komutuna verir. Komut tutarı katalogdaki fiyatla hesaplar ve her istek için `model.tried` olayı yazar. Soru ve cevap metni almaz. Aynı istekleri iki kez vermek zararsızdır.
+
 ### Soru setini çalıştırmak
 
 Yönetici `POST /v1/admin/eval-runs` ile bir seti bir modele sordurur (#250). Uç yalnızca sınavı sıraya koyar. Soruları `model-worker` sorar, kodu `application/run_evals.py` dosyasındadır. En fazla 4 sınav birlikte yürür ve hepsi birden en fazla 10 soru sorar, çünkü sağlayıcının hız sınırını kullanıcılarla paylaşırlar.

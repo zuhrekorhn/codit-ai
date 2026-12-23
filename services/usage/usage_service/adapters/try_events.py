@@ -21,6 +21,7 @@ class _Tried(BaseModel):
     model_id: uuid.UUID
     # Alan sonradan eklendi, eski olayda yoktur.
     purpose: Purpose = "try"
+    run_name: str | None = None
     error_code: str | None
     finish_reason: FinishReason | None
     cost: Amount
