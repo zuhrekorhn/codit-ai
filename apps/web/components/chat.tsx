@@ -18,13 +18,14 @@ import { useCredits } from "@/lib/use-credits";
 import { useFollowBottom } from "@/lib/use-follow-bottom";
 import { type JumpTarget, useJumpToMessage } from "@/lib/use-jump-to-message";
 import { useOlderMessages } from "@/lib/use-older-messages";
+import { useImageSupport } from "@/lib/use-models";
 import { useSearchSupport } from "@/lib/use-search-choice";
 
 import { AttachmentTray } from "./attachment-tray";
 import { Composer, isTouchScreen } from "./composer";
 import { ContextRing } from "./context-ring";
 import { ImageChips, ImageEstimate, SearchOffChip, ToolsMenu } from "./image-mode";
-import { ClosedModelNote, ModelPicker } from "./model-picker";
+import { ClosedModelNote, ModelPicker, UnseenImagesNote } from "./model-picker";
 import { OlderMessages } from "./older-messages";
 import { SignupDialog } from "./signup-dialog";
 import { SpendingNotice } from "./spending-notice";
@@ -82,6 +83,7 @@ export function Chat(props: Props) {
   const { image, setImage, search, attachments } = chat;
   const hasImages = attachments.items.length > 0;
   const searchSupport = useSearchSupport(chat.model.modelId);
+  const imageSupport = useImageSupport(chat.model.modelId);
   const hasSearch = !isGuest && searchSupport !== "hidden";
   // Yeni sohbetin kimliği gelene kadar seçimleri kaydedecek yer yok.
   const isUnsaved = isBusy && !conversationId;
@@ -118,7 +120,7 @@ export function Chat(props: Props) {
 
   // Yazılan metin de yeni sohbete taşınır.
   function moveToNewChat(key: string) {
-    keepDraft(key, draft, null);
+    keepDraft(key, draft, null, { fileIds: attachments.fileIds });
     onNewChat?.();
   }
 
@@ -250,6 +252,12 @@ export function Chat(props: Props) {
           </p>
         )}
         {!rejected && <ClosedModelNote modelId={chat.model.modelId} />}
+        {hasImages && (
+          <UnseenImagesNote
+            modelId={chat.model.modelId}
+            onAuto={() => void chat.model.choose(null)}
+          />
+        )}
         <input
           ref={fileInputRef}
           type="file"
@@ -267,7 +275,11 @@ export function Chat(props: Props) {
           inputRef={inputRef}
           attachments={<AttachmentTray {...attachments} onRemove={attachments.remove} />}
           hasImages={hasImages}
-          isBlocked={attachments.isUploading || attachments.hasFailed}
+          isBlocked={
+            attachments.isUploading ||
+            attachments.hasFailed ||
+            (hasImages && imageSupport !== "ready")
+          }
           onPasteFiles={attach}
           value={draft}
           onChange={setDraft}

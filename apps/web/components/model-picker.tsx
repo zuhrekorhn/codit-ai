@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@codit/ui/components/dropdown-menu";
 
-import { useModelName, useModels } from "@/lib/use-models";
+import { useImageSupport, useModelName, useModels } from "@/lib/use-models";
 
 // Menüde otomatik seçimin değeri. Modellerin değeri kimlikleridir.
 const AUTO = "auto";
@@ -67,6 +67,33 @@ export function ModelPicker({ modelId, onChoose, isDisabled }: Props) {
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+type UnseenProps = { modelId: string | null; onAuto: () => void };
+
+// Mesajda görsel var ama seçili model onu okuyamıyor. Mesaj bu haliyle gönderilmez.
+export function UnseenImagesNote({ modelId, onAuto }: UnseenProps) {
+  const support = useImageSupport(modelId);
+  const name = useModelName(modelId);
+  if (support === "ready") return null;
+  return (
+    <p role="alert" className="mb-2 px-2 text-sm">
+      {support === "none" ? (
+        "Şu an görsel okuyabilen bir model yok. Göndermek için görselleri kaldır."
+      ) : (
+        <>
+          {name ?? "Seçili model"} görselleri okuyamıyor.{" "}
+          <button
+            type="button"
+            className="font-medium underline underline-offset-4"
+            onClick={onAuto}
+          >
+            Otomatik&apos;e geç
+          </button>
+        </>
+      )}
+    </p>
   );
 }
 

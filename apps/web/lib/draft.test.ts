@@ -7,7 +7,7 @@ afterEach(clearDraft);
 
 test("geri dönen görsel isteği ayarlarıyla birlikte kutuya gelir", () => {
   const image = { aspect: "portrait", quality: "low" } as const;
-  keepDraft("k1", "Kedi çiz", "c1", image);
+  keepDraft("k1", "Kedi çiz", "c1", { image });
 
   expect(takeDraft("c2")).toBeNull();
   expect(takeDraft("c1")).toMatchObject({ id: "k1", text: "Kedi çiz", image, shouldSend: false });

@@ -2,8 +2,9 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { SavedChat } from "@/lib/use-chat";
 import { ModelsProvider } from "@/lib/use-models";
-import { ANSWERING } from "@/test/models";
+import { ANSWERING, testModel } from "@/test/models";
 import { stubPage } from "@/test/page";
 import { stubServer } from "@/test/server";
 import { META, sse } from "@/test/sse";
@@ -44,11 +45,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function open(workspaceId: string | null = "w1") {
+const SEEING = { ...ANSWERING, can_see_images: true };
+const BLIND = testModel("kor", "Görmeyen model");
+
+function open(workspaceId: string | null = "w1", saved?: SavedChat, models = [SEEING, BLIND]) {
   const events = { onAsked: () => {}, onStarted: () => {}, onConsentRequired: () => {} };
   render(
-    <ModelsProvider first={[ANSWERING]}>
-      <Chat name="Ayşe" workspaceId={workspaceId} {...events} />
+    <ModelsProvider first={models}>
+      <Chat name="Ayşe" workspaceId={workspaceId} saved={saved} {...events} />
     </ModelsProvider>,
   );
 }
@@ -176,4 +180,43 @@ test("misafire kayıt penceresi açılır, yazdığı metin kaybolmaz", async ()
   expect(kept.text).toBe("Bu fotoğrafta ne var?");
   // Bu metin gönderilmemişti, girişten sonra da kendiliğinden gitmez.
   expect(kept.sendTo).toBeUndefined();
+});
+
+test("seçili model görsel okuyamıyorsa gönderilmeden söylenir, Otomatik'e geçilince gönderilir", async () => {
+  open("w1", { id: "c1", modelId: BLIND.id, olderCursor: null, turns: [], open: null });
+  await pick(photo());
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(
+    "Görmeyen model görselleri okuyamıyor.",
+  );
+  await vi.waitFor(() => expect(screen.queryByText(/Görsel yükleniyor/)).toBeNull());
+  expect(sendButton().disabled).toBe(true);
+
+  fireEvent.click(screen.getByRole("button", { name: "Otomatik'e geç" }));
+
+  expect(screen.queryByRole("alert")).toBeNull();
+  await isReady();
+});
+
+test("hiçbir model görsel okuyamıyorsa görselli mesaj gönderilmez", async () => {
+  open("w1", undefined, [BLIND]);
+  await pick(photo());
+
+  expect((await screen.findByRole("alert")).textContent).toMatch("görsel okuyabilen bir model yok");
+});
+
+test("kredisi yetmeyen mesajın görseli sayfa yenilenince de kutuda durur", async () => {
+  answer = () => Response.json({ code: "insufficient_credit" }, { status: 402 });
+  open();
+  await pick(photo());
+  write("Bu ne?");
+  await send();
+  await vi.waitFor(() => expect(box().value).toBe("Bu ne?"));
+
+  cleanup();
+  open();
+
+  expect(box().value).toBe("Bu ne?");
+  const shown = screen.getByRole<HTMLImageElement>("img", { name: "Görsel 1" });
+  expect(new URL(shown.src).pathname).toBe(`${FILES}/f1/content`);
 });

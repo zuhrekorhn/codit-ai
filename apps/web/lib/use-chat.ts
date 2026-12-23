@@ -165,7 +165,7 @@ export function useChat(
       if (isConsentRequired(event)) onConsentRequired();
       else if (event.type === "rejected") {
         if (workspaceId && isSpendingCode(event.code)) {
-          keepDraft(key, text, conversationId, image ?? undefined);
+          keepDraft(key, text, conversationId, { image: image ?? undefined, fileIds: attached });
         } else clearDraft();
       }
       // Kullanıcı bu arada yeni bir şey yazdıysa o da kaybolmaz.
@@ -187,6 +187,7 @@ export function useChat(
     else if (kept) {
       setDraft((now) => now || kept.text);
       if (kept.image) setImage(kept.image);
+      if (kept.fileIds) attachments.restore(kept.fileIds);
     }
   });
   useEffect(() => {
