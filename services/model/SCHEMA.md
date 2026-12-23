@@ -458,6 +458,14 @@ Kurallar:
 
 Her denemenin tutarı `model.tried` olayıyla `usage`'a gider (`purpose = eval`). Olay, cevabın kaydıyla aynı transaction'da yazılır. Harcama sınırları `MODEL_EVAL_RUN_LIMIT` ve `MODEL_EVAL_MONTHLY_LIMIT` ayarlarındadır. Varsayılanları 2 ve 10 dolardır.
 
+### `tbl_model_tries` — tek denemelerin tutarı
+
+Panelden yapılan tek denemeler de soru setlerinin aylık sınırına sayılır (karar 2026-12-23). Sınır dolunca yalnızca denemeler ve sınavlar durur, kullanıcılar etkilenmez. Bu tablo o ayın toplamı için gereken üç bilgiyi tutar: `id` denemenin kimliğidir (`model.tried` olayındaki `try_id`), `cost` tutarı (USD mikro-cent, sıfırdan büyük, CHECK), `tried_at` zamanıdır.
+
+- Sahte modelin denemesi yazılmaz. Tutarı öğrenilemeyen deneme de yazılmaz, izi `usage`'dadır.
+- Denemenin tutarı baştan bilinmez. Sınıra yer kaldıysa deneme geçer, bu yüzden sınır birkaç sent aşılabilir.
+- Satırı `model-worker` 62 gün sonra siler.
+
 ### `tbl_eval_readings` — kör okumalar
 
 İki sınavın cevaplarını model adını görmeden okuduğumda verdiğim kararlar burada başlar. `baseline_run_id` bugünkü seçenek, `challenger_run_id` onun yerine geçmesi düşünülen adaydır. İkisi de `tbl_eval_runs.id`'ye bağlıdır.
@@ -502,6 +510,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 | `tbl_eval_runs (created_at DESC, id DESC)` | "Son çalıştırmalar neler?" |
 | `tbl_eval_runs (created_at)`, yalnızca `status` değeri `queued` ya da `running` olanlar | "Sırada ya da yarıda kalmış sınav var mı?" (worker) |
 | `tbl_eval_answers (asked_at)` | "Bu ay sınavlara ne harcandı?" |
+| `tbl_model_tries (tried_at)` | "Bu ay tek denemelere ne harcandı?", "Eski satırlar hangileri?" |
 | `tbl_system_prompt_publications (id DESC)` (birincil anahtar bunu sağlar) | "Yayındaki sürüm hangisi?" |
 | `tbl_audit_logs (occurred_at, id)` | "Son yapılan işlemler neler?" |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |

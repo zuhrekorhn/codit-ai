@@ -173,7 +173,11 @@ def create_app(
     managed_models = SqlManagedModels(engine)
     app.include_router(models_router(BrowseModels(managed_models)))
     try_model = TryModel(
-        managed_models, admin_litellm, admin_litellm, admin_images, SqlTryEvents(engine)
+        managed_models,
+        admin_litellm,
+        admin_litellm,
+        admin_images,
+        SqlTryEvents(engine, settings.eval_monthly_limit),
     )
     manage_models = ManageModels(managed_models)
     app.include_router(admin_models_router(manage_models, try_model))

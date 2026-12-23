@@ -1,15 +1,17 @@
 """Denemelerin harcama olayları: model.tried, tbl_outbox'ta (ports/try_events.py)."""
 
 import logging
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from codit_platform.outbox import write_event
-from sqlalchemy import func, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from model_service.adapters.tables import outbox
+from model_service.adapters.eval_runs import read_spending
+from model_service.adapters.tables import model_tries, models, outbox
+from model_service.domain.eval_run import check_budget, month_start
 from model_service.domain.model_try import ModelTry
 
 logger = logging.getLogger(__name__)
@@ -17,14 +19,23 @@ logger = logging.getLogger(__name__)
 # Olay sonucu bu kadar bekler. Denemenin en uzun süresinden (try_model.py'deki süre sınırları)
 # uzun olmalı.
 RESULT_HOLD = timedelta(minutes=2)
+# Tutarlar yalnızca içinde bulunulan ay için okunur.
+TRIES_KEPT_FOR = timedelta(days=62)
 
 
 class SqlTryEvents:
-    def __init__(self, engine: AsyncEngine) -> None:
+    """monthly_limit soru setleriyle ortak aylık sınırdır, USD mikro-cent."""
+
+    def __init__(self, engine: AsyncEngine, monthly_limit: int) -> None:
         self._engine = engine
+        self._monthly_limit = monthly_limit
 
     async def start(self, attempt: ModelTry) -> None:
         async with AsyncSession(self._engine) as session, session.begin():
+            if await _is_real(session, attempt):
+                # Denemenin tutarı baştan bilinmez. Birkaç sent olduğu için yer kaldıysa geçer.
+                spending = await read_spending(session, month_start(datetime.now(UTC)))
+                check_budget(spending, 1, self._monthly_limit)
             await write_event(
                 session,
                 outbox,
@@ -50,11 +61,22 @@ class SqlTryEvents:
         try:
             async with AsyncSession(self._engine) as session, session.begin():
                 written = (await session.execute(query)).one_or_none() is not None
+                if attempt.cost and await _is_real(session, attempt):
+                    await session.execute(
+                        insert(model_tries).values(id=attempt.id, cost=attempt.cost)
+                    )
         except SQLAlchemyError:
             logger.exception("model.try_result_not_saved", extra={"try_id": str(attempt.id)})
             return
         if not written:
             logger.error("model.try_result_too_late", extra={"try_id": str(attempt.id)})
+
+
+async def _is_real(session: AsyncSession, attempt: ModelTry) -> bool:
+    """Sahte modelin tutarı gerçek para değildir."""
+    query = select(models.c.provider).where(models.c.id == attempt.model_id)
+    provider: str = (await session.execute(query)).scalar_one()
+    return provider != "fake"
 
 
 class SqlRouteEvents:

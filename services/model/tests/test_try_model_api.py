@@ -11,9 +11,9 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
-from sqlalchemy import Engine, create_engine, func, select, text, update
+from sqlalchemy import Engine, create_engine, func, insert, select, text, update
 
-from model_service.adapters.tables import models, outbox
+from model_service.adapters.tables import model_tries, models, outbox
 from model_service.seed import FAKE_MODEL_ID
 
 pytestmark = pytest.mark.usefixtures("seeded")
@@ -453,3 +453,62 @@ def test_litellme_ulasilamazsa_olay_yazilmaz(
     admin_client.post(TRY)
 
     assert _events(engine, ready=True) + _events(engine, ready=False) == []
+
+
+DOLLAR = 100_000_000
+
+
+def _spent(client: TestClient) -> int:
+    spent: int = client.get("/v1/admin/eval-sets").json()["budget"]["spent_this_month"]
+    return spent
+
+
+def _spend(engine: Engine, cost: int, *, months_ago: int = 0) -> None:
+    age = text(f"interval '{months_ago * 32} days'")
+    with engine.begin() as connection:
+        connection.execute(
+            insert(model_tries).values(id=uuid.uuid4(), cost=cost, tried_at=func.now() - age)
+        )
+
+
+def test_denemenin_tutari_aylik_harcamaya_eklenir(
+    admin_client: TestClient, litellm: FakeLiteLLM, empty_database_url: str
+) -> None:
+    _set(empty_database_url, provider="openai")
+    litellm.answer = _stream(MER, HABA, STOP, USAGE)
+
+    admin_client.post(TRY)
+
+    assert _spent(admin_client) == 81_000
+
+
+def test_aylik_sinir_dolunca_deneme_modele_gitmez(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine, empty_database_url: str
+) -> None:
+    _set(empty_database_url, provider="openai")
+    _spend(engine, 10 * DOLLAR)
+
+    response = admin_client.post(TRY)
+
+    assert (response.status_code, response.json()["code"]) == (422, "eval_budget_exceeded")
+    assert litellm.sent == []
+    assert _events(engine, ready=True) == _events(engine, ready=False) == []
+
+
+def test_gecen_ayin_denemeleri_bu_ayin_sinirindan_dusmez(
+    admin_client: TestClient, engine: Engine, empty_database_url: str
+) -> None:
+    _set(empty_database_url, provider="openai")
+    _spend(engine, 10 * DOLLAR, months_ago=1)
+
+    assert admin_client.post(TRY).status_code == 200
+
+
+def test_sahte_model_sinir_doluyken_de_denenir_ve_sayilmaz(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+) -> None:
+    litellm.answer = _stream(MER, HABA, STOP, USAGE)
+    _spend(engine, 10 * DOLLAR)
+
+    assert admin_client.post(TRY).status_code == 200
+    assert _spent(admin_client) == 10 * DOLLAR
