@@ -9,6 +9,8 @@ export const proxy = createProxy({
   refreshLogin,
   // Misafirin bot denetimi (Cloudflare Turnstile) kendi kutusunu bu adresten açar.
   frames: "https://challenges.cloudflare.com",
+  // Eklenen görselin yüklenmeden önceki önizlemesi.
+  images: "blob:",
 });
 
 // Next bu satırı derlerken okur, bu yüzden packages/bff'ten alınamaz.
