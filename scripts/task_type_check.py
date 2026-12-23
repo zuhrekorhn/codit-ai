@@ -18,17 +18,12 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
-from eval_run import LITELLM_URL, SETS, read_master_key
-from image_request_check import PROMPT, image_section
+from eval_run import LITELLM_URL, SETS, load_prompt, load_target, read_master_key
+from image_request_check import PROMPT, ask_router, image_section
+from meter import Meter
 from model_service.adapters.litellm import LiteLLMGateway
 from model_service.domain.completion import ChatMessage, ProviderError
-from model_service.domain.image_request import (
-    ANSWER_SCHEMA,
-    MAX_OUTPUT_TOKENS,
-    recent_messages,
-)
 from model_service.domain.task_type import TASK_SECTION, TASK_TYPES, read_task_type
 from task_type_rules import RULES_VERSION, guess_task_type
 
@@ -95,44 +90,36 @@ def report_wrong(cases: Sequence[Case], guesses: Sequence[str]) -> None:
             _say(f"  {case.id}  {case.accepted[0]} -> {guess}: {text}")
 
 
-async def ask_model(cases: Sequence[Case], model: str, effort: Any) -> list[str]:
+async def ask_model(cases: Sequence[Case], model: str, effort: str) -> list[str]:
     gateway = LiteLLMGateway(LITELLM_URL, read_master_key())
     limit = asyncio.Semaphore(PARALLEL)
     seconds: list[float] = []
-    tokens: Counter[str] = Counter()
+    target = load_target(model, effort, load_prompt(None))
+    system_prompt = f"{image_section(PROMPT)}\n\n{TASK_SECTION}"
 
     async def ask(case: Case) -> str:
         async with limit:
             started = time.monotonic()
             try:
-                answer, finished = await gateway.ask_json(
-                    model,
-                    f"{image_section(PROMPT)}\n\n{TASK_SECTION}",
-                    recent_messages(case.messages),
-                    MAX_OUTPUT_TOKENS,
-                    effort,
-                    ANSWER_SCHEMA,
-                )
+                answer = await ask_router(gateway, target, meter, system_prompt, case.messages)
                 seconds.append(time.monotonic() - started)
-                if finished.usage:
-                    tokens["giriş"] += finished.usage.input_tokens
-                    tokens["çıkış"] += finished.usage.output_tokens
                 return read_task_type(answer) or UNKNOWN
             except ProviderError as error:
                 _say(f"  {case.id} cevapsız: {type(error).__name__}")
                 return UNKNOWN
 
-    guesses = await asyncio.gather(*(ask(case) for case in cases))
+    with Meter(f"Görev türü denemesi, {target.code} {target.effort}") as meter:
+        guesses = await asyncio.gather(*(ask(case) for case in cases))
     await gateway.aclose()
     if seconds:
-        _say(f"Ortanca süre {statistics.median(seconds):.2f} sn, token: {dict(tokens)}")
+        _say(f"Ortanca süre {statistics.median(seconds):.2f} sn")
     return guesses
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", help="LiteLLM'deki model adı. Verilmezse kurallar ölçülür.")
-    parser.add_argument("--effort", choices=["none", "low", "medium"])
+    parser.add_argument("--model", help="modelin katalogdaki kodu. Verilmezse kurallar ölçülür.")
+    parser.add_argument("--effort", choices=["none", "low", "medium"], default="none")
     parser.add_argument("--seen", action="store_true", help="kuralların yazıldığı setlerde ölç")
     parser.add_argument("--wrong", action="store_true", help="yanlışları tek tek yaz")
     args = parser.parse_args()

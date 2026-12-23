@@ -4,7 +4,7 @@
     uv run python scripts/eval_judge.py gpt-6-1-terra_low_v6 gpt-6-2-sol_low_v6 \
         --set tr-tasks-v1 --judge gpt-6-luna --effort low
 
-GERÇEK MODELDE HER İSTEK ÜCRETLİDİR. Harcama sınırı eval_run.py ile ortaktır.
+GERÇEK MODELDE HER İSTEK ÜCRETLİDİR. Harcama --budget değerine gelince betik durur.
 
 Hakem her çifti iki kez görür, ikincisinde cevapların yeri değişir. İki seferde aynı cevabı
 seçmezse soru eşit sayılır, yoksa hep ilk cevabı beğenen bir hakem sonucu bozardı. Hakemin kararı
@@ -23,10 +23,10 @@ from typing import Any
 import httpx2
 from eval_run import (
     LITELLM_URL,
-    MICROCENTS_PER_DOLLAR,
     RESULTS,
     SILENCE_SECONDS,
     Question,
+    Target,
     ask_all,
     load_questions,
     load_target,
@@ -34,6 +34,7 @@ from eval_run import (
     read_master_key,
 )
 from eval_score import load_answers, load_readings, second_is_left
+from meter import LIMIT_DOLLARS, MICROCENTS_PER_DOLLAR, Meter
 from model_service.domain.system_prompt import SystemPrompt
 
 Pair = tuple[str, str]
@@ -125,6 +126,11 @@ def report(pair: Pair, judge: Mapping[str, str], human: Mapping[str, str], count
     )
 
 
+def judge_name(set_name: str, target: Target, pair: Pair) -> str:
+    """Puanlamanın paneldeki adı. Kayıttaki ad en fazla 80 harf olabilir."""
+    return f"Hakem {target.code}, {set_name}, {' / '.join(pair)}"[:80]
+
+
 async def run(args: argparse.Namespace) -> None:
     pair: Pair = (args.runs[0], args.runs[1])
     folder: Path = RESULTS / args.set
@@ -135,9 +141,10 @@ async def run(args: argparse.Namespace) -> None:
     output = RESULTS / f"{args.set}-judge" / f"{args.judge}_{args.effort}__{'__'.join(pair)}.jsonl"
     headers = {"Authorization": f"Bearer {read_master_key()}"}
     timeout = httpx2.Timeout(10, read=SILENCE_SECONDS)
+    limit = args.budget * MICROCENTS_PER_DOLLAR
     async with httpx2.AsyncClient(base_url=LITELLM_URL, headers=headers, timeout=timeout) as http:
-        budget = args.budget * MICROCENTS_PER_DOLLAR
-        await ask_all(http, target, asked, output, budget, args.parallel)
+        with Meter(judge_name(args.set, target, pair), limit) as meter:
+            await ask_all(http, target, asked, output, meter, args.parallel)
     lines = {line["id"]: line["answer"] for line in read_lines(output) if "error" not in line}
     readings = load_readings(folder / "readings.json").pairs.get("__".join(pair), {})
     text = report(pair, judged(lines), human_votes(pair, readings), len(asked) // 2)
@@ -153,7 +160,7 @@ def main() -> None:
     parser.add_argument("--set", default="tr-general-v1")
     parser.add_argument("--judge", required=True, help="hakem modelin katalogdaki kodu")
     parser.add_argument("--effort", required=True, choices=["none", "low", "medium", "high"])
-    parser.add_argument("--budget", type=int, default=10, help="toplam harcama sınırı, dolar")
+    parser.add_argument("--budget", type=int, default=LIMIT_DOLLARS, help="harcama sınırı, dolar")
     parser.add_argument("--parallel", type=int, default=5, help="aynı anda giden istek sayısı")
     asyncio.run(run(parser.parse_args()))
 

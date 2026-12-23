@@ -12,6 +12,7 @@ from typing import Any
 
 import httpx2
 import pytest
+from meter import Meter
 from model_service.domain.pricing import TokenPrice
 from model_service.domain.system_prompt import SystemPrompt
 
@@ -34,6 +35,7 @@ script = _load_script()
 PRICE = TokenPrice(100_000_000, 1_000_000_000, None, None, datetime(2026, 1, 1, tzinfo=UTC))
 TARGET = script.Target("gpt-x", "openai/gpt-x", PRICE, "low", SystemPrompt("v3", "Kısa yaz."))
 QUESTION = {"id": "own-1", "scoring": "blind", "source": "own", "prompt": "Merhaba"}
+MESSAGES = script.messages_for(QUESTION, TARGET)
 
 
 def _stream(*chunks: dict[str, Any]) -> httpx2.Response:
@@ -60,20 +62,21 @@ def _run(
     questions: list[dict[str, Any]],
     budget: int = 10**9,
 ) -> list[dict[str, Any]]:
+    meter = Meter("Deneme", budget, folder=tmp_path / "measurements", send=lambda _: None)
     output = tmp_path / "set" / "model_low.jsonl"
     target = TARGET
 
     async def ask() -> None:
         transport = httpx2.MockTransport(handler)
         async with httpx2.AsyncClient(base_url="http://litellm", transport=transport) as http:
-            await script.ask_all(http, target, questions, output, budget, parallel=1)
+            await script.ask_all(http, target, questions, output, meter, parallel=1)
 
     asyncio.run(ask())
     return list(script.read_lines(output))
 
 
 def test_istek_secilen_sistem_promptunu_ve_dusunme_ayarini_tasir() -> None:
-    body = script.request_body(QUESTION, TARGET)
+    body = script.request_body(MESSAGES, TARGET)
 
     assert body["messages"][0] == {"role": "system", "content": "Kısa yaz."}
     assert body["messages"][1] == {"role": "user", "content": "Merhaba"}
@@ -128,26 +131,28 @@ def test_yarida_kopan_cevap_en_pahali_haliyle_sayilir(tmp_path: Path) -> None:
     [line] = _run(tmp_path, lambda _: cut, [QUESTION])
 
     assert line["error"] == "unfinished"
-    assert line["cost"] == script.worst_cost(QUESTION, PRICE)
+    assert line["cost"] == script.worst_cost(MESSAGES, PRICE)
 
 
 def test_sinira_gelince_yeni_soru_sorulmaz(tmp_path: Path) -> None:
     questions = [{**QUESTION, "id": f"own-{number}"} for number in range(5)]
     # İlk isteğe ve ondan sonra en pahalı haliyle bir isteğe daha yer var, üçüncüye yok.
-    budget = script.worst_cost(QUESTION, PRICE) + 200_000
+    budget = script.worst_cost(MESSAGES, PRICE) + 200_000
 
     lines = _run(tmp_path, lambda _: _answer(), questions, budget)
 
     assert len(lines) == 2
 
 
-def test_onceki_sinavlarin_harcamasi_da_sinira_sayilir(tmp_path: Path) -> None:
-    other = tmp_path / "set" / "baska-model_low.jsonl"
-    other.parent.mkdir()
-    other.write_text(json.dumps({"id": "own-1", "cost": 900}) + "\n", encoding="utf-8")
+def test_yarim_kalan_sinavin_eski_harcamasi_da_sinira_sayilir(tmp_path: Path) -> None:
+    other = {**QUESTION, "id": "own-2"}
+    worst = script.worst_cost(MESSAGES, PRICE)
 
-    assert script.spent(tmp_path) == 900
-    assert _run(tmp_path, lambda _: _answer(), [QUESTION], budget=900) == []
+    _run(tmp_path, lambda _: _answer(), [QUESTION], budget=worst)
+    lines = _run(tmp_path, lambda _: _answer(), [QUESTION, other], budget=worst)
+
+    assert [line["id"] for line in lines] == ["own-1"]
+    assert script.spent(tmp_path) == 200_000
 
 
 def test_sahte_modelin_tutari_harcama_sayilmaz(tmp_path: Path) -> None:
