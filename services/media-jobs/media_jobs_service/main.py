@@ -25,11 +25,13 @@ from media_jobs_service.adapters.sql_job_results import SqlJobResults
 from media_jobs_service.adapters.sql_jobs import SqlJobs
 from media_jobs_service.adapters.sql_media_conversations import SqlMediaConversations
 from media_jobs_service.adapters.sql_stored_files import SqlStoredFiles
+from media_jobs_service.adapters.sql_uploads import SqlUploads
 from media_jobs_service.adapters.storage_pool import StoragePool
 from media_jobs_service.api.estimates import estimates_router
 from media_jobs_service.api.files import files_router
 from media_jobs_service.api.internal_conversations import internal_conversations_router
 from media_jobs_service.api.internal_jobs import internal_jobs_router
+from media_jobs_service.api.uploads import uploads_router
 from media_jobs_service.application.cancel_job import CancelJob
 from media_jobs_service.application.create_job import CreateJob, Limits
 from media_jobs_service.application.estimate_media import EstimateMedia
@@ -39,6 +41,7 @@ from media_jobs_service.application.list_conversations import ListMediaConversat
 from media_jobs_service.application.read_file import ReadFile
 from media_jobs_service.application.read_job import ReadJob
 from media_jobs_service.application.start_job import StartJob
+from media_jobs_service.application.upload_file import UploadFile
 from media_jobs_service.config import MediaJobsApiSettings
 from media_jobs_service.ports.image_provider import ImageProvider
 
@@ -160,6 +163,9 @@ def create_app(
         estimates_router(
             EstimateMedia(costs, BillingQuotes(billing), now=lambda: datetime.now(UTC))
         )
+    )
+    app.include_router(
+        uploads_router(UploadFile(SqlUploads(engine), files, cipher), settings.required_consents)
     )
     app.include_router(files_router(ReadFile(SqlStoredFiles(engine), files, cipher)))
     add_problem_handlers(app)

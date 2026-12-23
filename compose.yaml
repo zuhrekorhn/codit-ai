@@ -529,6 +529,8 @@ services:
       MEDIA_JOBS_STORAGE_ENDPOINT: http://storage:8333
       MEDIA_JOBS_STORAGE_ACCESS_KEY: ${MEDIA_JOBS_STORAGE_ACCESS_KEY:?.env dosyasında MEDIA_JOBS_STORAGE_ACCESS_KEY yok}
       MEDIA_JOBS_STORAGE_SECRET_KEY: ${MEDIA_JOBS_STORAGE_SECRET_KEY:?.env dosyasında MEDIA_JOBS_STORAGE_SECRET_KEY yok}
+      # Görsel yüklerken aranan onaylar. account ve chat'teki listenin aynısı.
+      REQUIRED_CONSENTS: *required-consents
       MEDIA_JOBS_MASTER_KEYS: ${MEDIA_JOBS_MASTER_KEYS:?.env dosyasında MEDIA_JOBS_MASTER_KEYS yok}
       MEDIA_JOBS_MAX_DOWNLOADS: ${MEDIA_JOBS_MAX_DOWNLOADS:-12}
       # Görseller LiteLLM'den istenir (--profile llm). Hangi modelin kullanılacağını model

@@ -1,9 +1,18 @@
 """media-jobs servisinin ayarları."""
 
-from typing import Literal
+from typing import Annotated, Any, Literal
 
 from codit_platform.config import KeycloakSettings, PlatformSettings
-from pydantic import AnyHttpUrl, Field, SecretStr
+from pydantic import AnyHttpUrl, BeforeValidator, Field, SecretStr, StringConstraints
+from pydantic_settings import NoDecode
+
+
+def _split(value: Any) -> Any:
+    return [item.strip() for item in value.split(",")] if isinstance(value, str) else value
+
+
+# Bir onay metni ve sürümü, ör. terms:v1.
+ConsentVersion = Annotated[str, StringConstraints(pattern=r"^[a-z_]+:\w+$")]
 
 
 class MediaJobsSettings(PlatformSettings):
@@ -59,6 +68,12 @@ class MediaJobsApiSettings(MediaJobsSettings, KeycloakSettings, StorageSettings)
     # modelleri cevap verir, hangisinin kullanılacağını görsel kuralı seçer.
     litellm_url: AnyHttpUrl
     litellm_key: SecretStr = Field(validation_alias="LITELLM_MEDIA_JOBS_KEY")
+    # Görsel yüklemek için token'da bulunması gereken onaylar. account ve chat ile aynı değeri okur
+    # (ADR 0013). Varsayılanı yok: unutulursa servis açılmasın.
+    # NoDecode: pydantic-settings listeyi JSON sanıp çözmeye çalışmasın.
+    required_consents: Annotated[frozenset[ConsentVersion], NoDecode, BeforeValidator(_split)] = (
+        Field(min_length=1, validation_alias="REQUIRED_CONSENTS")
+    )
     # Bu süreçte aynı anda üretilen en fazla görsel. Fazlası 503 alır, chat başka kopyayı dener.
     max_running: int = Field(default=10, gt=0, validation_alias="MEDIA_JOBS_MAX_RUNNING")
 
