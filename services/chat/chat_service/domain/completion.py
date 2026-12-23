@@ -2,7 +2,7 @@
 
 import dataclasses
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal, Self
 
@@ -15,6 +15,7 @@ FinishReason = Literal["stop", "length", "cancelled", "content_filter"]
 # arama şu an kapalı.
 SearchOff = Literal["credit", "model", "unavailable"]
 SearchStatus = Literal["started", "done", "failed"]
+ImageType = Literal["image/png", "image/jpeg", "image/webp"]
 # contracts/events/README.md, Hata kodları tablosu.
 FailureCode = Literal[
     "provider_error", "timeout", "model_unavailable", "connection_lost", "interrupted"
@@ -41,6 +42,14 @@ class Estimate:
     max_output_tokens: int
     selection: Selection
     web_search_off: SearchOff | None = None
+
+
+@dataclass(frozen=True)
+class LoadedImage:
+    """Modele gidecek görselin baytları. Log'a yazılmasın diye repr'de içerik yok."""
+
+    content_type: ImageType
+    content: bytes = field(repr=False)
 
 
 @dataclass(frozen=True)
