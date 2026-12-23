@@ -45,6 +45,21 @@ export function rejectedText(code: string, isGuest = false, isImage = false) {
   return text || REJECTED[code] || "Mesajın gönderilemedi. Biraz sonra yeniden dene.";
 }
 
+// Eklenen görsel yüklenemedi. Mesaj, görsel kaldırılmadan gönderilmez.
+const UPLOAD_FAILED: Record<string, string> = {
+  unsupported_file_type: "Bu dosya eklenemiyor. JPEG, PNG ya da WebP bir görsel seç.",
+  unreadable_image: "Bu görsel açılamadı. Dosya bozuk olabilir, başka bir görsel dene.",
+  file_too_large: "Bu görsel çok büyük. Daha küçük bir görsel seç.",
+  image_too_large: "Bu görsel çok büyük. Daha küçük bir görsel seç.",
+  too_many_uploads: "Kısa sürede çok fazla görsel yükledin. Bir saat sonra yeniden dene.",
+};
+
+export function uploadFailedText(code: string) {
+  const isSameText = ["unauthenticated", "consent_required", "consent_unverified"].includes(code);
+  if (isSameText) return rejectedText(code);
+  return UPLOAD_FAILED[code] ?? "Görsel yüklenemedi. Kaldırıp yeniden ekleyebilirsin.";
+}
+
 // Görsel kaydedildi ama oluşturulamadı. Ayrılan kredi geri döner, kullanıcıdan bir şey düşmez.
 // Sonucu bilinmeyen durumda kredi için bir şey söylenmez.
 export function imageFailedText(code: string) {

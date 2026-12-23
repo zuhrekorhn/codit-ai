@@ -6,6 +6,7 @@ import { type AnswerEvent, ask, cancel, follow, regenerate, type StartTrial } fr
 import { isSpendingCode } from "./credits";
 import { clearDraft, keepDraft, takeDraft } from "./draft";
 import { type Answer, isSuccessful, type OpenAnswer, type Turn } from "./turns";
+import { useAttachments } from "./use-attachments";
 import { useModelChoice } from "./use-model-choice";
 import { useSearchChoice } from "./use-search-choice";
 
@@ -35,12 +36,20 @@ export type ChatEvents = {
   startTrial?: StartTrial;
 };
 
+type Returned = {
+  key: string;
+  text: string;
+  code: string;
+  image?: ImageOptions;
+  attached?: string[];
+};
+
 type State = {
   conversationId: string | null;
   turns: Turn[];
   olderCursor: string | null;
   // Kaydedilmeden geri dönen soru.
-  rejected: { key: string; text: string; code: string; image?: ImageOptions } | null;
+  rejected: Returned | null;
   // Hazırlanan cevabın kimliği. Sunucudan gelen ilk bilgiyle belli olur.
   openId: string | null;
   stop: "idle" | "asked" | "failed";
@@ -51,7 +60,7 @@ const NOT_ANSWERING = { openId: null, stop: "idle" } as const;
 
 type Action =
   | { type: "older"; older: SavedMessages }
-  | { type: "asked"; key: string; text: string; image: ImageOptions | null }
+  | { type: "asked"; key: string; text: string; image: ImageOptions | null; attached: string[] }
   // key: hangi soru. requestKey: isteğin Idempotency-Key'i.
   | { type: "regenerating"; key: string; requestKey: string }
   | { type: "stop"; stop: "asked" | "failed"; openId?: string }
@@ -74,6 +83,7 @@ export function useChat(
   const [draft, setDraft] = useState("");
   // Görsel modu açıkken ayarları. Mod kapatılana kadar açık kalır.
   const [image, setImage] = useState<ImageOptions | null>(null);
+  const attachments = useAttachments(workspaceId);
   const model = useModelChoice(workspaceId, state.conversationId, saved?.modelId ?? null);
   const search = useSearchChoice(workspaceId, state.conversationId, saved?.isSearchOn ?? true);
   const isBusy = state.turns.some(({ answer }) => !isSettled(answer));
@@ -110,18 +120,28 @@ export function useChat(
 
   async function send() {
     const text = draft.trim();
-    if (!text || isBusy) return;
+    const { fileIds } = attachments;
+    if ((!text && fileIds.length === 0) || isBusy) return;
     // Geri dönen soru değiştirilmeden gönderilirse anahtarı aynı kalır. İlk istek aslında
     // ulaşmışsa sunucu bunu anlar ve ikinci bir cevap üretmez.
     const { rejected } = state;
-    const isSame = rejected?.text === text && sameImage(rejected.image ?? null, image);
+    const isSame =
+      rejected?.text === text &&
+      sameImage(rejected.image ?? null, image) &&
+      (rejected.attached ?? []).join() === fileIds.join();
     const key = isSame ? rejected.key : crypto.randomUUID();
     setDraft("");
-    await submit(text, key, image);
+    attachments.clear();
+    await submit(text, key, image, fileIds);
   }
 
-  async function submit(text: string, key: string, image: ImageOptions | null) {
-    dispatch({ type: "asked", key, text, image });
+  async function submit(
+    text: string,
+    key: string,
+    image: ImageOptions | null,
+    attached: string[] = [],
+  ) {
+    dispatch({ type: "asked", key, text, image, attached });
     onAsked();
     await Promise.all([model.whenSaved(), search.whenSaved()]);
     const { conversationId } = state;
@@ -131,6 +151,7 @@ export function useChat(
       modelId: model.modelId,
       isSearchOn: search.isOn,
       text,
+      fileIds: attached,
       key,
       ...(image ? { image } : {}),
     };
@@ -149,7 +170,8 @@ export function useChat(
       }
       // Kullanıcı bu arada yeni bir şey yazdıysa o da kaybolmaz.
       if (event.type === "rejected") {
-        setDraft((later) => (later ? `${text}\n\n${later}` : text));
+        setDraft((later) => (later && text ? `${text}\n\n${later}` : text || later));
+        attachments.restore(attached);
         if (image) setImage(image);
       }
     }
@@ -206,6 +228,7 @@ export function useChat(
     setDraft: changeDraft,
     image,
     setImage,
+    attachments,
     isBusy,
     canStop,
     send,
@@ -239,10 +262,16 @@ function reduce(state: State, action: Action): State {
     return { ...state, turns: [...turns, ...state.turns], olderCursor };
   }
   if (action.type === "asked") {
-    const { key, text, image } = action;
+    const { key, text, image, attached } = action;
     const turn: Turn = image
       ? { key, question: text, image, answer: generating(image), variants: 1 }
-      : { key, question: text, answer: THINKING, variants: 1 };
+      : {
+          key,
+          question: text,
+          ...(attached.length > 0 ? { attached } : {}),
+          answer: THINKING,
+          variants: 1,
+        };
     return { ...state, ...NOT_ANSWERING, turns: [...state.turns, turn], rejected: null };
   }
   if (action.type === "regenerating") {
@@ -290,12 +319,12 @@ function reduce(state: State, action: Action): State {
         const turns = updated(state.turns, key, (turn) => restored(turn, event.code, true));
         return { ...state, ...NOT_ANSWERING, turns };
       }
-      const text = rejected?.question ?? "";
+      const { question: text = "", image, attached } = rejected ?? {};
       return {
         ...state,
         ...NOT_ANSWERING,
         turns: state.turns.filter((turn) => turn.key !== key),
-        rejected: { key, text, code: event.code },
+        rejected: { key, text, code: event.code, image, attached },
       };
     }
     default:

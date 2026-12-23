@@ -14,6 +14,8 @@ export type Question = {
   // Yeni sohbette web araması açık mı? Misafirde hep açıktır, ona sorulmaz.
   isSearchOn: boolean;
   text: string;
+  // Mesaja eklenen görsellerin dosyaları. Yalnızca üyede vardır. Metin boş olabilir.
+  fileIds?: string[];
   // Görsel isteği. Yalnızca üye görsel ister, metin modeli seçimi görselde kullanılmaz.
   image?: ImageOptions;
   // Her sorunun kendi anahtarı. Aynı anahtarla tekrar gönderilen soru ikinci bir cevap üretmez.
@@ -24,8 +26,10 @@ type Options = { signal: AbortSignal };
 type StreamOptions = Options & { parseAs: "stream" };
 
 export function postQuestion(question: Question, options: StreamOptions) {
-  const { workspaceId, conversationId, modelId, isSearchOn, text, key } = question;
-  const body = { content: [{ type: "text" as const, text }] };
+  const { workspaceId, conversationId, modelId, isSearchOn, text, fileIds = [], key } = question;
+  const written = [{ type: "text" as const, text }];
+  const images = fileIds.map((file_id) => ({ type: "image" as const, file_id }));
+  const body = { content: [...(text ? written : []), ...images] };
   const header = { "Idempotency-Key": key };
   if (workspaceId && conversationId) {
     const path = { workspace_id: workspaceId, conversation_id: conversationId };
@@ -45,11 +49,15 @@ export function postQuestion(question: Question, options: StreamOptions) {
     const path = { conversation_id: conversationId };
     return browserClient().POST("/v1/trial/conversations/{conversation_id}/messages", {
       ...options,
-      body,
+      body: { content: written },
       params: { path, header },
     });
   }
-  return browserClient().POST("/v1/trial/conversations", { ...options, body, params: { header } });
+  return browserClient().POST("/v1/trial/conversations", {
+    ...options,
+    body: { content: written },
+    params: { header },
+  });
 }
 
 // Görsel isteği akmaz: bekleyen görsel cevabı JSON olarak döner (201).

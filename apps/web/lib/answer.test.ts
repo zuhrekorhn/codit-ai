@@ -413,3 +413,15 @@ test("cevabı yolda kaybolan isteğin anahtarı değişmez", async () => {
   ]);
   expect(requests.map(({ key }) => key)).toEqual(["k1", "k1"]);
 });
+
+test("eklenen görseller metinden sonra, metin yoksa tek başına gider", async () => {
+  replies = [new Response(null, { status: 404 }), new Response(null, { status: 404 })];
+
+  await collect(ask({ ...QUESTION, fileIds: ["f1", "f2"] }));
+  await collect(ask({ ...QUESTION, text: "", fileIds: ["f1"] }));
+
+  const [both, onlyImage] = requests.map(({ body }) => JSON.parse(body).content);
+  const image = (file_id: string) => ({ type: "image", file_id });
+  expect(both).toEqual([{ type: "text", text: "Merhaba" }, image("f1"), image("f2")]);
+  expect(onlyImage).toEqual([image("f1")]);
+});
