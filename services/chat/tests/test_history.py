@@ -1,16 +1,22 @@
 """Modele gidecek geçmişin kayıtlı sıralardan hazırlanması."""
 
+import uuid
+
 import pytest
 
 from chat_service.domain.content import Content, TextPart
 from chat_service.domain.history import (
+    ATTACHED_NOTE,
     IMAGE_NOTE,
     Answer,
+    AttachedImage,
     HistoryMessage,
     MessageStatus,
     Turn,
     build_history,
     is_successful,
+    past_messages,
+    without_images,
 )
 from chat_service.domain.image import ImageOptions
 
@@ -161,3 +167,78 @@ def test_yaziyla_istenen_gorselin_tarifi_notla_birlikte_girer() -> None:
     history = build_history([Turn(_text("Kedi çiz"), (drawn,), image=SQUARE)], _text("Güzel"))
 
     assert history[1] == _assistant(f"{IMAGE_NOTE}\n[Görselin tarifi: Karda oturan kedi]")
+
+
+def _photos(count: int = 1) -> tuple[AttachedImage, ...]:
+    return tuple(AttachedImage(uuid.uuid4(), 640, 480) for _ in range(count))
+
+
+def _asked(photos: tuple[AttachedImage, ...], text: str = "Bu ne?") -> Turn:
+    return Turn(_text(text), (_answer("Kedi"),), attached=photos)
+
+
+def test_eklenen_gorsel_sonraki_sorularda_da_gider() -> None:
+    old, new = _photos(), _photos(2)
+
+    history = build_history([_asked(old)], _text("Ya bunlar?"), new)
+
+    assert history == [
+        HistoryMessage("user", _text("Bu ne?"), old),
+        _assistant("Kedi"),
+        HistoryMessage("user", _text("Ya bunlar?"), new),
+    ]
+
+
+def test_metinsiz_gorsel_de_gider() -> None:
+    old, new = _photos(), _photos()
+
+    history = build_history([Turn((), (_answer("Kedi"),), attached=old)], (), new)
+
+    assert (history[0], history[2]) == (
+        HistoryMessage("user", (), old),
+        HistoryMessage("user", (), new),
+    )
+
+
+def test_cevapsiz_sorunun_gorseli_nota_doner() -> None:
+    previous = [
+        Turn(_text("Bu ne?"), (_answer("", status="failed"),), attached=_photos()),
+        Turn((), (), attached=_photos()),
+    ]
+    note = f"\n\n{ATTACHED_NOTE}"
+    new = _photos()
+
+    history = build_history(previous, (), new)
+
+    assert history == [HistoryMessage("user", _text("Bu ne?", note, f"\n\n{ATTACHED_NOTE}"), new)]
+
+
+@pytest.mark.parametrize(
+    ("turns", "kept"),
+    [(9, 9), (10, 5), (14, 9), (15, 5)],
+    ids=["10 görsel", "11 görsel", "15 görsel", "16 görsel"],
+)
+def test_sinir_asilinca_en_eski_bes_gorsel_birden_nota_doner(turns: int, kept: int) -> None:
+    new = _photos()
+
+    history = build_history([_asked(_photos()) for _ in range(turns)], _text("Ya bu?"), new)
+
+    asked = history[:-1:2]
+    assert [bool(message.attached) for message in asked] == [False] * (turns - kept) + [True] * kept
+    assert history[-1].attached == new
+    if kept < turns:
+        assert history[0] == _user("Bu ne?", f"\n\n{ATTACHED_NOTE}")
+
+
+def test_bir_mesajin_gorselleri_birlikte_cikar() -> None:
+    new = _photos(5)
+
+    history = build_history([_asked(_photos(1)), _asked(_photos(5))], _text("Ya bunlar?"), new)
+
+    assert [len(message.attached) for message in history] == [0, 0, 0, 0, 5]
+
+
+def test_gorsel_kabul_etmeyen_istekte_yalnizca_notlar_vardir() -> None:
+    history = without_images(past_messages([_asked(_photos(2))]))
+
+    assert history == [_user("Bu ne?", f"\n\n{ATTACHED_NOTE}"), _assistant("Kedi")]

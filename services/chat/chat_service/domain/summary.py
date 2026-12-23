@@ -9,11 +9,13 @@ from dataclasses import dataclass
 
 from chat_service.domain.content import Content
 from chat_service.domain.history import (
+    AttachedImage,
     HistoryMessage,
     Turn,
     build_history,
     current_answer,
     past_messages,
+    without_images,
 )
 
 # Modele gidecek sohbet bunu aşınca hazır özetler kullanılmaya başlar (yaklaşık 144.000 token).
@@ -21,6 +23,8 @@ USE_AT_BYTES = 475_000
 # model her mesaja metninin yanında 10 token, yani 20 bayt sayar. Burada sayılmasaydı çok kısa
 # mesajlı sohbette model eski mesajları özet devreye girmeden atardı.
 MESSAGE_BYTES = 20
+# model ekli görseli 3.000 token, yani 6.000 bayt sayar (ADR 0021).
+IMAGE_BYTES = 6_000
 # Özetler bundan sonra sessizce hazırlanır. model en eski mesajları, web araması açıkken bu hesapla
 # yaklaşık 494 KB'ta atmaya başlıyor. Sınırda hazırlansaydı araya giren uzun mesaj onları attırırdı.
 PREPARE_AT_BYTES = 365_000
@@ -73,14 +77,17 @@ class Prompt:
 
 
 def build_prompt(
-    turns: Sequence[Turn], question: Content, sections: Sequence[SummarySection]
+    turns: Sequence[Turn],
+    question: Content,
+    sections: Sequence[SummarySection],
+    attached: tuple[AttachedImage, ...] = (),
 ) -> Prompt:
     """sections eskiden yeniye ve aralıksızdır. turns sohbetin birinci sırasından başlar."""
     active = [section for section in sections if section.is_active]
-    prompt = _prompt(turns, question, active)
+    prompt = _prompt(turns, question, active, attached)
     if len(active) == len(sections) or _size(prompt) <= USE_AT_BYTES:
         return prompt
-    ready = _prompt(turns, question, sections)
+    ready = _prompt(turns, question, sections, attached)
     return Prompt(ready.messages, ready.summary, activates_to=sections[-1].to_seq)
 
 
@@ -113,7 +120,7 @@ def sections_to_summarize(
         return []
     sizes = [_turns_size([turn]) for turn in turns]
     return [
-        Section(first, last, tuple(past_messages(turns[first - 1 : last])))
+        Section(first, last, tuple(without_images(past_messages(turns[first - 1 : last]))))
         for first, last in section_ranges(sizes, start)
     ]
 
@@ -142,14 +149,22 @@ def _turns_size(turns: Sequence[Turn]) -> int:
 
 
 def _messages_size(messages: Sequence[HistoryMessage]) -> int:
-    return sum(MESSAGE_BYTES + _bytes(_text(message.content)) for message in messages)
+    return sum(
+        MESSAGE_BYTES + _bytes(_text(message.content)) + IMAGE_BYTES * len(message.attached)
+        for message in messages
+    )
 
 
-def _prompt(turns: Sequence[Turn], question: Content, sections: Sequence[SummarySection]) -> Prompt:
+def _prompt(
+    turns: Sequence[Turn],
+    question: Content,
+    sections: Sequence[SummarySection],
+    attached: tuple[AttachedImage, ...],
+) -> Prompt:
     if not sections:
-        return Prompt(tuple(build_history(turns, question)))
+        return Prompt(tuple(build_history(turns, question, attached)))
     recent = turns[sections[-1].to_seq :]
-    return Prompt(tuple(build_history(recent, question)), _summary(turns, sections))
+    return Prompt(tuple(build_history(recent, question, attached)), _summary(turns, sections))
 
 
 def _size(prompt: Prompt) -> int:

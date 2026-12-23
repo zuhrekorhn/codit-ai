@@ -241,7 +241,9 @@ class SendMessage:
             owner,
             _Place(conversation_id, None, seq, variant),
             # Sıranın önceki sürümleri modele gitmez, yalnızca sorusu gider.
-            await self._history.prompt(owner, conversation_id, previous, turn.question),
+            await self._history.prompt(
+                owner, conversation_id, previous, turn.question, turn.attached
+            ),
             state.preference,
             _Request(_request_id(owner, key), key, retry_of),
             save=lambda answer_id, selection, reservation_id: self._conversations.add_version(
