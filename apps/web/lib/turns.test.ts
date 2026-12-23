@@ -122,3 +122,13 @@ test("metni olmayan görsel, dosyası varsa başarılıdır", () => {
   expect(isSuccessful(done!.answer)).toBe(true);
   expect(isSuccessful(empty!.answer)).toBe(false);
 });
+
+test("soruya eklenen görseller sırasıyla soruda kalır", () => {
+  const files = [{ file_id: "f2" }, { file_id: "f1" }];
+  const answer = message({ id: "c1", seq: 1, role: "assistant", content: text("Bir kedi.") });
+
+  const [turn] = toTurns([answer, { ...question(1), files }]).turns;
+
+  expect(turn?.attached).toEqual(["f2", "f1"]);
+  expect(turn?.answer.image).toBeUndefined();
+});
