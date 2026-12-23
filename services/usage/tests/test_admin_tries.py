@@ -81,6 +81,20 @@ async def test_gorsel_istegi_kontrolunun_tutari_toplanir_ama_sayilmaz(
     assert set(counts) == {(0, 0, 0)}
 
 
+async def test_sohbet_ozetinin_tutari_toplanir_ama_istek_sayilmaz(
+    engine: AsyncEngine, make_event: Callable[..., bytes]
+) -> None:
+    await _process(engine, make_event(ANSWERED, purpose="summary", cost=70))
+    await _process(engine, make_event(TIMEOUT, purpose="summary"))
+
+    days = await _rows(engine, usage_daily)
+    assert sum(day.total_cost for day in days) == sum(day.platform_cost for day in days) == 70
+    counts = [(day.request_count, day.failed_count) for day in days]
+    assert set(counts) == {(0, 0)}
+    # Özet yönlendirmeden pahalıdır, tutarı öğrenilemeyen özet panelde eksik görünmeli.
+    assert sum(day.unknown_cost_count for day in days) == 1
+
+
 async def test_tahmini_sayili_denemenin_tutari_tahmindir(
     engine: AsyncEngine, make_event: Callable[..., bytes]
 ) -> None:

@@ -44,6 +44,8 @@ Her olay iki kısımdan oluşur:
 
 `model`, `model.tried` olayını modele istek gitmeden önce giden kutusuna yazar ve sonuç gelene kadar en fazla 2 dakika bekletir. `model` o arada çökerse olay `interrupted` koduyla ve `cost_unknown` notuyla gider. Bu yüzden `occurred_at` denemenin başladığı andır.
 
+Uzun sohbetin özetinde de olay önce yazılır (`purpose = summary`). Mesajın görsel isteyip istemediğine bakan istekte ise olay sonuç gelince yazılır, çünkü önce yazmak her mesajı biraz geciktirirdi.
+
 ### Planlanan, henüz dinleyeni olmayanlar
 
 Şu olaylar ilk mimaride yazılmıştı ama şu an hiçbir servis bunlara ihtiyaç duymuyor. Dinleyen bir servis çıktığında şemaları yazılır ve yukarıdaki listeye taşınır:

@@ -100,7 +100,8 @@ usage_records = Table(
         name="admin",
     ),
     CheckConstraint(
-        "(source = 'admin') = (purpose IS NOT NULL) AND purpose IN ('try', 'eval', 'route')",
+        "(source = 'admin') = (purpose IS NOT NULL)"
+        " AND purpose IN ('try', 'eval', 'route', 'summary')",
         name="purpose",
     ),
     CheckConstraint("status = 'failed' OR model_id IS NOT NULL", name="model"),
@@ -192,7 +193,12 @@ usage_daily = Table(
         "LEAST(cacheable_input_tokens, cached_input_tokens, cache_write_tokens) >= 0",
         name="cache_tokens",
     ),
-    CheckConstraint("unknown_cost_count <= request_count", name="unknown_cost_count"),
+    # Sohbet özeti istek sayılmaz ama tutarı eksik kalabilir, o yüzden yönetici satırı ayrıdır.
+    CheckConstraint(
+        "unknown_cost_count <= request_count"
+        f" OR workspace_id IS NOT DISTINCT FROM '{ADMIN_WORKSPACE_ID}'",
+        name="unknown_cost_count",
+    ),
     CheckConstraint(
         "media_count >= 0 AND media_count <= request_count - failed_count", name="media_count"
     ),

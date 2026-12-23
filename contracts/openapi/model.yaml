@@ -876,6 +876,8 @@ paths:
           görselin parasını ödetebilirdi.
         - router kuralındaki model, mesajın görsel isteyip istemediğine bakar (routeMessage). Metin
           modelidir ve yedeği olmaz. Kural yoksa mesajlara bakılmaz.
+        - conversation_summary kuralındaki model, uzun sohbetin eski bölümünü özetler
+          (summarizeConversation). Metin modelidir ve yedeği olmaz. Kural yoksa özet çıkmaz.
         - Diğer bütün kurallara, default ve trial dahil, yalnızca metin modeli yazılır,
           çünkü sohbet mesajları bu kurallara düşer.
 
@@ -1333,6 +1335,54 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /internal/completions/summarize:
+    post:
+      operationId: summarizeConversation
+      summary: Sohbetin eski bir bölümünü özetler (yalnızca chat)
+      description: >
+        Uzun sohbetin eski bölümü modele aynen gitmez, yerine buradan alınan özet gider (ADR 0020).
+        chat her çağrıda yaklaşık 10.000 token'lık bir bölüm gönderir. Bölümler birbirinden
+        bağımsız özetlenir, önceki özet gönderilmez.
+
+        Özeti conversation_summary kuralındaki model çıkarır. model_id başka bir firmanın
+        modeliyse mesajlar o firmaya gitmesin diye özeti model_id'nin kendisi çıkarır.
+        Kural yoksa özellik kapalıdır, model çağrılmaz ve summary null döner.
+
+        Özet yarıda kesildiyse, boş geldiyse ya da model 90 saniyede cevap vermediyse 503 döner.
+        chat özeti yazmaz ve sohbet tam geçmişle sürer.
+
+        Tutar model.tried olayıyla bildirilir (purpose summary), kullanıcıdan alınmaz. Her çağrı
+        ayrıca ücretlidir, chat bu ucu kendiliğinden tekrar denemez.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model_id, messages]
+              properties:
+                model_id: { type: string, format: uuid, description: Sohbetin son cevabını yazan model. }
+                messages:
+                  type: array
+                  minItems: 1
+                  description: "Bölümün mesajları, eskiden yeniye. History'den farkı son mesajın asistanın olabilmesidir."
+                  items: { $ref: "#/components/schemas/HistoryMessage" }
+      responses:
+        "200":
+          description: Özet.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [summary]
+                properties:
+                  summary: { type: [string, "null"], minLength: 1, description: "Kural yoksa null." }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
   /internal/completions:
     post:
@@ -2571,19 +2621,21 @@ components:
         için yer kalmıyorsa yalnızca sığacak kadarı çıkar. Son soru her zaman kalır. Çıkan mesajlar silinmez,
         yalnızca modele gitmez.
       minItems: 1
-      items:
-        type: object
-        required: [role, content]
-        properties:
-          role: { type: string, enum: [user, assistant] }
-          content:
-            type: array
-            items:
-              type: object
-              required: [type, text]
-              properties:
-                type: { type: string, const: text }
-                text: { type: string }
+      items: { $ref: "#/components/schemas/HistoryMessage" }
+
+    HistoryMessage:
+      type: object
+      required: [role, content]
+      properties:
+        role: { type: string, enum: [user, assistant] }
+        content:
+          type: array
+          items:
+            type: object
+            required: [type, text]
+            properties:
+              type: { type: string, const: text }
+              text: { type: string }
 
     Selection:
       type: object

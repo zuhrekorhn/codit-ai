@@ -52,7 +52,7 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | media-jobs → model (katalog ve birim fiyat) | HTTP, senkron |
 | model → LiteLLM | HTTP (OpenAI formatı). Web araması açık cevap `/v1/responses`, kapalı olan `/v1/chat/completions` ucundan geçer (ADR 0017) |
 | `message.completed`, `message.failed` → billing, usage | Olay |
-| `model.tried` (yöneticinin denemesi) → usage | Olay |
+| `model.tried` (yöneticinin denemesi, görsel isteği kontrolü ve sohbet özeti) → usage | Olay |
 | `user.registered` → chat (anonim sohbet hesaba bağlanır) | Olay |
 | chat → media-jobs (görsel isteği: önce yer ayırma, mesajlar yazılınca metinle başlatma) | HTTP, senkron (sonuç olayla gelir) |
 | `media.completed`, `media.failed` → chat, billing, usage | Olay |

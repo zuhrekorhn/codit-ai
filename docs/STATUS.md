@@ -407,14 +407,15 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Mesajın hangi türden iş istediğini tahmin etmeyi ölçtüm (#242). Kelimelere bakan kurallar yetersiz çıktı, GPT-6 Luna iyi sonuç verdi. Canlıda tahmini Luna ile kaydedeceğim (#348).
 - Mesajın görev türünü canlıda kaydetmeye başladım (#348). Luna'ya zaten sorulan görsel sorusuyla aynı istekte soruyorum, model seçimi değişmiyor. Bu isteğin harcaması günlük frene sayılmıyor, onu ayrı bir iş olarak açtım (#804).
 - Web araması açık mesajların cevap alamadığını gördüm ve düzelttim (#807). `model`'in LiteLLM anahtarına arama ucunun iznini yazmayı unutmuşum. Artık servisin çağırdığı bir uç izinli listede yoksa test kırmızı oluyor.
-- Uzun sohbeti özetlemeyi (#347) ertelememeye karar verdim ve planını bitirdim. Gerçek modelle ölçtüm, özetli sohbet baştaki bilgileri unutmadı. Kodunu henüz yazmadım, işi altı parçaya böldüm (#823-#828). Sırada #823 var.
+- Uzun sohbeti özetlemeyi (#347) ertelememeye karar verdim ve planını bitirdim. Gerçek modelle ölçtüm, özetli sohbet baştaki bilgileri unutmadı. Kodunu henüz yazmadım, işi altı parçaya böldüm (#823-#828).
 - Analitik sayfasını kişi başına cevap süresi olmadan kapattım (#335).
 - Kenar çubuğundaki arama artık mesajların içine de bakıyor (#800). Sonuca basınca sohbet o mesajda açılıyor. 250 soruluk bir sohbette masaüstünde ve telefon boyutunda denedim.
 - Mesajların içinde aramanın ucunu yazdım (#812). 10.000 mesaja bakmak en çok 2 saniye sürüyor, bu yüzden ayrı bir indeks açmadım.
 - Uzun sohbette reddedilen mesajın kartı artık mesajın değil sohbetin uzun olduğunu söylüyor (#810).
 - OpenAI anahtarı panelden girildi ve LiteLLM onunla çalışıyor, yeniden başlatıp denedim (#747). `.env` dosyasındaki `OPENAI_API_KEY` satırını sildim ve gerçek bir mesajla yeniden denedim. Sağlayıcılar sayfasının bütün işleri bitti (#336, #740).
 - Yöneticiler sayfasını (#305) alan adı alınana kadar erteledim, çünkü yakında ikinci bir yöneticiye ihtiyacım yok. Önce e-posta doğrulamayı (#329), sonra iki adımlı girişi (#306) yapacağım.
-- Panel denemelerinin ve soru setlerinin harcama sınırı kullanıcıların günlük sınırından ayrı olacak. Kullanıcıların sınırına yalnızca yönlendiricinin harcaması eklenecek (#804).
+- Panel denemelerinin ve soru setlerinin harcama sınırı kullanıcıların günlük sınırından ayrı olacak. Kullanıcıların sınırına yalnızca yönlendiricinin ve sohbet özetinin harcaması eklenecek (#804).
+- Uzun sohbeti özetlemenin sözleşmesini ve kararını yazdım (#823, ADR 0020). `usage` özetin harcamasını ayrı bir nedenle kaydedebiliyor ve istek saymıyor. Özetleyen kod henüz yok, onu #824'te yazacağım.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

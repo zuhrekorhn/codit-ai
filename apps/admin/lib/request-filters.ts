@@ -20,6 +20,7 @@ export const PEOPLE: { key: string; name: string; value: Origin[] }[] = [
   { key: "yonetici", name: "Yönetici denemeleri", value: ["admin"] },
   { key: "soru-seti", name: "Soru setleri", value: ["eval"] },
   { key: "yonlendirme", name: "Görsel isteği kontrolleri", value: ["route"] },
+  { key: "ozet", name: "Sohbet özetleri", value: ["summary"] },
 ];
 
 // Model süzgecinin "sahte modeller hariç" değeri. Diğer değerleri modelin kimliğidir.
