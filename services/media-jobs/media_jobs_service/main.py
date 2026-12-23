@@ -30,9 +30,11 @@ from media_jobs_service.adapters.storage_pool import StoragePool
 from media_jobs_service.api.estimates import estimates_router
 from media_jobs_service.api.files import files_router
 from media_jobs_service.api.internal_conversations import internal_conversations_router
+from media_jobs_service.api.internal_files import internal_files_router
 from media_jobs_service.api.internal_jobs import internal_jobs_router
 from media_jobs_service.api.uploads import uploads_router
 from media_jobs_service.application.cancel_job import CancelJob
+from media_jobs_service.application.check_files import CheckFiles
 from media_jobs_service.application.create_job import CreateJob, Limits
 from media_jobs_service.application.estimate_media import EstimateMedia
 from media_jobs_service.application.image_generation import GenerationParts, GeneratorLimits
@@ -164,10 +166,13 @@ def create_app(
             EstimateMedia(costs, BillingQuotes(billing), now=lambda: datetime.now(UTC))
         )
     )
+    uploads = SqlUploads(engine)
     app.include_router(
-        uploads_router(UploadFile(SqlUploads(engine), files, cipher), settings.required_consents)
+        uploads_router(UploadFile(uploads, files, cipher), settings.required_consents)
     )
-    app.include_router(files_router(ReadFile(SqlStoredFiles(engine), files, cipher)))
+    read_file = ReadFile(SqlStoredFiles(engine), files, cipher)
+    app.include_router(files_router(read_file))
+    app.include_router(internal_files_router(CheckFiles(uploads), read_file))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app

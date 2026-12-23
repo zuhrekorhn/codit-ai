@@ -14,7 +14,7 @@ import pytest
 
 from model_service.adapters.litellm import LiteLLMGateway
 from model_service.domain.completion import Finished, ProviderError, StreamPart, TextChunk
-from model_service.domain.message import ChatMessage
+from model_service.domain.message import ChatMessage, InputImage
 from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
 
@@ -82,6 +82,23 @@ async def _read(
         return [part async for part in stream]
 
 
+async def test_gorsel_metinden_once_ve_yuksek_ayrintiyla_gider() -> None:
+    litellm = FakeLiteLLM(m=Body(_sse(STOP, USAGE, DONE)))
+    photo = InputImage(640, 480, "image/jpeg", "QUJD")
+    messages = [ChatMessage("user", "Bu ne?", (photo,)), ChatMessage("user", "", (photo,))]
+
+    async with aclosing(litellm.gateway().stream("m", "Kısa yaz.", messages, 100, None)) as stream:
+        [part async for part in stream]
+
+    image = {"url": "data:image/jpeg;base64,QUJD", "detail": "high"}
+    _, asked, wordless = json.loads(litellm.requests[0].content)["messages"]
+    assert asked["content"] == [
+        {"type": "image_url", "image_url": image},
+        {"type": "text", "text": "Bu ne?"},
+    ]
+    assert wordless["content"] == [{"type": "image_url", "image_url": image}]
+
+
 async def _answer(*parts: bytes | Exception) -> Sequence[StreamPart]:
     return await _read(FakeLiteLLM(m=Body(*parts)).gateway())
 
@@ -113,6 +130,7 @@ async def test_ayar_yokken_istek_yalnizca_modeli_gecmisi_ve_siniri_tasir() -> No
         "max_tokens": 100,
         "stream": True,
         "stream_options": {"include_usage": True},
+        "store": False,
     }
 
 

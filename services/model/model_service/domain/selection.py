@@ -29,6 +29,9 @@ SearchOff = Literal["credit", "model", "unavailable"]
 # Bir cevabın süre sınırı (services/chat/SCHEMA.md). Bu süre içinde başlayacak zam da
 # hesaba katılır, çünkü cevap isteği o zamdan sonra gelebilir.
 COMPLETION_DEADLINE = timedelta(minutes=5)
+# Görselin token'ı ölçülmüş firmalar (ADR 0021). Yeni bir firma eklenmeden önce
+# scripts/image_input_check.py onunla da çalıştırılır.
+MEASURED_IMAGE_PROVIDERS = frozenset({"openai"})
 # Tutar sınırı yüzünden cevap bundan kısa kalacaksa istek reddedilir.
 SHORTEST_OUTPUT_TOKENS = 1_000
 # Görev türü hiç sorulmadı.
@@ -37,6 +40,10 @@ NO_CLASSIFIER = "none"
 
 class ModelNotAvailableError(Exception):
     """Elle seçilen model katalogda yok ya da aktif bir metin modeli değil."""
+
+
+class ModelCannotSeeImagesError(Exception):
+    """Son mesajda görsel var ama kullanılabilecek model görsel okuyamıyor."""
 
 
 class CostLimitTooLowError(Exception):
@@ -63,6 +70,8 @@ class CatalogModel:
     prices: tuple[TokenPrice, ...]
     # Katalogda web_search yeteneği açık mı? Fiyata ayrıca bakılır (searches).
     can_search: bool = False
+    # Katalogda vision yeteneği açık mı? Firmaya ayrıca bakılır (sees).
+    has_vision: bool = False
 
 
 @dataclass(frozen=True)
@@ -155,6 +164,24 @@ def searches(model: CatalogModel, prices: Iterable[TokenPrice]) -> bool:
     return model.can_search and all(price.web_search_per_call is not None for price in prices)
 
 
+def sees(model: CatalogModel) -> bool:
+    """Model görsel okuyabilir mi? Görselin tutarını bilmediğim firmada okuyamaz sayılır."""
+    return model.has_vision and model.provider in MEASURED_IMAGE_PROVIDERS
+
+
+def _for_images(rule: RoutingRule, messages: Sequence[ChatMessage]) -> RoutingRule:
+    """Son mesajda görsel varsa kuralda yalnızca görsel okuyabilen modeller kalır.
+
+    Eski mesajlardaki görsel modeli değiştirmez. Okuyamayan model onun yerinde not görür.
+    """
+    if not messages[-1].images:
+        return rule
+    seeing = [model for model in (rule.primary, rule.fallback) if model and sees(model)]
+    if not seeing:
+        raise ModelCannotSeeImagesError
+    return RoutingRule(seeing[0], seeing[1] if len(seeing) > 1 else None)
+
+
 def _candidate(model: CatalogModel | None, now: datetime, *, web_search: bool) -> _Candidate | None:
     if model is None or not is_selectable(model):
         return None
@@ -186,6 +213,7 @@ def estimate(
     web_search kullanıcının aramayı istediğini söyler. Arama tutara ya da bağlam penceresine
     sığmıyorsa istek reddedilmez, cevap aramasız hesaplanır.
     """
+    rule = _for_images(rule, messages)
     primary = _candidate(rule.primary, now, web_search=web_search)
     if primary is None:
         raise RoutingUnavailableError

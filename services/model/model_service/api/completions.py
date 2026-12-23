@@ -39,11 +39,12 @@ from model_service.domain.completion import (
 )
 from model_service.domain.extra_cost import CostNote
 from model_service.domain.history import ContextTooLongError
-from model_service.domain.message import ChatMessage, Role
+from model_service.domain.message import ChatMessage, ImageType, InputImage, Role
 from model_service.domain.selection import (
     NO_CLASSIFIER,
     AnswerLimits,
     CostLimitTooLowError,
+    ModelCannotSeeImagesError,
     ModelNotAvailableError,
     ReasoningEffort,
     RoutingUnavailableError,
@@ -66,12 +67,45 @@ class TextPart(BaseModel):
     text: str
 
 
-class HistoryMessage(BaseModel):
+class ImagePart(BaseModel):
+    type: Literal["image"]
+    width: Annotated[int, Field(ge=1)]
+    height: Annotated[int, Field(ge=1)]
+    content_type: ImageType | None
+    data: Annotated[str | None, Field(repr=False)]
+
+    @field_validator("data")
+    @classmethod
+    def _has_type(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if value is not None and info.data.get("content_type") is None:
+            raise ValueError("content_type is required with data")
+        return value
+
+
+class TextMessage(BaseModel):
+    """Yalnızca metin. Yönlendirme ve özet görselin kendisini almaz."""
+
     role: Role
     content: list[TextPart]
 
     def to_domain(self) -> ChatMessage:
         return ChatMessage(self.role, "".join(part.text for part in self.content))
+
+
+class HistoryMessage(BaseModel):
+    role: Role
+    content: list[Annotated[TextPart | ImagePart, Field(discriminator="type")]]
+
+    def to_domain(self) -> ChatMessage:
+        return ChatMessage(
+            self.role,
+            "".join(part.text for part in self.content if isinstance(part, TextPart)),
+            tuple(
+                InputImage(part.width, part.height, part.content_type, part.data)
+                for part in self.content
+                if isinstance(part, ImagePart)
+            ),
+        )
 
 
 class EstimateRequest(BaseModel):
@@ -307,6 +341,8 @@ def estimate_router(estimate_completion: EstimateCompletion) -> APIRouter:
             )
         except ModelNotAvailableError:
             raise ProblemError(422, "model_not_available") from None
+        except ModelCannotSeeImagesError:
+            raise ProblemError(422, "model_cannot_see_images") from None
         except CostLimitTooLowError:
             raise ProblemError(422, "cost_limit_too_low") from None
         except ContextTooLongError:
@@ -321,7 +357,7 @@ def estimate_router(estimate_completion: EstimateCompletion) -> APIRouter:
 
 
 class RouteRequestBody(BaseModel):
-    messages: Annotated[list[HistoryMessage], Field(min_length=1)]
+    messages: Annotated[list[TextMessage], Field(min_length=1)]
 
 
 class RouteBody(BaseModel):
@@ -348,7 +384,7 @@ def route_router(route_message: RouteMessage) -> APIRouter:
 
 class SummarizeRequest(BaseModel):
     model_id: uuid.UUID
-    messages: Annotated[list[HistoryMessage], Field(min_length=1)]
+    messages: Annotated[list[TextMessage], Field(min_length=1)]
 
 
 class SummaryBody(BaseModel):

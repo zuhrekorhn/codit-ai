@@ -18,7 +18,7 @@ import pytest
 from codit_platform.db import create_engine
 from httpx2 import ASGITransport, AsyncClient
 from jsonschema import Draft202012Validator
-from media_rows import job_row
+from media_rows import job_row, upload_row
 from referencing import Registry, Resource
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -828,6 +828,18 @@ async def test_eski_isi_olan_sohbet_listelenir_yenisi_listelenmez(
     await job_row(engine, workspace_id, conversation_id=uuid.uuid4())
 
     assert await _listed(chat) == [(str(old), str(workspace_id))]
+
+
+async def test_yalnizca_yuklenen_gorseli_olan_sohbet_de_listelenir(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    # Gönderilmeyen yüklemenin sohbeti yoktur, 24 saat sonra kendisi silinir.
+    workspace_id, conversation_id = uuid.uuid4(), uuid.uuid4()
+    age = datetime.now(UTC) - datetime(2026, 12, 19, tzinfo=UTC)
+    await upload_row(engine, workspace_id, conversation_id=conversation_id, age=age)
+    await upload_row(engine, workspace_id, age=age)
+
+    assert await _listed(chat) == [(str(conversation_id), str(workspace_id))]
 
 
 async def test_silinen_sohbet_ve_silinen_hesap_listelenmez(

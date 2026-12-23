@@ -32,7 +32,7 @@ from model_service.domain.completion import (
 )
 from model_service.domain.extra_cost import ExtraCost, average_thinking
 from model_service.domain.history import fitted
-from model_service.domain.message import ChatMessage
+from model_service.domain.message import ChatMessage, readable
 from model_service.domain.pricing import TokenPrice, price_at
 from model_service.domain.selection import (
     COMPLETION_DEADLINE,
@@ -40,6 +40,7 @@ from model_service.domain.selection import (
     ReasoningEffort,
     RoutingUnavailableError,
     searches,
+    sees,
 )
 from model_service.domain.spending import CompletionSpending
 from model_service.domain.system_prompt import SystemPrompt, with_search
@@ -124,6 +125,7 @@ class _Candidate:
     price: TokenPrice
     system_prompt: SystemPrompt
     max_searches: int
+    messages: Sequence[ChatMessage]
 
 
 class CreateCompletion:
@@ -222,6 +224,7 @@ def _candidate(
         price,
         with_search(prompt, now) if can_search else prompt,
         MAX_SEARCHES if can_search else 0,
+        readable(request.messages, can_see=sees(model)),
     )
 
 
@@ -380,7 +383,7 @@ class Completion:
         stream = self._gateway.stream(
             candidate.gateway_model_name,
             candidate.system_prompt.text,
-            self._request.messages,
+            candidate.messages,
             candidate.max_output_tokens,
             candidate.reasoning_effort,
             candidate.max_searches,
@@ -513,9 +516,10 @@ class Completion:
         self._add_search(self._extra, candidate, input_tokens)
 
     def _count(self, candidate: _Candidate) -> TokenUsage:
-        messages = (message.text for message in self._request.messages)
-        sent = (candidate.system_prompt.text, *messages)
-        return count_interrupted(sent, self._text, self._search.billed)
+        messages = candidate.messages
+        sent = (candidate.system_prompt.text, *(message.text for message in messages))
+        images = sum(image.measured_tokens for message in messages for image in message.images)
+        return count_interrupted(sent, self._text, self._search.billed, images)
 
     def _fallback_from(self, candidate: _Candidate) -> uuid.UUID | None:
         primary = self._candidates[0]

@@ -109,6 +109,7 @@ def _has_extra_token_prices(amounts: PriceAmounts) -> bool:
 
 # Modelin internette aramasını açan yetenek (ADR 0017).
 WEB_SEARCH = "web_search"
+VISION = "vision"
 # Aramayı sağlayıcının kendi aracı yapar, bugün yalnızca OpenAI'ınki bağlı.
 SEARCH_PROVIDERS: frozenset[Provider] = frozenset({"openai"})
 
