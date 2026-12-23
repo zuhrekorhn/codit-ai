@@ -151,6 +151,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/files/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Yüklenen görseller mesaja eklenebilir mi (yalnızca chat)
+         * @description chat, görselli mesaj için yer ayırmadan önce buraya sorar (ADR 0021). Uç hiçbir şeyi değiştirmez, tekrarı zararsızdır.
+         *     Yalnızca eklenebilen dosyalar döner. Bir dosya bu çalışma alanınınsa, kullanıcı yüklediyse, silinmediyse, henüz bir sohbete bağlanmadıysa ve 12 saatten yeniyse eklenebilir. İstenen bir dosya cevapta yoksa chat mesajı reddeder. Nedeni bilerek söylenmez.
+         *     Bağlama bu uçta yapılmaz. chat mesajı yazınca conversation.files_attached olayını yayınlar, dosyaya sohbetin kimliğini o olay yazdırır.
+         */
+        post: operations["checkFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/workspaces/{workspace_id}/files/{file_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Görselin baytları, modele gönderilmek için (yalnızca chat)
+         * @description chat sohbetteki görselleri cevap üretilirken buradan okur (ADR 0021). Dosya o çalışma alanının değilse, silinmişse ya da açılamıyorsa 404 döner. Depoya ulaşılamazsa 503 döner.
+         */
+        get: operations["readFileForAnswer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{workspace_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mesaja eklenecek görseli yükler
+         * @description Gövde dosyanın kendisidir, form değildir. Tür dosyanın ilk baytlarından bulunur, isteğin Content-Type başlığına güvenilmez. JPEG, PNG ve WebP kabul edilir, hareketli görsel kabul edilmez. Dosya en fazla 5 MB (5.242.880 bayt), kenarı en fazla 4096 piksel olabilir.
+         *     Konum, cihaz ve tarih bilgileri (EXIF, XMP) dosyadan silinir, dosya şifreli saklanır. Mesaja eklenmeyen dosya 24 saat sonra silinir (ADR 0021).
+         *     Idempotency-Key istenmez. Tekrarlanan istek para harcatmaz, yalnızca ikinci bir dosya bırakır ve o da 24 saat sonra silinir.
+         *     Hatalar: 413 file_too_large, 415 unsupported_file_type, 422 unreadable_image (dosya bozuk), 422 image_too_large (kenarı 4096 pikselden uzun), 429 too_many_uploads (çalışma alanı bir saatte 60 görsel yükledi). Zorunlu onaylar verilmediyse 403 consent_required döner.
+         */
+        post: operations["uploadFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{workspace_id}/files/{file_id}/content": {
         parameters: {
             query?: never;
@@ -299,6 +371,14 @@ export interface components {
             started_at: string | null;
             /** Format: date-time */
             finished_at: string | null;
+        };
+        UploadedFile: {
+            /** Format: uuid */
+            file_id: string;
+            /** @description Piksel. */
+            width: number;
+            /** @description Piksel. */
+            height: number;
         };
         MediaEstimate: {
             /** Format: uuid */
@@ -464,6 +544,26 @@ export interface components {
         /** @description Kaynağın durumu bu işleme izin vermiyor ya da aynı Idempotency-Key ile istek hâlâ sürüyor. */
         Conflict: {
             headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Zorunlu onaylardan biri eksik ya da metnin eski sürümüne verilmiş (consent_required). Arayüz onay ekranını açar, bkz. README.md. */
+        ConsentRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Hız sınırı, deneme hakkı ya da günlük harcama sınırı doldu. */
+        RateLimited: {
+            headers: {
+                /** @description Kaç saniye sonra yeniden denenebileceği. rate_limited ve günlük harcama freninin kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) ve ücretsiz kullanım için fazla pahalı mesajda (free_message_too_expensive) gelmez. */
+                "Retry-After"?: number;
                 [name: string]: unknown;
             };
             content: {
@@ -671,6 +771,123 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    checkFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    workspace_id: string;
+                    file_ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Eklenebilen dosyalar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["UploadedFile"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    readFileForAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dosyanın baytları. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    uploadFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Görsel yüklendi. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadedFile"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ConsentRequired"];
+            404: components["responses"]["NotFound"];
+            /** @description file_too_large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description unsupported_file_type. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
