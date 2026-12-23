@@ -132,6 +132,8 @@ uv run python scripts/image_request_check.py --model gpt-6-luna --effort low
 
 `low` ayarında bırakıyorum.
 
+23 Aralık 2026'da sete altı cümle daha ekledim, set 166 cümle oldu. Hepsinin öncesinde kullanıcının görsel eklediği bir mesaj var (ADR 0021). Dördü o görsel hakkında soru soruyor, ikisi yeni bir görsel istiyor. Yeni cümleleri ikişer kez sordum, 12 kararın hepsi doğruydu. Kural metni değişmediği için setin kalanını yeniden sormadım.
+
 ## Kazanma kuralı ne kadar güvenilir
 
 Kuralı sınavdan sonra rakamla denedim.

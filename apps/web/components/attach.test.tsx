@@ -220,3 +220,18 @@ test("kredisi yetmeyen mesajın görseli sayfa yenilenince de kutuda durur", asy
   const shown = screen.getByRole<HTMLImageElement>("img", { name: "Görsel 1" });
   expect(new URL(shown.src).pathname).toBe(`${FILES}/f1/content`);
 });
+
+test("sürüklenen görsel bırakılınca eklenir, sürüklenen yazıya dokunulmaz", async () => {
+  open();
+  const drag = (types: string[]) => ({ dataTransfer: { types, files: [photo()] } });
+
+  fireEvent.dragOver(document.body, drag(["text/plain"]));
+  expect(screen.queryByText("Görseli buraya bırak")).toBeNull();
+
+  fireEvent.dragOver(document.body, drag(["Files"]));
+  expect(screen.getByText("Görseli buraya bırak")).toBeDefined();
+  await act(async () => void fireEvent.drop(document.body, drag(["Files"])));
+
+  expect(screen.queryByText("Görseli buraya bırak")).toBeNull();
+  expect(screen.getByRole("list", { name: "Eklenen görseller" }).children).toHaveLength(1);
+});

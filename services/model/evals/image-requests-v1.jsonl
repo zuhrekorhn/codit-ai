@@ -158,3 +158,9 @@
 {"draws": false, "history": ["dalda oturan rengarenk bir kuş çiz", "{IMG}"], "message": "o resimdeki kuşun türü ne olabilir sence", "mentions": []}
 {"draws": false, "history": [], "message": "proje takvimi için gantt şeması lazım, metin olarak yeter", "mentions": []}
 {"draws": false, "history": ["arkadaşım için doğum günü kartı görseli yap", "{IMG}"], "message": "harika, bunu arkadaşıma nasıl gönderirim", "mentions": []}
+{"draws": false, "history": ["bu tabloda ne yazıyor\n\n{ATTACHED}", "Tabloda üç şehrin nüfusu var: Ankara, İzmir ve Bursa."], "message": "ikinci satırı da açıklar mısın", "mentions": []}
+{"draws": false, "history": ["bu çiçeğin adı ne\n\n{ATTACHED}", "Bu bir lavanta."], "message": "fotoğraftaki saksı ona küçük mü geliyor", "mentions": []}
+{"draws": false, "history": ["bu fotoğraf nasıl olmuş\n\n{ATTACHED}", "Işığı güzel, arka plan biraz karışık."], "message": "sence arka planı nasıl düzeltirim", "mentions": []}
+{"draws": false, "history": ["{ATTACHED}", "Fotoğrafta denize bakan bir balkon görüyorum."], "message": "bunun altına kısa bir açıklama yaz", "mentions": []}
+{"draws": true, "history": ["bu köpeğin cinsi ne\n\n{ATTACHED}", "Bir golden retriever."], "message": "şimdi bana uzayda uçan bir astronot köpek çiz", "mentions": ["astronot"]}
+{"draws": true, "history": ["bu binayı tanıyor musun\n\n{ATTACHED}", "Bu Galata Kulesi."], "message": "galata kulesinin suluboya bir resmini yap", "mentions": ["galata"]}

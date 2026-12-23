@@ -186,7 +186,7 @@ Sayfaya başka bir adresten betik, görsel ya da yazı tipi ekleyeceksem önce o
 
 ## Mesaja görsel ekleme
 
-1. Görsel "+" menüsünden seçilir ya da kutuya yapıştırılır. Bir mesaja en fazla 5 görsel eklenir.
+1. Görsel "+" menüsünden seçilir, kutuya yapıştırılır ya da pencereye sürüklenip bırakılır. Bir mesaja en fazla 5 görsel eklenir.
 2. Tarayıcı görseli önce küçültür (`lib/shrink-image.ts`). Fotoğraf her zaman yeniden çizilir. Yoksa `media-jobs` yön bilgisini sildiği için telefonda çekilen fotoğraf yan dururdu.
 3. Görsel seçilince hemen yüklenir (`lib/use-attachments.ts`). Mesajla yalnızca dosyanın kimliği gider. Yükleme bitmeden Gönder açılmaz.
 4. Gönderilemeyen mesajın görselleri kutuya geri döner ve yeniden yüklenmez.
