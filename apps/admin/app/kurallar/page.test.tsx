@@ -59,13 +59,14 @@ test("her kural kendi kartında durur, yalnızca aktif metin modelleri seçilebi
   const names = within(screen.getByRole("main"))
     .getAllByRole("heading", { level: 2 })
     .map((heading) => heading.textContent);
-  // Görselin kuralları henüz açılmadıysa da kartları görünür.
+  // Görselin ve özetin kuralları henüz açılmadıysa da kartları görünür.
   expect(names).toEqual([
     "Otomatik seçim",
     "Ücretsiz deneme",
     "ozel_is",
     "Görsel",
     "Görsel isteği kontrolü",
+    "Uzun sohbet özeti",
   ]);
   const first = within(screen.getByRole("form", { name: "Otomatik seçim" }));
   const options = [...first.getByLabelText<HTMLSelectElement>("Model").options];
@@ -126,7 +127,12 @@ test("görselin kuralında yalnızca aktif görsel modelleri seçilebilir", asyn
   const names = within(screen.getByRole("main"))
     .getAllByRole("heading", { level: 2 })
     .map((heading) => heading.textContent);
-  expect(names).toEqual(["Otomatik seçim", "Görsel", "Görsel isteği kontrolü"]);
+  expect(names).toEqual([
+    "Otomatik seçim",
+    "Görsel",
+    "Görsel isteği kontrolü",
+    "Uzun sohbet özeti",
+  ]);
   const image = within(screen.getByRole("form", { name: "Görsel" }));
   const options = [...image.getByLabelText<HTMLSelectElement>("Model").options];
   expect(options.map((option) => option.textContent)).toEqual(["Görsel"]);

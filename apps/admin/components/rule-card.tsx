@@ -6,8 +6,9 @@ import { type SubmitEvent, useState } from "react";
 import type { AdminModel, RoutingRule } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
+import { deleteRule } from "@/lib/delete-rule";
 import type { Failure } from "@/lib/failure";
-import { IMAGE_RULE, ROUTER_RULE, ruleText } from "@/lib/rule-text";
+import { IMAGE_RULE, ROUTER_RULE, SUMMARY_RULE, ruleText } from "@/lib/rule-text";
 import { saveRule } from "@/lib/save-rule";
 
 import { Card } from "./card";
@@ -24,10 +25,14 @@ export function RuleCard({ rule, models }: Props) {
   const router = useRouter();
   const { name, note } = ruleText(rule.task_type);
   const [chosen, setChosen] = useState<Models>(rule);
-  const [result, setResult] = useState<"saving" | "saved" | Failure | null>(null);
-  const hasFallback = rule.task_type !== IMAGE_RULE && rule.task_type !== ROUTER_RULE;
+  const [result, setResult] = useState<"saving" | "saved" | "closing" | "closed" | Failure | null>(
+    null,
+  );
+  const hasFallback = ![IMAGE_RULE, ROUTER_RULE, SUMMARY_RULE].includes(rule.task_type);
 
-  const isSaving = result === "saving";
+  // Özet kapatılabilir, sohbetler o zaman özetsiz sürer.
+  const canClose = rule.task_type === SUMMARY_RULE && rule.primary_model_id !== null;
+  const isSaving = result === "saving" || result === "closing";
   const isChanged =
     chosen.primary_model_id !== rule.primary_model_id ||
     chosen.fallback_model_id !== rule.fallback_model_id;
@@ -49,6 +54,16 @@ export function RuleCard({ rule, models }: Props) {
     setResult(failure ?? "saved");
     // Kaydedilen kural sayfaya servisten yeniden gelir.
     if (!failure) router.refresh();
+  }
+
+  async function close() {
+    if (isSaving) return;
+    setResult("closing");
+    const failure = await deleteRule(rule.task_type);
+    setResult(failure ?? "closed");
+    if (failure) return;
+    setChosen({ primary_model_id: null, fallback_model_id: null });
+    router.refresh();
   }
 
   if (models.length === 0 && !rule.primary_model_id) {
@@ -92,14 +107,26 @@ export function RuleCard({ rule, models }: Props) {
         <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
           <div role="status" className="min-w-0 flex-1">
             {result === "saved" && "Kaydedildi. Yeni sorular bu seçime göre cevaplanır."}
+            {result === "closed" && "Kapatıldı. Açmak için model seçip kaydet."}
             {typeof result === "object" && result && <FailureText failure={result} />}
           </div>
+          {canClose && (
+            <Button
+              type="button"
+              variant="outline"
+              aria-disabled={isSaving}
+              className="aria-disabled:opacity-50"
+              onClick={() => void close()}
+            >
+              {result === "closing" ? "Kapatılıyor…" : "Kapat"}
+            </Button>
+          )}
           <Button
             type="submit"
             aria-disabled={isSaving || !isChanged || !chosen.primary_model_id}
             className="aria-disabled:opacity-50"
           >
-            {isSaving ? "Kaydediliyor…" : "Kaydet"}
+            {result === "saving" ? "Kaydediliyor…" : "Kaydet"}
           </Button>
         </div>
       </form>

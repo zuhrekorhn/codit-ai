@@ -8,7 +8,7 @@ import { RuleCard } from "@/components/rule-card";
 import { loadAdmin } from "@/lib/admin";
 import type { LoadFailure } from "@/lib/load-failure";
 import { loadModels } from "@/lib/models";
-import { IMAGE_RULE, ROUTER_RULE } from "@/lib/rule-text";
+import { IMAGE_RULE, ROUTER_RULE, SUMMARY_RULE } from "@/lib/rule-text";
 import { loadRules } from "@/lib/rules";
 
 const TITLE = "Yönlendirme kuralları";
@@ -46,9 +46,9 @@ function Failed({ status }: { status: LoadFailure }) {
   return <LoadFailed current="/kurallar" status={status} title={TITLE} retryHref="/kurallar" />;
 }
 
-// Görselin iki kuralı yoksa da kartları görünür, yönetici ilk modeli oradan seçer.
+// Görselin iki kuralı ve özetin kuralı yoksa da kartları görünür, yönetici ilk modeli oradan seçer.
 function withMissingRules(rules: RoutingRule[]) {
-  const missing = [IMAGE_RULE, ROUTER_RULE].filter(
+  const missing = [IMAGE_RULE, ROUTER_RULE, SUMMARY_RULE].filter(
     (type) => !rules.some(({ task_type }) => task_type === type),
   );
   return [

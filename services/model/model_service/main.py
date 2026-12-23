@@ -38,7 +38,7 @@ from model_service.adapters.provider_key_history import SqlProviderKeyHistory
 from model_service.adapters.spendings import RedisSpendings
 from model_service.adapters.system_prompts import SqlLivePrompt
 from model_service.adapters.tables import audit_logs
-from model_service.adapters.try_events import SqlRouteEvents, SqlTryEvents
+from model_service.adapters.try_events import SqlRouteEvents, SqlSummaryEvents, SqlTryEvents
 from model_service.api.admin_eval_comparisons import admin_eval_comparisons_router
 from model_service.api.admin_eval_readings import admin_eval_readings_router
 from model_service.api.admin_eval_runs import admin_eval_runs_router, admin_eval_sets_router
@@ -56,6 +56,7 @@ from model_service.api.completions import (
     estimate_router,
     route_router,
     spending_router,
+    summarize_router,
 )
 from model_service.api.media import media_router
 from model_service.api.models import models_router
@@ -75,6 +76,7 @@ from model_service.application.manage_provider_keys import ManageProviderKeys
 from model_service.application.manage_rules import ManageRules
 from model_service.application.read_evals import ReadEvals
 from model_service.application.route_message import RouteMessage
+from model_service.application.summarize_conversation import SummarizeConversation
 from model_service.application.try_model import TryModel
 from model_service.config import ModelApiSettings
 from model_service.domain.eval_run import EvalLimits
@@ -118,6 +120,8 @@ def create_app(
     # Yönlendirici sık sık süre sınırında kesilebilir. Onun devresi açılınca aynı model sohbette
     # çalışmaya devam eder.
     router_litellm = litellm_gateway()
+    # Uzun süren özetler de sohbetin devresini açmasın.
+    summary_litellm = litellm_gateway()
     admin_images = LiteLLMImages(
         str(settings.litellm_url),
         settings.litellm_key.get_secret_value(),
@@ -144,6 +148,7 @@ def create_app(
         await litellm.aclose()
         await admin_litellm.aclose()
         await router_litellm.aclose()
+        await summary_litellm.aclose()
         await admin_images.aclose()
         await known_models.aclose()
         await provider_keys.aclose()
@@ -162,6 +167,9 @@ def create_app(
     app.include_router(estimate_router(EstimateCompletion(catalog, live_prompt)))
     app.include_router(
         route_router(RouteMessage(catalog, live_prompt, router_litellm, SqlRouteEvents(engine)))
+    )
+    app.include_router(
+        summarize_router(SummarizeConversation(catalog, summary_litellm, SqlSummaryEvents(engine)))
     )
     app.include_router(media_router(EstimateMedia(SqlMediaCatalog(engine))))
     create_completion = CreateCompletion(

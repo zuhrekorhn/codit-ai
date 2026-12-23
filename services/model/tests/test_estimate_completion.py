@@ -43,6 +43,7 @@ def _price(input_usd: int, output_usd: int, start: datetime = NOW) -> TokenPrice
 def _model(*prices: TokenPrice, window: int = 100_000, max_output: int = 1_000) -> CatalogModel:
     return CatalogModel(
         id=uuid.uuid4(),
+        provider="fake",
         kind="text",
         status="active",
         gateway_model_name="m",

@@ -26,6 +26,10 @@ from model_service.application.create_completion import (
 )
 from model_service.application.estimate_completion import EstimateCompletion
 from model_service.application.route_message import RouteMessage
+from model_service.application.summarize_conversation import (
+    SummarizeConversation,
+    SummaryFailedError,
+)
 from model_service.domain.completion import (
     ChatMessage,
     CompletionDone,
@@ -335,6 +339,34 @@ def route_router(route_message: RouteMessage) -> APIRouter:
             task_type=result.task.task_type,
             classifier_version=result.task.classifier_version,
         )
+
+    return router
+
+
+class SummarizeRequest(BaseModel):
+    model_id: uuid.UUID
+    messages: Annotated[list[HistoryMessage], Field(min_length=1)]
+
+
+class SummaryBody(BaseModel):
+    summary: Annotated[str, Field(min_length=1)] | None
+
+
+def summarize_router(summarize_conversation: SummarizeConversation) -> APIRouter:
+    router = _router()
+
+    @router.post("/summarize", operation_id="summarizeConversation")
+    async def summarize(body: SummarizeRequest) -> SummaryBody:
+        messages = [ChatMessage(message.role, message.text()) for message in body.messages]
+        try:
+            return SummaryBody(summary=await summarize_conversation(body.model_id, messages))
+        except UnknownModelError:
+            raise ProblemError(422, "validation_failed", detail="Unknown model.") from None
+        except SummaryFailedError:
+            raise ProblemError(503, "service_unavailable") from None
+        except RoutingUnavailableError:
+            logger.error("summary.no_price", extra={"model_id": str(body.model_id)})
+            raise ProblemError(503, "service_unavailable") from None
 
     return router
 

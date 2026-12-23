@@ -343,6 +343,14 @@ docker build -f services/model/Dockerfile -t codit-model .
 
 İmaja yalnızca model'in ve `codit_platform`'un bağımlılıkları girer. Servis `app` kullanıcısıyla çalışır, Docker sağlığı `/health`'ten kontrol eder. CI her PR'da imajı derleyip `/health`'i dener. Compose'da `apps` profiliyle açılır. Traefik `/v1/models` ve admin uçlarını (`/v1/admin/models`, `/v1/admin/routing-rules`) bu servise gönderir. `/internal/` uçları dışarıya açılmaz.
 
+## Uzun sohbetin özeti
+
+`POST /internal/completions/summarize` uzun sohbetin eski bir bölümünü özetler (ADR 0020). Kodu `application/summarize_conversation.py`, modele giden talimat `domain/conversation_summary.py` dosyasında. Özeti `conversation_summary` kuralındaki model çıkarır. Sohbetin modeli başka bir firmanınsa mesajlar o firmaya gitmesin diye özeti sohbetin modeli kendisi çıkarır.
+
+Bu kural kurulumda yoktur, yani özellik kapalı başlar. Açmak için panelde "Uzun sohbet özeti" kuralında bir model seçmem gerekiyor. Aynı karttaki "Kapat" düğmesi kuralı siler ve yeni özet çıkmaz.
+
+Özetin tutarı `model.tried` olayıyla bildirilir. Kullanıcıdan alınmaz ve panel denemelerinin aylık sınırına da sayılmaz.
+
 ## Import kuralları
 
 Bu klasördeki `ruff.toml` dosyası diğer servislerin paketlerini yasaklar. Katmanların kuralları `model_service/<katman>/ruff.toml` dosyalarındadır. Alt klasördeki `ruff.toml` üstteki yasak listesini devralmadığı için diğer servislerin yasağı her katman dosyasında tekrar yazılıdır.
