@@ -7,6 +7,7 @@ import { toTurns } from "@/lib/turns";
 import { ModelsProvider } from "@/lib/use-models";
 import { ANSWERING } from "@/test/models";
 import { stubPage } from "@/test/page";
+import { stubServer } from "@/test/server";
 import { META, sse } from "@/test/sse";
 
 import { Chat } from "./chat";
@@ -46,7 +47,7 @@ const QUESTION = message("s1", { role: "user" });
 
 beforeEach(() => {
   saves = [];
-  vi.stubGlobal("fetch", async (request: Request) => {
+  stubServer(async (request) => {
     if (request.method !== "PUT") return other();
     const { rating } = (await request.json()) as { rating: unknown };
     const path = new URL(request.url).pathname;

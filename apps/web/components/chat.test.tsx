@@ -7,6 +7,7 @@ import type { SavedChat } from "@/lib/use-chat";
 import { ModelsProvider } from "@/lib/use-models";
 import { ANSWERING } from "@/test/models";
 import { stubPage } from "@/test/page";
+import { stubServer } from "@/test/server";
 import { META, sse } from "@/test/sse";
 
 import { Chat } from "./chat";
@@ -31,7 +32,7 @@ const props = () => ({
 
 beforeEach(() => {
   requests = [];
-  vi.stubGlobal("fetch", async (request: Request) => {
+  stubServer(async (request) => {
     const text = request.method === "GET" ? "" : await request.text();
     return new Promise<Response>((reply) =>
       requests.push({

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { refresh } from "@/test/navigation";
 import { ANSWERING } from "@/test/models";
 import { stubPage } from "@/test/page";
+import { stubServer } from "@/test/server";
 import { META, sse } from "@/test/sse";
 
 import { ChatApp } from "./chat-app";
@@ -63,7 +64,7 @@ beforeEach(() => {
     [messagesOf("c2")]: () => turn("Bu hata ne?", "Virgül eksik."),
   };
   window.history.replaceState(null, "", "/");
-  vi.stubGlobal("fetch", async (request: Request) => {
+  stubServer(async (request) => {
     const { pathname: path, searchParams: query } = new URL(request.url);
     if (path === "/api/v1/workspaces/w1/credits") {
       if (credits) return Response.json({ ...credits, next_expiry: null });

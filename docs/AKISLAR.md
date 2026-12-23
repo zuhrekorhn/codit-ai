@@ -113,6 +113,25 @@ Ayşe "Bugün dolar kaç TL?" diye sorar. Aramayı kendisi istemez, gerekip gere
 
 **Bakılacak dosyalar:** [sources.tsx](../apps/web/components/sources.tsx), [use-search-choice.ts](../apps/web/lib/use-search-choice.ts), [litellm_responses.py](../services/model/model_service/adapters/litellm_responses.py), [ADR 0017](adr/0017-web-aramasi.md)
 
+### Uzayan sohbetin toplanması
+
+Ayşe aynı sohbette uzun süre yazar. Sohbet çok uzayınca eski mesajların yerine modele özetleri gider.
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | Mesaj kutusunun sağ altında küçük bir halka görür. Halka sohbet uzadıkça dolar. | `chat` her cevaptan sonra sohbetin boyunu hesaplar, mesajların şifresini açmaz. |
+| 2 | Yazmaya devam eder. Bir şey beklemez. | Sohbet dolmaya yaklaşınca `chat` eski bölümü arka planda özetletir. |
+| 3 | Sohbet dolunca "Düşünceler toplandı" yazısını görür. Özet henüz çıkmadıysa önce "Düşünceler toplanıyor" yazar. | Modele artık özetler ve son mesajlar gider. Özet mesajlar gibi şifreli saklanır. |
+| 4 | Yazıya basar ve özeti okur. | `chat` modele giden özeti gönderir. |
+
+**Beklemek istemezse:** Halkaya basar ve "Topla"yı seçer. Özet hemen çıkar, sonraki mesajlar daha az kredi harcar. Özetin kendisi kredi harcamaz.
+
+**Özet çıkmazsa:** Ayşe "Topla" dediyse bunu bir yazıyla öğrenir. Sohbet eskisi gibi devam eder.
+
+Mesajları silinmez. Yukarı kaydırınca hepsini okur. Misafirde halka yoktur.
+
+**Bakılacak dosyalar:** [context-ring.tsx](../apps/web/components/context-ring.tsx), [use-conversation-context.ts](../apps/web/lib/use-conversation-context.ts), [prepare_summaries.py](../services/chat/chat_service/application/prepare_summaries.py), [ADR 0020](adr/0020-uzun-sohbeti-ozetleme.md)
+
 ### Cevabı durdurma
 
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
