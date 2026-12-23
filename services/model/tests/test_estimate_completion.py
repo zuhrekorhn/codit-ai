@@ -7,16 +7,28 @@ Tutarlar elle hesaplandı, birimi USD mikro-cent. "abcd" mesajı 512 giriş toke
 import dataclasses
 import uuid
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import pytest
 from chat_history import IMAGE as PHOTO
 from chat_history import history
+from fake_catalog import (
+    CHEAP,
+    EXPENSIVE,
+    INACTIVE,
+    NOW,
+    PROMPT,
+    UNPRICED,
+    FixedPrompt,
+    InMemoryCatalog,
+)
+from fake_catalog import price as _price
+from fake_catalog import text_model as _model
 
 from model_service.application.estimate_completion import EstimateCompletion
 from model_service.domain.history import ContextTooLongError
 from model_service.domain.message import ChatMessage
-from model_service.domain.pricing import LongInputPrice, TokenPrice
+from model_service.domain.pricing import LongInputPrice
 from model_service.domain.selection import (
     AnswerLimits,
     CatalogModel,
@@ -31,7 +43,6 @@ from model_service.domain.selection import (
 from model_service.domain.system_prompt import SystemPrompt
 
 pytestmark = pytest.mark.anyio
-NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
 MESSAGES = history("abcd")
 
 
@@ -40,55 +51,10 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-def _price(input_usd: int, output_usd: int, start: datetime = NOW) -> TokenPrice:
-    return TokenPrice(input_usd * 100_000_000, output_usd * 100_000_000, None, None, start)
-
-
-def _model(*prices: TokenPrice, window: int = 100_000, max_output: int = 1_000) -> CatalogModel:
-    return CatalogModel(
-        id=uuid.uuid4(),
-        provider="fake",
-        kind="text",
-        status="active",
-        gateway_model_name="m",
-        context_window=window,
-        max_output_tokens=max_output,
-        reasoning_effort=None,
-        prices=prices,
-    )
-
-
-CHEAP = _model(_price(1, 2))  # 512 x 100 + 1.000 x 200 = 251.200
-EXPENSIVE = _model(_price(3, 15))  # 512 x 300 + 1.000 x 1.500 = 1.653.600
-INACTIVE = dataclasses.replace(CHEAP, id=uuid.uuid4(), status="inactive")
 IN_TEST = dataclasses.replace(CHEAP, id=uuid.uuid4(), status="test")
 IMAGE = dataclasses.replace(
     CHEAP, id=uuid.uuid4(), kind="image", context_window=None, max_output_tokens=None, prices=()
 )
-UNPRICED = dataclasses.replace(CHEAP, id=uuid.uuid4(), prices=())
-
-
-class InMemoryCatalog:
-    def __init__(self, *models: CatalogModel, **rules: RoutingRule) -> None:
-        self._models = {model.id: model for model in models}
-        self._rules = rules
-
-    async def model(self, model_id: uuid.UUID) -> CatalogModel | None:
-        return self._models.get(model_id)
-
-    async def rule(self, task_type: str) -> RoutingRule | None:
-        return self._rules.get(task_type)
-
-
-class FixedPrompt:
-    def __init__(self, prompt: SystemPrompt | None) -> None:
-        self._prompt = prompt
-
-    async def live(self) -> SystemPrompt | None:
-        return self._prompt
-
-
-PROMPT = SystemPrompt("v1", "Kısa yaz.", "Bugün {tarih}.")
 
 
 async def _auto(
