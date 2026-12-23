@@ -90,6 +90,8 @@ usage_records = Table(
     Column("web_search_per_call", BigInteger),
     # Yönetici kaydında tek deneme mi, soru setinin bir sorusu mu? Diğer kayıtlarda boştur.
     Column("purpose", Text),
+    # Ölçüm betiğinin verdiği ad.
+    Column("run_name", Text),
     UniqueConstraint("source", "ref_id"),
     CheckConstraint("source IN ('chat', 'media', 'admin')", name="source"),
     CheckConstraint("status IN ('completed', 'failed')", name="status"),
@@ -101,8 +103,11 @@ usage_records = Table(
     ),
     CheckConstraint(
         "(source = 'admin') = (purpose IS NOT NULL)"
-        " AND purpose IN ('try', 'eval', 'route', 'summary')",
+        " AND purpose IN ('try', 'eval', 'route', 'summary', 'script')",
         name="purpose",
+    ),
+    CheckConstraint(
+        "(run_name IS NOT NULL) = (purpose IS NOT DISTINCT FROM 'script')", name="run_name"
     ),
     CheckConstraint("status = 'failed' OR model_id IS NOT NULL", name="model"),
     CheckConstraint("(status = 'failed') = (error_code IS NOT NULL)", name="error_code"),

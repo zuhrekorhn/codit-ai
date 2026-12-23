@@ -16,7 +16,7 @@ from model_service.domain.model_try import ModelTry
 
 logger = logging.getLogger(__name__)
 
-Purpose = Literal["try", "eval", "route", "summary"]
+Purpose = Literal["try", "eval", "route", "summary", "script"]
 
 # Olay sonucu bu kadar bekler. Denemenin en uzun süresinden (try_model.py'deki süre sınırları)
 # uzun olmalı.

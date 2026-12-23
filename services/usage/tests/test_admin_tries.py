@@ -66,6 +66,17 @@ async def test_soru_setinin_sorusu_tek_denemeden_ayrilir(
     assert sorted(str(record.purpose) for record in records) == ["eval", "try"]
 
 
+async def test_olcum_betiginin_istegi_adiyla_kaydedilir_ve_sayilir(
+    engine: AsyncEngine, make_event: Callable[..., bytes]
+) -> None:
+    await _process(engine, make_event("model.tried.v1/valid-script", cost=70))
+
+    (record,) = await _rows(engine, usage_records)
+    assert (record.purpose, record.run_name) == ("script", "Uzun sohbet, 144.000 token")
+    (day,) = await _rows(engine, usage_daily)
+    assert (day.workspace_id, day.request_count, day.total_cost) == (ADMIN, 1, 70)
+
+
 async def test_gorsel_istegi_kontrolunun_tutari_toplanir_ama_sayilmaz(
     engine: AsyncEngine, make_event: Callable[..., bytes]
 ) -> None:

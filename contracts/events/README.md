@@ -46,6 +46,8 @@ Her olay iki kısımdan oluşur:
 
 Uzun sohbetin özetinde de olay önce yazılır (`purpose = summary`). Mesajın görsel isteyip istemediğine bakan istekte ise olay sonuç gelince yazılır, çünkü önce yazmak her mesajı biraz geciktirirdi.
 
+Ölçüm betikleri LiteLLM'e doğrudan sorar (`purpose = script`). Olayları `model` yazar, ama ancak ölçüm bitince. Bu olayda `occurred_at` olayın yazıldığı an değil, sorunun sorulduğu andır. Aynı ölçüm iki kez bildirilebilir, `try_id` aynı kaldığı için `usage` ikincisini yok sayar.
+
 ### Planlanan, henüz dinleyeni olmayanlar
 
 Şu olaylar ilk mimaride yazılmıştı ama şu an hiçbir servis bunlara ihtiyaç duymuyor. Dinleyen bir servis çıktığında şemaları yazılır ve yukarıdaki listeye taşınır:

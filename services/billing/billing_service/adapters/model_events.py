@@ -21,15 +21,16 @@ class _Tried(BaseModel):
 
     try_id: uuid.UUID
     # Alan sonradan eklendi, eski olayda yoktur.
-    purpose: Literal["try", "eval", "route", "summary"] = "try"
+    purpose: Literal["try", "eval", "route", "summary", "script"] = "try"
     # strict: 12.0 ya da "12" sayı sayılmaz. Tutarlar sözleşmede tam sayıdır.
     cost: Annotated[int, Field(ge=0, strict=True)]
 
 
 async def count_model_request(session: AsyncSession, event: Event) -> None:
     tried = parse_payload(_Tried, event)
-    # Yöneticinin denemesi ve soru seti kullanıcıların sınırına sayılmaz, onların sınırı ayrıdır.
-    if tried.purpose in ("try", "eval"):
+    # Yöneticinin denemesi, soru seti ve ölçüm betiği kullanıcıların sınırına sayılmaz, onların
+    # sınırı ayrıdır.
+    if tried.purpose in ("try", "eval", "script"):
         return
     await SettleJob(SqlSettlements(session)).count_site_cost(
         SiteCost(tried.try_id, tried.cost, event.occurred_at)
