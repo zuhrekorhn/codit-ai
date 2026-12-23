@@ -15,6 +15,7 @@ from chat_service.application.answer_producer import (
     TooManyAnswersError,
 )
 from chat_service.application.answer_stream import AnswerEvent, AnswerStream
+from chat_service.application.load_images import LoadImages
 from chat_service.domain.completion import (
     AnswerDone,
     AnswerFailed,
@@ -22,12 +23,13 @@ from chat_service.domain.completion import (
     CompletionRequest,
     Estimate,
     FailureCode,
+    LoadedImage,
     SearchProgress,
     TextChunk,
 )
 from chat_service.domain.content import TextPart
 from chat_service.domain.conversation import ModelPreference, Selection
-from chat_service.domain.history import HistoryMessage
+from chat_service.domain.history import AttachedImage, HistoryMessage
 from chat_service.domain.route import NO_GUESS, TaskGuess
 from chat_service.ports.answers import StorageUnavailableError
 from chat_service.ports.model_service import SpendingUnavailableError
@@ -78,6 +80,7 @@ class FakeModel:
         # Durdurma ucuna gelen istekler. Gerçek model bundan sonra akışı kendisi bitirir.
         self.cancelled: list[uuid.UUID] = []
         self.cancel_received = asyncio.Event()
+        self.requests: list[CompletionRequest] = []
 
     async def estimate(
         self,
@@ -104,6 +107,7 @@ class FakeModel:
         return answer
 
     async def complete(self, request: CompletionRequest) -> AsyncGenerator[AnswerEvent]:
+        self.requests.append(request)
         try:
             for step in self._script:
                 if isinstance(step, asyncio.Event):
@@ -174,14 +178,28 @@ class InMemoryAnswers:
         return True
 
 
+class FakeFiles:
+    def __init__(self, image: LoadedImage | None = None, *, hangs: bool = False) -> None:
+        self._image = image
+        self._hangs = hangs
+
+    async def read(self, workspace_id: uuid.UUID, file_id: uuid.UUID) -> LoadedImage | None:
+        if self._hangs:
+            await asyncio.Event().wait()
+        return self._image
+
+
 def _producers(
-    model: FakeModel, answers: InMemoryAnswers, limits: ProducerLimits = FAST
+    model: FakeModel,
+    answers: InMemoryAnswers,
+    limits: ProducerLimits = FAST,
+    files: FakeFiles | None = None,
 ) -> AnswerProducers:
-    return AnswerProducers(model, answers, limits)
+    return AnswerProducers(model, answers, LoadImages(files or FakeFiles()), limits)
 
 
-def _start(producers: AnswerProducers) -> AnswerStream:
-    return producers.start(producers.acquire(), REQUEST)
+def _start(producers: AnswerProducers, request: CompletionRequest = REQUEST) -> AnswerStream:
+    return producers.start(producers.acquire(), request)
 
 
 async def _read(stream: AnswerStream) -> list[AnswerEvent]:
@@ -609,3 +627,42 @@ async def test_kapanis_suren_soruyu_kisaltir() -> None:
         await producers.shutdown()
 
     assert answers.result == _spent("connection_lost", RUNNING)
+
+
+PHOTO = AttachedImage(uuid.uuid4(), 640, 480)
+WITH_PHOTO = replace(
+    REQUEST, messages=(HistoryMessage("user", (), (PHOTO,)),), workspace_id=uuid.uuid4()
+)
+
+
+async def test_gorsel_cevaptan_once_okunup_modele_verilir() -> None:
+    image = LoadedImage("image/png", b"PNG")
+    model = FakeModel(DONE)
+
+    await _read(_start(_producers(model, InMemoryAnswers(), files=FakeFiles(image)), WITH_PHOTO))
+
+    (request,) = model.requests
+    assert request.images == {PHOTO.file_id: image}
+
+
+async def test_gorsel_okunurken_kesilen_cevabin_harcamasi_kesin_sifirdir() -> None:
+    limits = replace(FAST, answer_timeout=0.05)
+    model, answers = FakeModel(DONE), InMemoryAnswers()
+
+    await _read(_start(_producers(model, answers, limits, FakeFiles(hangs=True)), WITH_PHOTO))
+
+    assert answers.result == AnswerFailed.not_charged(MODEL, "timeout")
+    assert (model.requests, model.spending_asked) == ([], 0)
+
+
+async def test_gorselli_cevaplarin_yeri_ayrica_sinirlidir() -> None:
+    limits = replace(FAST, max_image_answers=1)
+    producers = _producers(FakeModel(DONE), InMemoryAnswers(), limits)
+    slot = producers.acquire(has_images=True)
+
+    with pytest.raises(TooManyAnswersError):
+        producers.acquire(has_images=True)
+    producers.acquire()
+
+    slot.release()
+    producers.acquire(has_images=True)

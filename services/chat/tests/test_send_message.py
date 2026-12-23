@@ -22,6 +22,7 @@ from chat_service.application.answer_producer import (
     TooManyAnswersError,
 )
 from chat_service.application.answer_stream import AnswerEvent
+from chat_service.application.load_images import LoadImages
 from chat_service.application.prepare_summaries import PrepareSummaries
 from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
 from chat_service.application.send_message import (
@@ -42,6 +43,7 @@ from chat_service.domain.completion import (
     ContextTooLongError,
     CostLimitTooLowError,
     Estimate,
+    LoadedImage,
     TextChunk,
 )
 from chat_service.domain.content import Content, InvalidContentError, TextPart
@@ -222,6 +224,11 @@ class FakeSummarizer:
         return f"{len(self.asked)}. özet"
 
 
+class NoFiles:
+    async def read(self, workspace_id: uuid.UUID, file_id: uuid.UUID) -> LoadedImage | None:
+        return None
+
+
 class App:
     def __init__(
         self, engine: AsyncEngine, cipher: DataKeyCipher, *, summaries: bool = False
@@ -233,7 +240,9 @@ class App:
         self.limit = FakeAnswerLimit()
         self.conversations = SqlConversationRepository(engine, cipher)
         answers = SqlAnswerRepository(engine, cipher)
-        self.producers = AnswerProducers(self.model, answers, ProducerLimits(max_answers=2))
+        self.producers = AnswerProducers(
+            self.model, answers, LoadImages(NoFiles()), ProducerLimits(max_answers=2)
+        )
         read = ReadMessages(SqlMessageReader(engine, cipher))
         self.summarizer = FakeSummarizer()
         stored = SqlConversationSummaries(engine, cipher)

@@ -10,7 +10,7 @@ import httpx2
 import pytest
 from codit_platform.http_client import ServiceClient, ServiceUnavailableError
 
-from chat_service.adapters.model_service import HttpModelService
+from chat_service.adapters.model_service import HttpModelService, messages_json
 from chat_service.domain.completion import (
     AnswerDone,
     AnswerFailed,
@@ -20,13 +20,14 @@ from chat_service.domain.completion import (
     ContextTooLongError,
     CostLimitTooLowError,
     Estimate,
+    LoadedImage,
     ModelNotAvailableError,
     SearchProgress,
     TextChunk,
 )
 from chat_service.domain.content import TextPart, WebSearch, WebSource
 from chat_service.domain.conversation import ModelPreference, Selection
-from chat_service.domain.history import HistoryMessage
+from chat_service.domain.history import AttachedImage, HistoryMessage
 from chat_service.domain.route import TaskGuess
 from chat_service.ports.model_service import SpendingUnavailableError
 
@@ -215,6 +216,20 @@ async def test_cevap_istegi_sozlesmedeki_gibi_gider() -> None:
         "max_output_tokens": 4096,
         "deadline_at": "2026-12-14T09:05:00+00:00",
     }
+
+
+def test_okunan_gorselin_baytlari_okunamayanin_yalnizca_olcusu_gider() -> None:
+    read, unread = (AttachedImage(uuid.uuid4(), 640, 480) for _ in range(2))
+    message = HistoryMessage("user", (TextPart("Bu ne?"),), (read, unread))
+
+    (body,) = messages_json([message], {read.file_id: LoadedImage("image/png", b"ABC")})
+
+    size = {"type": "image", "width": 640, "height": 480}
+    assert body["content"] == [
+        size | {"content_type": "image/png", "data": "QUJD"},
+        size | {"content_type": None, "data": None},
+        {"type": "text", "text": "Bu ne?"},
+    ]
 
 
 async def test_parcalar_ve_sonuc_sirayla_gelir() -> None:

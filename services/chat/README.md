@@ -125,6 +125,14 @@ Ayar `account`'takiyle aynı olmalı. `compose.yaml`'da değer tek yerde yazıyo
 - Eşleşen yer konum olarak değil, işaretli parçalar olarak döner. Python ile tarayıcı emojileri farklı sayıyor.
 - Süreyi kendi bilgisayarımda ölçtüm. Hiçbir şey bulamayan arama 2.000 mesajda 0,4 saniye, 10.000 mesajda 2 saniye sürdü. Sonuç bulan arama kısa mesajlarda 0,1 saniye, 100.000 karakterlik mesajlarda 0,5 saniye sürdü. Arama sürerken servisteki başka bir iş en çok 47 milisaniye bekledi.
 
+### Eklenen görseller
+
+Kullanıcının mesajına eklediği görselin kendisi `media-jobs`'tadır. `chat` onu cevaptan hemen önce okur ve `model`'e verir (`application/load_images.py`, ADR 0021).
+
+- Bir istekte en fazla 10 görsel gider. Sınır aşılınca en eski 5'inin yerine not geçer (`domain/history.py`).
+- Okuma en fazla 10 saniye sürer. Okunamayan görsel cevabı durdurmaz, modele yerine not gider ve log'a `media.file_not_read` yazılır.
+- Görseller cevap bitene kadar bellekte durur. Bu yüzden toplamları 20 MB'ı aşamaz ve bir kopya aynı anda en fazla 20 görselli cevap üretir. Fazlası `503` alır.
+
 ### Hız sınırı
 
 Bir kullanıcı dakikada en fazla 20 cevap isteyebilir. Sayıyı `CHAT_ANSWERS_PER_MINUTE` ayarıyla değiştiririm. Sohbet açma, mesaj gönderme ve yeniden üretme aynı sayaçtan düşer. Sınır dolunca `429 rate_limited` döner, `Retry-After` başlığı kaç saniye bekleneceğini söyler.
