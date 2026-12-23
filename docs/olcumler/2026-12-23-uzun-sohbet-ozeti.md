@@ -69,7 +69,11 @@ Bu özellik için daha önce yaptığım ölçümler 8,16 dolar tutmuştu. Topla
 
 ### Tahminim neden tutmadı
 
-Sağlayıcı, arka arkaya gelen aynı metni önbellekten ucuza okuyor. Önceki ölçümde metnin yüzde 88'i önbellekten okunmuştu, tahminimi buna göre yaptım. Bu ölçümde önbellekten hiçbir şey okunmadı ve bütün sorular tam fiyattan yazıldı. Soruları önceki ölçümdeki düzenle göndermiştim, bu yüzden nedenini bilmiyorum.
+Sağlayıcı, arka arkaya gelen aynı metni önbellekten ucuza okuyor. Önceki ölçümde metnin yüzde 88'i önbellekten okunmuştu, tahminimi buna göre yaptım. Bu ölçümde önbellekten hiçbir şey okunmadı ve bütün sorular tam fiyattan yazıldı.
+
+Hata benim betiğimdeydi. OpenAI metni son sorunun sonuna kadar tek parça olarak saklıyor ve yalnızca onun devamı olan isteği ucuza okuyor. Ben aynı sohbetin sonuna her seferinde başka bir soru koydum, bu yüzden saklanan metin hiç eşleşmedi. Önceki betik, sorulardan önce sohbeti bir kez gönderip saklatıyordu. Bu adımı son betiğe koymamıştım. Koysaydım 124 soru hesabıma göre 1-2 dolar tutardı.
+
+Sitede bu sorun yok, çünkü her yeni mesaj sohbetin sonuna ekleniyor. Akış denemesindeki 57.000 token'lık sohbetlerde ilk mesaj yaklaşık 6,5 sent, sonrakiler 0,3 sent tuttu. Yukarıdaki soru başına tutarlar bu yüzden yalnızca ilk soru ve uzun bir aradan sonraki soru için geçerli. Arka arkaya yazan kullanıcıda 144.000 token'lık sohbetin sorusu hesabıma göre 1 sentin altında kalır.
 
 Önce birkaç soruyla gerçek tutara bakmalıydım, betiğe de bir harcama sınırı koymalıydım. Bundan sonra tutarı önbelleksiz hesaplayacağım.
 
@@ -86,4 +90,4 @@ Sağlayıcı, arka arkaya gelen aynı metni önbellekten ucuza okuyor. Önceki �
 - Yalnızca iki yapay sohbet kullandım. Büyük bir kalite kaybını gösterirdi, birkaç puanlık farkı gösteremez.
 - Gerçek kullanıcı sohbetiyle ve başka bir firmanın modeliyle denemedim.
 - Cevap sürelerini karşılaştırmadım. Aynı anda çok soru gittiği için süreler güvenilir değildi.
-- Çok uzun sohbette önbelleğin çalışıp çalışmadığı belli değil. Çalışmıyorsa bu sohbetler kullanıcıya da bize de beklediğimden pahalıya gelir. Buna ayrıca bakmam gerekiyor.
+- 144.000 token'lık bir sohbette arka arkaya soru sormayı canlıda denemedim. Önbelleğin çalıştığını en fazla 57.000 token'lık sohbette gördüm.
