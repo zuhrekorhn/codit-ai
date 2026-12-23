@@ -3,6 +3,7 @@ import type { ImageOptions, MediaEstimate } from "@codit/api-client";
 import {
   Globe,
   Image as ImageIcon,
+  ImagePlus,
   Plus,
   RectangleHorizontal,
   RectangleVertical,
@@ -44,9 +45,17 @@ type SearchOption = {
   onChange: (isOn: boolean) => void;
 };
 
-// Misafir de menüyü görür. "Görsel oluştur"a basınca kayıt penceresi açılır (chat.tsx).
+type ToolsProps = {
+  onAttach: () => void;
+  onImage: () => void;
+  // Görsel eklenmişken yeni görsel çizilemez.
+  hasImages: boolean;
+  search?: SearchOption;
+};
+
+// Misafir de menüyü görür. Görselle ilgili ikisine basınca kayıt penceresi açılır (chat.tsx).
 // search misafirde yoktur, onda web araması hep açıktır.
-export function ToolsMenu({ onImage, search }: { onImage: () => void; search?: SearchOption }) {
+export function ToolsMenu({ onAttach, onImage, hasImages, search }: ToolsProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -62,9 +71,20 @@ export function ToolsMenu({ onImage, search }: { onImage: () => void; search?: S
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        <DropdownMenuItem onSelect={onImage}>
+        <DropdownMenuItem onSelect={onAttach}>
+          <ImagePlus />
+          Fotoğraf ekle
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onImage} disabled={hasImages}>
           <ImageIcon />
-          Görsel oluştur
+          <span className="flex flex-col">
+            Görsel oluştur
+            {hasImages && (
+              <span className="text-xs text-muted-foreground">
+                Önce eklediğin görselleri kaldır
+              </span>
+            )}
+          </span>
         </DropdownMenuItem>
         {search && (
           <DropdownMenuCheckboxItem

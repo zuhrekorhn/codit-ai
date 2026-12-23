@@ -1,6 +1,7 @@
 // Yazı kutusu. Enter gönderir, Shift+Enter alt satıra geçer. Cevap sürerken durdurma düğmesi çıkar.
 import { ArrowUp, Square } from "lucide-react";
 import {
+  type ClipboardEvent,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -22,6 +23,13 @@ type Props = {
   canStop: boolean;
   isStopping: boolean;
   placeholder: string;
+  // Metnin üstünde: gönderilmeyi bekleyen görseller.
+  attachments?: ReactNode;
+  // Yalnızca görsel de gönderilebilir.
+  hasImages: boolean;
+  // Görsel yükleniyor ya da yüklenemedi. Nedeni görsellerin altında yazar.
+  isBlocked: boolean;
+  onPasteFiles: (files: File[]) => void;
   // Solda: "+" menüsü ve görsel modunun çipleri.
   tools: ReactNode;
   // Gönder düğmesinin solunda: model seçici ya da görselin yaklaşık kredisi.
@@ -30,7 +38,7 @@ type Props = {
 
 export function Composer(props: Props) {
   const { inputRef, value, onChange, onSend, onStop, isBusy, canStop, isStopping } = props;
-  const canSend = !isBusy && value.trim() !== "";
+  const canSend = !isBusy && !props.isBlocked && (value.trim() !== "" || props.hasImages);
 
   // Telefonda kutu kendiliğinden seçilseydi her sohbet açılışında klavye ekranı kaplardı.
   useEffect(() => {
@@ -62,6 +70,14 @@ export function Composer(props: Props) {
     send();
   }
 
+  // Word gibi programlar metnin yanında resmini de kopyalar. Metin varsa o yapıştırılır.
+  function onPaste(event: ClipboardEvent) {
+    const files = [...event.clipboardData.files];
+    if (files.length === 0 || event.clipboardData.getData("text/plain")) return;
+    event.preventDefault();
+    props.onPasteFiles(files);
+  }
+
   return (
     <form
       className="flex flex-col gap-1 rounded-2xl border border-input bg-card p-2 text-card-foreground shadow-sm transition-shadow focus-within:border-ring focus-within:shadow-md"
@@ -70,6 +86,7 @@ export function Composer(props: Props) {
         send();
       }}
     >
+      {props.attachments}
       <textarea
         ref={inputRef}
         rows={1}
@@ -79,6 +96,7 @@ export function Composer(props: Props) {
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
+        onPaste={onPaste}
       />
       <div className="flex items-center gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-1">{props.tools}</div>
