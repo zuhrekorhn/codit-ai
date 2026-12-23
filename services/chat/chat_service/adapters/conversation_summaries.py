@@ -13,6 +13,7 @@ from chat_service.adapters.tables import (
     conversation_summaries,
     conversations,
     message_contents,
+    message_media_files,
     messages,
 )
 from chat_service.domain.context import SectionSize, StoredContext, TurnSize
@@ -74,6 +75,12 @@ class SqlConversationSummaries:
             )
             .order_by(messages.c.seq, messages.c.role, messages.c.variant.desc())
         )
+        attached = (
+            select(messages.c.seq, func.count().label("images"))
+            .join(message_media_files, message_media_files.c.message_id == messages.c.id)
+            .where(messages.c.conversation_id == conversation_id, messages.c.role == "user")
+            .group_by(messages.c.seq)
+        )
         table = conversation_summaries
         sections = (
             select(
@@ -91,10 +98,14 @@ class SqlConversationSummaries:
             sizes: dict[int, dict[str, int]] = {}
             for seq, role, size in await connection.execute(turns):
                 sizes.setdefault(seq, {})[role] = size
+            images = {row.seq: row.images for row in await connection.execute(attached)}
             rows = (await connection.execute(sections)).all()
         return StoredContext(
-            # Her sıranın sorusunun metni vardır, yani sıralarda boşluk olmaz.
-            tuple(TurnSize(turn["user"], turn.get("assistant", 0)) for turn in sizes.values()),
+            # Metni olmayan sorunun da içerik satırı vardır, yani sıralarda boşluk olmaz.
+            tuple(
+                TurnSize(turn["user"], turn.get("assistant", 0), images.get(seq, 0))
+                for seq, turn in sizes.items()
+            ),
             tuple(SectionSize(row.to_seq, row.size, row.activated_at is not None) for row in rows),
             is_running=found.is_running,
             is_requested=found.summary_use_now,

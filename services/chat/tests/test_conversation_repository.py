@@ -2,11 +2,13 @@
 
 import asyncio
 import uuid
+from dataclasses import replace
 
 import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from chat_service.adapters.conversation_summaries import SqlConversationSummaries
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.tables import (
@@ -28,7 +30,7 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
-from chat_service.domain.history import Answer, Turn
+from chat_service.domain.history import Answer, AttachedImage, Turn
 from chat_service.domain.owner import Member
 from chat_service.ports.content_cipher import DecryptionError
 
@@ -303,3 +305,22 @@ async def test_acik_cevap_varken_sohbete_yazilmaz(
         await repository.add_version(*place, _version(), _key(), after=turn.answer_id)
 
     assert await _count(engine) == (1, 2)
+
+
+async def test_eklenen_gorseller_sirasiyla_geri_gelir(
+    engine: AsyncEngine, cipher: DataKeyCipher, repository: SqlConversationRepository
+) -> None:
+    photos = (AttachedImage(uuid.uuid4(), 640, 480), AttachedImage(uuid.uuid4(), 2048, 1536))
+    conversation = _conversation()
+    first = replace(_turn(1), question=(), attached=photos)
+    second = _turn(2)
+    await repository.start(conversation, first, _key())
+    await _fail(engine, first)
+    await repository.add_turn(OWNER, conversation.id, second, _key(), after=first.answer_id)
+
+    state = await repository.load(OWNER, conversation.id)
+    context = await SqlConversationSummaries(engine, cipher).context(OWNER, conversation.id)
+
+    assert [turn.attached for turn in state.turns] == [photos, ()]
+    assert context is not None
+    assert [turn.images for turn in context.turns] == [2, 0]

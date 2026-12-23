@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from chat_service.domain import summary
+from chat_service.domain.history import MAX_SENT_IMAGES
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,8 @@ class TurnSize:
 
     question: int
     answer: int
+    # Soruya eklenen görsel sayısı.
+    images: int = 0
 
 
 @dataclass(frozen=True)
@@ -65,11 +68,15 @@ def _size(stored: StoredContext, active: list[SectionSize], until: int) -> int:
         min(sum(section.size for section in active), summary.SUMMARY_BYTES)
         + min(long_texts, summary.VERBATIM_BYTES)
         + sum(turn.question + turn.answer for turn in stored.turns[until:])
+        + min(sum(turn.images for turn in stored.turns[until:]), MAX_SENT_IMAGES)
+        * summary.IMAGE_BYTES
     )
 
 
 def _can_summarize(stored: StoredContext, active: list[SectionSize]) -> bool:
     if len(active) < len(stored.sections):
         return True
-    sizes = [turn.question + turn.answer for turn in stored.turns]
+    sizes = [
+        turn.question + turn.answer + turn.images * summary.IMAGE_BYTES for turn in stored.turns
+    ]
     return bool(summary.section_ranges(sizes, active[-1].to_seq if active else 0))

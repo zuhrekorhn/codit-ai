@@ -1,7 +1,7 @@
 """Sohbetlerin PostgreSQL'de şifreli saklanması (ports/conversations.py arayüzünün gerçek hali)."""
 
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from itertools import groupby
 from typing import Any
@@ -16,6 +16,7 @@ from chat_service.adapters.tables import (
     conversations,
     idempotency_keys,
     message_contents,
+    message_media_files,
     messages,
 )
 from chat_service.domain.content import Content, TextPart
@@ -31,7 +32,7 @@ from chat_service.domain.conversation import (
     RequestAlreadyRecordedError,
     RequestKey,
 )
-from chat_service.domain.history import Answer, Turn
+from chat_service.domain.history import Answer, AttachedImage, Turn
 from chat_service.domain.image import ImageOptions
 from chat_service.domain.owner import Guest, Owner
 from chat_service.domain.route import TaskGuess
@@ -81,13 +82,14 @@ class SqlConversationRepository:
                     .order_by(messages.c.seq, messages.c.variant)
                 )
             ).all()
+            attached = await _attached_images(connection, conversation_id)
         # Şifre, bağlantı havuza döndükten sonra çözülür. Yeni bir veri anahtarı gerekirse
         # decrypt kendi bağlantısını açar.
         return ConversationState(
             preference=ModelPreference(
                 conversation.selection_mode, conversation.selected_model_id, conversation.web_search
             ),
-            turns=await self._turns(rows),
+            turns=await self._turns(rows, attached),
             next_seq=rows[-1].seq + 1,
             latest_answer_id=next(row.id for row in reversed(rows) if row.role == "assistant"),
             open_answer_id=next((row.id for row in rows if row.status in _OPEN), None),
@@ -203,6 +205,7 @@ class SqlConversationRepository:
         )
         await self._insert_answer(connection, conversation_id, turn, variant=1)
         await self._insert_content(connection, turn.question_id, turn.question)
+        await _insert_attached(connection, turn)
 
     async def _insert_answer(
         self,
@@ -225,16 +228,20 @@ class SqlConversationRepository:
             )
         )
 
-    async def _turns(self, rows: Sequence[Row[Any]]) -> tuple[Turn, ...]:
+    async def _turns(
+        self, rows: Sequence[Row[Any]], attached: Mapping[uuid.UUID, tuple[AttachedImage, ...]]
+    ) -> tuple[Turn, ...]:
         turns = []
         for _, group in groupby(rows, key=lambda row: row.seq):
             question: Content = ()
             image: ImageOptions | None = None
+            images: tuple[AttachedImage, ...] = ()
             answers = []
             for row in group:
                 content = await self._content(row)
                 if row.role == "user":
                     question = content
+                    images = attached.get(row.id, ())
                     if row.image_aspect is not None:
                         image = ImageOptions(row.image_aspect, row.image_quality)
                 else:
@@ -243,7 +250,7 @@ class SqlConversationRepository:
                     answers.append(
                         Answer(row.variant, row.status, content, is_image=is_image, task=task)
                     )
-            turns.append(Turn(question, tuple(answers), image))
+            turns.append(Turn(question, tuple(answers), image, images))
         return tuple(turns)
 
     async def _content(self, row: Row[Any]) -> Content:
@@ -259,6 +266,40 @@ def _owned(owner: Owner, conversation_id: uuid.UUID) -> tuple[Any, ...]:
         conversations.c.id == conversation_id,
         *visible_to(owner),
     )
+
+
+async def _attached_images(
+    connection: AsyncConnection, conversation_id: uuid.UUID
+) -> dict[uuid.UUID, tuple[AttachedImage, ...]]:
+    """Kullanıcı mesajlarına eklenen görseller, mesaj kimliğine göre."""
+    files = message_media_files.c
+    rows = await connection.execute(
+        select(files.message_id, files.file_id, files.width, files.height)
+        .join(messages, messages.c.id == files.message_id)
+        .where(messages.c.conversation_id == conversation_id, messages.c.role == "user")
+        .order_by(files.message_id, files.position)
+    )
+    return {
+        message_id: tuple(AttachedImage(row.file_id, row.width, row.height) for row in group)
+        for message_id, group in groupby(rows, key=lambda row: row.message_id)
+    }
+
+
+async def _insert_attached(connection: AsyncConnection, turn: NewTurn) -> None:
+    if turn.attached:
+        await connection.execute(
+            insert(message_media_files),
+            [
+                {
+                    "message_id": turn.question_id,
+                    "file_id": image.file_id,
+                    "position": position,
+                    "width": image.width,
+                    "height": image.height,
+                }
+                for position, image in enumerate(turn.attached)
+            ],
+        )
 
 
 async def _record_request(

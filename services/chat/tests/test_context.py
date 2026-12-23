@@ -21,6 +21,15 @@ def test_ozetsiz_sohbetin_dolulugu_sinira_oranidir() -> None:
     assert view_context(CHAT) == ContextView(50, "idle", True, None)
 
 
+def test_ekli_gorseller_en_fazla_on_tane_sayilir() -> None:
+    photo = TurnSize(0, 0, images=5)
+
+    # 5 görsel 30.000, 10 görsel 60.000. Fazlası modele zaten gitmez.
+    views = [view_context(replace(CHAT, turns=(photo,) * count)) for count in (1, 2, 3)]
+
+    assert [view.fullness_percent for view in views] == [6, 12, 12]
+
+
 def test_kisa_sohbette_topla_ise_yaramaz() -> None:
     assert not view_context(replace(CHAT, turns=(LONG,) * 2)).can_summarize
 

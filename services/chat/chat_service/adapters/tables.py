@@ -237,9 +237,14 @@ message_media_files = Table(
     Column("file_id", UUID(as_uuid=True), primary_key=True),
     # Dosyaların olaydaki sırası, 0'dan başlar.
     Column("position", Integer, nullable=False),
+    # Ölçü piksel. Kullanıcının eklediği görselde dolu, üretilen görselde boştur.
+    Column("width", Integer),
+    Column("height", Integer),
     _timestamp("created_at"),
     UniqueConstraint("message_id", "position"),
     CheckConstraint("position >= 0", name="position"),
+    CheckConstraint("(width IS NULL) = (height IS NULL)", name="size"),
+    CheckConstraint("width > 0 AND height > 0", name="size_positive"),
 )
 
 # İstemcinin gönderdiği Idempotency-Key'ler. Aynı istek tekrar gelirse yeni cevap
