@@ -55,6 +55,8 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | `model.tried` (yöneticinin denemesi, görsel isteği kontrolü ve sohbet özeti) → usage, billing | Olay |
 | `user.registered` → chat (anonim sohbet hesaba bağlanır) | Olay |
 | chat → media-jobs (görsel isteği: önce yer ayırma, mesajlar yazılınca metinle başlatma) | HTTP, senkron (sonuç olayla gelir) |
+| chat → media-jobs (eklenen görselin sahibini kontrol etme ve modele vermek için okuma) | HTTP, senkron |
+| `conversation.files_attached` (eklenen görseli sohbete bağlar) → media-jobs | Olay |
 | `media.completed`, `media.failed` → chat, billing, usage | Olay |
 | `user.deleted` → chat, billing, usage, media-jobs | Olay |
 | media-jobs → LiteLLM (görsel) | HTTP, tek istek, tekrar denenmez. fal.ai gelince iş kuyruğu ve durum sorgusu |
@@ -73,6 +75,8 @@ Kurallar: veritabanı paylaşılmaz · outbox deseni · idempotent tüketici · 
 6. `billing` gerçek maliyeti düşer ve farkı iade eder; `usage` kullanımı kaydeder.
 
 Rezerv kilidi belli bir süre sonra kendiliğinden düşer.
+
+Mesaja görsel eklenirse tarayıcı görseli önce `media-jobs`'a yükler ve mesajla yalnızca dosyanın kimliğini gönderir. `chat` kimliği `media-jobs`'a kontrol ettirir, cevap istenirken görseli oradan okuyup `model`'e verir. Görsel eklenen mesaj görsel isteği sayılmaz (ADR 0021).
 
 ### Görsel oluşturma
 

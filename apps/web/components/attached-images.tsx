@@ -16,14 +16,15 @@ export function AttachedImages({ workspaceId, fileIds }: Props) {
           key={fileId}
           url={fileUrl(workspaceId, fileId)}
           alt={isOnly ? "Eklenen görsel" : `Eklenen görsel ${index + 1}`}
-          size={isOnly ? "size-56" : "size-28"}
+          size={isOnly ? "h-56 max-w-full min-w-28" : "size-28"}
         />
       ))}
     </div>
   );
 }
 
-// Boyu baştan bellidir, görsel sonradan gelince mesajlar yer değiştirmez.
+// Yüksekliği baştan bellidir, görsel sonradan gelince mesajlar yer değiştirmez. Tek görselin
+// genişliği kendi oranındadır, geniş ekran görüntüsünün yazıları kesilmesin.
 function Thumbnail({ url, alt, size }: { url: string; alt: string; size: string }) {
   const [isLarge, setIsLarge] = useState(false);
   return (

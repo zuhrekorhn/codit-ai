@@ -429,6 +429,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Ölçüm betiklerinin harcaması artık kayda girebiliyor (#847). Betikler LiteLLM'e doğrudan sorduğu için harcamaları panelde görünmüyordu. `model` onları ölçümün adıyla bildiriyor, `usage` "Ölçüm betiği" olarak kaydediyor. Betikleri buna bağlamak sırada (#848).
 - Ölçüm betiklerine harcama sınırı koydum (#848). Bir ölçüm en fazla 3 dolar harcıyor ve bitince harcamasını kendisi kayda gönderiyor. Bir ölçüm tahminimin beş katı tutmuştu, bu yüzden sınır önbelleği hesaba katmadan hesaplanıyor.
 - Panelde "Denemeler ve kontroller" satırına basınca paranın hangi işe ve hangi ölçüme gittiği açılıyor (#849). Oradan bir ölçümün istekleri tek tek görülebiliyor.
+- Üye artık mesajına görsel ekleyebiliyor (#358). Görseli menüden seçiyor, yapıştırıyor ya da sürükleyip bırakıyor. Model görseli okuyor, tutarı krediden düşüyor ve sohbet silinince görsel de siliniyor. Görsel okuyamayan bir model seçiliyse arayüz uyarıyor. Misafire kapalı, düğmeye basınca üyelik penceresi açılıyor. Yerelde gerçek modelle denedim, yan çekilmiş fotoğrafı ve iki görseli birlikte doğru okudu. Kararlarım [ADR 0021](adr/0021-gorsel-girisi.md)'de.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
@@ -455,7 +456,7 @@ Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi ser
 Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
 
 - **Web araması (22 Aralık, ADR 0017).** Aramayı modelin firması yapıyor, ne zaman aranacağına model karar veriyor. Başka firmanın modeli gelince onun araması ayrıca denenecek. Arama sorgusunun OpenAI'ın ortaklarına gidebilmesini danışmana soracağım (`docs/DATA_RETENTION.md`).
-- **Dosyaların sahibi (21 Aralık, ADR 0015).** Üretilen ve yüklenen görselin tek sahibi `media-jobs`. İkisi aynı tabloyu, aynı dosya kimliğini ve aynı silme kuralını kullanıyor. Önceki önerim `chat`'ti. Yükleme ucu 6. adımda, PDF yayından sonra.
+- **Dosyaların sahibi (21 Aralık, ADR 0015).** Üretilen ve yüklenen görselin tek sahibi `media-jobs`. İkisi aynı tabloyu, aynı dosya kimliğini ve aynı silme kuralını kullanıyor. Önceki önerim `chat`'ti. Yükleme ucunu #358'de yazdım, PDF yayından sonra.
 
 - **Hesap silme (8 Aralık).** İşi `account` başlatıyor ve `user.deleted` olayını yayınlıyor, her servis kendi verisine kendi kuralını uyguluyor. `billing`'in saklama süresini muhasebeci ve KVKK danışmanı belirleyecek.
 - **Görsel ve video için kredi (8 Aralık).** `media-jobs` işe başlamadan `billing`'den rezerv isteyecek. `billing` plan iznini (`features`) ve krediyi kontrol edecek, rezervi `media.*` olaylarıyla kesinleştirecek ya da iptal edecek.

@@ -194,6 +194,23 @@ Görsel istemek için "+" menüsü şart değil. Ayşe "Bir kedi çiz" yazıp g�
 
 **Bakılacak dosyalar:** [image-mode.tsx](../apps/web/components/image-mode.tsx), [image-answer.tsx](../apps/web/components/image-answer.tsx), [send_image.py](../services/chat/chat_service/application/send_image.py), [close_waiting_images.py](../services/chat/chat_service/application/close_waiting_images.py), [find_image_request.py](../services/model/model_service/application/find_image_request.py), [ADR 0015](adr/0015-gorsel-isleri-ve-dosyalar.md), [ADR 0018](adr/0018-yazidan-gorsel.md)
 
+### Mesaja görsel ekleme
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | "+" menüsünden "Fotoğraf ekle"yi seçer. Görseli kutuya yapıştırabilir ya da pencereye sürükleyip bırakabilir. Bir mesaja en fazla beş görsel ekler. | Tarayıcı büyük görseli küçültür ve `media-jobs`'a yükler. `media-jobs` türüne ve boyutuna bakar, çekildiği yer gibi gizli bilgileri siler, şifreleyip depoya yazar. |
+| 2 | Kutunun üstünde küçük resmi görür. Yükleme bitene kadar "Gönder" kapalıdır. İsterse görseli çarpıyla kaldırır. | Kaldırılan ya da hiç gönderilmeyen görsel 24 saat sonra silinir. |
+| 3 | "Bu fotoğrafta ne var?" yazıp gönderir. Hiçbir şey yazmadan yalnızca görsel de gönderebilir. | `chat` görselin bu çalışma alanına ait olduğunu `media-jobs`'a sorar. Görselin token'ları tutar tahminine girer ve `billing` ona göre yer ayırır. |
+| 4 | Görselini mesajının üstünde, cevabı altında görür. | `chat` görseli `media-jobs`'tan okuyup `model`'e verir. `media-jobs` görseli sohbete bağlar, sohbet silinince görsel de silinir. |
+| 5 | Sonraki mesajda "ilk fotoğraftaki numara neydi" diye sorabilir. | Önceki mesajların görselleri de modele gider. |
+
+**Bir şey ters giderse:**
+- Görsel okuyamayan bir model seçiliyse "Örnek model görselleri okuyamıyor." yazısını ve "Otomatik'e geç" düğmesini görür. O modelle gönderemez.
+- Yükleme başarısız olursa nedenini görselin altında görür. O görseli kaldırmadan gönderemez.
+- Misafir "Fotoğraf ekle"ye basarsa "Fotoğraf eklemek için üye ol" penceresi açılır. Yazdığı metin üye olunca kutuda durur.
+
+**Bakılacak dosyalar:** [use-attachments.ts](../apps/web/lib/use-attachments.ts), [attachment-tray.tsx](../apps/web/components/attachment-tray.tsx), [send_message.py](../services/chat/chat_service/application/send_message.py), [ADR 0021](adr/0021-gorsel-girisi.md)
+
 ### Eski bir konuşmayı bulma
 
 Ayşe geçen ay Roma gezisini konuştuğunu hatırlar ama hangi sohbette olduğunu bilmez.
