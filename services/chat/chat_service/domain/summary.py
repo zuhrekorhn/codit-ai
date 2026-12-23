@@ -87,28 +87,42 @@ def may_need_summary(turns: Sequence[Turn]) -> bool:
 
 
 def sections_to_summarize(
-    turns: Sequence[Turn], sections: Sequence[SummarySection]
+    turns: Sequence[Turn], sections: Sequence[SummarySection], *, at_least: int | None = None
 ) -> list[Section]:
     """Hazır özetler kullanılsa da uzun kalan sohbetin özetlenecek bölümleri, eskiden yeniye.
 
-    turns yeni soruyu içermez. Bir bölümü dolduramayan son sıralar özetlenmeden kalır.
+    turns yeni soruyu içermez. Bir bölümü dolduramayan son sıralar özetlenmeden kalır. at_least
+    verilmezse sınır PREPARE_AT_BYTES'tır.
     """
     start = sections[-1].to_seq if sections else 0
     summary = _summary(turns, sections) if sections else ""
-    if _bytes(summary) + _turns_size(turns[start:]) < PREPARE_AT_BYTES:
+    if _bytes(summary) + _turns_size(turns[start:]) < (
+        PREPARE_AT_BYTES if at_least is None else at_least
+    ):
         return []
-    end, recent = len(turns), 0
-    while end > start and recent < RECENT_BYTES:
+    sizes = [_turns_size([turn]) for turn in turns]
+    return [
+        Section(first, last, tuple(past_messages(turns[first - 1 : last])))
+        for first, last in section_ranges(sizes, start)
+    ]
+
+
+def section_ranges(sizes: Sequence[int], summarized_to: int) -> list[tuple[int, int]]:
+    """Özetlenecek bölümlerin ilk ve son sıraları. sizes her sıranın boyudur.
+
+    Son sıra hep dışarıda kalır, cevabı yeniden üretilebilir.
+    """
+    end, recent = len(sizes), 0
+    while end > summarized_to and recent < RECENT_BYTES:
         end -= 1
-        recent += _turns_size(turns[end : end + 1])
-    found: list[Section] = []
-    size = 0
-    for position in range(start, end):
-        size += _turns_size(turns[position : position + 1])
+        recent += sizes[end]
+    found: list[tuple[int, int]] = []
+    first, size = summarized_to + 1, 0
+    for seq in range(first, end + 1):
+        size += sizes[seq - 1]
         if size >= SECTION_BYTES:
-            messages = tuple(past_messages(turns[start : position + 1]))
-            found.append(Section(start + 1, position + 1, messages))
-            start, size = position + 1, 0
+            found.append((first, seq))
+            first, size = seq + 1, 0
     return found[:MAX_SECTIONS]
 
 

@@ -236,3 +236,15 @@ async def test_kapanista_bitmis_ozetler_kaydedilir(chat: Chat) -> None:
 
     assert await chat.texts() == [f"Özet {number}" for number in range(5)]
     assert await chat.stored.claim(chat.id) is not None
+
+
+async def test_sessiz_hazirlik_surerken_topla_denirse_ozet_bitince_kullanilir(chat: Chat) -> None:
+    chat.summarizer.slow = {"0"}
+    chat.preparing.start(OWNER, chat.id, TURNS, MODEL)
+    await chat.until_all_asked()
+
+    assert await chat.stored.claim(chat.id, use_now=True) is None
+    chat.summarizer.gate.set()
+    await chat.preparing.wait()
+
+    assert all(section.is_active for section in await chat.stored.sections(chat.id))

@@ -31,6 +31,7 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
         timestamptz summary_started_at "NULL: özet çıkarılmıyor"
+        boolean summary_use_now "Topla dendi"
         timestamptz deleted_at "NULL: silinmemiş"
         timestamptz purge_after "NULL: silinmemiş"
     }
@@ -137,6 +138,7 @@ erDiagram
 | `selected_model_id` | uuid | evet | `manual` ise kullanıcının seçtiği model. `auto` ise boş. `model` servisinin verisi, FK değildir. |
 | `web_search` | boolean | hayır | Model gerekirse internette arayabilir mi? Varsayılan `true`. Kullanıcı sohbette kapatabilir. Misafirin cevabında tercihe bakılmaz, arama hep istenir (ADR 0017). |
 | `summary_started_at` | timestamptz | evet | Bir kopyanın bu sohbetin eski bölümünü özetlemeye başladığı zaman. Özetleyen yoksa boştur. |
+| `summary_use_now` | boolean | hayır | Kullanıcı "Topla" dedi. Süren özetleme bitince özetler sohbetin dolması beklenmeden kullanılır ve sütun `false` olur. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `updated_at` | timestamptz | hayır | Son mesajın ya da yeniden üretmenin zamanı. Sohbet listesi buna göre sıralanır. Başlık ya da model seçimi değişince değişmez, yani adı değişen sohbet listede yer değiştirmez (karar 2026-12-13, #165). |
 | `deleted_at` | timestamptz | evet | Kullanıcı sildiğinde dolar (soft delete). Boşsa sohbet silinmemiştir. |
