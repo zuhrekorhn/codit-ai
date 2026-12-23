@@ -39,8 +39,11 @@ Her olay iki kısımdan oluşur:
 | `media.failed` | media-jobs | chat, billing, usage | [media.failed.v1.json](media.failed.v1.json) |
 | `model.tried` | model | billing, usage | [model.tried.v1.json](model.tried.v1.json) |
 | `conversation.purged` | chat | media-jobs | [conversation.purged.v1.json](conversation.purged.v1.json) |
+| `conversation.files_attached` | chat | media-jobs | [conversation.files_attached.v1.json](conversation.files_attached.v1.json) |
 
 `conversation.purged`, sohbetin kalıcı silinmesidir. Kullanıcının sohbeti silmesi bu olay değildir, chat o sohbeti 30 gün geri getirilebilir tutar. Olay o süre dolunca ya da hesap silinince yayınlanır. `media-jobs` olay gelince sohbetin görsellerini ve iş kayıtlarını siler. Olay kaybolursa ya da ölü mektup kuyruğunda kalırsa görseller kalmasın diye chat-worker günde bir `media-jobs`'tan görselli sohbetlerin listesini ister (`listConversationsWithMedia`). Kendinde bulamadığı her sohbet için olayı yeniden yayınlar. Aynı sohbet için iki olay gelebilir, dinleyen servis ikincisini zararsız sayar.
+
+`conversation.files_attached`, üyenin yüklediği görselleri bir mesajla gönderdiğini söyler. `chat` onu mesajla aynı transaction'da yazar. `media-jobs` olay gelince görsellere sohbetin kimliğini yazar. Olay gelmezse görsel 24 saat sonra silinir, çünkü hiçbir mesaja bağlanmamış sayılır ([ADR 0021](../../docs/adr/0021-gorsel-girisi.md)). Sohbet bu arada kalıcı olarak silindiyse görsel bağlandıktan sonra o da silinir.
 
 `model`, `model.tried` olayını modele istek gitmeden önce giden kutusuna yazar ve sonuç gelene kadar en fazla 2 dakika bekletir. `model` o arada çökerse olay `interrupted` koduyla ve `cost_unknown` notuyla gider. Bu yüzden `occurred_at` denemenin başladığı andır.
 
@@ -171,7 +174,7 @@ Olay dinleyen her servisin tek bir kuyruğu var. Kuyruğun adı `<servis>.events
 | `chat.events` | `user.registered`, `user.deleted`, `media.completed`, `media.failed` |
 | `billing.events` | `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed`, `model.tried` |
 | `usage.events` | `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed`, `model.tried` |
-| `media-jobs.events` | `user.deleted`, `conversation.purged` |
+| `media-jobs.events` | `user.deleted`, `conversation.purged`, `conversation.files_attached` |
 
 `account` hiçbir olayı dinlemediği için onun kuyruğu yok. Bir olayı iki servis dinliyorsa RabbitMQ olayın birer kopyasını iki kuyruğa da koyar.
 

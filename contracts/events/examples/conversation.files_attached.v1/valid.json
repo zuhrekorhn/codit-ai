@@ -1,0 +1,13 @@
+{
+  "event_id": "0193f2a1-7c4e-7b20-9a51-3e8d2c1f0a72",
+  "event_type": "conversation.files_attached",
+  "event_version": 1,
+  "occurred_at": "2026-12-23T11:00:00Z",
+  "producer": "chat",
+  "trace_id": "6d014b5799d56fc8c5e0141f20206959",
+  "payload": {
+    "conversation_id": "3c5d7e9f-1a2b-4c3d-8e4f-5a6b7c8d9e01",
+    "workspace_id": "8a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c81",
+    "file_ids": ["5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a81"]
+  }
+}
