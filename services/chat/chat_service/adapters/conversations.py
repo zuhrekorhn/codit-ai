@@ -10,13 +10,13 @@ from sqlalchemy import Row, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from chat_service.adapters.attached_images import attach_images, attached_images
 from chat_service.adapters.content_json import from_json, to_json
 from chat_service.adapters.owned import visible_to
 from chat_service.adapters.tables import (
     conversations,
     idempotency_keys,
     message_contents,
-    message_media_files,
     messages,
 )
 from chat_service.domain.content import Content, TextPart
@@ -82,7 +82,7 @@ class SqlConversationRepository:
                     .order_by(messages.c.seq, messages.c.variant)
                 )
             ).all()
-            attached = await _attached_images(connection, conversation_id)
+            attached = await attached_images(connection, conversation_id)
         # Şifre, bağlantı havuza döndükten sonra çözülür. Yeni bir veri anahtarı gerekirse
         # decrypt kendi bağlantısını açar.
         return ConversationState(
@@ -117,7 +117,7 @@ class SqlConversationRepository:
                     web_search=conversation.preference.web_search,
                 )
             )
-            await self._insert_turn(connection, conversation.id, turn)
+            await self._insert_turn(connection, owner, conversation.id, turn)
 
     async def add_turn(
         self,
@@ -131,7 +131,7 @@ class SqlConversationRepository:
         async with self._appending(
             owner, conversation_id, turn.answer_id, key, after
         ) as connection:
-            await self._insert_turn(connection, conversation_id, turn)
+            await self._insert_turn(connection, owner, conversation_id, turn)
 
     async def add_version(
         self,
@@ -191,7 +191,11 @@ class SqlConversationRepository:
             raise RequestAlreadyRecordedError(recorded) from error
 
     async def _insert_turn(
-        self, connection: AsyncConnection, conversation_id: uuid.UUID, turn: NewTurn
+        self,
+        connection: AsyncConnection,
+        owner: Owner,
+        conversation_id: uuid.UUID,
+        turn: NewTurn,
     ) -> None:
         await connection.execute(
             insert(messages).values(
@@ -205,7 +209,11 @@ class SqlConversationRepository:
         )
         await self._insert_answer(connection, conversation_id, turn, variant=1)
         await self._insert_content(connection, turn.question_id, turn.question)
-        await _insert_attached(connection, turn)
+        # Misafirin çalışma alanı ve dosyası yoktur.
+        if turn.attached and not isinstance(owner, Guest):
+            await attach_images(
+                connection, owner.workspace_id, conversation_id, turn.question_id, turn.attached
+            )
 
     async def _insert_answer(
         self,
@@ -266,40 +274,6 @@ def _owned(owner: Owner, conversation_id: uuid.UUID) -> tuple[Any, ...]:
         conversations.c.id == conversation_id,
         *visible_to(owner),
     )
-
-
-async def _attached_images(
-    connection: AsyncConnection, conversation_id: uuid.UUID
-) -> dict[uuid.UUID, tuple[AttachedImage, ...]]:
-    """Kullanıcı mesajlarına eklenen görseller, mesaj kimliğine göre."""
-    files = message_media_files.c
-    rows = await connection.execute(
-        select(files.message_id, files.file_id, files.width, files.height)
-        .join(messages, messages.c.id == files.message_id)
-        .where(messages.c.conversation_id == conversation_id, messages.c.role == "user")
-        .order_by(files.message_id, files.position)
-    )
-    return {
-        message_id: tuple(AttachedImage(row.file_id, row.width, row.height) for row in group)
-        for message_id, group in groupby(rows, key=lambda row: row.message_id)
-    }
-
-
-async def _insert_attached(connection: AsyncConnection, turn: NewTurn) -> None:
-    if turn.attached:
-        await connection.execute(
-            insert(message_media_files),
-            [
-                {
-                    "message_id": turn.question_id,
-                    "file_id": image.file_id,
-                    "position": position,
-                    "width": image.width,
-                    "height": image.height,
-                }
-                for position, image in enumerate(turn.attached)
-            ],
-        )
 
 
 async def _record_request(

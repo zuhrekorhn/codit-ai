@@ -54,6 +54,21 @@ def test_sinira_uymayan_mesaj_reddedilir(content: Content, code: str, part: int 
     assert (caught.value.code, caught.value.part) == (code, part)
 
 
+def test_gorsel_varsa_metin_olmayabilir() -> None:
+    check_user_content((), images=5)
+
+
+def test_besten_fazla_gorsel_reddedilir() -> None:
+    with pytest.raises(InvalidContentError) as caught:
+        check_user_content(_content("Merhaba"), images=6)
+
+    assert caught.value.code == "too_many_images"
+
+
+def test_metinsiz_ilk_mesajin_basligi_gorseldir() -> None:
+    assert title_from(()) == "Görsel"
+
+
 @pytest.mark.parametrize(
     ("text", "title"),
     [

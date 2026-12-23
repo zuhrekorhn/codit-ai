@@ -51,7 +51,8 @@ class ModelService(AnswerSpendings, Protocol):
         task sorunun görev türüdür, seçimle birlikte kaydedilir. summary, messages'tan önceki
         bölümün özetidir ve maliyete girer.
 
-        ModelNotAvailableError, ContextTooLongError ya da CostLimitTooLowError verebilir.
+        ModelNotAvailableError, ModelCannotSeeImagesError, ContextTooLongError ya da
+        CostLimitTooLowError verebilir.
         """
         ...
 

@@ -26,6 +26,7 @@ from chat_service.domain.completion import (
     Estimate,
     FinishReason,
     LoadedImage,
+    ModelCannotSeeImagesError,
     ModelNotAvailableError,
     SearchOff,
     SearchProgress,
@@ -42,6 +43,7 @@ logger = logging.getLogger(__name__)
 
 _ESTIMATE_ERRORS: dict[str, type[Exception]] = {
     "model_not_available": ModelNotAvailableError,
+    "model_cannot_see_images": ModelCannotSeeImagesError,
     "context_too_long": ContextTooLongError,
     "cost_limit_too_low": CostLimitTooLowError,
 }
