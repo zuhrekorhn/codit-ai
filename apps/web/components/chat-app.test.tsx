@@ -584,7 +584,7 @@ test("üyenin ücretsiz kullanımı dolduysa kısa mesaj önerilmez", async () =
 
 test.each([
   ["free_daily_limit_reached", "Kısa bir mesaj bugün de geçebilir."],
-  ["free_message_too_expensive", "Mesajını kısaltıp yeniden dene."],
+  ["free_message_too_expensive", "Yeni sohbette yaz ya da mesajını kısalt."],
 ])("%s alan üyeye yeni sohbet önerilir", async (code, advice) => {
   refuse(code, 429);
   open();
