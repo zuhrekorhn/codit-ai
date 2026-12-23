@@ -71,7 +71,7 @@ function Trials({ title, note, trials, total, rangeParams, onlyReal }: TableProp
     <Card title={title} note={note}>
       <SimpleTable
         label={`${title} tablosu`}
-        heads={["Ad", "Tutar", "Pay", "İstek", "Hata", "Gelen token", "Giden token", "Son istek"]}
+        heads={["Ad", "Tutar", "Pay", "İstek", "Hata", "Giriş token", "Çıkış token", "Son istek"]}
       >
         {trials.map((trial) => {
           const person = personOf(trial.origin);
