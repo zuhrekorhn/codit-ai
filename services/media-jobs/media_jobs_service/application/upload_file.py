@@ -1,12 +1,13 @@
 """uploadFile: mesaja eklenecek görselin kontrolü ve kaydı (media-jobs.yaml, ADR 0021).
 
-Sıra: dosyanın kontrolü, şifreleme, depo, satır. Satır yazılamazsa depodaki
+Sıra: dosyanın kontrolü, çalışma alanının sınırı, şifreleme, depo, satır. Satır yazılamazsa depodaki
 nesne hemen silinir. O da silinemezse günlük kontrol bulur (orphan_check.py), anahtarı hiçbir yerde
 kalmadığı için açılamaz.
 """
 
 import logging
 import uuid
+from datetime import timedelta
 
 from media_jobs_service.domain.image_file import object_key
 from media_jobs_service.domain.uploaded_image import clean_image
@@ -18,8 +19,17 @@ from media_jobs_service.ports.uploads import Uploads
 
 logger = logging.getLogger(__name__)
 
+UPLOADS_PER_HOUR = 60
 # Depo çağrıları doluysa yer bu kadar beklenir, sonra 503.
 STORE_WAIT_SECONDS = 5.0
+
+
+class TooManyUploadsError(Exception):
+    """Çalışma alanı son bir saatte sınır kadar görsel yükledi (429)."""
+
+
+class WorkspaceDeletedError(Exception):
+    """Hesap silindi, token'ı henüz geçerli (404)."""
 
 
 class UploadFile:
@@ -31,6 +41,11 @@ class UploadFile:
     async def __call__(self, workspace_id: uuid.UUID, data: bytes) -> NewFile:
         """Kabul edilmeyen dosyada ImageRejectedError çıkar."""
         image = clean_image(data)
+        state = await self._uploads.state(workspace_id, within=timedelta(hours=1))
+        if state.is_deleted:
+            raise WorkspaceDeletedError
+        if state.recent >= UPLOADS_PER_HOUR:
+            raise TooManyUploadsError
         file_id = uuid.uuid4()
         sealed = await self._cipher.seal(file_id, image.content)
         file = NewFile(

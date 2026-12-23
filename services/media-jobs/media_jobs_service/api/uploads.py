@@ -9,7 +9,11 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from starlette.requests import ClientDisconnect
 
-from media_jobs_service.application.upload_file import UploadFile
+from media_jobs_service.application.upload_file import (
+    TooManyUploadsError,
+    UploadFile,
+    WorkspaceDeletedError,
+)
 from media_jobs_service.domain.uploaded_image import MAX_UPLOAD_BYTES, ImageRejectedError
 from media_jobs_service.ports.unavailable import UnavailableError
 
@@ -54,6 +58,10 @@ def uploads_router(upload: UploadFile, required_consents: frozenset[str]) -> API
         except ImageRejectedError as error:
             is_unsupported = error.reason == "unsupported_file_type"
             raise ProblemError(415 if is_unsupported else 422, error.reason) from None
+        except TooManyUploadsError:
+            raise ProblemError(429, "too_many_uploads") from None
+        except WorkspaceDeletedError:
+            raise ProblemError(404, "not_found") from None
         except UnavailableError:
             raise ProblemError(503, "service_unavailable") from None
         return UploadedFileBody(file_id=file.id, width=file.width, height=file.height)
