@@ -6,7 +6,9 @@
 import asyncio
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Coroutine, Sequence
+from datetime import datetime
+from typing import Any
 
 from chat_service.domain.history import Turn
 from chat_service.domain.owner import Owner
@@ -45,7 +47,22 @@ class PrepareSummaries:
         """Beklemeden döner. turns son soruyu içermez, yani hiçbiri artık değişmez."""
         if not may_need_summary(turns):
             return
-        task = asyncio.create_task(self._run(owner, conversation_id, turns, model_id))
+        self._start(self._run(owner, conversation_id, turns, model_id))
+
+    def start_claimed(
+        self,
+        conversation_id: uuid.UUID,
+        claim: datetime,
+        turns: Sequence[Turn],
+        model_id: uuid.UUID,
+        *,
+        at_least: int,
+    ) -> None:
+        """Yeri önceden ayrılmış işi başlatır. Kullanıcı "Topla" deyince çağrılır."""
+        self._start(self._work(conversation_id, claim, turns, model_id, at_least))
+
+    def _start(self, work: Coroutine[Any, Any, None]) -> None:
+        task = asyncio.create_task(work)
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
@@ -70,22 +87,36 @@ class PrepareSummaries:
             if await self._credits.is_day_full(owner):
                 return
             claim = await self._summaries.claim(conversation_id)
-            if claim is None:
-                return
-            done: list[SummarySection] = []
+        except Exception:
+            _log_failure(conversation_id)
+            return
+        if claim is not None:
+            await self._work(conversation_id, claim, turns, model_id)
+
+    async def _work(
+        self,
+        conversation_id: uuid.UUID,
+        claim: datetime,
+        turns: Sequence[Turn],
+        model_id: uuid.UUID,
+        at_least: int | None = None,
+    ) -> None:
+        done: list[SummarySection] = []
+        try:
             try:
                 # Yer ayrılana kadar başka bir kopya aynı bölümleri yazmış olabilir.
-                done = await self._summarize(await self._missing(conversation_id, turns), model_id)
+                missing = await self._missing(conversation_id, turns, at_least)
+                done = await self._summarize(missing, model_id)
             finally:
                 await self._summaries.finish(conversation_id, claim, done)
         except Exception:
-            # Arka plandaki görevin hatasını kimse görmez. Sohbet özetsiz sürer.
-            logger.exception(
-                "summary.unexpected_error", extra={"conversation_id": str(conversation_id)}
-            )
+            _log_failure(conversation_id)
 
-    async def _missing(self, conversation_id: uuid.UUID, turns: Sequence[Turn]) -> list[Section]:
-        return sections_to_summarize(turns, await self._summaries.sections(conversation_id))
+    async def _missing(
+        self, conversation_id: uuid.UUID, turns: Sequence[Turn], at_least: int | None = None
+    ) -> list[Section]:
+        sections = await self._summaries.sections(conversation_id)
+        return sections_to_summarize(turns, sections, at_least=at_least)
 
     async def _summarize(
         self, sections: Sequence[Section], model_id: uuid.UUID
@@ -117,3 +148,8 @@ class PrepareSummaries:
             logger.warning("summary.unavailable", extra={"reason": str(error)})
             return None
         return SummarySection(section.from_seq, section.to_seq, text, is_active=False)
+
+
+def _log_failure(conversation_id: uuid.UUID) -> None:
+    """Arka plandaki görevin hatasını kimse görmez. Sohbet özetsiz sürer."""
+    logger.exception("summary.unexpected_error", extra={"conversation_id": str(conversation_id)})

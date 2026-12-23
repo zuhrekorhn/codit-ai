@@ -24,6 +24,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
     true,
@@ -76,6 +77,8 @@ conversations = Table(
     _timestamp("updated_at"),
     # Bir kopya eski bölümü özetliyor, öbürleri beklesin (ADR 0020). İş bitince boşalır.
     Column("summary_started_at", DateTime(timezone=True)),
+    # Kullanıcı "Topla" dedi. Süren iş bitince özetler sohbet dolmadan kullanılır.
+    Column("summary_use_now", Boolean, nullable=False, server_default=false()),
     # İkisi birlikte dolar: kullanıcı ne zaman sildi, kalıcı silme ne zaman yapılacak.
     Column("deleted_at", DateTime(timezone=True)),
     Column("purge_after", DateTime(timezone=True)),

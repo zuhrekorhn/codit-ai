@@ -269,6 +269,8 @@ Sohbet çok uzayınca eski mesajların yerine modele özetleri gider (ADR 0020).
 1. Mesaj gelince `application/summarized_history.py` hazır özetleri okur. Sohbet dolduysa onları eski mesajların yerine koyar.
 2. Cevap başladıktan sonra `application/prepare_summaries.py` sohbetin uzayıp uzamadığına bakar. Uzadıysa eski bölümü arka planda özetler, kullanıcı beklemez.
 
+Arayüzdeki halka `GET …/context` ucunu okur. Uç, boyları mesajların şifresini açmadan hesaplar. Sessiz hazırlık bu cevapta görünmez. Kullanıcı "Topla" derse (`POST …/context/summary`) sohbetin dolması beklenmez, çıkan özetler hemen kullanılır. İstek cevap sınırına sayılır.
+
 Özet çıkmazsa sohbet tam geçmişle devam eder ve sonraki mesajda yeniden denenir. Servis kapanırken süren özetler kesilir, bitmiş olanlar kaydedilir.
 
 ## Import kuralları

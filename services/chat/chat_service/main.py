@@ -40,6 +40,7 @@ from chat_service.adapters.search_limit import message_search_limit, title_searc
 from chat_service.adapters.summarizer import READ_SECONDS, HttpSummarizer
 from chat_service.api.answer_streams import add_answer_handlers
 from chat_service.api.answers import answers_router
+from chat_service.api.context import context_router
 from chat_service.api.conversations import conversations_router
 from chat_service.api.images import images_router
 from chat_service.api.limits import limits_router
@@ -54,6 +55,7 @@ from chat_service.api.trial import (
 from chat_service.application.answer_producer import AnswerProducers, ProducerLimits
 from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.claim_conversations import ClaimConversations
+from chat_service.application.conversation_context import ConversationContext
 from chat_service.application.manage_conversations import ManageConversations
 from chat_service.application.prepare_summaries import PrepareSummaries
 from chat_service.application.rate_answer import RateAnswer
@@ -182,6 +184,16 @@ def create_app(
     manage = ManageConversations(SqlSavedConversations(engine, cipher), model_service, search_limit)
     cancel = CancelAnswer(answers, model_service, read)
     app.include_router(conversations_router(manage))
+    context = ConversationContext(
+        SqlConversationRepository(engine, cipher),
+        read,
+        summaries,
+        preparing,
+        credits_,
+        answer_limit,
+        enabled=settings.summaries,
+    )
+    app.include_router(context_router(context, settings.required_consents))
     app.include_router(messages_router(read, cancel, RateAnswer(read, SqlMessageRatings(engine))))
     search = SearchMessages(SqlSearchableMessages(engine, cipher), message_searches)
     app.include_router(message_search_router(search))
