@@ -44,6 +44,7 @@ export type CreditEntry = BillingSchemas["CreditEntry"];
 type ChatSchemas = ChatComponents["schemas"];
 export type Conversation = ChatSchemas["Conversation"];
 export type Message = ChatSchemas["Message"];
+export type FoundMessage = ChatSchemas["FoundMessage"];
 export type Rating = ChatSchemas["Rating"];
 export type ChatLimits = ChatSchemas["ChatLimits"];
 export type FinishReason = ChatSchemas["StreamDone"]["finish_reason"];

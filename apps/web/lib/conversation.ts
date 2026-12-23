@@ -1,6 +1,6 @@
 // Sohbet listesini ve kayıtlı bir sohbetin mesajlarını okur. Sayfa açılırken sunucuda, sohbetler
 // arasında gezerken tarayıcıda çalışır. İsteği yollayan istemciyi çağıran verir.
-import type { Conversation, createApiClient, Rating } from "@codit/api-client";
+import type { Conversation, createApiClient, FoundMessage, Rating } from "@codit/api-client";
 import { logError } from "@codit/bff/log";
 
 import { type Answer, toAnswer, toTurns } from "./turns";
@@ -119,13 +119,15 @@ export async function loadConversations(
   }
 }
 
+export type FoundTitles = { items: Conversation[]; hasMore: boolean };
+
 // Başlığında aranan kelimeler geçen sohbetler. null ise aranamamıştır.
 export async function searchConversations(
   client: Client,
   workspaceId: string,
   query: string,
   signal: AbortSignal,
-): Promise<{ items: Conversation[]; hasMore: boolean } | null> {
+): Promise<FoundTitles | null> {
   try {
     const { data, response } = await client.POST(
       "/v1/workspaces/{workspace_id}/conversations/search",
@@ -140,6 +142,30 @@ export async function searchConversations(
   } catch (error) {
     // Kullanıcı yazmayı sürdürdü, istek bilerek durduruldu.
     if (!signal.aborted) logError("conversation_search_failed", error);
+    return null;
+  }
+}
+
+// isPartial: süre sınırı doldu, eski mesajlara bakılmadı.
+export type FoundMessages = { items: FoundMessage[]; hasMore: boolean; isPartial: boolean };
+
+// Mesajlarında aranan kelimeler geçen sohbetler. null ise aranamamıştır.
+export async function searchMessages(
+  client: Client,
+  workspaceId: string,
+  query: string,
+  signal: AbortSignal,
+): Promise<FoundMessages | null> {
+  try {
+    const { data, response } = await client.POST("/v1/workspaces/{workspace_id}/messages/search", {
+      params: { path: { workspace_id: workspaceId } },
+      body: { query },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
+    });
+    if (data) return { items: data.items, hasMore: data.has_more, isPartial: data.is_partial };
+    throw new Error(`message search: ${response.status}`);
+  } catch (error) {
+    if (!signal.aborted) logError("message_search_failed", error);
     return null;
   }
 }

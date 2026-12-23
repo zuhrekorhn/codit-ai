@@ -408,7 +408,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Mesajın görev türünü canlıda kaydetmeye başladım (#348). Luna'ya zaten sorulan görsel sorusuyla aynı istekte soruyorum, model seçimi değişmiyor. Bu isteğin harcaması günlük frene sayılmıyor, onu ayrı bir iş olarak açtım (#804).
 - Web araması açık mesajların cevap alamadığını gördüm ve düzelttim (#807). `model`'in LiteLLM anahtarına arama ucunun iznini yazmayı unutmuşum. Artık servisin çağırdığı bir uç izinli listede yoksa test kırmızı oluyor.
 - Uzun sohbeti özetlemenin (#347) planını çıkardım. Sohbetin başı ancak yaklaşık 150 soru-cevaptan sonra atılıyor, bu yüzden ertelemeyi düşünüyorum. Karar açık.
-- Mesajların içinde aramanın ucunu yazdım (#812). 10.000 mesaja bakmak en çok 2 saniye sürüyor, bu yüzden ayrı bir indeks açmadım. Sırada ekranı var (#800).
+- Kenar çubuğundaki arama artık mesajların içine de bakıyor (#800). Sonuca basınca sohbet o mesajda açılıyor. 250 soruluk bir sohbette masaüstünde ve telefon boyutunda denedim.
+- Mesajların içinde aramanın ucunu yazdım (#812). 10.000 mesaja bakmak en çok 2 saniye sürüyor, bu yüzden ayrı bir indeks açmadım.
 - Uzun sohbette reddedilen mesajın kartı artık mesajın değil sohbetin uzun olduğunu söylüyor (#810).
 - OpenAI anahtarı panelden girildi ve LiteLLM onunla çalışıyor, yeniden başlatıp denedim (#747). `.env` dosyasındaki `OPENAI_API_KEY` satırını sileceğim.
 

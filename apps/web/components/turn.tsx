@@ -26,6 +26,8 @@ type Props = {
   workspaceId: string | null;
   conversationId: string | null;
   turn: Turn;
+  // Aramadan bu mesaja gelindi, kısa süre arka planı renklenir.
+  isMarked?: boolean;
   // Bu ayardaki görselin yaklaşık tutarı. Bilinmiyorsa null.
   estimateOf: (options: ImageOptions) => MediaEstimate | null;
   // Yalnızca son soruda ve cevap beklenmezken vardır.
@@ -35,9 +37,14 @@ type Props = {
 // Cevabın bitip bitmediği bilinmiyorsa yeniden denemek yerine sayfayı yenilemek gerekir.
 const UNKNOWN_END = ["answer_unreachable", "unauthenticated"];
 
+// Aramadan gelince kaydırılacak yer.
+export function turnId(key: string) {
+  return `turn-${key}`;
+}
+
 // memo: cevap akarken yalnızca o cevap yeniden çizilir, önceki mesajlar değil.
 export const TurnView = memo(function TurnView(props: Props) {
-  const { workspaceId, conversationId, turn, estimateOf, onRegenerate } = props;
+  const { workspaceId, conversationId, turn, isMarked, estimateOf, onRegenerate } = props;
   const { question, regenerateFailed } = turn;
   const { answer, isFailed, show, showCurrent } = useVersions(workspaceId, conversationId, turn);
   const { rating, rate, failedCode } = useRating(workspaceId, answer);
@@ -51,7 +58,12 @@ export const TurnView = memo(function TurnView(props: Props) {
     !UNKNOWN_END.includes(turn.answer.errorCode ?? "");
   const variants = workspaceId ? turn.variants : 1;
   return (
-    <article className="flex flex-col gap-6">
+    <article
+      id={turnId(turn.key)}
+      tabIndex={-1}
+      data-marked={isMarked || undefined}
+      className="flex scroll-mt-6 flex-col gap-6 rounded-lg ring-8 ring-transparent transition-[background-color,box-shadow] duration-700 outline-none data-marked:bg-accent/60 data-marked:ring-accent/60 motion-reduce:transition-none"
+    >
       <div className="max-w-[85%] self-end rounded-2xl bg-secondary px-4 py-2.5 wrap-anywhere whitespace-pre-wrap text-secondary-foreground">
         <span className="sr-only">Sen: </span>
         {question}

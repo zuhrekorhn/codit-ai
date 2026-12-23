@@ -1,4 +1,4 @@
-// Kenar çubuğundaki başlık aramasının testleri. Yalnızca ağı ve adres çubuğunu taklit eder.
+// Kenar çubuğundaki aramanın testleri. Yalnızca ağı ve adres çubuğunu taklit eder.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -24,14 +24,32 @@ const OLD = conversation("c9", "Eski gezi");
 
 let searched: string[];
 let onSearch: (query: string) => Response | Promise<Response>;
+let messageSearched: string[];
+let onMessageSearch: () => Response | Promise<Response>;
 let onChange: () => Response;
 const found = (items: unknown[], has_more = false) => Response.json({ items, has_more });
+const foundIn = (items: unknown[], more = {}) =>
+  Response.json({ items, has_more: false, is_partial: false, ...more });
+const ROME = {
+  conversation_id: "c9",
+  title: "Eski gezi",
+  message_id: "m1",
+  seq: 4,
+  role: "assistant",
+  snippet: [
+    { text: "Önce ", is_match: false },
+    { text: "Roma", is_match: true },
+    { text: "'ya git.", is_match: false },
+  ],
+};
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   vi.spyOn(console, "error").mockImplementation(() => {});
   window.history.replaceState(null, "", "/");
   searched = [];
+  messageSearched = [];
+  onMessageSearch = () => foundIn([]);
   onSearch = () => found([TRIP, OLD]);
   onChange = () => new Response(null, { status: 204 });
   vi.stubGlobal("fetch", async (request: Request) => {
@@ -39,6 +57,10 @@ beforeEach(() => {
       const { query } = (await request.json()) as { query: string };
       searched.push(query);
       return onSearch(query);
+    }
+    if (request.url.endsWith("/messages/search")) {
+      messageSearched.push(((await request.json()) as { query: string }).query);
+      return onMessageSearch();
     }
     if (["DELETE", "PATCH"].includes(request.method)) return onChange();
     return Response.json({ code: "not_found" }, { status: 404 });
@@ -68,11 +90,16 @@ const search = async (value: string) => {
   write(value);
   await wait();
 };
-const titles = () =>
-  within(sidebar().getByRole("navigation", { name: "Sohbetler" }))
+const section = (name: string) => within(sidebar().getByRole("region", { name }));
+// Arama yokken listedeki, varken başlığı eşleşen sohbetler.
+const titles = () => {
+  const region = sidebar().queryByRole("region", { name: "Başlıklarda" });
+  return within(region ?? sidebar().getByRole("navigation", { name: "Sohbetler" }))
     .queryAllByRole("link")
     .map((link) => link.textContent);
-const status = () => sidebar().getByRole("status").textContent;
+};
+const status = () => section("Başlıklarda").getByRole("status").textContent;
+const inMessages = () => section("Mesajlarda");
 
 test("yazmayı bitirince bir kez aranır, sonuç listenin yerine gelir, silince liste döner", async () => {
   open();
@@ -130,7 +157,9 @@ test("arama yapılamazsa eski sonuç kalkar ve yeniden denenebilir", async () =>
   onSearch = () => Response.json({ code: "rate_limited" }, { status: 429 });
   await search("gezi planı");
   expect(titles()).toEqual([]);
-  expect(sidebar().getByRole("alert").textContent).toBe("Arama yapılamadı.");
+  expect(sidebar().getByRole("alert").textContent).toBe(
+    "Arama yapılamadı. Biraz sonra yeniden dene.",
+  );
 
   onSearch = () => found([TRIP]);
   fireEvent.click(sidebar().getByRole("button", { name: "Tekrar dene" }));
@@ -184,4 +213,56 @@ test("telefonda Esc önce aramayı temizler, sonra menüyü kapatır", async () 
 test("hiç sohbeti olmayana arama kutusu görünmez", () => {
   open([]);
   expect(sidebar().queryByRole("searchbox")).toBeNull();
+});
+
+test("mesajlarda daha geç aranır, sonuçta eşleşen yer görünür ve sohbet o mesajda açılır", async () => {
+  open();
+  onMessageSearch = () => foundIn([ROME]);
+  await search("roma");
+  expect(messageSearched).toEqual([]);
+  expect(inMessages().getByRole("status").textContent).toBe("Aranıyor");
+
+  await wait();
+  expect(messageSearched).toEqual(["roma"]);
+  const link = inMessages().getByRole("link");
+  expect(link.textContent).toBe("Eski geziÖnce Roma'ya git.");
+  expect(link.querySelector("mark")?.textContent).toBe("Roma");
+
+  fireEvent.click(link);
+  expect(location.pathname + location.search).toBe("/sohbet/c9?mesaj=4");
+  expect(box().value).toBe("roma");
+});
+
+test("üç harften kısa metin mesajlarda aranmaz", async () => {
+  open();
+  await search("roma");
+  await search(" 🙂a ");
+  await wait(500);
+  expect(messageSearched).toEqual([]);
+  expect(inMessages().getByText("Mesajlarında aramak için en az 3 harf yaz.")).toBeDefined();
+});
+
+test("mesajlarda arama yapılamazsa başlıkların sonucu durur", async () => {
+  open();
+  onMessageSearch = () => Response.json({ code: "rate_limited" }, { status: 429 });
+  await search("gezi");
+  await wait();
+  expect(titles()).toEqual(["Gezi planı", "Eski gezi"]);
+  expect(inMessages().getByRole("alert")).toBeDefined();
+
+  onMessageSearch = () => foundIn([ROME]);
+  fireEvent.click(inMessages().getByRole("button", { name: "Tekrar dene" }));
+  await wait(0);
+  expect(inMessages().getAllByRole("link")).toHaveLength(1);
+});
+
+test("eski mesajlara bakılamadıysa ve sonuç yoksa bu yazar", async () => {
+  open();
+  onMessageSearch = () => foundIn([], { is_partial: true });
+  await search("izmir");
+  await wait();
+  expect(inMessages().getByRole("status").textContent).toBe(
+    'Mesajlarında "izmir" geçen sohbet yok.',
+  );
+  expect(inMessages().getByText(/Yalnızca son mesajlarında arandı/)).toBeDefined();
 });

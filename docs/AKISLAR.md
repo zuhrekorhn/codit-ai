@@ -175,6 +175,20 @@ Görsel istemek için "+" menüsü şart değil. Ayşe "Bir kedi çiz" yazıp g�
 
 **Bakılacak dosyalar:** [image-mode.tsx](../apps/web/components/image-mode.tsx), [image-answer.tsx](../apps/web/components/image-answer.tsx), [send_image.py](../services/chat/chat_service/application/send_image.py), [close_waiting_images.py](../services/chat/chat_service/application/close_waiting_images.py), [find_image_request.py](../services/model/model_service/application/find_image_request.py), [ADR 0015](adr/0015-gorsel-isleri-ve-dosyalar.md), [ADR 0018](adr/0018-yazidan-gorsel.md)
 
+### Eski bir konuşmayı bulma
+
+Ayşe geçen ay Roma gezisini konuştuğunu hatırlar ama hangi sohbette olduğunu bilmez.
+
+| Adım | Ayşe | Arkada |
+|---|---|---|
+| 1 | Kenar çubuğundaki kutuya "kolezyum" yazar. | Arayüz `chat`'ten başlıklarda ve mesajlarda ayrı ayrı arar. |
+| 2 | "Başlıklarda" ve "Mesajlarda" bölümlerini görür. Mesajın eşleşen yeri koyu yazılır. | `chat` şifreli mesajları yeni sohbetten eskiye doğru çözüp bakar. Aranan metin hiçbir yere yazılmaz. |
+| 3 | Sonuca basar. Sohbet o mesajda açılır, mesajın arka planı kısa süre renklenir. | Mesaj çok gerideyse arayüz oraya kadar eski mesajları yükler. |
+
+**Çok mesajı varsa:** Arama en fazla 2 saniye sürer. Eski mesajlara bakılamadıysa sonuçların altında bu yazar.
+
+**Bakılacak dosyalar:** [use-conversation-search.ts](../apps/web/lib/use-conversation-search.ts), [use-jump-to-message.ts](../apps/web/lib/use-jump-to-message.ts), [search_messages.py](../services/chat/chat_service/application/search_messages.py)
+
 ## 4. Sohbet silme
 
 | Ne zaman | Ayşe ne görür | Arkada ne olur |

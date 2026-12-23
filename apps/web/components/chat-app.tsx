@@ -2,15 +2,16 @@
 // adres söyler. Sohbet değişince sayfa baştan açılmaz, bu yüzden liste yerinde kalır.
 "use client";
 import type { ModelSummary } from "@codit/api-client";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import type { ConversationPage } from "@/lib/conversation";
 import type { SavedChat } from "@/lib/use-chat";
 import { CreditsProvider } from "@/lib/use-credits";
+import { useConversationSearch } from "@/lib/use-conversation-search";
 import { useConversations } from "@/lib/use-conversations";
+import type { JumpTarget } from "@/lib/use-jump-to-message";
 import { ModelsProvider } from "@/lib/use-models";
-import { useTitleSearch } from "@/lib/use-title-search";
 
 import { Chat } from "./chat";
 import { SavedConversation } from "./saved-conversation";
@@ -36,18 +37,30 @@ type View = {
   isAsked: boolean;
   // Yeni sohbetin ilk soruyla aldığı kimlik. Adres buna dönünce ekran yerinde kalır.
   startedId: string | null;
+  // Adreste "?mesaj=" ile yazan mesaj. Sohbet orada açılır.
+  target: JumpTarget | null;
 };
 
 export function ChatApp({ name, workspaceId, conversations, models, saved }: Props) {
   const list = useConversations(workspaceId, conversations);
-  const search = useTitleSearch(workspaceId);
+  const search = useConversationSearch(workspaceId);
   const router = useRouter();
   const id = usePathname().match(/^\/sohbet\/([^/]+)$/)?.[1] ?? null;
-  const [view, setView] = useState<View>({ key: 0, id, isAsked: false, startedId: null });
+  const seq = Number(useSearchParams().get("mesaj")) || null;
+  const [view, setView] = useState<View>({
+    key: 0,
+    id,
+    isAsked: false,
+    startedId: null,
+    target: seq === null ? null : { seq, nonce: 0 },
+  });
 
   if (id !== view.id) {
     const isSameChat = id !== null && id === view.startedId;
-    setView(isSameChat ? { ...view, id } : freshView(view, id));
+    const next = isSameChat ? { ...view, id } : freshView(view, id);
+    setView({ ...next, target: targetOf(view, seq) });
+  } else if (seq !== (view.target?.seq ?? null)) {
+    setView({ ...view, target: targetOf(view, seq) });
   }
 
   // Sohbet artık kayıtlı. Adresi değişir ki sayfa yenilenince kaybolmasın. Kullanıcı bu arada
@@ -58,10 +71,14 @@ export function ChatApp({ name, workspaceId, conversations, models, saved }: Pro
     }
   }, [view.startedId]);
 
-  function open(next: string | null) {
+  function open(next: string | null, nextSeq?: number) {
     // Yeni sohbet arama sonuçlarının arasında görünmezdi.
     if (next === null) search.clear();
-    if (next !== id) window.history.pushState(null, "", pathOf(next));
+    if (next !== id || (nextSeq ?? null) !== seq) {
+      window.history.pushState(null, "", pathOf(next, nextSeq));
+    }
+    // Aynı sonuca yeniden basıldı, o mesaja yeniden gidilir.
+    else if (nextSeq) setView({ ...view, target: targetOf(view, nextSeq) });
     // Adres zaten "/" ama ekranda cevabı beklenen bir soru var.
     else if (next === null && view.isAsked) setView(freshView(view, null));
   }
@@ -88,12 +105,14 @@ export function ChatApp({ name, workspaceId, conversations, models, saved }: Pro
     onAsked: () => setView((now) => (now.key === view.key ? { ...now, isAsked: true } : now)),
     onStarted: (startedId: string) => {
       void list.refresh();
-      search.refresh();
+      // Mesajlarda arama uzun sürebildiği için her cevapta yenilenmez.
+      search.titles.refresh();
       setView((now) => (now.key === view.key && !now.id ? { ...now, startedId } : now));
     },
     // Sayfa sunucudan yeniden okunur, sohbetin yerine onay ekranı gelir.
     onConsentRequired: () => router.refresh(),
     onNewChat: () => open(null),
+    target: view.target,
   };
   const isFromServer = view.key === 0 && saved;
 
@@ -124,5 +143,9 @@ export function ChatApp({ name, workspaceId, conversations, models, saved }: Pro
 }
 
 function freshView(view: View, id: string | null): View {
-  return { key: view.key + 1, id, isAsked: false, startedId: null };
+  return { key: view.key + 1, id, isAsked: false, startedId: null, target: null };
+}
+
+function targetOf(view: View, seq: number | null): JumpTarget | null {
+  return seq === null ? null : { seq, nonce: (view.target?.nonce ?? 0) + 1 };
 }

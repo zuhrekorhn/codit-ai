@@ -5,6 +5,7 @@ import {
   type MouseEvent,
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -18,36 +19,40 @@ import {
 } from "@codit/ui/components/dropdown-menu";
 import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@codit/ui/components/sheet";
 
+import type { Conversation } from "@codit/api-client";
+
 import { creditsText } from "@/lib/credits";
 import { useCredits } from "@/lib/use-credits";
 import type { ConversationList } from "@/lib/use-conversations";
-import type { TitleSearch } from "@/lib/use-title-search";
+import type { ConversationSearch } from "@/lib/use-conversation-search";
 
 import { type Action, ConversationDialog, ConversationMenu } from "./conversation-actions";
-import { SearchBox, SearchEnd } from "./title-search";
+import { SearchBox, SearchEnd, SectionTitle, Snippet } from "./conversation-search";
 
 type Props = {
   name: string;
   list: ConversationList;
-  search: TitleSearch;
+  search: ConversationSearch;
   // Açık olan sohbet. null: yeni sohbet.
   activeId: string | null;
-  onOpen: (id: string | null) => void;
+  // seq verilirse sohbet o mesajda açılır.
+  onOpen: (id: string | null, seq?: number) => void;
   // Başarılıysa null, değilse hata kodu döner.
   onRename: (id: string, title: string) => Promise<string | null>;
   onDelete: (id: string) => Promise<string | null>;
 };
 
-export function pathOf(id: string | null) {
-  return id ? `/sohbet/${id}` : "/";
+export function pathOf(id: string | null, seq?: number) {
+  if (!id) return "/";
+  return seq ? `/sohbet/${id}?mesaj=${seq}` : `/sohbet/${id}`;
 }
 
 export function Sidebar(props: Props) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  function openFromMenu(id: string | null) {
+  function openFromMenu(id: string | null, seq?: number) {
     setIsMenuOpen(false);
-    props.onOpen(id);
+    props.onOpen(id, seq);
   }
 
   return (
@@ -99,7 +104,7 @@ export function Sidebar(props: Props) {
 function Panel({ name, list, search, activeId, onOpen, onRename, onDelete }: Props) {
   const [action, setAction] = useState<Action | null>(null);
   const listRef = useRef<HTMLElement>(null);
-  const shown = search.isActive ? (search.found?.items ?? []) : list.items;
+  const items = { activeId, onOpen, onPick: setAction };
 
   return (
     <div className="flex h-full flex-col gap-3 py-4">
@@ -127,26 +132,14 @@ function Panel({ name, list, search, activeId, onOpen, onRename, onDelete }: Pro
         aria-label="Sohbetler"
         className="min-h-0 flex-1 [scrollbar-width:thin] overflow-y-auto px-2 outline-none"
       >
-        <ul
-          aria-busy={search.status === "searching"}
-          className="flex flex-col gap-0.5 aria-busy:opacity-60"
-        >
-          {shown.map((conversation) => (
-            <li key={conversation.id} className="group relative">
-              <ChatLink
-                id={conversation.id}
-                onOpen={onOpen}
-                title={conversation.title}
-                aria-current={conversation.id === activeId ? "page" : undefined}
-                className="block truncate rounded-md py-2 pr-10 pl-2 text-sm outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:bg-accent aria-[current]:text-accent-foreground"
-              >
-                {conversation.title}
-              </ChatLink>
-              <ConversationMenu conversation={conversation} onPick={setAction} />
-            </li>
-          ))}
-        </ul>
-        {search.isActive ? <SearchEnd search={search} /> : <ListEnd list={list} />}
+        {search.isActive ? (
+          <SearchResults search={search} {...items} />
+        ) : (
+          <>
+            <Conversations shown={list.items} {...items} />
+            <ListEnd list={list} />
+          </>
+        )}
       </nav>
       {action && (
         <ConversationDialog
@@ -173,6 +166,83 @@ function Panel({ name, list, search, activeId, onOpen, onRename, onDelete }: Pro
         </form>
       </div>
     </div>
+  );
+}
+
+type ItemsProps = Pick<Props, "activeId" | "onOpen"> & { onPick: (action: Action) => void };
+
+function SearchResults({ search, ...items }: ItemsProps & { search: ConversationSearch }) {
+  const { titles, messages } = search;
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-3">
+      <section aria-labelledby={`${id}-titles`}>
+        <SectionTitle id={`${id}-titles`}>Başlıklarda</SectionTitle>
+        <Conversations
+          shown={titles.found?.items ?? []}
+          isBusy={titles.status === "searching"}
+          {...items}
+        />
+        <SearchEnd state={titles} empty={`Başlığında "${titles.found?.query}" geçen sohbet yok.`} />
+      </section>
+      <section aria-labelledby={`${id}-messages`}>
+        <SectionTitle id={`${id}-messages`}>Mesajlarda</SectionTitle>
+        {messages ? (
+          <>
+            <ul aria-busy={messages.status === "searching"} className={LIST}>
+              {messages.found?.items.map((found) => (
+                <li key={found.conversation_id}>
+                  <ChatLink
+                    id={found.conversation_id}
+                    seq={found.seq}
+                    onOpen={items.onOpen}
+                    className={`block p-2 ${ITEM}`}
+                  >
+                    <span className="block truncate">{found.title}</span>
+                    <Snippet parts={found.snippet} />
+                  </ChatLink>
+                </li>
+              ))}
+            </ul>
+            <SearchEnd
+              state={messages}
+              empty={`Mesajlarında "${messages.found?.query}" geçen sohbet yok.`}
+            />
+          </>
+        ) : (
+          <p className="p-2 text-sm text-muted-foreground">
+            Mesajlarında aramak için en az 3 harf yaz.
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+const LIST = "flex flex-col gap-0.5 aria-busy:opacity-60";
+const ITEM =
+  "rounded-md text-sm outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset";
+
+type ConversationsProps = ItemsProps & { shown: Conversation[]; isBusy?: boolean };
+
+function Conversations({ shown, isBusy, activeId, onOpen, onPick }: ConversationsProps) {
+  return (
+    <ul aria-busy={isBusy} className={LIST}>
+      {shown.map((conversation) => (
+        <li key={conversation.id} className="group relative">
+          <ChatLink
+            id={conversation.id}
+            onOpen={onOpen}
+            title={conversation.title}
+            aria-current={conversation.id === activeId ? "page" : undefined}
+            className={`block truncate py-2 pr-10 pl-2 aria-[current]:bg-accent aria-[current]:text-accent-foreground ${ITEM}`}
+          >
+            {conversation.title}
+          </ChatLink>
+          <ConversationMenu conversation={conversation} onPick={onPick} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -220,18 +290,18 @@ function AccountMenu({ name }: { name: string }) {
   );
 }
 
-type ChatLinkProps = { id: string | null; onOpen: Props["onOpen"] };
+type ChatLinkProps = { id: string | null; seq?: number; onOpen: Props["onOpen"] };
 
 // Gerçek bir bağlantı, yeni sekmede de açılabilir. Aynı sekmede sayfa baştan yüklenmez.
-function ChatLink({ id, onOpen, ...props }: ChatLinkProps & Omit<ComponentProps<"a">, "id">) {
+function ChatLink({ id, seq, onOpen, ...props }: ChatLinkProps & Omit<ComponentProps<"a">, "id">) {
   function onClick(event: MouseEvent) {
     // Ctrl, Shift ya da Cmd ile tıklayan yeni sekme ya da pencere istiyor.
     if (event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
     event.preventDefault();
-    onOpen(id);
+    onOpen(id, seq);
   }
 
-  return <a href={pathOf(id)} onClick={onClick} {...props} />;
+  return <a href={pathOf(id, seq)} onClick={onClick} {...props} />;
 }
 
 function ListEnd({ list }: { list: ConversationList }) {

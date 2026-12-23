@@ -23,6 +23,10 @@ export function usePathname() {
   return useSyncExternalStore(subscribe, () => location.pathname);
 }
 
+export function useSearchParams() {
+  return new URLSearchParams(useSyncExternalStore(subscribe, () => location.search));
+}
+
 // Sayfayı sunucudan yeniden okutan çağrı.
 export const refresh = vi.fn();
 const router = { refresh };

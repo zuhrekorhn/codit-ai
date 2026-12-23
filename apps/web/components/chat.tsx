@@ -14,6 +14,8 @@ import { isSuccessful, type Turn } from "@/lib/turns";
 import { type ChatEvents, type SavedChat, useChat } from "@/lib/use-chat";
 import { useCredits } from "@/lib/use-credits";
 import { useFollowBottom } from "@/lib/use-follow-bottom";
+import { type JumpTarget, useJumpToMessage } from "@/lib/use-jump-to-message";
+import { useOlderMessages } from "@/lib/use-older-messages";
 import { useSearchSupport } from "@/lib/use-search-choice";
 
 import { Composer, isTouchScreen } from "./composer";
@@ -22,7 +24,7 @@ import { ClosedModelNote, ModelPicker } from "./model-picker";
 import { OlderMessages } from "./older-messages";
 import { SignupDialog } from "./signup-dialog";
 import { SpendingNotice } from "./spending-notice";
-import { TurnView } from "./turn";
+import { turnId, TurnView } from "./turn";
 
 const STARTERS = [
   "Bir konuyu basitçe anlat: ",
@@ -40,13 +42,29 @@ type Props = {
   notice?: ReactNode;
   // Misafirde yoktur.
   onNewChat?: () => void;
+  // Sohbet bu mesajda açılır. null ise en altta açılır.
+  target?: JumpTarget | null;
 } & ChatEvents;
 
-export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }: Props) {
+export function Chat(props: Props) {
+  const { name, workspaceId, saved, notice, onNewChat, target = null, ...events } = props;
   const isGuest = workspaceId === null;
   const chat = useChat(workspaceId, saved, events);
   const { turns, conversationId, olderCursor, rejected, draft, setDraft, isBusy, send } = chat;
-  const { boxRef, contentRef, isFollowing, toBottom, holdPlace } = useFollowBottom(turns[0]?.key);
+  const { boxRef, contentRef, isFollowing, toBottom, holdPlace, showAt } = useFollowBottom(
+    turns[0]?.key,
+  );
+  const older = useOlderMessages(workspaceId, conversationId, olderCursor, (loaded) => {
+    holdPlace();
+    chat.addOlder(loaded);
+  });
+  const jump = useJumpToMessage(target, turns, older, (key) => {
+    const element = document.getElementById(turnId(key));
+    if (!element) return;
+    showAt(element);
+    // Klavye ve ekran okuyucu da oradan devam etsin.
+    element.focus({ preventScroll: true });
+  });
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const isEmpty = turns.length === 0;
   // Misafirin mesajı üye olmadan cevaplanamaz: hakkı bitti ya da yazıyla görsel istedi.
@@ -92,27 +110,19 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
         }
       >
         <div ref={contentRef} className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-8">
-          {workspaceId && conversationId && olderCursor && (
-            <OlderMessages
-              workspaceId={workspaceId}
-              conversationId={conversationId}
-              cursor={olderCursor}
-              onLoaded={(older) => {
-                holdPlace();
-                chat.addOlder(older);
-              }}
-            />
-          )}
+          {workspaceId && conversationId && older.hasMore && <OlderMessages older={older} />}
           {turns.map((turn) => (
             <TurnView
               key={turn.key}
               turn={turn}
+              isMarked={turn.key === jump.markedKey}
               workspaceId={workspaceId}
               conversationId={conversationId}
               estimateOf={estimateOf}
               onRegenerate={
                 turn === turns.at(-1) && !isBusy
                   ? () => {
+                      jump.cancel();
                       toBottom();
                       void chat.regenerateLast();
                       // Basılan düğme kalkıyor, klavyeyle gezen kullanıcı yerini kaybetmesin.
@@ -144,6 +154,23 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
               <ArrowDown />
             </Button>
           </div>
+        )}
+        {jump.isLoading && (
+          <p role="status" className="mb-2 px-2 text-sm text-muted-foreground">
+            Mesaja gidiliyor
+          </p>
+        )}
+        {jump.hasFailed && (
+          <p role="alert" className="mb-2 px-2 text-sm text-destructive">
+            Mesaja gidilemedi.{" "}
+            <button
+              type="button"
+              className="font-medium underline underline-offset-4"
+              onClick={() => void older.load()}
+            >
+              Tekrar dene
+            </button>
+          </p>
         )}
         {spendingCode && (
           <SpendingNotice
@@ -233,6 +260,7 @@ export function Chat({ name, workspaceId, saved, notice, onNewChat, ...events }:
           }
           onStop={chat.requestStop}
           onSend={() => {
+            jump.cancel();
             toBottom();
             setIsSignupClosed(false);
             void send();
