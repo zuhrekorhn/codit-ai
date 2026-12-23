@@ -40,6 +40,7 @@ class ModelService(AnswerSpendings, Protocol):
         max_output_tokens: int | None = None,
         max_cost: int | None = None,
         task: TaskGuess = NO_GUESS,
+        summary: str | None = None,
     ) -> Estimate:
         """Modeli seçtirir ve en yüksek maliyeti öğrenir. preference None ise misafirin cevabıdır,
         modeli ücretsiz denemenin kuralı seçer. Misafirin cevabında web araması hep istenir.
@@ -47,7 +48,8 @@ class ModelService(AnswerSpendings, Protocol):
         max_output_tokens verilirse cevap ondan uzun olmaz. max_cost (USD mikro-cent) verilirse
         cevap, maliyeti bu tutarı aşmayacak kadar kısaltılır.
 
-        task sorunun görev türüdür, seçimle birlikte kaydedilir.
+        task sorunun görev türüdür, seçimle birlikte kaydedilir. summary, messages'tan önceki
+        bölümün özetidir ve maliyete girer.
 
         ModelNotAvailableError, ContextTooLongError ya da CostLimitTooLowError verebilir.
         """

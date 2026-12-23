@@ -25,6 +25,7 @@ from chat_service.adapters.answer_limit import RedisAnswerLimit
 from chat_service.adapters.answers import SqlAnswerRepository
 from chat_service.adapters.billing_credits import BillingCredits
 from chat_service.adapters.conversation_claims import SqlConversationClaims
+from chat_service.adapters.conversation_summaries import SqlConversationSummaries
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.env_master_key import EnvMasterKey
@@ -58,6 +59,7 @@ from chat_service.application.read_messages import ReadMessages
 from chat_service.application.search_messages import SearchMessages
 from chat_service.application.send_image import SendImage
 from chat_service.application.send_message import ANSWER_DEADLINE, SendMessage
+from chat_service.application.summarized_history import SummarizedHistory
 from chat_service.config import ChatApiSettings
 
 # media-jobs'un createJob ucu en geç ~25 saniyede döner, okuma süresi ondan biraz uzun.
@@ -132,6 +134,7 @@ def create_app(
         AccountTrialAllowance(account),
         answer_limit,
         producers,
+        SummarizedHistory(SqlConversationSummaries(engine, cipher), enabled=settings.summaries),
         clock=lambda: datetime.now(UTC),
     )
 

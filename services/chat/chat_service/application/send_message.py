@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from chat_service.application.answer_producer import AnswerProducers
 from chat_service.application.answer_stream import AnswerStream
 from chat_service.application.read_messages import ReadMessages
+from chat_service.application.summarized_history import SummarizedHistory
 from chat_service.domain.completion import (
     CompletionRequest,
     CostLimitTooLowError,
@@ -37,9 +38,10 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
-from chat_service.domain.history import HistoryMessage, build_history
+from chat_service.domain.history import HistoryMessage
 from chat_service.domain.owner import Guest, Owner
 from chat_service.domain.route import NO_GUESS, TaskGuess
+from chat_service.domain.summary import Prompt, build_prompt
 from chat_service.ports.answer_limit import AnswerLimit
 from chat_service.ports.conversations import ConversationRepository
 from chat_service.ports.credits import CreditRefusedError, Credits
@@ -134,6 +136,7 @@ class SendMessage:
         allowance: TrialAllowance,
         limit: AnswerLimit,
         producers: AnswerProducers,
+        history: SummarizedHistory,
         clock: Callable[[], datetime],
     ) -> None:
         self._conversations = conversations
@@ -144,6 +147,7 @@ class SendMessage:
         self._allowance = allowance
         self._limit = limit
         self._producers = producers
+        self._history = history
         self._clock = clock
 
     async def start_conversation(
@@ -161,7 +165,7 @@ class SendMessage:
         return await self._answer(
             owner,
             _Place(conversation.id, question_id, seq=1, variant=1),
-            build_history((), content),
+            build_prompt((), content, ()),
             preference,
             _Request(question_id, key),
             save=lambda answer_id, selection, reservation_id: self._conversations.start(
@@ -192,7 +196,7 @@ class SendMessage:
         return await self._answer(
             owner,
             _Place(conversation_id, question_id, seq, variant=1),
-            build_history(state.turns, content),
+            await self._history.prompt(owner, conversation_id, state.turns, content),
             state.preference,
             _Request(question_id, key),
             save=lambda answer_id, selection, reservation_id: self._conversations.add_turn(
@@ -235,7 +239,7 @@ class SendMessage:
             owner,
             _Place(conversation_id, None, seq, variant),
             # Sıranın önceki sürümleri modele gitmez, yalnızca sorusu gider.
-            build_history(previous, turn.question),
+            await self._history.prompt(owner, conversation_id, previous, turn.question),
             state.preference,
             _Request(_request_id(owner, key), key, retry_of),
             save=lambda answer_id, selection, reservation_id: self._conversations.add_version(
@@ -261,7 +265,7 @@ class SendMessage:
         self,
         owner: Owner,
         place: _Place,
-        history: Sequence[HistoryMessage],
+        prompt: Prompt,
         preference: ModelPreference,
         request: _Request,
         *,
@@ -279,17 +283,19 @@ class SendMessage:
             await self._limit.check(owner.person_id)
             # Yeniden üretilen cevapta soru yeni değildir, karar değişmez.
             if place.question_id is not None:
-                task = await self._route(owner, history)
-            reserved = await self._reserve(owner, preference, history, request.key, task)
+                task = await self._route(owner, prompt.messages)
+            reserved = await self._reserve(owner, preference, prompt, request.key, task)
             answer_id, estimate = reserved.answer_id, reserved.estimate
             try:
                 # Hak en son düşer. Frende yer yoksa misafirin hakkı yanmaz.
                 if isinstance(owner, Guest):
                     await self._allowance.use(owner, request.id, retry_of=request.retry_of)
+                await self._history.mark_used(place.conversation_id, prompt)
                 await save(answer_id, estimate.selection, reserved.reservation_id)
                 completion = CompletionRequest(
                     answer_id=answer_id,
-                    messages=tuple(history),
+                    messages=prompt.messages,
+                    summary=prompt.summary,
                     selection=estimate.selection,
                     max_output_tokens=min(estimate.max_output_tokens, GUEST_MAX_OUTPUT_TOKENS)
                     if isinstance(owner, Guest)
@@ -337,7 +343,7 @@ class SendMessage:
         self,
         owner: Owner,
         preference: ModelPreference,
-        history: Sequence[HistoryMessage],
+        prompt: Prompt,
         key: RequestKey,
         task: TaskGuess,
     ) -> _Reserved:
@@ -351,10 +357,11 @@ class SendMessage:
             return await self._model.estimate(
                 answer_id,
                 None if is_guest else preference,
-                history,
+                prompt.messages,
                 max_output_tokens=GUEST_MAX_OUTPUT_TOKENS if is_guest else None,
                 max_cost=max_cost,
                 task=task,
+                summary=prompt.summary,
             )
 
         answer_id = uuid.uuid4()

@@ -9,11 +9,13 @@ Bu belge `chat` servisinin veritabanında hangi tabloların olduğunu, sütunlar
 ```mermaid
 erDiagram
     tbl_conversations ||--o{ tbl_messages : "içerir"
+    tbl_conversations ||--o{ tbl_conversation_summaries : "özetleri"
     tbl_messages ||--|| tbl_message_contents : "içeriği"
     tbl_messages ||--o| tbl_message_ratings : "beğenisi"
     tbl_messages ||--o{ tbl_message_media_files : "görselleri"
     tbl_data_keys ||--o{ tbl_conversations : "başlığı şifreler"
     tbl_data_keys ||--o{ tbl_message_contents : "içeriği şifreler"
+    tbl_data_keys ||--o{ tbl_conversation_summaries : "özeti şifreler"
     tbl_data_keys ||--o{ tbl_idempotency_keys : "isteğin hash'ini şifreler"
 
     tbl_conversations {
@@ -55,6 +57,16 @@ erDiagram
         uuid message_id PK, FK
         bytea body_encrypted
         text key_id
+    }
+    tbl_conversation_summaries {
+        uuid id PK
+        uuid conversation_id FK
+        int from_seq
+        int to_seq
+        bytea body_encrypted
+        text key_id FK
+        timestamptz created_at
+        timestamptz activated_at "NULL: hazır, henüz kullanılmıyor"
     }
     tbl_message_ratings {
         uuid message_id PK, FK
@@ -215,6 +227,27 @@ Bilinçli olarak tutulmayanlar:
 | `key_id` | text | hayır | Hangi veri anahtarıyla şifrelendiği. FK → `tbl_data_keys.id`. Anahtar değiştirilse de (rotasyon) eski mesajlar çözülebilsin diye. |
 
 İçerik ayrı tabloda durur. Böylece mesaj listesi, durum ve token gibi sorgular şifreli büyük veriye dokunmaz. İçerik okuma yetkisi de ayrı tutulabilir.
+
+### `tbl_conversation_summaries` — uzun sohbetin özetleri (şifreli)
+
+Uzun sohbette eski mesajların yerine modele bu özetler gider (ADR 0020). Mesajların kendisi silinmez.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | uuid | hayır | Birincil anahtar. Özetin şifresi bu kimliğe bağlıdır. |
+| `conversation_id` | uuid | hayır | FK → `tbl_conversations.id`. |
+| `from_seq` | integer | hayır | Özetlenen ilk sıra. |
+| `to_seq` | integer | hayır | Özetlenen son sıra. |
+| `body_encrypted` | bytea | hayır | Özetin metni, şifreli. |
+| `key_id` | text | hayır | Hangi veri anahtarıyla şifrelendiği. FK → `tbl_data_keys.id`. |
+| `created_at` | timestamptz | hayır | Yazıldığı zaman. |
+| `activated_at` | timestamptz | evet | Özetin modele gitmeye başladığı zaman. Boşsa özet hazır bekliyor ve kullanıcıya gösterilmiyor. |
+
+- `(conversation_id, from_seq)` benzersizdir (UNIQUE), yani aynı bölüm iki kez yazılamaz. `to_seq`, `from_seq`'ten küçük olamaz (CHECK).
+- Bir sohbetin özetleri birinci sıradan başlar ve aralıksız devam eder. Son sıra hiç özetlenmez. Yalnızca son cevap yeniden üretilebildiği için yazılmış bir özet hiç eskimez.
+- Uzun metinler ve kodlar bu tabloya yazılmaz. Modele aynen gidecekleri için istek anında mesajlardan alınır (`chat_service/domain/summary.py`).
+- Sohbet kalıcı silinirken özetleri de silinir. Ayrı bir saklama süresi yoktur.
+- `CHAT_SUMMARIES=false` iken bu tablo okunmaz.
 
 ### `tbl_message_media_files` — görsel cevabının dosyaları
 
@@ -407,7 +440,7 @@ Kurallar:
 ### Silme
 
 - Kullanıcı sohbeti silince `deleted_at` doldurulur, sohbet ekranda görünmez. `purge_after` da `deleted_at` + saklama süresi olur (30 gün, danışman teyidine kadar geçici, bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)). Bu süre yanlışlıkla silinen sohbeti geri getirebilmek içindir.
-- Bir temizlik görevi `purge_after` zamanı geçmiş sohbetleri, mesajlarını, içeriklerini ve beğenilerini kalıcı olarak siler (KVKK).
+- Bir temizlik görevi `purge_after` zamanı geçmiş sohbetleri, mesajlarını, içeriklerini, özetlerini ve beğenilerini kalıcı olarak siler (KVKK).
 - Üye sohbeti silinirken aynı transaction'da `conversation.purged` olayı yazılır. `media-jobs` olay gelince sohbetin görsellerini siler. Misafir sohbeti için olay yazılmaz, çünkü misafir görsel oluşturamaz.
 - Metin cevabı açık olan sohbet cevap bitene kadar silinmez, çünkü cevabın olayını `chat` yayınlıyor. Görsel mesajı beklenmez. Görselin olayını `media-jobs` yayınlıyor ve sohbet silindikten sonra biten görselin dosyasını kendisi siliyor (`tbl_deleted_conversations`). Beklenseydi `media.*` olayı hiç gelmeyen bir görsel sohbetin silinmesini sonsuza kadar bekletirdi (#357, karar 2026-12-21).
 - Yumuşak silme ve hesap silme bekleyen görseli durdurmaz. Görsel durdurulamıyor, biter ve ücretlendirilir.

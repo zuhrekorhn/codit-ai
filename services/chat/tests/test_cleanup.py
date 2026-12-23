@@ -20,6 +20,7 @@ from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.message_ratings import SqlMessageRatings
 from chat_service.adapters.tables import (
+    conversation_summaries,
     conversations,
     idempotency_keys,
     message_contents,
@@ -38,6 +39,7 @@ from chat_service.domain.conversation import (
     Selection,
 )
 from chat_service.domain.owner import Guest, Member, Owner
+from chat_service.ports.content_cipher import Purpose
 
 pytestmark = pytest.mark.anyio
 MODEL = uuid.uuid4()
@@ -52,6 +54,7 @@ class Chats:
         self._conversations = SqlConversationRepository(engine, cipher)
         self._answers = SqlAnswerRepository(engine, cipher)
         self._ratings = SqlMessageRatings(engine)
+        self._cipher = cipher
 
     async def add(
         self,
@@ -80,6 +83,19 @@ class Chats:
         if answered:
             await self._answers.complete(answer_id, DONE, "Cevap")
             await self._ratings.set(answer_id, "like")
+        row_id = uuid.uuid4()
+        summary = self._cipher.encrypt(Purpose.SUMMARY, row_id, b"Ozet")
+        async with self._engine.begin() as connection:
+            await connection.execute(
+                insert(conversation_summaries).values(
+                    id=row_id,
+                    conversation_id=conversation_id,
+                    from_seq=1,
+                    to_seq=1,
+                    body_encrypted=summary.ciphertext,
+                    key_id=summary.key_id,
+                )
+            )
         await self._set(
             conversations,
             conversations.c.id == conversation_id,
@@ -131,6 +147,7 @@ async def test_zamani_gelen_sohbet_her_seyiyle_silinir(chats: Chats) -> None:
     assert await chats.count(message_contents) == 4
     assert await chats.count(message_ratings) == 2
     assert await chats.count(idempotency_keys) == 2
+    assert await chats.count(conversation_summaries) == 2
 
 
 async def test_uye_olmayan_misafirin_sohbeti_yedi_gun_sonra_silinir(
