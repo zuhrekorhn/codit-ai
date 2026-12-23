@@ -158,6 +158,7 @@ def connect(engine: AsyncEngine, storage: Storage, services: Services, keys: Non
             "MEDIA_JOBS_STORAGE_BUCKET": storage.bucket,
             "MEDIA_JOBS_STORAGE_ACCESS_KEY": storage.settings.access_key.get_secret_value(),
             "MEDIA_JOBS_STORAGE_SECRET_KEY": storage.settings.secret_key.get_secret_value(),
+            "REQUIRED_CONSENTS": "terms:v1",
             "MEDIA_JOBS_MASTER_KEYS": f"mk1={base64.b64encode(os.urandom(32)).decode()}",
             "LITELLM_URL": "http://litellm",
             "LITELLM_MEDIA_JOBS_KEY": "sk-yok",

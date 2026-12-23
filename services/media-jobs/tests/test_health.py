@@ -24,6 +24,7 @@ def _settings(database_url: str) -> MediaJobsApiSettings:
             "MEDIA_JOBS_STORAGE_ENDPOINT": "http://127.0.0.1:1",
             "MEDIA_JOBS_STORAGE_ACCESS_KEY": "yok",
             "MEDIA_JOBS_STORAGE_SECRET_KEY": "yok",
+            "REQUIRED_CONSENTS": "terms:v1",
             "MEDIA_JOBS_MASTER_KEYS": "mk1=" + "A" * 43 + "=",
             "LITELLM_URL": "http://litellm",
             "LITELLM_MEDIA_JOBS_KEY": "sk-yok",

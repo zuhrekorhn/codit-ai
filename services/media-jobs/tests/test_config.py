@@ -21,6 +21,7 @@ REQUIRED = {
     "MEDIA_JOBS_STORAGE_ENDPOINT": "http://127.0.0.1:1",
     "MEDIA_JOBS_STORAGE_ACCESS_KEY": "erisim-anahtari",
     "MEDIA_JOBS_STORAGE_SECRET_KEY": "gizli-anahtar",
+    "REQUIRED_CONSENTS": "terms:v1",
     "MEDIA_JOBS_MASTER_KEYS": "mk1=" + "A" * 43 + "=",
     "LITELLM_URL": "http://127.0.0.1:1",
     "LITELLM_MEDIA_JOBS_KEY": "sk-litellm-anahtari",
@@ -75,6 +76,7 @@ def test_compose_dosya_ayarlarinin_hepsini_verir() -> None:
         "MEDIA_JOBS_MASTER_KEYS",
         "MEDIA_JOBS_MAX_DOWNLOADS",
         "MEDIA_JOBS_MAX_RUNNING",
+        "REQUIRED_CONSENTS",
         "LITELLM_URL",
         "LITELLM_MEDIA_JOBS_KEY",
     } <= environment.keys()
