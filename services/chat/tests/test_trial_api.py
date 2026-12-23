@@ -77,6 +77,8 @@ class Upstream:
 
     def __call__(self, request: httpx2.Request) -> Response:
         path = request.url.path
+        if request.url.path == "/internal/spending-limits/today":
+            return Response(200, json={"is_total_full": False, "is_free_full": False})
         if request.url.host == "billing":
             self.reservations.append((request.url.path, json.loads(request.content)))
             if request.url.path.endswith("/cancel"):

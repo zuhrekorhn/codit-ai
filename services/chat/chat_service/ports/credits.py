@@ -33,6 +33,13 @@ class WorkspaceClosedError(Exception):
 
 
 class Credits(Protocol):
+    async def is_day_full(self, owner: Owner) -> bool:
+        """Günlük sınır doldu ve bu kişinin mesajı bugün geçmeyecek mi?
+
+        Öğrenilemezse hata vermez, False döner. Asıl kararı reserve verir.
+        """
+        ...
+
     async def reserve(
         self, owner: Owner, answer_id: uuid.UUID, estimated_cost: int
     ) -> uuid.UUID | None:

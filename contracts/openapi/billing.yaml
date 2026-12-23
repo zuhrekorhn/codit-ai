@@ -387,6 +387,29 @@ paths:
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
+  /internal/spending-limits/today:
+    get:
+      operationId: getTodaysLimits
+      summary: Günlük sınırlar bugün doldu mu (yalnızca chat)
+      description: >
+        chat bunu mesajın türünü küçük modele sormadan önce okur. Sınır doluysa sormaz, mesaj
+        createReservation'da bugünkü gibi reddedilir. Yer ayırmaz ve bir söz vermez, kararı yine
+        createReservation verir. Yalnızca harcanan tutara bakar, süren işler için ayrılanı saymaz.
+      security: [{ serviceBearer: [] }]
+      responses:
+        "200":
+          description: Sınırların durumu.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [is_total_full, is_free_full]
+                properties:
+                  is_total_full: { type: boolean, description: "Genel sınır doldu, hiçbir mesaj geçmez." }
+                  is_free_full: { type: boolean, description: "Ücretsiz sınır doldu, misafirin mesajı geçmez." }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+
   /v1/admin/billing/spending-limits:
     get:
       operationId: adminGetSpendingLimits

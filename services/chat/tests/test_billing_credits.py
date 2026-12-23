@@ -32,8 +32,13 @@ class Billing:
         self.cancels: list[dict[str, Any]] = []
         self.bodies: list[dict[str, Any]] = []
         self.gate: asyncio.Event | None = None
+        # Bugünün sınırları: durum kodu, genel sınır dolu mu, ücretsiz sınır dolu mu.
+        self.today = (200, False, False)
 
     async def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/internal/spending-limits/today":
+            status, total, free = self.today
+            return httpx2.Response(status, json={"is_total_full": total, "is_free_full": free})
         body = json.loads(request.content)
         if request.url.path == "/internal/reservations/cancel":
             if self.gate is not None:
@@ -59,6 +64,31 @@ async def credits_(billing: Billing) -> AsyncIterator[BillingCredits]:
 
     async with client() as reserving, client() as cancelling:
         yield BillingCredits(reserving, cancelling=cancelling, max_answer_seconds=300)
+
+
+@pytest.mark.parametrize(
+    ("today", "member", "guest"),
+    [
+        ((200, False, False), False, False),
+        ((200, True, False), True, True),
+        # Üyenin ücretli kredisi olabilir, ona rezerv karar verir.
+        ((200, False, True), False, True),
+        ((503, True, True), False, False),
+        ((403, True, True), False, False),
+    ],
+    ids=["yer var", "genel dolu", "ücretsiz dolu", "cevap yok", "yetki yok"],
+)
+async def test_gunun_sinirinin_dolup_dolmadigi_ogrenilir(
+    credits_: BillingCredits,
+    billing: Billing,
+    today: tuple[int, bool, bool],
+    member: bool,
+    guest: bool,
+) -> None:
+    billing.today = today
+
+    assert await credits_.is_day_full(MEMBER) is member
+    assert await credits_.is_day_full(GUEST) is guest
 
 
 async def test_misafir_yalnizca_frende_yer_ister(

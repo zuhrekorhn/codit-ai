@@ -417,6 +417,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Panel denemelerinin ve soru setlerinin harcama sınırı kullanıcıların günlük sınırından ayrı olacak. Kullanıcıların sınırına yalnızca yönlendiricinin ve sohbet özetinin harcaması eklenecek (#804).
 - Uzun sohbeti özetlemenin sözleşmesini ve kararını yazdım (#823, ADR 0020). `usage` özetin harcamasını ayrı bir nedenle kaydedebiliyor ve istek saymıyor. Özetleyen kod henüz yok, onu #824'te yazacağım.
 - Yönlendiricinin harcaması artık sitenin günlük harcama sınırına sayılıyor, sohbet özetininki de sayılacak (#830). Paneldeki denemeler ve soru setleri bu sınırın dışında kalıyor.
+- Günlük sınır doluyken yönlendiriciye artık sorulmuyor (#831). `chat` önce `billing`'e sınırın dolup dolmadığını soruyor. Mesaj yine eskisi gibi reddediliyor, ama o arada para harcanmıyor.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

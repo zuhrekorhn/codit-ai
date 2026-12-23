@@ -189,6 +189,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/spending-limits/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Günlük sınırlar bugün doldu mu (yalnızca chat)
+         * @description chat bunu mesajın türünü küçük modele sormadan önce okur. Sınır doluysa sormaz, mesaj createReservation'da bugünkü gibi reddedilir. Yer ayırmaz ve bir söz vermez, kararı yine createReservation verir. Yalnızca harcanan tutara bakar, süren işler için ayrılanı saymaz.
+         */
+        get: operations["getTodaysLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/billing/spending-limits": {
         parameters: {
             query?: never;
@@ -872,6 +892,33 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getTodaysLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sınırların durumu. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Genel sınır doldu, hiçbir mesaj geçmez. */
+                        is_total_full: boolean;
+                        /** @description Ücretsiz sınır doldu, misafirin mesajı geçmez. */
+                        is_free_full: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
         };
     };
     adminGetSpendingLimits: {

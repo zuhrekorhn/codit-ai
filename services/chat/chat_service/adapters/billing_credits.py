@@ -7,6 +7,7 @@ from typing import Any
 
 import httpx2
 from codit_platform.http_client import ServiceClient, ServiceTokenError, ServiceUnavailableError
+from pydantic import BaseModel, ValidationError
 
 from chat_service.domain.owner import Guest, Owner
 from chat_service.ports.credits import (
@@ -18,8 +19,14 @@ from chat_service.ports.credits import (
 logger = logging.getLogger(__name__)
 
 PATH = "/internal/reservations"
+TODAY_PATH = "/internal/spending-limits/today"
 # Kapanışta süren iptaller en fazla bu kadar beklenir. Yetişmeyeni rezervin süresi kapatır.
 CLOSE_SECONDS = 3.0
+
+
+class _TodaysLimits(BaseModel):
+    is_total_full: bool
+    is_free_full: bool
 
 
 class BillingCredits:
@@ -37,6 +44,20 @@ class BillingCredits:
         self._max_answer_seconds = max_answer_seconds
         # asyncio göreve zayıf referans tutar. Burada tutulmayan görev yarıda kaybolabilirdi.
         self._cancels: set[asyncio.Task[None]] = set()
+
+    async def is_day_full(self, owner: Owner) -> bool:
+        reason: int | str
+        try:
+            # Tekrar denenmez, kullanıcı cevabını bekliyor.
+            response = await self._billing.get(TODAY_PATH, retry=False)
+            if response.status_code == 200:
+                today = _TodaysLimits.model_validate_json(response.content)
+                return today.is_total_full or (isinstance(owner, Guest) and today.is_free_full)
+            reason = response.status_code
+        except (ServiceUnavailableError, ServiceTokenError, ValidationError) as error:
+            reason = type(error).__name__
+        logger.warning("billing.limits_unknown", extra={"reason": reason})
+        return False
 
     async def reserve(
         self, owner: Owner, answer_id: uuid.UUID, estimated_cost: int
