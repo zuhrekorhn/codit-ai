@@ -100,3 +100,18 @@ export function regenerateFailedText(code: string) {
 export function failedText(code: string) {
   return FAILED[code] ?? "Cevap tamamlanamadı. Sorunu biraz sonra yeniden sorabilirsin.";
 }
+
+// "Topla" isteği ya da çıkardığı özet başarısız oldu.
+export function contextFailedText(code: string) {
+  switch (code) {
+    case "nothing_to_summarize":
+      return "Toplanacak kadar eski mesaj yok.";
+    case "rate_limited":
+    case "unauthenticated":
+    case "consent_required":
+    case "not_found":
+      return rejectedText(code);
+    default:
+      return "Düşünceler toplanamadı. Sohbet eskisi gibi devam ediyor, biraz sonra yeniden deneyebilirsin.";
+  }
+}

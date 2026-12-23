@@ -42,6 +42,7 @@ export type SpendingLimit = BillingSchemas["SpendingLimit"];
 export type CreditBalance = BillingSchemas["CreditBalance"];
 export type CreditEntry = BillingSchemas["CreditEntry"];
 type ChatSchemas = ChatComponents["schemas"];
+export type ConversationContext = ChatSchemas["ConversationContext"];
 export type Conversation = ChatSchemas["Conversation"];
 export type Message = ChatSchemas["Message"];
 export type FoundMessage = ChatSchemas["FoundMessage"];

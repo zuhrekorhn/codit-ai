@@ -6,6 +6,7 @@ import { toTurns } from "@/lib/turns";
 import { ModelsProvider } from "@/lib/use-models";
 import { ANSWERING } from "@/test/models";
 import { stubPage } from "@/test/page";
+import { stubServer } from "@/test/server";
 import { META, sse } from "@/test/sse";
 
 import { Chat } from "./chat";
@@ -49,7 +50,7 @@ beforeEach(() => {
   calls = [];
   replies = [];
   versions = () => Response.json({ code: "internal_error" }, { status: 500 });
-  vi.stubGlobal("fetch", async (request: Request) => {
+  stubServer(async (request) => {
     const { pathname: path, searchParams } = new URL(request.url);
     const key = request.headers.get("idempotency-key");
     calls.push({ method: request.method, path, seq: searchParams.get("seq"), key });

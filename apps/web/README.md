@@ -162,6 +162,14 @@ Model internette ararken "İnternette aranıyor" yazar (akıştaki `search` olay
 
 Üye aramayı "+" menüsünden kapatabilir. Kapalıyken yazı kutusunda bunu söyleyen bir düğme durur. Ayar sohbete kaydedilir, model seçimiyle aynı kodu kullanır (`lib/use-saved-choice.ts`). Misafirde ayar yoktur, onda arama hep açıktır.
 
+## Doluluk halkası ve özet
+
+Halka yazı kutusunda, model seçicinin solunda durur (`components/context-ring.tsx`). Basınca açılan menüde "Topla" vardır. Durumu `lib/use-conversation-context.ts` okur. Her cevaptan sonra bir kez, özet çıkarken iki saniyede bir sorar.
+
+- "Düşünceler toplandı" yazısı mesajların arasında durur (`components/summary-note.tsx`). Özet ekran açıkken yenilendiyse yazı son cevabın altında kalır. Sohbet sonradan açıldıysa özetin bittiği yerde görünür.
+- `chat` özelliği kapattıysa halka hiç görünmez.
+- Misafirde halka yoktur.
+
 ## Güvenlik başlığı
 
 Her sayfa Content-Security-Policy (CSP) başlığıyla gider. Bu başlık tarayıcıya sayfanın neyi yükleyip çalıştırabileceğini söyler. Kurallar `packages/bff/src/content-security-policy.ts` dosyasında, başlığı `proxy.ts` ekliyor.

@@ -1,7 +1,7 @@
 // Sohbet ekranı. Parçaları bir araya getirir, durum lib/use-chat.ts'tedir.
 "use client";
 import { ArrowDown } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
@@ -12,6 +12,7 @@ import { DEFAULT_IMAGE, useImageEstimates } from "@/lib/image-options";
 import { modelFailedText, rejectedText, searchFailedText } from "@/lib/problem-text";
 import { isSuccessful, type Turn } from "@/lib/turns";
 import { type ChatEvents, type SavedChat, useChat } from "@/lib/use-chat";
+import { useConversationContext } from "@/lib/use-conversation-context";
 import { useCredits } from "@/lib/use-credits";
 import { useFollowBottom } from "@/lib/use-follow-bottom";
 import { type JumpTarget, useJumpToMessage } from "@/lib/use-jump-to-message";
@@ -19,11 +20,13 @@ import { useOlderMessages } from "@/lib/use-older-messages";
 import { useSearchSupport } from "@/lib/use-search-choice";
 
 import { Composer, isTouchScreen } from "./composer";
+import { ContextRing } from "./context-ring";
 import { ImageChips, ImageEstimate, SearchOffChip, ToolsMenu } from "./image-mode";
 import { ClosedModelNote, ModelPicker } from "./model-picker";
 import { OlderMessages } from "./older-messages";
 import { SignupDialog } from "./signup-dialog";
 import { SpendingNotice } from "./spending-notice";
+import { Gathered, Gathering, SummaryDialog } from "./summary-note";
 import { turnId, TurnView } from "./turn";
 
 const STARTERS = [
@@ -91,6 +94,16 @@ export function Chat(props: Props) {
     wasBusy.current = isBusy;
   }, [isBusy, refreshSoon]);
 
+  const lastKey = turns.at(-1)?.key;
+  const memory = useConversationContext({ workspaceId, conversationId, isBusy, lastKey });
+  const [isSummaryOpen, setIsSummaryOpen] = useState(false);
+  // Sohbet sonradan açıldıysa yazı, özetin bittiği yerde durur.
+  const summarizedTo = memory.context?.summarized_until_seq ?? null;
+  const gatheredKey =
+    summarizedTo === null
+      ? undefined
+      : (memory.gatheredAfter ?? turns.find((turn) => turn.seq === summarizedTo)?.key);
+
   // Yazılan metin de yeni sohbete taşınır.
   function moveToNewChat(key: string) {
     keepDraft(key, draft, null);
@@ -112,26 +125,31 @@ export function Chat(props: Props) {
         <div ref={contentRef} className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-8">
           {workspaceId && conversationId && older.hasMore && <OlderMessages older={older} />}
           {turns.map((turn) => (
-            <TurnView
-              key={turn.key}
-              turn={turn}
-              isMarked={turn.key === jump.markedKey}
-              workspaceId={workspaceId}
-              conversationId={conversationId}
-              estimateOf={estimateOf}
-              onRegenerate={
-                turn === turns.at(-1) && !isBusy
-                  ? () => {
-                      jump.cancel();
-                      toBottom();
-                      void chat.regenerateLast();
-                      // Basılan düğme kalkıyor, klavyeyle gezen kullanıcı yerini kaybetmesin.
-                      if (!isTouchScreen()) inputRef.current?.focus();
-                    }
-                  : undefined
-              }
-            />
+            <Fragment key={turn.key}>
+              <TurnView
+                turn={turn}
+                isMarked={turn.key === jump.markedKey}
+                workspaceId={workspaceId}
+                conversationId={conversationId}
+                estimateOf={estimateOf}
+                onRegenerate={
+                  turn === turns.at(-1) && !isBusy
+                    ? () => {
+                        jump.cancel();
+                        toBottom();
+                        void chat.regenerateLast();
+                        // Basılan düğme kalkıyor, klavyeyle gezen kullanıcı yerini kaybetmesin.
+                        if (!isTouchScreen()) inputRef.current?.focus();
+                      }
+                    : undefined
+                }
+              />
+              {turn.key === gatheredKey && !(memory.isGathering && turn.key === lastKey) && (
+                <Gathered onOpen={() => setIsSummaryOpen(true)} />
+              )}
+            </Fragment>
           ))}
+          {memory.isGathering && <Gathering />}
         </div>
       </div>
 
@@ -214,6 +232,11 @@ export function Chat(props: Props) {
             {searchFailedText(search.failedCode)}
           </p>
         )}
+        {memory.error && (
+          <p role="alert" className="mb-2 px-2 text-sm text-destructive">
+            {memory.error}
+          </p>
+        )}
         {!rejected && <ClosedModelNote modelId={chat.model.modelId} />}
         <Composer
           inputRef={inputRef}
@@ -251,11 +274,24 @@ export function Chat(props: Props) {
             image ? (
               <ImageEstimate estimate={estimateOf(image)} />
             ) : isGuest ? null : (
-              <ModelPicker
-                modelId={chat.model.modelId}
-                onChoose={(modelId) => void chat.model.choose(modelId)}
-                isDisabled={isUnsaved}
-              />
+              <>
+                {memory.context && (
+                  <ContextRing
+                    context={memory.context}
+                    canGather={memory.canGather}
+                    onGather={() => {
+                      toBottom();
+                      void memory.gather();
+                    }}
+                    onShowSummary={() => setIsSummaryOpen(true)}
+                  />
+                )}
+                <ModelPicker
+                  modelId={chat.model.modelId}
+                  onChoose={(modelId) => void chat.model.choose(modelId)}
+                  isDisabled={isUnsaved}
+                />
+              </>
             )
           }
           onStop={chat.requestStop}
@@ -291,6 +327,14 @@ export function Chat(props: Props) {
           isOpen={!isSignupClosed}
           onClose={() => setIsSignupClosed(true)}
           draft={{ id: rejected.key, text: draft }}
+        />
+      )}
+      {workspaceId && conversationId && (
+        <SummaryDialog
+          workspaceId={workspaceId}
+          conversationId={conversationId}
+          isOpen={isSummaryOpen}
+          onClose={() => setIsSummaryOpen(false)}
         />
       )}
       {isGuest && (

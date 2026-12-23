@@ -424,6 +424,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - `chat` uzun sohbetin özetlerini şifreli saklıyor ve sohbet dolunca eski mesajların yerine onları gönderiyor (#825). Uzun metinler ve kodlar özetin yanında aynen gidiyor. Özellik `CHAT_SUMMARIES` ayarıyla kapalı duruyor, özetleri çıkaran arka plan işi henüz yok (#826).
 - Uzayan sohbetin eski bölümünü `chat` artık arka planda özetliyor (#826). Kullanıcı beklemiyor. Aynı bölümü iki kopya iki kez özetlemiyor, silinen sohbete özet yazılmıyor. Ayar hâlâ kapalı. Sırada arayüz var (#827).
 - Sohbetin ne kadar dolduğunu ve özetini veren uçları ekledim (#839). "Topla" isteği özeti sohbet dolmadan çıkarıyor. Arayüzü sırada (#840).
+- Yazı kutusuna sohbetin doluluğunu gösteren halkayı ekledim (#840). Menüsündeki "Topla" özeti hemen çıkarıyor. Mesajların arasındaki "Düşünceler toplandı" yazısına basınca özet açılıyor. Özellik hâlâ kapalı, 144.000 token'lık ölçümden sonra açacağım (#828).
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

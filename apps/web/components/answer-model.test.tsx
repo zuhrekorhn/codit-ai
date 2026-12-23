@@ -6,6 +6,7 @@ import type { Answer } from "@/lib/turns";
 import { ModelsProvider } from "@/lib/use-models";
 import { testModel } from "@/test/models";
 import { stubPage } from "@/test/page";
+import { stubServer } from "@/test/server";
 import { META, sse } from "@/test/sse";
 
 import { Chat } from "./chat";
@@ -17,7 +18,7 @@ let reply: () => Response;
 beforeEach(() => {
   requests = [];
   vi.spyOn(console, "error").mockImplementation(() => {});
-  vi.stubGlobal("fetch", async (request: Request) => {
+  stubServer(async (request) => {
     requests.push(new URL(request.url).pathname);
     return reply();
   });
