@@ -268,6 +268,118 @@ paths:
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /internal/files/check:
+    post:
+      operationId: checkFiles
+      summary: Yüklenen görseller mesaja eklenebilir mi (yalnızca chat)
+      description: >
+        chat, görselli mesaj için yer ayırmadan önce buraya sorar (ADR 0021). Uç hiçbir şeyi
+        değiştirmez, tekrarı zararsızdır.
+
+        Yalnızca eklenebilen dosyalar döner. Bir dosya bu çalışma alanınınsa, kullanıcı
+        yüklediyse, silinmediyse, henüz bir sohbete bağlanmadıysa ve 12 saatten yeniyse
+        eklenebilir. İstenen bir dosya cevapta yoksa chat mesajı reddeder. Nedeni bilerek
+        söylenmez.
+
+        Bağlama bu uçta yapılmaz. chat mesajı yazınca conversation.files_attached olayını
+        yayınlar, dosyaya sohbetin kimliğini o olay yazdırır.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workspace_id, file_ids]
+              properties:
+                workspace_id: { type: string, format: uuid }
+                file_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 5
+                  items: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Eklenebilen dosyalar.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/UploadedFile" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /internal/workspaces/{workspace_id}/files/{file_id}/content:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+      - { name: file_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: readFileForAnswer
+      summary: Görselin baytları, modele gönderilmek için (yalnızca chat)
+      description: >
+        chat sohbetteki görselleri cevap üretilirken buradan okur (ADR 0021). Dosya o çalışma
+        alanının değilse, silinmişse ya da açılamıyorsa 404 döner. Depoya ulaşılamazsa 503 döner.
+      security: [{ serviceBearer: [] }]
+      responses:
+        "200":
+          description: Dosyanın baytları.
+          content:
+            image/png: { schema: { type: string, contentMediaType: image/png } }
+            image/jpeg: { schema: { type: string, contentMediaType: image/jpeg } }
+            image/webp: { schema: { type: string, contentMediaType: image/webp } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/workspaces/{workspace_id}/files:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+    post:
+      operationId: uploadFile
+      summary: Mesaja eklenecek görseli yükler
+      description: >
+        Gövde dosyanın kendisidir, form değildir. Tür dosyanın ilk baytlarından bulunur, isteğin
+        Content-Type başlığına güvenilmez. JPEG, PNG ve WebP kabul edilir, hareketli görsel kabul
+        edilmez. Dosya en fazla 5 MB (5.242.880 bayt), kenarı en fazla 4096 piksel olabilir.
+
+        Konum, cihaz ve tarih bilgileri (EXIF, XMP) dosyadan silinir, dosya şifreli saklanır.
+        Mesaja eklenmeyen dosya 24 saat sonra silinir (ADR 0021).
+
+        Idempotency-Key istenmez. Tekrarlanan istek para harcatmaz, yalnızca ikinci bir dosya
+        bırakır ve o da 24 saat sonra silinir.
+
+        Hatalar: 413 file_too_large, 415 unsupported_file_type, 422 unreadable_image (dosya bozuk),
+        422 image_too_large (kenarı 4096 pikselden uzun), 429 too_many_uploads (çalışma alanı bir
+        saatte 60 görsel yükledi). Zorunlu onaylar verilmediyse 403 consent_required döner.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          image/jpeg: { schema: { type: string, contentMediaType: image/jpeg } }
+          image/png: { schema: { type: string, contentMediaType: image/png } }
+          image/webp: { schema: { type: string, contentMediaType: image/webp } }
+      responses:
+        "201":
+          description: Görsel yüklendi.
+          content: { application/json: { schema: { $ref: "#/components/schemas/UploadedFile" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/ConsentRequired" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "413":
+          description: file_too_large.
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "415":
+          description: unsupported_file_type.
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
   /v1/workspaces/{workspace_id}/files/{file_id}/content:
     parameters:
       - $ref: "common.yaml#/components/parameters/WorkspaceId"
@@ -434,6 +546,14 @@ components:
         created_at: { type: string, format: date-time }
         started_at: { type: [string, "null"], format: date-time }
         finished_at: { type: [string, "null"], format: date-time }
+
+    UploadedFile:
+      type: object
+      required: [file_id, width, height]
+      properties:
+        file_id: { type: string, format: uuid }
+        width: { type: integer, minimum: 1, maximum: 4096, description: Piksel. }
+        height: { type: integer, minimum: 1, maximum: 4096, description: Piksel. }
 
     MediaEstimate:
       type: object
