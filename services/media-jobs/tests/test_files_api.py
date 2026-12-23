@@ -1,4 +1,7 @@
-"""getFileContent: dosyanın kendisi. Gerçek uygulama, PostgreSQL ve dosya deposuyla."""
+"""uploadFile ve getFileContent: dosyanın yüklenmesi ve kendisi.
+
+Gerçek uygulama, PostgreSQL ve dosya deposuyla.
+"""
 
 import base64
 import logging
@@ -10,9 +13,10 @@ from typing import Any
 
 import pytest
 from codit_platform.db import create_engine
-from httpx2 import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient, Response
+from image_samples import SECRET, jpeg, png, segment
 from pydantic import SecretStr
-from sqlalchemy import insert, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from media_jobs_service.adapters.file_cipher import AesFileCipher
@@ -71,6 +75,7 @@ def _settings(engine: AsyncEngine, storage: Storage, **changes: str) -> MediaJob
             "MEDIA_JOBS_STORAGE_BUCKET": storage.bucket,
             "MEDIA_JOBS_STORAGE_ACCESS_KEY": storage.settings.access_key.get_secret_value(),
             "MEDIA_JOBS_STORAGE_SECRET_KEY": storage.settings.secret_key.get_secret_value(),
+            "REQUIRED_CONSENTS": "terms:v1",
             "MEDIA_JOBS_MASTER_KEYS": MASTER_KEYS,
             "LITELLM_URL": "http://litellm",
             "LITELLM_MEDIA_JOBS_KEY": "sk-yok",
@@ -289,3 +294,87 @@ async def test_depoya_ulasilamazsa_503_doner(
         response = await client.get(_path(file_id))
 
     assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
+
+
+UPLOADS = f"/v1/workspaces/{WORKSPACE}/files"
+MEMBER = {
+    "uid": str(uuid.uuid4()),
+    "wids": [str(WORKSPACE)],
+    "roles": [],
+    "consents": ["terms:v1"],
+}
+
+
+async def _upload(
+    client: AsyncClient, keys: list[str], content: bytes, path: str = UPLOADS
+) -> Response:
+    # Tür başlıktan değil dosyadan bulunur, bu yüzden hep aynı başlık gider.
+    response = await client.post(path, content=content, headers={"Content-Type": "image/png"})
+    if response.status_code == 201:
+        keys.append(f"{WORKSPACE}/{response.json()['file_id']}")
+    return response
+
+
+async def _count(engine: AsyncEngine) -> int:
+    async with engine.connect() as connection:
+        return (
+            await connection.execute(select(func.count()).select_from(media_files))
+        ).scalar_one()
+
+
+async def test_yuklenen_gorsel_gizli_bilgisi_olmadan_geri_okunur(
+    keys: list[str], connect: Connect
+) -> None:
+    photo = jpeg(640, 480, segment(0xE1, b"Exif\x00\x00" + SECRET))
+
+    async with connect(MEMBER) as client:
+        uploaded = await _upload(client, keys, photo)
+        stored = await client.get(_path(uuid.UUID(uploaded.json()["file_id"])))
+
+    assert uploaded.status_code == 201
+    assert (uploaded.json()["width"], uploaded.json()["height"]) == (640, 480)
+    assert stored.content == jpeg(640, 480)
+    assert stored.headers["content-type"] == "image/jpeg"
+
+
+@pytest.mark.parametrize(
+    ("content", "status", "code"),
+    [
+        (b"%PDF-1.7", 415, "unsupported_file_type"),
+        (png()[:-4], 422, "unreadable_image"),
+        (png(4097, 1), 422, "image_too_large"),
+        (png() + b"\x00" * 5 * 1024 * 1024, 413, "file_too_large"),
+        (b"", 415, "unsupported_file_type"),
+    ],
+    ids=["pdf", "yarım", "geniş", "ağır", "boş"],
+)
+async def test_kabul_edilmeyen_dosya_kaydedilmez(
+    engine: AsyncEngine,
+    keys: list[str],
+    connect: Connect,
+    content: bytes,
+    status: int,
+    code: str,
+) -> None:
+    async with connect(MEMBER) as client:
+        response = await _upload(client, keys, content)
+
+    assert (response.status_code, response.json()["code"]) == (status, code)
+    assert await _count(engine) == 0
+
+
+@pytest.mark.parametrize(
+    ("claims", "status", "code"),
+    [
+        (MEMBER | {"wids": [str(uuid.uuid4())]}, 404, "not_found"),
+        (MEMBER | {"consents": []}, 403, "consent_required"),
+    ],
+    ids=["başkasının alanı", "onay yok"],
+)
+async def test_yukleme_yetkisi_olmayan_reddedilir(
+    keys: list[str], connect: Connect, claims: dict[str, Any], status: int, code: str
+) -> None:
+    async with connect(claims) as client:
+        response = await _upload(client, keys, png())
+
+    assert (response.status_code, response.json()["code"]) == (status, code)
