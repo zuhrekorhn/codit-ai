@@ -196,3 +196,30 @@ test("cevap modelinin kuralı kapatılamaz", () => {
 
   expect(screen.queryByRole("button", { name: "Kapat" })).toBeNull();
 });
+
+test("açılmamış tür kuralında genel modelin cevapladığı yazar", () => {
+  const coding = { task_type: "coding", primary_model_id: null, fallback_model_id: null };
+  render(<RuleCard rule={coding} models={MODELS} />);
+
+  expect(screen.getByRole("heading").textContent).toBe("Kod soruları");
+  expect(select("Model").selectedOptions[0]!.textContent).toBe("Otomatik seçimin modeli");
+  expect(select("Yedek model").value).toBe("");
+  expect(screen.queryByRole("button", { name: "Kapat" })).toBeNull();
+});
+
+test("tür kuralı kapatılınca genel modele dönülür", async () => {
+  send.mockResolvedValue(new Response(null, { status: 204 }));
+  const coding = { task_type: "coding", fallback_model_id: null };
+  const { rerender } = render(
+    <RuleCard rule={{ ...coding, primary_model_id: "m1" }} models={MODELS} />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Kapat" }));
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+
+  const request = send.mock.calls[0]![0];
+  expect(request.method).toBe("DELETE");
+  expect(new URL(request.url).pathname).toBe("/api/v1/admin/routing-rules/coding");
+  rerender(<RuleCard rule={{ ...coding, primary_model_id: null }} models={MODELS} />);
+  expect(result()).toBe("Kapatıldı. Bu soruları artık otomatik seçimin modeli cevaplar.");
+});

@@ -8,7 +8,7 @@ import { Button } from "@codit/ui/components/button";
 
 import { deleteRule } from "@/lib/delete-rule";
 import type { Failure } from "@/lib/failure";
-import { IMAGE_RULE, ROUTER_RULE, SUMMARY_RULE, ruleText } from "@/lib/rule-text";
+import { IMAGE_RULE, ROUTER_RULE, SUMMARY_RULE, TASK_RULES, ruleText } from "@/lib/rule-text";
 import { saveRule } from "@/lib/save-rule";
 
 import { Card } from "./card";
@@ -30,8 +30,10 @@ export function RuleCard({ rule, models }: Props) {
   );
   const hasFallback = ![IMAGE_RULE, ROUTER_RULE, SUMMARY_RULE].includes(rule.task_type);
 
-  // Özet kapatılabilir, sohbetler o zaman özetsiz sürer.
-  const canClose = rule.task_type === SUMMARY_RULE && rule.primary_model_id !== null;
+  const isTask = TASK_RULES.includes(rule.task_type);
+
+  // Özet kapanınca sohbetler özetsiz sürer, türün kuralı kapanınca genel model cevaplar.
+  const canClose = (isTask || rule.task_type === SUMMARY_RULE) && rule.primary_model_id !== null;
   const isSaving = result === "saving" || result === "closing";
   const isChanged =
     chosen.primary_model_id !== rule.primary_model_id ||
@@ -87,7 +89,9 @@ export function RuleCard({ rule, models }: Props) {
             disabled={isSaving}
             onChange={(event) => choose({ primary_model_id: event.target.value || null })}
           >
-            {!rule.primary_model_id && <option value="">Seç</option>}
+            {!rule.primary_model_id && (
+              <option value="">{isTask ? "Otomatik seçimin modeli" : "Seç"}</option>
+            )}
             <Options models={models} />
           </SelectField>
           {hasFallback && (
@@ -107,7 +111,10 @@ export function RuleCard({ rule, models }: Props) {
         <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
           <div role="status" className="min-w-0 flex-1">
             {result === "saved" && "Kaydedildi. Yeni sorular bu seçime göre cevaplanır."}
-            {result === "closed" && "Kapatıldı. Açmak için model seçip kaydet."}
+            {result === "closed" &&
+              (isTask
+                ? "Kapatıldı. Bu soruları artık otomatik seçimin modeli cevaplar."
+                : "Kapatıldı. Açmak için model seçip kaydet.")}
             {typeof result === "object" && result && <FailureText failure={result} />}
           </div>
           {canClose && (

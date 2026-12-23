@@ -8,7 +8,7 @@ import { RuleCard } from "@/components/rule-card";
 import { loadAdmin } from "@/lib/admin";
 import type { LoadFailure } from "@/lib/load-failure";
 import { loadModels } from "@/lib/models";
-import { IMAGE_RULE, ROUTER_RULE, SUMMARY_RULE } from "@/lib/rule-text";
+import { IMAGE_RULE, RULE_ORDER } from "@/lib/rule-text";
 import { loadRules } from "@/lib/rules";
 
 const TITLE = "Yönlendirme kuralları";
@@ -27,10 +27,10 @@ export default async function Page() {
     <Panel
       current="/kurallar"
       title={TITLE}
-      description="Kullanıcı modeli kendisi seçmediğinde soruyu hangi modelin cevaplayacağına bu kurallar karar verir."
+      description="Kullanıcı modeli kendisi seçmediğinde soruyu hangi modelin cevaplayacağına bu kurallar karar verir. Tür kuralları üyelerin sorularında geçerlidir, sohbet bir türün modeline geçince o modelde kalır."
     >
       <div className="flex max-w-3xl flex-col gap-4">
-        {withMissingRules(loadedRules.rules).map((rule) => (
+        {inOrder(loadedRules.rules).map((rule) => (
           <RuleCard
             key={rule.task_type}
             rule={rule}
@@ -46,19 +46,18 @@ function Failed({ status }: { status: LoadFailure }) {
   return <LoadFailed current="/kurallar" status={status} title={TITLE} retryHref="/kurallar" />;
 }
 
-// Görselin iki kuralı ve özetin kuralı yoksa da kartları görünür, yönetici ilk modeli oradan seçer.
-function withMissingRules(rules: RoutingRule[]) {
-  const missing = [IMAGE_RULE, ROUTER_RULE, SUMMARY_RULE].filter(
-    (type) => !rules.some(({ task_type }) => task_type === type),
+// Açılmamış kuralların da kartları görünür, yönetici ilk modeli oradan seçer. Panelin tanımadığı
+// türler en sonda durur.
+function inOrder(rules: RoutingRule[]) {
+  const known = RULE_ORDER.map(
+    (task_type) =>
+      rules.find((rule) => rule.task_type === task_type) ?? {
+        task_type,
+        primary_model_id: null,
+        fallback_model_id: null,
+      },
   );
-  return [
-    ...rules,
-    ...missing.map((task_type) => ({
-      task_type,
-      primary_model_id: null,
-      fallback_model_id: null,
-    })),
-  ];
+  return [...known, ...rules.filter(({ task_type }) => !RULE_ORDER.includes(task_type))];
 }
 
 // Kurala yalnızca aktif modeller yazılabilir. Görselin kuralında görsel, öbür kurallarda metin modeli.
