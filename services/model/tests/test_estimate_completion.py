@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from chat_history import IMAGE as PHOTO
 from chat_history import history
 
 from model_service.application.estimate_completion import EstimateCompletion
@@ -21,6 +22,7 @@ from model_service.domain.selection import (
     CatalogModel,
     CostLimitTooLowError,
     Estimate,
+    ModelCannotSeeImagesError,
     ModelNotAvailableError,
     RoutingRule,
     RoutingUnavailableError,
@@ -451,3 +453,50 @@ async def test_aramanin_metni_uzun_giris_sinirina_girer() -> None:
 
     # 17.012 x 200 + 1.000 x 400 + 2 x 1.000.000.
     assert result.estimated_cost == 5_802_400
+
+
+def _seeing(model: CatalogModel, provider: str = "openai") -> CatalogModel:
+    return dataclasses.replace(model, id=uuid.uuid4(), provider=provider, has_vision=True)
+
+
+WITH_PHOTO = [dataclasses.replace(MESSAGES[0], images=(PHOTO,))]
+
+
+async def test_gorselli_soruda_gorselin_tokenlari_tutara_girer() -> None:
+    result = await _auto(_seeing(CHEAP), messages=WITH_PHOTO)
+
+    # 3.000 token daha, token'ı 100 mikro-cent.
+    assert result.estimated_cost == 251_200 + 300_000
+
+
+async def test_gorseli_okuyamayan_yedek_secimden_cikar() -> None:
+    result = await _auto(_seeing(CHEAP), EXPENSIVE, WITH_PHOTO)
+
+    assert result.selection.fallback_model_id is None
+
+
+async def test_birinci_tercih_gorseli_okuyamiyorsa_yedek_yerine_gecer() -> None:
+    fallback = _seeing(EXPENSIVE)
+
+    result = await _auto(CHEAP, fallback, WITH_PHOTO)
+
+    assert result.selection.primary_model_id == fallback.id
+    assert result.selection.fallback_model_id is None
+
+
+@pytest.mark.parametrize(
+    "model", [CHEAP, _seeing(CHEAP, "anthropic")], ids=["yetenek yok", "firma ölçülmedi"]
+)
+async def test_gorseli_okuyabilen_model_yoksa_istek_reddedilir(model: CatalogModel) -> None:
+    with pytest.raises(ModelCannotSeeImagesError):
+        await _auto(model, messages=WITH_PHOTO)
+
+
+async def test_eski_mesajdaki_gorsel_modeli_degistirmez_ama_sayilir() -> None:
+    _, answer, question = history("abcd", "abcd", "abcd")
+
+    result = await _auto(CHEAP, messages=[*WITH_PHOTO, answer, question])
+
+    assert result.selection.primary_model_id == CHEAP.id
+    # İki mesaj daha (24 token) ve görsel, token'ı 100 mikro-cent.
+    assert result.estimated_cost == 251_200 + 302_400
