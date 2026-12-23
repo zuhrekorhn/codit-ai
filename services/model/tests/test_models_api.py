@@ -56,10 +56,28 @@ def test_model_yalnizca_kullanicinin_gorecegi_alanlari_tasir(client: TestClient)
         "kind": "text",
         "capabilities": [],
         "context_window": 128000,
+        "can_see_images": False,
     }
 
     assert expected in client.get(URL).json()["items"]
     assert client.get(f"{URL}/{FAKE_MODEL_ID}").json() == expected
+
+
+@pytest.mark.parametrize(
+    ("provider", "capabilities", "can_see"),
+    [
+        ("openai", ["vision"], True),
+        ("openai", ["tools"], False),
+        # Görselin tutarını bu firmada ölçmedim.
+        ("google", ["vision"], False),
+    ],
+)
+def test_gorseli_yalnizca_tutari_olculmus_firmanin_modeli_okur(
+    client: TestClient, engine: Engine, provider: str, capabilities: list[str], can_see: bool
+) -> None:
+    _change(engine, FAKE_MODEL_ID, provider=provider, capabilities=capabilities)
+
+    assert client.get(f"{URL}/{FAKE_MODEL_ID}").json()["can_see_images"] is can_see
 
 
 @pytest.mark.parametrize("values", [{"status": "test"}, CLOSED], ids=["test", "inactive"])

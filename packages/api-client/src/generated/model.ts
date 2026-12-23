@@ -1692,6 +1692,8 @@ export interface components {
              */
             capabilities: string[];
             context_window: number | null;
+            /** @description Mesaja eklenen görseli okuyabilir mi (ADR 0021). vision yeteneği tek başına yetmez, görsel tutarı ölçülmemiş firmanın modelinde false olur. */
+            can_see_images: boolean;
         };
         /**
          * @description messages'tan önceki bölümün özeti (ADR 0020). İlk kullanıcı mesajının başına, talimat olmadığı yazılarak alıntı olarak eklenir. Token'ları tahmine girer. Geçmiş kırpılırken özet kalır, mesajlar çıkar. Özet son soruyla birlikte modele sığmıyorsa özet gitmez. Tahminde ve cevapta aynı değer gönderilir.

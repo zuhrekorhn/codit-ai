@@ -2611,7 +2611,7 @@ components:
 
     ModelSummary:
       type: object
-      required: [id, code, display_name, provider, kind, capabilities, context_window]
+      required: [id, code, display_name, provider, kind, capabilities, context_window, can_see_images]
       properties:
         id: { type: string, format: uuid }
         code: { type: string, examples: [claude-sonnet] }
@@ -2620,6 +2620,11 @@ components:
         kind: { type: string, enum: [text, image, video] }
         capabilities: { type: array, items: { type: string }, examples: [[vision, tools, long_context]] }
         context_window: { type: [integer, "null"], minimum: 1 }
+        can_see_images:
+          type: boolean
+          description: >
+            Mesaja eklenen görseli okuyabilir mi (ADR 0021). vision yeteneği tek başına yetmez,
+            görsel tutarı ölçülmemiş firmanın modelinde false olur.
 
     HistorySummary:
       type: [string, "null"]
