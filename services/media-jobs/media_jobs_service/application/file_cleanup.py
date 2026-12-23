@@ -22,6 +22,8 @@ logger = logging.getLogger(__name__)
 
 # Döngünün aralığı. Sohbet ya da hesap silinince anahtar hemen gider, nesne en geç bu kadar sonra.
 FILE_CLEANUP_EVERY = timedelta(minutes=10)
+# Yüklenip hiçbir mesajla gönderilmeyen dosyanın ömrü (ADR 0021).
+UNATTACHED_UPLOADS_KEPT_FOR = timedelta(hours=24)
 # Bir partide alınan en fazla dosya. Tur satır kalmayana ya da süre dolana kadar parti alır.
 BATCH = 100
 # Silinen hesabın öneki bu süre boyunca her turda listelenir. İş en geç 6 dakikada süpürülür
@@ -55,6 +57,8 @@ class DeleteMarkedFiles:
         # Hesap silinirken süren işin dosyası sonra gelir. Tur her seferinde bakar.
         if late := await self._files.mark_late():
             logger.info("files.late_marked", extra={"count": late})
+        if unattached := await self._files.mark_unattached(older_than=UNATTACHED_UPLOADS_KEPT_FOR):
+            logger.info("files.unattached_marked", extra={"count": unattached})
         while batch := await self._files.marked_files(limit=BATCH):
             succeeded = True
             for file in batch:
