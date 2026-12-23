@@ -13,8 +13,8 @@ FinishReason = Literal["stop", "length", "cancelled", "content_filter"]
 Unit = Literal["image", "video_second"]
 # Yöneticinin isteği tek deneme (try) ya da soru setinin bir sorusu (eval) olabilir.
 # route yöneticinin değildir: model servisi, kullanıcının mesajı görsel istiyor mu diye küçük bir
-# modele sormuştur.
-Purpose = Literal["try", "eval", "route"]
+# modele sormuştur. summary de böyledir: uzun sohbetin eski bölümü özetlenmiştir (ADR 0020).
+Purpose = Literal["try", "eval", "route", "summary"]
 
 # Günlük özetin günü bu saate göre değişir.
 USAGE_TIMEZONE = ZoneInfo("Europe/Istanbul")

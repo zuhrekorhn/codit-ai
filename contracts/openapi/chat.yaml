@@ -76,13 +76,17 @@ info:
     null). model cevap veremezse mesaj metin olarak cevaplanır. Misafirde görsel oluşmaz, 403
     membership_required döner, hiçbir satır yazılmaz ve ücretsiz hak düşmez.
 
+    Uzun sohbet (#347, ADR 0020): sohbet 475 KB'ı geçince eski bölümü modele aynen gitmez, yerine
+    özeti gider. Son 66 KB aynen kalır. Mesajlar silinmez, mesaj uçları sohbetin tamamını döner.
+    Özet arka planda çıkar, cevap onu beklemez. Misafirin sohbeti özetlenmez.
+
     Zorunlu onay: cevap üreten uçlar (sohbet açma, mesaj gönderme, yeniden üretme ve iki görsel ucu) zorunlu onayları token'dan denetler. Eksikse
     kimlik doğrulamadan hemen sonra, satır yazılmadan 403 consent_required döner
     (README.md, "Zorunlu onaylar"). Okuma, durdurma, beğenme, adlandırma ve silme onay istemez.
 
     Bu servise özel hata kodları: consent_required (403), answer_in_progress (409, sohbette hâlâ akan bir
     cevap var), request_in_progress (409, README §3), cannot_regenerate (409), cannot_rate (409, beğenilecek metni ya da görseli olmayan mesaj),
-    cannot_cancel (409, başlamış görsel durdurulamaz),
+    cannot_cancel (409, başlamış görsel durdurulamaz), nothing_to_summarize (409, özetlenecek kadar eski mesaj yok),
     model_not_available (422), context_too_long (422, mesaj tek başına modelin bağlam penceresine sığmıyor), model_required (422), idempotency_key_reused (422),
     insufficient_credit (402), membership_required (403, misafir görsel istedi, arayüz kayıt ekranını açar), trial_exhausted (429, misafir),
     daily_spending_limit_reached, free_daily_limit_reached, free_workspace_limit_reached,
@@ -320,6 +324,59 @@ paths:
         "204": { description: Silindi. }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
+
+  /v1/workspaces/{workspace_id}/conversations/{conversation_id}/context:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ConversationId"
+    get:
+      operationId: getConversationContext
+      summary: Sohbet ne kadar doldu, özetlendi mi
+      description: >
+        Arayüzdeki doluluk halkası bunu gösterir. Arayüz her cevaptan sonra, state summarizing iken
+        de 2 saniyede bir sorar. Boylar mesajların şifresi açılmadan hesaplanır.
+      responses:
+        "200": { description: Doluluk., content: { application/json: { schema: { $ref: "#/components/schemas/ConversationContext" } } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+
+  /v1/workspaces/{workspace_id}/conversations/{conversation_id}/context/summary:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ConversationId"
+    get:
+      operationId: getConversationSummary
+      summary: Modele eski mesajların yerine giden özet
+      description: "Kullanıcı \"Düşünceler toplandı\" yazısına basınca açılır. Özet yoksa 404 döner."
+      responses:
+        "200":
+          description: Özet.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text]
+                properties:
+                  text: { type: string, description: "Markdown. Aynen giden uzun metin ve kodlar burada tekrar yazılmaz." }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+    post:
+      operationId: summarizeConversationNow
+      summary: Sohbeti beklemeden özetler ("Topla")
+      description: >
+        Özet arka planda çıkar, arayüz durumu getConversationContext ile izler. Son 66 KB yine
+        aynen kalır. Zaten özetleniyorsa yeni iş başlamaz, yine 202 döner. İstek, cevap isteyen
+        uçlarla aynı dakikalık sınıra sayılır. Kredi düşmez.
+      responses:
+        "202": { description: Özetleme başladı. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/ConsentRequired" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Son mesajlardan önce özetlenecek kadar mesaj yok (nothing_to_summarize).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
   /v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages:
     parameters:
@@ -925,6 +982,15 @@ components:
         web_search: { type: boolean, description: "Kullanıcının web araması tercihi. Açık olsa da aramaya model karar verir." }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time, description: Son mesajın ya da yeniden üretmenin zamanı. Başlık ya da model seçimi değişince değişmez. }
+    ConversationContext:
+      type: object
+      required: [enabled, fullness_percent, state, can_summarize, summarized_until_seq]
+      properties:
+        enabled: { type: boolean, description: "Özetleme kapalıysa false. Arayüz o zaman halkayı göstermez." }
+        fullness_percent: { type: integer, minimum: 0, maximum: 100, description: "Modele giden sohbetin özetleme sınırına oranı. Özet kullanılmaya başlayınca düşer." }
+        state: { type: string, enum: [idle, summarizing], description: "Önceden yapılan sessiz hazırlık sırasında idle kalır." }
+        can_summarize: { type: boolean, description: "\"Topla\" düğmesi işe yarar mı? Yeterince eski mesaj yoksa false." }
+        summarized_until_seq: { type: [integer, "null"], minimum: 1, description: "Bu sıraya kadarki mesajların yerine özet gidiyor. Özet kullanılmıyorsa null." }
     ChatLimits:
       type: object
       required: [answers_per_minute]

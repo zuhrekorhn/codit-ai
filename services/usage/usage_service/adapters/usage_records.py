@@ -59,9 +59,11 @@ class SqlUsageRecords:
         return (await self._session.execute(statement)).first() is not None
 
     async def add_to_day(self, record: UsageRecord) -> None:
-        # Yönlendirme bir istek değil, kullanıcının mesajından önceki küçük bir sorudur. Tutarı
-        # toplanır ama sayılmaz, yoksa her mesaj panelde bir yönetici denemesi gibi görünürdü.
-        counted = 0 if record.purpose == "route" else 1
+        # Yönlendirme ve özet birer istek değil, kullanıcının mesajı için arkada yapılan işlerdir.
+        # Tutarları toplanır ama sayılmazlar, yoksa panelde yönetici denemesi gibi görünürlerdi.
+        counted = 0 if record.purpose in ("route", "summary") else 1
+        # Yönlendirmenin tutarı çok küçüktür, eksik kalması panelde uyarı olarak gösterilmez.
+        is_unknown = UNKNOWN_COST in record.cost_notes and record.purpose != "route"
         statement = insert(usage_daily).values(
             id=uuid.uuid4(),
             usage_date=record.usage_date,
@@ -75,7 +77,7 @@ class SqlUsageRecords:
             total_cost=record.cost,
             platform_cost=record.platform_cost,
             estimated_cost=record.estimated_cost,
-            unknown_cost_count=counted if UNKNOWN_COST in record.cost_notes else 0,
+            unknown_cost_count=1 if is_unknown else 0,
             media_count=1 if record.source == "media" and record.status == "completed" else 0,
             web_search_calls=record.web_search_calls,
             web_search_cost=record.web_search_cost,

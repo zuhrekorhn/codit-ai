@@ -110,7 +110,7 @@ Her `message.completed`, `message.failed`, `model.tried`, `media.completed` ve `
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
 | `source` | text | hayır | Kaydın kaynağı: `chat` (sohbet cevabı), `media` (görsel, video) ya da `admin` (yöneticinin panelden yaptığı deneme ya da soru seti). |
-| `purpose` | text | evet | Yönetici kaydının nedeni: `try` (tek deneme) ya da `eval` (soru setinin bir sorusu) ya da `route` (mesajın görsel isteyip istemediğine ve görev türüne bakan küçük istek). Diğer kayıtlarda boştur. |
+| `purpose` | text | evet | Yönetici kaydının nedeni: `try` (tek deneme) ya da `eval` (soru setinin bir sorusu) ya da `route` (mesajın görsel isteyip istemediğine ve görev türüne bakan küçük istek) ya da `summary` (uzun sohbetin özeti). Diğer kayıtlarda boştur. |
 | `ref_id` | uuid | hayır | Kaynaktaki kimlik: `chat` için `message_id`, `media` için iş kimliği, `admin` için denemenin kimliği. FK değildir. |
 | `workspace_id` | uuid | evet | İsteğin ait olduğu çalışma alanı. Ücretsiz deneme mesajında boştur. Hesap silinince "silinmiş hesap" sabitidir (bkz. [Hesap silme](#hesap-silme)). Yönetici denemesinde "yönetici" sabitidir (bkz. [Yönetici denemesi](#yönetici-denemesi)). FK değildir. |
 | `user_id` | uuid | evet | İsteği yapan kullanıcı. Ücretsiz deneme mesajında ve yönetici denemesinde boştur. Hesap silinince "silinmiş hesap" sabitidir. FK değildir. |
@@ -210,7 +210,7 @@ Her gün, çalışma alanı ve model için tek satır. Admin panelindeki "modele
 Kurallar:
 
 - `(usage_date, workspace_id, model_id)` benzersizdir. `workspace_id` boş olan satırlar da birbirinin aynısı sayılır (UNIQUE `NULLS NOT DISTINCT`), böylece bir gün ve model için tek bir deneme satırı olur. Aynı şekilde boş `model_id` için de günde tek satır olur. Bu üçlü birincil anahtar yapılmaz, çünkü birincil anahtarda boş değer olamaz; bu yüzden ayrı bir `id` vardır.
-- `failed_count <= request_count`, `platform_cost <= total_cost`, `estimated_cost <= total_cost`, `unknown_cost_count <= request_count`, `media_count <= request_count - failed_count` (CHECK).
+- `failed_count <= request_count`, `platform_cost <= total_cost`, `estimated_cost <= total_cost`, `unknown_cost_count <= request_count`, `media_count <= request_count - failed_count` (CHECK). `unknown_cost_count` kuralı yönetici satırında aranmaz, çünkü sohbet özeti istek sayılmaz ama tutarı eksik kalabilir.
 - Sayılar ve tutarlar 0 ya da pozitiftir (CHECK). Tek istisna `cache_saving`, yazılan metin sonra okunmazsa eksi olur.
 
 Örnek (8 Aralık, Ayşe'nin alanı):
@@ -271,6 +271,8 @@ Yönetici panelde "Dene"ye basınca gerçek modele ücretli bir istek gider. Bu 
 Yöneticinin başlattığı soru setinin her sorusu da böyle kaydedilir, `purpose` alanı `eval` olur. Bir sınav 60 ile 200 arası kayıt ekler. Tek denemeler aralarında kaybolmasın diye istek kayıtlarında ikisi ayrı süzülür.
 
 Kullanıcının mesajı görsel istiyor mu diye küçük bir modele sorulan istek de buraya yazılır, `purpose` alanı `route` olur (ADR 0018). Yöneticinin isteği değildir, ama parasını platform öder. Her mesaj için bir tane olduğundan özette yalnızca tutarı ve token'ları toplanır. İstek, hata ve eksik tutar sayılarına girmez.
+
+Uzun sohbetin eski bölümünü özetleyen istekte `purpose` alanı `summary` olur (ADR 0020). O da kullanıcının isteği sayılmaz, istek ve hata sayılarına girmez. Tutarı yönlendirmeninkinden büyük olduğu için, tutarı öğrenilemeyen özet eksik tutar sayısına girer.
 
 `workspace_id` boş bırakılmaz, yoksa denemeler özette misafirlerin satırına karışırdı. Onun yerine sabit bir "yönetici" kimliği yazılır: `eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee`. Silinmiş hesap sabiti gibi bu kimlik de gerçek bir alana ait değildir.
 

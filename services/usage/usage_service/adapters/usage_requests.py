@@ -15,6 +15,7 @@ _columns = usage_records.c
 _ORIGIN = case(
     (_columns.purpose == "eval", "eval"),
     (_columns.purpose == "route", "route"),
+    (_columns.purpose == "summary", "summary"),
     (_columns.source == "admin", "admin"),
     (_columns.workspace_id.is_(None), "trial"),
     (_columns.workspace_id == DELETED_ACCOUNT_ID, "deleted"),

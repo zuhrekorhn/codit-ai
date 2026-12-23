@@ -551,6 +551,8 @@ export interface paths {
          *       görselin parasını ödetebilirdi.
          *     - router kuralındaki model, mesajın görsel isteyip istemediğine bakar (routeMessage). Metin
          *       modelidir ve yedeği olmaz. Kural yoksa mesajlara bakılmaz.
+         *     - conversation_summary kuralındaki model, uzun sohbetin eski bölümünü özetler
+         *       (summarizeConversation). Metin modelidir ve yedeği olmaz. Kural yoksa özet çıkmaz.
          *     - Diğer bütün kurallara, default ve trial dahil, yalnızca metin modeli yazılır,
          *       çünkü sohbet mesajları bu kurallara düşer.
          *
@@ -736,6 +738,29 @@ export interface paths {
          *     Kararın tutarı model.tried olayıyla bildirilir (purpose route), kullanıcıdan alınmaz. Tekrar çağrılması zararsızdır, ama her çağrı ayrıca ücretlidir.
          */
         post: operations["routeMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/completions/summarize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sohbetin eski bir bölümünü özetler (yalnızca chat)
+         * @description Uzun sohbetin eski bölümü modele aynen gitmez, yerine buradan alınan özet gider (ADR 0020). chat her çağrıda yaklaşık 10.000 token'lık bir bölüm gönderir. Bölümler birbirinden bağımsız özetlenir, önceki özet gönderilmez.
+         *     Özeti conversation_summary kuralındaki model çıkarır. model_id başka bir firmanın modeliyse mesajlar o firmaya gitmesin diye özeti model_id'nin kendisi çıkarır. Kural yoksa özellik kapalıdır, model çağrılmaz ve summary null döner.
+         *     Özet yarıda kesildiyse, boş geldiyse ya da model 90 saniyede cevap vermediyse 503 döner. chat özeti yazmaz ve sohbet tam geçmişle sürer.
+         *     Tutar model.tried olayıyla bildirilir (purpose summary), kullanıcıdan alınmaz. Her çağrı ayrıca ücretlidir, chat bu ucu kendiliğinden tekrar denemez.
+         */
+        post: operations["summarizeConversation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1667,7 +1692,8 @@ export interface components {
             context_window: number | null;
         };
         /** @description Modele gidecek sohbet geçmişi, eskiden yeniye. Her sıranın kullanıcı mesajı ve en büyük başarılı cevabı vardır. Son eleman cevaplanacak kullanıcı mesajıdır: yeni mesajda kullanıcının yeni mesajı, yeniden üretmede o sıranın var olan kullanıcı mesajı (aynı sıranın önceki sürümleri gönderilmez). chat, user ve assistant mesajlarının sırayla gelmesini garanti eder: ilk ve son eleman user'dır, aynı rolden iki mesaj art arda gelmez (cevapsız kalan sıranın kullanıcı mesajı sonrakiyle birleştirilir) ve assistant içeriği boş olmaz. chat geçmişin tamamını gönderir. Geçmiş modelin bağlam penceresine sığmazsa model servisi en eski mesajları user + assistant çifti olarak çıkarır, böylece sıra bozulmaz. Çıkan miktar pencerenin sekizde birinin katına yuvarlanır, yani geçmişin başı her soruda değil seyrek değişir ve sağlayıcının önbelleği bozulmaz. Bunun için yer kalmıyorsa yalnızca sığacak kadarı çıkar. Son soru her zaman kalır. Çıkan mesajlar silinmez, yalnızca modele gitmez. */
-        History: {
+        History: components["schemas"]["HistoryMessage"][];
+        HistoryMessage: {
             /** @enum {string} */
             role: "user" | "assistant";
             content: {
@@ -1675,7 +1701,7 @@ export interface components {
                 type: "text";
                 text: string;
             }[];
-        }[];
+        };
         /** @description Tahminde yapılan seçim. chat bunu cevap isteğinde değiştirmeden geri gönderir. requested_model_id yalnızca manual seçimde doludur; auto ve trial'da null'dır. Olaylardaki kural da aynıdır. */
         Selection: {
             /** @enum {string} */
@@ -3494,6 +3520,45 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    summarizeConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description Sohbetin son cevabını yazan model.
+                     */
+                    model_id: string;
+                    /** @description Bölümün mesajları, eskiden yeniye. History'den farkı son mesajın asistanın olabilmesidir. */
+                    messages: components["schemas"]["HistoryMessage"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Özet. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Kural yoksa null. */
+                        summary: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     createCompletion: {

@@ -165,8 +165,8 @@ paths:
           required: false
           description: >
             Yalnızca bu kişilerin kayıtları. admin panelden yapılan tek denemeleri, eval soru
-            setlerinin sorularını, route mesajın görsel isteyip istemediğine bakan istekleri getirir. Birden
-            fazla değer için parametre tekrarlanır (origin=member&origin=trial). Özetteki
+            setlerinin sorularını, route mesajın görsel isteyip istemediğine bakan istekleri, summary
+            uzun sohbetlerin özetlerini getirir. Birden fazla değer için parametre tekrarlanır (origin=member&origin=trial). Özetteki
             failed_count ile aynı kayıtları görmek için member, trial ve deleted gönderilir.
           style: form
           explode: true
@@ -230,12 +230,13 @@ components:
 
     UsageOrigin:
       type: string
-      enum: [member, trial, deleted, admin, eval, route]
+      enum: [member, trial, deleted, admin, eval, route, summary]
       description: >
         İsteği kim yaptı: üye (member), misafir (trial), hesabı silinmiş biri (deleted) ya da
         panelden deneme yapan yönetici (admin). eval, yöneticinin başlattığı soru setinin bir
-        sorusudur. route, mesaj görsel istiyor mu diye küçük bir modele sorulan sorudur (ADR 0018),
-        kimin mesajı olduğu yazılmaz.
+        sorusudur. route, mesaj görsel istiyor mu diye küçük bir modele sorulan sorudur (ADR 0018).
+        summary, uzun sohbetin eski bölümünü özetleyen istektir (ADR 0020). İkisinde de kimin
+        mesajı olduğu yazılmaz.
 
     CostNote:
       type: string
@@ -255,14 +256,14 @@ components:
       properties:
         request_count: { type: integer, minimum: 0, description: "Kullanıcıların istek sayısı. Hata verenler dahil, yönetici denemeleri hariçtir." }
         failed_count: { type: integer, minimum: 0, description: request_count içindeki hata veren isteklerin sayısı. }
-        admin_count: { type: integer, minimum: 0, description: "Yönetici denemelerinin sayısı. Soru setlerinin soruları dahildir, route istekleri dahil değildir." }
+        admin_count: { type: integer, minimum: 0, description: "Yönetici denemelerinin sayısı. Soru setlerinin soruları dahildir, route ve summary istekleri dahil değildir." }
         media_count: { type: integer, minimum: 0, description: "request_count içindeki tamamlanan görsel ve video isteklerinin sayısı. Hata verenler failed_count'tadır." }
         input_tokens: { type: integer, minimum: 0, description: Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. }
         output_tokens: { type: integer, minimum: 0, description: "Denemeler dahil bütün kayıtların toplamı. Sayısı bilinmeyen kayıt 0 sayılır. Token fiyatlı görselin görsel token'ları da buradadır, metin token'larıyla karışır." }
         total_cost: { type: integer, minimum: 0, description: "Bize toplam maliyet, USD mikro-cent. Yönetici denemeleri dahildir." }
         platform_cost: { type: integer, minimum: 0, description: "total_cost'un kullanıcıdan alınmayan kısmı, USD mikro-cent." }
         estimated_cost: { type: integer, minimum: 0, description: "total_cost'un tahmine dayanan kısmı, USD mikro-cent." }
-        admin_cost: { type: integer, minimum: 0, description: "total_cost'un yönetici denemelerine ve route isteklerine giden kısmı, USD mikro-cent. platform_cost'un da içindedir." }
+        admin_cost: { type: integer, minimum: 0, description: "total_cost'un yönetici denemelerine, route ve summary isteklerine giden kısmı, USD mikro-cent. platform_cost'un da içindedir." }
         unknown_cost_count: { type: integer, minimum: 0, description: "Tutarının tamamı ya da bir kısmı öğrenilemeyen kayıtların sayısı. Sıfırdan büyükse gerçek harcama total_cost'tan yüksek olabilir." }
         web_search_calls: { type: integer, minimum: 0, description: "Kullanıcıların cevaplarında ücreti alınan web aramalarının sayısı. Yönetici denemelerindeki aramalar burada sayılmaz." }
         web_search_cost: { type: integer, minimum: 0, description: "Bu aramaların ücreti, USD mikro-cent. total_cost'un içindedir." }

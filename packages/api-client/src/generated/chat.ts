@@ -134,6 +134,58 @@ export interface paths {
         patch: operations["updateConversation"];
         trace?: never;
     };
+    "/v1/workspaces/{workspace_id}/conversations/{conversation_id}/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Sohbet ne kadar doldu, özetlendi mi
+         * @description Arayüzdeki doluluk halkası bunu gösterir. Arayüz her cevaptan sonra, state summarizing iken de 2 saniyede bir sorar. Boylar mesajların şifresi açılmadan hesaplanır.
+         */
+        get: operations["getConversationContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{workspace_id}/conversations/{conversation_id}/context/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Modele eski mesajların yerine giden özet
+         * @description Kullanıcı "Düşünceler toplandı" yazısına basınca açılır. Özet yoksa 404 döner.
+         */
+        get: operations["getConversationSummary"];
+        put?: never;
+        /**
+         * Sohbeti beklemeden özetler ("Topla")
+         * @description Özet arka planda çıkar, arayüz durumu getConversationContext ile izler. Son 66 KB yine aynen kalır. Zaten özetleniyorsa yeni iş başlamaz, yine 202 döner. İstek, cevap isteyen uçlarla aynı dakikalık sınıra sayılır. Kredi düşmez.
+         */
+        post: operations["summarizeConversationNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages": {
         parameters: {
             query?: never;
@@ -508,6 +560,21 @@ export interface components {
              * @description Son mesajın ya da yeniden üretmenin zamanı. Başlık ya da model seçimi değişince değişmez.
              */
             updated_at: string;
+        };
+        ConversationContext: {
+            /** @description Özetleme kapalıysa false. Arayüz o zaman halkayı göstermez. */
+            enabled: boolean;
+            /** @description Modele giden sohbetin özetleme sınırına oranı. Özet kullanılmaya başlayınca düşer. */
+            fullness_percent: number;
+            /**
+             * @description Önceden yapılan sessiz hazırlık sırasında idle kalır.
+             * @enum {string}
+             */
+            state: "idle" | "summarizing";
+            /** @description "Topla" düğmesi işe yarar mı? Yeterince eski mesaj yoksa false. */
+            can_summarize: boolean;
+            /** @description Bu sıraya kadarki mesajların yerine özet gidiyor. Özet kullanılmıyorsa null. */
+            summarized_until_seq: number | null;
         };
         ChatLimits: {
             /** @description Bir üyenin dakikada isteyebileceği cevap. Yeniden üretme de sayılır. */
@@ -1138,6 +1205,97 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getConversationContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Doluluk. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationContext"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getConversationSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Özet. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Markdown. Aynen giden uzun metin ve kodlar burada tekrar yazılmaz. */
+                        text: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    summarizeConversationNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Özetleme başladı. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ConsentRequired"];
+            404: components["responses"]["NotFound"];
+            /** @description Son mesajlardan önce özetlenecek kadar mesaj yok (nothing_to_summarize). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     listMessages: {

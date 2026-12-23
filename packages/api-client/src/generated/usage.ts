@@ -93,10 +93,10 @@ export interface components {
         /** @enum {string} */
         UsageStatus: "completed" | "failed";
         /**
-         * @description İsteği kim yaptı: üye (member), misafir (trial), hesabı silinmiş biri (deleted) ya da panelden deneme yapan yönetici (admin). eval, yöneticinin başlattığı soru setinin bir sorusudur. route, mesaj görsel istiyor mu diye küçük bir modele sorulan sorudur (ADR 0018), kimin mesajı olduğu yazılmaz.
+         * @description İsteği kim yaptı: üye (member), misafir (trial), hesabı silinmiş biri (deleted) ya da panelden deneme yapan yönetici (admin). eval, yöneticinin başlattığı soru setinin bir sorusudur. route, mesaj görsel istiyor mu diye küçük bir modele sorulan sorudur (ADR 0018). summary, uzun sohbetin eski bölümünü özetleyen istektir (ADR 0020). İkisinde de kimin mesajı olduğu yazılmaz.
          * @enum {string}
          */
-        UsageOrigin: "member" | "trial" | "deleted" | "admin" | "eval" | "route";
+        UsageOrigin: "member" | "trial" | "deleted" | "admin" | "eval" | "route" | "summary";
         /**
          * @description Süzgeçte kullanılan notlar. Panel her notun Türkçe açıklamasını gösterir. counted_text: sağlayıcı token sayısını göndermedi, sayı metinden tahmin edildi. hidden_thinking: cevap yarıda kaldı, düşünmenin tutarı aynı modelin biten cevaplarının ortalamasıyla tahmin edildi. no_usage_reported: istek metin gelmeden hata verdi, sağlayıcı sayı göndermedi, tutar tahmin edildi. failed_attempt: istek yeniden denendi ya da yedeğe geçti. Tek başına tahmin anlamına gelmez. cost_unknown: tutarın tamamı ya da bir kısmı öğrenilemedi, cost eksik olabilir.
          * @enum {string}
@@ -107,7 +107,7 @@ export interface components {
             request_count: number;
             /** @description request_count içindeki hata veren isteklerin sayısı. */
             failed_count: number;
-            /** @description Yönetici denemelerinin sayısı. Soru setlerinin soruları dahildir, route istekleri dahil değildir. */
+            /** @description Yönetici denemelerinin sayısı. Soru setlerinin soruları dahildir, route ve summary istekleri dahil değildir. */
             admin_count: number;
             /** @description request_count içindeki tamamlanan görsel ve video isteklerinin sayısı. Hata verenler failed_count'tadır. */
             media_count: number;
@@ -121,7 +121,7 @@ export interface components {
             platform_cost: number;
             /** @description total_cost'un tahmine dayanan kısmı, USD mikro-cent. */
             estimated_cost: number;
-            /** @description total_cost'un yönetici denemelerine ve route isteklerine giden kısmı, USD mikro-cent. platform_cost'un da içindedir. */
+            /** @description total_cost'un yönetici denemelerine, route ve summary isteklerine giden kısmı, USD mikro-cent. platform_cost'un da içindedir. */
             admin_cost: number;
             /** @description Tutarının tamamı ya da bir kısmı öğrenilemeyen kayıtların sayısı. Sıfırdan büyükse gerçek harcama total_cost'tan yüksek olabilir. */
             unknown_cost_count: number;
@@ -505,7 +505,7 @@ export interface operations {
                 exclude_model_id?: components["parameters"]["ExcludeModelId"];
                 /** @description Yalnızca bu sonuçla biten kayıtlar. Durdurulan cevap da completed sayılır. */
                 status?: components["schemas"]["UsageStatus"];
-                /** @description Yalnızca bu kişilerin kayıtları. admin panelden yapılan tek denemeleri, eval soru setlerinin sorularını, route mesajın görsel isteyip istemediğine bakan istekleri getirir. Birden fazla değer için parametre tekrarlanır (origin=member&origin=trial). Özetteki failed_count ile aynı kayıtları görmek için member, trial ve deleted gönderilir. */
+                /** @description Yalnızca bu kişilerin kayıtları. admin panelden yapılan tek denemeleri, eval soru setlerinin sorularını, route mesajın görsel isteyip istemediğine bakan istekleri, summary uzun sohbetlerin özetlerini getirir. Birden fazla değer için parametre tekrarlanır (origin=member&origin=trial). Özetteki failed_count ile aynı kayıtları görmek için member, trial ve deleted gönderilir. */
                 origin?: components["schemas"]["UsageOrigin"][];
                 /** @description Yalnızca bu notu taşıyan kayıtlar. Örneğin failed_attempt, yeniden denenen ya da yedeğe geçen istekleri getirir. */
                 cost_note?: components["schemas"]["CostNote"];

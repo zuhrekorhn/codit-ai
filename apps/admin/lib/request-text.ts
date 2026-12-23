@@ -10,6 +10,7 @@ export const ORIGIN_TEXT: Record<UsageRequest["origin"], string> = {
   admin: "Yönetici denemesi",
   eval: "Soru seti",
   route: "Görsel isteği kontrolü",
+  summary: "Sohbet özeti",
 };
 
 // Görsel ve video istekleri sohbet cevaplarıyla aynı listede durur, türü yanına yazılır.
