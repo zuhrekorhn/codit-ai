@@ -12,7 +12,7 @@ defter kayıtları, rezervler, günlük harcama sayaçları ve sınırları, abo
 şimdilik yok (planlanan: credit.settled, payment.succeeded)
 
 ## Dinlediği olaylar
-message.completed, message.failed, media.completed, media.failed, user.deleted
+message.completed, message.failed, media.completed, media.failed, model.tried, user.deleted
 
 ## Fren ne zaman erken dolar
 

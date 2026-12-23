@@ -37,7 +37,7 @@ Her olay iki kısımdan oluşur:
 | `message.failed` | chat | billing, usage | [message.failed.v1.json](message.failed.v1.json) |
 | `media.completed` | media-jobs | chat, billing, usage | [media.completed.v1.json](media.completed.v1.json) |
 | `media.failed` | media-jobs | chat, billing, usage | [media.failed.v1.json](media.failed.v1.json) |
-| `model.tried` | model | usage | [model.tried.v1.json](model.tried.v1.json) |
+| `model.tried` | model | billing, usage | [model.tried.v1.json](model.tried.v1.json) |
 | `conversation.purged` | chat | media-jobs | [conversation.purged.v1.json](conversation.purged.v1.json) |
 
 `conversation.purged`, sohbetin kalıcı silinmesidir. Kullanıcının sohbeti silmesi bu olay değildir, chat o sohbeti 30 gün geri getirilebilir tutar. Olay o süre dolunca ya da hesap silinince yayınlanır. `media-jobs` olay gelince sohbetin görsellerini ve iş kayıtlarını siler. Olay kaybolursa ya da ölü mektup kuyruğunda kalırsa görseller kalmasın diye chat-worker günde bir `media-jobs`'tan görselli sohbetlerin listesini ister (`listConversationsWithMedia`). Kendinde bulamadığı her sohbet için olayı yeniden yayınlar. Aynı sohbet için iki olay gelebilir, dinleyen servis ikincisini zararsız sayar.
@@ -167,7 +167,7 @@ Olay dinleyen her servisin tek bir kuyruğu var. Kuyruğun adı `<servis>.events
 | Kuyruk | Gelen olaylar |
 | --- | --- |
 | `chat.events` | `user.registered`, `user.deleted`, `media.completed`, `media.failed` |
-| `billing.events` | `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed` |
+| `billing.events` | `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed`, `model.tried` |
 | `usage.events` | `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed`, `model.tried` |
 | `media-jobs.events` | `user.deleted`, `conversation.purged` |
 

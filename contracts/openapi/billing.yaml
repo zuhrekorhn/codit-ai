@@ -54,7 +54,9 @@ info:
       kadar durdurabilirdi.
     - Geç gelen gerçek tutar, rezerv iptal edilmiş ya da süresi dolmuş olsa da frene yazılır.
     - Tahmin yeniden denemeleri kapsamaz. Bu yüzden sınır az da olsa aşılabilir.
-    - Yönetici panelinden yapılan "Dene" istekleri frene girmez, usage'da görünür.
+    - Yönetici panelinden yapılan "Dene" istekleri ve soru setleri frene girmez, usage'da görünür.
+    - Mesajın türüne bakan istek ve uzun sohbetin özeti yalnızca genel toplama eklenir (#804).
+      Tutarları istek bittikten sonra bilinir, onlar için yer ayrılmaz.
 
     Ücretsiz kullanım. Misafirin mesajı ücretsizdir. Üyenin mesajı, hoş geldin kredisi dışındaki
     kullanılabilir kredisi tahmini karşılamıyorsa ücretsiz sayılır. Sınıf rezerv açılırken

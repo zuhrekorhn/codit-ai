@@ -311,6 +311,8 @@ def test_iptal_izine_sonradan_gercek_harcama_yazilabilir(
         {"counted_cost": -1},
         {"status": "reported"},
         {"reported_cost": 1},
+        {"source": "model", "status": "reported", "reported_cost": 1},
+        {"source": "model", "workspace_id": None},
     ],
     ids=[
         "bilinmeyen kaynak",
@@ -324,6 +326,8 @@ def test_iptal_izine_sonradan_gercek_harcama_yazilabilir(
         "eksi sayılan tutar",
         "tutarı olmayan sonuç",
         "sonuçsuz tutar",
+        "sahibi olan model isteği",
+        "sonucu olmayan model isteği",
     ],
 )
 def test_bozuk_fren_kaydi_reddedilir(connection: Connection, changes: dict[str, Any]) -> None:
