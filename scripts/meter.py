@@ -29,8 +29,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "eval-results" / "measurements"
 
 MICROCENTS_PER_DOLLAR = 100_000_000
-# Bir ölçümün en fazla tutarı, dolar. Artırmadan önce tutar önbelleksiz hesaplanmalı: sorular aynı
-# anda gidince önbellek tutmuyor. Bir ölçüm bu yüzden tahminin beş katına çıkmıştı.
+# Bir ölçümün en fazla tutarı, dolar. Artırmadan önce tutar önbelleksiz hesaplanmalı. Bir ölçümde
+# önbellek hiç tutmadı (nedeni bilinmiyor) ve tutar tahminin beş katına çıktı.
 LIMIT_DOLLARS = 3
 
 Row = dict[str, Any]
