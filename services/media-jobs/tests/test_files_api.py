@@ -9,18 +9,20 @@ import os
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from datetime import timedelta
 from typing import Any
 
 import pytest
 from codit_platform.db import create_engine
 from httpx2 import ASGITransport, AsyncClient, Response
 from image_samples import SECRET, jpeg, png, segment
+from media_rows import upload_row
 from pydantic import SecretStr
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from media_jobs_service.adapters.file_cipher import AesFileCipher
-from media_jobs_service.adapters.tables import media_files, metadata
+from media_jobs_service.adapters.tables import deleted_accounts, media_files, metadata
 from media_jobs_service.config import MediaJobsApiSettings
 from media_jobs_service.main import create_app
 
@@ -378,3 +380,32 @@ async def test_yukleme_yetkisi_olmayan_reddedilir(
         response = await _upload(client, keys, png())
 
     assert (response.status_code, response.json()["code"]) == (status, code)
+
+
+async def test_silinen_hesap_gorsel_yukleyemez(
+    engine: AsyncEngine, keys: list[str], connect: Connect
+) -> None:
+    async with engine.begin() as connection:
+        await connection.execute(
+            insert(deleted_accounts).values(workspace_id=WORKSPACE, user_id=uuid.uuid4())
+        )
+
+    async with connect(MEMBER) as client:
+        response = await _upload(client, keys, png())
+
+    assert response.status_code == 404
+
+
+async def test_bir_saatte_en_fazla_60_gorsel_yuklenir(
+    engine: AsyncEngine, keys: list[str], connect: Connect
+) -> None:
+    await upload_row(engine, WORKSPACE, age=timedelta(minutes=61))
+    for _ in range(59):
+        await upload_row(engine, WORKSPACE)
+
+    async with connect(MEMBER) as client:
+        last = await _upload(client, keys, png())
+        over = await _upload(client, keys, png())
+
+    assert last.status_code == 201
+    assert (over.status_code, over.json()["code"]) == (429, "too_many_uploads")
