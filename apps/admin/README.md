@@ -160,7 +160,7 @@ Kullanıcı "Otomatik"te kalınca soruyu hangi modelin cevaplayacağına yönlen
 
 Listelerde yalnızca aktif modeller çıkar, servis de başkasını kabul etmez. Yedek modeli ana model yaparsam yedek boşalır, çünkü ikisi aynı olamaz.
 
-Servis kurallara `default` ve `trial` gibi adlar veriyor. Ekranda görünen adları `lib/rule-text.ts` tutuyor. Yeni görev türleri için kural ekleme ekranı yok. Görev türlerini henüz seçmedim, onları otomatik seçimi yazarken ekleyeceğim.
+Servis kurallara `default` ve `trial` gibi adlar veriyor. Ekranda görünen adları `lib/rule-text.ts` tutuyor. Sekiz görev türünün de kartı var. Türün kuralı açılmamışsa kartta "Otomatik seçimin modeli" yazar. Bir model seçip kaydedince kural açılır, "Kapat" ile genel modele dönülür. Türlerin listesi `model` servisinde değişirse buradaki liste de değişmeli.
 
 ## API istek kayıtları
 

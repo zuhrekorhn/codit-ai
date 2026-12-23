@@ -9,7 +9,7 @@ export const ORIGIN_TEXT: Record<UsageRequest["origin"], string> = {
   deleted: "Silinmiş hesap",
   admin: "Yönetici denemesi",
   eval: "Soru seti",
-  route: "Görsel isteği kontrolü",
+  route: "Yönlendirici",
   summary: "Sohbet özeti",
   script: "Ölçüm betiği",
 };
