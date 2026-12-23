@@ -24,6 +24,7 @@ import { useSearchSupport } from "@/lib/use-search-choice";
 import { AttachmentTray } from "./attachment-tray";
 import { Composer, isTouchScreen } from "./composer";
 import { ContextRing } from "./context-ring";
+import { DropZone } from "./drop-zone";
 import { ImageChips, ImageEstimate, SearchOffChip, ToolsMenu } from "./image-mode";
 import { ClosedModelNote, ModelPicker, UnseenImagesNote } from "./model-picker";
 import { OlderMessages } from "./older-messages";
@@ -126,6 +127,7 @@ export function Chat(props: Props) {
 
   return (
     <>
+      <DropZone onDrop={attach} />
       {/* Boşken yer kaplamaz, kutu sayfanın ortasında durur. İlk mesajla kutu aşağı iner.
           relative: ekran okuyucu için gizlenen yazılar kutudan taşıp sayfayı uzatmasın. */}
       <div

@@ -46,6 +46,8 @@ SENTENCES = SETS / "image-requests-v1.jsonl"
 PROMPT = SETS / "prompts" / "v7.md"
 # Konuşmada görselin yerine geçen yazı (chat_service/domain/history.py, IMAGE_NOTE).
 IMAGE_NOTE = "[Bu isteğe bir görsel oluşturuldu ve kullanıcıya gösterildi. Görseli göremezsin.]"
+# Kullanıcının eklediği görselin yerine geçen yazı (aynı dosya, ATTACHED_NOTE).
+ATTACHED_NOTE = "[Kullanıcı bu mesaja görsel ekledi, görsel bu istekte gönderilmedi.]"
 PARALLEL = 2
 
 
@@ -118,7 +120,10 @@ def _lower(text: str) -> str:
 async def _ask(
     gateway: LiteLLMGateway, target: Target, meter: Meter, prompt: Path, case: dict[str, Any]
 ) -> Outcome:
-    texts = [text.replace("{IMG}", IMAGE_NOTE) for text in [*case["history"], case["message"]]]
+    texts = [
+        text.replace("{IMG}", IMAGE_NOTE).replace("{ATTACHED}", ATTACHED_NOTE)
+        for text in [*case["history"], case["message"]]
+    ]
     messages = [
         ChatMessage("user" if position % 2 == 0 else "assistant", text)
         for position, text in enumerate(texts)
