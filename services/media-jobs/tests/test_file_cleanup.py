@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from datetime import timedelta
 
 import pytest
 from deleting_store import Store
@@ -15,10 +16,19 @@ pytestmark = pytest.mark.anyio
 class Rows:
     """Silinmek üzere işaretlenmiş dosya satırları."""
 
-    def __init__(self, count: int, *, late: int = 0) -> None:
+    def __init__(self, count: int, *, late: int = 0, unattached: int = 0) -> None:
         self.marked = [MarkedFile(uuid.uuid4(), f"ws/{number}") for number in range(count)]
         self.late = [MarkedFile(uuid.uuid4(), f"ws/gec-{number}") for number in range(late)]
+        self.unattached = [MarkedFile(uuid.uuid4(), f"ws/bos-{n}") for n in range(unattached)]
+        self.kept_for: timedelta | None = None
         self.forgotten: list[uuid.UUID] = []
+
+    async def mark_unattached(self, *, older_than: timedelta) -> int:
+        self.kept_for = older_than
+        count = len(self.unattached)
+        self.marked += self.unattached
+        self.unattached = []
+        return count
 
     async def mark_late(self) -> int:
         count = len(self.late)
@@ -94,3 +104,12 @@ async def test_silmeden_sonra_gelen_dosyalar_ayni_turda_silinir() -> None:
 
     assert sorted(store.deleted) == ["ws/0", "ws/gec-0", "ws/gec-1"]
     assert rows.marked == []
+
+
+async def test_mesaja_baglanmayan_yukleme_bir_gun_sonra_silinir() -> None:
+    rows, store = Rows(0, unattached=1), Store()
+
+    assert await DeleteMarkedFiles(rows, store, call_seconds=1)() is True
+
+    assert rows.kept_for == timedelta(hours=24)
+    assert store.deleted == ["ws/bos-0"]

@@ -1,6 +1,7 @@
 """Testlerin veritabanına yazdığı iş ve dosya satırları."""
 
 import uuid
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import func, insert, select, update
@@ -48,6 +49,35 @@ async def job_row(
             update(media_jobs).where(media_jobs.c.id == opened.job.id).values(changes)
         )
     return opened.job.id
+
+
+async def upload_row(
+    engine: AsyncEngine,
+    workspace_id: uuid.UUID,
+    *,
+    conversation_id: uuid.UUID | None = None,
+    age: timedelta = timedelta(0),
+) -> uuid.UUID:
+    """Kullanıcının yüklediği, okunabilir bir dosya."""
+    file_id = uuid.uuid4()
+    async with engine.begin() as connection:
+        await connection.execute(
+            insert(media_files).values(
+                id=file_id,
+                workspace_id=workspace_id,
+                conversation_id=conversation_id,
+                origin="uploaded",
+                object_key=f"{workspace_id}/{file_id}",
+                content_type="image/jpeg",
+                size_bytes=100,
+                width=640,
+                height=480,
+                key_encrypted=b"anahtar",
+                master_key_id="k1",
+                created_at=func.now() - age,
+            )
+        )
+    return file_id
 
 
 async def file_row(engine: AsyncEngine, job_id: uuid.UUID) -> uuid.UUID:

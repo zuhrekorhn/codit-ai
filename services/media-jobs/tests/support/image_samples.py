@@ -41,3 +41,27 @@ SCAN = segment(0xDA, b"\x01\x01\x00\x00\x3f\x00") + b"\x12\xff\x00\x34\xff\xd0\x
 def jpeg(width: int = 4, height: int = 2, *extra: bytes) -> bytes:
     start = b"\xff\xd8" + segment(0xE0, b"JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00")
     return start + b"".join(extra) + frame(width, height) + SCAN + b"\xff\xd9"
+
+
+def riff_chunk(name: bytes, data: bytes) -> bytes:
+    return name + struct.pack("<I", len(data)) + data + b"\x00" * (len(data) % 2)
+
+
+def webp(*chunks: bytes) -> bytes:
+    body = b"WEBP" + b"".join(chunks)
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+def vp8(width: int = 4, height: int = 2) -> bytes:
+    size = struct.pack("<HH", width, height)
+    return riff_chunk(b"VP8 ", b"\x10\x00\x00\x9d\x01\x2a" + size + b"\x00" * 5)
+
+
+def vp8l(width: int = 4, height: int = 2) -> bytes:
+    bits = (width - 1) | (height - 1) << 14
+    return riff_chunk(b"VP8L", b"\x2f" + struct.pack("<I", bits) + b"\x00" * 4)
+
+
+def vp8x(flags: int, width: int = 4, height: int = 2) -> bytes:
+    size = (width - 1).to_bytes(3, "little") + (height - 1).to_bytes(3, "little")
+    return riff_chunk(b"VP8X", bytes((flags, 0, 0, 0)) + size)

@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from codit_platform.db import create_engine
-from media_rows import file_row, job_row
+from media_rows import file_row, job_row, upload_row
 from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -66,6 +66,19 @@ async def test_ikinci_isaretleme_bir_sey_degistirmez(engine: AsyncEngine) -> Non
     await _mark(engine, file_id)
 
     assert await _mark(engine, file_id) == 0
+
+
+async def test_mesaja_baglanmayan_eski_yukleme_isaretlenir(engine: AsyncEngine) -> None:
+    old, new = timedelta(hours=25), timedelta(hours=23)
+    forgotten = await upload_row(engine, WORKSPACE, age=old)
+    await upload_row(engine, WORKSPACE, age=new)
+    await upload_row(engine, WORKSPACE, conversation_id=uuid.uuid4(), age=old)
+    await _file(engine, await _job(engine))
+    deletions = SqlFileDeletions(engine)
+
+    assert await deletions.mark_unattached(older_than=timedelta(hours=24)) == 1
+
+    assert [file.id for file in await deletions.marked_files(limit=10)] == [forgotten]
 
 
 async def test_isaretlenmeyen_dosya_silinecekler_arasinda_yok(engine: AsyncEngine) -> None:

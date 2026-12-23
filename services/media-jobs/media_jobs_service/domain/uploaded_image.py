@@ -30,6 +30,10 @@ _JPEG_APPS_KEPT = {0xE0, 0xEE}
 # işaretle başlar.
 _NEXT_MARKER = re.compile(rb"\xff[^\x00\xd0-\xd7\xff]")
 
+_WEBP_KEPT = {b"VP8X", b"ICCP", b"ALPH", b"VP8 ", b"VP8L"}
+_WEBP_ANIMATED = 0x02
+_WEBP_EXIF_AND_XMP = 0x0C
+
 
 class ImageRejectedError(Exception):
     def __init__(self, reason: RejectReason) -> None:
@@ -48,9 +52,9 @@ class CleanImage:
 def clean_image(data: bytes) -> CleanImage:
     """Görselin gizli bilgileri silinmiş hali. Kabul edilmezse ImageRejectedError."""
     content_type = content_type_of(data)
-    if content_type is None or content_type == "image/webp":
+    if content_type is None:
         raise ImageRejectedError("unsupported_file_type")
-    clean = {"image/png": _clean_png, "image/jpeg": _clean_jpeg}
+    clean = {"image/png": _clean_png, "image/jpeg": _clean_jpeg, "image/webp": _clean_webp}
     try:
         content, (width, height) = clean[content_type](data)
     except (IndexError, ValueError):
@@ -131,3 +135,40 @@ def _is_kept(marker: int, part: bytes) -> bool:
     if marker == _ICC:
         return part[4:].startswith(b"ICC_PROFILE\x00")
     return marker < 0xE0 or marker in _JPEG_APPS_KEPT
+
+
+def _clean_webp(data: bytes) -> tuple[bytes, tuple[int, int]]:
+    end = 8 + int.from_bytes(data[4:8], "little")
+    _take(data, 0, end)
+    kept, position, dimensions = [b"WEBP"], 12, None
+    while position < end:
+        name = _take(data, position, 4)
+        size = int.from_bytes(_take(data, position + 4, 4), "little")
+        body = _take(data, position + 8, size)
+        if name == b"VP8X":
+            if body[0] & _WEBP_ANIMATED:
+                raise ImageRejectedError("unsupported_file_type")
+            body = bytes((body[0] & ~_WEBP_EXIF_AND_XMP,)) + body[1:]
+        elif name in (b"VP8 ", b"VP8L"):
+            dimensions = _webp_dimensions(name, body)
+        if name in _WEBP_KEPT:
+            # Bölümler çift sayıda bayt kaplar, tek kalan bir sıfırla tamamlanır.
+            kept.append(name + size.to_bytes(4, "little") + body + b"\x00" * (size % 2))
+        position += 8 + size + size % 2
+    if dimensions is None:
+        raise ValueError("WebP'de görsel yok")
+    content = b"".join(kept)
+    return b"RIFF" + len(content).to_bytes(4, "little") + content, dimensions
+
+
+def _webp_dimensions(name: bytes, body: bytes) -> tuple[int, int]:
+    if name == b"VP8L":
+        bits = int.from_bytes(_take(body, 1, 4), "little")
+        return (bits & 0x3FFF) + 1, (bits >> 14 & 0x3FFF) + 1
+    if _take(body, 3, 3) != b"\x9d\x01\x2a":
+        raise ValueError("WebP görseli okunamadı")
+    size = _take(body, 6, 4)
+    return (
+        int.from_bytes(size[:2], "little") & 0x3FFF,
+        int.from_bytes(size[2:], "little") & 0x3FFF,
+    )
