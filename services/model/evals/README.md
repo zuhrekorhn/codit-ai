@@ -98,7 +98,7 @@ v4 ve v5'te bir kusur gördüm. Kullanıcı aramayı kapatınca Terra az önce i
 
 ## 22 Aralık 2026: Terra ile Sol'un ikinci karşılaştırması
 
-`tr-tasks-v1` setindeki 60 soruyu iki modele de sordum. Düşünme ayarı `low`, sistem promptu v6 idi. Cevapları henüz okumadım, bu yüzden kazanan belli değil.
+`tr-tasks-v1` setindeki 60 soruyu iki modele de sordum. Düşünme ayarı `low`, sistem promptu v6 idi. Cevapları okumadım, bu yüzden kesin bir kazanan yok.
 
 | | Terra `low` | Sol `low` |
 |---|---|---|
@@ -113,7 +113,40 @@ Cevapları ayrıca üç modele `scripts/eval_judge.py` ile puanlattım. Hakem he
 | Terra `low` | 8 | 27 | 25 | 15 | 6 |
 | Sol `low` | 12 | 38 | 10 | 21 | 12 |
 
-Üç hakem de Sol'u önde buldu, Terra bile kendini seçmedi. Ama son iki sütun hakemlerin benim kararlarımdan sık sık ayrıldığını gösteriyor. Bu yüzden hakemin sonucunu yalnızca bir işaret sayıyorum. Kazananı okuduğum kararlar belirleyecek.
+Üç hakem de Sol'u önde buldu, Terra bile kendini seçmedi. Ama son iki sütun hakemlerin benim kararlarımdan sık sık ayrıldığını gösteriyor. Bu yüzden hakemin sonucunu yalnızca bir işaret sayıyorum.
+
+24 Aralık'ta bu cevapları okumamaya karar verdim. Türlerin modelini aşağıdaki benchmark'lara ve bu ölçümlere bakıp panelden seçeceğim.
+
+## 24 Aralık 2026: hangi tür hangi modele
+
+Hakemlerin yukarıdaki kararlarını türlere ayırdım. Hücrelerde sırayla Terra'yı seçtiği, Sol'u seçtiği ve eşit bulduğu soru sayısı var. Her türde 20 soru var.
+
+| Hakem | Kodlama | Çeviri | Özetleme |
+|---|---|---|---|
+| Luna `low` | 3, 9, 8 | 6, 7, 7 | 3, 8, 9 |
+| Terra `low` | 3, 7, 10 | 4, 9, 7 | 1, 11, 8 |
+| Sol `low` | 4, 14, 2 | 6, 10, 4 | 2, 14, 4 |
+
+Artificial Analysis'in aynı gün okuduğum sayfalarındaki puanlar şöyle ([Terra](https://artificialanalysis.ai/models/gpt-6-1-terra), [Sol](https://artificialanalysis.ai/models/gpt-6-2-sol), [Luna](https://artificialanalysis.ai/models/gpt-6-luna), [Sol ile Luna](https://artificialanalysis.ai/models/comparisons/gpt-6-2-sol-vs-gpt-6-luna)). Terra'nın `low` puanı yalnızca genel puanda yayımlanmış.
+
+| | Düşünme | Terra | Sol | Luna |
+|---|---|---|---|---|
+| Genel puan | `low` | 25 | 36 | 9 |
+| Terminal-Bench 4.1 (yazılım) | `low` | yok | %37,9 | %0 |
+| Terminal-Bench 4.1 (yazılım) | `max` | %56,6 | %60,1 | %12,6 |
+| HLE-Diamond (zor akıl yürütme) | `max` | %47,3 | %64,0 | %22,2 |
+| Bilmediğinde uydurmama | `max` | %65,5 | %44,6 | %20,7 |
+
+Genel puan 17 Aralık'takinden farklı, site puanlarını o günden beri değiştirmiş. Türkçe, çeviri ve yazı için bu modellerin yayımlanmış puanını bulamadım.
+
+Bunlardan çıkardığım öneri:
+
+- **Kodlama, özetleme ve akıl yürütme:** Sol daha iyi görünüyor. Kodlama ve akıl yürütmede benchmark'lar, kodlama ve özetlemede hakemler Sol'u önde buluyor.
+- **Bilgi soruları:** Terra kalmalı. Hem benim ölçümümde hem bu sayfalarda daha az uyduruyor.
+- **Hesap, çeviri, yazı ve günlük sohbet:** Terra kalmalı. Hesapta ikisi 42 soruda eşit çıktı, çeviride fark küçük, ötekilerde yeterli veri yok.
+- **Luna:** Hiçbir türe vermiyorum. Yazılımda çok geride ve bilgi sorusunda çok uyduruyor.
+
+Sol'un token fiyatı Terra'nın iki katı. Sohbet Sol'a geçince sonraki sorular da Sol'da kaldığı için fark o sohbetin tamamına yansır. Bu yüzden şimdilik bütün türleri Terra'da bıraktım. Diğer firmaların anahtarları gelince hepsini birlikte karşılaştırıp karar vereceğim (#245).
 
 ## 22 Aralık 2026: mesaj görsel istiyor mu
 

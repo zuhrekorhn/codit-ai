@@ -53,4 +53,5 @@ Yönlendirici aynı cevapta mesajın türünü de söylüyor: kod, çeviri, öze
 - Yeniden üretilen cevap, sorunun türünü devralıyor.
 - Görsel kapatılınca tür de sorulmuyor. #349'dan önce ikisini ayırmam gerekecek, yoksa görseli kapatmak otomatik seçimi de kapatırdı.
 - Yönlendiricinin harcaması sitenin günlük toplamına sayılır (#804). Ücretsiz kullanımın sınırına girmez, çünkü olay mesajı kimin yazdığını söylemez. Günlük sınır doluyken yönlendiriciye sorulmaz (#831).
+- 24 Aralık'ta tür, kuralı varsa modeli de seçmeye başladı (#349). Kurallar `services/model/SCHEMA.md` dosyasında. Görsel ile tür hâlâ aynı istekte soruluyor. Görsel bölümü kapatılırsa tür kuralları da çalışmaz ve genel model cevaplar. Hiçbir türün kuralı açık olmadığı için ayırmayı erteledim.
 - Yönlendiricinin modeli ya da talimatı değişince iki set de yeniden çalıştırılmalı: `image-requests-v1.jsonl` ve `task-types-v1.jsonl`.
