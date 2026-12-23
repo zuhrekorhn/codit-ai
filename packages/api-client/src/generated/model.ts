@@ -713,6 +713,7 @@ export interface paths {
          *     İstekte max_cost varsa cevap, tutarı bu sınırı aşmayacak kadar kısaltılır ve kısalan uzunluk döner. 1.000 token'lık cevap da sığmıyorsa 422 cost_limit_too_low döner. Çağıran daha kısa bir cevap istediyse o uzunluğa bakılır. Yedek bu sınıra sığmıyorsa seçimden çıkar, istek yedek yüzünden reddedilmez.
          *     Geçmişin kırpılması kısaltmadan etkilenmez. Tahminde de cevap üretilirken de birinci tercihin katalogdaki en uzun cevabına yer bırakılır. Kısaltılan uzunluğa göre kırpılsaydı modele tahminden daha çok mesaj giderdi.
          *     web_search kullanıcının internette aramayı istediğini söyler (ADR 0017). Aramanın açık olup olmadığına bu uç karar verir ve kararı selection.web_search içinde döner. Arama, birinci tercihin web_search yeteneği ve arama fiyatı varsa ve yayındaki sistem promptunun arama bölümü doluysa açılır. O zaman tahmine iki aramanın ücreti ve getireceği metin de girer. Arama max_cost'a ya da bağlam penceresine sığmıyorsa istek reddedilmez, tahmin aramasız yapılır ve nedeni web_search_off'ta döner. Aramayı bilmeyen yedek seçimde kalır, kendi isteği aramasız gider.
+         *     Son mesajda görsel varsa yalnızca görsel okuyabilen modeller kullanılır (ADR 0021). Bunun için modelin vision yeteneği olmalı ve firmasının görseli kaç token saydığı ölçülmüş olmalı. Birinci tercih okuyamıyorsa yedek onun yerine geçer, okuyamayan yedek seçimden çıkar. Okuyabilen model kalmazsa 422 model_cannot_see_images döner. Görsel yalnızca eski mesajlardaysa seçim değişmez. Her görsel tahmine 3.000 token olarak girer.
          *     Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
          */
         post: operations["estimateCompletion"];
@@ -1699,14 +1700,31 @@ export interface components {
         HistorySummary: string | null;
         /** @description Modele gidecek sohbet geçmişi, eskiden yeniye. Her sıranın kullanıcı mesajı ve en büyük başarılı cevabı vardır. Son eleman cevaplanacak kullanıcı mesajıdır: yeni mesajda kullanıcının yeni mesajı, yeniden üretmede o sıranın var olan kullanıcı mesajı (aynı sıranın önceki sürümleri gönderilmez). chat, user ve assistant mesajlarının sırayla gelmesini garanti eder: ilk ve son eleman user'dır, aynı rolden iki mesaj art arda gelmez (cevapsız kalan sıranın kullanıcı mesajı sonrakiyle birleştirilir) ve assistant içeriği boş olmaz. chat geçmişin tamamını gönderir. Geçmiş modelin bağlam penceresine sığmazsa model servisi en eski mesajları user + assistant çifti olarak çıkarır, böylece sıra bozulmaz. Çıkan miktar pencerenin sekizde birinin katına yuvarlanır, yani geçmişin başı her soruda değil seyrek değişir ve sağlayıcının önbelleği bozulmaz. Bunun için yer kalmıyorsa yalnızca sığacak kadarı çıkar. Son soru her zaman kalır. Çıkan mesajlar silinmez, yalnızca modele gitmez. Sohbetin başı özetlendiyse geçmiş özetten sonraki ilk soruyla başlar, özet summary alanında gelir. */
         History: components["schemas"]["HistoryMessage"][];
+        TextMessage: {
+            /** @enum {string} */
+            role: "user" | "assistant";
+            content: components["schemas"]["TextPart"][];
+        };
         HistoryMessage: {
             /** @enum {string} */
             role: "user" | "assistant";
-            content: {
-                /** @constant */
-                type: "text";
-                text: string;
-            }[];
+            content: (components["schemas"]["TextPart"] | components["schemas"]["ImagePart"])[];
+        };
+        TextPart: {
+            /** @constant */
+            type: "text";
+            text: string;
+        };
+        /** @description Kullanıcının mesajına eklediği görsel (ADR 0021). */
+        ImagePart: {
+            /** @constant */
+            type: "image";
+            width: number;
+            height: number;
+            /** @enum {string} */
+            content_type: "image/png" | "image/jpeg" | "image/webp";
+            /** @description Görselin baytları, base64. Tahminde null gelir. Cevapta null, chat'in görseli okuyamadığını söyler. O zaman tutar yine görsel varmış gibi hesaplanır, modele görselin yerine not gider. */
+            data: string | null;
         };
         /** @description Tahminde yapılan seçim. chat bunu cevap isteğinde değiştirmeden geri gönderir. requested_model_id yalnızca manual seçimde doludur; auto ve trial'da null'dır. Olaylardaki kural da aynıdır. */
         Selection: {
@@ -3474,7 +3492,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available) son soru tek başına da modele sığmıyor (context_too_long) ya da max_cost en kısa cevaba yetmiyor (cost_limit_too_low). */
+            /** @description Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available), model görsel okuyamıyor (model_cannot_see_images), son soru tek başına da modele sığmıyor (context_too_long) ya da max_cost en kısa cevaba yetmiyor (cost_limit_too_low). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -3496,7 +3514,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    messages: components["schemas"]["History"];
+                    /** @description Sohbet geçmişi, History ile aynı sırada. Görselin kendisi gelmez, chat yerine kısa bir not yazar. */
+                    messages: components["schemas"]["TextMessage"][];
                 };
             };
         };
@@ -3544,8 +3563,8 @@ export interface operations {
                      * @description Sohbetin son cevabını yazan model.
                      */
                     model_id: string;
-                    /** @description Bölümün mesajları, eskiden yeniye. History'den farkı son mesajın asistanın olabilmesidir. */
-                    messages: components["schemas"]["HistoryMessage"][];
+                    /** @description Bölümün mesajları, eskiden yeniye. History'den farkı son mesajın asistanın olabilmesi ve görselin yerine not gelmesidir. */
+                    messages: components["schemas"]["TextMessage"][];
                 };
             };
         };

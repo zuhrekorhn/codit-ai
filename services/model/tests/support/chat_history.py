@@ -1,6 +1,8 @@
 """Testlerin modele gönderdiği geçmiş."""
 
-from model_service.domain.message import ChatMessage
+from model_service.domain.message import ChatMessage, InputImage
+
+IMAGE = InputImage(1024, 768, "image/jpeg")
 
 
 def history(*texts: str) -> list[ChatMessage]:

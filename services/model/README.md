@@ -223,6 +223,12 @@ Geçmiş ana modele göre kırpılır. Yedeğin penceresi daha küçükse ve kı
 
 Kuraldaki ana model kullanılamıyorsa ya da hiç kural yoksa uç `503` döner ve log'a `routing.unavailable` yazılır. Bu hata görülürse önce katalogdaki kurallara ve fiyatlara bakmak gerekir.
 
+### Mesaja eklenen görseller
+
+Kararları ADR 0021'de yazdım. Son mesajda görsel varsa yalnızca görsel okuyabilen modeller kullanılır. Bunun için modelin `vision` yeteneği olmalı ve firması `domain/selection.py`'deki `MEASURED_IMAGE_PROVIDERS` listesinde bulunmalı. Listede bugün yalnızca OpenAI var, çünkü görselin kaç token tuttuğunu yalnızca onda ölçtüm. Birinci tercih görseli okuyamıyorsa yedek onun yerine geçer. Okuyabilen model kalmazsa uç `422 model_cannot_see_images` döner.
+
+Görsel yalnızca eski mesajlardaysa model seçimi değişmez. Tahminde ve geçmişin kısaltılmasında her görsel 3.000 token sayılır.
+
 ## Cevap üretme
 
 Akış `application/create_completion.py` dosyasında, ucu `api/completions.py` dosyasında. İki adımı var. Önce istek katalogla ve Redis'le hazırlanır, buradaki hata HTTP durum koduyla döner (`409`, `422`, `503`). Sonra cevap akar ve her sonuç son olayla bildirilir.

@@ -213,7 +213,7 @@ erDiagram
 | `gateway` | text | hayır | İsteğin hangi geçitten gideceği: `litellm` (metin modelleri; LiteLLM üzerinden çalışan görsel modelleri de) ya da `fal` (görsel, video). Metin isteklerini `model`, görsel ve video isteklerini `media-jobs` gönderir. |
 | `gateway_model_name` | text | hayır | Geçitteki adı. LiteLLM'deki model adı ya da fal.ai uç noktası. |
 | `kind` | text | hayır | Tür: `text`, `image`, `video`. |
-| `capabilities` | text[] | hayır | Yetenekler listesi, ör. `{vision, tools, long_context}`. Boş liste olabilir. `web_search` modelin internette aramasını açar (ADR 0017). |
+| `capabilities` | text[] | hayır | Yetenekler listesi, ör. `{vision, tools, long_context}`. Boş liste olabilir. `web_search` modelin internette aramasını açar (ADR 0017). `vision` mesaja eklenen görselleri okumasını açar (ADR 0021). |
 | `context_window` | integer | evet | Modelin bir seferde alabileceği en fazla token. Yalnızca metin modellerinde doludur. |
 | `max_output_tokens` | integer | evet | Modelin tek bir cevapta üretebileceği en fazla token. Tahmini maliyet bu değerle hesaplanır ve LiteLLM'e `max_tokens` olarak gönderilir. Yalnızca metin modellerinde doludur. |
 | `reasoning_effort` | text | evet | Modelin cevaptan önce ne kadar düşüneceği: `none` (düşünmez), `low`, `medium`. Boşsa ayar belirtilmemiştir ve sağlayıcının varsayılanı geçerlidir. Doluysa modele giden isteğe eklenir, boşsa hiç gönderilmez. Ayar yalnızca burada durur, LiteLLM'in dosyasına yazılmaz. |
