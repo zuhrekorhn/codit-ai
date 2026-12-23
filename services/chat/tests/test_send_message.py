@@ -5,6 +5,7 @@ import uuid
 from collections.abc import AsyncGenerator, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from sqlalchemy import insert, select
@@ -15,7 +16,7 @@ from chat_service.adapters.conversation_summaries import SqlConversationSummarie
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.messages import SqlMessageReader
-from chat_service.adapters.tables import conversation_summaries
+from chat_service.adapters.tables import conversation_summaries, outbox
 from chat_service.application.answer_producer import (
     AnswerProducers,
     ProducerLimits,
@@ -26,6 +27,7 @@ from chat_service.application.load_images import LoadImages
 from chat_service.application.prepare_summaries import PrepareSummaries
 from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
 from chat_service.application.send_message import (
+    ImageNotAvailableError,
     ImageRequestedError,
     MembershipRequiredError,
     RequestKeyReusedError,
@@ -55,7 +57,7 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
-from chat_service.domain.history import Answer, HistoryMessage
+from chat_service.domain.history import ATTACHED_NOTE, Answer, AttachedImage, HistoryMessage
 from chat_service.domain.owner import Guest, Member, Owner
 from chat_service.domain.route import NO_GUESS, Route, TaskGuess
 from chat_service.ports.answer_limit import AnswerLimitError
@@ -75,6 +77,7 @@ AUTO = ModelPreference("auto", None)
 SELECTION = Selection("auto", None, MODEL, None, None, "none")
 TRIAL = Selection("trial", None, MODEL, None, None, "none")
 GUEST = Guest(uuid.uuid4())
+IMAGE = LoadedImage("image/png", b"PNG")
 DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
 
 
@@ -224,9 +227,23 @@ class FakeSummarizer:
         return f"{len(self.asked)}. özet"
 
 
-class NoFiles:
+class FakeFiles:
+    """media-jobs'un yerine geçer. attachable mesaja eklenebilen görsellerdir."""
+
+    def __init__(self) -> None:
+        self.attachable: list[AttachedImage] = []
+        self.error: Exception | None = None
+
+    async def check(
+        self, workspace_id: uuid.UUID, file_ids: Sequence[uuid.UUID]
+    ) -> list[AttachedImage]:
+        assert workspace_id == WORKSPACE
+        if self.error is not None:
+            raise self.error
+        return [image for image in self.attachable if image.file_id in file_ids]
+
     async def read(self, workspace_id: uuid.UUID, file_id: uuid.UUID) -> LoadedImage | None:
-        return None
+        return IMAGE if workspace_id == WORKSPACE else None
 
 
 class App:
@@ -235,13 +252,14 @@ class App:
     ) -> None:
         self.model = FakeModel()
         self.router = FakeRouter()
+        self.files = FakeFiles()
         self.credits = FakeCredits()
         self.allowance = FakeAllowance()
         self.limit = FakeAnswerLimit()
         self.conversations = SqlConversationRepository(engine, cipher)
         answers = SqlAnswerRepository(engine, cipher)
         self.producers = AnswerProducers(
-            self.model, answers, LoadImages(NoFiles()), ProducerLimits(max_answers=2)
+            self.model, answers, LoadImages(self.files), ProducerLimits(max_answers=2)
         )
         read = ReadMessages(SqlMessageReader(engine, cipher))
         self.summarizer = FakeSummarizer()
@@ -257,6 +275,7 @@ class App:
             self.limit,
             self.producers,
             SummarizedHistory(stored, self.preparing, enabled=summaries),
+            self.files,
             lambda: NOW,
         )
 
@@ -266,8 +285,12 @@ class App:
         key: RequestKey | None = None,
         preference: ModelPreference = AUTO,
         owner: Owner = OWNER,
+        images: Sequence[AttachedImage] = (),
     ) -> StartedAnswer:
-        return await self.send.start_conversation(owner, _text(text), preference, key or _key())
+        file_ids = [image.file_id for image in images]
+        return await self.send.start_conversation(
+            owner, _text(text) if text else (), preference, key or _key(), file_ids
+        )
 
     async def add(
         self,
@@ -1013,3 +1036,90 @@ async def test_ayar_kapaliyken_ozet_cikarilmaz(app: App, monkeypatch: pytest.Mon
     await app.preparing.wait()
 
     assert app.summarizer.asked == []
+
+
+def _photos(count: int = 1) -> list[AttachedImage]:
+    return [AttachedImage(uuid.uuid4(), 640, 480) for _ in range(count)]
+
+
+async def _files_attached(engine: AsyncEngine) -> list[dict[str, Any]]:
+    query = select(outbox.c.payload).where(outbox.c.event_type == "conversation.files_attached")
+    async with engine.connect() as connection:
+        return list((await connection.execute(query)).scalars())
+
+
+async def test_eklenen_gorseller_kaydedilir_ve_modele_gider(app: App, engine: AsyncEngine) -> None:
+    first, second = app.files.attachable = _photos(2)
+
+    # media-jobs'un cevabındaki sıra değil, kullanıcının sırası korunur.
+    started = await app.start("Bunlar ne?", images=[second, first])
+    await _read(started)
+
+    state = await app.conversations.load(OWNER, started.conversation_id)
+    assert state.turns[0].attached == (second, first)
+    (request,) = app.model.requests
+    assert request.images == {first.file_id: IMAGE, second.file_id: IMAGE}
+    assert await _files_attached(engine) == [
+        {
+            "conversation_id": str(started.conversation_id),
+            "workspace_id": str(WORKSPACE),
+            "file_ids": [str(second.file_id), str(first.file_id)],
+        }
+    ]
+
+
+async def test_yalnizca_gorsel_gonderilebilir_ve_siniflandiriciya_sorulmaz(app: App) -> None:
+    app.files.attachable = _photos()
+
+    await _read(await app.start("", images=app.files.attachable))
+
+    assert app.router.asked == []
+    (request,) = app.model.requests
+    assert request.messages == (HistoryMessage("user", (), tuple(app.files.attachable)),)
+
+
+async def test_eklenemeyen_gorsel_hicbir_sey_kaydetmeden_reddedilir(
+    app: App, engine: AsyncEngine
+) -> None:
+    app.files.attachable = _photos()
+
+    with pytest.raises(ImageNotAvailableError):
+        await app.start(images=[*app.files.attachable, *_photos()])
+
+    assert (app.credits.reserved, app.limit.asked) == ({}, [])
+    assert await _files_attached(engine) == []
+
+
+async def test_gorselleri_ayni_istegin_ilk_hali_bagladiysa_onun_cevabi_doner(app: App) -> None:
+    app.files.attachable = images = _photos()
+    key = _key()
+    first = await app.start(images=images, key=key)
+    await _read(first)
+    app.files.attachable = []
+
+    with pytest.raises(RequestReplayedError) as replayed:
+        await app.start(images=images, key=key)
+
+    assert replayed.value.answer_id == first.answer_id
+
+
+async def test_gorselli_mesajda_cizim_yapilmaz(app: App) -> None:
+    app.router.drawing_text = "Karikatür"
+    app.files.attachable = _photos()
+
+    started = await app.start("Bunu karikatür yap", images=app.files.attachable)
+
+    assert await _read(started) == [TextChunk("Merhaba"), DONE]
+    # Sınıflandırıcı görselin kendisini değil notunu görür.
+    note = TextPart(f"\n\n{ATTACHED_NOTE}")
+    assert app.router.asked == [(HistoryMessage("user", (*_text("Bunu karikatür yap"), note)),)]
+
+
+async def test_yeniden_uretilen_cevapta_gorsel_de_gider(app: App) -> None:
+    app.files.attachable = images = _photos()
+    first = await app.start(images=images)
+    await _read(first)
+
+    await _read(await app.regenerate(first.answer_id))
+
+    assert app.model.requests[1].messages[-1].attached == tuple(images)

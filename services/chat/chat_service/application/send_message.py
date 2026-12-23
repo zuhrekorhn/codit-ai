@@ -38,11 +38,12 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
-from chat_service.domain.history import HistoryMessage, without_images
+from chat_service.domain.history import AttachedImage, HistoryMessage, without_images
 from chat_service.domain.owner import Guest, Owner
 from chat_service.domain.route import NO_GUESS, TaskGuess
 from chat_service.domain.summary import Prompt, build_prompt
 from chat_service.ports.answer_limit import AnswerLimit
+from chat_service.ports.attached_files import AttachableImages
 from chat_service.ports.conversations import ConversationRepository
 from chat_service.ports.credits import CreditRefusedError, Credits
 from chat_service.ports.message_router import MessageRouter
@@ -75,6 +76,10 @@ class ImageRequestedError(Exception):
         # Tarif hata metnine konmaz, log'a düşebilirdi.
         super().__init__()
         self.drawing = drawing
+
+
+class ImageNotAvailableError(Exception):
+    """Eklenen görsellerden biri artık gönderilemez: silinmiş ya da başka bir mesaja eklenmiş."""
 
 
 class MembershipRequiredError(Exception):
@@ -137,6 +142,7 @@ class SendMessage:
         limit: AnswerLimit,
         producers: AnswerProducers,
         history: SummarizedHistory,
+        files: AttachableImages,
         clock: Callable[[], datetime],
     ) -> None:
         self._conversations = conversations
@@ -148,6 +154,7 @@ class SendMessage:
         self._limit = limit
         self._producers = producers
         self._history = history
+        self._files = files
         self._clock = clock
 
     async def start_conversation(
@@ -156,21 +163,34 @@ class SendMessage:
         content: Content,
         preference: ModelPreference,
         key: RequestKey,
+        file_ids: Sequence[uuid.UUID] = (),
     ) -> StartedAnswer:
-        """Sohbeti ilk mesajıyla açar. Mesaj görsel istiyorsa ImageRequestedError verir."""
-        _check_content(owner, content)
+        """Sohbeti ilk mesajıyla açar. Mesaj görsel istiyorsa ImageRequestedError verir.
+
+        file_ids mesaja eklenen görsellerdir. Biri gönderilemezse ImageNotAvailableError verir.
+        """
+        _check_content(owner, content, len(file_ids))
         await self._check_key(owner, key)
+        attached = await self._attached(owner, file_ids, key)
         conversation = NewConversation(uuid.uuid4(), owner, title_from(content), preference)
         question_id = _request_id(owner, key)
         return await self._answer(
             owner,
             _Place(conversation.id, question_id, seq=1, variant=1),
-            build_prompt((), content, ()),
+            build_prompt((), content, (), attached),
             preference,
             _Request(question_id, key),
             save=lambda answer_id, selection, reservation_id: self._conversations.start(
                 conversation,
-                NewTurn(1, question_id, content, answer_id, selection, reservation_id),
+                NewTurn(
+                    1,
+                    question_id,
+                    content,
+                    answer_id,
+                    selection,
+                    reservation_id,
+                    attached=attached,
+                ),
                 key,
             ),
         )
@@ -181,28 +201,38 @@ class SendMessage:
         conversation_id: uuid.UUID,
         content: Content,
         key: RequestKey,
+        file_ids: Sequence[uuid.UUID] = (),
     ) -> StartedAnswer:
         """Var olan sohbete mesaj ekler. Sohbetin model tercihi kullanılır.
 
-        Mesaj görsel istiyorsa ImageRequestedError verir.
+        Hataları start_conversation'dakiyle aynıdır.
         """
-        _check_content(owner, content)
+        _check_content(owner, content, len(file_ids))
         # Anahtar açık cevaptan önce bakılır, yoksa isteğin tekrarı kendi cevabına takılırdı.
         await self._check_key(owner, key)
         state = await self._conversations.load(owner, conversation_id)
         if state.open_answer_id is not None:
             raise AnswerInProgressError(state.open_answer_id)
+        attached = await self._attached(owner, file_ids, key)
         question_id, seq = _request_id(owner, key), state.next_seq
         started = await self._answer(
             owner,
             _Place(conversation_id, question_id, seq, variant=1),
-            await self._history.prompt(owner, conversation_id, state.turns, content),
+            await self._history.prompt(owner, conversation_id, state.turns, content, attached),
             state.preference,
             _Request(question_id, key),
             save=lambda answer_id, selection, reservation_id: self._conversations.add_turn(
                 owner,
                 conversation_id,
-                NewTurn(seq, question_id, content, answer_id, selection, reservation_id),
+                NewTurn(
+                    seq,
+                    question_id,
+                    content,
+                    answer_id,
+                    selection,
+                    reservation_id,
+                    attached=attached,
+                ),
                 key,
                 after=state.latest_answer_id,
             ),
@@ -260,6 +290,21 @@ class SendMessage:
         page = await self._read.versions(owner, conversation_id, seq)
         return next(message.id for message in page.items if message.role == "user")
 
+    async def _attached(
+        self, owner: Owner, file_ids: Sequence[uuid.UUID], key: RequestKey
+    ) -> tuple[AttachedImage, ...]:
+        """Görselleri kullanıcının eklediği sırayla döner. Hiçbir şeyi değiştirmez."""
+        if not file_ids or isinstance(owner, Guest):
+            return ()
+        found = {
+            image.file_id: image for image in await self._files.check(owner.workspace_id, file_ids)
+        }
+        if not all(file_id in found for file_id in file_ids):
+            # Görselleri aynı isteğin ilk hali bağlamış olabilir. O zaman cevap onunkidir.
+            await self._check_key(owner, key)
+            raise ImageNotAvailableError
+        return tuple(found[file_id] for file_id in file_ids)
+
     async def _check_key(self, owner: Owner, key: RequestKey) -> None:
         recorded = await self._conversations.find_request(owner, key.key)
         if recorded is not None:
@@ -288,7 +333,7 @@ class SendMessage:
             await self._limit.check(owner.person_id)
             # Yeniden üretilen cevapta soru yeni değildir, karar değişmez.
             if place.question_id is not None:
-                task = await self._route(owner, tuple(without_images(prompt.messages)))
+                task = await self._route(owner, prompt.messages)
             reserved = await self._reserve(owner, preference, prompt, request.key, task)
             answer_id, estimate = reserved.answer_id, reserved.estimate
             try:
@@ -338,8 +383,13 @@ class SendMessage:
         if await self._credits.is_day_full(owner):
             # Mesaj birazdan rezervde reddedilecek. Yönlendirici de para harcadığı için sorulmaz.
             return NO_GUESS
-        route = await self._router.route(history)
-        if route.drawing is None:
+        question = history[-1]
+        if not question.content:
+            # Yalnızca görsel gönderilmiş, sınıflandırılacak bir metin yok.
+            return NO_GUESS
+        route = await self._router.route(tuple(without_images(history)))
+        # Çizim yalnızca metinden yapılıyor. Eklenen görselle ilgisiz bir görsel çıkardı (ADR 0021).
+        if route.drawing is None or question.attached:
             return route.task
         if isinstance(owner, Guest):
             raise MembershipRequiredError
@@ -403,10 +453,11 @@ class SendMessage:
             raise
 
 
-def _check_content(owner: Owner, content: Content) -> None:
-    check_user_content(
-        content, GUEST_MAX_CHARACTERS if isinstance(owner, Guest) else MAX_CHARACTERS
-    )
+def _check_content(owner: Owner, content: Content, images: int) -> None:
+    if isinstance(owner, Guest):
+        check_user_content(content, GUEST_MAX_CHARACTERS)
+    else:
+        check_user_content(content, MAX_CHARACTERS, images=images)
 
 
 def _request_id(owner: Owner, key: RequestKey) -> uuid.UUID:

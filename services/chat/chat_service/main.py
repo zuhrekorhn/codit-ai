@@ -135,8 +135,8 @@ def create_app(
     media_files = ServiceClient(
         "media-jobs", str(settings.media_jobs_url), auth=token, transport=transport
     )
-    load_images = LoadImages(HttpAttachedFiles(media_files))
-    producers = AnswerProducers(model_service, answers, load_images, limits)
+    attached_files = HttpAttachedFiles(media_files)
+    producers = AnswerProducers(model_service, answers, LoadImages(attached_files), limits)
     search_limit = title_search_limit(settings.redis_url.get_secret_value())
     message_searches = message_search_limit(settings.redis_url.get_secret_value())
     answer_limit = RedisAnswerLimit(
@@ -155,6 +155,7 @@ def create_app(
         answer_limit,
         producers,
         SummarizedHistory(summaries, preparing, enabled=settings.summaries),
+        attached_files,
         clock=lambda: datetime.now(UTC),
     )
 
