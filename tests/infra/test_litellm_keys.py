@@ -177,3 +177,21 @@ def test_fiyat_listesi_belli_araliklarla_yenilenir(monkeypatch: pytest.MonkeyPat
     assert calls == [("POST", "/schedule/model_cost_map_reload?hours=6", MASTER)]
     with pytest.raises(keys.GatewayError, match="fiyat listesinin yenilenmesi"):
         keys.schedule_price_list(MASTER)
+
+
+@pytest.mark.parametrize(
+    ("folder", "names"),
+    [
+        ("services/model/model_service", ["model", PROVIDER_KEYS]),
+        ("services/media-jobs/media_jobs_service", ["media-jobs"]),
+    ],
+)
+def test_servisin_litellm_de_cagirdigi_her_uca_izin_var(folder: str, names: list[str]) -> None:
+    """Listede olmayan uç 403 döner. Aramalı cevabın ucu unutulmuştu, hiçbir mesaj cevap almadı."""
+    code = "".join(
+        path.read_text("utf-8") for path in (ROOT / folder / "adapters").glob("litellm*.py")
+    )
+    used = set(re.findall(r'"(/(?:v1|public|model)/[\w/-]+)[?"]', code))
+
+    assert used
+    assert used <= {route for name in names for route in _key(name).routes}

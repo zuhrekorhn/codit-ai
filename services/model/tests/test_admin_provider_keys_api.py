@@ -282,8 +282,9 @@ def test_anahtar_hicbir_yerde_gorunmez(
     case: str,
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    # Uygulamanın log ayarı bu istemciyi susturur. Başka bir test ayarı bırakmış olabilir.
-    caplog.set_level(logging.DEBUG, logger="httpx2")
+    # İstemcinin satırları normalde kapalı (codit_platform/log.py). Açıkken de anahtar çıkmamalı.
+    for name in ("httpx2", "httpcore2"):
+        caplog.set_level(logging.DEBUG, logger=name)
     providers.status = 401 if case == "red" else 200
     providers.down = case == "ulasilamaz"
     litellm.fail = case == "litellm"
