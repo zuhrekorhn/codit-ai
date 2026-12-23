@@ -51,7 +51,11 @@ from chat_service.domain.history import Answer, HistoryMessage
 from chat_service.domain.owner import Guest, Member, Owner
 from chat_service.domain.route import NO_GUESS, Route, TaskGuess
 from chat_service.ports.answer_limit import AnswerLimitError
-from chat_service.ports.credits import CreditRefusedError, InsufficientCreditError
+from chat_service.ports.credits import (
+    CreditRefusedError,
+    InsufficientCreditError,
+    SpendingLimitedError,
+)
 from chat_service.ports.trial_allowance import TrialExhaustedError
 
 pytestmark = pytest.mark.anyio
@@ -147,6 +151,10 @@ class FakeCredits:
     # Verilirse rezerv cevabı bu işaretlenene kadar gelmez.
     gate: asyncio.Event | None = None
     arrived: asyncio.Event = field(default_factory=asyncio.Event)
+    is_full: bool = False
+
+    async def is_day_full(self, owner: Owner) -> bool:
+        return self.is_full
 
     async def reserve(
         self, owner: Owner, answer_id: uuid.UUID, estimated_cost: int
@@ -778,6 +786,19 @@ async def test_kayit_beklerken_kesilen_istek_yerini_geri_verir(
         await request
 
     assert app.credits.open == set()
+
+
+async def test_gunluk_sinir_doluysa_yonlendiriciye_sorulmaz(app: App) -> None:
+    app.router.drawing_text = "Kısa saçlı bir kız"
+    app.credits.is_full = True
+    app.credits.refusals = [SpendingLimitedError("daily_spending_limit_reached")]
+
+    with pytest.raises(SpendingLimitedError) as refused:
+        await app.start("Bir kız çiz")
+
+    assert refused.value.code == "daily_spending_limit_reached"
+    assert app.router.asked == []
+    assert app.model.requests == []
 
 
 async def test_gorsel_isteyen_mesajda_metin_cevabi_uretilmez(app: App) -> None:

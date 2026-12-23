@@ -95,6 +95,14 @@ class DayStatus:
     free: Usage
     free_guest_spent: int
 
+    @property
+    def is_total_full(self) -> bool:
+        return self.total.is_full(self.limits.total)
+
+    @property
+    def is_free_full(self) -> bool:
+        return self.free.is_full(self.limits.free)
+
 
 @dataclass(frozen=True)
 class FreeAllowance:

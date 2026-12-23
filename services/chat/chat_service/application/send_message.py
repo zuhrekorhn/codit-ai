@@ -323,6 +323,9 @@ class SendMessage:
 
     async def _route(self, owner: Owner, history: Sequence[HistoryMessage]) -> TaskGuess:
         """Sorunun türü. Mesaj görsel istiyorsa hata verir, metin cevabı üretilmez."""
+        if await self._credits.is_day_full(owner):
+            # Mesaj birazdan rezervde reddedilecek. Yönlendirici de para harcadığı için sorulmaz.
+            return NO_GUESS
         route = await self._router.route(history)
         if route.drawing is None:
             return route.task
