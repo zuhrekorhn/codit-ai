@@ -1,7 +1,10 @@
 """Eski bölümün yerine özetin konması (domain/summary.py). Boylar bayt."""
 
+import uuid
+from dataclasses import replace
+
 from chat_service.domain.content import Content, TextPart
-from chat_service.domain.history import Answer, Turn
+from chat_service.domain.history import ATTACHED_NOTE, Answer, AttachedImage, Turn
 from chat_service.domain.summary import (
     SUMMARY_BYTES,
     USE_AT_BYTES,
@@ -175,3 +178,26 @@ def test_cok_kisa_mesajlarin_payi_da_sayilir() -> None:
     turns = [_turn("a" * 110, "b" * 110)] * 2_000
 
     assert build_prompt(turns, _content("Soru"), [_section(1, 9, active=False)]).activates_to == 9
+
+
+def test_ekli_gorsel_de_yer_tutar() -> None:
+    ready = [_section(1, 1, active=False)]
+    photo = AttachedImage(uuid.uuid4(), 640, 480)
+    # Sıranın cevabı ve soru 104 bayt, üç mesajın payı 60 bayt, görsel 6.000 bayt.
+    full = USE_AT_BYTES - 6_164
+
+    waiting = build_prompt([_turn("a" * full)], _content("Soru"), ready, (photo,))
+    used = build_prompt([_turn("a" * (full + 1))], _content("Soru"), ready, (photo,))
+
+    assert (waiting.activates_to, used.activates_to) == (None, 1)
+    assert used.messages[-1].attached == (photo,)
+
+
+def test_ozetlenecek_bolumde_gorselin_yerinde_not_vardir() -> None:
+    photo = AttachedImage(uuid.uuid4(), 640, 480)
+    turns = [replace(_long(), attached=(photo,)), *(_long() for _ in range(10))]
+
+    first, *_ = sections_to_summarize(turns, ())
+
+    assert first.messages[0].attached == ()
+    assert first.messages[0].content[-1].text == f"\n\n{ATTACHED_NOTE}"
