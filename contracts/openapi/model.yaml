@@ -24,7 +24,8 @@ info:
     çünkü içinde mesajdan parçalar olabilir. Yalnızca hata kodu gönderilir.
 
     Bu servise özel hata kodları: model_not_available (422, elle seçilen model yok
-    ya da aktif değil), context_too_long (422, son soru tek başına da
+    ya da aktif değil), model_cannot_see_images (422, son mesajda görsel var ama
+    model görsel okuyamıyor), context_too_long (422, son soru tek başına da
     modelin bağlam penceresine sığmıyor), completion_exists (409, aynı mesaj için cevap zaten
     üretildi ya da üretiliyor). Akış başladıktan sonraki error olayı kodları:
     provider_error, timeout.
@@ -1226,6 +1227,12 @@ paths:
         aramasız yapılır ve nedeni web_search_off'ta döner. Aramayı bilmeyen yedek seçimde kalır,
         kendi isteği aramasız gider.
 
+        Son mesajda görsel varsa yalnızca görsel okuyabilen modeller kullanılır (ADR 0021). Bunun için
+        modelin vision yeteneği olmalı ve firmasının görseli kaç token saydığı ölçülmüş olmalı.
+        Birinci tercih okuyamıyorsa yedek onun yerine geçer, okuyamayan yedek seçimden çıkar.
+        Okuyabilen model kalmazsa 422 model_cannot_see_images döner. Görsel yalnızca eski
+        mesajlardaysa seçim değişmez. Her görsel tahmine 3.000 token olarak girer.
+
         Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
       security: [{ serviceBearer: [] }]
       requestBody:
@@ -1279,7 +1286,7 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422":
-          description: Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available) son soru tek başına da modele sığmıyor (context_too_long) ya da max_cost en kısa cevaba yetmiyor (cost_limit_too_low).
+          description: Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available), model görsel okuyamıyor (model_cannot_see_images), son soru tek başına da modele sığmıyor (context_too_long) ya da max_cost en kısa cevaba yetmiyor (cost_limit_too_low).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
@@ -1310,7 +1317,11 @@ paths:
               type: object
               required: [messages]
               properties:
-                messages: { $ref: "#/components/schemas/History" }
+                messages:
+                  type: array
+                  minItems: 1
+                  description: "Sohbet geçmişi, History ile aynı sırada. Görselin kendisi gelmez, chat yerine kısa bir not yazar."
+                  items: { $ref: "#/components/schemas/TextMessage" }
       responses:
         "200":
           description: Karar.
@@ -1372,8 +1383,8 @@ paths:
                 messages:
                   type: array
                   minItems: 1
-                  description: "Bölümün mesajları, eskiden yeniye. History'den farkı son mesajın asistanın olabilmesidir."
-                  items: { $ref: "#/components/schemas/HistoryMessage" }
+                  description: "Bölümün mesajları, eskiden yeniye. History'den farkı son mesajın asistanın olabilmesi ve görselin yerine not gelmesidir."
+                  items: { $ref: "#/components/schemas/TextMessage" }
       responses:
         "200":
           description: Özet.
@@ -2639,6 +2650,13 @@ components:
       minItems: 1
       items: { $ref: "#/components/schemas/HistoryMessage" }
 
+    TextMessage:
+      type: object
+      required: [role, content]
+      properties:
+        role: { type: string, enum: [user, assistant] }
+        content: { type: array, items: { $ref: "#/components/schemas/TextPart" } }
+
     HistoryMessage:
       type: object
       required: [role, content]
@@ -2647,11 +2665,34 @@ components:
         content:
           type: array
           items:
-            type: object
-            required: [type, text]
-            properties:
-              type: { type: string, const: text }
-              text: { type: string }
+            oneOf:
+              - { $ref: "#/components/schemas/TextPart" }
+              - { $ref: "#/components/schemas/ImagePart" }
+
+    TextPart:
+      type: object
+      required: [type, text]
+      properties:
+        type: { type: string, const: text }
+        text: { type: string }
+
+    ImagePart:
+      type: object
+      description: Kullanıcının mesajına eklediği görsel (ADR 0021).
+      required: [type, width, height, content_type, data]
+      properties:
+        type: { type: string, const: image }
+        width: { type: integer, minimum: 1 }
+        height: { type: integer, minimum: 1 }
+        content_type:
+          type: [string, "null"]
+          enum: [image/png, image/jpeg, image/webp, null]
+          description: chat türü görseli okuyunca öğrenir. data null ise bu da null olabilir.
+        data:
+          type: [string, "null"]
+          description: >
+            Görselin baytları, base64. Tahminde null gelir. Cevapta null, chat'in görseli okuyamadığını
+            söyler. O zaman tutar yine görsel varmış gibi hesaplanır, modele görselin yerine not gider.
 
     Selection:
       type: object

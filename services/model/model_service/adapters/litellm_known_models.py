@@ -21,6 +21,7 @@ from model_service.adapters.litellm import MasterKey
 from model_service.domain.known_model import KnownKind, KnownModel, KnownModels, bare_name
 from model_service.domain.managed_model import (
     SEARCH_PROVIDERS,
+    VISION,
     WEB_SEARCH,
     PriceAmounts,
     Provider,
@@ -42,7 +43,7 @@ _PREFIXES = {provider: prefix for prefix, provider in _PROVIDERS.items()}
 _KINDS: dict[str, KnownKind] = {"chat": "text", "responses": "text", "image_generation": "image"}
 
 # LiteLLM'in alanı ve katalogdaki yetenek.
-_CAPABILITIES = {"supports_vision": "vision", "supports_function_calling": "tools"}
+_CAPABILITIES = {"supports_vision": VISION, "supports_function_calling": "tools"}
 _EFFORTS: tuple[ReasoningEffort, ...] = get_args(ReasoningEffort)
 _CACHE_PRICES = ("cache_read_input_token_cost", "cache_creation_input_token_cost")
 _LONG_INPUT = re.compile(r"input_cost_per_token_above_(\d+)k_tokens")

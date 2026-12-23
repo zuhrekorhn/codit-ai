@@ -79,13 +79,16 @@ class SearchSpending:
 NO_SEARCH = SearchSpending()
 
 
-def count_interrupted(texts: Iterable[str], output: str, web_search_calls: int = 0) -> TokenUsage:
+def count_interrupted(
+    texts: Iterable[str], output: str, web_search_calls: int = 0, image_tokens: int = 0
+) -> TokenUsage:
     """Yarıda kesilen cevabın tahmini sayıları. texts modele giden bütün metinlerdir.
 
     Aramaların getirdiği metin burada sayılmaz, uzunluğunu bilmiyoruz. Tahmini ek tutara yazılır.
     """
+    text_tokens = sum(len(text.encode()) for text in texts) // BYTES_PER_TOKEN_LOW
     return TokenUsage(
-        input_tokens=sum(len(text.encode()) for text in texts) // BYTES_PER_TOKEN_LOW,
+        input_tokens=text_tokens + image_tokens,
         output_tokens=len(output.encode()) // BYTES_PER_TOKEN_LOW,
         web_search_calls=web_search_calls,
     )

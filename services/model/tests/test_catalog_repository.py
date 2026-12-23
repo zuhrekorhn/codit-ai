@@ -98,6 +98,20 @@ async def test_model_dusunme_ayariyla_okunur(engine: AsyncEngine) -> None:
     assert model.reasoning_effort == "low"
 
 
+async def test_gorsel_okuma_yetenegi_katalogdan_gelir(engine: AsyncEngine) -> None:
+    before = await SqlCatalog(engine).model(FAKE_MODEL_ID)
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(models).where(models.c.id == FAKE_MODEL_ID).values(capabilities=["vision"])
+        )
+
+    after = await SqlCatalog(engine).model(FAKE_MODEL_ID)
+
+    assert before is not None
+    assert after is not None
+    assert (before.has_vision, after.has_vision) == (False, True)
+
+
 async def test_gorsel_modelinin_token_fiyati_yoktur(engine: AsyncEngine) -> None:
     model = await SqlCatalog(engine).model(IMAGE_ID)
 

@@ -19,12 +19,15 @@ from model_service.domain.completion import (
     StreamPart,
     TextChunk,
 )
-from model_service.domain.message import ChatMessage
+from model_service.domain.message import ChatMessage, InputImage
 from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
 from model_service.domain.web_search import SearchStep, WebSource
 
 RESPONSES_PATH = "/v1/responses"
+
+# Rezerv bu ayrıntının üst sınırına göre ayrılır (ADR 0021). Gönderilmezse seçimi model yapar.
+IMAGE_DETAIL = "high"
 
 _INCOMPLETE: dict[str | None, FinishReason] = {
     "max_output_tokens": "length",
@@ -48,7 +51,7 @@ def responses_body(
         # her istekte tam fiyattan sayıyor. Baştaki mesaj ise önbellekten okunabiliyor.
         "input": [
             {"role": "developer", "content": system_prompt},
-            *({"role": message.role, "content": message.text} for message in messages),
+            *({"role": message.role, "content": _content(message)} for message in messages),
         ],
         "tools": [{"type": "web_search"}],
         "max_tool_calls": max_searches,
@@ -60,6 +63,20 @@ def responses_body(
     if reasoning_effort is not None:
         body["reasoning"] = {"effort": reasoning_effort}
     return body
+
+
+def image_url(image: InputImage) -> str:
+    return f"data:{image.content_type};base64,{image.data}"
+
+
+def _content(message: ChatMessage) -> str | list[dict[str, Any]]:
+    if not message.images:
+        return message.text
+    images = [
+        {"type": "input_image", "image_url": image_url(image), "detail": IMAGE_DETAIL}
+        for image in message.images
+    ]
+    return images + ([{"type": "input_text", "text": message.text}] if message.text else [])
 
 
 class _Action(BaseModel):

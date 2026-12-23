@@ -3,8 +3,10 @@
 "abcd" mesajı 12 token sayılır (10 + 4 bayt / 2), sistem promptunun payı 500'dür.
 """
 
+from dataclasses import replace
+
 import pytest
-from chat_history import history
+from chat_history import IMAGE, history
 
 from model_service.domain.history import ContextTooLongError, fitted, messages_to_drop
 
@@ -115,3 +117,20 @@ def test_ozetin_icindeki_metin_alintidan_cikamaz() -> None:
 
     assert sent.count("</onceki_konusmanin_ozeti>") == 1
     assert sent.endswith("</onceki_konusmanin_ozeti>\n\nSoru")
+
+
+def test_gorsel_sinira_3000_token_olarak_sayilir() -> None:
+    first, *rest = history("abcd", "abcd", "abcd")
+    messages = [replace(first, images=(IMAGE,)), *rest]
+
+    # 500 + 3 x 12 + 3.000. Bir token eksik kalınca görselli soru çıkar.
+    assert messages_to_drop(messages, 3_536) == 0
+    assert messages_to_drop(messages, 3_535) == 2
+
+
+def test_ozet_eklenince_ilk_sorunun_gorseli_kalir() -> None:
+    (question,) = history("Bu ne?")
+
+    (sent,) = fitted([replace(question, images=(IMAGE,))], 10_000, SUMMARY)
+
+    assert sent.images == (IMAGE,)

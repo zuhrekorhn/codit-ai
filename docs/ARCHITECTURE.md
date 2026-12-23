@@ -29,7 +29,7 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
 | `model` | Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, soru setlerini modellere sormak ve sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | `model.tried` |
 | `billing` | Kredi defteri, rezerv ve kesinleştirme, günlük harcama freni, abonelik ve paketler, ödeme, e-Arşiv fatura | defter kayıtları, rezervler, abonelikler, ödemeler, faturalar | şimdilik yok |
 | `usage` | Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporları | kullanım olayları, günlük özetler | yok, sadece dinler |
-| `media-jobs` | Görsel işleri (bugün LiteLLM üzerinden OpenAI, fal.ai ve video sonra), dosyaların tek sahibi: üretilen ve ileride yüklenen görseller, şifreli (ADR 0015) | işler, dosya kayıtları ve her dosyanın şifreli anahtarı | `media.completed`, `media.failed` |
+| `media-jobs` | Görsel işleri (bugün LiteLLM üzerinden OpenAI, fal.ai ve video sonra), dosyaların tek sahibi: üretilen ve yüklenen görseller, şifreli (ADR 0015, ADR 0021) | işler, dosya kayıtları ve her dosyanın şifreli anahtarı | `media.completed`, `media.failed` |
 
 `workspace_id` kimliğini `account` üretir. Diğer servisler bu kimliği yalnızca numara olarak saklar. Giriş bilgileri (e-posta, parola, roller) Keycloak'ta durur; `account` e-postanın kopyasını tutmaz.
 
