@@ -68,6 +68,7 @@ def usage_requests_router(list_requests: ListRequests) -> APIRouter:
         without: ExcludedModels = [],  # noqa: B006
         status: Status | None = None,
         origin: Annotated[list[Origin] | None, Query()] = None,
+        run_name: Annotated[str | None, Query(min_length=1, max_length=80)] = None,
         cost_note: CostNote | None = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
         cursor: str | None = None,
@@ -78,6 +79,7 @@ def usage_requests_router(list_requests: ListRequests) -> APIRouter:
             without_models=without,
             status=status,
             origins=origin,
+            run_name=run_name,
             cost_note=cost_note,
         )
         after = None if cursor is None else from_cursor("occurred", cursor, _position)

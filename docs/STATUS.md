@@ -427,7 +427,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Yazı kutusuna sohbetin doluluğunu gösteren halkayı ekledim (#840). Menüsündeki "Topla" özeti hemen çıkarıyor. Mesajların arasındaki "Düşünceler toplandı" yazısına basınca özet açılıyor. Özellik hâlâ kapalı, 144.000 token'lık ölçümden sonra açacağım (#828).
 - Özeti 144.000 token'lık iki sohbetle ölçtüm ve özelliği açtım (#828). Sohbetin tamamı 62 sorunun 59'unu, özetlisi 58'ini bildi. Özetlisi yaklaşık üçte bir tutara geldi. Raporu `docs/olcumler/2026-12-23-uzun-sohbet-ozeti.md` dosyasında. Ölçüm üç eksik gösterdi, üçünü de düzelttim. Bölümün çoğunu atlayan özet artık kabul edilmiyor, kısa mesajlı sohbette de özet zamanında devreye giriyor, dolu sohbette çıkan özet hemen kullanılıyor. Yeni bir kurulumda panelden "Uzun sohbet özeti" modelini seçmem gerekiyor.
 - Ölçüm betiklerinin harcaması artık kayda girebiliyor (#847). Betikler LiteLLM'e doğrudan sorduğu için harcamaları panelde görünmüyordu. `model` onları ölçümün adıyla bildiriyor, `usage` "Ölçüm betiği" olarak kaydediyor. Betikleri buna bağlamak sırada (#848).
-- Ölçüm betiklerine harcama sınırı koydum (#848). Bir ölçüm en fazla 3 dolar harcıyor ve bitince harcamasını kendisi kayda gönderiyor. Bir ölçüm tahminimin beş katı tutmuştu, bu yüzden sınır önbelleği hesaba katmadan hesaplanıyor. Sırada panelde ayrıntı sayfası var (#849).
+- Ölçüm betiklerine harcama sınırı koydum (#848). Bir ölçüm en fazla 3 dolar harcıyor ve bitince harcamasını kendisi kayda gönderiyor. Bir ölçüm tahminimin beş katı tutmuştu, bu yüzden sınır önbelleği hesaba katmadan hesaplanıyor.
+- Panelde "Denemeler ve kontroller" satırına basınca paranın hangi işe ve hangi ölçüme gittiği açılıyor (#849). Oradan bir ölçümün istekleri tek tek görülebiliyor.
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

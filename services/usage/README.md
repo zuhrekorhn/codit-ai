@@ -62,6 +62,15 @@ SQL'i `adapters/performance_reports.py` dosyasında, denemeleri `tests/test_perf
 
 SQL'i `adapters/workspace_reports.py` dosyasında, denemeleri `tests/test_workspace_usage_api.py` dosyasında.
 
+## Denemelerin dökümü
+
+`GET /v1/admin/usage/trials?from=2026-12-01&to=2026-12-23` özetteki `admin_cost` tutarının nereye gittiğini döner (#849). Her işin bir satırı vardır: panelden yapılan denemeler, soru setleri, yönlendirme soruları, sohbet özetleri ve ölçüm betikleri. Ölçüm betiklerinde her ölçüm ayrı satırdır.
+
+- Günlük özette işin türü ve ölçümün adı yok, bu yüzden ham kayıtlar okunur. Bu kayıtları yalnızca yönetici işleri oluşturur, sayıları azdır.
+- Bir ölçümün isteklerini tek tek görmek için istek kayıtlarına `run_name` verilir.
+
+SQL'i `adapters/trial_reports.py` dosyasında. `tests/test_trial_usage_api.py` toplamın özetle aynı olduğunu da dener.
+
 ## İstek kayıtları
 
 `GET /v1/admin/usage/requests?from=2026-12-18&to=2026-12-18&status=failed` ham kayıtları (`tbl_usage_records`) en yeniden eskiye listeler. Süzgeçlerin anlamı [sözleşmede](../../contracts/openapi/usage.yaml) yazıyor.

@@ -66,6 +66,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/usage/trials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Denemelerin ve kontrollerin dökümü (admin)
+         * @description Dashboard'daki "Denemeler ve kontroller" tutarının nereye gittiği. İşin türüne göre bir satır döner. Ölçüm betiklerinde her ölçümün satırı ayrıdır. En pahalı satır üsttedir. Tutarların toplamı aynı aralığın özetindeki admin_cost'a eşittir. Ham kayıtlardan hesaplanır.
+         */
+        get: operations["adminListTrialUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/usage/requests": {
         parameters: {
             query?: never;
@@ -231,6 +251,33 @@ export interface components {
             };
             trial: components["schemas"]["UsageCounts"];
             deleted: components["schemas"]["UsageCounts"];
+        };
+        TrialUsageList: {
+            items: components["schemas"]["TrialUsage"][];
+        };
+        TrialUsage: {
+            origin: components["schemas"]["UsageOrigin"];
+            /** @description Ölçümün adı. Yalnızca script satırında doludur. */
+            run_name: string | null;
+            request_count: number;
+            failed_count: number;
+            /** @description Tutarı eksik ya da bilinmeyen istekler. */
+            unknown_cost_count: number;
+            /** @description Token sayısı bilinmeyen istekler 0 sayılır. */
+            input_tokens: number;
+            output_tokens: number;
+            /** @description Bize maliyeti, USD mikro-cent. */
+            total_cost: number;
+            /**
+             * Format: date-time
+             * @description İlk isteğin zamanı.
+             */
+            first_at: string;
+            /**
+             * Format: date-time
+             * @description Son isteğin zamanı.
+             */
+            last_at: string;
         };
         /** @description Bir kullanım kaydı. */
         UsageRequest: {
@@ -492,6 +539,36 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
         };
     };
+    adminListTrialUsage: {
+        parameters: {
+            query: {
+                /** @description Aralığın ilk günü, İstanbul saatine göre. */
+                from: components["parameters"]["From"];
+                /** @description Aralığın son günü, İstanbul saatine göre. Bu gün de aralığa dahildir. */
+                to: components["parameters"]["To"];
+                /** @description Bu modellerin kayıtları hiç sayılmaz ve listelenmez. Panel sahte modelleri ayırmak için kullanır, usage hangi modelin sahte olduğunu bilmez. Modeli belli olmayan kayıtlar kalır. Birden fazla model için parametre tekrarlanır. */
+                exclude_model_id?: components["parameters"]["ExcludeModelId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aralıktaki işler ve ölçümler. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialUsageList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     adminListUsageRequests: {
         parameters: {
             query: {
@@ -507,6 +584,8 @@ export interface operations {
                 status?: components["schemas"]["UsageStatus"];
                 /** @description Yalnızca bu kişilerin kayıtları. admin panelden yapılan tek denemeleri, eval soru setlerinin sorularını, route mesajın görsel isteyip istemediğine bakan istekleri, summary uzun sohbetlerin özetlerini, script ölçüm betiklerinin isteklerini getirir. Birden fazla değer için parametre tekrarlanır (origin=member&origin=trial). Özetteki failed_count ile aynı kayıtları görmek için member, trial ve deleted gönderilir. */
                 origin?: components["schemas"]["UsageOrigin"][];
+                /** @description Yalnızca bu adlı ölçümün istekleri. */
+                run_name?: string;
                 /** @description Yalnızca bu notu taşıyan kayıtlar. Örneğin failed_attempt, yeniden denenen ya da yedeğe geçen istekleri getirir. */
                 cost_note?: components["schemas"]["CostNote"];
                 limit?: components["parameters"]["Limit"];

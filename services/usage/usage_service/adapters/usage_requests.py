@@ -12,7 +12,7 @@ from usage_service.domain.deleted_account import DELETED_ACCOUNT_ID
 from usage_service.domain.usage_request import ListPosition, RequestFilter, UsageRequest
 
 _columns = usage_records.c
-_ORIGIN = case(
+ORIGIN = case(
     (_columns.purpose == "eval", "eval"),
     (_columns.purpose == "route", "route"),
     (_columns.purpose == "summary", "summary"),
@@ -23,7 +23,7 @@ _ORIGIN = case(
     else_="member",
 )
 _FIELDS = [
-    _ORIGIN.label("origin") if field.name == "origin" else _columns[field.name]
+    ORIGIN.label("origin") if field.name == "origin" else _columns[field.name]
     for field in fields(UsageRequest)
 ]
 
@@ -39,7 +39,9 @@ def _conditions(chosen: RequestFilter) -> Iterator[ColumnElement[bool]]:
     if chosen.status is not None:
         yield _columns.status == chosen.status
     if chosen.origins is not None:
-        yield _ORIGIN.in_(chosen.origins)
+        yield ORIGIN.in_(chosen.origins)
+    if chosen.run_name is not None:
+        yield _columns.run_name == chosen.run_name
     if chosen.cost_note is not None:
         yield literal(chosen.cost_note) == any_(_columns.cost_notes)
 
