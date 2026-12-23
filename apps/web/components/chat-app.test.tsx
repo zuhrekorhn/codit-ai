@@ -41,7 +41,7 @@ const first = {
 };
 
 const turn = (question: string, answer: string) => {
-  const common = { conversation_id: "c", seq: 1, variant: 1, status: "completed" };
+  const common = { conversation_id: "c", seq: 1, variant: 1, status: "completed", files: [] };
   const content = (text: string) => [{ type: "text", text }];
   return Response.json({
     items: [

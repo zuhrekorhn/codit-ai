@@ -19,6 +19,7 @@ const message = (id: string, role: "user" | "assistant", text: string) => ({
   seq: 1,
   variant: 1,
   variant_count: 1,
+  files: [],
   status: "completed",
   finish_reason: "stop",
   content: [{ type: "text", text }],

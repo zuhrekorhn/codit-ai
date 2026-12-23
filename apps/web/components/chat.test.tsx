@@ -382,7 +382,7 @@ const olderButton = () => screen.queryByRole("button", { name: "Daha eski mesajl
 const questions = () => screen.getAllByRole("article").map((turn) => turn.textContent);
 
 function page(seq: number, question: string, next: string | null) {
-  const common = { conversation_id: "c1", seq, variant: 1, status: "completed" };
+  const common = { conversation_id: "c1", seq, variant: 1, status: "completed", files: [] };
   const content = (text: string) => [{ type: "text", text }];
   const items = [
     { ...common, id: `s${seq}`, role: "user", content: content(question) },
@@ -548,7 +548,14 @@ describe("girişten önce yarım kalan mesaj", () => {
 
     const polling = await request(1);
     expect(polling.path).toMatch(/messages\/m1$/);
-    const message = { id: "m1", conversation_id: "c1", seq: 1, variant: 1, status: "completed" };
+    const message = {
+      id: "m1",
+      conversation_id: "c1",
+      seq: 1,
+      variant: 1,
+      status: "completed",
+      files: [],
+    };
     const content = [{ type: "text", text: "İlk cevap" }];
     await act(async () => polling.reply(Response.json({ ...message, content })));
 
