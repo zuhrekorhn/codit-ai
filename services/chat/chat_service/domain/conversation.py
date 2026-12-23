@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Literal
 
 from chat_service.domain.content import Content
-from chat_service.domain.history import Turn
+from chat_service.domain.history import AttachedImage, Turn
 from chat_service.domain.image import ImageOptions
 from chat_service.domain.owner import Owner
 
@@ -75,6 +75,8 @@ class NewTurn:
     media_job_id: uuid.UUID | None = None
     # Yazıyla istenen görselin tarifi (ADR 0018). Cevabın içeriği olarak saklanır.
     drawing: str | None = None
+    # Kullanıcının soruya eklediği görseller.
+    attached: tuple[AttachedImage, ...] = ()
 
 
 @dataclass(frozen=True)

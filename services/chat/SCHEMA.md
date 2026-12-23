@@ -79,6 +79,8 @@ erDiagram
         uuid message_id PK, FK
         uuid file_id PK
         int position
+        int width "NULL: üretilen görsel"
+        int height "NULL: üretilen görsel"
         timestamptz created_at
     }
     tbl_idempotency_keys {
@@ -255,20 +257,23 @@ Uzun sohbette eski mesajların yerine modele bu özetler gider (ADR 0020). Mesaj
 - Sohbet kalıcı silinirken özetleri de silinir. Ayrı bir saklama süresi yoktur.
 - `CHAT_SUMMARIES=false` iken bu tablo okunmaz.
 
-### `tbl_message_media_files` — görsel cevabının dosyaları
+### `tbl_message_media_files` — mesajın görselleri
 
-`media.completed` gelince görselin dosya kimlikleri bu tabloya yazılır (ADR 0015). Dosyanın kendisi `media-jobs`'ta, şifreli depoda durur.
+Kullanıcının mesajına eklediği görseller mesajla aynı transaction'da buraya yazılır (ADR 0021). Üretilen görselde ise `media.completed` gelince görselin dosya kimlikleri bu tabloya yazılır (ADR 0015). Dosyanın kendisi `media-jobs`'ta, şifreli depoda durur.
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
-| `message_id` | uuid | hayır | Birincil anahtarın parçası ve FK → `tbl_messages.id`. Görseli bekleyen `assistant` mesajı. |
+| `message_id` | uuid | hayır | Birincil anahtarın parçası ve FK → `tbl_messages.id`. Görselin eklendiği `user` mesajı ya da görseli bekleyen `assistant` mesajı. |
 | `file_id` | uuid | hayır | Birincil anahtarın parçası. `media-jobs`'taki dosyanın kimliği. Başka servisin verisi, FK değildir. |
-| `position` | integer | hayır | Dosyanın olaydaki sırası, 0'dan başlar. |
+| `position` | integer | hayır | Dosyanın mesajdaki sırası, 0'dan başlar. |
+| `width` | integer | evet | Görselin genişliği, piksel. Yalnızca kullanıcının eklediği görselde doludur. Yarıda kesilen cevapta görselin token'ı bundan hesaplanır. |
+| `height` | integer | evet | Görselin yüksekliği, piksel. `width` ile birlikte doludur. |
 | `created_at` | timestamptz | hayır | Yazıldığı zaman. |
 
 - `(message_id, position)` benzersizdir (UNIQUE), `position` eksi olamaz (CHECK).
+- `width` ve `height` birlikte dolu ya da birlikte boştur, doluysa sıfırdan büyüktür (CHECK).
 - Kimlikler şifresiz durur. Dosya kimliği rastgele bir numaradır, ne görseli ne de istek metnini gösterir. Olayı `chat-worker` işliyor ve onun ana anahtarı bilerek yok. Kimlikler şifreli içeriğe yazılsaydı worker'a bütün sohbetleri çözebilecek anahtarı vermem gerekirdi (karar 2026-12-21).
-- Satırlar mesajın durumu `pending`'den `completed`'a geçtiği transaction'da yazılır. Durum değişmezse (mesaj yok, cevap zaten bitti ya da olay başka bir işin) hiçbir şey yazılmaz. Aynı olay ikinci kez gelirse bu yüzden ikinci satır oluşmaz.
+- Üretilen görselin satırları mesajın durumu `pending`'den `completed`'a geçtiği transaction'da yazılır. Durum değişmezse (mesaj yok, cevap zaten bitti ya da olay başka bir işin) hiçbir şey yazılmaz. Aynı olay ikinci kez gelirse bu yüzden ikinci satır oluşmaz.
 - Sohbet kalıcı silinirken bu satırlar da silinir. Ayrı bir saklama süresi yoktur.
 
 ### `tbl_message_ratings` — beğeniler
