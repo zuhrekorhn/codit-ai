@@ -43,6 +43,15 @@ export function RequestFilter({ href, filters, rangeParams, models }: Props) {
         value={filters.model}
         options={options}
       />
+      {filters.run && (
+        <Choice
+          name="olcum"
+          label="Ölçüm"
+          all="Bütün ölçümler"
+          value={filters.run}
+          options={[{ value: filters.run, name: filters.run }]}
+        />
+      )}
       <Button type="submit" variant="outline">
         Uygula
       </Button>

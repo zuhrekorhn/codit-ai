@@ -232,3 +232,10 @@ test("uygun olmayan tarihte servise gidilmez", async () => {
   expect(asked).toEqual({});
   expect(screen.getByText("Başlangıç tarihi bitişten sonra olamaz.")).toBeDefined();
 });
+
+test("bir ölçümün istekleri açılır ve süzgeç kaldırılabilir", async () => {
+  const asked = await open({ query: { kisi: "olcum", olcum: "Uzun sohbet" } });
+
+  expect(asked).toMatchObject({ origin: "script", run_name: "Uzun sohbet" });
+  expect(screen.getByRole("option", { name: "Bütün ölçümler" })).toBeDefined();
+});

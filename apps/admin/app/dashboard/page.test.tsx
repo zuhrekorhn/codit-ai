@@ -135,6 +135,8 @@ test("harcama toplanabilen üç parçaya ayrılır", async () => {
   expect(texts[0]).toMatch(/^Üyeler7,00 \$ %70/);
   expect(texts[1]).toMatch(/^Misafir, hata ve tekrarlar2,00 \$ %20/);
   expect(texts[2]).toMatch(/^Denemeler ve kontroller1,00 \$ %10/);
+  const details = within(parts).getByRole("link", { name: "Denemeler ve kontroller" });
+  expect(details.getAttribute("href")).toMatch(/^\/denemeler\?/);
 });
 
 test("tutarı bilinmeyen kayıt varsa harcama en az diye yazar", async () => {
