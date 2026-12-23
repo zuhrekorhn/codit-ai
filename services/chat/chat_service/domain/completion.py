@@ -27,6 +27,10 @@ class ModelNotAvailableError(Exception):
     """Elle seçilen model kullanılamıyor."""
 
 
+class ModelCannotSeeImagesError(Exception):
+    """Elle seçilen model görsel okuyamıyor, mesajda ise görsel var."""
+
+
 class ContextTooLongError(Exception):
     """Sohbet modelin bağlam penceresine sığmıyor."""
 

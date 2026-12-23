@@ -5,12 +5,15 @@ from typing import Literal
 
 MAX_PARTS = 20
 MAX_CHARACTERS = 100_000
+# Bir mesaja eklenebilecek görsel (ADR 0021).
+MAX_IMAGES = 5
 # Misafirin parasını biz ödüyoruz, bu yüzden sınırları daha dar (ADR 0014).
 GUEST_MAX_CHARACTERS = 4_000
 GUEST_MAX_OUTPUT_TOKENS = 1_000
 TITLE_CHARACTERS = 50
+IMAGE_TITLE = "Görsel"
 
-ContentErrorCode = Literal["empty", "too_long", "too_many_parts", "invalid"]
+ContentErrorCode = Literal["empty", "too_long", "too_many_parts", "too_many_images", "invalid"]
 
 
 @dataclass(frozen=True)
@@ -50,10 +53,17 @@ def is_blank(content: Content) -> bool:
     return all(not part.text.strip() for part in content)
 
 
-def check_user_content(content: Content, max_characters: int = MAX_CHARACTERS) -> None:
-    """Sınırlar yalnızca kullanıcının gönderdiği tek mesaja uygulanır, modelin cevabına değil."""
-    if not content:
+def check_user_content(
+    content: Content, max_characters: int = MAX_CHARACTERS, *, images: int = 0
+) -> None:
+    """Sınırlar yalnızca kullanıcının gönderdiği tek mesaja uygulanır, modelin cevabına değil.
+
+    images eklenen görsel sayısıdır. Görsel varsa metin olmayabilir.
+    """
+    if not content and not images:
         raise InvalidContentError("empty")
+    if images > MAX_IMAGES:
+        raise InvalidContentError("too_many_images")
     if len(content) > MAX_PARTS:
         raise InvalidContentError("too_many_parts")
     for position, part in enumerate(content):
@@ -75,7 +85,12 @@ def _is_utf8(text: str) -> bool:
 
 
 def title_from(content: Content) -> str:
-    """Sohbetin başlığı: ilk mesajın ilk 50 karakteri. Kısaltıldıysa sonunda "…" olur."""
+    """Sohbetin başlığı: ilk mesajın ilk 50 karakteri. Kısaltıldıysa sonunda "…" olur.
+
+    İlk mesaj yalnızca görselse başlık "Görsel" olur.
+    """
+    if not content:
+        return IMAGE_TITLE
     # split() satır sonlarını ve art arda gelen boşlukları da ayırır, başlık tek satır olur.
     text = " ".join(" ".join(part.text for part in content).split())
     if len(text) <= TITLE_CHARACTERS:
