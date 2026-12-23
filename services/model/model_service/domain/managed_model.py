@@ -8,7 +8,12 @@ from typing import Literal
 
 from model_service.domain.image_options import ImageOption
 from model_service.domain.pricing import LongInputPrice, TokenPrice
-from model_service.domain.selection import ModelKind, ModelStatus, ReasoningEffort
+from model_service.domain.selection import (
+    ModelKind,
+    ModelStatus,
+    ReasoningEffort,
+    reads_images,
+)
 
 # fake: infra/fake-provider'a giden modeller. Tutarları gerçek para değildir.
 Provider = Literal["anthropic", "openai", "google", "deepseek", "fal", "fake"]
@@ -222,3 +227,7 @@ class ManagedModel:
     deactivated_at: datetime | None
     # Sağlayıcısının bütün modelleriyle birlikte kapatıldı (domain/provider_change.py).
     closed_with_provider: bool
+
+    @property
+    def can_see_images(self) -> bool:
+        return reads_images(self.provider, has_vision="vision" in self.capabilities)
