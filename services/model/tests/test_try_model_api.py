@@ -103,7 +103,8 @@ def _events(engine: Engine, *, ready: bool) -> list[dict[str, Any]]:
     validator = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
     for row in rows:
         assert (row.event_type, row.event_version) == ("model.tried", 1)
-        assert row.payload.keys() == schema["properties"].keys()
+        # Ölçümün adını yalnızca ölçüm betikleri yazar.
+        assert row.payload.keys() == schema["properties"].keys() - {"run_name"}
         validator.validate(row.payload)
     return [row.payload for row in rows]
 
