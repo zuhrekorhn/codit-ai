@@ -12,7 +12,8 @@ const TEMPORARY = [502, 503, 504];
 
 // chat, cevap akmaya başlamadan önce model'i ve billing'i tekrar denemeleriyle çağırır.
 const FIRST_BYTE_TIMEOUT_MS = 30_000;
-// Gövde belleğe alınır. Servisin kabul ettiği en büyük gövde 5 MB'lık bir görseldir.
+// En büyük istek yüklenen görseldir, media-jobs onu 5 MB'ta keser. Next 10 MB'tan büyük gövdenin
+// yalnızca başını verir ve bunu söylemez. Sınır ondan küçük olmasa yarım dosya iletilirdi.
 const MAX_BODY_BYTES = 6 * 1024 * 1024;
 const RELAYED_HEADERS = ["accept", "content-type", "idempotency-key"];
 // Görsel dosyasının cevabındaki başlıklar olduğu gibi tarayıcıya gider: indirme adı, güvenlik
@@ -47,8 +48,12 @@ export function createGateway(config: Config) {
       if (value) headers.set(name, value);
     }
     addVisitorIp(headers, request.headers);
-    const body = request.method === "GET" ? undefined : await readBody(request);
-    if (body === null) return problem(413, "file_too_large");
+
+    // Gövde bayt olarak okunur, metne çevrilseydi görsel bozulurdu. Yavaş bağlantıda okuma uzun
+    // sürebilir, bu yüzden aşağıdaki süreden önce biter.
+    if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return tooLarge();
+    const body = request.method === "GET" ? undefined : await request.arrayBuffer();
+    if (body && body.byteLength > MAX_BODY_BYTES) return tooLarge();
 
     // Süre yalnızca cevap başlayana kadar işler, akan cevap dakikalarca sürebilir.
     const waiting = new AbortController();
@@ -77,21 +82,8 @@ export function createGateway(config: Config) {
   return { gatewayClient, relay };
 }
 
-// Baytlar olduğu gibi okunur, metne çevrilseydi görsel bozulurdu. Sınırı aşan gövdenin kalanı
-// okunmaz, null döner.
-async function readBody(request: Request) {
-  const chunks: Uint8Array<ArrayBuffer>[] = [];
-  let size = 0;
-  const reader = request.body?.getReader();
-  for (let part = await reader?.read(); part?.value; part = await reader?.read()) {
-    size += part.value.byteLength;
-    if (size > MAX_BODY_BYTES) {
-      await reader?.cancel();
-      return null;
-    }
-    chunks.push(part.value);
-  }
-  return new Blob(chunks);
+function tooLarge() {
+  return problem(413, "file_too_large");
 }
 
 function fileHeaders(type: string, source: Headers) {
