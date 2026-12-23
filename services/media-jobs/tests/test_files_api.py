@@ -16,7 +16,7 @@ import pytest
 from codit_platform.db import create_engine
 from httpx2 import ASGITransport, AsyncClient, Response
 from image_samples import SECRET, jpeg, png, segment
-from media_rows import upload_row
+from media_rows import file_row, job_row, upload_row
 from pydantic import SecretStr
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -409,3 +409,73 @@ async def test_bir_saatte_en_fazla_60_gorsel_yuklenir(
 
     assert last.status_code == 201
     assert (over.status_code, over.json()["code"]) == (429, "too_many_uploads")
+
+
+# checkFiles ve readFileForAnswer: chat'in, mesaja eklenen görseller için çağırdığı uçlar.
+
+CHAT = {"azp": "chat"}
+
+
+async def _check(client: AsyncClient, *file_ids: uuid.UUID) -> Response:
+    body = {"workspace_id": str(WORKSPACE), "file_ids": [str(file_id) for file_id in file_ids]}
+    return await client.post("/internal/files/check", json=body)
+
+
+async def test_eklenebilen_gorseller_istenen_sirayla_doner(
+    engine: AsyncEngine, connect: Connect
+) -> None:
+    first, second = await upload_row(engine, WORKSPACE), await upload_row(engine, WORKSPACE)
+
+    async with connect(CHAT) as client:
+        response = await _check(client, second, first)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [
+            {"file_id": str(file_id), "width": 640, "height": 480} for file_id in (second, first)
+        ]
+    }
+
+
+async def test_eklenemeyen_gorsel_donmez(engine: AsyncEngine, connect: Connect) -> None:
+    foreign = await upload_row(engine, uuid.uuid4())
+    sent = await upload_row(engine, WORKSPACE, conversation_id=uuid.uuid4())
+    # Silinmesine 12 saatten az kaldı, bağlayan olay gecikirse kaybolabilir.
+    old = await upload_row(engine, WORKSPACE, age=timedelta(hours=12, minutes=1))
+    generated = await file_row(engine, await job_row(engine, WORKSPACE))
+    deleted = await upload_row(engine, WORKSPACE)
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(media_files)
+            .where(media_files.c.id == deleted)
+            .values(deleted_at=func.now(), key_encrypted=None, master_key_id=None)
+        )
+
+    async with connect(CHAT) as client:
+        response = await _check(client, foreign, sent, old, generated, deleted)
+        too_many = await _check(client, *(uuid.uuid4() for _ in range(6)))
+
+    assert response.json() == {"items": []}
+    assert too_many.status_code == 422
+
+
+async def test_chat_gorselin_baytlarini_okur(
+    engine: AsyncEngine, storage: Storage, keys: list[str], connect: Connect
+) -> None:
+    file_id = await _stored(engine, storage, keys)
+
+    async with connect(CHAT) as client:
+        found = await client.get(f"/internal{_path(file_id).removeprefix('/v1')}")
+        foreign = await client.get(f"/internal{_path(file_id, uuid.uuid4()).removeprefix('/v1')}")
+
+    assert (found.status_code, found.content) == (200, PNG)
+    assert found.headers["content-type"] == "image/png"
+    assert (foreign.status_code, foreign.json()["code"]) == (404, "not_found")
+
+
+async def test_ic_uclari_yalnizca_chat_cagirir(connect: Connect) -> None:
+    async with connect({"azp": "billing"}) as client:
+        checked = await _check(client, uuid.uuid4())
+        read = await client.get(f"/internal{_path(uuid.uuid4()).removeprefix('/v1')}")
+
+    assert checked.status_code == read.status_code == 403
