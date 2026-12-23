@@ -61,6 +61,9 @@ class ChatApiSettings(ChatKeySettings, _ModelSettings, KeycloakSettings):
     answers_per_minute: int = Field(default=20, gt=0, validation_alias="CHAT_ANSWERS_PER_MINUTE")
     # Bu sürecin aynı anda üreteceği en fazla cevap (ADR 0011). Fazlası 503 alır.
     max_answers: int = Field(default=200, gt=0, validation_alias="CHAT_MAX_ANSWERS")
+    # Uzun sohbetin eski bölümünün yerine özeti gider (ADR 0020). Kapalıyken yeni özet çıkmaz,
+    # hazır özetler de kullanılmaz.
+    summaries: bool = Field(default=False, validation_alias="CHAT_SUMMARIES")
     # Bu sürecin veritabanına açacağı en fazla bağlantı.
     db_max_connections: int = Field(
         default=MAX_CONNECTIONS, gt=0, validation_alias="CHAT_DB_MAX_CONNECTIONS"

@@ -194,6 +194,25 @@ message_contents = Table(
     Column("key_id", Text, ForeignKey("tbl_data_keys.id"), nullable=False),
 )
 
+# Uzun sohbetin eski bölümlerinin özetleri, şifreli (ADR 0020). Her satır from_seq'ten to_seq'e
+# kadarki sıraların özetidir. activated_at boşsa özet hazır bekliyor, henüz kullanılmıyor.
+conversation_summaries = Table(
+    "tbl_conversation_summaries",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "conversation_id", UUID(as_uuid=True), ForeignKey("tbl_conversations.id"), nullable=False
+    ),
+    Column("from_seq", Integer, nullable=False),
+    Column("to_seq", Integer, nullable=False),
+    Column("body_encrypted", LargeBinary, nullable=False),
+    Column("key_id", Text, ForeignKey("tbl_data_keys.id"), nullable=False),
+    _timestamp("created_at"),
+    Column("activated_at", DateTime(timezone=True)),
+    UniqueConstraint("conversation_id", "from_seq"),
+    CheckConstraint("from_seq >= 1 AND to_seq >= from_seq", name="seq_range"),
+)
+
 # Kullanıcının beğendiği ve beğenmediği cevaplar. Seçimini geri alırsa satır silinir.
 message_ratings = Table(
     "tbl_message_ratings",

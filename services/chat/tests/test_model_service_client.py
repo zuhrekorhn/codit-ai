@@ -134,6 +134,7 @@ async def test_tahmin_secimi_ve_tutari_getirir() -> None:
         max_output_tokens=2_000,
         max_cost=700,
         task=TaskGuess("coding", "llm-v1/gpt-6-luna/low"),
+        summary="Logo yeşil.",
     )
 
     assert estimate == Estimate(900, 4096, SELECTION)
@@ -143,6 +144,7 @@ async def test_tahmin_secimi_ve_tutari_getirir() -> None:
         "selection_mode": "manual",
         "requested_model_id": str(MODEL),
         "messages": HISTORY_JSON,
+        "summary": "Logo yeşil.",
         "max_output_tokens": 2_000,
         "max_cost": 700,
         "web_search": True,
@@ -208,6 +210,7 @@ async def test_cevap_istegi_sozlesmedeki_gibi_gider() -> None:
     assert json.loads(requests[0].content) == {
         "message_id": str(ANSWER),
         "messages": HISTORY_JSON,
+        "summary": None,
         "selection": SELECTION_JSON,
         "max_output_tokens": 4096,
         "deadline_at": "2026-12-14T09:05:00+00:00",

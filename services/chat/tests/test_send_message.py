@@ -7,12 +7,15 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
 import pytest
+from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.adapters.answers import SqlAnswerRepository
+from chat_service.adapters.conversation_summaries import SqlConversationSummaries
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.messages import SqlMessageReader
+from chat_service.adapters.tables import conversation_summaries
 from chat_service.application.answer_producer import (
     AnswerProducers,
     ProducerLimits,
@@ -28,6 +31,8 @@ from chat_service.application.send_message import (
     SendMessage,
     StartedAnswer,
 )
+from chat_service.application.summarized_history import SummarizedHistory
+from chat_service.domain import summary
 from chat_service.domain.completion import (
     AnswerDone,
     AnswerFailed,
@@ -51,6 +56,7 @@ from chat_service.domain.history import Answer, HistoryMessage
 from chat_service.domain.owner import Guest, Member, Owner
 from chat_service.domain.route import NO_GUESS, Route, TaskGuess
 from chat_service.ports.answer_limit import AnswerLimitError
+from chat_service.ports.content_cipher import Purpose
 from chat_service.ports.credits import (
     CreditRefusedError,
     InsufficientCreditError,
@@ -83,6 +89,7 @@ class FakeModel:
     estimate_error: Exception | None = None
     estimates: list[ModelPreference | None] = field(default_factory=list)
     tasks: list[TaskGuess] = field(default_factory=list)
+    summaries: list[str | None] = field(default_factory=list)
     # Tutar sınırı gelen tahminlerde istenen sınırlar ve o tutara sığan cevap.
     max_costs: list[int] = field(default_factory=list)
     short_output: int = 1_500
@@ -97,8 +104,10 @@ class FakeModel:
         max_output_tokens: int | None = None,
         max_cost: int | None = None,
         task: TaskGuess = NO_GUESS,
+        summary: str | None = None,
     ) -> Estimate:
         self.estimates.append(preference)
+        self.summaries.append(summary)
         self.tasks.append(task)
         if self.estimate_error is not None:
             raise self.estimate_error
@@ -204,7 +213,9 @@ class FakeAllowance:
 
 
 class App:
-    def __init__(self, engine: AsyncEngine, cipher: DataKeyCipher) -> None:
+    def __init__(
+        self, engine: AsyncEngine, cipher: DataKeyCipher, *, summaries: bool = False
+    ) -> None:
         self.model = FakeModel()
         self.router = FakeRouter()
         self.credits = FakeCredits()
@@ -223,6 +234,7 @@ class App:
             self.allowance,
             self.limit,
             self.producers,
+            SummarizedHistory(SqlConversationSummaries(engine, cipher), enabled=summaries),
             lambda: NOW,
         )
 
@@ -810,7 +822,7 @@ async def test_gorsel_isteyen_mesajda_metin_cevabi_uretilmez(app: App) -> None:
             await app.start("Bir kız çiz")
 
     assert wanted.value.drawing == "Kısa saçlı bir kız"
-    assert app.router.asked[0] == [HistoryMessage("user", _text("Bir kız çiz"))]
+    assert app.router.asked[0] == (HistoryMessage("user", _text("Bir kız çiz")),)
     assert (app.model.estimates, app.credits.reserved) == ([], {})
     assert len(app.limit.asked) == 3
 
@@ -860,3 +872,82 @@ async def test_kisalan_cevap_da_turunu_tasir(app: App) -> None:
     await _read(await app.start())
 
     assert app.model.tasks == [CODING, CODING]
+
+
+# Uzun sohbetin özeti
+
+
+async def _long_chat(app: App, engine: AsyncEngine, cipher: DataKeyCipher) -> uuid.UUID:
+    """Eski sırası uzun, özeti hazır bekleyen sohbet."""
+    first = await app.start("a" * 100_000)
+    await _read(first)
+    row_id = uuid.uuid4()
+    value = cipher.encrypt(Purpose.SUMMARY, row_id, "Logo yeşil.".encode())
+    async with engine.begin() as connection:
+        await connection.execute(
+            insert(conversation_summaries).values(
+                id=row_id,
+                conversation_id=first.conversation_id,
+                from_seq=1,
+                to_seq=1,
+                body_encrypted=value.ciphertext,
+                key_id=value.key_id,
+            )
+        )
+    return first.conversation_id
+
+
+async def _is_used(engine: AsyncEngine) -> bool:
+    async with engine.connect() as connection:
+        query = select(conversation_summaries.c.activated_at)
+        return (await connection.execute(query)).scalar_one() is not None
+
+
+async def test_sohbet_dolunca_eski_bolumun_yerine_ozeti_gider(
+    engine: AsyncEngine, cipher: DataKeyCipher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = App(engine, cipher, summaries=True)
+    conversation_id = await _long_chat(app, engine, cipher)
+
+    await _read(await app.add(conversation_id))
+    assert (app.model.requests[-1].summary, len(app.model.requests[-1].messages)) == (None, 3)
+    assert not await _is_used(engine)
+
+    monkeypatch.setattr(summary, "USE_AT_BYTES", 90_000)
+    await _read(await app.add(conversation_id, "Soru 3"))
+    request = app.model.requests[-1]
+    assert request.summary is not None
+    assert request.summary.startswith("Logo yeşil.")
+    # Tahmin de aynı özetle yapılır.
+    assert app.model.summaries[-1] == request.summary
+    assert [message.content for message in request.messages] == [
+        _text("Soru 2"),
+        _text("Merhaba"),
+        _text("Soru 3"),
+    ]
+    assert await _is_used(engine)
+
+
+async def test_reddedilen_mesaj_ozeti_kullanilmis_saydirmaz(
+    engine: AsyncEngine, cipher: DataKeyCipher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = App(engine, cipher, summaries=True)
+    conversation_id = await _long_chat(app, engine, cipher)
+    monkeypatch.setattr(summary, "USE_AT_BYTES", 90_000)
+    app.credits.refusals = [InsufficientCreditError(0)]
+
+    with pytest.raises(InsufficientCreditError):
+        await app.add(conversation_id)
+
+    assert not await _is_used(engine)
+
+
+async def test_ayar_kapaliyken_hazir_ozet_de_kullanilmaz(
+    app: App, engine: AsyncEngine, cipher: DataKeyCipher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(summary, "USE_AT_BYTES", 90_000)
+    conversation_id = await _long_chat(app, engine, cipher)
+
+    await _read(await app.add(conversation_id))
+
+    assert (app.model.requests[-1].summary, len(app.model.requests[-1].messages)) == (None, 3)

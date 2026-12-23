@@ -631,6 +631,7 @@ services:
       CHAT_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       CHAT_ANSWERS_PER_MINUTE: ${CHAT_ANSWERS_PER_MINUTE:-20}
       CHAT_MAX_ANSWERS: ${CHAT_MAX_ANSWERS:-200}
+      CHAT_SUMMARIES: ${CHAT_SUMMARIES:-false}
       CHAT_DB_MAX_CONNECTIONS: ${CHAT_DB_MAX_CONNECTIONS:-15}
     # Kapanış en çok 66 saniye sürer (ADR 0011). Docker o bitmeden süreci öldürmesin.
     stop_grace_period: 70s

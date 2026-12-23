@@ -50,6 +50,8 @@ class CompletionRequest:
     selection: Selection
     max_output_tokens: int
     deadline_at: datetime
+    # messages'tan önceki bölümün özeti (ADR 0020). Tahmindekiyle aynıdır.
+    summary: str | None = None
 
 
 @dataclass(frozen=True)

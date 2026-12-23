@@ -88,6 +88,7 @@ class FakeModel:
         max_output_tokens: int | None = None,
         max_cost: int | None = None,
         task: TaskGuess = NO_GUESS,
+        summary: str | None = None,
     ) -> Estimate:
         raise NotImplementedError
 

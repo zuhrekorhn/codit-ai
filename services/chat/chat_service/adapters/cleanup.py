@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from chat_service.adapters.deleted_accounts import delete_conversations_of
 from chat_service.adapters.purged_conversations import write_purged
 from chat_service.adapters.tables import (
+    conversation_summaries,
     conversations,
     deleted_accounts,
     idempotency_keys,
@@ -109,6 +110,9 @@ def _purge_conversations(engine: AsyncEngine, is_due: ColumnElement[bool]) -> De
                 delete(message_media_files).where(message_media_files.c.message_id.in_(doomed)),
                 delete(idempotency_keys).where(idempotency_keys.c.message_id.in_(doomed)),
                 delete(messages).where(messages.c.conversation_id.in_(ids)),
+                delete(conversation_summaries).where(
+                    conversation_summaries.c.conversation_id.in_(ids)
+                ),
                 delete(conversations).where(conversations.c.id.in_(ids)),
             ):
                 await session.execute(statement)

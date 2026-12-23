@@ -154,12 +154,14 @@ class HttpModelService:
         max_output_tokens: int | None = None,
         max_cost: int | None = None,
         task: TaskGuess = NO_GUESS,
+        summary: str | None = None,
     ) -> Estimate:
         body: dict[str, Any] = {
             "message_id": str(answer_id),
             "selection_mode": "trial" if preference is None else preference.mode,
             "requested_model_id": None if preference is None else _text(preference.model_id),
             "messages": messages_json(messages),
+            "summary": summary,
             "max_output_tokens": max_output_tokens,
             "max_cost": max_cost,
             # Misafir ürünü ilk cevabıyla tanıyor, onda arama hep açıktır (ADR 0017).
@@ -294,6 +296,7 @@ def _completion_json(request: CompletionRequest) -> dict[str, Any]:
     return {
         "message_id": str(request.answer_id),
         "messages": messages_json(request.messages),
+        "summary": request.summary,
         "selection": selection.model_dump(mode="json"),
         "max_output_tokens": request.max_output_tokens,
         "deadline_at": request.deadline_at.isoformat(),
