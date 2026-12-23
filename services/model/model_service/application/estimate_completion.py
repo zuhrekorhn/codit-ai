@@ -45,10 +45,12 @@ class EstimateCompletion:
         *,
         web_search: bool = False,
         task: TaskGuess = NOT_ASKED,
+        summary: str | None = None,
     ) -> Estimate:
         """texts modele gidecek mesajlardır. requested_model_id yalnızca manual'de dolu olur.
 
         web_search kullanıcının isteğidir. Aramanın açık olup olmadığını sonuçtaki seçim söyler.
+        summary, texts'ten önceki bölümün özetidir. Cevap isteğinde de aynısı gelir.
         task yalnızca seçimle birlikte kaydedilir, modeli değiştirmez.
         """
         if mode == "manual":
@@ -57,7 +59,14 @@ class EstimateCompletion:
             rule = await self._routed(mode)
         ready = web_search and await self._has_search_section()
         result = estimate(
-            rule, mode, requested_model_id, texts, self._clock(), limits, web_search=ready
+            rule,
+            mode,
+            requested_model_id,
+            texts,
+            self._clock(),
+            limits,
+            web_search=ready,
+            summary=summary,
         )
         if web_search and not ready:
             result = replace(result, web_search_off="unavailable")

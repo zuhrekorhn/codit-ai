@@ -86,6 +86,7 @@ class EstimateRequest(BaseModel):
     # Tür burada denetlenmez. chat'in yeni sürümü yeni bir tür gönderirse cevap yine üretilmeli.
     task_type: str | None = None
     classifier_version: str = NO_CLASSIFIER
+    summary: str | None = None
 
     @field_validator("requested_model_id")
     @classmethod
@@ -124,6 +125,7 @@ class CompletionBody(BaseModel):
     selection: SelectionBody
     max_output_tokens: Annotated[int, Field(ge=1)]
     deadline_at: AwareDatetime
+    summary: str | None = None
 
     def to_request(self) -> CompletionRequest:
         return CompletionRequest(
@@ -134,6 +136,7 @@ class CompletionBody(BaseModel):
             max_output_tokens=self.max_output_tokens,
             deadline_at=self.deadline_at,
             web_search=self.selection.web_search,
+            summary=self.summary,
         )
 
 
@@ -301,6 +304,7 @@ def estimate_router(estimate_completion: EstimateCompletion) -> APIRouter:
                 AnswerLimits(body.max_output_tokens, body.max_cost),
                 web_search=body.web_search,
                 task=TaskGuess(body.task_type, body.classifier_version),
+                summary=body.summary,
             )
         except ModelNotAvailableError:
             raise ProblemError(422, "model_not_available") from None

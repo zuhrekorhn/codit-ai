@@ -420,6 +420,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Günlük sınır doluyken yönlendiriciye artık sorulmuyor (#831). `chat` önce `billing`'e sınırın dolup dolmadığını soruyor. Mesaj yine eskisi gibi reddediliyor, ama o arada para harcanmıyor.
 - Panelden yapılan tek denemeler artık soru setlerinin aylık 10 dolarlık sınırına sayılıyor (#832). Sınır dolunca denemeler duruyor, kullanıcılar etkilenmiyor. #804 böylece bitti.
 - Uzun sohbetin eski bölümünü özetleyen ucu yazdım (#835). Özeti sohbetin modeliyle aynı firmanın modeli çıkarıyor. Özellik panelde bir model seçilene kadar kapalı, yönetici sonradan "Kapat" düğmesiyle de kapatabiliyor. `chat` bu ucu henüz çağırmıyor.
+- `model` sohbetin özetini artık tahmine ve cevaba ekleyebiliyor (#836). Özet ilk sorunun başına alıntı olarak giriyor ve geçmiş kırpılırken kalıyor. #824 bitti. Sırada özeti `chat`'te saklamak var (#825).
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

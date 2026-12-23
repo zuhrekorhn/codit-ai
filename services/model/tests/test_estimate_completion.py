@@ -232,6 +232,19 @@ async def test_kirpilan_gecmise_gore_yedek_secimde_kalir() -> None:
     assert result.selection.fallback_model_id == fallback.id
 
 
+async def test_ozetin_tokenlari_tutara_girer() -> None:
+    catalog = InMemoryCatalog(default=RoutingRule(CHEAP, None))
+    estimate = EstimateCompletion(catalog, FixedPrompt(PROMPT), clock=lambda: NOW)
+
+    plain = await estimate("auto", None, TEXTS)
+    short = await estimate("auto", None, TEXTS, summary="a" * 2_000)
+    long = await estimate("auto", None, TEXTS, summary="a" * 4_000)
+
+    assert plain.estimated_cost == 251_200
+    # 2.000 bayt daha 1.000 token eder, 1.000 x 100.
+    assert long.estimated_cost - short.estimated_cost == 100_000
+
+
 async def test_tek_basina_sigmayan_soru_reddedilir() -> None:
     with pytest.raises(ContextTooLongError):
         await _auto(_model(_price(1, 2), window=1_511), CHEAP)

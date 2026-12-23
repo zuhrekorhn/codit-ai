@@ -1243,6 +1243,7 @@ paths:
                   format: uuid
                   description: "Yalnızca manual seçimde dolu."
                 messages: { $ref: "#/components/schemas/History" }
+                summary: { $ref: "#/components/schemas/HistorySummary" }
                 max_output_tokens:
                   type: [integer, "null"]
                   minimum: 1
@@ -1460,6 +1461,7 @@ paths:
               properties:
                 message_id: { type: string, format: uuid }
                 messages: { $ref: "#/components/schemas/History" }
+                summary: { $ref: "#/components/schemas/HistorySummary" }
                 selection: { $ref: "#/components/schemas/Selection" }
                 max_output_tokens: { type: integer, minimum: 1, description: Tahmindeki değer. }
                 deadline_at: { type: string, format: date-time, description: "Cevabın en geç bitmesi gereken an (bugün istekten 5 dakika sonra). Daha ileri bir an gelse de cevap 5 dakikada kesilir." }
@@ -2608,6 +2610,15 @@ components:
         capabilities: { type: array, items: { type: string }, examples: [[vision, tools, long_context]] }
         context_window: { type: [integer, "null"], minimum: 1 }
 
+    HistorySummary:
+      type: [string, "null"]
+      default: null
+      description: >
+        messages'tan önceki bölümün özeti (ADR 0020). İlk kullanıcı mesajının başına, talimat
+        olmadığı yazılarak alıntı olarak eklenir. Token'ları tahmine girer. Geçmiş kırpılırken
+        özet kalır, mesajlar çıkar. Özet son soruyla birlikte modele sığmıyorsa özet gitmez.
+        Tahminde ve cevapta aynı değer gönderilir.
+
     History:
       type: array
       description: >
@@ -2623,7 +2634,8 @@ components:
         böylece sıra bozulmaz. Çıkan miktar pencerenin sekizde birinin katına yuvarlanır, yani
         geçmişin başı her soruda değil seyrek değişir ve sağlayıcının önbelleği bozulmaz. Bunun
         için yer kalmıyorsa yalnızca sığacak kadarı çıkar. Son soru her zaman kalır. Çıkan mesajlar silinmez,
-        yalnızca modele gitmez.
+        yalnızca modele gitmez. Sohbetin başı özetlendiyse geçmiş özetten sonraki ilk soruyla
+        başlar, özet summary alanında gelir.
       minItems: 1
       items: { $ref: "#/components/schemas/HistoryMessage" }
 

@@ -1692,7 +1692,12 @@ export interface components {
             capabilities: string[];
             context_window: number | null;
         };
-        /** @description Modele gidecek sohbet geçmişi, eskiden yeniye. Her sıranın kullanıcı mesajı ve en büyük başarılı cevabı vardır. Son eleman cevaplanacak kullanıcı mesajıdır: yeni mesajda kullanıcının yeni mesajı, yeniden üretmede o sıranın var olan kullanıcı mesajı (aynı sıranın önceki sürümleri gönderilmez). chat, user ve assistant mesajlarının sırayla gelmesini garanti eder: ilk ve son eleman user'dır, aynı rolden iki mesaj art arda gelmez (cevapsız kalan sıranın kullanıcı mesajı sonrakiyle birleştirilir) ve assistant içeriği boş olmaz. chat geçmişin tamamını gönderir. Geçmiş modelin bağlam penceresine sığmazsa model servisi en eski mesajları user + assistant çifti olarak çıkarır, böylece sıra bozulmaz. Çıkan miktar pencerenin sekizde birinin katına yuvarlanır, yani geçmişin başı her soruda değil seyrek değişir ve sağlayıcının önbelleği bozulmaz. Bunun için yer kalmıyorsa yalnızca sığacak kadarı çıkar. Son soru her zaman kalır. Çıkan mesajlar silinmez, yalnızca modele gitmez. */
+        /**
+         * @description messages'tan önceki bölümün özeti (ADR 0020). İlk kullanıcı mesajının başına, talimat olmadığı yazılarak alıntı olarak eklenir. Token'ları tahmine girer. Geçmiş kırpılırken özet kalır, mesajlar çıkar. Özet son soruyla birlikte modele sığmıyorsa özet gitmez. Tahminde ve cevapta aynı değer gönderilir.
+         * @default null
+         */
+        HistorySummary: string | null;
+        /** @description Modele gidecek sohbet geçmişi, eskiden yeniye. Her sıranın kullanıcı mesajı ve en büyük başarılı cevabı vardır. Son eleman cevaplanacak kullanıcı mesajıdır: yeni mesajda kullanıcının yeni mesajı, yeniden üretmede o sıranın var olan kullanıcı mesajı (aynı sıranın önceki sürümleri gönderilmez). chat, user ve assistant mesajlarının sırayla gelmesini garanti eder: ilk ve son eleman user'dır, aynı rolden iki mesaj art arda gelmez (cevapsız kalan sıranın kullanıcı mesajı sonrakiyle birleştirilir) ve assistant içeriği boş olmaz. chat geçmişin tamamını gönderir. Geçmiş modelin bağlam penceresine sığmazsa model servisi en eski mesajları user + assistant çifti olarak çıkarır, böylece sıra bozulmaz. Çıkan miktar pencerenin sekizde birinin katına yuvarlanır, yani geçmişin başı her soruda değil seyrek değişir ve sağlayıcının önbelleği bozulmaz. Bunun için yer kalmıyorsa yalnızca sığacak kadarı çıkar. Son soru her zaman kalır. Çıkan mesajlar silinmez, yalnızca modele gitmez. Sohbetin başı özetlendiyse geçmiş özetten sonraki ilk soruyla başlar, özet summary alanında gelir. */
         History: components["schemas"]["HistoryMessage"][];
         HistoryMessage: {
             /** @enum {string} */
@@ -3417,6 +3422,7 @@ export interface operations {
                      */
                     requested_model_id: string | null;
                     messages: components["schemas"]["History"];
+                    summary?: components["schemas"]["HistorySummary"];
                     /** @description Çağıranın istediği en uzun cevap. Boşsa modelin sınırı geçerlidir. */
                     max_output_tokens?: number | null;
                     /**
@@ -3575,6 +3581,7 @@ export interface operations {
                     /** Format: uuid */
                     message_id: string;
                     messages: components["schemas"]["History"];
+                    summary?: components["schemas"]["HistorySummary"];
                     selection: components["schemas"]["Selection"];
                     /** @description Tahmindeki değer. */
                     max_output_tokens: number;

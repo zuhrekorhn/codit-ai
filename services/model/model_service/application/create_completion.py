@@ -32,7 +32,7 @@ from model_service.domain.completion import (
     TextChunk,
 )
 from model_service.domain.extra_cost import ExtraCost, average_thinking
-from model_service.domain.history import messages_to_drop
+from model_service.domain.history import fitted
 from model_service.domain.pricing import TokenPrice, price_at
 from model_service.domain.selection import (
     COMPLETION_DEADLINE,
@@ -97,6 +97,8 @@ class CompletionRequest:
     deadline_at: datetime
     # Tahminin kararı. Rezerv buna göre ayrıldı.
     web_search: bool = False
+    # messages'tan önceki bölümün özeti. Tahmindekiyle aynıdır.
+    summary: str | None = None
 
 
 class UnknownModelError(Exception):
@@ -224,25 +226,31 @@ def _candidate(
 
 
 def _trimmed(request: CompletionRequest, primary: CatalogModel) -> CompletionRequest:
-    """Geçmişi ana modele sığdırır. Tahmin de aynı kırpmayı yaptı, rezerv bu mesajlara göredir.
+    """Özeti ekler ve geçmişi ana modele sığdırır.
+
+    Tahmin de aynı kırpmayı yaptı, rezerv bu mesajlara göredir.
 
     Yer, istekteki değil modelin en uzun cevabına göre ayrılır. Kısaltılmış cevapta geçmişe daha
     çok yer açılsaydı modele tahminden fazla mesaj giderdi.
 
     Yedek için yeniden kırpılmaz. Kırpılmış geçmişe sığmayan yedeği tahmin seçimden çıkarmıştır.
     """
-    dropped = messages_to_drop(
+    texts = fitted(
         [message.text for message in request.messages],
         (primary.context_window or 0)
         - (primary.max_output_tokens or 0)
         - (SEARCH_INPUT_TOKENS if request.web_search else 0),
+        request.summary,
     )
+    dropped = len(request.messages) - len(texts)
     if dropped:
         logger.info(
             "history.trimmed",
             extra={"message_id": str(request.message_id), "dropped_messages": dropped},
         )
-    return dataclasses.replace(request, messages=request.messages[dropped:])
+    kept = zip(request.messages[dropped:], texts, strict=True)
+    messages = [ChatMessage(message.role, text) for message, text in kept]
+    return dataclasses.replace(request, messages=messages)
 
 
 class Completion:

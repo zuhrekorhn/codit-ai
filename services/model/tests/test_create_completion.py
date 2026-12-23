@@ -1408,3 +1408,13 @@ async def test_servis_cokerse_kayitta_yapilmis_arama_kalir() -> None:
         *(1, 1_000_000),
         1_000_000,
     )
+
+
+async def test_ozet_modele_ilk_sorunun_basinda_gider() -> None:
+    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), DONE])
+
+    await _run(gateway, dataclasses.replace(_request(), summary="Logo yeşil olacak."))
+
+    ((message,),) = gateway.messages
+    assert "Logo yeşil olacak." in message.text
+    assert message.text.endswith("a" * 40)
