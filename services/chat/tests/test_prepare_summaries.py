@@ -25,7 +25,7 @@ from chat_service.domain.conversation import (
 from chat_service.domain.history import Answer, HistoryMessage, Turn
 from chat_service.domain.owner import Member, Owner
 from chat_service.domain.summary import SummarySection
-from chat_service.ports.summarizer import SummaryUnavailableError
+from chat_service.ports.summarizer import SummaryDisabledError, SummaryUnavailableError
 
 pytestmark = pytest.mark.anyio
 OWNER = Member(uuid.uuid4(), uuid.uuid4())
@@ -48,6 +48,8 @@ class FakeSummarizer:
         self.asked: list[str] = []
         self.broken: set[str] = set()
         self.slow: set[str] = set()
+        self.fails_once: set[str] = set()
+        self.is_disabled = False
         self.gate = asyncio.Event()
         # Sekiz bölümün hepsi istendi.
         self.all_asked = asyncio.Event()
@@ -67,7 +69,10 @@ class FakeSummarizer:
                 await self.gate.wait()
         finally:
             self.running -= 1
-        if name in self.broken:
+        if self.is_disabled:
+            raise SummaryDisabledError
+        if name in self.broken or name in self.fails_once:
+            self.fails_once.discard(name)
             raise SummaryUnavailableError("503")
         return f"Özet {name}"
 
@@ -169,6 +174,31 @@ async def test_cikmayan_bolumden_sonrakiler_yazilmaz_sonra_yeniden_denenir(chat:
     chat.summarizer.broken = set()
     await chat.run([*TURNS, _turn("x"), _turn("y")])
     assert (await chat.texts())[:4] == ["Özet 0", "Özet 1", "Özet 2", "Özet 3"]
+
+
+async def test_cikmayan_bolum_bir_kez_daha_istenir(chat: Chat) -> None:
+    chat.summarizer.fails_once = {"2"}
+
+    await chat.run()
+
+    assert (len(await chat.texts()), len(chat.summarizer.asked)) == (8, 9)
+
+
+async def test_ozet_kapaliysa_yeniden_istenmez(chat: Chat) -> None:
+    chat.summarizer.is_disabled = True
+
+    await chat.run()
+
+    assert (await chat.texts(), len(chat.summarizer.asked)) == ([], 8)
+
+
+async def test_dolu_sohbette_cikan_ozet_hemen_kullanilir(chat: Chat) -> None:
+    # 12 sıra 480 KB, sınır 475 KB.
+    await chat.run([*TURNS, _turn("x"), _turn("y")])
+
+    sections = await chat.stored.sections(chat.id)
+    assert sections
+    assert all(section.is_active for section in sections)
 
 
 async def test_silinen_sohbete_ozet_yazilmaz(chat: Chat) -> None:

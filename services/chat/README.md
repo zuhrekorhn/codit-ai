@@ -262,7 +262,7 @@ docker run --rm -p 8000:8000 codit-chat
 
 ## Uzun sohbetin özeti
 
-Sohbet çok uzayınca eski mesajların yerine modele özetleri gider (ADR 0020). Sınırların hepsi `domain/summary.py` dosyasında. Özellik `CHAT_SUMMARIES` ayarıyla açılır. Açıkken de `model`'de `conversation_summary` kuralı yoksa yeni özet çıkmaz.
+Sohbet çok uzayınca eski mesajların yerine modele özetleri gider (ADR 0020). Sınırların hepsi `domain/summary.py` dosyasında. Özellik açık gelir, `CHAT_SUMMARIES=false` ile kapanır. Açıkken de `model`'de `conversation_summary` kuralı yoksa yeni özet çıkmaz.
 
 İki adımı var:
 
@@ -271,7 +271,7 @@ Sohbet çok uzayınca eski mesajların yerine modele özetleri gider (ADR 0020).
 
 Arayüzdeki halka `GET …/context` ucunu okur. Uç, boyları mesajların şifresini açmadan hesaplar. Sessiz hazırlık bu cevapta görünmez. Kullanıcı "Topla" derse (`POST …/context/summary`) sohbetin dolması beklenmez, çıkan özetler hemen kullanılır. İstek cevap sınırına sayılır.
 
-Özet çıkmazsa sohbet tam geçmişle devam eder ve sonraki mesajda yeniden denenir. Servis kapanırken süren özetler kesilir, bitmiş olanlar kaydedilir.
+Çıkmayan bölüm bir kez daha istenir. Yine çıkmazsa sohbet tam geçmişle devam eder ve sonraki mesajda yeniden denenir. Servis kapanırken süren özetler kesilir, bitmiş olanlar kaydedilir.
 
 ## Import kuralları
 
