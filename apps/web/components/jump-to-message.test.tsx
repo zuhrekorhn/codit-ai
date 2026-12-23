@@ -24,7 +24,7 @@ const turn = (seq: number) => ({
 });
 
 function page(seq: number, next: string | null) {
-  const common = { conversation_id: "c1", seq, variant: 1, status: "completed" };
+  const common = { conversation_id: "c1", seq, variant: 1, status: "completed", files: [] };
   const items = ["user", "assistant"].map((role) => ({
     ...common,
     id: `${role}${seq}`,

@@ -17,6 +17,7 @@ import { useRating } from "@/lib/use-rating";
 import { useVersions } from "@/lib/use-versions";
 
 import { AnswerActions } from "./answer-actions";
+import { AttachedImages } from "./attached-images";
 import { ImageResult, ImageWaiting } from "./image-answer";
 import { Markdown } from "@codit/markdown";
 import { Sources } from "./sources";
@@ -64,10 +65,18 @@ export const TurnView = memo(function TurnView(props: Props) {
       data-marked={isMarked || undefined}
       className="flex scroll-mt-6 flex-col gap-6 rounded-lg ring-8 ring-transparent transition-[background-color,box-shadow] duration-700 outline-none data-marked:bg-accent/60 data-marked:ring-accent/60 motion-reduce:transition-none"
     >
-      <div className="max-w-[85%] self-end rounded-2xl bg-secondary px-4 py-2.5 wrap-anywhere whitespace-pre-wrap text-secondary-foreground">
-        <span className="sr-only">Sen: </span>
-        {question}
-      </div>
+      {workspaceId && turn.attached && (
+        <AttachedImages workspaceId={workspaceId} fileIds={turn.attached} />
+      )}
+      {question && (
+        <div
+          data-testid="question"
+          className={`${turn.attached ? "-mt-4" : ""}max-w-[85%] self-end rounded-2xl bg-secondary px-4 py-2.5 wrap-anywhere whitespace-pre-wrap text-secondary-foreground`}
+        >
+          <span className="sr-only">Sen: </span>
+          {question}
+        </div>
+      )}
       {turn.image && (
         <p className="-mt-4 self-end text-xs text-muted-foreground">
           Görsel · {optionsText(turn.image)}

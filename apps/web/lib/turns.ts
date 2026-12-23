@@ -39,7 +39,10 @@ export type ImageAnswer = {
 // Bir soru ve cevabı.
 export type Turn = {
   key: string;
+  // Yalnızca görsel gönderildiyse boştur.
   question: string;
+  // Mesaja eklenen görsellerin dosyaları. Eklenmediyse yoktur.
+  attached?: string[];
   // Görsel isteğinin ayarları. Metin sorusunda yoktur.
   image?: ImageOptions;
   // Sohbetteki sırası. Yeni soruda cevap başlayınca belli olur.
@@ -68,6 +71,7 @@ export function toTurns(messages: Message[]) {
       key: question.id,
       question: textOf(question),
       ...(question.image ? { image: question.image } : {}),
+      ...(question.files.length > 0 ? { attached: idsOf(question) } : {}),
       seq: question.seq,
       answer: toAnswer(answer),
       variants: answer.variant_count,
@@ -108,8 +112,11 @@ export function isSuccessful(answer: Answer) {
 }
 
 export function imageOf(message: Message, options: ImageOptions): ImageAnswer {
-  const fileIds = message.files.map((file) => file.file_id);
-  return { options, createdAt: message.created_at, fileIds };
+  return { options, createdAt: message.created_at, fileIds: idsOf(message) };
+}
+
+function idsOf(message: Message) {
+  return message.files.map((file) => file.file_id);
 }
 
 export function isOpen(message: Message) {

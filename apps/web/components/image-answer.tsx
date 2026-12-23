@@ -1,13 +1,15 @@
 // Görsel cevabı: bekleme kartı, görsel, büyük görünüm ve indirme.
 import type { ImageOptions, MediaEstimate } from "@codit/api-client";
-import { Download, Maximize2 } from "lucide-react";
+import { Maximize2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@codit/ui/components/button";
-import { Dialog, DialogContent } from "@codit/ui/components/dialog";
 
+import { fileUrl } from "@/lib/files";
 import { spentText } from "@/lib/image-options";
 import type { ImageAnswer } from "@/lib/turns";
+
+import { DownloadLink, ImageDialog } from "./image-dialog";
 
 const FRAMES: Record<ImageOptions["aspect"], string> = {
   square: "aspect-square",
@@ -61,41 +63,13 @@ export function ImageResult({ workspaceId, image, prompt, estimate }: ResultProp
                 Büyüt
               </Button>
             </div>
-            <Dialog open={isLarge} onOpenChange={setIsLarge}>
-              <DialogContent title="Görsel" description={alt} className="max-w-3xl">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={url}
-                  alt={alt}
-                  className="max-h-[75vh] w-full rounded-md object-contain"
-                />
-                <div className="flex justify-end">
-                  <DownloadLink url={url} />
-                </div>
-              </DialogContent>
-            </Dialog>
+            <ImageDialog url={url} alt={alt} isOpen={isLarge} onOpenChange={setIsLarge} />
           </figure>
         );
       })}
       {estimate && <p className="text-xs text-muted-foreground">{spentText(estimate)}</p>}
     </>
   );
-}
-
-// Gerçek bir bağlantı: dosya ucu ?download=true ile indirme başlığı gönderir.
-function DownloadLink({ url }: { url: string }) {
-  return (
-    <Button asChild variant="secondary" size="sm">
-      <a href={`${url}?download=true`} download>
-        <Download />
-        İndir
-      </a>
-    </Button>
-  );
-}
-
-function fileUrl(workspaceId: string, fileId: string) {
-  return `/api/v1/workspaces/${workspaceId}/files/${fileId}/content`;
 }
 
 function useSecondsSince(start: string) {
