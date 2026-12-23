@@ -112,6 +112,8 @@ class Estimate:
     selection: Selection
     # Arama istenmediyse ya da açıksa None.
     web_search_off: SearchOff | None = None
+    # Cevap kısaldı, arama sığmadı ya da eski mesajlar çıktı. Tür kuralı bunlara değmez.
+    is_reduced: bool = False
 
 
 @dataclass(frozen=True)
@@ -234,7 +236,11 @@ def estimate(
         primary = replace(primary, searches=False)
     fallback = _candidate(rule.fallback, now, web_search=False)
     result = _estimate(primary, fallback, selection, messages, limits, summary)
-    return replace(result, web_search_off=off)
+    return replace(
+        result,
+        web_search_off=off,
+        is_reduced=result.is_reduced or off in ("credit", "unavailable"),
+    )
 
 
 def _estimate(
@@ -248,8 +254,10 @@ def _estimate(
     # Cevap üretilirken de aynı kırpma yapılır (application/create_completion.py). Çağıranın
     # sınırına göre kırpılsaydı girişin uzunluğu cevaba, cevabınki girişe bağlı olurdu.
     room = primary.context_window - primary.max_output_tokens - primary.input_tokens(0)
-    input_tokens = estimate_history_tokens(fitted(messages, room, summary))
+    kept = fitted(messages, room, summary)
+    input_tokens = estimate_history_tokens(kept)
     wanted = limits.max_output_tokens or primary.max_output_tokens
+    full_output = min(wanted, primary.max_output_tokens)
     max_output = primary.longest_output(input_tokens, wanted, limits.max_cost)
     if max_output is None:
         raise CostLimitTooLowError
@@ -277,4 +285,5 @@ def _estimate(
             fallback_model_id=None if fallback is None else fallback.id,
             web_search=primary.searches,
         ),
+        is_reduced=len(kept) < len(messages) or max_output < full_output,
     )

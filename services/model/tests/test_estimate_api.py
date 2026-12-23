@@ -16,12 +16,12 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from pydantic import SecretStr
-from sqlalchemy import create_engine, delete
+from sqlalchemy import create_engine, delete, insert
 
 from model_service.adapters.tables import metadata, routing_rules
 from model_service.config import ModelApiSettings
 from model_service.main import create_app
-from model_service.seed import FAKE_MODEL_ID, seed
+from model_service.seed import FAKE_MODEL_ID, FAKE_MODELS, seed
 
 CONTRACT = Path(__file__).resolve().parents[3] / "contracts" / "openapi" / "model.yaml"
 URL = "/internal/completions/estimate"
@@ -242,3 +242,21 @@ def test_gorev_turu_secime_konur_ve_modeli_degistirmez(client: TestClient) -> No
 
     assert response.status_code == 200
     assert response.json() == plain | {"selection": plain["selection"] | guess}
+
+
+def test_turun_kurali_modeli_secer(client: TestClient, database_url: str) -> None:
+    other = FAKE_MODELS[1].id
+    rule = {"id": uuid.uuid4(), "task_type": "coding", "updated_by": uuid.uuid4()}
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(insert(routing_rules).values(**rule, primary_model_id=other))
+    engine.dispose()
+
+    def chosen(**changes: Any) -> str:
+        response = client.post(URL, json=_body(**changes))
+        assert response.status_code == 200
+        return str(response.json()["selection"]["primary_model_id"])
+
+    assert chosen(task_type="coding") == str(other)
+    assert chosen(task_type="math", earlier_task_types=[None, "coding"]) == str(other)
+    assert chosen(task_type="coding", ignore_task_rules=True) == str(FAKE_MODEL_ID)

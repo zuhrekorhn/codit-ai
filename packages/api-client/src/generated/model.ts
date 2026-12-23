@@ -536,7 +536,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Görev türü. default (kuralı olmayan türler buna düşer) ve trial (ücretsiz deneme) özeldir. Diğer türlerin listesi kod aşamasında belirlenecek; o zamana kadar biçimi doğru her ad kabul edilir. */
+                /** @description Görev türü (listesi routeMessage'ta). default (kuralı olmayan türler buna düşer) ve trial (ücretsiz deneme) özeldir. Biçimi doğru her ad kabul edilir, ama listede olmayan bir adın kuralına seçimde bakılmaz. */
                 task_type: string;
             };
             cookie?: never;
@@ -706,7 +706,7 @@ export interface paths {
         /**
          * Model seçimi ve tahmini maliyet (yalnızca chat)
          * @description Seçim şöyle yapılır. Kullanıcı modeli elle seçtiyse ve model aktif bir metin modeliyse o model kullanılır, yedek yoktur; değilse 422 model_not_available. Seçim otomatikse default kuralının birinci tercihi ile yedeği alınır. Ücretsiz denemede trial kuralı kullanılır, o yoksa default kuralına düşülür. Hiç kural yoksa 503 döner.
-         *     task_type ve classifier_version yönlendiricinin (routeMessage) cevabıdır. Seçime aynen konur ve bugün modeli değiştirmez.
+         *     task_type ve classifier_version yönlendiricinin (routeMessage) cevabıdır ve seçime aynen konur. Otomatik seçimde sohbetteki soruların türlerine sırayla bakılır (earlier_task_types, sonra task_type). Kuralı olan ilk türün kuralı default yerine kullanılır, bu yüzden model sohbet boyunca aynı kalır. Şu durumlarda default kuralı geçerlidir: hiçbir türün kuralı yoksa, türün modeli kullanılamıyorsa, geçmiş yalnızca default'un modeline sığıyorsa, max_cost türün modeliyle tam cevaba yetmiyorsa, son mesajda görsel varsa ya da ignore_task_rules true ise. Ücretsiz denemede ve elle seçimde tür kuralına bakılmaz.
          *     Tahmini maliyet en kötü durumu kapsar. Giriş token'ları bilinçli olarak yüksek sayılır (Türkçe metin İngilizceden daha çok token'a bölünür) ve sistem promptu da hesaba katılır. Giriş fiyatı olarak giriş fiyatıyla önbelleğe yazma fiyatının büyüğü kullanılır. Tahmini giriş uzun giriş sınırını aşıyorsa zamlı fiyatlar kullanılır. Çıkış için en fazla çıkış token sayısı alınır. Hesap birinci tercih ile yedekten pahalı olanın fiyatıyla yapılır, böylece yedeğe geçilse de rezerv yeter. Admin ileri tarihli fiyat girebildiği için, cevabın süre sınırına kadar başlayacak bir fiyat varsa şu anki fiyatla onun büyüğü kullanılır; böylece planlanmış bir zam akan cevabın rezervini aşmaz. Tutar USD mikro-cent'tir; krediye çevirmek billing'in işidir.
          *     Sohbet geçmişi ile en uzun cevabın toplamı birinci tercihin bağlam penceresine sığmıyorsa geçmiş kırpılır (History şemasındaki kural) ve tutar kalan mesajlarla hesaplanır. Son soru tek başına da sığmıyorsa 422 context_too_long döner. Kırpılan geçmiş yedeğin penceresine sığmıyorsa, yedek aktif değilse ya da fiyatı yoksa yedek seçimden çıkarılır (fallback_model_id null olur); boşa bir yedek denemesi yapılmaz. Birinci tercih aktif değilse ya da seçilen modelin fiyatı yoksa 503 döner.
          *     max_output_tokens birinci tercihin sınırıdır, istekte daha kısası istendiyse odur. Yedeğin sınırı daha küçükse yedek kendi sınırıyla hesaplanır ve cevap üretilirken de o sınırla çağrılır.
@@ -736,7 +736,7 @@ export interface paths {
          * Mesaj görsel istiyor mu ve hangi türden bir iş (yalnızca chat)
          * @description chat, metin mesajını cevaplamadan önce buraya sorar (ADR 0018). Kararı router kuralındaki model, yayındaki sistem promptunun görsel bölümüyle (image_text) verir. Son 8 mesaja bakılır, uzun mesajın yalnızca başı ve sonu gider.
          *     Router kuralı, image kuralı ya da görsel bölümü yoksa model çağrılmaz ve drawing null döner. Model 4 saniyede cevap vermezse, hata verirse ya da cevabı okunamazsa da null döner, o zaman mesaj normal sohbet gibi cevaplanır.
-         *     Aynı istekte mesajın görev türü de sorulur (#348). chat türü tahmin isteğinde geri gönderir, tür cevapla birlikte kaydedilir ve model seçimini değiştirmez.
+         *     Aynı istekte mesajın görev türü de sorulur (#348). chat türü tahmin isteğinde geri gönderir, tür cevapla birlikte kaydedilir ve kuralı varsa modeli seçer (estimateCompletion).
          *     Kararın tutarı model.tried olayıyla bildirilir (purpose route), kullanıcıdan alınmaz. Tekrar çağrılması zararsızdır, ama her çağrı ayrıca ücretlidir.
          */
         post: operations["routeMessage"];
@@ -3057,7 +3057,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Görev türü. default (kuralı olmayan türler buna düşer) ve trial (ücretsiz deneme) özeldir. Diğer türlerin listesi kod aşamasında belirlenecek; o zamana kadar biçimi doğru her ad kabul edilir. */
+                /** @description Görev türü (listesi routeMessage'ta). default (kuralı olmayan türler buna düşer) ve trial (ücretsiz deneme) özeldir. Biçimi doğru her ad kabul edilir, ama listede olmayan bir adın kuralına seçimde bakılmaz. */
                 task_type: string;
             };
             cookie?: never;
@@ -3112,7 +3112,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Görev türü. default (kuralı olmayan türler buna düşer) ve trial (ücretsiz deneme) özeldir. Diğer türlerin listesi kod aşamasında belirlenecek; o zamana kadar biçimi doğru her ad kabul edilir. */
+                /** @description Görev türü (listesi routeMessage'ta). default (kuralı olmayan türler buna düşer) ve trial (ücretsiz deneme) özeldir. Biçimi doğru her ad kabul edilir, ama listede olmayan bir adın kuralına seçimde bakılmaz. */
                 task_type: string;
             };
             cookie?: never;
@@ -3463,6 +3463,16 @@ export interface operations {
                      * @default null
                      */
                     task_type?: string | null;
+                    /**
+                     * @description Sohbetteki önceki soruların görev türleri, eskiden yeniye. Türü bilinmeyen soru null gelir.
+                     * @default []
+                     */
+                    earlier_task_types?: (string | null)[];
+                    /**
+                     * @description Yeniden üretilen cevapta true. Beğenilmeyen cevap aynı kuralın modelinden bir daha gelmez.
+                     * @default false
+                     */
+                    ignore_task_rules?: boolean;
                     /**
                      * @description chat yönlendiriciye ulaşamadıysa none.
                      * @default none
