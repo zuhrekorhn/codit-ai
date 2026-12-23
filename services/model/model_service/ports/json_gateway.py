@@ -3,7 +3,8 @@
 from collections.abc import Sequence
 from typing import Any, Protocol
 
-from model_service.domain.completion import ChatMessage, Finished
+from model_service.domain.completion import Finished
+from model_service.domain.message import ChatMessage
 from model_service.domain.selection import ReasoningEffort
 
 

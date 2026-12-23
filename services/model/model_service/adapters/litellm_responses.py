@@ -13,13 +13,13 @@ from pydantic import BaseModel, ValidationError
 
 from model_service.adapters.sse_lines import sse_data
 from model_service.domain.completion import (
-    ChatMessage,
     Finished,
     FinishReason,
     ProviderError,
     StreamPart,
     TextChunk,
 )
+from model_service.domain.message import ChatMessage
 from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
 from model_service.domain.web_search import SearchStep, WebSource

@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
-from model_service.domain.completion import ChatMessage, ProviderError
+from model_service.domain.completion import ProviderError
 from model_service.domain.image_request import (
     ANSWER_SCHEMA,
     MAX_OUTPUT_TOKENS,
@@ -20,6 +20,7 @@ from model_service.domain.image_request import (
     recent_messages,
 )
 from model_service.domain.managed_rule import IMAGE_RULE, ROUTER_RULE
+from model_service.domain.message import ChatMessage
 from model_service.domain.model_try import ModelTry, try_error
 from model_service.domain.pricing import price_at
 from model_service.domain.selection import CatalogModel, is_selectable

@@ -6,7 +6,7 @@ Talimat değişince ölçüm yeniden yapılmalı. Ölçümün sonucu ADR'dedir.
 import json
 from collections.abc import Sequence
 
-from model_service.domain.completion import ChatMessage
+from model_service.domain.message import ChatMessage
 
 # Ölçümde 10.000 token'lık bölümün özeti 2.000 token kadar sürdü. Kesilen özet kullanılmaz, bu
 # yüzden sınır geniş. Düşünme de bu sınıra dahildir.

@@ -13,13 +13,8 @@ import httpx2
 import pytest
 
 from model_service.adapters.litellm import LiteLLMGateway
-from model_service.domain.completion import (
-    ChatMessage,
-    Finished,
-    ProviderError,
-    StreamPart,
-    TextChunk,
-)
+from model_service.domain.completion import Finished, ProviderError, StreamPart, TextChunk
+from model_service.domain.message import ChatMessage
 from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import TokenUsage
 

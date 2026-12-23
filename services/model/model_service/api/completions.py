@@ -31,16 +31,15 @@ from model_service.application.summarize_conversation import (
     SummaryFailedError,
 )
 from model_service.domain.completion import (
-    ChatMessage,
     CompletionDone,
     CompletionFailed,
     FailureCode,
     FinishReason,
-    Role,
     TextChunk,
 )
 from model_service.domain.extra_cost import CostNote
 from model_service.domain.history import ContextTooLongError
+from model_service.domain.message import ChatMessage, Role
 from model_service.domain.selection import (
     NO_CLASSIFIER,
     AnswerLimits,
@@ -71,8 +70,8 @@ class HistoryMessage(BaseModel):
     role: Role
     content: list[TextPart]
 
-    def text(self) -> str:
-        return "".join(part.text for part in self.content)
+    def to_domain(self) -> ChatMessage:
+        return ChatMessage(self.role, "".join(part.text for part in self.content))
 
 
 class EstimateRequest(BaseModel):
@@ -130,7 +129,7 @@ class CompletionBody(BaseModel):
     def to_request(self) -> CompletionRequest:
         return CompletionRequest(
             message_id=self.message_id,
-            messages=[ChatMessage(message.role, message.text()) for message in self.messages],
+            messages=[message.to_domain() for message in self.messages],
             primary_model_id=self.selection.primary_model_id,
             fallback_model_id=self.selection.fallback_model_id,
             max_output_tokens=self.max_output_tokens,
@@ -295,12 +294,12 @@ def estimate_router(estimate_completion: EstimateCompletion) -> APIRouter:
 
     @router.post("/estimate", operation_id="estimateCompletion")
     async def estimate(body: EstimateRequest) -> EstimateResult:
-        texts = [message.text() for message in body.messages]
+        messages = [message.to_domain() for message in body.messages]
         try:
             result = await estimate_completion(
                 body.selection_mode,
                 body.requested_model_id,
-                texts,
+                messages,
                 AnswerLimits(body.max_output_tokens, body.max_cost),
                 web_search=body.web_search,
                 task=TaskGuess(body.task_type, body.classifier_version),
@@ -336,7 +335,7 @@ def route_router(route_message: RouteMessage) -> APIRouter:
 
     @router.post("/route", operation_id="routeMessage")
     async def route(body: RouteRequestBody) -> RouteBody:
-        messages = [ChatMessage(message.role, message.text()) for message in body.messages]
+        messages = [message.to_domain() for message in body.messages]
         result = await route_message(messages)
         return RouteBody(
             drawing=result.drawing,
@@ -361,7 +360,7 @@ def summarize_router(summarize_conversation: SummarizeConversation) -> APIRouter
 
     @router.post("/summarize", operation_id="summarizeConversation")
     async def summarize(body: SummarizeRequest) -> SummaryBody:
-        messages = [ChatMessage(message.role, message.text()) for message in body.messages]
+        messages = [message.to_domain() for message in body.messages]
         try:
             return SummaryBody(summary=await summarize_conversation(body.model_id, messages))
         except UnknownModelError:

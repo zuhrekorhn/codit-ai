@@ -7,10 +7,10 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from model_service.domain.history import ContextTooLongError, fitted
+from model_service.domain.message import ChatMessage, estimate_history_tokens
 from model_service.domain.pricing import (
     TokenPrice,
     affordable_output,
-    estimate_input_tokens,
     prices_until,
     worst_case_cost,
 )
@@ -174,7 +174,7 @@ def estimate(
     rule: RoutingRule,
     mode: SelectionMode,
     requested_model_id: uuid.UUID | None,
-    texts: Sequence[str],
+    messages: Sequence[ChatMessage],
     now: datetime,
     limits: AnswerLimits = NO_LIMITS,
     *,
@@ -194,14 +194,14 @@ def estimate(
     if primary.searches:
         fallback = _candidate(rule.fallback, now, web_search=True)
         try:
-            return _estimate(primary, fallback, selection, texts, limits, summary)
+            return _estimate(primary, fallback, selection, messages, limits, summary)
         except CostLimitTooLowError:
             off = "credit"
         except ContextTooLongError:
             off = "unavailable"
         primary = replace(primary, searches=False)
     fallback = _candidate(rule.fallback, now, web_search=False)
-    result = _estimate(primary, fallback, selection, texts, limits, summary)
+    result = _estimate(primary, fallback, selection, messages, limits, summary)
     return replace(result, web_search_off=off)
 
 
@@ -209,14 +209,14 @@ def _estimate(
     primary: _Candidate,
     fallback: _Candidate | None,
     selection: Selection,
-    texts: Sequence[str],
+    messages: Sequence[ChatMessage],
     limits: AnswerLimits,
     summary: str | None,
 ) -> Estimate:
     # Cevap üretilirken de aynı kırpma yapılır (application/create_completion.py). Çağıranın
     # sınırına göre kırpılsaydı girişin uzunluğu cevaba, cevabınki girişe bağlı olurdu.
     room = primary.context_window - primary.max_output_tokens - primary.input_tokens(0)
-    input_tokens = estimate_input_tokens(fitted(texts, room, summary))
+    input_tokens = estimate_history_tokens(fitted(messages, room, summary))
     wanted = limits.max_output_tokens or primary.max_output_tokens
     max_output = primary.longest_output(input_tokens, wanted, limits.max_cost)
     if max_output is None:

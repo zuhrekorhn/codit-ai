@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from model_service.domain.completion import ChatMessage
+from model_service.domain.message import ChatMessage
 from model_service.domain.task_type import TASK_TYPES
 
 # "Saçları kısa olsun" gibi bir mesaj öncekiler olmadan anlaşılmaz, ama bütün sohbet de gerekmez.

@@ -28,7 +28,7 @@ from eval_run import LITELLM_URL, SETS, Target, load_prompt, load_target, read_m
 from meter import Meter, request_row
 from model_service.adapters.litellm import LiteLLMGateway
 from model_service.application.route_message import TIME_LIMIT_SECONDS
-from model_service.domain.completion import ChatMessage, ProviderError
+from model_service.domain.completion import ProviderError
 from model_service.domain.image_request import (
     ANSWER_SCHEMA,
     MAX_OUTPUT_TOKENS,
@@ -36,6 +36,7 @@ from model_service.domain.image_request import (
     read_decision,
     recent_messages,
 )
+from model_service.domain.message import ChatMessage
 from model_service.domain.pricing import estimate_input_tokens, worst_case_cost
 from model_service.domain.selection import ReasoningEffort
 from model_service.domain.task_type import TASK_SECTION

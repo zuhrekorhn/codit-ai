@@ -9,7 +9,7 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Literal
 
-from model_service.domain.completion import ChatMessage, Finished, ProviderError, TextChunk
+from model_service.domain.completion import Finished, ProviderError, TextChunk
 from model_service.domain.generated_image import GeneratedImage, ImageContentType
 from model_service.domain.image_options import ImageOption, OptionKey
 from model_service.domain.managed_model import (
@@ -19,6 +19,7 @@ from model_service.domain.managed_model import (
     can_search,
 )
 from model_service.domain.media_cost import REQUEST_TOKENS, TYPICAL_INPUT_TOKENS
+from model_service.domain.message import ChatMessage
 from model_service.domain.model_change import ImageOptionsIncompleteError
 from model_service.domain.model_try import ModelTry, TryError, TryUnavailableError, try_error
 from model_service.domain.selection import ReasoningEffort

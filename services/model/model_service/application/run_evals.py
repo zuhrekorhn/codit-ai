@@ -14,7 +14,7 @@ from contextlib import aclosing
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
-from model_service.domain.completion import ChatMessage, Finished, ProviderError, TextChunk
+from model_service.domain.completion import Finished, ProviderError, TextChunk
 from model_service.domain.eval_run import (
     AskedQuestion,
     EvalJob,
@@ -24,6 +24,7 @@ from model_service.domain.eval_run import (
     longest_output,
 )
 from model_service.domain.eval_scoring import outcome, prompt_for
+from model_service.domain.message import ChatMessage
 from model_service.domain.model_try import FATAL_ERRORS, ModelTry, TryError, try_error
 from model_service.domain.pricing import estimate_input_tokens, worst_case_cost
 from model_service.ports.eval_queue import EvalQueue, QuestionResult

@@ -26,7 +26,6 @@ from model_service.application.create_completion import (
     random_retry_delay,
 )
 from model_service.domain.completion import (
-    ChatMessage,
     CompletionDone,
     CompletionFailed,
     Finished,
@@ -36,6 +35,7 @@ from model_service.domain.completion import (
     TextChunk,
 )
 from model_service.domain.history import ContextTooLongError
+from model_service.domain.message import ChatMessage
 from model_service.domain.pricing import LongInputPrice, TokenPrice
 from model_service.domain.selection import (
     CatalogModel,

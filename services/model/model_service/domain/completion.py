@@ -10,17 +10,10 @@ from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import NO_SEARCH, SearchSpending, TokenUsage
 from model_service.domain.web_search import SearchStep, WebSource
 
-Role = Literal["user", "assistant"]
 # cancelled'ı sağlayıcı söylemez, kullanıcı cevabı durdurunca biz yazarız.
 FinishReason = Literal["stop", "length", "content_filter", "cancelled"]
 # contracts/events/README.md, Hata kodları tablosu.
 FailureCode = Literal["provider_error", "timeout"]
-
-
-@dataclass(frozen=True)
-class ChatMessage:
-    role: Role
-    text: str
 
 
 @dataclass(frozen=True)
