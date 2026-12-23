@@ -43,6 +43,7 @@ KEYS = (
         "LITELLM_MODEL_KEY",
         (
             "/v1/chat/completions",
+            "/v1/responses",
             "/v1/images/generations",
             "/v1/models",
             "/public/litellm_model_cost_map",
