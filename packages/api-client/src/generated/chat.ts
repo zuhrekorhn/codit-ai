@@ -500,7 +500,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description Kullanıcının gönderdiği parça listesi. İlk sürümde yalnızca text. En fazla 20 parça, metinlerin toplamı en fazla 100.000 karakter; boş ya da yalnızca boşluk olan metin reddedilir. */
+        /** @description Üyenin gönderdiği parça listesi. Metin parçalarının kuralları UserContent'teki gibidir. Yanında en fazla 5 görsel olabilir (ADR 0021). Görsel varsa metin olmayabilir. file_id, media-jobs'a yüklenen dosyanın kimliğidir (uploadFile). Metin parçaları önce gelir. */
+        MemberContent: ({
+            /** @constant */
+            type: "text";
+            text: string;
+        } | {
+            /** @constant */
+            type: "image";
+            /** Format: uuid */
+            file_id: string;
+        })[];
+        /** @description Misafirin mesajının ve görsel isteğinin parça listesi, yalnızca text. En fazla 20 parça, metinlerin toplamı en fazla 100.000 karakter; boş ya da yalnızca boşluk olan metin reddedilir. */
         UserContent: {
             /** @constant */
             type: "text";
@@ -595,7 +606,7 @@ export interface components {
             kind: "text" | "image";
             /** @description Görselin ayarları. Yalnızca kind image ise doludur, sıranın iki mesajında da. */
             image: components["schemas"]["ImageOptions"] | null;
-            /** @description Görselin dosyaları, sırasıyla. Yalnızca tamamlanan görsel cevabında doludur, diğerlerinde boş liste. */
+            /** @description Görselin dosyaları, sırasıyla. Tamamlanan görsel cevabında ve üyenin görsel eklediği mesajda doludur, diğerlerinde boş liste. */
             files: components["schemas"]["MessageFile"][];
             /** Format: uuid */
             conversation_id: string;
@@ -984,7 +995,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    content: components["schemas"]["UserContent"];
+                    content: components["schemas"]["MemberContent"];
                     /**
                      * @default auto
                      * @enum {string}
@@ -1348,7 +1359,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    content: components["schemas"]["UserContent"];
+                    content: components["schemas"]["MemberContent"];
                 };
             };
         };

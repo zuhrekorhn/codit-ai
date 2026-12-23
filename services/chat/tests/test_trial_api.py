@@ -283,3 +283,16 @@ async def test_gorsel_isteyen_misafire_uyelik_gerektigi_soylenir(
     assert _code(response) == (403, "membership_required")
     assert (await client.get(CONVERSATIONS)).json() == {"items": []}
     assert (upstream.estimates, upstream.reservations) == ([], [])
+
+
+async def test_misafirin_mesajina_gorsel_eklenemez(client: AsyncClient, upstream: Upstream) -> None:
+    image = {"type": "image", "file_id": str(uuid.uuid4())}
+    body = {"content": [*HELLO["content"], image]}
+
+    response = await client.post(CONVERSATIONS, json=body, headers=_key())
+
+    assert response.status_code == 422
+    assert response.json()["errors"] == [
+        {"field": "content[1].type", "code": "unsupported_content_type"}
+    ]
+    assert upstream.estimates == []

@@ -16,13 +16,14 @@ from codit_platform.telemetry import current_trace_id
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 from fastapi.sse import ServerSentEvent
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from chat_service.api.bodies import MessageBody, WebSearchBody
 from chat_service.application.answer_producer import TooManyAnswersError
 from chat_service.application.answer_stream import AnswerEvent
 from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
 from chat_service.application.send_message import (
+    ImageNotAvailableError,
     MembershipRequiredError,
     RequestKeyReusedError,
     RequestReplayedError,
@@ -33,6 +34,7 @@ from chat_service.domain.completion import (
     AnswerFailed,
     ContextTooLongError,
     FinishReason,
+    ModelCannotSeeImagesError,
     ModelNotAvailableError,
     SearchOff,
     SearchProgress,
@@ -67,21 +69,56 @@ class UserTextPart(BaseModel):
     text: str
 
 
+class UserImagePart(BaseModel):
+    type: Literal["image"]
+    file_id: uuid.UUID
+
+
 class SendMessageBody(BaseModel):
+    """Yalnızca metin: misafirin mesajı ve görsel isteği."""
+
     content: list[UserTextPart]
 
     @field_validator("content", mode="before")
     @classmethod
     def _only_text(cls, value: Any) -> Any:
-        """Metin olmayan parçanın kendi hata kodu var, Pydantic'in genel hatasından önce bakılır."""
-        for position, part in enumerate(value if isinstance(value, list) else []):
-            kind = part.get("type") if isinstance(part, dict) else None
-            if isinstance(kind, str) and kind != "text":
-                raise _invalid(f"content[{position}].type", "unsupported_content_type")
-        return value
+        return _checked_parts(value, {"text": "text"})
 
     def to_content(self) -> Content:
         return tuple(TextPart(part.text) for part in self.content)
+
+
+class MemberMessageBody(BaseModel):
+    content: list[Annotated[UserTextPart | UserImagePart, Field(discriminator="type")]]
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def _text_or_image(cls, value: Any) -> Any:
+        return _checked_parts(value, {"text": "text", "image": "file_id"})
+
+    def to_content(self) -> Content:
+        return tuple(TextPart(part.text) for part in self.content if isinstance(part, UserTextPart))
+
+    def file_ids(self) -> list[uuid.UUID]:
+        """Eklenen görseller. İki kez gelen aynı görsel bir kez sayılır."""
+        images = [part.file_id for part in self.content if isinstance(part, UserImagePart)]
+        return list(dict.fromkeys(images))
+
+
+def _checked_parts(value: Any, fields: dict[str, str]) -> Any:
+    """Pydantic'in genel hatasından önce bakar. fields: parça türü ve zorunlu alanı.
+
+    Bilinmeyen türün kendi hata kodu var. Eksik alanda Pydantic yola parçanın türünü de eklerdi.
+    """
+    for position, part in enumerate(value if isinstance(value, list) else []):
+        kind = part.get("type") if isinstance(part, dict) else None
+        if not isinstance(kind, str):
+            continue
+        if kind not in fields:
+            raise _invalid(f"content[{position}].type", "unsupported_content_type")
+        if fields[kind] not in part:
+            raise _invalid(f"content[{position}].{fields[kind]}", "required")
+    return value
 
 
 class MetaData(BaseModel):
@@ -191,6 +228,8 @@ _PLAIN_PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     MessageNotFoundError: (404, "not_found"),
     RequestKeyReusedError: (422, "idempotency_key_reused"),
     ModelNotAvailableError: (422, "model_not_available"),
+    ModelCannotSeeImagesError: (422, "model_cannot_see_images"),
+    ImageNotAvailableError: (422, "image_not_available"),
     ContextTooLongError: (422, "context_too_long"),
     InsufficientCreditError: (402, "insufficient_credit"),
     # Hesabı silinmiş kullanıcının yapabileceği tek şey yeniden giriş yapmak.

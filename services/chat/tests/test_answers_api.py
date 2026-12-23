@@ -74,6 +74,9 @@ class Upstream:
         self.searches: list[str] = []
         self.wanted_search: list[bool] = []
         self.paths: list[str] = []
+        self.messages: list[Any] = []
+        # Mesaja eklenebilen görseller.
+        self.files: list[dict[str, Any]] = []
         self.authorization: str | None = None
         self.cancel_status = 202
         # billing'in sırayla vereceği rezerv cevapları. Sonuncusu hep tekrarlanır.
@@ -84,17 +87,15 @@ class Upstream:
         if request.url.path == "/internal/spending-limits/today":
             return Response(200, json={"is_total_full": False, "is_free_full": False})
         if request.url.host == "billing":
-            self.reservations.append((request.url.path, json.loads(request.content)))
-            if request.url.path.endswith("/cancel"):
-                return Response(204)
-            answers = self.billing
-            status_code, body, headers = answers.pop(0) if len(answers) > 1 else answers[0]
-            return Response(status_code, json=body, headers=headers)
+            return self._billing(request)
+        if request.url.host == "media-jobs":
+            return self._media_jobs(request.url.path)
         if request.url.host != "model":
             return Response(200, json={"access_token": "servis-token", "expires_in": 300})
         if request.url.path.endswith("/route"):
             return Response(200, json={"drawing": None})
         self.paths.append(request.url.path)
+        self.messages.append(json.loads(request.content or b"{}").get("messages"))
         self.authorization = request.headers.get("authorization")
         if request.url.path.endswith("/estimate"):
             body = json.loads(request.content)
@@ -111,6 +112,19 @@ class Upstream:
                 self.gate.set()
             return Response(self.cancel_status)
         return Response(200, content=self._stream())
+
+    def _billing(self, request: httpx2.Request) -> Response:
+        self.reservations.append((request.url.path, json.loads(request.content)))
+        if request.url.path.endswith("/cancel"):
+            return Response(204)
+        answers = self.billing
+        status_code, body, headers = answers.pop(0) if len(answers) > 1 else answers[0]
+        return Response(status_code, json=body, headers=headers)
+
+    def _media_jobs(self, path: str) -> Response:
+        if path == "/internal/files/check":
+            return Response(200, json={"items": self.files})
+        return Response(200, content=b"PNG", headers={"Content-Type": "image/png"})
 
     async def _stream(self) -> AsyncIterator[bytes]:
         for status in self.searches:
@@ -309,11 +323,17 @@ async def test_ayni_anahtar_baska_istekle_kullanilamaz(client: AsyncClient) -> N
         ([{"type": "text", "text": "a"}] * 21, "content", "too_many_parts"),
         ([{"type": "text", "text": "a" * 100_001}], "content", "too_long"),
         (
-            [{"type": "text", "text": "a"}, {"type": "image", "file_id": "f-1"}],
+            [{"type": "text", "text": "a"}, {"type": "audio", "file_id": "f-1"}],
             "content[1].type",
             "unsupported_content_type",
         ),
         ([{"type": "text"}], "content[0].text", "required"),
+        ([{"type": "image"}], "content[0].file_id", "required"),
+        (
+            [{"type": "image", "file_id": str(uuid.uuid4())} for _ in range(6)],
+            "content",
+            "too_many_images",
+        ),
     ],
 )
 async def test_gecersiz_icerik_hangi_alanin_bozuk_oldugunu_soyler(
@@ -757,3 +777,44 @@ async def test_kisaltilan_cevap_meta_olayinda_soylenir(
     assert meta["shortened_by_credit"] is True
     costs = [body.get("estimated_cost") for path, body in upstream.reservations]
     assert sorted(cost for cost in costs if cost is not None) == [300, 900]
+
+
+def _with_image(file_id: uuid.UUID) -> dict[str, Any]:
+    return {"content": [*HELLO["content"], {"type": "image", "file_id": str(file_id)}]}
+
+
+async def test_eklenen_gorsel_modele_gider_ve_mesajda_gorunur(
+    client: AsyncClient, upstream: Upstream
+) -> None:
+    file_id = uuid.uuid4()
+    upstream.files = [{"file_id": str(file_id), "width": 640, "height": 480}]
+
+    started = await client.post(CONVERSATIONS, json=_with_image(file_id), headers=_key())
+
+    assert started.status_code == 200
+    size = {"type": "image", "width": 640, "height": 480}
+    text = {"type": "text", "text": "Merhaba"}
+    estimated, completed = upstream.messages
+    assert estimated[0]["content"] == [size | {"content_type": None, "data": None}, text]
+    assert completed[0]["content"] == [size | {"content_type": "image/png", "data": "UE5H"}, text]
+    (conversation,) = (await client.get(CONVERSATIONS)).json()["items"]
+    listed = await client.get(f"{CONVERSATIONS}/{conversation['id']}/messages")
+    question = next(item for item in listed.json()["items"] if item["role"] == "user")
+    assert_matches("Message", question)
+    assert (question["kind"], question["files"]) == ("text", [{"file_id": str(file_id)}])
+
+
+async def test_eklenemeyen_gorsel_422_alir(client: AsyncClient) -> None:
+    response = await client.post(CONVERSATIONS, json=_with_image(uuid.uuid4()), headers=_key())
+
+    assert (response.status_code, response.json()["code"]) == (422, "image_not_available")
+
+
+async def test_gorsel_okuyamayan_model_422_alir(client: AsyncClient, upstream: Upstream) -> None:
+    file_id = uuid.uuid4()
+    upstream.files = [{"file_id": str(file_id), "width": 640, "height": 480}]
+    upstream.estimate = Response(422, json={"code": "model_cannot_see_images"})
+
+    response = await client.post(CONVERSATIONS, json=_with_image(file_id), headers=_key())
+
+    assert (response.status_code, response.json()["code"]) == (422, "model_cannot_see_images")
