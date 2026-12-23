@@ -108,6 +108,15 @@ class _Request:
 
 
 @dataclass(frozen=True)
+class _Tasks:
+    """Modeli seçerken bakılan görev türleri: sorunun kendisi ve sohbetteki öncekiler."""
+
+    current: TaskGuess
+    earlier: Sequence[str | None]
+    is_repeated: bool
+
+
+@dataclass(frozen=True)
 class _Reserved:
     """billing'de yeri ayrılmış, henüz kaydedilmemiş cevap."""
 
@@ -236,6 +245,7 @@ class SendMessage:
                 key,
                 after=state.latest_answer_id,
             ),
+            earlier_task_types=[turn.answers[-1].task.task_type for turn in state.turns],
         )
         self._history.prepare(owner, conversation_id, state.turns, started.model_id)
         return started
@@ -320,10 +330,12 @@ class SendMessage:
         *,
         save: Callable[[uuid.UUID, Selection, uuid.UUID | None], Awaitable[None]],
         task: TaskGuess = NO_GUESS,
+        earlier_task_types: Sequence[str | None] = (),
     ) -> StartedAnswer:
         """save cevabın kimliğini, modelin seçimini ve kredi rezervini alıp cevabı kaydeder.
 
         task yeniden üretilen cevapta sorunun kayıtlı türüdür, yeni soruda yönlendirici söyler.
+        earlier_task_types sohbetteki önceki soruların türleridir.
         """
         # Yer, krediye ve model'e dokunmadan önce ayrılır (ADR 0011).
         has_images = any(message.attached for message in prompt.messages)
@@ -334,7 +346,9 @@ class SendMessage:
             # Yeniden üretilen cevapta soru yeni değildir, karar değişmez.
             if place.question_id is not None:
                 task = await self._route(owner, prompt.messages)
-            reserved = await self._reserve(owner, preference, prompt, request.key, task)
+            # Yeniden üretme beğenilmeyen cevap içindir, aynı kuralın modeline bir daha sorulmaz.
+            tasks = _Tasks(task, earlier_task_types, is_repeated=place.question_id is None)
+            reserved = await self._reserve(owner, preference, prompt, request.key, tasks)
             answer_id, estimate = reserved.answer_id, reserved.estimate
             try:
                 # Hak en son düşer. Frende yer yoksa misafirin hakkı yanmaz.
@@ -401,7 +415,7 @@ class SendMessage:
         preference: ModelPreference,
         prompt: Prompt,
         key: RequestKey,
-        task: TaskGuess,
+        tasks: _Tasks,
     ) -> _Reserved:
         """Tahmini alır ve billing'de yer ayırır. Kredi yetmezse cevabı kısaltıp bir kez daha dener.
 
@@ -416,8 +430,10 @@ class SendMessage:
                 prompt.messages,
                 max_output_tokens=GUEST_MAX_OUTPUT_TOKENS if is_guest else None,
                 max_cost=max_cost,
-                task=task,
+                task=tasks.current,
                 summary=prompt.summary,
+                earlier_task_types=tasks.earlier,
+                ignore_task_rules=tasks.is_repeated,
             )
 
         answer_id = uuid.uuid4()

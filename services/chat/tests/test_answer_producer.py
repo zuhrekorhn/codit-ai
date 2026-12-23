@@ -92,6 +92,8 @@ class FakeModel:
         max_cost: int | None = None,
         task: TaskGuess = NO_GUESS,
         summary: str | None = None,
+        earlier_task_types: Sequence[str | None] = (),
+        ignore_task_rules: bool = False,
     ) -> Estimate:
         raise NotImplementedError
 

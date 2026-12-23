@@ -159,6 +159,8 @@ class HttpModelService:
         max_cost: int | None = None,
         task: TaskGuess = NO_GUESS,
         summary: str | None = None,
+        earlier_task_types: Sequence[str | None] = (),
+        ignore_task_rules: bool = False,
     ) -> Estimate:
         body: dict[str, Any] = {
             "message_id": str(answer_id),
@@ -172,6 +174,8 @@ class HttpModelService:
             "web_search": preference is None or preference.web_search,
             "task_type": task.task_type,
             "classifier_version": task.classifier_version,
+            "earlier_task_types": list(earlier_task_types),
+            "ignore_task_rules": ignore_task_rules,
         }
         try:
             response = await self._client.post("/internal/completions/estimate", json=body)

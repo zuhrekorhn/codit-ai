@@ -95,6 +95,8 @@ class FakeModel:
     estimate_error: Exception | None = None
     estimates: list[ModelPreference | None] = field(default_factory=list)
     tasks: list[TaskGuess] = field(default_factory=list)
+    earlier: list[tuple[str | None, ...]] = field(default_factory=list)
+    rules_ignored: list[bool] = field(default_factory=list)
     summaries: list[str | None] = field(default_factory=list)
     # Tutar sınırı gelen tahminlerde istenen sınırlar ve o tutara sığan cevap.
     max_costs: list[int] = field(default_factory=list)
@@ -111,8 +113,12 @@ class FakeModel:
         max_cost: int | None = None,
         task: TaskGuess = NO_GUESS,
         summary: str | None = None,
+        earlier_task_types: Sequence[str | None] = (),
+        ignore_task_rules: bool = False,
     ) -> Estimate:
         self.estimates.append(preference)
+        self.earlier.append(tuple(earlier_task_types))
+        self.rules_ignored.append(ignore_task_rules)
         self.summaries.append(summary)
         self.tasks.append(task)
         if self.estimate_error is not None:
@@ -917,6 +923,40 @@ async def test_kisalan_cevap_da_turunu_tasir(app: App) -> None:
     await _read(await app.start())
 
     assert app.model.tasks == [CODING, CODING]
+
+
+async def test_onceki_sorularin_turleri_sirayla_gider(app: App) -> None:
+    first = await app.start()
+    await _read(first)
+    app.router.task = CODING
+    await _read(await app.add(first.conversation_id))
+    app.router.task = TaskGuess("math", "llm-v2")
+
+    await _read(await app.add(first.conversation_id))
+
+    # Kendi türü ayrı gider, listede yalnızca öncekiler vardır.
+    assert app.model.earlier == [(), (None,), (None, "coding")]
+    assert app.model.tasks[-1].task_type == "math"
+
+
+async def test_yeniden_uretilen_cevapta_tur_kurallari_atlanir(app: App) -> None:
+    first = await app.start()
+    await _read(first)
+
+    await _read(await app.regenerate(first.answer_id))
+
+    assert app.model.rules_ignored == [False, True]
+
+
+async def test_kredi_yetmeyip_yeniden_sorulunca_turler_yine_gider(app: App) -> None:
+    app.router.task = CODING
+    first = await app.start()
+    await _read(first)
+    app.credits.refusals = [InsufficientCreditError(300)]
+
+    await _read(await app.add(first.conversation_id))
+
+    assert app.model.earlier == [(), ("coding",), ("coding",)]
 
 
 # Uzun sohbetin özeti
