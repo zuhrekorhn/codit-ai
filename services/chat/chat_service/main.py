@@ -31,15 +31,17 @@ from chat_service.adapters.env_master_key import EnvMasterKey
 from chat_service.adapters.media_jobs_images import HttpImageJobs
 from chat_service.adapters.message_ratings import SqlMessageRatings
 from chat_service.adapters.message_router import HttpMessageRouter
+from chat_service.adapters.message_search import SqlSearchableMessages
 from chat_service.adapters.messages import SqlMessageReader
 from chat_service.adapters.model_service import HttpModelService
 from chat_service.adapters.saved_conversations import SqlSavedConversations
-from chat_service.adapters.search_limit import RedisSearchLimit
+from chat_service.adapters.search_limit import message_search_limit, title_search_limit
 from chat_service.api.answer_streams import add_answer_handlers
 from chat_service.api.answers import answers_router
 from chat_service.api.conversations import conversations_router
 from chat_service.api.images import images_router
 from chat_service.api.limits import limits_router
+from chat_service.api.message_search import message_search_router
 from chat_service.api.messages import messages_router
 from chat_service.api.trial import (
     GuestAccess,
@@ -53,6 +55,7 @@ from chat_service.application.claim_conversations import ClaimConversations
 from chat_service.application.manage_conversations import ManageConversations
 from chat_service.application.rate_answer import RateAnswer
 from chat_service.application.read_messages import ReadMessages
+from chat_service.application.search_messages import SearchMessages
 from chat_service.application.send_image import SendImage
 from chat_service.application.send_message import ANSWER_DEADLINE, SendMessage
 from chat_service.config import ChatApiSettings
@@ -114,7 +117,8 @@ def create_app(
     answers = SqlAnswerRepository(engine, cipher)
     limits = limits or ProducerLimits(max_answers=settings.max_answers)
     producers = AnswerProducers(model_service, answers, limits)
-    search_limit = RedisSearchLimit(settings.redis_url.get_secret_value())
+    search_limit = title_search_limit(settings.redis_url.get_secret_value())
+    message_searches = message_search_limit(settings.redis_url.get_secret_value())
     answer_limit = RedisAnswerLimit(
         settings.redis_url.get_secret_value(), answers_per_minute=settings.answers_per_minute
     )
@@ -146,6 +150,7 @@ def create_app(
             await asyncio.gather(producers.shutdown(), credits_.aclose())
             await answer_limit.aclose()
             await search_limit.aclose()
+            await message_searches.aclose()
             await model.aclose()
             await model_spending.aclose()
             await message_router.aclose()
@@ -163,6 +168,8 @@ def create_app(
     cancel = CancelAnswer(answers, model_service, read)
     app.include_router(conversations_router(manage))
     app.include_router(messages_router(read, cancel, RateAnswer(read, SqlMessageRatings(engine))))
+    search = SearchMessages(SqlSearchableMessages(engine, cipher), message_searches)
+    app.include_router(message_search_router(search))
     app.include_router(answers_router(send, send_image, read, settings.required_consents))
     app.include_router(images_router(send_image, read, settings.required_consents))
     guest = GuestAccess(SignedTrialTokens(account))

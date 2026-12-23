@@ -113,7 +113,17 @@ Ayar `account`'takiyle aynı olmalı. `compose.yaml`'da değer tek yerde yazıyo
 - Bir kullanıcı dakikada en fazla 120 kez arayabilir (`adapters/search_limit.py`). Çok sık arayan biri diğer kullanıcıların cevaplarını yavaşlatmasın diye bu sınırı koydum.
 - Süreyi kendi bilgisayarımda 5.000 başlıkla ölçtüm. Hiçbir şey bulamayan arama 0,4-0,5 saniye, 50 sonuç bulan arama 15 milisaniyeden kısa sürdü.
 
-Mesajların içinde arama yok.
+### Mesajların içinde arama
+
+`POST /v1/workspaces/{workspace_id}/messages/search` her sohbetten aranan kelimeleri içeren en yeni mesajı ve o yerin çevresindeki metni döner (#812). Mesajlar şifreli olduğu için `chat` onları yeni sohbetten eskiye doğru çözer ve bellekte karşılaştırır (`application/search_messages.py`). Harf kuralı başlıklardakiyle aynıdır.
+
+- Kullanıcının mesajları ve her sıranın güncel cevabı aranır. Eski sürümler, hata veren cevap, cevabın kaynak adresleri ve yazıyla istenen görselin tarifi aranmaz, çünkü kullanıcı onları ekranda görmez.
+- En fazla 20 sohbet döner. En son konuşulan 5.000 sohbetin 10.000 mesajına ve en fazla 2 saniye bakılır. Sınır dolduysa `is_partial` `true` olur ve arayüz eski mesajlara bakılmadığını söyleyebilir.
+- Metinler en çok 256 KB'lık gruplar halinde çözülür. Grupların arasında servis akan cevaplara döner.
+- Bir kopyada aynı anda en çok iki arama çalışır. Üçüncüsü 3 saniye sıra bekler, yer açılmazsa `429` alır. Kullanıcı sayfadan ayrılırsa arama durur.
+- Bir kullanıcı dakikada en fazla 30 kez arayabilir. Bu sayaç başlık aramasınınkinden ayrıdır.
+- Eşleşen yer konum olarak değil, işaretli parçalar olarak döner. Python ile tarayıcı emojileri farklı sayıyor.
+- Süreyi kendi bilgisayarımda ölçtüm. Hiçbir şey bulamayan arama 2.000 mesajda 0,4 saniye, 10.000 mesajda 2 saniye sürdü. Sonuç bulan arama kısa mesajlarda 0,1 saniye, 100.000 karakterlik mesajlarda 0,5 saniye sürdü. Arama sürerken servisteki başka bir iş en çok 47 milisaniye bekledi.
 
 ### Hız sınırı
 
