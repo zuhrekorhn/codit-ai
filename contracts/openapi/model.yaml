@@ -2684,7 +2684,10 @@ components:
         type: { type: string, const: image }
         width: { type: integer, minimum: 1 }
         height: { type: integer, minimum: 1 }
-        content_type: { type: string, enum: [image/png, image/jpeg, image/webp] }
+        content_type:
+          type: [string, "null"]
+          enum: [image/png, image/jpeg, image/webp, null]
+          description: chat türü görseli okuyunca öğrenir. data null ise bu da null olabilir.
         data:
           type: [string, "null"]
           description: >

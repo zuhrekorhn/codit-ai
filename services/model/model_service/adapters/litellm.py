@@ -17,7 +17,9 @@ from codit_platform.http_client import CircuitOpenError, ServiceClient, ServiceU
 from pydantic import BaseModel, ValidationError
 
 from model_service.adapters.litellm_responses import (
+    IMAGE_DETAIL,
     RESPONSES_PATH,
+    image_url,
     responses_body,
     responses_parts,
 )
@@ -284,16 +286,29 @@ def _request_body(
         "model": model,
         "messages": [
             {"role": "system", "content": system_prompt},
-            *({"role": message.role, "content": message.text} for message in messages),
+            *({"role": message.role, "content": _content(message)} for message in messages),
         ],
         "max_tokens": max_output_tokens,
         "stream": True,
         "stream_options": {"include_usage": True},
+        # false gönderilmezse OpenAI cevabı kendinde saklayabilir.
+        "store": False,
     }
     # Boş ayar null olarak da gönderilmez, o zaman sağlayıcının varsayılanı geçerli olur.
     if reasoning_effort is not None:
         body["reasoning_effort"] = reasoning_effort
     return body
+
+
+def _content(message: ChatMessage) -> str | list[dict[str, Any]]:
+    if not message.images:
+        return message.text
+    images = [
+        {"type": "image_url", "image_url": {"url": image_url(image), "detail": IMAGE_DETAIL}}
+        for image in message.images
+    ]
+    # Metinsiz mesajda boş metin gönderilmez, bazı sağlayıcılar onu reddeder.
+    return images + ([{"type": "text", "text": message.text}] if message.text else [])
 
 
 def _status_error(status: int) -> ProviderError:

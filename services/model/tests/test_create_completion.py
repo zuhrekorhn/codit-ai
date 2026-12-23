@@ -35,7 +35,7 @@ from model_service.domain.completion import (
     TextChunk,
 )
 from model_service.domain.history import ContextTooLongError
-from model_service.domain.message import ChatMessage
+from model_service.domain.message import UNSEEN_NOTE, ChatMessage, InputImage
 from model_service.domain.pricing import LongInputPrice, TokenPrice
 from model_service.domain.selection import (
     CatalogModel,
@@ -1418,3 +1418,33 @@ async def test_ozet_modele_ilk_sorunun_basinda_gider() -> None:
     ((message,),) = gateway.messages
     assert "Logo yeşil olacak." in message.text
     assert message.text.endswith("a" * 40)
+
+
+async def test_gorseli_goren_modele_gorsel_goremeyen_yedege_not_gider() -> None:
+    seeing = dataclasses.replace(PRIMARY, provider="openai", has_vision=True)
+    photo = InputImage(512, 512, "image/png", "QUJD")
+    message = ChatMessage("user", "a" * 40, (photo,))
+    request = dataclasses.replace(_request(), messages=[message])
+    gateway = FakeGateway(ana=[SILENT], yedek=[TextChunk("Selam"), DONE])
+
+    await _run(gateway, request, (seeing, FALLBACK))
+
+    assert gateway.messages == [
+        [message],
+        [ChatMessage("user", f"{'a' * 40}\n\n{UNSEEN_NOTE}")],
+    ]
+
+
+async def test_yarida_kesilen_cevapta_gorselin_tokeni_de_sayilir() -> None:
+    seeing = dataclasses.replace(PRIMARY, provider="openai", has_vision=True)
+    photo = InputImage(512, 512, "image/png", "QUJD")
+    messages = [ChatMessage("user", "a" * 40, (photo,))]
+    gateway = FakeGateway(ana=[TextChunk("Merhaba!"), ProviderError("stream_error", "interrupted")])
+
+    *_, last = await _run(
+        gateway, dataclasses.replace(_request(), messages=messages), (seeing, FALLBACK)
+    )
+
+    assert isinstance(last, CompletionFailed)
+    # Metin 10, görsel 307.
+    assert last.usage == TokenUsage(317, 2)

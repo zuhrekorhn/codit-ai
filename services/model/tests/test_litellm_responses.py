@@ -15,8 +15,9 @@ import httpx2
 import pytest
 
 from model_service.adapters.litellm import LiteLLMGateway
+from model_service.adapters.litellm_responses import responses_body
 from model_service.domain.completion import Finished, ProviderError, StreamPart, TextChunk
-from model_service.domain.message import ChatMessage
+from model_service.domain.message import ChatMessage, InputImage
 from model_service.domain.pricing import TokenPrice
 from model_service.domain.usage import TokenUsage, usage_cost
 from model_service.domain.web_search import SearchStep, WebSource
@@ -124,6 +125,17 @@ async def test_istek_saklanmasin_der_ve_arama_sinirini_tasir() -> None:
         "stream": True,
         "reasoning": {"effort": "low"},
     }
+
+
+async def test_gorsel_aramali_istekte_de_gider() -> None:
+    photo = InputImage(640, 480, "image/png", "QUJD")
+
+    body = responses_body("m", "", [ChatMessage("user", "Bu ne?", (photo,))], 100, None, 2)
+
+    assert body["input"][1]["content"] == [
+        {"type": "input_image", "image_url": "data:image/png;base64,QUJD", "detail": "high"},
+        {"type": "input_text", "text": "Bu ne?"},
+    ]
 
 
 async def test_sayfa_acmak_ucretsizdir_sayac_yoksa_biten_aramalar_sayilir() -> None:

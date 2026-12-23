@@ -1721,8 +1721,11 @@ export interface components {
             type: "image";
             width: number;
             height: number;
-            /** @enum {string} */
-            content_type: "image/png" | "image/jpeg" | "image/webp";
+            /**
+             * @description chat türü görseli okuyunca öğrenir. data null ise bu da null olabilir.
+             * @enum {string|null}
+             */
+            content_type: "image/png" | "image/jpeg" | "image/webp" | null;
             /** @description Görselin baytları, base64. Tahminde null gelir. Cevapta null, chat'in görseli okuyamadığını söyler. O zaman tutar yine görsel varmış gibi hesaplanır, modele görselin yerine not gider. */
             data: string | null;
         };

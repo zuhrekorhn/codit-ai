@@ -154,13 +154,24 @@ def test_sigmayan_gecmis_422_alir(client: TestClient) -> None:
 
 
 def test_gorseli_okuyamayan_model_422_alir(client: TestClient) -> None:
-    photo = {"type": "image", "width": 640, "height": 480, "content_type": "image/png"}
+    photo = {"type": "image", "width": 640, "height": 480, "content_type": None, "data": None}
     body = _body()
-    body["messages"][0]["content"].append(photo | {"data": None})
+    body["messages"][0]["content"].append(photo)
 
     response = client.post(URL, json=body)
 
     assert (response.status_code, response.json()["code"]) == (422, "model_cannot_see_images")
+
+
+def test_turu_bilinmeyen_gorselin_icerigi_kabul_edilmez(client: TestClient) -> None:
+    photo = {"type": "image", "width": 640, "height": 480, "content_type": None, "data": "QUJD"}
+    body = _body()
+    body["messages"][0]["content"].append(photo)
+
+    response = client.post(URL, json=body)
+
+    assert (response.status_code, response.json()["code"]) == (422, "validation_failed")
+    assert "QUJD" not in response.text
 
 
 def test_kural_yoksa_503_doner_ve_log_yazilir(
