@@ -22,6 +22,7 @@ from chat_service.application.answer_producer import (
     TooManyAnswersError,
 )
 from chat_service.application.answer_stream import AnswerEvent
+from chat_service.application.prepare_summaries import PrepareSummaries
 from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
 from chat_service.application.send_message import (
     ImageRequestedError,
@@ -212,6 +213,15 @@ class FakeAllowance:
         self.used.append((guest.trial_session_id, request_id, retry_of))
 
 
+@dataclass
+class FakeSummarizer:
+    asked: list[tuple[uuid.UUID, int]] = field(default_factory=list)
+
+    async def summarize(self, model_id: uuid.UUID, messages: Sequence[HistoryMessage]) -> str:
+        self.asked.append((model_id, len(messages)))
+        return f"{len(self.asked)}. özet"
+
+
 class App:
     def __init__(
         self, engine: AsyncEngine, cipher: DataKeyCipher, *, summaries: bool = False
@@ -225,6 +235,9 @@ class App:
         answers = SqlAnswerRepository(engine, cipher)
         self.producers = AnswerProducers(self.model, answers, ProducerLimits(max_answers=2))
         read = ReadMessages(SqlMessageReader(engine, cipher))
+        self.summarizer = FakeSummarizer()
+        stored = SqlConversationSummaries(engine, cipher)
+        self.preparing = PrepareSummaries(stored, self.summarizer, self.credits)
         self.send = SendMessage(
             self.conversations,
             read,
@@ -234,7 +247,7 @@ class App:
             self.allowance,
             self.limit,
             self.producers,
-            SummarizedHistory(SqlConversationSummaries(engine, cipher), enabled=summaries),
+            SummarizedHistory(stored, self.preparing, enabled=summaries),
             lambda: NOW,
         )
 
@@ -951,3 +964,43 @@ async def test_ayar_kapaliyken_hazir_ozet_de_kullanilmaz(
     await _read(await app.add(conversation_id))
 
     assert (app.model.requests[-1].summary, len(app.model.requests[-1].messages)) == (None, 3)
+
+
+async def test_uzayan_sohbetin_ozeti_arka_planda_hazirlanir(
+    engine: AsyncEngine, cipher: DataKeyCipher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(summary, "PREPARE_AT_BYTES", 90_000)
+    monkeypatch.setattr(summary, "RECENT_BYTES", 5)
+    app = App(engine, cipher, summaries=True)
+    first = await app.start("a" * 100_000)
+    await _read(first)
+
+    await _read(await app.add(first.conversation_id))
+    await app.preparing.wait()
+    # Sohbetin tek eski sırası var ve en son sıra özetlenmez.
+    assert app.summarizer.asked == []
+
+    await _read(await app.add(first.conversation_id, "Soru 3"))
+    await app.preparing.wait()
+    assert app.summarizer.asked == [(MODEL, 2)]
+    # Sessiz hazırlık, sohbet dolana kadar kullanılmaz.
+    assert not await _is_used(engine)
+
+    monkeypatch.setattr(summary, "USE_AT_BYTES", 90_000)
+    await _read(await app.add(first.conversation_id, "Soru 4"))
+    sent = app.model.requests[-1].summary
+    assert sent is not None
+    assert sent.startswith("1. özet")
+
+
+async def test_ayar_kapaliyken_ozet_cikarilmaz(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(summary, "PREPARE_AT_BYTES", 1)
+    monkeypatch.setattr(summary, "RECENT_BYTES", 1)
+    monkeypatch.setattr(summary, "SECTION_BYTES", 1)
+    first = await app.start()
+    await _read(first)
+    for text in ("Soru 2", "Soru 3"):
+        await _read(await app.add(first.conversation_id, text))
+    await app.preparing.wait()
+
+    assert app.summarizer.asked == []

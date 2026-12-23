@@ -30,6 +30,7 @@ erDiagram
         boolean web_search
         timestamptz created_at
         timestamptz updated_at
+        timestamptz summary_started_at "NULL: özet çıkarılmıyor"
         timestamptz deleted_at "NULL: silinmemiş"
         timestamptz purge_after "NULL: silinmemiş"
     }
@@ -135,6 +136,7 @@ erDiagram
 | `selection_mode` | text | hayır | Kullanıcının tercihi: `auto` (router seçer) ya da `manual` (kullanıcı seçti). Varsayılan `auto`. |
 | `selected_model_id` | uuid | evet | `manual` ise kullanıcının seçtiği model. `auto` ise boş. `model` servisinin verisi, FK değildir. |
 | `web_search` | boolean | hayır | Model gerekirse internette arayabilir mi? Varsayılan `true`. Kullanıcı sohbette kapatabilir. Misafirin cevabında tercihe bakılmaz, arama hep istenir (ADR 0017). |
+| `summary_started_at` | timestamptz | evet | Bir kopyanın bu sohbetin eski bölümünü özetlemeye başladığı zaman. Özetleyen yoksa boştur. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `updated_at` | timestamptz | hayır | Son mesajın ya da yeniden üretmenin zamanı. Sohbet listesi buna göre sıralanır. Başlık ya da model seçimi değişince değişmez, yani adı değişen sohbet listede yer değiştirmez (karar 2026-12-13, #165). |
 | `deleted_at` | timestamptz | evet | Kullanıcı sildiğinde dolar (soft delete). Boşsa sohbet silinmemiştir. |
@@ -244,6 +246,8 @@ Uzun sohbette eski mesajların yerine modele bu özetler gider (ADR 0020). Mesaj
 | `activated_at` | timestamptz | evet | Özetin modele gitmeye başladığı zaman. Boşsa özet hazır bekliyor ve kullanıcıya gösterilmiyor. |
 
 - `(conversation_id, from_seq)` benzersizdir (UNIQUE), yani aynı bölüm iki kez yazılamaz. `to_seq`, `from_seq`'ten küçük olamaz (CHECK).
+- Özeti `chat`'in API süreci çıkarır. Başlarken sohbetin `summary_started_at` sütununu doldurur, başka bir kopya o dururken aynı sohbeti özetlemez. İş bitince sütun boşalır. Süreç çökerse 5 dakika sonra yeniden denenebilir.
+- Özetler, sohbet satırı kilitlenerek tek transaction'da yazılır. Sohbet bu arada silindiyse hiçbir şey yazılmaz.
 - Bir sohbetin özetleri birinci sıradan başlar ve aralıksız devam eder. Son sıra hiç özetlenmez. Yalnızca son cevap yeniden üretilebildiği için yazılmış bir özet hiç eskimez.
 - Uzun metinler ve kodlar bu tabloya yazılmaz. Modele aynen gidecekleri için istek anında mesajlardan alınır (`chat_service/domain/summary.py`).
 - Sohbet kalıcı silinirken özetleri de silinir. Ayrı bir saklama süresi yoktur.

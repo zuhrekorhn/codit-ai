@@ -37,6 +37,7 @@ from chat_service.adapters.messages import SqlMessageReader
 from chat_service.adapters.model_service import HttpModelService
 from chat_service.adapters.saved_conversations import SqlSavedConversations
 from chat_service.adapters.search_limit import message_search_limit, title_search_limit
+from chat_service.adapters.summarizer import READ_SECONDS, HttpSummarizer
 from chat_service.api.answer_streams import add_answer_handlers
 from chat_service.api.answers import answers_router
 from chat_service.api.conversations import conversations_router
@@ -54,6 +55,7 @@ from chat_service.application.answer_producer import AnswerProducers, ProducerLi
 from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.claim_conversations import ClaimConversations
 from chat_service.application.manage_conversations import ManageConversations
+from chat_service.application.prepare_summaries import PrepareSummaries
 from chat_service.application.rate_answer import RateAnswer
 from chat_service.application.read_messages import ReadMessages
 from chat_service.application.search_messages import SearchMessages
@@ -108,6 +110,13 @@ def create_app(
     message_router = ServiceClient(
         "model", str(settings.model_url), auth=token, transport=transport
     )
+    summarizer = ServiceClient(
+        "model",
+        str(settings.model_url),
+        auth=token,
+        transport=transport,
+        read_timeout=READ_SECONDS,
+    )
     # createJob 25 saniyeye kadar sürebilir (media-jobs.yaml).
     media_jobs = ServiceClient(
         "media-jobs",
@@ -125,6 +134,8 @@ def create_app(
         settings.redis_url.get_secret_value(), answers_per_minute=settings.answers_per_minute
     )
     read = ReadMessages(SqlMessageReader(engine, cipher))
+    summaries = SqlConversationSummaries(engine, cipher)
+    preparing = PrepareSummaries(summaries, HttpSummarizer(summarizer), credits_)
     send = SendMessage(
         SqlConversationRepository(engine, cipher),
         read,
@@ -134,7 +145,7 @@ def create_app(
         AccountTrialAllowance(account),
         answer_limit,
         producers,
-        SummarizedHistory(SqlConversationSummaries(engine, cipher), enabled=settings.summaries),
+        SummarizedHistory(summaries, preparing, enabled=settings.summaries),
         clock=lambda: datetime.now(UTC),
     )
 
@@ -150,13 +161,14 @@ def create_app(
         finally:
             # Akan cevaplar model'e ve veritabanına ihtiyaç duyar, önce onlar biter (ADR 0011).
             # İptaller onlarla aynı anda beklenir, kapanış süresi uzamaz.
-            await asyncio.gather(producers.shutdown(), credits_.aclose())
+            await asyncio.gather(producers.shutdown(), preparing.shutdown(), credits_.aclose())
             await answer_limit.aclose()
             await search_limit.aclose()
             await message_searches.aclose()
             await model.aclose()
             await model_spending.aclose()
             await message_router.aclose()
+            await summarizer.aclose()
             await account.aclose()
             await billing.aclose()
             await billing_cancels.aclose()

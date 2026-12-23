@@ -1,13 +1,19 @@
 """Sohbet özetlerinin PostgreSQL'de şifreli saklanması (ports/conversation_summaries.py)."""
 
 import uuid
+from collections.abc import Sequence
+from datetime import datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from chat_service.adapters.tables import conversation_summaries
+from chat_service.adapters.tables import conversation_summaries, conversations
 from chat_service.domain.summary import SummarySection
 from chat_service.ports.content_cipher import ContentCipher, EncryptedValue, Purpose
+
+# Özetleyen süreç çökerse sohbet bu kadar sonra yeniden özetlenebilir. Bir çalışmanın en uzun
+# süresinden (application/prepare_summaries.py, RUN_SECONDS) uzun olmalı.
+CLAIM_KEPT_FOR = timedelta(minutes=5)
 
 
 class SqlConversationSummaries:
@@ -45,3 +51,59 @@ class SqlConversationSummaries:
                 )
                 .values(activated_at=func.now())
             )
+
+    async def claim(self, conversation_id: uuid.UUID) -> datetime | None:
+        started_at = conversations.c.summary_started_at
+        query = (
+            update(conversations)
+            .where(
+                conversations.c.id == conversation_id,
+                conversations.c.deleted_at.is_(None),
+                or_(started_at.is_(None), started_at < func.now() - CLAIM_KEPT_FOR),
+            )
+            .values(summary_started_at=func.now())
+            .returning(started_at)
+        )
+        async with self._engine.begin() as connection:
+            claimed: datetime | None = (await connection.execute(query)).scalar_one_or_none()
+        return claimed
+
+    async def finish(
+        self, conversation_id: uuid.UUID, claim: datetime, sections: Sequence[SummarySection]
+    ) -> None:
+        rows = []
+        for section in sections:
+            row_id = uuid.uuid4()
+            body = self._cipher.encrypt(Purpose.SUMMARY, row_id, section.text.encode())
+            rows.append(
+                {
+                    "id": row_id,
+                    "conversation_id": conversation_id,
+                    "from_seq": section.from_seq,
+                    "to_seq": section.to_seq,
+                    "body_encrypted": body.ciphertext,
+                    "key_id": body.key_id,
+                }
+            )
+        async with self._engine.begin() as connection:
+            # Satır kilitlenir. Sohbeti silen istek önce davrandıysa özet yazılmaz.
+            locked = await connection.execute(
+                select(conversations.c.summary_started_at)
+                .where(conversations.c.id == conversation_id, conversations.c.deleted_at.is_(None))
+                .with_for_update()
+            )
+            row = locked.one_or_none()
+            # Ayırmanın süresi dolup başka bir kopya aldıysa bölümleri o yazar.
+            if row is None or row.summary_started_at != claim:
+                return
+            await connection.execute(
+                update(conversations)
+                .where(conversations.c.id == conversation_id)
+                .values(summary_started_at=None)
+            )
+            written = select(func.coalesce(func.max(conversation_summaries.c.to_seq), 0)).where(
+                conversation_summaries.c.conversation_id == conversation_id
+            )
+            last = (await connection.execute(written)).scalar_one()
+            if rows and sections[0].from_seq == last + 1:
+                await connection.execute(insert(conversation_summaries), rows)

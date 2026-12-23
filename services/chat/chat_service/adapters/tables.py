@@ -74,6 +74,8 @@ conversations = Table(
     Column("web_search", Boolean, nullable=False, server_default=true()),
     _timestamp("created_at"),
     _timestamp("updated_at"),
+    # Bir kopya eski bölümü özetliyor, öbürleri beklesin (ADR 0020). İş bitince boşalır.
+    Column("summary_started_at", DateTime(timezone=True)),
     # İkisi birlikte dolar: kullanıcı ne zaman sildi, kalıcı silme ne zaman yapılacak.
     Column("deleted_at", DateTime(timezone=True)),
     Column("purge_after", DateTime(timezone=True)),

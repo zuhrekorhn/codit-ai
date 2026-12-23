@@ -8,6 +8,8 @@ from chat_service.domain.summary import (
     VERBATIM_BYTES,
     SummarySection,
     build_prompt,
+    may_need_summary,
+    sections_to_summarize,
 )
 
 SHORT = "a" * 100
@@ -110,3 +112,59 @@ def test_ozetler_sinirini_asarsa_en_eskisi_gitmez() -> None:
 
     assert summary is not None
     assert (summary[0], summary[-1], "1" in summary) == ("2", "3", False)
+
+
+# Özetlenecek bölümler
+
+
+def _long(name: str = "u", size: int = 40_000) -> Turn:
+    return _turn(name * size, "tamam")
+
+
+def _ranges(turns: list[Turn], sections: list[SummarySection]) -> list[tuple[int, int]]:
+    found = sections_to_summarize(turns, sections)
+    return [(section.from_seq, section.to_seq) for section in found]
+
+
+def test_kisa_sohbette_ozetlenecek_bolum_yoktur() -> None:
+    turns = [_long(size=100_000)] * 3
+
+    assert not may_need_summary(turns)
+    assert _ranges(turns, []) == []
+
+
+def test_son_siralar_aynen_kalir() -> None:
+    # Son iki sıra 66 KB'ı doldurur.
+    assert _ranges([_long()] * 10, []) == [(number, number) for number in range(1, 9)]
+
+
+def test_kisa_siralar_ayni_bolumde_toplanir_dolmayan_bolum_bekler() -> None:
+    # Her sıra 10.005 bayt. Son 7 sıra kalır, 33 sıranın 32'si dörderli bölünür.
+    turns = [_long(size=10_000)] * 40
+
+    assert _ranges(turns, []) == [(start, start + 3) for start in range(1, 33, 4)]
+
+
+def test_ozetlenenlerden_sonrasi_ozetlenir() -> None:
+    done = [_section(1, 2, active=False)]
+
+    # Uzun metinler aynen gittiği için sohbet hâlâ uzundur.
+    assert _ranges([_long()] * 11, done)[0] == (3, 3)
+
+
+def test_hazir_ozetlerle_kisalan_sohbet_yeniden_ozetlenmez() -> None:
+    done = [_section(1, 8, active=False)]
+
+    assert _ranges([_long()] * 10, done) == []
+
+
+def test_bir_seferde_en_fazla_on_iki_bolum_ozetlenir() -> None:
+    assert len(_ranges([_long()] * 30, [])) == 12
+
+
+def test_bolum_cevapsiz_soruyu_da_tasir() -> None:
+    unanswered = Turn(_content("u" * 40_000), (Answer(1, "failed", ()),))
+
+    (first, *_) = sections_to_summarize([unanswered, *[_long()] * 9], [])
+
+    assert [message.role for message in first.messages] == ["user"]

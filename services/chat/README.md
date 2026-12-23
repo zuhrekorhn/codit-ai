@@ -260,6 +260,17 @@ docker run --rm -p 8000:8000 codit-chat
 
 İmaja yalnızca chat'in ve `codit_platform`'un bağımlılıkları girer. Testler, geliştirme araçları ve uv girmez. Servis root olarak değil, `app` kullanıcısıyla çalışır. Docker sağlığı `/health`'ten kontrol eder. CI her PR'da imajı derleyip `/health`'i dener.
 
+## Uzun sohbetin özeti
+
+Sohbet çok uzayınca eski mesajların yerine modele özetleri gider (ADR 0020). Sınırların hepsi `domain/summary.py` dosyasında. Özellik `CHAT_SUMMARIES` ayarıyla açılır. Açıkken de `model`'de `conversation_summary` kuralı yoksa yeni özet çıkmaz.
+
+İki adımı var:
+
+1. Mesaj gelince `application/summarized_history.py` hazır özetleri okur. Sohbet dolduysa onları eski mesajların yerine koyar.
+2. Cevap başladıktan sonra `application/prepare_summaries.py` sohbetin uzayıp uzamadığına bakar. Uzadıysa eski bölümü arka planda özetler, kullanıcı beklemez.
+
+Özet çıkmazsa sohbet tam geçmişle devam eder ve sonraki mesajda yeniden denenir. Servis kapanırken süren özetler kesilir, bitmiş olanlar kaydedilir.
+
 ## Import kuralları
 
 Bu klasördeki `ruff.toml` dosyası diğer servislerin paketlerini yasaklar. Katmanların kuralları `chat_service/<katman>/ruff.toml` dosyalarındadır. Alt klasördeki `ruff.toml`, üstteki yasak listesini devralmaz, onun yerine geçer. Bu yüzden diğer servislerin yasağı her katman dosyasında tekrar yazılıdır. Yeni bir yasak eklerken bütün dosyalara eklenmesi gerekir.

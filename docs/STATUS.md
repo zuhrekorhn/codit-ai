@@ -422,6 +422,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Uzun sohbetin eski bölümünü özetleyen ucu yazdım (#835). Özeti sohbetin modeliyle aynı firmanın modeli çıkarıyor. Özellik panelde bir model seçilene kadar kapalı, yönetici sonradan "Kapat" düğmesiyle de kapatabiliyor. `chat` bu ucu henüz çağırmıyor.
 - `model` sohbetin özetini artık tahmine ve cevaba ekleyebiliyor (#836). Özet ilk sorunun başına alıntı olarak giriyor ve geçmiş kırpılırken kalıyor. #824 bitti. Sırada özeti `chat`'te saklamak var (#825).
 - `chat` uzun sohbetin özetlerini şifreli saklıyor ve sohbet dolunca eski mesajların yerine onları gönderiyor (#825). Uzun metinler ve kodlar özetin yanında aynen gidiyor. Özellik `CHAT_SUMMARIES` ayarıyla kapalı duruyor, özetleri çıkaran arka plan işi henüz yok (#826).
+- Uzayan sohbetin eski bölümünü `chat` artık arka planda özetliyor (#826). Kullanıcı beklemiyor. Aynı bölümü iki kopya iki kez özetlemiyor, silinen sohbete özet yazılmıyor. Ayar hâlâ kapalı. Sırada arayüz var (#827).
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
