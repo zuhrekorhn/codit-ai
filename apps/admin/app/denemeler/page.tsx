@@ -11,7 +11,8 @@ import { istanbulDay, rangeParams, rangeText, readRange, typedRange } from "@/li
 import { isFake } from "@/lib/model-text";
 import { loadModels } from "@/lib/models";
 import { loadTrialUsage } from "@/lib/trial-usage";
-import { spentText } from "@/lib/usage-text";
+import { tokenCountText } from "@/lib/token-count";
+import { shortUsdText } from "@/lib/usage-text";
 
 const TITLE = "Denemeler ve kontroller";
 const HREF = "/denemeler";
@@ -53,10 +54,8 @@ export default async function Page({ searchParams }: PageProps<"/denemeler">) {
     );
   }
   const { trials } = loaded;
-  const total = {
-    total_cost: trials.reduce((sum, trial) => sum + trial.total_cost, 0),
-    unknown_cost_count: trials.reduce((sum, trial) => sum + trial.unknown_cost_count, 0),
-  };
+  const total = trials.reduce((sum, trial) => sum + trial.total_cost, 0);
+  const unknown = trials.reduce((sum, trial) => sum + trial.unknown_cost_count, 0);
   return (
     <Panel
       current={PARENT}
@@ -72,7 +71,15 @@ export default async function Page({ searchParams }: PageProps<"/denemeler">) {
         <p>Bu tarihlerde deneme ya da kontrol yok.</p>
       ) : (
         <>
-          <p className="text-4xl font-semibold tracking-tight">{spentText(total)}</p>
+          <div className="flex flex-col gap-1">
+            {/* Dashboard'daki satırla aynı yazılır. */}
+            <p className="text-4xl font-semibold tracking-tight">{shortUsdText(total)}</p>
+            {unknown > 0 && (
+              <p className="text-sm text-warning">
+                {tokenCountText(unknown)} isteğin tutarı eksik ya da bilinmiyor.
+              </p>
+            )}
+          </div>
           <TrialTables
             trials={trials}
             rangeParams={params}

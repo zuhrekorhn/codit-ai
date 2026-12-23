@@ -63,15 +63,16 @@ test("harcama işe ve ölçüme göre ayrılır, satırlar kayıtları açar", a
   const items = [
     trial({ run_name: "Uzun sohbet", total_cost: 1_500_000_000 }),
     trial({ run_name: "Kısa sohbet", total_cost: 100_000_000 }),
-    trial({ origin: "eval", total_cost: 400_000_000 }),
+    trial({ origin: "eval", total_cost: 400_000_000, unknown_cost_count: 1 }),
   ];
   const excluded = await open(() => Response.json({ items }));
 
   expect(excluded).toEqual(["sahte"]);
   expect(screen.getByText("20,00 $")).toBeDefined();
+  expect(screen.getByText("1 isteğin tutarı eksik ya da bilinmiyor.")).toBeDefined();
   const [scripts, sets] = rowsOf("İşe göre tablosu");
   expect(scripts).toMatch(/^Ölçüm betikleri16,00 \$%8020/);
-  expect(sets).toMatch(/^Soru setleri4,00 \$%20/);
+  expect(sets).toMatch(/^Soru setleriEn az 4,00 \$%20/);
   expect(rowsOf("Ölçüm betikleri tablosu")[0]).toMatch(/^Uzun sohbet15,00 \$%93,8/);
   const link = screen.getByRole("link", { name: "Uzun sohbet" }).getAttribute("href")!;
   const { pathname, searchParams } = new URL(link, "http://panel");
