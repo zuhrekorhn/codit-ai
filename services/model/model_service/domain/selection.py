@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Literal
 
-from model_service.domain.history import ContextTooLongError, messages_to_drop
+from model_service.domain.history import ContextTooLongError, fitted
 from model_service.domain.pricing import (
     TokenPrice,
     affordable_output,
@@ -179,6 +179,7 @@ def estimate(
     limits: AnswerLimits = NO_LIMITS,
     *,
     web_search: bool = False,
+    summary: str | None = None,
 ) -> Estimate:
     """Kuraldaki modellerden kullanılabilenleri seçer ve en kötü durumdaki maliyeti hesaplar.
 
@@ -193,14 +194,15 @@ def estimate(
     if primary.searches:
         fallback = _candidate(rule.fallback, now, web_search=True)
         try:
-            return _estimate(primary, fallback, selection, texts, limits)
+            return _estimate(primary, fallback, selection, texts, limits, summary)
         except CostLimitTooLowError:
             off = "credit"
         except ContextTooLongError:
             off = "unavailable"
         primary = replace(primary, searches=False)
     fallback = _candidate(rule.fallback, now, web_search=False)
-    return replace(_estimate(primary, fallback, selection, texts, limits), web_search_off=off)
+    result = _estimate(primary, fallback, selection, texts, limits, summary)
+    return replace(result, web_search_off=off)
 
 
 def _estimate(
@@ -209,12 +211,12 @@ def _estimate(
     selection: Selection,
     texts: Sequence[str],
     limits: AnswerLimits,
+    summary: str | None,
 ) -> Estimate:
     # Cevap üretilirken de aynı kırpma yapılır (application/create_completion.py). Çağıranın
     # sınırına göre kırpılsaydı girişin uzunluğu cevaba, cevabınki girişe bağlı olurdu.
     room = primary.context_window - primary.max_output_tokens - primary.input_tokens(0)
-    dropped = messages_to_drop(texts, room)
-    input_tokens = estimate_input_tokens(texts[dropped:])
+    input_tokens = estimate_input_tokens(fitted(texts, room, summary))
     wanted = limits.max_output_tokens or primary.max_output_tokens
     max_output = primary.longest_output(input_tokens, wanted, limits.max_cost)
     if max_output is None:
