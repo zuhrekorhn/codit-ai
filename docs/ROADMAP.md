@@ -7,7 +7,7 @@ Her fazın sonunda gösterilebilir bir çıktı olur. Faz numaraları işin konu
 3. **Uçtan uca ilk mesaj.** Giriş ve onay ekranı, chat ve model servisleri, tek model, streaming, durdurma, kullanım olayı, hesap silme işleyicileri, beğeni butonları. Çıktı: giriş yapan kullanıcının sohbet edebildiği ekran, mesajın izi Grafana'da.
 4. **Çoklu model ve katalog.** Admin'den model ekleme ve pasifleştirme, 4 metin modeli, model seçici, yedek modele geçiş, Türkçe eval seti v0. Çıktı: **ilk demo**.
 5. **Kredi ve ücretsiz deneme.** Kredi defteri, rezerv/kesinleştir akışı, ücretsiz ilk mesaj ve kötüye kullanım korumaları, kayıt sonrası sohbetin hesaba bağlanması, staging ve yedekleme. Yöneticiler için iki adımlı giriş de bu fazda (#306): paroladan sonra telefondaki uygulamanın kodu istenecek. Dışarıdan gerçek kullanıcı almadan önce bitmiş olacak.
-6. **Admin analiz paneli.** Model, kullanıcı ve güne göre kullanım, maliyet, hata oranı, alarmlar. Panelde "Yöneticiler" sayfası (#305): yönetici e-postasıyla yeni yönetici ekleyecek ve yetki kaldırabilecek. Son yönetici kendini kaldıramayacak, her değişiklik işlem geçmişine yazılacak. Fiyat tablosu taslağı (para birimi ADR 0006'daki karara göre).
+6. **Admin analiz paneli.** Model, kullanıcı ve güne göre kullanım, maliyet, hata oranı, alarmlar. Panelde "Yöneticiler" sayfası (#305) da bu fazın işi, ama onu alan adından sonraya erteledim. Bu sayfada yönetici e-postasıyla yeni yönetici ekleyecek ve yetki kaldırabilecek. Son yönetici kendini kaldıramayacak, her değişiklik işlem geçmişine yazılacak. Fiyat tablosu taslağı (para birimi ADR 0006'daki karara göre).
 7. **Router v1 ve değerlendirme seti.** "Otomatik" seçeneği, iş türü × zorluk tablosu, genişletilmiş Türkçe eval seti.
 8. **Görsel üretimi.** Asenkron iş akışı, medya depolama, görsel girişi. Önce OpenAI ile başlıyorum, fal.ai sonra eklenecek.
 9. **Ödeme ve fatura.** Sanal POS test ortamı, sonra canlı. e-Arşiv entegrasyonu, mutabakat.
@@ -60,7 +60,7 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
 6. **Panelin kalanı, sonra daha akıllı sohbet** (Faz 6 ve 7). Çıktı: yayından önce açılabilecek bütün menüleri dolu panel ve modeli kendisi seçen sohbet. En büyük adım bu, bu yüzden önce panel maddelerini, sonra sohbet maddelerini bitireceğim.
    - Kodlama, çeviri ve özetlemede yeni sorular ve Terra ile Sol'un ikinci karşılaştırması (#243), soru setinin çalıştırıcısı (#250) ve ekranı olan Model test merkezi.
    - Sağlayıcılar sayfası. Anahtarın açtığı modeller listelenecek, fiyatlar LiteLLM'in herkese açık listesinden dolu gelecek, ben resmi sayfayla karşılaştırıp onaylayacağım. Kayıtlı fiyatlar bu listeyle düzenli karşılaştırılacak ve kendiliğinden güncellenecek. Sistemin emin olamadığı değişiklik bana sorulacak (ADR 0019).
-   - Maliyet, Analitik ve raporlar, Önbellek yönetimi ve Yöneticiler (#305) sayfaları. Önbellek düzeni de (#241) burada.
+   - Maliyet, Analitik ve raporlar ve Önbellek yönetimi sayfaları. Önbellek düzeni de (#241) burada.
    - Uzun sohbeti özetleme, görev türü tahmini (#242), otomatik model seçimi (#51), sohbet başlıklarında arama (#240), mesajların içinde arama (#800) ve sohbete görsel ekleme (Faz 8'in kalanı). Otomatik seçimi açmadan önce tahmini canlıda yalnızca kaydedeceğim, seçimi etkilemeyecek.
    - İki yılı dolan ham kullanım kayıtlarının silinmesi.
 7. **Paketler, ödeme ve yayın** (Faz 5'in kalanı, Faz 9 ve 10, #53 ve #54). Çıktı: dışarıdan kullanıcıya açık ürün.
@@ -71,7 +71,7 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
 
 Bazı işler dışarıdan gelecek bir şeye bağlı, bu yüzden sıraya girmiyor. Gelince araya alacağım:
 
-- **Sunucu ve alan adı hazır olunca:** staging, HTTPS, yedekleme, e-posta ayarı, izleme, alarmlar ve Sistem sağlığı sayfası. Yük denemesini sunucuda tekrarlayacağım. Bunlar bitince servisleri birden çok sunucuda çalıştıracağım ve yoğunlukta kopyaların kendiliğinden artmasını sağlayacağım (#451). Yöneticiler için iki adımlı giriş (#306) ve veri indirme dışarıdan kullanıcı almadan önce bitecek. Bu işlerin listesi #49 ve #50'de. Sunucuyu beklemeden şimdi isteyeceğim. İmajların GitHub'a gönderilmesi sunucu istemiyor, onu önceden hazırlayacağım.
+- **Sunucu ve alan adı hazır olunca:** staging, HTTPS, yedekleme, e-posta ayarı, izleme, alarmlar ve Sistem sağlığı sayfası. Yük denemesini sunucuda tekrarlayacağım. Bunlar bitince servisleri birden çok sunucuda çalıştıracağım ve yoğunlukta kopyaların kendiliğinden artmasını sağlayacağım (#451). Alan adı gelince önce e-posta doğrulamayı (#329), sonra yöneticiler için iki adımlı girişi (#306), ardından Yöneticiler sayfasını (#305) yazacağım. İki adımlı giriş ve veri indirme dışarıdan kullanıcı almadan önce bitecek. Bu işlerin listesi #49 ve #50'de. Sunucuyu beklemeden şimdi isteyeceğim. İmajların GitHub'a gönderilmesi sunucu istemiyor, onu önceden hazırlayacağım.
 - **Alan adı belli olunca, yayından önce:** gerçek Turnstile anahtarı ve yeni misafir sınırları (#331). Şu anki anahtar Cloudflare'in test anahtarı ve kimseyi durdurmuyor. Çerezi silen misafir yeni hak alıyor, onu yalnızca aynı IP'nin günlük 10 ve bütün misafirlerin günlük 200 mesaj sınırı durduruyor. Kalabalık bir ofis 10'a takılacağı için IP sınırını 30'a çıkarmayı düşünüyorum. Yeniden denemeler şu an bu sınırlara sayılmıyor, onu alan adını beklemeden günlük frenle birlikte düzelteceğim (#320).
 - **Claude, Gemini ve DeepSeek anahtarları gelince:** modelleri panelden ekleyeceğim (#244), soru setini onlarda da çalıştıracağım (#245), başka sağlayıcının modeline geçişi bitireceğim (#239) ve ilk demoyu yapacağım (#246). Yedeği bekletmemin nedeni, OpenAI durduğunda başka bir OpenAI modelinin çoğu zaman işe yaramayacak olması.
 
@@ -88,8 +88,8 @@ Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'
 | 3. adım | #14, #316, #317, #318, #319, #320, #321, #322, #323, #325 |
 | 4. adım | #16, #351, #352, #353, #354, #355, #356, #357 |
 | 5. adım | #344, #345, #346 |
-| 6. adım | #240, #241, #242, #243, #250, #305, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358, #800, #804 |
-| 7. adım | #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452 |
+| 6. adım | #240, #241, #242, #243, #250, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358, #800, #804 |
+| 7. adım | #305, #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452 |
 | Sunucu hazır olunca | #326, #327, #328, #341, #342, #451 |
 | Alan adı belli olunca | #331 |
 | Diğer anahtarlar gelince | #239, #244, #245, #246 |
@@ -116,7 +116,7 @@ Yönetim panelde 18 menü istiyor. İçi boş menü açmayacağım, her menü ar
 | Sistem sağlığı | Sunucu hazır olunca | Servislerin ve kuyrukların durumu |
 | API istek kayıtları | 2. adım | Mesaj içeriği görünmez, yalnızca sayılar, süre ve hata |
 | Bildirimler ve alarmlar | Sunucu hazır olunca | Maliyet, hata oranı ve duran servis alarmları |
-| Güvenlik ve yetkiler | 6. adım | Yöneticiler sayfası (#305) |
+| Güvenlik ve yetkiler | 7. adım | Yöneticiler sayfası (#305) |
 | İşlem geçmişi | **Bitti** | Her yeni servisin işlemleri kendi adımında eklenecek |
 
 ### Teknik özellikler

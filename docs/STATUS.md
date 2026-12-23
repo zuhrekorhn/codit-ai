@@ -1,6 +1,6 @@
 # STATUS
 
-Güncelleme: 2026-12-22
+Güncelleme: 2026-12-23
 Faz: 1, 2 ve 3. fazlar bitti. Faz 4 sürüyor (#48). Sprint 2 (14–20 Aralık)
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
@@ -411,7 +411,9 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Kenar çubuğundaki arama artık mesajların içine de bakıyor (#800). Sonuca basınca sohbet o mesajda açılıyor. 250 soruluk bir sohbette masaüstünde ve telefon boyutunda denedim.
 - Mesajların içinde aramanın ucunu yazdım (#812). 10.000 mesaja bakmak en çok 2 saniye sürüyor, bu yüzden ayrı bir indeks açmadım.
 - Uzun sohbette reddedilen mesajın kartı artık mesajın değil sohbetin uzun olduğunu söylüyor (#810).
-- OpenAI anahtarı panelden girildi ve LiteLLM onunla çalışıyor, yeniden başlatıp denedim (#747). `.env` dosyasındaki `OPENAI_API_KEY` satırını sileceğim.
+- OpenAI anahtarı panelden girildi ve LiteLLM onunla çalışıyor, yeniden başlatıp denedim (#747). `.env` dosyasındaki `OPENAI_API_KEY` satırını sildim ve gerçek bir mesajla yeniden denedim. Sağlayıcılar sayfasının bütün işleri bitti (#336, #740).
+- Yöneticiler sayfasını (#305) alan adı alınana kadar erteledim, çünkü yakında ikinci bir yöneticiye ihtiyacım yok. Önce e-posta doğrulamayı (#329), sonra iki adımlı girişi (#306) yapacağım.
+- Panel denemelerinin ve soru setlerinin harcama sınırı kullanıcıların günlük sınırından ayrı olacak. Kullanıcıların sınırına yalnızca yönlendiricinin harcaması eklenecek (#804).
 
 ## Sıradaki adım
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
@@ -419,7 +421,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Diğer üç firmanın anahtarları geldikçe modellerini panelden ekleyeceğim (#244). OpenAI hesabının paneline erişimim yok, bu yüzden harcama sınırını kendi sistemimde tutacağım. Günlük harcama freni artık çalışıyor (#320). Paneldeki "Dene" istekleri bu sınırın dışında.
 - #19'daki soru listelerini ilgili kişilere göndereceğim. API bütçesini de soracağım. Denetim kaydının saklama süresi danışmanın cevabını bekliyor, cevap gelene kadar kayıtları silmeyeceğim.
 - Faz 3 kapanışında açık kalan işleri fazlarına dağıttım. Kredi, misafir denemesi, staging ve izleme ile ilgili olanlar #49'da, eski kullanım kayıtlarının silinmesi #50'de, medya kuyruğu #52'de, yayından önce bakacağım güvenlik işleri #54'te.
-- Yöneticilerle ilgili iki işi plana ekledim. İki adımlı giriş (#306) Faz 5'te, dışarıdan gerçek kullanıcı almadan önce bitecek. Panelde yönetici ekleyip çıkarabileceğim "Yöneticiler" sayfası (#305) Faz 6'da.
+- Yöneticilerle ilgili iki işi plana ekledim. İki adımlı giriş (#306) Faz 5'te, dışarıdan gerçek kullanıcı almadan önce bitecek. Panelde yönetici ekleyip çıkarabileceğim "Yöneticiler" sayfasını (#305) ondan sonra yazacağım.
 
 ## Sonra karar vereceğim konular
 
