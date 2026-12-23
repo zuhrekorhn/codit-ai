@@ -184,6 +184,15 @@ Her sayfa Content-Security-Policy (CSP) başlığıyla gider. Bu başlık taray�
 
 Sayfaya başka bir adresten betik, görsel ya da yazı tipi ekleyeceksem önce o adresi kurallara yazmam gerekir. Yazmazsam tarayıcı onu engeller ve nedenini konsola yazar.
 
+## Mesaja görsel ekleme
+
+1. Görsel "+" menüsünden seçilir ya da kutuya yapıştırılır. Bir mesaja en fazla 5 görsel eklenir.
+2. Tarayıcı görseli önce küçültür (`lib/shrink-image.ts`). Fotoğraf her zaman yeniden çizilir. Yoksa `media-jobs` yön bilgisini sildiği için telefonda çekilen fotoğraf yan dururdu.
+3. Görsel seçilince hemen yüklenir (`lib/use-attachments.ts`). Mesajla yalnızca dosyanın kimliği gider. Yükleme bitmeden Gönder açılmaz.
+4. Gönderilemeyen mesajın görselleri kutuya geri döner ve yeniden yüklenmez.
+5. Görsel eklenmişken "Görsel oluştur" kapalıdır, çünkü yeni görsel yalnızca metinden çiziliyor (ADR 0021).
+6. Misafir görsel ekleyemez, ona kayıt penceresi açılır. Kutudaki metni girişten sonra geri gelir ama kendiliğinden gönderilmez.
+
 ## Sohbetler arasında gezinme
 
 1. Sayfa açılırken sunucu listenin ilk 30 sohbetini okur. Adres bir sohbete aitse onun mesajlarını da okur.

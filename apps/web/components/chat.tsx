@@ -11,6 +11,7 @@ import { keepDraft } from "@/lib/draft";
 import { DEFAULT_IMAGE, useImageEstimates } from "@/lib/image-options";
 import { modelFailedText, rejectedText, searchFailedText } from "@/lib/problem-text";
 import { isSuccessful, type Turn } from "@/lib/turns";
+import { IMAGE_TYPES } from "@/lib/shrink-image";
 import { type ChatEvents, type SavedChat, useChat } from "@/lib/use-chat";
 import { useConversationContext } from "@/lib/use-conversation-context";
 import { useCredits } from "@/lib/use-credits";
@@ -19,6 +20,7 @@ import { type JumpTarget, useJumpToMessage } from "@/lib/use-jump-to-message";
 import { useOlderMessages } from "@/lib/use-older-messages";
 import { useSearchSupport } from "@/lib/use-search-choice";
 
+import { AttachmentTray } from "./attachment-tray";
 import { Composer, isTouchScreen } from "./composer";
 import { ContextRing } from "./context-ring";
 import { ImageChips, ImageEstimate, SearchOffChip, ToolsMenu } from "./image-mode";
@@ -74,9 +76,11 @@ export function Chat(props: Props) {
   const needsSignup =
     isGuest && ["trial_exhausted", "membership_required"].includes(rejected?.code ?? "");
   const [isSignupClosed, setIsSignupClosed] = useState(false);
-  // Görsel modunu açmak isteyen misafire kayıt penceresi açılır.
-  const [isImageSignupOpen, setIsImageSignupOpen] = useState(false);
-  const { image, setImage, search } = chat;
+  // Görsel modunu açmak ya da görsel eklemek isteyen misafire kayıt penceresi açılır.
+  const [signupReason, setSignupReason] = useState<"image" | "attach" | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { image, setImage, search, attachments } = chat;
+  const hasImages = attachments.items.length > 0;
   const searchSupport = useSearchSupport(chat.model.modelId);
   const hasSearch = !isGuest && searchSupport !== "hidden";
   // Yeni sohbetin kimliği gelene kadar seçimleri kaydedecek yer yok.
@@ -103,6 +107,14 @@ export function Chat(props: Props) {
     summarizedTo === null
       ? undefined
       : (memory.gatheredAfter ?? turns.find((turn) => turn.seq === summarizedTo)?.key);
+
+  function attach(files: File[]) {
+    if (isGuest) return setSignupReason("attach");
+    // Eklenen görselle yeni görsel çizilmez, iki mod birlikte açık kalmaz.
+    setImage(null);
+    attachments.add(files);
+    inputRef.current?.focus();
+  }
 
   // Yazılan metin de yeni sohbete taşınır.
   function moveToNewChat(key: string) {
@@ -238,8 +250,25 @@ export function Chat(props: Props) {
           </p>
         )}
         {!rejected && <ClosedModelNote modelId={chat.model.modelId} />}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={IMAGE_TYPES.join()}
+          multiple
+          hidden
+          aria-label="Fotoğraf seç"
+          onChange={(event) => {
+            attach([...(event.target.files ?? [])]);
+            // Aynı dosya kaldırılıp yeniden seçilebilsin.
+            event.target.value = "";
+          }}
+        />
         <Composer
           inputRef={inputRef}
+          attachments={<AttachmentTray {...attachments} onRemove={attachments.remove} />}
+          hasImages={hasImages}
+          isBlocked={attachments.isUploading || attachments.hasFailed}
+          onPasteFiles={attach}
           value={draft}
           onChange={setDraft}
           isBusy={isBusy}
@@ -252,7 +281,11 @@ export function Chat(props: Props) {
             ) : (
               <>
                 <ToolsMenu
-                  onImage={() => (isGuest ? setIsImageSignupOpen(true) : setImage(DEFAULT_IMAGE))}
+                  onAttach={() =>
+                    isGuest ? setSignupReason("attach") : fileInputRef.current?.click()
+                  }
+                  onImage={() => (isGuest ? setSignupReason("image") : setImage(DEFAULT_IMAGE))}
+                  hasImages={hasImages}
                   search={
                     hasSearch
                       ? {
@@ -339,9 +372,10 @@ export function Chat(props: Props) {
       )}
       {isGuest && (
         <SignupDialog
-          reason="image"
-          isOpen={isImageSignupOpen}
-          onClose={() => setIsImageSignupOpen(false)}
+          reason={signupReason ?? "attach"}
+          isOpen={signupReason !== null}
+          onClose={() => setSignupReason(null)}
+          unsent={draft}
         />
       )}
     </>

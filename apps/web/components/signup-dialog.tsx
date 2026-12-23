@@ -1,5 +1,5 @@
-// Ücretsiz hakkı biten ya da görsel isteyen misafire açılan pencere. Yazıp gönderdiği mesaj girişten
-// sonra gönderilir. "+" menüsünden görsel isteyenin henüz mesajı yoktur.
+// Ücretsiz hakkı biten, görsel isteyen ya da görsel eklemek isteyen misafire açılan pencere. Yazıp
+// gönderdiği mesaj girişten sonra gönderilir. Göndermediği metin yalnızca kutuya geri yazılır.
 import { useRef } from "react";
 
 import { Button } from "@codit/ui/components/button";
@@ -8,11 +8,13 @@ import { Dialog, DialogClose, DialogContent } from "@codit/ui/components/dialog"
 import { saveDraft } from "@/lib/draft";
 
 type Props = {
-  reason: "trial" | "image";
+  reason: "trial" | "image" | "attach";
   isOpen: boolean;
   onClose: () => void;
   // Gönderilemeyen mesaj. Yoksa misafir görseli "+" menüsünden istedi.
   draft?: { id: string; text: string };
+  // Kutuda duran, gönderilmemiş metin.
+  unsent?: string;
 };
 
 const TRIAL = {
@@ -24,15 +26,23 @@ const IMAGE = {
   title: "Görsel oluşturmak için üye ol",
   description: "Görseller üyelere açık. Üye olunca bu sohbet hesabına eklenir.",
 };
+const ATTACH = {
+  title: "Fotoğraf eklemek için üye ol",
+  description:
+    "Fotoğraf ekleme üyelere açık. Üye olunca bu sohbet hesabına eklenir, yazdığın metin de kutuda kalır.",
+};
 const WRITTEN_IMAGE = {
   ...IMAGE,
   description: "Görseller üyelere açık. Üye olunca mesajın gönderilir ve görselin oluşturulur.",
 };
 
-export function SignupDialog({ reason, isOpen, onClose, draft }: Props) {
+export function SignupDialog({ reason, isOpen, onClose, draft, unsent }: Props) {
   const signup = useRef<HTMLAnchorElement>(null);
-  const save = () => draft && saveDraft(draft.id, draft.text);
-  const texts = reason === "trial" ? TRIAL : draft ? WRITTEN_IMAGE : IMAGE;
+  function save() {
+    if (draft) saveDraft(draft.id, draft.text);
+    else if (unsent) saveDraft(crypto.randomUUID(), unsent);
+  }
+  const texts = { trial: TRIAL, attach: ATTACH, image: draft ? WRITTEN_IMAGE : IMAGE }[reason];
   const taslak = draft ? `taslak=${draft.id}` : "";
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
