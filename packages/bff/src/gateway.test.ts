@@ -44,9 +44,9 @@ test("ziyaretçinin IP'si servise giden isteğe yazılır", async () => {
   expect(send.mock.calls.at(-1)![0].headers.get("x-forwarded-for")).toBe("203.0.113.7");
 });
 
-function relay(path: string) {
+function relay(path: string, init?: RequestInit) {
   const names = { appUrl: "APP_URL", sessionSecret: "SECRET", clientSecret: "CLIENT_SECRET" };
-  const request = new Request(`http://localhost:3000/api${path}`);
+  const request = new Request(`http://localhost:3000/api${path}`, init);
   return createGateway(createConfig(names)).relay(request, "token");
 }
 
@@ -75,4 +75,27 @@ test("akan cevabın önbellek başlığı servisten alınmaz", async () => {
   const response = await relay("/v1/workspaces/w1/conversations");
 
   expect(response.headers.get("cache-control")).toBe("no-store, no-transform");
+});
+
+test("yüklenen görselin baytları değişmeden iletilir", async () => {
+  // Bu baytlar geçerli bir metin değildir. Metin gibi okunsaydı değişirlerdi.
+  const body = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0x80]);
+  const relayed = vi.fn<typeof fetch>(async () => Response.json({}, { status: 201 }));
+  vi.stubGlobal("fetch", relayed);
+
+  await relay("/v1/workspaces/w1/files", { method: "POST", body });
+
+  expect(new Uint8Array(relayed.mock.calls[0]![1]!.body as ArrayBuffer)).toEqual(body);
+});
+
+test("çok büyük gövde servise iletilmez", async () => {
+  const relayed = vi.fn();
+  vi.stubGlobal("fetch", relayed);
+  const body = new Uint8Array(6 * 1024 * 1024 + 1);
+
+  const response = await relay("/v1/workspaces/w1/files", { method: "POST", body });
+
+  expect(response.status).toBe(413);
+  expect(await response.json()).toMatchObject({ code: "file_too_large" });
+  expect(relayed).not.toHaveBeenCalled();
 });
