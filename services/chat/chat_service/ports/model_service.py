@@ -41,6 +41,8 @@ class ModelService(AnswerSpendings, Protocol):
         max_cost: int | None = None,
         task: TaskGuess = NO_GUESS,
         summary: str | None = None,
+        earlier_task_types: Sequence[str | None] = (),
+        ignore_task_rules: bool = False,
     ) -> Estimate:
         """Modeli seçtirir ve en yüksek maliyeti öğrenir. preference None ise misafirin cevabıdır,
         modeli ücretsiz denemenin kuralı seçer. Misafirin cevabında web araması hep istenir.
@@ -50,6 +52,9 @@ class ModelService(AnswerSpendings, Protocol):
 
         task sorunun görev türüdür, seçimle birlikte kaydedilir. summary, messages'tan önceki
         bölümün özetidir ve maliyete girer.
+
+        earlier_task_types sohbetteki önceki soruların türleridir, eskiden yeniye. model bunlara
+        bakarak sohbette aynı modeli kullanır. ignore_task_rules true ise genel kural kullanılır.
 
         ModelNotAvailableError, ModelCannotSeeImagesError, ContextTooLongError ya da
         CostLimitTooLowError verebilir.

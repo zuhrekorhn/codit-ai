@@ -136,6 +136,8 @@ async def test_tahmin_secimi_ve_tutari_getirir() -> None:
         max_cost=700,
         task=TaskGuess("coding", "llm-v1/gpt-6-luna/low"),
         summary="Logo yeşil.",
+        earlier_task_types=[None, "math"],
+        ignore_task_rules=True,
     )
 
     assert estimate == Estimate(900, 4096, SELECTION)
@@ -151,6 +153,8 @@ async def test_tahmin_secimi_ve_tutari_getirir() -> None:
         "web_search": True,
         "task_type": "coding",
         "classifier_version": "llm-v1/gpt-6-luna/low",
+        "earlier_task_types": [None, "math"],
+        "ignore_task_rules": True,
     }
 
 

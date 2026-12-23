@@ -188,7 +188,7 @@ Kullanıcı görseli "+" menüsünü açmadan, sohbete yazarak da isteyebilir (A
 - Görsel istendiyse metin cevabı başlamaz. Uç, yukarıdaki görsel sırasını çalıştırır ve akış yerine bekleyen görsel mesajını `201` ile döner. Hız sınırını ikinci kez saymam.
 - Görsel modeline kullanıcının mesajı değil, `model`'in yazdığı tarif gider. Tarifi görsel cevabının içerik satırında şifreli saklarım. API'de dönmem, yeniden oluşturma ve sonraki mesajların geçmişi onu kullanır.
 - Ayar sohbetteki son görselinkidir. Sohbette görsel yoksa kare ve orta kalitedir.
-- Aynı cevapta mesajın görev türü de gelir (kod, çeviri, özet gibi). Türü tahmin isteğiyle `model`'e geri gönderirim, cevabın satırına ve olayına yazılır. Hangi modelin cevap vereceğini değiştirmez (#348). Yeniden üretilen cevap, sorunun kayıtlı türünü devralır.
+- Aynı cevapta mesajın görev türü de gelir (kod, çeviri, özet gibi). Türü tahmin isteğiyle `model`'e geri gönderirim, cevabın satırına ve olayına yazılır. Sohbetteki önceki soruların kayıtlı türlerini de gönderirim. `model` bunlara bakıp türün kuralını uygular ve sohbette aynı modeli kullanmayı sürdürür (#349). Yeniden üretilen cevap, sorunun kayıtlı türünü devralır ama tür kuralına bakılmaz, genel model cevaplar.
 - Yeniden üretmede bu soruyu sormam. Metin cevabı metin olarak, görsel aynı tarifle yeniden oluşur.
 - Misafire görsel oluşturmam. İsteği `403 membership_required` alır, hiçbir şey kaydetmem ve ücretsiz hakkı düşmez.
 
