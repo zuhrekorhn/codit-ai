@@ -9,7 +9,7 @@ Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE)
 sohbetler, mesajlar, mesaj içerikleri (şifreli), görsel cevaplarının dosya kimlikleri, beğeniler, outbox, işlenmiş olaylar, silinmiş hesapların listesi. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
 
 ## Yayınladığı olaylar
-message.completed, message.failed, conversation.purged
+message.completed, message.failed, conversation.purged, conversation.files_attached
 
 ## Dinlediği olaylar
 user.registered (anonim sohbeti yeni hesaba bağlamak için), media.completed ve media.failed (görsel ve video cevabını mesaja bağlamak için), user.deleted (sohbetleri silmek için)
@@ -129,6 +129,10 @@ Ayar `account`'takiyle aynı olmalı. `compose.yaml`'da değer tek yerde yazıyo
 
 Kullanıcının mesajına eklediği görselin kendisi `media-jobs`'tadır. `chat` onu cevaptan hemen önce okur ve `model`'e verir (`application/load_images.py`, ADR 0021).
 
+- `chat` kredi ayırmadan önce görsellerin eklenebilir olduğunu `media-jobs`'a sorar. Biri eklenemezse istek `422 image_not_available` alır, `media-jobs` cevap vermezse `503`. Hiçbir satır yazılmaz.
+- Mesaj yazılırken `conversation.files_attached` olayı da aynı transaction'da yazılır. `media-jobs` görseli bu olayla sohbete bağlar (`adapters/attached_images.py`).
+- Görselli mesajda yeni görsel çizilmez. Yönlendirici yalnızca metni ve görselin yerindeki notu görür.
+- Elle seçilen model görsel okuyamıyorsa istek `422 model_cannot_see_images` alır.
 - Bir istekte en fazla 10 görsel gider. Sınır aşılınca en eski 5'inin yerine not geçer (`domain/history.py`).
 - Okuma en fazla 10 saniye sürer. Okunamayan görsel cevabı durdurmaz, modele yerine not gider ve log'a `media.file_not_read` yazılır.
 - Görseller cevap bitene kadar bellekte durur. Bu yüzden toplamları 20 MB'ı aşamaz ve bir kopya aynı anda en fazla 20 görselli cevap üretir. Fazlası `503` alır.

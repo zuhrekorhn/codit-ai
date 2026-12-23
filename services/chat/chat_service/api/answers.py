@@ -16,7 +16,7 @@ from chat_service.api.answer_streams import (
     RESPONSES,
     Events,
     IdempotencyKey,
-    SendMessageBody,
+    MemberMessageBody,
     answer_problems,
     prepared,
     ready_answer,
@@ -41,7 +41,7 @@ IMAGE_ANSWER: dict[int | str, dict[str, Any]] = {
 }
 
 
-class StartConversationBody(SendMessageBody):
+class StartConversationBody(MemberMessageBody):
     selection_mode: Literal["auto", "manual"] = "auto"
     selected_model_id: uuid.UUID | None = None
     web_search: bool = True
@@ -70,7 +70,9 @@ def answers_router(
         content, preference = body.to_content(), body.preference()
         try:
             started = await prepared(
-                read, access, send.start_conversation(access, content, preference, key)
+                read,
+                access,
+                send.start_conversation(access, content, preference, key, body.file_ids()),
             )
         except ImageRequestedError as wanted:
             sending = send_image.start_conversation(
@@ -83,7 +85,7 @@ def answers_router(
     async def sent_message(
         access: ConsentedAccess,
         conversation_id: uuid.UUID,
-        body: SendMessageBody,
+        body: MemberMessageBody,
         idempotency_key: IdempotencyKey,
     ) -> AsyncIterator[Events]:
         ids = [access.workspace_id, conversation_id]
@@ -91,7 +93,9 @@ def answers_router(
         content = body.to_content()
         try:
             started = await prepared(
-                read, access, send.add_message(access, conversation_id, content, key)
+                read,
+                access,
+                send.add_message(access, conversation_id, content, key, body.file_ids()),
             )
         except ImageRequestedError as wanted:
             sending = send_image.add_message(
