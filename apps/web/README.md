@@ -180,6 +180,7 @@ Her sayfa Content-Security-Policy (CSP) başlığıyla gider. Bu başlık taray�
 4. Formlar yalnızca bize ve Keycloak'a gider. Keycloak'ın adresi gerekiyor, çünkü hesap silme formu kullanıcıyı parola için oraya yönlendirebiliyor.
 5. Stil için kural daha gevşek. Açılan pencereler sayfaya kendi stilini ekliyor, tablolar da hizayı stille veriyor. Stil kod çalıştıramaz ve başka bir adresten bir şey yükleyemez, bu yüzden bunu kabul ettim.
 6. Geliştirme modunda `eval` açıktır, çünkü React hataları gösterirken onu kullanıyor. Canlıda kapalıdır.
+7. Görsel yalnızca bizim adresimizden ve `blob:` adresinden gelir. `blob:` tarayıcının kendi belleğindeki dosyadır. Kullanıcının eklediği görsel yüklenmeden önce onunla gösterilir.
 
 Sayfaya başka bir adresten betik, görsel ya da yazı tipi ekleyeceksem önce o adresi kurallara yazmam gerekir. Yazmazsam tarayıcı onu engeller ve nedenini konsola yazar.
 

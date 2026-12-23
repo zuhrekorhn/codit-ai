@@ -92,8 +92,8 @@ test("sayfa başka bir sitenin içine gömülemez", async () => {
   const rules = rulesOf(response.headers.get("content-security-policy"));
 
   expect(rules["frame-ancestors"]).toEqual(["'none'"]);
-  // Görseller default-src'ye uyar, yalnızca bizden gelir. blob: yalnızca panelde açık.
-  expect(rules["img-src"]).toBeUndefined();
+  // Görsel yalnızca bizden ve tarayıcının kendi önizlemesinden gelir.
+  expect(rules["img-src"]).toEqual(["'self'", "blob:"]);
 });
 
 test("yalnızca o isteğin nonce'unu taşıyan betik çalışır", async () => {

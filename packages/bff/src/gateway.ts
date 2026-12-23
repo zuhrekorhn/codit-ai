@@ -2,6 +2,7 @@
 import { createApiClient } from "@codit/api-client";
 
 import type { Config } from "./config";
+import { problem } from "./problem";
 import { isVisitorIpKnown, visitorIp } from "./visitor-ip";
 
 const TIMEOUT_MS = 5000;
@@ -11,6 +12,8 @@ const TEMPORARY = [502, 503, 504];
 
 // chat, cevap akmaya başlamadan önce model'i ve billing'i tekrar denemeleriyle çağırır.
 const FIRST_BYTE_TIMEOUT_MS = 30_000;
+// Gövde belleğe alınır. Servisin kabul ettiği en büyük gövde 5 MB'lık bir görseldir.
+const MAX_BODY_BYTES = 6 * 1024 * 1024;
 const RELAYED_HEADERS = ["accept", "content-type", "idempotency-key"];
 // Görsel dosyasının cevabındaki başlıklar olduğu gibi tarayıcıya gider: indirme adı, güvenlik
 // başlıkları ve 5 dakikalık özel önbellek (services/media-jobs/README.md).
@@ -44,6 +47,8 @@ export function createGateway(config: Config) {
       if (value) headers.set(name, value);
     }
     addVisitorIp(headers, request.headers);
+    const body = request.method === "GET" ? undefined : await readBody(request);
+    if (body === null) return problem(413, "file_too_large");
 
     // Süre yalnızca cevap başlayana kadar işler, akan cevap dakikalarca sürebilir.
     const waiting = new AbortController();
@@ -52,7 +57,7 @@ export function createGateway(config: Config) {
       const response = await fetch(config.gatewayUrl() + pathname.replace(/^\/api/, "") + search, {
         method: request.method,
         headers,
-        body: request.method === "GET" ? undefined : await request.text(),
+        body,
         signal: AbortSignal.any([request.signal, waiting.signal]),
         cache: "no-store",
       });
@@ -70,6 +75,23 @@ export function createGateway(config: Config) {
   }
 
   return { gatewayClient, relay };
+}
+
+// Baytlar olduğu gibi okunur, metne çevrilseydi görsel bozulurdu. Sınırı aşan gövdenin kalanı
+// okunmaz, null döner.
+async function readBody(request: Request) {
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  const reader = request.body?.getReader();
+  for (let part = await reader?.read(); part?.value; part = await reader?.read()) {
+    size += part.value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader?.cancel();
+      return null;
+    }
+    chunks.push(part.value);
+  }
+  return new Blob(chunks);
 }
 
 function fileHeaders(type: string, source: Headers) {

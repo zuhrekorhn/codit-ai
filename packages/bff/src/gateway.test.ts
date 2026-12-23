@@ -76,3 +76,37 @@ test("akan cevabın önbellek başlığı servisten alınmaz", async () => {
 
   expect(response.headers.get("cache-control")).toBe("no-store, no-transform");
 });
+
+function upload(body: Uint8Array<ArrayBuffer>) {
+  const names = { appUrl: "APP_URL", sessionSecret: "SECRET", clientSecret: "CLIENT_SECRET" };
+  const request = new Request("http://localhost:3000/api/v1/workspaces/w1/files", {
+    method: "POST",
+    headers: { "content-type": "image/png" },
+    body,
+  });
+  return createGateway(createConfig(names)).relay(request, "token");
+}
+
+test("yüklenen görselin baytları değişmeden servise gider", async () => {
+  // Bu baytlar geçerli bir metin değil.
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00, 0xfe]);
+  let received: Request | undefined;
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    received = new Request(url, init);
+    return Response.json({ file_id: "f1" }, { status: 201 });
+  });
+
+  const response = await upload(png);
+
+  expect(response.status).toBe(201);
+  expect(received?.headers.get("content-type")).toBe("image/png");
+  expect(new Uint8Array(await received!.arrayBuffer())).toEqual(png);
+});
+
+test("çok büyük gövde servise gitmeden reddedilir", async () => {
+  const response = await upload(new Uint8Array(6 * 1024 * 1024 + 1));
+
+  expect(response.status).toBe(413);
+  expect(await response.json()).toMatchObject({ code: "file_too_large" });
+  expect(send).not.toHaveBeenCalled();
+});
