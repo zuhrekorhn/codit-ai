@@ -23,6 +23,9 @@ user.deleted. Silinen alanın dosyaları olay gelince okunamaz olur, iş kayıtl
 | `POST /internal/jobs/cancel` | `chat` | Başlamamış işi kapatır, ayrılan yeri geri verir. |
 | `GET /internal/jobs/by-message/{message_id}` | `chat` | İşin son halini döner. |
 | `GET /internal/conversations` | `chat` | Son işi verilen tarihten eski görselli sohbetleri döner. chat günde bir kendi sohbetleriyle karşılaştırır. |
+| `POST /internal/files/check` | `chat` | Yüklenen görsellerden mesaja eklenebilenleri döner. |
+| `GET /internal/workspaces/{ws}/files/{id}/content` | `chat` | Görselin baytlarını döner, `chat` onları modele gönderir. |
+| `POST /v1/workspaces/{ws}/files` | tarayıcı (gateway'den) | Mesaja eklenecek görseli yükler. |
 | `GET /v1/workspaces/{ws}/files/{id}/content` | tarayıcı (gateway'den) | Görseli şifresi çözülmüş olarak döner. Başka çalışma alanına 404. |
 | `GET /v1/workspaces/{ws}/media/estimate` | tarayıcı (gateway'den) | Seçilen oran ve kalitenin yaklaşık kredisini ve açılabilecek en büyük rezervi döner. Başka çalışma alanına 404. |
 
@@ -32,6 +35,12 @@ Yaklaşık krediyi bulmak için tutarı `model`'e sordum, krediye çevirmeyi `bi
 
 Görseli isteği alan API süreci üretir, çünkü metin yalnızca o görevin belleğinde durur. `media-jobs-worker` görsel üretmez. Olayları gönderir, hesap ve sohbet silme olaylarını dinler, yarıda kalan işleri süpürür, silinen dosyaları ve eski kayıtları siler.
 
+## Görsel yükleme
+
+Kullanıcı mesajına eklediği görseli önce buraya yükler (ADR 0021). JPEG, PNG ve WebP kabul edilir. Dosya en fazla 5 MB, kenarı en fazla 4096 piksel olabilir. Türü dosyanın baytlarından anlarım, isteğin başlığına güvenmem. Konum, cihaz ve tarih gibi gizli bilgileri siler, görseli şifreleyip saklarım.
+
+Yüklemek için zorunlu onaylar gerekir. Bir çalışma alanı saatte en fazla 60 görsel yükleyebilir. Mesajla gönderilen görsele sohbetinin kimliği yazılır ve görsel o sohbetle birlikte silinir. Gönderilmeyen görsel 24 saat sonra silinir. `chat` 12 saatten eski görseli mesaja eklemez, çünkü bağlama olayı gecikirse görsel silinebilir.
+
 ## Ayarlar
 
 Hepsi `compose.yaml`'da. Değiştirmek istediklerim `.env`'de:
@@ -40,6 +49,7 @@ Hepsi `compose.yaml`'da. Değiştirmek istediklerim `.env`'de:
 | --- | --- | --- |
 | `LITELLM_URL` | yok | Görsellerin istendiği LiteLLM. Compose'da `http://litellm:4000`. |
 | `LITELLM_MEDIA_JOBS_KEY` | yok | LiteLLM'in anahtarı, yalnızca görsel ucuna ulaşabilir (ADR 0010). `.env`'den gelir. |
+| `REQUIRED_CONSENTS` | yok | Görsel yüklemek için gereken onaylar. `account` ve `chat` ile aynı liste, `compose.yaml`'dan gelir. |
 | `MEDIA_JOBS_MAX_RUNNING` | 10 | Bir süreçte aynı anda üretilen görsel. Fazlası 503 alır. |
 | `MEDIA_JOBS_MAX_OPEN_JOBS` | 50 | Bütün kopyalarda açık iş. Fazlası 503 alır. |
 | `MEDIA_JOBS_MAX_DOWNLOADS` | 12 | Bir süreçte aynı anda indirilen dosya. |
