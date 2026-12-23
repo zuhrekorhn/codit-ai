@@ -166,7 +166,11 @@ def searches(model: CatalogModel, prices: Iterable[TokenPrice]) -> bool:
 
 def sees(model: CatalogModel) -> bool:
     """Model görsel okuyabilir mi? Görselin tutarını bilmediğim firmada okuyamaz sayılır."""
-    return model.has_vision and model.provider in MEASURED_IMAGE_PROVIDERS
+    return reads_images(model.provider, has_vision=model.has_vision)
+
+
+def reads_images(provider: str, *, has_vision: bool) -> bool:
+    return has_vision and provider in MEASURED_IMAGE_PROVIDERS
 
 
 def _for_images(rule: RoutingRule, messages: Sequence[ChatMessage]) -> RoutingRule:

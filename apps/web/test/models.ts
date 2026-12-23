@@ -12,6 +12,7 @@ export function testModel(id: string, display_name: string): ModelSummary {
     kind: "text",
     capabilities: [],
     context_window: 1000,
+    can_see_images: false,
   };
 }
 

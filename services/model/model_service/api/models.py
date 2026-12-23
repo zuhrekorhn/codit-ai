@@ -24,6 +24,7 @@ class ModelSummaryBody(BaseModel):
     kind: ModelKind
     capabilities: list[str]
     context_window: int | None
+    can_see_images: bool
 
 
 class ModelListBody(BaseModel):
