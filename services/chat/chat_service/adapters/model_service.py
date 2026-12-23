@@ -4,10 +4,11 @@ Cevap SSE ile akar: "event: delta" satırını "data: {...}" satırı izler, ola
 İki nokta ile başlayan satır (": ping") yalnızca bağlantıyı açık tutar.
 """
 
+import base64
 import dataclasses
 import logging
 import uuid
-from collections.abc import AsyncGenerator, AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Mapping, Sequence
 from typing import Any, Literal
 
 import httpx2
@@ -24,6 +25,7 @@ from chat_service.domain.completion import (
     CostLimitTooLowError,
     Estimate,
     FinishReason,
+    LoadedImage,
     ModelNotAvailableError,
     SearchOff,
     SearchProgress,
@@ -32,7 +34,7 @@ from chat_service.domain.completion import (
 )
 from chat_service.domain.content import WebSource
 from chat_service.domain.conversation import ModelPreference, Selection
-from chat_service.domain.history import HistoryMessage
+from chat_service.domain.history import AttachedImage, HistoryMessage
 from chat_service.domain.route import NO_GUESS, TaskGuess
 from chat_service.ports.model_service import SpendingUnavailableError
 
@@ -280,14 +282,31 @@ def _text(value: uuid.UUID | None) -> str | None:
     return None if value is None else str(value)
 
 
-def messages_json(messages: Sequence[HistoryMessage]) -> list[dict[str, Any]]:
+def messages_json(
+    messages: Sequence[HistoryMessage], images: Mapping[uuid.UUID, LoadedImage] | None = None
+) -> list[dict[str, Any]]:
+    """images'ta olmayan görselin yalnızca ölçüsü gider. Tahminde hiçbiri yoktur."""
+    loaded = images or {}
     return [
         {
             "role": message.role,
-            "content": [{"type": "text", "text": part.text} for part in message.content],
+            "content": [
+                *(_image_json(image, loaded.get(image.file_id)) for image in message.attached),
+                *({"type": "text", "text": part.text} for part in message.content),
+            ],
         }
         for message in messages
     ]
+
+
+def _image_json(image: AttachedImage, loaded: LoadedImage | None) -> dict[str, Any]:
+    return {
+        "type": "image",
+        "width": image.width,
+        "height": image.height,
+        "content_type": None if loaded is None else loaded.content_type,
+        "data": None if loaded is None else base64.b64encode(loaded.content).decode(),
+    }
 
 
 def _completion_json(request: CompletionRequest) -> dict[str, Any]:
@@ -295,7 +314,7 @@ def _completion_json(request: CompletionRequest) -> dict[str, Any]:
     selection = _Selection(selection_mode=fields.pop("mode"), **fields)
     return {
         "message_id": str(request.answer_id),
-        "messages": messages_json(request.messages),
+        "messages": messages_json(request.messages, request.images),
         "summary": request.summary,
         "selection": selection.model_dump(mode="json"),
         "max_output_tokens": request.max_output_tokens,

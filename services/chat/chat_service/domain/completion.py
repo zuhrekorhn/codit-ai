@@ -2,6 +2,7 @@
 
 import dataclasses
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal, Self
@@ -61,6 +62,14 @@ class CompletionRequest:
     deadline_at: datetime
     # messages'tan önceki bölümün özeti (ADR 0020). Tahmindekiyle aynıdır.
     summary: str | None = None
+    # Görsellerin okunacağı çalışma alanı. Misafirde None, onun görseli olmaz.
+    workspace_id: uuid.UUID | None = None
+    # Okunabilen görseller, dosya kimliğine göre. Cevaptan hemen önce dolar.
+    images: Mapping[uuid.UUID, LoadedImage] = field(default_factory=dict, repr=False)
+
+    @property
+    def has_images(self) -> bool:
+        return any(message.attached for message in self.messages)
 
 
 @dataclass(frozen=True)

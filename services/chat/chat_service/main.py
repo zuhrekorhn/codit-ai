@@ -29,6 +29,7 @@ from chat_service.adapters.conversation_summaries import SqlConversationSummarie
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.env_master_key import EnvMasterKey
+from chat_service.adapters.media_jobs_files import HttpAttachedFiles
 from chat_service.adapters.media_jobs_images import HttpImageJobs
 from chat_service.adapters.message_ratings import SqlMessageRatings
 from chat_service.adapters.message_router import HttpMessageRouter
@@ -56,6 +57,7 @@ from chat_service.application.answer_producer import AnswerProducers, ProducerLi
 from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.claim_conversations import ClaimConversations
 from chat_service.application.conversation_context import ConversationContext
+from chat_service.application.load_images import LoadImages
 from chat_service.application.manage_conversations import ManageConversations
 from chat_service.application.prepare_summaries import PrepareSummaries
 from chat_service.application.rate_answer import RateAnswer
@@ -129,7 +131,12 @@ def create_app(
     )
     answers = SqlAnswerRepository(engine, cipher)
     limits = limits or ProducerLimits(max_answers=settings.max_answers)
-    producers = AnswerProducers(model_service, answers, limits)
+    # Okunamayan görseller görsel oluşturan istemcinin devresini açmasın diye ayrıdır.
+    media_files = ServiceClient(
+        "media-jobs", str(settings.media_jobs_url), auth=token, transport=transport
+    )
+    load_images = LoadImages(HttpAttachedFiles(media_files))
+    producers = AnswerProducers(model_service, answers, load_images, limits)
     search_limit = title_search_limit(settings.redis_url.get_secret_value())
     message_searches = message_search_limit(settings.redis_url.get_secret_value())
     answer_limit = RedisAnswerLimit(
@@ -175,6 +182,7 @@ def create_app(
             await billing.aclose()
             await billing_cancels.aclose()
             await media_jobs.aclose()
+            await media_files.aclose()
             await keycloak.aclose()
             await engine.dispose()
 

@@ -4,10 +4,11 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from contextlib import aclosing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from chat_service.application.answer_stream import AnswerStream
 from chat_service.application.cancel_answer import CancellationWatch
+from chat_service.application.load_images import LoadImages
 from chat_service.domain.completion import (
     AnswerDone,
     AnswerFailed,
@@ -31,6 +32,9 @@ class ProducerLimits:
     """Süreler saniyedir."""
 
     max_answers: int = 200
+    # Görselli cevap bunların içindedir. Görseller cevap bitene kadar bellekte durur ve bir cevap
+    # en fazla yaklaşık 75 MB tutar, bu yüzden sayısı ayrıca sınırlıdır.
+    max_image_answers: int = 20
     # Yavaş izleyici bu kadar parça geride kalınca bırakılır.
     max_waiting_events: int = 1000
     # model cevabı 5 dakikada kendisi keser. Bu sınır model susmazsa devreye girer. Bekçi görev
@@ -73,11 +77,13 @@ class _Producer:
         self,
         model: ModelService,
         answers: AnswerRepository,
+        load_images: LoadImages,
         limits: ProducerLimits,
         request: CompletionRequest,
     ) -> None:
         self._model = model
         self._answers = answers
+        self._load_images = load_images
         self._limits = limits
         self._request = request
         self._text: list[str] = []
@@ -136,8 +142,9 @@ class _Producer:
         return self._timeout is not None and self._timeout.expired()
 
     async def _read_model(self) -> None:
+        request = await self._with_images()
         self._requested = True
-        async with aclosing(self._model.complete(self._request)) as events:
+        async with aclosing(self._model.complete(request)) as events:
             async for event in events:
                 if isinstance(event, AnswerDone | AnswerFailed):
                     self._result = event
@@ -149,6 +156,13 @@ class _Producer:
                 if isinstance(event, TextChunk):
                     self._text.append(event.text)
                 self.stream.publish(event)
+
+    async def _with_images(self) -> CompletionRequest:
+        request = self._request
+        if request.workspace_id is None or not request.has_images:
+            return request
+        images = await self._load_images(request.workspace_id, request.messages)
+        return replace(request, images=images)
 
     async def _start_streaming(self) -> None:
         try:
@@ -250,12 +264,18 @@ class AnswerProducers:
     """Süreçteki bütün üreticiler. Uygulama açılırken bir kez kurulur."""
 
     def __init__(
-        self, model: ModelService, answers: AnswerRepository, limits: ProducerLimits
+        self,
+        model: ModelService,
+        answers: AnswerRepository,
+        load_images: LoadImages,
+        limits: ProducerLimits,
     ) -> None:
         self._model = model
         self._answers = answers
+        self._load_images = load_images
         self._limits = limits
         self._slots = 0
+        self._image_slots = 0
         self._running: dict[asyncio.Task[None], _Producer] = {}
         self._cancellations = CancellationWatch(
             model,
@@ -264,19 +284,23 @@ class AnswerProducers:
             query_timeout=limits.write_timeout,
         )
 
-    def acquire(self) -> Slot:
+    def acquire(self, *, has_images: bool = False) -> Slot:
         """Krediye dokunmadan önce çağrılır. Yer yoksa TooManyAnswersError verir."""
-        if self._slots >= self._limits.max_answers:
+        is_full = self._slots >= self._limits.max_answers
+        if is_full or (has_images and self._image_slots >= self._limits.max_image_answers):
             raise TooManyAnswersError
         self._slots += 1
-        return Slot(self._release)
+        self._image_slots += has_images
 
-    def _release(self) -> None:
-        self._slots -= 1
+        def release() -> None:
+            self._slots -= 1
+            self._image_slots -= has_images
+
+        return Slot(release)
 
     def start(self, slot: Slot, request: CompletionRequest) -> AnswerStream:
         """Üreticiyi başlatır ve hemen döner. Yeri cevap bitince üretici geri verir."""
-        producer = _Producer(self._model, self._answers, self._limits, request)
+        producer = _Producer(self._model, self._answers, self._load_images, self._limits, request)
         task = asyncio.create_task(producer.run(), name=f"answer-{request.answer_id}")
         # Sözlük görevi canlı da tutar. asyncio göreve yalnızca zayıf referans tutar.
         self._running[task] = producer

@@ -38,7 +38,7 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
-from chat_service.domain.history import HistoryMessage
+from chat_service.domain.history import HistoryMessage, without_images
 from chat_service.domain.owner import Guest, Owner
 from chat_service.domain.route import NO_GUESS, TaskGuess
 from chat_service.domain.summary import Prompt, build_prompt
@@ -281,13 +281,14 @@ class SendMessage:
         task yeniden üretilen cevapta sorunun kayıtlı türüdür, yeni soruda yönlendirici söyler.
         """
         # Yer, krediye ve model'e dokunmadan önce ayrılır (ADR 0011).
-        slot = self._producers.acquire()
+        has_images = any(message.attached for message in prompt.messages)
+        slot = self._producers.acquire(has_images=has_images)
         try:
             # Yalnızca yeni cevap üretecek istek sayılır. Tekrarlanan istek buraya gelmez.
             await self._limit.check(owner.person_id)
             # Yeniden üretilen cevapta soru yeni değildir, karar değişmez.
             if place.question_id is not None:
-                task = await self._route(owner, prompt.messages)
+                task = await self._route(owner, tuple(without_images(prompt.messages)))
             reserved = await self._reserve(owner, preference, prompt, request.key, task)
             answer_id, estimate = reserved.answer_id, reserved.estimate
             try:
@@ -305,6 +306,7 @@ class SendMessage:
                     if isinstance(owner, Guest)
                     else estimate.max_output_tokens,
                     deadline_at=self._clock() + ANSWER_DEADLINE,
+                    workspace_id=None if isinstance(owner, Guest) else owner.workspace_id,
                 )
             except BaseException:
                 # Cevap başlamadı, bu rezervi kapatacak bir olay çıkmayacak. İstek kesilince gelen
