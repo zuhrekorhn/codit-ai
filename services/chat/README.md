@@ -162,10 +162,11 @@ Görsel modeline yalnızca bu mesajın metni gider, sohbet geçmişi gitmez. Met
 
 Kullanıcı görseli "+" menüsünü açmadan, sohbete yazarak da isteyebilir (ADR 0018).
 
-- Metin mesajı gelince hız sınırını sayarım, sonra `model`'e son mesajları gönderip görsel istenip istenmediğini sorarım (`adapters/image_requests.py`). `model` cevap veremezse mesajı normal sohbet gibi cevaplarım.
+- Metin mesajı gelince hız sınırını sayarım, sonra `model`'e son mesajları gönderip görsel istenip istenmediğini sorarım (`adapters/message_router.py`). `model` cevap veremezse mesajı normal sohbet gibi cevaplarım.
 - Görsel istendiyse metin cevabı başlamaz. Uç, yukarıdaki görsel sırasını çalıştırır ve akış yerine bekleyen görsel mesajını `201` ile döner. Hız sınırını ikinci kez saymam.
 - Görsel modeline kullanıcının mesajı değil, `model`'in yazdığı tarif gider. Tarifi görsel cevabının içerik satırında şifreli saklarım. API'de dönmem, yeniden oluşturma ve sonraki mesajların geçmişi onu kullanır.
 - Ayar sohbetteki son görselinkidir. Sohbette görsel yoksa kare ve orta kalitedir.
+- Aynı cevapta mesajın görev türü de gelir (kod, çeviri, özet gibi). Türü tahmin isteğiyle `model`'e geri gönderirim, cevabın satırına ve olayına yazılır. Hangi modelin cevap vereceğini değiştirmez (#348). Yeniden üretilen cevap, sorunun kayıtlı türünü devralır.
 - Yeniden üretmede bu soruyu sormam. Metin cevabı metin olarak, görsel aynı tarifle yeniden oluşur.
 - Misafire görsel oluşturmam. İsteği `403 membership_required` alır, hiçbir şey kaydetmem ve ücretsiz hakkı düşmez.
 

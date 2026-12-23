@@ -1,4 +1,4 @@
-"""Kullanım senaryosu: kullanıcının mesajı görsel istiyor mu, istiyorsa ne çizilecek (ADR 0018).
+"""Kullanım senaryosu: mesaj görsel istiyor mu, hangi türden bir iş istiyor (ADR 0018).
 
 Cevap gelmezse ya da okunamazsa görsel istenmiyor sayılır, mesaj normal sohbet gibi cevaplanır.
 """
@@ -8,15 +8,13 @@ import logging
 import time
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from model_service.domain.completion import ChatMessage, ProviderError
 from model_service.domain.image_request import (
     ANSWER_SCHEMA,
     MAX_OUTPUT_TOKENS,
-    NO_IMAGE,
-    ImageDecision,
     UnreadableAnswerError,
     read_decision,
     recent_messages,
@@ -25,6 +23,13 @@ from model_service.domain.managed_rule import IMAGE_RULE, ROUTER_RULE
 from model_service.domain.model_try import ModelTry, try_error
 from model_service.domain.pricing import price_at
 from model_service.domain.selection import CatalogModel, is_selectable
+from model_service.domain.task_type import (
+    NOT_ASKED,
+    TASK_SECTION,
+    TaskGuess,
+    classifier_version,
+    read_task_type,
+)
 from model_service.ports.catalog import Catalog
 from model_service.ports.json_gateway import JsonGateway
 from model_service.ports.route_events import RouteEvents
@@ -41,7 +46,14 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-class FindImageRequest:
+@dataclass(frozen=True)
+class Route:
+    # Çizilecek görselin tarifi. None: mesaj görsel istemiyor.
+    drawing: str | None = None
+    task: TaskGuess = NOT_ASKED
+
+
+class RouteMessage:
     def __init__(
         self,
         catalog: Catalog,
@@ -59,22 +71,23 @@ class FindImageRequest:
         self._clock = clock
         self._time_limit = time_limit
 
-    async def __call__(self, messages: Sequence[ChatMessage]) -> ImageDecision:
+    async def __call__(self, messages: Sequence[ChatMessage]) -> Route:
         ready = await self._ready()
         if ready is None:
-            return NO_IMAGE
+            return Route()
         model, instructions = ready
         price = price_at(model.prices, self._clock())
         if price is None:
-            return NO_IMAGE
+            return Route()
         attempt = ModelTry(uuid.uuid4(), model.id, model.reasoning_effort, price)
         started = time.monotonic()
-        decision = NO_IMAGE
+        version = classifier_version(model.gateway_model_name, model.reasoning_effort)
+        route = Route(task=TaskGuess(None, version))
         try:
             async with asyncio.timeout(self._time_limit):
                 answer, finished = await self._gateway.ask_json(
                     model.gateway_model_name,
-                    instructions,
+                    f"{instructions}\n\n{TASK_SECTION}",
                     recent_messages(messages),
                     MAX_OUTPUT_TOKENS,
                     model.reasoning_effort,
@@ -83,7 +96,9 @@ class FindImageRequest:
             attempt = replace(
                 attempt, error=None, finish_reason=finished.reason, usage=finished.usage
             )
-            decision = read_decision(answer)
+            # Tür önce okunur, görsel kararı okunamasa da kaydedilir. Bozuk tür de çizimi bozmaz.
+            route = replace(route, task=TaskGuess(read_task_type(answer), version))
+            route = replace(route, drawing=read_decision(answer).drawing)
         except TimeoutError:
             attempt = replace(attempt, error="timeout")
         except ProviderError as failure:
@@ -97,7 +112,7 @@ class FindImageRequest:
             logger.warning("image_request.no_answer", extra=extra)
         latency_ms = round((time.monotonic() - started) * 1000)
         await self._events.record(replace(attempt, latency_ms=latency_ms))
-        return decision
+        return route
 
     async def _ready(self) -> tuple[CatalogModel, str] | None:
         """Soruyu cevaplayacak model ve talimatı. Biri eksikse özellik kapalıdır."""

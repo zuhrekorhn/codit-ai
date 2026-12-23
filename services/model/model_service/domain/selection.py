@@ -31,7 +31,7 @@ SearchOff = Literal["credit", "model", "unavailable"]
 COMPLETION_DEADLINE = timedelta(minutes=5)
 # Tutar sınırı yüzünden cevap bundan kısa kalacaksa istek reddedilir.
 SHORTEST_OUTPUT_TOKENS = 1_000
-# Görev türü henüz tahmin edilmiyor.
+# Görev türü hiç sorulmadı.
 NO_CLASSIFIER = "none"
 
 

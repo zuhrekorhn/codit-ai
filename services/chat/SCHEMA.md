@@ -150,8 +150,8 @@ Kurallar:
 | `model_id` | uuid | evet | Cevabı üreten model. `model` servisinin verisi, FK değildir. Yalnızca `assistant` mesajında doludur. `pending` satır yazılırken tahmindeki birinci tercih yazılır, cevap bitince cevabı gerçekten üreten modelle güncellenir. |
 | `selection_mode` | text | evet | Modeli kim seçti: `auto`, `manual` ya da `trial`. Tahminden gelir, `pending` satırla birlikte yazılır. Yalnızca `assistant` mesajında doludur. |
 | `requested_model_id` | uuid | evet | Kullanıcının elle seçtiği model. Yalnızca `manual` seçimde doludur. |
-| `task_type` | text | evet | Mesajın görev türü. Tahminden gelir, tahmin edilmediyse boştur. |
-| `classifier_version` | text | evet | Görev türünü tahmin eden yöntemin sürümü (`none`, `rules-v0`…). Tahminden gelir. Yalnızca `assistant` mesajında doludur. |
+| `task_type` | text | evet | Sorunun görev türü, ör. `coding`. Yönlendirici söyler (ADR 0018), yeniden üretilen cevap devralır. Sorulmadıysa ya da cevap alınamadıysa boştur. |
+| `classifier_version` | text | evet | Türü tahmin eden yöntemin sürümü, ör. `llm-v1/gpt-6-luna/low`. `none`, türün hiç sorulmadığını ya da yönlendiriciye ulaşılamadığını söyler. Yalnızca `assistant` mesajında doludur. |
 | `fallback_from_model_id` | uuid | evet | Yedeğe geçildiyse hata veren ilk model. Cevap bitince yazılır. |
 | `input_tokens` | integer | evet | Modele giden token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |
 | `output_tokens` | integer | evet | Modelden gelen token sayısı. Yalnızca `assistant` mesajında, cevap bitince dolar. |

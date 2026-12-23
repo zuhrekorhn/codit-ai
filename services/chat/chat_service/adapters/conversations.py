@@ -34,6 +34,7 @@ from chat_service.domain.conversation import (
 from chat_service.domain.history import Answer, Turn
 from chat_service.domain.image import ImageOptions
 from chat_service.domain.owner import Guest, Owner
+from chat_service.domain.route import TaskGuess
 from chat_service.ports.content_cipher import ContentCipher, EncryptedValue, Purpose
 
 _OPEN = ("pending", "streaming")
@@ -238,7 +239,10 @@ class SqlConversationRepository:
                         image = ImageOptions(row.image_aspect, row.image_quality)
                 else:
                     is_image = row.media_job_id is not None
-                    answers.append(Answer(row.variant, row.status, content, is_image=is_image))
+                    task = TaskGuess(row.task_type, row.classifier_version)
+                    answers.append(
+                        Answer(row.variant, row.status, content, is_image=is_image, task=task)
+                    )
             turns.append(Turn(question, tuple(answers), image))
         return tuple(turns)
 

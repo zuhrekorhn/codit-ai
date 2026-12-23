@@ -6,6 +6,7 @@ from typing import Literal
 
 from chat_service.domain.content import Content, TextPart, is_blank
 from chat_service.domain.image import ImageOptions
+from chat_service.domain.route import NO_GUESS, TaskGuess
 
 Role = Literal["user", "assistant"]
 MessageStatus = Literal["pending", "streaming", "completed", "failed", "cancelled"]
@@ -24,6 +25,8 @@ class Answer:
     # Görselin sonucu media-jobs'taki dosyadır. content, yazıyla istenen görselde çizilen tariftir,
     # "+" menüsünden istenen görselde boştur.
     is_image: bool = False
+    # Sorunun görev türü. Yeniden üretilen cevap bunu devralır.
+    task: TaskGuess = NO_GUESS
 
 
 @dataclass(frozen=True)

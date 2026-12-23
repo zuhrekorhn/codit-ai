@@ -12,6 +12,7 @@ from chat_service.domain.completion import (
 )
 from chat_service.domain.conversation import ModelPreference
 from chat_service.domain.history import HistoryMessage
+from chat_service.domain.route import NO_GUESS, TaskGuess
 
 
 class SpendingUnavailableError(Exception):
@@ -38,12 +39,15 @@ class ModelService(AnswerSpendings, Protocol):
         *,
         max_output_tokens: int | None = None,
         max_cost: int | None = None,
+        task: TaskGuess = NO_GUESS,
     ) -> Estimate:
         """Modeli seçtirir ve en yüksek maliyeti öğrenir. preference None ise misafirin cevabıdır,
         modeli ücretsiz denemenin kuralı seçer. Misafirin cevabında web araması hep istenir.
 
         max_output_tokens verilirse cevap ondan uzun olmaz. max_cost (USD mikro-cent) verilirse
         cevap, maliyeti bu tutarı aşmayacak kadar kısaltılır.
+
+        task sorunun görev türüdür, seçimle birlikte kaydedilir.
 
         ModelNotAvailableError, ContextTooLongError ya da CostLimitTooLowError verebilir.
         """

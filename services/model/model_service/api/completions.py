@@ -25,7 +25,7 @@ from model_service.application.create_completion import (
     UnknownModelError,
 )
 from model_service.application.estimate_completion import EstimateCompletion
-from model_service.application.find_image_request import FindImageRequest
+from model_service.application.route_message import RouteMessage
 from model_service.domain.completion import (
     ChatMessage,
     CompletionDone,
@@ -38,6 +38,7 @@ from model_service.domain.completion import (
 from model_service.domain.extra_cost import CostNote
 from model_service.domain.history import ContextTooLongError
 from model_service.domain.selection import (
+    NO_CLASSIFIER,
     AnswerLimits,
     CostLimitTooLowError,
     ModelNotAvailableError,
@@ -46,6 +47,7 @@ from model_service.domain.selection import (
     SearchOff,
     SelectionMode,
 )
+from model_service.domain.task_type import TaskGuess
 from model_service.domain.web_search import SearchStep
 from model_service.ports.cancellations import CancellationsUnavailableError
 from model_service.ports.claims import ClaimsUnavailableError
@@ -77,6 +79,9 @@ class EstimateRequest(BaseModel):
     max_output_tokens: Annotated[int, Field(ge=1)] | None = None
     max_cost: Annotated[_Int64, Field(ge=0, le=2**63 - 1)] | None = None
     web_search: bool = False
+    # Tür burada denetlenmez. chat'in yeni sürümü yeni bir tür gönderirse cevap yine üretilmeli.
+    task_type: str | None = None
+    classifier_version: str = NO_CLASSIFIER
 
     @field_validator("requested_model_id")
     @classmethod
@@ -291,6 +296,7 @@ def estimate_router(estimate_completion: EstimateCompletion) -> APIRouter:
                 texts,
                 AnswerLimits(body.max_output_tokens, body.max_cost),
                 web_search=body.web_search,
+                task=TaskGuess(body.task_type, body.classifier_version),
             )
         except ModelNotAvailableError:
             raise ProblemError(422, "model_not_available") from None
@@ -307,21 +313,28 @@ def estimate_router(estimate_completion: EstimateCompletion) -> APIRouter:
     return router
 
 
-class ImageRequestBody(BaseModel):
+class RouteRequestBody(BaseModel):
     messages: Annotated[list[HistoryMessage], Field(min_length=1)]
 
 
-class ImageDecisionBody(BaseModel):
+class RouteBody(BaseModel):
     drawing: str | None
+    task_type: str | None
+    classifier_version: str
 
 
-def image_request_router(find_image_request: FindImageRequest) -> APIRouter:
+def route_router(route_message: RouteMessage) -> APIRouter:
     router = _router()
 
     @router.post("/route", operation_id="routeMessage")
-    async def route(body: ImageRequestBody) -> ImageDecisionBody:
+    async def route(body: RouteRequestBody) -> RouteBody:
         messages = [ChatMessage(message.role, message.text()) for message in body.messages]
-        return ImageDecisionBody(drawing=(await find_image_request(messages)).drawing)
+        result = await route_message(messages)
+        return RouteBody(
+            drawing=result.drawing,
+            task_type=result.task.task_type,
+            classifier_version=result.task.classifier_version,
+        )
 
     return router
 

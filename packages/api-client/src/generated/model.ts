@@ -702,7 +702,8 @@ export interface paths {
         put?: never;
         /**
          * Model seçimi ve tahmini maliyet (yalnızca chat)
-         * @description Seçim şöyle yapılır. Kullanıcı modeli elle seçtiyse ve model aktif bir metin modeliyse o model kullanılır, yedek yoktur; değilse 422 model_not_available. Seçim otomatikse mesajın görev türü tahmin edilir ve yönlendirme kuralından birinci tercih ile yedek alınır. Ücretsiz denemede trial görev türünün kuralı kullanılır (öneri). Görev türünün kuralı yoksa default kuralına düşülür; o da yoksa 503 döner.
+         * @description Seçim şöyle yapılır. Kullanıcı modeli elle seçtiyse ve model aktif bir metin modeliyse o model kullanılır, yedek yoktur; değilse 422 model_not_available. Seçim otomatikse default kuralının birinci tercihi ile yedeği alınır. Ücretsiz denemede trial kuralı kullanılır, o yoksa default kuralına düşülür. Hiç kural yoksa 503 döner.
+         *     task_type ve classifier_version yönlendiricinin (routeMessage) cevabıdır. Seçime aynen konur ve bugün modeli değiştirmez.
          *     Tahmini maliyet en kötü durumu kapsar. Giriş token'ları bilinçli olarak yüksek sayılır (Türkçe metin İngilizceden daha çok token'a bölünür) ve sistem promptu da hesaba katılır. Giriş fiyatı olarak giriş fiyatıyla önbelleğe yazma fiyatının büyüğü kullanılır. Tahmini giriş uzun giriş sınırını aşıyorsa zamlı fiyatlar kullanılır. Çıkış için en fazla çıkış token sayısı alınır. Hesap birinci tercih ile yedekten pahalı olanın fiyatıyla yapılır, böylece yedeğe geçilse de rezerv yeter. Admin ileri tarihli fiyat girebildiği için, cevabın süre sınırına kadar başlayacak bir fiyat varsa şu anki fiyatla onun büyüğü kullanılır; böylece planlanmış bir zam akan cevabın rezervini aşmaz. Tutar USD mikro-cent'tir; krediye çevirmek billing'in işidir.
          *     Sohbet geçmişi ile en uzun cevabın toplamı birinci tercihin bağlam penceresine sığmıyorsa geçmiş kırpılır (History şemasındaki kural) ve tutar kalan mesajlarla hesaplanır. Son soru tek başına da sığmıyorsa 422 context_too_long döner. Kırpılan geçmiş yedeğin penceresine sığmıyorsa, yedek aktif değilse ya da fiyatı yoksa yedek seçimden çıkarılır (fallback_model_id null olur); boşa bir yedek denemesi yapılmaz. Birinci tercih aktif değilse ya da seçilen modelin fiyatı yoksa 503 döner.
          *     max_output_tokens birinci tercihin sınırıdır, istekte daha kısası istendiyse odur. Yedeğin sınırı daha küçükse yedek kendi sınırıyla hesaplanır ve cevap üretilirken de o sınırla çağrılır.
@@ -728,9 +729,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Mesaj görsel istiyor mu (yalnızca chat)
+         * Mesaj görsel istiyor mu ve hangi türden bir iş (yalnızca chat)
          * @description chat, metin mesajını cevaplamadan önce buraya sorar (ADR 0018). Kararı router kuralındaki model, yayındaki sistem promptunun görsel bölümüyle (image_text) verir. Son 8 mesaja bakılır, uzun mesajın yalnızca başı ve sonu gider.
          *     Router kuralı, image kuralı ya da görsel bölümü yoksa model çağrılmaz ve drawing null döner. Model 4 saniyede cevap vermezse, hata verirse ya da cevabı okunamazsa da null döner, o zaman mesaj normal sohbet gibi cevaplanır.
+         *     Aynı istekte mesajın görev türü de sorulur (#348). chat türü tahmin isteğinde geri gönderir, tür cevapla birlikte kaydedilir ve model seçimini değiştirmez.
          *     Kararın tutarı model.tried olayıyla bildirilir (purpose route), kullanıcıdan alınmaz. Tekrar çağrılması zararsızdır, ama her çağrı ayrıca ücretlidir.
          */
         post: operations["routeMessage"];
@@ -1691,7 +1693,7 @@ export interface components {
             task_type: string | null;
             /**
              * @example none
-             * @example rules-v0
+             * @example llm-v1/gpt-6-luna/low
              */
             classifier_version: string;
             /**
@@ -3400,6 +3402,16 @@ export interface operations {
                      * @default false
                      */
                     web_search?: boolean;
+                    /**
+                     * @description Mesajın görev türü. Tanınmayan tür de kabul edilir.
+                     * @default null
+                     */
+                    task_type?: string | null;
+                    /**
+                     * @description chat yönlendiriciye ulaşamadıysa none.
+                     * @default none
+                     */
+                    classifier_version?: string;
                 };
             };
         };
@@ -3463,6 +3475,17 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /**
+                         * @description Görev türü: coding, translation, summarization, writing, math, reasoning, knowledge ya da simple_chat. Sorulmadıysa ya da cevap alınamadıysa null.
+                         * @example coding
+                         */
+                        task_type: string | null;
+                        /**
+                         * @description Sorunun sürümü, sorulan model ve düşünme ayarı. Cevap alınamasa da yazar. none, türün hiç sorulmadığını söyler.
+                         * @example none
+                         * @example llm-v1/gpt-6-luna/low
+                         */
+                        classifier_version: string;
                         /** @description Çizilecek görselin tarifi. Mesaj görsel istemiyorsa null. */
                         drawing: string | null;
                     };

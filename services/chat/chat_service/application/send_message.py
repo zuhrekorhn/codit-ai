@@ -39,10 +39,11 @@ from chat_service.domain.conversation import (
 )
 from chat_service.domain.history import HistoryMessage, build_history
 from chat_service.domain.owner import Guest, Owner
+from chat_service.domain.route import NO_GUESS, TaskGuess
 from chat_service.ports.answer_limit import AnswerLimit
 from chat_service.ports.conversations import ConversationRepository
 from chat_service.ports.credits import CreditRefusedError, Credits
-from chat_service.ports.image_requests import ImageRequests
+from chat_service.ports.message_router import MessageRouter
 from chat_service.ports.model_service import ModelService
 from chat_service.ports.trial_allowance import TrialAllowance
 
@@ -128,7 +129,7 @@ class SendMessage:
         conversations: ConversationRepository,
         read: ReadMessages,
         model: ModelService,
-        image_requests: ImageRequests,
+        router: MessageRouter,
         credits_: Credits,
         allowance: TrialAllowance,
         limit: AnswerLimit,
@@ -138,7 +139,7 @@ class SendMessage:
         self._conversations = conversations
         self._read = read
         self._model = model
-        self._image_requests = image_requests
+        self._router = router
         self._credits = credits_
         self._allowance = allowance
         self._limit = limit
@@ -244,6 +245,7 @@ class SendMessage:
                 key,
                 after=state.latest_answer_id,
             ),
+            task=turn.answers[-1].task,
         )
 
     async def _question_id(self, owner: Owner, conversation_id: uuid.UUID, seq: int) -> uuid.UUID:
@@ -264,8 +266,12 @@ class SendMessage:
         request: _Request,
         *,
         save: Callable[[uuid.UUID, Selection, uuid.UUID | None], Awaitable[None]],
+        task: TaskGuess = NO_GUESS,
     ) -> StartedAnswer:
-        """save cevabın kimliğini, modelin seçimini ve kredi rezervini alıp cevabı kaydeder."""
+        """save cevabın kimliğini, modelin seçimini ve kredi rezervini alıp cevabı kaydeder.
+
+        task yeniden üretilen cevapta sorunun kayıtlı türüdür, yeni soruda yönlendirici söyler.
+        """
         # Yer, krediye ve model'e dokunmadan önce ayrılır (ADR 0011).
         slot = self._producers.acquire()
         try:
@@ -273,8 +279,8 @@ class SendMessage:
             await self._limit.check(owner.person_id)
             # Yeniden üretilen cevapta soru yeni değildir, karar değişmez.
             if place.question_id is not None:
-                await self._check_not_image(owner, history)
-            reserved = await self._reserve(owner, preference, history, request.key)
+                task = await self._route(owner, history)
+            reserved = await self._reserve(owner, preference, history, request.key, task)
             answer_id, estimate = reserved.answer_id, reserved.estimate
             try:
                 # Hak en son düşer. Frende yer yoksa misafirin hakkı yanmaz.
@@ -315,13 +321,14 @@ class SendMessage:
             stream,
         )
 
-    async def _check_not_image(self, owner: Owner, history: Sequence[HistoryMessage]) -> None:
-        drawing = await self._image_requests.drawing(history)
-        if drawing is None:
-            return
+    async def _route(self, owner: Owner, history: Sequence[HistoryMessage]) -> TaskGuess:
+        """Sorunun türü. Mesaj görsel istiyorsa hata verir, metin cevabı üretilmez."""
+        route = await self._router.route(history)
+        if route.drawing is None:
+            return route.task
         if isinstance(owner, Guest):
             raise MembershipRequiredError
-        raise ImageRequestedError(drawing)
+        raise ImageRequestedError(route.drawing)
 
     async def _reserve(
         self,
@@ -329,6 +336,7 @@ class SendMessage:
         preference: ModelPreference,
         history: Sequence[HistoryMessage],
         key: RequestKey,
+        task: TaskGuess,
     ) -> _Reserved:
         """Tahmini alır ve billing'de yer ayırır. Kredi yetmezse cevabı kısaltıp bir kez daha dener.
 
@@ -343,6 +351,7 @@ class SendMessage:
                 history,
                 max_output_tokens=GUEST_MAX_OUTPUT_TOKENS if is_guest else None,
                 max_cost=max_cost,
+                task=task,
             )
 
         answer_id = uuid.uuid4()

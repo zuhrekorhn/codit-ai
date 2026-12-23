@@ -263,7 +263,7 @@ LiteLLM aramalı cevabın tutarını kendi fiyat listesiyle de hesaplıyor. Kayd
 
 Aramayı bir modelde açmak için sırayla arama fiyatını eklemem, modelin `web_search` yeteneğini açmam ve arama bölümü olan bir promptu yayına almam gerekiyor. Denediğim metin [evals/prompts/v7.md](evals/prompts/v7.md) dosyasında.
 
-Yazıyla görsel istemeyi açmak için de aynı dosyadaki görsel bölümünü yayına almam ve panelde "Görsel isteği kontrolü" kuralında bir model seçmem gerekiyor. İkisinden biri yoksa mesajlara bakılmaz (ADR 0018).
+Yazıyla görsel istemeyi açmak için de aynı dosyadaki görsel bölümünü yayına almam ve panelde "Görsel isteği kontrolü" kuralında bir model seçmem gerekiyor. İkisinden biri yoksa mesajlara bakılmaz (ADR 0018). Mesajın görev türü de aynı istekte sorulur, o da sorulmaz. Türlerin tanımı panelde değil, `domain/task_type.py` dosyasında durur. Tanım değişince oradaki sürüm artar ve `scripts/task_type_check.py` yeniden çalıştırılır.
 
 ### Harcama kaydı
 
