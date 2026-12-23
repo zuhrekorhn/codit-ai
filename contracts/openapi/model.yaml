@@ -1189,7 +1189,8 @@ paths:
         sohbet boyunca aynı kalır. Şu durumlarda default kuralı geçerlidir: hiçbir türün kuralı
         yoksa, türün modeli kullanılamıyorsa, geçmiş yalnızca default'un modeline sığıyorsa, max_cost
         türün modeliyle tam cevaba yetmiyorsa, son mesajda görsel varsa ya da ignore_task_rules true
-        ise. Ücretsiz denemede ve elle seçimde tür kuralına bakılmaz.
+        ise. default da tam cevap veremiyorsa ikisinden daha uzun yazabilen seçilir. Ücretsiz
+        denemede ve elle seçimde tür kuralına bakılmaz.
 
         Tahmini maliyet en kötü durumu kapsar. Giriş token'ları bilinçli olarak
         yüksek sayılır (Türkçe metin İngilizceden daha çok token'a bölünür) ve sistem

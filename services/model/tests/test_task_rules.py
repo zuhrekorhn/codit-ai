@@ -20,6 +20,8 @@ from fake_catalog import (
     UNPRICED,
     FixedPrompt,
     InMemoryCatalog,
+    price,
+    text_model,
 )
 
 from model_service.application.estimate_completion import EstimateCompletion
@@ -137,3 +139,23 @@ async def test_gecmis_ikisine_de_sigmiyorsa_kuralin_modeli_kalir() -> None:
     chosen = await _chosen("coding", general=general, messages=messages, rules={"coding": small})
 
     assert chosen == small.id
+
+
+async def test_kredi_genel_modele_yetmezse_kuralin_ucuz_modeli_kisa_cevap_verir() -> None:
+    # Ucuzda 4.744 token eder. Pahalıda 948 token eder, en kısa cevap ise 1.000 token'dır.
+    cheap, pricey = (text_model(price(1, usd), max_output=10_000) for usd in (2, 10))
+    limits = AnswerLimits(max_cost=1_000_000)
+
+    chosen = await _chosen("coding", general=pricey, rules={"coding": cheap}, limits=limits)
+
+    assert chosen == cheap.id
+
+
+async def test_ikisi_de_kisalacaksa_uzun_cevap_veren_secilir() -> None:
+    # 10.000 token'lık cevap ikisine de sığmaz: ucuzda 4.744, pahalıda 1.897 token eder.
+    cheap, pricey = (text_model(price(1, usd), max_output=10_000) for usd in (2, 5))
+    limits = AnswerLimits(max_cost=1_000_000)
+
+    for general, special in ((cheap, pricey), (pricey, cheap)):
+        rules = {"coding": special}
+        assert await _chosen("coding", general=general, rules=rules, limits=limits) == cheap.id

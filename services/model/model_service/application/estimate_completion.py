@@ -82,7 +82,7 @@ class EstimateCompletion:
         elif special is None:
             result = estimated(await self._routed(mode))
         else:
-            result = _preferred(special, await self._routed(mode), estimated, limits)
+            result = _preferred(special, await self._routed(mode), estimated)
         if web_search and not ready:
             result = replace(result, web_search_off="unavailable")
         selection = replace(
@@ -123,20 +123,22 @@ class EstimateCompletion:
 
 
 def _preferred(
-    special: RoutingRule,
-    general: RoutingRule,
-    estimated: Callable[[RoutingRule], Estimate],
-    limits: AnswerLimits,
+    special: RoutingRule, general: RoutingRule, estimated: Callable[[RoutingRule], Estimate]
 ) -> Estimate:
     """Türün kuralı tam cevap verebiliyorsa o, veremiyorsa genel kural.
 
-    Uzun sohbet ikisine de sığmıyorsa model değişmez. Genel kural daha fazlasını veremez.
+    İkisi de tam cevap veremiyorsa daha uzun yazabilen seçilir, eşitlikte model değişmez.
     """
+    unusable = (RoutingUnavailableError, ContextTooLongError, CostLimitTooLowError)
     try:
         result = estimated(special)
-    except (RoutingUnavailableError, ContextTooLongError, CostLimitTooLowError):
+    except unusable:
         return estimated(general)
     if not result.is_reduced:
         return result
-    fallback = estimated(general)
-    return result if fallback.is_reduced and limits.max_cost is None else fallback
+    try:
+        other = estimated(general)
+    except unusable:
+        return result
+    is_better = not other.is_reduced or other.max_output_tokens > result.max_output_tokens
+    return other if is_better else result
