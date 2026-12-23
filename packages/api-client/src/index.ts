@@ -102,4 +102,5 @@ export type UsageRequest = UsageSchemas["UsageRequest"];
 export type UsagePerformance = UsageSchemas["UsagePerformance"];
 export type Speed = UsageSchemas["Speed"];
 export type WorkspaceUsage = UsageSchemas["WorkspaceUsage"];
+export type TrialUsage = UsageSchemas["TrialUsage"];
 export type UsageCounts = UsageSchemas["UsageCounts"];

@@ -37,7 +37,7 @@ export function SpendingSummary(props: Props) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Spent {...props} />
-      <Parts totals={props.totals} />
+      <Parts {...props} />
       <Requests {...props} />
     </div>
   );
@@ -81,10 +81,19 @@ function comparison(totals: UsageTotals, previous: UsageTotals | null, previousT
   return `Önceki döneme göre ${change}. ${previousText}: ${spentText(previous)}.`;
 }
 
-function Parts({ totals }: { totals: UsageTotals }) {
+function Parts({ totals, rangeParams, onlyReal }: Props) {
   const { total_cost: total, platform_cost: platform, admin_cost: admin } = totals;
   const parts = [
-    { name: "Üyeler", note: "Üyelerin tamamlanan istekleri", cost: total - platform },
+    {
+      name: "Üyeler",
+      note: "Üyelerin tamamlanan istekleri",
+      cost: total - platform,
+      href: requestsHref(rangeParams, {
+        person: "uye",
+        result: "tamam",
+        model: modelsOf(onlyReal),
+      }),
+    },
     {
       name: "Misafir, hata ve tekrarlar",
       note: "Ücretsiz mesajlar, hata veren ve yeniden denenen istekler",
@@ -94,6 +103,7 @@ function Parts({ totals }: { totals: UsageTotals }) {
       name: "Denemeler ve kontroller",
       note: 'Paneldeki "Dene" düğmesi, soru setleri, ölçüm betikleri, sohbet özetleri ve yönlendirme için sorulan küçük istekler',
       cost: admin,
+      href: `/denemeler?${new URLSearchParams(rangeParams)}`,
     },
   ];
   return (
