@@ -52,5 +52,5 @@ Yönlendirici aynı cevapta mesajın türünü de söylüyor: kod, çeviri, öze
 - Bozuk ya da tanınmayan tür boş yazılıyor. Görsel kararı bundan etkilenmiyor.
 - Yeniden üretilen cevap, sorunun türünü devralıyor.
 - Görsel kapatılınca tür de sorulmuyor. #349'dan önce ikisini ayırmam gerekecek, yoksa görseli kapatmak otomatik seçimi de kapatırdı.
-- Yönlendiricinin harcaması günlük frene sayılmıyor (#804).
+- Yönlendiricinin harcaması sitenin günlük toplamına sayılır (#804). Ücretsiz kullanımın sınırına girmez, çünkü olay mesajı kimin yazdığını söylemez.
 - Yönlendiricinin modeli ya da talimatı değişince iki set de yeniden çalıştırılmalı: `image-requests-v1.jsonl` ve `task-types-v1.jsonl`.

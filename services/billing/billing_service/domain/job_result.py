@@ -8,6 +8,18 @@ from billing_service.domain.reservation import MediaKind, ReservationSource
 
 
 @dataclass(frozen=True)
+class SiteCost:
+    """model'in kullanıcının mesajı için arkada yaptığı isteğin tutarı, USD mikro-cent.
+
+    Kimin mesajı olduğu bilinmez ve kredisi düşmez. Yalnızca sitenin günlük toplamına sayılır.
+    """
+
+    ref_id: uuid.UUID
+    cost: int
+    occurred_at: datetime
+
+
+@dataclass(frozen=True)
 class JobResult:
     """workspace_id üyede, trial_session_id misafirde doludur. Tutarlar USD mikro-cent.
 

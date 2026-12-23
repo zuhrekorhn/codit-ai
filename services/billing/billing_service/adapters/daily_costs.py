@@ -75,6 +75,8 @@ async def _read(engine: AsyncEngine) -> Mapping[date, dict[str, int]]:
                     reservation.status == "settled",
                 ),
             )
+            # model'in kendi istekleri usage'da yönetici satırındadır, o da bu toplama girmez.
+            .where(job.source != "model")
             .where(job.status == "reported", day >= today - timedelta(days=FULL_DAYS), day < today)
             .group_by(day)
         )

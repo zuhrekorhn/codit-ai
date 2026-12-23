@@ -180,6 +180,14 @@
       "arguments": {}
     },
     {
+      "source": "codit.events",
+      "vhost": "/",
+      "destination": "billing.events",
+      "destination_type": "queue",
+      "routing_key": "model.tried",
+      "arguments": {}
+    },
+    {
       "source": "codit.events.dlx",
       "vhost": "/",
       "destination": "billing.events.dlq",

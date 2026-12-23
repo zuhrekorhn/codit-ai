@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "model.tried.v1.json",
   "title": "model.tried v1",
-  "description": "Yönetici panelden bir modele deneme isteği gönderdi (\"Dene\") ya da bir soru seti çalıştırdı. Mesajın görsel isteyip istemediğine bakan istek ve uzun sohbetin özeti de bu olayla bildirilir. Sonucu ne olursa olsun her istek için bir olay vardır. Yayınlayan: model. Dinleyen: usage (tutarı platform gideri olarak kaydeder). Denemeyi kimin yaptığı, soru ve cevap metni olayda yoktur.",
+  "description": "Yönetici panelden bir modele deneme isteği gönderdi (\"Dene\") ya da bir soru seti çalıştırdı. Mesajın görsel isteyip istemediğine bakan istek ve uzun sohbetin özeti de bu olayla bildirilir. Sonucu ne olursa olsun her istek için bir olay vardır. Yayınlayan: model. Dinleyen: usage (tutarı platform gideri olarak kaydeder), billing (yalnızca route ve summary tutarını sitenin günlük harcama toplamına ekler). Denemeyi kimin yaptığı, soru ve cevap metni olayda yoktur.",
   "allOf": [{ "$ref": "envelope.schema.json" }],
   "properties": {
     "event_type": { "const": "model.tried" },

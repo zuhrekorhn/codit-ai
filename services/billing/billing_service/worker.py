@@ -24,6 +24,7 @@ from billing_service.adapters.ledger_check import (
 )
 from billing_service.adapters.media_events import settle_media
 from billing_service.adapters.message_events import settle_message
+from billing_service.adapters.model_events import count_model_request
 from billing_service.adapters.tables import processed_events
 from billing_service.config import BillingWorkerSettings
 
@@ -35,6 +36,7 @@ HANDLERS: Handlers = {
     ("message.failed", 1): settle_message,
     ("media.completed", 1): settle_media,
     ("media.failed", 1): settle_media,
+    ("model.tried", 1): count_model_request,
     ("user.deleted", 1): delete_account,
 }
 

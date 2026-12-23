@@ -1,6 +1,6 @@
 """Kullanım senaryosu: biten işin gerçek maliyetini krediye yansıtmak."""
 
-from billing_service.domain.job_result import JobResult
+from billing_service.domain.job_result import JobResult, SiteCost
 from billing_service.ports.settlements import Settlements
 
 
@@ -10,6 +10,10 @@ class SettleJob:
 
     async def __call__(self, result: JobResult) -> bool:
         return await self._settlements.record(result)
+
+    async def count_site_cost(self, cost: SiteCost) -> None:
+        if cost.cost:
+            await self._settlements.add_site_cost(cost)
 
     async def close_unstarted(self, result: JobResult) -> None:
         """Rezervi hiç açılamadan biten iş. Rezerv sonradan gelirse açılmasın diye iz kalır.

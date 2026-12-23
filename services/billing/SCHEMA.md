@@ -246,7 +246,7 @@ Günlük frene giren her iş için bir satır. Üyenin ve misafirin cevabı ayn�
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
-| `source`, `ref_id` | text, uuid | hayır | Birincil anahtar. Anlamları rezervdekiyle aynıdır. |
+| `source`, `ref_id` | text, uuid | hayır | Birincil anahtar. Anlamları rezervdekiyle aynıdır. Burada bir kaynak daha var: `model`, yani mesajın türüne bakan ya da uzun sohbeti özetleyen istek. |
 | `workspace_id` | uuid | evet | Üyenin çalışma alanı. Misafirde boştur. |
 | `trial_session_id` | uuid | evet | Misafirin deneme oturumu. Üyede boştur. |
 | `kind` | text | evet | `image` ya da `video`. Sohbette boştur. |
@@ -262,7 +262,8 @@ Günlük frene giren her iş için bir satır. Üyenin ve misafirin cevabı ayn�
 
 Kurallar:
 
-- İptal izi dışında `workspace_id` ile `trial_session_id`'den tam olarak biri doludur (CHECK).
+- `model` kaynaklı satırın sahibi yoktur, hep `reported` durumundadır ve ücretsiz sayılmaz (CHECK). Kredisi düşmez, tutarı yalnızca sitenin günlük toplamına eklenir. Yöneticinin denemesi ve soru seti yazılmaz, onların sınırı ayrıdır (karar 2026-12-23). Tutarı öğrenilemeyen istek de yazılmaz.
+- `model` satırı ve iptal izi dışında `workspace_id` ile `trial_session_id`'den tam olarak biri doludur (CHECK).
 - `kind` yalnızca `media` işinde doludur, `cancelled` satırda boş kalabilir (CHECK).
 - `reported_cost` yalnızca `reported` durumunda doludur (CHECK). Tutarlar eksi olamaz (CHECK).
 - İptal rezervden önce gelirse `cancelled` durumunda, sahibi boş bir satır yazılır. Tutarları 0, `is_free` değeri `false` olur, `expires_at` açıldığı zamanla aynı yazılır, sayaçlara dokunmaz. İz, boş `max_duration_seconds` ile tanınır. Sonra gelen rezerv bu satırı görür ve açılmaz.

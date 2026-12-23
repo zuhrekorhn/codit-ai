@@ -173,18 +173,24 @@ spendings = Table(
     Column("expires_at", DateTime(timezone=True), nullable=False),
     # Cevabın bittiği an. Günlük toplamlar usage ile bu ana göre karşılaştırılır.
     Column("occurred_at", DateTime(timezone=True)),
-    CheckConstraint("source IN ('chat', 'media')", name="source"),
+    CheckConstraint("source IN ('chat', 'media', 'model')", name="source"),
     CheckConstraint("status IN ('open', 'reported', 'cancelled')", name="status"),
+    # model'in kendi isteğinde kimin mesajı olduğu bilinmez, yer de ayrılmaz.
     CheckConstraint(
-        "num_nonnulls(workspace_id, trial_session_id) = 1"
+        "source <> 'model' OR (status = 'reported' AND NOT is_free"
+        " AND num_nonnulls(workspace_id, trial_session_id) = 0)",
+        name="model",
+    ),
+    CheckConstraint(
+        "num_nonnulls(workspace_id, trial_session_id) = 1 OR source = 'model'"
         " OR (status = 'cancelled' AND num_nonnulls(workspace_id, trial_session_id) = 0)",
         name="owner",
     ),
     # IN boş değerde NULL döner, NULL da kuraldan geçer. Boşluğa bu yüzden ayrıca bakılır.
     CheckConstraint("kind IN ('image', 'video')", name="kind"),
     CheckConstraint(
-        "CASE source WHEN 'chat' THEN kind IS NULL"
-        " ELSE kind IS NOT NULL OR status = 'cancelled' END",
+        "CASE source WHEN 'media' THEN kind IS NOT NULL OR status = 'cancelled'"
+        " ELSE kind IS NULL END",
         name="kind_source",
     ),
     CheckConstraint(

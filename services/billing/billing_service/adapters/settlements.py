@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import Row, func, insert, select, update
+from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from billing_service.adapters.credit_ledger import read_credits
@@ -14,8 +15,8 @@ from billing_service.adapters.reservations import leave_trace
 from billing_service.adapters.tables import credit_reservations, credit_transactions, spendings
 from billing_service.adapters.workspace import lock_workspace
 from billing_service.domain.credits import to_millicredits
-from billing_service.domain.daily_spending import SpendingChange
-from billing_service.domain.job_result import JobResult
+from billing_service.domain.daily_spending import SpendingChange, spending_day
+from billing_service.domain.job_result import JobResult, SiteCost
 from billing_service.domain.reservation import ReservationSource
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,28 @@ class SqlSettlements:
         if counted is not None:
             await change_day(connection, counted)
         return True
+
+    async def add_site_cost(self, cost: SiteCost) -> None:
+        connection = await self._session.connection()
+        day = spending_day(cost.occurred_at)
+        # Satır, defter kontrolü sayacı işlerin toplamıyla karşılaştırdığı için yazılır.
+        statement = upsert(spendings).values(
+            source="model",
+            ref_id=cost.ref_id,
+            day=day,
+            is_free=False,
+            estimated_cost=0,
+            reported_cost=cost.cost,
+            counted_cost=cost.cost,
+            status="reported",
+            expires_at=cost.occurred_at,
+            occurred_at=cost.occurred_at,
+        )
+        saved = statement.on_conflict_do_nothing().returning(spendings.c.ref_id)
+        if await connection.scalar(saved) is not None:
+            await change_day(
+                connection, SpendingChange(day, is_free=False, is_guest=False, spent=cost.cost)
+            )
 
     async def leave_trace(self, source: ReservationSource, ref_id: uuid.UUID) -> bool:
         # Olayla aynı transaction'da yazılır: olay işlenemezse iz de kalmaz.
