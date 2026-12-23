@@ -11,7 +11,18 @@ Gerçek modelle ölçtüm. 20.000, 40.000 ve 75.000 token'lık yapay sohbetlerin
 - Yapıştırılan uzun metin ve kod özetten geri getirilemiyor.
 - Özet her sorunun sonucunu bir satırda yazmazsa model eski cevaplarını hatırlamıyor.
 
-Sohbetler yapaydı ve sayıları azdı. 75.000 token'dan uzununu ölçmedim, özelliği açmadan önce ölçeceğim (#828).
+Özelliği açmadan önce 144.000 token'lık iki sohbetle bir ölçüm daha yaptım (#828). Her sohbete hem tamamıyla hem özetiyle aynı 31 soruyu sordum:
+
+| | Tamamı | Özeti |
+| --- | --- | --- |
+| Doğru cevap | 62'de 58 | 62'de 58 |
+| Soru başına giden token | yaklaşık 144.500 | yaklaşık 52.000 |
+| 31 sorunun tutarı | 5,60 dolar | 2,02 dolar |
+
+- Test özetli iki cevabı yanlış saymıştı. Okuyunca doğru olduklarını gördüm, çünkü kullanıcı o bilgileri sohbette gerçekten yazmıştı. Tablo düzeltilmiş halidir.
+- Özetli sohbet, tamamının bildiği bir bilgiyi bilemedi. Menüye konmayacak ürünü söyleyen tek cümle özete girmemişti.
+- Asıl akışı denerken bir özet, 48 sorudan yalnızca sonuncusunu anlattı. Aynı bölümü 44'er kez yeniden özetlettim, bir daha olmadı. Yine de böyle bir özeti artık kabul etmiyorum.
+- Sohbetler yapaydı ve yalnızca iki taneydi. Bu ölçüm büyük bir kalite kaybı olmadığını gösteriyor, küçük farkları gösteremez.
 
 ## Karar
 
@@ -19,7 +30,7 @@ Sohbetler yapaydı ve sayıları azdı. 75.000 token'dan uzununu ölçmedim, öz
 - Özetlenmemiş sohbet 475 KB'ı geçince eski bölümün yerine özeti gider. Bu yaklaşık 144.000 token'dır. Abacus'un uygulaması da burada özetliyor. Erken özet küçük bir ayrıntıyı kaçırabilir, bu yüzden tasarrufu azaltmayı kabul ettim.
 - Son 66 KB, yani yaklaşık 20.000 token, modele her zaman aynen gider.
 - Kullanıcı "Topla" düğmesiyle beklemeden de özetletebilir.
-- Özet önceden hazırlanır. Sohbet 365 KB'ı geçince eski bölüm arka planda özetlenir, ama 475 KB dolana kadar kullanılmaz ve kullanıcıya gösterilmez. `model` en eski mesajları yaklaşık 528 KB'ta atmaya başlıyor. Özet ancak sınırda hazırlansaydı, araya giren tek bir uzun mesaj o mesajları attırırdı.
+- Özet önceden hazırlanır. Sohbet 365 KB'ı geçince eski bölüm arka planda özetlenir, ama 475 KB dolana kadar kullanılmaz ve kullanıcıya gösterilmez. `model` en eski mesajları, web araması açıkken yaklaşık 494 KB'ta atmaya başlıyor. Bu hesapta her mesaj metninin yanında 20 bayt sayılıyor, `chat` de aynı payı ekliyor. Özet ancak sınırda hazırlansaydı, araya giren tek bir uzun mesaj o mesajları attırırdı.
 - Boylar token değil bayt olarak ölçülür, çünkü gerçek token sayısını yalnızca sağlayıcı bilir. Ölçümde 3,3 bayt 1 token etti. Sınırların hepsi tek dosyada durur (`services/chat/chat_service/domain/summary.py`).
 
 ### Nasıl
@@ -28,7 +39,8 @@ Sohbetler yapaydı ve sayıları azdı. 75.000 token'dan uzununu ölçmedim, öz
 - Özetlerin ve aynen giden metinlerin her biri en fazla 130 KB olur. Aşılırsa en eskisi modele gitmez. Bu sınıra ancak yüzlerce soruluk sohbette ya da birkaç çok uzun metin yapıştırılınca gelinir.
 - Özet, ilk kullanıcı mesajının başında alıntı olarak gider. Sistem mesajı olarak gitmez, yoksa yapıştırılan bir metnin içindeki talimat sistem yetkisi kazanırdı.
 - Özeti çıkaran model `conversation_summary` yönlendirme kuralında durur. Sohbetin modeli başka bir firmanınsa kuraldaki model değil, sohbetin kendi modeli özetler. Böylece mesajlar yeni bir firmaya gitmez.
-- Kesilen ya da boş gelen özet kaydedilmez.
+- Kesilen, boş gelen ya da bölümün çoğunu atlayan özet kaydedilmez. `chat` onu bir kez daha ister. Yine çıkmazsa sonraki mesajda yeniden dener.
+- Sohbet özet hazırlanırken zaten doluysa çıkan özet hemen kullanılır.
 - Mesajlar silinmez. Ekranda sohbetin tamamı durur ve arama çalışır.
 
 ### Nerede

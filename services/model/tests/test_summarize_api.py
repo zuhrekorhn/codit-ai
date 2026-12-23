@@ -18,6 +18,8 @@ from sqlalchemy import Engine, insert, select, update
 from model_service.adapters.tables import metadata, models, outbox, routing_rules
 from model_service.application import summarize_conversation
 from model_service.config import ModelApiSettings
+from model_service.domain.completion import ChatMessage
+from model_service.domain.conversation_summary import is_too_short
 from model_service.main import create_app
 from model_service.seed import FAKE_MODEL_ID, SYSTEM_USER_ID, seed
 
@@ -34,6 +36,9 @@ USAGE = {
 }
 
 
+SUMMARY = "## Kararlar\nLogo yeşil olacak, çünkü bordo koyu zeminde okunmuyor."
+
+
 class Silent(httpx2.AsyncByteStream):
     async def __aiter__(self) -> AsyncIterator[bytes]:
         await asyncio.sleep(30)
@@ -44,7 +49,7 @@ class FakeLiteLLM:
     """answer metnini akıtır. Sayıysa o durum kodunu döner, None ise hiç cevap vermez."""
 
     def __init__(self) -> None:
-        self.answer: str | int | None = "## Kararlar\nLogo yeşil."
+        self.answer: str | int | None = SUMMARY
         self.finish_reason = "stop"
         self.sent: list[dict[str, Any]] = []
 
@@ -114,9 +119,11 @@ def client(app: FastAPI) -> Iterator[TestClient]:
         yield client
 
 
-def _summarize(client: TestClient, model_id: uuid.UUID = FAKE_MODEL_ID) -> httpx2.Response:
+def _summarize(
+    client: TestClient, model_id: uuid.UUID = FAKE_MODEL_ID, text: str = SECRET
+) -> httpx2.Response:
     messages = [
-        {"role": "user", "content": [{"type": "text", "text": SECRET}]},
+        {"role": "user", "content": [{"type": "text", "text": text}]},
         {"role": "assistant", "content": [{"type": "text", "text": "Not ettim."}]},
     ]
     return client.post(URL, json={"model_id": str(model_id), "messages": messages})
@@ -141,7 +148,7 @@ def _provider(engine: Engine, model_id: uuid.UUID, provider: str) -> None:
 def test_ozet_kuraldaki_modelden_gelir(client: TestClient, litellm: FakeLiteLLM) -> None:
     response = _summarize(client)
 
-    assert (response.status_code, response.json()) == (200, {"summary": "## Kararlar\nLogo yeşil."})
+    assert (response.status_code, response.json()) == (200, {"summary": SUMMARY})
     (sent,) = litellm.sent
     assert sent["model"] == "fake-chat"
     system, question = sent["messages"]
@@ -200,8 +207,8 @@ def test_kural_yoksa_model_cagrilmaz(
 
 @pytest.mark.parametrize(
     ("answer", "finish_reason"),
-    [("Yarım kalan öz", "length"), ("  \n", "stop"), (500, "stop")],
-    ids=["kesilen", "boş", "sağlayıcı hatası"],
+    [(SUMMARY, "length"), ("  \n", "stop"), ("Logo yeşil.", "stop"), (500, "stop")],
+    ids=["kesilen", "boş", "bölümü atlayan", "sağlayıcı hatası"],
 )
 def test_kullanilamayan_ozet_donmez_ama_harcamasi_bildirilir(
     client: TestClient,
@@ -212,10 +219,18 @@ def test_kullanilamayan_ozet_donmez_ama_harcamasi_bildirilir(
 ) -> None:
     litellm.answer, litellm.finish_reason = answer, finish_reason
 
-    response = _summarize(client)
+    response = _summarize(client, text=SECRET * 20)
 
     assert (response.status_code, response.json()["code"]) == (503, "service_unavailable")
     assert _event(ready_engine)["purpose"] == "summary"
+
+
+def test_yuzlerce_kisa_sorunun_ozeti_eksik_sayilmaz() -> None:
+    messages = [ChatMessage("user", "evet"), ChatMessage("assistant", "Peki.")] * 300
+
+    # Soru başına 1 bayt, ama 2.700 baytlık bölümün yüzde 11'i.
+    assert not is_too_short("a" * 300, messages)
+    assert is_too_short("a" * 100, messages)
 
 
 def test_cevap_vermeyen_model_beklenmez(

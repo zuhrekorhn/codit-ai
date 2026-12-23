@@ -11,11 +11,14 @@ class SummaryUnavailableError(Exception):
     """Özet çıkmadı. Sohbet özetsiz sürer, sonraki mesajda yeniden denenir."""
 
 
+class SummaryDisabledError(SummaryUnavailableError):
+    """Yönetici özeti kapattı ya da özetleyen model kullanılamıyor."""
+
+
 class Summarizer(Protocol):
     async def summarize(self, model_id: uuid.UUID, messages: Sequence[HistoryMessage]) -> str:
         """Bölümün özeti. model_id sohbetin son cevabını yazan modeldir.
 
-        Yönetici özeti kapattıysa da SummaryUnavailableError verir. Her çağrı ücretlidir, tekrar
-        denenmez.
+        Çıkmazsa SummaryUnavailableError verir. Her çağrı ücretlidir, kendisi tekrar denemez.
         """
         ...

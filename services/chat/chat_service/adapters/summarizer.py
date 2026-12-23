@@ -8,7 +8,7 @@ from pydantic import BaseModel, ValidationError
 
 from chat_service.adapters.model_service import messages_json
 from chat_service.domain.history import HistoryMessage
-from chat_service.ports.summarizer import SummaryUnavailableError
+from chat_service.ports.summarizer import SummaryDisabledError, SummaryUnavailableError
 
 # model özeti 90 saniyede kendisi keser (contracts/openapi/model.yaml).
 READ_SECONDS = 100.0
@@ -37,5 +37,5 @@ class HttpSummarizer:
             # Doğrulama hatasının metni özeti taşıyabilir, yalnızca türü yazılır.
             raise SummaryUnavailableError(type(error).__name__) from None
         if summary is None:
-            raise SummaryUnavailableError("disabled")
+            raise SummaryDisabledError("disabled")
         return summary

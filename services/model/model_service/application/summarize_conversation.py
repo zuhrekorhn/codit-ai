@@ -14,7 +14,12 @@ from datetime import UTC, datetime
 
 from model_service.application.create_completion import UnknownModelError
 from model_service.domain.completion import ChatMessage, Finished, ProviderError, TextChunk
-from model_service.domain.conversation_summary import INSTRUCTIONS, MAX_OUTPUT_TOKENS, question
+from model_service.domain.conversation_summary import (
+    INSTRUCTIONS,
+    MAX_OUTPUT_TOKENS,
+    is_too_short,
+    question,
+)
 from model_service.domain.managed_rule import SUMMARY_RULE
 from model_service.domain.model_try import ModelTry, try_error
 from model_service.domain.pricing import price_at
@@ -30,7 +35,7 @@ TIME_LIMIT_SECONDS = 90.0
 
 
 class SummaryFailedError(Exception):
-    """Özet çıkmadı ya da kullanılamaz: yarıda kesildi ya da boş geldi."""
+    """Özet çıkmadı ya da kullanılamaz: yarıda kesildi, boş geldi ya da bölümün çoğunu atladı."""
 
 
 class SummarizeConversation:
@@ -75,11 +80,14 @@ class SummarizeConversation:
         latency_ms = round((time.monotonic() - started) * 1000)
         await self._events.finish(replace(attempt, latency_ms=latency_ms))
         # Yarım özet, kesildiği yerden sonraki her şeyi sessizce unuttururdu.
-        if attempt.finish_reason != "stop" or not summary:
+        # Bölümün çoğunu atlayan özet de öyle.
+        is_short = is_too_short(summary, messages)
+        if attempt.finish_reason != "stop" or not summary or is_short:
             extra = {
                 "model_id": str(model.id),
                 "error": attempt.error,
                 "finish_reason": attempt.finish_reason,
+                "is_too_short": is_short,
             }
             logger.warning("summary.failed", extra=extra)
             raise SummaryFailedError

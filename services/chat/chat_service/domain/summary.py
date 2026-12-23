@@ -18,8 +18,11 @@ from chat_service.domain.history import (
 
 # Modele gidecek sohbet bunu aşınca hazır özetler kullanılmaya başlar (yaklaşık 144.000 token).
 USE_AT_BYTES = 475_000
-# Özetler bundan sonra sessizce hazırlanır. model en eski mesajları yaklaşık 528 KB'ta atmaya
-# başlıyor. Sınırda hazırlansaydı araya giren uzun bir mesaj onları attırırdı.
+# model her mesaja metninin yanında 10 token, yani 20 bayt sayar. Burada sayılmasaydı çok kısa
+# mesajlı sohbette model eski mesajları özet devreye girmeden atardı.
+MESSAGE_BYTES = 20
+# Özetler bundan sonra sessizce hazırlanır. model en eski mesajları, web araması açıkken bu hesapla
+# yaklaşık 494 KB'ta atmaya başlıyor. Sınırda hazırlansaydı araya giren uzun mesaj onları attırırdı.
 PREPARE_AT_BYTES = 365_000
 # Sohbetin aynen giden son bölümü (yaklaşık 20.000 token).
 RECENT_BYTES = 66_000
@@ -86,6 +89,14 @@ def may_need_summary(turns: Sequence[Turn]) -> bool:
     return _turns_size(turns) >= PREPARE_AT_BYTES
 
 
+def is_full(turns: Sequence[Turn], sections: Sequence[SummarySection]) -> bool:
+    """Sohbet kullanılan özetlerle bile dolu mu? Doluysa çıkan özet beklemeden kullanılır."""
+    active = [section for section in sections if section.is_active]
+    start = active[-1].to_seq if active else 0
+    summary = _summary(turns, active) if active else ""
+    return _bytes(summary) + _turns_size(turns[start:]) >= USE_AT_BYTES
+
+
 def sections_to_summarize(
     turns: Sequence[Turn], sections: Sequence[SummarySection], *, at_least: int | None = None
 ) -> list[Section]:
@@ -131,7 +142,7 @@ def _turns_size(turns: Sequence[Turn]) -> int:
 
 
 def _messages_size(messages: Sequence[HistoryMessage]) -> int:
-    return sum(_bytes(_text(message.content)) for message in messages)
+    return sum(MESSAGE_BYTES + _bytes(_text(message.content)) for message in messages)
 
 
 def _prompt(turns: Sequence[Turn], question: Content, sections: Sequence[SummarySection]) -> Prompt:

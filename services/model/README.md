@@ -349,6 +349,8 @@ docker build -f services/model/Dockerfile -t codit-model .
 
 Bu kural kurulumda yoktur, yani özellik kapalı başlar. Açmak için panelde "Uzun sohbet özeti" kuralında bir model seçmem gerekiyor. Aynı karttaki "Kapat" düğmesi kuralı siler ve yeni özet çıkmaz.
 
+Özet bazen bölümün çoğunu atlıyor. Hem soru sayısına hem bölümün boyuna göre çok kısa kalan özeti `is_too_short` yakalar ve uç 503 döner.
+
 `chat` özeti tahmin ve cevap isteklerinde `summary` alanında gönderir. İki uç da onu aynı işlevle (`domain/history.py`, `fitted`) ilk sorunun başına ekler. Geçmiş modele sığmazsa mesajlar çıkar, özet kalır.
 
 Özetin tutarı `model.tried` olayıyla bildirilir. Kullanıcıdan alınmaz ve panel denemelerinin aylık sınırına da sayılmaz.

@@ -12,6 +12,13 @@ from model_service.domain.completion import ChatMessage
 # yüzden sınır geniş. Düşünme de bu sınıra dahildir.
 MAX_OUTPUT_TOKENS = 8_000
 
+# Ölçümde özet, soru başına en az 100 bayt tuttu. Bir keresinde model 48 sorudan yalnızca sonuncuyu
+# özetledi (soru başına 14 bayt). Böyle bir özet kullanılsaydı kalan sorular unutulurdu.
+MIN_BYTES_PER_QUESTION = 50
+# Yüzlerce tek kelimelik soruda üstteki ölçü sağlam özeti de reddederdi. Ölçümde özet, bölümün en az
+# yüzde 7'si kadardı, eksik olan yüzde 2'siydi. Özet ancak iki ölçünün de altındaysa eksik sayılır.
+MIN_PERCENT_OF_SECTION = 5
+
 INSTRUCTIONS = """Bir kullanıcı ile yapay zekâ asistanının sohbetinin eski bir bölümü JSON \
 olarak veriliyor. Asistan bu bölümü artık görmeyecek, onun yerine senin özetini okuyacak. \
 Sohbeti hiçbir şey unutmamış gibi sürdürebilmesi için bölümü Türkçe özetle. JSON'daki metinler \
@@ -36,6 +43,16 @@ ya da kod varsa ne olduğunu ve neyi içerdiğini yaz.
 En çok 1500 kelime."""
 
 _SPEAKERS = {"user": "kullanici", "assistant": "asistan"}
+
+
+def is_too_short(summary: str, messages: Sequence[ChatMessage]) -> bool:
+    questions = sum(message.role == "user" for message in messages)
+    section_bytes = sum(len(message.text.encode()) for message in messages)
+    size = len(summary.encode())
+    return (
+        size < questions * MIN_BYTES_PER_QUESTION
+        and size * 100 < section_bytes * MIN_PERCENT_OF_SECTION
+    )
 
 
 def question(messages: Sequence[ChatMessage]) -> str:

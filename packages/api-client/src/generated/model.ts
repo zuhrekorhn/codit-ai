@@ -758,7 +758,7 @@ export interface paths {
          * Sohbetin eski bir bölümünü özetler (yalnızca chat)
          * @description Uzun sohbetin eski bölümü modele aynen gitmez, yerine buradan alınan özet gider (ADR 0020). chat her çağrıda yaklaşık 10.000 token'lık bir bölüm gönderir. Bölümler birbirinden bağımsız özetlenir, önceki özet gönderilmez.
          *     Özeti conversation_summary kuralındaki model çıkarır. model_id başka bir firmanın modeliyse mesajlar o firmaya gitmesin diye özeti model_id'nin kendisi çıkarır. Kural yoksa özellik kapalıdır, model çağrılmaz ve summary null döner.
-         *     Özet yarıda kesildiyse, boş geldiyse ya da model 90 saniyede cevap vermediyse 503 döner. chat özeti yazmaz ve sohbet tam geçmişle sürer.
+         *     Özet yarıda kesildiyse, boş geldiyse, bölümün çoğunu atladıysa ya da model 90 saniyede cevap vermediyse 503 döner. chat özeti yazmaz ve sohbet tam geçmişle sürer.
          *     Tutar model.tried olayıyla bildirilir (purpose summary), kullanıcıdan alınmaz. Her çağrı ayrıca ücretlidir, chat bu ucu kendiliğinden tekrar denemez.
          */
         post: operations["summarizeConversation"];

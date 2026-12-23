@@ -1354,7 +1354,7 @@ paths:
         modeliyse mesajlar o firmaya gitmesin diye özeti model_id'nin kendisi çıkarır.
         Kural yoksa özellik kapalıdır, model çağrılmaz ve summary null döner.
 
-        Özet yarıda kesildiyse, boş geldiyse ya da model 90 saniyede cevap vermediyse 503 döner.
+        Özet yarıda kesildiyse, boş geldiyse, bölümün çoğunu atladıysa ya da model 90 saniyede cevap vermediyse 503 döner.
         chat özeti yazmaz ve sohbet tam geçmişle sürer.
 
         Tutar model.tried olayıyla bildirilir (purpose summary), kullanıcıdan alınmaz. Her çağrı

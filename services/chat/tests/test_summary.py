@@ -48,8 +48,8 @@ def test_ozetlenen_siralar_gitmez_yerine_ozetleri_gider() -> None:
 
 def test_hazir_ozet_sohbet_dolana_kadar_bekler() -> None:
     ready = [_section(1, 1, active=False)]
-    # Sıranın cevabı ve soru 104 bayt.
-    full = USE_AT_BYTES - 104
+    # Sıranın cevabı ve soru 104 bayt, üç mesajın payı 60 bayt.
+    full = USE_AT_BYTES - 164
 
     waiting = build_prompt([_turn("a" * full)], _content("Soru"), ready)
     used = build_prompt([_turn("a" * (full + 1))], _content("Soru"), ready)
@@ -168,3 +168,10 @@ def test_bolum_cevapsiz_soruyu_da_tasir() -> None:
     (first, *_) = sections_to_summarize([unanswered, *[_long()] * 9], [])
 
     assert [message.role for message in first.messages] == ["user"]
+
+
+def test_cok_kisa_mesajlarin_payi_da_sayilir() -> None:
+    # Metinler 440 KB, 4.000 mesajın payı 80 KB. Pay sayılmasaydı özet kullanılmazdı.
+    turns = [_turn("a" * 110, "b" * 110)] * 2_000
+
+    assert build_prompt(turns, _content("Soru"), [_section(1, 9, active=False)]).activates_to == 9

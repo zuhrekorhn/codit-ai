@@ -15,12 +15,13 @@ from chat_service.domain.owner import Owner
 from chat_service.domain.summary import (
     Section,
     SummarySection,
+    is_full,
     may_need_summary,
     sections_to_summarize,
 )
 from chat_service.ports.conversation_summaries import ConversationSummaries
 from chat_service.ports.credits import Credits
-from chat_service.ports.summarizer import Summarizer, SummaryUnavailableError
+from chat_service.ports.summarizer import Summarizer, SummaryDisabledError, SummaryUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -81,12 +82,13 @@ class PrepareSummaries:
         self, owner: Owner, conversation_id: uuid.UUID, turns: Sequence[Turn], model_id: uuid.UUID
     ) -> None:
         try:
-            if not await self._missing(conversation_id, turns):
+            sections = await self._summaries.sections(conversation_id)
+            if not sections_to_summarize(turns, sections):
                 return
             # Özetin tutarı da günlük sınıra sayılır.
             if await self._credits.is_day_full(owner):
                 return
-            claim = await self._summaries.claim(conversation_id)
+            claim = await self._summaries.claim(conversation_id, use_now=is_full(turns, sections))
         except Exception:
             _log_failure(conversation_id)
             return
@@ -141,13 +143,18 @@ class PrepareSummaries:
         return done
 
     async def _ask(self, section: Section, model_id: uuid.UUID) -> SummarySection | None:
-        try:
-            async with self._calls:
-                text = await self._summarizer.summarize(model_id, section.messages)
-        except SummaryUnavailableError as error:
-            logger.warning("summary.unavailable", extra={"reason": str(error)})
-            return None
-        return SummarySection(section.from_seq, section.to_seq, text, is_active=False)
+        """Çıkmayan özet bir kez daha istenir, yoksa sonraki bölümlerin parası boşa giderdi."""
+        for _ in range(2):
+            try:
+                async with self._calls:
+                    text = await self._summarizer.summarize(model_id, section.messages)
+            except SummaryDisabledError:
+                return None
+            except SummaryUnavailableError as error:
+                logger.warning("summary.unavailable", extra={"reason": str(error)})
+            else:
+                return SummarySection(section.from_seq, section.to_seq, text, is_active=False)
+        return None
 
 
 def _log_failure(conversation_id: uuid.UUID) -> None:
