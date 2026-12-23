@@ -120,6 +120,8 @@ class EstimateRequest(BaseModel):
     task_type: str | None = None
     classifier_version: str = NO_CLASSIFIER
     summary: str | None = None
+    earlier_task_types: list[str | None] = []
+    ignore_task_rules: bool = False
 
     @field_validator("requested_model_id")
     @classmethod
@@ -338,6 +340,8 @@ def estimate_router(estimate_completion: EstimateCompletion) -> APIRouter:
                 web_search=body.web_search,
                 task=TaskGuess(body.task_type, body.classifier_version),
                 summary=body.summary,
+                earlier_task_types=body.earlier_task_types,
+                ignore_task_rules=body.ignore_task_rules,
             )
         except ModelNotAvailableError:
             raise ProblemError(422, "model_not_available") from None

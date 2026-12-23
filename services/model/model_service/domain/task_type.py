@@ -1,4 +1,4 @@
-"""Kullanıcının mesajı hangi türden iş istiyor? Yönlendiriciye sorulur, seçimi değiştirmez (#348).
+"""Kullanıcının mesajı hangi türden iş istiyor? Yönlendiriciye sorulur, kuralı varsa modeli seçer.
 
 Doğruluğu services/model/evals/README.md dosyasında. Türler soru setindekilerle aynıdır.
 """

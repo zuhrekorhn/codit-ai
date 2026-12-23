@@ -858,9 +858,9 @@ paths:
         in: path
         required: true
         description: >
-          Görev türü. default (kuralı olmayan türler buna düşer) ve trial (ücretsiz
-          deneme) özeldir. Diğer türlerin listesi kod aşamasında belirlenecek; o
-          zamana kadar biçimi doğru her ad kabul edilir.
+          Görev türü (listesi routeMessage'ta). default (kuralı olmayan türler buna düşer) ve trial (ücretsiz
+          deneme) özeldir. Biçimi doğru her ad kabul edilir, ama listede olmayan bir adın
+          kuralına seçimde bakılmaz.
         schema: { type: string, pattern: "^[a-z][a-z0-9_]*$", maxLength: 64 }
     put:
       operationId: adminPutRoutingRule
@@ -1183,8 +1183,14 @@ paths:
         default kuralının birinci tercihi ile yedeği alınır. Ücretsiz denemede trial kuralı kullanılır,
         o yoksa default kuralına düşülür. Hiç kural yoksa 503 döner.
 
-        task_type ve classifier_version yönlendiricinin (routeMessage) cevabıdır. Seçime aynen konur
-        ve bugün modeli değiştirmez.
+        task_type ve classifier_version yönlendiricinin (routeMessage) cevabıdır ve seçime aynen
+        konur. Otomatik seçimde sohbetteki soruların türlerine sırayla bakılır (earlier_task_types,
+        sonra task_type). Kuralı olan ilk türün kuralı default yerine kullanılır, bu yüzden model
+        sohbet boyunca aynı kalır. Şu durumlarda default kuralı geçerlidir: hiçbir türün kuralı
+        yoksa, türün modeli kullanılamıyorsa, geçmiş yalnızca default'un modeline sığıyorsa, max_cost
+        türün modeliyle tam cevaba yetmiyorsa, son mesajda görsel varsa ya da ignore_task_rules true
+        ise. default da tam cevap veremiyorsa ikisinden daha uzun yazabilen seçilir. Ücretsiz
+        denemede ve elle seçimde tür kuralına bakılmaz.
 
         Tahmini maliyet en kötü durumu kapsar. Giriş token'ları bilinçli olarak
         yüksek sayılır (Türkçe metin İngilizceden daha çok token'a bölünür) ve sistem
@@ -1262,6 +1268,12 @@ paths:
                   description: Tahminin aşmaması gereken tutar, USD mikro-cent. Boşsa sınır yoktur.
                 web_search: { type: boolean, default: false, description: "Kullanıcı internette aramayı istiyor mu? Misafirde de gönderilir." }
                 task_type: { type: [string, "null"], default: null, description: Mesajın görev türü. Tanınmayan tür de kabul edilir. }
+                earlier_task_types:
+                  type: array
+                  default: []
+                  description: Sohbetteki önceki soruların görev türleri, eskiden yeniye. Türü bilinmeyen soru null gelir.
+                  items: { type: [string, "null"] }
+                ignore_task_rules: { type: boolean, default: false, description: Yeniden üretilen cevapta true. Beğenilmeyen cevap aynı kuralın modelinden bir daha gelmez. }
                 classifier_version: { type: string, default: none, description: chat yönlendiriciye ulaşamadıysa none. }
       responses:
         "200":
@@ -1304,7 +1316,7 @@ paths:
         zaman mesaj normal sohbet gibi cevaplanır.
 
         Aynı istekte mesajın görev türü de sorulur (#348). chat türü tahmin isteğinde geri gönderir,
-        tür cevapla birlikte kaydedilir ve model seçimini değiştirmez.
+        tür cevapla birlikte kaydedilir ve kuralı varsa modeli seçer (estimateCompletion).
 
         Kararın tutarı model.tried olayıyla bildirilir (purpose route), kullanıcıdan alınmaz. Tekrar
         çağrılması zararsızdır, ama her çağrı ayrıca ücretlidir.
