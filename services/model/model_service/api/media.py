@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 
 from model_service.application.estimate_media import EstimateMedia
+from model_service.application.report_media_key import ReportMediaKey
 from model_service.domain.image_options import ImageAspect, ImageQuality
 from model_service.domain.managed_model import PriceUnit
 from model_service.domain.media_cost import MAX_PROMPT_BYTES, MediaCost, MediaNotAvailableError
@@ -34,11 +35,22 @@ class MediaCostRequestBody(BaseModel):
     options: ImageOptionsBody
     # Gönderilmezse en uzun metin sayılır. null gönderilemez.
     prompt_bytes: int = Field(default=MAX_PROMPT_BYTES, ge=1, le=MAX_PROMPT_BYTES)
+    # Aynı sohbetin görselleri aynı anahtarla gider. Kullanıcıya gösterilen tahminde yoktur.
+    conversation_id: uuid.UUID | None = None
+
+
+class MediaKeyFailureBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key_id: uuid.UUID
+    gateway_model_name: str = Field(min_length=1)
+    status: Literal[401, 402, 403, 404]
 
 
 class MediaCostBody(BaseModel):
     model_id: uuid.UUID
     gateway_model_name: str
+    key_id: uuid.UUID | None
     kind: Literal["image"]
     options: ImageOptionsBody
     size: str
@@ -63,6 +75,7 @@ class MediaCostBody(BaseModel):
         return cls(
             model_id=cost.model_id,
             gateway_model_name=cost.gateway_model_name,
+            key_id=cost.key_id,
             kind="image",
             options=ImageOptionsBody(aspect=option.aspect, quality=option.quality),
             size=option.size,
@@ -82,7 +95,7 @@ class MediaCostBody(BaseModel):
         )
 
 
-def media_router(estimate_media: EstimateMedia) -> APIRouter:
+def media_router(estimate_media: EstimateMedia, report_key: ReportMediaKey) -> APIRouter:
     router = APIRouter(
         prefix="/internal/media",
         tags=["media"],
@@ -93,7 +106,11 @@ def media_router(estimate_media: EstimateMedia) -> APIRouter:
     async def estimate(body: MediaCostRequestBody) -> MediaCostBody:
         try:
             cost = await estimate_media(
-                body.model_id, body.options.aspect, body.options.quality, body.prompt_bytes
+                body.model_id,
+                body.options.aspect,
+                body.options.quality,
+                body.prompt_bytes,
+                body.conversation_id,
             )
         except MediaNotAvailableError as error:
             # Kullanıcıya neden söylenmez. Admin'in düzeltmesi gerekebilir, log bunun için.
@@ -101,5 +118,9 @@ def media_router(estimate_media: EstimateMedia) -> APIRouter:
             logger.warning("media.model_not_available", extra=extra)
             raise ProblemError(422, "model_not_available") from None
         return MediaCostBody.of(cost)
+
+    @router.post("/key-failures", operation_id="reportMediaKeyFailure", status_code=204)
+    async def key_failure(body: MediaKeyFailureBody) -> None:
+        await report_key(body.key_id, body.gateway_model_name, body.status)
 
     return router

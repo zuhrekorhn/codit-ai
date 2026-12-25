@@ -27,7 +27,13 @@ class SqlMediaCatalog:
 
     async def model(self, model_id: uuid.UUID, key: OptionKey) -> MediaModel | None:
         aspect, quality = key
-        columns = models.c.id, models.c.gateway_model_name, models.c.kind, models.c.status
+        columns = (
+            models.c.id,
+            models.c.provider,
+            models.c.gateway_model_name,
+            models.c.kind,
+            models.c.status,
+        )
         price = (
             select(model_prices)
             .where(model_prices.c.model_id == model_id, model_prices.c.valid_from <= func.now())
@@ -49,6 +55,7 @@ class SqlMediaCatalog:
             option_row = (await connection.execute(option)).first()
         return MediaModel(
             id=row.id,
+            provider=row.provider,
             gateway_model_name=row.gateway_model_name,
             kind=row.kind,
             status=row.status,

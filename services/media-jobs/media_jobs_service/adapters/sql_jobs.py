@@ -228,6 +228,7 @@ def _new_row(request: JobRequest, cost: MediaCost, max_duration_seconds: int) ->
         "requested_model_id": request.model_id,
         "kind": request.kind,
         "gateway_model_name": cost.gateway_model_name,
+        "key_id": cost.key_id,
         "options": dict(request.options),
         "size": cost.size,
         "width": cost.width,
@@ -288,4 +289,5 @@ def job_from_row(row: Row[Any]) -> Job:
         created_at=row.created_at,
         started_at=row.started_at,
         finished_at=row.finished_at,
+        key_id=row.key_id,
     )

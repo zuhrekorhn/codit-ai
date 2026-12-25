@@ -79,6 +79,7 @@ from model_service.application.manage_prompts import ManagePrompts
 from model_service.application.manage_provider_keys import ManageProviderKeys
 from model_service.application.manage_rules import ManageRules
 from model_service.application.read_evals import ReadEvals
+from model_service.application.report_media_key import ReportMediaKey
 from model_service.application.route_message import RouteMessage
 from model_service.application.summarize_conversation import SummarizeConversation
 from model_service.application.try_model import TryModel
@@ -189,7 +190,11 @@ def create_app(
             SummarizeConversation(catalog, summary_litellm, SqlSummaryEvents(engine), key_chooser)
         )
     )
-    app.include_router(media_router(EstimateMedia(SqlMediaCatalog(engine))))
+    app.include_router(
+        media_router(
+            EstimateMedia(SqlMediaCatalog(engine), key_chooser), ReportMediaKey(key_chooser)
+        )
+    )
     create_completion = CreateCompletion(
         catalog, claims, cancellations, spendings, litellm, live_prompt, key_chooser
     )

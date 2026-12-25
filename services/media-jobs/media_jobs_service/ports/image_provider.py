@@ -43,6 +43,15 @@ class ImageProviderError(Exception):
     """
 
 
+class ImageKeyRefusedError(ImageProviderError):
+    """Sağlayıcı anahtarı kabul etmedi ya da anahtar bu modeli açmıyor (401, 402, 403, 404). Sonuç
+    yine provider_error, istek başka bir anahtarla tekrar edilmez."""
+
+    def __init__(self, status: int) -> None:
+        super().__init__(f"status {status}")
+        self.status = status
+
+
 class ImageTimedOutError(Exception):
     """Ara katman ya da sağlayıcı bekleme süresinin dolduğunu söyledi (408, 504). Sağlayıcı
     ücret almış olabilir. Sonuç timeout."""

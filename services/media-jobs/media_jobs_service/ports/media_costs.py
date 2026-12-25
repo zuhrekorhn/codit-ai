@@ -23,11 +23,17 @@ class MediaCost:
     width: int
     height: int
     price: PriceCopy
+    # Sağlayıcı anahtarının kimliği, anahtarın kendisi değil. Bilinmiyorsa None.
+    key_id: uuid.UUID | None = None
 
 
 class MediaCosts(Protocol):
     async def estimate(
-        self, model_id: uuid.UUID | None, options: Mapping[str, str], prompt_bytes: int | None
+        self,
+        model_id: uuid.UUID | None,
+        options: Mapping[str, str],
+        prompt_bytes: int | None,
+        conversation_id: uuid.UUID | None = None,
     ) -> MediaCost:
         """model_id boşsa görselin varsayılan modeli seçilir. İstek tekrar denenmez, süreyi
         çağıran koyar. ModelNotAvailableError ya da UnavailableError verebilir."""

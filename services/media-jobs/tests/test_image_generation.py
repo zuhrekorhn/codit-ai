@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from media_fakes import FakeImageProvider, png
+from media_fakes import FakeImageProvider, FakeKeyFaults, png
 from pydantic import SecretStr
 
 from media_jobs_service.adapters import s3_file_store
@@ -28,6 +28,7 @@ from media_jobs_service.domain.job import ErrorCode, Job, PriceCopy
 from media_jobs_service.ports.file_cipher import SealedFile
 from media_jobs_service.ports.image_provider import (
     ImageInterruptedError,
+    ImageKeyRefusedError,
     ImageRequest,
     ImageResult,
     ImageTimedOutError,
@@ -157,7 +158,9 @@ async def _run(
     cipher: Any = CIPHER,
 ) -> tuple[Job, _Results, _Store]:
     job, results, store = _job(), results or _Results(), store or _Store()
-    parts = GenerationParts(provider or FakeImageProvider(), results, store, cipher)
+    parts = GenerationParts(
+        provider or FakeImageProvider(), results, store, cipher, FakeKeyFaults()
+    )
     await ImageGeneration(parts, limits, job, SECRET).run()
     return job, results, store
 
@@ -374,7 +377,7 @@ async def test_beklenmeyen_hata_gorselden_once_interrupted_sonra_save_failed_olu
 
 async def test_kesilen_is_saglayiciyi_beklemeden_interrupted_olur() -> None:
     job, results, store = _job(), _Results(), _Store()
-    parts = GenerationParts(FakeImageProvider("hang"), results, store, CIPHER)
+    parts = GenerationParts(FakeImageProvider("hang"), results, store, CIPHER, FakeKeyFaults())
     generation = ImageGeneration(parts, FAST, job, SECRET)
     task = asyncio.create_task(generation.run())
     await asyncio.sleep(0.05)
@@ -389,7 +392,7 @@ async def test_baslamadan_kesilen_is_saglayiciya_gitmez() -> None:
     provider = _Provider(lambda _: ImageResult(png(8, 8), 1, 1))
     results = _Results()
     generation = ImageGeneration(
-        GenerationParts(provider, results, _Store(), CIPHER), FAST, _job(), SECRET
+        GenerationParts(provider, results, _Store(), CIPHER, FakeKeyFaults()), FAST, _job(), SECRET
     )
 
     generation.interrupt(asyncio.get_running_loop().time() + 1)
@@ -422,7 +425,7 @@ def test_depo_suresi_adapter_inkiyle_ayni() -> None:
 def test_baslamamis_is_icin_kurulmaz() -> None:
     async def build() -> None:
         ImageGeneration(
-            GenerationParts(FakeImageProvider(), _Results(), _Store(), CIPHER),
+            GenerationParts(FakeImageProvider(), _Results(), _Store(), CIPHER, FakeKeyFaults()),
             FAST,
             replace(_job(), file_id=None),
             SECRET,
@@ -430,3 +433,40 @@ def test_baslamamis_is_icin_kurulmaz() -> None:
 
     with pytest.raises(ValueError, match="dosya kimliği"):
         asyncio.run(build())
+
+
+async def _refused(key_id: uuid.UUID | None) -> tuple[_Provider, _Results, FakeKeyFaults]:
+    def refuse(_: ImageRequest) -> ImageResult:
+        raise ImageKeyRefusedError(401)
+
+    provider, results, faults = _Provider(refuse), _Results(), FakeKeyFaults()
+    job = replace(_job(), key_id=key_id, gateway_model_name="openai-2/gorsel-model")
+    parts = GenerationParts(provider, results, _Store(), CIPHER, faults)
+    await ImageGeneration(parts, FAST, job, SECRET).run()
+    return provider, results, faults
+
+
+async def test_reddedilen_anahtar_bildirilir_ama_gorsel_tekrar_edilmez() -> None:
+    key_id = uuid.uuid4()
+
+    provider, results, faults = await _refused(key_id)
+
+    assert len(provider.requests) == 1
+    assert [code for code, _ in results.failed] == ["provider_error"]
+    assert faults.reported == [(key_id, "openai-2/gorsel-model", 401)]
+
+
+async def test_kimligi_bilinmeyen_anahtar_bildirilmez() -> None:
+    _, results, faults = await _refused(None)
+
+    assert [code for code, _ in results.failed] == ["provider_error"]
+    assert faults.reported == []
+
+
+async def test_baska_hatalarda_anahtar_bildirilmez() -> None:
+    faults = FakeKeyFaults()
+    parts = GenerationParts(FakeImageProvider("error"), _Results(), _Store(), CIPHER, faults)
+
+    await ImageGeneration(parts, FAST, replace(_job(), key_id=uuid.uuid4()), SECRET).run()
+
+    assert faults.reported == []

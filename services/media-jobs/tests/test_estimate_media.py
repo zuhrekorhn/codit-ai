@@ -28,7 +28,11 @@ class FakeCosts:
         self.asked: list[tuple[uuid.UUID | None, dict[str, str], int | None]] = []
 
     async def estimate(
-        self, model_id: uuid.UUID | None, options: Mapping[str, str], prompt_bytes: int | None
+        self,
+        model_id: uuid.UUID | None,
+        options: Mapping[str, str],
+        prompt_bytes: int | None,
+        conversation_id: uuid.UUID | None = None,
     ) -> MediaCost:
         self.asked.append((model_id, dict(options), prompt_bytes))
         if self.error is not None:

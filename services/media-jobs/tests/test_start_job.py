@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from typing import Any, cast
 
 import pytest
-from media_fakes import FakeImageProvider
+from media_fakes import FakeImageProvider, FakeKeyFaults
 from pydantic import SecretStr
 
 from media_jobs_service.adapters.file_cipher import AesFileCipher
@@ -100,7 +100,11 @@ class _Costs:
         self.answer = answer
 
     async def estimate(
-        self, model_id: uuid.UUID | None, options: Mapping[str, str], prompt_bytes: int | None
+        self,
+        model_id: uuid.UUID | None,
+        options: Mapping[str, str],
+        prompt_bytes: int | None,
+        conversation_id: uuid.UUID | None = None,
     ) -> MediaCost:
         assert prompt_bytes is None
         if self.answer == "hang":
@@ -143,7 +147,9 @@ class _Store:
 @pytest.fixture
 async def generators() -> AsyncIterator[ImageGenerators]:
     cipher = AesFileCipher(SecretStr(f"mk1={base64.b64encode(os.urandom(32)).decode()}"))
-    parts = GenerationParts(FakeImageProvider("hang"), _Results(), _Store(), cipher)
+    parts = GenerationParts(
+        FakeImageProvider("hang"), _Results(), _Store(), cipher, FakeKeyFaults()
+    )
     limits = GeneratorLimits(max_running=1, shutdown_save=0.2, shutdown_cancel=0.1)
     generators = ImageGenerators(parts, limits)
     yield generators

@@ -135,3 +135,24 @@ def test_govde_fiyatin_kopyasini_tasir() -> None:
     assert payload["output_per_mtok"] == TOKEN.output_per_mtok
     assert payload["platform_cost"] == TOKEN.typical_cost
     assert payload["cost_notes"] == ["cost_unknown"]
+
+
+def test_tutar_istegin_gittigi_anahtara_yazilir() -> None:
+    job = replace(_job(TOKEN), key_id=uuid.uuid4())
+
+    done = completed_payload(job, amounts("completed", TOKEN, Usage(34, 1449)), [uuid.uuid4()], 9)
+    late = failed_payload(job, "timeout", amounts("timeout", TOKEN), 180_000)
+
+    assert done["key_costs"] == [{"key_id": str(job.key_id), "cost": done["cost"]}]
+    assert late["key_costs"] == [{"key_id": str(job.key_id), "cost": late["platform_cost"]}]
+    assert _errors("media.completed", done) == _errors("media.failed", late) == []
+
+
+def test_anahtar_bilinmiyorsa_ya_da_tutar_yoksa_alan_yoktur() -> None:
+    known = replace(_job(TOKEN), key_id=uuid.uuid4())
+
+    unknown = failed_payload(_job(TOKEN), "timeout", amounts("timeout", TOKEN), 1)
+    free = failed_payload(known, "provider_error", amounts("provider_error", TOKEN), 1)
+
+    assert "key_costs" not in unknown
+    assert "key_costs" not in free

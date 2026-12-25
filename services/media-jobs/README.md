@@ -70,7 +70,9 @@ Yerelde görseli LiteLLM'in sahte modelleri üretir. `fake-image` açık gelir v
 | `fake-image-cut` | `failed` (`provider_error`). LiteLLM kesilen bağlantıyı da `500` ile bildirir, sağlayıcının hatasından ayırt edilemez (ADR 0010). |
 | `fake-image-hang` | `failed` (`timeout`), 180 saniye sonra. |
 
-LiteLLM'in hangi cevabının hangi sonuca gittiği `contracts/events/README.md`'deki "Hata kodları" tablosunda. Her çağrı log'a tek satır yazar: `media.provider_answered` (`status`, `error_type`, `duration_ms`, `sent`, `outcome`). 401, 403 ve 404 ERROR'dur: anahtar ya da model adı yanlış, her iş düşer.
+LiteLLM'in hangi cevabının hangi sonuca gittiği `contracts/events/README.md`'deki "Hata kodları" tablosunda. Her çağrı log'a tek satır yazar: `media.provider_answered` (`status`, `error_type`, `duration_ms`, `sent`, `outcome`). 401, 402, 403 ve 404 ERROR'dur: anahtar ya da model adı yanlış, her iş düşer.
+
+İşin hangi sağlayıcı anahtarıyla gideceğini `model` seçer (#910). İş açılırken `model`'e sohbetin kimliğini yollarım, dönen model adı anahtarı da belirler. LiteLLM 401, 402, 403 ya da 404 dönerse iş `provider_error` ile kapanır ve anahtarı `model`'e bildiririm. O görsel tekrar edilmez, sonraki görsel sıradaki anahtarla gider. Bildirim ulaşmazsa log'a `model.key_failure_not_reported` yazarım, işin sonucu değişmez. Tutar olaydaki `key_costs` alanında o anahtara yazılır.
 
 Görselde tekrar yok: ne bu servis ne LiteLLM tekrar dener, yoksa bir görselin parası iki kez ödenebilirdi. OpenAI'ın dakikalık görsel sınırı dolarsa `429` gelir, iş `provider_error` olur. `MEDIA_JOBS_MAX_RUNNING`'i bu sınıra göre seçerim. LiteLLM askıda kalırsa devre açılmaz (yalnızca ağ hatası açar), her iş 180 saniyede `timeout` olur.
 

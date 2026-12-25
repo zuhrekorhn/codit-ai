@@ -137,6 +137,7 @@ def test_kuraldaki_modelin_fiyat_kopyasi_ve_tutarlari_doner(
     assert response.json() == {
         "model_id": token_priced,
         "gateway_model_name": "openai/gpt-image-2.6-flare",
+        "key_id": None,
         "kind": "image",
         "options": {"aspect": "square", "quality": "medium"},
         "size": "1024x1024",

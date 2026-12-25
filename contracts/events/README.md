@@ -102,7 +102,7 @@ Bu kodlar HTTP hata kodlarından ayrıdır. Örneğin `model_not_available` (422
 
 Web araması yapılan cevapta ([ADR 0017](../../docs/adr/0017-web-aramasi.md)) biten aramaların ücreti `cost`'un içindedir. `web_search_calls`, `web_search_cost` ve `web_search_per_call` bu kısmı ayrıca gösterir, `cost`'a yeniden eklenmez. Arama sürerken cevap kesilirse sağlayıcının o aramanın ücretini alıp almadığını bilemiyorum. O aramanın ücretini ve cevaba girmiş olabilecek metnin tutarını `platform_cost`'a yazıyorum ve `cost_unknown` notunu düşüyorum. Kullanıcıdan bu tutar düşmez.
 
-`key_costs` aynı toplamı sağlayıcının anahtarlarına böler, yeni bir tutar eklemez. İstek bir anahtarda başarısız olup sıradakiyle cevaplandıysa listede iki anahtar olabilir. Listede anahtarın kendisi değil, `model`'deki kimliği yazar.
+`key_costs` aynı toplamı sağlayıcının anahtarlarına böler, yeni bir tutar eklemez. İstek bir anahtarda başarısız olup sıradakiyle cevaplandıysa listede iki anahtar olabilir. Listede anahtarın kendisi değil, `model`'deki kimliği yazar. Görsel isteği tekrar edilmediği için görsel olaylarında en çok bir anahtar olur.
 
 Görsel işlerinde her sonucun tutarı şöyledir. `cost` bilinen sağlayıcı ücreti, `platform_cost` tahmindir. Aynı tutar ikisine birden yazılmaz.
 

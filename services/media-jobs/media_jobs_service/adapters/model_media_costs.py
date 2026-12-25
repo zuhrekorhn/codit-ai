@@ -1,4 +1,5 @@
-"""model servisinin /internal/media/estimate ucunun istemcisi (model.yaml, estimateMediaCost)."""
+"""model servisinin /internal/media uçlarının istemcisi (model.yaml, estimateMediaCost ve
+reportMediaKeyFailure)."""
 
 import logging
 import uuid
@@ -16,11 +17,13 @@ from media_jobs_service.ports.unavailable import UnavailableError
 logger = logging.getLogger(__name__)
 
 PATH = "/internal/media/estimate"
+KEY_FAILURES_PATH = "/internal/media/key-failures"
 
 
 class _MediaCost(BaseModel):
     model_id: uuid.UUID
     gateway_model_name: str
+    key_id: uuid.UUID | None = None
     size: str
     width: int
     height: int
@@ -42,7 +45,11 @@ class ModelMediaCosts:
         self._client = client
 
     async def estimate(
-        self, model_id: uuid.UUID | None, options: Mapping[str, str], prompt_bytes: int | None
+        self,
+        model_id: uuid.UUID | None,
+        options: Mapping[str, str],
+        prompt_bytes: int | None,
+        conversation_id: uuid.UUID | None = None,
     ) -> MediaCost:
         body: dict[str, Any] = {
             "kind": "image",
@@ -51,6 +58,8 @@ class ModelMediaCosts:
         }
         if prompt_bytes is not None:
             body["prompt_bytes"] = prompt_bytes
+        if conversation_id is not None:
+            body["conversation_id"] = str(conversation_id)
         try:
             # Süreyi çağıran koyar (createJob'un son tarihi). Tekrarlar o süreyi yerdi.
             response = await self._client.post(PATH, json=body, retry=False)
@@ -96,6 +105,32 @@ class ModelMediaCosts:
                 estimated_cost=cost.estimated_cost,
                 typical_cost=cost.typical_cost,
             ),
+            key_id=cost.key_id,
+        )
+
+
+class ModelKeyFaults:
+    """Reddedilen anahtarı model'e bildirir (ports/key_faults.py)."""
+
+    def __init__(self, client: ServiceClient) -> None:
+        self._client = client
+
+    async def report(self, key_id: uuid.UUID, gateway_model_name: str, status: int) -> None:
+        body = {
+            "key_id": str(key_id),
+            "gateway_model_name": gateway_model_name,
+            "status": status,
+        }
+        refused: int | str
+        try:
+            response = await self._client.post(KEY_FAILURES_PATH, json=body, retry=False)
+            if response.is_success:
+                return
+            refused = response.status_code
+        except (ServiceTokenError, ServiceUnavailableError) as error:
+            refused = type(error).__name__
+        logger.warning(
+            "model.key_failure_not_reported", extra={"key_id": str(key_id), "reason": refused}
         )
 
 

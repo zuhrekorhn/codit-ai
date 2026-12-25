@@ -33,6 +33,7 @@ erDiagram
         uuid requested_model_id "NULL: varsayılan model"
         text kind
         text gateway_model_name "kopya"
+        uuid key_id "NULL: anahtar bilinmiyor"
         jsonb options
         text size "kopya"
         int width "kopya"
@@ -107,7 +108,8 @@ Her görsel isteği için bir satır. İşin anlık durumunu tutar, bu yüzden d
 | `model_id` | uuid | hayır | Gerçekte kullanılan model. |
 | `requested_model_id` | uuid | evet | İstekte gelen `model_id`. Boşsa varsayılan görsel modeli istendi. Tekrar eden iş açma isteği bununla karşılaştırılır, çünkü istek aynı gövdeyle gelmelidir. |
 | `kind` | text | hayır | Bugün yalnızca `image`. |
-| `gateway_model_name` | text | hayır | LiteLLM'deki model adı, katalogdan **kopya**. |
+| `gateway_model_name` | text | hayır | LiteLLM'e giden model adı, `model`'den **kopya**. İsteğin hangi sağlayıcı anahtarıyla gideceğini de belirler. |
+| `key_id` | uuid | evet | İsteğin gittiği sağlayıcı anahtarının `model`'deki kimliği, anahtarın kendisi değil. 25 Aralık 2026'dan önceki işlerde ve kaydı olmayan anahtarda boştur. |
 | `options` | jsonb | hayır | `{"aspect": …, "quality": …}`. Yalnızca sabit değerler, metin **yazılmaz**. |
 | `size`, `width`, `height` | text, integer, integer | hayır | Sağlayıcıya gidecek boyut (ör. `1024x1024`), katalogdaki boyut tablosundan **kopya**. |
 | `prompt_bytes` | integer | hayır | `chat`'in bildirdiği metnin UTF-8 bayt sayısı. Metin değil, yalnızca sayı. Başlatma ucu metnin bundan uzun olmadığına bakar. |

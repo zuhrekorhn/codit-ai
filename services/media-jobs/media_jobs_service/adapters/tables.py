@@ -60,6 +60,8 @@ media_jobs = Table(
     Column("requested_model_id", UUID(as_uuid=True)),
     Column("kind", Text, nullable=False),
     Column("gateway_model_name", Text, nullable=False),
+    # Sağlayıcı anahtarının model'deki kimliği. Eski işlerde ve kaydı olmayan anahtarda boş.
+    Column("key_id", UUID(as_uuid=True)),
     Column("options", JSONB, nullable=False),
     Column("size", Text, nullable=False),
     Column("width", Integer, nullable=False),

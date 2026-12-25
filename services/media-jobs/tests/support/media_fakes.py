@@ -8,6 +8,7 @@ Kök pyproject.toml'daki pythonpath sayesinde testler onu media_fakes adıyla al
 import asyncio
 import functools
 import struct
+import uuid
 import zlib
 from typing import Literal
 
@@ -33,6 +34,16 @@ IMAGE_TOKENS = {
 PROMPT_TOKENS = 34
 # slow, uygulamanın sağlayıcıya verdiği 180 saniyeden uzun sürer. Sonuç timeout olur.
 SLOW_SECONDS = 200.0
+
+
+class FakeKeyFaults:
+    """Bildirilen anahtarları saklar (ports/key_faults.py)."""
+
+    def __init__(self) -> None:
+        self.reported: list[tuple[uuid.UUID, str, int]] = []
+
+    async def report(self, key_id: uuid.UUID, gateway_model_name: str, status: int) -> None:
+        self.reported.append((key_id, gateway_model_name, status))
 
 
 class FakeImageProvider:
