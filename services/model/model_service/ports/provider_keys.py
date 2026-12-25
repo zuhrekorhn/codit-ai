@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Literal, Protocol
 
 from model_service.domain.managed_model import Actor
-from model_service.domain.provider_key import KeyProvider, ProviderKey
+from model_service.domain.provider_key import KeyProvider, KeySlot, ProviderKey, SavedKey
 
 KeyAction = Literal["provider.key_saved", "provider.key_removed", "provider.key_change_failed"]
 
@@ -13,16 +13,35 @@ KeyAction = Literal["provider.key_saved", "provider.key_removed", "provider.key_
 class ProviderKeys(Protocol):
     """Gerçek hali adapters/litellm_provider_keys.py'de. Anahtar yazılır ama geri okunmaz."""
 
-    async def connected(self) -> Mapping[KeyProvider, datetime | None]:
-        """Anahtarı kayıtlı sağlayıcılar ve anahtarın kaydedildiği zaman."""
+    async def saved(self) -> Mapping[KeySlot, datetime | None]:
+        """Dolu yuvalar ve anahtarın kaydedildiği zaman."""
         ...
 
-    async def save(self, provider: KeyProvider, key: ProviderKey, at: datetime) -> None:
+    async def add(self, slot: KeySlot, key: ProviderKey, at: datetime) -> bool:
+        """Anahtarı boş yuvaya yazar. Yuva o sırada dolduysa dokunmaz ve False döner."""
+        ...
+
+    async def save(self, slot: KeySlot, key: ProviderKey, at: datetime) -> None:
         """Anahtarı yazar, varsa eskisinin yerine geçer."""
         ...
 
-    async def remove(self, provider: KeyProvider) -> None:
+    async def remove(self, slot: KeySlot) -> None:
         """Anahtar zaten yoksa da başarılı sayılır."""
+        ...
+
+
+class ProviderKeyNames(Protocol):
+    """Gerçek hali adapters/provider_key_names.py'de. Anahtarların kimliği ve adı."""
+
+    async def matched(self, saved: Mapping[KeySlot, datetime | None]) -> Mapping[KeySlot, SavedKey]:
+        """Kaydı LiteLLM'deki dolu yuvalara uydurur ve anahtarları döner.
+
+        Adı olmayan anahtara ad verir, LiteLLM'de kalmayanı kaldırılmış sayar.
+        """
+        ...
+
+    async def name(self, slot: KeySlot, name: str) -> None:
+        """Yuvadaki anahtarın adını yazar."""
         ...
 
 

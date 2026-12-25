@@ -51,6 +51,7 @@ beforeEach(() => {
         provider,
         is_connected: connected.includes(provider),
         connected_at: connected.includes(provider) ? "2026-12-22T09:00:00Z" : null,
+        keys: [],
       })),
     });
   servers.service = (request: Request) => {

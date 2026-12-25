@@ -489,6 +489,23 @@ Kuralın karar veremediği bilgi cevabının (`outcome = review`) puanı buradad
 
 Okumanın başlaması ve bitmesi denetim kaydına yazılır. Tek tek kararlar oraya ayrıca yazılmaz, çünkü sahipleri ve zamanları bu tablolarda durur ve okuma bitince değişmezler.
 
+### `tbl_provider_keys` — sağlayıcı anahtarlarının adları
+
+Bir sağlayıcının en çok üç anahtarı olur ([ADR 0010](../../docs/adr/0010-litellm-gecidi.md)). Anahtarın kendisi LiteLLM'de durur, burada yalnızca kimliği ve panelde görünen adı vardır.
+
+| Sütun | Tür | Açıklama |
+| --- | --- | --- |
+| `id` | uuid | Anahtarın kimliği. Anahtar değiştirilince aynı kalır. |
+| `provider` | text | `openai`, `anthropic`, `google` ya da `deepseek` (CHECK). |
+| `slot` | integer | LiteLLM'deki yuvası, 1 ile 3 arasında (CHECK). |
+| `name` | text | Panelde görünen ad, "Hesap 2" gibi. |
+| `created_at` | timestamptz | Satırın yazıldığı zaman. |
+| `removed_at` | timestamptz, boş olabilir | Anahtarın kaldırıldığının görüldüğü zaman. |
+
+- Bir yuvada aynı anda tek anahtar durur (`removed_at` boş olanlar için kısmi UNIQUE).
+- Satır silinmez. Aynı yuvaya giren yeni anahtar yeni bir kimlik alır, iki hesabın harcaması birbirine karışmaz.
+- Hangi yuvanın dolu olduğunun asıl kaydı LiteLLM'dedir. Panel listeyi açınca bu tablo ona uydurulur. Adı olmayan anahtara "Anahtar 1" gibi bir ad verilir.
+
 ### `tbl_audit_logs` — admin denetim kaydı
 
 Admin'in yaptığı her değişiklik, değişiklikle aynı transaction'da buraya yazılır. Tablonun tanımı bütün servislerde aynıdır ve `libs/platform`'da durur, sütunların açıklaması [ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)'de. Satırı değiştirmeyi, silmeyi ve tabloyu boşaltmayı veritabanı reddeder. Kaydın saklama süresi henüz belli değil, o zamana kadar kayıt silinmez.
@@ -514,6 +531,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 | `tbl_eval_answers (asked_at)` | "Bu ay sınavlara ne harcandı?" |
 | `tbl_model_tries (tried_at)` | "Bu ay tek denemelere ne harcandı?", "Eski satırlar hangileri?" |
 | `tbl_system_prompt_publications (id DESC)` (birincil anahtar bunu sağlar) | "Yayındaki sürüm hangisi?" |
+| `tbl_provider_keys (provider, slot)`, yalnızca kaldırılmamış olanlar (kısmi UNIQUE) | "Bu yuvadaki anahtarın adı ne?" |
 | `tbl_audit_logs (occurred_at, id)` | "Son yapılan işlemler neler?" |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
 
@@ -599,7 +617,7 @@ Başarısız denemenin ücretini sağlayıcı bildirmez. Tutarını tahmin edip 
 - Kuralda kullanılan model, yerine başka bir model seçilmeden pasifleştirilemez.
 - `default` ve `trial` yönlendirme kuralları silinemez, yalnızca değiştirilebilir; bu iki kurala yalnızca metin modeli yazılabilir (karar 2026-12-09).
 - Modeli aktif yapmak için eval şartı yoktur, karar admin'indir; eval uçları Faz 4'te (karar 2026-12-09).
-- Sağlayıcı API key'leri bu serviste tutulmaz.
+- Sağlayıcı API key'leri bu serviste tutulmaz. `tbl_provider_keys` yalnızca adlarını tutar.
 
 - Mesajın gerçek maliyetini bu servis, o anki fiyatla hesaplar ve fiyatın kopyasıyla birlikte `chat`'e döner. `chat` bu bilgiyi `message.completed` olayına ekler (karar 2026-12-08).
 - Rezerv için tahmini maliyeti de bu servis hesaplar, USD mikro-cent olarak; birinci tercih ve yedeğin pahalı olanı esas alınır, böylece yedeğe geçilince rezerv yeter. Krediye çevirmek `billing`'in işidir (karar 2026-12-09).

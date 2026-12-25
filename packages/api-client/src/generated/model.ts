@@ -333,11 +333,36 @@ export interface paths {
         };
         /**
          * Panelden bağlanabilen sağlayıcıları ve anahtarı olup olmadığını döner (admin)
-         * @description Liste sabittir: OpenAI, Anthropic, Google ve DeepSeek. Anahtarın kendisi, bir parçası ya da özeti hiçbir cevapta dönmez. LiteLLM'e ulaşılamazsa 503 service_unavailable.
+         * @description Liste sabittir: OpenAI, Anthropic, Google ve DeepSeek. Bir sağlayıcının en çok üç anahtarı olur (ADR 0010). Anahtarın kendisi, bir parçası ya da özeti hiçbir cevapta dönmez. LiteLLM'e ulaşılamazsa 503 service_unavailable.
+         *     Anahtarların asıl listesi LiteLLM'dedir, adları model servisindedir. Adı olmayan bir anahtar bulunursa (bu listeden önce girilenler gibi) ona "Anahtar 1" gibi bir ad verilir.
          */
         get: operations["adminListProviders"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/providers/{provider}/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["KeyProviderName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sağlayıcıya yeni bir API anahtarı ekler (admin)
+         * @description Kayıtlı anahtarlar değişmez. Yeni anahtar adminSetProviderKey'deki gibi önce sağlayıcıda denenir ve yalnızca LiteLLM'de saklanır. Denetim kaydına provider.key_saved yazılır.
+         *     Sağlayıcının üç anahtarı varsa 409 provider_keys_full, adı başka bir anahtarında kullanılıyorsa 409 provider_key_name_taken döner. İkisinde de anahtar kaydedilmez.
+         *     Eklenen anahtar henüz kullanılmaz, istekler ilk anahtarla gitmeye devam eder (#907).
+         */
+        post: operations["adminAddProviderKey"];
         delete?: never;
         options?: never;
         head?: never;
@@ -355,16 +380,17 @@ export interface paths {
         };
         get?: never;
         /**
-         * Sağlayıcının API anahtarını kaydeder ya da değiştirir (admin)
-         * @description Anahtar kaydedilmeden önce sağlayıcının ücretsiz model listesi ucunda denenir. Sağlayıcı reddederse 422 provider_key_rejected, sorulamazsa 503 provider_unreachable döner. İki durumda da eski anahtar çalışmaya devam eder.
+         * Sağlayıcının ilk API anahtarını kaydeder ya da değiştirir (admin)
+         * @description İlk yuvadaki anahtarı yazar, diğer anahtarlar değişmez.
+         *     Anahtar kaydedilmeden önce sağlayıcının ücretsiz model listesi ucunda denenir. Sağlayıcı reddederse 422 provider_key_rejected, sorulamazsa 503 provider_unreachable döner. İki durumda da eski anahtar çalışmaya devam eder.
          *     Anahtar yalnızca LiteLLM'de, şifreli saklanır (ADR 0010). Sağlayıcının adresi istekle değiştirilemez, api_key dışındaki her alan 422 alır. Kimin ne zaman değiştirdiği denetim kaydına provider.key_saved olarak yazılır, anahtarın hiçbir parçası yazılmaz. LiteLLM değişikliği kabul etmezse ayrıca provider.key_change_failed yazılır.
          *     Sağlayıcının modelleri kendiliğinden açılmaz.
          */
         put: operations["adminSetProviderKey"];
         post?: never;
         /**
-         * Sağlayıcının modellerini kapatır ve anahtarını siler (admin)
-         * @description Önce adminDeactivateProvider'daki gibi aktif modeller kapanır. Modellerden biri bir kuralda kullanılıyorsa 409 provider_in_use döner ve hiçbir şey değişmez. Sonra anahtar LiteLLM'den silinir. Anahtar silinemezse 503 döner, modeller kapalı kalır ve istek yeniden denenebilir. Anahtar zaten yoksa da 200 döner.
+         * Sağlayıcının modellerini kapatır ve bütün anahtarlarını siler (admin)
+         * @description Önce adminDeactivateProvider'daki gibi aktif modeller kapanır. Modellerden biri bir kuralda kullanılıyorsa 409 provider_in_use döner ve hiçbir şey değişmez. Sonra sağlayıcının bütün anahtarları LiteLLM'den silinir. Biri silinemezse 503 döner, modeller kapalı kalır ve istek yeniden denenebilir. Anahtar zaten yoksa da 200 döner.
          *     Modeller, fiyatlar ve kullanım kayıtları silinmez. Anahtar sağlayıcının kendi sisteminde geçerli kalır, admin onu oradan da iptal etmelidir.
          */
         delete: operations["adminRemoveProviderKey"];
@@ -1401,16 +1427,40 @@ export interface components {
              */
             api_key: string;
         };
-        ProviderConnection: {
-            /** @enum {string} */
-            provider: "openai" | "anthropic" | "google" | "deepseek";
-            /** @description LiteLLM'de kayıtlı anahtarı var. */
-            is_connected: boolean;
+        NewProviderKey: {
+            /** @description Panelde görünen ad, ör. Hesap 2. Baştaki ve sondaki boşluk silinir, kalan 1 ile 40 karakter arasında olur. */
+            name: string;
+            /**
+             * Format: password
+             * @description Biçimi ProviderKeyInput'taki gibidir.
+             */
+            api_key: string;
+        };
+        SavedProviderKey: {
+            /**
+             * Format: uuid
+             * @description Anahtar kaldırılana kadar değişmez. Kaldırılan anahtarın kimliği yeniden kullanılmaz.
+             */
+            id: string;
+            name: string;
             /**
              * Format: date-time
              * @description Anahtarın son kaydedildiği zaman.
              */
+            saved_at: string | null;
+        };
+        ProviderConnection: {
+            /** @enum {string} */
+            provider: "openai" | "anthropic" | "google" | "deepseek";
+            /** @description LiteLLM'de kayıtlı en az bir anahtarı var. */
+            is_connected: boolean;
+            /**
+             * Format: date-time
+             * @description Anahtarlardan son kaydedilenin zamanı.
+             */
             connected_at: string | null;
+            /** @description Kayıtlı anahtarlar, yuva sırasıyla. */
+            keys: components["schemas"]["SavedProviderKey"][];
         };
         ProviderConnectionList: {
             items: components["schemas"]["ProviderConnection"][];
@@ -2728,6 +2778,53 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminAddProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["KeyProviderName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewProviderKey"];
+            };
+        };
+        responses: {
+            /** @description Anahtar eklendi. Sağlayıcının bütün anahtarları döner. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderConnection"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Boş yer yok (provider_keys_full) ya da ad kullanılıyor (provider_key_name_taken). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Ad ya da anahtar biçimsiz (validation_failed) ya da sağlayıcı reddetti (provider_key_rejected). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             503: components["responses"]["ServiceUnavailable"];
         };
     };

@@ -65,7 +65,9 @@ Bir anahtar iptal olunca sağlayıcının bütün modelleri duruyordu. Bu yüzde
 
 Seçimi LiteLLM'e bırakmadım, çünkü yıldızlı kayıtta bozuk hesabı dinlendirmiyor (aşağıda, "Yük dengeleme"). Seçimi `chat`'in saklamasını da istemedim. Kısa ömürlü bir bilgi `chat`'in tablosuna ve sözleşmesine girerdi.
 
-Bugün yalnızca yuvalar hazır. Seçimi ve panelin anahtar listesini #903'ün alt işlerinde yazacağım.
+Anahtarların adı ve kimliği `model`'in `tbl_provider_keys` tablosunda duruyor. Hangi yuvanın dolu olduğunun asıl kaydı LiteLLM'de. Boş yuvaya yazarken LiteLLM'in var olan kaydı ezmeyen ucunu kullanıyorum, böylece aynı anda anahtar ekleyen iki yönetici birbirinin anahtarını silmiyor.
+
+Bugün yuvalar ve API'deki anahtar listesi hazır. İstekler hâlâ yalnızca ilk anahtarla gidiyor. Seçimi #907'de yazacağım.
 
 ### Harcama tavanı
 - Asıl tavanı sağlayıcının panelindeki aylık limit koyacaktı. O panele erişimim yok, elimde yalnızca API anahtarı var. Bu yüzden limiti ben ayarlayamıyorum ve ona güvenmiyorum.

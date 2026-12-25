@@ -1,6 +1,7 @@
 """Sağlayıcının API anahtarı ve bağlı olup olmadığı."""
 
 import re
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal, get_args
@@ -8,6 +9,11 @@ from typing import Literal, get_args
 # Anahtarı panelden girilebilen sağlayıcılar. Sahte modellerin anahtarı yok, fal media-jobs'un işi.
 KeyProvider = Literal["openai", "anthropic", "google", "deepseek"]
 KEY_PROVIDERS: tuple[KeyProvider, ...] = get_args(KeyProvider)
+
+# Bir sağlayıcının en çok bu kadar anahtarı olur. Her birinin LiteLLM'de kendi yuvası vardır
+# (infra/litellm/config.yaml).
+KEY_SLOTS = (1, 2, 3)
+MAX_NAME_LENGTH = 40
 
 # Eğik çizgi ve iki nokta bilerek yok: LiteLLM "os.environ/AD" ya da "oidc/..." ile başlayan değeri
 # anahtar saymaz, onu başka yerden okur.
@@ -26,6 +32,20 @@ class ProviderUnreachableError(Exception):
     """Sağlayıcıya sorulamadı, anahtarın geçerli olup olmadığı bilinmiyor."""
 
 
+class ProviderKeysFullError(Exception):
+    """Sağlayıcının bütün yuvaları dolu."""
+
+
+class ProviderKeyNameTakenError(Exception):
+    """Sağlayıcının bu adda başka bir anahtarı var."""
+
+
+@dataclass(frozen=True)
+class KeySlot:
+    provider: KeyProvider
+    number: int
+
+
 @dataclass(frozen=True)
 class ProviderKey:
     # repr'de yoktur, nesne yanlışlıkla log'a yazılsa da anahtar görünmez.
@@ -37,7 +57,23 @@ class ProviderKey:
 
 
 @dataclass(frozen=True)
+class SavedKey:
+    """Kayıtlı anahtarın bilgisi. Anahtarın kendisi burada yoktur."""
+
+    id: uuid.UUID
+    name: str
+    saved_at: datetime | None
+
+
+@dataclass(frozen=True)
 class ProviderConnection:
     provider: KeyProvider
-    is_connected: bool
-    connected_at: datetime | None
+    keys: tuple[SavedKey, ...]
+
+    @property
+    def is_connected(self) -> bool:
+        return bool(self.keys)
+
+    @property
+    def connected_at(self) -> datetime | None:
+        return max((key.saved_at for key in self.keys if key.saved_at), default=None)
