@@ -51,9 +51,9 @@ def _answer(usage: dict[str, Any] | None = USAGE) -> dict[str, Any]:
     return answer
 
 
-def _failed(status: int, error_type: str | None) -> httpx2.Response:
+def _failed(status: int, error_type: str | None, param: str | None = None) -> httpx2.Response:
     # LiteLLM'in hata gövdesi. message sağlayıcının metnini, yani isteğin parçasını taşıyabilir.
-    error = {"message": f"litellm: {SECRET}", "type": error_type, "param": None, "code": "400"}
+    error = {"message": f"litellm: {SECRET}", "type": error_type, "param": param, "code": "400"}
     return httpx2.Response(status, json={"error": error})
 
 
@@ -177,7 +177,20 @@ async def test_okunamayan_cevap_tokenleriyle_bildirilir(
             "rejected",
             "image_generation_user_error",
         ),
-        # 400'ün başka türü (ör. geçersiz boyut) içerik reddi değildir.
+        # OpenAI desteklemediği boyutu da içerik reddiyle aynı türle döndürür (#607).
+        (
+            _failed(400, "image_generation_user_error", "size"),
+            ImageProviderError,
+            "provider_error",
+            "unsupported_size",
+        ),
+        (
+            _failed(400, "image_generation_user_error", "prompt"),
+            ImageRejectedError,
+            "rejected",
+            "image_generation_user_error",
+        ),
+        # 400'ün başka türü içerik reddi değildir.
         (
             _failed(400, "invalid_request_error"),
             ImageProviderError,
@@ -205,7 +218,20 @@ async def test_okunamayan_cevap_tokenleriyle_bildirilir(
         (_failed(500, f"Tür {SECRET}"), ImageProviderError, "provider_error", "other"),
         (httpx2.Response(500, content=b"<html>"), ImageProviderError, "provider_error", None),
     ],
-    ids=["red", "baska-400", "408", "504", "429", "500", "502", "503", "tur-bozuk", "html"],
+    ids=[
+        "red",
+        "boyut",
+        "red-metin",
+        "baska-400",
+        "408",
+        "504",
+        "429",
+        "500",
+        "502",
+        "503",
+        "tur-bozuk",
+        "html",
+    ],
 )
 async def test_hata_kodu_sonuca_gider(
     answer: httpx2.Response,

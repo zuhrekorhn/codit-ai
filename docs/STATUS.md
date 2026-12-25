@@ -443,6 +443,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Paneli denerken aynı anahtarı iki kez ekleyebildiğimi gördüm. Artık kayıtlı bir anahtar ikinci kez eklenmiyor. Anahtar tablosuna da anahtarı bilinmeyen harcamayı gösteren "Diğer" satırını ekledim.
 - OpenAI'ın reddettiği anahtar panelde "Açık" görünüyordu, artık "Çalışmıyor" yazıyor. Açık anahtarı kalmayan sağlayıcı da "Kullanımda" görünmüyor.
 - Sağlayıcının sayfasında pasif modeller artık tabloların sonunda duruyor.
+- Sağlayıcının desteklemediği görsel boyutu artık içerik reddi sayılmıyor (#607). OpenAI iki hatayı aynı türle döndürüyor, farkı hatanın `param` alanından buldum. Sırada görseli kullanıcının yazdığı boyutta vermek var (#902).
 - Gerçek ikinci anahtar girilince geçişi bir kez gerçek modelle deneyeceğim. Paneldeki "Dene" ve soru setleri de artık çalışan anahtarı seçiyor. Model listesi, anahtarlardan herhangi birinin açtığı modeli gösteriyor.
 - #349'da üç madde açık: zorluğa göre seçim, kuralların bir sonuca dayanması ve otomatik seçimi tek modelle karşılaştırmak. Bunlar için diğer firmaların anahtarları gerekiyor (#245). Bir türe pahalı bir model verirsem kredi uyarısındaki "Otomatik seçim çoğu mesajda daha az kredi harcar." cümlesini de değiştireceğim.
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).

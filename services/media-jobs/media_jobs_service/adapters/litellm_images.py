@@ -7,8 +7,8 @@ ADR 0010'un "Görsel istekleri" bölümündedir.
 
 Gizlilik: httpx2'nin hatası isteği, yani metni taşır. Port hataları bu yüzden except bloğunun
 dışında kurulur, zincirleri (__cause__, __context__) boş kalır. Cevabın doğrulama hatası da
-cevabın parçasını taşıdığı için zincire girmez. Hata gövdesinden yalnızca error.type okunur, o da
-kalıba uymuyorsa "other" yazılır.
+cevabın parçasını taşıdığı için zincire girmez. Hata gövdesinden yalnızca error.type ve error.param
+okunur. Tür kalıba uymuyorsa "other" yazılır, param log'a hiç yazılmaz.
 
 Her çağrı log'a tek satır yazar: media.provider_answered. İptal edilen çağrı (uygulamanın süresi
 doldu ya da servis kapanıyor) yazılmaz, onun sonucunu görev yazar.
@@ -50,6 +50,10 @@ _KEY_REFUSED = frozenset({401, 402, 403, 404})
 # LiteLLM ya da sağlayıcı bekleme süresinin dolduğunu söyledi. Ücret alınmış olabilir.
 _TIMED_OUT = frozenset({408, 504})
 _REJECTED_TYPE = "image_generation_user_error"
+# OpenAI desteklemediği boyutu da _REJECTED_TYPE ile döndürür, farkı error.param söyler. Log'a kendi
+# adıyla yazılır, çünkü sebep kullanıcının metni değil, katalogdaki boyuttur (#607).
+_SIZE_PARAM = "size"
+_UNSUPPORTED_SIZE = "unsupported_size"
 _ERROR_TYPE = re.compile(r"[a-z_]{1,64}")
 # İstek LiteLLM'e hiç gitmeden biten ağ hataları. Diğerlerinde gitmiş olabilir.
 _NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
@@ -95,6 +99,8 @@ class _Billed(BaseModel):
 
 class _ErrorDetail(BaseModel):
     type: str | None = None
+    # Türü bilinmeyen bir değer error.type'ın okunmasını bozmasın diye object.
+    param: object = None
 
 
 class _ErrorBody(BaseModel):
@@ -195,20 +201,26 @@ def _read(content: bytes) -> _Answer:
 
 
 def _refused(status: int, content: bytes) -> _Answer:
-    error_type = _error_type(content)
+    error = _error_detail(content)
+    error_type = _error_type(error)
     if status == 400 and error_type == _REJECTED_TYPE:
+        if error.param == _SIZE_PARAM:
+            return _Answer("provider_error", True, status, error_type=_UNSUPPORTED_SIZE)
         return _Answer("rejected", sent=True, status=status, error_type=error_type)
     if status in _TIMED_OUT:
         return _Answer("timeout", sent=True, status=status, error_type=error_type)
     return _Answer("provider_error", sent=True, status=status, error_type=error_type)
 
 
-def _error_type(content: bytes) -> str | None:
+def _error_detail(content: bytes) -> _ErrorDetail:
     try:
-        error = _ErrorBody.model_validate_json(content).error
+        return _ErrorBody.model_validate_json(content).error or _ErrorDetail()
     except ValidationError:
-        return None
-    if error is None or error.type is None:
+        return _ErrorDetail()
+
+
+def _error_type(error: _ErrorDetail) -> str | None:
+    if error.type is None:
         return None
     return error.type if _ERROR_TYPE.fullmatch(error.type) else "other"
 
