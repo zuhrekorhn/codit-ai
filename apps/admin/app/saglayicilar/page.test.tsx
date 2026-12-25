@@ -18,8 +18,9 @@ vi.mock("next/navigation", async (original) => ({
 }));
 
 const MODELS = [
-  model({ id: "m1", provider: "openai", display_name: "Terra", used_in_rules: ["default"] }),
+  // Pasif model katalogda önce gelir, sayfada sona geçer.
   model({ id: "m2", provider: "openai", display_name: "Sol", status: "inactive" }),
+  model({ id: "m1", provider: "openai", display_name: "Terra", used_in_rules: ["default"] }),
   model({ id: "m3", provider: "google", display_name: "Gemini", status: "inactive" }),
   model({ id: "m4", display_name: "Örnek model" }),
 ];
