@@ -22,7 +22,7 @@ Aramalı cevabın ucu bunlardan bir fazla sayıyor. Bu, OpenAI'ın belgesindeki 
 - Tarayıcı görselin uzun kenarını 2048 piksele indirir ve dosyayı `media-jobs`'a gönderir. Daha büyüğünü model zaten küçültüyor.
 - `media-jobs` türü dosyanın ilk baytlarından bulur, ölçüyü dosyanın başlığından okur. JPEG, PNG ve WebP kabul eder. Hareketli görseli kabul etmez. Dosya en fazla 5 MB, kenarı en fazla 4096 piksel olabilir.
 - Konum, cihaz ve tarih gibi bilgileri (EXIF, XMP) sunucu da siler. Yalnızca tarayıcıya güvenseydim oradaki bir hata yüzünden fotoğrafın çekildiği yer bizde kalabilirdi.
-- Sunucu görseli çözmez, yalnızca dosyanın bölümlerini gezer. Bu yüzden görsel kütüphanesi gerekmiyor ve açılınca belleği dolduran bir dosya sunucuya zarar veremez.
+- Sunucu görseli çözmez, yalnızca dosyanın bölümlerini gezer. Bu yüzden görsel kütüphanesi gerekmiyor ve açılınca belleği dolduran bir dosya sunucuya zarar veremez. Sonradan eklediğim Pillow yalnızca üretilen görseli açıyor (ADR 0022).
 - Yükleme zorunlu onayları ister. Bir çalışma alanı saatte en fazla 60 görsel yükleyebilir.
 
 ### Mesaja bağlama

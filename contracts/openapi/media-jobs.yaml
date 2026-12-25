@@ -398,6 +398,12 @@ paths:
         yazar. Depoya ulaşılamazsa ya da dosyayı kilitleyen ana anahtar ayarda yoksa 503 döner.
         Dosya en fazla 20 MiB'tır (ADR 0016).
 
+        width ve height verilirse üretilen görsel tam o boyutta döner (ADR 0022). Oran farklıysa
+        kenarları ortadan kırpılır, görsel esnetilmez. Boyutlandırılmış dosya saklanmaz ve kredi
+        düşmez. İkisi birlikte gelir, yalnızca biri gelirse 422 validation_failed döner. Yüklenen
+        görsel boyutlandırılmaz, 404 alır. Görsel açılamazsa 422 image_not_resizable döner,
+        özgün hali yine indirilebilir. Aynı anda çok fazla boyutlandırma varsa 503 döner.
+
         Cevabın başlıkları:
 
         - Content-Type kayıtlı türdür, yalnızca image/png, image/jpeg ya da image/webp olabilir.
@@ -412,6 +418,16 @@ paths:
       security: [{ userBearer: [] }]
       parameters:
         - { name: download, in: query, required: false, schema: { type: boolean, default: false } }
+        - name: width
+          in: query
+          required: false
+          description: İstenen genişlik, piksel. height ile birlikte gelir.
+          schema: { type: integer, minimum: 16, maximum: 4096 }
+        - name: height
+          in: query
+          required: false
+          description: İstenen yükseklik, piksel. width ile birlikte gelir.
+          schema: { type: integer, minimum: 16, maximum: 4096 }
       responses:
         "200":
           description: Dosyanın baytları.
@@ -429,6 +445,7 @@ paths:
             image/webp: { schema: { type: string, contentMediaType: image/webp } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
   /v1/workspaces/{workspace_id}/media/estimate:

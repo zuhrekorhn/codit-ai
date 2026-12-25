@@ -26,7 +26,7 @@ user.deleted. Silinen alanın dosyaları olay gelince okunamaz olur, iş kayıtl
 | `POST /internal/files/check` | `chat` | Yüklenen görsellerden mesaja eklenebilenleri döner. |
 | `GET /internal/workspaces/{ws}/files/{id}/content` | `chat` | Görselin baytlarını döner, `chat` onları modele gönderir. |
 | `POST /v1/workspaces/{ws}/files` | tarayıcı (gateway'den) | Mesaja eklenecek görseli yükler. |
-| `GET /v1/workspaces/{ws}/files/{id}/content` | tarayıcı (gateway'den) | Görseli şifresi çözülmüş olarak döner. Başka çalışma alanına 404. |
+| `GET /v1/workspaces/{ws}/files/{id}/content` | tarayıcı (gateway'den) | Görseli şifresi çözülmüş olarak döner. `width` ve `height` verilirse üretilen görseli o boyutta döner (ADR 0022). Başka çalışma alanına 404. |
 | `GET /v1/workspaces/{ws}/media/estimate` | tarayıcı (gateway'den) | Seçilen oran ve kalitenin yaklaşık kredisini ve açılabilecek en büyük rezervi döner. Başka çalışma alanına 404. |
 
 İç uçlar Traefik'ten dışarı açılmaz, yalnızca `chat`'in servis token'ını kabul eder. Dosya ucunun cevabında kayıtlı tür, `nosniff`, CSP `sandbox` ve `Cache-Control: private` vardır.
@@ -107,6 +107,6 @@ SELECT status, error_code, started_at, finished_at FROM tbl_media_jobs ORDER BY 
 
 ## Bellek
 
-Bir API süreci en kötü durumda yaklaşık 1,2 GiB bellek tutar. Şifre çözülürken şifreli ve açık bayt birlikte durur, yani 12 indirmenin her biri en çok 40 MiB tutar. 10 görsel işinin her biri de LiteLLM'in cevabı okunurken en çok 74 MiB tutar: base64 gövde (27 MiB), onun metin hali (27 MiB) ve çözülmüş görsel (20 MiB). Adapter görseli verince ilk ikisi bırakılır, kayıtta ham ve şifreli bayt için 40 MiB kalır. Gerçek görseller 1-3 MiB olduğu için bugün birkaç on MiB kullanır. Kopyaların belleğini staging'de bu sayıya göre ayarlayacağım.
+Bir API süreci en kötü durumda yaklaşık 1,4 GiB bellek tutar. Şifre çözülürken şifreli ve açık bayt birlikte durur, yani 12 indirmenin her biri en çok 40 MiB tutar. 10 görsel işinin her biri de LiteLLM'in cevabı okunurken en çok 74 MiB tutar: base64 gövde (27 MiB), onun metin hali (27 MiB) ve çözülmüş görsel (20 MiB). Adapter görseli verince ilk ikisi bırakılır, kayıtta ham ve şifreli bayt için 40 MiB kalır. Aynı anda iki görsel boyutlandırılabilir, 4096x4096'da ikisi birlikte 172 MiB tuttu. Gerçek görseller 1-3 MiB olduğu için bugün birkaç on MiB kullanır. Kopyaların belleğini staging'de bu sayıya göre ayarlayacağım.
 
 Kurallar ve servis içi klasör yapısı için [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) dosyasına bakın.

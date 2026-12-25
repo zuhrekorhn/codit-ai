@@ -28,6 +28,7 @@ class SqlStoredFiles:
         return StoredFile(
             id=row.id,
             workspace_id=row.workspace_id,
+            origin=row.origin,
             object_key=row.object_key,
             content_type=row.content_type,
             size_bytes=row.size_bytes,

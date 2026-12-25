@@ -4,6 +4,7 @@ Gerçek uygulama, PostgreSQL ve dosya deposuyla.
 """
 
 import base64
+import io
 import logging
 import os
 import uuid
@@ -17,6 +18,7 @@ from codit_platform.db import create_engine
 from httpx2 import ASGITransport, AsyncClient, Response
 from image_samples import SECRET, jpeg, png, segment
 from media_rows import file_row, job_row, upload_row
+from PIL import Image
 from pydantic import SecretStr
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -190,6 +192,92 @@ async def test_indirme_isteginde_dosya_adi_gelir(
     assert (
         response.headers["content-disposition"] == f'attachment; filename="{file_id}.{extension}"'
     )
+
+
+async def _generated(
+    engine: AsyncEngine, storage: Storage, keys: list[str], content: bytes
+) -> uuid.UUID:
+    """Bir işin ürettiği, depoya yazılmış görsel."""
+    file_id = await _stored(engine, storage, keys, content)
+    conversation_id = uuid.uuid4()
+    job_id = await job_row(engine, WORKSPACE, conversation_id=conversation_id)
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(media_files)
+            .where(media_files.c.id == file_id)
+            .values(origin="generated", job_id=job_id, conversation_id=conversation_id)
+        )
+    return file_id
+
+
+def _real_png() -> bytes:
+    output = io.BytesIO()
+    Image.new("RGB", (64, 64), (200, 0, 0)).save(output, "PNG")
+    return output.getvalue()
+
+
+async def test_uretilen_gorsel_istenen_boyutta_iner(
+    engine: AsyncEngine, storage: Storage, keys: list[str], connect: Connect
+) -> None:
+    file_id = await _generated(engine, storage, keys, _real_png())
+
+    async with connect() as client:
+        response = await client.get(_path(file_id) + "?width=100&height=40&download=true")
+
+    assert response.status_code == 200
+    assert Image.open(io.BytesIO(response.content)).size == (100, 40)
+    assert response.headers["content-type"] == "image/png"
+    assert response.headers["cache-control"] == "private, max-age=300"
+    assert response.headers["content-disposition"] == f'attachment; filename="{file_id}-100x40.png"'
+
+
+async def test_yuklenen_ve_baska_alanin_gorseli_boyutlandirilmaz(
+    engine: AsyncEngine, storage: Storage, keys: list[str], connect: Connect
+) -> None:
+    uploaded = await _stored(engine, storage, keys, _real_png())
+    others = await _stored(engine, storage, keys, _real_png(), workspace_id=uuid.uuid4())
+
+    async with connect() as client:
+        for file_id in (uploaded, others):
+            response = await client.get(_path(file_id) + "?width=100&height=40")
+            assert (response.status_code, response.json()["code"]) == (404, "not_found")
+
+
+async def test_acilamayan_gorsel_boyutlandirilamaz_ama_kendisi_iner(
+    engine: AsyncEngine,
+    storage: Storage,
+    keys: list[str],
+    connect: Connect,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    file_id = await _generated(engine, storage, keys, PNG)
+
+    async with connect() as client:
+        response = await client.get(_path(file_id) + "?width=100&height=40")
+        original = await client.get(_path(file_id))
+
+    assert (response.status_code, response.json()["code"]) == (422, "image_not_resizable")
+    assert (original.status_code, original.content) == (200, PNG)
+    record = next(r for r in caplog.records if r.message == "files.not_resizable")
+    assert record.levelno == logging.ERROR
+
+
+@pytest.mark.parametrize(
+    ("query", "errors"),
+    [
+        ("width=100", [{"field": "height", "code": "required"}]),
+        ("height=100", [{"field": "width", "code": "required"}]),
+        ("width=15&height=100", [{"field": "width", "code": "invalid"}]),
+        ("width=100&height=4097", [{"field": "height", "code": "invalid"}]),
+    ],
+)
+async def test_sinir_disi_boyut_422_alir(
+    connect: Connect, query: str, errors: list[dict[str, str]]
+) -> None:
+    async with connect() as client:
+        response = await client.get(f"{_path(uuid.uuid4())}?{query}")
+
+    assert (response.status_code, response.json()["errors"]) == (422, errors)
 
 
 async def test_baska_calisma_alaninin_dosyasi_bulunmaz(

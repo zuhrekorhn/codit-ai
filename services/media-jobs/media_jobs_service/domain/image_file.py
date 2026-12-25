@@ -11,6 +11,9 @@ ContentType = Literal["image/png", "image/jpeg", "image/webp"]
 
 # Dosya en fazla 20 MiB'tır (ADR 0016).
 MAX_FILE_BYTES = 20 * 1024 * 1024
+# İndirirken istenebilecek boyutun kenarları (ADR 0022).
+MIN_RESIZED_SIDE = 16
+MAX_RESIZED_SIDE = 4096
 
 EXTENSIONS: dict[ContentType, str] = {
     "image/png": "png",

@@ -9,6 +9,7 @@ dependencies = [
     "botocore>=1.45.5",
     "codit-platform",
     "fastapi>=0.120",
+    "pillow>=13",
     "uvicorn>=0.38",
 ]
 

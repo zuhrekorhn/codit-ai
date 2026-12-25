@@ -20,6 +20,7 @@ from media_jobs_service.adapters.billing_reservations import BillingReservations
 from media_jobs_service.adapters.file_cipher import AesFileCipher
 from media_jobs_service.adapters.litellm_images import LiteLLMImages
 from media_jobs_service.adapters.model_media_costs import ModelKeyFaults, ModelMediaCosts
+from media_jobs_service.adapters.pillow_resizer import PillowResizer
 from media_jobs_service.adapters.s3_file_store import S3FileStore, storage_client
 from media_jobs_service.adapters.sql_job_results import SqlJobResults
 from media_jobs_service.adapters.sql_jobs import SqlJobs
@@ -42,6 +43,7 @@ from media_jobs_service.application.image_generators import ImageGenerators
 from media_jobs_service.application.list_conversations import ListMediaConversations
 from media_jobs_service.application.read_file import ReadFile
 from media_jobs_service.application.read_job import ReadJob
+from media_jobs_service.application.resize_file import ResizeFile
 from media_jobs_service.application.start_job import StartJob
 from media_jobs_service.application.upload_file import UploadFile
 from media_jobs_service.config import MediaJobsApiSettings
@@ -107,6 +109,7 @@ def create_app(
         access_key=settings.storage_access_key.get_secret_value(),
         secret_key=settings.storage_secret_key.get_secret_value(),
     )
+    resizer = PillowResizer()
     files = S3FileStore(storage, settings.storage_bucket, pool)
     jobs = SqlJobs(engine)
     costs = ModelMediaCosts(model)
@@ -141,6 +144,7 @@ def create_app(
         if images is not None:
             await images.aclose()
         pool.close()
+        resizer.close()
         storage.close()
         await model.aclose()
         await billing.aclose()
@@ -172,7 +176,7 @@ def create_app(
         uploads_router(UploadFile(uploads, files, cipher), settings.required_consents)
     )
     read_file = ReadFile(SqlStoredFiles(engine), files, cipher)
-    app.include_router(files_router(read_file))
+    app.include_router(files_router(read_file, ResizeFile(read_file, resizer)))
     app.include_router(internal_files_router(CheckFiles(uploads), read_file))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
