@@ -1549,6 +1549,8 @@ export interface components {
             saved_at: string | null;
             /** @description Kapalı anahtar silinmez ama kullanılmaz. */
             is_active: boolean;
+            /** @description Sağlayıcı anahtarı son denemede reddetti (geçersiz ya da ödeme gerekiyor). İstekler 30 dakika diğer anahtarla gider, sonra bu anahtar yeniden denenir ve alan false olur. Anahtar değişince ya da yeniden açılınca hemen denenir. Kayda ulaşılamazsa false döner. */
+            is_refused: boolean;
         };
         ProviderKeyChanges: {
             /** @description Kuralı NewProviderKey'deki gibidir. */

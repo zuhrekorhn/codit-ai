@@ -15,6 +15,7 @@ const savedKey = (number: number, is_active = true) => ({
   name: `Hesap ${number}`,
   saved_at: "2026-12-22T09:00:00Z",
   is_active,
+  is_refused: false,
 });
 const MODELS = [model({ id: "m1", display_name: "Terra" })];
 const problem = (status: number, code: string, extra = {}) =>
@@ -91,6 +92,13 @@ test("zaten kayıtlı anahtar kabul edilmez, nedeni yazar", async () => {
   press("Dene ve kaydet");
 
   await waitFor(() => expect(text()).toMatch(/OpenAI için zaten kayıtlı/));
+});
+
+test("sağlayıcının reddettiği anahtar açık görünmez", () => {
+  show([{ ...savedKey(1), is_refused: true }, savedKey(2)]);
+
+  expect(screen.getByRole("row", { name: /^Hesap 1/ }).textContent).toMatch(/Çalışmıyor/);
+  expect(screen.getByRole("row", { name: /^Hesap 2/ }).textContent).toMatch(/Açık/);
 });
 
 test("anahtarı bilinmeyen harcama ayrı satırda yazar", () => {

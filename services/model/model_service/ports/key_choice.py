@@ -28,6 +28,10 @@ class KeyRests(Protocol):
         """Bu modelde şu an denenmeyecek anahtarlar."""
         ...
 
+    async def refused(self, key_ids: Collection[uuid.UUID]) -> Collection[uuid.UUID]:
+        """Sağlayıcının reddettiği, bu yüzden hiçbir modelde denenmeyen anahtarlar."""
+        ...
+
     async def rest(self, key_id: uuid.UUID, model: str | None, seconds: int) -> None:
         """model None ise anahtar bütün modellerde dinlenir."""
         ...

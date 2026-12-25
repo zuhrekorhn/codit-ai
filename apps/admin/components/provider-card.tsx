@@ -47,6 +47,13 @@ export function ProviderStatus({ summary }: { summary: ProviderSummary }) {
     if (summary.activeCount > 0) return <Badge tone="warning">Anahtarı yok</Badge>;
     return <Badge tone="muted">Bağlı değil</Badge>;
   }
+  const keys = summary.connection?.keys ?? [];
+  if (summary.activeCount > 0 && keys.length > 0) {
+    if (!keys.some((key) => key.is_active)) return <Badge tone="warning">Anahtarı kapalı</Badge>;
+    if (keys.every((key) => !key.is_active || key.is_refused)) {
+      return <Badge tone="danger">Anahtarı çalışmıyor</Badge>;
+    }
+  }
   if (summary.models.length === 0) return <Badge tone="muted">Modeli yok</Badge>;
   if (summary.activeCount === 0) return <Badge tone="warning">Aktif modeli yok</Badge>;
   return <Badge tone="success">Kullanımda</Badge>;

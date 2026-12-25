@@ -98,9 +98,7 @@ export function ProviderKeys({ provider, keys, usage, total, models }: Props) {
                   </td>
                   <td className="whitespace-nowrap">{spendingText(saved.id, usage)}</td>
                   <td>
-                    <Badge tone={saved.is_active ? "success" : "muted"}>
-                      {saved.is_active ? "Açık" : "Kapalı"}
-                    </Badge>
+                    <KeyStatus saved={saved} />
                   </td>
                   <td className="text-right">
                     <KeyMenu
@@ -225,6 +223,19 @@ const NameField = ({ error, defaultValue }: { error?: string; defaultValue?: str
 );
 
 // Listede olmayan anahtar bu ay harcama yapmamıştır.
+function KeyStatus({ saved }: { saved: SavedProviderKey }) {
+  if (!saved.is_active) return <Badge tone="muted">Kapalı</Badge>;
+  if (!saved.is_refused) return <Badge tone="success">Açık</Badge>;
+  return (
+    <>
+      <Badge tone="danger">Çalışmıyor</Badge>
+      <span className="block text-sm text-muted-foreground">
+        Sağlayıcı bu anahtarı reddetti. Anahtar iptal edilmiş ya da ödemesi eksik olabilir.
+      </span>
+    </>
+  );
+}
+
 // Sağlayıcının harcamasından listedeki anahtarlara yazılmayan kısım.
 function otherSpending(keys: SavedProviderKey[], usage: KeyUsage[] | null, total: number | null) {
   if (!usage || total === null) return 0;

@@ -29,6 +29,14 @@ class RedisKeyRests:
         await self._redis.aclose()
 
     async def resting(self, key_ids: Collection[uuid.UUID], model: str) -> Collection[uuid.UUID]:
+        return await self._with_any(key_ids, {_ALL_MODELS.encode(), model.encode()})
+
+    async def refused(self, key_ids: Collection[uuid.UUID]) -> Collection[uuid.UUID]:
+        return await self._with_any(key_ids, {_ALL_MODELS.encode()})
+
+    async def _with_any(
+        self, key_ids: Collection[uuid.UUID], stops: set[bytes]
+    ) -> Collection[uuid.UUID]:
         ids, now = list(key_ids), time.time()
         try:
             async with self._redis.pipeline(transaction=False) as pipe:
@@ -38,7 +46,6 @@ class RedisKeyRests:
         except RedisError as error:
             _unavailable(error)
             return ()
-        stops = {_ALL_MODELS.encode(), model.encode()}
         return [key_id for key_id, members in zip(ids, found, strict=True) if stops & {*members}]
 
     async def rest(self, key_id: uuid.UUID, model: str | None, seconds: int) -> None:

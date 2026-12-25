@@ -112,7 +112,7 @@ Sağlayıcının sayfasında kayıtlı anahtarlar adı, bu ayki harcaması ve a�
 
 Kapatılacak ya da silinecek anahtar bir modeli açan son anahtarsa servis işlemi yapmaz, pencerede o modelleri yazıp bir daha sorarım. Model bir kuralda kullanılıyorsa işlem hiç yapılmaz, hangi kural olduğu yazar.
 
-Anahtarın kendisi hiçbir yerde gösterilmez. Harcamayı `usage` toplar. Hangi anahtardan gittiği o gün kaydedilmeyen harcama ve silinen anahtarların harcaması "Diğer" satırındadır, böylece satırların toplamı sağlayıcının harcamasını verir. Zaten kayıtlı bir anahtar ikinci kez eklenemez. Liste `components/provider-keys.tsx`, istekler `lib/saved-keys.ts` dosyasında.
+Anahtarın kendisi hiçbir yerde gösterilmez. Harcamayı `usage` toplar. Hangi anahtardan gittiği o gün kaydedilmeyen harcama ve silinen anahtarların harcaması "Diğer" satırındadır, böylece satırların toplamı sağlayıcının harcamasını verir. Zaten kayıtlı bir anahtar ikinci kez eklenemez. Sağlayıcının reddettiği anahtarın yanında "Çalışmıyor" yazar. İstekler 30 dakika diğer anahtarla gider, sonra durumu yeniden "Açık" olur ve anahtar bir daha denenir. Yine reddedilirse yazı geri gelir. Liste `components/provider-keys.tsx`, istekler `lib/saved-keys.ts` dosyasında.
 
 ### Hangi model hangi anahtarda
 

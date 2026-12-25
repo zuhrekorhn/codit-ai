@@ -29,6 +29,7 @@ async def test_anahtar_butun_modellerde_ya_da_tek_modelde_dinlenir(rests: RedisK
 
     assert set(await rests.resting([dead, partial, healthy], "gpt-7")) == {dead, partial}
     assert set(await rests.resting([dead, partial, healthy], "gpt-8")) == {dead}
+    assert list(await rests.refused([dead, partial, healthy])) == [dead]
 
 
 async def test_dinlenme_suresi_dolunca_ya_da_uyandirilinca_biter(rests: RedisKeyRests) -> None:

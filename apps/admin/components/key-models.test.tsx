@@ -14,6 +14,7 @@ const savedKey = (number: number, is_active = true) => ({
   name: `Hesap ${number}`,
   saved_at: "2026-12-22T09:00:00Z",
   is_active,
+  is_refused: false,
 });
 const MODELS = [
   model({ id: "m1", display_name: "Terra" }),

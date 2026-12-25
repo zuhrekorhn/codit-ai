@@ -2545,12 +2545,18 @@ components:
 
     SavedProviderKey:
       type: object
-      required: [id, name, saved_at, is_active]
+      required: [id, name, saved_at, is_active, is_refused]
       properties:
         id: { type: string, format: uuid, description: Anahtar kaldırılana kadar değişmez. Kaldırılan anahtarın kimliği yeniden kullanılmaz. }
         name: { type: string }
         saved_at: { type: [string, "null"], format: date-time, description: Anahtarın son kaydedildiği zaman. }
         is_active: { type: boolean, description: Kapalı anahtar silinmez ama kullanılmaz. }
+        is_refused:
+          type: boolean
+          description: >
+            Sağlayıcı anahtarı son denemede reddetti (geçersiz ya da ödeme gerekiyor). İstekler
+            30 dakika diğer anahtarla gider, sonra bu anahtar yeniden denenir ve alan false olur.
+            Anahtar değişince ya da yeniden açılınca hemen denenir. Kayda ulaşılamazsa false döner.
 
     ProviderKeyChanges:
       type: object
