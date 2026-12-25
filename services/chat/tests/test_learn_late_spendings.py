@@ -19,7 +19,7 @@ from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.late_spendings import SqlLateSpendings
 from chat_service.adapters.tables import messages, outbox
 from chat_service.application.learn_late_spendings import LearnLateSpendings
-from chat_service.domain.completion import AnswerFailed, AnswerSpending
+from chat_service.domain.completion import AnswerFailed, AnswerSpending, KeyCost
 from chat_service.domain.content import TextPart
 from chat_service.domain.conversation import (
     ModelPreference,
@@ -180,6 +180,19 @@ async def test_ogrenilen_harcama_olaya_yazilir_ve_olay_gonderilir(
         "system_prompt_version": "v1",
         "reasoning_effort": "low",
     }
+
+
+async def test_ogrenilen_harcamanin_anahtari_da_olaya_yazilir(
+    engine: AsyncEngine, failures: Failures
+) -> None:
+    answer_id = await failures.add()
+    key_id = uuid.uuid4()
+    spent = dataclasses.replace(SPENT, key_costs=(KeyCost(key_id, 7),))
+
+    assert await _learn(engine, FakeSpendings({answer_id: spent})) == 1
+
+    row, _ = await failures.event(answer_id)
+    assert row.payload["key_costs"] == [{"key_id": str(key_id), "cost": 7}]
 
 
 async def test_modelde_kayit_yoksa_olay_bilinmiyor_olarak_hemen_gider(

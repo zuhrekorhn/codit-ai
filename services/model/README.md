@@ -253,6 +253,7 @@ Bir sağlayıcının birden fazla anahtarı varsa istek sohbete düşen anahtarl
 - Anahtar geçersizse ya da modeli açmıyorsa istek sıradaki anahtarla gidiyor. Çalışmayan anahtar bir süre dinleniyor ve log'a `provider_key.rested` düşüyor. Dinlenme Redis'te duruyor (`adapters/key_rests.py`, anahtar `model:key-rests:<key_id>`). Anahtar panelden yenilenince beklemeden geri dönüyor.
 - Redis'e ulaşamazsam bütün anahtarları sağlam sayıyorum. Hepsi dinleniyorsa ilkini yine deniyorum.
 - Hız sınırı dolunca başka anahtara geçmiyorum. OpenAI'ın sözleşmesi sınırlardan kaçmayı yasaklıyor, izin verdiğini yazılı öğrenmeden bunu yazmayacağım.
+- Son olaydaki `key_costs` tutarı isteğin gittiği anahtarlara böler (`domain/key_cost.py`). Başarısız denemenin tutarı o denemenin anahtarına yazılıyor. Listede anahtarın kendisi değil, kimliği duruyor.
 - Özet ve soru türünün tahmini sohbete bağlı değil, sağlam olan ilk anahtarı kullanıyor.
 - Paneldeki "Dene" ve soru setleri şimdilik ilk anahtarla gidiyor.
 

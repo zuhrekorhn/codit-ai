@@ -84,7 +84,7 @@ class RouteMessage:
         key = await self._keys.first(model)
         if price is None or key is None:
             return Route()
-        attempt = ModelTry(uuid.uuid4(), model.id, model.reasoning_effort, price)
+        attempt = ModelTry(uuid.uuid4(), model.id, model.reasoning_effort, price, key_id=key.key_id)
         started = time.monotonic()
         version = classifier_version(model.gateway_model_name, model.reasoning_effort)
         route = Route(task=TaskGuess(None, version))

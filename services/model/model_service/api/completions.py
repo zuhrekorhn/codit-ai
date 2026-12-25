@@ -194,6 +194,13 @@ class SourceData(BaseModel):
     title: str
 
 
+class KeyCostData(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    key_id: uuid.UUID
+    cost: _Int64
+
+
 class _ResultData(BaseModel):
     """done ve error olaylarının ortak alanları. Seçim bilgisi istekten aynen geri döner."""
 
@@ -213,6 +220,7 @@ class _ResultData(BaseModel):
     web_search_calls: int
     web_search_cost: int
     web_search_per_call: int | None
+    key_costs: list[KeyCostData]
 
 
 def _result_fields(
@@ -231,6 +239,7 @@ def _result_fields(
         "web_search_calls": result.search.calls,
         "web_search_cost": result.search.cost,
         "web_search_per_call": result.search.per_call,
+        "key_costs": list(result.key_costs),
         **selection.model_dump(
             include={"selection_mode", "requested_model_id", "task_type", "classifier_version"}
         ),
@@ -305,6 +314,7 @@ class CompletionSpendingBody(BaseModel):
     web_search_calls: int
     web_search_cost: _Int64
     web_search_per_call: _Int64 | None
+    key_costs: list[KeyCostData]
 
 
 def _to_sse(event: CompletionEvent, selection: SelectionBody) -> ServerSentEvent:

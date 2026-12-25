@@ -20,6 +20,7 @@ from chat_service.domain.completion import (
     ContextTooLongError,
     CostLimitTooLowError,
     Estimate,
+    KeyCost,
     LoadedImage,
     ModelNotAvailableError,
     SearchProgress,
@@ -437,6 +438,17 @@ async def test_aramanin_ucreti_harcama_kaydindan_da_okunur() -> None:
 
     assert spending is not None
     assert (spending.web_search_calls, spending.web_search_cost) == (2, 2_000_000)
+
+
+async def test_anahtarlara_bolunen_tutar_her_sonuctan_okunur() -> None:
+    split = {"key_costs": [{"key_id": str(BACKUP), "cost": 9}]}
+    (done,) = await _read(_stream(_event("done", DONE | split)))
+    (failed,) = await _read(_stream(_event("error", USAGE | split | {"code": "timeout"})))
+    spending = await _spending(httpx2.Response(200, json=SPENDING | split))
+
+    for result in (done, failed, spending):
+        assert isinstance(result, AnswerDone | AnswerFailed | AnswerSpending)
+        assert result.key_costs == (KeyCost(BACKUP, 9),)
 
 
 async def test_kaydi_olmayan_harcama_bilinmez() -> None:

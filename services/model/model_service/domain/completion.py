@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from model_service.domain.extra_cost import CostNote
+from model_service.domain.key_cost import KeyCost
 from model_service.domain.pricing import TokenPrice
 from model_service.domain.selection import ReasoningEffort
 from model_service.domain.usage import NO_SEARCH, SearchSpending, TokenUsage
@@ -59,6 +60,8 @@ class CompletionDone:
     platform_cost: int = 0
     cost_notes: tuple[CostNote, ...] = ()
     search: SearchSpending = NO_SEARCH
+    # cost ile platform_cost'un toplamı, isteğin gittiği anahtarlara bölünmüş.
+    key_costs: tuple[KeyCost, ...] = ()
     # Metindeki sıralarıyla, her adres bir kez.
     sources: tuple[WebSource, ...] = ()
 
@@ -85,6 +88,7 @@ class CompletionFailed:
     platform_cost: int = 0
     cost_notes: tuple[CostNote, ...] = ()
     search: SearchSpending = NO_SEARCH
+    key_costs: tuple[KeyCost, ...] = ()
 
 
 # Hatanın türü. Ne yapılacağına bu tür karar verir (SCHEMA.md, "Yedek modele geçiş").

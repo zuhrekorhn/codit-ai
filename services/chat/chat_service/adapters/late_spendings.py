@@ -10,6 +10,7 @@ from sqlalchemy import cast, func, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from chat_service.adapters.key_costs import key_costs_field
 from chat_service.adapters.tables import outbox
 from chat_service.domain.completion import AnswerSpending
 from chat_service.ports.late_spendings import WaitingSpending
@@ -65,9 +66,13 @@ def _fields(spending: AnswerSpending | None) -> dict[str, object]:
     if spending is None:
         return {}
     fields = dataclasses.asdict(spending)
-    del fields["running"]
+    del fields["running"], fields["key_costs"]
     fallback = spending.fallback_from_model_id
-    return fields | {
-        "model_id": str(spending.model_id),
-        "fallback_from_model_id": None if fallback is None else str(fallback),
-    }
+    return (
+        fields
+        | key_costs_field(spending.key_costs)
+        | {
+            "model_id": str(spending.model_id),
+            "fallback_from_model_id": None if fallback is None else str(fallback),
+        }
+    )

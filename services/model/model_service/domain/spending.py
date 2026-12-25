@@ -6,6 +6,7 @@ from typing import Literal, Self
 
 from model_service.domain.completion import CompletionDone, CompletionFailed
 from model_service.domain.extra_cost import CostNote
+from model_service.domain.key_cost import KeyCost
 from model_service.domain.selection import ReasoningEffort
 
 
@@ -35,6 +36,7 @@ class CompletionSpending:
     web_search_calls: int = 0
     web_search_cost: int = 0
     web_search_per_call: int | None = None
+    key_costs: tuple[KeyCost, ...] = ()
 
     @classmethod
     def of(cls, result: CompletionDone | CompletionFailed) -> Self:
@@ -58,4 +60,5 @@ class CompletionSpending:
             web_search_calls=result.search.calls,
             web_search_cost=result.search.cost,
             web_search_per_call=result.search.per_call,
+            key_costs=result.key_costs,
         )

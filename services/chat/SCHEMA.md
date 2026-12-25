@@ -221,7 +221,7 @@ Kurallar:
 
 Bilinçli olarak tutulmayanlar:
 
-- Mesajın maliyeti: maliyeti `model` hesaplar ve cevabın sonunda `chat`'e döner. `chat` maliyeti ve fiyatı tabloya yazmaz, yalnızca `message.completed` ve `message.failed` olaylarına koyup iletir. Platformun ödediği ek tutar (`platform_cost`) ve nedenleri (`cost_notes`) de böyledir. Krediye çevirmek `billing`'in, kaydetmek `usage`'ın işidir. `chat` tabloda yalnızca token sayılarını tutar.
+- Mesajın maliyeti: maliyeti `model` hesaplar ve cevabın sonunda `chat`'e döner. `chat` maliyeti ve fiyatı tabloya yazmaz, yalnızca `message.completed` ve `message.failed` olaylarına koyup iletir. Platformun ödediği ek tutar (`platform_cost`), nedenleri (`cost_notes`) ve tutarın sağlayıcı anahtarlarına bölünmüş hali (`key_costs`) de böyledir. Krediye çevirmek `billing`'in, kaydetmek `usage`'ın işidir. `chat` tabloda yalnızca token sayılarını tutar.
 - Sohbetin toplam token'ı: mesajların toplamından hesaplanabilir. Ayrıca saklanırsa iki değer birbirini tutmayabilir.
 
 ### `tbl_message_contents` — mesaj içerikleri (şifreli)

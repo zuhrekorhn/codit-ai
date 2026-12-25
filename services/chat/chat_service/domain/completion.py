@@ -93,6 +93,14 @@ class SearchProgress:
 
 
 @dataclass(frozen=True)
+class KeyCost:
+    """Bir sağlayıcı anahtarına düşen tutar. chat onu yalnızca olaya iletir."""
+
+    key_id: uuid.UUID
+    cost: int
+
+
+@dataclass(frozen=True)
 class AnswerDone:
     """Cevap tamamlandı ya da durduruldu. Tutarlar USD mikro-cent."""
 
@@ -123,6 +131,8 @@ class AnswerDone:
     web_search_calls: int = 0
     web_search_cost: int = 0
     web_search_per_call: int | None = None
+    # Tutarın sağlayıcı anahtarlarına bölünmüş hali. Boşsa anahtar bilinmiyordur.
+    key_costs: tuple[KeyCost, ...] = ()
     sources: tuple[WebSource, ...] = ()
 
     @property
@@ -155,6 +165,7 @@ class AnswerSpending:
     web_search_calls: int = 0
     web_search_cost: int = 0
     web_search_per_call: int | None = None
+    key_costs: tuple[KeyCost, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -182,6 +193,7 @@ class AnswerFailed:
     web_search_calls: int = 0
     web_search_cost: int = 0
     web_search_per_call: int | None = None
+    key_costs: tuple[KeyCost, ...] = ()
 
     @classmethod
     def without_usage(cls, model_id: uuid.UUID, code: FailureCode) -> Self:
@@ -214,6 +226,8 @@ class AnswerFailed:
     def with_spending(self, spending: AnswerSpending) -> Self:
         fields = dataclasses.asdict(spending)
         del fields["running"]
+        # asdict içteki kayıtları da sözlüğe çevirir.
+        fields["key_costs"] = spending.key_costs
         return dataclasses.replace(self, **fields)
 
 

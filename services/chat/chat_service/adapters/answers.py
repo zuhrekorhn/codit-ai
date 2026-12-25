@@ -15,6 +15,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from chat_service.adapters.content_json import to_json
+from chat_service.adapters.key_costs import key_costs_field
 from chat_service.adapters.owned import visible_to
 from chat_service.adapters.tables import conversations, message_contents, messages, outbox
 from chat_service.domain.completion import AnswerDone, AnswerFailed
@@ -179,6 +180,8 @@ async def _close(
     }
     # Kaynaklar mesajın içeriğidir, olaya girmez.
     payload.pop("sources", None)
+    del payload["key_costs"]
+    payload |= key_costs_field(result.key_costs)
     hold = timedelta(0)
     if isinstance(result, AnswerFailed):
         payload["error_code"] = payload.pop("code")
