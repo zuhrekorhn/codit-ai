@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from itertools import groupby
 from typing import Any
 
-from sqlalchemy import Row, func, select, update
+from sqlalchemy import Row, func, literal, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -18,6 +18,7 @@ from chat_service.adapters.tables import (
     conversations,
     idempotency_keys,
     message_contents,
+    message_media_files,
     messages,
 )
 from chat_service.domain.content import Content, TextPart
@@ -33,7 +34,7 @@ from chat_service.domain.conversation import (
     RequestAlreadyRecordedError,
     RequestKey,
 )
-from chat_service.domain.history import Answer, AttachedImage, Turn
+from chat_service.domain.history import Answer, AttachedImage, DrawnImage, Turn
 from chat_service.domain.image import ImageOptions
 from chat_service.domain.owner import Guest, Owner
 from chat_service.domain.route import TaskGuess
@@ -209,6 +210,8 @@ class SqlConversationRepository:
             )
         )
         await self._insert_answer(connection, conversation_id, turn, variant=1)
+        if turn.files_of is not None:
+            await _finish_with_files(connection, turn.answer_id, turn.files_of)
         await self._insert_content(connection, turn.question_id, turn.question)
         # Misafirin çalışma alanı ve dosyası yoktur.
         if turn.attached and not isinstance(owner, Guest):
@@ -255,9 +258,8 @@ class SqlConversationRepository:
                 else:
                     is_image = row.media_job_id is not None
                     task = TaskGuess(row.task_type, row.classifier_version)
-                    answers.append(
-                        Answer(row.variant, row.status, content, is_image=is_image, task=task)
-                    )
+                    drawn = DrawnImage(row.id, row.media_job_id, row.model_id) if is_image else None
+                    answers.append(Answer(row.variant, row.status, content, is_image, task, drawn))
             turns.append(Turn(question, tuple(answers), image, images))
         return tuple(turns)
 
@@ -323,6 +325,26 @@ async def _insert_answer_row(
             reservation_id=answer.reservation_id,
             media_job_id=answer.media_job_id,
             **image_columns(answer.image),
+        )
+    )
+
+
+async def _finish_with_files(
+    connection: AsyncConnection, answer_id: uuid.UUID, source_id: uuid.UUID
+) -> None:
+    """Cevabı, önceki bir görsel cevabının dosyalarıyla bitmiş yapar."""
+    await connection.execute(
+        update(messages)
+        .where(messages.c.id == answer_id)
+        .values(status="completed", completed_at=func.now())
+    )
+    files = message_media_files.c
+    await connection.execute(
+        insert(message_media_files).from_select(
+            ["message_id", "file_id", "position"],
+            select(literal(answer_id), files.file_id, files.position).where(
+                files.message_id == source_id
+            ),
         )
     )
 

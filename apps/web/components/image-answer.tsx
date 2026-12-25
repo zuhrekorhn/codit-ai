@@ -86,7 +86,11 @@ export function ImageResult({ workspaceId, image, prompt, estimate }: ResultProp
             size={image.size!}
           />
         ))}
-      {estimate && <p className="text-xs text-muted-foreground">{spentText(estimate)}</p>}
+      {image.isResized ? (
+        <p className="text-xs text-muted-foreground">Görsel yeniden çizilmedi, kredi harcanmadı.</p>
+      ) : (
+        estimate && <p className="text-xs text-muted-foreground">{spentText(estimate)}</p>
+      )}
     </>
   );
 }

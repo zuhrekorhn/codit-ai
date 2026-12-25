@@ -6,7 +6,7 @@ Görsel akmaz. Uç bekleyen cevabı 201 ile döner, arayüz mesajı okuyarak son
 
 import uuid
 from collections.abc import Awaitable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import Annotated, Any
 
 from codit_platform.problems import ProblemError
@@ -23,6 +23,7 @@ from chat_service.api.answer_streams import (
 )
 from chat_service.api.bodies import ImageOptionsBody, MessageBody
 from chat_service.application.read_messages import MessageNotFoundError, ReadMessages
+from chat_service.application.resize_image import NothingToResizeError, ResizeImage
 from chat_service.application.send_image import SendImage
 from chat_service.application.send_message import RequestReplayedError
 from chat_service.domain.image import ImageOptions
@@ -86,7 +87,7 @@ async def image_answer(
 
 
 def images_router(
-    send: SendImage, read: ReadMessages, required_consents: frozenset[str]
+    send: SendImage, resize: ResizeImage, read: ReadMessages, required_consents: frozenset[str]
 ) -> APIRouter:
     router = APIRouter(tags=["messages"])
     ConsentedAccess = Annotated[Member, Depends(consented_access(required_consents))]  # noqa: N806
@@ -125,6 +126,8 @@ def images_router(
     ) -> JSONResponse:
         ids = [access.workspace_id, conversation_id]
         key = request_key(idempotency_key, IMAGE_MESSAGES, ids, body)
+        with suppress(NothingToResizeError):
+            return await answered(access, resize(access, conversation_id, body.to_content(), key))
         return await answered(
             access,
             send.add_message(access, conversation_id, body.to_content(), body.options(), key),

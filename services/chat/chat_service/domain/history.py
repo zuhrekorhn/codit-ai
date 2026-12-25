@@ -33,6 +33,15 @@ class AttachedImage:
 
 
 @dataclass(frozen=True)
+class DrawnImage:
+    """Görsel cevabının kaydı: cevabın, işin ve modelin kimlikleri."""
+
+    answer_id: uuid.UUID
+    job_id: uuid.UUID
+    model_id: uuid.UUID
+
+
+@dataclass(frozen=True)
 class Answer:
     """Bir sıradaki cevabın bir sürümü."""
 
@@ -44,6 +53,8 @@ class Answer:
     is_image: bool = False
     # Sorunun görev türü. Yeniden üretilen cevap bunu devralır.
     task: TaskGuess = NO_GUESS
+    # Yalnızca görsel cevabında vardır.
+    drawn: DrawnImage | None = None
 
 
 @dataclass(frozen=True)

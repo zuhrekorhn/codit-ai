@@ -62,6 +62,7 @@ from chat_service.application.manage_conversations import ManageConversations
 from chat_service.application.prepare_summaries import PrepareSummaries
 from chat_service.application.rate_answer import RateAnswer
 from chat_service.application.read_messages import ReadMessages
+from chat_service.application.resize_image import ResizeImage
 from chat_service.application.search_messages import SearchMessages
 from chat_service.application.send_image import SendImage
 from chat_service.application.send_message import ANSWER_DEADLINE, SendMessage
@@ -162,6 +163,7 @@ def create_app(
     send_image = SendImage(
         SqlConversationRepository(engine, cipher), read, HttpImageJobs(media_jobs), answer_limit
     )
+    resize_image = ResizeImage(SqlConversationRepository(engine, cipher), answer_limit)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -206,8 +208,10 @@ def create_app(
     app.include_router(messages_router(read, cancel, RateAnswer(read, SqlMessageRatings(engine))))
     search = SearchMessages(SqlSearchableMessages(engine, cipher), message_searches)
     app.include_router(message_search_router(search))
-    app.include_router(answers_router(send, send_image, read, settings.required_consents))
-    app.include_router(images_router(send_image, read, settings.required_consents))
+    app.include_router(
+        answers_router(send, send_image, resize_image, read, settings.required_consents)
+    )
+    app.include_router(images_router(send_image, resize_image, read, settings.required_consents))
     guest = GuestAccess(SignedTrialTokens(account))
     app.include_router(trial_answers_router(send, read, guest))
     app.include_router(trial_messages_router(read, cancel, manage, guest))

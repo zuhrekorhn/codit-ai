@@ -40,6 +40,16 @@ _NOT_A_SIZE = re.compile(
     r"|\s*[₺$€\"%]",
     re.IGNORECASE,
 )
+# Yalnızca boyut isteyen bir cümlede geçebilen sözcükler ("bunu 500x500 piksele getirir misin").
+# Listede olmayan tek bir sözcük bile varsa mesaj yeni bir çizim isteği sayılır.
+_RESIZE_WORD = re.compile(
+    r"(?:bunu|şunu|onu|bu|son|aynı|aynısını|görseli|görselin|resmi|resmin|fotoğrafı|fotoğrafın"
+    r"|boyut(?:u|unu|una|unda|ları|larına|larında)?|ölçü(?:sü|sünü|leri|lerini|lerinde)?"
+    r"|yap(?:ar|sana|abilir)?|getir(?:ir|sene|ebilir)?|çevir(?:ir|sene|ebilir)?|ver(?:ir|sene|ebilir)?"
+    r"|küçült(?:ür|sene|ebilir)?|büyüt(?:ür|sene|ebilir)?|değiştir(?:ir|sene|ebilir)?"
+    r"|indir(?:ir|ebilir|mek)?|olsun|olarak|istiyorum|lütfen|şimdi|tam|hale|bana|peki|tamam"
+    r"|de|da|m[iıuü]|m[iıuü]s[iıuü]n|y?[eaiıuü]|l[iıuü]k|l[iıuü]ğ[eaiıuü])"
+)
 _REFUSED = re.compile(r"\s+(?:boyut\w*\s+)?(?:değil|olmasın)", re.IGNORECASE)
 
 
@@ -49,6 +59,23 @@ class UnsupportedImageSizeError(Exception):
 
 def read_size(text: str) -> ImageSize | None:
     """Metindeki ilk boyut. Yoksa None. Hazırlanabilir olup olmadığına bakmaz."""
+    found = _find(text)
+    return None if found is None else found[0]
+
+
+def read_resize(text: str) -> ImageSize | None:
+    """Mesaj var olan görselin yalnızca boyutunu değiştirmek istiyorsa o boyut."""
+    found = _find(text)
+    if found is None:
+        return None
+    size, match = found
+    rest = f"{text[: match.start()]} {text[match.end() :]}"
+    # Python büyük İ ve I harflerini Türkçe'ye göre küçültmez.
+    words = re.findall(r"\w+", rest.replace("İ", "i").replace("I", "ı").lower())
+    return size if all(_RESIZE_WORD.fullmatch(word) for word in words) else None
+
+
+def _find(text: str) -> tuple[ImageSize, re.Match[str]] | None:
     for found in _SIZE.finditer(text):
         width, first_unit, height, second_unit = found.groups()
         size = ImageSize(_number(width), _number(height))
@@ -59,7 +86,7 @@ def read_size(text: str) -> ImageSize | None:
             continue
         if _REFUSED.match(text, found.end()):
             continue
-        return size
+        return size, found
     return None
 
 
@@ -68,11 +95,17 @@ def with_typed_size(options: ImageOptions, text: str) -> ImageOptions:
     size = read_size(text)
     if size is None:
         return options
-    sides = (size.width, size.height)
     aspect = max(RATIOS, key=lambda name: _kept(size, RATIOS[name]))
-    if min(sides) < MIN_SIDE or max(sides) > MAX_SIDE or _kept(size, RATIOS[aspect]) < MIN_KEPT:
+    return with_size(replace(options, aspect=aspect), size)
+
+
+def with_size(options: ImageOptions, size: ImageSize) -> ImageOptions:
+    """Aynı orandaki görsel, bu boyutta. Hazırlanamıyorsa UnsupportedImageSizeError verir."""
+    sides = (size.width, size.height)
+    is_too_far = _kept(size, RATIOS[options.aspect]) < MIN_KEPT
+    if min(sides) < MIN_SIDE or max(sides) > MAX_SIDE or is_too_far:
         raise UnsupportedImageSizeError
-    return replace(options, aspect=aspect, size=size)
+    return replace(options, size=size)
 
 
 def crop_note(options: ImageOptions) -> str:

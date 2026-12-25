@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from chat_service.adapters.tables import messages
+from chat_service.adapters.tables import message_media_files, messages
 from chat_service.config import ChatApiSettings
 from chat_service.main import create_app
 
@@ -52,6 +52,7 @@ class MediaJobs:
     def __init__(self) -> None:
         self.create: tuple[int, dict[str, Any] | None] = (201, None)
         self.paths: list[str] = []
+        self.prompts: list[str] = []
         # model'in görsel isteği kontrolüne verdiği cevap.
         self.drawing: str | None = None
 
@@ -66,6 +67,7 @@ class MediaJobs:
             status, problem = self.create
             return Response(status, json=problem or _job(body["message_id"]))
         if request.url.path == "/internal/jobs/start":
+            self.prompts.append(body["prompt"])
             return Response(202, json=_job(body["message_id"]) | {"status": "running"})
         return Response(204)
 
@@ -292,3 +294,85 @@ async def test_yaziyla_istenen_gorselde_kredi_reddi_ayni_kodla_doner(
     )
 
     assert (response.status_code, response.json()["code"]) == (402, "insufficient_credit")
+
+
+async def _finish(engine: AsyncEngine, message_id: str) -> uuid.UUID:
+    """Görseli media.completed gelmiş gibi bitirir ve dosyasının kimliğini döner."""
+    file_id = uuid.uuid4()
+    async with engine.begin() as connection:
+        await connection.execute(
+            messages.update()
+            .where(messages.c.id == uuid.UUID(message_id))
+            .values(status="completed", completed_at=messages.c.created_at)
+        )
+        await connection.execute(
+            message_media_files.insert().values(
+                message_id=uuid.UUID(message_id), file_id=file_id, position=0
+            )
+        )
+    return file_id
+
+
+@pytest.mark.parametrize("path", ["images", "messages"])
+async def test_yalnizca_boyut_istenince_gorsel_yeniden_cizilmez(
+    client: AsyncClient, engine: AsyncEngine, media_jobs: MediaJobs, path: str
+) -> None:
+    first = (await client.post(IMAGES, json=BODY, headers=_headers())).json()
+    file_id = await _finish(engine, first["id"])
+    media_jobs.paths.clear()
+    url = f"/v1/workspaces/{WORKSPACE}/conversations/{first['conversation_id']}/{path}"
+    body: dict[str, Any] = {"content": [{"type": "text", "text": "bunu 500x500 yap"}]}
+    if path == "images":
+        body["image"] = {"aspect": "portrait", "quality": "medium"}
+    key = uuid.uuid4()
+
+    response = await client.post(url, json=body, headers=_headers(key))
+    again = await client.post(url, json=body, headers=_headers(key))
+
+    assert (response.status_code, again.status_code) == (201, 200)
+    message = response.json()
+    assert_matches("Message", message)
+    assert again.json() == message
+    assert (message["status"], message["is_resized"], message["files"]) == (
+        "completed",
+        True,
+        [{"file_id": str(file_id)}],
+    )
+    # Görsel yeniden çizilmediği için kendi oranında kalır.
+    assert (message["image"], message["requested_size"]) == (
+        {"aspect": "square", "quality": "low"},
+        {"width": 500, "height": 500},
+    )
+    assert media_jobs.paths == []
+
+
+async def test_boyutu_degisen_gorsel_yeniden_olusturulunca_ilk_istek_cizilir(
+    client: AsyncClient, engine: AsyncEngine, media_jobs: MediaJobs
+) -> None:
+    first = (await client.post(IMAGES, json=BODY, headers=_headers())).json()
+    await _finish(engine, first["id"])
+    url = f"/v1/workspaces/{WORKSPACE}/conversations/{first['conversation_id']}/messages"
+    body = {"content": [{"type": "text", "text": "bunu 500x500 yap"}]}
+    resized = (await client.post(url, json=body, headers=_headers())).json()
+
+    again = await client.post(
+        f"/v1/workspaces/{WORKSPACE}/messages/{resized['id']}/regenerate", headers=_headers()
+    )
+
+    assert (again.status_code, again.json()["status"]) == (201, "pending")
+    assert media_jobs.prompts == ["Kedi çiz", "Kedi çiz"]
+
+
+async def test_hazirlanamayan_boyutta_gorsel_yeniden_cizilmez(
+    client: AsyncClient, engine: AsyncEngine, media_jobs: MediaJobs
+) -> None:
+    first = (await client.post(IMAGES, json=BODY, headers=_headers())).json()
+    await _finish(engine, first["id"])
+    media_jobs.paths.clear()
+    url = f"/v1/workspaces/{WORKSPACE}/conversations/{first['conversation_id']}/messages"
+    body = {"content": [{"type": "text", "text": "bunu 9000x9000 yap"}]}
+
+    response = await client.post(url, json=body, headers=_headers())
+
+    assert (response.status_code, response.json()["code"]) == (422, "image_size_not_supported")
+    assert media_jobs.paths == []
