@@ -106,6 +106,14 @@ Gerçek modelle ölçülmeyen satıra tahmin yazılır ve "ölçüldü" işareti
 
 İstek kendiliğinden tekrarlanmaz. Cevap yolda kaybolursa ekran önce model listesine bakmayı söyler, çünkü model eklenmiş olabilir. Aynı istek ikinci kez gönderilse bile ikinci model açılmaz, servis kodun kullanıldığını söyler.
 
+## Sağlayıcının anahtarları
+
+Sağlayıcının sayfasında kayıtlı anahtarlar adı, bu ayki harcaması ve açık olup olmadığıyla listelenir (#909). Bir sağlayıcının en çok üç anahtarı olur. Yeni anahtar tablonun üstündeki düğmeyle eklenir. Ad değiştirme, anahtar değiştirme, kapatma ve silme satırın sonundaki "⋯" menüsündedir. Düzeni OpenAI ve LiteLLM'in anahtar sayfalarındaki gibi kurdum.
+
+Kapatılacak ya da silinecek anahtar bir modeli açan son anahtarsa servis işlemi yapmaz, pencerede o modelleri yazıp bir daha sorarım. Model bir kuralda kullanılıyorsa işlem hiç yapılmaz, hangi kural olduğu yazar.
+
+Anahtarın kendisi hiçbir yerde gösterilmez. Harcamayı `usage` toplar. Hangi anahtarla gittiği bilinmeyen istekler bu sayılarda yoktur, bu yüzden toplamları sağlayıcının harcamasından küçük olabilir. Liste `components/provider-keys.tsx`, istekler `lib/saved-keys.ts` dosyasında.
+
 ## Modeli denemek
 
 Modelin sayfasındaki "Dene" düğmesi modele kısa, sabit bir mesaj gönderir ve cevabı süresi, token sayıları ve tutarıyla gösterir. Tutar bilinmiyorsa `0` yerine bilinmediği yazar. Sayıları LiteLLM tahmin ettiyse tutarın tahmini olduğu da yazar. Gerçek modelde her deneme ücretlidir, düğmenin üstüne gelince bu yazar. Bu yüzden istek kendiliğinden tekrarlanmaz, deneme sürerken ikinci istek de gitmez. Servis modeli 20 saniye bekler. Tarayıcı 40 saniye bekler, çünkü servisten önce vazgeçseydi asıl sonuç kaybolurdu. Cevap yolda kaybolursa ekran, denemenin modele gitmiş olabileceğini söyler. Görsel modelinde "Dene" bir menü açar, tablonun her satırı yaklaşık ücretiyle orada durur. Seçilen satırla kısa, sabit bir tarifle tek görsel istenir ve sonuçta görsel, token'lar ve tutar görünür. Görsel saklanmaz, tarayıcı onu yalnızca o sayfada Blob adresiyle gösterir. Bu yüzden panelin güvenlik kuralı (CSP) görsele yalnızca kendi adresimizi ve `blob:`'u açar, `data:` açılmaz. Servis görseli en fazla 25 saniye bekler. Sağlayıcı token sayısını göndermezse sayılar tablodan gelir ve tutarın tahmini olduğu yazar. fal.ai'deki model henüz denenemiyor, onda düğme çıkmaz.

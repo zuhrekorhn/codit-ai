@@ -38,12 +38,14 @@ let usage: () => Response;
 let asked: string;
 let connected: string[];
 let connections: () => Response;
+let keyUsage: () => Response;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T13:00:00Z") });
   startFakeServers();
   vi.spyOn(console, "error").mockImplementation(() => {});
   usage = () => Response.json(USAGE);
+  keyUsage = () => Response.json({ items: [{ key_id: "k1", total_cost: 120_000_000 }] });
   connected = ["openai", "google"];
   connections = () =>
     Response.json({
@@ -51,13 +53,16 @@ beforeEach(() => {
         provider,
         is_connected: connected.includes(provider),
         connected_at: connected.includes(provider) ? "2026-12-22T09:00:00Z" : null,
-        keys: [],
+        keys: connected.includes(provider)
+          ? [{ id: "k1", name: "Anahtar 1", saved_at: "2026-12-22T09:00:00Z", is_active: true }]
+          : [],
       })),
     });
   servers.service = (request: Request) => {
     const { pathname, search } = new URL(request.url);
     if (pathname === "/v1/admin/models") return Response.json({ items: MODELS });
     if (pathname === "/v1/admin/providers") return connections();
+    if (pathname === "/v1/admin/usage/keys") return keyUsage();
     asked = search;
     return usage();
   };
@@ -81,8 +86,9 @@ const openProvider = async (provider: string) =>
       searchParams: Promise.resolve({}),
     }),
   );
-const rows = () =>
-  screen
+// Sayfada iki tablo olabilir: anahtarlar üstte, modeller altta.
+const rows = (table = screen.getAllByRole("table").at(-1)!) =>
+  within(table)
     .getAllByRole("row")
     .slice(1)
     .map((row) => row.textContent!.replaceAll("\u00a0", " "));
@@ -151,16 +157,22 @@ test("sağlayıcının sayfasında yalnızca onun modelleri ve harcamaları var"
   expect(screen.getByRole("link", { name: "Terra" }).getAttribute("href")).toBe("/modeller/m1");
 });
 
-test("bağlı sağlayıcının anahtarı değiştirilir ve kaldırılır, bağlı olmayana eklenir", async () => {
+test("anahtarlar bu ayki harcamalarıyla listelenir, bağlı olmayan sağlayıcıya eklenir", async () => {
   await openProvider("openai");
-  expect(screen.getByText(/Anahtar 22 Aralık 2026 tarihinde kaydedildi/)).toBeDefined();
-  expect(screen.getByRole("button", { name: "Anahtarı değiştir" })).toBeDefined();
+  expect(rows(screen.getAllByRole("table")[0])).toEqual(["Anahtar 122 Aralık 20261,20 $Açık"]);
   expect(screen.getByRole("button", { name: "Sağlayıcıyı kaldır" })).toBeDefined();
   cleanup();
 
   await openProvider("deepseek");
   expect(screen.getByRole("button", { name: "Anahtar ekle" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "Sağlayıcıyı kaldır" })).toBeNull();
+});
+
+test("anahtarların harcaması okunamazsa liste yine görünür", async () => {
+  keyUsage = () => problem(503, "service_unavailable");
+  await openProvider("openai");
+
+  expect(rows(screen.getAllByRole("table")[0])[0]).toMatch(/Okunamadı/);
 });
 
 test("sahte modellerin tutarının gerçek para olmadığı yazar", async () => {

@@ -1,4 +1,4 @@
-// Bir sağlayıcının modelleri ve her birinin bu ayki harcaması.
+// Bir sağlayıcının anahtarları, modelleri ve her birinin bu ayki harcaması.
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,17 +9,18 @@ import { Entrance } from "@/app/entrance";
 import { LoadFailed } from "@/components/load-failed";
 import { Panel } from "@/components/panel";
 import { ProviderStatus } from "@/components/provider-card";
-import { ProviderKey } from "@/components/provider-key";
+import { RemoveProvider } from "@/components/provider-key";
+import { ProviderKeys } from "@/components/provider-keys";
 import { ProviderModels } from "@/components/provider-models";
 import { ProviderSwitch } from "@/components/provider-switch";
 import { loadAdmin } from "@/lib/admin";
-import { rangeText } from "@/lib/date-range";
+import { istanbulDay, presetRange, rangeText } from "@/lib/date-range";
+import { loadKeyUsage } from "@/lib/key-usage";
 import { PROVIDERS } from "@/lib/model-form";
 import { PROVIDER_TEXT } from "@/lib/model-text";
 import { loadModels } from "@/lib/models";
 import { loadConnections } from "@/lib/provider-connections";
 import { type Provider, providerSummary } from "@/lib/providers";
-import { dayText } from "@/lib/time-text";
 import { loadThisMonth } from "@/lib/usage-summary";
 import { spentText } from "@/lib/usage-text";
 
@@ -32,10 +33,12 @@ export default async function Page({ params }: PageProps<"/saglayicilar/[provide
   const { provider } = await params;
   if (!isProvider(provider)) notFound();
   const title = PROVIDER_TEXT[provider];
-  const [loaded, { range, usage }, connections] = await Promise.all([
+  const month = presetRange("bu-ay", istanbulDay(new Date())).range;
+  const [loaded, { range, usage }, connections, keyUsage] = await Promise.all([
     loadModels(admin.client),
     loadThisMonth(admin.client),
     loadConnections(admin.client),
+    loadKeyUsage(admin.client, month),
   ]);
   if (loaded.status !== "ready") {
     const retryHref = `${HREF}/${provider}`;
@@ -46,9 +49,6 @@ export default async function Page({ params }: PageProps<"/saglayicilar/[provide
   const spent = summary.spending
     ? `Harcama (${rangeText(range)}): ${spentText(summary.spending)}.`
     : "Harcama şu an okunamıyor.";
-  const saved = connection?.connected_at
-    ? ` Anahtar ${dayText(connection.connected_at)} tarihinde kaydedildi.`
-    : "";
   return (
     <Panel
       current={HREF}
@@ -57,12 +57,8 @@ export default async function Page({ params }: PageProps<"/saglayicilar/[provide
       badge={<ProviderStatus summary={summary} />}
       actions={
         <>
-          {connection && (
-            <ProviderKey
-              provider={connection.provider}
-              isConnected={connection.is_connected}
-              models={summary.models}
-            />
+          {connection?.is_connected && (
+            <RemoveProvider provider={connection.provider} models={summary.models} />
           )}
           <ProviderSwitch provider={provider} models={summary.models} />
           {canAdd(provider) && (
@@ -75,10 +71,16 @@ export default async function Page({ params }: PageProps<"/saglayicilar/[provide
           )}
         </>
       }
-      description={
-        provider === "fake" ? `${spent} Bu tutar gerçek para değil.` : `${spent}${saved}`
-      }
+      description={provider === "fake" ? `${spent} Bu tutar gerçek para değil.` : spent}
     >
+      {connection && (
+        <ProviderKeys
+          provider={connection.provider}
+          keys={connection.keys}
+          usage={keyUsage}
+          models={summary.models}
+        />
+      )}
       {summary.models.length > 0 ? (
         <ProviderModels models={summary.models} usage={usage} />
       ) : (
