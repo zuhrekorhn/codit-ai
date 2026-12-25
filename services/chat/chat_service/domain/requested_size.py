@@ -29,8 +29,8 @@ RATIOS: dict[ImageAspect, float] = {
     "wide": 3.0,
     "tall": 1 / 3,
 }
-# Yazılan boyut için seçilebilen oranlar.
-CHOICES: tuple[ImageAspect, ...] = ("square", "landscape", "portrait")
+# Her modelde bulunan oranlar. Geniş ve uzun oran modelin boyut tablosunda olmayabilir.
+COMMON_ASPECTS: tuple[ImageAspect, ...] = ("square", "landscape", "portrait")
 
 _NUMBER = r"(\d{1,2}\.\d{3}|\d{2,5})(?![.,]?\d)"
 _PIXEL = r"(\s*(?:px|p[iıİ]ksel|pixel))?"
@@ -103,7 +103,20 @@ def with_typed_size(options: ImageOptions, text: str) -> ImageOptions:
     size = read_size(text)
     if size is None:
         return options
-    aspect = max(CHOICES, key=lambda name: _kept(size, RATIOS[name]))
+    return _nearest(options, size, tuple(RATIOS))
+
+
+def with_common_aspect(options: ImageOptions) -> ImageOptions | None:
+    """Modelde geniş ya da uzun oran yoksa denenecek ayar. Oran zaten her modelde varsa None."""
+    if options.size is None or options.aspect in COMMON_ASPECTS:
+        return None
+    return _nearest(options, options.size, COMMON_ASPECTS)
+
+
+def _nearest(
+    options: ImageOptions, size: ImageSize, aspects: tuple[ImageAspect, ...]
+) -> ImageOptions:
+    aspect = max(aspects, key=lambda name: _kept(size, RATIOS[name]))
     return with_size(replace(options, aspect=aspect), size)
 
 

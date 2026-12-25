@@ -101,7 +101,7 @@ test("görsel modu açılınca ayarlar, yaklaşık kredi ve not görünür, mode
   expect(screen.getByText("Her görsel yalnızca kendi isteğinden oluşur.")).toBeDefined();
   expect(await screen.findByText("~0,4 kredi")).toBeDefined();
   expect(screen.getByText(/en fazla 0,8 kredi ayrılır/)).toBeDefined();
-  expect(sent.filter(({ path }) => path === ESTIMATE)).toHaveLength(6);
+  expect(sent.filter(({ path }) => path === ESTIMATE)).toHaveLength(10);
 });
 
 test("seçilen ayarla görsel isteği gider", async () => {
@@ -139,7 +139,7 @@ test("yaklaşık kredi alınamazsa gizlenir, gönderme açık kalır", async () 
   isEstimateDown = true;
   open();
   await turnOnImage();
-  await vi.waitFor(() => expect(sent.filter(({ path }) => path === ESTIMATE)).toHaveLength(6));
+  await vi.waitFor(() => expect(sent.filter(({ path }) => path === ESTIMATE)).toHaveLength(10));
 
   expect(screen.queryByText(/kredi$/)).toBeNull();
   fireEvent.change(box(), { target: { value: "Kedi çiz" } });

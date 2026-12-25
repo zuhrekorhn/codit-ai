@@ -44,7 +44,9 @@ OpenAI'ın dosyaya koyduğu içerik kaydı (C2PA) yeniden kaydedince kayboluyor,
 ## Sonuçlar
 - Her indirme sunucuda işlem yapar. 4000x4000 bir dosya kendi bilgisayarımda yaklaşık 2 saniye sürdü, 800x200 bir dosya 0,2 saniyeden kısa sürdü.
 - 4000x4000 bir PNG yaklaşık 12 MB tutar.
-- Üç oran bazı boyutlara uzak kalıyor. Yatay görselden 800x200 çıkarınca %62'si kesilir. Bunun için 3:1 ve 1:3 oranlarını ekleyeceğim (#902).
+- Yatay görselden 800x200 çıkarınca %62'si kesiliyordu. Bunun için boyut tablosuna geniş (3:1) ve uzun (1:3) oranları ekledim. Geniş görselde kesilen kısım %25'e iniyor.
+- Geniş ve uzun oran her modelde olmayabilir. Modelin tablosunda yoksa `chat` görseli kare, yatay ve dikeyden en yakınıyla çizdirir. Bu iki oran menüde yoktur, yalnızca boyut yazılınca kullanılır.
+- Orta kalitede geniş ve uzun görsel 443 token tuttu, yatay görsel 1132 token tutuyor. Yani bu görseller daha ucuz.
 
 ## Ne zaman yeniden bakarım
 - Kullanıcılar çok sık büyük dosya indirirse.

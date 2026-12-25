@@ -33,6 +33,7 @@ from chat_service.ports.image_jobs import (
     CancelOutcome,
     ImageJobRefusedError,
     ImageJobRequest,
+    ImageModelNotAvailableError,
     OpenedImageJob,
     StartOutcome,
 )
@@ -49,6 +50,8 @@ SQUARE = ImageOptions("square", "low")
 class FakeJobs:
     def __init__(self) -> None:
         self.create_error: Exception | None = None
+        # Modelin boyut tablosunda olmayan oranlar.
+        self.missing_aspects: set[str] = set()
         self.status: JobStatus = "reserved"
         self.start_result: StartOutcome | Exception = "started"
         self.created: list[ImageJobRequest] = []
@@ -57,6 +60,8 @@ class FakeJobs:
 
     async def create(self, request: ImageJobRequest) -> OpenedImageJob:
         self.created.append(request)
+        if request.options.aspect in self.missing_aspects:
+            raise ImageModelNotAvailableError
         if self.create_error is not None:
             raise self.create_error
         return OpenedImageJob(JOB, MODEL, self.status, None)
@@ -398,7 +403,7 @@ async def test_yazilan_boyut_oranla_kaydedilir_yeniden_uretimde_ve_sonraki_istek
     # Menüden yeni bir ayar seçildi, eski boyut kalmaz.
     await send.add_message(OWNER, conversation_id, _text("Kedi çiz"), SQUARE, _key())
 
-    assert [request.options.aspect for request in jobs.created] == ["landscape"] * 3 + ["square"]
+    assert [request.options.aspect for request in jobs.created] == ["wide"] * 3 + ["square"]
     rows = await _rows(engine)
     sizes = {(row.seq, row.image_width, row.image_height) for row in rows}
     assert (len(rows), sizes) == (7, {(1, 800, 200), (2, 800, 200), (3, None, None)})
@@ -407,7 +412,20 @@ async def test_yazilan_boyut_oranla_kaydedilir_yeniden_uretimde_ve_sonraki_istek
     assert jobs.started[0][1] == jobs.started[1][1]
     assert jobs.created[0].prompt_bytes == len(jobs.started[0][1].encode())
     message = await _read(engine, cipher).one(OWNER, first)
-    assert message.image == ImageOptions("landscape", "medium", ImageSize(800, 200))
+    assert message.image == ImageOptions("wide", "medium", ImageSize(800, 200))
+
+
+async def test_modelde_genis_oran_yoksa_gorsel_yatay_cizilir(
+    send: SendImage, jobs: FakeJobs, engine: AsyncEngine
+) -> None:
+    jobs.missing_aspects = {"wide"}
+
+    await send.start_conversation(OWNER, _text("800x200 elma"), SQUARE, _key())
+
+    assert [request.options.aspect for request in jobs.created] == ["wide", "landscape"]
+    assert {row.image_aspect for row in await _rows(engine)} == {"landscape"}
+    # Rezerv, gönderilen isteme göre açılır.
+    assert jobs.created[1].prompt_bytes == len(jobs.started[0][1].encode())
 
 
 async def test_yapilamayan_boyut_is_acilmadan_reddedilir(

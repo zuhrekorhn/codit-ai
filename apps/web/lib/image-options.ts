@@ -46,14 +46,17 @@ export function estimateTip(estimate: MediaEstimate) {
 
 const ESTIMATE_TIMEOUT_MS = 10_000;
 
-// Altı ayarın (üç oran ve iki kalite) tutarını, görsel modu açılınca ya da sohbette biten bir
-// görsel varken bir kez alır. Tutar alınamazsa gösterilmez, gönderme yine açıktır.
+// Her oranın iki kalitedeki tutarını, görsel modu açılınca ya da sohbette biten bir
+// görsel varken bir kez alır. Geniş ve uzun oran
+// menüde yoktur ama biten görselin tutarı için gerekir. Tutar alınamazsa gösterilmez, gönderme
+// yine açıktır.
 export function useImageEstimates(workspaceId: string | null, isOn: boolean) {
   const [estimates, setEstimates] = useState<Map<string, MediaEstimate>>(new Map());
   useEffect(() => {
     if (!workspaceId || !isOn) return;
     let isLeft = false;
-    const all = ASPECTS.flatMap((aspect) => QUALITIES.map((quality) => ({ aspect, quality })));
+    const aspects = Object.keys(ASPECT_NAMES) as Aspect[];
+    const all = aspects.flatMap((aspect) => QUALITIES.map((quality) => ({ aspect, quality })));
     void Promise.all(all.map((options) => fetchEstimate(workspaceId, options))).then((found) => {
       if (isLeft) return;
       const known = found.filter((estimate) => estimate !== null);
