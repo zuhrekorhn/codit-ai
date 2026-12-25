@@ -86,6 +86,17 @@ class SavedKey:
 
 
 @dataclass(frozen=True)
+class KeyAccess:
+    """Bir anahtarın katalogdaki modelleri."""
+
+    key_id: uuid.UUID
+    # Sağlayıcının bu anahtara açtığı modeller.
+    opened: tuple[uuid.UUID, ...]
+    # Yöneticinin bu anahtarda kapattığı modeller.
+    closed: tuple[uuid.UUID, ...]
+
+
+@dataclass(frozen=True)
 class ProviderConnection:
     provider: KeyProvider
     keys: tuple[SavedKey, ...]

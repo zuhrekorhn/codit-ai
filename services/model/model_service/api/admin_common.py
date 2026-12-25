@@ -51,7 +51,11 @@ from model_service.domain.price_history import (
     PriceNotFoundError,
     ValidFromInPastError,
 )
-from model_service.domain.provider_change import ModelsWouldCloseError, ProviderInUseError
+from model_service.domain.provider_change import (
+    ModelNotOpenedError,
+    ModelsWouldCloseError,
+    ProviderInUseError,
+)
 from model_service.domain.provider_key import (
     InvalidProviderKeyError,
     ProviderKeyNameTakenError,
@@ -110,6 +114,7 @@ _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     IdempotencyKeyReusedError: (422, "idempotency_key_reused"),
     ProviderKeyRejectedError: (422, "provider_key_rejected"),
     ProviderKeyNotFoundError: (404, "not_found"),
+    ModelNotOpenedError: (409, "model_not_opened"),
     ProviderKeysFullError: (409, "provider_keys_full"),
     ProviderKeyNameTakenError: (409, "provider_key_name_taken"),
     ProviderUnreachableError: (503, "provider_unreachable"),

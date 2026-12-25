@@ -567,8 +567,8 @@ def test_her_anahtarin_actigi_modeller_doner(
     response = admin_client.get(f"{URL}/openai/key-models")
 
     assert response.json()["items"] == [
-        {"key_id": first, "model_ids": [luna]},
-        {"key_id": second, "model_ids": [seven]},
+        {"key_id": first, "model_ids": [luna], "closed_model_ids": []},
+        {"key_id": second, "model_ids": [seven], "closed_model_ids": []},
     ]
 
 

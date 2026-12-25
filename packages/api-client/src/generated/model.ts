@@ -398,6 +398,32 @@ export interface paths {
         patch: operations["adminUpdateProviderKey"];
         trace?: never;
     };
+    "/v1/admin/providers/{provider}/keys/{key_id}/models/{model_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["KeyProviderName"];
+                key_id: string;
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Modeli yalnızca bu anahtarda açar ya da kapatır (admin)
+         * @description Bir anahtarın açtığı bütün modeller başlangıçta o anahtarda açıktır, yeni eklenen model ve yeni eklenen anahtar da öyle gelir. Model bir anahtarda kapanınca diğerlerinde çalışmaya devam eder, o anahtardaki sohbetler sonraki mesajda modele açık başka bir anahtara geçer.
+         *     Açık bir modeli başka hiçbir anahtar çalıştırmıyorsa ve close_models gönderilmediyse 409 models_would_close döner ve hiçbir şey değişmez. close_models true ise model önce kullanıcılara kapanır. Model bir kuralda kullanılıyorsa 409 provider_in_use. Model anahtarda yeniden açılınca kullanıcılara kendiliğinden açılmaz.
+         *     Sağlayıcının bu anahtara açmadığı model açılamaz, 409 model_not_opened döner. Zaten istenen durumdaysa hiçbir şey değişmez. Denetim kaydına provider.key_model_opened ya da key_model_closed yazılır.
+         */
+        put: operations["adminSetProviderKeyModel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/providers/{provider}/key-models": {
         parameters: {
             query?: never;
@@ -1539,12 +1565,22 @@ export interface components {
              */
             close_models: boolean;
         };
+        ProviderKeyModelChange: {
+            is_open: boolean;
+            /**
+             * @description Modeli çalıştıran başka anahtar kalmıyorsa model kullanıcılara da kapansın.
+             * @default false
+             */
+            close_models: boolean;
+        };
         ProviderKeyModelsList: {
             items: {
                 /** Format: uuid */
                 key_id: string;
                 /** @description Katalogdaki modeller. Kapalı olanlar da vardır. */
                 model_ids: string[];
+                /** @description Yöneticinin yalnızca bu anahtarda kapattığı modeller. */
+                closed_model_ids: string[];
             }[];
         };
         /** @description models_would_close ve provider_in_use hatasında etkilenen modelleri de taşır. */
@@ -3055,6 +3091,46 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminSetProviderKeyModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["KeyProviderName"];
+                key_id: string;
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderKeyModelChange"];
+            };
+        };
+        responses: {
+            /** @description Kaydedildi. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Model kapanır (models_would_close, provider_in_use) ya da anahtar onu açmıyor (model_not_opened). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProviderKeyInUseProblem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };

@@ -11,7 +11,7 @@ class InMemoryKeys:
     def __init__(self, *keys: tuple[KeySlot, SavedKey]) -> None:
         self.saved = dict(keys)
 
-    async def live(self, provider: KeyProvider) -> Mapping[KeySlot, SavedKey]:
+    async def live(self, provider: KeyProvider, model_id: uuid.UUID) -> Mapping[KeySlot, SavedKey]:
         return {slot: key for slot, key in self.saved.items() if slot.provider == provider}
 
 

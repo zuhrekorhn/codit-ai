@@ -251,6 +251,7 @@ Bir sağlayıcının birden fazla anahtarı varsa istek sohbete düşen anahtarl
 
 - Aynı sohbet hep aynı anahtarı kullanıyor, çünkü sağlayıcının önbelleği hesaba bağlı. Hangi sohbetin hangi anahtarda olduğunu hiçbir yere yazmıyorum, sohbetin ve anahtarın kimliğinden hesaplıyorum. Bir anahtar çıkınca yalnızca onun sohbetleri yer değiştiriyor.
 - Anahtar geçersizse ya da modeli açmıyorsa istek sıradaki anahtarla gidiyor. Çalışmayan anahtar bir süre dinleniyor ve log'a `provider_key.rested` düşüyor. Dinlenme Redis'te duruyor (`adapters/key_rests.py`, anahtar `model:key-rests:<key_id>`). Anahtar panelden yenilenince beklemeden geri dönüyor.
+- Yönetici bir modeli yalnızca bir anahtarda kapatabiliyor (`PUT /v1/admin/providers/{provider}/keys/{key_id}/models/{model_id}`). O modelin istekleri diğer anahtarlarla gidiyor. Kapatılanlar `tbl_provider_key_closed_models` tablosunda duruyor.
 - Redis'e ulaşamazsam bütün anahtarları sağlam sayıyorum. Hepsi dinleniyorsa ilkini yine deniyorum.
 - Hız sınırı dolunca başka anahtara geçmiyorum. OpenAI'ın sözleşmesi sınırlardan kaçmayı yasaklıyor, izin verdiğini yazılı öğrenmeden bunu yazmayacağım.
 - Son olaydaki `key_costs` tutarı isteğin gittiği anahtarlara böler (`domain/key_cost.py`). Başarısız denemenin tutarı o denemenin anahtarına yazılıyor. Listede anahtarın kendisi değil, kimliği duruyor.

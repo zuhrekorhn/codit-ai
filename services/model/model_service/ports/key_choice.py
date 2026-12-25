@@ -10,8 +10,11 @@ from model_service.domain.provider_key import KeyProvider, KeySlot, SavedKey
 class LiveKeys(Protocol):
     """Gerçek hali adapters/provider_key_names.py'de."""
 
-    async def live(self, provider: KeyProvider) -> Mapping[KeySlot, SavedKey]:
-        """Sağlayıcının kaldırılmamış anahtarları. Kapalı olanlar da gelir, saved_at boştur."""
+    async def live(self, provider: KeyProvider, model_id: uuid.UUID) -> Mapping[KeySlot, SavedKey]:
+        """Sağlayıcının kaldırılmamış anahtarları. Kapalı olanlar da gelir, saved_at boştur.
+
+        Yöneticinin bu modelde kapattığı anahtar da kapalı görünür.
+        """
         ...
 
 

@@ -18,8 +18,14 @@ class SqlProviderKeyHistory:
         self._engine = engine
 
     async def record(
-        self, actor: Actor, provider: KeyProvider, action: KeyAction, key_name: str | None = None
+        self,
+        actor: Actor,
+        provider: KeyProvider,
+        action: KeyAction,
+        key_name: str | None = None,
+        model_name: str | None = None,
     ) -> None:
+        names = {"key_name": key_name, "model_name": model_name}
         async with AsyncSession(self._engine) as session, session.begin():
             await write_audit_log(
                 session,
@@ -29,5 +35,5 @@ class SqlProviderKeyHistory:
                 action=action,
                 target_type="provider",
                 target_id=provider,
-                after=None if key_name is None else {"key_name": key_name},
+                after={name: value for name, value in names.items() if value} or None,
             )

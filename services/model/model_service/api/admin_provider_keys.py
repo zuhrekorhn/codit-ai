@@ -15,6 +15,7 @@ from model_service.api.admin_common import CurrentActor, problems
 from model_service.api.admin_providers import ProviderChangeBody
 from model_service.application.manage_provider_keys import ManageProviderKeys
 from model_service.domain.provider_key import (
+    KeyAccess,
     KeyChanges,
     KeyProvider,
     ProviderConnection,
@@ -65,6 +66,22 @@ class ProviderKeyChangesBody(BaseModel):
 class ProviderKeyModelsBody(BaseModel):
     key_id: uuid.UUID
     model_ids: list[uuid.UUID]
+    closed_model_ids: list[uuid.UUID]
+
+    @classmethod
+    def of(cls, access: KeyAccess) -> Self:
+        return cls(
+            key_id=access.key_id,
+            model_ids=list(access.opened),
+            closed_model_ids=list(access.closed),
+        )
+
+
+class KeyModelBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    is_open: bool
+    close_models: bool = False
 
 
 class ProviderKeyModelsList(BaseModel):
@@ -157,9 +174,33 @@ def admin_provider_keys_router(keys: ManageProviderKeys) -> APIRouter:
     @router.get("/{provider}/key-models", operation_id="adminListProviderKeyModels")
     async def key_models(provider: KeyProvider) -> ProviderKeyModelsList:
         found = await keys.models_of(provider)
-        return ProviderKeyModelsList(
-            items=[ProviderKeyModelsBody(key_id=key, model_ids=models) for key, models in found]
-        )
+        return ProviderKeyModelsList(items=[ProviderKeyModelsBody.of(one) for one in found])
+
+    @router.put(
+        "/{provider}/keys/{key_id}/models/{model_id}",
+        operation_id="adminSetProviderKeyModel",
+        status_code=204,
+        responses={
+            404: {"description": "Anahtar ya da model yok."},
+            409: {"description": "Model kapanır ya da anahtar bu modeli açmıyor."},
+        },
+    )
+    async def set_model(
+        actor: CurrentActor,
+        provider: KeyProvider,
+        key_id: uuid.UUID,
+        model_id: uuid.UUID,
+        body: KeyModelBody,
+    ) -> None:
+        with problems():
+            await keys.set_model(
+                actor,
+                provider,
+                key_id,
+                model_id,
+                is_open=body.is_open,
+                close_models=body.close_models,
+            )
 
     @router.put(
         "/{provider}/key",
