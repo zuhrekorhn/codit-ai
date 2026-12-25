@@ -14,6 +14,7 @@ export type Spending = Pick<ModelUsage, (typeof COUNTED)[number]>;
 
 export type ProviderSummary = {
   provider: Provider;
+  // Pasif modeller sondadır, diğerleri katalogdaki sırasındadır.
   models: AdminModel[];
   activeCount: number;
   // Harcama okunamadıysa null.
@@ -29,7 +30,8 @@ export function providerSummary(
   usage: ModelUsage[] | null,
   connections: ProviderConnection[] | null,
 ): ProviderSummary {
-  const models = catalog.filter((model) => model.provider === provider);
+  const own = catalog.filter((model) => model.provider === provider);
+  const models = [...own.filter(isOpen), ...own.filter((model) => !isOpen(model))];
   const ids = new Set(models.map(({ id }) => id));
   return {
     provider,
@@ -50,6 +52,8 @@ export function providerSummaries(
     .map((provider) => providerSummary(provider, catalog, usage, connections))
     .filter(({ models, connection }) => models.length > 0 || connection?.is_connected);
 }
+
+const isOpen = (model: AdminModel) => model.status !== "inactive";
 
 // Harcaması olmayan modelin sayıları 0'dır.
 export const spendingOf = (id: string, usage: ModelUsage[]) =>
