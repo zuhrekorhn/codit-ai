@@ -43,7 +43,7 @@ from chat_service.domain.conversation import (
 from chat_service.domain.history import Turn
 from chat_service.domain.image import ImageOptions
 from chat_service.domain.owner import Member
-from chat_service.domain.requested_size import with_typed_size
+from chat_service.domain.requested_size import crop_note, with_typed_size
 from chat_service.ports.answer_limit import AnswerLimit
 from chat_service.ports.conversations import ConversationRepository
 from chat_service.ports.image_jobs import (
@@ -198,10 +198,14 @@ class SendImage:
     ) -> uuid.UUID:
         """save cevabın kimliğini, seçimini ve işin kimliğini alıp satırları yazar.
 
+        Görsel kırpılacaksa isteme not eklenir. Not kaydedilmez, her üretimde yeniden yazılır.
         is_counted: SendMessage bu isteği hız sınırında saydı.
         """
         if not is_counted:
             await self._limit.check(owner.person_id)
+        note = crop_note(image)
+        if len(prompt) + len(note) <= MAX_PROMPT_CHARACTERS:
+            prompt += note
         answer_id = uuid.uuid5(owner.scope_id, str(key.key))
         job = await self._open(owner, conversation_id, answer_id, prompt, image, key)
         selection = Selection("auto", None, job.model_id, None, TASK_TYPE, CLASSIFIER_VERSION)

@@ -18,7 +18,7 @@ from chat_service.domain.history import (
     past_messages,
     without_images,
 )
-from chat_service.domain.image import ImageOptions
+from chat_service.domain.image import ImageOptions, ImageSize
 
 
 def _text(*texts: str) -> Content:
@@ -242,3 +242,12 @@ def test_gorsel_kabul_etmeyen_istekte_yalnizca_notlar_vardir() -> None:
     history = without_images(past_messages([_asked(_photos(2))]))
 
     assert history == [_user("Bu ne?", f"\n\n{ATTACHED_NOTE}"), _assistant("Kedi")]
+
+
+def test_gorselin_yazilan_boyutu_nota_girer() -> None:
+    sized = ImageOptions("square", "low", ImageSize(100, 100))
+    drawn = Answer(1, "completed", _text("Kedi"), is_image=True)
+
+    history = build_history([Turn(_text("Kedi çiz"), (drawn,), image=sized)], _text("Güzel"))
+
+    assert "100x100 piksel" in history[1].content[0].text

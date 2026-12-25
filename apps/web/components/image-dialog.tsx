@@ -8,18 +8,19 @@ type Props = {
   url: string;
   // Ekran okuyucu görseli bununla anlatır.
   alt: string;
+  downloadLabel?: string;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
 };
 
-export function ImageDialog({ url, alt, isOpen, onOpenChange }: Props) {
+export function ImageDialog({ url, alt, downloadLabel, isOpen, onOpenChange }: Props) {
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent title="Görsel" description={alt} className="max-w-3xl">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={url} alt={alt} className="max-h-[75vh] w-full rounded-md object-contain" />
         <div className="flex justify-end">
-          <DownloadLink url={url} />
+          <DownloadLink url={url} label={downloadLabel} />
         </div>
       </DialogContent>
     </Dialog>
@@ -27,12 +28,12 @@ export function ImageDialog({ url, alt, isOpen, onOpenChange }: Props) {
 }
 
 // Gerçek bir bağlantı: dosya ucu ?download=true ile indirme başlığı gönderir.
-export function DownloadLink({ url }: { url: string }) {
+export function DownloadLink({ url, label = "İndir" }: { url: string; label?: string }) {
   return (
     <Button asChild variant="secondary" size="sm">
       <a href={`${url}?download=true`} download>
         <Download />
-        İndir
+        {label}
       </a>
     </Button>
   );

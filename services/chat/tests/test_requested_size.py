@@ -5,6 +5,7 @@ import pytest
 from chat_service.domain.image import ImageOptions, ImageSize
 from chat_service.domain.requested_size import (
     UnsupportedImageSizeError,
+    crop_note,
     read_size,
     with_typed_size,
 )
@@ -108,3 +109,21 @@ def test_boyut_yazilmadiysa_ayar_oldugu_gibi_kalir() -> None:
 def test_yapilamayan_boyut_cizilmeden_reddedilir(text: str) -> None:
     with pytest.raises(UnsupportedImageSizeError):
         with_typed_size(SQUARE, text)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("800x200", ["yatay", "%26", "üstünde ve altında"]),
+        ("200x800", ["dikey", "%26", "solunda ve sağında"]),
+    ],
+)
+def test_cok_kirpilacak_gorselde_konu_ortada_istenir(text: str, expected: list[str]) -> None:
+    note = crop_note(with_typed_size(SQUARE, text))
+
+    assert all(part in note for part in expected)
+
+
+@pytest.mark.parametrize("text", ["Kedi çiz", "100x100", "4000x4000", "1536x1024"])
+def test_kirpilmayacak_gorselde_not_yoktur(text: str) -> None:
+    assert crop_note(with_typed_size(SQUARE, text)) == ""

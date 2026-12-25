@@ -10,6 +10,7 @@ import { spentText } from "@/lib/image-options";
 import type { ImageAnswer } from "@/lib/turns";
 
 import { DownloadLink, ImageDialog } from "./image-dialog";
+import { SizedImage } from "./sized-image";
 
 const FRAMES: Record<ImageOptions["aspect"], string> = {
   square: "aspect-square",
@@ -43,6 +44,8 @@ type ResultProps = {
 
 export function ImageResult({ workspaceId, image, prompt, estimate }: ResultProps) {
   const [isLarge, setIsLarge] = useState(false);
+  // İki indirme düğmesi varken hangisinin özgün görsel olduğu belli olsun.
+  const label = image.size ? "Özgünü indir" : undefined;
   const alt = prompt.length > ALT_LENGTH ? `${prompt.slice(0, ALT_LENGTH)}…` : prompt;
   return (
     <>
@@ -57,16 +60,32 @@ export function ImageResult({ workspaceId, image, prompt, estimate }: ResultProp
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={url} alt={alt} className="size-full object-cover" />
             <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
-              <DownloadLink url={url} />
+              <DownloadLink url={url} label={label} />
               <Button type="button" variant="secondary" size="sm" onClick={() => setIsLarge(true)}>
                 <Maximize2 />
                 Büyüt
               </Button>
             </div>
-            <ImageDialog url={url} alt={alt} isOpen={isLarge} onOpenChange={setIsLarge} />
+            <ImageDialog
+              url={url}
+              alt={alt}
+              downloadLabel={label}
+              isOpen={isLarge}
+              onOpenChange={setIsLarge}
+            />
           </figure>
         );
       })}
+      {image.size &&
+        image.fileIds.map((fileId) => (
+          <SizedImage
+            key={fileId}
+            workspaceId={workspaceId}
+            fileId={fileId}
+            aspect={image.options.aspect}
+            size={image.size!}
+          />
+        ))}
       {estimate && <p className="text-xs text-muted-foreground">{spentText(estimate)}</p>}
     </>
   );
