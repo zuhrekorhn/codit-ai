@@ -16,6 +16,9 @@ const ACTIONS: Record<string, string> = {
   "model.deactivated": "Model kapatıldı",
   "model.image_options_changed": "Boyut tablosu değişti",
   "provider.key_saved": "Sağlayıcının anahtarı kaydedildi",
+  "provider.key_renamed": "Anahtarın adı değişti",
+  "provider.key_opened": "Anahtar açıldı",
+  "provider.key_closed": "Anahtar kapatıldı",
   "provider.key_removed": "Sağlayıcının anahtarı silindi",
   "provider.key_change_failed": "Anahtar değişikliği tamamlanamadı",
   "model.price_created": "Fiyat eklendi",
@@ -62,6 +65,7 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
     label: FIELD_TEXT.provider.label,
     format: (value: AdminModel["provider"]) => PROVIDER_TEXT[value],
   },
+  key_name: { label: "Anahtarın adı", format: asWritten },
   gateway: { label: "Geçit", format: asWritten },
   gateway_model_name: { label: FIELD_TEXT.gateway_model_name.label, format: asWritten },
   context_window: {

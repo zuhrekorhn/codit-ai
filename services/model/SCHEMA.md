@@ -499,6 +499,7 @@ Bir sağlayıcının en çok üç anahtarı olur ([ADR 0010](../../docs/adr/0010
 | `provider` | text | `openai`, `anthropic`, `google` ya da `deepseek` (CHECK). |
 | `slot` | integer | LiteLLM'deki yuvası, 1 ile 3 arasında (CHECK). |
 | `name` | text | Panelde görünen ad, "Hesap 2" gibi. |
+| `is_active` | boolean | Anahtar kullanılsın mı? Kapatılan anahtar silinmez. İstekler bunu #907'den sonra dikkate alacak. |
 | `created_at` | timestamptz | Satırın yazıldığı zaman. |
 | `removed_at` | timestamptz, boş olabilir | Anahtarın kaldırıldığının görüldüğü zaman. |
 

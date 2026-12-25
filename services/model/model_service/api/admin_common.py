@@ -51,10 +51,11 @@ from model_service.domain.price_history import (
     PriceNotFoundError,
     ValidFromInPastError,
 )
-from model_service.domain.provider_change import ProviderInUseError
+from model_service.domain.provider_change import ModelsWouldCloseError, ProviderInUseError
 from model_service.domain.provider_key import (
     InvalidProviderKeyError,
     ProviderKeyNameTakenError,
+    ProviderKeyNotFoundError,
     ProviderKeyRejectedError,
     ProviderKeysFullError,
     ProviderUnreachableError,
@@ -108,6 +109,7 @@ _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     EvalBudgetExceededError: (422, "eval_budget_exceeded"),
     IdempotencyKeyReusedError: (422, "idempotency_key_reused"),
     ProviderKeyRejectedError: (422, "provider_key_rejected"),
+    ProviderKeyNotFoundError: (404, "not_found"),
     ProviderKeysFullError: (409, "provider_keys_full"),
     ProviderKeyNameTakenError: (409, "provider_key_name_taken"),
     ProviderUnreachableError: (503, "provider_unreachable"),
@@ -122,12 +124,14 @@ def problems() -> Iterator[None]:
     except ModelInUseError as error:
         extra = {"used_in_rules": list(error.task_types)}
         raise ProblemError(409, "model_in_use", extra=extra) from None
-    except ProviderInUseError as error:
+    except (ProviderInUseError, ModelsWouldCloseError) as error:
         used = [
             {"model_id": str(model.id), "used_in_rules": list(model.used_in_rules)}
             for model in error.models
         ]
-        raise ProblemError(409, "provider_in_use", extra={"models": used}) from None
+        in_rules = isinstance(error, ProviderInUseError)
+        code = "provider_in_use" if in_rules else "models_would_close"
+        raise ProblemError(409, code, extra={"models": used}) from None
     except ImageOptionsIncompleteError as error:
         rows = [{"aspect": aspect, "quality": quality} for aspect, quality in error.rows]
         raise ProblemError(422, "image_options_incomplete", extra={"rows": rows}) from None

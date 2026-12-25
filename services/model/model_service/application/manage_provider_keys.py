@@ -5,26 +5,35 @@ Kayıt bu yüzden değişiklikten önce yazılır: LiteLLM değiştirip cevabı 
 değişikliğin kaydı kalır. Değişiklik başarısız olursa ayrıca o da yazılır.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+import uuid
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from datetime import UTC, datetime
 
 from model_service.application.manage_models import ManageModels
-from model_service.domain.managed_model import Actor, InvalidFieldError
-from model_service.domain.provider_change import ProviderChange
+from model_service.domain.known_model import bare_name
+from model_service.domain.managed_model import Actor, InvalidFieldError, ManagedModel
+from model_service.domain.provider_change import (
+    ModelsWouldCloseError,
+    ProviderChange,
+    only_opened_by,
+)
 from model_service.domain.provider_key import (
     KEY_PROVIDERS,
     KEY_SLOTS,
     MAX_NAME_LENGTH,
+    KeyChanges,
     KeyProvider,
     KeySlot,
     ProviderConnection,
     ProviderKey,
     ProviderKeyNameTakenError,
+    ProviderKeyNotFoundError,
     ProviderKeysFullError,
     SavedKey,
 )
 from model_service.ports.provider_keys import (
     KeyAction,
+    KeyModels,
     ProviderKeyCheck,
     ProviderKeyHistory,
     ProviderKeyNames,
@@ -37,6 +46,7 @@ class ManageProviderKeys:
         self,
         keys: ProviderKeys,
         names: ProviderKeyNames,
+        key_models: KeyModels,
         check: ProviderKeyCheck,
         history: ProviderKeyHistory,
         models: ManageModels,
@@ -44,6 +54,7 @@ class ManageProviderKeys:
     ) -> None:
         self._keys = keys
         self._names = names
+        self._key_models = key_models
         self._check = check
         self._history = history
         self._models = models
@@ -57,19 +68,14 @@ class ManageProviderKeys:
         self, actor: Actor, provider: KeyProvider, name: str, key: ProviderKey
     ) -> ProviderConnection:
         """Anahtarı ilk boş yuvaya yazar. Diğer anahtarlar değişmez."""
-        name = name.strip()
-        if not 1 <= len(name) <= MAX_NAME_LENGTH:
-            raise InvalidFieldError("name")
-        found = await self._names.matched(await self._keys.saved())
-        slots = [KeySlot(provider, number) for number in KEY_SLOTS]
-        if any(slot in found and found[slot].name == name for slot in slots):
-            raise ProviderKeyNameTakenError
-        free = [slot for slot in slots if slot not in found]
+        found = await self._found(provider)
+        name = _checked_name(name, found.values())
+        free = [slot for slot in _slots(provider) if slot not in found]
         if not free:
             raise ProviderKeysFullError
         await self._check(provider, key)
         await self._recorded(
-            actor, provider, "provider.key_saved", lambda: self._add_to_free(free, name, key)
+            actor, provider, "provider.key_saved", lambda: self._add_to_free(free, name, key), name
         )
         return await self._one(provider)
 
@@ -108,11 +114,110 @@ class ManageProviderKeys:
         return change
 
     async def _remove_all(self, provider: KeyProvider) -> None:
-        for number in KEY_SLOTS:
-            await self._keys.remove(KeySlot(provider, number))
+        for slot in _slots(provider):
+            await self._keys.remove(slot)
+
+    async def update(
+        self,
+        actor: Actor,
+        provider: KeyProvider,
+        key_id: uuid.UUID,
+        changes: KeyChanges,
+        *,
+        close_models: bool,
+    ) -> ProviderConnection:
+        """Reddedilebilecek her şey önce denetlenir, sonra değişiklikler sırayla yazılır."""
+        found = await self._found(provider)
+        slot = _slot_of(key_id, found)
+        saved = found[slot]
+        others = [key for key in found.values() if key.id != key_id]
+        name = saved.name if changes.name is None else _checked_name(changes.name, others)
+        if changes.key is not None:
+            await self._check(provider, changes.key)
+        if changes.is_active is False:
+            await self._close_models_of(actor, slot, found, close_models=close_models)
+        if name != saved.name:
+            await self._recorded(
+                actor, provider, "provider.key_renamed", lambda: self._names.name(slot, name), name
+            )
+        if (key := changes.key) is not None:
+            await self._recorded(
+                actor,
+                provider,
+                "provider.key_saved",
+                lambda: self._keys.save(slot, key, self._clock()),
+                name,
+            )
+        if (is_active := changes.is_active) is not None and is_active != saved.is_active:
+            await self._recorded(
+                actor,
+                provider,
+                "provider.key_opened" if is_active else "provider.key_closed",
+                lambda: self._names.set_active(slot, is_active=is_active),
+                name,
+            )
+        return await self._one(provider)
+
+    async def remove(
+        self, actor: Actor, provider: KeyProvider, key_id: uuid.UUID, *, close_models: bool
+    ) -> ProviderConnection:
+        """Tek bir anahtarı siler. Diğer anahtarlar değişmez."""
+        found = await self._found(provider)
+        slot = _slot_of(key_id, found)
+        await self._close_models_of(actor, slot, found, close_models=close_models)
+        await self._recorded(
+            actor,
+            provider,
+            "provider.key_removed",
+            lambda: self._keys.remove(slot),
+            found[slot].name,
+        )
+        return await self._one(provider)
+
+    async def models_of(self, provider: KeyProvider) -> list[tuple[uuid.UUID, list[uuid.UUID]]]:
+        """Her anahtarın açtığı katalog modelleri."""
+        found = await self._found(provider)
+        opened = await self._key_models.opened()
+        models = await self._catalog(provider)
+        return [
+            (
+                key.id,
+                [
+                    model.id
+                    for model in models
+                    if bare_name(model.gateway_model_name) in opened.get(slot, ())
+                ],
+            )
+            for slot, key in found.items()
+        ]
+
+    async def _close_models_of(
+        self, actor: Actor, slot: KeySlot, found: Mapping[KeySlot, SavedKey], *, close_models: bool
+    ) -> None:
+        """Bu anahtar olmadan çalışmayacak modelleri kapatır, onay yoksa hata fırlatır."""
+        opened = await self._key_models.opened()
+        lost = only_opened_by(
+            found[slot].id,
+            [key.id for key in found.values() if key.is_active],
+            {key.id: opened.get(other, frozenset()) for other, key in found.items()},
+            await self._catalog(slot.provider),
+        )
+        if lost and not close_models:
+            raise ModelsWouldCloseError(lost)
+        if lost:
+            await self._models.close_some(actor, slot.provider, {model.id for model in lost})
+
+    async def _catalog(self, provider: KeyProvider) -> list[ManagedModel]:
+        models = await self._models.all(status=None, kind=None)
+        return [model for model in models if model.provider == provider]
+
+    async def _found(self, provider: KeyProvider) -> dict[KeySlot, SavedKey]:
+        """Sağlayıcının anahtarları, yuva sırasıyla."""
+        found = await self._names.matched(await self._keys.saved())
+        return {slot: found[slot] for slot in _slots(provider) if slot in found}
 
     async def _one(self, provider: KeyProvider) -> ProviderConnection:
-        return _connection(provider, await self._names.matched(await self._keys.saved()))
+        return ProviderConnection(provider, tuple((await self._found(provider)).values()))
 
     async def _recorded(
         self,
@@ -120,15 +225,37 @@ class ManageProviderKeys:
         provider: KeyProvider,
         action: KeyAction,
         change: Callable[[], Awaitable[None]],
+        key_name: str | None = None,
     ) -> None:
-        await self._history.record(actor, provider, action)
+        await self._history.record(actor, provider, action, key_name)
         try:
             await change()
         except Exception:
-            await self._history.record(actor, provider, "provider.key_change_failed")
+            await self._history.record(actor, provider, "provider.key_change_failed", key_name)
             raise
 
 
 def _connection(provider: KeyProvider, found: Mapping[KeySlot, SavedKey]) -> ProviderConnection:
-    slots = [KeySlot(provider, number) for number in KEY_SLOTS]
-    return ProviderConnection(provider, tuple(found[slot] for slot in slots if slot in found))
+    return ProviderConnection(
+        provider, tuple(found[slot] for slot in _slots(provider) if slot in found)
+    )
+
+
+def _slots(provider: KeyProvider) -> list[KeySlot]:
+    return [KeySlot(provider, number) for number in KEY_SLOTS]
+
+
+def _slot_of(key_id: uuid.UUID, found: Mapping[KeySlot, SavedKey]) -> KeySlot:
+    for slot, key in found.items():
+        if key.id == key_id:
+            return slot
+    raise ProviderKeyNotFoundError
+
+
+def _checked_name(name: str, others: Iterable[SavedKey]) -> str:
+    name = name.strip()
+    if not 1 <= len(name) <= MAX_NAME_LENGTH:
+        raise InvalidFieldError("name")
+    if any(key.name == name for key in others):
+        raise ProviderKeyNameTakenError
+    return name

@@ -1,10 +1,11 @@
 """Bir sağlayıcının modellerini birlikte kapatma ve açma kuralları."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 
+from model_service.domain.known_model import bare_name
 from model_service.domain.managed_model import ManagedModel
 from model_service.domain.model_change import (
     ImageOptionsIncompleteError,
@@ -15,6 +16,14 @@ from model_service.domain.model_change import (
 
 class ProviderInUseError(Exception):
     """Sağlayıcının bazı modelleri kurallarda kullanılıyor, hiçbiri kapatılmadı."""
+
+    def __init__(self, models: tuple[ManagedModel, ...]) -> None:
+        super().__init__(", ".join(model.code for model in models))
+        self.models = models
+
+
+class ModelsWouldCloseError(Exception):
+    """Anahtar kapanırsa bu modeller çalışmaz. Yönetici onaylamadan hiçbir şey değişmez."""
 
     def __init__(self, models: tuple[ManagedModel, ...]) -> None:
         super().__init__(", ".join(model.code for model in models))
@@ -53,3 +62,28 @@ def provider_opened(models: Sequence[ManagedModel], now: datetime) -> ProviderCh
         except ImageOptionsIncompleteError:
             skipped.append(model.id)
     return ProviderChange(tuple(changed), tuple(skipped))
+
+
+def only_opened_by(
+    key_id: uuid.UUID,
+    active_keys: Collection[uuid.UUID],
+    opened: Mapping[uuid.UUID, Collection[str]],
+    models: Sequence[ManagedModel],
+) -> tuple[ManagedModel, ...]:
+    """Bu anahtar kapanınca çalışmayacak açık modeller.
+
+    opened her anahtarın açtığı modellerin öneksiz adlarıdır. Bu anahtarın listesi okunamadıysa
+    başka anahtarın açtığı görülmeyen her model sayılır, yönetici uyarısız kalmaz.
+    """
+    if key_id not in active_keys:
+        return ()
+    active = [model for model in models if model.status == "active"]
+    others = [other for other in active_keys if other != key_id]
+    still_open = {name for other in others for name in opened.get(other, ())}
+    mine = opened.get(key_id, ()) if others else ()
+    return tuple(
+        model
+        for model in active
+        if (name := bare_name(model.gateway_model_name)) not in still_open
+        and (not mine or name in mine)
+    )

@@ -40,6 +40,10 @@ class ProviderKeyNameTakenError(Exception):
     """Sağlayıcının bu adda başka bir anahtarı var."""
 
 
+class ProviderKeyNotFoundError(Exception):
+    """Sağlayıcının bu kimlikte bir anahtarı yok."""
+
+
 @dataclass(frozen=True)
 class KeySlot:
     provider: KeyProvider
@@ -57,12 +61,22 @@ class ProviderKey:
 
 
 @dataclass(frozen=True)
+class KeyChanges:
+    """Tek bir anahtarın değişikliği. None verilen alan değişmez."""
+
+    name: str | None = None
+    key: ProviderKey | None = None
+    is_active: bool | None = None
+
+
+@dataclass(frozen=True)
 class SavedKey:
     """Kayıtlı anahtarın bilgisi. Anahtarın kendisi burada yoktur."""
 
     id: uuid.UUID
     name: str
     saved_at: datetime | None
+    is_active: bool
 
 
 @dataclass(frozen=True)

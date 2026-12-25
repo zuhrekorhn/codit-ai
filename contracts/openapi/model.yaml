@@ -46,7 +46,9 @@ info:
     notu değişemez), eval_budget_exceeded (422, soru setlerinin ve denemelerin ortak aylık harcama sınırı yetmiyor), eval_set_changed (409, setin dosyası sınavdan sonra değişti), eval_run_incomplete (409, sınav bitmedi ya da cevapsız sorusu var), eval_reading_reversed (409, aynı okuma ters rollerle açık), eval_reading_finished (409, okuma bitti), eval_reading_unfinished (409, kararı verilmemiş cevap var),
     idempotency_key_reused (422, anahtar başka bir istekte kullanılmış), provider_key_rejected (422,
     sağlayıcı girilen API anahtarını kabul etmedi), provider_unreachable (503, sağlayıcıya
-    sorulamadığı için anahtar kaydedilmedi).
+    sorulamadığı için anahtar kaydedilmedi), provider_keys_full (409, sağlayıcının üç anahtarı da
+    var), provider_key_name_taken (409, ad başka bir anahtarında kullanılıyor), models_would_close
+    (409, anahtar olmadan çalışmayacak açık modeller var).
 
     Admin uçları:
     - Kullanıcı token'ı ister ve roles içinde admin arar; yoksa 403.
@@ -597,6 +599,88 @@ paths:
         "422":
           description: Ad ya da anahtar biçimsiz (validation_failed) ya da sağlayıcı reddetti (provider_key_rejected).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/admin/providers/{provider}/keys/{key_id}:
+    parameters:
+      - { $ref: "#/components/parameters/KeyProviderName" }
+      - { name: key_id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: adminUpdateProviderKey
+      summary: Tek bir anahtarın adını, kendisini ya da açık olup olmadığını değiştirir (admin)
+      description: >
+        Yalnızca gönderilen alanlar değişir, en az biri gönderilir. Diğer anahtarlar etkilenmez.
+        Yeni api_key önce sağlayıcıda denenir, kabul edilmezse hiçbir şey değişmez. Anahtarın
+        kimliği aynı kalır.
+
+        is_active false olunca anahtar silinmez, yalnızca kullanılmaz. Açık bir modeli başka hiçbir
+        açık anahtar açmıyorsa ve close_models gönderilmediyse 409 models_would_close döner ve
+        hiçbir şey değişmez. close_models true ise önce o modeller closed_with_provider işaretiyle
+        kapanır, sonra anahtar kapanır. Modellerden biri kuralda kullanılıyorsa 409 provider_in_use.
+        Anahtar yeniden açılınca modeller kendiliğinden açılmaz (adminActivateProvider).
+
+        İstekler henüz yalnızca ilk anahtarla gidiyor, is_active seçimi #907'de etkileyecek.
+        Denetim kaydına provider.key_renamed, key_saved, key_opened ya da key_closed yazılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProviderKeyChanges" } } }
+      responses:
+        "200":
+          description: Sağlayıcının anahtarlarının yeni hali.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderConnection" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Ad kullanılıyor (provider_key_name_taken) ya da modeller kapanır (models_would_close, provider_in_use).
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProviderKeyInUseProblem" } } }
+        "422":
+          description: Alan biçimsiz (validation_failed) ya da sağlayıcı anahtarı reddetti (provider_key_rejected).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+    delete:
+      operationId: adminDeleteProviderKey
+      summary: Tek bir anahtarı siler (admin)
+      description: >
+        Modeller için adminUpdateProviderKey'de is_active false göndermenin kuralları geçerlidir.
+        Anahtar LiteLLM'den silinir ama sağlayıcının kendi sisteminde geçerli kalır. Denetim
+        kaydına provider.key_removed yazılır. İstekler #907'ye kadar yalnızca ilk anahtarla gittiği
+        için ilk anahtar silinirse sağlayıcının modelleri, başka anahtarı olsa da cevap veremez.
+      security: [{ userBearer: [] }]
+      parameters:
+        - { name: close_models, in: query, schema: { type: boolean, default: false }, description: Bu anahtar olmadan çalışmayacak modeller de kapansın. }
+      responses:
+        "200":
+          description: Sağlayıcının kalan anahtarları.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderConnection" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Modeller kapanır (models_would_close) ya da kuralda kullanılıyor (provider_in_use).
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProviderKeyInUseProblem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/admin/providers/{provider}/key-models:
+    parameters:
+      - { $ref: "#/components/parameters/KeyProviderName" }
+    get:
+      operationId: adminListProviderKeyModels
+      summary: Her anahtarın katalogdaki hangi modelleri açtığını döner (admin)
+      description: >
+        Bilgi sağlayıcının model listesinden gelir, bu yüzden ayrı bir uçtur ve anahtar listesinden
+        yavaştır. İptal edilmiş ya da o an sorulamayan bir anahtarın listesi boş gelir. DeepSeek'in
+        listesini LiteLLM kendi içinden verir, orada her anahtar bütün modelleri açıyor görünür.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Sağlayıcının anahtarları, yuva sırasıyla.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderKeyModelsList" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
   /v1/admin/providers/{provider}/key:
@@ -2379,11 +2463,50 @@ components:
 
     SavedProviderKey:
       type: object
-      required: [id, name, saved_at]
+      required: [id, name, saved_at, is_active]
       properties:
         id: { type: string, format: uuid, description: Anahtar kaldırılana kadar değişmez. Kaldırılan anahtarın kimliği yeniden kullanılmaz. }
         name: { type: string }
         saved_at: { type: [string, "null"], format: date-time, description: Anahtarın son kaydedildiği zaman. }
+        is_active: { type: boolean, description: Kapalı anahtar silinmez ama kullanılmaz. }
+
+    ProviderKeyChanges:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, description: Kuralı NewProviderKey'deki gibidir. }
+        api_key: { type: string, format: password, writeOnly: true, description: Biçimi ProviderKeyInput'taki gibidir. }
+        is_active: { type: boolean }
+        close_models: { type: boolean, default: false, description: Bu anahtar olmadan çalışmayacak modeller de kapansın. }
+
+    ProviderKeyModelsList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [key_id, model_ids]
+            properties:
+              key_id: { type: string, format: uuid }
+              model_ids: { type: array, items: { type: string, format: uuid }, description: Katalogdaki modeller. Kapalı olanlar da vardır. }
+
+    ProviderKeyInUseProblem:
+      description: models_would_close ve provider_in_use hatasında etkilenen modelleri de taşır.
+      allOf:
+        - $ref: "common.yaml#/components/schemas/Problem"
+        - type: object
+          properties:
+            models:
+              type: array
+              items:
+                type: object
+                required: [model_id, used_in_rules]
+                properties:
+                  model_id: { type: string, format: uuid }
+                  used_in_rules: { type: array, items: { type: string }, description: Görev türleri. }
 
     ProviderConnection:
       type: object

@@ -29,6 +29,7 @@ from sqlalchemy import (
     false,
     func,
     text,
+    true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -96,6 +97,7 @@ provider_keys = Table(
     Column("provider", Text, nullable=False),
     Column("slot", Integer, nullable=False),
     Column("name", Text, nullable=False),
+    Column("is_active", Boolean, nullable=False, server_default=true()),
     _timestamp("created_at"),
     Column("removed_at", DateTime(timezone=True)),
     CheckConstraint("provider IN ('openai', 'anthropic', 'google', 'deepseek')", name="provider"),
