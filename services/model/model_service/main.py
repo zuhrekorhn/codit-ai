@@ -35,6 +35,7 @@ from model_service.adapters.openrouter_prices import OpenRouterPrices
 from model_service.adapters.price_decisions import SqlPriceDecisions
 from model_service.adapters.provider_key_check import HttpProviderKeyCheck
 from model_service.adapters.provider_key_history import SqlProviderKeyHistory
+from model_service.adapters.provider_key_names import SqlProviderKeyNames
 from model_service.adapters.spendings import RedisSpendings
 from model_service.adapters.system_prompts import SqlLivePrompt
 from model_service.adapters.tables import audit_logs
@@ -193,7 +194,11 @@ def create_app(
     app.include_router(
         admin_provider_keys_router(
             ManageProviderKeys(
-                provider_keys, provider_key_check, SqlProviderKeyHistory(engine), manage_models
+                provider_keys,
+                SqlProviderKeyNames(engine),
+                provider_key_check,
+                SqlProviderKeyHistory(engine),
+                manage_models,
             )
         )
     )

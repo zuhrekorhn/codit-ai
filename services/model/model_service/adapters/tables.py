@@ -28,6 +28,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -84,6 +85,23 @@ models = Table(
         " OR (kind = 'text' AND reasoning_effort IN ('none', 'low', 'medium'))",
         name="reasoning_effort",
     ),
+)
+
+# Sağlayıcı anahtarlarının kimliği ve adı. Anahtarın kendisi yalnızca LiteLLM'de durur. Satır
+# silinmez, kaldırılan anahtarın adı eski kullanım kayıtları için kalır.
+provider_keys = Table(
+    "tbl_provider_keys",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("provider", Text, nullable=False),
+    Column("slot", Integer, nullable=False),
+    Column("name", Text, nullable=False),
+    _timestamp("created_at"),
+    Column("removed_at", DateTime(timezone=True)),
+    CheckConstraint("provider IN ('openai', 'anthropic', 'google', 'deepseek')", name="provider"),
+    CheckConstraint("slot BETWEEN 1 AND 3", name="slot"),
+    # Bir yuvada aynı anda tek anahtar durur.
+    Index(None, "provider", "slot", unique=True, postgresql_where=text("removed_at IS NULL")),
 )
 
 # Görsel modelinin boyut tablosu (domain/image_options.py). kind sütunu yalnızca FK içindir:

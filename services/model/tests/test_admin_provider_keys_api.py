@@ -2,6 +2,7 @@
 
 import json
 import logging
+from collections.abc import Callable
 from typing import Any
 
 import httpx2
@@ -58,9 +59,11 @@ class FakeProviders:
         self.status = 200
         self.down = False
         self.requests: list[httpx2.Request] = []
+        self.on_request: Callable[[], None] = lambda: None
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
+        self.on_request()
         if self.down:
             raise httpx2.ConnectTimeout("yok", request=request)
         # OpenAI ve DeepSeek hata metnine anahtarın bir kısmını koyuyor.
@@ -310,3 +313,94 @@ def test_admin_olmayan_ulasamaz(admin_client: TestClient, sign_in: Any) -> None:
     assert admin_client.get(URL).status_code == 403
     assert _put(admin_client).status_code == 403
     assert admin_client.delete(f"{URL}/openai/key").status_code == 403
+
+
+def _add(client: TestClient, name: str, key: str = NEW_KEY) -> httpx2.Response:
+    return client.post(f"{URL}/openai/keys", json={"name": name, "api_key": key})
+
+
+def _names(response: httpx2.Response) -> list[str]:
+    return [key["name"] for key in response.json()["keys"]]
+
+
+def test_ikinci_anahtar_eklenince_ilki_yerinde_kalir(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+) -> None:
+    # Çok anahtardan önce girilmiş gibi, adı olmayan bir kayıt.
+    litellm.saved["openai"] = {"credential_name": "openai", "credential_values": {"api_key": KEY}}
+    first = admin_client.get(URL).json()["items"][0]["keys"]
+
+    added = _add(admin_client, "  Hesap 2 ")
+
+    assert added.status_code == 201, added.text
+    assert _names(added) == ["Anahtar 1", "Hesap 2"]
+    assert added.json()["keys"][0] == first[0]
+    assert added.json() == admin_client.get(URL).json()["items"][0]
+    assert litellm.saved["openai"]["credential_values"] == {"api_key": KEY}
+    assert litellm.saved["openai-2"]["credential_values"] == {"api_key": NEW_KEY}
+    assert _actions(engine) == [SAVED]
+
+
+def test_dorduncu_anahtar_ve_ayni_ad_reddedilir(
+    admin_client: TestClient, litellm: FakeLiteLLM, providers: FakeProviders
+) -> None:
+    _add(admin_client, "Hesap 1")
+    same = _add(admin_client, "Hesap 1")
+    _add(admin_client, "Hesap 2")
+    _add(admin_client, "Hesap 3")
+    full = _add(admin_client, "Hesap 4")
+
+    assert (same.status_code, same.json()["code"]) == (409, "provider_key_name_taken")
+    assert (full.status_code, full.json()["code"]) == (409, "provider_keys_full")
+    assert set(litellm.saved) == {"openai", "openai-2", "openai-3"}
+    # Reddedilen istekler sağlayıcıya hiç gitmez.
+    assert len(providers.requests) == 3
+
+
+def test_ayni_anda_dolan_yuvanin_ustune_yazilmaz(
+    admin_client: TestClient, litellm: FakeLiteLLM, providers: FakeProviders
+) -> None:
+    other = {"credential_name": "openai", "credential_values": {"api_key": KEY}}
+    # Anahtar sağlayıcıda denenirken başka bir admin ilk yuvayı doldurur.
+    providers.on_request = lambda: litellm.saved.update(openai=other)
+
+    added = _add(admin_client, "Hesap 2")
+
+    assert _names(added) == ["Anahtar 1", "Hesap 2"]
+    assert litellm.saved["openai"] == other
+
+
+@pytest.mark.parametrize("name", ["", "   ", "a" * 41])
+def test_bicimsiz_ad_reddedilir(admin_client: TestClient, litellm: FakeLiteLLM, name: str) -> None:
+    response = _add(admin_client, name)
+
+    assert (response.status_code, response.json()["code"]) == (422, "validation_failed")
+    assert litellm.saved == {}
+
+
+def test_eklenemeyen_anahtar_listeye_girmez(
+    admin_client: TestClient, litellm: FakeLiteLLM, providers: FakeProviders, engine: Engine
+) -> None:
+    providers.status = 401
+    assert _add(admin_client, "Hesap 1").json()["code"] == "provider_key_rejected"
+    providers.status = 200
+    providers.on_request = lambda: setattr(litellm, "fail", True)
+    assert _add(admin_client, "Hesap 1").status_code == 503
+
+    litellm.fail = False
+    assert admin_client.get(URL).json()["items"][0]["keys"] == []
+    assert _actions(engine) == [SAVED, FAILED]
+
+
+def test_saglayici_kaldirilinca_butun_anahtarlari_silinir(
+    admin_client: TestClient, litellm: FakeLiteLLM
+) -> None:
+    before = {key["id"] for key in _add(admin_client, "Hesap 1").json()["keys"]}
+    _add(admin_client, "Hesap 2")
+
+    assert admin_client.delete(f"{URL}/openai/key").status_code == 200
+    assert litellm.saved == {}
+    assert admin_client.get(URL).json()["items"][0]["keys"] == []
+    # Aynı yuvaya giren yeni anahtar eskisinin kimliğini almaz, harcamaları karışmaz.
+    again = _add(admin_client, "Hesap 1").json()["keys"]
+    assert {key["id"] for key in again}.isdisjoint(before)

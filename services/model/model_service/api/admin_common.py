@@ -54,7 +54,9 @@ from model_service.domain.price_history import (
 from model_service.domain.provider_change import ProviderInUseError
 from model_service.domain.provider_key import (
     InvalidProviderKeyError,
+    ProviderKeyNameTakenError,
     ProviderKeyRejectedError,
+    ProviderKeysFullError,
     ProviderUnreachableError,
 )
 from model_service.domain.system_prompt import (
@@ -106,6 +108,8 @@ _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     EvalBudgetExceededError: (422, "eval_budget_exceeded"),
     IdempotencyKeyReusedError: (422, "idempotency_key_reused"),
     ProviderKeyRejectedError: (422, "provider_key_rejected"),
+    ProviderKeysFullError: (409, "provider_keys_full"),
+    ProviderKeyNameTakenError: (409, "provider_key_name_taken"),
     ProviderUnreachableError: (503, "provider_unreachable"),
     PriceSourceUnreachableError: (503, "service_unavailable"),
 }

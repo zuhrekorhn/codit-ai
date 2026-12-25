@@ -552,8 +552,12 @@ paths:
       operationId: adminListProviders
       summary: Panelden bağlanabilen sağlayıcıları ve anahtarı olup olmadığını döner (admin)
       description: >
-        Liste sabittir: OpenAI, Anthropic, Google ve DeepSeek. Anahtarın kendisi, bir parçası ya da
-        özeti hiçbir cevapta dönmez. LiteLLM'e ulaşılamazsa 503 service_unavailable.
+        Liste sabittir: OpenAI, Anthropic, Google ve DeepSeek. Bir sağlayıcının en çok üç anahtarı
+        olur (ADR 0010). Anahtarın kendisi, bir parçası ya da özeti hiçbir cevapta dönmez.
+        LiteLLM'e ulaşılamazsa 503 service_unavailable.
+
+        Anahtarların asıl listesi LiteLLM'dedir, adları model servisindedir. Adı olmayan bir
+        anahtar bulunursa (bu listeden önce girilenler gibi) ona "Anahtar 1" gibi bir ad verilir.
       security: [{ userBearer: [] }]
       responses:
         "200":
@@ -563,13 +567,47 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /v1/admin/providers/{provider}/keys:
+    parameters:
+      - { $ref: "#/components/parameters/KeyProviderName" }
+    post:
+      operationId: adminAddProviderKey
+      summary: Sağlayıcıya yeni bir API anahtarı ekler (admin)
+      description: >
+        Kayıtlı anahtarlar değişmez. Yeni anahtar adminSetProviderKey'deki gibi önce sağlayıcıda
+        denenir ve yalnızca LiteLLM'de saklanır. Denetim kaydına provider.key_saved yazılır.
+
+        Sağlayıcının üç anahtarı varsa 409 provider_keys_full, adı başka bir anahtarında
+        kullanılıyorsa 409 provider_key_name_taken döner. İkisinde de anahtar kaydedilmez.
+
+        Eklenen anahtar henüz kullanılmaz, istekler ilk anahtarla gitmeye devam eder (#907).
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NewProviderKey" } } }
+      responses:
+        "201":
+          description: Anahtar eklendi. Sağlayıcının bütün anahtarları döner.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderConnection" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "409":
+          description: Boş yer yok (provider_keys_full) ya da ad kullanılıyor (provider_key_name_taken).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422":
+          description: Ad ya da anahtar biçimsiz (validation_failed) ya da sağlayıcı reddetti (provider_key_rejected).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
   /v1/admin/providers/{provider}/key:
     parameters:
       - { $ref: "#/components/parameters/KeyProviderName" }
     put:
       operationId: adminSetProviderKey
-      summary: Sağlayıcının API anahtarını kaydeder ya da değiştirir (admin)
+      summary: Sağlayıcının ilk API anahtarını kaydeder ya da değiştirir (admin)
       description: >
+        İlk yuvadaki anahtarı yazar, diğer anahtarlar değişmez.
+
         Anahtar kaydedilmeden önce sağlayıcının ücretsiz model listesi ucunda denenir. Sağlayıcı
         reddederse 422 provider_key_rejected, sorulamazsa 503 provider_unreachable döner. İki
         durumda da eski anahtar çalışmaya devam eder.
@@ -596,11 +634,12 @@ paths:
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
     delete:
       operationId: adminRemoveProviderKey
-      summary: Sağlayıcının modellerini kapatır ve anahtarını siler (admin)
+      summary: Sağlayıcının modellerini kapatır ve bütün anahtarlarını siler (admin)
       description: >
         Önce adminDeactivateProvider'daki gibi aktif modeller kapanır. Modellerden biri bir kuralda
-        kullanılıyorsa 409 provider_in_use döner ve hiçbir şey değişmez. Sonra anahtar LiteLLM'den
-        silinir. Anahtar silinemezse 503 döner, modeller kapalı kalır ve istek yeniden denenebilir.
+        kullanılıyorsa 409 provider_in_use döner ve hiçbir şey değişmez. Sonra sağlayıcının bütün
+        anahtarları LiteLLM'den silinir. Biri silinemezse 503 döner, modeller kapalı kalır ve istek
+        yeniden denenebilir.
         Anahtar zaten yoksa da 200 döner.
 
         Modeller, fiyatlar ve kullanım kayıtları silinmez. Anahtar sağlayıcının kendi sisteminde
@@ -2326,13 +2365,38 @@ components:
           writeOnly: true
           description: 16 ile 512 karakter arası. Yalnızca harf, rakam, nokta, tire ve alt çizgi. Baştaki ve sondaki boşluk silinir.
 
+    NewProviderKey:
+      type: object
+      additionalProperties: false
+      required: [name, api_key]
+      properties:
+        name: { type: string, description: "Panelde görünen ad, ör. Hesap 2. Baştaki ve sondaki boşluk silinir, kalan 1 ile 40 karakter arasında olur." }
+        api_key:
+          type: string
+          format: password
+          writeOnly: true
+          description: Biçimi ProviderKeyInput'taki gibidir.
+
+    SavedProviderKey:
+      type: object
+      required: [id, name, saved_at]
+      properties:
+        id: { type: string, format: uuid, description: Anahtar kaldırılana kadar değişmez. Kaldırılan anahtarın kimliği yeniden kullanılmaz. }
+        name: { type: string }
+        saved_at: { type: [string, "null"], format: date-time, description: Anahtarın son kaydedildiği zaman. }
+
     ProviderConnection:
       type: object
-      required: [provider, is_connected, connected_at]
+      required: [provider, is_connected, connected_at, keys]
       properties:
         provider: { type: string, enum: [openai, anthropic, google, deepseek] }
-        is_connected: { type: boolean, description: LiteLLM'de kayıtlı anahtarı var. }
-        connected_at: { type: [string, "null"], format: date-time, description: Anahtarın son kaydedildiği zaman. }
+        is_connected: { type: boolean, description: LiteLLM'de kayıtlı en az bir anahtarı var. }
+        connected_at: { type: [string, "null"], format: date-time, description: Anahtarlardan son kaydedilenin zamanı. }
+        keys:
+          type: array
+          maxItems: 3
+          items: { $ref: "#/components/schemas/SavedProviderKey" }
+          description: Kayıtlı anahtarlar, yuva sırasıyla.
 
     ProviderConnectionList:
       type: object
