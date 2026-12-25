@@ -499,7 +499,7 @@ Bir sağlayıcının en çok üç anahtarı olur ([ADR 0010](../../docs/adr/0010
 | `provider` | text | `openai`, `anthropic`, `google` ya da `deepseek` (CHECK). |
 | `slot` | integer | LiteLLM'deki yuvası, 1 ile 3 arasında (CHECK). |
 | `name` | text | Panelde görünen ad, "Hesap 2" gibi. |
-| `is_active` | boolean | Anahtar kullanılsın mı? Kapatılan anahtar silinmez. İstekler bunu #907'den sonra dikkate alacak. |
+| `is_active` | boolean | Anahtar kullanılsın mı? Kapatılan anahtar silinmez ama istekler onu kullanmaz. |
 | `created_at` | timestamptz | Satırın yazıldığı zaman. |
 | `removed_at` | timestamptz, boş olabilir | Anahtarın kaldırıldığının görüldüğü zaman. |
 
@@ -601,11 +601,12 @@ Bu kuralları #232'de seçtim (karar 2026-12-14). Aynı modeli bir kez daha dene
 | --- | --- | --- | --- |
 | Hız sınırı doldu (`429`), sağlayıcı çöktü (`504` dışındaki `5xx`) ya da bağlantı hiç kurulamadı | evet, bir kez | evet | Hata kısa sürebilir ya da modelin yalnızca bir hesabındadır. İkinci istek sağlam hesaba gidebilir. |
 | Model sustu, süresi doldu (`408`, `504`), bağlantı sonradan koptu ya da cevap metin gelmeden bitti | hayır | evet | Sağlayıcı ilk istek için ücret yazmış olabilir. |
-| Anahtar, bakiye ya da model adı yanlış (`401`, `402`, `403`, `404`) | hayır | evet, log'a `ERROR` yazılır | Hata benim ayarımda. Kullanıcı etkilenmesin ama ben göreyim. |
+| Anahtar geçersiz ya da bakiyesi bitmiş (`401`, `402`) | evet, sıradaki anahtarla | evet, log'a `ERROR` yazılır | Hata benim ayarımda. Kullanıcı etkilenmesin ama ben göreyim. Anahtar 30 dakika denenmez. |
+| Anahtar bu modeli açmıyor ya da model adı yanlış (`403`, `404`) | evet, sıradaki anahtarla | evet, log'a `ERROR` yazılır | Anahtar bu modelde 10 dakika denenmez, diğer modellerde kullanılır. |
 | Sağlayıcı isteği reddetti (`400`, `422` ve diğer `4xx`) | hayır | hayır | Bir sağlayıcının reddettiği içeriği başka birine göndermek istemiyorum. |
 | Devre kesici açık | hayır | evet | İstek zaten gönderilmedi, devre yarım saniyede kapanmaz. |
 
-Tekrardan önce 0,2 ile 0,5 saniye arasında rastgele bir süre beklenir. Süre rastgele olmasaydı aynı anda hata alan istekler aynı anda geri gelirdi. Web araması başladıysa hiçbir model yeniden denenmez, ikinci deneme aramanın ücretini bir kez daha ödetirdi (ADR 0017). Elle seçilen model ve yedek model de aynı kuralla bir kez daha denenir. Bir mesaj için en fazla dört istek gider.
+Tekrardan önce 0,2 ile 0,5 saniye arasında rastgele bir süre beklenir. Süre rastgele olmasaydı aynı anda hata alan istekler aynı anda geri gelirdi. Web araması başladıysa hiçbir model yeniden denenmez, ikinci deneme aramanın ücretini bir kez daha ödetirdi (ADR 0017). Elle seçilen model ve yedek model de aynı kuralla bir kez daha denenir. Bir model, anahtar değişse de en fazla iki kez yeniden denenir. Bir mesaj için en fazla altı istek gider.
 
 LiteLLM kendi ayarında olmayan bir model adı için `404` değil `400` dönüyor (14 Aralık 2026'da v1.113.1 ile denedim). Bu haliyle yanlış yazılmış ad, sağlayıcının reddettiği istekle karışır ve yedeğe geçilmez. #239'u yazarken ikisini ayırmam gerekiyor. Admin'in deneme ucu bunu LiteLLM'in model listesine bakarak yapıyor. Aynı listeye burada bakmayacağım, çünkü sağlayıcının listesi alınamazsa LiteLLM boş liste dönüyor ve reddedilen içerik başka sağlayıcıya gidebilirdi. Sağlayıcıya ulaşan istekte LiteLLM `x-litellm-model-id` başlığını gönderiyor, ayırmayı bu başlıkla yapmayı deneyeceğim.
 

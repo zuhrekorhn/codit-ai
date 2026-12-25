@@ -11,6 +11,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
+from model_service.application.choose_key import KeyChooser
 from model_service.domain.completion import ProviderError
 from model_service.domain.image_request import (
     ANSWER_SCHEMA,
@@ -61,6 +62,7 @@ class RouteMessage:
         prompt: LivePrompt,
         gateway: JsonGateway,
         events: RouteEvents,
+        keys: KeyChooser,
         *,
         clock: Callable[[], datetime] = _utc_now,
         time_limit: float = TIME_LIMIT_SECONDS,
@@ -69,6 +71,7 @@ class RouteMessage:
         self._prompt = prompt
         self._gateway = gateway
         self._events = events
+        self._keys = keys
         self._clock = clock
         self._time_limit = time_limit
 
@@ -78,7 +81,8 @@ class RouteMessage:
             return Route()
         model, instructions = ready
         price = price_at(model.prices, self._clock())
-        if price is None:
+        key = await self._keys.first(model)
+        if price is None or key is None:
             return Route()
         attempt = ModelTry(uuid.uuid4(), model.id, model.reasoning_effort, price)
         started = time.monotonic()
@@ -87,7 +91,7 @@ class RouteMessage:
         try:
             async with asyncio.timeout(self._time_limit):
                 answer, finished = await self._gateway.ask_json(
-                    model.gateway_model_name,
+                    key.gateway_model_name,
                     f"{instructions}\n\n{TASK_SECTION}",
                     recent_messages(messages),
                     MAX_OUTPUT_TOKENS,
@@ -103,6 +107,7 @@ class RouteMessage:
         except TimeoutError:
             attempt = replace(attempt, error="timeout")
         except ProviderError as failure:
+            await self._keys.failed(key, failure)
             attempt = replace(
                 attempt, error=try_error(failure.reason), may_be_billed=failure.may_be_billed
             )

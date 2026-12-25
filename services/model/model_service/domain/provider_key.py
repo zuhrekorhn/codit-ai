@@ -50,6 +50,12 @@ class KeySlot:
     number: int
 
 
+def model_prefix(slot: KeySlot) -> str:
+    """Yuvadaki anahtarla çağrılan modelin LiteLLM'deki öneki (infra/litellm/config.yaml)."""
+    name = "gemini" if slot.provider == "google" else slot.provider
+    return name if slot.number == 1 else f"{name}-{slot.number}"
+
+
 @dataclass(frozen=True)
 class ProviderKey:
     # repr'de yoktur, nesne yanlışlıkla log'a yazılsa da anahtar görünmez.

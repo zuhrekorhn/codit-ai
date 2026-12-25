@@ -344,6 +344,7 @@ async def test_ilk_mesaj_sohbeti_acar_ve_cevap_akar(app: App) -> None:
     request = app.model.requests[0]
     assert request.answer_id == started.answer_id
     assert request.deadline_at == datetime(2026, 12, 14, 9, 5, tzinfo=UTC)
+    assert request.conversation_id == started.conversation_id
     assert list(app.credits.reserved.values()) == [900]
 
 

@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from fake_provider_keys import no_keys
 
 from model_service.application.create_completion import (
     CompletionEvent,
@@ -227,6 +228,7 @@ async def _run(
         spendings or InMemorySpendings(),
         gateway,
         FixedPrompt(system_prompt),
+        no_keys(),
         clock=lambda: NOW,
         cancel_poll_seconds=0.01,
         retry_delay=lambda: retry_delay,
@@ -480,6 +482,7 @@ async def test_izleyici_giderse_modele_giden_akis_hemen_kapanir() -> None:
         InMemorySpendings(),
         gateway,
         FixedPrompt(PROMPT),
+        no_keys(),
         clock=lambda: NOW,
     )
     completion = await create(_request())
@@ -536,6 +539,7 @@ async def test_surum_bir_kez_okunur_araya_giren_yayin_yedegi_degistirmez() -> No
         InMemorySpendings(),
         gateway,
         prompt,
+        no_keys(),
         clock=lambda: NOW,
         cancel_poll_seconds=0.01,
         retry_delay=lambda: 0,
@@ -561,6 +565,7 @@ async def test_yayinda_surum_yoksa_saglayici_cagrilmaz_mesaj_harcanmaz() -> None
         InMemorySpendings(),
         gateway,
         FixedPrompt(None),
+        no_keys(),
         clock=lambda: NOW,
     )
 
@@ -786,7 +791,7 @@ async def test_hata_surerse_yedek_de_iki_kez_denenir() -> None:
     assert gateway.calls == [("ana", 1_000)] * 2 + [("yedek", 400)] * 2
 
 
-@pytest.mark.parametrize("kind", ["interrupted", "misconfigured", "circuit_open"])
+@pytest.mark.parametrize("kind", ["interrupted", "key_rejected", "model_refused", "circuit_open"])
 async def test_diger_hatalarda_ayni_model_denenmez_yedege_gecilir(kind: ProviderErrorKind) -> None:
     gateway = FakeGateway(ana=[ProviderError("x", kind)], yedek=[DONE])
 
@@ -843,7 +848,7 @@ async def test_sure_beklerken_dolarsa_model_yeniden_cagrilmaz() -> None:
 
 
 @pytest.mark.parametrize(
-    ("kind", "level"), [("misconfigured", logging.ERROR), ("interrupted", logging.WARNING)]
+    ("kind", "level"), [("key_rejected", logging.ERROR), ("interrupted", logging.WARNING)]
 )
 async def test_yanlis_ayar_loga_hata_olarak_yazilir(
     caplog: pytest.LogCaptureFixture, kind: ProviderErrorKind, level: int
@@ -1059,6 +1064,7 @@ async def test_sonuc_chate_gitmeden_once_yazilir() -> None:
         spendings,
         FakeGateway(ana=[DONE]),
         FixedPrompt(PROMPT),
+        no_keys(),
         clock=lambda: NOW,
     )
     completion = await create(_request())
@@ -1105,6 +1111,7 @@ async def _interrupted(
         spendings,
         FakeGateway(**{model.gateway_model_name: script}),
         FixedPrompt(PROMPT),
+        no_keys(),
         clock=lambda: NOW,
         **options,
     )
@@ -1395,6 +1402,7 @@ async def test_servis_cokerse_kayitta_yapilmis_arama_kalir() -> None:
         spendings,
         FakeGateway(ana=[STARTED, SEARCHED, 0.1, DONE]),
         FixedPrompt(SEARCH_PROMPT),
+        no_keys(),
         clock=lambda: NOW,
         spending_refresh_seconds=0.01,
     )

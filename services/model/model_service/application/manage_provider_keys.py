@@ -31,6 +31,7 @@ from model_service.domain.provider_key import (
     ProviderKeysFullError,
     SavedKey,
 )
+from model_service.ports.key_choice import KeyRests
 from model_service.ports.provider_keys import (
     KeyAction,
     KeyModels,
@@ -47,6 +48,7 @@ class ManageProviderKeys:
         keys: ProviderKeys,
         names: ProviderKeyNames,
         key_models: KeyModels,
+        rests: KeyRests,
         check: ProviderKeyCheck,
         history: ProviderKeyHistory,
         models: ManageModels,
@@ -55,6 +57,7 @@ class ManageProviderKeys:
         self._keys = keys
         self._names = names
         self._key_models = key_models
+        self._rests = rests
         self._check = check
         self._history = history
         self._models = models
@@ -100,7 +103,10 @@ class ManageProviderKeys:
             "provider.key_saved",
             lambda: self._keys.save(first, key, self._clock()),
         )
-        return await self._one(provider)
+        found = await self._found(provider)
+        if first in found:
+            await self._rests.wake(found[first].id)
+        return ProviderConnection(provider, tuple(found.values()))
 
     async def disconnect(self, actor: Actor, provider: KeyProvider) -> ProviderChange:
         """Önce modeller kapanır. Biri kuralda kullanılıyorsa hiçbir şey değişmez.
@@ -148,6 +154,8 @@ class ManageProviderKeys:
                 lambda: self._keys.save(slot, key, self._clock()),
                 name,
             )
+            # Eski anahtarın hatası yenisini bekletmesin.
+            await self._rests.wake(key_id)
         if (is_active := changes.is_active) is not None and is_active != saved.is_active:
             await self._recorded(
                 actor,

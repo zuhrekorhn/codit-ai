@@ -365,6 +365,7 @@ class SendMessage:
                     if isinstance(owner, Guest)
                     else estimate.max_output_tokens,
                     deadline_at=self._clock() + ANSWER_DEADLINE,
+                    conversation_id=place.conversation_id,
                     workspace_id=None if isinstance(owner, Guest) else owner.workspace_id,
                 )
             except BaseException:

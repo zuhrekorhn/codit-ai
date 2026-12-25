@@ -1,4 +1,7 @@
-"""Sağlayıcı anahtarlarının kimliği ve adı, PostgreSQL'de (ports/provider_keys.py)."""
+"""Sağlayıcı anahtarlarının kimliği ve adı, PostgreSQL'de.
+
+ports/provider_keys.py ve ports/key_choice.py arayüzlerinin gerçek hali.
+"""
 
 import uuid
 from collections.abc import Mapping
@@ -10,7 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from model_service.adapters.tables import provider_keys
-from model_service.domain.provider_key import KeySlot, SavedKey
+from model_service.domain.provider_key import KeyProvider, KeySlot, SavedKey
 
 _LIVE = provider_keys.c.removed_at.is_(None)
 _ONE_PER_SLOT = [provider_keys.c.provider, provider_keys.c.slot]
@@ -45,6 +48,11 @@ class SqlProviderKeyNames:
             for slot, saved_at in saved.items()
             if slot in rows
         }
+
+    async def live(self, provider: KeyProvider) -> Mapping[KeySlot, SavedKey]:
+        async with AsyncSession(self._engine) as session:
+            rows = await _live(session)
+        return {slot: key for slot, key in rows.items() if slot.provider == provider}
 
     async def name(self, slot: KeySlot, name: str) -> None:
         async with AsyncSession(self._engine) as session, session.begin():

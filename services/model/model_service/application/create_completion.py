@@ -12,7 +12,7 @@ import logging
 import random
 import time
 import uuid
-from collections.abc import AsyncGenerator, Callable, Iterator, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -21,6 +21,7 @@ from model_service.application.cancel_completion import (
     CancellationWatch,
     CompletionCancelledError,
 )
+from model_service.application.choose_key import KeyChooser
 from model_service.application.completion_spending import SpendingRecord, SpendingRecords
 from model_service.domain.completion import (
     CompletionDone,
@@ -32,6 +33,7 @@ from model_service.domain.completion import (
 )
 from model_service.domain.extra_cost import ExtraCost, average_thinking
 from model_service.domain.history import fitted
+from model_service.domain.key_choice import KEY_ERRORS, KeyRoute
 from model_service.domain.message import ChatMessage, readable
 from model_service.domain.pricing import TokenPrice, price_at
 from model_service.domain.selection import (
@@ -79,6 +81,9 @@ SPENDING_REFRESH_SECONDS = 2.0
 # Aynı modeli yeniden denemeden önceki bekleme, saniye (contracts/openapi/model.yaml).
 RETRY_DELAY_SECONDS = (0.2, 0.5)
 
+# Bir model en çok bu kadar kez yeniden denenir, anahtar değişse de.
+MAX_RETRIES = 2
+
 
 def random_retry_delay() -> float:
     """Süre rastgeledir, yoksa aynı anda hata alan istekler aynı anda geri gelirdi."""
@@ -100,6 +105,8 @@ class CompletionRequest:
     web_search: bool = False
     # messages'tan önceki bölümün özeti. Tahmindekiyle aynıdır.
     summary: str | None = None
+    # Sohbet hep aynı anahtarı kullansın diye gelir. Log'a yazılmaz.
+    conversation_id: uuid.UUID | None = None
 
 
 class UnknownModelError(Exception):
@@ -126,6 +133,53 @@ class _Candidate:
     system_prompt: SystemPrompt
     max_searches: int
     messages: Sequence[ChatMessage]
+    # Denenecek anahtarlar, sırasıyla. Boş olmaz.
+    routes: tuple[KeyRoute, ...]
+
+
+class _Tries:
+    """Sıradaki deneme: hangi model, hangi anahtarla, kaçıncı kez."""
+
+    def __init__(self, candidates: Sequence[_Candidate]) -> None:
+        self._waiting = iter(candidates)
+        self._start(next(self._waiting))
+
+    def _start(self, candidate: _Candidate) -> None:
+        self.candidate = candidate
+        self.number = 1
+        # Sonraki çağrıdan önce beklenecek mi?
+        self.wait = False
+        self._routes = list(candidate.routes)
+        self._busy_before = False
+
+    @property
+    def route(self) -> KeyRoute:
+        return self._routes[0]
+
+    def advance(self, error: ProviderError) -> bool:
+        """Hatadan sonraki denemeye geçer. Denenecek bir şey kalmadıysa False döner."""
+        if self._same_model(error):
+            self.number += 1
+            return True
+        # Bir sağlayıcının reddettiği içerik başkasına gönderilmez.
+        following = None if error.kind == "rejected" else next(self._waiting, None)
+        if following is None:
+            return False
+        self._start(following)
+        return True
+
+    def _same_model(self, error: ProviderError) -> bool:
+        if self.number > MAX_RETRIES:
+            return False
+        if error.kind in KEY_ERRORS and len(self._routes) > 1:
+            # Beklenmez, sorun önceki anahtardaydı.
+            self._routes.pop(0)
+            self.wait = False
+            return True
+        if error.kind == "transient" and not self._busy_before:
+            self._busy_before = self.wait = True
+            return True
+        return False
 
 
 class CreateCompletion:
@@ -137,6 +191,7 @@ class CreateCompletion:
         spendings: CompletionSpendings,
         gateway: ModelGateway,
         prompt: LivePrompt,
+        keys: KeyChooser,
         *,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         cancel_poll_seconds: float = CANCEL_POLL_SECONDS,
@@ -149,6 +204,7 @@ class CreateCompletion:
         self._records = SpendingRecords(spendings, spending_refresh_seconds)
         self._gateway = gateway
         self._prompt = prompt
+        self._keys = keys
         self._clock = clock
         self._cancel_poll_seconds = cancel_poll_seconds
         self._retry_delay = retry_delay
@@ -175,8 +231,13 @@ class CreateCompletion:
         if system_prompt is None:
             raise SystemPromptMissingError
         candidates = [
-            _candidate(model, price, request, system_prompt, now) for model, price in usable
+            _candidate(model, price, request, system_prompt, now, routes)
+            for model, price in usable
+            if (routes := await self._keys.routes(model, request.conversation_id))
         ]
+        if not candidates or candidates[0].id != request.primary_model_id:
+            # Ana modelin sağlayıcısında açık anahtar kalmamış.
+            raise RoutingUnavailableError
         # En sona kalır: reddedilen istek mesajı harcamaz.
         if not await self._claims.claim(request.message_id):
             raise CompletionExistsError
@@ -186,6 +247,7 @@ class CreateCompletion:
         )
         return Completion(
             self._gateway,
+            self._keys,
             watch,
             self._records,
             request,
@@ -213,6 +275,7 @@ def _candidate(
     request: CompletionRequest,
     prompt: SystemPrompt,
     now: datetime,
+    routes: tuple[KeyRoute, ...],
 ) -> _Candidate:
     # Yedek arayamıyorsa kendi isteği aramasız gider, "internette arayabilirsin" satırını almaz.
     can_search = request.web_search and prompt.search_text is not None and searches(model, [price])
@@ -225,6 +288,7 @@ def _candidate(
         with_search(prompt, now) if can_search else prompt,
         MAX_SEARCHES if can_search else 0,
         readable(request.messages, can_see=sees(model)),
+        routes,
     )
 
 
@@ -260,6 +324,7 @@ class Completion:
     def __init__(
         self,
         gateway: ModelGateway,
+        keys: KeyChooser,
         watch: CancellationWatch,
         records: SpendingRecords,
         request: CompletionRequest,
@@ -269,6 +334,7 @@ class Completion:
         retry_delay: Callable[[], float],
     ) -> None:
         self._gateway = gateway
+        self._keys = keys
         self._watch = watch
         self._records = records
         self._request = request
@@ -310,12 +376,11 @@ class Completion:
         return CompletionSpending.of(self._failed(self._tried, "provider_error"))
 
     async def _attempts(self, record: SpendingRecord) -> AsyncGenerator[CompletionEvent]:
-        waiting = iter(self._candidates)
-        candidate = next(waiting)
-        again = False
+        tries = _Tries(self._candidates)
         while True:
+            candidate = tries.candidate
             try:
-                await self._before_call(again)
+                await self._before_call(tries.wait)
             except CompletionCancelledError:
                 # Şu an süren bir çağrı yok. Önceki denemelerin tutarı ek tutardadır.
                 yield self._done(self._tried, Finished("cancelled", TokenUsage(0, 0)))
@@ -325,7 +390,7 @@ class Completion:
                 return
             self._tried = candidate
             try:
-                async with aclosing(self._attempt(candidate, record)) as events:
+                async with aclosing(self._attempt(candidate, tries.route, record)) as events:
                     async for event in events:
                         yield event
                 return
@@ -339,49 +404,38 @@ class Completion:
             except ProviderError as error:
                 self._calling = False
                 record.call_ended()
-                self._log_failure(candidate, error, again)
+                self._log_failure(tries, error)
+                await self._keys.failed(tries.route, error)
                 if error.may_be_billed:
                     # Çöken sağlayıcı düşünmeye başlamamış sayılır, susan model başlamış olabilir.
                     self._add_silent_failure(candidate, may_think=error.kind == "interrupted")
-                again = self._may_retry(error, again)
-                following = candidate if again else self._fallback(error, waiting)
-            if following is None:
+                # Kullanıcı metni görmeye başladıysa cevap baştan yazılamaz.
+                goes_on = not self._answering() and tries.advance(error)
+            if not goes_on:
                 yield self._failed(candidate, "provider_error")
                 return
-            candidate = following
 
-    async def _before_call(self, again: bool) -> None:
-        """Aynı model yeniden denenecekse bekler, sonra durdurma işaretine ve süreye bakar."""
-        if again:
+    async def _before_call(self, wait: bool) -> None:
+        """Geçici hatadan sonra bekler, sonra durdurma işaretine ve süreye bakar."""
+        if wait:
             async with self._watch.limit(self._remaining()):
                 await asyncio.sleep(self._retry_delay())
         await self._watch.check()
         if self._remaining() <= 0:
             raise TimeoutError
 
-    def _may_retry(self, error: ProviderError, again: bool) -> bool:
-        """Aynı model bir kez, geçici hatada ve cevap henüz başlamadıysa yeniden denenir."""
-        return error.kind == "transient" and not again and not self._answering()
-
     def _answering(self) -> bool:
         """Metin geldi ya da arama başladı mı? İkinci deneme aramanın ücretini yeniden ödetirdi."""
         return bool(self._text) or self._search.started > 0
 
-    def _fallback(self, error: ProviderError, waiting: Iterator[_Candidate]) -> _Candidate | None:
-        # Kullanıcı metni görmeye başladıysa başka bir model baştan yazamaz. Bir sağlayıcının
-        # reddettiği içerik de başkasına gönderilmez.
-        if self._answering() or error.kind == "rejected":
-            return None
-        return next(waiting, None)
-
     async def _attempt(
-        self, candidate: _Candidate, record: SpendingRecord
+        self, candidate: _Candidate, route: KeyRoute, record: SpendingRecord
     ) -> AsyncGenerator[TextChunk | SearchStep | CompletionDone]:
         self._extra.call_started()
         await record.call_starts(lambda: self._if_lost(candidate))
         self._calling = True
         stream = self._gateway.stream(
-            candidate.gateway_model_name,
+            route.gateway_model_name,
             candidate.system_prompt.text,
             candidate.messages,
             candidate.max_output_tokens,
@@ -545,18 +599,19 @@ class Completion:
             },
         )
 
-    def _log_failure(self, candidate: _Candidate, error: ProviderError, again: bool) -> None:
+    def _log_failure(self, tries: _Tries, error: ProviderError) -> None:
         # Sonraki deneme cevap verirse bu hata son olayda görünmez, yalnızca burada kalır.
         # Yanlış ayarı ben düzeltirim, bu yüzden hata düzeyinde yazılır.
         logger.log(
-            logging.ERROR if error.kind == "misconfigured" else logging.WARNING,
+            logging.ERROR if error.kind in KEY_ERRORS else logging.WARNING,
             "completion.attempt_failed",
             extra={
                 "message_id": str(self._request.message_id),
-                "model_id": str(candidate.id),
+                "model_id": str(tries.candidate.id),
                 "reason": error.reason,
                 "kind": error.kind,
-                "attempt": 2 if again else 1,
+                "attempt": tries.number,
+                "key_id": str(tries.route.key_id),
                 "text_started": bool(self._text),
                 "searches_started": self._search.started,
             },

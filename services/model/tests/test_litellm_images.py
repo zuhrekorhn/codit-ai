@@ -133,8 +133,8 @@ async def test_gorsel_olmayan_cevap_reddedilir(answer: httpx2.Response, reason: 
     [
         # OpenAI içerik kuralına takılan isteği de ücretlendirebiliyor (#350).
         (400, "rejected", True),
-        (401, "misconfigured", False),
-        (404, "misconfigured", False),
+        (401, "key_rejected", False),
+        (404, "model_refused", False),
         (429, "transient", False),
         (500, "transient", True),
         (502, "transient", True),

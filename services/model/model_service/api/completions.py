@@ -161,6 +161,7 @@ class CompletionBody(BaseModel):
     max_output_tokens: Annotated[int, Field(ge=1)]
     deadline_at: AwareDatetime
     summary: str | None = None
+    conversation_id: uuid.UUID | None = None
 
     def to_request(self) -> CompletionRequest:
         return CompletionRequest(
@@ -172,6 +173,7 @@ class CompletionBody(BaseModel):
             deadline_at=self.deadline_at,
             web_search=self.selection.web_search,
             summary=self.summary,
+            conversation_id=self.conversation_id,
         )
 
 

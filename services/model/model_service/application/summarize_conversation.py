@@ -12,6 +12,7 @@ from contextlib import aclosing
 from dataclasses import replace
 from datetime import UTC, datetime
 
+from model_service.application.choose_key import KeyChooser
 from model_service.application.create_completion import UnknownModelError
 from model_service.domain.completion import Finished, ProviderError, TextChunk
 from model_service.domain.conversation_summary import (
@@ -20,6 +21,7 @@ from model_service.domain.conversation_summary import (
     is_too_short,
     question,
 )
+from model_service.domain.key_choice import KeyRoute
 from model_service.domain.managed_rule import SUMMARY_RULE
 from model_service.domain.message import ChatMessage
 from model_service.domain.model_try import ModelTry, try_error
@@ -45,12 +47,14 @@ class SummarizeConversation:
         catalog: Catalog,
         gateway: ModelGateway,
         events: TryEvents,
+        keys: KeyChooser,
         *,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._catalog = catalog
         self._gateway = gateway
         self._events = events
+        self._keys = keys
         self._clock = clock
 
     async def __call__(self, model_id: uuid.UUID, messages: Sequence[ChatMessage]) -> str | None:
@@ -59,7 +63,8 @@ class SummarizeConversation:
         if model is None:
             return None
         price = price_at(model.prices, self._clock())
-        if price is None:
+        route = await self._keys.first(model)
+        if price is None or route is None:
             raise RoutingUnavailableError
         attempt = ModelTry(uuid.uuid4(), model.id, model.reasoning_effort, price)
         # İstek ücretli. Servis istek sürerken çökerse harcamanın izi bu olayda kalır.
@@ -68,13 +73,14 @@ class SummarizeConversation:
         summary = ""
         try:
             async with asyncio.timeout(TIME_LIMIT_SECONDS):
-                summary, finished = await self._ask(model, messages)
+                summary, finished = await self._ask(model, route, messages)
             attempt = replace(
                 attempt, error=None, finish_reason=finished.reason, usage=finished.usage
             )
         except TimeoutError:
             attempt = replace(attempt, error="timeout")
         except ProviderError as failure:
+            await self._keys.failed(route, failure)
             attempt = replace(
                 attempt, error=try_error(failure.reason), may_be_billed=failure.may_be_billed
             )
@@ -107,10 +113,10 @@ class SummarizeConversation:
         return model if is_selectable(model) else None
 
     async def _ask(
-        self, model: CatalogModel, messages: Sequence[ChatMessage]
+        self, model: CatalogModel, route: KeyRoute, messages: Sequence[ChatMessage]
     ) -> tuple[str, Finished]:
         parts = self._gateway.stream(
-            model.gateway_model_name,
+            route.gateway_model_name,
             INSTRUCTIONS,
             [ChatMessage("user", question(messages))],
             min(MAX_OUTPUT_TOKENS, model.max_output_tokens or MAX_OUTPUT_TOKENS),

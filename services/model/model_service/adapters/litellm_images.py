@@ -20,10 +20,10 @@ from model_service.domain.image_options import ImageQuality
 READ_TIMEOUT_SECONDS = 120.0
 
 _STATUS_KINDS: dict[int, ProviderErrorKind] = {
-    401: "misconfigured",
-    402: "misconfigured",
-    403: "misconfigured",
-    404: "misconfigured",
+    401: "key_rejected",
+    402: "key_rejected",
+    403: "model_refused",
+    404: "model_refused",
     408: "interrupted",
     429: "transient",
     504: "interrupted",

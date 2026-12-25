@@ -42,6 +42,7 @@ REQUEST = CompletionRequest(
     Selection("auto", None, MODEL, None, None, "none"),
     4096,
     datetime(2026, 12, 14, 9, 5, tzinfo=UTC),
+    uuid.uuid4(),
 )
 DONE = AnswerDone(MODEL, None, "stop", 12, 7, 0, 0, 300, 1500, None, None, 2, False, 840, "v1")
 INTERRUPTED = AnswerFailed.without_usage(MODEL, "interrupted")
