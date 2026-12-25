@@ -73,9 +73,9 @@ Uzun sohbetin özetinde de olay önce yazılır (`purpose = summary`). Mesajın 
 
 | Kod | Ne oldu | Hangi olayda |
 | --- | --- | --- |
-| `provider_error` | Sağlayıcı hata verdi (yedek model dahil). Görselde: istek LiteLLM'e hiç gitmedi (bağlantı kurulamadı, devre açık) ya da LiteLLM bir hata kodu döndü (`429`, `500`, `503`, içerik dışı `400` …). | `message.failed`, `media.failed` |
+| `provider_error` | Sağlayıcı hata verdi (yedek model dahil). Görselde: istek LiteLLM'e hiç gitmedi (bağlantı kurulamadı, devre açık) ya da LiteLLM bir hata kodu döndü (`429`, `500`, `503`, içerik dışı `400` …). Sağlayıcının desteklemediği boyut da buraya girer. | `message.failed`, `media.failed` |
 | `timeout` | Cevap ya da iş süre sınırını aştı. Görselde `media-jobs`'un sağlayıcıyı bekleme süresi doldu ya da LiteLLM `408` veya `504` döndü. | `message.failed`, `media.failed` |
-| `rejected` | Sağlayıcı görsel isteğini içeriği yüzünden reddetti (OpenAI'da `400`, `image_generation_user_error`). Kullanıcı nedenini görür, kredisi düşmez. | `media.failed` |
+| `rejected` | Sağlayıcı görsel isteğini içeriği yüzünden reddetti (OpenAI'da `400`, `image_generation_user_error`). OpenAI boyut hatasını da bu türle döndürür, o cevapta `param` alanı `size` olur ve iş `provider_error` sayılır. Kullanıcı nedenini görür, kredisi düşmez. | `media.failed` |
 | `not_started` | Görsel işi hiç başlamadan kapandı: `chat` iptal etti, istek metni hiç gelmedi ya da model rezervden sonra pasifleşti. Sağlayıcıya gidilmediği için tutar kesin 0'dır. | `media.failed` |
 | `save_failed` | Sağlayıcı görseli verdi ama `media-jobs` onu kaydedemedi: cevap okunamadı (`200` geldi ama gövde ya da görsel bozuk), tanınmayan tür, 20 MiB'ı aşma, şifreleme, depo ya da veritabanı. Sağlayıcının bilinen ücreti `cost`'a, bilinmeyen kısmın tahmini `platform_cost`'a yazılır. Kullanıcıdan alınmaz. | `media.failed` |
 | `model_unavailable` | `model` servisi cevap isteğini kabul etmedi (ör. 409, 503). `model_id` tahmindeki birinci tercihtir. Sağlayıcı çağrılmadığı için tutar kesin 0'dır ve `cost_notes` boş listedir. Tek istisna 409'dur, o zaman harcama `model`'e sorulur. | `message.failed` |
