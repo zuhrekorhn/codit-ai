@@ -183,12 +183,23 @@ Görsel istemek için "+" menüsü şart değil. Ayşe "Bir kedi çiz" yazıp g�
 | 2 | Görsel gelir. Altında "Yaklaşık 44,5 kredi harcandı." yazar. | Görsel, sohbetteki son görselin oranı ve kalitesiyle çizilir. Sohbette görsel yoksa kare ve orta kalite kullanılır. Gerisi yukarıdaki akışla aynıdır. |
 | 3 | "Tüyleri beyaz olsun" yazar, beyaz kedi gelir. | Küçük model önceki görselin tarifini okur ve değişikliği tarife ekler. Yeni görsel bu tarifle baştan çizilir. |
 
+Ayşe mesajına boyut da yazabilir:
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | "800x200 piksel kırmızı bir elma çiz" yazar ve gönderir. | `chat` boyutu mesajdan okur ve kaydeder. Görsel ona en yakın oranda çizilir. Kenarlar çok kırpılacaksa görsel modelinden konuyu ortada tutmasını ister. |
+| 2 | Görselin altında küçük bir önizleme ve "800 × 200 indir" düğmesini görür. Boyut görselin aslından büyükse "Görsel büyütülür, ayrıntısı artmaz." yazar. | Önizleme, görselin ortadan kırpılmış halidir. |
+| 3 | Düğmeye basar, 800x200 piksellik dosya iner. Görselin üstündeki "Özgünü indir" asıl görseli verir. | `media-jobs` dosyayı o anda özgün görselden hazırlar ve saklamaz. |
+| 4 | "Yeşil olsun" yazar, yeni görselde de aynı düğme çıkar. | Boyut, menüden yeni bir ayar seçilene kadar sohbette kalır. |
+
 "+" menüsündeki mod kapatılana kadar açık kalır, başka bir sohbete geçince kapanır. Görsel modu açıkken model seçilmez, görsel kuralındaki model kullanılır.
 
 **Bir şey ters giderse:**
 - İstek içerik kurallarına takılırsa "Bu görseli oluşturamadım, istek içerik kurallarına takıldı. İsteği değiştirip yeniden deneyebilirsin. Kredin düşmedi." yazısını görür.
 - Sağlayıcı hata verirse ya da süre dolarsa "Görsel oluşturulamadı. Kredin düşmedi." yazısını ve "Yeniden dene" düğmesini görür.
 - Kredisi yetmezse metin sorusundaki gibi kredi uyarısını görür, isteği kutuda kalır.
+- 9000x9000 gibi hazırlayamayacağım bir boyut yazarsa "Görseli bu boyutta hazırlayamıyorum." diye başlayan bir yazı görür. Görsel çizilmez ve kredi düşmez.
+- Yazdığı boyuttaki dosya hazırlanamazsa "Dosya hazırlanamadı. Biraz sonra yeniden dene." yazısını görür ve düğmeye yeniden basabilir.
 - Sayfayı yenilerse kart süreyi kaldığı yerden sayar ve görsel gelince görünür. Olay hiç gelmezse `chat-worker`'ın bekçisi 3 dakika sonra işin sonucunu `media-jobs`'tan okur.
 - Misafir "Görsel oluştur"a basarsa "Görsel oluşturmak için üye ol" penceresi açılır. Yazıyla görsel isterse de aynı pencere açılır, mesajı kutuda kalır ve üye olunca gönderilir. Bu istek ücretsiz mesaj hakkını harcamaz.
 

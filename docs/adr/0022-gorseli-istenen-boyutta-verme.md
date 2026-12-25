@@ -24,8 +24,9 @@ Planı kod yazmadan önce bağımsız bir senior ve bir principal mühendise inc
 
 ### Görsel esnetilmez
 - Oran farklıysa kenarlar ortadan kırpılır.
-- Görsel büyütülebilir, bir kenar en fazla 4096 piksel olur. Büyütmek ayrıntı eklemez, arayüz bunu yazacak.
-- Oranı görselin çoğunu kestirecek kadar uzak olan boyutu `chat` çizmeden önce söyleyecek ve kredi düşmeyecek.
+- Çok kırpılacaksa görsel modeline, konuyu ortadaki şeride sığdırmasını isteyen bir not gider. Not kaydedilmez. İlk denemede model verdiğim oranı aştı ve elmanın yaprağı kesildi. Notta kalacak şeridin %70'ini isteyince elma bütünüyle sığdı.
+- Görsel büyütülebilir, bir kenar en fazla 4096 piksel olur. Büyütmek ayrıntı eklemez, arayüz bunu yazıyor.
+- Oranı görselin çoğunu kestirecek kadar uzak olan boyutu `chat` çizmeden önce söylüyor ve kredi düşmüyor.
 
 ### Pillow
 - Görseli açıp boyutlandırmak için Pillow'u ekledim. Standart kütüphanede bunu yapan bir araç yok.

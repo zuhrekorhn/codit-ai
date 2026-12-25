@@ -28,8 +28,12 @@ export type Answer = {
   image?: ImageAnswer;
 };
 
+export type ImageSize = { width: number; height: number };
+
 export type ImageAnswer = {
   options: ImageOptions;
+  // Kullanıcının mesajına yazdığı boyut, piksel. Yazmadıysa yoktur.
+  size?: ImageSize;
   // Bekleme süresi buradan sayılır, sayfa yenilenince sıfırlanmaz.
   createdAt: string;
   // Görselin dosyaları. Bitmemiş ya da başarısız görselde boştur.
@@ -112,7 +116,12 @@ export function isSuccessful(answer: Answer) {
 }
 
 export function imageOf(message: Message, options: ImageOptions): ImageAnswer {
-  return { options, createdAt: message.created_at, fileIds: idsOf(message) };
+  return {
+    options,
+    ...(message.requested_size ? { size: message.requested_size } : {}),
+    createdAt: message.created_at,
+    fileIds: idsOf(message),
+  };
 }
 
 function idsOf(message: Message) {

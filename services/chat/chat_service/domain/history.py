@@ -124,7 +124,7 @@ def _answered(turns: Sequence[Turn]) -> tuple[list[HistoryMessage], Content]:
         if answer is None:
             waiting = _join(waiting, _noted(question).content)
             continue
-        reply = _image_reply(answer) if answer.is_image else answer.content
+        reply = _image_reply(answer, turn.image) if answer.is_image else answer.content
         history.append(replace(question, content=_join(waiting, turn.question)))
         history.append(HistoryMessage("assistant", reply))
         waiting = ()
@@ -152,11 +152,15 @@ def _noted(message: HistoryMessage) -> HistoryMessage:
     return HistoryMessage(message.role, (*message.content, note))
 
 
-def _image_reply(answer: Answer) -> Content:
+def _image_reply(answer: Answer, image: ImageOptions | None) -> Content:
     drawing = "".join(part.text for part in answer.content)
-    if not drawing:
-        return (TextPart(IMAGE_NOTE),)
-    return (TextPart(f"{IMAGE_NOTE}\n[Görselin tarifi: {drawing}]"),)
+    note = IMAGE_NOTE
+    if image is not None and image.size is not None:
+        size = f"{image.size.width}x{image.size.height}"
+        note += f"\n[Kullanıcı görseli altındaki düğmeyle {size} piksel olarak indirebilir.]"
+    if drawing:
+        note += f"\n[Görselin tarifi: {drawing}]"
+    return (TextPart(note),)
 
 
 def _join(waiting: Content, question: Content) -> Content:

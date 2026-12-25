@@ -16,6 +16,11 @@ MIN_SIDE, MAX_SIDE = 16, 4096
 MIN_SIDE_WITHOUT_UNIT = 100
 # Üretilen görselin en az bu kadarı kalmalı, gerisi kırpılır.
 MIN_KEPT = 1 / 3
+# Bundan azı kırpılacaksa çizimi değiştirmeye gerek yoktur.
+KEPT_WITHOUT_NOTE = 0.9
+# Model istenen oranı aşıyor: %38 istediğimde elma yüksekliğin %46'sını kapladı. Notta daha küçük
+# bir oran istenir.
+NOTE_MARGIN = 0.7
 # Üretilen görsellerin oranı, genişlik / yükseklik (model'in boyut tablosu).
 RATIOS: dict[ImageAspect, float] = {"square": 1.0, "landscape": 1.5, "portrait": 1 / 1.5}
 
@@ -68,6 +73,23 @@ def with_typed_size(options: ImageOptions, text: str) -> ImageOptions:
     if min(sides) < MIN_SIDE or max(sides) > MAX_SIDE or _kept(size, RATIOS[aspect]) < MIN_KEPT:
         raise UnsupportedImageSizeError
     return replace(options, aspect=aspect, size=size)
+
+
+def crop_note(options: ImageOptions) -> str:
+    """Görsel istemine eklenen not. Üretilen görsel kırpılmayacaksa boştur."""
+    if options.size is None:
+        return ""
+    kept = _kept(options.size, RATIOS[options.aspect])
+    if kept > KEPT_WITHOUT_NOTE:
+        return ""
+    is_wider = options.size.width / options.size.height > RATIOS[options.aspect]
+    band, edges = ("yatay", "üstünde ve altında") if is_wider else ("dikey", "solunda ve sağında")
+    return (
+        f"\n\nÖnemli: Görselin yalnızca ortadaki {band} şeridi kullanılacak, bu şerit görselin"
+        f" %{round(kept * NOTE_MARGIN * 100)} kadarıdır."
+        " Çizimin ana konusu bütünüyle bu şeride sığsın, şeridin"
+        f" {edges} yalnızca arka plan olsun. Şeridi çizgi ya da çerçeveyle gösterme."
+    )
 
 
 def _kept(size: ImageSize, ratio: float) -> float:

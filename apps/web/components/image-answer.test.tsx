@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import type { Answer, Turn } from "@/lib/turns";
+import type { Answer, ImageSize, Turn } from "@/lib/turns";
 import { ModelsProvider } from "@/lib/use-models";
 import { ANSWERING } from "@/test/models";
 import { stubPage } from "@/test/page";
@@ -23,8 +23,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function open(answer: Partial<Answer>, fileIds: string[] = []) {
-  const image = { options: SQUARE, createdAt: CREATED_AT, fileIds };
+function open(answer: Partial<Answer>, fileIds: string[] = [], size?: ImageSize) {
+  const image = { options: SQUARE, size, createdAt: CREATED_AT, fileIds };
   const turn: Turn = {
     key: "s1",
     question: "Deniz kenarında bir deniz feneri",
@@ -78,6 +78,44 @@ test("biten görsel indirilebilir ve büyütülebilir", async () => {
   expect(within(dialog).getByRole("link", { name: "İndir" })).toBeDefined();
   fireEvent.keyDown(dialog, { key: "Escape" });
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("yazılan boyutta indirilir, hata söylenir ve yeniden denenebilir", async () => {
+  const asked: string[] = [];
+  const answers = [new Response(null, { status: 503 }), new Response("png")];
+  vi.stubGlobal("fetch", (input: string | Request) => {
+    if (typeof input !== "string") return new Promise(() => {});
+    asked.push(input);
+    return Promise.resolve(answers.shift());
+  });
+  const saved: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push(this.download);
+  });
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:1" }));
+
+  open({}, ["f1"], { width: 100, height: 100 });
+
+  expect(screen.getByRole("link", { name: "Özgünü indir" })).toBeDefined();
+  expect(screen.queryByText("Görsel büyütülür, ayrıntısı artmaz.")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "100 × 100 indir" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Dosya hazırlanamadı.");
+
+  fireEvent.click(screen.getByRole("button", { name: "100 × 100 indir" }));
+  await vi.waitFor(() => expect(saved).toHaveLength(1));
+
+  expect(asked).toEqual(Array(2).fill(`${FILE}?width=100&height=100`));
+  expect(saved[0]).toMatch(/^gorsel-100x100\./);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("büyütülecek boyutta ayrıntının artmayacağı yazar", () => {
+  open({}, ["f1"], { width: 4000, height: 4000 });
+
+  expect(screen.getByRole("button", { name: "4000 × 4000 indir" })).toBeDefined();
+  expect(screen.getByText("Görsel büyütülür, ayrıntısı artmaz.")).toBeDefined();
 });
 
 test("kurallara takılan görselde neden ve kredinin düşmediği söylenir", () => {
