@@ -51,6 +51,8 @@ Silme kuralı tek: hesap silinince çalışma alanının bütün dosyaları sili
 
 Yükleme ucu bu adımda yazılmıyor, 6. adımda gelecek.
 
+25 Aralık güncellemesi (#902): Dosya ucu üretilen görseli istenen boyutta da verebiliyor. Boyutlandırılmış hali saklanmıyor, bu yüzden silme kuralı değişmedi (ADR 0022).
+
 ### Dosyalar şifreli durur
 Görsel, mesajın içeriği sayılır. ADR 0009 mesaj içeriğinin şifreli durmasını istiyor. `media-jobs` dosyayı depoya yazmadan önce şifreler. Yöntem `chat`'teki zarf şifrelemenin aynısı: AES-256-GCM, veri anahtarları `media-jobs`'un veritabanında, ana anahtar `media-jobs`'un `.env` dosyasında. Her şifreli dosya kendi kimliğine bağlıdır. Dosyanın başında bir sürüm baytı var.
 

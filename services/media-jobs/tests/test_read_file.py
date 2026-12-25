@@ -18,6 +18,7 @@ WORKSPACE = uuid.uuid4()
 FILE = StoredFile(
     id=uuid.uuid4(),
     workspace_id=WORKSPACE,
+    origin="uploaded",
     object_key=f"{WORKSPACE}/dosya",
     content_type="image/webp",
     size_bytes=100,

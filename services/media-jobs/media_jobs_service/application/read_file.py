@@ -36,9 +36,11 @@ class ReadFile:
         self._store = store
         self._cipher = cipher
 
-    async def __call__(self, workspace_id: uuid.UUID, file_id: uuid.UUID) -> FileContent:
+    async def __call__(
+        self, workspace_id: uuid.UUID, file_id: uuid.UUID, *, only_generated: bool = False
+    ) -> FileContent:
         stored = await self._files.readable(workspace_id, file_id)
-        if stored is None:
+        if stored is None or (only_generated and stored.origin != "generated"):
             raise MediaFileNotFoundError
         try:
             content = await self._cipher.open(

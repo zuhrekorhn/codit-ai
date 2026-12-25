@@ -238,6 +238,7 @@ export interface paths {
          * Dosyanın kendisini döner
          * @description Dosya şifresi çözülerek bu cevapla gelir. İmzalı ya da herkese açık bir adres yoktur. Tarayıcı dosyayı kendi sitemizin adresinden, oturum çereziyle ister. İstek arayüzün sunucusundan ve gateway'den geçer (ADR 0015).
          *     Dosya o çalışma alanına ait değilse, silinmişse ya da silinmekteyse 404 döner. Misafirin dosyası yoktur, misafir oturumuyla gelen istek de 404 alır. Dosyanın kaydı var ama depodaki nesnesi yoksa ya da açılmıyorsa da 404 döner ve servis bunu hata olarak log'a yazar. Depoya ulaşılamazsa ya da dosyayı kilitleyen ana anahtar ayarda yoksa 503 döner. Dosya en fazla 20 MiB'tır (ADR 0016).
+         *     width ve height verilirse üretilen görsel tam o boyutta döner (ADR 0022). Oran farklıysa kenarları ortadan kırpılır, görsel esnetilmez. Boyutlandırılmış dosya saklanmaz ve kredi düşmez. İkisi birlikte gelir, yalnızca biri gelirse 422 validation_failed döner. Yüklenen görsel boyutlandırılmaz, 404 alır. Görsel açılamazsa 422 image_not_resizable döner, özgün hali yine indirilebilir. Aynı anda çok fazla boyutlandırma varsa 503 döner.
          *     Cevabın başlıkları:
          *     - Content-Type kayıtlı türdür, yalnızca image/png, image/jpeg ya da image/webp olabilir. - X-Content-Type-Options: nosniff. - Content-Security-Policy: sandbox; default-src 'none'. Dosya doğrudan açılsa bile içinde
          *       betik çalışmaz.
@@ -895,6 +896,10 @@ export interface operations {
         parameters: {
             query?: {
                 download?: boolean;
+                /** @description İstenen genişlik, piksel. height ile birlikte gelir. */
+                width?: number;
+                /** @description İstenen yükseklik, piksel. width ile birlikte gelir. */
+                height?: number;
             };
             header?: never;
             path: {
@@ -925,6 +930,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };

@@ -5,7 +5,7 @@ Gerçek hali adapters/sql_stored_files.py'de.
 
 import uuid
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 
 from media_jobs_service.domain.image_file import ContentType
 
@@ -16,6 +16,7 @@ class StoredFile:
 
     id: uuid.UUID
     workspace_id: uuid.UUID
+    origin: Literal["generated", "uploaded"]
     object_key: str
     content_type: ContentType
     size_bytes: int
