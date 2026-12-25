@@ -114,6 +114,15 @@ Kapatılacak ya da silinecek anahtar bir modeli açan son anahtarsa servis işle
 
 Anahtarın kendisi hiçbir yerde gösterilmez. Harcamayı `usage` toplar. Hangi anahtarla gittiği bilinmeyen istekler bu sayılarda yoktur, bu yüzden toplamları sağlayıcının harcamasından küçük olabilir. Liste `components/provider-keys.tsx`, istekler `lib/saved-keys.ts` dosyasında.
 
+### Hangi model hangi anahtarda
+
+Modellerin altındaki tablo hangi modelin hangi anahtarda kullanıldığını gösterir (#904). Anahtarın açtığı her model işaretli gelir, istemediğimin işaretini kaldırırım. Anahtarın açmadığı modelin yerinde çizgi vardır, orası işaretlenemez.
+
+- Değişiklik tıklayınca hemen kaydedilir. Kaydedilmeden kutu değişmez.
+- Model tek bir anahtarda kaldıysa yanında "Yedeği yok" yazar. Kapalı anahtar yedek sayılmaz.
+- Son işareti kaldırırken pencere modelin kullanıcılara kapanacağını yazar ve sorar.
+- Liste sağlayıcıdan geldiği için yavaştır. Sayfa onu beklemeden açılır, tablo sonra dolar (`components/key-models.tsx`, `lib/key-models.ts`).
+
 ## Modeli denemek
 
 Modelin sayfasındaki "Dene" düğmesi modele kısa, sabit bir mesaj gönderir ve cevabı süresi, token sayıları ve tutarıyla gösterir. Tutar bilinmiyorsa `0` yerine bilinmediği yazar. Sayıları LiteLLM tahmin ettiyse tutarın tahmini olduğu da yazar. Gerçek modelde her deneme ücretlidir, düğmenin üstüne gelince bu yazar. Bu yüzden istek kendiliğinden tekrarlanmaz, deneme sürerken ikinci istek de gitmez. Servis modeli 20 saniye bekler. Tarayıcı 40 saniye bekler, çünkü servisten önce vazgeçseydi asıl sonuç kaybolurdu. Cevap yolda kaybolursa ekran, denemenin modele gitmiş olabileceğini söyler. Görsel modelinde "Dene" bir menü açar, tablonun her satırı yaklaşık ücretiyle orada durur. Seçilen satırla kısa, sabit bir tarifle tek görsel istenir ve sonuçta görsel, token'lar ve tutar görünür. Görsel saklanmaz, tarayıcı onu yalnızca o sayfada Blob adresiyle gösterir. Bu yüzden panelin güvenlik kuralı (CSP) görsele yalnızca kendi adresimizi ve `blob:`'u açar, `data:` açılmaz. Servis görseli en fazla 25 saniye bekler. Sağlayıcı token sayısını göndermezse sayılar tablodan gelir ve tutarın tahmini olduğu yazar. fal.ai'deki model henüz denenemiyor, onda düğme çıkmaz.
