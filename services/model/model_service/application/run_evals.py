@@ -14,6 +14,7 @@ from contextlib import aclosing
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
+from model_service.application.choose_key import KeyChooser
 from model_service.domain.completion import Finished, ProviderError, TextChunk
 from model_service.domain.eval_run import (
     AskedQuestion,
@@ -24,6 +25,7 @@ from model_service.domain.eval_run import (
     longest_output,
 )
 from model_service.domain.eval_scoring import outcome, prompt_for
+from model_service.domain.key_choice import KeyRoute
 from model_service.domain.message import ChatMessage
 from model_service.domain.model_try import FATAL_ERRORS, ModelTry, TryError, try_error
 from model_service.domain.pricing import estimate_input_tokens, worst_case_cost
@@ -60,12 +62,14 @@ class RunEvals:
         queue: EvalQueue,
         sets: EvalSets,
         gateway: ModelGateway,
+        keys: KeyChooser,
         *,
         times: EvalTimes | None = None,
     ) -> None:
         self._queue = queue
         self._sets = sets
         self._gateway = gateway
+        self._keys = keys
         self._times = times or EvalTimes()
         self._slots = asyncio.Semaphore(PARALLEL_QUESTIONS)
 
@@ -110,8 +114,25 @@ class RunEvals:
                 logger.error("eval.set_changed", extra={"run_id": str(run_id)})
                 await self._queue.finish(run_id, "failed")
                 return
-            exam = _Exam(self._queue, self._gateway, self._slots, self._times, job, stop)
+            # Bütün sorular aynı anahtarla sorulur. Anahtar çalışmazsa sınav biter, yenisi
+            # sıradaki anahtarla başlar.
+            key = await self._keys.first(job)
+            if key is None:
+                logger.error("eval.no_key", extra={"run_id": str(run_id)})
+                await self._queue.finish(run_id, "failed")
+                return
+            asker = _Asker(self._gateway, self._keys, key)
+            exam = _Exam(self._queue, asker, self._slots, self._times, job, stop)
             await exam.run(eval_set.questions)
+
+
+@dataclass(frozen=True)
+class _Asker:
+    """Sınavın bütün sorularının gittiği model yolu ve anahtar."""
+
+    gateway: ModelGateway
+    keys: KeyChooser
+    key: KeyRoute
 
 
 class _Exam:
@@ -120,14 +141,14 @@ class _Exam:
     def __init__(
         self,
         queue: EvalQueue,
-        gateway: ModelGateway,
+        asker: _Asker,
         slots: asyncio.Semaphore,
         times: EvalTimes,
         job: EvalJob,
         stop: asyncio.Event,
     ) -> None:
         self._queue = queue
-        self._gateway = gateway
+        self._asker = asker
         self._slots = slots
         self._times = times
         self._job = job
@@ -208,7 +229,10 @@ class _Exam:
         if not await self._queue.ask(job.id, number, worst):
             self._ended = "stopped"
             return True, 0
-        attempt = ModelTry(uuid.uuid4(), job.model_id, job.reasoning_effort, job.price)
+        key = self._asker.key
+        attempt = ModelTry(
+            uuid.uuid4(), job.model_id, job.reasoning_effort, job.price, key_id=key.key_id
+        )
         started = time.monotonic()
         texts: list[str] = []
         first_text_ms: int | None = None
@@ -230,6 +254,7 @@ class _Exam:
             if failure.kind == "circuit_open":
                 await self._queue.withdraw(job.id, number, worst)
                 return False, 0
+            await self._asker.keys.failed(key, failure)
             error, may_be_billed = try_error(failure.reason), failure.may_be_billed
         attempt = replace(
             attempt,
@@ -252,8 +277,8 @@ class _Exam:
         return True, cost
 
     def _stream(self, question: Mapping[str, Any]) -> Any:
-        return self._gateway.stream(
-            self._job.gateway_model_name,
+        return self._asker.gateway.stream(
+            self._asker.key.gateway_model_name,
             self._job.prompt,
             [ChatMessage("user", prompt_for(question))],
             self._output,

@@ -19,12 +19,15 @@ from codit_platform.worker import run_worker
 
 from model_service.adapters.eval_queue import SqlEvalQueue
 from model_service.adapters.eval_sets import FileEvalSets
+from model_service.adapters.key_rests import RedisKeyRests
 from model_service.adapters.litellm import LiteLLMGateway
 from model_service.adapters.litellm_known_models import LiteLLMKnownModels
 from model_service.adapters.openrouter_prices import OpenRouterPrices
 from model_service.adapters.price_changes import SqlPriceChanges
+from model_service.adapters.provider_key_names import SqlProviderKeyNames
 from model_service.adapters.tables import model_tries, outbox
 from model_service.adapters.try_events import TRIES_KEPT_FOR
+from model_service.application.choose_key import KeyChooser
 from model_service.application.run_evals import EvalTimes, RunEvals
 from model_service.application.update_prices import UpdatePrices
 from model_service.config import ModelWorkerSettings
@@ -58,8 +61,13 @@ async def run(
     prices = UpdatePrices(
         known_models, second_prices, SqlPriceChanges(engine), can_write=settings.price_updates
     )
+    key_rests = RedisKeyRests(settings.redis_url.get_secret_value())
     evals = RunEvals(
-        SqlEvalQueue(engine), FileEvalSets(settings.evals_dir), litellm, times=eval_times
+        SqlEvalQueue(engine),
+        FileEvalSets(settings.evals_dir),
+        litellm,
+        KeyChooser(SqlProviderKeyNames(engine), key_rests),
+        times=eval_times,
     )
     try:
         async with asyncio.TaskGroup() as tasks:
@@ -88,6 +96,7 @@ async def run(
         await litellm.aclose()
         await known_models.aclose()
         await second_prices.aclose()
+        await key_rests.aclose()
         await engine.dispose()
 
 

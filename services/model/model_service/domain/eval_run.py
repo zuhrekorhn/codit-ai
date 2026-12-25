@@ -159,6 +159,7 @@ class EvalJob:
     eval_set: str
     set_digest: str
     model_id: uuid.UUID
+    provider: str
     gateway_model_name: str
     reasoning_effort: ReasoningEffort | None
     prompt: str

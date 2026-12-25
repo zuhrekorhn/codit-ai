@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from typing import Protocol
 
 from model_service.domain.completion import ProviderError
 from model_service.domain.key_choice import (
@@ -13,10 +14,19 @@ from model_service.domain.key_choice import (
 )
 from model_service.domain.known_model import bare_name
 from model_service.domain.provider_key import KEY_PROVIDERS
-from model_service.domain.selection import CatalogModel
 from model_service.ports.key_choice import KeyRests, LiveKeys
 
 logger = logging.getLogger(__name__)
+
+
+class CalledModel(Protocol):
+    """Anahtarı seçilecek model."""
+
+    @property
+    def provider(self) -> str: ...
+
+    @property
+    def gateway_model_name(self) -> str: ...
 
 
 class KeyChooser:
@@ -25,7 +35,7 @@ class KeyChooser:
         self._rests = rests
 
     async def routes(
-        self, model: CatalogModel, conversation_id: uuid.UUID | None = None
+        self, model: CalledModel, conversation_id: uuid.UUID | None = None
     ) -> tuple[KeyRoute, ...]:
         """Denenecek anahtarlar, sırasıyla. Boşsa sağlayıcının bütün anahtarları kapalıdır."""
         provider = next((name for name in KEY_PROVIDERS if name == model.provider), None)
@@ -42,7 +52,7 @@ class KeyChooser:
         # Hepsi dinleniyorsa ilki yine denenir, sorun düzelmiş olabilir.
         return tuple(healthy or routes[:1])
 
-    async def first(self, model: CatalogModel) -> KeyRoute | None:
+    async def first(self, model: CalledModel) -> KeyRoute | None:
         """Sohbete bağlı olmayan işler için sağlam bir anahtar."""
         return next(iter(await self.routes(model)), None)
 

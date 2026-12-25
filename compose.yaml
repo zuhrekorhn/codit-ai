@@ -351,6 +351,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
       MODEL_DATABASE_URL: postgresql+psycopg://model:${MODEL_DB_PASSWORD}@postgres:5432/model
+      MODEL_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=model-worker
       LITELLM_URL: http://litellm:4000
       LITELLM_MODEL_KEY: ${LITELLM_MODEL_KEY:?.env dosyasında LITELLM_MODEL_KEY yok}

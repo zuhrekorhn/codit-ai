@@ -27,6 +27,7 @@ from model_service.domain.managed_model import (
     Provider,
     can_search,
 )
+from model_service.domain.provider_key import KEY_PROVIDERS, KEY_SLOTS, KeySlot, model_prefix
 from model_service.domain.selection import ReasoningEffort
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,12 @@ _PROVIDERS: dict[str, Provider] = {
     "deepseek": "deepseek",
 }
 _PREFIXES = {provider: prefix for prefix, provider in _PROVIDERS.items()}
+# Sağlayıcının ikinci ve üçüncü anahtarı aynı modeli başka bir önekle çağırır (ADR 0010).
+_SLOT_PROVIDERS: dict[str, Provider] = {
+    model_prefix(KeySlot(provider, number)): provider
+    for provider in KEY_PROVIDERS
+    for number in KEY_SLOTS
+}
 # responses: yalnızca Responses ucunda çalışan modeller. Sohbet onlara bağlı değil.
 _KINDS: dict[str, KnownKind] = {"chat": "text", "responses": "text", "image_generation": "image"}
 
@@ -120,12 +127,13 @@ def _priced(entries: Mapping[str, Any]) -> dict[_Key, _Entry]:
 
 
 def _opened(names: Iterable[str], priced: Mapping[_Key, _Entry]) -> set[_Key]:
-    """Anahtarın açtığı modeller. Öneksiz ad config.yaml'da ayrıca tanımlanmış bir modeldir."""
+    """Anahtarlardan en az birinin açtığı modeller. Öneksiz ad config.yaml'da ayrıca tanımlanmış
+    bir modeldir."""
     found: set[_Key] = set()
     for name in names:
         prefix, slash, bare = name.partition("/")
-        if slash and prefix in _PROVIDERS and bare != "*":
-            found.add((_PROVIDERS[prefix], bare))
+        if slash and prefix in _SLOT_PROVIDERS and bare != "*":
+            found.add((_SLOT_PROVIDERS[prefix], bare))
         elif not slash:
             found |= {(provider, name) for provider in _PREFIXES if (provider, name) in priced}
     return found

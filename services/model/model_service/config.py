@@ -28,6 +28,8 @@ class ModelWorkerSettings(ModelSettings):
     # Soru setlerini worker sorar.
     litellm_url: AnyHttpUrl
     litellm_key: SecretStr = Field(validation_alias="LITELLM_MODEL_KEY")
+    # Çalışmayan sağlayıcı anahtarlarının kaydı, API'yle ortak. Adreste parola var.
+    redis_url: SecretStr = Field(validation_alias="MODEL_REDIS_URL")
     # Düşünen model uzun süre hiçbir şey göndermeyebilir. Sınavda bekleyen bir kullanıcı yok, bu
     # yüzden sınır sohbettekinden geniş.
     eval_silence_seconds: float = Field(

@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from sqlalchemy import Engine, create_engine, func, insert, select, text, update
 
-from model_service.adapters.tables import model_tries, models, outbox
+from model_service.adapters.tables import model_tries, models, outbox, provider_keys
 from model_service.seed import FAKE_MODEL_ID
 
 pytestmark = pytest.mark.usefixtures("seeded")
@@ -103,8 +103,7 @@ def _events(engine: Engine, *, ready: bool) -> list[dict[str, Any]]:
     validator = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
     for row in rows:
         assert (row.event_type, row.event_version) == ("model.tried", 1)
-        # Ölçümün adını yalnızca ölçüm betikleri yazar. "Dene" anahtar seçmediği için
-        # anahtarı da bilmez.
+        # Ölçümün adını yalnızca ölçüm betikleri yazar. Sahte modelin anahtarı yoktur.
         assert row.payload.keys() == schema["properties"].keys() - {"run_name", "key_costs"}
         validator.validate(row.payload)
     return [row.payload for row in rows]
@@ -514,3 +513,49 @@ def test_sahte_model_sinir_doluyken_de_denenir_ve_sayilmaz(
 
     assert admin_client.post(TRY).status_code == 200
     assert _spent(admin_client) == 10 * DOLLAR
+
+
+def _add_openai_keys(engine: Engine, *, closed: int | None = None) -> dict[int, str]:
+    """Modeli OpenAI'ın yapar ve ona iki anahtar ekler. Yuva numaralarına göre kimlikler."""
+    ids = {number: uuid.uuid4() for number in (1, 2)}
+    with engine.begin() as connection:
+        connection.execute(
+            update(models)
+            .where(models.c.id == FAKE_MODEL_ID)
+            .values(provider="openai", gateway_model_name="openai/gpt-7")
+        )
+        for number, key_id in ids.items():
+            connection.execute(
+                insert(provider_keys).values(
+                    id=key_id,
+                    provider="openai",
+                    slot=number,
+                    name=f"Anahtar {number}",
+                    is_active=number != closed,
+                )
+            )
+    return {number: str(key_id) for number, key_id in ids.items()}
+
+
+@pytest.mark.parametrize(
+    ("names", "closed"),
+    [(["openai-2/gpt-7"], None), (["openai/gpt-7", "openai-2/gpt-7"], 1)],
+    ids=["ilk-anahtar-modeli-acmiyor", "ilk-anahtar-kapali"],
+)
+def test_deneme_modeli_acan_acik_anahtarla_gider(
+    admin_client: TestClient,
+    litellm: FakeLiteLLM,
+    engine: Engine,
+    names: list[str],
+    closed: int | None,
+) -> None:
+    ids = _add_openai_keys(engine, closed=closed)
+    litellm.names = names
+    litellm.answer = _stream(MER, HABA, STOP, USAGE)
+
+    body = admin_client.post(TRY).json()
+
+    assert (body["error"], [sent["model"] for sent in litellm.sent]) == (None, ["openai-2/gpt-7"])
+    with engine.connect() as connection:
+        payload = connection.execute(select(outbox.c.payload)).scalar_one()
+    assert payload["key_costs"] == [{"key_id": ids[2], "cost": body["cost"]}]

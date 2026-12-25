@@ -428,4 +428,5 @@ def test_diger_anahtar_yuvalarinin_modelleri_ayri_saglayici_gibi_gorunmez(
 
     models = _read(litellm).models
 
-    assert [model.gateway_model_name for model in models] == ["openai/gpt-7"]
+    names = [model.gateway_model_name for model in models]
+    assert sorted(names) == ["gemini/gemini-9", "openai/gpt-7"]

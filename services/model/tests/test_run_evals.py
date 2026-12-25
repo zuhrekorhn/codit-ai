@@ -11,17 +11,20 @@ from typing import Any
 import httpx2
 import pytest
 from codit_platform.db import create_engine
+from fake_provider_keys import InMemoryKeys, InMemoryRests, no_keys
 from jsonschema import Draft202012Validator
 from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from model_service.adapters.eval_queue import SqlEvalQueue
 from model_service.adapters.litellm import LiteLLMGateway
-from model_service.adapters.tables import eval_answers, eval_runs, metadata, outbox
+from model_service.adapters.tables import eval_answers, eval_runs, metadata, models, outbox
+from model_service.application.choose_key import KeyChooser
 from model_service.application.run_evals import EvalTimes, RunEvals
 from model_service.domain.completion import ProviderError
 from model_service.domain.eval_run import EvalSet
 from model_service.domain.pricing import TokenPrice, estimate_input_tokens, worst_case_cost
+from model_service.domain.provider_key import KeySlot, SavedKey
 from model_service.seed import FAKE_MODEL_ID, FAKE_PRICE_ID, seed
 
 pytestmark = pytest.mark.anyio
@@ -101,7 +104,7 @@ async def gateway(model: FakeModel) -> AsyncIterator[LiteLLMGateway]:
 
 
 def _evals(engine: AsyncEngine, gateway: Any, count: int = 3) -> RunEvals:
-    return RunEvals(SqlEvalQueue(engine), Sets(count), gateway, times=FAST)
+    return RunEvals(SqlEvalQueue(engine), Sets(count), gateway, no_keys(), times=FAST)
 
 
 async def _start(engine: AsyncEngine, **changes: Any) -> uuid.UUID:
@@ -181,7 +184,9 @@ async def test_butun_sorular_sorulur_puanlanir_ve_harcamasi_yazilir(
     number: dict[str, Any] = {"id": "n", "task_type": "math", "scoring": "number"}
     sets.questions += ({**number, "prompt": "6 x 7?", "answers": ["42"]},)
 
-    await RunEvals(SqlEvalQueue(engine), sets, gateway, times=FAST).run(run_id, asyncio.Event())
+    await RunEvals(SqlEvalQueue(engine), sets, gateway, no_keys(), times=FAST).run(
+        run_id, asyncio.Event()
+    )
 
     answers = await _answers(engine)
     assert await _status(engine, run_id) == "completed"
@@ -324,6 +329,37 @@ async def test_yanlis_anahtarda_kalan_sorular_sorulmaz(
     assert {row.cost for row in (await _answers(engine)).values()} == {0}
 
 
+async def test_calismayan_anahtardan_sonraki_sinav_siradaki_anahtarla_sorulur(
+    engine: AsyncEngine, model: FakeModel, gateway: LiteLLMGateway
+) -> None:
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(models).where(models.c.id == FAKE_MODEL_ID).values(provider="openai")
+        )
+    first, second = (
+        (KeySlot("openai", number), SavedKey(uuid.uuid4(), f"Anahtar {number}", None, True))
+        for number in (1, 2)
+    )
+    keys = KeyChooser(InMemoryKeys(first, second), InMemoryRests())
+    evals = RunEvals(SqlEvalQueue(engine), Sets(3), gateway, keys, times=FAST)
+
+    async def refuse_first(number: int) -> httpx2.Response:
+        is_first = model.sent[number - 1]["model"] == "openai/gpt-7"
+        return httpx2.Response(401) if is_first else _stream("Cevap: 42")
+
+    model.reply = refuse_first
+    runs = [await _start(engine, gateway_model_name="openai/gpt-7") for _ in range(2)]
+    for run_id in runs:
+        await evals.run(run_id, asyncio.Event())
+
+    assert [await _status(engine, run_id) for run_id in runs] == ["failed", "completed"]
+    assert [body["model"] for body in model.sent[-3:]] == ["openai-2/gpt-7"] * 3
+    async with engine.connect() as connection:
+        payloads = (await connection.execute(select(outbox.c.payload))).scalars().all()
+    paid = [payload["key_costs"] for payload in payloads if payload["cost"]]
+    assert paid == [[{"key_id": str(second[1].id), "cost": COST}]] * 3
+
+
 async def test_saglayici_cokmusse_sinav_butun_payini_harcamaz(
     engine: AsyncEngine, model: FakeModel, gateway: LiteLLMGateway
 ) -> None:
@@ -409,7 +445,7 @@ async def test_bir_sinavin_hatasi_digerini_ve_sureci_durdurmaz(
             return super().all()
 
     run_id = await _start(engine)
-    evals = RunEvals(SqlEvalQueue(engine), Broken(3), gateway, times=FAST)
+    evals = RunEvals(SqlEvalQueue(engine), Broken(3), gateway, no_keys(), times=FAST)
     stop = asyncio.Event()
     serving = asyncio.create_task(evals.serve(stop))
     async with asyncio.timeout(10):
