@@ -19,6 +19,7 @@ pytestmark = pytest.mark.usefixtures("seeded")
 URL = "/v1/admin/providers"
 KEY = "sk-xqxq-xqxq-xqxq-xqxq"
 NEW_KEY = "sk-zwzw-zwzw-zwzw-zwzw"
+THIRD_KEY = "sk-vkvk-vkvk-vkvk-vkvk"
 SAVED = "provider.key_saved"
 REMOVED = "provider.key_removed"
 FAILED = "provider.key_change_failed"
@@ -30,6 +31,8 @@ class FakeLiteLLM:
     def __init__(self) -> None:
         self.saved: dict[str, dict[str, Any]] = {}
         self.fail = False
+        # Liste okunur ama yazma isteği reddedilir.
+        self.refuse_writes = False
         # Anahtarların açtığı modeller, yuvanın önekiyle.
         self.opened: list[str] = []
         # Kayıt, bu istekten sonra başka bir admin tarafından açılmış gibi davranır.
@@ -40,14 +43,15 @@ class FakeLiteLLM:
         # Anahtar yazan yetki model listesini okuyamaz (infra/litellm/keys.py).
         expected = "Bearer yok" if is_listing else "Bearer yazan"
         assert request.headers["Authorization"] == expected
-        if self.fail:
+        if self.fail or (self.refuse_writes and request.method != "GET"):
             return httpx2.Response(500, json={"error": request.content.decode()})
         if is_listing:
             return httpx2.Response(200, json={"data": [{"id": name} for name in self.opened]})
         name = request.url.path.removeprefix("/credentials").strip("/")
         if request.method == "GET":
             masked = [
-                {**row, "credential_values": {"api_key": "sk****ef"}} for row in self.saved.values()
+                {**row, "credential_values": {"api_key": _masked(row)}}
+                for row in self.saved.values()
             ]
             return httpx2.Response(200, json={"credentials": masked})
         if request.method == "DELETE":
@@ -61,6 +65,11 @@ class FakeLiteLLM:
             return httpx2.Response(409)
         self.saved[body["credential_name"]] = body
         return httpx2.Response(200)
+
+
+def _masked(row: dict[str, Any]) -> str:
+    key: str = row.get("credential_values", {}).get("api_key", "")
+    return f"{key[:2]}****{key[-2:]}"
 
 
 class FakeProviders:
@@ -273,9 +282,10 @@ def test_kuralda_kullanilan_saglayici_kaldirilamaz(
 
 
 def test_litellm_kabul_etmezse_basarisizlik_da_kayda_gecer(
-    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+    admin_client: TestClient, litellm: FakeLiteLLM, providers: FakeProviders, engine: Engine
 ) -> None:
-    litellm.fail = True
+    # LiteLLM, anahtar sağlayıcıda denendikten sonra bozulur.
+    providers.on_request = lambda: setattr(litellm, "fail", True)
 
     response = _put(admin_client)
 
@@ -324,8 +334,10 @@ def test_admin_olmayan_ulasamaz(admin_client: TestClient, sign_in: Any) -> None:
     assert admin_client.delete(f"{URL}/openai/key").status_code == 403
 
 
-def _add(client: TestClient, name: str, key: str = NEW_KEY) -> httpx2.Response:
-    return client.post(f"{URL}/openai/keys", json={"name": name, "api_key": key})
+def _add(client: TestClient, name: str, key: str | None = None) -> httpx2.Response:
+    """Anahtar verilmezse her ad kendi anahtarını alır, çünkü aynı anahtar iki kez eklenemez."""
+    body = {"name": name, "api_key": key or f"{NEW_KEY}{name.strip()[-1:]}"}
+    return client.post(f"{URL}/openai/keys", json=body)
 
 
 def _names(response: httpx2.Response) -> list[str]:
@@ -339,7 +351,7 @@ def test_ikinci_anahtar_eklenince_ilki_yerinde_kalir(
     litellm.saved["openai"] = {"credential_name": "openai", "credential_values": {"api_key": KEY}}
     first = admin_client.get(URL).json()["items"][0]["keys"]
 
-    added = _add(admin_client, "  Hesap 2 ")
+    added = _add(admin_client, "  Hesap 2 ", NEW_KEY)
 
     assert added.status_code == 201, added.text
     assert _names(added) == ["Anahtar 1", "Hesap 2"]
@@ -379,6 +391,57 @@ def test_ayni_anda_dolan_yuvanin_ustune_yazilmaz(
     assert litellm.saved["openai"] == other
 
 
+def test_kayitli_anahtar_ikinci_kez_eklenmez(
+    admin_client: TestClient, litellm: FakeLiteLLM, providers: FakeProviders, engine: Engine
+) -> None:
+    _put(admin_client)
+    second = _add(admin_client, "Hesap 2", NEW_KEY).json()["keys"][1]
+    asked = len(providers.requests)
+
+    refused = [
+        _add(admin_client, "Hesap 3", KEY),
+        _put(admin_client, key=NEW_KEY),
+        admin_client.patch(f"{URL}/openai/keys/{second['id']}", json={"api_key": KEY}),
+    ]
+
+    codes = {(response.status_code, response.json()["code"]) for response in refused}
+    assert codes == {(409, "provider_key_already_saved")}
+    assert len(providers.requests) == asked
+    assert set(litellm.saved) == {"openai", "openai-2"}
+    assert _actions(engine) == [SAVED, SAVED]
+    # Anahtar kendi yuvasına yeniden yazılabilir. Başka sağlayıcının anahtarına da bakılmaz.
+    assert _put(admin_client).status_code == 200
+    assert _put(admin_client, "deepseek").status_code == 200
+
+
+def test_ayni_anda_gelen_iki_istek_anahtari_iki_kez_eklemez(
+    admin_client: TestClient, litellm: FakeLiteLLM, providers: FakeProviders
+) -> None:
+    other = {"credential_name": "openai", "credential_values": {"api_key": KEY}}
+    # Bu istek sağlayıcının cevabını beklerken ikinci istek aynı anahtarı kaydeder.
+    providers.on_request = lambda: litellm.saved.update(openai=other)
+
+    refused = _add(admin_client, "Hesap 1", KEY)
+
+    assert (refused.status_code, refused.json()["code"]) == (409, "provider_key_already_saved")
+    assert set(litellm.saved) == {"openai"}
+
+
+def test_ozeti_olmayan_eski_anahtar_da_taninir(
+    admin_client: TestClient, litellm: FakeLiteLLM
+) -> None:
+    litellm.saved["openai"] = {"credential_name": "openai", "credential_values": {"api_key": KEY}}
+
+    assert _add(admin_client, "Hesap 2", KEY).json()["code"] == "provider_key_already_saved"
+    assert _add(admin_client, "Hesap 2", NEW_KEY).status_code == 201
+
+
+def test_ilk_ve_son_karakterleri_ayni_olan_baska_anahtar_eklenir(admin_client: TestClient) -> None:
+    _add(admin_client, "Hesap 1", KEY)
+
+    assert _add(admin_client, "Hesap 2", KEY.replace("xqxq-xqxq", "xqxq-aaaa")).status_code == 201
+
+
 @pytest.mark.parametrize("name", ["", "   ", "a" * 41])
 def test_bicimsiz_ad_reddedilir(admin_client: TestClient, litellm: FakeLiteLLM, name: str) -> None:
     response = _add(admin_client, name)
@@ -393,10 +456,10 @@ def test_eklenemeyen_anahtar_listeye_girmez(
     providers.status = 401
     assert _add(admin_client, "Hesap 1").json()["code"] == "provider_key_rejected"
     providers.status = 200
-    providers.on_request = lambda: setattr(litellm, "fail", True)
+    litellm.refuse_writes = True
     assert _add(admin_client, "Hesap 1").status_code == 503
 
-    litellm.fail = False
+    litellm.refuse_writes = False
     assert admin_client.get(URL).json()["items"][0]["keys"] == []
     assert _actions(engine) == [SAVED, FAILED]
 
@@ -424,7 +487,7 @@ def _model(engine: Engine, code: str, name: str) -> str:
 
 def _two_keys(client: TestClient) -> tuple[str, str]:
     _add(client, "Hesap 1", KEY)
-    first, second = _add(client, "Hesap 2").json()["keys"]
+    first, second = _add(client, "Hesap 2", NEW_KEY).json()["keys"]
     return f"{URL}/openai/keys/{first['id']}", f"{URL}/openai/keys/{second['id']}"
 
 
@@ -453,7 +516,7 @@ def test_reddedilen_degisiklikte_hicbir_alan_degismez(
     before = admin_client.get(URL).json()
     providers.status = 401
 
-    rejected = admin_client.patch(second, json={"name": "Yedek", "api_key": KEY})
+    rejected = admin_client.patch(second, json={"name": "Yedek", "api_key": THIRD_KEY})
     taken = admin_client.patch(second, json={"name": "Hesap 1"})
 
     assert rejected.json()["code"] == "provider_key_rejected"
@@ -593,6 +656,11 @@ def test_yenilenen_anahtarin_dinlenmesi_biter(
     admin_client.patch(second, json={"name": "Yedek"})
     assert woken == []
 
-    admin_client.patch(second, json={"api_key": KEY})
-    admin_client.put(f"{URL}/openai/key", json={"api_key": NEW_KEY})
+    admin_client.patch(second, json={"api_key": THIRD_KEY})
+    admin_client.put(f"{URL}/openai/key", json={"api_key": KEY})
     assert woken == [url.rsplit("/", 1)[-1] for url in (second, first)]
+
+    woken.clear()
+    admin_client.patch(second, json={"is_active": False})
+    admin_client.patch(second, json={"is_active": True})
+    assert set(woken) == {second.rsplit("/", 1)[-1]}

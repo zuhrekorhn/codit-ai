@@ -40,6 +40,10 @@ class ProviderKeyNameTakenError(Exception):
     """Sağlayıcının bu adda başka bir anahtarı var."""
 
 
+class ProviderKeyAlreadySavedError(Exception):
+    """Aynı anahtar sağlayıcının başka bir yuvasında kayıtlı."""
+
+
 class ProviderKeyNotFoundError(Exception):
     """Sağlayıcının bu kimlikte bir anahtarı yok."""
 

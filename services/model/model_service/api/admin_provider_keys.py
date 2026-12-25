@@ -134,7 +134,7 @@ def admin_provider_keys_router(keys: ManageProviderKeys) -> APIRouter:
         operation_id="adminAddProviderKey",
         status_code=201,
         responses={
-            409: {"description": "Boş yer yok ya da ad kullanılıyor."},
+            409: {"description": "Boş yer yok, ad kullanılıyor ya da anahtar kayıtlı."},
             422: {"description": "Ad ya da anahtar geçersiz."},
         },
     )
@@ -148,7 +148,10 @@ def admin_provider_keys_router(keys: ManageProviderKeys) -> APIRouter:
     @router.patch(
         "/{provider}/keys/{key_id}",
         operation_id="adminUpdateProviderKey",
-        responses={**_NO_KEY, 409: {"description": "Ad kullanılıyor ya da modeller kapanır."}},
+        responses={
+            **_NO_KEY,
+            409: {"description": "Ad ya da anahtar kullanılıyor, modeller kapanır."},
+        },
     )
     async def update_key(
         actor: CurrentActor, provider: KeyProvider, key_id: uuid.UUID, body: ProviderKeyChangesBody
@@ -205,7 +208,10 @@ def admin_provider_keys_router(keys: ManageProviderKeys) -> APIRouter:
     @router.put(
         "/{provider}/key",
         operation_id="adminSetProviderKey",
-        responses={422: {"description": "Anahtar geçersiz."}},
+        responses={
+            409: {"description": "Anahtar başka bir yuvada kayıtlı."},
+            422: {"description": "Anahtar geçersiz."},
+        },
     )
     async def set_key(
         actor: CurrentActor, provider: KeyProvider, body: ProviderKeyBody

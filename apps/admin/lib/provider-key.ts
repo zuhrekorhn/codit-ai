@@ -59,6 +59,9 @@ export function refusalOf(provider: KeyProvider, status: number, code: string): 
     const text = `${name} bu anahtarı kabul etmedi, kaydedilmedi. Doğru sağlayıcıyı seçtiğinden ve anahtarın iptal edilmediğinden emin ol.`;
     return { errors: { api_key: text } };
   }
+  if (code === "provider_key_already_saved") {
+    return { errors: { api_key: `Bu anahtar ${name} için zaten kayıtlı. Başka bir anahtar gir.` } };
+  }
   if (code === "provider_unreachable") {
     const text = `${name} şu an cevap vermiyor. Anahtarı deneyemediğim için kaydetmedim, biraz sonra yeniden dene.`;
     return { failure: { text, signedOut: false } };

@@ -79,6 +79,7 @@ export default async function Page({ params }: PageProps<"/saglayicilar/[provide
           provider={connection.provider}
           keys={connection.keys}
           usage={keyUsage}
+          total={summary.spending?.total_cost ?? null}
           models={summary.models}
         />
       )}

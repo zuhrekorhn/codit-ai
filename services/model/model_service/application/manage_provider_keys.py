@@ -33,6 +33,7 @@ from model_service.domain.provider_key import (
     KeySlot,
     ProviderConnection,
     ProviderKey,
+    ProviderKeyAlreadySavedError,
     ProviderKeyNameTakenError,
     ProviderKeyNotFoundError,
     ProviderKeysFullError,
@@ -78,16 +79,40 @@ class ManageProviderKeys:
         self, actor: Actor, provider: KeyProvider, name: str, key: ProviderKey
     ) -> ProviderConnection:
         """Anahtarı ilk boş yuvaya yazar. Diğer anahtarlar değişmez."""
+        await self._free_for(provider, name, key)
+        await self._check(provider, key)
+        # Sağlayıcı cevap verene kadar başka bir istek aynı anahtarı ya da adı yazmış olabilir.
+        name, free = await self._free_for(provider, name, key)
+        await self._recorded(
+            actor, provider, "provider.key_saved", lambda: self._add_to_free(free, name, key), name
+        )
+        return await self._one(provider)
+
+    async def _free_for(
+        self, provider: KeyProvider, name: str, key: ProviderKey
+    ) -> tuple[str, list[KeySlot]]:
+        """Yeni anahtarın adı ve girebileceği yuvalar. Eklenemeyecekse hata fırlatır."""
         found = await self._found(provider)
         name = _checked_name(name, found.values())
         free = [slot for slot in _slots(provider) if slot not in found]
         if not free:
             raise ProviderKeysFullError
+        await self._not_saved_elsewhere(provider, key)
+        return name, free
+
+    async def _try(self, provider: KeyProvider, key: ProviderKey, own: KeySlot) -> None:
+        await self._not_saved_elsewhere(provider, key, own)
         await self._check(provider, key)
-        await self._recorded(
-            actor, provider, "provider.key_saved", lambda: self._add_to_free(free, name, key), name
-        )
-        return await self._one(provider)
+
+    async def _not_saved_elsewhere(
+        self, provider: KeyProvider, key: ProviderKey, own: KeySlot | None = None
+    ) -> None:
+        """Anahtar own yuvasında zaten varsa yeniden yazılabilir, başka yuvadaysa reddedilir.
+
+        İki yuvada duran tek anahtar yedek sayılmaz, iptal olunca ikisi birden durur.
+        """
+        if await self._keys.holder(provider, key) not in (None, own):
+            raise ProviderKeyAlreadySavedError
 
     async def _add_to_free(self, free: list[KeySlot], name: str, key: ProviderKey) -> None:
         for slot in free:
@@ -102,8 +127,8 @@ class ManageProviderKeys:
         self, actor: Actor, provider: KeyProvider, key: ProviderKey
     ) -> ProviderConnection:
         """Anahtar önce denenir. Geçersiz anahtar çalışanın yerine geçmez."""
-        await self._check(provider, key)
         first = KeySlot(provider, KEY_SLOTS[0])
+        await self._try(provider, key, first)
         await self._recorded(
             actor,
             provider,
@@ -146,7 +171,7 @@ class ManageProviderKeys:
         others = [key for key in found.values() if key.id != key_id]
         name = saved.name if changes.name is None else _checked_name(changes.name, others)
         if changes.key is not None:
-            await self._check(provider, changes.key)
+            await self._try(provider, changes.key, slot)
         if changes.is_active is False:
             await self._close_models_of(actor, slot, found, close_models=close_models)
         if name != saved.name:
@@ -171,6 +196,8 @@ class ManageProviderKeys:
                 lambda: self._names.set_active(slot, is_active=is_active),
                 name,
             )
+            # Bakiyeyi yükleyip anahtarı yeniden açan yönetici dinlenmenin bitmesini beklemesin.
+            await self._rests.wake(key_id)
         return await self._one(provider)
 
     async def remove(

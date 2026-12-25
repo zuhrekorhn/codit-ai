@@ -58,12 +58,17 @@ export async function editKey(
   key: SavedProviderKey,
   values: KeyValues,
 ): Promise<Outcome> {
-  return saved(provider, values.api_key ? "Yeni anahtar kaydedildi." : "Ad değişti.", () =>
-    browserClient().PATCH("/v1/admin/providers/{provider}/keys/{key_id}", {
-      params: { path: { provider, key_id: key.id } },
-      body: { ...values, close_models: false },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    }),
+  return saved(
+    provider,
+    values.api_key
+      ? "Yeni anahtar kaydedildi. Hangi modelleri açtığını sayfanın altındaki tabloda görebilirsin."
+      : "Ad değişti.",
+    () =>
+      browserClient().PATCH("/v1/admin/providers/{provider}/keys/{key_id}", {
+        params: { path: { provider, key_id: key.id } },
+        body: { ...values, close_models: false },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      }),
   );
 }
 
@@ -96,7 +101,7 @@ const GONE = {
 };
 const DONE: Record<KeyStep, string> = {
   open: "Anahtar açıldı. Birlikte kapanan modeller varsa onları ayrıca açman gerekir.",
-  close: "Anahtar kapatıldı. Sohbetleri sonraki mesajda başka bir anahtarla sürer.",
+  close: "Anahtar kapatıldı. Açık başka bir anahtar varsa sohbetler onunla sürer.",
   remove:
     "Anahtar silindi. Sağlayıcının kendi panelinde hâlâ geçerli, artık kullanmayacaksan oradan da iptal et.",
 };

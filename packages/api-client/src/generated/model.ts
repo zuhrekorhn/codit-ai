@@ -359,7 +359,7 @@ export interface paths {
         /**
          * Sağlayıcıya yeni bir API anahtarı ekler (admin)
          * @description Kayıtlı anahtarlar değişmez. Yeni anahtar adminSetProviderKey'deki gibi önce sağlayıcıda denenir ve yalnızca LiteLLM'de saklanır. Denetim kaydına provider.key_saved yazılır.
-         *     Sağlayıcının üç anahtarı varsa 409 provider_keys_full, adı başka bir anahtarında kullanılıyorsa 409 provider_key_name_taken döner. İkisinde de anahtar kaydedilmez.
+         *     Sağlayıcının üç anahtarı varsa 409 provider_keys_full, adı başka bir anahtarında kullanılıyorsa 409 provider_key_name_taken, anahtarın kendisi zaten kayıtlıysa 409 provider_key_already_saved döner. Üçünde de anahtar kaydedilmez.
          *     Eklenen anahtar sonraki mesajlarda kullanılmaya başlar. Süren sohbetlerin bir bölümü ona geçer ve ilk mesajlarında önbellekten yararlanamaz.
          */
         post: operations["adminAddProviderKey"];
@@ -2984,7 +2984,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Boş yer yok (provider_keys_full) ya da ad kullanılıyor (provider_key_name_taken). */
+            /** @description Boş yer yok (provider_keys_full), ad kullanılıyor (provider_key_name_taken) ya da anahtar zaten kayıtlı (provider_key_already_saved). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3073,7 +3073,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Ad kullanılıyor (provider_key_name_taken) ya da modeller kapanır (models_would_close, provider_in_use). */
+            /** @description Ad kullanılıyor (provider_key_name_taken), anahtar başka bir yuvada kayıtlı (provider_key_already_saved) ya da modeller kapanır (models_would_close, provider_in_use). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3186,6 +3186,15 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            /** @description Aynı anahtar başka bir yuvada kayıtlı (provider_key_already_saved). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Anahtar biçimsiz (validation_failed) ya da sağlayıcı reddetti (provider_key_rejected). */
             422: {
                 headers: {

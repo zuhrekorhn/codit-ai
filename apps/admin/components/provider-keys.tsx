@@ -30,15 +30,18 @@ type Props = {
   keys: SavedProviderKey[];
   // null ise harcama okunamadı.
   usage: KeyUsage[] | null;
+  // Sağlayıcının bu ayki bütün harcaması, okunamadıysa null.
+  total: number | null;
   models: AdminModel[];
 };
 type Action = "rename" | "replace" | KeyStep;
 type Asking = { action: "add" } | { action: Action; saved: SavedProviderKey };
 
 const NOTE =
-  "Birden fazla anahtar açıksa sohbetler aralarında paylaşılır. Biri çalışmazsa istek diğeriyle gider.";
+  "Birden fazla anahtar açıksa sohbetler aralarında paylaşılır. Biri geçersiz olursa sohbetleri diğeriyle sürer. Hız sınırına takılınca diğerine geçilmez.";
 
-export function ProviderKeys({ provider, keys, usage, models }: Props) {
+export function ProviderKeys({ provider, keys, usage, total, models }: Props) {
+  const other = otherSpending(keys, usage, total);
   // Silinen anahtarın satırı kalkar, klavye o zaman tablonun yerine gider.
   const groupRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -110,6 +113,19 @@ export function ProviderKeys({ provider, keys, usage, models }: Props) {
                   </td>
                 </tr>
               ))}
+              {other > 0 && (
+                <tr className="[&>td]:py-2 [&>td]:pr-4">
+                  <th scope="row" className="py-2 pr-4 font-normal">
+                    Diğer
+                    <span className="block text-sm text-muted-foreground">
+                      Hangi anahtardan gittiği o gün kaydedilmeyen harcama ve silinen anahtarlar
+                    </span>
+                  </th>
+                  <td className="hidden sm:table-cell" />
+                  <td className="whitespace-nowrap">{shortUsdText(other)}</td>
+                  <td colSpan={2} />
+                </tr>
+              )}
             </tbody>
           </table>
         )}
@@ -209,5 +225,12 @@ const NameField = ({ error, defaultValue }: { error?: string; defaultValue?: str
 );
 
 // Listede olmayan anahtar bu ay harcama yapmamıştır.
+// Sağlayıcının harcamasından listedeki anahtarlara yazılmayan kısım.
+function otherSpending(keys: SavedProviderKey[], usage: KeyUsage[] | null, total: number | null) {
+  if (!usage || total === null) return 0;
+  const ids = new Set(keys.map(({ id }) => id));
+  return usage.reduce((left, row) => (ids.has(row.key_id) ? left - row.total_cost : left), total);
+}
+
 const spendingText = (id: string, usage: KeyUsage[] | null) =>
   usage ? shortUsdText(usage.find((item) => item.key_id === id)?.total_cost ?? 0) : "Okunamadı";
