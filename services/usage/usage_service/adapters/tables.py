@@ -27,6 +27,7 @@ from sqlalchemy import (
     false,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 
 from usage_service.domain.usage_record import ADMIN_WORKSPACE_ID
 
@@ -92,6 +93,8 @@ usage_records = Table(
     Column("purpose", Text),
     # Ölçüm betiğinin verdiği ad.
     Column("run_name", Text),
+    # [{key_id, cost}]: cost'un sağlayıcı anahtarlarına bölünmüş hali.
+    Column("key_costs", JSONB, nullable=False, server_default="[]"),
     UniqueConstraint("source", "ref_id"),
     CheckConstraint("source IN ('chat', 'media', 'admin')", name="source"),
     CheckConstraint("status IN ('completed', 'failed')", name="status"),
@@ -215,6 +218,18 @@ usage_daily = Table(
 )
 # Bir çalışma alanının günlük kullanımı.
 Index("ix_tbl_usage_daily_workspace", usage_daily.c.workspace_id, usage_daily.c.usage_date)
+
+# Her gün her sağlayıcı anahtarının harcaması. Satırda çalışma alanı yoktur, bu yüzden hesap
+# silinince değişmez.
+usage_daily_keys = Table(
+    "tbl_usage_daily_keys",
+    metadata,
+    Column("usage_date", Date, primary_key=True),
+    Column("key_id", UUID(as_uuid=True), primary_key=True),
+    Column("total_cost", BigInteger, nullable=False),
+    _now("updated_at"),
+    CheckConstraint("total_cost >= 0", name="not_negative"),
+)
 
 # İşlenmiş olayların kimlikleri. Tanımı libs/platform'da, bütün servislerde aynı.
 processed_events = processed_events_table(metadata)

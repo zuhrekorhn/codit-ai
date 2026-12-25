@@ -86,6 +86,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/usage/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sağlayıcı anahtarlarının harcaması (admin)
+         * @description Panelin sağlayıcı sayfası kullanır. Aralıkta harcaması olan her anahtar için bir satır döner, en pahalı satır üsttedir. Anahtarın adı burada yoktur, panel onu model servisinden öğrenir. Başarısız denemenin tutarı o denemenin anahtarındadır. Anahtarı bilinmeyen istekler girmez, bu yüzden toplam özetteki total_cost'tan küçük olabilir.
+         */
+        get: operations["adminListKeyUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/usage/requests": {
         parameters: {
             query?: never;
@@ -278,6 +298,18 @@ export interface components {
              * @description Son isteğin zamanı.
              */
             last_at: string;
+        };
+        KeyUsageList: {
+            items: components["schemas"]["KeyUsage"][];
+        };
+        KeyUsage: {
+            /**
+             * Format: uuid
+             * @description model servisindeki anahtarın kimliği. Silinmiş bir anahtar da olabilir.
+             */
+            key_id: string;
+            /** @description Bize maliyeti, USD mikro-cent. */
+            total_cost: number;
         };
         /** @description Bir kullanım kaydı. */
         UsageRequest: {
@@ -562,6 +594,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrialUsageList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminListKeyUsage: {
+        parameters: {
+            query: {
+                /** @description Aralığın ilk günü, İstanbul saatine göre. */
+                from: components["parameters"]["From"];
+                /** @description Aralığın son günü, İstanbul saatine göre. Bu gün de aralığa dahildir. */
+                to: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aralıkta harcaması olan anahtarlar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyUsageList"];
                 };
             };
             401: components["responses"]["Unauthenticated"];

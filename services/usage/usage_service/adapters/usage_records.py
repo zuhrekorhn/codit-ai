@@ -7,7 +7,7 @@ from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from usage_service.adapters.tables import usage_daily, usage_records
+from usage_service.adapters.tables import usage_daily, usage_daily_keys, usage_records
 from usage_service.domain.cost import UNKNOWN_COST
 from usage_service.domain.usage_record import UsageRecord
 
@@ -50,9 +50,14 @@ class SqlUsageRecords:
 
     async def add(self, record: UsageRecord) -> bool:
         # Kaydın alanları tablonun sütunlarıyla aynı adı taşır.
+        fields = dataclasses.asdict(record) | {
+            "key_costs": [
+                {"key_id": str(item.key_id), "cost": item.cost} for item in record.key_costs
+            ]
+        }
         statement = (
             insert(usage_records)
-            .values(id=uuid.uuid4(), **dataclasses.asdict(record))
+            .values(id=uuid.uuid4(), **fields)
             .on_conflict_do_nothing(index_elements=["source", "ref_id"])
             .returning(usage_records.c.id)
         )
@@ -87,3 +92,19 @@ class SqlUsageRecords:
             cache_saving=record.cache.saving,
         )
         await self._session.execute(add_to_existing_day(statement))
+
+    async def add_to_keys(self, record: UsageRecord) -> None:
+        # Aynı anda yazan iki kayıt ortak satırları aynı sırada kilitlesin.
+        for item in sorted(record.key_costs, key=lambda item: item.key_id):
+            statement = insert(usage_daily_keys).values(
+                usage_date=record.usage_date, key_id=item.key_id, total_cost=item.cost
+            )
+            await self._session.execute(
+                statement.on_conflict_do_update(
+                    index_elements=["usage_date", "key_id"],
+                    set_={
+                        "total_cost": usage_daily_keys.c.total_cost + statement.excluded.total_cost,
+                        "updated_at": func.now(),
+                    },
+                )
+            )

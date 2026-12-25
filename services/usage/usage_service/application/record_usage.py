@@ -22,3 +22,4 @@ class RecordUsage:
             )
             return
         await self._records.add_to_day(record)
+        await self._records.add_to_keys(record)

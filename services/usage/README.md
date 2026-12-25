@@ -1,6 +1,6 @@
 # usage servisi
 
-Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Yöneticinin panelden yaptığı denemeleri ("Dene") de kaydediyor (#406, #407). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de panelin okuyacağı dört uç var: harcama özeti (`GET /v1/admin/usage/summary`, #430), istek kayıtları (`GET /v1/admin/usage/requests`, #431), cevap süreleri (`GET /v1/admin/usage/performance`, #335) ve kullanıcıya göre kullanım (`GET /v1/admin/usage/workspaces`, #335). Hepsini yalnızca admin çağırabilir.
+Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Yöneticinin panelden yaptığı denemeleri ("Dene") de kaydediyor (#406, #407). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de panelin okuyacağı beş uç var: harcama özeti (`GET /v1/admin/usage/summary`, #430), istek kayıtları (`GET /v1/admin/usage/requests`, #431), cevap süreleri (`GET /v1/admin/usage/performance`, #335), kullanıcıya göre kullanım (`GET /v1/admin/usage/workspaces`, #335) ve sağlayıcı anahtarlarının harcaması (`GET /v1/admin/usage/keys`, #908). Hepsini yalnızca admin çağırabilir.
 
 ## Sorumluluk
 Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporlarını sunar. Mesaj içeriği görmez.
