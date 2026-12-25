@@ -85,7 +85,7 @@ export function KeyModels({ provider, keys, models }: Props) {
               <tr className="[&>th]:pr-4 [&>th]:pb-2 [&>th]:align-bottom [&>th]:font-medium">
                 <th scope="col">Model</th>
                 {keys.map((saved) => (
-                  <th key={saved.id} scope="col" className="wrap-anywhere">
+                  <th key={saved.id} scope="col">
                     {saved.name}
                     {!saved.is_active && " (kapalı)"}
                   </th>
