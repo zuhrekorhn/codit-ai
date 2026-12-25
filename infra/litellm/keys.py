@@ -27,6 +27,11 @@ VIEWER = "proxy_admin_viewer"
 # altı saat. Aralık LiteLLM'in veritabanında durur, her açılışta yeniden yazmak zararsızdır.
 PRICE_LIST_HOURS = 6
 
+KEY_PROVIDERS = ("openai", "anthropic", "google", "deepseek")
+# Bir sağlayıcının anahtar yuvaları, config.yaml'dakilerle aynı. İlk yuvanın eki yok, #903'ten
+# önce girilen anahtar orada kalır.
+KEY_SLOTS = ("", "-2", "-3")
+
 
 @dataclass(frozen=True)
 class ServiceKey:
@@ -51,17 +56,14 @@ KEYS = (
         ),
         VIEWER,
     ),
-    # Sağlayıcı anahtarını yazan tek anahtar. Model çağıramaz. Yalnızca dört sağlayıcının kaydına
-    # ulaşır, adlar model servisindeki KeyProvider ile aynıdır.
+    # Sağlayıcı anahtarını yazan tek anahtar. Model çağıramaz. Yalnızca dört sağlayıcının anahtar
+    # yuvalarına ulaşır, sağlayıcı adları model servisindeki KeyProvider ile aynıdır.
     ServiceKey(
         "provider-keys",
         "LITELLM_PROVIDER_KEYS_KEY",
         (
             "/credentials",
-            "/credentials/openai",
-            "/credentials/anthropic",
-            "/credentials/google",
-            "/credentials/deepseek",
+            *(f"/credentials/{name}{slot}" for name in KEY_PROVIDERS for slot in KEY_SLOTS),
         ),
     ),
     ServiceKey("media-jobs", "LITELLM_MEDIA_JOBS_KEY", ("/v1/images/generations",)),

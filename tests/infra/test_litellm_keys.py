@@ -126,8 +126,10 @@ def test_servis_anahtari_yonetim_ucuna_ulasamaz() -> None:
             assert not re.match(ADMIN_ROUTES, route)
 
 
-def test_saglayici_anahtarini_yazan_anahtar_yalnizca_dort_kayda_ulasir() -> None:
-    routes = {"/credentials"} | {f"/credentials/{name}" for name in get_args(KeyProvider)}
+def test_saglayici_anahtarini_yazan_anahtar_yalnizca_anahtar_yuvalarina_ulasir() -> None:
+    routes = {"/credentials"} | {
+        f"/credentials/{name}{slot}" for name in get_args(KeyProvider) for slot in ("", "-2", "-3")
+    }
 
     assert set(_key(PROVIDER_KEYS).routes) == routes
     assert _key(PROVIDER_KEYS).role == "internal_user"
