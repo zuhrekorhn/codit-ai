@@ -27,6 +27,10 @@ class ProviderKeys(Protocol):
         """Dolu yuvalar ve anahtarın kaydedildiği zaman."""
         ...
 
+    async def holder(self, provider: KeyProvider, key: ProviderKey) -> KeySlot | None:
+        """Aynı anahtarın kayıtlı olduğu yuva. Hiçbirinde yoksa None."""
+        ...
+
     async def add(self, slot: KeySlot, key: ProviderKey, at: datetime) -> bool:
         """Anahtarı boş yuvaya yazar. Yuva o sırada dolduysa dokunmaz ve False döner."""
         ...

@@ -5,6 +5,7 @@ modeller ona infra/litellm/config.yaml'da litellm_credential_name ile bağlanır
 bu adapter'ın kendi anahtarı ulaşabilir (infra/litellm/keys.py).
 """
 
+import hashlib
 import logging
 from collections.abc import Mapping
 from datetime import datetime
@@ -14,12 +15,20 @@ import httpx2
 from codit_platform.http_client import ServiceClient, ServiceUnavailableError
 
 from model_service.adapters.litellm import MasterKey
-from model_service.domain.provider_key import KEY_PROVIDERS, KEY_SLOTS, KeySlot, ProviderKey
+from model_service.domain.provider_key import (
+    KEY_PROVIDERS,
+    KEY_SLOTS,
+    KeyProvider,
+    KeySlot,
+    ProviderKey,
+)
 
 logger = logging.getLogger(__name__)
 
 _PATH = "/credentials"
 _SAVED_AT = "saved_at"
+# Anahtarın özeti. Özetten anahtara dönülemez, yalnızca iki anahtarın aynı olduğu anlaşılır.
+_FINGERPRINT = "fingerprint"
 
 
 def credential_name(slot: KeySlot) -> str:
@@ -49,14 +58,20 @@ class LiteLLMProviderKeys:
         await self._client.aclose()
 
     async def saved(self) -> Mapping[KeySlot, datetime | None]:
+        rows = await self._rows()
+        return {slot: _time(row.get("credential_info") or {}) for slot, row in rows.items()}
+
+    async def holder(self, provider: KeyProvider, key: ProviderKey) -> KeySlot | None:
+        for slot, row in (await self._rows()).items():
+            if slot.provider == provider and _holds(row, key):
+                return slot
+        return None
+
+    async def _rows(self) -> dict[KeySlot, Mapping[str, Any]]:
         response = await self._client.get(_PATH)
         self._expect(response, 200)
-        # Cevapta anahtarın birkaç karakteri de vardır, onlar okunmaz.
-        saved = {
-            item["credential_name"]: item.get("credential_info") or {}
-            for item in response.json()["credentials"]
-        }
-        return {slot: _time(saved[name]) for name, slot in _SLOTS.items() if name in saved}
+        rows = {item["credential_name"]: item for item in response.json()["credentials"]}
+        return {slot: rows[name] for name, slot in _SLOTS.items() if name in rows}
 
     async def add(self, slot: KeySlot, key: ProviderKey, at: datetime) -> bool:
         # LiteLLM var olan kaydın üstüne POST ile yazmaz. İki admin aynı anda eklerse biri 409 alır.
@@ -94,8 +109,21 @@ def _body(slot: KeySlot, key: ProviderKey, at: datetime) -> dict[str, Any]:
     return {
         "credential_name": credential_name(slot),
         "credential_values": {"api_key": key.value},
-        "credential_info": {_SAVED_AT: at.isoformat()},
+        "credential_info": {_SAVED_AT: at.isoformat(), _FINGERPRINT: _fingerprint(key)},
     }
+
+
+def _fingerprint(key: ProviderKey) -> str:
+    return hashlib.sha256(key.value.encode()).hexdigest()
+
+
+def _holds(row: Mapping[str, Any], key: ProviderKey) -> bool:
+    saved = (row.get("credential_info") or {}).get(_FINGERPRINT)
+    if saved is not None:
+        return bool(saved == _fingerprint(key))
+    # Özet yazılmadan önce kaydedilen anahtar. LiteLLM yalnızca ilk ve son iki karakterini gösterir.
+    masked = (row.get("credential_values") or {}).get("api_key")
+    return bool(masked == f"{key.value[:2]}****{key.value[-2:]}")
 
 
 def _time(info: Mapping[str, Any]) -> datetime | None:

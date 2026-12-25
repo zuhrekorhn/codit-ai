@@ -58,6 +58,7 @@ from model_service.domain.provider_change import (
 )
 from model_service.domain.provider_key import (
     InvalidProviderKeyError,
+    ProviderKeyAlreadySavedError,
     ProviderKeyNameTakenError,
     ProviderKeyNotFoundError,
     ProviderKeyRejectedError,
@@ -116,6 +117,7 @@ _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     ProviderKeyNotFoundError: (404, "not_found"),
     ModelNotOpenedError: (409, "model_not_opened"),
     ProviderKeysFullError: (409, "provider_keys_full"),
+    ProviderKeyAlreadySavedError: (409, "provider_key_already_saved"),
     ProviderKeyNameTakenError: (409, "provider_key_name_taken"),
     ProviderUnreachableError: (503, "provider_unreachable"),
     PriceSourceUnreachableError: (503, "service_unavailable"),

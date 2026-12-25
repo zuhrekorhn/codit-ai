@@ -159,7 +159,10 @@ test("sağlayıcının sayfasında yalnızca onun modelleri ve harcamaları var"
 
 test("anahtarlar bu ayki harcamalarıyla listelenir, bağlı olmayan sağlayıcıya eklenir", async () => {
   await openProvider("openai");
-  expect(rows(screen.getAllByRole("table")[0])).toEqual(["Anahtar 122 Aralık 20261,20 $Açık"]);
+  expect(rows(screen.getAllByRole("table")[0])).toEqual([
+    "Anahtar 122 Aralık 20261,20 $Açık",
+    "DiğerHangi anahtardan gittiği o gün kaydedilmeyen harcama ve silinen anahtarlar0,80 $",
+  ]);
   expect(screen.getByRole("button", { name: "Sağlayıcıyı kaldır" })).toBeDefined();
   cleanup();
 

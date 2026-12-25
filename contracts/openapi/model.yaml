@@ -47,7 +47,8 @@ info:
     idempotency_key_reused (422, anahtar başka bir istekte kullanılmış), provider_key_rejected (422,
     sağlayıcı girilen API anahtarını kabul etmedi), provider_unreachable (503, sağlayıcıya
     sorulamadığı için anahtar kaydedilmedi), provider_keys_full (409, sağlayıcının üç anahtarı da
-    var), provider_key_name_taken (409, ad başka bir anahtarında kullanılıyor), models_would_close
+    var), provider_key_name_taken (409, ad başka bir anahtarında kullanılıyor),
+    provider_key_already_saved (409, aynı anahtar sağlayıcıda zaten kayıtlı), models_would_close
     (409, anahtar olmadan çalışmayacak açık modeller var), model_not_opened (409, sağlayıcı bu
     modeli bu anahtara açmıyor).
 
@@ -581,7 +582,8 @@ paths:
         denenir ve yalnızca LiteLLM'de saklanır. Denetim kaydına provider.key_saved yazılır.
 
         Sağlayıcının üç anahtarı varsa 409 provider_keys_full, adı başka bir anahtarında
-        kullanılıyorsa 409 provider_key_name_taken döner. İkisinde de anahtar kaydedilmez.
+        kullanılıyorsa 409 provider_key_name_taken, anahtarın kendisi zaten kayıtlıysa 409
+        provider_key_already_saved döner. Üçünde de anahtar kaydedilmez.
 
         Eklenen anahtar sonraki mesajlarda kullanılmaya başlar. Süren sohbetlerin bir bölümü ona
         geçer ve ilk mesajlarında önbellekten yararlanamaz.
@@ -596,7 +598,7 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "409":
-          description: Boş yer yok (provider_keys_full) ya da ad kullanılıyor (provider_key_name_taken).
+          description: Boş yer yok (provider_keys_full), ad kullanılıyor (provider_key_name_taken) ya da anahtar zaten kayıtlı (provider_key_already_saved).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Ad ya da anahtar biçimsiz (validation_failed) ya da sağlayıcı reddetti (provider_key_rejected).
@@ -635,7 +637,7 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
-          description: Ad kullanılıyor (provider_key_name_taken) ya da modeller kapanır (models_would_close, provider_in_use).
+          description: Ad kullanılıyor (provider_key_name_taken), anahtar başka bir yuvada kayıtlı (provider_key_already_saved) ya da modeller kapanır (models_would_close, provider_in_use).
           content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProviderKeyInUseProblem" } } }
         "422":
           description: Alan biçimsiz (validation_failed) ya da sağlayıcı anahtarı reddetti (provider_key_rejected).
@@ -750,6 +752,9 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/ProviderConnection" } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "409":
+          description: Aynı anahtar başka bir yuvada kayıtlı (provider_key_already_saved).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Anahtar biçimsiz (validation_failed) ya da sağlayıcı reddetti (provider_key_rejected).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }

@@ -28,7 +28,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const show = (keys = [savedKey(1), savedKey(2, false)]) =>
-  render(<ProviderKeys provider="openai" keys={keys} usage={[]} models={MODELS} />);
+  render(<ProviderKeys provider="openai" keys={keys} usage={[]} total={0} models={MODELS} />);
 const dialog = () => within(screen.getByRole("dialog"));
 const text = () => screen.getByRole("dialog").textContent;
 const press = (name: string) => fireEvent.click(dialog().getByRole("button", { name }));
@@ -80,6 +80,31 @@ test("kullanılan ad alanın altında yazar", async () => {
 
   await waitFor(() => expect(text()).toMatch(/aynı adda bir anahtarı var/));
   expect(await lastRequest().json()).toEqual({ name: "Hesap 2", close_models: false });
+});
+
+test("zaten kayıtlı anahtar kabul edilmez, nedeni yazar", async () => {
+  send.mockResolvedValue(problem(409, "provider_key_already_saved"));
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "Anahtar ekle" }));
+  fill("Ad", "Hesap 3");
+  fill("API anahtarı", KEY);
+  press("Dene ve kaydet");
+
+  await waitFor(() => expect(text()).toMatch(/OpenAI için zaten kayıtlı/));
+});
+
+test("anahtarı bilinmeyen harcama ayrı satırda yazar", () => {
+  const usage = [
+    { key_id: "k1", total_cost: 200_000_000 },
+    { key_id: "silinen", total_cost: 100_000_000 },
+  ];
+  const shared = { provider: "openai" as const, keys: [savedKey(1)], models: MODELS };
+  const { rerender } = render(<ProviderKeys {...shared} usage={usage} total={2_700_000_000} />);
+  expect(screen.getByRole("row", { name: /^Hesap 1/ }).textContent).toMatch(/2,00/);
+  expect(screen.getByRole("row", { name: /^Diğer/ }).textContent).toMatch(/25,00/);
+
+  rerender(<ProviderKeys {...shared} usage={usage} total={200_000_000} />);
+  expect(screen.queryByRole("row", { name: /^Diğer/ })).toBeNull();
 });
 
 test("değiştirilen anahtarın adı gönderilmez", async () => {

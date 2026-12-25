@@ -440,6 +440,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Görsel de artık çalışan anahtarla gidiyor ve tutarı o anahtara yazılıyor (#910). Anahtar reddedilirse o görsel tekrar edilmiyor, sonraki görsel sıradaki anahtarı kullanıyor.
 - Bir modeli yalnızca seçtiğim anahtarlarda kullanabilmek için servis tarafını yazdım (#904). Model bir anahtarda kapanınca sohbetleri diğer anahtara geçiyor.
 - Sağlayıcının sayfasına bu ayarın tablosunu ekledim (#904). Modeli bir anahtarda kapatıp açabiliyorum, yedeği kalmayan modelin yanında bu yazıyor. Böylece çoklu anahtar işi (#903) bitti.
+- Paneli denerken aynı anahtarı iki kez ekleyebildiğimi gördüm. Artık kayıtlı bir anahtar ikinci kez eklenmiyor. Anahtar tablosuna da anahtarı bilinmeyen harcamayı gösteren "Diğer" satırını ekledim.
 - Gerçek ikinci anahtar girilince geçişi bir kez gerçek modelle deneyeceğim. Paneldeki "Dene" ve soru setleri de artık çalışan anahtarı seçiyor. Model listesi, anahtarlardan herhangi birinin açtığı modeli gösteriyor.
 - #349'da üç madde açık: zorluğa göre seçim, kuralların bir sonuca dayanması ve otomatik seçimi tek modelle karşılaştırmak. Bunlar için diğer firmaların anahtarları gerekiyor (#245). Bir türe pahalı bir model verirsem kredi uyarısındaki "Otomatik seçim çoğu mesajda daha az kredi harcar." cümlesini de değiştireceğim.
 - Çalışma sırasını 16 Aralık'ta değiştirdim, yeni sıra `docs/ROADMAP.md`'deki "Çalışma sırası" bölümünde. Bütün fazların işleri artık ayrı issue olarak açık (#311–#371).
