@@ -125,11 +125,11 @@ def test_yapilamayan_boyut_cizilmeden_reddedilir(text: str) -> None:
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("800x200", ["yatay", "%52", "üstünde ve altında"]),
-        ("200x800", ["dikey", "%52", "solunda ve sağında"]),
+        ("800x200", ["üst ve alt", "%22"]),
+        ("200x800", ["sol ve sağ", "%22"]),
     ],
 )
-def test_cok_kirpilacak_gorselde_konu_ortada_istenir(text: str, expected: list[str]) -> None:
+def test_kenari_kesilecek_gorselde_bosluk_istenir(text: str, expected: list[str]) -> None:
     note = crop_note(with_typed_size(SQUARE, text))
 
     assert all(part in note for part in expected)

@@ -408,7 +408,7 @@ async def test_yazilan_boyut_oranla_kaydedilir_yeniden_uretimde_ve_sonraki_istek
     sizes = {(row.seq, row.image_width, row.image_height) for row in rows}
     assert (len(rows), sizes) == (7, {(1, 800, 200), (2, 800, 200), (3, None, None)})
     # Kırpılacak görselin istemine not eklenir, kaydedilen tarife eklenmez.
-    assert "yatay şeridi" in jobs.started[0][1]
+    assert "üst ve alt kenarları" in jobs.started[0][1]
     assert jobs.started[0][1] == jobs.started[1][1]
     assert jobs.created[0].prompt_bytes == len(jobs.started[0][1].encode())
     message = await _read(engine, cipher).one(OWNER, first)

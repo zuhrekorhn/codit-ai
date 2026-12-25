@@ -18,9 +18,9 @@ MIN_SIDE_WITHOUT_UNIT = 100
 MIN_KEPT = 1 / 3
 # Bundan azı kırpılacaksa çizimi değiştirmeye gerek yoktur.
 KEPT_WITHOUT_NOTE = 0.9
-# Model istenen oranı aşıyor: %38 istediğimde elma yüksekliğin %46'sını kapladı. Notta daha küçük
-# bir oran istenir.
-NOTE_MARGIN = 0.7
+# Notta her kenarda kesilecek kısımdan bu kadar fazla boşluk istenir (yüzde), çünkü model konuyu
+# istenenden büyük çiziyor. Boşluk %40'ı geçmez, yoksa konuya yer kalmaz.
+EXTRA_EMPTY, MAX_EMPTY = 10, 40
 # Üretilen görsellerin oranı, genişlik / yükseklik (model'in boyut tablosu).
 RATIOS: dict[ImageAspect, float] = {
     "square": 1.0,
@@ -137,12 +137,12 @@ def crop_note(options: ImageOptions) -> str:
     if kept > KEPT_WITHOUT_NOTE:
         return ""
     is_wider = options.size.width / options.size.height > RATIOS[options.aspect]
-    band, edges = ("yatay", "üstünde ve altında") if is_wider else ("dikey", "solunda ve sağında")
+    edges = "üst ve alt" if is_wider else "sol ve sağ"
+    empty = min(MAX_EMPTY, round((1 - kept) * 50) + EXTRA_EMPTY)
     return (
-        f"\n\nÖnemli: Görselin yalnızca ortadaki {band} şeridi kullanılacak, bu şerit görselin"
-        f" %{round(kept * NOTE_MARGIN * 100)} kadarıdır."
-        " Çizimin ana konusu bütünüyle bu şeride sığsın, şeridin"
-        f" {edges} yalnızca arka plan olsun. Şeridi çizgi ya da çerçeveyle gösterme."
+        f"\n\nÖnemli: Görselin {edges} kenarları sonradan kesilecek. Bu iki kenarın her birinde en"
+        f" az %{empty} boş arka plan bırak. Çizimin ana konusunu bu boşluklara taşmayacak kadar"
+        " küçük çiz ve ortala. Boşluğu çizgi ya da çerçeveyle gösterme."
     )
 
 

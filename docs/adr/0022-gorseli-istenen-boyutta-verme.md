@@ -29,7 +29,7 @@ Planı kod yazmadan önce bağımsız bir senior ve bir principal mühendise inc
 
 ### Görsel esnetilmez
 - Oran farklıysa kenarlar ortadan kırpılır.
-- Çok kırpılacaksa görsel modeline, konuyu ortadaki şeride sığdırmasını isteyen bir not gider. Not kaydedilmez. İlk denemede model verdiğim oranı aştı ve elmanın yaprağı kesildi. Notta kalacak şeridin %70'ini isteyince elma bütünüyle sığdı.
+- Kenarlardan %10'dan fazlası kesilecekse görsel modeline bir not gider. Notta kesilecek iki kenarda boşluk bırakmasını ve konuyu ortalamasını isterim. Not kaydedilmez. Önce konunun kaplayacağı oranı yazıyordum, ama model geniş görselde bunu çok aştı ve elmanın altı kesildi. Boşluk istediğim iki denemede elma bütünüyle sığdı.
 - Görsel büyütülebilir, bir kenar en fazla 4096 piksel olur. Büyütmek ayrıntı eklemez, arayüz bunu yazıyor.
 - Oranı görselin çoğunu kestirecek kadar uzak olan boyutu `chat` çizmeden önce söylüyor ve kredi düşmüyor.
 
