@@ -27,6 +27,7 @@ from chat_service.application.send_image import SendImage
 from chat_service.application.send_message import RequestReplayedError
 from chat_service.domain.image import ImageOptions
 from chat_service.domain.owner import Member
+from chat_service.domain.requested_size import UnsupportedImageSizeError
 from chat_service.ports.image_jobs import ImageModelNotAvailableError
 from chat_service.ports.media_conversations import MediaJobsUnavailableError
 
@@ -57,6 +58,8 @@ def _problems() -> Iterator[None]:
             yield
         except ImageModelNotAvailableError:
             raise ProblemError(422, "model_not_available") from None
+        except UnsupportedImageSizeError:
+            raise ProblemError(422, "image_size_not_supported") from None
         except MediaJobsUnavailableError:
             raise ProblemError(503, "service_unavailable") from None
 

@@ -220,6 +220,11 @@ paths:
         Görsel modeli yoksa 422 model_not_available. Sohbette açık bir cevap varsa 409
         answer_in_progress döner, açılan iş iptal edilir ve kredi geri verilir. Bu hatalarda satır yazılmaz.
 
+        Metinde boyut yazıyorsa ("100x100 piksel", "800'e 200") görsel ona en yakın oranda üretilir
+        ve image.aspect'in yerine geçer. Boyut cevapta requested_size olarak döner. Kenarı 16 ile 4096
+        piksel arasında olmayan ya da oranı üretilen görsellerden çok uzak olan boyut 422
+        image_size_not_supported alır, görsel üretilmez ve kredi ayrılmaz (ADR 0022).
+
         Yalnızca bu mesajın metni görsel modeline gider, sohbet geçmişi gitmez. Her görsel kendi
         isteğinden oluşur. Görsel durdurulamaz (cancelMessage 409 cannot_cancel).
       parameters:
@@ -1026,9 +1031,15 @@ components:
       type: [string, "null"]
       description: Kullanıcının bu cevap için seçimi. Beğendi (like), beğenmedi (dislike) ya da seçim yok (null).
       enum: [like, dislike, null]
+    ImageSize:
+      type: object
+      required: [width, height]
+      properties:
+        width: { type: integer, minimum: 16, maximum: 4096, description: Piksel. }
+        height: { type: integer, minimum: 16, maximum: 4096, description: Piksel. }
     Message:
       type: object
-      required: [id, conversation_id, seq, variant, variant_count, role, kind, image, files, status, finish_reason, error_code, model_id, rating, content, web_search, created_at, completed_at]
+      required: [id, conversation_id, seq, variant, variant_count, role, kind, image, requested_size, files, status, finish_reason, error_code, model_id, rating, content, web_search, created_at, completed_at]
       properties:
         id: { type: string, format: uuid }
         kind:
@@ -1041,6 +1052,14 @@ components:
           description: Görselin ayarları. Yalnızca kind image ise doludur, sıranın iki mesajında da.
           oneOf:
             - $ref: "common.yaml#/components/schemas/ImageOptions"
+            - type: "null"
+        requested_size:
+          description: >
+            Kullanıcının mesajına yazdığı görsel boyutu, sıranın iki mesajında da. Boyut yazmadıysa
+            ve metin sırasında null. Görsel bu boyutta üretilmez, o boyuttaki dosya media-jobs'un
+            getFileContent ucundan width ve height ile alınır (ADR 0022).
+          oneOf:
+            - $ref: "#/components/schemas/ImageSize"
             - type: "null"
         files:
           type: array

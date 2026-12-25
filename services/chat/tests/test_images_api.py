@@ -118,6 +118,27 @@ async def test_gorsel_sohbeti_bekleyen_cevapla_acilir(
     assert media_jobs.paths == ["/internal/jobs", "/internal/jobs/start"]
 
 
+async def test_yazilan_boyut_mesajda_doner(client: AsyncClient) -> None:
+    body = BODY | {"content": [{"type": "text", "text": "1080x1920 piksel elma çiz"}]}
+
+    message = (await client.post(IMAGES, json=body, headers=_headers())).json()
+
+    assert_matches("Message", message)
+    assert message["requested_size"] == {"width": 1080, "height": 1920}
+    assert message["image"] == {"aspect": "portrait", "quality": "low"}
+
+
+async def test_yapilamayan_boyut_is_acilmadan_422_alir(
+    client: AsyncClient, media_jobs: MediaJobs
+) -> None:
+    body = BODY | {"content": [{"type": "text", "text": "10x5000 piksel çizgi"}]}
+
+    response = await client.post(IMAGES, json=body, headers=_headers())
+
+    assert (response.status_code, response.json()["code"]) == (422, "image_size_not_supported")
+    assert media_jobs.paths == []
+
+
 async def test_tekrar_gelen_istek_ayni_mesaji_200_ile_alir(
     client: AsyncClient, media_jobs: MediaJobs
 ) -> None:

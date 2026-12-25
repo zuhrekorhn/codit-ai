@@ -13,6 +13,8 @@ const REJECTED: Record<string, string> = {
   model_cannot_see_images:
     "Seçtiğin model görselleri okuyamıyor. Mesaj kutusundan başka bir model seç.",
   image_not_available: "Eklediğin görsel artık kullanılamıyor. Kaldırıp yeniden ekle.",
+  image_size_not_supported:
+    "Görseli bu boyutta hazırlayamıyorum. Kenarları 16 ile 4096 piksel arasında olan, çok ince olmayan bir boyut yaz. Kredin düşmedi.",
   not_found: "Bu sohbet bulunamadı. Silinmiş olabilir.",
   unauthenticated: "Oturumun sona ermiş. Yeniden giriş yapman gerekiyor.",
   consent_required: "Devam etmeden önce metinleri onaylaman gerekiyor.",

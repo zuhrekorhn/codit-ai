@@ -51,6 +51,8 @@ erDiagram
         uuid media_job_id
         text image_aspect "NULL: metin sırası"
         text image_quality "NULL: metin sırası"
+        integer image_width "NULL: boyut yazılmadı"
+        integer image_height "NULL: boyut yazılmadı"
         timestamptz created_at
         timestamptz completed_at
         timestamptz cancel_requested_at "NULL: durdurma istenmedi"
@@ -177,6 +179,7 @@ Kurallar:
 | `media_job_id` | uuid | evet | Cevap bir görsel ise `media-jobs` servisindeki işin kimliği. FK değildir. Metin cevabında boştur. Görselin dosya kimlikleri `media.completed` gelince `tbl_message_media_files`'a yazılır (ADR 0015). |
 | `image_aspect` | text | evet | Görsel sırasının oranı: `square`, `landscape` ya da `portrait`. Sorunun ve cevabın ikisinde de doludur, metin sırasında boştur. Arayüz bekleme kartını bu orana göre çizer, yeniden üretme aynı ayarla iş açar. |
 | `image_quality` | text | evet | Görsel sırasının kalitesi: `low` ya da `medium`. `image_aspect` ile birlikte doludur. |
+| `image_width`, `image_height` | integer | evet | Kullanıcının mesajına yazdığı görsel boyutu, piksel. Sorunun ve cevabın ikisinde de durur, boyut yazılmadıysa boştur. Oran ve kalite gibi bir ayardır, mesajın metni değildir, bu yüzden şifrelenmez (ADR 0022). |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
 | `completed_at` | timestamptz | evet | Cevabın bittiği ya da hata verdiği zaman. Süre ölçümü için. |
 | `cancel_requested_at` | timestamptz | evet | Kullanıcı "Durdur" dediğinde (ya da sohbeti sildiğinde) dolar. Durdurma ucu bu alanı doldurduktan sonra model servisinin durdurma ucunu hemen çağırır. Cevabı üreten süreç de alana düzenli aralıklarla bakar (öneri: her saniye). İşareti görünce `model`'le bağlantıyı kesmez, durdurma ucunu kendisi bir kez daha çağırır. Bağlantıyı kesmek cevabı `cancelled` değil `interrupted` yapardı (bkz. `contracts/openapi/model.yaml`). `model`'e hiç ulaşılamazsa cevap sonuna kadar üretilir ve normal ücretlendirilir. Tutar rezervin içinde kaldığı için bu kabul edilebilir. Yalnızca akan `assistant` mesajında anlamlıdır. |
@@ -188,7 +191,7 @@ Kurallar:
 - `selection_mode` ve `classifier_version` `assistant` mesajında dolu, `user` mesajında boştur (CHECK). Bekçi görev olayın seçim alanlarını bu sütunlardan okur.
 - `selection_mode` yalnızca `auto`, `manual` ya da `trial` olabilir (CHECK). `requested_model_id` `manual` seçimde dolu, diğer bütün mesajlarda boştur (CHECK). Olay sözleşmesi de aynısını istiyor.
 - `error_code` `failed` mesajda dolu, diğer durumlarda boştur (CHECK).
-- `image_aspect` ve `image_quality` birlikte dolu ya da birlikte boştur (CHECK). Cevapta `media_job_id` doluysa görselin ayarları da doludur, boşsa ikisi de boştur (CHECK). Görsel isteği başarısız olursa satır yazılmadığı için görsel cevabının hep işi vardır.
+- `image_aspect` ve `image_quality` birlikte dolu ya da birlikte boştur (CHECK). `image_width` ve `image_height` de birlikte doludur ve yalnızca görsel sırasında bulunur (CHECK). Cevapta `media_job_id` doluysa görselin ayarları da doludur, boşsa ikisi de boştur (CHECK). Görsel isteği başarısız olursa satır yazılmadığı için görsel cevabının hep işi vardır.
 - Bir sohbette aynı anda tek cevap akar: `tbl_messages (conversation_id)` üzerinde, yalnızca `role = 'assistant'` ve `status IN ('pending', 'streaming')` olan satırlara uygulanan koşullu UNIQUE kural. İkinci akış açılmak istenirse kural çakışır ve istek `409 answer_in_progress` alır.
 - Bir cevabın son durumunu (`completed`, `cancelled`, `failed`) yalnızca onu üreten süreç yazar; durdurma ucu yalnızca `cancel_requested_at`'i doldurur. Tek istisna bekçi görevdir; o da durumu koşullu değiştirir (bkz. [Yarıda kalan cevap](#yarıda-kalan-cevap)). Üreten süreç çökmüşse durdurulmak istenen cevap da bekçi görevle `failed` (`interrupted`) olur.
 - `role = user` ise `variant = 1`'dir (CHECK). Yeniden üretme yalnızca cevaplar içindir.

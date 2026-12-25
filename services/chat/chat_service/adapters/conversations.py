@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from chat_service.adapters.attached_images import attach_images, attached_images
 from chat_service.adapters.content_json import from_json, to_json
+from chat_service.adapters.image_columns import image_columns, image_options
 from chat_service.adapters.owned import visible_to
 from chat_service.adapters.tables import (
     conversations,
@@ -204,7 +205,7 @@ class SqlConversationRepository:
                 seq=turn.seq,
                 role="user",
                 status="completed",
-                **_image_columns(turn.image),
+                **image_columns(turn.image),
             )
         )
         await self._insert_answer(connection, conversation_id, turn, variant=1)
@@ -250,8 +251,7 @@ class SqlConversationRepository:
                 if row.role == "user":
                     question = content
                     images = attached.get(row.id, ())
-                    if row.image_aspect is not None:
-                        image = ImageOptions(row.image_aspect, row.image_quality)
+                    image = image_options(row)
                 else:
                     is_image = row.media_job_id is not None
                     task = TaskGuess(row.task_type, row.classifier_version)
@@ -322,16 +322,9 @@ async def _insert_answer_row(
             classifier_version=selection.classifier_version,
             reservation_id=answer.reservation_id,
             media_job_id=answer.media_job_id,
-            **_image_columns(answer.image),
+            **image_columns(answer.image),
         )
     )
-
-
-def _image_columns(image: ImageOptions | None) -> dict[str, str | None]:
-    """Görselin ayarı hem kullanıcı mesajına hem cevaba yazılır (SCHEMA.md)."""
-    if image is None:
-        return {}
-    return {"image_aspect": image.aspect, "image_quality": image.quality}
 
 
 async def _check_not_moved_on(
