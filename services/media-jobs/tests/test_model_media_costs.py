@@ -10,7 +10,7 @@ import httpx2
 import pytest
 from codit_platform.http_client import ServiceClient
 
-from media_jobs_service.adapters.model_media_costs import ModelMediaCosts
+from media_jobs_service.adapters.model_media_costs import ModelKeyFaults, ModelMediaCosts
 from media_jobs_service.domain.job import PriceCopy
 from media_jobs_service.ports.media_costs import MediaCost, ModelNotAvailableError
 from media_jobs_service.ports.unavailable import UnavailableError
@@ -59,9 +59,10 @@ class Model:
     def __init__(self) -> None:
         self.answer: Answer = lambda _: httpx2.Response(200, json=TOKEN_COST)
         self.bodies: list[dict[str, Any]] = []
+        self.paths: list[str] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
-        assert request.url.path == "/internal/media/estimate"
+        self.paths.append(request.url.path)
         self.bodies.append(json.loads(request.content))
         return self.answer(request)
 
@@ -78,6 +79,39 @@ async def costs(model: Model) -> AsyncIterator[ModelMediaCosts]:
         "model", "http://model", transport=transport, retry_base_delay=0
     ) as client:
         yield ModelMediaCosts(client)
+
+
+async def test_isin_sohbeti_gider_ve_secilen_anahtar_doner(
+    costs: ModelMediaCosts, model: Model
+) -> None:
+    key_id, conversation_id = uuid.uuid4(), uuid.uuid4()
+    chosen = {"gateway_model_name": "openai-2/gorsel-model", "key_id": str(key_id)}
+    model.answer = lambda _: httpx2.Response(200, json=TOKEN_COST | chosen)
+
+    cost = await costs.estimate(MODEL, OPTIONS, 40, conversation_id)
+
+    assert (cost.gateway_model_name, cost.key_id) == ("openai-2/gorsel-model", key_id)
+    assert model.bodies[0]["conversation_id"] == str(conversation_id)
+    assert model.paths == ["/internal/media/estimate"]
+
+
+@pytest.mark.parametrize("status", [204, 422, 503])
+async def test_reddedilen_anahtar_bir_kez_bildirilir_ve_hata_vermez(
+    model: Model, status: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    key_id = uuid.uuid4()
+    model.answer = lambda _: httpx2.Response(status)
+    transport = httpx2.MockTransport(model)
+
+    async with ServiceClient("model", "http://model", transport=transport) as client:
+        await ModelKeyFaults(client).report(key_id, "openai-2/gorsel-model", 401)
+
+    assert model.paths == ["/internal/media/key-failures"]
+    assert model.bodies == [
+        {"key_id": str(key_id), "gateway_model_name": "openai-2/gorsel-model", "status": 401}
+    ]
+    failed = [r for r in caplog.records if r.message == "model.key_failure_not_reported"]
+    assert len(failed) == (0 if status == 204 else 1)
 
 
 async def test_token_fiyatinin_kopyasi_doner(costs: ModelMediaCosts, model: Model) -> None:

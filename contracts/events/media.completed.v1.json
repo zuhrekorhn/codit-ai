@@ -37,6 +37,7 @@
         "cost": { "type": "integer", "minimum": 0, "description": "Bize maliyeti, USD mikro-cent. Kullanıcının kredisinden bu kadar düşer. billing bunu krediye kendisi çevirir." },
         "platform_cost": { "type": "integer", "minimum": 0, "description": "Platformun ödediği ek tutar, USD mikro-cent. Bugün görselde hep 0. cost'un içinde değildir." },
         "cost_notes": { "$ref": "#/$defs/cost_notes" },
+        "key_costs": { "type": "array", "items": { "type": "object", "required": ["key_id", "cost"], "properties": { "key_id": { "type": "string", "format": "uuid", "description": "model servisindeki anahtarın kimliği. Anahtarın kendisi değildir." }, "cost": { "type": "integer", "minimum": 0 } } }, "description": "cost ile platform_cost'un toplamı, isteğin gittiği sağlayıcı anahtarlarına bölünmüş. Görsel isteği tek anahtarla gider, listede en çok bir anahtar olur. Kaydı olmayan anahtarın payı listede yer almaz. Anahtar bilinmiyorsa ya da tutar 0 ise alan yoktur. Eski olaylarda da yoktur." },
         "usage_estimated": { "type": "boolean", "description": "Sağlayıcı token sayısını göndermedi, tutar boyut ve kalitenin tablosundan alındı. cost_notes içinde no_usage_reported vardır." },
         "file_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "format": "uuid" }, "description": "Kaydedilen dosyalar. chat bunları mesajın parçalarına { type: image, file_id } olarak yazar." },
         "latency_ms": { "type": "integer", "minimum": 0, "description": "Sağlayıcıya istekten dosyaların kaydına kadar geçen süre." }

@@ -228,7 +228,13 @@ async def test_is_acilir_ve_yer_ayrilir(
         "finished_at": None,
     }
     assert services.estimates == [
-        {"kind": "image", "model_id": None, "options": body["options"], "prompt_bytes": 40}
+        {
+            "kind": "image",
+            "model_id": None,
+            "options": body["options"],
+            "prompt_bytes": 40,
+            "conversation_id": body["conversation_id"],
+        }
     ]
     assert services.reserves == [
         {

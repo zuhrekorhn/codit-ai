@@ -153,3 +153,11 @@ async def test_tekrar_gelen_olay_ikinci_kez_sayilmaz(engine: AsyncEngine) -> Non
 @pytest.mark.parametrize("body", MEDIA_EXAMPLES)
 async def test_sozlesmedeki_her_ornek_kaydedilir(engine: AsyncEngine, body: bytes) -> None:
     assert await _process(engine, body) is Outcome.ACK
+
+
+async def test_gorselin_tutari_anahtara_yazilir(engine: AsyncEngine) -> None:
+    key_costs = [{"key_id": str(uuid.uuid4()), "cost": 4_000}]
+
+    record = await _record(engine, _event("media.completed.v1/valid-image", key_costs=key_costs))
+
+    assert record.key_costs == key_costs

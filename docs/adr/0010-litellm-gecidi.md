@@ -115,6 +115,7 @@ Görsel isteğini `media-jobs` gönderiyor, `model` değil. Metin yalnızca gör
 - LiteLLM'in cevabından işin sonucuna giden tablo tek yerde: `contracts/events/README.md`, "Hata kodları". Örneğin `408` ve `504` `timeout`, istek gittikten sonra kopan bağlantı `interrupted` sayılır, ikisinde de sağlayıcının tahmini ücreti platform giderine yazılır.
 - `model`'deki panelin "Dene" adapter'ı `500`'ü "ücretli olabilir" sayıyor, `media-jobs` ise `provider_error` ve 0 yazıyor. Fark bilinçli: "Dene" yalnızca panelde gösterilir, `billing`'e gitmez. İkisini sözleşme değişikliğiyle birlikte birleştireceğim.
 - 6. adımda kullanıcının yüklediği görseller de `media-jobs`'tan geçecek.
+- Birden fazla anahtar varsa görselin anahtarını `model` seçiyor, `media-jobs` yalnızca dönen model adını kullanıyor (#910). Anahtar reddedilirse o görsel hatayla kapanıyor ve tekrar edilmiyor. `media-jobs` reddi `model`'e bildiriyor, sonraki görsel sıradaki anahtarla gidiyor.
 
 ## Gerçek anahtarlar gelince yapılacaklar
 - Her sağlayıcıda API verisinin model eğitiminde kullanılmadığını ve ne kadar saklandığını kontrol etmek (`docs/ARCHITECTURE.md`, hukuki kontrol listesindeki "sağlayıcı veri ayarları").

@@ -950,9 +950,30 @@ export interface paths {
          *       kullanılır (contracts/events/README.md).
          *
          *     Birim fiyatlı modelde iki tutar da birim fiyatıdır ve token alanları null'dır.
+         *     Sağlayıcının birden fazla anahtarı varsa gateway_model_name isteğin gideceği anahtarı da belirler, key_id o anahtarın kimliğidir. conversation_id gelirse aynı sohbetin görselleri aynı anahtarla gider. Dinlenen anahtar seçilmez. Sağlayıcının bütün anahtarları kapalıysa 422 model_not_available döner.
          *     Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
          */
         post: operations["estimateMediaCost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/media/key-failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Görsel isteğini reddeden anahtarı bildirir (yalnızca media-jobs)
+         * @description Görsel isteğini LiteLLM'e media-jobs gönderir, bu yüzden anahtarın reddedildiğini model kendisi göremez. 401 ve 402'de anahtar bütün modellerde 30 dakika, 403 ve 404'te yalnızca bu modelde 10 dakika dinlenir. Reddedilen görsel tekrar edilmez, sonraki görsel başka bir anahtarla gider. Bildirim ulaşmazsa iş yine kapanır. Tekrar çağrılması zararsızdır.
+         */
+        post: operations["reportMediaKeyFailure"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2060,12 +2081,36 @@ export interface components {
             options: components["schemas"]["ImageOptions"];
             /** @description Metnin UTF-8 bayt sayısı (media-jobs.yaml, JobRequest). Kullanıcıya gösterilen tahminde metin henüz yazılmadığı için gönderilmez. */
             prompt_bytes?: number;
+            /**
+             * Format: uuid
+             * @description İşin sohbeti. Kullanıcıya gösterilen tahminde gönderilmez.
+             */
+            conversation_id?: string | null;
+        };
+        MediaKeyFailure: {
+            /**
+             * Format: uuid
+             * @description MediaCost'taki key_id.
+             */
+            key_id: string;
+            /** @description MediaCost'taki gateway_model_name. */
+            gateway_model_name: string;
+            /**
+             * @description LiteLLM'in döndüğü durum kodu.
+             * @enum {integer}
+             */
+            status: 401 | 402 | 403 | 404;
         };
         MediaCost: {
             /** Format: uuid */
             model_id: string;
-            /** @description LiteLLM'e gönderilecek model adı. */
+            /** @description LiteLLM'e gönderilecek model adı. Anahtarı da belirler. */
             gateway_model_name: string;
+            /**
+             * Format: uuid
+             * @description İsteğin gideceği sağlayıcı anahtarının kimliği. Kaydı olmayan anahtarda null.
+             */
+            key_id: string | null;
             /** @enum {string} */
             kind: "image";
             options: components["schemas"]["ImageOptions"];
@@ -4055,6 +4100,31 @@ export interface operations {
                 };
             };
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    reportMediaKeyFailure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaKeyFailure"];
+            };
+        };
+        responses: {
+            /** @description Bildirim alındı. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     adminListEvalSets: {

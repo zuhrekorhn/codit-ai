@@ -21,7 +21,9 @@ REQUEST_TOKENS = 50
 # Kullanıcıya gösterilen tipik tutar bu kadar giriş token'ı sayar.
 TYPICAL_INPUT_TOKENS = 200
 
-NotAvailableReason = Literal["no_rule", "missing", "inactive", "not_image", "no_price", "no_option"]
+NotAvailableReason = Literal[
+    "no_rule", "missing", "inactive", "not_image", "no_price", "no_option", "no_key"
+]
 
 
 class MediaNotAvailableError(Exception):
@@ -37,6 +39,7 @@ class MediaModel:
     """Tahmin için gereken kadarı: model, şu anki fiyatı ve istenen boyut satırı."""
 
     id: uuid.UUID
+    provider: str
     gateway_model_name: str
     kind: ModelKind
     status: ModelStatus
@@ -57,12 +60,12 @@ class MediaCost:
     typical_input_tokens: int | None
     estimated_cost: int
     typical_cost: int
+    # İsteğin gideceği sağlayıcı anahtarı. Kaydı olmayan anahtarda None.
+    key_id: uuid.UUID | None = None
 
 
-def media_cost(model: MediaModel | None, prompt_bytes: int | None) -> MediaCost:
+def media_cost(model: MediaModel, prompt_bytes: int | None) -> MediaCost:
     """prompt_bytes metnin UTF-8 bayt sayısıdır. Metin henüz yazılmadıysa None, en uzunu sayılır."""
-    if model is None:
-        raise MediaNotAvailableError("missing")
     if model.status != "active":
         raise MediaNotAvailableError("inactive")
     if model.kind != "image":

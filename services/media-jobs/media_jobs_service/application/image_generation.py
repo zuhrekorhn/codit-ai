@@ -27,6 +27,7 @@ from media_jobs_service.ports.file_cipher import FileCipher
 from media_jobs_service.ports.file_store import FileStore
 from media_jobs_service.ports.image_provider import (
     ImageInterruptedError,
+    ImageKeyRefusedError,
     ImageProvider,
     ImageProviderError,
     ImageRejectedError,
@@ -36,6 +37,7 @@ from media_jobs_service.ports.image_provider import (
     ImageUnreadableError,
 )
 from media_jobs_service.ports.job_results import JobResults, NewFile, ResultRejectedError
+from media_jobs_service.ports.key_faults import KeyFaults
 from media_jobs_service.ports.unavailable import UnavailableError
 
 logger = logging.getLogger(__name__)
@@ -77,6 +79,7 @@ class GenerationParts:
     results: JobResults
     store: FileStore
     cipher: FileCipher
+    key_faults: KeyFaults
 
 
 class ImageGeneration:
@@ -99,6 +102,8 @@ class ImageGeneration:
         self._result: ImageResult | None = None
         # Okunamayan cevabın token sayıları. Görsel yok ama ücret alınmıştır.
         self._unreadable = NO_USAGE
+        # Sağlayıcı anahtarı reddettiyse döndüğü durum kodu.
+        self._key_refused: int | None = None
         # Depoya yazma denendiyse nesne var olabilir.
         self._stored = False
         # Sağlayıcı aşaması bitti (görsel geldi, hata ya da hiç çağrılmadı). Kapanış bunu bekler.
@@ -130,6 +135,7 @@ class ImageGeneration:
         generated = await self._generate()
         if not isinstance(generated, ImageResult):
             await self._close(generated, self._unreadable)
+            await self._report_key()
             return
         self._result = generated
         file = await self._store_file(generated.data)
@@ -166,6 +172,9 @@ class ImageGeneration:
                 return await self._parts.provider.generate(request)
         except ImageRejectedError:
             return "rejected"
+        except ImageKeyRefusedError as error:
+            self._key_refused = error.status
+            return "provider_error"
         except ImageProviderError:
             return "provider_error"
         except ImageTimedOutError:
@@ -182,6 +191,13 @@ class ImageGeneration:
             return "interrupted" if self._interrupted else "timeout"
         finally:
             self._timeout = None
+
+    async def _report_key(self) -> None:
+        """Bu iş kapandı, tekrar edilmez. Haber sonraki görseller içindir."""
+        job = self._job
+        if self._key_refused is None or job.key_id is None:
+            return
+        await self._parts.key_faults.report(job.key_id, job.gateway_model_name, self._key_refused)
 
     async def _store_file(self, data: bytes) -> NewFile | None:
         """Dosyayı şifreleyip depoya yazar. Yazamazsa None."""

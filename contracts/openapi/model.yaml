@@ -1735,6 +1735,11 @@ paths:
 
         Birim fiyatlı modelde iki tutar da birim fiyatıdır ve token alanları null'dır.
 
+        Sağlayıcının birden fazla anahtarı varsa gateway_model_name isteğin gideceği anahtarı da
+        belirler, key_id o anahtarın kimliğidir. conversation_id gelirse aynı sohbetin görselleri
+        aynı anahtarla gider. Dinlenen anahtar seçilmez. Sağlayıcının bütün anahtarları kapalıysa
+        422 model_not_available döner.
+
         Bu uç hiçbir şey kaydetmez, tekrar çağrılması zararsızdır.
       security: [{ serviceBearer: [] }]
       requestBody:
@@ -1752,6 +1757,27 @@ paths:
           description: Alanlar geçersiz (validation_failed) ya da model kullanılamıyor (model_not_available).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /internal/media/key-failures:
+    post:
+      operationId: reportMediaKeyFailure
+      summary: Görsel isteğini reddeden anahtarı bildirir (yalnızca media-jobs)
+      description: >
+        Görsel isteğini LiteLLM'e media-jobs gönderir, bu yüzden anahtarın reddedildiğini model
+        kendisi göremez. 401 ve 402'de anahtar bütün modellerde 30 dakika, 403 ve 404'te yalnızca
+        bu modelde 10 dakika dinlenir. Reddedilen görsel tekrar edilmez, sonraki görsel başka bir
+        anahtarla gider. Bildirim ulaşmazsa iş yine kapanır. Tekrar çağrılması zararsızdır.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MediaKeyFailure" }
+      responses:
+        "204": { description: Bildirim alındı. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
   /v1/admin/eval-sets:
     get:
@@ -3077,16 +3103,30 @@ components:
           description: >
             Metnin UTF-8 bayt sayısı (media-jobs.yaml, JobRequest). Kullanıcıya gösterilen
             tahminde metin henüz yazılmadığı için gönderilmez.
+        conversation_id:
+          type: [string, "null"]
+          format: uuid
+          description: İşin sohbeti. Kullanıcıya gösterilen tahminde gönderilmez.
+
+    MediaKeyFailure:
+      type: object
+      additionalProperties: false
+      required: [key_id, gateway_model_name, status]
+      properties:
+        key_id: { type: string, format: uuid, description: MediaCost'taki key_id. }
+        gateway_model_name: { type: string, minLength: 1, description: MediaCost'taki gateway_model_name. }
+        status: { type: integer, enum: [401, 402, 403, 404], description: LiteLLM'in döndüğü durum kodu. }
 
     MediaCost:
       type: object
       required:
-        [model_id, gateway_model_name, kind, options, size, width, height, pricing,
+        [model_id, gateway_model_name, key_id, kind, options, size, width, height, pricing,
          input_per_mtok, output_per_mtok, unit, unit_price, expected_output_tokens, measured,
          estimated_input_tokens, typical_input_tokens, estimated_cost, typical_cost]
       properties:
         model_id: { type: string, format: uuid }
-        gateway_model_name: { type: string, description: LiteLLM'e gönderilecek model adı. }
+        gateway_model_name: { type: string, description: LiteLLM'e gönderilecek model adı. Anahtarı da belirler. }
+        key_id: { type: [string, "null"], format: uuid, description: İsteğin gideceği sağlayıcı anahtarının kimliği. Kaydı olmayan anahtarda null. }
         kind: { type: string, enum: [image] }
         options: { $ref: "common.yaml#/components/schemas/ImageOptions" }
         size: { type: string, description: "Sağlayıcıya gönderilecek boyut, ör. 1024x1024." }

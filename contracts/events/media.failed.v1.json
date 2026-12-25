@@ -41,6 +41,7 @@
         "cost": { "type": "integer", "minimum": 0, "description": "Sağlayıcının aldığı bilinen ücret, USD mikro-cent. Ör. görsel üretildi ama kaydedilemedi (save_failed). Kullanıcıdan alınmaz, platformun kaybıdır." },
         "platform_cost": { "type": "integer", "minimum": 0, "description": "Sağlayıcının almış olabileceği tahmini ücret, USD mikro-cent. cost'a eklenir, aynı tutar ikisinde birden yazılmaz. Kullanıcıdan alınmaz." },
         "cost_notes": { "$ref": "media.completed.v1.json#/$defs/cost_notes" },
+        "key_costs": { "type": "array", "items": { "type": "object", "required": ["key_id", "cost"], "properties": { "key_id": { "type": "string", "format": "uuid", "description": "model servisindeki anahtarın kimliği. Anahtarın kendisi değildir." }, "cost": { "type": "integer", "minimum": 0 } } }, "description": "cost ile platform_cost'un toplamı, isteğin gittiği sağlayıcı anahtarlarına bölünmüş. Görsel isteği tek anahtarla gider, listede en çok bir anahtar olur. Kaydı olmayan anahtarın payı listede yer almaz. Anahtar bilinmiyorsa ya da tutar 0 ise alan yoktur. Eski olaylarda da yoktur." },
         "latency_ms": { "type": ["integer", "null"], "minimum": 0, "description": "Sağlayıcıya istekten hataya kadar geçen süre. İş hiç başlamadıysa null." }
       },
       "allOf": [

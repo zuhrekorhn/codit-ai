@@ -68,6 +68,8 @@ class Job:
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
+    # İsteğin gittiği sağlayıcı anahtarının model'deki kimliği. Bilinmiyorsa None.
+    key_id: uuid.UUID | None = None
 
     @property
     def is_open(self) -> bool:

@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from media_jobs_service.ports.image_provider import (
     ImageInterruptedError,
+    ImageKeyRefusedError,
     ImageProviderError,
     ImageRejectedError,
     ImageRequest,
@@ -44,8 +45,8 @@ PATH = "/v1/images/generations"
 # işin son tarihinden uzundur, uygulamanın sayacından önce dolmaz (test_time_budget.py).
 READ_SECONDS = 300.0
 
-# Anahtar ya da model adı yanlış: ayar hatasıdır, her işi düşürür.
-_MISCONFIGURED = frozenset({401, 403, 404})
+# Anahtar çalışmıyor ya da bu modeli açmıyor. Admin'in bakması gerekir.
+_KEY_REFUSED = frozenset({401, 402, 403, 404})
 # LiteLLM ya da sağlayıcı bekleme süresinin dolduğunu söyledi. Ücret alınmış olabilir.
 _TIMED_OUT = frozenset({408, 504})
 _REJECTED_TYPE = "image_generation_user_error"
@@ -223,12 +224,14 @@ def _error(answer: _Answer) -> Exception:
         case "save_failed":
             return ImageUnreadableError(answer.input_tokens, answer.output_tokens)
         case _:
+            if answer.status in _KEY_REFUSED:
+                return ImageKeyRefusedError(answer.status)
             # Sabit bir sebep: durum kodu ya da ağ hatasının sınıfı. Sağlayıcının metni değil.
             return ImageProviderError(answer.error_type or f"status {answer.status}")
 
 
 def _log(answer: _Answer, started: float) -> None:
-    if answer.status in _MISCONFIGURED:
+    if answer.status in _KEY_REFUSED:
         level = logging.ERROR
     elif answer.outcome == "image":
         level = logging.INFO

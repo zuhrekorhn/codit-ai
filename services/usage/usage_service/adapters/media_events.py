@@ -9,8 +9,9 @@ import uuid
 from typing import Annotated, Literal
 
 from codit_platform.consumer import Event
-from pydantic import BaseModel, Field
+from pydantic import Field
 
+from usage_service.adapters.key_costs import KeyCostFields
 from usage_service.adapters.payload import parse_payload
 from usage_service.domain.cost import split_cost
 from usage_service.domain.usage_record import Unit, UsageRecord
@@ -21,7 +22,7 @@ logger = logging.getLogger(__name__)
 Amount = Annotated[int, Field(ge=0, strict=True)]
 
 
-class _Job(BaseModel):
+class _Job(KeyCostFields):
     job_id: uuid.UUID
     workspace_id: uuid.UUID
     user_id: uuid.UUID
@@ -70,6 +71,7 @@ def to_usage_record(event: Event) -> UsageRecord:
         platform_cost=cost.platform,
         estimated_cost=cost.estimated,
         cost_notes=job.cost_notes,
+        key_costs=job.split(),
         latency_ms=job.latency_ms,
         # Görselde modeli kurallar seçmez, yedeğe de geçilmez.
         selection_mode=None,

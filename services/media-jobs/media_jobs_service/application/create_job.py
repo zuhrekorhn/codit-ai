@@ -87,7 +87,10 @@ class CreateJob:
             raise UnavailableError("open_jobs")
         async with asyncio.timeout_at(network_deadline):
             cost = await self._costs.estimate(
-                request.model_id, request.options, request.prompt_bytes
+                request.model_id,
+                request.options,
+                request.prompt_bytes,
+                request.conversation_id,
             )
         opened = await self._jobs.open_reserving(request, cost, MAX_DURATION_SECONDS)
         if isinstance(opened, Cancelled):

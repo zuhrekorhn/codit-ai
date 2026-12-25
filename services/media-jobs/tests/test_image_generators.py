@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from media_fakes import FakeImageProvider
+from media_fakes import FakeImageProvider, FakeKeyFaults
 from pydantic import SecretStr
 
 from media_jobs_service.adapters.file_cipher import AesFileCipher
@@ -112,7 +112,7 @@ class _Store:
 
 def _generators(provider: Any, store: _Store | None = None) -> tuple[ImageGenerators, _Results]:
     results = _Results()
-    parts = GenerationParts(provider, results, store or _Store(), CIPHER)
+    parts = GenerationParts(provider, results, store or _Store(), CIPHER, FakeKeyFaults())
     return ImageGenerators(parts, LIMITS), results
 
 

@@ -12,7 +12,7 @@ from media_jobs_service.domain.job import ErrorCode, Job
 
 def _common(job: Job, amounts: Amounts) -> dict[str, Any]:
     price = job.price
-    return {
+    return _key_costs(job, amounts) | {
         "job_id": str(job.id),
         "message_id": str(job.message_id),
         "conversation_id": str(job.conversation_id),
@@ -34,6 +34,14 @@ def _common(job: Job, amounts: Amounts) -> dict[str, Any]:
         "platform_cost": amounts.platform_cost,
         "cost_notes": list(amounts.cost_notes),
     }
+
+
+def _key_costs(job: Job, amounts: Amounts) -> dict[str, Any]:
+    """Tutarın anahtara yazılan hali. Anahtar bilinmiyorsa ya da tutar 0 ise alan yoktur."""
+    total = amounts.cost + amounts.platform_cost
+    if job.key_id is None or total == 0:
+        return {}
+    return {"key_costs": [{"key_id": str(job.key_id), "cost": total}]}
 
 
 def completed_payload(

@@ -19,7 +19,7 @@ from media_jobs_service.adapters.billing_quotes import BillingQuotes
 from media_jobs_service.adapters.billing_reservations import BillingReservations
 from media_jobs_service.adapters.file_cipher import AesFileCipher
 from media_jobs_service.adapters.litellm_images import LiteLLMImages
-from media_jobs_service.adapters.model_media_costs import ModelMediaCosts
+from media_jobs_service.adapters.model_media_costs import ModelKeyFaults, ModelMediaCosts
 from media_jobs_service.adapters.s3_file_store import S3FileStore, storage_client
 from media_jobs_service.adapters.sql_job_results import SqlJobResults
 from media_jobs_service.adapters.sql_jobs import SqlJobs
@@ -128,6 +128,7 @@ def create_app(
             SqlJobResults(engine),
             files,
             cipher,
+            ModelKeyFaults(model),
         ),
         GeneratorLimits(max_running=settings.max_running),
     )
