@@ -1,10 +1,10 @@
-// Sağlayıcı ekleme, anahtar değiştirme ve kaldırma testleri. Giden istek taklit edilir.
+// Sağlayıcı ekleme ve kaldırma testleri. Giden istek taklit edilir.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { model } from "@/test/models";
 
-import { AddProvider, ProviderKey } from "./provider-key";
+import { AddProvider, RemoveProvider } from "./provider-key";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -35,9 +35,9 @@ function openAdd() {
   fireEvent.click(screen.getByRole("button", { name: "Sağlayıcı ekle" }));
 }
 
-function openKey(button: string) {
-  render(<ProviderKey provider="openai" isConnected models={MODELS} />);
-  fireEvent.click(screen.getByRole("button", { name: button }));
+function openRemove() {
+  render(<RemoveProvider provider="openai" models={MODELS} />);
+  fireEvent.click(screen.getByRole("button", { name: "Sağlayıcıyı kaldır" }));
 }
 
 function save(key = KEY) {
@@ -77,14 +77,14 @@ test("anahtara benzemeyen metin gönderilmez", () => {
 });
 
 test.each([
-  [422, "provider_key_rejected", /OpenAI bu anahtarı kabul etmedi, kaydedilmedi/],
+  [422, "provider_key_rejected", /Anthropic bu anahtarı kabul etmedi, kaydedilmedi/],
   [422, "validation_failed", /API anahtarına benzemiyor/],
-  [503, "provider_unreachable", /OpenAI şu an cevap vermiyor/],
+  [503, "provider_unreachable", /Anthropic şu an cevap vermiyor/],
   [503, "service_unavailable", /anahtar kaydedilmiş olabilir/],
   [401, "unauthenticated", /Oturumun bitmiş/],
 ])("%i %s kendi nedenini yazar", async (status, code, expected) => {
   send.mockResolvedValue(problem(status, code));
-  openKey("Anahtarı değiştir");
+  openAdd();
   save();
 
   await waitFor(() => expect(text()).toMatch(expected));
@@ -92,7 +92,7 @@ test.each([
 
 test("kaldırmadan önce kapanacak modeller yazar, sonra anahtarı iptal etmeyi hatırlatır", async () => {
   send.mockResolvedValue(Response.json({ changed: ["m1"], skipped: [] }));
-  openKey("Sağlayıcıyı kaldır");
+  openRemove();
   expect(
     dialog()
       .getAllByRole("listitem")
@@ -109,7 +109,7 @@ test("kaldırmadan önce kapanacak modeller yazar, sonra anahtarı iptal etmeyi 
 test("kuralda kullanılan modeli olan sağlayıcı kaldırılmaz, kural yazar", async () => {
   const models = [{ model_id: "m1", used_in_rules: ["default"] }];
   send.mockResolvedValue(problem(409, "provider_in_use", { models }));
-  openKey("Sağlayıcıyı kaldır");
+  openRemove();
   press("Kaldır");
 
   await waitFor(() => expect(text()).toMatch(/Terra \(Otomatik seçim\)/));
@@ -117,7 +117,7 @@ test("kuralda kullanılan modeli olan sağlayıcı kaldırılmaz, kural yazar", 
 
 test("kaldırmanın sonucu gelmezse yarım kalmış olabileceği yazar", async () => {
   send.mockResolvedValue(problem(503, "service_unavailable"));
-  openKey("Sağlayıcıyı kaldır");
+  openRemove();
   press("Kaldır");
 
   await waitFor(() => expect(text()).toMatch(/anahtar silinmemiş olabilir/));

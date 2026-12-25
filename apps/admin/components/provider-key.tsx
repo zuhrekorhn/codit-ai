@@ -1,6 +1,6 @@
 "use client";
 
-// Sağlayıcı ekleme, anahtarını değiştirme ve sağlayıcıyı kaldırma düğmeleri.
+// Sağlayıcı ekleme ve kaldırma düğmeleri. Tek tek anahtarlar provider-keys.tsx'te.
 import { Plus } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -55,63 +55,33 @@ export function AddProvider({ providers }: { providers: KeyProvider[] }) {
   );
 }
 
-type KeyProps = { provider: KeyProvider; isConnected: boolean; models: AdminModel[] };
-
-export function ProviderKey({ provider, isConnected, models }: KeyProps) {
+export function RemoveProvider({
+  provider,
+  models,
+}: {
+  provider: KeyProvider;
+  models: AdminModel[];
+}) {
   const groupRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState<"key" | "remove" | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const name = PROVIDER_TEXT[provider];
   const active = models.filter(({ status }) => status === "active");
-  const shared = {
-    onClose: () => setOpen(null),
-    returnFocus: (isDone: boolean) => (isDone ? groupRef.current : openerRef.current),
-  };
-  const opener = (text: string, target: "key" | "remove") => (
-    <Button
-      variant={isConnected ? "outline" : "default"}
-      onClick={(event) => {
-        openerRef.current = event.currentTarget;
-        setOpen(target);
-      }}
-    >
-      {text}
-    </Button>
-  );
   return (
-    <div ref={groupRef} tabIndex={-1} className="flex flex-wrap gap-2 outline-none">
-      {opener(isConnected ? "Anahtarı değiştir" : "Anahtar ekle", "key")}
-      {isConnected && opener("Sağlayıcıyı kaldır", "remove")}
-      {open === "key" && (
+    <div ref={groupRef} tabIndex={-1} className="outline-none">
+      <Button ref={openerRef} variant="outline" onClick={() => setIsOpen(true)}>
+        Sağlayıcıyı kaldır
+      </Button>
+      {isOpen && (
         <OperationDialog
-          {...shared}
-          title={`${name} anahtarı`}
-          description={
-            isConnected
-              ? "Yeni anahtar önce ücretsiz bir istekle denenir. Kabul edilmezse bugünkü anahtar kullanılmaya devam eder."
-              : "Anahtar önce ücretsiz bir istekle denenir. Şifreli saklanır ve bir daha gösterilmez."
-          }
-          submitText="Dene ve kaydet"
-          read={readKey}
-          send={saveKey}
-        >
-          {(errors) => (
-            <>
-              <input type="hidden" name="provider" value={provider} />
-              <KeyField error={errors.api_key} />
-            </>
-          )}
-        </OperationDialog>
-      )}
-      {open === "remove" && (
-        <OperationDialog
-          {...shared}
           title={`${name} kaldırılsın mı?`}
-          description={`${name} anahtarı silinir ve modelleri çalışmaz. Modeller, fiyatlar ve kullanım kayıtları silinmez. Yeniden eklemek için anahtarı tekrar girmen gerekir.`}
+          description={`${name} için kayıtlı bütün anahtarlar silinir ve modelleri çalışmaz. Modeller, fiyatlar ve kullanım kayıtları silinmez. Yeniden eklemek için anahtarı tekrar girmen gerekir.`}
           submitText="Kaldır"
           isDestructive
           read={() => ({ request: provider })}
           send={(target) => removeKey(target, models)}
+          onClose={() => setIsOpen(false)}
+          returnFocus={(isDone) => (isDone ? groupRef.current : openerRef.current)}
         >
           {() =>
             active.length > 0 && (
@@ -131,7 +101,7 @@ export function ProviderKey({ provider, isConnected, models }: KeyProps) {
   );
 }
 
-const KeyField = ({ error }: { error?: string }) => (
+export const KeyField = ({ error }: { error?: string }) => (
   <TextField
     name="api_key"
     label="API anahtarı"
