@@ -14,6 +14,8 @@ AUDIT_TOPICS = {
         "provider.key_opened",
         "provider.key_closed",
         "provider.key_removed",
+        "provider.key_model_opened",
+        "provider.key_model_closed",
         "provider.key_change_failed",
     ),
     "prices": ("model.price_created", "model.price_deleted", "model.price_rejected"),

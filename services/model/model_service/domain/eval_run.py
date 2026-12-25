@@ -152,6 +152,15 @@ class EvalAnswer:
 
 
 @dataclass(frozen=True)
+class AskedModel:
+    """Anahtarı seçilecek model (application/choose_key.py)."""
+
+    id: uuid.UUID
+    provider: str
+    gateway_model_name: str
+
+
+@dataclass(frozen=True)
 class EvalJob:
     """Worker'ın yürüteceği sınav, başladığı andaki koşullarıyla."""
 
@@ -169,6 +178,10 @@ class EvalJob:
     max_cost: int
     # Durdurulmuş sınav yalnızca yarım kalan soruları kapatmak için açılır.
     running: bool
+
+    @property
+    def model(self) -> AskedModel:
+        return AskedModel(self.model_id, self.provider, self.gateway_model_name)
 
 
 @dataclass(frozen=True)

@@ -116,7 +116,7 @@ class RunEvals:
                 return
             # Bütün sorular aynı anahtarla sorulur. Anahtar çalışmazsa sınav biter, yenisi
             # sıradaki anahtarla başlar.
-            key = await self._keys.first(job)
+            key = await self._keys.first(job.model)
             if key is None:
                 logger.error("eval.no_key", extra={"run_id": str(run_id)})
                 await self._queue.finish(run_id, "failed")

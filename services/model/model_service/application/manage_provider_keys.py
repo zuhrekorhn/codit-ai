@@ -6,13 +6,19 @@ değişikliğin kaydı kalır. Değişiklik başarısız olursa ayrıca o da yaz
 """
 
 import uuid
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from datetime import UTC, datetime
 
 from model_service.application.manage_models import ManageModels
 from model_service.domain.known_model import bare_name
-from model_service.domain.managed_model import Actor, InvalidFieldError, ManagedModel
+from model_service.domain.managed_model import (
+    Actor,
+    InvalidFieldError,
+    ManagedModel,
+    ModelNotFoundError,
+)
 from model_service.domain.provider_change import (
+    ModelNotOpenedError,
     ModelsWouldCloseError,
     ProviderChange,
     only_opened_by,
@@ -21,6 +27,7 @@ from model_service.domain.provider_key import (
     KEY_PROVIDERS,
     KEY_SLOTS,
     MAX_NAME_LENGTH,
+    KeyAccess,
     KeyChanges,
     KeyProvider,
     KeySlot,
@@ -182,25 +189,67 @@ class ManageProviderKeys:
         )
         return await self._one(provider)
 
-    async def models_of(self, provider: KeyProvider) -> list[tuple[uuid.UUID, list[uuid.UUID]]]:
-        """Her anahtarın açtığı katalog modelleri."""
+    async def models_of(self, provider: KeyProvider) -> list[KeyAccess]:
+        """Her anahtarın açtığı ve yöneticinin orada kapattığı katalog modelleri."""
         found = await self._found(provider)
         opened = await self._key_models.opened()
+        closed = await self._names.closed_models()
         models = await self._catalog(provider)
         return [
-            (
+            KeyAccess(
                 key.id,
-                [
-                    model.id
-                    for model in models
-                    if bare_name(model.gateway_model_name) in opened.get(slot, ())
-                ],
+                tuple(model.id for model in models if _opens(opened.get(slot, ()), model)),
+                tuple(model.id for model in models if model.id in closed.get(key.id, ())),
             )
             for slot, key in found.items()
         ]
 
+    async def set_model(
+        self,
+        actor: Actor,
+        provider: KeyProvider,
+        key_id: uuid.UUID,
+        model_id: uuid.UUID,
+        *,
+        is_open: bool,
+        close_models: bool,
+    ) -> None:
+        """Modeli yalnızca bu anahtarda açar ya da kapatır. Diğer anahtarlar değişmez."""
+        found = await self._found(provider)
+        slot = _slot_of(key_id, found)
+        model = next((one for one in await self._catalog(provider) if one.id == model_id), None)
+        if model is None:
+            raise ModelNotFoundError
+        closed = await self._names.closed_models()
+        if is_open == (model_id not in closed.get(key_id, ())):
+            return
+        if not is_open:
+            await self._close_lost(actor, slot, found, [model], close_models=close_models)
+        elif not _opens((await self._key_models.opened()).get(slot, ()), model):
+            raise ModelNotOpenedError
+        await self._recorded(
+            actor,
+            provider,
+            "provider.key_model_opened" if is_open else "provider.key_model_closed",
+            lambda: self._names.set_model_open(key_id, model_id, is_open=is_open),
+            found[slot].name,
+            model.display_name,
+        )
+
     async def _close_models_of(
         self, actor: Actor, slot: KeySlot, found: Mapping[KeySlot, SavedKey], *, close_models: bool
+    ) -> None:
+        models = await self._catalog(slot.provider)
+        await self._close_lost(actor, slot, found, models, close_models=close_models)
+
+    async def _close_lost(
+        self,
+        actor: Actor,
+        slot: KeySlot,
+        found: Mapping[KeySlot, SavedKey],
+        models: list[ManagedModel],
+        *,
+        close_models: bool,
     ) -> None:
         """Bu anahtar olmadan çalışmayacak modelleri kapatır, onay yoksa hata fırlatır."""
         opened = await self._key_models.opened()
@@ -208,7 +257,8 @@ class ManageProviderKeys:
             found[slot].id,
             [key.id for key in found.values() if key.is_active],
             {key.id: opened.get(other, frozenset()) for other, key in found.items()},
-            await self._catalog(slot.provider),
+            await self._names.closed_models(),
+            models,
         )
         if lost and not close_models:
             raise ModelsWouldCloseError(lost)
@@ -234,13 +284,20 @@ class ManageProviderKeys:
         action: KeyAction,
         change: Callable[[], Awaitable[None]],
         key_name: str | None = None,
+        model_name: str | None = None,
     ) -> None:
-        await self._history.record(actor, provider, action, key_name)
+        await self._history.record(actor, provider, action, key_name, model_name)
         try:
             await change()
         except Exception:
-            await self._history.record(actor, provider, "provider.key_change_failed", key_name)
+            await self._history.record(
+                actor, provider, "provider.key_change_failed", key_name, model_name
+            )
             raise
+
+
+def _opens(names: Collection[str], model: ManagedModel) -> bool:
+    return bare_name(model.gateway_model_name) in names
 
 
 def _connection(provider: KeyProvider, found: Mapping[KeySlot, SavedKey]) -> ProviderConnection:

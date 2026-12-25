@@ -48,7 +48,8 @@ info:
     sağlayıcı girilen API anahtarını kabul etmedi), provider_unreachable (503, sağlayıcıya
     sorulamadığı için anahtar kaydedilmedi), provider_keys_full (409, sağlayıcının üç anahtarı da
     var), provider_key_name_taken (409, ad başka bir anahtarında kullanılıyor), models_would_close
-    (409, anahtar olmadan çalışmayacak açık modeller var).
+    (409, anahtar olmadan çalışmayacak açık modeller var), model_not_opened (409, sağlayıcı bu
+    modeli bu anahtara açmıyor).
 
     Admin uçları:
     - Kullanıcı token'ı ister ve roles içinde admin arar; yoksa 403.
@@ -660,6 +661,42 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Modeller kapanır (models_would_close) ya da kuralda kullanılıyor (provider_in_use).
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProviderKeyInUseProblem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/admin/providers/{provider}/keys/{key_id}/models/{model_id}:
+    parameters:
+      - { $ref: "#/components/parameters/KeyProviderName" }
+      - { name: key_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: model_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: adminSetProviderKeyModel
+      summary: Modeli yalnızca bu anahtarda açar ya da kapatır (admin)
+      description: >
+        Bir anahtarın açtığı bütün modeller başlangıçta o anahtarda açıktır, yeni eklenen model ve
+        yeni eklenen anahtar da öyle gelir. Model bir anahtarda kapanınca diğerlerinde çalışmaya
+        devam eder, o anahtardaki sohbetler sonraki mesajda modele açık başka bir anahtara geçer.
+
+        Açık bir modeli başka hiçbir anahtar çalıştırmıyorsa ve close_models gönderilmediyse 409
+        models_would_close döner ve hiçbir şey değişmez. close_models true ise model önce
+        kullanıcılara kapanır. Model bir kuralda kullanılıyorsa 409 provider_in_use. Model anahtarda
+        yeniden açılınca kullanıcılara kendiliğinden açılmaz.
+
+        Sağlayıcının bu anahtara açmadığı model açılamaz, 409 model_not_opened döner. Zaten istenen
+        durumdaysa hiçbir şey değişmez. Denetim kaydına provider.key_model_opened ya da
+        key_model_closed yazılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProviderKeyModelChange" } } }
+      responses:
+        "204": { description: Kaydedildi. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Model kapanır (models_would_close, provider_in_use) ya da anahtar onu açmıyor (model_not_opened).
           content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProviderKeyInUseProblem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
@@ -2520,6 +2557,14 @@ components:
         is_active: { type: boolean }
         close_models: { type: boolean, default: false, description: Bu anahtar olmadan çalışmayacak modeller de kapansın. }
 
+    ProviderKeyModelChange:
+      type: object
+      additionalProperties: false
+      required: [is_open]
+      properties:
+        is_open: { type: boolean }
+        close_models: { type: boolean, default: false, description: Modeli çalıştıran başka anahtar kalmıyorsa model kullanıcılara da kapansın. }
+
     ProviderKeyModelsList:
       type: object
       required: [items]
@@ -2528,10 +2573,11 @@ components:
           type: array
           items:
             type: object
-            required: [key_id, model_ids]
+            required: [key_id, model_ids, closed_model_ids]
             properties:
               key_id: { type: string, format: uuid }
               model_ids: { type: array, items: { type: string, format: uuid }, description: Katalogdaki modeller. Kapalı olanlar da vardır. }
+              closed_model_ids: { type: array, items: { type: string, format: uuid }, description: Yöneticinin yalnızca bu anahtarda kapattığı modeller. }
 
     ProviderKeyInUseProblem:
       description: models_would_close ve provider_in_use hatasında etkilenen modelleri de taşır.

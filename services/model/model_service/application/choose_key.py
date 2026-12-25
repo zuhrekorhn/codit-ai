@@ -23,6 +23,9 @@ class CalledModel(Protocol):
     """Anahtarı seçilecek model."""
 
     @property
+    def id(self) -> uuid.UUID: ...
+
+    @property
     def provider(self) -> str: ...
 
     @property
@@ -37,9 +40,9 @@ class KeyChooser:
     async def routes(
         self, model: CalledModel, conversation_id: uuid.UUID | None = None
     ) -> tuple[KeyRoute, ...]:
-        """Denenecek anahtarlar, sırasıyla. Boşsa sağlayıcının bütün anahtarları kapalıdır."""
+        """Denenecek anahtarlar, sırasıyla. Boşsa hiçbir anahtar bu modele açık değildir."""
         provider = next((name for name in KEY_PROVIDERS if name == model.provider), None)
-        saved = {} if provider is None else await self._keys.live(provider)
+        saved = {} if provider is None else await self._keys.live(provider, model.id)
         if not saved:
             # Anahtar listesi henüz hiç açılmamış olabilir. İlk yuva model adını değiştirmez.
             return (KeyRoute(None, model.gateway_model_name),)

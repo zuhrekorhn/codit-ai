@@ -22,6 +22,10 @@ class ProviderInUseError(Exception):
         self.models = models
 
 
+class ModelNotOpenedError(Exception):
+    """Sağlayıcı bu modeli bu anahtara açmıyor, model orada kullanılamaz."""
+
+
 class ModelsWouldCloseError(Exception):
     """Anahtar kapanırsa bu modeller çalışmaz. Yönetici onaylamadan hiçbir şey değişmez."""
 
@@ -68,22 +72,27 @@ def only_opened_by(
     key_id: uuid.UUID,
     active_keys: Collection[uuid.UUID],
     opened: Mapping[uuid.UUID, Collection[str]],
+    closed: Mapping[uuid.UUID, Collection[uuid.UUID]],
     models: Sequence[ManagedModel],
 ) -> tuple[ManagedModel, ...]:
     """Bu anahtar kapanınca çalışmayacak açık modeller.
 
-    opened her anahtarın açtığı modellerin öneksiz adlarıdır. Bu anahtarın listesi okunamadıysa
+    opened her anahtarın açtığı modellerin öneksiz adlarıdır. closed yöneticinin o anahtarda
+    kapattığı modellerdir, onlar orada zaten çalışmaz. Bu anahtarın listesi okunamadıysa
     başka anahtarın açtığı görülmeyen her model sayılır, yönetici uyarısız kalmaz.
     """
     if key_id not in active_keys:
         return ()
-    active = [model for model in models if model.status == "active"]
     others = [other for other in active_keys if other != key_id]
-    still_open = {name for other in others for name in opened.get(other, ())}
     mine = opened.get(key_id, ()) if others else ()
-    return tuple(
-        model
-        for model in active
-        if (name := bare_name(model.gateway_model_name)) not in still_open
-        and (not mine or name in mine)
-    )
+
+    def lost(model: ManagedModel) -> bool:
+        name = bare_name(model.gateway_model_name)
+        if model.id in closed.get(key_id, ()) or (mine and name not in mine):
+            return False
+        return not any(
+            name in opened.get(other, ()) and model.id not in closed.get(other, ())
+            for other in others
+        )
+
+    return tuple(model for model in models if model.status == "active" and lost(model))

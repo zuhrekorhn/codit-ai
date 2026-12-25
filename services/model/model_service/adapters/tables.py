@@ -106,6 +106,16 @@ provider_keys = Table(
     Index(None, "provider", "slot", unique=True, postgresql_where=text("removed_at IS NULL")),
 )
 
+# Yöneticinin bir anahtarda kapattığı modeller. Yalnızca kapatılanlar yazılır, böylece yeni eklenen
+# model ve yeni eklenen anahtar kendiliğinden açık gelir.
+provider_key_closed_models = Table(
+    "tbl_provider_key_closed_models",
+    metadata,
+    Column("key_id", UUID(as_uuid=True), ForeignKey("tbl_provider_keys.id"), primary_key=True),
+    Column("model_id", UUID(as_uuid=True), ForeignKey("tbl_models.id"), primary_key=True),
+    _timestamp("created_at"),
+)
+
 # Görsel modelinin boyut tablosu (domain/image_options.py). kind sütunu yalnızca FK içindir:
 # (model_id, kind) tbl_models'teki (id, kind) çiftini gösterir, kind de hep image'dır. Böylece
 # metin ya da video modeline satır yazılamaz.

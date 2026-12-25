@@ -20,6 +20,8 @@ erDiagram
     tbl_models ||--o{ tbl_model_price_changes : "listedeki değişiklikler"
     tbl_model_prices |o--o{ tbl_model_price_changes : "eski ve yeni fiyat"
     tbl_models ||--o{ tbl_model_image_options : "boyut tablosu"
+    tbl_models ||--o{ tbl_provider_key_closed_models : "anahtarda kapalı"
+    tbl_provider_keys ||--o{ tbl_provider_key_closed_models : "kapattığı modeller"
     tbl_models ||--o{ tbl_routing_rules : "birinci tercih"
     tbl_models |o--o{ tbl_routing_rules : "yedek"
     tbl_models ||--o{ tbl_eval_runs : "test edilir"
@@ -506,6 +508,18 @@ Bir sağlayıcının en çok üç anahtarı olur ([ADR 0010](../../docs/adr/0010
 - Bir yuvada aynı anda tek anahtar durur (`removed_at` boş olanlar için kısmi UNIQUE).
 - Satır silinmez. Aynı yuvaya giren yeni anahtar yeni bir kimlik alır, iki hesabın harcaması birbirine karışmaz.
 - Hangi yuvanın dolu olduğunun asıl kaydı LiteLLM'dedir. Panel listeyi açınca bu tablo ona uydurulur. Adı olmayan anahtara "Anahtar 1" gibi bir ad verilir.
+
+### `tbl_provider_key_closed_models` — anahtarda kapatılan modeller
+
+Yönetici bir modeli yalnızca bir anahtarda kapatabilir (#904). Bu tablo yalnızca kapatılanları tutar. Böylece yeni eklenen model ve yeni eklenen anahtar kendiliğinden açık gelir.
+
+| Sütun | Tür | Açıklama |
+| --- | --- | --- |
+| `key_id` | uuid | `tbl_provider_keys`'teki anahtar. |
+| `model_id` | uuid | O anahtarla çağrılmayacak model. |
+| `created_at` | timestamptz | Kapatıldığı zaman. |
+
+- Birincil anahtar `key_id` ile `model_id`'dir. Model anahtarda yeniden açılınca satır silinir, kimin ne yaptığı denetim kaydında kalır.
 
 ### `tbl_audit_logs` — admin denetim kaydı
 
