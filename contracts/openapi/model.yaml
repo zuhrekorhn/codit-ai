@@ -112,18 +112,8 @@ paths:
       description: Test, aktif ve pasif bütün modeller, şu anki fiyatlarıyla. Sorgu parametreleriyle süzülebilir.
       security: [{ userBearer: [] }]
       parameters:
-        - {
-            name: status,
-            in: query,
-            required: false,
-            schema: { type: string, enum: [test, active, inactive] },
-          }
-        - {
-            name: kind,
-            in: query,
-            required: false,
-            schema: { type: string, enum: [text, image, video] },
-          }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [test, active, inactive] } }
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [text, image, video] } }
       responses:
         "200":
           description: Modeller.
@@ -168,76 +158,25 @@ paths:
           application/json:
             schema:
               type: object
-              required:
-                [
-                  code,
-                  display_name,
-                  provider,
-                  gateway,
-                  gateway_model_name,
-                  kind,
-                  capabilities,
-                  context_window,
-                  max_output_tokens,
-                  price,
-                ]
+              required: [code, display_name, provider, gateway, gateway_model_name, kind, capabilities, context_window, max_output_tokens, price]
               properties:
-                code:
-                  {
-                    type: string,
-                    pattern: "^[a-z0-9][a-z0-9-]*$",
-                    maxLength: 64,
-                    description: Sabit ad; sonradan değişmez.,
-                  }
+                code: { type: string, pattern: "^[a-z0-9][a-z0-9-]*$", maxLength: 64, description: Sabit ad; sonradan değişmez. }
                 display_name: { type: string, minLength: 1, maxLength: 100 }
-                provider:
-                  {
-                    type: string,
-                    enum: [anthropic, openai, google, deepseek, fal, fake],
-                    description: "`fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir.",
-                  }
+                provider: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake], description: "`fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir." }
                 gateway: { type: string, enum: [litellm, fal] }
                 gateway_model_name: { type: string, minLength: 1 }
                 kind: { type: string, enum: [text, image, video] }
                 capabilities: { type: array, items: { type: string }, uniqueItems: true }
-                context_window:
-                  {
-                    type: [integer, "null"],
-                    minimum: 1,
-                    maximum: 2147483647,
-                    description: "Metin modelinde zorunlu, diğerlerinde null.",
-                  }
-                max_output_tokens:
-                  {
-                    type: [integer, "null"],
-                    minimum: 1,
-                    maximum: 2147483647,
-                    description: "Bir cevabın en fazla uzunluğu. Metin modelinde zorunlu, diğerlerinde null.",
-                  }
+                context_window: { type: [integer, "null"], minimum: 1, maximum: 2147483647, description: "Metin modelinde zorunlu, diğerlerinde null." }
+                max_output_tokens: { type: [integer, "null"], minimum: 1, maximum: 2147483647, description: "Bir cevabın en fazla uzunluğu. Metin modelinde zorunlu, diğerlerinde null." }
                 reasoning_effort:
                   description: Gönderilmezse null sayılır.
                   anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
                 price: { $ref: "#/components/schemas/PriceAmounts" }
               allOf:
                 - if: { properties: { kind: { const: text } } }
-                  then:
-                    {
-                      properties:
-                        {
-                          gateway: { const: litellm },
-                          context_window: { type: integer },
-                          max_output_tokens: { type: integer },
-                        },
-                    }
-                  else:
-                    {
-                      properties:
-                        {
-                          context_window: { type: "null" },
-                          max_output_tokens: { type: "null" },
-                          reasoning_effort: { type: "null" },
-                        },
-                    }
+                  then: { properties: { gateway: { const: litellm }, context_window: { type: integer }, max_output_tokens: { type: integer } } }
+                  else: { properties: { context_window: { type: "null" }, max_output_tokens: { type: "null" }, reasoning_effort: { type: "null" } } }
                 - if: { properties: { provider: { const: fal } } }
                   then: { properties: { gateway: { const: fal } } }
       responses:
@@ -248,18 +187,10 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "409":
           description: Aynı code (model_code_taken) ya da aynı geçit adıyla (gateway_model_taken) model var.
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Alanlar geçersiz ya da fiyat modelin türüne uymuyor (kind_mismatch).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/models/{model_id}:
     parameters:
@@ -323,18 +254,10 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Aynı geçit adıyla başka model var (gateway_model_taken).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Alanlar geçersiz ya da alan bu durumda değiştirilemez (field_locked).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/models/{model_id}/activate:
     parameters:
@@ -362,11 +285,7 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "422":
           description: Görsel modelinin boyut tablosu açmaya hazır değil (image_options_incomplete).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "#/components/schemas/ImageOptionsIncompleteProblem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ImageOptionsIncompleteProblem" } } }
 
   /v1/admin/models/{model_id}/image-options:
     parameters:
@@ -419,11 +338,7 @@ paths:
           description: >
             Alanlar geçersiz (validation_failed), model görsel modeli değil ya da satır
             geçide uymuyor (kind_mismatch), tablo eksik ya da ölçülmemiş (image_options_incomplete).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "#/components/schemas/ImageOptionsIncompleteProblem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ImageOptionsIncompleteProblem" } } }
 
   /v1/admin/models/{model_id}/deactivate:
     parameters:
@@ -462,11 +377,7 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Model bir kuralda kullanılıyor (model_in_use).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "#/components/schemas/ModelInUseProblem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ModelInUseProblem" } } }
 
   /v1/admin/known-models:
     get:
@@ -505,12 +416,7 @@ paths:
           in: query
           required: true
           description: Modelin listedeki adı, ör. openai/gpt-6-luna.
-          schema:
-            {
-              type: string,
-              maxLength: 200,
-              pattern: "^(anthropic|openai|gemini|deepseek)/[A-Za-z0-9][A-Za-z0-9._-]*$",
-            }
+          schema: { type: string, maxLength: 200, pattern: "^(anthropic|openai|gemini|deepseek)/[A-Za-z0-9][A-Za-z0-9._-]*$" }
         - name: kind
           in: query
           required: true
@@ -525,8 +431,7 @@ paths:
                 type: object
                 required: [price]
                 properties:
-                  price:
-                    { anyOf: [{ $ref: "#/components/schemas/PriceAmounts" }, { type: "null" }] }
+                  price: { anyOf: [{ $ref: "#/components/schemas/PriceAmounts" }, { type: "null" }] }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
@@ -593,11 +498,7 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Değişiklik ekranda görünenden farklı ya da kapanmış (price_change_outdated).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
   /v1/admin/price-changes/{change_id}/apply:
@@ -622,11 +523,7 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Değişiklik ekranda görünenden farklı ya da kapanmış (price_change_outdated).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
   /v1/admin/price-changes/{change_id}/reject:
@@ -651,11 +548,7 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Değişiklik ekranda görünenden farklı ya da kapanmış (price_change_outdated).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
   /v1/admin/providers:
@@ -673,10 +566,7 @@ paths:
       responses:
         "200":
           description: Dört sağlayıcı, hep aynı sırada.
-          content:
-            {
-              application/json: { schema: { $ref: "#/components/schemas/ProviderConnectionList" } },
-            }
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderConnectionList" } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
@@ -704,24 +594,15 @@ paths:
       responses:
         "201":
           description: Anahtar eklendi. Sağlayıcının bütün anahtarları döner.
-          content:
-            { application/json: { schema: { $ref: "#/components/schemas/ProviderConnection" } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderConnection" } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "409":
           description: Boş yer yok (provider_keys_full), ad kullanılıyor (provider_key_name_taken) ya da anahtar zaten kayıtlı (provider_key_already_saved).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Ad ya da anahtar biçimsiz (validation_failed) ya da sağlayıcı reddetti (provider_key_rejected).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
   /v1/admin/providers/{provider}/keys/{key_id}:
@@ -747,30 +628,20 @@ paths:
       security: [{ userBearer: [] }]
       requestBody:
         required: true
-        content:
-          { application/json: { schema: { $ref: "#/components/schemas/ProviderKeyChanges" } } }
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProviderKeyChanges" } } }
       responses:
         "200":
           description: Sağlayıcının anahtarlarının yeni hali.
-          content:
-            { application/json: { schema: { $ref: "#/components/schemas/ProviderConnection" } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderConnection" } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Ad kullanılıyor (provider_key_name_taken), anahtar başka bir yuvada kayıtlı (provider_key_already_saved) ya da modeller kapanır (models_would_close, provider_in_use).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "#/components/schemas/ProviderKeyInUseProblem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProviderKeyInUseProblem" } } }
         "422":
           description: Alan biçimsiz (validation_failed) ya da sağlayıcı anahtarı reddetti (provider_key_rejected).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
     delete:
       operationId: adminDeleteProviderKey
@@ -782,27 +653,17 @@ paths:
         anahtara geçer.
       security: [{ userBearer: [] }]
       parameters:
-        - {
-            name: close_models,
-            in: query,
-            schema: { type: boolean, default: false },
-            description: Bu anahtar olmadan çalışmayacak modeller de kapansın.,
-          }
+        - { name: close_models, in: query, schema: { type: boolean, default: false }, description: Bu anahtar olmadan çalışmayacak modeller de kapansın. }
       responses:
         "200":
           description: Sağlayıcının kalan anahtarları.
-          content:
-            { application/json: { schema: { $ref: "#/components/schemas/ProviderConnection" } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderConnection" } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Modeller kapanır (models_would_close) ya da kuralda kullanılıyor (provider_in_use).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "#/components/schemas/ProviderKeyInUseProblem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProviderKeyInUseProblem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
@@ -830,8 +691,7 @@ paths:
       security: [{ userBearer: [] }]
       requestBody:
         required: true
-        content:
-          { application/json: { schema: { $ref: "#/components/schemas/ProviderKeyModelChange" } } }
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProviderKeyModelChange" } } }
       responses:
         "204": { description: Kaydedildi. }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
@@ -839,11 +699,7 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Model kapanır (models_would_close, provider_in_use) ya da anahtar onu açmıyor (model_not_opened).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "#/components/schemas/ProviderKeyInUseProblem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProviderKeyInUseProblem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
@@ -861,8 +717,7 @@ paths:
       responses:
         "200":
           description: Sağlayıcının anahtarları, yuva sırasıyla.
-          content:
-            { application/json: { schema: { $ref: "#/components/schemas/ProviderKeyModelsList" } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderKeyModelsList" } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
@@ -894,24 +749,15 @@ paths:
       responses:
         "200":
           description: Anahtar kaydedildi.
-          content:
-            { application/json: { schema: { $ref: "#/components/schemas/ProviderConnection" } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderConnection" } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "409":
           description: Aynı anahtar başka bir yuvada kayıtlı (provider_key_already_saved).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Anahtar biçimsiz (validation_failed) ya da sağlayıcı reddetti (provider_key_rejected).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
     delete:
       operationId: adminRemoveProviderKey
@@ -934,11 +780,7 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "409":
           description: Sağlayıcının modelleri kurallarda kullanılıyor (provider_in_use).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "#/components/schemas/ProviderInUseProblem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProviderInUseProblem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
@@ -966,11 +808,7 @@ paths:
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "409":
           description: Sağlayıcının modelleri kurallarda kullanılıyor (provider_in_use).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "#/components/schemas/ProviderInUseProblem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ProviderInUseProblem" } } }
 
   /v1/admin/providers/{provider}/activate:
     parameters:
@@ -1050,8 +888,7 @@ paths:
                   anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
                 options:
                   description: Denenecek oran ve kalite. Yalnızca görsel modelinde. null ise square, low.
-                  anyOf:
-                    [{ $ref: "common.yaml#/components/schemas/ImageOptions" }, { type: "null" }]
+                  anyOf: [{ $ref: "common.yaml#/components/schemas/ImageOptions" }, { type: "null" }]
       responses:
         "200":
           description: Denemenin sonucu.
@@ -1063,18 +900,10 @@ paths:
           description: >
             Model denenemez (kind_mismatch), ayar geçersiz (validation_failed) ya da görselin
             istenen satırı boyut tablosunda yok (image_options_incomplete).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "#/components/schemas/ImageOptionsIncompleteProblem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/ImageOptionsIncompleteProblem" } } }
         "503":
           description: LiteLLM'e ulaşılamıyor, model denenemedi (service_unavailable).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/models/{model_id}/prices:
     parameters:
@@ -1133,12 +962,7 @@ paths:
                 - $ref: "#/components/schemas/PriceAmounts"
                 - type: object
                   properties:
-                    valid_from:
-                      {
-                        type: string,
-                        format: date-time,
-                        description: Gönderilmezse bir dakika sonrası.,
-                      }
+                    valid_from: { type: string, format: date-time, description: Gönderilmezse bir dakika sonrası. }
       responses:
         "201":
           description: Fiyat eklendi.
@@ -1148,18 +972,10 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Aynı anda başlayan fiyat var (price_exists).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Alanlar geçersiz, başlangıç geçmişte (valid_from_in_past) ya da fiyat türe uymuyor (kind_mismatch).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/models/{model_id}/prices/{price_id}:
     parameters:
@@ -1182,11 +998,7 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Fiyat başlamış (price_already_effective).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/routing-rules:
     get:
@@ -1256,8 +1068,7 @@ paths:
               required: [primary_model_id, fallback_model_id]
               properties:
                 primary_model_id: { type: string, format: uuid }
-                fallback_model_id:
-                  { type: [string, "null"], format: uuid, description: Yedek yoksa null. }
+                fallback_model_id: { type: [string, "null"], format: uuid, description: Yedek yoksa null. }
       responses:
         "200":
           description: Kural değişti.
@@ -1269,11 +1080,7 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422":
           description: Alanlar geçersiz, model yok ya da aktif değil (model_not_active), türler uymuyor (kind_mismatch).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
     delete:
       operationId: adminDeleteRoutingRule
       summary: Kuralı siler (admin)
@@ -1290,11 +1097,7 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: default ve trial kuralları silinemez (rule_required).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/system-prompts:
     get:
@@ -1362,25 +1165,9 @@ paths:
               required: [text, note]
               properties:
                 text: { type: string, minLength: 1, maxLength: 8000 }
-                search_text:
-                  {
-                    type: [string, "null"],
-                    maxLength: 8000,
-                    description: Arama bölümü. Gönderilmezse null sayılır.,
-                  }
-                image_text:
-                  {
-                    type: [string, "null"],
-                    maxLength: 8000,
-                    description: Görsel bölümü. Gönderilmezse null sayılır.,
-                  }
-                note:
-                  {
-                    type: string,
-                    minLength: 1,
-                    maxLength: 500,
-                    description: Metnin neden değiştiği.,
-                  }
+                search_text: { type: [string, "null"], maxLength: 8000, description: Arama bölümü. Gönderilmezse null sayılır. }
+                image_text: { type: [string, "null"], maxLength: 8000, description: Görsel bölümü. Gönderilmezse null sayılır. }
+                note: { type: string, minLength: 1, maxLength: 500, description: Metnin neden değiştiği. }
       responses:
         "201":
           description: Sürüm kaydedildi.
@@ -1389,11 +1176,7 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422":
           description: Alanlar geçersiz (validation_failed) ya da metinlerden biri paya sığmıyor (prompt_too_long).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "#/components/schemas/PromptTooLongProblem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/PromptTooLongProblem" } } }
 
   /v1/admin/system-prompts/{version}:
     parameters:
@@ -1435,11 +1218,7 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Sürüm yayına girmiş, not değişemez (eval_locked).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
   /v1/admin/system-prompts/{version}/publish:
@@ -1469,18 +1248,10 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Sürüm zaten yayında (already_live).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Soru setinin sonucu yazılmamış (eval_missing).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/system-prompts/{version}/try:
     parameters:
@@ -1523,25 +1294,13 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "404":
           description: Sürüm ya da model yok.
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Model metin modeli değil (kind_mismatch), alanlar geçersiz (validation_failed) ya da aylık sınır doldu (eval_budget_exceeded).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503":
           description: LiteLLM'e ulaşılamıyor, sürüm denenemedi (service_unavailable).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/model/audit-logs:
     get:
@@ -1575,8 +1334,7 @@ paths:
                   - type: object
                     required: [items]
                     properties:
-                      items:
-                        { type: array, items: { $ref: "common.yaml#/components/schemas/AuditLog" } }
+                      items: { type: array, items: { $ref: "common.yaml#/components/schemas/AuditLog" } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
@@ -1657,12 +1415,7 @@ paths:
               type: object
               required: [message_id, selection_mode, requested_model_id, messages]
               properties:
-                message_id:
-                  {
-                    type: string,
-                    format: uuid,
-                    description: Üretilecek cevabın kimliği; izleme için.,
-                  }
+                message_id: { type: string, format: uuid, description: Üretilecek cevabın kimliği; izleme için. }
                 selection_mode: { type: string, enum: [auto, manual, trial] }
                 requested_model_id:
                   type: [string, "null"]
@@ -1679,35 +1432,15 @@ paths:
                   format: int64
                   minimum: 0
                   description: Tahminin aşmaması gereken tutar, USD mikro-cent. Boşsa sınır yoktur.
-                web_search:
-                  {
-                    type: boolean,
-                    default: false,
-                    description: "Kullanıcı internette aramayı istiyor mu? Misafirde de gönderilir.",
-                  }
-                task_type:
-                  {
-                    type: [string, "null"],
-                    default: null,
-                    description: Mesajın görev türü. Tanınmayan tür de kabul edilir.,
-                  }
+                web_search: { type: boolean, default: false, description: "Kullanıcı internette aramayı istiyor mu? Misafirde de gönderilir." }
+                task_type: { type: [string, "null"], default: null, description: Mesajın görev türü. Tanınmayan tür de kabul edilir. }
                 earlier_task_types:
                   type: array
                   default: []
                   description: Sohbetteki önceki soruların görev türleri, eskiden yeniye. Türü bilinmeyen soru null gelir.
                   items: { type: [string, "null"] }
-                ignore_task_rules:
-                  {
-                    type: boolean,
-                    default: false,
-                    description: Yeniden üretilen cevapta true. Beğenilmeyen cevap aynı kuralın modelinden bir daha gelmez.,
-                  }
-                classifier_version:
-                  {
-                    type: string,
-                    default: none,
-                    description: chat yönlendiriciye ulaşamadıysa none.,
-                  }
+                ignore_task_rules: { type: boolean, default: false, description: Yeniden üretilen cevapta true. Beğenilmeyen cevap aynı kuralın modelinden bir daha gelmez. }
+                classifier_version: { type: string, default: none, description: chat yönlendiriciye ulaşamadıysa none. }
       responses:
         "200":
           description: Seçim ve tahmin.
@@ -1717,19 +1450,8 @@ paths:
                 type: object
                 required: [estimated_cost, max_output_tokens, selection, web_search_off]
                 properties:
-                  estimated_cost:
-                    {
-                      type: integer,
-                      format: int64,
-                      minimum: 0,
-                      description: "En kötü durumdaki maliyet, USD mikro-cent.",
-                    }
-                  max_output_tokens:
-                    {
-                      type: integer,
-                      minimum: 1,
-                      description: Cevabın en fazla uzunluğu; tahmin buna göre yapıldı.,
-                    }
+                  estimated_cost: { type: integer, format: int64, minimum: 0, description: "En kötü durumdaki maliyet, USD mikro-cent." }
+                  max_output_tokens: { type: integer, minimum: 1, description: Cevabın en fazla uzunluğu; tahmin buna göre yapıldı. }
                   selection: { $ref: "#/components/schemas/Selection" }
                   web_search_off:
                     type: [string, "null"]
@@ -1743,11 +1465,7 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422":
           description: Alanlar geçersiz, elle seçilen model kullanılamıyor (model_not_available), model görsel okuyamıyor (model_cannot_see_images), son soru tek başına da modele sığmıyor (context_too_long) ya da max_cost en kısa cevaba yetmiyor (cost_limit_too_low).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
   /internal/completions/route:
@@ -1839,8 +1557,7 @@ paths:
               type: object
               required: [model_id, messages]
               properties:
-                model_id:
-                  { type: string, format: uuid, description: Sohbetin son cevabını yazan model. }
+                model_id: { type: string, format: uuid, description: Sohbetin son cevabını yazan model. }
                 messages:
                   type: array
                   minItems: 1
@@ -1855,8 +1572,7 @@ paths:
                 type: object
                 required: [summary]
                 properties:
-                  summary:
-                    { type: [string, "null"], minLength: 1, description: "Kural yoksa null." }
+                  summary: { type: [string, "null"], minLength: 1, description: "Kural yoksa null." }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
@@ -1950,12 +1666,7 @@ paths:
                     Mesajın sohbeti. model aynı sohbeti hep aynı sağlayıcı anahtarıyla cevaplar.
                     Gönderilmezse cevap yine üretilir ama önbellekten daha az yararlanabilir.
                     Saklanmaz ve log'a yazılmaz.
-                deadline_at:
-                  {
-                    type: string,
-                    format: date-time,
-                    description: "Cevabın en geç bitmesi gereken an (bugün istekten 5 dakika sonra). Daha ileri bir an gelse de cevap 5 dakikada kesilir.",
-                  }
+                deadline_at: { type: string, format: date-time, description: "Cevabın en geç bitmesi gereken an (bugün istekten 5 dakika sonra). Daha ileri bir an gelse de cevap 5 dakikada kesilir." }
       responses:
         "200":
           description: >
@@ -1974,11 +1685,7 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "409":
           description: Bu mesaj için cevap zaten üretildi ya da üretiliyor (completion_exists).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
@@ -2030,8 +1737,7 @@ paths:
       responses:
         "200":
           description: Cevabın harcaması.
-          content:
-            { application/json: { schema: { $ref: "#/components/schemas/CompletionSpending" } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/CompletionSpending" } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
@@ -2091,11 +1797,7 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422":
           description: Alanlar geçersiz (validation_failed) ya da model kullanılamıyor (model_not_available).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
   /internal/media/key-failures:
@@ -2215,11 +1917,7 @@ paths:
             Alanlar geçersiz, set, model ya da sürüm yok (validation_failed), model metin modeli
             değil (kind_mismatch), aylık sınır yetmiyor (eval_budget_exceeded) ya da anahtar başka
             bir istekte kullanılmış (idempotency_key_reused).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/eval-runs/estimate:
     post:
@@ -2251,11 +1949,7 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422":
           description: Set ya da model yok (validation_failed) ya da model metin modeli değil (kind_mismatch).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/eval-comparisons:
     get:
@@ -2271,18 +1965,8 @@ paths:
         kadar okumanın sonucu da elle verilen puanlar da cevaba girmez.
       security: [{ userBearer: [] }]
       parameters:
-        - {
-            name: baseline_run_id,
-            in: query,
-            required: true,
-            schema: { type: string, format: uuid },
-          }
-        - {
-            name: challenger_run_id,
-            in: query,
-            required: true,
-            schema: { type: string, format: uuid },
-          }
+        - { name: baseline_run_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: challenger_run_id, in: query, required: true, schema: { type: string, format: uuid } }
       responses:
         "200":
           description: Karşılaştırma.
@@ -2293,18 +1977,10 @@ paths:
           description: >
             Setin dosyası sınavlardan sonra değişmiş (eval_set_changed) ya da iki sınavın okuması
             ters rollerle açılmış (eval_reading_reversed).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Sınavlardan biri yok, ikisi aynı ya da setleri farklı (validation_failed).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/eval-readings:
     post:
@@ -2341,18 +2017,10 @@ paths:
             Sınav bitmemiş ya da cevapsız sorusu var (eval_run_incomplete), setin dosyası değişmiş
             (eval_set_changed) ya da aynı iki sınavın okuması ters rollerle açılmış
             (eval_reading_reversed).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Sınavlardan biri yok, ikisi aynı ya da setleri farklı (validation_failed).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/eval-readings/{reading_id}:
     parameters:
@@ -2370,11 +2038,7 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Setin dosyası sınavdan sonra değişmiş (eval_set_changed).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/eval-readings/{reading_id}/decisions/{item_id}:
     parameters:
@@ -2408,18 +2072,10 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Okuma bitirilmiş (eval_reading_finished) ya da setin dosyası değişmiş (eval_set_changed).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Karar bu türe uymuyor (validation_failed).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/eval-readings/{reading_id}/finish:
     parameters:
@@ -2441,11 +2097,7 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Kararı verilmemiş cevap var (eval_reading_unfinished) ya da setin dosyası değişmiş (eval_set_changed).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/eval-runs/{run_id}:
     parameters:
@@ -2488,11 +2140,7 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Setin dosyası sınavdan sonra değişmiş (eval_set_changed).
-          content:
-            {
-              application/problem+json:
-                { schema: { $ref: "common.yaml#/components/schemas/Problem" } },
-            }
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/admin/eval-runs/{run_id}/cancel:
     parameters:
@@ -2556,39 +2204,12 @@ components:
     AdminModel:
       type: object
       description: Admin'in gördüğü model. Kullanıcının listesindeki ModelSummary'den fazlasını taşır.
-      required:
-        [
-          id,
-          code,
-          display_name,
-          provider,
-          gateway,
-          gateway_model_name,
-          kind,
-          capabilities,
-          context_window,
-          max_output_tokens,
-          reasoning_effort,
-          status,
-          current_price,
-          used_in_rules,
-          image_options,
-          created_at,
-          updated_at,
-          activated_at,
-          deactivated_at,
-          closed_with_provider,
-        ]
+      required: [id, code, display_name, provider, gateway, gateway_model_name, kind, capabilities, context_window, max_output_tokens, reasoning_effort, status, current_price, used_in_rules, image_options, created_at, updated_at, activated_at, deactivated_at, closed_with_provider]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
         display_name: { type: string }
-        provider:
-          {
-            type: string,
-            enum: [anthropic, openai, google, deepseek, fal, fake],
-            description: "`fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir.",
-          }
+        provider: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake], description: "`fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir." }
         gateway: { type: string, enum: [litellm, fal] }
         gateway_model_name: { type: string }
         kind: { type: string, enum: [text, image, video] }
@@ -2663,29 +2284,12 @@ components:
     PriceChange:
       type: object
       required:
-        [
-          id,
-          model_id,
-          model_name,
-          provider,
-          status,
-          old_amounts,
-          new_amounts,
-          second_amounts,
-          version,
-          first_seen_at,
-          decided_at,
-        ]
+        [id, model_id, model_name, provider, status, old_amounts, new_amounts, second_amounts, version, first_seen_at, decided_at]
       properties:
         id: { type: string, format: uuid }
         model_id: { type: string, format: uuid }
         model_name: { type: string, description: Modelin görünen adı. }
-        provider:
-          {
-            type: string,
-            enum: [anthropic, openai, google, deepseek, fal, fake],
-            description: "`fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir.",
-          }
+        provider: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake], description: "`fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir." }
         status:
           type: string
           enum: [waiting, asking, applied]
@@ -2699,8 +2303,7 @@ components:
           anyOf: [{ $ref: "#/components/schemas/PriceAmounts" }, { type: "null" }]
         version: { type: integer }
         first_seen_at: { type: string, format: date-time }
-        decided_at:
-          { type: [string, "null"], format: date-time, description: Karar bekliyorsa null. }
+        decided_at: { type: [string, "null"], format: date-time, description: Karar bekliyorsa null. }
 
     PriceAmounts:
       type: object
@@ -2717,15 +2320,7 @@ components:
         null'dır, long_ önbellek fiyatları ancak onlarla birlikte olabilir. Zam yoksa
         hepsi null'dır. İstekte gönderilmeyen long_ alanı ve web_search_per_call null sayılır,
         cevapta hepsi gelir.
-      required:
-        [
-          input_per_mtok,
-          output_per_mtok,
-          cache_read_per_mtok,
-          cache_write_per_mtok,
-          unit,
-          unit_price,
-        ]
+      required: [input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, unit, unit_price]
       properties:
         input_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         output_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
@@ -2736,13 +2331,7 @@ components:
         long_output_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         long_cache_read_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         long_cache_write_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
-        web_search_per_call:
-          {
-            type: [integer, "null"],
-            format: int64,
-            minimum: 0,
-            description: "Bir web aramasının fiyatı. Aramanın getirdiği metin ayrıca giriş token'ı olarak ücretlenir. Uzun girişte zamlanmaz.",
-          }
+        web_search_per_call: { type: [integer, "null"], format: int64, minimum: 0, description: "Bir web aramasının fiyatı. Aramanın getirdiği metin ayrıca giriş token'ı olarak ücretlenir. Uzun girişte zamlanmaz." }
         unit: { type: [string, "null"], enum: [image, video_second, null] }
         unit_price: { type: [integer, "null"], format: int64, minimum: 0 }
       oneOf:
@@ -2845,15 +2434,7 @@ components:
 
     TryUsage:
       type: object
-      required:
-        [
-          input_tokens,
-          output_tokens,
-          reasoning_tokens,
-          counted_by_gateway,
-          estimated_from_catalog,
-          web_search_calls,
-        ]
+      required: [input_tokens, output_tokens, reasoning_tokens, counted_by_gateway, estimated_from_catalog, web_search_calls]
       properties:
         input_tokens: { type: integer, minimum: 0 }
         output_tokens: { type: integer, minimum: 0, description: Düşünme token'ları dahildir. }
@@ -2898,42 +2479,14 @@ components:
 
     KnownModel:
       type: object
-      required:
-        [
-          provider,
-          gateway_model_name,
-          kind,
-          is_available,
-          is_supported,
-          capabilities,
-          reasoning_efforts,
-          max_input_tokens,
-          max_output_tokens,
-          price,
-          price_changes_at,
-          has_off_peak_price,
-          closes_at,
-          successor,
-          catalog_model_id,
-        ]
+      required: [provider, gateway_model_name, kind, is_available, is_supported, capabilities, reasoning_efforts, max_input_tokens, max_output_tokens, price, price_changes_at, has_off_peak_price, closes_at, successor, catalog_model_id]
       properties:
         provider: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake] }
-        gateway_model_name:
-          { type: string, description: "Kataloğa yazılacak ad, ör. gemini/gemini-4-helium." }
-        kind:
-          {
-            type: [string, "null"],
-            enum: [text, image, null],
-            description: Fiyat listesinde olmayan modelde null.,
-          }
+        gateway_model_name: { type: string, description: "Kataloğa yazılacak ad, ör. gemini/gemini-4-helium." }
+        kind: { type: [string, "null"], enum: [text, image, null], description: Fiyat listesinde olmayan modelde null. }
         is_available: { type: boolean, description: Anahtar bu modeli açıyor. }
         is_supported: { type: boolean, description: Platform bu modeli bugün çalıştırabiliyor. }
-        capabilities:
-          {
-            type: array,
-            items: { type: string },
-            description: Katalogdaki yetenek adlarından bu modelde olanlar.,
-          }
+        capabilities: { type: array, items: { type: string }, description: Katalogdaki yetenek adlarından bu modelde olanlar. }
         reasoning_efforts:
           type: array
           items: { $ref: "#/components/schemas/ReasoningEffort" }
@@ -2949,30 +2502,19 @@ components:
           type: [string, "null"]
           format: date-time
           description: price alanındaki ücretlerden birinin değişeceği, sağlayıcının duyurduğu ilk gün.
-        has_off_peak_price:
-          { type: boolean, description: Bazı saatlerde daha ucuz. price tam fiyattır. }
+        has_off_peak_price: { type: boolean, description: Bazı saatlerde daha ucuz. price tam fiyattır. }
         closes_at:
           type: [string, "null"]
           format: date
           description: Sağlayıcının modeli kapattığı ya da kapatacağı gün. Kapanmış modeller de listede döner.
-        successor:
-          {
-            type: [string, "null"],
-            description: Kapanan modelin yerine sağlayıcının önerdiği modelin önekli adı.,
-          }
-        catalog_model_id:
-          { type: [string, "null"], format: uuid, description: Model katalogda varsa kimliği. }
+        successor: { type: [string, "null"], description: Kapanan modelin yerine sağlayıcının önerdiği modelin önekli adı. }
+        catalog_model_id: { type: [string, "null"], format: uuid, description: Model katalogda varsa kimliği. }
 
     ProviderChange:
       type: object
       required: [changed, skipped]
       properties:
-        changed:
-          {
-            type: array,
-            items: { type: string, format: uuid },
-            description: Durumu değişen modeller.,
-          }
+        changed: { type: array, items: { type: string, format: uuid }, description: Durumu değişen modeller. }
         skipped:
           type: array
           items: { type: string, format: uuid }
@@ -2994,11 +2536,7 @@ components:
       additionalProperties: false
       required: [name, api_key]
       properties:
-        name:
-          {
-            type: string,
-            description: "Panelde görünen ad, ör. Hesap 2. Baştaki ve sondaki boşluk silinir, kalan 1 ile 40 karakter arasında olur.",
-          }
+        name: { type: string, description: "Panelde görünen ad, ör. Hesap 2. Baştaki ve sondaki boşluk silinir, kalan 1 ile 40 karakter arasında olur." }
         api_key:
           type: string
           format: password
@@ -3009,19 +2547,9 @@ components:
       type: object
       required: [id, name, saved_at, is_active]
       properties:
-        id:
-          {
-            type: string,
-            format: uuid,
-            description: Anahtar kaldırılana kadar değişmez. Kaldırılan anahtarın kimliği yeniden kullanılmaz.,
-          }
+        id: { type: string, format: uuid, description: Anahtar kaldırılana kadar değişmez. Kaldırılan anahtarın kimliği yeniden kullanılmaz. }
         name: { type: string }
-        saved_at:
-          {
-            type: [string, "null"],
-            format: date-time,
-            description: Anahtarın son kaydedildiği zaman.,
-          }
+        saved_at: { type: [string, "null"], format: date-time, description: Anahtarın son kaydedildiği zaman. }
         is_active: { type: boolean, description: Kapalı anahtar silinmez ama kullanılmaz. }
 
     ProviderKeyChanges:
@@ -3030,20 +2558,9 @@ components:
       minProperties: 1
       properties:
         name: { type: string, description: Kuralı NewProviderKey'deki gibidir. }
-        api_key:
-          {
-            type: string,
-            format: password,
-            writeOnly: true,
-            description: Biçimi ProviderKeyInput'taki gibidir.,
-          }
+        api_key: { type: string, format: password, writeOnly: true, description: Biçimi ProviderKeyInput'taki gibidir. }
         is_active: { type: boolean }
-        close_models:
-          {
-            type: boolean,
-            default: false,
-            description: Bu anahtar olmadan çalışmayacak modeller de kapansın.,
-          }
+        close_models: { type: boolean, default: false, description: Bu anahtar olmadan çalışmayacak modeller de kapansın. }
 
     ProviderKeyModelChange:
       type: object
@@ -3051,12 +2568,7 @@ components:
       required: [is_open]
       properties:
         is_open: { type: boolean }
-        close_models:
-          {
-            type: boolean,
-            default: false,
-            description: Modeli çalıştıran başka anahtar kalmıyorsa model kullanıcılara da kapansın.,
-          }
+        close_models: { type: boolean, default: false, description: Modeli çalıştıran başka anahtar kalmıyorsa model kullanıcılara da kapansın. }
 
     ProviderKeyModelsList:
       type: object
@@ -3069,18 +2581,8 @@ components:
             required: [key_id, model_ids, closed_model_ids]
             properties:
               key_id: { type: string, format: uuid }
-              model_ids:
-                {
-                  type: array,
-                  items: { type: string, format: uuid },
-                  description: Katalogdaki modeller. Kapalı olanlar da vardır.,
-                }
-              closed_model_ids:
-                {
-                  type: array,
-                  items: { type: string, format: uuid },
-                  description: Yöneticinin yalnızca bu anahtarda kapattığı modeller.,
-                }
+              model_ids: { type: array, items: { type: string, format: uuid }, description: Katalogdaki modeller. Kapalı olanlar da vardır. }
+              closed_model_ids: { type: array, items: { type: string, format: uuid }, description: Yöneticinin yalnızca bu anahtarda kapattığı modeller. }
 
     ProviderKeyInUseProblem:
       description: models_would_close ve provider_in_use hatasında etkilenen modelleri de taşır.
@@ -3095,8 +2597,7 @@ components:
                 required: [model_id, used_in_rules]
                 properties:
                   model_id: { type: string, format: uuid }
-                  used_in_rules:
-                    { type: array, items: { type: string }, description: Görev türleri. }
+                  used_in_rules: { type: array, items: { type: string }, description: Görev türleri. }
 
     ProviderConnection:
       type: object
@@ -3104,12 +2605,7 @@ components:
       properties:
         provider: { type: string, enum: [openai, anthropic, google, deepseek] }
         is_connected: { type: boolean, description: LiteLLM'de kayıtlı en az bir anahtarı var. }
-        connected_at:
-          {
-            type: [string, "null"],
-            format: date-time,
-            description: Anahtarlardan son kaydedilenin zamanı.,
-          }
+        connected_at: { type: [string, "null"], format: date-time, description: Anahtarlardan son kaydedilenin zamanı. }
         keys:
           type: array
           maxItems: 3
@@ -3136,8 +2632,7 @@ components:
                 required: [model_id, used_in_rules]
                 properties:
                   model_id: { type: string, format: uuid }
-                  used_in_rules:
-                    { type: array, items: { type: string }, description: Görev türleri. }
+                  used_in_rules: { type: array, items: { type: string }, description: Görev türleri. }
 
     ImageOptionsIncompleteProblem:
       description: >
@@ -3159,75 +2654,22 @@ components:
     SystemPrompt:
       type: object
       description: Sistem promptunun bir sürümü. Metinler ve not değişmez, eval_note yayına kadar değişebilir.
-      required:
-        [
-          version,
-          text,
-          search_text,
-          image_text,
-          note,
-          eval_note,
-          tokens,
-          search_tokens,
-          image_tokens,
-          is_live,
-          was_live,
-          created_by,
-          created_at,
-          last_published_at,
-        ]
+      required: [version, text, search_text, image_text, note, eval_note, tokens, search_tokens, image_tokens, is_live, was_live, created_by, created_at, last_published_at]
       properties:
-        version:
-          {
-            type: string,
-            pattern: "^v[1-9][0-9]*$",
-            description: "Kullanım kaydındaki system_prompt_version ile aynı biçim: v1, v2.",
-          }
+        version: { type: string, pattern: "^v[1-9][0-9]*$", description: "Kullanım kaydındaki system_prompt_version ile aynı biçim: v1, v2." }
         text: { type: string }
-        search_text:
-          {
-            type: [string, "null"],
-            description: "Arama bölümü. null ise bu sürüm yayındayken arama yapılmaz.",
-          }
-        image_text:
-          {
-            type: [string, "null"],
-            description: "Görsel bölümü. null ise bu sürüm yayındayken yazıyla görsel istenemez.",
-          }
+        search_text: { type: [string, "null"], description: "Arama bölümü. null ise bu sürüm yayındayken arama yapılmaz." }
+        image_text: { type: [string, "null"], description: "Görsel bölümü. null ise bu sürüm yayındayken yazıyla görsel istenemez." }
         note: { type: string, description: Metnin neden değiştiği. }
         eval_note: { type: [string, "null"], description: Soru setinin sonucu. Yazılmadıysa null. }
         tokens: { type: integer, minimum: 1, description: Metnin tahminde tuttuğu token sayısı. }
-        search_tokens:
-          {
-            type: [integer, "null"],
-            minimum: 1,
-            description: Arama bölümünün token sayısı. Bölüm yoksa null.,
-          }
-        image_tokens:
-          {
-            type: [integer, "null"],
-            minimum: 1,
-            description: Görsel bölümünün token sayısı. Bölüm yoksa null.,
-          }
+        search_tokens: { type: [integer, "null"], minimum: 1, description: Arama bölümünün token sayısı. Bölüm yoksa null. }
+        image_tokens: { type: [integer, "null"], minimum: 1, description: Görsel bölümünün token sayısı. Bölüm yoksa null. }
         is_live: { type: boolean, description: Şu an yayında. }
-        was_live:
-          {
-            type: boolean,
-            description: Daha önce ya da şimdi yayında oldu. true ise yayına almak için eval_note gerekmez.,
-          }
-        created_by:
-          {
-            type: [string, "null"],
-            format: uuid,
-            description: Kaydeden yönetici. İlk sürümü sistem eklediği için null.,
-          }
+        was_live: { type: boolean, description: Daha önce ya da şimdi yayında oldu. true ise yayına almak için eval_note gerekmez. }
+        created_by: { type: [string, "null"], format: uuid, description: Kaydeden yönetici. İlk sürümü sistem eklediği için null. }
         created_at: { type: string, format: date-time }
-        last_published_at:
-          {
-            type: [string, "null"],
-            format: date-time,
-            description: En son yayına alındığı an. Hiç yayına girmediyse null.,
-          }
+        last_published_at: { type: [string, "null"], format: date-time, description: En son yayına alındığı an. Hiç yayına girmediyse null. }
 
     EvalSet:
       type: object
@@ -3235,12 +2677,7 @@ components:
       properties:
         name: { type: string, description: Setin adı ve sürümü., examples: [tr-general-v1] }
         question_count: { type: integer, minimum: 1 }
-        blind_count:
-          {
-            type: integer,
-            minimum: 0,
-            description: "Otomatik puanlanmayan, okunması gereken soru sayısı.",
-          }
+        blind_count: { type: integer, minimum: 0, description: "Otomatik puanlanmayan, okunması gereken soru sayısı." }
         task_types: { type: array, items: { type: string }, examples: [[coding, translation]] }
 
     EvalBudget:
@@ -3248,25 +2685,10 @@ components:
       description: Soru setlerinin ve panelden yapılan tek denemelerin harcaması ve sınırları, USD mikro-cent. Sınırlar sunucu ayarıdır.
       required: [spent_this_month, reserved, monthly_limit, run_limit]
       properties:
-        spent_this_month:
-          {
-            type: integer,
-            minimum: 0,
-            description: Bu takvim ayında (Türkiye saati) sorulan soruların ve yapılan tek denemelerin tutarı.,
-          }
-        reserved:
-          {
-            type: integer,
-            minimum: 0,
-            description: Bitmemiş çalıştırmaların max_cost değerinden henüz harcanmamış kısım.,
-          }
+        spent_this_month: { type: integer, minimum: 0, description: Bu takvim ayında (Türkiye saati) sorulan soruların ve yapılan tek denemelerin tutarı. }
+        reserved: { type: integer, minimum: 0, description: Bitmemiş çalıştırmaların max_cost değerinden henüz harcanmamış kısım. }
         monthly_limit: { type: integer, minimum: 0 }
-        run_limit:
-          {
-            type: integer,
-            minimum: 0,
-            description: Bir çalıştırmanın max_cost değeri en fazla bu kadar olabilir.,
-          }
+        run_limit: { type: integer, minimum: 0, description: Bir çalıştırmanın max_cost değeri en fazla bu kadar olabilir. }
 
     EvalDecision:
       type: string
@@ -3279,8 +2701,7 @@ components:
         id: { type: string, format: uuid }
         eval_set: { type: string }
         created_at: { type: string, format: date-time }
-        finished_at:
-          { type: [string, "null"], format: date-time, description: Okuma bitirilmediyse null. }
+        finished_at: { type: [string, "null"], format: date-time, description: Okuma bitirilmediyse null. }
         compared_runs:
           description: Okunan iki sınav. Okuma bitirilene kadar null olur.
           oneOf:
@@ -3294,14 +2715,12 @@ components:
 
     EvalComparison:
       type: object
-      required:
-        [eval_set, baseline, challenger, scored_margin, read_margin, reading, blockers, winner]
+      required: [eval_set, baseline, challenger, scored_margin, read_margin, reading, blockers, winner]
       properties:
         eval_set: { type: string }
         baseline: { $ref: "#/components/schemas/EvalStanding" }
         challenger: { $ref: "#/components/schemas/EvalStanding" }
-        scored_margin:
-          { type: integer, minimum: 1, description: Puanlanan sorularda kazandıran fark. }
+        scored_margin: { type: integer, minimum: 1, description: Puanlanan sorularda kazandıran fark. }
         read_margin: { type: integer, minimum: 1, description: Okunan sorularda kazandıran fark. }
         reading:
           oneOf: [{ $ref: "#/components/schemas/EvalReadingProgress" }, { type: "null" }]
@@ -3354,12 +2773,7 @@ components:
           enum: [pair, fact]
           description: pair, iki cevaptan iyisini seçtirir. fact, kuralın karar veremediği tek bir bilgi cevabını puanlatır.
         prompt: { type: string }
-        expected:
-          {
-            type: array,
-            items: { type: string },
-            description: Bilgi sorusunun doğru cevapları. pair türünde boştur.,
-          }
+        expected: { type: array, items: { type: string }, description: Bilgi sorusunun doğru cevapları. pair türünde boştur. }
         left: { type: string, description: Soldaki ya da tek cevap. }
         right: { type: [string, "null"], description: fact türünde null. }
         decision:
@@ -3406,11 +2820,7 @@ components:
         id: { type: string, format: uuid }
         eval_set: { type: string }
         model_id: { type: string, format: uuid }
-        reasoning_effort:
-          {
-            type: [string, "null"],
-            description: Sınavda kullanılan ayar. null ise ayar gönderilmedi.,
-          }
+        reasoning_effort: { type: [string, "null"], description: Sınavda kullanılan ayar. null ise ayar gönderilmedi. }
         system_prompt_version: { type: string }
         status:
           type: string
@@ -3421,12 +2831,7 @@ components:
             yarıda durduğunu söyler. Örneğin setin dosyası değişmiştir ya da sağlayıcı art arda hata
             vermiştir.
         max_cost: { type: integer, minimum: 1, description: USD mikro-cent. }
-        cost:
-          {
-            type: integer,
-            minimum: 0,
-            description: "Şimdiye kadarki tutar, USD mikro-cent. Süren sorular en pahalı halleriyle sayılır.",
-          }
+        cost: { type: integer, minimum: 0, description: "Şimdiye kadarki tutar, USD mikro-cent. Süren sorular en pahalı halleriyle sayılır." }
         question_count: { type: integer, minimum: 1, description: Setteki soru sayısı. }
         counts: { $ref: "#/components/schemas/EvalCounts" }
         scored:
@@ -3434,12 +2839,7 @@ components:
             Setin dosyasına bakılarak bulunan sayılar. Dosya sınavdan sonra değiştiyse ya da
             silindiyse null olur, çünkü eski cevapların hangi soruya ait olduğu artık bilinemez.
           anyOf: [{ $ref: "#/components/schemas/EvalScored" }, { type: "null" }]
-        median_first_text_ms:
-          {
-            type: [integer, "null"],
-            minimum: 0,
-            description: İlk metnin gelme süresinin ortancası. Henüz cevap yoksa null.,
-          }
+        median_first_text_ms: { type: [integer, "null"], minimum: 0, description: İlk metnin gelme süresinin ortancası. Henüz cevap yoksa null. }
         created_by: { type: string, format: uuid }
         created_at: { type: string, format: date-time }
         started_at: { type: [string, "null"], format: date-time }
@@ -3464,71 +2864,28 @@ components:
       type: object
       required: [question_count, invented]
       properties:
-        question_count:
-          {
-            type: integer,
-            minimum: 0,
-            description: Kuralların puanladığı soru sayısı. Okunarak puanlananlar sayılmaz.,
-          }
-        invented:
-          {
-            type: integer,
-            minimum: 0,
-            description: "Yanlış cevaplanan bilgi soruları, yani uydurulan cevaplar. counts içindeki wrong sayısının bir parçasıdır.",
-          }
+        question_count: { type: integer, minimum: 0, description: Kuralların puanladığı soru sayısı. Okunarak puanlananlar sayılmaz. }
+        invented: { type: integer, minimum: 0, description: "Yanlış cevaplanan bilgi soruları, yani uydurulan cevaplar. counts içindeki wrong sayısının bir parçasıdır." }
 
     EvalAnswer:
       type: object
-      required:
-        [
-          question_id,
-          task_type,
-          scoring,
-          prompt,
-          expected,
-          status,
-          answer,
-          outcome,
-          error_code,
-          first_text_ms,
-          total_ms,
-          input_tokens,
-          output_tokens,
-          reasoning_tokens,
-          cost,
-        ]
+      required: [question_id, task_type, scoring, prompt, expected, status, answer, outcome, error_code, first_text_ms, total_ms, input_tokens, output_tokens, reasoning_tokens, cost]
       properties:
         question_id: { type: string }
         task_type: { type: string }
         scoring: { type: string, enum: [rules, number, choice, fact, blind] }
         prompt: { type: string, description: Modele giden soru. }
-        expected:
-          {
-            type: array,
-            items: { type: string },
-            description: Kabul edilen cevaplar. Cevap anahtarı yoksa boş.,
-          }
+        expected: { type: array, items: { type: string }, description: Kabul edilen cevaplar. Cevap anahtarı yoksa boş. }
         status: { type: string, enum: [asking, answered, failed] }
         answer: { type: [string, "null"] }
-        outcome:
-          {
-            type: [string, "null"],
-            enum: [correct, wrong, unknown, review, null],
-            description: Kuralların kararı. Okunarak puanlanan ve cevaplanmamış soruda null.,
-          }
+        outcome: { type: [string, "null"], enum: [correct, wrong, unknown, review, null], description: Kuralların kararı. Okunarak puanlanan ve cevaplanmamış soruda null. }
         error_code: { type: [string, "null"], description: status failed ise hatanın kodu. }
-        first_text_ms:
-          { type: [integer, "null"], minimum: 0, description: İlk metnin gelme süresi. }
+        first_text_ms: { type: [integer, "null"], minimum: 0, description: İlk metnin gelme süresi. }
         total_ms: { type: [integer, "null"], minimum: 0 }
         input_tokens: { type: [integer, "null"], minimum: 0 }
         output_tokens: { type: [integer, "null"], minimum: 0 }
         reasoning_tokens: { type: [integer, "null"], minimum: 0 }
-        cost:
-          {
-            type: integer,
-            minimum: 0,
-            description: "Sorunun bütün denemelerinin tutarı, USD mikro-cent. Soru sürerken en pahalı halidir.",
-          }
+        cost: { type: integer, minimum: 0, description: "Sorunun bütün denemelerinin tutarı, USD mikro-cent. Soru sürerken en pahalı halidir." }
 
     PromptTooLongProblem:
       description: >
@@ -3544,21 +2901,14 @@ components:
 
     ModelSummary:
       type: object
-      required:
-        [id, code, display_name, provider, kind, capabilities, context_window, can_see_images]
+      required: [id, code, display_name, provider, kind, capabilities, context_window, can_see_images]
       properties:
         id: { type: string, format: uuid }
         code: { type: string, examples: [claude-sonnet] }
         display_name: { type: string }
-        provider:
-          {
-            type: string,
-            enum: [anthropic, openai, google, deepseek, fal, fake],
-            description: "`fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir.",
-          }
+        provider: { type: string, enum: [anthropic, openai, google, deepseek, fal, fake], description: "`fake` sahte modellerdir, istekleri dışarı çıkmaz ve tutarları gerçek para değildir." }
         kind: { type: string, enum: [text, image, video] }
-        capabilities:
-          { type: array, items: { type: string }, examples: [[vision, tools, long_context]] }
+        capabilities: { type: array, items: { type: string }, examples: [[vision, tools, long_context]] }
         context_window: { type: [integer, "null"], minimum: 1 }
         can_see_images:
           type: boolean
@@ -3645,33 +2995,15 @@ components:
         Tahminde yapılan seçim. chat bunu cevap isteğinde değiştirmeden geri gönderir.
         requested_model_id yalnızca manual seçimde doludur; auto ve trial'da null'dır.
         Olaylardaki kural da aynıdır.
-      required:
-        [
-          selection_mode,
-          requested_model_id,
-          primary_model_id,
-          fallback_model_id,
-          task_type,
-          classifier_version,
-        ]
+      required: [selection_mode, requested_model_id, primary_model_id, fallback_model_id, task_type, classifier_version]
       properties:
         selection_mode: { type: string, enum: [auto, manual, trial] }
         requested_model_id: { type: [string, "null"], format: uuid }
         primary_model_id: { type: string, format: uuid }
-        fallback_model_id:
-          {
-            type: [string, "null"],
-            format: uuid,
-            description: Elle seçimde ve yedeği olmayan kuralda null.,
-          }
+        fallback_model_id: { type: [string, "null"], format: uuid, description: Elle seçimde ve yedeği olmayan kuralda null. }
         task_type: { type: [string, "null"], description: Tahmin edilmediyse null. }
         classifier_version: { type: string, examples: [none, llm-v1/gpt-6-luna/low] }
-        web_search:
-          {
-            type: boolean,
-            default: false,
-            description: "Cevap internette arayabilir mi? Rezerv buna göre ayrıldı.",
-          }
+        web_search: { type: boolean, default: false, description: "Cevap internette arayabilir mi? Rezerv buna göre ayrıldı." }
 
     Usage:
       type: object
@@ -3679,42 +3011,9 @@ components:
         Kullanım ve maliyet. Alanlar message.completed olayındaki aynı adlı
         alanlarla birebir aynıdır. latency_ms de olaya konur. Tutarlar USD mikro-cent'tir.
         Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir.
-      required:
-        [
-          model_id,
-          input_tokens,
-          output_tokens,
-          cached_input_tokens,
-          cache_write_tokens,
-          input_per_mtok,
-          output_per_mtok,
-          cache_read_per_mtok,
-          cache_write_per_mtok,
-          cost,
-          platform_cost,
-          cost_notes,
-          usage_estimated,
-          latency_ms,
-          selection_mode,
-          requested_model_id,
-          task_type,
-          classifier_version,
-          fallback_from_model_id,
-          system_prompt_version,
-          reasoning_effort,
-          reasoning_tokens,
-          web_search_calls,
-          web_search_cost,
-          web_search_per_call,
-          key_costs,
-        ]
+      required: [model_id, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens, input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort, reasoning_tokens, web_search_calls, web_search_cost, web_search_per_call, key_costs]
       properties:
-        model_id:
-          {
-            type: string,
-            format: uuid,
-            description: Cevabı gerçekten üreten (ya da hata veren) model.,
-          }
+        model_id: { type: string, format: uuid, description: Cevabı gerçekten üreten (ya da hata veren) model. }
         input_tokens: { type: integer, minimum: 0 }
         output_tokens: { type: integer, minimum: 0 }
         cached_input_tokens: { type: integer, minimum: 0 }
@@ -3724,56 +3023,20 @@ components:
         cache_read_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         cache_write_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         cost: { type: integer, format: int64, minimum: 0 }
-        web_search_calls:
-          {
-            type: integer,
-            minimum: 0,
-            description: "Ücreti alınan web araması sayısı. Bitip bitmediği bilinmeyen arama sayılmaz, onun tahmini platform_cost'tadır.",
-          }
-        web_search_cost:
-          {
-            type: integer,
-            format: int64,
-            minimum: 0,
-            description: "Aramaların ücreti. cost'un içindedir, ona ayrıca eklenmez.",
-          }
-        web_search_per_call:
-          {
-            type: [integer, "null"],
-            format: int64,
-            minimum: 0,
-            description: Bir aramanın bu isteğe uygulanan fiyatı. Arama yapılmadıysa null.,
-          }
+        web_search_calls: { type: integer, minimum: 0, description: "Ücreti alınan web araması sayısı. Bitip bitmediği bilinmeyen arama sayılmaz, onun tahmini platform_cost'tadır." }
+        web_search_cost: { type: integer, format: int64, minimum: 0, description: "Aramaların ücreti. cost'un içindedir, ona ayrıca eklenmez." }
+        web_search_per_call: { type: [integer, "null"], format: int64, minimum: 0, description: Bir aramanın bu isteğe uygulanan fiyatı. Arama yapılmadıysa null. }
         platform_cost: { $ref: "#/components/schemas/PlatformCost" }
         cost_notes: { $ref: "#/components/schemas/CostNotes" }
         key_costs: { $ref: "#/components/schemas/KeyCosts" }
-        usage_estimated:
-          {
-            type: boolean,
-            description: Token sayılarını sağlayıcı vermediyse true. O zaman sayıları model servisi ya da LiteLLM metinden tahmin etmiştir.,
-          }
-        latency_ms:
-          {
-            type: integer,
-            minimum: 0,
-            description: Model servisinin isteği aldığı andan done olayına kadar geçen süre; yedek denemesi dahil.,
-          }
+        usage_estimated: { type: boolean, description: Token sayılarını sağlayıcı vermediyse true. O zaman sayıları model servisi ya da LiteLLM metinden tahmin etmiştir. }
+        latency_ms: { type: integer, minimum: 0, description: Model servisinin isteği aldığı andan done olayına kadar geçen süre; yedek denemesi dahil. }
         selection_mode: { type: string, enum: [auto, manual, trial] }
         requested_model_id: { type: [string, "null"], format: uuid }
         task_type: { type: [string, "null"] }
         classifier_version: { type: string }
-        system_prompt_version:
-          {
-            type: string,
-            examples: [v1],
-            description: Cevap üretilirken kullanılan sistem promptunun sürümü.,
-          }
-        fallback_from_model_id:
-          {
-            type: [string, "null"],
-            format: uuid,
-            description: Yedeğe geçildiyse hata veren ilk model.,
-          }
+        system_prompt_version: { type: string, examples: [v1], description: Cevap üretilirken kullanılan sistem promptunun sürümü. }
+        fallback_from_model_id: { type: [string, "null"], format: uuid, description: Yedeğe geçildiyse hata veren ilk model. }
         reasoning_effort:
           description: Cevabı üreten modelin katalogdaki düşünme ayarı. Belirtilmediyse null.
           anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
@@ -3790,88 +3053,27 @@ components:
         Hatayla biten cevabın kullanımı. Alanlar message.failed olayındakilerle aynıdır.
         Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir.
         Sağlayıcıya hiç ulaşılamadıysa token ve fiyat alanları null, maliyet 0 olur.
-      required:
-        [
-          model_id,
-          input_tokens,
-          output_tokens,
-          input_per_mtok,
-          output_per_mtok,
-          cost,
-          platform_cost,
-          cost_notes,
-          usage_estimated,
-          latency_ms,
-          selection_mode,
-          requested_model_id,
-          task_type,
-          classifier_version,
-          fallback_from_model_id,
-          system_prompt_version,
-          reasoning_effort,
-          web_search_calls,
-          web_search_cost,
-          web_search_per_call,
-          key_costs,
-        ]
+      required: [model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort, web_search_calls, web_search_cost, web_search_per_call, key_costs]
       properties:
-        model_id:
-          {
-            type: string,
-            format: uuid,
-            description: Hata veren model; iki model de denendiyse son denenen.,
-          }
+        model_id: { type: string, format: uuid, description: Hata veren model; iki model de denendiyse son denenen. }
         input_tokens: { type: [integer, "null"], minimum: 0 }
         output_tokens: { type: [integer, "null"], minimum: 0 }
         input_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
         output_per_mtok: { type: [integer, "null"], format: int64, minimum: 0 }
-        cost:
-          {
-            type: integer,
-            format: int64,
-            minimum: 0,
-            description: "Gelen metnin ve biten web aramalarının ücreti, kullanıcıdan alınmaz. Metin gelmediyse yalnızca aramaların ücretidir, tahmini tutar platform_cost'tadır.",
-          }
-        web_search_calls:
-          {
-            type: integer,
-            minimum: 0,
-            description: "Ücreti alınan web araması sayısı. Bitip bitmediği bilinmeyen arama sayılmaz, onun tahmini platform_cost'tadır.",
-          }
-        web_search_cost:
-          {
-            type: integer,
-            format: int64,
-            minimum: 0,
-            description: "Aramaların ücreti. cost'un içindedir, ona ayrıca eklenmez.",
-          }
-        web_search_per_call:
-          {
-            type: [integer, "null"],
-            format: int64,
-            minimum: 0,
-            description: Bir aramanın bu isteğe uygulanan fiyatı. Arama yapılmadıysa null.,
-          }
+        cost: { type: integer, format: int64, minimum: 0, description: "Gelen metnin ve biten web aramalarının ücreti, kullanıcıdan alınmaz. Metin gelmediyse yalnızca aramaların ücretidir, tahmini tutar platform_cost'tadır." }
+        web_search_calls: { type: integer, minimum: 0, description: "Ücreti alınan web araması sayısı. Bitip bitmediği bilinmeyen arama sayılmaz, onun tahmini platform_cost'tadır." }
+        web_search_cost: { type: integer, format: int64, minimum: 0, description: "Aramaların ücreti. cost'un içindedir, ona ayrıca eklenmez." }
+        web_search_per_call: { type: [integer, "null"], format: int64, minimum: 0, description: Bir aramanın bu isteğe uygulanan fiyatı. Arama yapılmadıysa null. }
         platform_cost: { $ref: "#/components/schemas/PlatformCost" }
         cost_notes: { $ref: "#/components/schemas/CostNotes" }
         key_costs: { $ref: "#/components/schemas/KeyCosts" }
         usage_estimated: { type: boolean }
-        latency_ms:
-          {
-            type: integer,
-            minimum: 0,
-            description: Model servisinin isteği aldığı andan error olayına kadar geçen süre.,
-          }
+        latency_ms: { type: integer, minimum: 0, description: Model servisinin isteği aldığı andan error olayına kadar geçen süre. }
         selection_mode: { type: string, enum: [auto, manual, trial] }
         requested_model_id: { type: [string, "null"], format: uuid }
         task_type: { type: [string, "null"] }
         classifier_version: { type: string }
-        system_prompt_version:
-          {
-            type: string,
-            examples: [v1],
-            description: Cevap üretilirken kullanılan sistem promptunun sürümü.,
-          }
+        system_prompt_version: { type: string, examples: [v1], description: Cevap üretilirken kullanılan sistem promptunun sürümü. }
         fallback_from_model_id: { type: [string, "null"], format: uuid }
         reasoning_effort:
           description: Hata veren modelin katalogdaki düşünme ayarı. Belirtilmediyse null.
@@ -3892,11 +3094,7 @@ components:
       description: >
         Tutarın neden tahmini ya da eksik olduğu. Anlamları contracts/events/README.md'de,
         "Maliyet notları" bölümünde. Boş liste tutarın kesin olduğunu söyler.
-      items:
-        {
-          type: string,
-          enum: [counted_text, hidden_thinking, no_usage_reported, failed_attempt, cost_unknown],
-        }
+      items: { type: string, enum: [counted_text, hidden_thinking, no_usage_reported, failed_attempt, cost_unknown] }
 
     KeyCosts:
       type: array
@@ -3916,27 +3114,7 @@ components:
       description: >
         Bir cevabın harcaması. Alanlar message.failed olayındakilerle aynıdır. Metin gelmediyse
         token ve fiyat alanları null olur.
-      required:
-        [
-          state,
-          model_id,
-          fallback_from_model_id,
-          input_tokens,
-          output_tokens,
-          input_per_mtok,
-          output_per_mtok,
-          cost,
-          platform_cost,
-          cost_notes,
-          usage_estimated,
-          latency_ms,
-          system_prompt_version,
-          reasoning_effort,
-          web_search_calls,
-          web_search_cost,
-          web_search_per_call,
-          key_costs,
-        ]
+      required: [state, model_id, fallback_from_model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, system_prompt_version, reasoning_effort, web_search_calls, web_search_cost, web_search_per_call, key_costs]
       properties:
         state: { type: string, enum: [running, finished] }
         model_id: { type: string, format: uuid }
@@ -3987,113 +3165,41 @@ components:
       required: [key_id, gateway_model_name, status]
       properties:
         key_id: { type: string, format: uuid, description: MediaCost'taki key_id. }
-        gateway_model_name:
-          { type: string, minLength: 1, description: MediaCost'taki gateway_model_name. }
-        status:
-          { type: integer, enum: [401, 402, 403, 404], description: LiteLLM'in döndüğü durum kodu. }
+        gateway_model_name: { type: string, minLength: 1, description: MediaCost'taki gateway_model_name. }
+        status: { type: integer, enum: [401, 402, 403, 404], description: LiteLLM'in döndüğü durum kodu. }
 
     MediaCost:
       type: object
       required:
-        [
-          model_id,
-          gateway_model_name,
-          key_id,
-          kind,
-          options,
-          size,
-          width,
-          height,
-          pricing,
-          input_per_mtok,
-          output_per_mtok,
-          unit,
-          unit_price,
-          expected_output_tokens,
-          measured,
-          estimated_input_tokens,
-          typical_input_tokens,
-          estimated_cost,
-          typical_cost,
-        ]
+        [model_id, gateway_model_name, key_id, kind, options, size, width, height, pricing,
+         input_per_mtok, output_per_mtok, unit, unit_price, expected_output_tokens, measured,
+         estimated_input_tokens, typical_input_tokens, estimated_cost, typical_cost]
       properties:
         model_id: { type: string, format: uuid }
-        gateway_model_name:
-          { type: string, description: LiteLLM'e gönderilecek model adı. Anahtarı da belirler. }
-        key_id:
-          {
-            type: [string, "null"],
-            format: uuid,
-            description: İsteğin gideceği sağlayıcı anahtarının kimliği. Kaydı olmayan anahtarda null.,
-          }
+        gateway_model_name: { type: string, description: LiteLLM'e gönderilecek model adı. Anahtarı da belirler. }
+        key_id: { type: [string, "null"], format: uuid, description: İsteğin gideceği sağlayıcı anahtarının kimliği. Kaydı olmayan anahtarda null. }
         kind: { type: string, enum: [image] }
         options: { $ref: "common.yaml#/components/schemas/ImageOptions" }
         size: { type: string, description: "Sağlayıcıya gönderilecek boyut, ör. 1024x1024." }
         width: { type: integer, minimum: 1 }
         height: { type: integer, minimum: 1 }
         pricing: { type: string, enum: [token, unit] }
-        input_per_mtok:
-          {
-            type: [integer, "null"],
-            format: int64,
-            minimum: 0,
-            description: "token fiyatında dolu.",
-          }
-        output_per_mtok:
-          {
-            type: [integer, "null"],
-            format: int64,
-            minimum: 0,
-            description: "token fiyatında dolu.",
-          }
+        input_per_mtok: { type: [integer, "null"], format: int64, minimum: 0, description: "token fiyatında dolu." }
+        output_per_mtok: { type: [integer, "null"], format: int64, minimum: 0, description: "token fiyatında dolu." }
         unit: { type: [string, "null"], enum: [image, null], description: "unit fiyatında dolu." }
-        unit_price:
-          {
-            type: [integer, "null"],
-            format: int64,
-            minimum: 0,
-            description: "unit fiyatında dolu.",
-          }
+        unit_price: { type: [integer, "null"], format: int64, minimum: 0, description: "unit fiyatında dolu." }
         expected_output_tokens:
           type: [integer, "null"]
           minimum: 1
           description: Bu boyut ve kalitede görselin token sayısı, boyut tablosundan. Birim fiyatında null.
-        measured:
-          {
-            type: boolean,
-            description: "Tablodaki değer gerçek modelle ölçüldü. Token fiyatlı açık modelde hep true, birim fiyatında hep false.",
-          }
-        estimated_input_tokens:
-          { type: [integer, "null"], minimum: 1, description: Birim fiyatında null. }
-        typical_input_tokens:
-          { type: [integer, "null"], minimum: 1, description: Birim fiyatında null. }
-        estimated_cost:
-          {
-            type: integer,
-            format: int64,
-            minimum: 0,
-            description: "En kötü durum, USD mikro-cent.",
-          }
-        typical_cost:
-          {
-            type: integer,
-            format: int64,
-            minimum: 0,
-            description: "Tipik tutar, USD mikro-cent. estimated_cost'tan büyük olamaz.",
-          }
+        measured: { type: boolean, description: "Tablodaki değer gerçek modelle ölçüldü. Token fiyatlı açık modelde hep true, birim fiyatında hep false." }
+        estimated_input_tokens: { type: [integer, "null"], minimum: 1, description: Birim fiyatında null. }
+        typical_input_tokens: { type: [integer, "null"], minimum: 1, description: Birim fiyatında null. }
+        estimated_cost: { type: integer, format: int64, minimum: 0, description: "En kötü durum, USD mikro-cent." }
+        typical_cost: { type: integer, format: int64, minimum: 0, description: "Tipik tutar, USD mikro-cent. estimated_cost'tan büyük olamaz." }
       oneOf:
         - description: Token fiyatı
-          required:
-            [
-              pricing,
-              input_per_mtok,
-              output_per_mtok,
-              unit,
-              unit_price,
-              expected_output_tokens,
-              estimated_input_tokens,
-              typical_input_tokens,
-            ]
+          required: [pricing, input_per_mtok, output_per_mtok, unit, unit_price, expected_output_tokens, estimated_input_tokens, typical_input_tokens]
           properties:
             pricing: { const: token }
             input_per_mtok: { type: integer }
@@ -4104,17 +3210,7 @@ components:
             estimated_input_tokens: { type: integer }
             typical_input_tokens: { type: integer }
         - description: Birim fiyatı
-          required:
-            [
-              pricing,
-              input_per_mtok,
-              output_per_mtok,
-              unit,
-              unit_price,
-              expected_output_tokens,
-              estimated_input_tokens,
-              typical_input_tokens,
-            ]
+          required: [pricing, input_per_mtok, output_per_mtok, unit, unit_price, expected_output_tokens, estimated_input_tokens, typical_input_tokens]
           properties:
             pricing: { const: unit }
             input_per_mtok: { type: "null" }
@@ -4152,12 +3248,7 @@ components:
       required: [url, title]
       properties:
         url: { type: string, maxLength: 2048 }
-        title:
-          {
-            type: string,
-            maxLength: 300,
-            description: Sayfanın başlığı. Sağlayıcı vermediyse sitenin adı.,
-          }
+        title: { type: string, maxLength: 300, description: Sayfanın başlığı. Sağlayıcı vermediyse sitenin adı. }
 
     CompletionDone:
       description: Cevap bitti ya da durduruldu. Maliyet kullanıcıdan alınır.
