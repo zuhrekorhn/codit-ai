@@ -204,6 +204,7 @@ def create_app(
         admin_litellm,
         admin_images,
         SqlTryEvents(engine, settings.eval_monthly_limit),
+        key_chooser,
     )
     manage_models = ManageModels(managed_models)
     app.include_router(admin_models_router(manage_models, try_model))

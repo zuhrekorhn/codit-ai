@@ -9,9 +9,11 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Literal
 
+from model_service.application.choose_key import KeyChooser
 from model_service.domain.completion import Finished, ProviderError, TextChunk
 from model_service.domain.generated_image import GeneratedImage, ImageContentType
 from model_service.domain.image_options import ImageOption, OptionKey
+from model_service.domain.key_choice import KeyRoute
 from model_service.domain.managed_model import (
     InvalidFieldError,
     KindMismatchError,
@@ -93,12 +95,14 @@ class TryModel:
         gateway: ModelGateway,
         images: ImageGateway,
         events: TryEvents,
+        keys: KeyChooser,
     ) -> None:
         self._models = models
         self._directory = directory
         self._gateway = gateway
         self._images = images
         self._events = events
+        self._keys = keys
 
     async def __call__(
         self,
@@ -133,8 +137,10 @@ class TryModel:
             raise InvalidFieldError("web_search")
         effort = model.reasoning_effort if reasoning_effort == "saved" else reasoning_effort
         started = time.monotonic()
-        known = await self._directory.knows(model.gateway_model_name)
-        attempt = ModelTry(uuid.uuid4(), model_id, effort, model.current_price.for_tokens())
+        route, known = await self._route(model)
+        attempt = ModelTry(
+            uuid.uuid4(), model_id, effort, model.current_price.for_tokens(), key_id=route.key_id
+        )
         # İstek ücretli. Servis istek sürerken çökerse harcamanın izi bu olayda kalır.
         await self._events.start(attempt)
         answer: str | None = None
@@ -148,7 +154,7 @@ class TryModel:
             try:
                 async with asyncio.timeout(TIME_LIMIT_SECONDS):
                     answer, finished = await self._ask(
-                        model,
+                        route.gateway_model_name,
                         min(limit, model.max_output_tokens),
                         effort,
                         ask,
@@ -156,6 +162,7 @@ class TryModel:
             except TimeoutError:
                 error = "timeout"
             except ProviderError as failure:
+                await self._keys.failed(route, failure)
                 error = try_error(failure.reason)
                 may_be_billed = failure.may_be_billed
         latency_ms = round((time.monotonic() - started) * 1000)
@@ -183,10 +190,12 @@ class TryModel:
         try:
             async with asyncio.timeout_at(deadline):
                 # Tekrarlar süreye sığmaz. Liste gelmezse modele hiç istek gitmez, olay da yok.
-                known = await self._directory.knows(model.gateway_model_name, retry=False)
+                route, known = await self._route(model, retry=False)
         except TimeoutError:
             raise TryUnavailableError from None
-        attempt = ModelTry(uuid.uuid4(), model.id, None, model.current_price.for_tokens())
+        attempt = ModelTry(
+            uuid.uuid4(), model.id, None, model.current_price.for_tokens(), key_id=route.key_id
+        )
         # Olayın yazılması süre sınırında kesilmez, yoksa ücretli isteğin izi kalmayabilirdi.
         await self._events.start(attempt)
         error: TryError | None = None
@@ -200,11 +209,12 @@ class TryModel:
             try:
                 async with asyncio.timeout_at(deadline):
                     generated = await self._images.generate(
-                        model.gateway_model_name, IMAGE_PROMPT, option.size, option.quality
+                        route.gateway_model_name, IMAGE_PROMPT, option.size, option.quality
                     )
             except TimeoutError:
                 error = "timeout"
             except ProviderError as failure:
+                await self._keys.failed(route, failure)
                 error = try_error(failure.reason)
                 may_be_billed = failure.may_be_billed
         latency_ms = round((time.monotonic() - started) * 1000)
@@ -223,16 +233,25 @@ class TryModel:
             image = TryImage(generated.content_type, encoded, option.width, option.height)
         return TryResult(error, None, latency_ms, attempt.usage, attempt.cost, image)
 
+    async def _route(self, model: ManagedModel, *, retry: bool = True) -> tuple[KeyRoute, bool]:
+        """Modeli açan ilk sağlam anahtar ve modelin LiteLLM'de bulunup bulunmadığı."""
+        routes = await self._keys.routes(model)
+        for route in routes:
+            if await self._directory.knows(route.gateway_model_name, retry=retry):
+                return route, True
+        # Sağlayıcının bütün anahtarları kapalıysa liste boştur.
+        return next(iter(routes), KeyRoute(None, model.gateway_model_name)), False
+
     async def _ask(
         self,
-        model: ManagedModel,
+        model_name: str,
         max_output_tokens: int,
         effort: ReasoningEffort | None,
         ask: Ask,
     ) -> tuple[str, Finished]:
         question = [ChatMessage("user", ask.question)]
         parts = self._gateway.stream(
-            model.gateway_model_name,
+            model_name,
             ask.system_prompt,
             question,
             max_output_tokens,

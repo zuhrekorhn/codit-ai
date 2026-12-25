@@ -45,7 +45,7 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 
 ### Worker
 
-model'in bir de arka plan süreci var: `model-worker`. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor ve gönderileli 7 gün olan olayları saatte bir siliyor. Kod `model_service/worker.py` dosyasında, ayarları `config.py` içindeki `ModelWorkerSettings` sınıfında. `MODEL_DATABASE_URL`, `RABBITMQ_URL`, `LITELLM_URL` ve `LITELLM_MODEL_KEY` ayarlarına ihtiyacı var. Yöneticinin başlattığı soru setlerini de bu süreç sorar (aşağıda, "Soru setini çalıştırmak"). Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Elle şöyle açılır:
+model'in bir de arka plan süreci var: `model-worker`. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor ve gönderileli 7 gün olan olayları saatte bir siliyor. Kod `model_service/worker.py` dosyasında, ayarları `config.py` içindeki `ModelWorkerSettings` sınıfında. `MODEL_DATABASE_URL`, `MODEL_REDIS_URL`, `RABBITMQ_URL`, `LITELLM_URL` ve `LITELLM_MODEL_KEY` ayarlarına ihtiyacı var. Yöneticinin başlattığı soru setlerini de bu süreç sorar (aşağıda, "Soru setini çalıştırmak"). Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Elle şöyle açılır:
 
 ```
 uv run python -m model_service.worker
@@ -255,7 +255,7 @@ Bir sağlayıcının birden fazla anahtarı varsa istek sohbete düşen anahtarl
 - Hız sınırı dolunca başka anahtara geçmiyorum. OpenAI'ın sözleşmesi sınırlardan kaçmayı yasaklıyor, izin verdiğini yazılı öğrenmeden bunu yazmayacağım.
 - Son olaydaki `key_costs` tutarı isteğin gittiği anahtarlara böler (`domain/key_cost.py`). Başarısız denemenin tutarı o denemenin anahtarına yazılıyor. Listede anahtarın kendisi değil, kimliği duruyor.
 - Özet ve soru türünün tahmini sohbete bağlı değil, sağlam olan ilk anahtarı kullanıyor.
-- Paneldeki "Dene" ve soru setleri şimdilik ilk anahtarla gidiyor.
+- Paneldeki "Dene" modeli açan ilk sağlam anahtarı kullanıyor. Soru seti baştan sona tek anahtarla soruluyor. İkisi de hata alınca başka anahtarla yeniden denemiyor, sonuç yöneticiye olduğu gibi görünüyor. Çalışmayan anahtar yine dinleniyor, sonraki deneme sıradaki anahtarla gidiyor.
 
 Aynı modeli bir kez yeniden denemek elle seçimde ve yedek modelde de geçerli. Hangi hatada ne yapıldığı `SCHEMA.md`'deki "Yedek modele geçiş" tablosunda. Sonraki deneme cevap verirse ilk hata son olayda görünmez, yalnızca log'daki `completion.attempt_failed` satırında kalır. Satırdaki `attempt` alanı bunun kaçıncı deneme olduğunu söyler. Denemenin tutarı son olayda `platform_cost` alanında görünür.
 

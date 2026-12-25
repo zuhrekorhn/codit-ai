@@ -49,6 +49,7 @@ def worker_settings(empty_database_url: str, rabbitmq_url: str) -> ModelWorkerSe
             "RABBITMQ_URL": rabbitmq_url,
             "LITELLM_URL": "http://127.0.0.1:1",
             "LITELLM_MODEL_KEY": "yok",
+            "MODEL_REDIS_URL": "redis://127.0.0.1:1",
         }
     )
 

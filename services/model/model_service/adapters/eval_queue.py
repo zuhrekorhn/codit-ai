@@ -181,7 +181,12 @@ async def _write_spending(session: AsyncSession, attempt: ModelTry) -> None:
 
 async def _load(session: AsyncSession, run_id: uuid.UUID) -> tuple[Row[Any], Row[Any]]:
     query = (
-        select(eval_runs, system_prompts.c.text.label("prompt_text"), models.c.max_output_tokens)
+        select(
+            eval_runs,
+            system_prompts.c.text.label("prompt_text"),
+            models.c.max_output_tokens,
+            models.c.provider,
+        )
         .join(system_prompts, system_prompts.c.version == _runs.system_prompt_version)
         .join(models, models.c.id == _runs.model_id)
         .where(_runs.id == run_id)
@@ -200,6 +205,7 @@ def _job(rows: tuple[Row[Any], Row[Any]]) -> EvalJob:
         eval_set=run.eval_set,
         set_digest=run.set_digest,
         model_id=run.model_id,
+        provider=run.provider,
         gateway_model_name=run.gateway_model_name,
         reasoning_effort=run.reasoning_effort,
         prompt=run.prompt_text,
