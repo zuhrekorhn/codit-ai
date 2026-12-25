@@ -5,6 +5,7 @@ Cevap SSE ile akar. Mesaj görsel istiyorsa akış yerine bekleyen görsel mesaj
 
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import suppress
 from typing import Annotated, Any, Literal
 
 from codit_platform.problems import ProblemError
@@ -25,6 +26,7 @@ from chat_service.api.answer_streams import (
 )
 from chat_service.api.images import image_answer
 from chat_service.application.read_messages import ReadMessages
+from chat_service.application.resize_image import NothingToResizeError, ResizeImage
 from chat_service.application.send_image import SendImage
 from chat_service.application.send_message import ImageRequestedError, SendMessage
 from chat_service.domain.conversation import ModelPreference
@@ -55,6 +57,7 @@ class StartConversationBody(MemberMessageBody):
 def answers_router(
     send: SendMessage,
     send_image: SendImage,
+    resize_image: ResizeImage,
     read: ReadMessages,
     required_consents: frozenset[str],
 ) -> APIRouter:
@@ -91,6 +94,10 @@ def answers_router(
         ids = [access.workspace_id, conversation_id]
         key = request_key(idempotency_key, MESSAGES, ids, body)
         content = body.to_content()
+        if not body.file_ids():
+            with suppress(NothingToResizeError):
+                resizing = resize_image(access, conversation_id, content, key)
+                raise ready_answer(*await image_answer(read, access, resizing))
         try:
             started = await prepared(
                 read,

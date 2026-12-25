@@ -45,6 +45,8 @@ class StoredMessage:
     image: ImageOptions | None = None
     # Tamamlanan görselin dosyaları, sırasıyla.
     file_ids: tuple[uuid.UUID, ...] = ()
+    # Önceki görselin dosyasını gösteren cevap. Yeni görsel üretilmedi, kredi harcanmadı.
+    is_resized: bool = False
     # Cevap için internette arandıysa kaynakları. Modele geri gönderilmez.
     web_search: WebSearch | None = None
 

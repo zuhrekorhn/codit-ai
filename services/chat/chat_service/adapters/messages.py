@@ -43,6 +43,15 @@ _COLUMNS = (
     .where(message_media_files.c.message_id == messages.c.id)
     .scalar_subquery()
     .label("file_ids"),
+    # Boyutu değiştirilen görselin işi, onu çizen önceki cevabınkiyle aynıdır.
+    select(func.count() > 0)
+    .where(
+        _versions.c.conversation_id == messages.c.conversation_id,
+        _versions.c.seq < messages.c.seq,
+        _versions.c.media_job_id == messages.c.media_job_id,
+    )
+    .scalar_subquery()
+    .label("is_resized"),
 )
 
 
@@ -117,6 +126,7 @@ class SqlMessageReader:
             rating=row.rating,
             image=image_options(row),
             file_ids=tuple(row.file_ids or ()),
+            is_resized=row.is_resized,
             web_search=web_search_from_json(body),
         )
 

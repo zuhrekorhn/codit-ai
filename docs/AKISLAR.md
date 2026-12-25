@@ -191,6 +191,7 @@ Ayşe mesajına boyut da yazabilir:
 | 2 | Görselin altında küçük bir önizleme ve "800 × 200 indir" düğmesini görür. Boyut görselin aslından büyükse "Görsel büyütülür, ayrıntısı artmaz." yazar. | Önizleme, görselin ortadan kırpılmış halidir. |
 | 3 | Düğmeye basar, 800x200 piksellik dosya iner. Görselin üstündeki "Özgünü indir" asıl görseli verir. | `media-jobs` dosyayı o anda özgün görselden hazırlar ve saklamaz. |
 | 4 | "Yeşil olsun" yazar, yeni görselde de aynı düğme çıkar. | Boyut, menüden yeni bir ayar seçilene kadar sohbette kalır. |
+| 5 | "Bunu 500x250 yap" yazar. Aynı görsel hemen "500 × 250 indir" düğmesiyle gelir, altında "Görsel yeniden çizilmedi, kredi harcanmadı." yazar. | `chat` mesajın yalnızca boyut istediğini bir kuralla anlar. Yönlendiriciye sormaz, `media-jobs`'ta iş açmaz, yeni cevaba önceki görselin dosyasını bağlar. |
 
 "+" menüsündeki mod kapatılana kadar açık kalır, başka bir sohbete geçince kapanır. Görsel modu açıkken model seçilmez, görsel kuralındaki model kullanılır.
 

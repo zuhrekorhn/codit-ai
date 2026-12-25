@@ -34,6 +34,8 @@ export type ImageAnswer = {
   options: ImageOptions;
   // Kullanıcının mesajına yazdığı boyut, piksel. Yazmadıysa yoktur.
   size?: ImageSize;
+  // Önceki görselin dosyası başka boyutta gösteriliyor, kredi harcanmadı.
+  isResized?: boolean;
   // Bekleme süresi buradan sayılır, sayfa yenilenince sıfırlanmaz.
   createdAt: string;
   // Görselin dosyaları. Bitmemiş ya da başarısız görselde boştur.
@@ -119,6 +121,7 @@ export function imageOf(message: Message, options: ImageOptions): ImageAnswer {
   return {
     options,
     ...(message.requested_size ? { size: message.requested_size } : {}),
+    ...(message.is_resized ? { isResized: true } : {}),
     createdAt: message.created_at,
     fileIds: idsOf(message),
   };

@@ -77,6 +77,8 @@ class NewTurn:
     drawing: str | None = None
     # Kullanıcının soruya eklediği görseller.
     attached: tuple[AttachedImage, ...] = ()
+    # Görsel yeniden çizilmediyse, dosyaları gösterilecek önceki cevap. Yeni cevap bitmiş yazılır.
+    files_of: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)

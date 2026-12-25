@@ -32,6 +32,7 @@ const message = (id: string, text: string | null, fields: Fields = {}) => ({
   kind: "text" as const,
   image: null,
   requested_size: null,
+  is_resized: false,
   files: [],
   status: "completed" as const,
   finish_reason: "stop" as const,

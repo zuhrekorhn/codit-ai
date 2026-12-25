@@ -23,8 +23,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function open(answer: Partial<Answer>, fileIds: string[] = [], size?: ImageSize) {
-  const image = { options: SQUARE, size, createdAt: CREATED_AT, fileIds };
+function open(
+  answer: Partial<Answer>,
+  fileIds: string[] = [],
+  size?: ImageSize,
+  isResized = false,
+) {
+  const image = { options: SQUARE, size, isResized, createdAt: CREATED_AT, fileIds };
   const turn: Turn = {
     key: "s1",
     question: "Deniz kenarında bir deniz feneri",
@@ -109,6 +114,12 @@ test("yazılan boyutta indirilir, hata söylenir ve yeniden denenebilir", async 
   expect(asked).toEqual(Array(2).fill(`${FILE}?width=100&height=100`));
   expect(saved[0]).toMatch(/^gorsel-100x100\./);
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("yeniden çizilmeyen görselde kredinin harcanmadığı yazar", () => {
+  open({}, ["f1"], { width: 500, height: 500 }, true);
+
+  expect(screen.getByText("Görsel yeniden çizilmedi, kredi harcanmadı.")).toBeDefined();
 });
 
 test("büyütülecek boyutta ayrıntının artmayacağı yazar", () => {

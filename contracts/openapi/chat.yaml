@@ -225,6 +225,10 @@ paths:
         piksel arasında olmayan ya da oranı üretilen görsellerden çok uzak olan boyut 422
         image_size_not_supported alır, görsel üretilmez ve kredi ayrılmaz (ADR 0022).
 
+        Metin yalnızca önceki görselin boyutunu değiştirmek istiyorsa ("bunu 500x500 yap") yeni görsel
+        üretilmez. Cevap completed durumunda, önceki görselin dosyasıyla ve is_resized true olarak
+        hemen 201 ile döner. sendMessage da böyledir.
+
         Yalnızca bu mesajın metni görsel modeline gider, sohbet geçmişi gitmez. Her görsel kendi
         isteğinden oluşur. Görsel durdurulamaz (cancelMessage 409 cannot_cancel).
       parameters:
@@ -1039,7 +1043,7 @@ components:
         height: { type: integer, minimum: 16, maximum: 4096, description: Piksel. }
     Message:
       type: object
-      required: [id, conversation_id, seq, variant, variant_count, role, kind, image, requested_size, files, status, finish_reason, error_code, model_id, rating, content, web_search, created_at, completed_at]
+      required: [id, conversation_id, seq, variant, variant_count, role, kind, image, requested_size, files, is_resized, status, finish_reason, error_code, model_id, rating, content, web_search, created_at, completed_at]
       properties:
         id: { type: string, format: uuid }
         kind:
@@ -1067,6 +1071,11 @@ components:
             Görselin dosyaları, sırasıyla. Tamamlanan görsel cevabında ve üyenin görsel eklediği
             mesajda doludur, diğerlerinde boş liste.
           items: { $ref: "#/components/schemas/MessageFile" }
+        is_resized:
+          type: boolean
+          description: >
+            true ise cevap yeni bir görsel değildir, sohbetteki önceki görselin dosyasını
+            requested_size ile gösterir. Görsel üretilmez, kredi ayrılmaz ve düşmez.
         conversation_id: { type: string, format: uuid }
         seq: { type: integer, minimum: 1 }
         variant: { type: integer, minimum: 1 }

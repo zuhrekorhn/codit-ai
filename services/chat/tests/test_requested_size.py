@@ -6,6 +6,7 @@ from chat_service.domain.image import ImageOptions, ImageSize
 from chat_service.domain.requested_size import (
     UnsupportedImageSizeError,
     crop_note,
+    read_resize,
     read_size,
     with_typed_size,
 )
@@ -127,3 +128,37 @@ def test_cok_kirpilacak_gorselde_konu_ortada_istenir(text: str, expected: list[s
 @pytest.mark.parametrize("text", ["Kedi çiz", "100x100", "4000x4000", "1536x1024"])
 def test_kirpilmayacak_gorselde_not_yoktur(text: str) -> None:
     assert crop_note(with_typed_size(SQUARE, text)) == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "bunu 500x500 yap",
+        "Bunu 500x500 piksel yap",
+        "500x500 olsun",
+        "500x500",
+        "Görselin boyutunu 500x500 piksele getirir misin?",
+        "BOYUTU 500X500 YAP",
+        "lütfen aynı görseli 500'e 500 olarak ver",
+        "500x500lük yap",
+        "Bunu 500x500'e küçültür müsün",
+    ],
+)
+def test_yalnizca_boyut_isteyen_mesaj_taninir(text: str) -> None:
+    assert read_resize(text) == ImageSize(500, 500)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "500x500 kedi çiz",
+        "500x500 bir görsel oluştur",
+        "bunu 500x500 yap ve arka planı mavi olsun",
+        "yeniden çiz, 500x500 olsun",
+        "500x500 yaprak",
+        "bunu yap",
+        "bunu küçült",
+    ],
+)
+def test_baska_bir_sey_de_isteyen_mesaj_yeniden_cizilir(text: str) -> None:
+    assert read_resize(text) is None

@@ -16,6 +16,11 @@ Planı kod yazmadan önce bağımsız bir senior ve bir principal mühendise inc
 - `chat` boyutu mesajda iki sayı olarak saklar. Bu sayılar oran ve kalite gibi bir ayardır, mesajın içeriği değildir, bu yüzden şifrelenmez.
 - `media-jobs`'un işi, olayları ve rezervi istenen boyutu bilmez. Kredi, üretilen görselin oranı ve kalitesiyle hesaplanır.
 
+### Yalnızca boyut istenirse görsel yeniden çizilmez
+- "Bunu 500x500 yap" gibi bir mesajda `chat` yeni bir cevap yazar ve ona önceki görselin dosyasını bağlar. Yönlendiriciye sormaz, iş açmaz, kredi harcanmaz.
+- Mesajın yalnızca boyut istediğini de bir kural söyler. Boyutun dışında kalan her sözcük kısa bir listede olmalıdır. Listede olmayan bir sözcük varsa ("arka planı mavi olsun") görsel eskisi gibi yeniden çizilir.
+- Bu cevapta "Yeniden oluştur" önceki görselin tarifini çizer ve ücretlidir.
+
 ### Boyutlandırılmış dosya saklanmaz
 - `getFileContent` ucu `width` ve `height` alır. Görseli o anda özgün dosyadan hazırlar.
 - Dosyayı ayrıca saklasaydım ikinci bir anahtar ve ikinci bir silme işi gerekirdi. Özgün görsel silinince boyutlandırılmış hali de alınamaz.

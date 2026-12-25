@@ -57,6 +57,7 @@ class MessageBody(BaseModel):
     image: ImageOptionsBody | None
     requested_size: ImageSizeBody | None
     files: list[MessageFileBody]
+    is_resized: bool
     status: MessageStatus
     finish_reason: FinishReason | None
     error_code: str | None
@@ -88,6 +89,7 @@ class MessageBody(BaseModel):
             if size is None
             else ImageSizeBody(width=size.width, height=size.height),
             files=[MessageFileBody(file_id=file_id) for file_id in message.file_ids],
+            is_resized=message.is_resized,
             status=message.status,
             finish_reason=message.finish_reason,
             error_code=message.error_code,

@@ -72,6 +72,7 @@ export interface paths {
          * Var olan sohbete görsel isteği gönderir
          * @description Önce Idempotency-Key bakılır. Aynı anahtarla gelen tekrar, ilk isteğin mesajını 200 ile alır ve ikinci bir görsel açmaz. Anahtar başka bir istekte kullanıldıysa (metin ya da farklı ayar) 422 idempotency_key_reused döner. Sonra hız sınırı, sonra media-jobs'ta iş açılır. Kredi orada ayrılır ve billing'in kodları (402 insufficient_credit, 429 günlük fren) olduğu gibi döner. Görsel modeli yoksa 422 model_not_available. Sohbette açık bir cevap varsa 409 answer_in_progress döner, açılan iş iptal edilir ve kredi geri verilir. Bu hatalarda satır yazılmaz.
          *     Metinde boyut yazıyorsa ("100x100 piksel", "800'e 200") görsel ona en yakın oranda üretilir ve image.aspect'in yerine geçer. Boyut cevapta requested_size olarak döner. Kenarı 16 ile 4096 piksel arasında olmayan ya da oranı üretilen görsellerden çok uzak olan boyut 422 image_size_not_supported alır, görsel üretilmez ve kredi ayrılmaz (ADR 0022).
+         *     Metin yalnızca önceki görselin boyutunu değiştirmek istiyorsa ("bunu 500x500 yap") yeni görsel üretilmez. Cevap completed durumunda, önceki görselin dosyasıyla ve is_resized true olarak hemen 201 ile döner. sendMessage da böyledir.
          *     Yalnızca bu mesajın metni görsel modeline gider, sohbet geçmişi gitmez. Her görsel kendi isteğinden oluşur. Görsel durdurulamaz (cancelMessage 409 cannot_cancel).
          */
         post: operations["sendImageMessage"];
@@ -617,6 +618,8 @@ export interface components {
             requested_size: components["schemas"]["ImageSize"] | null;
             /** @description Görselin dosyaları, sırasıyla. Tamamlanan görsel cevabında ve üyenin görsel eklediği mesajda doludur, diğerlerinde boş liste. */
             files: components["schemas"]["MessageFile"][];
+            /** @description true ise cevap yeni bir görsel değildir, sohbetteki önceki görselin dosyasını requested_size ile gösterir. Görsel üretilmez, kredi ayrılmaz ve düşmez. */
+            is_resized: boolean;
             /** Format: uuid */
             conversation_id: string;
             seq: number;
