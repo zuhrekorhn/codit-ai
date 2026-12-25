@@ -22,7 +22,15 @@ KEPT_WITHOUT_NOTE = 0.9
 # bir oran istenir.
 NOTE_MARGIN = 0.7
 # Üretilen görsellerin oranı, genişlik / yükseklik (model'in boyut tablosu).
-RATIOS: dict[ImageAspect, float] = {"square": 1.0, "landscape": 1.5, "portrait": 1 / 1.5}
+RATIOS: dict[ImageAspect, float] = {
+    "square": 1.0,
+    "landscape": 1.5,
+    "portrait": 1 / 1.5,
+    "wide": 3.0,
+    "tall": 1 / 3,
+}
+# Yazılan boyut için seçilebilen oranlar.
+CHOICES: tuple[ImageAspect, ...] = ("square", "landscape", "portrait")
 
 _NUMBER = r"(\d{1,2}\.\d{3}|\d{2,5})(?![.,]?\d)"
 _PIXEL = r"(\s*(?:px|p[iıİ]ksel|pixel))?"
@@ -95,7 +103,7 @@ def with_typed_size(options: ImageOptions, text: str) -> ImageOptions:
     size = read_size(text)
     if size is None:
         return options
-    aspect = max(RATIOS, key=lambda name: _kept(size, RATIOS[name]))
+    aspect = max(CHOICES, key=lambda name: _kept(size, RATIOS[name]))
     return with_size(replace(options, aspect=aspect), size)
 
 

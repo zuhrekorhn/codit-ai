@@ -32,7 +32,7 @@ def estimates_router(estimate: EstimateMedia) -> APIRouter:
         workspace_id: uuid.UUID,
         user: Annotated[User, Depends(current_user)],
         kind: Literal["image"],
-        aspect: Literal["square", "landscape", "portrait"],
+        aspect: Literal["square", "landscape", "portrait", "wide", "tall"],
         quality: Literal["low", "medium"],
         model_id: Annotated[uuid.UUID | None, Query()] = None,
     ) -> MediaEstimateBody:

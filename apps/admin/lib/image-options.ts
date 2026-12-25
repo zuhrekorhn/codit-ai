@@ -9,13 +9,18 @@ export type Aspect = ImageOption["aspect"];
 export type Quality = ImageOption["quality"];
 
 // Sözleşmedeki sırayla. Servis satırları da bu sırayla döner.
-export const ASPECTS: Aspect[] = ["square", "landscape", "portrait"];
+export const ASPECTS: Aspect[] = ["square", "landscape", "portrait", "wide", "tall"];
+// Her model bu oranları üretemez. Satırı bütünüyle boş bırakılırsa gönderilmez.
+const OPTIONAL: Aspect[] = ["wide", "tall"];
+export const isOptional = (aspect: Aspect) => OPTIONAL.includes(aspect);
 export const QUALITIES: Quality[] = ["low", "medium"];
 
 export const ASPECT_TEXT: Record<Aspect, string> = {
   square: "Kare",
   landscape: "Yatay",
   portrait: "Dikey",
+  wide: "Geniş",
+  tall: "Uzun",
 };
 export const QUALITY_TEXT: Record<Quality, string> = { low: "Düşük", medium: "Orta" };
 
@@ -46,12 +51,15 @@ export type Draft = {
   measured: boolean;
 };
 
-// gpt-image-2.6-flare ile ölçülen görsel token'ları. İlk üçü #350'de, diğerleri #640'ta ölçüldü.
+// gpt-image-2.6-flare ile ölçülen görsel token'ları. İlk üçü #350'de, sonraki üçü #640'ta,
+// geniş ve uzun olanlar #902'de ölçüldü.
 const FLARE = "gpt-image-2.6-flare";
 const FLARE_SIZES: Record<Aspect, [number, number]> = {
   square: [1024, 1024],
   landscape: [1536, 1024],
   portrait: [1024, 1536],
+  wide: [1536, 512],
+  tall: [512, 1536],
 };
 const FLARE_TOKENS: Partial<Record<`${Aspect}.${Quality}`, number>> = {
   "square.low": 824,
@@ -60,6 +68,10 @@ const FLARE_TOKENS: Partial<Record<`${Aspect}.${Quality}`, number>> = {
   "landscape.low": 664,
   "portrait.low": 664,
   "portrait.medium": 1132,
+  "wide.low": 236,
+  "wide.medium": 443,
+  "tall.low": 236,
+  "tall.medium": 443,
 };
 
 const isFlare = (model: AdminModel) =>
@@ -85,6 +97,8 @@ const FIT_ERROR: Record<Aspect, string> = {
   square: "Karede genişlik ve yükseklik eşit olmalı.",
   landscape: "Yatayda genişlik yükseklikten büyük olmalı.",
   portrait: "Dikeyde yükseklik genişlikten büyük olmalı.",
+  wide: "Genişte genişlik, yüksekliğin en az iki katı olmalı.",
+  tall: "Uzunda yükseklik, genişliğin en az iki katı olmalı.",
 };
 export const UNMEASURED_IN_ACTIVE =
   "Model açık, bu satırı gerçek modelle ölçmeden kaydedemezsin. Önce modeli kapat ya da ölç.";
@@ -92,7 +106,12 @@ export const UNMEASURED_IN_ACTIVE =
 // errors doluysa value eksiktir ve gönderilmez. Yalnızca LiteLLM'deki (token fiyatlı) model için.
 export function readImageOptions(form: FormData, model: AdminModel) {
   const errors: OptionErrors = {};
-  const value = KEYS.map(({ aspect, quality }) => {
+  const isEmpty = ({ aspect, quality }: OptionKey) =>
+    isOptional(aspect) &&
+    (["width", "height", "expected_output_tokens"] as const).every(
+      (part) => String(form.get(fieldName(aspect, quality, part)) ?? "").trim() === "",
+    );
+  const value = KEYS.filter((key) => !isEmpty(key)).map(({ aspect, quality }) => {
     const name = (part: Part) => fieldName(aspect, quality, part);
     const width = side(form.get(name("width")));
     const height = side(form.get(name("height")));
@@ -126,8 +145,14 @@ function side(value: FormDataEntryValue | null) {
 }
 
 function fits(aspect: Aspect, width: number, height: number) {
-  if (aspect === "square") return width === height;
-  return aspect === "landscape" ? width > height : width < height;
+  const fitting: Record<Aspect, boolean> = {
+    square: width === height,
+    landscape: width > height,
+    portrait: width < height,
+    wide: width >= height * 2,
+    tall: height >= width * 2,
+  };
+  return fitting[aspect];
 }
 
 // Görselin çıkış ücreti, USD mikro-cent. Tarifin (giriş) ücreti eklenmez, o birkaç yüz token tutar.

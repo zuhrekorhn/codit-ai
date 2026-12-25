@@ -7,6 +7,7 @@ export type Aspect = ImageOptions["aspect"];
 export type Quality = ImageOptions["quality"];
 
 export const DEFAULT_IMAGE: ImageOptions = { aspect: "square", quality: "medium" };
+// Menüde seçilebilen oranlar. Geniş ve uzun yalnızca mesaja boyut yazılınca kullanılır.
 export const ASPECTS: Aspect[] = ["square", "landscape", "portrait"];
 export const QUALITIES: Quality[] = ["low", "medium"];
 
@@ -14,6 +15,8 @@ export const ASPECT_NAMES: Record<Aspect, string> = {
   square: "Kare",
   landscape: "Yatay",
   portrait: "Dikey",
+  wide: "Geniş",
+  tall: "Uzun",
 };
 export const QUALITY_NAMES: Record<Quality, string> = { low: "Düşük", medium: "Orta" };
 

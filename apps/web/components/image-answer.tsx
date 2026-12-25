@@ -16,6 +16,8 @@ const FRAMES: Record<ImageOptions["aspect"], string> = {
   square: "aspect-square",
   landscape: "aspect-[3/2]",
   portrait: "aspect-[2/3]",
+  wide: "aspect-[3/1]",
+  tall: "aspect-[1/3]",
 };
 // Ekran okuyucu görseli isteğin bu kadarıyla anlatır.
 const ALT_LENGTH = 120;

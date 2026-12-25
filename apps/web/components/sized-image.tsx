@@ -13,6 +13,8 @@ const ORIGINALS: Record<ImageOptions["aspect"], ImageSize> = {
   square: { width: 1024, height: 1024 },
   landscape: { width: 1536, height: 1024 },
   portrait: { width: 1024, height: 1536 },
+  wide: { width: 1536, height: 512 },
+  tall: { width: 512, height: 1536 },
 };
 const PREVIEW_SIDE = 96;
 // En büyük dosya birkaç saniyede hazırlanır. Yavaş bağlantıda inmesi de sürer.

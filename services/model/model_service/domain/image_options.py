@@ -8,10 +8,12 @@ Değerler common.yaml'daki ImageAspect ve ImageQuality ile aynıdır.
 from dataclasses import dataclass
 from typing import Literal, get_args
 
-ImageAspect = Literal["square", "landscape", "portrait"]
+ImageAspect = Literal["square", "landscape", "portrait", "wide", "tall"]
 ImageQuality = Literal["low", "medium"]
 
 ASPECTS: tuple[ImageAspect, ...] = get_args(ImageAspect)
+# Bu oranlar her modelde olmalıdır. wide ve tall isteğe bağlıdır, her model onları üretemeyebilir.
+REQUIRED_ASPECTS: tuple[ImageAspect, ...] = ("square", "landscape", "portrait")
 QUALITIES: tuple[ImageQuality, ...] = get_args(ImageQuality)
 # Tablonun bir satırının anahtarı: oran ve kalite.
 OptionKey = tuple[ImageAspect, ImageQuality]
