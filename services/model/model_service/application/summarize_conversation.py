@@ -66,7 +66,9 @@ class SummarizeConversation:
         route = await self._keys.first(model)
         if price is None or route is None:
             raise RoutingUnavailableError
-        attempt = ModelTry(uuid.uuid4(), model.id, model.reasoning_effort, price)
+        attempt = ModelTry(
+            uuid.uuid4(), model.id, model.reasoning_effort, price, key_id=route.key_id
+        )
         # İstek ücretli. Servis istek sürerken çökerse harcamanın izi bu olayda kalır.
         await self._events.start(attempt)
         started = time.monotonic()

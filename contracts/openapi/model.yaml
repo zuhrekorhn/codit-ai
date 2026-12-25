@@ -2934,7 +2934,7 @@ components:
         Kullanım ve maliyet. Alanlar message.completed olayındaki aynı adlı
         alanlarla birebir aynıdır. latency_ms de olaya konur. Tutarlar USD mikro-cent'tir.
         Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir.
-      required: [model_id, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens, input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort, reasoning_tokens, web_search_calls, web_search_cost, web_search_per_call]
+      required: [model_id, input_tokens, output_tokens, cached_input_tokens, cache_write_tokens, input_per_mtok, output_per_mtok, cache_read_per_mtok, cache_write_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort, reasoning_tokens, web_search_calls, web_search_cost, web_search_per_call, key_costs]
       properties:
         model_id: { type: string, format: uuid, description: Cevabı gerçekten üreten (ya da hata veren) model. }
         input_tokens: { type: integer, minimum: 0 }
@@ -2951,6 +2951,7 @@ components:
         web_search_per_call: { type: [integer, "null"], format: int64, minimum: 0, description: Bir aramanın bu isteğe uygulanan fiyatı. Arama yapılmadıysa null. }
         platform_cost: { $ref: "#/components/schemas/PlatformCost" }
         cost_notes: { $ref: "#/components/schemas/CostNotes" }
+        key_costs: { $ref: "#/components/schemas/KeyCosts" }
         usage_estimated: { type: boolean, description: Token sayılarını sağlayıcı vermediyse true. O zaman sayıları model servisi ya da LiteLLM metinden tahmin etmiştir. }
         latency_ms: { type: integer, minimum: 0, description: Model servisinin isteği aldığı andan done olayına kadar geçen süre; yedek denemesi dahil. }
         selection_mode: { type: string, enum: [auto, manual, trial] }
@@ -2975,7 +2976,7 @@ components:
         Hatayla biten cevabın kullanımı. Alanlar message.failed olayındakilerle aynıdır.
         Fiyat alanları bu isteğe uygulanan fiyattır, uzun girişte zamlı olanlar gelir.
         Sağlayıcıya hiç ulaşılamadıysa token ve fiyat alanları null, maliyet 0 olur.
-      required: [model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort, web_search_calls, web_search_cost, web_search_per_call]
+      required: [model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, selection_mode, requested_model_id, task_type, classifier_version, fallback_from_model_id, system_prompt_version, reasoning_effort, web_search_calls, web_search_cost, web_search_per_call, key_costs]
       properties:
         model_id: { type: string, format: uuid, description: Hata veren model; iki model de denendiyse son denenen. }
         input_tokens: { type: [integer, "null"], minimum: 0 }
@@ -2988,6 +2989,7 @@ components:
         web_search_per_call: { type: [integer, "null"], format: int64, minimum: 0, description: Bir aramanın bu isteğe uygulanan fiyatı. Arama yapılmadıysa null. }
         platform_cost: { $ref: "#/components/schemas/PlatformCost" }
         cost_notes: { $ref: "#/components/schemas/CostNotes" }
+        key_costs: { $ref: "#/components/schemas/KeyCosts" }
         usage_estimated: { type: boolean }
         latency_ms: { type: integer, minimum: 0, description: Model servisinin isteği aldığı andan error olayına kadar geçen süre. }
         selection_mode: { type: string, enum: [auto, manual, trial] }
@@ -3017,12 +3019,25 @@ components:
         "Maliyet notları" bölümünde. Boş liste tutarın kesin olduğunu söyler.
       items: { type: string, enum: [counted_text, hidden_thinking, no_usage_reported, failed_attempt, cost_unknown] }
 
+    KeyCosts:
+      type: array
+      description: >
+        cost ile platform_cost'un toplamı, isteğin gittiği sağlayıcı anahtarlarına bölünmüş.
+        Başarısız denemenin tutarı o denemenin anahtarındadır. Kaydı olmayan anahtarın payı
+        listede yer almaz.
+      items:
+        type: object
+        required: [key_id, cost]
+        properties:
+          key_id: { type: string, format: uuid }
+          cost: { type: integer, format: int64, minimum: 0 }
+
     CompletionSpending:
       type: object
       description: >
         Bir cevabın harcaması. Alanlar message.failed olayındakilerle aynıdır. Metin gelmediyse
         token ve fiyat alanları null olur.
-      required: [state, model_id, fallback_from_model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, system_prompt_version, reasoning_effort, web_search_calls, web_search_cost, web_search_per_call]
+      required: [state, model_id, fallback_from_model_id, input_tokens, output_tokens, input_per_mtok, output_per_mtok, cost, platform_cost, cost_notes, usage_estimated, latency_ms, system_prompt_version, reasoning_effort, web_search_calls, web_search_cost, web_search_per_call, key_costs]
       properties:
         state: { type: string, enum: [running, finished] }
         model_id: { type: string, format: uuid }
@@ -3034,6 +3049,7 @@ components:
         cost: { type: integer, format: int64, minimum: 0 }
         platform_cost: { $ref: "#/components/schemas/PlatformCost" }
         cost_notes: { $ref: "#/components/schemas/CostNotes" }
+        key_costs: { $ref: "#/components/schemas/KeyCosts" }
         usage_estimated: { type: boolean }
         latency_ms: { type: integer, minimum: 0 }
         system_prompt_version: { type: string }

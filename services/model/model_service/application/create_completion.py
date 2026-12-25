@@ -34,6 +34,7 @@ from model_service.domain.completion import (
 from model_service.domain.extra_cost import ExtraCost, average_thinking
 from model_service.domain.history import fitted
 from model_service.domain.key_choice import KEY_ERRORS, KeyRoute
+from model_service.domain.key_cost import KeyCost, KeyCosts
 from model_service.domain.message import ChatMessage, readable
 from model_service.domain.pricing import TokenPrice, price_at
 from model_service.domain.selection import (
@@ -346,6 +347,8 @@ class Completion:
         self._extra = ExtraCost()
         self._search = SearchLog()
         self._tried = candidates[0]
+        self._route = candidates[0].routes[0]
+        self._key_costs = KeyCosts()
         # İstek sağlayıcıda ve sonucu henüz ek tutara yazılmadı.
         self._calling = False
 
@@ -388,7 +391,7 @@ class Completion:
             except TimeoutError:
                 yield self._failed(candidate, "timeout")
                 return
-            self._tried = candidate
+            self._tried, self._route = candidate, tries.route
             try:
                 async with aclosing(self._attempt(candidate, tries.route, record)) as events:
                     async for event in events:
@@ -409,6 +412,7 @@ class Completion:
                 if error.may_be_billed:
                     # Çöken sağlayıcı düşünmeye başlamamış sayılır, susan model başlamış olabilir.
                     self._add_silent_failure(candidate, may_think=error.kind == "interrupted")
+                self._key_costs.settle(tries.route.key_id, self._extra.total)
                 # Kullanıcı metni görmeye başladıysa cevap baştan yazılamaz.
                 goes_on = not self._answering() and tries.advance(error)
             if not goes_on:
@@ -484,6 +488,7 @@ class Completion:
             cost_notes=self._extra.notes,
             search=SearchSpending.of(usage.web_search_calls, candidate.price),
             sources=self._search.sources,
+            key_costs=self._by_key(cost + self._extra.total),
         )
 
     def _failed(self, candidate: _Candidate, code: FailureCode) -> CompletionFailed:
@@ -492,13 +497,14 @@ class Completion:
         search = SearchSpending.of(self._search.billed, candidate.price)
         if usage is not None:
             self._add_counted(candidate, usage)
+        cost = search.cost if usage is None else usage_cost(usage, candidate.price)
         return CompletionFailed(
             model_id=candidate.id,
             fallback_from_model_id=self._fallback_from(candidate),
             code=code,
             usage=usage,
             price=None if usage is None else candidate.price.for_input(usage.input_tokens),
-            cost=search.cost if usage is None else usage_cost(usage, candidate.price),
+            cost=cost,
             usage_estimated=usage is not None,
             latency_ms=self._latency_ms(),
             system_prompt_version=candidate.system_prompt.version,
@@ -506,7 +512,11 @@ class Completion:
             platform_cost=self._extra.total,
             cost_notes=self._extra.notes,
             search=search,
+            key_costs=self._by_key(cost + self._extra.total),
         )
+
+    def _by_key(self, total: int) -> tuple[KeyCost, ...]:
+        return self._key_costs.split(self._route.key_id, total)
 
     def _if_lost(self, candidate: _Candidate) -> CompletionSpending:
         """Servis şu an, bu denemenin ortasında çökerse kayıtta kalacak tahmin."""
@@ -522,6 +532,7 @@ class Completion:
         # Metin gelmediyse giriş ek tutardadır ve sayılar boş kalır (_failed'deki gibi).
         counted = usage if self._text else None
         used = price.for_input(usage.input_tokens) if self._text else None
+        cost = search.cost if counted is None else usage_cost(counted, price)
         return CompletionSpending(
             state="running",
             model_id=candidate.id,
@@ -530,7 +541,7 @@ class Completion:
             output_tokens=None if counted is None else counted.output_tokens,
             input_per_mtok=None if used is None else used.input_per_mtok,
             output_per_mtok=None if used is None else used.output_per_mtok,
-            cost=search.cost if counted is None else usage_cost(counted, price),
+            cost=cost,
             platform_cost=extra.total,
             cost_notes=extra.notes,
             usage_estimated=counted is not None,
@@ -540,6 +551,7 @@ class Completion:
             web_search_calls=search.calls,
             web_search_cost=search.cost,
             web_search_per_call=search.per_call,
+            key_costs=self._by_key(cost + extra.total),
         )
 
     def _add_search(self, extra: ExtraCost, candidate: _Candidate, input_tokens: int) -> None:

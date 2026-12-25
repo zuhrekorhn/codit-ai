@@ -229,6 +229,7 @@ def test_cevap_akar_ve_done_ile_biter(client: TestClient, litellm: FakeLiteLLM) 
         "web_search_calls": 0,
         "web_search_cost": 0,
         "web_search_per_call": None,
+        "key_costs": [],
         "sources": [],
     }
     (call,) = litellm.calls

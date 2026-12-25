@@ -17,6 +17,10 @@
     "cost": 0,
     "platform_cost": 21000,
     "cost_notes": ["no_usage_reported", "failed_attempt"],
+    "key_costs": [
+      { "key_id": "0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c01", "cost": 9000 },
+      { "key_id": "0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c02", "cost": 12000 }
+    ],
     "latency_ms": 30400,
     "selection_mode": "auto",
     "requested_model_id": null,

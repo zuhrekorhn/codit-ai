@@ -5,11 +5,13 @@ import uuid
 from collections import Counter
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from fake_provider_keys import InMemoryKeys, InMemoryRests
 
+from model_service.adapters.try_events import tried_payload
 from model_service.application.choose_key import KeyChooser
 from model_service.application.create_completion import (
     CompletionRequest,
@@ -25,6 +27,7 @@ from model_service.domain.completion import (
 )
 from model_service.domain.key_choice import key_routes
 from model_service.domain.message import ChatMessage
+from model_service.domain.model_try import ModelTry
 from model_service.domain.pricing import TokenPrice
 from model_service.domain.provider_key import KeyProvider, KeySlot, SavedKey
 from model_service.domain.selection import (
@@ -281,3 +284,44 @@ async def test_kaydi_olmayan_anahtar_bugunku_gibi_calisir() -> None:
     gateway = _Gateway([DONE])
     await _answer(gateway, [])
     assert gateway.calls == ["openai/gpt-7"]
+
+
+async def test_her_denemenin_gideri_kendi_anahtarina_yazilir() -> None:
+    silent = ProviderError("ReadTimeout", "interrupted")
+    backup = _key(1, "anthropic")
+
+    done = await _answer(_Gateway([silent], [DONE]), [FIRST, backup], fallback=OTHER)
+
+    assert done.platform_cost > 0
+    assert {item.key_id: item.cost for item in done.key_costs} == {
+        FIRST[1].id: done.platform_cost,
+        backup[1].id: done.cost,
+    }
+
+
+async def test_ucretsiz_reddedilen_anahtar_giderde_gorunmez() -> None:
+    done = await _answer(_Gateway([BAD_KEY], [DONE]), [FIRST, SECOND])
+    assert [(item.key_id, item.cost) for item in done.key_costs] == [(SECOND[1].id, done.cost)]
+
+
+async def test_yarida_kalan_cevabin_gideri_de_anahtarina_yazilir() -> None:
+    cut: list[StreamPart | ProviderError] = [
+        TextChunk("Merhaba"),
+        ProviderError("ReadTimeout", "interrupted"),
+    ]
+    failed = await _answer(_Gateway(cut), [FIRST])
+
+    assert isinstance(failed, CompletionFailed)
+    assert failed.cost > 0
+    total = failed.cost + failed.platform_cost
+    assert [(item.key_id, item.cost) for item in failed.key_costs] == [(FIRST[1].id, total)]
+
+
+def test_ozetin_gideri_olayda_anahtariyla_yazilir() -> None:
+    key_id = uuid.uuid4()
+    price = _model("gpt-6-luna").prices[0]
+    done = ModelTry(uuid.uuid4(), uuid.uuid4(), None, price, None, "stop", DONE.usage)
+
+    assert "key_costs" not in tried_payload(done, "summary")
+    payload = tried_payload(replace(done, key_id=key_id), "summary")
+    assert payload["key_costs"] == [{"key_id": str(key_id), "cost": payload["cost"]}]

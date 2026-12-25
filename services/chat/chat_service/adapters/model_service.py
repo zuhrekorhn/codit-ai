@@ -25,6 +25,7 @@ from chat_service.domain.completion import (
     CostLimitTooLowError,
     Estimate,
     FinishReason,
+    KeyCost,
     LoadedImage,
     ModelCannotSeeImagesError,
     ModelNotAvailableError,
@@ -91,6 +92,7 @@ class _Result(BaseModel):
     web_search_calls: int = 0
     web_search_cost: int = 0
     web_search_per_call: int | None = None
+    key_costs: tuple[KeyCost, ...] = ()
 
 
 class _Done(_Result):
@@ -136,6 +138,7 @@ class _Spending(BaseModel):
     web_search_calls: int = 0
     web_search_cost: int = 0
     web_search_per_call: int | None = None
+    key_costs: tuple[KeyCost, ...] = ()
 
 
 class HttpModelService:
@@ -268,10 +271,13 @@ class HttpModelService:
         if response.status_code != 200:
             raise SpendingUnavailableError(str(response.status_code))
         try:
-            fields = _Spending.model_validate_json(response.content).model_dump()
+            spending = _Spending.model_validate_json(response.content)
         except ValidationError as error:
             raise SpendingUnavailableError("unreadable") from error
-        return AnswerSpending(running=fields.pop("state") == "running", **fields)
+        fields = spending.model_dump(exclude={"state", "key_costs"})
+        return AnswerSpending(
+            running=spending.state == "running", key_costs=spending.key_costs, **fields
+        )
 
 
 def _may_have_started(error: ServiceUnavailableError) -> bool:
@@ -351,10 +357,12 @@ def _parse(name: bytes, data: bytes) -> AnswerPart | None:
                 return SearchProgress(_Search.model_validate_json(data).status)
             case b"done":
                 done = _Done.model_validate_json(data)
-                fields = done.model_dump(exclude={"sources"})
-                return AnswerDone(**fields, sources=done.sources)
+                fields = done.model_dump(exclude={"sources", "key_costs"})
+                return AnswerDone(**fields, sources=done.sources, key_costs=done.key_costs)
             case b"error":
-                return AnswerFailed(**_Error.model_validate_json(data).model_dump())
+                failed = _Error.model_validate_json(data)
+                fields = failed.model_dump(exclude={"key_costs"})
+                return AnswerFailed(**fields, key_costs=failed.key_costs)
     except ValidationError:
         pass
     return None

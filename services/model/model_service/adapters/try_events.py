@@ -151,4 +151,11 @@ def tried_payload(attempt: ModelTry, purpose: Purpose) -> dict[str, Any]:
         "cache_write_per_mtok": price and price.cache_write_per_mtok,
         "reasoning_effort": attempt.reasoning_effort,
         "reasoning_tokens": usage and usage.reasoning_tokens,
+        **_key_costs(attempt),
     }
+
+
+def _key_costs(attempt: ModelTry) -> dict[str, Any]:
+    if attempt.key_id is None or not attempt.cost:
+        return {}
+    return {"key_costs": [{"key_id": str(attempt.key_id), "cost": attempt.cost}]}

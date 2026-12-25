@@ -18,7 +18,7 @@ from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.messages import SqlMessageReader
 from chat_service.adapters.tables import message_contents, messages, outbox
-from chat_service.domain.completion import AnswerDone, AnswerFailed
+from chat_service.domain.completion import AnswerDone, AnswerFailed, KeyCost
 from chat_service.domain.content import TextPart, WebSearch, WebSource
 from chat_service.domain.conversation import (
     ModelPreference,
@@ -113,6 +113,17 @@ async def test_biten_cevap_metni_ve_olayiyla_kaydedilir(
     assert payload["system_prompt_version"] == "v1"
     assert (payload["reasoning_effort"], payload["reasoning_tokens"]) == ("low", 5)
     assert "Gizli" not in json.dumps(payload, ensure_ascii=False)
+
+
+async def test_anahtarlara_bolunen_tutar_olaya_yazilir(
+    engine: AsyncEngine, answers: SqlAnswerRepository
+) -> None:
+    key_id = uuid.uuid4()
+
+    assert await answers.complete(ANSWER, replace(DONE, key_costs=(KeyCost(key_id, 2),)), "38 TL")
+
+    _, payload = await _event(engine)
+    assert payload["key_costs"] == [{"key_id": str(key_id), "cost": 2}]
 
 
 async def test_kaynaklar_sifreli_icerikte_durur_modele_ve_olaya_gitmez(

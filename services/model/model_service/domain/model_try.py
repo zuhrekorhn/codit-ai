@@ -57,6 +57,8 @@ class ModelTry:
     # Sağlayıcı bu istek için ücret almış olabilir mi? Yalnızca token sayısı yokken önemlidir.
     may_be_billed: bool = True
     latency_ms: int | None = None
+    # İsteğin gittiği anahtar, bilinmiyorsa None.
+    key_id: uuid.UUID | None = None
 
     @property
     def cost(self) -> int | None:

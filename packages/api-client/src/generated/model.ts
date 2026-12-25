@@ -1928,6 +1928,7 @@ export interface components {
             web_search_per_call: number | null;
             platform_cost: components["schemas"]["PlatformCost"];
             cost_notes: components["schemas"]["CostNotes"];
+            key_costs: components["schemas"]["KeyCosts"];
             /** @description Token sayılarını sağlayıcı vermediyse true. O zaman sayıları model servisi ya da LiteLLM metinden tahmin etmiştir. */
             usage_estimated: boolean;
             /** @description Model servisinin isteği aldığı andan done olayına kadar geçen süre; yedek denemesi dahil. */
@@ -1985,6 +1986,7 @@ export interface components {
             web_search_per_call: number | null;
             platform_cost: components["schemas"]["PlatformCost"];
             cost_notes: components["schemas"]["CostNotes"];
+            key_costs: components["schemas"]["KeyCosts"];
             usage_estimated: boolean;
             /** @description Model servisinin isteği aldığı andan error olayına kadar geçen süre. */
             latency_ms: number;
@@ -2011,6 +2013,13 @@ export interface components {
         PlatformCost: number;
         /** @description Tutarın neden tahmini ya da eksik olduğu. Anlamları contracts/events/README.md'de, "Maliyet notları" bölümünde. Boş liste tutarın kesin olduğunu söyler. */
         CostNotes: ("counted_text" | "hidden_thinking" | "no_usage_reported" | "failed_attempt" | "cost_unknown")[];
+        /** @description cost ile platform_cost'un toplamı, isteğin gittiği sağlayıcı anahtarlarına bölünmüş. Başarısız denemenin tutarı o denemenin anahtarındadır. Kaydı olmayan anahtarın payı listede yer almaz. */
+        KeyCosts: {
+            /** Format: uuid */
+            key_id: string;
+            /** Format: int64 */
+            cost: number;
+        }[];
         /** @description Bir cevabın harcaması. Alanlar message.failed olayındakilerle aynıdır. Metin gelmediyse token ve fiyat alanları null olur. */
         CompletionSpending: {
             /** @enum {string} */
@@ -2029,6 +2038,7 @@ export interface components {
             cost: number;
             platform_cost: components["schemas"]["PlatformCost"];
             cost_notes: components["schemas"]["CostNotes"];
+            key_costs: components["schemas"]["KeyCosts"];
             usage_estimated: boolean;
             latency_ms: number;
             system_prompt_version: string;
