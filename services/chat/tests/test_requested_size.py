@@ -8,6 +8,7 @@ from chat_service.domain.requested_size import (
     crop_note,
     read_resize,
     read_size,
+    with_common_aspect,
     with_typed_size,
 )
 
@@ -85,9 +86,10 @@ def test_boyut_olmayan_sayilar_okunmaz(text: str) -> None:
         ("100x100", "square"),
         ("500x450", "square"),
         ("1920x1080", "landscape"),
-        ("800x200", "landscape"),
+        ("800x400", "landscape"),
+        ("800x200", "wide"),
         ("1080x1920", "portrait"),
-        ("200x800", "portrait"),
+        ("200x800", "tall"),
     ],
 )
 def test_yazilan_boyut_oranin_yerine_gecer(text: str, aspect: str) -> None:
@@ -105,7 +107,15 @@ def test_boyut_yazilmadiysa_ayar_oldugu_gibi_kalir() -> None:
 
 @pytest.mark.parametrize(
     "text",
-    ["8000x8000", "4097x4097", "15x15 piksel", "10x5000 piksel", "4096x100", "100x4096"],
+    [
+        "8000x8000",
+        "4097x4097",
+        "15x15 piksel",
+        "10x5000 piksel",
+        "4096x100",
+        "100x4096",
+        "3000x200",
+    ],
 )
 def test_yapilamayan_boyut_cizilmeden_reddedilir(text: str) -> None:
     with pytest.raises(UnsupportedImageSizeError):
@@ -115,11 +125,11 @@ def test_yapilamayan_boyut_cizilmeden_reddedilir(text: str) -> None:
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("800x200", ["yatay", "%26", "üstünde ve altında"]),
-        ("200x800", ["dikey", "%26", "solunda ve sağında"]),
+        ("800x200", ["üst ve alt", "%22"]),
+        ("200x800", ["sol ve sağ", "%22"]),
     ],
 )
-def test_cok_kirpilacak_gorselde_konu_ortada_istenir(text: str, expected: list[str]) -> None:
+def test_kenari_kesilecek_gorselde_bosluk_istenir(text: str, expected: list[str]) -> None:
     note = crop_note(with_typed_size(SQUARE, text))
 
     assert all(part in note for part in expected)
@@ -162,3 +172,16 @@ def test_yalnizca_boyut_isteyen_mesaj_taninir(text: str) -> None:
 )
 def test_baska_bir_sey_de_isteyen_mesaj_yeniden_cizilir(text: str) -> None:
     assert read_resize(text) is None
+
+
+def test_modelde_genis_oran_yoksa_yatay_denenir() -> None:
+    wide = with_typed_size(SQUARE, "800x200")
+
+    assert with_common_aspect(wide) == ImageOptions("landscape", "low", ImageSize(800, 200))
+    assert with_common_aspect(with_typed_size(SQUARE, "100x100")) is None
+    assert with_common_aspect(ImageOptions("wide", "low")) is None
+
+
+def test_yatayda_da_cok_kirpilacak_boyut_reddedilir() -> None:
+    with pytest.raises(UnsupportedImageSizeError):
+        with_common_aspect(with_typed_size(SQUARE, "2000x250"))

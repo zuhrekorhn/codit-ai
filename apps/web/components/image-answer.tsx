@@ -13,11 +13,12 @@ import { DownloadLink, ImageDialog } from "./image-dialog";
 import { SizedImage } from "./sized-image";
 
 const FRAMES: Record<ImageOptions["aspect"], string> = {
-  square: "aspect-square",
-  landscape: "aspect-[3/2]",
-  portrait: "aspect-[2/3]",
-  wide: "aspect-[3/1]",
-  tall: "aspect-[1/3]",
+  square: "max-w-sm aspect-square",
+  landscape: "max-w-sm aspect-[3/2]",
+  portrait: "max-w-sm aspect-[2/3]",
+  wide: "max-w-sm aspect-[3/1]",
+  // Uzun görsel ekranı doldurmasın diye daha dardır.
+  tall: "max-w-60 aspect-[1/3]",
 };
 // Ekran okuyucu görseli isteğin bu kadarıyla anlatır.
 const ALT_LENGTH = 120;
@@ -26,7 +27,7 @@ const ALT_LENGTH = 120;
 export function ImageWaiting({ image }: { image: ImageAnswer }) {
   const seconds = useSecondsSince(image.createdAt);
   return (
-    <div className={`w-full max-w-sm ${FRAMES[image.options.aspect]}`}>
+    <div className={`w-full ${FRAMES[image.options.aspect]}`}>
       <div className="flex size-full items-end rounded-xl bg-muted p-3 motion-safe:animate-pulse">
         <p className="text-sm text-muted-foreground">
           Görsel oluşturuluyor… <span className="tabular-nums">{seconds} sn</span>
@@ -56,7 +57,7 @@ export function ImageResult({ workspaceId, image, prompt, estimate }: ResultProp
         return (
           <figure
             key={fileId}
-            className={`group relative w-full max-w-sm overflow-hidden rounded-xl bg-muted ${FRAMES[image.options.aspect]}`}
+            className={`group relative w-full overflow-hidden rounded-xl bg-muted ${FRAMES[image.options.aspect]}`}
           >
             {/* Görsel kendi sitemizden, oturumla gelir. next/image'ın sunucusu bu isteği yapamaz. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}

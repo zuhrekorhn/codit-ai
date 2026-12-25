@@ -43,13 +43,14 @@ from chat_service.domain.conversation import (
 from chat_service.domain.history import Turn
 from chat_service.domain.image import ImageOptions
 from chat_service.domain.owner import Member
-from chat_service.domain.requested_size import crop_note, with_typed_size
+from chat_service.domain.requested_size import crop_note, with_common_aspect, with_typed_size
 from chat_service.ports.answer_limit import AnswerLimit
 from chat_service.ports.conversations import ConversationRepository
 from chat_service.ports.image_jobs import (
     ImageJobRefusedError,
     ImageJobRequest,
     ImageJobs,
+    ImageModelNotAvailableError,
     OpenedImageJob,
 )
 from chat_service.ports.media_conversations import MediaJobsUnavailableError
@@ -100,8 +101,8 @@ class SendImage:
             prompt,
             image,
             key,
-            save=lambda answer_id, selection, job_id: self._conversations.start(
-                conversation, _turn(1, content, image, answer_id, selection, job_id, drawing), key
+            save=lambda answer_id, selection, job_id, drawn: self._conversations.start(
+                conversation, _turn(1, content, drawn, answer_id, selection, job_id, drawing), key
             ),
             is_counted=drawing is not None,
         )
@@ -132,10 +133,10 @@ class SendImage:
             prompt,
             options,
             key,
-            save=lambda answer_id, selection, job_id: self._conversations.add_turn(
+            save=lambda answer_id, selection, job_id, drawn: self._conversations.add_turn(
                 owner,
                 conversation_id,
-                _turn(state.next_seq, content, options, answer_id, selection, job_id, drawing),
+                _turn(state.next_seq, content, drawn, answer_id, selection, job_id, drawing),
                 key,
                 after=state.latest_answer_id,
             ),
@@ -168,7 +169,7 @@ class SendImage:
             drawing or _prompt(turn.question),
             image,
             key,
-            save=lambda answer_id, selection, job_id: self._conversations.add_version(
+            save=lambda answer_id, selection, job_id, drawn: self._conversations.add_version(
                 owner,
                 conversation_id,
                 NewVersion(
@@ -176,7 +177,7 @@ class SendImage:
                     variant,
                     answer_id,
                     selection,
-                    image=image,
+                    image=drawn,
                     media_job_id=job_id,
                     drawing=drawing,
                 ),
@@ -193,24 +194,29 @@ class SendImage:
         image: ImageOptions,
         key: RequestKey,
         *,
-        save: Callable[[uuid.UUID, Selection, uuid.UUID], Awaitable[None]],
+        save: Callable[[uuid.UUID, Selection, uuid.UUID, ImageOptions], Awaitable[None]],
         is_counted: bool = False,
     ) -> uuid.UUID:
-        """save cevabın kimliğini, seçimini ve işin kimliğini alıp satırları yazar.
+        """save cevabın kimliğini, seçimini, işin kimliğini ve çizilen ayarı alıp satırları yazar.
 
         Görsel kırpılacaksa isteme not eklenir. Not kaydedilmez, her üretimde yeniden yazılır.
         is_counted: SendMessage bu isteği hız sınırında saydı.
         """
         if not is_counted:
             await self._limit.check(owner.person_id)
-        note = crop_note(image)
-        if len(prompt) + len(note) <= MAX_PROMPT_CHARACTERS:
-            prompt += note
         answer_id = uuid.uuid5(owner.scope_id, str(key.key))
-        job = await self._open(owner, conversation_id, answer_id, prompt, image, key)
+        sent = _with_note(prompt, image)
+        try:
+            job = await self._open(owner, conversation_id, answer_id, sent, image, key)
+        except ImageModelNotAvailableError:
+            common = with_common_aspect(image)
+            if common is None:
+                raise
+            image, sent = common, _with_note(prompt, common)
+            job = await self._open(owner, conversation_id, answer_id, sent, image, key)
         selection = Selection("auto", None, job.model_id, None, TASK_TYPE, CLASSIFIER_VERSION)
         try:
-            await save(answer_id, selection, job.job_id)
+            await save(answer_id, selection, job.job_id, image)
         except RequestAlreadyRecordedError as error:
             # Aynı anahtarlı istek önce yazdı. O da görselse kimlik aynıdır ve iş onundur. Metin
             # olarak cevaplandıysa bu iş sahipsiz kalır.
@@ -222,7 +228,7 @@ class SendImage:
             # media.failed olayı kapatır.
             await self._cancel(answer_id)
             raise
-        await self._start(answer_id, prompt)
+        await self._start(answer_id, sent)
         return answer_id
 
     async def _open(
@@ -323,6 +329,11 @@ def _prompt(content: Content) -> str:
     if len(prompt) > MAX_PROMPT_CHARACTERS:
         raise InvalidContentError("too_long")
     return prompt
+
+
+def _with_note(prompt: str, image: ImageOptions) -> str:
+    note = crop_note(image)
+    return prompt + note if len(prompt) + len(note) <= MAX_PROMPT_CHARACTERS else prompt
 
 
 def _text(content: Content) -> str:

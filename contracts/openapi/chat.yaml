@@ -221,6 +221,7 @@ paths:
         answer_in_progress döner, açılan iş iptal edilir ve kredi geri verilir. Bu hatalarda satır yazılmaz.
 
         Metinde boyut yazıyorsa ("100x100 piksel", "800'e 200") görsel ona en yakın oranda üretilir
+        (geniş ve uzun oran modelde yoksa kare, yatay ve dikeyden en yakınında)
         ve image.aspect'in yerine geçer. Boyut cevapta requested_size olarak döner. Kenarı 16 ile 4096
         piksel arasında olmayan ya da oranı üretilen görsellerden çok uzak olan boyut 422
         image_size_not_supported alır, görsel üretilmez ve kredi ayrılmaz (ADR 0022).
