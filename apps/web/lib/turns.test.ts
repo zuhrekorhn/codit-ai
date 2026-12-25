@@ -9,6 +9,7 @@ function message(fields: Partial<Message> & Pick<Message, "id" | "seq" | "role">
     conversation_id: "c1",
     kind: "text",
     image: null,
+    requested_size: null,
     files: [],
     variant: 1,
     variant_count: 1,

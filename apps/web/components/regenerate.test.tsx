@@ -31,6 +31,7 @@ const message = (id: string, text: string | null, fields: Fields = {}) => ({
   role: "assistant" as const,
   kind: "text" as const,
   image: null,
+  requested_size: null,
   files: [],
   status: "completed" as const,
   finish_reason: "stop" as const,

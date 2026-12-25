@@ -22,6 +22,11 @@ class ImageOptionsBody(BaseModel):
     quality: Literal["low", "medium"]
 
 
+class ImageSizeBody(BaseModel):
+    width: int
+    height: int
+
+
 class MessageFileBody(BaseModel):
     file_id: uuid.UUID
 
@@ -50,6 +55,7 @@ class MessageBody(BaseModel):
     role: Role
     kind: Literal["text", "image"]
     image: ImageOptionsBody | None
+    requested_size: ImageSizeBody | None
     files: list[MessageFileBody]
     status: MessageStatus
     finish_reason: FinishReason | None
@@ -65,6 +71,7 @@ class MessageBody(BaseModel):
     def of(cls, message: StoredMessage) -> Self:
         finished = message.status in ("completed", "cancelled")
         # Görsel cevabının içeriği çizilen tariftir, kullanıcıya gösterilmez (ADR 0018).
+        size = None if message.image is None else message.image.size
         is_drawing = message.role == "assistant" and message.image is not None
         return cls(
             id=message.id,
@@ -77,6 +84,9 @@ class MessageBody(BaseModel):
             image=None
             if message.image is None
             else ImageOptionsBody(aspect=message.image.aspect, quality=message.image.quality),
+            requested_size=None
+            if size is None
+            else ImageSizeBody(width=size.width, height=size.height),
             files=[MessageFileBody(file_id=file_id) for file_id in message.file_ids],
             status=message.status,
             finish_reason=message.finish_reason,

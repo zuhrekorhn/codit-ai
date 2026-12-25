@@ -71,6 +71,7 @@ export interface paths {
         /**
          * Var olan sohbete görsel isteği gönderir
          * @description Önce Idempotency-Key bakılır. Aynı anahtarla gelen tekrar, ilk isteğin mesajını 200 ile alır ve ikinci bir görsel açmaz. Anahtar başka bir istekte kullanıldıysa (metin ya da farklı ayar) 422 idempotency_key_reused döner. Sonra hız sınırı, sonra media-jobs'ta iş açılır. Kredi orada ayrılır ve billing'in kodları (402 insufficient_credit, 429 günlük fren) olduğu gibi döner. Görsel modeli yoksa 422 model_not_available. Sohbette açık bir cevap varsa 409 answer_in_progress döner, açılan iş iptal edilir ve kredi geri verilir. Bu hatalarda satır yazılmaz.
+         *     Metinde boyut yazıyorsa ("100x100 piksel", "800'e 200") görsel ona en yakın oranda üretilir ve image.aspect'in yerine geçer. Boyut cevapta requested_size olarak döner. Kenarı 16 ile 4096 piksel arasında olmayan ya da oranı üretilen görsellerden çok uzak olan boyut 422 image_size_not_supported alır, görsel üretilmez ve kredi ayrılmaz (ADR 0022).
          *     Yalnızca bu mesajın metni görsel modeline gider, sohbet geçmişi gitmez. Her görsel kendi isteğinden oluşur. Görsel durdurulamaz (cancelMessage 409 cannot_cancel).
          */
         post: operations["sendImageMessage"];
@@ -596,6 +597,12 @@ export interface components {
          * @enum {string|null}
          */
         Rating: "like" | "dislike" | null;
+        ImageSize: {
+            /** @description Piksel. */
+            width: number;
+            /** @description Piksel. */
+            height: number;
+        };
         Message: {
             /** Format: uuid */
             id: string;
@@ -606,6 +613,8 @@ export interface components {
             kind: "text" | "image";
             /** @description Görselin ayarları. Yalnızca kind image ise doludur, sıranın iki mesajında da. */
             image: components["schemas"]["ImageOptions"] | null;
+            /** @description Kullanıcının mesajına yazdığı görsel boyutu, sıranın iki mesajında da. Boyut yazmadıysa ve metin sırasında null. Görsel bu boyutta üretilmez, o boyuttaki dosya media-jobs'un getFileContent ucundan width ve height ile alınır (ADR 0022). */
+            requested_size: components["schemas"]["ImageSize"] | null;
             /** @description Görselin dosyaları, sırasıyla. Tamamlanan görsel cevabında ve üyenin görsel eklediği mesajda doludur, diğerlerinde boş liste. */
             files: components["schemas"]["MessageFile"][];
             /** Format: uuid */

@@ -30,6 +30,7 @@ function message(id: string, fields: Partial<Message> = {}): Message {
     role: "assistant",
     kind: "text",
     image: null,
+    requested_size: null,
     files: [],
     status: "completed",
     finish_reason: "stop",

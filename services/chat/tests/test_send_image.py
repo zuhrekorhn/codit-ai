@@ -24,8 +24,9 @@ from chat_service.domain.conversation import (
     RequestKey,
     Selection,
 )
-from chat_service.domain.image import ImageOptions
+from chat_service.domain.image import ImageOptions, ImageSize
 from chat_service.domain.owner import Member
+from chat_service.domain.requested_size import UnsupportedImageSizeError
 from chat_service.ports.answer_limit import AnswerLimitError
 from chat_service.ports.credits import InsufficientCreditError
 from chat_service.ports.image_jobs import (
@@ -377,6 +378,41 @@ async def test_yaziyla_istenen_gorsel_sohbetteki_son_ayari_kullanir(
     )
 
     assert jobs.created[1].options == portrait
+
+
+async def test_yazilan_boyut_oranla_kaydedilir_yeniden_uretimde_ve_sonraki_istekte_kalir(
+    send: SendImage, jobs: FakeJobs, engine: AsyncEngine, cipher: DataKeyCipher
+) -> None:
+    # Boyut kullanıcının metninden okunur, tarifte yazması gerekmez.
+    first = await send.start_conversation(
+        OWNER, _text("800x200 piksel elma çiz"), None, _key(), drawing="Kırmızı elma"
+    )
+    await _close_answers(engine)
+    conversation_id = (await _rows(engine))[0].conversation_id
+    await send.regenerate(OWNER, first, _key())
+    await _close_answers(engine)
+    await send.add_message(
+        OWNER, conversation_id, _text("Yeşil olsun"), None, _key(), drawing="Yeşil elma"
+    )
+    await _close_answers(engine)
+    # Menüden yeni bir ayar seçildi, eski boyut kalmaz.
+    await send.add_message(OWNER, conversation_id, _text("Kedi çiz"), SQUARE, _key())
+
+    assert [request.options.aspect for request in jobs.created] == ["landscape"] * 3 + ["square"]
+    rows = await _rows(engine)
+    sizes = {(row.seq, row.image_width, row.image_height) for row in rows}
+    assert (len(rows), sizes) == (7, {(1, 800, 200), (2, 800, 200), (3, None, None)})
+    message = await _read(engine, cipher).one(OWNER, first)
+    assert message.image == ImageOptions("landscape", "medium", ImageSize(800, 200))
+
+
+async def test_yapilamayan_boyut_is_acilmadan_reddedilir(
+    send: SendImage, jobs: FakeJobs, engine: AsyncEngine
+) -> None:
+    with pytest.raises(UnsupportedImageSizeError):
+        await send.start_conversation(OWNER, _text("9000x9000 elma"), SQUARE, _key())
+
+    assert (jobs.created, await _rows(engine)) == ([], [])
 
 
 async def test_ayni_istek_metinle_cevaplandiysa_gorselin_isi_iptal_edilir(

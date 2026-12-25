@@ -1,7 +1,8 @@
 """Görsel isteği: sohbet açma ve var olan sohbete görsel isteği gönderme.
 
 İstek iki yoldan gelir. "+" menüsünde kullanıcının metni olduğu gibi çizilir. Yazıyla istenen
-görselde (ADR 0018) SendMessage çizimin tarifini verir, drawing odur.
+görselde (ADR 0018) SendMessage çizimin tarifini verir, drawing odur. Kullanıcı metnine boyut
+yazdıysa oran ona göre seçilir (ADR 0022). Hazırlanamayan boyut iş açılmadan reddedilir.
 
 Sıra ADR 0011'in "Görsel cevabı" bölümünde ve contracts/openapi/chat.yaml'da (sendImageMessage).
 Görselin kredisini media-jobs ayırır, son durumunu da o belirler. chat yalnızca mesajı yazar.
@@ -42,6 +43,7 @@ from chat_service.domain.conversation import (
 from chat_service.domain.history import Turn
 from chat_service.domain.image import ImageOptions
 from chat_service.domain.owner import Member
+from chat_service.domain.requested_size import with_typed_size
 from chat_service.ports.answer_limit import AnswerLimit
 from chat_service.ports.conversations import ConversationRepository
 from chat_service.ports.image_jobs import (
@@ -89,8 +91,8 @@ class SendImage:
     ) -> uuid.UUID:
         """Sohbeti görsel isteğiyle açar ve bekleyen cevabın kimliğini döner."""
         prompt = _prompt(content) if drawing is None else drawing
-        image = image or DEFAULT_IMAGE
         await self._check_key(owner, key)
+        image = with_typed_size(image or DEFAULT_IMAGE, _text(content))
         conversation = NewConversation(uuid.uuid4(), owner, title_from(content), preference)
         return await self._send(
             owner,
@@ -116,14 +118,14 @@ class SendImage:
     ) -> uuid.UUID:
         """Var olan sohbete görsel isteği ekler. Sohbetin model seçimi görseli etkilemez.
 
-        image verilmezse sohbetteki son görselin ayarı kullanılır.
+        image verilmezse sohbetteki son görselin ayarı kullanılır, yazılmış boyutu da kalır.
         """
         prompt = _prompt(content) if drawing is None else drawing
         await self._check_key(owner, key)
         state = await self._conversations.load(owner, conversation_id)
         if state.open_answer_id is not None:
             raise AnswerInProgressError(state.open_answer_id)
-        options = image or _last_options(state.turns)
+        options = with_typed_size(image or _last_options(state.turns), _text(content))
         return await self._send(
             owner,
             conversation_id,
@@ -313,10 +315,14 @@ def _prompt(content: Content) -> str:
     """Görsel modeline gidecek metin. Metin sohbetindeki kurallar, görselin 4.000 karakterlik
     sınırıyla. Parçalar satır sonuyla birleşir, satır sonları da sınıra girer."""
     check_user_content(content, MAX_PROMPT_CHARACTERS)
-    prompt = "\n".join(part.text for part in content)
+    prompt = _text(content)
     if len(prompt) > MAX_PROMPT_CHARACTERS:
         raise InvalidContentError("too_long")
     return prompt
+
+
+def _text(content: Content) -> str:
+    return "\n".join(part.text for part in content)
 
 
 def _repeated(recorded: RecordedRequest, key: RequestKey) -> Exception:

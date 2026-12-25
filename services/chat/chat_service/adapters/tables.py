@@ -139,6 +139,9 @@ messages = Table(
     # Görsel sırasının ayarları, sorunun ve cevabın ikisinde de durur. Metin sırasında boştur.
     Column("image_aspect", Text),
     Column("image_quality", Text),
+    # Kullanıcının mesajına yazdığı boyut, piksel (ADR 0022).
+    Column("image_width", Integer),
+    Column("image_height", Integer),
     _timestamp("created_at"),
     Column("completed_at", DateTime(timezone=True)),
     Column("cancel_requested_at", DateTime(timezone=True)),
@@ -168,6 +171,9 @@ messages = Table(
     CheckConstraint("image_aspect IN ('square', 'landscape', 'portrait')", name="image_aspect"),
     CheckConstraint("image_quality IN ('low', 'medium')", name="image_quality"),
     CheckConstraint("(image_aspect IS NULL) = (image_quality IS NULL)", name="image_options"),
+    CheckConstraint("(image_width IS NULL) = (image_height IS NULL)", name="image_size"),
+    CheckConstraint("image_width > 0 AND image_height > 0", name="image_size_positive"),
+    CheckConstraint("image_width IS NULL OR image_aspect IS NOT NULL", name="image_size_options"),
     # Görsel cevabının işi vardır, metin cevabının yoktur.
     CheckConstraint(
         "role <> 'assistant' OR (media_job_id IS NULL) = (image_aspect IS NULL)",
