@@ -417,3 +417,15 @@ def test_fiyat_listesinde_olmayan_modelde_butun_dusunme_ayarlari_doner(
     (model,) = _read(litellm).models
 
     assert model.reasoning_efforts == ("none", "low", "medium")
+
+
+def test_diger_anahtar_yuvalarinin_modelleri_ayri_saglayici_gibi_gorunmez(
+    litellm: FakeLiteLLM,
+) -> None:
+    # Yuvanın adı modelin adına önek olur (ADR 0010). Panel modeli bir kez gösterir.
+    litellm.opened = ["openai/gpt-7", "openai-2/gpt-7", "openai-3/*", "gemini-2/gemini-9"]
+    litellm.prices = {}
+
+    models = _read(litellm).models
+
+    assert [model.gateway_model_name for model in models] == ["openai/gpt-7"]

@@ -14,13 +14,27 @@ ADDRESSES = {
     "google": "https://generativelanguage.googleapis.com/v1beta",
     "deepseek": "https://api.deepseek.com",
 }
+# LiteLLM'in model adındaki öneki. Yalnızca Google'da sağlayıcının adından farklı.
+PREFIXES = {
+    "openai": "openai",
+    "anthropic": "anthropic",
+    "google": "gemini",
+    "deepseek": "deepseek",
+}
+# Her sağlayıcının anahtar yuvaları (ADR 0010). İlkinin eki yoktur.
+SLOTS = ("", "-2", "-3")
 # Kendi sunucumuza giden sahte modeller. Sağlayıcı anahtarı kullanmazlar.
 FAKE = "http://fake-provider:9000"
 
 
-def _real_models() -> list[dict[str, Any]]:
+def _models() -> list[dict[str, Any]]:
     text = (ROOT / "infra/litellm/config.yaml").read_text(encoding="utf-8")
-    params = [model["litellm_params"] for model in yaml.safe_load(text)["model_list"]]
+    models: list[dict[str, Any]] = yaml.safe_load(text)["model_list"]
+    return models
+
+
+def _real_models() -> list[dict[str, Any]]:
+    params = [model["litellm_params"] for model in _models()]
     return [
         row
         for row in params
@@ -28,18 +42,30 @@ def _real_models() -> list[dict[str, Any]]:
     ]
 
 
-def test_dort_saglayicinin_da_butun_modelleri_tanimli() -> None:
-    names = {
-        row["litellm_credential_name"] for row in _real_models() if row["model"].endswith("/*")
+def test_her_saglayicinin_her_yuvasi_kendi_anahtarina_bagli() -> None:
+    slots = {
+        model["model_name"]: (
+            model["litellm_params"]["model"],
+            model["litellm_params"]["litellm_credential_name"],
+        )
+        for model in _models()
+        if model["model_name"].endswith("/*")
     }
 
-    assert names == set(get_args(KeyProvider)) == set(ADDRESSES)
+    assert set(PREFIXES) == set(get_args(KeyProvider)) == set(ADDRESSES)
+    assert slots == {
+        f"{prefix}{slot}/*": (f"{prefix}/*", f"{provider}{slot}")
+        for provider, prefix in PREFIXES.items()
+        for slot in SLOTS
+    }
 
 
-@pytest.mark.parametrize("row", _real_models(), ids=lambda row: row["model"])
+@pytest.mark.parametrize(
+    "row", _real_models(), ids=lambda row: f"{row['model']} {row['litellm_credential_name']}"
+)
 def test_anahtar_yalnizca_resmi_adrese_gider(row: dict[str, Any]) -> None:
     # İki adresten biri eksik olursa anahtarın kaydına eklenen başka bir adres geçerli olur.
-    address = ADDRESSES[row["litellm_credential_name"]]
+    address = ADDRESSES[row["litellm_credential_name"].split("-")[0]]
 
     assert (row["api_base"], row["base_url"]) == (address, address)
     # api_key yazılırsa LiteLLM panelden girilen anahtarı yok sayar.

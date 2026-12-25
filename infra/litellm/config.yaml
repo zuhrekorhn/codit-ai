@@ -46,6 +46,57 @@ model_list:
       api_base: https://api.deepseek.com
       base_url: https://api.deepseek.com
       litellm_credential_name: deepseek
+  # İkinci ve üçüncü anahtarın yuvaları (ADR 0010). Anahtarı hangi yuvaya yazarsam istek o adla
+  # gider, modelin gerçek adı değişmez. Ekler model servisindeki yuva adlarıyla aynıdır. Boş yuva
+  # yalnızca kendisine gelen isteği reddeder. Yuvaya anahtar girince yeniden başlatmak gerekmez.
+  - model_name: "openai-2/*"
+    litellm_params:
+      model: "openai/*"
+      api_base: https://api.openai.com/v1
+      base_url: https://api.openai.com/v1
+      litellm_credential_name: openai-2
+  - model_name: "openai-3/*"
+    litellm_params:
+      model: "openai/*"
+      api_base: https://api.openai.com/v1
+      base_url: https://api.openai.com/v1
+      litellm_credential_name: openai-3
+  - model_name: "anthropic-2/*"
+    litellm_params:
+      model: "anthropic/*"
+      api_base: https://api.anthropic.com
+      base_url: https://api.anthropic.com
+      litellm_credential_name: anthropic-2
+  - model_name: "anthropic-3/*"
+    litellm_params:
+      model: "anthropic/*"
+      api_base: https://api.anthropic.com
+      base_url: https://api.anthropic.com
+      litellm_credential_name: anthropic-3
+  - model_name: "gemini-2/*"
+    litellm_params:
+      model: "gemini/*"
+      api_base: https://generativelanguage.googleapis.com/v1beta
+      base_url: https://generativelanguage.googleapis.com/v1beta
+      litellm_credential_name: google-2
+  - model_name: "gemini-3/*"
+    litellm_params:
+      model: "gemini/*"
+      api_base: https://generativelanguage.googleapis.com/v1beta
+      base_url: https://generativelanguage.googleapis.com/v1beta
+      litellm_credential_name: google-3
+  - model_name: "deepseek-2/*"
+    litellm_params:
+      model: "deepseek/*"
+      api_base: https://api.deepseek.com
+      base_url: https://api.deepseek.com
+      litellm_credential_name: deepseek-2
+  - model_name: "deepseek-3/*"
+    litellm_params:
+      model: "deepseek/*"
+      api_base: https://api.deepseek.com
+      base_url: https://api.deepseek.com
+      litellm_credential_name: deepseek-3
   # Sahte model: sağlayıcıya gitmez, para harcamaz, API anahtarı istemez.
   # Her isteğe aşağıdaki sabit cevabı döner.
   # Cevaplar örnek olduklarını söyler, yoksa gören kişi gerçek bir model bağlı sanabilir.

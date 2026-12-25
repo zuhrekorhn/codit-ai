@@ -1,6 +1,6 @@
 # 0010 — LiteLLM geçidi: kararları model servisine bırakan
 
-Durum: Kabul edildi · Tarih: 2026-12-10 · Güncelleme: 2026-12-17 (tekrar deneme, devre kesici, harcama tavanı ve görsel istekleri, #312), 2026-12-22 (sağlayıcı anahtarları için veritabanı, #740)
+Durum: Kabul edildi · Tarih: 2026-12-10 · Güncelleme: 2026-12-17 (tekrar deneme, devre kesici, harcama tavanı ve görsel istekleri, #312), 2026-12-22 (sağlayıcı anahtarları için veritabanı, #740), 2026-12-25 (sağlayıcı başına birden fazla anahtar, #903)
 
 ## Bağlam
 Metin modellerine giden bütün istekler LiteLLM üzerinden geçiyor (ADR 0001). LiteLLM her sağlayıcının API'sini tek biçime (OpenAI biçimi) çeviriyor ve sağlayıcı anahtarlarını tutuyor. Hangi modelin seçileceğine ise `model` servisinin router'ı karar veriyor.
@@ -24,7 +24,7 @@ Metin modellerine giden bütün istekler LiteLLM üzerinden geçiyor (ADR 0001).
 - Harcama, hata ve istek kaydı kapalı. `scripts/litellm_database_check.py` bunu işaretli mesajlarla ve işaretli bir anahtarla deniyor. LiteLLM 1.114.2'de mesajın metni ne veritabanında ne log'da çıktı, anahtar da açık durmuyordu. Kapatamadığım tek kayıt, gün ve uç başına toplam istek sayısı. İçinde kullanıcı, model ya da metin yok.
 - LiteLLM'in kendi yönetim ekranı kapalı.
 - Sağlayıcılar sabit bir liste: OpenAI, Anthropic, Google ve DeepSeek. Panelden serbest adres girilmeyecek. Girilebilseydi bir adres değişikliği anahtarı başka bir sunucuya gönderebilirdi.
-- Şimdilik her sağlayıcının tek anahtarı olacak.
+- Her sağlayıcının en çok üç anahtarı olacak. Ayrıntısı aşağıda, "Birden fazla anahtar" başlığında.
 
 **Veritabanı kesilirse:** LiteLLM her model isteğinde yetkiye veritabanından bakıyor ve sonucu kısa süre aklında tutuyor. Bağlantıyı kesip denedim. En çok 20 saniye cevap verdi, sonra geçerli anahtarları da `401` ile reddetti, master key de buna dahildi. Bağlantı gelince kendiliğinden düzeldi. LiteLLM'in `allow_requests_on_db_unavailable` ayarı bunu önlüyor, ama kesinti boyunca geçersiz anahtarı da kabul ediyor, bu yüzden açmadım. Bugün bütün servislerin veritabanı aynı PostgreSQL'de. O durunca sohbet zaten duruyor, LiteLLM yeni bir kesinti nedeni eklemiyor. LiteLLM'in veritabanı ileride ayrı bir sunucuya taşınırsa bu yeniden düşünülmeli.
 
@@ -37,7 +37,7 @@ Veritabanı açılınca master key sağlayıcı anahtarlarını da değiştirebi
 
 - `model` ve `model-worker` `LITELLM_MODEL_KEY` ile bağlanıyor. Bu anahtar yalnızca metin ve görsel isteği gönderebiliyor, model listesini ve fiyat listesini okuyabiliyor.
 - `media-jobs` `LITELLM_MEDIA_JOBS_KEY` ile bağlanıyor. Bu anahtar yalnızca görsel isteği gönderebiliyor.
-- `model`'in API'si sağlayıcı anahtarlarını `LITELLM_PROVIDER_KEYS_KEY` ile yazıyor. Bu anahtar yalnızca dört sağlayıcının kaydına ulaşabiliyor, model çağıramıyor.
+- `model`'in API'si sağlayıcı anahtarlarını `LITELLM_PROVIDER_KEYS_KEY` ile yazıyor. Bu anahtar yalnızca dört sağlayıcının anahtar yuvalarına ulaşabiliyor, model çağıramıyor.
 - İzinli uçların listesi `infra/litellm/keys.py`'de. compose'daki `litellm-keys` adımı onları her açılışta kuruyor. `.env`'de değeri değişen anahtarın eskisini siliyor.
 - `model`'in anahtarının "yalnızca görüntüleyen yönetici" rolü var, çünkü fiyat listesinin tarihini veren uç bunu istiyor. Rol yeni bir uç açmıyor. Denedim, izinli listede olmayan bütün yönetim uçları `403` döndü.
 
@@ -49,9 +49,23 @@ Veritabanı açılınca master key sağlayıcı anahtarlarını da değiştirebi
 - Kaldırırken önce sağlayıcının modelleri kapanıyor, sonra anahtar siliniyor. Modellerden biri bir kuraldaysa hiçbir şey değişmiyor.
 
 ### Anahtarın modele bağlanması (#747)
-- Dört sağlayıcının `infra/litellm/config.yaml`'da birer satırı var. Satırda anahtarın kendisi değil, veritabanındaki adı yazıyor. Yeni bir model eklemek için dosyayı değiştirmek gerekmiyor.
+- Dört sağlayıcının `infra/litellm/config.yaml`'da her anahtar yuvası için bir satırı var. Satırda anahtarın kendisi değil, veritabanındaki adı yazıyor. Yeni bir model eklemek için dosyayı değiştirmek gerekmiyor.
 - Sağlayıcının anahtarı hiçbir kaba ortam değişkeni olarak verilmiyor. Verilseydi LiteLLM kaydı bulamadığında onu kullanırdı ve panelden kaldırılan sağlayıcı çalışmaya devam ederdi.
 - Her satırda resmi adres hem `api_base` hem `base_url` olarak yazıyor. Biri eksikken anahtarın kaydına başka bir adres ekledim ve dört sağlayıcının isteği de oraya gitti. İkisi yazınca hiçbiri gitmedi. `tests/infra/test_litellm_providers.py` bunu denetliyor.
+
+### Birden fazla anahtar (#903)
+Bir anahtar iptal olunca sağlayıcının bütün modelleri duruyordu. Bu yüzden aynı sağlayıcıya birden fazla anahtar girilebilmesine karar verdim.
+
+- LiteLLM'de her sağlayıcının üç yuvası var. OpenAI'ınkiler `openai`, `openai-2` ve `openai-3`. Bugünkü anahtar ilk yuvada kalıyor. Dördüncü bir anahtar gerekirse `config.yaml`'a ve `keys.py`'ye yuva ekleyeceğim.
+- Geçici bir LiteLLM 1.114.2 kurup sahte anahtarlarla denedim. Yuvaya anahtar yazınca LiteLLM yeniden başlamadan onu kullandı. Boş ya da geçersiz bir yuva yalnızca kendi isteklerini reddetti, diğer yuvalar çalışmaya devam etti. Model listesi her anahtarın açtığı modelleri yuvanın adıyla ayrı ayrı verdi.
+- Anahtarı `model` servisi seçecek. `chat` yalnızca sohbetin kimliğini gönderecek. `model` anahtarı bu kimlikten hesaplayacak, yani aynı sohbet hep aynı anahtara gidecek. OpenAI'ın önbelleği hesaplar arasında paylaşılmadığı için sohbetin anahtar değiştirmesini istemiyorum.
+- Sohbetin hangi anahtarda olduğunu bir yere kaydetmeyeceğim. Önbellek kısa ömürlü. Sohbet anahtar değiştirirse bedeli bir kez pahalı giriştir, cevap bozulmaz.
+- Hesaplama anahtarların anlık yükünü bilmiyor. Yük belirgin biçimde ayrışırsa seçimi Redis'te tutmayı yeniden düşüneceğim. Bunun için yalnızca `model` değişecek.
+- Anahtar geçersizse istek sıradaki anahtarla gönderilecek. Anahtar sınırına takılınca başka hesaba geçmek ayrı bir ayar olacak ve kapalı başlayacak. OpenAI'ın sözleşmesi kullanım sınırlarından kaçmayı yasaklıyor. Farklı hesapları bu amaçla kullanmadan önce OpenAI'a yazılı soracağım.
+
+Seçimi LiteLLM'e bırakmadım, çünkü yıldızlı kayıtta bozuk hesabı dinlendirmiyor (aşağıda, "Yük dengeleme"). Seçimi `chat`'in saklamasını da istemedim. Kısa ömürlü bir bilgi `chat`'in tablosuna ve sözleşmesine girerdi.
+
+Bugün yalnızca yuvalar hazır. Seçimi ve panelin anahtar listesini #903'ün alt işlerinde yazacağım.
 
 ### Harcama tavanı
 - Asıl tavanı sağlayıcının panelindeki aylık limit koyacaktı. O panele erişimim yok, elimde yalnızca API anahtarı var. Bu yüzden limiti ben ayarlayamıyorum ve ona güvenmiyorum.
@@ -63,7 +77,7 @@ Veritabanı açılınca master key sağlayıcı anahtarlarını da değiştirebi
   - `model`, cevap başlamadan gelen geçici hatada aynı modeli bir kez daha dener. Geçici hata `429`, `504` dışındaki `5xx` ve hiç kurulamayan bağlantıdır. Denemeden önce 0,2 ile 0,5 saniye arasında rastgele bir süre bekler.
   - Model sustuysa ya da bağlantı sonradan koptuysa aynı modeli tekrar denemez, çünkü sağlayıcı ilk istek için ücret yazmış olabilir.
   - Kuralın tamamı `services/model/SCHEMA.md`'de, "Yedek modele geçiş" başlığındadır.
-- **Yük dengeleme:** Bir modelin birden çok sağlayıcı hesabı varsa isteği hesaplara LiteLLM dağıtır ve hata veren hesabı 5 saniye dinlendirir. İkinci denemeyi `model` başlattığı için istek büyük olasılıkla sağlam hesaba gider.
+- **Yük dengeleme:** Panelden girilen anahtarlar arasında seçimi `model` yapacak (yukarıda, "Birden fazla anahtar"). `config.yaml`'da aynı adla iki hesabı olan bir modelde isteği hesaplara LiteLLM dağıtır ve hata veren hesabı 5 saniye dinlendirir. İkinci denemeyi `model` başlattığı için istek büyük olasılıkla sağlam hesaba gider.
   - Birden çok hesaba dağıtılacak model `config.yaml`'a kendi adıyla ve `allowed_fails: 0` ile yazılır. `openai/*` gibi yıldızlı bir kayda iki hesap bağlayınca LiteLLM v1.113.1 bozuk hesabı dinlendirmiyor. Bunu denediğimde tekrar denemeye rağmen 100 istekten 24 ile 31 arası cevapsız kaldı.
 - **Devre kesici:** `model` servisinin LiteLLM'e açtığı devre, yalnızca LiteLLM'e ulaşılamayınca ve model susunca açılır. LiteLLM'in ilettiği `503` gibi bir cevap devreyi açmaz. Açsaydı tek bir hesabın hatası aynı modelin sağlam hesabını da kapatırdı.
 - **Yedek model:** LiteLLM'de tanımlanmaz. Yedeğe geçmeye router karar verir. Metin akmaya başladıktan sonra yedeğe geçilmez (`docs/ARCHITECTURE.md`, "Kritik akışlar").
