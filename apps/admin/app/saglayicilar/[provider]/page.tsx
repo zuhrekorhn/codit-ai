@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { Button } from "@codit/ui/components/button";
 
 import { Entrance } from "@/app/entrance";
+import { KeyModels } from "@/components/key-models";
 import { LoadFailed } from "@/components/load-failed";
 import { Panel } from "@/components/panel";
 import { ProviderStatus } from "@/components/provider-card";
@@ -85,6 +86,9 @@ export default async function Page({ params }: PageProps<"/saglayicilar/[provide
         <ProviderModels models={summary.models} usage={usage} />
       ) : (
         <p>Bu sağlayıcının katalogda modeli yok.</p>
+      )}
+      {connection?.is_connected && summary.models.length > 0 && (
+        <KeyModels provider={connection.provider} keys={connection.keys} models={summary.models} />
       )}
     </Panel>
   );

@@ -14,8 +14,8 @@ export type NewKey = { provider: KeyProvider; apiKey: string };
 // Servis de aynı biçimi ister (contracts/openapi/model.yaml, ProviderKeyInput).
 const KEY_SHAPE = /^[A-Za-z0-9._-]{16,512}$/;
 export const BAD_SHAPE = "Bu bir API anahtarına benzemiyor. Anahtarı baştan sona kopyala.";
-const SIGNED_OUT = { text: "Oturumun bitmiş, hiçbir şey değişmedi.", signedOut: true };
-const FORBIDDEN = { text: "Bu hesabın yönetim paneline yetkisi yok.", signedOut: false };
+export const SIGNED_OUT = { text: "Oturumun bitmiş, hiçbir şey değişmedi.", signedOut: true };
+export const FORBIDDEN = { text: "Bu hesabın yönetim paneline yetkisi yok.", signedOut: false };
 
 export function readKey(form: FormData): { request: NewKey } | { errors: FieldErrors } {
   const apiKey = readApiKey(form);
