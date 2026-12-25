@@ -134,12 +134,14 @@ model_image_options = Table(
     Column("updated_by", UUID(as_uuid=True), nullable=False),
     ForeignKeyConstraint(["model_id", "kind"], ["tbl_models.id", "tbl_models.kind"]),
     CheckConstraint("kind = 'image'", name="kind"),
-    CheckConstraint("aspect IN ('square', 'landscape', 'portrait')", name="aspect"),
+    CheckConstraint("aspect IN ('square', 'landscape', 'portrait', 'wide', 'tall')", name="aspect"),
     CheckConstraint("quality IN ('low', 'medium')", name="quality"),
     CheckConstraint(
         "(aspect = 'square' AND width > 0 AND width = height)"
         " OR (aspect = 'landscape' AND height > 0 AND width > height)"
-        " OR (aspect = 'portrait' AND width > 0 AND width < height)",
+        " OR (aspect = 'portrait' AND width > 0 AND width < height)"
+        " OR (aspect = 'wide' AND height > 0 AND width >= height * 2)"
+        " OR (aspect = 'tall' AND width > 0 AND height >= width * 2)",
         name="shape",
     ),
     CheckConstraint(

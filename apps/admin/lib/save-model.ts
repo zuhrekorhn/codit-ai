@@ -6,7 +6,6 @@ import { type Failure, TIMEOUT_MS } from "./failure";
 import {
   fieldName,
   type ImageOption,
-  KEYS,
   type OptionErrors,
   type OptionKey,
   UNMEASURED_IN_ACTIVE,
@@ -128,7 +127,7 @@ export async function saveImageOptions(
       },
     );
     if (response.ok) return null;
-    const fields = optionErrors(error);
+    const fields = optionErrors(error, rows);
     if (Object.keys(fields).length > 0) return { fields };
     if (error?.code === "kind_mismatch")
       return failed("Bu modelin boyut tablosu panelden yazılmıyor.");
@@ -138,8 +137,11 @@ export async function saveImageOptions(
   }
 }
 
-// Panel her zaman altı satırı aynı sırayla gönderir, satırın yeri servisin hatasında da aynıdır.
-function optionErrors(problem: (Problem & { rows?: OptionKey[] }) | undefined): OptionErrors {
+// Servis hatalı satırı, gönderilen listedeki yeriyle söyler.
+function optionErrors(
+  problem: (Problem & { rows?: OptionKey[] }) | undefined,
+  sent: OptionKey[],
+): OptionErrors {
   const errors: OptionErrors = {};
   // Açık modelde ölçülmemiş satır. Panel bunu göndermeden önce de söyler, model bu arada açılmış olabilir.
   for (const { aspect, quality } of problem?.rows ?? []) {
@@ -147,7 +149,7 @@ function optionErrors(problem: (Problem & { rows?: OptionKey[] }) | undefined): 
   }
   for (const { field } of problem?.errors ?? []) {
     const [, index, part] = /^image_options\[(\d+)\](?:\.(\w+))?$/.exec(field) ?? [];
-    const key = index === undefined ? undefined : KEYS[Number(index)];
+    const key = index === undefined ? undefined : sent[Number(index)];
     if (!key) continue;
     // Parçası yazılmayan hata satırın kendisine ait: genişlik ve yükseklik orana uymuyor.
     const shown = PARTS.find((name) => name === part) ?? "height";

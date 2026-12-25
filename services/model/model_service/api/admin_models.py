@@ -190,6 +190,8 @@ class ImageOptionBody(BaseModel):
             "square": self.width == self.height,
             "landscape": self.width > self.height,
             "portrait": self.width < self.height,
+            "wide": self.width >= self.height * 2,
+            "tall": self.height >= self.width * 2,
         }
         if not fits[self.aspect]:
             raise ValueError("width and height must fit the aspect")

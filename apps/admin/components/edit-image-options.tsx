@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import type { AdminModel } from "@codit/api-client";
 
 import {
+  type Aspect,
   ASPECT_TEXT,
   ASPECTS,
   type Draft,
   fieldName,
   type ImageOption,
+  isOptional,
   type OptionErrors,
   QUALITY_TEXT,
   readImageOptions,
@@ -47,20 +49,12 @@ export function EditImageOptions({ model }: { model: AdminModel }) {
         <>
           {isSuggested && (
             <p className="rounded-xl border bg-card px-5 py-4 text-sm">
-              Değerler gerçek modelle yaptığım ölçümlerden geldi (19 Aralık, #350 ve 21 Aralık,
-              #640). Altı satırın hepsi ölçüldü.
+              Değerler gerçek modelle yaptığım ölçümlerden geldi (19 Aralık, #350 ve 21 Aralık, #640
+              ve 25 Aralık, #902). Satırların hepsi ölçüldü.
             </p>
           )}
           {ASPECTS.map((aspect) => (
-            <Card
-              key={aspect}
-              title={ASPECT_TEXT[aspect]}
-              note={
-                aspect === "square"
-                  ? "Ölçmediğin satıra tahmin yaz ve ölçüldü işaretini boş bırak. Tahmin, o kalitenin en büyük ölçümünden küçük olmasın."
-                  : undefined
-              }
-            >
+            <Card key={aspect} title={ASPECT_TEXT[aspect]} note={noteOf(aspect)}>
               {rows
                 .filter((row) => row.aspect === aspect)
                 .map((row) => (
@@ -72,6 +66,14 @@ export function EditImageOptions({ model }: { model: AdminModel }) {
       )}
     </ModelForm>
   );
+}
+
+function noteOf(aspect: Aspect) {
+  if (aspect === "square") {
+    return "Ölçmediğin satıra tahmin yaz ve ölçüldü işaretini boş bırak. Tahmin, o kalitenin en büyük ölçümünden küçük olmasın.";
+  }
+  if (isOptional(aspect)) return "İsteğe bağlı. Model bu oranı üretemiyorsa satırları boş bırak.";
+  return undefined;
 }
 
 function OptionRow({ row, errors }: { row: Draft; errors: OptionErrors }) {

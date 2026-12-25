@@ -152,10 +152,12 @@ components:
 
     ImageAspect:
       type: string
-      enum: [square, landscape, portrait]
+      enum: [square, landscape, portrait, wide, tall]
       description: >
         Görselin oranı. Piksel boyutunu katalog modele göre seçer (model servisinin boyut
-        tablosu). OpenAI'da 1024x1024, 1536x1024 ve 1024x1536.
+        tablosu). OpenAI'da 1024x1024, 1536x1024, 1024x1536, 1536x512 ve 512x1536.
+        wide (geniş) ve tall (uzun) her modelde bulunmaz. Modelde yoksa istek 422
+        model_not_available alır.
     ImageQuality:
       type: string
       enum: [low, medium]

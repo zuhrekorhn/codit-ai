@@ -317,7 +317,7 @@ OpenAI görseli token başına ücretlendiriyor ve görselin token'ı boyutla ka
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
 | `model_id` | uuid | hayır | Görsel modeli. |
-| `aspect` | text | hayır | `square`, `landscape`, `portrait`. |
+| `aspect` | text | hayır | `square`, `landscape`, `portrait`, `wide`, `tall`. Son ikisi isteğe bağlıdır. |
 | `quality` | text | hayır | `low`, `medium`. |
 | `kind` | text | hayır | Hep `image`. Yalnızca FK için var. |
 | `width`, `height` | integer | hayır | Sağlayıcıya gönderilen boyut, ör. 1024x1024. |
@@ -329,10 +329,10 @@ Kurallar:
 
 - `(model_id, aspect, quality)` birincil anahtardır.
 - `(model_id, kind)` çifti `tbl_models`'teki `(id, kind)` çiftini gösterir (FK) ve `kind = 'image'` (CHECK). Metin ya da video modeline satır yazılamaz. Bunun için `tbl_models`'te `(id, kind)` benzersizdir.
-- Oran ve kalite yalnızca yukarıdaki değerlerden biri olabilir. Kare satırda genişlik yüksekliğe eşittir, yatayda genişlik, dikeyde yükseklik büyüktür (CHECK).
+- Oran ve kalite yalnızca yukarıdaki değerlerden biri olabilir. Kare satırda genişlik yüksekliğe eşittir, yatayda genişlik, dikeyde yükseklik büyüktür. Genişte genişlik, uzunda yükseklik en az iki kattır (CHECK).
 - `expected_output_tokens` boşsa satır ölçülmüş sayılamaz (CHECK).
 - Var olan görsel modellerinin satırı yok. Tablosu dolmayan model açılamaz ve tahmin alamaz.
-- Tablo `PUT /v1/admin/models/{id}/image-options` ile baştan yazılır, altı satırın hepsi gönderilir. Şu kuralları veritabanı değil uygulama denetler, çünkü modelin geçidine ve durumuna bağlılar:
+- Tablo `PUT /v1/admin/models/{id}/image-options` ile baştan yazılır, kare, yatay ve dikeyin altı satırı hep gönderilir. Geniş ve uzun satırlar eksik olabilir. Şu kuralları veritabanı değil uygulama denetler, çünkü modelin geçidine ve durumuna bağlılar:
   - LiteLLM'deki (token fiyatlı) modelde her satırın token sayısı vardır.
   - Açık (`active`) modelde her satır ölçülmüştür. Ölçülmemiş tahmin yalnızca `test` ya da `inactive` modele yazılır.
   - fal'daki (görsel başına fiyatlı) modelde token sayısı boştur ve satır ölçülmüş sayılmaz.

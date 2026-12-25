@@ -294,7 +294,7 @@ def test_istenen_satir_tabloda_yoksa_denenmez(
             "options",
         ),
         (TRY, {"reasoning_effort": "low"}, "reasoning_effort"),
-        (TRY, {"options": {"aspect": "wide", "quality": "low"}}, None),
+        (TRY, {"options": {"aspect": "panorama", "quality": "low"}}, None),
         (TRY, {"options": {"aspect": "square", "quality": "low", "style": "x"}}, None),
     ],
 )

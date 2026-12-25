@@ -781,10 +781,10 @@ export interface components {
             errors?: components["schemas"]["FieldError"][];
         };
         /**
-         * @description Görselin oranı. Piksel boyutunu katalog modele göre seçer (model servisinin boyut tablosu). OpenAI'da 1024x1024, 1536x1024 ve 1024x1536.
+         * @description Görselin oranı. Piksel boyutunu katalog modele göre seçer (model servisinin boyut tablosu). OpenAI'da 1024x1024, 1536x1024, 1024x1536, 1536x512 ve 512x1536. wide (geniş) ve tall (uzun) her modelde bulunmaz. Modelde yoksa istek 422 model_not_available alır.
          * @enum {string}
          */
-        ImageAspect: "square" | "landscape" | "portrait";
+        ImageAspect: "square" | "landscape" | "portrait" | "wide" | "tall";
         /**
          * @description auto yoktur, çünkü tutar önceden bilinmez. high ölçülünce eklenecek.
          * @enum {string}

@@ -197,7 +197,7 @@ async def test_media_jobs_retleri_sozlesmedeki_kodla_doner(
 @pytest.mark.parametrize(
     "body",
     [
-        BODY | {"image": {"aspect": "wide", "quality": "low"}},
+        BODY | {"image": {"aspect": "panorama", "quality": "low"}},
         BODY | {"extra": 1},
         {"content": [{"type": "text", "text": "a" * 4001}], "image": BODY["image"]},
         {"content": [], "image": BODY["image"]},

@@ -305,7 +305,7 @@ def test_boyut_satiri_olmayan_model_kullanilamaz(
         _body(prompt_bytes=16_001),
         _body(prompt_bytes=None),
         _body(kind="video"),
-        _body(options={"aspect": "wide", "quality": "low"}),
+        _body(options={"aspect": "panorama", "quality": "low"}),
         _body(options={"aspect": "square", "quality": "low", "style": "x"}),
         _body(extra=1),
         {"kind": "image", "options": {"aspect": "square", "quality": "low"}},

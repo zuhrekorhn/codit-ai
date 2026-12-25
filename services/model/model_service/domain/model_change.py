@@ -5,7 +5,13 @@ from dataclasses import replace
 from datetime import datetime
 from typing import TypedDict
 
-from model_service.domain.image_options import ASPECTS, QUALITIES, ImageOption, OptionKey
+from model_service.domain.image_options import (
+    ASPECTS,
+    QUALITIES,
+    REQUIRED_ASPECTS,
+    ImageOption,
+    OptionKey,
+)
 from model_service.domain.managed_model import (
     InvalidFieldError,
     KindMismatchError,
@@ -94,12 +100,13 @@ def _order(row: ImageOption) -> tuple[int, int]:
 def _check_image_options(model: ManagedModel, rows: Sequence[ImageOption], *, active: bool) -> None:
     """Hem tablo yazılırken hem model açılırken çalışır, ikisi de modelin satırını kilitler.
 
-    Tablo her oran ve kalitenin tam çarpımıdır. LiteLLM'deki (token fiyatlı) modelde her satırın
-    token sayısı vardır, açık modelde her satır ölçülmüştür. fal'daki (görsel başına fiyatlı)
-    modelde token sayısı yoktur ve satır ölçülmüş sayılmaz.
+    Zorunlu oranların her kalitesi tabloda vardır. Geniş ve uzun oran eksik olabilir.
+    LiteLLM'deki (token fiyatlı) modelde her satırın token sayısı vardır, açık modelde her satır
+    ölçülmüştür. fal'daki (görsel başına fiyatlı) modelde token sayısı yoktur ve satır ölçülmüş
+    sayılmaz.
     """
     present = {(row.aspect, row.quality) for row in rows}
-    missing = tuple((a, q) for a in ASPECTS for q in QUALITIES if (a, q) not in present)
+    missing = tuple((a, q) for a in REQUIRED_ASPECTS for q in QUALITIES if (a, q) not in present)
     if missing:
         raise ImageOptionsIncompleteError(missing)
     if model.gateway == "fal":

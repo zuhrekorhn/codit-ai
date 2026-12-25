@@ -230,11 +230,13 @@ def test_boyut_tablosu_yalnizca_gorsel_modeline_yazilir(connection: Connection) 
 @pytest.mark.parametrize(
     ("changes", "rule"),
     [
-        ({"aspect": "wide"}, "ck_tbl_model_image_options_aspect"),
+        ({"aspect": "panorama"}, "ck_tbl_model_image_options_aspect"),
         ({"quality": "high"}, "ck_tbl_model_image_options_quality"),
         ({"width": 1536}, "ck_tbl_model_image_options_shape"),
         ({"width": 0, "height": 0}, "ck_tbl_model_image_options_shape"),
         ({"aspect": "landscape"}, "ck_tbl_model_image_options_shape"),
+        ({"aspect": "wide", "width": 1536}, "ck_tbl_model_image_options_shape"),
+        ({"aspect": "tall", "height": 1536}, "ck_tbl_model_image_options_shape"),
         ({"aspect": "portrait", "width": 1536}, "ck_tbl_model_image_options_shape"),
         ({"expected_output_tokens": 0}, "ck_tbl_model_image_options_expected_output_tokens"),
         ({"expected_output_tokens": None}, "ck_tbl_model_image_options_measured"),

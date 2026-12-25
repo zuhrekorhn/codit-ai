@@ -25,11 +25,11 @@ async function open(opened: ReturnType<typeof model>) {
   render(await Page(props));
 }
 
-test("görsel modelinde altı satırlık form açılır", async () => {
+test("görsel modelinde on satırlık form açılır", async () => {
   await open(imageModel());
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sahte görsel: boyut tablosu");
-  expect(screen.getAllByRole("group")).toHaveLength(6);
+  expect(screen.getAllByRole("group")).toHaveLength(10);
   expect(screen.getByRole("link", { name: "Modele dön" }).getAttribute("href")).toBe(
     `/modeller/${imageModel().id}`,
   );

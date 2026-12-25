@@ -168,7 +168,9 @@ messages = Table(
         name="requested_model",
     ),
     CheckConstraint("(status = 'failed') = (error_code IS NOT NULL)", name="error_code"),
-    CheckConstraint("image_aspect IN ('square', 'landscape', 'portrait')", name="image_aspect"),
+    CheckConstraint(
+        "image_aspect IN ('square', 'landscape', 'portrait', 'wide', 'tall')", name="image_aspect"
+    ),
     CheckConstraint("image_quality IN ('low', 'medium')", name="image_quality"),
     CheckConstraint("(image_aspect IS NULL) = (image_quality IS NULL)", name="image_options"),
     CheckConstraint("(image_width IS NULL) = (image_height IS NULL)", name="image_size"),

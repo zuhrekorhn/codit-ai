@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-ImageAspect = Literal["square", "landscape", "portrait"]
+ImageAspect = Literal["square", "landscape", "portrait", "wide", "tall"]
 ImageQuality = Literal["low", "medium"]
 
 

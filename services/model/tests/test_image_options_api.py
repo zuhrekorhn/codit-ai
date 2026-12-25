@@ -43,12 +43,13 @@ UNIT_PRICED: dict[str, Any] = TOKEN_PRICED | {
     "price": NO_PRICE | {"unit": "image", "unit_price": 1},
 }
 SIZES = {"square": (1024, 1024), "landscape": (1536, 1024), "portrait": (1024, 1536)}
+OPTIONAL_SIZES = {"wide": (1536, 512), "tall": (512, 1536)}
 TOKENS = {"low": 272, "medium": 1056}
 ALL = [(aspect, quality) for aspect in SIZES for quality in TOKENS]
 
 
 def _row(aspect: str, quality: str, *, measured: bool = True, **changes: Any) -> dict[str, Any]:
-    width, height = SIZES[aspect]
+    width, height = (SIZES | OPTIONAL_SIZES)[aspect]
     # Yatay ve dikey görsel karenin bir buçuk katı token tutar (#350).
     tokens = TOKENS[quality] if aspect == "square" else TOKENS[quality] * 3 // 2
     row = {
@@ -150,6 +151,15 @@ def test_eksik_tablo_eksik_satirlariyla_reddedilir(
     assert response.json()["rows"] == _keys([ALL[index] for index in missing])
 
 
+def test_genis_ve_uzun_satir_istege_baglidir(admin_client: TestClient, token_priced: str) -> None:
+    rows = [*_table(), _row("wide", "medium"), _row("tall", "low")]
+
+    response = _put(admin_client, token_priced, rows)
+
+    assert response.status_code == 200
+    assert response.json()["image_options"] == rows
+
+
 def test_ayni_oran_ve_kalite_iki_kez_gonderilemez(
     admin_client: TestClient, token_priced: str
 ) -> None:
@@ -170,7 +180,9 @@ def test_ayni_oran_ve_kalite_iki_kez_gonderilemez(
         _row("square", "low", width=0, height=0),
         _row("square", "low", width=9000, height=9000),
         _row("square", "low", expected_output_tokens=0),
-        _row("square", "low") | {"aspect": "wide"},
+        _row("square", "low") | {"aspect": "panorama"},
+        _row("wide", "low", height=769),
+        _row("tall", "low", width=769),
         _row("square", "low") | {"quality": "high"},
     ],
 )

@@ -165,7 +165,7 @@ async def test_hatalar_problem_olarak_doner(
     assert (response.status_code, response.json()["code"]) == (status, code)
 
 
-@pytest.mark.parametrize("query", [{"quality": "high"}, {"aspect": "wide"}, {"kind": "video"}])
+@pytest.mark.parametrize("query", [{"quality": "high"}, {"aspect": "panorama"}, {"kind": "video"}])
 async def test_gecersiz_secenek_reddedilir(client: AsyncClient, query: dict[str, str]) -> None:
     response = await client.get(_url(**query))
 

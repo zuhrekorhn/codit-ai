@@ -51,7 +51,7 @@
       "description": "Üretim ayarlarının kopyası. Yalnızca sabit değerler taşır, serbest metin taşımaz.",
       "required": ["aspect", "quality"],
       "properties": {
-        "aspect": { "enum": ["square", "landscape", "portrait"] },
+        "aspect": { "enum": ["square", "landscape", "portrait", "wide", "tall"] },
         "quality": { "enum": ["low", "medium"] }
       }
     },

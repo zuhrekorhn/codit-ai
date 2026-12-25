@@ -294,15 +294,15 @@ paths:
       operationId: adminPutImageOptions
       summary: Görsel modelinin boyut tablosunu yazar (admin)
       description: >
-        Tablo baştan yazılır, kısmi değişiklik yoktur. Her oran (square, landscape, portrait)
-        ve kalite (low, medium) için tam bir satır gönderilir, yani 6 satır. Satırlar
-        oran ve kalite sırasıyla döner.
+        Tablo baştan yazılır, kısmi değişiklik yoktur. square, landscape ve portrait
+        oranlarının her kalitesi (low, medium) için tam bir satır gönderilir. wide ve tall
+        isteğe bağlıdır. Yani 6 ile 10 arası satır gider. Satırlar oran ve kalite sırasıyla döner.
 
         Kurallar:
         - Yalnızca görsel modelinde çalışır; metin modeli için 422 kind_mismatch.
         - Aynı oran ve kalite iki kez gönderilirse ya da genişlik ile yükseklik orana
-          uymazsa (karede eşit, yatayda genişlik, dikeyde yükseklik büyük) 422
-          validation_failed.
+          uymazsa (karede eşit, yatayda genişlik, dikeyde yükseklik büyük, genişte genişlik ve
+          uzunda yükseklik en az iki kat) 422 validation_failed.
         - Eksik satır varsa 422 image_options_incomplete, rows alanında eksik satırlar.
         - LiteLLM'deki (token fiyatlı) modelde her satırın expected_output_tokens değeri
           olmalıdır. Model açıksa (active) her satır measured olmalıdır, çünkü açık
@@ -325,7 +325,7 @@ paths:
               properties:
                 image_options:
                   type: array
-                  maxItems: 6
+                  maxItems: 10
                   items: { $ref: "#/components/schemas/ImageOption" }
       responses:
         "200":
@@ -2246,7 +2246,7 @@ components:
         Görselin bir oran ve kalitesi için sağlayıcıya gönderilen boyut ve görselin token sayısı.
         OpenAI görselin token'ını boyut ve kaliteye göre sabit sayıyor (#350), tutar bu sayıdan
         hesaplanır. Kare görselde genişlik ile yükseklik eşittir, yatayda genişlik, dikeyde
-        yükseklik büyüktür.
+        yükseklik büyüktür. Genişte genişlik, uzunda yükseklik en az iki kattır.
       required: [aspect, quality, width, height, expected_output_tokens, measured]
       properties:
         aspect: { $ref: "common.yaml#/components/schemas/ImageAspect" }

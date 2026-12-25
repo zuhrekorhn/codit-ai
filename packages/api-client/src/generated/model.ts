@@ -143,10 +143,10 @@ export interface paths {
         get?: never;
         /**
          * Görsel modelinin boyut tablosunu yazar (admin)
-         * @description Tablo baştan yazılır, kısmi değişiklik yoktur. Her oran (square, landscape, portrait) ve kalite (low, medium) için tam bir satır gönderilir, yani 6 satır. Satırlar oran ve kalite sırasıyla döner.
+         * @description Tablo baştan yazılır, kısmi değişiklik yoktur. square, landscape ve portrait oranlarının her kalitesi (low, medium) için tam bir satır gönderilir. wide ve tall isteğe bağlıdır. Yani 6 ile 10 arası satır gider. Satırlar oran ve kalite sırasıyla döner.
          *     Kurallar: - Yalnızca görsel modelinde çalışır; metin modeli için 422 kind_mismatch. - Aynı oran ve kalite iki kez gönderilirse ya da genişlik ile yükseklik orana
-         *       uymazsa (karede eşit, yatayda genişlik, dikeyde yükseklik büyük) 422
-         *       validation_failed.
+         *       uymazsa (karede eşit, yatayda genişlik, dikeyde yükseklik büyük, genişte genişlik ve
+         *       uzunda yükseklik en az iki kat) 422 validation_failed.
          *     - Eksik satır varsa 422 image_options_incomplete, rows alanında eksik satırlar. - LiteLLM'deki (token fiyatlı) modelde her satırın expected_output_tokens değeri
          *       olmalıdır. Model açıksa (active) her satır measured olmalıdır, çünkü açık
          *       modelin tutarı bu sayıdan hesaplanır. Uymayan satırlar 422
@@ -1283,7 +1283,7 @@ export interface components {
             /** @description Model sağlayıcısının bütün modelleriyle birlikte kapatıldıysa true. Yalnızca pasif modelde true olur. Model tek başına açılınca ya da kapatılınca false olur. */
             closed_with_provider: boolean;
         };
-        /** @description Görselin bir oran ve kalitesi için sağlayıcıya gönderilen boyut ve görselin token sayısı. OpenAI görselin token'ını boyut ve kaliteye göre sabit sayıyor (#350), tutar bu sayıdan hesaplanır. Kare görselde genişlik ile yükseklik eşittir, yatayda genişlik, dikeyde yükseklik büyüktür. */
+        /** @description Görselin bir oran ve kalitesi için sağlayıcıya gönderilen boyut ve görselin token sayısı. OpenAI görselin token'ını boyut ve kaliteye göre sabit sayıyor (#350), tutar bu sayıdan hesaplanır. Kare görselde genişlik ile yükseklik eşittir, yatayda genişlik, dikeyde yükseklik büyüktür. Genişte genişlik, uzunda yükseklik en az iki kattır. */
         ImageOption: {
             aspect: components["schemas"]["ImageAspect"];
             quality: components["schemas"]["ImageQuality"];
@@ -2288,10 +2288,10 @@ export interface components {
             errors?: components["schemas"]["FieldError"][];
         };
         /**
-         * @description Görselin oranı. Piksel boyutunu katalog modele göre seçer (model servisinin boyut tablosu). OpenAI'da 1024x1024, 1536x1024 ve 1024x1536.
+         * @description Görselin oranı. Piksel boyutunu katalog modele göre seçer (model servisinin boyut tablosu). OpenAI'da 1024x1024, 1536x1024, 1024x1536, 1536x512 ve 512x1536. wide (geniş) ve tall (uzun) her modelde bulunmaz. Modelde yoksa istek 422 model_not_available alır.
          * @enum {string}
          */
-        ImageAspect: "square" | "landscape" | "portrait";
+        ImageAspect: "square" | "landscape" | "portrait" | "wide" | "tall";
         /**
          * @description auto yoktur, çünkü tutar önceden bilinmez. high ölçülünce eklenecek.
          * @enum {string}

@@ -35,7 +35,13 @@ import {
   type Quality,
 } from "@/lib/image-options";
 
-const SHAPES = { square: Square, landscape: RectangleHorizontal, portrait: RectangleVertical };
+const SHAPES = {
+  square: Square,
+  landscape: RectangleHorizontal,
+  portrait: RectangleVertical,
+  wide: RectangleHorizontal,
+  tall: RectangleVertical,
+};
 
 type SearchOption = {
   isOn: boolean;

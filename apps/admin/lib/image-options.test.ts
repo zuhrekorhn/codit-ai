@@ -30,14 +30,25 @@ test("satırlar sözleşmedeki sırayla, oran sonra kalite", () => {
     "landscape.medium",
     "portrait.low",
     "portrait.medium",
+    "wide.low",
+    "wide.medium",
+    "tall.low",
+    "tall.medium",
   ]);
 });
 
 test("kayıtlı tablo olduğu gibi başlar", () => {
-  expect(startingRows(imageModel({ image_options: IMAGE_OPTIONS }))).toEqual(IMAGE_OPTIONS);
+  const model = imageModel({ image_options: IMAGE_OPTIONS });
+  // Kayıtta olmayan geniş ve uzun satırlar boş başlar.
+  expect(startingRows(model).slice(0, 6)).toEqual(IMAGE_OPTIONS);
+  expect(
+    startingRows(model)
+      .slice(6)
+      .every((row) => row.width === undefined),
+  ).toBe(true);
 });
 
-// #350 ve #640: altı satırın hepsi gerçek modelle ölçüldü.
+// #350, #640 ve #902: satırların hepsi gerçek modelle ölçüldü.
 test("boş tabloda yalnızca gpt-image-2.6-flare için ölçülen değerler önerilir", () => {
   const rows = startingRows(imageModel({ gateway_model_name: "openai/gpt-image-2.6-flare" }));
   const shown = rows.map((row) => [
@@ -53,6 +64,10 @@ test("boş tabloda yalnızca gpt-image-2.6-flare için ölçülen değerler öne
     ["landscape.medium", "1536x1024", 1132, true],
     ["portrait.low", "1024x1536", 664, true],
     ["portrait.medium", "1024x1536", 1132, true],
+    ["wide.low", "1536x512", 236, true],
+    ["wide.medium", "1536x512", 443, true],
+    ["tall.low", "512x1536", 236, true],
+    ["tall.medium", "512x1536", 443, true],
   ]);
 
   for (const row of startingRows(imageModel({ gateway_model_name: "openai/gpt-image-2.5" }))) {
@@ -78,6 +93,19 @@ test.each([
   const { errors } = readImageOptions(formOf(IMAGE_OPTIONS, { [field]: value }), imageModel());
   expect(Object.keys(errors)).toEqual([errorField]);
   expect(Object.values(errors)[0]).toMatch(text);
+});
+
+test("geniş satır doluysa gönderilir, yarım bırakılırsa hata verir", () => {
+  const wide = { "wide.low.width": "1536", "wide.low.height": "512" };
+  const full = { ...wide, "wide.low.expected_output_tokens": "236", "wide.low.measured": "on" };
+
+  const { value, errors } = readImageOptions(formOf(IMAGE_OPTIONS, full), imageModel());
+  expect(errors).toEqual({});
+  expect(value).toHaveLength(7);
+  expect(value[6]).toMatchObject({ aspect: "wide", quality: "low", width: 1536 });
+
+  const half = readImageOptions(formOf(IMAGE_OPTIONS, wide), imageModel());
+  expect(Object.keys(half.errors)).toContain("wide.low.expected_output_tokens");
 });
 
 // Servis açık modelin tutarını bu tablodan hesaplar, tahmin olamaz.

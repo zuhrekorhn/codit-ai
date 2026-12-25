@@ -18,7 +18,7 @@ class TextPartBody(BaseModel):
 
 
 class ImageOptionsBody(BaseModel):
-    aspect: Literal["square", "landscape", "portrait"]
+    aspect: Literal["square", "landscape", "portrait", "wide", "tall"]
     quality: Literal["low", "medium"]
 
 
