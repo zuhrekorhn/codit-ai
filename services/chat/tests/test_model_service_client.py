@@ -45,8 +45,9 @@ SELECTION_JSON = {
 }
 HISTORY = (HistoryMessage("user", (TextPart("Merhaba"),)),)
 HISTORY_JSON = [{"role": "user", "content": [{"type": "text", "text": "Merhaba"}]}]
+CONVERSATION = uuid.uuid4()
 REQUEST = CompletionRequest(
-    ANSWER, HISTORY, SELECTION, 4096, datetime(2026, 12, 14, 9, 5, tzinfo=UTC)
+    ANSWER, HISTORY, SELECTION, 4096, datetime(2026, 12, 14, 9, 5, tzinfo=UTC), CONVERSATION
 )
 USAGE = {
     "model_id": str(MODEL),
@@ -219,6 +220,7 @@ async def test_cevap_istegi_sozlesmedeki_gibi_gider() -> None:
         "selection": SELECTION_JSON,
         "max_output_tokens": 4096,
         "deadline_at": "2026-12-14T09:05:00+00:00",
+        "conversation_id": str(CONVERSATION),
     }
 
 

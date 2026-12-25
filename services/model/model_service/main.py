@@ -22,6 +22,7 @@ from model_service.adapters.claims import RedisClaims
 from model_service.adapters.eval_readings import SqlEvalReadings
 from model_service.adapters.eval_runs import SqlEvalRuns
 from model_service.adapters.eval_sets import FileEvalSets
+from model_service.adapters.key_rests import RedisKeyRests
 from model_service.adapters.litellm import LiteLLMGateway
 from model_service.adapters.litellm_images import LiteLLMImages
 from model_service.adapters.litellm_key_models import LiteLLMKeyModels
@@ -64,6 +65,7 @@ from model_service.api.media import media_router
 from model_service.api.models import models_router
 from model_service.application.browse_models import BrowseModels
 from model_service.application.cancel_completion import CancelCompletion
+from model_service.application.choose_key import KeyChooser
 from model_service.application.compare_evals import CompareEvals
 from model_service.application.completion_spending import ReadSpending
 from model_service.application.create_completion import CreateCompletion
@@ -106,6 +108,7 @@ def create_app(
     claims = RedisClaims(settings.redis_url.get_secret_value())
     cancellations = RedisCancellations(settings.redis_url.get_secret_value())
     spendings = RedisSpendings(settings.redis_url.get_secret_value())
+    key_rests = RedisKeyRests(settings.redis_url.get_secret_value())
 
     def litellm_gateway() -> LiteLLMGateway:
         return LiteLLMGateway(
@@ -147,6 +150,8 @@ def create_app(
     provider_key_check = HttpProviderKeyCheck(provider_transport)
     second_prices = OpenRouterPrices(provider_transport)
     catalog = SqlCatalog(engine)
+    key_names = SqlProviderKeyNames(engine)
+    key_chooser = KeyChooser(key_names, key_rests)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -165,6 +170,7 @@ def create_app(
         await claims.aclose()
         await cancellations.aclose()
         await spendings.aclose()
+        await key_rests.aclose()
         await keycloak.aclose()
         await engine.dispose()
 
@@ -174,14 +180,18 @@ def create_app(
     live_prompt = SqlLivePrompt(engine)
     app.include_router(estimate_router(EstimateCompletion(catalog, live_prompt)))
     app.include_router(
-        route_router(RouteMessage(catalog, live_prompt, router_litellm, SqlRouteEvents(engine)))
+        route_router(
+            RouteMessage(catalog, live_prompt, router_litellm, SqlRouteEvents(engine), key_chooser)
+        )
     )
     app.include_router(
-        summarize_router(SummarizeConversation(catalog, summary_litellm, SqlSummaryEvents(engine)))
+        summarize_router(
+            SummarizeConversation(catalog, summary_litellm, SqlSummaryEvents(engine), key_chooser)
+        )
     )
     app.include_router(media_router(EstimateMedia(SqlMediaCatalog(engine))))
     create_completion = CreateCompletion(
-        catalog, claims, cancellations, spendings, litellm, live_prompt
+        catalog, claims, cancellations, spendings, litellm, live_prompt, key_chooser
     )
     app.include_router(completion_router(create_completion))
     app.include_router(cancel_router(CancelCompletion(cancellations)))
@@ -202,8 +212,9 @@ def create_app(
         admin_provider_keys_router(
             ManageProviderKeys(
                 provider_keys,
-                SqlProviderKeyNames(engine),
+                key_names,
                 key_models,
+                key_rests,
                 provider_key_check,
                 SqlProviderKeyHistory(engine),
                 manage_models,

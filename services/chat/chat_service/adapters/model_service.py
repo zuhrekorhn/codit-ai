@@ -325,6 +325,7 @@ def _completion_json(request: CompletionRequest) -> dict[str, Any]:
         "selection": selection.model_dump(mode="json"),
         "max_output_tokens": request.max_output_tokens,
         "deadline_at": request.deadline_at.isoformat(),
+        "conversation_id": str(request.conversation_id),
     }
 
 

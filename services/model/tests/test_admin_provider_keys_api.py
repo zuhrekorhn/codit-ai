@@ -2,6 +2,7 @@
 
 import json
 import logging
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -10,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select, text, update
 
+from model_service.adapters.key_rests import RedisKeyRests
 from model_service.adapters.tables import audit_logs, models
 from model_service.domain.provider_key import KEY_PROVIDERS
 
@@ -576,3 +578,21 @@ def test_olmayan_ya_da_baska_saglayicinin_anahtari_bulunamaz(admin_client: TestC
 
     assert admin_client.patch(other, json={"is_active": False}).status_code == 404
     assert admin_client.delete(other).status_code == 404
+
+
+def test_yenilenen_anahtarin_dinlenmesi_biter(
+    admin_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second = _two_keys(admin_client)
+    woken: list[str] = []
+
+    async def wake(_: RedisKeyRests, key_id: uuid.UUID) -> None:
+        woken.append(str(key_id))
+
+    monkeypatch.setattr(RedisKeyRests, "wake", wake)
+    admin_client.patch(second, json={"name": "Yedek"})
+    assert woken == []
+
+    admin_client.patch(second, json={"api_key": KEY})
+    admin_client.put(f"{URL}/openai/key", json={"api_key": NEW_KEY})
+    assert woken == [url.rsplit("/", 1)[-1] for url in (second, first)]

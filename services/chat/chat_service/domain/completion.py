@@ -64,6 +64,8 @@ class CompletionRequest:
     selection: Selection
     max_output_tokens: int
     deadline_at: datetime
+    # model aynı sohbeti hep aynı sağlayıcı anahtarıyla cevaplar, yoksa önbellek işe yaramaz.
+    conversation_id: uuid.UUID
     # messages'tan önceki bölümün özeti (ADR 0020). Tahmindekiyle aynıdır.
     summary: str | None = None
     # Görsellerin okunacağı çalışma alanı. Misafirde None, onun görseli olmaz.

@@ -47,10 +47,10 @@ _FINISH_REASONS: dict[str, FinishReason] = {"length": "length", "content_filter"
 
 # Durum kodunun hata türü. Burada olmayan 4xx kodları "rejected", 5xx kodları "transient" olur.
 _STATUS_KINDS: dict[int, ProviderErrorKind] = {
-    401: "misconfigured",
-    402: "misconfigured",
-    403: "misconfigured",
-    404: "misconfigured",
+    401: "key_rejected",
+    402: "key_rejected",
+    403: "model_refused",
+    404: "model_refused",
     # LiteLLM sağlayıcıyı beklerken süresi dolunca 408 döner.
     408: "interrupted",
     429: "transient",

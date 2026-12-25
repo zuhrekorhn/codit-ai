@@ -10,17 +10,13 @@ import httpx2
 from codit_platform.http_client import ServiceClient, ServiceUnavailableError
 
 from model_service.adapters.litellm import MasterKey
-from model_service.domain.provider_key import KEY_PROVIDERS, KEY_SLOTS, KeySlot
+from model_service.domain.provider_key import KEY_PROVIDERS, KEY_SLOTS, KeySlot, model_prefix
 
 logger = logging.getLogger(__name__)
 
-# Model adındaki önek yalnızca Google'da sağlayıcının adından farklı (infra/litellm/config.yaml).
 _PREFIXES = {
-    f"{'gemini' if provider == 'google' else provider}{'' if number == 1 else f'-{number}'}": (
-        KeySlot(provider, number)
-    )
-    for provider in KEY_PROVIDERS
-    for number in KEY_SLOTS
+    model_prefix(slot): slot
+    for slot in (KeySlot(provider, number) for provider in KEY_PROVIDERS for number in KEY_SLOTS)
 }
 
 

@@ -67,7 +67,7 @@ Seçimi LiteLLM'e bırakmadım, çünkü yıldızlı kayıtta bozuk hesabı dinl
 
 Anahtarların adı ve kimliği `model`'in `tbl_provider_keys` tablosunda duruyor. Hangi yuvanın dolu olduğunun asıl kaydı LiteLLM'de. Boş yuvaya yazarken LiteLLM'in var olan kaydı ezmeyen ucunu kullanıyorum, böylece aynı anda anahtar ekleyen iki yönetici birbirinin anahtarını silmiyor.
 
-Bugün yuvalar ve API'deki anahtar listesi hazır. İstekler hâlâ yalnızca ilk anahtarla gidiyor. Seçimi #907'de yazacağım.
+`chat` cevap isterken sohbetin kimliğini gönderiyor, `model` anahtarı bu kimlikten hesaplıyor. Aynı sohbet aynı anahtarda kaldığı için önbellek işe yarıyor. Bağ için kayıt tutmuyorum. Yük anahtarlara dengesiz dağılırsa aynı sözleşmeyle Redis'te tutulan bir bağa geçebilirim. Anahtar geçersizse ya da modeli açmıyorsa istek sıradaki anahtarla gidiyor. Hız sınırında geçmiyor, çünkü OpenAI'ın sözleşmesi sınırlardan kaçmayı yasaklıyor.
 
 ### Harcama tavanı
 - Asıl tavanı sağlayıcının panelindeki aylık limit koyacaktı. O panele erişimim yok, elimde yalnızca API anahtarı var. Bu yüzden limiti ben ayarlayamıyorum ve ona güvenmiyorum.

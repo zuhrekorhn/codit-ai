@@ -95,8 +95,10 @@ ProviderErrorKind = Literal[
     "interrupted",
     # Sağlayıcı isteğin kendisini reddetti.
     "rejected",
-    # Anahtar, bakiye ya da model adı yanlış. Düzeltmesi bizde.
-    "misconfigured",
+    # Anahtar geçersiz ya da hesabın bakiyesi bitmiş. Düzeltmesi bizde.
+    "key_rejected",
+    # Anahtar bu modeli açmıyor ya da modelin adı yanlış. Düzeltmesi bizde.
+    "model_refused",
     # Devre açık, istek hiç gönderilmedi.
     "circuit_open",
 ]

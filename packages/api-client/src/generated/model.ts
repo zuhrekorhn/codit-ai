@@ -360,7 +360,7 @@ export interface paths {
          * Sağlayıcıya yeni bir API anahtarı ekler (admin)
          * @description Kayıtlı anahtarlar değişmez. Yeni anahtar adminSetProviderKey'deki gibi önce sağlayıcıda denenir ve yalnızca LiteLLM'de saklanır. Denetim kaydına provider.key_saved yazılır.
          *     Sağlayıcının üç anahtarı varsa 409 provider_keys_full, adı başka bir anahtarında kullanılıyorsa 409 provider_key_name_taken döner. İkisinde de anahtar kaydedilmez.
-         *     Eklenen anahtar henüz kullanılmaz, istekler ilk anahtarla gitmeye devam eder (#907).
+         *     Eklenen anahtar sonraki mesajlarda kullanılmaya başlar. Süren sohbetlerin bir bölümü ona geçer ve ilk mesajlarında önbellekten yararlanamaz.
          */
         post: operations["adminAddProviderKey"];
         delete?: never;
@@ -384,7 +384,7 @@ export interface paths {
         post?: never;
         /**
          * Tek bir anahtarı siler (admin)
-         * @description Modeller için adminUpdateProviderKey'de is_active false göndermenin kuralları geçerlidir. Anahtar LiteLLM'den silinir ama sağlayıcının kendi sisteminde geçerli kalır. Denetim kaydına provider.key_removed yazılır. İstekler #907'ye kadar yalnızca ilk anahtarla gittiği için ilk anahtar silinirse sağlayıcının modelleri, başka anahtarı olsa da cevap veremez.
+         * @description Modeller için adminUpdateProviderKey'de is_active false göndermenin kuralları geçerlidir. Anahtar LiteLLM'den silinir ama sağlayıcının kendi sisteminde geçerli kalır. Denetim kaydına provider.key_removed yazılır. Anahtarın sohbetleri sonraki mesajda başka bir anahtara geçer.
          */
         delete: operations["adminDeleteProviderKey"];
         options?: never;
@@ -393,7 +393,7 @@ export interface paths {
          * Tek bir anahtarın adını, kendisini ya da açık olup olmadığını değiştirir (admin)
          * @description Yalnızca gönderilen alanlar değişir, en az biri gönderilir. Diğer anahtarlar etkilenmez. Yeni api_key önce sağlayıcıda denenir, kabul edilmezse hiçbir şey değişmez. Anahtarın kimliği aynı kalır.
          *     is_active false olunca anahtar silinmez, yalnızca kullanılmaz. Açık bir modeli başka hiçbir açık anahtar açmıyorsa ve close_models gönderilmediyse 409 models_would_close döner ve hiçbir şey değişmez. close_models true ise önce o modeller closed_with_provider işaretiyle kapanır, sonra anahtar kapanır. Modellerden biri kuralda kullanılıyorsa 409 provider_in_use. Anahtar yeniden açılınca modeller kendiliğinden açılmaz (adminActivateProvider).
-         *     İstekler henüz yalnızca ilk anahtarla gidiyor, is_active seçimi #907'de etkileyecek. Denetim kaydına provider.key_renamed, key_saved, key_opened ya da key_closed yazılır.
+         *     Kapatılan anahtarın sohbetleri sonraki mesajda başka bir anahtara geçer. Denetim kaydına provider.key_renamed, key_saved, key_opened ya da key_closed yazılır.
          */
         patch: operations["adminUpdateProviderKey"];
         trace?: never;
@@ -862,6 +862,7 @@ export interface paths {
          *     Düşünme ayarını da chat göndermez. Her model katalogdaki kendi ayarıyla çağrılır, yedek model de ana modelin değil kendi ayarını kullanır. Ayar boşsa sağlayıcıya hiç gönderilmez.
          *     Önce istek doğrulanır ve bu mesaj için daha önce cevap üretilip üretilmediğine bakılır. Geçmiş, tahminde birinci tercih için yapılan kırpmanın aynısıyla kısaltılır. Son soru yine de sığmıyorsa 422 context_too_long döner; tahminden geçen istekte bu, ancak model o arada değiştiyse olur. Bunlar geçerse 200 hemen döner. Bundan sonraki her sonuç, sağlayıcı hataları dahil, akıştaki bir olayla bildirilir. Olaylar: delta (yeni metin parçası) ve search (web aramasının durumu), sonra tek bir done ya da error. Bağlantı ara sunucularda kapanmasın diye 15 saniyede bir ": ping" yorum satırı gönderilir.
          *     Model hata verirse yalnızca ilk delta gönderilmeden önce yeniden denenir. Hata geçiciyse (429, 504 dışındaki 5xx ya da LiteLLM'e hiç kurulamayan bağlantı) aynı model 0,2 ile 0,5 saniye arasında bir beklemeden sonra bir kez daha denenir. Bu elle seçimde ve yedek modelde de geçerlidir. Susan modelde, 408 ve 504'te ve sonradan kopan bağlantıda aynı model tekrar denenmez, çünkü sağlayıcı ilk istek için ücret yazmış olabilir (karar 2026-12-17).
+         *     Sağlayıcının birden fazla anahtarı varsa istek sohbete düşen anahtarla gider. Anahtar geçersizse (401, 402) ya da modeli açmıyorsa (403, 404) aynı model beklemeden sıradaki anahtarla denenir. Çalışmayan anahtar bir süre denenmez. Hız sınırında (429) başka anahtara geçilmez, istek aynı anahtarla tekrarlanır. Bir model, anahtar değişse de en fazla iki kez yeniden denenir. Kapatılmış anahtar hiç kullanılmaz (ADR 0010).
          *     Birinci tercih yine cevap veremezse yedeğe geçilir. Elle seçimde yedek yoktur. Sağlayıcı isteğin kendisini reddettiyse (401, 402, 403, 404, 408 ve 429 dışındaki 4xx) ne aynı model ne de yedek denenir, cevap provider_error ile biter (karar 2026-12-14). Metin akmaya başladıktan sonraki hata error olayıyla biter. İki model de hata verirse error olayındaki model_id son denenen model, fallback_from_model_id birinci tercih olur. 60 saniye boyunca hiçbir şey göndermeyen model hata vermiş sayılır. Ardından denenecek bir yedek varsa ve metin henüz başlamadıysa bu süre 30 saniyedir. İkisi de ayardan değişir. Süre sınırı aşılırsa (deadline_at) cevap timeout koduyla biter.
          *     Durdurma işaretine üç yerde bakılır: akış başlarken, her yeni denemeden önce ve akış sırasında düzenli aralıklarla (öneri: yarım saniyede bir). İşaret akış başlamadan konduysa sağlayıcı hiç çağrılmaz ve akış sıfır token'lı bir done olayıyla (finish_reason cancelled) biter.
          *     Web araması başladıktan sonra gelen hatada aynı model de yedek de denenmez. Aramanın ücreti alınmış olabilir, ikinci deneme onu bir kez daha ödetirdi (ADR 0017).
@@ -3916,6 +3917,11 @@ export interface operations {
                     selection: components["schemas"]["Selection"];
                     /** @description Tahmindeki değer. */
                     max_output_tokens: number;
+                    /**
+                     * Format: uuid
+                     * @description Mesajın sohbeti. model aynı sohbeti hep aynı sağlayıcı anahtarıyla cevaplar. Gönderilmezse cevap yine üretilir ama önbellekten daha az yararlanabilir. Saklanmaz ve log'a yazılmaz.
+                     */
+                    conversation_id?: string | null;
                     /**
                      * Format: date-time
                      * @description Cevabın en geç bitmesi gereken an (bugün istekten 5 dakika sonra). Daha ileri bir an gelse de cevap 5 dakikada kesilir.
