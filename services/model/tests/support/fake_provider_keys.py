@@ -22,6 +22,9 @@ class InMemoryRests:
     async def resting(self, key_ids: Collection[uuid.UUID], model: str) -> Collection[uuid.UUID]:
         return [key for key in key_ids if {(key, None), (key, model)} & {*self.rests}]
 
+    async def refused(self, key_ids: Collection[uuid.UUID]) -> Collection[uuid.UUID]:
+        return [key for key in key_ids if (key, None) in self.rests]
+
     async def rest(self, key_id: uuid.UUID, model: str | None, seconds: int) -> None:
         self.rests.append((key_id, model))
 

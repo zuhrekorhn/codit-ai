@@ -87,6 +87,8 @@ class SavedKey:
     name: str
     saved_at: datetime | None
     is_active: bool
+    # Sağlayıcı son denemede anahtarı reddetti, istekler bir süre ona gitmez.
+    is_refused: bool = False
 
 
 @dataclass(frozen=True)

@@ -7,6 +7,7 @@ değişikliğin kaydı kalır. Değişiklik başarısız olursa ayrıca o da yaz
 
 import uuid
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from model_service.application.manage_models import ManageModels
@@ -72,7 +73,7 @@ class ManageProviderKeys:
         self._clock = clock
 
     async def all(self) -> list[ProviderConnection]:
-        found = await self._names.matched(await self._keys.saved())
+        found = await self._all_found()
         return [_connection(provider, found) for provider in KEY_PROVIDERS]
 
     async def add(
@@ -138,7 +139,7 @@ class ManageProviderKeys:
         found = await self._found(provider)
         if first in found:
             await self._rests.wake(found[first].id)
-        return ProviderConnection(provider, tuple(found.values()))
+        return await self._one(provider)
 
     async def disconnect(self, actor: Actor, provider: KeyProvider) -> ProviderChange:
         """Önce modeller kapanır. Biri kuralda kullanılıyorsa hiçbir şey değişmez.
@@ -296,9 +297,14 @@ class ManageProviderKeys:
         models = await self._models.all(status=None, kind=None)
         return [model for model in models if model.provider == provider]
 
+    async def _all_found(self) -> dict[KeySlot, SavedKey]:
+        found = await self._names.matched(await self._keys.saved())
+        refused = await self._rests.refused([key.id for key in found.values()])
+        return {slot: replace(key, is_refused=key.id in refused) for slot, key in found.items()}
+
     async def _found(self, provider: KeyProvider) -> dict[KeySlot, SavedKey]:
         """Sağlayıcının anahtarları, yuva sırasıyla."""
-        found = await self._names.matched(await self._keys.saved())
+        found = await self._all_found()
         return {slot: found[slot] for slot in _slots(provider) if slot in found}
 
     async def _one(self, provider: KeyProvider) -> ProviderConnection:

@@ -34,6 +34,14 @@ const USAGE = usageSummary(
     ],
   },
 );
+const KEY = {
+  id: "k1",
+  name: "Anahtar 1",
+  saved_at: "2026-12-22T09:00:00Z",
+  is_active: true,
+  is_refused: false,
+};
+let keyState: Partial<typeof KEY>;
 let usage: () => Response;
 let asked: string;
 let connected: string[];
@@ -47,15 +55,14 @@ beforeEach(() => {
   usage = () => Response.json(USAGE);
   keyUsage = () => Response.json({ items: [{ key_id: "k1", total_cost: 120_000_000 }] });
   connected = ["openai", "google"];
+  keyState = {};
   connections = () =>
     Response.json({
       items: ["openai", "anthropic", "google", "deepseek"].map((provider) => ({
         provider,
         is_connected: connected.includes(provider),
         connected_at: connected.includes(provider) ? "2026-12-22T09:00:00Z" : null,
-        keys: connected.includes(provider)
-          ? [{ id: "k1", name: "Anahtar 1", saved_at: "2026-12-22T09:00:00Z", is_active: true }]
-          : [],
+        keys: connected.includes(provider) ? [{ ...KEY, ...keyState }] : [],
       })),
     });
   servers.service = (request: Request) => {
@@ -129,6 +136,17 @@ test("aktif modeli olan sağlayıcının anahtarı yoksa uyarır", async () => {
   render(await Page());
 
   expect(cards()[0]).toMatch(/^OpenAIAnahtarı yok/);
+});
+
+test("açık anahtarı kalmayan ya da anahtarı reddedilen sağlayıcı kullanımda görünmez", async () => {
+  keyState = { is_active: false };
+  render(await Page());
+  expect(cards()[0]).toMatch(/^OpenAIAnahtarı kapalı/);
+  cleanup();
+
+  keyState = { is_refused: true };
+  render(await Page());
+  expect(cards()[0]).toMatch(/^OpenAIAnahtarı çalışmıyor/);
 });
 
 test("anahtarların durumu okunamazsa kartlar görünür, düğme çıkmaz", async () => {

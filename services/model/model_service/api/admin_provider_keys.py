@@ -93,10 +93,17 @@ class SavedProviderKeyBody(BaseModel):
     name: str
     saved_at: datetime | None
     is_active: bool
+    is_refused: bool
 
     @classmethod
     def of(cls, key: SavedKey) -> Self:
-        return cls(id=key.id, name=key.name, saved_at=key.saved_at, is_active=key.is_active)
+        return cls(
+            id=key.id,
+            name=key.name,
+            saved_at=key.saved_at,
+            is_active=key.is_active,
+            is_refused=key.is_refused,
+        )
 
 
 class ProviderConnectionBody(BaseModel):

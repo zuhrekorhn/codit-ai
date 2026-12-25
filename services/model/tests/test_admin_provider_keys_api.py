@@ -3,7 +3,7 @@
 import json
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import Any
 
 import httpx2
@@ -664,3 +664,24 @@ def test_yenilenen_anahtarin_dinlenmesi_biter(
     admin_client.patch(second, json={"is_active": False})
     admin_client.patch(second, json={"is_active": True})
     assert set(woken) == {second.rsplit("/", 1)[-1]}
+
+
+def test_reddedilen_anahtar_listede_gorunur_ve_degisince_duzelir(
+    admin_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, second = _two_keys(admin_client)
+    refused = {uuid.UUID(second.rsplit("/", 1)[-1])}
+
+    async def read(_: RedisKeyRests, key_ids: Collection[uuid.UUID]) -> Collection[uuid.UUID]:
+        return refused & {*key_ids}
+
+    async def wake(_: RedisKeyRests, key_id: uuid.UUID) -> None:
+        refused.discard(key_id)
+
+    monkeypatch.setattr(RedisKeyRests, "refused", read)
+    monkeypatch.setattr(RedisKeyRests, "wake", wake)
+    keys = admin_client.get(URL).json()["items"][0]["keys"]
+    assert [key["is_refused"] for key in keys] == [False, True]
+
+    changed = admin_client.patch(second, json={"api_key": THIRD_KEY}).json()["keys"]
+    assert [key["is_refused"] for key in changed] == [False, False]
