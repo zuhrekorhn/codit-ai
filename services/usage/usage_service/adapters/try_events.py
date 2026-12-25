@@ -7,8 +7,9 @@ import uuid
 from typing import Annotated
 
 from codit_platform.consumer import Event
-from pydantic import BaseModel, Field
+from pydantic import Field
 
+from usage_service.adapters.key_costs import KeyCostFields
 from usage_service.adapters.payload import parse_payload
 from usage_service.domain.usage_record import ADMIN_WORKSPACE_ID, FinishReason, Purpose, UsageRecord
 
@@ -16,7 +17,7 @@ from usage_service.domain.usage_record import ADMIN_WORKSPACE_ID, FinishReason, 
 Amount = Annotated[int, Field(ge=0, strict=True)]
 
 
-class _Tried(BaseModel):
+class _Tried(KeyCostFields):
     try_id: uuid.UUID
     model_id: uuid.UUID
     # Alan sonradan eklendi, eski olayda yoktur.
@@ -59,6 +60,7 @@ def to_usage_record(event: Event) -> UsageRecord:
         task_type=None,
         classifier_version=None,
         fallback_from_model_id=None,
+        key_costs=tried.split(),
         # Kalan alanlar olayda ve kayıtta aynı adı taşır.
-        **tried.model_dump(exclude={"try_id"}),
+        **tried.model_dump(exclude={"try_id", "key_costs"}),
     )

@@ -45,6 +45,14 @@ class CacheUse:
 NO_CACHE_USE = CacheUse()
 
 
+@dataclass(frozen=True)
+class KeyCost:
+    """Bir sağlayıcı anahtarına düşen tutar, USD mikro-cent. Anahtarın kendisi bilinmez."""
+
+    key_id: uuid.UUID
+    cost: int
+
+
 @dataclass(frozen=True, kw_only=True)
 class UsageRecord:
     """Sayılar ve fiyatlar olaydan olduğu gibi gelir, usage token'dan maliyet hesaplamaz.
@@ -79,6 +87,8 @@ class UsageRecord:
     platform_cost: int
     estimated_cost: int
     cost_notes: tuple[str, ...]
+    # cost'un anahtarlara bölünmüş hali. Boşsa isteğin hangi anahtarla gittiği bilinmiyordur.
+    key_costs: tuple[KeyCost, ...] = ()
     # Ücreti alınan web aramaları. Ücretleri cost'un içindedir, fiyat aramasız kayıtta None'dır.
     web_search_calls: int = 0
     web_search_cost: int = 0

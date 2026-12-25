@@ -8,8 +8,9 @@ import uuid
 from typing import Annotated, Literal
 
 from codit_platform.consumer import Event
-from pydantic import BaseModel, Field
+from pydantic import Field
 
+from usage_service.adapters.key_costs import KeyCostFields
 from usage_service.adapters.payload import parse_payload
 from usage_service.domain.cost import missing_notes, split_cost
 from usage_service.domain.usage_record import FinishReason, SelectionMode, UsageRecord
@@ -18,7 +19,7 @@ from usage_service.domain.usage_record import FinishReason, SelectionMode, Usage
 Amount = Annotated[int, Field(ge=0, strict=True)]
 
 
-class _Message(BaseModel):
+class _Message(KeyCostFields):
     message_id: uuid.UUID
     workspace_id: uuid.UUID | None
     user_id: uuid.UUID | None
@@ -92,8 +93,11 @@ def to_usage_record(event: Event) -> UsageRecord:
         platform_cost=cost.platform,
         estimated_cost=cost.estimated,
         cost_notes=_missing_notes(message, status) if notes is None else notes,
+        key_costs=message.split(),
         # Kalan alanlar olayda ve kayıtta aynı adı taşır.
-        **message.model_dump(exclude={"message_id", "cost", "platform_cost", "cost_notes"}),
+        **message.model_dump(
+            exclude={"message_id", "cost", "platform_cost", "cost_notes", "key_costs"}
+        ),
     )
 
 

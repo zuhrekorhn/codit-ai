@@ -19,6 +19,7 @@ Bu belge `usage` servisinin tablolarını anlatır: her isteğin ham kullanım k
 ```mermaid
 erDiagram
     tbl_usage_records }o--|| tbl_usage_daily : "toplanır"
+    tbl_usage_records }o--o{ tbl_usage_daily_keys : "anahtarlara bölünür"
 
     tbl_usage_records {
         uuid id PK
@@ -86,6 +87,12 @@ erDiagram
         bigint cache_saving "eksi olabilir"
         timestamptz updated_at
     }
+    tbl_usage_daily_keys {
+        date usage_date PK
+        uuid key_id PK
+        bigint total_cost
+        timestamptz updated_at
+    }
     tbl_processed_events {
         uuid event_id PK
         text event_type
@@ -112,6 +119,7 @@ Her `message.completed`, `message.failed`, `model.tried`, `media.completed` ve `
 | `source` | text | hayır | Kaydın kaynağı: `chat` (sohbet cevabı), `media` (görsel, video) ya da `admin` (yöneticinin panelden yaptığı deneme ya da soru seti). |
 | `purpose` | text | evet | Yönetici kaydının nedeni: `try` (tek deneme) ya da `eval` (soru setinin bir sorusu) ya da `route` (mesajın görsel isteyip istemediğine ve görev türüne bakan küçük istek) ya da `summary` (uzun sohbetin özeti) ya da `script` (ölçüm betiğinin isteği). Diğer kayıtlarda boştur. |
 | `run_name` | text | evet | Ölçümün adı. Yalnızca `purpose = script` iken doludur (CHECK). |
+| `key_costs` | jsonb | hayır | `cost`'un sağlayıcı anahtarlarına bölünmüş hali: `[{key_id, cost}]`. Başarısız denemenin tutarı o denemenin anahtarındadır. Anahtar bilinmiyorsa boş listedir, 25 Aralık 2026'dan önceki kayıtlar da böyledir. |
 | `ref_id` | uuid | hayır | Kaynaktaki kimlik: `chat` için `message_id`, `media` için iş kimliği, `admin` için denemenin kimliği. FK değildir. |
 | `workspace_id` | uuid | evet | İsteğin ait olduğu çalışma alanı. Ücretsiz deneme mesajında boştur. Hesap silinince "silinmiş hesap" sabitidir (bkz. [Hesap silme](#hesap-silme)). Yönetici denemesinde "yönetici" sabitidir (bkz. [Yönetici denemesi](#yönetici-denemesi)). FK değildir. |
 | `user_id` | uuid | evet | İsteği yapan kullanıcı. Ücretsiz deneme mesajında ve yönetici denemesinde boştur. Hesap silinince "silinmiş hesap" sabitidir. FK değildir. |
@@ -221,6 +229,19 @@ Kurallar:
 | 8 Aralık | `w-A` | sonnet | 2 | 0 | 3.150.000 |
 | 8 Aralık | `w-A` | deepseek | 1 | 0 | 50.000 |
 
+### `tbl_usage_daily_keys` — anahtarların günlük harcaması
+
+Her gün ve sağlayıcı anahtarı için tek satır. Paneldeki sağlayıcı sayfası anahtarın ne harcadığını buradan okur (#908).
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `usage_date` | date | hayır | Gün (İstanbul saatine göre). `key_id` ile birlikte birincil anahtar. |
+| `key_id` | uuid | hayır | `model` servisindeki anahtarın kimliği. Anahtarın kendisi burada yoktur. |
+| `total_cost` | bigint | hayır | Kayıtlardaki `key_costs` listesinde bu anahtara düşen tutarların toplamı, USD mikro-cent. |
+| `updated_at` | timestamptz | hayır | Satırın son güncellendiği zaman. |
+
+Satırda kullanıcı ya da çalışma alanı yazmaz, bu yüzden hesap silinince değişmez. Anahtar silinse de satırları kalır. Anahtarı bilinmeyen istekler buraya girmez, toplam bu yüzden `tbl_usage_daily`'dekinden küçük olabilir.
+
 ### `tbl_processed_events` — işlenmiş olaylar
 
 Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). Satırlar 90 gün sonra silinir. `usage` şu olayları dinler: `message.completed`, `message.failed`, `model.tried`, `media.completed`, `media.failed`, `user.deleted`.
@@ -253,7 +274,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 1. `message.completed` (ya da `user.deleted` dışındaki diğer olaylardan biri) gelir. `tbl_processed_events` tablosuna bakılır; olay daha önce işlenmişse durur.
 2. Olaydaki sayılar ve fiyat kopyasıyla `tbl_usage_records` tablosuna bir satır eklenir. Aynı mesaj için farklı kimlikli ikinci bir olay gelirse ilk kayıt geçerlidir. İkinci olay sayılmaz ve log'a hata olarak yazılır.
-3. `tbl_usage_daily` tablosunda o gün, çalışma alanı ve model satırı yoksa açılır, varsa sayıları artırılır.
+3. `tbl_usage_daily` tablosunda o gün, çalışma alanı ve model satırı yoksa açılır, varsa sayıları artırılır. Kayıtta `key_costs` doluysa `tbl_usage_daily_keys`'teki anahtar satırlarına da eklenir.
 4. Olay `tbl_processed_events` tablosuna yazılır.
 5. 2–4. adımlar aynı transaction içindedir: ya hepsi olur ya hiçbiri. Böylece özet ham kayıtla hep tutarlı kalır.
 
