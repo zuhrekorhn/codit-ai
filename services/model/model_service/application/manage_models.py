@@ -1,7 +1,7 @@
 """Admin'in model kataloğunu yönetmesi."""
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import UTC, datetime
 
 from model_service.domain.image_options import ImageOption
@@ -67,6 +67,19 @@ class ManageModels:
     async def deactivate(self, actor: Actor, model_id: uuid.UUID) -> ManagedModel:
         return await self._models.change(
             actor, model_id, "model.deactivated", lambda model: deactivated(model, self._clock())
+        )
+
+    async def close_some(
+        self, actor: Actor, provider: Provider, model_ids: Collection[uuid.UUID]
+    ) -> ProviderChange:
+        """Verilen modelleri kapatır. Biri kuralda kullanılıyorsa hiçbiri kapanmaz."""
+        return await self._models.change_provider(
+            actor,
+            provider,
+            "model.deactivated",
+            lambda found: provider_closed(
+                [model for model in found if model.id in model_ids], self._clock()
+            ),
         )
 
     async def open_provider(self, actor: Actor, provider: Provider) -> ProviderChange:

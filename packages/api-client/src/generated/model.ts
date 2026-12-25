@@ -369,6 +369,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/providers/{provider}/keys/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["KeyProviderName"];
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Tek bir anahtarı siler (admin)
+         * @description Modeller için adminUpdateProviderKey'de is_active false göndermenin kuralları geçerlidir. Anahtar LiteLLM'den silinir ama sağlayıcının kendi sisteminde geçerli kalır. Denetim kaydına provider.key_removed yazılır. İstekler #907'ye kadar yalnızca ilk anahtarla gittiği için ilk anahtar silinirse sağlayıcının modelleri, başka anahtarı olsa da cevap veremez.
+         */
+        delete: operations["adminDeleteProviderKey"];
+        options?: never;
+        head?: never;
+        /**
+         * Tek bir anahtarın adını, kendisini ya da açık olup olmadığını değiştirir (admin)
+         * @description Yalnızca gönderilen alanlar değişir, en az biri gönderilir. Diğer anahtarlar etkilenmez. Yeni api_key önce sağlayıcıda denenir, kabul edilmezse hiçbir şey değişmez. Anahtarın kimliği aynı kalır.
+         *     is_active false olunca anahtar silinmez, yalnızca kullanılmaz. Açık bir modeli başka hiçbir açık anahtar açmıyorsa ve close_models gönderilmediyse 409 models_would_close döner ve hiçbir şey değişmez. close_models true ise önce o modeller closed_with_provider işaretiyle kapanır, sonra anahtar kapanır. Modellerden biri kuralda kullanılıyorsa 409 provider_in_use. Anahtar yeniden açılınca modeller kendiliğinden açılmaz (adminActivateProvider).
+         *     İstekler henüz yalnızca ilk anahtarla gidiyor, is_active seçimi #907'de etkileyecek. Denetim kaydına provider.key_renamed, key_saved, key_opened ya da key_closed yazılır.
+         */
+        patch: operations["adminUpdateProviderKey"];
+        trace?: never;
+    };
+    "/v1/admin/providers/{provider}/key-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["KeyProviderName"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Her anahtarın katalogdaki hangi modelleri açtığını döner (admin)
+         * @description Bilgi sağlayıcının model listesinden gelir, bu yüzden ayrı bir uçtur ve anahtar listesinden yavaştır. İptal edilmiş ya da o an sorulamayan bir anahtarın listesi boş gelir. DeepSeek'in listesini LiteLLM kendi içinden verir, orada her anahtar bütün modelleri açıyor görünür.
+         */
+        get: operations["adminListProviderKeyModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/providers/{provider}/key": {
         parameters: {
             query?: never;
@@ -1448,6 +1499,40 @@ export interface components {
              * @description Anahtarın son kaydedildiği zaman.
              */
             saved_at: string | null;
+            /** @description Kapalı anahtar silinmez ama kullanılmaz. */
+            is_active: boolean;
+        };
+        ProviderKeyChanges: {
+            /** @description Kuralı NewProviderKey'deki gibidir. */
+            name?: string;
+            /**
+             * Format: password
+             * @description Biçimi ProviderKeyInput'taki gibidir.
+             */
+            api_key?: string;
+            is_active?: boolean;
+            /**
+             * @description Bu anahtar olmadan çalışmayacak modeller de kapansın.
+             * @default false
+             */
+            close_models: boolean;
+        };
+        ProviderKeyModelsList: {
+            items: {
+                /** Format: uuid */
+                key_id: string;
+                /** @description Katalogdaki modeller. Kapalı olanlar da vardır. */
+                model_ids: string[];
+            }[];
+        };
+        /** @description models_would_close ve provider_in_use hatasında etkilenen modelleri de taşır. */
+        ProviderKeyInUseProblem: components["schemas"]["Problem"] & {
+            models?: {
+                /** Format: uuid */
+                model_id: string;
+                /** @description Görev türleri. */
+                used_in_rules: string[];
+            }[];
         };
         ProviderConnection: {
             /** @enum {string} */
@@ -2825,6 +2910,121 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminDeleteProviderKey: {
+        parameters: {
+            query?: {
+                /** @description Bu anahtar olmadan çalışmayacak modeller de kapansın. */
+                close_models?: boolean;
+            };
+            header?: never;
+            path: {
+                provider: components["parameters"]["KeyProviderName"];
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sağlayıcının kalan anahtarları. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderConnection"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Modeller kapanır (models_would_close) ya da kuralda kullanılıyor (provider_in_use). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProviderKeyInUseProblem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminUpdateProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["KeyProviderName"];
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderKeyChanges"];
+            };
+        };
+        responses: {
+            /** @description Sağlayıcının anahtarlarının yeni hali. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderConnection"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Ad kullanılıyor (provider_key_name_taken) ya da modeller kapanır (models_would_close, provider_in_use). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProviderKeyInUseProblem"];
+                };
+            };
+            /** @description Alan biçimsiz (validation_failed) ya da sağlayıcı anahtarı reddetti (provider_key_rejected). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminListProviderKeyModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["KeyProviderName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sağlayıcının anahtarları, yuva sırasıyla. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderKeyModelsList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };

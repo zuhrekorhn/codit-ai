@@ -24,6 +24,7 @@ from model_service.adapters.eval_runs import SqlEvalRuns
 from model_service.adapters.eval_sets import FileEvalSets
 from model_service.adapters.litellm import LiteLLMGateway
 from model_service.adapters.litellm_images import LiteLLMImages
+from model_service.adapters.litellm_key_models import LiteLLMKeyModels
 from model_service.adapters.litellm_known_models import LiteLLMKnownModels
 from model_service.adapters.litellm_provider_keys import LiteLLMProviderKeys
 from model_service.adapters.managed_models import SqlManagedModels
@@ -133,6 +134,11 @@ def create_app(
         settings.litellm_key.get_secret_value(),
         transport=litellm_transport,
     )
+    key_models = LiteLLMKeyModels(
+        str(settings.litellm_url),
+        settings.litellm_key.get_secret_value(),
+        transport=litellm_transport,
+    )
     provider_keys = LiteLLMProviderKeys(
         str(settings.litellm_url),
         settings.litellm_provider_keys_key.get_secret_value(),
@@ -152,6 +158,7 @@ def create_app(
         await summary_litellm.aclose()
         await admin_images.aclose()
         await known_models.aclose()
+        await key_models.aclose()
         await provider_keys.aclose()
         await provider_key_check.aclose()
         await second_prices.aclose()
@@ -196,6 +203,7 @@ def create_app(
             ManageProviderKeys(
                 provider_keys,
                 SqlProviderKeyNames(engine),
+                key_models,
                 provider_key_check,
                 SqlProviderKeyHistory(engine),
                 manage_models,

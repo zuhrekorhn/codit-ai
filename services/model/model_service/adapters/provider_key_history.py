@@ -1,6 +1,7 @@
 """Anahtar değişikliklerinin denetim kaydı (ports/provider_keys.py).
 
-Kayda anahtarın son haneleri ya da özeti de yazılmaz, yalnızca kimin ne zaman değiştirdiği yazılır.
+Kayda anahtarın son haneleri ya da özeti de yazılmaz, yalnızca kimin ne zaman hangi
+adlı anahtarı değiştirdiği yazılır.
 """
 
 from codit_platform.audit import write_audit_log
@@ -16,7 +17,9 @@ class SqlProviderKeyHistory:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
 
-    async def record(self, actor: Actor, provider: KeyProvider, action: KeyAction) -> None:
+    async def record(
+        self, actor: Actor, provider: KeyProvider, action: KeyAction, key_name: str | None = None
+    ) -> None:
         async with AsyncSession(self._engine) as session, session.begin():
             await write_audit_log(
                 session,
@@ -26,4 +29,5 @@ class SqlProviderKeyHistory:
                 action=action,
                 target_type="provider",
                 target_id=provider,
+                after=None if key_name is None else {"key_name": key_name},
             )

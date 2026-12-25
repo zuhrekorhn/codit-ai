@@ -28,13 +28,20 @@ class FakeLiteLLM:
     def __init__(self) -> None:
         self.saved: dict[str, dict[str, Any]] = {}
         self.fail = False
+        # Anahtarların açtığı modeller, yuvanın önekiyle.
+        self.opened: list[str] = []
         # Kayıt, bu istekten sonra başka bir admin tarafından açılmış gibi davranır.
         self.taken_after_patch = False
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
-        assert request.headers["Authorization"] == "Bearer yazan"
+        is_listing = request.url.path == "/v1/models"
+        # Anahtar yazan yetki model listesini okuyamaz (infra/litellm/keys.py).
+        expected = "Bearer yok" if is_listing else "Bearer yazan"
+        assert request.headers["Authorization"] == expected
         if self.fail:
             return httpx2.Response(500, json={"error": request.content.decode()})
+        if is_listing:
+            return httpx2.Response(200, json={"data": [{"id": name} for name in self.opened]})
         name = request.url.path.removeprefix("/credentials").strip("/")
         if request.method == "GET":
             masked = [
@@ -404,3 +411,168 @@ def test_saglayici_kaldirilinca_butun_anahtarlari_silinir(
     # Aynı yuvaya giren yeni anahtar eskisinin kimliğini almaz, harcamaları karışmaz.
     again = _add(admin_client, "Hesap 1").json()["keys"]
     assert {key["id"] for key in again}.isdisjoint(before)
+
+
+def _model(engine: Engine, code: str, name: str) -> str:
+    """Sahte bir modeli OpenAI'ın açık modeli yapar ve kimliğini döner."""
+    _set(engine, code, provider="openai", gateway_model_name=name)
+    with engine.connect() as connection:
+        return str(connection.scalar(select(models.c.id).where(models.c.code == code)))
+
+
+def _two_keys(client: TestClient) -> tuple[str, str]:
+    _add(client, "Hesap 1", KEY)
+    first, second = _add(client, "Hesap 2").json()["keys"]
+    return f"{URL}/openai/keys/{first['id']}", f"{URL}/openai/keys/{second['id']}"
+
+
+def test_tek_anahtar_degisir_digeri_ve_kimligi_ayni_kalir(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+) -> None:
+    _, second = _two_keys(admin_client)
+    before = admin_client.get(URL).json()["items"][0]["keys"]
+
+    body = {"name": " Yedek ", "api_key": "sk-ucuncu-anahtar-0003"}
+    response = admin_client.patch(second, json=body)
+
+    assert response.status_code == 200, response.text
+    after = response.json()["keys"]
+    assert after[0] == before[0]
+    assert (after[1]["id"], after[1]["name"]) == (before[1]["id"], "Yedek")
+    assert litellm.saved["openai"]["credential_values"] == {"api_key": KEY}
+    assert litellm.saved["openai-2"]["credential_values"] == {"api_key": body["api_key"]}
+    assert _actions(engine) == [SAVED, SAVED, "provider.key_renamed", SAVED]
+
+
+def test_reddedilen_degisiklikte_hicbir_alan_degismez(
+    admin_client: TestClient, litellm: FakeLiteLLM, providers: FakeProviders
+) -> None:
+    _, second = _two_keys(admin_client)
+    before = admin_client.get(URL).json()
+    providers.status = 401
+
+    rejected = admin_client.patch(second, json={"name": "Yedek", "api_key": KEY})
+    taken = admin_client.patch(second, json={"name": "Hesap 1"})
+
+    assert rejected.json()["code"] == "provider_key_rejected"
+    assert (taken.status_code, taken.json()["code"]) == (409, "provider_key_name_taken")
+    assert admin_client.patch(second, json={}).status_code == 422
+    assert admin_client.patch(second, json={"name": None}).status_code == 422
+    assert admin_client.patch(second, json={"close_models": True}).status_code == 422
+    assert admin_client.get(URL).json() == before
+    assert litellm.saved["openai-2"]["credential_values"] == {"api_key": NEW_KEY}
+
+
+def test_anahtar_kapatilip_acilir_ve_silinmez(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+) -> None:
+    _, second = _two_keys(admin_client)
+    _model(engine, "fake-slow", "openai/gpt-7")
+    litellm.opened = ["openai/gpt-7", "openai-2/gpt-7"]
+
+    closed = admin_client.patch(second, json={"is_active": False})
+    assert [key["is_active"] for key in closed.json()["keys"]] == [True, False]
+    assert "openai-2" in litellm.saved
+    # İlk anahtar modeli hâlâ açıyor.
+    assert _status(engine, "fake-slow") == "active"
+
+    opened = admin_client.patch(second, json={"is_active": True})
+    assert [key["is_active"] for key in opened.json()["keys"]] == [True, True]
+    assert _actions(engine)[2:] == ["provider.key_closed", "provider.key_opened"]
+
+
+@pytest.mark.parametrize("removes", [True, False])
+def test_modeli_acan_son_anahtar_onaysiz_kapanmaz(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine, removes: bool
+) -> None:
+    _, second = _two_keys(admin_client)
+    only_second = _model(engine, "fake-slow", "openai/gpt-7")
+    _model(engine, "fake-cut", "gpt-ortak")
+    litellm.opened = ["openai/gpt-ortak", "openai-2/gpt-ortak", "openai-2/gpt-7"]
+
+    def close(**approval: bool) -> httpx2.Response:
+        if removes:
+            return admin_client.delete(second, params=approval)
+        return admin_client.patch(second, json={"is_active": False, **approval})
+
+    refused = close()
+    assert (refused.status_code, refused.json()["code"]) == (409, "models_would_close")
+    assert refused.json()["models"] == [{"model_id": only_second, "used_in_rules": []}]
+    assert "openai-2" in litellm.saved
+    assert _status(engine, "fake-slow") == "active"
+
+    assert close(close_models=True).status_code == 200
+    assert (_status(engine, "fake-slow"), _status(engine, "fake-cut")) == ("inactive", "active")
+    assert ("openai-2" in litellm.saved) is not removes
+
+
+def test_son_acik_anahtar_liste_bos_gelse_de_onay_ister(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+) -> None:
+    first, second = _two_keys(admin_client)
+    _model(engine, "fake-slow", "openai/gpt-7")
+    litellm.opened = ["openai/gpt-7", "openai-2/gpt-7"]
+    assert admin_client.patch(second, json={"is_active": False}).status_code == 200
+    # Kapalı anahtar modeli açıyor görünse de yedek sayılmaz.
+    assert admin_client.delete(first).json()["code"] == "models_would_close"
+    litellm.opened = []
+
+    assert admin_client.delete(first).json()["code"] == "models_would_close"
+    # Zaten kapalı olan anahtarı silmek hiçbir modeli etkilemez.
+    assert admin_client.delete(second).status_code == 200
+
+
+def test_listesi_okunamayan_anahtar_uyarisiz_silinmez(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+) -> None:
+    _, second = _two_keys(admin_client)
+    unknown = _model(engine, "fake-slow", "openai/gpt-7")
+    _model(engine, "fake-cut", "openai/gpt-ortak")
+    litellm.opened = ["openai/gpt-ortak"]
+
+    refused = admin_client.delete(second)
+
+    assert refused.json()["code"] == "models_would_close"
+    assert [model["model_id"] for model in refused.json()["models"]] == [unknown]
+
+
+def test_kuraldaki_modeli_durduran_anahtar_onayla_da_kapanmaz(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+) -> None:
+    _, second = _two_keys(admin_client)
+    _model(engine, "fake-chat", "openai/gpt-7")
+    litellm.opened = ["openai-2/gpt-7"]
+
+    response = admin_client.delete(second, params={"close_models": True})
+
+    assert (response.status_code, response.json()["code"]) == (409, "provider_in_use")
+    assert "openai-2" in litellm.saved
+
+
+def test_her_anahtarin_actigi_modeller_doner(
+    admin_client: TestClient, litellm: FakeLiteLLM, engine: Engine
+) -> None:
+    first, second = (url.rsplit("/", 1)[-1] for url in _two_keys(admin_client))
+    luna, seven = _model(engine, "fake-slow", "gpt-6-luna"), _model(engine, "fake-cut", "openai/g7")
+    litellm.opened = [
+        "gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai-2/g7",
+        "openai-2/yok",
+        "openai-3/*",
+    ]
+
+    response = admin_client.get(f"{URL}/openai/key-models")
+
+    assert response.json()["items"] == [
+        {"key_id": first, "model_ids": [luna]},
+        {"key_id": second, "model_ids": [seven]},
+    ]
+
+
+def test_olmayan_ya_da_baska_saglayicinin_anahtari_bulunamaz(admin_client: TestClient) -> None:
+    first, _ = _two_keys(admin_client)
+    other = first.replace("/openai/", "/google/")
+
+    assert admin_client.patch(other, json={"is_active": False}).status_code == 404
+    assert admin_client.delete(other).status_code == 404

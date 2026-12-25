@@ -5,21 +5,24 @@ Anahtar gelir ama hiçbir cevapta geri dönmez.
 
 import uuid
 from datetime import datetime
-from typing import Self
+from typing import Any, Self
 
 from codit_platform.auth import current_admin
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict, SecretStr
+from pydantic import BaseModel, ConfigDict, SecretStr, model_validator
 
 from model_service.api.admin_common import CurrentActor, problems
 from model_service.api.admin_providers import ProviderChangeBody
 from model_service.application.manage_provider_keys import ManageProviderKeys
 from model_service.domain.provider_key import (
+    KeyChanges,
     KeyProvider,
     ProviderConnection,
     ProviderKey,
     SavedKey,
 )
+
+_NO_KEY: dict[int | str, dict[str, Any]] = {404: {"description": "Anahtar yok."}}
 
 
 class ProviderKeyBody(BaseModel):
@@ -33,14 +36,50 @@ class NewProviderKeyBody(ProviderKeyBody):
     name: str
 
 
+class ProviderKeyChangesBody(BaseModel):
+    """Yalnızca gönderilen alanlar değişir. Varsayılan değerler kullanılmaz."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = ""
+    api_key: SecretStr = SecretStr("")
+    is_active: bool = True
+    close_models: bool = False
+
+    @model_validator(mode="after")
+    def _has_a_change(self) -> Self:
+        if not self.model_fields_set - {"close_models"}:
+            raise ValueError("en az bir alan gerekli")
+        return self
+
+    def changes(self) -> KeyChanges:
+        sent = self.model_fields_set
+        key = self.api_key.get_secret_value().strip()
+        return KeyChanges(
+            name=self.name if "name" in sent else None,
+            key=ProviderKey(key) if "api_key" in sent else None,
+            is_active=self.is_active if "is_active" in sent else None,
+        )
+
+
+class ProviderKeyModelsBody(BaseModel):
+    key_id: uuid.UUID
+    model_ids: list[uuid.UUID]
+
+
+class ProviderKeyModelsList(BaseModel):
+    items: list[ProviderKeyModelsBody]
+
+
 class SavedProviderKeyBody(BaseModel):
     id: uuid.UUID
     name: str
     saved_at: datetime | None
+    is_active: bool
 
     @classmethod
     def of(cls, key: SavedKey) -> Self:
-        return cls(id=key.id, name=key.name, saved_at=key.saved_at)
+        return cls(id=key.id, name=key.name, saved_at=key.saved_at, is_active=key.is_active)
 
 
 class ProviderConnectionBody(BaseModel):
@@ -88,6 +127,39 @@ def admin_provider_keys_router(keys: ManageProviderKeys) -> APIRouter:
         with problems():
             key = ProviderKey(body.api_key.get_secret_value().strip())
             return ProviderConnectionBody.of(await keys.add(actor, provider, body.name, key))
+
+    @router.patch(
+        "/{provider}/keys/{key_id}",
+        operation_id="adminUpdateProviderKey",
+        responses={**_NO_KEY, 409: {"description": "Ad kullanılıyor ya da modeller kapanır."}},
+    )
+    async def update_key(
+        actor: CurrentActor, provider: KeyProvider, key_id: uuid.UUID, body: ProviderKeyChangesBody
+    ) -> ProviderConnectionBody:
+        with problems():
+            connection = await keys.update(
+                actor, provider, key_id, body.changes(), close_models=body.close_models
+            )
+            return ProviderConnectionBody.of(connection)
+
+    @router.delete(
+        "/{provider}/keys/{key_id}",
+        operation_id="adminDeleteProviderKey",
+        responses={**_NO_KEY, 409: {"description": "Modeller kapanır."}},
+    )
+    async def delete_key(
+        actor: CurrentActor, provider: KeyProvider, key_id: uuid.UUID, close_models: bool = False
+    ) -> ProviderConnectionBody:
+        with problems():
+            connection = await keys.remove(actor, provider, key_id, close_models=close_models)
+            return ProviderConnectionBody.of(connection)
+
+    @router.get("/{provider}/key-models", operation_id="adminListProviderKeyModels")
+    async def key_models(provider: KeyProvider) -> ProviderKeyModelsList:
+        found = await keys.models_of(provider)
+        return ProviderKeyModelsList(
+            items=[ProviderKeyModelsBody(key_id=key, model_ids=models) for key, models in found]
+        )
 
     @router.put(
         "/{provider}/key",

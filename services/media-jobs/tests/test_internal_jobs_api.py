@@ -389,7 +389,9 @@ async def test_cevap_gelmezse_son_tarihte_503_doner(
         services.model_gate = gate
     else:
         services.reserve_gate = gate
-    limits = Limits(max_open_jobs=50, network_seconds=0.3, total_seconds=0.6)
+    # Süre veritabanına ilk bağlantıyı da kapsar. Kısa olursa yavaş makinede billing'e gidilmeden
+    # dolar ve satır hiç yazılmaz.
+    limits = Limits(max_open_jobs=50, network_seconds=1.5, total_seconds=3)
     started = time.monotonic()
 
     async with connect(limits=limits) as client:
@@ -397,7 +399,7 @@ async def test_cevap_gelmezse_son_tarihte_503_doner(
     gate.set()
 
     assert _problem(response) == (503, "service_unavailable")
-    assert time.monotonic() - started < 2
+    assert time.monotonic() - started < 4
     # Model beklenirken satır yazılmadı. billing beklenirken yazıldı ve reserving kaldı.
     assert [r["status"] for r in await _rows(engine)] == ([] if hangs == "model" else ["reserving"])
 

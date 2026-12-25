@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import datetime
 
 from sqlalchemy import func, select, update
@@ -22,7 +23,7 @@ class SqlProviderKeyNames:
     async def matched(self, saved: Mapping[KeySlot, datetime | None]) -> Mapping[KeySlot, SavedKey]:
         async with AsyncSession(self._engine) as session, session.begin():
             rows = await _live(session)
-            gone = [key_id for slot, (key_id, _) in rows.items() if slot not in saved]
+            gone = [row.id for slot, row in rows.items() if slot not in saved]
             unnamed = [slot for slot in saved if slot not in rows]
             if gone:
                 await session.execute(
@@ -40,7 +41,7 @@ class SqlProviderKeyNames:
             if gone or unnamed:
                 rows = await _live(session)
         return {
-            slot: SavedKey(*rows[slot], saved_at)
+            slot: replace(rows[slot], saved_at=saved_at)
             for slot, saved_at in saved.items()
             if slot in rows
         }
@@ -55,13 +56,27 @@ class SqlProviderKeyNames:
                 )
             )
 
+    async def set_active(self, slot: KeySlot, *, is_active: bool) -> None:
+        async with AsyncSession(self._engine) as session, session.begin():
+            await session.execute(
+                update(provider_keys)
+                .where(
+                    provider_keys.c.provider == slot.provider,
+                    provider_keys.c.slot == slot.number,
+                    _LIVE,
+                )
+                .values(is_active=is_active)
+            )
 
-async def _live(session: AsyncSession) -> dict[KeySlot, tuple[uuid.UUID, str]]:
+
+async def _live(session: AsyncSession) -> dict[KeySlot, SavedKey]:
     columns = provider_keys.c
-    query = select(columns.provider, columns.slot, columns.id, columns.name).where(_LIVE)
+    query = select(
+        columns.provider, columns.slot, columns.id, columns.name, columns.is_active
+    ).where(_LIVE)
     return {
-        KeySlot(provider, slot): (key_id, name)
-        for provider, slot, key_id, name in await session.execute(query)
+        KeySlot(provider, slot): SavedKey(key_id, name, None, is_active)
+        for provider, slot, key_id, name, is_active in await session.execute(query)
     }
 
 

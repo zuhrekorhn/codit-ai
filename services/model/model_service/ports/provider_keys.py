@@ -7,7 +7,14 @@ from typing import Literal, Protocol
 from model_service.domain.managed_model import Actor
 from model_service.domain.provider_key import KeyProvider, KeySlot, ProviderKey, SavedKey
 
-KeyAction = Literal["provider.key_saved", "provider.key_removed", "provider.key_change_failed"]
+KeyAction = Literal[
+    "provider.key_saved",
+    "provider.key_renamed",
+    "provider.key_opened",
+    "provider.key_closed",
+    "provider.key_removed",
+    "provider.key_change_failed",
+]
 
 
 class ProviderKeys(Protocol):
@@ -44,6 +51,16 @@ class ProviderKeyNames(Protocol):
         """Yuvadaki anahtarın adını yazar."""
         ...
 
+    async def set_active(self, slot: KeySlot, *, is_active: bool) -> None: ...
+
+
+class KeyModels(Protocol):
+    """Gerçek hali adapters/litellm_key_models.py'de."""
+
+    async def opened(self) -> Mapping[KeySlot, frozenset[str]]:
+        """Her yuvadaki anahtarın açtığı modellerin öneksiz adları."""
+        ...
+
 
 class ProviderKeyCheck(Protocol):
     """Gerçek hali adapters/provider_key_check.py'de."""
@@ -59,4 +76,8 @@ class ProviderKeyCheck(Protocol):
 class ProviderKeyHistory(Protocol):
     """Gerçek hali adapters/provider_key_history.py'de (denetim kaydı)."""
 
-    async def record(self, actor: Actor, provider: KeyProvider, action: KeyAction) -> None: ...
+    async def record(
+        self, actor: Actor, provider: KeyProvider, action: KeyAction, key_name: str | None = None
+    ) -> None:
+        """key_name işlemin hangi anahtara yapıldığını söyler, ad değiştiyse yeni addır."""
+        ...
