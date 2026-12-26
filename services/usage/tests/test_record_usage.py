@@ -17,6 +17,7 @@ from usage_service.worker import HANDLERS
 pytestmark = pytest.mark.anyio
 
 COMPLETED = "message.completed.v1/valid-member-auto"
+AFTER_FALLBACK = "message.completed.v1/valid-member-after-fallback"
 FAILED = "message.failed.v1/valid-member-after-fallback"
 
 
@@ -96,6 +97,49 @@ async def test_hatanin_butun_tutari_platform_gideridir(
     # Hatanın 16.500'ü cost'ta, 21.000'i örnekteki platform_cost'tadır.
     assert (day.input_tokens, day.total_cost, day.platform_cost) == (1205, 922_500, 37_500)
     assert (day.estimated_cost, day.unknown_cost_count) == (21_000, 0)
+
+
+async def test_yedege_gecilen_istekte_her_model_kendi_tutarini_alir(
+    engine: AsyncEngine, make_event: Callable[..., bytes]
+) -> None:
+    body = make_event(AFTER_FALLBACK, cost_notes=["failed_attempt", "cost_unknown"])
+
+    await _process(engine, body)
+
+    payload = json.loads(body)["payload"]
+    days = {str(day.model_id): day for day in await _days(engine)}
+    answered = days.pop(payload["model_id"])
+    first = days.pop(payload["fallback_from_model_id"])
+    assert not days
+    # 885.000 cevabın, 21.000 platformun. 21.000'in 9.000'i ilk modele ait.
+    assert (answered.total_cost, answered.platform_cost, answered.estimated_cost) == (
+        897_000,
+        12_000,
+        12_000,
+    )
+    assert (first.total_cost, first.platform_cost, first.estimated_cost) == (9_000, 9_000, 9_000)
+    # İstek bir kez sayılır, token'lar da cevabı veren modelindir.
+    assert (answered.request_count, answered.unknown_cost_count) == (1, 1)
+    assert (first.request_count, first.failed_count, first.unknown_cost_count) == (0, 0, 0)
+    assert (first.input_tokens, first.output_tokens) == (0, 0)
+
+
+async def test_iki_modelin_birbirine_yedek_oldugu_istekler_kilitlenmez(
+    engine: AsyncEngine, make_event: Callable[..., bytes]
+) -> None:
+    pair = [str(uuid.UUID(int=number)) for number in (1, 2)]
+    bodies = [
+        make_event(AFTER_FALLBACK, model_id=model, fallback_from_model_id=first)
+        for model, first in (pair, reversed(pair))
+        for _ in range(5)
+    ]
+
+    outcomes = await asyncio.gather(*(_process(engine, body) for body in bodies))
+
+    assert set(outcomes) == {Outcome.ACK}
+    assert [(day.request_count, day.total_cost) for day in await _days(engine)] == [
+        (5, 5 * 906_000)
+    ] * 2
 
 
 async def test_tutari_bilinmeyen_kayitlar_ozette_sayilir(

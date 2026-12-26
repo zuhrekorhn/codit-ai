@@ -185,7 +185,7 @@ export interface components {
              */
             date: string;
         };
-        /** @description Bir modelin cevap verdiği ya da hata verdiği kayıtların toplamı. Yedeğe geçilen istekte ilk modelin harcaması da cevabı veren modelin satırındadır, bu yüzden satırlar sağlayıcının model dökümüyle birebir tutmayabilir. */
+        /** @description Bir modelin cevap verdiği ya da hata verdiği kayıtların toplamı. Yedeğe geçilen istek yedeğin satırında sayılır. İlk modelin harcaması kendi satırına eklenir, istek sayısına girmez. Bu yüzden istek sayısı 0 olan bir satırın tutarı olabilir. 26 Aralık 2026'dan önceki isteklerde iki modelin harcaması da yedeğin satırındadır. */
         ModelUsage: components["schemas"]["UsageTotals"] & {
             /**
              * Format: uuid
@@ -355,6 +355,8 @@ export interface components {
              * @description Yedeğe geçildiyse hata veren ilk model, geçilmediyse null.
              */
             fallback_from_model_id: string | null;
+            /** @description platform_cost'un ilk modele ait kısmı, USD mikro-cent. Yedeğe geçilmediyse 0. Eski kayıtlarda da 0'dır, orada bu tutar ayrılamıyor. */
+            fallback_from_cost: number;
             /**
              * @description Modeli kim seçti: kurallar (auto), kullanıcı (manual) ya da misafir kuralı (trial). Yönetici denemesinde null.
              * @enum {string|null}
@@ -636,7 +638,7 @@ export interface operations {
                 from: components["parameters"]["From"];
                 /** @description Aralığın son günü, İstanbul saatine göre. Bu gün de aralığa dahildir. */
                 to: components["parameters"]["To"];
-                /** @description Yalnızca bu modelin cevap verdiği ya da hata verdiği kayıtlar. Yedeğe geçilen istekte ilk modele değil, yedeğe bakılır. */
+                /** @description Yalnızca bu modelin cevap verdiği ya da hata verdiği kayıtlar. Yedeğe geçilen istek yedeğin kaydıdır. İlk model de ücret aldıysa (fallback_from_cost) kayıt onun listesinde de çıkar. */
                 model_id?: string;
                 /** @description Bu modellerin kayıtları hiç sayılmaz ve listelenmez. Panel sahte modelleri ayırmak için kullanır, usage hangi modelin sahte olduğunu bilmez. Modeli belli olmayan kayıtlar kalır. Birden fazla model için parametre tekrarlanır. */
                 exclude_model_id?: components["parameters"]["ExcludeModelId"];

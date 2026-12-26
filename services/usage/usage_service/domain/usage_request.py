@@ -35,6 +35,7 @@ class UsageRequest:
     model_id: uuid.UUID | None
     requested_model_id: uuid.UUID | None
     fallback_from_model_id: uuid.UUID | None
+    fallback_from_cost: int
     selection_mode: SelectionMode | None
     reasoning_effort: str | None
     latency_ms: int | None

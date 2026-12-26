@@ -43,6 +43,7 @@
         "requested_model_id": { "type": ["string", "null"], "format": "uuid", "description": "Kullanıcının elle seçtiği model. auto ve trial'da null." },
         "task_type": { "type": ["string", "null"], "description": "Mesajın görev türü. Tahmin edilmediyse null." },
         "classifier_version": { "type": "string", "description": "Görev türünü tahmin eden yöntemin sürümü, ör. none ya da llm-v1/gpt-6-luna/low. none, türün hiç sorulmadığını söyler." },
+        "fallback_from_cost": { "type": "integer", "minimum": 0, "description": "platform_cost'un fallback_from_model_id'deki ilk modele ait kısmı, USD mikro-cent. platform_cost'un içindedir, ona yeniden eklenmez ve onu geçemez. Cevabı veren modelin payı kalan tutardır. Yedeğe geçilmediyse 0. Eski olaylarda alan yoktur, o zaman 0 sayılır ve tutarın tamamı cevabı veren modele yazılır." },
         "fallback_from_model_id": { "type": ["string", "null"], "format": "uuid", "description": "Yedeğe geçildiyse hata veren ilk model; geçilmediyse null." },
         "system_prompt_version": { "type": ["string", "null"], "description": "Cevap üretilirken kullanılan sistem promptunun sürümü. Sonuç model servisinden gelmediyse ve chat harcamayı da sorup öğrenemediyse null." },
         "reasoning_effort": { "type": ["string", "null"], "description": "Hata veren modelin katalogdaki düşünme ayarı: none, low, medium. Ayar belirtilmediyse ya da sonuç model servisinden gelmediyse null." }

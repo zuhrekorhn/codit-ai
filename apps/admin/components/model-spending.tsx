@@ -19,7 +19,7 @@ export function ModelSpending({ models, total, names }: Props) {
   return (
     <Card
       title="Modele göre harcama"
-      note="Yedeğe geçilen istekte iki modelin harcaması da cevabı veren modelin satırındadır."
+      note="Yedeğe geçilen istekte her modelin harcaması kendi satırındadır, istek cevabı veren modelde sayılır."
     >
       <table className="w-full text-right tabular-nums">
         <thead className="text-muted-foreground">

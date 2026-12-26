@@ -104,6 +104,8 @@ Web araması yapılan cevapta ([ADR 0017](../../docs/adr/0017-web-aramasi.md)) b
 
 `key_costs` aynı toplamı sağlayıcının anahtarlarına böler, yeni bir tutar eklemez. İstek bir anahtarda başarısız olup sıradakiyle cevaplandıysa listede iki anahtar olabilir. Listede anahtarın kendisi değil, `model`'deki kimliği yazar. Görsel isteği tekrar edilmediği için görsel olaylarında en çok bir anahtar olur.
 
+Yedek modele geçilen istekte `fallback_from_cost`, `platform_cost`'un ilk modele ait kısmıdır. Yeni bir tutar değildir. `usage` bu kısmı ilk modelin, kalanı cevabı veren modelin günlük toplamına yazar. `billing` alanı okumaz, kullanıcıdan düşen tutar değişmez.
+
 Görsel işlerinde her sonucun tutarı şöyledir. `cost` bilinen sağlayıcı ücreti, `platform_cost` tahmindir. Aynı tutar ikisine birden yazılmaz.
 
 | Sonuç | `cost` | `platform_cost` | `cost_notes` | Kullanıcıdan düşen |

@@ -48,6 +48,7 @@ async def test_kayit_sozlesmedeki_alanlarla_doner(admin_client: AsyncClient, sen
         message_id=message,
         model_id=TERRA,
         fallback_from_model_id=LUNA,
+        fallback_from_cost=70,
         selection_mode="manual",
         requested_model_id=LUNA,
         finish_reason="stop",
@@ -83,6 +84,7 @@ async def test_kayit_sozlesmedeki_alanlarla_doner(admin_client: AsyncClient, sen
         "model_id": TERRA,
         "requested_model_id": LUNA,
         "fallback_from_model_id": LUNA,
+        "fallback_from_cost": 70,
         "selection_mode": "manual",
         "reasoning_effort": "low",
         "latency_ms": 1_500,
@@ -151,7 +153,7 @@ async def test_model_sonuc_ve_not_suzgecleri_birlikte_calisir(
     await send(MEMBER, "2026-12-10T09:01:00Z", model_id=LUNA, cost=1)
     await send(MEMBER, "2026-12-10T09:02:00Z", model_id=TERRA, cost=2, **note)
     await send(FAILED, "2026-12-10T09:03:00Z", model_id=TERRA, cost=3, platform_cost=0, **note)
-    # Yedeğe geçilen istek ilk modelin değil, yedeğin listesindedir.
+    # İlk model ücret almadıysa istek yalnızca yedeğin listesindedir.
     await send(
         FAILED,
         "2026-12-10T09:04:00Z",
@@ -167,6 +169,17 @@ async def test_model_sonuc_ve_not_suzgecleri_birlikte_calisir(
     assert await _costs(admin_client, cost_note="cost_unknown") == [3, 2]
     both = {"model_id": TERRA, "status": "completed", "cost_note": "failed_attempt"}
     assert await _costs(admin_client, **both) == [2]
+
+
+async def test_ilk_model_ucret_aldiysa_istek_onun_listesinde_de_cikar(
+    admin_client: AsyncClient, send: Send
+) -> None:
+    fallback = {"fallback_from_model_id": LUNA, "platform_cost": 5, "cost_notes": []}
+    await send(MEMBER, model_id=TERRA, cost=10, fallback_from_cost=5, **fallback)
+
+    for model in (LUNA, TERRA):
+        assert await _costs(admin_client, model_id=model) == [15]
+    assert await _costs(admin_client, model_id=SOL) == []
 
 
 async def test_istenmeyen_modellerin_kayitlari_listelenmez(

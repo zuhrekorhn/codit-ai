@@ -56,7 +56,7 @@ Panelin ilk sayfası. Seçilen günlerde ne kadar harcandığını, önceki dön
 - Tutarı öğrenilemeyen kayıt varsa harcama "En az" diye başlar.
 - Harcama toplanabilen üç parçaya ayrılır: üyeler, misafir ile hata ve tekrarlar, denemeler ve kontroller. Sonuncusu panelden yapılan denemeler, soru setleri ve mesajın görsel isteyip istemediğine bakan küçük isteklerdir. İstek başına tutarda yönetici denemeleri yoktur.
 - Günlük harcama çubuk grafikte görünür. Bugünün çubuğu soluktur, çünkü gün sürüyor. Grafiği kütüphanesiz çizdim, tek seri için bir pakete gerek yok. "Tablo olarak göster" aynı günleri tabloya çevirir. Klavyede Tab grafiğe bir kez uğrar, günler arasında ok tuşlarıyla gezilir. Tek günlük aralıkta grafik çıkmaz.
-- Modellerin en pahalısı üsttedir. Yedeğe geçilen istekte iki modelin harcaması da cevabı veren modelin satırındadır. Model adları okunamazsa yerlerinde kimlikleri yazar.
+- Modellerin en pahalısı üsttedir. Yedeğe geçilen istekte her modelin harcaması kendi satırındadır, istek cevabı veren modelde sayılır. Model adları okunamazsa yerlerinde kimlikleri yazar.
 - Kayda girmeyen harcamalar sayfanın altında yazar.
 - Servis okunamazsa 0 değil, hata görünür. Yalnızca önceki dönem okunamazsa sayfa yine açılır.
 
@@ -76,7 +76,7 @@ Seçilen günlerde sağlayıcılara ne ödendiğinin dökümü (#334). Toplam Da
 - Harcama ne için ödendiğine göre metin, görsel ve web araması olarak ayrılır. Modelin türü ve firması katalogdan okunur, `usage` bunları bilmez. Bu yüzden katalog okunamazsa yalnızca toplam, grafik ve model satırları görünür.
 - Web araması satırı yalnızca kullanıcı cevaplarındaki aramalardır. Yönetici denemesinin araması ayrı kaydedilmiyor, metnin içinde kalıyor.
 - Firma tablosundan bir firmaya basınca sayfa yalnızca onu gösterir. Diğer firmaların modelleri `exclude_model_id` ile çıkarılır, servis en çok 100 modeli çıkarabiliyor. Modeli belli olmayan kayıtlar hiçbir firmaya sayılmaz.
-- Yedeğe geçilen istekte ilk modelin tutarı da cevabı verenin satırındadır, tablolar bunu yazar.
+- Yedeğe geçilen istekte ilk modelin tutarı kendi satırındadır. 26 Aralık 2026'dan önceki isteklerde cevabı verenin satırındaydı, firma tablosu bunu yazar. İlk modele tıklayınca açılan listede o istek de çıkar.
 - Ay sonunda faturayla karşılaştırmak için ham kayıtları UTC ay sınırıyla toplamak gerekir. Özet Türkiye gününe göre tutulduğu için bu sayfadaki tutar ay sınırında üç saat kayar.
 
 ## Önbellek yönetimi

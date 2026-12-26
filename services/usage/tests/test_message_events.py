@@ -13,6 +13,7 @@ from codit_platform.consumer import Event, PermanentEventError
 from usage_service.adapters.message_events import to_usage_record
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "contracts" / "events" / "examples"
+AFTER_FALLBACK = "message.completed.v1/valid-member-after-fallback"
 MESSAGE_EXAMPLES = [
     pytest.param(path, id=f"{path.parent.name}-{path.stem}")
     for path in sorted(EXAMPLES.glob("message.*/*.json"))
@@ -76,6 +77,33 @@ def test_hatali_cevapta_yalnizca_dusunme_ayari_bilinir() -> None:
 
     assert (record.reasoning_effort, record.reasoning_tokens) == ("none", None)
     assert record.latency_ms == 30_400
+
+
+def test_ilk_modelin_tutari_olaydan_gelir(make_event: Callable[..., bytes]) -> None:
+    record = to_usage_record(Event.model_validate_json(make_event(AFTER_FALLBACK)))
+
+    assert (record.fallback_from_cost, record.platform_cost, record.cost) == (
+        9_000,
+        21_000,
+        906_000,
+    )
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        pytest.param({"platform_cost": 8_999}, id="giderden_cok"),
+        pytest.param({"fallback_from_model_id": None}, id="ilk_model_yok"),
+    ],
+)
+def test_ilk_modelin_tutarsiz_tutari_kaydi_dusurmez(
+    make_event: Callable[..., bytes], caplog: pytest.LogCaptureFixture, changes: dict[str, Any]
+) -> None:
+    record = to_usage_record(Event.model_validate_json(make_event(AFTER_FALLBACK, **changes)))
+
+    assert record.fallback_from_cost == 0
+    assert record.platform_cost == changes.get("platform_cost", 21_000)
+    assert "usage.wrong_fallback_cost" in caplog.text
 
 
 def test_hatali_cevabin_kodu_olaydan_gelir() -> None:

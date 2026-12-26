@@ -53,6 +53,7 @@ erDiagram
         text reasoning_effort "NULL: belirtilmedi, medya ya da bilinmiyor"
         int reasoning_tokens "NULL: bildirilmedi, hata ya da medya"
         uuid fallback_from_model_id "NULL: yedeğe geçilmedi"
+        bigint fallback_from_cost
         text finish_reason "NULL: hata ya da medya"
         boolean usage_estimated
         bigint platform_cost
@@ -154,6 +155,7 @@ Her `message.completed`, `message.failed`, `model.tried`, `media.completed` ve `
 | `reasoning_effort` | text | evet | Cevabı üreten modelin katalogdaki düşünme ayarı (`none`, `low`, `medium`). Yedeğe geçildiyse yedeğin ayarıdır. Ayar belirtilmediyse, medya kaydında, sonucu `model`'den gelmeyen hatada ve bu sütun eklenmeden önceki kayıtlarda boştur. |
 | `reasoning_tokens` | integer | evet | Çıkış token'larının düşünmeye giden kısmı. `0` modelin düşünmediğini, boş değer miktarın bilinmediğini söyler. Durdurulan ve hata veren cevapta boştur, çünkü sayıları sağlayıcı göndermez. |
 | `fallback_from_model_id` | uuid | evet | Yedeğe geçildiyse hata veren ilk model. FK değildir. |
+| `fallback_from_cost` | bigint | hayır | `platform_cost`'un ilk modele ait kısmı. Yedeğe geçilmediyse 0. 26 Aralık 2026'dan önceki kayıtlarda da 0'dır, orada iki modelin tutarını ayıramıyorum. |
 | `finish_reason` | text | evet | Cevap neden bitti: `stop`, `length`, `cancelled`, `content_filter`. Yalnızca başarılı metin kaydında. |
 | `usage_estimated` | boolean | hayır | Token sayıları sağlayıcıdan gelmedi, tahmindir (durdurma, kopan bağlantı, çökme). Varsayılan `false`. Ay sonu sağlayıcı faturasıyla karşılaştırmada bu kayıtlar ayrı gösterilir. |
 | `occurred_at` | timestamptz | hayır | İsteğin bittiği zaman (olaydaki zaman). Özetin günü buna göre belirlenir. |
@@ -170,6 +172,7 @@ Kurallar:
 - `error_code` yalnızca `status = failed` ise doludur ve o zaman boş olamaz (CHECK).
 - `selection_mode`, `finish_reason` yalnızca yukarıdaki değerlerden biri olabilir (CHECK).
 - `platform_cost` ve `estimated_cost`, `cost`'u geçemez (CHECK).
+- `fallback_from_cost`, `platform_cost`'u geçemez ve 0'dan büyükse `fallback_from_model_id` doludur (CHECK). Olaydaki değer bu kurala uymazsa kaydı düşürmüyorum. Değeri 0 sayıp log'a hata yazıyorum.
 - `web_search_cost`, `cost`'u geçemez. `web_search_per_call` yalnızca arama yapıldıysa doludur (CHECK).
 - Yönetici denemesindeki aramanın ücreti `cost`'tadır, ama sayısı kayda yazılmaz. `model.tried` olayı onu taşımıyor.
 - `cost_notes` için CHECK yok. `usage`'ın tanımadığı yeni bir not kaydı reddettirmemeli.
@@ -206,7 +209,7 @@ Her gün, çalışma alanı ve model için tek satır. Admin panelindeki "modele
 | `total_cost` | bigint | hayır | Toplam maliyet, USD mikro-cent. |
 | `platform_cost` | bigint | hayır | Kayıtlardaki `platform_cost` toplamı. `total_cost`'un içindedir. |
 | `estimated_cost` | bigint | hayır | Kayıtlardaki `estimated_cost` toplamı. `total_cost`'un içindedir. |
-| `unknown_cost_count` | integer | hayır | `cost_unknown` notu taşıyan kayıt sayısı. 0'dan büyükse gerçek harcama `total_cost`'tan yüksek olabilir. |
+| `unknown_cost_count` | integer | hayır | `cost_unknown` notu taşıyan kayıt sayısı. Yedeğe geçilen istekte eksik tutar ilk modele ait olsa da not yedeğin satırında sayılır. 0'dan büyükse gerçek harcama `total_cost`'tan yüksek olabilir. |
 | `media_count` | integer | hayır | Tamamlanan görsel ve video kayıtlarının sayısı. Token fiyatlı görselde `unit_count` boş kaldığı için Dashboard görsel sayısını buradan okur. |
 | `web_search_calls` | integer | hayır | Kayıtlardaki arama sayısının toplamı. |
 | `web_search_cost` | bigint | hayır | Kayıtlardaki arama ücretinin toplamı. `total_cost`'un içindedir. |
@@ -274,13 +277,13 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 
 1. `message.completed` (ya da `user.deleted` dışındaki diğer olaylardan biri) gelir. `tbl_processed_events` tablosuna bakılır; olay daha önce işlenmişse durur.
 2. Olaydaki sayılar ve fiyat kopyasıyla `tbl_usage_records` tablosuna bir satır eklenir. Aynı mesaj için farklı kimlikli ikinci bir olay gelirse ilk kayıt geçerlidir. İkinci olay sayılmaz ve log'a hata olarak yazılır.
-3. `tbl_usage_daily` tablosunda o gün, çalışma alanı ve model satırı yoksa açılır, varsa sayıları artırılır. Kayıtta `key_costs` doluysa `tbl_usage_daily_keys`'teki anahtar satırlarına da eklenir.
+3. `tbl_usage_daily` tablosunda o gün, çalışma alanı ve model satırı yoksa açılır, varsa sayıları artırılır. `fallback_from_cost` 0'dan büyükse o kısım cevabı veren modelin satırına değil, ilk modelin satırına eklenir. İlk modelin satırında istek sayısı artmaz. Kayıtta `key_costs` doluysa `tbl_usage_daily_keys`'teki anahtar satırlarına da eklenir.
 4. Olay `tbl_processed_events` tablosuna yazılır.
 5. 2–4. adımlar aynı transaction içindedir: ya hepsi olur ya hiçbiri. Böylece özet ham kayıtla hep tutarlı kalır.
 
 ### Özetin yeniden hesaplanması
 
-Özette bir hata fark edilirse ilgili günün özet satırları silinir ve `tbl_usage_records` tablosundan yeniden toplanır. Ham kayıt asıl olduğu için bilgi kaybolmaz. Bunu yalnızca son iki yılın günleri için yapabilirim. Daha eski günlerin ham kaydı silindiği için özetleri yeniden hesaplanamaz ve bu günlerin özet satırlarına dokunmamalıyım.
+Özette bir hata fark edilirse ilgili günün özet satırları silinir ve `tbl_usage_records` tablosundan yeniden toplanır. Toplarken `fallback_from_cost` 3. adımdaki gibi ilk modelin satırına yazılmalıdır. Ham kayıt asıl olduğu için bilgi kaybolmaz. Bunu yalnızca son iki yılın günleri için yapabilirim. Daha eski günlerin ham kaydı silindiği için özetleri yeniden hesaplanamaz ve bu günlerin özet satırlarına dokunmamalıyım.
 
 ### Ücretsiz deneme mesajı
 

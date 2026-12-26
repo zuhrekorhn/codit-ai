@@ -3,7 +3,7 @@
 from collections.abc import Iterator, Sequence
 from dataclasses import fields
 
-from sqlalchemy import ColumnElement, any_, case, literal, select, tuple_
+from sqlalchemy import ColumnElement, and_, any_, case, literal, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from usage_service.adapters.model_filter import not_of
@@ -33,7 +33,14 @@ def _conditions(chosen: RequestFilter) -> Iterator[ColumnElement[bool]]:
     yield _columns.occurred_at >= chosen.days.starts_at
     yield _columns.occurred_at < chosen.days.ends_at
     if chosen.model_id is not None:
-        yield _columns.model_id == chosen.model_id
+        # Maliyet sayfasında ilk modelin satırına yazılan tutarın isteği de bulunabilsin.
+        yield or_(
+            _columns.model_id == chosen.model_id,
+            and_(
+                _columns.fallback_from_model_id == chosen.model_id,
+                _columns.fallback_from_cost > 0,
+            ),
+        )
     if chosen.without_models:
         yield not_of(_columns.model_id, chosen.without_models)
     if chosen.status is not None:
