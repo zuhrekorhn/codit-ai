@@ -63,6 +63,7 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
    - Maliyet, Analitik ve raporlar ve Önbellek yönetimi sayfaları. Önbellek düzeni de (#241) burada.
    - Uzun sohbeti özetleme, görev türü tahmini (#242), otomatik model seçimi (#51), sohbet başlıklarında arama (#240), mesajların içinde arama (#800), sohbete görsel ekleme ve görseli kullanıcının yazdığı boyutta verme (#902, Faz 8'in kalanı). Otomatik seçimi açmadan önce tahmini canlıda yalnızca kaydedeceğim, seçimi etkilemeyecek.
    - İki yılı dolan ham kullanım kayıtlarının silinmesi.
+   - Yarıda kalan cevabın düşünme tutarını gerçek cevapların ortalamasından tahmin etmek (#412), ilk Claude modeline hazırlık (#754) ve yedek modele geçişin kalanı (#239). Anahtar beklemeden sahte sağlayıcıyla bitireceğim, gerçek modelle denemesi anahtar gelince yapılacak.
 7. **Paketler, ödeme ve yayın** (Faz 5'in kalanı, Faz 9 ve 10, #53 ve #54). Çıktı: dışarıdan kullanıcıya açık ürün.
    - Önce dışarıdan kullanıcı almanın şartları: iki adımlı yönetici girişi (#306), veri indirme, e-posta doğrulama, nihai hukuki metinler ve silinen sohbetlerin eğitim verisi kararı. Silinen sohbet bugün geri gelmiyor, bu yüzden avukatın cevabı ve izinli mesajları ayıran iş kullanıcıdan önce bitmeli.
    - Abonelik paketleri sayfası, aylık kredi ve fiyat tablosu taslağı. Ardından ödeme ve fatura.
@@ -73,7 +74,7 @@ Bazı işler dışarıdan gelecek bir şeye bağlı, bu yüzden sıraya girmiyor
 
 - **Sunucu ve alan adı hazır olunca:** staging, HTTPS, yedekleme, e-posta ayarı, izleme, alarmlar ve Sistem sağlığı sayfası. Yük denemesini sunucuda tekrarlayacağım. Bunlar bitince servisleri birden çok sunucuda çalıştıracağım ve yoğunlukta kopyaların kendiliğinden artmasını sağlayacağım (#451). Alan adı gelince önce e-posta doğrulamayı (#329), sonra yöneticiler için iki adımlı girişi (#306), ardından Yöneticiler sayfasını (#305) yazacağım. İki adımlı giriş ve veri indirme dışarıdan kullanıcı almadan önce bitecek. Bu işlerin listesi #49 ve #50'de. Sunucuyu beklemeden şimdi isteyeceğim. İmajların GitHub'a gönderilmesi sunucu istemiyor, onu önceden hazırlayacağım.
 - **Alan adı belli olunca, yayından önce:** gerçek Turnstile anahtarı ve yeni misafir sınırları (#331). Şu anki anahtar Cloudflare'in test anahtarı ve kimseyi durdurmuyor. Çerezi silen misafir yeni hak alıyor, onu yalnızca aynı IP'nin günlük 10 ve bütün misafirlerin günlük 200 mesaj sınırı durduruyor. Kalabalık bir ofis 10'a takılacağı için IP sınırını 30'a çıkarmayı düşünüyorum. Yeniden denemeler şu an bu sınırlara sayılmıyor, onu alan adını beklemeden günlük frenle birlikte düzelteceğim (#320).
-- **Claude, Gemini ve DeepSeek anahtarları gelince:** modelleri panelden ekleyeceğim (#244), soru setini onlarda da çalıştıracağım (#245), başka sağlayıcının modeline geçişi bitireceğim (#239) ve ilk demoyu yapacağım (#246). Yedeği bekletmemin nedeni, OpenAI durduğunda başka bir OpenAI modelinin çoğu zaman işe yaramayacak olması.
+- **Claude, Gemini ve DeepSeek anahtarları gelince:** modelleri panelden ekleyeceğim (#244), soru setini onlarda da çalıştıracağım (#245), başka sağlayıcının modeline geçişi gerçek modelle deneyeceğim ve ilk demoyu yapacağım (#246). Geçişin kodunu (#239) anahtarı beklemeden 6. adımda, sahte sağlayıcıyla yazıyorum.
 
 Günlük fren 3. adımda geliyor. O zamana kadar gösterim linkini yalnızca gösterim sırasında açacağım ve geniş paylaşmayacağım.
 
@@ -88,11 +89,11 @@ Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'
 | 3. adım | #14, #316, #317, #318, #319, #320, #321, #322, #323, #325 |
 | 4. adım | #16, #351, #352, #353, #354, #355, #356, #357 |
 | 5. adım | #344, #345, #346 |
-| 6. adım | #240, #241, #242, #243, #250, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358, #800, #804, #902, #903, #904 |
+| 6. adım | #239, #240, #241, #242, #243, #250, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358, #412, #754, #800, #804, #902, #903, #904 |
 | 7. adım | #305, #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452 |
 | Sunucu hazır olunca | #326, #327, #328, #341, #342, #451 |
 | Alan adı belli olunca | #331 |
-| Diğer anahtarlar gelince | #239, #244, #245, #246 |
+| Diğer anahtarlar gelince | #244, #245, #246 |
 
 ### Panelin menüleri
 
@@ -205,7 +206,7 @@ Ayrıntılı liste #48'de, alt issue'lar #232–#250 ve #311–#315.
 
 - **Dilim A (bitti):** Admin modeli yönetir. Denetim kaydı, katalog, fiyat ve kural uçları, admin paneli.
 - **Dilim B (bitti):** Kullanıcı modeli seçer, yönetim görür. Model seçici hazır, yönetime ara gösterimi yaptım (#248). Gelen istekleri yukarıdaki sıraya işledim.
-- **Dilim C:** 200 soruluk set ve basit betiği 1. adımda. 60 soruluk sete ihtiyaç kalmadı, çünkü çoğunu bu sınavla yaptım. #243'te az kalan türlerden yeni sorular yazıp Terra ile Sol'u yeniden karşılaştıracağım. Çalıştırıcı, sohbet başlıklarında arama ve görev türü tahmini 6. adımda. Yedeğe geçişin hata kuralları 1. adımda, kalanı ikinci sağlayıcının anahtarını bekliyor.
+- **Dilim C:** 200 soruluk set ve basit betiği 1. adımda. 60 soruluk sete ihtiyaç kalmadı, çünkü çoğunu bu sınavla yaptım. #243'te az kalan türlerden yeni sorular yazıp Terra ile Sol'u yeniden karşılaştıracağım. Çalıştırıcı, sohbet başlıklarında arama ve görev türü tahmini 6. adımda. Yedeğe geçişin hata kuralları 1. adımda, kalanı 6. adımda.
 - **Dilim D (sırada):** Gerçek modeller ve demo. Önce tek gerçek model 1. adımda. Önbellek düzeni 6. adımda, dört model ve soru setinin sonuçları anahtarlar gelince.
 
 OpenAI anahtarı geldiği için Dilim D'nin ilk işini Dilim C'nin önüne aldım. Dört modeli birden eklemeden önce tek modeli deniyorum, çünkü sahte modeller gerçek bir sağlayıcının nasıl davrandığını göstermiyor.
