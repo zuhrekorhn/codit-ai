@@ -1997,6 +1997,7 @@ export interface components {
             platform_cost: components["schemas"]["PlatformCost"];
             cost_notes: components["schemas"]["CostNotes"];
             key_costs: components["schemas"]["KeyCosts"];
+            fallback_from_cost: components["schemas"]["FallbackCost"];
             /** @description Token sayılarını sağlayıcı vermediyse true. O zaman sayıları model servisi ya da LiteLLM metinden tahmin etmiştir. */
             usage_estimated: boolean;
             /** @description Model servisinin isteği aldığı andan done olayına kadar geçen süre; yedek denemesi dahil. */
@@ -2055,6 +2056,7 @@ export interface components {
             platform_cost: components["schemas"]["PlatformCost"];
             cost_notes: components["schemas"]["CostNotes"];
             key_costs: components["schemas"]["KeyCosts"];
+            fallback_from_cost: components["schemas"]["FallbackCost"];
             usage_estimated: boolean;
             /** @description Model servisinin isteği aldığı andan error olayına kadar geçen süre. */
             latency_ms: number;
@@ -2079,6 +2081,11 @@ export interface components {
          * @description cost'a eklenen ve kullanıcıdan alınmayan tutar, USD mikro-cent. Başarısız denemelerin ve yarıda kalan düşünmenin tutarıdır, her zaman tahmindir. Sağlayıcının işlemeden reddettiği istek 0 sayılır. Her deneme kendi modelinin fiyatıyla hesaplanır.
          */
         PlatformCost: number;
+        /**
+         * Format: int64
+         * @description platform_cost'un fallback_from_model_id'deki ilk modele ait kısmı, USD mikro-cent. platform_cost'un içindedir, ona yeniden eklenmez. Yedeğe geçilmediyse 0.
+         */
+        FallbackCost: number;
         /** @description Tutarın neden tahmini ya da eksik olduğu. Anlamları contracts/events/README.md'de, "Maliyet notları" bölümünde. Boş liste tutarın kesin olduğunu söyler. */
         CostNotes: ("counted_text" | "hidden_thinking" | "no_usage_reported" | "failed_attempt" | "cost_unknown")[];
         /** @description cost ile platform_cost'un toplamı, isteğin gittiği sağlayıcı anahtarlarına bölünmüş. Başarısız denemenin tutarı o denemenin anahtarındadır. Kaydı olmayan anahtarın payı listede yer almaz. */
@@ -2107,6 +2114,7 @@ export interface components {
             platform_cost: components["schemas"]["PlatformCost"];
             cost_notes: components["schemas"]["CostNotes"];
             key_costs: components["schemas"]["KeyCosts"];
+            fallback_from_cost: components["schemas"]["FallbackCost"];
             usage_estimated: boolean;
             latency_ms: number;
             system_prompt_version: string;

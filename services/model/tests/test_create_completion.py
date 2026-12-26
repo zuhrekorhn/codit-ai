@@ -273,7 +273,7 @@ def _without_extra(event: CompletionEvent) -> CompletionEvent:
     """Ek tutarı denemeyen testler için. Onun testleri dosyanın sonunda."""
     event = _without_latency(event)
     assert isinstance(event, CompletionDone | CompletionFailed)
-    return dataclasses.replace(event, platform_cost=0, cost_notes=())
+    return dataclasses.replace(event, platform_cost=0, cost_notes=(), fallback_from_cost=0)
 
 
 async def test_cevap_akar_ve_gercek_maliyetle_biter() -> None:
@@ -917,6 +917,62 @@ async def test_yedege_gecince_ilk_modelin_tutari_platform_gideri_olur() -> None:
     assert _extra(last) == (5_300, 3_000, notes)
 
 
+async def test_yedek_de_hata_verirse_iki_modelin_tutari_ayri_durur() -> None:
+    (last,) = await _run(FakeGateway(ana=[CRASHED], yedek=[CRASHED]))
+
+    assert isinstance(last, CompletionFailed)
+    # Ana model iki kez 3.000, yedek iki kez 1.000.
+    assert (last.platform_cost, last.fallback_from_cost) == (8_000, 6_000)
+
+
+async def test_yedek_yarida_koparsa_ilk_modelin_tutari_ayri_durur() -> None:
+    cut = ProviderError("stream_error", "interrupted")
+
+    *_, last = await _run(FakeGateway(ana=[SILENT], yedek=[TextChunk("Merhaba!"), cut]))
+
+    assert isinstance(last, CompletionFailed)
+    assert last.model_id == FALLBACK.id
+    assert last.cost > 0
+    assert last.fallback_from_cost == last.platform_cost == 3_000
+
+
+async def test_yedege_gecilmediyse_tutar_bolunmez() -> None:
+    (last,) = await _run(FakeGateway(ana=[CRASHED]), _request(fallback=None))
+
+    assert isinstance(last, CompletionFailed)
+    assert (last.platform_cost, last.fallback_from_cost) == (6_000, 0)
+
+
+async def test_yedek_cagrilmadan_sure_dolarsa_tutar_ilk_modelindir() -> None:
+    class Slow(FakeGateway):
+        async def stream(self, *args: Any) -> AsyncGenerator[StreamPart]:
+            # Olay döngüsü takılınca süre sınırı ancak yedeğe geçerken görülür.
+            time.sleep(0.06)  # noqa: ASYNC251
+            async for part in super().stream(*args):
+                yield part
+
+    (last,) = await _run(Slow(ana=[SILENT], yedek=[DONE]), _request(seconds=0.05))
+
+    assert isinstance(last, CompletionFailed)
+    assert (last.code, last.model_id) == ("timeout", FALLBACK.id)
+    assert last.fallback_from_cost == last.platform_cost == 3_000
+
+
+async def test_yedege_gecmeden_durdurulan_cevapta_tutar_bolunmez() -> None:
+    gateway = FakeGateway(ana=[SILENT], yedek=[DONE])
+
+    class StoppedAfterFirst(InMemoryCancellations):
+        async def requested(self, message_id: uuid.UUID) -> bool:
+            return bool(gateway.calls)
+
+    (last,) = await _run(gateway, cancellations=StoppedAfterFirst())
+
+    assert isinstance(last, CompletionDone)
+    assert gateway.calls == [("ana", 1_000)]
+    assert (last.model_id, last.fallback_from_model_id) == (PRIMARY.id, None)
+    assert (last.platform_cost, last.fallback_from_cost) == (3_000, 0)
+
+
 async def test_islenmeden_reddedilen_deneme_ucretsizdir() -> None:
     gateway = FakeGateway(ana=[BUSY]).then(ana=[DONE])
 
@@ -1116,6 +1172,8 @@ async def test_yeniden_denemede_onceki_tutar_kayitta_kalir_ve_iki_kez_sayilmaz()
         ("finished", 6_000),
     ]
     assert spendings.saved[2].fallback_from_model_id == PRIMARY.id
+    # Yedek sürerken servis çökse de ilk modelin 6.000'i kendi adıyla kalır.
+    assert [s.fallback_from_cost for s in spendings.saved] == [0, 0, 6_000, 6_000]
     assert "failed_attempt" in spendings.saved[1].cost_notes
     assert _extra(last)[1] == 6_000
 

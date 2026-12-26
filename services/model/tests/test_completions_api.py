@@ -230,6 +230,7 @@ def test_cevap_akar_ve_done_ile_biter(client: TestClient, litellm: FakeLiteLLM) 
         "web_search_cost": 0,
         "web_search_per_call": None,
         "key_costs": [],
+        "fallback_from_cost": 0,
         "sources": [],
     }
     (call,) = litellm.calls
@@ -247,6 +248,8 @@ def test_yedegin_cevabi_ilk_modeli_de_soyler(client: TestClient) -> None:
     assert last == "done"
     assert done["model_id"] == IDS["fake-chat"]
     assert done["fallback_from_model_id"] == IDS["fake-error"]
+    # Ek tutarın tamamı ilk modelin iki başarısız denemesinindir.
+    assert done["fallback_from_cost"] == done["platform_cost"] > 0
 
 
 def test_yarida_kalan_cevap_error_ile_biter(client: TestClient) -> None:

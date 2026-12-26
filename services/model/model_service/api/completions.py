@@ -221,6 +221,7 @@ class _ResultData(BaseModel):
     web_search_cost: int
     web_search_per_call: int | None
     key_costs: list[KeyCostData]
+    fallback_from_cost: int
 
 
 def _result_fields(
@@ -240,6 +241,7 @@ def _result_fields(
         "web_search_cost": result.search.cost,
         "web_search_per_call": result.search.per_call,
         "key_costs": list(result.key_costs),
+        "fallback_from_cost": result.fallback_from_cost,
         **selection.model_dump(
             include={"selection_mode", "requested_model_id", "task_type", "classifier_version"}
         ),
@@ -315,6 +317,7 @@ class CompletionSpendingBody(BaseModel):
     web_search_cost: _Int64
     web_search_per_call: _Int64 | None
     key_costs: list[KeyCostData]
+    fallback_from_cost: _Int64
 
 
 def _to_sse(event: CompletionEvent, selection: SelectionBody) -> ServerSentEvent:

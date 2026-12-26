@@ -37,6 +37,7 @@ class CompletionSpending:
     web_search_cost: int = 0
     web_search_per_call: int | None = None
     key_costs: tuple[KeyCost, ...] = ()
+    fallback_from_cost: int = 0
 
     @classmethod
     def of(cls, result: CompletionDone | CompletionFailed) -> Self:
@@ -61,4 +62,5 @@ class CompletionSpending:
             web_search_cost=result.search.cost,
             web_search_per_call=result.search.per_call,
             key_costs=result.key_costs,
+            fallback_from_cost=result.fallback_from_cost,
         )

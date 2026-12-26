@@ -254,7 +254,7 @@ Bir sağlayıcının birden fazla anahtarı varsa istek sohbete düşen anahtarl
 - Yönetici bir modeli yalnızca bir anahtarda kapatabiliyor (`PUT /v1/admin/providers/{provider}/keys/{key_id}/models/{model_id}`). O modelin istekleri diğer anahtarlarla gidiyor. Kapatılanlar `tbl_provider_key_closed_models` tablosunda duruyor.
 - Redis'e ulaşamazsam bütün anahtarları sağlam sayıyorum. Hepsi dinleniyorsa ilkini yine deniyorum.
 - Hız sınırı dolunca başka anahtara geçmiyorum. OpenAI'ın sözleşmesi sınırlardan kaçmayı yasaklıyor, izin verdiğini yazılı öğrenmeden bunu yazmayacağım.
-- Son olaydaki `key_costs` tutarı isteğin gittiği anahtarlara böler (`domain/key_cost.py`). Başarısız denemenin tutarı o denemenin anahtarına yazılıyor. Listede anahtarın kendisi değil, kimliği duruyor.
+- Son olaydaki `key_costs` tutarı isteğin gittiği anahtarlara böler (`domain/key_cost.py`). Başarısız denemenin tutarı o denemenin anahtarına yazılıyor. Listede anahtarın kendisi değil, kimliği duruyor. Yedeğe geçildiyse `fallback_from_cost` ek tutarın ilk modele ait kısmını söyler, `usage` her modelin satırına kendi tutarını yazar.
 - Özet ve soru türünün tahmini sohbete bağlı değil, sağlam olan ilk anahtarı kullanıyor.
 - Görselin anahtarını da ben seçiyorum, ama isteği `media-jobs` gönderiyor. Anahtar reddedilirse `media-jobs` bunu `POST /internal/media/key-failures` ile bildiriyor, anahtar aynı kurallarla dinleniyor. Reddedilen görsel tekrar edilmiyor.
 - Paneldeki "Dene" modeli açan ilk sağlam anahtarı kullanıyor. Soru seti baştan sona tek anahtarla soruluyor. İkisi de hata alınca başka anahtarla yeniden denemiyor, sonuç yöneticiye olduğu gibi görünüyor. Çalışmayan anahtar yine dinleniyor, sonraki deneme sıradaki anahtarla gidiyor.

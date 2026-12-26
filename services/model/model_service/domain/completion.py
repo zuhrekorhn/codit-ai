@@ -62,6 +62,8 @@ class CompletionDone:
     search: SearchSpending = NO_SEARCH
     # cost ile platform_cost'un toplamı, isteğin gittiği anahtarlara bölünmüş.
     key_costs: tuple[KeyCost, ...] = ()
+    # platform_cost'un yedeğe geçmeden önceki modele ait kısmı.
+    fallback_from_cost: int = 0
     # Metindeki sıralarıyla, her adres bir kez.
     sources: tuple[WebSource, ...] = ()
 
@@ -89,6 +91,7 @@ class CompletionFailed:
     cost_notes: tuple[CostNote, ...] = ()
     search: SearchSpending = NO_SEARCH
     key_costs: tuple[KeyCost, ...] = ()
+    fallback_from_cost: int = 0
 
 
 # Hatanın türü. Ne yapılacağına bu tür karar verir (SCHEMA.md, "Yedek modele geçiş").
