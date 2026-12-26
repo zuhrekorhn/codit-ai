@@ -634,7 +634,7 @@ Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv i�
 
 ### Yedek modele geçiş
 
-Bu kuralları #232'de seçtim (karar 2026-12-14). Aynı modeli bir kez daha denemeyi ve hata türlerini #312'de yazdım (karar 2026-12-17), kalanını #239'da yazacağım. Aynı model de yedek de yalnızca ilk metin parçası gönderilmeden önce denenir.
+Bu kuralları #232'de seçtim (karar 2026-12-14). Aynı modeli bir kez daha denemeyi ve hata türlerini #312'de yazdım (karar 2026-12-17), kalanını #239'da tamamladım. Aynı model de yedek de yalnızca ilk metin parçası gönderilmeden önce denenir.
 
 - **Elle seçim:** Yedeğe geçilmez, cevap hatayla biter. Kullanıcı bilerek bir model seçtiyse sorusunu haber vermeden başka bir sağlayıcıya göndermek istemiyorum. Fiyat da farklı olabilir. Kullanıcı başka bir model seçip cevabı yeniden üretebilir. Bu yüzden modele ayrı bir yedek tanımlamıyorum.
 - **Bekleme süresi:** Otomatik seçimde ve denemede ana model 30 saniye boyunca hiçbir veri göndermezse yedek denenir. Denenecek başka model yoksa süre 60 saniyedir. Süreler ayardan değişir. 30 saniyeyi gerçek kayıtlarla karşılaştırdım, sonucu `README.md`'deki "Cevap üretme" bölümünde (#944).
@@ -644,13 +644,21 @@ Bu kuralları #232'de seçtim (karar 2026-12-14). Aynı modeli bir kez daha dene
 | Hız sınırı doldu (`429`), sağlayıcı çöktü (`504` dışındaki `5xx`) ya da bağlantı hiç kurulamadı | evet, bir kez | evet | Hata kısa sürebilir ya da modelin yalnızca bir hesabındadır. İkinci istek sağlam hesaba gidebilir. |
 | Model sustu, süresi doldu (`408`, `504`), bağlantı sonradan koptu ya da cevap metin gelmeden bitti | hayır | evet | Sağlayıcı ilk istek için ücret yazmış olabilir. |
 | Anahtar geçersiz ya da bakiyesi bitmiş (`401`, `402`) | evet, sıradaki anahtarla | evet, log'a `ERROR` yazılır | Hata benim ayarımda. Kullanıcı etkilenmesin ama ben göreyim. Anahtar 30 dakika denenmez. |
-| Anahtar bu modeli açmıyor ya da model adı yanlış (`403`, `404`) | evet, sıradaki anahtarla | evet, log'a `ERROR` yazılır | Anahtar bu modelde 10 dakika denenmez, diğer modellerde kullanılır. |
-| Sağlayıcı isteği reddetti (`400`, `422` ve diğer `4xx`) | hayır | hayır | Bir sağlayıcının reddettiği içeriği başka birine göndermek istemiyorum. |
+| Anahtar bu modeli açmıyor ya da model adı yanlış (`403`, `404` ya da LiteLLM'in tanımadığı ad) | evet, sıradaki anahtarla | evet, log'a `ERROR` yazılır | Anahtar bu modelde 10 dakika denenmez, diğer modellerde kullanılır. |
+| Sağlayıcı isteği reddetti (`400`, `422` ve diğer `4xx`, ya da akışın içinde gelen red) | hayır | hayır | Bir sağlayıcının reddettiği içeriği başka birine göndermek istemiyorum. |
 | Devre kesici açık | hayır | evet | İstek zaten gönderilmedi, devre yarım saniyede kapanmaz. |
 
 Tekrardan önce 0,2 ile 0,5 saniye arasında rastgele bir süre beklenir. Süre rastgele olmasaydı aynı anda hata alan istekler aynı anda geri gelirdi. Web araması başladıysa hiçbir model yeniden denenmez, ikinci deneme aramanın ücretini bir kez daha ödetirdi (ADR 0017). Elle seçilen model ve yedek model de aynı kuralla bir kez daha denenir. Bir model, anahtar değişse de en fazla iki kez yeniden denenir. Bir mesaj için en fazla altı istek gider.
 
-LiteLLM kendi ayarında olmayan bir model adı için `404` değil `400` dönüyor (14 Aralık 2026'da v1.113.1 ile denedim). Bu haliyle yanlış yazılmış ad, sağlayıcının reddettiği istekle karışır ve yedeğe geçilmez. #239'u yazarken ikisini ayırmam gerekiyor. Admin'in deneme ucu bunu LiteLLM'in model listesine bakarak yapıyor. Aynı listeye burada bakmayacağım, çünkü sağlayıcının listesi alınamazsa LiteLLM boş liste dönüyor ve reddedilen içerik başka sağlayıcıya gidebilirdi. Sağlayıcıya ulaşan istekte LiteLLM `x-litellm-model-id` başlığını gönderiyor, ayırmayı bu başlıkla yapmayı deneyeceğim.
+LiteLLM kendi ayarında olmayan bir model adı için `404` değil `400` dönüyor, yani yanlış yazılmış ad ilk bakışta reddedilen isteğe benziyor. İkisini `adapters/litellm_errors.py`'de ayırıyorum (#945). Yanlış ad saymam için üç şey birlikte olmalı:
+
+- Cevabın kodu `400`.
+- `x-litellm-model-id` başlığı yok. LiteLLM bu başlığı istek bir sağlayıcıya gittiyse gönderiyor.
+- Hatada LiteLLM'in "bu modeli tanımıyorum" metni benim gönderdiğim adla geçiyor.
+
+Biri eksikse hatayı red sayıyorum, yanılırsam içerik yine başka bir firmaya gitmiyor. Bunu LiteLLM 1.114.2 ile denedim. Sürüm değişince `scripts/litellm_errors_check.py` ile yeniden denerim.
+
+Red, akış açıldıktan sonra da gelebiliyor. O zaman sağlayıcının hata koduna bakıyorum. Sunucu hatası ve hız sınırı gibi bildiğim kodlarda yedeğe geçiliyor. Tanımadığım bir kodu red sayıyorum ve yedeği denemiyorum. Kod hiç gelmediyse hata, yarıda kopan cevap gibi işleniyor.
 
 Başarısız denemenin ücretini sağlayıcı bildirmez. Tutarını tahmin edip kullanıcının kredisine değil platform giderine yazıyorum (karar 2026-12-18, #402). Neyin nasıl sayıldığı `README.md`'deki "Platformun ödediği ek tutar" bölümünde. Yedeğe ne sıklıkta geçildiği `usage` kaydındaki `fallback_from_model_id` alanından görünür. Gerçek modellerde hesabımı sağlayıcının faturasıyla karşılaştıracağım, fark büyükse tahmine yeniden bakacağım.
 

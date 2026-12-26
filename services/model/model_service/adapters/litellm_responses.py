@@ -10,6 +10,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from model_service.adapters.litellm_errors import stream_error
 from model_service.domain.completion import (
     Finished,
     FinishReason,
@@ -129,6 +130,7 @@ class _Response(BaseModel):
     usage: _Usage | None = None
     tool_usage: _ToolUsage | None = None
     incomplete_details: _Incomplete | None = None
+    error: Any = None
 
 
 class _Event(BaseModel):
@@ -140,6 +142,8 @@ class _Event(BaseModel):
     annotation: _Annotation | None = None
     response: _Response | None = None
     error: Any = None
+    # OpenAI'ın "error" olayında kod olayın kendisindedir.
+    code: str | int | None = None
 
 
 async def responses_parts(lines: AsyncIterator[bytes]) -> AsyncIterator[StreamPart]:
@@ -167,8 +171,16 @@ async def _events(lines: AsyncIterator[bytes]) -> AsyncIterator[_Event]:
             # Doğrulama hatası satırın kendisini, yani cevabın metnini taşır. Zincire eklenmez.
             raise ProviderError("invalid_chunk", "interrupted") from None
         if event.error is not None or event.type in ("error", "response.failed"):
-            raise ProviderError("stream_error", "interrupted")
+            raise stream_error(_reported(event))
         yield event
+
+
+def _reported(event: _Event) -> Any:
+    if event.error is not None:
+        return event.error
+    if event.response is not None and event.response.error is not None:
+        return event.response.error
+    return {"code": event.code}
 
 
 def _part(event: _Event) -> StreamPart | None:

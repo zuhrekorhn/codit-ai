@@ -21,6 +21,7 @@ from codit_platform.http_client import (
 )
 from pydantic import BaseModel, ValidationError
 
+from model_service.adapters.litellm_errors import response_error, stream_error
 from model_service.adapters.litellm_responses import (
     IMAGE_DETAIL,
     RESPONSES_PATH,
@@ -49,21 +50,6 @@ CHAT_PATH = "/v1/chat/completions"
 SILENCE_TIMEOUT_SECONDS = 60.0
 
 _FINISH_REASONS: dict[str, FinishReason] = {"length": "length", "content_filter": "content_filter"}
-
-# Durum kodunun hata türü. Burada olmayan 4xx kodları "rejected", 5xx kodları "transient" olur.
-_STATUS_KINDS: dict[int, ProviderErrorKind] = {
-    401: "key_rejected",
-    402: "key_rejected",
-    403: "model_refused",
-    404: "model_refused",
-    # LiteLLM sağlayıcıyı beklerken süresi dolunca 408 döner.
-    408: "interrupted",
-    429: "transient",
-    504: "interrupted",
-}
-
-# Sağlayıcının isteği işlemeden reddettiği kodlar. Diğerlerinde ücret alınmış olabilir.
-_UNBILLED_STATUSES = frozenset({400, 401, 402, 403, 404, 405, 409, 413, 415, 422, 429})
 
 
 class _Delta(BaseModel):
@@ -250,7 +236,7 @@ class LiteLLMGateway:
                 "POST", path, json=body, open_timeout=first_silence, first_data=first_data
             ) as response:
                 if response.status_code != 200:
-                    raise _status_error(response.status_code)
+                    raise await response_error(response, model)
                 async for part in read(sse_data(response, limit)):
                     limit.lift()
                     first_data.arrived()
@@ -342,11 +328,6 @@ def _content(message: ChatMessage) -> str | list[dict[str, Any]]:
     return images + ([{"type": "text", "text": message.text}] if message.text else [])
 
 
-def _status_error(status: int) -> ProviderError:
-    kind = _STATUS_KINDS.get(status, "rejected" if 400 <= status < 500 else "transient")
-    return ProviderError(str(status), kind, may_be_billed=status not in _UNBILLED_STATUSES)
-
-
 def network_error(error: BaseException) -> ProviderError:
     # ConnectTimeout da bir zaman aşımıdır, ama istek gitmeden olur.
     not_sent = isinstance(error, httpx2.ConnectError | httpx2.ConnectTimeout)
@@ -376,5 +357,5 @@ async def _chunks(lines: AsyncIterator[bytes]) -> AsyncIterator[_Chunk]:
             # Doğrulama hatası satırın kendisini, yani cevabın metnini taşır. Zincire eklenmez.
             raise ProviderError("invalid_chunk", "interrupted") from None
         if chunk.error is not None:
-            raise ProviderError("stream_error", "interrupted")
+            raise stream_error(chunk.error)
         yield chunk

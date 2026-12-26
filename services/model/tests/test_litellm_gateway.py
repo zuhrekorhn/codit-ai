@@ -375,6 +375,73 @@ async def test_islenmeden_reddedilen_istek_ucretsiz_sayilir(answer: int, billed:
     assert error.value.may_be_billed is billed
 
 
+# 26 Aralık 2026'da LiteLLM 1.114.2'den aldım.
+UNKNOWN = (
+    "litellm.BadRequestError: You passed in model=m. There are no healthy deployments for this "
+    "model\n\nLiteLLM: model group 'm' failed with the error above. No fallback was attempted."
+)
+REACHED = {"x-litellm-model-id": "abc"}
+
+
+@pytest.mark.parametrize(
+    ("status", "headers", "message", "kind"),
+    [
+        (400, {}, UNKNOWN, "model_refused"),
+        # Kalan durumlarda istek bir sağlayıcıya gitmiş olabilir ya da neden başkadır.
+        (400, REACHED, UNKNOWN, "rejected"),
+        (400, {}, UNKNOWN.replace("model=m.", "model=baska."), "rejected"),
+        (400, {}, "Invalid prompt", "rejected"),
+        (422, {}, UNKNOWN, "rejected"),
+    ],
+)
+async def test_yanlis_model_adi_reddedilen_istekten_ayrilir(
+    status: int, headers: dict[str, str], message: str, kind: str
+) -> None:
+    answer = httpx2.Response(status, headers=headers, json={"error": {"message": message}})
+    gateway = LiteLLMGateway("http://l", "sk", transport=httpx2.MockTransport(lambda _: answer))
+
+    with pytest.raises(ProviderError) as error:
+        await _read(gateway)
+
+    assert (error.value.kind, error.value.may_be_billed) == (kind, False)
+    assert "You passed" not in str(error.value)
+
+
+async def test_nedeni_okunamayan_400_red_sayilir() -> None:
+    body = Body(UNKNOWN[:20].encode(), httpx2.ReadError("koptu"))
+    answer = httpx2.Response(400, stream=body)
+    gateway = LiteLLMGateway("http://l", "sk", transport=httpx2.MockTransport(lambda _: answer))
+
+    with pytest.raises(ProviderError) as error:
+        await _read(gateway)
+
+    assert (error.value.kind, error.value.reason) == ("rejected", "400")
+
+
+@pytest.mark.parametrize(
+    ("error", "kind"),
+    [
+        # LiteLLM akıştaki reddi 500 diye iletiyor, sağlayıcının kodu yanındaki alanda.
+        ({"code": "500", "provider_specific_fields": {"code": "invalid_prompt"}}, "rejected"),
+        ({"code": "400"}, "rejected"),
+        ({"code": "yeni_bir_kural"}, "rejected"),
+        ({"code": "500"}, "interrupted"),
+        ({"code": "429", "provider_specific_fields": None}, "interrupted"),
+        ({"code": "500", "provider_specific_fields": {"code": "server_error"}}, "interrupted"),
+        ({"message": "gizli"}, "interrupted"),
+        ("gizli", "interrupted"),
+    ],
+)
+async def test_akistaki_red_diger_hatalardan_ayrilir(error: object, kind: str) -> None:
+    empty = '{"choices":[{"index":0,"delta":{"content":"","role":"assistant"}}]}'
+    body = Body(_sse(empty, json.dumps({"error": error}), DONE))
+
+    with pytest.raises(ProviderError) as raised:
+        await _read(FakeLiteLLM(m=body).gateway())
+
+    assert raised.value.kind == kind
+
+
 async def test_reddedilen_anahtarla_istek_yinelenmez() -> None:
     # LiteLLM 401'den sonra modeli 5 saniye dinlendirir. İkinci istek 429 alır ve asıl hatayı örter.
     litellm = FakeLiteLLM(m=401)

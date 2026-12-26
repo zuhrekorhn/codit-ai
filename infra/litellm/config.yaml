@@ -155,7 +155,17 @@ model_list:
       model: openai/fake-cut
       api_base: http://fake-provider:9000/v1
       api_key: yok
-  # Hiçbir şey göndermeyen model. Katalogda yoktur, denemek için panelden eklerim.
+  # Susan ve isteği reddeden modeller. Katalogda yokturlar, denemek için panelden eklerim.
+  - model_name: fake-reject
+    litellm_params:
+      model: openai/fake-reject
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
+  - model_name: fake-reject-late
+    litellm_params:
+      model: openai/fake-reject-late
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
   - model_name: fake-silent
     litellm_params:
       model: openai/fake-silent

@@ -7,6 +7,8 @@ Ek paket istemez. Log'a yalnızca modelin adını ve sonucu yazar, mesajın içe
     fake-slow   40 saniye boyunca yarım saniyede bir kelime gönderir
     fake-error  hiç başlamadan 503 döner
     fake-cut    birkaç kelimeden sonra bağlantıyı kapatır
+    fake-reject isteği içerik kuralı yüzünden 400 ile reddeder
+    fake-reject-late  akışı açar, reddi metinden önce akışın içinde bildirir
     fake-silent hiçbir şey göndermeden bekler; aramalı istekte önce cevabın açıldığını söyler
 
 Aynı betik birden çok sağlayıcı hesabı gibi de davranır. Hesabı adresin ilk parçası söyler,
@@ -55,6 +57,12 @@ SILENT_SECONDS = 600.0
 # Hata gövdeleri OpenAI'ınkiyle aynı biçimde. LiteLLM türü (type) olduğu gibi iletir, red bu
 # türden tanınır (#350). Mesaj OpenAI'ın metnine benzer, isteğin metnini taşımaz.
 FAIL_BODY = {"message": "this fake always fails"}
+REJECTED: dict[str, Any] = {
+    "message": "Invalid prompt: your prompt was flagged.",
+    "type": "invalid_request_error",
+    "param": None,
+    "code": "invalid_prompt",
+}
 IMAGE_FAILURES: dict[str, tuple[int, dict[str, Any]]] = {
     "gpt-image-fake-reject": (
         400,
@@ -133,6 +141,10 @@ class Handler(BaseHTTPRequestHandler):
             result = self._stream(model, words=1)
         elif model == "fake-error":
             result = self._fail(503)
+        elif model == "fake-reject":
+            result = self._fail(400, REJECTED)
+        elif model == "fake-reject-late":
+            result = self._reject_late(model)
         elif model == "fake-silent":
             result = self._stay_silent()
         else:
@@ -181,11 +193,34 @@ class Handler(BaseHTTPRequestHandler):
         """OpenAI aramalı cevapta ilk olayı hemen gönderir, model ondan sonra düşünür."""
         if self.path.endswith("/responses"):
             self._head(200, "text/event-stream")
-            opened = {"id": "fake", "object": "response", "status": "in_progress", "output": []}
-            event = {"type": "response.created", "sequence_number": 0, "response": opened}
-            self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
+            self._send_response("response.created", 0)
         time.sleep(SILENT_SECONDS)
         return "silent"
+
+    def _reject_late(self, model: str) -> str:
+        self._head(200, "text/event-stream")
+        if self.path.endswith("/responses"):
+            self._send_response("response.created", 0)
+            error = {"code": REJECTED["code"], "message": REJECTED["message"]}
+            self._send_response("response.failed", 1, status="failed", error=error)
+        else:
+            self._send(model, [{"index": 0, "delta": {"role": "assistant", "content": ""}}])
+            self.wfile.write(f"data: {json.dumps({'error': REJECTED})}\n\n".encode())
+        return "rejected"
+
+    def _send_response(self, kind: str, number: int, **fields: Any) -> None:
+        """Aramalı cevabın bir olayı (/v1/responses)."""
+        response = {
+            "id": "fake",
+            "object": "response",
+            "created_at": int(time.time()),
+            "model": "fake",
+            "status": "in_progress",
+            "output": [],
+            **fields,
+        }
+        event = {"type": kind, "sequence_number": number, "response": response}
+        self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
 
     def _stream(self, model: str, words: int) -> str:
         self._head(200, "text/event-stream")

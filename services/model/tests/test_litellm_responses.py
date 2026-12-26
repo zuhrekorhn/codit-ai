@@ -44,6 +44,11 @@ def _ended(status: str, action: str | None = "search") -> dict[str, Any]:
     return {"type": "response.output_item.done", "item": item}
 
 
+def _failed(code: str) -> dict[str, Any]:
+    error = {"code": code, "message": "gizli"}
+    return {"type": "response.failed", "response": {"error": error}}
+
+
 def _last(kind: str = "completed", **fields: Any) -> dict[str, Any]:
     return {"type": f"response.{kind}", "response": {"usage": USAGE} | fields}
 
@@ -176,6 +181,26 @@ async def test_yarida_kalan_cevap_hatadir(content: bytes, reason: str) -> None:
         await _read(content)
 
     assert (error.value.reason, error.value.kind) == (reason, "interrupted")
+
+
+@pytest.mark.parametrize(
+    ("event", "kind"),
+    [
+        (_failed("invalid_prompt"), "rejected"),
+        (_failed("bio_policy"), "rejected"),
+        (_failed("server_error"), "interrupted"),
+        (_failed("rate_limit_exceeded"), "interrupted"),
+        ({"type": "error", "code": "invalid_prompt", "message": "gizli"}, "rejected"),
+        ({"type": "error", "error": {"code": 400, "message": "gizli"}}, "rejected"),
+        ({"type": "error", "error": {"code": "503", "message": "gizli"}}, "interrupted"),
+    ],
+)
+async def test_akis_acildiktan_sonra_gelen_red_taninir(event: dict[str, Any], kind: str) -> None:
+    with pytest.raises(ProviderError) as error:
+        await _read(_sse({"type": "response.created", "response": {}}, event))
+
+    assert error.value.kind == kind
+    assert "gizli" not in str(error.value)
 
 
 async def test_reddedilen_istek_ucretsiz_sayilir() -> None:
