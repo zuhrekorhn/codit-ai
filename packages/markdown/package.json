@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@codit/ui": "0.0.0",
-    "katex": "0.16.47",
+    "katex": "0.18.2",
     "lucide-react": "1.94.0",
     "react-markdown": "10.1.0",
     "rehype-highlight": "7.0.2",
