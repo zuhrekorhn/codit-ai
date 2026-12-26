@@ -451,6 +451,18 @@ async def test_anahtarlara_bolunen_tutar_her_sonuctan_okunur() -> None:
         assert result.key_costs == (KeyCost(BACKUP, 9),)
 
 
+async def test_ilk_modelin_tutari_her_sonuctan_okunur() -> None:
+    split = {"platform_cost": 12, "fallback_from_cost": 9}
+    (done,) = await _read(_stream(_event("done", DONE | split)))
+    (failed,) = await _read(_stream(_event("error", USAGE | split | {"code": "timeout"})))
+    spending = await _spending(httpx2.Response(200, json=SPENDING | split))
+    (old,) = await _read(_stream(_event("done", DONE)))
+
+    for result, expected in ((done, 9), (failed, 9), (spending, 9), (old, 0)):
+        assert isinstance(result, AnswerDone | AnswerFailed | AnswerSpending)
+        assert result.fallback_from_cost == expected
+
+
 async def test_kaydi_olmayan_harcama_bilinmez() -> None:
     assert await _spending(httpx2.Response(404, json={})) is None
 

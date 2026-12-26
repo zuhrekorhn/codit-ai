@@ -93,6 +93,7 @@ class _Result(BaseModel):
     web_search_cost: int = 0
     web_search_per_call: int | None = None
     key_costs: tuple[KeyCost, ...] = ()
+    fallback_from_cost: int = 0
 
 
 class _Done(_Result):
@@ -139,6 +140,7 @@ class _Spending(BaseModel):
     web_search_cost: int = 0
     web_search_per_call: int | None = None
     key_costs: tuple[KeyCost, ...] = ()
+    fallback_from_cost: int = 0
 
 
 class HttpModelService:

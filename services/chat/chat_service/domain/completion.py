@@ -133,6 +133,8 @@ class AnswerDone:
     web_search_per_call: int | None = None
     # Tutarın sağlayıcı anahtarlarına bölünmüş hali. Boşsa anahtar bilinmiyordur.
     key_costs: tuple[KeyCost, ...] = ()
+    # platform_cost'un yedeğe geçmeden önceki modele ait kısmı.
+    fallback_from_cost: int = 0
     sources: tuple[WebSource, ...] = ()
 
     @property
@@ -166,6 +168,7 @@ class AnswerSpending:
     web_search_cost: int = 0
     web_search_per_call: int | None = None
     key_costs: tuple[KeyCost, ...] = ()
+    fallback_from_cost: int = 0
 
 
 @dataclass(frozen=True)
@@ -194,6 +197,7 @@ class AnswerFailed:
     web_search_cost: int = 0
     web_search_per_call: int | None = None
     key_costs: tuple[KeyCost, ...] = ()
+    fallback_from_cost: int = 0
 
     @classmethod
     def without_usage(cls, model_id: uuid.UUID, code: FailureCode) -> Self:

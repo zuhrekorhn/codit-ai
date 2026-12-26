@@ -199,13 +199,16 @@ async def test_hatali_cevap_kodu_ve_olayiyla_kaydedilir(
 async def test_tamamlanan_cevabin_ek_tutari_olaya_yazilir(
     engine: AsyncEngine, answers: SqlAnswerRepository
 ) -> None:
-    result = replace(DONE, platform_cost=3_000, cost_notes=("failed_attempt",))
+    result = replace(
+        DONE, platform_cost=3_000, fallback_from_cost=2_000, cost_notes=("failed_attempt",)
+    )
 
     assert await answers.complete(ANSWER, result, "Cevap")
 
     _, payload = await _event(engine)
     # Ek tutar krediye esas olan cost'a karışmaz.
     assert (payload["cost"], payload["platform_cost"]) == (2, 3_000)
+    assert payload["fallback_from_cost"] == 2_000
     assert payload["cost_notes"] == ["failed_attempt"]
 
 

@@ -187,12 +187,13 @@ async def test_ogrenilen_harcamanin_anahtari_da_olaya_yazilir(
 ) -> None:
     answer_id = await failures.add()
     key_id = uuid.uuid4()
-    spent = dataclasses.replace(SPENT, key_costs=(KeyCost(key_id, 7),))
+    spent = dataclasses.replace(SPENT, key_costs=(KeyCost(key_id, 7),), fallback_from_cost=5)
 
     assert await _learn(engine, FakeSpendings({answer_id: spent})) == 1
 
     row, _ = await failures.event(answer_id)
     assert row.payload["key_costs"] == [{"key_id": str(key_id), "cost": 7}]
+    assert row.payload["fallback_from_cost"] == 5
 
 
 async def test_modelde_kayit_yoksa_olay_bilinmiyor_olarak_hemen_gider(

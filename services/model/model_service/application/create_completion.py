@@ -360,6 +360,8 @@ class Completion:
         self._tried = candidates[0]
         self._route = candidates[0].routes[0]
         self._key_costs = KeyCosts()
+        # Ana modelin biten denemelerinin ek tutarı. Yedeğe geçince artık değişmez.
+        self._primary_cost = 0
         # İstek sağlayıcıda ve sonucu henüz ek tutara yazılmadı.
         self._calling = False
 
@@ -423,7 +425,7 @@ class Completion:
                 if error.may_be_billed:
                     # Çöken sağlayıcı düşünmeye başlamamış sayılır, susan model başlamış olabilir.
                     self._add_silent_failure(candidate, may_think=error.kind == "interrupted")
-                self._key_costs.settle(tries.route.key_id, self._extra.total)
+                self._settle(tries)
                 # Kullanıcı metni görmeye başladıysa cevap baştan yazılamaz.
                 goes_on = not self._answering() and tries.advance(error)
             if not goes_on:
@@ -501,6 +503,7 @@ class Completion:
             search=SearchSpending.of(usage.web_search_calls, candidate.price),
             sources=self._search.sources,
             key_costs=self._by_key(cost + self._extra.total),
+            fallback_from_cost=self._fallback_cost(candidate),
         )
 
     def _failed(self, candidate: _Candidate, code: FailureCode) -> CompletionFailed:
@@ -525,7 +528,14 @@ class Completion:
             cost_notes=self._extra.notes,
             search=search,
             key_costs=self._by_key(cost + self._extra.total),
+            fallback_from_cost=self._fallback_cost(candidate),
         )
+
+    def _settle(self, tries: _Tries) -> None:
+        """Biten denemenin tutarını anahtarına ve modeline yazar."""
+        self._key_costs.settle(tries.route.key_id, self._extra.total)
+        if tries.candidate is self._candidates[0]:
+            self._primary_cost = self._extra.total
 
     def _by_key(self, total: int) -> tuple[KeyCost, ...]:
         return self._key_costs.split(self._route.key_id, total)
@@ -564,6 +574,7 @@ class Completion:
             web_search_cost=search.cost,
             web_search_per_call=search.per_call,
             key_costs=self._by_key(cost + extra.total),
+            fallback_from_cost=self._fallback_cost(candidate),
         )
 
     def _add_search(self, extra: ExtraCost, candidate: _Candidate, input_tokens: int) -> None:
@@ -599,6 +610,9 @@ class Completion:
     def _fallback_from(self, candidate: _Candidate) -> uuid.UUID | None:
         primary = self._candidates[0]
         return None if candidate is primary else primary.id
+
+    def _fallback_cost(self, candidate: _Candidate) -> int:
+        return 0 if candidate is self._candidates[0] else self._primary_cost
 
     def _remaining(self) -> float:
         return self._deadline - time.monotonic()
