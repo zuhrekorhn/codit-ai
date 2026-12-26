@@ -27,6 +27,8 @@ type Props = {
   workspaceId: string | null;
   conversationId: string | null;
   turn: Turn;
+  // Sohbette elle seçili metin modeli. Otomatik seçimde ve misafirde null.
+  pickedModelId: string | null;
   // Aramadan bu mesaja gelindi, kısa süre arka planı renklenir.
   isMarked?: boolean;
   // Bu ayardaki görselin yaklaşık tutarı. Bilinmiyorsa null.
@@ -46,6 +48,7 @@ export function turnId(key: string) {
 // memo: cevap akarken yalnızca o cevap yeniden çizilir, önceki mesajlar değil.
 export const TurnView = memo(function TurnView(props: Props) {
   const { workspaceId, conversationId, turn, isMarked, estimateOf, onRegenerate } = props;
+  const { pickedModelId } = props;
   const { question, regenerateFailed } = turn;
   const { answer, isFailed, show, showCurrent } = useVersions(workspaceId, conversationId, turn);
   const { rating, rate, failedCode } = useRating(workspaceId, answer);
@@ -101,7 +104,7 @@ export const TurnView = memo(function TurnView(props: Props) {
         {answer.isSearching && !isDone && answer.status !== "waiting" ? (
           <Searching />
         ) : (
-          <AnswerState answer={answer} />
+          <AnswerState answer={answer} pickedModelId={pickedModelId} />
         )}
         {isDone && answer.isSearchUnpaid && (
           <Note>Kalan kredin web aramasına yetmedi, cevap internette aranmadan yazıldı.</Note>
@@ -115,7 +118,10 @@ export const TurnView = memo(function TurnView(props: Props) {
           <p role="alert" className="text-sm text-destructive">
             {isFailed
               ? "Bu cevap yüklenemedi. Biraz sonra yeniden dene."
-              : regenerateFailedText(regenerateFailed?.code ?? "unknown")}
+              : regenerateFailedText(
+                  regenerateFailed?.code ?? "unknown",
+                  pickedModelId !== null && !answer.image,
+                )}
           </p>
         )}
         {isDone && (variants > 1 || canRate || canRegenerate || modelName) && (
@@ -148,7 +154,7 @@ export const TurnView = memo(function TurnView(props: Props) {
   );
 });
 
-function AnswerState({ answer }: { answer: Answer }) {
+function AnswerState({ answer, pickedModelId }: { answer: Answer; pickedModelId: string | null }) {
   switch (answer.status) {
     case "thinking":
       return <Dots />;
@@ -164,9 +170,11 @@ function AnswerState({ answer }: { answer: Answer }) {
       );
     case "failed": {
       const code = answer.errorCode ?? "unknown";
+      // Metin başladıysa model cevap vermiş, cevap yarıda kalmıştır.
+      const isPicked = pickedModelId !== null && answer.modelId === pickedModelId && !answer.text;
       return (
         <p role="alert" className="text-sm text-destructive">
-          {answer.image ? imageFailedText(code) : failedText(code)}
+          {answer.image ? imageFailedText(code) : failedText(code, isPicked)}
         </p>
       );
     }
