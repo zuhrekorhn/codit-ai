@@ -52,7 +52,7 @@ Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı e
 | 3 | Cevap kelime kelime gelir. | `model` modelin cevabını geldikçe `chat`'e, `chat` de tarayıcıya iletir. |
 | 4 | Cevap biter. Sohbet soldaki listede en üsttedir. | Cevap şifreli olarak kaydedilir. `usage` modelin adını, token sayısını ve maliyeti yazar. `billing` yalnızca harcanan krediyi düşer, ayrılanın kalanını geri verir. |
 
-**Model hiç başlayamazsa:** Sorun geçiciyse aynı model yarım saniye içinde bir kez daha denenir. Yine olmazsa yedek model denenir. Ayşe beklemeye devam eder, cevabın altında yedek modelin adı yazar. Ayşe modeli kendisi seçtiyse yedeğe geçilmez ve hata mesajı görünür. Sağlayıcı mesajı reddettiyse de başka model denenmez. Cevap yazılmaya başladıktan sonra hata çıkarsa gelen kısım ekranda kalır ve hata mesajı görünür.
+**Model hiç başlayamazsa:** Sorun geçiciyse aynı model yarım saniye içinde bir kez daha denenir. Yine olmazsa yedek model denenir. Model 30 saniye hiç cevap göndermezse de yedeğe geçilir. Ayşe beklemeye devam eder, cevabın altında yedek modelin adı yazar. Ayşe modeli kendisi seçtiyse yedeğe geçilmez ve hata mesajı görünür. Sağlayıcı mesajı reddettiyse de başka model denenmez. Cevap yazılmaya başladıktan sonra hata çıkarsa gelen kısım ekranda kalır ve hata mesajı görünür.
 
 **Kredisi azaldıysa:** Cevap kalan krediye göre kısa tutulur ve sonunda bunun nedeni yazar. Kredi kısa bir cevaba da yetmiyorsa yazı kutusunun üstünde ne yapabileceğini söyleyen bir kart çıkar. Yazdığı soru kutuda durur. Cevap hata verirse kredisi düşmez.
 

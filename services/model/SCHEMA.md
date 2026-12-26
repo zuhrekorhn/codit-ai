@@ -637,7 +637,7 @@ Seçim, cevaptan önce `chat`'in tahmin isteğiyle yapılır; çünkü rezerv i�
 Bu kuralları #232'de seçtim (karar 2026-12-14). Aynı modeli bir kez daha denemeyi ve hata türlerini #312'de yazdım (karar 2026-12-17), kalanını #239'da yazacağım. Aynı model de yedek de yalnızca ilk metin parçası gönderilmeden önce denenir.
 
 - **Elle seçim:** Yedeğe geçilmez, cevap hatayla biter. Kullanıcı bilerek bir model seçtiyse sorusunu haber vermeden başka bir sağlayıcıya göndermek istemiyorum. Fiyat da farklı olabilir. Kullanıcı başka bir model seçip cevabı yeniden üretebilir. Bu yüzden modele ayrı bir yedek tanımlamıyorum.
-- **Bekleme süresi:** Otomatik seçimde ve denemede ana model 30 saniye boyunca hiçbir veri göndermezse yedek denenir. Denenecek başka model yoksa süre 60 saniyedir. Süreler ayardan değişir. 30 saniyenin yetip yetmediğini ilk gerçek modelde ölçeceğim (#249).
+- **Bekleme süresi:** Otomatik seçimde ve denemede ana model 30 saniye boyunca hiçbir veri göndermezse yedek denenir. Denenecek başka model yoksa süre 60 saniyedir. Süreler ayardan değişir. 30 saniyeyi gerçek kayıtlarla karşılaştırdım, sonucu `README.md`'deki "Cevap üretme" bölümünde (#944).
 
 | Hata | Aynı model tekrar denenir mi | Yedeğe geçilir mi | Neden |
 | --- | --- | --- | --- |

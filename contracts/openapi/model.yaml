@@ -1629,7 +1629,8 @@ paths:
         de hata verirse error olayındaki model_id son denenen model,
         fallback_from_model_id birinci tercih olur. 60 saniye boyunca hiçbir şey
         göndermeyen model hata vermiş sayılır. Ardından denenecek bir yedek varsa ve
-        metin henüz başlamadıysa bu süre 30 saniyedir. İkisi de ayardan değişir. Süre sınırı aşılırsa
+        metin henüz başlamadıysa bu süre 30 saniyedir. Model düşünürken satır gönderiyorsa susmuş
+        sayılmaz. İkisi de ayardan değişir. Süre sınırı aşılırsa
         (deadline_at) cevap timeout koduyla biter.
 
         Durdurma işaretine üç yerde bakılır: akış başlarken, her yeni denemeden önce ve

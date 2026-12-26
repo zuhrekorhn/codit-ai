@@ -8,10 +8,8 @@ from collections.abc import AsyncIterator, Sequence
 from decimal import Decimal
 from typing import Any
 
-import httpx2
 from pydantic import BaseModel, ValidationError
 
-from model_service.adapters.sse_lines import sse_data
 from model_service.domain.completion import (
     Finished,
     FinishReason,
@@ -144,10 +142,10 @@ class _Event(BaseModel):
     error: Any = None
 
 
-async def responses_parts(response: httpx2.Response) -> AsyncIterator[StreamPart]:
+async def responses_parts(lines: AsyncIterator[bytes]) -> AsyncIterator[StreamPart]:
     """Son parça Finished olur. Akış ondan önce biterse çağıran cevabı yarıda kalmış sayar."""
     billed = 0
-    async for event in _events(response):
+    async for event in _events(lines):
         if event.response is not None and event.type in _LAST:
             yield _finished(event.response, billed)
             return
@@ -161,8 +159,8 @@ async def responses_parts(response: httpx2.Response) -> AsyncIterator[StreamPart
 _LAST = frozenset({"response.completed", "response.incomplete"})
 
 
-async def _events(response: httpx2.Response) -> AsyncIterator[_Event]:
-    async for data in sse_data(response):
+async def _events(lines: AsyncIterator[bytes]) -> AsyncIterator[_Event]:
+    async for data in lines:
         try:
             event = _Event.model_validate_json(data)
         except ValidationError:

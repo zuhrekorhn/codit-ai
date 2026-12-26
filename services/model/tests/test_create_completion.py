@@ -188,6 +188,7 @@ class FakeGateway:
         self.closed: list[str] = []
         self.max_searches: list[int] = []
         self.cached: list[tuple[str, bool]] = []
+        self.silences: list[tuple[str, float | None]] = []
 
     def then(self, **scripts: Script) -> "FakeGateway":
         """Modelin ikinci çağrıda vereceği cevap. Verilmezse ilkinin aynısıdır."""
@@ -203,7 +204,9 @@ class FakeGateway:
         reasoning_effort: ReasoningEffort | None,
         max_searches: int = 0,
         cache_prompt: bool = False,
+        first_silence: float | None = None,
     ) -> AsyncGenerator[StreamPart]:
+        self.silences.append((model, first_silence))
         self.cached.append((model, cache_prompt))
         again = model in [name for name, _ in self.calls]
         script = self._second.get(model, self._scripts[model]) if again else self._scripts[model]
@@ -987,6 +990,23 @@ async def test_yedege_gecince_ilk_modelin_tutari_platform_gideri_olur() -> None:
     # Susan ana modelin girişi 10 x 300. Düşünme ayarı belli değil, o kısım bilinmiyor.
     notes = ("no_usage_reported", "failed_attempt", "cost_unknown")
     assert _extra(last) == (5_300, 3_000, notes)
+
+
+async def test_susma_siniri_sirada_baska_model_varken_kisadir() -> None:
+    gateway = FakeGateway(ana=[BUSY], yedek=[SILENT])
+
+    await _run(gateway)
+
+    # Aynı modelin ikinci denemesinde de yedek hâlâ sıradadır.
+    assert gateway.silences == [("ana", 30), ("ana", 30), ("yedek", None)]
+
+
+async def test_yedegi_olmayan_secimde_susan_model_uzun_beklenir() -> None:
+    gateway = FakeGateway(ana=[DONE])
+
+    await _run(gateway, _request(fallback=None))
+
+    assert gateway.silences == [("ana", None)]
 
 
 async def test_yedek_de_hata_verirse_iki_modelin_tutari_ayri_durur() -> None:

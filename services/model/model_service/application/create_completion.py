@@ -84,6 +84,9 @@ SPENDING_REFRESH_SECONDS = 2.0
 # Aynı modeli yeniden denemeden önceki bekleme, saniye (contracts/openapi/model.yaml).
 RETRY_DELAY_SECONDS = (0.2, 0.5)
 
+# Sırada başka model varken susan model bu kadar beklenir (contracts/openapi/model.yaml).
+FALLBACK_SILENCE_SECONDS = 30.0
+
 # Bir model en çok bu kadar kez yeniden denenir, anahtar değişse de.
 MAX_RETRIES = 2
 
@@ -147,8 +150,8 @@ class _Tries:
     """Sıradaki deneme: hangi model, hangi anahtarla, kaçıncı kez."""
 
     def __init__(self, candidates: Sequence[_Candidate]) -> None:
-        self._waiting = iter(candidates)
-        self._start(next(self._waiting))
+        self._waiting = list(candidates)
+        self._start(self._waiting.pop(0))
 
     def _start(self, candidate: _Candidate) -> None:
         self.candidate = candidate
@@ -162,16 +165,20 @@ class _Tries:
     def route(self) -> KeyRoute:
         return self._routes[0]
 
+    @property
+    def has_fallback(self) -> bool:
+        """Bu model cevap veremezse denenecek başka bir model var mı?"""
+        return bool(self._waiting)
+
     def advance(self, error: ProviderError) -> bool:
         """Hatadan sonraki denemeye geçer. Denenecek bir şey kalmadıysa False döner."""
         if self._same_model(error):
             self.number += 1
             return True
         # Bir sağlayıcının reddettiği içerik başkasına gönderilmez.
-        following = None if error.kind == "rejected" else next(self._waiting, None)
-        if following is None:
+        if error.kind == "rejected" or not self._waiting:
             return False
-        self._start(following)
+        self._start(self._waiting.pop(0))
         return True
 
     def _same_model(self, error: ProviderError) -> bool:
@@ -204,6 +211,7 @@ class CreateCompletion:
         cancel_poll_seconds: float = CANCEL_POLL_SECONDS,
         retry_delay: Callable[[], float] = random_retry_delay,
         spending_refresh_seconds: float = SPENDING_REFRESH_SECONDS,
+        fallback_silence_seconds: float = FALLBACK_SILENCE_SECONDS,
     ) -> None:
         self._catalog = catalog
         self._claims = claims
@@ -215,6 +223,7 @@ class CreateCompletion:
         self._keys = keys
         self._clock = clock
         self._cancel_poll_seconds = cancel_poll_seconds
+        self._fallback_silence = fallback_silence_seconds
         self._retry_delay = retry_delay
 
     async def __call__(self, request: CompletionRequest) -> "Completion":
@@ -264,6 +273,7 @@ class CreateCompletion:
             started,
             started + allowed,
             self._retry_delay,
+            self._fallback_silence,
         )
 
     async def close(self, seconds: float) -> None:
@@ -358,6 +368,7 @@ class Completion:
         started: float,
         deadline: float,
         retry_delay: Callable[[], float],
+        fallback_silence: float,
     ) -> None:
         self._gateway = gateway
         self._keys = keys
@@ -369,6 +380,7 @@ class Completion:
         self._started = started
         self._deadline = deadline
         self._retry_delay = retry_delay
+        self._fallback_silence = fallback_silence
         self._text = ""
         self._extra = ExtraCost()
         self._search = SearchLog()
@@ -421,7 +433,7 @@ class Completion:
                 return
             self._tried, self._route = candidate, tries.route
             try:
-                async with aclosing(self._attempt(candidate, tries.route, record)) as events:
+                async with aclosing(self._attempt(tries, record)) as events:
                     async for event in events:
                         yield event
                 return
@@ -461,19 +473,21 @@ class Completion:
         return bool(self._text) or self._search.started > 0
 
     async def _attempt(
-        self, candidate: _Candidate, route: KeyRoute, record: SpendingRecord
+        self, tries: _Tries, record: SpendingRecord
     ) -> AsyncGenerator[TextChunk | SearchStep | CompletionDone]:
+        candidate = tries.candidate
         self._extra.call_started()
         await record.call_starts(lambda: self._if_lost(candidate))
         self._calling = True
         stream = self._gateway.stream(
-            route.gateway_model_name,
+            tries.route.gateway_model_name,
             candidate.system_prompt.text,
             candidate.messages,
             candidate.max_output_tokens,
             candidate.reasoning_effort,
             candidate.max_searches,
             candidate.cache_prompt,
+            self._fallback_silence if tries.has_fallback else None,
         )
         async with aclosing(stream):
             while True:
