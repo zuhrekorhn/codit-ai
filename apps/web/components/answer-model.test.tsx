@@ -27,6 +27,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function open(...answers: Partial<Answer>[]) {
+  openWith(null, ...answers);
+}
+
+function openWith(modelId: string | null, ...answers: Partial<Answer>[]) {
   const turns = answers.map((answer, index) => ({
     key: `s${index}`,
     question: `Soru ${index}`,
@@ -38,7 +42,7 @@ function open(...answers: Partial<Answer>[]) {
       <Chat
         name="Ayşe"
         workspaceId="w1"
-        saved={{ id: "c1", modelId: null, turns, open: null, olderCursor: null }}
+        saved={{ id: "c1", modelId, turns, open: null, olderCursor: null }}
         onAsked={() => {}}
         onStarted={() => {}}
         onConsentRequired={() => {}}
@@ -103,4 +107,40 @@ test("yarıda kalan cevapta seçilen modelin adı görünür", async () => {
   ask("Naber?");
 
   await vi.waitFor(() => expect(names()).toEqual(["Model A"]));
+});
+
+const SUGGESTION = "Mesaj kutusundan başka bir model seçip yeniden deneyebilirsin.";
+const FAILED = { modelId: "a", status: "failed", text: "", errorCode: "provider_error" } as const;
+const alerts = () => screen.queryAllByRole("alert").map((alert) => alert.textContent);
+
+test("elle seçilen model cevap veremezse başka model önerilir", () => {
+  openWith("a", FAILED, { ...FAILED, errorCode: "timeout" });
+
+  const text = `Seçtiğin model cevap veremedi. ${SUGGESTION}`;
+  expect(alerts()).toEqual([text, text]);
+});
+
+test.each([
+  ["model otomatik seçildiyse", null, {}],
+  ["hatayı başka bir model verdiyse", "b", {}],
+  ["cevap yarıda kaldıysa", "a", { text: "Yarım" }],
+  ["hata modelden değilse", "a", { errorCode: "internal_error" }],
+])("%s başka model önerilmez", (_, picked, changes) => {
+  openWith(picked, { ...FAILED, ...changes });
+
+  expect(alerts()).toEqual(["Cevap tamamlanamadı. Sorunu biraz sonra yeniden sorabilirsin."]);
+});
+
+test.each([
+  ["elle seçilen", "a", `Yeni cevap tamamlanamadı, önceki cevabın duruyor. ${SUGGESTION}`],
+  ["otomatik seçilen", null, "Yeni cevap tamamlanamadı, önceki cevabın duruyor."],
+])("%s model yeni cevabı üretemezse ne yapılacağı yazar", async (_, picked, text) => {
+  const error = sse("error", { message_id: "m2", code: "provider_error", trace_id: "t" });
+  const meta = sse("meta", { ...META, user_message_id: null, message_id: "m2", variant: 2 });
+  reply = () => new Response(meta + error, { headers: { "content-type": "text/event-stream" } });
+  openWith(picked, { modelId: "a" });
+
+  fireEvent.click(screen.getByRole("button", { name: "Yeniden üret" }));
+
+  await vi.waitFor(() => expect(alerts()).toEqual([text]));
 });

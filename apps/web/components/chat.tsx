@@ -144,6 +144,7 @@ export function Chat(props: Props) {
             <Fragment key={turn.key}>
               <TurnView
                 turn={turn}
+                pickedModelId={isGuest ? null : chat.model.modelId}
                 isMarked={turn.key === jump.markedKey}
                 workspaceId={workspaceId}
                 conversationId={conversationId}
