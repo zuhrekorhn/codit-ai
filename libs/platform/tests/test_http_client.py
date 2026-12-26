@@ -12,6 +12,7 @@ import httpx2
 import pytest
 from codit_platform.http_client import (
     CircuitOpenError,
+    FirstData,
     ServiceClient,
     ServiceUnavailableError,
 )
@@ -422,6 +423,75 @@ async def test_akan_cevabin_acilamamasi_da_hata_sayilir() -> None:
         await _fail(client, 1)
 
     assert model.requests == 5
+
+
+class Silent(httpx2.AsyncByteStream):
+    """Başlıkları gelen, sonra susan akış."""
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield b"basladi"
+        raise httpx2.ReadTimeout("silent")
+
+
+async def _read_silent(client: ServiceClient, first_data: FirstData | None, *, tell: bool) -> None:
+    async def read() -> None:
+        async with client.stream("POST", "/answers", json={}, first_data=first_data) as response:
+            async for _ in response.aiter_bytes():
+                if first_data is not None and tell:
+                    first_data.arrived()
+
+    with pytest.raises(httpx2.ReadTimeout):
+        await read()
+
+
+async def test_ilk_veriden_once_susan_akis_devreyi_acar() -> None:
+    async with _client(lambda _: httpx2.Response(200, stream=Silent()), clock=Clock()) as client:
+        for _ in range(5):
+            await _read_silent(client, FirstData(), tell=False)
+
+        with pytest.raises(CircuitOpenError):
+            async with client.stream("POST", "/answers", json={}):
+                pass
+
+
+@pytest.mark.parametrize("tell", [True, False], ids=["veri_geldi", "sorulmadi"])
+async def test_veri_geldikten_sonra_kopan_akis_devreyi_acmaz(tell: bool) -> None:
+    async with _client(lambda _: httpx2.Response(200, stream=Silent()), clock=Clock()) as client:
+        for _ in range(6):
+            await _read_silent(client, FirstData() if tell else None, tell=tell)
+
+
+async def test_ilk_veri_gelince_devre_akis_bitmeden_kapanir() -> None:
+    clock = Clock()
+    model = Service(503)
+    async with _client(model, clock=clock) as client:
+        await _fail(client, 5)
+        clock.now += 30
+        model.status = 200
+        first_data = FirstData()
+        async with client.stream("POST", "/answers", json={}, first_data=first_data):
+            with pytest.raises(CircuitOpenError):
+                await client.get("/internal/reservations/r-1")
+            first_data.arrived()
+
+            assert (await client.get("/internal/reservations/r-1")).status_code == 200
+
+
+async def test_basliklar_acilis_suresinde_gelmezse_hata_devrede_sayilir() -> None:
+    async def slow(_: httpx2.Request) -> httpx2.Response:
+        await asyncio.sleep(5)
+        return httpx2.Response(200)
+
+    async with _client(slow, clock=Clock()) as client:
+        for _ in range(5):
+            with pytest.raises(ServiceUnavailableError) as raised:
+                async with client.stream("POST", "/answers", json={}, open_timeout=0.01):
+                    pass
+            assert isinstance(raised.value.__cause__, httpx2.ReadTimeout)
+
+        with pytest.raises(CircuitOpenError):
+            async with client.stream("POST", "/answers", json={}):
+                pass
 
 
 async def test_gecidin_arkasindaki_hata_devreyi_acmaz() -> None:
