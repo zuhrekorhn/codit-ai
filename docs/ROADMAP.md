@@ -63,7 +63,7 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
    - Maliyet, Analitik ve raporlar ve Önbellek yönetimi sayfaları. Önbellek düzeni de (#241) burada.
    - Uzun sohbeti özetleme, görev türü tahmini (#242), otomatik model seçimi (#51), sohbet başlıklarında arama (#240), mesajların içinde arama (#800), sohbete görsel ekleme ve görseli kullanıcının yazdığı boyutta verme (#902, Faz 8'in kalanı). Otomatik seçimi açmadan önce tahmini canlıda yalnızca kaydedeceğim, seçimi etkilemeyecek.
    - İki yılı dolan ham kullanım kayıtlarının silinmesi.
-   - Yarıda kalan cevabın düşünme tutarını gerçek cevapların ortalamasından tahmin etmek (#412, bitti), ilk Claude modeline hazırlık (#754) ve yedek modele geçişin kalanı (#239). Anahtar beklemeden sahte sağlayıcıyla bitireceğim, gerçek modelle denemesi anahtar gelince yapılacak.
+   - Yarıda kalan cevabın düşünme tutarını gerçek cevapların ortalamasından tahmin etmek (#412, bitti), ilk Claude modeline hazırlık (#754, kodu bitti) ve yedek modele geçişin kalanı (#239). Anahtar beklemeden sahte sağlayıcıyla bitireceğim, gerçek modelle denemesi anahtar gelince yapılacak.
 7. **Paketler, ödeme ve yayın** (Faz 5'in kalanı, Faz 9 ve 10, #53 ve #54). Çıktı: dışarıdan kullanıcıya açık ürün.
    - Önce dışarıdan kullanıcı almanın şartları: iki adımlı yönetici girişi (#306), veri indirme, e-posta doğrulama, nihai hukuki metinler ve silinen sohbetlerin eğitim verisi kararı. Silinen sohbet bugün geri gelmiyor, bu yüzden avukatın cevabı ve izinli mesajları ayıran iş kullanıcıdan önce bitmeli.
    - Abonelik paketleri sayfası, aylık kredi ve fiyat tablosu taslağı. Ardından ödeme ve fatura.
@@ -89,11 +89,11 @@ Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'
 | 3. adım | #14, #316, #317, #318, #319, #320, #321, #322, #323, #325 |
 | 4. adım | #16, #351, #352, #353, #354, #355, #356, #357 |
 | 5. adım | #344, #345, #346 |
-| 6. adım | #239, #240, #241, #242, #243, #250, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358, #412, #754, #800, #804, #902, #903, #904, #933, #934 |
+| 6. adım | #239, #240, #241, #242, #243, #250, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358, #412, #800, #804, #902, #903, #904, #933, #934, #937, #938, #939 |
 | 7. adım | #305, #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452 |
 | Sunucu hazır olunca | #326, #327, #328, #341, #342, #451 |
 | Alan adı belli olunca | #331 |
-| Diğer anahtarlar gelince | #244, #245, #246 |
+| Diğer anahtarlar gelince | #244, #245, #246, #754 |
 
 ### Panelin menüleri
 
