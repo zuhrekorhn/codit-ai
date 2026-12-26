@@ -11,6 +11,7 @@ import { CAPABILITIES, isKnownCapability } from "@/lib/model-form";
 import { effortText, KIND_TEXT, PROVIDER_TEXT } from "@/lib/model-text";
 import { longPriceText, shortPriceText, usdText } from "@/lib/price-text";
 import { ruleName } from "@/lib/rule-text";
+import { thinkingNote } from "@/lib/thinking-text";
 import { timeText } from "@/lib/time-text";
 
 import { Card } from "./card";
@@ -42,7 +43,17 @@ export function ModelDetails({ model, prices }: Props) {
               <Figure name={FIELD_TEXT.reasoning_effort.label}>
                 {effortText(model.reasoning_effort)}
               </Figure>
+              {model.thinking && (
+                <Figure name="Bir cevapta ortalama düşünme">
+                  {model.thinking.average_tokens === null
+                    ? "Henüz bilinmiyor"
+                    : tokens(model.thinking.average_tokens)}
+                </Figure>
+              )}
             </Figures>
+          )}
+          {model.thinking && (
+            <p className="text-muted-foreground">{thinkingNote(model.thinking)}</p>
           )}
           {model.capabilities.length > 0 ? (
             <Tags names={model.capabilities.map(capabilityText)} />

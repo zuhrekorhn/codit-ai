@@ -1265,6 +1265,8 @@ export interface components {
             context_window: number | null;
             max_output_tokens: number | null;
             reasoning_effort: components["schemas"]["ReasoningEffort"] | null;
+            /** @description Modelin şu anki düşünme ayarındaki ortalaması. Ayar none ya da null ise null olur. */
+            thinking: components["schemas"]["ThinkingAverage"] | null;
             /** @enum {string} */
             status: "test" | "active" | "inactive";
             current_price: components["schemas"]["Price"];
@@ -1282,6 +1284,13 @@ export interface components {
             deactivated_at: string | null;
             /** @description Model sağlayıcısının bütün modelleriyle birlikte kapatıldıysa true. Yalnızca pasif modelde true olur. Model tek başına açılınca ya da kapatılınca false olur. */
             closed_with_provider: boolean;
+        };
+        /** @description Modelin bir cevapta ortalama kaç token düşündüğü (#412). Yarıda kalan cevabın düşünmesi bu ortalamayla tahmin edilir. Ortalama önce son 30 günün biten cevaplarından, orada 20 cevap yoksa bütün günlerden, o da yetmezse soru setinin cevaplarından alınır. */
+        ThinkingAverage: {
+            /** @description 20 cevap birikene kadar null. O sırada yarıda kalan cevabın düşünmesine tutar yazılmaz ve cevap cost_unknown notunu alır. */
+            average_tokens: number | null;
+            /** @description Ortalamanın alındığı cevap sayısı. Ortalama yoksa şimdiye kadar sohbette sayılan cevap. */
+            answer_count: number;
         };
         /** @description Görselin bir oran ve kalitesi için sağlayıcıya gönderilen boyut ve görselin token sayısı. OpenAI görselin token'ını boyut ve kaliteye göre sabit sayıyor (#350), tutar bu sayıdan hesaplanır. Kare görselde genişlik ile yükseklik eşittir, yatayda genişlik, dikeyde yükseklik büyüktür. Genişte genişlik, uzunda yükseklik en az iki kattır. */
         ImageOption: {

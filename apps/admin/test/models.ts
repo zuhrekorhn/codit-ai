@@ -56,6 +56,7 @@ export function model(changes: Partial<AdminModel> = {}): AdminModel {
     context_window: 128_000,
     max_output_tokens: 4_096,
     reasoning_effort: null,
+    thinking: null,
     status: "active",
     current_price: price(),
     used_in_rules: [],
