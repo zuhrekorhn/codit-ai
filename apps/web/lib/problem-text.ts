@@ -99,7 +99,7 @@ export function ratingFailedText(code: string) {
 }
 
 // Yeniden üretme başarısız oldu ve önceki cevap ekranda kaldı.
-export function regenerateFailedText(code: string) {
+export function regenerateFailedText(code: string, isModelPicked = false) {
   const isSameText = [
     "unauthenticated",
     "context_too_long",
@@ -115,10 +115,19 @@ export function regenerateFailedText(code: string) {
   if (code === "cannot_regenerate" || code === "answer_in_progress") {
     return "Bu sohbet başka bir yerde devam etmiş. Sayfayı yenileyip yeniden dene.";
   }
-  return "Yeni cevap tamamlanamadı, önceki cevabın duruyor.";
+  const text = "Yeni cevap tamamlanamadı, önceki cevabın duruyor.";
+  return isModelPicked && MODEL_FAILED.includes(code) ? `${text} ${PICK_ANOTHER}` : text;
 }
 
-export function failedText(code: string) {
+// Model cevap veremedi. Elle seçilen modelde yedeğe geçilmez, başka modeli kullanıcı seçer.
+const MODEL_FAILED = ["provider_error", "timeout"];
+const PICK_ANOTHER = "Mesaj kutusundan başka bir model seçip yeniden deneyebilirsin.";
+
+// isModelPicked: hiç metin yazmadan hata veren modeli kullanıcı kendisi seçti.
+export function failedText(code: string, isModelPicked = false) {
+  if (isModelPicked && MODEL_FAILED.includes(code)) {
+    return `Seçtiğin model cevap veremedi. ${PICK_ANOTHER}`;
+  }
   return FAILED[code] ?? "Cevap tamamlanamadı. Sorunu biraz sonra yeniden sorabilirsin.";
 }
 
