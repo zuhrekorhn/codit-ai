@@ -155,6 +155,12 @@ model_list:
       model: openai/fake-cut
       api_base: http://fake-provider:9000/v1
       api_key: yok
+  # Hiçbir şey göndermeyen model. Katalogda yoktur, denemek için panelden eklerim.
+  - model_name: fake-silent
+    litellm_params:
+      model: openai/fake-silent
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
   # Aynı adla iki sahte hesap. LiteLLM istekleri ikisine dağıtır. Birinin ilk hesabı hep 429,
   # diğerininki hep 503 döner, ikinci hesaplar sağlamdır. Yük dengelemeyi bunlarla deniyorum
   # (scripts/account_pair_check.py).

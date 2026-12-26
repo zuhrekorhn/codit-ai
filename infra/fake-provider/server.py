@@ -7,6 +7,7 @@ Ek paket istemez. Log'a yalnızca modelin adını ve sonucu yazar, mesajın içe
     fake-slow   40 saniye boyunca yarım saniyede bir kelime gönderir
     fake-error  hiç başlamadan 503 döner
     fake-cut    birkaç kelimeden sonra bağlantıyı kapatır
+    fake-silent hiçbir şey göndermeden bekler; aramalı istekte önce cevabın açıldığını söyler
 
 Aynı betik birden çok sağlayıcı hesabı gibi de davranır. Hesabı adresin ilk parçası söyler,
 hangi model istenirse istensin sonuç hesaba göre değişir:
@@ -50,6 +51,7 @@ BROKEN_ACCOUNTS = {"busy": 429, "down": 503}
 STEADY_DELAY_SECONDS = 1.0
 SLOW_IMAGE_SECONDS = 40.0
 HANG_IMAGE_SECONDS = 600.0
+SILENT_SECONDS = 600.0
 # Hata gövdeleri OpenAI'ınkiyle aynı biçimde. LiteLLM türü (type) olduğu gibi iletir, red bu
 # türden tanınır (#350). Mesaj OpenAI'ın metnine benzer, isteğin metnini taşımaz.
 FAIL_BODY = {"message": "this fake always fails"}
@@ -131,6 +133,8 @@ class Handler(BaseHTTPRequestHandler):
             result = self._stream(model, words=1)
         elif model == "fake-error":
             result = self._fail(503)
+        elif model == "fake-silent":
+            result = self._stay_silent()
         else:
             result = self._stream(model, words=WORDS)
         # Hesapsız adres /v1 ile başlar.
@@ -172,6 +176,16 @@ class Handler(BaseHTTPRequestHandler):
         self._head(status, "application/json")
         self.wfile.write(json.dumps({"error": error}).encode())
         return "failed"
+
+    def _stay_silent(self) -> str:
+        """OpenAI aramalı cevapta ilk olayı hemen gönderir, model ondan sonra düşünür."""
+        if self.path.endswith("/responses"):
+            self._head(200, "text/event-stream")
+            opened = {"id": "fake", "object": "response", "status": "in_progress", "output": []}
+            event = {"type": "response.created", "sequence_number": 0, "response": opened}
+            self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
+        time.sleep(SILENT_SECONDS)
+        return "silent"
 
     def _stream(self, model: str, words: int) -> str:
         self._head(200, "text/event-stream")

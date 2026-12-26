@@ -205,6 +205,7 @@ def create_app(
         litellm,
         live_prompt,
         key_chooser,
+        fallback_silence_seconds=settings.fallback_silence_seconds,
     )
     app.include_router(completion_router(create_completion))
     app.include_router(cancel_router(CancelCompletion(cancellations)))

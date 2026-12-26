@@ -18,6 +18,7 @@ class ModelGateway(Protocol):
         reasoning_effort: ReasoningEffort | None,
         max_searches: int = 0,
         cache_prompt: bool = False,
+        first_silence: float | None = None,
     ) -> AsyncGenerator[StreamPart]:
         """Cevabı parça parça verir. Son parça her zaman Finished olur.
 
@@ -30,6 +31,9 @@ class ModelGateway(Protocol):
         cache_prompt True ise sağlayıcıya girişin nereye kadar önbelleğe yazılacağı söylenir. Sohbet
         sürerken sonraki istek aynı metni ucuza okur. Tek seferlik istekte açılmaz, yazmak boşuna
         ücretli olurdu. Aramalı istekte etkisi yoktur.
+
+        first_silence, ilk parçaya kadar model kaç saniye hiçbir şey göndermezse vazgeçileceğini
+        söyler. Düşünürken gönderdikleri de sayılır. None ise geçidin kendi sınırı geçerlidir.
 
         Başka türlü biten cevap ProviderError fırlatır. Çağıran akışı contextlib.aclosing ile
         açar. Yarıda bırakılan akış o zaman hemen kapanır ve sağlayıcı boşuna yazmaz.

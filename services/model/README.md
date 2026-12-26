@@ -336,7 +336,12 @@ Bağlantı kopunca cevabı üreten görev iptal edilir ve içindeki yazma yarıd
 
 Uç `404` dönerse harcama 0 değildir, bilinmiyordur. Redis'e yazılamazsa cevap durmaz ve log'a `spending.not_saved` düşer.
 
-Model 60 saniye hiçbir şey göndermezse cevap vermiyor sayılır. Süre `MODEL_SILENCE_TIMEOUT_SECONDS` ayarından değişir.
+Model hiçbir şey göndermezse cevap vermiyor sayılır. Kuralları şunlar (#944):
+
+- Sırada denenecek başka model varsa ilk metne kadar 30 saniye beklerim, sonra yedeğe geçerim (`MODEL_FALLBACK_SILENCE_SECONDS`). Elle seçilen modelde, yedeğin kendisinde ve cevap yazılmaya başladıktan sonra süre 60 saniyedir (`MODEL_SILENCE_TIMEOUT_SECONDS`). Birinci süre ikinciden uzunsa servis açılmaz.
+- Süreyi gelen veriye göre ölçüyorum. Düşünürken satır gönderen model metin yazmasa da susmuş sayılmaz.
+- 30 saniyeyi kendi kayıtlarımdan seçtim (26 Aralık 2026). 20.000 tokendan uzun 712 istekten yalnızca üçünde ilk metin 30 saniyeden geç geldi, en uzunu 44 saniyeydi. Böyle bir istekte cevabı yedek yazar, ilk modelin tutarını platform öder.
+- Üst üste beş kez susan modele 30 saniye boyunca istek gitmez, sonra tek bir istekle yeniden denerim. Bağlantıyı açıp susan model de buna girer. Elle ve otomatik seçim aynı sayacı paylaşır. Otomatik seçimde susan model bu yüzden elle seçene de kısa süre kapalı kalabilir.
 
 `chat` bağlantıyı keserse sağlayıcıya giden çağrı da hemen kesilir. Bunu `fake-slow` ile denedim.
 

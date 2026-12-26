@@ -13,7 +13,12 @@ from contextlib import aclosing
 from typing import Any
 
 import httpx2
-from codit_platform.http_client import CircuitOpenError, ServiceClient, ServiceUnavailableError
+from codit_platform.http_client import (
+    CircuitOpenError,
+    FirstData,
+    ServiceClient,
+    ServiceUnavailableError,
+)
 from pydantic import BaseModel, ValidationError
 
 from model_service.adapters.litellm_responses import (
@@ -23,7 +28,7 @@ from model_service.adapters.litellm_responses import (
     responses_body,
     responses_parts,
 )
-from model_service.adapters.sse_lines import sse_data
+from model_service.adapters.sse_lines import SilenceLimit, sse_data
 from model_service.domain.completion import (
     Finished,
     FinishReason,
@@ -193,6 +198,7 @@ class LiteLLMGateway:
         reasoning_effort: ReasoningEffort | None,
         max_searches: int = 0,
         cache_prompt: bool = False,
+        first_silence: float | None = None,
     ) -> AsyncGenerator[StreamPart]:
         settings = (model, system_prompt, messages, max_output_tokens, reasoning_effort)
         if max_searches:
@@ -202,7 +208,7 @@ class LiteLLMGateway:
             path, read = CHAT_PATH, _chat_parts
             body = chat_body(*settings, cache_prompt=cache_prompt)
         # Çağıran akışı yarıda bırakırsa içerideki istek de hemen kapanır.
-        async with aclosing(self._parts(model, path, body, read)) as parts:
+        async with aclosing(self._parts(model, path, body, read, first_silence)) as parts:
             async for part in parts:
                 yield part
 
@@ -235,13 +241,19 @@ class LiteLLMGateway:
         model: str,
         path: str,
         body: dict[str, Any],
-        read: Callable[[httpx2.Response], AsyncIterator[StreamPart]],
+        read: Callable[[AsyncIterator[bytes]], AsyncIterator[StreamPart]],
+        first_silence: float | None = None,
     ) -> AsyncGenerator[StreamPart]:
+        limit, first_data = SilenceLimit(first_silence), FirstData()
         try:
-            async with self._client(model).stream("POST", path, json=body) as response:
+            async with self._client(model).stream(
+                "POST", path, json=body, open_timeout=first_silence, first_data=first_data
+            ) as response:
                 if response.status_code != 200:
                     raise _status_error(response.status_code)
-                async for part in read(response):
+                async for part in read(sse_data(response, limit)):
+                    limit.lift()
+                    first_data.arrived()
                     yield part
                     if isinstance(part, Finished):
                         return
@@ -342,10 +354,10 @@ def network_error(error: BaseException) -> ProviderError:
     return ProviderError(type(error).__name__, kind, may_be_billed=not not_sent)
 
 
-async def _chat_parts(response: httpx2.Response) -> AsyncIterator[StreamPart]:
+async def _chat_parts(lines: AsyncIterator[bytes]) -> AsyncIterator[StreamPart]:
     finish_reason: str | None = None
     usage: TokenUsage | None = None
-    async for chunk in _chunks(response):
+    async for chunk in _chunks(lines):
         if chunk.usage is not None:
             usage = chunk.usage.to_domain()
         for choice in chunk.choices:
@@ -356,8 +368,8 @@ async def _chat_parts(response: httpx2.Response) -> AsyncIterator[StreamPart]:
         yield Finished(_FINISH_REASONS.get(finish_reason, "stop"), usage)
 
 
-async def _chunks(response: httpx2.Response) -> AsyncIterator[_Chunk]:
-    async for data in sse_data(response):
+async def _chunks(lines: AsyncIterator[bytes]) -> AsyncIterator[_Chunk]:
+    async for data in lines:
         try:
             chunk = _Chunk.model_validate_json(data)
         except ValidationError:

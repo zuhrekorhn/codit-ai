@@ -1,10 +1,11 @@
 """model servisinin ayarları."""
 
 from pathlib import Path
+from typing import Self
 
 from codit_platform.config import KeycloakSettings, PlatformSettings
 from codit_platform.db import MAX_CONNECTIONS
-from pydantic import AnyHttpUrl, Field, SecretStr
+from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
 
 
 class ModelSettings(PlatformSettings):
@@ -54,6 +55,10 @@ class ModelApiSettings(ModelSettings, KeycloakSettings):
     silence_timeout_seconds: float = Field(
         default=60.0, gt=0, validation_alias="MODEL_SILENCE_TIMEOUT_SECONDS"
     )
+    # Sırada başka model varsa ilk metne kadar bu kadar beklenir.
+    fallback_silence_seconds: float = Field(
+        default=30.0, gt=0, validation_alias="MODEL_FALLBACK_SILENCE_SECONDS"
+    )
     # Bu sürecin veritabanına açacağı en fazla bağlantı.
     db_max_connections: int = Field(
         default=MAX_CONNECTIONS, gt=0, validation_alias="MODEL_DB_MAX_CONNECTIONS"
@@ -63,3 +68,11 @@ class ModelApiSettings(ModelSettings, KeycloakSettings):
     eval_monthly_limit: int = Field(
         default=1_000_000_000, ge=0, validation_alias="MODEL_EVAL_MONTHLY_LIMIT"
     )
+
+    @model_validator(mode="after")
+    def _fallback_comes_first(self) -> Self:
+        if self.fallback_silence_seconds > self.silence_timeout_seconds:
+            raise ValueError(
+                "MODEL_FALLBACK_SILENCE_SECONDS, MODEL_SILENCE_TIMEOUT_SECONDS'tan uzun olamaz"
+            )
+        return self

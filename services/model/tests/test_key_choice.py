@@ -163,6 +163,7 @@ class _Gateway:
         reasoning_effort: ReasoningEffort | None,
         max_searches: int = 0,
         cache_prompt: bool = False,
+        first_silence: float | None = None,
     ) -> AsyncGenerator[StreamPart]:
         self.calls.append(model)
         for part in self._scripts.pop(0):
