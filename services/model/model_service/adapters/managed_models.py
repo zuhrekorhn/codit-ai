@@ -19,6 +19,7 @@ from model_service.adapters.tables import (
     models,
     routing_rules,
 )
+from model_service.adapters.thinking_counts import average_thinking, thinking_answers
 from model_service.domain.image_options import ASPECTS, QUALITIES, ImageOption
 from model_service.domain.managed_model import (
     Actor,
@@ -30,6 +31,7 @@ from model_service.domain.managed_model import (
     Price,
     PriceAmounts,
     Provider,
+    ThinkingAverage,
 )
 from model_service.domain.price_history import PriceExistsError
 from model_service.domain.provider_change import ProviderChange
@@ -221,7 +223,13 @@ async def _load_one(session: AsyncSession, model_id: uuid.UUID) -> ManagedModel:
 
 
 async def _load(session: AsyncSession, *filters: ColumnElement[bool]) -> list[ManagedModel]:
-    rows = (await session.execute(select(models).where(*filters).order_by(models.c.code))).all()
+    rows = (
+        await session.execute(
+            select(models, average_thinking(), thinking_answers())
+            .where(*filters)
+            .order_by(models.c.code)
+        )
+    ).all()
     ids = [row.id for row in rows]
     prices = await _current_prices(session, ids)
     rules = await _rules(session)
@@ -321,6 +329,9 @@ def _model(
         context_window=row.context_window,
         max_output_tokens=row.max_output_tokens,
         reasoning_effort=row.reasoning_effort,
+        thinking=None
+        if row.reasoning_effort in (None, "none")
+        else ThinkingAverage(row.average_thinking, row.thinking_answers),
         status=row.status,
         current_price=price,
         used_in_rules=used_in_rules,

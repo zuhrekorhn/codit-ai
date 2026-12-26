@@ -205,6 +205,13 @@ class ImageOptionsBody(BaseModel):
     image_options: list[ImageOptionBody] = Field(max_length=len(ASPECTS) * len(QUALITIES))
 
 
+class ThinkingAverageBody(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    average_tokens: int | None
+    answer_count: int
+
+
 class AdminModelBody(BaseModel):
     id: uuid.UUID
     code: str
@@ -217,6 +224,7 @@ class AdminModelBody(BaseModel):
     context_window: int | None
     max_output_tokens: int | None
     reasoning_effort: ReasoningEffort | None
+    thinking: ThinkingAverageBody | None
     status: ModelStatus
     current_price: PriceBody
     used_in_rules: list[str]

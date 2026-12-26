@@ -79,6 +79,7 @@ def test_model_fiyati_ve_kurallariyla_okunur(admin_client: TestClient) -> None:
         "context_window": 128000,
         "max_output_tokens": 4096,
         "reasoning_effort": None,
+        "thinking": None,
         "status": "active",
         "current_price": {
             "id": str(FAKE_PRICE_ID),

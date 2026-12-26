@@ -17,6 +17,7 @@ from sqlalchemy import create_engine as create_sync_engine
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from model_service.adapters.catalog import SqlCatalog
+from model_service.adapters.managed_models import SqlManagedModels
 from model_service.adapters.tables import (
     eval_answers,
     eval_runs,
@@ -27,6 +28,7 @@ from model_service.adapters.tables import (
     thinking_daily,
 )
 from model_service.adapters.thinking_counts import SqlThinkingCounts
+from model_service.domain.managed_model import ThinkingAverage
 from model_service.ports.thinking_counts import ThinkingCountsUnavailableError
 from model_service.seed import FAKE_MODEL_ID, seed
 
@@ -192,6 +194,39 @@ async def test_sinavda_bildirilmeyen_dusunme_sayilmaz(engine: AsyncEngine) -> No
         )
 
     assert await _average(engine) is None
+
+
+async def _shown(engine: AsyncEngine) -> ThinkingAverage | None:
+    return (await SqlManagedModels(engine).get(FAKE_MODEL_ID)).thinking
+
+
+async def test_panel_ortalamayi_alindigi_cevap_sayisiyla_gosterir(engine: AsyncEngine) -> None:
+    assert await _shown(engine) == ThinkingAverage(None, 0)
+
+    await _day(engine, 19, 1_900)
+    assert await _shown(engine) == ThinkingAverage(None, 19)
+
+    await _eval(engine, 25, 30)
+    assert await _shown(engine) == ThinkingAverage(30, 25)
+
+    # Eski günle birlikte 20'yi geçer, soru setine artık bakılmaz.
+    await _day(engine, 1, 300, days_ago=40)
+    assert await _shown(engine) == ThinkingAverage(110, 20)
+
+    await _day(engine, 5, 100, days_ago=1)
+    assert await _shown(engine) == ThinkingAverage(83, 24)
+
+
+@pytest.mark.parametrize("effort", ["none", None])
+async def test_dusunmeyen_modelin_ortalamasi_gosterilmez(
+    engine: AsyncEngine, effort: str | None
+) -> None:
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(models).where(models.c.id == FAKE_MODEL_ID).values(reasoning_effort=effort)
+        )
+
+    assert await _shown(engine) is None
 
 
 @pytest.fixture

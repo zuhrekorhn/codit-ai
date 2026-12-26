@@ -137,6 +137,14 @@ def search_fits(
 
 
 @dataclass(frozen=True)
+class ThinkingAverage:
+    """Modelin bugünkü ayarında bir cevaptaki düşünmesi. Yeterli cevap yoksa ortalama None."""
+
+    average_tokens: int | None
+    answer_count: int
+
+
+@dataclass(frozen=True)
 class NewModel:
     """Admin'in eklemek istediği model ve ilk fiyatı."""
 
@@ -215,6 +223,8 @@ class ManagedModel:
     context_window: int | None
     max_output_tokens: int | None
     reasoning_effort: ReasoningEffort | None
+    # Düşünmesi kapalı ya da ayarı boş modelde None.
+    thinking: ThinkingAverage | None
     status: ModelStatus
     current_price: Price
     # Modelin birinci tercih ya da yedek olduğu kuralların görev türleri.

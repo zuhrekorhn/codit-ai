@@ -281,6 +281,8 @@ Ortalama düşünme, aynı modelin aynı ayarda bir cevapta harcadığı ortalam
 
 Yeterli demek en az 20 cevap demektir. Hiçbiri yetmezse düşünmeye tutar yazmıyorum, cevap `cost_unknown` notunu alıyor. Düşünme ayarı boşsa da öyle. Ayar `none` ise düşünme 0 sayılıyor.
 
+Ortalama panelde modelin sayfasında, kaç cevaptan hesaplandığıyla birlikte görünür. `GET /v1/admin/models/{model_id}` onu `thinking` alanında döner. Ortalama henüz oluşmadıysa sayfa kaç cevap sayıldığını ve bunun kayıtlara etkisini yazar.
+
 Sayıyı ayrı bir görev yazar, cevap onu beklemez (`application/thinking_records.py`). Yazılamazsa log'a `thinking.not_saved` düşer ve o cevap ortalamaya girmez.
 
 Bu tahminin bildiğim eksikleri var:

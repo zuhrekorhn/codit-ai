@@ -2204,7 +2204,7 @@ components:
     AdminModel:
       type: object
       description: Admin'in gördüğü model. Kullanıcının listesindeki ModelSummary'den fazlasını taşır.
-      required: [id, code, display_name, provider, gateway, gateway_model_name, kind, capabilities, context_window, max_output_tokens, reasoning_effort, status, current_price, used_in_rules, image_options, created_at, updated_at, activated_at, deactivated_at, closed_with_provider]
+      required: [id, code, display_name, provider, gateway, gateway_model_name, kind, capabilities, context_window, max_output_tokens, reasoning_effort, thinking, status, current_price, used_in_rules, image_options, created_at, updated_at, activated_at, deactivated_at, closed_with_provider]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -2218,6 +2218,10 @@ components:
         max_output_tokens: { type: [integer, "null"], minimum: 1 }
         reasoning_effort:
           anyOf: [{ $ref: "#/components/schemas/ReasoningEffort" }, { type: "null" }]
+        thinking:
+          anyOf: [{ $ref: "#/components/schemas/ThinkingAverage" }, { type: "null" }]
+          description: >
+            Modelin şu anki düşünme ayarındaki ortalaması. Ayar none ya da null ise null olur.
         status: { type: string, enum: [test, active, inactive] }
         current_price: { $ref: "#/components/schemas/Price" }
         used_in_rules:
@@ -2239,6 +2243,26 @@ components:
           description: >
             Model sağlayıcısının bütün modelleriyle birlikte kapatıldıysa true. Yalnızca pasif
             modelde true olur. Model tek başına açılınca ya da kapatılınca false olur.
+
+    ThinkingAverage:
+      type: object
+      description: >
+        Modelin bir cevapta ortalama kaç token düşündüğü (#412). Yarıda kalan cevabın düşünmesi
+        bu ortalamayla tahmin edilir. Ortalama önce son 30 günün biten cevaplarından, orada 20
+        cevap yoksa bütün günlerden, o da yetmezse soru setinin cevaplarından alınır.
+      required: [average_tokens, answer_count]
+      properties:
+        average_tokens:
+          type: [integer, "null"]
+          minimum: 0
+          description: >
+            20 cevap birikene kadar null. O sırada yarıda kalan cevabın düşünmesine tutar yazılmaz
+            ve cevap cost_unknown notunu alır.
+        answer_count:
+          type: integer
+          minimum: 0
+          description: >
+            Ortalamanın alındığı cevap sayısı. Ortalama yoksa şimdiye kadar sohbette sayılan cevap.
 
     ImageOption:
       type: object
