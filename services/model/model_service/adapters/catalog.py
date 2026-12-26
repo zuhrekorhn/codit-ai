@@ -8,6 +8,7 @@ from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from model_service.adapters.tables import model_prices, models, routing_rules
+from model_service.adapters.thinking_counts import average_thinking
 from model_service.domain.managed_model import VISION, WEB_SEARCH
 from model_service.domain.pricing import LongInputPrice, TokenPrice
 from model_service.domain.selection import CatalogModel, RoutingRule
@@ -47,7 +48,7 @@ async def _load(session: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UU
     )
     for row in price_rows:
         prices[row.model_id].append(_price(row))
-    rows = await session.execute(select(models).where(models.c.id.in_(ids)))
+    rows = await session.execute(select(models, average_thinking()).where(models.c.id.in_(ids)))
     return {
         row.id: CatalogModel(
             id=row.id,
@@ -61,6 +62,7 @@ async def _load(session: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UU
             prices=tuple(prices[row.id]),
             can_search=WEB_SEARCH in row.capabilities,
             has_vision=VISION in row.capabilities,
+            average_thinking=row.average_thinking,
         )
         for row in rows
     }

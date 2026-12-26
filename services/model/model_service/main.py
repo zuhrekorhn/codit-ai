@@ -41,6 +41,7 @@ from model_service.adapters.provider_key_names import SqlProviderKeyNames
 from model_service.adapters.spendings import RedisSpendings
 from model_service.adapters.system_prompts import SqlLivePrompt
 from model_service.adapters.tables import audit_logs
+from model_service.adapters.thinking_counts import SqlThinkingCounts
 from model_service.adapters.try_events import SqlRouteEvents, SqlSummaryEvents, SqlTryEvents
 from model_service.api.admin_eval_comparisons import admin_eval_comparisons_router
 from model_service.api.admin_eval_readings import admin_eval_readings_router
@@ -196,7 +197,14 @@ def create_app(
         )
     )
     create_completion = CreateCompletion(
-        catalog, claims, cancellations, spendings, litellm, live_prompt, key_chooser
+        catalog,
+        claims,
+        cancellations,
+        spendings,
+        SqlThinkingCounts(engine),
+        litellm,
+        live_prompt,
+        key_chooser,
     )
     app.include_router(completion_router(create_completion))
     app.include_router(cancel_router(CancelCompletion(cancellations)))

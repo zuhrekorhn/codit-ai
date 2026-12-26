@@ -16,6 +16,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -398,6 +399,18 @@ eval_answers = Table(
 
 # İki sınavın cevaplarının model adı gizliyken okunması (#715).
 # Panelden yapılan tek denemelerin tutarı. Aylık sınıra sayılsın diye tutulur.
+# Biten cevapların düşünmesi, gün gün toplanır. Yarıda kalan cevabın tahmini buradan gelir.
+thinking_daily = Table(
+    "tbl_thinking_daily",
+    metadata,
+    Column("model_id", UUID(as_uuid=True), ForeignKey("tbl_models.id"), primary_key=True),
+    Column("reasoning_effort", Text, primary_key=True),
+    Column("day", Date, primary_key=True),
+    Column("answer_count", Integer, nullable=False),
+    Column("thinking_tokens", BigInteger, nullable=False),
+    CheckConstraint("reasoning_effort IN ('low', 'medium')", name="reasoning_effort"),
+    CheckConstraint("answer_count > 0 AND thinking_tokens >= 0", name="counts"),
+)
 model_tries = Table(
     "tbl_model_tries",
     metadata,

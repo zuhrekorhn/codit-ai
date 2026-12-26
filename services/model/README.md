@@ -273,16 +273,22 @@ Son olaydaki `cost` cevabın kendi tutarıdır, kullanıcının kredisi ona gör
 | Cevap yarıda kaldı, durduruldu ya da sayısı gelmeden bitti | ortalama düşünme. Giriş ve metin zaten `cost`'tadır. |
 | Arama açık olan cevap sayısı gelmeden bitti | yukarıdakilere ek olarak arama aracının girişi (4.400 token), biten her aramanın getirdiği metin (4.000 token) ve bitmeyen aramanın ücreti |
 
-Ortalama düşünme, aynı modelin aynı ayarda bir cevapta harcadığı ortalama düşünme token'ıdır. Değerleri sınavda ölçtüm, `_AVERAGE_THINKING` tablosunda duruyorlar. Düşünen yeni bir modeli ya da ayarı kullanmaya başlayınca değerini bu tabloya ekliyorum. Tabloda olmayan modelin düşünmesine tutar yazmıyorum, cevap `cost_unknown` notunu alıyor. Düşünme ayarı boşsa da öyle.
+Ortalama düşünme, aynı modelin aynı ayarda bir cevapta harcadığı ortalama düşünme token'ıdır. Sohbette biten her cevabın düşünme sayısını `tbl_thinking_daily` tablosunda topluyorum, ortalama her istekte katalogla birlikte okunuyor (`adapters/thinking_counts.py`). Şu sırayla ilk yeterli olanı kullanıyorum:
 
-Tablodaki değeri gerçek cevaplarla `usage` veritabanındaki şu sorguyla karşılaştırırım:
+1. Son 30 günün cevapları, bugün dahil. Sağlayıcı modeli değiştirirse ortalama en geç bu sürede yenisine uyar.
+2. Bütün günlerin cevapları.
+3. Aynı modelin aynı ayarla ve aynı geçit adıyla çözdüğü soru setlerinin cevapları. Yeni eklediğim bir modelin ortalaması böylece kullanıcılara açılmadan önce oluşabilir.
 
-```sql
-SELECT model_id, reasoning_effort, count(*), avg(reasoning_tokens)
-FROM tbl_usage_records
-WHERE reasoning_tokens IS NOT NULL
-GROUP BY model_id, reasoning_effort;
-```
+Yeterli demek en az 20 cevap demektir. Hiçbiri yetmezse düşünmeye tutar yazmıyorum, cevap `cost_unknown` notunu alıyor. Düşünme ayarı boşsa da öyle. Ayar `none` ise düşünme 0 sayılıyor.
+
+Sayıyı ayrı bir görev yazar, cevap onu beklemez (`application/thinking_records.py`). Yazılamazsa log'a `thinking.not_saved` düşer ve o cevap ortalamaya girmez.
+
+Bu tahminin bildiğim eksikleri var:
+
+- Uzun düşünen cevap daha sık yarıda kalır ve yarıda kalan cevap sayılmaz. Ortalama bu yüzden gerçekten biraz düşük olabilir.
+- Arama yapan cevaplar da aynı ortalamaya girer, onlara ayrı bir ortalama tutmuyorum.
+- Terra'nın `medium` ayarını yalnızca 15 soruyla ölçmüştüm. Beş cevap daha birikene kadar düşünmesi bilinmiyor sayılır.
+- Düşünme sayısını göndermeyen bir sağlayıcının modelinde ortalama hiç oluşmaz. Claude, Gemini ve DeepSeek'i anahtarları olmadığı için denemedim, bunun işi #754.
 
 ### Web araması
 

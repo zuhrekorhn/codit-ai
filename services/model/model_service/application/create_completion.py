@@ -23,6 +23,7 @@ from model_service.application.cancel_completion import (
 )
 from model_service.application.choose_key import KeyChooser
 from model_service.application.completion_spending import SpendingRecord, SpendingRecords
+from model_service.application.thinking_records import ThinkingRecords
 from model_service.domain.completion import (
     CompletionDone,
     CompletionFailed,
@@ -31,7 +32,7 @@ from model_service.domain.completion import (
     ProviderError,
     TextChunk,
 )
-from model_service.domain.extra_cost import ExtraCost, average_thinking
+from model_service.domain.extra_cost import ExtraCost
 from model_service.domain.history import fitted
 from model_service.domain.key_choice import KEY_ERRORS, KeyRoute
 from model_service.domain.key_cost import KeyCost, KeyCosts
@@ -47,6 +48,7 @@ from model_service.domain.selection import (
 )
 from model_service.domain.spending import CompletionSpending
 from model_service.domain.system_prompt import SystemPrompt, with_search
+from model_service.domain.thinking import expected_thinking
 from model_service.domain.usage import (
     SearchSpending,
     TokenUsage,
@@ -69,6 +71,7 @@ from model_service.ports.claims import CompletionClaims
 from model_service.ports.model_gateway import ModelGateway
 from model_service.ports.spendings import CompletionSpendings
 from model_service.ports.system_prompts import LivePrompt
+from model_service.ports.thinking_counts import ThinkingCounts
 
 logger = logging.getLogger(__name__)
 
@@ -130,6 +133,8 @@ class _Candidate:
     gateway_model_name: str
     max_output_tokens: int
     reasoning_effort: ReasoningEffort | None
+    # Sayısı gelmeyen cevapta ne kadar düşündüğü varsayılır. None ise bilinmiyor.
+    thinking: int | None
     price: TokenPrice
     system_prompt: SystemPrompt
     max_searches: int
@@ -190,6 +195,7 @@ class CreateCompletion:
         claims: CompletionClaims,
         cancellations: CompletionCancellations,
         spendings: CompletionSpendings,
+        thinking: ThinkingCounts,
         gateway: ModelGateway,
         prompt: LivePrompt,
         keys: KeyChooser,
@@ -203,6 +209,7 @@ class CreateCompletion:
         self._claims = claims
         self._cancellations = cancellations
         self._records = SpendingRecords(spendings, spending_refresh_seconds)
+        self._thinking = ThinkingRecords(thinking)
         self._gateway = gateway
         self._prompt = prompt
         self._keys = keys
@@ -251,6 +258,7 @@ class CreateCompletion:
             self._keys,
             watch,
             self._records,
+            self._thinking,
             request,
             candidates,
             started,
@@ -259,8 +267,8 @@ class CreateCompletion:
         )
 
     async def close(self, seconds: float) -> None:
-        """Kapanışta çağrılır: kesilen cevapların son tutarının yazılmasını bekler."""
-        await self._records.close(seconds)
+        """Kapanışta çağrılır: süren yazmaları, ikisini birlikte, en çok bu kadar bekler."""
+        await asyncio.gather(self._records.close(seconds), self._thinking.close(seconds))
 
 
 def _price(model: CatalogModel, now: datetime) -> TokenPrice | None:
@@ -285,6 +293,7 @@ def _candidate(
         model.gateway_model_name,
         min(request.max_output_tokens, model.max_output_tokens or 0),
         model.reasoning_effort,
+        expected_thinking(model.reasoning_effort, model.average_thinking),
         price,
         with_search(prompt, now) if can_search else prompt,
         MAX_SEARCHES if can_search else 0,
@@ -328,6 +337,7 @@ class Completion:
         keys: KeyChooser,
         watch: CancellationWatch,
         records: SpendingRecords,
+        thinking: ThinkingRecords,
         request: CompletionRequest,
         candidates: Sequence[_Candidate],
         started: float,
@@ -338,6 +348,7 @@ class Completion:
         self._keys = keys
         self._watch = watch
         self._records = records
+        self._thinking = thinking
         self._request = request
         self._candidates = candidates
         self._started = started
@@ -471,6 +482,7 @@ class Completion:
             self._add_counted(candidate, usage)
         elif finished.reason != "cancelled":
             self._extra.add_reported(usage, candidate.reasoning_effort)
+        self._thinking.add(candidate.id, candidate.reasoning_effort, usage)
         cost = usage_cost(usage, candidate.price)
         self._compare_cost(candidate, cost, finished.gateway_cost)
         return CompletionDone(
@@ -521,7 +533,7 @@ class Completion:
     def _if_lost(self, candidate: _Candidate) -> CompletionSpending:
         """Servis şu an, bu denemenin ortasında çökerse kayıtta kalacak tahmin."""
         usage, price, limit = self._count(candidate), candidate.price, candidate.max_output_tokens
-        thinking = average_thinking(candidate.gateway_model_name, candidate.reasoning_effort)
+        thinking = candidate.thinking
         extra = self._extra.if_lost()
         if self._text:
             extra.add_counted(usage, price, thinking, limit)
@@ -562,19 +574,16 @@ class Completion:
 
     def _add_counted(self, candidate: _Candidate, usage: TokenUsage) -> None:
         """Sayıları tahmin edilen cevabın düşünmesini ek tutara yazar."""
-        thinking = average_thinking(candidate.gateway_model_name, candidate.reasoning_effort)
-        self._extra.add_counted(usage, candidate.price, thinking, candidate.max_output_tokens)
+        self._extra.add_counted(
+            usage, candidate.price, candidate.thinking, candidate.max_output_tokens
+        )
         self._add_search(self._extra, candidate, usage.input_tokens)
 
     def _add_silent_failure(self, candidate: _Candidate, *, may_think: bool) -> None:
         if self._text:
             # Metni gelen cevabın girişi cost'a yazılır, burada ikinci kez sayılmaz.
             return
-        thinking = (
-            average_thinking(candidate.gateway_model_name, candidate.reasoning_effort)
-            if may_think
-            else 0
-        )
+        thinking = candidate.thinking if may_think else 0
         input_tokens = self._count(candidate).input_tokens
         self._extra.add_silent_failure(
             input_tokens, candidate.price, thinking, candidate.max_output_tokens

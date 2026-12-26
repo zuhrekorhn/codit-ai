@@ -15,27 +15,6 @@ CostNote = Literal[
     "counted_text", "hidden_thinking", "no_usage_reported", "failed_attempt", "cost_unknown"
 ]
 
-# Biten bir cevabın ortalama düşünme token'ı. Değerler tr-general-v1 sınavından geldi: low 200'er,
-# medium 15 soruyla ölçüldü. Ortanca kullanılmaz, az sayıdaki uzun düşünmeyi yok sayar ve toplamı
-# düşük gösterirdi. Yeni bir modelin ya da ayarın değeri ölçülünce buraya eklenir.
-_AVERAGE_THINKING: dict[tuple[str, ReasoningEffort], int] = {
-    ("gpt-6-luna", "low"): 75,
-    ("gpt-6.1-terra", "low"): 38,
-    ("gpt-6.1-terra", "medium"): 236,
-    ("gpt-6.2-sol", "low"): 3,
-}
-
-
-def average_thinking(gateway_model_name: str, effort: ReasoningEffort | None) -> int | None:
-    """Modelin bu ayarda ortalama kaç token düşündüğü. Bilinmiyorsa None, tutar uydurulmaz."""
-    if effort == "none":
-        return 0
-    if effort is None:
-        # Sağlayıcının varsayılanı geçerlidir, modelin düşünüp düşünmediği bilinmez.
-        return None
-    # Aynı model geçitte "openai/" önekiyle de öneksiz de kayıtlı olabilir.
-    return _AVERAGE_THINKING.get((gateway_model_name.rpartition("/")[2], effort))
-
 
 class ExtraCost:
     """Tek bir cevabın ek tutarını ve notlarını denemeler bittikçe toplar."""
