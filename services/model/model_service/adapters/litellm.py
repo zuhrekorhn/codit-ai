@@ -192,6 +192,7 @@ class LiteLLMGateway:
         max_output_tokens: int,
         reasoning_effort: ReasoningEffort | None,
         max_searches: int = 0,
+        cache_prompt: bool = False,
     ) -> AsyncGenerator[StreamPart]:
         settings = (model, system_prompt, messages, max_output_tokens, reasoning_effort)
         if max_searches:
@@ -199,7 +200,7 @@ class LiteLLMGateway:
             body = responses_body(*settings, max_searches)
         else:
             path, read = CHAT_PATH, _chat_parts
-            body = _request_body(*settings)
+            body = chat_body(*settings, cache_prompt=cache_prompt)
         # Çağıran akışı yarıda bırakırsa içerideki istek de hemen kapanır.
         async with aclosing(self._parts(model, path, body, read)) as parts:
             async for part in parts:
@@ -214,7 +215,7 @@ class LiteLLMGateway:
         reasoning_effort: ReasoningEffort | None,
         schema: dict[str, Any],
     ) -> tuple[str, Finished]:
-        body = _request_body(model, system_prompt, messages, max_output_tokens, reasoning_effort)
+        body = chat_body(model, system_prompt, messages, max_output_tokens, reasoning_effort)
         body["response_format"] = {
             "type": "json_schema",
             "json_schema": {"name": "answer", "strict": True, "schema": schema},
@@ -275,29 +276,47 @@ class LiteLLMGateway:
         return client
 
 
-def _request_body(
+def chat_body(
     model: str,
     system_prompt: str,
     messages: Sequence[ChatMessage],
     max_output_tokens: int,
     reasoning_effort: ReasoningEffort | None,
+    *,
+    cache_prompt: bool = False,
 ) -> dict[str, Any]:
+    """Aramasız isteğin gövdesi. scripts/litellm_claude_check.py de bunu gönderir."""
+    sent: list[dict[str, Any]] = [
+        {"role": "system", "content": system_prompt},
+        *({"role": message.role, "content": _content(message)} for message in messages),
+    ]
+    if cache_prompt:
+        # Sistem promptu bütün sohbetlerde, son mesaja kadarki geçmiş bu sohbette aynıdır.
+        for item in (sent[0], sent[-1]):
+            item["content"] = _marked(item["content"])
     body: dict[str, Any] = {
         "model": model,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            *({"role": message.role, "content": _content(message)} for message in messages),
-        ],
+        "messages": sent,
         "max_tokens": max_output_tokens,
         "stream": True,
         "stream_options": {"include_usage": True},
-        # false gönderilmezse OpenAI cevabı kendinde saklayabilir.
+        # false gönderilmezse OpenAI cevabı kendinde saklayabilir. Alanı tanımayan firmaların
+        # satırlarında LiteLLM onu çıkarır (infra/litellm/config.yaml).
         "store": False,
     }
     # Boş ayar null olarak da gönderilmez, o zaman sağlayıcının varsayılanı geçerli olur.
     if reasoning_effort is not None:
         body["reasoning_effort"] = reasoning_effort
     return body
+
+
+def _marked(content: str | list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Önbelleğe bu mesajın sonuna kadar yazılsın diye son parçayı işaretler.
+
+    İşaret mesajın kendisine konsaydı LiteLLM (v1.114.2) onu görselli mesajda sessizce atardı.
+    """
+    parts = [{"type": "text", "text": content}] if isinstance(content, str) else content
+    return [*parts[:-1], parts[-1] | {"cache_control": {"type": "ephemeral"}}]
 
 
 def _content(message: ChatMessage) -> str | list[dict[str, Any]]:

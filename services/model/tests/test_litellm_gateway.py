@@ -8,6 +8,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator, Sequence
 from contextlib import aclosing
+from typing import Any
 
 import httpx2
 import pytest
@@ -97,6 +98,37 @@ async def test_gorsel_metinden_once_ve_yuksek_ayrintiyla_gider() -> None:
         {"type": "text", "text": "Bu ne?"},
     ]
     assert wordless["content"] == [{"type": "image_url", "image_url": image}]
+
+
+MARK = {"cache_control": {"type": "ephemeral"}}
+
+
+async def _marked_messages(messages: Sequence[ChatMessage]) -> list[dict[str, Any]]:
+    litellm = FakeLiteLLM(m=Body(_sse(STOP, USAGE, DONE)))
+    stream = litellm.gateway().stream("m", "Kısa yaz.", messages, 100, None, 0, cache_prompt=True)
+    async with aclosing(stream):
+        [part async for part in stream]
+    sent: list[dict[str, Any]] = json.loads(litellm.requests[0].content)["messages"]
+    return sent
+
+
+async def test_onbellek_isareti_sistem_promptuna_ve_son_mesaja_konur() -> None:
+    assert await _marked_messages(MESSAGES) == [
+        {"role": "system", "content": [{"type": "text", "text": "Kısa yaz.", **MARK}]},
+        {"role": "user", "content": "Selam"},
+        {"role": "assistant", "content": [{"type": "text", "text": "Merhaba", **MARK}]},
+    ]
+
+
+@pytest.mark.parametrize("text", ["Bu ne?", ""], ids=["metinli", "metinsiz"])
+async def test_gorselli_mesajda_isaret_son_parcadadir(text: str) -> None:
+    photo = InputImage(640, 480, "image/jpeg", "QUJD")
+
+    *_, last = await _marked_messages([ChatMessage("user", text, (photo,))])
+
+    *others, final = last["content"]
+    assert final["cache_control"] == MARK["cache_control"]
+    assert not any("cache_control" in part for part in others)
 
 
 async def _answer(*parts: bytes | Exception) -> Sequence[StreamPart]:

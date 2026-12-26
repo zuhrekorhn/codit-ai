@@ -17,6 +17,7 @@ class ModelGateway(Protocol):
         max_output_tokens: int,
         reasoning_effort: ReasoningEffort | None,
         max_searches: int = 0,
+        cache_prompt: bool = False,
     ) -> AsyncGenerator[StreamPart]:
         """Cevabı parça parça verir. Son parça her zaman Finished olur.
 
@@ -25,6 +26,10 @@ class ModelGateway(Protocol):
         max_searches 0'dan büyükse model internette arayabilir, en çok bu kadar arama yapar.
         O zaman metnin arasında SearchStep ve WebSource parçaları da gelir. Aynı kaynak birden
         çok kez gelebilir.
+
+        cache_prompt True ise sağlayıcıya girişin nereye kadar önbelleğe yazılacağı söylenir. Sohbet
+        sürerken sonraki istek aynı metni ucuza okur. Tek seferlik istekte açılmaz, yazmak boşuna
+        ücretli olurdu. Aramalı istekte etkisi yoktur.
 
         Başka türlü biten cevap ProviderError fırlatır. Çağıran akışı contextlib.aclosing ile
         açar. Yarıda bırakılan akış o zaman hemen kapanır ve sağlayıcı boşuna yazmaz.

@@ -72,6 +72,14 @@ def test_anahtar_yalnizca_resmi_adrese_gider(row: dict[str, Any]) -> None:
     assert "api_key" not in row
 
 
+@pytest.mark.parametrize("row", _real_models(), ids=lambda row: row["litellm_credential_name"])
+def test_store_yalnizca_onu_tanimayan_firmalarda_cikarilir(row: dict[str, Any]) -> None:
+    # OpenAI'da çıkarılsaydı cevaplar orada saklanabilirdi.
+    refuses = row["litellm_credential_name"].startswith(("anthropic", "google"))
+
+    assert row.get("additional_drop_params") == (["store"] if refuses else None)
+
+
 @pytest.mark.parametrize("name", ["compose.yaml", "infra/load-test/compose.yaml", ".env.example"])
 def test_saglayici_anahtari_ortam_degiskeni_olarak_verilmez(name: str) -> None:
     # Verilirse panelden kaldırılan sağlayıcı bu anahtarla çalışmaya devam eder.

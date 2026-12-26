@@ -370,6 +370,7 @@ def test_yonetici_olmayan_goremez(
 
 
 THINKS = {"supports_reasoning": True}
+ADAPTIVE = THINKS | {"supports_adaptive_thinking": True}
 
 
 @pytest.mark.parametrize(
@@ -381,8 +382,10 @@ THINKS = {"supports_reasoning": True}
         ("openai", THINKS | {"supports_low_reasoning_effort": False}, ["medium"]),
         ("openai", THINKS | {"reasoning_effort_levels": ["high"]}, []),
         ("openai", THINKS | {"reasoning_effort_levels": ["medium"]}, ["medium"]),
-        ("anthropic", THINKS, ["none", "low", "medium"]),
-        ("anthropic", THINKS | {"thinking_always_on": True}, ["low", "medium"]),
+        ("anthropic", ADAPTIVE, ["none", "low", "medium"]),
+        ("anthropic", ADAPTIVE | {"thinking_always_on": True}, ["low", "medium"]),
+        # Claude 4.5: düşünmeye ayırdığı pay kısa cevabın sınırına sığmıyor.
+        ("anthropic", THINKS, ["none"]),
         ("gemini", THINKS, ["low", "medium"]),
         ("deepseek", THINKS, ["none", "low"]),
         ("openai", {"mode": "image_generation"}, []),

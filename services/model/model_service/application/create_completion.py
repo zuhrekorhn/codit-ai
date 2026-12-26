@@ -43,6 +43,7 @@ from model_service.domain.selection import (
     CatalogModel,
     ReasoningEffort,
     RoutingUnavailableError,
+    marks_cache,
     searches,
     sees,
 )
@@ -138,6 +139,7 @@ class _Candidate:
     price: TokenPrice
     system_prompt: SystemPrompt
     max_searches: int
+    cache_prompt: bool
     messages: Sequence[ChatMessage]
     # Denenecek anahtarlar, sırasıyla. Boş olmaz.
     routes: tuple[KeyRoute, ...]
@@ -297,6 +299,7 @@ def _candidate(
         price,
         with_search(prompt, now) if can_search else prompt,
         MAX_SEARCHES if can_search else 0,
+        marks_cache(model, price),
         readable(request.messages, can_see=sees(model)),
         routes,
     )
@@ -458,6 +461,7 @@ class Completion:
             candidate.max_output_tokens,
             candidate.reasoning_effort,
             candidate.max_searches,
+            candidate.cache_prompt,
         )
         async with aclosing(stream):
             while True:

@@ -2516,6 +2516,7 @@ components:
           items: { $ref: "#/components/schemas/ReasoningEffort" }
           description: >
             Modelin kabul ettiği düşünme ayarları. Listede modelin bilgisi yoksa hepsi döner.
+            Claude 4.5 modellerinde yalnızca none döner, düşünürlerse kısa cevaplı isteği reddediyorlar.
             Boşsa model bu ayarların hiçbirini kabul etmez.
         max_input_tokens: { type: [integer, "null"], description: Sağlayıcının üst sınırı. }
         max_output_tokens: { type: [integer, "null"], description: Sağlayıcının üst sınırı. }

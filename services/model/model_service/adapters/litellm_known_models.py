@@ -240,6 +240,10 @@ def _efforts(entry: _Entry, kind: KnownKind | None, key: _Key) -> tuple[Reasonin
     if key[0] == "deepseek":
         # DeepSeek medium ayarını en uzun düşünmeye çeviriyor, varsayılanı da o.
         refused.add("medium")
+    if key[0] == "anthropic" and not entry.get("supports_adaptive_thinking"):
+        # Claude 4.5 düşünmeye sabit bir pay ayırır (low 1.024, medium 2.048 token) ve cevap sınırı
+        # bundan büyük değilse isteği reddeder. Misafirin sınırı 1.000 token.
+        refused.update(("low", "medium"))
     # Yalnızca belirli düzeyleri kabul eden modelde liste yazar (ör. gpt-5-pro için high).
     levels = entry.get("reasoning_effort_levels") or _EFFORTS
     return tuple(effort for effort in _EFFORTS if effort in levels and effort not in refused)
