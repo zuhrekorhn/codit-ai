@@ -1,7 +1,7 @@
 # STATUS
 
 Güncelleme: 2026-12-26
-Durum: Yol haritasındaki çalışma sırasının ilk beş adımı bitti. 6. adımda yalnızca dışarıdan bir şey bekleyen üç iş kaldı (#334, #349, #903). #754'ün kodu bitti, gerçek anahtarla denemesi kaldı. Sırada #239 var, ondan sonrası [Sıradaki adım](#sıradaki-adım) bölümünde.
+Durum: Yol haritasındaki çalışma sırasının ilk beş adımı bitti. 6. adımda yalnızca dışarıdan bir şey bekleyen üç iş kaldı (#334, #349, #903). #754'ün kodu bitti, gerçek anahtarla denemesi kaldı. #239 da bitti. Sırada 7. adım var, ayrıntısı [Sıradaki adım](#sıradaki-adım) bölümünde.
 Sprint 3 (21–27 Aralık)
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
@@ -452,6 +452,13 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Yarıda kalan cevabın düşünme tutarını artık gerçek cevapların ortalamasıyla tahmin ediyorum (#412). `model` biten her cevabın düşünme sayısını kendi tablosunda gün gün topluyor (#933). Ortalamayı son 30 günden alıyorum. Orada 20 cevap yoksa bütün günlere, o da yetmezse soru setinin cevaplarına bakıyorum. Hiçbiri yetmezse tutar uydurmuyorum. Koddaki dört sabit değeri başlangıç verisi yapıp listeyi sildim. Panelde modelin sayfası ortalamayı ve kaç cevaptan geldiğini gösteriyor (#934). Terra ile denedim. Biten cevabın 12 token'lık düşünmesi tabloya yazıldı, durdurduğum cevaba 38 token'lık ortalama eklendi. Claude, Gemini ve DeepSeek'i anahtarları olmadığı için denemedim, düşünme sayısını göndermezlerse ortalamaları oluşmaz.
 - Yedeğe geçilen istekte her modelin tutarı artık kendi satırına yazılıyor (#754). İstek yine bir kez, cevabı veren modelde sayılıyor. `usage` tutarı iki modele bölüyor (#937, PR #940), `model` ilk modelin payını bildiriyor ve `chat` onu olaya koyuyor (#938, PR #941). Toplam ve kullanıcının kredisinden düşen tutar değişmedi. 26 Aralık'tan önceki kayıtlarda iki modelin tutarını ayıramıyorum. Yayına alma sırasını `infra/README.md`'ye yazdım: önce `usage`, sonra `chat`, en son `model`.
 - İlk Claude modeli için isteği hazırladım (#939, PR #942). Sahte bir Claude sunucusuyla deneyince bugünkü ayarla bütün Claude ve Gemini isteklerinin reddedildiğini gördüm. LiteLLM bu iki firmada `store` alanını tanımıyordu, o satırlarda alanı çıkardım. Claude'un önbellek işaretini sistem promptuna ve son mesaja koydum. Önbelleğe ilk yazış girişin 1,25 katı, sonraki okumalar onda biri tutuyor. Claude 4.5 modelleri düşünürken kısa cevaplı isteği reddettiği için panel onlarda düşünme ayarı göstermiyor. İsteğin doğru gittiğini `scripts/litellm_claude_check.py` ile her LiteLLM sürümünde yeniden deneyeceğim. Gerçek Claude, Gemini ve DeepSeek ile deneme anahtar gelince yapılacak.
+- Yedek modele geçişin kalanını bitirdim (#239).
+  - Geçmiş artık yedeğin penceresine göre de kırpılıyor (#943, PR #947). Yedek dar olduğu için devre dışı kalmıyor, sohbetin daha azını görerek cevap veriyor. Tahmin ve cevap üretme aynı hesabı kullanıyor, rezerv yedeği de karşılıyor.
+  - Sırada başka model varsa ilk metni 30 saniye, yoksa 60 saniye bekliyorum (#944, PR #951). İki süre de ayardan değişiyor. Kendi kayıtlarımda 20.000 tokendan uzun 712 isteğin üçünde ilk metin 30 saniyeden geç gelmişti. Böyle bir istekte cevabı yedek yazar, ilk modelin tutarını platform öder.
+  - Bağlantıyı açıp susan servis devre kesicide artık hata sayılıyor (#948, PR #949).
+  - Yanlış yazılmış model adında yedeğe geçiyorum ve log'a `ERROR` yazıyorum (#945, PR #952). LiteLLM bu hatada da reddedilen istekteki gibi `400` dönüyor, ikisini cevabın başlığından ve metninden ayırıyorum. LiteLLM'in sürümü değişince `scripts/litellm_errors_check.py` betiğini çalıştıracağım. Akış açıldıktan sonra gelen ret de artık yedeğe gitmiyor.
+  - Elle seçilen model cevap veremezse ekranda başka bir model seçip yeniden deneyebileceği yazıyor (#946, PR #950).
+  - Cevap üretme kodunu çalışan LiteLLM'e bağlayıp sahte modellerle denedim. Hata veren, susan ve adı yanlış olan modelde yedeğe geçti, susan modeli 30,1 saniyede bıraktı. Reddedilen istekte ve elle seçimde yedeğe geçmedi. İlk modelin tutarı bir kez yazıldı. Bu denemede katalog ve kredi sahteydi, yedeğe geçişi sitede bir sohbetle denemedim. Gerçek Claude, Gemini ve DeepSeek ile gerçek bir içerik reddini de denemedim.
 
 ## Sıradaki adım
 
@@ -459,8 +466,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ### Şimdi yapabileceğim işler
 
-1. **#239, yedek modele geçiş.** Sıradaki iş bu. Ana model başlamadan hata verirse yedeğe geçiş, aynı modeli bir kez daha deneme ve reddedilen isteği yedeğe göndermeme çalışıyor. Kalanlar, geçmişi yedeğin penceresine göre yeniden kırpmak, ana model susunca 30 saniyede yedeğe geçmek (bugün her durumda 60 saniye bekleniyor) ve yanlış yazılmış model adını reddedilen istekten ayırmak.
-2. **7. adım.** Önce dışarıdan kullanıcı almanın şartları, sonra paketler ve ödeme, en son yayın hazırlığı. Bu adımda henüz kod yok. Sunucu ve alan adı beklemeyen işler planlar ve aylık kredi (#324), veri indirme (#330), ödeme tabloları (#359), içerik denetimi (#368) ve ana anahtarı kasaya taşıma (#369). E-posta (#329), iki adımlı giriş (#306) ve Yöneticiler sayfasının (#305) sırası yol haritasında alan adından sonra. E-postanın yereldeki kısmı Mailpit ile önceden yapılabilir. Plan seçimi ve ödeme ekranları (#361), ek paket ve iade (#362) ve kullanıcıya giden e-postalar (#365) ödeme tablolarından sonra geliyor. En sonda OpenAI sınırını gerçek modelle ölçmek (#452, ücretli), güvenlik taraması ile son yük testi (#370) ve canlıya çıkış (#371) var. #370 ve #371 sunucuyu da bekliyor.
+1. **7. adım.** Sıradaki iş bu. Önce dışarıdan kullanıcı almanın şartları, sonra paketler ve ödeme, en son yayın hazırlığı. Bu adımda henüz kod yok. Sunucu ve alan adı beklemeyen işler planlar ve aylık kredi (#324), veri indirme (#330), ödeme tabloları (#359), içerik denetimi (#368) ve ana anahtarı kasaya taşıma (#369). E-posta (#329), iki adımlı giriş (#306) ve Yöneticiler sayfasının (#305) sırası yol haritasında alan adından sonra. E-postanın yereldeki kısmı Mailpit ile önceden yapılabilir. Plan seçimi ve ödeme ekranları (#361), ek paket ve iade (#362) ve kullanıcıya giden e-postalar (#365) ödeme tablolarından sonra geliyor. En sonda OpenAI sınırını gerçek modelle ölçmek (#452, ücretli), güvenlik taraması ile son yük testi (#370) ve canlıya çıkış (#371) var. #370 ve #371 sunucuyu da bekliyor.
 
 ### Dışarıdan bir şey bekleyen işler
 
@@ -472,7 +478,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 ### Anahtar gelince deneyeceklerim
 
 - **İkinci OpenAI anahtarı (#903):** Anahtar girilince geçişi bir kez gerçek modelle deneyeceğim. Paneldeki "Dene" ve soru setleri de artık çalışan anahtarı seçiyor. Model listesi, anahtarlardan herhangi birinin açtığı modeli gösteriyor.
-- **Claude, Gemini ve DeepSeek:** modelleri panelden eklemek (#244), her birinde akışı, durdurmayı, hatayı, token ve düşünme sayılarını, Claude'da önbelleğin gerçekten okunduğunu denemek (#754), soru setini çalıştırmak (#245) ve ilk demo (#246).
+- **Claude, Gemini ve DeepSeek:** modelleri panelden eklemek (#244), her birinde akışı, durdurmayı, hatayı, token ve düşünme sayılarını, Claude'da önbelleğin gerçekten okunduğunu denemek (#754), yedeğe geçişi ve içerik reddini gerçek modelle görmek, soru setini çalıştırmak (#245) ve ilk demo (#246).
 - **Otomatik seçim (#349):** Üç madde açık: zorluğa göre seçim, kuralların bir sonuca dayanması ve otomatik seçimi tek modelle karşılaştırmak. Bunlar için diğer firmaların anahtarları gerekiyor (#245). Bir türe pahalı bir model verirsem kredi uyarısındaki "Otomatik seçim çoğu mesajda daha az kredi harcar." cümlesini de değiştireceğim.
 
 ### Notlar
