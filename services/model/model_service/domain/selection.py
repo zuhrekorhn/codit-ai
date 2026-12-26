@@ -32,6 +32,8 @@ COMPLETION_DEADLINE = timedelta(minutes=5)
 # Görselin token'ı ölçülmüş firmalar (ADR 0021). Yeni bir firma eklenmeden önce
 # scripts/image_input_check.py onunla da çalıştırılır.
 MEASURED_IMAGE_PROVIDERS = frozenset({"openai"})
+# Girişi ancak işaretlenirse önbelleğe yazan firmalar. Diğerleri kendiliğinden yazar.
+MARKED_CACHE_PROVIDERS = frozenset({"anthropic"})
 # Tutar sınırı yüzünden cevap bundan kısa kalacaksa istek reddedilir.
 SHORTEST_OUTPUT_TOKENS = 1_000
 # Görev türü hiç sorulmadı.
@@ -175,6 +177,18 @@ def sees(model: CatalogModel) -> bool:
 
 def reads_images(provider: str, *, has_vision: bool) -> bool:
     return has_vision and provider in MEASURED_IMAGE_PROVIDERS
+
+
+def marks_cache(model: CatalogModel, price: TokenPrice) -> bool:
+    """İstekte önbelleğe yazılacak yer işaretlensin mi?
+
+    Yazmak normal girişten pahalıdır. Yazma fiyatı girilmemişse tutar eksik hesaplanırdı, o
+    modelde önbellek kullanılmaz.
+    """
+    prices = (price, price.long_input)
+    return model.provider in MARKED_CACHE_PROVIDERS and all(
+        one is None or one.cache_write_per_mtok is not None for one in prices
+    )
 
 
 def _for_images(rule: RoutingRule, messages: Sequence[ChatMessage]) -> RoutingRule:

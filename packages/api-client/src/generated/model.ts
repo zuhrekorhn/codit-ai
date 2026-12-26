@@ -1494,7 +1494,7 @@ export interface components {
             is_supported: boolean;
             /** @description Katalogdaki yetenek adlarından bu modelde olanlar. */
             capabilities: string[];
-            /** @description Modelin kabul ettiği düşünme ayarları. Listede modelin bilgisi yoksa hepsi döner. Boşsa model bu ayarların hiçbirini kabul etmez. */
+            /** @description Modelin kabul ettiği düşünme ayarları. Listede modelin bilgisi yoksa hepsi döner. Claude 4.5 modellerinde yalnızca none döner, düşünürlerse kısa cevaplı isteği reddediyorlar. Boşsa model bu ayarların hiçbirini kabul etmez. */
             reasoning_efforts: components["schemas"]["ReasoningEffort"][];
             /** @description Sağlayıcının üst sınırı. */
             max_input_tokens: number | null;

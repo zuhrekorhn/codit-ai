@@ -217,6 +217,15 @@ Kararlar `finish` çağrılana kadar değişebilir. Sonucu görmek için okuman�
 
 Sınır aşılınca bir çift değil, sınırın en az sekizde biri kadar mesaj birden çıkar. Sağlayıcı, başı önceki istekle aynı olan metni önbellekten ucuza okur. Her soruda bir çift çıksaydı baş her seferinde değişir ve geçmiş hep tam fiyattan sayılırdı. Aynı nedenle sistem promptu aramalı istekte de ilk mesaj olarak gider, OpenAI'ın `instructions` alanını kullanmıyorum. GPT-6.2'den beri o alan sohbetin sonuna ekleniyor ve hep tam fiyattan sayılıyor.
 
+Claude girişi ancak istekte işaretlenirse önbelleğe yazıyor (`cache_control`). İşareti sistem promptuna ve son mesaja koyuyorum. Sonraki soruda o ana kadarki sohbet önbellekten okunuyor. İşaretin kuralları şunlar:
+
+- Yalnızca Claude'a ve yalnızca sohbet cevabında gider. "Dene", soru seti, özet ve soru türü tahmini tek seferlik olduğu için işaretsizdir. Kural `domain/selection.py`'deki `marks_cache` fonksiyonunda.
+- Önbelleğe yazmak normal girişin 1,25 katı, okumak onda biri tutar. Tek soruluk sohbet biraz pahalıya gelir, süren sohbet ucuzlar. Rezerv yazma fiyatını zaten hesaba katıyor.
+- Modelin önbelleğe yazma fiyatı girilmemişse işaret gitmez, yoksa tutarı eksik hesaplardım.
+- Önbellek 5 dakika kullanılmazsa siliniyor. Kısa girişi Claude önbelleğe almıyor, sınırı modele göre 512 ile 4.096 token arasında. O zaman hata vermiyor, girişi normal fiyattan sayıyor.
+
+Bunları sahte bir Claude sunucusuyla denedim, gerçek Claude'la henüz denemedim (#754).
+
 Çıkan mesajlar silinmez, kullanıcı onları ekranda görmeye devam eder. Kaç mesajın çıktığı log'a `history.trimmed` adıyla yazılır. `context_too_long` hatası yalnızca son soru tek başına da sığmadığında döner.
 
 Geçmiş ana modele göre kırpılır. Yedeğin penceresi daha küçükse ve kırpılmış geçmiş ona sığmıyorsa yedek o istekte kullanılmaz. Yedek için ayrıca kırpmayı Faz 4'te yazacağım (#48).

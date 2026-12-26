@@ -180,6 +180,7 @@ class FakeGateway:
         self.system_prompts: list[str] = []
         self.closed: list[str] = []
         self.max_searches: list[int] = []
+        self.cached: list[tuple[str, bool]] = []
 
     def then(self, **scripts: Script) -> "FakeGateway":
         """Modelin ikinci çağrıda vereceği cevap. Verilmezse ilkinin aynısıdır."""
@@ -194,7 +195,9 @@ class FakeGateway:
         max_output_tokens: int,
         reasoning_effort: ReasoningEffort | None,
         max_searches: int = 0,
+        cache_prompt: bool = False,
     ) -> AsyncGenerator[StreamPart]:
+        self.cached.append((model, cache_prompt))
         again = model in [name for name, _ in self.calls]
         script = self._second.get(model, self._scripts[model]) if again else self._scripts[model]
         self.system_prompts.append(system_prompt)
@@ -1504,6 +1507,32 @@ async def test_servis_cokerse_kayitta_yapilmis_arama_kalir() -> None:
         *(1, 1_000_000),
         1_000_000,
     )
+
+
+def _claude(write: int | None, long_write: int | None = 1) -> CatalogModel:
+    long_input = LongInputPrice(200_000, 1, 1, 1, long_write)
+    price = dataclasses.replace(PRICE, cache_write_per_mtok=write, long_input=long_input)
+    return dataclasses.replace(_model("ana", price, 1_000), provider="anthropic")
+
+
+@pytest.mark.parametrize(
+    ("model", "marked"),
+    [
+        pytest.param(_claude(1), True, id="claude"),
+        pytest.param(_claude(None), False, id="yazma_fiyati_yok"),
+        pytest.param(_claude(1, None), False, id="uzun_giriste_yazma_fiyati_yok"),
+        pytest.param(dataclasses.replace(_claude(1), provider="google"), False, id="baska_firma"),
+    ],
+)
+async def test_onbellek_isareti_yalnizca_fiyati_bilinen_claudea_gider(
+    model: CatalogModel, marked: bool
+) -> None:
+    gateway = FakeGateway(ana=[SILENT], yedek=[DONE])
+
+    await _run(gateway, _request(model), models=[model, FALLBACK])
+
+    # Yedek başka firmadansa işaret ona gitmez.
+    assert gateway.cached == [("ana", marked), ("yedek", False)]
 
 
 async def test_ozet_modele_ilk_sorunun_basinda_gider() -> None:

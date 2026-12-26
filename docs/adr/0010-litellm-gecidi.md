@@ -88,6 +88,7 @@ Anahtarların adı ve kimliği `model`'in `tbl_provider_keys` tablosunda duruyor
 - **`max_tokens`:** `model` servisi her istekte `max_tokens` gönderir, değeri model kataloğundan alır. Katalogdaki sütunu `model` servisini yazarken ekleyeceğim.
 - **Düşünme ayarı** (2026-12-18, #314): LiteLLM dosyasına yazılmaz. Değeri model kataloğunda durur ve `model` onu istekte gönderir. Önce Luna ve Terra'nın ayarı dosyadaydı. Dosyadaki ayar panelde ve kullanım kaydında görünmüyordu, panelden eklenen modeller de ayarsız kalıyordu.
   - `drop_params` kapalı kalır. Açılsaydı LiteLLM desteklenmeyen ayarı sessizce atardı ve hata gizlenirdi.
+  - Tek istisna `store` alanı (2026-12-26, #939). `model` onu her istekte `false` gönderiyor ki OpenAI cevabı saklamasın. LiteLLM bu alanı Claude ve Gemini'de tanımıyor ve isteği reddediyor. Bu iki firmanın satırlarında yalnızca bu alanı çıkarıyorum (`additional_drop_params`).
 
 ### Log
 LiteLLM mesaj içeriklerini log'a yazmaz (`turn_off_message_logging: true`).
@@ -105,7 +106,7 @@ Bu yüzden ayarı açtım ve LiteLLM'i hiçbir ortamda DEBUG düzeyinde çalış
 İlk gerçek anahtar gelene kadar LiteLLM'de `fake-chat` adlı sahte bir model var. Sahte model sağlayıcıya gitmeden sabit bir cevap döndürür. Para harcamaz, anahtar da istemez. Normal ve akan (streaming) cevabı gerçek bir model gibi verir.
 
 ### Sürüm
-İmaj sabit bir sürümle yazılır (`ghcr.io/berriai/litellm:1.114.2`). LiteLLM çok sık sürüm çıkarıyor. Sürümü bilerek, sürüm notlarını okuyarak yükselteceğim. Yükseltmeden önce `scripts/litellm_usage_check.py`, `scripts/litellm_image_check.py` ve `scripts/litellm_database_check.py` yeni sürümle çalıştırılır. `litellm_image_check.py` görsel isteğinin hiçbir hatada tekrar edilmediğini ve metnin log'a yazılmadığını dener.
+İmaj sabit bir sürümle yazılır (`ghcr.io/berriai/litellm:1.114.2`). LiteLLM çok sık sürüm çıkarıyor. Sürümü bilerek, sürüm notlarını okuyarak yükselteceğim. Yükseltmeden önce `scripts/litellm_usage_check.py`, `scripts/litellm_claude_check.py`, `scripts/litellm_image_check.py` ve `scripts/litellm_database_check.py` yeni sürümle çalıştırılır. `litellm_image_check.py` görsel isteğinin hiçbir hatada tekrar edilmediğini ve metnin log'a yazılmadığını dener.
 
 ### Görsel istekleri (21 Aralık güncellemesi, #354)
 Görsel isteğini `media-jobs` gönderiyor, `model` değil. Metin yalnızca görseli üreten görevin belleğinde durmalı (ADR 0015) ve görsel 10–180 saniye sürüyor. `model`'den geçseydi metin ikinci bir servisin belleğine girerdi ve uzun çağrı kapanışı 40 saniye olan bir servise bağlanırdı.

@@ -28,18 +28,22 @@ model_list:
       api_base: https://api.openai.com/v1
       base_url: https://api.openai.com/v1
       litellm_credential_name: openai
+  # Claude ve Gemini store alanını tanımıyor, LiteLLM de tanınmayan alan görünce isteği reddediyor.
+  # Yalnızca bu alanı çıkarıyorum. Başka bir ayar tanınmazsa hata yine görünür (ADR 0010).
   - model_name: "anthropic/*"
     litellm_params:
       model: "anthropic/*"
       api_base: https://api.anthropic.com
       base_url: https://api.anthropic.com
       litellm_credential_name: anthropic
+      additional_drop_params: ["store"]
   - model_name: "gemini/*"
     litellm_params:
       model: "gemini/*"
       api_base: https://generativelanguage.googleapis.com/v1beta
       base_url: https://generativelanguage.googleapis.com/v1beta
       litellm_credential_name: google
+      additional_drop_params: ["store"]
   - model_name: "deepseek/*"
     litellm_params:
       model: "deepseek/*"
@@ -67,24 +71,28 @@ model_list:
       api_base: https://api.anthropic.com
       base_url: https://api.anthropic.com
       litellm_credential_name: anthropic-2
+      additional_drop_params: ["store"]
   - model_name: "anthropic-3/*"
     litellm_params:
       model: "anthropic/*"
       api_base: https://api.anthropic.com
       base_url: https://api.anthropic.com
       litellm_credential_name: anthropic-3
+      additional_drop_params: ["store"]
   - model_name: "gemini-2/*"
     litellm_params:
       model: "gemini/*"
       api_base: https://generativelanguage.googleapis.com/v1beta
       base_url: https://generativelanguage.googleapis.com/v1beta
       litellm_credential_name: google-2
+      additional_drop_params: ["store"]
   - model_name: "gemini-3/*"
     litellm_params:
       model: "gemini/*"
       api_base: https://generativelanguage.googleapis.com/v1beta
       base_url: https://generativelanguage.googleapis.com/v1beta
       litellm_credential_name: google-3
+      additional_drop_params: ["store"]
   - model_name: "deepseek-2/*"
     litellm_params:
       model: "deepseek/*"

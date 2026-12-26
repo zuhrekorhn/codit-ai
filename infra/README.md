@@ -518,7 +518,9 @@ Hangi ayarın sağlayıcıya ne olarak gittiğini LiteLLM v1.113.1 ve gelen iste
 
 Ayar gitmeyince firmanın varsayılanı geçerli oluyor.
 
-Desteklenmeyen ayarı sessizce atan `drop_params` seçeneğini açmadım. Açsaydım Sol `none` ayarını yok sayar, ben de düşünmediğini sanırdım.
+Desteklenmeyen ayarı sessizce atan `drop_params` seçeneğini açmadım. Açsaydım Sol `none` ayarını yok sayar, ben de düşünmediğini sanırdım. Claude ve Gemini satırlarında yalnızca `store` alanını çıkarıyorum. O iki firma bu alanı tanımıyor ve LiteLLM bütün istekleri reddediyordu.
+
+Claude isteğinin LiteLLM'den doğru geçtiğini `uv run python scripts/litellm_claude_check.py` dener. Sahte bir sunucu kullanır, para harcamaz. LiteLLM'in sürümünü değiştirince bunu da çalıştırırım.
 
 Açmak için:
 
