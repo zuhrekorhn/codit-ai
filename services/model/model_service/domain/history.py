@@ -1,10 +1,11 @@
 """Uzun sohbetin modele sığacak kadar kısaltılması (contracts/openapi/model.yaml, History)."""
 
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from model_service.domain.message import ChatMessage, estimate_history_tokens
 from model_service.domain.pricing import estimate_message_tokens
+from model_service.domain.web_search import SEARCH_INPUT_TOKENS
 
 # Geçmiş dolunca sınırın sekizde biri birden boşalır.
 CHUNKS = 8
@@ -22,13 +23,49 @@ class ContextTooLongError(Exception):
     """Son soru ve en uzun cevap, modelin bağlam penceresine tek başına bile sığmıyor."""
 
 
+@dataclass(frozen=True)
+class ModelLimits:
+    """Modelin katalogdaki sınırları, token."""
+
+    context_window: int
+    max_output_tokens: int
+
+
+def fitted_for_each(
+    messages: Sequence[ChatMessage],
+    summary: str | None,
+    primary: ModelLimits,
+    fallback: ModelLimits | None,
+    *,
+    web_search: bool,
+) -> tuple[list[ChatMessage], list[ChatMessage] | None]:
+    """Ana modele ve yedeğe gidecek mesajlar. Soru yedeğe hiç sığmıyorsa ikincisi None olur.
+
+    Tahmin de cevap da bunu çağırır, yoksa modele rezervin hesaplandığından fazlası gidebilirdi.
+    Bu yüzden yer yalnızca iki tarafın da bildiği sayılardan hesaplanır: katalogdaki sınırlardan
+    ve isteğin arama kararından. İstenen ya da krediye göre kısalan cevaba bakılmaz.
+    """
+    search = SEARCH_INPUT_TOKENS if web_search else 0
+    room = primary.context_window - primary.max_output_tokens - search
+    kept = fitted(messages, room, summary)
+    if fallback is None:
+        return kept, None
+    # Yedekten ana modelin yazabileceğinden uzun cevap istenmez.
+    answer = min(primary.max_output_tokens, fallback.max_output_tokens)
+    fallback_room = fallback.context_window - answer - search
+    if fallback_room >= room:
+        return kept, kept
+    try:
+        # Asıl geçmişten başlanır. Kırpılmış geçmişin ilk sorusunda özet zaten yazılıdır.
+        return kept, fitted(messages, fallback_room, summary)
+    except ContextTooLongError:
+        return kept, None
+
+
 def fitted(
     messages: Sequence[ChatMessage], max_input_tokens: int, summary: str | None = None
 ) -> list[ChatMessage]:
-    """Modele gidecek mesajlar: sığmayanlar baştan çıkar, özet kalan ilk sorunun başına eklenir.
-
-    Tahmin de cevap da bunu kullanır, yoksa modele rezervin hesaplandığından fazlası gidebilirdi.
-    """
+    """Modele gidecek mesajlar: sığmayanlar baştan çıkar, özet kalan ilk sorunun başına eklenir."""
     if summary:
         quoted = _quoted(summary)
         try:

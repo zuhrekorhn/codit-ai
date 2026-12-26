@@ -7,7 +7,6 @@ Kurallar contracts/openapi/model.yaml'daki createCompletion ucundadır. İş iki
 """
 
 import asyncio
-import dataclasses
 import logging
 import random
 import time
@@ -33,7 +32,7 @@ from model_service.domain.completion import (
     TextChunk,
 )
 from model_service.domain.extra_cost import ExtraCost
-from model_service.domain.history import fitted
+from model_service.domain.history import ModelLimits, fitted_for_each
 from model_service.domain.key_choice import KEY_ERRORS, KeyRoute
 from model_service.domain.key_cost import KeyCost, KeyCosts
 from model_service.domain.message import ChatMessage, readable
@@ -59,7 +58,6 @@ from model_service.domain.usage import (
 )
 from model_service.domain.web_search import (
     MAX_SEARCHES,
-    SEARCH_INPUT_TOKENS,
     SEARCH_RESULT_TOKENS,
     SEARCH_TOOL_TOKENS,
     SearchLog,
@@ -228,21 +226,21 @@ class CreateCompletion:
         price = _price(model, now)
         if price is None:
             raise RoutingUnavailableError
-        request = _trimmed(request, model)
         usable = [(model, price)]
         if request.fallback_model_id is not None:
             model = await self._catalog.model(request.fallback_model_id)
             price = None if model is None else _price(model, now)
             if model is not None and price is not None:
                 usable.append((model, price))
+        fitting = _trimmed(request, usable)
         # Sürüm bir kez okunur. Tekrar deneme ve yedek model de onu kullanır, cevap sürerken
         # yayına giren sürüm bu cevabı değiştirmez.
         system_prompt = await self._prompt.live()
         if system_prompt is None:
             raise SystemPromptMissingError
         candidates = [
-            _candidate(model, price, request, system_prompt, now, routes)
-            for model, price in usable
+            _candidate(model, price, messages, request, system_prompt, now, routes)
+            for model, price, messages in fitting
             if (routes := await self._keys.routes(model, request.conversation_id))
         ]
         if not candidates or candidates[0].id != request.primary_model_id:
@@ -283,6 +281,7 @@ def _price(model: CatalogModel, now: datetime) -> TokenPrice | None:
 def _candidate(
     model: CatalogModel,
     price: TokenPrice,
+    messages: Sequence[ChatMessage],
     request: CompletionRequest,
     prompt: SystemPrompt,
     now: datetime,
@@ -300,35 +299,48 @@ def _candidate(
         with_search(prompt, now) if can_search else prompt,
         MAX_SEARCHES if can_search else 0,
         marks_cache(model, price),
-        readable(request.messages, can_see=sees(model)),
+        readable(messages, can_see=sees(model)),
         routes,
     )
 
 
-def _trimmed(request: CompletionRequest, primary: CatalogModel) -> CompletionRequest:
-    """Özeti ekler ve geçmişi ana modele sığdırır.
+def _trimmed(
+    request: CompletionRequest, usable: Sequence[tuple[CatalogModel, TokenPrice]]
+) -> list[tuple[CatalogModel, TokenPrice, Sequence[ChatMessage]]]:
+    """Özeti ekler ve geçmişi her modele ayrı sığdırır. Sorunun sığmadığı yedek listeden çıkar.
 
     Tahmin de aynı kırpmayı yaptı, rezerv bu mesajlara göredir.
-
-    Yer, istekteki değil modelin en uzun cevabına göre ayrılır. Kısaltılmış cevapta geçmişe daha
-    çok yer açılsaydı modele tahminden fazla mesaj giderdi.
-
-    Yedek için yeniden kırpılmaz. Kırpılmış geçmişe sığmayan yedeği tahmin seçimden çıkarmıştır.
     """
-    messages = fitted(
+    primary, *others = (_limits(model) for model, _ in usable)
+    histories = fitted_for_each(
         request.messages,
-        (primary.context_window or 0)
-        - (primary.max_output_tokens or 0)
-        - (SEARCH_INPUT_TOKENS if request.web_search else 0),
         request.summary,
+        primary,
+        others[0] if others else None,
+        web_search=request.web_search,
     )
-    dropped = len(request.messages) - len(messages)
-    if dropped:
-        logger.info(
-            "history.trimmed",
-            extra={"message_id": str(request.message_id), "dropped_messages": dropped},
-        )
-    return dataclasses.replace(request, messages=messages)
+    fitting: list[tuple[CatalogModel, TokenPrice, Sequence[ChatMessage]]] = []
+    # Yedek yoksa ikinci geçmiş boşa kalır.
+    for (model, price), messages in zip(usable, histories, strict=False):
+        if messages is None:
+            continue
+        fitting.append((model, price, messages))
+        dropped = len(request.messages) - len(messages)
+        if dropped:
+            logger.info(
+                "history.trimmed",
+                extra={
+                    "message_id": str(request.message_id),
+                    "model_id": str(model.id),
+                    "dropped_messages": dropped,
+                },
+            )
+    return fitting
+
+
+def _limits(model: CatalogModel) -> ModelLimits:
+    # Sınırı olmayan model _price'ta elendi.
+    return ModelLimits(model.context_window or 0, model.max_output_tokens or 0)
 
 
 class Completion:
