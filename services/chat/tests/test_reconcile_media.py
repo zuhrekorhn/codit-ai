@@ -48,11 +48,11 @@ class Records:
         self.kept = set(kept)
         self.republished: list[MediaConversation] = []
 
-    async def existing(self, conversations: list[MediaConversation]) -> set[MediaConversation]:
-        return self.kept & set(conversations)
+    async def existing(self, items: list[MediaConversation]) -> set[MediaConversation]:
+        return self.kept & set(items)
 
-    async def republish(self, conversations: list[MediaConversation]) -> None:
-        self.republished += conversations
+    async def republish(self, items: list[MediaConversation]) -> None:
+        self.republished += items
 
 
 def _conversations(count: int) -> list[MediaConversation]:

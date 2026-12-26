@@ -34,11 +34,11 @@ class MediaConversationList(Protocol):
 
 
 class ConversationRecords(Protocol):
-    async def existing(self, conversations: list[MediaConversation]) -> set[MediaConversation]:
+    async def existing(self, items: list[MediaConversation]) -> set[MediaConversation]:
         """Verilenlerden chat'te hâlâ duran sohbetler. Kullanıcının sildiği ama kalıcı silinmemiş
         sohbet de durur sayılır, 30 gün içinde geri getirilebilir."""
         ...
 
-    async def republish(self, conversations: list[MediaConversation]) -> None:
+    async def republish(self, items: list[MediaConversation]) -> None:
         """Her sohbet için conversation.purged olayını tek transaction'da yazar."""
         ...

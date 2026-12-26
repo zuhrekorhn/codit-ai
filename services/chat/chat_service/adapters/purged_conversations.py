@@ -29,17 +29,17 @@ class SqlConversationRecords:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
 
-    async def existing(self, conversations_: list[MediaConversation]) -> set[MediaConversation]:
-        if not conversations_:
+    async def existing(self, items: list[MediaConversation]) -> set[MediaConversation]:
+        if not items:
             return set()
-        pairs = [(item.conversation_id, item.workspace_id) for item in conversations_]
+        pairs = [(item.conversation_id, item.workspace_id) for item in items]
         key = tuple_(conversations.c.id, conversations.c.workspace_id)
         query = select(conversations.c.id, conversations.c.workspace_id).where(key.in_(pairs))
         async with self._engine.connect() as connection:
             rows = (await connection.execute(query)).all()
         return {MediaConversation(row.id, row.workspace_id) for row in rows}
 
-    async def republish(self, conversations_: list[MediaConversation]) -> None:
+    async def republish(self, items: list[MediaConversation]) -> None:
         async with AsyncSession(self._engine) as session, session.begin():
-            for item in conversations_:
+            for item in items:
                 await write_purged(session, item.conversation_id, item.workspace_id)
