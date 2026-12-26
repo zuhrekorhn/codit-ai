@@ -522,6 +522,8 @@ Desteklenmeyen ayarı sessizce atan `drop_params` seçeneğini açmadım. Açsay
 
 Claude isteğinin LiteLLM'den doğru geçtiğini `uv run python scripts/litellm_claude_check.py` dener. Sahte bir sunucu kullanır, para harcamaz. LiteLLM'in sürümünü değiştirince bunu da çalıştırırım.
 
+Yanlış model adını, reddedilen isteği, çöken ve susan modeli birbirinden ayırabildiğimi `uv run python scripts/litellm_errors_check.py` dener. O da sahte modelleri kullanır. LiteLLM'in sürümünü değiştirince bunu da çalıştırırım.
+
 Açmak için:
 
 ```
@@ -541,7 +543,7 @@ $r = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:4000/v1/chat/compl
 
 Ekranda sahte modelin cevabı görünür. Son satır cevabı UTF-8 olarak okuyor. Windows PowerShell 5.1'in `Invoke-RestMethod` komutu bu cevaptaki Türkçe harfleri bozuk gösteriyor, bu yüzden onu kullanmadım. İstek gövdesine `"stream": true` eklenirse cevap parça parça (SSE) gelir. Bunu görmek için `curl.exe -N` kullanılabilir.
 
-On sahte metin modeli var:
+On iki sahte metin modeli var:
 
 | Model | Ne yapar |
 |---|---|
@@ -550,6 +552,8 @@ On sahte metin modeli var:
 | `fake-slow` | 40 saniye boyunca yarım saniyede bir kelime gönderir. Kopan bağlantıyı ve kapanışı bununla deniyorum. |
 | `fake-error` | Hiç başlamadan `503` döner. |
 | `fake-cut` | Beş kelimeden sonra bağlantıyı kapatır. |
+| `fake-reject` | İçerik kuralına takılmış gibi `400` döner. |
+| `fake-reject-late` | Akışı açar, reddi metinden önce akışın içinde bildirir. |
 | `fake-silent` | Hiçbir şey göndermeden 10 dakika bekler. Susan modelden yedeğe geçişi bununla deniyorum. |
 | `fake-busy-pair` | Aynı adla iki hesabı var. Biri hep `429` döner, diğeri bir saniye sonra cevap verir. |
 | `fake-down-pair` | Bunun da iki hesabı var. Biri hep `503` döner, diğeri bir saniye sonra cevap verir. |
@@ -583,7 +587,7 @@ Ekranda `input_tokens 34`, `output_tokens 272` görünür. Görselin kendisi `da
 
 `fake-slow`, `fake-error`, `fake-cut` ve iki hesaplı modeller kataloğa kapalı eklenir, yoksa kullanıcının model listesinde görünürlerdi. Denemek için panelden açarım. Sahte görsel modellerinden yalnızca `fake-image` açık gelir. Diğer yedisi aynı fiyat ve ölçülmüş boyut tablosuyla kapalı gelir. Birini denemek için önce panelde açarım, sonra görsel kuralına seçerim. Kural kapalı modeli kabul etmez.
 
-`fake-new`, `fake-demo` ve `fake-silent` başlangıçta katalogda yoktur, panelden eklenir. Katalogdan model silinmediği için ilk ikisini ayırdım, denemem gösterimdeki adı harcamasın diye.
+`fake-new`, `fake-demo`, `fake-reject`, `fake-reject-late` ve `fake-silent` başlangıçta katalogda yoktur, panelden eklenir. Katalogdan model silinmediği için ilk ikisini ayırdım, denemem gösterimdeki adı harcamasın diye.
 
 Kapalı gelen bu beş modelin cevabını `fake-provider` üretir (`infra/fake-provider/server.py`). LiteLLM ona gerçek bir sağlayıcıya gider gibi gider. Dışarıya port açmaz. `docker compose logs fake-provider` her isteğin nasıl bittiğini gösterir. `fake-slow disconnected` satırı, cevap durdurulunca sağlayıcıya giden çağrının da kesildiğini söyler.
 

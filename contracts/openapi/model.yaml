@@ -1625,7 +1625,8 @@ paths:
         Birinci tercih yine cevap veremezse yedeğe geçilir. Elle seçimde yedek yoktur.
         Sağlayıcı isteğin kendisini reddettiyse (401, 402, 403, 404, 408 ve 429
         dışındaki 4xx) ne aynı model ne de yedek denenir, cevap provider_error ile
-        biter (karar 2026-12-14). Metin akmaya başladıktan sonraki hata error olayıyla biter. İki model
+        biter (karar 2026-12-14). Red akış açıldıktan sonra gelirse de böyledir. LiteLLM'in
+        tanımadığı model adı 400 döner ama red sayılmaz, 404 gibi işlenir. Metin akmaya başladıktan sonraki hata error olayıyla biter. İki model
         de hata verirse error olayındaki model_id son denenen model,
         fallback_from_model_id birinci tercih olur. 60 saniye boyunca hiçbir şey
         göndermeyen model hata vermiş sayılır. Ardından denenecek bir yedek varsa ve

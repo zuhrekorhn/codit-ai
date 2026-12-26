@@ -24,6 +24,8 @@ _ERRORS: dict[str, TryError] = {
     "408": "timeout",
     "429": "rate_limited",
     "ReadTimeout": "timeout",
+    "unknown_model": "unknown_model",
+    "stream_rejected": "rejected",
 }
 # Kalan istekler de aynı hatayı alır: anahtar ya da modelin adı yanlış.
 FATAL_ERRORS: frozenset[TryError | None] = frozenset({"auth_failed", "unknown_model"})

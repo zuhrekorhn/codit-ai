@@ -253,8 +253,8 @@ Akış `application/create_completion.py` dosyasında, ucu `api/completions.py` 
 | Ne oldu | Sonuç |
 |---|---|
 | Model metinden önce geçici bir hata verdi (`429`, `503` gibi) | Aynı model 0,2 ile 0,5 saniye sonra bir kez daha çağrılır. |
-| Ana model yine hata verdi, sustu ya da ayarı yanlış | Yedek model kendi cevap sınırıyla çağrılır. |
-| Sağlayıcı isteği reddetti (`400`, `422` gibi) | Cevap `provider_error` ile biter, yedeğe geçilmez. |
+| Ana model yine hata verdi, sustu, anahtarı çalışmıyor ya da adı yanlış | Yedek model kendi cevap sınırıyla çağrılır. |
+| Sağlayıcı isteği reddetti (`400`, `422` gibi, ya da akışın içinde) | Cevap `provider_error` ile biter, yedeğe geçilmez. |
 | Metin başladıktan sonra hata geldi | Cevap `provider_error` ile biter, yedeğe geçilmez. |
 | Yedek de hata verdi ya da yedek yok | Cevap `provider_error` ile biter. |
 | Süre doldu (en fazla 5 dakika) | Cevap `timeout` ile biter, yedeğe geçilmez. |
