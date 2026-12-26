@@ -110,6 +110,46 @@ class _State(enum.Enum):
     HALF_OPEN = "half_open"  # deneme isteği sürüyor, diğer istekler gönderilmez
 
 
+class FirstData:
+    """Akan cevabın ilk işe yarar verisi geldi mi? Bunu yalnızca cevabı okuyan bilir.
+
+    stream'e verilirse devre başlıklara değil buna bakar. Bağlantıyı açıp susan servis böylece
+    ayakta sayılmaz.
+    """
+
+    def __init__(self) -> None:
+        self._call: _Call | None = None
+
+    def bind(self, call: "_Call") -> None:
+        self._call = call
+
+    def arrived(self) -> None:
+        if self._call is not None:
+            self._call.succeeded()
+
+
+class _Call:
+    """Devreden geçen tek bir çağrı. İlk bildirilen sonuç geçerlidir."""
+
+    def __init__(self, breaker: "_CircuitBreaker") -> None:
+        self._breaker = breaker
+        self._settled = False
+
+    def succeeded(self) -> None:
+        self._settle(self._breaker.record_success)
+
+    def failed(self) -> None:
+        self._settle(self._breaker.record_failure)
+
+    def abandoned(self) -> None:
+        self._settle(self._breaker.record_unknown)
+
+    def _settle(self, record: Callable[[], None]) -> None:
+        if not self._settled:
+            self._settled = True
+            record()
+
+
 class _CircuitBreaker:
     """Bir servisin devre kesicisi. Süreç içinde tutulur, her kopyanın kendi devresi olur."""
 
@@ -125,23 +165,23 @@ class _CircuitBreaker:
         self._opened_at = 0.0
 
     @contextmanager
-    def guard(self) -> Iterator[None]:
-        """Çağrıyı devreden geçirir. Devre açıksa çağrı hiç yapılmaz."""
+    def guard(self) -> Iterator[_Call]:
+        """Çağrıyı devreden geçirir. Devre açıksa çağrı hiç yapılmaz.
+
+        İçerideki kod sonucu daha erken bildirebilir, o zaman çıkıştaki sonuca bakılmaz.
+        """
         if not self._allow():
             raise CircuitOpenError(self._service)
+        call = _Call(self)
         try:
-            yield
+            yield call
         except ServiceUnavailableError:
-            self._record_failure()
+            call.failed()
             raise
         except BaseException:
-            # Sonuç belli olmadı (ör. görev iptal edildi). Deneme isteğiyse sıradaki çağrı
-            # yeni deneme olur, yoksa devre sonsuza kadar yarı açık kalırdı.
-            if self._state is _State.HALF_OPEN:
-                self._state = _State.OPEN
-                self._opened_at = self._clock() - self._reset_timeout
+            call.abandoned()
             raise
-        self._record_success()
+        call.succeeded()
 
     def _allow(self) -> bool:
         if self._state is _State.CLOSED:
@@ -151,13 +191,23 @@ class _CircuitBreaker:
             return True
         return False
 
-    def _record_success(self) -> None:
+    def record_unknown(self) -> None:
+        """Sonuç belli olmadı (ör. görev iptal edildi).
+
+        Deneme isteğiyse sıradaki çağrı yeni deneme olur, yoksa devre sonsuza kadar yarı açık
+        kalırdı.
+        """
+        if self._state is _State.HALF_OPEN:
+            self._state = _State.OPEN
+            self._opened_at = self._clock() - self._reset_timeout
+
+    def record_success(self) -> None:
         if self._state is not _State.CLOSED:
             logger.warning("http_client.circuit_closed", extra={"service": self._service})
         self._state = _State.CLOSED
         self._failures = 0
 
-    def _record_failure(self) -> None:
+    def record_failure(self) -> None:
         self._failures += 1
         if self._state is _State.HALF_OPEN or self._failures >= self._failure_threshold:
             if self._state is _State.CLOSED:
@@ -316,34 +366,63 @@ class ServiceClient:
 
     @asynccontextmanager
     async def stream(
-        self, method: str, path: str, *, json: Any = None
+        self,
+        method: str,
+        path: str,
+        *,
+        json: Any = None,
+        open_timeout: float | None = None,
+        first_data: FirstData | None = None,
     ) -> AsyncIterator[httpx2.Response]:
         """Akan cevabı açar, hiç tekrar denemez. Akış ortasındaki ağ hatası olduğu gibi çıkar.
+
+        open_timeout verilirse başlıklar bu sürede gelmelidir. Verilmezse stream_read_timeout
+        geçerlidir. Akışın geri kalanı ikisinde de stream_read_timeout ile okunur.
+
+        first_data verilirse ilk veri bildirilmeden kopan akış da devrede hata sayılır.
 
         Akış ikinci kez açılırsa karşı servis işi iki kez yapabilir (ör. ikinci model çağrısı).
         Tek istisna 401'dir: token yenilenir ve akış bir kez daha açılır.
         """
         token = await self._token()
-        async with self._stream_once(method, path, json, token) as response:
+        options = (open_timeout, first_data)
+        async with self._stream_once(method, path, json, token, *options) as response:
             if not self._rejected(response, token):
                 yield response
                 return
         token = await self._token()
-        async with self._stream_once(method, path, json, token) as response:
+        async with self._stream_once(method, path, json, token, *options) as response:
             yield response
 
     @asynccontextmanager
     async def _stream_once(
-        self, method: str, path: str, json: Any, token: str | None
+        self,
+        method: str,
+        path: str,
+        json: Any,
+        token: str | None,
+        open_timeout: float | None,
+        first_data: FirstData | None,
     ) -> AsyncIterator[httpx2.Response]:
         request = self._build(method, path, json, None, token, timeout=self._stream_timeout)
-        with self._tracer.start_as_current_span(
-            f"{self.service} {method}", kind=trace.SpanKind.CLIENT
-        ) as span:
-            with self._breaker.guard():
-                response = await self._send_in_span(span, request, attempt=0, stream=True)
+        with (
+            self._tracer.start_as_current_span(
+                f"{self.service} {method}", kind=trace.SpanKind.CLIENT
+            ) as span,
+            self._breaker.guard() as call,
+        ):
+            response = await self._send_in_span(
+                span, request, attempt=0, stream=True, open_timeout=open_timeout
+            )
+            if first_data is None or response.status_code >= 400:
+                call.succeeded()
+            else:
+                first_data.bind(call)
             try:
                 yield response
+            except httpx2.TransportError:
+                call.failed()
+                raise
             finally:
                 await response.aclose()
 
@@ -356,7 +435,13 @@ class ServiceClient:
             return await self._send_in_span(span, request, attempt, stream=stream)
 
     async def _send_in_span(
-        self, span: trace.Span, request: httpx2.Request, attempt: int, *, stream: bool
+        self,
+        span: trace.Span,
+        request: httpx2.Request,
+        attempt: int,
+        *,
+        stream: bool,
+        open_timeout: float | None = None,
     ) -> httpx2.Response:
         span.set_attribute("http.request.method", request.method)
         span.set_attribute("url.path", request.url.path)
@@ -366,7 +451,7 @@ class ServiceClient:
         # traceparent bu adımı gösterir. Çağrılan servisin adımı bunun altına yerleşir.
         _propagator.inject(request.headers)
         try:
-            response = await self._http.send(request, stream=stream)
+            response = await self._send_within(open_timeout, request, stream=stream)
         except httpx2.TransportError as error:
             _mark_failed(span, _error_type(error))
             if not stream:
@@ -381,6 +466,16 @@ class ServiceClient:
                 raise ServiceUnavailableError(self.service)
             raise _TransientStatusError(response.status_code)
         return response
+
+    async def _send_within(
+        self, seconds: float | None, request: httpx2.Request, *, stream: bool
+    ) -> httpx2.Response:
+        try:
+            async with asyncio.timeout(seconds):
+                return await self._http.send(request, stream=stream)
+        except TimeoutError as error:
+            # httpx2'nin okuma süresi akış ortasında değiştirilemiyor, bu yüzden ayrı ölçülür.
+            raise httpx2.ReadTimeout("no response headers", request=request) from error
 
 
 def _error_type(error: Exception) -> str:
