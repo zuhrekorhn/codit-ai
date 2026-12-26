@@ -127,7 +127,7 @@ class _Catalog:
 
 
 class _Records:
-    """Mesaj, durdurma ve harcama kayıtları. Bu testler onlara bakmaz."""
+    """Mesaj, durdurma, harcama ve düşünme kayıtları. Bu testler onlara bakmaz."""
 
     async def claim(self, message_id: uuid.UUID) -> bool:
         return True
@@ -140,6 +140,8 @@ class _Records:
     async def save(self, message_id: uuid.UUID, spending: CompletionSpending) -> None: ...
 
     async def load(self, message_id: uuid.UUID) -> CompletionSpending | None: ...
+
+    async def add(self, model_id: uuid.UUID, effort: ReasoningEffort, tokens: int) -> None: ...
 
     async def live(self) -> SystemPrompt | None:
         return SystemPrompt("v-test", "")
@@ -177,6 +179,7 @@ async def _answer(
     records = _Records()
     create = CreateCompletion(
         _Catalog(),
+        records,
         records,
         records,
         records,

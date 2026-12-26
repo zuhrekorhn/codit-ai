@@ -40,6 +40,7 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Fiyat değişikliklerinin kaydı (`tbl_model_price_changes`, kararı veren ve gören yöneticinin kimliği) | Silinmez, admin denetim kaydıyla aynı kural (ADR 0008). Kullanıcı verisi yok | Denetim kaydının süresiyle birlikte karar verilecek | `services/model/SCHEMA.md` |
 | Soru setinin sonuçları (sorular, modellerin cevapları ve sınavı başlatan yöneticinin kimliği) | Silinmez, admin denetim kaydıyla aynı kural (ADR 0008). Kullanıcı verisi yok | Denetim kaydının süresiyle birlikte karar verilecek | `services/model/SCHEMA.md` |
 | Panelden yapılan tek denemenin tutarı (`tbl_model_tries`, metin ve kimin denediği yok) | 62 gün | Kesin, teknik karar | `TRIES_KEPT_FOR`, `services/model/model_service/adapters/try_events.py` |
+| Modellerin günlük düşünme toplamı (`tbl_thinking_daily`, mesaj ve kullanıcı bilgisi yok) | Silinmez. Bir model ve ayar için yılda en çok 365 satır oluşur | Kesin, teknik karar | `services/model/SCHEMA.md` |
 | İşlenmiş olay kaydı | 90 gün | Kesin, teknik karar | `PROCESSED_EVENTS_KEPT_FOR`, `libs/platform/codit_platform/cleanup.py` |
 
 Yedekler ve admin denetim kaydı bu tabloda yok. Her birine kendi fazında karar vereceğim.

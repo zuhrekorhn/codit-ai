@@ -30,6 +30,7 @@ from model_service.domain.completion import (
     CompletionDone,
     CompletionFailed,
     Finished,
+    FinishReason,
     ProviderError,
     ProviderErrorKind,
     StreamPart,
@@ -50,6 +51,7 @@ from model_service.domain.usage import SearchSpending, TokenUsage
 from model_service.domain.web_search import SearchStep, WebSource
 from model_service.ports.cancellations import CancellationsUnavailableError
 from model_service.ports.spendings import SpendingsUnavailableError
+from model_service.ports.thinking_counts import ThinkingCountsUnavailableError
 
 pytestmark = pytest.mark.anyio
 NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
@@ -148,6 +150,21 @@ class InMemorySpendings:
         raise NotImplementedError
 
 
+class InMemoryThinkingCounts:
+    """Yazılan düşünme sayılarını tutar. seconds kadar bekletir, error verilirse yazmaz."""
+
+    def __init__(self, seconds: float = 0, error: Exception | None = None) -> None:
+        self._seconds = seconds
+        self._error = error
+        self.saved: list[tuple[uuid.UUID, ReasoningEffort, int]] = []
+
+    async def add(self, model_id: uuid.UUID, effort: ReasoningEffort, tokens: int) -> None:
+        await asyncio.sleep(self._seconds)
+        if self._error is not None:
+            raise self._error
+        self.saved.append((model_id, effort, tokens))
+
+
 Script = list[StreamPart | ProviderError | float]
 
 
@@ -220,12 +237,14 @@ async def _run(
     system_prompt: SystemPrompt = PROMPT,
     retry_delay: float = 0,
     spendings: InMemorySpendings | None = None,
+    thinking: InMemoryThinkingCounts | None = None,
 ) -> list[CompletionEvent]:
     create = CreateCompletion(
         InMemoryCatalog(*models),
         claims or InMemoryClaims(),
         cancellations or InMemoryCancellations(),
         spendings or InMemorySpendings(),
+        thinking or InMemoryThinkingCounts(),
         gateway,
         FixedPrompt(system_prompt),
         no_keys(),
@@ -480,6 +499,7 @@ async def test_izleyici_giderse_modele_giden_akis_hemen_kapanir() -> None:
         InMemoryClaims(),
         InMemoryCancellations(),
         InMemorySpendings(),
+        InMemoryThinkingCounts(),
         gateway,
         FixedPrompt(PROMPT),
         no_keys(),
@@ -537,6 +557,7 @@ async def test_surum_bir_kez_okunur_araya_giren_yayin_yedegi_degistirmez() -> No
         InMemoryClaims(),
         InMemoryCancellations(),
         InMemorySpendings(),
+        InMemoryThinkingCounts(),
         gateway,
         prompt,
         no_keys(),
@@ -563,6 +584,7 @@ async def test_yayinda_surum_yoksa_saglayici_cagrilmaz_mesaj_harcanmaz() -> None
         claims,
         InMemoryCancellations(),
         InMemorySpendings(),
+        InMemoryThinkingCounts(),
         gateway,
         FixedPrompt(None),
         no_keys(),
@@ -866,8 +888,13 @@ def test_tekrar_bekleme_suresi_sozlesmedeki_aralikta() -> None:
 
 
 # Ek tutar. 40 baytlık soru 10 token sayılır: ana modelde 3.000, yedekte 1.000 eder.
+# Düşünen model bu ayarda bugüne kadar ortalama 38 token düşünmüş.
 THINKING = dataclasses.replace(
-    PRIMARY, id=uuid.uuid4(), gateway_model_name="openai/gpt-6.1-terra", reasoning_effort="low"
+    PRIMARY,
+    id=uuid.uuid4(),
+    gateway_model_name="openai/gpt-6.1-terra",
+    reasoning_effort="low",
+    average_thinking=38,
 )
 NOT_THINKING = dataclasses.replace(PRIMARY, id=uuid.uuid4(), reasoning_effort="none")
 CRASHED = ProviderError("500", "transient")
@@ -1062,6 +1089,7 @@ async def test_sonuc_chate_gitmeden_once_yazilir() -> None:
         InMemoryClaims(),
         InMemoryCancellations(),
         spendings,
+        InMemoryThinkingCounts(),
         FakeGateway(ana=[DONE]),
         FixedPrompt(PROMPT),
         no_keys(),
@@ -1109,6 +1137,7 @@ async def _interrupted(
         InMemoryClaims(),
         InMemoryCancellations(),
         spendings,
+        InMemoryThinkingCounts(),
         FakeGateway(**{model.gateway_model_name: script}),
         FixedPrompt(PROMPT),
         no_keys(),
@@ -1400,6 +1429,7 @@ async def test_servis_cokerse_kayitta_yapilmis_arama_kalir() -> None:
         InMemoryClaims(),
         InMemoryCancellations(),
         spendings,
+        InMemoryThinkingCounts(),
         FakeGateway(ana=[STARTED, SEARCHED, 0.1, DONE]),
         FixedPrompt(SEARCH_PROMPT),
         no_keys(),
@@ -1456,3 +1486,127 @@ async def test_yarida_kesilen_cevapta_gorselin_tokeni_de_sayilir() -> None:
     assert isinstance(last, CompletionFailed)
     # Metin 10, görsel 307.
     assert last.usage == TokenUsage(317, 2)
+
+
+async def test_ortalamasi_olmayan_modelin_dusunmesine_tutar_uydurulmaz() -> None:
+    model = dataclasses.replace(THINKING, id=uuid.uuid4(), average_thinking=None)
+
+    last = await _run_model(model, TextChunk("Merhaba!"), SILENT)
+
+    assert _extra(last) == (6_000, 0, ("counted_text", "cost_unknown"))
+
+
+def _thought(tokens: int | None, reason: FinishReason = "stop") -> Finished:
+    return Finished(reason, TokenUsage(9, 22, reasoning_tokens=tokens))
+
+
+async def _counted(
+    model: CatalogModel, *script: StreamPart | ProviderError | float
+) -> list[tuple[uuid.UUID, ReasoningEffort, int]]:
+    counts = InMemoryThinkingCounts()
+    gateway = FakeGateway(**{model.gateway_model_name: list(script)})
+    await _run(gateway, _request(model, None), models=[model], thinking=counts)
+    await asyncio.sleep(0.01)
+    return counts.saved
+
+
+@pytest.mark.parametrize("finish", [_thought(15), _thought(0), _thought(15, "length")])
+async def test_biten_cevabin_dusunmesi_sayilir(finish: Finished) -> None:
+    assert finish.usage is not None
+
+    counted = await _counted(THINKING, TextChunk("Merhaba!"), finish)
+
+    assert counted == [(THINKING.id, "low", finish.usage.reasoning_tokens)]
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        [_thought(None)],
+        [TextChunk("Merhaba!"), Finished("stop", None)],
+        [TextChunk("Merhaba!"), SILENT],
+    ],
+)
+async def test_dusunmesi_bilinmeyen_cevap_sayilmaz(script: Script) -> None:
+    assert await _counted(THINKING, *script) == []
+
+
+@pytest.mark.parametrize("effort", ["none", None])
+async def test_dusunmeyen_ya_da_ayari_bos_model_sayilmaz(effort: ReasoningEffort | None) -> None:
+    model = dataclasses.replace(PRIMARY, id=uuid.uuid4(), reasoning_effort=effort)
+
+    assert await _counted(model, _thought(0)) == []
+
+
+async def test_yedegin_dusunmesi_yedege_yazilir() -> None:
+    fallback = dataclasses.replace(FALLBACK, id=uuid.uuid4(), reasoning_effort="medium")
+    counts = InMemoryThinkingCounts()
+
+    scripts: dict[str, Script] = {THINKING.gateway_model_name: [SILENT], "yedek": [_thought(40)]}
+
+    await _run(
+        FakeGateway(**scripts),
+        _request(THINKING, fallback),
+        models=[THINKING, fallback],
+        thinking=counts,
+    )
+    await asyncio.sleep(0.01)
+
+    assert counts.saved == [(fallback.id, "medium", 40)]
+
+
+async def test_dusunme_yazilamazsa_cevap_yine_biter(caplog: pytest.LogCaptureFixture) -> None:
+    counts = InMemoryThinkingCounts(error=ThinkingCountsUnavailableError("OperationalError"))
+    script: Script = [_thought(15)]
+    gateway = FakeGateway(**{THINKING.gateway_model_name: script})
+
+    (last,) = await _run(gateway, _request(THINKING, None), models=[THINKING], thinking=counts)
+    await asyncio.sleep(0.01)
+
+    assert isinstance(last, CompletionDone)
+    assert "thinking.not_saved" in [record.message for record in caplog.records]
+
+
+def _creating(counts: InMemoryThinkingCounts) -> CreateCompletion:
+    script: Script = [_thought(15)]
+    return CreateCompletion(
+        InMemoryCatalog(THINKING),
+        InMemoryClaims(),
+        InMemoryCancellations(),
+        InMemorySpendings(),
+        counts,
+        FakeGateway(**{THINKING.gateway_model_name: script}),
+        FixedPrompt(PROMPT),
+        no_keys(),
+        clock=lambda: NOW,
+    )
+
+
+async def _read(create: CreateCompletion) -> None:
+    completion = await create(_request(THINKING, None))
+    async with aclosing(completion.events()) as events:
+        assert isinstance([event async for event in events][-1], CompletionDone)
+
+
+async def test_yavas_yazma_cevabi_bekletmez_kapanista_tamamlanir() -> None:
+    counts = InMemoryThinkingCounts(seconds=0.3)
+    create = _creating(counts)
+
+    async with asyncio.timeout(0.2):
+        await _read(create)
+    assert counts.saved == []
+
+    await create.close(5)
+    assert counts.saved == [(THINKING.id, "low", 15)]
+
+
+async def test_kapanis_asili_kalan_dusunme_kaydini_sonsuza_kadar_beklemez(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    create = _creating(InMemoryThinkingCounts(seconds=30))
+    await _read(create)
+
+    async with asyncio.timeout(1):
+        await create.close(0.05)
+
+    assert "thinking.not_finished" in [record.message for record in caplog.records]

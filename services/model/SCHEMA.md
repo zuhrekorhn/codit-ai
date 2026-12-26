@@ -26,6 +26,7 @@ erDiagram
     tbl_models |o--o{ tbl_routing_rules : "yedek"
     tbl_models ||--o{ tbl_eval_runs : "test edilir"
     tbl_model_prices ||--o{ tbl_eval_runs : "sınavın fiyatı"
+    tbl_models ||--o{ tbl_thinking_daily : "düşünme toplamı"
     tbl_eval_runs ||--o{ tbl_eval_answers : "soru soru sonuç"
     tbl_eval_runs ||--o{ tbl_eval_readings : "iki sınavın okuması"
     tbl_eval_readings ||--o{ tbl_eval_reading_choices : "okuma kararları"
@@ -165,6 +166,13 @@ erDiagram
         bigint cost
         timestamptz asked_at
         timestamptz finished_at "NULL: soruluyor"
+    }
+    tbl_thinking_daily {
+        uuid model_id PK,FK
+        text reasoning_effort PK
+        date day PK
+        integer answer_count
+        bigint thinking_tokens
     }
     tbl_eval_readings {
         uuid id PK
@@ -470,6 +478,25 @@ Panelden yapılan tek denemeler de soru setlerinin aylık sınırına sayılır 
 - Denemenin tutarı baştan bilinmez. Sınıra yer kaldıysa deneme geçer, bu yüzden sınır birkaç sent aşılabilir.
 - Satırı `model-worker` 62 gün sonra siler.
 
+### `tbl_thinking_daily` — biten cevapların düşünmesi
+
+Yarıda kalan cevapta sağlayıcı düşünme sayısını göndermez, tutarını ortalamayla tahmin ederim. Bu tablo ortalamanın geldiği sayıları tutar (#412). Sohbette biten her cevap, düşünme sayısı bildirildiyse o günün satırına eklenir.
+
+| Sütun | Tür | Açıklama |
+| --- | --- | --- |
+| `model_id` | uuid | Cevabı üreten model. Yedeğe geçildiyse yedeğin kimliğidir. |
+| `reasoning_effort` | text | Modelin o cevaptaki düşünme ayarı, `low` ya da `medium` (CHECK). |
+| `day` | date | Cevabın bittiği gün, İstanbul saatiyle. Günü veritabanı belirler. |
+| `answer_count` | integer | O gün sayılan cevap, sıfırdan büyük (CHECK). |
+| `thinking_tokens` | bigint | O cevapların toplam düşünme token'ı. Hiç düşünmeyen cevap 0 ekler. |
+
+- Birincil anahtar ilk üç sütundur. Aynı anda biten cevaplar tek cümlede toplanır, birbirinin sayısını ezmez.
+- Mesaj, kullanıcı ya da çalışma alanı bilgisi yoktur. Bir model ve ayar için yılda en çok 365 satır oluşur, bu yüzden satırlar silinmez.
+- Soru setinin cevapları buraya yazılmaz, onlar `tbl_eval_answers`'tan okunur.
+- Tabloyu ekleyen migration, daha önce kodda duran dört ortalamayı 17 Aralık 2026 gününe yazar. Bunu yalnızca o modeller katalogdaysa yapar, boş kurulumda satır oluşmaz.
+
+Ortalamanın hangi cevaplardan alındığı [README](README.md#platformun-ödediği-ek-tutar)'de yazıyor.
+
 ### `tbl_eval_readings` — kör okumalar
 
 İki sınavın cevaplarını model adını görmeden okuduğumda verdiğim kararlar burada başlar. `baseline_run_id` bugünkü seçenek, `challenger_run_id` onun yerine geçmesi düşünülen adaydır. İkisi de `tbl_eval_runs.id`'ye bağlıdır.
@@ -544,6 +571,7 @@ Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEM
 | `tbl_eval_runs (created_at DESC, id DESC)` | "Son çalıştırmalar neler?" |
 | `tbl_eval_runs (created_at)`, yalnızca `status` değeri `queued` ya da `running` olanlar | "Sırada ya da yarıda kalmış sınav var mı?" (worker) |
 | `tbl_eval_answers (asked_at)` | "Bu ay sınavlara ne harcandı?" |
+| `tbl_thinking_daily (model_id, reasoning_effort, day)` (birincil anahtar bunu sağlar) | "Bu model bu ayarda ortalama ne kadar düşünüyor?" |
 | `tbl_model_tries (tried_at)` | "Bu ay tek denemelere ne harcandı?", "Eski satırlar hangileri?" |
 | `tbl_system_prompt_publications (id DESC)` (birincil anahtar bunu sağlar) | "Yayındaki sürüm hangisi?" |
 | `tbl_provider_keys (provider, slot)`, yalnızca kaldırılmamış olanlar (kısmi UNIQUE) | "Bu yuvadaki anahtarın adı ne?" |

@@ -72,6 +72,8 @@ class CatalogModel:
     can_search: bool = False
     # Katalogda vision yeteneği açık mı? Firmaya ayrıca bakılır (sees).
     has_vision: bool = False
+    # Bu düşünme ayarında bir cevapta ortalama kaç token düşündüğü. None ise bilinmiyor.
+    average_thinking: int | None = None
 
 
 @dataclass(frozen=True)
