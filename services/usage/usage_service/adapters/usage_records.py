@@ -69,29 +69,43 @@ class SqlUsageRecords:
         counted = 0 if record.purpose in ("route", "summary") else 1
         # Yönlendirmenin tutarı çok küçüktür, eksik kalması panelde uyarı olarak gösterilmez.
         is_unknown = UNKNOWN_COST in record.cost_notes and record.purpose != "route"
-        statement = insert(usage_daily).values(
-            id=uuid.uuid4(),
-            usage_date=record.usage_date,
-            workspace_id=record.workspace_id,
-            model_id=record.model_id,
-            request_count=counted,
-            failed_count=counted if record.status == "failed" else 0,
-            input_tokens=record.input_tokens or 0,
-            output_tokens=record.output_tokens or 0,
-            unit_count=record.unit_count or 0,
-            total_cost=record.cost,
-            platform_cost=record.platform_cost,
-            estimated_cost=record.estimated_cost,
-            unknown_cost_count=1 if is_unknown else 0,
-            media_count=1 if record.source == "media" and record.status == "completed" else 0,
-            web_search_calls=record.web_search_calls,
-            web_search_cost=record.web_search_cost,
-            cacheable_input_tokens=record.cache.input_tokens,
-            cached_input_tokens=record.cache.read_tokens,
-            cache_write_tokens=record.cache.write_tokens,
-            cache_saving=record.cache.saving,
-        )
-        await self._session.execute(add_to_existing_day(statement))
+        moved = record.fallback_from_cost
+        answer = {
+            "model_id": record.model_id,
+            "request_count": counted,
+            "failed_count": counted if record.status == "failed" else 0,
+            "input_tokens": record.input_tokens or 0,
+            "output_tokens": record.output_tokens or 0,
+            "unit_count": record.unit_count or 0,
+            "total_cost": record.cost - moved,
+            "platform_cost": record.platform_cost - moved,
+            "estimated_cost": record.estimated_cost - moved,
+            "unknown_cost_count": 1 if is_unknown else 0,
+            "media_count": 1 if record.source == "media" and record.status == "completed" else 0,
+            "web_search_calls": record.web_search_calls,
+            "web_search_cost": record.web_search_cost,
+            "cacheable_input_tokens": record.cache.input_tokens,
+            "cached_input_tokens": record.cache.read_tokens,
+            "cache_write_tokens": record.cache.write_tokens,
+            "cache_saving": record.cache.saving,
+        }
+        rows = [answer]
+        if moved:
+            # İlk modelin satırına yalnızca tutarı eklenir, istek cevabı veren modelde sayılır.
+            rows.append(
+                dict.fromkeys(DAY_TOTALS, 0)
+                | {"model_id": record.fallback_from_model_id}
+                | dict.fromkeys(("total_cost", "platform_cost", "estimated_cost"), moved)
+            )
+        # Birbirine yedek iki modelin kayıtları ortak satırları aynı sırada kilitlesin.
+        for row in sorted(rows, key=lambda row: str(row["model_id"])):
+            statement = insert(usage_daily).values(
+                id=uuid.uuid4(),
+                usage_date=record.usage_date,
+                workspace_id=record.workspace_id,
+                **row,
+            )
+            await self._session.execute(add_to_existing_day(statement))
 
     async def add_to_keys(self, record: UsageRecord) -> None:
         # Aynı anda yazan iki kayıt ortak satırları aynı sırada kilitlesin.

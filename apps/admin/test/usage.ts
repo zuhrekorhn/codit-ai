@@ -42,6 +42,7 @@ export function usageRequest(changes: Partial<UsageRequest> = {}): UsageRequest 
     model_id: "m1",
     requested_model_id: null,
     fallback_from_model_id: null,
+    fallback_from_cost: 0,
     selection_mode: "auto",
     reasoning_effort: null,
     latency_ms: 2_400,

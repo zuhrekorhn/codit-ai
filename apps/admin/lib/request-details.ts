@@ -17,7 +17,7 @@ export function detailsOf(request: UsageRequest, nameOf: (id: string) => string)
   const { selection_mode: mode, requested_model_id: requested } = request;
   const { fallback_from_model_id: first, reasoning_effort: effort } = request;
   const { estimated_cost: estimated, platform_cost: platform } = request;
-  const { web_search_calls: searches } = request;
+  const { web_search_calls: searches, fallback_from_cost: firstCost } = request;
   const details = [
     // Yönetici denemesinde model seçilmez, denenen model bellidir.
     mode && { label: "Modeli seçen", value: SELECTED_BY[mode] ?? mode },
@@ -39,6 +39,7 @@ export function detailsOf(request: UsageRequest, nameOf: (id: string) => string)
     },
     { label: "Tam tutar", value: fullCostText(request) },
     estimated > 0 && { label: "Tahmini kısım", value: usdText(estimated) },
+    firstCost > 0 && { label: "İlk modelin payı", value: usdText(firstCost) },
     platform > 0 && { label: "Kullanıcıdan alınmayan kısım", value: usdText(platform) },
   ];
   return details.filter((detail) => !!detail);

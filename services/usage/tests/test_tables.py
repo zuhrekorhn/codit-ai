@@ -39,6 +39,12 @@ ADMIN = {
 }
 TRIAL = {"workspace_id": None, "user_id": None, "trial_session_id": uuid.uuid4()}
 
+FALLBACK = {
+    "platform_cost": 100,
+    "fallback_from_model_id": uuid.uuid4(),
+    "fallback_from_cost": 100,
+}
+
 
 @pytest.fixture
 def connection(monkeypatch: pytest.MonkeyPatch, empty_database_url: str) -> Iterator[Connection]:
@@ -98,6 +104,7 @@ def _add_day(connection: Connection, **changes: Any) -> None:
         pytest.param(FAILED | NO_TOKENS | {"model_id": None}, id="model_secilmeden_hata"),
         pytest.param(IMAGE, id="gorsel"),
         pytest.param(SEARCH, id="aramali_cevap"),
+        pytest.param(FALLBACK, id="yedege_gecilen_cevap"),
         pytest.param(FAILED | NO_TOKENS | SEARCH, id="aramadan_sonra_hata"),
         pytest.param({"cost_notes": ["yeni_bir_not"]}, id="taninmayan_not"),
         pytest.param(ADMIN, id="yonetici_denemesi"),
@@ -148,6 +155,15 @@ def test_gecerli_kayit_yazilir(connection: Connection, changes: dict[str, Any]) 
         pytest.param(SEARCH | {"web_search_cost": 885_001}, "web_search", id="arama_tutardan_cok"),
         pytest.param(SEARCH | {"web_search_per_call": None}, "web_search", id="arama_fiyatsiz"),
         pytest.param({"web_search_calls": -1}, "web_search", id="eksi_arama"),
+        pytest.param(
+            FALLBACK | {"fallback_from_cost": 101},
+            "fallback_from_cost",
+            id="ilk_model_giderden_cok",
+        ),
+        pytest.param(
+            FALLBACK | {"fallback_from_model_id": None}, "fallback_from_cost", id="ilk_model_yok"
+        ),
+        pytest.param({"fallback_from_cost": -1}, "fallback_from_cost", id="eksi_ilk_model"),
     ],
 )
 def test_bozuk_kayit_reddedilir(connection: Connection, changes: dict[str, Any], rule: str) -> None:

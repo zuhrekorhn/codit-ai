@@ -27,7 +27,7 @@ export function ProviderCosts({ costs, total, hrefOf }: ProvidersProps) {
   return (
     <Card
       title="Firmaya göre harcama"
-      note="Yedeğe geçilen istekte iki firmanın tutarı da cevabı veren firmanın satırındadır."
+      note="Yedeğe geçilen istekte her firmanın tutarı kendi satırındadır. 26 Aralık 2026'dan önceki isteklerde ikisi de cevabı veren firmadadır."
     >
       <Table
         heads={
@@ -71,7 +71,7 @@ export function ModelCosts({ models, catalog, total, rangeParams }: ModelsProps)
   return (
     <Card
       title="Modele göre harcama"
-      note="Token sayıları yalnızca cevabı veren çağrınındır. Tutarda aramalar, yeniden denemeler ve yedeğe geçilen ilk model de var, bu yüzden tutar token'dan hesaplanamaz."
+      note="Token sayıları yalnızca cevabı veren çağrınındır. Tutarda aramalar ve başarısız denemeler de var, bu yüzden tutar token'dan hesaplanamaz."
     >
       <Table
         heads={

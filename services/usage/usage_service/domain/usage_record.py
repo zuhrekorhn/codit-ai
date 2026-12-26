@@ -107,6 +107,8 @@ class UsageRecord:
     # output_tokens'ın içindedir. None ise bilinmiyor, 0 ise model düşünmedi.
     reasoning_tokens: int | None = None
     fallback_from_model_id: uuid.UUID | None
+    # platform_cost'un içindedir: yedeğe geçmeden önceki modelin tutarı.
+    fallback_from_cost: int = 0
     finish_reason: FinishReason | None = None
     usage_estimated: bool
     occurred_at: datetime

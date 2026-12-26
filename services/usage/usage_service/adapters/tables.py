@@ -95,6 +95,8 @@ usage_records = Table(
     Column("run_name", Text),
     # [{key_id, cost}]: cost'un sağlayıcı anahtarlarına bölünmüş hali.
     Column("key_costs", JSONB, nullable=False, server_default="[]"),
+    # platform_cost'un yedeğe geçmeden önceki modele ait kısmı.
+    Column("fallback_from_cost", BigInteger, nullable=False, server_default="0"),
     UniqueConstraint("source", "ref_id"),
     CheckConstraint("source IN ('chat', 'media', 'admin')", name="source"),
     CheckConstraint("status IN ('completed', 'failed')", name="status"),
@@ -138,6 +140,11 @@ usage_records = Table(
     ),
     CheckConstraint("platform_cost <= cost", name="platform_cost"),
     CheckConstraint("estimated_cost <= cost", name="estimated_cost"),
+    CheckConstraint(
+        "fallback_from_cost = 0 OR (fallback_from_cost BETWEEN 1 AND platform_cost"
+        " AND fallback_from_model_id IS NOT NULL)",
+        name="fallback_from_cost",
+    ),
     CheckConstraint(
         "web_search_calls >= 0 AND web_search_per_call >= 0"
         " AND web_search_cost >= 0 AND web_search_cost <= cost"

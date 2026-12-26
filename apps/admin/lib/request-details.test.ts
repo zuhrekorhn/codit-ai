@@ -38,6 +38,7 @@ test("yedeğe geçiş, önbellek, düşünme ayarı ve tutarın parçaları yaza
     cost: 200_000,
     estimated_cost: 50_000,
     platform_cost: 80_000,
+    fallback_from_cost: 30_000,
     cost_notes: ["cost_unknown"],
   });
   expect(request).toEqual({
@@ -49,6 +50,7 @@ test("yedeğe geçiş, önbellek, düşünme ayarı ve tutarın parçaları yaza
     "Çıkış token'ı": "20 (düşünme payı bilinmiyor)",
     "Tam tutar": "En az 0,002 $",
     "Tahmini kısım": "0,0005 $",
+    "İlk modelin payı": "0,0003 $",
     "Kullanıcıdan alınmayan kısım": "0,0008 $",
   });
 });
