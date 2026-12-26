@@ -1373,7 +1373,8 @@ paths:
         Sohbet geçmişi ile en uzun cevabın toplamı birinci tercihin bağlam penceresine
         sığmıyorsa geçmiş kırpılır (History şemasındaki kural) ve tutar kalan mesajlarla
         hesaplanır. Son soru tek başına da sığmıyorsa 422 context_too_long döner.
-        Kırpılan geçmiş yedeğin penceresine sığmıyorsa,
+        Yedeğin yeri daha darsa geçmiş onun için ayrıca, asıl halinden kırpılır. Her modelin
+        tutarı kendi göreceği mesajlarla hesaplanır. Son soru yedeğe hiç sığmıyorsa,
         yedek aktif değilse ya da fiyatı yoksa yedek seçimden çıkarılır
         (fallback_model_id null olur); boşa bir yedek denemesi yapılmaz. Birinci tercih
         aktif değilse ya da seçilen modelin fiyatı yoksa 503 döner.
@@ -1389,7 +1390,8 @@ paths:
 
         Geçmişin kırpılması kısaltmadan etkilenmez. Tahminde de cevap üretilirken de birinci
         tercihin katalogdaki en uzun cevabına yer bırakılır. Kısaltılan uzunluğa göre kırpılsaydı
-        modele tahminden daha çok mesaj giderdi.
+        modele tahminden daha çok mesaj giderdi. Yedekte iki modelin katalogdaki sınırından
+        kısa olanı kadar yer bırakılır. Arama açıksa payı, yedek arayamasa da ondan da düşülür.
 
         web_search kullanıcının internette aramayı istediğini söyler (ADR 0017). Aramanın açık
         olup olmadığına bu uç karar verir ve kararı selection.web_search içinde döner. Arama,
@@ -1599,7 +1601,8 @@ paths:
         hiç gönderilmez.
 
         Önce istek doğrulanır ve bu mesaj için daha önce cevap üretilip üretilmediğine
-        bakılır. Geçmiş, tahminde birinci tercih için yapılan kırpmanın aynısıyla kısaltılır.
+        bakılır. Geçmiş her model için tahmindeki kuralla kısaltılır. Yedeğe sığmayan soru isteği
+        reddettirmez, yedek denenmez.
         Son soru yine de sığmıyorsa 422 context_too_long döner; tahminden geçen istekte bu,
         ancak model o arada değiştiyse olur. Bunlar geçerse 200 hemen döner. Bundan sonraki her sonuç, sağlayıcı
         hataları dahil, akıştaki bir olayla bildirilir. Olaylar: delta (yeni metin

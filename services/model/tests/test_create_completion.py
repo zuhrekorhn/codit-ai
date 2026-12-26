@@ -37,13 +37,20 @@ from model_service.domain.completion import (
     TextChunk,
 )
 from model_service.domain.history import ContextTooLongError
-from model_service.domain.message import UNSEEN_NOTE, ChatMessage, InputImage
+from model_service.domain.message import (
+    UNSEEN_NOTE,
+    ChatMessage,
+    InputImage,
+    estimate_history_tokens,
+)
 from model_service.domain.pricing import LongInputPrice, TokenPrice
 from model_service.domain.selection import (
+    AnswerLimits,
     CatalogModel,
     ReasoningEffort,
     RoutingRule,
     RoutingUnavailableError,
+    estimate,
 )
 from model_service.domain.spending import CompletionSpending
 from model_service.domain.system_prompt import SystemPrompt
@@ -631,6 +638,68 @@ async def test_uzun_gecmis_iki_modele_de_kirpilmis_gider() -> None:
     )
 
     assert gateway.messages == [request.messages[2:], request.messages[2:]]
+
+
+async def test_yedege_sigmayan_gecmis_onun_icin_ozetiyle_yeniden_kirpilir() -> None:
+    gateway = FakeGateway(ana=[SILENT], yedek=[DONE])
+    request = dataclasses.replace(_long_request(), summary="Logo yeşil olacak.")
+    small = dataclasses.replace(FALLBACK, context_window=2_000)
+
+    await _run(gateway, request, models=[PRIMARY, small])
+
+    whole, trimmed = gateway.messages
+    assert len(whole) == 3
+    (question,) = trimmed
+    # Kırpma asıl geçmişten yapılır, özet bir kez eklenir.
+    assert question.text.count("Logo yeşil olacak.") == 1
+    assert question.text.endswith("a" * 40)
+
+
+async def test_soru_yedege_hic_sigmiyorsa_yalnizca_ana_model_cagrilir() -> None:
+    gateway = FakeGateway(ana=[SILENT])
+    small = dataclasses.replace(FALLBACK, context_window=900)
+
+    *_, last = await _run(gateway, _request(), models=[PRIMARY, small])
+
+    assert isinstance(last, CompletionFailed)
+    assert last.fallback_from_model_id is None
+    assert [name for name, _ in gateway.calls] == ["ana"]
+
+
+@pytest.mark.parametrize("wanted", [None, 300])
+@pytest.mark.parametrize("window", [1_440, 2_000, 3_000, 100_000])
+@pytest.mark.parametrize("summary", [None, "Logo yeşil olacak."])
+async def test_modellere_giden_mesajlar_rezervi_asmaz(
+    wanted: int | None, window: int, summary: str | None
+) -> None:
+    request = dataclasses.replace(_long_request(), summary=summary)
+    fallback = dataclasses.replace(FALLBACK, context_window=window)
+    result = estimate(
+        RoutingRule(PRIMARY, fallback),
+        "auto",
+        None,
+        request.messages,
+        NOW,
+        AnswerLimits(max_output_tokens=wanted),
+        summary=summary,
+    )
+    gateway = FakeGateway(ana=[SILENT], yedek=[DONE])
+
+    await _run(
+        gateway,
+        dataclasses.replace(request, max_output_tokens=result.max_output_tokens),
+        models=[PRIMARY, fallback],
+    )
+
+    assert result.selection.fallback_model_id == fallback.id
+    costs = [
+        estimate_history_tokens(messages) * price.input_per_mtok // 1_000_000
+        + output * price.output_per_mtok // 1_000_000
+        for messages, (_, output), price in zip(
+            gateway.messages, gateway.calls, (PRICE, CHEAP), strict=True
+        )
+    ]
+    assert result.estimated_cost == max(costs)
 
 
 async def test_kisa_istenen_cevapta_gecmis_yine_modelin_sinirina_gore_kirpilir() -> None:

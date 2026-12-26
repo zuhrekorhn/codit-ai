@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Literal
 
-from model_service.domain.history import ContextTooLongError, fitted
+from model_service.domain.history import ContextTooLongError, ModelLimits, fitted_for_each
 from model_service.domain.message import ChatMessage, estimate_history_tokens
 from model_service.domain.pricing import (
     TokenPrice,
@@ -129,6 +129,10 @@ class _Candidate:
     max_output_tokens: int
     prices: tuple[TokenPrice, ...]
     searches: bool
+
+    @property
+    def limits(self) -> ModelLimits:
+        return ModelLimits(self.context_window, self.max_output_tokens)
 
     def cost(self, input_tokens: int, output_tokens: int) -> int:
         """En kötü durum. Arama açıksa bütün aramaların yapıldığı varsayılır."""
@@ -267,10 +271,14 @@ def _estimate(
     limits: AnswerLimits,
     summary: str | None,
 ) -> Estimate:
-    # Cevap üretilirken de aynı kırpma yapılır (application/create_completion.py). Çağıranın
-    # sınırına göre kırpılsaydı girişin uzunluğu cevaba, cevabınki girişe bağlı olurdu.
-    room = primary.context_window - primary.max_output_tokens - primary.input_tokens(0)
-    kept = fitted(messages, room, summary)
+    # Cevap üretilirken de aynı kırpma yapılır (application/create_completion.py).
+    kept, fallback_kept = fitted_for_each(
+        messages,
+        summary,
+        primary.limits,
+        None if fallback is None else fallback.limits,
+        web_search=primary.searches,
+    )
     input_tokens = estimate_history_tokens(kept)
     wanted = limits.max_output_tokens or primary.max_output_tokens
     full_output = min(wanted, primary.max_output_tokens)
@@ -279,26 +287,28 @@ def _estimate(
         raise CostLimitTooLowError
 
     # Kullanılamayan yedek hata değildir, seçimden çıkar. Yoksa boşa denenirdi.
-    if fallback is not None:
+    used = [(primary, input_tokens)]
+    if fallback is not None and fallback_kept is not None:
+        fallback_input = estimate_history_tokens(fallback_kept)
         # Yedeğin cevap sınırı daha kısa olabilir, ondan daha uzunu istenemez.
         wanted = min(max_output, fallback.max_output_tokens)
-        output = fallback.longest_output(input_tokens, wanted, limits.max_cost)
-        needed = fallback.input_tokens(input_tokens) + (output or 0)
-        if output is None or needed > fallback.context_window:
-            fallback = None
-        elif output < wanted:
-            # Tutar yedekte daha kısa cevaba yetiyor. Hangisinin cevap vereceği belli değil,
-            # sınır ikisi için de aynı olur.
-            max_output = output
-    used = [primary] if fallback is None else [primary, fallback]
-    cost = max(model.cost(input_tokens, min(max_output, model.max_output_tokens)) for model in used)
+        output = fallback.longest_output(fallback_input, wanted, limits.max_cost)
+        if output is not None:
+            used.append((fallback, fallback_input))
+            if output < wanted:
+                # Tutar yedekte daha kısa cevaba yetiyor. Hangisinin cevap vereceği belli değil,
+                # sınır ikisi için de aynı olur.
+                max_output = output
+    cost = max(
+        model.cost(tokens, min(max_output, model.max_output_tokens)) for model, tokens in used
+    )
 
     return Estimate(
         estimated_cost=cost,
         max_output_tokens=max_output,
         selection=replace(
             selection,
-            fallback_model_id=None if fallback is None else fallback.id,
+            fallback_model_id=used[1][0].id if len(used) > 1 else None,
             web_search=primary.searches,
         ),
         is_reduced=len(kept) < len(messages) or max_output < full_output,

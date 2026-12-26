@@ -213,7 +213,7 @@ Kararlar `finish` çağrılana kadar değişebilir. Sonucu görmek için okuman�
 
 ### Uzun sohbetin kırpılması
 
-`chat` her istekte sohbetin tamamını gönderir. Sohbet modele sığmıyorsa en eski sorular cevaplarıyla birlikte çıkarılır. Son soru her zaman kalır. Kural `domain/history.py` dosyasındadır. Tahmin de cevap üretme de aynı fonksiyonu kullanır, bu yüzden rezerv modele gerçekten giden mesajlara göre hesaplanır. Cevap için hep modelin katalogdaki en uzun cevabı kadar yer bırakılır, istenen cevap daha kısa olsa da kırpma değişmez.
+`chat` her istekte sohbetin tamamını gönderir. Sohbet modele sığmıyorsa en eski sorular cevaplarıyla birlikte çıkarılır. Son soru her zaman kalır. Kural `domain/history.py` dosyasındadır. Tahmin de cevap üretme de oradaki `fitted_for_each` fonksiyonunu kullanır, bu yüzden rezerv modele gerçekten giden mesajlara göre hesaplanır. Cevap için hep modelin katalogdaki en uzun cevabı kadar yer bırakılır, istenen cevap daha kısa olsa da kırpma değişmez.
 
 Sınır aşılınca bir çift değil, sınırın en az sekizde biri kadar mesaj birden çıkar. Sağlayıcı, başı önceki istekle aynı olan metni önbellekten ucuza okur. Her soruda bir çift çıksaydı baş her seferinde değişir ve geçmiş hep tam fiyattan sayılırdı. Aynı nedenle sistem promptu aramalı istekte de ilk mesaj olarak gider, OpenAI'ın `instructions` alanını kullanmıyorum. GPT-6.2'den beri o alan sohbetin sonuna ekleniyor ve hep tam fiyattan sayılıyor.
 
@@ -228,7 +228,13 @@ Bunları sahte bir Claude sunucusuyla denedim, gerçek Claude'la henüz denemedi
 
 Çıkan mesajlar silinmez, kullanıcı onları ekranda görmeye devam eder. Kaç mesajın çıktığı log'a `history.trimmed` adıyla yazılır. `context_too_long` hatası yalnızca son soru tek başına da sığmadığında döner.
 
-Geçmiş ana modele göre kırpılır. Yedeğin penceresi daha küçükse ve kırpılmış geçmiş ona sığmıyorsa yedek o istekte kullanılmaz. Yedek için ayrıca kırpmayı Faz 4'te yazacağım (#48).
+Yedeğin penceresi daha darsa geçmişi onun için ayrıca kırpıyorum (#943). Kırpma asıl geçmişten başlıyor, özet yedeğin mesajlarına da ekleniyor. İki modelin mesajlarını `fitted_for_each` seçiyor. Kuralları şunlar:
+
+- Yer yalnızca katalogdaki sınırlardan ve isteğin arama kararından hesaplanır. Krediye göre kısalan cevaba bakmıyorum, çünkü o sayıyı tahmin ve cevap farklı biliyor.
+- Yedeğin yeri ana modelinkinden geniş olsa bile yedek aynı mesajları görür.
+- Rezerv iki modelden pahalı olana göredir, her modelin tutarı kendi mesajlarıyla hesaplanır.
+- Son soru yedeğe hiç sığmıyorsa yedek o istekte kullanılmaz, istek reddedilmez.
+- Yedek daha az geçmiş gördüyse kullanıcıya bunu ayrıca söylemiyorum. Log'daki `history.trimmed` satırı hangi modelde kaç mesajın çıktığını yazar.
 
 Kuraldaki ana model kullanılamıyorsa ya da hiç kural yoksa uç `503` döner ve log'a `routing.unavailable` yazılır. Bu hata görülürse önce katalogdaki kurallara ve fiyatlara bakmak gerekir.
 

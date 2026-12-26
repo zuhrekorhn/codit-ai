@@ -231,6 +231,49 @@ async def test_gecmis_yalnizca_yedege_sigmiyorsa_yedek_cikar() -> None:
     assert result.estimated_cost == 251_200
 
 
+async def test_gecmis_yedege_sigmiyorsa_yedek_icin_ayrica_kirpilir() -> None:
+    # Ana modele geçmişin tamamı sığar: 2.532 token. Yedeğe yalnızca son soru sığar.
+    messages = history("a" * 2_000, "b" * 2_000, "abcd")
+    fallback = _model(_price(3, 15), window=1_512)
+
+    result = await _auto(CHEAP, fallback, messages)
+
+    assert result.selection.fallback_model_id == fallback.id
+    # Yedek 1.653.600 tutar. Ana model kendi uzun geçmişiyle 2.532 x 100 + 1.000 x 200 eder.
+    assert result.estimated_cost == 1_653_600
+    # Kullanıcıya cevap verecek olan ana model geçmişin tamamını görüyor.
+    assert not result.is_reduced
+
+
+async def test_uzun_gecmisi_goren_ucuz_ana_model_rezervi_belirleyebilir() -> None:
+    messages = history("a" * 40_000, "b" * 40_000, "abcd")
+    fallback = _model(_price(3, 15), window=1_512)
+
+    # 40.532 x 100 + 1.000 x 200. Yedeğin kısa geçmişi 1.653.600 tutar.
+    assert (await _auto(CHEAP, fallback, messages)).estimated_cost == 4_253_200
+
+
+async def test_kisa_cevapli_yedekte_gecmise_daha_cok_yer_kalir() -> None:
+    # Yedeğe 1.632 token'lık geçmiş ve 100 token'lık cevap tam sığar.
+    messages = history("a" * 1_100, "b" * 1_100, "abcd")
+    fits, tight = (_model(_price(30, 150), window=w, max_output=100) for w in (1_732, 1_731))
+
+    whole = await _auto(CHEAP, fits, messages)
+    trimmed = await _auto(CHEAP, tight, messages)
+
+    assert whole.estimated_cost == 1_632 * 3_000 + 100 * 15_000
+    assert trimmed.estimated_cost == 512 * 3_000 + 100 * 15_000
+
+
+async def test_aramada_yedegin_yerinden_de_arama_payi_dusulur() -> None:
+    # Soru 512, cevap 1.000 ve arama payı 16.500 token. Yedek arayamasa da pay düşülür.
+    fits, tight = (_model(_price(3, 15), window=window) for window in (18_012, 18_011))
+
+    assert (await _searching(fallback=fits)).selection.fallback_model_id == fits.id
+    result = await _searching(fallback=tight)
+    assert (result.selection.fallback_model_id, result.selection.web_search) == (None, True)
+
+
 async def test_daha_kisa_cevap_veren_yedek_kendi_siniriyla_hesaplanir() -> None:
     fallback = _model(_price(3, 15), max_output=100)
 
