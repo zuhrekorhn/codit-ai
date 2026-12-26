@@ -61,7 +61,7 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
    - Kodlama, çeviri ve özetlemede yeni sorular ve Terra ile Sol'un ikinci karşılaştırması (#243), soru setinin çalıştırıcısı (#250) ve ekranı olan Model test merkezi.
    - Sağlayıcılar sayfası. Anahtarın açtığı modeller listelenecek, fiyatlar LiteLLM'in herkese açık listesinden dolu gelecek, ben resmi sayfayla karşılaştırıp onaylayacağım. Kayıtlı fiyatlar bu listeyle düzenli karşılaştırılacak ve kendiliğinden güncellenecek. Sistemin emin olamadığı değişiklik bana sorulacak (ADR 0019).
    - Maliyet, Analitik ve raporlar ve Önbellek yönetimi sayfaları. Önbellek düzeni de (#241) burada.
-   - Uzun sohbeti özetleme, görev türü tahmini (#242), otomatik model seçimi (#51), sohbet başlıklarında arama (#240), mesajların içinde arama (#800) ve sohbete görsel ekleme (Faz 8'in kalanı). Otomatik seçimi açmadan önce tahmini canlıda yalnızca kaydedeceğim, seçimi etkilemeyecek.
+   - Uzun sohbeti özetleme, görev türü tahmini (#242), otomatik model seçimi (#51), sohbet başlıklarında arama (#240), mesajların içinde arama (#800), sohbete görsel ekleme ve görseli kullanıcının yazdığı boyutta verme (#902, Faz 8'in kalanı). Otomatik seçimi açmadan önce tahmini canlıda yalnızca kaydedeceğim, seçimi etkilemeyecek.
    - İki yılı dolan ham kullanım kayıtlarının silinmesi.
 7. **Paketler, ödeme ve yayın** (Faz 5'in kalanı, Faz 9 ve 10, #53 ve #54). Çıktı: dışarıdan kullanıcıya açık ürün.
    - Önce dışarıdan kullanıcı almanın şartları: iki adımlı yönetici girişi (#306), veri indirme, e-posta doğrulama, nihai hukuki metinler ve silinen sohbetlerin eğitim verisi kararı. Silinen sohbet bugün geri gelmiyor, bu yüzden avukatın cevabı ve izinli mesajları ayıran iş kullanıcıdan önce bitmeli.
@@ -88,7 +88,7 @@ Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'
 | 3. adım | #14, #316, #317, #318, #319, #320, #321, #322, #323, #325 |
 | 4. adım | #16, #351, #352, #353, #354, #355, #356, #357 |
 | 5. adım | #344, #345, #346 |
-| 6. adım | #240, #241, #242, #243, #250, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358, #800, #804 |
+| 6. adım | #240, #241, #242, #243, #250, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358, #800, #804, #902, #903, #904 |
 | 7. adım | #305, #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452 |
 | Sunucu hazır olunca | #326, #327, #328, #341, #342, #451 |
 | Alan adı belli olunca | #331 |

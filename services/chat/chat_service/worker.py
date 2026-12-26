@@ -197,7 +197,8 @@ async def run(
 
 
 def main() -> None:
-    settings = ChatWorkerSettings()
+    # Değerler ortam değişkenlerinden gelir, editör bunu göremez.
+    settings = ChatWorkerSettings()  # pyright: ignore[reportCallIssue]
     run_worker(SERVICE, settings, lambda stop: run(settings, stop))
 
 
