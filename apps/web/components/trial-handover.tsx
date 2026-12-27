@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "rea
 import { Button } from "@codit/ui/components/button";
 import { Dialog, DialogContent } from "@codit/ui/components/dialog";
 
-import { clearDraft, confirmDraft } from "@/lib/draft";
+import { confirmDraft, forgetDrafts } from "@/lib/draft";
 import { claimTrial, forgetTrial } from "@/lib/start-trial";
 
 import { pathOf } from "./sidebar";
@@ -25,8 +25,15 @@ export function TrialHandover({ draftId, children }: Props) {
   );
 }
 
-// Sohbet bağlanınca açılacak sayfa. Bağlanamadıysa false döner.
+// İki sekme aynı anda dönebilir. Kilit onları sıraya sokar, yoksa mesajı alan sekme sohbetin
+// kimliğini öğrenememiş olan olabilirdi ve mesaj yeni bir sohbete giderdi.
 async function claimAndOpen(draftId?: string) {
+  if (!navigator.locks) return claimOnly(draftId);
+  return await navigator.locks.request("codit_claim", () => claimOnly(draftId));
+}
+
+// Sohbet bağlanınca açılacak sayfa. Bağlanamadıysa false döner.
+async function claimOnly(draftId?: string) {
   const claimed = await claimTrial();
   if (!claimed) return false;
   if (draftId) confirmDraft(draftId, claimed.conversation_id);
@@ -84,7 +91,7 @@ function AskOwner({ children }: { children: ReactNode }) {
       if (!(await claimAndOpen())) setState("failed");
       return;
     }
-    clearDraft();
+    forgetDrafts();
     if (await forgetTrial()) setIsOpen(false);
     else setState("failed");
   }

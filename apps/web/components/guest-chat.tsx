@@ -6,6 +6,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Button } from "@codit/ui/components/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@codit/ui/components/dialog";
 
+import { forgetDrafts } from "@/lib/draft";
 import { proveHuman } from "@/lib/human-check";
 import { forgetTrial, startTrial } from "@/lib/start-trial";
 import type { SavedChat } from "@/lib/use-chat";
@@ -71,8 +72,10 @@ function ClearChat() {
 
   async function clear() {
     setState("clearing");
-    if (await forgetTrial()) location.reload();
-    else setState("failed");
+    if (await forgetTrial()) {
+      forgetDrafts();
+      location.reload();
+    } else setState("failed");
   }
 
   return (

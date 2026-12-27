@@ -22,6 +22,7 @@ import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@codit/ui/compone
 import type { Conversation } from "@codit/api-client";
 
 import { creditsText } from "@/lib/credits";
+import { forgetDrafts } from "@/lib/draft";
 import { useCredits } from "@/lib/use-credits";
 import type { ConversationList } from "@/lib/use-conversations";
 import type { ConversationSearch } from "@/lib/use-conversation-search";
@@ -153,7 +154,7 @@ function Panel({ name, list, search, activeId, onOpen, onRename, onDelete }: Pro
       )}
       <div className="flex items-center gap-1 px-2">
         <AccountMenu name={name} />
-        <form action="/auth/logout" method="post">
+        <form action="/auth/logout" method="post" onSubmit={forgetDrafts}>
           <Button
             type="submit"
             variant="ghost"

@@ -26,11 +26,13 @@ export type LoginAttempt = {
   returnTo?: string | undefined;
   // Giriş bir misafirin yarım kalan mesajıyla başladıysa o mesajın tarayıcıdaki kimliği.
   draftId?: string | undefined;
+  // Bu giriş, süresi dolan bir girişin yerine kendiliğinden başladı. İkinci kez başlamaz.
+  isRetry?: boolean;
 };
 
-// Keycloak'ın giriş için tanıdığı süreyle aynı. Parolasını giriş sırasında sıfırlayan kişi önce
-// e-postasına bakıyor. Çerez, bağlantının 15 dakikasından önce bitseydi giriş hatayla biterdi.
-const LOGIN_SECONDS = 30 * 60;
+// En uzun yaşayan e-posta bağlantısıyla, yani doğrulama bağlantısıyla aynı. Üye olan kişi
+// bağlantıyı ertesi sabah açabilir. Çerez daha önce bitseydi girişi hatayla biterdi.
+const LOGIN_SECONDS = 24 * 60 * 60;
 const REFRESH_BEFORE_MS = 60_000;
 
 // Erişim token'ı bitmiş ya da bitmek üzere mi?

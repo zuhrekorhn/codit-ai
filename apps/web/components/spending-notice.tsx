@@ -26,7 +26,7 @@ export function SpendingNotice({ code, isGuest, question, onAuto, onNewChat }: P
   useEffect(() => void refresh(), [refresh]);
 
   const { title, text, canSaveCredit } = explain(code, credits, isGuest, onNewChat !== undefined);
-  const save = () => question && saveDraft(question.key, question.text);
+  const save = () => question && saveDraft(question.key, question.text, { forLogin: true });
   return (
     <div role="alert" className="mb-2 flex flex-col gap-2 rounded-2xl border bg-card p-4 text-sm">
       <p className="font-medium">{title}</p>

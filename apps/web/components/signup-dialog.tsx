@@ -40,7 +40,7 @@ const WRITTEN_IMAGE = {
 export function SignupDialog({ reason, isOpen, onClose, draft, unsent }: Props) {
   const signup = useRef<HTMLAnchorElement>(null);
   function save() {
-    if (draft) saveDraft(draft.id, draft.text);
+    if (draft) saveDraft(draft.id, draft.text, { forLogin: true });
     else if (unsent) saveDraft(crypto.randomUUID(), unsent);
   }
   const texts = { trial: TRIAL, attach: ATTACH, image: draft ? WRITTEN_IMAGE : IMAGE }[reason];

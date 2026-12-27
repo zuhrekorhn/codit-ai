@@ -4,7 +4,7 @@ import { type CookieJar, webCookies } from "iron-session";
 import type { Config } from "./config";
 import type { createKeycloak, LoginOptions } from "./keycloak";
 import { logError } from "./log";
-import type { createSessions, Session } from "./session";
+import type { createSessions, LoginAttempt, Session } from "./session";
 
 type Deps = { config: Config } & ReturnType<typeof createSessions> &
   Pick<ReturnType<typeof createKeycloak>, "startLogin" | "finishLogin" | "endLogin"> & {
@@ -23,25 +23,50 @@ export function createAuthRoutes(deps: Deps) {
   // Kullanıcıyı Keycloak'ın giriş sayfasına yollar.
   async function login(request: Request) {
     const headers = new Headers({ location: `${config.appUrl()}/?giris=hata` });
+    const location = await start(webCookies(request, headers), deps.loginOptions?.(request));
+    if (location) headers.set("location", location);
+    return new Response(null, { status: 302, headers });
+  }
+
+  // Keycloak'ın giriş sayfasının adresi. Keycloak'a ulaşılamazsa undefined.
+  async function start(cookies: CookieJar, options?: LoginOptions, isRetry = false) {
     try {
-      const { url, attempt } = await deps.startLogin(deps.loginOptions?.(request));
-      const saved = await getLoginAttempt(webCookies(request, headers));
-      Object.assign(saved, attempt);
+      const { url, attempt } = await deps.startLogin(options);
+      const saved = await getLoginAttempt(cookies);
+      Object.assign(saved, attempt, { isRetry });
       await saved.save();
-      headers.set("location", url.href);
+      return url.href;
     } catch (error) {
       logError("login_start_failed", error);
+      return undefined;
     }
-    return new Response(null, { status: 302, headers });
+  }
+
+  // Giriş tamamlanamadı, ama kullanıcının yapacağı bir şey de olmayabilir. Üye olan kişi e-postasını
+  // yeni sekmede doğrulayınca ilk sekme de Keycloak'tan geri döner ve girişinin süresi dolmuş olur.
+  async function recover(
+    query: URLSearchParams,
+    cookies: CookieJar,
+    attempt: Partial<LoginAttempt>,
+  ) {
+    // Diğer sekme oturumu açtı.
+    if ((await getSession(cookies)).accessToken) return `${config.appUrl()}/`;
+    // Diğer sekme henüz bitirmedi ya da giriş sayfası uzun süre açık kaldı.
+    const isExpired =
+      query.get("error") === "temporarily_unavailable" && query.get("state") === attempt.state;
+    if (!isExpired || attempt.isRetry) return undefined;
+    return start(cookies, attempt.draftId ? { draftId: attempt.draftId } : {}, true);
   }
 
   // Keycloak kullanıcıyı buraya geri yollar. Adresteki kod token'a çevrilip oturuma yazılır.
   async function callback(request: Request) {
+    const url = new URL(request.url);
     const headers = new Headers();
     const cookies = webCookies(request, headers);
 
     const saved = await getLoginAttempt(cookies);
-    const { state, nonce, codeVerifier, startedAt, returnTo, draftId } = saved;
+    const attempt = { ...saved };
+    const { state, nonce, codeVerifier, startedAt, returnTo, draftId } = attempt;
     saved.destroy(); // Her giriş denemesi bir kez kullanılır, başarısız olsa da.
     headers.set("location", `${config.appUrl()}${returnTo ?? "/"}?giris=hata`);
 
@@ -49,8 +74,12 @@ export function createAuthRoutes(deps: Deps) {
       // Bu tarayıcıda başlamamış bir giriş kabul edilmez.
       if (!state || !nonce || !codeVerifier || !startedAt)
         throw new Error("login attempt is missing");
-      const query = new URL(request.url).search;
-      const tokens = await deps.finishLogin(query, { state, nonce, codeVerifier, startedAt });
+      const tokens = await deps.finishLogin(url.search, {
+        state,
+        nonce,
+        codeVerifier,
+        startedAt,
+      });
       const session = await getSession(cookies);
       // Profil açılamazsa giriş yine geçerlidir. Ana sayfa durumu söyler, tekrar denetir.
       const prepared = await deps.prepareSession(tokens, { cookies, draftId }).catch((error) => {
@@ -61,7 +90,10 @@ export function createAuthRoutes(deps: Deps) {
       await session.save();
       headers.set("location", config.appUrl() + (returnTo ? `${returnTo}?giris=tamam` : "/"));
     } catch (error) {
-      logError("login_failed", error);
+      // Parolasını yeniden girmesi istenen kişi, girmeden o sayfaya dönemez.
+      const location = returnTo ? undefined : await recover(url.searchParams, cookies, attempt);
+      if (location) headers.set("location", location);
+      else logError("login_failed", error);
     }
     return new Response(null, { status: 302, headers });
   }
