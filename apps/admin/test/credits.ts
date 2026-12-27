@@ -4,6 +4,7 @@ import type { CreditBalance, CreditEntry } from "@codit/api-client";
 export const balance = (changes: Partial<CreditBalance> = {}): CreditBalance => ({
   available_millicredits: 95_300,
   reserved_millicredits: 4_700,
+  credits_per_usd: 1000,
   next_expiry: { expires_at: "2027-01-18T12:00:00Z", amount_millicredits: 95_300 },
   ...changes,
 });

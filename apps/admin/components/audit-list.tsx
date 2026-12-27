@@ -15,15 +15,23 @@ import { timeText } from "@/lib/time-text";
 // Yeni bir modelin bütün alanları kayıtta yazar. Bundan uzun listeler kapalı gelir.
 const OPEN_LIMIT = 5;
 
-type Props = { logs: AuditLog[]; userId: string; targets: Targets };
+type Props = {
+  logs: AuditLog[];
+  userId: string;
+  targets: Targets;
+  // 1 dolar kaç kredi. Okunamadıysa null.
+  rate: number | null;
+};
+// Tek satırlık ayarlar. İşlemin adı neyin değiştiğini zaten söyler.
+const SETTINGS = ["spending_limits", "welcome_credit", "credit_rate"];
 
-export function AuditList({ logs, userId, targets }: Props) {
+export function AuditList({ logs, userId, targets, rate }: Props) {
   const nameOf = (id: string) => targets.get(id)?.name ?? id;
   if (logs.length === 0) return <p>Henüz bir işlem yok.</p>;
   return (
     <ol className="divide-y rounded-xl border bg-card text-sm text-card-foreground">
       {logs.map((log) => {
-        const changes = changesOf(log, nameOf);
+        const changes = changesOf(log, nameOf, rate);
         return (
           <li key={log.id} className="grid gap-x-6 gap-y-2 px-5 py-4 sm:grid-cols-[12rem_1fr]">
             <div className="text-muted-foreground">
@@ -62,8 +70,7 @@ function personText({ actor_type, actor_user_id }: AuditLog, userId: string) {
 
 function Target({ log, targets }: { log: AuditLog; targets: Targets }) {
   const { target_type: type, target_id: id } = log;
-  // Bu ayarlar tek satırdır, işlemin adı neyin değiştiğini zaten söyler.
-  if (type === "spending_limits" || type === "welcome_credit") return null;
+  if (SETTINGS.includes(type)) return null;
   const target = targets.get(id);
   const href = hrefOf(type, id) ?? target?.href;
   const name = nameFor(type, id) ?? target?.name ?? id;

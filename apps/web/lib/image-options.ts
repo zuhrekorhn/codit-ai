@@ -1,5 +1,5 @@
 // Görsel modunun ayarları, adları ve yaklaşık kredisi.
-import type { ImageOptions, MediaEstimate } from "@codit/api-client";
+import { creditsOf, type ImageOptions, type MediaEstimate } from "@codit/api-client";
 import { browserClient } from "@codit/api-client/browser";
 import { useCallback, useEffect, useState } from "react";
 
@@ -24,19 +24,22 @@ export function optionsText({ aspect, quality }: ImageOptions) {
   return `${ASPECT_NAMES[aspect]} · ${QUALITY_NAMES[quality]}`;
 }
 
-// Tutar yukarı yuvarlanır ve bir ondalıkla yazılır: 351 millikredi "~0,4 kredi" olur.
-export function estimateText(millicredits: number) {
-  const tenths = Math.ceil(millicredits / 100) / 10;
+// Yukarı, bir ondalığa yuvarlanır. 1 dolar 1.000 krediyken 351 milikredi "~0,4 kredi" olur.
+const tenthsOf = (millicredits: number, rate: number) =>
+  Math.ceil(creditsOf(millicredits * 10, rate)) / 10;
+
+export function estimateText(millicredits: number, rate: number) {
+  const tenths = tenthsOf(millicredits, rate);
   return `~${tenths.toLocaleString("tr-TR", { minimumFractionDigits: 1 })} kredi`;
 }
 
 // Biten görselin altındaki yazı. Kesin tutarı arayüz bilmiyor.
-export function spentText({ estimated_millicredits }: MediaEstimate) {
-  return `Yaklaşık ${estimateText(estimated_millicredits).slice(1)} harcandı.`;
+export function spentText({ estimated_millicredits }: MediaEstimate, rate: number) {
+  return `Yaklaşık ${estimateText(estimated_millicredits, rate).slice(1)} harcandı.`;
 }
 
-export function estimateTip(estimate: MediaEstimate) {
-  const most = Math.ceil(estimate.max_reserved_millicredits / 100) / 10;
+export function estimateTip(estimate: MediaEstimate, rate: number) {
+  const most = tenthsOf(estimate.max_reserved_millicredits, rate);
   const amount = most.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
   return (
     `Yaklaşık tutar. Başlarken en fazla ${amount} kredi ayrılır, kalanı geri döner. ` +

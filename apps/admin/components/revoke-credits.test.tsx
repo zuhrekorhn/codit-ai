@@ -20,7 +20,7 @@ beforeEach(() => {
       <h2 id="hareketler" tabIndex={-1}>
         Kredi hareketleri
       </h2>
-      <RevokeCredits entry={entry()} />
+      <RevokeCredits rate={1000} entry={entry()} />
     </>,
   );
   fireEvent.click(screen.getByRole("button", { name: /^Hoş geldin kredisi, .*: geri al$/ }));

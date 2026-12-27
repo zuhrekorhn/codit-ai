@@ -1,6 +1,7 @@
 // Denetim kaydının satırlarını okunacak cümlelere çevirir.
 import type { AdminModel, AuditLog, PriceAmounts } from "@codit/api-client";
 
+import { rateText } from "./credit-rate";
 import { creditText } from "./credit-text";
 import { FIELD_TEXT } from "./field-text";
 import { CAPABILITIES, isKnownCapability } from "./model-form";
@@ -31,6 +32,7 @@ const ACTIONS: Record<string, string> = {
   "routing_rule.deleted": "Kural silindi",
   "credit.granted": "Kredi verildi",
   "credit.revoked": "Kredi geri alındı",
+  "credit_rate.updated": "Kredi oranı değişti",
   "welcome_credit.updated": "Hoş geldin kredisi değişti",
   "spending_limits.updated": "Günlük harcama sınırları değişti",
   "system_prompt.created": "Sistem promptu sürümü eklendi",
@@ -45,7 +47,7 @@ const ACTIONS: Record<string, string> = {
 // Panelin tanımadığı işlem kaybolmaz, servisteki adıyla görünür.
 export const actionText = (action: string) => ACTIONS[action] ?? action;
 
-type Format = (value: never, nameOf: NameOf) => string;
+type Format = (value: never, nameOf: NameOf, rate: number | null) => string;
 // Modelin kimliğinden adını bulur.
 export type NameOf = (modelId: string) => string;
 
@@ -108,7 +110,8 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
     label: "Yeni üyeye veriliyor",
     format: (value: boolean) => (value ? "Evet" : "Hayır"),
   },
-  amount_millicredits: { label: "Miktar", format: creditText },
+  amount_millicredits: { label: "Miktar", format: amountText },
+  credits_per_usd: { label: "Oran", format: rateText },
   expires_at: { label: "Son kullanma", format: timeText },
   total_limit_cost: { label: "Genel sınır", format: usdText },
   free_limit_cost: { label: "Ücretsiz kullanım sınırı", format: usdText },
@@ -142,7 +145,12 @@ export function priceDifference(old: PriceAmounts, now: PriceAmounts) {
   return changesOf({ before: before!, after: after! }, String);
 }
 
-export function changesOf({ before, after }: Values, nameOf: NameOf): Change[] {
+// rate: 1 dolar kaç kredi. Okunamadıysa ya da kayıtta kredi yoksa null.
+export function changesOf(
+  { before, after }: Values,
+  nameOf: NameOf,
+  rate: number | null = null,
+): Change[] {
   // Düzenlemede boş değer de bilgidir: yedek model kaldırılmış olabilir.
   const isUpdate = before !== null && after !== null;
   const changed = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
@@ -153,12 +161,18 @@ export function changesOf({ before, after }: Values, nameOf: NameOf): Change[] {
       const { label, format, empty = "Yok" } = FIELDS[name] ?? { label: name, format: asWritten };
       const text = (values: AuditLog["before"]) => {
         const value = values?.[name];
-        if (value != null) return format(value as never, nameOf);
+        if (value != null) return format(value as never, nameOf, rate);
         return isUpdate ? empty : undefined;
       };
       return { label, before: text(before), after: text(after) };
     })
     .filter((change) => change.before !== undefined || change.after !== undefined);
+}
+
+// Eski kayıttaki kredi de bugünkü oranla yazılır. Doları hiç değişmez, bu yüzden yanında durur.
+function amountText(millicredits: number, _: NameOf, rate: number | null) {
+  const usd = usdText(millicredits * 100);
+  return rate === null ? `${usd} değerinde` : `${creditText(millicredits, rate)} (${usd})`;
 }
 
 function capabilitiesText(names: string[]) {

@@ -1,14 +1,17 @@
 // Üyeye elle kredi verir. Tarayıcıda çalışır.
+import { type CreditsPerUsd, millicreditsOf } from "@codit/api-client";
 import { browserClient } from "@codit/api-client/browser";
 
 import type { FieldErrors, Outcome } from "@/components/operation-dialog";
 
+import { RATE_CHANGED } from "./credit-rate";
 import { creditText } from "./credit-text";
 import { istanbulDay } from "./date-range";
 import { failureOf, TIMEOUT_MS } from "./failure";
 
-// Servis tek seferde daha fazlasını kabul etmez (billing.yaml).
-export const MAX_CREDITS = 10_000;
+// Servis tek seferde 10 dolarlıktan fazlasını kabul etmez (billing.yaml).
+const MAX_USD = 10;
+export const maxCredits = (rate: number) => MAX_USD * rate;
 export const NOTE_MAX_LENGTH = 500;
 
 const FAILED = {
@@ -20,19 +23,27 @@ const FAILED = {
 const UNKNOWN =
   "Sonuç alınamadı, kredi verilmiş olabilir. Tekrar denersen aynı kredi ikinci kez verilmez. Kapatırsan yeniden vermeden önce kredi hareketlerine bak.";
 
-export type Grant = { amount_millicredits: number; note: string; expires_at: string | null };
+export type Grant = {
+  amount_millicredits: number;
+  credits_per_usd: CreditsPerUsd;
+  note: string;
+  expires_at: string | null;
+};
 
 // "1.000" Türkçede bindir. Noktanın yanlış yerde durduğu sayı kabul edilmez.
-export function wholeCredits(text: string): number | null {
+export function wholeCredits(text: string, rate: number): number | null {
   const typed = text.trim();
   if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(typed)) return null;
   const credits = Number(typed.replaceAll(".", ""));
-  return credits >= 1 && credits <= MAX_CREDITS ? credits : null;
+  return credits >= 1 && credits <= maxCredits(rate) ? credits : null;
 }
 
-// 1 kredi bize en fazla 0,001 dolar harcatır.
-export function costText(credits: number) {
-  const usd = (credits / 1000).toLocaleString("tr", { minimumFractionDigits: 2 });
+export const rangeText = (rate: number) =>
+  `1 ile ${maxCredits(rate).toLocaleString("tr")} arasında bir tam sayı`;
+
+export function costText(credits: number, rate: number) {
+  const digits = { minimumFractionDigits: 2, maximumFractionDigits: 4 };
+  const usd = (credits / rate).toLocaleString("tr", digits);
   return `Bize en fazla ${usd} $ harcatır.`;
 }
 
@@ -41,10 +52,13 @@ export function readNote(form: FormData): { note: string } | { error: string } {
   return note ? { note } : { error: "Nedenini yaz." };
 }
 
-export function readGrant(form: FormData): { request: Grant } | { errors: FieldErrors } {
+export function readGrant(
+  form: FormData,
+  rate: CreditsPerUsd,
+): { request: Grant } | { errors: FieldErrors } {
   const errors: FieldErrors = {};
-  const credits = wholeCredits(String(form.get("credits") ?? ""));
-  if (credits === null) errors.credits = "1 ile 10.000 arasında bir tam sayı yaz.";
+  const credits = wholeCredits(String(form.get("credits") ?? ""), rate);
+  if (credits === null) errors.credits = `${rangeText(rate)} yaz.`;
   const note = readNote(form);
   if ("error" in note) errors.note = note.error;
   const day = String(form.get("last_day") ?? "");
@@ -52,7 +66,8 @@ export function readGrant(form: FormData): { request: Grant } | { errors: FieldE
   if (credits === null || "error" in note || errors.last_day) return { errors };
   return {
     request: {
-      amount_millicredits: credits * 1000,
+      amount_millicredits: millicreditsOf(credits, rate),
+      credits_per_usd: rate,
       note: note.note,
       // Türkiye saatiyle o günün sonu.
       expires_at: day ? `${day}T23:59:59+03:00` : null,
@@ -75,9 +90,13 @@ export async function grantCredits(
         signal: AbortSignal.timeout(TIMEOUT_MS),
       },
     );
-    if (response.ok) return { done: `${creditText(grant.amount_millicredits)} verildi.` };
+    if (response.ok)
+      return { done: `${creditText(grant.amount_millicredits, grant.credits_per_usd)} verildi.` };
     const isReused = error?.code === "idempotency_key_reused";
     if (isReused || response.status >= 500) return { unknown: UNKNOWN };
+    if (error?.code === "credit_rate_changed") {
+      return { failure: { text: RATE_CHANGED, signedOut: false } };
+    }
     return { failure: failureOf(response.status, FAILED) };
   } catch {
     return { unknown: UNKNOWN };

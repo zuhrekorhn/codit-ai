@@ -15,6 +15,7 @@ import { addressOf } from "@/lib/address";
 import { loadAdmin } from "@/lib/admin";
 import { loadAuditLogs, loadOwners, type Targets } from "@/lib/audit-logs";
 import type { gatewayClient } from "@/lib/bff";
+import { loadCreditRate } from "@/lib/credit-rate";
 import { istanbulDay, rangeParams, readOptionalRange } from "@/lib/date-range";
 import { BILLING_TOPICS, chosenIn, MODEL_TOPICS } from "@/lib/list-filters";
 import { loadModels } from "@/lib/models";
@@ -101,7 +102,10 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
       />
     );
   }
-  const targets = await (modelsLoading ?? loadOwners(admin.client, loaded.logs));
+  const [targets, rate] = await Promise.all([
+    modelsLoading ?? loadOwners(admin.client, loaded.logs),
+    isBilling ? loadCreditRate(admin.client) : null,
+  ]);
   const isFiltered = Object.keys(filters).length > 0;
   return (
     <Panel current={HREF} title={TITLE} description={DESCRIPTION}>
@@ -109,7 +113,7 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
       {isFiltered && loaded.logs.length === 0 ? (
         <NothingFound clearHref={tabHref} />
       ) : (
-        <AuditList logs={loaded.logs} userId={admin.userId} targets={targets} />
+        <AuditList logs={loaded.logs} userId={admin.userId} targets={targets} rate={rate} />
       )}
       <nav aria-label="Sayfalar" className="flex gap-2 empty:hidden">
         {cursor && (

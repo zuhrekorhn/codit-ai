@@ -16,6 +16,8 @@ import { RevokeCredits } from "./revoke-credits";
 type Props = {
   // null: liste okunmadı, nedeni süzgecin altında yazar.
   entries: CreditEntry[] | null;
+  // 1 dolar kaç kredi.
+  rate: number;
   href: string;
   // Süzgeçlerin adresteki hali ve ekrandaki formu.
   filters: Record<string, string>;
@@ -27,7 +29,7 @@ type Props = {
 };
 
 export function CreditEntries(props: Props) {
-  const { entries, href, filters, filter, isFirstPage, canRevoke, nextCursor } = props;
+  const { entries, rate, href, filters, filter, isFirstPage, canRevoke, nextCursor } = props;
   const isFiltered = Object.keys(filters).length > 0;
   return (
     <section aria-labelledby="hareketler" className="flex flex-col gap-3">
@@ -58,7 +60,7 @@ export function CreditEntries(props: Props) {
             </thead>
             <tbody className="divide-y">
               {entries.map((entry) => (
-                <EntryRow key={entry.id} entry={entry} canRevoke={canRevoke} />
+                <EntryRow key={entry.id} entry={entry} rate={rate} canRevoke={canRevoke} />
               ))}
             </tbody>
           </table>
@@ -82,7 +84,9 @@ export function CreditEntries(props: Props) {
   );
 }
 
-function EntryRow({ entry, canRevoke }: { entry: CreditEntry; canRevoke: boolean }) {
+type RowProps = { entry: CreditEntry; rate: number; canRevoke: boolean };
+
+function EntryRow({ entry, rate, canRevoke }: RowProps) {
   const { title, detail } = entryText(entry);
   const { remaining_millicredits: remaining, expires_at: expiresAt, note } = entry;
   const time = (
@@ -98,7 +102,7 @@ function EntryRow({ entry, canRevoke }: { entry: CreditEntry; canRevoke: boolean
         {detail && <p className="text-muted-foreground">{detail}</p>}
         {remaining !== null && (
           <p className="text-muted-foreground">
-            Kalanı: {creditText(remaining)}
+            Kalanı: {creditText(remaining, rate)}
             {expiresAt && `, son kullanma ${timeText(expiresAt)}`}
           </p>
         )}
@@ -106,12 +110,12 @@ function EntryRow({ entry, canRevoke }: { entry: CreditEntry; canRevoke: boolean
         <p className="sm:hidden">{time}</p>
         {canRevoke && isRevocable(entry) && (
           <div className="mt-2">
-            <RevokeCredits entry={entry} />
+            <RevokeCredits entry={entry} rate={rate} />
           </div>
         )}
       </td>
       <td className="text-right whitespace-nowrap tabular-nums">
-        {changeText(entry.amount_millicredits)}
+        {changeText(entry.amount_millicredits, rate)}
       </td>
     </tr>
   );

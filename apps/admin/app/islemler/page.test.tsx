@@ -189,6 +189,7 @@ test("kayıt yoksa söylenir, okunamazsa yeniden denenebilir", async () => {
 });
 
 describe("krediler sekmesi", () => {
+  const RATE = "/v1/admin/billing/credit-rate";
   const CREDIT_LOGS = "/v1/admin/billing/audit-logs";
   const granted = auditLog({
     action: "credit.granted",
@@ -225,6 +226,7 @@ describe("krediler sekmesi", () => {
     const asked: string[] = [];
     servers.service = (request: Request) => {
       const { pathname, search } = new URL(request.url);
+      if (pathname === RATE) return Response.json({ credits_per_usd: 1000 });
       asked.push(pathname + search);
       return pathname === CREDIT_LOGS ? logs() : names();
     };

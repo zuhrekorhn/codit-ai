@@ -2,6 +2,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { CreditsPerUsd } from "@codit/api-client";
+
 import { entry } from "@/test/credits";
 import { user } from "@/test/users";
 
@@ -28,8 +30,8 @@ const problem = (status: number, code: string) =>
   Response.json({ type: "", title: code, status, code, trace_id: "t" }, { status });
 const given = () => Response.json(entry({ source: "adjustment" }), { status: 201 });
 
-function open(changes = {}) {
-  render(<GrantCredits user={{ ...user(), email_available: true, ...changes }} />);
+function open(changes = {}, rate: CreditsPerUsd = 1000) {
+  render(<GrantCredits rate={rate} user={{ ...user(), email_available: true, ...changes }} />);
   fireEvent.click(screen.getByRole("button", { name: "Kredi ver" }));
 }
 
@@ -57,11 +59,37 @@ test("kredi, yazılan değerlerle bir kez verilir", async () => {
   );
   expect(await request.json()).toEqual({
     amount_millicredits: 1_000_000,
+    credits_per_usd: 1000,
     note: "Destek talebi",
     expires_at: "2099-01-31T23:59:59+03:00",
   });
   press("Tamam");
   expect(refresh).toHaveBeenCalledOnce();
+});
+
+test("yazılan kredi yürürlükteki orana göre gönderilir", async () => {
+  send.mockResolvedValue(given());
+  open({}, 2000);
+  type(/Miktar/, "20.001");
+  type(/Neden/, "Telafi");
+  press("Krediyi ver");
+  expect(dialog().getByText("1 ile 20.000 arasında bir tam sayı yaz.")).toBeDefined();
+  type(/Miktar/, "1.000");
+  expect(dialog().getByText("Bize en fazla 0,50 $ harcatır.")).toBeDefined();
+  press("Krediyi ver");
+
+  expect((await dialog().findByRole("status")).textContent).toBe("1.000 kredi verildi.");
+  const body = await send.mock.calls[0]![0].json();
+  expect(body).toMatchObject({ amount_millicredits: 500_000, credits_per_usd: 2000 });
+});
+
+test("oran o sırada değiştiyse kredi verilmediği yazar", async () => {
+  send.mockResolvedValue(problem(409, "credit_rate_changed"));
+  open();
+  fill();
+  press("Krediyi ver");
+
+  await waitFor(() => expect(dialog().getByRole("alert").textContent).toMatch(/oranı bu sırada/));
 });
 
 test.each(["", "0", "1,5", "1.00", "10.001", "-5", "1e3"])(

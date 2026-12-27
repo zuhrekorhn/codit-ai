@@ -249,7 +249,7 @@ function Conversations({ shown, isBusy, activeId, onOpen, onPick }: Conversation
 function AccountMenu({ name }: { name: string }) {
   const { credits } = useCredits();
   // Süren cevaba ayrılan kredi de sayılır, yoksa sayı cevap boyunca düşüp sonra geri çıkardı.
-  const left = credits && creditsText(credits.available + credits.reserved);
+  const left = credits && creditsText(credits.available + credits.reserved, credits.rate);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

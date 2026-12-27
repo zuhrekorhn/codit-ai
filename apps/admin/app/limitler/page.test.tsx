@@ -29,7 +29,8 @@ async function open(answers: { [path: string]: () => Response } = {}) {
   const trial = { is_open: true, messages_per_device: 1, messages_per_ip: 10, daily_cap: 2_000 };
   const all: typeof answers = {
     [SPENDING]: () => Response.json(spendingLimits()),
-    [WELCOME]: () => Response.json({ is_enabled: true, amount_millicredits: 500_000 }),
+    [WELCOME]: () =>
+      Response.json({ is_enabled: true, amount_millicredits: 500_000, credits_per_usd: 1000 }),
     [TRIAL]: () => Response.json(trial),
     [CHAT]: () => Response.json({ answers_per_minute: 20 }),
     ...answers,
@@ -87,7 +88,7 @@ test("hoş geldin kredisinin miktarı ve kaç günde biteceği görünür", asyn
 });
 
 test("kredi kapalıysa yeni üyenin yazamayacağı görünür", async () => {
-  const closed = { is_enabled: false, amount_millicredits: 500_000 };
+  const closed = { is_enabled: false, amount_millicredits: 500_000, credits_per_usd: 1000 };
   await open({ [WELCOME]: () => Response.json(closed) });
   expect(fieldOf("Yeni üyeye")).toBe("Verilmiyor");
   expect(screen.getByText(/kredi vermeden mesaj yazamaz/)).toBeDefined();
@@ -97,4 +98,13 @@ test("üyenin günlük sınırı 0 ise kredinin kullanılamadığı yazar", asyn
   const limits = spendingLimits({ free_workspace_limit_cost: 0 });
   await open({ [SPENDING]: () => Response.json(limits) });
   expect(screen.getByText(/bu kredi kullanılamıyor/)).toBeDefined();
+});
+
+test("oran değişince sayfadaki bütün krediler yeni orana göre yazılır", async () => {
+  const setting = { is_enabled: true, amount_millicredits: 500_000, credits_per_usd: 2000 };
+  await open({ [WELCOME]: () => Response.json(setting) });
+  expect(fieldOf("1 dolarlık kullanım")).toBe("1 $ = 2.000 kredi");
+  expect(fieldOf("Yeni üyeye")).toBe("1.000 kredi veriliyor");
+  expect(fieldOf("Üye başına en fazla maliyeti")).toBe("0,50 $");
+  expect(screen.getByText(/günde en fazla 200 kredi/).textContent).toMatch(/en az 5 gün/);
 });

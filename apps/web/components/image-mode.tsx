@@ -34,6 +34,7 @@ import {
   QUALITY_NAMES,
   type Quality,
 } from "@/lib/image-options";
+import { useCredits } from "@/lib/use-credits";
 
 const SHAPES = {
   square: Square,
@@ -206,13 +207,14 @@ export function ImageChips({ options, onChange, onClose }: ChipsProps) {
   );
 }
 
-// Tutar alınamadıysa hiçbir şey gösterilmez.
+// Tutar ya da kredi oranı alınamadıysa hiçbir şey gösterilmez.
 export function ImageEstimate({ estimate }: { estimate: MediaEstimate | null }) {
-  if (!estimate) return null;
-  const tip = estimateTip(estimate);
+  const rate = useCredits().credits?.rate;
+  if (!estimate || !rate) return null;
+  const tip = estimateTip(estimate, rate);
   return (
     <span className="px-2 text-sm text-muted-foreground" title={tip}>
-      {estimateText(estimate.estimated_millicredits)}
+      {estimateText(estimate.estimated_millicredits, rate)}
       <span className="sr-only">. {tip}</span>
     </span>
   );

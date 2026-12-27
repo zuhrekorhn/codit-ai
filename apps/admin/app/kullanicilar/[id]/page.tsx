@@ -65,7 +65,12 @@ export default async function Page({ params, searchParams }: PageProps<"/kullani
       title={user.display_name}
       badge={isDeleted ? <Badge tone="muted">Hesabını sildi</Badge> : undefined}
       // Hesabını silen üyeye kredi verilemez. Kredi okunamıyorsa verilmesi de denenmez.
-      actions={!isDeleted && credits.status === "ready" && <GrantCredits user={user} />}
+      actions={
+        !isDeleted &&
+        credits.status === "ready" && (
+          <GrantCredits user={user} rate={credits.balance.credits_per_usd} />
+        )
+      }
     >
       <Card title="Hesap">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -80,6 +85,7 @@ export default async function Page({ params, searchParams }: PageProps<"/kullani
           <CreditEntries
             // Tarihler uygun değilse süzülmemiş liste değil, yalnızca hata görünür.
             entries={isBadRange ? null : credits.entries}
+            rate={credits.balance.credits_per_usd}
             href={href}
             filters={filters}
             filter={

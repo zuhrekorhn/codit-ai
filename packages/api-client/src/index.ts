@@ -30,6 +30,8 @@ export function createApiClient(options: ClientOptions) {
   return createClient<PublicPaths>(options);
 }
 
+export { creditsOf, millicreditsOf } from "./credits";
+
 // Arayüzün adıyla kullandığı account ve chat türleri.
 type AccountSchemas = AccountComponents["schemas"];
 export type ConsentType = AccountSchemas["ConsentType"];
@@ -37,6 +39,7 @@ export type AdminUser = AccountSchemas["AdminUser"];
 export type AdminUserDetail = AccountSchemas["AdminUserDetail"];
 export type TrialSettings = AccountSchemas["TrialSettings"];
 type BillingSchemas = BillingComponents["schemas"];
+export type CreditsPerUsd = BillingSchemas["CreditsPerUsd"];
 export type WelcomeCredit = BillingSchemas["WelcomeCredit"];
 export type SpendingLimits = BillingSchemas["SpendingLimits"];
 export type SpendingLimit = BillingSchemas["SpendingLimit"];

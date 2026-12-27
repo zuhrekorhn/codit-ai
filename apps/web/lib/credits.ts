@@ -1,9 +1,11 @@
 // Çalışma alanının kredisi ve kredi yüzünden geri dönen mesajın hangi uyarıyı göstereceği.
+import { creditsOf } from "@codit/api-client";
 import { browserClient } from "@codit/api-client/browser";
 import { logError } from "@codit/bff/log";
 
-// Servis krediyi binde bir birimle (milikredi) tutar.
-export type Credits = { available: number; reserved: number };
+// Tutarlar milikredidir. rate, 1 doların kaç kredi olduğudur ve bakiyeyle birlikte gelir. Sayfadaki
+// bütün kredi yazıları bu orandan hesaplanır.
+export type Credits = { available: number; reserved: number; rate: number };
 
 const TIMEOUT_MS = 10_000;
 
@@ -15,7 +17,11 @@ export async function loadCredits(workspaceId: string): Promise<Credits | null> 
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!data) throw new Error(`credits: ${response.status}`);
-    return { available: data.available_millicredits, reserved: data.reserved_millicredits };
+    return {
+      available: data.available_millicredits,
+      reserved: data.reserved_millicredits,
+      rate: data.credits_per_usd,
+    };
   } catch (error) {
     logError("credits_load_failed", error);
     return null;
@@ -23,8 +29,8 @@ export async function loadCredits(workspaceId: string): Promise<Credits | null> 
 }
 
 // Aşağı yuvarlanır, kullanıcıya elinde olmayan kredi gösterilmez.
-export function creditsText(millicredits: number) {
-  return `${Math.floor(millicredits / 1000).toLocaleString("tr-TR")} kredi`;
+export function creditsText(millicredits: number, rate: number) {
+  return `${Math.floor(creditsOf(millicredits, rate)).toLocaleString("tr-TR")} kredi`;
 }
 
 const SPENDING_CODES = [

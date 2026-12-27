@@ -8,8 +8,12 @@ import { auditLog, IMAGE_OPTIONS, LONG_PRICE, TOKEN_PRICE } from "@/test/models"
 import { actionText, changesOf } from "./audit-text";
 
 const NAMES: Record<string, string> = { m1: "Birinci", m2: "İkinci" };
-const changes = (before: AuditLog["before"], after: AuditLog["after"]) =>
-  changesOf(auditLog({ before, after }), (id) => NAMES[id] ?? id)
+const changes = (
+  before: AuditLog["before"],
+  after: AuditLog["after"],
+  rate: number | null = 1000,
+) =>
+  changesOf(auditLog({ before, after }), (id) => NAMES[id] ?? id, rate)
     // Tutar ile $ arasında bölünmez boşluk var.
     .map((change) => JSON.parse(JSON.stringify(change).replaceAll("\u00a0", " ")));
 
@@ -34,7 +38,16 @@ test("değişen alanın eski ve yeni değeri yazılır", () => {
 
 test("kredi ve harcama sınırı kendi birimiyle yazılır, kredi girişinin kimliği yazılmaz", () => {
   expect(changes(null, { grant_id: "g1", amount_millicredits: 50_500, expires_at: null })).toEqual([
-    { label: "Miktar", after: "50,5 kredi" },
+    { label: "Miktar", after: "50,5 kredi (0,0505 $)" },
+  ]);
+  expect(changes(null, { amount_millicredits: 500_000 }, 2000)).toEqual([
+    { label: "Miktar", after: "1.000 kredi (0,50 $)" },
+  ]);
+  expect(changes(null, { amount_millicredits: 500_000 }, null)).toEqual([
+    { label: "Miktar", after: "0,50 $ değerinde" },
+  ]);
+  expect(changes({ credits_per_usd: 1000 }, { credits_per_usd: 2000 })).toEqual([
+    { label: "Oran", before: "1 $ = 1.000 kredi", after: "1 $ = 2.000 kredi" },
   ]);
   expect(changes({ total_limit_cost: 500_000_000 }, { total_limit_cost: 1_000_000_000 })).toEqual([
     { label: "Genel sınır", before: "5,00 $", after: "10,00 $" },
