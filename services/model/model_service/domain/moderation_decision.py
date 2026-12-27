@@ -23,6 +23,10 @@ class ModerationDecision:
     is_allowed: bool
     # Engellendiyse eşiği aşan konu. Birden çok konu aşarsa en yüksek puanlısı yazılır.
     topic: str | None
+    # Engellendiyse o konunun seçili kademesi ve sağlayıcının verdiği puan. Kaydı bunlar
+    # besliyor (ports/moderation_blocks.py); eşiği ileride ayarlarken puanlar işe yarayacak.
+    level: str | None
+    score: float | None
     # Bu istekte gerçekten bakılan konular. Kapalı konu, sağlayıcının o kanalda bakmadığı konu
     # ve kesintide hiçbir konu burada görünmez. Boş liste isteğin denetlenmediğini söyler:
     # "serbest" ile "bakılamadı" ancak bu alandan ayrılır.
@@ -41,7 +45,7 @@ def outage(channel: str) -> ModerationDecision:
     bilinmediği için "o konuda dur" uygulanamıyor; bunu bilerek kabul ediyorum.
     """
     allowed = channel == "text"
-    return ModerationDecision(allowed, None, (), NO_PROVIDER)
+    return ModerationDecision(allowed, None, None, None, (), NO_PROVIDER)
 
 
 def decide(
@@ -54,7 +58,7 @@ def decide(
     (scripts/moderation_check.py).
     """
     checked: list[str] = []
-    over: list[tuple[float, str]] = []
+    over: list[tuple[float, str, str]] = []
     for topic in topics:
         if not topic.is_enabled or not topic.is_supported:
             continue
@@ -64,13 +68,13 @@ def decide(
         checked.append(topic.topic)
         score = scores.get(topic.topic, 0.0)
         if score >= threshold:
-            over.append((score, topic.topic))
+            over.append((score, topic.topic, topic.level))
     if not over:
-        return ModerationDecision(True, None, tuple(checked), provider_version)
+        return ModerationDecision(True, None, None, None, tuple(checked), provider_version)
     # Birden çok konu eşiği aşarsa en yüksek puanlısını yazıyorum. Kullanıcıya gösterilen metin
     # konuya göre değişiyor, en belirgin olanı seçmek doğru olur.
-    blocked = max(over)[1]
-    return ModerationDecision(False, blocked, tuple(checked), provider_version)
+    score, blocked, level = max(over)
+    return ModerationDecision(False, blocked, level, score, tuple(checked), provider_version)
 
 
 def _threshold_of(topic: ModerationTopic) -> float | None:

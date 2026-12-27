@@ -513,6 +513,22 @@ moderation_thresholds = Table(
     CheckConstraint("caught >= 0 AND caught <= total", name="caught"),
 )
 
+# Engellenen istekler (#368). Kişi ve metin yazılmaz, satır kimseye bağlanamaz.
+moderation_blocks = Table(
+    "tbl_moderation_blocks",
+    metadata,
+    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    Column("channel", Text, nullable=False),
+    Column("topic", Text, nullable=False),
+    Column("level", Text, nullable=False),
+    Column("score", Numeric(4, 3), nullable=False),
+    Column("provider_version", Text, nullable=False),
+    Column("blocked_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+    CheckConstraint("score >= 0 AND score <= 1", name="score"),
+    # Panelde "bu hafta hangi konularda kaç istek engellendi" sorusu bu sırayla sorulacak.
+    Index("ix_tbl_moderation_blocks_blocked_at", "blocked_at", "channel", "topic"),
+)
+
 # Admin'in yaptığı değişikliklerin kaydı (ADR 0008). Satırı değiştirmeyi ve silmeyi veritabanı
 # reddeder, korumaları migration açar.
 audit_logs = audit_logs_table(metadata)
