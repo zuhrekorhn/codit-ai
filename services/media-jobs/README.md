@@ -41,6 +41,22 @@ Kullanıcı mesajına eklediği görseli önce buraya yükler (ADR 0021). JPEG, 
 
 Yüklemek için zorunlu onaylar gerekir. Bir çalışma alanı saatte en fazla 60 görsel yükleyebilir. Mesajla gönderilen görsele sohbetinin kimliği yazılır ve görsel o sohbetle birlikte silinir. Gönderilmeyen görsel 24 saat sonra silinir. `chat` 12 saatten eski görseli mesaja eklemez, çünkü bağlama olayı gecikirse görsel silinebilir.
 
+## Yüklenen görselin denetimi
+
+Görseli `model` servisinin denetim ucuna sorarım (`POST /internal/moderation-checks`, `image_input` kanalı). Denetim saatlik sınırdan sonra, şifrelemeden önce çalışır. Sınırdan sonra olmasının sebebi şu: sınırı aşan biri yoksa sınırsız denetim çağrısı yaptırırdı. Şifrelemeden önce olmasının sebebi de engellenen görselin depoya hiç yazılmaması.
+
+Denetime temizlenmiş görselin baytları gider, kullanıcının yüklediği ham dosya değil. Temizlik piksellere dokunmuyor, yalnızca EXIF'i ve dosyaya eklenmiş fazla baytları atıyor, yani sağlayıcı da aynı görseli görüyor.
+
+Denetimden geçmeyen görsel 422 `content_blocked` alır. Hangi konuya takıldığını dönmem, çünkü yüklemenin hata satırı tek cümle gösteriyor; konuya göre değişen metinler mesaj yolunda duruyor.
+
+Denetim cevap vermezse görsel reddedilir ve 503 `moderation_unavailable` döner. `chat` aynı durumda mesajın metnini geçiriyor. Bu farkı bilerek bıraktım: denetimin kendi arızası yüzünden kimsenin sohbetini durdurmak istemiyorum, ama görsel isteği çok daha seyrek geliyor ve duran bir yükleme duran bir sohbetten daha az zarar veriyor.
+
+Denetim için ayrı bir `ServiceClient` açarım. `model`'i zaten görsel fiyatı için çağırıyorum, ama ikisi aynı istemciyi paylaşsaydı denetimin hataları fiyat okumasının devre kesicisini de açardı. Denetimin okuma süresi 8 saniye, `model`'in kendi çağrısını kestiği 3 saniyeden belirgin uzun: yoksa `model` kesintiyi bildirmeden önce ben bağlantıyı kapatır ve her yavaş çağrı kesinti sayılırdı.
+
+Kararın gövdesinde yalnızca `is_allowed` ve `topic` alanlarına bakarım. `checked_topics`'in boş gelmesi burada kesinti demek değil: yönetici görsel kanalındaki konuları kapatırsa `model` hiç çağrı yapmadan "serbest" diyor ve listeyi boş döndürüyor. Kesintiyi `topic`'in boş olması söylüyor, çünkü gerçekten engellenen istekte eşiği aşan konu yazılı geliyor.
+
+Görselde çocukların istismarı ve nefret söylemi hiç denetlenmiyor. Sağlayıcı o kategorileri yalnızca metne uyguluyor (`services/model/README.md`). Bu geçici bir kesinti değil, yayından önce ya hash eşlemesiyle çalışan bir tarama bağlanacak ya da görsel yükleme sınırlanacak.
+
 ## Ayarlar
 
 Hepsi `compose.yaml`'da. Değiştirmek istediklerim `.env`'de:

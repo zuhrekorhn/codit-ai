@@ -1631,9 +1631,14 @@ paths:
         Çağrı kredi rezerve edilmeden ve mesaj satırı yazılmadan önce yapılır, yoksa engellenen
         istekte kullanıcının kredisi ayrılmış ve sohbetinde boş bir hata satırı kalmış olurdu.
 
-        Bir istekte metin ve görseller birlikte gelebilir. Hepsi tek çağrıda denetlenir ve bir
-        konunun puanı girdiler arasındaki en yüksek puandır. Çizim isteğinin kendisi metindir,
-        text kanalından geçer; image_input yalnızca kullanıcının yüklediği görseli denetler.
+        Her çağrı tek kanalı denetler. chat mesajın metnini text kanalından sorar, media-jobs
+        yüklenen görseli image_input kanalından, dosya henüz depoya yazılmadan önce. Çizim
+        isteğinin kendisi metindir, o da text kanalından geçer. Bir kanalda birden çok girdi
+        olursa bir konunun puanı girdiler arasındaki en yüksek puandır.
+
+        Konu adlarımız iki kanalda aynı, ama arkalarındaki sağlayıcı kategorileri değişiyor:
+        sağlayıcı on üç kategorinin yalnızca altısını görsele uyguluyor. Eşleme
+        adapters/litellm_moderation.py dosyasında kanal başına duruyor.
 
         Hangi konunun açık olduğu ve hangi eşikle çalıştığı veritabanındadır
         (adminListModerationTopics). Kapalı konuya ve sağlayıcının o kanalda bakmadığı konuya

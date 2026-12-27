@@ -15,6 +15,10 @@ from media_jobs_service.application.upload_file import (
     WorkspaceDeletedError,
 )
 from media_jobs_service.domain.uploaded_image import MAX_UPLOAD_BYTES, ImageRejectedError
+from media_jobs_service.ports.moderation import (
+    ModerationBlockedError,
+    ModerationUnavailableError,
+)
 from media_jobs_service.ports.unavailable import UnavailableError
 
 _FILE = {"schema": {"type": "string", "contentMediaType": "image/*"}}
@@ -58,15 +62,31 @@ def uploads_router(upload: UploadFile, required_consents: frozenset[str]) -> API
         except ImageRejectedError as error:
             is_unsupported = error.reason == "unsupported_file_type"
             raise ProblemError(415 if is_unsupported else 422, error.reason) from None
-        except TooManyUploadsError:
-            raise ProblemError(429, "too_many_uploads") from None
-        except WorkspaceDeletedError:
-            raise ProblemError(404, "not_found") from None
-        except UnavailableError:
-            raise ProblemError(503, "service_unavailable") from None
+        except _REJECTIONS as error:
+            raise _problem(error) from None
         return UploadedFileBody(file_id=file.id, width=file.width, height=file.height)
 
     return router
+
+
+# application'ın hataları ve sözleşmedeki karşılıkları. Sıra önemli: ilk uyan sınıf kazanır.
+_PROBLEMS: tuple[tuple[type[Exception], int, str], ...] = (
+    # Hangi konuya takıldığı dönmüyor. Yüklemenin hata satırı tek cümle gösteriyor, konuya göre
+    # değişen metinler mesaj yolunda duruyor (#368).
+    (ModerationBlockedError, 422, "content_blocked"),
+    (ModerationUnavailableError, 503, "moderation_unavailable"),
+    (TooManyUploadsError, 429, "too_many_uploads"),
+    (WorkspaceDeletedError, 404, "not_found"),
+    (UnavailableError, 503, "service_unavailable"),
+)
+_REJECTIONS = tuple(kind for kind, _, _ in _PROBLEMS)
+
+
+def _problem(error: Exception) -> ProblemError:
+    for kind, status, code in _PROBLEMS:
+        if isinstance(error, kind):
+            return ProblemError(status, code)
+    raise error  # _REJECTIONS bu listeden geldiği için buraya düşülmez.
 
 
 async def _read(request: Request) -> bytes:

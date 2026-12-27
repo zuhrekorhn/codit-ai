@@ -5,6 +5,7 @@ Gerçek uygulama, PostgreSQL ve dosya deposuyla.
 
 import base64
 import io
+import json
 import logging
 import os
 import uuid
@@ -13,6 +14,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import timedelta
 from typing import Any
 
+import httpx2
 import pytest
 from codit_platform.db import create_engine
 from httpx2 import ASGITransport, AsyncClient, Response
@@ -57,6 +59,37 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
     await engine.dispose()
 
 
+class _Services:
+    """Keycloak ve model'in denetim ucu. Varsayılan cevap "serbest" (#368)."""
+
+    def __init__(self) -> None:
+        self.decision: tuple[int, Any] = (
+            200,
+            {
+                "is_allowed": True,
+                "topic": None,
+                "checked_topics": ["sexual", "violence", "self_harm"],
+                "provider_version": "omni-moderation-latest",
+            },
+        )
+        self.checks: list[dict[str, Any]] = []
+
+    async def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        if request.url.host == "keycloak":
+            return httpx2.Response(200, json={"access_token": "svc", "expires_in": 300})
+        assert request.url.path == "/internal/moderation-checks"
+        self.checks.append(json.loads(request.content))
+        status, body = self.decision
+        if isinstance(body, BaseException):
+            raise body
+        return httpx2.Response(status, json=body)
+
+
+@pytest.fixture
+def services() -> _Services:
+    return _Services()
+
+
 @pytest.fixture
 def keys(storage: Storage) -> Iterator[list[str]]:
     """Testin depoya yazdığı nesneler. Adları satırın kuralına uyduğu için önekleri yok."""
@@ -92,14 +125,16 @@ type Connect = Callable[..., AbstractAsyncContextManager[AsyncClient]]
 
 
 @pytest.fixture
-def connect(engine: AsyncEngine, storage: Storage) -> Connect:
+def connect(engine: AsyncEngine, storage: Storage, services: _Services) -> Connect:
     @asynccontextmanager
     async def connect(
         claims: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
         **settings: str,
     ) -> AsyncIterator[AsyncClient]:
-        app = create_app(_settings(engine, storage, **settings))
+        app = create_app(
+            _settings(engine, storage, **settings), transport=httpx2.MockTransport(services)
+        )
         app.state.token_verifier = _FakeVerifier(
             claims or {"uid": str(uuid.uuid4()), "wids": [str(WORKSPACE)], "roles": []}
         )
@@ -497,6 +532,127 @@ async def test_bir_saatte_en_fazla_60_gorsel_yuklenir(
 
     assert last.status_code == 201
     assert (over.status_code, over.json()["code"]) == (429, "too_many_uploads")
+
+
+# Yüklenen görselin içerik denetimi (#368). model'in denetim ucu sahtedir (_Services).
+
+BLOCKED = {
+    "is_allowed": False,
+    "topic": "violence",
+    "checked_topics": ["sexual", "violence", "self_harm"],
+    "provider_version": "omni-moderation-latest",
+}
+# model denetim servisine ulaşamayınca böyle cevap veriyor: konu boş, sürüm none.
+OUTAGE: dict[str, Any] = {
+    "is_allowed": False,
+    "topic": None,
+    "checked_topics": [],
+    "provider_version": "none",
+}
+# Yönetici görsel kanalındaki bütün konuları kapatırsa model hiç çağrı yapmadan böyle diyor.
+NO_TOPICS: dict[str, Any] = {
+    "is_allowed": True,
+    "topic": None,
+    "checked_topics": [],
+    "provider_version": "none",
+}
+
+
+async def test_denetimden_gecmeyen_gorsel_kaydedilmez(
+    engine: AsyncEngine, keys: list[str], connect: Connect, services: _Services, storage: Storage
+) -> None:
+    services.decision = (200, BLOCKED)
+
+    async with connect(MEMBER) as client:
+        response = await _upload(client, keys, png())
+
+    assert (response.status_code, response.json()["code"]) == (422, "content_blocked")
+    assert await _count(engine) == 0
+    # Depoya da yazılmamış olmalı: denetim şifrelemeden önce çalışıyor.
+    listed = storage.client.list_objects_v2(Bucket=storage.bucket, Prefix=f"{WORKSPACE}/")
+    assert listed.get("Contents", []) == []
+
+
+@pytest.mark.parametrize(
+    "decision",
+    [
+        (200, OUTAGE),
+        (500, {"code": "internal"}),
+        (200, {"is_allowed": "evet"}),
+        (0, httpx2.ConnectError("model kapalı")),
+    ],
+    ids=["kesinti", "hata", "bozuk gövde", "bağlantı yok"],
+)
+async def test_denetlenemeyen_gorsel_reddedilir(
+    engine: AsyncEngine,
+    keys: list[str],
+    connect: Connect,
+    services: _Services,
+    decision: tuple[int, Any],
+) -> None:
+    """Metinde kesinti isteği geçiriyor, yüklenen görselde geçirmiyor (#368)."""
+    services.decision = decision
+
+    async with connect(MEMBER) as client:
+        response = await _upload(client, keys, png())
+
+    assert (response.status_code, response.json()["code"]) == (503, "moderation_unavailable")
+    assert await _count(engine) == 0
+
+
+async def test_denetlenecek_konu_kalmayan_gorsel_gecer(
+    keys: list[str], connect: Connect, services: _Services
+) -> None:
+    """Boş checked_topics burada kesinti demek değil: yönetici konuları kapatmış olabilir."""
+    services.decision = (200, NO_TOPICS)
+
+    async with connect(MEMBER) as client:
+        response = await _upload(client, keys, png())
+
+    assert response.status_code == 201
+
+
+async def test_denetime_temizlenmis_gorsel_gider(
+    keys: list[str], connect: Connect, services: _Services
+) -> None:
+    """Kullanıcının dosyasındaki EXIF denetime gitmiyor, sağlayıcı yalnızca pikselleri görüyor."""
+    photo = jpeg(640, 480, segment(0xE1, b"Exif\x00\x00" + SECRET))
+
+    async with connect(MEMBER) as client:
+        uploaded = await _upload(client, keys, photo)
+
+    assert uploaded.status_code == 201
+    sent = services.checks[0]
+    assert sent["channel"] == "image_input"
+    assert sent["text"] is None
+    assert sent["images"][0]["content_type"] == "image/jpeg"
+    data = base64.b64decode(sent["images"][0]["data"])
+    assert data == jpeg(640, 480)
+    assert SECRET not in data
+
+
+@pytest.mark.parametrize(
+    ("content", "rows"),
+    [(b"%PDF-1.7", 0), (png(), 60)],
+    ids=["kabul edilmeyen dosya", "saatlik sınır"],
+)
+async def test_reddedilen_istek_denetime_gitmez(
+    engine: AsyncEngine,
+    keys: list[str],
+    connect: Connect,
+    services: _Services,
+    content: bytes,
+    rows: int,
+) -> None:
+    """Denetim sınırdan sonra: sınırı aşan biri sınırsız sağlayıcı çağrısı yaptıramaz."""
+    for _ in range(rows):
+        await upload_row(engine, WORKSPACE)
+
+    async with connect(MEMBER) as client:
+        response = await _upload(client, keys, content)
+
+    assert response.status_code in (415, 429)
+    assert services.checks == []
 
 
 # checkFiles ve readFileForAnswer: chat'in, mesaja eklenen görseller için çağırdığı uçlar.
