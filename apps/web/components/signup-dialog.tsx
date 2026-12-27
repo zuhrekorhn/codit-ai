@@ -20,7 +20,7 @@ type Props = {
 const TRIAL = {
   title: "Sohbete devam etmek için üye ol",
   description:
-    "Bugünkü ücretsiz mesajını kullandın. Üye olunca bu sohbet hesabına eklenir ve yazdığın mesaj gönderilir.",
+    "Bugünkü ücretsiz mesajını kullandın. Üye olunca bu sohbet hesabına eklenir, yazdığın mesaj kaybolmaz.",
 };
 const IMAGE = {
   title: "Görsel oluşturmak için üye ol",
@@ -33,7 +33,8 @@ const ATTACH = {
 };
 const WRITTEN_IMAGE = {
   ...IMAGE,
-  description: "Görseller üyelere açık. Üye olunca mesajın gönderilir ve görselin oluşturulur.",
+  description:
+    "Görseller üyelere açık. Üye olunca bu sohbet hesabına eklenir, yazdığın mesaj kaybolmaz.",
 };
 
 export function SignupDialog({ reason, isOpen, onClose, draft, unsent }: Props) {

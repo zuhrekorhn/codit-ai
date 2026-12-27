@@ -129,8 +129,9 @@ function explainCredit(credits: Credits | null): Explanation {
   }
   if (credits && credits.available < 1000) {
     return {
-      title: "Kredin bitti.",
-      text: "Eski sohbetlerini okumaya devam edebilirsin.",
+      // Kredisi biten de, kredi verilmeden üye olan da bunu görür.
+      title: "Kullanılabilir kredin yok.",
+      text: "Yeni mesaj yazmak için krediye ihtiyacın var. Sohbetlerini okumaya devam edebilirsin.",
     };
   }
   const left = credits ? ` Kalan: ${creditsText(credits.available)}.` : "";

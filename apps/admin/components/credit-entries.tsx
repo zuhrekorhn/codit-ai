@@ -39,8 +39,8 @@ export function CreditEntries(props: Props) {
         <NothingFound clearHref={`${href}#hareketler`} />
       ) : entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Henüz hareket yok. Hoş geldin kredisi, üye ilk mesajını yazınca ya da kredisine bakınca
-          verilir.
+          Henüz hareket yok. Hoş geldin kredisi açıksa üye ilk mesajını yazınca ya da kredisine
+          bakınca verilir.
         </p>
       ) : (
         <div className="overflow-hidden rounded-xl border bg-card text-card-foreground">

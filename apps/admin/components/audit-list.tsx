@@ -62,8 +62,8 @@ function personText({ actor_type, actor_user_id }: AuditLog, userId: string) {
 
 function Target({ log, targets }: { log: AuditLog; targets: Targets }) {
   const { target_type: type, target_id: id } = log;
-  // Sınırlar tek satırdır, işlemin adı neyin değiştiğini zaten söyler.
-  if (type === "spending_limits") return null;
+  // Bu ayarlar tek satırdır, işlemin adı neyin değiştiğini zaten söyler.
+  if (type === "spending_limits" || type === "welcome_credit") return null;
   const target = targets.get(id);
   const href = hrefOf(type, id) ?? target?.href;
   const name = nameFor(type, id) ?? target?.name ?? id;

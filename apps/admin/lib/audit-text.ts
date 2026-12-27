@@ -31,6 +31,7 @@ const ACTIONS: Record<string, string> = {
   "routing_rule.deleted": "Kural silindi",
   "credit.granted": "Kredi verildi",
   "credit.revoked": "Kredi geri alındı",
+  "welcome_credit.updated": "Hoş geldin kredisi değişti",
   "spending_limits.updated": "Günlük harcama sınırları değişti",
   "system_prompt.created": "Sistem promptu sürümü eklendi",
   "system_prompt.eval_noted": "Soru seti sonucu yazıldı",
@@ -103,6 +104,10 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
   long_cache_write_per_mtok: { label: FIELD_TEXT.long_cache_write_per_mtok.label, format: usdText },
   primary_model_id: { label: "Model", format: modelName },
   fallback_model_id: { label: "Yedek model", format: modelName },
+  is_enabled: {
+    label: "Yeni üyeye veriliyor",
+    format: (value: boolean) => (value ? "Evet" : "Hayır"),
+  },
   amount_millicredits: { label: "Miktar", format: creditText },
   expires_at: { label: "Son kullanma", format: timeText },
   total_limit_cost: { label: "Genel sınır", format: usdText },

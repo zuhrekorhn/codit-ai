@@ -37,6 +37,7 @@ export type AdminUser = AccountSchemas["AdminUser"];
 export type AdminUserDetail = AccountSchemas["AdminUserDetail"];
 export type TrialSettings = AccountSchemas["TrialSettings"];
 type BillingSchemas = BillingComponents["schemas"];
+export type WelcomeCredit = BillingSchemas["WelcomeCredit"];
 export type SpendingLimits = BillingSchemas["SpendingLimits"];
 export type SpendingLimit = BillingSchemas["SpendingLimit"];
 export type CreditBalance = BillingSchemas["CreditBalance"];

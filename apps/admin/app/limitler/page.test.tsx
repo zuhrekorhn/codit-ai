@@ -21,6 +21,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const SPENDING = "/v1/admin/billing/spending-limits";
+const WELCOME = "/v1/admin/billing/welcome-credit";
 const TRIAL = "/v1/admin/account/trial-settings";
 const CHAT = "/v1/admin/chat/limits";
 
@@ -28,6 +29,7 @@ async function open(answers: { [path: string]: () => Response } = {}) {
   const trial = { is_open: true, messages_per_device: 1, messages_per_ip: 10, daily_cap: 2_000 };
   const all: typeof answers = {
     [SPENDING]: () => Response.json(spendingLimits()),
+    [WELCOME]: () => Response.json({ is_enabled: true, amount_millicredits: 500_000 }),
     [TRIAL]: () => Response.json(trial),
     [CHAT]: () => Response.json({ answers_per_minute: 20 }),
     ...answers,
@@ -71,7 +73,28 @@ test("servislerin ayarındaki sınırlar görünür", async () => {
 
 test("bir servis okunamazsa diğerlerinin değerleri yine görünür", async () => {
   await open({ [SPENDING]: down, [CHAT]: down });
-  expect(screen.getByRole("alert").textContent).toMatch(/Harcama sınırları şu an okunamıyor/);
+  expect(screen.getByText(/Harcama sınırları şu an okunamıyor/).role).toBe("alert");
+  expect(fieldOf("Yeni üyeye")).toBe("500 kredi veriliyor");
   expect(fieldOf("Bir IP adresi")).toBe("Günde 10 mesaj");
   expect(screen.getByText(/^Şu an okunamıyor/)).toBeDefined();
+});
+
+test("hoş geldin kredisinin miktarı ve kaç günde biteceği görünür", async () => {
+  await open();
+  expect(fieldOf("Yeni üyeye")).toBe("500 kredi veriliyor");
+  expect(fieldOf("Üye başına en fazla maliyeti")).toBe("0,50 $");
+  expect(screen.getByText(/günde en fazla 100 kredi/).textContent).toMatch(/en az 5 gün/);
+});
+
+test("kredi kapalıysa yeni üyenin yazamayacağı görünür", async () => {
+  const closed = { is_enabled: false, amount_millicredits: 500_000 };
+  await open({ [WELCOME]: () => Response.json(closed) });
+  expect(fieldOf("Yeni üyeye")).toBe("Verilmiyor");
+  expect(screen.getByText(/kredi vermeden mesaj yazamaz/)).toBeDefined();
+});
+
+test("üyenin günlük sınırı 0 ise kredinin kullanılamadığı yazar", async () => {
+  const limits = spendingLimits({ free_workspace_limit_cost: 0 });
+  await open({ [SPENDING]: () => Response.json(limits) });
+  expect(screen.getByText(/bu kredi kullanılamıyor/)).toBeDefined();
 });

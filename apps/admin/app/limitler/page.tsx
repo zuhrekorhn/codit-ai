@@ -6,6 +6,7 @@ import { Card } from "@/components/card";
 import { DailySpending } from "@/components/daily-spending";
 import { Field } from "@/components/field";
 import { Panel } from "@/components/panel";
+import { WelcomeCreditCard } from "@/components/welcome-credit";
 import { loadAdmin } from "@/lib/admin";
 import { loadLimits } from "@/lib/limits";
 
@@ -17,7 +18,7 @@ export default async function Page() {
   const admin = await loadAdmin();
   if (admin.access !== "ready") return <Entrance access={admin.access} />;
 
-  const { spending, trial, chat } = await loadLimits(admin.client);
+  const { spending, welcome, trial, chat } = await loadLimits(admin.client);
   return (
     <Panel
       current="/limitler"
@@ -28,6 +29,14 @@ export default async function Page() {
         <DailySpending limits={spending} />
       ) : (
         <Alert>Harcama sınırları şu an okunamıyor. Biraz sonra sayfayı yenile.</Alert>
+      )}
+      {welcome ? (
+        <WelcomeCreditCard
+          setting={welcome}
+          dailyLimit={spending?.free_workspace_limit_cost ?? null}
+        />
+      ) : (
+        <Alert>Hoş geldin kredisi şu an okunamıyor. Biraz sonra sayfayı yenile.</Alert>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Misafir sınırları" note={FIXED}>
