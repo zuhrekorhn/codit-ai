@@ -1644,10 +1644,13 @@ paths:
         (adminListModerationTopics). Kapalı konuya ve sağlayıcının o kanalda bakmadığı konuya
         hiç bakılmaz.
 
-        Denetim servisi cevap vermezse metin isteği geçer, yüklenen görsel reddedilir. Bunu
-        checked_topics söyler: kesintide liste boş gelir, yani istek denetlenmeden geçmiştir.
-        Sağlayıcı bir kategoriyi yeniden adlandırırsa da kesinti sayılır, çünkü o konunun puanı
-        sessizce sıfır görünürdü.
+        Denetim servisi cevap vermezse metin isteği geçer, yüklenen görsel reddedilir. Sağlayıcı
+        bir kategoriyi yeniden adlandırırsa da kesinti sayılır, çünkü o konunun puanı sessizce
+        sıfır görünürdü.
+
+        Kesintiyi şöyle anlarsınız: is_allowed yanlış ama topic boş gelir. Gerçekten engellenen
+        istekte eşiği aşan konu yazılı olur. checked_topics ise kesintide de, yönetici o kanalın
+        bütün konularını kapattığında da boş gelir, yani tek başına kesintiyi söylemez.
 
         Tekrar çağrılması zararsızdır ve para harcamaz, denetim ucu ücretsizdir.
       security: [{ serviceBearer: [] }]
