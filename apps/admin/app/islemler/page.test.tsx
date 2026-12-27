@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { loadAdmin } from "@/lib/admin";
 import { gatewayClient } from "@/lib/bff";
 import { problem, servers, startFakeServers } from "@/test/fake-servers";
+import { plan } from "@/test/offers";
 import { auditLog, model, TOKEN_PRICE } from "@/test/models";
 
 import Page from "./page";
@@ -128,7 +129,7 @@ test("tarih ve konu servise gider, sonraki sayfada ve sekmede doğru taşınır"
   expect(hrefOf("En yeni işlemler")).toBe(filtered);
   expect(hrefOf("Hepsi")).toBe("/islemler?konu=fiyatlar");
   // Konular sekmeye özeldir, öbür sekmeye geçince süzgeç kalmaz.
-  expect(hrefOf("Krediler ve sınırlar")).toBe("/islemler?sekme=krediler");
+  expect(hrefOf("Krediler, paketler ve sınırlar")).toBe("/islemler?sekme=krediler");
   const form = screen.getByRole("button", { name: "Uygula" }).closest("form")!;
   expect(Object.fromEntries(new FormData(form))).toEqual({
     baslangic: "2026-12-01",
@@ -235,6 +236,20 @@ describe("krediler sekmesi", () => {
     return asked;
   }
 
+  test("değişen planın adı yazar", async () => {
+    const changed = auditLog({
+      action: "plan.updated",
+      target_type: "plan",
+      target_id: "p1",
+      before: { price_usd_cents: 1000 },
+      after: { price_usd_cents: 1200 },
+    });
+    await openCredits(page([changed]), () =>
+      Response.json({ items: [plan()], credits_per_usd: 1000 }),
+    );
+    expect(screen.getByRole("link", { name: "Temel" }).getAttribute("href")).toBe("/paketler");
+  });
+
   test("üyenin adı yazar ve sayfasına gider", async () => {
     const other = { ...granted, id: "l3" };
     const asked = await openCredits(page([granted, updated, other], "c"), () =>
@@ -248,7 +263,7 @@ describe("krediler sekmesi", () => {
     expect(rows()[1]!.textContent).toMatch(/sınırları değiştiÜcretsiz kullanım sınırı: +2,00/);
     const hrefOf = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
     expect(hrefOf("Daha eski işlemler")).toBe("/islemler?sekme=krediler&imlec=c");
-    const tab = screen.getByRole("link", { name: "Krediler ve sınırlar" });
+    const tab = screen.getByRole("link", { name: "Krediler, paketler ve sınırlar" });
     expect(tab.getAttribute("aria-current")).toBe("page");
   });
 
