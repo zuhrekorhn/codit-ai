@@ -18,12 +18,14 @@ from billing_service.adapters.audit_topics import AUDIT_TOPICS
 from billing_service.adapters.credit_ledger import SqlCreditLedger
 from billing_service.adapters.credit_rate import SqlCreditRateSettings
 from billing_service.adapters.managed_credits import SqlManagedCredits
+from billing_service.adapters.offers import SqlPlans
 from billing_service.adapters.reservations import SqlReservations
 from billing_service.adapters.spending_controls import SqlSpendingControls
 from billing_service.adapters.tables import audit_logs
 from billing_service.adapters.welcome_credit import SqlWelcomeCreditSettings
 from billing_service.api.admin_credit_grants import admin_credit_grants_router
 from billing_service.api.admin_credit_rate import admin_credit_rate_router
+from billing_service.api.admin_plans import admin_plans_router
 from billing_service.api.admin_spending_limits import admin_spending_limits_router
 from billing_service.api.admin_welcome_credit import admin_welcome_credit_router
 from billing_service.api.credits import admin_credits_router, credits_router
@@ -32,6 +34,7 @@ from billing_service.api.reservations import reservations_router
 from billing_service.api.todays_limits import todays_limits_router
 from billing_service.application.manage_credit_rate import ManageCreditRate
 from billing_service.application.manage_credits import ManageCredits
+from billing_service.application.manage_offers import ManageOffers
 from billing_service.application.manage_spending import ManageSpending
 from billing_service.application.manage_welcome_credit import ManageWelcomeCredit
 from billing_service.application.reserve_credit import ReserveCredit
@@ -66,6 +69,7 @@ def create_app(settings: BillingApiSettings) -> FastAPI:
     welcome_credit = ManageWelcomeCredit(SqlWelcomeCreditSettings(engine))
     app.include_router(admin_welcome_credit_router(welcome_credit))
     app.include_router(admin_credit_rate_router(ManageCreditRate(credit_rate)))
+    app.include_router(admin_plans_router(ManageOffers(SqlPlans(engine))))
     app.include_router(
         audit_logs_router(
             engine,

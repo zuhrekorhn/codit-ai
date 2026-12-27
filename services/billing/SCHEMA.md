@@ -1,6 +1,6 @@
 # billing servisi — veritabanı şeması
 
-Durum: kredi girişleri, hareketler, rezerv (#457) ve `tbl_spendings` (#467) açık. `tbl_processed_events` (#472) ve günün sayacı `tbl_daily_spending` (#486) ve sınırları `tbl_spending_limits` (#487) de açık. Plan ve abonelik tablolarını #324'te açacağım. Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
+Durum: kredi girişleri, hareketler, rezerv (#457) ve `tbl_spendings` (#467) açık. `tbl_processed_events` (#472) ve günün sayacı `tbl_daily_spending` (#486) ve sınırları `tbl_spending_limits` (#487) de açık. Planların tablosu `tbl_plans` da açık (#963). Ek paketleri #964'te, abonelik tablolarını #359'da açacağım. Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
 
 Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi hareketleri ve rezervler; günlük harcama freni; planlar, paketler ve abonelikler. Uçların ve kuralların sözleşmesi `contracts/openapi/billing.yaml` dosyasındadır. Ödeme ve fatura tabloları, sanal POS ve e-Arşiv bilgileri netleşince eklenecek. Başka hiçbir servis bu tablolara erişmez.
 
@@ -28,10 +28,9 @@ erDiagram
 
     tbl_plans {
         uuid id PK
-        text code
         text name
         bigint price_usd_cents
-        bigint monthly_credits
+        bigint millicredits
         text_array features
         boolean is_active
         timestamptz created_at
@@ -417,29 +416,34 @@ Silme sırasında süren cevap, bittiğinde krediden yine düşer. 7 gün sonra 
 
 ## Plan, paket ve abonelik
 
+> Abonelik ve dönem tablolarını ödeme tablolarıyla birlikte yeniden tasarlayacağım (#359). Aşağıdaki hali taslaktır. O zaman şunlara karar vereceğim: ödemesi alınamayan yenileme, dönem ortasında plan değişikliği (dönemde `plan_id` tutmak), fiyatın para birimi (ADR 0006) ve satış anındaki kredi oranının kopyası. Yenileme, üyeye önceden bildirilen fiyatla yapılacak. Yoksa panele yanlış yazılan bir fiyat kayıtlı kartlardan çekilebilir.
+
 Plan ve paket, herkese aynı olan **menüdür**. Abonelik, bir çalışma alanının bir planı **almasıdır**. Abonelik her ay yeni bir **dönemle** yenilenir. Her dönem, o ayın fiyatını ve kredisini kopya olarak tutar. Böylece menüdeki fiyat sonradan değişse de geçmiş kayıtlar bozulmaz.
 
 Örnek: Ayşe 1 Aralık'ta Temel plana (20 $, 1000 kredi) abone olur. Aralık dönemi açılır ve hesabına 1000 kredi girer. 1 Ocak'ta Temel planın fiyatı 25 $ olur. Ocak dönemi 25 $ ile açılır, Aralık dönemi 20 $ olarak kalır.
 
 ### `tbl_plans` — planlar (menü)
 
+Bu tablo açık (#963). Yönetici planları panelden ekler ve değiştirir. Aboneliğin tabloları henüz yok.
+
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
 | `id` | uuid | hayır | Birincil anahtar. |
-| `code` | text | hayır | Kodda kullanılan sabit ad, ör. `basic`, `pro`. Değişmez. |
 | `name` | text | hayır | Ekranda görünen ad, ör. "Temel". |
-| `price_usd_cents` | bigint | hayır | Aylık güncel fiyat, dolar cent olarak (20 $ = `2000`). |
-| `monthly_credits` | bigint | hayır | Her dönem verilecek kredi. #324'te milikredi olacak (bkz. verilen kararlar). |
-| `features` | text[] | hayır | Plana dahil ek özellikler, ör. `{image, video}`. Sohbet her planda vardır, listede yazmaz. Boş liste olabilir. |
-| `is_active` | boolean | hayır | Satışta mı? Plan silinmez, `false` yapılır. Mevcut abonelikler etkilenmez. |
+| `price_usd_cents` | bigint | hayır | Aylık güncel fiyat, dolar cent olarak (20 $ = `2000`). Vergi dahildir. |
+| `millicredits` | bigint | hayır | Her ay verilecek kredi. Kredi oranı değişince ekrandaki sayı değişir, değeri değişmez. |
+| `features` | text[] | hayır | Plana dahil ek özellikler. Sohbet her planda vardır, listede yazmaz. Boş liste olabilir. İzin denetimi henüz yok, satışla birlikte gelecek. |
+| `is_active` | boolean | hayır | Satışa açık mı? Plan silinmez, `false` yapılır. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
-| `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
+| `updated_at` | timestamptz | hayır | Son değişiklik zamanı. Panel okuduğu değeri geri gönderir, plan o arada değiştiyse kayıt reddedilir. |
 
 Kurallar:
 
-- `code` benzersizdir (UNIQUE).
-- `price_usd_cents > 0`, `monthly_credits > 0` (CHECK).
-- `features` yalnızca `image` ve `video` değerlerini içerebilir (CHECK).
+- `name` benzersizdir (UNIQUE). Tekrar gelen ekleme isteği bu yüzden ikinci plan açmaz.
+- `price_usd_cents > 0`, `millicredits > 0` (CHECK).
+- `features` yalnızca `image` ve `video` değerlerini içerebilir (CHECK). Uç şimdilik yalnızca `image` kabul eder, çünkü video yok.
+- Satışa açık planın kredisi fiyatından ucuza gelmelidir. Buna kod bakar.
+- Migration iki taslak plan yazar: Temel (10 $, 6.000 kredi) ve Pro (20 $, 13.000 kredi, görsel). İkisi de satışa kapalıdır.
 
 ### `tbl_credit_packs` — ek kredi paketleri (menü)
 
@@ -538,7 +542,7 @@ Ek paket kredisi abonelikten bağımsızdır. Abonelik bitse de süresi dolana k
 
 - Kredi girişi ve kredi düşüşü ayrı tablolarda tutulur. Girişler her zaman pozitif, düşüşler her zaman negatiftir.
 - Her düşüş, hangi tahsisten düştüğünü gösterir. Ücretli mesaj hoş geldin dışındaki krediden, ücretsiz mesaj önce hoş geldin kredisinden harcar. Aynı gruptaki tahsislerden süresi en erken dolan önce harcanır (karar 2026-12-19).
-- Kredi miktarları tam sayıdır (`bigint`) ve milikredi tutulur. Float kullanılmaz. Plan ve paket menüsündeki kredi de milikredi tutulacak (#324), yoksa kredi oranı değişince paketler eski sayıda kalırdı. Satış kaydına o anki oran ve ekranda yazan kredi de kopyalanacak.
+- Kredi miktarları tam sayıdır (`bigint`) ve milikredi tutulur. Float kullanılmaz. Plan ve paket menüsündeki kredi de milikredi tutulur, yoksa kredi oranı değişince paketler eski sayıda kalırdı. Satış kaydına o anki oran ve ekranda yazan kredi de kopyalanacak.
 - Mesajın hangi modelle üretildiği ve dolar maliyeti burada tutulmaz. Bunlar `usage` servisinin işidir. `billing` kaç kredi düştüğünü bilir, dolar tutarını yalnızca günlük fren için 7 gün tutar.
 - Başka servislerin kimlikleri (`workspace_id`, `ref_id`) sütun olarak tutulur ama FK değildir.
 - `source_ref` FK değildir, çünkü kaynağa göre farklı tabloları gösterir (abonelik dönemi, ödeme). Tekrarı UNIQUE kuralı engeller.

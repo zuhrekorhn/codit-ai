@@ -273,6 +273,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/billing/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aylık planlar (admin)
+         * @description Ucuzdan pahalıya. Satışa kapalı planlar da gelir. Sitedeki plan listesi değildir.
+         */
+        get: operations["adminListPlans"];
+        put?: never;
+        /**
+         * Plan ekler (admin)
+         * @description Idempotency-Key istenmez. Ad benzersiz olduğu için aynı isteğin ikinci kez gelmesi 409 plan_name_taken döner ve ikinci plan açılmaz.
+         *     Satışa açılan planın kredisi fiyatından ucuza gelmelidir, yoksa 422 credits_exceed_price döner. Satışa kapalı planda buna bakılmaz. Vergi ve ödeme komisyonu bu hesapta yoktur.
+         */
+        post: operations["adminCreatePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/billing/plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Planı değiştirir, satışa açar ya da kapatır (admin)
+         * @description Bütün alanlar gönderilir. updated_at, yöneticinin gördüğü halindir. Plan o arada değiştiyse 409 plan_changed döner ve hiçbir şey yazılmaz. Plan zaten istenen haldeyse 200 döner, tekrar gelen istek bu yüzden hata almaz. Plan silinmez, is_active kapatılır. Satış kuralı plan eklemedekiyle aynıdır.
+         */
+        put: operations["adminUpdatePlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/billing/audit-logs": {
         parameters: {
             query?: never;
@@ -282,7 +327,7 @@ export interface paths {
         };
         /**
          * Bu servisteki admin işlemlerinin kaydı (admin)
-         * @description En yeni işlem üstte. Elle verilen ve geri alınan krediler, hoş geldin kredisinin ayarı, kredi oranı ve sınır değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
+         * @description En yeni işlem üstte. Elle verilen ve geri alınan krediler, hoş geldin kredisinin ayarı, kredi oranı, plan ve sınır değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
          */
         get: operations["adminListBillingAuditLogs"];
         put?: never;
@@ -460,6 +505,44 @@ export interface components {
         /** @description Yöneticinin ekranında geçerli olan oran. İstekte bugünkü orandan farklıysa 409 credit_rate_changed döner ve hiçbir şey değişmez. Yoksa eski orana göre yazılan sayı başka bir tutar olarak kaydedilirdi. */
         SeenCreditsPerUsd: components["schemas"]["CreditsPerUsd"];
         CreditRate: {
+            credits_per_usd: components["schemas"]["CreditsPerUsd"];
+        };
+        PlanContent: {
+            /** @description Üyenin gördüğü ad. Baştaki ve sondaki boşluk silinir. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Aylık fiyat, dolar cent. Üyenin ödeyeceği tutardır, vergi dahildir.
+             */
+            price_usd_cents: number;
+            /**
+             * Format: int64
+             * @description Her ay verilecek kredi.
+             */
+            millicredits: number;
+            /** @description Plana dahil ek özellikler. image görsel oluşturmadır. Şimdilik yalnızca saklanır, izin denetimi satışla birlikte gelecek. */
+            features: "image"[];
+            /** @description Plan satışa açıksa true. Satış ödemeyle birlikte başlayacak. */
+            is_active: boolean;
+        };
+        NewPlan: components["schemas"]["PlanContent"] & {
+            credits_per_usd: components["schemas"]["SeenCreditsPerUsd"];
+        };
+        PlanChange: components["schemas"]["NewPlan"] & {
+            /**
+             * Format: date-time
+             * @description Okunan planın updated_at değeri. Olduğu gibi geri gönderilir, yuvarlanırsa 409 döner.
+             */
+            updated_at: string;
+        };
+        Plan: components["schemas"]["PlanContent"] & {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PlanList: {
+            items: components["schemas"]["Plan"][];
             credits_per_usd: components["schemas"]["CreditsPerUsd"];
         };
         SpendingLimits: {
@@ -1145,6 +1228,103 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
         };
     };
+    adminListPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bütün planlar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminCreatePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPlan"];
+            };
+        };
+        responses: {
+            /** @description Plan eklendi. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Ad kullanılıyor (plan_name_taken) ya da kredi oranı o sırada değişmiş (credit_rate_changed). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminUpdatePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanChange"];
+            };
+        };
+        responses: {
+            /** @description Planın son hali. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Plan (plan_changed) ya da kredi oranı (credit_rate_changed) o sırada değişmiş ya da ad kullanılıyor (plan_name_taken). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     adminListBillingAuditLogs: {
         parameters: {
             query?: {
@@ -1155,8 +1335,8 @@ export interface operations {
                 from?: components["parameters"]["FromDay"];
                 /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
                 to?: components["parameters"]["ToDay"];
-                /** @description credits verilen ve geri alınan krediler, hoş geldin kredisinin ayarı ve kredi oranı, limits günlük sınırlardır. */
-                topic?: "credits" | "limits";
+                /** @description credits verilen ve geri alınan krediler, hoş geldin kredisinin ayarı ve kredi oranı, plans aylık planlar, limits günlük sınırlardır. */
+                topic?: "credits" | "plans" | "limits";
             };
             header?: never;
             path?: never;
