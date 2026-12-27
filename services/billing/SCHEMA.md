@@ -1,6 +1,6 @@
 # billing servisi — veritabanı şeması
 
-Durum: kredi girişleri, hareketler, rezerv (#457) ve `tbl_spendings` (#467) açık. `tbl_processed_events` (#472) ve günün sayacı `tbl_daily_spending` (#486) ve sınırları `tbl_spending_limits` (#487) de açık. Planların tablosu `tbl_plans` da açık (#963). Ek paketleri #964'te, abonelik tablolarını #359'da açacağım. Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
+Durum: kredi girişleri, hareketler, rezerv (#457) ve `tbl_spendings` (#467) açık. `tbl_processed_events` (#472) ve günün sayacı `tbl_daily_spending` (#486) ve sınırları `tbl_spending_limits` (#487) de açık. Planların ve ek paketlerin menüsü de açık (#963, #964). Abonelik tablolarını #359'da açacağım. Veritabanı: PostgreSQL, yalnızca `billing` servisine ait (`billing`).
 
 Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi hareketleri ve rezervler; günlük harcama freni; planlar, paketler ve abonelikler. Uçların ve kuralların sözleşmesi `contracts/openapi/billing.yaml` dosyasındadır. Ödeme ve fatura tabloları, sanal POS ve e-Arşiv bilgileri netleşince eklenecek. Başka hiçbir servis bu tablolara erişmez.
 
@@ -38,11 +38,9 @@ erDiagram
     }
     tbl_credit_packs {
         uuid id PK
-        text code
         text name
         bigint price_usd_cents
-        bigint credits
-        int validity_days "NULL: süresiz"
+        bigint millicredits
         boolean is_active
         timestamptz created_at
         timestamptz updated_at
@@ -447,22 +445,7 @@ Kurallar:
 
 ### `tbl_credit_packs` — ek kredi paketleri (menü)
 
-| Sütun | Tür | Boş olabilir mi | Açıklama |
-| --- | --- | --- | --- |
-| `id` | uuid | hayır | Birincil anahtar. |
-| `code` | text | hayır | Sabit ad, ör. `small`, `large`. |
-| `name` | text | hayır | Ekranda görünen ad. |
-| `price_usd_cents` | bigint | hayır | Güncel fiyat, dolar cent olarak. |
-| `credits` | bigint | hayır | Paketteki kredi. |
-| `validity_days` | integer | evet | Satın alındıktan kaç gün sonra biteceği. Boşsa süresizdir. |
-| `is_active` | boolean | hayır | Satışta mı? Paket silinmez, `false` yapılır. |
-| `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
-| `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
-
-Kurallar:
-
-- `code` benzersizdir (UNIQUE).
-- `price_usd_cents > 0`, `credits > 0`, `validity_days > 0` (CHECK).
+Bu tablo da açık (#964). Sütunları ve kuralları `tbl_plans` ile aynıdır, yalnızca `features` yoktur ve `millicredits` bir kez verilir. Paket kredisinin süreli olup olmayacağına karar vermediğim için süre sütunu yok. Migration satışa kapalı tek bir taslak yazar (10 $, 6.000 kredi).
 
 ### `tbl_subscriptions` — abonelikler
 

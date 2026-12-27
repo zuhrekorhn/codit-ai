@@ -7,6 +7,11 @@ AUDIT_TOPICS = {
         "welcome_credit.updated",
         "credit_rate.updated",
     ),
-    "plans": ("plan.created", "plan.updated"),
+    "plans": (
+        "plan.created",
+        "plan.updated",
+        "credit_pack.created",
+        "credit_pack.updated",
+    ),
     "limits": ("spending_limits.updated",),
 }
