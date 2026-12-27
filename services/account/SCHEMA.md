@@ -306,6 +306,12 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 5. Hesap silindikten 3 yıl sonra satır, çalışma alanı, üyelik ve onaylar silinir.
 6. Silinmiş hesapla gelen istekler `409 account_deleted` alır. Elde kalan erişim token'ı en fazla token ömrü kadar diğer servislerde geçerli kalır (bilinen sınır, bkz. `contracts/openapi/README.md`).
 
+### Doğrulanmayan üyelik denemesi
+
+Kayıt formunu dolduran kişinin kaydı önce yalnızca Keycloak'ta durur, `tbl_users` satırı ilk girişte açılır. E-postasını doğrulamazsa giriş yapamaz ve satırı hiç açılmaz. `account-worker` bu kayıtları 7 gün sonra Keycloak'tan siler (#993). Yoksa başkasının adresini yazan biri, asıl sahibinin o adresle üye olmasını engellerdi.
+
+Yalnızca kayıt formundan gelen (`signup_terms` özelliği dolu) ve `tbl_users`'ta satırı olmayan kayıtlar silinir. Servis hesapları ve elle açılan yöneticiler de Keycloak'ta doğrulanmamış görünür, bu kural onları korur. Silmeden hemen önce kayda yeniden bakılır, o arada doğrulayan kişi kalır.
+
 ### Üyeyi engelleme
 
 1. Yönetici bir neden seçip üyeyi engeller. Tek bir transaction içinde `blocked_at` dolar, `is_block_pending` `true` olur ve denetim kaydı yazılır. Kendini ve silinmiş bir hesabı engelleyemez. Engelli bir yönetici, elindeki token bitmemiş olsa da bu işlemi yapamaz.

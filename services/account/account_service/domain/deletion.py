@@ -10,6 +10,9 @@ SIGN_IN_VALID_FOR = timedelta(minutes=5)
 # Silinen hesabın Keycloak'taki kaydı bu süre sonunda silinir. Yasal sınır 30 gün, aradaki
 # 5 gün hata olursa yeniden denemek için. Süre danışman teyidi bekliyor (docs/DATA_RETENTION.md).
 IDENTITY_KEPT_FOR = timedelta(days=25)
+# E-postası bu sürede doğrulanmayan üyelik denemesi silinir. Doğrulama bağlantısı 1 gün geçerli,
+# kalan günler yarıda bırakıp geri dönenler için.
+UNVERIFIED_SIGNUP_KEPT_FOR = timedelta(days=7)
 # Kimliği silinen hesabın adının yerine yazılır.
 ERASED_DISPLAY_NAME = "Silinmiş kullanıcı"
 

@@ -6,6 +6,7 @@ ports/identities.py arayüzünün gerçek hali.
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from typing import Any, get_args
 from urllib.parse import quote
 
@@ -25,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 # Servis adından farklı, çünkü Keycloak her realm'de "account" adlı bir istemciyi kendisi açar.
 CLIENT_ID = "account-service"
+_USERS = "/admin/realms/codit/users"
 
 # Keycloak güncellemede bu alanları da ister, yoksa isteği reddeder. "enabled" bilerek yok:
 # gönderilseydi yanlış paroladan geçici olarak kilitlenmiş hesabın kilidi açılırdı.
@@ -34,6 +36,9 @@ _KEPT_FIELDS = ("username", "email", "firstName", "lastName")
 # Kayıt formundaki onay kutuları, ör. signup_terms (infra/keycloak/realm/codit-realm.json).
 # Değeri, kullanıcıya gösterilen metnin sürümüdür.
 _SIGNUP_PREFIX = "signup_"
+# Formda zorunlu olduğu için formdan gelen herkeste doludur, başka yolla açılan hesapta yoktur.
+_SIGNUP_MARK = f"{_SIGNUP_PREFIX}terms"
+_PAGE = 100
 
 
 class KeycloakIdentityProvider:
@@ -99,6 +104,32 @@ class KeycloakIdentityProvider:
         except ServiceUnavailableError as error:
             raise IdentityProviderUnavailableError from error
 
+    async def unverified_signups(self, older_than: timedelta) -> list[str]:
+        before = (datetime.now(UTC) - older_than).timestamp() * 1000
+        found: list[str] = []
+        first = 0
+        while True:
+            query = f"emailVerified=false&briefRepresentation=false&first={first}&max={_PAGE}"
+            try:
+                page = (await self._request("GET", f"{_USERS}?{query}")).json()
+            except ServiceUnavailableError as error:
+                raise IdentityProviderUnavailableError from error
+            found += [user["id"] for user in page if _is_signup(user, before)]
+            if len(page) < _PAGE:
+                return found
+            first += _PAGE
+
+    async def erase_if_unverified(self, subject: str) -> bool:
+        path = _user_path(subject)
+        try:
+            user = await self._request("GET", path, missing_ok=True)
+            if user.status_code == 404 or user.json()["emailVerified"]:
+                return False
+            await self._request("DELETE", path, missing_ok=True)
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+        return True
+
     async def _request(
         self,
         method: str,
@@ -122,7 +153,12 @@ class KeycloakIdentityProvider:
 
 
 def _user_path(subject: str) -> str:
-    return f"/admin/realms/codit/users/{quote(subject, safe='')}"
+    return f"{_USERS}/{quote(subject, safe='')}"
+
+
+def _is_signup(user: dict[str, Any], before: float) -> bool:
+    attributes = user.get("attributes") or {}
+    return bool(attributes.get(_SIGNUP_MARK)) and user["createdTimestamp"] < before
 
 
 def _kept(user: dict[str, Any]) -> dict[str, object]:
