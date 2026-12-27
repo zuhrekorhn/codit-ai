@@ -48,7 +48,7 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
 
 
 class InMemoryIdentities:
-    """Keycloak'ın yerine geçer. broken içindeki kişilerin kaydı silinemez."""
+    """Keycloak'ın yerine geçer. broken içindeki kişilere ulaşılamaz."""
 
     def __init__(self) -> None:
         self.broken: set[str] = set()
@@ -56,6 +56,8 @@ class InMemoryIdentities:
         self.erased: list[str] = []
 
     async def close(self, subject: str) -> None:
+        if subject in self.broken:
+            raise IdentityProviderUnavailableError
         self.closed.append(subject)
 
     async def erase(self, subject: str) -> None:
@@ -130,14 +132,33 @@ async def test_silinemeyen_kimlik_digerlerini_durdurmaz_sonra_yeniden_denenir(
     erase = EraseIdentities(SqlAccountDeletions(engine), identities)
     identities.broken = {"kc-1"}
 
-    await erase()
+    # False: worker bu turu başarılı saymaz.
+    assert await erase() is False
     assert identities.erased == ["kc-2"]
     assert (await _rows(engine, users))[0].keycloak_sub == "kc-1"
 
     identities.broken = set()
-    await erase()
-    await erase()
+    assert await erase() is True
+    assert await erase() is True
     assert identities.erased == ["kc-2", "kc-1"]
+
+
+async def test_kapatilamayan_giris_digerlerini_durdurmaz_sonra_yeniden_denenir(
+    engine: AsyncEngine, identities: InMemoryIdentities
+) -> None:
+    await _account(engine, "kc-1", deleted=timedelta(minutes=2))
+    await _account(engine, "kc-2", deleted=timedelta(minutes=1))
+    close = CloseIdentities(SqlAccountDeletions(engine), identities)
+    identities.broken = {"kc-1"}
+
+    # False: worker bu turu başarılı saymaz.
+    assert await close() is False
+    assert identities.closed == ["kc-2"]
+
+    identities.broken = set()
+    assert await close() is True
+    assert await close() is True
+    assert identities.closed == ["kc-2", "kc-1"]
 
 
 async def test_kimligi_silinen_hesap_kapatilmayi_beklemez(
