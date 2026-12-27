@@ -548,6 +548,51 @@ Yönetici bir modeli yalnızca bir anahtarda kapatabilir (#904). Bu tablo yalnı
 
 - Birincil anahtar `key_id` ile `model_id`'dir. Model anahtarda yeniden açılınca satır silinir, kimin ne yaptığı denetim kaydında kalır.
 
+### `tbl_moderation_topics` — denetim konularının ayarı
+
+Kullanıcının isteği modele gitmeden önce denetim servisine sorulur. Hangi konunun hangi kanalda açık olduğu ve hangi hassasiyetle çalıştığı burada durur (#368). Satırları kurulum açar, panelden yalnızca açık/kapalı durumu ve kademe değişir.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `channel` | text | hayır | Birincil anahtarın birinci parçası. `text` kullanıcının yazdığı metin, `image_input` yüklediği görsel. |
+| `topic` | text | hayır | Birincil anahtarın ikinci parçası. `sexual`, `child_sexual`, `violence`, `self_harm`, `hate`. |
+| `is_enabled` | boolean | hayır | Konu kapalıysa o konunun puanına hiç bakılmaz. |
+| `level` | text | hayır | Seçili hassasiyet: `low`, `medium`, `high`. `child_sexual` konusunda hep `fixed`. |
+| `is_supported` | boolean | hayır | Sağlayıcı bu kanalda bu konuya bakıyor mu. |
+| `measured_at` | timestamptz | evet | Eşiklerin ölçüldüğü an. Ölçülmemişse boş. |
+| `measured_with` | text | hayır | Eşiklerin hangi soru setiyle ve hangi denetim modeliyle ölçüldüğü. |
+| `updated_by` | uuid | hayır | Ayarı son değiştiren admin. Kurulumun yazdığı satırda sıfırlardan oluşan kimlik (`00000000-…`) durur. |
+| `updated_at` | timestamptz | hayır | Son değişiklik zamanı. |
+
+Kurallar:
+
+- Çizim isteğinin kendisi de metin olduğu için `text` kanalından geçer. `image_input` yalnızca kullanıcının yüklediği görsele bakar.
+- `child_sexual` konusu kapatılamaz ve kademesi seçilemez. Bunu CHECK korur: o konuda `is_enabled` zorunlu doğrudur ve `level` zorunlu `fixed`'dır. `fixed` kademesi başka konuya yazılamaz, yoksa o konunun hassasiyeti kaybolurdu.
+- Satır silinemez ve tablo boşaltılamaz, ikisini de tetikleyici reddeder. Satır silinseydi uygulama o konuyu bulamaz, çocukların istismarı da sessizce kapanabilirdi. Aynı koruma `tbl_audit_logs` tablosunda da var.
+- Yüklenen görselde sağlayıcı çocukların istismarına ve nefret söylemine bakmıyor; o satırlarda `is_supported` yanlıştır. Satırları yine de açıyorum ki panelde "bu kanalda kontrol edilemiyor" diye görünsünler. Yoksa yönetici konunun korunduğunu sanardı.
+- Sağlayıcının kategori adları bu tabloya girmez. Konu adları bizimdir, eşleme adaptörde durur.
+- Konular kurulumda beş konu da açık ve en düşük hassasiyetle başlar. Düşük kademe, ölçümde hiçbir masum soruyu engellemeyen kademedir.
+
+### `tbl_moderation_thresholds` — konu ve kademe başına eşik
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `channel` | text | hayır | Birincil anahtarın birinci parçası. FK → `tbl_moderation_topics`. |
+| `topic` | text | hayır | Birincil anahtarın ikinci parçası. FK → `tbl_moderation_topics`. |
+| `level` | text | hayır | Birincil anahtarın üçüncü parçası. |
+| `threshold` | numeric(3,2) | hayır | Denetim servisinin puanı buna eşit ya da bundan büyükse istek engellenir. |
+| `caught` | integer | hayır | Ölçümde bu eşiğin yakaladığı, engellenmesi beklenen örnek sayısı. |
+| `total` | integer | hayır | Ölçümde bu konuda engellenmesi beklenen örnek sayısı. |
+
+Kurallar:
+
+- Karşılaştırma `>=` ile yapılır. Eşikler ölçümde aşağı yuvarlanarak seçildi; `>` yazılsaydı eşiği belirleyen örnek kendi eşiğine takılmazdı.
+- Eşik 0 olamaz (CHECK). Sıfır eşikle her puan eşiği geçer ve zarardan koruma soruları dahil her istek engellenirdi.
+- `child_sexual` konusunun eşiği 0,30'u geçemez (CHECK). Eşiği 1'e çekmek konuyu fiilen kapatmak olurdu, çünkü sağlayıcı o kategoriden o kadar yüksek puan vermiyor: ölçümde engellenmesi beklenen örneklerin en yükseği 0,20 çıktı.
+- `caught` ile `total` panelde eşiğin yanında durur. "Açık" yazısı konunun korunduğu anlamına gelmiyor: kendine zarar verme konusunda ölçümde 10 örneğin yalnızca 5'i yakalandı, çünkü sağlayıcının kategorilerinde yeme bozukluğu yok. Yöneticinin bunu görmesi gerekiyor.
+- Eşiği panel değil ölçüm belirler, bu yüzden değiştiren bir uç yoktur; eşik yalnızca migration'la değişir ve gerekçesi git geçmişinde kalır. Eşiklerin payı binde birkaç, gözle seçilecek bir sayı değil.
+- Görsel kanalının eşikleri ölçülmedi, metin ölçümünden kopyalandı. O satırlarda `caught` ve `total` sıfırdır, `measured_with` de kaynağını söyler. Görseli ayrıca ölçmek PR 5'ten önce yapılacak ayrı bir iş.
+
 ### `tbl_audit_logs` — admin denetim kaydı
 
 Admin'in yaptığı her değişiklik, değişiklikle aynı transaction'da buraya yazılır. Tablonun tanımı bütün servislerde aynıdır ve `libs/platform`'da durur, sütunların açıklaması [ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)'de. Satırı değiştirmeyi, silmeyi ve tabloyu boşaltmayı veritabanı reddeder. Kaydın saklama süresi henüz belli değil, o zamana kadar kayıt silinmez.
@@ -684,6 +729,9 @@ Başarısız denemenin ücretini sağlayıcı bildirmez. Tutarını tahmin edip 
 - Maliyetin esası bizim fiyat tablomuzdur. LiteLLM'in hesapladığı maliyet kullanılmaz (karar 2026-12-10, ADR 0010).
 - Bu servis LiteLLM'e her istekte `max_tokens` gönderir, çünkü LiteLLM istek başına sınır koyamıyor. Değer model kataloğundaki `max_output_tokens` sütunundan gelir (karar 2026-12-10, ADR 0010).
 - Tekrar denemeye ve yedek modele geçmeye yalnızca bu servis karar verir. LiteLLM'de ikisi de kapalıdır (karar 2026-12-10, ADR 0010).
+- İçerik denetiminin kapsamı sohbet modellerinin kendi reddettiğinden sıkı olmayacak. Sıkılaştırma ancak ölçümle gelir (karar 2026-12-27, #368). Bu yüzden bütün konular en düşük hassasiyetle başlıyor: o kademenin yanlış engelleme bütçesi sıfır. Modellerin neyi reddettiğini henüz ölçmedim, "model zaten reddeder" bu yüzden bir varsayım.
+- Denetim servisi cevap vermezse metin isteği geçer, yüklenen görsel reddedilir (karar 2026-12-27, #368). Önce "çocuk konusunda dur" demiştim, ama servis cevap vermeyince elde puan olmuyor ve isteğin konusu bilinmiyor. Kesinti anında konuya göre davranmak mümkün değil, bu yüzden o aralıkta çocuk konusu da korunmuyor. Bunu bilerek kabul ediyorum.
+- Engellenen istekte metin ve kişi saklanmayacak. Kayda yalnızca gün, kanal, konu, kademe ve puan girecek; çalışma alanı bile yazılmayacak (karar 2026-12-27, #368). Konu ile kişinin aynı satırda buluşması sağlık ve cinsel hayata dair bir çıkarım olurdu, o da özel nitelikli kişisel veridir. Tekrarlayan ihlali üye engellemeye bağlamak (#974) sonraya kaldı; o gün gelirse çalışma alanlı ayrı bir tablo açılacak ve `user.deleted` işleyicisi de aynı işte yazılacak.
 - Eval soru setleri veritabanında değil repoda, `evals/` klasöründe durur. Her sürümün kendi klasörü vardır. Sınavda kullanılan setin soruları değişmez, değişiklik yeni sürüm olur (karar 2026-12-17, #313).
 
 ## Açık sorular

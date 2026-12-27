@@ -33,6 +33,7 @@ from model_service.adapters.managed_prices import SqlManagedPrices
 from model_service.adapters.managed_prompts import SqlManagedPrompts
 from model_service.adapters.managed_rules import SqlManagedRules
 from model_service.adapters.media_catalog import SqlMediaCatalog
+from model_service.adapters.moderation_topics import SqlModerationTopics
 from model_service.adapters.openrouter_prices import OpenRouterPrices
 from model_service.adapters.price_decisions import SqlPriceDecisions
 from model_service.adapters.provider_key_check import HttpProviderKeyCheck
@@ -48,6 +49,7 @@ from model_service.api.admin_eval_readings import admin_eval_readings_router
 from model_service.api.admin_eval_runs import admin_eval_runs_router, admin_eval_sets_router
 from model_service.api.admin_known_models import admin_known_models_router
 from model_service.api.admin_models import admin_models_router
+from model_service.api.admin_moderation_topics import admin_moderation_topics_router
 from model_service.api.admin_price_changes import admin_price_changes_router
 from model_service.api.admin_prices import admin_prices_router
 from model_service.api.admin_prompts import admin_prompts_router
@@ -75,6 +77,7 @@ from model_service.application.estimate_media import EstimateMedia
 from model_service.application.list_known_models import ListKnownModels
 from model_service.application.manage_eval_runs import ManageEvalRuns
 from model_service.application.manage_models import ManageModels
+from model_service.application.manage_moderation_topics import ManageModerationTopics
 from model_service.application.manage_prices import ManagePrices
 from model_service.application.manage_prompts import ManagePrompts
 from model_service.application.manage_provider_keys import ManageProviderKeys
@@ -242,6 +245,9 @@ def create_app(
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
     app.include_router(admin_price_changes_router(SqlPriceDecisions(engine)))
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))
+    app.include_router(
+        admin_moderation_topics_router(ManageModerationTopics(SqlModerationTopics(engine)))
+    )
     managed_prompts = SqlManagedPrompts(engine)
     app.include_router(admin_prompts_router(ManagePrompts(managed_prompts), try_model))
     eval_sets, eval_runs = FileEvalSets(settings.evals_dir), SqlEvalRuns(engine)

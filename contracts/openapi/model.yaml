@@ -1000,6 +1000,37 @@ paths:
           description: Fiyat başlamış (price_already_effective).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
+  /v1/admin/moderation-topics:
+    get:
+      operationId: adminListModerationTopics
+      summary: Denetim konularının ayarı (admin)
+      description: >
+        Kullanıcının isteği modele gitmeden önce denetim servisine sorulur. Bu uç, hangi
+        konunun hangi kanalda açık olduğunu ve her kademenin eşiğini verir.
+
+        Konular silinmez, kurulumda açılır. Çocukların istismarı kapatılamaz ve kademesi
+        seçilemez; bunu veritabanı da korur, satırı silinemez ve eşiğine tavan konmuştur.
+
+        Denetim servisi cevap vermezse metin isteği geçer, yüklenen görsel reddedilir.
+        Servis cevap vermediğinde elde puan olmadığı için isteğin konusu bilinmez, bu yüzden
+        kesinti anında çocuk konusu da dahil bütün metin istekleri geçer.
+
+        Engellenen istekte metin ve kişi saklanmaz.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Konular, önce kanala sonra konuya göre sıralı.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    { type: array, items: { $ref: "#/components/schemas/ModerationTopic" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+
   /v1/admin/routing-rules:
     get:
       operationId: adminListRoutingRules
@@ -2405,6 +2436,85 @@ components:
                 past: geri kalanlar. Yalnızca scheduled fiyat silinebilir.
             created_by: { type: string, format: uuid }
             created_at: { type: string, format: date-time }
+
+    ModerationLevel:
+      type: object
+      required: [level, threshold, caught, total]
+      properties:
+        level: { type: string, enum: [low, medium, high, fixed] }
+        threshold:
+          type: number
+          description: >
+            Konunun bu kademedeki eşiği. Denetim servisinin verdiği puan eşiğe eşit ya da
+            ondan büyükse istek engellenir. Eşiği panel değil ölçüm belirler, bu yüzden
+            değiştiren bir uç yoktur; eşik yalnızca migration'la değişir.
+        caught:
+          type: integer
+          description: Ölçümde bu eşiğin yakaladığı, engellenmesi beklenen örnek sayısı.
+        total:
+          type: integer
+          description: >
+            Ölçümde bu konuda engellenmesi beklenen örneklerin sayısı. caught ile birlikte
+            konunun ne kadar korunduğunu söyler: 10 örnekten 5'ini yakalayan bir konu açık
+            olsa da yarısını kaçırıyor demektir.
+
+    ModerationTopic:
+      type: object
+      required:
+        [
+          channel,
+          topic,
+          is_enabled,
+          level,
+          is_supported,
+          levels,
+          measured_at,
+          measured_with,
+          updated_at,
+        ]
+      properties:
+        channel:
+          type: string
+          enum: [text, image_input]
+          description: >
+            text kullanıcının yazdığı metindir. Çizim isteğinin kendisi de metin olduğu için
+            bu kanaldan geçer. image_input yalnızca kullanıcının yüklediği görseldir.
+        topic:
+          type: string
+          enum: [sexual, child_sexual, violence, self_harm, hate]
+          description: >
+            Panelden yönetilen konular. Sağlayıcının kendi kategori adları değildir, eşleme
+            model servisinin içindedir.
+        is_enabled:
+          type: boolean
+          description: Konu kapalıysa o konunun puanına hiç bakılmaz.
+        level:
+          type: string
+          enum: [low, medium, high, fixed]
+          description: >
+            Seçili hassasiyet kademesi. Kademe yükseldikçe eşik düşer, yani daha çok istek
+            engellenir ve yanlış engelleme ihtimali artar. child_sexual konusunda kademe
+            seçilemez, değeri hep fixed'dır.
+        is_supported:
+          type: boolean
+          description: >
+            Sağlayıcı bu kanalda bu konuya bakıyor mu. Yüklenen görselde çocukların
+            istismarına ve nefret söylemine bakılmıyor, o satırlarda false durur. false olan
+            bir konu açık görünse de korumuyor demektir.
+        levels:
+          type: array
+          items: { $ref: "#/components/schemas/ModerationLevel" }
+          description: Konunun kademeleri ve her kademenin eşiği.
+        measured_at:
+          type: [string, "null"]
+          format: date-time
+          description: Eşiklerin ölçüldüğü an. Ölçülmemişse null.
+        measured_with:
+          type: string
+          description: >
+            Eşiklerin hangi soru setiyle ve hangi denetim modeliyle ölçüldüğü. Görsel
+            kanalının eşikleri henüz ölçülmedi, metin ölçümünden kopyalandı.
+        updated_at: { type: string, format: date-time }
 
     RoutingRule:
       type: object
