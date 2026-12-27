@@ -23,12 +23,23 @@ from model_service.adapters.tables import (
     model_image_options,
     model_prices,
     models,
+    moderation_thresholds,
+    moderation_topics,
     routing_rules,
     system_prompt_publications,
     system_prompts,
 )
 from model_service.config import ModelSettings
 from model_service.domain.managed_model import SYSTEM_USER_ID as SYSTEM_USER_ID
+from model_service.domain.moderation_topic import (
+    CHANNELS,
+    COPIED_FROM_TEXT,
+    MEASURED_AT,
+    MEASURED_LEVELS,
+    MEASURED_WITH,
+    is_supported,
+    starting_level,
+)
 from model_service.domain.system_prompt import SYSTEM_PROMPT
 
 logger = logging.getLogger(__name__)
@@ -238,6 +249,49 @@ def seed(connection: Connection) -> None:
             .on_conflict_do_nothing(index_elements=[routing_rules.c.task_type])
         )
     _seed_system_prompt(connection)
+    _seed_moderation_topics(connection)
+
+
+def _seed_moderation_topics(connection: Connection) -> None:
+    """Tabloları migration'sız açan testler için denetim ayarları. Migration da aynısını ekler."""
+    for channel in CHANNELS:
+        measured = channel == "text"
+        for topic, levels in MEASURED_LEVELS.items():
+            connection.execute(
+                insert(moderation_topics)
+                .values(
+                    channel=channel,
+                    topic=topic,
+                    is_enabled=True,
+                    level=starting_level(topic),
+                    is_supported=is_supported(channel, topic),
+                    measured_at=MEASURED_AT if measured else None,
+                    measured_with=MEASURED_WITH if measured else COPIED_FROM_TEXT,
+                    updated_by=SYSTEM_USER_ID,
+                )
+                .on_conflict_do_nothing(
+                    index_elements=[moderation_topics.c.channel, moderation_topics.c.topic]
+                )
+            )
+            for level, threshold, caught, total in levels:
+                connection.execute(
+                    insert(moderation_thresholds)
+                    .values(
+                        channel=channel,
+                        topic=topic,
+                        level=level,
+                        threshold=threshold,
+                        caught=caught if measured else 0,
+                        total=total if measured else 0,
+                    )
+                    .on_conflict_do_nothing(
+                        index_elements=[
+                            moderation_thresholds.c.channel,
+                            moderation_thresholds.c.topic,
+                            moderation_thresholds.c.level,
+                        ]
+                    )
+                )
 
 
 def _seed_system_prompt(connection: Connection) -> None:

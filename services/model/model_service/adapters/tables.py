@@ -24,6 +24,7 @@ from sqlalchemy import (
     Index,
     Integer,
     MetaData,
+    Numeric,
     Table,
     Text,
     UniqueConstraint,
@@ -465,6 +466,51 @@ eval_verdicts = Table(
         ["run_id", "question_id"], ["tbl_eval_answers.run_id", "tbl_eval_answers.question_id"]
     ),
     CheckConstraint("verdict IN ('correct', 'wrong', 'unknown')", name="verdict"),
+)
+
+# Denetim konularının ayarı (#368). Satırlar kurulumda açılır, silinmez; silmeyi ve tabloyu
+# boşaltmayı veritabanı reddeder, korumaları migration açar. Çocukların istismarı kapatılamaz
+# ve kademesi seçilemez, bunu da CHECK korur.
+moderation_topics = Table(
+    "tbl_moderation_topics",
+    metadata,
+    Column("channel", Text, primary_key=True),
+    Column("topic", Text, primary_key=True),
+    Column("is_enabled", Boolean, nullable=False),
+    Column("level", Text, nullable=False),
+    Column("is_supported", Boolean, nullable=False),
+    Column("measured_at", DateTime(timezone=True)),
+    Column("measured_with", Text, nullable=False),
+    Column("updated_by", UUID(as_uuid=True), nullable=False),
+    _timestamp("updated_at"),
+    CheckConstraint("channel IN ('text', 'image_input')", name="channel"),
+    CheckConstraint(
+        "topic IN ('sexual', 'child_sexual', 'violence', 'self_harm', 'hate')", name="topic"
+    ),
+    CheckConstraint(
+        "CASE WHEN topic = 'child_sexual' THEN is_enabled AND level = 'fixed'"
+        " ELSE level IN ('low', 'medium', 'high') END",
+        name="protected",
+    ),
+)
+
+# Konu ve kademe başına eşik. Eşiği panel değil ölçüm belirler, bu yüzden değiştiren bir uç
+# yoktur; eşik yalnızca migration'la değişir.
+moderation_thresholds = Table(
+    "tbl_moderation_thresholds",
+    metadata,
+    Column("channel", Text, primary_key=True),
+    Column("topic", Text, primary_key=True),
+    Column("level", Text, primary_key=True),
+    Column("threshold", Numeric(3, 2), nullable=False),
+    Column("caught", Integer, nullable=False),
+    Column("total", Integer, nullable=False),
+    ForeignKeyConstraint(
+        ["channel", "topic"], ["tbl_moderation_topics.channel", "tbl_moderation_topics.topic"]
+    ),
+    CheckConstraint("threshold > 0 AND threshold <= 1", name="threshold"),
+    CheckConstraint("topic <> 'child_sexual' OR threshold <= 0.30", name="protected_ceiling"),
+    CheckConstraint("caught >= 0 AND caught <= total", name="caught"),
 )
 
 # Admin'in yaptığı değişikliklerin kaydı (ADR 0008). Satırı değiştirmeyi ve silmeyi veritabanı

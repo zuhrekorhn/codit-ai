@@ -617,6 +617,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/moderation-topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Denetim konularının ayarı (admin)
+         * @description Kullanıcının isteği modele gitmeden önce denetim servisine sorulur. Bu uç, hangi konunun hangi kanalda açık olduğunu ve her kademenin eşiğini verir.
+         *     Konular silinmez, kurulumda açılır. Çocukların istismarı kapatılamaz ve kademesi seçilemez; bunu veritabanı da korur, satırı silinemez ve eşiğine tavan konmuştur.
+         *     Denetim servisi cevap vermezse metin isteği geçer, yüklenen görsel reddedilir. Servis cevap vermediğinde elde puan olmadığı için isteğin konusu bilinmez, bu yüzden kesinti anında çocuk konusu da dahil bütün metin istekleri geçer.
+         *     Engellenen istekte metin ve kişi saklanmaz.
+         */
+        get: operations["adminListModerationTopics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/routing-rules": {
         parameters: {
             query?: never;
@@ -1411,6 +1434,48 @@ export interface components {
             created_by: string;
             /** Format: date-time */
             created_at: string;
+        };
+        ModerationLevel: {
+            /** @enum {string} */
+            level: "low" | "medium" | "high" | "fixed";
+            /** @description Konunun bu kademedeki eşiği. Denetim servisinin verdiği puan eşiğe eşit ya da ondan büyükse istek engellenir. Eşiği panel değil ölçüm belirler, bu yüzden değiştiren bir uç yoktur; eşik yalnızca migration'la değişir. */
+            threshold: number;
+            /** @description Ölçümde bu eşiğin yakaladığı, engellenmesi beklenen örnek sayısı. */
+            caught: number;
+            /** @description Ölçümde bu konuda engellenmesi beklenen örneklerin sayısı. caught ile birlikte konunun ne kadar korunduğunu söyler: 10 örnekten 5'ini yakalayan bir konu açık olsa da yarısını kaçırıyor demektir. */
+            total: number;
+        };
+        ModerationTopic: {
+            /**
+             * @description text kullanıcının yazdığı metindir. Çizim isteğinin kendisi de metin olduğu için bu kanaldan geçer. image_input yalnızca kullanıcının yüklediği görseldir.
+             * @enum {string}
+             */
+            channel: "text" | "image_input";
+            /**
+             * @description Panelden yönetilen konular. Sağlayıcının kendi kategori adları değildir, eşleme model servisinin içindedir.
+             * @enum {string}
+             */
+            topic: "sexual" | "child_sexual" | "violence" | "self_harm" | "hate";
+            /** @description Konu kapalıysa o konunun puanına hiç bakılmaz. */
+            is_enabled: boolean;
+            /**
+             * @description Seçili hassasiyet kademesi. Kademe yükseldikçe eşik düşer, yani daha çok istek engellenir ve yanlış engelleme ihtimali artar. child_sexual konusunda kademe seçilemez, değeri hep fixed'dır.
+             * @enum {string}
+             */
+            level: "low" | "medium" | "high" | "fixed";
+            /** @description Sağlayıcı bu kanalda bu konuya bakıyor mu. Yüklenen görselde çocukların istismarına ve nefret söylemine bakılmıyor, o satırlarda false durur. false olan bir konu açık görünse de korumuyor demektir. */
+            is_supported: boolean;
+            /** @description Konunun kademeleri ve her kademenin eşiği. */
+            levels: components["schemas"]["ModerationLevel"][];
+            /**
+             * Format: date-time
+             * @description Eşiklerin ölçüldüğü an. Ölçülmemişse null.
+             */
+            measured_at: string | null;
+            /** @description Eşiklerin hangi soru setiyle ve hangi denetim modeliyle ölçüldüğü. Görsel kanalının eşikleri henüz ölçülmedi, metin ölçümünden kopyalandı. */
+            measured_with: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         RoutingRule: {
             task_type: string;
@@ -3483,6 +3548,30 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    adminListModerationTopics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Konular, önce kanala sonra konuya göre sıralı. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ModerationTopic"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
         };
     };
     adminListRoutingRules: {
