@@ -88,7 +88,7 @@ Bu akış `GUEST_CHAT_ENABLED` ayarı açıkken çalışır. Kapalıyken ziyaret
 | 3 | Sayfayı yeniler, sohbeti yerinde durur. | Arayüzün sunucusu sohbeti misafir token'ıyla okur. Token tarayıcıda şifreli bir çerezde durur. |
 | 4 | Aynı gün ikinci sorusunu yazar. Üyelik penceresi açılır. | `account` hakkının bittiğini söyler. Sorusu kaydedilmez, kutuda durur. |
 | 5 | "Üye ol"a basar ve kayıt formunu doldurur. | `account` deneme oturumunu hesabına bağlar. `chat` sohbetini çalışma alanına geçirir. |
-| 6 | İlk sohbetini soldaki listede görür. İkinci sorusunun cevabı kendiliğinden gelir. | Bekleyen soru aynı sohbette gönderilir. Kredisi yoksa soru kutuda kalır. |
+| 6 | İlk sohbetini soldaki listede görür. İkinci sorusunun cevabı kendiliğinden gelir. | Bekleyen soru aynı sohbette gönderilir. E-postasındaki bağlantıyı yeni sekmede açtıysa soruyu o sekme gönderir, ilk sekme de siteye döner. Soru tarayıcıda en fazla bir saat bekler. Kredisi yoksa soru kutuda kalır. |
 
 **Üye olmazsa:** Ertesi gün aynı sohbete bir soru daha yazabilir. Sohbet açıldıktan 7 gün sonra silinir. İsterse "Sohbeti temizle" ile hemen kaldırır, ama o günkü hakkı yenilenmez.
 

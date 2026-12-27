@@ -1,6 +1,8 @@
 // @vitest-environment node
+import { webCookies } from "iron-session";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { getLoginAttempt } from "@/lib/bff";
 import {
   cookiesOf,
   ISSUER,
@@ -85,6 +87,47 @@ test.each([
   expect(response.headers.get("location")).toBe(`${WEB}/?giris=hata`);
   expect(cookiesOf(response)).toBe("");
   expect(servers.calls.some((call) => call.path.endsWith("/token"))).toBe(false);
+});
+
+// E-posta doğrulama bağlantısı yeni sekmede açılınca ilk sekme de Keycloak'tan geri döner.
+test("başka sekmede oturum açıldıysa ilk sekme hata göstermeden siteyi açar", async () => {
+  const session = await signedInCookie();
+  const response = await comeBack("error=temporarily_unavailable&state=eski", session);
+
+  expect(response.headers.get("location")).toBe(`${WEB}/`);
+});
+
+test("Keycloak süresi dolan girişi geri yollarsa giriş bir kez kendiliğinden yeniden başlar", async () => {
+  const draftId = "3c5f971d-a9d0-4180-a0af-10fb0a109a7c";
+  const started = await login(new Request(`${WEB}/auth/login?yeni=1&taslak=${draftId}`));
+  const stateOf = (response: Response) =>
+    new URL(response.headers.get("location")!).searchParams.get("state")!;
+
+  const again = await comeBack(
+    `error=temporarily_unavailable&state=${stateOf(started)}`,
+    cookiesOf(started),
+  );
+  const url = new URL(again.headers.get("location")!);
+  expect(url.origin + url.pathname).toBe(`${ISSUER}/protocol/openid-connect/auth`);
+  // Hesabı artık var, kayıt formu yeniden açılmaz.
+  expect(url.searchParams.get("prompt")).toBeNull();
+  const attempt = await getLoginAttempt(
+    webCookies(new Request(WEB, { headers: { cookie: cookiesOf(again) } }), new Headers()),
+  );
+  expect(attempt).toMatchObject({ draftId, isRetry: true });
+
+  const failed = await comeBack(
+    `error=temporarily_unavailable&state=${stateOf(again)}`,
+    cookiesOf(again),
+  );
+  expect(failed.headers.get("location")).toBe(`${WEB}/?giris=hata`);
+});
+
+test("giriş denemesi, e-postadaki bağlantı kadar yaşar", async () => {
+  const { response } = await startLogin();
+
+  // iron-session çerezi bir dakika erken bitirir.
+  expect(response.headers.getSetCookie()[0]).toMatch(/Max-Age=86340/i);
 });
 
 test("başka bir girişin kimlik token'ı (nonce) kabul edilmez", async () => {
