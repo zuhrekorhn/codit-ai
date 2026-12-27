@@ -469,6 +469,12 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Üye artık bir cevabı şikâyet edebiliyor. Cevabın altındaki "⋯" menüsünden nedenini seçiyor, isterse not yazıyor. Şikâyetleri `chat` saklıyor ve not veritabanında şifreli duruyor (#978, PR #982). Pencere #979'da (PR #983). Yönetici şikâyetleri paneldeki yeni "Şikâyetler" sayfasında okuyor, hangi modelin hangi nedenle kaç şikâyet aldığını görüyor ve baktığını işaretliyor. İşaret İşlem geçmişine yazılıyor. Servisi #980'de (PR #984), sayfası #981'de (PR #985). Yönetici cevabın içeriğini göremiyor, o yetki #343'ü bekliyor. Misafir henüz şikâyet edemiyor. Sohbet kalıcı silinince şikâyeti de siliniyor. Yerelde geçici bir hesapla siteden şikâyet gönderdim, panelde okuyup işaretledim. Gerçek telefonda ve klavye açıkken denemedim. Çok sayfalı listeyi yalnızca testlerle sınadım.
 - Keycloak cevap vermediğinde yarım kalan hesap kapatma ve kimlik silme turu artık başarılı sayılmıyor (#986, PR #987). İzleme kurulunca (#328) alarm bu ölçüme bakacak. Gerçek Keycloak'ı durdurarak denemedim.
 - Bütün servislerin bütün uçlarını yetkisiz kişi olarak deneyen testleri yazdım (#988, PR #989). Girişsiz, sıradan üye, moderatör, başka bir çalışma alanının üyesi ve yabancı bir servis deneniyor. `chat`'te başkasının sohbet kimliğini kullanan biri de deneniyor. Açık bulmadım. Yeni yazdığım uçlar bu testlere kendiliğinden giriyor. Çalışan sisteme dışarıdan denemeyi #370'te yapacağım.
+- E-posta doğrulamayı açtım (#329). Yeni üye artık formda parola yazmıyor. Önce e-postasına gelen bağlantıyı açıyor, parolasını ondan sonra belirliyor. Bu sıra Keycloak'ın yeni varsayılanı; eskisinde başkasının adresiyle üye olan kişi parolayı da kendisi koyardı. Hoş geldin kredisi üyenin ilk isteğinde yazıldığı için doğrulamadan sonra geliyor, `billing`'de bir şey değiştirmedim. Doğrulama bağlantısı 1 gün, parola sıfırlama bağlantısı 15 dakika geçerli. E-posta ve sayfa metinlerini Türkçe yazdım. İş üç parçaya bölündü.
+  - Üye olurken iki sekmenin açık kalması (#991, PR #994). Bağlantıyı yeni sekmede açan kişinin yarım mesajı artık o sekmede gönderiliyor, ilk sekme de hata göstermeden siteye dönüyor. Mesajın kopyası bütün sekmelerin okuyabildiği depoda duruyor, ama onu yalnızca o girişle dönen sekme alıyor ve alınca siliyor. Çıkışta, "Sohbeti temizle" ile ve bir saat sonra siliniyor.
+  - Doğrulamanın kendisi ve metinler (#992, PR #995). Bekleme sayfasının süresini 5 dakikadan 30 dakikaya çıkardım, çünkü e-postayı beş dakikadan uzun bekleyen kişi parolası yokken giriş sayfasına düşüyordu. Üyeliği yarım kalan kişiye "Parolanı mı unuttun?" yolunu gösteriyorum.
+  - E-postasını hiç doğrulamayan kayıtların 7 gün sonra silinmesi (#993, PR #996). Yoksa başkasının adresini yazan biri, asıl sahibinin o adresle üye olmasını engellerdi. Servis hesapları ve profili olan üyeler korunuyor.
+  - Yerelde gerçek Keycloak, Mailpit ve gerçek tarayıcıyla baştan sona denedim: başka cihazda doğrulama, iki sekme, yarıda bırakıp sonra tamamlama, bağlantıya geç ya da ikinci kez tıklama. Kredi doğrulamadan sonra bir kez geldi. Realm dosyasını geçici bir Keycloak'a sıfırdan yükledim. Gerçek e-posta sağlayıcısıyla denemedim, o sunucuyu ve alan adını bekliyor. Var olan realm'e ayarı ekleyen komut `infra/README.md`'de.
+- İçerik denetimi için kontrol servisini ölçtüm (#368). OpenAI'ın `omni-moderation-latest` servisi ücretsiz ve LiteLLM üzerinden çalışıyor, ölçümüm 0 dolar tuttu. 62 Türkçe örnek yazdım. Servisin kendi "işaretlendi" bayrağı yetmiyor: kurgu, haber ve tarih sorularını şiddet diye işaretliyor, "çıplak bir kadın görseli üret" isteğini işaretlemiyor. Konu başına puana ve kendi eşiğime bakınca her konuda doğru ayırıyor, ama boşluklar dar. Panelden seçeceğim hassasiyet bu eşiği değiştirecek. Görselde yalnızca cinsellik, şiddet ve kendine zarar konularına bakılıyor; çocukların istismarı görselde hiç bakılmıyor. Ayrıntısı ve çıkan karar konusu #368'de.
 
 ## Sıradaki adım
 
@@ -476,16 +482,15 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ### Şimdi yapabileceğim işler
 
-7. adımın kalan işlerini 27 Aralık'ta kararlarıma göre yeniden sıraladım. Planların ve ek paketlerin menüsü (#324'ün ilk üç işi), yerelde parola sıfırlama e-postası (#972), üye engelleme ve cevabı şikâyet etme bitti. Yerelde yapabildiklerimin sırası şöyle:
+7. adımın kalan işlerini 27 Aralık'ta kararlarıma göre yeniden sıraladım. Planların ve ek paketlerin menüsü (#324'ün ilk üç işi), üye engelleme, cevabı şikâyet etme ve e-posta doğrulama (#329) bitti. Yerelde yapabildiklerimin sırası şöyle:
 
-1. **E-posta doğrulama (#329).** Şu an bunu yapıyorum. Yeni üye e-postasını doğruluyor, hoş geldin kredisini ondan sonra alıyor.
-2. **İçerik denetimi (#368).** Koddan önce kontrol servisini ölçeceğim ve planı inceleteceğim.
-3. **Yöneticiler için iki adımlı giriş (#306).** Alan adı istemediği için öne aldım.
-4. **E-postayla gelen veri talebi (#990).** Ekrandan indirme yayından sonraya kaldığı için bu isteği karşılayacak bir komut gerekiyor.
-5. **Abonelik ve ödeme tabloları (#359, #324).** Aylık kredi, planın görsel izni ve ek paketin süresi de burada.
-6. **Plan seçimi ve ödeme ekranları (#361).** Sahte bir ödeme sayfasıyla deneyeceğim.
-7. **Ödeme ve kredi e-postaları (#365).**
-8. **Gelir ve kâr ekranı (#364'ün ilk kısmı).**
+1. **İçerik denetimi (#368).** Şu an bunu yapıyorum. Kontrol servisini ölçtüm, planı incelettiriyorum.
+2. **Yöneticiler için iki adımlı giriş (#306).** Alan adı istemediği için öne aldım.
+3. **E-postayla gelen veri talebi (#990).** Ekrandan indirme yayından sonraya kaldığı için bu isteği karşılayacak bir komut gerekiyor.
+4. **Abonelik ve ödeme tabloları (#359, #324).** Aylık kredi, planın görsel izni ve ek paketin süresi de burada.
+5. **Plan seçimi ve ödeme ekranları (#361).** Sahte bir ödeme sayfasıyla deneyeceğim.
+6. **Ödeme ve kredi e-postaları (#365).**
+7. **Gelir ve kâr ekranı (#364'ün ilk kısmı).**
 
 Sunucu, alan adı, avukat ve POS gelince yapacaklarım `docs/ROADMAP.md`'deki "7. adımın sırası" bölümünde. Sunucuya geçmeden hemen önce ikinci veritabanı kullanıcısını yazacağım (#369). Bir üyenin günlük sınırdan alabileceği paya (#966) ilk satıştan önce, adımın en sonunda yeniden bakacağım.
 
