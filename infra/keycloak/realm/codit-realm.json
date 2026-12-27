@@ -8,12 +8,17 @@
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
+  "verifyEmail": true,
   "editUsernameAllowed": false,
   "bruteForceProtected": true,
   "failureFactor": 5,
   "passwordPolicy": "length(12) and notUsername and notEmail",
   "accessTokenLifespan": 300,
+  "accessCodeLifespanUserAction": 1800,
   "actionTokenGeneratedByUserLifespan": 900,
+  "attributes": {
+    "actionTokenGeneratedByUserLifespan.verify-email": "86400"
+  },
   "ssoSessionIdleTimeout": 604800,
   "ssoSessionMaxLifespan": 2592000,
   "revokeRefreshToken": false,

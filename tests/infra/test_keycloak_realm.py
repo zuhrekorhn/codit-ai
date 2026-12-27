@@ -172,3 +172,25 @@ def test_giris_sayfasi_turkce() -> None:
     assert realm["internationalizationEnabled"] is True
     assert realm["supportedLocales"] == ["tr"]
     assert realm["defaultLocale"] == "tr"
+
+
+def test_epostasini_dogrulamayan_uye_giremez() -> None:
+    """Hoş geldin kredisi üyenin ilk isteğinde yazılır. Doğrulamayan token da kredi de almaz."""
+    realm = _realm()
+    (action,) = [a for a in realm["requiredActions"] if a["alias"] == "VERIFY_EMAIL"]
+
+    assert realm["verifyEmail"] is True
+    assert action["enabled"] is True
+
+
+def test_dogrulama_baglantisi_bir_gun_parola_baglantisi_on_bes_dakika_gecerli() -> None:
+    realm = _realm()
+
+    assert realm["attributes"]["actionTokenGeneratedByUserLifespan.verify-email"] == "86400"
+    assert realm["actionTokenGeneratedByUserLifespan"] == 900
+
+
+def test_epostasini_bekleyen_uyenin_sayfasi_erken_dolmaz() -> None:
+    """Keycloak'ın varsayılanı 5 dakika. Süre dolunca giriş sayfası açılır, yeni üyenin ise parolası
+    henüz yoktur."""
+    assert _realm()["accessCodeLifespanUserAction"] == 1800

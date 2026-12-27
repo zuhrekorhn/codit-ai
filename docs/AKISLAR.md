@@ -19,9 +19,16 @@ Tablolarda adı geçen parçalar:
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
 | --- | --- | --- |
 | 1 | "Giriş yap" düğmesine basar. | Arayüz onu Keycloak'ın sayfasına yollar. Sayfa bizim logomuzu ve renklerimizi taşır. |
-| 2 | Adını, e-postasını ve parolasını yazar. Kullanıcı sözleşmesi ve aydınlatma metni kutularını işaretler, isterse ürünü geliştirme iznini de verir. "Üye ol"a basar. | Keycloak kaydını açar, işaretlenen metinlerin sürümünü saklar ve onu bize geri gönderir. |
-| 3 | Bekler, bu bir iki saniye sürer. | `account` profilini ve kişisel çalışma alanını açar, formdaki onayları kendi kaydına yazar, kimliklerini Keycloak'a yazar. Diğer servisler onu bu kimliklerle tanır. |
-| 4 | Sohbet ekranını görür. | Üçüncü akış başlar. |
+| 2 | Adını ve e-postasını yazar. Kullanıcı sözleşmesi ve aydınlatma metni kutularını işaretler, isterse ürünü geliştirme iznini de verir. "Üye ol"a basar. | Keycloak kaydını açar, işaretlenen metinlerin sürümünü saklar ve e-postasına bir bağlantı gönderir. |
+| 3 | E-postasındaki bağlantıyı açar ve parolasını belirler. | Bağlantı 1 gün geçerlidir. Keycloak e-postayı doğrulanmış sayar ve onu bize geri gönderir. |
+| 4 | Bekler, bu bir iki saniye sürer. | `account` profilini ve kişisel çalışma alanını açar, formdaki onayları kendi kaydına yazar, kimliklerini Keycloak'a yazar. Diğer servisler onu bu kimliklerle tanır. |
+| 5 | Sohbet ekranını görür. | Hoş geldin kredisi ilk isteğinde hesabına yazılır. Üçüncü akış başlar. |
+
+**E-posta gelmezse:** Spam klasörüne bakması söylenir. 30 saniyede bir yeniden isteyebilir.
+
+**Bağlantıyı başka bir cihazda açarsa:** Parolasını orada belirler ve "Hesabın güncellendi" yazısını görür. Sonra istediği cihazda giriş yapar.
+
+**Yarıda bırakırsa:** Parolası olmadığı için giriş yapamaz. Giriş sayfasındaki "Parolanı mı unuttun?" bağlantısıyla üyeliğini tamamlar. E-postasını henüz doğrulamadıysa iki e-posta alır, ikincisi doğrulama içindir. Yeniden üye olmak isterse sayfa ona bu yolu söyler.
 
 **Bir şey ters giderse:** Zorunlu bir kutuyu boş bırakırsa formda "Üye olmak için bu kutuyu işaretle" yazar. Profil hazırlanamazsa "Hesabın henüz hazır değil" yazısını ve "Tekrar dene" düğmesini görür. Giriş yarıda kalırsa ana sayfada "Giriş tamamlanamadı" yazar. E-postasıyla açılmış bir hesap varsa üye olma sayfası giriş yapmasını söyler.
 
@@ -350,7 +357,7 @@ Bu akışta Ayşe yönetici, Mehmet sistemi kötüye kullanan bir üye.
 
 **Keycloak o an çalışmıyorsa:** Engel kaydedilir ve Ayşe henüz uygulanmadığını okur. `account-worker` dakikada bir yeniden dener.
 
-**Bilinen eksikler:** Mehmet başka bir e-postayla yeniden üye olabilir. E-posta doğrulama (#329) bunu zorlaştıracak. Giriş yapamadığı için hesabını kendisi silemez.
+**Bilinen eksikler:** Mehmet başka bir e-postayla yeniden üye olabilir. Bunun için o adresin de kendisinin olması gerekir, çünkü yeni üye e-postasını doğruluyor. Giriş yapamadığı için hesabını kendisi silemez.
 
 **Bakılacak dosyalar:** [block-user.tsx](../apps/admin/components/block-user.tsx), [block_user.py](../services/account/account_service/application/block_user.py), [blocks.py](../services/account/account_service/adapters/blocks.py)
 

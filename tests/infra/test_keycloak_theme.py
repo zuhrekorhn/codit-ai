@@ -126,6 +126,14 @@ def test_silinen_hesabin_bekleme_suresi_dogru(key: str) -> None:
     assert f"{IDENTITY_KEPT_FOR.days} gün sonra" in _messages()[key]
 
 
+@pytest.mark.parametrize("key", ["emailExistsMessage", "usernameExistsMessage"])
+def test_uyeligi_yarim_kalan_kisi_nasil_tamamlayacagini_okur(key: str) -> None:
+    """Parolası henüz yok, bu yüzden giriş yapamaz. Tek yolu parola sıfırlama bağlantısı."""
+    messages = _messages()
+
+    assert messages["doForgotPassword"] in messages[key]
+
+
 def test_kilitlenen_hesap_yanlis_paroladan_ayirt_edilemez() -> None:
     """Farklı bir metin, dışarıdan birine o e-postayla bir hesap olduğunu söylerdi."""
     messages = _messages()
@@ -166,10 +174,12 @@ def test_yerelde_epostalar_mailpite_gider_ve_disaridan_okunamaz() -> None:
     assert services["mailpit"]["ports"] == ["127.0.0.1:8025:8025"]
 
 
-def test_eposta_metinlerinde_baglanti_ve_sure_yazar() -> None:
+@pytest.mark.parametrize("mail", ["passwordReset", "emailVerification"])
+def test_eposta_metinlerinde_baglanti_ve_sure_yazar(mail: str) -> None:
     texts = _messages(EMAIL)
 
-    for name in ("passwordResetBody", "passwordResetBodyHtml"):
+    assert texts[f"{mail}Subject"]
+    for name in (f"{mail}Body", f"{mail}BodyHtml"):
         assert "{0}" in texts[name]
         assert "{3}" in texts[name]
     # Tek tırnak MessageFormat'ta özel işaret, sonrasındaki yer tutucular dolmaz.

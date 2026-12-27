@@ -29,6 +29,7 @@ Kullanıcı sözleşmesi, aydınlatma metni ve ürünü geliştirme izni artık 
 
 - `account` forma yalnızca kullanıcının hiç kararı yokken bakar. Yoksa sonradan geri alınan bir izin her girişte geri gelirdi.
 - Formdaki sürüm güncel değilse o onay sayılmaz ve kullanıcı onay ekranını görür.
+- Kullanıcı e-postasını formdan sonra doğrular (#329). `account` onayı ilk girişte yazdığı için kayıttaki zaman, kutunun işaretlendiği andan bir gün kadar geç olabilir.
 - İşaretlenmeyen isteğe bağlı kutu kaydedilmez. Kampanya izni formda sorulmaz, "İzinlerim" ekranından verilir.
 - Onay ekranı yedek olarak kalır. Metnin yeni sürümü çıkınca eski kullanıcılar onu görür.
 
