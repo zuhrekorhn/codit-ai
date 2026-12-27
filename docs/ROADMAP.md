@@ -64,19 +64,49 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
    - Uzun sohbeti özetleme, görev türü tahmini (#242), otomatik model seçimi (#51), sohbet başlıklarında arama (#240), mesajların içinde arama (#800), sohbete görsel ekleme ve görseli kullanıcının yazdığı boyutta verme (#902, Faz 8'in kalanı). Otomatik seçimi açmadan önce tahmini canlıda yalnızca kaydedeceğim, seçimi etkilemeyecek.
    - İki yılı dolan ham kullanım kayıtlarının silinmesi.
    - Yarıda kalan cevabın düşünme tutarını gerçek cevapların ortalamasından tahmin etmek (#412, bitti), ilk Claude modeline hazırlık (#754, kodu bitti) ve yedek modele geçişin kalanı (#239, bitti). Bunları anahtar beklemeden sahte sağlayıcıyla yazdım, gerçek modelle denemesi anahtar gelince yapılacak.
-7. **Paketler, ödeme ve yayın** (Faz 5'in kalanı, Faz 9 ve 10, #53 ve #54). Çıktı: dışarıdan kullanıcıya açık ürün.
-   - Önce dışarıdan kullanıcı almanın şartları: iki adımlı yönetici girişi (#306), veri indirme, e-posta doğrulama, nihai hukuki metinler ve silinen sohbetlerin eğitim verisi kararı. Silinen sohbet bugün geri gelmiyor, bu yüzden avukatın cevabı ve izinli mesajları ayıran iş kullanıcıdan önce bitmeli.
-   - Abonelik paketleri sayfası, aylık kredi ve fiyat tablosu taslağı. Ardından ödeme ve fatura.
-   - Yayın hazırlığında içerik denetimi, panelden sohbet içeriği görme yetkisi, ana anahtarı kasaya taşıma, eski mesajları yeni anahtarla şifreleme ve denetim kaydına ayrı veritabanı kullanıcısı da var (#50, #54).
-   - Son yük testinden önce OpenAI'ın sınırını gerçek modelle ölçeceğim (#452). Bu deneme ücretli, ama sunucuyu beklemiyor.
+7. **Paketler, ödeme ve yayın** (Faz 5'in kalanı, Faz 9 ve 10, #53 ve #54). Çıktı: dışarıdan kullanıcıya açık ürün. Kalan işlerin sırasını 27 Aralık'ta kararlarıma göre yeniden yazdım. Ayrıntısı [7. adımın sırası](#7-adımın-sırası) bölümünde.
 
 Bazı işler dışarıdan gelecek bir şeye bağlı, bu yüzden sıraya girmiyor. Gelince araya alacağım:
 
-- **Sunucu ve alan adı hazır olunca:** staging, HTTPS, yedekleme, e-posta ayarı, izleme, alarmlar ve Sistem sağlığı sayfası. Yük denemesini sunucuda tekrarlayacağım. Bunlar bitince servisleri birden çok sunucuda çalıştıracağım ve yoğunlukta kopyaların kendiliğinden artmasını sağlayacağım (#451). Alan adı gelince önce e-posta doğrulamayı (#329), sonra yöneticiler için iki adımlı girişi (#306), ardından Yöneticiler sayfasını (#305) yazacağım. İki adımlı giriş ve veri indirme dışarıdan kullanıcı almadan önce bitecek. Bu işlerin listesi #49 ve #50'de. Sunucuyu beklemeden şimdi isteyeceğim. İmajların GitHub'a gönderilmesi sunucu istemiyor, onu önceden hazırlayacağım.
+- **Sunucu ve alan adı hazır olunca:** staging, HTTPS, yedekleme, e-posta ayarı, izleme, alarmlar ve Sistem sağlığı sayfası. Yük denemesini sunucuda tekrarlayacağım. Birden çok sunucuya (#451) sunucu sayısı belli olunca karar vereceğim. İşlerin sırası [7. adımın sırası](#7-adımın-sırası) bölümünde. Sunucuyu beklemeden şimdi isteyeceğim. İmajların GitHub'a gönderilmesi sunucu istemiyor, onu önceden hazırlayacağım.
 - **Alan adı belli olunca, yayından önce:** gerçek Turnstile anahtarı ve yeni misafir sınırları (#331). Şu anki anahtar Cloudflare'in test anahtarı ve kimseyi durdurmuyor. Çerezi silen misafir yeni hak alıyor, onu yalnızca aynı IP'nin günlük 10 ve bütün misafirlerin günlük 200 mesaj sınırı durduruyor. Kalabalık bir ofis 10'a takılacağı için IP sınırını 30'a çıkarmayı düşünüyorum. Yeniden denemeler şu an bu sınırlara sayılmıyor, onu alan adını beklemeden günlük frenle birlikte düzelteceğim (#320).
 - **Claude, Gemini ve DeepSeek anahtarları gelince:** modelleri panelden ekleyeceğim (#244), soru setini onlarda da çalıştıracağım (#245), başka sağlayıcının modeline geçişi gerçek modelle deneyeceğim ve ilk demoyu yapacağım (#246). Geçişin kodunu (#239) anahtarı beklemeden 6. adımda, sahte sağlayıcıyla yazdım.
 
 Günlük fren 3. adımda geliyor. O zamana kadar gösterim linkini yalnızca gösterim sırasında açacağım ve geniş paylaşmayacağım.
+
+### 7. adımın sırası
+
+Yayını iki kapıya ayırdım. Birincisi dışarıdan ilk kullanıcı, ikincisi ilk satış. Ödeme birinci kapıyı bekletmiyor. Sunucu ya da avukatın cevabı erken gelirse ilk listedeki kalan işleri bırakıp onlara geçeceğim.
+
+**Şimdi, yerelde yapabildiklerim:**
+
+1. E-posta doğrulama (#329). Hoş geldin kredisi doğrulamadan sonra veriliyor. Yerelde Mailpit ile deniyorum, gerçek e-posta sağlayıcısı alan adını bekliyor.
+2. İçerik denetimi (#368). Koddan önce kontrol servisinin ücretini ve Türkçede ne kadar doğru çalıştığını ölçeceğim. Neyin engelleneceğini panelden yöneteceğim.
+3. Yöneticiler için iki adımlı giriş (#306). Alan adı istemediği için öne aldım. Panel internete açılmadan bitmiş olacak.
+4. E-postayla gelen veri talebini karşılayan komut ve adımları (#990).
+5. Abonelik, dönem ve ödeme tabloları (#359). Aylık kredi, planın görsel izni ve ek paketin süresi de bu işte (#324). Fiyatın para birimi ve kur kararı ADR 0006'yı bekliyor. Tabloları, karar değişince bozulmayacak biçimde yazacağım.
+6. Plan seçimi ve ödeme ekranları (#361). Ek paket satın alma da burada. Sahte bir ödeme sayfasıyla deneyeceğim.
+7. Ödeme, yenileme ve kredi e-postaları (#365). Kampanya e-postaları avukatı bekliyor.
+8. Gelir ve kâr ekranı (#364'ün ilk kısmı).
+
+**Sunucu ve alan adı gelince:**
+
+1. Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369). Hemen ardından sunucu (#326). Yayına kadar site dışarıya kapalı kalacak.
+2. Ana anahtarı kasaya taşıma (#369), sonra yedekleme (#327) ve izleme (#328). Kasa yedekten önce geliyor, çünkü geri yüklemeyi son anahtar düzeniyle denemem gerekiyor.
+3. Gerçek e-posta sağlayıcısı (#329), alarmlar (#342), gerçek Turnstile anahtarı (#331) ve itiraz adresi (#368).
+4. Sistem sağlığı sayfası (#341) ve Yöneticiler sayfası (#305). Bu ikisi yayını bekletmiyor.
+
+**Avukat ve danışman cevap verince:** nihai metinler (#367), silinen sohbetlerin eğitim verisi kararı (#332), sohbet içeriğini görme yetkisi (#343) ve iade kuralı (#362). Silinen sohbet geri gelmediği için #332 ilk kullanıcıdan önce bitmeli.
+
+**Birinci kapı, dışarıdan ilk kullanıcı:** OpenAI'ın sınırını gerçek modelle ölçme (#452, ücretli, başlamadan onay vereceğim), güvenlik taraması ve son yük testi (#370), canlıya çıkış (#371). Şartların tam listesi #371'de.
+
+**İkinci kapı, ilk satış:**
+
+1. Test POS'u (#360), iade ve plan değişikliği (#362), e-Arşiv (#363) ve günlük mutabakat (#364).
+2. Bir üyenin günlük genel sınırdan alabileceği pay (#966). Bu kararı bilerek sona bıraktım, satışa açmadan önce yeniden bakacağım.
+3. Canlı POS (#366).
+
+**Yayından sonra:** kullanıcının verisini ekrandan indirmesi (#330).
 
 ### Adımların işleri
 
@@ -90,10 +120,11 @@ Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'
 | 4. adım | #16, #351, #352, #353, #354, #355, #356, #357 |
 | 5. adım | #344, #345, #346 |
 | 6. adım | #239, #240, #241, #242, #243, #250, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358, #412, #800, #804, #902, #903, #904, #933, #934, #937, #938, #939, #943, #944, #945, #946, #948 |
-| 7. adım | #305, #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452, #953, #954, #955, #958, #959, #960, #963, #964, #965, #966, #969, #972, #974, #975, #978, #979, #980, #981, #986, #988 |
+| 7. adım | #305, #306, #324, #329, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452, #953, #954, #955, #958, #959, #960, #963, #964, #965, #966, #969, #972, #974, #975, #978, #979, #980, #981, #986, #988, #990 |
 | Sunucu hazır olunca | #326, #327, #328, #341, #342, #451 |
 | Alan adı belli olunca | #331 |
 | Diğer anahtarlar gelince | #244, #245, #246, #754 |
+| Yayından sonra | #330 |
 
 ### Panelin menüleri
 
@@ -162,9 +193,9 @@ Başlangıç değerlerini rakiplerin planlarına bakarak seçtim. Yönetim ürü
 | Konu | Başlangıç değeri |
 |---|---|
 | Kredi oranı | 1 dolarlık kullanım 1.000 kredi. Panelden değişiyor (#958). Bu tablodaki kredi sayıları bu orana göre |
-| Temel plan | Ayda 10 dolar, 6.000 kredi |
+| Temel plan | Ayda 10 dolar, 6.000 kredi ve görsel üretimi. Görsel panelden kapatılabilecek (#324) |
 | Pro plan | Ayda 20 dolar, 13.000 kredi ve görsel üretimi |
-| Ek paket | 10 dolar, 6.000 kredi |
+| Ek paket | 10 dolar, 6.000 kredi. Kredisi 12 ay geçerli olacak, süre panelden değişecek (#324) |
 | Hoş geldin kredisi | Yeni üyeye bir kez 500 kredi. Bize en fazla 0,50 dolar tutuyor. Panelden kapatılabiliyor ve miktarı değişiyor (#953) |
 | Günlük harcama freni | Geliştirme döneminde 5 dolar. Yayında beklenen günlük maliyetin üç katı |
 | Ücretsiz kullanımın günlük sınırı | 2 dolar. Misafir mesajları ve hoş geldin kredisi buna sayılacak |

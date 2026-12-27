@@ -153,12 +153,11 @@ Yalnızca bir süre sonra ikinci kez çalışan bir görev de düşündüm. O g�
 
 ## Veri indirme
 
-ChatGPT ve Claude'da kullanıcı ayarlardan verisini istiyor, dosya hazır olunca indirme bağlantısı geliyor ve bağlantı 24 saat geçerli. Ben de böyle yapacağım.
-
-Bunun için e-posta gönderebilmem gerekiyor, e-posta ayarı ise Faz 5'te geliyor (#49). Bu yüzden veri indirmeyi Faz 5'e koydum. Veri indirme hazır olmadan dışarıdan kullanıcı almayacağım. Hangi servisin dosyayı toplayacağına Faz 5'te karar vereceğim.
+Kullanıcının verisini ekrandan indirmesini yayından sonraya bıraktım (27 Aralık, #330). O zamana kadar kullanıcı verisini e-postayla isteyecek. Bu isteği karşılayacak komutu ve adımları dışarıdan kullanıcı almadan önce yazacağım (#990). Gönderdiğim dosyayı ne zaman sileceğim de o işte belli olacak.
 
 ## Danışmana sorulacaklar
 
+- Kullanıcının verisini ekrandan indirmek yerine e-postayla istemesi yeterli mi? Kaç gün içinde cevap vermeliyim?
 - Tabloda "teyit bekliyor" yazan süreler uygun mu?
 - Onay geçmişini kimliği belli olmadan 3 yıl saklamak yeterli mi, yoksa kime ait olduğunu da saklamam mı gerekiyor?
 - Kullanım kaydında sorunun türünü de tutuyorum (kod, çeviri, bilgi sorusu gibi sekiz seçenek). Bu tür mesajın içeriğinden çıkıyor ve sohbet silinince de 2 yıl kalıyor. Bunu aydınlatma metninde ayrıca yazmam gerekir mi?

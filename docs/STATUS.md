@@ -476,7 +476,18 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ### Şimdi yapabileceğim işler
 
-1. **7. adım.** Planların ve ek paketlerin menüsü bitti (#324'ün ilk üç işi). Yerelde e-posta da bitti (#972). Panelden üye engelleme ve cevabı şikâyet etme de bitti. #368'de geriye neyin engelleneceği kararı, engelleme kodu ve itiraz adresi kaldı. Sıradaki işim kullanıcının verisini indirmesi (#330). Planını çıkardım, başlamak için kararımı bekliyor. Bir üyenin günlük genel sınırdan alabileceği payı (#966) sınırlamak için kararımı bekliyorum. Aboneliği başlatan ve yenileyen kısmı ödeme tablolarıyla birlikte tasarlayacağım (#359), çünkü ödeme olmadan yazarsam tabloları sonra değiştirmem gerekir. Önce dışarıdan kullanıcı almanın şartları, sonra paketler ve ödeme, en son yayın hazırlığı. Sunucu ve alan adı beklemeyen işler planlar ve aylık kredi (#324), veri indirme (#330), ödeme tabloları (#359), içerik denetiminin kalanı (#368) ve ana anahtarı kasaya taşıma (#369). Bunların hepsinde önce bir karar vermem gerekiyor. Denetim kaydını ayrı bir veritabanı kullanıcısıyla koruma önerim #369'da yazıyor. E-postanın gerçek adreslere gitmesi (#329), iki adımlı giriş (#306) ve Yöneticiler sayfasının (#305) sırası yol haritasında alan adından sonra. E-postanın yereldeki kısmı bitti. Plan seçimi ve ödeme ekranları (#361), ek paket ve iade (#362) ve kullanıcıya giden e-postalar (#365) ödeme tablolarından sonra geliyor. En sonda OpenAI sınırını gerçek modelle ölçmek (#452, ücretli), güvenlik taraması ile son yük testi (#370) ve canlıya çıkış (#371) var. #370 ve #371 sunucuyu da bekliyor.
+7. adımın kalan işlerini 27 Aralık'ta kararlarıma göre yeniden sıraladım. Planların ve ek paketlerin menüsü (#324'ün ilk üç işi), yerelde parola sıfırlama e-postası (#972), üye engelleme ve cevabı şikâyet etme bitti. Yerelde yapabildiklerimin sırası şöyle:
+
+1. **E-posta doğrulama (#329).** Şu an bunu yapıyorum. Yeni üye e-postasını doğruluyor, hoş geldin kredisini ondan sonra alıyor.
+2. **İçerik denetimi (#368).** Koddan önce kontrol servisini ölçeceğim ve planı inceleteceğim.
+3. **Yöneticiler için iki adımlı giriş (#306).** Alan adı istemediği için öne aldım.
+4. **E-postayla gelen veri talebi (#990).** Ekrandan indirme yayından sonraya kaldığı için bu isteği karşılayacak bir komut gerekiyor.
+5. **Abonelik ve ödeme tabloları (#359, #324).** Aylık kredi, planın görsel izni ve ek paketin süresi de burada.
+6. **Plan seçimi ve ödeme ekranları (#361).** Sahte bir ödeme sayfasıyla deneyeceğim.
+7. **Ödeme ve kredi e-postaları (#365).**
+8. **Gelir ve kâr ekranı (#364'ün ilk kısmı).**
+
+Sunucu, alan adı, avukat ve POS gelince yapacaklarım `docs/ROADMAP.md`'deki "7. adımın sırası" bölümünde. Sunucuya geçmeden hemen önce ikinci veritabanı kullanıcısını yazacağım (#369). Bir üyenin günlük sınırdan alabileceği paya (#966) ilk satıştan önce, adımın en sonunda yeniden bakacağım.
 
 ### Dışarıdan bir şey bekleyen işler
 
@@ -505,12 +516,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi servise koyacağıma henüz tam karar vermedim. Yanlarında önerim ve kararı vereceğim faz yazıyor.
 
 - **E-posta bildirimleri.** Abonelik bitiyor, ödeme alınamadı, fatura ve kampanya gibi e-postaları kimin göndereceği belli değil. Keycloak yalnızca kendi e-postalarını atıyor. Önerim `account`, çünkü kullanıcıyı ve pazarlama onayını o biliyor. Kararı Faz 9'da vereceğim (#53).
-- **İçerik denetimi.** Üye engelleme (#974) ve şikâyetler (#978) bitti. Metin ve görsel isteklerinde neyin engelleneceğine henüz karar vermedim (#368). Şikâyetleri şimdilik yalnızca admin görüyor, "içerik denetçisi" rolüne açıp açmayacağıma da karar vereceğim.
-- **Misafirin şikâyeti.** Misafir cevabı şikâyet edemiyor. Onun sohbeti 7 günde silindiği için şikâyeti de o kadar yaşardı. Açıp açmayacağıma dışarıdan kullanıcı almadan önce karar vereceğim (#368).
-- **E-posta doğrulama ve hoş geldin kredisi.** Doğrulama kapalı olduğu için biri uydurma bir adresle üye olabiliyor, engellenen kişi de yeni bir adresle geri dönebiliyor. Önerim dışarıdan kullanıcı almadan önce doğrulamayı açmak ve hoş geldin kredisini doğrulamadan sonra vermek (#329).
-- **Bir üyenin günlük genel sınırdan alabileceği pay.** Önerim en fazla dörtte biri, panelden değişecek (#966).
-- **Engellenen üyenin hakları.** Engellenen kişi giriş yapamadığı için hesabını silemiyor. Ona yazabileceği bir adres göstermem gerekiyor. Engellenen abonenin ücretinin ne olacağına da ödeme tablolarıyla birlikte karar vereceğim (#359).
-- **Kullanıcının verilerini indirmesi (KVKK).** Kullanıcının ayarlardan isteyeceği bir dosya olmasına 14 Aralık'ta karar verdim, Faz 5'te yazacağım. Önerim dosyayı hiç saklamamak ve e-postayla bağlantı göndermemek. Kullanıcı parolasını yeniden girer, sitenin sunucusu her servisten onun verisini okur ve ZIP o anda iner. Bu, 14 Aralık'taki "24 saatlik bağlantı" kararımı değiştirir. Gerekçesi ve iş sırası #330'da.
+- **Bir üyenin günlük genel sınırdan alabileceği pay.** Önerim en fazla dörtte biri, panelden değişecek. Buna 7. adımın sonunda, ilk satıştan önce yeniden bakacağım (#966).
+- **Engellenen üyenin hakları.** Engellenen kişi giriş yapamadığı için hesabını silemiyor. Ona yazabileceği adresi alan adı belli olunca ekleyeceğim (#368). Engellenen abonenin ücretinin ne olacağına da ödeme tablolarıyla birlikte karar vereceğim (#359).
 - **Beğenilerin otomatik model seçiminde kullanılması.** Beğenileri `chat` saklıyor, ucu, tablosu ve düğmeleri #201'de bitti. Router'ın bu veriyi `chat`'ten nasıl alacağına router v2'den önce karar vereceğim (#54). Silinen sohbetin beğenisi de silindiği için o zamana kadar silinenler veriye girmeyecek.
 - **Maliyet alarmı.** Maliyet belli bir tutarı geçince bana haber verecek. Faz 6'da, muhtemelen `usage` ve Grafana ile yapacağım (#50).
 - **Günlük döviz kuru.** Fiyatı dolar gösterip TL tahsil edersem günün kurunu bir servisin alması gerekiyor. ADR 0006 taslağında `billing`'i önerdim, karar Faz 6'dan önce verilecek. Kuru Faz 9'da kullanacağım (#53).
@@ -519,6 +526,13 @@ Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi ser
 ### Karar verdiklerim
 
 Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
+
+- **E-posta doğrulama (27 Aralık, #329).** Doğrulama açılacak. Hoş geldin kredisi doğrulamadan sonra verilecek.
+- **İçerik denetimi (27 Aralık, #368).** Metin ve görselde neyin engelleneceğini panelden ayrı ayrı yöneteceğim, her konunun hassasiyetini seçeceğim. Çocukların cinsel istismarı hep engelli kalacak. Başlangıçta cinsel görseller, zarar verme tarifleri ve kendine zarar verme yöntemleri engelli olacak, sonuncusunda yardım bilgisi de gösterilecek. Sağlık, tarih, haber, hukuk ve kurgu engellenmeyecek. Serbest metinle kural ekleme ilk sürümde olmayacak.
+- **Misafirin şikâyeti (27 Aralık).** Misafir cevabı şikâyet edemeyecek, bugünkü gibi kalacak.
+- **Kullanıcının verisini indirmesi (27 Aralık, #330).** Yayından sonraya bıraktım. O zamana kadar kullanıcı verisini e-postayla isteyecek (#990). Bunun yeterli olup olmadığını avukata soracağım.
+- **Ek paketin süresi ve Temel planda görsel (27 Aralık, #324).** Ek paketin kaç ay geçerli olduğu panelden seçilecek, süresiz de olabilecek ve 12 ayla başlayacak. Süre değişince yalnızca yeni satışlar etkilenecek. Temel planda da görsel açık olacak, panelden kapatılabilecek. İkisini satış işiyle birlikte yazacağım.
+- **İkinci veritabanı kullanıcısı (27 Aralık, #369).** Servisler denetim kaydını değiştiremeyen bir kullanıcıyla bağlanacak. Bunu sunucu kurulumundan (#326) hemen önce yapacağım.
 
 - **Web araması (22 Aralık, ADR 0017).** Aramayı modelin firması yapıyor, ne zaman aranacağına model karar veriyor. Başka firmanın modeli gelince onun araması ayrıca denenecek. Arama sorgusunun OpenAI'ın ortaklarına gidebilmesini danışmana soracağım (`docs/DATA_RETENTION.md`).
 - **Dosyaların sahibi (21 Aralık, ADR 0015).** Üretilen ve yüklenen görselin tek sahibi `media-jobs`. İkisi aynı tabloyu, aynı dosya kimliğini ve aynı silme kuralını kullanıyor. Önceki önerim `chat`'ti. Yükleme ucunu #358'de yazdım, PDF yayından sonra.
@@ -535,6 +549,7 @@ Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
 - Sanal POS sağlayıcısının adı, API bilgileri, tekrarlayan ödeme desteği (e-ticaret sitelerini yöneten kişiye soracağım).
 - e-Arşiv entegratörü ve KDV (muhasebe).
 - KVKK metinleri ve yurt dışı aktarım (avukat/danışman).
+- Kullanıcının verisini e-postayla istemesi KVKK için yeterli mi, satın alınan ek kredinin süresi dolabilir mi (avukat, #19).
 - Aylık API bütçesi ve maliyet alarm eşiği (yönetim).
 - `docs/DATA_RETENTION.md`'deki geçici sürelerin teyidi (KVKK danışmanı ve muhasebeci, #19). Anonim sohbet için önerim 7 gün.
 - Mesajları model eğitiminde kullanmak için avukata soracaklarım (ADR 0009): Açık rıza yeterli mi ve rıza metni neyi söylemeli? Kullanıcı iznini geri alırsa daha önce eğitilmiş modeller için ne yapmam gerekiyor? Claude, GPT ve Gemini'nin cevaplarını eğitimde kullanabilir miyim, yoksa yalnızca kullanıcının kendi mesajlarını mı kullanmalıyım? Hesabını silen kullanıcının mesajlarını saklayabilir miyim? Anonim hale gelmiş mesajlar hesap silindikten sonra veri setinde kalabilir mi? Sözleşmeyi avukatın cevabına göre hazırlatacağım.
