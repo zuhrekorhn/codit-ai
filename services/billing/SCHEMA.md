@@ -152,7 +152,7 @@ erDiagram
     }
 ```
 
-`tbl_outbox` ve `tbl_processed_events` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler. Çizimde olmayan `tbl_audit_logs`, `tbl_idempotency_keys` ve `tbl_deleted_accounts` da böyledir. `tbl_spendings`'in rezervle FK'si yoktur, ikisi `(source, ref_id)` ile eşleşir. `tbl_credit_packs` şimdilik başka bir tabloya bağlı değildir; paket satın alma kaydı ödeme tablolarıyla birlikte eklenecek. `source_ref` bağlantısı FK değildir (bkz. verilen kararlar).
+`tbl_outbox` ve `tbl_processed_events` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler. Çizimde olmayan `tbl_welcome_settings`, `tbl_welcome_skips`, `tbl_audit_logs`, `tbl_idempotency_keys` ve `tbl_deleted_accounts` da böyledir. `tbl_spendings`'in rezervle FK'si yoktur, ikisi `(source, ref_id)` ile eşleşir. `tbl_credit_packs` şimdilik başka bir tabloya bağlı değildir; paket satın alma kaydı ödeme tablolarıyla birlikte eklenecek. `source_ref` bağlantısı FK değildir (bkz. verilen kararlar).
 
 ## Tablolar
 
@@ -293,9 +293,14 @@ Tek satırlık ayar tablosu. Başlangıç değerlerini migration yazar: genel 5 
 
 Üyenin tek bir ücretsiz cevabının tahmini de `free_workspace_limit_cost`'u aşamaz (karar 2026-12-20). Hoş geldin kredisi 0,50 dolarlık bir tahmini karşılar. Bu tavan olmasaydı dört yeni üyenin birer uzun mesajı 2 dolarlık ücretsiz sınırın hepsini ayırırdı ve herkes beklerdi. Tahmin tavanı aşınca `chat` daha kısa bir cevap ister.
 
+### `tbl_welcome_settings` ve `tbl_welcome_skips` — hoş geldin kredisi
+
+- `tbl_welcome_settings`: tek satırlık ayar. `is_enabled` kredinin verilip verilmediğini, `amount_millicredits` miktarını tutar ve sıfırdan büyüktür (CHECK). Kapalıyken de miktar saklanır. Başlangıç değerini migration yazar: açık, 500 kredi. Değişikliğin geçmişi denetim kaydındadır.
+- `tbl_welcome_skips`: kredi kapalıyken gelen alanlar (`workspace_id` ve `created_at`). Süreyle silinmez, yoksa o alana sonradan kredi yazılırdı. Hesap silinince silinir.
+
 ### `tbl_audit_logs`, `tbl_idempotency_keys` ve `tbl_deleted_accounts`
 
-- `tbl_audit_logs`: elle verilen ve geri alınan krediler ile sınır değişiklikleri, değişiklikle aynı transaction'da yazılır. Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Notun metni kayda girmez.
+- `tbl_audit_logs`: elle verilen ve geri alınan krediler ile hoş geldin kredisi ve sınır değişiklikleri, değişiklikle aynı transaction'da yazılır. Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Notun metni kayda girmez.
 - `tbl_idempotency_keys`: yalnızca elle kredi verme ucu kullanır. Sahibi (`scope_id`) yöneticinin `uid` değeridir. Anahtar, isteğin hash'i, açılan kredi girişinin kimliği ve zaman tutulur. Hash şifrelenmez, çünkü içindeki not zaten `tbl_credit_grants`'ta düz duruyor. 24 saat sonra silinir.
 - `tbl_deleted_accounts`: silinmiş hesapların ve çalışma alanlarının listesi, tanımı `libs/platform` içindedir. Listedeki alana hoş geldin kredisi yazılmaz, rezerv açılmaz.
 
@@ -345,7 +350,7 @@ Krediyi, rezervi ya da fren kaydını değiştiren her akış önce çalışma a
 1. `chat` (mesaj kimliğiyle) ya da `media-jobs` (iş kimliği ve iş türüyle: `image`, `video`) rezerv ister. İstek tahmini **maliyeti** taşır (USD mikro-cent), krediyi değil: tahmini fiyatı bilen `model` yapar, isteyen servis tutarı olduğu gibi iletir. `billing` bu tutarı milikrediye kendisi çevirir ve `estimated_millicredits`'e yazar. Böylece kredi birimi yalnızca bu serviste bilinir; birim değişirse başka servis etkilenmez (karar 2026-12-09). İstekte işin süre sınırını da bildirir (sohbet cevabı 5 dk, görsel 5 dk, video 20 dk). Süre sınırlarını işi yapan servis bilir; `billing` bu sayıları ayrıca tutmaz.
 2. Aynı `(source, ref_id)` ile bir kayıt varsa yeni iş yapılmaz, sözleşmedeki cevap döner. Yoksa `billing` çalışma alanına özel bir kilit alır. Böylece iki mesaj aynı krediyi birlikte ayıramaz. Kilidi alınca kayda yeniden bakar, çünkü aynı istek beklerken işlenmiş olabilir. Alanın hoş geldin kredisi henüz yazılmadıysa bu adımda yazılır.
 3. Paketler gelince (#324) devreye girer: istek görsel ya da video içinse, çalışma alanının geçerli abonelik döneminin `features` listesinde bu tür yoksa rezerv açılmaz ve "planınız bu özelliği içermiyor" döner.
-4. Kullanılabilir kredi yetmezse rezerv açılmaz, "kredi yetersiz" döner ve model çağrılmaz. Transaction geri alındığı için 2. adımda yazılan hoş geldin kredisi de silinir, sonraki istekte yeniden yazılır.
+4. Kullanılabilir kredi yetmezse rezerv açılmaz, "kredi yetersiz" döner ve model çağrılmaz. 2. adımda verilen hoş geldin kararı kalır, yalnızca rezervin adımları geri alınır (karar 2026-12-27).
 5. Mesaj ücretsiz sayılıyorsa çalışma alanının günlük ücretsiz sınırına bakılır. Bu hesapta yalnızca olayda bildirilen tutarlar ve süresi dolmamış açık işler sayılır.
 6. `tbl_spendings` satırı ve `status = open` olan rezerv satırı eklenir (`expires_at` = şimdi + süre sınırı + 10 dk).
 7. Son adımda günün sayacı artırılır. Sınır aşılıyorsa bütün transaction geri alınır. Aşılmıyorsa rezerv kimliği isteyen servise döner.
@@ -386,7 +391,9 @@ Kullanıcının cevabı durdurması iptal değildir: `message.completed` (`finis
 
 ### Hoş geldin kredisi
 
-Üyenin ilk bakiye ya da rezerv isteğinde 500 kredilik bir `trial` satırı yazılır. `source_ref` çalışma alanının kimliğidir, bu yüzden aynı anda gelen iki istek iki kredi yazamaz. Kredi süresizdir. Yöneticinin bakiyeye bakması kredi yazmaz (karar 2026-12-19).
+Üyenin ilk bakiye ya da rezerv isteğinde `tbl_welcome_settings`'teki miktarla bir `trial` satırı yazılır. Başlangıçta 500 kredidir. `source_ref` çalışma alanının kimliğidir, bu yüzden aynı anda gelen iki istek iki kredi yazamaz. Kredi süresizdir. Yöneticinin bakiyeye bakması kredi yazmaz (karar 2026-12-19).
+
+Yönetici krediyi kapatabilir ve miktarını değiştirebilir (#953, karar 2026-12-27). Verilmiş kredi değişmez, bitene kadar kullanılır. Kredi kapalıyken gelen alan `tbl_welcome_skips`'e yazılır ve ayar sonradan açılsa da kredi almaz. Rezerv kredi ya da günlük sınır yüzünden açılmasa da bu karar kalır. Karar üyelik anında değil, üyenin ilk isteğinde verilir. Site açılışta bakiyeyi okuduğu için ikisi arasında çoğu zaman saniyeler vardır.
 
 ### Elle kredi ve geri alma
 

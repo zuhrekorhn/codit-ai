@@ -14,7 +14,9 @@ class CreditLedger(Protocol):
         ...
 
     async def ensure_welcome(self, workspace_id: uuid.UUID) -> None:
-        """Hoş geldin kredisi yoksa yazar. Aynı anda iki istek gelse de bir kez yazılır.
+        """Üyenin ilk isteğinde hoş geldin kredisini yazar. Kredi kapalıysa hiç verilmez.
+
+        Aynı anda iki istek gelse de bir kez yazılır.
 
         Hesap silinmişse hiçbir şey yazmadan WorkspaceClosedError fırlatır.
         """

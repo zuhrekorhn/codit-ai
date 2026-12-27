@@ -247,6 +247,25 @@ spending_limits = Table(
     ),
 )
 
+# Hoş geldin kredisinin ayarı. Tek satırlıktır, başlangıç değerini migration yazar.
+welcome_settings = Table(
+    "tbl_welcome_settings",
+    metadata,
+    Column("id", Boolean, primary_key=True, server_default=text("true")),
+    Column("is_enabled", Boolean, nullable=False),
+    Column("amount_millicredits", BigInteger, nullable=False),
+    CheckConstraint("id", name="single_row"),
+    CheckConstraint("amount_millicredits > 0", name="amount_positive"),
+)
+
+# Hoş geldin kredisi kapalıyken gelen alanlar. Kredi sonradan açılınca onlara yazılmaz.
+welcome_skips = Table(
+    "tbl_welcome_skips",
+    metadata,
+    Column("workspace_id", UUID(as_uuid=True), primary_key=True),
+    _timestamp("created_at"),
+)
+
 # Elle kredi verirken gönderilen Idempotency-Key'ler. Aynı istek tekrar gelirse yeni kredi
 # verilmez, grant_id'deki giriş döner. scope_id krediyi veren yöneticidir.
 idempotency_keys = Table(

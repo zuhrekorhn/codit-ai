@@ -25,6 +25,7 @@ from billing_service.adapters.tables import (
     credit_transactions,
     deleted_accounts,
     processed_events,
+    welcome_skips,
 )
 from billing_service.domain.reservation import ReservationRequest
 from billing_service.worker import HANDLERS
@@ -156,3 +157,17 @@ async def test_eksik_silme_olayi_olu_mektup_kuyruguna_gider(migrated: AsyncEngin
     outcome = await process_event(migrated, processed_events, body, {}, HANDLERS)
 
     assert outcome is Outcome.DEAD_LETTER
+
+
+async def test_hesap_silinince_kredi_kapaliyken_geldigi_kaydi_da_silinir(
+    migrated: AsyncEngine,
+) -> None:
+    other = uuid.uuid4()
+    async with migrated.begin() as connection:
+        await connection.execute(
+            insert(welcome_skips), [{"workspace_id": id_} for id_ in (FIRST, other)]
+        )
+
+    await _delete(migrated, FIRST)
+
+    assert [row["workspace_id"] for row in await _rows(migrated, welcome_skips)] == [other]

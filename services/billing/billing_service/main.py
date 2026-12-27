@@ -20,14 +20,17 @@ from billing_service.adapters.managed_credits import SqlManagedCredits
 from billing_service.adapters.reservations import SqlReservations
 from billing_service.adapters.spending_controls import SqlSpendingControls
 from billing_service.adapters.tables import audit_logs
+from billing_service.adapters.welcome_credit import SqlWelcomeCreditSettings
 from billing_service.api.admin_credit_grants import admin_credit_grants_router
 from billing_service.api.admin_spending_limits import admin_spending_limits_router
+from billing_service.api.admin_welcome_credit import admin_welcome_credit_router
 from billing_service.api.credits import admin_credits_router, credits_router
 from billing_service.api.quotes import quotes_router
 from billing_service.api.reservations import reservations_router
 from billing_service.api.todays_limits import todays_limits_router
 from billing_service.application.manage_credits import ManageCredits
 from billing_service.application.manage_spending import ManageSpending
+from billing_service.application.manage_welcome_credit import ManageWelcomeCredit
 from billing_service.application.reserve_credit import ReserveCredit
 from billing_service.application.view_credits import ViewCredits
 from billing_service.config import BillingApiSettings
@@ -56,6 +59,8 @@ def create_app(settings: BillingApiSettings) -> FastAPI:
     manage_spending = ManageSpending(SqlSpendingControls(engine))
     app.include_router(admin_spending_limits_router(manage_spending))
     app.include_router(todays_limits_router(manage_spending))
+    welcome_credit = ManageWelcomeCredit(SqlWelcomeCreditSettings(engine))
+    app.include_router(admin_welcome_credit_router(welcome_credit))
     app.include_router(
         audit_logs_router(
             engine,

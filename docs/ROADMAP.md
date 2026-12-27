@@ -164,7 +164,7 @@ Başlangıç değerlerini rakiplerin planlarına bakarak seçtim. Yönetim ürü
 | Temel plan | Ayda 10 dolar, 6.000 kredi |
 | Pro plan | Ayda 20 dolar, 13.000 kredi ve görsel üretimi |
 | Ek paket | 10 dolar, 6.000 kredi |
-| Hoş geldin kredisi | Yeni üyeye bir kez 500 kredi. Bize en fazla 0,50 dolar tutuyor |
+| Hoş geldin kredisi | Yeni üyeye bir kez 500 kredi. Bize en fazla 0,50 dolar tutuyor. Panelden kapatılabiliyor ve miktarı değişiyor (#953) |
 | Günlük harcama freni | Geliştirme döneminde 5 dolar. Yayında beklenen günlük maliyetin üç katı |
 | Ücretsiz kullanımın günlük sınırı | 2 dolar. Misafir mesajları ve hoş geldin kredisi buna sayılacak |
 | Soru setinde karar kuralı | Pahalı seçeneği, betiğin puanladığı 160 soruda en az 11 ya da okuduğum 40 soruda en az 12 soru farkla kazanırsa seçeceğim. Diğer bölümde aynı farkla geride kalmaması da gerekiyor. Daha küçük fark şans olabilir |

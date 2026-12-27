@@ -65,8 +65,10 @@ info:
     ücretsiz cevabının tahmini de bu sınırı aşamaz. Yoksa tek bir uzun cevap sitenin bütün
     ücretsiz sınırını ayırabilirdi. Misafirde bu iki kural yoktur, onun cevabı zaten kısadır.
 
-    Hoş geldin kredisi 500 kredidir ve süresizdir. Üyenin ilk bakiye ya da rezerv isteğinde bir kez yazılır.
-    Yöneticinin bakiyeye bakması bu krediyi yazmaz.
+    Hoş geldin kredisi süresizdir. Üyenin ilk bakiye ya da rezerv isteğinde bir kez yazılır. Verilip
+    verilmeyeceğini ve miktarını yönetici belirler, başlangıçta açıktır ve 500 kredidir. Kapalıyken
+    gelen üyeye kredi verilmez, ayar sonradan açılsa da yazılmaz. Yöneticinin bakiyeye bakması bu
+    krediyi yazmaz.
 
     Bu servisin döndürebileceği hata kodları: unauthenticated, profile_required (401),
     insufficient_credit (402), forbidden, feature_not_in_plan (403, #324 işinden sonra),
@@ -451,13 +453,43 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
+  /v1/admin/billing/welcome-credit:
+    get:
+      operationId: adminGetWelcomeCredit
+      summary: Hoş geldin kredisinin ayarı (admin)
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Bugünkü ayar.
+          content: { application/json: { schema: { $ref: "#/components/schemas/WelcomeCredit" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+    put:
+      operationId: adminSetWelcomeCredit
+      summary: Hoş geldin kredisini açar, kapatır ya da miktarını değiştirir (admin)
+      description: >
+        İki değer birlikte gönderilir. Yalnızca bundan sonra ilk kez gelen üyeleri etkiler, verilmiş
+        kredi değişmez. Kapalıyken gelen üyeye, ayar sonradan açılınca kredi yazılmaz. Değişiklik
+        denetim kaydına yazılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/WelcomeCredit" } } }
+      responses:
+        "200":
+          description: Ayar değişti.
+          content: { application/json: { schema: { $ref: "#/components/schemas/WelcomeCredit" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
   /v1/admin/billing/audit-logs:
     get:
       operationId: adminListBillingAuditLogs
       summary: Bu servisteki admin işlemlerinin kaydı (admin)
       description: >
-        En yeni işlem üstte. Elle verilen ve geri alınan krediler ile sınır değişiklikleri burada
-        görünür (ADR 0008). Bu uç yalnızca okur.
+        En yeni işlem üstte. Elle verilen ve geri alınan krediler, hoş geldin kredisinin ayarı ve sınır
+        değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
       security: [{ userBearer: [] }]
       parameters:
         - $ref: "common.yaml#/components/parameters/Limit"
@@ -467,7 +499,7 @@ paths:
         - name: topic
           in: query
           required: false
-          description: credits verilen ve geri alınan krediler, limits günlük sınırlardır.
+          description: credits verilen ve geri alınan krediler ile hoş geldin kredisinin ayarı, limits günlük sınırlardır.
           schema: { type: string, enum: [credits, limits] }
       responses:
         "200":
@@ -633,6 +665,19 @@ components:
       minimum: 0
       maximum: 100000000000
       description: Günlük sınır, USD mikro-cent. En fazla 1.000 dolar.
+
+    WelcomeCredit:
+      type: object
+      required: [is_enabled, amount_millicredits]
+      properties:
+        is_enabled: { type: boolean, description: Yeni üyeye kredi verilip verilmediği. }
+        amount_millicredits:
+          type: integer
+          format: int64
+          minimum: 1000
+          maximum: 10000000
+          multipleOf: 1000
+          description: Verilecek kredi, tam kredi olarak 1 ile 10.000 arası. Kapalıyken de saklanır.
 
     SpendingLimits:
       type: object
