@@ -432,3 +432,5 @@ Konuların sağlayıcı kategorilerindeki karşılığı `adapters/litellm_moder
 Denetim servisi cevap vermezse metin isteği geçer, yüklenen görsel reddedilir. Bunu cevaptaki `checked_topics` söyler: kesintide liste boş gelir, yani istek denetlenmemiştir. "Serbest" ile "bakılamadı" ancak bu alandan ayrılır. Kesinti log'a `moderation.unavailable` satırıyla yazılır, yoksa denetimsiz çalıştığımızı kimse fark etmezdi.
 
 Çocukların istismarı konusu kesintide metinde de korunmuyor. Puan yokken isteğin konusu bilinmediği için "o konuda dur" uygulanamıyor, bunu bilerek kabul ediyorum.
+
+Engellenen her istek `tbl_moderation_blocks` tablosuna bir satır yazar: kanal, konu, o anki kademe, puan, sağlayıcı sürümü ve zaman. Kişi, çalışma alanı ve mesajın metni yazılmaz, satır kimseye bağlanamaz. Konu ile puanı bir kişiye bağlamak, o kişinin cinselliğine ya da sağlığına dair bir çıkarım saklamak olurdu. Kayıt kararı değiştirmez: yazma başarısız olursa istek yine durur ve log'a `moderation.block_not_saved` satırı yazılır.

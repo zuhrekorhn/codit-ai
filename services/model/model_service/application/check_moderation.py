@@ -9,6 +9,7 @@ from collections.abc import Sequence
 
 from model_service.domain.moderation_decision import ModerationDecision, decide, outage
 from model_service.domain.moderation_input import ModerationImage, ModerationUnavailableError
+from model_service.ports.moderation_blocks import ModerationBlocks
 from model_service.ports.moderation_gateway import ModerationGateway
 from model_service.ports.moderation_topics import ModerationTopics
 
@@ -16,9 +17,12 @@ logger = logging.getLogger(__name__)
 
 
 class CheckModeration:
-    def __init__(self, topics: ModerationTopics, gateway: ModerationGateway) -> None:
+    def __init__(
+        self, topics: ModerationTopics, gateway: ModerationGateway, blocks: ModerationBlocks
+    ) -> None:
         self._topics = topics
         self._gateway = gateway
+        self._blocks = blocks
 
     async def __call__(
         self, channel: str, text: str | None, images: Sequence[ModerationImage]
@@ -37,4 +41,8 @@ class CheckModeration:
                 "moderation.unavailable", extra={"channel": channel, "reason": str(error)}
             )
             return outage(channel)
-        return decide(of_channel, scores.by_topic, scores.provider_version)
+        decision = decide(of_channel, scores.by_topic, scores.provider_version)
+        if not decision.is_allowed:
+            # Kayıt kararı değiştirmiyor: yazma başarısız olsa da istek yine duruyor.
+            await self._blocks.write(channel, decision)
+        return decision

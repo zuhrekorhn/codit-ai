@@ -112,6 +112,8 @@ Bu işler şirket içi teslimi bekletmiyor. Halka açılmaya karar verilince sı
 
 **Ödeme.** Test POS'u (#360), e-Arşiv faturası (#363), canlı POS (#366), #362'nin iade kısmı, #364'ün günlük mutabakat kısmı ve #365'in kampanya e-postaları.
 
+**İçerik denetimi.** Engellenen isteğin kaydında kişi ve çalışma alanı yok (#368), çünkü konu ile puanı bir kişiye bağlamak özel nitelikli kişisel veri saklamak olurdu. Bu yüzden "şu çalışma alanı sürekli engelleniyor" sorusunu cevaplayamıyoruz ve yanlış engellendiğini söyleyen birinin isteğini sonradan inceleyemiyoruz. Tekrarlayan ihlalin üye engellemeyi (#974) beslemesi gerekirse kaydı olayla `usage` servisine göndermek gerekecek. 28 Aralık'ta böyle bırakmaya karar verdim. Yüklenen görselin eşikleri de ölçülmedi, metin ölçümünden kopyalandı.
+
 **Açılış.** Gerçek Turnstile anahtarı ve yeni misafir sınırları (#331), içerik denetimindeki itiraz adresi (#368), e-postayla gelen veri talebi (#990), kullanıcının verisini ekrandan indirmesi (#330), OpenAI sınırını gerçek modelle ölçme (#452, ücretli, onay isteyeceğim), birden çok sunucu (#451) ve canlıya çıkış (#371).
 
 ### Adımların işleri

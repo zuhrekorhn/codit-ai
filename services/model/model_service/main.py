@@ -34,6 +34,7 @@ from model_service.adapters.managed_prices import SqlManagedPrices
 from model_service.adapters.managed_prompts import SqlManagedPrompts
 from model_service.adapters.managed_rules import SqlManagedRules
 from model_service.adapters.media_catalog import SqlMediaCatalog
+from model_service.adapters.moderation_blocks import SqlModerationBlocks
 from model_service.adapters.moderation_topics import SqlModerationTopics
 from model_service.adapters.openrouter_prices import OpenRouterPrices
 from model_service.adapters.price_decisions import SqlPriceDecisions
@@ -257,7 +258,11 @@ def create_app(
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))
     moderation_topics = SqlModerationTopics(engine)
     app.include_router(admin_moderation_topics_router(ManageModerationTopics(moderation_topics)))
-    app.include_router(internal_moderation_router(CheckModeration(moderation_topics, moderation)))
+    app.include_router(
+        internal_moderation_router(
+            CheckModeration(moderation_topics, moderation, SqlModerationBlocks(engine))
+        )
+    )
     managed_prompts = SqlManagedPrompts(engine)
     app.include_router(admin_prompts_router(ManagePrompts(managed_prompts), try_model))
     eval_sets, eval_runs = FileEvalSets(settings.evals_dir), SqlEvalRuns(engine)

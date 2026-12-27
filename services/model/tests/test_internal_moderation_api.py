@@ -13,8 +13,10 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine, select
 
 from model_service.adapters.litellm_moderation import TOPIC_CATEGORIES
+from model_service.adapters.tables import moderation_blocks
 
 pytestmark = pytest.mark.usefixtures("seeded")
 URL = "/internal/moderation-checks"
@@ -25,6 +27,7 @@ PNG = base64.b64encode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
     )
 ).decode()
+IMAGE = {"content_type": "image/png", "data": PNG}
 
 
 class _ChatVerifier:
@@ -232,3 +235,34 @@ def test_ucu_imzasiz_cagiran_reddediliyor(
     sign_in(["admin"])
 
     assert admin_client.post(URL, json=_body()).status_code == 403
+
+
+def test_engellenen_istek_kaydediliyor(chat: TestClient, gateway: _Gateway, engine: Engine) -> None:
+    gateway.score = 0.9
+
+    answer = chat.post(URL, json=_body())
+
+    assert answer.json()["is_allowed"] is False
+    with engine.connect() as connection:
+        rows = connection.execute(select(moderation_blocks)).all()
+    assert len(rows) == 1
+    assert (rows[0].channel, rows[0].topic) == ("text", answer.json()["topic"])
+
+
+def test_gecen_istek_kaydedilmiyor(chat: TestClient, gateway: _Gateway, engine: Engine) -> None:
+    gateway.score = 0.01
+
+    chat.post(URL, json=_body())
+
+    with engine.connect() as connection:
+        assert connection.execute(select(moderation_blocks)).all() == []
+
+
+def test_kesintide_kayit_yazilmiyor(chat: TestClient, gateway: _Gateway, engine: Engine) -> None:
+    """Kesintide konu bilinmiyor, yazılacak bir satır da yok."""
+    gateway.status = 503
+
+    chat.post(URL, json=_body(text=None, channel="image_input", images=[IMAGE]))
+
+    with engine.connect() as connection:
+        assert connection.execute(select(moderation_blocks)).all() == []

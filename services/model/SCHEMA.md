@@ -576,6 +576,28 @@ Kurallar:
 - Konuyu açan, kapatan ya da hassasiyetini değiştiren her istek `moderation_topic.updated` adıyla `tbl_audit_logs` tablosuna yazılır. Eski ve yeni değerler kayıtta durur. Bir istek iki alanı birden değiştirebildiği için işlem tektir, yoksa aynı değişiklik için iki satır yazılırdı. Satır zaten istenen haldeyse kayda bir şey yazılmaz.
 - Değiştirilecek satır işlem boyunca kilitli tutulur. Aynı anda iki yönetici değiştirirse kayıttaki eski değer yine doğru kalır.
 
+### `tbl_moderation_blocks` — engellenen istekler
+
+Denetime takılan her istek buraya bir satır yazar (#368). Satır kimseye bağlanamaz: kişi, çalışma alanı ve mesajın metni yazılmaz.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | bigint | hayır | Birincil anahtar. |
+| `channel` | text | hayır | `text` ya da `image_input`. |
+| `topic` | text | hayır | Eşiği aşan konu. |
+| `level` | text | hayır | O anda seçili olan hassasiyet. Eşik sonradan değişirse kaydın hangi ayarla alındığı belli olur. |
+| `score` | numeric(4,3) | hayır | Sağlayıcının verdiği puan, üç basamağa yuvarlanmış. |
+| `provider_version` | text | hayır | Puanı veren denetim modeli. |
+| `blocked_at` | timestamptz | hayır | Engellenme zamanı. |
+
+Kurallar:
+
+- Kişi ve çalışma alanı yazılmaz. Konu ile puanı bir kişiye bağlamak, o kişinin cinselliğine ya da sağlığına dair bir çıkarım saklamak olurdu; KVKK bunu özel nitelikli kişisel veri sayıyor. Bu yüzden `model` servisi kullanıcıyı tanımamaya devam ediyor ve burada `user.deleted` işleyicisi gerekmiyor.
+- Bunun bir bedeli var: "şu çalışma alanı sürekli engelleniyor" sorusu cevaplanamıyor. Tekrarlayan ihlalin üye engellemeyi (#974) beslemesini zaten sonraya bıraktım.
+- Metin de yazılmıyor, bu yüzden "yanlış engellendim" diyen birinin isteği sonradan incelenemiyor. Panelde engel sayılarıyla şikâyetleri yan yana görmek bu kör noktayı kapatmıyor, bilerek kabul ediyorum.
+- Kayıt kararı değiştirmiyor. Yazma başarısız olursa istek yine duruyor, log'a `moderation.block_not_saved` satırı yazılıyor.
+- Kesintide satır yazılmıyor, çünkü puan yokken konu da bilinmiyor.
+
 ### `tbl_moderation_thresholds` — konu ve kademe başına eşik
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
