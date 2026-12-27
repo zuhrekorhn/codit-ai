@@ -28,18 +28,20 @@ class CloseIdentities:
         self._deletions = deletions
         self._identities = identities
 
-    async def __call__(self) -> None:
-        for account in await self._deletions.waiting_to_close(CLOSE_BATCH):
-            await self.close(account)
+    async def __call__(self) -> bool:
+        """Biri bile kapatılamazsa False döner, worker turu başarılı saymaz."""
+        waiting = await self._deletions.waiting_to_close(CLOSE_BATCH)
+        return all([await self.close(account) for account in waiting])
 
-    async def close(self, account: DeletedAccount) -> None:
+    async def close(self, account: DeletedAccount) -> bool:
         """Giriş sistemi cevap vermezse hesap beklemede kalır, sonraki tur yeniden dener."""
         try:
             await self._identities.close(account.subject)
         except IdentityProviderUnavailableError:
             logger.warning("account.identity_not_closed", extra={"user_id": str(account.user_id)})
-            return
+            return False
         await self._deletions.mark_closed(account.user_id)
+        return True
 
 
 class EraseIdentities:
@@ -49,15 +51,19 @@ class EraseIdentities:
         self._deletions = deletions
         self._identities = identities
 
-    async def __call__(self) -> None:
+    async def __call__(self) -> bool:
+        """Biri bile silinemezse False döner, worker turu başarılı saymaz."""
+        all_erased = True
         for account in await self._deletions.waiting_to_erase(IDENTITY_KEPT_FOR, ERASE_BATCH):
             try:
                 await self._identities.erase(account.subject)
             except IdentityProviderUnavailableError:
                 # Buradaki kimlik değişmez, yoksa Keycloak'taki kayıt bir daha bulunamazdı.
                 logger.error("account.identity_not_erased", extra={"user_id": str(account.user_id)})
+                all_erased = False
                 continue
             await self._deletions.mark_erased(account.user_id)
+        return all_erased
 
 
 class DeleteAccount:
