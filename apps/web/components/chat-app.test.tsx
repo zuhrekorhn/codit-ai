@@ -545,8 +545,8 @@ test("cevap bitince kalan kredi yenilenir", async () => {
 });
 
 test.each([
-  [0, 0, "Kredin bitti."],
-  [999, 0, "Kredin bitti."],
+  [0, 0, "Kullanılabilir kredin yok."],
+  [999, 0, "Kullanılabilir kredin yok."],
   [7_000, 0, "Kredin bu mesaja yetmiyor."],
   [0, 30_000, "Kredinin bir bölümü başka bir cevap için ayrıldı."],
 ])("%i milikredi ve %i ayrılmışken neden yazılır", async (available, reserved, title) => {

@@ -56,6 +56,8 @@ Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı e
 
 **Kredisi azaldıysa:** Cevap kalan krediye göre kısa tutulur ve sonunda bunun nedeni yazar. Kredi kısa bir cevaba da yetmiyorsa yazı kutusunun üstünde ne yapabileceğini söyleyen bir kart çıkar. Yazdığı soru kutuda durur. Cevap hata verirse kredisi düşmez.
 
+**Hiç kredisi yoksa:** Yönetici hoş geldin kredisini kapattıysa yeni üye kredisiz başlar. Kredisi biten üye gibi o da kartta kullanılabilir kredisi olmadığını okur. Paket satışı açılınca kartta paketlere götüren bir düğme olacak (#361).
+
 **Günlük harcama sınırı dolduysa:** Aynı yerde bir kart çıkar. Sınır dolduysa kart yarın denemesini, sistem o an yoğunsa biraz beklemesini söyler. Ayşe'nin ilk mesajı ücretsiz kullanım için fazla uzunsa kart mesajı kısaltmasını önerir. Önceki mesajları olan bir sohbette ise sohbetin uzadığını söyler ve yeni sohbette yazmasını önerir.
 
 **Bakılacak dosyalar:** [use-chat.ts](../apps/web/lib/use-chat.ts), [send_message.py](../services/chat/chat_service/application/send_message.py), [create_completion.py](../services/model/model_service/application/create_completion.py)
@@ -71,7 +73,7 @@ Bu akış `GUEST_CHAT_ENABLED` ayarı açıkken çalışır. Kapalıyken ziyaret
 | 3 | Sayfayı yeniler, sohbeti yerinde durur. | Arayüzün sunucusu sohbeti misafir token'ıyla okur. Token tarayıcıda şifreli bir çerezde durur. |
 | 4 | Aynı gün ikinci sorusunu yazar. Üyelik penceresi açılır. | `account` hakkının bittiğini söyler. Sorusu kaydedilmez, kutuda durur. |
 | 5 | "Üye ol"a basar ve kayıt formunu doldurur. | `account` deneme oturumunu hesabına bağlar. `chat` sohbetini çalışma alanına geçirir. |
-| 6 | İlk sohbetini soldaki listede görür. İkinci sorusunun cevabı kendiliğinden gelir. | Bekleyen soru aynı sohbette gönderilir. |
+| 6 | İlk sohbetini soldaki listede görür. İkinci sorusunun cevabı kendiliğinden gelir. | Bekleyen soru aynı sohbette gönderilir. Kredisi yoksa soru kutuda kalır. |
 
 **Üye olmazsa:** Ertesi gün aynı sohbete bir soru daha yazabilir. Sohbet açıldıktan 7 gün sonra silinir. İsterse "Sohbeti temizle" ile hemen kaldırır, ama o günkü hakkı yenilenmez.
 
