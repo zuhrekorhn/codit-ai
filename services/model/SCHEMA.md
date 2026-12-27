@@ -572,6 +572,8 @@ Kurallar:
 - Yüklenen görselde sağlayıcı çocukların istismarına ve nefret söylemine bakmıyor; o satırlarda `is_supported` yanlıştır. Satırları yine de açıyorum ki panelde "bu kanalda kontrol edilemiyor" diye görünsünler. Yoksa yönetici konunun korunduğunu sanardı.
 - Sağlayıcının kategori adları bu tabloya girmez. Konu adları bizimdir, eşleme adaptörde durur.
 - Konular kurulumda beş konu da açık ve en düşük hassasiyetle başlar. Düşük kademe, ölçümde hiçbir masum soruyu engellemeyen kademedir.
+- Konuyu açan, kapatan ya da hassasiyetini değiştiren her istek `moderation_topic.updated` adıyla `tbl_audit_logs` tablosuna yazılır. Eski ve yeni değerler kayıtta durur. Bir istek iki alanı birden değiştirebildiği için işlem tektir, yoksa aynı değişiklik için iki satır yazılırdı. Satır zaten istenen haldeyse kayda bir şey yazılmaz.
+- Değiştirilecek satır işlem boyunca kilitli tutulur. Aynı anda iki yönetici değiştirirse kayıttaki eski değer yine doğru kalır.
 
 ### `tbl_moderation_thresholds` — konu ve kademe başına eşik
 

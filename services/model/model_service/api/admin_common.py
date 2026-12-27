@@ -41,6 +41,11 @@ from model_service.domain.model_change import (
     ModelInUseError,
 )
 from model_service.domain.model_try import TryUnavailableError
+from model_service.domain.moderation_topic import (
+    LevelNotSupportedError,
+    TopicNotFoundError,
+    TopicProtectedError,
+)
 from model_service.domain.price_change import (
     PriceChangeNotFoundError,
     PriceChangeOutdatedError,
@@ -121,6 +126,11 @@ _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     ProviderKeyNameTakenError: (409, "provider_key_name_taken"),
     ProviderUnreachableError: (503, "provider_unreachable"),
     PriceSourceUnreachableError: (503, "service_unavailable"),
+    TopicNotFoundError: (404, "not_found"),
+    # Çocukların istismarı kapatılamaz ve kademesi seçilemez. İstek sessizce yok sayılmıyor,
+    # çünkü panelde düğmeyi gören yönetici kapattığını sanmamalı.
+    TopicProtectedError: (422, "topic_protected"),
+    LevelNotSupportedError: (422, "level_not_supported"),
 }
 
 

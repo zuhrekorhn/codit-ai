@@ -21,6 +21,9 @@ AUDIT_TOPICS = {
     "prices": ("model.price_created", "model.price_deleted", "model.price_rejected"),
     "rules": ("routing_rule.created", "routing_rule.updated", "routing_rule.deleted"),
     "prompts": ("system_prompt.created", "system_prompt.eval_noted", "system_prompt.published"),
+    # Konunun açılması, kapanması ve hassasiyetinin değişmesi tek işlemde toplanıyor. Bir PATCH
+    # iki alanı birden değiştirebiliyor, ayrı işlem adları iki kayıt satırı gerektirirdi.
+    "moderation": ("moderation_topic.updated",),
     "evals": (
         "eval_run.started",
         "eval_run.cancelled",
