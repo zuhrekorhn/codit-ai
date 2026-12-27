@@ -418,3 +418,17 @@ Bu kural kurulumda yoktur, yani özellik kapalı başlar. Açmak için panelde "
 ## Import kuralları
 
 Bu klasördeki `ruff.toml` dosyası diğer servislerin paketlerini yasaklar. Katmanların kuralları `model_service/<katman>/ruff.toml` dosyalarındadır. Alt klasördeki `ruff.toml` üstteki yasak listesini devralmadığı için diğer servislerin yasağı her katman dosyasında tekrar yazılıdır.
+
+## İçerik denetimi
+
+Kullanıcının isteği modele gitmeden önce içerik denetiminden geçer (#368). `chat` ve `media-jobs`, `POST /internal/moderation-checks` ucuna sorar. Çağrıyı kredi rezerve edilmeden ve mesaj satırı yazılmadan önce yaparlar, yoksa engellenen istekte kullanıcının kredisi ayrılmış ve sohbetinde boş bir hata satırı kalmış olurdu.
+
+Puanı `omni-moderation-latest` veriyor, eşikler ve hangi konunun açık olduğu veritabanında duruyor. Çağrı ücretsiz, gerçek bedeli gecikme: bu yüzden zaman aşımı 3 saniye ve tekrar denemesi yok. Kesintide metin zaten geçtiği için tekrar denemek yalnızca gecikmeyi ikiye katlardı.
+
+Bir istekte metin ve görseller birlikte gelebilir, hepsi tek çağrıda gider. Bir konunun puanı girdiler arasındaki en yüksek puandır. Çizim isteğinin kendisi metindir, `text` kanalından geçer; `image_input` yalnızca kullanıcının yüklediği görseli denetler.
+
+Konuların sağlayıcı kategorilerindeki karşılığı `adapters/litellm_moderation.py` dosyasındadır. Ölçüm betiği de eşlemeyi oradan okur. Eşlemeyi değiştiren kişi ölçümü yeniden çalıştırmalı, çünkü eşikler o eşlemeye göre seçildi.
+
+Denetim servisi cevap vermezse metin isteği geçer, yüklenen görsel reddedilir. Bunu cevaptaki `checked_topics` söyler: kesintide liste boş gelir, yani istek denetlenmemiştir. "Serbest" ile "bakılamadı" ancak bu alandan ayrılır. Kesinti log'a `moderation.unavailable` satırıyla yazılır, yoksa denetimsiz çalıştığımızı kimse fark etmezdi.
+
+Çocukların istismarı konusu kesintide metinde de korunmuyor. Puan yokken isteğin konusu bilinmediği için "o konuda dur" uygulanamıyor, bunu bilerek kabul ediyorum.

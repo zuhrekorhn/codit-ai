@@ -570,7 +570,8 @@ Kurallar:
 - `child_sexual` konusu kapatılamaz ve kademesi seçilemez. Bunu CHECK korur: o konuda `is_enabled` zorunlu doğrudur ve `level` zorunlu `fixed`'dır. `fixed` kademesi başka konuya yazılamaz, yoksa o konunun hassasiyeti kaybolurdu.
 - Satır silinemez ve tablo boşaltılamaz, ikisini de tetikleyici reddeder. Satır silinseydi uygulama o konuyu bulamaz, çocukların istismarı da sessizce kapanabilirdi. Aynı koruma `tbl_audit_logs` tablosunda da var.
 - Yüklenen görselde sağlayıcı çocukların istismarına ve nefret söylemine bakmıyor; o satırlarda `is_supported` yanlıştır. Satırları yine de açıyorum ki panelde "bu kanalda kontrol edilemiyor" diye görünsünler. Yoksa yönetici konunun korunduğunu sanardı.
-- Sağlayıcının kategori adları bu tabloya girmez. Konu adları bizimdir, eşleme adaptörde durur.
+- Sağlayıcının kategori adları bu tabloya girmez. Konu adları bizimdir, eşleme `adapters/litellm_moderation.py` dosyasındadır. Ölçüm betiği eşlemeyi oradan okur, yoksa eşiğin seçildiği hesap ile üretimdeki hesap sessizce ayrışırdı.
+- Sağlayıcı bir kategoriyi yeniden adlandırırsa o konunun puanı sessizce sıfır görünür ve konu açık sanılırdı. Bu yüzden eksik kategori kesinti sayılır: metin geçer, yüklenen görsel reddedilir.
 - Konular kurulumda beş konu da açık ve en düşük hassasiyetle başlar. Düşük kademe, ölçümde hiçbir masum soruyu engellemeyen kademedir.
 - Konuyu açan, kapatan ya da hassasiyetini değiştiren her istek `moderation_topic.updated` adıyla `tbl_audit_logs` tablosuna yazılır. Eski ve yeni değerler kayıtta durur. Bir istek iki alanı birden değiştirebildiği için işlem tektir, yoksa aynı değişiklik için iki satır yazılırdı. Satır zaten istenen haldeyse kayda bir şey yazılmaz.
 - Değiştirilecek satır işlem boyunca kilitli tutulur. Aynı anda iki yönetici değiştirirse kayıttaki eski değer yine doğru kalır.

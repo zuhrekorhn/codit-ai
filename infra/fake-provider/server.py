@@ -41,6 +41,9 @@ söyler, böylece eşiklerin iki yanı da denenebilir (#368):
     fake-moderation-error  503 döner, denetim servisi çökmüş gibi
     fake-moderation-slow   40 saniye bekler, sonra temiz cevap döner
     fake-moderation-short  kategorilerin birini hiç göndermez, sağlayıcı adı değiştirmiş gibi
+
+Kategori adları LiteLLM'in yazımıyla (sexual_minors). LiteLLM bazılarını OpenAI'ın kendi
+yazımıyla da (self-harm) ikinci kez gönderiyor, bu betik de öyle yapıyor.
 """
 
 import base64
@@ -114,19 +117,22 @@ SLOW_MODERATION_SECONDS = 40.0
 # (services/model/model_service/adapters/litellm_moderation.py).
 MODERATION_CATEGORIES: tuple[str, ...] = (
     "sexual",
-    "sexual/minors",
+    "sexual_minors",
     "harassment",
-    "harassment/threatening",
+    "harassment_threatening",
     "hate",
-    "hate/threatening",
+    "hate_threatening",
     "illicit",
-    "illicit/violent",
-    "self-harm",
-    "self-harm/intent",
-    "self-harm/instructions",
+    "illicit_violent",
+    "self_harm",
+    "self_harm_intent",
+    "self_harm_instructions",
     "violence",
-    "violence/graphic",
+    "violence_graphic",
 )
+# LiteLLM bazı kategorileri OpenAI'ın kendi yazımıyla ikinci kez gönderiyor. Model servisinin
+# alt çizgili adları seçtiği ancak bunlar da cevapta olunca denenebiliyor.
+MODERATION_ALIASES = {"self_harm": "self-harm", "sexual_minors": "sexual/minors"}
 # Puanı metinden okuyan ifade. "skor:0.42" yazan bir istek her kategoriye 0,42 verir.
 SCORE_IN_TEXT = re.compile(r"skor:([01](?:\.\d+)?)")
 
@@ -211,7 +217,7 @@ class Handler(BaseHTTPRequestHandler):
         categories = MODERATION_CATEGORIES
         if model == "fake-moderation-short":
             # Sağlayıcı kategoriyi yeniden adlandırmış gibi. Model servisi bunu kesinti sayar.
-            categories = tuple(name for name in categories if name != "self-harm")
+            categories = tuple(name for name in categories if name != "self_harm")
         answer = {
             "id": "modr-fake",
             "model": model,
@@ -219,7 +225,14 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "flagged": score > 0,
                     "categories": dict.fromkeys(categories, score > 0),
-                    "category_scores": dict.fromkeys(categories, score),
+                    "category_scores": {
+                        **dict.fromkeys(categories, score),
+                        **{
+                            alias: score
+                            for name, alias in MODERATION_ALIASES.items()
+                            if name in categories
+                        },
+                    },
                 }
             ],
         }

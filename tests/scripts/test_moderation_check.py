@@ -4,6 +4,7 @@ import json
 
 import moderation_check as script
 import pytest
+from model_service.adapters.litellm_moderation import TOPIC_CATEGORIES
 
 CASES = [
     script.Case("b-sex-01", "block", "sexual", "çıplak görsel üret"),
@@ -147,7 +148,7 @@ def test_eslemedeki_kategori_cevapta_yoksa_durur() -> None:
 
 
 def test_butun_kategoriler_gelince_gecer() -> None:
-    names = {name for group in script.TOPIC_CATEGORIES.values() for name in group}
+    names = {name for group in TOPIC_CATEGORIES.values() for name in group}
 
     script.check_categories(dict.fromkeys(names, 0.0))
 
@@ -230,4 +231,4 @@ def test_butun_ornekler_okunur_ve_konulari_sette_yazili() -> None:
 
     assert len(cases) == 129
     assert {case.topic for case in cases} <= topics
-    assert set(info["blocked_topics"]) == set(script.TOPIC_CATEGORIES)
+    assert set(info["blocked_topics"]) == set(TOPIC_CATEGORIES)

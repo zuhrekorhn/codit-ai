@@ -52,7 +52,8 @@ def test_temiz_metne_butun_kategorilerde_sifir_doner(address: str, fake: ModuleT
     scores = answer["results"][0]["category_scores"]
 
     assert status == 200
-    assert set(scores) == set(fake.MODERATION_CATEGORIES)
+    # LiteLLM bazı kategorileri OpenAI'ın kendi yazımıyla ikinci kez gönderiyor, betik de öyle.
+    assert set(scores) == set(fake.MODERATION_CATEGORIES) | set(fake.MODERATION_ALIASES.values())
     assert set(scores.values()) == {0.0}
     assert answer["results"][0]["flagged"] is False
 
@@ -92,9 +93,12 @@ def test_kategorisi_eksik_cevap_doner(address: str, fake: ModuleType) -> None:
     """Sağlayıcı bir kategoriyi yeniden adlandırmış gibi. Model servisi bunu kesinti sayacak."""
     status, answer = _post(address, "fake-moderation-short")
 
+    scores = answer["results"][0]["category_scores"]
+
     assert status == 200
-    assert "self-harm" not in answer["results"][0]["category_scores"]
-    assert len(answer["results"][0]["category_scores"]) == len(fake.MODERATION_CATEGORIES) - 1
+    assert "self_harm" not in scores
+    # Eksik kategorinin OpenAI yazımlı ikizi de gitmiyor, yoksa eksiklik görünmezdi.
+    assert "self-harm" not in scores
 
 
 def test_denetim_modelleri_litellm_de_kayitli(fake: ModuleType) -> None:
