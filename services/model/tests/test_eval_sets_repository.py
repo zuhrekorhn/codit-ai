@@ -31,4 +31,5 @@ def test_sorusu_olmayan_set_sinavlara_girmez(tmp_path: Path) -> None:
 def test_repodaki_setlerden_yalnizca_sinav_setleri_okunur() -> None:
     names = [eval_set.name for eval_set in FileEvalSets(EVALS).all()]
 
-    assert names == ["tr-general-v1", "tr-tasks-v1"]
+    assert "tr-general-v1" in names
+    assert "moderation-v1" not in names

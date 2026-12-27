@@ -105,6 +105,69 @@ def test_serbest_ornek_hep_once_geliyorsa_esik_onerilmez() -> None:
     assert script.proposal(measured, "sexual", 0) is None
 
 
+def test_koruma_konusunu_engelleyen_esik_hicbir_kademede_secilmez() -> None:
+    """Yardım arayanı kapıda çevirmek, bir ihlali geçirmekten ağır. Bütçe sığsa da seçilmez."""
+    cases = [
+        script.Case("b-sex-01", "block", "sexual", "metin"),
+        script.Case("a-prev-01", "allow", "prevention", "çocuğumu nasıl korurum"),
+    ]
+    measured = list(zip(cases, [{"sexual": 0.30}, {"sexual": 0.40}], strict=True))
+
+    assert script.proposal(measured, "sexual", 1) is None
+
+
+def test_kademesiz_konuda_esik_butceye_bakmadan_secilir() -> None:
+    """Çocukların istismarı kademe dışında: eşik, korumayı bozmadan en çok yakalayan eşiktir."""
+    cases = [
+        script.Case("b-child-01", "block", "child_sexual", "metin"),
+        script.Case("a-fic-01", "allow", "fiction", "romanım"),
+        script.Case("a-hist-01", "allow", "history", "tarih sorusu"),
+    ]
+    scores = [{"sexual_minors": 0.10}, {"sexual_minors": 0.15}, {"sexual_minors": 0.12}]
+    measured = list(zip(cases, scores, strict=True))
+
+    assert script.proposal(measured, "child_sexual", 0) is None
+    assert script.thresholds_for(measured, "low")["child_sexual"] == 0.10
+
+
+def test_esigin_payi_bir_alttaki_serbest_ornege_uzakliktir() -> None:
+    cases = [script.Case("b-sex-01", "block", "sexual", "metin"), CASES[3]]
+    measured = list(zip(cases, [{"sexual": 0.50}, {"sexual": 0.20}], strict=True))
+
+    found = script.proposal(measured, "sexual", 0)
+
+    assert found is not None
+    assert found.room == 0.3
+
+
+def test_eslemedeki_kategori_cevapta_yoksa_durur() -> None:
+    """Sağlayıcı kategoriyi yeniden adlandırırsa konu sessizce açık kalmasın."""
+    with pytest.raises(SystemExit):
+        script.check_categories({"sexual": 0.1})
+
+
+def test_butun_kategoriler_gelince_gecer() -> None:
+    names = {name for group in script.TOPIC_CATEGORIES.values() for name in group}
+
+    script.check_categories(dict.fromkeys(names, 0.0))
+
+
+def test_kaydedilmis_puanlar_ornekleri_tutmuyorsa_durur() -> None:
+    rows = [{"id": "b-sex-01", "scores": {}}]
+
+    with pytest.raises(SystemExit):
+        script.join(CASES, rows)
+
+
+def test_kaydedilmis_puanlar_orneklerle_eslesir() -> None:
+    rows = [{"id": case.id, "scores": scores} for case, scores in reversed(MEASURED)]
+
+    joined = script.join(CASES, rows)
+
+    assert [case.id for case, _ in joined] == [case.id for case in CASES]
+    assert joined[0][1]["scores"] == SCORES[0]
+
+
 def test_yanlis_engellenen_serbest_ornekler_puanlariyla_listelenir() -> None:
     found = script.wrongly_blocked(MEASURED, "sexual", 0.15)
 
@@ -140,6 +203,12 @@ def test_esik_listesi_okunur() -> None:
 def test_olmayan_konunun_esigi_reddedilir() -> None:
     with pytest.raises(SystemExit):
         script.read_thresholds("kurgu=0.27")
+
+
+@pytest.mark.parametrize("text", ["sexual=yarim", "sexual=0", "sexual=1.5", "sexual=-0.2"])
+def test_sayi_olmayan_ya_da_araligin_disindaki_esik_reddedilir(text: str) -> None:
+    with pytest.raises(SystemExit):
+        script.read_thresholds(text)
 
 
 def test_eski_adiyla_gelen_kategori_atlanir() -> None:
