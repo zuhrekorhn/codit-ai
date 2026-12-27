@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 import httpx2
+from codit_platform.audit_router import audit_logs_router
 from codit_platform.auth import TokenVerifier, add_auth
 from codit_platform.db import create_engine
 from codit_platform.health import health_router
@@ -40,6 +41,8 @@ from chat_service.adapters.model_service import HttpModelService
 from chat_service.adapters.saved_conversations import SqlSavedConversations
 from chat_service.adapters.search_limit import message_search_limit, title_search_limit
 from chat_service.adapters.summarizer import READ_SECONDS, HttpSummarizer
+from chat_service.adapters.tables import audit_logs
+from chat_service.api.admin_reports import admin_reports_router
 from chat_service.api.answer_streams import add_answer_handlers
 from chat_service.api.answers import answers_router
 from chat_service.api.context import context_router
@@ -55,6 +58,7 @@ from chat_service.api.trial import (
     trial_messages_router,
 )
 from chat_service.application.answer_producer import AnswerProducers, ProducerLimits
+from chat_service.application.browse_reports import BrowseReports
 from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.claim_conversations import ClaimConversations
 from chat_service.application.conversation_context import ConversationContext
@@ -73,6 +77,9 @@ from chat_service.config import ChatApiSettings
 
 # media-jobs'un createJob ucu en geç ~25 saniyede döner, okuma süresi ondan biraz uzun.
 MEDIA_JOBS_READ_SECONDS = 30.0
+
+# İşlem geçmişinin konuları (contracts/openapi/chat.yaml).
+AUDIT_TOPICS = {"reports": ("report.reviewed",)}
 
 
 def create_app(
@@ -208,7 +215,8 @@ def create_app(
     )
     app.include_router(context_router(context, settings.required_consents))
     rate = RateAnswer(read, SqlMessageRatings(engine))
-    report = ReportAnswer(read, SqlMessageReports(engine, cipher))
+    reports = SqlMessageReports(engine, cipher)
+    report = ReportAnswer(read, reports)
     app.include_router(messages_router(read, cancel, rate, report))
     search = SearchMessages(SqlSearchableMessages(engine, cipher), message_searches)
     app.include_router(message_search_router(search))
@@ -222,6 +230,16 @@ def create_app(
     claim = ClaimConversations(AccountTrialOwners(account), SqlConversationClaims(engine))
     app.include_router(claim_router(claim, guest))
     app.include_router(limits_router(settings.answers_per_minute))
+    app.include_router(admin_reports_router(BrowseReports(reports)))
+    app.include_router(
+        audit_logs_router(
+            engine,
+            audit_logs,
+            "/v1/admin/chat/audit-logs",
+            topics=AUDIT_TOPICS,
+            operation_id="adminListChatAuditLogs",
+        )
+    )
     add_problem_handlers(app)
     add_answer_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))

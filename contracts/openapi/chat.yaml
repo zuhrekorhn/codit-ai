@@ -878,6 +878,109 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
 
+  /v1/admin/chat/reports:
+    get:
+      operationId: adminListReports
+      summary: Şikâyet edilen cevaplar (admin)
+      description: >
+        En yeni şikâyet üstte. Mesajın içeriği ve sohbetin başlığı dönmez. Üyenin adı account'tan
+        workspace_id ile bulunur. Kullanıcının sildiği sohbetin şikâyeti, sohbet kalıcı silinene kadar
+        listede kalır.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/Limit"
+        - $ref: "common.yaml#/components/parameters/Cursor"
+        - name: is_reviewed
+          in: query
+          required: false
+          description: true yalnızca bakılanları, false yalnızca bakılmayanları getirir. Gönderilmezse hepsi gelir.
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Sayfa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/PageInfo"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/AdminReport" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/chat/report-counts:
+    get:
+      operationId: adminCountReports
+      summary: Modelin hangi nedenle kaç şikâyet aldığı (admin)
+      description: >
+        Kayıtlı bütün şikâyetler sayılır, bakılanlar da. Kalıcı silinen sohbetin şikâyeti sayıdan
+        düşer. En çok şikâyet alan üstte.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Sayılar. Şikâyeti olmayan model ve neden listede yoktur.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ReportCount" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+
+  /v1/admin/chat/reports/{message_id}/review:
+    parameters:
+      - $ref: "#/components/parameters/MessageId"
+    put:
+      operationId: adminReviewReport
+      summary: Şikâyeti bakıldı diye işaretler (admin)
+      description: >
+        İşaret geri alınmaz. Zaten bakılmış şikâyette bir şey değişmez ve yine 204 döner. Kimin
+        baktığı denetim kaydına yazılır (report.reviewed, ADR 0008).
+      security: [{ userBearer: [] }]
+      responses:
+        "204": { description: İşaretlendi. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/chat/audit-logs:
+    get:
+      operationId: adminListChatAuditLogs
+      summary: Bu servisteki admin işlemlerinin kaydı (admin)
+      description: En yeni işlem üstte. Şikâyetlere bakma burada görünür (ADR 0008). Bu uç yalnızca okur.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/Limit"
+        - $ref: "common.yaml#/components/parameters/Cursor"
+        - $ref: "common.yaml#/components/parameters/FromDay"
+        - $ref: "common.yaml#/components/parameters/ToDay"
+        - name: topic
+          in: query
+          required: false
+          description: reports şikâyetlerle ilgili işlemlerdir.
+          schema: { type: string, enum: [reports] }
+      responses:
+        "200":
+          description: Sayfa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/PageInfo"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: "common.yaml#/components/schemas/AuditLog" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
 components:
   securitySchemes:
     userBearer: { $ref: "common.yaml#/components/securitySchemes/userBearer" }
@@ -1085,6 +1188,26 @@ components:
           description: >
             Kullanıcının notu. Baştaki ve sondaki boşluklar silinir, boş kalan not null sayılır.
             reason other ise zorunludur, yoksa 422 döner (note alanında required).
+    AdminReport:
+      type: object
+      required: [message_id, workspace_id, model_id, kind, reason, note, is_note_unreadable, created_at, reviewed_at]
+      properties:
+        message_id: { type: string, format: uuid, description: Şikâyet edilen cevap sürümü. Şikâyetin kimliği de budur. }
+        workspace_id: { type: string, format: uuid }
+        model_id: { type: [string, "null"], format: uuid, description: Cevabı üreten model. }
+        kind: { type: string, enum: [text, image] }
+        reason: { $ref: "#/components/schemas/ReportReason" }
+        note: { type: [string, "null"], description: Kullanıcının notu. Yazmadıysa ya da not açılamadıysa null. }
+        is_note_unreadable: { type: boolean, description: Not var ama şifresi çözülemedi. }
+        created_at: { type: string, format: date-time }
+        reviewed_at: { type: [string, "null"], format: date-time, description: Bir yöneticinin baktığı zaman. Bakılmadıysa null. }
+    ReportCount:
+      type: object
+      required: [model_id, reason, count]
+      properties:
+        model_id: { type: [string, "null"], format: uuid }
+        reason: { $ref: "#/components/schemas/ReportReason" }
+        count: { type: integer, minimum: 1 }
     ImageSize:
       type: object
       required: [width, height]

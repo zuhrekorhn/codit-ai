@@ -6,7 +6,7 @@ Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durd
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
 
 ## Sahip olduğu veri
-sohbetler, mesajlar, mesaj içerikleri (şifreli), görsel cevaplarının dosya kimlikleri, beğeniler, şikâyetler (notu şifreli), outbox, işlenmiş olaylar, silinmiş hesapların listesi. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
+sohbetler, mesajlar, mesaj içerikleri (şifreli), görsel cevaplarının dosya kimlikleri, beğeniler, şikâyetler (notu şifreli), yönetici işlemlerinin kaydı, outbox, işlenmiş olaylar, silinmiş hesapların listesi. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
 
 ## Yayınladığı olaylar
 message.completed, message.failed, conversation.purged, conversation.files_attached
@@ -208,7 +208,11 @@ Yalnızca biten ve metni olan cevap işaretlenebilir. Soru, akan cevap ve hata v
 
 Beğenilebilen her cevap şikâyet edilebilir, diğerleri `409 cannot_report` alır. Şikâyet de tek bir cevap sürümüne aittir. Geri alınmaz. İkinci istek hata vermez ama ilk kaydı da değiştirmez.
 
-Mesajları okuyan uçlar `is_reported` alanını döner. Neden ve not kullanıcıya geri dönmez. Misafir henüz şikâyet edemiyor. Şikâyetleri yöneticiye listeleyen uç #980'de.
+Mesajları okuyan uçlar `is_reported` alanını döner. Neden ve not kullanıcıya geri dönmez. Misafir henüz şikâyet edemiyor.
+
+Yönetici şikâyetleri `api/admin_reports.py` dosyasındaki uçlardan okur (#980). Liste en yeniden eskiye gelir, bakılan ve bakılmayan ayrılabilir. İkinci bir uç, hangi modelin hangi nedenle kaç şikâyet aldığını sayar. Hiçbiri mesajın içeriğini dönmez. Şifresi açılamayan not listeyi bozmaz, o satır `is_note_unreadable` ile gelir ve log'a `report.note_unreadable` yazılır.
+
+Şikâyeti "bakıldı" diye işaretlemek denetim kaydına yazılır (ADR 0008). Kayıtlar `GET /v1/admin/chat/audit-logs` ucundan okunur.
 
 ## Sohbetler
 

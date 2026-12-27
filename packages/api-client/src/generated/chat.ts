@@ -523,6 +523,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/chat/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Şikâyet edilen cevaplar (admin)
+         * @description En yeni şikâyet üstte. Mesajın içeriği ve sohbetin başlığı dönmez. Üyenin adı account'tan workspace_id ile bulunur. Kullanıcının sildiği sohbetin şikâyeti, sohbet kalıcı silinene kadar listede kalır.
+         */
+        get: operations["adminListReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/chat/report-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Modelin hangi nedenle kaç şikâyet aldığı (admin)
+         * @description Kayıtlı bütün şikâyetler sayılır, bakılanlar da. Kalıcı silinen sohbetin şikâyeti sayıdan düşer. En çok şikâyet alan üstte.
+         */
+        get: operations["adminCountReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/chat/reports/{message_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Şikâyeti bakıldı diye işaretler (admin)
+         * @description İşaret geri alınmaz. Zaten bakılmış şikâyette bir şey değişmez ve yine 204 döner. Kimin baktığı denetim kaydına yazılır (report.reviewed, ADR 0008).
+         */
+        put: operations["adminReviewReport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/chat/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bu servisteki admin işlemlerinin kaydı (admin)
+         * @description En yeni işlem üstte. Şikâyetlere bakma burada görünür (ADR 0008). Bu uç yalnızca okur.
+         */
+        get: operations["adminListChatAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -632,6 +714,40 @@ export interface components {
             reason: components["schemas"]["ReportReason"];
             /** @description Kullanıcının notu. Baştaki ve sondaki boşluklar silinir, boş kalan not null sayılır. reason other ise zorunludur, yoksa 422 döner (note alanında required). */
             note?: string | null;
+        };
+        AdminReport: {
+            /**
+             * Format: uuid
+             * @description Şikâyet edilen cevap sürümü. Şikâyetin kimliği de budur.
+             */
+            message_id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /**
+             * Format: uuid
+             * @description Cevabı üreten model.
+             */
+            model_id: string | null;
+            /** @enum {string} */
+            kind: "text" | "image";
+            reason: components["schemas"]["ReportReason"];
+            /** @description Kullanıcının notu. Yazmadıysa ya da not açılamadıysa null. */
+            note: string | null;
+            /** @description Not var ama şifresi çözülemedi. */
+            is_note_unreadable: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Bir yöneticinin baktığı zaman. Bakılmadıysa null.
+             */
+            reviewed_at: string | null;
+        };
+        ReportCount: {
+            /** Format: uuid */
+            model_id: string | null;
+            reason: components["schemas"]["ReportReason"];
+            count: number;
         };
         ImageSize: {
             /** @description Piksel. */
@@ -832,6 +948,37 @@ export interface components {
             aspect: components["schemas"]["ImageAspect"];
             quality: components["schemas"]["ImageQuality"];
         };
+        /** @description Admin denetim kaydının bir satırı (ADR 0008). Her servis kendi kayıtlarını bu biçimde döner. Satır yazıldıktan sonra değişmez. */
+        AuditLog: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            /**
+             * @description system, zamanlanmış bir iştir.
+             * @enum {string}
+             */
+            actor_type: "user" | "system";
+            /**
+             * Format: uuid
+             * @description İşlemi yapan kişi. system işleminde null.
+             */
+            actor_user_id: string | null;
+            /** @description Kişinin işlem anındaki rolleri. */
+            actor_roles: string[];
+            /** @example model.price_created */
+            action: string;
+            /** @example model */
+            target_type: string;
+            /** @description Her zaman UUID değildir. Yönlendirme kuralında görev türünün adıdır. */
+            target_id: string;
+            /** @description Değişen alanların önceki değerleri. Yeni kayıtta null. */
+            before: Record<string, never> | null;
+            /** @description Değişen alanların yeni değerleri. Silmede null. */
+            after: Record<string, never> | null;
+            /** @description İsteğin izleme kimliği. */
+            trace_id: string | null;
+        };
     };
     responses: {
         /** @description Ücretsiz hak yok (trial_exhausted) ya da hız sınırı (rate_limited). Hak bittiyse arayüz kayıt ekranını açar. chat bu cevabı account'tan aldığında tekrar denemez. */
@@ -990,6 +1137,10 @@ export interface components {
         Cursor: string;
         /** @description Her yeni işlem için istemcinin ürettiği UUID. Tekrar denemelerde aynı değer gönderilir. */
         IdempotencyKey: string;
+        /** @description Listenin ilk günü, İstanbul saatine göre. Gönderilmezse başlangıç sınırı yoktur. */
+        FromDay: string;
+        /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
+        ToDay: string;
     };
     requestBodies: never;
     headers: never;
@@ -1889,6 +2040,120 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    adminListReports: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description true yalnızca bakılanları, false yalnızca bakılmayanları getirir. Gönderilmezse hepsi gelir. */
+                is_reviewed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sayfa. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageInfo"] & {
+                        items: components["schemas"]["AdminReport"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminCountReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sayılar. Şikâyeti olmayan model ve neden listede yoktur. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ReportCount"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminReviewReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description İşaretlendi. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminListChatAuditLogs: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Listenin ilk günü, İstanbul saatine göre. Gönderilmezse başlangıç sınırı yoktur. */
+                from?: components["parameters"]["FromDay"];
+                /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
+                to?: components["parameters"]["ToDay"];
+                /** @description reports şikâyetlerle ilgili işlemlerdir. */
+                topic?: "reports";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sayfa. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageInfo"] & {
+                        items: components["schemas"]["AuditLog"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
 }
