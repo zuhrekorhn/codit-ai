@@ -741,6 +741,7 @@ Kuralım şu: yeni bir alanı önce gönderen servisi güncellerim, sonra okuyan
 | `model.tried` olayında `latency_ms` boş olabilir (#407) | `usage-worker` | `model` | Eski `usage-worker` yarıda kalan denemenin olayını işleyemez, olay ölü mektup kuyruğuna düşer. |
 | Mesaj olaylarında `fallback_from_cost` (#754) | `usage` migration'ı, `usage-worker` | `chat` ile `chat-worker`, en son `model` | Hata çıkmaz. Yedeğe geçilen istekte iki modelin tutarı da cevabı veren modele yazılır ve sonradan ayrılamaz. |
 | `billing.events` kuyruğuna `model.tried` bağlandı (#830) | `billing-worker` | `rabbitmq-setup` | Eski `billing-worker` bu olayı tanımaz, olay ölü mektup kuyruğuna düşer. |
+| Kredi oranı (`credits_per_usd`, #958) | `billing` | `web` ve `admin` | Yeni arayüz eski `billing`'den oranı alamaz, krediler okunmaz. Yalnızca `billing` yenilenmişken eski panelden kredi verilemez, istek `422` alır. |
 
 `usage` bu alan olmadan gelen olayı da kabul eder, onun sırası önemli değildir. Yalnızca migration'ı servisten önce çalışmalıdır. Canlıya ilk çıkıştan sonra böyle bir değişiklik yaparsam bu tabloya bir satır eklerim.
 
