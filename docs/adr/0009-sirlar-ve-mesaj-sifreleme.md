@@ -39,7 +39,7 @@ Ayrıntılar:
 - Her kullanıcıya ya da çalışma alanına ayrı anahtar verilmez. Silinen bir kullanıcının yedeklerdeki verisi, yedeklerin saklama süresi dolunca yedekle birlikte imha edilir. İleride kullanıcı başına anahtar gerekirse anahtar değiştirme görevi bu geçişi de yapabilir.
 
 ### Anahtar değiştirme
-- **Veri anahtarını değiştirmek:** `tbl_data_keys`'e yeni bir anahtar eklenir ve yeni mesajlar onunla şifrelenir. Eski mesajlar eski anahtarla açılmaya devam eder. Bir görev eski mesajları yeni anahtarla yeniden şifreleyebilir. Görev bitince eski anahtar emekliye ayrılır. Veri anahtarını yılda bir kez ve sızıntı şüphesinde değiştireceğim.
+- **Veri anahtarını değiştirmek:** `tbl_data_keys`'e yeni bir anahtar eklenir ve yeni mesajlar onunla şifrelenir. Eski mesajlar eski anahtarla açılmaya devam eder. Eski anahtar o anda emekliye ayrılır. Bir komut eski mesajları yeni anahtarla yeniden şifreler (#969). Veri anahtarını yılda bir kez ve sızıntı şüphesinde değiştireceğim.
 - **Ana anahtarı değiştirmek:** Yalnızca veri anahtarları yeni ana anahtarla yeniden şifrelenir. Mesajlara dokunulmaz, bu yüzden iş birkaç satırla biter. Ana anahtarı sızıntı şüphesinde ve KMS'e geçerken değiştireceğim.
 - Anahtar değiştirme adımlarını şifreleme kodunu yazarken `services/chat/README.md`'ye yazacağım.
 

@@ -246,8 +246,16 @@ Veri anahtarını yılda bir kez ve sızıntı şüphesinde değiştiriyorum:
    uv run python -m chat_service.rotate_keys data-key
    ```
 2. `chat`'in bütün kopyalarını yeniden başlatırım. Yeniden başlamayan kopya eski anahtarla şifrelemeye devam eder.
+3. Eski mesajları, başlıkları ve özetleri yeni anahtarla yeniden şifrelerim:
+   ```
+   uv run python -m chat_service.rotate_keys messages
+   ```
 
-Eski mesajlar eski anahtarla açılmaya devam eder. Onları yeni anahtarla yeniden şifreleyen bir görev henüz yok. Bu yüzden bir veri anahtarı sızarsa bu komut yalnızca yeni mesajları korur. O görevi yazarken, şifrelenirken değişen bir başlığın üzerine yazmamaya dikkat edeceğim.
+Üçüncü komut site açıkken çalışır (`adapters/reencrypt.py`). Satırları küçük parçalar halinde kilitler ve her parçayı ayrı kaydeder. O sırada kullanılan bir satırı beklemez, atlar. Yarıda kalırsa yeniden çalıştırırım, kaldığı yerden sürer.
+
+Komut sonunda eski anahtarla kaç değer kaldığını yazar (`remaining`). Hiç kalmadıysa iş bitmiştir. Kaldıysa komut hata koduyla biter ve onu yeniden çalıştırırım. Açılamayan satırların kimliği `reencrypt.unreadable` log'unda yazar, onlar olduğu gibi kalır.
+
+İsteklerin hash'leri 24 saat sonra silindiği için yeniden şifrelenmez. Eski anahtarın satırı da tabloda kalır. Komut eski veritabanı yedeklerini değiştirmez. Anahtar sızdıysa o yedekler, saklama süreleri dolana kadar eski anahtarla açılabilir.
 
 Ana anahtarı sızıntı şüphesinde ve KMS'e geçerken değiştiriyorum:
 
