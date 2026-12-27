@@ -24,6 +24,8 @@ export type Answer = {
   modelId?: string | null;
   // Kullanıcının kayıtlı seçimi.
   rating?: Rating;
+  // Kullanıcı bu cevabı şikâyet etti.
+  isReported?: boolean;
   // Yalnızca görsel cevabında vardır.
   image?: ImageAnswer;
 };
@@ -107,6 +109,7 @@ export function toAnswer(message: Message): Answer {
     text,
     finishReason: message.finish_reason ?? "stop",
     rating: message.rating,
+    isReported: message.is_reported,
     sources: message.web_search?.sources,
   };
 }

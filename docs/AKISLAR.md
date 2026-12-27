@@ -172,6 +172,21 @@ Cevabı yeniden üretirse yeni cevap seçimsiz gelir. Eski cevaba dönünce orad
 
 **Bakılacak dosyalar:** [use-rating.ts](../apps/web/lib/use-rating.ts), [answer-actions.tsx](../apps/web/components/answer-actions.tsx), [rate_answer.py](../services/chat/chat_service/application/rate_answer.py)
 
+### Cevabı şikâyet etme
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | Biten cevabın altındaki üç noktaya basar ve "Cevabı şikâyet et"i seçer. | |
+| 2 | Altı nedenden birini seçer, isterse not yazar. "Başka bir neden" seçerse not yazması gerekir. | |
+| 3 | "Gönder"e basar ve "Şikâyetin bize ulaştı" yazısını görür. | `chat` nedeni ve şifreli notu o cevaba kaydeder. Mesajın metnini kopyalamaz. |
+| 4 | Menüde artık "Şikâyet edildi" yazar. Sayfayı yenilese de öyle kalır. | `chat` mesajlarla birlikte bu bilgiyi de gönderir. |
+
+Pencere, ekibin neyi görüp neyi görmediğini söyler. Ekip nedeni, notu ve cevabı yazan modeli görür, sohbeti görmez. Misafirde bu menü yoktur.
+
+**Bir şey ters giderse:** Şikâyet gönderilemezse pencere açık kalır ve yazdığı not silinmez.
+
+**Bakılacak dosyalar:** [report-answer.tsx](../apps/web/components/report-answer.tsx), [report_answer.py](../services/chat/chat_service/application/report_answer.py)
+
 ### Bağlantının kopması
 
 | Durum | Ayşe ne görür | Arkada ne olur |
