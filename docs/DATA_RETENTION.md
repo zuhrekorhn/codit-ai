@@ -10,8 +10,8 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 
 | Veri | Süre | Durum | Değişirse nereye dokunacağım |
 | --- | --- | --- | --- |
-| Kullanıcının sildiği sohbet, mesajları, özetleri, beğenileri ve görsellerin dosya kimlikleri | 30 gün sonra kalıcı silinir | Danışman teyidi bekliyor | `DELETED_KEPT_FOR`, `services/chat/chat_service/application/manage_conversations.py` |
-| Hesabını silen kullanıcının sohbetleri, mesajları, özetleri, beğenileri ve görsellerin dosya kimlikleri | 10 dakika sonra kalıcı silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | `DELETED_ACCOUNT_KEPT_FOR`, `services/chat/chat_service/domain/deleted_account.py` |
+| Kullanıcının sildiği sohbet, mesajları, özetleri, beğenileri, şikâyetleri ve görsellerin dosya kimlikleri | 30 gün sonra kalıcı silinir | Danışman teyidi bekliyor | `DELETED_KEPT_FOR`, `services/chat/chat_service/application/manage_conversations.py` |
+| Hesabını silen kullanıcının sohbetleri, mesajları, özetleri, beğenileri, şikâyetleri ve görsellerin dosya kimlikleri | 10 dakika sonra kalıcı silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | `DELETED_ACCOUNT_KEPT_FOR`, `services/chat/chat_service/domain/deleted_account.py` |
 | Hesabını silen kullanıcının Keycloak kaydı ve adı | 25 gün sonra kalıcı silinir | Danışman teyidi bekliyor | `IDENTITY_KEPT_FOR`, `services/account/account_service/domain/deletion.py`. Silme ekranındaki "25 gün" yazısı, `apps/web/app/hesap/sil/delete-account.tsx` |
 | Onay geçmişi ve silme kaydı | Hesap silindikten 3 yıl sonra silinir | Danışman teyidi bekliyor | `DELETED_ACCOUNTS_KEPT_FOR`, `libs/platform/codit_platform/deleted_accounts.py`. Silme ekranındaki "3 yıl" yazısı, üst satırdaki dosyada |
 | Silinmiş hesapların listesi (`tbl_deleted_accounts`) | 3 yıl. `billing`'de kredi hareketleri durduğu sürece kalır | Danışman teyidi bekliyor | Üst satırdaki sabitle aynı |
@@ -54,7 +54,7 @@ Görsel sohbetiyle birlikte durur. Kullanıcı sohbeti silince chat sohbeti 30 g
 
 Yedek kuralı: `media-jobs`'un veritabanı, yani dosyaların anahtarları, ve depo birlikte yedeklenir ve birlikte geri yüklenir. Ana anahtar parola yöneticisinde ayrı durur. Ana anahtar kaybolursa hiçbir dosya açılamaz. Yedekten geri yüklenince, yedekten sonra yapılmış silmeler yeniden uygulanmalı. Bu bütün servisler için geçerli ve dışarıdan kullanıcı almadan önce Faz 5'te çözülecek.
 
-Görsel cevabının dosya kimlikleri de beğeni gibi sohbetle birlikte silinir. Beğeninin ayrı bir süresi yok. Cevabın sohbeti ne zaman silinirse beğeni de onunla birlikte silinir. Kullanıcı seçimini geri alırsa beğeni hemen silinir.
+Görsel cevabının dosya kimlikleri de beğeni gibi sohbetle birlikte silinir. Beğeninin ayrı bir süresi yok. Cevabın sohbeti ne zaman silinirse beğeni de onunla birlikte silinir. Kullanıcı seçimini geri alırsa beğeni hemen silinir. Şikâyetin de ayrı bir süresi yok, o da sohbetle birlikte silinir. Şikâyetin notu kullanıcının kendi cümlesi olduğu için şifreli duruyor. Aydınlatma metnine şikâyeti ekletmem gerekiyor (#367).
 
 Süreler kodda adı olan birer sabittir, ortam ayarı değildir. Bir saklama süresinin geliştirme ortamında başka, canlıda başka olması için bir neden yok. Sabiti değiştirmek tek satırlık bir iştir ve değişiklik git geçmişinde görünür.
 

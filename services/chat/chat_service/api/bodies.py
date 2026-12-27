@@ -63,6 +63,7 @@ class MessageBody(BaseModel):
     error_code: str | None
     model_id: uuid.UUID | None
     rating: Rating | None
+    is_reported: bool
     content: list[TextPartBody] | None
     web_search: WebSearchBody | None
     created_at: datetime
@@ -95,6 +96,7 @@ class MessageBody(BaseModel):
             error_code=message.error_code,
             model_id=message.model_id,
             rating=message.rating,
+            is_reported=message.is_reported,
             content=[TextPartBody(type="text", text=part.text) for part in message.content]
             if finished and not is_drawing
             else None,

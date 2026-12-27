@@ -22,6 +22,7 @@ from chat_service.adapters.tables import (
     idempotency_keys,
     message_contents,
     message_ratings,
+    message_reports,
     messages,
 )
 
@@ -234,6 +235,19 @@ def test_taninmayan_begeni_reddedilir(connection: Connection) -> None:
 
     with pytest.raises(IntegrityError, match="ck_tbl_message_ratings_rating"):
         connection.execute(insert(message_ratings).values(message_id=message_id, rating="harika"))
+
+
+def test_taninmayan_neden_ve_anahtarsiz_not_reddedilir(connection: Connection) -> None:
+    message_id = _add_message(connection, _add_conversation(connection), **ANSWER)
+    add = insert(message_reports)
+
+    with (
+        pytest.raises(IntegrityError, match="ck_tbl_message_reports_reason"),
+        connection.begin_nested(),
+    ):
+        connection.execute(add.values(message_id=message_id, reason="sevmedim"))
+    with pytest.raises(IntegrityError, match="ck_tbl_message_reports_note"):
+        connection.execute(add.values(message_id=message_id, reason="other", note_encrypted=b"x"))
 
 
 def test_istek_anahtari_yalnizca_kendi_alaninda_tektir(connection: Connection) -> None:

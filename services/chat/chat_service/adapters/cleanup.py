@@ -24,6 +24,7 @@ from chat_service.adapters.tables import (
     message_contents,
     message_media_files,
     message_ratings,
+    message_reports,
     messages,
     outbox,
     processed_events,
@@ -107,6 +108,7 @@ def _purge_conversations(engine: AsyncEngine, is_due: ColumnElement[bool]) -> De
             for statement in (
                 delete(message_contents).where(message_contents.c.message_id.in_(doomed)),
                 delete(message_ratings).where(message_ratings.c.message_id.in_(doomed)),
+                delete(message_reports).where(message_reports.c.message_id.in_(doomed)),
                 delete(message_media_files).where(message_media_files.c.message_id.in_(doomed)),
                 delete(idempotency_keys).where(idempotency_keys.c.message_id.in_(doomed)),
                 delete(messages).where(messages.c.conversation_id.in_(ids)),

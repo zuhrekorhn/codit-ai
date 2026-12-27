@@ -33,6 +33,7 @@ const message = (id: string, text: string | null, fields: Fields = {}) => ({
   image: null,
   requested_size: null,
   is_resized: false,
+  is_reported: false,
   files: [],
   status: "completed" as const,
   finish_reason: "stop" as const,

@@ -15,6 +15,7 @@ from chat_service.adapters.tables import (
     message_contents,
     message_media_files,
     message_ratings,
+    message_reports,
     messages,
 )
 from chat_service.domain.message import StoredMessage
@@ -27,6 +28,7 @@ _COLUMNS = (
     message_contents.c.body_encrypted,
     message_contents.c.key_id,
     message_ratings.c.rating,
+    message_reports.c.message_id.is_not(None).label("is_reported"),
     select(func.count())
     .where(
         _versions.c.conversation_id == messages.c.conversation_id,
@@ -124,6 +126,7 @@ class SqlMessageReader:
             completed_at=row.completed_at,
             variant_count=row.variant_count,
             rating=row.rating,
+            is_reported=row.is_reported,
             image=image_options(row),
             file_ids=tuple(row.file_ids or ()),
             is_resized=row.is_resized,
@@ -136,4 +139,5 @@ def _messages() -> Select[Any]:
         select(*_COLUMNS)
         .outerjoin(message_contents, message_contents.c.message_id == messages.c.id)
         .outerjoin(message_ratings, message_ratings.c.message_id == messages.c.id)
+        .outerjoin(message_reports, message_reports.c.message_id == messages.c.id)
     )

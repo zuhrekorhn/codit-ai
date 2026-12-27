@@ -20,6 +20,7 @@ class Purpose(StrEnum):
     BODY = "body"
     REQUEST_HASH = "request_hash"
     SUMMARY = "summary"
+    REPORT_NOTE = "report_note"
 
 
 @dataclass(frozen=True)
@@ -35,8 +36,8 @@ class ContentCipher(Protocol):
     def encrypt(self, purpose: Purpose, row_id: uuid.UUID, plaintext: bytes) -> EncryptedValue:
         """Değeri kendi satırına bağlayarak şifreler.
 
-        row_id başlıkta sohbetin, içerikte mesajın, istek hash'inde cevabın,
-        özette özet satırının kimliğidir.
+        row_id başlıkta sohbetin, içerikte mesajın, istek hash'inde ve şikâyet notunda
+        cevabın, özette özet satırının kimliğidir.
         """
         ...
 

@@ -32,6 +32,7 @@ function message(id: string, fields: Partial<Message> = {}): Message {
     image: null,
     requested_size: null,
     is_resized: false,
+    is_reported: false,
     files: [],
     status: "completed",
     finish_reason: "stop",

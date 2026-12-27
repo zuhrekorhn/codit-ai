@@ -13,13 +13,16 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from chat_service import rotate_keys
 from chat_service.adapters.data_keys import DataKeyCipher, rotate_data_key
 from chat_service.adapters.env_master_key import EnvMasterKey
+from chat_service.adapters.message_reports import SqlMessageReports
 from chat_service.adapters.reencrypt import Reencrypted, reencrypt_old_values
 from chat_service.adapters.tables import (
     conversation_summaries,
     conversations,
     message_contents,
+    message_reports,
     messages,
 )
+from chat_service.domain.report import Report
 from chat_service.ports.content_cipher import EncryptedValue, Purpose
 
 pytestmark = pytest.mark.anyio
@@ -111,6 +114,26 @@ async def test_eski_degerler_yeni_anahtara_gecer_ve_metin_ayni_kalir(engine: Asy
     assert await _values(engine, fresh) == untouched
     again = await reencrypt_old_values(engine, await _cipher(engine))
     assert again == Reencrypted(changed=0, unreadable=0, remaining=0)
+
+
+async def test_sikayetin_notu_da_yeni_anahtara_gecer(engine: AsyncEngine) -> None:
+    with_note, without_note = await _add(engine, "notlu"), await _add(engine, "notsuz")
+    reports = SqlMessageReports(engine, await _cipher(engine))
+    await reports.add(with_note, Report("other", "Kötü cevap"))
+    await reports.add(without_note, Report("harmful", None))
+    new_key = await rotate_data_key(engine, MASTER)
+
+    result = await reencrypt_old_values(engine, await _cipher(engine))
+
+    # İki sohbetin üçer değeri ve tek not. Notsuz şikâyet kalan iş sayılmaz.
+    assert result == Reencrypted(changed=7, unreadable=0, remaining=0)
+    query = select(message_reports.c.note_key_id, message_reports.c.note_encrypted)
+    async with engine.connect() as connection:
+        rows = await connection.execute(query.where(message_reports.c.message_id == with_note))
+        note = EncryptedValue(*rows.one())
+    assert note.key_id == new_key
+    cipher = await _cipher(engine)
+    assert (await cipher.decrypt(Purpose.REPORT_NOTE, with_note, note)).decode() == "Kötü cevap"
 
 
 async def test_acilamayan_satir_isi_durdurmaz_ve_oldugu_gibi_kalir(
