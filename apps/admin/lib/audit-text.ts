@@ -1,6 +1,7 @@
 // Denetim kaydının satırlarını okunacak cümlelere çevirir.
 import type { AdminModel, AuditLog, PriceAmounts } from "@codit/api-client";
 
+import { BLOCK_REASONS, type BlockReason } from "./block-user";
 import { rateText } from "./credit-rate";
 import { creditText } from "./credit-text";
 import { FIELD_TEXT } from "./field-text";
@@ -30,6 +31,8 @@ const ACTIONS: Record<string, string> = {
   "routing_rule.created": "Kural eklendi",
   "routing_rule.updated": "Kural değişti",
   "routing_rule.deleted": "Kural silindi",
+  "user.blocked": "Üye engellendi",
+  "user.unblocked": "Üyenin engeli kaldırıldı",
   "credit.granted": "Kredi verildi",
   "credit.revoked": "Kredi geri alındı",
   "plan.created": "Plan eklendi",
@@ -134,6 +137,10 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
   model_id: { label: "Model", format: modelName },
   eval_set: { label: "Set", format: asWritten },
   system_prompt_version: { label: "Sistem promptu", format: asWritten },
+  reason: {
+    label: "Neden",
+    format: (reason: BlockReason) => BLOCK_REASONS[reason] ?? reason,
+  },
   max_cost: { label: "Üst sınır", format: usdText },
   decision_count: { label: "Karar sayısı", format: asWritten },
 };

@@ -770,6 +770,7 @@ Kuralım şu: yeni bir alanı önce gönderen servisi güncellerim, sonra okuyan
 | `billing.events` kuyruğuna `model.tried` bağlandı (#830) | `billing-worker` | `rabbitmq-setup` | Eski `billing-worker` bu olayı tanımaz, olay ölü mektup kuyruğuna düşer. |
 | Kredi oranı (`credits_per_usd`, #958) | `billing` | `web` ve `admin` | Yeni arayüz eski `billing`'den oranı alamaz, krediler okunmaz. Yalnızca `billing` yenilenmişken eski panelden kredi verilemez, istek `422` alır. |
 | Planlar ve ek paketler (#324) | `billing` | `admin` | Yeni panelin Abonelik paketleri sayfası uçları bulamaz ve paketlerin okunamadığını yazar. |
+| Üye engelleme (`blocked_at`, #368) | `account` ile `account-worker` | `admin` | Yeni panel eski `account`'tan bu alanı alamaz ve herkesi engelli gösterir. |
 
 `usage` bu alan olmadan gelen olayı da kabul eder, onun sırası önemli değildir. Yalnızca migration'ı servisten önce çalışmalıdır. Canlıya ilk çıkıştan sonra böyle bir değişiklik yaparsam bu tabloya bir satır eklerim.
 

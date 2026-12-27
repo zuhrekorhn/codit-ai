@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Alert } from "@codit/ui/components/alert";
 
 import { Entrance } from "@/app/entrance";
+import { BlockUser } from "@/components/block-user";
 import { Card } from "@/components/card";
 import { CreditBalance } from "@/components/credit-balance";
 import { CreditEntries } from "@/components/credit-entries";
@@ -15,10 +16,12 @@ import { Panel } from "@/components/panel";
 import { Badge } from "@/components/status-badge";
 import { addressOf } from "@/lib/address";
 import { loadAdmin } from "@/lib/admin";
+import { PENDING } from "@/lib/block-user";
 import { istanbulDay, rangeParams, readOptionalRange } from "@/lib/date-range";
 import { chosenIn, ENTRY_TYPES } from "@/lib/list-filters";
-import { dayText } from "@/lib/time-text";
+import { dayText, timeText } from "@/lib/time-text";
 import { loadCredits, loadUser } from "@/lib/user-account";
+import { isBlocked } from "@/lib/users";
 
 const LIST = "/kullanicilar";
 
@@ -63,20 +66,37 @@ export default async function Page({ params, searchParams }: PageProps<"/kullani
       current={LIST}
       back={{ href: LIST, name: "Kullanıcılar" }}
       title={user.display_name}
-      badge={isDeleted ? <Badge tone="muted">Hesabını sildi</Badge> : undefined}
+      badge={
+        isDeleted ? (
+          <Badge tone="muted">Hesabını sildi</Badge>
+        ) : isBlocked(user) ? (
+          <Badge tone="danger">Engelli</Badge>
+        ) : undefined
+      }
       // Hesabını silen üyeye kredi verilemez. Kredi okunamıyorsa verilmesi de denenmez.
       actions={
-        !isDeleted &&
-        credits.status === "ready" && (
-          <GrantCredits user={user} rate={credits.balance.credits_per_usd} />
+        !isDeleted && (
+          <>
+            {/* Yönetici kendini engelleyemez. */}
+            {user.user_id !== admin.userId && <BlockUser user={user} />}
+            {credits.status === "ready" && (
+              <GrantCredits user={user} rate={credits.balance.credits_per_usd} />
+            )}
+          </>
         )
       }
     >
+      {user.is_block_pending && !isDeleted && (
+        <Alert>
+          {`${isBlocked(user) ? "Üye engellendi" : "Engel kaldırıldı"} ama henüz uygulanmadı. ${PENDING}`}
+        </Alert>
+      )}
       <Card title="Hesap">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field name="E-posta">{emailText(user)}</Field>
           <Field name="Üyelik tarihi">{dayText(user.created_at)}</Field>
           <Field name="Kullanıcı kimliği">{user.user_id}</Field>
+          {isBlocked(user) && <Field name="Engellendi">{timeText(user.blocked_at!)}</Field>}
         </dl>
       </Card>
       {credits.status === "ready" ? (

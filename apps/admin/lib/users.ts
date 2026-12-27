@@ -15,6 +15,9 @@ export type UserPage = {
 };
 export type LoadedUsers = ({ status: "ready" } & UserPage) | { status: LoadFailure };
 
+// Hesabını silen üyenin engeli artık bir şey ifade etmez.
+export const isBlocked = (user: AdminUser) => user.blocked_at !== null && user.deleted_at === null;
+
 type Ask = { query?: string; cursor?: string; signal?: AbortSignal };
 
 // Arama metni e-posta olabilir. Bu yüzden adrese değil isteğin gövdesine yazılır.

@@ -8,7 +8,7 @@ import { Button } from "@codit/ui/components/button";
 
 import { dayText } from "@/lib/time-text";
 import { MIN_QUERY, useUserSearch } from "@/lib/use-user-search";
-import type { UserPage } from "@/lib/users";
+import { isBlocked, type UserPage } from "@/lib/users";
 
 import { FailureText } from "./failure";
 import { Badge } from "./status-badge";
@@ -112,6 +112,7 @@ function UserRow({ user }: { user: AdminUser }) {
           {user.display_name}
         </Link>
         {user.deleted_at !== null && <Badge tone="muted">Hesabını sildi</Badge>}
+        {isBlocked(user) && <Badge tone="danger">Engelli</Badge>}
         <p className="wrap-anywhere text-muted-foreground sm:hidden">{email}</p>
       </td>
       <td className="hidden wrap-anywhere sm:table-cell">{email}</td>

@@ -17,7 +17,8 @@ export type FieldErrors = { [field: string]: string };
 export type Outcome =
   { done: string } | { errors: FieldErrors } | { failure: Failure } | { unknown: string };
 
-type Props<Request> = {
+// Request boş olamaz, pencere isteğin gittiğini ondan anlar.
+type Props<Request extends NonNullable<unknown>> = {
   title: string;
   description?: string;
   submitText: string;
@@ -30,7 +31,7 @@ type Props<Request> = {
   children: (errors: FieldErrors) => ReactNode;
 };
 
-export function OperationDialog<Request>(props: Props<Request>) {
+export function OperationDialog<Request extends NonNullable<unknown>>(props: Props<Request>) {
   const router = useRouter();
   const submitRef = useRef<HTMLButtonElement>(null);
   const [isSending, setIsSending] = useState(false);

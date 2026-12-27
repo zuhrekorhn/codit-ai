@@ -1,4 +1,4 @@
-// Tarih seçici ve tek bir açılır kutu. Seçim adreste durur, bu yüzden liste baştan başlar.
+// Tarih seçici ve istenirse tek bir açılır kutu. Seçim adreste durur, bu yüzden liste baştan başlar.
 import { Alert } from "@codit/ui/components/alert";
 import { Button } from "@codit/ui/components/button";
 
@@ -15,7 +15,8 @@ type Props = {
   today: string;
   // null: tarih seçilmedi, bütün kayıtlar listeleniyor.
   chosen: ChosenRange | { error: string } | null;
-  choice: {
+  // Verilmezse yalnızca tarih seçilir.
+  choice?: {
     name: string;
     label: string;
     all: string;
@@ -29,7 +30,7 @@ type Props = {
 export function ListFilter({ href, hash = "", query, today, chosen, choice, kept = {} }: Props) {
   const range = chosen && "range" in chosen ? chosen : null;
   const dates = range ? rangeParams(range) : {};
-  const picked: Record<string, string> = choice.value ? { [choice.name]: choice.value } : {};
+  const picked: Record<string, string> = choice?.value ? { [choice.name]: choice.value } : {};
   return (
     <div className="flex flex-col gap-3">
       <RangePicker
@@ -41,15 +42,17 @@ export function ListFilter({ href, hash = "", query, today, chosen, choice, kept
         kept={{ ...kept, ...picked }}
         all={{ name: "Hepsi", isChosen: chosen === null }}
       />
-      <form action={`${href}${hash}`} className="flex flex-wrap items-end gap-3 text-sm">
-        {Object.entries({ ...kept, ...dates }).map(([name, value]) => (
-          <input key={name} type="hidden" name={name} value={value} />
-        ))}
-        <Choice {...choice} options={optionsOf(choice.options)} />
-        <Button type="submit" variant="outline">
-          Uygula
-        </Button>
-      </form>
+      {choice && (
+        <form action={`${href}${hash}`} className="flex flex-wrap items-end gap-3 text-sm">
+          {Object.entries({ ...kept, ...dates }).map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
+          ))}
+          <Choice {...choice} options={optionsOf(choice.options)} />
+          <Button type="submit" variant="outline">
+            Uygula
+          </Button>
+        </form>
+      )}
       {chosen && "error" in chosen && <Alert>{chosen.error}</Alert>}
     </div>
   );
