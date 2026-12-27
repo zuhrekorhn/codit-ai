@@ -1,54 +1,22 @@
 """Aylık planların yönetici uçları. Sözleşmesi contracts/openapi/billing.yaml."""
 
 import uuid
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import datetime
-from typing import Annotated, Any, Self
+from typing import Annotated, Self
 
 from codit_platform.auth import current_admin
-from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Depends
-from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, Field
 
 from billing_service.api.actor import CurrentActor
+from billing_service.api.offers import CONFLICT, NOT_FOUND, OfferContentBody, problems
 from billing_service.application.manage_offers import ManageOffers
-from billing_service.domain.credit_rate import CreditRateChangedError, CreditsPerUsd
-from billing_service.domain.offer import (
-    Feature,
-    Offer,
-    OfferChangedError,
-    OfferContent,
-    OfferLosesMoneyError,
-    OfferNameTakenError,
-    OfferNotFoundError,
-)
-
-_PROBLEMS: dict[type[Exception], tuple[int, str]] = {
-    OfferNotFoundError: (404, "not_found"),
-    OfferChangedError: (409, "plan_changed"),
-    OfferNameTakenError: (409, "plan_name_taken"),
-    CreditRateChangedError: (409, "credit_rate_changed"),
-    OfferLosesMoneyError: (422, "credits_exceed_price"),
-}
-_CONFLICT: dict[int | str, dict[str, Any]] = {
-    409: {"description": "Ad kullanılıyor ya da kayıt veya kredi oranı o sırada değişmiş."}
-}
-_NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Plan yok."}}
-
-# strict: 1.0 ya da "1" sayı sayılmaz. İkisi de en fazla 1.000 dolarlık.
-Price = Annotated[int, Field(strict=True, ge=1, le=100_000, json_schema_extra={"format": "int64"})]
-Millicredits = Annotated[
-    int, Field(strict=True, ge=1, le=1_000_000_000, json_schema_extra={"format": "int64"})
-]
+from billing_service.domain.credit_rate import CreditsPerUsd
+from billing_service.domain.offer import Feature, Offer, OfferContent
 
 
-class PlanContentBody(BaseModel):
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
-    price_usd_cents: Price
-    millicredits: Millicredits
+class PlanContentBody(OfferContentBody):
     features: Annotated[list[Feature], Field(max_length=1, json_schema_extra={"uniqueItems": True})]
-    is_active: Annotated[bool, Field(strict=True)]
 
     def content(self) -> OfferContent:
         return OfferContent(
@@ -102,16 +70,16 @@ def admin_plans_router(plans: ManageOffers) -> APIRouter:
         items = [PlanBody.of(offer) for offer in menu.offers]
         return PlanListBody(items=items, credits_per_usd=menu.credits_per_usd)
 
-    @router.post("", operation_id="adminCreatePlan", status_code=201, responses=_CONFLICT)
+    @router.post("", operation_id="adminCreatePlan", status_code=201, responses=CONFLICT)
     async def create_plan(actor: CurrentActor, body: NewPlanBody) -> PlanBody:
-        with _problems():
+        with problems("plan"):
             return PlanBody.of(await plans.add(actor, body.content(), body.credits_per_usd))
 
-    @router.put("/{plan_id}", operation_id="adminUpdatePlan", responses={**_NOT_FOUND, **_CONFLICT})
+    @router.put("/{plan_id}", operation_id="adminUpdatePlan", responses={**NOT_FOUND, **CONFLICT})
     async def update_plan(
         actor: CurrentActor, plan_id: uuid.UUID, body: PlanChangeBody
     ) -> PlanBody:
-        with _problems():
+        with problems("plan"):
             offer = await plans.change(
                 actor,
                 plan_id,
@@ -122,12 +90,3 @@ def admin_plans_router(plans: ManageOffers) -> APIRouter:
             return PlanBody.of(offer)
 
     return router
-
-
-@contextmanager
-def _problems() -> Iterator[None]:
-    try:
-        yield
-    except tuple(_PROBLEMS) as error:
-        status, code = _PROBLEMS[type(error)]
-        raise ProblemError(status, code) from None

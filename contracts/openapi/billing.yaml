@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: >
     Kredi, kredi rezervi ve günlük harcama freni. Veri modeli: services/billing/SCHEMA.md.
-    Ortak kurallar: README.md. Ek paket uçları #964, abonelik uçları #359 işinde eklenecek.
+    Ortak kurallar: README.md. Abonelik uçları #359 işinde eklenecek.
 
     Birimler:
     - cost ile biten alanlar USD mikro-cent'tir (1 dolar = 100.000.000). chat ve media-jobs
@@ -583,6 +583,69 @@ paths:
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
+  /v1/admin/billing/credit-packs:
+    get:
+      operationId: adminListCreditPacks
+      summary: Ek kredi paketleri (admin)
+      description: Ucuzdan pahalıya. Satışa kapalı paketler de gelir. Kuralları planlarla aynıdır.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Bütün ek paketler.
+          content: { application/json: { schema: { $ref: "#/components/schemas/CreditPackList" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+    post:
+      operationId: adminCreateCreditPack
+      summary: Ek paket ekler (admin)
+      description: >
+        Idempotency-Key istenmez. Ad benzersiz olduğu için aynı isteğin ikinci kez gelmesi 409
+        credit_pack_name_taken döner ve ikinci paket açılmaz.
+
+        Satışa açılan paketin kredisi fiyatından ucuza gelmelidir, yoksa 422 credits_exceed_price
+        döner. Satışa kapalı pakette buna bakılmaz. Vergi ve ödeme komisyonu bu hesapta yoktur.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NewCreditPack" } } }
+      responses:
+        "201":
+          description: Paket eklendi.
+          content: { application/json: { schema: { $ref: "#/components/schemas/CreditPack" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "409":
+          description: Ad kullanılıyor (credit_pack_name_taken) ya da kredi oranı o sırada değişmiş (credit_rate_changed).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/billing/credit-packs/{pack_id}:
+    put:
+      operationId: adminUpdateCreditPack
+      summary: Ek paketi değiştirir, satışa açar ya da kapatır (admin)
+      description: >
+        Bütün alanlar gönderilir. updated_at, yöneticinin gördüğü halindir. Paket o arada değiştiyse
+        409 credit_pack_changed döner ve hiçbir şey yazılmaz. Paket zaten istenen haldeyse 200 döner, tekrar
+        gelen istek bu yüzden hata almaz. Paket silinmez, is_active kapatılır. Satış kuralı paket
+        eklemedekiyle aynıdır.
+      security: [{ userBearer: [] }]
+      parameters:
+        - { name: pack_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreditPackChange" } } }
+      responses:
+        "200":
+          description: Paketin son hali.
+          content: { application/json: { schema: { $ref: "#/components/schemas/CreditPack" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Paket (credit_pack_changed) ya da kredi oranı (credit_rate_changed) o sırada değişmiş ya da ad kullanılıyor (credit_pack_name_taken).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
   /v1/admin/billing/audit-logs:
     get:
       operationId: adminListBillingAuditLogs
@@ -599,7 +662,7 @@ paths:
         - name: topic
           in: query
           required: false
-          description: credits verilen ve geri alınan krediler, hoş geldin kredisinin ayarı ve kredi oranı, plans aylık planlar, limits günlük sınırlardır.
+          description: credits verilen ve geri alınan krediler, hoş geldin kredisinin ayarı ve kredi oranı, plans aylık planlar ve ek paketler, limits günlük sınırlardır.
           schema: { type: string, enum: [credits, plans, limits] }
       responses:
         "200":
@@ -855,6 +918,57 @@ components:
       required: [items, credits_per_usd]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Plan" } }
+        credits_per_usd: { $ref: "#/components/schemas/CreditsPerUsd" }
+
+    CreditPackContent:
+      type: object
+      required: [name, price_usd_cents, millicredits, is_active]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 50, description: Üyenin gördüğü ad. Baştaki ve sondaki boşluk silinir. }
+        price_usd_cents:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100000
+          description: Fiyat, dolar cent. Üyenin ödeyeceği tutardır, vergi dahildir.
+        millicredits:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1000000000
+          description: Paketteki kredi. Süreli olup olmayacağı belli değil.
+        is_active: { type: boolean, description: Paket satışa açıksa true. Satış ödemeyle birlikte başlayacak. }
+
+    NewCreditPack:
+      allOf:
+        - $ref: "#/components/schemas/CreditPackContent"
+        - type: object
+          required: [credits_per_usd]
+          properties:
+            credits_per_usd: { $ref: "#/components/schemas/SeenCreditsPerUsd" }
+
+    CreditPackChange:
+      allOf:
+        - $ref: "#/components/schemas/NewCreditPack"
+        - type: object
+          required: [updated_at]
+          properties:
+            updated_at: { type: string, format: date-time, description: "Okunan paketin updated_at değeri. Olduğu gibi geri gönderilir, yuvarlanırsa 409 döner." }
+
+    CreditPack:
+      allOf:
+        - $ref: "#/components/schemas/CreditPackContent"
+        - type: object
+          required: [id, updated_at]
+          properties:
+            id: { type: string, format: uuid }
+            updated_at: { type: string, format: date-time }
+
+    CreditPackList:
+      type: object
+      required: [items, credits_per_usd]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/CreditPack" } }
         credits_per_usd: { $ref: "#/components/schemas/CreditsPerUsd" }
 
     SpendingLimits:

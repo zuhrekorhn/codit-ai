@@ -318,6 +318,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/billing/credit-packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ek kredi paketleri (admin)
+         * @description Ucuzdan pahalıya. Satışa kapalı paketler de gelir. Kuralları planlarla aynıdır.
+         */
+        get: operations["adminListCreditPacks"];
+        put?: never;
+        /**
+         * Ek paket ekler (admin)
+         * @description Idempotency-Key istenmez. Ad benzersiz olduğu için aynı isteğin ikinci kez gelmesi 409 credit_pack_name_taken döner ve ikinci paket açılmaz.
+         *     Satışa açılan paketin kredisi fiyatından ucuza gelmelidir, yoksa 422 credits_exceed_price döner. Satışa kapalı pakette buna bakılmaz. Vergi ve ödeme komisyonu bu hesapta yoktur.
+         */
+        post: operations["adminCreateCreditPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/billing/credit-packs/{pack_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ek paketi değiştirir, satışa açar ya da kapatır (admin)
+         * @description Bütün alanlar gönderilir. updated_at, yöneticinin gördüğü halindir. Paket o arada değiştiyse 409 credit_pack_changed döner ve hiçbir şey yazılmaz. Paket zaten istenen haldeyse 200 döner, tekrar gelen istek bu yüzden hata almaz. Paket silinmez, is_active kapatılır. Satış kuralı paket eklemedekiyle aynıdır.
+         */
+        put: operations["adminUpdateCreditPack"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/billing/audit-logs": {
         parameters: {
             query?: never;
@@ -543,6 +588,42 @@ export interface components {
         };
         PlanList: {
             items: components["schemas"]["Plan"][];
+            credits_per_usd: components["schemas"]["CreditsPerUsd"];
+        };
+        CreditPackContent: {
+            /** @description Üyenin gördüğü ad. Baştaki ve sondaki boşluk silinir. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Fiyat, dolar cent. Üyenin ödeyeceği tutardır, vergi dahildir.
+             */
+            price_usd_cents: number;
+            /**
+             * Format: int64
+             * @description Paketteki kredi. Süreli olup olmayacağı belli değil.
+             */
+            millicredits: number;
+            /** @description Paket satışa açıksa true. Satış ödemeyle birlikte başlayacak. */
+            is_active: boolean;
+        };
+        NewCreditPack: components["schemas"]["CreditPackContent"] & {
+            credits_per_usd: components["schemas"]["SeenCreditsPerUsd"];
+        };
+        CreditPackChange: components["schemas"]["NewCreditPack"] & {
+            /**
+             * Format: date-time
+             * @description Okunan paketin updated_at değeri. Olduğu gibi geri gönderilir, yuvarlanırsa 409 döner.
+             */
+            updated_at: string;
+        };
+        CreditPack: components["schemas"]["CreditPackContent"] & {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CreditPackList: {
+            items: components["schemas"]["CreditPack"][];
             credits_per_usd: components["schemas"]["CreditsPerUsd"];
         };
         SpendingLimits: {
@@ -1325,6 +1406,103 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
         };
     };
+    adminListCreditPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bütün ek paketler. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditPackList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminCreateCreditPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCreditPack"];
+            };
+        };
+        responses: {
+            /** @description Paket eklendi. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditPack"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Ad kullanılıyor (credit_pack_name_taken) ya da kredi oranı o sırada değişmiş (credit_rate_changed). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminUpdateCreditPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pack_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditPackChange"];
+            };
+        };
+        responses: {
+            /** @description Paketin son hali. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditPack"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Paket (credit_pack_changed) ya da kredi oranı (credit_rate_changed) o sırada değişmiş ya da ad kullanılıyor (credit_pack_name_taken). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     adminListBillingAuditLogs: {
         parameters: {
             query?: {
@@ -1335,7 +1513,7 @@ export interface operations {
                 from?: components["parameters"]["FromDay"];
                 /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
                 to?: components["parameters"]["ToDay"];
-                /** @description credits verilen ve geri alınan krediler, hoş geldin kredisinin ayarı ve kredi oranı, plans aylık planlar, limits günlük sınırlardır. */
+                /** @description credits verilen ve geri alınan krediler, hoş geldin kredisinin ayarı ve kredi oranı, plans aylık planlar ve ek paketler, limits günlük sınırlardır. */
                 topic?: "credits" | "plans" | "limits";
             };
             header?: never;

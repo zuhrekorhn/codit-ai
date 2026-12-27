@@ -277,6 +277,20 @@ plans = Table(
     CheckConstraint("features <@ ARRAY['image', 'video']", name="features"),
 )
 
+# Satılacak ek kredi paketleri. Kuralları planlarla aynıdır.
+credit_packs = Table(
+    "tbl_credit_packs",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True, server_default=func.uuidv7()),
+    Column("name", Text, nullable=False, unique=True),
+    Column("price_usd_cents", BigInteger, nullable=False),
+    Column("millicredits", BigInteger, nullable=False),
+    Column("is_active", Boolean, nullable=False),
+    _timestamp("created_at"),
+    _timestamp("updated_at"),
+    CheckConstraint("price_usd_cents > 0 AND millicredits > 0", name="positive"),
+)
+
 # Hoş geldin kredisinin ayarı. Tek satırlıktır, başlangıç değerini migration yazar.
 welcome_settings = Table(
     "tbl_welcome_settings",
