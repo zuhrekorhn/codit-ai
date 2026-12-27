@@ -27,6 +27,19 @@ Tablolarda adı geçen parçalar:
 
 **Bakılacak dosyalar:** [auth-routes.ts](../packages/bff/src/auth-routes.ts), [messages_tr.properties](../infra/keycloak/themes/codit/login/messages/messages_tr.properties), [open_profile.py](../services/account/account_service/application/open_profile.py)
 
+### Parolasını unutursa
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | Giriş sayfasında "Parolanı mı unuttun?" bağlantısına basar ve e-postasını yazar. | Keycloak o adreste bir hesap varsa e-posta gönderir. |
+| 2 | "Bu e-postayla bir hesap varsa birazdan sana bir bağlantı gelecek" yazısını görür. | Hesap olmasa da aynı yazı çıkar. Yoksa başkası bir adresin üye olup olmadığını buradan öğrenirdi. |
+| 3 | E-postadaki bağlantıyı açar ve yeni parolasını iki kez yazar. | Bağlantı 15 dakika geçerlidir ve bir kez kullanılır. |
+| 4 | Girişi tamamlanır. Bağlantıyı başka bir tarayıcıda açtıysa "Hesabın güncellendi" yazısını görür ve siteye dönüp giriş yapar. | "Diğer cihazlardan çıkış yap" kutusu işaretli gelir. İşareti kaldırmadıysa bütün eski oturumları kapanır. |
+
+E-postalar şimdilik yalnızca yerelde, Mailpit'te görünüyor. Gerçek adreslere alan adı alınınca gidecek (#329).
+
+**Bakılacak dosyalar:** [e-postanın metni](../infra/keycloak/themes/codit/email/messages/messages_tr.properties), [infra/README.md](../infra/README.md#giden-e-postalar)
+
 ## 2. Onay ekranı
 
 Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı eksikse görür. Örneğin sözleşmenin yeni sürümü yayımlanmıştır ya da hesabı, kutular kayıt formuna eklenmeden önce açılmıştır.
