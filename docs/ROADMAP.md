@@ -90,7 +90,7 @@ Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'
 | 4. adım | #16, #351, #352, #353, #354, #355, #356, #357 |
 | 5. adım | #344, #345, #346 |
 | 6. adım | #239, #240, #241, #242, #243, #250, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358, #412, #800, #804, #902, #903, #904, #933, #934, #937, #938, #939, #943, #944, #945, #946, #948 |
-| 7. adım | #305, #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452, #953, #954, #955, #958, #959, #960, #963, #964, #965, #966, #969, #972, #974, #975 |
+| 7. adım | #305, #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452, #953, #954, #955, #958, #959, #960, #963, #964, #965, #966, #969, #972, #974, #975, #978, #979, #980, #981, #986, #988 |
 | Sunucu hazır olunca | #326, #327, #328, #341, #342, #451 |
 | Alan adı belli olunca | #331 |
 | Diğer anahtarlar gelince | #244, #245, #246, #754 |
@@ -118,6 +118,7 @@ Yönetim panelde 18 menü istiyor. İçi boş menü açmayacağım, her menü ar
 | API istek kayıtları | 2. adım | Mesaj içeriği görünmez, yalnızca sayılar, süre ve hata |
 | Bildirimler ve alarmlar | Sunucu hazır olunca | Maliyet, hata oranı ve duran servis alarmları |
 | Güvenlik ve yetkiler | 7. adım | Yöneticiler sayfası (#305) |
+| Şikâyetler | **Bitti** | Yönetimin listesinde yoktu, içerik denetimi için ben ekledim (#368) |
 | İşlem geçmişi | **Bitti** | Her yeni servisin işlemleri kendi adımında eklenecek |
 
 ### Teknik özellikler
