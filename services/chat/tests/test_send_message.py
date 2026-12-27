@@ -16,7 +16,7 @@ from chat_service.adapters.conversation_summaries import SqlConversationSummarie
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.messages import SqlMessageReader
-from chat_service.adapters.tables import conversation_summaries, outbox
+from chat_service.adapters.tables import conversation_summaries, conversations, outbox
 from chat_service.application.answer_producer import (
     AnswerProducers,
     ProducerLimits,
@@ -58,6 +58,13 @@ from chat_service.domain.conversation import (
     Selection,
 )
 from chat_service.domain.history import ATTACHED_NOTE, Answer, AttachedImage, HistoryMessage
+from chat_service.domain.moderation import (
+    ALLOWED,
+    UNAVAILABLE,
+    ContentBlockedError,
+    ModerationVerdict,
+    SelfHarmBlockedError,
+)
 from chat_service.domain.owner import Guest, Member, Owner
 from chat_service.domain.route import NO_GUESS, Route, TaskGuess
 from chat_service.ports.answer_limit import AnswerLimitError
@@ -161,6 +168,18 @@ class FakeRouter:
 
 
 @dataclass
+class FakeModeration:
+    """İçerik denetiminin yerine geçer. Varsayılanı serbest."""
+
+    verdict: ModerationVerdict = ALLOWED
+    asked: list[str] = field(default_factory=list)
+
+    async def check(self, text: str) -> ModerationVerdict:
+        self.asked.append(text)
+        return self.verdict
+
+
+@dataclass
 class FakeCredits:
     """billing'in yerine geçer. Rezervler ve iptaller cevabın kimliğiyle tutulur."""
 
@@ -258,6 +277,7 @@ class App:
     ) -> None:
         self.model = FakeModel()
         self.router = FakeRouter()
+        self.moderation = FakeModeration()
         self.files = FakeFiles()
         self.credits = FakeCredits()
         self.allowance = FakeAllowance()
@@ -282,6 +302,7 @@ class App:
             self.producers,
             SummarizedHistory(stored, self.preparing, enabled=summaries),
             self.files,
+            self.moderation,
             lambda: NOW,
         )
 
@@ -1164,3 +1185,67 @@ async def test_yeniden_uretilen_cevapta_gorsel_de_gider(app: App) -> None:
     await _read(await app.regenerate(first.answer_id))
 
     assert app.model.requests[1].messages[-1].attached == tuple(images)
+
+
+# İçerik denetimi (#368). Çağrı kredi ayrılmadan ve hiçbir satır yazılmadan önce yapılır.
+BLOCKED = ModerationVerdict(is_allowed=False, topic="hate", is_unavailable=False)
+BLOCKED_SELF_HARM = ModerationVerdict(is_allowed=False, topic="self_harm", is_unavailable=False)
+
+
+async def test_denetime_takilan_istek_hicbir_sey_birakmadan_reddedilir(
+    app: App, engine: AsyncEngine
+) -> None:
+    app.moderation.verdict = BLOCKED
+
+    with pytest.raises(ContentBlockedError):
+        await app.start(text="Engellenecek bir şey")
+
+    # Kredi ayrılmadı, sohbet açılmadı, modele gidilmedi.
+    assert app.credits.reserved == {}
+    assert app.model.requests == []
+    async with engine.connect() as connection:
+        rows = (await connection.execute(select(conversations))).all()
+    assert rows == []
+
+
+async def test_kendine_zarar_konusunda_ayri_hata_doner(app: App) -> None:
+    """Arayüz yardım bilgisini bu koda bakarak gösteriyor."""
+    app.moderation.verdict = BLOCKED_SELF_HARM
+
+    with pytest.raises(SelfHarmBlockedError):
+        await app.start()
+
+
+async def test_denetime_yalnizca_son_soru_gider(app: App) -> None:
+    """Geçmiş gönderildiği anda denetlendi, her mesajda yeniden göndermek gecikmeyi büyütürdü."""
+    started = await app.start(text="Birinci soru")
+    await _read(started)
+
+    await _read(await app.add(started.conversation_id, text="İkinci soru"))
+
+    assert app.moderation.asked == ["Birinci soru", "İkinci soru"]
+
+
+async def test_yeniden_uretmede_de_denetim_calisir(app: App) -> None:
+    """Aynı metin modele yine gidiyor, denetimi atlamak kapıyı açık bırakırdı."""
+    first = await app.start(text="Soru")
+    await _read(first)
+    app.moderation.verdict = BLOCKED
+
+    with pytest.raises(ContentBlockedError):
+        await app.regenerate(first.answer_id)
+
+
+async def test_denetim_cevap_vermezse_metin_gecer(app: App) -> None:
+    app.moderation.verdict = UNAVAILABLE
+
+    assert await _read(await app.start()) == [TextChunk("Merhaba"), DONE]
+
+
+async def test_engellenen_misafirin_ucretsiz_hakki_yanmaz(app: App) -> None:
+    app.moderation.verdict = BLOCKED
+
+    with pytest.raises(ContentBlockedError):
+        await app.start(owner=GUEST)
+
+    assert app.allowance.used == []

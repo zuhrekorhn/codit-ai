@@ -71,6 +71,8 @@ class Upstream:
             200, json={"estimated_cost": 900, "max_output_tokens": 4096, "selection": SELECTION}
         )
         self.result: tuple[str, dict[str, Any]] = ("done", DONE)
+        # İçerik denetiminin cevabı (#368). Varsayılanı serbest.
+        self.moderation = Response(200, json={"is_allowed": True, "checked_topics": ["hate"]})
         self.searches: list[str] = []
         self.wanted_search: list[bool] = []
         self.paths: list[str] = []
@@ -92,8 +94,8 @@ class Upstream:
             return self._media_jobs(request.url.path)
         if request.url.host != "model":
             return Response(200, json={"access_token": "servis-token", "expires_in": 300})
-        if request.url.path.endswith("/route"):
-            return Response(200, json={"drawing": None})
+        if (asked := self._asked_before_answer(request.url.path)) is not None:
+            return asked
         self.paths.append(request.url.path)
         self.messages.append(json.loads(request.content or b"{}").get("messages"))
         self.authorization = request.headers.get("authorization")
@@ -112,6 +114,19 @@ class Upstream:
                 self.gate.set()
             return Response(self.cancel_status)
         return Response(200, content=self._stream())
+
+    def _asked_before_answer(self, path: str) -> Response | None:
+        """Cevap istenmeden önce model'e sorulan iki kontrol: yönlendirme ve içerik denetimi.
+
+        İkisi de paths ve messages listelerine girmiyor, testler oralarda cevabın kendi
+        isteklerini sayıyor.
+        """
+        if path.endswith("/route"):
+            return Response(200, json={"drawing": None})
+        if path == "/internal/moderation-checks":
+            # Aynı cevap nesnesi iki istekte kullanılamaz.
+            return Response(self.moderation.status_code, content=self.moderation.content)
+        return None
 
     def _billing(self, request: httpx2.Request) -> Response:
         self.reservations.append((request.url.path, json.loads(request.content)))
@@ -818,3 +833,28 @@ async def test_gorsel_okuyamayan_model_422_alir(client: AsyncClient, upstream: U
     response = await client.post(CONVERSATIONS, json=_with_image(file_id), headers=_key())
 
     assert (response.status_code, response.json()["code"]) == (422, "model_cannot_see_images")
+
+
+@pytest.mark.parametrize(
+    ("topic", "code"),
+    [("hate", "content_blocked"), ("self_harm", "content_blocked_self_harm")],
+)
+async def test_denetime_takilan_istek_reddedilir(
+    client: AsyncClient, upstream: Upstream, topic: str, code: str
+) -> None:
+    body = {"is_allowed": False, "topic": topic, "checked_topics": ["hate", "self_harm"]}
+    upstream.moderation = Response(200, json=body)
+
+    response = await client.post(CONVERSATIONS, json=HELLO, headers=_key())
+
+    assert (response.status_code, response.json()["code"]) == (422, code)
+    # Kullanıcıya hangi konuya takıldığı söylenmiyor.
+    assert topic not in response.text or code.endswith(topic)
+
+
+async def test_denetim_cevap_vermezse_istek_gecer(client: AsyncClient, upstream: Upstream) -> None:
+    upstream.moderation = Response(503)
+
+    response = await client.post(CONVERSATIONS, json=HELLO, headers=_key())
+
+    assert response.status_code == 200

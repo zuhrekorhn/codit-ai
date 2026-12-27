@@ -358,7 +358,7 @@ Bu akışta Ayşe sıradan bir üye, isteği denetime takılıyor.
 
 **Misafirde:** Aynı akış işler, tek farkı ücretsiz hakkının düşmediğini okumasıdır. Denetim hak düşmeden önce çalışır.
 
-**Görsel eklediyse ve denetim cevap vermiyorsa:** Mesajı gönderilmez ve görseli denetleyemediğimizi okur. Görseli kaldırıp mesajını gönderebilir ya da biraz sonra yeniden deneyebilir. Metin isteği bu durumda geçer.
+**Görsel eklediyse ve denetim cevap vermiyorsa:** Görselin dosyası `media-jobs`'ta durduğu için onu `checkFiles` denetler. Mesajı gönderilmez ve görseli denetleyemediğimizi okur. Görseli kaldırıp mesajını gönderebilir ya da biraz sonra yeniden deneyebilir. Metin isteği bu durumda geçer.
 
 **Bilinen eksikler:** Ayşe itiraz edemez, itiraz adresi henüz yok. Mesajın metni saklanmadığı için yanlış engellendiğini söylerse isteği sonradan incelenemez; itiraz kanalı açılınca metnin kopyasını kendisi iletecek.
 
