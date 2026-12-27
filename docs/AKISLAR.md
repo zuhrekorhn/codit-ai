@@ -56,6 +56,8 @@ Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı e
 
 **Kredisi azaldıysa:** Cevap kalan krediye göre kısa tutulur ve sonunda bunun nedeni yazar. Kredi kısa bir cevaba da yetmiyorsa yazı kutusunun üstünde ne yapabileceğini söyleyen bir kart çıkar. Yazdığı soru kutuda durur. Cevap hata verirse kredisi düşmez.
 
+**Kredi oranı değiştiyse:** Yönetici 1 doların kaç kredi olduğunu değiştirince Ayşe'nin kredisi de mesajların tuttuğu kredi de aynı oranda değişir. Yapabileceği iş aynı kalır. Açık duran sayfa yeni sayıyı, Ayşe sekmeye dönünce ya da bir cevap bitince gösterir.
+
 **Hiç kredisi yoksa:** Yönetici hoş geldin kredisini kapattıysa yeni üye kredisiz başlar. Kredisi biten üye gibi o da kartta kullanılabilir kredisi olmadığını okur. Paket satışı açılınca kartta paketlere götüren bir düğme olacak (#361).
 
 **Günlük harcama sınırı dolduysa:** Aynı yerde bir kart çıkar. Sınır dolduysa kart yarın denemesini, sistem o an yoğunsa biraz beklemesini söyler. Ayşe'nin ilk mesajı ücretsiz kullanım için fazla uzunsa kart mesajı kısaltmasını önerir. Önceki mesajları olan bir sohbette ise sohbetin uzadığını söyler ve yeni sohbette yazmasını önerir.

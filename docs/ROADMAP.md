@@ -90,7 +90,7 @@ Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'
 | 4. adım | #16, #351, #352, #353, #354, #355, #356, #357 |
 | 5. adım | #344, #345, #346 |
 | 6. adım | #239, #240, #241, #242, #243, #250, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358, #412, #800, #804, #902, #903, #904, #933, #934, #937, #938, #939, #943, #944, #945, #946, #948 |
-| 7. adım | #305, #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452, #953, #954, #955 |
+| 7. adım | #305, #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452, #953, #954, #955, #958, #959, #960 |
 | Sunucu hazır olunca | #326, #327, #328, #341, #342, #451 |
 | Alan adı belli olunca | #331 |
 | Diğer anahtarlar gelince | #244, #245, #246, #754 |
@@ -140,9 +140,9 @@ Yönetimin gönderdiği dokuz özelliğin bugünkü durumu ve yeri:
 
 - **Token**, modelin okuduğu ve yazdığı metnin ölçüsü. Sayısını her cevapta sağlayıcı bildiriyor.
 - **Dolar**, o token'lar için sağlayıcıya ödediğim tutar. Token sayısını modelin fiyatıyla çarparak buluyorum.
-- **Kredi**, kullanıcının gördüğü birim. Dolar tutarını sabit bir oranla krediye çeviriyorum.
+- **Kredi**, kullanıcının gördüğü birim. Dolar tutarını tek bir oranla krediye çeviriyorum. Oran panelden değişiyor (#958).
 
-Sağlayıcının fiyatı değişince panelden o modele yeni fiyat ekleyeceğim. Kredi birimi ve planlar aynı kalacak, yalnızca o modelin mesajı daha az ya da daha çok kredi tutacak. Eski kayıtlar değişmeyecek, çünkü her kullanım kaydı kendi günündeki fiyatı taşıyor. Sağlayıcının faturasını göremediğim için kendi toplamımı LiteLLM'in hesapladığı maliyetle karşılaştıracağım.
+Sağlayıcının fiyatı değişince panelden o modele yeni fiyat ekleyeceğim. Kredi oranı ve planlar aynı kalacak, yalnızca o modelin mesajı daha az ya da daha çok kredi tutacak. Eski kayıtlar değişmeyecek, çünkü her kullanım kaydı kendi günündeki fiyatı taşıyor. Sağlayıcının faturasını göremediğim için kendi toplamımı LiteLLM'in hesapladığı maliyetle karşılaştıracağım.
 
 ### Bu sıra için verdiğim kararlar
 
@@ -160,7 +160,7 @@ Başlangıç değerlerini rakiplerin planlarına bakarak seçtim. Yönetim ürü
 
 | Konu | Başlangıç değeri |
 |---|---|
-| Kredi birimi | 1 kredi, bize 0,001 dolara mal olan kullanım. 1.000 kredi 1 dolarlık kullanım demek |
+| Kredi oranı | 1 dolarlık kullanım 1.000 kredi. Panelden değişiyor (#958). Bu tablodaki kredi sayıları bu orana göre |
 | Temel plan | Ayda 10 dolar, 6.000 kredi |
 | Pro plan | Ayda 20 dolar, 13.000 kredi ve görsel üretimi |
 | Ek paket | 10 dolar, 6.000 kredi |
@@ -172,7 +172,7 @@ Başlangıç değerlerini rakiplerin planlarına bakarak seçtim. Yönetim ürü
 | Sınavın harcama sınırı | 10 dolar. Betik bu sınıra gelince kendiliğinden duracak |
 | Varsayılan model ve misafirin modeli | `gpt-6.1-terra`, `low` düşünme ayarıyla. Yedeği Luna. Luna'yı açık farkla geçti. Sol okumada 11 soru öndeydi ama 12 soruluk sınırı geçemedi, üstelik daha pahalı |
 
-Kredinin tamamı harcansa da planın fiyatı model maliyetini karşılıyor. Sunucu gideri bu hesapta yok. Hesapta fiyatın içinden yüzde 20 KDV'yi düştüm, oranı ve ödeme komisyonunu ödeme adımından önce muhasebeciyle netleştireceğim. Plan fiyatları, kredi miktarları ve günlük fren panelden değişecek. Kredi birimi ise sabit kalacak, çünkü değişirse kullanıcıların elindeki kredinin değeri de değişir.
+Kredinin tamamı harcansa da planın fiyatı model maliyetini karşılıyor. Sunucu gideri bu hesapta yok. Hesapta fiyatın içinden yüzde 20 KDV'yi düştüm, oranı ve ödeme komisyonunu ödeme adımından önce muhasebeciyle netleştireceğim. Plan fiyatları, kredi miktarları ve günlük fren panelden değişecek. Kredi oranı da panelden değişiyor. Defter sabit birimde kaldığı için oran yalnızca ekrandaki sayıyı değiştiriyor, kullanıcıların elindeki kredinin değeri aynı kalıyor.
 
 ## Sprint takvimi
 
