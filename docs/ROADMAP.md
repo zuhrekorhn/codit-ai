@@ -114,21 +114,25 @@ Bu işler şirket içi teslimi bekletmiyor. Halka açılmaya karar verilince sı
 
 **Açılış.** Gerçek Turnstile anahtarı ve yeni misafir sınırları (#331), içerik denetimindeki itiraz adresi (#368), e-postayla gelen veri talebi (#990), kullanıcının verisini ekrandan indirmesi (#330), OpenAI sınırını gerçek modelle ölçme (#452, ücretli, onay isteyeceğim), birden çok sunucu (#451) ve canlıya çıkış (#371).
 
-### Önceki adımların işleri
+### Adımların işleri
 
-İşler GitHub'da ayrı ayrı açık ve fazların üst issue'larına (#48–#54) bağlı. Ayrıntıları ve bitti ölçütleri kendi içlerinde yazıyor.
+Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'larına (#48–#54) bağlı, ayrıntıları ve bitti ölçütleri kendi içlerinde yazıyor. Koyu yazılıp ⬜ ile işaretlenen işler açık, diğerleri kapandı. 7. adımın açık işlerinin sırası yukarıdaki üç bölümde duruyor.
 
-| Adım | Durum | Açık kalan |
+| Adım | Durum | İşler |
 |---|---|---|
-| 1. adım — ChatGPT'yi kaliteli çalıştırmak | ✅ 6/6 bitti | — |
-| 2. adım — Harcamayı panelde görmek | ✅ 21/22 bitti | #15 `usage` sözleşmesi, son raporlarla kapanacak |
-| 3. adım — Kredinin çekirdeği | ✅ 9/10 bitti | #14 `billing` sözleşmesi, ödeme tablolarıyla kapanacak |
-| 4. adım — OpenAI ile görsel üretimi | ✅ 7/8 bitti | #16 `media-jobs` sözleşmesi, video gelince kapanacak |
-| 5. adım — Sistem promptları ve web araması | ✅ 3/3 bitti | — |
-| 6. adım — Panelin kalanı ve daha akıllı sohbet | 🔄 30/33 bitti | #334 maliyet sayfasının fatura karşılaştırması, #349 otomatik seçimin zorluk kuralı, #903 bir sağlayıcıya birden çok anahtar |
-| 7. adım — Paketler, ödeme ve teslim | 🔄 21/43 bitti | Yukarıdaki üç bölümde |
+| 1. adım — ChatGPT'yi kaliteli çalıştırmak | ✅ 6/6 bitti | #247, #249, #311, #312, #313, #314 |
+| 2. adım — Harcamayı panelde görmek | 🔄 21/22 bitti | **#15** ⬜, #315, #333, #350, #400, #401, #402, #403, #404, #405, #406, #407, #415, #416, #418, #420, #426, #429, #430, #431, #432, #433 |
+| 3. adım — Kredinin çekirdeği | 🔄 9/10 bitti | **#14** ⬜, #316, #317, #318, #319, #320, #321, #322, #323, #325 |
+| 4. adım — OpenAI ile görsel üretimi | 🔄 7/8 bitti | **#16** ⬜, #351, #352, #353, #354, #355, #356, #357 |
+| 5. adım — Sistem promptları ve web araması | ✅ 3/3 bitti | #344, #345, #346 |
+| 6. adım — Panelin kalanı ve daha akıllı sohbet | 🔄 30/33 bitti | #239, #240, #241, #242, #243, #250, **#334** ⬜, #335, #336, #337, #338, #339, #340, #347, #348, **#349** ⬜, #358, #412, #800, #804, #902, **#903** ⬜, #904, #933, #934, #937, #938, #939, #943, #944, #945, #946, #948 |
+| 7. adım — Paketler, teslim ve yayın | 🔄 22/47 bitti | **#305** ⬜, **#306** ⬜, **#324** ⬜, **#329** ⬜, **#332** ⬜, **#341** ⬜, **#343** ⬜, **#359** ⬜, **#360** ⬜, **#361** ⬜, **#362** ⬜, **#363** ⬜, **#364** ⬜, **#365** ⬜, **#366** ⬜, **#367** ⬜, **#368** ⬜, **#369** ⬜, **#370** ⬜, **#371** ⬜, **#452** ⬜, #953, #954, #955, #958, #959, #960, #963, #964, #965, **#966** ⬜, #969, #972, #974, #975, #978, #979, #980, #981, #986, #988, **#990** ⬜, #991, #992, #993, **#997** ⬜, **#998** ⬜ |
+| Sunucu hazır olunca | ⬜ Bekliyor | **#326** ⬜, **#327** ⬜, **#328** ⬜, **#342** ⬜, **#451** ⬜ |
+| Alan adı belli olunca | ⬜ Bekliyor | **#331** ⬜ |
+| Diğer anahtarlar gelince | ⬜ Bekliyor | **#244** ⬜, **#245** ⬜, **#246** ⬜, #754 |
+| Yayından sonra | ⬜ Bekliyor | **#330** ⬜ |
 
-Sözleşme issue'ları (#14, #15, #16) bilerek açık duruyor. Her birinin son maddesi o servisin kalan uçlarını bekliyor.
+Sözleşme issue'ları (#14, #15, #16) bilerek açık duruyor. Her birinin son maddesi o servisin kalan uçlarını bekliyor. Sistem sağlığı sayfasını (#341) sunucu listesinden çıkarıp sunucudan önceki işlere aldım, yerelde yazabiliyorum. İlk Claude modelinin hazırlığını (#754) da anahtarı beklemeden sahte sağlayıcıyla yazdım.
 
 ### Dışarıdan bir şey bekleyen işler
 
