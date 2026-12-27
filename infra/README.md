@@ -766,6 +766,7 @@ Kuralım şu: yeni bir alanı önce gönderen servisi güncellerim, sonra okuyan
 | `system_prompt_version` (#169) | `model` | `chat`, `chat-worker` | Yeni `chat`, eski `model`'in son olayını okuyamaz. Cevaplar `interrupted` hatasıyla biter. |
 | `model.tried` olayında `latency_ms` boş olabilir (#407) | `usage-worker` | `model` | Eski `usage-worker` yarıda kalan denemenin olayını işleyemez, olay ölü mektup kuyruğuna düşer. |
 | Mesaj olaylarında `fallback_from_cost` (#754) | `usage` migration'ı, `usage-worker` | `chat` ile `chat-worker`, en son `model` | Hata çıkmaz. Yedeğe geçilen istekte iki modelin tutarı da cevabı veren modele yazılır ve sonradan ayrılamaz. |
+| Şikâyet listesi (#980) | `chat` | `admin` | Yeni panelin Şikâyetler sayfası uçları bulamaz ve şikâyetlerin okunamadığını yazar. |
 | Cevabı şikâyet etme (#978) | `chat` migration'ı, `chat-worker` | `chat`, sonra `web` | Eski `chat-worker` şikâyeti olan sohbeti kalıcı silemez. Yenilenince kaldığı yerden siler. |
 | `billing.events` kuyruğuna `model.tried` bağlandı (#830) | `billing-worker` | `rabbitmq-setup` | Eski `billing-worker` bu olayı tanımaz, olay ölü mektup kuyruğuna düşer. |
 | Kredi oranı (`credits_per_usd`, #958) | `billing` | `web` ve `admin` | Yeni arayüz eski `billing`'den oranı alamaz, krediler okunmaz. Yalnızca `billing` yenilenmişken eski panelden kredi verilemez, istek `422` alır. |

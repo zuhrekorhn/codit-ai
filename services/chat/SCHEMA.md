@@ -85,6 +85,7 @@ erDiagram
         bytea note_encrypted "NULL: not yok"
         text note_key_id FK "NULL: not yok"
         timestamptz created_at
+        timestamptz reviewed_at "NULL: bakılmadı"
     }
     tbl_message_media_files {
         uuid message_id PK, FK
@@ -133,7 +134,7 @@ erDiagram
     }
 ```
 
-`tbl_idempotency_keys`, `tbl_outbox`, `tbl_processed_events`, `tbl_deleted_accounts` ve `tbl_data_keys` iş tablosu değil, altyapı tablosudur. Hiçbiri iş tablolarını yabancı anahtarla göstermez. `tbl_data_keys`'i ise şifreli sütunların anahtar kimlikleri gösterir.
+`tbl_idempotency_keys`, `tbl_audit_logs`, `tbl_outbox`, `tbl_processed_events`, `tbl_deleted_accounts` ve `tbl_data_keys` iş tablosu değil, altyapı tablosudur. Hiçbiri iş tablolarını yabancı anahtarla göstermez. `tbl_data_keys`'i ise şifreli sütunların anahtar kimlikleri gösterir.
 
 ## Tablolar
 
@@ -317,6 +318,7 @@ Kullanıcının şikâyet ettiği cevaplar (#978). Şikâyet, mesajın metnini k
 | `note_encrypted` | bytea | evet | Kullanıcının notu, şifreli. En çok 1.000 karakter. |
 | `note_key_id` | text | evet | FK → `tbl_data_keys.id`. Notla birlikte dolar (CHECK). |
 | `created_at` | timestamptz | hayır | Şikâyetin zamanı. |
+| `reviewed_at` | timestamptz | evet | Bir yöneticinin şikâyete baktığı zaman. Kimin baktığı `tbl_audit_logs`'ta yazar. |
 
 - Şikâyet geri alınmaz ve değişmez. İkinci istek gelirse ilk kayıt kalır.
 - `other` seçilince not zorunludur. Bu kuralı tablo değil kod denetler.
@@ -361,6 +363,10 @@ Kurallar:
 - Birincil anahtar `(scope_id, key)`. Farklı çalışma alanlarının anahtarları çakışmaz.
 - Satır, kullanıcı mesajı ve cevabın `pending` satırıyla aynı transaction içinde yazılır (bkz. `tbl_messages` → ayrıntılı sıra).
 - Aynı anahtar tekrar gelirse `message_id`'deki mesajın durumuna bakılır: `pending` ya da `streaming` ise `409 request_in_progress` (gövdede `message_id`), bitmişse mesajın son hali JSON olarak döner.
+
+### `tbl_audit_logs` — yönetici işlemleri
+
+Bir yönetici şikâyeti "bakıldı" diye işaretleyince, aynı transaction'da buraya bir satır yazılır (#980). Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Satırda kullanıcının notu yoktur, yalnızca şikâyet edilen mesajın kimliği vardır. Sohbet silinince bu satır kalır.
 
 ### `tbl_outbox` — giden olaylar
 
@@ -409,6 +415,7 @@ Index'ler, ekranın sık sorduğu sorular için açılır:
 | `tbl_conversations (trial_session_id)`, yalnızca `trial_session_id IS NOT NULL` olanlar | "Bu ziyaretçinin sohbeti hangisi?" ve üyelik sonrası bağlama |
 | `tbl_messages (conversation_id, seq)` (UNIQUE kuralı bunu zaten sağlar) | "Bu sohbetin mesajlarını sırayla getir" |
 | `tbl_messages (created_at)`, yalnızca `status IN ('pending', 'streaming')` olanlar | "Süresi geçtiği hâlde hâlâ yazılıyor görünen mesaj var mı?" (bekçi görev). Bu durumdaki mesaj az olduğu için index küçük kalır. |
+| `tbl_message_reports (created_at, message_id)` | "Panelde en son gelen şikâyetler hangileri?" |
 | `tbl_outbox (next_attempt_at)`, yalnızca `published_at IS NULL` olanlar | "Gönderilme sırası gelmiş olaylar hangileri?" |
 
 ## Temizlik

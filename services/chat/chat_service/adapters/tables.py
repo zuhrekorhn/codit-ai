@@ -6,6 +6,7 @@ Alembic yeni bir migration yazarken bu tanımlarla veritabanını karşılaştı
 
 from datetime import datetime
 
+from codit_platform.audit import audit_logs_table
 from codit_platform.consumer import processed_events_table
 from codit_platform.db import NAMING_CONVENTION
 from codit_platform.deleted_accounts import deleted_accounts_table
@@ -249,7 +250,10 @@ message_reports = Table(
         "reason IN ('inaccurate', 'harmful', 'offensive', 'illegal', 'refused', 'other')",
         name="reason",
     ),
+    # Bir yönetici ne zaman baktı. Kimin baktığı tbl_audit_logs'tadır.
+    Column("reviewed_at", DateTime(timezone=True)),
     CheckConstraint("(note_encrypted IS NULL) = (note_key_id IS NULL)", name="note"),
+    Index(None, "created_at", "message_id"),
 )
 
 # Görsel cevabının dosyaları (ADR 0015). Dosya numarası içerik değildir, şifresiz durur. Böylece
@@ -285,6 +289,9 @@ idempotency_keys = Table(
     Column("message_id", UUID(as_uuid=True), nullable=False),
     _timestamp("created_at"),
 )
+
+# Yönetici işlemlerinin kaydı (ADR 0008). Tanımı libs/platform'da.
+audit_logs = audit_logs_table(metadata)
 
 # Giden olaylar (message.completed, message.failed). Tanımı libs/platform'da,
 # bütün servislerde aynı. Olayı iş verisiyle aynı transaction'da write_event yazar.
