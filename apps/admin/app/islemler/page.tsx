@@ -13,7 +13,7 @@ import { Panel } from "@/components/panel";
 import { Tabs } from "@/components/tabs";
 import { addressOf } from "@/lib/address";
 import { loadAdmin } from "@/lib/admin";
-import { loadAuditLogs, loadOwners, type Targets } from "@/lib/audit-logs";
+import { loadAuditLogs, loadBillingTargets, type Targets } from "@/lib/audit-logs";
 import type { gatewayClient } from "@/lib/bff";
 import { loadCreditRate } from "@/lib/credit-rate";
 import { istanbulDay, rangeParams, readOptionalRange } from "@/lib/date-range";
@@ -45,7 +45,7 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
         current={tabHref}
         items={[
           { href: HREF, name: "Modeller, kurallar ve promptlar" },
-          { href: CREDITS_HREF, name: "Krediler ve sınırlar" },
+          { href: CREDITS_HREF, name: "Krediler, paketler ve sınırlar" },
         ]}
       />
       <ListFilter
@@ -103,7 +103,7 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
     );
   }
   const [targets, rate] = await Promise.all([
-    modelsLoading ?? loadOwners(admin.client, loaded.logs),
+    modelsLoading ?? loadBillingTargets(admin.client, loaded.logs),
     isBilling ? loadCreditRate(admin.client) : null,
   ]);
   const isFiltered = Object.keys(filters).length > 0;

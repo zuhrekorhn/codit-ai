@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Menu,
+  Package,
   Plug,
   ScrollText,
   Users,
@@ -37,6 +38,7 @@ export type PageHref =
   | "/kullanicilar"
   | "/maliyet"
   | "/limitler"
+  | "/paketler"
   | "/istekler"
   | "/islemler";
 
@@ -66,6 +68,7 @@ const GROUPS: { title: string; pages: Page[] }[] = [
     title: "Ticari yönetim",
     pages: [
       { href: "/kullanicilar", name: "Kullanıcılar", icon: Users },
+      { href: "/paketler", name: "Abonelik paketleri", icon: Package },
       { href: "/maliyet", name: "Maliyet", icon: CircleDollarSign },
       { href: "/limitler", name: "Kota ve limitler", icon: Gauge },
     ],

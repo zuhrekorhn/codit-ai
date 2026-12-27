@@ -11,7 +11,7 @@ import { failureOf, TIMEOUT_MS } from "./failure";
 
 // Servis tek seferde 10 dolarlıktan fazlasını kabul etmez (billing.yaml).
 const MAX_USD = 10;
-export const maxCredits = (rate: number) => MAX_USD * rate;
+export const maxCredits = (rate: number, maxUsd = MAX_USD) => maxUsd * rate;
 export const NOTE_MAX_LENGTH = 500;
 
 const FAILED = {
@@ -31,15 +31,15 @@ export type Grant = {
 };
 
 // "1.000" Türkçede bindir. Noktanın yanlış yerde durduğu sayı kabul edilmez.
-export function wholeCredits(text: string, rate: number): number | null {
+export function wholeCredits(text: string, rate: number, maxUsd?: number): number | null {
   const typed = text.trim();
   if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(typed)) return null;
   const credits = Number(typed.replaceAll(".", ""));
-  return credits >= 1 && credits <= maxCredits(rate) ? credits : null;
+  return credits >= 1 && credits <= maxCredits(rate, maxUsd) ? credits : null;
 }
 
-export const rangeText = (rate: number) =>
-  `1 ile ${maxCredits(rate).toLocaleString("tr")} arasında bir tam sayı`;
+export const rangeText = (rate: number, maxUsd?: number) =>
+  `1 ile ${maxCredits(rate, maxUsd).toLocaleString("tr")} arasında bir tam sayı`;
 
 export function costText(credits: number, rate: number) {
   const digits = { minimumFractionDigits: 2, maximumFractionDigits: 4 };

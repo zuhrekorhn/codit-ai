@@ -172,7 +172,15 @@ Başlangıç değerlerini rakiplerin planlarına bakarak seçtim. Yönetim ürü
 | Sınavın harcama sınırı | 10 dolar. Betik bu sınıra gelince kendiliğinden duracak |
 | Varsayılan model ve misafirin modeli | `gpt-6.1-terra`, `low` düşünme ayarıyla. Yedeği Luna. Luna'yı açık farkla geçti. Sol okumada 11 soru öndeydi ama 12 soruluk sınırı geçemedi, üstelik daha pahalı |
 
-Kredinin tamamı harcansa da planın fiyatı model maliyetini karşılıyor. Sunucu gideri bu hesapta yok. Hesapta fiyatın içinden yüzde 20 KDV'yi düştüm, oranı ve ödeme komisyonunu ödeme adımından önce muhasebeciyle netleştireceğim. Plan fiyatları, kredi miktarları ve günlük fren panelden değişecek. Kredi oranı da panelden değişiyor. Defter sabit birimde kaldığı için oran yalnızca ekrandaki sayıyı değiştiriyor, kullanıcıların elindeki kredinin değeri aynı kalıyor.
+Fiyat tablosu taslağını yüzde 20 KDV ve ödeme komisyonuyla yeniden hesapladım. Fiyatların KDV dahil olduğunu, komisyonun da yüzde 2,5 ile 5 arasında kalacağını varsaydım. Üye kredisinin tamamını harcarsa bize kalan tutar şöyle:
+
+| Paket | Fiyat | KDV'den sonra | En fazla model maliyeti | Bize kalan |
+|---|---|---|---|---|
+| Temel | 10 dolar | 8,33 dolar | 6 dolar | 1,83 ile 2,08 dolar |
+| Pro | 20 dolar | 16,67 dolar | 13 dolar | 2,67 ile 3,17 dolar |
+| Ek paket | 10 dolar | 8,33 dolar | 6 dolar | 1,83 ile 2,08 dolar |
+
+Sunucu gideri bu hesapta yok. KDV oranını ve komisyonu ödeme adımından önce muhasebeciyle netleştireceğim. Panel, girilen fiyattan bize kalan tutarı kendisi hesaplıyor ve zarar varsa uyarıyor. Plan fiyatları, kredi miktarları ve günlük fren panelden değişiyor. Kredi oranı da panelden değişiyor. Defter sabit birimde kaldığı için oran yalnızca ekrandaki sayıyı değiştiriyor, kullanıcıların elindeki kredinin değeri aynı kalıyor.
 
 ## Sprint takvimi
 
