@@ -20,7 +20,8 @@ class FileEvalSets:
 
     @cached_property
     def _sets(self) -> tuple[EvalSet, ...]:
-        return tuple(_read(path.parent) for path in sorted(self._folder.glob("*/set.json")))
+        """Yalnızca modele sorulan setler. Klasörde başka setler de var (ör. moderation-v1)."""
+        return tuple(_read(path.parent) for path in sorted(self._folder.glob("*/questions.jsonl")))
 
 
 def _read(folder: Path) -> EvalSet:

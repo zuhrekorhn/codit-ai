@@ -81,7 +81,7 @@ Sunucu gelmeden yerelde bitirebileceğim işler. **9 işten 1'i bitti, 1'i sür�
 | Sıra | İş | Durum |
 |---|---|---|
 | 1 | #329 E-posta doğrulama ve hoş geldin kredisinin sırası | ✅ Bitti (#991, #992, #993). Gerçek e-posta sağlayıcısı 8. adımda |
-| 2 | #368 İçerik denetimi ve panel ayarları | 🔄 Sürüyor. Ölçümü ve planı bitti, altı PR'ı yazılacak. İtiraz adresi rafta |
+| 2 | #368 İçerik denetimi ve panel ayarları | 🔄 Sürüyor. Ölçümü, planı ve ilk PR'ı (soru seti, eşik ölçümü) bitti, beş PR kaldı. İtiraz adresi rafta |
 | 3 | #997 Üyelik ve misafir sınırlarını panelden ayarlamak | ⬜ Bekliyor. #966 da bu işin içinde |
 | 4 | #306 Yöneticiler için iki adımlı giriş | ⬜ Bekliyor |
 | 5 | #305 Yöneticiler sayfası ve #341 Sistem sağlığı sayfası | ⬜ Bekliyor. İkisi de yerelde yazılabiliyor, bu yüzden öne aldım |
