@@ -139,6 +139,15 @@ test("silinen hesap etiketiyle görünür", async () => {
   expect(screen.getByText("Hesabını sildi")).toBeDefined();
 });
 
+test("engelli üye etiketiyle görünür, hesabı silinmişse yalnızca silindiği yazar", async () => {
+  const blocked = { blocked_at: "2026-12-27T06:00:00Z" };
+  const deleted = { user_id: "u2", deleted_at: "2026-12-28T06:00:00Z" };
+  await open(() => Response.json(userPage([user(blocked), user({ ...blocked, ...deleted })])));
+
+  expect(screen.getAllByText("Engelli")).toHaveLength(1);
+  expect(screen.getAllByText("Hesabını sildi")).toHaveLength(1);
+});
+
 test("arama yapılamazsa eski liste kalır, oturum bittiyse giriş bağlantısı çıkar", async () => {
   await open(({ query }) =>
     query

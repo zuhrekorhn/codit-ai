@@ -1,4 +1,4 @@
-// Panelde kimin ne zaman neyi değiştirdiği. Kayıtlar iki serviste durur, her sekme birini gösterir.
+// Panelde kimin ne zaman neyi değiştirdiği. Kayıtlar üç serviste durur, her sekme birini gösterir.
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -13,18 +13,37 @@ import { Panel } from "@/components/panel";
 import { Tabs } from "@/components/tabs";
 import { addressOf } from "@/lib/address";
 import { loadAdmin } from "@/lib/admin";
-import { loadAuditLogs, loadBillingTargets, type Targets } from "@/lib/audit-logs";
+import {
+  type AuditQuery,
+  loadAuditLogs,
+  loadBillingTargets,
+  loadUserTargets,
+  type Targets,
+} from "@/lib/audit-logs";
 import type { gatewayClient } from "@/lib/bff";
 import { loadCreditRate } from "@/lib/credit-rate";
-import { istanbulDay, rangeParams, readOptionalRange } from "@/lib/date-range";
+import { type DateRange, istanbulDay, rangeParams, readOptionalRange } from "@/lib/date-range";
 import { BILLING_TOPICS, chosenIn, MODEL_TOPICS } from "@/lib/list-filters";
 import { loadModels } from "@/lib/models";
 
 const TITLE = "İşlem geçmişi";
 const DESCRIPTION = "Panelden yapılan değişiklikler. Bu kayıtlar değiştirilemez ve silinemez.";
 const HREF = "/islemler";
-const CREDITS = "krediler";
-const CREDITS_HREF = `${HREF}?sekme=${CREDITS}`;
+
+// Adreste sekme yoksa ya da tanınmıyorsa ilki açılır.
+const TABS = [
+  { key: null, source: "model", name: "Modeller, kurallar ve promptlar", topics: MODEL_TOPICS },
+  {
+    key: "krediler",
+    source: "billing",
+    name: "Krediler, paketler ve sınırlar",
+    topics: BILLING_TOPICS,
+  },
+  // Bu serviste şimdilik tek konu var, süzgeci yok.
+  { key: "kullanicilar", source: "account", name: "Kullanıcılar", topics: null },
+] as const;
+const SERVICES = { model: "Model", billing: "Kredi", account: "Hesap" };
+const hrefOf = ({ key }: { key: string | null }) => (key ? `${HREF}?sekme=${key}` : HREF);
 
 export default async function Page({ searchParams }: PageProps<"/islemler">) {
   const admin = await loadAdmin();
@@ -32,21 +51,18 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
 
   const query = await searchParams;
   const today = istanbulDay(new Date());
-  const isBilling = query.sekme === CREDITS;
-  const tab: Record<string, string> = isBilling ? { sekme: CREDITS } : {};
-  const tabHref = isBilling ? CREDITS_HREF : HREF;
-  const topics = isBilling ? BILLING_TOPICS : MODEL_TOPICS;
-  const topic = chosenIn<{ key: string }>(topics, query.konu);
+  const current = TABS.find(({ key }) => key !== null && key === query.sekme) ?? TABS[0];
+  const { source, topics } = current;
+  const tab: Record<string, string> = current.key ? { sekme: current.key } : {};
+  const tabHref = hrefOf(current);
+  const topic = topics ? chosenIn<{ key: string }>(topics, query.konu) : undefined;
   const chosen = readOptionalRange(query, today);
   const top = (
     <>
       <Tabs
         name="Kayıt türü"
         current={tabHref}
-        items={[
-          { href: HREF, name: "Modeller, kurallar ve promptlar" },
-          { href: CREDITS_HREF, name: "Krediler, paketler ve sınırlar" },
-        ]}
+        items={TABS.map((item) => ({ href: hrefOf(item), name: item.name }))}
       />
       <ListFilter
         href={HREF}
@@ -54,13 +70,17 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
         today={today}
         chosen={chosen}
         kept={tab}
-        choice={{
-          name: "konu",
-          label: "Konu",
-          all: "Bütün konular",
-          value: topic?.key,
-          options: topics,
-        }}
+        choice={
+          topics
+            ? {
+                name: "konu",
+                label: "Konu",
+                all: "Bütün konular",
+                value: topic?.key,
+                options: topics,
+              }
+            : undefined
+        }
       />
     </>
   );
@@ -79,23 +99,17 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
   const address = (extra: Record<string, string> = {}) =>
     addressOf(HREF, { ...tab, ...filters, ...extra });
   const cursor = typeof query.imlec === "string" ? query.imlec : undefined;
-  const range = chosen?.range;
-  const loading = loadAuditLogs(
-    admin.client,
-    isBilling
-      ? { source: "billing", range, topic: chosenIn(BILLING_TOPICS, query.konu)?.value }
-      : { source: "model", range, topic: chosenIn(MODEL_TOPICS, query.konu)?.value },
-    cursor,
-  );
+  const wanted = queryOf(source, query.konu, chosen?.range);
+  const loading = loadAuditLogs(admin.client, wanted, cursor);
   // Üyelerin adı kayıtlara bakılarak, modellerin adı kayıtlarla aynı anda okunur.
-  const modelsLoading = isBilling ? null : loadModelTargets(admin.client);
+  const modelsLoading = source === "model" ? loadModelTargets(admin.client) : null;
   const loaded = await loading;
   if (loaded.status === "bad-cursor") redirect(address());
   if (loaded.status !== "ready") {
     return (
       <LoadFailed
         current={HREF}
-        service={isBilling ? "Kredi" : "Model"}
+        service={SERVICES[source]}
         status={loaded.status}
         title={TITLE}
         retryHref={address()}
@@ -103,8 +117,9 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
     );
   }
   const [targets, rate] = await Promise.all([
-    modelsLoading ?? loadBillingTargets(admin.client, loaded.logs),
-    isBilling ? loadCreditRate(admin.client) : null,
+    modelsLoading ??
+      (source === "billing" ? loadBillingTargets : loadUserTargets)(admin.client, loaded.logs),
+    source === "billing" ? loadCreditRate(admin.client) : null,
   ]);
   const isFiltered = Object.keys(filters).length > 0;
   return (
@@ -129,6 +144,16 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
       </nav>
     </Panel>
   );
+}
+
+function queryOf(
+  source: AuditQuery["source"],
+  topic: string | string[] | undefined,
+  range?: DateRange,
+): AuditQuery {
+  if (source === "account") return { source, range };
+  if (source === "billing") return { source, range, topic: chosenIn(BILLING_TOPICS, topic)?.value };
+  return { source, range, topic: chosenIn(MODEL_TOPICS, topic)?.value };
 }
 
 // Model adları okunamazsa kayıtlar yine görünür.

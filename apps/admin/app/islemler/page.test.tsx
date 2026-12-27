@@ -7,6 +7,7 @@ import { gatewayClient } from "@/lib/bff";
 import { problem, servers, startFakeServers } from "@/test/fake-servers";
 import { plan } from "@/test/offers";
 import { auditLog, model, TOKEN_PRICE } from "@/test/models";
+import { user } from "@/test/users";
 
 import Page from "./page";
 
@@ -278,6 +279,40 @@ describe("krediler sekmesi", () => {
       digest: expect.stringContaining("/islemler?sekme=krediler"),
     });
   });
+});
+
+test("kullanıcılar sekmesinde kimin neden engellendiği adıyla yazar", async () => {
+  const asked: string[] = [];
+  const target = { target_type: "user", target_id: "u7", before: null };
+  const logs = [
+    auditLog({ ...target, action: "user.unblocked", after: null }),
+    auditLog({ ...target, id: "l2", action: "user.blocked", after: { reason: "abuse" } }),
+    auditLog({ ...target, id: "l3", target_id: "u8", action: "user.unblocked", after: null }),
+  ];
+  servers.service = (request: Request) => {
+    const { pathname, search } = new URL(request.url);
+    asked.push(pathname + search);
+    if (pathname === "/v1/admin/account/audit-logs") return page(logs, "c")();
+    if (pathname === "/v1/admin/users/u7") return Response.json(user());
+    return problem(500, "internal_error");
+  };
+  const query = { sekme: "kullanicilar" };
+  render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+  // Aynı üye bir kez sorulur.
+  expect(asked).toEqual([
+    "/v1/admin/account/audit-logs?limit=50",
+    "/v1/admin/users/u7",
+    "/v1/admin/users/u8",
+  ]);
+  expect(rows()[0]!.textContent).toMatch(/Üyenin engeli kaldırıldı: Ayşe Yılmaz/);
+  expect(rows()[1]!.textContent).toMatch(/Üye engellendi: Ayşe Yılmaz.*Neden: +Kötüye kullanım/);
+  // Adı okunamayan üyenin kimliği yazar, bağlantısı yine çalışır.
+  const link = within(rows()[2]!).getByRole("link", { name: "u8" });
+  expect(link.getAttribute("href")).toBe("/kullanicilar/u8");
+  expect(screen.queryByLabelText("Konu")).toBeNull();
+  const older = screen.getByRole("link", { name: "Daha eski işlemler" });
+  expect(older.getAttribute("href")).toBe("/islemler?sekme=kullanicilar&imlec=c");
 });
 
 test("yetkisi olmayan kullanıcı için kayıt okunmaz", async () => {
