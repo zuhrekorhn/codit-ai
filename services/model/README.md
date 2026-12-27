@@ -429,10 +429,14 @@ Bir istekte metin ve görseller birlikte gelebilir, hepsi tek çağrıda gider. 
 
 Konuların sağlayıcı kategorilerindeki karşılığı `adapters/litellm_moderation.py` dosyasındadır. Ölçüm betiği de eşlemeyi oradan okur. Eşlemeyi değiştiren kişi ölçümü yeniden çalıştırmalı, çünkü eşikler o eşlemeye göre seçildi.
 
+Eşleme kanal başına ayrıdır. Sağlayıcı on üç kategorinin yalnızca altısını görsele uyguluyor: `sexual`, `violence`, `violence_graphic` ve üç `self_harm` kategorisi. Kalanları yalnızca metinde hesaplıyor. Bu yüzden şiddet konusu metinde `illicit` kategorilerine, yüklenen görselde `violence` kategorilerine bakar. Tek bir eşleme kullansaydım şiddet konusu panelde açık görünür ama hiçbir görseli engellemezdi. Cevapta aranan kategoriler de kanala göre değişir, yoksa yalnızca görsel içeren her istek eksik kategori yüzünden kesinti sayılırdı.
+
 Kullanıcı ne görür: isteğini otomatik bir denetimin durdurduğunu, kredisinin düşmediğini okur ve yazdığı metin kutusunda durur. Hangi konuya takıldığı söylenmez. Kendine zarar verme konusunda ayrıca ALO 183 Sosyal Destek Hattı'nın numarasını görür. Metinler `apps/web/lib/problem-text.ts` dosyasında, akışın tamamı [AKISLAR.md](../../docs/AKISLAR.md) içinde.
 
 Denetim servisi cevap vermezse metin isteği geçer, yüklenen görsel reddedilir. Bunu cevaptaki `checked_topics` söyler: kesintide liste boş gelir, yani istek denetlenmemiştir. "Serbest" ile "bakılamadı" ancak bu alandan ayrılır. Kesinti log'a `moderation.unavailable` satırıyla yazılır, yoksa denetimsiz çalıştığımızı kimse fark etmezdi.
 
 Çocukların istismarı konusu kesintide metinde de korunmuyor. Puan yokken isteğin konusu bilinmediği için "o konuda dur" uygulanamıyor, bunu bilerek kabul ediyorum.
+
+Yüklenen görselde durum bundan ağır ve geçici değil: sağlayıcı çocukların istismarına ve nefret söylemine görselde hiç bakmıyor, yani kesinti olmasa bile o iki konu orada hiçbir zaman engellenmiyor. Yüklenen görselde yalnızca cinsellik, şiddet ve kendine zarar verme denetlenebiliyor. Yola çıkmadan önce üçüncü taraf bir tarama bağlamaya mı yoksa görsel yüklemeyi sınırlamaya mı karar vereceğim, karar [ROADMAP.md](../../docs/ROADMAP.md) dosyasının "Rafta" bölümünde duruyor.
 
 Engellenen her istek `tbl_moderation_blocks` tablosuna bir satır yazar: kanal, konu, o anki kademe, puan, sağlayıcı sürümü ve zaman. Kişi, çalışma alanı ve mesajın metni yazılmaz, satır kimseye bağlanamaz. Konu ile puanı bir kişiye bağlamak, o kişinin cinselliğine ya da sağlığına dair bir çıkarım saklamak olurdu. Kayıt kararı değiştirmez: yazma başarısız olursa istek yine durur ve log'a `moderation.block_not_saved` satırı yazılır.

@@ -7,7 +7,9 @@ from model_service.domain.moderation_input import ModerationImage, ModerationSco
 
 
 class ModerationGateway(Protocol):
-    async def scores(self, text: str | None, images: Sequence[ModerationImage]) -> ModerationScores:
+    async def scores(
+        self, channel: str, text: str | None, images: Sequence[ModerationImage]
+    ) -> ModerationScores:
         """Metni ve görselleri denetim servisine sorar, konu başına puanı döner.
 
         Metin ve görseller tek çağrıda gider, çünkü bir mesajda ikisi birden bulunabiliyor.

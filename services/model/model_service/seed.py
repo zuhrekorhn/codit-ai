@@ -38,6 +38,7 @@ from model_service.domain.moderation_topic import (
     MEASURED_LEVELS,
     MEASURED_WITH,
     is_supported,
+    levels_for,
     starting_level,
 )
 from model_service.domain.system_prompt import SYSTEM_PROMPT
@@ -256,7 +257,8 @@ def _seed_moderation_topics(connection: Connection) -> None:
     """Tabloları migration'sız açan testler için denetim ayarları. Migration da aynısını ekler."""
     for channel in CHANNELS:
         measured = channel == "text"
-        for topic, levels in MEASURED_LEVELS.items():
+        for topic in MEASURED_LEVELS:
+            levels = levels_for(channel, topic)
             connection.execute(
                 insert(moderation_topics)
                 .values(
