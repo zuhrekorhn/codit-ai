@@ -1,8 +1,12 @@
 """uploadFile: mesaja eklenecek görselin kontrolü ve kaydı (media-jobs.yaml, ADR 0021).
 
-Sıra: dosyanın kontrolü, çalışma alanının sınırı, şifreleme, depo, satır. Satır yazılamazsa depodaki
-nesne hemen silinir. O da silinemezse günlük kontrol bulur (orphan_check.py), anahtarı hiçbir yerde
-kalmadığı için açılamaz.
+Sıra: dosyanın kontrolü, çalışma alanının sınırı, içerik denetimi, şifreleme, depo, satır. Satır
+yazılamazsa depodaki nesne hemen silinir. O da silinemezse günlük kontrol bulur (orphan_check.py),
+anahtarı hiçbir yerde kalmadığı için açılamaz.
+
+Denetim (#368) sınırdan sonra, şifrelemeden önce duruyor. Sınırdan sonra olması, saatlik sınırı
+aşan birinin sınırsız denetim çağrısı yaptırmasını engelliyor. Şifrelemeden önce olması,
+engellenen görselin depoya hiç yazılmamasını sağlıyor.
 """
 
 import logging
@@ -14,6 +18,7 @@ from media_jobs_service.domain.uploaded_image import clean_image
 from media_jobs_service.ports.file_cipher import FileCipher
 from media_jobs_service.ports.file_store import FileStore
 from media_jobs_service.ports.job_results import NewFile
+from media_jobs_service.ports.moderation import Moderation
 from media_jobs_service.ports.unavailable import UnavailableError
 from media_jobs_service.ports.uploads import Uploads
 
@@ -33,19 +38,29 @@ class WorkspaceDeletedError(Exception):
 
 
 class UploadFile:
-    def __init__(self, uploads: Uploads, store: FileStore, cipher: FileCipher) -> None:
+    def __init__(
+        self, uploads: Uploads, store: FileStore, cipher: FileCipher, moderation: Moderation
+    ) -> None:
         self._uploads = uploads
         self._store = store
         self._cipher = cipher
+        self._moderation = moderation
 
     async def __call__(self, workspace_id: uuid.UUID, data: bytes) -> NewFile:
-        """Kabul edilmeyen dosyada ImageRejectedError çıkar."""
+        """Kabul edilmeyen dosyada ImageRejectedError çıkar.
+
+        İçerik denetiminden geçmeyen görselde ModerationBlockedError, denetim cevap vermezse
+        ModerationUnavailableError çıkar (ports/moderation.py).
+        """
         image = clean_image(data)
         state = await self._uploads.state(workspace_id, within=timedelta(hours=1))
         if state.is_deleted:
             raise WorkspaceDeletedError
         if state.recent >= UPLOADS_PER_HOUR:
             raise TooManyUploadsError
+        # Denetime temizlenmiş görsel gidiyor: sağlayıcının göreceği pikseller bunlar, kullanıcının
+        # yüklediği dosyada kalan EXIF ve ek baytlar denetime girmiyor.
+        await self._moderation.check(image.content_type, image.content)
         file_id = uuid.uuid4()
         sealed = await self._cipher.seal(file_id, image.content)
         file = NewFile(

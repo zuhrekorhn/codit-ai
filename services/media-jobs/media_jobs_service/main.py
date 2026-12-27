@@ -20,6 +20,7 @@ from media_jobs_service.adapters.billing_reservations import BillingReservations
 from media_jobs_service.adapters.file_cipher import AesFileCipher
 from media_jobs_service.adapters.litellm_images import LiteLLMImages
 from media_jobs_service.adapters.model_media_costs import ModelKeyFaults, ModelMediaCosts
+from media_jobs_service.adapters.moderation import ModelModeration
 from media_jobs_service.adapters.pillow_resizer import PillowResizer
 from media_jobs_service.adapters.s3_file_store import S3FileStore, storage_client
 from media_jobs_service.adapters.sql_job_results import SqlJobResults
@@ -55,6 +56,10 @@ POOL_TIMEOUT_SECONDS = 5.0
 MODEL_READ_SECONDS = 3.0
 # Rezervini kaybeden işin iptali tekrarsız ve kısa sürede gider.
 CANCEL_READ_SECONDS = 2.0
+# Denetim 5 MB'a kadar görseli sağlayıcıya yollayıp cevabını bekliyor. model kendi çağrısını
+# 3 saniyede kesiyor; buradaki süre ondan belirgin uzun olmalı, yoksa model kesintiyi kendisi
+# bildirmeden önce biz bağlantıyı kapatır ve her yavaş çağrı kesinti sayılırdı.
+MODERATION_READ_SECONDS = 8.0
 
 
 def create_app(
@@ -88,6 +93,14 @@ def create_app(
         auth=token,
         transport=transport,
         read_timeout=MODEL_READ_SECONDS,
+    )
+    # Denetimin istemcisi ayrı: hataları görsel üretiminin ve fiyat okumasının devresini açmamalı.
+    moderation = ServiceClient(
+        "model",
+        str(settings.model_url),
+        auth=token,
+        transport=transport,
+        read_timeout=MODERATION_READ_SECONDS,
     )
     billing = ServiceClient("billing", str(settings.billing_url), auth=token, transport=transport)
     # Kısa süre açık kalır, billing düzelince iptaller hemen gitsin.
@@ -147,6 +160,7 @@ def create_app(
         resizer.close()
         storage.close()
         await model.aclose()
+        await moderation.aclose()
         await billing.aclose()
         await billing_cancels.aclose()
         await keycloak.aclose()
@@ -173,7 +187,10 @@ def create_app(
     )
     uploads = SqlUploads(engine)
     app.include_router(
-        uploads_router(UploadFile(uploads, files, cipher), settings.required_consents)
+        uploads_router(
+            UploadFile(uploads, files, cipher, ModelModeration(moderation)),
+            settings.required_consents,
+        )
     )
     read_file = ReadFile(SqlStoredFiles(engine), files, cipher)
     app.include_router(files_router(read_file, ResizeFile(read_file, resizer)))

@@ -350,12 +350,23 @@ paths:
         Konum, cihaz ve tarih bilgileri (EXIF, XMP) dosyadan silinir, dosya şifreli saklanır.
         Mesaja eklenmeyen dosya 24 saat sonra silinir (ADR 0021).
 
+        Görsel içerik denetiminden geçer (checkModeration, #368). Denetim saatlik sınırdan sonra,
+        şifrelemeden önce yapılır: sınırı aşan biri sınırsız denetim çağrısı yaptıramaz, engellenen
+        görsel de depoya hiç yazılmaz. Denetime temizlenmiş görsel gider, kullanıcının yüklediği
+        ham dosya değil.
+
         Idempotency-Key istenmez. Tekrarlanan istek para harcatmaz, yalnızca ikinci bir dosya
         bırakır ve o da 24 saat sonra silinir.
 
         Hatalar: 413 file_too_large, 415 unsupported_file_type, 422 unreadable_image (dosya bozuk),
-        422 image_too_large (kenarı 4096 pikselden uzun), 429 too_many_uploads (çalışma alanı bir
-        saatte 60 görsel yükledi). Zorunlu onaylar verilmediyse 403 consent_required döner.
+        422 image_too_large (kenarı 4096 pikselden uzun), 422 content_blocked (görsel içerik
+        kuralına takıldı), 429 too_many_uploads (çalışma alanı bir saatte 60 görsel yükledi),
+        503 moderation_unavailable (denetim cevap vermedi, görsel denetlenemedi). Zorunlu onaylar
+        verilmediyse 403 consent_required döner.
+
+        Denetim kesintisinde görsel reddedilir, oysa mesajın metni geçer. Denetimin kendi arızası
+        yüzünden kimsenin sohbetini durdurmak istemiyorum, ama görsel isteği çok daha seyrek ve
+        duran bir yükleme duran bir sohbetten daha az zarar veriyor.
       security: [{ userBearer: [] }]
       requestBody:
         required: true

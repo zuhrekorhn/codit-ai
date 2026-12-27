@@ -80,6 +80,11 @@ const UPLOAD_FAILED: Record<string, string> = {
   file_too_large: "Bu görsel çok büyük. Daha küçük bir görsel seç.",
   image_too_large: "Bu görsel çok büyük. Daha küçük bir görsel seç.",
   too_many_uploads: "Kısa sürede çok fazla görsel yükledin. Bir saat sonra yeniden dene.",
+  // Mesaj yolundaki gibi hangi konuya takıldığını söylemiyoruz (#368). Burada "isteği değiştirip
+  // yeniden dene" de demiyoruz, çünkü değiştirilecek bir metin yok, görselin kendisi duruyor.
+  content_blocked: "Bu görseli ekleyemedim, otomatik bir denetim durdurdu. Başka bir görsel dene.",
+  moderation_unavailable:
+    "Görseli şu an denetleyemedim, bu yüzden ekleyemedim. Biraz sonra yeniden dene.",
 };
 
 export function uploadFailedText(code: string) {
