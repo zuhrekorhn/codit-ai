@@ -13,6 +13,7 @@
   "failureFactor": 5,
   "passwordPolicy": "length(12) and notUsername and notEmail",
   "accessTokenLifespan": 300,
+  "actionTokenGeneratedByUserLifespan": 900,
   "ssoSessionIdleTimeout": 604800,
   "ssoSessionMaxLifespan": 2592000,
   "revokeRefreshToken": false,
@@ -22,6 +23,13 @@
   ],
   "defaultLocale": "tr",
   "loginTheme": "codit",
+  "emailTheme": "codit",
+  "smtpServer": {
+    "host": "${KEYCLOAK_SMTP_HOST}",
+    "port": "${KEYCLOAK_SMTP_PORT}",
+    "from": "${KEYCLOAK_SMTP_FROM}",
+    "fromDisplayName": "Codit AI"
+  },
   "requiredActions": [
     {"alias": "UPDATE_PROFILE", "name": "Update Profile", "providerId": "UPDATE_PROFILE", "enabled": true, "defaultAction": false, "priority": 40},
     {"alias": "VERIFY_EMAIL", "name": "Verify Email", "providerId": "VERIFY_EMAIL", "enabled": true, "defaultAction": false, "priority": 50},

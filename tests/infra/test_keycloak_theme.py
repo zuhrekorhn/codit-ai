@@ -16,6 +16,7 @@ from account_service.domain.deletion import IDENTITY_KEPT_FOR
 ROOT = Path(__file__).resolve().parents[2]
 LOGIN = ROOT / "infra" / "keycloak" / "themes" / "codit" / "login"
 CSS = LOGIN / "resources" / "css" / "codit.css"
+EMAIL = LOGIN.parent / "email"
 PANEL_LOGIN = ROOT / "infra" / "keycloak" / "themes" / "codit-admin" / "login"
 GLOBALS = ROOT / "packages" / "ui" / "src" / "styles" / "globals.css"
 DARK = "@media (prefers-color-scheme: dark)"
@@ -139,3 +140,37 @@ def test_metinlerde_tek_kesme_isareti_yok(login: Path) -> None:
     single = [key for key, text in _messages(login).items() if "'" in text.replace("''", "")]
 
     assert single == []
+
+
+def test_realm_eposta_temasini_ve_gonderen_sunucuyu_secer() -> None:
+    realm = _realm()
+
+    assert realm["emailTheme"] == "codit"
+    # Adresler ortama göre değişir, bu yüzden dosyada yazmaz.
+    assert realm["smtpServer"]["host"] == "${KEYCLOAK_SMTP_HOST}"
+    assert realm["smtpServer"]["port"] == "${KEYCLOAK_SMTP_PORT}"
+    assert realm["smtpServer"]["from"] == "${KEYCLOAK_SMTP_FROM}"
+
+
+def test_parola_degisince_diger_cihazlardan_cikis_kutusu_isaretli_gelir() -> None:
+    template = (LOGIN / "password-commons.ftl").read_text(encoding="utf-8")
+
+    assert re.search(r'name="logout-sessions".* value=true ', template)
+
+
+def test_yerelde_epostalar_mailpite_gider_ve_disaridan_okunamaz() -> None:
+    services = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))["services"]
+
+    assert services["keycloak"]["environment"]["KEYCLOAK_SMTP_HOST"] == "mailpit"
+    # E-postalarda parola sıfırlama bağlantısı var.
+    assert services["mailpit"]["ports"] == ["127.0.0.1:8025:8025"]
+
+
+def test_eposta_metinlerinde_baglanti_ve_sure_yazar() -> None:
+    texts = _messages(EMAIL)
+
+    for name in ("passwordResetBody", "passwordResetBodyHtml"):
+        assert "{0}" in texts[name]
+        assert "{3}" in texts[name]
+    # Tek tırnak MessageFormat'ta özel işaret, sonrasındaki yer tutucular dolmaz.
+    assert not [name for name, text in texts.items() if "'" in text]

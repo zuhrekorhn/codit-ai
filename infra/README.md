@@ -11,7 +11,7 @@ Her parça bilgisayarda bellek kullanır, o yüzden yalnızca o an gerekenler a�
 | (profilsiz) | PostgreSQL, Redis, RabbitMQ, dosya deposu (SeaweedFS) | Her zaman. Profili olmayan parça her `up` komutunda açılır. |
 | `apps` | Traefik, account, account-worker, chat, chat-worker, model, model-worker, usage, usage-worker, billing, billing-worker ve migration adımları | Servisleri gateway üzerinden denerken |
 | `llm` | LiteLLM ve fake-provider | Model isteği gereken işlerde. İmajı yaklaşık 4 GB. |
-| `auth` | Keycloak | Giriş ve token gereken işlerde |
+| `auth` | Keycloak ve Mailpit | Giriş ve token gereken işlerde |
 | `obs` | otel-lgtm (Grafana, Loki, Tempo, Prometheus) | Log, ölçüm ve iz bakarken |
 
 Şu an dosyada PostgreSQL, Redis, RabbitMQ, dosya deposu, Keycloak, LiteLLM, fake-provider, Traefik, account, account-worker, chat, chat-worker, model, model-worker, usage, usage-worker, billing ve billing-worker var.
@@ -310,6 +310,7 @@ docker compose --profile auth up -d
 |---|---|---|
 | `infra/keycloak/realm/codit-realm.json` | `codit` realm'i: roller, istemciler (client), token'a eklenen alanlar, parola kuralı, kullanıcı alanları | Her ortamda |
 | `infra/keycloak/themes/codit` | Giriş, üye olma, parola sıfırlama ve hata sayfalarının renkleri, logosu ve metinleri | Her ortamda |
+| `infra/keycloak/themes/codit/email` | Parola sıfırlama e-postasının metni | Her ortamda |
 | `infra/keycloak/themes/codit-admin` | Yönetim panelinin giriş sayfasında farklı olan başlık ve gizlenen "Üye ol" bölümü | Her ortamda |
 | `infra/keycloak/dev/codit-users-0.json` | İki test kullanıcısı | Yalnızca yerel geliştirmede |
 
@@ -372,15 +373,16 @@ Keycloak, servis istemcisi için `service-account-chat` adlı bir kullanıcı a�
 
 ### Giriş sayfasının teması
 
-Tema, Keycloak'ın kendi `keycloak.v2` temasının üstüne kuruludur. Yalnızca renkleri ve metinleri değiştirir. Sayfa şablonlarını (`.ftl`) kopyalamadım, çünkü kopya her Keycloak sürümünde eskirdi. Üç dosyası var:
+Tema, Keycloak'ın kendi `keycloak.v2` temasının üstüne kuruludur. Yalnızca renkleri ve metinleri değiştirir. Sayfa şablonlarını (`.ftl`) kopyalamadım, çünkü kopya her Keycloak sürümünde eskirdi. Tek istisna aşağıdaki küçük şablon. Dört dosyası var:
 
 - `login/resources/css/codit.css`: görünüm. Renkler `packages/ui/src/styles/globals.css` ile aynı olmalı.
 - `login/messages/messages_tr.properties`: değiştirdiğim metinler. Burada olmayan bir metin Keycloak'ın kendi Türkçesinden gelir.
 - `login/resources/img/logo.svg`: logo ve sekme simgesi.
+- `login/password-commons.ftl`: yeni parola sayfasındaki "Diğer cihazlardan çıkış yap" kutusu. Keycloak'ta kutu boş geliyor, ben işaretli getiriyorum. Parolası çalınan kişi yeni parola belirleyince hırsızın oturumu da kapanır. Kullanıcı işareti kaldırabilir. Keycloak sürümünü yükseltince bu dosyayı yeni sürümdekiyle karşılaştır.
 
 Yerelde Keycloak temayı saklamaz, dosyayı değiştirip sayfayı yenilemek yeter. Canlıda kullanılacak `start` komutu temayı saklar, orada Keycloak'ı yeniden başlatmak gerekir. `tests/infra/test_keycloak_theme.py` renklerin arayüzle aynı olduğunu ve metinlerdeki 25 günün `account`'taki süreyle uyuştuğunu denetler.
 
-Keycloak sürümünü yükseltince giriş, üye olma ve hata sayfalarına tarayıcıda bir kez bak. Keycloak sınıf adlarını değiştirirse renkler sessizce kaybolabilir.
+Keycloak sürümünü yükseltince giriş, üye olma, yeni parola ve hata sayfalarına tarayıcıda bir kez bak. Keycloak sınıf adlarını değiştirirse renkler sessizce kaybolabilir.
 
 Realm'i #202'den önce yüklediysen tema kendiliğinden açılmaz, çünkü onu seçen ayar realm'in içinde. Realm'i silmeden açmak için önce konteyneri yeni ayarlarıyla kur, `healthy` olmasını bekle:
 
@@ -395,6 +397,30 @@ docker compose exec keycloak sh -c 'cd /tmp; k=/opt/keycloak/bin/kcadm.sh; c=/tm
 ```
 
 İkinci ayar (`baseUrl`) hata sayfasındaki "Codit AI'a dön" bağlantısının adresidir. Staging'de orada arayüzün kendi adresi yazmalı.
+
+### Giden e-postalar
+
+Keycloak parola sıfırlama e-postasını yerelde Mailpit'e gönderir. Mailpit giden e-postaları yakalayıp http://127.0.0.1:8025 adresinde gösteren küçük bir araçtır. E-posta gerçek bir adrese gitmez ve Mailpit kapanınca silinir.
+
+Denemek için siteden yeni bir üye aç, sonra giriş sayfasında "Parolanı mı unuttun?" bağlantısına tıkla ve Mailpit'e bak. Test kullanıcılarıyla deneme, parolaları `.env`'dekinden farklı olur ve betikler giriş yapamaz.
+
+E-postadaki bağlantı 15 dakika geçerlidir (`actionTokenGeneratedByUserLifespan`) ve bir kez kullanılır. Giriş sırasındaki çerez 30 dakika yaşar (`packages/bff/src/session.ts`), bağlantının süresi onu geçmemeli.
+
+E-posta gönderilemezse sayfa bunu söylemez, yine "birazdan sana bir bağlantı gelecek" yazar. Hatanın nedeni Keycloak'ın log'unda görünür (`docker compose logs keycloak`).
+
+E-postanın metni `infra/keycloak/themes/codit/email/messages/messages_tr.properties` dosyasında. Gönderen adres ve sunucu, realm'e `KEYCLOAK_SMTP_HOST`, `KEYCLOAK_SMTP_PORT` ve `KEYCLOAK_SMTP_FROM` ayarlarından gelir. Canlıda gerçek sağlayıcının adresi, kullanıcı adı ve parolası gerekecek. Onları alan adıyla birlikte ekleyeceğim (#329).
+
+Realm'i #972'den önce yüklediysen e-posta ayarı kendiliğinden gelmez. Realm'i silmeden eklemek için önce konteynerleri aç:
+
+```powershell
+docker compose --profile auth up -d --wait keycloak mailpit
+```
+
+Sonra ayarı yaz. Kullanıcılar silinmez:
+
+```powershell
+docker compose exec keycloak sh -c 'cd /tmp; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k update realms/codit --config $c -s emailTheme=codit -s smtpServer.host=$KEYCLOAK_SMTP_HOST -s smtpServer.port=$KEYCLOAK_SMTP_PORT -s smtpServer.from=$KEYCLOAK_SMTP_FROM -s smtpServer.fromDisplayName=Codit\ AI -s actionTokenGeneratedByUserLifespan=900; rm -f $c'
+```
 
 ### Panelin giriş teması
 
