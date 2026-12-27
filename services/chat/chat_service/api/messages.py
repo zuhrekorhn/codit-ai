@@ -1,4 +1,7 @@
-"""Mesajları okuma, durdurma ve beğenme uçları. Sözleşmesi contracts/openapi/chat.yaml."""
+"""Mesajları okuma, durdurma, beğenme ve şikâyet etme uçları.
+
+Sözleşmesi contracts/openapi/chat.yaml.
+"""
 
 import uuid
 from collections.abc import Iterator
@@ -8,16 +11,20 @@ from typing import Annotated, Any
 from codit_platform.cursors import from_cursor, to_cursor
 from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
+from pydantic_core import PydanticKnownError
+from pydantic_core.core_schema import ValidationInfo
 
 from chat_service.api.access import WorkspaceAccess
 from chat_service.api.bodies import MessageBody
 from chat_service.application.cancel_answer import CancelAnswer
 from chat_service.application.rate_answer import RateAnswer
 from chat_service.application.read_messages import MessageNotFoundError, MessagePage, ReadMessages
+from chat_service.application.report_answer import ReportAnswer
 from chat_service.domain.conversation import ConversationNotFoundError
 from chat_service.domain.message import CannotCancelError, CannotRateError, Rating
 from chat_service.domain.owner import Owner
+from chat_service.domain.report import MAX_NOTE_CHARS, CannotReportError, Report, ReportReason
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Sohbet ya da mesaj yok."}}
 
@@ -32,7 +39,26 @@ class RatingBody(BaseModel):
     rating: Rating | None
 
 
-def messages_router(read: ReadMessages, cancel: CancelAnswer, rate: RateAnswer) -> APIRouter:
+class ReportBody(BaseModel):
+    reason: ReportReason
+    note: Annotated[str | None, Field(max_length=MAX_NOTE_CHARS, validate_default=True)] = None
+
+    @field_validator("note")
+    @classmethod
+    def _clean(cls, note: str | None, info: ValidationInfo) -> str | None:
+        note = (note or "").strip() or None
+        # Notsuz "başka bir neden" hiçbir şey anlatmaz.
+        if note is None and info.data.get("reason") == "other":
+            raise PydanticKnownError("missing")
+        return note
+
+    def to_report(self) -> Report:
+        return Report(self.reason, self.note)
+
+
+def messages_router(
+    read: ReadMessages, cancel: CancelAnswer, rate: RateAnswer, report: ReportAnswer
+) -> APIRouter:
     router = APIRouter(prefix="/v1/workspaces/{workspace_id}", tags=["messages"])
 
     @router.get(
@@ -81,6 +107,17 @@ def messages_router(read: ReadMessages, cancel: CancelAnswer, rate: RateAnswer) 
         with message_problems():
             return MessageBody.of(await rate(access, message_id, body.rating))
 
+    @router.put(
+        "/messages/{message_id}/report",
+        operation_id="reportMessage",
+        responses=NOT_FOUND | {409: {"description": "Bu mesaj şikâyet edilemez."}},
+    )
+    async def report_message(
+        access: WorkspaceAccess, message_id: uuid.UUID, body: ReportBody
+    ) -> MessageBody:
+        with message_problems():
+            return MessageBody.of(await report(access, message_id, body.to_report()))
+
     return router
 
 
@@ -121,6 +158,8 @@ def message_problems() -> Iterator[None]:
         raise ProblemError(404, "not_found") from None
     except CannotRateError:
         raise ProblemError(409, "cannot_rate") from None
+    except CannotReportError:
+        raise ProblemError(409, "cannot_report") from None
     except CannotCancelError:
         raise ProblemError(409, "cannot_cancel") from None
 

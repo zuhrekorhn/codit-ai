@@ -17,6 +17,7 @@ from chat_service.adapters.tables import (
     conversation_summaries,
     conversations,
     message_contents,
+    message_reports,
 )
 from chat_service.ports.content_cipher import DecryptionError, EncryptedValue, Purpose
 
@@ -57,6 +58,14 @@ _COLUMNS = (
         conversation_summaries.c.id,
         conversation_summaries.c.body_encrypted,
         conversation_summaries.c.key_id,
+    ),
+    # Notu olmayan şikâyetin anahtarı da boştur, sorgu onu kendiliğinden atlar.
+    _Encrypted(
+        Purpose.REPORT_NOTE,
+        message_reports,
+        message_reports.c.message_id,
+        message_reports.c.note_encrypted,
+        message_reports.c.note_key_id,
     ),
 )
 

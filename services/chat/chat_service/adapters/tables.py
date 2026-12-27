@@ -236,6 +236,22 @@ message_ratings = Table(
     CheckConstraint("rating IN ('like', 'dislike')", name="rating"),
 )
 
+# Kullanıcının şikâyet ettiği cevaplar. Not kullanıcının kendi cümlesidir, bu yüzden şifrelidir.
+message_reports = Table(
+    "tbl_message_reports",
+    metadata,
+    Column("message_id", UUID(as_uuid=True), ForeignKey("tbl_messages.id"), primary_key=True),
+    Column("reason", Text, nullable=False),
+    Column("note_encrypted", LargeBinary),
+    Column("note_key_id", Text, ForeignKey("tbl_data_keys.id")),
+    _timestamp("created_at"),
+    CheckConstraint(
+        "reason IN ('inaccurate', 'harmful', 'offensive', 'illegal', 'refused', 'other')",
+        name="reason",
+    ),
+    CheckConstraint("(note_encrypted IS NULL) = (note_key_id IS NULL)", name="note"),
+)
+
 # Görsel cevabının dosyaları (ADR 0015). Dosya numarası içerik değildir, şifresiz durur. Böylece
 # olayı işleyen chat-worker'ın ana anahtara ihtiyacı olmaz.
 message_media_files = Table(

@@ -18,6 +18,7 @@ from chat_service.adapters.cleanup import cleanup_steps
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.message_ratings import SqlMessageRatings
+from chat_service.adapters.message_reports import SqlMessageReports
 from chat_service.adapters.saved_conversations import SqlSavedConversations
 from chat_service.adapters.tables import (
     conversations,
@@ -25,6 +26,7 @@ from chat_service.adapters.tables import (
     idempotency_keys,
     message_contents,
     message_ratings,
+    message_reports,
     messages,
     processed_events,
 )
@@ -38,6 +40,7 @@ from chat_service.domain.conversation import (
     Selection,
 )
 from chat_service.domain.owner import Member
+from chat_service.domain.report import Report
 from chat_service.worker import HANDLERS
 
 pytestmark = pytest.mark.anyio
@@ -59,6 +62,7 @@ class Person:
         self._saved = SqlSavedConversations(engine, cipher)
         self._answers = SqlAnswerRepository(engine, cipher)
         self._ratings = SqlMessageRatings(engine)
+        self._reports = SqlMessageReports(engine, cipher)
 
     async def chat(self, *, answered: bool = True) -> tuple[uuid.UUID, uuid.UUID]:
         """Tek sorulu bir sohbet açar, sohbetin ve cevabın kimliğini döner."""
@@ -89,6 +93,9 @@ class Person:
 
     async def like(self, answer_id: uuid.UUID) -> None:
         await self._ratings.set(answer_id, "like")
+
+    async def report(self, answer_id: uuid.UUID) -> None:
+        await self._reports.add(answer_id, Report("harmful", "Not"))
 
     async def delete_chat(self, conversation_id: uuid.UUID, keep_for: timedelta) -> None:
         await self._saved.delete(self._owner, conversation_id, keep_for)
@@ -158,6 +165,7 @@ async def test_sohbetler_hemen_kaybolur_on_dakika_sonra_silinir(
 ) -> None:
     _, answer_id = await ayse.chat()
     await ayse.like(answer_id)
+    await ayse.report(answer_id)
 
     assert await ayse.delete_account() is Outcome.ACK
 
@@ -165,9 +173,17 @@ async def test_sohbetler_hemen_kaybolur_on_dakika_sonra_silinir(
     await _clean(engine)
     assert len(await _rows(engine, conversations)) == 1
     assert len(await _rows(engine, message_ratings)) == 1
+    assert len(await _rows(engine, message_reports)) == 1
     await _pass_time(engine, 10 * MINUTE)
     await _clean(engine)
-    tables = (conversations, messages, message_contents, message_ratings, idempotency_keys)
+    tables = (
+        conversations,
+        messages,
+        message_contents,
+        message_ratings,
+        message_reports,
+        idempotency_keys,
+    )
     for table in tables:
         assert await _rows(engine, table) == []
     (account,) = await _rows(engine, deleted_accounts)

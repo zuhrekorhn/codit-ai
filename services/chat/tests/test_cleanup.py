@@ -19,12 +19,14 @@ from chat_service.adapters.conversation_claims import SqlConversationClaims
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.message_ratings import SqlMessageRatings
+from chat_service.adapters.message_reports import SqlMessageReports
 from chat_service.adapters.tables import (
     conversation_summaries,
     conversations,
     idempotency_keys,
     message_contents,
     message_ratings,
+    message_reports,
     messages,
     outbox,
     processed_events,
@@ -39,6 +41,7 @@ from chat_service.domain.conversation import (
     Selection,
 )
 from chat_service.domain.owner import Guest, Member, Owner
+from chat_service.domain.report import Report
 from chat_service.ports.content_cipher import Purpose
 
 pytestmark = pytest.mark.anyio
@@ -54,6 +57,7 @@ class Chats:
         self._conversations = SqlConversationRepository(engine, cipher)
         self._answers = SqlAnswerRepository(engine, cipher)
         self._ratings = SqlMessageRatings(engine)
+        self._reports = SqlMessageReports(engine, cipher)
         self._cipher = cipher
 
     async def add(
@@ -83,6 +87,7 @@ class Chats:
         if answered:
             await self._answers.complete(answer_id, DONE, "Cevap")
             await self._ratings.set(answer_id, "like")
+            await self._reports.add(answer_id, Report("other", "Not"))
         row_id = uuid.uuid4()
         summary = self._cipher.encrypt(Purpose.SUMMARY, row_id, b"Ozet")
         async with self._engine.begin() as connection:
@@ -146,6 +151,7 @@ async def test_zamani_gelen_sohbet_her_seyiyle_silinir(chats: Chats) -> None:
     assert await chats.count(messages) == 4
     assert await chats.count(message_contents) == 4
     assert await chats.count(message_ratings) == 2
+    assert await chats.count(message_reports) == 2
     assert await chats.count(idempotency_keys) == 2
     assert await chats.count(conversation_summaries) == 2
 

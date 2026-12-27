@@ -41,6 +41,8 @@ class StoredMessage:
     variant_count: int = 1
     # Kullanıcının bu cevap için seçimi. None: seçim yok.
     rating: Rating | None = None
+    # Kullanıcı bu cevabı şikâyet etti.
+    is_reported: bool = False
     # Görsel sırasının ayarları, sorunun ve cevabın ikisinde de. None: metin sırası.
     image: ImageOptions | None = None
     # Tamamlanan görselin dosyaları, sırasıyla.
@@ -60,6 +62,7 @@ class StoredMessage:
 
     @property
     def can_be_rated(self) -> bool:
+        """Beğenilebilir ve şikâyet edilebilir."""
         return self.role == "assistant" and self.is_successful
 
 

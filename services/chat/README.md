@@ -1,12 +1,12 @@
 # chat servisi
 
-Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durdurma (#163), cevabı yeniden üretme (#164), cevabı beğenme (#201), sohbetleri listeleme, okuma, değiştirme ve silme (#165) uçları çalışıyor. Misafir de `/v1/trial/` altındaki uçlarla yazabiliyor, okuyabiliyor, cevabı durdurabiliyor ve hata veren cevabı yeniden isteyebiliyor (#290).
+Durum: sohbet açma, mesaj gönderme, mesajları okuma (#107), akan cevabı durdurma (#163), cevabı yeniden üretme (#164), cevabı beğenme (#201), cevabı şikâyet etme (#978), sohbetleri listeleme, okuma, değiştirme ve silme (#165) uçları çalışıyor. Misafir de `/v1/trial/` altındaki uçlarla yazabiliyor, okuyabiliyor, cevabı durdurabiliyor ve hata veren cevabı yeniden isteyebiliyor (#290).
 
 ## Sorumluluk
 Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE).
 
 ## Sahip olduğu veri
-sohbetler, mesajlar, mesaj içerikleri (şifreli), görsel cevaplarının dosya kimlikleri, beğeniler, outbox, işlenmiş olaylar, silinmiş hesapların listesi. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
+sohbetler, mesajlar, mesaj içerikleri (şifreli), görsel cevaplarının dosya kimlikleri, beğeniler, şikâyetler (notu şifreli), outbox, işlenmiş olaylar, silinmiş hesapların listesi. Ayrıntılar: [SCHEMA.md](SCHEMA.md)
 
 ## Yayınladığı olaylar
 message.completed, message.failed, conversation.purged, conversation.files_attached
@@ -67,7 +67,7 @@ Görsel mesajına bu bekçi bakmaz, çünkü görselin son durumunu `media-jobs`
 
 Kapanırken öğrenilemeyen harcamayı ayrı bir görev dakikada bir yeniden sorar (`application/learn_late_spendings.py`). Öğrenince tutarı bekleyen olaya yazar ve olayı gönderir. Kuralları [SCHEMA.md](SCHEMA.md#geç-öğrenilen-harcama) dosyasında.
 
-Temizlik görevi saatte bir çalışır, ilki worker açılınca başlar (`adapters/cleanup.py`). Zamanı gelen sohbetleri mesajları ve beğenileriyle birlikte, 24 saati dolan istek anahtarlarını, gönderileli 7 gün olan olayları ve işleneli 90 gün olan olay kayıtlarını siler. Hesap silindikten sonra açılmış sohbetleri de bulup siler. Süreler ve nedenleri [SCHEMA.md](SCHEMA.md#temizlik) dosyasında. Sildiği satır sayısını log'a `cleanup.deleted` olarak yazar.
+Temizlik görevi saatte bir çalışır, ilki worker açılınca başlar (`adapters/cleanup.py`). Zamanı gelen sohbetleri mesajları, beğenileri ve şikâyetleriyle birlikte, 24 saati dolan istek anahtarlarını, gönderileli 7 gün olan olayları ve işleneli 90 gün olan olay kayıtlarını siler. Hesap silindikten sonra açılmış sohbetleri de bulup siler. Süreler ve nedenleri [SCHEMA.md](SCHEMA.md#temizlik) dosyasında. Sildiği satır sayısını log'a `cleanup.deleted` olarak yazar.
 
 ## Mesaj gönderme
 
@@ -202,6 +202,14 @@ Beğeni tek bir cevap sürümüne aittir, yeniden üretilen cevap seçimsiz baş
 
 Yalnızca biten ve metni olan cevap işaretlenebilir. Soru, akan cevap ve hata veren cevap `409 cannot_rate` alır. Başka bir çalışma alanının ya da silinmiş bir sohbetin cevabı `404` alır.
 
+### Cevabı şikâyet etme
+
+Şikâyet ucu `api/messages.py` dosyasında, kodu `application/report_answer.py` dosyasında. Üye altı nedenden birini seçer ve isterse not yazar. "Başka bir neden" seçerse not zorunludur.
+
+Beğenilebilen her cevap şikâyet edilebilir, diğerleri `409 cannot_report` alır. Şikâyet de tek bir cevap sürümüne aittir. Geri alınmaz. İkinci istek hata vermez ama ilk kaydı da değiştirmez.
+
+Mesajları okuyan uçlar `is_reported` alanını döner. Neden ve not kullanıcıya geri dönmez. Misafir henüz şikâyet edemiyor. Şikâyetleri yöneticiye listeleyen uç #980'de.
+
 ## Sohbetler
 
 Sohbetleri listeleme, okuma, değiştirme ve silme uçları `api/conversations.py` dosyasında, sorguları `adapters/saved_conversations.py` dosyasında. Liste en son konuşulan sohbetten başlar. Mesaj göndermek ve cevabı yeniden üretmek sohbeti üste taşır.
@@ -254,7 +262,7 @@ Veri anahtarını yılda bir kez değiştiriyorum:
    uv run python -m chat_service.rotate_keys data-key
    ```
 2. `chat`'in bütün kopyalarını yeniden başlatırım. Yeniden başlamayan kopya eski anahtarla şifrelemeye devam eder.
-3. Eski mesajları, başlıkları ve özetleri yeni anahtarla yeniden şifrelerim:
+3. Eski mesajları, başlıkları, özetleri ve şikâyet notlarını yeni anahtarla yeniden şifrelerim:
    ```
    uv run python -m chat_service.rotate_keys messages
    ```

@@ -32,6 +32,7 @@ from chat_service.adapters.env_master_key import EnvMasterKey
 from chat_service.adapters.media_jobs_files import HttpAttachedFiles
 from chat_service.adapters.media_jobs_images import HttpImageJobs
 from chat_service.adapters.message_ratings import SqlMessageRatings
+from chat_service.adapters.message_reports import SqlMessageReports
 from chat_service.adapters.message_router import HttpMessageRouter
 from chat_service.adapters.message_search import SqlSearchableMessages
 from chat_service.adapters.messages import SqlMessageReader
@@ -62,6 +63,7 @@ from chat_service.application.manage_conversations import ManageConversations
 from chat_service.application.prepare_summaries import PrepareSummaries
 from chat_service.application.rate_answer import RateAnswer
 from chat_service.application.read_messages import ReadMessages
+from chat_service.application.report_answer import ReportAnswer
 from chat_service.application.resize_image import ResizeImage
 from chat_service.application.search_messages import SearchMessages
 from chat_service.application.send_image import SendImage
@@ -205,7 +207,9 @@ def create_app(
         enabled=settings.summaries,
     )
     app.include_router(context_router(context, settings.required_consents))
-    app.include_router(messages_router(read, cancel, RateAnswer(read, SqlMessageRatings(engine))))
+    rate = RateAnswer(read, SqlMessageRatings(engine))
+    report = ReportAnswer(read, SqlMessageReports(engine, cipher))
+    app.include_router(messages_router(read, cancel, rate, report))
     search = SearchMessages(SqlSearchableMessages(engine, cipher), message_searches)
     app.include_router(message_search_router(search))
     app.include_router(

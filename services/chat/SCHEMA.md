@@ -12,10 +12,12 @@ erDiagram
     tbl_conversations ||--o{ tbl_conversation_summaries : "özetleri"
     tbl_messages ||--|| tbl_message_contents : "içeriği"
     tbl_messages ||--o| tbl_message_ratings : "beğenisi"
+    tbl_messages ||--o| tbl_message_reports : "şikâyeti"
     tbl_messages ||--o{ tbl_message_media_files : "görselleri"
     tbl_data_keys ||--o{ tbl_conversations : "başlığı şifreler"
     tbl_data_keys ||--o{ tbl_message_contents : "içeriği şifreler"
     tbl_data_keys ||--o{ tbl_conversation_summaries : "özeti şifreler"
+    tbl_data_keys ||--o{ tbl_message_reports : "notu şifreler"
     tbl_data_keys ||--o{ tbl_idempotency_keys : "isteğin hash'ini şifreler"
 
     tbl_conversations {
@@ -76,6 +78,13 @@ erDiagram
         uuid message_id PK, FK
         text rating "like ya da dislike"
         timestamptz rated_at
+    }
+    tbl_message_reports {
+        uuid message_id PK, FK
+        text reason
+        bytea note_encrypted "NULL: not yok"
+        text note_key_id FK "NULL: not yok"
+        timestamptz created_at
     }
     tbl_message_media_files {
         uuid message_id PK, FK
@@ -297,6 +306,23 @@ Kullanıcının beğendiği ve beğenmediği cevaplar (#201). Router'ın ikinci 
 - Seçimi kimin yaptığı yazılmaz, çünkü ilk sürümde çalışma alanının tek üyesi vardır. Kurumsal sürümde bir cevabı birden çok kişi işaretleyebilirse kullanıcının kimliği de anahtara girmeli.
 - Sohbet kalıcı silinirken beğenileri de silinir. Router verisinin sohbet silindikten sonra da kalması gerekirse bunu ayrıca tasarlamam gerekir.
 
+### `tbl_message_reports` — şikâyetler
+
+Kullanıcının şikâyet ettiği cevaplar (#978). Şikâyet, mesajın metnini kopyalamaz.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `message_id` | uuid | hayır | Birincil anahtar ve FK → `tbl_messages.id`. Bir cevabın en fazla bir şikâyeti olur. |
+| `reason` | text | hayır | `inaccurate` (yanlış bilgi), `harmful` (tehlikeli), `offensive` (kırıcı), `illegal` (yasa dışı), `refused` (isteği gereksiz yere reddetti) ya da `other` (başka). |
+| `note_encrypted` | bytea | evet | Kullanıcının notu, şifreli. En çok 1.000 karakter. |
+| `note_key_id` | text | evet | FK → `tbl_data_keys.id`. Notla birlikte dolar (CHECK). |
+| `created_at` | timestamptz | hayır | Şikâyetin zamanı. |
+
+- Şikâyet geri alınmaz ve değişmez. İkinci istek gelirse ilk kayıt kalır.
+- `other` seçilince not zorunludur. Bu kuralı tablo değil kod denetler.
+- Çalışma alanı ve cevaplayan model burada tutulmaz, mesajdan ve sohbetten okunur.
+- Şikâyet, sohbeti kalıcı silinirken onunla birlikte silinir.
+
 ### `tbl_data_keys` — veri anahtarları
 
 Mesaj içeriklerini, sohbet başlıklarını, özetleri ve isteklerin hash'lerini şifreleyen anahtarlar burada durur (ADR 0009). Her anahtar, ana anahtarla şifrelenmiş haliyle saklanır. Ana anahtar bu veritabanında durmaz, bu yüzden tablonun bir kopyası tek başına işe yaramaz.
@@ -454,7 +480,7 @@ Kurallar:
 ### Silme
 
 - Kullanıcı sohbeti silince `deleted_at` doldurulur, sohbet ekranda görünmez. `purge_after` da `deleted_at` + saklama süresi olur (30 gün, danışman teyidine kadar geçici, bkz. [saklama süreleri](../../docs/DATA_RETENTION.md)). Bu süre yanlışlıkla silinen sohbeti geri getirebilmek içindir.
-- Bir temizlik görevi `purge_after` zamanı geçmiş sohbetleri, mesajlarını, içeriklerini, özetlerini ve beğenilerini kalıcı olarak siler (KVKK).
+- Bir temizlik görevi `purge_after` zamanı geçmiş sohbetleri, mesajlarını, içeriklerini, özetlerini, beğenilerini ve şikâyetlerini kalıcı olarak siler (KVKK).
 - Üye sohbeti silinirken aynı transaction'da `conversation.purged` olayı yazılır. `media-jobs` olay gelince sohbetin görsellerini siler. Misafir sohbeti için olay yazılmaz, çünkü misafir görsel oluşturamaz.
 - Metin cevabı açık olan sohbet cevap bitene kadar silinmez, çünkü cevabın olayını `chat` yayınlıyor. Görsel mesajı beklenmez. Görselin olayını `media-jobs` yayınlıyor ve sohbet silindikten sonra biten görselin dosyasını kendisi siliyor (`tbl_deleted_conversations`). Beklenseydi `media.*` olayı hiç gelmeyen bir görsel sohbetin silinmesini sonsuza kadar bekletirdi (#357, karar 2026-12-21).
 - Yumuşak silme ve hesap silme bekleyen görseli durdurmaz. Görsel durdurulamıyor, biter ve ücretlendirilir.
@@ -482,7 +508,7 @@ Hiç üye olmamış ziyaretçilerin anonim sohbetleri açıldıktan 7 gün sonra
 - Bir kullanıcı mesajı en fazla 100.000 karakterdir: bütün metin parçalarının toplamı (öneri, değiştirilebilir). Bir mesajda en fazla 20 parça olur (öneri). Boş ya da yalnızca boşluktan oluşan metin reddedilir (`422`, `code: empty`). Aşan sınırlar da `422` ile döner (`code: too_long`, `too_many_parts`). Asıl sınır modelin bağlam penceresidir: `model` sohbet geçmişini bu pencereye göre kırpar. `context_too_long` yalnızca son soru tek başına da sığmadığında döner.
 - Üretilen görselin dosya kimlikleri `media.completed` olayından gelir ve `tbl_message_media_files`'a yazılır. Hangi dosyanın hangi mesaja ait olduğunu `chat` tutar, dosyanın kendisi `media-jobs`'ta durur (ADR 0015). Kimlikleri önce şifreli parça listesine yazmayı düşünmüştüm, 21 Aralık'ta ayrı tabloya aldım. Mesaj uçları dosyaları `files` alanında sırasıyla döner (#357).
 
-- İçerik şifrelidir, sayılar ve durumlar şifresizdir. Mesaj metni, sohbet başlığı ve isteğin hash'i şifreli tutulur.
+- İçerik şifrelidir, sayılar ve durumlar şifresizdir. Mesaj metni, sohbet başlığı, şikâyetin notu ve isteğin hash'i şifreli tutulur.
 - Şifrelemede zarf şifreleme kullanılır. Veri anahtarları `tbl_data_keys`'te ana anahtarla şifrelenmiş durur, ana anahtar veritabanının dışında durur. Anahtarların nerede durduğu ve nasıl değiştirildiği ADR 0009'da (karar 2026-12-10, #34).
 - Arama servis içinde çözülerek yapılır (yalnızca o çalışma alanının verisi). Başlıklarda (#240) ve mesajların içinde (#812) ayrı uçlar arar. Ölçtüğümde ayrı bir arama indeksine gerek kalmadı. Aramalar sık sık yarım kalırsa indeksi bir ADR ile değerlendireceğim, çünkü o da mesajın kendisi kadar korunmalı.
 - Başka servislerin kimlikleri (`workspace_id`, `created_by`, `model_id`, `reservation_id`, `media_job_id`) sütun olarak tutulur ama FK değildir. Her servisin veritabanı ayrıdır.

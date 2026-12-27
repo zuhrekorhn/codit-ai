@@ -341,6 +341,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces/{workspace_id}/messages/{message_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cevabı şikâyet eder
+         * @description Şikâyet tek bir cevap sürümüne aittir ve geri alınmaz. Cevap daha önce şikâyet edildiyse ilk kayıt olduğu gibi kalır, yeni neden ve not yazılmaz, cevap yine 200 olur. Şikâyetin nedeni ve notu kullanıcıya geri dönmez, yalnızca Message.is_reported true olur.
+         *     Beğeniyle aynı mesajlar şikâyet edilebilir: biten ve metni olan cevap (completed ya da cancelled) ve tamamlanan görsel. Diğerleri 409 cannot_report alır.
+         */
+        put: operations["reportMessage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{workspace_id}/conversations/claim": {
         parameters: {
             query?: never;
@@ -598,6 +623,16 @@ export interface components {
          * @enum {string|null}
          */
         Rating: "like" | "dislike" | null;
+        /**
+         * @description Şikâyetin nedeni. inaccurate yanlış ya da uydurma bilgi, harmful tehlikeli ya da zararlı, offensive kırıcı, cinsel ya da ayrımcı, illegal yasa dışı ya da hak ihlali, refused isteği gereksiz yere reddetme, other başka bir neden.
+         * @enum {string}
+         */
+        ReportReason: "inaccurate" | "harmful" | "offensive" | "illegal" | "refused" | "other";
+        MessageReport: {
+            reason: components["schemas"]["ReportReason"];
+            /** @description Kullanıcının notu. Baştaki ve sondaki boşluklar silinir, boş kalan not null sayılır. reason other ise zorunludur, yoksa 422 döner (note alanında required). */
+            note?: string | null;
+        };
         ImageSize: {
             /** @description Piksel. */
             width: number;
@@ -650,6 +685,8 @@ export interface components {
              */
             model_id: string | null;
             rating: components["schemas"]["Rating"];
+            /** @description Kullanıcı bu cevabı şikâyet etti. Misafirde ve kullanıcı mesajında hep false. */
+            is_reported: boolean;
             /** @description Parça listesi. Cevap bitmemişse ya da hata vermişse null. */
             content: components["schemas"]["MessageContent"] | null;
             /** @description Cevap için internette arandıysa kaynakları. Aranmadıysa ve kullanıcı mesajında null. */
@@ -1558,6 +1595,46 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             /** @description Bu mesaj işaretlenemez (cannot_rate). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    reportMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
+                workspace_id: components["parameters"]["WorkspaceId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageReport"];
+            };
+        };
+        responses: {
+            /** @description Mesajın son hali. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            /** @description Bu mesaj şikâyet edilemez (cannot_report). */
             409: {
                 headers: {
                     [name: string]: unknown;

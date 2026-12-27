@@ -9,7 +9,7 @@ info:
     Misafir (ücretsiz deneme) uçları /v1/trial/ altındadır ve X-Trial-Token ister
     (karar 2026-12-09). Misafir yalnızca sohbet açabilir, mesaj gönderebilir,
     kendi sohbetini okuyabilir, cevabı durdurabilir ve hata veren cevabı yeniden
-    isteyebilir; biten cevabı yeniden üretme, beğenme, adlandırma,
+    isteyebilir; biten cevabı yeniden üretme, beğenme, şikâyet etme, adlandırma,
     silme ve model seçimi yoktur (model ücretsiz deneme kuralıyla seçilir,
     olaylarda selection_mode = trial). Misafir yalnızca kendi oturumunun ve henüz hiçbir
     hesaba bağlanmamış (workspace_id boş) sohbetlerini görür; sohbet sahiplenilince
@@ -87,10 +87,11 @@ info:
 
     Zorunlu onay: cevap üreten uçlar (sohbet açma, mesaj gönderme, yeniden üretme ve iki görsel ucu) zorunlu onayları token'dan denetler. Eksikse
     kimlik doğrulamadan hemen sonra, satır yazılmadan 403 consent_required döner
-    (README.md, "Zorunlu onaylar"). Okuma, durdurma, beğenme, adlandırma ve silme onay istemez.
+    (README.md, "Zorunlu onaylar"). Okuma, durdurma, beğenme, şikâyet etme, adlandırma ve silme onay istemez.
 
     Bu servise özel hata kodları: consent_required (403), answer_in_progress (409, sohbette hâlâ akan bir
     cevap var), request_in_progress (409, README §3), cannot_regenerate (409), cannot_rate (409, beğenilecek metni ya da görseli olmayan mesaj),
+    cannot_report (409, şikâyet edilecek metni ya da görseli olmayan mesaj),
     cannot_cancel (409, başlamış görsel durdurulamaz), nothing_to_summarize (409, özetlenecek kadar eski mesaj yok),
     model_not_available (422), context_too_long (422, mesaj tek başına modelin bağlam penceresine sığmıyor), model_required (422), idempotency_key_reused (422),
     model_cannot_see_images (422, elle seçilen model görsel okuyamıyor), image_not_available (422, eklenen görsel silinmiş ya da başka bir mesaja eklenmiş, kullanıcı yeniden ekler),
@@ -621,6 +622,36 @@ paths:
               schema: { $ref: "common.yaml#/components/schemas/Problem" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
+  /v1/workspaces/{workspace_id}/messages/{message_id}/report:
+    parameters:
+      - $ref: "common.yaml#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/MessageId"
+    put:
+      operationId: reportMessage
+      summary: Cevabı şikâyet eder
+      description: >
+        Şikâyet tek bir cevap sürümüne aittir ve geri alınmaz. Cevap daha önce şikâyet edildiyse ilk
+        kayıt olduğu gibi kalır, yeni neden ve not yazılmaz, cevap yine 200 olur. Şikâyetin nedeni ve
+        notu kullanıcıya geri dönmez, yalnızca Message.is_reported true olur.
+
+        Beğeniyle aynı mesajlar şikâyet edilebilir: biten ve metni olan cevap (completed ya da
+        cancelled) ve tamamlanan görsel. Diğerleri 409 cannot_report alır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MessageReport" }
+      responses:
+        "200": { description: Mesajın son hali., content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Bu mesaj şikâyet edilemez (cannot_report).
+          content:
+            application/problem+json:
+              schema: { $ref: "common.yaml#/components/schemas/Problem" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
   /v1/workspaces/{workspace_id}/conversations/claim:
     parameters:
       - $ref: "common.yaml#/components/parameters/WorkspaceId"
@@ -1036,6 +1067,24 @@ components:
       type: [string, "null"]
       description: Kullanıcının bu cevap için seçimi. Beğendi (like), beğenmedi (dislike) ya da seçim yok (null).
       enum: [like, dislike, null]
+    ReportReason:
+      type: string
+      description: >
+        Şikâyetin nedeni. inaccurate yanlış ya da uydurma bilgi, harmful tehlikeli ya da zararlı,
+        offensive kırıcı, cinsel ya da ayrımcı, illegal yasa dışı ya da hak ihlali, refused isteği
+        gereksiz yere reddetme, other başka bir neden.
+      enum: [inaccurate, harmful, offensive, illegal, refused, other]
+    MessageReport:
+      type: object
+      required: [reason]
+      properties:
+        reason: { $ref: "#/components/schemas/ReportReason" }
+        note:
+          type: [string, "null"]
+          maxLength: 1000
+          description: >
+            Kullanıcının notu. Baştaki ve sondaki boşluklar silinir, boş kalan not null sayılır.
+            reason other ise zorunludur, yoksa 422 döner (note alanında required).
     ImageSize:
       type: object
       required: [width, height]
@@ -1044,7 +1093,7 @@ components:
         height: { type: integer, minimum: 16, maximum: 4096, description: Piksel. }
     Message:
       type: object
-      required: [id, conversation_id, seq, variant, variant_count, role, kind, image, requested_size, files, is_resized, status, finish_reason, error_code, model_id, rating, content, web_search, created_at, completed_at]
+      required: [id, conversation_id, seq, variant, variant_count, role, kind, image, requested_size, files, is_resized, status, finish_reason, error_code, model_id, rating, is_reported, content, web_search, created_at, completed_at]
       properties:
         id: { type: string, format: uuid }
         kind:
@@ -1087,6 +1136,7 @@ components:
         error_code: { type: [string, "null"], description: "status failed ise dolu. Değerler contracts/events/README.md, Hata kodları tablosunda. Görselde rejected (istek içerik kurallarına takıldı), not_started, save_failed da gelebilir. Başarısız görselde kredi düşmez.", examples: [provider_error, timeout, connection_lost, model_unavailable, interrupted, rejected, not_started, save_failed] }
         model_id: { type: [string, "null"], format: uuid, description: "Cevabı üreten model. Görselde media-jobs'un işi açarken seçtiği görsel modeli." }
         rating: { $ref: "#/components/schemas/Rating" }
+        is_reported: { type: boolean, description: Kullanıcı bu cevabı şikâyet etti. Misafirde ve kullanıcı mesajında hep false. }
         content:
           description: Parça listesi. Cevap bitmemişse ya da hata vermişse null.
           oneOf:
