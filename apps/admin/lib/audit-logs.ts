@@ -6,6 +6,7 @@ import type { gatewayClient } from "./bff";
 import type { DateRange } from "./date-range";
 import type { BILLING_TOPICS, MODEL_TOPICS } from "./list-filters";
 import { type LoadFailure, loadFailureOf } from "./load-failure";
+import { loadMenus, OFFERS_HREF } from "./offers";
 import { readOwners } from "./workspace-owners";
 
 const PAGE_SIZE = 50;
@@ -48,8 +49,24 @@ export async function loadAuditLogs(
 // Kaydın neye ait olduğu. Adı okunamayan hedefin yerinde kimliği yazar.
 export type Targets = Map<string, { name: string; href?: string }>;
 
+// Kredi servisinin kayıtlarındaki üyelerin, planların ve ek paketlerin adları.
+export async function loadBillingTargets(client: Client, logs: AuditLog[]): Promise<Targets> {
+  const hasOffer = logs.some((log) => ["plan", "credit_pack"].includes(log.target_type));
+  const [owners, offers] = await Promise.all([
+    loadOwners(client, logs),
+    hasOffer ? loadOffers(client) : [],
+  ]);
+  return new Map([...owners, ...offers]);
+}
+
+async function loadOffers(client: Client): Promise<Targets> {
+  const { plans, packs } = await loadMenus(client);
+  const offers = [...(plans?.items ?? []), ...(packs?.items ?? [])];
+  return new Map(offers.map(({ id, name }) => [id, { name, href: OFFERS_HREF }]));
+}
+
 // Kredi kaydında üyenin adı değil çalışma alanının kimliği durur, adını account bilir.
-export async function loadOwners(client: Client, logs: AuditLog[]): Promise<Targets> {
+async function loadOwners(client: Client, logs: AuditLog[]): Promise<Targets> {
   const workspaces = logs.filter((log) => log.target_type === "workspace");
   const id = [...new Set(workspaces.map((log) => log.target_id))];
   if (id.length === 0) return new Map();

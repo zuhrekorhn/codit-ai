@@ -147,3 +147,20 @@ test("sınavın kaydı modelin adı ve dolarla yazılır, okunan sınavların ki
   ]);
   expect(changes(null, { baseline_run_id: "r1", challenger_run_id: "r2" })).toEqual([]);
 });
+
+test("planın değişen alanları okunur yazılır", () => {
+  expect(
+    changes(
+      { name: "Temel", price_usd_cents: 1000, millicredits: 6_000_000, features: [] },
+      { name: "Pro", price_usd_cents: 1990, millicredits: 13_000_000, features: ["image"] },
+    ),
+  ).toEqual([
+    { label: "Ad", before: "Temel", after: "Pro" },
+    { label: "Fiyat", before: "10,00 $", after: "19,90 $" },
+    { label: "Kredi", before: "6.000 kredi (6,00 $)", after: "13.000 kredi (13,00 $)" },
+    { label: "Görsel dahil", before: "Hayır", after: "Evet" },
+  ]);
+  expect(changes({ is_active: false }, { is_active: true })).toEqual([
+    { label: "Satışa açık", before: "Hayır", after: "Evet" },
+  ]);
+});

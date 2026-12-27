@@ -299,7 +299,7 @@ Kullanıcının beğendiği ve beğenmediği cevaplar (#201). Router'ın ikinci 
 
 ### `tbl_data_keys` — veri anahtarları
 
-Mesaj içeriklerini, sohbet başlıklarını ve isteklerin hash'lerini şifreleyen anahtarlar burada durur (ADR 0009). Her anahtar, ana anahtarla şifrelenmiş haliyle saklanır. Ana anahtar bu veritabanında durmaz, bu yüzden tablonun bir kopyası tek başına işe yaramaz.
+Mesaj içeriklerini, sohbet başlıklarını, özetleri ve isteklerin hash'lerini şifreleyen anahtarlar burada durur (ADR 0009). Her anahtar, ana anahtarla şifrelenmiş haliyle saklanır. Ana anahtar bu veritabanında durmaz, bu yüzden tablonun bir kopyası tek başına işe yaramaz.
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
@@ -313,7 +313,7 @@ Mesaj içeriklerini, sohbet başlıklarını ve isteklerin hash'lerini şifreley
 - `status` yalnızca `active` ya da `retired` olabilir (CHECK).
 - Aynı anda yalnızca bir anahtar `active` olabilir. Bunu `status = 'active'` koşullu benzersiz bir index sağlar.
 - `retired_at` emekli anahtarda dolu, etkin anahtarda boştur (CHECK).
-- Bir anahtarla şifrelenmiş değer kaldıkça o anahtarın satırı silinemez. Bunu başlıktaki, içerikteki ve istek anahtarındaki yabancı anahtarlar sağlar, çünkü anahtar kaybolursa o değerler bir daha okunamaz (karar 2026-12-13).
+- Bir anahtarla şifrelenmiş değer kaldıkça o anahtarın satırı silinemez. Bunu başlıktaki, içerikteki, özetteki ve istek anahtarındaki yabancı anahtarlar sağlar, çünkü anahtar kaybolursa o değerler bir daha okunamaz (karar 2026-12-13).
 - İlk anahtarı `chat` açılırken kendisi oluşturur. İki kopya aynı anda açılırsa tek etkin anahtar kuralı ikincisini durdurur, o da birincinin anahtarını kullanır.
 - Tabloda kullanıcıya ait veri yok, bu yüzden `user.deleted` olayında bu tabloya dokunulmaz.
 

@@ -28,8 +28,8 @@ export function SimpleTable({ label, heads, children }: Props) {
   );
 }
 
-// İlk hücre satırın adıdır, diğerleri sayılar.
-export function SimpleRow({ name, cells }: { name: ReactNode; cells: string[] }) {
+// İlk hücre satırın adıdır, diğerleri sayılar. Sonuncusu düğme de olabilir.
+export function SimpleRow({ name, cells }: { name: ReactNode; cells: ReactNode[] }) {
   return (
     <tr className="align-top [&>td]:py-3 [&>td]:pl-4 [&>td]:whitespace-nowrap">
       <th scope="row" className="min-w-32 py-3 text-left font-normal wrap-anywhere">

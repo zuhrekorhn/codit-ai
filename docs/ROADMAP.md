@@ -90,7 +90,7 @@ Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'
 | 4. adım | #16, #351, #352, #353, #354, #355, #356, #357 |
 | 5. adım | #344, #345, #346 |
 | 6. adım | #239, #240, #241, #242, #243, #250, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358, #412, #800, #804, #902, #903, #904, #933, #934, #937, #938, #939, #943, #944, #945, #946, #948 |
-| 7. adım | #305, #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452, #953, #954, #955, #958, #959, #960, #963, #964, #965, #966 |
+| 7. adım | #305, #306, #324, #329, #330, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452, #953, #954, #955, #958, #959, #960, #963, #964, #965, #966, #969 |
 | Sunucu hazır olunca | #326, #327, #328, #341, #342, #451 |
 | Alan adı belli olunca | #331 |
 | Diğer anahtarlar gelince | #244, #245, #246, #754 |
@@ -172,7 +172,15 @@ Başlangıç değerlerini rakiplerin planlarına bakarak seçtim. Yönetim ürü
 | Sınavın harcama sınırı | 10 dolar. Betik bu sınıra gelince kendiliğinden duracak |
 | Varsayılan model ve misafirin modeli | `gpt-6.1-terra`, `low` düşünme ayarıyla. Yedeği Luna. Luna'yı açık farkla geçti. Sol okumada 11 soru öndeydi ama 12 soruluk sınırı geçemedi, üstelik daha pahalı |
 
-Kredinin tamamı harcansa da planın fiyatı model maliyetini karşılıyor. Sunucu gideri bu hesapta yok. Hesapta fiyatın içinden yüzde 20 KDV'yi düştüm, oranı ve ödeme komisyonunu ödeme adımından önce muhasebeciyle netleştireceğim. Plan fiyatları, kredi miktarları ve günlük fren panelden değişecek. Kredi oranı da panelden değişiyor. Defter sabit birimde kaldığı için oran yalnızca ekrandaki sayıyı değiştiriyor, kullanıcıların elindeki kredinin değeri aynı kalıyor.
+Fiyat tablosu taslağını yüzde 20 KDV ve ödeme komisyonuyla yeniden hesapladım. Fiyatların KDV dahil olduğunu, komisyonun da yüzde 2,5 ile 5 arasında kalacağını varsaydım. Üye kredisinin tamamını harcarsa bize kalan tutar şöyle:
+
+| Paket | Fiyat | KDV'den sonra | En fazla model maliyeti | Bize kalan |
+|---|---|---|---|---|
+| Temel | 10 dolar | 8,33 dolar | 6 dolar | 1,83 ile 2,08 dolar |
+| Pro | 20 dolar | 16,67 dolar | 13 dolar | 2,67 ile 3,17 dolar |
+| Ek paket | 10 dolar | 8,33 dolar | 6 dolar | 1,83 ile 2,08 dolar |
+
+Sunucu gideri bu hesapta yok. KDV oranını ve komisyonu ödeme adımından önce muhasebeciyle netleştireceğim. Panel, girilen fiyattan bize kalan tutarı kendisi hesaplıyor ve zarar varsa uyarıyor. Plan fiyatları, kredi miktarları ve günlük fren panelden değişiyor. Kredi oranı da panelden değişiyor. Defter sabit birimde kaldığı için oran yalnızca ekrandaki sayıyı değiştiriyor, kullanıcıların elindeki kredinin değeri aynı kalıyor.
 
 ## Sprint takvimi
 

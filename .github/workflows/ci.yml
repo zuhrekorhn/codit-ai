@@ -32,7 +32,8 @@ jobs:
   checks:
     name: Kontroller
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Testler 10-12 dakika sürüyor. GitHub yavaş bir makine verince 15 dakikaya sığmadı.
+    timeout-minutes: 25
     env:
       # Dosya deposu compose'dan açılır, ayarları tek yerde kalır. compose bütün dosyadaki zorunlu
       # değişkenleri ister, onları .env.example karşılar. .env dosyası yazılmaz, yoksa testler de

@@ -24,6 +24,7 @@ export const MODEL_TOPICS = [
 
 export const BILLING_TOPICS = [
   { key: "krediler", name: "Krediler", value: "credits" },
+  { key: "paketler", name: "Paketler", value: "plans" },
   { key: "sinirlar", name: "Sınırlar", value: "limits" },
 ] as const;
 

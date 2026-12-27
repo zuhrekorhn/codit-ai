@@ -25,15 +25,20 @@ class DataKeyCipher:
         self._keys: dict[str, bytes] = {}
         self._active_id: str | None = None
 
+    @property
+    def active_key_id(self) -> str | None:
+        """encrypt()'in kullandığı anahtar. Anahtar değiştiyse load()'a kadar eskisidir."""
+        return self._active_id
+
     async def load(self) -> None:
         """Anahtarları veritabanından okuyup açar. Hiç etkin anahtar yoksa ilkini oluşturur."""
         async with self._engine.begin() as connection:
-            active_id = await _active_id(connection)
+            active_id = await read_active_key_id(connection)
             if active_id is None:
                 # Servisin iki kopyası aynı anda açılırsa tek etkin anahtar kuralı ikincisini
                 # durdurur. İkinci kopya kendi anahtarını bırakır ve birincinin yazdığını okur.
                 await _add_active(connection, self._master_key)
-                active_id = await _active_id(connection)
+                active_id = await read_active_key_id(connection)
             # Transaction içinde: biri açılmazsa az önce eklenen anahtar da geri alınır.
             keys = await _unwrap_all(connection, self._master_key)
         self._keys = keys
@@ -108,7 +113,7 @@ async def _lock(connection: AsyncConnection) -> None:
     await connection.execute(text("LOCK TABLE tbl_data_keys IN SHARE ROW EXCLUSIVE MODE"))
 
 
-async def _active_id(connection: AsyncConnection) -> str | None:
+async def read_active_key_id(connection: AsyncConnection) -> str | None:
     query = select(data_keys.c.id).where(data_keys.c.status == "active")
     return (await connection.execute(query)).scalar_one_or_none()
 

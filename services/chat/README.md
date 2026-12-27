@@ -239,17 +239,33 @@ Her şifreli değer kendi satırına bağlıdır. Bir mesajın içeriği başka 
 
 Anahtarları `chat_service/rotate_keys.py` komutu değiştirir. Komut repo kökünden çalışır, `CHAT_DATABASE_URL` ve `CHAT_MASTER_KEYS` ayarlarını okur. Bir anahtar açılmazsa hata verir ve hiçbir şeyi değiştirmez.
 
-Veri anahtarını yılda bir kez ve sızıntı şüphesinde değiştiriyorum:
+Servis Docker'da çalışıyorsa aynı komut onun içinde çalışır, imajda `uv` yoktur:
+
+```
+docker compose exec chat python -m chat_service.rotate_keys messages
+```
+
+`CHAT_MASTER_KEYS` değişince `restart` yetmez, kopya eski ayarla açılır. `docker compose --profile apps up -d chat` yeni ayarı okutur.
+
+Veri anahtarını yılda bir kez değiştiriyorum:
 
 1. Komutu çalıştırırım:
    ```
    uv run python -m chat_service.rotate_keys data-key
    ```
 2. `chat`'in bütün kopyalarını yeniden başlatırım. Yeniden başlamayan kopya eski anahtarla şifrelemeye devam eder.
+3. Eski mesajları, başlıkları ve özetleri yeni anahtarla yeniden şifrelerim:
+   ```
+   uv run python -m chat_service.rotate_keys messages
+   ```
 
-Eski mesajlar eski anahtarla açılmaya devam eder. Onları yeni anahtarla yeniden şifreleyen bir görev henüz yok. Bu yüzden bir veri anahtarı sızarsa bu komut yalnızca yeni mesajları korur. O görevi yazarken, şifrelenirken değişen bir başlığın üzerine yazmamaya dikkat edeceğim.
+Üçüncü komut site açıkken çalışır (`adapters/reencrypt.py`). Satırları küçük parçalar halinde kilitler ve her parçayı ayrı kaydeder. O sırada kullanılan bir satırı beklemez, atlar. Yarıda kalırsa yeniden çalıştırırım, kaldığı yerden sürer. Yerelde 20.000 değeri 40 saniyede yeniden şifreledi, bir milyon değer yarım saatten biraz fazla sürer.
 
-Ana anahtarı sızıntı şüphesinde ve KMS'e geçerken değiştiriyorum:
+Komut sonunda eski anahtarla kaç değer kaldığını yazar (`remaining`). Hiç kalmadıysa iş bitmiştir. Kaldıysa komut hata koduyla biter ve onu yeniden çalıştırırım. Açılamayan satırların kimliği `reencrypt.unreadable` log'unda yazar, onlar olduğu gibi kalır. Kalanların hepsi açılamayan satırlarsa (`unreadable` ile `remaining` eşitse) yeniden çalıştırmak bir şey değiştirmez.
+
+İsteklerin hash'leri 24 saat sonra silindiği için yeniden şifrelenmez. Eski anahtarın satırı da tabloda kalır. Komut veritabanının eski kopyalarını değiştirmez. Yedekler, PostgreSQL'in değişiklik günlüğü (WAL) ve disk görüntüleri eski şifreli değerleri taşır. Güncellenen satırın eski hali de VACUUM çalışana kadar tablo dosyasında kalır. Bu kopyalar saklama süreleri dolana kadar eski anahtarla açılabilir. Önceden çalınmış bir kopyayı hiçbir komut koruyamaz.
+
+Ana anahtarı KMS'e geçerken değiştiriyorum:
 
 1. Yeni bir ana anahtar üretirim ve parola yöneticisine kaydederim. Kimliği eskisinden farklı olur, örneğin `mk2`.
 2. `CHAT_MASTER_KEYS`'e yeni anahtarı başa, eskisini sona yazarım (`mk2=...,mk1=...`). `chat`'in bütün kopyalarını yeniden başlatırım.
@@ -258,6 +274,14 @@ Ana anahtarı sızıntı şüphesinde ve KMS'e geçerken değiştiriyorum:
    uv run python -m chat_service.rotate_keys master-key
    ```
 4. Eski anahtarı `CHAT_MASTER_KEYS`'ten silerim ve `chat`'i yeniden başlatırım.
+
+Bir anahtarın sızdığından şüphelenirsem ikisini de değiştiririm. İki anahtar aynı süreçte durduğu için biri sızdıysa öbürünü de sızmış sayarım. Yalnızca ana anahtarı değiştirmek yetmez, çünkü eski ana anahtarı ve veritabanının bir kopyasını alan kişi veri anahtarlarını açabilir. Sıra şöyle:
+
+1. Yeni ana anahtarı `CHAT_MASTER_KEYS`'in başına yazarım ve `chat`'in bütün kopyalarını yeni ayarla açarım.
+2. `master-key` komutunu çalıştırırım.
+3. `data-key` komutunu çalıştırırım. Yeni veri anahtarı yeni ana anahtarla kilitlenir.
+4. Eski ana anahtarı ayardan silerim ve bütün kopyaları yeniden açarım.
+5. `messages` komutunu `remaining` 0 olana kadar çalıştırırım.
 
 Eski ana anahtarı parola yöneticisinden hemen silmem. Eski veritabanı yedekleri yalnızca onunla açılır, bu yüzden o yedeklerin saklama süresi dolana kadar durur.
 
