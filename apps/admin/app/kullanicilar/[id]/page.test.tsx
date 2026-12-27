@@ -1,6 +1,6 @@
 // Tek üyenin sayfasının testleri.
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { loadAdmin } from "@/lib/admin";
 import { gatewayClient } from "@/lib/bff";
@@ -178,4 +178,50 @@ test("hesabını silen üyenin kredisi değiştirilemez", async () => {
 test("olmayan üyenin sayfası açılmaz", async () => {
   const opened = open({ [`/v1/admin/users/${ID}`]: () => problem(404, "not_found") });
   await expect(opened).rejects.toThrow(/404|NOT_FOUND/);
+});
+
+describe("engelleme", () => {
+  const BLOCKED = { blocked_at: "2026-12-27T06:00:00Z" };
+  const openUser = (changes: object) =>
+    open({
+      [`/v1/admin/users/${ID}`]: () => Response.json({ ...user(changes), email_available: true }),
+    });
+  const button = (name: string) => screen.queryByRole("button", { name });
+
+  test("engelli üyenin rozeti, zamanı ve engeli kaldırma düğmesi görünür", async () => {
+    await openUser(BLOCKED);
+
+    expect(screen.getByText("Engelli")).toBeDefined();
+    expect(fieldOf("Engellendi")).toBe("27 Aralık 2026 09:00");
+    expect(button("Engeli kaldır")).not.toBeNull();
+    expect(button("Engelle")).toBeNull();
+    // Engelli üyenin kredisi de yönetilebilir.
+    expect(button("Kredi ver")).not.toBeNull();
+    expect(screen.queryByText(/henüz uygulanmadı/)).toBeNull();
+  });
+
+  test.each([
+    [BLOCKED, "Üye engellendi ama henüz uygulanmadı."],
+    [{}, "Engel kaldırıldı ama henüz uygulanmadı."],
+  ])("bekleyen işlem sayfada yazar", async (changes, text) => {
+    await openUser({ ...changes, is_block_pending: true });
+
+    expect(screen.getByRole("alert").textContent).toContain(text);
+  });
+
+  test("yönetici kendini, kimse de silinmiş hesabı engelleyemez", async () => {
+    await open();
+    expect(button("Engelle")).not.toBeNull();
+    cleanup();
+
+    await openUser({ ...BLOCKED, deleted_at: "2026-12-27T07:00:00Z" });
+    expect(button("Engeli kaldır")).toBeNull();
+    expect(screen.queryByText("Engelli")).toBeNull();
+    cleanup();
+
+    const client = gatewayClient("erisim");
+    vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client, userId: ID });
+    await open();
+    expect(button("Engelle")).toBeNull();
+  });
 });

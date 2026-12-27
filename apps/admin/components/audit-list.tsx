@@ -100,6 +100,7 @@ function nameFor(type: string, id: string) {
 // Bunların sayfası kaydın kendisinden bulunur.
 function hrefOf(type: string, id: string) {
   if (type === "model") return `/modeller/${id}`;
+  if (type === "user") return `/kullanicilar/${id}`;
   if (type === "provider") return `/saglayicilar/${id}`;
   if (type === "system_prompt") return `${PROMPTS_HREF}/${id}`;
   if (type === "eval_run") return `${EVALS_HREF}/${id}`;

@@ -7,6 +7,7 @@ import type { DateRange } from "./date-range";
 import type { BILLING_TOPICS, MODEL_TOPICS } from "./list-filters";
 import { type LoadFailure, loadFailureOf } from "./load-failure";
 import { loadMenus, OFFERS_HREF } from "./offers";
+import { loadUser } from "./user-account";
 import { readOwners } from "./workspace-owners";
 
 const PAGE_SIZE = 50;
@@ -16,6 +17,7 @@ type Client = ReturnType<typeof gatewayClient>;
 export type AuditQuery = { range?: DateRange } & (
   | { source: "model"; topic?: (typeof MODEL_TOPICS)[number]["value"] }
   | { source: "billing"; topic?: (typeof BILLING_TOPICS)[number]["value"] }
+  | { source: "account" }
 );
 
 type Page = { logs: AuditLog[]; nextCursor: string | null };
@@ -29,14 +31,7 @@ export async function loadAuditLogs(
 ): Promise<LoadedLogs> {
   const page = { limit: PAGE_SIZE, cursor, ...wanted.range };
   try {
-    const { data, response } =
-      wanted.source === "model"
-        ? await client.GET("/v1/admin/model/audit-logs", {
-            params: { query: { ...page, topic: wanted.topic } },
-          })
-        : await client.GET("/v1/admin/billing/audit-logs", {
-            params: { query: { ...page, topic: wanted.topic } },
-          });
+    const { data, response } = await readPage(client, wanted, page);
     if (data) return { status: "ready", logs: data.items, nextCursor: data.next_cursor };
     if (response.status === 422) return { status: "bad-cursor" };
     return { status: loadFailureOf(response) };
@@ -44,6 +39,18 @@ export async function loadAuditLogs(
     logError("audit_logs_load_failed", error);
     return { status: "unavailable" };
   }
+}
+
+function readPage(client: Client, wanted: AuditQuery, page: { limit: number; cursor?: string }) {
+  if (wanted.source === "account") {
+    return client.GET("/v1/admin/account/audit-logs", { params: { query: page } });
+  }
+  if (wanted.source === "billing") {
+    const query = { ...page, topic: wanted.topic };
+    return client.GET("/v1/admin/billing/audit-logs", { params: { query } });
+  }
+  const query = { ...page, topic: wanted.topic };
+  return client.GET("/v1/admin/model/audit-logs", { params: { query } });
 }
 
 // Kaydın neye ait olduğu. Adı okunamayan hedefin yerinde kimliği yazar.
@@ -57,6 +64,17 @@ export async function loadBillingTargets(client: Client, logs: AuditLog[]): Prom
     hasOffer ? loadOffers(client) : [],
   ]);
   return new Map([...owners, ...offers]);
+}
+
+// Hesap servisinin kayıtlarındaki üyelerin adları. Sayfada az sayıda üye olur, tek tek okunur.
+export async function loadUserTargets(client: Client, logs: AuditLog[]): Promise<Targets> {
+  const ids = [...new Set(logs.map((log) => log.target_id))];
+  const users = await Promise.all(ids.map((id) => loadUser(client, id)));
+  return new Map(
+    users.flatMap((loaded, index) =>
+      loaded.status === "ready" ? [[ids[index]!, { name: loaded.user.display_name }] as const] : [],
+    ),
+  );
 }
 
 async function loadOffers(client: Client): Promise<Targets> {
