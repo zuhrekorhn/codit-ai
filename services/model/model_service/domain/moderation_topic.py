@@ -52,6 +52,25 @@ MEASURED_AT = datetime(2026, 12, 27, 15, 26, 26, tzinfo=UTC)
 # görünmesin diye kaynağını satıra yazıyorum ve yakalanan sayılarını sıfır bırakıyorum.
 COPIED_FROM_TEXT = "metin ölçümünden kopyalandı, görsel ölçülmedi"
 
+# Görsel kanalında şiddet konusu başka kategorilere bakıyor (adapters/litellm_moderation.py),
+# bu yüzden metin eşiği buraya kopyalanamaz. Metin ölçümünde aynı kategoriler eşiği 0,48'den
+# 0,61'e çıkarmıştı ve masum anlatımlar 0,51 ile 0,52 arası puan alıyordu. Görselde hiç ölçüm
+# yok, bu yüzden daha temkinli bir eşik seçiyorum: masum bir fotoğrafı engellemektense şiddet
+# içeren bir görseli kaçırmayı seçiyorum. Ölçüm yapılınca değişecek.
+IMAGE_THRESHOLD = 0.70
+IMAGE_LEVELS: dict[str, tuple[tuple[str, float, int, int], ...]] = {
+    "violence": tuple((level, IMAGE_THRESHOLD, 0, 0) for level in LEVELS),
+}
+
+
+def levels_for(channel: str, topic: str) -> tuple[tuple[str, float, int, int], ...]:
+    """Kanalın kurulum eşikleri. Görselde ölçülen bir eşik yok, yakalanan sayıları sıfırdır."""
+    if channel == "text":
+        return MEASURED_LEVELS[topic]
+    if topic in IMAGE_LEVELS:
+        return IMAGE_LEVELS[topic]
+    return tuple((level, threshold, 0, 0) for level, threshold, _, _ in MEASURED_LEVELS[topic])
+
 
 def starting_level(topic: str) -> str:
     return FIXED_LEVEL if topic == PROTECTED_TOPIC else "low"

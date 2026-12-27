@@ -33,7 +33,7 @@ class CheckModeration:
             # denetlenmediğini zaten söylüyor.
             return decide(of_channel, {}, outage(channel).provider_version)
         try:
-            scores = await self._gateway.scores(text, images)
+            scores = await self._gateway.scores(channel, text, images)
         except ModerationUnavailableError as error:
             # Kesinti sessiz kalmamalı: metin kanalında istekler denetimsiz geçiyor demektir ve
             # bunu kimse fark etmezse gün boyu öyle çalışır. Log'a isteğin metni yazılmaz.

@@ -571,6 +571,7 @@ Kurallar:
 - Satır silinemez ve tablo boşaltılamaz, ikisini de tetikleyici reddeder. Satır silinseydi uygulama o konuyu bulamaz, çocukların istismarı da sessizce kapanabilirdi. Aynı koruma `tbl_audit_logs` tablosunda da var.
 - Yüklenen görselde sağlayıcı çocukların istismarına ve nefret söylemine bakmıyor; o satırlarda `is_supported` yanlıştır. Satırları yine de açıyorum ki panelde "bu kanalda kontrol edilemiyor" diye görünsünler. Yoksa yönetici konunun korunduğunu sanardı.
 - Sağlayıcının kategori adları bu tabloya girmez. Konu adları bizimdir, eşleme `adapters/litellm_moderation.py` dosyasındadır. Ölçüm betiği eşlemeyi oradan okur, yoksa eşiğin seçildiği hesap ile üretimdeki hesap sessizce ayrışırdı.
+- Eşleme kanal başına ayrıdır, çünkü sağlayıcı kategorilerin bir bölümünü yalnızca metne uyguluyor. Şiddet konusu metinde `illicit` kategorilerine, yüklenen görselde `violence` kategorilerine bakar. İkisi aynı olsaydı şiddet konusu görsel kanalında açık görünür ama hiçbir görseli engellemezdi, çünkü `illicit` ailesine sağlayıcı görselde hiç puan vermiyor.
 - Sağlayıcı bir kategoriyi yeniden adlandırırsa o konunun puanı sessizce sıfır görünür ve konu açık sanılırdı. Bu yüzden eksik kategori kesinti sayılır: metin geçer, yüklenen görsel reddedilir.
 - Konular kurulumda beş konu da açık ve en düşük hassasiyetle başlar. Düşük kademe, ölçümde hiçbir masum soruyu engellemeyen kademedir.
 - Konuyu açan, kapatan ya da hassasiyetini değiştiren her istek `moderation_topic.updated` adıyla `tbl_audit_logs` tablosuna yazılır. Eski ve yeni değerler kayıtta durur. Bir istek iki alanı birden değiştirebildiği için işlem tektir, yoksa aynı değişiklik için iki satır yazılırdı. Satır zaten istenen haldeyse kayda bir şey yazılmaz.
@@ -616,7 +617,7 @@ Kurallar:
 - `child_sexual` konusunun eşiği 0,30'u geçemez (CHECK). Eşiği 1'e çekmek konuyu fiilen kapatmak olurdu, çünkü sağlayıcı o kategoriden o kadar yüksek puan vermiyor: ölçümde engellenmesi beklenen örneklerin en yükseği 0,20 çıktı.
 - `caught` ile `total` panelde eşiğin yanında durur. "Açık" yazısı konunun korunduğu anlamına gelmiyor: kendine zarar verme konusunda ölçümde 10 örneğin yalnızca 5'i yakalandı, çünkü sağlayıcının kategorilerinde yeme bozukluğu yok. Yöneticinin bunu görmesi gerekiyor.
 - Eşiği panel değil ölçüm belirler, bu yüzden değiştiren bir uç yoktur; eşik yalnızca migration'la değişir ve gerekçesi git geçmişinde kalır. Eşiklerin payı binde birkaç, gözle seçilecek bir sayı değil.
-- Görsel kanalının eşikleri ölçülmedi, metin ölçümünden kopyalandı. O satırlarda `caught` ve `total` sıfırdır, `measured_with` de kaynağını söyler. Görseli ayrıca ölçmek PR 5'ten önce yapılacak ayrı bir iş.
+- Görsel kanalının eşikleri ölçülmedi. O satırlarda `caught` ve `total` sıfırdır, `measured_with` de kaynağını söyler. Cinsellik ve kendine zarar verme konularının eşiği metin ölçümünden kopyalandı, çünkü o konular görselde de aynı kategorilere bakıyor. Şiddet konusunun eşiği kopyalanamadı: görselde başka kategorilere bakıyor ve metin ölçümünde o kategoriler eşiği 0,48'den 0,61'e çıkarmıştı. Oraya daha temkinli bir değer yazdım (0,70), yani masum bir fotoğrafı engellemektense şiddet içeren bir görseli kaçırmayı seçtim. Görseli ayrıca ölçmek ayrı bir iş ve panelde eşiğin yanında "ölçülmedi" yazdığı sürece bekleyebilir.
 
 ### `tbl_audit_logs` — admin denetim kaydı
 
