@@ -640,6 +640,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/moderation-topics/{channel}/{topic}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description text kullanıcının yazdığı metin, image_input yüklediği görsel. */
+                channel: "text" | "image_input";
+                topic: "sexual" | "child_sexual" | "violence" | "self_harm" | "hate";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Konuyu açar, kapatır ya da hassasiyetini değiştirir (admin)
+         * @description Yalnızca gönderilen alanlar değişir. Hiçbiri gönderilmezse satır olduğu gibi döner. Bir alanı null göndermek de göndermemekle aynı, o alan değişmez.
+         *     Çocukların istismarı kapatılamaz ve kademesi seçilemez. O konuya kapatma ya da kademe isteği gelirse 422 topic_protected döner; sessizce yok sayılmaz, çünkü panelde düğmeyi gören yönetici kapattığını sanmamalı. Konuyu açık bırakan istek (is_enabled true) kabul edilir, bir şeyi değiştirmediği için.
+         *     Eşik bu uçtan değişmez. Eşiği panel değil ölçüm belirler, bu yüzden eşikler yalnızca migration'la değişir ve gerekçeleri git geçmişinde kalır.
+         *     Değişiklik İşlem geçmişine yazılır (adminListAuditLogs, moderation konusu). Eski ve yeni değerler kayıtta durur. Satır zaten istenen haldeyse kayda bir şey yazılmaz.
+         *     Yeni ayar bir sonraki istekte geçerli olur.
+         */
+        patch: operations["adminUpdateModerationTopic"];
+        trace?: never;
+    };
     "/v1/admin/routing-rules": {
         parameters: {
             query?: never;
@@ -3574,6 +3602,53 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    adminUpdateModerationTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description text kullanıcının yazdığı metin, image_input yüklediği görsel. */
+                channel: "text" | "image_input";
+                topic: "sexual" | "child_sexual" | "violence" | "self_harm" | "hate";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    is_enabled?: boolean | null;
+                    /**
+                     * @description Kademe yükseldikçe eşik düşer, yani daha çok istek engellenir ve yanlış engelleme ihtimali artar. Her konunun kademeleri eşikleriyle birlikte adminListModerationTopics'te.
+                     * @enum {string|null}
+                     */
+                    level?: "low" | "medium" | "high" | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Konunun yeni hali. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationTopic"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Korunan konu değiştirilmek istendi (topic_protected) ya da alanlar geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     adminListRoutingRules: {
         parameters: {
             query?: never;
@@ -3943,8 +4018,8 @@ export interface operations {
                 from?: components["parameters"]["FromDay"];
                 /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
                 to?: components["parameters"]["ToDay"];
-                /** @description models modelin kendisi, providers sağlayıcıların API anahtarları, prices fiyatları, rules yönlendirme kuralları, prompts sistem promptları, evals soru setleridir. */
-                topic?: "models" | "providers" | "prices" | "rules" | "prompts" | "evals";
+                /** @description models modelin kendisi, providers sağlayıcıların API anahtarları, prices fiyatları, rules yönlendirme kuralları, prompts sistem promptları, evals soru setleri, moderation ise içerik denetiminin konularıdır. */
+                topic?: "models" | "providers" | "prices" | "rules" | "prompts" | "evals" | "moderation";
             };
             header?: never;
             path?: never;

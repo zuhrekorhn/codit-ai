@@ -1,14 +1,24 @@
-"""Denetim ayarlarının okunması: gerçek uygulama ve PostgreSQL ile."""
+"""Denetim ayarlarının okunması ve değiştirilmesi: gerçek uygulama ve PostgreSQL ile."""
 
 from collections.abc import Callable
 from typing import Any
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 pytestmark = pytest.mark.usefixtures("seeded")
 URL = "/v1/admin/moderation-topics"
+
+
+def _code(answer: httpx2.Response) -> tuple[int, str]:
+    return answer.status_code, answer.json()["code"]
+
+
+def _audit_logs(client: TestClient) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = client.get("/v1/admin/model/audit-logs").json()["items"]
+    return items
 
 
 def _topics(client: TestClient) -> list[dict[str, Any]]:
@@ -101,6 +111,108 @@ def test_konulari_yalnizca_admin_okuyabiliyor(
 
     del admin_client.headers["Authorization"]
     assert admin_client.get(URL).status_code == 401
+
+
+def test_konu_kapatilabiliyor(admin_client: TestClient) -> None:
+    answer = admin_client.patch(f"{URL}/text/hate", json={"is_enabled": False})
+
+    assert answer.status_code == 200
+    assert answer.json()["is_enabled"] is False
+    assert _topic(admin_client, "text", "hate")["is_enabled"] is False
+
+
+def test_hassasiyet_degistirilebiliyor(admin_client: TestClient) -> None:
+    answer = admin_client.patch(f"{URL}/text/hate", json={"level": "high"})
+
+    assert answer.status_code == 200
+    assert answer.json()["level"] == "high"
+
+
+def test_yalnizca_gonderilen_alan_degisiyor(admin_client: TestClient) -> None:
+    admin_client.patch(f"{URL}/text/hate", json={"level": "medium"})
+
+    answer = admin_client.patch(f"{URL}/text/hate", json={"is_enabled": False})
+
+    assert (answer.json()["level"], answer.json()["is_enabled"]) == ("medium", False)
+
+
+def test_bos_govde_hicbir_seyi_degistirmiyor(admin_client: TestClient) -> None:
+    before = _topic(admin_client, "text", "hate")
+
+    answer = admin_client.patch(f"{URL}/text/hate", json={})
+
+    assert answer.status_code == 200
+    assert answer.json()["updated_at"] == before["updated_at"]
+
+
+def test_degisiklik_islem_gecmisine_yaziliyor(admin_client: TestClient) -> None:
+    admin_client.patch(f"{URL}/text/hate", json={"is_enabled": False, "level": "high"})
+
+    logs = _audit_logs(admin_client)
+
+    assert logs[0]["action"] == "moderation_topic.updated"
+    assert logs[0]["target_id"] == "text/hate"
+    assert logs[0]["before"] == {"is_enabled": True, "level": "low"}
+    assert logs[0]["after"] == {"is_enabled": False, "level": "high"}
+
+
+def test_ayni_istek_ikinci_kez_gelince_kayda_yazilmiyor(admin_client: TestClient) -> None:
+    admin_client.patch(f"{URL}/text/hate", json={"level": "high"})
+    before = len(_audit_logs(admin_client))
+
+    admin_client.patch(f"{URL}/text/hate", json={"level": "high"})
+
+    assert len(_audit_logs(admin_client)) == before
+
+
+def test_cocuk_konusu_kapatilamiyor(admin_client: TestClient) -> None:
+    answer = admin_client.patch(f"{URL}/text/child_sexual", json={"is_enabled": False})
+
+    assert _code(answer) == (422, "topic_protected")
+    assert _topic(admin_client, "text", "child_sexual")["is_enabled"] is True
+
+
+def test_cocuk_konusunun_hassasiyeti_secilemiyor(admin_client: TestClient) -> None:
+    answer = admin_client.patch(f"{URL}/text/child_sexual", json={"level": "high"})
+
+    assert _code(answer) == (422, "topic_protected")
+    assert _topic(admin_client, "text", "child_sexual")["level"] == "fixed"
+
+
+def test_cocuk_konusunu_acik_birakan_istek_kabul_ediliyor(admin_client: TestClient) -> None:
+    """Zaten açık olan konuyu yeniden açmak bir şeyi değiştirmiyor, hata saymaya gerek yok."""
+    answer = admin_client.patch(f"{URL}/text/child_sexual", json={"is_enabled": True})
+
+    assert answer.status_code == 200
+    assert answer.json()["level"] == "fixed"
+
+
+def test_sabit_kademe_disaridan_secilemiyor(admin_client: TestClient) -> None:
+    answer = admin_client.patch(f"{URL}/text/hate", json={"level": "fixed"})
+
+    assert answer.status_code == 422
+
+
+def test_olmayan_kanal_ve_konu_reddediliyor(admin_client: TestClient) -> None:
+    assert admin_client.patch(f"{URL}/ses/hate", json={"level": "high"}).status_code == 422
+    assert admin_client.patch(f"{URL}/text/siyaset", json={"level": "high"}).status_code == 422
+
+
+def test_esik_bu_uctan_degistirilemiyor(admin_client: TestClient) -> None:
+    """Eşiği ölçüm belirliyor. Gönderilen alan sessizce yok sayılıyor, satır değişmiyor."""
+    admin_client.patch(f"{URL}/text/hate", json={"threshold": 0.9})
+
+    found = _topic(admin_client, "text", "hate")
+    low = next(level for level in found["levels"] if level["level"] == "low")
+
+    assert low["threshold"] == 0.48
+
+
+def test_konulari_yalnizca_admin_degistirebiliyor(
+    admin_client: TestClient, sign_in: Callable[[list[str]], None]
+) -> None:
+    sign_in(["user", "moderator"])
+    assert admin_client.patch(f"{URL}/text/hate", json={"level": "high"}).status_code == 403
 
 
 def test_cocuk_konusu_veritabaninda_da_korunuyor(engine: Engine) -> None:
