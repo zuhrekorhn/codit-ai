@@ -181,6 +181,22 @@ async def test_yarida_kesilen_is_kaldigi_yerden_surer(engine: AsyncEngine) -> No
     assert result == Reencrypted(changed=8, unreadable=0, remaining=0)
 
 
+async def test_anahtar_o_sirada_yeniden_degisirse_durur_ve_kalani_bildirir(
+    engine: AsyncEngine,
+) -> None:
+    await _add(engine, "bir")
+    await rotate_data_key(engine, MASTER)
+    outdated = await _cipher(engine)
+    newest = await rotate_data_key(engine, MASTER)
+    id_ = await _add(engine, "yeni")
+
+    result = await reencrypt_old_values(engine, outdated)
+
+    assert result == Reencrypted(changed=0, unreadable=0, remaining=3)
+    # En yeni anahtarla yazılan değer eski anahtara geri dönmez.
+    assert {value.key_id for value in (await _values(engine, id_)).values()} == {newest}
+
+
 async def test_komut_isi_bitirmezse_hata_koduyla_biter(
     monkeypatch: pytest.MonkeyPatch, engine: AsyncEngine, empty_database_url: str
 ) -> None:

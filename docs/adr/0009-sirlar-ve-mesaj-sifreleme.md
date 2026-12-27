@@ -40,7 +40,7 @@ Ayrıntılar:
 
 ### Anahtar değiştirme
 - **Veri anahtarını değiştirmek:** `tbl_data_keys`'e yeni bir anahtar eklenir ve yeni mesajlar onunla şifrelenir. Eski mesajlar eski anahtarla açılmaya devam eder. Eski anahtar o anda emekliye ayrılır. Bir komut eski mesajları yeni anahtarla yeniden şifreler (#969). Veri anahtarını yılda bir kez ve sızıntı şüphesinde değiştireceğim.
-- **Ana anahtarı değiştirmek:** Yalnızca veri anahtarları yeni ana anahtarla yeniden şifrelenir. Mesajlara dokunulmaz, bu yüzden iş birkaç satırla biter. Ana anahtarı sızıntı şüphesinde ve KMS'e geçerken değiştireceğim.
+- **Ana anahtarı değiştirmek:** Yalnızca veri anahtarları yeni ana anahtarla yeniden şifrelenir. Mesajlara dokunulmaz, bu yüzden iş birkaç satırla biter. Ana anahtarı sızıntı şüphesinde ve KMS'e geçerken değiştireceğim. Sızıntı şüphesinde veri anahtarı da değişir ve eski mesajlar yeniden şifrelenir. Adımların sırası `services/chat/README.md`'de.
 - Anahtar değiştirme adımlarını şifreleme kodunu yazarken `services/chat/README.md`'ye yazacağım.
 
 ### Sırlar

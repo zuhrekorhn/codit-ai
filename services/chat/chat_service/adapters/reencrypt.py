@@ -9,14 +9,13 @@ import logging
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import Column, ScalarSelect, Table, func, select, update
+from sqlalchemy import Column, Table, func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from chat_service.adapters.data_keys import DataKeyCipher
+from chat_service.adapters.data_keys import DataKeyCipher, read_active_key_id
 from chat_service.adapters.tables import (
     conversation_summaries,
     conversations,
-    data_keys,
     message_contents,
 )
 from chat_service.ports.content_cipher import DecryptionError, EncryptedValue, Purpose
@@ -74,12 +73,18 @@ async def reencrypt_old_values(
     engine: AsyncEngine, cipher: DataKeyCipher, *, batch_size: int = BATCH_SIZE
 ) -> Reencrypted:
     """cipher'ın anahtarları yüklenmiş olmalıdır."""
-    changed = unreadable = remaining = 0
+    changed = unreadable = 0
     for column in _COLUMNS:
         last_id: uuid.UUID | None = None
         while True:
             async with engine.begin() as connection:
-                batch = await _next_batch(connection, column, last_id, batch_size)
+                active_id = await read_active_key_id(connection)
+                if active_id != cipher.active_key_id:
+                    # Komut çalışırken anahtar yeniden değişti. Kalanlar sayılır ve komut
+                    # yeniden çalıştırılınca en yeni anahtarla sürer.
+                    logger.warning("reencrypt.key_changed")
+                    return Reencrypted(changed, unreadable, await _count_old(engine))
+                batch = await _next_batch(connection, column, active_id, last_id, batch_size)
                 for id_, value in batch:
                     if await _reencrypt(connection, cipher, column, id_, value):
                         changed += 1
@@ -89,16 +94,21 @@ async def reencrypt_old_values(
                 break
             last_id = batch[-1][0]
             logger.info("reencrypt.progress", extra={"kind": column.purpose, "changed": changed})
-        remaining += await _count_old(engine, column)
-    return Reencrypted(changed, unreadable, remaining)
+    return Reencrypted(changed, unreadable, await _count_old(engine))
 
 
 async def _next_batch(
-    connection: AsyncConnection, column: _Encrypted, last_id: uuid.UUID | None, size: int
+    connection: AsyncConnection,
+    column: _Encrypted,
+    # Alt sorgu değil, değer. Alt sorguyla PostgreSQL kaç satır kaldığını kestiremez ve büyük
+    # tabloda her parça için bütün satırları tarayabilir.
+    active_id: str | None,
+    last_id: uuid.UUID | None,
+    size: int,
 ) -> list[tuple[uuid.UUID, EncryptedValue]]:
     query = (
         select(column.id, column.key_id, column.value)
-        .where(column.key_id != _active_key())
+        .where(column.key_id != active_id)
         .order_by(column.id)
         .limit(size)
         # Kullanılan satır beklenmez, atlanır. Beklenseydi sohbet silmeyle birbirini
@@ -132,11 +142,11 @@ async def _reencrypt(
     return True
 
 
-async def _count_old(engine: AsyncEngine, column: _Encrypted) -> int:
-    query = select(func.count()).where(column.key_id != _active_key())
+async def _count_old(engine: AsyncEngine) -> int:
+    count = 0
     async with engine.connect() as connection:
-        return (await connection.execute(query)).scalar_one()
-
-
-def _active_key() -> ScalarSelect[str]:
-    return select(data_keys.c.id).where(data_keys.c.status == "active").scalar_subquery()
+        active_id = await read_active_key_id(connection)
+        for column in _COLUMNS:
+            query = select(func.count()).where(column.key_id != active_id)
+            count += (await connection.execute(query)).scalar_one()
+    return count
