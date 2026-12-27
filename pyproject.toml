@@ -97,8 +97,10 @@ testpaths = ["tests", "libs", "services"]
 # media-jobs'un sahte görsel sağlayıcısı yalnızca testlerde vardır (tests/support/media_fakes.py).
 # chat testlerinin sözleşme denetimi de yalnızca testlerde vardır (tests/support/chat_contract.py).
 # model testlerinin ortak geçmişi de öyle (tests/support/chat_history.py).
+# tests/support/service_apps.py bütün servislerin uygulamalarını kurar, kökteki testler kullanır.
 pythonpath = [
     "scripts",
+    "tests/support",
     "services/media-jobs/tests/support",
     "services/chat/tests/support",
     "services/model/tests/support",
