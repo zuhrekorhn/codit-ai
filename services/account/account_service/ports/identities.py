@@ -25,8 +25,8 @@ class SignupForm(Protocol):
         ...
 
 
-class IdentityRemoval(Protocol):
-    """Hesabını silen kişinin kaydı. Profil açan kod bunu bilmez."""
+class IdentityClosing(Protocol):
+    """Kişinin girişini kapatır. Profil açan kod bunu bilmez."""
 
     async def close(self, subject: str) -> None:
         """Kişi bir daha giriş yapamaz, açık oturumları da sonlanır.
@@ -35,6 +35,18 @@ class IdentityRemoval(Protocol):
         IdentityProviderUnavailableError fırlatır.
         """
         ...
+
+
+class IdentityAccess(IdentityClosing, Protocol):
+    """Engellenen kişinin kaydı."""
+
+    async def reopen(self, subject: str) -> None:
+        """Kapatılan girişi yeniden açar, eski oturumlar geri gelmez. Kuralları close ile aynı."""
+        ...
+
+
+class IdentityRemoval(IdentityClosing, Protocol):
+    """Hesabını silen kişinin kaydı."""
 
     async def erase(self, subject: str) -> None:
         """Kişinin kaydını kalıcı olarak siler. Kuralları close ile aynıdır."""

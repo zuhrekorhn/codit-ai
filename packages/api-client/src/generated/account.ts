@@ -130,6 +130,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/{user_id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Üyeyi engeller (admin)
+         * @description Yalnızca admin. Üyenin girişi kapanır ve açık oturumları sonlanır. Elindeki erişim token'ı en fazla 5 dakika daha geçer. Verileri ve kredisi yerinde kalır. Zaten engelli üyede bir şey değişmez. İşlem denetim kaydına yazılır. Engelli bir yöneticinin token'ı henüz bitmemiş olsa da istek 403 alır.
+         */
+        put: operations["adminBlockUser"];
+        post?: never;
+        /**
+         * Üyenin engelini kaldırır (admin)
+         * @description Yalnızca admin. Üye yeniden giriş yapabilir. Engelli olmayan üyede bir şey değişmez. Engelli bir yöneticinin isteği 403 alır.
+         */
+        delete: operations["adminUnblockUser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/account/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bu servisteki admin işlemlerinin kaydı (admin)
+         * @description En yeni işlem üstte. Üyeleri engelleme ve engeli kaldırma burada görünür (ADR 0008). Bu uç yalnızca okur.
+         */
+        get: operations["adminListAccountAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/account/workspaces": {
         parameters: {
             query?: never;
@@ -286,6 +332,22 @@ export interface components {
              * @description Doluysa hesap silinmiş.
              */
             deleted_at: string | null;
+            /**
+             * Format: date-time
+             * @description Doluysa yönetici üyeyi engellemiş.
+             */
+            blocked_at: string | null;
+            /** @description true ise engel ya da kaldırılması Keycloak'a henüz işlenmedi. */
+            is_block_pending: boolean;
+        };
+        AdminUserBlock: {
+            /**
+             * Format: date-time
+             * @description Engellendiği zaman. Engelli değilse null.
+             */
+            blocked_at: string | null;
+            /** @description false ise Keycloak'a ulaşılamadı. Servis dakikada bir yeniden dener. */
+            is_applied: boolean;
         };
         AdminUserDetail: components["schemas"]["AdminUser"] & {
             /** @description false ise Keycloak'a ulaşılamadı. */
@@ -381,6 +443,42 @@ export interface components {
             /** @description Yalnızca 422 doğrulama hatalarında. */
             errors?: components["schemas"]["FieldError"][];
         };
+        /** @description Sayfalı listelerde items dizisinin yanında döner. */
+        PageInfo: {
+            /** @description Sonraki sayfa için imleç. null ise liste bitmiştir. */
+            next_cursor: string | null;
+        };
+        /** @description Admin denetim kaydının bir satırı (ADR 0008). Her servis kendi kayıtlarını bu biçimde döner. Satır yazıldıktan sonra değişmez. */
+        AuditLog: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            /**
+             * @description system, zamanlanmış bir iştir.
+             * @enum {string}
+             */
+            actor_type: "user" | "system";
+            /**
+             * Format: uuid
+             * @description İşlemi yapan kişi. system işleminde null.
+             */
+            actor_user_id: string | null;
+            /** @description Kişinin işlem anındaki rolleri. */
+            actor_roles: string[];
+            /** @example model.price_created */
+            action: string;
+            /** @example model */
+            target_type: string;
+            /** @description Her zaman UUID değildir. Yönlendirme kuralında görev türünün adıdır. */
+            target_id: string;
+            /** @description Değişen alanların önceki değerleri. Yeni kayıtta null. */
+            before: Record<string, never> | null;
+            /** @description Değişen alanların yeni değerleri. Silmede null. */
+            after: Record<string, never> | null;
+            /** @description İsteğin izleme kimliği. */
+            trace_id: string | null;
+        };
     };
     responses: {
         /** @description Hesap silinmiş (account_deleted). */
@@ -453,6 +551,13 @@ export interface components {
         TrialSessionId: string;
         /** @description account'un verdiği imzalı misafir token'ı, parametre olarak. Yalnızca account'un POST /v1/me ucunda, isteğe bağlı. Misafir uçları ve sahiplenme bu başlığı trialToken güvenlik şemasıyla ister. */
         TrialToken: string;
+        Limit: number;
+        /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
+        Cursor: string;
+        /** @description Listenin ilk günü, İstanbul saatine göre. Gönderilmezse başlangıç sınırı yoktur. */
+        FromDay: string;
+        /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
+        ToDay: string;
     };
     requestBodies: never;
     headers: never;
@@ -755,6 +860,121 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminBlockUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Kötüye kullanım, güvenlik (ör. hesabı çalındı) ya da başka bir neden. Üyeye gösterilmez.
+                     * @enum {string}
+                     */
+                    reason: "abuse" | "security" | "other";
+                };
+            };
+        };
+        responses: {
+            /** @description Üye engelli. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserBlock"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Yönetici kendini engelleyemez (cannot_block_self) ya da hesap silinmiş (account_deleted). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminUnblockUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Üye engelli değil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserBlock"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Yönetici kendi engelini kaldıramaz (cannot_block_self) ya da hesap silinmiş (account_deleted). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminListAccountAuditLogs: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Listenin ilk günü, İstanbul saatine göre. Gönderilmezse başlangıç sınırı yoktur. */
+                from?: components["parameters"]["FromDay"];
+                /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
+                to?: components["parameters"]["ToDay"];
+                /** @description users üyelerle ilgili işlemlerdir. */
+                topic?: "users";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sayfa. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageInfo"] & {
+                        items: components["schemas"]["AuditLog"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
         };
     };

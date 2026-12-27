@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 import httpx2
+from codit_platform.audit_router import audit_logs_router
 from codit_platform.auth import TokenVerifier, add_auth
 from codit_platform.db import create_engine
 from codit_platform.health import health_router
@@ -15,21 +16,25 @@ from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from account_service.adapters.blocks import SqlUserBlocks
 from account_service.adapters.consents import SqlConsentRepository
 from account_service.adapters.deletions import SqlAccountDeletions
 from account_service.adapters.keycloak import CLIENT_ID, KeycloakIdentityProvider
 from account_service.adapters.profiles import SqlProfileRepository
+from account_service.adapters.tables import audit_logs
 from account_service.adapters.trial_tokens import SignedTrialTokens
 from account_service.adapters.trials import SqlTrialSessions
 from account_service.adapters.turnstile import TURNSTILE_URL, TurnstileBotCheck
 from account_service.adapters.user_directory import KeycloakUserDirectory
 from account_service.adapters.user_list import SqlUserList
 from account_service.adapters.visitor_hash import HmacVisitorHasher
+from account_service.api.admin_blocks import admin_blocks_router
 from account_service.api.admin_users import admin_users_router
 from account_service.api.consents import consents_router
 from account_service.api.me import me_router
 from account_service.api.trial_settings import trial_settings_router
 from account_service.api.trials import trials_router
+from account_service.application.block_user import ApplyBlocks, BlockUser
 from account_service.application.browse_users import BrowseUsers
 from account_service.application.consents import ImportSignupConsents, ListConsents, RecordConsents
 from account_service.application.delete_account import CloseIdentities, DeleteAccount
@@ -40,6 +45,9 @@ from account_service.application.use_trial import UseTrialMessage
 from account_service.config import AccountApiSettings
 from account_service.domain.consent import ConsentPolicy
 from account_service.domain.trial import TrialLimits
+
+# İşlem geçmişinin konuları (contracts/openapi/account.yaml).
+AUDIT_TOPICS = {"users": ("user.blocked", "user.unblocked")}
 
 
 def _now() -> datetime:
@@ -102,6 +110,17 @@ def create_app(
         consents_router(get_profile, list_consents, RecordConsents(consents, policy, identities))
     )
     app.include_router(admin_users_router(BrowseUsers(SqlUserList(engine), directory)))
+    blocks = SqlUserBlocks(engine)
+    app.include_router(admin_blocks_router(BlockUser(blocks, ApplyBlocks(blocks, identities))))
+    app.include_router(
+        audit_logs_router(
+            engine,
+            audit_logs,
+            "/v1/admin/account/audit-logs",
+            topics=AUDIT_TOPICS,
+            operation_id="adminListAccountAuditLogs",
+        )
+    )
     limits = TrialLimits(
         per_device=settings.trial_messages_per_device,
         per_ip=settings.trial_messages_per_ip,

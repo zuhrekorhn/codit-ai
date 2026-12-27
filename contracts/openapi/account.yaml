@@ -8,7 +8,7 @@ info:
 
     Bu servise özel hata kodları: profile_required (401), reauth_required (401),
     turnstile_failed (403), account_deleted (409), trial_session_claimed (409),
-    message_id_conflict (409), outdated_document_version (422),
+    cannot_block_self (409), message_id_conflict (409), outdated_document_version (422),
     required_consent_cannot_be_revoked (422), trial_exhausted (429).
 
     Buradaki hiçbir uç zorunlu onay istemez. Onay vermeyen kullanıcı da profilini
@@ -312,6 +312,92 @@ paths:
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
+  /v1/admin/users/{user_id}/block:
+    parameters:
+      - { name: user_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: adminBlockUser
+      summary: Üyeyi engeller (admin)
+      description: >
+        Yalnızca admin. Üyenin girişi kapanır ve açık oturumları sonlanır. Elindeki erişim
+        token'ı en fazla 5 dakika daha geçer. Verileri ve kredisi yerinde kalır. Zaten engelli
+        üyede bir şey değişmez. İşlem denetim kaydına yazılır. Engelli bir yöneticinin token'ı
+        henüz bitmemiş olsa da istek 403 alır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  enum: [abuse, security, other]
+                  description: Kötüye kullanım, güvenlik (ör. hesabı çalındı) ya da başka bir neden. Üyeye gösterilmez.
+      responses:
+        "200":
+          description: Üye engelli.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminUserBlock" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Yönetici kendini engelleyemez (cannot_block_self) ya da hesap silinmiş (account_deleted).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+    delete:
+      operationId: adminUnblockUser
+      summary: Üyenin engelini kaldırır (admin)
+      description: >
+        Yalnızca admin. Üye yeniden giriş yapabilir. Engelli olmayan üyede bir şey değişmez.
+        Engelli bir yöneticinin isteği 403 alır.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Üye engelli değil.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminUserBlock" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: Yönetici kendi engelini kaldıramaz (cannot_block_self) ya da hesap silinmiş (account_deleted).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/account/audit-logs:
+    get:
+      operationId: adminListAccountAuditLogs
+      summary: Bu servisteki admin işlemlerinin kaydı (admin)
+      description: En yeni işlem üstte. Üyeleri engelleme ve engeli kaldırma burada görünür (ADR 0008). Bu uç yalnızca okur.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/Limit"
+        - $ref: "common.yaml#/components/parameters/Cursor"
+        - $ref: "common.yaml#/components/parameters/FromDay"
+        - $ref: "common.yaml#/components/parameters/ToDay"
+        - name: topic
+          in: query
+          required: false
+          description: users üyelerle ilgili işlemlerdir.
+          schema: { type: string, enum: [users] }
+      responses:
+        "200":
+          description: Sayfa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/PageInfo"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: "common.yaml#/components/schemas/AuditLog" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
   /v1/admin/account/workspaces:
     get:
       operationId: adminListWorkspaces
@@ -518,7 +604,7 @@ components:
                 chat'te sahiplenmeyi yapar. Aksi halde null.
     AdminUser:
       type: object
-      required: [user_id, display_name, email, personal_workspace_id, created_at, deleted_at]
+      required: [user_id, display_name, email, personal_workspace_id, created_at, deleted_at, blocked_at, is_block_pending]
       properties:
         user_id: { type: string, format: uuid }
         display_name: { type: string }
@@ -529,6 +615,16 @@ components:
           description: Kişisel çalışma alanı. Üyenin kredisi bu alanda durur.
         created_at: { type: string, format: date-time }
         deleted_at: { type: [string, "null"], format: date-time, description: Doluysa hesap silinmiş. }
+        blocked_at: { type: [string, "null"], format: date-time, description: Doluysa yönetici üyeyi engellemiş. }
+        is_block_pending: { type: boolean, description: true ise engel ya da kaldırılması Keycloak'a henüz işlenmedi. }
+    AdminUserBlock:
+      type: object
+      required: [blocked_at, is_applied]
+      properties:
+        blocked_at: { type: [string, "null"], format: date-time, description: Engellendiği zaman. Engelli değilse null. }
+        is_applied:
+          type: boolean
+          description: false ise Keycloak'a ulaşılamadı. Servis dakikada bir yeniden dener.
     AdminUserDetail:
       allOf:
         - $ref: "#/components/schemas/AdminUser"
