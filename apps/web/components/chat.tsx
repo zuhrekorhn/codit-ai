@@ -9,7 +9,14 @@ import { withoutCitations } from "@codit/markdown/citations";
 import { isSpendingCode } from "@/lib/credits";
 import { keepDraft } from "@/lib/draft";
 import { DEFAULT_IMAGE, useImageEstimates } from "@/lib/image-options";
-import { modelFailedText, rejectedText, searchFailedText } from "@/lib/problem-text";
+import {
+  HELP_LINE,
+  HELP_LINE_NUMBER,
+  HELP_TEXT,
+  modelFailedText,
+  rejectedText,
+  searchFailedText,
+} from "@/lib/problem-text";
 import { isSuccessful, type Turn } from "@/lib/turns";
 import { IMAGE_TYPES } from "@/lib/shrink-image";
 import { type ChatEvents, type SavedChat, useChat } from "@/lib/use-chat";
@@ -401,13 +408,36 @@ type RejectedProps = { code: string; isGuest: boolean; isImage: boolean };
 
 function Rejected({ code, isGuest, isImage }: RejectedProps) {
   return (
-    <p role="alert" className="mb-2 px-2 text-sm text-destructive">
-      {rejectedText(code, isGuest, isImage)}{" "}
-      {["unauthenticated", "trial_session_claimed"].includes(code) && (
-        <a href="/auth/login" className="font-medium underline underline-offset-4">
-          Giriş yap
-        </a>
-      )}
+    <>
+      <p role="alert" className="mb-2 px-2 text-sm text-destructive">
+        {rejectedText(code, isGuest, isImage)}{" "}
+        {["unauthenticated", "trial_session_claimed"].includes(code) && (
+          <a href="/auth/login" className="font-medium underline underline-offset-4">
+            Giriş yap
+          </a>
+        )}
+      </p>
+      {code === "content_blocked_self_harm" && <HelpLine />}
+    </>
+  );
+}
+
+// Kendine zarar verme konusunda engellenen isteğin ardından gösterilir (#368). Hata metninin kırmızı
+// alarm paragrafından ayrı duruyor: aynı paragrafa konsa ton sertleşir ve ekran okuyucu üst üste iki
+// kez kesinti yapardı. Numara hem okunur metin hem bağlantı, çünkü masaüstünde tel: bağlantısı çoğu
+// kullanıcıda bir şey açmaz.
+function HelpLine() {
+  return (
+    <p role="status" className="mb-2 px-2 text-sm text-muted-foreground">
+      {HELP_LINE}:{" "}
+      <a
+        href={`tel:${HELP_LINE_NUMBER}`}
+        aria-label={`${HELP_LINE}, ${HELP_LINE_NUMBER}`}
+        className="font-medium underline underline-offset-4"
+      >
+        {HELP_LINE_NUMBER}
+      </a>
+      . {HELP_TEXT}
     </p>
   );
 }

@@ -137,6 +137,16 @@ Kullanıcının mesajına eklediği görselin kendisi `media-jobs`'tadır. `chat
 - Okuma en fazla 10 saniye sürer. Okunamayan görsel cevabı durdurmaz, modele yerine not gider ve log'a `media.file_not_read` yazılır.
 - Görseller cevap bitene kadar bellekte durur. Bu yüzden toplamları 20 MB'ı aşamaz ve bir kopya aynı anda en fazla 20 görselli cevap üretir. Fazlası `503` alır.
 
+### İçerik denetimi
+
+Cevap üreten dört uç, isteği modele göndermeden önce `model` servisinin `POST /internal/moderation-checks` ucuna sorar (#368). Sıradaki yeri bellidir: zorunlu onaydan ve hız sınırından sonra, `checkFiles` çağrısından ve kredi rezervinden önce. Rezervden sonraya bırakırsam engellenen istekte kullanıcının kredisi ayrılmış ve sohbetinde boş bir hata satırı kalmış olur.
+
+Mesajın metni ve eklenen görseller tek çağrıda birlikte denetlenir. Engellenen istek `422 content_blocked` alır, kendine zarar verme konusunda `content_blocked_self_harm`. İki kod olmasının tek nedeni arayüzün yardım bilgisi göstermesi. Hangi konuya takıldığı kullanıcıya söylenmez.
+
+Denetim cevap vermezse metin isteği geçer. Eklenen görsel denetlenemediği için `503 moderation_unavailable` döner ve kullanıcı görseli kaldırıp mesajını gönderebilir.
+
+Misafirde sıra aynıdır. Ücretsiz hak rezervden sonra düştüğü için engellenen misafirin hakkı yanmaz.
+
 ### Hız sınırı
 
 Bir kullanıcı dakikada en fazla 20 cevap isteyebilir. Sayıyı `CHAT_ANSWERS_PER_MINUTE` ayarıyla değiştiririm. Sohbet açma, mesaj gönderme ve yeniden üretme aynı sayaçtan düşer. Sınır dolunca `429 rate_limited` döner, `Retry-After` başlığı kaç saniye bekleneceğini söyler.

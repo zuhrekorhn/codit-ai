@@ -429,6 +429,8 @@ Bir istekte metin ve görseller birlikte gelebilir, hepsi tek çağrıda gider. 
 
 Konuların sağlayıcı kategorilerindeki karşılığı `adapters/litellm_moderation.py` dosyasındadır. Ölçüm betiği de eşlemeyi oradan okur. Eşlemeyi değiştiren kişi ölçümü yeniden çalıştırmalı, çünkü eşikler o eşlemeye göre seçildi.
 
+Kullanıcı ne görür: isteğini otomatik bir denetimin durdurduğunu, kredisinin düşmediğini okur ve yazdığı metin kutusunda durur. Hangi konuya takıldığı söylenmez. Kendine zarar verme konusunda ayrıca ALO 183 Sosyal Destek Hattı'nın numarasını görür. Metinler `apps/web/lib/problem-text.ts` dosyasında, akışın tamamı [AKISLAR.md](../../docs/AKISLAR.md) içinde.
+
 Denetim servisi cevap vermezse metin isteği geçer, yüklenen görsel reddedilir. Bunu cevaptaki `checked_topics` söyler: kesintide liste boş gelir, yani istek denetlenmemiştir. "Serbest" ile "bakılamadı" ancak bu alandan ayrılır. Kesinti log'a `moderation.unavailable` satırıyla yazılır, yoksa denetimsiz çalıştığımızı kimse fark etmezdi.
 
 Çocukların istismarı konusu kesintide metinde de korunmuyor. Puan yokken isteğin konusu bilinmediği için "o konuda dur" uygulanamıyor, bunu bilerek kabul ediyorum.

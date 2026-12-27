@@ -222,3 +222,16 @@ test("günün ücretsiz kullanımı dolduysa üye olan giriş yapabilir, yazdı�
 
   expect(takeDraft(null)).toMatchObject({ id: sent[0]!.key, text: "İkinci soru" });
 });
+
+test("engellenen misafire ücretsiz hakkının düşmediği söylenir", async () => {
+  replies = { [`${CONVERSATIONS}/c1/messages`]: [refusal(422, "content_blocked")] };
+  open(chatWith({}));
+
+  await ask("Engellenecek bir şey");
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Ücretsiz hakkın düşmedi");
+  expect(alert.textContent).not.toContain("Kredin");
+  // Engellenen misafire kayıt penceresi açılmıyor, engel üyelikle ilgili değil.
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
