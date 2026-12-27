@@ -16,7 +16,7 @@ export const REPORT_REASONS: Record<ReportReason, string> = {
   offensive: "Kırıcı ya da cinsel",
   illegal: "Yasa dışı",
   refused: "Gereksiz ret",
-  other: "Başka",
+  other: "Başka bir neden",
 };
 
 // key adreste durur. Adreste yoksa ya da tanınmıyorsa ilki açılır.
