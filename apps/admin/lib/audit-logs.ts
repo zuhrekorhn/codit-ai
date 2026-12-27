@@ -18,6 +18,7 @@ export type AuditQuery = { range?: DateRange } & (
   | { source: "model"; topic?: (typeof MODEL_TOPICS)[number]["value"] }
   | { source: "billing"; topic?: (typeof BILLING_TOPICS)[number]["value"] }
   | { source: "account" }
+  | { source: "chat" }
 );
 
 type Page = { logs: AuditLog[]; nextCursor: string | null };
@@ -44,6 +45,9 @@ export async function loadAuditLogs(
 function readPage(client: Client, wanted: AuditQuery, page: { limit: number; cursor?: string }) {
   if (wanted.source === "account") {
     return client.GET("/v1/admin/account/audit-logs", { params: { query: page } });
+  }
+  if (wanted.source === "chat") {
+    return client.GET("/v1/admin/chat/audit-logs", { params: { query: page } });
   }
   if (wanted.source === "billing") {
     const query = { ...page, topic: wanted.topic };

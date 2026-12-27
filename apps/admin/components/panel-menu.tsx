@@ -7,6 +7,7 @@ import {
   ChartNoAxesColumn,
   CircleDollarSign,
   DatabaseZap,
+  Flag,
   FlaskConical,
   Gauge,
   History,
@@ -39,6 +40,7 @@ export type PageHref =
   | "/maliyet"
   | "/limitler"
   | "/paketler"
+  | "/sikayetler"
   | "/istekler"
   | "/islemler";
 
@@ -76,6 +78,7 @@ const GROUPS: { title: string; pages: Page[] }[] = [
   {
     title: "Sistem yönetimi",
     pages: [
+      { href: "/sikayetler", name: "Şikâyetler", icon: Flag },
       { href: "/istekler", name: "API istek kayıtları", icon: Activity },
       { href: "/islemler", name: "İşlem geçmişi", icon: History },
     ],

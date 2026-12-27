@@ -33,6 +33,7 @@ const ACTIONS: Record<string, string> = {
   "routing_rule.deleted": "Kural silindi",
   "user.blocked": "Üye engellendi",
   "user.unblocked": "Üyenin engeli kaldırıldı",
+  "report.reviewed": "Şikâyete bakıldı",
   "credit.granted": "Kredi verildi",
   "credit.revoked": "Kredi geri alındı",
   "plan.created": "Plan eklendi",
