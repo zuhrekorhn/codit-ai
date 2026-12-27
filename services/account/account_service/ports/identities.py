@@ -1,5 +1,6 @@
 """Giriş sistemindeki kullanıcı kaydı. Gerçek hali adapters/keycloak.py'de (Keycloak)."""
 
+from datetime import timedelta
 from typing import Protocol
 
 from account_service.domain.consent import ConsentDocument
@@ -50,4 +51,20 @@ class IdentityRemoval(IdentityClosing, Protocol):
 
     async def erase(self, subject: str) -> None:
         """Kişinin kaydını kalıcı olarak siler. Kuralları close ile aynıdır."""
+        ...
+
+
+class SignupRemoval(Protocol):
+    """Kayıt formunu dolduran ama e-postasını doğrulamayan kişilerin kayıtları."""
+
+    async def unverified_signups(self, older_than: timedelta) -> list[str]:
+        """Bu süreden önce açılmış ve hâlâ doğrulanmamış kayıtların kimlikleri.
+
+        Kayıt formundan gelmeyen hesapları, ör. servis hesaplarını ve elle açılan yöneticileri
+        döndürmez. Okunamazsa IdentityProviderUnavailableError fırlatır.
+        """
+        ...
+
+    async def erase_if_unverified(self, subject: str) -> bool:
+        """Kayda yeniden bakar, hâlâ doğrulanmamışsa siler. Silmediyse False döner."""
         ...

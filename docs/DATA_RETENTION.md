@@ -13,6 +13,7 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Kullanıcının sildiği sohbet, mesajları, özetleri, beğenileri, şikâyetleri ve görsellerin dosya kimlikleri | 30 gün sonra kalıcı silinir | Danışman teyidi bekliyor | `DELETED_KEPT_FOR`, `services/chat/chat_service/application/manage_conversations.py` |
 | Hesabını silen kullanıcının sohbetleri, mesajları, özetleri, beğenileri, şikâyetleri ve görsellerin dosya kimlikleri | 10 dakika sonra kalıcı silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | `DELETED_ACCOUNT_KEPT_FOR`, `services/chat/chat_service/domain/deleted_account.py` |
 | Hesabını silen kullanıcının Keycloak kaydı ve adı | 25 gün sonra kalıcı silinir | Danışman teyidi bekliyor | `IDENTITY_KEPT_FOR`, `services/account/account_service/domain/deletion.py`. Silme ekranındaki "25 gün" yazısı, `apps/web/app/hesap/sil/delete-account.tsx` |
+| E-postasını doğrulamayan kişinin Keycloak'taki adı ve e-postası | Üye olduktan 7 gün sonra kalıcı silinir | Kesin, teknik karar | `UNVERIFIED_SIGNUP_KEPT_FOR`, `services/account/account_service/domain/deletion.py` |
 | Onay geçmişi ve silme kaydı | Hesap silindikten 3 yıl sonra silinir | Danışman teyidi bekliyor | `DELETED_ACCOUNTS_KEPT_FOR`, `libs/platform/codit_platform/deleted_accounts.py`. Silme ekranındaki "3 yıl" yazısı, üst satırdaki dosyada |
 | Silinmiş hesapların listesi (`tbl_deleted_accounts`) | 3 yıl. `billing`'de kredi hareketleri durduğu sürece kalır | Danışman teyidi bekliyor | Üst satırdaki sabitle aynı |
 | Kullanıcının sildiği sohbetin görselleri (mesaja bağlanamamış görsel de dahil) | Sohbet kalıcı silinince `conversation.purged` olayı gelir ve anahtarları o anda silinir, açılamazlar. Depodaki dosya ve kayıt en geç 10 dakika sonra gider. Kullanıcının silmesinden sayınca sohbetin süresi ve en geç 2 saat | Danışman teyidi bekliyor, sohbetin satırına bağlı | `FILE_CLEANUP_EVERY`, `services/media-jobs/media_jobs_service/application/file_cleanup.py`. Sohbetin süresi yukarıdaki `DELETED_KEPT_FOR` |
@@ -97,6 +98,10 @@ Kaynaklar (14 Aralık 2026'da baktım): [ChatGPT hesap silme](https://help.opena
 ### Panelden indirilen rapor
 
 Panelin Analitik sayfasından inen kullanıcı raporunda üyelerin adı var. Dosya yöneticinin bilgisayarında durduğu için hesap silinince ben onu silemem. Sayfa bunu indirme düğmesinin yanında söylüyor. Kimin rapor indirdiği kaydedilmiyor. İkinci bir yönetici eklenmeden ya da dışarıdan kullanıcı alınmadan önce bunu kaydetmeye karar vereceğim.
+
+### Doğrulayıp siteye hiç girmeyen kişi
+
+E-postasını doğrulayıp siteye hiç girmeyen kişinin adı ve e-postası Keycloak'ta kalıyor. Bu kişinin `account`'ta satırı olmadığı için hesabını silme düğmesi de yok, ama istediği an giriş yapıp silebilir. Sayıları çoğalırsa bunlar için de bir süre koyacağım.
 
 ### Aynı e-postayla yeniden üye olmak
 
