@@ -133,7 +133,7 @@ test("kurallara takılan görselde neden ve kredinin düşmediği söylenir", ()
   open({ status: "failed", errorCode: "rejected" });
 
   expect(screen.getByRole("alert").textContent).toBe(
-    "Bu görseli oluşturamadım, istek içerik kurallarına takıldı. İsteği değiştirip yeniden deneyebilirsin. Kredin düşmedi.",
+    "Bu görseli oluşturamadım, isteğini otomatik bir denetim durdurdu. İsteği değiştirip yeniden deneyebilirsin. Kredin düşmedi.",
   );
   expect(screen.queryByRole("img")).toBeNull();
 });
