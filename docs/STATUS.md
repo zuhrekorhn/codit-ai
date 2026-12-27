@@ -1,7 +1,7 @@
 # STATUS
 
-Güncelleme: 2026-12-26
-Durum: Yol haritasındaki çalışma sırasının ilk beş adımı bitti. 6. adımda yalnızca dışarıdan bir şey bekleyen üç iş kaldı (#334, #349, #903). #754'ün kodu bitti, gerçek anahtarla denemesi kaldı. #239 da bitti. Sırada 7. adım var, ayrıntısı [Sıradaki adım](#sıradaki-adım) bölümünde.
+Güncelleme: 2026-12-27
+Durum: Yol haritasındaki çalışma sırasının ilk beş adımı bitti. 6. adımda yalnızca dışarıdan bir şey bekleyen üç iş kaldı (#334, #349, #903). #754'ün kodu bitti, gerçek anahtarla denemesi kaldı. #239 da bitti. 7. adıma başladım, ayrıntısı [Sıradaki adım](#sıradaki-adım) bölümünde.
 Sprint 3 (21–27 Aralık)
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
@@ -459,6 +459,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
   - Yanlış yazılmış model adında yedeğe geçiyorum ve log'a `ERROR` yazıyorum (#945, PR #952). LiteLLM bu hatada da reddedilen istekteki gibi `400` dönüyor, ikisini cevabın başlığından ve metninden ayırıyorum. LiteLLM'in sürümü değişince `scripts/litellm_errors_check.py` betiğini çalıştıracağım. Akış açıldıktan sonra gelen ret de artık yedeğe gitmiyor.
   - Elle seçilen model cevap veremezse ekranda başka bir model seçip yeniden deneyebileceği yazıyor (#946, PR #950).
   - Cevap üretme kodunu çalışan LiteLLM'e bağlayıp sahte modellerle denedim. Hata veren, susan ve adı yanlış olan modelde yedeğe geçti, susan modeli 30,1 saniyede bıraktı. Reddedilen istekte ve elle seçimde yedeğe geçmedi. İlk modelin tutarı bir kez yazıldı. Bu denemede katalog ve kredi sahteydi, yedeğe geçişi sitede bir sohbetle denemedim. Gerçek Claude, Gemini ve DeepSeek ile gerçek bir içerik reddini de denemedim.
+- 7. adımın ilk işini bitirdim. Hoş geldin kredisi artık panelden açılıp kapatılıyor ve miktarı değişiyor (#953). Ayarı `billing` tutuyor (#954, PR #956), ekranı "Kota ve limitler" sayfasında (#955, PR #957). Başlangıçta açık ve 500 kredi. Verilmiş kredi değişmiyor. Kredi kapalıyken gelen üyeye ayar sonradan açılsa da kredi verilmiyor. Karar üyelik anında değil, üyenin ilk isteğinde veriliyor. Bu yüzden kapalıyken üye olup siteye ayar açıldıktan sonra ilk kez gelen biri kredi alır, bu nadir olduğu için böyle bıraktım. Kredi kapalıyken yeni üye, elle kredi verilmeden mesaj yazamıyor, çünkü paket satışı henüz yok. Sitedeki üyelik ve kredi metinlerini buna göre düzelttim. Miktarı değiştirmeyi çalışan sistemde uçtan denedim. Kapatmayı yalnızca testlerde denedim, çünkü gösterim linkinden o anda gelen bir üye krediyi alamazdı.
 
 ## Sıradaki adım
 
@@ -466,7 +467,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ### Şimdi yapabileceğim işler
 
-1. **7. adım.** Sıradaki iş bu. Önce dışarıdan kullanıcı almanın şartları, sonra paketler ve ödeme, en son yayın hazırlığı. Bu adımda henüz kod yok. Sunucu ve alan adı beklemeyen işler planlar ve aylık kredi (#324), hoş geldin kredisinin panelden ayarı (#953), veri indirme (#330), ödeme tabloları (#359), içerik denetimi (#368) ve ana anahtarı kasaya taşıma (#369). E-posta (#329), iki adımlı giriş (#306) ve Yöneticiler sayfasının (#305) sırası yol haritasında alan adından sonra. E-postanın yereldeki kısmı Mailpit ile önceden yapılabilir. Plan seçimi ve ödeme ekranları (#361), ek paket ve iade (#362) ve kullanıcıya giden e-postalar (#365) ödeme tablolarından sonra geliyor. En sonda OpenAI sınırını gerçek modelle ölçmek (#452, ücretli), güvenlik taraması ile son yük testi (#370) ve canlıya çıkış (#371) var. #370 ve #371 sunucuyu da bekliyor.
+1. **7. adım.** Sıradaki iş planlar, aylık kredi ve Abonelik paketleri sayfası (#324). Fiyatları ve kredileri panelden değiştirebileceğim. Önce dışarıdan kullanıcı almanın şartları, sonra paketler ve ödeme, en son yayın hazırlığı. Sunucu ve alan adı beklemeyen işler planlar ve aylık kredi (#324), veri indirme (#330), ödeme tabloları (#359), içerik denetimi (#368) ve ana anahtarı kasaya taşıma (#369). E-posta (#329), iki adımlı giriş (#306) ve Yöneticiler sayfasının (#305) sırası yol haritasında alan adından sonra. E-postanın yereldeki kısmı Mailpit ile önceden yapılabilir. Plan seçimi ve ödeme ekranları (#361), ek paket ve iade (#362) ve kullanıcıya giden e-postalar (#365) ödeme tablolarından sonra geliyor. En sonda OpenAI sınırını gerçek modelle ölçmek (#452, ücretli), güvenlik taraması ile son yük testi (#370) ve canlıya çıkış (#371) var. #370 ve #371 sunucuyu da bekliyor.
 
 ### Dışarıdan bir şey bekleyen işler
 
