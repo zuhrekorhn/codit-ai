@@ -1,7 +1,7 @@
 // Bir soru ve cevabı. Soru kullanıcının yazdığı gibi düz metin, cevap markdown olarak görünür.
 import type { ImageOptions, MediaEstimate } from "@codit/api-client";
 import { Globe } from "lucide-react";
-import { memo, type ReactNode } from "react";
+import { memo, type ReactNode, useState } from "react";
 
 import { isSpendingCode } from "@/lib/credits";
 import { optionsText } from "@/lib/image-options";
@@ -20,6 +20,7 @@ import { AnswerActions } from "./answer-actions";
 import { AttachedImages } from "./attached-images";
 import { ImageResult, ImageWaiting } from "./image-answer";
 import { Markdown } from "@codit/markdown";
+import { ReportAnswer } from "./report-answer";
 import { Sources } from "./sources";
 
 type Props = {
@@ -52,6 +53,8 @@ export const TurnView = memo(function TurnView(props: Props) {
   const { question, regenerateFailed } = turn;
   const { answer, isFailed, show, showCurrent } = useVersions(workspaceId, conversationId, turn);
   const { rating, rate, failedCode } = useRating(workspaceId, answer);
+  // Bu ekranda şikâyet edilen sürümler. Kayıtlı olanları sunucu söyler.
+  const [reported, setReported] = useState<string[]>([]);
   const modelName = useModelName(workspaceId && answer.modelId);
   const canRate = workspaceId !== null && isSuccessful(answer) && answer.id !== undefined;
   const isDone = answer.status === "finished" || answer.status === "failed";
@@ -74,7 +77,7 @@ export const TurnView = memo(function TurnView(props: Props) {
       {question && (
         <div
           data-testid="question"
-          className={`${turn.attached ? "-mt-4" : ""}max-w-[85%] self-end rounded-2xl bg-secondary px-4 py-2.5 wrap-anywhere whitespace-pre-wrap text-secondary-foreground`}
+          className={`max-w-[85%] self-end rounded-2xl bg-secondary px-4 py-2.5 wrap-anywhere whitespace-pre-wrap text-secondary-foreground ${turn.attached ? "-mt-4" : ""}`}
         >
           <span className="sr-only">Sen: </span>
           {question}
@@ -142,7 +145,16 @@ export const TurnView = memo(function TurnView(props: Props) {
                   }
                 : undefined
             }
-          />
+          >
+            {canRate && answer.id && (
+              <ReportAnswer
+                workspaceId={workspaceId}
+                messageId={answer.id}
+                isReported={answer.isReported || reported.includes(answer.id)}
+                onReported={() => setReported((ids) => [...ids, answer.id!])}
+              />
+            )}
+          </AnswerActions>
         )}
         {failedCode && (
           <p role="alert" className="text-sm text-destructive">

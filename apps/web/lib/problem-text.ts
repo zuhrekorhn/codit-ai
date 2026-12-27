@@ -98,6 +98,11 @@ export function ratingFailedText(code: string) {
   return isKnown ? rejectedText(code) : "Seçimin kaydedilemedi. Biraz sonra yeniden dene.";
 }
 
+export function reportFailedText(code: string) {
+  const isKnown = code === "not_found" || code === "unauthenticated";
+  return isKnown ? rejectedText(code) : "Şikâyetin gönderilemedi. Biraz sonra yeniden dene.";
+}
+
 // Yeniden üretme başarısız oldu ve önceki cevap ekranda kaldı.
 export function regenerateFailedText(code: string, isModelPicked = false) {
   const isSameText = [

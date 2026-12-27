@@ -61,6 +61,7 @@ test("yeniden eskiye gelen mesajlar soru-cevap olarak sıralanır", () => {
         finishReason: "length",
         modelId: "a",
         rating: "like",
+        isReported: false,
       },
     },
     {

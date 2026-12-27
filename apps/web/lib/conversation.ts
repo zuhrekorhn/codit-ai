@@ -1,6 +1,12 @@
 // Sohbet listesini ve kayıtlı bir sohbetin mesajlarını okur. Sayfa açılırken sunucuda, sohbetler
 // arasında gezerken tarayıcıda çalışır. İsteği yollayan istemciyi çağıran verir.
-import type { Conversation, createApiClient, FoundMessage, Rating } from "@codit/api-client";
+import type {
+  Conversation,
+  createApiClient,
+  FoundMessage,
+  Rating,
+  ReportReason,
+} from "@codit/api-client";
 import { logError } from "@codit/bff/log";
 
 import { type Answer, toAnswer, toTurns } from "./turns";
@@ -239,6 +245,28 @@ export async function rateAnswer(
       {
         params: { path: { workspace_id: workspaceId, message_id: messageId } },
         body: { rating },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      },
+    );
+    return error ? codeOf(error) : null;
+  } catch {
+    return "unreachable";
+  }
+}
+
+export async function reportAnswer(
+  client: Client,
+  workspaceId: string,
+  messageId: string,
+  reason: ReportReason,
+  note: string | null,
+) {
+  try {
+    const { error } = await client.PUT(
+      "/v1/workspaces/{workspace_id}/messages/{message_id}/report",
+      {
+        params: { path: { workspace_id: workspaceId, message_id: messageId } },
+        body: { reason, note },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       },
     );

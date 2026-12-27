@@ -41,7 +41,9 @@ test("eklenen görseller sırasıyla mesajın üstünde görünür", () => {
     "/api/v1/workspaces/w1/files/f1/content",
     "/api/v1/workspaces/w1/files/f2/content",
   ]);
-  expect(screen.getByText("Bunlar ne?")).toBeDefined();
+  // Sınıflar birbirine yapışırsa balon bütün satırı kaplar.
+  const { classList } = screen.getByTestId("question");
+  expect([classList.contains("-mt-4"), classList.contains("max-w-[85%]")]).toEqual([true, true]);
 });
 
 test("eklenen görsele basınca o görsel büyür", async () => {
