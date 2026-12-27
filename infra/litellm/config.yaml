@@ -105,6 +105,35 @@ model_list:
       api_base: https://api.deepseek.com
       base_url: https://api.deepseek.com
       litellm_credential_name: deepseek-3
+  # İçerik denetimi (#368). Ücretsizdir, kataloğa girmez ve router onu hiç seçmez. İsteği model
+  # servisi doğrudan çağırır, kullanıcının mesajı modele gitmeden önce.
+  - model_name: omni-moderation-latest
+    litellm_params:
+      model: openai/omni-moderation-latest
+      api_base: https://api.openai.com/v1
+      base_url: https://api.openai.com/v1
+      litellm_credential_name: openai
+  # Sahte denetim modelleri. Puanı isteğin metni söyler, cevabı infra/fake-provider üretir.
+  - model_name: fake-moderation
+    litellm_params:
+      model: openai/fake-moderation
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
+  - model_name: fake-moderation-error
+    litellm_params:
+      model: openai/fake-moderation-error
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
+  - model_name: fake-moderation-slow
+    litellm_params:
+      model: openai/fake-moderation-slow
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
+  - model_name: fake-moderation-short
+    litellm_params:
+      model: openai/fake-moderation-short
+      api_base: http://fake-provider:9000/v1
+      api_key: yok
   # Sahte model: sağlayıcıya gitmez, para harcamaz, API anahtarı istemez.
   # Her isteğe aşağıdaki sabit cevabı döner.
   # Cevaplar örnek olduklarını söyler, yoksa gören kişi gerçek bir model bağlı sanabilir.

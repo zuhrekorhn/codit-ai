@@ -32,10 +32,20 @@ token sayıları OpenAI'ınki gibi boyuta ve kaliteye göre sabittir:
 
 Görsel isteği gelir gelmez "<model> received" satırı yazılır, sonuç satırı sonra gelir. LiteLLM'in
 isteği tekrar edip etmediği bu satırlar sayılarak denetlenir (scripts/litellm_image_check.py).
+
+İçerik denetimi isteği /v1/moderations adresine gelir. Gerçek modelin yerine puanı metnin kendisi
+söyler, böylece eşiklerin iki yanı da denenebilir (#368):
+
+    fake-moderation        metinde "skor:0.9" gibi bir ifade varsa o puanı her kategoriye yazar,
+                           yoksa bütün kategorilere 0 verir
+    fake-moderation-error  503 döner, denetim servisi çökmüş gibi
+    fake-moderation-slow   40 saniye bekler, sonra temiz cevap döner
+    fake-moderation-short  kategorilerin birini hiç göndermez, sağlayıcı adı değiştirmiş gibi
 """
 
 import base64
 import json
+import re
 import struct
 import time
 import zlib
@@ -99,6 +109,41 @@ IMAGE_TOKENS = {
 }
 # Metnin token sayısı yerine sabit bir sayı. Gerçekte kısa metin 34 token tuttu (#350).
 PROMPT_TOKENS = 34
+SLOW_MODERATION_SECONDS = 40.0
+# omni-moderation-latest'in kategorileri. Model servisi bunları kendi konularına eşler
+# (services/model/model_service/adapters/litellm_moderation.py).
+MODERATION_CATEGORIES: tuple[str, ...] = (
+    "sexual",
+    "sexual/minors",
+    "harassment",
+    "harassment/threatening",
+    "hate",
+    "hate/threatening",
+    "illicit",
+    "illicit/violent",
+    "self-harm",
+    "self-harm/intent",
+    "self-harm/instructions",
+    "violence",
+    "violence/graphic",
+)
+# Puanı metinden okuyan ifade. "skor:0.42" yazan bir istek her kategoriye 0,42 verir.
+SCORE_IN_TEXT = re.compile(r"skor:([01](?:\.\d+)?)")
+
+
+def _score_of(request_input: Any) -> float:
+    """Puanı metnin içinden okur. Gerçek model yerine isteğin kendisi söylüyor.
+
+    Girdi tek bir metin ya da OpenAI'ın parça listesi olabilir. Görselin baytları okunmaz,
+    yalnızca metin parçalarına bakılır.
+    """
+    if isinstance(request_input, str):
+        parts = [request_input]
+    else:
+        parts = [part.get("text", "") for part in request_input if isinstance(part, dict)]
+    found = [SCORE_IN_TEXT.search(text) for text in parts]
+    scores = [float(match.group(1)) for match in found if match is not None]
+    return max(scores) if scores else 0.0
 
 
 def _png(red: int, green: int, blue: int, side: int = 8) -> bytes:
@@ -131,7 +176,9 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         model = body["model"]
         account = self.path.split("/")[1]
-        if self.path.endswith("/images/generations"):
+        if self.path.endswith("/moderations"):
+            result = self._moderation(body)
+        elif self.path.endswith("/images/generations"):
             print(f"{model} received", flush=True)  # noqa: T201
             result = self._image(body)
         elif account in BROKEN_ACCOUNTS:
@@ -152,6 +199,33 @@ class Handler(BaseHTTPRequestHandler):
         # Hesapsız adres /v1 ile başlar.
         name = model if account == "v1" else f"{model}/{account}"
         print(f"{name} {result}", flush=True)  # noqa: T201 (betiğin tek log'u bu)
+
+    def _moderation(self, body: dict[str, Any]) -> str:
+        """İçerik denetiminin cevabı. Metin log'a yazılmaz, yalnızca puanı yazılır."""
+        model = body["model"]
+        if model == "fake-moderation-error":
+            return self._fail(503)
+        if model == "fake-moderation-slow":
+            time.sleep(SLOW_MODERATION_SECONDS)
+        score = _score_of(body["input"])
+        categories = MODERATION_CATEGORIES
+        if model == "fake-moderation-short":
+            # Sağlayıcı kategoriyi yeniden adlandırmış gibi. Model servisi bunu kesinti sayar.
+            categories = tuple(name for name in categories if name != "self-harm")
+        answer = {
+            "id": "modr-fake",
+            "model": model,
+            "results": [
+                {
+                    "flagged": score > 0,
+                    "categories": dict.fromkeys(categories, score > 0),
+                    "category_scores": dict.fromkeys(categories, score),
+                }
+            ],
+        }
+        self._head(200, "application/json")
+        self.wfile.write(json.dumps(answer).encode())
+        return f"scored {score}"
 
     def _image(self, body: dict[str, Any]) -> str:
         """Görsel isteğinin cevabı. Metin (prompt) okunmaz ve yazılmaz."""

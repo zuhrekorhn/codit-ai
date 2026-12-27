@@ -631,6 +631,21 @@ Ekranda `input_tokens 34`, `output_tokens 272` görünür. Görselin kendisi `da
 
 Kapalı gelen bu beş modelin cevabını `fake-provider` üretir (`infra/fake-provider/server.py`). LiteLLM ona gerçek bir sağlayıcıya gider gibi gider. Dışarıya port açmaz. `docker compose logs fake-provider` her isteğin nasıl bittiğini gösterir. `fake-slow disconnected` satırı, cevap durdurulunca sağlayıcıya giden çağrının da kesildiğini söyler.
 
+### İçerik denetiminin modeli
+
+İçerik denetimi `omni-moderation-latest` modeline gider (#368). Bu model kataloğa girmez ve router onu hiç seçmez, çünkü cevap üretmiyor. İsteği model servisi doğrudan çağırır, kullanıcının mesajı modele gitmeden önce. Çağrı ücretsizdir, gerçek bedeli gecikmedir. Anahtarını panelden girilen OpenAI anahtarından alır.
+
+Dört sahte denetim modeli var ve cevaplarını `fake-provider` üretir. Puanı isteğin metni söylüyor: metinde `skor:0.42` gibi bir ifade varsa her kategoriye o puan yazılır, yoksa hepsine sıfır. Gerçek bir modelden puan beklemek yerine böyle yaptım, çünkü eşiğin iki yanını da denemem gerekiyor ve gerçek modelin hangi metne kaç vereceğini önceden bilemem.
+
+| Model | Ne yapar |
+| --- | --- |
+| `fake-moderation` | Metindeki puanı döner, yoksa temiz cevap verir. |
+| `fake-moderation-error` | 503 döner, denetim servisi çökmüş gibi. |
+| `fake-moderation-slow` | 40 saniye bekler, sonra temiz cevap döner. |
+| `fake-moderation-short` | Kategorilerin birini hiç göndermez, sağlayıcı adını değiştirmiş gibi. |
+
+Son modeli, sağlayıcının kategori adlarını değiştirdiği durumu denemek için koydum. O zaman puan sessizce sıfır görünür ve konu açık sanılırdı, oysa artık hiç denetlenmiyordur. Model servisi eksik kategoriyi kesinti sayıyor.
+
 `config.yaml`'ı değiştirdikten sonra LiteLLM'i yeniden başlatmak gerekir:
 
 ```
