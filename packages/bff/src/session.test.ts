@@ -1,4 +1,6 @@
 // İki uygulama yan yana çalışırken oturumlarının ayrı kaldığını dener.
+import { readFileSync } from "node:fs";
+
 import { webCookies } from "iron-session";
 import { beforeEach, expect, test, vi } from "vitest";
 
@@ -69,4 +71,18 @@ test.each([
 
   // iron-session saat farkı için süreyi bir dakika kısa tutar.
   expect(maxAge).toBe(seconds - 60);
+});
+
+test("giriş çerezi, parola sıfırlama bağlantısından uzun yaşar", async () => {
+  const file = new URL("../../../infra/keycloak/realm/codit-realm.json", import.meta.url);
+  const realm = JSON.parse(readFileSync(file, "utf-8")) as {
+    actionTokenGeneratedByUserLifespan: number;
+  };
+  const headers = new Headers();
+  const cookies = webCookies(new Request("http://localhost:3000"), headers);
+  await (await site.getLoginAttempt(cookies)).save();
+  const maxAge = Number(/Max-Age=(\d+)/i.exec(headers.getSetCookie()[0]!)?.[1]);
+
+  // Kullanıcının e-postayı istemeden önce giriş sayfasında geçirdiği süre de çerezden gider.
+  expect(maxAge).toBeGreaterThan(realm.actionTokenGeneratedByUserLifespan + 10 * 60);
 });

@@ -5,7 +5,7 @@
 #   (profilsiz)  her zaman açılır: PostgreSQL, Redis, RabbitMQ, dosya deposu (SeaweedFS)
 #   llm          LiteLLM (model geçidi)
 #   apps         Traefik (gateway) ve iş servisleri
-#   auth         Keycloak
+#   auth         Keycloak ve Mailpit (giden e-postaların göründüğü yer)
 #   obs          izleme: Grafana, Loki, Tempo, Prometheus (otel-lgtm, tek konteyner)
 #
 # Parçaların ayar dosyaları (başlangıç betikleri, kuyruk tanımları) infra/ altında durur.
@@ -679,6 +679,20 @@ services:
       disable: true
     restart: unless-stopped
 
+  # Yerelde giden e-postaları yakalar ve tarayıcıda gösterir: http://127.0.0.1:8025
+  # Hiçbir e-posta gerçekten gönderilmez. Canlıda bunun yerine gerçek bir sağlayıcı olacak.
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    profiles: [auth]
+    environment:
+      # Yeni sürüm var mı diye internete bakmasın.
+      MP_DISABLE_VERSION_CHECK: "true"
+    # E-postaların içinde parola sıfırlama bağlantısı var, bu yüzden sayfa yalnızca bu
+    # bilgisayardan açılır. SMTP portu (1025) dışarı açılmaz, ona Docker ağından ulaşılır.
+    ports:
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
   # Kimlik: giriş, kayıt, roller ve token. Kullanım: infra/README.md, "Keycloak" bölümü.
   # Yerelde geliştirme modunda (start-dev) çalışır. Canlı ortamın ayarları staging'le gelecek.
   keycloak:
@@ -711,6 +725,10 @@ services:
       KEYCLOAK_ACCOUNT_CLIENT_SECRET: ${KEYCLOAK_ACCOUNT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_ACCOUNT_CLIENT_SECRET yok}
       KEYCLOAK_WEB_CLIENT_SECRET: ${KEYCLOAK_WEB_CLIENT_SECRET:?.env dosyasında KEYCLOAK_WEB_CLIENT_SECRET yok}
       KEYCLOAK_PANEL_CLIENT_SECRET: ${KEYCLOAK_PANEL_CLIENT_SECRET:?.env dosyasında KEYCLOAK_PANEL_CLIENT_SECRET yok}
+      # Giden e-postalar yerelde Mailpit'e gider.
+      KEYCLOAK_SMTP_HOST: mailpit
+      KEYCLOAK_SMTP_PORT: "1025"
+      KEYCLOAK_SMTP_FROM: codit@codit.test
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

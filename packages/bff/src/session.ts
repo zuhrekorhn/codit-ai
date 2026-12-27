@@ -28,7 +28,9 @@ export type LoginAttempt = {
   draftId?: string | undefined;
 };
 
-const TEN_MINUTES = 10 * 60;
+// Keycloak'ın giriş için tanıdığı süreyle aynı. Parolasını giriş sırasında sıfırlayan kişi önce
+// e-postasına bakıyor. Çerez, bağlantının 15 dakikasından önce bitseydi giriş hatayla biterdi.
+const LOGIN_SECONDS = 30 * 60;
 const REFRESH_BEFORE_MS = 60_000;
 
 // Erişim token'ı bitmiş ya da bitmek üzere mi?
@@ -46,7 +48,7 @@ export function createSessions(
 ) {
   return {
     getSession: sealedCookie<Session>(config, sessionCookie, sessionSeconds),
-    getLoginAttempt: sealedCookie<LoginAttempt>(config, loginCookie, TEN_MINUTES),
+    getLoginAttempt: sealedCookie<LoginAttempt>(config, loginCookie, LOGIN_SECONDS),
   };
 }
 
