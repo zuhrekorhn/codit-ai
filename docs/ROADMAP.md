@@ -64,67 +64,76 @@ Faz numaralarını değiştirmedim, çünkü issue'lar, milestone'lar ve diğer 
    - Uzun sohbeti özetleme, görev türü tahmini (#242), otomatik model seçimi (#51), sohbet başlıklarında arama (#240), mesajların içinde arama (#800), sohbete görsel ekleme ve görseli kullanıcının yazdığı boyutta verme (#902, Faz 8'in kalanı). Otomatik seçimi açmadan önce tahmini canlıda yalnızca kaydedeceğim, seçimi etkilemeyecek.
    - İki yılı dolan ham kullanım kayıtlarının silinmesi.
    - Yarıda kalan cevabın düşünme tutarını gerçek cevapların ortalamasından tahmin etmek (#412, bitti), ilk Claude modeline hazırlık (#754, kodu bitti) ve yedek modele geçişin kalanı (#239, bitti). Bunları anahtar beklemeden sahte sağlayıcıyla yazdım, gerçek modelle denemesi anahtar gelince yapılacak.
-7. **Paketler, ödeme ve yayın** (Faz 5'in kalanı, Faz 9 ve 10, #53 ve #54). Çıktı: dışarıdan kullanıcıya açık ürün. Kalan işlerin sırasını 27 Aralık'ta kararlarıma göre yeniden yazdım. Ayrıntısı [7. adımın sırası](#7-adımın-sırası) bölümünde.
+7. **Paketler, teslim ve yayın** (Faz 5'in kalanı, Faz 9 ve 10, #53 ve #54). Çıktı: şirket içinde kullanılabilen, sunucuya kurulmuş ürün. Kalan işleri 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Ayrıntısı [7. adım: sunucudan önce](#7-adım-sunucudan-önce) bölümünde başlıyor.
 
-Bazı işler dışarıdan gelecek bir şeye bağlı, bu yüzden sıraya girmiyor. Gelince araya alacağım:
+Bir adımın işlerinin tam listesi ve durumu aşağıda, [şu an buradayız](#şu-an-buradayız) bölümünden başlıyor.
 
-- **Sunucu ve alan adı hazır olunca:** staging, HTTPS, yedekleme, e-posta ayarı, izleme, alarmlar ve Sistem sağlığı sayfası. Yük denemesini sunucuda tekrarlayacağım. Birden çok sunucuya (#451) sunucu sayısı belli olunca karar vereceğim. İşlerin sırası [7. adımın sırası](#7-adımın-sırası) bölümünde. Sunucuyu beklemeden şimdi isteyeceğim. İmajların GitHub'a gönderilmesi sunucu istemiyor, onu önceden hazırlayacağım.
-- **Alan adı belli olunca, yayından önce:** gerçek Turnstile anahtarı ve yeni misafir sınırları (#331). Şu anki anahtar Cloudflare'in test anahtarı ve kimseyi durdurmuyor. Çerezi silen misafir yeni hak alıyor, onu yalnızca aynı IP'nin günlük 10 ve bütün misafirlerin günlük 200 mesaj sınırı durduruyor. Kalabalık bir ofis 10'a takılacağı için IP sınırını 30'a çıkarmayı düşünüyorum. Yeniden denemeler şu an bu sınırlara sayılmıyor, onu alan adını beklemeden günlük frenle birlikte düzelteceğim (#320).
-- **Claude, Gemini ve DeepSeek anahtarları gelince:** modelleri panelden ekleyeceğim (#244), soru setini onlarda da çalıştıracağım (#245), başka sağlayıcının modeline geçişi gerçek modelle deneyeceğim ve ilk demoyu yapacağım (#246). Geçişin kodunu (#239) anahtarı beklemeden 6. adımda, sahte sağlayıcıyla yazdım.
+### Şu an buradayız
 
-Günlük fren 3. adımda geliyor. O zamana kadar gösterim linkini yalnızca gösterim sırasında açacağım ve geniş paylaşmayacağım.
+**Hedef: şirket içi kullanıma tam teslim.** Halka açık yayın bundan sonra gelecek. Avukat ve POS cevapları teslimi bekletmiyor, onları bekleyen işleri rafa aldım.
 
-### 7. adımın sırası
+7. adımdayım, sunucudan önceki işlerin ikincisindeyim: içerik denetimi (#368). Teslime kalan işler aşağıdaki "7. adım: sunucudan önce" ve "8. adım: sunucuda" bölümlerinde, yapılış sırasıyla duruyor.
 
-Yayını iki kapıya ayırdım. Birincisi dışarıdan ilk kullanıcı, ikincisi ilk satış. Ödeme birinci kapıyı bekletmiyor. Sunucu ya da avukatın cevabı erken gelirse ilk listedeki kalan işleri bırakıp onlara geçeceğim.
+### 7. adım: sunucudan önce
 
-**Şimdi, yerelde yapabildiklerim:**
+Sunucu gelmeden yerelde bitirebileceğim işler. **9 işten 1'i bitti, 1'i sürüyor, 7'si bekliyor.** Yedinci iş bitince sistem teslim edilebilir olacak. Sekizinci ve dokuzuncu işler satışla ilgili, teslimi bekletmiyorlar.
 
-1. E-posta doğrulama (#329). Hoş geldin kredisi doğrulamadan sonra veriliyor. Yerelde Mailpit ile deniyorum, gerçek e-posta sağlayıcısı alan adını bekliyor.
-2. İçerik denetimi (#368). Koddan önce kontrol servisinin ücretini ve Türkçede ne kadar doğru çalıştığını ölçeceğim. Neyin engelleneceğini panelden yöneteceğim.
-3. Yöneticiler için iki adımlı giriş (#306). Alan adı istemediği için öne aldım. Panel internete açılmadan bitmiş olacak.
-4. E-postayla gelen veri talebini karşılayan komut ve adımları (#990).
-5. Abonelik, dönem ve ödeme tabloları (#359). Aylık kredi, planın görsel izni ve ek paketin süresi de bu işte (#324). Fiyatın para birimi ve kur kararı ADR 0006'yı bekliyor. Tabloları, karar değişince bozulmayacak biçimde yazacağım.
-6. Plan seçimi ve ödeme ekranları (#361). Ek paket satın alma da burada. Sahte bir ödeme sayfasıyla deneyeceğim.
-7. Ödeme, yenileme ve kredi e-postaları (#365). Kampanya e-postaları avukatı bekliyor.
-8. Gelir ve kâr ekranı (#364'ün ilk kısmı).
+| Sıra | İş | Durum |
+|---|---|---|
+| 1 | #329 E-posta doğrulama ve hoş geldin kredisinin sırası | ✅ Bitti (#991, #992, #993). Gerçek e-posta sağlayıcısı 8. adımda |
+| 2 | #368 İçerik denetimi ve panel ayarları | 🔄 Sürüyor. Ölçümü ve planı bitti, altı PR'ı yazılacak. İtiraz adresi rafta |
+| 3 | #997 Üyelik ve misafir sınırlarını panelden ayarlamak | ⬜ Bekliyor. #966 da bu işin içinde |
+| 4 | #306 Yöneticiler için iki adımlı giriş | ⬜ Bekliyor |
+| 5 | #305 Yöneticiler sayfası ve #341 Sistem sağlığı sayfası | ⬜ Bekliyor. İkisi de yerelde yazılabiliyor, bu yüzden öne aldım |
+| 6 | #369 Servisler için daha az yetkili ikinci veritabanı kullanıcısı | ⬜ Bekliyor. Issue'nun kasa kısmı 8. adımda |
+| 7 | #998 Sunucu hazırlığı: canlı ayarlar, yedekleme ve devir belgesi | ⬜ Bekliyor. **Bu bitince teslim edilebilir** |
+| 8 | #359 ödeme tabloları, #324 planlar ve #361 ödeme ekranları | ⬜ Bekliyor. Sahte ödeme sayfasıyla deneyeceğim |
+| 9 | #362 plan değişikliği, #364 gelir ekranı ve #365 bildirim e-postaları | ⬜ Bekliyor. #362'nin iade kısmı ile #364'ün mutabakat ve #365'in kampanya kısmı rafta |
 
-**Sunucu ve alan adı gelince:**
+### 8. adım: sunucuda
 
-1. Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369). Hemen ardından sunucu (#326). Yayına kadar site dışarıya kapalı kalacak.
-2. Ana anahtarı kasaya taşıma (#369), sonra yedekleme (#327) ve izleme (#328). Kasa yedekten önce geliyor, çünkü geri yüklemeyi son anahtar düzeniyle denemem gerekiyor.
-3. Gerçek e-posta sağlayıcısı (#329), alarmlar (#342), gerçek Turnstile anahtarı (#331) ve itiraz adresi (#368).
-4. Sistem sağlığı sayfası (#341) ve Yöneticiler sayfası (#305). Bu ikisi yayını bekletmiyor.
+Sunucu ve alan adı gelince yapacaklarım. Erişim yalnızca şirkete açık kalacak. **Tam teslim bu bölümün sonunda tamamlanıyor.** 7 işin hepsi bekliyor.
 
-**Avukat ve danışman cevap verince:** nihai metinler (#367), silinen sohbetlerin eğitim verisi kararı (#332), sohbet içeriğini görme yetkisi (#343) ve iade kuralı (#362). Silinen sohbet geri gelmediği için #332 ilk kullanıcıdan önce bitmeli.
+| Sıra | İş | Durum |
+|---|---|---|
+| 1 | #326 Deneme sunucusu ve HTTPS | ⬜ Bekliyor |
+| 2 | #369 Ana anahtarı kasaya taşıma | ⬜ Bekliyor. Yedeklemeden önce geliyor, geri yüklemeyi son anahtar düzeniyle denemem gerekiyor |
+| 3 | #327 Yedekleme ve geri yükleme denemesi | ⬜ Bekliyor |
+| 4 | #328 Sunucuda izleme ve kayıt süreleri | ⬜ Bekliyor |
+| 5 | #342 Bildirimler ve alarmlar | ⬜ Bekliyor |
+| 6 | #329 Gerçek e-posta sağlayıcısı | ⬜ Bekliyor. Kullanıcı adı, parola ve şifreli bağlantı gerekiyor |
+| 7 | #370 Güvenlik taraması ve son yük testi | ⬜ Bekliyor |
 
-**Birinci kapı, dışarıdan ilk kullanıcı:** OpenAI'ın sınırını gerçek modelle ölçme (#452, ücretli, başlamadan onay vereceğim), güvenlik taraması ve son yük testi (#370), canlıya çıkış (#371). Şartların tam listesi #371'de.
+### Rafta: halka açılmadan önce konuşulacaklar
 
-**İkinci kapı, ilk satış:**
+Bu işler şirket içi teslimi bekletmiyor. Halka açılmaya karar verilince sırayla konuşacağız.
 
-1. Test POS'u (#360), iade ve plan değişikliği (#362), e-Arşiv (#363) ve günlük mutabakat (#364).
-2. Bir üyenin günlük genel sınırdan alabileceği pay (#966). Bu kararı bilerek sona bıraktım, satışa açmadan önce yeniden bakacağım.
-3. Canlı POS (#366).
+**Hukuk ve veri.** Nihai hukuki metinler (#367), silinen sohbetlerin eğitim verisi olarak saklanması (#332) ve sohbet içeriğini görme yetkisi (#343). #332'de şimdiki sohbetler deneme sayılıyor, silme kuralları değişmiyor. Konuşulacak öneri şu: yalnızca izin veren kullanıcının mesajının, kişisel bilgileri temizlenmiş bir kopyası saklansın ve bu panelden açılıp kapansın. #343'te genel sohbet okuma yetkisini şimdilik yazmıyorum.
 
-**Yayından sonra:** kullanıcının verisini ekrandan indirmesi (#330).
+**Ödeme.** Test POS'u (#360), e-Arşiv faturası (#363), canlı POS (#366), #362'nin iade kısmı, #364'ün günlük mutabakat kısmı ve #365'in kampanya e-postaları.
 
-### Adımların işleri
+**Açılış.** Gerçek Turnstile anahtarı ve yeni misafir sınırları (#331), içerik denetimindeki itiraz adresi (#368), e-postayla gelen veri talebi (#990), kullanıcının verisini ekrandan indirmesi (#330), OpenAI sınırını gerçek modelle ölçme (#452, ücretli, onay isteyeceğim), birden çok sunucu (#451) ve canlıya çıkış (#371).
 
-Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'larına (#48–#54) bağlı, ayrıntıları ve bitti ölçütleri kendi içlerinde yazıyor.
+### Önceki adımların işleri
 
-| Adım | İşler |
-|---|---|
-| 1. adım | #247, #249, #311, #312, #313, #314 |
-| 2. adım | #15, #315, #333, #350, #400, #401, #402, #403, #404, #405, #406, #407, #415, #416, #418, #420, #426, #429, #430, #431, #432, #433 |
-| 3. adım | #14, #316, #317, #318, #319, #320, #321, #322, #323, #325 |
-| 4. adım | #16, #351, #352, #353, #354, #355, #356, #357 |
-| 5. adım | #344, #345, #346 |
-| 6. adım | #239, #240, #241, #242, #243, #250, #334, #335, #336, #337, #338, #339, #340, #347, #348, #349, #358, #412, #800, #804, #902, #903, #904, #933, #934, #937, #938, #939, #943, #944, #945, #946, #948 |
-| 7. adım | #305, #306, #324, #329, #332, #343, #359, #360, #361, #362, #363, #364, #365, #366, #367, #368, #369, #370, #371, #452, #953, #954, #955, #958, #959, #960, #963, #964, #965, #966, #969, #972, #974, #975, #978, #979, #980, #981, #986, #988, #990 |
-| Sunucu hazır olunca | #326, #327, #328, #341, #342, #451 |
-| Alan adı belli olunca | #331 |
-| Diğer anahtarlar gelince | #244, #245, #246, #754 |
-| Yayından sonra | #330 |
+İşler GitHub'da ayrı ayrı açık ve fazların üst issue'larına (#48–#54) bağlı. Ayrıntıları ve bitti ölçütleri kendi içlerinde yazıyor.
+
+| Adım | Durum | Açık kalan |
+|---|---|---|
+| 1. adım — ChatGPT'yi kaliteli çalıştırmak | ✅ 6/6 bitti | — |
+| 2. adım — Harcamayı panelde görmek | ✅ 21/22 bitti | #15 `usage` sözleşmesi, son raporlarla kapanacak |
+| 3. adım — Kredinin çekirdeği | ✅ 9/10 bitti | #14 `billing` sözleşmesi, ödeme tablolarıyla kapanacak |
+| 4. adım — OpenAI ile görsel üretimi | ✅ 7/8 bitti | #16 `media-jobs` sözleşmesi, video gelince kapanacak |
+| 5. adım — Sistem promptları ve web araması | ✅ 3/3 bitti | — |
+| 6. adım — Panelin kalanı ve daha akıllı sohbet | 🔄 30/33 bitti | #334 maliyet sayfasının fatura karşılaştırması, #349 otomatik seçimin zorluk kuralı, #903 bir sağlayıcıya birden çok anahtar |
+| 7. adım — Paketler, ödeme ve teslim | 🔄 21/43 bitti | Yukarıdaki üç bölümde |
+
+Sözleşme issue'ları (#14, #15, #16) bilerek açık duruyor. Her birinin son maddesi o servisin kalan uçlarını bekliyor.
+
+### Dışarıdan bir şey bekleyen işler
+
+- **Claude, Gemini ve DeepSeek anahtarları gelince:** modelleri panelden ekleyeceğim (#244), soru setini onlarda da çalıştıracağım (#245), başka sağlayıcının modeline geçişi gerçek modelle deneyeceğim ve ilk demoyu yapacağım (#246). Geçişin kodunu (#239) ve ilk Claude modelinin hazırlığını (#754) anahtarı beklemeden sahte sağlayıcıyla yazdım. 26 Aralık'taki karara göre bu anahtarlar gelmeyecek, bu yüzden hiçbir işi onları bekleyerek durdurmuyorum.
+- **Muhasebeci cevap verince:** fiyatın para birimi ve kur kararı (ADR 0006). Ödeme tablolarını bu karar değişince bozulmayacak biçimde yazacağım.
 
 ### Panelin menüleri
 

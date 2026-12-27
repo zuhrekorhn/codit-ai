@@ -482,22 +482,25 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ### Şimdi yapabileceğim işler
 
-7. adımın kalan işlerini 27 Aralık'ta kararlarıma göre yeniden sıraladım. Planların ve ek paketlerin menüsü (#324'ün ilk üç işi), üye engelleme, cevabı şikâyet etme ve e-posta doğrulama (#329) bitti. Yerelde yapabildiklerimin sırası şöyle:
+Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
 
-1. **İçerik denetimi (#368).** Şu an bunu yapıyorum. Kontrol servisini ölçtüm, planı incelettiriyorum.
-2. **Yöneticiler için iki adımlı giriş (#306).** Alan adı istemediği için öne aldım.
-3. **E-postayla gelen veri talebi (#990).** Ekrandan indirme yayından sonraya kaldığı için bu isteği karşılayacak bir komut gerekiyor.
-4. **Abonelik ve ödeme tabloları (#359, #324).** Aylık kredi, planın görsel izni ve ek paketin süresi de burada.
-5. **Plan seçimi ve ödeme ekranları (#361).** Sahte bir ödeme sayfasıyla deneyeceğim.
-6. **Ödeme ve kredi e-postaları (#365).**
-7. **Gelir ve kâr ekranı (#364'ün ilk kısmı).**
+Sunucudan önce yerelde yapacaklarım şu sırayla:
 
-Sunucu, alan adı, avukat ve POS gelince yapacaklarım `docs/ROADMAP.md`'deki "7. adımın sırası" bölümünde. Sunucuya geçmeden hemen önce ikinci veritabanı kullanıcısını yazacağım (#369). Bir üyenin günlük sınırdan alabileceği paya (#966) ilk satıştan önce, adımın en sonunda yeniden bakacağım.
+1. **İçerik denetimi (#368).** Şu an bunu yapıyorum. Kontrol servisini ölçtüm, planı incelettim, altı PR'a böldüm.
+2. **Üyelik ve misafir sınırlarını panelden ayarlamak (#997).** Üyeliği herkese ya da yalnızca şirket e-postalarına açmak, misafirin yazmasını açıp kapatmak, günlük sınırlar ve mesaj uzunluğu. Bir üyenin aynı anda kaç cevap üretebileceği (#966) de bu işin içinde.
+3. **Yöneticiler için iki adımlı giriş (#306).** Panel internete açılmadan bitecek.
+4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de yerelde yazılabildiği için öne aldım.
+5. **Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369).**
+6. **Sunucu hazırlığı (#998).** Canlı ayarlar, yedekleme betiği, kurulum ve devir belgesi. **Bu bitince sistem teslim edilebilir olacak.**
+7. **Abonelik ve ödeme tabloları (#359), planlar (#324) ve ödeme ekranları (#361).** Sahte bir ödeme sayfasıyla deneyeceğim.
+8. **Plan değişikliği (#362), gelir ekranı (#364) ve bildirim e-postaları (#365).** Bu ikisi teslimi bekletmiyor.
+
+Sunucu gelince yapacaklarım: kurulum ve HTTPS (#326), ana anahtarın kasaya taşınması (#369), yedekleme (#327), izleme (#328), alarmlar (#342), gerçek e-posta sağlayıcısı (#329) ve son güvenlik taramasıyla yük testi (#370). Tam teslim burada tamamlanıyor.
 
 ### Dışarıdan bir şey bekleyen işler
 
 - **Aralık faturası:** Maliyet sayfasındaki toplamı faturayla karşılaştırmak (#334). Fatura Ocak başında çıkacak. Sayfanın gelir ve kâr bölümünü #364'te açacağım.
-- **Sunucu ve alan adı:** deneme sunucusu (#326), yedekleme (#327), izleme (#328), Sistem sağlığı sayfası (#341), alarmlar (#342), birden çok sunucu (#451) ve gerçek Turnstile anahtarı (#331).
+- **Sunucu ve alan adı:** deneme sunucusu (#326), yedekleme (#327), izleme (#328), alarmlar (#342), gerçek e-posta sağlayıcısı (#329), son yük testi (#370), birden çok sunucu (#451) ve gerçek Turnstile anahtarı (#331). Sistem sağlığı sayfasını (#341) yerelde yazacağım.
 - **Sanal POS ve muhasebe:** ödeme denemeleri (#360), e-Arşiv (#363) ve canlı POS (#366).
 - **Avukat ve KVKK danışmanı:** nihai metinler (#367), silinen sohbetlerin eğitim verisi (#332) ve sohbet içeriğini görme yetkisi (#343).
 
@@ -521,7 +524,7 @@ Sunucu, alan adı, avukat ve POS gelince yapacaklarım `docs/ROADMAP.md`'deki "7
 Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi servise koyacağıma henüz tam karar vermedim. Yanlarında önerim ve kararı vereceğim faz yazıyor.
 
 - **E-posta bildirimleri.** Abonelik bitiyor, ödeme alınamadı, fatura ve kampanya gibi e-postaları kimin göndereceği belli değil. Keycloak yalnızca kendi e-postalarını atıyor. Önerim `account`, çünkü kullanıcıyı ve pazarlama onayını o biliyor. Kararı Faz 9'da vereceğim (#53).
-- **Bir üyenin günlük genel sınırdan alabileceği pay.** Önerim en fazla dörtte biri, panelden değişecek. Buna 7. adımın sonunda, ilk satıştan önce yeniden bakacağım (#966).
+- **Bir üyenin günlük genel sınırdan alabileceği pay.** Önerim en fazla dörtte biri. Bunu panel sınırlarıyla birlikte yazacağım (#997), değeri panelden değişecek (#966).
 - **Engellenen üyenin hakları.** Engellenen kişi giriş yapamadığı için hesabını silemiyor. Ona yazabileceği adresi alan adı belli olunca ekleyeceğim (#368). Engellenen abonenin ücretinin ne olacağına da ödeme tablolarıyla birlikte karar vereceğim (#359).
 - **Beğenilerin otomatik model seçiminde kullanılması.** Beğenileri `chat` saklıyor, ucu, tablosu ve düğmeleri #201'de bitti. Router'ın bu veriyi `chat`'ten nasıl alacağına router v2'den önce karar vereceğim (#54). Silinen sohbetin beğenisi de silindiği için o zamana kadar silinenler veriye girmeyecek.
 - **Maliyet alarmı.** Maliyet belli bir tutarı geçince bana haber verecek. Faz 6'da, muhtemelen `usage` ve Grafana ile yapacağım (#50).
@@ -538,6 +541,11 @@ Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
 - **Kullanıcının verisini indirmesi (27 Aralık, #330).** Yayından sonraya bıraktım. O zamana kadar kullanıcı verisini e-postayla isteyecek (#990). Bunun yeterli olup olmadığını avukata soracağım.
 - **Ek paketin süresi ve Temel planda görsel (27 Aralık, #324).** Ek paketin kaç ay geçerli olduğu panelden seçilecek, süresiz de olabilecek ve 12 ayla başlayacak. Süre değişince yalnızca yeni satışlar etkilenecek. Temel planda da görsel açık olacak, panelden kapatılabilecek. İkisini satış işiyle birlikte yazacağım.
 - **İkinci veritabanı kullanıcısı (27 Aralık, #369).** Servisler denetim kaydını değiştiremeyen bir kullanıcıyla bağlanacak. Bunu sunucu kurulumundan (#326) hemen önce yapacağım.
+- **Teslim hedefi ve işlerin sırası (27 Aralık).** Önce şirket içi kullanıma tam teslim edeceğim, halka açık yayın sonra gelecek. Avukat ve POS cevaplarını bekleyen işleri rafa aldım, teslimi bekletmiyorlar. Sunucudan önce bitecek işler, sunucuda yapılacaklar ve rafta bekleyenler `docs/ROADMAP.md`'de ayrı ayrı duruyor.
+- **Panelden ayarlanacaklar (27 Aralık, #997).** Sonradan değişebilecek her ticari karar panelden değişecek, kod gerekmeyecek. Panele koymayacaklarım: saklama süreleri, çocukların istismarı engeli, parolalar ve sunucu kapasitesi.
+- **Silinen sohbetler ve eğitim verisi (27 Aralık, #332).** İş bekleyecek, şimdiki sohbetler deneme sayılıyor. Halka açılmadan önce konuşulacak. Silme kuralları değişmiyor. Konuşacağım öneri şu: yalnızca izin veren kullanıcının mesajının, kişisel bilgileri temizlenmiş bir kopyası saklansın ve bu panelden açılıp kapansın.
+- **Sohbet içeriğini görme yetkisi (27 Aralık, #343).** Genel sohbet okuma yetkisini şimdilik yazmıyorum.
+- **Plan değişikliği (27 Aralık, #362).** Yükseltme hemen geçerli olacak, düşürme dönem sonunda. İade kısmı avukatı beklediği için rafta.
 
 - **Web araması (22 Aralık, ADR 0017).** Aramayı modelin firması yapıyor, ne zaman aranacağına model karar veriyor. Başka firmanın modeli gelince onun araması ayrıca denenecek. Arama sorgusunun OpenAI'ın ortaklarına gidebilmesini danışmana soracağım (`docs/DATA_RETENTION.md`).
 - **Dosyaların sahibi (21 Aralık, ADR 0015).** Üretilen ve yüklenen görselin tek sahibi `media-jobs`. İkisi aynı tabloyu, aynı dosya kimliğini ve aynı silme kuralını kullanıyor. Önceki önerim `chat`'ti. Yükleme ucunu #358'de yazdım, PDF yayından sonra.
