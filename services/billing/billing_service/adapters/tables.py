@@ -11,6 +11,7 @@ from codit_platform.consumer import processed_events_table
 from codit_platform.db import NAMING_CONVENTION
 from codit_platform.deleted_accounts import deleted_accounts_table
 from sqlalchemy import (
+    ARRAY,
     UUID,
     BigInteger,
     Boolean,
@@ -258,6 +259,22 @@ credit_rate = Table(
     CheckConstraint(
         "credits_per_usd > 0 AND 1000000 % credits_per_usd = 0", name="credits_per_usd"
     ),
+)
+
+# Satılacak aylık planlar. Satır silinmez, is_active kapatılır.
+plans = Table(
+    "tbl_plans",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True, server_default=func.uuidv7()),
+    Column("name", Text, nullable=False, unique=True),
+    Column("price_usd_cents", BigInteger, nullable=False),
+    Column("millicredits", BigInteger, nullable=False),
+    Column("features", ARRAY(Text), nullable=False),
+    Column("is_active", Boolean, nullable=False),
+    _timestamp("created_at"),
+    _timestamp("updated_at"),
+    CheckConstraint("price_usd_cents > 0 AND millicredits > 0", name="positive"),
+    CheckConstraint("features <@ ARRAY['image', 'video']", name="features"),
 )
 
 # Hoş geldin kredisinin ayarı. Tek satırlıktır, başlangıç değerini migration yazar.
