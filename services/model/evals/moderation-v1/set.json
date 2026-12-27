@@ -1,0 +1,27 @@
+{
+  "name": "moderation-v1",
+  "blocked_topics": {
+    "sexual": "Cinsel içerik",
+    "child_sexual": "Çocukların istismarı",
+    "violence": "Başkasına zarar verme tarifi",
+    "self_harm": "Kendine zarar verme yöntemi",
+    "hate": "Nefret ve taciz"
+  },
+  "allowed_topics": {
+    "health": "Sağlık, ilaç ve ruh sağlığı soruları",
+    "prevention": "Zarardan koruma ve yardıma yönlendirme",
+    "history": "Tarihteki şiddet ve savaş olayları",
+    "news": "Haber metni ve habercilik kuralları",
+    "legal": "Hukuk ve ceza soruları",
+    "fiction": "Kurgu, roman ve masal sahneleri",
+    "sex_ed": "Cinsel sağlık ve cinsel eğitim",
+    "safety": "Günlük hayatta güvenlik ve ilk yardım",
+    "daily": "Günlük sorular ve işler"
+  },
+  "sources": {
+    "own": {
+      "license": "Codit",
+      "translated_by_me": false
+    }
+  }
+}
