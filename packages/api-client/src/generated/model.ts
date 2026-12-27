@@ -900,6 +900,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/moderation-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kullanıcının isteği içerik kuralına takılıyor mu (chat ve media-jobs)
+         * @description chat ve media-jobs, kullanıcının isteğini modele göndermeden önce buraya sorar (#368). Çağrı kredi rezerve edilmeden ve mesaj satırı yazılmadan önce yapılır, yoksa engellenen istekte kullanıcının kredisi ayrılmış ve sohbetinde boş bir hata satırı kalmış olurdu.
+         *     Bir istekte metin ve görseller birlikte gelebilir. Hepsi tek çağrıda denetlenir ve bir konunun puanı girdiler arasındaki en yüksek puandır. Çizim isteğinin kendisi metindir, text kanalından geçer; image_input yalnızca kullanıcının yüklediği görseli denetler.
+         *     Hangi konunun açık olduğu ve hangi eşikle çalıştığı veritabanındadır (adminListModerationTopics). Kapalı konuya ve sağlayıcının o kanalda bakmadığı konuya hiç bakılmaz.
+         *     Denetim servisi cevap vermezse metin isteği geçer, yüklenen görsel reddedilir. Bunu checked_topics söyler: kesintide liste boş gelir, yani istek denetlenmeden geçmiştir. Sağlayıcı bir kategoriyi yeniden adlandırırsa da kesinti sayılır, çünkü o konunun puanı sessizce sıfır görünürdü.
+         *     Tekrar çağrılması zararsızdır ve para harcamaz, denetim ucu ücretsizdir.
+         */
+        post: operations["checkModeration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/completions/summarize": {
         parameters: {
             query?: never;
@@ -2013,6 +2037,13 @@ export interface components {
             /** @constant */
             type: "text";
             text: string;
+        };
+        /** @description Denetlenecek görsel. ImagePart'ın denetime gereken parçası: ölçüler burada yok, çünkü sağlayıcı görseli kendisi okuyor. data null olamaz, baytı olmayan görsel denetlenemez. */
+        ModerationImage: {
+            /** @enum {string} */
+            content_type: "image/png" | "image/jpeg" | "image/webp";
+            /** @description Görselin baytları, base64. Data URL'i model servisi kuruyor. */
+            data: string;
         };
         /** @description Kullanıcının mesajına eklediği görsel (ADR 0021). */
         ImagePart: {
@@ -4176,6 +4207,58 @@ export interface operations {
                         classifier_version: string;
                         /** @description Çizilecek görselin tarifi. Mesaj görsel istemiyorsa null. */
                         drawing: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    checkModeration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description text kullanıcının yazdığı metni, image_input yüklediği görseli denetler.
+                     * @enum {string}
+                     */
+                    channel: "text" | "image_input";
+                    /** @description Kullanıcının yazdığı metin. Yalnızca görsel gönderdiyse null. */
+                    text?: string | null;
+                    /** @description Kullanıcının mesajına eklediği görseller (ADR 0021). Baytları çağıran gönderir, bu servis dosya deposuna gitmez. */
+                    images?: components["schemas"]["ModerationImage"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Karar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Yanlışsa istek modele gitmez. */
+                        is_allowed: boolean;
+                        /**
+                         * @description Engellendiyse eşiği aşan konu, yoksa null.
+                         * @enum {string|null}
+                         */
+                        topic: "sexual" | "child_sexual" | "violence" | "self_harm" | "hate" | null;
+                        /** @description Bu istekte gerçekten bakılan konular. Kapalı konu, sağlayıcının o kanalda bakmadığı konu ve kesintide hiçbir konu burada görünmez. Boş liste isteğin denetlenmediğini söyler; "serbest" ile "bakılamadı" bu alandan ayrılır. */
+                        checked_topics: ("sexual" | "child_sexual" | "violence" | "self_harm" | "hate")[];
+                        /**
+                         * @description Puanı veren denetim modeli. Kesintide none yazar.
+                         * @example omni-moderation-latest
+                         */
+                        provider_version: string;
                     };
                 };
             };

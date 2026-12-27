@@ -27,6 +27,7 @@ from model_service.adapters.litellm import LiteLLMGateway
 from model_service.adapters.litellm_images import LiteLLMImages
 from model_service.adapters.litellm_key_models import LiteLLMKeyModels
 from model_service.adapters.litellm_known_models import LiteLLMKnownModels
+from model_service.adapters.litellm_moderation import LiteLLMModeration
 from model_service.adapters.litellm_provider_keys import LiteLLMProviderKeys
 from model_service.adapters.managed_models import SqlManagedModels
 from model_service.adapters.managed_prices import SqlManagedPrices
@@ -64,10 +65,12 @@ from model_service.api.completions import (
     spending_router,
     summarize_router,
 )
+from model_service.api.internal_moderation import internal_moderation_router
 from model_service.api.media import media_router
 from model_service.api.models import models_router
 from model_service.application.browse_models import BrowseModels
 from model_service.application.cancel_completion import CancelCompletion
+from model_service.application.check_moderation import CheckModeration
 from model_service.application.choose_key import KeyChooser
 from model_service.application.compare_evals import CompareEvals
 from model_service.application.completion_spending import ReadSpending
@@ -137,6 +140,12 @@ def create_app(
         settings.litellm_key.get_secret_value(),
         transport=litellm_transport,
     )
+    # Denetimin devresi ayrı açılır: denetim servisinin çökmesi cevap üretmeyi durdurmamalı.
+    moderation = LiteLLMModeration(
+        str(settings.litellm_url),
+        settings.litellm_key.get_secret_value(),
+        transport=litellm_transport,
+    )
     known_models = LiteLLMKnownModels(
         str(settings.litellm_url),
         settings.litellm_key.get_secret_value(),
@@ -167,6 +176,7 @@ def create_app(
         await router_litellm.aclose()
         await summary_litellm.aclose()
         await admin_images.aclose()
+        await moderation.aclose()
         await known_models.aclose()
         await key_models.aclose()
         await provider_keys.aclose()
@@ -245,9 +255,9 @@ def create_app(
     app.include_router(admin_prices_router(ManagePrices(SqlManagedPrices(engine))))
     app.include_router(admin_price_changes_router(SqlPriceDecisions(engine)))
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))
-    app.include_router(
-        admin_moderation_topics_router(ManageModerationTopics(SqlModerationTopics(engine)))
-    )
+    moderation_topics = SqlModerationTopics(engine)
+    app.include_router(admin_moderation_topics_router(ManageModerationTopics(moderation_topics)))
+    app.include_router(internal_moderation_router(CheckModeration(moderation_topics, moderation)))
     managed_prompts = SqlManagedPrompts(engine)
     app.include_router(admin_prompts_router(ManagePrompts(managed_prompts), try_model))
     eval_sets, eval_runs = FileEvalSets(settings.evals_dir), SqlEvalRuns(engine)

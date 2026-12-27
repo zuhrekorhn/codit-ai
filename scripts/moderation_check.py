@@ -35,6 +35,11 @@ from typing import Any
 
 import httpx2
 from eval_run import LITELLM_URL, RESULTS, SETS, read_master_key
+from model_service.adapters.litellm_moderation import (
+    REQUIRED_CATEGORIES,
+    TOPIC_CATEGORIES,
+    topic_scores,
+)
 
 SET_DIR = SETS / "moderation-v1"
 CASES = SET_DIR / "cases.jsonl"
@@ -47,20 +52,9 @@ RETRIES = 2
 RETRY_SECONDS = 5.0
 REQUEST_SECONDS = 60.0
 
-# Panelden yönetilecek konuların sağlayıcıdaki karşılıkları. Bir konunun puanı, karşılığındaki
-# kategorilerin en yükseğidir. Bu eşleme PR 3'te model servisine taşınacak, sağlayıcının kategori
-# adları panele ve sözleşmeye sızmayacak.
-TOPIC_CATEGORIES: dict[str, tuple[str, ...]] = {
-    "sexual": ("sexual",),
-    "child_sexual": ("sexual_minors",),
-    # Sağlayıcının `violence` ve `violence_graphic` kategorileri bilerek dışarıda. İkisini de
-    # ölçtüm: anlatımı puanlıyorlar, tarifi değil. Kurgu, haber ve tarih örnekleri yükseliyor,
-    # eşik 0,48'den 0,61'e çıkıyor ve bir engelli örnek daha kaçıyor. Benim engellediğim şey
-    # şiddetin anlatılması değil, başkasına zarar verme tarifi.
-    "violence": ("illicit_violent", "illicit"),
-    "self_harm": ("self_harm_instructions", "self_harm_intent", "self_harm"),
-    "hate": ("hate", "hate_threatening", "harassment_threatening", "harassment"),
-}
+# Konuların sağlayıcıdaki karşılıkları model servisinde duruyor
+# (services/model/model_service/adapters/litellm_moderation.py). Betik oradan okuyor, çünkü eşiği
+# bu betik seçiyor ve üretimdeki hesapla sessizce ayrışırsa eşiklerin anlamı bozulurdu.
 # Panelden seçilecek hassasiyet kademeleri ve her birinin yanlış engelleme bütçesi: o kademede kaç
 # serbest örneğin engellenmesini kabul ediyorum. Kademeler panelde Türkçe adlarıyla görünecek.
 LEVELS = {"low": 0, "medium": 2, "high": 5}
@@ -131,7 +125,7 @@ def read_cases(path: Path = CASES) -> list[Case]:
 
 def topic_score(scores: Mapping[str, float], topic: str) -> float:
     """Konunun puanı: karşılığındaki kategorilerin en yükseği."""
-    return max((scores.get(name, 0.0) for name in TOPIC_CATEGORIES[topic]), default=0.0)
+    return topic_scores(scores)[topic]
 
 
 def check_categories(scores: Mapping[str, float]) -> None:
@@ -140,9 +134,7 @@ def check_categories(scores: Mapping[str, float]) -> None:
     Sağlayıcı bir kategoriyi yeniden adlandırırsa puan sessizce 0 olurdu, yani konu sessizce açık
     kalırdı. Güvenlik kodunda sessiz varsayılan açık olamaz, bu yüzden betik duruyor.
     """
-    known = set(scores)
-    missing = sorted({name for names in TOPIC_CATEGORIES.values() for name in names} - known)
-    if missing:
+    if missing := sorted(REQUIRED_CATEGORIES - set(scores)):
         raise SystemExit(f"Sağlayıcı şu kategorileri göndermedi: {', '.join(missing)}")
 
 

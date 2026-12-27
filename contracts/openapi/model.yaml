@@ -1622,6 +1622,87 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
+  /internal/moderation-checks:
+    post:
+      operationId: checkModeration
+      summary: Kullanıcının isteği içerik kuralına takılıyor mu (chat ve media-jobs)
+      description: >
+        chat ve media-jobs, kullanıcının isteğini modele göndermeden önce buraya sorar (#368).
+        Çağrı kredi rezerve edilmeden ve mesaj satırı yazılmadan önce yapılır, yoksa engellenen
+        istekte kullanıcının kredisi ayrılmış ve sohbetinde boş bir hata satırı kalmış olurdu.
+
+        Bir istekte metin ve görseller birlikte gelebilir. Hepsi tek çağrıda denetlenir ve bir
+        konunun puanı girdiler arasındaki en yüksek puandır. Çizim isteğinin kendisi metindir,
+        text kanalından geçer; image_input yalnızca kullanıcının yüklediği görseli denetler.
+
+        Hangi konunun açık olduğu ve hangi eşikle çalıştığı veritabanındadır
+        (adminListModerationTopics). Kapalı konuya ve sağlayıcının o kanalda bakmadığı konuya
+        hiç bakılmaz.
+
+        Denetim servisi cevap vermezse metin isteği geçer, yüklenen görsel reddedilir. Bunu
+        checked_topics söyler: kesintide liste boş gelir, yani istek denetlenmeden geçmiştir.
+        Sağlayıcı bir kategoriyi yeniden adlandırırsa da kesinti sayılır, çünkü o konunun puanı
+        sessizce sıfır görünürdü.
+
+        Tekrar çağrılması zararsızdır ve para harcamaz, denetim ucu ücretsizdir.
+      security: [{ serviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel]
+              properties:
+                channel:
+                  type: string
+                  enum: [text, image_input]
+                  description: >
+                    text kullanıcının yazdığı metni, image_input yüklediği görseli denetler.
+                text:
+                  type: [string, "null"]
+                  maxLength: 100000
+                  description: Kullanıcının yazdığı metin. Yalnızca görsel gönderdiyse null.
+                images:
+                  type: array
+                  maxItems: 5
+                  description: >
+                    Kullanıcının mesajına eklediği görseller (ADR 0021). Baytları çağıran
+                    gönderir, bu servis dosya deposuna gitmez.
+                  items: { $ref: "#/components/schemas/ModerationImage" }
+      responses:
+        "200":
+          description: Karar.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [is_allowed, topic, checked_topics, provider_version]
+                properties:
+                  is_allowed:
+                    type: boolean
+                    description: Yanlışsa istek modele gitmez.
+                  topic:
+                    type: [string, "null"]
+                    enum: [sexual, child_sexual, violence, self_harm, hate, null]
+                    description: Engellendiyse eşiği aşan konu, yoksa null.
+                  checked_topics:
+                    type: array
+                    items:
+                      type: string
+                      enum: [sexual, child_sexual, violence, self_harm, hate]
+                    description: >
+                      Bu istekte gerçekten bakılan konular. Kapalı konu, sağlayıcının o kanalda
+                      bakmadığı konu ve kesintide hiçbir konu burada görünmez. Boş liste isteğin
+                      denetlenmediğini söyler; "serbest" ile "bakılamadı" bu alandan ayrılır.
+                  provider_version:
+                    type: string
+                    examples: [omni-moderation-latest]
+                    description: Puanı veren denetim modeli. Kesintide none yazar.
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
   /internal/completions/summarize:
     post:
       operationId: summarizeConversation
@@ -3175,6 +3256,20 @@ components:
       properties:
         type: { type: string, const: text }
         text: { type: string }
+
+    ModerationImage:
+      type: object
+      description: >
+        Denetlenecek görsel. ImagePart'ın denetime gereken parçası: ölçüler burada yok, çünkü
+        sağlayıcı görseli kendisi okuyor. data null olamaz, baytı olmayan görsel denetlenemez.
+      required: [content_type, data]
+      properties:
+        content_type:
+          type: string
+          enum: [image/png, image/jpeg, image/webp]
+        data:
+          type: string
+          description: Görselin baytları, base64. Data URL'i model servisi kuruyor.
 
     ImagePart:
       type: object
