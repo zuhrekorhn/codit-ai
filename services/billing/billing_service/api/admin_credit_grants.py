@@ -17,6 +17,7 @@ from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, field_vali
 from billing_service.api.actor import CurrentActor
 from billing_service.api.credits import CreditEntryBody
 from billing_service.application.manage_credits import ManageCredits
+from billing_service.domain.credit_rate import CreditRateChangedError, CreditsPerUsd
 from billing_service.domain.credits import (
     GrantNotFoundError,
     GrantNotRevocableError,
@@ -30,7 +31,9 @@ from billing_service.domain.manual_credit import (
     RequestKey,
 )
 
-CLOSED: dict[int | str, dict[str, Any]] = {409: {"description": "Çalışma alanı kapatılmış."}}
+NOT_GRANTED: dict[int | str, dict[str, Any]] = {
+    409: {"description": "Çalışma alanı kapatılmış ya da kredi oranı değişmiş."}
+}
 NOT_REVOCABLE: dict[int | str, dict[str, Any]] = {
     404: {"description": "Kredi girişi yok."},
     409: {"description": "Kredi geri alınamaz ya da geri alınacak kredi kalmamış."},
@@ -40,6 +43,7 @@ LATEST_EXPIRY = datetime(2100, 1, 1, tzinfo=UTC)
 
 _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     WorkspaceClosedError: (409, "workspace_closed"),
+    CreditRateChangedError: (409, "credit_rate_changed"),
     IdempotencyKeyReusedError: (422, "idempotency_key_reused"),
     GrantNotFoundError: (404, "not_found"),
     GrantNotRevocableError: (409, "grant_not_revocable"),
@@ -73,6 +77,7 @@ class GrantCreditsBody(BaseModel):
     amount_millicredits: Annotated[
         int, Field(strict=True, ge=1, le=10_000_000, json_schema_extra={"format": "int64"})
     ]
+    credits_per_usd: CreditsPerUsd
     note: Note
     expires_at: AwareDatetime | None = None
 
@@ -103,7 +108,7 @@ def admin_credit_grants_router(credits_: ManageCredits) -> APIRouter:
         "/workspaces/{workspace_id}/credit-grants",
         operation_id="adminGrantCredits",
         status_code=201,
-        responses=CLOSED,
+        responses=NOT_GRANTED,
     )
     async def grant_credits(
         actor: CurrentActor,
@@ -113,7 +118,11 @@ def admin_credit_grants_router(credits_: ManageCredits) -> APIRouter:
     ) -> CreditEntryBody:
         request = _request_key(idempotency_key, workspace_id, body)
         credit = NewCredit(
-            workspace_id, body.amount_millicredits, body.note, expires_at=body.expires_at
+            workspace_id,
+            body.amount_millicredits,
+            body.credits_per_usd,
+            body.note,
+            expires_at=body.expires_at,
         )
         with _problems():
             entry = await credits_.grant(actor, request, credit)

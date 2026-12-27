@@ -156,7 +156,7 @@ export interface paths {
         put?: never;
         /**
          * Elle kredi verir (admin)
-         * @description Tek seferde en fazla 10.000 kredi verilir. Sınır, yanlış yazılan bir sayının en fazla 10 dolara mal olmasını sağlar. billing çalışma alanının var olduğunu denetleyemez, kimliği panel kullanıcı listesinden alır.
+         * @description Tek seferde en fazla 10.000.000 milikredi, yani 10 dolarlık kredi verilir. Sınır, yanlış yazılan bir sayının en fazla 10 dolara mal olmasını sağlar. billing çalışma alanının var olduğunu denetleyemez, kimliği panel kullanıcı listesinden alır.
          *     Aynı anahtarlı ilk istek hâlâ sürüyorsa ikincisi onun bitmesini bekler ve aynı cevabı alır.
          *     İşlem denetim kaydına yazılır. Notun metni kayda girmez (ADR 0008).
          */
@@ -252,6 +252,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/billing/credit-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 1 doların kaç kredi olduğu (admin) */
+        get: operations["adminGetCreditRate"];
+        /**
+         * 1 doların kaç kredi olduğunu değiştirir (admin)
+         * @description Hemen geçerli olur ve herkesin ekranındaki kredi sayılarını aynı oranda değiştirir. Defter, kullanım hakkı ve maliyet değişmez. Değişiklik denetim kaydına yazılır.
+         */
+        put: operations["adminSetCreditRate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/billing/audit-logs": {
         parameters: {
             query?: never;
@@ -261,7 +282,7 @@ export interface paths {
         };
         /**
          * Bu servisteki admin işlemlerinin kaydı (admin)
-         * @description En yeni işlem üstte. Elle verilen ve geri alınan krediler, hoş geldin kredisinin ayarı ve sınır değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
+         * @description En yeni işlem üstte. Elle verilen ve geri alınan krediler, hoş geldin kredisinin ayarı, kredi oranı ve sınır değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
          */
         get: operations["adminListBillingAuditLogs"];
         put?: never;
@@ -352,6 +373,7 @@ export interface components {
             available_cost: number | null;
         };
         CreditBalance: {
+            credits_per_usd: components["schemas"]["CreditsPerUsd"];
             /**
              * Format: int64
              * @description Yeni bir mesajda kullanılabilecek kredi. Açık rezervler düşülmüştür.
@@ -421,13 +443,24 @@ export interface components {
          */
         LimitCost: number;
         WelcomeCredit: {
+            credits_per_usd: components["schemas"]["SeenCreditsPerUsd"];
             /** @description Yeni üyeye kredi verilip verilmediği. */
             is_enabled: boolean;
             /**
              * Format: int64
-             * @description Verilecek kredi, tam kredi olarak 1 ile 10.000 arası. Kapalıyken de saklanır.
+             * @description Verilecek kredi, en fazla 10 dolarlık. Kapalıyken de saklanır.
              */
             amount_millicredits: number;
+        };
+        /**
+         * @description 1 doların ekranda kaç kredi olarak göründüğü. Listedeki her oranda 1 tam kredi, tam sayı milikredidir.
+         * @enum {integer}
+         */
+        CreditsPerUsd: 100 | 200 | 500 | 1000 | 2000 | 5000 | 10000;
+        /** @description Yöneticinin ekranında geçerli olan oran. İstekte bugünkü orandan farklıysa 409 credit_rate_changed döner ve hiçbir şey değişmez. Yoksa eski orana göre yazılan sayı başka bir tutar olarak kaydedilirdi. */
+        SeenCreditsPerUsd: components["schemas"]["CreditsPerUsd"];
+        CreditRate: {
+            credits_per_usd: components["schemas"]["CreditsPerUsd"];
         };
         SpendingLimits: {
             /**
@@ -839,6 +872,7 @@ export interface operations {
                 "application/json": {
                     /** Format: int64 */
                     amount_millicredits: number;
+                    credits_per_usd: components["schemas"]["SeenCreditsPerUsd"];
                     /** @description Kredinin neden verildiği. */
                     note: string;
                     /**
@@ -861,7 +895,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Çalışma alanı kapatılmış (workspace_closed). */
+            /** @description Çalışma alanı kapatılmış (workspace_closed) ya da kredi oranı o sırada değişmiş (credit_rate_changed). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1050,6 +1084,64 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            /** @description Kredi oranı o sırada değişmiş (credit_rate_changed). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminGetCreditRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bugünkü oran. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditRate"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminSetCreditRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditRate"];
+            };
+        };
+        responses: {
+            /** @description Oran değişti. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditRate"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
         };
     };
@@ -1063,7 +1155,7 @@ export interface operations {
                 from?: components["parameters"]["FromDay"];
                 /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
                 to?: components["parameters"]["ToDay"];
-                /** @description credits verilen ve geri alınan krediler ile hoş geldin kredisinin ayarı, limits günlük sınırlardır. */
+                /** @description credits verilen ve geri alınan krediler, hoş geldin kredisinin ayarı ve kredi oranı, limits günlük sınırlardır. */
                 topic?: "credits" | "limits";
             };
             header?: never;

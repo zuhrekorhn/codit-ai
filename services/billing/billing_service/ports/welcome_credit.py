@@ -10,5 +10,8 @@ class WelcomeCreditSettings(Protocol):
     async def read(self) -> WelcomeCredit: ...
 
     async def change(self, actor: Actor, setting: WelcomeCredit) -> WelcomeCredit:
-        """Ayarı ve denetim kaydını birlikte yazar. Değer değişmediyse kayıt yazmaz."""
+        """Ayarı ve denetim kaydını birlikte yazar. Değer değişmediyse kayıt yazmaz.
+
+        Oran, ayardakinden farklıysa CreditRateChangedError fırlatır.
+        """
         ...

@@ -160,7 +160,9 @@ async def test_islem_gecmisi_konuya_gore_suzulur(admin: AsyncClient) -> None:
 def test_her_islemin_bir_konusu_var() -> None:
     """Konusu yazılmayan işlem süzülmüş listede hiç görünmezdi."""
     source = "".join(path.read_text(encoding="utf-8") for path in PACKAGE.rglob("*.py"))
-    written = set(re.findall(r'"((?:credit|spending_limits|welcome_credit)\.[a-z_]+)"', source))
+    written = set(
+        re.findall(r'"((?:credit|credit_rate|spending_limits|welcome_credit)\.[a-z_]+)"', source)
+    )
 
     listed = [action for actions in AUDIT_TOPICS.values() for action in actions]
     assert sorted(written) == sorted(listed)

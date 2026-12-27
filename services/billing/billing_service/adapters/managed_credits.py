@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from billing_service.adapters.credit_ledger import read_credits
+from billing_service.adapters.credit_rate import check_rate
 from billing_service.adapters.tables import (
     audit_logs,
     credit_grants,
@@ -47,6 +48,7 @@ class SqlManagedCredits:
                 raise WorkspaceClosedError
             if credit.expires_at is not None and credit.expires_at <= locked_at:
                 raise ExpiryInPastError
+            await check_rate(connection, credit.credits_per_usd)
             statement = insert(credit_grants).values(
                 workspace_id=credit.workspace_id,
                 source="adjustment",

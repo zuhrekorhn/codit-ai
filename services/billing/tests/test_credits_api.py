@@ -88,6 +88,7 @@ async def test_yeni_uye_ilk_istekte_500_kredi_gorur(member: AsyncClient) -> None
     assert response.json() == {
         "available_millicredits": 500_000,
         "reserved_millicredits": 0,
+        "credits_per_usd": 1000,
         "next_expiry": None,
     }
 
@@ -165,6 +166,7 @@ async def test_yoneticinin_bakmasi_kredi_yazmaz(admin: AsyncClient, engine: Asyn
     assert body == {
         "available_millicredits": 0,
         "reserved_millicredits": 0,
+        "credits_per_usd": 1000,
         "next_expiry": None,
     }
     assert await _count_grants(engine) == 0

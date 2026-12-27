@@ -9,8 +9,12 @@ info:
     Birimler:
     - cost ile biten alanlar USD mikro-cent'tir (1 dolar = 100.000.000). chat ve media-jobs
       yalnızca bu birimi bilir, krediye billing çevirir.
-    - millicredits ile biten alanlar kredinin binde biridir. 1 kredi = 1.000 milikredi =
-      100.000 mikro-cent, yani 0,001 dolar. Bu oran sabittir.
+    - millicredits ile biten alanlar değeri sabit bir birimdir: 1 milikredi = 100 mikro-cent.
+      Defter, rezervler ve bu servisin bütün hesapları bu birimle yapılır.
+    - Ekrandaki kredi sayısı orana bağlıdır (credits_per_usd, 1 doların kaç kredi olduğu):
+      kredi = milikredi × credits_per_usd / 1.000.000. Başlangıçta oran 1.000'dir, 1.000 milikredi
+      1 kredi olarak görünür. Yönetici oranı değiştirince yalnızca ekrandaki sayılar değişir,
+      kimsenin kullanım hakkı ve maliyet değişmez. Bu belgedeki kredi sayıları başlangıç oranıyladır.
     - Kısa bir mesaj 1 kredinin çok altında kalabilir (ör. 0,044). Tam krediye yuvarlansaydı
       kullanıcıdan gerçek maliyetin 20 katından fazlası düşerdi.
 
@@ -73,7 +77,7 @@ info:
     Bu servisin döndürebileceği hata kodları: unauthenticated, profile_required (401),
     insufficient_credit (402), forbidden, feature_not_in_plan (403, #324 işinden sonra),
     not_found (404), reservation_cancelled, reservation_conflict, workspace_closed,
-    grant_not_revocable, nothing_to_revoke (409), validation_failed,
+    grant_not_revocable, nothing_to_revoke, credit_rate_changed (409), validation_failed,
     idempotency_key_reused (422), daily_spending_limit_reached, free_daily_limit_reached,
     free_workspace_limit_reached, free_message_too_expensive, spending_capacity_busy (429),
     internal_error (500),
@@ -308,8 +312,8 @@ paths:
       operationId: adminGrantCredits
       summary: Elle kredi verir (admin)
       description: >
-        Tek seferde en fazla 10.000 kredi verilir. Sınır, yanlış yazılan bir sayının en fazla
-        10 dolara mal olmasını sağlar. billing çalışma alanının var olduğunu denetleyemez, kimliği
+        Tek seferde en fazla 10.000.000 milikredi, yani 10 dolarlık kredi verilir. Sınır, yanlış yazılan
+        bir sayının en fazla 10 dolara mal olmasını sağlar. billing çalışma alanının var olduğunu denetleyemez, kimliği
         panel kullanıcı listesinden alır.
 
         Aynı anahtarlı ilk istek hâlâ sürüyorsa ikincisi onun bitmesini bekler ve aynı cevabı alır.
@@ -325,9 +329,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [amount_millicredits, note]
+              required: [amount_millicredits, credits_per_usd, note]
               properties:
                 amount_millicredits: { type: integer, format: int64, minimum: 1, maximum: 10000000 }
+                credits_per_usd: { $ref: "#/components/schemas/SeenCreditsPerUsd" }
                 note: { type: string, minLength: 1, maxLength: 500, description: Kredinin neden verildiği. }
                 expires_at:
                   type: [string, "null"]
@@ -340,7 +345,7 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "409":
-          description: Çalışma alanı kapatılmış (workspace_closed).
+          description: Çalışma alanı kapatılmış (workspace_closed) ya da kredi oranı o sırada değişmiş (credit_rate_changed).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422":
           description: Alanlar geçersiz ya da anahtar başka bir istekte kullanılmış (idempotency_key_reused).
@@ -481,6 +486,38 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/WelcomeCredit" } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "409":
+          description: Kredi oranı o sırada değişmiş (credit_rate_changed).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/billing/credit-rate:
+    get:
+      operationId: adminGetCreditRate
+      summary: 1 doların kaç kredi olduğu (admin)
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Bugünkü oran.
+          content: { application/json: { schema: { $ref: "#/components/schemas/CreditRate" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+    put:
+      operationId: adminSetCreditRate
+      summary: 1 doların kaç kredi olduğunu değiştirir (admin)
+      description: >
+        Hemen geçerli olur ve herkesin ekranındaki kredi sayılarını aynı oranda değiştirir. Defter,
+        kullanım hakkı ve maliyet değişmez. Değişiklik denetim kaydına yazılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreditRate" } } }
+      responses:
+        "200":
+          description: Oran değişti.
+          content: { application/json: { schema: { $ref: "#/components/schemas/CreditRate" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
   /v1/admin/billing/audit-logs:
@@ -488,8 +525,8 @@ paths:
       operationId: adminListBillingAuditLogs
       summary: Bu servisteki admin işlemlerinin kaydı (admin)
       description: >
-        En yeni işlem üstte. Elle verilen ve geri alınan krediler, hoş geldin kredisinin ayarı ve sınır
-        değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
+        En yeni işlem üstte. Elle verilen ve geri alınan krediler, hoş geldin kredisinin ayarı, kredi oranı
+        ve sınır değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
       security: [{ userBearer: [] }]
       parameters:
         - $ref: "common.yaml#/components/parameters/Limit"
@@ -499,7 +536,7 @@ paths:
         - name: topic
           in: query
           required: false
-          description: credits verilen ve geri alınan krediler ile hoş geldin kredisinin ayarı, limits günlük sınırlardır.
+          description: credits verilen ve geri alınan krediler, hoş geldin kredisinin ayarı ve kredi oranı, limits günlük sınırlardır.
           schema: { type: string, enum: [credits, limits] }
       responses:
         "200":
@@ -619,8 +656,9 @@ components:
 
     CreditBalance:
       type: object
-      required: [available_millicredits, reserved_millicredits, next_expiry]
+      required: [available_millicredits, reserved_millicredits, credits_per_usd, next_expiry]
       properties:
+        credits_per_usd: { $ref: "#/components/schemas/CreditsPerUsd" }
         available_millicredits: { type: integer, format: int64, minimum: 0, description: Yeni bir mesajda kullanılabilecek kredi. Açık rezervler düşülmüştür. }
         reserved_millicredits: { type: integer, format: int64, minimum: 0, description: "Süren cevaplar için ayrılan kredi. Cevap bitince çoğu geri döner." }
         next_expiry:
@@ -668,16 +706,36 @@ components:
 
     WelcomeCredit:
       type: object
-      required: [is_enabled, amount_millicredits]
+      required: [is_enabled, amount_millicredits, credits_per_usd]
       properties:
+        credits_per_usd: { $ref: "#/components/schemas/SeenCreditsPerUsd" }
         is_enabled: { type: boolean, description: Yeni üyeye kredi verilip verilmediği. }
         amount_millicredits:
           type: integer
           format: int64
-          minimum: 1000
+          minimum: 1
           maximum: 10000000
-          multipleOf: 1000
-          description: Verilecek kredi, tam kredi olarak 1 ile 10.000 arası. Kapalıyken de saklanır.
+          description: Verilecek kredi, en fazla 10 dolarlık. Kapalıyken de saklanır.
+
+    CreditsPerUsd:
+      type: integer
+      enum: [100, 200, 500, 1000, 2000, 5000, 10000]
+      description: >
+        1 doların ekranda kaç kredi olarak göründüğü. Listedeki her oranda 1 tam kredi, tam sayı
+        milikredidir.
+
+    SeenCreditsPerUsd:
+      allOf: [{ $ref: "#/components/schemas/CreditsPerUsd" }]
+      description: >
+        Yöneticinin ekranında geçerli olan oran. İstekte bugünkü orandan farklıysa 409
+        credit_rate_changed döner ve hiçbir şey değişmez. Yoksa eski orana göre yazılan sayı başka
+        bir tutar olarak kaydedilirdi.
+
+    CreditRate:
+      type: object
+      required: [credits_per_usd]
+      properties:
+        credits_per_usd: { $ref: "#/components/schemas/CreditsPerUsd" }
 
     SpendingLimits:
       type: object

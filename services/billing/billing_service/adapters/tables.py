@@ -247,6 +247,19 @@ spending_limits = Table(
     ),
 )
 
+# 1 doların ekranda kaç kredi olarak göründüğü. Tek satırlıktır, başlangıç değerini migration yazar.
+credit_rate = Table(
+    "tbl_credit_rate",
+    metadata,
+    Column("id", Boolean, primary_key=True, server_default=text("true")),
+    Column("credits_per_usd", Integer, nullable=False),
+    CheckConstraint("id", name="single_row"),
+    # Oran milikrediye tam bölünmezse 1 kredi tam sayı olmaz.
+    CheckConstraint(
+        "credits_per_usd > 0 AND 1000000 % credits_per_usd = 0", name="credits_per_usd"
+    ),
+)
+
 # Hoş geldin kredisinin ayarı. Tek satırlıktır, başlangıç değerini migration yazar.
 welcome_settings = Table(
     "tbl_welcome_settings",

@@ -10,7 +10,7 @@ Bu belge `billing` servisinin tablolarını anlatır: kredi girişleri, kredi ha
 - Hesaba kredi **girdiğinde** `tbl_credit_grants` tablosuna bir satır eklenir (+).
 - Kredi **düştüğünde** `tbl_credit_transactions` tablosuna bir satır eklenir (−).
 - Bu iki tablodaki satırlar hiçbir zaman silinmez ve değiştirilmez. Düzeltme gerekirse yeni bir satır eklenir. Bunu bir tetikleyiciyle veritabanı da denetler. Yalnızca `note` sütunu boşaltılabilir, çünkü not kişisel veri taşıyabilir ve hesap silinince temizlenmesi gerekir.
-- Kredi binde bire kadar tutulur. Adı `_millicredits` ile biten sütunlar kredinin binde biridir. 1 kredi = 1.000 milikredi = 100.000 mikro-cent (0,001 dolar). Maliyet milikrediye yukarı yuvarlanır. Kısa bir mesaj 1 kredinin çok altında kaldığı için tam kredi tutmadım (karar 2026-12-19).
+- Kredi binde bire kadar tutulur. Adı `_millicredits` ile biten sütunların değeri sabittir: 1 milikredi = 100 mikro-cent. Ekrandaki kredi sayısı ise panelden değişen orana bağlıdır (`tbl_credit_rate`). Başlangıçta 1 dolar 1.000 kredidir, yani 1 kredi 1.000 milikredidir. Bu belgedeki kredi sayıları bu orana göredir. Maliyet milikrediye yukarı yuvarlanır. Kısa bir mesaj 1 kredinin çok altında kaldığı için tam kredi tutmadım (karar 2026-12-19).
 - Günlük harcama freni krediden ayrı tutulur ve dolar sayar. Misafirin kredisi yoktur, ama mesajı frene girer.
 - Mesajdan önce tahmini kredi `tbl_credit_reservations` tablosunda kenara ayrılır. Rezerv bir kredi hareketi değildir, geçici bir takip kaydıdır. Bu yüzden durumu değişebilir.
 
@@ -152,7 +152,7 @@ erDiagram
     }
 ```
 
-`tbl_outbox` ve `tbl_processed_events` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler. Çizimde olmayan `tbl_welcome_settings`, `tbl_welcome_skips`, `tbl_audit_logs`, `tbl_idempotency_keys` ve `tbl_deleted_accounts` da böyledir. `tbl_spendings`'in rezervle FK'si yoktur, ikisi `(source, ref_id)` ile eşleşir. `tbl_credit_packs` şimdilik başka bir tabloya bağlı değildir; paket satın alma kaydı ödeme tablolarıyla birlikte eklenecek. `source_ref` bağlantısı FK değildir (bkz. verilen kararlar).
+`tbl_outbox` ve `tbl_processed_events` iş tablosu değil, altyapı tablosudur. Diğer tablolara bağlı değildirler. Çizimde olmayan `tbl_credit_rate`, `tbl_welcome_settings`, `tbl_welcome_skips`, `tbl_audit_logs`, `tbl_idempotency_keys` ve `tbl_deleted_accounts` da böyledir. `tbl_spendings`'in rezervle FK'si yoktur, ikisi `(source, ref_id)` ile eşleşir. `tbl_credit_packs` şimdilik başka bir tabloya bağlı değildir; paket satın alma kaydı ödeme tablolarıyla birlikte eklenecek. `source_ref` bağlantısı FK değildir (bkz. verilen kararlar).
 
 ## Tablolar
 
@@ -293,6 +293,14 @@ Tek satırlık ayar tablosu. Başlangıç değerlerini migration yazar: genel 5 
 
 Üyenin tek bir ücretsiz cevabının tahmini de `free_workspace_limit_cost`'u aşamaz (karar 2026-12-20). Hoş geldin kredisi 0,50 dolarlık bir tahmini karşılar. Bu tavan olmasaydı dört yeni üyenin birer uzun mesajı 2 dolarlık ücretsiz sınırın hepsini ayırırdı ve herkes beklerdi. Tahmin tavanı aşınca `chat` daha kısa bir cevap ister.
 
+### `tbl_credit_rate` — kredi oranı
+
+Tek satırlık ayar. `credits_per_usd`, 1 doların ekranda kaç kredi olarak göründüğüdür: kredi = milikredi × oran / 1.000.000. Başlangıç değerini migration yazar: 1.000. Oran 1.000.000'u tam böler (CHECK), yoksa 1 kredi tam sayı milikredi olmazdı.
+
+Oran yalnızca ekrandaki sayıyı değiştirir. Defterdeki satırlar, rezervler, günlük fren ve kimsenin kullanım hakkı değişmez. Bu yüzden satış başlayınca oranı kilitlemiyorum (karar 2026-12-27). Hiçbir hesap bu tabloya bakmaz, oran bakiye cevabıyla arayüze gider ve çarpma orada yapılır.
+
+Yönetici kredi verirken ya da hoş geldin kredisini değiştirirken ekranındaki oranı da gönderir. Oran o sırada değiştiyse istek 409 `credit_rate_changed` alır. Yoksa eski orana göre yazdığı sayı başka bir tutar olarak kaydedilirdi.
+
 ### `tbl_welcome_settings` ve `tbl_welcome_skips` — hoş geldin kredisi
 
 - `tbl_welcome_settings`: tek satırlık ayar. `is_enabled` kredinin verilip verilmediğini, `amount_millicredits` miktarını tutar ve sıfırdan büyüktür (CHECK). Kapalıyken de miktar saklanır. Başlangıç değerini migration yazar: açık, 500 kredi. Değişikliğin geçmişi denetim kaydındadır.
@@ -300,7 +308,7 @@ Tek satırlık ayar tablosu. Başlangıç değerlerini migration yazar: genel 5 
 
 ### `tbl_audit_logs`, `tbl_idempotency_keys` ve `tbl_deleted_accounts`
 
-- `tbl_audit_logs`: elle verilen ve geri alınan krediler ile hoş geldin kredisi ve sınır değişiklikleri, değişiklikle aynı transaction'da yazılır. Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Notun metni kayda girmez.
+- `tbl_audit_logs`: elle verilen ve geri alınan krediler ile hoş geldin kredisi, kredi oranı ve sınır değişiklikleri, değişiklikle aynı transaction'da yazılır. Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Notun metni kayda girmez.
 - `tbl_idempotency_keys`: yalnızca elle kredi verme ucu kullanır. Sahibi (`scope_id`) yöneticinin `uid` değeridir. Anahtar, isteğin hash'i, açılan kredi girişinin kimliği ve zaman tutulur. Hash şifrelenmez, çünkü içindeki not zaten `tbl_credit_grants`'ta düz duruyor. 24 saat sonra silinir.
 - `tbl_deleted_accounts`: silinmiş hesapların ve çalışma alanlarının listesi, tanımı `libs/platform` içindedir. Listedeki alana hoş geldin kredisi yazılmaz, rezerv açılmaz.
 
@@ -397,7 +405,7 @@ Yönetici krediyi kapatabilir ve miktarını değiştirebilir (#953, karar 2026-
 
 ### Elle kredi ve geri alma
 
-Yönetici tek seferde en fazla 10.000 kredi verir, `adjustment` satırı yazılır. Geri almada yalnızca `adjustment` ve `trial` tahsislerinin harcanmamış ve rezerve ayrılmamış kısmı `revoke` satırıyla düşer. Satın alınan kredinin iadesini ödemeyle birlikte tasarlayacağım (karar 2026-12-19).
+Yönetici tek seferde en fazla 10 dolarlık (10.000.000 milikredi) kredi verir, `adjustment` satırı yazılır. Geri almada yalnızca `adjustment` ve `trial` tahsislerinin harcanmamış ve rezerve ayrılmamış kısmı `revoke` satırıyla düşer. Satın alınan kredinin iadesini ödemeyle birlikte tasarlayacağım (karar 2026-12-19).
 
 ### Hesap silme (`user.deleted` olayı)
 
@@ -421,7 +429,7 @@ Plan ve paket, herkese aynı olan **menüdür**. Abonelik, bir çalışma alanı
 | `code` | text | hayır | Kodda kullanılan sabit ad, ör. `basic`, `pro`. Değişmez. |
 | `name` | text | hayır | Ekranda görünen ad, ör. "Temel". |
 | `price_usd_cents` | bigint | hayır | Aylık güncel fiyat, dolar cent olarak (20 $ = `2000`). |
-| `monthly_credits` | bigint | hayır | Her dönem verilecek kredi. |
+| `monthly_credits` | bigint | hayır | Her dönem verilecek kredi. #324'te milikredi olacak (bkz. verilen kararlar). |
 | `features` | text[] | hayır | Plana dahil ek özellikler, ör. `{image, video}`. Sohbet her planda vardır, listede yazmaz. Boş liste olabilir. |
 | `is_active` | boolean | hayır | Satışta mı? Plan silinmez, `false` yapılır. Mevcut abonelikler etkilenmez. |
 | `created_at` | timestamptz | hayır | Oluşturulma zamanı. |
@@ -530,7 +538,7 @@ Ek paket kredisi abonelikten bağımsızdır. Abonelik bitse de süresi dolana k
 
 - Kredi girişi ve kredi düşüşü ayrı tablolarda tutulur. Girişler her zaman pozitif, düşüşler her zaman negatiftir.
 - Her düşüş, hangi tahsisten düştüğünü gösterir. Ücretli mesaj hoş geldin dışındaki krediden, ücretsiz mesaj önce hoş geldin kredisinden harcar. Aynı gruptaki tahsislerden süresi en erken dolan önce harcanır (karar 2026-12-19).
-- Kredi miktarları tam sayıdır (`bigint`) ve milikredi tutulur. Float kullanılmaz. Plan ve paket menüsündeki `monthly_credits` ile `credits` tam kredidir, tahsise yazılırken 1.000 ile çarpılır.
+- Kredi miktarları tam sayıdır (`bigint`) ve milikredi tutulur. Float kullanılmaz. Plan ve paket menüsündeki kredi de milikredi tutulacak (#324), yoksa kredi oranı değişince paketler eski sayıda kalırdı. Satış kaydına o anki oran ve ekranda yazan kredi de kopyalanacak.
 - Mesajın hangi modelle üretildiği ve dolar maliyeti burada tutulmaz. Bunlar `usage` servisinin işidir. `billing` kaç kredi düştüğünü bilir, dolar tutarını yalnızca günlük fren için 7 gün tutar.
 - Başka servislerin kimlikleri (`workspace_id`, `ref_id`) sütun olarak tutulur ama FK değildir.
 - `source_ref` FK değildir, çünkü kaynağa göre farklı tabloları gösterir (abonelik dönemi, ödeme). Tekrarı UNIQUE kuralı engeller.
