@@ -9,6 +9,7 @@ import { EVALS_HREF, READING_HREF } from "@/lib/eval-text";
 import { PROVIDER_TEXT } from "@/lib/model-text";
 import { PROMPTS_HREF } from "@/lib/prompt-text";
 import type { Provider } from "@/lib/providers";
+import { REPORTS_HREF } from "@/lib/reports";
 import { ruleName } from "@/lib/rule-text";
 import { timeText } from "@/lib/time-text";
 
@@ -94,6 +95,8 @@ function nameFor(type: string, id: string) {
   if (type === "provider") return PROVIDER_TEXT[id as Provider];
   if (type === "eval_run") return "sınavın sayfası";
   if (type === "eval_reading") return "okumanın sayfası";
+  // Şikâyetler sayfası da bu kısa kimliği yazar.
+  if (type === "report") return `Mesaj ${id.slice(0, 8)}`;
   return undefined;
 }
 
@@ -105,6 +108,7 @@ function hrefOf(type: string, id: string) {
   if (type === "system_prompt") return `${PROMPTS_HREF}/${id}`;
   if (type === "eval_run") return `${EVALS_HREF}/${id}`;
   if (type === "eval_reading") return `${READING_HREF}/${id}`;
+  if (type === "report") return `${REPORTS_HREF}?durum=bakilan`;
   return undefined;
 }
 

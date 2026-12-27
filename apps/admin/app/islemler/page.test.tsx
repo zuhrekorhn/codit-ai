@@ -315,6 +315,29 @@ test("kullanıcılar sekmesinde kimin neden engellendiği adıyla yazar", async 
   expect(older.getAttribute("href")).toBe("/islemler?sekme=kullanicilar&imlec=c");
 });
 
+test("şikâyetler sekmesinde hangi mesaja bakıldığı yazar", async () => {
+  const asked: string[] = [];
+  const log = auditLog({
+    action: "report.reviewed",
+    target_type: "report",
+    target_id: "d39e26a8-26b1-4c20-bf05-6fa02fdfc196",
+    before: null,
+    after: null,
+  });
+  servers.service = (request: Request) => {
+    const { pathname, search } = new URL(request.url);
+    asked.push(pathname + search);
+    return page([log])();
+  };
+  const query = { sekme: "sikayetler" };
+  render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+  expect(asked).toEqual(["/v1/admin/chat/audit-logs?limit=50"]);
+  expect(rows()[0]!.textContent).toMatch(/Sen.*Şikâyete bakıldı: Mesaj d39e26a8$/);
+  const link = within(rows()[0]!).getByRole("link", { name: "Mesaj d39e26a8" });
+  expect(link.getAttribute("href")).toBe("/sikayetler?durum=bakilan");
+});
+
 test("yetkisi olmayan kullanıcı için kayıt okunmaz", async () => {
   vi.mocked(loadAdmin).mockResolvedValue({ access: "forbidden" });
   await open({ logs: page([]) });

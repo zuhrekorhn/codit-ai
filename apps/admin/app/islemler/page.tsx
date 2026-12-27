@@ -1,7 +1,8 @@
-// Panelde kimin ne zaman neyi değiştirdiği. Kayıtlar üç serviste durur, her sekme birini gösterir.
+// Panelde kimin ne zaman neyi değiştirdiği. Kayıtlar dört serviste durur, her sekme birini gösterir.
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import type { AuditLog } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
 import { Entrance } from "@/app/entrance";
@@ -39,10 +40,11 @@ const TABS = [
     name: "Krediler, paketler ve sınırlar",
     topics: BILLING_TOPICS,
   },
-  // Bu serviste şimdilik tek konu var, süzgeci yok.
+  // Bu iki serviste şimdilik tek konu var, süzgeçleri yok.
   { key: "kullanicilar", source: "account", name: "Kullanıcılar", topics: null },
+  { key: "sikayetler", source: "chat", name: "Şikâyetler", topics: null },
 ] as const;
-const SERVICES = { model: "Model", billing: "Kredi", account: "Hesap" };
+const SERVICES = { model: "Model", billing: "Kredi", account: "Hesap", chat: "Sohbet" };
 const hrefOf = ({ key }: { key: string | null }) => (key ? `${HREF}?sekme=${key}` : HREF);
 
 export default async function Page({ searchParams }: PageProps<"/islemler">) {
@@ -117,8 +119,7 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
     );
   }
   const [targets, rate] = await Promise.all([
-    modelsLoading ??
-      (source === "billing" ? loadBillingTargets : loadUserTargets)(admin.client, loaded.logs),
+    modelsLoading ?? loadTargets(source, admin.client, loaded.logs),
     source === "billing" ? loadCreditRate(admin.client) : null,
   ]);
   const isFiltered = Object.keys(filters).length > 0;
@@ -151,9 +152,20 @@ function queryOf(
   topic: string | string[] | undefined,
   range?: DateRange,
 ): AuditQuery {
-  if (source === "account") return { source, range };
+  if (source === "account" || source === "chat") return { source, range };
   if (source === "billing") return { source, range, topic: chosenIn(BILLING_TOPICS, topic)?.value };
   return { source, range, topic: chosenIn(MODEL_TOPICS, topic)?.value };
+}
+
+// Şikâyetin adı yoktur, listede mesajın kısa kimliği yazar.
+function loadTargets(
+  source: AuditQuery["source"],
+  client: ReturnType<typeof gatewayClient>,
+  logs: AuditLog[],
+): Promise<Targets> | Targets {
+  if (source === "billing") return loadBillingTargets(client, logs);
+  if (source === "account") return loadUserTargets(client, logs);
+  return new Map();
 }
 
 // Model adları okunamazsa kayıtlar yine görünür.

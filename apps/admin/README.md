@@ -191,9 +191,18 @@ Modellere giden her isteğin zamanı, sahibi, modeli, sonucu, süresi ve tutarı
 - Bir sayfada 50 kayıt var. Eski kayıtlara geçince süzgeçler korunur.
 - Kayıtlar okunamazsa boş liste değil hata görünür.
 
+## Şikâyetler
+
+Üyelerin şikâyet ettiği cevaplar bu sayfada görünür. Cevabın ve sohbetin içeriği burada yoktur, `chat` servisi onları panele göndermez.
+
+- Sayfa bakılmayan şikâyetlerle açılır, en yenisi üsttedir. Diğer sekmelerde bakılanlar ve hepsi durur.
+- Üstteki tablo hangi modelin hangi nedenle kaç şikâyet aldığını yazar. Bakılan şikâyetler de sayılır. Hiç seçilmemiş nedenin sütunu görünmez.
+- "Bakıldı işaretle" düğmesi onay sormaz. İşaret geri alınmaz ve İşlem geçmişine yazılır. İşaretlenen satır sayfa yenilenene kadar yerinde kalır, böylece okurken liste kaymaz.
+- Üyenin ya da modelin adı okunamazsa şikâyetler yine görünür.
+
 ## İşlem geçmişi
 
-Sayfa, `model` servisinin denetim kaydını okur. Her satırda işlemin zamanı, kişisi ve değişen alanların eski ve yeni değeri yazar. Eski değerin üstü çizilidir. Beşten fazla alan değiştiyse liste kapalı gelir, yeni eklenen modelde böyle olur.
+Kayıtlar dört serviste durur ve her sekme birini okur. Her satırda işlemin zamanı, kişisi ve değişen alanların eski ve yeni değeri yazar. Eski değerin üstü çizilidir. Beşten fazla alan değiştiyse liste kapalı gelir, yeni eklenen modelde böyle olur.
 
 Bir sayfada 50 işlem var. Eski işlemlere "Daha eski işlemler" ile geçilir, yeri adresteki `imlec` değeri taşır. Bu değer bozulursa ilk sayfa açılır.
 
@@ -227,6 +236,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `app/modeller/[id]/duzenle/page.tsx` | Modelin bilgilerini düzenleme sayfası |
 | `app/modeller/[id]/yeni-fiyat/page.tsx` | Modele yeni fiyat ekleme sayfası |
 | `app/kurallar/page.tsx` | Yönlendirme kuralları sayfası |
+| `app/sikayetler/page.tsx` | Şikâyetler sayfası |
 | `app/islemler/page.tsx` | İşlem geçmişi sayfası |
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
 | `components/range-picker.tsx` | Raporun tarih aralığını seçen satır |
@@ -263,6 +273,9 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/price-history.tsx` | Modelin bütün fiyatları, planlanan fiyatı silme |
 | `components/rule-card.tsx` | Tek bir kural: modeli, yedeği ve kaydetme |
 | `components/audit-list.tsx` | Yapılan işlemlerin listesi |
+| `components/report-counts.tsx` | Modellere ve nedenlere göre şikâyet sayıları |
+| `components/report-list.tsx` | Şikâyetlerin listesi |
+| `components/review-report.tsx` | "Bakıldı işaretle" düğmesi |
 | `components/confirm-dialog.tsx` | Bir işlemden önce çıkan onay penceresi |
 | `components/failure.tsx` | Yapılamayan işlemin nedeni ve gerekirse giriş bağlantısı |
 | `components/try-model.tsx` | "Dene" düğmesi ve sonucu |
@@ -287,6 +300,8 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `lib/rules.ts` | Kuralları servisten okur |
 | `lib/save-rule.ts` | Kuralın modellerini değiştirir |
 | `lib/rule-text.ts` | Kuralların ekrandaki adı ve açıklaması |
+| `lib/reports.ts` | Şikâyetleri ve sayılarını servisten okur, nedenlerin adlarını tutar |
+| `lib/review-report.ts` | Şikâyeti bakıldı diye işaretler |
 | `lib/audit-logs.ts` | Denetim kaydını servisten sayfa sayfa okur |
 | `lib/audit-text.ts` | Kayıttaki işlemi, alanları ve değerleri okunacak yazıya çevirir |
 | `lib/time-text.ts` | Zamanı Türkiye saatiyle yazar |
