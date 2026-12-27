@@ -142,13 +142,13 @@ export interface paths {
         get?: never;
         /**
          * Üyeyi engeller (admin)
-         * @description Yalnızca admin. Üyenin girişi kapanır ve açık oturumları sonlanır. Elindeki erişim token'ı en fazla 5 dakika daha geçer. Verileri ve kredisi yerinde kalır. Zaten engelli üyede bir şey değişmez. İşlem denetim kaydına yazılır.
+         * @description Yalnızca admin. Üyenin girişi kapanır ve açık oturumları sonlanır. Elindeki erişim token'ı en fazla 5 dakika daha geçer. Verileri ve kredisi yerinde kalır. Zaten engelli üyede bir şey değişmez. İşlem denetim kaydına yazılır. Engelli bir yöneticinin token'ı henüz bitmemiş olsa da istek 403 alır.
          */
         put: operations["adminBlockUser"];
         post?: never;
         /**
          * Üyenin engelini kaldırır (admin)
-         * @description Yalnızca admin. Üye yeniden giriş yapabilir. Engelli olmayan üyede bir şey değişmez.
+         * @description Yalnızca admin. Üye yeniden giriş yapabilir. Engelli olmayan üyede bir şey değişmez. Engelli bir yöneticinin isteği 403 alır.
          */
         delete: operations["adminUnblockUser"];
         options?: never;

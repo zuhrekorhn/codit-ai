@@ -87,6 +87,8 @@ class KeycloakIdentityProvider:
                 return
             user = found.json()
             opened = {"enabled": True, "attributes": user.get("attributes", {})}
+            # Kapatma yarıda kaldıysa eski oturumlar duruyor. Giriş açılınca geri gelmesinler.
+            await self._request("POST", f"{path}/logout", missing_ok=True)
             await self._request("PUT", path, _kept(user) | opened, missing_ok=True)
         except ServiceUnavailableError as error:
             raise IdentityProviderUnavailableError from error

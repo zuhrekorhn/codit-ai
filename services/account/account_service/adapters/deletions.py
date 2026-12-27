@@ -31,7 +31,8 @@ class SqlAccountDeletions:
             deleted = await session.execute(
                 update(users)
                 .where(users.c.id == user_id, users.c.deleted_at.is_(None))
-                .values(deleted_at=func.now(), updated_at=func.now())
+                # Girişi artık silme kapatır, bekleyen engelin işi kalmaz.
+                .values(deleted_at=func.now(), is_block_pending=False, updated_at=func.now())
                 .returning(users.c.id)
             )
             if deleted.one_or_none() is None:

@@ -6,7 +6,7 @@ Gerçek uygulama ve PostgreSQL ile. Yönetici ve Keycloak taklit edilir.
 import asyncio
 import json
 import uuid
-from collections.abc import Iterator
+from collections.abc import Coroutine, Iterator
 from typing import Any
 
 import httpx2
@@ -19,10 +19,12 @@ from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, func, insert, select, update
 
 from account_service.adapters.blocks import SqlUserBlocks
+from account_service.adapters.deletions import SqlAccountDeletions
 from account_service.adapters.keycloak import open_identity_provider
 from account_service.adapters.tables import audit_logs, metadata, users, workspaces
 from account_service.application.block_user import ApplyBlocks
 from account_service.config import AccountApiSettings
+from account_service.domain.block import Actor, BlockReason
 from account_service.main import create_app
 
 ADMIN = uuid.uuid4()
@@ -105,15 +107,24 @@ def _path(user_id: uuid.UUID = AYSE) -> str:
     return f"/v1/admin/users/{user_id}/block"
 
 
-def _worker_turn(database_url: str, keycloak: Keycloak) -> None:
+def _run(work: Coroutine[Any, Any, None]) -> None:
+    with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
+        runner.run(work)
+
+
+def _worker_turn(database_url: str, keycloak: Keycloak) -> bool:
+    """Bekleyen engellerin hepsi işlendiyse True döner."""
+    results = []
+
     async def turn() -> None:
         engine = create_async_engine(database_url)
         transport = httpx2.MockTransport(keycloak)
         async with open_identity_provider("http://keycloak", "yok", transport) as identities:
-            await ApplyBlocks(SqlUserBlocks(engine), identities)()
+            results.append(await ApplyBlocks(SqlUserBlocks(engine), identities)())
         await engine.dispose()
 
-    asyncio.run(turn(), loop_factory=asyncio.SelectorEventLoop)
+    _run(turn())
+    return results[0]
 
 
 def _shown(client: TestClient) -> dict[str, Any]:
@@ -181,11 +192,12 @@ def test_keycloak_dusukse_engeli_worker_tamamlar(
     assert response.status_code == 200
     assert response.json()["is_applied"] is False
     assert _shown(client)["is_block_pending"] is True
-    _worker_turn(empty_database_url, keycloak)
+    # Başarısız tur, worker'ın "son başarılı tur" ölçümünü yenilemesin.
+    assert _worker_turn(empty_database_url, keycloak) is False
     assert _shown(client)["is_block_pending"] is True
 
     keycloak.fails = set()
-    _worker_turn(empty_database_url, keycloak)
+    assert _worker_turn(empty_database_url, keycloak) is True
     assert (keycloak.enabled, keycloak.sessions) == (False, 0)
     assert _shown(client)["is_block_pending"] is False
 
@@ -203,7 +215,68 @@ def test_yarim_kalan_engel_kaldirilinca_uye_disarida_kalmaz(
     keycloak.fails = set()
     _worker_turn(empty_database_url, keycloak)
 
-    assert keycloak.enabled is True
+    # Hesap çalındı diye engellendiyse eski oturumlar engel kalkınca geri gelmemeli.
+    assert (keycloak.enabled, keycloak.sessions) == (True, 0)
+
+
+def test_hesap_silme_giris_sistemine_yazmayi_bekler(
+    client: TestClient, database: Engine, empty_database_url: str
+) -> None:
+    async def delete_while_applying() -> None:
+        engine = create_async_engine(empty_database_url)
+        blocks, saving, finish = SqlUserBlocks(engine), asyncio.Event(), asyncio.Event()
+
+        async def save(_: str, __: bool) -> None:
+            saving.set()
+            await finish.wait()
+
+        await blocks.change(Actor(ADMIN, ["admin"]), AYSE, BlockReason.ABUSE)
+        applying = asyncio.create_task(blocks.apply(AYSE, save))
+        await saving.wait()
+        deleting = asyncio.create_task(SqlAccountDeletions(engine).delete(AYSE))
+        done, _ = await asyncio.wait({deleting}, timeout=0.5)
+        finish.set()
+        await asyncio.gather(applying, deleting)
+        await engine.dispose()
+        assert not done
+
+    _run(delete_while_applying())
+
+
+def test_iki_yonetici_birbirini_ayni_anda_engelleyemez(
+    database: Engine, empty_database_url: str
+) -> None:
+    async def block_each_other() -> None:
+        engine = create_async_engine(empty_database_url)
+        blocks = SqlUserBlocks(engine)
+        pairs = [(ADMIN, AYSE), (AYSE, ADMIN)] * 5
+        await asyncio.gather(
+            *(blocks.change(Actor(a, ["admin"]), b, BlockReason.OTHER) for a, b in pairs),
+            return_exceptions=True,
+        )
+        await engine.dispose()
+
+    _run(block_each_other())
+
+    with database.connect() as connection:
+        blocked = select(func.count()).where(users.c.blocked_at.is_not(None))
+        assert connection.scalar(blocked) == 1
+
+
+def test_beklerken_silinen_hesapta_bekleyen_engel_kalmaz(
+    client: TestClient, keycloak: Keycloak, empty_database_url: str
+) -> None:
+    keycloak.fails = {"GET"}
+    client.put(_path(), json=ABUSE)
+
+    async def delete() -> None:
+        engine = create_async_engine(empty_database_url)
+        await SqlAccountDeletions(engine).delete(AYSE)
+        await engine.dispose()
+
+    _run(delete())
+
+    assert _shown(client)["is_block_pending"] is False
 
 
 def test_silinen_hesabin_girisi_yeniden_acilmaz(

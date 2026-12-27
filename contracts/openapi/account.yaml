@@ -8,7 +8,7 @@ info:
 
     Bu servise özel hata kodları: profile_required (401), reauth_required (401),
     turnstile_failed (403), account_deleted (409), trial_session_claimed (409),
-    message_id_conflict (409), outdated_document_version (422),
+    cannot_block_self (409), message_id_conflict (409), outdated_document_version (422),
     required_consent_cannot_be_revoked (422), trial_exhausted (429).
 
     Buradaki hiçbir uç zorunlu onay istemez. Onay vermeyen kullanıcı da profilini
@@ -321,7 +321,8 @@ paths:
       description: >
         Yalnızca admin. Üyenin girişi kapanır ve açık oturumları sonlanır. Elindeki erişim
         token'ı en fazla 5 dakika daha geçer. Verileri ve kredisi yerinde kalır. Zaten engelli
-        üyede bir şey değişmez. İşlem denetim kaydına yazılır.
+        üyede bir şey değişmez. İşlem denetim kaydına yazılır. Engelli bir yöneticinin token'ı
+        henüz bitmemiş olsa da istek 403 alır.
       security: [{ userBearer: [] }]
       requestBody:
         required: true
@@ -351,6 +352,7 @@ paths:
       summary: Üyenin engelini kaldırır (admin)
       description: >
         Yalnızca admin. Üye yeniden giriş yapabilir. Engelli olmayan üyede bir şey değişmez.
+        Engelli bir yöneticinin isteği 403 alır.
       security: [{ userBearer: [] }]
       responses:
         "200":

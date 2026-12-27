@@ -51,8 +51,10 @@ class Keycloak:
             return httpx2.Response(
                 self.token_status, json={"access_token": "t-1", "expires_in": 300}
             )
-        assert request.url.path == "/admin/realms/codit/users/kc-1"
         assert request.headers["authorization"] == "Bearer t-1"
+        if request.url.path.endswith("/logout"):
+            return httpx2.Response(204)
+        assert request.url.path == "/admin/realms/codit/users/kc-1"
         if request.method == "GET":
             return httpx2.Response(200, json=self.user)
         if request.method == "DELETE":
@@ -90,6 +92,23 @@ async def test_kimlikler_yazilir_diger_bilgiler_korunur() -> None:
                 "wids": sorted(str(item) for item in IDS.workspace_ids),
                 "consents": ["privacy_notice:v1", "terms:v1"],
             },
+        }
+    ]
+
+
+async def test_giris_acilirken_diger_bilgiler_korunur() -> None:
+    keycloak = Keycloak()
+
+    await _provider(keycloak).reopen("kc-1")
+
+    assert keycloak.updates == [
+        {
+            "username": "ayse@codit.test",
+            "email": "ayse@codit.test",
+            "firstName": "Ayşe",
+            "lastName": "Yılmaz",
+            "attributes": {"locale": ["tr"]},
+            "enabled": True,
         }
     ]
 

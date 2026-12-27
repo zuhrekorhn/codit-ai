@@ -21,16 +21,19 @@ class ApplyBlocks:
         self._blocks = blocks
         self._identities = identities
 
-    async def __call__(self) -> None:
-        for user_id in await self._blocks.waiting(APPLY_BATCH):
-            await self.apply(user_id)
+    async def __call__(self) -> bool:
+        """Biri bile işlenemezse False döner, worker turu başarılı saymaz."""
+        applied = [await self.apply(user_id) for user_id in await self._blocks.waiting(APPLY_BATCH)]
+        return all(applied)
 
-    async def apply(self, user_id: uuid.UUID) -> None:
+    async def apply(self, user_id: uuid.UUID) -> bool:
         """Giriş sistemi cevap vermezse engel beklemede kalır, sonraki tur yeniden dener."""
         try:
             await self._blocks.apply(user_id, self._save)
         except IdentityProviderUnavailableError:
             logger.warning("account.block_not_applied", extra={"user_id": str(user_id)})
+            return False
+        return True
 
     async def _save(self, subject: str, is_blocked: bool) -> None:
         if is_blocked:

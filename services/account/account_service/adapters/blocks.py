@@ -26,19 +26,19 @@ class SqlUserBlocks:
 
     async def change(self, actor: Actor, user_id: uuid.UUID, reason: BlockReason | None) -> None:
         async with AsyncSession(self._engine) as session, session.begin():
-            own = select(users.c.id).where(
-                users.c.id == actor.user_id, users.c.blocked_at.is_not(None)
+            # Yöneticinin satırı da kilitlenir. Yoksa iki yönetici birbirini aynı anda engelleyip
+            # ikisi de dışarıda kalabilirdi. Sıra sabit olduğu için birbirlerini kilitlemezler.
+            locked = await session.execute(
+                select(users.c.id, users.c.blocked_at, users.c.deleted_at)
+                .where(users.c.id.in_((actor.user_id, user_id)))
+                .order_by(users.c.id)
+                .with_for_update(key_share=True)
             )
-            if (await session.execute(own)).one_or_none() is not None:
+            rows = {row.id: row for row in locked}
+            own = rows.get(actor.user_id)
+            if own is not None and own.blocked_at is not None:
                 raise ActorBlockedError
-            # Hesap o sırada silinirse iki işlem sıraya girer.
-            row = (
-                await session.execute(
-                    select(users.c.blocked_at, users.c.deleted_at)
-                    .where(users.c.id == user_id)
-                    .with_for_update()
-                )
-            ).one_or_none()
+            row = rows.get(user_id)
             if row is None:
                 raise UserNotFoundError
             if row.deleted_at is not None:
@@ -87,7 +87,8 @@ class SqlUserBlocks:
                 await connection.execute(
                     select(users.c.keycloak_sub, users.c.blocked_at)
                     .where(users.c.id == user_id, _IS_WAITING)
-                    .with_for_update()
+                    # key_share: o sırada üyenin onayı kaydedilebilir.
+                    .with_for_update(key_share=True)
                 )
             ).one_or_none()
             if row is None:

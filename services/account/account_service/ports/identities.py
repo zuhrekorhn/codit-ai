@@ -41,7 +41,7 @@ class IdentityAccess(IdentityClosing, Protocol):
     """Engellenen kişinin kaydı."""
 
     async def reopen(self, subject: str) -> None:
-        """Kapatılan girişi yeniden açar. Kuralları close ile aynıdır."""
+        """Kapatılan girişi yeniden açar, eski oturumlar geri gelmez. Kuralları close ile aynı."""
         ...
 
 
