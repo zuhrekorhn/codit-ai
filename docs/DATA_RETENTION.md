@@ -30,6 +30,7 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Kredi hareketleri, fatura ve ödeme kayıtları | Cevap gelene kadar silinmez | Muhasebeci ve danışman cevabı bekliyor | Faz 5 ve Faz 9, `billing` |
 | Günlük harcama freninin kaydı (çalışma alanı ya da deneme oturumu, tutar) | 7 gün | Kesin, teknik karar | `SPENDINGS_KEPT_FOR`, `services/billing/billing_service/adapters/cleanup.py` |
 | Hesabını silen kullanıcının kredi notları | Hemen silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | `services/billing/billing_service/adapters/deleted_accounts.py` |
+| Hoş geldin kredisi kapalıyken gelen çalışma alanının numarası | Hesap açık kaldığı sürece. Hesap silinince hemen silinir | Danışman teyidi gerekmiyor, kredinin yanlışlıkla verilmesini önlüyor | `services/billing/billing_service/adapters/deleted_accounts.py` |
 | Hesabını silen kullanıcının kredi rezervlerindeki mesaj numarası | 7 gün | Danışman teyidi gerekmiyor, sınırdan çok kısa | `DELETED_REFS_KEPT_FOR`, `services/billing/billing_service/adapters/cleanup.py` |
 | Üye olmayan ziyaretçinin sohbeti ve mesajları | Sohbet açıldıktan 7 gün sonra kalıcı silinir. Hesaba bağlanan sohbet kalır | Danışman teyidi bekliyor | `GUEST_CONVERSATIONS_KEPT_FOR`, `services/chat/chat_service/adapters/cleanup.py` |
 | Deneme oturumu (IP'nin ve cihaz kimliğinin hash'i) | 7 gün, hesaba bağlanmış olsa da silinir | Danışman teyidi bekliyor | `TRIAL_SESSIONS_KEPT_FOR`, `services/account/account_service/domain/trial.py` |

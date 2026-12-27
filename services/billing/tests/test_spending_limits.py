@@ -276,7 +276,7 @@ async def test_sinir_sifirsa_bedava_model_de_calismaz(
     assert _problem(await _member(chat, 0)) == (429, "daily_spending_limit_reached", None)
 
 
-async def test_reddedilen_uyenin_hicbir_satiri_kalmaz(
+async def test_reddedilen_uyenin_yalnizca_hos_geldin_kredisi_kalir(
     chat: AsyncClient, engine: AsyncEngine
 ) -> None:
     await _limit(engine, 0, 0, 0)
@@ -284,7 +284,8 @@ async def test_reddedilen_uyenin_hicbir_satiri_kalmaz(
     assert (await _member(chat, 100)).status_code == 429
 
     async with engine.connect() as connection:
-        for table in (credit_grants, credit_reservations, spendings, daily_spending):
+        assert (await connection.execute(select(credit_grants.c.source))).all() == [("trial",)]
+        for table in (credit_reservations, spendings, daily_spending):
             assert (await connection.execute(select(table))).all() == []
 
 

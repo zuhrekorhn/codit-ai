@@ -10,7 +10,6 @@ from sqlalchemy import (
     Select,
     Text,
     cast,
-    exists,
     func,
     literal,
     null,
@@ -19,7 +18,6 @@ from sqlalchemy import (
     tuple_,
     union_all,
 )
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from billing_service.adapters.tables import (
@@ -27,10 +25,10 @@ from billing_service.adapters.tables import (
     credit_reservations,
     credit_transactions,
 )
+from billing_service.adapters.welcome_credit import is_welcomed, welcome
 from billing_service.adapters.workspace import is_closed, lock_workspace
 from billing_service.domain.credit_entry import CreditEntry, EntryFilter, ListPosition
 from billing_service.domain.credits import (
-    WELCOME_MILLICREDITS,
     Credits,
     Grant,
     Hold,
@@ -108,23 +106,6 @@ async def read_credits(
     )
 
 
-async def write_welcome(
-    connection: AsyncConnection, workspace_id: uuid.UUID, granted_at: datetime
-) -> None:
-    """Hoş geldin kredisi yoksa yazar. Çağıran önce alanın kilidini almış olmalıdır."""
-    await connection.execute(
-        insert(credit_grants)
-        .values(
-            workspace_id=workspace_id,
-            source="trial",
-            source_ref=workspace_id,
-            amount_millicredits=WELCOME_MILLICREDITS,
-            granted_at=granted_at,
-        )
-        .on_conflict_do_nothing(index_elements=["source", "source_ref"])
-    )
-
-
 class SqlCreditLedger:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
@@ -134,19 +115,18 @@ class SqlCreditLedger:
             return await read_credits(connection, workspace_id)
 
     async def ensure_welcome(self, workspace_id: uuid.UUID) -> None:
-        welcome = exists().where(_grants.source == "trial", _grants.source_ref == workspace_id)
         # Kredi bir kez yazılır, bakiye ise sık okunur. Kilit yalnızca yazılacaksa alınır.
         async with self._engine.connect() as connection:
             if await is_closed(connection, workspace_id):
                 raise WorkspaceClosedError
-            if await connection.scalar(select(welcome)):
+            if await is_welcomed(connection, workspace_id):
                 return
         async with self._engine.begin() as connection:
             locked_at = await lock_workspace(connection, workspace_id)
             # Hesap, kilit beklenirken silinmiş olabilir.
             if await is_closed(connection, workspace_id):
                 raise WorkspaceClosedError
-            await write_welcome(connection, workspace_id, locked_at)
+            await welcome(connection, workspace_id, locked_at)
 
     async def entries(
         self,

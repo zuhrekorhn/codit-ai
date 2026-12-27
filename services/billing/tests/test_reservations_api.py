@@ -100,17 +100,17 @@ async def test_rezerv_krediyi_ayirir(chat: AsyncClient, engine: AsyncEngine) -> 
     assert (credits_.available, credits_.reserved) == (400_000, 100_000)
 
 
-async def test_kredi_yetmezse_hicbir_sey_yazilmaz(chat: AsyncClient, engine: AsyncEngine) -> None:
+async def test_kredi_yetmezse_yalnizca_hos_geldin_kredisi_yazilir(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
     response = await _reserve(chat, estimated_cost=50_000_001)
 
     assert _problem(response) == (402, "insufficient_credit")
     assert response.json()["available_cost"] == 50_000_000
     assert response.json()["required_cost"] == 50_000_001
-    assert [await _rows(engine, t) for t in (credit_grants, credit_reservations, spendings)] == [
-        [],
-        [],
-        [],
-    ]
+    [grant] = await _rows(engine, credit_grants)
+    assert (grant["source"], grant["amount_millicredits"]) == ("trial", 500_000)
+    assert [await _rows(engine, t) for t in (credit_reservations, spendings)] == [[], []]
 
 
 async def test_ayni_anda_20_istekten_yalnizca_kredinin_yettigi_kadari_gecer(

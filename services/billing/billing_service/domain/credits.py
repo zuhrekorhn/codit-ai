@@ -11,8 +11,6 @@ from typing import Literal
 
 CreditSource = Literal["trial", "adjustment", "subscription", "pack"]
 
-# Kredinin binde biri. 500 kredi.
-WELCOME_MILLICREDITS = 500_000
 # 1 milikredi kaç mikro-cent.
 MILLICREDIT_COST = 100
 

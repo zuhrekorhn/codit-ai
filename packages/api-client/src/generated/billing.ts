@@ -231,6 +231,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/billing/welcome-credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hoş geldin kredisinin ayarı (admin) */
+        get: operations["adminGetWelcomeCredit"];
+        /**
+         * Hoş geldin kredisini açar, kapatır ya da miktarını değiştirir (admin)
+         * @description İki değer birlikte gönderilir. Yalnızca bundan sonra ilk kez gelen üyeleri etkiler, verilmiş kredi değişmez. Kapalıyken gelen üyeye, ayar sonradan açılınca kredi yazılmaz. Değişiklik denetim kaydına yazılır.
+         */
+        put: operations["adminSetWelcomeCredit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/billing/audit-logs": {
         parameters: {
             query?: never;
@@ -240,7 +261,7 @@ export interface paths {
         };
         /**
          * Bu servisteki admin işlemlerinin kaydı (admin)
-         * @description En yeni işlem üstte. Elle verilen ve geri alınan krediler ile sınır değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
+         * @description En yeni işlem üstte. Elle verilen ve geri alınan krediler, hoş geldin kredisinin ayarı ve sınır değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
          */
         get: operations["adminListBillingAuditLogs"];
         put?: never;
@@ -399,6 +420,15 @@ export interface components {
          * @description Günlük sınır, USD mikro-cent. En fazla 1.000 dolar.
          */
         LimitCost: number;
+        WelcomeCredit: {
+            /** @description Yeni üyeye kredi verilip verilmediği. */
+            is_enabled: boolean;
+            /**
+             * Format: int64
+             * @description Verilecek kredi, tam kredi olarak 1 ile 10.000 arası. Kapalıyken de saklanır.
+             */
+            amount_millicredits: number;
+        };
         SpendingLimits: {
             /**
              * Format: date
@@ -974,6 +1004,55 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
         };
     };
+    adminGetWelcomeCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bugünkü ayar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WelcomeCredit"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminSetWelcomeCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WelcomeCredit"];
+            };
+        };
+        responses: {
+            /** @description Ayar değişti. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WelcomeCredit"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     adminListBillingAuditLogs: {
         parameters: {
             query?: {
@@ -984,7 +1063,7 @@ export interface operations {
                 from?: components["parameters"]["FromDay"];
                 /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
                 to?: components["parameters"]["ToDay"];
-                /** @description credits verilen ve geri alınan krediler, limits günlük sınırlardır. */
+                /** @description credits verilen ve geri alınan krediler ile hoş geldin kredisinin ayarı, limits günlük sınırlardır. */
                 topic?: "credits" | "limits";
             };
             header?: never;

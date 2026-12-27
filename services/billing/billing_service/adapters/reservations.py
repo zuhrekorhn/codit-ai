@@ -8,16 +8,22 @@ from sqlalchemy import and_, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from billing_service.adapters.credit_ledger import read_credits, write_welcome
+from billing_service.adapters.credit_ledger import read_credits
 from billing_service.adapters.daily_spending import change_day, free_usage, hold, read_limits
 from billing_service.adapters.tables import credit_reservations, spendings
+from billing_service.adapters.welcome_credit import welcome
 from billing_service.adapters.workspace import is_closed, lock_workspace, short_transaction
 from billing_service.domain.credits import (
     MILLICREDIT_COST,
     WorkspaceClosedError,
     to_millicredits,
 )
-from billing_service.domain.daily_spending import FreeAllowance, SpendingChange, spending_day
+from billing_service.domain.daily_spending import (
+    FreeAllowance,
+    SpendingChange,
+    SpendingRefusedError,
+    spending_day,
+)
 from billing_service.domain.reservation import (
     InsufficientCreditError,
     Reservation,
@@ -36,7 +42,10 @@ class SqlReservations:
         async with short_transaction(self._engine) as connection:
             if request.workspace_id is None:
                 return await _open_for_guest(connection, request)
-            return await _open_for_member(connection, request, request.workspace_id)
+            answer = await _open_for_member(connection, request, request.workspace_id)
+        if isinstance(answer, Reservation):
+            return answer
+        raise answer
 
     async def cancel(self, source: ReservationSource, ref_id: uuid.UUID) -> None:
         async with short_transaction(self._engine) as connection:
@@ -114,15 +123,31 @@ async def _open_for_guest(connection: AsyncConnection, request: ReservationReque
 
 async def _open_for_member(
     connection: AsyncConnection, request: ReservationRequest, workspace_id: uuid.UUID
-) -> Reservation:
-    """Hata fırlatılırsa hoş geldin kredisi de yazılmaz, sonraki istek onu yeniden yazar."""
+) -> Reservation | InsufficientCreditError | SpendingRefusedError:
+    """Yer yoksa nedenini fırlatmaz, döner. Fırlatsaydı hoş geldin kararı da geri alınırdı.
+
+    Karar kaybolsaydı kredi kapalıyken gelen üye, ayar açılınca kredi alırdı.
+    """
     opened_at = await lock_workspace(connection, workspace_id)
     # Önce buna bakılır. Yoksa cevabı yolda kaybolan istek, kendi ayırdığı krediye takılırdı.
     if (found := await _existing(connection, request)) is not None:
         return found
     if await is_closed(connection, workspace_id):
         raise WorkspaceClosedError
-    await write_welcome(connection, workspace_id, opened_at)
+    await welcome(connection, workspace_id, opened_at)
+    try:
+        async with connection.begin_nested():
+            return await _reserve(connection, request, workspace_id, opened_at)
+    except (InsufficientCreditError, SpendingRefusedError) as refused:
+        return refused
+
+
+async def _reserve(
+    connection: AsyncConnection,
+    request: ReservationRequest,
+    workspace_id: uuid.UUID,
+    opened_at: datetime,
+) -> Reservation:
     credits_ = await read_credits(connection, workspace_id, opened_at)
     day, cost = spending_day(opened_at), request.estimated_cost
     allowance = FreeAllowance(
