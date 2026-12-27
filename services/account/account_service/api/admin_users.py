@@ -29,6 +29,8 @@ class AdminUserBody(BaseModel):
     personal_workspace_id: uuid.UUID
     created_at: datetime
     deleted_at: datetime | None
+    blocked_at: datetime | None
+    is_block_pending: bool
 
     @classmethod
     def of(cls, user: ListedUser, email: str | None) -> Self:
@@ -39,6 +41,8 @@ class AdminUserBody(BaseModel):
             personal_workspace_id=user.personal_workspace_id,
             created_at=user.created_at,
             deleted_at=user.deleted_at,
+            blocked_at=user.blocked_at,
+            is_block_pending=user.is_block_pending,
         )
 
 

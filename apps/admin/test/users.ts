@@ -9,6 +9,8 @@ export function user(changes: Partial<AdminUser> = {}): AdminUser {
     personal_workspace_id: "b1000000-0000-4000-8000-000000000001",
     created_at: "2026-12-18T22:30:00Z",
     deleted_at: null,
+    blocked_at: null,
+    is_block_pending: false,
     ...changes,
   };
 }

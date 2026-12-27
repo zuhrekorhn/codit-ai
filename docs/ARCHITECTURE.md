@@ -47,7 +47,7 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | chat → model (tahmini maliyet ve seçim, sonra cevap) | HTTP; cevap SSE ile streaming |
 | chat → billing (rezerv; tutar USD mikro-cent, krediye `billing` çevirir) | HTTP, senkron |
 | chat → account (ücretsiz deneme hakkını düşme; deneme oturumunun kime bağlandığı; misafir token'ının açık anahtarları) | HTTP, senkron |
-| account → Keycloak (kullanıcının kimliklerini ve onaylarını yazma, silinen hesabı kapatma ve silme) | HTTP, senkron. Hesap silerken Keycloak cevap vermezse `account-worker` yeniden dener |
+| account → Keycloak (kullanıcının kimliklerini ve onaylarını yazma, silinen hesabı kapatma ve silme, engellenen üyenin girişini kapatma ve açma) | HTTP, senkron. Hesap silerken ya da engellerken Keycloak cevap vermezse `account-worker` yeniden dener |
 | media-jobs → billing (rezerv ve plan kontrolü, tutarın kredi karşılığı) | HTTP, senkron |
 | media-jobs → model (katalog ve birim fiyat) | HTTP, senkron |
 | model → LiteLLM | HTTP (OpenAI formatı). Web araması açık cevap `/v1/responses`, kapalı olan `/v1/chat/completions` ucundan geçer (ADR 0017) |

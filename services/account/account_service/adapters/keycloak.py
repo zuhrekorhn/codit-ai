@@ -79,6 +79,18 @@ class KeycloakIdentityProvider:
         except ServiceUnavailableError as error:
             raise IdentityProviderUnavailableError from error
 
+    async def reopen(self, subject: str) -> None:
+        path = _user_path(subject)
+        try:
+            found = await self._request("GET", path, missing_ok=True)
+            if found.status_code == 404:
+                return
+            user = found.json()
+            opened = {"enabled": True, "attributes": user.get("attributes", {})}
+            await self._request("PUT", path, _kept(user) | opened, missing_ok=True)
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+
     async def erase(self, subject: str) -> None:
         try:
             await self._request("DELETE", _user_path(subject), missing_ok=True)

@@ -15,6 +15,10 @@ class ListedUser:
     created_at: datetime
     # Doluysa kişi hesabını silmiştir.
     deleted_at: datetime | None
+    # Doluysa yönetici engellemiştir.
+    blocked_at: datetime | None
+    # Engel ya da kaldırılması giriş sistemine henüz işlenmedi.
+    is_block_pending: bool
 
 
 @dataclass(frozen=True)

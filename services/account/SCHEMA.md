@@ -34,6 +34,8 @@ erDiagram
         timestamptz deleted_at "NULL: hesap açık"
         timestamptz identity_closed_at "NULL: giriş kapatılmadı"
         timestamptz identity_erased_at "NULL: kimlik duruyor"
+        timestamptz blocked_at "NULL: engelli değil"
+        boolean is_block_pending
     }
     tbl_workspaces {
         uuid id PK
@@ -98,6 +100,8 @@ erDiagram
 | `deleted_at` | timestamptz | evet | Hesap silme talebinin alındığı zaman. Boşsa hesap açıktır. |
 | `identity_closed_at` | timestamptz | evet | Silinen hesabın Keycloak'taki girişinin kapatıldığı zaman. `deleted_at` doluyken bu boşsa `account-worker` kapatmayı yeniden dener. |
 | `identity_erased_at` | timestamptz | evet | Keycloak'taki kaydın silindiği ve buradaki adın değiştirildiği zaman. Bu boşken satır 3 yıl dolsa da silinmez, çünkü Keycloak'taki kaydı bulmanın tek yolu `keycloak_sub` değeridir. |
+| `blocked_at` | timestamptz | evet | Yöneticinin üyeyi engellediği zaman. Boşsa üye engelli değildir. |
+| `is_block_pending` | boolean | hayır | `true` ise engel ya da kaldırılması Keycloak'a henüz işlenmedi. `account-worker` dakikada bir yeniden dener. |
 
 Kurallar:
 
@@ -237,6 +241,10 @@ Günlük ücretsiz mesaj tavanı ve IP eşiği işletme kararıdır ve zamanla d
 
 Ayarlar az ve seyrek değiştiği için `account` bunları kısa süre (öneri: 1 dakika) önbellekte tutar, her mesajda veritabanına sormaz.
 
+### `tbl_audit_logs` — yönetici işlemleri
+
+Bir yönetici üyeyi engelleyince ya da engelini kaldırınca, değişiklikle aynı transaction'da buraya bir satır yazılır. Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Satırda üyenin adı ve e-postası yoktur, yalnızca kimliği vardır.
+
 ### `tbl_outbox` — giden olaylar
 
 Sütunları `chat` servisindekiyle aynıdır, bkz. [chat şeması](../chat/SCHEMA.md). `account` şu olayları yayınlar: `user.registered`, `user.deleted`. Şemaları `contracts/events/` altındadır.
@@ -297,6 +305,16 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 4. 25 gün sonra `account-worker` Keycloak'taki kaydı siler, başarılı olunca `tbl_users` satırındaki `display_name` ve `keycloak_sub` değerlerinin yerine kişiyi göstermeyen değerler yazar ve `identity_erased_at` dolar. Keycloak cevap vermezse bir sonraki turda yeniden dener. Satırın kendisi onay geçmişiyle birlikte kalır.
 5. Hesap silindikten 3 yıl sonra satır, çalışma alanı, üyelik ve onaylar silinir.
 6. Silinmiş hesapla gelen istekler `409 account_deleted` alır. Elde kalan erişim token'ı en fazla token ömrü kadar diğer servislerde geçerli kalır (bilinen sınır, bkz. `contracts/openapi/README.md`).
+
+### Üyeyi engelleme
+
+1. Yönetici bir neden seçip üyeyi engeller. Tek bir transaction içinde `blocked_at` dolar, `is_block_pending` `true` olur ve denetim kaydı yazılır. Kendini ve silinmiş bir hesabı engelleyemez. Engelli bir yönetici, elindeki token bitmemiş olsa da bu işlemi yapamaz.
+2. `account` üyenin Keycloak'taki girişini ve oturumlarını kapatır, sonra `is_block_pending` `false` olur. Keycloak cevap vermezse engel kayıtlı kalır ve `account-worker` dakikada bir yeniden dener.
+3. Engel kaldırılınca aynı yol ters yönde işler ve üye yeniden giriş yapabilir.
+
+Keycloak'a yazarken `tbl_users` satırı kilitli durur. Art arda gelen engelleme ve kaldırma bu yüzden Keycloak'a sırayla gider. Hesap silme de bu kilidi bekler, böylece silinen hesabın girişi yeniden açılmaz.
+
+Üyenin elindeki erişim token'ı engelden sonra en fazla 5 dakika daha geçer, hesap silmedeki sınırın aynısıdır.
 
 ## Verilen kararlar
 

@@ -1,5 +1,5 @@
 """account'un arka plan süreci (account-worker): olayları RabbitMQ'ya taşır, silinen hesabın
-girişini kapatır ve saklama süresi dolan kayıtları siler.
+girişini kapatır, üye engellerini Keycloak'a işler ve saklama süresi dolan kayıtları siler.
 
 API'yle aynı imajda, ayrı bir konteynerde çalışır:
     python -m account_service.worker
@@ -16,10 +16,12 @@ from codit_platform.outbox_gauges import run_outbox_gauges
 from codit_platform.outbox_relay import EXCHANGE, run_relay
 from codit_platform.worker import run_every, run_worker
 
+from account_service.adapters.blocks import SqlUserBlocks
 from account_service.adapters.cleanup import cleanup_steps
 from account_service.adapters.deletions import SqlAccountDeletions
 from account_service.adapters.keycloak import open_identity_provider
 from account_service.adapters.tables import outbox
+from account_service.application.block_user import ApplyBlocks
 from account_service.application.delete_account import CloseIdentities, EraseIdentities
 from account_service.config import AccountWorkerSettings
 
@@ -32,7 +34,7 @@ ERASE_TURN_SECONDS = 600.0
 async def run(
     settings: AccountWorkerSettings, stop: asyncio.Event, *, exchange: str = EXCHANGE
 ) -> None:
-    """stop işaretlenene kadar beş işi birlikte sürdürür. Relay çökerse süreç de kapanır."""
+    """stop işaretlenene kadar altı işi birlikte sürdürür. Relay çökerse süreç de kapanır."""
     engine = create_engine(settings.database_url.get_secret_value())
     keycloak = open_identity_provider(
         str(settings.keycloak_url), settings.keycloak_client_secret.get_secret_value()
@@ -66,6 +68,15 @@ async def run(
                     stop,
                     name="erase_identities",
                     turn_timeout=ERASE_TURN_SECONDS,
+                )
+            )
+            tasks.create_task(
+                run_every(
+                    CLOSE_INTERVAL_SECONDS,
+                    ApplyBlocks(SqlUserBlocks(engine), identities),
+                    stop,
+                    name="apply_blocks",
+                    turn_timeout=CLOSE_TURN_SECONDS,
                 )
             )
             tasks.create_task(run_outbox_gauges(engine, outbox, stop))

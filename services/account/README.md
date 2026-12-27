@@ -10,6 +10,8 @@ Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil 
 
 Üyenin e-postasını her istekte Keycloak'tan okuyorum, kopyasını tutmuyorum (#498). Sayfadaki bütün üyeler tek istekte geliyor. Arama ada, e-postaya, kullanıcı kimliğine ve çalışma alanı kimliğine bakıyor. Adlar veritabanında aranıyor ve `İ`, `I`, `ı`, `i` aynı harf sayılıyor. Keycloak 2,5 saniyede cevap vermezse liste e-postasız dönüyor ve arama yalnızca ada bakıyor. Hesabını silen kişinin e-postası gösterilmiyor. `GET /v1/admin/account/workspaces` çalışma alanlarının sahiplerini veriyor (#499). Panel kredi işlemlerinin yanına üyenin adını bununla yazacak. Misafir sınırlarını `GET /v1/admin/account/trial-settings` veriyor (#514). Panel onları yalnızca gösteriyor, değiştirmek için servisin ayarı değişiyor.
 
+`PUT /v1/admin/users/{user_id}/block` üyeyi engelliyor, `DELETE` engelini kaldırıyor (#974). Engellenen üye giriş yapamıyor ve açık oturumları kapanıyor, verileri ve kredisi yerinde kalıyor. Keycloak o an cevap vermezse engel kayıtlı kalıyor ve `account-worker` onu sonra işliyor. Kim, kimi, ne zaman ve hangi nedenle engelledi `GET /v1/admin/account/audit-logs` ucunda görünüyor.
+
 ## Sorumluluk
 Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması.
 
@@ -65,7 +67,7 @@ Cloudflare'e ulaşılamazsa ya da anahtarımız yanlışsa uç `503` döner. Bu 
 
 ## Worker
 
-account'un bir de arka plan süreci var: `account-worker`. Dört iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor. Silinmiş ama girişi kapatılamamış hesapları dakikada bir Keycloak'ta yeniden kapatmayı deniyor. Silineli 25 gün olan hesabın Keycloak'taki kaydını siliyor ve buradaki adın yerine kişiyi göstermeyen bir değer yazıyor. Son olarak silineli 3 yıl olan hesabın bütün satırlarını ve gönderileli 7 gün olan olayları siliyor. Son iki iş saatte bir çalışıyor. Süreler [docs/DATA_RETENTION.md](../../docs/DATA_RETENTION.md) dosyasında. Gönderilmemiş olay ne kadar eski olursa olsun silinmez. Kod `account_service/worker.py` dosyasında, ayarları `config.py` içindeki `AccountWorkerSettings` sınıfında. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde.
+account'un bir de arka plan süreci var: `account-worker`. Beş iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor. Silinmiş ama girişi kapatılamamış hesapları dakikada bir Keycloak'ta yeniden kapatmayı deniyor. Keycloak'a işlenememiş üye engellerini de aynı sıklıkta deniyor. Silineli 25 gün olan hesabın Keycloak'taki kaydını siliyor ve buradaki adın yerine kişiyi göstermeyen bir değer yazıyor. Son olarak silineli 3 yıl olan hesabın bütün satırlarını ve gönderileli 7 gün olan olayları siliyor. Son iki iş saatte bir çalışıyor. Süreler [docs/DATA_RETENTION.md](../../docs/DATA_RETENTION.md) dosyasında. Gönderilmemiş olay ne kadar eski olursa olsun silinmez. Kod `account_service/worker.py` dosyasında, ayarları `config.py` içindeki `AccountWorkerSettings` sınıfında. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde.
 
 Worker'ın `ACCOUNT_DATABASE_URL`, `RABBITMQ_URL`, `KEYCLOAK_URL` ve `KEYCLOAK_ACCOUNT_CLIENT_SECRET` ayarlarına ihtiyacı var. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Yerelde şu komutla açılır:
 

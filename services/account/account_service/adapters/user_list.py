@@ -80,6 +80,8 @@ def _listed() -> Select[Any]:
         workspaces.c.id.label("workspace_id"),
         users.c.created_at,
         users.c.deleted_at,
+        users.c.blocked_at,
+        users.c.is_block_pending,
     ).join(workspaces, personal)
 
 
@@ -91,4 +93,6 @@ def _user(row: Row[Any]) -> ListedUser:
         personal_workspace_id=row.workspace_id,
         created_at=row.created_at,
         deleted_at=row.deleted_at,
+        blocked_at=row.blocked_at,
+        is_block_pending=row.is_block_pending,
     )

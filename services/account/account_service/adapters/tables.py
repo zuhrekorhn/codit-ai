@@ -6,6 +6,7 @@ Alembic yeni bir migration yazarken bu tanımlarla veritabanını karşılaştı
 
 from datetime import datetime
 
+from codit_platform.audit import audit_logs_table
 from codit_platform.db import NAMING_CONVENTION
 from codit_platform.outbox import outbox_table
 from sqlalchemy import (
@@ -19,6 +20,7 @@ from sqlalchemy import (
     MetaData,
     Table,
     Text,
+    false,
     func,
 )
 
@@ -44,6 +46,10 @@ users = Table(
     Column("identity_closed_at", DateTime(timezone=True)),
     # Keycloak'taki kayıt silinip buradaki ad ve kimlik değiştirilince dolar.
     Column("identity_erased_at", DateTime(timezone=True)),
+    # Doluysa yönetici üyeyi engellemiştir.
+    Column("blocked_at", DateTime(timezone=True)),
+    # Engel ya da kaldırılması Keycloak'a henüz işlenmedi. O zamana kadar worker dener.
+    Column("is_block_pending", Boolean, nullable=False, server_default=false()),
 )
 # Paneldeki liste, en yeni üye üstte.
 Index("ix_tbl_users_created_at_id", users.c.created_at, users.c.id)
@@ -139,3 +145,6 @@ Index("ix_tbl_trial_messages_created_at", trial_messages.c.created_at)
 # Giden olaylar (user.registered, user.deleted). Tanımı libs/platform'da,
 # bütün servislerde aynı. Olayı iş verisiyle aynı transaction'da write_event yazar.
 outbox = outbox_table(metadata)
+
+# Yöneticilerin üyeler üzerindeki işlemleri (ADR 0008).
+audit_logs = audit_logs_table(metadata)

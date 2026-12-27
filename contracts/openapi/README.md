@@ -125,6 +125,7 @@ Kullanıcıya ait veriler adreste çalışma alanıyla istenir: `/workspaces/{wo
 - Admin uçları `roles` içinde `admin` arar.
 - Bilinen sınır: `wids` token yenilenene kadar (en fazla token ömrü kadar) eski kalabilir. Tek kişisel alanla sorun değildir. Kurumsal sürümde üye çıkarma anında etkili olmalıysa bu karar yeniden değerlendirilir.
 - Bilinen sınır: hesap silinince `account` kullanıcıyı Keycloak'ta devre dışı bırakır ve oturumlarını kapatır; yeni token alınamaz. Elde kalan erişim token'ı ise en fazla token ömrü kadar (öneri 5 dakika) diğer servislerde geçerli kalır, çünkü servisler token'ı `account`'a sormadan doğrular. `user.deleted` işleyicisi olayı genellikle birkaç saniyede işler; bu sürede yazılan veri işleyiciden sonra gelirse onu servisin temizlik görevi siler (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri)).
+- Bilinen sınır: yönetici bir üyeyi engelleyince de aynısı olur. Üye yeni token alamaz, elindeki erişim token'ı en fazla token ömrü kadar daha geçer.
 
 ### Ücretsiz deneme (misafir)
 
