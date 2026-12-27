@@ -24,7 +24,7 @@ WORKSPACE = "018f0000-0000-7000-8000-000000000002"
 GRANTS = f"/v1/admin/workspaces/{WORKSPACE}/credit-grants"
 CREDITS = f"/v1/admin/workspaces/{WORKSPACE}/credits"
 LOGS = "/v1/admin/billing/audit-logs"
-BODY = {"amount_millicredits": 100_000, "note": "Ayşe Yılmaz için telafi"}
+BODY = {"amount_millicredits": 100_000, "credits_per_usd": 1000, "note": "Ayşe Yılmaz için telafi"}
 NOW = datetime.now(UTC)
 
 
@@ -125,6 +125,19 @@ async def test_ayni_istek_tekrar_gelince_kredi_bir_kez_verilir(
     assert len({r.text for r in responses}) == 1
     assert await _available(admin) == 100_000
     assert await _count(engine, audit_logs) == 1
+
+
+async def test_oran_o_sirada_degistiyse_kredi_verilmez(
+    admin: AsyncClient, engine: AsyncEngine
+) -> None:
+    key = uuid.uuid4()
+    assert (await _give(admin, key)).status_code == 201
+    await admin.put("/v1/admin/billing/credit-rate", json={"credits_per_usd": 2000})
+
+    assert _problem(await _give(admin)) == (409, "credit_rate_changed")
+    # Cevabı yolda kaybolan ilk istek tekrar gelirse yine ilk cevabı alır.
+    assert (await _give(admin, key)).status_code == 201
+    assert await _count(engine, credit_grants) == 1
 
 
 async def test_tekrar_gelen_istek_alan_kapansa_da_ilk_cevabi_alir(
@@ -249,6 +262,7 @@ async def test_geri_alma_rezerve_dokunmaz(admin: AsyncClient, engine: AsyncEngin
     assert (await admin.get(CREDITS)).json() == {
         "available_millicredits": 0,
         "reserved_millicredits": 30_000,
+        "credits_per_usd": 1000,
         "next_expiry": None,
     }
     assert _problem(await _revoke(admin, grant)) == (409, "nothing_to_revoke")

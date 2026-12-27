@@ -54,7 +54,13 @@ export function CreditsProvider({
   useEffect(() => {
     // Sayfa krediyi beklemeden açılır, sayı sonradan gelir.
     void refresh();
-    return () => clearTimeout(timer.current);
+    // Boşta kalan sekmede oran ya da bakiye eskimiş olabilir, kişi dönünce yeniden okunur.
+    const onReturn = () => document.visibilityState === "visible" && void refresh();
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      clearTimeout(timer.current);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
   }, [refresh]);
 
   const value = useMemo(() => ({ credits, refresh, refreshSoon }), [credits, refresh, refreshSoon]);

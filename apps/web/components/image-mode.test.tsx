@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { CreditsProvider } from "@/lib/use-credits";
 import { ModelsProvider } from "@/lib/use-models";
 import { ANSWERING } from "@/test/models";
 import { stubPage } from "@/test/page";
@@ -9,11 +10,13 @@ import { stubPage } from "@/test/page";
 import { Chat } from "./chat";
 
 const ESTIMATE = "/api/v1/workspaces/w1/media/estimate";
+const CREDITS = "/api/v1/workspaces/w1/credits";
 const CONVERSATIONS = "/api/v1/workspaces/w1/conversations";
 const IMAGES = `${CONVERSATIONS}/images`;
 type Sent = { path: string; query: string; body: unknown };
 let sent: Sent[];
 let isEstimateDown: boolean;
+let rate: number;
 // Görselin okununca gelen hali.
 let message: object;
 
@@ -21,12 +24,14 @@ beforeEach(() => {
   sessionStorage.clear();
   sent = [];
   isEstimateDown = false;
+  rate = 1000;
   message = pending();
   stubPage();
   vi.stubGlobal("fetch", async (request: Request) => {
     const url = new URL(request.url);
     const text = request.method === "GET" ? "" : await request.text();
     sent.push({ path: url.pathname, query: url.search, body: text ? JSON.parse(text) : null });
+    if (url.pathname === CREDITS) return Response.json(credits());
     if (url.pathname === ESTIMATE) return estimate(url.searchParams);
     if (url.pathname === IMAGES) return Response.json(pending(), { status: 201 });
     if (url.pathname === CONVERSATIONS) return Response.json(pending(), { status: 201 });
@@ -35,6 +40,13 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+
+const credits = () => ({
+  available_millicredits: 500_000,
+  reserved_millicredits: 0,
+  credits_per_usd: rate,
+  next_expiry: null,
+});
 
 function estimate(query: URLSearchParams) {
   if (isEstimateDown) return Response.json({ code: "unavailable" }, { status: 503 });
@@ -69,9 +81,10 @@ function pending() {
 
 function open(workspaceId: string | null = "w1") {
   const events = { onAsked: () => {}, onStarted: () => {}, onConsentRequired: () => {} };
+  const chat = <Chat name="Ayşe" workspaceId={workspaceId} {...events} />;
   render(
     <ModelsProvider first={[ANSWERING]}>
-      <Chat name="Ayşe" workspaceId={workspaceId} {...events} />
+      {workspaceId ? <CreditsProvider workspaceId={workspaceId}>{chat}</CreditsProvider> : chat}
     </ModelsProvider>,
   );
 }
@@ -102,6 +115,14 @@ test("görsel modu açılınca ayarlar, yaklaşık kredi ve not görünür, mode
   expect(await screen.findByText("~0,4 kredi")).toBeDefined();
   expect(screen.getByText(/en fazla 0,8 kredi ayrılır/)).toBeDefined();
   expect(sent.filter(({ path }) => path === ESTIMATE)).toHaveLength(10);
+});
+
+test("görselin yaklaşık kredisi de yeni orana göre yazılır", async () => {
+  rate = 2000;
+  open();
+  await turnOnImage();
+
+  expect(await screen.findByText(/~0,8 kredi/)).toBeDefined();
 });
 
 test("seçilen ayarla görsel isteği gider", async () => {

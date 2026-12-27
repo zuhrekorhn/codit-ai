@@ -13,7 +13,7 @@ type Props = { setting: WelcomeCredit; dailyLimit: number | null };
 
 export function WelcomeCreditCard({ setting, dailyLimit }: Props) {
   const { is_enabled: isEnabled, amount_millicredits: amount } = setting;
-  const text = isEnabled ? usageText(amount, dailyLimit) : CLOSED;
+  const text = isEnabled ? usageText(setting, dailyLimit) : CLOSED;
   return (
     <Card
       title="Hoş geldin kredisi"
@@ -22,7 +22,7 @@ export function WelcomeCreditCard({ setting, dailyLimit }: Props) {
     >
       <dl className="grid gap-4 sm:grid-cols-2">
         <Field name="Yeni üyeye">
-          {isEnabled ? `${creditText(amount)} veriliyor` : "Verilmiyor"}
+          {isEnabled ? `${creditText(amount, setting.credits_per_usd)} veriliyor` : "Verilmiyor"}
         </Field>
         {isEnabled && <Field name="Üye başına en fazla maliyeti">{usdText(amount * 100)}</Field>}
       </dl>

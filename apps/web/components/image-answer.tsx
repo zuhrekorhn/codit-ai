@@ -8,6 +8,7 @@ import { Button } from "@codit/ui/components/button";
 import { fileUrl } from "@/lib/files";
 import { spentText } from "@/lib/image-options";
 import type { ImageAnswer } from "@/lib/turns";
+import { useCredits } from "@/lib/use-credits";
 
 import { DownloadLink, ImageDialog } from "./image-dialog";
 import { SizedImage } from "./sized-image";
@@ -47,6 +48,7 @@ type ResultProps = {
 
 export function ImageResult({ workspaceId, image, prompt, estimate }: ResultProps) {
   const [isLarge, setIsLarge] = useState(false);
+  const rate = useCredits().credits?.rate;
   // İki indirme düğmesi varken hangisinin özgün görsel olduğu belli olsun.
   const label = image.size ? "Özgünü indir" : undefined;
   const alt = prompt.length > ALT_LENGTH ? `${prompt.slice(0, ALT_LENGTH)}…` : prompt;
@@ -92,7 +94,8 @@ export function ImageResult({ workspaceId, image, prompt, estimate }: ResultProp
       {image.isResized ? (
         <p className="text-xs text-muted-foreground">Görsel yeniden çizilmedi, kredi harcanmadı.</p>
       ) : (
-        estimate && <p className="text-xs text-muted-foreground">{spentText(estimate)}</p>
+        estimate &&
+        rate && <p className="text-xs text-muted-foreground">{spentText(estimate, rate)}</p>
       )}
     </>
   );

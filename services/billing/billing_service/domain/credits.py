@@ -11,7 +11,7 @@ from typing import Literal
 
 CreditSource = Literal["trial", "adjustment", "subscription", "pack"]
 
-# 1 milikredi kaç mikro-cent.
+# 1 milikredi kaç mikro-cent. Ekrandaki kredi oranı (domain/credit_rate.py) bunu değiştirmez.
 MILLICREDIT_COST = 100
 
 

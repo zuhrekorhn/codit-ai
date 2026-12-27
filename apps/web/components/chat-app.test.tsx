@@ -18,6 +18,7 @@ let calls: Call[];
 let replies: Record<string, (call: Call) => Response | Promise<Response>>;
 // Kredi okumaları calls'a yazılmaz. null ise billing çalışmıyordur.
 let credits: { available_millicredits: number; reserved_millicredits: number } | null;
+let rate: number;
 // Listenin sonu ekrana girmiş gibi yapar.
 let reachEnd: () => void;
 
@@ -57,6 +58,7 @@ beforeEach(() => {
   refresh.mockClear();
   calls = [];
   credits = null;
+  rate = 1000;
   replies = {
     [`${LIST}/c1`]: () => Response.json(first.items[0]),
     [`${LIST}/c2`]: () => Response.json(first.items[1]),
@@ -67,7 +69,7 @@ beforeEach(() => {
   stubServer(async (request) => {
     const { pathname: path, searchParams: query } = new URL(request.url);
     if (path === "/api/v1/workspaces/w1/credits") {
-      if (credits) return Response.json({ ...credits, next_expiry: null });
+      if (credits) return Response.json({ ...credits, credits_per_usd: rate, next_expiry: null });
       return Response.json({ code: "service_unavailable" }, { status: 503 });
     }
     const body = request.method === "GET" ? "" : await request.text();
@@ -527,6 +529,16 @@ test("kalan kredi adın altında görünür, süren cevaba ayrılan da sayılır
   expect((await account("Ayşe, 1.412 kredi: hesap menüsü")).textContent).toContain("1.412 kredi");
 });
 
+test("oran değişince sekmeye dönen üye yeni sayıyı görür", async () => {
+  credits = { available_millicredits: 500_000, reserved_millicredits: 0 };
+  open();
+  await account("Ayşe, 500 kredi: hesap menüsü");
+  rate = 2000;
+  fireEvent(document, new Event("visibilitychange"));
+
+  await account("Ayşe, 1.000 kredi: hesap menüsü");
+});
+
 test("kredi okunamazsa yalnızca ad görünür", async () => {
   open();
 
@@ -616,6 +628,17 @@ test("kredi yüzünden dönen metin sayfa yenilenince de o sohbetin kutusunda du
   go("Kod sorusu");
   await screen.findByText("Virgül eksik.", VISIBLE);
   expect(box().value).toBe("");
+});
+
+test("kredinin bittiği, ekranda görünen sayıya göre söylenir", async () => {
+  // 1 dolar 5.000 krediyken 999 milikredi 4 kredi görünür.
+  rate = 5000;
+  credits = { available_millicredits: 999, reserved_millicredits: 0 };
+  refuse("insufficient_credit", 402);
+  open();
+  write("Soru");
+
+  await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Kalan: 4 kredi"));
 });
 
 test("silinen metin yenileyince geri gelmez", async () => {

@@ -3,6 +3,7 @@ import { Alert } from "@codit/ui/components/alert";
 
 import { Entrance } from "@/app/entrance";
 import { Card } from "@/components/card";
+import { CreditRateCard } from "@/components/credit-rate";
 import { DailySpending } from "@/components/daily-spending";
 import { Field } from "@/components/field";
 import { Panel } from "@/components/panel";
@@ -31,12 +32,17 @@ export default async function Page() {
         <Alert>Harcama sınırları şu an okunamıyor. Biraz sonra sayfayı yenile.</Alert>
       )}
       {welcome ? (
-        <WelcomeCreditCard
-          setting={welcome}
-          dailyLimit={spending?.free_workspace_limit_cost ?? null}
-        />
+        <>
+          <CreditRateCard rate={welcome.credits_per_usd} />
+          <WelcomeCreditCard
+            setting={welcome}
+            dailyLimit={spending?.free_workspace_limit_cost ?? null}
+          />
+        </>
       ) : (
-        <Alert>Hoş geldin kredisi şu an okunamıyor. Biraz sonra sayfayı yenile.</Alert>
+        <Alert>
+          Kredi oranı ve hoş geldin kredisi şu an okunamıyor. Biraz sonra sayfayı yenile.
+        </Alert>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Misafir sınırları" note={FIXED}>

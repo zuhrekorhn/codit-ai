@@ -33,7 +33,7 @@ export function readRevoke(form: FormData): { request: string } | { errors: Fiel
   return "error" in note ? { errors: { note: note.error } } : { request: note.note };
 }
 
-export async function revokeCredits(grantId: string, note: string): Promise<Outcome> {
+export async function revokeCredits(grantId: string, note: string, rate: number): Promise<Outcome> {
   try {
     const { data, error, response } = await browserClient().POST(
       "/v1/admin/billing/credit-grants/{grant_id}/revoke",
@@ -44,7 +44,8 @@ export async function revokeCredits(grantId: string, note: string): Promise<Outc
       },
     );
     // Pencere açıkken kredi harcanmış olabilir, bu yüzden servisin söylediği tutar yazılır.
-    if (data) return { done: `${creditText(Math.abs(data.amount_millicredits))} geri alındı.` };
+    if (data)
+      return { done: `${creditText(Math.abs(data.amount_millicredits), rate)} geri alındı.` };
     if (response.status >= 500) return { unknown: UNKNOWN };
     const conflict = error && CONFLICTS[error.code];
     if (conflict) return { failure: { text: conflict, signedOut: false } };

@@ -12,7 +12,12 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from billing_service.adapters.tables import metadata, spending_limits, welcome_settings
+from billing_service.adapters.tables import (
+    credit_rate,
+    metadata,
+    spending_limits,
+    welcome_settings,
+)
 from billing_service.config import BillingApiSettings
 from billing_service.main import create_app
 
@@ -39,6 +44,7 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
         )
         await connection.execute(insert(spending_limits).values(high))
         # Migration'ın yazdığı başlangıç ayarı.
+        await connection.execute(insert(credit_rate).values(credits_per_usd=1000))
         await connection.execute(
             insert(welcome_settings).values(is_enabled=True, amount_millicredits=500_000)
         )

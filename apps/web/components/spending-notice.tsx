@@ -3,6 +3,7 @@ import { type ReactNode, useEffect } from "react";
 
 import { Button } from "@codit/ui/components/button";
 
+import { creditsOf } from "@codit/api-client";
 import { type Credits, creditsText } from "@/lib/credits";
 import { saveDraft } from "@/lib/draft";
 import { useCredits } from "@/lib/use-credits";
@@ -127,14 +128,14 @@ function explainCredit(credits: Credits | null): Explanation {
       text: "O cevap bitince kullanılmayan kredi geri döner. Sonra yeniden dene.",
     };
   }
-  if (credits && credits.available < 1000) {
+  if (credits && creditsOf(credits.available, credits.rate) < 1) {
     return {
       // Kredisi biten de, kredi verilmeden üye olan da bunu görür.
       title: "Kullanılabilir kredin yok.",
       text: "Yeni mesaj yazmak için krediye ihtiyacın var. Sohbetlerini okumaya devam edebilirsin.",
     };
   }
-  const left = credits ? ` Kalan: ${creditsText(credits.available)}.` : "";
+  const left = credits ? ` Kalan: ${creditsText(credits.available, credits.rate)}.` : "";
   return {
     title: "Kredin bu mesaja yetmiyor.",
     text: `Uzun mesajlar, uzun sohbetler ve eklenen görseller daha çok kredi harcar.${left}`,

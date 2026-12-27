@@ -2,13 +2,13 @@
 // "Kredi ver" düğmesi ve penceresi.
 import { useRef, useState } from "react";
 
-import type { AdminUserDetail } from "@codit/api-client";
+import type { AdminUserDetail, CreditsPerUsd } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
 import {
   costText,
   grantCredits,
-  MAX_CREDITS,
+  maxCredits,
   NOTE_MAX_LENGTH,
   readGrant,
   wholeCredits,
@@ -18,9 +18,9 @@ import { dayText } from "@/lib/time-text";
 import { OperationDialog } from "./operation-dialog";
 import { TextField } from "./text-field";
 
-type Props = { user: AdminUserDetail };
+type Props = { user: AdminUserDetail; rate: CreditsPerUsd };
 
-export function GrantCredits({ user }: Props) {
+export function GrantCredits({ user, rate }: Props) {
   const openerRef = useRef<HTMLButtonElement>(null);
   // Doluysa pencere açıktır. Her açılışta yeni bir işlem başlar.
   const [key, setKey] = useState<string | null>(null);
@@ -33,7 +33,7 @@ export function GrantCredits({ user }: Props) {
         <OperationDialog
           title="Kredi ver"
           submitText="Krediyi ver"
-          read={readGrant}
+          read={(form) => readGrant(form, rate)}
           send={(grant) => grantCredits(user.personal_workspace_id, key, grant)}
           onClose={() => setKey(null)}
           returnFocus={() => openerRef.current}
@@ -41,7 +41,7 @@ export function GrantCredits({ user }: Props) {
           {(errors) => (
             <>
               <Receiver user={user} />
-              <Amount error={errors.credits} />
+              <Amount rate={rate} error={errors.credits} />
               <TextField
                 name="note"
                 label="Neden"
@@ -66,7 +66,7 @@ export function GrantCredits({ user }: Props) {
 }
 
 // Aynı adı taşıyan üyeler olabilir. Kredinin kime gideceği e-postasından anlaşılır.
-function Receiver({ user }: Props) {
+function Receiver({ user }: Pick<Props, "user">) {
   return (
     <div className="rounded-md bg-muted px-3 py-2 text-sm wrap-anywhere">
       <p className="font-medium">{user.display_name}</p>
@@ -81,15 +81,15 @@ function Receiver({ user }: Props) {
   );
 }
 
-function Amount({ error }: { error?: string }) {
+function Amount({ rate, error }: { rate: number; error?: string }) {
   const [text, setText] = useState("");
-  const credits = wholeCredits(text);
-  const limit = MAX_CREDITS.toLocaleString("tr");
+  const credits = wholeCredits(text, rate);
+  const limit = maxCredits(rate).toLocaleString("tr");
   return (
     <TextField
       name="credits"
       label="Miktar (kredi)"
-      hint={credits === null ? `En fazla ${limit} kredi.` : costText(credits)}
+      hint={credits === null ? `En fazla ${limit} kredi.` : costText(credits, rate)}
       inputMode="numeric"
       value={text}
       onChange={(event) => setText(event.target.value)}

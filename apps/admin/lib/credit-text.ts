@@ -1,15 +1,20 @@
-// Kredinin ve kredi hareketlerinin ekrandaki yazıları. Servis krediyi binde bir birimle tutar.
-import type { CreditEntry } from "@codit/api-client";
+// Kredinin ve kredi hareketlerinin ekrandaki yazıları. rate, 1 doların kaç kredi olduğudur.
+import { type CreditEntry, creditsOf } from "@codit/api-client";
 
-const NUMBER = new Intl.NumberFormat("tr", { maximumFractionDigits: 3 });
+// En düşük oranda 1 milikredi 0,0001 kredidir.
+const NUMBER = new Intl.NumberFormat("tr", { maximumFractionDigits: 4 });
 const SIGNED = new Intl.NumberFormat("tr", {
-  maximumFractionDigits: 3,
+  maximumFractionDigits: 4,
   signDisplay: "exceptZero",
 });
 
 // Site aşağı yuvarlar. Yönetici defterin kendisini görür, bu yüzden burada yuvarlanmaz.
-export const creditText = (millicredits: number) => `${NUMBER.format(millicredits / 1000)} kredi`;
-export const changeText = (millicredits: number) => SIGNED.format(millicredits / 1000);
+export const creditNumber = (millicredits: number, rate: number) =>
+  NUMBER.format(creditsOf(millicredits, rate));
+export const creditText = (millicredits: number, rate: number) =>
+  `${creditNumber(millicredits, rate)} kredi`;
+export const changeText = (millicredits: number, rate: number) =>
+  SIGNED.format(creditsOf(millicredits, rate));
 
 const SOURCE_TEXT: Record<CreditEntry["source"], string> = {
   trial: "Hoş geldin kredisi",

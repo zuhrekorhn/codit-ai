@@ -5,8 +5,16 @@ import { useRef, useState } from "react";
 import type { WelcomeCredit } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
-import { costText, wholeCredits } from "@/lib/grant-credits";
-import { CLOSED, readSetting, readWelcomeCredit, saveWelcomeCredit } from "@/lib/welcome-credit";
+import { rangeText } from "@/lib/grant-credits";
+import { usdText } from "@/lib/price-text";
+import {
+  amountText,
+  CLOSED,
+  readSetting,
+  readWelcomeCredit,
+  saveWelcomeCredit,
+  typedAmount,
+} from "@/lib/welcome-credit";
 
 import { type FieldErrors, OperationDialog } from "./operation-dialog";
 import { TextField } from "./text-field";
@@ -48,7 +56,7 @@ export function EditWelcomeCredit() {
           title="Hoş geldin kredisini değiştir"
           description="Yalnızca bundan sonra gelen üyeleri etkiler. Verilmiş krediler geri alınmaz."
           submitText="Kaydet"
-          read={readSetting}
+          read={(form) => readSetting(form, current)}
           send={saveWelcomeCredit}
           onClose={() => setCurrent(null)}
           returnFocus={() => openerRef.current}
@@ -62,7 +70,7 @@ export function EditWelcomeCredit() {
 
 function Fields({ current, errors }: { current: WelcomeCredit; errors: FieldErrors }) {
   const [isEnabled, setIsEnabled] = useState(current.is_enabled);
-  const [credits, setCredits] = useState<number | null>(current.amount_millicredits / 1000);
+  const [amount, setAmount] = useState<number | null>(current.amount_millicredits);
   return (
     <>
       <div className="flex flex-col gap-1.5 text-sm">
@@ -84,12 +92,16 @@ function Fields({ current, errors }: { current: WelcomeCredit; errors: FieldErro
       <TextField
         name="credits"
         label="Kredi miktarı"
-        hint={credits === null ? "1 ile 10.000 arasında bir tam sayı." : costText(credits)}
+        hint={
+          amount === null
+            ? `${rangeText(current.credits_per_usd)}.`
+            : `Bize en fazla ${usdText(amount * 100)} harcatır.`
+        }
         inputMode="numeric"
         // Kapalıyken de gönderilir, yeniden açılınca aynı miktarla sürer.
         readOnly={!isEnabled}
-        defaultValue={String(current.amount_millicredits / 1000)}
-        onChange={(event) => setCredits(wholeCredits(event.target.value))}
+        defaultValue={amountText(current)}
+        onChange={(event) => setAmount(typedAmount(event.target.value, current))}
         error={errors.credits}
       />
       <div role="status" className="text-sm text-warning empty:hidden">

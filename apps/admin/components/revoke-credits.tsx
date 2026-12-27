@@ -13,7 +13,7 @@ import { timeText } from "@/lib/time-text";
 import { OperationDialog } from "./operation-dialog";
 import { TextField } from "./text-field";
 
-export function RevokeCredits({ entry }: { entry: CreditEntry }) {
+export function RevokeCredits({ entry, rate }: { entry: CreditEntry; rate: number }) {
   const openerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const { title } = entryText(entry);
@@ -32,11 +32,11 @@ export function RevokeCredits({ entry }: { entry: CreditEntry }) {
       {isOpen && (
         <OperationDialog
           title="Kredi geri alınsın mı?"
-          description={`${title}, ${time}. Harcanmamış ${creditText(entry.remaining_millicredits ?? 0)} geri alınır. Süren bir cevaba ayrılan kısım üyede kalır.`}
+          description={`${title}, ${time}. Harcanmamış ${creditText(entry.remaining_millicredits ?? 0, rate)} geri alınır. Süren bir cevaba ayrılan kısım üyede kalır.`}
           submitText="Geri al"
           isDestructive
           read={readRevoke}
-          send={(note) => revokeCredits(entry.grant_id, note)}
+          send={(note) => revokeCredits(entry.grant_id, note, rate)}
           onClose={() => setIsOpen(false)}
           // Kredi geri alınınca düğme kalkar, klavye hareketlerin başlığına geçer.
           returnFocus={(isDone) =>

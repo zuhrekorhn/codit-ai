@@ -1,16 +1,18 @@
 """Hoş geldin kredisinin ayarı ve üyeye bir kez verilmesi (ports/welcome_credit.py)."""
 
 import uuid
-from dataclasses import asdict
 from datetime import datetime
+from typing import Any
 
 from codit_platform.audit import write_audit_log
-from sqlalchemy import insert, or_, select, update
+from sqlalchemy import insert, or_, select, true, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
+from billing_service.adapters.credit_rate import check_rate
 from billing_service.adapters.tables import (
     audit_logs,
     credit_grants,
+    credit_rate,
     welcome_settings,
     welcome_skips,
 )
@@ -64,9 +66,10 @@ class SqlWelcomeCreditSettings:
     async def change(self, actor: Actor, setting: WelcomeCredit) -> WelcomeCredit:
         async with AsyncSession(self._engine) as session, session.begin():
             connection = await session.connection()
+            await check_rate(connection, setting.credits_per_usd)
             # Aynı anda iki yönetici değiştirirse kayıttaki eski değer yine doğru olur.
             before = await _read(connection, for_update=True)
-            await connection.execute(update(welcome_settings).values(asdict(setting)))
+            await connection.execute(update(welcome_settings).values(_values(setting)))
             await write_audit_log(
                 session,
                 audit_logs,
@@ -75,15 +78,22 @@ class SqlWelcomeCreditSettings:
                 action="welcome_credit.updated",
                 target_type="welcome_credit",
                 target_id="1",
-                before=asdict(before),
-                after=asdict(setting),
+                before=_values(before),
+                after=_values(setting),
             )
         return setting
 
 
 async def _read(connection: AsyncConnection, *, for_update: bool = False) -> WelcomeCredit:
-    query = select(welcome_settings)
+    query = select(welcome_settings, credit_rate.c.credits_per_usd).join(credit_rate, true())
     if for_update:
-        query = query.with_for_update()
+        query = query.with_for_update(of=welcome_settings)
     row = (await connection.execute(query)).one()
-    return WelcomeCredit(row.is_enabled, row.amount_millicredits)
+    return WelcomeCredit(row.is_enabled, row.amount_millicredits, row.credits_per_usd)
+
+
+def _values(setting: WelcomeCredit) -> dict[str, Any]:
+    return {
+        "is_enabled": setting.is_enabled,
+        "amount_millicredits": setting.amount_millicredits,
+    }

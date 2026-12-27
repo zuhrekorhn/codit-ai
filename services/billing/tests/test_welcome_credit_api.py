@@ -21,7 +21,8 @@ CREDITS = f"/v1/workspaces/{WORKSPACE}/credits"
 
 async def _set(admin: AsyncClient, *, on: Any = True, credits_: Any = 500) -> Response:
     amount = credits_ * 1000 if isinstance(credits_, int) else credits_
-    return await admin.put(URL, json={"is_enabled": on, "amount_millicredits": amount})
+    body = {"is_enabled": on, "amount_millicredits": amount, "credits_per_usd": 1000}
+    return await admin.put(URL, json=body)
 
 
 async def _available(member: AsyncClient) -> int:
@@ -47,7 +48,11 @@ async def _ask(chat: AsyncClient, estimated_cost: int = 1_000_000) -> Response:
 
 
 async def test_baslangicta_acik_ve_500_kredi(admin: AsyncClient) -> None:
-    assert (await admin.get(URL)).json() == {"is_enabled": True, "amount_millicredits": 500_000}
+    assert (await admin.get(URL)).json() == {
+        "is_enabled": True,
+        "amount_millicredits": 500_000,
+        "credits_per_usd": 1000,
+    }
 
 
 async def test_yeni_miktar_sonra_gelen_uyeye_verilir(
@@ -119,15 +124,25 @@ async def test_degisiklik_kredi_konusunda_denetim_kaydina_yazilir(admin: AsyncCl
     assert (log["before"], log["after"]) == ({"is_enabled": True}, {"is_enabled": False})
 
 
-@pytest.mark.parametrize("amount", [0, -1000, 1500, 10_001_000, "500000", 500_000.0])
+@pytest.mark.parametrize("amount", [0, -1000, 10_000_001, "500000", 500_000.0])
 async def test_gecersiz_miktar_kaydedilmez(admin: AsyncClient, amount: Any) -> None:
-    body = {"is_enabled": True, "amount_millicredits": amount}
+    body = {"is_enabled": True, "amount_millicredits": amount, "credits_per_usd": 1000}
 
     answer = await admin.put(URL, json=body)
 
     assert answer.status_code == 422
     assert [error["field"] for error in answer.json()["errors"]] == ["amount_millicredits"]
     assert (await admin.get(URL)).json()["amount_millicredits"] == 500_000
+
+
+async def test_oran_o_sirada_degistiyse_ayar_kaydedilmez(admin: AsyncClient) -> None:
+    await admin.put("/v1/admin/billing/credit-rate", json={"credits_per_usd": 2000})
+
+    answer = await _set(admin, credits_=200)
+
+    assert (answer.status_code, answer.json()["code"]) == (409, "credit_rate_changed")
+    setting = (await admin.get(URL)).json()
+    assert (setting["amount_millicredits"], setting["credits_per_usd"]) == (500_000, 2000)
 
 
 async def test_yonetici_olmayan_goremez_ve_degistiremez(member: AsyncClient) -> None:

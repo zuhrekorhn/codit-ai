@@ -11,7 +11,8 @@ class ManagedCredits(Protocol):
     async def grant(self, actor: Actor, request: RequestKey, credit: NewCredit) -> CreditEntry:
         """Krediyi ve denetim kaydını birlikte yazar.
 
-        Aynı istek tekrar gelirse yeni kredi vermez, ilk cevabı döner.
+        Aynı istek tekrar gelirse yeni kredi vermez, ilk cevabı döner. Oran o sırada değiştiyse
+        CreditRateChangedError fırlatır.
         """
         ...
 

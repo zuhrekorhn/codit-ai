@@ -11,9 +11,10 @@ from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from billing_service.application.view_credits import ViewCredits
+from billing_service.application.view_credits import Balance, ViewCredits
 from billing_service.domain.credit_entry import EntryFilter, EntryType, ListPosition, SpentOn
-from billing_service.domain.credits import Credits, CreditSource, WorkspaceClosedError
+from billing_service.domain.credit_rate import CreditsPerUsd
+from billing_service.domain.credits import CreditSource, WorkspaceClosedError
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Çalışma alanı yok."}}
 
@@ -28,14 +29,17 @@ class NextExpiryBody(BaseModel):
 class CreditBalanceBody(BaseModel):
     available_millicredits: Millicredits
     reserved_millicredits: Millicredits
+    credits_per_usd: CreditsPerUsd
     next_expiry: NextExpiryBody | None
 
     @classmethod
-    def of(cls, credits_: Credits) -> Self:
+    def of(cls, balance: Balance) -> Self:
+        credits_ = balance.credits
         expiring = credits_.next_to_expire
         return cls(
             available_millicredits=credits_.available,
             reserved_millicredits=credits_.reserved,
+            credits_per_usd=balance.credits_per_usd,
             next_expiry=None
             if expiring is None or expiring.expires_at is None
             else NextExpiryBody(

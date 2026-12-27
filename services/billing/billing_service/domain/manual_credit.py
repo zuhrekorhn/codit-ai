@@ -5,6 +5,8 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
+from billing_service.domain.credit_rate import CreditsPerUsd
+
 
 class ExpiryInPastError(Exception):
     """Kredinin son kullanma zamanı geçmiş."""
@@ -34,5 +36,7 @@ class RequestKey:
 class NewCredit:
     workspace_id: uuid.UUID
     amount_millicredits: int
+    # Yöneticinin ekranındaki oran. Miktarın hangi oranla yazıldığını söyler.
+    credits_per_usd: CreditsPerUsd
     note: str
     expires_at: datetime | None
