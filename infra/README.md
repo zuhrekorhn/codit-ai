@@ -400,15 +400,29 @@ docker compose exec keycloak sh -c 'cd /tmp; k=/opt/keycloak/bin/kcadm.sh; c=/tm
 
 ### Giden e-postalar
 
-Keycloak parola sıfırlama e-postasını yerelde Mailpit'e gönderir. Mailpit giden e-postaları yakalayıp http://127.0.0.1:8025 adresinde gösteren küçük bir araçtır. E-posta gerçek bir adrese gitmez ve Mailpit kapanınca silinir.
+Keycloak e-posta doğrulama ve parola sıfırlama e-postalarını yerelde Mailpit'e gönderir. Mailpit giden e-postaları yakalayıp http://127.0.0.1:8025 adresinde gösteren küçük bir araçtır. E-posta gerçek bir adrese gitmez ve Mailpit kapanınca silinir.
 
 Denemek için siteden yeni bir üye aç, sonra giriş sayfasında "Parolanı mı unuttun?" bağlantısına tıkla ve Mailpit'e bak. Test kullanıcılarıyla deneme, parolaları `.env`'dekinden farklı olur ve betikler giriş yapamaz.
 
-E-postadaki bağlantı 15 dakika geçerlidir (`actionTokenGeneratedByUserLifespan`) ve bir kez kullanılır. Giriş sırasındaki çerez 30 dakika yaşar (`packages/bff/src/session.ts`), bağlantının süresi onu geçmemeli.
+Parola sıfırlama bağlantısı 15 dakika geçerlidir (`actionTokenGeneratedByUserLifespan`) ve bir kez kullanılır. Doğrulama bağlantısı 1 gün geçerlidir (`actionTokenGeneratedByUserLifespan.verify-email`). Giriş sırasındaki çerez de 1 gün yaşar (`packages/bff/src/session.ts`), bağlantıların süresi onu geçmemeli.
 
 E-posta gönderilemezse sayfa bunu söylemez, yine "birazdan sana bir bağlantı gelecek" yazar. Hatanın nedeni Keycloak'ın log'unda görünür (`docker compose logs keycloak`).
 
 E-postanın metni `infra/keycloak/themes/codit/email/messages/messages_tr.properties` dosyasında. Gönderen adres ve sunucu, realm'e `KEYCLOAK_SMTP_HOST`, `KEYCLOAK_SMTP_PORT` ve `KEYCLOAK_SMTP_FROM` ayarlarından gelir. Canlıda gerçek sağlayıcının adresi, kullanıcı adı ve parolası gerekecek. Onları alan adıyla birlikte ekleyeceğim (#329).
+
+#### E-posta doğrulama
+
+Yeni üye formda parola yazmaz. Önce e-postasındaki bağlantıyı açar, parolasını ondan sonra belirler. Bu sıra Keycloak 26.7'den beri varsayılan. Parola formda sorulsaydı, başkasının adresiyle üye olan kişi parolayı da kendisi koyardı ve adresin sahibi bağlantıya basınca o hesabı onaylamış olurdu.
+
+Üye doğrulayana kadar token alamaz. Hoş geldin kredisi ilk istekte yazıldığı için doğrulamadan önce kredi de almaz. Servislerde bunun için ayrı bir denetim yok, `verifyEmail` ayarını `tests/infra/test_keycloak_realm.py` koruyor. Keycloak realm dosyasını yalnızca realm yokken okuduğu için canlıda ayarı ayrıca kontrol etmek gerekiyor (#326).
+
+Realm'i #992'den önce yüklediysen doğrulama kapalıdır. Bu komutla açılır, kullanıcılar silinmez. E-postası doğrulanmamış eski üyelerden bir sonraki girişlerinde doğrulama istenir:
+
+```powershell
+docker compose exec keycloak sh -c 'cd /tmp; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; q=$(printf \\042); $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k update realms/codit --config $c -s verifyEmail=true -s accessCodeLifespanUserAction=1800 -s attributes.${q}actionTokenGeneratedByUserLifespan.verify-email${q}=86400; rm -f $c'
+```
+
+#### Realm'i #972'den önce yüklediysen
 
 Realm'i #972'den önce yüklediysen e-posta ayarı kendiliğinden gelmez. Realm'i silmeden eklemek için önce konteynerleri aç:
 
