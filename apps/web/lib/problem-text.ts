@@ -1,6 +1,22 @@
 // Hata kodlarının kullanıcıya gösterilen Türkçe karşılığı. Sunucu metin değil kod gönderir
 // (contracts/openapi/README.md, 1. bölüm). Bilinmeyen kod genel bir metin alır.
 
+// İçerik denetimine takılan isteğin ortak metni (#368). Kullanıcıya hangi konuya takıldığı bilerek
+// söylenmiyor: konuyu söylemek metni yumuşatıp eşiği deneyerek atlatmayı kolaylaştırırdı. Kararın
+// otomatik verildiğini söylüyoruz, çünkü denetimin var olduğunu hiç söylememek şeffaflık sorunu olurdu.
+const BLOCKED = "İsteğini otomatik bir denetim durdurdu, mesajın gönderilmedi.";
+const BLOCKED_AGAIN = "İsteği değiştirip yeniden deneyebilirsin.";
+
+// Kendine zarar verme konusunda gösterilen yardım bilgisi. Cümle koşullu: roman için araştırma yapan
+// biri yanlışlıkla engellenirse ona bir durum atfetmemeli, gerçekten zor durumdaki kişiye de ulaşmalı.
+// ALO 183 Aile ve Sosyal Hizmetler Bakanlığı'nın hattı, 7 gün 24 saat çalışıyor ve yurt içinden ücretsiz
+// (alo183.aile.gov.tr, son kontrol Aralık 2026). Türkiye'de yalnızca intihara ayrılmış ulusal bir hat yok;
+// 182 hekim randevu hattı olduğu için onu yazmıyoruz.
+export const HELP_LINE = "ALO 183 Sosyal Destek Hattı";
+export const HELP_LINE_NUMBER = "183";
+export const HELP_TEXT =
+  "Bu konu seninle ya da bir yakınınla ilgiliyse 7 gün 24 saat ücretsiz arayabilirsin. Acil bir durum varsa 112'yi ara.";
+
 // Soru kaydedilmedi. Yazılan metin kutuda durduğu için kullanıcı yeniden gönderebilir.
 const REJECTED: Record<string, string> = {
   unreachable: "Sunucuya ulaşılamadı. Bağlantını kontrol edip yeniden gönder.",
@@ -19,6 +35,11 @@ const REJECTED: Record<string, string> = {
   unauthenticated: "Oturumun sona ermiş. Yeniden giriş yapman gerekiyor.",
   consent_required: "Devam etmeden önce metinleri onaylaman gerekiyor.",
   consent_unverified: "Onayların şu an doğrulanamadı. Biraz sonra yeniden gönder.",
+  content_blocked: `${BLOCKED} ${BLOCKED_AGAIN} Kredin düşmedi.`,
+  // Kriz anında "isteği değiştirip yeniden dene" demiyoruz. Yardım bilgisini bileşen ekliyor.
+  content_blocked_self_harm: `${BLOCKED} Kredin düşmedi.`,
+  moderation_unavailable:
+    "Eklediğin görseli şu an denetleyemedim. Görseli kaldırıp mesajını gönderebilir ya da biraz sonra yeniden deneyebilirsin.",
 };
 
 // Misafirin gördüğü farklı metinler.
@@ -30,6 +51,7 @@ const GUEST_REJECTED: Record<string, string> = {
     "Bot denetimi tamamlanamadı. Reklam engelleyicin varsa bu sitede kapatıp yeniden gönder.",
   too_long: "Mesajın çok uzun. Üye olmadan en fazla 4.000 karakter yazabilirsin.",
   unauthenticated: "Oturumun sona ermiş. Sayfayı yenileyip yeniden gönder.",
+  content_blocked: `${BLOCKED} ${BLOCKED_AGAIN} Ücretsiz hakkın düşmedi.`,
 };
 
 // Soru kaydedildi ama cevap tamamlanamadı.
@@ -43,6 +65,7 @@ const FAILED: Record<string, string> = {
 const IMAGE_REJECTED: Record<string, string> = {
   too_long: "İsteğin çok uzun. Görsel için en fazla 4.000 karakter yazabilirsin.",
   model_not_available: "Görsel modeli şu an kullanılamıyor. Biraz sonra yeniden dene.",
+  content_blocked: `Bu görseli oluşturamadım, isteğini otomatik bir denetim durdurdu. ${BLOCKED_AGAIN} Kredin düşmedi.`,
 };
 
 export function rejectedText(code: string, isGuest = false, isImage = false) {
@@ -69,8 +92,8 @@ export function uploadFailedText(code: string) {
 // Sonucu bilinmeyen durumda kredi için bir şey söylenmez.
 export function imageFailedText(code: string) {
   if (code in FAILED && code !== "timeout") return failedText(code);
-  if (code === "rejected") {
-    return "Bu görseli oluşturamadım, istek içerik kurallarına takıldı. İsteği değiştirip yeniden deneyebilirsin. Kredin düşmedi.";
+  if (code === "rejected" || code === "content_blocked") {
+    return IMAGE_REJECTED.content_blocked!;
   }
   return "Görsel oluşturulamadı. Kredin düşmedi.";
 }
@@ -114,6 +137,9 @@ export function regenerateFailedText(code: string, isModelPicked = false) {
     "not_found",
     "consent_required",
     "consent_unverified",
+    "content_blocked",
+    "content_blocked_self_harm",
+    "moderation_unavailable",
   ].includes(code);
   if (isSameText) return rejectedText(code);
   if (code === "answer_unreachable") return failedText(code);

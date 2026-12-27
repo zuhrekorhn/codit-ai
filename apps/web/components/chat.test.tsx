@@ -483,6 +483,43 @@ test("cevap bir anda uzayınca takip sürer, kullanıcı yukarı kaydırınca du
 });
 
 // Bu dosyadaki diğer testler boş bir sohbetle başlar. Bunlar ekranı kendileri açar.
+test("denetime takılan istek engellendiğini söyler, konuyu söylemez", async () => {
+  write("Engellenecek bir şey");
+  pressEnter();
+  await reject(1, 422, "content_blocked");
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("İsteğini otomatik bir denetim durdurdu");
+  expect(alert.textContent).toContain("Kredin düşmedi");
+  // Kullanıcının takıldığı konu bilerek söylenmiyor.
+  expect(screen.queryByText(/cinsel|nefret|zarar/i)).toBeNull();
+  expect(screen.queryByText(/ALO 183/)).toBeNull();
+  expect(box().value).toBe("Engellenecek bir şey");
+});
+test("kendine zarar konusunda yardım hattı ayrı ve sakin bir paragrafta çıkar", async () => {
+  write("Zor bir soru");
+  pressEnter();
+  await reject(1, 422, "content_blocked_self_harm");
+  const help = await screen.findByText(/ALO 183 Sosyal Destek Hattı/);
+  // Hata metni kırmızı alarmda duyuruluyor, yardım bilgisi sakin bir durum satırında.
+  expect(help.getAttribute("role")).toBe("status");
+  expect(help.textContent).toContain("Bu konu seninle ya da bir yakınınla ilgiliyse");
+  expect(screen.getByRole("link", { name: /183/ }).getAttribute("href")).toBe("tel:183");
+  // Hata metni kırmızı alarmda, yardım bilgisi onun dışında kalıyor.
+  expect((await screen.findByRole("alert")).textContent).not.toContain("ALO 183");
+  // Kriz anında "isteği değiştirip yeniden dene" denmiyor.
+  expect(screen.queryByText(/değiştirip yeniden deneyebilirsin/)).toBeNull();
+});
+test("denetim cevap vermezse görseli kaldırma yolu gösterilir", async () => {
+  write("Görselli mesaj");
+  pressEnter();
+  await reject(1, 503, "moderation_unavailable");
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Eklediğin görseli şu an denetleyemedim");
+  expect(alert.textContent).toContain("Görseli kaldırıp mesajını gönderebilir");
+  // Kullanıcı suçlanmıyor, denetim çalışmadı.
+  expect(alert.textContent).not.toContain("denetim durdurdu");
+});
+
 describe("girişten önce yarım kalan mesaj", () => {
   beforeEach(() => {
     cleanup();

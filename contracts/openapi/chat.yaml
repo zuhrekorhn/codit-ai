@@ -85,6 +85,16 @@ info:
     özeti gider. Son 66 KB aynen kalır. Mesajlar silinmez, mesaj uçları sohbetin tamamını döner.
     Özet arka planda çıkar, cevap onu beklemez. Misafirin sohbeti özetlenmez.
 
+    İçerik denetimi (#368): cevap üreten dört uç, isteği modele göndermeden önce model servisinin denetim
+    ucuna sorar. Çağrı zorunlu onaydan ve hız sınırından sonra, kredi ayrılmadan ve hiçbir satır yazılmadan
+    önce yapılır, yoksa engellenen istekte kullanıcının kredisi ayrılmış ve sohbetinde boş bir hata satırı
+    kalmış olurdu. Mesajın metni ve eklenen görseller birlikte denetlenir. Engellenen istek 422
+    content_blocked alır, kendine zarar verme konusunda content_blocked_self_harm. Kullanıcıya hangi konuya
+    takıldığı bilerek söylenmez (checkFiles ucundaki kararla aynı): konuyu söylemek metni yumuşatıp eşiği
+    deneyerek atlatmayı kolaylaştırırdı. Denetim servisi cevap vermezse metin isteği geçer; eklenen görsel
+    denetlenemediği için 503 moderation_unavailable alır ve kullanıcı görseli kaldırıp gönderebilir.
+    Misafirde de aynı sıra işler, ücretsiz hak denetimden sonra düşer.
+
     Zorunlu onay: cevap üreten uçlar (sohbet açma, mesaj gönderme, yeniden üretme ve iki görsel ucu) zorunlu onayları token'dan denetler. Eksikse
     kimlik doğrulamadan hemen sonra, satır yazılmadan 403 consent_required döner
     (README.md, "Zorunlu onaylar"). Okuma, durdurma, beğenme, şikâyet etme, adlandırma ve silme onay istemez.
@@ -95,6 +105,10 @@ info:
     cannot_cancel (409, başlamış görsel durdurulamaz), nothing_to_summarize (409, özetlenecek kadar eski mesaj yok),
     model_not_available (422), context_too_long (422, mesaj tek başına modelin bağlam penceresine sığmıyor), model_required (422), idempotency_key_reused (422),
     model_cannot_see_images (422, elle seçilen model görsel okuyamıyor), image_not_available (422, eklenen görsel silinmiş ya da başka bir mesaja eklenmiş, kullanıcı yeniden ekler),
+    content_blocked (422, istek içerik denetimine takıldı), content_blocked_self_harm (422, aynı, kendine zarar
+    verme konusunda; ayrı kod olmasının tek nedeni arayüzün yardım bilgisi göstermesi, başka hiçbir konu için
+    ayrı kod yok), moderation_unavailable (503, denetim servisi cevap vermedi ve eklenen görsel bu yüzden
+    denetlenemedi),
     insufficient_credit (402), membership_required (403, misafir görsel istedi, arayüz kayıt ekranını açar), trial_exhausted (429, misafir),
     daily_spending_limit_reached, free_daily_limit_reached, free_workspace_limit_reached,
     free_message_too_expensive, spending_capacity_busy (429, günlük harcama freni, bkz. billing.yaml), trial_session_claimed

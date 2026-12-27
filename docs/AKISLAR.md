@@ -342,6 +342,26 @@ Panel 1 saat boş kalınca ya da girişten 12 saat sonra kendiliğinden kapanır
 
 **Bakılacak dosyalar:** [access.ts](../apps/admin/lib/access.ts), [entrance.tsx](../apps/admin/app/entrance.tsx), [keycloak.ts](../packages/bff/src/keycloak.ts), [ADR 0012](adr/0012-web-giris-ve-oturum.md)
 
+### İsteğin içerik denetimine takılması
+
+Bu akışta Ayşe sıradan bir üye, isteği denetime takılıyor.
+
+| Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
+| --- | --- | --- |
+| 1 | Mesajını yazıp gönderir. | `chat` önce zorunlu onaya ve hız sınırına bakar, sonra `model`'in denetim ucuna sorar. Kredi henüz ayrılmaz, sohbete satır yazılmaz. |
+| 2 | Kırmızı bir satırda isteğini otomatik bir denetimin durdurduğunu, kredisinin düşmediğini okur. Yazdığı metin kutusunda durur. | Engellenen istek modele hiç gitmez. `model` kaydı tutar: kanal, konu, kademe, puan ve zaman. Ayşe'nin kimliği ve mesajın metni kaydedilmez. |
+| 3 | İsterse metnini değiştirip yeniden gönderir. | Yeni istek baştan denetlenir. |
+
+**Hangi konuya takıldığı söylenmez.** Konuyu söylemek metni yumuşatıp eşiği deneyerek atlatmayı kolaylaştırırdı.
+
+**Kendine zarar verme konusunda:** Hata satırının altında, ayrı ve sakin bir satırda ALO 183 Sosyal Destek Hattı'nın numarası görünür. Cümle koşulludur ("Bu konu seninle ya da bir yakınınla ilgiliyse"), çünkü yanlışlıkla engellenen birine bir durum atfetmemek gerekir.
+
+**Misafirde:** Aynı akış işler, tek farkı ücretsiz hakkının düşmediğini okumasıdır. Denetim hak düşmeden önce çalışır.
+
+**Görsel eklediyse ve denetim cevap vermiyorsa:** Mesajı gönderilmez ve görseli denetleyemediğimizi okur. Görseli kaldırıp mesajını gönderebilir ya da biraz sonra yeniden deneyebilir. Metin isteği bu durumda geçer.
+
+**Bilinen eksikler:** Ayşe itiraz edemez, itiraz adresi henüz yok. Mesajın metni saklanmadığı için yanlış engellendiğini söylerse isteği sonradan incelenemez; itiraz kanalı açılınca metnin kopyasını kendisi iletecek.
+
 ### Bir üyeyi engelleme
 
 Bu akışta Ayşe yönetici, Mehmet sistemi kötüye kullanan bir üye.
