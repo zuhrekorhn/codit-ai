@@ -48,6 +48,7 @@ from chat_service.domain.conversation import (
     ConversationNotFoundError,
     RequestKey,
 )
+from chat_service.domain.moderation import ContentBlockedError, SelfHarmBlockedError
 from chat_service.domain.owner import Owner
 from chat_service.ports.answer_limit import AnswerLimitError
 from chat_service.ports.credits import (
@@ -230,6 +231,8 @@ _PLAIN_PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     ModelNotAvailableError: (422, "model_not_available"),
     ModelCannotSeeImagesError: (422, "model_cannot_see_images"),
     ImageNotAvailableError: (422, "image_not_available"),
+    ContentBlockedError: (422, "content_blocked"),
+    SelfHarmBlockedError: (422, "content_blocked_self_harm"),
     ContextTooLongError: (422, "context_too_long"),
     InsufficientCreditError: (402, "insufficient_credit"),
     # Hesabı silinmiş kullanıcının yapabileceği tek şey yeniden giriş yapmak.

@@ -38,6 +38,7 @@ from chat_service.adapters.message_router import HttpMessageRouter
 from chat_service.adapters.message_search import SqlSearchableMessages
 from chat_service.adapters.messages import SqlMessageReader
 from chat_service.adapters.model_service import HttpModelService
+from chat_service.adapters.moderation import ModelModeration
 from chat_service.adapters.saved_conversations import SqlSavedConversations
 from chat_service.adapters.search_limit import message_search_limit, title_search_limit
 from chat_service.adapters.summarizer import READ_SECONDS, HttpSummarizer
@@ -124,6 +125,11 @@ def create_app(
     message_router = ServiceClient(
         "model", str(settings.model_url), auth=token, transport=transport
     )
+    # İçerik denetimi cevap vermezse metin geçiyor, bu yüzden devresi ayrı. Zaman aşımı kısa:
+    # çağrı ücretsiz, gerçek bedeli kullanıcının beklemesi (services/model/README.md).
+    moderation = ServiceClient(
+        "model", str(settings.model_url), auth=token, transport=transport, read_timeout=3.0
+    )
     summarizer = ServiceClient(
         "model",
         str(settings.model_url),
@@ -166,6 +172,7 @@ def create_app(
         producers,
         SummarizedHistory(summaries, preparing, enabled=settings.summaries),
         attached_files,
+        ModelModeration(moderation),
         clock=lambda: datetime.now(UTC),
     )
 
@@ -189,6 +196,7 @@ def create_app(
             await model.aclose()
             await model_spending.aclose()
             await message_router.aclose()
+            await moderation.aclose()
             await summarizer.aclose()
             await account.aclose()
             await billing.aclose()

@@ -141,9 +141,9 @@ Kullanıcının mesajına eklediği görselin kendisi `media-jobs`'tadır. `chat
 
 Cevap üreten dört uç, isteği modele göndermeden önce `model` servisinin `POST /internal/moderation-checks` ucuna sorar (#368). Sıradaki yeri bellidir: zorunlu onaydan ve hız sınırından sonra, `checkFiles` çağrısından ve kredi rezervinden önce. Rezervden sonraya bırakırsam engellenen istekte kullanıcının kredisi ayrılmış ve sohbetinde boş bir hata satırı kalmış olur.
 
-Mesajın metni ve eklenen görseller tek çağrıda birlikte denetlenir. Engellenen istek `422 content_blocked` alır, kendine zarar verme konusunda `content_blocked_self_harm`. İki kod olmasının tek nedeni arayüzün yardım bilgisi göstermesi. Hangi konuya takıldığı kullanıcıya söylenmez.
+`chat` yalnızca kullanıcının son sorusunun metnini gönderir. Sohbetin geçmişi gitmez: geçmiş gönderildiği anda denetlenmişti, her mesajda yeniden göndermek hem gecikmeyi büyütür hem de eski bir mesaj yüzünden yeni soruyu engellerdi. Eklenen görselin dosyası `chat`'te değil `media-jobs`'ta durduğu için görseli `checkFiles` denetler. Denetim çağrısı yönlendirme sorusuyla birlikte yapılır, ikisi de `model` servisine gider ve ikisi de hatayı yutar. Engellenen istek `422 content_blocked` alır, kendine zarar verme konusunda `content_blocked_self_harm`. İki kod olmasının tek nedeni arayüzün yardım bilgisi göstermesi. Hangi konuya takıldığı kullanıcıya söylenmez.
 
-Denetim cevap vermezse metin isteği geçer. Eklenen görsel denetlenemediği için `503 moderation_unavailable` döner ve kullanıcı görseli kaldırıp mesajını gönderebilir.
+Denetim cevap vermezse metin isteği geçer. Eklenen görselin denetlenememesi `503 moderation_unavailable` döndürür ve kullanıcı görseli kaldırıp mesajını gönderebilir; o kontrol `media-jobs` tarafında.
 
 Misafirde sıra aynıdır. Ücretsiz hak rezervden sonra düştüğü için engellenen misafirin hakkı yanmaz.
 

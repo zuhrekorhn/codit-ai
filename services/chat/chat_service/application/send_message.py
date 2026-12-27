@@ -3,6 +3,7 @@
 Sırası services/chat/SCHEMA.md'de, "Ayrıntılı sıra" maddesinde.
 """
 
+import asyncio
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -39,6 +40,7 @@ from chat_service.domain.conversation import (
     Selection,
 )
 from chat_service.domain.history import AttachedImage, HistoryMessage, without_images
+from chat_service.domain.moderation import raise_if_blocked
 from chat_service.domain.owner import Guest, Owner
 from chat_service.domain.route import NO_GUESS, TaskGuess
 from chat_service.domain.summary import Prompt, build_prompt
@@ -48,6 +50,7 @@ from chat_service.ports.conversations import ConversationRepository
 from chat_service.ports.credits import CreditRefusedError, Credits
 from chat_service.ports.message_router import MessageRouter
 from chat_service.ports.model_service import ModelService
+from chat_service.ports.moderation import Moderation
 from chat_service.ports.trial_allowance import TrialAllowance
 
 # Cevabın süre sınırı (services/chat/SCHEMA.md).
@@ -152,6 +155,7 @@ class SendMessage:
         producers: AnswerProducers,
         history: SummarizedHistory,
         files: AttachableImages,
+        moderation: Moderation,
         clock: Callable[[], datetime],
     ) -> None:
         self._conversations = conversations
@@ -164,6 +168,7 @@ class SendMessage:
         self._producers = producers
         self._history = history
         self._files = files
+        self._moderation = moderation
         self._clock = clock
 
     async def start_conversation(
@@ -343,9 +348,9 @@ class SendMessage:
         try:
             # Yalnızca yeni cevap üretecek istek sayılır. Tekrarlanan istek buraya gelmez.
             await self._limit.check(owner.person_id)
-            # Yeniden üretilen cevapta soru yeni değildir, karar değişmez.
-            if place.question_id is not None:
-                task = await self._route(owner, prompt.messages)
+            # Yeniden üretilen cevapta soru yeni değildir, karar değişmez. Denetim ise her
+            # seferinde çalışır, çünkü aynı metin modele yine gidiyor.
+            task = await self._guess_and_check(owner, prompt, task, place.question_id is not None)
             # Yeniden üretme beğenilmeyen cevap içindir, aynı kuralın modeline bir daha sorulmaz.
             tasks = _Tasks(task, earlier_task_types, is_repeated=place.question_id is None)
             reserved = await self._reserve(owner, preference, prompt, request.key, tasks)
@@ -392,6 +397,22 @@ class SendMessage:
             estimate.web_search_off,
             stream,
         )
+
+    async def _guess_and_check(
+        self, owner: Owner, prompt: Prompt, task: TaskGuess, is_new_question: bool
+    ) -> TaskGuess:
+        """Yönlendirme ve içerik denetimi ikisi de model servisine gidiyor, birlikte sorulur.
+
+        İkisi de hata yutuyor, biri kesintiye uğrarsa diğeri yine cevabını veriyor.
+        """
+        check = self._moderation.check(_asked_text(prompt))
+        if is_new_question:
+            task, verdict = await asyncio.gather(self._route(owner, prompt.messages), check)
+        else:
+            verdict = await check
+        # Engellenen istek burada durur: kredi ayrılmadan ve hiçbir satır yazılmadan önce.
+        raise_if_blocked(verdict)
+        return task
 
     async def _route(self, owner: Owner, history: Sequence[HistoryMessage]) -> TaskGuess:
         """Sorunun türü. Mesaj görsel istiyorsa hata verir, metin cevabı üretilmez."""
@@ -489,3 +510,15 @@ def _repeated(recorded: RecordedRequest, key: RequestKey) -> Exception:
     if recorded.request_hash != key.request_hash:
         return RequestKeyReusedError()
     return RequestReplayedError(recorded.answer_id)
+
+
+def _asked_text(prompt: Prompt) -> str:
+    """Denetime giden metin: yalnızca kullanıcının son sorusu.
+
+    Sohbetin geçmişi gitmiyor. Geçmiş zaten gönderildiği anda denetlendi ve her mesajda yeniden
+    göndermek hem gecikmeyi büyütür hem de eski bir mesaj yüzünden yeni soruyu engellerdi.
+    """
+    for message in reversed(prompt.messages):
+        if message.role == "user":
+            return "\n".join(part.text for part in message.content)
+    return ""

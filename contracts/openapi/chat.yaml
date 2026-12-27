@@ -88,7 +88,8 @@ info:
     İçerik denetimi (#368): cevap üreten dört uç, isteği modele göndermeden önce model servisinin denetim
     ucuna sorar. Çağrı zorunlu onaydan ve hız sınırından sonra, kredi ayrılmadan ve hiçbir satır yazılmadan
     önce yapılır, yoksa engellenen istekte kullanıcının kredisi ayrılmış ve sohbetinde boş bir hata satırı
-    kalmış olurdu. Mesajın metni ve eklenen görseller birlikte denetlenir. Engellenen istek 422
+    kalmış olurdu. Yalnızca kullanıcının son sorusunun metni denetlenir, sohbetin geçmişi gitmez. Eklenen
+    görselin dosyası media-jobs'ta olduğu için onu checkFiles denetler. Engellenen istek 422
     content_blocked alır, kendine zarar verme konusunda content_blocked_self_harm. Kullanıcıya hangi konuya
     takıldığı bilerek söylenmez (checkFiles ucundaki kararla aynı): konuyu söylemek metni yumuşatıp eşiği
     deneyerek atlatmayı kolaylaştırırdı. Denetim servisi cevap vermezse metin isteği geçer; eklenen görsel
