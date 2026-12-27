@@ -50,6 +50,9 @@ KEYS = (
             "/v1/chat/completions",
             "/v1/responses",
             "/v1/images/generations",
+            # İçerik denetimi (#368). Bu yol yalnızca model anahtarındadır: media-jobs kararı
+            # model servisinden sorar, çünkü eşikler ve ayarlar onun veritabanında durur.
+            "/v1/moderations",
             "/v1/models",
             "/public/litellm_model_cost_map",
             "/model/cost_map/source",
