@@ -7,6 +7,7 @@ import type { Targets } from "@/lib/audit-logs";
 import { actionText, type Change, changesOf } from "@/lib/audit-text";
 import { EVALS_HREF, READING_HREF } from "@/lib/eval-text";
 import { PROVIDER_TEXT } from "@/lib/model-text";
+import { type Channel, MODERATION_HREF, type Topic, topicName } from "@/lib/moderation-text";
 import { PROMPTS_HREF } from "@/lib/prompt-text";
 import type { Provider } from "@/lib/providers";
 import { REPORTS_HREF } from "@/lib/reports";
@@ -95,6 +96,10 @@ function nameFor(type: string, id: string) {
   if (type === "provider") return PROVIDER_TEXT[id as Provider];
   if (type === "eval_run") return "sınavın sayfası";
   if (type === "eval_reading") return "okumanın sayfası";
+  if (type === "moderation_topic") {
+    const [channel, topic] = id.split("/") as [Channel, Topic];
+    return topicName(channel, topic);
+  }
   // Şikâyetler sayfası da bu kısa kimliği yazar.
   if (type === "report") return `Mesaj ${id.slice(0, 8)}`;
   return undefined;
@@ -109,6 +114,7 @@ function hrefOf(type: string, id: string) {
   if (type === "eval_run") return `${EVALS_HREF}/${id}`;
   if (type === "eval_reading") return `${READING_HREF}/${id}`;
   if (type === "report") return `${REPORTS_HREF}?durum=bakilan`;
+  if (type === "moderation_topic") return MODERATION_HREF;
   return undefined;
 }
 

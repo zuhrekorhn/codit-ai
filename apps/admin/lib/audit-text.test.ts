@@ -164,3 +164,19 @@ test("planın değişen alanları okunur yazılır", () => {
     { label: "Satışa açık", before: "Hayır", after: "Evet" },
   ]);
 });
+
+test("denetim ayarında yalnızca değişen alan kendi adıyla yazılır", () => {
+  const topicChanges = (before: AuditLog["before"], after: AuditLog["after"]) =>
+    changesOf(auditLog({ action: "moderation_topic.updated", before, after }), String);
+
+  expect(
+    topicChanges({ is_enabled: true, level: "low" }, { is_enabled: false, level: "low" }),
+  ).toEqual([{ label: "Denetim", before: "Açık", after: "Kapalı" }]);
+  expect(
+    topicChanges({ is_enabled: true, level: "low" }, { is_enabled: true, level: "high" }),
+  ).toEqual([{ label: "Hassasiyet", before: "Düşük", after: "Yüksek" }]);
+  // Aynı alan hoş geldin kredisinde eski adıyla kalır.
+  expect(changes({ is_enabled: true }, { is_enabled: false })).toEqual([
+    { label: "Yeni üyeye veriliyor", before: "Evet", after: "Hayır" },
+  ]);
+});

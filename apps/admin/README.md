@@ -216,7 +216,7 @@ Kayıtlar dört serviste durur ve her sekme birini okur. Her satırda işlemin z
 
 Bir sayfada 50 işlem var. Eski işlemlere "Daha eski işlemler" ile geçilir, yeri adresteki `imlec` değeri taşır. Bu değer bozulursa ilk sayfa açılır.
 
-Kişinin adı yerine "Sen" ya da kimliğinin başı yazar. Adlar `account` servisinde duruyor ve onları okuyan bir admin ucu henüz yok. Panelin tanımadığı bir işlem ya da alan gizlenmez, servisteki adıyla görünür.
+Kişinin adı yerine "Sen" ya da kimliğinin başı yazar. Adlar `account` servisinde duruyor ve onları okuyan bir admin ucu henüz yok. Panelin tanımadığı bir işlem ya da alan gizlenmez, servisteki adıyla görünür. Denetim ayarının kaydında yalnızca değişen alan yazar.
 
 ## Siteden farkı
 

@@ -5,11 +5,14 @@ import { BLOCK_REASONS, type BlockReason } from "./block-user";
 import { rateText } from "./credit-rate";
 import { creditText } from "./credit-text";
 import { FIELD_TEXT } from "./field-text";
+import { type Level, LEVEL_TEXT } from "./moderation-text";
 import { CAPABILITIES, isKnownCapability } from "./model-form";
 import { type ImageOption, optionText } from "./image-options";
 import { effortText, KIND_TEXT, NO_EFFORT, PROVIDER_TEXT, STATUS_TEXT } from "./model-text";
 import { priceText, usdText } from "./price-text";
 import { timeText } from "./time-text";
+
+const TOPIC_UPDATED = "moderation_topic.updated";
 
 const ACTIONS: Record<string, string> = {
   "model.created": "Model eklendi",
@@ -28,6 +31,7 @@ const ACTIONS: Record<string, string> = {
   "model.price_created": "Fiyat eklendi",
   "model.price_deleted": "Planlanan fiyat silindi",
   "model.price_rejected": "Listedeki fiyat reddedildi",
+  [TOPIC_UPDATED]: "Denetim ayarı değişti",
   "routing_rule.created": "Kural eklendi",
   "routing_rule.updated": "Kural değişti",
   "routing_rule.deleted": "Kural silindi",
@@ -118,6 +122,7 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
     label: "Yeni üyeye veriliyor",
     format: (value: boolean) => (value ? "Evet" : "Hayır"),
   },
+  level: { label: "Hassasiyet", format: (level: Level) => LEVEL_TEXT[level] ?? level },
   amount_millicredits: { label: "Miktar", format: amountText },
   name: { label: "Ad", format: asWritten },
   price_usd_cents: { label: "Fiyat", format: (cents: number) => usdText(cents * 1_000_000) },
@@ -146,13 +151,19 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
   decision_count: { label: "Karar sayısı", format: asWritten },
 };
 
+// Bu alanın adı hoş geldin kredisinin kaydında da geçiyor, orada başka bir şey anlatıyor.
+const TOPIC_SWITCH: (typeof FIELDS)[string] = {
+  label: "Denetim",
+  format: (value: boolean) => (value ? "Açık" : "Kapalı"),
+};
+
 // Ekranda işe yaramayan alanlar. Okunan sınavlar okumanın sayfasından açılır.
 const HIDDEN = ["price_id", "grant_id", "baseline_run_id", "challenger_run_id"];
 
 // before ya da after yoksa alan o tarafta boştur.
 export type Change = { label: string; before?: string; after?: string };
 
-type Values = Pick<AuditLog, "before" | "after">;
+type Values = Pick<AuditLog, "before" | "after"> & { action?: string };
 
 // İki fiyatın farklı olan tutarları. Boş tutarın yerinde "Yok" yazar.
 export function priceDifference(old: PriceAmounts, now: PriceAmounts) {
@@ -167,18 +178,24 @@ export function priceDifference(old: PriceAmounts, now: PriceAmounts) {
 
 // rate: 1 dolar kaç kredi. Okunamadıysa ya da kayıtta kredi yoksa null.
 export function changesOf(
-  { before, after }: Values,
+  { before, after, action }: Values,
   nameOf: NameOf,
   rate: number | null = null,
 ): Change[] {
   // Düzenlemede boş değer de bilgidir: yedek model kaldırılmış olabilir.
   const isUpdate = before !== null && after !== null;
+  const isTopic = action === TOPIC_UPDATED;
   const changed = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
+  // Denetim kaydı değişmeyen alanı da taşıyor. Üstü çizili "Düşük"ün yanında yine "Düşük" yazmasın.
+  if (isTopic) {
+    for (const name of [...changed]) if (before?.[name] === after?.[name]) changed.delete(name);
+  }
   const known = Object.keys(FIELDS).filter((name) => changed.has(name));
   const unknown = [...changed].filter((name) => !(name in FIELDS) && !HIDDEN.includes(name));
   return [...known, ...unknown]
     .map((name) => {
-      const { label, format, empty = "Yok" } = FIELDS[name] ?? { label: name, format: asWritten };
+      const field = isTopic && name === "is_enabled" ? TOPIC_SWITCH : FIELDS[name];
+      const { label, format, empty = "Yok" } = field ?? { label: name, format: asWritten };
       const text = (values: AuditLog["before"]) => {
         const value = values?.[name];
         if (value != null) return format(value as never, nameOf, rate);
