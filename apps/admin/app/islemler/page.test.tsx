@@ -113,6 +113,26 @@ test("sayfalar arasında imleçle gezilir", async () => {
   );
 });
 
+test("denetim ayarı konusunun adıyla yazar ve sayfasına bağlanır", async () => {
+  const asked = await open({
+    logs: page([
+      auditLog({
+        action: "moderation_topic.updated",
+        target_type: "moderation_topic",
+        target_id: "text/hate",
+        before: { is_enabled: true, level: "low" },
+        after: { is_enabled: false, level: "low" },
+      }),
+    ]),
+    query: { konu: "denetim" },
+  });
+
+  expect(asked.get("topic")).toBe("moderation");
+  expect(rows()[0]!.textContent).toMatch(/Denetim ayarı değişti: Nefret söylemi, yazılan metin/);
+  const link = screen.getByRole("link", { name: "Nefret söylemi, yazılan metin" });
+  expect(link.getAttribute("href")).toBe("/denetim");
+});
+
 test("tarih ve konu servise gider, sonraki sayfada ve sekmede doğru taşınır", async () => {
   const query = { baslangic: "2026-12-01", bitis: "2026-12-05", konu: "fiyatlar", imlec: "a" };
   const asked = await open({ logs: page([auditLog()], "c&d"), query });
