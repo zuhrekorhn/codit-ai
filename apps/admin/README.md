@@ -201,6 +201,12 @@ Kullanıcının isteği modele gitmeden önce hangi konulara bakıldığı bu sa
 - Çocukların istismarı kapatılamaz, satırında bu yazar.
 - Denetim servisinin o kanalda bakmadığı konunun satırında "Bu kanalda kontrol edilemiyor" yazar. Satırı gizleseydim yönetici konunun korunduğunu sanabilirdi.
 
+"Engellenen istekler" sekmesinde denetimin durdurduğu istekler en yenisi üstte durur. Kanala, konuya ve tarihe göre süzülür, süzgeçler adrestedir.
+
+- Satırda puan ile o anki eşik yan yana yazar. Eşiğe çok yakın engeller çoğalıyorsa o konuyu yeniden ölçerim.
+- Kişi ve isteğin içeriği görünmez, çünkü ikisi de saklanmıyor.
+- Boş listede "kayıt yok" yazar. Kapalı konu ve denetim servisinin kesintisi satır bırakmadığı için bu, hiçbir şey olmadığını kanıtlamaz.
+
 ## Şikâyetler
 
 Üyelerin şikâyet ettiği cevaplar bu sayfada görünür. Cevabın ve sohbetin içeriği burada yoktur, `chat` servisi onları panele göndermez.
@@ -247,6 +253,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `app/modeller/[id]/yeni-fiyat/page.tsx` | Modele yeni fiyat ekleme sayfası |
 | `app/kurallar/page.tsx` | Yönlendirme kuralları sayfası |
 | `app/denetim/page.tsx` | İçerik denetimi sayfası |
+| `app/denetim/engellenenler/page.tsx` | Denetimin engellediği istekler |
 | `app/sikayetler/page.tsx` | Şikâyetler sayfası |
 | `app/islemler/page.tsx` | İşlem geçmişi sayfası |
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
@@ -284,6 +291,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/price-history.tsx` | Modelin bütün fiyatları, planlanan fiyatı silme |
 | `components/rule-card.tsx` | Tek bir kural: modeli, yedeği ve kaydetme |
 | `components/audit-list.tsx` | Yapılan işlemlerin listesi |
+| `components/moderation-blocks.tsx` | Engellenen isteklerin tablosu |
 | `components/moderation-topics.tsx` | Bir kanalın denetim konuları |
 | `components/report-counts.tsx` | Modellere ve nedenlere göre şikâyet sayıları |
 | `components/report-list.tsx` | Şikâyetlerin listesi |
@@ -312,6 +320,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `lib/rules.ts` | Kuralları servisten okur |
 | `lib/save-rule.ts` | Kuralın modellerini değiştirir |
 | `lib/rule-text.ts` | Kuralların ekrandaki adı ve açıklaması |
+| `lib/moderation-blocks.ts` | Engellenen istekleri servisten okur |
 | `lib/moderation-topics.ts` | Denetim konularını servisten okur |
 | `lib/moderation-text.ts` | Kanalların, konuların ve kademelerin ekrandaki adı |
 | `lib/reports.ts` | Şikâyetleri ve sayılarını servisten okur, nedenlerin adlarını tutar |

@@ -72,15 +72,17 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
         today={today}
         chosen={chosen}
         kept={tab}
-        choice={
+        choices={
           topics
-            ? {
-                name: "konu",
-                label: "Konu",
-                all: "Bütün konular",
-                value: topic?.key,
-                options: topics,
-              }
+            ? [
+                {
+                  name: "konu",
+                  label: "Konu",
+                  all: "Bütün konular",
+                  value: topic?.key,
+                  options: topics,
+                },
+              ]
             : undefined
         }
       />

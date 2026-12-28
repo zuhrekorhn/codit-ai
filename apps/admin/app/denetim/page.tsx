@@ -3,11 +3,16 @@ import { Entrance } from "@/app/entrance";
 import { LoadFailed } from "@/components/load-failed";
 import { ModerationTopics } from "@/components/moderation-topics";
 import { Panel } from "@/components/panel";
+import { Tabs } from "@/components/tabs";
 import { loadAdmin } from "@/lib/admin";
-import { type Channel, CHANNEL_TEXT, MODERATION_HREF } from "@/lib/moderation-text";
+import {
+  type Channel,
+  CHANNEL_TEXT,
+  MODERATION_HREF,
+  MODERATION_TABS,
+  MODERATION_TITLE as TITLE,
+} from "@/lib/moderation-text";
 import { loadModerationTopics } from "@/lib/moderation-topics";
-
-const TITLE = "İçerik denetimi";
 
 const CHANNELS: { channel: Channel; note: string }[] = [
   {
@@ -41,6 +46,7 @@ export default async function Page() {
       title={TITLE}
       description="Kullanıcının isteği modele gitmeden önce bu konulara bakılır."
     >
+      <Tabs name="İçerik denetimi" current={MODERATION_HREF} items={MODERATION_TABS} />
       <div className="max-w-3xl text-sm text-muted-foreground">
         <p>
           Denetim servisi her isteğe konu başına 0 ile 1 arasında bir puan verir. Puan eşiğe
