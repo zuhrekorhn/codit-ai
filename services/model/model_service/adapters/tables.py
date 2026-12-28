@@ -522,9 +522,11 @@ moderation_blocks = Table(
     Column("topic", Text, nullable=False),
     Column("level", Text, nullable=False),
     Column("score", Numeric(4, 3), nullable=False),
+    Column("threshold", Numeric(3, 2), nullable=False),
     Column("provider_version", Text, nullable=False),
     Column("blocked_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
     CheckConstraint("score >= 0 AND score <= 1", name="score"),
+    CheckConstraint("threshold > 0 AND threshold <= 1", name="threshold"),
     # Panelde "bu hafta hangi konularda kaç istek engellendi" sorusu bu sırayla sorulacak.
     Index("ix_tbl_moderation_blocks_blocked_at", "blocked_at", "channel", "topic"),
 )

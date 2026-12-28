@@ -51,6 +51,7 @@ from model_service.api.admin_eval_readings import admin_eval_readings_router
 from model_service.api.admin_eval_runs import admin_eval_runs_router, admin_eval_sets_router
 from model_service.api.admin_known_models import admin_known_models_router
 from model_service.api.admin_models import admin_models_router
+from model_service.api.admin_moderation_blocks import admin_moderation_blocks_router
 from model_service.api.admin_moderation_topics import admin_moderation_topics_router
 from model_service.api.admin_price_changes import admin_price_changes_router
 from model_service.api.admin_prices import admin_prices_router
@@ -70,6 +71,7 @@ from model_service.api.internal_moderation import internal_moderation_router
 from model_service.api.media import media_router
 from model_service.api.models import models_router
 from model_service.application.browse_models import BrowseModels
+from model_service.application.browse_moderation_blocks import BrowseModerationBlocks
 from model_service.application.cancel_completion import CancelCompletion
 from model_service.application.check_moderation import CheckModeration
 from model_service.application.choose_key import KeyChooser
@@ -258,9 +260,11 @@ def create_app(
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))
     moderation_topics = SqlModerationTopics(engine)
     app.include_router(admin_moderation_topics_router(ManageModerationTopics(moderation_topics)))
+    moderation_blocks = SqlModerationBlocks(engine)
+    app.include_router(admin_moderation_blocks_router(BrowseModerationBlocks(moderation_blocks)))
     app.include_router(
         internal_moderation_router(
-            CheckModeration(moderation_topics, moderation, SqlModerationBlocks(engine))
+            CheckModeration(moderation_topics, moderation, moderation_blocks)
         )
     )
     managed_prompts = SqlManagedPrompts(engine)
