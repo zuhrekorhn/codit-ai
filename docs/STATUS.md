@@ -1,8 +1,8 @@
 # STATUS
 
-Güncelleme: 2026-12-27
+Güncelleme: 2026-12-28
 Durum: Yol haritasındaki çalışma sırasının ilk beş adımı bitti. 6. adımda yalnızca dışarıdan bir şey bekleyen üç iş kaldı (#334, #349, #903). #754'ün kodu bitti, gerçek anahtarla denemesi kaldı. #239 da bitti. 7. adıma başladım, ayrıntısı [Sıradaki adım](#sıradaki-adım) bölümünde.
-Sprint 3 (21–27 Aralık)
+Sprint 4 (28 Aralık – 3 Ocak)
 Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ## Son yapılanlar
@@ -499,6 +499,13 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Yüklenen görselin içerik denetimini yazdım (#1017). `media-jobs` artık görseli, dosyayı depoya yazmadan önce `model`'in denetim ucuna soruyor. Denetimi saatlik sınırdan sonra, şifrelemeden önce koydum: sınırdan sonra olması sınırı aşan birinin sınırsız denetim çağrısı yaptırmasını engelliyor, şifrelemeden önce olması da engellenen görselin depoya hiç yazılmamasını sağlıyor. Denetime temizlenmiş görsel gidiyor, yani sağlayıcıya kullanıcının konum bilgisi gitmiyor. Denetimden geçmeyen görsel 422 `content_blocked`, denetlenemeyen görsel 503 `moderation_unavailable` alıyor; ikisinin de Türkçe metnini yazdım. Kesintide görseli reddediyorum, oysa `chat` aynı durumda mesajın metnini geçiriyor. Bu farkı bilerek bıraktım: denetimin kendi arızası yüzünden kimsenin sohbetini durdurmak istemiyorum, ama görsel isteği çok daha seyrek geliyor ve duran bir yükleme duran bir sohbetten daha az zarar veriyor. Denetim için ayrı bir `ServiceClient` açtım, yoksa denetimin hataları görsel fiyatını okuyan çağrının devre kesicisini de açardı. Kararda yalnızca `is_allowed` ve `topic` alanlarına bakıyorum: `checked_topics` boş gelince bunu kesinti sayamam, çünkü yönetici görsel kanalındaki konuları kapatırsa `model` hiç çağrı yapmadan "serbest" diyor ve listeyi boş döndürüyor.
 - Sağlayıcının denetim ucunda `model.yaml`'daki iki açıklamayı düzelttim. "Bir istekte metin ve görseller birlikte gelebilir, hepsi tek çağrıda denetlenir" yazıyordu, oysa her çağrı tek kanalı denetliyor. Kesintinin `checked_topics`'in boş gelmesinden anlaşıldığı da yazıyordu, oysa o liste yönetici konuları kapattığında da boş geliyor; kesintiyi `topic`'in boş olması söylüyor.
 - Panel tarafı için üç iş açtım: engellenen istekleri listeleyen yönetici ucu (#1019), denetim ayarları sayfası (#1020) ve engellenen istekler listesi (#1021). Ayarları gösteren bir sayfa da yoktu, yani yönetici hangi konunun açık olduğunu ve hangi eşikle çalıştığını hiç göremiyordu.
+- Engellenen istekleri listeleyen yönetici ucunu yazdım (#1019, PR #1022). `GET /v1/admin/moderation-blocks` sayfalı geliyor, kanala, konuya ve güne göre süzülüyor. Yazarken bir eksik buldum: satırda puan vardı ama o anki eşik yoktu. Kademenin eşiği migration'la değişebildiği için eski bir puanın eşiğe ne kadar yakın olduğu sonradan bulunamazdı. Eşiği satırın kendisine ekledim. Görsel kanalındaki şiddet eşiğinin kaynağını da düzelttim, elle seçtiğim halde kayıtta "metin ölçümünden kopyalandı" yazıyordu.
+- Panele İçerik denetimi sayfasını ekledim (#1026 ve #1020, PR #1027 ve #1029). Yazılan metin ile yüklenen görselin konuları ayrı duruyor. Yönetici her konunun açık olup olmadığını, eşiğini ve ölçümde kaç örnek yakaladığını görüyor, konuyu açıp kapatabiliyor, hassasiyetini seçebiliyor. Kademelerinin eşiği aynı olan konularda hassasiyet düğmesi çıkmıyor, çünkü seçim hiçbir şeyi değiştirmezdi. Bugünkü eşiklerle bu düğme yalnızca nefret söyleminde var. Çocukların istismarının düğmesi kilitli duruyor. Denetim servisinin görselde bakmadığı iki konuda "Bu kanalda kontrol edilemiyor" yazıyor.
+- Denetim ayarının değişikliği İşlem geçmişinde artık Türkçe yazıyor (#1025, PR #1030). Panel bu işlemi tanımıyordu, açma kapama alanı da "Yeni üyeye veriliyor" diye görünüyordu.
+- Panele Engellenen istekler sekmesini ekledim (#1021, PR #1031). Satırda puan ile o anki eşik yan yana duruyor. Boş liste hiçbir isteğin takılmadığını kanıtlamıyor, sayfa bunu da söylüyor.
+- Kendine zarar verme konusunda engellenen görselde de ALO 183'ün numarasını göstermeye başladım (#1028, PR #1032). Mesajda çıkıyordu, görselde çıkmıyordu.
+- Denetimi yerelde baştan sona denerken bir kurulum tuzağı buldum. LiteLLM anahtarının izinlerini `litellm-keys` adımı yazıyor ve bu adım yalnızca elle çalışıyor. İzin listesine denetim ucu eklendikten sonra adımı çalıştırmamıştım, bu yüzden LiteLLM 403 dönüyordu ve bütün metinler denetlenmeden geçiyordu. Adımı çalıştırınca düzeldi, iki uygunsuz mesaj modele gitmeden durdu. Uyarıyı `infra/README.md` dosyasına yazdım, sunucu kurulumunda da bu adımı unutmamalıyım (#998).
+
 ## Sıradaki adım
 
 26 Aralık'ta çalışma biçimimi değiştirdim. Claude, Gemini, DeepSeek ve ikinci OpenAI anahtarı proje bitmeden gelmeyecek. Bu yüzden anahtar beklemiyorum. Kodu sahte sağlayıcıyla yazıp deniyorum, gerçek anahtar isteyen denemeleri ayrı bir listede tutuyorum. Anahtar sonradan panelden eklenecek. Yol haritasının yedi adımı aynı kalıyor.
@@ -509,7 +516,7 @@ Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gel
 
 Sunucudan önce yerelde yapacaklarım şu sırayla:
 
-1. **İçerik denetimi (#368).** Şu an bunu yapıyorum. Kontrol servisini ölçtüm, planı incelettim, altı PR'a böldüm. Soru seti, ölçüm çalıştırıcısı, ayarların tabloları, okuma ve değiştirme uçları, denetim kararını veren uç, engellenen isteğin kaydı, kullanıcının gördüğü metinler, metin yolu ve yüklenen görselin denetimi bitti. Plan dışında bir PR daha girdi: görsel kanalında şiddet eşlemesinin düzeltilmesi. Panel tarafı kaldı, onu üçe böldüm: engellenen istekleri listeleyen yönetici ucu (#1019), denetim ayarları sayfası (#1020) ve engellenen istekler listesi (#1021). Görsel eşiklerinin ölçümü ondan sonra.
+1. **İçerik denetimi (#368).** Son parçalarındayım. Kontrol servisini ölçtüm, planı incelettim, altı PR'a böldüm. Soru seti, ölçüm çalıştırıcısı, ayarların tabloları, okuma ve değiştirme uçları, denetim kararını veren uç, engellenen isteğin kaydı, kullanıcının gördüğü metinler, metin yolu ve yüklenen görselin denetimi bitti. Plan dışında bir PR daha girdi: görsel kanalında şiddet eşlemesinin düzeltilmesi. Panel tarafı da bitti: ayarlar sayfası, engellenen istekler listesi ve İşlem geçmişindeki kayıt. Şimdi engel kayıtlarının ne kadar saklanacağına karar vereceğim, sonra görsel eşiklerini ölçeceğim. İtiraz adresi alan adını bekliyor.
 2. **Üyelik ve misafir sınırlarını panelden ayarlamak (#997).** Üyeliği herkese ya da yalnızca şirket e-postalarına açmak, misafirin yazmasını açıp kapatmak, günlük sınırlar ve mesaj uzunluğu. Bir üyenin aynı anda kaç cevap üretebileceği (#966) de bu işin içinde.
 3. **Yöneticiler için iki adımlı giriş (#306).** Panel internete açılmadan bitecek.
 4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de yerelde yazılabildiği için öne aldım.
@@ -546,6 +553,8 @@ Sunucu gelince yapacaklarım: kurulum ve HTTPS (#326), ana anahtarın kasaya ta�
 
 Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi servise koyacağıma henüz tam karar vermedim. Yanlarında önerim ve kararı vereceğim faz yazıyor.
 
+- **Engel kayıtlarının saklama süresi (#368).** `tbl_moderation_blocks` satırları şimdilik hiç silinmiyor. 90 gün ile 1 yıl arasında seçeceğim, sonra silme işini `model-worker`'a ekleyeceğim. Çocukların istismarı kayıtları için ayrı bir yükümlülük olup olmadığını avukata soracağım (#19).
+- **Kendine zarar verme niyetinin engellenmesi (#368).** Bugün yöntem soran da niyetini anlatan da engelleniyor ve ikisi de ALO 183'ün numarasını görüyor. Niyetini anlatan kişinin sohbete devam edip edemeyeceğine karar vereceğim.
 - **E-posta bildirimleri.** Abonelik bitiyor, ödeme alınamadı, fatura ve kampanya gibi e-postaları kimin göndereceği belli değil. Keycloak yalnızca kendi e-postalarını atıyor. Önerim `account`, çünkü kullanıcıyı ve pazarlama onayını o biliyor. Kararı Faz 9'da vereceğim (#53).
 - **Bir üyenin günlük genel sınırdan alabileceği pay.** Önerim en fazla dörtte biri. Bunu panel sınırlarıyla birlikte yazacağım (#997), değeri panelden değişecek (#966).
 - **Engellenen üyenin hakları.** Engellenen kişi giriş yapamadığı için hesabını silemiyor. Ona yazabileceği adresi alan adı belli olunca ekleyeceğim (#368). Engellenen abonenin ücretinin ne olacağına da ödeme tablolarıyla birlikte karar vereceğim (#359).

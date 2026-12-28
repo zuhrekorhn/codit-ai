@@ -677,6 +677,8 @@ docker compose --profile llm up -d --force-recreate --no-deps litellm-keys
 
 Bir servis LiteLLM'den `401` alıyorsa önce bu adımın çıktısına bakılır: `docker compose --profile llm logs litellm-keys`.
 
+Anahtarların hangi uçlara gidebildiği `infra/litellm/keys.py` dosyasında yazıyor. Bu liste değişince de adımı yeniden çalıştırmak gerekir, yoksa servis yeni uçtan `403` alır. İçerik denetiminde bunu fark etmek zordur: denetim cevap vermeyince metin denetlenmeden geçer, yalnızca `model`'in logunda `moderation.unavailable` satırı görünür.
+
 Veritabanına mesaj yazılmadığını ve anahtarın şifreli durduğunu şu komut dener. LiteLLM'in sürümünü değiştirince bunu da çalıştırırım:
 
 ```
