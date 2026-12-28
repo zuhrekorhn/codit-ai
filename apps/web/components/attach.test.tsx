@@ -113,6 +113,25 @@ test("yükleme sürerken Gönder kapalıdır ve nedeni yazar", async () => {
   expect(screen.getByText("Görsel yükleniyor, bitince gönderebilirsin.")).toBeDefined();
 });
 
+test("kendine zarar konusunda engellenen görselin altında destek hattı çıkar", async () => {
+  upload = () => Response.json({ code: "content_blocked_self_harm" }, { status: 422 });
+  open();
+  await pick(photo());
+
+  expect((await screen.findByRole("alert")).textContent).toMatch("Bu görseli ekleyemedim");
+  const line = screen.getByRole("link", { name: /ALO 183/ });
+  expect(line.getAttribute("href")).toBe("tel:183");
+});
+
+test("başka bir konuda engellenen görselde destek hattı çıkmaz", async () => {
+  upload = () => Response.json({ code: "content_blocked" }, { status: 422 });
+  open();
+  await pick(photo());
+
+  expect((await screen.findByRole("alert")).textContent).toMatch("Başka bir görsel dene");
+  expect(screen.queryByRole("link", { name: /ALO 183/ })).toBeNull();
+});
+
 test("yüklenemeyen görsel kaldırılınca mesaj gönderilebilir", async () => {
   upload = () => Response.json({ code: "unreadable_image" }, { status: 422 });
   open();

@@ -18,6 +18,7 @@ from media_jobs_service.domain.uploaded_image import MAX_UPLOAD_BYTES, ImageReje
 from media_jobs_service.ports.moderation import (
     ModerationBlockedError,
     ModerationUnavailableError,
+    SelfHarmBlockedError,
 )
 from media_jobs_service.ports.unavailable import UnavailableError
 
@@ -71,8 +72,9 @@ def uploads_router(upload: UploadFile, required_consents: frozenset[str]) -> API
 
 # application'ın hataları ve sözleşmedeki karşılıkları. Sıra önemli: ilk uyan sınıf kazanır.
 _PROBLEMS: tuple[tuple[type[Exception], int, str], ...] = (
-    # Hangi konuya takıldığı dönmüyor. Yüklemenin hata satırı tek cümle gösteriyor, konuya göre
-    # değişen metinler mesaj yolunda duruyor (#368).
+    # Hangi konuya takıldığı dönmüyor (#368). Tek istisna kendine zarar verme: arayüz orada
+    # destek hattının numarasını da gösteriyor, mesaj yolundaki gibi.
+    (SelfHarmBlockedError, 422, "content_blocked_self_harm"),
     (ModerationBlockedError, 422, "content_blocked"),
     (ModerationUnavailableError, 503, "moderation_unavailable"),
     (TooManyUploadsError, 429, "too_many_uploads"),

@@ -558,15 +558,25 @@ NO_TOPICS: dict[str, Any] = {
 }
 
 
+@pytest.mark.parametrize(
+    ("topic", "code"),
+    [("violence", "content_blocked"), ("self_harm", "content_blocked_self_harm")],
+)
 async def test_denetimden_gecmeyen_gorsel_kaydedilmez(
-    engine: AsyncEngine, keys: list[str], connect: Connect, services: _Services, storage: Storage
+    engine: AsyncEngine,
+    keys: list[str],
+    connect: Connect,
+    services: _Services,
+    storage: Storage,
+    topic: str,
+    code: str,
 ) -> None:
-    services.decision = (200, BLOCKED)
+    services.decision = (200, BLOCKED | {"topic": topic})
 
     async with connect(MEMBER) as client:
         response = await _upload(client, keys, png())
 
-    assert (response.status_code, response.json()["code"]) == (422, "content_blocked")
+    assert (response.status_code, response.json()["code"]) == (422, code)
     assert await _count(engine) == 0
     # Depoya da yazılmamış olmalı: denetim şifrelemeden önce çalışıyor.
     listed = storage.client.list_objects_v2(Bucket=storage.bucket, Prefix=f"{WORKSPACE}/")

@@ -9,14 +9,7 @@ import { withoutCitations } from "@codit/markdown/citations";
 import { isSpendingCode } from "@/lib/credits";
 import { keepDraft } from "@/lib/draft";
 import { DEFAULT_IMAGE, useImageEstimates } from "@/lib/image-options";
-import {
-  HELP_LINE,
-  HELP_LINE_NUMBER,
-  HELP_TEXT,
-  modelFailedText,
-  rejectedText,
-  searchFailedText,
-} from "@/lib/problem-text";
+import { modelFailedText, rejectedText, searchFailedText } from "@/lib/problem-text";
 import { isSuccessful, type Turn } from "@/lib/turns";
 import { IMAGE_TYPES } from "@/lib/shrink-image";
 import { type ChatEvents, type SavedChat, useChat } from "@/lib/use-chat";
@@ -28,6 +21,7 @@ import { useOlderMessages } from "@/lib/use-older-messages";
 import { useImageSupport } from "@/lib/use-models";
 import { useSearchSupport } from "@/lib/use-search-choice";
 
+import { HelpLine } from "./help-line";
 import { AttachmentTray } from "./attachment-tray";
 import { Composer, isTouchScreen } from "./composer";
 import { ContextRing } from "./context-ring";
@@ -419,26 +413,6 @@ function Rejected({ code, isGuest, isImage }: RejectedProps) {
       </p>
       {code === "content_blocked_self_harm" && <HelpLine />}
     </>
-  );
-}
-
-// Kendine zarar verme konusunda engellenen isteğin ardından gösterilir (#368). Hata metninin kırmızı
-// alarm paragrafından ayrı duruyor: aynı paragrafa konsa ton sertleşir ve ekran okuyucu üst üste iki
-// kez kesinti yapardı. Numara hem okunur metin hem bağlantı, çünkü masaüstünde tel: bağlantısı çoğu
-// kullanıcıda bir şey açmaz.
-function HelpLine() {
-  return (
-    <p role="status" className="mb-2 px-2 text-sm text-muted-foreground">
-      {HELP_LINE}:{" "}
-      <a
-        href={`tel:${HELP_LINE_NUMBER}`}
-        aria-label={`${HELP_LINE}, ${HELP_LINE_NUMBER}`}
-        className="font-medium underline underline-offset-4"
-      >
-        {HELP_LINE_NUMBER}
-      </a>
-      . {HELP_TEXT}
-    </p>
   );
 }
 

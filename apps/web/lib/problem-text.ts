@@ -83,6 +83,8 @@ const UPLOAD_FAILED: Record<string, string> = {
   // Mesaj yolundaki gibi hangi konuya takıldığını söylemiyoruz (#368). Burada "isteği değiştirip
   // yeniden dene" de demiyoruz, çünkü değiştirilecek bir metin yok, görselin kendisi duruyor.
   content_blocked: "Bu görseli ekleyemedim, otomatik bir denetim durdurdu. Başka bir görsel dene.",
+  // Yardım bilgisini bileşen ekliyor.
+  content_blocked_self_harm: "Bu görseli ekleyemedim, otomatik bir denetim durdurdu.",
   moderation_unavailable:
     "Görseli şu an denetleyemedim, bu yüzden ekleyemedim. Biraz sonra yeniden dene.",
 };

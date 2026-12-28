@@ -4,6 +4,8 @@ import { LoaderCircle, TriangleAlert, X } from "lucide-react";
 import { uploadFailedText } from "@/lib/problem-text";
 import { type Attachment, MAX_IMAGES } from "@/lib/use-attachments";
 
+import { HelpLine } from "./help-line";
+
 type Props = {
   items: Attachment[];
   isOverLimit: boolean;
@@ -54,6 +56,8 @@ export function AttachmentTray({ items, isOverLimit, isUploading, onRemove }: Pr
           {uploadFailedText(errorCode)}
         </p>
       )}
+      {/* Satırda yalnızca ilk hata yazar, numara ise hangi görselde olursa olsun çıkar. */}
+      {items.some((item) => item.errorCode === "content_blocked_self_harm") && <HelpLine />}
       {isOverLimit && (
         <p role="alert" className="text-xs text-destructive">
           Bir mesaja en fazla {MAX_IMAGES} görsel ekleyebilirsin.
