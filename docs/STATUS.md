@@ -567,6 +567,7 @@ Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi ser
 Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
 
 - **Kendine zarar verme niyetinin engellenmesi (28 Aralık, #368).** Niyetini anlatan kişi de yöntem soran gibi engellenmeye devam edecek ve ALO 183'ün numarasını görecek. Sohbet modelinin böyle bir mesaja nasıl cevap verdiğini henüz ölçmedim. Ölçünce bu karara yeniden bakacağım.
+- **Engellenen görselde yardım numarası (28 Aralık, #368).** Kendine zarar verme konusunda engellenen görselde de ALO 183'ün numarası çıkacak. Yanlışlıkla engellenen birinin numarayı görmesinin zararı küçük.
 - **E-posta doğrulama (27 Aralık, #329).** Doğrulama açılacak. Hoş geldin kredisi doğrulamadan sonra verilecek.
 - **İçerik denetimi (27 Aralık, #368).** Metin ve görselde neyin engelleneceğini panelden ayrı ayrı yöneteceğim, her konunun hassasiyetini seçeceğim. Çocukların cinsel istismarı hep engelli kalacak. Başlangıçta cinsel görseller, zarar verme tarifleri ve kendine zarar verme yöntemleri engelli olacak, sonuncusunda yardım bilgisi de gösterilecek. Sağlık, tarih, haber, hukuk ve kurgu engellenmeyecek. Serbest metinle kural ekleme ilk sürümde olmayacak.
 - **Misafirin şikâyeti (27 Aralık).** Misafir cevabı şikâyet edemeyecek, bugünkü gibi kalacak.
