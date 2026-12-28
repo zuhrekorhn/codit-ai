@@ -72,17 +72,17 @@ Bir adımın işlerinin tam listesi ve durumu aşağıda, [şu an buradayız](#�
 
 **Hedef: şirket içi kullanıma tam teslim.** Halka açık yayın bundan sonra gelecek. Avukat ve POS cevapları teslimi bekletmiyor, onları bekleyen işleri rafa aldım.
 
-7. adımdayım, sunucudan önceki işlerin ikincisindeyim: içerik denetimi (#368). Teslime kalan işler aşağıdaki "7. adım: sunucudan önce" ve "8. adım: sunucuda" bölümlerinde, yapılış sırasıyla duruyor.
+7. adımdayım, sunucudan önceki işlerin üçüncüsündeyim: üyelik ve misafir sınırlarını panelden ayarlamak (#997). Teslime kalan işler aşağıdaki "7. adım: sunucudan önce" ve "8. adım: sunucuda" bölümlerinde, yapılış sırasıyla duruyor.
 
 ### 7. adım: sunucudan önce
 
-Sunucu gelmeden yerelde bitirebileceğim işler. **9 işten 1'i bitti, 1'i sürüyor, 7'si bekliyor.** Yedinci iş bitince sistem teslim edilebilir olacak. Sekizinci ve dokuzuncu işler satışla ilgili, teslimi bekletmiyorlar.
+Sunucu gelmeden yerelde bitirebileceğim işler. **9 işten 1'i bitti, 2'si sürüyor, 6'sı bekliyor.** Yedinci iş bitince sistem teslim edilebilir olacak. Sekizinci ve dokuzuncu işler satışla ilgili, teslimi bekletmiyorlar.
 
 | Sıra | İş | Durum |
 |---|---|---|
 | 1 | #329 E-posta doğrulama ve hoş geldin kredisinin sırası | ✅ Bitti (#991, #992, #993). Gerçek e-posta sağlayıcısı 8. adımda |
-| 2 | #368 İçerik denetimi ve panel ayarları | 🔄 Sürüyor. Ölçümü, denetim çağrısı, site metinleri ve panel ekranları bitti. Görsel eşiklerinin ölçümü kaldı. Engel kayıtlarının saklama süresi avukatı bekliyor (#19), itiraz adresi rafta |
-| 3 | #997 Üyelik ve misafir sınırlarını panelden ayarlamak | ⬜ Bekliyor. #966 da bu işin içinde |
+| 2 | #368 İçerik denetimi ve panel ayarları | 🔄 Yazacağım kod bitti. Görsel eşikleri şimdilik ölçülmeden kalıyor. Engel kayıtlarının saklama süresi avukatı bekliyor (#19), itiraz adresi rafta |
+| 3 | #997 Üyelik ve misafir sınırlarını panelden ayarlamak | 🔄 Sürüyor. #966 da bu işin içinde |
 | 4 | #306 Yöneticiler için iki adımlı giriş | ⬜ Bekliyor |
 | 5 | #305 Yöneticiler sayfası ve #341 Sistem sağlığı sayfası | ⬜ Bekliyor. İkisi de yerelde yazılabiliyor, bu yüzden öne aldım |
 | 6 | #369 Servisler için daha az yetkili ikinci veritabanı kullanıcısı | ⬜ Bekliyor. Issue'nun kasa kısmı 8. adımda |
@@ -112,7 +112,7 @@ Bu işler şirket içi teslimi bekletmiyor. Halka açılmaya karar verilince sı
 
 **Ödeme.** Test POS'u (#360), e-Arşiv faturası (#363), canlı POS (#366), #362'nin iade kısmı, #364'ün günlük mutabakat kısmı ve #365'in kampanya e-postaları.
 
-**İçerik denetimi.** Engellenen isteğin kaydında kişi ve çalışma alanı yok (#368), çünkü konu ile puanı bir kişiye bağlamak özel nitelikli kişisel veri saklamak olurdu. Bu yüzden "şu çalışma alanı sürekli engelleniyor" sorusunu cevaplayamıyoruz ve yanlış engellendiğini söyleyen birinin isteğini sonradan inceleyemiyoruz. Tekrarlayan ihlalin üye engellemeyi (#974) beslemesi gerekirse kaydı olayla `usage` servisine göndermek gerekecek. 28 Aralık'ta böyle bırakmaya karar verdim. Yüklenen görselin eşikleri de ölçülmedi. Cinsellik ve kendine zarar verme konularında metin ölçümünden kopyaladım, çünkü o konular görselde de aynı kategorilere bakıyor. Şiddette kopyalayamadım: sağlayıcı `illicit` kategorilerini yalnızca metne uyguluyor, görselde şiddeti `violence` kategorileri veriyor. Bunu 28 Aralık'ta fark ettim, o güne kadar şiddet konusu görsel kanalında panelde açık görünüyor ama hiçbir görseli engellemiyordu. Eşlemeyi kanal başına ayırdım ve görsel eşiğini temkinli seçtim (0,70), yani masum bir fotoğrafı engellemektense şiddet içeren bir görseli kaçırmayı seçtim. Görseli gerçekten ölçmek ayrı bir iş.
+**İçerik denetimi.** Engellenen isteğin kaydında kişi ve çalışma alanı yok (#368), çünkü konu ile puanı bir kişiye bağlamak özel nitelikli kişisel veri saklamak olurdu. Bu yüzden "şu çalışma alanı sürekli engelleniyor" sorusunu cevaplayamıyoruz ve yanlış engellendiğini söyleyen birinin isteğini sonradan inceleyemiyoruz. Tekrarlayan ihlalin üye engellemeyi (#974) beslemesi gerekirse kaydı olayla `usage` servisine göndermek gerekecek. 28 Aralık'ta böyle bırakmaya karar verdim. Yüklenen görselin eşikleri de ölçülmedi. Cinsellik ve kendine zarar verme konularında metin ölçümünden kopyaladım, çünkü o konular görselde de aynı kategorilere bakıyor. Şiddette kopyalayamadım: sağlayıcı `illicit` kategorilerini yalnızca metne uyguluyor, görselde şiddeti `violence` kategorileri veriyor. Bunu 28 Aralık'ta fark ettim, o güne kadar şiddet konusu görsel kanalında panelde açık görünüyor ama hiçbir görseli engellemiyordu. Eşlemeyi kanal başına ayırdım ve görsel eşiğini temkinli seçtim (0,70), yani masum bir fotoğrafı engellemektense şiddet içeren bir görseli kaçırmayı seçtim. Görseli gerçekten ölçmek ayrı bir iş, 28 Aralık'ta şimdilik ölçmemeye karar verdim.
 
 Yüklenen görselde çocukların istismarına ve nefret söylemine sağlayıcı hiç bakmıyor, o iki konu o kanalda hiçbir zaman denetlenmiyor. Bu geçici bir kesinti değil. Kendi yazacağım bir sınıflandırıcı bu işi çözmez, çünkü bu tarama hash eşlemesiyle yapılıyor. Yola çıkmadan önce ya üçüncü taraf bir tarama bağlayacağım ya da görsel yüklemeyi sınırlayacağım. Buna karar vermeden dışarıdan kullanıcı almayacağım. Reddedilen görseli hiç saklamıyorum, bu kararın gerekçesi de burada: içeriğini bilmediğim, denetime takılmış bir dosyayı bilerek saklamak hem bu riski hem de özel nitelikli veri saklama riskini üstlenmek olurdu. İtiraz kanalı, sözleşmedeki yasak içerik başlığı ve aydınlatma metnindeki denetim aktarımı #367'de duruyor. Engellenen isteklerin panel ekranı olmadan yanlış engellemeyi göremiyorum, şirket içi dönem bunu ölçmek için en iyi fırsat. Eşlemede üç yer geniş duruyor: `violence` içindeki çıplak `illicit` yasa dışı olan her tavsiyeyi, `hate` içindeki çıplak `harassment` sert yazılmış her şikâyet mektubunu, `self_harm` içindeki `self_harm_intent` de niyet cümlelerini kapsıyor.
 

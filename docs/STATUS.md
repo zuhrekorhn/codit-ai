@@ -516,8 +516,8 @@ Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gel
 
 Sunucudan önce yerelde yapacaklarım şu sırayla:
 
-1. **İçerik denetimi (#368).** Son parçalarındayım. Kontrol servisini ölçtüm, planı incelettim, altı PR'a böldüm. Soru seti, ölçüm çalıştırıcısı, ayarların tabloları, okuma ve değiştirme uçları, denetim kararını veren uç, engellenen isteğin kaydı, kullanıcının gördüğü metinler, metin yolu ve yüklenen görselin denetimi bitti. Plan dışında bir PR daha girdi: görsel kanalında şiddet eşlemesinin düzeltilmesi. Panel tarafı da bitti: ayarlar sayfası, engellenen istekler listesi ve İşlem geçmişindeki kayıt. Geriye görsel eşiklerinin ölçümü kaldı. Engel kayıtlarının saklama süresi avukatın cevabını (#19), itiraz adresi de alan adını bekliyor.
-2. **Üyelik ve misafir sınırlarını panelden ayarlamak (#997).** Üyeliği herkese ya da yalnızca şirket e-postalarına açmak, misafirin yazmasını açıp kapatmak, günlük sınırlar ve mesaj uzunluğu. Bir üyenin aynı anda kaç cevap üretebileceği (#966) de bu işin içinde.
+1. **İçerik denetimi (#368).** Yazacağım kod bitti. Kontrol servisini ölçtüm, planı incelettim, altı PR'a böldüm. Soru seti, ölçüm çalıştırıcısı, ayarların tabloları, okuma ve değiştirme uçları, denetim kararını veren uç, engellenen isteğin kaydı, kullanıcının gördüğü metinler, metin yolu ve yüklenen görselin denetimi bitti. Plan dışında bir PR daha girdi: görsel kanalında şiddet eşlemesinin düzeltilmesi. Panel tarafı da bitti: ayarlar sayfası, engellenen istekler listesi ve İşlem geçmişindeki kayıt. Görsel eşiklerini şimdilik ölçmüyorum, bugünkü değerlerle kalıyorlar. Engel kayıtlarının saklama süresi avukatın cevabını (#19), itiraz adresi de alan adını bekliyor.
+2. **Üyelik ve misafir sınırlarını panelden ayarlamak (#997).** Şu an bunun planını çıkarıyorum. Üyeliği herkese ya da yalnızca şirket e-postalarına açmak, misafirin yazmasını açıp kapatmak, günlük sınırlar ve mesaj uzunluğu. Bir üyenin aynı anda kaç cevap üretebileceği (#966) de bu işin içinde.
 3. **Yöneticiler için iki adımlı giriş (#306).** Panel internete açılmadan bitecek.
 4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de yerelde yazılabildiği için öne aldım.
 5. **Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369).**
@@ -566,6 +566,7 @@ Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi ser
 
 Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
 
+- **Görsel eşikleri (28 Aralık, #368).** Yüklenen görselin eşiklerini şimdilik ölçmeyeceğim. Cinsellik ve kendine zarar vermede metinden kopyaladığım, şiddette elle seçtiğim değerler (0,70) kalacak. Halka açılmadan önce ölçüp ölçmeyeceğime yeniden bakacağım.
 - **Kendine zarar verme niyetinin engellenmesi (28 Aralık, #368).** Niyetini anlatan kişi de yöntem soran gibi engellenmeye devam edecek ve ALO 183'ün numarasını görecek. Sohbet modelinin böyle bir mesaja nasıl cevap verdiğini henüz ölçmedim. Ölçünce bu karara yeniden bakacağım.
 - **Engellenen görselde yardım numarası (28 Aralık, #368).** Kendine zarar verme konusunda engellenen görselde de ALO 183'ün numarası çıkacak. Yanlışlıkla engellenen birinin numarayı görmesinin zararı küçük.
 - **Reddedilen görsel ve saatlik sınır (28 Aralık, #368).** Denetimin reddettiği görsel saatteki 60 yüklemeden düşmeyecek, çünkü yanlışlıkla engellenen kişinin hakkı azalmasın istiyorum. Halka açılmadan önce reddedilen görsellere ayrı bir sınır koyacağım, işi `docs/ROADMAP.md` dosyasındaki açılış işlerine yazdım.
