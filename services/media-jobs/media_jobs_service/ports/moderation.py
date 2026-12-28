@@ -9,6 +9,13 @@ class ModerationBlockedError(Exception):
     """Görsel içerik kuralına takıldı (422 content_blocked)."""
 
 
+class SelfHarmBlockedError(ModerationBlockedError):
+    """Kendine zarar verme konusunda takıldı (422 content_blocked_self_harm).
+
+    Kullanıcıya konusu söylenen tek engel bu, çünkü yanında destek hattının numarası çıkıyor.
+    """
+
+
 class ModerationUnavailableError(Exception):
     """Denetim cevap vermedi, görsel denetlenemedi (503 moderation_unavailable).
 

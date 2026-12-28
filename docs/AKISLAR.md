@@ -354,7 +354,7 @@ Bu akışta Ayşe sıradan bir üye, isteği denetime takılıyor.
 
 **Hangi konuya takıldığı söylenmez.** Konuyu söylemek metni yumuşatıp eşiği deneyerek atlatmayı kolaylaştırırdı.
 
-**Kendine zarar verme konusunda:** Hata satırının altında, ayrı ve sakin bir satırda ALO 183 Sosyal Destek Hattı'nın numarası görünür. Cümle koşulludur ("Bu konu seninle ya da bir yakınınla ilgiliyse"), çünkü yanlışlıkla engellenen birine bir durum atfetmemek gerekir.
+**Kendine zarar verme konusunda:** Hata satırının altında, ayrı ve sakin bir satırda ALO 183 Sosyal Destek Hattı'nın numarası görünür. Cümle koşulludur ("Bu konu seninle ya da bir yakınınla ilgiliyse"), çünkü yanlışlıkla engellenen birine bir durum atfetmemek gerekir. Eklediği görsel bu konuda engellenirse numara görselin hata satırının altında da çıkar.
 
 **Misafirde:** Aynı akış işler, tek farkı ücretsiz hakkının düşmediğini okumasıdır. Denetim hak düşmeden önce çalışır.
 
