@@ -2,6 +2,13 @@
 import type { ModerationTopic } from "@codit/api-client";
 
 export const MODERATION_HREF = "/denetim";
+export const BLOCKS_HREF = "/denetim/engellenenler";
+export const MODERATION_TITLE = "İçerik denetimi";
+
+export const MODERATION_TABS = [
+  { href: MODERATION_HREF, name: "Ayarlar" },
+  { href: BLOCKS_HREF, name: "Engellenen istekler" },
+];
 
 export type Channel = ModerationTopic["channel"];
 export type Topic = ModerationTopic["topic"];
@@ -35,3 +42,17 @@ export const LEVEL_TEXT: Record<Level, string> = {
 const THRESHOLD = new Intl.NumberFormat("tr", { minimumFractionDigits: 2 });
 
 export const thresholdText = (value: number) => THRESHOLD.format(value);
+
+// Engellenen isteklerin süzgeçleri. key adreste durur, value serviste kullanılır.
+export const BLOCK_CHANNELS = [
+  { key: "metin", name: CHANNEL_TEXT.text, value: "text" },
+  { key: "gorsel", name: CHANNEL_TEXT.image_input, value: "image_input" },
+] as const satisfies { key: string; name: string; value: Channel }[];
+
+export const BLOCK_TOPICS = [
+  { key: "cinsellik", name: TOPIC_TEXT.sexual, value: "sexual" },
+  { key: "cocuk", name: TOPIC_TEXT.child_sexual, value: "child_sexual" },
+  { key: "siddet", name: TOPIC_TEXT.violence, value: "violence" },
+  { key: "kendine-zarar", name: TOPIC_TEXT.self_harm, value: "self_harm" },
+  { key: "nefret", name: TOPIC_TEXT.hate, value: "hate" },
+] as const satisfies { key: string; name: string; value: Topic }[];
