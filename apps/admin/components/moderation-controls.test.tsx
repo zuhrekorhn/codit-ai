@@ -41,11 +41,14 @@ test("kapatma onay ister ve yalnızca değişen alanı gönderir", async () => {
   await waitFor(() => expect(refresh).toHaveBeenCalled());
 });
 
-test("kendine zarar kapatılırken ALO 183 bilgisinin de kalkacağı yazar", () => {
-  show({ topic: "self_harm" });
-  fireEvent.click(screen.getByRole("switch"));
-  expect(dialog().textContent).toMatch(/ALO 183/);
-});
+test.each(["text", "image_input"] as const)(
+  "%s: kendine zarar kapatılırken ALO 183 uyarısı",
+  (channel) => {
+    show({ channel, topic: "self_harm" });
+    fireEvent.click(screen.getByRole("switch"));
+    expect(dialog().textContent).toMatch(/ALO 183/);
+  },
+);
 
 test("hassasiyet eşikleri görülerek seçilir", async () => {
   send.mockResolvedValue(Response.json(topic({ level: "medium" })));

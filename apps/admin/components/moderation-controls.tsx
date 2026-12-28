@@ -79,10 +79,10 @@ export function ModerationControls({ topic, canChooseLevel, lockedBy }: Props) {
   );
 }
 
-function switchNote({ is_enabled, channel, topic }: ModerationTopic) {
+function switchNote({ is_enabled, topic }: ModerationTopic) {
   if (!is_enabled) return "Açınca bu konuda eşiğe ulaşan yeni istekler durdurulur.";
   const off = "Kapatınca bu konudaki yeni istekler durdurulmadan modele gider.";
-  if (topic !== "self_harm" || channel !== "text") return off;
+  if (topic !== "self_harm") return off;
   return `${off} ALO 183 bilgisi yalnızca durdurulan istekte çıktığı için artık gösterilmez.`;
 }
 
