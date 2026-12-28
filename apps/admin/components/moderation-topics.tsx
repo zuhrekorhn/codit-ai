@@ -5,6 +5,7 @@ import { LEVEL_TEXT, thresholdText, TOPIC_TEXT } from "@/lib/moderation-text";
 import { dayText } from "@/lib/time-text";
 
 import { Card } from "./card";
+import { ModerationControls } from "./moderation-controls";
 import { Badge } from "./status-badge";
 
 type Props = { title: string; note: string; topics: ModerationTopic[] };
@@ -25,7 +26,7 @@ export function ModerationTopics({ title, note, topics }: Props) {
 
 function TopicRow({ topic }: { topic: ModerationTopic }) {
   const name = <h3 className="font-medium">{TOPIC_TEXT[topic.topic]}</h3>;
-  // Bakılmayan konu veritabanında açık durabilir. "Açık" yazsaydı konu korunuyor sanılırdı.
+  // Bakılmayan konu veritabanında açık durabilir. Düğme çizilseydi konu korunuyor sanılırdı.
   if (!topic.is_supported) {
     return (
       <Row>
@@ -42,13 +43,16 @@ function TopicRow({ topic }: { topic: ModerationTopic }) {
   const isFixed = topic.level === "fixed";
   // Eşikleri aynı olan kademeler arasında seçim yapmak hiçbir şeyi değiştirmez.
   const canChooseLevel = new Set(topic.levels.map(({ threshold }) => threshold)).size > 1;
+  const lockId = `${topic.channel}-${topic.topic}-kilit`;
   return (
     <Row>
       <div>
         {name}
         <Details topic={topic} showsLevel={canChooseLevel} />
         {isFixed && (
-          <p className="text-muted-foreground">Bu konu kapatılamaz ve hassasiyeti seçilemez.</p>
+          <p id={lockId} className="text-muted-foreground">
+            Bu konu kapatılamaz ve hassasiyeti seçilemez.
+          </p>
         )}
         {!isFixed && !canChooseLevel && (
           <p className="text-muted-foreground">
@@ -56,9 +60,11 @@ function TopicRow({ topic }: { topic: ModerationTopic }) {
           </p>
         )}
       </div>
-      <Badge tone={topic.is_enabled ? "success" : "muted"}>
-        {topic.is_enabled ? "Açık" : "Kapalı"}
-      </Badge>
+      <ModerationControls
+        topic={topic}
+        canChooseLevel={canChooseLevel}
+        lockedBy={isFixed ? lockId : undefined}
+      />
     </Row>
   );
 }

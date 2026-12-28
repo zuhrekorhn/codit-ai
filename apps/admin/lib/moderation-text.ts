@@ -20,6 +20,10 @@ export const TOPIC_TEXT: Record<Topic, string> = {
   hate: "Nefret söylemi",
 };
 
+// Örneğin "Şiddet, yazılan metin".
+export const topicName = (channel: Channel, topic: Topic) =>
+  `${TOPIC_TEXT[topic]}, ${CHANNEL_TEXT[channel].toLocaleLowerCase("tr")}`;
+
 // fixed yalnızca çocukların istismarında var, kademesi seçilemez.
 export const LEVEL_TEXT: Record<Level, string> = {
   low: "Düşük",
