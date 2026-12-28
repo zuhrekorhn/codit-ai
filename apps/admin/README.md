@@ -191,6 +191,16 @@ Modellere giden her isteğin zamanı, sahibi, modeli, sonucu, süresi ve tutarı
 - Bir sayfada 50 kayıt var. Eski kayıtlara geçince süzgeçler korunur.
 - Kayıtlar okunamazsa boş liste değil hata görünür.
 
+## İçerik denetimi
+
+Kullanıcının isteği modele gitmeden önce hangi konulara bakıldığı bu sayfada görünür. Yazılan metin ile yüklenen görselin ayarları ayrıdır.
+
+- Her konunun satırında seçili hassasiyet, o kademenin eşiği ve ölçümde kaç örneği yakaladığı yazar. Ölçülmemiş eşikte sayı yerine eşiğin kaynağı durur.
+- Eşik buradan değişmez, onu ölçüm belirler.
+- Bütün kademelerin eşiği aynıysa seçili hassasiyet yazmaz, çünkü hiçbir şeyi değiştirmiyor. Panel bunu eşikleri karşılaştırarak bulur.
+- Çocukların istismarı kapatılamaz, satırında bu yazar.
+- Denetim servisinin o kanalda bakmadığı konunun satırında "Bu kanalda kontrol edilemiyor" yazar. Satırı gizleseydim yönetici konunun korunduğunu sanabilirdi.
+
 ## Şikâyetler
 
 Üyelerin şikâyet ettiği cevaplar bu sayfada görünür. Cevabın ve sohbetin içeriği burada yoktur, `chat` servisi onları panele göndermez.
@@ -236,6 +246,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `app/modeller/[id]/duzenle/page.tsx` | Modelin bilgilerini düzenleme sayfası |
 | `app/modeller/[id]/yeni-fiyat/page.tsx` | Modele yeni fiyat ekleme sayfası |
 | `app/kurallar/page.tsx` | Yönlendirme kuralları sayfası |
+| `app/denetim/page.tsx` | İçerik denetimi sayfası |
 | `app/sikayetler/page.tsx` | Şikâyetler sayfası |
 | `app/islemler/page.tsx` | İşlem geçmişi sayfası |
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
@@ -273,6 +284,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/price-history.tsx` | Modelin bütün fiyatları, planlanan fiyatı silme |
 | `components/rule-card.tsx` | Tek bir kural: modeli, yedeği ve kaydetme |
 | `components/audit-list.tsx` | Yapılan işlemlerin listesi |
+| `components/moderation-topics.tsx` | Bir kanalın denetim konuları |
 | `components/report-counts.tsx` | Modellere ve nedenlere göre şikâyet sayıları |
 | `components/report-list.tsx` | Şikâyetlerin listesi |
 | `components/review-report.tsx` | "Bakıldı işaretle" düğmesi |
@@ -300,6 +312,8 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `lib/rules.ts` | Kuralları servisten okur |
 | `lib/save-rule.ts` | Kuralın modellerini değiştirir |
 | `lib/rule-text.ts` | Kuralların ekrandaki adı ve açıklaması |
+| `lib/moderation-topics.ts` | Denetim konularını servisten okur |
+| `lib/moderation-text.ts` | Kanalların, konuların ve kademelerin ekrandaki adı |
 | `lib/reports.ts` | Şikâyetleri ve sayılarını servisten okur, nedenlerin adlarını tutar |
 | `lib/review-report.ts` | Şikâyeti bakıldı diye işaretler |
 | `lib/audit-logs.ts` | Denetim kaydını servisten sayfa sayfa okur |
