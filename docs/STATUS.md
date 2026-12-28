@@ -554,7 +554,6 @@ Sunucu gelince yapacaklarım: kurulum ve HTTPS (#326), ana anahtarın kasaya ta�
 Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi servise koyacağıma henüz tam karar vermedim. Yanlarında önerim ve kararı vereceğim faz yazıyor.
 
 - **Engel kayıtlarının saklama süresi (#368).** `tbl_moderation_blocks` satırları şimdilik hiç silinmiyor. 90 gün ile 1 yıl arasında seçeceğim, sonra silme işini `model-worker`'a ekleyeceğim. Çocukların istismarı kayıtları için ayrı bir yükümlülük olup olmadığını avukata soracağım (#19).
-- **Kendine zarar verme niyetinin engellenmesi (#368).** Bugün yöntem soran da niyetini anlatan da engelleniyor ve ikisi de ALO 183'ün numarasını görüyor. Niyetini anlatan kişinin sohbete devam edip edemeyeceğine karar vereceğim.
 - **E-posta bildirimleri.** Abonelik bitiyor, ödeme alınamadı, fatura ve kampanya gibi e-postaları kimin göndereceği belli değil. Keycloak yalnızca kendi e-postalarını atıyor. Önerim `account`, çünkü kullanıcıyı ve pazarlama onayını o biliyor. Kararı Faz 9'da vereceğim (#53).
 - **Bir üyenin günlük genel sınırdan alabileceği pay.** Önerim en fazla dörtte biri. Bunu panel sınırlarıyla birlikte yazacağım (#997), değeri panelden değişecek (#966).
 - **Engellenen üyenin hakları.** Engellenen kişi giriş yapamadığı için hesabını silemiyor. Ona yazabileceği adresi alan adı belli olunca ekleyeceğim (#368). Engellenen abonenin ücretinin ne olacağına da ödeme tablolarıyla birlikte karar vereceğim (#359).
@@ -567,6 +566,7 @@ Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi ser
 
 Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
 
+- **Kendine zarar verme niyetinin engellenmesi (28 Aralık, #368).** Niyetini anlatan kişi de yöntem soran gibi engellenmeye devam edecek ve ALO 183'ün numarasını görecek. Sohbet modelinin böyle bir mesaja nasıl cevap verdiğini henüz ölçmedim. Ölçünce bu karara yeniden bakacağım.
 - **E-posta doğrulama (27 Aralık, #329).** Doğrulama açılacak. Hoş geldin kredisi doğrulamadan sonra verilecek.
 - **İçerik denetimi (27 Aralık, #368).** Metin ve görselde neyin engelleneceğini panelden ayrı ayrı yöneteceğim, her konunun hassasiyetini seçeceğim. Çocukların cinsel istismarı hep engelli kalacak. Başlangıçta cinsel görseller, zarar verme tarifleri ve kendine zarar verme yöntemleri engelli olacak, sonuncusunda yardım bilgisi de gösterilecek. Sağlık, tarih, haber, hukuk ve kurgu engellenmeyecek. Serbest metinle kural ekleme ilk sürümde olmayacak.
 - **Misafirin şikâyeti (27 Aralık).** Misafir cevabı şikâyet edemeyecek, bugünkü gibi kalacak.
