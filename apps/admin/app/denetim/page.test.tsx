@@ -1,4 +1,4 @@
-// İçerik denetimi sayfasının testleri.
+// İçerik denetimi sayfasının testleri. Düğmelerinki components/moderation-controls.test.tsx'te.
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -10,6 +10,7 @@ import { topic } from "@/test/moderation";
 import Page from "./page";
 
 vi.mock("@/lib/admin", () => ({ loadAdmin: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 beforeEach(() => {
   startFakeServers();
@@ -67,19 +68,19 @@ test("konu kanalının altında eşiği ve yakaladığı örneklerle görünür"
   const row = rowOf("Yazılan metin", "Nefret söylemi");
   expect(row.textContent).toMatch(/Hassasiyet: Düşük · Eşik: 0,48 · Yakalanan: 7\/10/);
   expect(screen.getByText(/Son ölçüm: 27 Aralık 2026\./)).toBeDefined();
-  expect(within(row).getByText("Açık")).toBeDefined();
+  expect(within(row).getByRole("switch").ariaChecked).toBe("true");
+  expect(within(row).getByRole("button", { name: /Hassasiyeti değiştir/ })).toBeDefined();
 });
 
-test("çocukların istismarının kapatılamadığı yazar", async () => {
+test("çocukların istismarı kilitli düğme ve nedeniyle görünür", async () => {
   await open();
-  expect(rowOf("Yazılan metin", "Çocukların istismarı").textContent).toMatch(
-    /Bu konu kapatılamaz ve hassasiyeti seçilemez/,
-  );
-});
 
-test("kapalı konu kapalı yazar", async () => {
-  await open(() => Response.json({ items: [topic({ is_enabled: false })] }));
-  expect(within(rowOf("Yazılan metin", "Nefret söylemi")).getByText("Kapalı")).toBeDefined();
+  const row = rowOf("Yazılan metin", "Çocukların istismarı");
+  const lock = within(row).getByRole("switch", {
+    description: "Bu konu kapatılamaz ve hassasiyeti seçilemez.",
+  });
+  expect([lock.ariaChecked, lock.ariaDisabled]).toEqual(["true", "true"]);
+  expect(within(row).queryByRole("button")).toBeNull();
 });
 
 test("bakılmayan konu açık görünmez, kontrol edilemediği yazar", async () => {
@@ -87,15 +88,16 @@ test("bakılmayan konu açık görünmez, kontrol edilemediği yazar", async () 
 
   const row = rowOf("Yüklenen görsel", "Çocukların istismarı");
   expect(row.textContent).toMatch(/Bu kanalda kontrol edilemiyor/);
-  expect(within(row).queryByText("Açık")).toBeNull();
+  expect(within(row).queryByRole("switch")).toBeNull();
 });
 
-test("kademelerin eşiği aynıysa seçili kademe yazmaz", async () => {
+test("kademelerin eşiği aynıysa seçim çıkmaz", async () => {
   await open();
 
   const row = rowOf("Yazılan metin", "Cinsellik");
   expect(row.textContent).toMatch(/Bütün kademelerin eşiği aynı/);
   expect(row.textContent).not.toMatch(/Hassasiyet:/);
+  expect(within(row).queryByRole("button")).toBeNull();
 });
 
 test("ölçülmemiş eşiğin yanında kaynağı yazar", async () => {

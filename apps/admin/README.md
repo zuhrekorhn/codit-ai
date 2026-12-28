@@ -196,10 +196,10 @@ Modellere giden her isteğin zamanı, sahibi, modeli, sonucu, süresi ve tutarı
 Kullanıcının isteği modele gitmeden önce hangi konulara bakıldığı bu sayfada görünür. Yazılan metin ile yüklenen görselin ayarları ayrıdır.
 
 - Her konunun satırında seçili hassasiyet, o kademenin eşiği ve ölçümde kaç örneği yakaladığı yazar. Ölçülmemiş eşikte sayı yerine eşiğin kaynağı durur.
-- Eşik buradan değişmez, onu ölçüm belirler.
-- Bütün kademelerin eşiği aynıysa seçili hassasiyet yazmaz, çünkü hiçbir şeyi değiştirmiyor. Panel bunu eşikleri karşılaştırarak bulur.
-- Çocukların istismarı kapatılamaz, satırında bu yazar.
-- Denetim servisinin o kanalda bakmadığı konunun satırında "Bu kanalda kontrol edilemiyor" yazar. Satırı gizleseydim yönetici konunun korunduğunu sanabilirdi.
+- Konuyu açmak, kapatmak ve hassasiyetini değiştirmek onay ister. Eşik buradan değişmez, onu ölçüm belirler.
+- Bütün kademelerin eşiği aynıysa hassasiyet seçimi çıkmaz, çünkü seçim hiçbir şeyi değiştirmezdi. Panel bunu eşikleri karşılaştırarak bulur.
+- Çocukların istismarı kapatılamaz. Düğmesi kilitli durur ve nedeni yanında yazar.
+- Denetim servisinin o kanalda bakmadığı konunun düğmesi yoktur, "Bu kanalda kontrol edilemiyor" yazar. Satırı gizleseydim yönetici konunun korunduğunu sanabilirdi.
 
 ## Şikâyetler
 
@@ -285,6 +285,8 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/rule-card.tsx` | Tek bir kural: modeli, yedeği ve kaydetme |
 | `components/audit-list.tsx` | Yapılan işlemlerin listesi |
 | `components/moderation-topics.tsx` | Bir kanalın denetim konuları |
+| `components/moderation-controls.tsx` | Konunun aç/kapa düğmesi ve hassasiyet seçimi |
+| `components/switch.tsx` | Aç/kapa düğmesi |
 | `components/report-counts.tsx` | Modellere ve nedenlere göre şikâyet sayıları |
 | `components/report-list.tsx` | Şikâyetlerin listesi |
 | `components/review-report.tsx` | "Bakıldı işaretle" düğmesi |
@@ -313,6 +315,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `lib/save-rule.ts` | Kuralın modellerini değiştirir |
 | `lib/rule-text.ts` | Kuralların ekrandaki adı ve açıklaması |
 | `lib/moderation-topics.ts` | Denetim konularını servisten okur |
+| `lib/save-moderation-topic.ts` | Denetim konusunun ayarını değiştirir |
 | `lib/moderation-text.ts` | Kanalların, konuların ve kademelerin ekrandaki adı |
 | `lib/reports.ts` | Şikâyetleri ve sayılarını servisten okur, nedenlerin adlarını tutar |
 | `lib/review-report.ts` | Şikâyeti bakıldı diye işaretler |
