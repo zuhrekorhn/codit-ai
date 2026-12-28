@@ -45,7 +45,7 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Modellerin günlük düşünme toplamı (`tbl_thinking_daily`, mesaj ve kullanıcı bilgisi yok) | Silinmez. Bir model ve ayar için yılda en çok 365 satır oluşur | Kesin, teknik karar | `services/model/SCHEMA.md` |
 | İşlenmiş olay kaydı | 90 gün | Kesin, teknik karar | `PROCESSED_EVENTS_KEPT_FOR`, `libs/platform/codit_platform/cleanup.py` |
 | Denetim konularının ayarı (`tbl_moderation_topics`, `tbl_moderation_thresholds`; ayarı değiştiren yöneticinin kimliği) | Silinmez, admin denetim kaydıyla aynı kural (ADR 0008). Satırları veritabanı da sildirmiyor, kullanıcı verisi yok | Denetim kaydının süresiyle birlikte karar verilecek | `services/model/SCHEMA.md` |
-| Engellenen istekler (`tbl_moderation_blocks`; kanal, konu, kademe, puan, eşik, sağlayıcı sürümü, zaman) | Kişi, çalışma alanı ve mesajın metni yazılmıyor, satır tek başına kimlik taşımıyor. Bu yüzden hesap silmeden etkilenmiyor | Süreye henüz karar vermedim, karar verene kadar silinmiyor (#368) | `services/model/SCHEMA.md` |
+| Engellenen istekler (`tbl_moderation_blocks`; kanal, konu, kademe, puan, eşik, sağlayıcı sürümü, zaman) | Kişi, çalışma alanı ve mesajın metni yazılmıyor, satır tek başına kimlik taşımıyor. Bu yüzden hesap silmeden etkilenmiyor | Süre avukatın cevabını bekliyor (#19), cevap gelene kadar silinmiyor | `services/model/SCHEMA.md` |
 
 Yedekler ve admin denetim kaydı bu tabloda yok. Her birine kendi fazında karar vereceğim.
 

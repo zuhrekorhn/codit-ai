@@ -81,7 +81,7 @@ Sunucu gelmeden yerelde bitirebileceğim işler. **9 işten 1'i bitti, 1'i sür�
 | Sıra | İş | Durum |
 |---|---|---|
 | 1 | #329 E-posta doğrulama ve hoş geldin kredisinin sırası | ✅ Bitti (#991, #992, #993). Gerçek e-posta sağlayıcısı 8. adımda |
-| 2 | #368 İçerik denetimi ve panel ayarları | 🔄 Sürüyor. Ölçümü, denetim çağrısı, site metinleri ve panel ekranları bitti. Engel kayıtlarının saklama süresi ve görsel eşiklerinin ölçümü kaldı. İtiraz adresi rafta |
+| 2 | #368 İçerik denetimi ve panel ayarları | 🔄 Sürüyor. Ölçümü, denetim çağrısı, site metinleri ve panel ekranları bitti. Görsel eşiklerinin ölçümü kaldı. Engel kayıtlarının saklama süresi avukatı bekliyor (#19), itiraz adresi rafta |
 | 3 | #997 Üyelik ve misafir sınırlarını panelden ayarlamak | ⬜ Bekliyor. #966 da bu işin içinde |
 | 4 | #306 Yöneticiler için iki adımlı giriş | ⬜ Bekliyor |
 | 5 | #305 Yöneticiler sayfası ve #341 Sistem sağlığı sayfası | ⬜ Bekliyor. İkisi de yerelde yazılabiliyor, bu yüzden öne aldım |

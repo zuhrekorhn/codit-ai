@@ -516,7 +516,7 @@ Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gel
 
 Sunucudan önce yerelde yapacaklarım şu sırayla:
 
-1. **İçerik denetimi (#368).** Son parçalarındayım. Kontrol servisini ölçtüm, planı incelettim, altı PR'a böldüm. Soru seti, ölçüm çalıştırıcısı, ayarların tabloları, okuma ve değiştirme uçları, denetim kararını veren uç, engellenen isteğin kaydı, kullanıcının gördüğü metinler, metin yolu ve yüklenen görselin denetimi bitti. Plan dışında bir PR daha girdi: görsel kanalında şiddet eşlemesinin düzeltilmesi. Panel tarafı da bitti: ayarlar sayfası, engellenen istekler listesi ve İşlem geçmişindeki kayıt. Şimdi engel kayıtlarının ne kadar saklanacağına karar vereceğim, sonra görsel eşiklerini ölçeceğim. İtiraz adresi alan adını bekliyor.
+1. **İçerik denetimi (#368).** Son parçalarındayım. Kontrol servisini ölçtüm, planı incelettim, altı PR'a böldüm. Soru seti, ölçüm çalıştırıcısı, ayarların tabloları, okuma ve değiştirme uçları, denetim kararını veren uç, engellenen isteğin kaydı, kullanıcının gördüğü metinler, metin yolu ve yüklenen görselin denetimi bitti. Plan dışında bir PR daha girdi: görsel kanalında şiddet eşlemesinin düzeltilmesi. Panel tarafı da bitti: ayarlar sayfası, engellenen istekler listesi ve İşlem geçmişindeki kayıt. Geriye görsel eşiklerinin ölçümü kaldı. Engel kayıtlarının saklama süresi avukatın cevabını (#19), itiraz adresi de alan adını bekliyor.
 2. **Üyelik ve misafir sınırlarını panelden ayarlamak (#997).** Üyeliği herkese ya da yalnızca şirket e-postalarına açmak, misafirin yazmasını açıp kapatmak, günlük sınırlar ve mesaj uzunluğu. Bir üyenin aynı anda kaç cevap üretebileceği (#966) de bu işin içinde.
 3. **Yöneticiler için iki adımlı giriş (#306).** Panel internete açılmadan bitecek.
 4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de yerelde yazılabildiği için öne aldım.
@@ -553,7 +553,7 @@ Sunucu gelince yapacaklarım: kurulum ve HTTPS (#326), ana anahtarın kasaya ta�
 
 Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi servise koyacağıma henüz tam karar vermedim. Yanlarında önerim ve kararı vereceğim faz yazıyor.
 
-- **Engel kayıtlarının saklama süresi (#368).** `tbl_moderation_blocks` satırları şimdilik hiç silinmiyor. 90 gün ile 1 yıl arasında seçeceğim, sonra silme işini `model-worker`'a ekleyeceğim. Çocukların istismarı kayıtları için ayrı bir yükümlülük olup olmadığını avukata soracağım (#19).
+- **Engel kayıtlarının saklama süresi (#368).** 28 Aralık'ta avukatın cevabını beklemeye karar verdim. Cevap gelene kadar `tbl_moderation_blocks` satırları silinmeyecek ve silme işini yazmayacağım. 90 gün ile 1 yılı düşünüyorum. Çocukların istismarı kayıtları için ayrı bir yükümlülük olup olmadığını da sordum (#19).
 - **E-posta bildirimleri.** Abonelik bitiyor, ödeme alınamadı, fatura ve kampanya gibi e-postaları kimin göndereceği belli değil. Keycloak yalnızca kendi e-postalarını atıyor. Önerim `account`, çünkü kullanıcıyı ve pazarlama onayını o biliyor. Kararı Faz 9'da vereceğim (#53).
 - **Bir üyenin günlük genel sınırdan alabileceği pay.** Önerim en fazla dörtte biri. Bunu panel sınırlarıyla birlikte yazacağım (#997), değeri panelden değişecek (#966).
 - **Engellenen üyenin hakları.** Engellenen kişi giriş yapamadığı için hesabını silemiyor. Ona yazabileceği adresi alan adı belli olunca ekleyeceğim (#368). Engellenen abonenin ücretinin ne olacağına da ödeme tablolarıyla birlikte karar vereceğim (#359).
