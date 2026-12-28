@@ -1090,6 +1090,52 @@ paths:
             Korunan konu değiştirilmek istendi (topic_protected) ya da alanlar geçersiz.
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
+  /v1/admin/moderation-blocks:
+    get:
+      operationId: adminListModerationBlocks
+      summary: Denetimin engellediği istekler (admin)
+      description: >
+        En yeni engel üstte. Satırda kişi, çalışma alanı ve isteğin metni yoktur, çünkü bunlar
+        hiç saklanmıyor.
+
+        Puan ile o anki eşik yan yana gelir. Eşiğe çok yakın engeller çoğalıyorsa o konunun
+        eşiği yeniden ölçülmelidir.
+
+        Boş liste hiçbir isteğin denetime takılmadığını kanıtlamaz. Konu kapalıyken, denetim
+        servisi cevap vermediğinde ya da kayıt yazılamadığında da satır oluşmaz. Bir istek
+        birden çok konunun eşiğini aşarsa yalnızca en yüksek puanlısı yazılır.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/Limit"
+        - $ref: "common.yaml#/components/parameters/Cursor"
+        - $ref: "common.yaml#/components/parameters/FromDay"
+        - $ref: "common.yaml#/components/parameters/ToDay"
+        - name: channel
+          in: query
+          required: false
+          description: Yalnızca bu kanaldaki engeller.
+          schema: { type: string, enum: [text, image_input] }
+        - name: topic
+          in: query
+          required: false
+          description: Yalnızca bu konudaki engeller.
+          schema: { type: string, enum: [sexual, child_sexual, violence, self_harm, hate] }
+      responses:
+        "200":
+          description: Sayfa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/PageInfo"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/ModerationBlock" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
   /v1/admin/routing-rules:
     get:
       operationId: adminListRoutingRules
@@ -2661,8 +2707,30 @@ components:
           type: string
           description: >
             Eşiklerin hangi soru setiyle ve hangi denetim modeliyle ölçüldüğü. Görsel
-            kanalının eşikleri henüz ölçülmedi, metin ölçümünden kopyalandı.
+            kanalının eşikleri henüz ölçülmedi. Şiddet konusunda elle seçildi, diğerlerinde metin
+            ölçümünden kopyalandı.
         updated_at: { type: string, format: date-time }
+
+    ModerationBlock:
+      type: object
+      required: [id, channel, topic, level, score, threshold, provider_version, blocked_at]
+      properties:
+        id: { type: integer }
+        channel: { type: string, enum: [text, image_input] }
+        topic:
+          type: string
+          enum: [sexual, child_sexual, violence, self_harm, hate]
+          description: Eşiği aşan konu. Birden çok konu aştıysa en yüksek puanlısı.
+        level:
+          type: string
+          enum: [low, medium, high, fixed]
+          description: Engellendiği andaki hassasiyet kademesi.
+        score: { type: number, description: "Denetim servisinin verdiği puan, 0 ile 1 arasında." }
+        threshold:
+          type: number
+          description: Engellendiği andaki eşik. Bugünkü eşik başka olabilir.
+        provider_version: { type: string, description: Puanı veren denetim modeli. }
+        blocked_at: { type: string, format: date-time }
 
     RoutingRule:
       type: object
