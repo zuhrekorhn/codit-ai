@@ -511,11 +511,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Üyenin mesaj sınırı (admin)
-         * @description Yalnızca admin. Değer servisin ayarından gelir ve panelden değişmez.
+         * Üyenin ve misafirin mesaj sınırları (admin)
+         * @description Yalnızca admin. answers_per_minute servisin ayarından gelir ve panelden değişmez.
          */
         get: operations["adminGetChatLimits"];
-        put?: never;
+        /**
+         * Misafirin mesaj sınırını değiştirir (admin)
+         * @description Yalnızca admin. Sonraki mesajdan itibaren geçerli olur ve denetim kaydına yazılır.
+         */
+        put: operations["adminSetChatLimits"];
         post?: never;
         delete?: never;
         options?: never;
@@ -594,7 +598,7 @@ export interface paths {
         };
         /**
          * Bu servisteki admin işlemlerinin kaydı (admin)
-         * @description En yeni işlem üstte. Şikâyetlere bakma burada görünür (ADR 0008). Bu uç yalnızca okur.
+         * @description En yeni işlem üstte. Şikâyetlere bakma ve sınır değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
          */
         get: operations["adminListChatAuditLogs"];
         put?: never;
@@ -699,7 +703,10 @@ export interface components {
         ChatLimits: {
             /** @description Bir üyenin dakikada isteyebileceği cevap. Yeniden üretme de sayılır. */
             answers_per_minute: number;
+            guest_max_characters: components["schemas"]["GuestMaxCharacters"];
         };
+        /** @description Misafirin bir mesajda yazabileceği en fazla karakter. */
+        GuestMaxCharacters: number;
         /**
          * @description Kullanıcının bu cevap için seçimi. Beğendi (like), beğenmedi (dislike) ya da seçim yok (null).
          * @enum {string|null}
@@ -906,6 +913,8 @@ export interface components {
              */
             code: string;
             detail?: string;
+            /** @description Aşılan sınır. too_long kodunda gelebilir, o zaman izin verilen en fazla karakterdir. */
+            limit?: number;
         };
         /** @description Hata cevabı (RFC 9457 Problem Details). İçerik türü application/problem+json. */
         Problem: {
@@ -2043,6 +2052,35 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    adminSetChatLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    guest_max_characters: components["schemas"]["GuestMaxCharacters"];
+                };
+            };
+        };
+        responses: {
+            /** @description Sınır değişti. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatLimits"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     adminListReports: {
         parameters: {
             query?: {
@@ -2132,8 +2170,8 @@ export interface operations {
                 from?: components["parameters"]["FromDay"];
                 /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
                 to?: components["parameters"]["ToDay"];
-                /** @description reports şikâyetlerle ilgili işlemlerdir. */
-                topic?: "reports";
+                /** @description reports şikâyetlerle ilgili işlemler, settings misafirin mesaj sınırıdır. */
+                topic?: "reports" | "settings";
             };
             header?: never;
             path?: never;

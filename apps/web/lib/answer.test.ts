@@ -186,6 +186,15 @@ test.each([
   expect(requests).toHaveLength(1);
 });
 
+test("uzun mesajda sunucunun izin verdiği karakter sayısı da gelir", async () => {
+  const errors = [{ field: "content", code: "too_long", limit: 2_500 }];
+  replies = [problem(422, "validation_failed", { errors })];
+
+  expect(await collect(ask(QUESTION))).toEqual([
+    { type: "rejected", code: "too_long", limit: 2_500 },
+  ]);
+});
+
 test("akış yarıda koparsa cevap mesajdan okunur", async () => {
   replies = [
     stream([sse("meta", META), sse("delta", { text: "Se" })]),

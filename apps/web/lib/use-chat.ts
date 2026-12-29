@@ -40,6 +40,7 @@ type Returned = {
   key: string;
   text: string;
   code: string;
+  limit?: number;
   image?: ImageOptions;
   attached?: string[];
 };
@@ -325,7 +326,7 @@ function reduce(state: State, action: Action): State {
         ...state,
         ...NOT_ANSWERING,
         turns: state.turns.filter((turn) => turn.key !== key),
-        rejected: { key, text, code: event.code, image, attached },
+        rejected: { key, text, code: event.code, limit: event.limit, image, attached },
       };
     }
     default:

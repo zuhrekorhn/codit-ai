@@ -148,6 +148,10 @@ components:
           examples: [too_long, required, invalid_format]
         detail:
           type: string
+        limit:
+          type: integer
+          minimum: 1
+          description: Aşılan sınır. too_long kodunda gelebilir, o zaman izin verilen en fazla karakterdir.
 
 
     ImageAspect:

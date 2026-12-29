@@ -290,6 +290,17 @@ idempotency_keys = Table(
     _timestamp("created_at"),
 )
 
+# Misafirin mesaj sınırı. Tek satırlıktır, başlangıç değerini migration yazar.
+guest_settings = Table(
+    "tbl_guest_settings",
+    metadata,
+    # Yalnızca true olabilir, bu yüzden ikinci bir satır yazılamaz.
+    Column("id", Boolean, primary_key=True, server_default=true()),
+    Column("max_characters", Integer, nullable=False),
+    CheckConstraint("id", name="single_row"),
+    CheckConstraint("max_characters BETWEEN 500 AND 10000", name="max_characters"),
+)
+
 # Yönetici işlemlerinin kaydı (ADR 0008). Tanımı libs/platform'da.
 audit_logs = audit_logs_table(metadata)
 

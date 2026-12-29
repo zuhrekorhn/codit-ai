@@ -2448,6 +2448,8 @@ export interface components {
              */
             code: string;
             detail?: string;
+            /** @description Aşılan sınır. too_long kodunda gelebilir, o zaman izin verilen en fazla karakterdir. */
+            limit?: number;
         };
         /** @description Hata cevabı (RFC 9457 Problem Details). İçerik türü application/problem+json. */
         Problem: {

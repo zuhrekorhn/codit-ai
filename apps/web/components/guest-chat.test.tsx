@@ -249,6 +249,19 @@ test("günün ücretsiz kullanımı dolduysa üye olan giriş yapabilir, yazdı�
   expect(takeDraft(null)).toMatchObject({ id: sent[0]!.key, text: "İkinci soru" });
 });
 
+test("mesajı uzun olan misafire yöneticinin koyduğu sınır söylenir", async () => {
+  const body = {
+    code: "validation_failed",
+    errors: [{ field: "content", code: "too_long", limit: 2_500 }],
+  };
+  replies = { [`${CONVERSATIONS}/c1/messages`]: [Response.json(body, { status: 422 })] };
+  open(chatWith({}));
+
+  await ask("Uzun bir mesaj");
+
+  expect((await screen.findByRole("alert")).textContent).toContain("en fazla 2.500 karakter");
+});
+
 test("engellenen misafire ücretsiz hakkının düşmediği söylenir", async () => {
   replies = { [`${CONVERSATIONS}/c1/messages`]: [refusal(422, "content_blocked")] };
   open(chatWith({}));
