@@ -100,7 +100,7 @@ Kaynaklar (14 Aralık 2026'da baktım): [ChatGPT hesap silme](https://help.opena
 
 ### Panelden indirilen rapor
 
-Panelin Analitik sayfasından inen kullanıcı raporunda üyelerin adı var. Dosya yöneticinin bilgisayarında durduğu için hesap silinince ben onu silemem. Sayfa bunu indirme düğmesinin yanında söylüyor. Kimin rapor indirdiği kaydedilmiyor. İkinci bir yönetici eklenmeden ya da dışarıdan kullanıcı alınmadan önce bunu kaydetmeye karar vereceğim.
+Panelin Analitik sayfasından inen kullanıcı raporunda üyelerin adı var. Dosya yöneticinin bilgisayarında durduğu için hesap silinince ben onu silemem. Sayfa bunu indirme düğmesinin yanında söylüyor. Kimin rapor indirdiği henüz kaydedilmiyor. Bunu kaydetmeye karar verdim (#1080). O iş bitmeden gerçek bir ikinci yönetici eklemeyeceğim ve dışarıdan kullanıcı almayacağım.
 
 ### Doğrulayıp siteye hiç girmeyen kişi
 

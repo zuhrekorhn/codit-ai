@@ -71,6 +71,26 @@ Bilinen sınırlar:
 - Keycloak'ın kendi yönetim ekranı yalnızca parolayla açılıyor. Bu ekran internete açılmamalı (#326).
 - Aynı tarayıcıda siteye başka bir hesapla girilmişse panel önce siteden çıkılmasını ister. İki uygulama aynı Keycloak oturumunu kullanıyor.
 
+### Yönetici eklemek ve yetki kaldırmak (2026-12-29)
+Yönetici, başka bir üyeyi panelden yönetici yapabilir, bir yöneticinin yetkisini kaldırabilir ve telefonunu sıfırlayabilir (#305).
+
+**Rolü `account` yazar ve rol yalnızca Keycloak'ta durur.** Bugünkü `manage-users` yetkisi rol vermeye ve almaya yetiyor, ama yöneticileri listelemeye yetmiyor. Bunun için `account-service` istemcisine Keycloak'ın `view-realm` yetkisini ekliyorum. Bu yetki realm'in ayarlarını da okutuyor. Geçici bir Keycloak'ta denediğimde e-posta sunucusunun parolası ve özel anahtarlar görünmedi, ayarlar değiştirilemedi.
+
+İki yolu eledim:
+
+- **Yönetici listesini `account`'un veritabanında tutmak.** Rol iki yerde durur ve zamanla birbirinden ayrılırdı. Keycloak'tan elle eklenen yönetici de listede görünmezdi.
+- **Keycloak'ta bir yönetici grubu açmak.** `view-realm` gerekmezdi, denediğimde çalıştı. Ama rolü grupsuz almış bir yönetici listede görünmezdi. Güvenlik için bakılan bir listenin eksik olmasını istemiyorum.
+
+**Yeni yönetici yeni bir parola koyar.** Kişi siteye üye olmalı ve e-postasını doğrulamış olmalı. Rol verilmeden önce parolası, oturumları ve telefonları silinir. Silmeseydim eski parolasını bilen biri ondan önce panele girip kendi telefonunu tanıtabilirdi. Sıra önemli: önce parola, sonra oturumlar, sonra telefonlar, en son rol. İşlem yarıda kalırsa kişi yönetici olmaz ve parolasını e-postasıyla yeniler. Telefon sıfırlama da ilk üç adımı aynı sırayla yapar.
+
+**En az bir yönetici hep kalır.** Kimse kendi yetkisini kaldıramaz. Yönetici işlemleri birbirini bekletmez, aynı anda yalnızca biri yürür ve ikincisi reddedilir. Her işlem, isteği yapanın hâlâ yönetici olduğuna token'dan değil Keycloak'tan bakar. Bu yüzden iki yönetici birbirini aynı anda kaldırsa da biri kalır. Yetkisi kaldırılan kişi elindeki token'la kendini geri ekleyemez. Yönetici, yetkisi kaldırılmadan engellenemez. Son yönetici hesabını silemez.
+
+Bilinen sınırlar:
+
+- Yetkisi kaldırılan kişinin elindeki token diğer yönetici uçlarında en fazla 5 dakika daha geçer.
+- Keycloak cevap vermezken üye engellenebilir ve hesap silinebilir. O sırada kişinin yönetici olup olmadığına bakılamaz. Hiç yönetici kalmazsa sunucudaki `keycloak_admin.py grant-admin` komutu yeni bir yönetici açar. İlk yönetici de bu komutla açılır.
+
+### Çıkış
 Panelden çıkmak Keycloak oturumunu da kapatır, site en geç 5 dakika içinde çıkış yapmış olur. Tersi de aynı. Yalnızca paneli kapatabilirdim, ama ortak kullanılan bir bilgisayarda çıkış yaptığını sanan admin'in site oturumu açık kalırdı.
 
 ## Değerlendirdiğim diğer yollar

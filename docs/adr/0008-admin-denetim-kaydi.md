@@ -25,12 +25,13 @@ Her servis, yetkili işlemlerin kaydını kendi veritabanındaki `tbl_audit_logs
 ### Neler kaydedilir
 - Admin uçlarından (`/v1/admin/...`) yapılan her değişiklik.
 - Değişmeyen bir şeyin kaydı tutulmaz. Örneğin aynı istek tekrar gönderildiğinde ve önceki değer ile yeni değer aynı olduğunda yeni satır yazılmaz.
-- Okumalar kaydedilmez. Tek istisna sohbet içeriğinin görüntülenmesidir. Panelde üyelerin e-postası da okunuyor (#498) ve bunun kaydı tutulmuyor. Şu an tek yönetici benim. İkinci yönetici ya da dışarıdan ilk kullanıcı gelmeden önce bunu yeniden değerlendireceğim.
+- Okumalar kaydedilmez. Tek istisna sohbet içeriğinin görüntülenmesidir. Panelde üyelerin e-postası da okunuyor (#498) ve bunun kaydı tutulmuyor. *Güncelleme (2026-12-29):* İkinci yönetici gelmeden önce bunu yeniden değerlendirdim. E-posta görmeyi kaydetmiyorum, çünkü her sayfa açılışı bir kayıt üretirdi ve önemli kayıtlar bunların arasında kaybolurdu. Kullanıcı raporunu indirmeyi ise kaydedeceğim, çünkü üyelerin adları o dosyayla panelin dışına çıkıyor (#1080). O iş bitmeden gerçek bir ikinci yönetici eklemeyeceğim. Dışarıdan ilk kullanıcı gelmeden önce e-posta kararına yeniden bakacağım.
 - Admin verisini değiştiren zamanlanmış bir iş yazılırsa o da kaydeder, işlemi yapan olarak sistemi yazar.
 - Veritabanına elle ya da migration ile yapılan değişiklikler bu kaydın kapsamında değildir. Onların izi migration dosyalarında ve git geçmişinde durur.
 
 ### Nasıl yazılır
 - Kayıt, değişiklikle aynı veritabanı transaction'ında yazılır. Kayıt yazılamazsa değişiklik de geri alınır.
+- Yönetici ekleme, yetki kaldırma ve telefon sıfırlama bu kuralın dışındadır (*güncelleme 2026-12-29, #305*). Bu değişiklikler Keycloak'ta yapılıyor ve veritabanıyla aynı transaction'a giremiyor. Kaydı bu yüzden Keycloak'a yazmadan önce, kendi transaction'ında yazıyorum. Kayıt yazılamazsa Keycloak'a hiç gidilmez. Keycloak hata verirse sonucu yeniden okuyup ikinci bir satır (`user.admin_change_failed`) ekliyorum. O satır değişikliğin yapılmadığını ya da sonucun bilinmediğini söyler.
 - Sohbet içeriği görüntülemede kayıt, içerik gönderilmeden önce yazılır. Kayıt yazılamazsa içerik gösterilmez.
 - Tabloya yalnızca yeni satır eklenir. Satırı değiştirme ve silme denemesini veritabanı bir tetikleyiciyle (trigger) reddeder. Tabloyu tümden boşaltma (`TRUNCATE`) satır tetikleyicisine takılmadığı için onu da ayrı bir tetikleyici reddeder. İki tetikleyiciyi de `libs/platform`'daki ortak migration yardımcısı açar, böylece hiçbir servis birini unutmaz.
 - Kaydı yazan ortak kod `libs/platform` içindedir. Neyin kaydedileceği ise her servisin kendi kararıdır.
@@ -54,7 +55,7 @@ Her servis, yetkili işlemlerin kaydını kendi veritabanındaki `tbl_audit_logs
 ### Nasıl okunur
 Her servis kendi kayıtlarını adında servisin geçtiği bir uçtan verir, ör. `GET /v1/admin/model/audit-logs` (14 Aralık 2026'da düzelttim). Önce bütün servisler için aynı adresi yazmıştım. Traefik isteği adrese bakarak dağıttığı için aynı adres iki servise birden gidemezdi. Uç kayıtları `(occurred_at, id)` sırasıyla, imleçli sayfalamayla döner. Admin panel servislerden gelen listeleri zamana göre birleştirerek gösterir. Veritabanları arasındaki küçük saat farkları bu birleştirmede kabul edilebilir. *Güncelleme (2026-12-20):* Listeleri birleştirmekten vazgeçtim, panelde her servisin kaydı ayrı bir sekmede duruyor. Birleşik listede sayfa sayfa gezmek için iki servisin imlecini birlikte taşımak gerekiyordu ve biri cevap vermeyince liste sessizce eksik kalıyordu (#504). Bu uçlar admin panel yazılırken (Faz 4) sözleşmelere eklenecek.
 
-Keycloak'ın kendi içinde yapılan işlemler (ör. bir kullanıcıya admin rolü vermek) bu kararın dışındadır. Onları Keycloak'ın kendi olay kaydı tutar.
+Doğrudan Keycloak'ın yönetim ekranında ya da sunucudaki betikle yapılan işlemler bu kararın dışındadır. *Güncelleme (2026-12-29):* Önce bunları Keycloak'ın kendi olay kaydının tuttuğunu yazmıştım. Realm dosyasında o kaydı açan bir ayar yok. Sunucuyu hazırlarken açacağım (#998). Panelden verilen ve kaldırılan yönetici yetkisi artık `account`'un kaydında duruyor.
 
 ## Sonuçlar
 - Artı: hiçbir değişiklik kayıtsız kalmaz, çünkü kayıt ile değişiklik birlikte yazılır.

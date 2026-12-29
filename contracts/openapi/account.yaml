@@ -8,7 +8,9 @@ info:
 
     Bu servise özel hata kodları: profile_required (401), reauth_required (401),
     turnstile_failed (403), trial_closed (403), account_deleted (409), trial_session_claimed (409),
-    cannot_block_self (409), message_id_conflict (409), outdated_document_version (422),
+    cannot_block_self (409), user_is_admin (409), last_admin (409), cannot_remove_self (409),
+    cannot_reset_self (409), not_an_admin (409), email_not_verified (409), user_blocked (409),
+    admin_change_in_progress (409), message_id_conflict (409), outdated_document_version (422),
     required_consent_cannot_be_revoked (422), trial_exhausted (429).
 
     Buradaki hiçbir uç zorunlu onay istemez. Onay vermeyen kullanıcı da profilini
@@ -125,11 +127,18 @@ paths:
 
         İş arkada sürdüğü için 202 döner. Talep tekrar gelirse yine 202 döner,
         ikinci olay yayınlanmaz.
+
+        Panelin son yöneticisi hesabını silemez, 409 last_admin alır. Önce başka birini
+        yönetici yapmalıdır. Diğer yöneticiler silebilir, rolleri de alınır. Keycloak cevap
+        vermezse kişinin son yönetici olup olmadığına bakılamaz ve hesap yine silinir.
       security: [{ userBearer: [] }]
       responses:
         "202": { description: Talep alındı. }
         "401":
           description: Token geçersiz ya da yeniden giriş gerekiyor (reauth_required).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "409":
+          description: Kişi panelin son yöneticisi (last_admin).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
 
   /v1/me/consents:
@@ -344,8 +353,11 @@ paths:
       description: >
         Yalnızca admin. Üyenin girişi kapanır ve açık oturumları sonlanır. Elindeki erişim
         token'ı en fazla 5 dakika daha geçer. Verileri ve kredisi yerinde kalır. Zaten engelli
-        üyede bir şey değişmez. İşlem denetim kaydına yazılır. Engelli bir yöneticinin token'ı
-        henüz bitmemiş olsa da istek 403 alır.
+        üyede bir şey değişmez. İşlem denetim kaydına yazılır. İsteği yapan engellenmişse ya da
+        yetkisi kaldırılmışsa token'ı henüz bitmemiş olsa da 403 alır.
+
+        Yönetici engellenemez, önce yetkisi kaldırılır. Keycloak cevap vermezse kimin yönetici
+        olduğuna bakılamaz. Engel yine de kaydedilir, çünkü kötüye kullanımı durdurmak beklemez.
       security: [{ userBearer: [] }]
       requestBody:
         required: true
@@ -367,7 +379,7 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
-          description: Yönetici kendini engelleyemez (cannot_block_self) ya da hesap silinmiş (account_deleted).
+          description: Yönetici kendini engelleyemez (cannot_block_self), engellenecek kişi yönetici (user_is_admin) ya da hesap silinmiş (account_deleted).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
     delete:
@@ -375,7 +387,7 @@ paths:
       summary: Üyenin engelini kaldırır (admin)
       description: >
         Yalnızca admin. Üye yeniden giriş yapabilir. Engelli olmayan üyede bir şey değişmez.
-        Engelli bir yöneticinin isteği 403 alır.
+        İsteği yapan engellenmişse ya da yetkisi kaldırılmışsa 403 alır.
       security: [{ userBearer: [] }]
       responses:
         "200":
@@ -393,7 +405,7 @@ paths:
     get:
       operationId: adminListAccountAuditLogs
       summary: Bu servisteki admin işlemlerinin kaydı (admin)
-      description: En yeni işlem üstte. Üyeleri engelleme, engeli kaldırma ve ayar değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
+      description: En yeni işlem üstte. Üyeleri engelleme, engeli kaldırma, yönetici işlemleri ve ayar değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
       security: [{ userBearer: [] }]
       parameters:
         - $ref: "common.yaml#/components/parameters/Limit"
@@ -403,8 +415,8 @@ paths:
         - name: topic
           in: query
           required: false
-          description: users üyelerle ilgili işlemler, settings ayar değişiklikleridir.
-          schema: { type: string, enum: [users, settings] }
+          description: users üyelerle, admins yöneticilerle ilgili işlemler, settings ayar değişiklikleridir.
+          schema: { type: string, enum: [users, admins, settings] }
       responses:
         "200":
           description: Sayfa.
@@ -420,6 +432,115 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/account/admins:
+    get:
+      operationId: adminListAdmins
+      summary: Panelin yöneticilerini listeler (admin)
+      description: >
+        Yalnızca admin. Rol yalnızca Keycloak'ta durur, liste her istekte oradan okunur (ADR 0012).
+        Keycloak'ın kendi ekranından yönetici yapılan kişi de listededir. Ada göre sıralıdır.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Bütün yöneticiler.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminAccountList" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+    post:
+      operationId: adminAddAdmin
+      summary: Bir üyeyi e-postasıyla yönetici yapar (admin)
+      description: >
+        Yalnızca admin. Kişi siteye üye olmalı, e-postasını doğrulamış olmalı ve engelli
+        olmamalıdır. Rol verilmeden önce parolası silinir, bütün oturumları kapanır ve tanıttığı
+        telefonlar silinir. Kişi e-postasına gelen bağlantıyla yeni parola koyar, panele ilk
+        girişinde telefonunu tanıtır. Zaten yönetici olan kişide hiçbir şey değişmez.
+
+        İşlem denetim kaydına yazılır. 503 gelirse istek yeniden gönderilebilir.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  minLength: 3
+                  maxLength: 254
+                  description: Üyenin e-postası. Büyük küçük harf fark etmez, tamamı eşleşmelidir.
+      responses:
+        "200":
+          description: Kişi zaten yöneticiydi.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminAccount" } } }
+        "201":
+          description: Kişi yönetici oldu.
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminAccount" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404":
+          description: Bu e-postayla siteye girmiş bir üye yok (not_found).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "409":
+          description: >
+            Kişi e-postasını doğrulamamış (email_not_verified), engelli (user_blocked), hesabını
+            silmiş (account_deleted) ya da o sırada başka bir yönetici işlemi sürüyor
+            (admin_change_in_progress).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/admin/account/admins/{user_id}:
+    parameters:
+      - { name: user_id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: adminRemoveAdmin
+      summary: Bir yöneticinin yetkisini kaldırır (admin)
+      description: >
+        Yalnızca admin. Kişinin rolü alınır ve bütün oturumları kapanır, site üyeliği sürer.
+        Elindeki erişim token'ı diğer yönetici uçlarında en fazla 5 dakika daha geçer. Kimse kendi
+        yetkisini kaldıramaz, böylece en az bir yönetici kalır. Yönetici olmayan üyede rol
+        değişmez. Yetki değişince denetim kaydına yazılır. 503 gelirse istek yeniden gönderilebilir.
+      security: [{ userBearer: [] }]
+      responses:
+        "204": { description: Kişi artık yönetici değil. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: >
+            Yönetici kendi yetkisini kaldıramaz (cannot_remove_self) ya da o sırada başka bir
+            yönetici işlemi sürüyor (admin_change_in_progress).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
+  /v1/admin/account/admins/{user_id}/phone-reset:
+    parameters:
+      - { name: user_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: adminResetAdminPhone
+      summary: Telefonunu kaybeden yöneticinin telefonunu sıfırlar (admin)
+      description: >
+        Yalnızca admin. Kişinin parolası silinir, bütün oturumları kapanır ve tanıttığı telefonlar
+        silinir. Yönetici kalır. E-postasına gelen bağlantıyla yeni parola koyar, sonra yeni
+        telefonunu tanıtır. İşlem denetim kaydına yazılır. 503 gelirse istek yeniden gönderilebilir.
+      security: [{ userBearer: [] }]
+      responses:
+        "204": { description: Telefon ve parola silindi. }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "common.yaml#/components/responses/NotFound" }
+        "409":
+          description: >
+            Yönetici kendi telefonunu sıfırlayamaz (cannot_reset_self), kişi yönetici değil
+            (not_an_admin) ya da o sırada başka bir yönetici işlemi sürüyor (admin_change_in_progress).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
   /v1/admin/account/workspaces:
     get:
@@ -687,6 +808,25 @@ components:
         deleted_at: { type: [string, "null"], format: date-time, description: Doluysa hesap silinmiş. }
         blocked_at: { type: [string, "null"], format: date-time, description: Doluysa yönetici üyeyi engellemiş. }
         is_block_pending: { type: boolean, description: true ise engel ya da kaldırılması Keycloak'a henüz işlenmedi. }
+    AdminAccount:
+      type: object
+      required: [user_id, display_name, email, has_phone, is_blocked]
+      properties:
+        user_id:
+          type: [string, "null"]
+          format: uuid
+          description: >
+            Siteye hiç girmemiş kişide null. Böyle biri yalnızca Keycloak'ın kendi ekranından
+            yönetici yapılabilir, yetkisi de oradan kaldırılır.
+        display_name: { type: string }
+        email: { type: [string, "null"] }
+        has_phone: { type: boolean, description: false ise giriş kodu için telefonunu henüz tanıtmadı. }
+        is_blocked: { type: boolean, description: true ise giriş yapamaz. }
+    AdminAccountList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AdminAccount" } }
     AdminUserBlock:
       type: object
       required: [blocked_at, is_applied]
