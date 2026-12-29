@@ -7,6 +7,7 @@ import { CreditRateCard } from "@/components/credit-rate";
 import { DailySpending } from "@/components/daily-spending";
 import { EditGuestLimit } from "@/components/edit-guest-limit";
 import { EditTrialSettings } from "@/components/edit-trial-settings";
+import { EditUploadLimit } from "@/components/edit-upload-limit";
 import { Field } from "@/components/field";
 import { Panel } from "@/components/panel";
 import { SignupSettingsCard } from "@/components/signup-settings";
@@ -23,7 +24,7 @@ export default async function Page() {
   const admin = await loadAdmin();
   if (admin.access !== "ready") return <Entrance access={admin.access} />;
 
-  const [{ spending, welcome, trial, signup, chat }, own] = await Promise.all([
+  const [{ spending, welcome, trial, signup, chat, upload }, own] = await Promise.all([
     loadLimits(admin.client),
     loadUser(admin.client, admin.userId),
   ]);
@@ -81,6 +82,21 @@ export default async function Page() {
               <Field name="Bir üye">Dakikada {NUMBER.format(chat.answers_per_minute)} cevap</Field>
               <Field name="Misafirin bir mesajı">
                 En fazla {NUMBER.format(chat.guest_max_characters)} karakter
+              </Field>
+            </dl>
+          ) : (
+            <p>{UNREADABLE}</p>
+          )}
+        </Card>
+        <Card
+          title="Görsel yükleme"
+          note="Mesaja eklenen görseller. Oluşturulan görseller sayılmaz."
+          action={<EditUploadLimit />}
+        >
+          {upload ? (
+            <dl>
+              <Field name="Bir üyenin yüklemesi">
+                Saatte en fazla {NUMBER.format(upload.images_per_hour)} görsel
               </Field>
             </dl>
           ) : (

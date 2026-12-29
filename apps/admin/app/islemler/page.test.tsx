@@ -381,6 +381,28 @@ test("şikâyetler sekmesinde hangi mesaja bakıldığı yazar", async () => {
   expect(link.getAttribute("href")).toBe("/sikayetler?durum=bakilan");
 });
 
+test("yükleme sınırının değişikliği kendi sekmesinde, konu süzgeci olmadan görünür", async () => {
+  const asked: string[] = [];
+  const log = auditLog({
+    action: "upload_settings.updated",
+    target_type: "upload_settings",
+    target_id: "1",
+    before: { images_per_hour: 60 },
+    after: { images_per_hour: 100 },
+  });
+  servers.service = (request: Request) => {
+    const { pathname, search } = new URL(request.url);
+    asked.push(pathname + search);
+    return page([log])();
+  };
+  const query = { sekme: "yuklemeler", konu: "ayarlar" };
+  render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+  expect(asked).toEqual(["/v1/admin/media-jobs/audit-logs?limit=50"]);
+  expect(rows()[0]!.textContent).toMatch(/Saatlik yükleme sınırı değişti.*60 100$/);
+  expect(screen.queryByLabelText("Konu")).toBeNull();
+});
+
 test("yetkisi olmayan kullanıcı için kayıt okunmaz", async () => {
   vi.mocked(loadAdmin).mockResolvedValue({ access: "forbidden" });
   await open({ logs: page([]) });

@@ -53,8 +53,16 @@ const TABS = [
     topics: ACCOUNT_TOPICS,
   },
   { key: "sikayetler", source: "chat", name: "Şikâyetler ve mesajlar", topics: CHAT_TOPICS },
+  // Bu serviste şimdilik tek konu var, süzgeci yok.
+  { key: "yuklemeler", source: "media-jobs", name: "Görsel yükleme", topics: [] },
 ] as const;
-const SERVICES = { model: "Model", billing: "Kredi", account: "Hesap", chat: "Sohbet" };
+const SERVICES = {
+  model: "Model",
+  billing: "Kredi",
+  account: "Hesap",
+  chat: "Sohbet",
+  "media-jobs": "Görsel",
+};
 const hrefOf = ({ key }: { key: string | null }) => (key ? `${HREF}?sekme=${key}` : HREF);
 
 export default async function Page({ searchParams }: PageProps<"/islemler">) {
@@ -82,15 +90,19 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
         today={today}
         chosen={chosen}
         kept={tab}
-        choices={[
-          {
-            name: "konu",
-            label: "Konu",
-            all: "Bütün konular",
-            value: topic?.key,
-            options: topics,
-          },
-        ]}
+        choices={
+          topics.length > 0
+            ? [
+                {
+                  name: "konu",
+                  label: "Konu",
+                  all: "Bütün konular",
+                  value: topic?.key,
+                  options: topics,
+                },
+              ]
+            : undefined
+        }
       />
     </>
   );
@@ -160,6 +172,7 @@ function queryOf(
   topic: string | string[] | undefined,
   range?: DateRange,
 ): AuditQuery {
+  if (source === "media-jobs") return { source, range };
   if (source === "chat") return { source, range, topic: chosenIn(CHAT_TOPICS, topic)?.value };
   if (source === "account") return { source, range, topic: chosenIn(ACCOUNT_TOPICS, topic)?.value };
   if (source === "billing") return { source, range, topic: chosenIn(BILLING_TOPICS, topic)?.value };
