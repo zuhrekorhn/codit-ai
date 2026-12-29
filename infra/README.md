@@ -502,10 +502,40 @@ docker compose --profile auth up -d --wait keycloak
 Aşağıdaki komut istemciyi realm dosyasından okuyup ekler ve `codit-web`'in token'ından admin rolünü çıkarır. Sırrı konteynerin içinden alır, ekrana yazmaz:
 
 ```powershell
-uv run python -c "import json; c = next(c for c in json.load(open('infra/keycloak/realm/codit-realm.json', encoding='utf-8'))['clients'] if c['clientId'] == 'codit-admin'); del c['secret']; print(json.dumps(c))" | docker compose exec -T keycloak sh -c 'cd /tmp; LC_ALL=C sed s/^[^{]*// > panel.json; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k create clients --config $c -r codit -f panel.json -s secret=$KEYCLOAK_PANEL_CLIENT_SECRET && id=$($k get clients --config $c -r codit -q clientId=codit-web --fields id --format csv --noquotes) && (echo [; $k get roles/user --config $c -r codit; echo ]) | $k create clients/$id/scope-mappings/realm --config $c -r codit -f - && $k update clients/$id --config $c -r codit -s fullScopeAllowed=false; rm -f $c panel.json'
+uv run python -c "import json; c = next(c for c in json.load(open('infra/keycloak/realm/codit-realm.json', encoding='utf-8'))['clients'] if c['clientId'] == 'codit-admin'); del c['secret'], c['authenticationFlowBindingOverrides']; print(json.dumps(c))" | docker compose exec -T keycloak sh -c 'cd /tmp; LC_ALL=C sed s/^[^{]*// > panel.json; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k create clients --config $c -r codit -f panel.json -s secret=$KEYCLOAK_PANEL_CLIENT_SECRET && id=$($k get clients --config $c -r codit -q clientId=codit-web --fields id --format csv --noquotes) && (echo [; $k get roles/user --config $c -r codit; echo ]) | $k create clients/$id/scope-mappings/realm --config $c -r codit -f - && $k update clients/$id --config $c -r codit -s fullScopeAllowed=false; rm -f $c panel.json'
 ```
 
 Komutu ikinci kez çalıştırırsan istemci zaten var diye hata verir ve hiçbir şeyi değiştirmez.
+
+Bu komut istemciyi telefon kodu olmadan ekler. Ardından aşağıdaki `update-login` komutunu da çalıştır.
+
+### Yöneticinin iki adımlı girişi
+
+Yönetici panele girerken paroladan sonra telefonundaki doğrulama uygulamasının kodunu da girer. İlk girişinde sayfadaki kareyi uygulamaya okutup telefonunu tanıtır. Siteye normal girişte kod sorulmaz. Akışlar realm dosyasının `authenticationFlows` bölümündedir.
+
+Realm'i #306'dan önce yüklediysen akışları realm'i silmeden şu komutla kurabilirsin. Kullanıcılar yerinde kalır:
+
+```powershell
+uv run python scripts/keycloak_admin.py update-login
+```
+
+Komutu ikinci kez çalıştırmanın zararı yok, yalnızca eksik olanı tamamlar. Yarıda kalırsa eski giriş çalışmayı sürdürür, komutu yeniden çalıştırman yeter. Kullanılan bir akış dosyadakinden farklıysa komut ona dokunmaz ve durur. O zaman realm'i silip yeniden yükle ya da akışı yönetim ekranından düzelt.
+
+Telefonunu kaybeden yönetici için:
+
+```powershell
+uv run python scripts/keycloak_admin.py reset-phone ad@ornek.com
+```
+
+Bu komut hesabın telefonunu ve parolasını siler, açık oturumlarını kapatır. Yönetici sonra giriş sayfasındaki "Parolanı mı unuttun?" bağlantısıyla yeni parola koyar ve panele girip yeni telefonunu tanıtır. Parolayı da siliyorum, çünkü yalnızca telefon silinseydi parolayı bilen ilk kişi kendi telefonunu tanıtabilirdi. Komutu çalıştırmadan önce isteyenin gerçekten o yönetici olduğundan emin ol.
+
+Beş yanlış denemeden sonra Keycloak hesabı bir süre kilitler. Beklemeden açmak için:
+
+```powershell
+uv run python scripts/keycloak_admin.py unlock ad@ornek.com
+```
+
+Kurtarma kodlarını (`CONFIGURE_RECOVERY_AUTHN_CODES`) açma. Denediğimde kod sayfası yalnızca parolayla açılıyordu, yani ikinci adım atlanıyordu.
 
 ### media-jobs istemcisini eklemek
 
