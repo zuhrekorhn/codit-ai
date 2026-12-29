@@ -361,7 +361,8 @@ paths:
         Hatalar: 413 file_too_large, 415 unsupported_file_type, 422 unreadable_image (dosya bozuk),
         422 image_too_large (kenarı 4096 pikselden uzun), 422 content_blocked (görsel içerik
         kuralına takıldı), 422 content_blocked_self_harm (aynı, kendine zarar verme konusunda;
-        arayüz destek hattının numarasını gösterir), 429 too_many_uploads (çalışma alanı bir saatte 60 görsel yükledi),
+        arayüz destek hattının numarasını gösterir), 429 too_many_uploads (çalışma alanı saatlik sınıra ulaştı,
+        sınırı yönetici belirler, başlangıçta 60'tır),
         503 moderation_unavailable (denetim cevap vermedi, görsel denetlenemedi). Zorunlu onaylar
         verilmediyse 403 consent_required döner.
 
@@ -491,6 +492,65 @@ paths:
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /v1/admin/media-jobs/upload-settings:
+    get:
+      operationId: adminGetUploadSettings
+      summary: Saatlik yükleme sınırı (admin)
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Geçerli sınır.
+          content: { application/json: { schema: { $ref: "#/components/schemas/UploadSettings" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+    put:
+      operationId: adminSetUploadSettings
+      summary: Saatlik yükleme sınırını değiştirir (admin)
+      description: Sonraki yüklemeden itibaren geçerli olur ve denetim kaydına yazılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UploadSettings" } } }
+      responses:
+        "200":
+          description: Sınır değişti.
+          content: { application/json: { schema: { $ref: "#/components/schemas/UploadSettings" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/media-jobs/audit-logs:
+    get:
+      operationId: adminListMediaJobsAuditLogs
+      summary: Bu servisteki admin işlemlerinin kaydı (admin)
+      description: En yeni işlem üstte. Sınır değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
+      security: [{ userBearer: [] }]
+      parameters:
+        - $ref: "common.yaml#/components/parameters/Limit"
+        - $ref: "common.yaml#/components/parameters/Cursor"
+        - $ref: "common.yaml#/components/parameters/FromDay"
+        - $ref: "common.yaml#/components/parameters/ToDay"
+        - name: topic
+          in: query
+          required: false
+          description: settings saatlik yükleme sınırıdır. Şimdilik başka konu yok.
+          schema: { type: string, enum: [settings] }
+      responses:
+        "200":
+          description: Sayfa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/PageInfo"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: "common.yaml#/components/schemas/AuditLog" } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
 components:
   securitySchemes:
     userBearer: { $ref: "common.yaml#/components/securitySchemes/userBearer" }
@@ -505,6 +565,12 @@ components:
       schema: { type: string, format: uuid }
 
   schemas:
+
+    UploadSettings:
+      type: object
+      required: [images_per_hour]
+      properties:
+        images_per_hour: { type: integer, minimum: 5, maximum: 300, description: Bir çalışma alanının bir saatte yükleyebileceği görsel. }
 
     JobRequest:
       type: object

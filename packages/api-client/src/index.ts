@@ -73,6 +73,7 @@ export type MessageFile = ChatSchemas["MessageFile"];
 // Sitenin görsel oluştururken kullandığı türler.
 type MediaJobsSchemas = MediaJobsComponents["schemas"];
 export type MediaEstimate = MediaJobsSchemas["MediaEstimate"];
+export type UploadSettings = MediaJobsSchemas["UploadSettings"];
 export type ImageOptions = MediaEstimate["options"];
 
 // Sitenin ve yönetim panelinin kullandığı model türleri.

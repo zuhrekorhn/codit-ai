@@ -88,6 +88,10 @@ erDiagram
         uuid message_id PK
         timestamptz created_at
     }
+    tbl_upload_settings {
+        boolean id PK "tek satır"
+        integer images_per_hour
+    }
 ```
 
 `tbl_outbox`, `tbl_processed_events` ve `tbl_deleted_accounts` diğer servislerdekiyle aynıdır, aşağıda.
@@ -192,6 +196,10 @@ Dosya tarayıcıya depo adresiyle verilmez. Tarayıcı dosyayı `media-jobs`'tan
 ### `tbl_job_cancellations` — iptal izleri
 
 `chat` iş açılmadan önce iptal isterse buraya bir satır yazılır. Aynı `message_id` için sonradan gelen iş açma isteği `409 job_cancelled` alır. Satır 1 gün sonra silinir. O kadar geç gelen bir istek olamaz, çünkü `chat` isteği en fazla birkaç saniye tekrarlar.
+
+### `tbl_upload_settings` — saatlik yükleme sınırı
+
+Tek satırlık ayar (#1044). `images_per_hour`, bir çalışma alanının bir saatte yükleyebileceği görseldir. 5 ile 300 arasındadır (CHECK). Başlangıç değerini migration yazar: 60. Her yüklemede yeniden okunur, bu yüzden değişiklik hemen geçerli olur. Değişiklik aynı transaction'da `tbl_audit_logs` tablosuna yazılır. O tablonun tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)).
 
 ### `tbl_deleted_conversations` — kalıcı silinen sohbetler
 

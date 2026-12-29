@@ -215,7 +215,7 @@ export interface paths {
          *     Konum, cihaz ve tarih bilgileri (EXIF, XMP) dosyadan silinir, dosya şifreli saklanır. Mesaja eklenmeyen dosya 24 saat sonra silinir (ADR 0021).
          *     Görsel içerik denetiminden geçer (checkModeration, #368). Denetim saatlik sınırdan sonra, şifrelemeden önce yapılır: sınırı aşan biri sınırsız denetim çağrısı yaptıramaz, engellenen görsel de depoya hiç yazılmaz. Denetime temizlenmiş görsel gider, kullanıcının yüklediği ham dosya değil.
          *     Idempotency-Key istenmez. Tekrarlanan istek para harcatmaz, yalnızca ikinci bir dosya bırakır ve o da 24 saat sonra silinir.
-         *     Hatalar: 413 file_too_large, 415 unsupported_file_type, 422 unreadable_image (dosya bozuk), 422 image_too_large (kenarı 4096 pikselden uzun), 422 content_blocked (görsel içerik kuralına takıldı), 422 content_blocked_self_harm (aynı, kendine zarar verme konusunda; arayüz destek hattının numarasını gösterir), 429 too_many_uploads (çalışma alanı bir saatte 60 görsel yükledi), 503 moderation_unavailable (denetim cevap vermedi, görsel denetlenemedi). Zorunlu onaylar verilmediyse 403 consent_required döner.
+         *     Hatalar: 413 file_too_large, 415 unsupported_file_type, 422 unreadable_image (dosya bozuk), 422 image_too_large (kenarı 4096 pikselden uzun), 422 content_blocked (görsel içerik kuralına takıldı), 422 content_blocked_self_harm (aynı, kendine zarar verme konusunda; arayüz destek hattının numarasını gösterir), 429 too_many_uploads (çalışma alanı saatlik sınıra ulaştı, sınırı yönetici belirler, başlangıçta 60'tır), 503 moderation_unavailable (denetim cevap vermedi, görsel denetlenemedi). Zorunlu onaylar verilmediyse 403 consent_required döner.
          *     Denetim kesintisinde görsel reddedilir, oysa mesajın metni geçer. Denetimin kendi arızası yüzünden kimsenin sohbetini durdurmak istemiyorum, ama görsel isteği çok daha seyrek ve duran bir yükleme duran bir sohbetten daha az zarar veriyor.
          */
         post: operations["uploadFile"];
@@ -284,10 +284,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/media-jobs/upload-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saatlik yükleme sınırı (admin) */
+        get: operations["adminGetUploadSettings"];
+        /**
+         * Saatlik yükleme sınırını değiştirir (admin)
+         * @description Sonraki yüklemeden itibaren geçerli olur ve denetim kaydına yazılır.
+         */
+        put: operations["adminSetUploadSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/media-jobs/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bu servisteki admin işlemlerinin kaydı (admin)
+         * @description En yeni işlem üstte. Sınır değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
+         */
+        get: operations["adminListMediaJobsAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        UploadSettings: {
+            /** @description Bir çalışma alanının bir saatte yükleyebileceği görsel. */
+            images_per_hour: number;
+        };
         JobRequest: {
             /**
              * Format: uuid
@@ -488,6 +533,37 @@ export interface components {
             /** @description Sonraki sayfa için imleç. null ise liste bitmiştir. */
             next_cursor: string | null;
         };
+        /** @description Admin denetim kaydının bir satırı (ADR 0008). Her servis kendi kayıtlarını bu biçimde döner. Satır yazıldıktan sonra değişmez. */
+        AuditLog: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            /**
+             * @description system, zamanlanmış bir iştir.
+             * @enum {string}
+             */
+            actor_type: "user" | "system";
+            /**
+             * Format: uuid
+             * @description İşlemi yapan kişi. system işleminde null.
+             */
+            actor_user_id: string | null;
+            /** @description Kişinin işlem anındaki rolleri. */
+            actor_roles: string[];
+            /** @example model.price_created */
+            action: string;
+            /** @example model */
+            target_type: string;
+            /** @description Her zaman UUID değildir. Yönlendirme kuralında görev türünün adıdır. */
+            target_id: string;
+            /** @description Değişen alanların önceki değerleri. Yeni kayıtta null. */
+            before: Record<string, never> | null;
+            /** @description Değişen alanların yeni değerleri. Silmede null. */
+            after: Record<string, never> | null;
+            /** @description İsteğin izleme kimliği. */
+            trace_id: string | null;
+        };
     };
     responses: {
         /** @description Giriş yapılmamış ya da token geçersiz. */
@@ -583,6 +659,11 @@ export interface components {
         Cursor: string;
         /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
         WorkspaceId: string;
+        Limit: number;
+        /** @description Listenin ilk günü, İstanbul saatine göre. Gönderilmezse başlangıç sınırı yoktur. */
+        FromDay: string;
+        /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
+        ToDay: string;
     };
     requestBodies: never;
     headers: never;
@@ -968,6 +1049,90 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminGetUploadSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Geçerli sınır. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminSetUploadSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadSettings"];
+            };
+        };
+        responses: {
+            /** @description Sınır değişti. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminListMediaJobsAuditLogs: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Listenin ilk günü, İstanbul saatine göre. Gönderilmezse başlangıç sınırı yoktur. */
+                from?: components["parameters"]["FromDay"];
+                /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
+                to?: components["parameters"]["ToDay"];
+                /** @description settings saatlik yükleme sınırıdır. Şimdilik başka konu yok. */
+                topic?: "settings";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sayfa. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageInfo"] & {
+                        items: components["schemas"]["AuditLog"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
 }

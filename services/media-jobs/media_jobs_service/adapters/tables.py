@@ -6,6 +6,7 @@ Alembic yeni bir migration yazarken bu tanımlarla veritabanını karşılaştı
 
 from datetime import datetime
 
+from codit_platform.audit import audit_logs_table
 from codit_platform.consumer import processed_events_table
 from codit_platform.db import NAMING_CONVENTION
 from codit_platform.deleted_accounts import deleted_accounts_table
@@ -228,6 +229,20 @@ job_cancellations = Table(
     _timestamp("created_at"),
     Index(None, "created_at"),
 )
+
+# Saatlik yükleme sınırı. Tek satırlıktır, başlangıç değerini migration yazar.
+upload_settings = Table(
+    "tbl_upload_settings",
+    metadata,
+    # Yalnızca true olabilir, bu yüzden ikinci bir satır yazılamaz.
+    Column("id", Boolean, primary_key=True, server_default=text("true")),
+    Column("images_per_hour", Integer, nullable=False),
+    CheckConstraint("id", name="single_row"),
+    CheckConstraint("images_per_hour BETWEEN 5 AND 300", name="images_per_hour"),
+)
+
+# Yönetici işlemlerinin kaydı (ADR 0008). Tanımı libs/platform'da.
+audit_logs = audit_logs_table(metadata)
 
 outbox = outbox_table(metadata)
 
