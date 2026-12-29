@@ -104,7 +104,7 @@ def restored_logging() -> Iterator[None]:
 
 def _sign_in(app: FastAPI, *roles: str) -> None:
     app.dependency_overrides[current_user] = lambda: User(
-        uuid.uuid4(), frozenset(), frozenset(roles)
+        uuid.uuid4(), frozenset(), frozenset(roles), second_factor=True
     )
 
 

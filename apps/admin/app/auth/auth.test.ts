@@ -21,7 +21,7 @@ const PROFILE = { uid: "u1", wids: ["w1"] };
 
 beforeEach(() => {
   startFakeServers();
-  servers.claims = { roles: ["user", "admin"], ...PROFILE };
+  servers.claims = { roles: ["user", "admin"], acr: "mfa", ...PROFILE };
 });
 
 async function startLogin() {
@@ -84,7 +84,7 @@ test("giriş sayfasında uzun süre bekleyen admin de girebilir", async () => {
 });
 
 test.each([
-  ["profili açık admin", { roles: ["admin"], ...PROFILE }],
+  ["profili açık admin", { roles: ["admin"], acr: "mfa", ...PROFILE }],
   ["admin olmayan kullanıcı", { roles: ["user"] }],
 ])("%s için account'a gidilmez", async (_, claims) => {
   servers.claims = claims;
@@ -98,7 +98,7 @@ test.each([
   ["kullanıcı kimliği", { wids: ["w1"] }],
   ["çalışma alanı", { uid: "u1" }],
 ])("token'ında %s olmayan admin'in profili açılır ve token yenilenir", async (_, profile) => {
-  servers.claims = { roles: ["admin"], ...profile };
+  servers.claims = { roles: ["admin"], acr: "mfa", ...profile };
   const session = await readSession(cookiesOf(await signIn()));
 
   expect(steps().slice(-3)).toEqual(["authorization_code", "/v1/me", "refresh_token"]);
@@ -106,7 +106,7 @@ test.each([
 });
 
 test("profil açılamasa da admin girişini kaybetmez", async () => {
-  servers.claims = { roles: ["admin"] };
+  servers.claims = { roles: ["admin"], acr: "mfa" };
   servers.me = Array.from({ length: 3 }, () => problem(503, "service_unavailable"));
 
   expect((await readSession(cookiesOf(await signIn()))).refreshToken).toBe("yenileme-1");

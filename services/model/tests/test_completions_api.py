@@ -53,7 +53,7 @@ class FakeVerifier:
 class FakeAdminVerifier:
     async def verify(self, token: str) -> dict[str, Any]:
         ids = {"uid": str(uuid.uuid4()), "wids": [str(uuid.uuid4())]}
-        return {"sub": "kc", "roles": ["admin"], **ids}
+        return {"sub": "kc", "roles": ["admin"], "acr": "mfa", **ids}
 
 
 class SilentAfterStart(httpx2.AsyncByteStream):

@@ -34,7 +34,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 
 def _sign_in(app: FastAPI, role: str) -> None:
-    user = User(ADMIN, frozenset(), frozenset({role}))
+    user = User(ADMIN, frozenset(), frozenset({role}), second_factor=True)
     app.dependency_overrides[current_user] = lambda: user
 
 

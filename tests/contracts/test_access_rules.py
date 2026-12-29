@@ -71,6 +71,7 @@ def _user(*roles: str) -> dict[str, Any]:
         "uid": str(uuid.uuid4()),
         "wids": [OWN_WORKSPACE],
         "roles": list(roles),
+        "acr": "mfa",
         # Onayı eksik diye değil, yetkisi olmadığı için reddedilsin.
         "consents": ["terms:v1", "privacy_notice:v1"],
     }
@@ -108,6 +109,12 @@ async def test_girissiz_istek_reddedilir(endpoint: Endpoint) -> None:
 async def test_yonetici_ucu_uyeye_moderatore_ve_servise_kapali(endpoint: Endpoint) -> None:
     for role in ("user", "moderator"):
         assert (await _call(endpoint, _user(role))).status_code == 403, role
+    # Yönetici telefon kodunu girmeden aldığı token'la da giremez.
+    without_code = await _call(endpoint, _user("admin") | {"acr": "password"})
+    assert (without_code.status_code, without_code.json()["code"]) == (
+        401,
+        "second_factor_required",
+    )
     assert (await _call(endpoint, {"sub": "s", "azp": "codit-chat"})).status_code == 401
 
 

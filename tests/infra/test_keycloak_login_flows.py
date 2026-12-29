@@ -145,6 +145,8 @@ def test_yerel_betiklerin_istemcisi_kod_sormaz() -> None:
     """codit-dev yalnızca yerelde açık. Betikler telefon koduna ulaşamaz."""
     assert _client("codit-dev")["enabled"] == "${KEYCLOAK_DEV_CLIENT_ENABLED}"
     assert _bound_flow("codit-dev", "direct_grant") == "dev-token"
+    # Betikler yönetici uçlarını deneyebilsin diye token'a kod girilmiş gibi yazılır.
+    assert json.loads(_client("codit-dev")["attributes"]["acr.loa.map"]) == {"mfa": 1}
     assert _steps("dev-token") == [
         ("direct-grant-validate-username", "REQUIRED"),
         ("direct-grant-validate-password", "REQUIRED"),

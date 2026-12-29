@@ -84,7 +84,12 @@ class _FakeVerifier:
     """İmzayı geçerli sayar ve token'da bu rollerin yazdığını söyler."""
 
     def __init__(self, roles: list[str]) -> None:
-        self._claims = {"uid": str(uuid.uuid4()), "wids": [str(uuid.uuid4())], "roles": roles}
+        self._claims = {
+            "uid": str(uuid.uuid4()),
+            "wids": [str(uuid.uuid4())],
+            "roles": roles,
+            "acr": "mfa",
+        }
 
     async def verify(self, token: str) -> dict[str, Any]:
         return {"sub": "kc", **self._claims}
