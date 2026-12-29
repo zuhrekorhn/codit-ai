@@ -17,6 +17,18 @@ const changes = (
     // Tutar ile $ arasında bölünmez boşluk var.
     .map((change) => JSON.parse(JSON.stringify(change).replaceAll("\u00a0", " ")));
 
+test("üyelik ayarının değişikliği okunur", () => {
+  expect(
+    changes(
+      { open_to: "everyone", domains: [] },
+      { open_to: "domains", domains: ["codit.com", "ortak.com"] },
+    ),
+  ).toEqual([
+    { label: "Kimler üye olabilir", before: "Herkes", after: "Belirli alan adları" },
+    { label: "Alan adları", before: "yok", after: "codit.com, ortak.com" },
+  ]);
+});
+
 test("değişen alanın eski ve yeni değeri yazılır", () => {
   expect(
     changes(

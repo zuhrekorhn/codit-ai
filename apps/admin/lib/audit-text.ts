@@ -38,6 +38,7 @@ const ACTIONS: Record<string, string> = {
   "user.blocked": "Üye engellendi",
   "user.unblocked": "Üyenin engeli kaldırıldı",
   "trial_settings.updated": "Misafir ayarı değişti",
+  "signup_settings.updated": "Üyelik ayarı değişti",
   "report.reviewed": "Şikâyete bakıldı",
   "credit.granted": "Kredi verildi",
   "credit.revoked": "Kredi geri alındı",
@@ -139,6 +140,14 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
   total_limit_cost: { label: "Genel sınır", format: usdText },
   free_limit_cost: { label: "Ücretsiz kullanım sınırı", format: usdText },
   free_workspace_limit_cost: { label: "Üye başına ücretsiz sınır", format: usdText },
+  open_to: {
+    label: "Kimler üye olabilir",
+    format: (value: string) => (value === "domains" ? "Belirli alan adları" : "Herkes"),
+  },
+  domains: {
+    label: "Alan adları",
+    format: (names: string[]) => names.join(", ") || "yok",
+  },
   is_open: { label: "Misafir sohbeti", format: (value: boolean) => (value ? "Açık" : "Kapalı") },
   messages_per_device: { label: "Bir cihazın günlük mesajı", format: countText },
   messages_per_ip: { label: "Bir IP adresinin günlük mesajı", format: countText },

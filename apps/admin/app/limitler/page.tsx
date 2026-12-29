@@ -8,9 +8,11 @@ import { DailySpending } from "@/components/daily-spending";
 import { EditTrialSettings } from "@/components/edit-trial-settings";
 import { Field } from "@/components/field";
 import { Panel } from "@/components/panel";
+import { SignupSettingsCard } from "@/components/signup-settings";
 import { WelcomeCreditCard } from "@/components/welcome-credit";
 import { loadAdmin } from "@/lib/admin";
 import { loadLimits } from "@/lib/limits";
+import { loadUser } from "@/lib/user-account";
 
 const NUMBER = new Intl.NumberFormat("tr");
 const UNREADABLE = "Şu an okunamıyor. Biraz sonra sayfayı yenile.";
@@ -20,12 +22,17 @@ export default async function Page() {
   const admin = await loadAdmin();
   if (admin.access !== "ready") return <Entrance access={admin.access} />;
 
-  const { spending, welcome, trial, chat } = await loadLimits(admin.client);
+  const [{ spending, welcome, trial, signup, chat }, own] = await Promise.all([
+    loadLimits(admin.client),
+    loadUser(admin.client, admin.userId),
+  ]);
+  const ownEmail = own.status === "ready" ? own.user.email : null;
+  const ownDomain = ownEmail?.split("@").at(-1)?.toLowerCase() ?? null;
   return (
     <Panel
       current="/limitler"
       title="Kota ve limitler"
-      description="Bir günde en fazla ne kadar harcanabileceği ve kaç mesaj yazılabileceği."
+      description="Bir günde en fazla ne kadar harcanabileceği, kaç mesaj yazılabileceği ve kimin üye olabileceği."
     >
       {spending ? (
         <DailySpending limits={spending} />
@@ -44,6 +51,11 @@ export default async function Page() {
         <Alert>
           Kredi oranı ve hoş geldin kredisi şu an okunamıyor. Biraz sonra sayfayı yenile.
         </Alert>
+      )}
+      {signup ? (
+        <SignupSettingsCard settings={signup} ownDomain={ownDomain} />
+      ) : (
+        <Alert>Üyelik ayarı şu an okunamıyor. Biraz sonra sayfayı yenile.</Alert>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card
