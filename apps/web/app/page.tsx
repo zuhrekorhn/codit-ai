@@ -8,7 +8,7 @@ import { loadConversations } from "@/lib/conversation";
 import { latestLegalPath } from "@/lib/legal";
 import { loadModels } from "@/lib/models";
 import { loadVisitor } from "@/lib/profile";
-import { guestChat } from "@/lib/trial";
+import { loadGuestChat } from "@/lib/signup-options";
 import { loadTrialConversation } from "@/lib/trial-conversation";
 
 import { Consent } from "./consent";
@@ -24,8 +24,8 @@ export default async function Page({ searchParams }: PageProps<"/">) {
   if (visitor.status === "consent") {
     return <Consent asked={visitor.asked} saveFailed={onay === "hata"} />;
   }
-  const guestSettings = guestChat();
-  if (visitor.status === "anonymous" && guestSettings) {
+  const guestSettings = visitor.status === "anonymous" ? await loadGuestChat() : null;
+  if (guestSettings) {
     const { token } = await getTrial(cookieStore);
     return (
       <GuestChat

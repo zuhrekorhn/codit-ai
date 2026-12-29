@@ -19,7 +19,7 @@ Adres olarak her zaman `localhost` kullan. Keycloak `127.0.0.1` adresinde çalı
 
 ## Üye olmadan yazma
 
-`.env`'de `GUEST_CHAT_ENABLED=true` ve `TURNSTILE_SITE_KEY` varsa giriş yapmamış ziyaretçi doğrudan sohbet ekranını görür. Ayar kapalıysa eski giriş sayfası açılır. Kararların gerekçesi ADR 0014'te.
+Misafirin yazması açıksa ve `.env`'de `TURNSTILE_SITE_KEY` varsa giriş yapmamış ziyaretçi doğrudan sohbet ekranını görür. Ayar `account`'un veritabanında duruyor, site onu `GET /v1/signup-options` ile okuyor (`lib/signup-options.ts`). Ayar kapalıysa ya da 1,5 saniyede okunamazsa giriş sayfası açılır. Kararların gerekçesi ADR 0014'te.
 
 1. Ziyaretçi ilk mesajını gönderince tarayıcı Cloudflare Turnstile'ın bot denetiminden bir cevap alır (`lib/human-check.ts`). Çoğu ziyaretçi bunu fark etmez.
 2. Bu cevap `/auth/trial/start` adresine gider. Orada `account`'ta bir deneme oturumu açılır. Dönen misafir token'ı şifreli bir çereze yazılır, sayfadaki kod onu görmez.

@@ -198,6 +198,22 @@ paths:
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
 
+  /v1/signup-options:
+    get:
+      operationId: getSignupOptions
+      summary: Giriş yapmamış ziyaretçiye ne gösterileceği
+      description: >
+        Giriş gerektirmez. Site, ana sayfayı çizmeden önce sorar. Cevap gelmezse misafirin
+        yazması kapalı sayılır ve giriş sayfası gösterilir. Asıl kararı yine createTrialSession
+        ve consume verir.
+      security: []
+      responses:
+        "200":
+          description: Geçerli ayar.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SignupOptions" } } }
+        "429": { $ref: "common.yaml#/components/responses/RateLimited" }
+        "503": { $ref: "common.yaml#/components/responses/ServiceUnavailable" }
+
   /v1/trial-sessions:
     post:
       operationId: createTrialSession
@@ -661,6 +677,11 @@ components:
         is_partial:
           type: boolean
           description: E-postası uyan çok kişi var, bir kısmı gelmedi. Arama daraltılmalı.
+    SignupOptions:
+      type: object
+      required: [is_guest_chat_open]
+      properties:
+        is_guest_chat_open: { type: boolean, description: Üye olmadan yazılabilir mi. }
     TrialSettings:
       type: object
       required: [is_open, messages_per_device, messages_per_ip, daily_cap]

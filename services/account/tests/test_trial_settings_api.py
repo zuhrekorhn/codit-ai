@@ -138,3 +138,12 @@ def test_yonetici_olmayan_goremez_ve_degistiremez(
     assert client.get(PATH).status_code == 403
     assert client.put(PATH, json=CHANGED).status_code == 403
     assert _logs(engine) == []
+
+
+def test_site_misafir_ayarini_girissiz_okur(app: FastAPI, client: TestClient) -> None:
+    client.put(PATH, json=CHANGED)
+    app.dependency_overrides.clear()
+
+    response = client.get("/v1/signup-options")
+
+    assert (response.status_code, response.json()) == (200, {"is_guest_chat_open": True})
