@@ -34,6 +34,13 @@ import { SpendingNotice } from "./spending-notice";
 import { Gathered, Gathering, SummaryDialog } from "./summary-note";
 import { turnId, TurnView } from "./turn";
 
+// Misafire kayıt penceresini açan hatalar ve pencerenin nedeni.
+const SIGNUP_NEEDS: Record<string, "trial" | "closed" | "image"> = {
+  trial_exhausted: "trial",
+  trial_closed: "closed",
+  membership_required: "image",
+};
+
 const STARTERS = [
   "Bir konuyu basitçe anlat: ",
   "Şu metni daha anlaşılır yaz: ",
@@ -75,9 +82,10 @@ export function Chat(props: Props) {
   });
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const isEmpty = turns.length === 0;
-  // Misafirin mesajı üye olmadan cevaplanamaz: hakkı bitti ya da yazıyla görsel istedi.
-  const needsSignup =
-    isGuest && ["trial_exhausted", "membership_required"].includes(rejected?.code ?? "");
+  // Misafirin mesajı üye olmadan cevaplanamaz: hakkı bitti, misafire yazmak kapatıldı ya da
+  // yazıyla görsel istedi.
+  const signupNeed = isGuest ? SIGNUP_NEEDS[rejected?.code ?? ""] : undefined;
+  const needsSignup = signupNeed !== undefined;
   const [isSignupClosed, setIsSignupClosed] = useState(false);
   // Görsel modunu açmak ya da görsel eklemek isteyen misafire kayıt penceresi açılır.
   const [signupReason, setSignupReason] = useState<"image" | "attach" | null>(null);
@@ -372,7 +380,7 @@ export function Chat(props: Props) {
       <Announcer turn={turns.at(-1)} />
       {rejected && needsSignup && (
         <SignupDialog
-          reason={rejected.code === "membership_required" ? "image" : "trial"}
+          reason={signupNeed}
           isOpen={!isSignupClosed}
           onClose={() => setIsSignupClosed(true)}
           draft={{ id: rejected.key, text: draft }}

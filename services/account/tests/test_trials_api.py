@@ -147,7 +147,7 @@ def test_anahtarimiz_yanlissa_ziyaretci_bot_sayilmaz(
 
 def test_deneme_kapaliyken_oturum_acilmaz(build: Build) -> None:
     with _client(build(guest_chat_enabled=False)) as client:
-        assert _open(client).status_code == 503
+        assert _code(_open(client)) == (403, "trial_closed")
 
 
 def _use(database: Engine, session_id: str) -> None:
@@ -376,4 +376,4 @@ def test_deneme_kapatilinca_hak_kullanilamaz(
     build: Build, client: TestClient, session_id: str
 ) -> None:
     with _client(build(guest_chat_enabled=False)) as closed:
-        assert _consume(closed, session_id).status_code == 503
+        assert _code(_consume(closed, session_id)) == (403, "trial_closed")

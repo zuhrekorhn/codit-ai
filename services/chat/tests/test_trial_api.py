@@ -203,6 +203,7 @@ async def test_baska_misafirin_sohbeti_gorunmez(client: AsyncClient) -> None:
     ("consumed", "expected"),
     [
         ((429, {"code": "trial_exhausted"}), (429, "trial_exhausted")),
+        ((403, {"code": "trial_closed"}), (403, "trial_closed")),
         ((409, {"code": "trial_session_claimed"}), (401, "trial_session_claimed")),
         ((404, {"code": "not_found"}), (401, "unauthenticated")),
         ((503, {"code": "service_unavailable"}), (503, "service_unavailable")),

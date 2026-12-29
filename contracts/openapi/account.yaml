@@ -7,7 +7,7 @@ info:
     Veri modeli: services/account/SCHEMA.md. Ortak kurallar: README.md.
 
     Bu servise özel hata kodları: profile_required (401), reauth_required (401),
-    turnstile_failed (403), account_deleted (409), trial_session_claimed (409),
+    turnstile_failed (403), trial_closed (403), account_deleted (409), trial_session_claimed (409),
     cannot_block_self (409), message_id_conflict (409), outdated_document_version (422),
     required_consent_cannot_be_revoked (422), trial_exhausted (429).
 
@@ -225,7 +225,8 @@ paths:
         kayıt ekranını gösterir. Bu uçtaki 429 yalnızca hız
         sınırıdır (kısa sürede çok fazla istek), deneme hakkıyla ilgili değildir.
 
-        Ücretsiz deneme ayardan kapatılabilir. Kapalıyken bu uç ve consume 503 döner.
+        Ücretsiz deneme ayardan kapatılabilir. Kapalıyken bu uç ve consume 403 trial_closed
+        döner. 503 dönmez, çünkü chat onu arıza sayıp yeniden denerdi.
       security: []
       requestBody:
         required: true
@@ -251,7 +252,7 @@ paths:
                   expires_at: { type: string, format: date-time }
                   messages_remaining: { type: integer, minimum: 0, description: Bu cihazın bugün kalan ücretsiz mesajı. }
         "403":
-          description: Turnstile doğrulanamadı (turnstile_failed).
+          description: Turnstile doğrulanamadı (turnstile_failed) ya da misafirin yazması kapalı (trial_closed).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
         "429": { $ref: "common.yaml#/components/responses/RateLimited" }
@@ -510,7 +511,9 @@ paths:
                 required: [messages_remaining]
                 properties:
                   messages_remaining: { type: integer, minimum: 0 }
-        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "403":
+          description: Misafirin yazması kapalı (trial_closed) ya da çağıran chat değil (forbidden).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409":
           description: Oturum bir hesaba bağlanmış (trial_session_claimed) ya da message_id başka oturuma ait (message_id_conflict).
