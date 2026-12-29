@@ -15,6 +15,7 @@ from chat_service.adapters.answers import SqlAnswerRepository
 from chat_service.adapters.conversation_summaries import SqlConversationSummaries
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
+from chat_service.adapters.guest_settings import SqlGuestSettings
 from chat_service.adapters.messages import SqlMessageReader
 from chat_service.adapters.tables import conversation_summaries, conversations, outbox
 from chat_service.application.answer_producer import (
@@ -303,6 +304,7 @@ class App:
             SummarizedHistory(stored, self.preparing, enabled=summaries),
             self.files,
             self.moderation,
+            SqlGuestSettings(engine),
             lambda: NOW,
         )
 

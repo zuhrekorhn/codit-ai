@@ -15,8 +15,8 @@ info:
     hesaba bağlanmamış (workspace_id boş) sohbetlerini görür; sohbet sahiplenilince
     misafir yolundan 404 döner. Kredi yerine ücretsiz hak düşer: rezerv adımının
     yerine account'un consume ucu çağrılır, hak yoksa 429 trial_exhausted. Misafirin
-    mesajı en fazla 4.000 karakterdir (422 too_long), cevabı da kısa tutulur. İki sınır da
-    ayardır.
+    mesajının uzunluğu sınırlıdır (422 too_long, errors[].limit izin verilen karakter sayısı).
+    Sınırı yönetici belirler, başlangıçta 4.000'dir. Cevabı da kısa tutulur.
 
     Akan cevap (SSE): mesaj gönderme, sohbet açma ve yeniden üretme uçları
     text/event-stream döner. Olay türleri: meta (cevap başladı), delta (yeni metin
@@ -886,8 +886,8 @@ paths:
   /v1/admin/chat/limits:
     get:
       operationId: adminGetChatLimits
-      summary: Üyenin mesaj sınırı (admin)
-      description: Yalnızca admin. Değer servisin ayarından gelir ve panelden değişmez.
+      summary: Üyenin ve misafirin mesaj sınırları (admin)
+      description: Yalnızca admin. answers_per_minute servisin ayarından gelir ve panelden değişmez.
       security: [{ userBearer: [] }]
       responses:
         "200":
@@ -895,6 +895,28 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/ChatLimits" } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+
+    put:
+      operationId: adminSetChatLimits
+      summary: Misafirin mesaj sınırını değiştirir (admin)
+      description: Yalnızca admin. Sonraki mesajdan itibaren geçerli olur ve denetim kaydına yazılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [guest_max_characters]
+              properties:
+                guest_max_characters: { $ref: "#/components/schemas/GuestMaxCharacters" }
+      responses:
+        "200":
+          description: Sınır değişti.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ChatLimits" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
   /v1/admin/chat/reports:
     get:
@@ -971,7 +993,7 @@ paths:
     get:
       operationId: adminListChatAuditLogs
       summary: Bu servisteki admin işlemlerinin kaydı (admin)
-      description: En yeni işlem üstte. Şikâyetlere bakma burada görünür (ADR 0008). Bu uç yalnızca okur.
+      description: En yeni işlem üstte. Şikâyetlere bakma ve sınır değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
       security: [{ userBearer: [] }]
       parameters:
         - $ref: "common.yaml#/components/parameters/Limit"
@@ -981,8 +1003,8 @@ paths:
         - name: topic
           in: query
           required: false
-          description: reports şikâyetlerle ilgili işlemlerdir.
-          schema: { type: string, enum: [reports] }
+          description: reports şikâyetlerle ilgili işlemler, settings misafirin mesaj sınırıdır.
+          schema: { type: string, enum: [reports, settings] }
       responses:
         "200":
           description: Sayfa.
@@ -1181,9 +1203,15 @@ components:
         summarized_until_seq: { type: [integer, "null"], minimum: 1, description: "Bu sıraya kadarki mesajların yerine özet gidiyor. Özet kullanılmıyorsa null." }
     ChatLimits:
       type: object
-      required: [answers_per_minute]
+      required: [answers_per_minute, guest_max_characters]
       properties:
         answers_per_minute: { type: integer, minimum: 1, description: Bir üyenin dakikada isteyebileceği cevap. Yeniden üretme de sayılır. }
+        guest_max_characters: { $ref: "#/components/schemas/GuestMaxCharacters" }
+    GuestMaxCharacters:
+      type: integer
+      minimum: 500
+      maximum: 10000
+      description: Misafirin bir mesajda yazabileceği en fazla karakter.
     Rating:
       type: [string, "null"]
       description: Kullanıcının bu cevap için seçimi. Beğendi (like), beğenmedi (dislike) ya da seçim yok (null).

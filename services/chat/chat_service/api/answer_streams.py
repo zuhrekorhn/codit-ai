@@ -255,7 +255,7 @@ def answer_problems() -> Iterator[None]:
         raise ProblemError(*_PLAIN_PROBLEMS[type(error)]) from None
     except InvalidContentError as error:
         field = "content" if error.part is None else f"content[{error.part}].text"
-        raise _invalid(field, error.code) from None
+        raise _invalid(field, error.code, limit=error.limit) from None
     except AnswerInProgressError as error:
         raise _conflict("answer_in_progress", error.answer_id) from None
     except CannotRegenerateError as error:
@@ -271,8 +271,8 @@ def answer_problems() -> Iterator[None]:
         raise ProblemError(503, "service_unavailable") from None
 
 
-def _invalid(field: str, code: str) -> ProblemError:
-    errors = [{"field": field, "code": code}]
+def _invalid(field: str, code: str, *, limit: int | None = None) -> ProblemError:
+    errors = [{"field": field, "code": code} | ({} if limit is None else {"limit": limit})]
     return ProblemError(422, "validation_failed", extra={"errors": errors})
 
 

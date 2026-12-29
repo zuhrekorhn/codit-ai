@@ -229,7 +229,12 @@ export function Chat(props: Props) {
           />
         )}
         {rejected && !needsSignup && !spendingCode && (
-          <Rejected code={rejected.code} isGuest={isGuest} isImage={rejected.image !== undefined} />
+          <Rejected
+            code={rejected.code}
+            limit={rejected.limit}
+            isGuest={isGuest}
+            isImage={rejected.image !== undefined}
+          />
         )}
         {rejected && needsSignup && (
           <p role="status" className="mb-2 px-2 text-sm">
@@ -406,13 +411,13 @@ export function Chat(props: Props) {
   );
 }
 
-type RejectedProps = { code: string; isGuest: boolean; isImage: boolean };
+type RejectedProps = { code: string; limit?: number; isGuest: boolean; isImage: boolean };
 
-function Rejected({ code, isGuest, isImage }: RejectedProps) {
+function Rejected({ code, limit, isGuest, isImage }: RejectedProps) {
   return (
     <>
       <p role="alert" className="mb-2 px-2 text-sm text-destructive">
-        {rejectedText(code, isGuest, isImage)}{" "}
+        {rejectedText(code, isGuest, isImage, limit)}{" "}
         {["unauthenticated", "trial_session_claimed"].includes(code) && (
           <a href="/auth/login" className="font-medium underline underline-offset-4">
             Giriş yap

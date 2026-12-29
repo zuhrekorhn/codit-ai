@@ -8,11 +8,12 @@ from typing import Any
 import pytest
 from codit_platform.db import create_engine
 from pydantic import SecretStr
+from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.env_master_key import EnvMasterKey
-from chat_service.adapters.tables import metadata
+from chat_service.adapters.tables import guest_settings, metadata
 from chat_service.config import ChatApiSettings
 
 MASTER_KEYS = "mk1=" + base64.b64encode(b"a" * 32).decode()
@@ -30,6 +31,8 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
     engine = create_engine(empty_database_url)
     async with engine.begin() as connection:
         await connection.run_sync(metadata.create_all)
+        # Migration'ın yazdığı başlangıç ayarı.
+        await connection.execute(insert(guest_settings).values(max_characters=4_000))
     yield engine
     await engine.dispose()
 

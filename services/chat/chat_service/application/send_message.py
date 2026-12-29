@@ -20,7 +20,6 @@ from chat_service.domain.completion import (
     SearchOff,
 )
 from chat_service.domain.content import (
-    GUEST_MAX_CHARACTERS,
     GUEST_MAX_OUTPUT_TOKENS,
     MAX_CHARACTERS,
     Content,
@@ -48,6 +47,7 @@ from chat_service.ports.answer_limit import AnswerLimit
 from chat_service.ports.attached_files import AttachableImages
 from chat_service.ports.conversations import ConversationRepository
 from chat_service.ports.credits import CreditRefusedError, Credits
+from chat_service.ports.guest_settings import GuestSettingsReader
 from chat_service.ports.message_router import MessageRouter
 from chat_service.ports.model_service import ModelService
 from chat_service.ports.moderation import Moderation
@@ -156,6 +156,7 @@ class SendMessage:
         history: SummarizedHistory,
         files: AttachableImages,
         moderation: Moderation,
+        guests: GuestSettingsReader,
         clock: Callable[[], datetime],
     ) -> None:
         self._conversations = conversations
@@ -169,6 +170,7 @@ class SendMessage:
         self._history = history
         self._files = files
         self._moderation = moderation
+        self._guests = guests
         self._clock = clock
 
     async def start_conversation(
@@ -183,7 +185,7 @@ class SendMessage:
 
         file_ids mesaja eklenen görsellerdir. Biri gönderilemezse ImageNotAvailableError verir.
         """
-        _check_content(owner, content, len(file_ids))
+        await self._check_content(owner, content, len(file_ids))
         await self._check_key(owner, key)
         attached = await self._attached(owner, file_ids, key)
         conversation = NewConversation(uuid.uuid4(), owner, title_from(content), preference)
@@ -221,7 +223,7 @@ class SendMessage:
 
         Hataları start_conversation'dakiyle aynıdır.
         """
-        _check_content(owner, content, len(file_ids))
+        await self._check_content(owner, content, len(file_ids))
         # Anahtar açık cevaptan önce bakılır, yoksa isteğin tekrarı kendi cevabına takılırdı.
         await self._check_key(owner, key)
         state = await self._conversations.load(owner, conversation_id)
@@ -480,6 +482,12 @@ class SendMessage:
             await self._check_key(owner, key)
             raise
 
+    async def _check_content(self, owner: Owner, content: Content, images: int) -> None:
+        if isinstance(owner, Guest):
+            check_user_content(content, (await self._guests.read()).max_characters)
+        else:
+            check_user_content(content, MAX_CHARACTERS, images=images)
+
     async def _open(
         self, owner: Owner, answer_id: uuid.UUID, estimate: Estimate
     ) -> uuid.UUID | None:
@@ -489,13 +497,6 @@ class SendMessage:
             # billing yeri ayırmış ama cevabı yolda kaybolmuş olabilir.
             self._credits.cancel(answer_id)
             raise
-
-
-def _check_content(owner: Owner, content: Content, images: int) -> None:
-    if isinstance(owner, Guest):
-        check_user_content(content, GUEST_MAX_CHARACTERS)
-    else:
-        check_user_content(content, MAX_CHARACTERS, images=images)
 
 
 def _request_id(owner: Owner, key: RequestKey) -> uuid.UUID:
