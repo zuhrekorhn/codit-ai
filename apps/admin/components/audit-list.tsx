@@ -25,7 +25,13 @@ type Props = {
   rate: number | null;
 };
 // Tek satırlık ayarlar. İşlemin adı neyin değiştiğini zaten söyler.
-const SETTINGS = ["spending_limits", "welcome_credit", "credit_rate", "trial_settings"];
+const SETTINGS = [
+  "spending_limits",
+  "welcome_credit",
+  "credit_rate",
+  "trial_settings",
+  "signup_settings",
+];
 
 export function AuditList({ logs, userId, targets, rate }: Props) {
   const nameOf = (id: string) => targets.get(id)?.name ?? id;

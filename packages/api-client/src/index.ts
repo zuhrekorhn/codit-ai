@@ -38,6 +38,7 @@ export type ConsentType = AccountSchemas["ConsentType"];
 export type AdminUser = AccountSchemas["AdminUser"];
 export type AdminUserBlock = AccountSchemas["AdminUserBlock"];
 export type AdminUserDetail = AccountSchemas["AdminUserDetail"];
+export type SignupSettings = AccountSchemas["SignupSettings"];
 export type TrialSettings = AccountSchemas["TrialSettings"];
 type BillingSchemas = BillingComponents["schemas"];
 export type CreditsPerUsd = BillingSchemas["CreditsPerUsd"];
