@@ -165,7 +165,7 @@ export interface paths {
         };
         /**
          * Bu servisteki admin işlemlerinin kaydı (admin)
-         * @description En yeni işlem üstte. Üyeleri engelleme ve engeli kaldırma burada görünür (ADR 0008). Bu uç yalnızca okur.
+         * @description En yeni işlem üstte. Üyeleri engelleme, engeli kaldırma ve ayar değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
          */
         get: operations["adminListAccountAuditLogs"];
         put?: never;
@@ -204,11 +204,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Misafirin ücretsiz mesaj sınırları (admin)
-         * @description Yalnızca admin. Değerler servisin ayarından gelir ve panelden değişmez. Gün, Türkiye saatiyle gece yarısı yenilenir.
+         * Misafirin yazma ayarı ve günlük sınırları (admin)
+         * @description Yalnızca admin. Gün, Türkiye saatiyle gece yarısı yenilenir.
          */
         get: operations["adminGetTrialSettings"];
-        put?: never;
+        /**
+         * Misafirin yazmasını açar, kapatır ya da günlük sınırlarını değiştirir (admin)
+         * @description Dört değer birlikte gönderilir ve hemen geçerli olur. Kapatınca başlamış cevap yarıda kesilmez, yeni mesaj trial_closed alır. Misafirken yazıp üye olan kişinin sohbeti yine hesabına geçer. Değişiklik denetim kaydına yazılır.
+         */
+        put: operations["adminSetTrialSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -953,8 +957,8 @@ export interface operations {
                 from?: components["parameters"]["FromDay"];
                 /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
                 to?: components["parameters"]["ToDay"];
-                /** @description users üyelerle ilgili işlemlerdir. */
-                topic?: "users";
+                /** @description users üyelerle ilgili işlemler, settings ayar değişiklikleridir. */
+                topic?: "users" | "settings";
             };
             header?: never;
             path?: never;
@@ -1013,7 +1017,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Geçerli sınırlar. */
+            /** @description Geçerli ayar. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1024,6 +1028,33 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    adminSetTrialSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialSettings"];
+            };
+        };
+        responses: {
+            /** @description Ayar değişti. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getTrialSession: {

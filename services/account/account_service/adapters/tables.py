@@ -17,11 +17,13 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     MetaData,
     Table,
     Text,
     false,
     func,
+    text,
 )
 
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
@@ -142,9 +144,25 @@ trial_messages = Table(
 )
 Index("ix_tbl_trial_messages_created_at", trial_messages.c.created_at)
 
+# Misafirin yazma ayarı ve günlük sınırları. Tek satırlıktır, başlangıç değerini migration yazar.
+trial_settings = Table(
+    "tbl_trial_settings",
+    metadata,
+    # Yalnızca true olabilir, bu yüzden ikinci bir satır yazılamaz.
+    Column("id", Boolean, primary_key=True, server_default=text("true")),
+    Column("is_open", Boolean, nullable=False),
+    Column("messages_per_device", Integer, nullable=False),
+    Column("messages_per_ip", Integer, nullable=False),
+    Column("daily_cap", Integer, nullable=False),
+    CheckConstraint("id", name="single_row"),
+    CheckConstraint("messages_per_device BETWEEN 1 AND 20", name="messages_per_device"),
+    CheckConstraint("messages_per_ip BETWEEN 1 AND 500", name="messages_per_ip"),
+    CheckConstraint("daily_cap BETWEEN 1 AND 5000", name="daily_cap"),
+)
+
 # Giden olaylar (user.registered, user.deleted). Tanımı libs/platform'da,
 # bütün servislerde aynı. Olayı iş verisiyle aynı transaction'da write_event yazar.
 outbox = outbox_table(metadata)
 
-# Yöneticilerin üyeler üzerindeki işlemleri (ADR 0008).
+# Yöneticilerin üyeler ve ayarlar üzerindeki işlemleri (ADR 0008).
 audit_logs = audit_logs_table(metadata)
