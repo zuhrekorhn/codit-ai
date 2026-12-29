@@ -37,6 +37,7 @@ const ACTIONS: Record<string, string> = {
   "routing_rule.deleted": "Kural silindi",
   "user.blocked": "Üye engellendi",
   "user.unblocked": "Üyenin engeli kaldırıldı",
+  "trial_settings.updated": "Misafir ayarı değişti",
   "report.reviewed": "Şikâyete bakıldı",
   "credit.granted": "Kredi verildi",
   "credit.revoked": "Kredi geri alındı",
@@ -65,6 +66,7 @@ export type NameOf = (modelId: string) => string;
 
 const NUMBER = new Intl.NumberFormat("tr");
 const asWritten = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
+const countText = (count: number) => NUMBER.format(count);
 const modelName: Format = (id: string, nameOf) => nameOf(id);
 
 // Alanlar ekranda bu sırayla görünür.
@@ -137,6 +139,10 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
   total_limit_cost: { label: "Genel sınır", format: usdText },
   free_limit_cost: { label: "Ücretsiz kullanım sınırı", format: usdText },
   free_workspace_limit_cost: { label: "Üye başına ücretsiz sınır", format: usdText },
+  is_open: { label: "Misafir sohbeti", format: (value: boolean) => (value ? "Açık" : "Kapalı") },
+  messages_per_device: { label: "Bir cihazın günlük mesajı", format: countText },
+  messages_per_ip: { label: "Bir IP adresinin günlük mesajı", format: countText },
+  daily_cap: { label: "Bütün misafirlerin günlük mesajı", format: countText },
   note: { label: "Not", format: asWritten },
   eval_note: { label: "Soru seti sonucu", format: asWritten },
   version: { label: "Yayındaki sürüm", format: asWritten },

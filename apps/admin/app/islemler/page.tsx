@@ -24,7 +24,7 @@ import {
 import type { gatewayClient } from "@/lib/bff";
 import { loadCreditRate } from "@/lib/credit-rate";
 import { type DateRange, istanbulDay, rangeParams, readOptionalRange } from "@/lib/date-range";
-import { BILLING_TOPICS, chosenIn, MODEL_TOPICS } from "@/lib/list-filters";
+import { ACCOUNT_TOPICS, BILLING_TOPICS, chosenIn, MODEL_TOPICS } from "@/lib/list-filters";
 import { loadModels } from "@/lib/models";
 
 const TITLE = "İşlem geçmişi";
@@ -40,8 +40,13 @@ const TABS = [
     name: "Krediler, paketler ve sınırlar",
     topics: BILLING_TOPICS,
   },
-  // Bu iki serviste şimdilik tek konu var, süzgeçleri yok.
-  { key: "kullanicilar", source: "account", name: "Kullanıcılar", topics: null },
+  {
+    key: "kullanicilar",
+    source: "account",
+    name: "Kullanıcılar ve misafirler",
+    topics: ACCOUNT_TOPICS,
+  },
+  // Bu serviste şimdilik tek konu var, süzgeci yok.
   { key: "sikayetler", source: "chat", name: "Şikâyetler", topics: null },
 ] as const;
 const SERVICES = { model: "Model", billing: "Kredi", account: "Hesap", chat: "Sohbet" };
@@ -154,7 +159,8 @@ function queryOf(
   topic: string | string[] | undefined,
   range?: DateRange,
 ): AuditQuery {
-  if (source === "account" || source === "chat") return { source, range };
+  if (source === "chat") return { source, range };
+  if (source === "account") return { source, range, topic: chosenIn(ACCOUNT_TOPICS, topic)?.value };
   if (source === "billing") return { source, range, topic: chosenIn(BILLING_TOPICS, topic)?.value };
   return { source, range, topic: chosenIn(MODEL_TOPICS, topic)?.value };
 }

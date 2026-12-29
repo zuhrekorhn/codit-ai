@@ -29,6 +29,11 @@ export const BILLING_TOPICS = [
   { key: "sinirlar", name: "Sınırlar", value: "limits" },
 ] as const;
 
+export const ACCOUNT_TOPICS = [
+  { key: "uyeler", name: "Üyeler", value: "users" },
+  { key: "ayarlar", name: "Ayarlar", value: "settings" },
+] as const;
+
 // Tanınmayan değer yok sayılır, liste o süzgeç olmadan açılır.
 export const chosenIn = <T extends { key: string }>(choices: readonly T[], wanted: Query[string]) =>
   choices.find(({ key }) => key === wanted);

@@ -330,9 +330,32 @@ test("kullanıcılar sekmesinde kimin neden engellendiği adıyla yazar", async 
   // Adı okunamayan üyenin kimliği yazar, bağlantısı yine çalışır.
   const link = within(rows()[2]!).getByRole("link", { name: "u8" });
   expect(link.getAttribute("href")).toBe("/kullanicilar/u8");
-  expect(screen.queryByLabelText("Konu")).toBeNull();
   const older = screen.getByRole("link", { name: "Daha eski işlemler" });
   expect(older.getAttribute("href")).toBe("/islemler?sekme=kullanicilar&imlec=c");
+});
+
+test("misafir ayarının değişikliği yazar, ayar bir üye gibi sorulmaz", async () => {
+  const asked: string[] = [];
+  const log = auditLog({
+    action: "trial_settings.updated",
+    target_type: "trial_settings",
+    target_id: "1",
+    before: { is_open: false, daily_cap: 200 },
+    after: { is_open: true, daily_cap: 2000 },
+  });
+  servers.service = (request: Request) => {
+    const { pathname, search } = new URL(request.url);
+    asked.push(pathname + search);
+    return page([log])();
+  };
+  const query = { sekme: "kullanicilar", konu: "ayarlar" };
+  render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+  expect(asked).toEqual(["/v1/admin/account/audit-logs?limit=50&topic=settings"]);
+  const text = rows()[0]!.textContent;
+  expect(text).toMatch(/Misafir ayarı değişti/);
+  expect(text).toMatch(/Misafir sohbeti: Kapalı Açık/);
+  expect(text).toMatch(/Bütün misafirlerin günlük mesajı: 200 2\.000/);
 });
 
 test("şikâyetler sekmesinde hangi mesaja bakıldığı yazar", async () => {
