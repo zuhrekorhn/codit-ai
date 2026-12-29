@@ -111,6 +111,7 @@ info:
     ayrı kod yok), moderation_unavailable (503, denetim servisi cevap vermedi ve eklenen görsel bu yüzden
     denetlenemedi),
     insufficient_credit (402), membership_required (403, misafir görsel istedi, arayüz kayıt ekranını açar), trial_exhausted (429, misafir),
+    trial_closed (403, misafirin yazması kapatılmış, arayüz kayıt ekranını açar),
     daily_spending_limit_reached, free_daily_limit_reached, free_workspace_limit_reached,
     free_message_too_expensive, spending_capacity_busy (429, günlük harcama freni, bkz. billing.yaml), trial_session_claimed
     (401, misafir oturumu bu arada bir hesaba bağlandı; arayüz girişe yönlendirir).
@@ -751,8 +752,8 @@ paths:
 
         Hak yoksa hiçbir satır yazılmaz, 429 trial_exhausted. consume 409
         trial_session_claimed dönerse (oturum bu arada bir hesaba bağlandı) chat 401
-        trial_session_claimed döner; arayüz girişe yönlendirir. account geçici olarak
-        yoksa 503.
+        trial_session_claimed döner; arayüz girişe yönlendirir. Misafirin yazması
+        kapatılmışsa 403 trial_closed döner. account geçici olarak yoksa 503.
       security: [{ trialToken: [] }]
       parameters:
         - $ref: "common.yaml#/components/parameters/IdempotencyKey"
@@ -859,6 +860,7 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/AnswerStream" }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/MembershipRequired" }
         "404": { $ref: "common.yaml#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/InProgress" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
@@ -1038,7 +1040,7 @@ components:
     MembershipRequired:
       description: >
         Misafirin mesajı görsel istiyor (membership_required). Görsel üyelere açıktır, arayüz kayıt
-        ekranını açar.
+        ekranını açar. Misafirin yazması kapatılmışsa kod trial_closed olur.
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/components/schemas/Problem" }

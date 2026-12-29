@@ -57,6 +57,7 @@ from chat_service.ports.credits import (
     WorkspaceClosedError,
 )
 from chat_service.ports.trial_allowance import (
+    TrialClosedError,
     TrialExhaustedError,
     TrialSessionClaimedError,
     TrialSessionNotFoundError,
@@ -238,6 +239,7 @@ _PLAIN_PROBLEMS: dict[type[Exception], tuple[int, str]] = {
     # Hesabı silinmiş kullanıcının yapabileceği tek şey yeniden giriş yapmak.
     WorkspaceClosedError: (401, "unauthenticated"),
     MembershipRequiredError: (403, "membership_required"),
+    TrialClosedError: (403, "trial_closed"),
     TrialExhaustedError: (429, "trial_exhausted"),
     TrialSessionClaimedError: (401, "trial_session_claimed"),
     TrialSessionNotFoundError: (401, "unauthenticated"),

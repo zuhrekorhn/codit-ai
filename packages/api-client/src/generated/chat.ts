@@ -408,7 +408,7 @@ export interface paths {
          * Misafir ilk mesajla sohbet açar, cevap akar
          * @description Üye ucuyla aynı sıra, rezerv yerine ücretsiz hak: 1) Idempotency-Key kontrolü; 2) hakkı düşürmeyen kontroller: doğrulama (422), mesaj gönderirken sohbetin sahipliği (404) ve akan cevap (409 answer_in_progress); 3) kullanıcı mesajının kimliği anahtardan belirlenimli üretilir (aynı anahtar hep aynı kimliği verir, ör. UUIDv5(trial_session_id, anahtar)); 4) model'den tahmin ve seçim (trial kuralı; context_too_long ya da 503 burada döner ve hak düşmez); 5) account consume (bu kimlikle); 6) tek transaction'da anahtar, sohbet, kullanıcı mesajı ve seçimi taşıyan pending cevap; 7) akış.
          *     Kimlik anahtardan türediği için aynı anahtarla eşzamanlı gelen tekrar consume'da ikinci hak düşürmez; transaction'da anahtar çakışmasına düşer ve 409 request_in_progress alır. Misafirde kaybeden istek iptal edecek bir şey bırakmaz. Hak düştükten sonra sohbette başka bir cevap başlamışsa istek 409 answer_in_progress alır; aynı anahtarla yeniden denemek hakkı ikinci kez düşürmez (consume aynı kimliğe ilk cevabını verir).
-         *     Hak yoksa hiçbir satır yazılmaz, 429 trial_exhausted. consume 409 trial_session_claimed dönerse (oturum bu arada bir hesaba bağlandı) chat 401 trial_session_claimed döner; arayüz girişe yönlendirir. account geçici olarak yoksa 503.
+         *     Hak yoksa hiçbir satır yazılmaz, 429 trial_exhausted. consume 409 trial_session_claimed dönerse (oturum bu arada bir hesaba bağlandı) chat 401 trial_session_claimed döner; arayüz girişe yönlendirir. Misafirin yazması kapatılmışsa 403 trial_closed döner. account geçici olarak yoksa 503.
          */
         post: operations["startTrialConversation"];
         delete?: never;
@@ -1010,7 +1010,7 @@ export interface components {
                 "application/json": components["schemas"]["Message"];
             };
         };
-        /** @description Misafirin mesajı görsel istiyor (membership_required). Görsel üyelere açıktır, arayüz kayıt ekranını açar. */
+        /** @description Misafirin mesajı görsel istiyor (membership_required). Görsel üyelere açıktır, arayüz kayıt ekranını açar. Misafirin yazması kapatılmışsa kod trial_closed olur. */
         MembershipRequired: {
             headers: {
                 [name: string]: unknown;
@@ -1979,6 +1979,7 @@ export interface operations {
         responses: {
             200: components["responses"]["AnswerStream"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["MembershipRequired"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["InProgress"];
             422: components["responses"]["ValidationFailed"];

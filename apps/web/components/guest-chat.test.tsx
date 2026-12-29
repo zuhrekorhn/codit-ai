@@ -114,6 +114,32 @@ test("oturumu olan misafirden yeniden bot denetimi istenmez, sohbeti sürer", as
   expect(proveHuman).not.toHaveBeenCalled();
 });
 
+test.each([
+  [
+    "oturum açılırken",
+    {
+      [CONVERSATIONS]: [refusal(401, "unauthenticated")],
+      [START]: [refusal(403, "trial_closed")],
+    },
+    undefined,
+  ],
+  [
+    "sohbet sürerken",
+    { [`${CONVERSATIONS}/c1/messages`]: [refusal(403, "trial_closed")] },
+    chatWith({}),
+  ],
+])("misafirin yazması %s kapanmışsa üyelik önerilir", async (_, answers, saved) => {
+  replies = answers;
+  open(saved);
+
+  await ask("Merhaba");
+
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(/Üye olmadan yazmak şu an kapalı/)).toBeDefined();
+  fireEvent.click(dialog.getByRole("button", { name: "Şimdi değil" }));
+  expect(box().value).toBe("Merhaba");
+});
+
 test("hak bitince üyelik önerilir, yazılan mesaj kaybolmaz", async () => {
   replies = { [`${CONVERSATIONS}/c1/messages`]: [refusal(429, "trial_exhausted")] };
   open(chatWith({}));

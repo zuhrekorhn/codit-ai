@@ -80,7 +80,7 @@ export interface paths {
          *     Bu ucu tarayıcı değil arayüzün sunucusu çağırır ve token'ı HttpOnly çerezde tutar (ADR 0014).
          *     IP, Traefik'in güvendiği proxy listesine (trustedIPs) göre X-Forwarded-For'dan okunur. İstemcinin kendi yazdığı başlığa güvenilmez. Cihaz kimliği, arayüz sunucusunun verdiği rastgele bir çerezdir. Çerezini silen yeni bir kimlik alır, bu yüzden güvenlik değil kolaylık önlemidir. Asıl korumalar Turnstile, IP başına sınır ve günlük toplam ücretsiz mesaj tavanıdır. IP ve cihaz kimliği yalnızca gizli anahtarla hash'lenmiş olarak saklanır.
          *     Turnstile geçildiyse oturum her zaman açılır. messages_remaining 0 ise (bu cihaz bugünkü hakkını kullanmış, IP sınırı ya da günlük tavan dolmuş) arayüz kayıt ekranını gösterir. Bu uçtaki 429 yalnızca hız sınırıdır (kısa sürede çok fazla istek), deneme hakkıyla ilgili değildir.
-         *     Ücretsiz deneme ayardan kapatılabilir. Kapalıyken bu uç ve consume 503 döner.
+         *     Ücretsiz deneme ayardan kapatılabilir. Kapalıyken bu uç ve consume 403 trial_closed döner. 503 dönmez, çünkü chat onu arıza sayıp yeniden denerdi.
          */
         post: operations["createTrialSession"];
         delete?: never;
@@ -789,7 +789,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Turnstile doğrulanamadı (turnstile_failed). */
+            /** @description Turnstile doğrulanamadı (turnstile_failed) ya da misafirin yazması kapalı (trial_closed). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1097,7 +1097,15 @@ export interface operations {
                     };
                 };
             };
-            403: components["responses"]["Forbidden"];
+            /** @description Misafirin yazması kapalı (trial_closed) ya da çağıran chat değil (forbidden). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             404: components["responses"]["NotFound"];
             /** @description Oturum bir hesaba bağlanmış (trial_session_claimed) ya da message_id başka oturuma ait (message_id_conflict). */
             409: {

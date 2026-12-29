@@ -16,6 +16,7 @@ from jwt.algorithms import ECAlgorithm
 from chat_service.adapters.account_trials import AccountTrialAllowance, SignedTrialTokens
 from chat_service.domain.owner import Guest
 from chat_service.ports.trial_allowance import (
+    TrialClosedError,
     TrialExhaustedError,
     TrialSessionClaimedError,
     TrialSessionNotFoundError,
@@ -110,6 +111,7 @@ async def test_hak_istegin_kimligiyle_kullanilir(client: ServiceClient, account:
     ("status_code", "code", "error"),
     [
         (429, "trial_exhausted", TrialExhaustedError),
+        (403, "trial_closed", TrialClosedError),
         (409, "trial_session_claimed", TrialSessionClaimedError),
         (404, "not_found", TrialSessionNotFoundError),
         # Kod ya da yetki hatası. Misafire "hakkın bitti" denmemeli.
