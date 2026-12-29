@@ -366,7 +366,7 @@ Token 5 dakika geçerlidir. Süresi dolunca betiği yeniden çalıştır.
 - `codit-dev`: parolayla doğrudan token veren istemci. Yalnızca yerel geliştirme içindir. `.env`'de `KEYCLOAK_DEV_CLIENT_ENABLED=true` değilse kapalıdır. Staging'de ve canlıda hiçbir zaman açılmaz.
 - `chat`: chat servisinin diğer servisleri çağırırken kullandığı istemci. Yalnızca client credentials ile token alır, parolayla giriş ve tarayıcı akışı kapalıdır. Sırrı `.env`'deki `KEYCLOAK_CHAT_CLIENT_SECRET`. Token'da `azp: chat` ve `aud: codit-api` yazar. Kullanıcı bilgisi (`uid`, `wids`, `roles`) yoktur. Token'ı `codit_platform.http_client.ServiceTokenProvider` alır (`libs/platform/README.md`).
 - `media-jobs`: media-jobs servisinin model'den görselin fiyatını alırken ve billing'de yer ayırırken kullandığı istemci. `chat` istemcisinin kopyasıdır: yalnızca client credentials ile token alır, sırrı `.env`'deki `KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET`, token'da `azp: media-jobs` ve `aud: codit-api` yazar.
-- `account-service`: account'un Keycloak'a `uid`, `wids` ve `consents` yazarken kullandığı istemci. Yalnızca client credentials ile token alır. Sırrı `.env`'deki `KEYCLOAK_ACCOUNT_CLIENT_SECRET`. Tek yetkisi `manage-users`. Bu yetki bütün kullanıcıları değiştirebilir, bu yüzden sır yalnızca account'a verilir. Token'ının hedefi Keycloak'ın yönetim API'sidir (`kc-admin-api` kapsamı), bizim servislerde geçmez. Adı `account` değil, çünkü Keycloak bu adla bir istemciyi kendisi açar.
+- `account-service`: account'un Keycloak'a `uid`, `wids` ve `consents` yazarken kullandığı istemci. Yalnızca client credentials ile token alır. Sırrı `.env`'deki `KEYCLOAK_ACCOUNT_CLIENT_SECRET`. İki yetkisi var. `manage-users` bütün kullanıcıları değiştirebilir ve rol verebilir, bu yüzden sır yalnızca account'a verilir. `view-realm` yalnızca okur, yöneticileri listelemek için gerekiyor (ADR 0012). Realm'i bu yetkiden önce yüklediysen `uv run python scripts/keycloak_admin.py update-permissions` komutu onu ekler. Token'ının hedefi Keycloak'ın yönetim API'sidir (`kc-admin-api` kapsamı), bizim servislerde geçmez. Adı `account` değil, çünkü Keycloak bu adla bir istemciyi kendisi açar.
 
 Diğer servislerin istemcileri, o servis ilk kez başka bir servisi çağırdığında eklenecek. Servis istemcisinin adı servisin adıdır, çünkü çağrılan servis `azp`'ye bakarak izin verir (`contracts/openapi/README.md`, 5. bölüm). `tests/infra/test_keycloak_realm.py` servis istemcilerinin bu kurala uyduğunu denetler. Yeni bir servis istemcisi eklenince adı bu testteki listeye de yazılır.
 
@@ -528,6 +528,14 @@ uv run python scripts/keycloak_admin.py reset-phone ad@ornek.com
 ```
 
 Bu komut hesabın telefonunu ve parolasını siler, açık oturumlarını kapatır. Yönetici sonra giriş sayfasındaki "Parolanı mı unuttun?" bağlantısıyla yeni parola koyar ve panele girip yeni telefonunu tanıtır. Parolayı da siliyorum, çünkü yalnızca telefon silinseydi parolayı bilen ilk kişi kendi telefonunu tanıtabilirdi. Komutu çalıştırmadan önce isteyenin gerçekten o yönetici olduğundan emin ol.
+
+İlk yöneticiyi açmak ya da hiç yönetici kalmadıysa yenisini eklemek için:
+
+```powershell
+uv run python scripts/keycloak_admin.py grant-admin ad@ornek.com
+```
+
+Kişi önce siteye üye olmalı, e-postasını doğrulamalı ve siteye bir kez girmiş olmalı. Komut eski parolasını ve telefonunu siler. Kişi giriş sayfasındaki "Parolanı mı unuttun?" bağlantısıyla yeni parola koyar ve panelde telefonunu tanıtır. Bu yüzden Keycloak'ın e-posta gönderebiliyor olması gerekir. Zaten yönetici olan kişide hiçbir şey değişmez. Komut işlem geçmişine kayıt yazmaz.
 
 Beş yanlış denemeden sonra Keycloak hesabı bir süre kilitler. Beklemeden açmak için:
 

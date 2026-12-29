@@ -15,7 +15,14 @@ from collections.abc import Iterator
 
 import httpx2
 import pytest
-from keycloak_admin import Keycloak, reset_phone, unlock, update_login
+from keycloak_admin import (
+    Keycloak,
+    grant_admin,
+    reset_phone,
+    unlock,
+    update_login,
+    update_permissions,
+)
 from keycloak_server import (
     ADMIN,
     ADMIN_PASSWORD,
@@ -85,6 +92,7 @@ def _realm(request: pytest.FixtureRequest, _containers: Server) -> Server:
     else:
         load_realm(server, old_realm_file())
         update_login(server.admin, realm_file())
+        assert update_permissions(server.admin, realm_file()) == ["view-realm"]
     return server
 
 
@@ -99,6 +107,10 @@ def server(_realm: Server) -> Server:
         password = {"type": "password", "value": PASSWORD, "temporary": False}
         _realm.admin.call("PUT", f"{path}/reset-password", password)
         _realm.admin.call("DELETE", f"/attack-detection/brute-force{path}")
+        _realm.admin.call("POST", f"{path}/logout")
+    admin_role = _realm.admin.call("GET", "/roles/admin")
+    member = f"/users/{_realm.user_id(MEMBER)}/role-mappings/realm"
+    _realm.admin.call("DELETE", member, [admin_role])
     return _realm
 
 
@@ -276,7 +288,112 @@ def test_kurtarma_kodu_sayfasi_acilmaz(server: Server) -> None:
     assert not browser.asks_for("generatedRecoveryAuthnCodes")
 
 
+# Yönetici yapmak
+
+
+def _admins(server: Server) -> list[str]:
+    with server.as_account() as account:
+        users = account.get("/roles/admin/users").raise_for_status().json()
+    return sorted(user["email"] for user in users)
+
+
+def _choose_password(server: Server, email: str) -> None:
+    reset = _open_reset_link(server, email, "codit-web")
+    reset.submit(**{"password-new": NEW_PASSWORD, "password-confirm": NEW_PASSWORD})
+    assert reset.returned_to
+
+
+def test_uye_yonetici_yapilir_ve_yeni_parolayla_telefonunu_tanitir(server: Server) -> None:
+    session = _enter_password(server, "codit-web", MEMBER)
+
+    assert grant_admin(server.admin, MEMBER)
+
+    assert _admins(server) == [ADMIN, MEMBER]
+    # Eski parolasını bilen biri giremez, açık oturumu da kapanır.
+    session.open_login("codit-web")
+    assert session.asks_for("password")
+    assert _enter_password(server, "codit-admin", MEMBER).asks_for("password")
+    _choose_password(server, MEMBER)
+    login = server.browser()
+    login.open_login("codit-admin")
+    login.submit(username=MEMBER, password=NEW_PASSWORD)
+    login.submit(totp=phone_code(login.phone_secret), userLabel="telefonum")
+    claims = claims_of(login.tokens()["access_token"])
+    assert "admin" in claims["roles"]
+    assert claims["acr"] == "mfa"
+
+
+def test_onceden_taninmis_telefon_yonetici_olunca_silinir(server: Server) -> None:
+    browser = _enter_password(server, "codit-web", MEMBER)
+    browser.open_login("codit-web", kc_action="CONFIGURE_TOTP")
+    browser.submit(totp=phone_code(browser.phone_secret), userLabel="eski")
+    assert server.phones(MEMBER) == 1
+
+    grant_admin(server.admin, MEMBER)
+
+    assert server.phones(MEMBER) == 0
+
+
+def test_zaten_yonetici_olanin_telefonu_ve_parolasi_silinmez(server: Server) -> None:
+    secret = _set_up_phone(server)
+
+    assert not grant_admin(server.admin, ADMIN)
+
+    browser = _enter_password(server, "codit-admin", ADMIN)
+    browser.submit(otp=phone_code(secret))
+    assert browser.returned_to
+
+
+def test_yarida_kalan_telefon_tanitma_yeni_yoneticinin_hesabini_acmaz(server: Server) -> None:
+    """Parolayı bilen biri telefon tanıtma sayfasını açık bırakıp yetkiyi beklerse."""
+    browser = _enter_password(server, "codit-web", MEMBER)
+    browser.open_login("codit-web", kc_action="CONFIGURE_TOTP")
+    secret = browser.phone_secret
+
+    grant_admin(server.admin, MEMBER)
+    browser.submit(totp=phone_code(secret), userLabel="saldırgan")
+
+    assert server.phones(MEMBER) == 0
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"emailVerified": False}, "doğrulamamış"),
+        ({"enabled": False}, "kapalı"),
+        ({"attributes": {}}, "girmemiş"),
+    ],
+)
+def test_uygun_olmayan_kisi_yonetici_yapilmaz(
+    server: Server, change: dict[str, object], reason: str
+) -> None:
+    path = f"/users/{server.user_id(MEMBER)}"
+    before = server.admin.call("GET", path)
+    server.admin.call("PUT", path, {**before, **change})
+    try:
+        with pytest.raises(SystemExit, match=reason):
+            grant_admin(server.admin, MEMBER)
+    finally:
+        server.admin.call("PUT", path, before)
+
+    assert _admins(server) == [ADMIN]
+    # Hiçbir şeyi silinmedi, eski parolasıyla girer.
+    assert _enter_password(server, "codit-web", MEMBER).returned_to
+
+
+def test_account_yoneticileri_okur_ama_realmi_degistiremez(server: Server) -> None:
+    assert _admins(server) == [ADMIN]
+    with server.as_account() as account:
+        settings = account.get("").raise_for_status().json()
+        assert account.put("", json=settings).status_code == 403
+        assert account.get("/clients").status_code == 403
+
+
 # Güncelleme betiği ve yerel betikler
+
+
+def test_yetki_ikinci_kez_eklenmez(server: Server) -> None:
+    assert update_permissions(server.admin, realm_file()) == []
 
 
 def test_guncelleme_ikinci_kez_calisinca_bir_sey_kurmaz(server: Server) -> None:
