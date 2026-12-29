@@ -21,6 +21,7 @@ from account_service.adapters.consents import SqlConsentRepository
 from account_service.adapters.deletions import SqlAccountDeletions
 from account_service.adapters.keycloak import CLIENT_ID, KeycloakIdentityProvider
 from account_service.adapters.profiles import SqlProfileRepository
+from account_service.adapters.rejected_signups import SqlRejectedSignups
 from account_service.adapters.signup_settings import SqlSignupSettings
 from account_service.adapters.tables import audit_logs
 from account_service.adapters.trial_settings import SqlTrialSettings
@@ -117,7 +118,7 @@ def create_app(
         import_consents,
         trial_sessions,
         trial_tokens,
-        CheckSignup(signup_settings, identities),
+        CheckSignup(signup_settings, identities, SqlRejectedSignups(engine)),
     )
     deletions = SqlAccountDeletions(engine)
     delete_account = DeleteAccount(profiles, deletions, CloseIdentities(deletions, identities))

@@ -13,6 +13,8 @@ IDENTITY_KEPT_FOR = timedelta(days=25)
 # E-postası bu sürede doğrulanmayan üyelik denemesi silinir. Doğrulama bağlantısı 1 gün geçerli,
 # kalan günler yarıda bırakıp geri dönenler için.
 UNVERIFIED_SIGNUP_KEPT_FOR = timedelta(days=7)
+# Üyeliğe kabul edilmeyen kişinin Keycloak kaydı son denemesinden bu kadar sonra silinir.
+REJECTED_SIGNUP_KEPT_FOR = timedelta(days=7)
 # Kimliği silinen hesabın adının yerine yazılır.
 ERASED_DISPLAY_NAME = "Silinmiş kullanıcı"
 

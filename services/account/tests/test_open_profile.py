@@ -108,6 +108,7 @@ class Rule:
     def __init__(self, rule: SignupRule, email: str | None) -> None:
         self._rule = rule
         self._email = email
+        self.rejected: list[str] = []
 
     async def read(self) -> SignupRule:
         return self._rule
@@ -115,6 +116,9 @@ class Rule:
     async def verified_email(self, subject: str) -> str | None:
         assert subject == "kc-1"
         return self._email
+
+    async def add(self, subject: str) -> None:
+        self.rejected.append(subject)
 
 
 ANYONE = Rule(SignupRule(OpenTo.EVERYONE), None)
@@ -148,7 +152,7 @@ def _open_after_signup(
         ImportSignupConsents(consents, POLICY, form),
         Trials(),
         Trials(),
-        CheckSignup(rule, rule),
+        CheckSignup(rule, rule, rule),
     )
 
 
@@ -324,10 +328,12 @@ async def test_alan_adi_uymayan_ya_da_adresi_dogrulanmamis_kisi_uye_olamaz(
     email: str | None,
 ) -> None:
     profiles, identities = InMemoryProfiles(), InMemoryIdentities()
+    rule = Rule(CODIT_ONLY, email)
 
     with pytest.raises(SignupNotAllowedError):
-        await _open(profiles, identities, rule=Rule(CODIT_ONLY, email))("kc-1", "Ayşe Yılmaz")
+        await _open(profiles, identities, rule=rule)("kc-1", "Ayşe Yılmaz")
 
+    assert rule.rejected == ["kc-1"]
     assert (profiles.profiles, profiles.events, identities.saved) == ({}, [], {})
 
 

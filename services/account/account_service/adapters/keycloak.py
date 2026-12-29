@@ -4,7 +4,7 @@ ports/identities.py arayüzünün gerçek hali.
 """
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any, get_args
@@ -134,6 +134,20 @@ class KeycloakIdentityProvider:
             raise IdentityProviderUnavailableError from error
         return True
 
+    async def erase_rejected(self, subject: str, *, is_allowed: Callable[[str], bool]) -> bool:
+        path = _user_path(subject)
+        try:
+            found = await self._request("GET", path, missing_ok=True)
+            if found.status_code == 404:
+                return False
+            user = found.json()
+            if not _has_signup_mark(user) or is_allowed(user.get("email") or ""):
+                return False
+            await self._request("DELETE", path, missing_ok=True)
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+        return True
+
     async def _request(
         self,
         method: str,
@@ -161,8 +175,11 @@ def _user_path(subject: str) -> str:
 
 
 def _is_signup(user: dict[str, Any], before: float) -> bool:
-    attributes = user.get("attributes") or {}
-    return bool(attributes.get(_SIGNUP_MARK)) and user["createdTimestamp"] < before
+    return _has_signup_mark(user) and user["createdTimestamp"] < before
+
+
+def _has_signup_mark(user: dict[str, Any]) -> bool:
+    return bool((user.get("attributes") or {}).get(_SIGNUP_MARK))
 
 
 def _kept(user: dict[str, Any]) -> dict[str, object]:

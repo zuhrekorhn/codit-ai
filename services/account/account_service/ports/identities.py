@@ -1,5 +1,6 @@
 """Giriş sistemindeki kullanıcı kaydı. Gerçek hali adapters/keycloak.py'de (Keycloak)."""
 
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Protocol
 
@@ -73,4 +74,16 @@ class SignupRemoval(Protocol):
 
     async def erase_if_unverified(self, subject: str) -> bool:
         """Kayda yeniden bakar, hâlâ doğrulanmamışsa siler. Silmediyse False döner."""
+        ...
+
+
+class RejectedSignupRemoval(Protocol):
+    """Kayıt formunu bitiren ama üyeliğe kabul edilmeyen kişilerin kayıtları."""
+
+    async def erase_rejected(self, subject: str, *, is_allowed: Callable[[str], bool]) -> bool:
+        """Kişinin e-postası hâlâ kabul edilmiyorsa kaydını siler. Silmediyse False döner.
+
+        Kayıt formundan gelmeyen hesabı silmez. Keycloak cevap vermezse
+        IdentityProviderUnavailableError fırlatır.
+        """
         ...

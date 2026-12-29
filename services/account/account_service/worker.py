@@ -1,6 +1,6 @@
 """account'un arka plan süreci (account-worker): olayları RabbitMQ'ya taşır, silinen hesabın
-girişini kapatır, üye engellerini Keycloak'a işler, doğrulanmayan üyelik denemelerini ve saklama
-süresi dolan kayıtları siler.
+girişini kapatır, üye engellerini Keycloak'a işler, doğrulanmayan ve kabul edilmeyen üyelik
+denemelerini, saklama süresi dolan kayıtları siler.
 
 API'yle aynı imajda, ayrı bir konteynerde çalışır:
     python -m account_service.worker
@@ -22,10 +22,12 @@ from account_service.adapters.cleanup import cleanup_steps
 from account_service.adapters.deletions import SqlAccountDeletions
 from account_service.adapters.keycloak import open_identity_provider
 from account_service.adapters.profiles import SqlProfileRepository
+from account_service.adapters.rejected_signups import SqlRejectedSignups
+from account_service.adapters.signup_settings import SqlSignupSettings
 from account_service.adapters.tables import outbox
 from account_service.application.block_user import ApplyBlocks
 from account_service.application.delete_account import CloseIdentities, EraseIdentities
-from account_service.application.erase_signups import EraseUnverifiedSignups
+from account_service.application.erase_signups import EraseRejectedSignups, EraseUnverifiedSignups
 from account_service.config import AccountWorkerSettings
 
 # Girişi API, silme anında kapatır. Worker yalnızca o sırada kapatılamayanları dener.
@@ -37,7 +39,7 @@ ERASE_TURN_SECONDS = 600.0
 async def run(
     settings: AccountWorkerSettings, stop: asyncio.Event, *, exchange: str = EXCHANGE
 ) -> None:
-    """stop işaretlenene kadar yedi işi birlikte sürdürür. Relay çökerse süreç de kapanır."""
+    """stop işaretlenene kadar sekiz işi birlikte sürdürür. Relay çökerse süreç de kapanır."""
     engine = create_engine(settings.database_url.get_secret_value())
     keycloak = open_identity_provider(
         str(settings.keycloak_url), settings.keycloak_client_secret.get_secret_value()
@@ -45,6 +47,7 @@ async def run(
     try:
         async with keycloak as identities, asyncio.TaskGroup() as tasks:
             deletions = SqlAccountDeletions(engine)
+            profiles = SqlProfileRepository(engine)
             tasks.create_task(
                 run_relay(
                     engine,
@@ -85,9 +88,20 @@ async def run(
             tasks.create_task(
                 run_every(
                     INTERVAL_SECONDS,
-                    EraseUnverifiedSignups(SqlProfileRepository(engine), identities),
+                    EraseUnverifiedSignups(profiles, identities),
                     stop,
                     name="erase_unverified_signups",
+                    turn_timeout=ERASE_TURN_SECONDS,
+                )
+            )
+            tasks.create_task(
+                run_every(
+                    INTERVAL_SECONDS,
+                    EraseRejectedSignups(
+                        SqlRejectedSignups(engine), SqlSignupSettings(engine), profiles, identities
+                    ),
+                    stop,
+                    name="erase_rejected_signups",
                     turn_timeout=ERASE_TURN_SECONDS,
                 )
             )
