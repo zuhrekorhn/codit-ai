@@ -54,7 +54,7 @@ def client(app: FastAPI) -> Iterator[TestClient]:
 
 
 def _sign_in(app: FastAPI, *roles: str) -> None:
-    user = User(ADMIN, frozenset({uuid.uuid4()}), frozenset(roles))
+    user = User(ADMIN, frozenset({uuid.uuid4()}), frozenset(roles), second_factor=True)
     app.dependency_overrides[current_user] = lambda: user
 
 

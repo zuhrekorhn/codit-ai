@@ -320,4 +320,6 @@ def test_yerel_betikler_telefonu_olan_yonetici_icin_token_alir(server: Server) -
         },
     )
 
-    assert "admin" in claims_of(response.json()["access_token"])["roles"]
+    claims = claims_of(response.json()["access_token"])
+    assert "admin" in claims["roles"]
+    assert claims["acr"] == "mfa"

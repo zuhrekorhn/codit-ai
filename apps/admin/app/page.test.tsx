@@ -49,6 +49,15 @@ test("yetkisi olmayan kullanıcıya söylenir, çıkış yapabilir", async () =>
   expect(screen.getByRole("button", { name: "Çıkış yap" })).toBeDefined();
 });
 
+test("telefon kodunu girmemiş admin yeniden giriş yapar", async () => {
+  await open("code-missing");
+
+  expect(screen.getByRole("alert").textContent).toMatch(/telefonundaki kodla/);
+  expect(screen.getByRole("link", { name: "Yeniden giriş yap" }).getAttribute("href")).toBe(
+    "/auth/login",
+  );
+});
+
 test("profili açılamayan admin yeniden deneyebilir", async () => {
   await open("preparing");
 

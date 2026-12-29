@@ -1,13 +1,15 @@
 // Token'a bakıp kullanıcının panelde ne görebileceğini söyler. İmzayı burada denetlemem: token
 // Keycloak'tan doğrudan bu sunucuya gelir, servisler de her istekte imzaya bakar.
 
-// anonymous: giriş yok. forbidden: admin değil. preparing: admin, ama account'ta profili yok.
-export type Access = "anonymous" | "forbidden" | "preparing" | "ready";
+// anonymous: giriş yok. forbidden: admin değil. code-missing: admin, ama telefon kodunu girmemiş.
+// preparing: admin, ama account'ta profili yok.
+export type Access = "anonymous" | "forbidden" | "code-missing" | "preparing" | "ready";
 
 export function accessOf(accessToken: string | undefined): Access {
   if (!accessToken) return "anonymous";
-  const { roles, uid, wids } = claimsOf(accessToken);
+  const { roles, acr, uid, wids } = claimsOf(accessToken);
   if (!Array.isArray(roles) || !roles.includes("admin")) return "forbidden";
+  if (acr !== "mfa") return "code-missing";
   return uid && Array.isArray(wids) && wids.length > 0 ? "ready" : "preparing";
 }
 

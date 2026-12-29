@@ -555,7 +555,7 @@ async def test_yonetici_saatlik_siniri_degistirir_ve_islem_gecmisine_yazilir(
 ) -> None:
     for _ in range(5):
         await upload_row(engine, WORKSPACE)
-    admin = MEMBER | {"roles": ["admin"]}
+    admin = MEMBER | {"roles": ["admin"], "acr": "mfa"}
 
     async with connect(admin) as client:
         assert (await client.get(UPLOAD_SETTINGS)).json() == {"images_per_hour": 60}
@@ -574,7 +574,7 @@ async def test_yonetici_saatlik_siniri_degistirir_ve_islem_gecmisine_yazilir(
 
 @pytest.mark.parametrize("value", [4, 301, "60", None])
 async def test_aralik_disindaki_saatlik_sinir_kaydedilmez(connect: Connect, value: object) -> None:
-    async with connect(MEMBER | {"roles": ["admin"]}) as client:
+    async with connect(MEMBER | {"roles": ["admin"], "acr": "mfa"}) as client:
         refused = await client.put(UPLOAD_SETTINGS, json={"images_per_hour": value})
         settings = (await client.get(UPLOAD_SETTINGS)).json()
 

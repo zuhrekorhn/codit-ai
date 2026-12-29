@@ -353,8 +353,13 @@ def test_reddedilen_tokenin_nedeni_loga_yazilir_kendisi_yazilmaz(
 @pytest.mark.parametrize(
     ("claims", "expected"),
     [
-        (_user_claims(roles=["user", "admin"]), (200, None)),
-        (_user_claims(roles=["user", "moderator"]), (403, "forbidden")),
+        (_user_claims(roles=["user", "admin"], acr="mfa"), (200, None)),
+        (_user_claims(roles=["user", "moderator"], acr="mfa"), (403, "forbidden")),
+        # Rolü olmayan kişiye telefon kodu sorulmaz, kodu girse de panele giremez.
+        (_user_claims(roles=["user"]), (403, "forbidden")),
+        (_user_claims(roles=["user", "admin"], acr="password"), (401, "second_factor_required")),
+        (_user_claims(roles=["user", "admin"], acr="1"), (401, "second_factor_required")),
+        (_user_claims(roles=["user", "admin"]), (401, "second_factor_required")),
         # Kullanıcı ucu servis token'ını hiç kabul etmez.
         (_service_claims(), (401, "unauthenticated")),
     ],

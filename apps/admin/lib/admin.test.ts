@@ -13,7 +13,7 @@ vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 beforeEach(startFakeServers);
 
 const PROFILE = { uid: "u1", wids: ["w1"] };
-const ADMIN_TOKEN = jwt({ roles: ["admin"], ...PROFILE });
+const ADMIN_TOKEN = jwt({ roles: ["admin"], acr: "mfa", ...PROFILE });
 
 async function withCookie(name: string, accessToken: string, password = SESSION_SECRET) {
   const value = await sealData({ accessToken }, { password });
@@ -34,7 +34,8 @@ test("admin kendi token'ıyla servislere ulaşır", async () => {
 // client yoksa sayfa servise istek yollayamaz.
 test.each([
   ["forbidden", jwt({ roles: ["user"], ...PROFILE })],
-  ["preparing", jwt({ roles: ["admin"] })],
+  ["code-missing", jwt({ roles: ["admin"], ...PROFILE })],
+  ["preparing", jwt({ roles: ["admin"], acr: "mfa" })],
 ])("%s durumunda sayfaya servis istemcisi verilmez", async (access, token) => {
   expect(await withCookie("codit_admin_session", token)).toEqual({ access });
 });

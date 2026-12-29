@@ -90,7 +90,7 @@ def app(settings: AccountApiSettings, empty_database_url: str, keycloak: Keycloa
         keycloak_transport=httpx2.MockTransport(keycloak),
     )
     app.dependency_overrides[current_user] = lambda: User(
-        ADMIN, frozenset(), frozenset({"user", "admin"})
+        ADMIN, frozenset(), frozenset({"user", "admin"}), second_factor=True
     )
     return app
 

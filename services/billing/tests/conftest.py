@@ -56,7 +56,7 @@ class _FakeVerifier:
     """İmzayı geçerli sayar ve token'da bu bilgilerin yazdığını söyler."""
 
     def __init__(self, roles: list[str], service: str | None) -> None:
-        user = {"uid": str(ADMIN), "wids": [str(WORKSPACE)], "roles": roles}
+        user = {"uid": str(ADMIN), "wids": [str(WORKSPACE)], "roles": roles, "acr": "mfa"}
         self._claims: dict[str, Any] = user if service is None else {"azp": service}
 
     async def verify(self, token: str) -> dict[str, Any]:

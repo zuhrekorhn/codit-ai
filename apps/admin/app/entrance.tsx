@@ -42,6 +42,13 @@ function Content({ access, isRejected }: Props) {
           <LogoutButton />
         </>
       );
+    case "code-missing":
+      return (
+        <>
+          <Alert>Panele girmek için paroladan sonra telefonundaki kodla da onay vermelisin.</Alert>
+          <LinkButton href="/auth/login">Yeniden giriş yap</LinkButton>
+        </>
+      );
     case "preparing":
       return (
         <>

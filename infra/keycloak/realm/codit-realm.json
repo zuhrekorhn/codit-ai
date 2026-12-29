@@ -358,6 +358,9 @@
       "clientId": "codit-dev",
       "name": "Yalnızca yerel geliştirme: parolayla token",
       "enabled": "${KEYCLOAK_DEV_CLIENT_ENABLED}",
+      "attributes": {
+        "acr.loa.map": "{\"mfa\":1}"
+      },
       "authenticationFlowBindingOverrides": {
         "direct_grant": "00000000-0000-4000-8000-000000000310"
       },
