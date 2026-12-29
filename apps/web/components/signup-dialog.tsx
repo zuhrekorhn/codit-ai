@@ -7,6 +7,8 @@ import { Dialog, DialogClose, DialogContent } from "@codit/ui/components/dialog"
 
 import { saveDraft } from "@/lib/draft";
 
+import { SignupRule } from "./signup-rule";
+
 type Props = {
   reason: "trial" | "closed" | "image" | "attach";
   isOpen: boolean;
@@ -78,6 +80,7 @@ export function SignupDialog({ reason, isOpen, onClose, draft, unsent }: Props) 
             </Button>
           </DialogClose>
         </div>
+        <SignupRule />
         {reason === "trial" && (
           <p className="text-center text-xs text-muted-foreground">
             Üye olmadan yarın bir mesaj daha yazabilirsin.

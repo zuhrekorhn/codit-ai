@@ -166,6 +166,18 @@ test("profil açılamasa da kullanıcı girişini kaybetmez", async () => {
   expect(session.accessToken).toBe("erisim-1");
 });
 
+test("üyelik kişiye kapalıysa oturum açılmaz, Keycloak'taki oturum da kapanır", async () => {
+  servers.me = [problem(403, "signup_not_allowed")];
+  const { cookie, state } = await startLogin();
+  const response = await comeBack(`code=kod&state=${state}`, cookie);
+
+  expect(response.headers.get("location")).toBe(`${WEB}/?giris=izin-yok`);
+  expect(cookiesOf(response)).toBe("");
+  const call = servers.calls.at(-1)!;
+  expect(call.path).toMatch(/\/logout$/);
+  expect(call.body.get("refresh_token")).toBe("yenileme-1");
+});
+
 test("çıkış Keycloak'taki oturumu kapatır ve çerezi siler", async () => {
   const response = await clickLogout(await signedInCookie(), WEB);
 

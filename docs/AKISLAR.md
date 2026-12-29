@@ -88,6 +88,8 @@ Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı e
 
 Bu akış, yönetici misafirin yazmasını açtıysa çalışır. Kapalıyken ya da ayar okunamazsa ziyaretçi yalnızca giriş sayfasını görür. Sohbet ederken kapatılırsa sonraki mesajında üyelik penceresi açılır.
 
+Yönetici üyeliği belirli e-posta alan adlarına açtıysa kural, üye ol düğmesinin yanında yazar. Adresi uymayan kişi kayıt formunu ve e-posta doğrulamasını bitirdikten sonra siteye döner, neden üye olamadığını okur ve başka bir adresle deneyebilir.
+
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
 | --- | --- | --- |
 | 1 | Siteyi ilk kez açar, doğrudan sohbet ekranını görür. Yazı kutusunun altında aydınlatma metninin bağlantısı durur. | Henüz hiçbir kayıt açılmaz. |
