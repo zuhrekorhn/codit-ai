@@ -2,6 +2,7 @@ import { Alert } from "@codit/ui/components/alert";
 import { LinkButton } from "@codit/ui/components/link-button";
 import { LogoutButton } from "@codit/ui/components/logout-button";
 
+import { SignupRejected, SignupRule } from "@/components/signup-rule";
 import type { Visitor } from "@/lib/profile";
 
 // Giriş yapmamış ya da bilgileri henüz alınamamış ziyaretçi. Onayı eksik olan consent.tsx'i görür.
@@ -12,6 +13,8 @@ type Props = {
   loginFailed: boolean;
   // Kullanıcı hesabını az önce sildi.
   accountDeleted?: boolean;
+  // Kayıt formunu bitirdi ama üyelik onun adresine kapalı.
+  isRejected?: boolean;
   // "Tekrar dene"nin açacağı adres.
   retryHref?: string;
 };
@@ -29,22 +32,25 @@ export function Home(props: Props) {
 export function AnonymousNotice({
   loginFailed,
   accountDeleted,
-}: Pick<Props, "loginFailed" | "accountDeleted">) {
+  isRejected,
+}: Pick<Props, "loginFailed" | "accountDeleted" | "isRejected">) {
   return (
     <>
       {accountDeleted && <p role="status">Hesabın silindi ve oturumun kapandı.</p>}
       {loginFailed && <Alert>Giriş tamamlanamadı. Tekrar dener misin?</Alert>}
+      {isRejected && <SignupRejected />}
     </>
   );
 }
 
-function Actions({ visitor, loginFailed, accountDeleted, retryHref = "/" }: Props) {
+function Actions({ visitor, retryHref = "/", ...notices }: Props) {
   switch (visitor.status) {
     case "anonymous":
       return (
         <>
-          <AnonymousNotice loginFailed={loginFailed} accountDeleted={accountDeleted} />
+          <AnonymousNotice {...notices} />
           <LinkButton href="/auth/login">Giriş yap</LinkButton>
+          {!notices.isRejected && <SignupRule />}
         </>
       );
     case "preparing":

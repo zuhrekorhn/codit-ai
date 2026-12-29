@@ -2,13 +2,14 @@ import { cookies } from "next/headers";
 
 import { ChatApp } from "@/components/chat-app";
 import { GuestChat } from "@/components/guest-chat";
+import { SignupDomains } from "@/components/signup-rule";
 import { TrialHandover } from "@/components/trial-handover";
 import { gatewayClient, getSession, getTrial } from "@/lib/bff";
 import { loadConversations } from "@/lib/conversation";
 import { latestLegalPath } from "@/lib/legal";
 import { loadModels } from "@/lib/models";
 import { loadVisitor } from "@/lib/profile";
-import { loadGuestChat } from "@/lib/signup-options";
+import { loadSignupOptions } from "@/lib/signup-options";
 import { loadTrialConversation } from "@/lib/trial-conversation";
 
 import { Consent } from "./consent";
@@ -24,24 +25,34 @@ export default async function Page({ searchParams }: PageProps<"/">) {
   if (visitor.status === "consent") {
     return <Consent asked={visitor.asked} saveFailed={onay === "hata"} />;
   }
-  const guestSettings = visitor.status === "anonymous" ? await loadGuestChat() : null;
-  if (guestSettings) {
+  if (visitor.status === "anonymous") {
+    const { guestChat, domains } = await loadSignupOptions();
+    const notices = {
+      loginFailed: giris === "hata",
+      accountDeleted: hesap === "silindi",
+      isRejected: giris === "izin-yok",
+    };
+    if (!guestChat) {
+      return (
+        <SignupDomains value={domains}>
+          <Home visitor={visitor} {...notices} />
+        </SignupDomains>
+      );
+    }
     const { token } = await getTrial(cookieStore);
     return (
-      <GuestChat
-        saved={await loadTrialConversation(token)}
-        siteKey={guestSettings.siteKey}
-        privacyHref={latestLegalPath("privacy_notice")}
-      >
-        <AnonymousNotice loginFailed={giris === "hata"} accountDeleted={hesap === "silindi"} />
-      </GuestChat>
+      <SignupDomains value={domains}>
+        <GuestChat
+          saved={await loadTrialConversation(token)}
+          siteKey={guestChat.siteKey}
+          privacyHref={latestLegalPath("privacy_notice")}
+        >
+          <AnonymousNotice {...notices} />
+        </GuestChat>
+      </SignupDomains>
     );
   }
-  if (visitor.status !== "ready") {
-    return (
-      <Home visitor={visitor} loginFailed={giris === "hata"} accountDeleted={hesap === "silindi"} />
-    );
-  }
+  if (visitor.status !== "ready") return <Home visitor={visitor} loginFailed={false} />;
   const { name, workspaceId } = visitor;
   // Token'ı olmayan ziyaretçi yukarıda "anonymous" olarak ayrıldı.
   const client = gatewayClient(accessToken!);

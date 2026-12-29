@@ -4,6 +4,7 @@ import { type CookieJar, webCookies } from "iron-session";
 import type { Config } from "./config";
 import type { createKeycloak, LoginOptions } from "./keycloak";
 import { logError } from "./log";
+import { ProblemError } from "./problem";
 import type { createSessions, LoginAttempt, Session } from "./session";
 
 type Deps = { config: Config } & ReturnType<typeof createSessions> &
@@ -58,6 +59,24 @@ export function createAuthRoutes(deps: Deps) {
     return start(cookies, attempt.draftId ? { draftId: attempt.draftId } : {}, true);
   }
 
+  // Oturuma yazılacak token'lar. Üyelik bu kişiye kapalıysa null.
+  async function prepare(tokens: Session, started: Parameters<Deps["prepareSession"]>[1]) {
+    try {
+      return await deps.prepareSession(tokens, started);
+    } catch (error) {
+      if (!(error instanceof ProblemError && error.code === "signup_not_allowed")) {
+        // Profil açılamazsa giriş yine geçerlidir. Ana sayfa durumu söyler, tekrar denetir.
+        logError("profile_open_failed", error);
+        return tokens;
+      }
+    }
+    // Keycloak'taki oturum açık kalsaydı "Giriş yap" başka bir adres sormadan buraya dönerdi.
+    await deps
+      .endLogin(tokens.refreshToken)
+      .catch((error) => logError("rejected_login_not_ended", error));
+    return null;
+  }
+
   // Keycloak kullanıcıyı buraya geri yollar. Adresteki kod token'a çevrilip oturuma yazılır.
   async function callback(request: Request) {
     const url = new URL(request.url);
@@ -81,11 +100,11 @@ export function createAuthRoutes(deps: Deps) {
         startedAt,
       });
       const session = await getSession(cookies);
-      // Profil açılamazsa giriş yine geçerlidir. Ana sayfa durumu söyler, tekrar denetir.
-      const prepared = await deps.prepareSession(tokens, { cookies, draftId }).catch((error) => {
-        logError("profile_open_failed", error);
-        return tokens;
-      });
+      const prepared = await prepare(tokens, { cookies, draftId });
+      if (!prepared) {
+        headers.set("location", `${config.appUrl()}/?giris=izin-yok`);
+        return new Response(null, { status: 302, headers });
+      }
       Object.assign(session, prepared);
       await session.save();
       headers.set("location", config.appUrl() + (returnTo ? `${returnTo}?giris=tamam` : "/"));
