@@ -30,6 +30,7 @@ export interface paths {
          * @description Geri dönüşü olmayan işlem olduğu için kullanıcı son 5 dakika içinde parolasını girmiş olmalıdır (token'daki auth_time). Değilse 401 reauth_required döner ve arayüz kullanıcıyı Keycloak'ta yeniden giriş yapmaya yollar.
          *     Tek transaction içinde deleted_at dolar ve user.deleted outbox'a yazılır; her servis kendi verisini kendi kuralına göre siler ya da isimsiz yapar. Ardından Keycloak'ta kullanıcı devre dışı bırakılır (yeni token alamaz) ve bütün oturumları kapatılır. Bu adım başarısız olursa arka planda yeniden denenir. Elde kalan erişim token'ı en fazla token ömrü kadar (öneri 5 dk) geçerli kalır; bilinen sınır, bkz. README.md.
          *     İş arkada sürdüğü için 202 döner. Talep tekrar gelirse yine 202 döner, ikinci olay yayınlanmaz.
+         *     Panelin son yöneticisi hesabını silemez, 409 last_admin alır. Önce başka birini yönetici yapmalıdır. Diğer yöneticiler silebilir, rolleri de alınır. Keycloak cevap vermezse kişinin son yönetici olup olmadığına bakılamaz ve hesap yine silinir.
          */
         delete: operations["deleteMe"];
         options?: never;
@@ -162,13 +163,14 @@ export interface paths {
         get?: never;
         /**
          * Üyeyi engeller (admin)
-         * @description Yalnızca admin. Üyenin girişi kapanır ve açık oturumları sonlanır. Elindeki erişim token'ı en fazla 5 dakika daha geçer. Verileri ve kredisi yerinde kalır. Zaten engelli üyede bir şey değişmez. İşlem denetim kaydına yazılır. Engelli bir yöneticinin token'ı henüz bitmemiş olsa da istek 403 alır.
+         * @description Yalnızca admin. Üyenin girişi kapanır ve açık oturumları sonlanır. Elindeki erişim token'ı en fazla 5 dakika daha geçer. Verileri ve kredisi yerinde kalır. Zaten engelli üyede bir şey değişmez. İşlem denetim kaydına yazılır. İsteği yapan engellenmişse ya da yetkisi kaldırılmışsa token'ı henüz bitmemiş olsa da 403 alır.
+         *     Yönetici engellenemez, önce yetkisi kaldırılır. Keycloak cevap vermezse kimin yönetici olduğuna bakılamaz. Engel yine de kaydedilir, çünkü kötüye kullanımı durdurmak beklemez.
          */
         put: operations["adminBlockUser"];
         post?: never;
         /**
          * Üyenin engelini kaldırır (admin)
-         * @description Yalnızca admin. Üye yeniden giriş yapabilir. Engelli olmayan üyede bir şey değişmez. Engelli bir yöneticinin isteği 403 alır.
+         * @description Yalnızca admin. Üye yeniden giriş yapabilir. Engelli olmayan üyede bir şey değişmez. İsteği yapan engellenmişse ya da yetkisi kaldırılmışsa 403 alır.
          */
         delete: operations["adminUnblockUser"];
         options?: never;
@@ -185,11 +187,80 @@ export interface paths {
         };
         /**
          * Bu servisteki admin işlemlerinin kaydı (admin)
-         * @description En yeni işlem üstte. Üyeleri engelleme, engeli kaldırma ve ayar değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
+         * @description En yeni işlem üstte. Üyeleri engelleme, engeli kaldırma, yönetici işlemleri ve ayar değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
          */
         get: operations["adminListAccountAuditLogs"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/account/admins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Panelin yöneticilerini listeler (admin)
+         * @description Yalnızca admin. Rol yalnızca Keycloak'ta durur, liste her istekte oradan okunur (ADR 0012). Keycloak'ın kendi ekranından yönetici yapılan kişi de listededir. Ada göre sıralıdır.
+         */
+        get: operations["adminListAdmins"];
+        put?: never;
+        /**
+         * Bir üyeyi e-postasıyla yönetici yapar (admin)
+         * @description Yalnızca admin. Kişi siteye üye olmalı, e-postasını doğrulamış olmalı ve engelli olmamalıdır. Rol verilmeden önce parolası silinir, bütün oturumları kapanır ve tanıttığı telefonlar silinir. Kişi e-postasına gelen bağlantıyla yeni parola koyar, panele ilk girişinde telefonunu tanıtır. Zaten yönetici olan kişide hiçbir şey değişmez.
+         *     İşlem denetim kaydına yazılır. 503 gelirse istek yeniden gönderilebilir.
+         */
+        post: operations["adminAddAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/account/admins/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Bir yöneticinin yetkisini kaldırır (admin)
+         * @description Yalnızca admin. Kişinin rolü alınır ve bütün oturumları kapanır, site üyeliği sürer. Elindeki erişim token'ı diğer yönetici uçlarında en fazla 5 dakika daha geçer. Kimse kendi yetkisini kaldıramaz, böylece en az bir yönetici kalır. Yönetici olmayan üyede rol değişmez. Yetki değişince denetim kaydına yazılır. 503 gelirse istek yeniden gönderilebilir.
+         */
+        delete: operations["adminRemoveAdmin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/account/admins/{user_id}/phone-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Telefonunu kaybeden yöneticinin telefonunu sıfırlar (admin)
+         * @description Yalnızca admin. Kişinin parolası silinir, bütün oturumları kapanır ve tanıttığı telefonlar silinir. Yönetici kalır. E-postasına gelen bağlantıyla yeni parola koyar, sonra yeni telefonunu tanıtır. İşlem denetim kaydına yazılır. 503 gelirse istek yeniden gönderilebilir.
+         */
+        post: operations["adminResetAdminPhone"];
         delete?: never;
         options?: never;
         head?: never;
@@ -384,6 +455,22 @@ export interface components {
             blocked_at: string | null;
             /** @description true ise engel ya da kaldırılması Keycloak'a henüz işlenmedi. */
             is_block_pending: boolean;
+        };
+        AdminAccount: {
+            /**
+             * Format: uuid
+             * @description Siteye hiç girmemiş kişide null. Böyle biri yalnızca Keycloak'ın kendi ekranından yönetici yapılabilir, yetkisi de oradan kaldırılır.
+             */
+            user_id: string | null;
+            display_name: string;
+            email: string | null;
+            /** @description false ise giriş kodu için telefonunu henüz tanıtmadı. */
+            has_phone: boolean;
+            /** @description true ise giriş yapamaz. */
+            is_blocked: boolean;
+        };
+        AdminAccountList: {
+            items: components["schemas"]["AdminAccount"][];
         };
         AdminUserBlock: {
             /**
@@ -728,6 +815,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description Kişi panelin son yöneticisi (last_admin). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     updateMe: {
@@ -991,7 +1087,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Yönetici kendini engelleyemez (cannot_block_self) ya da hesap silinmiş (account_deleted). */
+            /** @description Yönetici kendini engelleyemez (cannot_block_self), engellenecek kişi yönetici (user_is_admin) ya da hesap silinmiş (account_deleted). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1048,8 +1144,8 @@ export interface operations {
                 from?: components["parameters"]["FromDay"];
                 /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
                 to?: components["parameters"]["ToDay"];
-                /** @description users üyelerle ilgili işlemler, settings ayar değişiklikleridir. */
-                topic?: "users" | "settings";
+                /** @description users üyelerle, admins yöneticilerle ilgili işlemler, settings ayar değişiklikleridir. */
+                topic?: "users" | "admins" | "settings";
             };
             header?: never;
             path?: never;
@@ -1071,6 +1167,155 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminListAdmins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bütün yöneticiler. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminAddAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Üyenin e-postası. Büyük küçük harf fark etmez, tamamı eşleşmelidir. */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Kişi zaten yöneticiydi. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccount"];
+                };
+            };
+            /** @description Kişi yönetici oldu. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccount"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Bu e-postayla siteye girmiş bir üye yok (not_found). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Kişi e-postasını doğrulamamış (email_not_verified), engelli (user_blocked), hesabını silmiş (account_deleted) ya da o sırada başka bir yönetici işlemi sürüyor (admin_change_in_progress). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminRemoveAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kişi artık yönetici değil. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Yönetici kendi yetkisini kaldıramaz (cannot_remove_self) ya da o sırada başka bir yönetici işlemi sürüyor (admin_change_in_progress). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminResetAdminPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Telefon ve parola silindi. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Yönetici kendi telefonunu sıfırlayamaz (cannot_reset_self), kişi yönetici değil (not_an_admin) ya da o sırada başka bir yönetici işlemi sürüyor (admin_change_in_progress). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     adminListWorkspaces: {
