@@ -48,6 +48,22 @@ class Server:
         (user,) = self.admin.call("GET", "/users", exact="true", email=email)
         return str(user["id"])
 
+    def as_account(self) -> httpx2.Client:
+        """account servisinin Keycloak'a bağlandığı istemci, kendi yetkileriyle."""
+        response = httpx2.post(
+            f"{self.url}/realms/codit/protocol/openid-connect/token",
+            data={
+                "grant_type": "client_credentials",
+                "client_id": "account-service",
+                "client_secret": CLIENT_SECRET,
+            },
+        )
+        token = response.raise_for_status().json()["access_token"]
+        return httpx2.Client(
+            base_url=f"{self.url}/admin/realms/codit",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
     def phones(self, email: str) -> int:
         credentials = self.admin.call("GET", f"/users/{self.user_id(email)}/credentials")
         return sum(c["type"] == "otp" for c in credentials)
@@ -104,7 +120,7 @@ def realm_file() -> dict[str, Any]:
 
 
 def old_realm_file() -> dict[str, Any]:
-    """İki adımlı girişten önce yüklenmiş bir realm."""
+    """İki adımlı girişten ve yönetici listesinden önce yüklenmiş bir realm."""
     realm = {k: v for k, v in realm_file().items() if k not in LOGIN_KEYS}
     realm["requiredActions"] = [
         a for a in realm["requiredActions"] if a["alias"] != "CONFIGURE_TOTP"
@@ -113,6 +129,11 @@ def old_realm_file() -> dict[str, Any]:
         client.pop("authenticationFlowBindingOverrides", None)
         for name in ("acr.loa.map", "default.acr.values"):
             client.get("attributes", {}).pop(name, None)
+    for mapping in realm["clientScopeMappings"]["realm-management"]:
+        mapping["roles"] = ["manage-users"]
+    for user in realm["users"]:
+        if user.get("serviceAccountClientId") == "account-service":
+            user["clientRoles"] = {"realm-management": ["manage-users"]}
     return realm
 
 

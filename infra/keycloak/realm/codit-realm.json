@@ -547,7 +547,8 @@
       "serviceAccountClientId": "account-service",
       "clientRoles": {
         "realm-management": [
-          "manage-users"
+          "manage-users",
+          "view-realm"
         ]
       }
     }
@@ -565,7 +566,8 @@
       {
         "client": "account-service",
         "roles": [
-          "manage-users"
+          "manage-users",
+          "view-realm"
         ]
       }
     ]

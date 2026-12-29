@@ -1,10 +1,12 @@
-"""Çalışan Keycloak'ta iki adımlı girişi kurar, telefonunu kaybeden yöneticiyi sıfırlar.
+"""Çalışan Keycloak'ı realm dosyasına uydurur, ilk yöneticiyi açar, telefonu sıfırlar.
 
 Keycloak realm dosyasını yalnızca realm yokken okur. Bu betik dosyadaki giriş akışlarını var olan
 realm'e ekler, kullanıcılar yerinde kalır. İkinci kez çalışınca yalnızca eksik olanı tamamlar.
 
 Kullanım (repo kökünden):
     uv run python scripts/keycloak_admin.py update-login               # giriş akışlarını kurar
+    uv run python scripts/keycloak_admin.py update-permissions         # account'un yetkileri
+    uv run python scripts/keycloak_admin.py grant-admin ad@ornek.com   # üyeyi yönetici yapar
     uv run python scripts/keycloak_admin.py reset-phone ad@ornek.com   # telefonunu kaybeden
     uv run python scripts/keycloak_admin.py unlock ad@ornek.com        # yanlış koddan kilitlenen
 
@@ -29,6 +31,10 @@ CODE_POLICY_PREFIX = "otpPolicy"
 # Bu istemcilerin akış bağı ve kademe ayarları dosyadan gelir.
 CLIENT_ATTRIBUTES = ("acr.loa.map", "default.acr.values")
 PHONE_ACTION = "CONFIGURE_TOTP"
+ADMIN_ROLE = "admin"
+# account'un Keycloak istemcisi ve yetkilerinin tanımlı olduğu hazır istemci.
+ACCOUNT_CLIENT = "account-service"
+PERMISSIONS_CLIENT = "realm-management"
 
 Json = dict[str, Any]
 # Akışın bir adımı: derinliği, adı, gerekliliği ve ayarı.
@@ -199,41 +205,93 @@ def update_login(keycloak: Keycloak, realm: Json) -> list[str]:
     return created
 
 
-def _user_id(keycloak: Keycloak, email: str) -> str:
-    users = keycloak.call("GET", "/users", exact="true", email=email)
+def update_permissions(keycloak: Keycloak, realm: Json) -> list[str]:
+    """account'un eksik yetkilerini dosyadan ekler, eklediklerini döner. Fazlasına dokunmaz."""
+    (account,) = keycloak.call("GET", "/clients", clientId=ACCOUNT_CLIENT)
+    (management,) = keycloak.call("GET", "/clients", clientId=PERMISSIONS_CLIENT)
+    service_user = keycloak.call("GET", f"/clients/{account['id']}/service-account-user")
+    # Yetki hesaba verilir, istemcinin token'ına yazılması için kapsamına da eklenir.
+    granted = f"/users/{service_user['id']}/role-mappings/clients/{management['id']}"
+    in_token = f"/clients/{account['id']}/scope-mappings/clients/{management['id']}"
+    (wanted,) = [
+        user["clientRoles"][PERMISSIONS_CLIENT]
+        for user in realm["users"]
+        if user.get("serviceAccountClientId") == ACCOUNT_CLIENT
+    ]
+    added = set()
+    for path in (granted, in_token):
+        existing = {role["name"] for role in keycloak.call("GET", path)}
+        for name in set(wanted) - existing:
+            role = keycloak.call("GET", f"/clients/{management['id']}/roles/{name}")
+            keycloak.call("POST", path, [role])
+            added.add(name)
+    return sorted(added)
+
+
+def _user(keycloak: Keycloak, email: str) -> Json:
+    users: list[Json] = keycloak.call("GET", "/users", exact="true", email=email)
     if len(users) != 1:
         raise SystemExit("Bu e-postayla bir hesap bulunamadı.")
-    return str(users[0]["id"])
+    return users[0]
 
 
 def reset_phone(keycloak: Keycloak, email: str) -> int:
-    """Hesabın telefonlarını ve parolasını siler, oturumlarını kapatır. Silinen telefonu sayar.
+    """Hesabın parolasını ve telefonlarını siler, oturumlarını kapatır. Silinen telefonu sayar.
 
     Parola da silinir, çünkü telefon silinince parolayı bilen ilk kişi kendi telefonunu
     tanıtabilirdi. Yeni parola yalnızca e-postaya gelen bağlantıyla konur.
     """
-    path = f"/users/{_user_id(keycloak, email)}"
-    credentials = keycloak.call("GET", f"{path}/credentials")
-    phones = [c for c in credentials if c["type"] == "otp"]
+    path = f"/users/{_user(keycloak, email)['id']}"
     # Önce parola silinir. Betik yarıda kalırsa hesap korumasız değil, kapalı kalır.
-    for credential in sorted(credentials, key=lambda c: c["type"] != "password"):
-        if credential["type"] in ("password", "otp"):
-            keycloak.call("DELETE", f"{path}/credentials/{credential['id']}")
+    _delete_credentials(keycloak, path, "password")
+    # Oturum telefondan önce kapanır. Yoksa açık oturumu olan biri, telefon silinince hemen
+    # kendi telefonunu tanıtabilirdi.
     keycloak.call("POST", f"{path}/logout")
-    return len(phones)
+    return _delete_credentials(keycloak, path, "otp")
+
+
+def _delete_credentials(keycloak: Keycloak, path: str, kind: str) -> int:
+    found = [c for c in keycloak.call("GET", f"{path}/credentials") if c["type"] == kind]
+    for credential in found:
+        keycloak.call("DELETE", f"{path}/credentials/{credential['id']}")
+    return len(found)
+
+
+def grant_admin(keycloak: Keycloak, email: str) -> bool:
+    """Siteye girmiş bir üyeyi yönetici yapar. Zaten yöneticiyse bir şey silmez, False döner.
+
+    Parolası ve telefonu silinir, çünkü eski parolasını bilen biri panele ondan önce girip kendi
+    telefonunu tanıtabilirdi. Rol en son verilir, yarıda kalırsa kişi yönetici olmaz.
+    """
+    user = _user(keycloak, email)
+    path = f"/users/{user['id']}/role-mappings/realm"
+    if any(role["name"] == ADMIN_ROLE for role in keycloak.call("GET", path)):
+        return False
+    if not user["enabled"]:
+        raise SystemExit("Bu hesap kapalı, engellenmiş ya da silinmiş olabilir.")
+    if not user["emailVerified"]:
+        raise SystemExit("Bu kişi e-postasını doğrulamamış.")
+    # uid'yi account ilk girişte yazar. Onsuz panel açılmaz.
+    if not user.get("attributes", {}).get("uid"):
+        raise SystemExit("Bu kişi siteye henüz hiç girmemiş. Önce siteye bir kez girmeli.")
+    reset_phone(keycloak, email)
+    keycloak.call("POST", path, [keycloak.call("GET", f"/roles/{ADMIN_ROLE}")])
+    return True
 
 
 def unlock(keycloak: Keycloak, email: str) -> None:
     """Art arda yanlış parola ya da kod girildiği için kilitlenen hesabı açar."""
-    user_id = _user_id(keycloak, email)
-    keycloak.call("DELETE", f"/attack-detection/brute-force/users/{user_id}")
+    user = _user(keycloak, email)
+    keycloak.call("DELETE", f"/attack-detection/brute-force/users/{user['id']}")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Yöneticinin iki adımlı girişini yönetir.")
+    parser = argparse.ArgumentParser(description="Keycloak'taki yöneticileri ve girişi yönetir.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("update-login", help="realm dosyasındaki giriş akışlarını kurar")
+    commands.add_parser("update-permissions", help="account'un eksik Keycloak yetkilerini ekler")
     for name, text in (
+        ("grant-admin", "siteye girmiş bir üyeyi yönetici yapar"),
         ("reset-phone", "telefonunu kaybeden yöneticinin telefonunu ve parolasını siler"),
         ("unlock", "yanlış denemeden kilitlenen hesabı açar"),
     ):
@@ -242,19 +300,33 @@ def main() -> None:
 
     password = read_env_value(ROOT / ".env", "KEYCLOAK_ADMIN_PASSWORD")
     keycloak = Keycloak(KEYCLOAK_URL, password)
+    sys.stdout.write(_run(keycloak, args) + "\n")
+
+
+def _run(keycloak: Keycloak, args: argparse.Namespace) -> str:
+    """Komutu çalıştırır, ekrana yazılacak cümleyi döner."""
+    realm = json.loads(REALM_FILE.read_text(encoding="utf-8"))
     if args.command == "update-login":
-        created = update_login(keycloak, json.loads(REALM_FILE.read_text(encoding="utf-8")))
-        message = f"Giriş ayarları güncel. Yeni kurulan akışlar: {', '.join(created) or 'yok'}."
-    elif args.command == "reset-phone":
+        created = update_login(keycloak, realm)
+        return f"Giriş ayarları güncel. Yeni kurulan akışlar: {', '.join(created) or 'yok'}."
+    if args.command == "update-permissions":
+        added = update_permissions(keycloak, realm)
+        return f"Yetkiler güncel. Yeni eklenenler: {', '.join(added) or 'yok'}."
+    if args.command == "grant-admin":
+        if not grant_admin(keycloak, args.email):
+            return "Bu kişi zaten yönetici, hiçbir şey değişmedi."
+        return (
+            "Kişi yönetici oldu. Eski parolası ve telefonu silindi. Giriş sayfasında 'Parolanı mı "
+            "unuttun?' bağlantısıyla yeni parola koyup panelde telefonunu tanıtmalı."
+        )
+    if args.command == "reset-phone":
         count = reset_phone(keycloak, args.email)
-        message = (
+        return (
             f"{count} telefon ve parola silindi, oturumlar kapatıldı. Yönetici giriş sayfasında "
             "'Parolanı mı unuttun?' bağlantısıyla yeni parola koyup telefonunu tanıtmalı."
         )
-    else:
-        unlock(keycloak, args.email)
-        message = "Hesabın kilidi açıldı."
-    sys.stdout.write(message + "\n")
+    unlock(keycloak, args.email)
+    return "Hesabın kilidi açıldı."
 
 
 if __name__ == "__main__":
