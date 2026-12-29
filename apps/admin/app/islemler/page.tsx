@@ -24,7 +24,13 @@ import {
 import type { gatewayClient } from "@/lib/bff";
 import { loadCreditRate } from "@/lib/credit-rate";
 import { type DateRange, istanbulDay, rangeParams, readOptionalRange } from "@/lib/date-range";
-import { ACCOUNT_TOPICS, BILLING_TOPICS, chosenIn, MODEL_TOPICS } from "@/lib/list-filters";
+import {
+  ACCOUNT_TOPICS,
+  BILLING_TOPICS,
+  CHAT_TOPICS,
+  chosenIn,
+  MODEL_TOPICS,
+} from "@/lib/list-filters";
 import { loadModels } from "@/lib/models";
 
 const TITLE = "İşlem geçmişi";
@@ -46,8 +52,7 @@ const TABS = [
     name: "Kullanıcılar ve misafirler",
     topics: ACCOUNT_TOPICS,
   },
-  // Bu serviste şimdilik tek konu var, süzgeci yok.
-  { key: "sikayetler", source: "chat", name: "Şikâyetler", topics: null },
+  { key: "sikayetler", source: "chat", name: "Şikâyetler ve mesajlar", topics: CHAT_TOPICS },
 ] as const;
 const SERVICES = { model: "Model", billing: "Kredi", account: "Hesap", chat: "Sohbet" };
 const hrefOf = ({ key }: { key: string | null }) => (key ? `${HREF}?sekme=${key}` : HREF);
@@ -62,7 +67,7 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
   const { source, topics } = current;
   const tab: Record<string, string> = current.key ? { sekme: current.key } : {};
   const tabHref = hrefOf(current);
-  const topic = topics ? chosenIn<{ key: string }>(topics, query.konu) : undefined;
+  const topic = chosenIn<{ key: string }>(topics, query.konu);
   const chosen = readOptionalRange(query, today);
   const top = (
     <>
@@ -77,19 +82,15 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
         today={today}
         chosen={chosen}
         kept={tab}
-        choices={
-          topics
-            ? [
-                {
-                  name: "konu",
-                  label: "Konu",
-                  all: "Bütün konular",
-                  value: topic?.key,
-                  options: topics,
-                },
-              ]
-            : undefined
-        }
+        choices={[
+          {
+            name: "konu",
+            label: "Konu",
+            all: "Bütün konular",
+            value: topic?.key,
+            options: topics,
+          },
+        ]}
       />
     </>
   );
@@ -159,7 +160,7 @@ function queryOf(
   topic: string | string[] | undefined,
   range?: DateRange,
 ): AuditQuery {
-  if (source === "chat") return { source, range };
+  if (source === "chat") return { source, range, topic: chosenIn(CHAT_TOPICS, topic)?.value };
   if (source === "account") return { source, range, topic: chosenIn(ACCOUNT_TOPICS, topic)?.value };
   if (source === "billing") return { source, range, topic: chosenIn(BILLING_TOPICS, topic)?.value };
   return { source, range, topic: chosenIn(MODEL_TOPICS, topic)?.value };

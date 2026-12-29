@@ -372,10 +372,10 @@ test("şikâyetler sekmesinde hangi mesaja bakıldığı yazar", async () => {
     asked.push(pathname + search);
     return page([log])();
   };
-  const query = { sekme: "sikayetler" };
+  const query = { sekme: "sikayetler", konu: "sikayetler" };
   render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
 
-  expect(asked).toEqual(["/v1/admin/chat/audit-logs?limit=50"]);
+  expect(asked).toEqual(["/v1/admin/chat/audit-logs?limit=50&topic=reports"]);
   expect(rows()[0]!.textContent).toMatch(/Sen.*Şikâyete bakıldı: Mesaj d39e26a8$/);
   const link = within(rows()[0]!).getByRole("link", { name: "Mesaj d39e26a8" });
   expect(link.getAttribute("href")).toBe("/sikayetler?durum=bakilan");

@@ -4,7 +4,7 @@ import { logError } from "@codit/bff/log";
 
 import type { gatewayClient } from "./bff";
 import type { DateRange } from "./date-range";
-import type { ACCOUNT_TOPICS, BILLING_TOPICS, MODEL_TOPICS } from "./list-filters";
+import type { ACCOUNT_TOPICS, BILLING_TOPICS, CHAT_TOPICS, MODEL_TOPICS } from "./list-filters";
 import { type LoadFailure, loadFailureOf } from "./load-failure";
 import { loadMenus, OFFERS_HREF } from "./offers";
 import { loadUser } from "./user-account";
@@ -18,7 +18,7 @@ export type AuditQuery = { range?: DateRange } & (
   | { source: "model"; topic?: (typeof MODEL_TOPICS)[number]["value"] }
   | { source: "billing"; topic?: (typeof BILLING_TOPICS)[number]["value"] }
   | { source: "account"; topic?: (typeof ACCOUNT_TOPICS)[number]["value"] }
-  | { source: "chat" }
+  | { source: "chat"; topic?: (typeof CHAT_TOPICS)[number]["value"] }
 );
 
 type Page = { logs: AuditLog[]; nextCursor: string | null };
@@ -48,7 +48,8 @@ function readPage(client: Client, wanted: AuditQuery, page: { limit: number; cur
     return client.GET("/v1/admin/account/audit-logs", { params: { query } });
   }
   if (wanted.source === "chat") {
-    return client.GET("/v1/admin/chat/audit-logs", { params: { query: page } });
+    const query = { ...page, topic: wanted.topic };
+    return client.GET("/v1/admin/chat/audit-logs", { params: { query } });
   }
   if (wanted.source === "billing") {
     const query = { ...page, topic: wanted.topic };

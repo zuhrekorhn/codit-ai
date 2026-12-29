@@ -5,6 +5,7 @@ import { Entrance } from "@/app/entrance";
 import { Card } from "@/components/card";
 import { CreditRateCard } from "@/components/credit-rate";
 import { DailySpending } from "@/components/daily-spending";
+import { EditGuestLimit } from "@/components/edit-guest-limit";
 import { EditTrialSettings } from "@/components/edit-trial-settings";
 import { Field } from "@/components/field";
 import { Panel } from "@/components/panel";
@@ -16,7 +17,7 @@ import { loadUser } from "@/lib/user-account";
 
 const NUMBER = new Intl.NumberFormat("tr");
 const UNREADABLE = "Şu an okunamıyor. Biraz sonra sayfayı yenile.";
-const FIXED = "Bu değer servisin ayarında durur, panelden değişmez.";
+const FIXED = "Üyenin dakikadaki cevap sayısı servisin ayarında durur, panelden değişmez.";
 
 export default async function Page() {
   const admin = await loadAdmin();
@@ -74,10 +75,13 @@ export default async function Page() {
             <p>{UNREADABLE}</p>
           )}
         </Card>
-        <Card title="Üyenin mesaj sınırı" note={FIXED}>
+        <Card title="Mesaj sınırları" note={FIXED} action={<EditGuestLimit />}>
           {chat ? (
-            <dl>
+            <dl className="grid gap-4 sm:grid-cols-2">
               <Field name="Bir üye">Dakikada {NUMBER.format(chat.answers_per_minute)} cevap</Field>
+              <Field name="Misafirin bir mesajı">
+                En fazla {NUMBER.format(chat.guest_max_characters)} karakter
+              </Field>
             </dl>
           ) : (
             <p>{UNREADABLE}</p>

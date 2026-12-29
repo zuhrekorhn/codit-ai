@@ -31,6 +31,7 @@ const SETTINGS = [
   "credit_rate",
   "trial_settings",
   "signup_settings",
+  "guest_settings",
 ];
 
 export function AuditList({ logs, userId, targets, rate }: Props) {
