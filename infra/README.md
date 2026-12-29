@@ -157,15 +157,16 @@ docker compose --profile apps restart traefik
 
 | Yol | Servis |
 |---|---|
-| `/v1/me`, `/v1/trial-sessions` | `account` |
-| `/v1/workspaces/{id}/conversations`, `/v1/workspaces/{id}/messages`, `/v1/trial/` | `chat` |
-| `/v1/models`, `/v1/admin/models`, `/v1/admin/routing-rules`, `/v1/admin/system-prompts`, `/v1/admin/eval-sets`, `/v1/admin/eval-runs`, `/v1/admin/model/` | `model` |
+| `/v1/me`, `/v1/signup-options`, `/v1/trial-sessions`, `/v1/admin/users/`, `/v1/admin/account/` | `account` |
+| `/v1/workspaces/{id}/conversations`, `/v1/workspaces/{id}/messages`, `/v1/trial/`, `/v1/admin/chat/` | `chat` |
+| `/v1/models`, `/v1/admin/models`, `/v1/admin/known-models`, `/v1/admin/providers`, `/v1/admin/price-changes`, `/v1/admin/routing-rules`, `/v1/admin/moderation-topics`, `/v1/admin/moderation-blocks`, `/v1/admin/system-prompts`, `/v1/admin/eval-sets`, `/v1/admin/eval-comparisons`, `/v1/admin/eval-readings`, `/v1/admin/eval-runs`, `/v1/admin/model/` | `model` |
 | `/v1/admin/usage/` | `usage` |
 | `/v1/workspaces/{id}/credits`, `/v1/admin/workspaces/{id}/credits`, `credit-entries` ve `credit-grants`, `/v1/admin/billing/` | `billing` |
+| `/v1/workspaces/{id}/files`, `/v1/workspaces/{id}/files/{id}/content`, `/v1/workspaces/{id}/media/estimate`, `/v1/admin/media-jobs/` | `media-jobs` |
 
 - Tabloda olmayan her yol `404` alır.
 - `/internal/` uçları, `/health` ve `/ready` dışarıya hiç açılmaz.
-- Traefik account'un, chat'in, model'in, usage'ın ve billing'in `/health` ucuna bakar. Servis çalışmıyorsa ona istek göndermez, istek `503` alır. `/ready`'ye bilerek bakmaz. Baksaydı veritabanı kısa süre kapanınca istekler servise hiç ulaşmazdı ve arayüz ortak hata biçimi yerine Traefik'in düz metnini alırdı.
+- Traefik account'un, chat'in, model'in, usage'ın, billing'in ve media-jobs'un `/health` ucuna bakar. Servis çalışmıyorsa ona istek göndermez, istek `503` alır. `/ready`'ye bilerek bakmaz. Baksaydı veritabanı kısa süre kapanınca istekler servise hiç ulaşmazdı ve arayüz ortak hata biçimi yerine Traefik'in düz metnini alırdı.
 
 Tablo sözleşmelerdeki yollarla birebir eşleşmeli. `tests/infra/test_traefik_routes.py` her dış ucun kendi servisine gittiğini, iç uçların, `/health`'in ve `/ready`'nin hiçbir yere gitmediğini denetler. Sözleşmeye yeni bir dış uç eklersen bu dosyaya da eklemen gerekir, yoksa test kırmızı olur.
 

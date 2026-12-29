@@ -1,6 +1,6 @@
 # STATUS
 
-Güncelleme: 2026-12-28
+Güncelleme: 2026-12-29
 Durum: Yol haritasındaki çalışma sırasının ilk beş adımı bitti. 6. adımda yalnızca dışarıdan bir şey bekleyen üç iş kaldı (#334, #349, #903). #754'ün kodu bitti, gerçek anahtarla denemesi kaldı. #239 da bitti. 7. adıma başladım, ayrıntısı [Sıradaki adım](#sıradaki-adım) bölümünde.
 Sprint 4 (28 Aralık – 3 Ocak)
 Pano: https://github.com/users/zuhrekorhn/projects/2
@@ -505,6 +505,11 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Panele Engellenen istekler sekmesini ekledim (#1021, PR #1031). Satırda puan ile o anki eşik yan yana duruyor. Boş liste hiçbir isteğin takılmadığını kanıtlamıyor, sayfa bunu da söylüyor.
 - Kendine zarar verme konusunda engellenen görselde de ALO 183'ün numarasını göstermeye başladım (#1028, PR #1032). Mesajda çıkıyordu, görselde çıkmıyordu.
 - Denetimi yerelde baştan sona denerken bir kurulum tuzağı buldum. LiteLLM anahtarının izinlerini `litellm-keys` adımı yazıyor ve bu adım yalnızca elle çalışıyor. İzin listesine denetim ucu eklendikten sonra adımı çalıştırmamıştım, bu yüzden LiteLLM 403 dönüyordu ve bütün metinler denetlenmeden geçiyordu. Adımı çalıştırınca düzeldi, iki uygunsuz mesaj modele gitmeden durdu. Uyarıyı `infra/README.md` dosyasına yazdım, sunucu kurulumunda da bu adımı unutmamalıyım (#998).
+- Üyelik ve misafir sınırlarını panelden ayarlanır hale getirdim (#997). Bunlar önce ortam değişkenlerinde ya da kodda duruyordu, değiştirmek için servisi yeniden başlatmam gerekiyordu. Her ayarı onu uygulayan servisin veritabanına koydum: misafir ve üyelik ayarı `account`'ta, misafirin karakter sınırı `chat`'te, saatlik yükleme `media-jobs`'ta, aynı anda süren cevap ve günlük pay `billing`'de duruyor. Ayar her istekte yeniden okunuyor, bu yüzden değişiklik hemen geçerli oluyor. Her değişiklik İşlem geçmişine eski ve yeni değeriyle yazılıyor. Her ayarın alt ve üst sınırını hem uçta hem veritabanında denetliyorum.
+- Misafirin yazması yeni kurulumda kapalı başlıyor ve panelden açılıyor (#1033, #1034, #1035, #1036). Site de bu ayarı artık `account`'tan okuyor.
+- Üyeliği yalnızca belirlediğim e-posta alan adlarına açabiliyorum (#1037, #1038, #1039, #1040). Kabul edilmeyen kişi nedenini okuyor, kaydı 7 gün sonra siliniyor. Bilerek bıraktığım bir eksik var: şirket dışından biri kayıt formunu doldurup e-postasını doğruladıktan sonra reddediliyor, çünkü form Keycloak'ta duruyor ve kuralı bilmiyor.
+- Bir üye aynı anda en fazla 3 cevap alabiliyor, görseller de bu sayıya giriyor (#966, #1041, #1042). Bir üyenin günlük genel sınırdan alabileceği payı da ekledim. Pay şimdilik %100, yani kapalı.
+- Misafirin bir mesajda yazabileceği karakter (#1043, #1056) ve bir üyenin saatte yükleyebileceği görsel (#1044, #1059) de panelden değişiyor. `media-jobs` ilk yönetici uçlarını bu işte aldı, bu yüzden İşlem geçmişine Görsel yükleme sekmesi geldi. Yeni ayarları panelde tek tek değiştirip geri aldım. Geçersiz değerler reddedildi, geçerli olanlar siteye hemen yansıdı ve İşlem geçmişinde göründü. Sınıra takılan bir üyenin ne gördüğünü yalnızca testlerle denedim, ekranda denemedim.
 
 ## Sıradaki adım
 
@@ -512,12 +517,12 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ### Şimdi yapabileceğim işler
 
-Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
+Sıradaki işim yöneticiler için iki adımlı giriş (#306). Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
 
 Sunucudan önce yerelde yapacaklarım şu sırayla:
 
 1. **İçerik denetimi (#368).** Yazacağım kod bitti. Kontrol servisini ölçtüm, planı incelettim, altı PR'a böldüm. Soru seti, ölçüm çalıştırıcısı, ayarların tabloları, okuma ve değiştirme uçları, denetim kararını veren uç, engellenen isteğin kaydı, kullanıcının gördüğü metinler, metin yolu ve yüklenen görselin denetimi bitti. Plan dışında bir PR daha girdi: görsel kanalında şiddet eşlemesinin düzeltilmesi. Panel tarafı da bitti: ayarlar sayfası, engellenen istekler listesi ve İşlem geçmişindeki kayıt. Görsel eşiklerini şimdilik ölçmüyorum, bugünkü değerlerle kalıyorlar. Engel kayıtlarının saklama süresi avukatın cevabını (#19), itiraz adresi de alan adını bekliyor.
-2. **Üyelik ve misafir sınırlarını panelden ayarlamak (#997).** Şu an bunun planını çıkarıyorum. Üyeliği herkese ya da yalnızca şirket e-postalarına açmak, misafirin yazmasını açıp kapatmak, günlük sınırlar ve mesaj uzunluğu. Bir üyenin aynı anda kaç cevap üretebileceği (#966) de bu işin içinde.
+2. **Üyelik ve misafir sınırlarını panelden ayarlamak (#997).** Bitti. İlk satıştan önce bir üyenin günlük payını panelden %25'e indireceğim (#966).
 3. **Yöneticiler için iki adımlı giriş (#306).** Panel internete açılmadan bitecek.
 4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de yerelde yazılabildiği için öne aldım.
 5. **Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369).**
@@ -555,7 +560,6 @@ Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi ser
 
 - **Engel kayıtlarının saklama süresi (#368).** 28 Aralık'ta avukatın cevabını beklemeye karar verdim. Cevap gelene kadar `tbl_moderation_blocks` satırları silinmeyecek ve silme işini yazmayacağım. 90 gün ile 1 yılı düşünüyorum. Çocukların istismarı kayıtları için ayrı bir yükümlülük olup olmadığını da sordum (#19).
 - **E-posta bildirimleri.** Abonelik bitiyor, ödeme alınamadı, fatura ve kampanya gibi e-postaları kimin göndereceği belli değil. Keycloak yalnızca kendi e-postalarını atıyor. Önerim `account`, çünkü kullanıcıyı ve pazarlama onayını o biliyor. Kararı Faz 9'da vereceğim (#53).
-- **Bir üyenin günlük genel sınırdan alabileceği pay.** Önerim en fazla dörtte biri. Bunu panel sınırlarıyla birlikte yazacağım (#997), değeri panelden değişecek (#966).
 - **Engellenen üyenin hakları.** Engellenen kişi giriş yapamadığı için hesabını silemiyor. Ona yazabileceği adresi alan adı belli olunca ekleyeceğim (#368). Engellenen abonenin ücretinin ne olacağına da ödeme tablolarıyla birlikte karar vereceğim (#359).
 - **Beğenilerin otomatik model seçiminde kullanılması.** Beğenileri `chat` saklıyor, ucu, tablosu ve düğmeleri #201'de bitti. Router'ın bu veriyi `chat`'ten nasıl alacağına router v2'den önce karar vereceğim (#54). Silinen sohbetin beğenisi de silindiği için o zamana kadar silinenler veriye girmeyecek.
 - **Maliyet alarmı.** Maliyet belli bir tutarı geçince bana haber verecek. Faz 6'da, muhtemelen `usage` ve Grafana ile yapacağım (#50).
@@ -566,6 +570,8 @@ Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi ser
 
 Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
 
+- **Aynı anda süren cevap ve günlük pay (29 Aralık, #966).** Bir üye aynı anda en fazla 3 cevap alabilecek. Bir üyenin günlük genel sınırdan alabileceği pay şimdilik %100. İlk satıştan önce bunu panelden %25'e indireceğim. İkisi de panelden değişiyor.
+- **Misafir ve yükleme sınırları (29 Aralık, #997).** Misafirin mesajı en fazla 4.000 karakter, bir üyenin yüklemesi saatte en fazla 60 görsel olarak kaldı. Dakikadaki cevap sayısını bu işe katmadım, kodda kalıyor.
 - **Görsel eşikleri (28 Aralık, #368).** Yüklenen görselin eşiklerini şimdilik ölçmeyeceğim. Cinsellik ve kendine zarar vermede metinden kopyaladığım, şiddette elle seçtiğim değerler (0,70) kalacak. Halka açılmadan önce ölçüp ölçmeyeceğime yeniden bakacağım.
 - **Kendine zarar verme niyetinin engellenmesi (28 Aralık, #368).** Niyetini anlatan kişi de yöntem soran gibi engellenmeye devam edecek ve ALO 183'ün numarasını görecek. Sohbet modelinin böyle bir mesaja nasıl cevap verdiğini henüz ölçmedim. Ölçünce bu karara yeniden bakacağım.
 - **Engellenen görselde yardım numarası (28 Aralık, #368).** Kendine zarar verme konusunda engellenen görselde de ALO 183'ün numarası çıkacak. Yanlışlıkla engellenen birinin numarayı görmesinin zararı küçük.
