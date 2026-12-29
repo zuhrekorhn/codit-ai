@@ -35,7 +35,7 @@ async function open(answers: { [path: string]: () => Response } = {}) {
       Response.json({ is_enabled: true, amount_millicredits: 500_000, credits_per_usd: 1000 }),
     [TRIAL]: () => Response.json(trial),
     [SIGNUP]: () => Response.json({ open_to: "everyone", domains: [] }),
-    [CHAT]: () => Response.json({ answers_per_minute: 20 }),
+    [CHAT]: () => Response.json({ answers_per_minute: 20, guest_max_characters: 4_000 }),
     "/v1/admin/users/u1": () => Response.json(user({ email: "zeynep@codit.com" })),
     ...answers,
   };
@@ -83,6 +83,7 @@ test("servislerin ayarındaki sınırlar görünür", async () => {
   expect(fieldOf("Bir cihaz")).toBe("Günde 1 mesaj");
   expect(fieldOf("Bütün misafirler")).toBe("Günde 2.000 mesaj");
   expect(fieldOf("Bir üye")).toBe("Dakikada 20 cevap");
+  expect(fieldOf("Misafirin bir mesajı")).toBe("En fazla 4.000 karakter");
 });
 
 test("bir servis okunamazsa diğerlerinin değerleri yine görünür", async () => {

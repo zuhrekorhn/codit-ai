@@ -34,6 +34,11 @@ export const ACCOUNT_TOPICS = [
   { key: "ayarlar", name: "Ayarlar", value: "settings" },
 ] as const;
 
+export const CHAT_TOPICS = [
+  { key: "sikayetler", name: "Şikâyetler", value: "reports" },
+  { key: "ayarlar", name: "Ayarlar", value: "settings" },
+] as const;
+
 // Tanınmayan değer yok sayılır, liste o süzgeç olmadan açılır.
 export const chosenIn = <T extends { key: string }>(choices: readonly T[], wanted: Query[string]) =>
   choices.find(({ key }) => key === wanted);
