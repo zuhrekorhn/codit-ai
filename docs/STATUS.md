@@ -510,6 +510,10 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Üyeliği yalnızca belirlediğim e-posta alan adlarına açabiliyorum (#1037, #1038, #1039, #1040). Kabul edilmeyen kişi nedenini okuyor, kaydı 7 gün sonra siliniyor. Bilerek bıraktığım bir eksik var: şirket dışından biri kayıt formunu doldurup e-postasını doğruladıktan sonra reddediliyor, çünkü form Keycloak'ta duruyor ve kuralı bilmiyor.
 - Bir üye aynı anda en fazla 3 cevap alabiliyor, görseller de bu sayıya giriyor (#966, #1041, #1042). Bir üyenin günlük genel sınırdan alabileceği payı da ekledim. Pay şimdilik %100, yani kapalı.
 - Misafirin bir mesajda yazabileceği karakter (#1043, #1056) ve bir üyenin saatte yükleyebileceği görsel (#1044, #1059) de panelden değişiyor. `media-jobs` ilk yönetici uçlarını bu işte aldı, bu yüzden İşlem geçmişine Görsel yükleme sekmesi geldi. Yeni ayarları panelde tek tek değiştirip geri aldım. Geçersiz değerler reddedildi, geçerli olanlar siteye hemen yansıdı ve İşlem geçmişinde göründü. Sınıra takılan bir üyenin ne gördüğünü yalnızca testlerle denedim, ekranda denemedim.
+- Yönetici panele artık paroladan sonra telefonundaki kodla giriyor (#306). İlk girişinde telefonunu tanıtıyor. Siteye girişte kimseye kod sorulmuyor. Keycloak'ın hazır akışlarında kodu atlatan üç yol buldum, bu yüzden kendi akışlarımı yazdım (#1061). Karar ve bilinen sınırlar ADR 0012'de.
+- Çalışan Keycloak'ı kullanıcıları silmeden güncelleyen betiği yazdım (#1065). Aynı betik telefonunu kaybeden yöneticiyi sıfırlıyor ve kilitlenen hesabı açıyor. Komutlar `infra/README.md`'de.
+- Kodu atlatan yolları gerçek Keycloak'ta deneyen testler yazdım (#1062). CI bunları yalnızca Keycloak'ın dosyaları ya da `compose.yaml` değişince çalıştırıyor.
+- Servisler yönetici isteğinde kodun girildiğine token'dan bakıyor (#1063). Girilmemişse panel yeniden giriş istiyor. Telefon sayfalarının metinlerini de yeniden yazdım (#1064). Kareyi gerçek bir telefonla henüz okutmadım, ilk girişimde deneyeceğim.
 
 ## Sıradaki adım
 
@@ -517,13 +521,13 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ### Şimdi yapabileceğim işler
 
-Sıradaki işim yöneticiler için iki adımlı giriş (#306). Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
+Sıradaki işim Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341). Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
 
 Sunucudan önce yerelde yapacaklarım şu sırayla:
 
 1. **İçerik denetimi (#368).** Yazacağım kod bitti. Kontrol servisini ölçtüm, planı incelettim, altı PR'a böldüm. Soru seti, ölçüm çalıştırıcısı, ayarların tabloları, okuma ve değiştirme uçları, denetim kararını veren uç, engellenen isteğin kaydı, kullanıcının gördüğü metinler, metin yolu ve yüklenen görselin denetimi bitti. Plan dışında bir PR daha girdi: görsel kanalında şiddet eşlemesinin düzeltilmesi. Panel tarafı da bitti: ayarlar sayfası, engellenen istekler listesi ve İşlem geçmişindeki kayıt. Görsel eşiklerini şimdilik ölçmüyorum, bugünkü değerlerle kalıyorlar. Engel kayıtlarının saklama süresi avukatın cevabını (#19), itiraz adresi de alan adını bekliyor.
 2. **Üyelik ve misafir sınırlarını panelden ayarlamak (#997).** Bitti. İlk satıştan önce bir üyenin günlük payını panelden %25'e indireceğim (#966).
-3. **Yöneticiler için iki adımlı giriş (#306).** Panel internete açılmadan bitecek.
+3. **Yöneticiler için iki adımlı giriş (#306).** Bitti. Panel internete açılmadan önce her yönetici telefonunu tanıtmış olacak ve en az iki yönetici olacak (#998).
 4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de yerelde yazılabildiği için öne aldım.
 5. **Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369).**
 6. **Sunucu hazırlığı (#998).** Canlı ayarlar, yedekleme betiği, kurulum ve devir belgesi. **Bu bitince sistem teslim edilebilir olacak.**
@@ -571,6 +575,7 @@ Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi ser
 Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
 
 - **Aynı anda süren cevap ve günlük pay (29 Aralık, #966).** Bir üye aynı anda en fazla 3 cevap alabilecek. Bir üyenin günlük genel sınırdan alabileceği pay şimdilik %100. İlk satıştan önce bunu panelden %25'e indireceğim. İkisi de panelden değişiyor.
+- **Telefonunu kaybeden yönetici (29 Aralık, #306).** Sunucuda bir komut telefonunu ve parolasını siler, yönetici e-postasından yeni parola koyup yeni telefonunu tanıtır. Kurtarma kodu vermiyorum. #305 gelince bunu başka bir yönetici panelden de yapabilecek.
 - **Misafir ve yükleme sınırları (29 Aralık, #997).** Misafirin mesajı en fazla 4.000 karakter, bir üyenin yüklemesi saatte en fazla 60 görsel olarak kaldı. Dakikadaki cevap sayısını bu işe katmadım, kodda kalıyor.
 - **Görsel eşikleri (28 Aralık, #368).** Yüklenen görselin eşiklerini şimdilik ölçmeyeceğim. Cinsellik ve kendine zarar vermede metinden kopyaladığım, şiddette elle seçtiğim değerler (0,70) kalacak. Halka açılmadan önce ölçüp ölçmeyeceğime yeniden bakacağım.
 - **Kendine zarar verme niyetinin engellenmesi (28 Aralık, #368).** Niyetini anlatan kişi de yöntem soran gibi engellenmeye devam edecek ve ALO 183'ün numarasını görecek. Sohbet modelinin böyle bir mesaja nasıl cevap verdiğini henüz ölçmedim. Ölçünce bu karara yeniden bakacağım.
