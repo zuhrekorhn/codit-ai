@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 import httpx2
+from codit_platform.audit_router import audit_logs_router
 from codit_platform.auth import TokenVerifier, add_auth
 from codit_platform.db import create_engine
 from codit_platform.health import health_router
@@ -27,8 +28,11 @@ from media_jobs_service.adapters.sql_job_results import SqlJobResults
 from media_jobs_service.adapters.sql_jobs import SqlJobs
 from media_jobs_service.adapters.sql_media_conversations import SqlMediaConversations
 from media_jobs_service.adapters.sql_stored_files import SqlStoredFiles
+from media_jobs_service.adapters.sql_upload_settings import SqlUploadSettings
 from media_jobs_service.adapters.sql_uploads import SqlUploads
 from media_jobs_service.adapters.storage_pool import StoragePool
+from media_jobs_service.adapters.tables import audit_logs
+from media_jobs_service.api.admin_uploads import admin_uploads_router
 from media_jobs_service.api.estimates import estimates_router
 from media_jobs_service.api.files import files_router
 from media_jobs_service.api.internal_conversations import internal_conversations_router
@@ -49,6 +53,9 @@ from media_jobs_service.application.start_job import StartJob
 from media_jobs_service.application.upload_file import UploadFile
 from media_jobs_service.config import MediaJobsApiSettings
 from media_jobs_service.ports.image_provider import ImageProvider
+
+# İşlem geçmişinin konuları (contracts/openapi/media-jobs.yaml).
+AUDIT_TOPICS = {"settings": ("upload_settings.updated",)}
 
 # Havuzda bağlantı en fazla bu kadar beklenir. createJob en geç ~25 sn'de dönmeli.
 POOL_TIMEOUT_SECONDS = 5.0
@@ -185,16 +192,26 @@ def create_app(
             EstimateMedia(costs, BillingQuotes(billing), now=lambda: datetime.now(UTC))
         )
     )
-    uploads = SqlUploads(engine)
+    uploads, upload_settings = SqlUploads(engine), SqlUploadSettings(engine)
     app.include_router(
         uploads_router(
-            UploadFile(uploads, files, cipher, ModelModeration(moderation)),
+            UploadFile(uploads, upload_settings, files, cipher, ModelModeration(moderation)),
             settings.required_consents,
         )
     )
     read_file = ReadFile(SqlStoredFiles(engine), files, cipher)
     app.include_router(files_router(read_file, ResizeFile(read_file, resizer)))
     app.include_router(internal_files_router(CheckFiles(uploads), read_file))
+    app.include_router(admin_uploads_router(upload_settings))
+    app.include_router(
+        audit_logs_router(
+            engine,
+            audit_logs,
+            "/v1/admin/media-jobs/audit-logs",
+            topics=AUDIT_TOPICS,
+            operation_id="adminListMediaJobsAuditLogs",
+        )
+    )
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app

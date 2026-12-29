@@ -39,7 +39,7 @@ Görseli isteği alan API süreci üretir, çünkü metin yalnızca o görevin b
 
 Kullanıcı mesajına eklediği görseli önce buraya yükler (ADR 0021). JPEG, PNG ve WebP kabul edilir. Dosya en fazla 5 MB, kenarı en fazla 4096 piksel olabilir. Türü dosyanın baytlarından anlarım, isteğin başlığına güvenmem. Konum, cihaz ve tarih gibi gizli bilgileri siler, görseli şifreleyip saklarım.
 
-Yüklemek için zorunlu onaylar gerekir. Bir çalışma alanı saatte en fazla 60 görsel yükleyebilir. Mesajla gönderilen görsele sohbetinin kimliği yazılır ve görsel o sohbetle birlikte silinir. Gönderilmeyen görsel 24 saat sonra silinir. `chat` 12 saatten eski görseli mesaja eklemez, çünkü bağlama olayı gecikirse görsel silinebilir.
+Yüklemek için zorunlu onaylar gerekir. Bir çalışma alanının saatte yükleyebileceği görsel sınırlıdır. Sınırı yönetici belirler, başlangıçta 60'tır. Mesajla gönderilen görsele sohbetinin kimliği yazılır ve görsel o sohbetle birlikte silinir. Gönderilmeyen görsel 24 saat sonra silinir. `chat` 12 saatten eski görseli mesaja eklemez, çünkü bağlama olayı gecikirse görsel silinebilir.
 
 ## Yüklenen görselin denetimi
 

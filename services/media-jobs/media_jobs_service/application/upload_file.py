@@ -20,11 +20,11 @@ from media_jobs_service.ports.file_store import FileStore
 from media_jobs_service.ports.job_results import NewFile
 from media_jobs_service.ports.moderation import Moderation
 from media_jobs_service.ports.unavailable import UnavailableError
+from media_jobs_service.ports.upload_settings import UploadSettingsReader
 from media_jobs_service.ports.uploads import Uploads
 
 logger = logging.getLogger(__name__)
 
-UPLOADS_PER_HOUR = 60
 # Depo çağrıları doluysa yer bu kadar beklenir, sonra 503.
 STORE_WAIT_SECONDS = 5.0
 
@@ -39,9 +39,15 @@ class WorkspaceDeletedError(Exception):
 
 class UploadFile:
     def __init__(
-        self, uploads: Uploads, store: FileStore, cipher: FileCipher, moderation: Moderation
+        self,
+        uploads: Uploads,
+        settings: UploadSettingsReader,
+        store: FileStore,
+        cipher: FileCipher,
+        moderation: Moderation,
     ) -> None:
         self._uploads = uploads
+        self._settings = settings
         self._store = store
         self._cipher = cipher
         self._moderation = moderation
@@ -56,7 +62,7 @@ class UploadFile:
         state = await self._uploads.state(workspace_id, within=timedelta(hours=1))
         if state.is_deleted:
             raise WorkspaceDeletedError
-        if state.recent >= UPLOADS_PER_HOUR:
+        if state.recent >= (await self._settings.read()).images_per_hour:
             raise TooManyUploadsError
         # Denetime temizlenmiş görsel gidiyor: sağlayıcının göreceği pikseller bunlar, kullanıcının
         # yüklediği dosyada kalan EXIF ve ek baytlar denetime girmiyor.
