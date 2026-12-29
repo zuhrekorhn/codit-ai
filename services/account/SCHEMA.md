@@ -251,6 +251,17 @@ Misafirin yazıp yazamayacağı ve günlük sınırlar işletme kararıdır, zam
 
 Kurala yalnızca yeni bir kişinin profili açılırken bakıyorum. Bugünkü üyeler kural değişince de girebiliyor. `admin` rolü olan kişi kurala takılmıyor, yoksa yönetici yanlış bir alan adı yazınca kendini dışarıda bırakabilirdi. E-postayı ve doğrulanmış olup olmadığını o anda Keycloak'tan okuyorum. Keycloak'a ulaşamazsam istek 503 alıyor ve kişi reddedilmiş sayılmıyor.
 
+### `tbl_rejected_signups` — üyeliğe kabul edilmeyenler
+
+Üyelik kuralına takılan kişinin profili açılmaz, adı ve e-postası yalnızca Keycloak'ta durur. `account-worker` o kaydı silebilsin diye kişinin kimliğini burada tutuyorum.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `keycloak_sub` | text | hayır | Birincil anahtar. Keycloak'taki kimlik. |
+| `rejected_at` | timestamptz | hayır | Son denemesinin zamanı. Yeniden denerse yenilenir. |
+
+Worker son denemeden 7 gün sonra kişiye yeniden bakıyor. Kişi bu arada üye olduysa ya da kural değişip adresi uygun hale geldiyse Keycloak kaydını silmiyor, yalnızca bu satırı siliyor. Kayıt formundan gelmeyen, yani elle açılan hesaba da dokunmuyor.
+
 ### `tbl_audit_logs` — yönetici işlemleri
 
 Bir yönetici üyeyi engelleyince, engelini kaldırınca ya da bir ayarı değiştirince, değişiklikle aynı transaction'da buraya bir satır yazılır. Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Satırda üyenin adı ve e-postası yoktur, yalnızca kimliği vardır. Ayar değişikliğinde eski ve yeni değerler de yazılır.

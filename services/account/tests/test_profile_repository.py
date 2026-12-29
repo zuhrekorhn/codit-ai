@@ -54,6 +54,8 @@ class NoIdentities:
     async def verified_email(self, subject: str) -> str | None:
         return None
 
+    async def add(self, subject: str) -> None: ...
+
     async def save_claims(self, subject: str, claims: TokenClaims) -> None: ...
 
     async def approved_documents(self, subject: str) -> tuple[ConsentDocument, ...]:
@@ -66,7 +68,7 @@ def _open(engine: AsyncEngine) -> OpenProfile:
     import_consents = ImportSignupConsents(SqlConsentRepository(engine), policy, identities)
     trials = SqlTrialSessions(engine)
     tokens = SignedTrialTokens(SecretStr("tk1=" + "A" * 42 + "E="))
-    check = CheckSignup(identities, identities)
+    check = CheckSignup(identities, identities, identities)
     return OpenProfile(
         SqlProfileRepository(engine), identities, import_consents, trials, tokens, check
     )

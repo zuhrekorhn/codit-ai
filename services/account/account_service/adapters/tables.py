@@ -177,6 +177,15 @@ signup_settings = Table(
     ),
 )
 
+# Üyeliğe kabul edilmeyen kişiler. Adları ve e-postaları yalnızca Keycloak'ta durur, worker bu
+# listeye bakıp oradaki kaydı siler.
+rejected_signups = Table(
+    "tbl_rejected_signups",
+    metadata,
+    Column("keycloak_sub", Text, primary_key=True),
+    _timestamp("rejected_at"),
+)
+
 # Giden olaylar (user.registered, user.deleted). Tanımı libs/platform'da,
 # bütün servislerde aynı. Olayı iş verisiyle aynı transaction'da write_event yazar.
 outbox = outbox_table(metadata)
