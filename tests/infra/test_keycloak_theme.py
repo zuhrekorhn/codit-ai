@@ -140,6 +140,15 @@ def test_kilitlenen_hesap_yanlis_paroladan_ayirt_edilemez() -> None:
 
     assert messages["accountTemporarilyDisabledMessage"] == messages["invalidUserMessage"]
     assert messages["accountPermanentlyDisabledMessage"] == messages["invalidUserMessage"]
+    assert messages["accountTemporarilyDisabledMessageTotp"] == messages["invalidTotpMessage"]
+    assert messages["accountPermanentlyDisabledMessageTotp"] == messages["invalidTotpMessage"]
+
+
+def test_panele_giremeyen_yonetici_nedenini_okur() -> None:
+    messages = _messages(PANEL_LOGIN)
+
+    assert "uygulamadaki kodu" in messages["configureTotpMessage"]
+    assert "Önce siteden çıkış yap" in messages["differentUserAuthenticated"]
 
 
 @pytest.mark.parametrize("login", [LOGIN, PANEL_LOGIN])

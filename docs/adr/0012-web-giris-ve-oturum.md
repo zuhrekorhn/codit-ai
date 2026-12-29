@@ -45,10 +45,31 @@ Kurallarımız her senkron çağrıda zaman aşımı, en fazla 2 tekrar ve devre
 ### Yönetim paneli (2026-12-14)
 Yönetim paneli ayrı bir uygulama ve aynı düzenle giriş yapıyor. Keycloak'ta kendi istemcisi (`codit-admin`), kendi sırrı ve kendi çerezleri var. Kullanıcı arayüzünden dört farkı var:
 
-- **Her girişte parola sorar.** Keycloak oturumu iki uygulamada ortak. Sormasaydı siteye girmiş bir admin panele parolasız geçerdi. Panel parolayı `prompt=login` ile istiyor. Bu değer adresten silinebildiği için dönüşte `auth_time`'a, yani parolanın o giriş başladıktan sonra girildiğine de bakıyor. Sunucuların saati biraz farklı olabilir diye 30 saniyelik bir pay var. Parolasını son 30 saniyede siteye girmiş biri `prompt`'u silerse panele yeniden parola girmeden geçebilir.
+- **Her girişte parola sorar.** Keycloak oturumu iki uygulamada ortak. Sormasaydı siteye girmiş bir admin panele parolasız geçerdi. Panel parolayı `prompt=login` ile istiyor. Bu değer adresten silinebildiği için dönüşte `auth_time`'a, yani parolanın o giriş başladıktan sonra girildiğine de bakıyor. Sunucuların saati biraz farklı olabilir diye 30 saniyelik bir pay var. 29 Aralık'tan beri panelin Keycloak'taki akışında çerez adımı yok, bu yüzden `prompt` silinse de parola sorulur.
 - **Oturumu kısa.** Panel 1 saat boş kalınca ya da 12 saat sonra kapanır.
 - **Admin rolü yalnızca panelin token'ında yazar.** Sitenin sunucusu her adresi servislere iletiyor, servisler de yalnızca role bakıyor. Rol sitenin token'ında da dursaydı admin uçlarına 30 günlük site oturumuyla, parola sorulmadan ulaşılırdı. Sohbet sayfasına sızan bir JavaScript de aynı yetkiyi alırdı.
 - **Rolü olmayan kullanıcı girişi tamamlar ama yalnızca yetkisi olmadığını söyleyen ekranı görür.** Her sayfa role sunucuda kendisi bakıyor.
+
+### Yöneticinin iki adımlı girişi (2026-12-29)
+Panele giren yönetici paroladan sonra telefonundaki doğrulama uygulamasının kodunu da girer. İlk girişinde telefonunu tanıtır. Site üyelerinin girişi değişmedi.
+
+Keycloak'ın hazır akışları yetmedi. Onlarla kodu atlatan üç yol buldum:
+
+- Parola sıfırlama bağlantısı, yöneticinin e-postasına ulaşan birine yeni telefon ekletiyordu.
+- Açık bir site oturumu, kod sormadan ikinci bir telefon ekletiyordu.
+- Telefon ekleme isteğiyle başlatılan bir giriş parola sıfırlamaya çevrilince yine kod sorulmuyordu.
+
+Bu yüzden realm dosyasına kendi akışlarımı yazdım. Panel her girişte parolayı ve kodu sorar. Telefonu olan kişi yeni telefon eklerken ve parolasını sıfırlarken de kodunu girer.
+
+Servisler giriş sayfasına güvenmez. Token'ın `acr` alanında `mfa` yazmıyorsa yönetici uçları `401 second_factor_required` döner. Adresteki kademeyi değiştirip kodu atlayan kişinin token'ında `password` yazar.
+
+Telefonunu kaybeden yöneticinin telefonunu sunucuda bir komut siler. Komut parolayı da siler ve oturumları kapatır. Yönetici e-postasından yeni parola koyar, sonra yeni telefonunu tanıtır. Kurtarma kodu vermiyorum, çünkü denediğimde kod sayfası yalnızca parolayla açılıyordu. Panelin en az iki yöneticisi olmalı.
+
+Bilinen sınırlar:
+
+- Telefonunu hiç tanıtmamış bir yöneticide parolayı bilen ilk kişi kendi telefonunu tanıtabilir. Panel internete açılmadan her yönetici telefonunu tanıtmış olmalı.
+- Keycloak'ın kendi yönetim ekranı yalnızca parolayla açılıyor. Bu ekran internete açılmamalı (#326).
+- Aynı tarayıcıda siteye başka bir hesapla girilmişse panel önce siteden çıkılmasını ister. İki uygulama aynı Keycloak oturumunu kullanıyor.
 
 Panelden çıkmak Keycloak oturumunu da kapatır, site en geç 5 dakika içinde çıkış yapmış olur. Tersi de aynı. Yalnızca paneli kapatabilirdim, ama ortak kullanılan bir bilgisayarda çıkış yaptığını sanan admin'in site oturumu açık kalırdı.
 
