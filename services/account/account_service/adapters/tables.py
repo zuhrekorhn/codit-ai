@@ -10,6 +10,7 @@ from codit_platform.audit import audit_logs_table
 from codit_platform.db import NAMING_CONVENTION
 from codit_platform.outbox import outbox_table
 from sqlalchemy import (
+    ARRAY,
     UUID,
     Boolean,
     CheckConstraint,
@@ -158,6 +159,22 @@ trial_settings = Table(
     CheckConstraint("messages_per_device BETWEEN 1 AND 20", name="messages_per_device"),
     CheckConstraint("messages_per_ip BETWEEN 1 AND 500", name="messages_per_ip"),
     CheckConstraint("daily_cap BETWEEN 1 AND 5000", name="daily_cap"),
+)
+
+# Üyelik kime açık. Tek satırlıktır, başlangıç değerini migration yazar.
+signup_settings = Table(
+    "tbl_signup_settings",
+    metadata,
+    Column("id", Boolean, primary_key=True, server_default=text("true")),
+    Column("open_to", Text, nullable=False),
+    Column("domains", ARRAY(Text), nullable=False),
+    CheckConstraint("id", name="single_row"),
+    CheckConstraint("open_to IN ('everyone', 'domains')", name="open_to"),
+    # Boş liste "kimse" ya da "herkes" diye okunabilirdi, bu yüzden kısıtlıyken boş olamaz.
+    CheckConstraint(
+        "cardinality(domains) <= 20 AND (open_to = 'everyone' OR cardinality(domains) >= 1)",
+        name="domains",
+    ),
 )
 
 # Giden olaylar (user.registered, user.deleted). Tanımı libs/platform'da,

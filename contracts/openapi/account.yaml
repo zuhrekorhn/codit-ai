@@ -72,6 +72,12 @@ paths:
         "201": { description: Profil açıldı., content: { application/json: { schema: { $ref: "#/components/schemas/CreateProfileResult" } } } }
         "200": { description: Profil zaten vardı., content: { application/json: { schema: { $ref: "#/components/schemas/CreateProfileResult" } } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403":
+          description: >
+            signup_not_allowed: üyelik yalnızca belirli e-posta alan adlarına açık ve kişinin
+            doğrulanmış adresi onlardan birinde değil. Profil açılmaz. Zaten üye olan kişi ve
+            admin rolü taşıyan kişi bu cevabı almaz. Adres okunamazsa 403 değil 503 döner.
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "409":
           description: Hesap silinmiş (account_deleted).
           content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
@@ -468,6 +474,35 @@ paths:
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
+  /v1/admin/account/signup-settings:
+    get:
+      operationId: adminGetSignupSettings
+      summary: Üyeliğin kime açık olduğu (admin)
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Ayar.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SignupSettings" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+    put:
+      operationId: adminSetSignupSettings
+      summary: Üyeliği herkese ya da belirli e-posta alan adlarına açar (admin)
+      description: >
+        Hemen geçerli olur ve yalnızca bundan sonra üye olacak kişileri etkiler. Alan adları
+        küçük harfe ve ASCII haline çevrilir, tekrarlar atılır. Değişiklik denetim kaydına yazılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SignupSettings" } } }
+      responses:
+        "200":
+          description: Ayar değişti.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SignupSettings" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
   /internal/trial-sessions/{trial_session_id}:
     get:
       operationId: getTrialSession
@@ -679,9 +714,30 @@ components:
           description: E-postası uyan çok kişi var, bir kısmı gelmedi. Arama daraltılmalı.
     SignupOptions:
       type: object
-      required: [is_guest_chat_open]
+      required: [is_guest_chat_open, signup_open_to, signup_domains]
       properties:
         is_guest_chat_open: { type: boolean, description: Üye olmadan yazılabilir mi. }
+        signup_open_to: { $ref: "#/components/schemas/SignupOpenTo" }
+        signup_domains:
+          type: array
+          description: Üye olabilen alan adları. Üyelik herkese açıksa boştur.
+          items: { type: string }
+    SignupOpenTo:
+      type: string
+      enum: [everyone, domains]
+      description: everyone herkes, domains yalnızca listedeki e-posta alan adları.
+    SignupSettings:
+      type: object
+      required: [open_to, domains]
+      properties:
+        open_to: { $ref: "#/components/schemas/SignupOpenTo" }
+        domains:
+          type: array
+          maxItems: 20
+          description: >
+            Tam eşleşir, alt alan adı ayrıca yazılır. open_to domains ise en az bir tane olmalıdır,
+            yoksa 422 döner. open_to everyone iken liste saklanır ama kullanılmaz.
+          items: { type: string, maxLength: 253, examples: [codit.com] }
     TrialSettings:
       type: object
       required: [is_open, messages_per_device, messages_per_ip, daily_cap]

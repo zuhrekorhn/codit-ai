@@ -26,6 +26,12 @@ class SignupForm(Protocol):
         ...
 
 
+class VerifiedEmails(Protocol):
+    async def verified_email(self, subject: str) -> str | None:
+        """Kişinin doğruladığı e-posta. Doğrulamadıysa None. Okunamazsa hata fırlatır."""
+        ...
+
+
 class IdentityClosing(Protocol):
     """Kişinin girişini kapatır. Profil açan kod bunu bilmez."""
 

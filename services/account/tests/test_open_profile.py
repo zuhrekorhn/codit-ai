@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from account_service.application.check_signup import CheckSignup
 from account_service.application.consents import ImportSignupConsents
 from account_service.application.open_profile import OpenProfile
 from account_service.domain.consent import (
@@ -22,6 +23,7 @@ from account_service.domain.profile import (
     TokenClaims,
     UserRegistered,
 )
+from account_service.domain.signup import OpenTo, SignupNotAllowedError, SignupRule
 
 pytestmark = pytest.mark.anyio
 NOW = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
@@ -100,6 +102,23 @@ class Trials:
         return False
 
 
+class Rule:
+    """Üyelik kuralı ve kişinin doğruladığı adres."""
+
+    def __init__(self, rule: SignupRule, email: str | None) -> None:
+        self._rule = rule
+        self._email = email
+
+    async def read(self) -> SignupRule:
+        return self._rule
+
+    async def verified_email(self, subject: str) -> str | None:
+        assert subject == "kc-1"
+        return self._email
+
+
+ANYONE = Rule(SignupRule(OpenTo.EVERYONE), None)
+
 POLICY = ConsentPolicy(
     required=(ConsentDocument("terms", "v2"), ConsentDocument("privacy_notice", "v1")),
     optional=(ConsentDocument("marketing", "v1"),),
@@ -107,9 +126,13 @@ POLICY = ConsentPolicy(
 
 
 def _open(
-    profiles: InMemoryProfiles, identities: InMemoryIdentities, *decisions: ConsentDecision
+    profiles: InMemoryProfiles,
+    identities: InMemoryIdentities,
+    *decisions: ConsentDecision,
+    rule: Rule = ANYONE,
 ) -> OpenProfile:
-    return _open_after_signup(profiles, identities, StoredConsents(*decisions), SignupForm())
+    consents = StoredConsents(*decisions)
+    return _open_after_signup(profiles, identities, consents, SignupForm(), rule)
 
 
 def _open_after_signup(
@@ -117,6 +140,7 @@ def _open_after_signup(
     identities: InMemoryIdentities,
     consents: StoredConsents,
     form: SignupForm,
+    rule: Rule = ANYONE,
 ) -> OpenProfile:
     return OpenProfile(
         profiles,
@@ -124,6 +148,7 @@ def _open_after_signup(
         ImportSignupConsents(consents, POLICY, form),
         Trials(),
         Trials(),
+        CheckSignup(rule, rule),
     )
 
 
@@ -289,3 +314,43 @@ async def test_geri_alinan_izin_sonraki_giriste_geri_gelmez() -> None:
     )("kc-1", "Ayşe")
 
     assert consents.decisions == (revoked,)
+
+
+CODIT_ONLY = SignupRule(OpenTo.DOMAINS, ("codit.com",))
+
+
+@pytest.mark.parametrize("email", ["ayse@baska.com", None])
+async def test_alan_adi_uymayan_ya_da_adresi_dogrulanmamis_kisi_uye_olamaz(
+    email: str | None,
+) -> None:
+    profiles, identities = InMemoryProfiles(), InMemoryIdentities()
+
+    with pytest.raises(SignupNotAllowedError):
+        await _open(profiles, identities, rule=Rule(CODIT_ONLY, email))("kc-1", "Ayşe Yılmaz")
+
+    assert (profiles.profiles, profiles.events, identities.saved) == ({}, [], {})
+
+
+async def test_alan_adi_uyan_kisi_uye_olur() -> None:
+    rule = Rule(CODIT_ONLY, "ayse@codit.com")
+
+    opened = await _open(InMemoryProfiles(), InMemoryIdentities(), rule=rule)("kc-1", "Ayşe")
+
+    assert opened.created is True
+
+
+async def test_bugunku_uye_kural_degisince_de_girer() -> None:
+    profiles = InMemoryProfiles()
+    await _open(profiles, InMemoryIdentities())("kc-1", "Ayşe Yılmaz")
+
+    rule = Rule(CODIT_ONLY, "ayse@baska.com")
+    opened = await _open(profiles, InMemoryIdentities(), rule=rule)("kc-1", "Ayşe Yılmaz")
+
+    assert opened.created is False
+
+
+async def test_yonetici_kurala_takilmaz() -> None:
+    rule = Rule(CODIT_ONLY, "ayse@baska.com")
+    open_profile = _open(InMemoryProfiles(), InMemoryIdentities(), rule=rule)
+
+    assert (await open_profile("kc-1", "Ayşe Yılmaz", is_admin=True)).created is True

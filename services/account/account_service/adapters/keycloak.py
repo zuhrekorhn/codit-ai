@@ -70,6 +70,10 @@ class KeycloakIdentityProvider:
             if version
         )
 
+    async def verified_email(self, subject: str) -> str | None:
+        user = (await self._request("GET", _user_path(subject))).json()
+        return user.get("email") if user.get("emailVerified") is True else None
+
     async def close(self, subject: str) -> None:
         path = _user_path(subject)
         try:
