@@ -477,7 +477,7 @@ export interface components {
         SpendingLimitProblem: components["schemas"]["Problem"] & {
             /**
              * Format: int64
-             * @description Bu tutarı aşmayan bir cevap istenebilir, USD mikro-cent. Yalnızca ücretsiz sayılan üye mesajı ücretsiz ya da alan sınırına takılınca doludur. free_message_too_expensive kodunda alan sınırına kadar çıkabilir, diğerlerinde ücretli kredinin karşıladığı maliyettir. Misafirde ve genel sınırda null.
+             * @description Bu tutarı aşmayan bir cevap istenebilir, USD mikro-cent. Ücretsiz sayılan üye mesajı ücretsiz ya da alan sınırına takılınca doludur. free_message_too_expensive kodunda alan sınırına kadar çıkabilir, diğerlerinde ücretli kredinin karşıladığı maliyettir. Günlük pay kodlarında da doludur ve payda kalan yeri aşmaz. Misafirde, genel sınırda ve too_many_open_answers kodunda null.
              */
             available_cost: number | null;
         };
@@ -515,10 +515,10 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Günlük frende yer yok. Genel sınır doldu (daily_spending_limit_reached), ücretsiz sınır doldu (free_daily_limit_reached), çalışma alanının ücretsiz sınırı doldu (free_workspace_limit_reached), tek cevap ücretsiz kullanım için fazla pahalı (free_message_too_expensive) ya da yer geçici olarak dolu (spending_capacity_busy). */
+        /** @description Günlük frende yer yok. Genel sınır doldu (daily_spending_limit_reached), ücretsiz sınır doldu (free_daily_limit_reached), çalışma alanının ücretsiz sınırı doldu (free_workspace_limit_reached), tek cevap ücretsiz kullanım için fazla pahalı (free_message_too_expensive) ya da yer geçici olarak dolu (spending_capacity_busy). Çalışma alanında aynı anda çok iş sürüyor (too_many_open_answers), alanın günlük payı doldu (workspace_share_reached) ya da tek cevap paydan büyük (answer_over_workspace_share). */
         SpendingLimited: {
             headers: {
-                /** @description Kaç saniye sonra yeniden denenebileceği. Dolan günlük sınırda İstanbul saatiyle gece yarısına kalan süredir. free_message_too_expensive kodunda gelmez, çünkü beklemek bir şey değiştirmez. */
+                /** @description Kaç saniye sonra yeniden denenebileceği. Dolan günlük sınırda İstanbul saatiyle gece yarısına kalan süredir. free_message_too_expensive ve answer_over_workspace_share kodlarında gelmez, çünkü beklemek bir şey değiştirmez. */
                 "Retry-After"?: number;
                 [name: string]: unknown;
             };
@@ -565,7 +565,7 @@ export interface components {
         /** @description Hız sınırı, deneme hakkı ya da günlük harcama sınırı doldu. */
         RateLimited: {
             headers: {
-                /** @description Kaç saniye sonra yeniden denenebileceği. rate_limited ve günlük harcama freninin kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) ve ücretsiz kullanım için fazla pahalı mesajda (free_message_too_expensive) gelmez. */
+                /** @description Kaç saniye sonra yeniden denenebileceği. rate_limited ve günlük harcama freninin kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) ve tek başına sınırı aşan mesajda (free_message_too_expensive, answer_over_workspace_share) gelmez. */
                 "Retry-After"?: number;
                 [name: string]: unknown;
             };

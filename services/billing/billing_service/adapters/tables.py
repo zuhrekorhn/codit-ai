@@ -198,12 +198,7 @@ spendings = Table(
         "estimated_cost >= 0 AND reported_cost >= 0 AND counted_cost >= 0", name="not_negative"
     ),
     CheckConstraint("(status = 'reported') = (reported_cost IS NOT NULL)", name="reported_cost"),
-    Index(
-        "ix_tbl_spendings_workspace_id_day_free",
-        "workspace_id",
-        "day",
-        postgresql_where=text("is_free"),
-    ),
+    Index("ix_tbl_spendings_workspace_id_day", "workspace_id", "day"),
     Index(None, "created_at"),
     Index(
         "ix_tbl_spendings_workspace_id_open",
@@ -239,6 +234,10 @@ spending_limits = Table(
     Column("total_limit_cost", BigInteger, nullable=False),
     Column("free_limit_cost", BigInteger, nullable=False),
     Column("free_workspace_limit_cost", BigInteger, nullable=False),
+    # Bir çalışma alanında aynı anda süren cevap ve görsel.
+    Column("max_open_answers", Integer, nullable=False, server_default=text("3")),
+    # Bir çalışma alanının genel sınırdan bir günde kullanabileceği yüzde. 100 ise sınır yoktur.
+    Column("workspace_share_percent", Integer, nullable=False, server_default=text("100")),
     _timestamp("updated_at"),
     CheckConstraint("id", name="single_row"),
     CheckConstraint(
@@ -246,6 +245,8 @@ spending_limits = Table(
         " AND free_limit_cost <= total_limit_cost",
         name="order",
     ),
+    CheckConstraint("max_open_answers BETWEEN 1 AND 20", name="max_open_answers"),
+    CheckConstraint("workspace_share_percent BETWEEN 10 AND 100", name="workspace_share_percent"),
 )
 
 # 1 doların ekranda kaç kredi olarak göründüğü. Tek satırlıktır, başlangıç değerini migration yazar.

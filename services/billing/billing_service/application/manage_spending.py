@@ -2,7 +2,7 @@
 
 from datetime import UTC, date, datetime
 
-from billing_service.domain.daily_spending import DayStatus, SpendingLimits, spending_day
+from billing_service.domain.daily_spending import DayStatus, LimitChange, spending_day
 from billing_service.domain.manual_credit import Actor
 from billing_service.ports.spending_controls import SpendingControls
 
@@ -14,9 +14,9 @@ class ManageSpending:
     async def status(self) -> DayStatus:
         return await self._controls.status(_today())
 
-    async def change_limits(self, actor: Actor, limits: SpendingLimits) -> DayStatus:
-        limits.check_order()
-        return await self._controls.change_limits(actor, limits, _today())
+    async def change_limits(self, actor: Actor, change: LimitChange) -> DayStatus:
+        change.check_order()
+        return await self._controls.change_limits(actor, change, _today())
 
 
 def _today() -> date:

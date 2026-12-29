@@ -12,8 +12,8 @@ from billing_service.api.actor import CurrentActor
 from billing_service.application.manage_spending import ManageSpending
 from billing_service.domain.daily_spending import (
     DayStatus,
+    LimitChange,
     LimitOrderError,
-    SpendingLimits,
     Usage,
     day_end,
 )
@@ -22,6 +22,8 @@ from billing_service.domain.daily_spending import (
 LimitCost = Annotated[
     int, Field(strict=True, ge=0, le=100_000_000_000, json_schema_extra={"format": "int64"})
 ]
+OpenAnswers = Annotated[int, Field(strict=True, ge=1, le=20)]
+SharePercent = Annotated[int, Field(strict=True, ge=10, le=100)]
 Cost = Annotated[int, Field(ge=0, json_schema_extra={"format": "int64"})]
 
 
@@ -29,6 +31,9 @@ class SpendingLimitsRequest(BaseModel):
     total_limit_cost: LimitCost
     free_limit_cost: LimitCost
     free_workspace_limit_cost: LimitCost
+    # Gönderilmeyen değer olduğu gibi kalır.
+    max_open_answers: OpenAnswers | None = None
+    workspace_share_percent: SharePercent | None = None
 
 
 class SpendingLimitBody(BaseModel):
@@ -48,6 +53,8 @@ class SpendingLimitsBody(BaseModel):
     free: SpendingLimitBody
     free_guest_spent_cost: Cost
     free_workspace_limit_cost: LimitCost
+    max_open_answers: OpenAnswers
+    workspace_share_percent: SharePercent
 
     @classmethod
     def of(cls, status: DayStatus) -> Self:
@@ -58,6 +65,8 @@ class SpendingLimitsBody(BaseModel):
             free=SpendingLimitBody.of(status.limits.free, status.free),
             free_guest_spent_cost=status.free_guest_spent,
             free_workspace_limit_cost=status.limits.free_workspace,
+            max_open_answers=status.limits.max_open_answers,
+            workspace_share_percent=status.limits.workspace_share_percent,
         )
 
 
@@ -74,11 +83,15 @@ def admin_spending_limits_router(spending: ManageSpending) -> APIRouter:
     async def set_spending_limits(
         actor: CurrentActor, body: SpendingLimitsRequest
     ) -> SpendingLimitsBody:
-        limits = SpendingLimits(
-            body.total_limit_cost, body.free_limit_cost, body.free_workspace_limit_cost
+        change = LimitChange(
+            body.total_limit_cost,
+            body.free_limit_cost,
+            body.free_workspace_limit_cost,
+            body.max_open_answers,
+            body.workspace_share_percent,
         )
         try:
-            return SpendingLimitsBody.of(await spending.change_limits(actor, limits))
+            return SpendingLimitsBody.of(await spending.change_limits(actor, change))
         except LimitOrderError as error:
             errors = [{"field": f"{error.field}_limit_cost", "code": "invalid"}]
             raise ProblemError(422, "validation_failed", extra={"errors": errors}) from None

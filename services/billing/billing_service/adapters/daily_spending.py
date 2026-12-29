@@ -28,13 +28,32 @@ async def read_limits(connection: AsyncConnection, *, for_update: bool = False) 
     if for_update:
         query = query.with_for_update()
     row = (await connection.execute(query)).one()
-    return SpendingLimits(row.total_limit_cost, row.free_limit_cost, row.free_workspace_limit_cost)
+    return SpendingLimits(
+        row.total_limit_cost,
+        row.free_limit_cost,
+        row.free_workspace_limit_cost,
+        row.max_open_answers,
+        row.workspace_share_percent,
+    )
 
 
-async def free_usage(
+async def count_open(connection: AsyncConnection, workspace_id: uuid.UUID, moment: datetime) -> int:
+    """Çalışma alanında şu an süren iş. Alanın kilidi alınmış olmalıdır.
+
+    Güne bakılmaz, gece yarısından önce başlayan cevap da sürüyor olabilir. Sonucu gelmeden süresi
+    dolan iş sayılmaz.
+    """
+    job = spendings.c
+    query = select(func.count()).where(
+        job.workspace_id == workspace_id, job.status == "open", job.expires_at > moment
+    )
+    return (await connection.execute(query)).scalar_one()
+
+
+async def workspace_usage(
     connection: AsyncConnection, workspace_id: uuid.UUID, day: date, moment: datetime
-) -> Usage:
-    """Çalışma alanının o gün ücretsiz kullandığı. Alanın kilidi alınmış olmalıdır.
+) -> tuple[Usage, Usage]:
+    """Çalışma alanının o günkü bütün kullanımı ve ücretsiz kısmı. Alanın kilidi alınmış olmalıdır.
 
     Tahminler harcama sayılmaz. Sonucu gelmeden süresi dolan iş de sayılmaz. Yoksa tek bir arıza
     üyeyi gün sonuna kadar durdurabilirdi.
@@ -44,10 +63,12 @@ async def free_usage(
     query = select(
         func.coalesce(func.sum(job.reported_cost), 0),
         func.coalesce(func.sum(job.estimated_cost).filter(is_held), 0),
-    ).where(job.workspace_id == workspace_id, job.day == day, job.is_free)
-    spent, reserved = (await connection.execute(query)).one()
+        func.coalesce(func.sum(job.reported_cost).filter(job.is_free), 0),
+        func.coalesce(func.sum(job.estimated_cost).filter(is_held & job.is_free), 0),
+    ).where(job.workspace_id == workspace_id, job.day == day)
     # SUM bigint sütunda numeric döner.
-    return Usage(int(spent), int(reserved))
+    spent, reserved, free_spent, free_reserved = map(int, (await connection.execute(query)).one())
+    return Usage(spent, reserved), Usage(free_spent, free_reserved)
 
 
 async def hold(

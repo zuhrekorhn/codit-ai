@@ -82,6 +82,8 @@ Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı e
 
 **Günlük harcama sınırı dolduysa:** Aynı yerde bir kart çıkar. Sınır dolduysa kart yarın denemesini, sistem o an yoğunsa biraz beklemesini söyler. Ayşe'nin ilk mesajı ücretsiz kullanım için fazla uzunsa kart mesajı kısaltmasını önerir. Önceki mesajları olan bir sohbette ise sohbetin uzadığını söyler ve yeni sohbette yazmasını önerir.
 
+**Aynı anda çok cevap istediyse:** Ayşe'nin üç cevabı ya da görseli hâlâ hazırlanıyorsa dördüncü isteği geri döner. Kart, süren cevaplardan biri bitince yeniden denemesini söyler. Sayıyı yönetici belirler, başlangıçta 3'tür. Yönetici bir üyenin sitenin günlük sınırından kullanabileceği yüzdeyi de belirler. Başlangıçta bu sınır kapalıdır.
+
 **Bakılacak dosyalar:** [use-chat.ts](../apps/web/lib/use-chat.ts), [send_message.py](../services/chat/chat_service/application/send_message.py), [create_completion.py](../services/model/model_service/application/create_completion.py)
 
 ### Üye olmadan yazma

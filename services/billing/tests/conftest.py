@@ -42,7 +42,7 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
         high = dict.fromkeys(
             ("total_limit_cost", "free_limit_cost", "free_workspace_limit_cost"), 100_000_000_000
         )
-        await connection.execute(insert(spending_limits).values(high))
+        await connection.execute(insert(spending_limits).values(high | {"max_open_answers": 20}))
         # Migration'ın yazdığı başlangıç ayarı.
         await connection.execute(insert(credit_rate).values(credits_per_usd=1000))
         await connection.execute(

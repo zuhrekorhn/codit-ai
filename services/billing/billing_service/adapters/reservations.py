@@ -9,7 +9,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from billing_service.adapters.credit_ledger import read_credits
-from billing_service.adapters.daily_spending import change_day, free_usage, hold, read_limits
+from billing_service.adapters.daily_spending import (
+    change_day,
+    count_open,
+    hold,
+    read_limits,
+    workspace_usage,
+)
 from billing_service.adapters.tables import credit_reservations, spendings
 from billing_service.adapters.welcome_credit import welcome
 from billing_service.adapters.workspace import is_closed, lock_workspace, short_transaction
@@ -22,6 +28,8 @@ from billing_service.domain.daily_spending import (
     FreeAllowance,
     SpendingChange,
     SpendingRefusedError,
+    WorkspaceShare,
+    check_open_answers,
     spending_day,
 )
 from billing_service.domain.reservation import (
@@ -148,17 +156,29 @@ async def _reserve(
     workspace_id: uuid.UUID,
     opened_at: datetime,
 ) -> Reservation:
+    limits = await read_limits(connection)
+    check_open_answers(await count_open(connection, workspace_id, opened_at), limits)
     credits_ = await read_credits(connection, workspace_id, opened_at)
     day, cost = spending_day(opened_at), request.estimated_cost
+    usage, free_usage = await workspace_usage(connection, workspace_id, day, opened_at)
+    share = None
+    available = credits_.available * MILLICREDIT_COST
+    available_paid = credits_.available_paid * MILLICREDIT_COST
+    if limits.workspace_share is not None:
+        share = WorkspaceShare(usage, limits.workspace_share)
+        # Daha kısa cevap önerilirken paya sığmayacak bir tutar söylenmesin.
+        available, available_paid = min(available, share.room), min(available_paid, share.room)
     allowance = FreeAllowance(
-        await free_usage(connection, workspace_id, day, opened_at),
-        limit=(await read_limits(connection)).free_workspace,
-        available=credits_.available * MILLICREDIT_COST,
-        available_paid=credits_.available_paid * MILLICREDIT_COST,
+        free_usage,
+        limit=limits.free_workspace,
+        available=available,
+        available_paid=available_paid,
     )
     needed = to_millicredits(cost)
     if needed > credits_.available:
         raise InsufficientCreditError(available_cost=allowance.affordable, required_cost=cost)
+    if share is not None:
+        share.check(cost, opened_at, available_cost=allowance.affordable)
     is_free = needed > credits_.available_paid
     if is_free:
         allowance.check(cost, opened_at)

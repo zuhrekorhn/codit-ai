@@ -575,6 +575,9 @@ test.each([
   ["free_workspace_limit_reached", "Bugünkü ücretsiz kullanımın doldu."],
   ["free_message_too_expensive", "Bu mesaj ücretsiz kullanım için fazla uzun."],
   ["free_daily_limit_reached", "Bugünkü ücretsiz kullanım doldu."],
+  ["too_many_open_answers", "Aynı anda çok fazla cevap hazırlanıyor."],
+  ["workspace_share_reached", "Bugünkü kullanım payın doldu."],
+  ["answer_over_workspace_share", "Bu istek günlük payın için fazla büyük."],
   ["daily_spending_limit_reached", "Bugün yeni mesaj alamıyoruz."],
   ["spending_capacity_busy", "Şu an yoğunluk var."],
 ])("%s kendi metniyle anlatılır", async (code, title) => {
