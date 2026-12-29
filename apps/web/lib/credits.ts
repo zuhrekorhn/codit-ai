@@ -40,6 +40,9 @@ const SPENDING_CODES = [
   "free_daily_limit_reached",
   "daily_spending_limit_reached",
   "spending_capacity_busy",
+  "too_many_open_answers",
+  "workspace_share_reached",
+  "answer_over_workspace_share",
 ];
 
 // Mesaj kredi ya da günlük harcama sınırı yüzünden geri döndü.

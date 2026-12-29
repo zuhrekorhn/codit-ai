@@ -311,3 +311,126 @@ def test_gece_yarisina_kalan_sure_istanbul_saatiyle_hesaplanir() -> None:
 def test_kullanim_yeni_istekle_birlikte_siniri_asiyorsa_doludur() -> None:
     assert not Usage(spent=90, reserved=500).is_full(100, needed=10)
     assert Usage(spent=90, reserved=0).is_full(100, needed=11)
+
+
+async def _per_workspace(engine: AsyncEngine, **values: int) -> None:
+    async with engine.begin() as connection:
+        await connection.execute(update(spending_limits).values(values))
+
+
+async def test_ayni_anda_gelen_isteklerden_yalnizca_sinir_kadari_gecer(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    await _per_workspace(engine, max_open_answers=3)
+    other = uuid.uuid4()
+
+    answers = await asyncio.gather(
+        *(_member(chat, 100) for _ in range(10)), _member(chat, 100, other)
+    )
+
+    assert Counter(answer.status_code for answer in answers[:10]) == {200: 3, 429: 7}
+    # Bir üyenin cevapları başkasını bekletmez.
+    assert answers[10].status_code == 200
+    refused = next(answer for answer in answers if answer.status_code == 429)
+    assert _problem(refused) == (429, "too_many_open_answers", None)
+    assert refused.headers["Retry-After"] == "30"
+
+
+async def test_biten_ve_suresi_dolan_is_yeni_cevabi_engellemez(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    await _per_workspace(engine, max_open_answers=1)
+    assert (await _member(chat, 100)).status_code == 200
+    assert (await _member(chat, 100)).status_code == 429
+
+    async with engine.begin() as connection:
+        now = datetime.now(UTC)
+        await connection.execute(update(spendings).values(expires_at=now - timedelta(seconds=1)))
+    assert (await _member(chat, 100)).status_code == 200
+
+    await _spend(engine, 100)
+    assert (await _member(chat, 100)).status_code == 200
+
+
+async def test_dun_baslayan_cevap_suruyorsa_sayilir(chat: AsyncClient, engine: AsyncEngine) -> None:
+    await _per_workspace(engine, max_open_answers=1)
+    await _member(chat, 100)
+    async with engine.begin() as connection:
+        await connection.execute(update(spendings).values(day=spendings.c.day - 1))
+
+    assert _problem(await _member(chat, 100))[1] == "too_many_open_answers"
+
+
+async def test_uye_genel_sinirdan_yalnizca_payini_harcar(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    await _limit(engine, 4_000, 2_000, 1_000)
+    await _per_workspace(engine, workspace_share_percent=25)
+    await _give_paid(engine, 100_000)
+    await _member(chat, 100)
+    await _spend(engine, 700, is_free=False)
+
+    refused = await _member(chat, 400)
+
+    # Payı 1.000, kalan 300. Daha kısa bir cevap geçer.
+    assert _problem(refused) == (429, "workspace_share_reached", 300)
+    assert int(refused.headers["Retry-After"]) == pytest.approx(
+        seconds_to_next_day(datetime.now(UTC)), abs=60
+    )
+    assert (await _member(chat, 300)).status_code == 200
+    other = uuid.uuid4()
+    await _give_paid(engine, 100_000, other)
+    assert (await _member(chat, 400, other)).status_code == 200
+
+
+async def test_paydan_buyuk_cevap_yarin_da_gecmez(chat: AsyncClient, engine: AsyncEngine) -> None:
+    await _limit(engine, 4_000, 2_000, 1_000)
+    await _per_workspace(engine, workspace_share_percent=25)
+    await _give_paid(engine, 100_000)
+
+    refused = await _member(chat, 1_001)
+
+    assert _problem(refused) == (429, "answer_over_workspace_share", 1_000)
+    assert "Retry-After" not in refused.headers
+
+
+async def test_pay_suren_cevaplarla_doluysa_beklemesi_soylenir(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    await _limit(engine, 4_000, 2_000, 1_000)
+    await _per_workspace(engine, workspace_share_percent=25)
+    await _give_paid(engine, 100_000)
+    await _member(chat, 800)
+
+    refused = await _member(chat, 300)
+
+    assert _problem(refused) == (429, "spending_capacity_busy", 200)
+    assert refused.headers["Retry-After"] == "30"
+
+
+async def test_kredi_yetmeyince_onerilen_tutar_payi_asmaz(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    await _limit(engine, 4_000, 2_000, 1_000)
+    await _per_workspace(engine, workspace_share_percent=10)
+
+    assert _problem(await _member(chat, 50_000_001)) == (402, "insufficient_credit", 400)
+
+
+async def test_site_durdurulduysa_uyeye_pay_degil_sitenin_siniri_soylenir(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    await _limit(engine, 0, 0, 0)
+    await _per_workspace(engine, workspace_share_percent=25)
+    await _give_paid(engine, 100_000)
+
+    assert _problem(await _member(chat, 100))[1] == "daily_spending_limit_reached"
+
+
+async def test_pay_yuzde_yuzse_uye_sinirin_hepsini_kullanabilir(
+    chat: AsyncClient, engine: AsyncEngine
+) -> None:
+    await _limit(engine, 4_000, 2_000, 1_000)
+    await _give_paid(engine, 100_000)
+
+    assert (await _member(chat, 4_000)).status_code == 200

@@ -49,6 +49,8 @@ async def test_bugun_hic_is_yoksa_sayac_sifir_gorunur(admin: AsyncClient) -> Non
         "free": {"limit_cost": 2_000, "spent_cost": 0, "reserved_cost": 0},
         "free_guest_spent_cost": 0,
         "free_workspace_limit_cost": 100,
+        "max_open_answers": 20,
+        "workspace_share_percent": 100,
     }
 
 
@@ -120,6 +122,14 @@ async def test_ayni_anda_iki_degisiklikte_eski_deger_dogru_yazilir(admin: AsyncC
     assert (await admin.get(URL)).json()["total"]["limit_cost"] == previous
 
 
+async def test_gonderilmeyen_alan_siniri_oldugu_gibi_kalir(admin: AsyncClient) -> None:
+    await _set(admin, max_open_answers=2, workspace_share_percent=25)
+
+    body = (await _set(admin, total_limit_cost=6_000)).json()
+
+    assert (body["max_open_answers"], body["workspace_share_percent"]) == (2, 25)
+
+
 @pytest.mark.parametrize(
     ("changes", "field"),
     [
@@ -128,6 +138,10 @@ async def test_ayni_anda_iki_degisiklikte_eski_deger_dogru_yazilir(admin: AsyncC
         ({"total_limit_cost": -1}, "total_limit_cost"),
         ({"total_limit_cost": 100_000_000_001}, "total_limit_cost"),
         ({"total_limit_cost": "5000"}, "total_limit_cost"),
+        ({"max_open_answers": 0}, "max_open_answers"),
+        ({"max_open_answers": 21}, "max_open_answers"),
+        ({"workspace_share_percent": 9}, "workspace_share_percent"),
+        ({"workspace_share_percent": 101}, "workspace_share_percent"),
     ],
 )
 async def test_kurala_uymayan_sinir_kaydedilmez(

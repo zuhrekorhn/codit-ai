@@ -1100,7 +1100,7 @@ export interface components {
         /** @description Hız sınırı, deneme hakkı ya da günlük harcama sınırı doldu. */
         RateLimited: {
             headers: {
-                /** @description Kaç saniye sonra yeniden denenebileceği. rate_limited ve günlük harcama freninin kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) ve ücretsiz kullanım için fazla pahalı mesajda (free_message_too_expensive) gelmez. */
+                /** @description Kaç saniye sonra yeniden denenebileceği. rate_limited ve günlük harcama freninin kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) ve tek başına sınırı aşan mesajda (free_message_too_expensive, answer_over_workspace_share) gelmez. */
                 "Retry-After"?: number;
                 [name: string]: unknown;
             };

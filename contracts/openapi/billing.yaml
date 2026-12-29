@@ -79,7 +79,8 @@ info:
     not_found (404), reservation_cancelled, reservation_conflict, workspace_closed,
     grant_not_revocable, nothing_to_revoke, credit_rate_changed (409), validation_failed,
     idempotency_key_reused (422), daily_spending_limit_reached, free_daily_limit_reached,
-    free_workspace_limit_reached, free_message_too_expensive, spending_capacity_busy (429),
+    free_workspace_limit_reached, free_message_too_expensive, spending_capacity_busy,
+    too_many_open_answers, workspace_share_reached, answer_over_workspace_share (429),
     internal_error (500),
     service_unavailable (503).
 servers:
@@ -108,14 +109,21 @@ paths:
         0. Aynı anahtarla bir kayıt varsa yukarıdaki kural uygulanır, aşağıdakilere bakılmaz.
            Yoksa cevabı yolda kaybolan istek, tekrar gelince kendi rezervine takılırdı.
         1. Çalışma alanı kapatılmışsa (hesap silinmişse) 409 workspace_closed.
-        2. Kredi yetmiyorsa 402 insufficient_credit.
-        3. Üyenin ücretsiz mesajında, çalışma alanının bugün harcadığı ücretsiz tutar alan sınırına
+        2. Çalışma alanında süren cevap ve görsel sayısı max_open_answers'a ulaştıysa 429
+           too_many_open_answers. Önceki gün başlayan iş de sayılır, süresi dolan sayılmaz.
+        3. Kredi yetmiyorsa 402 insufficient_credit.
+        4. workspace_share_percent 100'den küçükse çalışma alanının günlük payına bakılır. Pay, genel
+           sınırın bu yüzdesidir, ücretli ve ücretsiz bütün işler sayılır. Yeni tahmin tek başına
+           paydan büyükse 429 answer_over_workspace_share, bugün harcananla birlikte payı aşıyorsa
+           429 workspace_share_reached, yalnızca süren işler yüzünden sığmıyorsa 429
+           spending_capacity_busy.
+        5. Üyenin ücretsiz mesajında, çalışma alanının bugün harcadığı ücretsiz tutar alan sınırına
            ulaştıysa 429 free_workspace_limit_reached.
-        4. Üyenin ücretsiz mesajında yeni tahmin tek başına alan sınırından büyükse 429
+        6. Üyenin ücretsiz mesajında yeni tahmin tek başına alan sınırından büyükse 429
            free_message_too_expensive. Bu mesaj yarın da geçmez.
-        5. Ücretsiz mesajda ücretsiz sınıra, sonra her mesajda genel sınıra yeni tahminle birlikte
+        7. Ücretsiz mesajda ücretsiz sınıra, sonra her mesajda genel sınıra yeni tahminle birlikte
            bakılır.
-        6. Çalışma alanının harcadığı ve ayırdığı ücretsiz tutar birlikte alan sınırına ulaştıysa 429
+        8. Çalışma alanının harcadığı ve ayırdığı ücretsiz tutar birlikte alan sınırına ulaştıysa 429
            spending_capacity_busy. Yeni tahmin bu hesaba katılmaz. Katılsaydı en uzun cevaba göre
            yapılan tahmin sınırı erken doldururdu. Sınır bu yüzden bir miktar aşılabilir.
 
@@ -125,7 +133,8 @@ paths:
         yalnızca harcanan tutara bakılır. Birden çok sınır doluysa alan, ücretsiz, genel sırasıyla
         ilk dolanın kodu döner. spending_capacity_busy yalnızca hiçbir sınır dolu değilse döner.
 
-        Cevabı kısaltma. 402 ile ücretsiz kullanımın 429'ları available_cost taşır. Alan sınırı
+        Cevabı kısaltma. 402 ile ücretsiz kullanımın ve günlük payın 429'ları available_cost taşır.
+        Bu tutar payda kalan yeri hiçbir zaman aşmaz. Alan sınırı
         dolduysa bu tutar üyenin ücretli kredisinin karşıladığı kadardır. Alan sınırı dolmadıysa
         ücretsiz bir cevap da istenebilir, o zaman tutar alan sınırına kadar çıkabilir. Bu tutar en az
         1.000 token'lık bir cevaba yetiyorsa chat eski ref_id'yi iptal eder, model'den bu tutarı
@@ -432,12 +441,13 @@ paths:
       operationId: adminSetSpendingLimits
       summary: Günlük harcama sınırlarını değiştirir (admin)
       description: >
-        Üç sınır birlikte gönderilir ve hemen geçerli olur. Sürmekte olan cevaplar kesilmez. 0, o
+        Üç tutar birlikte gönderilir. max_open_answers ve workspace_share_percent gönderilmezse
+        ya da null ise eski değerleri kalır. Değişiklik hemen geçerli olur. Sürmekte olan cevaplar kesilmez. 0, o
         kullanımı durdurur. Ücretsiz sınır genel sınırı, alan sınırı da ücretsiz sınırı aşamaz,
         aşarsa 422 validation_failed döner.
 
         Başlangıç değerleri: genel 5 dolar, ücretsiz 2 dolar, çalışma alanı başına ücretsiz
-        0,10 dolar (100 kredi). Değişiklik denetim kaydına yazılır.
+        0,10 dolar (100 kredi), aynı anda 3 cevap, günlük pay yüzde 100 (kapalı). Değişiklik denetim kaydına yazılır.
       security: [{ userBearer: [] }]
       requestBody:
         required: true
@@ -450,6 +460,8 @@ paths:
                 total_limit_cost: { $ref: "#/components/schemas/LimitCost" }
                 free_limit_cost: { $ref: "#/components/schemas/LimitCost" }
                 free_workspace_limit_cost: { $ref: "#/components/schemas/LimitCost" }
+                max_open_answers: { anyOf: [{ $ref: "#/components/schemas/MaxOpenAnswers" }, { type: "null" }] }
+                workspace_share_percent: { anyOf: [{ $ref: "#/components/schemas/WorkspaceSharePercent" }, { type: "null" }] }
       responses:
         "200":
           description: Sınırlar değişti.
@@ -699,12 +711,15 @@ components:
         Günlük frende yer yok. Genel sınır doldu (daily_spending_limit_reached), ücretsiz sınır
         doldu (free_daily_limit_reached), çalışma alanının ücretsiz sınırı doldu
         (free_workspace_limit_reached), tek cevap ücretsiz kullanım için fazla pahalı
-        (free_message_too_expensive) ya da yer geçici olarak dolu (spending_capacity_busy).
+        (free_message_too_expensive) ya da yer geçici olarak dolu (spending_capacity_busy). Çalışma
+        alanında aynı anda çok iş sürüyor (too_many_open_answers), alanın günlük payı doldu
+        (workspace_share_reached) ya da tek cevap paydan büyük (answer_over_workspace_share).
       headers:
         Retry-After:
           description: >
             Kaç saniye sonra yeniden denenebileceği. Dolan günlük sınırda İstanbul saatiyle gece
-            yarısına kalan süredir. free_message_too_expensive kodunda gelmez, çünkü beklemek bir
+            yarısına kalan süredir. free_message_too_expensive ve answer_over_workspace_share
+            kodlarında gelmez, çünkü beklemek bir
             şey değiştirmez.
           schema: { type: integer, minimum: 1 }
       content:
@@ -775,10 +790,11 @@ components:
               format: int64
               minimum: 0
               description: >
-                Bu tutarı aşmayan bir cevap istenebilir, USD mikro-cent. Yalnızca ücretsiz sayılan
-                üye mesajı ücretsiz ya da alan sınırına takılınca doludur. free_message_too_expensive
+                Bu tutarı aşmayan bir cevap istenebilir, USD mikro-cent. Ücretsiz sayılan üye
+                mesajı ücretsiz ya da alan sınırına takılınca doludur. free_message_too_expensive
                 kodunda alan sınırına kadar çıkabilir, diğerlerinde ücretli kredinin karşıladığı
-                maliyettir. Misafirde ve genel sınırda null.
+                maliyettir. Günlük pay kodlarında da doludur ve payda kalan yeri aşmaz. Misafirde,
+                genel sınırda ve too_many_open_answers kodunda null.
 
     CreditBalance:
       type: object
@@ -973,7 +989,7 @@ components:
 
     SpendingLimits:
       type: object
-      required: [day, resets_at, total, free, free_guest_spent_cost, free_workspace_limit_cost]
+      required: [day, resets_at, total, free, free_guest_spent_cost, free_workspace_limit_cost, max_open_answers, workspace_share_percent]
       properties:
         day: { type: string, format: date, description: İstanbul saatine göre bugün. }
         resets_at: { type: string, format: date-time, description: Sayaçların sıfırlanacağı an. }
@@ -981,6 +997,20 @@ components:
         free: { $ref: "#/components/schemas/SpendingLimit" }
         free_guest_spent_cost: { type: integer, format: int64, minimum: 0, description: "Ücretsiz harcamanın misafirlere ait kısmı. Kalanı hoş geldin kredisiyle yazan üyelerindir." }
         free_workspace_limit_cost: { $ref: "#/components/schemas/LimitCost" }
+        max_open_answers: { $ref: "#/components/schemas/MaxOpenAnswers" }
+        workspace_share_percent: { $ref: "#/components/schemas/WorkspaceSharePercent" }
+
+    MaxOpenAnswers:
+      type: integer
+      minimum: 1
+      maximum: 20
+      description: Bir çalışma alanında aynı anda sürebilecek cevap ve görsel sayısı.
+
+    WorkspaceSharePercent:
+      type: integer
+      minimum: 10
+      maximum: 100
+      description: Bir çalışma alanının genel günlük sınırdan kullanabileceği yüzde. 100 ise bu sınır kapalıdır.
 
     SpendingLimit:
       type: object
