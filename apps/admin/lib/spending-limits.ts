@@ -4,6 +4,7 @@ import { browserClient } from "@codit/api-client/browser";
 
 import type { FieldErrors, Outcome } from "@/components/operation-dialog";
 
+import { countIn, rangeOf } from "./count-form";
 import { failureOf, TIMEOUT_MS } from "./failure";
 import { microCents } from "./price-form";
 
@@ -25,6 +26,26 @@ export const LIMIT_FIELDS = [
 ] as const;
 export type LimitName = (typeof LIMIT_FIELDS)[number]["name"];
 export type NewLimits = Record<LimitName, number>;
+
+// Her üyeye ayrı uygulanan iki sayı. Aralıkları servisin kabul ettiği aralıktır (billing.yaml).
+export const MEMBER_FIELDS = [
+  {
+    name: "max_open_answers",
+    label: "Bir üyenin aynı anda alabileceği cevap",
+    note: "Hazırlanan görseller de sayılır.",
+    min: 1,
+    max: 20,
+  },
+  {
+    name: "workspace_share_percent",
+    label: "Bir üyenin genel sınırdan günlük payı (%)",
+    note: "100 yazarsan bu sınır kapanır ve tek bir üye genel sınırın hepsini kullanabilir.",
+    min: 10,
+    max: 100,
+  },
+] as const;
+type MemberLimits = Record<(typeof MEMBER_FIELDS)[number]["name"], number>;
+type LimitsRequest = NewLimits & MemberLimits;
 
 export const currentLimits = (limits: SpendingLimits): NewLimits => ({
   total_limit_cost: limits.total.limit_cost,
@@ -50,16 +71,21 @@ export function limitCost(text: string): number | string {
   return typeof cost === "number" && cost > MAX_COST ? "En fazla 1000 dolar yaz." : cost;
 }
 
-export function readLimits(form: FormData): { request: NewLimits } | { errors: FieldErrors } {
+export function readLimits(form: FormData): { request: LimitsRequest } | { errors: FieldErrors } {
   const errors: FieldErrors = {};
-  const limits: Partial<NewLimits> = {};
+  const limits: Partial<LimitsRequest> = {};
   for (const { name } of LIMIT_FIELDS) {
     const cost = limitCost(String(form.get(name) ?? ""));
     if (typeof cost === "string") errors[name] = cost;
     else limits[name] = cost;
   }
+  for (const { name, min, max } of MEMBER_FIELDS) {
+    const count = countIn(String(form.get(name) ?? ""), min, max);
+    if (count === null) errors[name] = `${rangeOf(min, max)} yaz.`;
+    else limits[name] = count;
+  }
   if (Object.keys(errors).length > 0) return { errors };
-  const request = limits as NewLimits;
+  const request = limits as LimitsRequest;
   if (request.free_limit_cost > request.total_limit_cost) {
     errors.free_limit_cost = "Genel sınırdan yüksek olamaz.";
   }
@@ -96,7 +122,7 @@ export function warningsOf(current: SpendingLimits, next: Partial<NewLimits>): s
 const stops = (limit: number | undefined, { spent_cost, reserved_cost }: SpendingLimit) =>
   limit !== undefined && spent_cost + reserved_cost >= limit;
 
-export async function saveLimits(limits: NewLimits): Promise<Outcome> {
+export async function saveLimits(limits: LimitsRequest): Promise<Outcome> {
   try {
     const { response } = await browserClient().PUT("/v1/admin/billing/spending-limits", {
       body: limits,

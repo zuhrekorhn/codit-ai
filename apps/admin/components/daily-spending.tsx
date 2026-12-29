@@ -10,7 +10,7 @@ import { EditLimits } from "./edit-limits";
 import { Field } from "./field";
 
 export function DailySpending({ limits }: { limits: SpendingLimits }) {
-  const { free, free_guest_spent_cost: guests } = limits;
+  const { free, free_guest_spent_cost: guests, workspace_share_percent: share } = limits;
   return (
     <Card
       title="Günlük harcama"
@@ -33,6 +33,12 @@ export function DailySpending({ limits }: { limits: SpendingLimits }) {
         <Field name="Ücretsiz harcamada misafirlerin payı">{shortUsdText(guests)}</Field>
         <Field name="Bir üyenin hoş geldin kredisiyle günlük sınırı">
           {usdText(limits.free_workspace_limit_cost)}
+        </Field>
+        <Field name="Bir üyenin aynı anda alabileceği cevap">{limits.max_open_answers}</Field>
+        <Field name="Bir üyenin genel sınırdan günlük payı">
+          {share === 100
+            ? "Sınır yok"
+            : `%${share} (${usdText(Math.floor((limits.total.limit_cost * share) / 100))})`}
         </Field>
       </dl>
     </Card>

@@ -10,6 +10,7 @@ import {
   currentLimits,
   LIMIT_FIELDS,
   limitCost,
+  MEMBER_FIELDS,
   type NewLimits,
   readLimits,
   readSpendingLimits,
@@ -27,7 +28,7 @@ export function EditLimits() {
   // Doluysa pencere açıktır.
   const [current, setCurrent] = useState<SpendingLimits | null>(null);
 
-  // Üç sınır birlikte gönderilir. Sayfa uzun süredir açıksa eski bir değer geri yazılmasın diye
+  // Bütün sınırlar birlikte gönderilir. Sayfa uzun süredir açıksa eski bir değer geri yazılmasın diye
   // sınırlar pencere açılırken yeniden okunur.
   async function open() {
     if (isReading) return;
@@ -99,6 +100,17 @@ function LimitFields({ current, errors }: { current: SpendingLimits; errors: Fie
           />
         );
       })}
+      {MEMBER_FIELDS.map(({ name, label, note }) => (
+        <TextField
+          key={name}
+          name={name}
+          label={label}
+          hint={`${note} Şu an ${current[name]}.`}
+          inputMode="numeric"
+          defaultValue={current[name]}
+          error={errors[name]}
+        />
+      ))}
       <div role="status" className="text-sm text-warning empty:hidden">
         {warnings.map((text) => (
           <p key={text}>{text}</p>

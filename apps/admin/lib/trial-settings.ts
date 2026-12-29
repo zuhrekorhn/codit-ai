@@ -4,6 +4,7 @@ import { browserClient } from "@codit/api-client/browser";
 
 import type { FieldErrors, Outcome } from "@/components/operation-dialog";
 
+import { countIn, rangeOf } from "./count-form";
 import { failureOf, TIMEOUT_MS } from "./failure";
 
 const FAILED = {
@@ -20,8 +21,6 @@ export const TRIAL_FIELDS = [
   { name: "messages_per_ip", label: "Bir IP adresinin günlük mesajı", max: 500 },
   { name: "daily_cap", label: "Bütün misafirlerin günlük mesajı", max: 5000 },
 ] as const;
-
-export const rangeOf = (max: number) => `1 ile ${max.toLocaleString("tr")} arasında bir tam sayı`;
 
 // Okunamazsa null.
 export async function readTrialSettings(): Promise<TrialSettings | null> {
@@ -46,17 +45,11 @@ export function readTrialForm(
     daily_cap: 0,
   };
   for (const { name, max } of TRIAL_FIELDS) {
-    const count = countOf(String(form.get(name) ?? ""));
-    if (count === null || count < 1 || count > max) errors[name] = `${rangeOf(max)} yaz.`;
+    const count = countIn(String(form.get(name) ?? ""), 1, max);
+    if (count === null) errors[name] = `${rangeOf(1, max)} yaz.`;
     else request[name] = count;
   }
   return Object.keys(errors).length > 0 ? { errors } : { request };
-}
-
-// "2.000" iki bindir. "1,5" ve "2.5" kabul edilmez.
-function countOf(text: string): number | null {
-  const typed = text.trim();
-  return /^(\d+|\d{1,3}(\.\d{3})+)$/.test(typed) ? Number(typed.replaceAll(".", "")) : null;
 }
 
 export async function saveTrialSettings(settings: TrialSettings): Promise<Outcome> {
