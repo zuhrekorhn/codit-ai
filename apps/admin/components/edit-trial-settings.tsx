@@ -5,8 +5,8 @@ import { useRef, useState } from "react";
 import type { TrialSettings } from "@codit/api-client";
 import { Button } from "@codit/ui/components/button";
 
+import { rangeOf } from "@/lib/count-form";
 import {
-  rangeOf,
   readTrialForm,
   readTrialSettings,
   saveTrialSettings,
@@ -92,7 +92,7 @@ function Fields({ current, errors }: { current: TrialSettings; errors: FieldErro
           key={name}
           name={name}
           label={label}
-          hint={`${rangeOf(max)}.`}
+          hint={`${rangeOf(1, max)}.`}
           inputMode="numeric"
           // Kapalıyken de gönderilir, yeniden açılınca aynı sınırlarla sürer.
           readOnly={!isOpen}

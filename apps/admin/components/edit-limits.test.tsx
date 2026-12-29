@@ -39,6 +39,7 @@ test("değişen sınır eski değeriyle görünür, değişmeyenler olduğu gibi
   // Ekranda iki basamağa yuvarlanmayacak bir değer.
   await open(spendingLimits({ free_workspace_limit_cost: 10_000_001 }));
   type(/Genel sınır/, "7,50");
+  type(/aynı anda/, "5");
   expect(plain(dialog().getByText(/yerine/).textContent)).toBe("5,00 $ yerine 7,50 $ olacak.");
   send.mockResolvedValue(Response.json(spendingLimits()));
   submit();
@@ -50,15 +51,21 @@ test("değişen sınır eski değeriyle görünür, değişmeyenler olduğu gibi
     total_limit_cost: 750_000_000,
     free_limit_cost: 200_000_000,
     free_workspace_limit_cost: 10_000_001,
+    max_open_answers: 5,
+    workspace_share_percent: 100,
   });
 });
 
 test.each([
   [/Genel sınır/, "1,00", /Genel sınırdan yüksek olamaz/],
-  [/Bir üyenin/, "3", /Ücretsiz kullanım sınırından yüksek olamaz/],
+  [/hoş geldin kredisiyle/, "3", /Ücretsiz kullanım sınırından yüksek olamaz/],
   [/Genel sınır/, "1000,01", /En fazla 1000 dolar/],
   [/Genel sınır/, "5.00", /Nokta kullanma/],
   [/Genel sınır/, "", /boş bırakma/],
+  [/aynı anda/, "0", /1 ile 20 arasında bir tam sayı yaz/],
+  [/aynı anda/, "2,5", /1 ile 20 arasında bir tam sayı yaz/],
+  [/günlük payı/, "9", /10 ile 100 arasında bir tam sayı yaz/],
+  [/günlük payı/, "101", /10 ile 100 arasında bir tam sayı yaz/],
 ])("%s alanına %j yazılınca istek gitmez", async (label, value, error) => {
   await open();
   type(label, value);
@@ -79,7 +86,7 @@ test("neyin duracağı kaydetmeden önce yazar", async () => {
   type(/Ücretsiz kullanım/, "0,20");
   expect(warning()).toMatch(/ücretsiz harcama yeni sınırı doldurmuş/);
   type(/Ücretsiz kullanım/, "2");
-  type(/Bir üyenin/, "0");
+  type(/hoş geldin kredisiyle/, "0");
   expect(warning()).toMatch(/hoş geldin kredisi kullanılamaz/);
 });
 

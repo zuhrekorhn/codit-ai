@@ -68,6 +68,15 @@ test.each([
   expect(screen.getByText(/Sınır doldu/)).toBeDefined();
 });
 
+test("bir üyenin payı dolar olarak da yazar, yüzde 100 ise sınır yoktur", async () => {
+  await open();
+  expect(fieldOf("Bir üyenin aynı anda alabileceği cevap")).toBe("3");
+  expect(fieldOf("Bir üyenin genel sınırdan günlük payı")).toBe("Sınır yok");
+  cleanup();
+  await open({ [SPENDING]: () => Response.json(spendingLimits({ workspace_share_percent: 25 })) });
+  expect(fieldOf("Bir üyenin genel sınırdan günlük payı")).toBe("%25 (1,25 $)");
+});
+
 test("servislerin ayarındaki sınırlar görünür", async () => {
   await open();
   expect(fieldOf("Misafir sohbeti")).toBe("Açık");

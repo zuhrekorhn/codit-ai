@@ -140,6 +140,11 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
   total_limit_cost: { label: "Genel sınır", format: usdText },
   free_limit_cost: { label: "Ücretsiz kullanım sınırı", format: usdText },
   free_workspace_limit_cost: { label: "Üye başına ücretsiz sınır", format: usdText },
+  max_open_answers: { label: "Bir üyenin aynı anda alabileceği cevap", format: countText },
+  workspace_share_percent: {
+    label: "Bir üyenin genel sınırdan günlük payı",
+    format: (percent: number) => `%${percent}`,
+  },
   open_to: {
     label: "Kimler üye olabilir",
     format: (value: string) => (value === "domains" ? "Belirli alan adları" : "Herkes"),
