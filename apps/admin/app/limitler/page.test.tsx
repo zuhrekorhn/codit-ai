@@ -26,6 +26,7 @@ const WELCOME = "/v1/admin/billing/welcome-credit";
 const TRIAL = "/v1/admin/account/trial-settings";
 const SIGNUP = "/v1/admin/account/signup-settings";
 const CHAT = "/v1/admin/chat/limits";
+const UPLOAD = "/v1/admin/media-jobs/upload-settings";
 
 async function open(answers: { [path: string]: () => Response } = {}) {
   const trial = { is_open: true, messages_per_device: 1, messages_per_ip: 10, daily_cap: 2_000 };
@@ -36,6 +37,7 @@ async function open(answers: { [path: string]: () => Response } = {}) {
     [TRIAL]: () => Response.json(trial),
     [SIGNUP]: () => Response.json({ open_to: "everyone", domains: [] }),
     [CHAT]: () => Response.json({ answers_per_minute: 20, guest_max_characters: 4_000 }),
+    [UPLOAD]: () => Response.json({ images_per_hour: 60 }),
     "/v1/admin/users/u1": () => Response.json(user({ email: "zeynep@codit.com" })),
     ...answers,
   };
@@ -84,6 +86,7 @@ test("servislerin ayarındaki sınırlar görünür", async () => {
   expect(fieldOf("Bütün misafirler")).toBe("Günde 2.000 mesaj");
   expect(fieldOf("Bir üye")).toBe("Dakikada 20 cevap");
   expect(fieldOf("Misafirin bir mesajı")).toBe("En fazla 4.000 karakter");
+  expect(fieldOf("Bir üyenin yüklemesi")).toBe("Saatte en fazla 60 görsel");
 });
 
 test("bir servis okunamazsa diğerlerinin değerleri yine görünür", async () => {
