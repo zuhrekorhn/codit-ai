@@ -3,6 +3,7 @@
 import uuid
 from dataclasses import dataclass
 
+from account_service.application.check_signup import CheckSignup
 from account_service.application.consents import ImportSignupConsents
 from account_service.domain.consent import ConsentState, granted_required
 from account_service.domain.profile import (
@@ -34,12 +35,14 @@ class OpenProfile:
         import_consents: ImportSignupConsents,
         trials: TrialClaims,
         trial_tokens: TrialTokenReader,
+        check_signup: CheckSignup,
     ) -> None:
         self._profiles = profiles
         self._identities = identities
         self._import_consents = import_consents
         self._trials = trials
         self._trial_tokens = trial_tokens
+        self._check_signup = check_signup
 
     async def __call__(
         self,
@@ -48,15 +51,19 @@ class OpenProfile:
         token: TokenClaims | None = None,
         *,
         trial_token: str | None = None,
+        is_admin: bool = False,
     ) -> OpenedProfile:
         """token: kişinin token'ında şu an yazanlar, ilk girişte yoktur.
 
         trial_token: ziyaretçiyken aldığı misafir token'ı. Geçersizse giriş yine başarılıdır.
+        Üyelik bu kişiye kapalıysa SignupNotAllowedError fırlatır.
         """
         trial = None if trial_token is None else self._trial_tokens.read(trial_token)
         created = False
         profile = await self._profiles.by_subject(subject)
         if profile is None:
+            # Yalnızca yeni kişiye bakılır, bugünkü üyeler kural değişince de girebilir.
+            await self._check_signup(subject, is_admin=is_admin)
             draft = new_profile(subject, name)
             event = UserRegistered(draft.user_id, draft.workspace.workspace_id, trial)
             # False dönerse aynı anda gelen başka bir istek profili bizden önce açmıştır.

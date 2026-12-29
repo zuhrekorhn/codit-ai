@@ -23,6 +23,7 @@ from account_service.domain.profile import (
     WorkspaceKind,
     WorkspaceRole,
 )
+from account_service.domain.signup import SignupNotAllowedError
 
 
 class MeUser(BaseModel):
@@ -84,10 +85,16 @@ def me_router(
     ) -> CreateProfileResult:
         try:
             opened = await open_profile(
-                person.subject, person.name, token_claims(person), trial_token=x_trial_token
+                person.subject,
+                person.name,
+                token_claims(person),
+                trial_token=x_trial_token,
+                is_admin="admin" in person.roles,
             )
         except AccountDeletedError:
             raise ProblemError(409, "account_deleted") from None
+        except SignupNotAllowedError:
+            raise ProblemError(403, "signup_not_allowed") from None
         if not opened.created:
             response.status_code = status.HTTP_200_OK
         me = _body(opened.profile, opened.consents)

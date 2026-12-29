@@ -21,6 +21,7 @@ from account_service.adapters.consents import SqlConsentRepository
 from account_service.adapters.deletions import SqlAccountDeletions
 from account_service.adapters.keycloak import CLIENT_ID, KeycloakIdentityProvider
 from account_service.adapters.profiles import SqlProfileRepository
+from account_service.adapters.signup_settings import SqlSignupSettings
 from account_service.adapters.tables import audit_logs
 from account_service.adapters.trial_settings import SqlTrialSettings
 from account_service.adapters.trial_tokens import SignedTrialTokens
@@ -34,10 +35,12 @@ from account_service.api.admin_users import admin_users_router
 from account_service.api.consents import consents_router
 from account_service.api.me import me_router
 from account_service.api.signup_options import signup_options_router
+from account_service.api.signup_settings import signup_settings_router
 from account_service.api.trial_settings import trial_settings_router
 from account_service.api.trials import trials_router
 from account_service.application.block_user import ApplyBlocks, BlockUser
 from account_service.application.browse_users import BrowseUsers
+from account_service.application.check_signup import CheckSignup
 from account_service.application.consents import ImportSignupConsents, ListConsents, RecordConsents
 from account_service.application.delete_account import CloseIdentities, DeleteAccount
 from account_service.application.get_profile import GetProfile
@@ -50,7 +53,7 @@ from account_service.domain.consent import ConsentPolicy
 # İşlem geçmişinin konuları (contracts/openapi/account.yaml).
 AUDIT_TOPICS = {
     "users": ("user.blocked", "user.unblocked"),
-    "settings": ("trial_settings.updated",),
+    "settings": ("trial_settings.updated", "signup_settings.updated"),
 }
 
 
@@ -106,7 +109,16 @@ def create_app(
     import_consents = ImportSignupConsents(consents, policy, identities)
     trial_sessions = SqlTrialSessions(engine)
     trial_tokens = SignedTrialTokens(settings.trial_signing_keys)
-    open_profile = OpenProfile(profiles, identities, import_consents, trial_sessions, trial_tokens)
+    signup_settings = SqlSignupSettings(engine)
+    app.include_router(signup_settings_router(signup_settings))
+    open_profile = OpenProfile(
+        profiles,
+        identities,
+        import_consents,
+        trial_sessions,
+        trial_tokens,
+        CheckSignup(signup_settings, identities),
+    )
     deletions = SqlAccountDeletions(engine)
     delete_account = DeleteAccount(profiles, deletions, CloseIdentities(deletions, identities))
     app.include_router(me_router(open_profile, get_profile, list_consents, delete_account))
@@ -127,7 +139,7 @@ def create_app(
     )
     trial_settings = SqlTrialSettings(engine)
     app.include_router(trial_settings_router(trial_settings))
-    app.include_router(signup_options_router(trial_settings))
+    app.include_router(signup_options_router(trial_settings, signup_settings))
     open_trial = OpenTrial(
         trial_sessions,
         trial_tokens,

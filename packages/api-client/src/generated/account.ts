@@ -240,6 +240,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/account/signup-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Üyeliğin kime açık olduğu (admin) */
+        get: operations["adminGetSignupSettings"];
+        /**
+         * Üyeliği herkese ya da belirli e-posta alan adlarına açar (admin)
+         * @description Hemen geçerli olur ve yalnızca bundan sonra üye olacak kişileri etkiler. Alan adları küçük harfe ve ASCII haline çevrilir, tekrarlar atılır. Değişiklik denetim kaydına yazılır.
+         */
+        put: operations["adminSetSignupSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/trial-sessions/{trial_session_id}": {
         parameters: {
             query?: never;
@@ -388,6 +409,19 @@ export interface components {
         SignupOptions: {
             /** @description Üye olmadan yazılabilir mi. */
             is_guest_chat_open: boolean;
+            signup_open_to: components["schemas"]["SignupOpenTo"];
+            /** @description Üye olabilen alan adları. Üyelik herkese açıksa boştur. */
+            signup_domains: string[];
+        };
+        /**
+         * @description everyone herkes, domains yalnızca listedeki e-posta alan adları.
+         * @enum {string}
+         */
+        SignupOpenTo: "everyone" | "domains";
+        SignupSettings: {
+            open_to: components["schemas"]["SignupOpenTo"];
+            /** @description Tam eşleşir, alt alan adı ayrıca yazılır. open_to domains ise en az bir tane olmalıdır, yoksa 422 döner. open_to everyone iken liste saklanır ama kullanılmaz. */
+            domains: string[];
         };
         TrialSettings: {
             /** @description Misafir sohbeti açık mı. */
@@ -646,6 +680,15 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            /** @description signup_not_allowed: üyelik yalnızca belirli e-posta alan adlarına açık ve kişinin doğrulanmış adresi onlardan birinde değil. Profil açılmaz. Zaten üye olan kişi ve admin rolü taşıyan kişi bu cevabı almaz. Adres okunamazsa 403 değil 503 döner. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Hesap silinmiş (account_deleted). */
             409: {
                 headers: {
@@ -1096,6 +1139,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrialSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminGetSignupSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ayar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminSetSignupSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupSettings"];
+            };
+        };
+        responses: {
+            /** @description Ayar değişti. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupSettings"];
                 };
             };
             401: components["responses"]["Unauthenticated"];

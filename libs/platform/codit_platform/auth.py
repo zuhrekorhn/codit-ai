@@ -68,6 +68,7 @@ class Identity:
     consents: frozenset[str] = frozenset()
     # Parolasını en son ne zaman girdi? Keycloak bunu yalnızca tarayıcıdan girişte yazar.
     authenticated_at: datetime | None = None
+    roles: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -170,6 +171,7 @@ async def current_identity(claims: Annotated[_UserClaims, Depends(_user_claims)]
         frozenset(claims.wids),
         frozenset(claims.consents),
         None if signed_in is None else datetime.fromtimestamp(signed_in, UTC),
+        frozenset(claims.roles),
     )
 
 

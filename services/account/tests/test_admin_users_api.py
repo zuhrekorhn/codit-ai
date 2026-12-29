@@ -20,7 +20,7 @@ from jsonschema import Draft202012Validator
 from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, insert
 
-from account_service.adapters.tables import metadata, users, workspaces
+from account_service.adapters.tables import metadata, signup_settings, users, workspaces
 from account_service.config import AccountApiSettings
 from account_service.main import create_app
 
@@ -32,6 +32,8 @@ NOW = datetime(2026, 12, 20, 12, tzinfo=UTC)
 def engine(empty_database_url: str) -> Iterator[Engine]:
     engine = create_engine(empty_database_url)
     metadata.create_all(engine)
+    with engine.begin() as connection:
+        connection.execute(insert(signup_settings).values(open_to="everyone", domains=[]))
     yield engine
     engine.dispose()
 

@@ -239,6 +239,18 @@ Misafirin yazıp yazamayacağı ve günlük sınırlar işletme kararıdır, zam
 
 `account` ayarı her istekte yeniden okuyor, önbellek tutmuyor. Böylece değişiklik hemen geçerli oluyor. Satır okunamazsa istek hata alıyor, misafir varsayılan bir değerle yazamıyor. Sınırların hiçbiri 0 olamıyor, misafiri durdurmanın yolu `is_open`. Her değişiklik eski ve yeni değerle `tbl_audit_logs`'a yazılıyor.
 
+### `tbl_signup_settings` — üyelik kuralı
+
+Üyeliğin herkese mi, yoksa yalnızca belirli e-posta alan adlarına mı açık olduğu. Tabloda tek satır var, yönetici onu `PUT /v1/admin/account/signup-settings` ile değiştiriyor.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | boolean | hayır | Birincil anahtar. Yalnızca `true` olabilir, bu yüzden ikinci satır yazılamaz. |
+| `open_to` | text | hayır | `everyone` ya da `domains`. `everyone` ile başlar. |
+| `domains` | text[] | hayır | Üye olabilen alan adları, küçük harfle ve ASCII halinde. En fazla 20 tane olabilir. `open_to` `domains` ise en az bir tane olmalı. |
+
+Kurala yalnızca yeni bir kişinin profili açılırken bakıyorum. Bugünkü üyeler kural değişince de girebiliyor. `admin` rolü olan kişi kurala takılmıyor, yoksa yönetici yanlış bir alan adı yazınca kendini dışarıda bırakabilirdi. E-postayı ve doğrulanmış olup olmadığını o anda Keycloak'tan okuyorum. Keycloak'a ulaşamazsam istek 503 alıyor ve kişi reddedilmiş sayılmıyor.
+
 ### `tbl_audit_logs` — yönetici işlemleri
 
 Bir yönetici üyeyi engelleyince, engelini kaldırınca ya da bir ayarı değiştirince, değişiklikle aynı transaction'da buraya bir satır yazılır. Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Satırda üyenin adı ve e-postası yoktur, yalnızca kimliği vardır. Ayar değişikliğinde eski ve yeni değerler de yazılır.

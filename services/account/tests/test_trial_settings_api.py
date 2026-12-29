@@ -15,7 +15,7 @@ from jsonschema import Draft202012Validator
 from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, delete, insert, select
 
-from account_service.adapters.tables import audit_logs, metadata, trial_settings
+from account_service.adapters.tables import audit_logs, metadata, signup_settings, trial_settings
 from account_service.config import AccountApiSettings
 from account_service.main import create_app
 
@@ -32,6 +32,9 @@ def engine(empty_database_url: str) -> Iterator[Engine]:
     metadata.create_all(engine)
     with engine.begin() as connection:
         connection.execute(insert(trial_settings).values(START))
+        connection.execute(
+            insert(signup_settings).values(open_to="everyone", domains=["codit.com"])
+        )
     yield engine
     engine.dispose()
 
@@ -146,4 +149,7 @@ def test_site_misafir_ayarini_girissiz_okur(app: FastAPI, client: TestClient) ->
 
     response = client.get("/v1/signup-options")
 
-    assert (response.status_code, response.json()) == (200, {"is_guest_chat_open": True})
+    assert (response.status_code, response.json()) == (
+        200,
+        {"is_guest_chat_open": True, "signup_open_to": "everyone", "signup_domains": []},
+    )

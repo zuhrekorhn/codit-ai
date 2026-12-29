@@ -17,11 +17,11 @@ from codit_platform.db import create_engine as create_async_engine
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import Engine, Row, Table, create_engine, select
+from sqlalchemy import Engine, Row, Table, create_engine, insert, select
 
 from account_service.adapters.deletions import SqlAccountDeletions
 from account_service.adapters.keycloak import open_identity_provider
-from account_service.adapters.tables import metadata, outbox, users
+from account_service.adapters.tables import metadata, outbox, signup_settings, users
 from account_service.application.delete_account import CloseIdentities
 from account_service.config import AccountApiSettings
 from account_service.main import create_app
@@ -89,6 +89,8 @@ def caller() -> Caller:
 def database(empty_database_url: str) -> Iterator[Engine]:
     engine = create_engine(empty_database_url)
     metadata.create_all(engine)
+    with engine.begin() as connection:
+        connection.execute(insert(signup_settings).values(open_to="everyone", domains=[]))
     yield engine
     engine.dispose()
 
