@@ -371,7 +371,7 @@ paths:
     get:
       operationId: adminListAccountAuditLogs
       summary: Bu servisteki admin işlemlerinin kaydı (admin)
-      description: En yeni işlem üstte. Üyeleri engelleme ve engeli kaldırma burada görünür (ADR 0008). Bu uç yalnızca okur.
+      description: En yeni işlem üstte. Üyeleri engelleme, engeli kaldırma ve ayar değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
       security: [{ userBearer: [] }]
       parameters:
         - $ref: "common.yaml#/components/parameters/Limit"
@@ -381,8 +381,8 @@ paths:
         - name: topic
           in: query
           required: false
-          description: users üyelerle ilgili işlemlerdir.
-          schema: { type: string, enum: [users] }
+          description: users üyelerle ilgili işlemler, settings ayar değişiklikleridir.
+          schema: { type: string, enum: [users, settings] }
       responses:
         "200":
           description: Sayfa.
@@ -424,17 +424,33 @@ paths:
   /v1/admin/account/trial-settings:
     get:
       operationId: adminGetTrialSettings
-      summary: Misafirin ücretsiz mesaj sınırları (admin)
-      description: >
-        Yalnızca admin. Değerler servisin ayarından gelir ve panelden değişmez. Gün, Türkiye
-        saatiyle gece yarısı yenilenir.
+      summary: Misafirin yazma ayarı ve günlük sınırları (admin)
+      description: Yalnızca admin. Gün, Türkiye saatiyle gece yarısı yenilenir.
       security: [{ userBearer: [] }]
       responses:
         "200":
-          description: Geçerli sınırlar.
+          description: Geçerli ayar.
           content: { application/json: { schema: { $ref: "#/components/schemas/TrialSettings" } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+    put:
+      operationId: adminSetTrialSettings
+      summary: Misafirin yazmasını açar, kapatır ya da günlük sınırlarını değiştirir (admin)
+      description: >
+        Dört değer birlikte gönderilir ve hemen geçerli olur. Kapatınca başlamış cevap yarıda
+        kesilmez, yeni mesaj trial_closed alır. Misafirken yazıp üye olan kişinin sohbeti yine
+        hesabına geçer. Değişiklik denetim kaydına yazılır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TrialSettings" } } }
+      responses:
+        "200":
+          description: Ayar değişti.
+          content: { application/json: { schema: { $ref: "#/components/schemas/TrialSettings" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
   /internal/trial-sessions/{trial_session_id}:
     get:
@@ -650,9 +666,9 @@ components:
       required: [is_open, messages_per_device, messages_per_ip, daily_cap]
       properties:
         is_open: { type: boolean, description: Misafir sohbeti açık mı. }
-        messages_per_device: { type: integer, minimum: 0, description: Bir cihazın bir günde atabileceği mesaj. }
-        messages_per_ip: { type: integer, minimum: 0, description: Bir IP adresinden bir günde atılabilecek mesaj. }
-        daily_cap: { type: integer, minimum: 0, description: Bütün misafirlerin bir günde atabileceği mesaj. }
+        messages_per_device: { type: integer, minimum: 1, maximum: 20, description: Bir cihazın bir günde atabileceği mesaj. }
+        messages_per_ip: { type: integer, minimum: 1, maximum: 500, description: Bir IP adresinden bir günde atılabilecek mesaj. }
+        daily_cap: { type: integer, minimum: 1, maximum: 5000, description: Bütün misafirlerin bir günde atabileceği mesaj. }
     AdminWorkspaceList:
       type: object
       required: [items]

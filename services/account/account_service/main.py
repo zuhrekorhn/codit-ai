@@ -22,6 +22,7 @@ from account_service.adapters.deletions import SqlAccountDeletions
 from account_service.adapters.keycloak import CLIENT_ID, KeycloakIdentityProvider
 from account_service.adapters.profiles import SqlProfileRepository
 from account_service.adapters.tables import audit_logs
+from account_service.adapters.trial_settings import SqlTrialSettings
 from account_service.adapters.trial_tokens import SignedTrialTokens
 from account_service.adapters.trials import SqlTrialSessions
 from account_service.adapters.turnstile import TURNSTILE_URL, TurnstileBotCheck
@@ -44,10 +45,12 @@ from account_service.application.open_trial import OpenTrial
 from account_service.application.use_trial import UseTrialMessage
 from account_service.config import AccountApiSettings
 from account_service.domain.consent import ConsentPolicy
-from account_service.domain.trial import TrialLimits
 
 # İşlem geçmişinin konuları (contracts/openapi/account.yaml).
-AUDIT_TOPICS = {"users": ("user.blocked", "user.unblocked")}
+AUDIT_TOPICS = {
+    "users": ("user.blocked", "user.unblocked"),
+    "settings": ("trial_settings.updated",),
+}
 
 
 def _now() -> datetime:
@@ -121,23 +124,17 @@ def create_app(
             operation_id="adminListAccountAuditLogs",
         )
     )
-    limits = TrialLimits(
-        per_device=settings.trial_messages_per_device,
-        per_ip=settings.trial_messages_per_ip,
-        total=settings.trial_daily_cap,
-    )
-    is_open = settings.guest_chat_enabled
-    app.include_router(trial_settings_router(limits, is_open=is_open))
+    trial_settings = SqlTrialSettings(engine)
+    app.include_router(trial_settings_router(trial_settings))
     open_trial = OpenTrial(
         trial_sessions,
         trial_tokens,
         HmacVisitorHasher(settings.trial_hash_key),
         TurnstileBotCheck(cloudflare, settings.turnstile_secret_key),
-        limits=limits,
-        is_open=is_open,
+        settings=trial_settings,
         clock=_now,
     )
-    use_message = UseTrialMessage(trial_sessions, limits=limits, is_open=is_open, clock=_now)
+    use_message = UseTrialMessage(trial_sessions, settings=trial_settings, clock=_now)
     app.include_router(
         trials_router(open_trial, use_message, trial_sessions, trial_tokens.public_keys())
     )

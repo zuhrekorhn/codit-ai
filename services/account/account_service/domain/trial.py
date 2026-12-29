@@ -48,6 +48,15 @@ class TrialLimits:
 
 
 @dataclass(frozen=True)
+class TrialSettings:
+    """Yöneticinin panelden değiştirdiği misafir ayarı."""
+
+    # Kapalıyken yeni oturum açılmaz ve hak kullanılmaz.
+    is_open: bool
+    limits: TrialLimits
+
+
+@dataclass(frozen=True)
 class TrialUsage:
     """Bugün atılmış ücretsiz mesajlar. Yeniden denemeler cihazda sayılmaz, diğerlerinde sayılır."""
 
