@@ -27,6 +27,8 @@ OWN_WORKSPACE = str(uuid.uuid4())
 OTHER_ID = str(uuid.uuid4())
 # Girişsiz açılması gereken uçlar. Buraya eklenen her uç bilinçli bir karardır.
 PUBLIC: set[Endpoint] = {
+    # Site bunu giriş yapmamış ziyaretçi için okur. İçinde kişisel bilgi ve sınırlar yoktur.
+    ("account", "get", "/v1/signup-options"),
     # Misafirin oturumunu açar. Onu giriş değil, Turnstile ve günlük sınırlar korur.
     ("account", "post", "/v1/trial-sessions"),
 }

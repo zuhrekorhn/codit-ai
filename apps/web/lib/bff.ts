@@ -23,7 +23,7 @@ const sessions = createSessions(config, {
 export const { getSession, getLoginAttempt } = sessions;
 
 const gateway = createGateway(config);
-export const { gatewayClient } = gateway;
+export const { gatewayClient, quickClient } = gateway;
 
 const keycloak = createKeycloak(config, "codit-web");
 export const { startLogin, refreshLogin } = keycloak;

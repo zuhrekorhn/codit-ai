@@ -33,6 +33,7 @@ from account_service.api.admin_blocks import admin_blocks_router
 from account_service.api.admin_users import admin_users_router
 from account_service.api.consents import consents_router
 from account_service.api.me import me_router
+from account_service.api.signup_options import signup_options_router
 from account_service.api.trial_settings import trial_settings_router
 from account_service.api.trials import trials_router
 from account_service.application.block_user import ApplyBlocks, BlockUser
@@ -126,6 +127,7 @@ def create_app(
     )
     trial_settings = SqlTrialSettings(engine)
     app.include_router(trial_settings_router(trial_settings))
+    app.include_router(signup_options_router(trial_settings))
     open_trial = OpenTrial(
         trial_sessions,
         trial_tokens,

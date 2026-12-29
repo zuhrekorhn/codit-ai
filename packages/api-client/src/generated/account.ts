@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/signup-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Giriş yapmamış ziyaretçiye ne gösterileceği
+         * @description Giriş gerektirmez. Site, ana sayfayı çizmeden önce sorar. Cevap gelmezse misafirin yazması kapalı sayılır ve giriş sayfası gösterilir. Asıl kararı yine createTrialSession ve consume verir.
+         */
+        get: operations["getSignupOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/trial-sessions": {
         parameters: {
             query?: never;
@@ -364,6 +384,10 @@ export interface components {
             emails_available: boolean;
             /** @description E-postası uyan çok kişi var, bir kısmı gelmedi. Arama daraltılmalı. */
             is_partial: boolean;
+        };
+        SignupOptions: {
+            /** @description Üye olmadan yazılabilir mi. */
+            is_guest_chat_open: boolean;
         };
         TrialSettings: {
             /** @description Misafir sohbeti açık mı. */
@@ -751,6 +775,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getSignupOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Geçerli ayar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupOptions"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };

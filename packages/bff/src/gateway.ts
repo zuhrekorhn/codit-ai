@@ -6,6 +6,8 @@ import { problem } from "./problem";
 import { isVisitorIpKnown, visitorIp } from "./visitor-ip";
 
 const TIMEOUT_MS = 5000;
+// Cevabı gelmese de sayfanın açılabildiği istekler bundan uzun beklenmez.
+const QUICK_TIMEOUT_MS = 1500;
 // İlk denemeden sonra en fazla 2 tekrar, aralarında bu kadar beklenir.
 const RETRY_WAITS_MS = [200, 600];
 const TEMPORARY = [502, 503, 504];
@@ -35,6 +37,11 @@ export function createGateway(config: Config) {
       headers: credentials(accessToken, trialToken),
       fetch: send,
     });
+  }
+
+  // Girişsiz okumalar için: kısa bekler, tekrar denemez. Servis kapalıyken sayfa takılmaz.
+  function quickClient() {
+    return createApiClient({ baseUrl: config.gatewayUrl(), headers: {}, fetch: sendOnce });
   }
 
   // Tarayıcının isteğini servise iletir. Cevabın gövdesini okumadan geri verir, bu yüzden akan
@@ -79,7 +86,7 @@ export function createGateway(config: Config) {
     }
   }
 
-  return { gatewayClient, relay };
+  return { gatewayClient, quickClient, relay };
 }
 
 function tooLarge() {
@@ -117,12 +124,20 @@ function addVisitorIp(target: Headers, source: Headers) {
   if (ip) target.set("x-forwarded-for", ip);
 }
 
+async function addPageVisitorIp(request: Request) {
+  if (!isVisitorIpKnown()) return;
+  // Sayfalar da bu istemciyi kullanır ve ellerinde istek nesnesi yoktur.
+  const { headers } = await import("next/headers");
+  addVisitorIp(request.headers, await headers());
+}
+
+async function sendOnce(request: Request) {
+  await addPageVisitorIp(request);
+  return attempt(request, QUICK_TIMEOUT_MS);
+}
+
 async function send(request: Request) {
-  if (isVisitorIpKnown()) {
-    // Sayfalar da bu istemciyi kullanır ve ellerinde istek nesnesi yoktur.
-    const { headers } = await import("next/headers");
-    addVisitorIp(request.headers, await headers());
-  }
+  await addPageVisitorIp(request);
   for (const wait of isRepeatable(request) ? RETRY_WAITS_MS : []) {
     const response = await attempt(request).catch(() => null);
     if (response && !TEMPORARY.includes(response.status)) return response;
@@ -131,7 +146,7 @@ async function send(request: Request) {
   return attempt(request);
 }
 
-function attempt(request: Request) {
+function attempt(request: Request, timeoutMs = TIMEOUT_MS) {
   // clone: gövde bir kez okunabilir, tekrar denemede yeniden gerekir.
-  return fetch(request.clone(), { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
+  return fetch(request.clone(), { signal: AbortSignal.timeout(timeoutMs), cache: "no-store" });
 }

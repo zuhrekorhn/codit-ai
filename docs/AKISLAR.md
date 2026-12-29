@@ -86,7 +86,7 @@ Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı e
 
 ### Üye olmadan yazma
 
-Bu akış `GUEST_CHAT_ENABLED` ayarı açıkken çalışır. Kapalıyken ziyaretçi yalnızca giriş sayfasını görür.
+Bu akış, yönetici misafirin yazmasını açtıysa çalışır. Kapalıyken ya da ayar okunamazsa ziyaretçi yalnızca giriş sayfasını görür. Sohbet ederken kapatılırsa sonraki mesajında üyelik penceresi açılır.
 
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
 | --- | --- | --- |
