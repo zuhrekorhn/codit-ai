@@ -1,0 +1,49 @@
+# Yöneticinin iki adımlı girişini gerçek Keycloak ile dener (tests/keycloak).
+# Keycloak'ın açılması uzun sürdüğü için yalnızca girişi etkileyen dosyalar değişince çalışır.
+# compose.yaml da listede, çünkü Keycloak'ın sürümü orada yazar.
+
+name: Keycloak girişi
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/keycloak-login.yml"
+      - "compose.yaml"
+      - "infra/keycloak/**"
+      - "scripts/keycloak_admin.py"
+      - "tests/keycloak/**"
+      - "tests/support/keycloak_server.py"
+      - "tests/support/login_browser.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keycloak-login-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_LOCKED: "1"
+
+jobs:
+  login:
+    name: Yönetici girişi
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: uv kur
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Bağımlılıkları kur
+        run: uv sync --all-packages --locked
+
+      - name: Giriş denemeleri
+        run: uv run pytest tests/keycloak
+        env:
+          KEYCLOAK_LOGIN_TESTS: "1"
