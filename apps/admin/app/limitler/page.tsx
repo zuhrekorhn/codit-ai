@@ -5,6 +5,7 @@ import { Entrance } from "@/app/entrance";
 import { Card } from "@/components/card";
 import { CreditRateCard } from "@/components/credit-rate";
 import { DailySpending } from "@/components/daily-spending";
+import { EditTrialSettings } from "@/components/edit-trial-settings";
 import { Field } from "@/components/field";
 import { Panel } from "@/components/panel";
 import { WelcomeCreditCard } from "@/components/welcome-credit";
@@ -13,7 +14,7 @@ import { loadLimits } from "@/lib/limits";
 
 const NUMBER = new Intl.NumberFormat("tr");
 const UNREADABLE = "Şu an okunamıyor. Biraz sonra sayfayı yenile.";
-const FIXED = "Bu değerler servisin ayarında durur, panelden değişmez.";
+const FIXED = "Bu değer servisin ayarında durur, panelden değişmez.";
 
 export default async function Page() {
   const admin = await loadAdmin();
@@ -45,7 +46,11 @@ export default async function Page() {
         </Alert>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Misafir sınırları" note={FIXED}>
+        <Card
+          title="Misafir sınırları"
+          note="Üye olmadan yazanların günlük hakkı."
+          action={<EditTrialSettings />}
+        >
           {trial ? (
             <dl className="grid gap-4 sm:grid-cols-2">
               <Field name="Misafir sohbeti">{trial.is_open ? "Açık" : "Kapalı"}</Field>
