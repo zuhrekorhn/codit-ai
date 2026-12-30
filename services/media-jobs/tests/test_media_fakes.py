@@ -94,12 +94,22 @@ def test_istek_metni_ve_dosya_repr_de_gorunmez() -> None:
     assert "gizli-bayt" not in repr(ImageResult(b"\x89PNG gizli-bayt", 1, 2))
 
 
-async def test_bekleme_her_davranistan_once_gelir() -> None:
-    provider = FakeImageProvider("reject", delay=0.05)
-    loop = asyncio.get_running_loop()
-    started = loop.time()
+@pytest.mark.parametrize(
+    ("behavior", "error"), [("reject", ImageRejectedError), ("error", ImageProviderError)]
+)
+async def test_bekleme_her_davranistan_once_gelir(
+    monkeypatch: pytest.MonkeyPatch, behavior: str, error: type[Exception]
+) -> None:
+    """Geçen süre ölçülmez. Windows'un saati 15,6 ms'lik adımlarla ilerler, 50 ms bazen 47 çıkar."""
+    waits: list[float] = []
 
-    with pytest.raises(ImageRejectedError):
-        await provider.generate(_request())
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
 
-    assert loop.time() - started >= 0.05
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+
+    with pytest.raises(error):
+        await FakeImageProvider(behavior, delay=0.05).generate(_request())  # type: ignore[arg-type]
+
+    # Hata beklemeden önce gelseydi liste boş kalırdı.
+    assert waits == [0.05]
