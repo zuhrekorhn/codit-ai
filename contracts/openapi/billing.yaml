@@ -77,7 +77,7 @@ info:
     Bu servisin döndürebileceği hata kodları: unauthenticated, profile_required (401),
     insufficient_credit (402), forbidden, feature_not_in_plan (403, #324 işinden sonra),
     not_found (404), reservation_cancelled, reservation_conflict, workspace_closed,
-    grant_not_revocable, nothing_to_revoke, credit_rate_changed (409), validation_failed,
+    grant_not_revocable, nothing_to_revoke, credit_rate_changed, spending_limits_changed (409), validation_failed,
     idempotency_key_reused (422), daily_spending_limit_reached, free_daily_limit_reached,
     free_workspace_limit_reached, free_message_too_expensive, spending_capacity_busy,
     too_many_open_answers, workspace_share_reached, answer_over_workspace_share (429),
@@ -446,6 +446,10 @@ paths:
         kullanımı durdurur. Ücretsiz sınır genel sınırı, alan sınırı da ücretsiz sınırı aşamaz,
         aşarsa 422 validation_failed döner.
 
+        updated_at, yöneticinin gördüğü halindir. Sınırlar o arada değiştiyse 409
+        spending_limits_changed döner ve hiçbir şey yazılmaz. Sınırlar zaten istenen haldeyse 200
+        döner, tekrar gelen istek bu yüzden hata almaz.
+
         Başlangıç değerleri: genel 5 dolar, ücretsiz 2 dolar, çalışma alanı başına ücretsiz
         0,10 dolar (100 kredi), aynı anda 3 cevap, günlük pay yüzde 100 (kapalı). Değişiklik denetim kaydına yazılır.
       security: [{ userBearer: [] }]
@@ -455,19 +459,23 @@ paths:
           application/json:
             schema:
               type: object
-              required: [total_limit_cost, free_limit_cost, free_workspace_limit_cost]
+              required: [total_limit_cost, free_limit_cost, free_workspace_limit_cost, updated_at]
               properties:
                 total_limit_cost: { $ref: "#/components/schemas/LimitCost" }
                 free_limit_cost: { $ref: "#/components/schemas/LimitCost" }
                 free_workspace_limit_cost: { $ref: "#/components/schemas/LimitCost" }
                 max_open_answers: { anyOf: [{ $ref: "#/components/schemas/MaxOpenAnswers" }, { type: "null" }] }
                 workspace_share_percent: { anyOf: [{ $ref: "#/components/schemas/WorkspaceSharePercent" }, { type: "null" }] }
+                updated_at: { type: string, format: date-time, description: "Okunan sınırların updated_at değeri. Olduğu gibi geri gönderilir, yuvarlanırsa 409 döner." }
       responses:
         "200":
           description: Sınırlar değişti.
           content: { application/json: { schema: { $ref: "#/components/schemas/SpendingLimits" } } }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "409":
+          description: Sınırlar o sırada değişmiş (spending_limits_changed).
+          content: { application/problem+json: { schema: { $ref: "common.yaml#/components/schemas/Problem" } } }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
 
   /v1/admin/billing/welcome-credit:
@@ -989,7 +997,7 @@ components:
 
     SpendingLimits:
       type: object
-      required: [day, resets_at, total, free, free_guest_spent_cost, free_workspace_limit_cost, max_open_answers, workspace_share_percent]
+      required: [day, resets_at, total, free, free_guest_spent_cost, free_workspace_limit_cost, max_open_answers, workspace_share_percent, updated_at]
       properties:
         day: { type: string, format: date, description: İstanbul saatine göre bugün. }
         resets_at: { type: string, format: date-time, description: Sayaçların sıfırlanacağı an. }
@@ -999,6 +1007,7 @@ components:
         free_workspace_limit_cost: { $ref: "#/components/schemas/LimitCost" }
         max_open_answers: { $ref: "#/components/schemas/MaxOpenAnswers" }
         workspace_share_percent: { $ref: "#/components/schemas/WorkspaceSharePercent" }
+        updated_at: { type: string, format: date-time, description: Sınırların son değiştiği an. Günün harcaması bunu değiştirmez. }
 
     MaxOpenAnswers:
       type: integer

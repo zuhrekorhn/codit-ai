@@ -6,7 +6,7 @@ from typing import Annotated, Self
 from codit_platform.auth import current_admin
 from codit_platform.problems import ProblemError
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 from billing_service.api.actor import CurrentActor
 from billing_service.application.manage_spending import ManageSpending
@@ -14,6 +14,7 @@ from billing_service.domain.daily_spending import (
     DayStatus,
     LimitChange,
     LimitOrderError,
+    LimitsChangedError,
     Usage,
     day_end,
 )
@@ -34,6 +35,8 @@ class SpendingLimitsRequest(BaseModel):
     # Gönderilmeyen değer olduğu gibi kalır.
     max_open_answers: OpenAnswers | None = None
     workspace_share_percent: SharePercent | None = None
+    # Yöneticinin gördüğü sınırların değiştiği an.
+    updated_at: AwareDatetime
 
 
 class SpendingLimitBody(BaseModel):
@@ -55,6 +58,7 @@ class SpendingLimitsBody(BaseModel):
     free_workspace_limit_cost: LimitCost
     max_open_answers: OpenAnswers
     workspace_share_percent: SharePercent
+    updated_at: datetime
 
     @classmethod
     def of(cls, status: DayStatus) -> Self:
@@ -67,6 +71,7 @@ class SpendingLimitsBody(BaseModel):
             free_workspace_limit_cost=status.limits.free_workspace,
             max_open_answers=status.limits.max_open_answers,
             workspace_share_percent=status.limits.workspace_share_percent,
+            updated_at=status.limits_updated_at,
         )
 
 
@@ -91,9 +96,13 @@ def admin_spending_limits_router(spending: ManageSpending) -> APIRouter:
             body.workspace_share_percent,
         )
         try:
-            return SpendingLimitsBody.of(await spending.change_limits(actor, change))
+            status = await spending.change_limits(actor, change, body.updated_at)
+            return SpendingLimitsBody.of(status)
         except LimitOrderError as error:
             errors = [{"field": f"{error.field}_limit_cost", "code": "invalid"}]
             raise ProblemError(422, "validation_failed", extra={"errors": errors}) from None
+
+        except LimitsChangedError:
+            raise ProblemError(409, "spending_limits_changed") from None
 
     return router

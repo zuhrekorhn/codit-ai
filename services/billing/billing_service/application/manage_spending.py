@@ -14,9 +14,11 @@ class ManageSpending:
     async def status(self) -> DayStatus:
         return await self._controls.status(_today())
 
-    async def change_limits(self, actor: Actor, change: LimitChange) -> DayStatus:
+    async def change_limits(
+        self, actor: Actor, change: LimitChange, seen_at: datetime
+    ) -> DayStatus:
         change.check_order()
-        return await self._controls.change_limits(actor, change, _today())
+        return await self._controls.change_limits(actor, change, seen_at=seen_at, day=_today())
 
 
 def _today() -> date:

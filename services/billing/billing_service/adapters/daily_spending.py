@@ -6,8 +6,9 @@ Bütün istekler günün aynı satırını bekler. Bu yüzden sayaç her transac
 import logging
 import uuid
 from datetime import date, datetime
+from typing import Any
 
-from sqlalchemy import Column, ColumnElement, func, literal, or_, select, update
+from sqlalchemy import Column, ColumnElement, Row, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -23,11 +24,11 @@ from billing_service.domain.daily_spending import (
 logger = logging.getLogger(__name__)
 
 
-async def read_limits(connection: AsyncConnection, *, for_update: bool = False) -> SpendingLimits:
-    query = select(spending_limits)
-    if for_update:
-        query = query.with_for_update()
-    row = (await connection.execute(query)).one()
+async def read_limits(connection: AsyncConnection) -> SpendingLimits:
+    return limits_of((await connection.execute(select(spending_limits))).one())
+
+
+def limits_of(row: Row[Any]) -> SpendingLimits:
     return SpendingLimits(
         row.total_limit_cost,
         row.free_limit_cost,

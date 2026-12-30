@@ -10,5 +10,6 @@ export const spendingLimits = (changes: Partial<SpendingLimits> = {}): SpendingL
   max_open_answers: 3,
   workspace_share_percent: 100,
   free_workspace_limit_cost: 10_000_000,
+  updated_at: "2026-12-19T09:30:00.123456Z",
   ...changes,
 });
