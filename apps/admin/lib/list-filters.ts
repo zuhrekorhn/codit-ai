@@ -31,6 +31,7 @@ export const BILLING_TOPICS = [
 
 export const ACCOUNT_TOPICS = [
   { key: "uyeler", name: "Üyeler", value: "users" },
+  { key: "yoneticiler", name: "Yöneticiler", value: "admins" },
   { key: "ayarlar", name: "Ayarlar", value: "settings" },
 ] as const;
 

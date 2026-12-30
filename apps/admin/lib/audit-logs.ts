@@ -81,10 +81,33 @@ export async function loadUserTargets(client: Client, logs: AuditLog[]): Promise
   // Ayar değişikliğinin hedefi bir üye değildir.
   const aboutUsers = logs.filter((log) => log.target_type === "user");
   const ids = [...new Set(aboutUsers.map((log) => log.target_id))];
-  const users = await Promise.all(ids.map((id) => loadUser(client, id)));
+  const users = await readUsers(client, ids);
+  return new Map([...users].map(([id, { display_name: name }]) => [id, { name }]));
+}
+
+// İşlemleri yapan yöneticilerin adları. Bakan kişinin yerinde "Sen" yazar, adı okunmaz.
+// Hesabını silen herkesin adı aynıdır. Karışmasınlar diye onlarda kısa kimlik kalır.
+export async function loadActorNames(
+  client: Client,
+  logs: AuditLog[],
+  selfId: string,
+): Promise<Map<string, string>> {
+  const ids = new Set(logs.map((log) => log.actor_user_id).filter((id) => id !== null));
+  ids.delete(selfId);
+  const users = [...(await readUsers(client, [...ids]))];
   return new Map(
-    users.flatMap((loaded, index) =>
-      loaded.status === "ready" ? [[ids[index]!, { name: loaded.user.display_name }] as const] : [],
+    users
+      .filter(([, user]) => user.deleted_at === null)
+      .map(([id, user]) => [id, user.display_name]),
+  );
+}
+
+// Okunamayan kişi sonuçta olmaz.
+async function readUsers(client: Client, ids: string[]) {
+  const found = await Promise.all(ids.map((id) => loadUser(client, id)));
+  return new Map(
+    found.flatMap((loaded, index) =>
+      loaded.status === "ready" ? [[ids[index]!, loaded.user] as const] : [],
     ),
   );
 }

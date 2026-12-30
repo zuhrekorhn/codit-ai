@@ -20,6 +20,8 @@ const OPEN_LIMIT = 5;
 type Props = {
   logs: AuditLog[];
   userId: string;
+  // İşlemi yapanların adları. Okunamayan kişi burada yoktur.
+  actors: Map<string, string>;
   targets: Targets;
   // 1 dolar kaç kredi. Okunamadıysa null.
   rate: number | null;
@@ -35,7 +37,7 @@ const SETTINGS = [
   "upload_settings",
 ];
 
-export function AuditList({ logs, userId, targets, rate }: Props) {
+export function AuditList({ logs, userId, actors, targets, rate }: Props) {
   const nameOf = (id: string) => targets.get(id)?.name ?? id;
   if (logs.length === 0) return <p>Henüz bir işlem yok.</p>;
   return (
@@ -44,9 +46,9 @@ export function AuditList({ logs, userId, targets, rate }: Props) {
         const changes = changesOf(log, nameOf, rate);
         return (
           <li key={log.id} className="grid gap-x-6 gap-y-2 px-5 py-4 sm:grid-cols-[12rem_1fr]">
-            <div className="text-muted-foreground">
+            <div className="min-w-0 wrap-anywhere text-muted-foreground">
               <time dateTime={log.occurred_at}>{timeText(log.occurred_at)}</time>
-              <p>{personText(log, userId)}</p>
+              <p>{personText(log, userId, actors)}</p>
             </div>
             <div className="min-w-0">
               <p className="wrap-anywhere">
@@ -71,11 +73,14 @@ export function AuditList({ logs, userId, targets, rate }: Props) {
   );
 }
 
-function personText({ actor_type, actor_user_id }: AuditLog, userId: string) {
+function personText(
+  { actor_type, actor_user_id: id }: AuditLog,
+  userId: string,
+  actors: Map<string, string>,
+) {
   if (actor_type === "system") return "Sistem";
-  if (actor_user_id === userId) return "Sen";
-  // Adları account servisi biliyor, onları okuyan bir admin ucu henüz yok.
-  return `Yönetici ${actor_user_id?.slice(0, 8) ?? ""}`;
+  if (id === userId) return "Sen";
+  return actors.get(id ?? "") ?? `Yönetici ${id?.slice(0, 8) ?? ""}`;
 }
 
 function Target({ log, targets }: { log: AuditLog; targets: Targets }) {
