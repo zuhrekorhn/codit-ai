@@ -224,6 +224,14 @@ Bir sayfada 50 işlem var. Eski işlemlere "Daha eski işlemler" ile geçilir, y
 
 Kişinin adı yerine "Sen" ya da kimliğinin başı yazar. Adlar `account` servisinde duruyor ve onları okuyan bir admin ucu henüz yok. Panelin tanımadığı bir işlem ya da alan gizlenmez, servisteki adıyla görünür. Denetim ayarının kaydında yalnızca değişen alan yazar.
 
+## Yöneticiler
+
+Yönetici yetkisi olan kişileri gösterir. Liste her açılışta Keycloak'tan okunur (ADR 0012).
+
+- Telefon sütunu, yöneticinin giriş kodu için telefonunu tanıtıp tanıtmadığını söyler. Tanıtmamış bir yöneticinin hesabında, parolasını bilen ilk kişi kendi telefonunu tanıtabilir.
+- Keycloak'ın kendi ekranından yönetici yapılmış ve siteye hiç girmemiş kişi de listededir. Bizde profili olmadığı için adından bir sayfaya gidilmez.
+- Liste okunamazsa sayfa eksik bir liste göstermez, yeniden denemeyi önerir.
+
 ## Siteden farkı
 
 Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 0012'de.
@@ -256,6 +264,7 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `app/denetim/engellenenler/page.tsx` | Denetimin engellediği istekler |
 | `app/sikayetler/page.tsx` | Şikâyetler sayfası |
 | `app/islemler/page.tsx` | İşlem geçmişi sayfası |
+| `app/yoneticiler/page.tsx` | Yöneticiler sayfası, listesi `components/admin-list.tsx` içinde |
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
 | `components/range-picker.tsx` | Raporun tarih aralığını seçen satır |
 | `components/spending-summary.tsx` | Dashboard'un sayıları ve harcamanın üç parçası |

@@ -207,7 +207,7 @@ export interface paths {
         };
         /**
          * Panelin yöneticilerini listeler (admin)
-         * @description Yalnızca admin. Rol yalnızca Keycloak'ta durur, liste her istekte oradan okunur (ADR 0012). Keycloak'ın kendi ekranından yönetici yapılan kişi de listededir. Ada göre sıralıdır.
+         * @description Yalnızca admin. Rol yalnızca Keycloak'ta durur, liste her istekte oradan okunur (ADR 0012). Keycloak'ın kendi ekranından yönetici yapılan kişi de listededir. Hesabını silen kişi giriş yapamaz ve listede yoktur. Ada göre sıralıdır.
          */
         get: operations["adminListAdmins"];
         put?: never;

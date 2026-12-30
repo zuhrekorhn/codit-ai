@@ -10,6 +10,8 @@ Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil 
 
 Üyenin e-postasını her istekte Keycloak'tan okuyorum, kopyasını tutmuyorum (#498). Sayfadaki bütün üyeler tek istekte geliyor. Arama ada, e-postaya, kullanıcı kimliğine ve çalışma alanı kimliğine bakıyor. Adlar veritabanında aranıyor ve `İ`, `I`, `ı`, `i` aynı harf sayılıyor. Keycloak 2,5 saniyede cevap vermezse liste e-postasız dönüyor ve arama yalnızca ada bakıyor. Hesabını silen kişinin e-postası gösterilmiyor. `GET /v1/admin/account/workspaces` çalışma alanlarının sahiplerini veriyor (#499). Panel kredi işlemlerinin yanına üyenin adını bununla yazacak. Misafirin yazma ayarı ve günlük sınırları `tbl_trial_settings` tablosunda duruyor, `GET` ve `PUT /v1/admin/account/trial-settings` onları okuyup değiştiriyor (#1034). Üyeliğin kime açık olduğu `tbl_signup_settings` tablosunda. `POST /v1/me` yeni bir profil açmadan önce bu kurala bakıyor, kişi üye olamıyorsa `403 signup_not_allowed` dönüyor (#1037).
 
+`GET /v1/admin/account/admins` panelin yöneticilerini listeliyor (#1073). Rol yalnızca Keycloak'ta durduğu için liste her istekte oradan okunuyor, bunun için `account-service` istemcisinin `view-realm` yetkisi var. Keycloak cevap vermezse eksik bir liste yerine `503` dönüyor.
+
 `PUT /v1/admin/users/{user_id}/block` üyeyi engelliyor, `DELETE` engelini kaldırıyor (#974). Engellenen üye giriş yapamıyor ve açık oturumları kapanıyor, verileri ve kredisi yerinde kalıyor. Keycloak o an cevap vermezse engel kayıtlı kalıyor ve `account-worker` onu sonra işliyor. Kim, kimi, ne zaman ve hangi nedenle engelledi `GET /v1/admin/account/audit-logs` ucunda görünüyor.
 
 ## Sorumluluk
