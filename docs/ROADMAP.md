@@ -72,11 +72,11 @@ Bir adımın işlerinin tam listesi ve durumu aşağıda, [şu an buradayız](#�
 
 **Hedef: şirket içi kullanıma tam teslim.** Halka açık yayın bundan sonra gelecek. Avukat ve POS cevapları teslimi bekletmiyor, onları bekleyen işleri rafa aldım.
 
-7. adımdayım, sunucudan önceki işlerin altıncısındayım: servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369). Teslime kalan işler aşağıdaki "7. adım: sunucudan önce" ve "8. adım: sunucuda" bölümlerinde, yapılış sırasıyla duruyor.
+7. adımdayım, sunucudan önceki işlerin yedincisindeyim: sunucu hazırlığı (#998). Teslime kalan işler aşağıdaki "7. adım: sunucudan önce" ve "8. adım: sunucuda" bölümlerinde, yapılış sırasıyla duruyor.
 
 ### 7. adım: sunucudan önce
 
-Sunucu gelmeden yerelde bitirebileceğim işler. **9 işten 4'ü bitti, 1'i sürüyor, 4'ü bekliyor.** Yedinci iş bitince sistem teslim edilebilir olacak. Sekizinci ve dokuzuncu işler satışla ilgili, teslimi bekletmiyorlar.
+Sunucu gelmeden yerelde bitirebileceğim işler. **9 işten 5'i bitti, 1'i sürüyor, 3'ü bekliyor.** Yedinci iş bitince sistem teslim edilebilir olacak. Sekizinci ve dokuzuncu işler satışla ilgili, teslimi bekletmiyorlar.
 
 | Sıra | İş | Durum |
 |---|---|---|
@@ -85,8 +85,8 @@ Sunucu gelmeden yerelde bitirebileceğim işler. **9 işten 4'ü bitti, 1'i sür
 | 3 | #997 Üyelik ve misafir sınırlarını panelden ayarlamak | ✅ Bitti. #966 da bu işin içindeydi |
 | 4 | #306 Yöneticiler için iki adımlı giriş | ✅ Bitti. Yöneticiler ilk girişlerinde telefonlarını tanıtacak |
 | 5 | #305 Yöneticiler sayfası ve #341 Sistem sağlığı sayfası | ✅ Bitti. #1078, #1079 ve #1080 de bu işin içindeydi |
-| 6 | #369 Servisler için daha az yetkili ikinci veritabanı kullanıcısı | ⬜ Sıradaki iş. Issue'nun kasa kısmı 8. adımda |
-| 7 | #998 Sunucu hazırlığı: canlı ayarlar, yedekleme ve devir belgesi | ⬜ Bekliyor. **Bu bitince teslim edilebilir** |
+| 6 | #369 Servisler için daha az yetkili ikinci veritabanı kullanıcısı | ✅ Bitti (#1104, #1105). Issue'nun kasa kısmı 8. adımda |
+| 7 | #998 Sunucu hazırlığı: canlı ayarlar, yedekleme ve devir belgesi | ⬜ Sıradaki iş. **Bu bitince teslim edilebilir** |
 | 8 | #359 ödeme tabloları, #324 planlar ve #361 ödeme ekranları | ⬜ Bekliyor. Sahte ödeme sayfasıyla deneyeceğim. İlk satıştan önce bir üyenin günlük payını %25'e indireceğim (#966) |
 | 9 | #362 plan değişikliği, #364 gelir ekranı ve #365 bildirim e-postaları | ⬜ Bekliyor. #362'nin iade kısmı ile #364'ün mutabakat ve #365'in kampanya kısmı rafta |
 
@@ -130,7 +130,7 @@ Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'
 | 4. adım — OpenAI ile görsel üretimi | 🔄 7/8 bitti | **#16** ⬜, #351, #352, #353, #354, #355, #356, #357 |
 | 5. adım — Sistem promptları ve web araması | ✅ 3/3 bitti | #344, #345, #346 |
 | 6. adım — Panelin kalanı ve daha akıllı sohbet | 🔄 30/33 bitti | #239, #240, #241, #242, #243, #250, **#334** ⬜, #335, #336, #337, #338, #339, #340, #347, #348, **#349** ⬜, #358, #412, #800, #804, #902, **#903** ⬜, #904, #933, #934, #937, #938, #939, #943, #944, #945, #946, #948 |
-| 7. adım — Paketler, teslim ve yayın | 🔄 78/98 bitti | #305, #306, **#324** ⬜, **#329** ⬜, **#332** ⬜, #341, **#343** ⬜, **#359** ⬜, **#360** ⬜, **#361** ⬜, **#362** ⬜, **#363** ⬜, **#364** ⬜, **#365** ⬜, **#366** ⬜, **#367** ⬜, **#368** ⬜, **#369** ⬜, **#370** ⬜, **#371** ⬜, **#452** ⬜, #953, #954, #955, #958, #959, #960, #963, #964, #965, #966, #969, #972, #974, #975, #978, #979, #980, #981, #986, #988, **#990** ⬜, #991, #992, #993, #997, **#998** ⬜, #999, #1001, #1002, #1005, #1006, #1007, #1011, #1013, #1015, #1017, #1019, #1020, #1021, #1025, #1026, #1028, #1033, #1034, #1035, #1036, #1037, #1038, #1039, #1040, #1041, #1042, #1043, #1044, #1056, #1059, #1061, #1062, #1063, #1064, #1065, #1071, #1072, #1073, #1074, #1075, #1076, #1077, #1078, #1079, #1080, #1092, #1093, #1094, #1095, #1096, #1100 |
+| 7. adım — Paketler, teslim ve yayın | 🔄 80/100 bitti | #305, #306, **#324** ⬜, **#329** ⬜, **#332** ⬜, #341, **#343** ⬜, **#359** ⬜, **#360** ⬜, **#361** ⬜, **#362** ⬜, **#363** ⬜, **#364** ⬜, **#365** ⬜, **#366** ⬜, **#367** ⬜, **#368** ⬜, **#369** ⬜, **#370** ⬜, **#371** ⬜, **#452** ⬜, #953, #954, #955, #958, #959, #960, #963, #964, #965, #966, #969, #972, #974, #975, #978, #979, #980, #981, #986, #988, **#990** ⬜, #991, #992, #993, #997, **#998** ⬜, #999, #1001, #1002, #1005, #1006, #1007, #1011, #1013, #1015, #1017, #1019, #1020, #1021, #1025, #1026, #1028, #1033, #1034, #1035, #1036, #1037, #1038, #1039, #1040, #1041, #1042, #1043, #1044, #1056, #1059, #1061, #1062, #1063, #1064, #1065, #1071, #1072, #1073, #1074, #1075, #1076, #1077, #1078, #1079, #1080, #1092, #1093, #1094, #1095, #1096, #1100, #1104, #1105 |
 | Sunucu hazır olunca | ⬜ Bekliyor | **#326** ⬜, **#327** ⬜, **#328** ⬜, **#342** ⬜, **#451** ⬜ |
 | Alan adı belli olunca | ⬜ Bekliyor | **#331** ⬜ |
 | Diğer anahtarlar gelince | ⬜ Bekliyor | **#244** ⬜, **#245** ⬜, **#246** ⬜, #754 |

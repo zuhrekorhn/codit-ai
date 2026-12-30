@@ -530,6 +530,9 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Durumu çıkaran kuralları (#1100, PR #1101) ve durumu toplayan ucu (#1095, PR #1102) yazdım. Okunamayan sayı 0 değil, bilinmiyor görünüyor. Yerelde `billing`'i ve `account-worker`'ı kapattım, uç ikisini de iki saniye içinde gösterdi. Donan bir servis cevabı 4 saniyeden fazla geciktirmedi.
 - Panele Sistem sağlığı sayfasını ekledim (#1096, PR #1103). Sayfa sorunları cümleyle yazıyor ve 15 saniyede bir yenileniyor. Sayfayı önce sahte bir gateway'le tarayıcıda denedim, sonra gerçek yönetici girişiyle açtım. `usage`, gateway ya da Keycloak kapanırsa sayfa bunu gösteremiyor, onun için alarmları (#342) bekliyorum. Bununla #341 bitti.
 - Sistem sağlığı sayfası `billing`'in işleyemediği 4 olayı gösterdi, nedenini buldum ve olayları geri taşıdım. 23 Aralık'ta `model.tried` olayını kuyruğa, `billing-worker` yenilenmeden önce bağlamışım. Eski worker olayları tanımadığı için ölü mektup kuyruğuna ayırmış. Dördü de işlendi, 23 Aralık'ın toplamına eksik kalan 0,06 cent eklendi ve ölü mektup kuyruğu boşaldı. Sunucuda aynı şey olmasın diye güncelleme sırasını #998'e, işlenemeyen olayın alarmını #342'ye madde olarak yazdım.
+- Servisler için az yetkili ikinci veritabanı kullanıcısını hazırladım (#1104, PR #1106). `02-app-roles.sh` betiği altı veritabanına `chat_app` gibi birer kullanıcı açıyor. İzinleri `migrate` adımı her çalıştığında veriyor, bu yüzden yeni bir tabloda ayrıca izin yazmam gerekmiyor. Denetim kaydını bozmanın dokuz yolunu denedim, PostgreSQL hepsini reddetti.
+- Servisleri, worker'ları ve `model-seed` adımını bu kullanıcılara geçirdim (#1105, PR #1108). Tabloların sahibi olan kullanıcıyı artık yalnızca `migrate` adımları kullanıyor. Yerel veritabanımı taşıdım, satır sayıları aynı kaldı. Bir metin sohbetini ve bir gerçek görseli baştan sona denedim. Ele geçirilen bir servis denetim kaydına sahte satır ekleyebilir, ama var olan kaydı bozamaz. #369'un yalnızca kasa kısmı kaldı, onu 8. adımda yapacağım.
+- media-jobs'un Windows'ta ara sıra kırılan bekleme testini düzelttim (PR #1107). Windows'un saati 15,6 milisaniyelik adımlarla ilerlediği için 50 milisaniyelik bekleme bazen 47 ölçülüyordu. Test artık süreyi ölçmüyor, istenen beklemenin tam değerini ve hatadan önce geldiğini denetliyor.
 
 ## Sıradaki adım
 
@@ -537,7 +540,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ### Şimdi yapabileceğim işler
 
-Yöneticiler sayfası (#305) bitti. Ondan ayırdığım üç küçük iş de bitti (#1078, #1079, #1080). Sistem sağlığı sayfası (#341) da bitti. Sırada servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369) var. Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
+Yöneticiler sayfası (#305) bitti. Ondan ayırdığım üç küçük iş de bitti (#1078, #1079, #1080). Sistem sağlığı sayfası (#341) ve servislerin az yetkili ikinci veritabanı kullanıcısı (#369) da bitti. Sırada sunucu hazırlığı (#998) var. Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
 
 Sunucudan önce yerelde yapacaklarım şu sırayla:
 
@@ -545,8 +548,8 @@ Sunucudan önce yerelde yapacaklarım şu sırayla:
 2. **Üyelik ve misafir sınırlarını panelden ayarlamak (#997).** Bitti. İlk satıştan önce bir üyenin günlük payını panelden %25'e indireceğim (#966).
 3. **Yöneticiler için iki adımlı giriş (#306).** Bitti. Panel internete açılmadan önce her yönetici telefonunu tanıtmış olacak ve en az iki yönetici olacak (#998).
 4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de bitti. Yerelde yazılabildikleri için öne almıştım. İşlem geçmişini yöneticiye göre süzmeyi (#1078) ve günlük sınırlarda aynı anda yapılan değişikliği (#1079) ayrı iş yaptım. Kullanıcı raporunu kimin indirdiği de artık kaydediliyor (#1080), yani gerçek bir ikinci yönetici ekleyebilirim.
-5. **Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369).** Sıradaki iş bu.
-6. **Sunucu hazırlığı (#998).** Canlı ayarlar, yedekleme betiği, kurulum ve devir belgesi. **Bu bitince sistem teslim edilebilir olacak.**
+5. **Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369).** Bitti. Issue açık kalıyor, çünkü ana anahtarı kasaya taşıma kısmını sunucuda yapacağım.
+6. **Sunucu hazırlığı (#998).** Sıradaki iş bu. Canlı ayarlar, yedekleme betiği, kurulum ve devir belgesi. **Bu bitince sistem teslim edilebilir olacak.**
 7. **Abonelik ve ödeme tabloları (#359), planlar (#324) ve ödeme ekranları (#361).** Sahte bir ödeme sayfasıyla deneyeceğim.
 8. **Plan değişikliği (#362), gelir ekranı (#364) ve bildirim e-postaları (#365).** Bu ikisi teslimi bekletmiyor.
 
@@ -603,7 +606,7 @@ Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
 - **Misafirin şikâyeti (27 Aralık).** Misafir cevabı şikâyet edemeyecek, bugünkü gibi kalacak.
 - **Kullanıcının verisini indirmesi (27 Aralık, #330).** Yayından sonraya bıraktım. O zamana kadar kullanıcı verisini e-postayla isteyecek (#990). Bunun yeterli olup olmadığını avukata soracağım.
 - **Ek paketin süresi ve Temel planda görsel (27 Aralık, #324).** Ek paketin kaç ay geçerli olduğu panelden seçilecek, süresiz de olabilecek ve 12 ayla başlayacak. Süre değişince yalnızca yeni satışlar etkilenecek. Temel planda da görsel açık olacak, panelden kapatılabilecek. İkisini satış işiyle birlikte yazacağım.
-- **İkinci veritabanı kullanıcısı (27 Aralık, #369).** Servisler denetim kaydını değiştiremeyen bir kullanıcıyla bağlanacak. Bunu sunucu kurulumundan (#326) hemen önce yapacağım.
+- **İkinci veritabanı kullanıcısı (27 Aralık, #369).** Servisler denetim kaydını değiştiremeyen bir kullanıcıyla bağlanacak. Bunu 30 Aralık'ta bitirdim (#1104, #1105).
 - **Teslim hedefi ve işlerin sırası (27 Aralık).** Önce şirket içi kullanıma tam teslim edeceğim, halka açık yayın sonra gelecek. Avukat ve POS cevaplarını bekleyen işleri rafa aldım, teslimi bekletmiyorlar. Sunucudan önce bitecek işler, sunucuda yapılacaklar ve rafta bekleyenler `docs/ROADMAP.md`'de ayrı ayrı duruyor.
 - **Panelden ayarlanacaklar (27 Aralık, #997).** Sonradan değişebilecek her ticari karar panelden değişecek, kod gerekmeyecek. Panele koymayacaklarım: saklama süreleri, çocukların istismarı engeli, parolalar ve sunucu kapasitesi.
 - **Silinen sohbetler ve eğitim verisi (27 Aralık, #332).** İş bekleyecek, şimdiki sohbetler deneme sayılıyor. Halka açılmadan önce konuşulacak. Silme kuralları değişmiyor. Konuşacağım öneri şu: yalnızca izin veren kullanıcının mesajının, kişisel bilgileri temizlenmiş bir kopyası saklansın ve bu panelden açılıp kapansın.
