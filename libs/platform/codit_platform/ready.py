@@ -31,9 +31,9 @@ def ready_router(engine: AsyncEngine, *, redis_url: str | None = None) -> APIRou
 
     @router.get("/ready", include_in_schema=False)
     async def ready() -> HealthResponse:
-        checks = [_is_reachable("database", _ask_database(engine))]
+        checks = [is_reachable("database", ask_database(engine))]
         if redis_url is not None:
-            checks.append(_is_reachable("redis", _ask_redis(redis_url)))
+            checks.append(is_reachable("redis", ask_redis(redis_url)))
         if not all(await asyncio.gather(*checks)):
             raise ProblemError(503, "service_unavailable")
         return HealthResponse()
@@ -41,7 +41,7 @@ def ready_router(engine: AsyncEngine, *, redis_url: str | None = None) -> APIRou
     return router
 
 
-async def _is_reachable(dependency: str, question: Awaitable[None]) -> bool:
+async def is_reachable(dependency: str, question: Awaitable[None]) -> bool:
     try:
         async with asyncio.timeout(TIMEOUT_SECONDS):
             await question
@@ -55,12 +55,12 @@ async def _is_reachable(dependency: str, question: Awaitable[None]) -> bool:
     return True
 
 
-async def _ask_database(engine: AsyncEngine) -> None:
+async def ask_database(engine: AsyncEngine) -> None:
     async with engine.connect() as connection:
         await connection.execute(text("SELECT 1"))
 
 
-async def _ask_redis(url: str) -> None:
+async def ask_redis(url: str) -> None:
     # Her soruda yeni bağlantı açılır. Uç seyrek çağrılır, açık tutulan bir bağlantıya gerek yok.
     async with Redis.from_url(url, retry=Retry(NoBackoff(), 0)) as redis:
         await redis.ping()

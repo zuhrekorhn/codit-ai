@@ -10,6 +10,7 @@ from codit_platform.http_client import ServiceClient
 from codit_platform.log import configure_logging
 from codit_platform.problems import add_problem_handlers
 from codit_platform.ready import ready_router
+from codit_platform.status import status_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
@@ -48,6 +49,7 @@ def create_app(settings: UsageApiSettings) -> FastAPI:
     app = FastAPI(title="usage", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(ready_router(engine))
+    app.include_router(status_router(engine))
     app.include_router(usage_reports_router(SummarizeUsage(SqlUsageReports(engine))))
     app.include_router(usage_requests_router(ListRequests(SqlUsageRequests(engine))))
     app.include_router(trial_usage_router(ListTrialUsage(SqlTrialReports(engine))))

@@ -13,6 +13,7 @@ from codit_platform.http_client import ServiceClient, ServiceTokenProvider
 from codit_platform.log import configure_logging
 from codit_platform.problems import add_problem_handlers
 from codit_platform.ready import ready_router
+from codit_platform.status import status_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
@@ -31,7 +32,7 @@ from media_jobs_service.adapters.sql_stored_files import SqlStoredFiles
 from media_jobs_service.adapters.sql_upload_settings import SqlUploadSettings
 from media_jobs_service.adapters.sql_uploads import SqlUploads
 from media_jobs_service.adapters.storage_pool import StoragePool
-from media_jobs_service.adapters.tables import audit_logs
+from media_jobs_service.adapters.tables import audit_logs, outbox
 from media_jobs_service.api.admin_uploads import admin_uploads_router
 from media_jobs_service.api.estimates import estimates_router
 from media_jobs_service.api.files import files_router
@@ -176,6 +177,7 @@ def create_app(
     app = FastAPI(title="media-jobs", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(ready_router(engine))
+    app.include_router(status_router(engine, outbox=outbox))
     app.include_router(
         internal_jobs_router(
             create_job,

@@ -13,6 +13,7 @@ from codit_platform.http_client import ServiceClient, ServiceTokenProvider
 from codit_platform.log import configure_logging
 from codit_platform.problems import add_problem_handlers
 from codit_platform.ready import ready_router
+from codit_platform.status import status_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
@@ -26,7 +27,7 @@ from account_service.adapters.profiles import SqlProfileRepository
 from account_service.adapters.rejected_signups import SqlRejectedSignups
 from account_service.adapters.report_downloads import REPORT_DOWNLOADED, SqlReportDownloads
 from account_service.adapters.signup_settings import SqlSignupSettings
-from account_service.adapters.tables import audit_logs
+from account_service.adapters.tables import audit_logs, outbox
 from account_service.adapters.trial_settings import SqlTrialSettings
 from account_service.adapters.trial_tokens import SignedTrialTokens
 from account_service.adapters.trials import SqlTrialSessions
@@ -116,6 +117,7 @@ def create_app(
     profiles = SqlProfileRepository(engine)
     app.include_router(health_router)
     app.include_router(ready_router(engine))
+    app.include_router(status_router(engine, outbox=outbox))
     identities = KeycloakIdentityProvider(keycloak_admin)
     get_profile = GetProfile(profiles)
     consents = SqlConsentRepository(engine)
