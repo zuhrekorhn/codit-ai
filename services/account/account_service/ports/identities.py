@@ -53,12 +53,22 @@ class IdentityAccess(IdentityClosing, Protocol):
         ...
 
 
-class IdentityRemoval(IdentityClosing, Protocol):
-    """Hesabını silen kişinin kaydı."""
-
+class AdminRoleRemoval(Protocol):
     async def remove_admin_role(self, subject: str) -> None:
         """Kişi yöneticiyse yetkisini alır, değilse bir şey yapmaz. Kuralları close ile aynı."""
         ...
+
+
+class IdentityDemotion(AdminRoleRemoval, Protocol):
+    """Yetkisi kaldırılan yöneticinin kaydı. Site üyeliği sürer."""
+
+    async def end_sessions(self, subject: str) -> None:
+        """Açık oturumları kapatır, kişi yeniden girebilir. Kuralları close ile aynı."""
+        ...
+
+
+class IdentityRemoval(IdentityClosing, AdminRoleRemoval, Protocol):
+    """Hesabını silen kişinin kaydı."""
 
     async def erase(self, subject: str) -> None:
         """Kişinin kaydını kalıcı olarak siler. Kuralları close ile aynıdır."""

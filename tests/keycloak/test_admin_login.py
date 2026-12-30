@@ -408,6 +408,29 @@ def test_hesabini_silen_yoneticinin_rolu_alinir(server: Server) -> None:
     assert _admins(server) == [ADMIN]
 
 
+def test_yetkisi_kaldirilan_yoneticinin_panel_oturumu_kapanir(server: Server) -> None:
+    user_id = server.user_id(MEMBER)
+    role = server.admin.call("GET", "/roles/admin")
+    server.admin.call("POST", f"/users/{user_id}/role-mappings/realm", [role])
+    panel = _enter_password(server, "codit-admin", MEMBER)
+    panel.submit(totp=phone_code(panel.phone_secret), userLabel="telefonum")
+    tokens = panel.tokens()
+    assert "admin" in claims_of(tokens["access_token"])["roles"]
+
+    async def demote() -> None:
+        async with open_identity_provider(server.url, CLIENT_SECRET) as identities:
+            await identities.remove_admin_role(user_id)
+            await identities.end_sessions(user_id)
+
+    asyncio.run(demote())
+
+    with pytest.raises(httpx2.HTTPStatusError):
+        panel.refresh(tokens["refresh_token"])
+    # Site üyeliği sürer.
+    site = _enter_password(server, "codit-web", MEMBER)
+    assert claims_of(site.tokens()["access_token"])["roles"] == ["user"]
+
+
 # Güncelleme betiği ve yerel betikler
 
 

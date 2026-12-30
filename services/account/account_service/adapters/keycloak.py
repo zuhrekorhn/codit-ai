@@ -103,6 +103,12 @@ class KeycloakIdentityProvider:
         except ServiceUnavailableError as error:
             raise IdentityProviderUnavailableError from error
 
+    async def end_sessions(self, subject: str) -> None:
+        try:
+            await self._request("POST", f"{_user_path(subject)}/logout", missing_ok=True)
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+
     async def remove_admin_role(self, subject: str) -> None:
         path = f"{_user_path(subject)}/role-mappings/realm"
         try:

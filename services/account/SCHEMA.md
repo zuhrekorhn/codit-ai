@@ -264,7 +264,7 @@ Worker son denemeden 7 gün sonra kişiye yeniden bakıyor. Kişi bu arada üye 
 
 ### `tbl_audit_logs` — yönetici işlemleri
 
-Bir yönetici üyeyi engelleyince, engelini kaldırınca ya da bir ayarı değiştirince, değişiklikle aynı transaction'da buraya bir satır yazılır. Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Satırda üyenin adı ve e-postası yoktur, yalnızca kimliği vardır. Ayar değişikliğinde eski ve yeni değerler de yazılır.
+Bir yönetici üyeyi engelleyince, engelini kaldırınca ya da bir ayarı değiştirince, değişiklikle aynı transaction'da buraya bir satır yazılır. Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Satırda üyenin adı ve e-postası yoktur, yalnızca kimliği vardır. Ayar değişikliğinde eski ve yeni değerler de yazılır. Yönetici yetkisinin kaldırılması Keycloak'ta yapıldığı için aynı transaction'a giremez. Onun satırı Keycloak'a yazmadan önce eklenir, işlem yarıda kalırsa ikinci bir satır bunu söyler.
 
 ### `tbl_outbox` — giden olaylar
 

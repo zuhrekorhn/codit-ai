@@ -21,3 +21,9 @@ class SqlAdminLock:
         async with self._engine.begin() as connection:
             await connection.execute(select(func.pg_advisory_xact_lock(ADMIN_LOCK)))
             yield
+
+    @asynccontextmanager
+    async def try_hold(self) -> AsyncIterator[bool]:
+        async with self._engine.begin() as connection:
+            taken = await connection.scalar(select(func.pg_try_advisory_xact_lock(ADMIN_LOCK)))
+            yield bool(taken)
