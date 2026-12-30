@@ -124,6 +124,10 @@ jobs:
             -e ACCOUNT_URL=http://127.0.0.1:1 \
             -e BILLING_URL=http://127.0.0.1:1 \
             -e MEDIA_JOBS_URL=http://127.0.0.1:1 \
+            -e CHAT_URL=http://127.0.0.1:1 \
+            -e USAGE_URL=http://127.0.0.1:1 \
+            -e RABBITMQ_METRICS_URL=http://127.0.0.1:1 \
+            -e KEYCLOAK_HEALTH_URL=http://127.0.0.1:1 \
             codit-${{ matrix.service }}:ci
           for i in $(seq 1 20); do
             curl -fsS http://127.0.0.1:8000/health && exit 0

@@ -1,6 +1,6 @@
 # usage servisi
 
-Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Yöneticinin panelden yaptığı denemeleri ("Dene") de kaydediyor (#406, #407). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). API'de panelin okuyacağı beş uç var: harcama özeti (`GET /v1/admin/usage/summary`, #430), istek kayıtları (`GET /v1/admin/usage/requests`, #431), cevap süreleri (`GET /v1/admin/usage/performance`, #335), kullanıcıya göre kullanım (`GET /v1/admin/usage/workspaces`, #335) ve sağlayıcı anahtarlarının harcaması (`GET /v1/admin/usage/keys`, #908). Hepsini yalnızca admin çağırabilir.
+Durum: `usage-worker` mesaj olaylarını dinliyor ve her cevabın kullanımını kaydediyor (#110). Yöneticinin panelden yaptığı denemeleri ("Dene") de kaydediyor (#406, #407). Hesap silinince o hesabın kayıtlarını isimsiz yapıyor (#197). Panelin Sistem sağlığı sayfası için bütün servislerin, RabbitMQ'nun, LiteLLM'in ve Keycloak'ın durumunu topluyor (#341). API'de panelin okuyacağı beş rapor var: harcama özeti (`GET /v1/admin/usage/summary`, #430), istek kayıtları (`GET /v1/admin/usage/requests`, #431), cevap süreleri (`GET /v1/admin/usage/performance`, #335), kullanıcıya göre kullanım (`GET /v1/admin/usage/workspaces`, #335) ve sağlayıcı anahtarlarının harcaması (`GET /v1/admin/usage/keys`, #908). Hepsini yalnızca admin çağırabilir.
 
 ## Sorumluluk
 Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporlarını sunar. Mesaj içeriği görmez.
@@ -26,7 +26,7 @@ Kökte bir kez `uv sync --all-packages` çalıştırılır. Servis şu komutla a
 uv run uvicorn --factory usage_service.main:app_from_env --reload
 ```
 
-`.env`'de `USAGE_DATABASE_URL`, `KEYCLOAK_URL` ve `KEYCLOAK_ISSUER` olmalı, örnekleri `.env.example`'da. Keycloak adresleri yöneticinin token'ını doğrulamak için gerekli. Worker ve migration bu iki ayarı istemez. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor.
+`.env`'de `USAGE_DATABASE_URL`, `KEYCLOAK_URL`, `KEYCLOAK_ISSUER` ve sistem sağlığı için sorulan parçaların adresleri olmalı, örnekleri `.env.example`'da. Keycloak adresleri yöneticinin token'ını doğrulamak için gerekli. Worker ve migration Keycloak'ın ve parçaların adreslerini istemez. Windows'ta `--reload` gerekli. O olmadan uvicorn, psycopg'nin desteklemediği bir olay döngüsü açıyor.
 
 Sonra `http://127.0.0.1:8000/health` adresi `{"status": "ok"}` döner. `/ready` adresi veritabanına ulaşılıp ulaşılmadığını söyler, ulaşılamıyorsa `503` döner. Testler kökte `uv run pytest` ile çalışır.
 
@@ -70,6 +70,15 @@ SQL'i `adapters/workspace_reports.py` dosyasında, denemeleri `tests/test_worksp
 - Bir ölçümün isteklerini tek tek görmek için istek kayıtlarına `run_name` verilir.
 
 SQL'i `adapters/trial_reports.py` dosyasında. `tests/test_trial_usage_api.py` toplamın özetle aynı olduğunu da dener.
+
+## Sistem sağlığı
+
+`GET /v1/admin/usage/system-health` panelin Sistem sağlığı sayfası içindir (#341). Öteki uçlardan farkı, kayıtlardan okumaması. Nedenleri [ADR 0023](../../docs/adr/0023-sistem-sagligi.md) belgesinde.
+
+- İstek gelince altı servisin `/status` ucuna, RabbitMQ'ya, LiteLLM'e ve Keycloak'a aynı anda sorar. Cevabı saklamaz.
+- Her soru en fazla 4 saniye sürer ve tekrar denenmez. Bir parça cevap vermese de uç `200` döner.
+- Durumu çıkaran kurallar `domain/system_health.py` dosyasında, soruları soran kod `adapters/system_probes.py` dosyasında.
+- Cevap vermeyen parça log'a `system_health.not_healthy` ya da `http_client.attempt_failed` olarak yazılır.
 
 ## İstek kayıtları
 

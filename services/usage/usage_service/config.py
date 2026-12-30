@@ -1,7 +1,7 @@
 """usage servisinin ayarları."""
 
 from codit_platform.config import KeycloakSettings, PlatformSettings
-from pydantic import Field, SecretStr
+from pydantic import AnyHttpUrl, Field, SecretStr
 
 
 class UsageSettings(PlatformSettings):
@@ -15,6 +15,18 @@ class UsageSettings(PlatformSettings):
 
 class UsageApiSettings(UsageSettings, KeycloakSettings):
     """API'nin ayarları. Yöneticinin token'ı Keycloak'ın anahtarlarıyla doğrulanır."""
+
+    # Sistem sağlığı ucunun durumunu sorduğu parçalar (ADR 0023).
+    account_url: AnyHttpUrl
+    chat_url: AnyHttpUrl
+    model_url: AnyHttpUrl
+    billing_url: AnyHttpUrl
+    usage_url: AnyHttpUrl
+    media_jobs_url: AnyHttpUrl
+    litellm_url: AnyHttpUrl
+    # RabbitMQ'nun parola istemeyen ölçüm portu ve Keycloak'ın sağlık portu.
+    rabbitmq_metrics_url: AnyHttpUrl
+    keycloak_health_url: AnyHttpUrl
 
 
 class UsageWorkerSettings(UsageSettings):
