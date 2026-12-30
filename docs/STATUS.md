@@ -523,6 +523,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Yöneticiler sayfasına ekleme, yetki kaldırma ve telefon sıfırlama düğmelerini koydum (#1077, PR #1088). Her biri önce onay istiyor. İşlem geçmişinde artık yöneticinin adı yazıyor ve yönetici işlemleri Türkçe görünüyor. Ekranı sahte bir servisle tarayıcıda denedim. Bununla #305'in yedi PR'ı da bitti ve işi kapattım.
 - Günlük harcama sınırları o arada değiştiyse artık üstlerine yazılmıyor (#1079, PR #1089). Uç 409 `spending_limits_changed` dönüyor, panel de kutulara yeni değerleri getiriyor. Gerçek PostgreSQL'e aynı anda sekiz değişiklik gönderdim, yalnızca biri geçti.
 - İşlem geçmişi artık yöneticiye göre süzülüyor (#1078, PR #1090). Beş servisin ucu `actor_user_id` alıyor. Seçilen yönetici öbür sekmelere geçince de kalıyor. Yetkisi kaldırılmış bir yönetici, kaydının göründüğü sayfadan seçilebiliyor. Süzgeci yerelde beş gerçek serviste denedim.
+- Kullanıcı raporunu kimin, ne zaman ve hangi tarih aralığıyla indirdiği artık işlem geçmişine yazılıyor (#1080, PR #1091). Kayıt dosyadan önce yazılıyor, yazılamazsa rapor inmiyor. Başka bir siteden gelen bağlantı rapor indiremiyor. Kaydı yazan ucu yerelde gerçek serviste denedim, indirme düğmesini gerçek girişle tarayıcıda denemedim.
 
 ## Sıradaki adım
 
@@ -530,14 +531,14 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ### Şimdi yapabileceğim işler
 
-Yöneticiler sayfası (#305) bitti. Ondan ayırdığım iki küçük iş de bitti (#1078, #1079). Sırada kullanıcı raporu indirme kaydı (#1080) var, sonra Sistem sağlığı sayfası (#341) geliyor. Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
+Yöneticiler sayfası (#305) bitti. Ondan ayırdığım üç küçük iş de bitti (#1078, #1079, #1080). Sırada Sistem sağlığı sayfası (#341) var. Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
 
 Sunucudan önce yerelde yapacaklarım şu sırayla:
 
 1. **İçerik denetimi (#368).** Yazacağım kod bitti. Kontrol servisini ölçtüm, planı incelettim, altı PR'a böldüm. Soru seti, ölçüm çalıştırıcısı, ayarların tabloları, okuma ve değiştirme uçları, denetim kararını veren uç, engellenen isteğin kaydı, kullanıcının gördüğü metinler, metin yolu ve yüklenen görselin denetimi bitti. Plan dışında bir PR daha girdi: görsel kanalında şiddet eşlemesinin düzeltilmesi. Panel tarafı da bitti: ayarlar sayfası, engellenen istekler listesi ve İşlem geçmişindeki kayıt. Görsel eşiklerini şimdilik ölçmüyorum, bugünkü değerlerle kalıyorlar. Engel kayıtlarının saklama süresi avukatın cevabını (#19), itiraz adresi de alan adını bekliyor.
 2. **Üyelik ve misafir sınırlarını panelden ayarlamak (#997).** Bitti. İlk satıştan önce bir üyenin günlük payını panelden %25'e indireceğim (#966).
 3. **Yöneticiler için iki adımlı giriş (#306).** Bitti. Panel internete açılmadan önce her yönetici telefonunu tanıtmış olacak ve en az iki yönetici olacak (#998).
-4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de yerelde yazılabildiği için öne aldım. #305 bitti. İşlem geçmişini yöneticiye göre süzmeyi (#1078) ve günlük sınırlarda aynı anda yapılan değişikliği (#1079) ayrı iş yaptım. Kullanıcı raporunu kimin indirdiğini kaydetmeden (#1080) gerçek bir ikinci yönetici eklemeyeceğim.
+4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de yerelde yazılabildiği için öne aldım. #305 bitti. İşlem geçmişini yöneticiye göre süzmeyi (#1078) ve günlük sınırlarda aynı anda yapılan değişikliği (#1079) ayrı iş yaptım. Kullanıcı raporunu kimin indirdiği de artık kaydediliyor (#1080), yani gerçek bir ikinci yönetici ekleyebilirim.
 5. **Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369).**
 6. **Sunucu hazırlığı (#998).** Canlı ayarlar, yedekleme betiği, kurulum ve devir belgesi. **Bu bitince sistem teslim edilebilir olacak.**
 7. **Abonelik ve ödeme tabloları (#359), planlar (#324) ve ödeme ekranları (#361).** Sahte bir ödeme sayfasıyla deneyeceğim.
