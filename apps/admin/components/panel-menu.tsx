@@ -10,6 +10,7 @@ import {
   Flag,
   FlaskConical,
   Gauge,
+  HeartPulse,
   History,
   LayoutDashboard,
   type LucideIcon,
@@ -46,7 +47,8 @@ export type PageHref =
   | "/sikayetler"
   | "/istekler"
   | "/islemler"
-  | "/yoneticiler";
+  | "/yoneticiler"
+  | "/sistem-sagligi";
 
 type Page = { href: PageHref; name: string; icon: LucideIcon };
 
@@ -82,6 +84,7 @@ const GROUPS: { title: string; pages: Page[] }[] = [
   {
     title: "Sistem yönetimi",
     pages: [
+      { href: "/sistem-sagligi", name: "Sistem sağlığı", icon: HeartPulse },
       { href: "/denetim", name: "İçerik denetimi", icon: ShieldAlert },
       { href: "/sikayetler", name: "Şikâyetler", icon: Flag },
       { href: "/istekler", name: "API istek kayıtları", icon: Activity },
