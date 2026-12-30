@@ -1,6 +1,7 @@
 """Giden kutusunun (tbl_outbox) ölçümleri: kaç olay bekliyor, en eskisi ne kadar gecikti?"""
 
 import asyncio
+from dataclasses import dataclass
 
 from sqlalchemy import Table, case, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -27,13 +28,15 @@ _delay = LatestGauge(
 )
 
 
-async def read_outbox(
-    engine: AsyncEngine,
-    table: Table,
-    *,
-    events: LatestGauge = _events,
-    delay: LatestGauge = _delay,
-) -> None:
+@dataclass(frozen=True)
+class OutboxCounts:
+    waiting: int
+    held: int
+    oldest_delay_seconds: float
+
+
+async def count_outbox(engine: AsyncEngine, table: Table) -> OutboxCounts:
+    """Ölçümler de GET /status ucu da kutuyu bununla sayar."""
     columns = table.c
     # Hiç denenmemiş olayın zamanı gelmediyse onu servis bekletiyordur, ör. chat harcamayı öğrenene
     # kadar. Denenmiş olay ise gidemediği için bekler.
@@ -47,9 +50,20 @@ async def read_outbox(
     ).where(columns.published_at.is_(None))
     async with engine.connect() as connection:
         waiting, held_count, seconds = (await connection.execute(query)).one()
-    events.set(waiting, {"state": "waiting"})
-    events.set(held_count, {"state": "held"})
-    delay.set(float(seconds))
+    return OutboxCounts(waiting, held_count, float(seconds))
+
+
+async def read_outbox(
+    engine: AsyncEngine,
+    table: Table,
+    *,
+    events: LatestGauge = _events,
+    delay: LatestGauge = _delay,
+) -> None:
+    counts = await count_outbox(engine, table)
+    events.set(counts.waiting, {"state": "waiting"})
+    events.set(counts.held, {"state": "held"})
+    delay.set(counts.oldest_delay_seconds)
 
 
 async def run_outbox_gauges(engine: AsyncEngine, table: Table, stop: asyncio.Event) -> None:

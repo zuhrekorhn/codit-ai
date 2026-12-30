@@ -87,7 +87,7 @@ def test_dis_uc_kendi_servisine_gider(path: str, service: str) -> None:
     assert _matching_services(path) == expected
 
 
-@pytest.mark.parametrize("path", [*INTERNAL, "/health", "/ready", "/internal/yeni-uc"])
+@pytest.mark.parametrize("path", [*INTERNAL, "/health", "/ready", "/status", "/internal/yeni-uc"])
 def test_ic_uclar_disariya_acilmaz(path: str) -> None:
     assert _matching_services(path) == []
 

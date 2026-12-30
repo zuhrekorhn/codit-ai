@@ -36,7 +36,7 @@ from codit_platform.log import RedactSensitiveFields
 
 # Docker ve Traefik /health'e sık sık bakar, /ready de bir kontrol ucudur. Bunlar izlenseydi
 # izler dolardı.
-_EXCLUDED_URLS = "/health,/ready"
+_EXCLUDED_URLS = "/health,/ready,/status"
 
 # Göndericinin kendi kullandığı logger'lar. İzleme kapalıyken gönderici "gönderemedim"
 # diye uyarı yazar. Bu uyarılar OTLP ile gönderilmeye çalışılsaydı her başarısız

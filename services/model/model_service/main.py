@@ -12,6 +12,7 @@ from codit_platform.http_client import ServiceClient
 from codit_platform.log import configure_logging
 from codit_platform.problems import add_problem_handlers
 from codit_platform.ready import ready_router
+from codit_platform.status import status_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
@@ -43,7 +44,7 @@ from model_service.adapters.provider_key_history import SqlProviderKeyHistory
 from model_service.adapters.provider_key_names import SqlProviderKeyNames
 from model_service.adapters.spendings import RedisSpendings
 from model_service.adapters.system_prompts import SqlLivePrompt
-from model_service.adapters.tables import audit_logs
+from model_service.adapters.tables import audit_logs, outbox
 from model_service.adapters.thinking_counts import SqlThinkingCounts
 from model_service.adapters.try_events import SqlRouteEvents, SqlSummaryEvents, SqlTryEvents
 from model_service.api.admin_eval_comparisons import admin_eval_comparisons_router
@@ -195,6 +196,9 @@ def create_app(
     app = FastAPI(title="model", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(ready_router(engine, redis_url=settings.redis_url.get_secret_value()))
+    app.include_router(
+        status_router(engine, redis_url=settings.redis_url.get_secret_value(), outbox=outbox)
+    )
     live_prompt = SqlLivePrompt(engine)
     app.include_router(estimate_router(EstimateCompletion(catalog, live_prompt)))
     app.include_router(

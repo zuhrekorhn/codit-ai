@@ -20,7 +20,7 @@ from service_apps import APPS
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts" / "openapi"
 # Altyapı uçları, sözleşmelerde yer almaz.
-NOT_IN_CONTRACT = {"/health", "/ready"}
+NOT_IN_CONTRACT = {"/health", "/ready", "/status"}
 METHODS = {"get", "post", "put", "patch", "delete"}
 
 # Sözleşmesi yazılmış ama kodu henüz olmayan servisler. Sözleşme koddan önce gelir. Servisin

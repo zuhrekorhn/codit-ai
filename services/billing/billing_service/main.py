@@ -11,6 +11,7 @@ from codit_platform.http_client import ServiceClient
 from codit_platform.log import configure_logging
 from codit_platform.problems import add_problem_handlers
 from codit_platform.ready import ready_router
+from codit_platform.status import status_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
@@ -57,6 +58,7 @@ def create_app(settings: BillingApiSettings) -> FastAPI:
     app = FastAPI(title="billing", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(ready_router(engine))
+    app.include_router(status_router(engine))
     credit_rate = SqlCreditRateSettings(engine)
     view_credits = ViewCredits(SqlCreditLedger(engine), credit_rate)
     app.include_router(credits_router(view_credits))
