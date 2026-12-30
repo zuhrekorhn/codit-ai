@@ -33,6 +33,7 @@ export const ACCOUNT_TOPICS = [
   { key: "uyeler", name: "Üyeler", value: "users" },
   { key: "yoneticiler", name: "Yöneticiler", value: "admins" },
   { key: "ayarlar", name: "Ayarlar", value: "settings" },
+  { key: "raporlar", name: "Rapor indirme", value: "reports" },
 ] as const;
 
 export const CHAT_TOPICS = [

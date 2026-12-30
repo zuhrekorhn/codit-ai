@@ -37,7 +37,7 @@ import {
 import { loadModels } from "@/lib/models";
 
 const TITLE = "İşlem geçmişi";
-const DESCRIPTION = "Panelden yapılan değişiklikler. Bu kayıtlar değiştirilemez ve silinemez.";
+const DESCRIPTION = "Panelde yapılan işlemler. Bu kayıtlar değiştirilemez ve silinemez.";
 const HREF = "/islemler";
 
 // Adreste sekme yoksa ya da tanınmıyorsa ilki açılır.

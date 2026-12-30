@@ -10,7 +10,7 @@ import { CAPABILITIES, isKnownCapability } from "./model-form";
 import { type ImageOption, optionText } from "./image-options";
 import { effortText, KIND_TEXT, NO_EFFORT, PROVIDER_TEXT, STATUS_TEXT } from "./model-text";
 import { priceText, usdText } from "./price-text";
-import { timeText } from "./time-text";
+import { dayText, timeText } from "./time-text";
 
 const TOPIC_UPDATED = "moderation_topic.updated";
 
@@ -43,6 +43,7 @@ const ACTIONS: Record<string, string> = {
   "user.admin_change_failed": "Yönetici işlemi tamamlanamadı",
   "trial_settings.updated": "Misafir ayarı değişti",
   "signup_settings.updated": "Üyelik ayarı değişti",
+  "user_report.downloaded": "Kullanıcı raporu indirildi",
   "report.reviewed": "Şikâyete bakıldı",
   "guest_settings.updated": "Misafirin mesaj sınırı değişti",
   "upload_settings.updated": "Saatlik yükleme sınırı değişti",
@@ -188,6 +189,8 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
   },
   change: { label: "İşlem", format: (name: string) => ADMIN_CHANGES[name] ?? name },
   outcome: { label: "Sonuç", format: (name: string) => ADMIN_OUTCOMES[name] ?? name },
+  from: { label: "İlk gün", format: dayText },
+  to: { label: "Son gün", format: dayText },
   max_cost: { label: "Üst sınır", format: usdText },
   decision_count: { label: "Karar sayısı", format: asWritten },
 };

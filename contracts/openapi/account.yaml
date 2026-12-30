@@ -405,7 +405,7 @@ paths:
     get:
       operationId: adminListAccountAuditLogs
       summary: Bu servisteki admin işlemlerinin kaydı (admin)
-      description: En yeni işlem üstte. Üyeleri engelleme, engeli kaldırma, yönetici işlemleri ve ayar değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
+      description: En yeni işlem üstte. Üyeleri engelleme, engeli kaldırma, yönetici işlemleri, ayar değişiklikleri ve kullanıcı raporu indirmeleri burada görünür (ADR 0008). Bu uç yalnızca okur.
       security: [{ userBearer: [] }]
       parameters:
         - $ref: "common.yaml#/components/parameters/Limit"
@@ -416,8 +416,8 @@ paths:
         - name: topic
           in: query
           required: false
-          description: users üyelerle, admins yöneticilerle ilgili işlemler, settings ayar değişiklikleridir.
-          schema: { type: string, enum: [users, admins, settings] }
+          description: users üyelerle, admins yöneticilerle ilgili işlemler, settings ayar değişiklikleri, reports kullanıcı raporu indirmeleridir.
+          schema: { type: string, enum: [users, admins, settings, reports] }
       responses:
         "200":
           description: Sayfa.
@@ -562,6 +562,24 @@ paths:
         "200":
           description: Bulunan alanlar.
           content: { application/json: { schema: { $ref: "#/components/schemas/AdminWorkspaceList" } } }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/account/report-downloads:
+    post:
+      operationId: adminRecordReportDownload
+      summary: Kullanıcı raporunun indirildiğini işlem geçmişine yazar (admin)
+      description: >
+        Yalnızca admin. Raporda üyelerin adı vardır ve dosya panelin dışına çıkar. Panel bu
+        ucu dosyayı vermeden hemen önce çağırır. 204 almazsa dosyayı vermez (ADR 0008).
+        Her çağrı ayrı bir satır yazar, çünkü her indirme ayrı bir dosyadır.
+      security: [{ userBearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ReportDownload" } } }
+      responses:
+        "204": { description: Kayıt yazıldı. }
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
@@ -880,6 +898,13 @@ components:
             Tam eşleşir, alt alan adı ayrıca yazılır. open_to domains ise en az bir tane olmalıdır,
             yoksa 422 döner. open_to everyone iken liste saklanır ama kullanılmaz.
           items: { type: string, maxLength: 253, examples: [codit.com] }
+    ReportDownload:
+      type: object
+      description: Raporun gün aralığı. Günler Türkiye saatine göredir ve ikisi de dahildir.
+      required: [from, to]
+      properties:
+        from: { type: string, format: date, description: to gününden sonra olamaz. }
+        to: { type: string, format: date }
     TrialSettings:
       type: object
       required: [is_open, messages_per_device, messages_per_ip, daily_cap]

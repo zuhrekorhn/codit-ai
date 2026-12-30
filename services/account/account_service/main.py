@@ -24,6 +24,7 @@ from account_service.adapters.deletions import SqlAccountDeletions
 from account_service.adapters.keycloak import CLIENT_ID, KeycloakIdentityProvider
 from account_service.adapters.profiles import SqlProfileRepository
 from account_service.adapters.rejected_signups import SqlRejectedSignups
+from account_service.adapters.report_downloads import REPORT_DOWNLOADED, SqlReportDownloads
 from account_service.adapters.signup_settings import SqlSignupSettings
 from account_service.adapters.tables import audit_logs
 from account_service.adapters.trial_settings import SqlTrialSettings
@@ -38,6 +39,7 @@ from account_service.api.admin_blocks import admin_blocks_router
 from account_service.api.admin_users import admin_users_router
 from account_service.api.consents import consents_router
 from account_service.api.me import me_router
+from account_service.api.report_downloads import report_downloads_router
 from account_service.api.signup_options import signup_options_router
 from account_service.api.signup_settings import signup_settings_router
 from account_service.api.trial_settings import trial_settings_router
@@ -66,6 +68,7 @@ AUDIT_TOPICS = {
     "users": ("user.blocked", "user.unblocked"),
     "admins": (*AdminChange, CHANGE_FAILED),
     "settings": ("trial_settings.updated", "signup_settings.updated"),
+    "reports": (REPORT_DOWNLOADED,),
 }
 
 
@@ -168,6 +171,7 @@ def create_app(
         )
     )
     trial_settings = SqlTrialSettings(engine)
+    app.include_router(report_downloads_router(SqlReportDownloads(engine)))
     app.include_router(trial_settings_router(trial_settings))
     app.include_router(signup_options_router(trial_settings, signup_settings))
     open_trial = OpenTrial(
