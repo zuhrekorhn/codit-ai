@@ -4,7 +4,15 @@ işlenir."""
 import logging
 import uuid
 
-from account_service.domain.block import Actor, BlockReason, BlockState, SelfBlockError
+from account_service.application.current_admins import CurrentAdmins
+from account_service.domain.block import (
+    Actor,
+    ActorNotAdminError,
+    BlockReason,
+    BlockState,
+    SelfBlockError,
+    UserIsAdminError,
+)
 from account_service.ports.blocks import UserBlocks
 from account_service.ports.identities import IdentityAccess, IdentityProviderUnavailableError
 
@@ -43,9 +51,12 @@ class ApplyBlocks:
 
 
 class BlockUser:
-    def __init__(self, blocks: UserBlocks, apply_blocks: ApplyBlocks) -> None:
+    def __init__(
+        self, blocks: UserBlocks, apply_blocks: ApplyBlocks, current_admins: CurrentAdmins
+    ) -> None:
         self._blocks = blocks
         self._apply_blocks = apply_blocks
+        self._current_admins = current_admins
 
     async def block(self, actor: Actor, user_id: uuid.UUID, reason: BlockReason) -> BlockState:
         return await self._change(actor, user_id, reason)
@@ -58,6 +69,19 @@ class BlockUser:
     ) -> BlockState:
         if user_id == actor.user_id:
             raise SelfBlockError
+        await self._check_admins(actor, user_id, is_block=reason is not None)
         await self._blocks.change(actor, user_id, reason)
         await self._apply_blocks.apply(user_id)
         return await self._blocks.state(user_id)
+
+    async def _check_admins(self, actor: Actor, user_id: uuid.UUID, *, is_block: bool) -> None:
+        admins = await self._current_admins()
+        if admins is None:
+            # Kötüye kullanımı durdurmak Keycloak'ın düzelmesini beklemez (ADR 0012).
+            logger.warning("account.block_admins_unknown", extra={"user_id": str(user_id)})
+            return
+        found = {admin.user_id for admin in admins}
+        if actor.user_id not in found:
+            raise ActorNotAdminError
+        if is_block and user_id in found:
+            raise UserIsAdminError

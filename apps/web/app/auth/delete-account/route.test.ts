@@ -115,6 +115,14 @@ test("silinemezse kullanıcı girişini kaybetmez ve ekrana hatayla döner", asy
   expect(response.headers.getSetCookie()).toEqual([]);
 });
 
+test("panelin son yöneticisi nedenini okuyacağı ekrana döner, girişi durur", async () => {
+  servers.me = [problem(409, "last_admin")];
+  const response = await submit();
+
+  expect(response.headers.get("location")).toBe(`${WEB}/hesap/sil?silme=son-yonetici`);
+  expect(response.headers.getSetCookie()).toEqual([]);
+});
+
 test("başka bir siteden gelen istek hesabı silmez", async () => {
   const response = await submit({ origin: "https://kotu.example" });
 

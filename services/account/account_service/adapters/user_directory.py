@@ -91,8 +91,15 @@ class KeycloakUserDirectory:
 
     async def admins(self) -> Sequence[DirectoryAdmin]:
         async with self._in_time():
-            found = await self._read(f"/roles/admin/users?max={MAX_ADMINS}")
+            found = await self._role_holders()
             return await asyncio.gather(*(self._admin(user) for user in found))
+
+    async def admin_subjects(self) -> Mapping[str, bool]:
+        async with self._in_time():
+            return {user["id"]: user["enabled"] for user in await self._role_holders()}
+
+    async def _role_holders(self) -> list[dict[str, Any]]:
+        return await self._read(f"/roles/admin/users?max={MAX_ADMINS}")
 
     async def _admin(self, user: dict[str, Any]) -> DirectoryAdmin:
         credentials = await self._read(f"/users/{user['id']}/credentials")

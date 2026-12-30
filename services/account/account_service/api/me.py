@@ -16,6 +16,7 @@ from account_service.application.delete_account import DeleteAccount
 from account_service.application.get_profile import GetProfile
 from account_service.application.open_profile import OpenProfile
 from account_service.domain.consent import ConsentState, ConsentType
+from account_service.domain.current_admin import LastAdminError
 from account_service.domain.deletion import ReauthenticationRequiredError
 from account_service.domain.profile import (
     AccountDeletedError,
@@ -119,6 +120,8 @@ def me_router(
             found = await delete_account(person.subject, person.authenticated_at)
         except ReauthenticationRequiredError:
             raise ProblemError(401, "reauth_required") from None
+        except LastAdminError:
+            raise ProblemError(409, "last_admin") from None
         if not found:
             raise ProblemError(401, "profile_required")
         return Response(status_code=status.HTTP_202_ACCEPTED)

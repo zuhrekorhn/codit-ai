@@ -11,6 +11,7 @@ on:
       - "compose.yaml"
       - "infra/keycloak/**"
       - "scripts/keycloak_admin.py"
+      - "services/account/account_service/adapters/keycloak.py"
       - "tests/keycloak/**"
       - "tests/support/keycloak_server.py"
       - "tests/support/login_browser.py"

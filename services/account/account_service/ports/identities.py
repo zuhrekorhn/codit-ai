@@ -56,6 +56,10 @@ class IdentityAccess(IdentityClosing, Protocol):
 class IdentityRemoval(IdentityClosing, Protocol):
     """Hesabını silen kişinin kaydı."""
 
+    async def remove_admin_role(self, subject: str) -> None:
+        """Kişi yöneticiyse yetkisini alır, değilse bir şey yapmaz. Kuralları close ile aynı."""
+        ...
+
     async def erase(self, subject: str) -> None:
         """Kişinin kaydını kalıcı olarak siler. Kuralları close ile aynıdır."""
         ...

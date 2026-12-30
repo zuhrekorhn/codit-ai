@@ -16,6 +16,7 @@ export default async function Page({ searchParams }: PageProps<"/hesap/sil">) {
 
   let notice: Notice = null;
   if (silme === "hata") notice = "delete_failed";
+  else if (silme === "son-yonetici") notice = "last_admin";
   else if (giris === "hata") notice = "login_failed";
   else if (giris === "tamam") notice = "verified";
   return <DeleteAccount name={visitor.name} notice={notice} />;

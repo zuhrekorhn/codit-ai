@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 # Servis adından farklı, çünkü Keycloak her realm'de "account" adlı bir istemciyi kendisi açar.
 CLIENT_ID = "account-service"
+ADMIN_ROLE = "admin"
 _USERS = "/admin/realms/codit/users"
 
 # Keycloak güncellemede bu alanları da ister, yoksa isteği reddeder. "enabled" bilerek yok:
@@ -102,6 +103,19 @@ class KeycloakIdentityProvider:
         except ServiceUnavailableError as error:
             raise IdentityProviderUnavailableError from error
 
+    async def remove_admin_role(self, subject: str) -> None:
+        path = f"{_user_path(subject)}/role-mappings/realm"
+        try:
+            found = await self._request("GET", path, missing_ok=True)
+            if found.status_code == 404:
+                return
+            # Keycloak rolü adıyla değil, kendi kaydındaki haliyle ister.
+            admin = [role for role in found.json() if role["name"] == ADMIN_ROLE]
+            if admin:
+                await self._request("DELETE", path, admin, missing_ok=True)
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+
     async def erase(self, subject: str) -> None:
         try:
             await self._request("DELETE", _user_path(subject), missing_ok=True)
@@ -152,7 +166,7 @@ class KeycloakIdentityProvider:
         self,
         method: str,
         path: str,
-        body: dict[str, object] | None = None,
+        body: dict[str, object] | list[dict[str, object]] | None = None,
         *,
         missing_ok: bool = False,
     ) -> httpx2.Response:
