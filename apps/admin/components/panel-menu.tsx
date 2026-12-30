@@ -18,6 +18,7 @@ import {
   Plug,
   ScrollText,
   ShieldAlert,
+  UserCog,
   Users,
   Waypoints,
 } from "lucide-react";
@@ -44,7 +45,8 @@ export type PageHref =
   | "/denetim"
   | "/sikayetler"
   | "/istekler"
-  | "/islemler";
+  | "/islemler"
+  | "/yoneticiler";
 
 type Page = { href: PageHref; name: string; icon: LucideIcon };
 
@@ -84,6 +86,7 @@ const GROUPS: { title: string; pages: Page[] }[] = [
       { href: "/sikayetler", name: "Şikâyetler", icon: Flag },
       { href: "/istekler", name: "API istek kayıtları", icon: Activity },
       { href: "/islemler", name: "İşlem geçmişi", icon: History },
+      { href: "/yoneticiler", name: "Yöneticiler", icon: UserCog },
     ],
   },
 ];

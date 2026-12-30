@@ -1,7 +1,7 @@
 """Panelin üye listesi PostgreSQL'den okunur (ports/user_list.py arayüzünün gerçek hali)."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from sqlalchemy import ColumnElement, Row, Select, and_, func, or_, select, tuple_
@@ -47,6 +47,12 @@ class SqlUserList:
         async with self._engine.connect() as connection:
             row = (await connection.execute(_listed().where(users.c.id == user_id))).one_or_none()
         return None if row is None else _user(row)
+
+    async def by_subjects(self, subjects: Sequence[str]) -> Mapping[str, ListedUser]:
+        query = _listed().where(users.c.keycloak_sub.in_(subjects))
+        async with self._engine.connect() as connection:
+            rows = (await connection.execute(query)).all()
+        return {row.keycloak_sub: _user(row) for row in rows}
 
     async def workspaces(self, ids: Sequence[uuid.UUID]) -> tuple[OwnedWorkspace, ...]:
         query = (

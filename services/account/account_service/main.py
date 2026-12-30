@@ -31,6 +31,7 @@ from account_service.adapters.turnstile import TURNSTILE_URL, TurnstileBotCheck
 from account_service.adapters.user_directory import KeycloakUserDirectory
 from account_service.adapters.user_list import SqlUserList
 from account_service.adapters.visitor_hash import HmacVisitorHasher
+from account_service.api.admin_admins import admin_admins_router
 from account_service.api.admin_blocks import admin_blocks_router
 from account_service.api.admin_users import admin_users_router
 from account_service.api.consents import consents_router
@@ -45,6 +46,7 @@ from account_service.application.check_signup import CheckSignup
 from account_service.application.consents import ImportSignupConsents, ListConsents, RecordConsents
 from account_service.application.delete_account import CloseIdentities, DeleteAccount
 from account_service.application.get_profile import GetProfile
+from account_service.application.list_admins import ListAdmins
 from account_service.application.open_profile import OpenProfile
 from account_service.application.open_trial import OpenTrial
 from account_service.application.use_trial import UseTrialMessage
@@ -126,7 +128,9 @@ def create_app(
     app.include_router(
         consents_router(get_profile, list_consents, RecordConsents(consents, policy, identities))
     )
-    app.include_router(admin_users_router(BrowseUsers(SqlUserList(engine), directory)))
+    user_list = SqlUserList(engine)
+    app.include_router(admin_users_router(BrowseUsers(user_list, directory)))
+    app.include_router(admin_admins_router(ListAdmins(directory, user_list)))
     blocks = SqlUserBlocks(engine)
     app.include_router(admin_blocks_router(BlockUser(blocks, ApplyBlocks(blocks, identities))))
     app.include_router(

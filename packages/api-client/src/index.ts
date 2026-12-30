@@ -35,6 +35,7 @@ export { creditsOf, millicreditsOf } from "./credits";
 // Arayüzün adıyla kullandığı account ve chat türleri.
 type AccountSchemas = AccountComponents["schemas"];
 export type ConsentType = AccountSchemas["ConsentType"];
+export type AdminAccount = AccountSchemas["AdminAccount"];
 export type AdminUser = AccountSchemas["AdminUser"];
 export type AdminUserBlock = AccountSchemas["AdminUserBlock"];
 export type AdminUserDetail = AccountSchemas["AdminUserDetail"];
