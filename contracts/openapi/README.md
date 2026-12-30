@@ -211,8 +211,13 @@ Bir servis başka bir servisi çağırdığında (ör. `chat` → `billing` reze
 - Her servis `GET /health` ucunu açar. Uç `200` ve `{"status": "ok"}` döner. Docker ve Traefik servisin ayakta olup olmadığını bu uçtan anlar.
 - Her servis `GET /ready` ucunu da açar. Bu uç servisin kendi veritabanına ve kullanıyorsa Redis'e ulaşıp ulaşmadığına bakar. Hepsine ulaşırsa `200` ve `{"status": "ok"}`, birine ulaşamazsa `503` ve `service_unavailable` döner. Hangisine ulaşamadığını cevaba değil log'a yazar.
 - `/ready` başka servislere bakmaz. Baksaydı tek bir servisin kapanması hepsini hazır değil gösterirdi.
+- Her servis `GET /status` ucunu da açar. Panelin Sistem sağlığı sayfası için `usage` onu okur ([ADR 0023](../../docs/adr/0023-sistem-sagligi.md)). Uç token istemez ve servis ayaktaysa hep `200` döner. Cevabında adres, sürüm ve hata metni yoktur. Alanları şunlardır:
+  - `database`: servis kendi veritabanına ulaşabiliyorsa `ok`, ulaşamıyorsa `unreachable`.
+  - `redis`: aynı iki değer. Servis Redis kullanmıyorsa `null`.
+  - `publishes_events`: servisin giden kutusu var mı?
+  - `outbox`: gönderilmeyi bekleyen olay sayısı (`waiting`), servisin bilerek beklettikleri (`held`) ve en eskisinin gecikmesi (`oldest_delay_seconds`). Kutu yoksa ya da okunamadıysa `null`.
 - Bu uçlar işletme içindir, iş API'sinin parçası değildir. Bu yüzden servislerin yaml dosyalarına yazılmaz ve sürüm öneki (`/v1/`) almaz. Traefik onları dışarıya açmaz.
-- Uçların kodu bütün servislerde aynıdır ve `libs/platform` içindedir (`codit_platform.health` ve `codit_platform.ready`).
+- Uçların kodu bütün servislerde aynıdır ve `libs/platform` içindedir (`codit_platform.health`, `codit_platform.ready` ve `codit_platform.status`).
 
 ### Sürümleme
 
