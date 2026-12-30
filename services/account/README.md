@@ -12,6 +12,8 @@ Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil 
 
 `GET /v1/admin/account/admins` panelin yöneticilerini listeliyor (#1073). Rol yalnızca Keycloak'ta durduğu için liste her istekte oradan okunuyor, bunun için `account-service` istemcisinin `view-realm` yetkisi var. Keycloak cevap vermezse eksik bir liste yerine `503` dönüyor.
 
+`DELETE /v1/admin/account/admins/{user_id}` bir yöneticinin yetkisini kaldırıyor ve oturumlarını kapatıyor, site üyeliği sürüyor (#1075). Kimse kendi yetkisini kaldıramıyor. Aynı anda yalnızca bir yönetici işlemi yürüyor, ikincisi beklemeden `409 admin_change_in_progress` alıyor. İşlem geçmişine Keycloak'a yazmadan önce kaydediyorum (ADR 0008). Keycloak hata verirse sonucu yeniden okuyorum. Yetki alınamadıysa ya da sonuç okunamadıysa ikinci bir satır (`user.admin_change_failed`) bunu söylüyor.
+
 `PUT /v1/admin/users/{user_id}/block` üyeyi engelliyor, `DELETE` engelini kaldırıyor (#974). Engellenen üye giriş yapamıyor ve açık oturumları kapanıyor, verileri ve kredisi yerinde kalıyor. Keycloak o an cevap vermezse engel kayıtlı kalıyor ve `account-worker` onu sonra işliyor. Yönetici engellenemiyor, önce yetkisinin kaldırılması gerekiyor. İsteği yapanın hâlâ yönetici olduğuna da token'dan değil Keycloak'tan bakıyorum (#1074). Keycloak cevap vermezse ikisine de bakamıyorum ve engel yine kaydediliyor. Kim, kimi, ne zaman ve hangi nedenle engelledi `GET /v1/admin/account/audit-logs` ucunda görünüyor.
 
 ## Sorumluluk

@@ -16,6 +16,7 @@ from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from account_service.adapters.admin_audit import CHANGE_FAILED, SqlAdminAudit
 from account_service.adapters.admin_lock import SqlAdminLock
 from account_service.adapters.blocks import SqlUserBlocks
 from account_service.adapters.consents import SqlConsentRepository
@@ -51,13 +52,16 @@ from account_service.application.get_profile import GetProfile
 from account_service.application.list_admins import ListAdmins
 from account_service.application.open_profile import OpenProfile
 from account_service.application.open_trial import OpenTrial
+from account_service.application.remove_admin import RemoveAdmin
 from account_service.application.use_trial import UseTrialMessage
 from account_service.config import AccountApiSettings
+from account_service.domain.admin_change import AdminChange
 from account_service.domain.consent import ConsentPolicy
 
 # İşlem geçmişinin konuları (contracts/openapi/account.yaml).
 AUDIT_TOPICS = {
     "users": ("user.blocked", "user.unblocked"),
+    "admins": (*AdminChange, CHANGE_FAILED),
     "settings": ("trial_settings.updated", "signup_settings.updated"),
 }
 
@@ -127,19 +131,23 @@ def create_app(
     deletions = SqlAccountDeletions(engine)
     user_list = SqlUserList(engine)
     current_admins = CurrentAdmins(directory, user_list)
+    admin_lock = SqlAdminLock(engine)
     delete_account = DeleteAccount(
         profiles,
         deletions,
         CloseIdentities(deletions, identities),
         current_admins,
-        SqlAdminLock(engine),
+        admin_lock,
     )
     app.include_router(me_router(open_profile, get_profile, list_consents, delete_account))
     app.include_router(
         consents_router(get_profile, list_consents, RecordConsents(consents, policy, identities))
     )
     app.include_router(admin_users_router(BrowseUsers(user_list, directory)))
-    app.include_router(admin_admins_router(ListAdmins(directory, user_list)))
+    remove_admin = RemoveAdmin(
+        user_list, identities, current_admins, admin_lock, SqlAdminAudit(engine)
+    )
+    app.include_router(admin_admins_router(ListAdmins(directory, user_list), remove_admin))
     blocks = SqlUserBlocks(engine)
     block_user = BlockUser(blocks, ApplyBlocks(blocks, identities), current_admins)
     app.include_router(admin_blocks_router(block_user))
