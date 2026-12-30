@@ -1,6 +1,6 @@
 # STATUS
 
-Güncelleme: 2026-12-29
+Güncelleme: 2026-12-30
 Durum: Yol haritasındaki çalışma sırasının ilk beş adımı bitti. 6. adımda yalnızca dışarıdan bir şey bekleyen üç iş kaldı (#334, #349, #903). #754'ün kodu bitti, gerçek anahtarla denemesi kaldı. #239 da bitti. 7. adıma başladım, ayrıntısı [Sıradaki adım](#sıradaki-adım) bölümünde.
 Sprint 4 (28 Aralık – 3 Ocak)
 Pano: https://github.com/users/zuhrekorhn/projects/2
@@ -524,6 +524,11 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Günlük harcama sınırları o arada değiştiyse artık üstlerine yazılmıyor (#1079, PR #1089). Uç 409 `spending_limits_changed` dönüyor, panel de kutulara yeni değerleri getiriyor. Gerçek PostgreSQL'e aynı anda sekiz değişiklik gönderdim, yalnızca biri geçti.
 - İşlem geçmişi artık yöneticiye göre süzülüyor (#1078, PR #1090). Beş servisin ucu `actor_user_id` alıyor. Seçilen yönetici öbür sekmelere geçince de kalıyor. Yetkisi kaldırılmış bir yönetici, kaydının göründüğü sayfadan seçilebiliyor. Süzgeci yerelde beş gerçek serviste denedim.
 - Kullanıcı raporunu kimin, ne zaman ve hangi tarih aralığıyla indirdiği artık işlem geçmişine yazılıyor (#1080, PR #1091). Kayıt dosyadan önce yazılıyor, yazılamazsa rapor inmiyor. Başka bir siteden gelen bağlantı rapor indiremiyor. Kaydı yazan ucu yerelde gerçek serviste denedim, indirme düğmesini gerçek girişle tarayıcıda denemedim.
+- Sistem sağlığı sayfasına (#341) başladım ve işi altı PR'a böldüm (#1092–#1096, #1100). İlk PR'da ucu sözleşmeye, kararları ADR 0023'e yazdım (#1092, PR #1097). Durumu `usage` topluyor, çünkü yönetici raporlarını o veriyor ve kullanıcının isteği ondan geçmiyor. `usage` ilk kez başka servislere istek gönderiyor, onlardan yalnızca durum ve sayı okuyor.
+- `account-worker` ve `model-worker` hiçbir olayı dinlemediği için kapandıkları RabbitMQ'dan görünmüyordu. İkisine birer `.alive` kuyruğu açtım (#1093, PR #1098). Grafana'daki "Dinlenmeyen kuyruk" kartı da artık bu iki worker'ı gösteriyor.
+- Altı servise dışarıya kapalı bir `/status` ucu ekledim (#1094, PR #1099). Uç veritabanına ve Redis'e ulaşılıp ulaşılmadığını, gönderilmeyi bekleyen olayları söylüyor.
+- Durumu çıkaran kuralları (#1100, PR #1101) ve durumu toplayan ucu (#1095, PR #1102) yazdım. Okunamayan sayı 0 değil, bilinmiyor görünüyor. Yerelde `billing`'i ve `account-worker`'ı kapattım, uç ikisini de iki saniye içinde gösterdi. Donan bir servis cevabı 4 saniyeden fazla geciktirmedi.
+- Panele Sistem sağlığı sayfasını ekledim (#1096, PR #1103). Sayfa sorunları cümleyle yazıyor ve 15 saniyede bir yenileniyor. Sayfayı sahte bir gateway'le tarayıcıda denedim, gerçek girişle henüz açmadım. `usage`, gateway ya da Keycloak kapanırsa sayfa bunu gösteremiyor, onun için alarmları (#342) bekliyorum. Bununla #341 bitti.
 
 ## Sıradaki adım
 
@@ -531,15 +536,15 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ### Şimdi yapabileceğim işler
 
-Yöneticiler sayfası (#305) bitti. Ondan ayırdığım üç küçük iş de bitti (#1078, #1079, #1080). Sırada Sistem sağlığı sayfası (#341) var. Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
+Yöneticiler sayfası (#305) bitti. Ondan ayırdığım üç küçük iş de bitti (#1078, #1079, #1080). Sistem sağlığı sayfası (#341) da bitti. Sırada servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369) var. Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
 
 Sunucudan önce yerelde yapacaklarım şu sırayla:
 
 1. **İçerik denetimi (#368).** Yazacağım kod bitti. Kontrol servisini ölçtüm, planı incelettim, altı PR'a böldüm. Soru seti, ölçüm çalıştırıcısı, ayarların tabloları, okuma ve değiştirme uçları, denetim kararını veren uç, engellenen isteğin kaydı, kullanıcının gördüğü metinler, metin yolu ve yüklenen görselin denetimi bitti. Plan dışında bir PR daha girdi: görsel kanalında şiddet eşlemesinin düzeltilmesi. Panel tarafı da bitti: ayarlar sayfası, engellenen istekler listesi ve İşlem geçmişindeki kayıt. Görsel eşiklerini şimdilik ölçmüyorum, bugünkü değerlerle kalıyorlar. Engel kayıtlarının saklama süresi avukatın cevabını (#19), itiraz adresi de alan adını bekliyor.
 2. **Üyelik ve misafir sınırlarını panelden ayarlamak (#997).** Bitti. İlk satıştan önce bir üyenin günlük payını panelden %25'e indireceğim (#966).
 3. **Yöneticiler için iki adımlı giriş (#306).** Bitti. Panel internete açılmadan önce her yönetici telefonunu tanıtmış olacak ve en az iki yönetici olacak (#998).
-4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de yerelde yazılabildiği için öne aldım. #305 bitti. İşlem geçmişini yöneticiye göre süzmeyi (#1078) ve günlük sınırlarda aynı anda yapılan değişikliği (#1079) ayrı iş yaptım. Kullanıcı raporunu kimin indirdiği de artık kaydediliyor (#1080), yani gerçek bir ikinci yönetici ekleyebilirim.
-5. **Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369).**
+4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de bitti. Yerelde yazılabildikleri için öne almıştım. İşlem geçmişini yöneticiye göre süzmeyi (#1078) ve günlük sınırlarda aynı anda yapılan değişikliği (#1079) ayrı iş yaptım. Kullanıcı raporunu kimin indirdiği de artık kaydediliyor (#1080), yani gerçek bir ikinci yönetici ekleyebilirim.
+5. **Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369).** Sıradaki iş bu.
 6. **Sunucu hazırlığı (#998).** Canlı ayarlar, yedekleme betiği, kurulum ve devir belgesi. **Bu bitince sistem teslim edilebilir olacak.**
 7. **Abonelik ve ödeme tabloları (#359), planlar (#324) ve ödeme ekranları (#361).** Sahte bir ödeme sayfasıyla deneyeceğim.
 8. **Plan değişikliği (#362), gelir ekranı (#364) ve bildirim e-postaları (#365).** Bu ikisi teslimi bekletmiyor.
@@ -549,7 +554,7 @@ Sunucu gelince yapacaklarım: kurulum ve HTTPS (#326), ana anahtarın kasaya ta�
 ### Dışarıdan bir şey bekleyen işler
 
 - **Aralık faturası:** Maliyet sayfasındaki toplamı faturayla karşılaştırmak (#334). Fatura Ocak başında çıkacak. Sayfanın gelir ve kâr bölümünü #364'te açacağım.
-- **Sunucu ve alan adı:** deneme sunucusu (#326), yedekleme (#327), izleme (#328), alarmlar (#342), gerçek e-posta sağlayıcısı (#329), son yük testi (#370), birden çok sunucu (#451) ve gerçek Turnstile anahtarı (#331). Sistem sağlığı sayfasını (#341) yerelde yazacağım.
+- **Sunucu ve alan adı:** deneme sunucusu (#326), yedekleme (#327), izleme (#328), alarmlar (#342), gerçek e-posta sağlayıcısı (#329), son yük testi (#370), birden çok sunucu (#451) ve gerçek Turnstile anahtarı (#331).
 - **Sanal POS ve muhasebe:** ödeme denemeleri (#360), e-Arşiv (#363) ve canlı POS (#366).
 - **Avukat ve KVKK danışmanı:** nihai metinler (#367), silinen sohbetlerin eğitim verisi (#332) ve sohbet içeriğini görme yetkisi (#343).
 
