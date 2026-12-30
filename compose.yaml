@@ -28,6 +28,13 @@ services:
       MEDIA_JOBS_DB_PASSWORD: ${MEDIA_JOBS_DB_PASSWORD:?.env dosyasında MEDIA_JOBS_DB_PASSWORD yok}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?.env dosyasında KEYCLOAK_DB_PASSWORD yok}
       LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD:?.env dosyasında LITELLM_DB_PASSWORD yok}
+      # Servislerin az yetkili ikinci kullanıcıları (02-app-roles.sh, ör. chat_app).
+      ACCOUNT_APP_DB_PASSWORD: ${ACCOUNT_APP_DB_PASSWORD:?.env dosyasında ACCOUNT_APP_DB_PASSWORD yok}
+      CHAT_APP_DB_PASSWORD: ${CHAT_APP_DB_PASSWORD:?.env dosyasında CHAT_APP_DB_PASSWORD yok}
+      MODEL_APP_DB_PASSWORD: ${MODEL_APP_DB_PASSWORD:?.env dosyasında MODEL_APP_DB_PASSWORD yok}
+      BILLING_APP_DB_PASSWORD: ${BILLING_APP_DB_PASSWORD:?.env dosyasında BILLING_APP_DB_PASSWORD yok}
+      USAGE_APP_DB_PASSWORD: ${USAGE_APP_DB_PASSWORD:?.env dosyasında USAGE_APP_DB_PASSWORD yok}
+      MEDIA_JOBS_APP_DB_PASSWORD: ${MEDIA_JOBS_APP_DB_PASSWORD:?.env dosyasında MEDIA_JOBS_APP_DB_PASSWORD yok}
     # Yalnızca bu bilgisayardan erişilebilir, ağdaki başka cihazlardan erişilemez.
     ports:
       - "127.0.0.1:5432:5432"

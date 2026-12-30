@@ -3,7 +3,7 @@
 import asyncio
 import base64
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 import pytest
@@ -140,3 +140,17 @@ async def test_komut_ayarlari_okuyup_anahtari_degistirir(
     await asyncio.to_thread(rotate_keys.main, ["master-key"])
 
     assert [row.master_key_id for row in await _rows(engine)] == ["mk2", "mk2"]
+
+
+async def test_az_yetkili_kullanici_anahtarlari_degistirir(
+    migrate_for_app: Callable[[str], str],
+) -> None:
+    """Komut tabloyu kilitler. Kilit, tablonun sahibi olmayan kullanıcıda ayrıca yetki ister."""
+    engine = create_engine(await asyncio.to_thread(migrate_for_app, "chat"))
+    await _loaded(engine)
+
+    await rotate_data_key(engine, _master(OLD))
+    await rewrap_data_keys(engine, _master(f"{NEW},{OLD}"))
+
+    assert [row.master_key_id for row in await _rows(engine)] == ["mk2", "mk2"]
+    await engine.dispose()

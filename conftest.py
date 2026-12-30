@@ -14,15 +14,18 @@ import socket
 import subprocess
 import sys
 import typing
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Literal, NoReturn
 from urllib.parse import quote, urlsplit
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import URL, create_engine, text
+from sqlalchemy import URL, create_engine, make_url, text
 from sqlalchemy.exc import OperationalError
 
 if TYPE_CHECKING:
@@ -79,6 +82,43 @@ def empty_database_url() -> Iterator[str]:
         with admin.connect() as connection:
             connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
         admin.dispose()
+
+
+@pytest.fixture
+def app_role(empty_database_url: str) -> str:
+    """Servislerin az yetkili kullanıcısının testlerdeki karşılığı (ör. chat_app).
+
+    Roller veritabanına değil bütün sunucuya aittir. Bu yüzden testler gerçek adları kullanmaz ve
+    rolü silmez, aynı anda koşan başka bir test onu kullanıyor olabilir. Rolle giriş yapılamaz.
+    """
+    engine = create_engine(empty_database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "DO $$ BEGIN CREATE ROLE test_app NOLOGIN;"
+                " EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$"
+            )
+        )
+    engine.dispose()
+    return "test_app"
+
+
+@pytest.fixture
+def migrate_for_app(
+    empty_database_url: str, app_role: str, monkeypatch: pytest.MonkeyPatch
+) -> Callable[[str], str]:
+    """Servisin gerçek migration'larını uygular, az yetkili kullanıcıyla bağlanan adresi döner."""
+
+    def migrate(service: str) -> str:
+        prefix = service.upper().replace("-", "_")
+        monkeypatch.setenv(f"{prefix}_DATABASE_URL", empty_database_url)
+        pyproject = Path(__file__).parent / "services" / service / "pyproject.toml"
+        command.upgrade(Config(toml_file=pyproject, attributes={"app_role": app_role}), "head")
+        # Bağlantı açılırken role geçilir, sonraki her sorgu onun yetkisiyle çalışır.
+        url = make_url(empty_database_url).update_query_dict({"options": f"-c role={app_role}"})
+        return url.render_as_string(hide_password=False)
+
+    return migrate
 
 
 @pytest.fixture
